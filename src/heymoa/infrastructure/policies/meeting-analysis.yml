@@ -1,8 +1,11 @@
 # 기존 분석 모델을 사용합니다. 품질·긴 회의 비용을 측정한 뒤 이 자리만 조정합니다.
 # 문자 상한은 입력을 자르지 않기 위한 임시 수용 한도이며 모델의 토큰 용량이 아닙니다.
 #
+# 아래 실측은 APP-922 에서 지운 회의 전체 렌더(옛 관계·평가 입력) 기준의 옛 근거입니다. 지금 호출들의
+# 입력으로 다시 재지 않았습니다.
+#
 # 2026-09-18 실측으로 200000 에서 올렸습니다 (APP-643). 1,522 발화 회의가
-# `render_meeting` 기준 201,881 자로 **1,881 자(0.9%) 넘겨** 세 영역이 모두
+# 회의 전체 렌더 기준 201,881 자로 **1,881 자(0.9%) 넘겨** 세 영역이 모두
 # INPUT_TOO_LARGE 로 거절됐습니다. 자르지 않고 거절하는 정책이라 회의 하나가 통째로 막힙니다.
 #
 # 실측 네 건 (rendered 기준):
@@ -44,32 +47,6 @@ retry:
   max_attempts: 3
   initial_backoff_seconds: 0.5
   max_backoff_seconds: 2
-# 회의 뒤 관계 다듬기의 호출 셋입니다(APP-601). 실시간 초안을 덩어리마다 다듬고, 혼자인 명제를 대표에
-# 잇고, 대표끼리 잇습니다. 호출 하나가 재시도까지 `relation_refinement.unit_timeout_seconds` 안에서
-# 끝나야 하고, 넘으면 그 호출만 초안을 남깁니다.
-relation_refine:
-  model: openai/gpt-6-luna
-  effort: low
-  prompt: meeting/relation-refine
-  timeout_seconds: 60
-relation_attach:
-  model: openai/gpt-6-luna
-  effort: low
-  prompt: meeting/relation-attach
-  timeout_seconds: 60
-relation_connect:
-  model: openai/gpt-6-luna
-  effort: low
-  prompt: meeting/relation-connect
-  timeout_seconds: 60
-relation_refinement:
-  unit_timeout_seconds: 150
-  max_concurrency: 8
-  # 덩어리 하나가 이보다 크면 다듬지 않습니다. 안건 해석 처리 단위(12)의 두 배 남짓입니다.
-  max_cluster_proposals: 30
-  attach_batch_size: 8
-  max_attach_parents: 30
-  max_connect_proposals: 60
 assignments:
   model: openai/gpt-6-luna
   effort: low
@@ -80,31 +57,6 @@ project_relations:
   effort: low
   prompt: meeting/project-relations
   timeout_seconds: 90
-evaluation:
-  model: openai/gpt-6-luna
-  effort: low
-  prompt: meeting/evaluation
-  timeout_seconds: 90
-  # 켜면 아래 루브릭을 지시에 붙이고 scope·criteria 를 코드가 채웁니다(APP-781). Codex 로 잰 35회의에서 관찰이
-  # 회의당 8.2→5.3 개로 묶이고, 조언·사례가 할 일·결정으로 오른 것을 짚은 관찰이 4→12 건이라 켭니다.
-  fixed_rubric: true
-  # 축마다 고칠 것·확인할 것만 관찰로 냅니다. 결정의 정의는 live.yml 의 judge.criteria.DECISION 을 함께 싣습니다.
-  # 문장을 바꾸면 version 을 올립니다. 지표 heymoa.meeting_analysis.evaluation.* 가 이 값으로 갈립니다.
-  rubric:
-    version: v1
-    axes:
-      DECISION_CLARITY:
-        label: 결정 명확성
-        needs_fix: 정한 것과 제안·조언이 섞였거나, 무엇을 정했는지 발화로 확인되지 않습니다.
-        check: 정했지만 범위나 조건이 빠졌습니다.
-      ACTION_SPECIFICITY:
-        label: 할 일 구체성
-        needs_fix: 할 일이 아닌 것(조언·일반 절차·필요·구상·이미 한 일)이 할 일로 올랐거나 무엇을 할지 대상이 모호합니다.
-        check: 할 일은 분명한데 담당이나 기한이 발화에 없습니다.
-      REMAINING_QUESTIONS:
-        label: 남은 논점
-        needs_fix: 열린 물음이 결정처럼 기록됐습니다.
-        check: 열린 물음은 있지만 다음 처리(누가·언제)가 없습니다.
 # 안건 요약 경로의 호출 셋입니다(APP-603). 호출 하나가 재시도까지 `agenda_summary.unit_timeout_seconds`
 # 안에서 끝나야 합니다. 시도 하나의 상한은 단위 시간보다 짧아야 재시도가 설 자리가 있어 정책이 검사합니다
 # (APP-780). 넘으면 그 단위만 대체 결과로 채웁니다.
@@ -141,10 +93,10 @@ agenda_summary:
   max_concurrency: 16
   # 해석 뒤에 돌린 것과 품질이 같았습니다(+0.2%p). 종합 호출 시간을 순차로 더하지 않습니다.
   synthesize_with_reading: true
-  # 명제 356 개 회의에서 도입 결정이 25 개 나왔습니다. 나머지는 안건 단락에 남습니다.
+  # 명제 356 개 회의에서 회의 결정이 25 개 나왔습니다. 나머지는 안건 결론에 남습니다.
   max_lead_decisions: 7
-  # 한 사람이 이어 읽은 원고 속 결정을 도입에서 뺍니다. 할 일은 거르지 않습니다(35 회의 실측에서 짧은 팀 회의의 실제 할 일을 버렸습니다).
-  # 켬이 기본이고 문제는 거르기 규칙에서 고칩니다. 대체 비율이 늘거나 도입 후보 수가 급변할 때만 끕니다.
+  # 한 사람이 이어 읽은 원고 속 결정을 회의 결정 후보에서 뺍니다. 할 일은 거르지 않습니다(35 회의 실측에서 짧은 팀 회의의 실제 할 일을 버렸습니다).
+  # 켬이 기본이고 문제는 거르기 규칙에서 고칩니다. 대체 비율이 늘거나 회의 결정 후보 수가 급변할 때만 끕니다.
   screen_lead_candidates: true
   # 나뉜 안건(우리 회의 32~39%)의 조각이 서로를 못 보고 같은 대상에 다른 결론을 냈습니다(G12, TS3006d).
   # 나뉜 안건에만 대조 호출 하나를 더하고, 실패하면 조각 결론을 그대로 합칩니다 (APP-781).
@@ -156,12 +108,12 @@ project_candidates:
   trigram_threshold: 0.1
   semantic_threshold: 0.3
   expansion_depth: 1
-  # 모으는 도중 승인 버전이 오르거나 다른 분석이 색인을 옮기면 현재 버전으로 다시 모으는 횟수 상한입니다.
-  max_recollections: 2
+  # 잰 값이 아니고 재생으로 정합니다(APP-922). 후보 5 개씩이면 도착 항목이 많아야 200 개라,
+  # 판정 호출 하나의 입력이 회의 크기를 따라 커지지 않게 묶는 선입니다.
+  max_source_proposals: 40
+  # 색인 따라잡기가 판 충돌로 처음부터 다시 읽는 횟수입니다. 충돌은 읽는 사이 확정이 끼어야 나서 셋이면 넉넉합니다.
+  index_conflict_attempts: 3
   index_embedding_batch: 64
-# 관계·평가가 같은 회의 입력을 지시 앞에 두어 앞부분 캐시를 나눕니다(APP-780). 끄면 지시가 앞에 서는 예전 순서입니다.
-# 켬이 기본이고 문제는 프롬프트에서 고칩니다. 영역 실패·대체 비율이 나빠질 때만 끕니다.
-shared_input_first: true
 # 할 일 인용 발화 앞뒤로 함께 싣는 발화 수입니다. 한계선이고 담당·기한 골든 셋으로 조입니다.
 assignment_window: 3
 # 요청의 종료 경계까지 AI 진행 기록이 따라오기를 기다리는 상한과 간격입니다. lane 이 막혔을 때 끝내는 안전장치이고,

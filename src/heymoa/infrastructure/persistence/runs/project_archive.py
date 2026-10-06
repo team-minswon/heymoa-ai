@@ -24,7 +24,14 @@ __all__ = [
 
 
 def input_version(inputs: ProjectInputDto) -> str:
-    return sha256(to_archive_json(asdict(inputs))).hexdigest()
+    return sha256(to_archive_json(_input_body(inputs))).hexdigest()
+
+
+def _input_body(inputs: ProjectInputDto) -> dict[str, Any]:
+    body = asdict(inputs)
+    # APP-922 에서 뺀 칸을 옛 요청이 늘 보내던 값으로 채워 접수 중인 실행의 digest·snapshot 을 지킵니다.
+    body["project"].update(complete=True, consistent=True)
+    return body
 
 
 def snapshot_job(job: ProjectAnalysisJobDto) -> bytes:
@@ -33,7 +40,7 @@ def snapshot_job(job: ProjectAnalysisJobDto) -> bytes:
     return to_archive_json(
         {
             "format_version": 1,
-            "inputs": asdict(request.inputs),
+            "inputs": _input_body(request.inputs),
             "input_version": job.input_version,
             "purpose": request.purpose,
             "callback_url": request.callback.url,

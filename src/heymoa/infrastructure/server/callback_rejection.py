@@ -2,7 +2,7 @@ import logging
 
 import httpx
 
-__all__ = ["close_on_final_rejection"]
+__all__ = ["close_on_final_rejection", "error_code", "is_retryable_conflict"]
 
 _FINAL_REJECTIONS = frozenset(
     {httpx.codes.BAD_REQUEST, httpx.codes.NOT_FOUND, httpx.codes.CONFLICT}
@@ -22,10 +22,7 @@ def close_on_final_rejection(
     """
     if response.status_code not in _FINAL_REJECTIONS:
         return False
-    if (
-        response.status_code == httpx.codes.CONFLICT
-        and _error_code(response) == _RETRYABLE_CONFLICT
-    ):
+    if is_retryable_conflict(response):
         return False
     log = logger.warning if response.status_code == httpx.codes.NOT_FOUND else logger.error
     log(
@@ -33,12 +30,19 @@ def close_on_final_rejection(
         label,
         ids,
         response.status_code,
-        _error_code(response),
+        error_code(response),
     )
     return True
 
 
-def _error_code(response: httpx.Response) -> str | None:
+def is_retryable_conflict(response: httpx.Response) -> bool:
+    """낙관적 락 실패의 범용 409 인가입니다. 잠시 뒤 다시 보내면 성공할 수 있습니다."""
+    return (
+        response.status_code == httpx.codes.CONFLICT and error_code(response) == _RETRYABLE_CONFLICT
+    )
+
+
+def error_code(response: httpx.Response) -> str | None:
     """`{"success":false,"error":{"code":...}}` 모양일 때만 읽고, 아니면 None 입니다."""
     try:
         error = response.json()["error"]

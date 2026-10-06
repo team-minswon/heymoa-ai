@@ -375,14 +375,12 @@ DIARIZATION_STEPS = {"SUCCEEDED": "diarize", "FAILED": "diarize-failed"}
 @pytest.fixture(scope="session")
 def analyse(
     seed: Callable[..., None],
-    ai_sql: Callable[[str], str],
     server_api: Callable[..., tuple[int, Any]],
 ) -> Callable[..., str]:
     """`prefix` 의 회의를 발화 직후 곧바로 끝내고 분석이 멈출 때까지 기다립니다. 노트 id 를 돌려줍니다.
 
-    서버는 화자 분리가 없거나 성공했고 종료 경계까지 반영이 끝나면 스스로 한 번 요청합니다. 그래서 마지막
-    발화가 반영되기 전에 회의가 끝나는 경합을 모든 시나리오가 지납니다. 화자 분리가 실패한 회의는 서버가
-    요청하지 않아, 반영이 끝난 뒤 회의 시작자로 다시 요청합니다.
+    서버는 종료 경계까지 반영이 끝나면 화자 분리와 상관없이 요약 요청(A)을 스스로 한 번 보냅니다. 그래서 마지막
+    발화가 반영되기 전에 회의가 끝나는 경합을 모든 시나리오가 지납니다.
     """
 
     def run(
@@ -397,13 +395,6 @@ def analyse(
         # 종료가 **갱신된 노트**를 돌려줍니다 (APP-685). 204 였던 동안 화면이 종료 뒤 상태를
         # 스스로 지어냈고 종료 시각은 브라우저의 시계였습니다.
         assert server_api("POST", f"/v1/notes/{note}/meeting-end")[0] == 200
-        if diarization == "FAILED":
-            consumed = (
-                "SELECT watermark_sequence = boundary_sequence FROM live_context_progress "
-                f"WHERE note_id='{note}'"
-            )
-            wait_until(lambda: ai_sql(consumed), lambda s: s == "t")
-            assert server_api("POST", f"/v1/notes/{note}/analyses")[0] == 202
         wait_until(lambda: flow_status(server_api, note), lambda s: s in SETTLED)
         return note
 
@@ -424,7 +415,15 @@ def analysed(analyse: Callable[[str], str]) -> str:
 def approved(
     analysed: str, server_sql: Callable[[str], str], server_api: Callable[..., tuple[int, Any]]
 ) -> int:
-    """분석한 회의의 검토를 고치지 않고 확정합니다. 응답 상태를 돌려줍니다."""
+    """분석한 회의의 검토를 고치지 않고 확정합니다. 응답 상태를 돌려줍니다.
+
+    회의 끝 남은 도착분의 관계는 실시간 흐름이 분석과 따로 원장에 덧붙입니다. 확정은 그때까지의 원장만 지식으로
+    옮기므로, 그 관계가 원장에 선 뒤에 확정합니다.
+    """
+    wait_until(
+        lambda: server_sql(f"SELECT count(*) > 0 FROM relation_events WHERE note_id='{analysed}'"),
+        lambda value: value == "t",
+    )
     review, revision = server_sql(
         f"SELECT id, revision FROM meeting_reviews WHERE note_id='{analysed}'"
     ).split("|")

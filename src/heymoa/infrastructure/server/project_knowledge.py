@@ -2,6 +2,9 @@ import httpx
 
 from heymoa.application.dto.knowledge_summary import KnowledgeSummaryDto
 from heymoa.application.dto.project_knowledge import (
+    MAX_PAGE_SIZE,
+    KnowledgeChangesDto,
+    KnowledgeChangesReadDto,
     KnowledgeItemDto,
     KnowledgeItemReadDto,
     KnowledgeItemsDto,
@@ -11,7 +14,7 @@ from heymoa.application.dto.project_knowledge import (
     KnowledgeReadFailure,
     KnowledgeRelationDto,
 )
-from heymoa.application.identifiers.tsid import Tsid
+from heymoa.application.identifiers.tsid import Tsid, parse_tsid
 from heymoa.application.policies.runtime import ServerReadRetryPolicy
 from heymoa.infrastructure.server.knowledge_request import (
     get_knowledge,
@@ -22,6 +25,7 @@ from heymoa.infrastructure.server.knowledge_request import (
 )
 from heymoa.infrastructure.server.schemas.knowledge_summary import KnowledgeSummaryBody
 from heymoa.infrastructure.server.schemas.project_knowledge import (
+    KnowledgeChangesBody,
     KnowledgeItemBody,
     KnowledgeItemsBody,
 )
@@ -61,6 +65,34 @@ class HttpProjectKnowledge:
                 raise ValueError("현재 승인 목록에 과거 항목이 섞였습니다")
             page = read_page(body, values, tuple(item.reference.id for item in values), query.page)
             return KnowledgeItemsDto(body.approval_version, page)
+        except ValueError as error:
+            raise KnowledgeReadError(KnowledgeReadFailure.INVALID_RESPONSE) from error
+
+    async def read_changes(
+        self, reader: KnowledgeReaderDto, query: KnowledgeChangesReadDto
+    ) -> KnowledgeChangesDto:
+        params = reader_params(reader, None)
+        params.update(since=query.since, limit=MAX_PAGE_SIZE)
+        if query.cursor is not None:
+            params["cursor"] = query.cursor
+        body = await get_knowledge(
+            self._client,
+            self._token,
+            query.project_id,
+            "changes",
+            params,
+            KnowledgeChangesBody,
+            self._retry,
+        )
+        try:
+            if body.has_more != (body.next_cursor is not None):
+                raise ValueError("이어 읽기 표시와 이어 읽을 자리가 어긋났습니다")
+            return KnowledgeChangesDto(
+                body.approval_version,
+                tuple(item.to_value() for item in body.items),
+                tuple(parse_tsid(item_id) for item_id in body.ended_item_ids),
+                body.next_cursor,
+            )
         except ValueError as error:
             raise KnowledgeReadError(KnowledgeReadFailure.INVALID_RESPONSE) from error
 

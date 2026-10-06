@@ -1,6 +1,7 @@
 from collections.abc import Callable
 from dataclasses import replace
 
+from heymoa.application.dto.live.dispatch import LiveNoteStateDto
 from heymoa.application.dto.live.utterance import UtteranceDto
 
 # ruff: noqa: F403, F405, I001
@@ -174,6 +175,49 @@ class _FailingSource(FakeLiveSource):
     async def load_segments(self, note_id: Tsid, *, after_sequence: int) -> SegmentPageDto:
         self.segment_calls.append((note_id, after_sequence))
         raise self.error
+
+
+class _Now:
+    """`clock` 대역입니다. 테스트가 시각을 옮깁니다."""
+
+    def __init__(self) -> None:
+        self.now = NOW
+
+    def __call__(self) -> datetime:
+        return self.now
+
+
+class _CountingStates(FakeLiveProgresses):
+    """잠그기 전 상태를 읽은 회의 수를 셉니다. 대기 칸이 다시 들 시각을 정해 둘 수 있습니다.
+
+    `stale_watermark` 를 주면 그 워터마크로 읽힌 낡은 상태를 냅니다. 다른 인스턴스가 그 뒤에 진행한 자리입니다.
+    """
+
+    def __init__(
+        self,
+        progress: dict[Tsid, LiveProgressDto],
+        *,
+        next_waiting_at: datetime | None = None,
+        stale_watermark: int | None = None,
+    ) -> None:
+        super().__init__(progress)
+        self.state_reads = 0
+        self._fixed_waiting_at = next_waiting_at
+        self._stale_watermark = stale_watermark
+
+    async def find_states_by_note_ids(
+        self, note_ids: Sequence[Tsid]
+    ) -> dict[Tsid, LiveNoteStateDto]:
+        self.state_reads += len(note_ids)
+        states = await super().find_states_by_note_ids(note_ids)
+        return {key: self._as_read(state) for key, state in states.items()}
+
+    def _as_read(self, state: LiveNoteStateDto) -> LiveNoteStateDto:
+        progress = state.progress
+        if self._stale_watermark is not None and progress is not None:
+            progress = replace(progress, watermark_sequence=self._stale_watermark)
+        waiting = self._fixed_waiting_at or state.next_waiting_at
+        return replace(state, progress=progress, next_waiting_at=waiting)
 
 
 def _service(

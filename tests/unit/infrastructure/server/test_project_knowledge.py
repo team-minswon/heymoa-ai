@@ -8,6 +8,8 @@ import pytest
 
 from heymoa.application.dto.project_analysis.summary import DescriptionSourceDto
 from heymoa.application.dto.project_knowledge import (
+    KnowledgeChangesDto,
+    KnowledgeChangesReadDto,
     KnowledgeItemReadDto,
     KnowledgeItemsReadDto,
     KnowledgePageDto,
@@ -314,3 +316,95 @@ async def test_응답_모양이_깨지면_걸린_필드를_로그에_남깁니�
             )
 
     assert "fields=items.0.kind:missing" in caplog.text
+
+
+def _changes(**data: object) -> dict[str, Any]:
+    """변경분 응답입니다(APP-921 서버가 확인한 이름)."""
+    item = fixture("items")["data"]["items"][0]
+    body = {
+        "approvalVersion": 6,
+        "items": [item],
+        "endedItemIds": ["0HZX2K7M9Q4AM"],
+        "hasMore": False,
+        "nextCursor": None,
+    }
+    return {"success": True, "data": {**body, **data}, "error": None}
+
+
+async def _read_changes(
+    payload: dict[str, Any], query: KnowledgeChangesReadDto, calls: list[httpx.Request]
+) -> KnowledgeChangesDto:
+    def respond(request: httpx.Request) -> httpx.Response:
+        calls.append(request)
+        return httpx.Response(200, json=payload)
+
+    async with httpx.AsyncClient(
+        base_url="https://server", transport=httpx.MockTransport(respond)
+    ) as client:
+        return await HttpProjectKnowledge(client, "t").read_changes(READER, query)
+
+
+@pytest.mark.asyncio
+async def test_변경분은_그_판_이후_바뀐_항목과_끝난_항목과_현재_판을_읽는다() -> None:
+    calls: list[httpx.Request] = []
+    changes = await _read_changes(_changes(), KnowledgeChangesReadDto(PROJECT, 4), calls)
+    assert (
+        changes.approval_version,
+        [item.reference.id for item in changes.items],
+        changes.ended,
+        changes.cursor,
+    ) == (6, [ITEM], (parse_tsid("0HZX2K7M9Q4AM"),), None)
+
+
+@pytest.mark.asyncio
+async def test_변경분_요청은_since_와_이어_읽을_자리를_싣는다() -> None:
+    calls: list[httpx.Request] = []
+    await _read_changes(_changes(), KnowledgeChangesReadDto(PROJECT, 4, "c-2"), calls)
+    params = calls[0].url.params
+    assert (calls[0].url.path, params["since"], params["cursor"], params["limit"]) == (
+        f"/internal/v1/projects/{PROJECT}/knowledge/changes",
+        "4",
+        "c-2",
+        "100",
+    )
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "data",
+    [
+        {"hasMore": True, "nextCursor": None},
+        {"hasMore": False, "nextCursor": "c-3"},
+    ],
+    ids=["more-without-cursor", "cursor-without-more"],
+)
+async def test_이어_읽기_표시와_자리가_어긋난_변경분은_응답_오류다(data: dict[str, object]) -> None:
+    with pytest.raises(KnowledgeReadError, match="INVALID_RESPONSE"):
+        await _read_changes(_changes(**data), KnowledgeChangesReadDto(PROJECT, 4), [])
+
+
+@pytest.mark.asyncio
+async def test_회의에서_온_관계는_이유가_없고_근거가_비어도_읽는다() -> None:
+    payload = fixture("item")
+    relation = payload["data"]["relations"]["items"][0]
+    relation.update(reason=None, evidence=[])
+    async with httpx.AsyncClient(
+        base_url="https://server",
+        transport=httpx.MockTransport(lambda _: httpx.Response(200, json=payload)),
+    ) as client:
+        item = await HttpProjectKnowledge(client, "t").read_item(
+            READER, KnowledgeItemReadDto(PROJECT, ITEM, 4, PAGE, PAGE)
+        )
+    assert item.relations is not None
+    assert (item.relations.items[0].relation.reason, item.relations.items[0].relation.evidence) == (
+        None,
+        (),
+    )
+
+
+@pytest.mark.asyncio
+async def test_바뀐_항목과_끝난_항목에_같은_항목이_오면_응답_오류다() -> None:
+    """서버는 한 항목을 둘에 함께 싣지 않습니다(APP-921). 오면 계약을 어긴 응답입니다."""
+    payload = _changes(endedItemIds=[str(ITEM)])
+    with pytest.raises(KnowledgeReadError, match="INVALID_RESPONSE"):
+        await _read_changes(payload, KnowledgeChangesReadDto(PROJECT, 4), [])

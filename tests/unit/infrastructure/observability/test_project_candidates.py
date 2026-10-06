@@ -28,28 +28,27 @@ def _drawn(report: TargetCollectionReportDto) -> dict[str, tuple[dict[str, objec
         provider.shutdown()
 
 
-def test_성공한_모으기의_쌍_수와_다시_모은_횟수를_지표로_그립니다() -> None:
+def test_성공한_모으기의_명제_쌍_출발_수를_지표로_그립니다() -> None:
     report = TargetCollectionReportDto(
-        3, recollections=1, elapsed_ms=250.0, measured=12, eligible=5, candidates=4, targets=6
+        3, elapsed_ms=250.0, measured=12, eligible=5, sources=2, candidates=4, targets=6
     )
     attributes = {"outcome": "success", "error_type": "none"}
     assert _drawn(report) == {
         "heymoa.project_candidates.collect": (attributes, 1),
-        "heymoa.project_candidates.recollections": (attributes, 1),
         "heymoa.project_candidates.duration": (attributes, 250.0),
         "heymoa.project_candidates.proposals": (attributes, 3),
         "heymoa.project_candidates.measured": (attributes, 12),
         "heymoa.project_candidates.eligible": (attributes, 5),
+        "heymoa.project_candidates.sources": (attributes, 2),
         "heymoa.project_candidates.candidates": (attributes, 4),
         "heymoa.project_candidates.targets": (attributes, 6),
     }
 
 
-def test_실패한_모으기는_오류_유형과_다시_모은_횟수만_그립니다() -> None:
-    report = TargetCollectionReportDto(3, 2, 40.0, outcome="failure", error_type="CONFLICT")
-    attributes = {"outcome": "failure", "error_type": "CONFLICT"}
+def test_실패한_모으기는_오류_유형과_시간만_그립니다() -> None:
+    report = TargetCollectionReportDto(3, 40.0, outcome="failure", error_type="UNAVAILABLE")
+    attributes = {"outcome": "failure", "error_type": "UNAVAILABLE"}
     assert _drawn(report) == {
         "heymoa.project_candidates.collect": (attributes, 1),
-        "heymoa.project_candidates.recollections": (attributes, 2),
         "heymoa.project_candidates.duration": (attributes, 40.0),
     }

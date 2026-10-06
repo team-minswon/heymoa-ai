@@ -15,7 +15,7 @@ from heymoa.application.dto.meeting_analysis.job import (
     MeetingAnalysisJobDto,
     MeetingAnalysisRequestDto,
 )
-from heymoa.application.dto.meeting_analysis.result import RegionFailureDto
+from heymoa.application.dto.meeting_analysis.result import EVALUATION_RETIRED, RegionFailureDto
 from heymoa.application.dto.meeting_analysis.run import (
     MeetingAnalysisRunDto,
     MeetingRunConflictError,
@@ -104,7 +104,7 @@ class MeetingExecutionService:
         """큐에서 꺼낸 요청입니다. 결과를 보냈을 때만 참이고, 그때만 메시지를 지웁니다.
 
         자리는 소비자가 받기 전에 잡아 두었고 겹침은 실행 담당이 막습니다. 담당 기한이 지난 실행은
-        소유자가 죽고 메시지가 다시 나타난 것이라 한 번 처음부터 다시 돌립니다. 우리 종료로
+        소유자가 죽고 메시지가 다시 나타난 것이라 한 번 남은 영역만 다시 돌립니다. 우리 종료로
         취소되면 그 한 번을 쓰지 않도록 새 접수로 되돌립니다 — 배포가 연달아 와도 실패로 굳지 않습니다.
         """
         job = self._job(request)
@@ -183,6 +183,8 @@ class MeetingExecutionService:
     ) -> tuple[MeetingAnalysisRunDto, bool]:
         """준비를 기다린 뒤에 실행 소유자를 세웁니다. 기다리는 동안은 누구의 실행도 아닙니다.
 
+        이어받은 실행은 아직 정해지지 않은 영역만 만듭니다. 정해진 영역은 이미 콜백에 실렸을 수 있습니다.
+
         큐 경로의 취소는 우리 종료라 끊긴 실행을 새 접수로 되돌립니다. 그 밖의 예외·취소는 담당을 그
         자리에서 놓아, 다음 수신이 담당 기한 만료를 기다리지 않고 끊긴 실행으로 넘겨받습니다.
         """
@@ -209,7 +211,8 @@ class MeetingExecutionService:
                 self._indexing_alongside(request.inputs),
                 self._lease_renewed(job.run_id, owner, claimed_at),
             ):
-                run = await self._generate(run, owner, job, failure)
+                pending = replace(job, requested=run.pending_regions)
+                run = await self._generate(run, owner, pending, failure, request.callback)
                 await self._notify_result(run, request.callback)
         except asyncio.CancelledError:
             if queued:
@@ -248,13 +251,8 @@ class MeetingExecutionService:
 
         `claimed_at` 은 claim 쓰기를 시작한 `time.monotonic()` 입니다. 첫 확인 예산이 거기서 시작합니다.
         """
-        seconds = self._lease_ttl()
         return renewing_lease(
-            partial(
-                self._runs.update,
-                run_id,
-                lambda run, now: run.renew_claim(owner, now + timedelta(seconds=seconds)),
-            ),
+            partial(self._runs.renew_claim, run_id, owner, self._lease_ttl()),
             self._lease_renewal,
             run_id,
             conflict=MeetingRunConflictError,
@@ -298,7 +296,7 @@ class MeetingExecutionService:
             logger.info("잠그기 전에 다른 태스크가 종결한 회의 분석입니다: run_id=%s", run.run_id)
             return taken, False
         if taken.status is MeetingRunStatus.ACCEPTED:
-            logger.warning("끊긴 회의 분석을 처음부터 다시 돌립니다: run_id=%s", run.run_id)
+            logger.warning("끊긴 회의 분석의 남은 영역을 다시 돌립니다: run_id=%s", run.run_id)
             self._report_run_event("takeover_restart")
         else:
             # 정상 종료가 아닙니다 — 남은 영역이 `EXECUTION_INTERRUPTED` 로 굳고 사용자가 새 요청을 넣어야 풀립니다.
@@ -313,15 +311,37 @@ class MeetingExecutionService:
         owner: Tsid,
         job: MeetingAnalysisJobDto,
         failure: RegionFailureDto | None,
+        target: CallbackTarget,
     ) -> MeetingAnalysisRunDto:
+        """영역이 정해지는 대로 보관하고, 아직 종결 전이면 정해진 영역을 진행 콜백으로 보냅니다.
+
+        준비 실패로 모든 영역을 닫는 판과 퇴역 영역만 정해진 때는 보내지 않습니다. 진행 콜백은 생성이 만든
+        영역을 먼저 보이려는 것인데, 그 둘은 바로 이어지는 종결 콜백과 다를 게 없습니다.
+        """
         async with aclosing(self._generation.generate_regions(job, failure)) as outcomes:
             async for region, outcome in outcomes:
                 run = await self._runs.update_region(run.run_id, owner, region, outcome)
+                if failure is None and _has_generated_region(run):
+                    await self._notify_progress(run, target)
         # 생성 스트림이 일찍 끝나도 누락을 성공으로 읽지 않습니다.
         run = await self._interrupt(run)
         _log_regions(run)
         self._report(run)
         return run
+
+    async def _notify_progress(self, run: MeetingAnalysisRunDto, target: CallbackTarget) -> None:
+        """한 번만 보냅니다. 실패해도 종결 콜백이 같은 영역을 다시 싣고 재시도하므로 생성은 계속합니다."""
+        try:
+            await self._notifier.notify_progress(run, target)
+        except Exception as error:  # noqa: BLE001 — 진행 콜백 실패가 생성과 종결을 막지 않게 합니다.
+            logger.warning(
+                "회의 분석 진행 콜백 실패: run_id=%s regions=%s error_type=%s %s",
+                run.run_id,
+                ",".join(item.region.value for item in run.results),
+                type(error).__name__,
+                failure_where(error),
+            )
+            self._report_run_event("progress_failed")
 
     async def _notify_result(self, run: MeetingAnalysisRunDto, target: CallbackTarget) -> None:
         await self._notifier.notify(run, target)
@@ -421,6 +441,13 @@ class MeetingExecutionService:
             request.callback,
             request.reader,
         )
+
+
+def _has_generated_region(run: MeetingAnalysisRunDto) -> bool:
+    """종결 전이고 퇴역 사유가 아닌, 생성이 정한 영역이 하나라도 있는가입니다."""
+    return run.status is MeetingRunStatus.RUNNING and any(
+        item.failure != EVALUATION_RETIRED for item in run.results
+    )
 
 
 def _elapsed_ms(since: datetime, now: datetime) -> int:

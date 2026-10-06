@@ -10,11 +10,7 @@ from dataclasses import dataclass
 from enum import StrEnum
 
 from heymoa.application.dto.meeting_analysis.input import MeetingInputDto, MeetingProposalDto
-from heymoa.application.dto.meeting_analysis.summary import (
-    RelationKeyDto,
-    SummaryResultDto,
-    SummarySentenceDto,
-)
+from heymoa.application.dto.meeting_analysis.summary import SummaryResultDto, SummarySentenceDto
 
 __all__ = [
     "AgendaDraftDto",
@@ -36,7 +32,7 @@ __all__ = [
 class AgendaDraftDto:
     """안건 하나가 시작하는 자리와 제목입니다.
 
-    자리는 명제를 첫 인용 발화 순으로 늘어놓은 목록의 1 기반 번호입니다(`order_proposals`).
+    자리는 명제를 첫 인용 발화 순으로 늘어놓은 목록의 1 기반 번호입니다(`ProposalTimeline.ordered`).
     """
 
     start: int
@@ -57,8 +53,6 @@ class AgendaReadingInputDto:
     meeting: MeetingInputDto
     proposals: tuple[MeetingProposalDto, ...]
     """발화 순입니다. 모델이 보는 번호가 이 순서입니다."""
-    relations: tuple[RelationKeyDto, ...]
-    """두 끝이 모두 `proposals` 안에 있는 관계입니다. 관계 해석을 끄면 비웁니다."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -72,7 +66,7 @@ class AgendaReadingDraftDto:
 @dataclass(frozen=True, slots=True)
 class DecisionSynthesisInputDto:
     proposals: tuple[MeetingProposalDto, ...]
-    """도입 후보인 결정·할 일입니다. 발화 순이라 번호가 클수록 회의 뒤쪽입니다."""
+    """회의 결정 후보인 결정·할 일입니다. 마지막으로 다룬 순서라 번호가 클수록 회의에서 나중까지 다뤘습니다."""
     conclusions: tuple[SummarySentenceDto, ...]
     """안건 해석의 결론입니다. 해석과 동시에 돌면 비어 있습니다."""
 
@@ -85,9 +79,11 @@ class DecisionSynthesisDraftDto:
 
 @dataclass(frozen=True, slots=True)
 class ReconciliationInputDto:
-    """여러 처리 단위로 나뉜 안건 하나의 조각별 결론입니다. 처리 단위 순이라 뒤 조각일수록 회의 뒤쪽입니다."""
+    """여러 처리 단위로 나뉜 안건 하나의 조각 결론입니다."""
 
-    pieces: tuple[tuple[SummarySentenceDto, ...], ...]
+    conclusions: tuple[tuple[int, SummarySentenceDto], ...]
+    """(조각 순번, 결론)입니다. 근거 명제를 마지막으로 다룬 순서라 뒤일수록 회의에서 나중까지 다뤘습니다.
+    모델이 보는 결론 번호가 이 순서의 1 기반 번호입니다. 조각 순번은 0 기반입니다."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -144,7 +140,7 @@ class AgendaSummaryDto:
     readings: tuple[UnitFailure | None, ...]
     """처리 단위마다 해석이 대체 결과로 채워진 사유입니다."""
     synthesis: UnitFailure | None
-    """결정 종합이 안건 제목과 결론으로 대신된 사유입니다. 도입 후보가 없어 부르지 않았으면 None 입니다."""
+    """결정 종합이 안건 제목과 결론으로 대신된 사유입니다. 회의 결정 후보가 없어 부르지 않았으면 None 입니다."""
     split_conclusions: int
     """결론이 둘 이상의 처리 단위에서 나온 안건 수입니다. 대조 전 해석으로 셉니다. 단위끼리 서로를 못 보고
     썼으므로 같은 대상에 결론이 둘 나왔을 수 있는 자리이고, 대조를 켜면 이 안건들을 대조합니다."""

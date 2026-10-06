@@ -13,11 +13,11 @@
 import re
 from collections.abc import Callable, Mapping
 
-from langchain_core.messages import BaseMessage, HumanMessage, SystemMessage
+from langchain_core.messages import BaseMessage, SystemMessage
 
 from heymoa.infrastructure.llm.prompts import PerRun, Stable, per_run, stable
 
-__all__ = ["SLOT", "Sections", "assemble", "assemble_input_first", "slot_names"]
+__all__ = ["SLOT", "Sections", "assemble", "slot_names"]
 
 SLOT = re.compile(r"\{\{\s*([a-z][a-z0-9_]*)\s*\}\}")
 """Langfuse 텍스트 프롬프트의 변수 표기와 같습니다. 그쪽 화면에서도 변수로 보입니다."""
@@ -57,27 +57,6 @@ def assemble(
     messages: list[BaseMessage] = [SystemMessage(filled)] if filled else []
     messages.extend(trailing(body) for name, body in sections.items() if name not in used and body)
     return stable(SystemMessage(head)), per_run(*messages)
-
-
-def assemble_input_first(
-    text: str,
-    sections: Sections,
-    *,
-    leading: Callable[[str], BaseMessage] = HumanMessage,
-) -> tuple[Stable, PerRun]:
-    """근거를 앞에, 지시를 뒤에 둡니다. 실행 하나에서 지시가 다른 호출 여럿이 같은 근거를 나눌 때 씁니다.
-
-    그런 호출끼리는 근거가 캐시 앞부분이 되고 지시만 갈립니다. 슬롯이 부른 섹션은 지시 안에 남고,
-    안 부른 섹션만 `leading` 메시지로 앞에 섭니다. 둘 다 실행 하나 동안 고정이라 전부 `PerRun` 입니다.
-    """
-    used = set(slot_names(text))
-    instructions = (
-        text
-        if not used
-        else _BLANK_RUN.sub("\n\n", SLOT.sub(lambda m: sections.get(m.group(1), ""), text)).strip()
-    )
-    ahead = [leading(body) for name, body in sections.items() if name not in used and body]
-    return stable(), per_run(*ahead, SystemMessage(instructions))
 
 
 def slot_names(text: str) -> tuple[str, ...]:

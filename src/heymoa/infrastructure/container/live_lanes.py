@@ -1,5 +1,6 @@
 """실시간 lane 의 조립입니다. 분류 cycle·관계 흐름·색인 따라잡기와 그 판정자입니다."""
 
+from dataclasses import dataclass, field
 from urllib.parse import urlsplit
 
 import httpx
@@ -20,7 +21,6 @@ from heymoa.infrastructure import observability
 from heymoa.infrastructure.agent.live.relations.graph import LangGraphRelationFlow
 from heymoa.infrastructure.agent.live.relations.jev_judge import JevRelationJudge
 from heymoa.infrastructure.agent.live.relations.judge import LiveRelationJudge
-from heymoa.infrastructure.config.settings import RuntimeSettings
 from heymoa.infrastructure.container.config import Settings
 from heymoa.infrastructure.injection import Registry
 from heymoa.infrastructure.llm.decisions import JevDecisions
@@ -33,7 +33,6 @@ from heymoa.infrastructure.persistence.deleted_note_dao import DeletedNoteDao
 from heymoa.infrastructure.persistence.live.live_index_dao import LiveIndexDao
 from heymoa.infrastructure.persistence.live.live_progress_dao import LiveProgressDao
 from heymoa.infrastructure.persistence.live.relation_claim_dao import RelationClaimDao
-from heymoa.infrastructure.persistence.live.relation_event_dao import RelationEventDao
 from heymoa.infrastructure.persistence.live.relation_queue_dao import RelationQueueDao
 from heymoa.infrastructure.persistence.search import (
     ProposalIndexDao,
@@ -47,13 +46,22 @@ from heymoa.infrastructure.server.relation_ledger import HttpRelationLedger
 from heymoa.infrastructure.workers.live_dispatch import LiveDispatchWorker
 from heymoa.infrastructure.workers.live_index import LiveIndexWorker
 from heymoa.infrastructure.workers.live_relations import LiveRelationWorker
+from heymoa.infrastructure.workers.nudge import Nudge
 
 __all__ = [
+    "LiveNudges",
     "build_judge_client",
     "live_dispatch",
     "live_index",
-    "relation_ledger",
 ]
+
+
+@dataclass(frozen=True, slots=True)
+class LiveNudges:
+    """회의 끝의 마지막 명제가 분류 → 색인 → 관계를 폴링 간격 없이 잇게 하는 신호입니다."""
+
+    index: Nudge = field(default_factory=Nudge)
+    relations: Nudge = field(default_factory=Nudge)
 
 
 def live_dispatch(
@@ -67,17 +75,19 @@ def live_dispatch(
     registry: Registry,
     judge_client: httpx.AsyncClient | None,
     tracing: observability.Callbacks,
+    nudges: LiveNudges | None = None,
 ) -> tuple[LiveDispatchWorker, LiveRelationWorker | None]:
     """분류 cycle 과 관계 흐름입니다. 관계 흐름은 cycle 의 신호를 받아야 해서 같은 자리에서 세웁니다.
 
     관계 스위치가 꺼져 있으면 관계 흐름을 세우지 않습니다.
     """
+    nudges = nudges or LiveNudges()
     lane = policies.lane
     remote = HttpLiveClient(server, policies.live.max_context_segments)
     judge = _judge(policies, judge_client)
     progress = registry.get(LiveProgressDao)
     index = registry.get(ProposalIndexDao, revival_batches=policies.indexing.revival_batches)
-    ledger = relation_ledger(settings.runtime, server, registry)
+    ledger = HttpRelationLedger(server, policies.relations)
     arrivals = registry.get(RelationQueueDao)
     stage = _relations(settings, policies, ledger, arrivals, index, models, judge)
     relations = (
@@ -95,7 +105,10 @@ def live_dispatch(
             arrivals,
             registry.get(RelationClaimDao),
             notes_per_tick=lane.relation_notes_per_tick,
-            retry_limit=lane.delivery_limit,
+            backoff_seconds=lane.relation_backoff_seconds,
+            backoff_max_seconds=lane.relation_backoff_max_seconds,
+            retry_window_seconds=lane.relation_retry_window_seconds,
+            failure_limit=lane.delivery_limit,
             lease_seconds=lane.relation_lease_seconds,
         )
     )
@@ -122,11 +135,15 @@ def live_dispatch(
         service,
         LiveDispatchObserver(),
         interval_seconds=lane.poll_interval_seconds,
+        wake_index=nudges.index.wake,
     )
     if relations is None:
         return worker, None
     return worker, LiveRelationWorker(
-        relations, LiveRelationObserver(), interval_seconds=lane.relation_poll_seconds
+        relations,
+        LiveRelationObserver(),
+        interval_seconds=lane.relation_poll_seconds,
+        sleep=nudges.relations.sleep,
     )
 
 
@@ -135,8 +152,10 @@ def live_index(
     server: httpx.AsyncClient,
     *,
     registry: Registry,
+    nudges: LiveNudges | None = None,
 ) -> LiveIndexWorker:
     """실시간 cycle 밖에서 색인을 따라잡는 작업입니다. 서버에는 끝난 회의에만 한 번 묻습니다."""
+    nudges = nudges or LiveNudges()
     progress = registry.get(LiveIndexDao)
     index = registry.get(ProposalIndexDao, revival_batches=policies.indexing.revival_batches)
     service = LiveIndexService(
@@ -147,7 +166,11 @@ def live_index(
         deleted_notes=registry.get(DeletedNoteDao),
     )
     return LiveIndexWorker(
-        service, LiveIndexObserver(), interval_seconds=policies.lane.index_interval_seconds
+        service,
+        LiveIndexObserver(),
+        interval_seconds=policies.lane.index_interval_seconds,
+        sleep=nudges.index.sleep,
+        wake_relations=nudges.relations.wake,
     )
 
 
@@ -173,17 +196,6 @@ def _judge(policies: Policies, client: httpx.AsyncClient | None) -> PropositionJ
         model=policies.live.judge.model,
         timeout_seconds=policies.lane.judge_timeout_seconds,
     )
-
-
-def relation_ledger(
-    runtime: RuntimeSettings,
-    server: httpx.AsyncClient,
-    registry: Registry,
-) -> RelationEventRepository:
-    """`server` 는 heymoa-server 가 실시간 관계를 보여 줘야 할 때 고릅니다."""
-    if runtime.relation_ledger == "server":
-        return HttpRelationLedger(server)
-    return registry.get(RelationEventDao)
 
 
 def _relations(

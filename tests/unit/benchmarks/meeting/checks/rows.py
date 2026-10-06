@@ -19,11 +19,9 @@ __all__ = [
     "RECEIPT",
     "SAID_ACTION",
     "SAID_DECISION",
-    "cluster",
-    "evaluation",
     "failed",
-    "relation",
     "row",
+    "section",
     "summary",
     "verdict_of",
 ]
@@ -44,78 +42,35 @@ def _reference(proposal: str, revision: int = 1) -> dict[str, Any]:
     return {"id": proposal, "revision": revision}
 
 
-def relation(
-    source: str = DECISION,
-    target: str = ACTION,
-    *,
-    kind: str = "EXECUTES",
-    judgment: str = "PROPOSED",
-    citations: tuple[str, ...] = (SAID_ACTION,),
-    revision: int = 1,
-    definition_version: int = 1,
-) -> dict[str, Any]:
-    return {
-        "source": _reference(source, revision),
-        "target": _reference(target),
-        "kind": kind,
-        "judgment": judgment,
-        "reason": "이유",
-        "citations": list(citations),
-        "label": "라벨",
-        "definition_version": definition_version,
-    }
-
-
-def evaluation(
-    axis: str = "REMAINING_QUESTIONS",
-    proposals: tuple[str, ...] = (DECISION,),
-    citations: tuple[str, ...] = (SAID_DECISION,),
-) -> dict[str, Any]:
-    observations = [
-        {
-            "axis": axis,
-            "observation": "관찰",
-            "suggestion": "제안",
-            "proposals": [_reference(p) for p in proposals],
-            "citations": list(citations),
-        }
-    ]
-    return {"observations": observations, "scope": "회의 전체", "criteria": "기준"}
-
-
-def cluster(ordinal: int, *members: str, agenda: str | None = None) -> dict[str, Any]:
+def section(ordinal: int, *members: str, agenda: str | None = None) -> dict[str, Any]:
     return {
         "ordinal": ordinal,
+        "title": f"안건 {ordinal}",
         "agenda": _reference(agenda) if agenda else None,
-        "members": [
-            {"proposal": _reference(m), "kind": "DECISION", "uncertain": False} for m in members
-        ],
+        "members": [_reference(m) for m in (*((agenda,) if agenda else ()), *members)],
+        "description": [],
+        "conclusions": [],
+        "open_items": [],
     }
 
 
-def summary(clusters: list[dict[str, Any]], mentioned: tuple[str, ...] = ()) -> dict[str, Any]:
-    paragraphs = [
-        {
-            "ordinal": 1,
-            "topic": "주제",
-            "sentences": [{"text": "문장", "proposals": [_reference(m) for m in mentioned]}],
-            "open": [],
-        }
-    ]
-    return {"clustering": {"clusters": clusters}, "paragraphs": paragraphs}
+def summary(
+    sections: list[dict[str, Any]],
+    mentioned: tuple[str, ...] = (),
+    headline: str | None = None,
+) -> dict[str, Any]:
+    """`mentioned` 를 가리키는 설명 문장 하나를 첫 안건에 둡니다."""
+    if mentioned:
+        sentence = {"text": "문장", "proposals": [_reference(m) for m in mentioned]}
+        sections = [sections[0] | {"description": [sentence]}, *sections[1:]]
+    return {"headline": headline, "decisions": [], "sections": sections}
 
 
 def row(
-    relations: list[dict[str, Any]] | None = None,
     *,
-    evaluation_result: dict[str, Any] | None = None,
     summary_result: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     regions: dict[str, Any] = {}
-    if relations is not None:
-        regions["RELATIONS"] = {"result": {"contexts": [], "relations": relations}}
-    if evaluation_result is not None:
-        regions["EVALUATION"] = {"result": evaluation_result}
     if summary_result is not None:
         regions["SUMMARY"] = {"result": summary_result}
     return {"case_id": "01-deploy-execution", "ok": True, "regions": regions}

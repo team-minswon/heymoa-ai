@@ -376,3 +376,50 @@ def test_요약의_승인_출처도_번호를_받아_상세로_이어진다() ->
         {"type": "DESCRIPTION", "revision": 1},
         KnowledgeHandle(PROJECT, 3, ApprovedReferenceDto(Tsid(9), 2)),
     )
+
+
+def test_이유와_근거가_빈_관계는_그_칸을_싣지_않습니다() -> None:
+    """회의에서 확정된 관계는 이유가 없고 근거가 비어 있습니다. 근거는 양 끝 항목의 것을 봅니다."""
+    unexplained = ApprovedRelationDto(
+        Tsid(30), item(9).reference, item(8).reference, "REFINES", "보강", 1, None, ()
+    )
+    relations = KnowledgeEntriesDto((KnowledgeRelationDto(unexplained, True),), False, None)
+    body = json.loads(_item(KnowledgeItemDto(3, item(9), relations, None), 10000))
+    assert {"reason", "evidence"} & body["relations"]["items"][0].keys() == set()
+
+
+def _fitting(full: str, more: bool, limit: int) -> str | None:
+    """다 실은 목록에서 뒤를 하나씩 빼 가며 처음으로 `limit` 안에 드는 글입니다."""
+    units = json.loads(full)["items"]["items"]
+    for count in range(len(units), 0, -1):
+        shortened = count < len(units) or more
+        text = json.dumps(
+            {
+                "items": {
+                    "items": units[:count],
+                    "has_more": shortened,
+                    "next_after": units[count - 1]["number"] if shortened else None,
+                }
+            },
+            ensure_ascii=False,
+            separators=(",", ":"),
+        )
+        if len(text) <= limit:
+            return text
+    return None
+
+
+@pytest.mark.parametrize("more", [False, True])
+def test_예산에_맞춘_목록은_뒤에서_하나씩_빼_본_결과와_같습니다(more: bool) -> None:
+    items = tuple(item(number, "내용" * number) for number in range(1, 8))
+    value = KnowledgeItemsDto(
+        3, KnowledgeEntriesDto(items, more, items[-1].reference.id if more else None)
+    )
+    full = _items(value, 100_000)
+    for limit in range(len(full) + 1):
+        expected = _fitting(full, more, limit)
+        if expected is None:
+            with pytest.raises(KnowledgeReadError):
+                _items(value, limit)
+        else:
+            assert _items(value, limit) == expected

@@ -14,9 +14,8 @@ from heymoa.application.dto.meeting_analysis.job import (
     MeetingAnalysisRequestDto,
 )
 from heymoa.application.dto.meeting_analysis.result import (
+    EVALUATION_RETIRED,
     AnalysisRegion,
-    EvaluationDraftsDto,
-    EvaluationResultDto,
     RegionFailureDto,
     RegionSuccessDto,
     RelationResultDto,
@@ -35,17 +34,16 @@ from heymoa.application.services.meeting_analysis.meeting_execution_service impo
 from heymoa.application.services.meeting_analysis.meeting_generation_service import (
     AgendaRoute,
     MeetingGenerationService,
+    ModelRoute,
 )
 from heymoa.domain.entities.transcript import Transcript
 from heymoa.infrastructure.agent.analysis.meeting_graph import LangGraphMeetingGeneration
-from heymoa.infrastructure.agent.analysis.relations_drafts_graph import LangGraphRelationsDrafts
 from heymoa.infrastructure.persistence.database.transaction_runner import TransactionRunner
 from heymoa.infrastructure.persistence.runs.meeting_analysis_run_dao import MeetingAnalysisRunDao
 from heymoa.infrastructure.persistence.runs.meeting_archive import input_version
 from tests.doubles.ports import (
     EmptyAgendas,
     EmptyProjects,
-    NoRelations,
     UnreachableProjects,
     idle_indexing,
 )
@@ -76,7 +74,7 @@ class Generation:
     ) -> AsyncGenerator[
         tuple[
             AnalysisRegion,
-            RegionSuccessDto[RelationResultDto | EvaluationResultDto] | RegionFailureDto,
+            RegionSuccessDto[RelationResultDto] | RegionFailureDto,
         ]
     ]:
         try:
@@ -94,7 +92,7 @@ class Generation:
                         return
                     yield region, RegionFailureDto("EVALUATION_FAILED", "평가에 실패했습니다.")
                 else:
-                    yield region, RegionSuccessDto(Tsid(902), RelationResultDto((), ()))
+                    yield region, RegionSuccessDto(Tsid(902), RelationResultDto())
         finally:
             self.closed = True
 
@@ -103,6 +101,7 @@ class Notifier:
     def __init__(self, runs: MeetingAnalysisRunDao) -> None:
         self.runs = runs
         self.calls: list[tuple[MeetingAnalysisRunDto, CallbackTarget]] = []
+        self.progress: list[MeetingAnalysisRunDto] = []
         self.fail = False
 
     async def notify(self, run: MeetingAnalysisRunDto, target: CallbackTarget) -> None:
@@ -111,6 +110,10 @@ class Notifier:
         self.calls.append((run, target))
         if self.fail:
             raise OSError("ACK lost")
+
+    async def notify_progress(self, run: MeetingAnalysisRunDto, target: CallbackTarget) -> None:
+        assert run.status is MeetingRunStatus.RUNNING and run.results
+        self.progress.append(run)
 
 
 @pytest.fixture
@@ -328,9 +331,6 @@ async def test_준비_실패는_보관하고_재요청에_관측됩니다(
             return RegionFailureDto(code, "준비에 실패했습니다.")
 
     class Model:
-        async def generate_evaluation(self, *args: Any) -> EvaluationDraftsDto:
-            pytest.fail("준비 실패 뒤 모델을 호출했습니다")
-
         async def generate_assignments(self, *args: Any) -> AssignmentDraftsDto:
             pytest.fail("준비 실패 뒤 모델을 호출했습니다")
 
@@ -344,12 +344,9 @@ async def test_준비_실패는_보관하고_재요청에_관측됩니다(
         LangGraphMeetingGeneration(
             MeetingGenerationService(
                 Readiness(),
-                Model(),
                 result_version_factory=new_tsid,
-                relations=LangGraphRelationsDrafts(
-                    Model(), NoRelations(), UnreachableProjects(), 3
-                ),
-                agendas=AgendaRoute(EmptyAgendas(), False, lambda _run, _summary: None),
+                models=ModelRoute(Model(), Model(), UnreachableProjects(), 3),
+                agendas=AgendaRoute(EmptyAgendas(), lambda _run, _summary: None),
             )
         ),
         notifier,
@@ -360,7 +357,10 @@ async def test_준비_실패는_보관하고_재요청에_관측됩니다(
         lease_seconds=RUN_LEASE,
     )
     terminal = await service.execute(request_body)
-    assert all(item.failure is not None and item.failure.code == code for item in terminal.results)
+    assert {item.region: item.failure and item.failure.code for item in terminal.results} == {
+        AnalysisRegion.RELATIONS: code,
+        AnalysisRegion.EVALUATION: EVALUATION_RETIRED.code,
+    }
     assert await service.accept(request_body) == terminal
     assert await service.execute(request_body) == terminal
 
@@ -459,15 +459,15 @@ async def test_단순_재접수가_예약된_생성을_막지_않습니다(
 async def test_한_판_기한을_넘기면_끝난_영역을_실어_종결_콜백을_보냅니다(
     database: TransactionRunner, factory: Any, request_body: Any
 ) -> None:
+    request = replace(
+        request_body, requested=frozenset({AnalysisRegion.RELATIONS, AnalysisRegion.SUMMARY})
+    )
+
     class Ready:
         async def find_failure(self, inputs: Any) -> None:
             return None
 
-    class HangingEvaluation:
-        async def generate_evaluation(self, *args: Any) -> EvaluationDraftsDto:
-            await asyncio.sleep(3600)
-            raise AssertionError("기한이 먼저 끊습니다")
-
+    class NoAssignments:
         async def generate_assignments(self, *args: Any) -> AssignmentDraftsDto:
             return AssignmentDraftsDto(())
 
@@ -486,12 +486,9 @@ async def test_한_판_기한을_넘기면_끝난_영역을_실어_종결_콜백
         LangGraphMeetingGeneration(
             MeetingGenerationService(
                 Ready(),
-                HangingEvaluation(),
                 result_version_factory=new_tsid,
-                relations=LangGraphRelationsDrafts(
-                    HangingEvaluation(), NoRelations(), EmptyProjects(), 3
-                ),
-                agendas=AgendaRoute(HangingAgendas(), False, lambda _run, _summary: None),
+                models=ModelRoute(NoAssignments(), NoAssignments(), EmptyProjects(), 3),
+                agendas=AgendaRoute(HangingAgendas(), lambda _run, _summary: None),
                 run_timeout_seconds=0.2,
             )
         ),
@@ -503,15 +500,18 @@ async def test_한_판_기한을_넘기면_끝난_영역을_실어_종결_콜백
         lease_seconds=RUN_LEASE,
     )
     async with asyncio.timeout(5):
-        terminal = await service.execute(request_body)
+        terminal = await service.execute(request)
 
     assert [call[0] for call in notifier.calls] == [terminal]
+    assert [[item.region for item in run.results] for run in notifier.progress] == [
+        [AnalysisRegion.RELATIONS]
+    ]
     assert {
         item.region: None if item.failure is None else item.failure.code
         for item in terminal.results
     } == {
-        region: None if region is AnalysisRegion.RELATIONS else "GENERATION_TIMEOUT"
-        for region in request_body.requested
+        AnalysisRegion.RELATIONS: None,
+        AnalysisRegion.SUMMARY: "GENERATION_TIMEOUT",
     }
 
 

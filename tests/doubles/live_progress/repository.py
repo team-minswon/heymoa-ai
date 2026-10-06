@@ -47,6 +47,11 @@ class FakeLiveProgresses(
         """회의 → 관계 담당을 쥔 쪽입니다. 대역은 만료를 보지 않습니다."""
         self.indexed_open: dict[Tsid, set[str]] = {}
         """색인이 열렸다고 아는 명제입니다. 저장소에서는 `candidate_index` 가 이 자리입니다."""
+        self.relation_marks: dict[Tsid, int] = {}
+        """판정 대기 번호입니다. 적지 않은 회의는 한 번 표시된 것으로 봅니다."""
+        self.relation_drained: dict[Tsid, int] = {}
+        self.deferred: list[Tsid] = []
+        """판정 대기 순서를 뒤로 미룬 회의입니다."""
         for note_id, attempt in (attempts or {}).items():
             if note_id != attempt.note_id or attempt.status is not AttemptStatus.STARTED:
                 raise ValueError("attempt fixture 는 그 note 의 STARTED 시도여야 합니다")
@@ -64,6 +69,7 @@ class FakeLiveProgresses(
             self.progress.get(note_id),
             self.open_attempt(note_id),
             self._has_waiting(note_id),
+            self._next_waiting_at(note_id),
         )
 
     async def find_states_by_note_ids(
@@ -71,7 +77,10 @@ class FakeLiveProgresses(
     ) -> dict[Tsid, LiveNoteStateDto]:
         return {
             note_id: LiveNoteStateDto(
-                self.progress[note_id], self.open_attempt(note_id), self._has_waiting(note_id)
+                self.progress[note_id],
+                self.open_attempt(note_id),
+                self._has_waiting(note_id),
+                self._next_waiting_at(note_id),
             )
             for note_id in note_ids
             if note_id in self.progress
@@ -115,6 +124,20 @@ class FakeLiveProgresses(
         blocked = replace(current, lane_status=status, lane_failure=failure)
         self.progress[note_id] = blocked
         return blocked
+
+    async def update_lane_idle(self, note_id: Tsid, watermark_sequence: int, failure: str) -> bool:
+        current = self.progress.get(note_id)
+        if (
+            current is None
+            or current.lane_status is not LaneStatus.ACTIVE
+            or current.watermark_sequence != watermark_sequence
+            or current.boundary_sequence is not None
+        ):
+            return False
+        self.progress[note_id] = replace(
+            current, lane_status=LaneStatus.STOPPED_IDLE, lane_failure=failure
+        )
+        return True
 
     async def update_lane_active(self, note_id: Tsid) -> LiveProgressDto:
         current = self.progress.get(note_id)
@@ -258,19 +281,32 @@ class FakeLiveProgresses(
     async def find_unjudged_notes(self, limit: int) -> tuple[UnjudgedNoteDto, ...]:
         found = []
         for note_id, progress in self.progress.items():
-            waiting = self.indexed_open.get(note_id, set()) - self.relation_judged.get(
-                note_id, set()
-            )
+            mark = self.relation_marks.get(note_id, 1)
             if (
                 progress.lane_status is LaneStatus.ACTIVE
                 and progress.watermark_sequence
-                and progress.boundary_sequence is None
-                and waiting
+                and mark > self.relation_drained.get(note_id, 0)
             ):
                 found.append(
-                    UnjudgedNoteDto(note_id, progress.watermark_sequence, frozenset(waiting))
+                    UnjudgedNoteDto(
+                        note_id,
+                        progress.watermark_sequence,
+                        frozenset(self._unjudged(note_id)),
+                        mark,
+                        progress.boundary_sequence is not None,
+                    )
                 )
         return tuple(found[:limit])
+
+    async def defer_mark(self, note_id: Tsid) -> None:
+        self.deferred.append(note_id)
+
+    async def mark_drained(self, note_id: Tsid, mark: int) -> None:
+        if self.relation_marks.get(note_id, 1) == mark and not self._unjudged(note_id):
+            self.relation_drained[note_id] = mark
+
+    def _unjudged(self, note_id: Tsid) -> set[str]:
+        return self.indexed_open.get(note_id, set()) - self.relation_judged.get(note_id, set())
 
     async def save_judged(self, note_id: Tsid, propositions: Sequence[str]) -> None:
         self.relation_judged.setdefault(note_id, set()).update(propositions)
@@ -281,6 +317,16 @@ class FakeLiveProgresses(
     async def unclaim(self, note_id: Tsid, owner: Tsid) -> None:
         if self.relation_leases.get(note_id) == owner:
             del self.relation_leases[note_id]
+
+    def _next_waiting_at(self, note_id: Tsid) -> datetime | None:
+        due = [
+            item.next_attempt_at
+            for item in self.log
+            if item.note_id == note_id
+            and is_waiting(item.status, item.next_attempt_at)
+            and item.next_attempt_at is not None
+        ]
+        return min(due, default=None)
 
     def _has_waiting(self, note_id: Tsid) -> bool:
         return any(item.note_id == note_id and self._is_due(item, self.now) for item in self.log)

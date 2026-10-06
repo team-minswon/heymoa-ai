@@ -219,13 +219,8 @@ class ProjectExecutionService:
 
         `claimed_at` 은 claim 쓰기를 시작한 `time.monotonic()` 입니다. 첫 확인 예산이 거기서 시작합니다.
         """
-        seconds = self._lease_ttl()
         return renewing_lease(
-            partial(
-                self._runs.update,
-                run_id,
-                lambda run, now: run.renew_claim(owner, now + timedelta(seconds=seconds)),
-            ),
+            partial(self._runs.renew_claim, run_id, owner, self._lease_ttl()),
             self._lease_renewal,
             run_id,
             conflict=ProjectRunConflictError,

@@ -20,6 +20,8 @@ class RejectionReason(StrEnum):
     PAIR_PREFER = "PAIR_PREFER"
     PAIR_REVIEW = "PAIR_REVIEW"
     """겹침을 정하지 못해 보류했습니다. 재확인으로 보냅니다."""
+    ALREADY_LINKED = "ALREADY_LINKED"
+    """도착이 이미 반대 방향의 열린 관계로 이어져 있습니다. 같은 쌍에 관계는 하나입니다."""
 
 
 @dataclass(frozen=True, slots=True)

@@ -73,15 +73,18 @@ class ApprovedRelationDto:
     kind: str
     label: str
     definition_version: int
-    reason: str
+    reason: str | None
+    """생성 당시 설명입니다. 회의 원장에서 확정된 관계는 설명이 없어 None 이고 근거도 비어 있습니다."""
     evidence: tuple[Tsid, ...]
     conditions: str | None = None
 
     def __post_init__(self) -> None:
         if self.source.id == self.target.id or self.definition_version < 1:
             raise ValueError("승인 관계의 끝점·정의 버전이 올바르지 않습니다")
-        if any(not value.strip() for value in (self.kind, self.label, self.reason)):
-            raise ValueError("승인 관계의 생성 당시 설명이 필요합니다")
+        if not self.kind.strip() or not self.label.strip():
+            raise ValueError("승인 관계의 종류와 이름이 필요합니다")
+        if self.reason is not None and not self.reason.strip():
+            raise ValueError("승인 관계의 생성 당시 설명은 빈 문자열일 수 없습니다")
         if self.conditions is not None and not self.conditions.strip():
             raise ValueError("승인 관계의 조건은 빈 문자열일 수 없습니다")
 
@@ -92,8 +95,6 @@ class ProjectSnapshotDto:
     description: str | None
     description_revision: int
     approval_version: int
-    complete: bool
-    consistent: bool
     items: tuple[ApprovedItemDto, ...]
     relations: tuple[ApprovedRelationDto, ...]
     evidence: tuple[ApprovedEvidenceDto, ...]

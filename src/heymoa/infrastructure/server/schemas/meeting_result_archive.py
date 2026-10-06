@@ -10,7 +10,7 @@ from typing import Any
 from heymoa.application.dto.meeting_analysis.result import AnalysisRegion
 from heymoa.application.dto.meeting_analysis.run import ArchivedRegionDto
 from heymoa.infrastructure.server.schemas.meeting_results import (
-    MeetingEvaluationBody,
+    MeetingItemEnrichmentBody,
     MeetingRelationsBody,
     MeetingSummaryBody,
 )
@@ -20,7 +20,7 @@ __all__ = ["parse_archived_result"]
 
 def parse_archived_result(
     archived: ArchivedRegionDto,
-) -> MeetingRelationsBody | MeetingEvaluationBody | MeetingSummaryBody:
+) -> MeetingRelationsBody | MeetingSummaryBody | MeetingItemEnrichmentBody:
     """보관 형식만 옮깁니다. 현재 관계 enum이나 모델로 과거 결과를 다시 판정하지 않습니다."""
     if archived.body is None:
         raise ValueError("성공 결과의 보관 본문이 없습니다")
@@ -33,29 +33,23 @@ def parse_archived_result(
         raise ValueError("지원하지 않는 보관 형식입니다")
     try:
         if archived.region is AnalysisRegion.RELATIONS:
-            return _relations(value, version)
+            return _relations(value)
         if archived.region is AnalysisRegion.SUMMARY:
             return _summary(value)
-        return _evaluation(value)
+        if archived.region is AnalysisRegion.ITEM_ENRICHMENT:
+            return MeetingItemEnrichmentBody.model_validate(
+                {"assignments": [_assignment(item) for item in value["assignments"]]}
+            )
+        raise ValueError(f"성공 본문을 보내지 않는 영역입니다: {archived.region.value}")
     except (KeyError, TypeError) as error:
         raise ValueError("보관 결과의 필드 형식이 올바르지 않습니다") from error
 
 
-def _relations(value: dict[str, Any], version: int | None) -> MeetingRelationsBody:
-    # 버전 없는 초기 보관분은 관계만 camelCase였고 맥락·평가는 안쪽 형식이었습니다.
-    contexts = [dict(item, proposal=_reference(item["proposal"])) for item in value["contexts"]]
-    relations = value["relations"]
-    if version == 1:
-        relations = [
-            dict(item, source=_reference(item["source"]), target=_reference(item["target"]))
-            for item in relations
-        ]
-    # 담당·기한과 프로젝트 대비를 싣기 전의 보관분에는 그 목록이 없습니다.
+def _relations(value: dict[str, Any]) -> MeetingRelationsBody:
+    # 옛 보관분의 회의 안 관계·맥락·담당은 보낼 칸이 없어 읽지 않습니다. 프로젝트 대비를 싣기 전의
+    # 보관분에는 그 목록이 없습니다.
     return MeetingRelationsBody.model_validate(
         {
-            "contexts": contexts,
-            "relations": relations,
-            "assignments": [_assignment(item) for item in value.get("assignments", [])],
             "projectRelations": [
                 _project_relation(item) for item in value.get("project_relations", [])
             ],
@@ -68,9 +62,7 @@ def _assignment(item: dict[str, Any]) -> dict[str, Any]:
     return {
         "proposal": _reference(item["proposal"]),
         "assignee": _assignee(item["assignee"]),
-        "assigneeCandidates": [_assignee(candidate) for candidate in item["assignee_candidates"]],
         "due": item["due"],
-        "dueCandidates": item["due_candidates"],
         "citations": item["citations"],
     }
 
@@ -125,10 +117,8 @@ def _assignee(value: dict[str, Any] | None) -> dict[str, Any] | None:
 
 
 def _summary(value: dict[str, Any]) -> MeetingSummaryBody:
-    # 요약 보관은 첫 버전부터 안쪽 형식이고 참조만 wire 모양으로 옮깁니다.
-    converted = _with_wire_references(value)
-    converted["clusters"] = converted.pop("clustering")["clusters"]
-    return MeetingSummaryBody.model_validate(converted)
+    # 요약 보관은 안쪽 형식이고 참조만 wire 모양으로 옮깁니다. 옛 모양은 보관을 읽을 때 실패로 바뀝니다.
+    return MeetingSummaryBody.model_validate(_with_wire_references(value))
 
 
 def _with_wire_references(value: Any) -> Any:
@@ -140,11 +130,3 @@ def _with_wire_references(value: Any) -> Any:
     if isinstance(value, list):
         return [_with_wire_references(item) for item in value]
     return value
-
-
-def _evaluation(value: dict[str, Any]) -> MeetingEvaluationBody:
-    observations = [
-        dict(item, proposals=[_reference(ref) for ref in item["proposals"]])
-        for item in value["observations"]
-    ]
-    return MeetingEvaluationBody.model_validate(dict(value, observations=observations))

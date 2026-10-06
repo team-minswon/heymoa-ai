@@ -86,12 +86,8 @@ def validate_agenda_starts(
 def build_reading_input(
     inputs: MeetingInputDto, agendas: Agendas, unit: AgendaUnit
 ) -> AgendaReadingInputDto:
-    """처리 단위 하나의 해석 입력입니다. 관계는 두 끝이 그 단위 안에 있는 것만 싣습니다."""
-    proposals = _proposals(inputs)
-    inside = set(unit.proposals)
-    cluster = agendas.clustering.clusters[unit.agenda - 1]
-    relations = tuple(r for r in cluster.relations if r.source in inside and r.target in inside)
-    return AgendaReadingInputDto(inputs, tuple(proposals[r] for r in unit.proposals), relations)
+    """처리 단위 하나의 해석 입력입니다."""
+    return AgendaReadingInputDto(inputs, tuple(agendas.proposals[r] for r in unit.proposals))
 
 
 def to_reading(draft: AgendaReadingDraftDto, unit: AgendaUnit) -> AgendaReading:
@@ -109,17 +105,16 @@ def to_reading(draft: AgendaReadingDraftDto, unit: AgendaUnit) -> AgendaReading:
     return reading
 
 
-def build_fallback_reading(inputs: MeetingInputDto, unit: AgendaUnit) -> AgendaReading:
+def build_fallback_reading(agendas: Agendas, unit: AgendaUnit) -> AgendaReading:
     """명제를 발화 순으로 늘어놓습니다."""
-    proposals = _proposals(inputs)
-    listed = tuple(SummarySentenceDto(proposals[r].content, (r,), ()) for r in unit.proposals)
+    listed = tuple(SummarySentenceDto(agendas.proposals[r].content, (r,)) for r in unit.proposals)
     return AgendaReading(None, listed, (), (), 0)
 
 
 def to_lead_synthesis(
     draft: DecisionSynthesisDraftDto, candidates: tuple[MeetingProposalDto, ...]
 ) -> LeadSynthesis:
-    """종합 초안의 근거 번호를 도입 후보 명제로 되돌립니다. 낸 결정이 모두 버려지면 거절합니다."""
+    """종합 초안의 근거 번호를 회의 결정 후보 명제로 되돌립니다. 낸 결정이 모두 버려지면 거절합니다."""
     refs = tuple(p.reference for p in candidates)
     decisions, dropped = _resolve(draft.decisions, refs)
     if draft.decisions and not decisions:
@@ -140,10 +135,6 @@ def to_unit_failure(error: Exception) -> UnitFailure:
     return UnitFailure.FAILED
 
 
-def _proposals(inputs: MeetingInputDto) -> dict[ProposalReferenceDto, MeetingProposalDto]:
-    return {p.reference: p for p in inputs.current_items}
-
-
 def _resolve(
     drafts: tuple[NumberedSentenceDraftDto, ...], refs: tuple[ProposalReferenceDto, ...]
 ) -> tuple[tuple[SummarySentenceDto, ...], int]:
@@ -155,7 +146,7 @@ def _resolve(
         dropped += len(draft.proposals) - len(inside)
         text = display_text(draft.text)
         if text and inside:
-            kept.append(SummarySentenceDto(text, inside, ()))
+            kept.append(SummarySentenceDto(text, inside))
         else:
             dropped += 1
     return tuple(kept), dropped

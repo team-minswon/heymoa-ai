@@ -28,6 +28,7 @@ __all__ = ["ProjectAnalysisRunDao"]
 class ProjectAnalysisRunDao(AnalysisRunDao[ProjectAnalysisRunDto], ProjectAnalysisRunRepository):
     record_type = ProjectRunRecord
     missing = ProjectRunConflictError
+    running = ProjectRunStatus.RUNNING
 
     @transactional()
     def get_or_create(self, job: ProjectAnalysisJobDto) -> ProjectAnalysisRunDto:

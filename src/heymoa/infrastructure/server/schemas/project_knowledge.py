@@ -113,7 +113,7 @@ class ApprovedRelationBody(ServerBody):
     kind: StrictStr
     label: StrictStr
     definition_version: Annotated[int, Field(strict=True, ge=1, le=INT64_MAX)]
-    reason: StrictStr
+    reason: StrictStr | None
     conditions: StrictStr | None
     evidence: list[KnowledgeTsid]
 
@@ -146,6 +146,16 @@ class KnowledgeItemBody(ServerBody):
     item: ApprovedItemBody
     relations: KnowledgePageBody[ApprovedRelationBody] | None
     evidence: KnowledgePageBody[_ApprovedEvidenceBody] | None
+
+
+class KnowledgeChangesBody(ServerBody):
+    """`since` 뒤로 바뀐 항목입니다(APP-921). 커서는 첫 쪽의 승인 버전을 고정합니다."""
+
+    approval_version: Annotated[int, Field(strict=True, ge=0, le=INT64_MAX)]
+    items: list[ApprovedItemBody]
+    ended_item_ids: list[KnowledgeTsid]
+    has_more: StrictBool
+    next_cursor: StrictStr | None
 
 
 class KnowledgeResponseBody(ServerBody):

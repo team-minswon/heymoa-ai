@@ -6,8 +6,9 @@ from dataclasses import dataclass
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.policies.relations import RelationRule
 from heymoa.domain.value_objects.proposal import ProposalKind
+from heymoa.domain.value_objects.relation_lifecycle import RelationEventVo
 
-__all__ = ["RelationCountsDto", "RelationQueryDto", "RelationQuestionDto"]
+__all__ = ["RelationCountsDto", "RelationHistoryDto", "RelationQueryDto", "RelationQuestionDto"]
 
 
 @dataclass(frozen=True, slots=True)
@@ -40,6 +41,15 @@ class RelationQueryDto:
 
 
 @dataclass(frozen=True, slots=True)
+class RelationHistoryDto:
+    """원장에서 읽은 한 회의의 이력입니다."""
+
+    events: tuple[RelationEventVo, ...]
+    dropped: int = 0
+    """우리 사건으로 읽지 못해 뺀 원장 사건 수입니다."""
+
+
+@dataclass(frozen=True, slots=True)
 class RelationCountsDto:
     """관계 흐름 한 번이 한 일의 수입니다. 관측 어댑터가 그립니다."""
 
@@ -55,3 +65,7 @@ class RelationCountsDto:
     """질문 하나의 후보 상한에 잘려 묻지 못한 관계 × 후보 수입니다."""
     failure_types: tuple[str, ...] = ()
     """관계 없음으로 닫은 도착마다 판정자가 실패한 예외 유형입니다. 상한을 넘으면 `TimeoutError` 입니다."""
+    ledger_rejections: tuple[str, ...] = ()
+    """원장이 거절한 사건마다의 사유입니다."""
+    dropped_history: int = 0
+    """읽은 이력에서 생애주기 규칙을 어겨 접지 않고 뺀 사건 수입니다."""

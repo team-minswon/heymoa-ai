@@ -24,16 +24,21 @@ MAX_FRONTIER = 20
 
 @dataclass(frozen=True, slots=True)
 class GraphTraversalDto:
-    """시작 항목에서 한 승인 버전을 여러 단계 읽어 달라는 요청입니다."""
+    """시작 항목에서 승인된 관계를 여러 단계 읽어 달라는 요청입니다.
+
+    `approval_version` 이 있으면 모든 단계를 그 버전으로 읽고, 다른 버전이 오면 충돌입니다. None 이면
+    고정하지 않고 읽을 때마다의 현재를 읽습니다.
+    """
 
     project_id: Tsid
-    approval_version: int
+    approval_version: int | None
     start: tuple[ApprovedReferenceDto, ...]
     direction: TraversalDirection
     depth: int
 
     def __post_init__(self) -> None:
-        require_approval_version(self.approval_version)
+        if self.approval_version is not None:
+            require_approval_version(self.approval_version)
         _require_frontier(self.start)
         if self.depth < 1:
             raise ValueError("탐색 깊이는 양수여야 합니다")
@@ -48,13 +53,15 @@ class FrontierReadDto:
     """
 
     project_id: Tsid
-    approval_version: int
+    approval_version: int | None
+    """None 이면 서버의 현재 버전을 읽습니다."""
     frontier: tuple[ApprovedReferenceDto, ...]
     direction: TraversalDirection
     limit: int
 
     def __post_init__(self) -> None:
-        require_approval_version(self.approval_version)
+        if self.approval_version is not None:
+            require_approval_version(self.approval_version)
         _require_frontier(self.frontier)
         if not 1 <= self.limit <= MAX_PAGE_SIZE:
             raise ValueError("한 번 읽기 관계 상한은 1~100이어야 합니다")
@@ -92,7 +99,8 @@ class TraversalResultDto:
     것은 `reads` 에만 셉니다.
     """
 
-    approval_version: int
+    approval_version: int | None
+    """요청한 승인 버전입니다. 고정하지 않은 탐색은 단계마다 버전이 다를 수 있어 None 입니다."""
     outcome: TraversalOutcome
     items: tuple[ApprovedItemDto, ...]
     relations: tuple[ApprovedRelationDto, ...]
@@ -103,7 +111,8 @@ class TraversalResultDto:
     chunks: int
 
     def __post_init__(self) -> None:
-        require_approval_version(self.approval_version)
+        if self.approval_version is not None:
+            require_approval_version(self.approval_version)
         _require_graph(self.relations, self.items)
         _require_unique(self.unread, "읽지 못한 frontier")
         if self.outcome.is_partial != bool(self.unread):

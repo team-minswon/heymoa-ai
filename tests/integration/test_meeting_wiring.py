@@ -1,5 +1,6 @@
+import json
 from dataclasses import replace
-from typing import Any, cast
+from typing import Any
 
 import httpx
 
@@ -7,7 +8,6 @@ from heymoa.application.dto.meeting_analysis.job import MeetingAnalysisRequestDt
 from heymoa.application.dto.meeting_analysis.run import MeetingRunStatus
 from heymoa.application.dto.project_knowledge import KnowledgeReaderDto
 from heymoa.application.identifiers.tsid import Tsid
-from heymoa.infrastructure.config.settings import RuntimeSettings
 from heymoa.infrastructure.container.analysis_lanes import (
     build_meeting_analysis,
 )
@@ -47,7 +47,6 @@ async def test_실제_조립은_빈_회의를_보관하고_동일_결과를_재�
     policies = load_policies()
     async with httpx.AsyncClient(transport=httpx.MockTransport(receive)) as client:
         service = build_meeting_analysis(
-            RuntimeSettings(),
             policies,
             registry_for(database, None),
             client,
@@ -56,11 +55,12 @@ async def test_실제_조립은_빈_회의를_보관하고_동일_결과를_재�
             list,
             Search(),  # type: ignore[arg-type]
             UnreachableProjects(),
-            cast(Any, None),
         )
         assert (await service.accept(request)).status is MeetingRunStatus.ACCEPTED
         terminal = await service.execute(request)
         assert terminal.status is MeetingRunStatus.TERMINAL
         assert await service.accept(request) == terminal
         assert await service.execute(request) == terminal
-    assert len(callbacks) == 2 and callbacks[0] == callbacks[1]
+    [*progress, first, again] = [json.loads(body) for body in callbacks]
+    assert {body["status"] for body in progress} <= {"RUNNING"}
+    assert first == again and first["status"] == "TERMINAL"

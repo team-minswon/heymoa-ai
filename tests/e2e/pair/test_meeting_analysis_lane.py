@@ -30,6 +30,14 @@ def _regions(server_sql: Sql, note: str) -> str:
     )
 
 
+ALL_REGIONS = "ITEM_ENRICHMENT=SUCCEEDED,RELATIONS=SUCCEEDED,SUMMARY=SUCCEEDED"
+"""화자 분리가 성공한 회의의 두 요청을 합친 영역입니다. 요청 B 는 화자 분리 뒤라 흐름 상태보다 늦게 올 수 있습니다."""
+
+
+def _settled_regions(server_sql: Sql, note: str, expected: str) -> str:
+    return wait_until(lambda: _regions(server_sql, note), lambda value: value == expected)
+
+
 def _flow(server_api: Api, note: str) -> str:
     status: str = server_api("GET", f"/v1/notes/{note}/analyses/flow")[1]["data"]["status"]
     return status
@@ -81,11 +89,11 @@ def test_프로젝트_개념_요약_결과가_callback_으로_돌아옵니다(ap
     assert (approved, int(answered) > 0) == (200, True)
 
 
-def test_분석한_회의의_세_영역이_모두_성공합니다(analysed: str, server_sql: Sql) -> None:
-    """**평가·요약이 `INVALID_OUTPUT` 이면 선별이 입력 표 밖 참조를 받은 것입니다.**"""
-    assert _regions(server_sql, analysed) == (
-        "EVALUATION=SUCCEEDED,RELATIONS=SUCCEEDED,SUMMARY=SUCCEEDED"
-    )
+def test_요청_A_의_요약_대비와_요청_B_의_담당이_모두_성공합니다(
+    analysed: str, server_sql: Sql
+) -> None:
+    """**요약·담당이 `INVALID_OUTPUT` 이면 선별이 입력 표 밖 참조를 받은 것입니다.**"""
+    assert _settled_regions(server_sql, analysed, ALL_REGIONS) == ALL_REGIONS
 
 
 def test_요약은_안건_경로의_결정_종합이_낸_제목으로_나갑니다(
@@ -101,16 +109,21 @@ def test_요약은_안건_경로의_결정_종합이_낸_제목으로_나갑니�
     )
 
 
-def test_할_일에_담당과_기한이_검토_항목으로_남습니다(analysed: str, server_sql: Sql) -> None:
-    assert (
-        server_sql(
-            "SELECT count(*) > 0 FROM meeting_review_items i "
-            "JOIN meeting_reviews r ON r.id = i.review_id "
-            f"WHERE r.note_id='{analysed}' AND i.kind='ACTION_ITEM' "
-            "AND i.assignee_type IS NOT NULL AND i.due_date IS NOT NULL"
+def test_할_일에_담당과_기한_제안이_검토_항목에_붙습니다(analysed: str, server_api: Api) -> None:
+    """담당·기한은 화자 분리 뒤의 요청 B(ITEM_ENRICHMENT)로만 오고, server 는 검토 항목의 제안으로 보입니다."""
+
+    def suggested() -> str:
+        items = server_api("GET", f"/v1/notes/{analysed}/meeting-review")[1]["data"]["items"]
+        return str(
+            any(
+                (item["suggestedAssignment"] or {}).get("assignee") is not None
+                and item["suggestedAssignment"]["due"] is not None
+                for item in items
+                if item["kind"] == "ACTION_ITEM"
+            )
         )
-        == "t"
-    )
+
+    assert wait_until(suggested, lambda value: value == "True") == "True"
 
 
 def test_검토를_확정하면_프로젝트_할_일이_생깁니다(approved: int, server_sql: Sql) -> None:
@@ -170,30 +183,17 @@ def test_화자_분리_잡이_없는_회의는_자동_요청으로_검토_가능
     assert _flow(server_api, speakerless) == "REVIEWABLE"
 
 
-def test_화자_분리가_실패한_회의는_다시_요청하면_검토_가능에_섭니다(
+def test_화자_분리가_실패한_회의도_자동_요청으로_검토_가능에_섭니다(
     failed_diarization: str, server_api: Api
 ) -> None:
     assert _flow(server_api, failed_diarization) == "REVIEWABLE"
 
 
-def test_화자_정보가_없는_회의의_담당은_후보로만_남습니다(
+def test_화자_정보가_없는_회의는_담당을_요청하지_않고_요약과_대비만_냅니다(
     speakerless: str, server_sql: Sql
 ) -> None:
-    """가짜 모델은 화자 표가 비면 첫 참여자를 확정 담당으로 냅니다. AI 가 그것을 후보로 내려야 합니다.
-
-    담당 판정이 하나도 없으면 집계가 비어 실패합니다 — 이 경로를 안 지난 것을 통과로 보지 않습니다.
-    """
-    assert (
-        server_sql(
-            "SELECT bool_and(coalesce(a->'assignee', 'null'::jsonb) = 'null'::jsonb "
-            "AND jsonb_array_length(a->'assigneeCandidates') > 0) "
-            "FROM meeting_analysis_requests q, "
-            "jsonb_array_elements(q.callback_body::jsonb->'regions') r, "
-            "jsonb_array_elements(r->'result'->'assignments') a "
-            f"WHERE q.note_id='{speakerless}' AND r->>'region' = 'RELATIONS'"
-        )
-        == "t"
-    )
+    """담당·기한(ITEM_ENRICHMENT)은 화자 분리가 성공한 뒤의 요청 B 에만 있습니다. 화자가 없으면 요청 B 가 없습니다."""
+    assert _regions(server_sql, speakerless) == "RELATIONS=SUCCEEDED,SUMMARY=SUCCEEDED"
 
 
 PARTIAL = "0K9GVJT2Y4"
@@ -217,8 +217,5 @@ def test_항목_일부를_버린_실시간_분석이_있어도_서버가_스스�
         f"WHERE note_id='{partially_read}' AND completed_at IS NOT NULL "
         "AND rejection_reason IS NULL AND cardinality(drop_reasons) > 0"
     )
-    assert (partial, _flow(server_api, partially_read), _regions(server_sql, partially_read)) == (
-        "t",
-        "REVIEWABLE",
-        "EVALUATION=SUCCEEDED,RELATIONS=SUCCEEDED,SUMMARY=SUCCEEDED",
-    )
+    regions = _settled_regions(server_sql, partially_read, ALL_REGIONS)
+    assert (partial, _flow(server_api, partially_read), regions) == ("t", "REVIEWABLE", ALL_REGIONS)

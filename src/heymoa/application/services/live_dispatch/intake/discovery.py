@@ -70,7 +70,7 @@ async def _discover(
     한 회의의 줄 하나로 tick 전체를 건너뛰면 모든 회의가 멈춥니다. 버린 회의는 목록이 답하지 못한
     회의처럼 `/transcript` 로 직접 봅니다.
     """
-    discoveries: tuple[MeetingDiscoveryDto, ...] = ()
+    discoveries: list[MeetingDiscoveryDto] = []
     malformed: dict[Tsid, LiveContractError] = {}
     remaining = pending
     try:
@@ -83,7 +83,7 @@ async def _discover(
                 except LiveContractError as error:
                     malformed[discovery.note_id] = error
                     continue
-                discoveries += (discovery,)
+                discoveries.append(discovery)
             answered = {discovery.note_id for discovery in received}
             remaining = tuple(note_id for note_id in remaining if note_id not in answered)
             if not remaining:
@@ -91,12 +91,12 @@ async def _discover(
         if malformed:
             first = next(iter(malformed.values()))
             log("실시간 discovery 의 회의 줄이 계약과 달라 그 회의는 전사로 직접 봅니다", first)
-            return discoveries, tuple(malformed), type(first).__name__
+            return tuple(discoveries), tuple(malformed), type(first).__name__
         log("", None)
-        return discoveries, (), None
+        return tuple(discoveries), (), None
     except LiveRetryableError as error:
         log("실시간 discovery 실패를 격리했습니다", error)
-        return discoveries, tuple(malformed), type(error).__name__
+        return tuple(discoveries), tuple(malformed), type(error).__name__
     except (LiveAuthError, LiveContractError, ValueError) as error:
         log("실시간 discovery 계약 위반으로 주기를 중단했습니다", error)
         return None

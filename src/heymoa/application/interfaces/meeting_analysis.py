@@ -1,4 +1,4 @@
-from collections.abc import AsyncGenerator, Sequence
+from collections.abc import AsyncGenerator
 from typing import Protocol
 
 from heymoa.application.dto.meeting_analysis.agenda import AgendaSummaryDto
@@ -16,13 +16,9 @@ from heymoa.application.dto.meeting_analysis.project_relation import (
     ProjectRelationDraftsDto,
     ProjectRelationInputDto,
 )
-from heymoa.application.dto.meeting_analysis.refinement import RefinedRelationsDto
-from heymoa.application.dto.meeting_analysis.relations_drafts import RelationsDraftsDto
 from heymoa.application.dto.meeting_analysis.report import TargetCollectionReportDto
 from heymoa.application.dto.meeting_analysis.result import (
     AnalysisRegion,
-    EvaluationDraftsDto,
-    MeetingRelationDto,
     RegionFailureDto,
     RegionResult,
     RegionSuccessDto,
@@ -34,16 +30,14 @@ from heymoa.application.policies.callback import CallbackTarget
 
 __all__ = [
     "AgendaSummarizer",
+    "AssignmentGenerator",
     "MeetingAnalysisRequests",
     "MeetingProgressReader",
-    "MeetingGenerator",
     "MeetingReadiness",
     "MeetingRegionGeneration",
     "MeetingResultNotifier",
     "ProjectRelationGenerator",
     "ProjectRelationTargets",
-    "RelationRefiner",
-    "RelationsDraftsGenerator",
     "TargetCollectionObserver",
 ]
 
@@ -81,14 +75,7 @@ class ProjectRelationGenerator(Protocol):
         ...
 
 
-class MeetingGenerator(ProjectRelationGenerator, Protocol):
-    async def generate_evaluation(
-        self, inputs: MeetingInputDto, run_id: Tsid
-    ) -> EvaluationDraftsDto:
-        """평가 영역의 출력을 라벨 그대로의 초안으로 받습니다. 해석·선별은 호출자가 합니다.
-        파싱·호출 실패와 취소는 전파합니다."""
-        ...
-
+class AssignmentGenerator(Protocol):
     async def generate_assignments(
         self, inputs: AssignmentInputDto, run_id: Tsid
     ) -> AssignmentDraftsDto:
@@ -97,36 +84,12 @@ class MeetingGenerator(ProjectRelationGenerator, Protocol):
         ...
 
 
-class RelationRefiner(Protocol):
-    async def refine_relations(self, inputs: MeetingInputDto, run_id: Tsid) -> RefinedRelationsDto:
-        """실시간 원장의 초안을 이어받아 덩어리마다 다듬고 부모가 하나인 나무로 모읍니다.
-
-        원장을 못 읽거나 호출 하나가 실패해도 결과를 냅니다. 그 사실은 보고에 남습니다. 최악은 초안 그대로이고,
-        초안이 없으면 관계 없음입니다. 취소는 전파합니다.
-        """
-        ...
-
-
-class RelationsDraftsGenerator(Protocol):
-    async def generate_drafts(self, job: MeetingAnalysisJobDto) -> RelationsDraftsDto:
-        """관계 다듬기·담당·기한·프로젝트 대비를 함께 돌립니다. 셋은 서로의 결과를 읽지 않습니다.
-
-        담당·기한과 프로젝트 대비의 실패는 빈 초안으로 줄입니다. 다듬기 실패와 취소는 전파합니다.
-        """
-        ...
-
-
 class AgendaSummarizer(Protocol):
-    async def summarize_agendas(
-        self, inputs: MeetingInputDto, relations: Sequence[MeetingRelationDto], run_id: Tsid
-    ) -> AgendaSummaryDto:
+    async def summarize_agendas(self, inputs: MeetingInputDto, run_id: Tsid) -> AgendaSummaryDto:
         """회의를 안건 경계로 나눠 해석하고 결정을 종합한 요약을 만듭니다.
 
         호출 단위 하나의 실패·시간 초과는 그 단위의 대체 결과로 채우고 사유를 결과에 남깁니다. 조립이
         불변식에 걸린 것과 취소는 전파합니다.
-
-        Args:
-            relations: 같은 run 의 RELATIONS 결과입니다. 관계 해석을 끄면 비웁니다.
         """
         ...
 
@@ -161,11 +124,18 @@ class MeetingRegionGeneration(Protocol):
         self, job: MeetingAnalysisJobDto, failure: RegionFailureDto | None
     ) -> AsyncGenerator[tuple[AnalysisRegion, RegionSuccessDto[RegionResult] | RegionFailureDto]]:
         """요청 영역을 한 번씩 반환합니다. 다음 생성 전 호출자가 보관하며 취소는 전파합니다.
-        `failure` 가 있으면 모델을 부르지 않고 요청 영역 전부를 그 실패로 닫습니다."""
+        `failure` 가 있으면 모델을 부르지 않고 요청 영역 전부를 그 실패로 닫습니다. 더 만들지 않는
+        영역(EVALUATION)은 모델 없이 퇴역 사유(`EVALUATION_RETIRED`)로 닫습니다."""
         ...
 
 
 class MeetingResultNotifier(Protocol):
     async def notify(self, run: MeetingAnalysisRunDto, target: CallbackTarget) -> None:
-        """보관된 종결 결과만 전달합니다. 전달 실패는 전파하며 결과를 다시 생성하지 않습니다."""
+        """보관된 종결 결과를 요청 영역 전부로 전달합니다(TERMINAL). 전달 실패는 전파하며 결과를 다시
+        생성하지 않습니다. server 가 정해진 영역과 다르다고(불변 보장 위반) 받지 않으면 관측만 남깁니다."""
+        ...
+
+    async def notify_progress(self, run: MeetingAnalysisRunDto, target: CallbackTarget) -> None:
+        """실행 중에 지금까지 정해진 영역만 전달합니다(RUNNING). 한 번만 보내고 다시 보내지 않으며 실패는
+        전파합니다. 정해진 영역이 없으면 `ValueError` 입니다."""
         ...

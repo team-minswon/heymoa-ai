@@ -4,7 +4,7 @@
 상태는 이력을 처음부터 접어 계산합니다. 설계 근거는 PRO-48 PRD의 "관계의 생성과 생애주기"입니다.
 """
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, replace
 from enum import StrEnum
 
@@ -18,9 +18,11 @@ __all__ = [
     "RelationEventVo",
     "RelationEventType",
     "RelationHistoryError",
+    "RelationOriginVo",
     "RelationStateVo",
     "RelationStatus",
     "fold_relation_events",
+    "split_foldable_events",
 ]
 
 
@@ -115,6 +117,19 @@ class RelationEdgeVo:
 
 
 @dataclass(frozen=True, slots=True)
+class RelationOriginVo:
+    """병합으로 옮겨 오기 전의 관계와 그때 두 끝점의 판입니다."""
+
+    edge: RelationEdgeVo
+    source_revision: int
+    target_revision: int
+
+    def __post_init__(self) -> None:
+        if self.source_revision < 1 or self.target_revision < 1:
+            raise ValueError("끝점 판은 1 이상입니다")
+
+
+@dataclass(frozen=True, slots=True)
 class RelationEventVo:
     type: RelationEventType
     edge: RelationEdgeVo
@@ -124,7 +139,7 @@ class RelationEventVo:
     reason: str = ""
     keep: bool = True
     """`REJUDGED`에서만 뜻이 있습니다. 재판정이 관계를 유지하는지입니다."""
-    origin: RelationEdgeVo | None = None
+    origin: RelationOriginVo | None = None
     """병합으로 옮겨 온 관계의 원래 끝점입니다."""
 
     def __post_init__(self) -> None:
@@ -146,18 +161,43 @@ class RelationStateVo:
 
 def fold_relation_events(
     events: Iterable[RelationEventVo],
+    onto: Mapping[RelationEdgeVo, RelationStateVo] | None = None,
 ) -> dict[RelationEdgeVo, RelationStateVo]:
     """이력을 순서대로 접어 관계마다 현재 상태를 냅니다.
+
+    Args:
+        onto: 앞 이력을 이미 접은 상태입니다. 주면 그 뒤에 `events` 만 이어 접습니다.
 
     Raises:
         RelationHistoryError: 제안 전에 다른 사건이 오거나, 사람이 판단한 관계의 상태를 AI 사건이
             바꾸려 하거나, 닫힌 관계에 제안 없이 사건이 오거나, 무효가 된 관계를 사람이 판단할
             때입니다. 사람은 기각·철회된 관계를 다시 판단할 수 있습니다.
     """
-    states: dict[RelationEdgeVo, RelationStateVo] = {}
+    states = dict(onto or {})
     for event in events:
         states[event.edge] = _fold(states.get(event.edge), event)
     return states
+
+
+def split_foldable_events(
+    events: Iterable[RelationEventVo],
+) -> tuple[tuple[RelationEventVo, ...], tuple[RelationEventVo, ...]]:
+    """순서대로 접으며 규칙을 어기는 사건을 빼, 접을 수 있는 사건과 뺀 사건으로 나눕니다.
+
+    남은 사건은 `fold_relation_events` 가 언제나 접습니다. 바깥 원장에서 읽은 이력에 씁니다 — 우리가
+    만드는 사건은 엄격한 접기가 그대로 막습니다.
+    """
+    states: dict[RelationEdgeVo, RelationStateVo] = {}
+    kept: list[RelationEventVo] = []
+    dropped: list[RelationEventVo] = []
+    for event in events:
+        try:
+            states[event.edge] = _fold(states.get(event.edge), event)
+        except RelationHistoryError:
+            dropped.append(event)
+            continue
+        kept.append(event)
+    return tuple(kept), tuple(dropped)
 
 
 def _fold(current: RelationStateVo | None, event: RelationEventVo) -> RelationStateVo:

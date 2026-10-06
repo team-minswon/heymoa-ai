@@ -270,8 +270,6 @@ def _output(payload: dict[str, Any]) -> dict[str, Any]:
         return _live_output(payload)
     if name == PRECISION_SCHEMA:
         return _precision_output(payload)
-    if name == LINKS_SCHEMA:
-        return _links(_text_input(payload, "[부모를 정할 명제]"))
     if name in MEETING_OUTPUTS:
         return MEETING_OUTPUTS[name](_rendered_input(payload))
     if name in AGENDA_OUTPUTS:
@@ -465,96 +463,6 @@ def _rendered_input(payload: dict[str, Any], key: str | None = None) -> dict[str
     return {}
 
 
-LINKS_SCHEMA = "LinksOutput"
-"""회의 뒤 관계 다듬기의 출력 스키마 이름입니다. 입력은 JSON 이 아니라 표시 글이라 따로 읽습니다."""
-
-
-def _text_input(payload: dict[str, Any], marker: str) -> str:
-    """`marker` 가 든 마지막 입력 글입니다."""
-    for message in reversed(payload.get("input", ())):
-        content = message.get("content")
-        if isinstance(content, list):
-            content = "".join(part.get("text", "") for part in content if isinstance(part, dict))
-        if isinstance(content, str) and marker in content:
-            return content
-    return ""
-
-
-def _links(text: str) -> dict[str, Any]:
-    """할 일마다 부모 후보의 첫 결정을 IMPLEMENTS 부모로, 나머지 자식은 부모 없음으로 냅니다."""
-    kinds = dict(re.findall(r"^(P\d+) \(([A-Z_]+)\) ", text, re.M))
-    cited = {
-        label: [int(n) for n in re.findall(r"\d+", numbers)][:1]
-        for label, numbers in re.findall(r"^(P\d+) \([A-Z_]+\) .*근거 발화 \[(.*)\]$", text, re.M)
-    }
-    found = re.search(r"\[부모 후보\] (.*)", text)
-    parents = found.group(1).split() if found else []
-    decision = next((p for p in parents if kinds.get(p) == "DECISION"), None)
-    children = re.findall(r"^(P\d+) \([A-Z_]+\): ", text, re.M)
-
-    def parent_of(child: str) -> dict[str, Any]:
-        if kinds.get(child) == "ACTION_ITEM" and decision is not None and cited.get(child):
-            return {"parent": decision, "kind": "IMPLEMENTS", **_judged(cited[child])}
-        return {
-            "parent": None,
-            "kind": None,
-            "judgment": "UNCERTAIN",
-            "reason": "짝 확인용 부모 없음입니다",
-            "citations": [],
-        }
-
-    return {
-        "parents": [{"child": child, **parent_of(child)} for child in children],
-        "challenges": [],
-    }
-
-
-def _evaluation(rendered: dict[str, Any]) -> dict[str, Any]:
-    labels = [item["label"] for item in _labelled(rendered)][:1]
-    return {
-        "observations": [
-            {
-                "axis": "DECISION_CLARITY",
-                "observation": "짝 확인용 관찰입니다",
-                "suggestion": "짝 확인용 제안입니다",
-                "proposals": labels,
-                "citations": _first_utterance(rendered),
-            }
-        ]
-        if labels
-        else [],
-        "scope": "짝 확인용 범위",
-        "criteria": "짝 확인용 기준",
-        "unavailable_reason": None,
-    }
-
-
-def _summary(rendered: dict[str, Any]) -> dict[str, Any]:
-    """클러스터마다 단락 하나, 단락마다 첫 구성원과 첫 관계를 말하는 문장 하나입니다."""
-    clusters = rendered.get("clusters") or []
-    return {
-        "headline": {
-            "text": "짝 확인용 헤드라인",
-            "clusters": [c["ordinal"] for c in clusters][:1],
-        },
-        "lead": [],
-        "paragraphs": [
-            {
-                "cluster": cluster["ordinal"],
-                "topic": "짝 확인용 주제",
-                "sentences": [
-                    {
-                        "text": "짝 확인용 문장입니다",
-                        "proposals": [member["label"] for member in cluster["members"]][:1],
-                        "relations": [1] if cluster["relations"] else [],
-                    }
-                ],
-            }
-            for cluster in clusters
-        ],
-    }
-
-
 def _assignments(rendered: dict[str, Any]) -> dict[str, Any]:
     """할 일마다 첫 화자(없으면 첫 참여자)를 담당으로, 분석 기준 날짜를 기한으로 둡니다."""
     return {
@@ -562,9 +470,7 @@ def _assignments(rendered: dict[str, Any]) -> dict[str, Any]:
             {
                 "action_item": item["number"],
                 "assignee": _assignee(rendered),
-                "assignee_candidates": [],
                 "due": rendered["analysis_date"],
-                "due_candidates": [],
                 "citations": (item["citations"] or item["window"])[:1],
             }
             for item in rendered.get("action_items") or []
@@ -573,9 +479,9 @@ def _assignments(rendered: dict[str, Any]) -> dict[str, Any]:
 
 
 def _project_relations(rendered: dict[str, Any]) -> dict[str, Any]:
-    """명제마다 첫 후보와 종류가 허용하는 관계 하나, 할 일끼리면 담당·기한 변경 하나입니다."""
+    """명제마다 첫 후보와 종류가 허용하는 관계 하나, 할 일끼리면 담당·기한 변경 하나입니다. 관계는 종류별 칸에 담습니다."""
     targets = {item["number"]: item for item in rendered.get("project_items") or []}
-    relations: list[dict[str, Any]] = []
+    relations: dict[str, list[dict[str, Any]]] = {kind: [] for kind in _RELATION_FIELDS}
     changes: list[dict[str, Any]] = []
     for proposal in rendered.get("proposals") or []:
         for number in proposal.get("candidates", [])[:1]:
@@ -586,8 +492,8 @@ def _project_relations(rendered: dict[str, Any]) -> dict[str, Any]:
             if kind is None:
                 continue
             citations = proposal.get("citations", [])[:1]
-            relations.append(
-                {"source": proposal["label"], "target": number, "kind": kind, "conditions": None}
+            relations[kind.lower()].append(
+                {"source": proposal["label"], "target": number, "conditions": None}
                 | _judged(citations)
             )
             if kind == "REFINES" and target_kind == "ACTION_ITEM":
@@ -601,7 +507,19 @@ def _project_relations(rendered: dict[str, Any]) -> dict[str, Any]:
                         "citations": citations,
                     }
                 )
-    return {"relations": relations, "task_changes": changes}
+    return {**relations, "task_changes": changes}
+
+
+_RELATION_FIELDS = (
+    "replaces",
+    "coexists",
+    "conflicts_with",
+    "refines",
+    "completes",
+    "cancels",
+    "mentions",
+)
+"""`ProjectRelationOutput` 의 종류별 칸입니다(`ProjectRelationKind` 를 소문자로)."""
 
 
 _PROJECT_KINDS = {
@@ -609,14 +527,6 @@ _PROJECT_KINDS = {
     ("ACTION_ITEM", "ACTION_ITEM"): "REFINES",
 }
 """충돌과 할 일 변경이 서버까지 가는지 보려고 고른 종류입니다. 나머지 같은 종류는 재언급입니다."""
-
-
-def _labelled(rendered: dict[str, Any]) -> list[dict[str, Any]]:
-    return [item for group in (rendered.get("proposals") or {}).values() for item in group]
-
-
-def _first_utterance(rendered: dict[str, Any]) -> list[int]:
-    return [item["number"] for item in rendered.get("utterances") or []][:1]
 
 
 def _judged(citations: list[int]) -> dict[str, Any]:
@@ -634,8 +544,6 @@ def _assignee(rendered: dict[str, Any]) -> dict[str, int | None] | None:
 
 
 MEETING_OUTPUTS = {
-    "EvaluationOutput": _evaluation,
-    "SummaryOutput": _summary,
     "AssignmentOutput": _assignments,
     "ProjectRelationOutput": _project_relations,
 }

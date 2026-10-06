@@ -18,9 +18,11 @@ from heymoa.application.services.task_groups import unwrap_error
 
 __all__ = ["LeaseUnconfirmedError", "RenewalOutcome", "RunEvent", "let_go", "renewing_lease"]
 
-type RunEvent = Literal["takeover_restart", "takeover_interrupt", "busy", "callback_resent"]
-"""실행 서비스가 관측에 알리는 드문 사건입니다(APP-872). 담당 기한이 지난 실행을 처음부터 다시 돌림 ·
-중단으로 닫음 · 담당이 남아 건드리지 않음 · 보관된 종결 결과를 다시 보냄."""
+type RunEvent = Literal[
+    "takeover_restart", "takeover_interrupt", "busy", "callback_resent", "progress_failed"
+]
+"""실행 서비스가 관측에 알리는 드문 사건입니다(APP-872). 담당 기한이 지난 실행을 남은 영역부터 다시 돌림 ·
+중단으로 닫음 · 담당이 남아 건드리지 않음 · 보관된 종결 결과를 다시 보냄 · 진행 콜백을 보내지 못함."""
 
 type RenewalOutcome = Literal["renewed", "failed", "timed_out", "lost", "unconfirmed"]
 """갱신 한 번의 결과입니다(APP-873). 늘림 · 쓰기 오류(다음 주기에 다시) · 확인 시한까지 쓰기가 안 돌아옴 ·

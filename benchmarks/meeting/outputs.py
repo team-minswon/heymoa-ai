@@ -9,17 +9,14 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from benchmarks.experiment.recording import Row
-from benchmarks.meeting.vocabulary import read_kind
-from heymoa.application.dto.meeting_analysis.result import AnalysisRegion, EvaluationAxis
-from heymoa.domain.value_objects.meeting_relation import MeetingRelationKind, RelationJudgment
+from heymoa.application.dto.meeting_analysis.result import AnalysisRegion
 
 __all__ = [
-    "ProducedObservation",
     "ProducedReference",
-    "ProducedRelation",
     "RegionOutputs",
     "region_result",
     "replace_region_result",
+    "section_sentences",
 ]
 
 
@@ -49,73 +46,38 @@ class ProducedReference:
 
 
 @dataclass(frozen=True, slots=True)
-class ProducedRelation:
-    source: ProducedReference
-    target: ProducedReference
-    kind: MeetingRelationKind
-    judgment: RelationJudgment
-    citations: tuple[str, ...]
-    definition_version: int
-
-    def joins(self, first: str, second: str) -> bool:
-        """방향과 무관하게 두 명제를 잇나입니다."""
-        return {self.source.id, self.target.id} == {first, second}
-
-
-@dataclass(frozen=True, slots=True)
-class _ProducedContext:
-    proposals: tuple[ProducedReference, ...]
-    citations: tuple[str, ...]
-
-
-@dataclass(frozen=True, slots=True)
-class ProducedObservation:
-    axis: EvaluationAxis
-    proposals: tuple[ProducedReference, ...]
-    citations: tuple[str, ...]
-
-
-@dataclass(frozen=True, slots=True)
-class _ProducedCluster:
+class _ProducedSection:
     ordinal: int
     nodes: frozenset[str]
-    """구성원과 뿌리 안건입니다. 큰 묶음을 나누면 같은 안건이 여러 묶음의 뿌리가 되어 여러 묶음에 있습니다."""
-
-
-@dataclass(frozen=True, slots=True)
-class _ProducedParagraph:
-    ordinal: int
+    """안건 구간의 명제입니다. AGENDA 명제도 들어 있습니다."""
     sentences: tuple[tuple[ProducedReference, ...], ...]
-    """문장마다 참조한 명제입니다."""
-    open: tuple[ProducedReference, ...]
+    """설명·결론·남은 것 순으로 문장마다 참조한 명제입니다."""
 
 
 @dataclass(frozen=True, slots=True)
 class RegionOutputs:
     ran: frozenset[AnalysisRegion] = frozenset()
     failures: dict[AnalysisRegion, str] = field(default_factory=dict)
-    relations: tuple[ProducedRelation, ...] = ()
-    contexts: tuple[_ProducedContext, ...] = ()
-    observations: tuple[ProducedObservation, ...] = ()
-    clusters: tuple[_ProducedCluster, ...] = ()
-    paragraphs: tuple[_ProducedParagraph, ...] = ()
+    sections: tuple[_ProducedSection, ...] = ()
+    decisions: tuple[tuple[ProducedReference, ...], ...] = ()
+    """회의 결정 문장마다 참조한 명제입니다."""
 
     @property
     def summary_references(self) -> frozenset[str]:
-        """요약 문장이나 미결 목록이 참조한 명제입니다. 헤드라인·리드는 묶음 순번만 가리켜 빠집니다."""
+        """요약의 결정 문장과 안건 문장이 참조한 명제입니다. 한 줄 요약은 명제를 가리키지 않아 빠집니다."""
         return frozenset(
             reference.id
-            for paragraph in self.paragraphs
-            for references in (*paragraph.sentences, paragraph.open)
+            for references in (
+                *self.decisions,
+                *(sentence for section in self.sections for sentence in section.sentences),
+            )
             for reference in references
         )
 
     @classmethod
     def from_row(cls, row: Row) -> "RegionOutputs":
         regions: dict[str, Any] = row.get("regions", {})
-        relations = region_result(row, AnalysisRegion.RELATIONS) or {}
         summary = region_result(row, AnalysisRegion.SUMMARY) or {}
-        evaluation = region_result(row, AnalysisRegion.EVALUATION) or {}
         return cls(
             ran=frozenset(AnalysisRegion(name) for name in regions),
             failures={
@@ -123,18 +85,8 @@ class RegionOutputs:
                 for name, value in regions.items()
                 if "failure" in value
             },
-            relations=tuple(_to_relation(item) for item in relations.get("relations", ())),
-            contexts=tuple(
-                _ProducedContext((_to_reference(item["proposal"]),), tuple(item["citations"]))
-                for item in relations.get("contexts", ())
-            ),
-            observations=tuple(
-                _to_observation(item) for item in evaluation.get("observations", ())
-            ),
-            clusters=tuple(
-                _to_cluster(item) for item in summary.get("clustering", {}).get("clusters", ())
-            ),
-            paragraphs=tuple(_to_paragraph(item) for item in summary.get("paragraphs", ())),
+            sections=tuple(_to_section(item) for item in summary.get("sections", ())),
+            decisions=tuple(_to_references(item) for item in summary.get("decisions", ())),
         )
 
 
@@ -142,44 +94,18 @@ def _to_reference(value: dict[str, Any]) -> ProducedReference:
     return ProducedReference(str(value["id"]), int(value["revision"]))
 
 
-def _to_relation(value: dict[str, Any]) -> ProducedRelation:
-    """옛 이름 기록은 지금 종류로 바꿔 읽고, 방향이 뒤집힌 종류는 끝점도 뒤집습니다."""
-    kind, flipped = read_kind(value["kind"])
-    source, target = _to_reference(value["source"]), _to_reference(value["target"])
-    if flipped:
-        source, target = target, source
-    return ProducedRelation(
-        source,
-        target,
-        kind,
-        RelationJudgment(value["judgment"]),
-        tuple(value["citations"]),
-        int(value["definition_version"]),
-    )
+def section_sentences(section: dict[str, Any]) -> list[dict[str, Any]]:
+    """요약 안건 하나의 문장을 설명·결론·남은 것 순으로 늘어놓습니다. 문장 위치 번호가 이 순서입니다."""
+    return [*section["description"], *section["conclusions"], *section["open_items"]]
 
 
-def _to_observation(value: dict[str, Any]) -> ProducedObservation:
-    return ProducedObservation(
-        EvaluationAxis(value["axis"]),
-        tuple(_to_reference(item) for item in value["proposals"]),
-        tuple(value["citations"]),
-    )
-
-
-def _to_cluster(value: dict[str, Any]) -> _ProducedCluster:
-    members = {str(member["proposal"]["id"]) for member in value["members"]}
-    agenda = value.get("agenda")
-    return _ProducedCluster(
-        int(value["ordinal"]), frozenset(members | ({str(agenda["id"])} if agenda else set()))
-    )
-
-
-def _to_paragraph(value: dict[str, Any]) -> _ProducedParagraph:
-    return _ProducedParagraph(
+def _to_section(value: dict[str, Any]) -> _ProducedSection:
+    return _ProducedSection(
         int(value["ordinal"]),
-        tuple(
-            tuple(_to_reference(item) for item in sentence["proposals"])
-            for sentence in value["sentences"]
-        ),
-        tuple(_to_reference(item) for item in value.get("open", ())),
+        frozenset(str(member["id"]) for member in value["members"]),
+        tuple(_to_references(sentence) for sentence in section_sentences(value)),
     )
+
+
+def _to_references(sentence: dict[str, Any]) -> tuple[ProducedReference, ...]:
+    return tuple(_to_reference(item) for item in sentence["proposals"])

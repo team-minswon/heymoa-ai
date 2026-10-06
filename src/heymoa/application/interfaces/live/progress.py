@@ -49,6 +49,14 @@ class LiveProgressRepository(ABC):
     async def update_lane_active(self, note_id: Tsid) -> LiveProgressDto: ...
 
     @abstractmethod
+    async def update_lane_idle(self, note_id: Tsid, watermark_sequence: int, failure: str) -> bool:
+        """서 있는 lane 을 `STOPPED_IDLE` 로 내립니다. 워터마크가 읽은 그대로이고 경계가 없을 때만입니다.
+
+        Returns:
+            내렸나입니다. 그사이 다른 인스턴스가 진행했으면 거짓입니다.
+        """
+
+    @abstractmethod
     async def update_auth_blocked_lanes_active(self) -> tuple[Tsid, ...]:
         """자격 증명 때문에 멈춘 lane 을 전부 되살리고 되살린 회의를 돌려줍니다.
 

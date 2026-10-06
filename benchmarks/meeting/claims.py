@@ -15,38 +15,26 @@ from benchmarks.grading.claims.model_io.inputs import (
     EvidenceScope,
     Numbered,
     Proposition,
-    RelationFamily,
-    RelationInput,
-    RelationUnit,
     SourceText,
     Span,
     Statements,
     SummaryLoss,
 )
-from benchmarks.grading.rule_checks import RuleCheck, Verdict
 from benchmarks.grading.subjects import PROPOSAL_KIND_LABELS
 from benchmarks.meeting.cases import MeetingCase
-from benchmarks.meeting.checks import MeetingRule, check_outputs
-from benchmarks.meeting.vocabulary import read_kind
+from benchmarks.meeting.outputs import section_sentences
 from heymoa.application.dto.meeting_analysis.input import MeetingInputDto, MeetingProposalDto
 from heymoa.application.dto.meeting_analysis.result import AnalysisRegion
 
 __all__ = [
     "REFERENCE_POINT",
     "MeetingTranscript",
-    "evaluation_statements",
-    "relation_units",
     "summary_loss",
     "summary_statements",
 ]
 
 REFERENCE_POINT = "회의 끝"
 """회의 뒤 분석 산출을 판정하는 기준 시점입니다(`judge-prompt-principles.md` 「근거 범위와 기준 시점」)."""
-
-_PREFILTER = frozenset(
-    {MeetingRule.KIND_ACCEPTS, MeetingRule.CITATIONS_IN_INPUT, MeetingRule.PROPOSED_HAS_CITATION}
-)
-"""관계를 판정자에게 보내기 전에 거르는 규칙입니다. 위반이 하나라도 있으면 보내지 않습니다."""
 
 type _Json = dict[str, Any]
 
@@ -114,7 +102,7 @@ class MeetingTranscript:
 
 
 def summary_statements(row: Row, case: MeetingCase) -> tuple[Statements, ...]:
-    """요약 하나가 판정 단위 하나입니다. 헤드라인·리드·단락마다 원천 하나이고 문장이 위치입니다."""
+    """요약 하나가 판정 단위 하나입니다. 한 줄 요약·결정·안건마다 원천 하나이고 문장이 위치입니다."""
     transcript = MeetingTranscript.of(case.inputs)
     parts = _summary_parts(_result_of(row, AnalysisRegion.SUMMARY))
     if not parts:
@@ -129,23 +117,6 @@ def summary_statements(row: Row, case: MeetingCase) -> tuple[Statements, ...]:
         for n, (_, proposals) in enumerate(lines, 1)
     }
     return (transcript.to_statements("summary", sources, citations),)
-
-
-def evaluation_statements(row: Row, case: MeetingCase) -> tuple[Statements, ...]:
-    """평가 하나가 판정 단위 하나입니다. 관찰마다 원천 하나이고, 개선 제안은 사실 주장이 아니라 싣지 않습니다."""
-    transcript = MeetingTranscript.of(case.inputs)
-    observations = (_result_of(row, AnalysisRegion.EVALUATION) or {}).get("observations", [])
-    if not observations:
-        return ()
-    sources = tuple(
-        SourceText(f"observation-{n}", (Numbered(1, item["observation"]),))
-        for n, item in enumerate(observations, 1)
-    )
-    citations = {
-        (f"observation-{n}", 1): transcript.numbers(item["citations"])
-        for n, item in enumerate(observations, 1)
-    }
-    return (transcript.to_statements("evaluation", sources, citations),)
 
 
 def summary_loss(
@@ -176,73 +147,23 @@ def summary_loss(
     return SummaryLoss(reference, sentences, proposal_evidence=proposal_evidence)
 
 
-def relation_units(row: Row, case: MeetingCase) -> tuple[RelationUnit, ...]:
-    """회의 안 관계마다 하나입니다. 단위 이름은 규칙 층과 같은 `relation-<순번>` 이라 그 판정으로 거릅니다."""
-    result = _result_of(row, AnalysisRegion.RELATIONS)
-    if result is None:
-        return ()
-    transcript = MeetingTranscript.of(case.inputs)
-    rejected = _rejections(check_outputs(row, case.inputs))
-    return tuple(
-        _relation_unit(f"relation-{n}", item, transcript, rejected.get(f"relation-{n}", ()))
-        for n, item in enumerate(result["relations"], 1)
-    )
-
-
-def _relation_unit(
-    unit_id: str, item: _Json, transcript: MeetingTranscript, rejected: tuple[str, ...]
-) -> RelationUnit:
-    kind, flipped = read_kind(item["kind"])
-    ends = (item["target"], item["source"]) if flipped else (item["source"], item["target"])
-    source, target = (transcript.proposition(end["id"]) for end in ends)
-    if source is None or target is None:
-        return RelationUnit(unit_id, None)
-    subject = RelationInput(
-        family=RelationFamily.MEETING,
-        kind=kind.value,
-        definition_version=int(item["definition_version"]),
-        judgment=item["judgment"],
-        conditions=None,
-        reason=item["reason"],
-        citations=transcript.numbers(item["citations"]),
-        source=source,
-        target=target,
-        scope=transcript.scope,
-        reference_point=REFERENCE_POINT,
-        evidence=transcript.evidence,
-    )
-    return RelationUnit(unit_id, subject, rejected)
-
-
-def _rejections(checks: Iterable[RuleCheck]) -> dict[str, tuple[str, ...]]:
-    found: dict[str, tuple[str, ...]] = {}
-    for check in checks:
-        if check.rule in _PREFILTER and check.verdict is Verdict.VIOLATION:
-            found[check.unit] = (*found.get(check.unit, ()), check.reason)
-    return found
-
-
 def _summary_parts(result: _Json | None) -> list[tuple[str, list[tuple[str, tuple[str, ...]]]]]:
-    """요약의 원천마다 문장과 그 문장이 참조한 명제 id 입니다. 헤드라인·리드는 묶음만 참조해 명제가 없습니다."""
+    """요약의 원천마다 문장과 그 문장이 참조한 명제 id 입니다. 한 줄 요약은 명제를 가리키지 않습니다."""
     if result is None:
         return []
     parts: list[tuple[str, list[tuple[str, tuple[str, ...]]]]] = []
     if headline := result.get("headline"):
-        parts.append(("headline", [(headline["text"], ())]))
-    if lead := result.get("lead"):
-        parts.append(("lead", [(item["text"], ()) for item in lead]))
-    parts += [
-        (
-            f"paragraph-{paragraph['ordinal']}",
-            [
-                (sentence["text"], tuple(str(each["id"]) for each in sentence["proposals"]))
-                for sentence in paragraph["sentences"]
-            ],
-        )
-        for paragraph in result.get("paragraphs", ())
-        if paragraph["sentences"]
-    ]
+        parts.append(("headline", [(headline, ())]))
+    if decisions := result.get("decisions"):
+        parts.append(("decisions", [_sentence_part(item) for item in decisions]))
+    for section in result.get("sections", ()):
+        if sentences := section_sentences(section):
+            parts.append((f"section-{section['ordinal']}", [_sentence_part(s) for s in sentences]))
     return parts
+
+
+def _sentence_part(sentence: _Json) -> tuple[str, tuple[str, ...]]:
+    return sentence["text"], tuple(str(each["id"]) for each in sentence["proposals"])
 
 
 def _result_of(row: Row, region: AnalysisRegion) -> _Json | None:

@@ -20,13 +20,7 @@ __all__ = ["history"]
 def _source(meeting: MeetingInputDto, targets: tuple[Tsid, ...] | None) -> MeetingInputDto:
     return replace(
         meeting,
-        read=replace(
-            meeting.read,
-            transcript_revision=None,
-            speaker_revision=None,
-            speaker_source_revision=None,
-            speaker_source_segment_ids=targets,
-        ),
+        read=replace(meeting.read, speaker_source_segment_ids=targets),
     )
 
 
@@ -54,15 +48,12 @@ def test_대상_중복은_집합으로_숨기지_않습니다(meeting: MeetingIn
         _source(meeting, (meeting.utterances[0].id, meeting.utterances[0].id))
 
 
-def test_목록이_맞아도_처리실패나_버전모순을_승격하지_않습니다(
+def test_목록이_맞아도_처리실패를_승격하지_않습니다(
     meeting: MeetingInputDto, history: AnalysisProgressDto
 ) -> None:
     source = _source(meeting, tuple(item.id for item in meeting.utterances))
-    for read in (
-        replace(source.read, speakers_processed=False),
-        replace(source.read, transcript_revision=2, speaker_source_revision=1),
-    ):
-        assert assess_readiness(replace(source, read=read), history) is not None
+    read = replace(source.read, speakers_processed=False)
+    assert assess_readiness(replace(source, read=read), history) is not None
 
 
 @pytest.mark.parametrize("targets", [None, (), (Tsid(999),)])
@@ -80,7 +71,8 @@ def test_빈_회의도_다른_처리_대상을_숨기지_않습니다(
 
 
 def test_출처_필드가_없으면_입력과_보관_digest가_고정됩니다(meeting: MeetingInputDto) -> None:
-    # 분석 기준 날짜·참여자·사전 안건·발화 시각을 더한 입력(APP-569)에서 잰 digest입니다.
+    # 옛 요청이 read 판 칸을 null·참으로 보내던 때(APP-922 전)에 잰 digest입니다.
+    meeting = _source(meeting, None)
     version = input_version(meeting)
     job = MeetingAnalysisJobDto(
         Tsid(1),
@@ -93,10 +85,10 @@ def test_출처_필드가_없으면_입력과_보관_digest가_고정됩니다(m
         ),
         KnowledgeReaderDto(Tsid(1), Tsid(2)),
     )
-    assert version == "80c90b6012cb7214f2fa528dabb111f9be0bc15bdcdb3cff5de0764cba657f76"
+    assert version == "53aadb9209e90cda10c7c2a0c14681a346eee4727db66e4848f2165c5f532dc9"
     assert (
         sha256(snapshot_job(job)).hexdigest()
-        == "c1ba044dce5ffc0f3d57047d299f3829f218128934b385105772a6ce43be5dde"
+        == "6daf49b202da06b988ec5742cefc7cbc1ca2e00424d10833016065e94cbc284c"
     )
     supplied = replace(meeting, read=replace(meeting.read, speaker_source_segment_ids=()))
     assert input_version(supplied) != version

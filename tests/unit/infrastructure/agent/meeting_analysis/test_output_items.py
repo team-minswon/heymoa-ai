@@ -8,61 +8,33 @@ from typing import Any
 import pytest
 from pydantic import ValidationError
 
+from heymoa.domain.value_objects.project_relation import ProjectRelationKind
 from heymoa.infrastructure.agent.analysis.outputs.assignment import AssignmentOutput
 from heymoa.infrastructure.agent.analysis.outputs.items import ItemListOutput
-from heymoa.infrastructure.agent.analysis.outputs.meeting import EvaluationOutput
 from heymoa.infrastructure.agent.analysis.outputs.project_relation import ProjectRelationOutput
-from heymoa.infrastructure.agent.analysis.relation_links import LinksOutput
 
-_PARENT = {
-    "child": "P2",
-    "parent": "P1",
-    "kind": "IMPLEMENTS",
-    "judgment": "PROPOSED",
-    "reason": "결정을 실행합니다",
-    "citations": [1],
-}
 _ASSIGNMENT = {
     "action_item": 1,
     "assignee": None,
-    "assignee_candidates": [],
     "due": None,
-    "due_candidates": [],
     "citations": [1],
 }
 _PROJECT_LINK = {
     "source": "D1",
     "target": 1,
-    "kind": "REFINES",
     "judgment": "PROPOSED",
     "reason": "구체화합니다",
     "conditions": None,
     "citations": [1],
 }
-_OBSERVATION = {
-    "axis": "DECISION_CLARITY",
-    "observation": "결정이 분명합니다",
-    "suggestion": "기한을 붙이세요",
-    "proposals": ["D1"],
-    "citations": [1],
-}
 
 
-def _links(*parents: object) -> dict[str, Any]:
-    return {"parents": list(parents), "challenges": []}
-
-
-def _evaluation(*observations: object) -> dict[str, Any]:
-    return {
-        "observations": list(observations),
-        "scope": "현재 회의",
-        "criteria": "원본 근거",
-        "unavailable_reason": None,
-    }
+def _project_relations(**relations: list[object]) -> dict[str, Any]:
+    empty: dict[str, Any] = {kind.value.lower(): [] for kind in ProjectRelationKind}
+    return {**empty, **relations, "task_changes": []}
 
 
 _CASES: list[tuple[type[ItemListOutput], str, Any, object, object]] = [
-    (LinksOutput, "parents", _links, _PARENT, {**_PARENT, "judgment": "MAYBE"}),
     (
         AssignmentOutput,
         "assignments",
@@ -72,12 +44,11 @@ _CASES: list[tuple[type[ItemListOutput], str, Any, object, object]] = [
     ),
     (
         ProjectRelationOutput,
-        "relations",
-        lambda *items: {"relations": list(items), "task_changes": []},
+        "refines",
+        lambda *items: _project_relations(refines=list(items)),
         _PROJECT_LINK,
-        {**_PROJECT_LINK, "kind": "SUPERSEDES"},
+        {**_PROJECT_LINK, "judgment": "MAYBE"},
     ),
-    (EvaluationOutput, "observations", _evaluation, _OBSERVATION, {**_OBSERVATION, "axis": "TONE"}),
 ]
 
 
@@ -97,11 +68,6 @@ def test_항목이_전부_틀리면_지금처럼_호출이_실패합니다(
         schema.model_validate(payload(invalid, invalid))
 
 
-def test_버린_부모_판정은_초안에_수로_남습니다() -> None:
-    drafts = LinksOutput.model_validate(_links(_PARENT, {**_PARENT, "citations": "1"})).to_drafts()
-    assert (len(drafts.links), drafts.rejected) == (1, 1)
-
-
 def test_버린_담당_기한은_초안에_수로_남습니다() -> None:
     drafts = AssignmentOutput.model_validate(
         {"assignments": [_ASSIGNMENT, {**_ASSIGNMENT, "due": 3}]}
@@ -111,20 +77,11 @@ def test_버린_담당_기한은_초안에_수로_남습니다() -> None:
 
 def test_버린_프로젝트_관계는_초안에_수로_남습니다() -> None:
     drafts = ProjectRelationOutput.model_validate(
-        {"relations": [_PROJECT_LINK, {**_PROJECT_LINK, "target": "P1"}], "task_changes": []}
+        _project_relations(refines=[_PROJECT_LINK, {**_PROJECT_LINK, "target": "P1"}])
     ).to_drafts()
     assert (len(drafts.relations), drafts.rejected) == (1, 1)
 
 
-def test_버린_평가_관찰은_초안에_수로_남습니다() -> None:
-    drafts = EvaluationOutput.model_validate(
-        _evaluation(_OBSERVATION, {**_OBSERVATION, "proposals": "D1"})
-    ).to_drafts()
-    assert (len(drafts.observations), drafts.rejected) == (1, 1)
-
-
 def test_봉투의_칸이_빠지면_지금처럼_호출이_실패합니다() -> None:
-    payload = _links(_PARENT)
-    del payload["challenges"]
     with pytest.raises(ValidationError):
-        LinksOutput.model_validate(payload)
+        ProjectRelationOutput.model_validate({"relations": [_PROJECT_LINK]})

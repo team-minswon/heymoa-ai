@@ -30,15 +30,11 @@ from benchmarks.live.expectations import load_expectations as load_live_expectat
 from benchmarks.live.subjects import live_statements, live_subjects
 from benchmarks.meeting.cases import MeetingCase
 from benchmarks.meeting.claims import (
-    evaluation_statements,
-    relation_units,
     summary_loss,
     summary_statements,
 )
 from benchmarks.meeting.subjects import (
     analysis_subjects,
-    evaluation_subjects,
-    relation_subjects,
     summary_subjects,
 )
 from benchmarks.meeting.summary_loss import (
@@ -70,8 +66,6 @@ RUBRIC_OF = {
     Workflow.ANALYSIS: "analysis-item",
     Workflow.CHAT: "chat-turn",
     Workflow.LIVE: "live-batch",
-    Workflow.MEETING_RELATION: "meeting-relation",
-    Workflow.MEETING_EVALUATION: "meeting-evaluation",
     Workflow.MEETING_SUMMARY: "meeting-summary",
     Workflow.SUMMARY_LOSS: "meeting-summary",
     Workflow.PROJECT_RELATION: "project-change",
@@ -98,8 +92,6 @@ def subjects_of(workflow: Workflow, grading: GradingSettings) -> SubjectsOf:
         Workflow.ANALYSIS: analysis_subjects,
         Workflow.CHAT: chat_subjects,
         Workflow.LIVE: partial(live_subjects, context_lines=grading.live_context_lines),
-        Workflow.MEETING_RELATION: relation_subjects,
-        Workflow.MEETING_EVALUATION: evaluation_subjects,
         Workflow.MEETING_SUMMARY: summary_subjects,
         Workflow.SUMMARY_LOSS: summary_units,
         Workflow.PROJECT_RELATION: project_relation_subjects,
@@ -122,8 +114,6 @@ def load_rule_layer(
             _live_checks,
             load_live_expectations(samples / _EXPECT),
         ),
-        Workflow.MEETING_RELATION: lambda: _meeting_checks,
-        Workflow.MEETING_EVALUATION: lambda: _meeting_checks,
         Workflow.MEETING_SUMMARY: lambda: _meeting_checks,
         Workflow.SUMMARY_LOSS: lambda: partial(
             _live_checks,
@@ -175,8 +165,6 @@ def load_claim_seat(workflow: Workflow, dataset: str, datasets: Path) -> ClaimSe
             loss=partial(loss_input, _load_references(dataset, datasets)),
             pair=pair_input,
         ),
-        Workflow.MEETING_EVALUATION: lambda: ClaimSeat(statements=evaluation_statements),
-        Workflow.MEETING_RELATION: lambda: ClaimSeat(relations=relation_units),
         Workflow.PROJECT_RELATION: lambda: ClaimSeat(relations=project_relation_units),
     }
     return seats.get(workflow, ClaimSeat)()

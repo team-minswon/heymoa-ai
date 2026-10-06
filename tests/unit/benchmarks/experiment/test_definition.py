@@ -112,7 +112,7 @@ def test_요약_손실이_아니면_다른_자리_기준선을_거부한다() ->
     definition = _definition(
         workflow="meeting_summary",
         conditions=[{"name": "candidate"}],
-        baseline=_REFERENCE | {"lane": "meeting_relation"},
+        baseline=_REFERENCE | {"lane": "project_relation"},
     )
     with pytest.raises(ValidationError, match="같은 자리"):
         Experiment.model_validate(definition)

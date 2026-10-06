@@ -47,6 +47,7 @@ from heymoa.infrastructure.persistence.database.transaction import (
     current_session,
 )
 from heymoa.infrastructure.persistence.database.transaction_runner import TransactionRunner
+from heymoa.infrastructure.persistence.live.statements import relation_mark_statement
 from heymoa.infrastructure.persistence.search.embeddings import (
     DIMENSIONS,
     Embeddings,
@@ -155,7 +156,11 @@ class ProposalIndexDao(BaseDao, ProposalIndexWriter, ProposalIndexReader):
             .outerjoin(
                 source, and_(source.candidate_id == given.c.source_id, source.note_id == note)
             )
-            .join(candidate, candidate.note_id == note)
+            # 후보 풀은 열린 명제뿐이라 닫힌 명제는 재지 않습니다.
+            .join(
+                candidate,
+                and_(candidate.note_id == note, candidate.status == ProposalStatus.OPEN.value),
+            )
             .order_by(given.c.ordinal)
         )
         measured: list[list[ProposalScoreDto]] = [[] for _ in probes]
@@ -180,6 +185,9 @@ class ProposalIndexDao(BaseDao, ProposalIndexWriter, ProposalIndexReader):
         스냅숏은 cycle 마다 명제 전부를 줍니다. 전부 쓰면 실제 회의 12 개에서 최종 명제의
         32 배를 썼습니다. 판은 서버가 변경마다 올리는 낙관적 동시성 키라(`expectedTargetRevision`)
         같은 판이면 다시 쓸 것이 없습니다.
+
+        열린 명제를 쓰면 같은 트랜잭션에서 회의를 관계 판정 대기로 표시합니다. 이미 판정받은 명제도
+        표시하지만, 폴링이 남은 것 없이 읽고 바로 지웁니다.
         """
         if not proposals:
             return
@@ -197,6 +205,8 @@ class ProposalIndexDao(BaseDao, ProposalIndexWriter, ProposalIndexReader):
         if not changed:
             return
         session.execute(_upsert_statement(), [_proposal_values(note_id, p) for p in changed])
+        if any(not p.closed for p in changed):
+            session.execute(relation_mark_statement(note_id))
         fresh = [p for p in changed if str(p.id) not in known]
         if fresh:
             session.execute(

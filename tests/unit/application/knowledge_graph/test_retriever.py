@@ -134,6 +134,15 @@ async def test_조각_사이에_승인_버전이_바뀌면_충돌로_끝냅니�
         await retriever.traverse(READER, traversal(start=(TASK, DECISION)))
 
 
+async def test_버전을_고정하지_않은_탐색은_조각_사이에_버전이_바뀌어도_끝까지_읽습니다() -> None:
+    graph, retriever = fresh(CHAIN, page_limit=1)
+    graph.version_after_reads = 1
+    start = (TASK.reference, DECISION.reference)
+    unpinned = GraphTraversalDto(PROJECT, None, start, TraversalDirection.OUTGOING, 3)
+    result = await retriever.traverse(READER, unpinned)
+    assert (result.outcome, result.approval_version) == (TraversalOutcome.COMPLETE, None)
+
+
 async def test_조회_실패는_부분_결과로_바꾸지_않고_그대로_올립니다() -> None:
     _, retriever = fresh(CHAIN)
     stale = replace(TASK, reference=replace(TASK.reference, revision=7))

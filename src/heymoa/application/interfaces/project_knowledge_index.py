@@ -49,22 +49,30 @@ class ProjectKnowledgeRepository(Protocol):
     """저장 실패는 `StorageError`(`application/interfaces/storage.py`)로 올립니다."""
 
     async def find_version(self, project_id: Tsid) -> int | None:
-        """색인이 따라잡은 승인 버전입니다. 한 번도 따라잡지 않았거나 교체 중이면 None 입니다."""
+        """색인이 따라잡은 승인 버전입니다. 한 번도 따라잡지 않았으면 None 입니다."""
         ...
 
-    async def replace_all(
-        self, project_id: Tsid, approval_version: int, items: tuple[ApprovedItemDto, ...]
-    ) -> None:
-        """그 승인 버전의 현재 항목 전체로 바꿉니다.
+    async def apply_changes(
+        self,
+        project_id: Tsid,
+        approval_version: int,
+        items: tuple[ApprovedItemDto, ...],
+        ended: tuple[Tsid, ...],
+    ) -> bool:
+        """그 승인 버전의 변경분 한 쪽을 씁니다. 바뀐 항목을 덮어쓰고 끝난 항목을 지운 뒤 빈 임베딩을 채웁니다.
 
-        없어진 항목은 지우고 revision 이 바뀐 항목만 임베딩을 새로 삽니다. 임베딩을 다 채운 뒤에만
-        승인 버전을 기록하므로, 도중에 실패하면 다음 따라잡기가 다시 합니다. 같은 프로젝트의 행 교체는
-        한 번에 하나이고, 끝나기 전에 다른 교체가 시작되면 앞 교체는 승인 버전을 기록하지 않습니다.
-        이미 더 새 승인 버전이 행을 바꿨으면 아무것도 하지 않습니다.
+        다른 따라잡기가 더 새 승인 버전의 쪽을 이미 쓰기 시작했으면 아무것도 쓰지 않고 거짓입니다 — 늦게 온
+        옛 쪽이 새 쪽이 지운 항목을 되살리지 못하게 합니다. 쓰기 시작한 판 표시와 쪽 쓰기는 한 트랜잭션입니다.
+        같은 판 안에서 한 항목은 저장된 것과 revision 이 같거나 큰 쪽만 씁니다. revision 이 바뀐 항목만
+        임베딩을 새로 삽니다.
 
         Raises:
             ValueError: 임베딩 제공자가 본문 수와 다른 수의 벡터를 돌려줬을 때. 임베딩 호출 실패도 전파합니다.
         """
+        ...
+
+    async def advance_version(self, project_id: Tsid, approval_version: int) -> None:
+        """색인이 그 승인 버전까지 따라잡았다고 적습니다. 적힌 것보다 클 때만 바꿉니다."""
         ...
 
     async def find_all_by_references(
@@ -96,15 +104,15 @@ class ProjectKnowledgeRepository(Protocol):
 
 class ProjectIndexCatchUp(Protocol):
     async def catch_up(
-        self, reader: KnowledgeReaderDto, project_id: Tsid, expected_version: int | None
-    ) -> int:
-        """색인을 서버의 현재 승인 버전으로 맞추고 그 버전을 돌려줍니다.
+        self, reader: KnowledgeReaderDto, project_id: Tsid, expected_version: int
+    ) -> None:
+        """색인을 서버의 현재 승인 버전으로 따라잡습니다.
 
-        `expected_version` 은 요청이 알려 준 버전입니다. 색인이 이미 그 버전이면 서버를 읽지 않습니다.
-        아니면 목록 첫 페이지를 버전 없이 읽어 서버의 현재 버전을 알고, 나머지 페이지는 그 버전으로 고정해
-        읽습니다. 색인이 이미 그 현재 버전이면 바꾸지 않습니다.
+        `expected_version` 은 요청이 알려 준 버전입니다. 색인이 이미 그 버전 이상이면 서버를 읽지 않습니다.
+        아니면 색인 버전 뒤로 바뀐 것만 읽어 덮어쓰고, 다 쓴 뒤에 마지막 쪽의 승인 버전을 기록합니다.
 
         Raises:
-            KnowledgeReadError: 서버가 읽어 주지 못할 때. 이어 읽는 사이 다른 확정이 버전을 올리면 CONFLICT 입니다.
+            KnowledgeReadError: 서버가 읽어 주지 못할 때. 그때는 승인 버전을 올리지 않습니다. 이어 읽는 사이의
+                판 충돌이 상한만큼 이어지면 UNAVAILABLE 입니다.
         """
         ...

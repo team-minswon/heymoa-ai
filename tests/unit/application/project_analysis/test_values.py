@@ -50,9 +50,7 @@ def snapshot() -> ProjectSnapshotDto:
         "승인한 근거",
         (evidence.id,),
     )
-    return ProjectSnapshotDto(
-        Tsid(7), None, 0, 1, True, True, (decision, action), (relation,), (evidence,)
-    )
+    return ProjectSnapshotDto(Tsid(7), None, 0, 1, (decision, action), (relation,), (evidence,))
 
 
 def test_과거_항목과_연결은_보존하되_현재_비교에서_제외합니다(snapshot: ProjectSnapshotDto) -> None:

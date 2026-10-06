@@ -32,25 +32,21 @@ class AssigneeOutput(BaseModel):
 
 
 class ActionAssignmentOutput(BaseModel):
-    """할 일 하나의 담당·기한입니다. 정할 수 없으면 값을 null 로 두고 후보만 적습니다."""
+    """할 일 하나의 담당·기한입니다. 정할 수 없는 값은 null 로 둡니다."""
 
     model_config = STRICT
     action_item: StrictInt = Field(description="할 일 T# 의 번호")
     assignee: AssigneeOutput | None
-    assignee_candidates: list[AssigneeOutput]
     due: StrictStr | None = Field(
         description="YYYY-MM-DD 날짜. 상대 표현은 analysis_date 를 오늘로 보고 계산합니다"
     )
-    due_candidates: list[StrictStr] = Field(description="YYYY-MM-DD 날짜 후보")
     citations: list[StrictInt] = Field(description="판단에 쓴 utterances 번호")
 
     def to_draft(self) -> AssignmentDraftDto:
         return AssignmentDraftDto(
             self.action_item,
             self.assignee.to_draft() if self.assignee is not None else None,
-            tuple(item.to_draft() for item in self.assignee_candidates),
             self.due,
-            tuple(self.due_candidates),
             tuple(self.citations),
         )
 

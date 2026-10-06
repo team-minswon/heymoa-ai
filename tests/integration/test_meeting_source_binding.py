@@ -18,18 +18,16 @@ from heymoa.application.services.meeting_analysis.meeting_execution_service impo
 from heymoa.application.services.meeting_analysis.meeting_generation_service import (
     AgendaRoute,
     MeetingGenerationService,
+    ModelRoute,
 )
 from heymoa.application.services.meeting_analysis.meeting_readiness_service import (
     MeetingReadinessService,
 )
 from heymoa.domain.value_objects.live_dispatch import AttemptStatus
 from heymoa.infrastructure.agent.analysis.meeting_graph import LangGraphMeetingGeneration
-from heymoa.infrastructure.agent.analysis.relation_refinement_graph import LangGraphRelationRefiner
-from heymoa.infrastructure.agent.analysis.relations_drafts_graph import LangGraphRelationsDrafts
 from heymoa.infrastructure.persistence.database.transaction_runner import TransactionRunner
 from heymoa.infrastructure.persistence.runs.meeting_analysis_run_dao import MeetingAnalysisRunDao
 from heymoa.infrastructure.persistence.runs.meeting_archive import input_version
-from heymoa.infrastructure.policies.loading import load_policies
 from heymoa.infrastructure.server.meeting_notifier import HttpMeetingResultNotifier
 from heymoa.presentation.schemas.meeting_analysis import meeting_analysis_request
 from tests.doubles.ports import EmptyAgendas, EmptyProjects, idle_indexing
@@ -63,11 +61,8 @@ class _Progress:
 
 @pytest.fixture
 async def setup(database: TransactionRunner, factory: Any, payload: Any) -> Any:
-    payload["requestedRegions"] = ["RELATIONS"]
-    model = Model(
-        {"parents": [], "challenges": []},
-        replies={"AssignmentOutput": {"assignments": []}},
-    )
+    payload["requestedRegions"] = ["ITEM_ENRICHMENT"]
+    model = Model({}, replies={"AssignmentOutput": {"assignments": []}})
     generator = build(model)
     callbacks: list[bytes] = []
     runs = MeetingAnalysisRunDao(database)
@@ -84,19 +79,9 @@ async def setup(database: TransactionRunner, factory: Any, payload: Any) -> Any:
                     MeetingReadinessService(
                         _Progress(), ReadinessWaitPolicy(timeout_seconds=0, interval_seconds=1)
                     ),
-                    generator,
                     result_version_factory=new_tsid,
-                    relations=LangGraphRelationsDrafts(
-                        generator,
-                        LangGraphRelationRefiner(
-                            generator,
-                            load_policies().relations,
-                            load_policies().meeting_analysis.relation_refinement,
-                        ),
-                        EmptyProjects(),
-                        3,
-                    ),
-                    agendas=AgendaRoute(EmptyAgendas(), False, lambda _run, _summary: None),
+                    models=ModelRoute(generator, generator, EmptyProjects(), 3),
+                    agendas=AgendaRoute(EmptyAgendas(), lambda _run, _summary: None),
                 )
             ),
             HttpMeetingResultNotifier(remote),
@@ -122,17 +107,17 @@ async def test_화자_대상_검증을_통과한_원본만_모델에_전달하�
     )
     terminal = await service.execute(_request(payload))
     stored = await runs.find_by_id(terminal.run_id)
-    links = model.sent.get("LinksOutput")
+    sent = model.sent.get("AssignmentOutput")
     rendered = (
-        next(m.content for m in links if m.type == "human").split("[근거 발화]\n")[1]
-        if links
+        json.loads(next(m.content for m in sent if m.type == "human"))["utterances"]
+        if sent
         else None
     )
     [result] = terminal.results
     assert (
         json.loads(stored.snapshot)["inputs"]["read"].get("speaker_source_segment_ids"),
         None if result.failure is None else result.failure.code,
-        None if rendered is None else [line.split(": ", 1)[1] for line in rendered.splitlines()],
+        None if rendered is None else [item["text"] for item in rendered],
         len(callbacks),
     ) == (
         [target],

@@ -3,7 +3,7 @@
 from benchmarks.experiment.definition import Workflow
 from benchmarks.experiment.workflows.meeting import MeetingAdapter
 from benchmarks.experiment.workflows.port import CaseSet, RunContext
-from benchmarks.settings import DEFAULT_SETTINGS, MeetingSettings, load_settings
+from benchmarks.settings import DEFAULT_SETTINGS, load_settings
 from heymoa.application.dto.meeting_analysis.result import AnalysisRegion
 from heymoa.infrastructure.policies.loading import load_policies
 from tests.unit.benchmarks.meeting.gateway import MeetingGateway
@@ -13,8 +13,7 @@ SETTINGS = load_settings(DEFAULT_SETTINGS)
 
 
 async def test_안건_요약을_켜면_기록에_단계별_대체_사유가_실린다() -> None:
-    settings = SETTINGS.model_copy(update={"meeting": MeetingSettings(summary_relations=False)})
-    run = RunContext("e", "c", load_policies(), _models(MeetingGateway()), settings)
+    run = RunContext("e", "c", load_policies(), _models(MeetingGateway()), SETTINGS)
     adapter = MeetingAdapter(
         Workflow.MEETING_SUMMARY, frozenset({AnalysisRegion.RELATIONS, AnalysisRegion.SUMMARY})
     )

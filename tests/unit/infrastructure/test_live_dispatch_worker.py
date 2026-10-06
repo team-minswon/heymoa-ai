@@ -5,7 +5,10 @@ from contextlib import asynccontextmanager
 
 import pytest
 
-from heymoa.application.services.live_dispatch.reports import DispatchTickReport
+from heymoa.application.identifiers.tsid import Tsid
+from heymoa.application.services.live_dispatch.reports import DispatchNoteReport, DispatchTickReport
+from heymoa.domain.value_objects.live_batching import BatchGate
+from heymoa.domain.value_objects.live_dispatch import AttemptStatus
 from heymoa.infrastructure.workers.live_dispatch import LiveDispatchWorker
 
 
@@ -177,3 +180,32 @@ async def test_되살리기가_같은_이유로_이어서_실패하면_오류는
         await worker.run()
 
     assert caplog.text.count("인증 차단 lane 을 되살리지 못했습니다") == 1
+
+
+@pytest.mark.parametrize(
+    ("gate", "status", "woken"),
+    [
+        (BatchGate.BOUNDARY, AttemptStatus.PROCESSED, 1),
+        (BatchGate.TIME, AttemptStatus.PROCESSED, 0),
+        (BatchGate.BOUNDARY, AttemptStatus.FAILED, 0),
+    ],
+)
+async def test_회의_끝_경계를_처리한_tick_만_색인을_깨웁니다(
+    gate: BatchGate, status: AttemptStatus, woken: int
+) -> None:
+    note = DispatchNoteReport(Tsid(1), gate=gate, attempt_status=status)
+    service = ScriptedService([DispatchTickReport(notes=(note,))])
+    wakes: list[None] = []
+    sleep, _ = stop_after(1)
+    worker = LiveDispatchWorker(
+        service,
+        RecordingObserver(),
+        interval_seconds=1,
+        sleep=sleep,
+        wake_index=lambda: wakes.append(None),
+    )
+
+    with pytest.raises(asyncio.CancelledError):
+        await worker.run()
+
+    assert len(wakes) == woken

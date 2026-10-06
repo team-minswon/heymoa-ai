@@ -41,9 +41,6 @@ live:
   batch_lines: 6 # 실시간 배치 한 번의 줄 수. 데이터셋 시각으로 제품 문턱을 흉내 내지 못해 고정 크기로 자릅니다
   feed_proposals: true # 앞 배치까지 쌓은 명제(근사 원장)를 다음 스냅숏에 싣습니다. 끄면 배치마다 명제 없이 분류해 병합 전 기록과 같은 조건입니다
 
-meeting:
-  summary_relations: false # 안건 해석이 같은 run 의 관계를 읽습니다. 끄면 요약이 관계를 기다리지 않습니다
-
 grading:
   live_context_lines: 8 # 실시간 배치를 판정할 때 앞에 보여 줄 발화 수. 앞말을 받는 발화를 읽게 합니다
 
