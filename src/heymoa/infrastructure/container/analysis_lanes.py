@@ -262,6 +262,7 @@ def build_project_candidates(
                 HttpProjectKnowledge(server, token, policies.server_reads), KnowledgeReadObserver()
             ),
             index,
+            policy.index_conflict_attempts,
         ),
         index,
         MeasuredGraphTraverser(

@@ -133,6 +133,9 @@ class ProjectCandidatePolicy(BaseModel):
     max_source_proposals: int = Field(gt=0)
     """프로젝트와 견줄 이번 회의 명제 수입니다. 후보가 가까운 순으로 이만큼만 남깁니다.
     판정 호출 하나의 입력과 관계 확장 읽기가 이 수에 비례해 늘어 회의 크기와 따로 묶습니다."""
+    index_conflict_attempts: int = Field(gt=0)
+    """색인 따라잡기가 이어 읽는 사이 확정이 끼어 판이 충돌할 때 처음부터 다시 읽는 횟수 상한입니다.
+    곧바로 다시 읽습니다. 일꾼 둘이 같은 프로젝트를 따라잡아도 서로는 충돌을 내지 않고 확정만 냅니다."""
     index_embedding_batch: int = Field(gt=0)
     """색인이 임베딩을 한 번에 사는 항목 수입니다. 제공자의 요청 크기 상한 아래로 둡니다."""
 

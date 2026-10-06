@@ -114,7 +114,7 @@ async def _collect(database_url: str) -> tuple[_Hit, ...]:
             items = _items(number, case)
             contents = {item.reference: item.content for item in items}
             candidates = ProjectCandidateService(
-                ProjectIndexSyncService(_Knowledge(items), index),
+                ProjectIndexSyncService(_Knowledge(items), index, policy.index_conflict_attempts),
                 index,
                 _NoRelations(),
                 policy,

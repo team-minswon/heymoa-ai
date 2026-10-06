@@ -124,7 +124,7 @@ class KnowledgeChanges(Protocol):
 
 class ProjectIndexCatchUp(Protocol):
     async def catch_up(
-        self, reader: KnowledgeReaderDto, project_id: Tsid, expected_version: int | None
+        self, reader: KnowledgeReaderDto, project_id: Tsid, expected_version: int
     ) -> None:
         """색인을 서버의 현재 승인 버전으로 따라잡습니다.
 

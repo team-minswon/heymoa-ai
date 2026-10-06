@@ -91,19 +91,19 @@ def page(version: int, *items: ApprovedItemDto, cursor: str | None = None) -> Kn
 
 async def test_색인이_요청_승인_버전까지_와_있으면_서버를_읽지_않습니다() -> None:
     changes, index = Changes(), Index(version=5)
-    await ProjectIndexSyncService(changes, index).catch_up(READER, PROJECT, 3)
+    await ProjectIndexSyncService(changes, index, 3).catch_up(READER, PROJECT, 3)
     assert (changes.reads, index.advanced) == ([], [])
 
 
 async def test_한_번도_따라잡지_않은_색인은_처음부터_읽습니다() -> None:
     changes, index = Changes(page(6)), Index(version=None)
-    await ProjectIndexSyncService(changes, index).catch_up(READER, PROJECT, 6)
+    await ProjectIndexSyncService(changes, index, 3).catch_up(READER, PROJECT, 6)
     assert [read.since for read in changes.reads] == [0]
 
 
 async def test_색인_판_뒤로_바뀐_항목을_덮어쓰고_끝난_항목을_지운_뒤_응답_판을_기록합니다() -> None:
     changes, index = Changes(page(6, item(1))), Index(version=3)
-    await ProjectIndexSyncService(changes, index).catch_up(READER, PROJECT, 6)
+    await ProjectIndexSyncService(changes, index, 3).catch_up(READER, PROJECT, 6)
     assert (
         [(read.since, read.cursor) for read in changes.reads],
         index.applied,
@@ -114,7 +114,7 @@ async def test_색인_판_뒤로_바뀐_항목을_덮어쓰고_끝난_항목을_
 async def test_이어_읽을_자리가_있으면_같은_판부터_이어_읽고_마지막_쪽의_판을_기록합니다() -> None:
     changes = Changes(page(6, item(1), cursor="c-2"), page(6, item(2)))
     index = Index(version=3)
-    await ProjectIndexSyncService(changes, index).catch_up(READER, PROJECT, 6)
+    await ProjectIndexSyncService(changes, index, 3).catch_up(READER, PROJECT, 6)
     assert (
         [(read.since, read.cursor) for read in changes.reads],
         len(index.applied),
@@ -126,7 +126,7 @@ async def test_이어_읽는_사이_승인_버전이_오르면_같은_판부터_
     conflict = KnowledgeReadError(KnowledgeReadFailure.CONFLICT)
     changes = Changes(page(6, item(1), cursor="c-2"), conflict, page(7, item(1), item(2)))
     index = Index(version=3)
-    await ProjectIndexSyncService(changes, index).catch_up(READER, PROJECT, 6)
+    await ProjectIndexSyncService(changes, index, 3).catch_up(READER, PROJECT, 6)
     assert (
         [(read.since, read.cursor) for read in changes.reads],
         index.advanced,
@@ -138,7 +138,7 @@ async def test_충돌이_계속되면_판을_올리지_않고_일시_실패로_�
     changes = Changes(*(conflict for _ in range(3)))
     index = Index(version=3)
     with pytest.raises(KnowledgeReadError) as raised:
-        await ProjectIndexSyncService(changes, index).catch_up(READER, PROJECT, 6)
+        await ProjectIndexSyncService(changes, index, 3).catch_up(READER, PROJECT, 6)
     assert (raised.value.code, len(changes.reads), index.advanced) == (
         KnowledgeReadFailure.UNAVAILABLE,
         3,
@@ -151,7 +151,7 @@ async def test_이어_읽다_실패하면_판을_올리지_않고_실패를_올�
     changes = Changes(page(6, item(1), cursor="c-2"), failure)
     index = Index(version=3)
     with pytest.raises(KnowledgeReadError):
-        await ProjectIndexSyncService(changes, index).catch_up(READER, PROJECT, 6)
+        await ProjectIndexSyncService(changes, index, 3).catch_up(READER, PROJECT, 6)
     assert index.advanced == []
 
 
@@ -168,5 +168,13 @@ def test_과거_항목이_섞인_변경분은_만들어지지_않습니다() -> 
 async def test_더_새_판이_쓰기_시작했으면_남은_쪽을_읽지_않고_판을_올리지_않습니다() -> None:
     changes = Changes(page(6, item(1), cursor="c-2"), page(6, item(2)))
     index = Index(version=3, fence=7)
-    await ProjectIndexSyncService(changes, index).catch_up(READER, PROJECT, 6)
+    await ProjectIndexSyncService(changes, index, 3).catch_up(READER, PROJECT, 6)
     assert (len(changes.reads), index.applied, index.advanced) == (1, [], [])
+
+
+async def test_충돌을_다시_읽는_횟수는_정책_값을_따릅니다() -> None:
+    conflict = KnowledgeReadError(KnowledgeReadFailure.CONFLICT)
+    changes = Changes(conflict, conflict, page(6))
+    with pytest.raises(KnowledgeReadError):
+        await ProjectIndexSyncService(changes, Index(version=3), 2).catch_up(READER, PROJECT, 6)
+    assert len(changes.reads) == 2

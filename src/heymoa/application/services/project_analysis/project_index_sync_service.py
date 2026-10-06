@@ -14,17 +14,17 @@ from heymoa.application.interfaces.project_knowledge_index import (
 
 __all__ = ["ProjectIndexSyncService"]
 
-_CONFLICT_ATTEMPTS = 3
-"""충돌은 읽는 사이 확정이 끼어들 때만 납니다. 세 번 연달아면 읽기를 붙잡지 않고 일시 실패로 돌려보냅니다."""
-
 
 class ProjectIndexSyncService:
-    def __init__(self, changes: KnowledgeChanges, index: ProjectKnowledgeRepository) -> None:
+    def __init__(
+        self, changes: KnowledgeChanges, index: ProjectKnowledgeRepository, conflict_attempts: int
+    ) -> None:
         self._changes = changes
         self._index = index
+        self._conflict_attempts = conflict_attempts
 
     async def catch_up(
-        self, reader: KnowledgeReaderDto, project_id: Tsid, expected_version: int | None
+        self, reader: KnowledgeReaderDto, project_id: Tsid, expected_version: int
     ) -> None:
         """두 분석이 같은 색인을 동시에 따라잡아도 잠그지 않습니다. 덮어쓰기와 판 올리기가 순서와 무관합니다.
 
@@ -35,10 +35,10 @@ class ProjectIndexSyncService:
             KnowledgeReadError: 서버가 읽어 주지 못할 때. 충돌이 상한만큼 이어지면 UNAVAILABLE 입니다.
         """
         indexed = await self._index.find_version(project_id)
-        if indexed is not None and expected_version is not None and indexed >= expected_version:
+        if indexed is not None and indexed >= expected_version:
             return
         since = indexed or 0
-        for _ in range(_CONFLICT_ATTEMPTS):
+        for _ in range(self._conflict_attempts):
             try:
                 version = await self._apply_pages(reader, project_id, since)
             except KnowledgeReadError as error:

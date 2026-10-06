@@ -585,7 +585,7 @@ async def test_승인_버전이_하나_오른_뒤_따라잡기는_바뀐_항목�
     approvals = _Approvals(
         {3: (_item(FIRST, 1, "금요일에 배포한다"), _item(SECOND, 1, "배포 담당은 민수"))}
     )
-    sync = ProjectIndexSyncService(approvals, store)
+    sync = ProjectIndexSyncService(approvals, store, 3)
     await sync.catch_up(READER, PROJECT, 3)
     embeddings.texts.clear()
     approvals.versions[4] = (_item(SECOND, 2, "배포 담당은 영희"),)

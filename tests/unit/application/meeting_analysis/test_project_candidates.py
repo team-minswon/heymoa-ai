@@ -143,9 +143,10 @@ def _candidates(
         "expansion_depth": 1,
         "max_source_proposals": 30,
         "index_embedding_batch": 8,
+        "index_conflict_attempts": 3,
     }
     return ProjectCandidateService(
-        ProjectIndexSyncService(_Changes(), index),
+        ProjectIndexSyncService(_Changes(), index, 3),
         index,
         GraphRetriever(graph, policy()),
         ProjectCandidatePolicy.model_validate({**values, **overrides}),
@@ -458,7 +459,7 @@ async def test_색인보다_서버_revision_이_오른_후보는_서버의_현�
         transport=httpx.MockTransport(lambda _: httpx.Response(200, json=body)),
     ) as client:
         service = ProjectCandidateService(
-            ProjectIndexSyncService(_Changes(), index),
+            ProjectIndexSyncService(_Changes(), index, 3),
             index,
             GraphRetriever(HttpKnowledgeGraph(client, "t"), policy()),
             ProjectCandidatePolicy.model_validate(
@@ -469,6 +470,7 @@ async def test_색인보다_서버_revision_이_오른_후보는_서버의_현�
                     "expansion_depth": 1,
                     "max_source_proposals": 30,
                     "index_embedding_batch": 8,
+                    "index_conflict_attempts": 3,
                 }
             ),
             _Observer(),
