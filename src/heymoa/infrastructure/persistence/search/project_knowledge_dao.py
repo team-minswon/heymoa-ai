@@ -79,10 +79,16 @@ class ProjectKnowledgeDao(BaseDao, ProjectKnowledgeRepository):
         return None if version is None else int(version)
 
     async def apply_changes(
-        self, project_id: Tsid, items: tuple[ApprovedItemDto, ...], ended: tuple[Tsid, ...]
-    ) -> None:
-        await self._write_changes(project_id, items, ended)
+        self,
+        project_id: Tsid,
+        approval_version: int,
+        items: tuple[ApprovedItemDto, ...],
+        ended: tuple[Tsid, ...],
+    ) -> bool:
+        if not await self._write_changes(project_id, approval_version, items, ended):
+            return False
         await self._fill_embeddings(project_id)
+        return True
 
     @transactional()
     def advance_version(self, project_id: Tsid, approval_version: int) -> None:
@@ -211,10 +217,19 @@ class ProjectKnowledgeDao(BaseDao, ProjectKnowledgeRepository):
 
     @transactional()
     def _write_changes(
-        self, project_id: Tsid, items: tuple[ApprovedItemDto, ...], ended: tuple[Tsid, ...]
-    ) -> None:
-        """끝난 항목을 지우고 바뀐 항목을 덮어씁니다. 한 트랜잭션이라 반쯤 쓴 쪽이 남지 않습니다."""
+        self,
+        project_id: Tsid,
+        approval_version: int,
+        items: tuple[ApprovedItemDto, ...],
+        ended: tuple[Tsid, ...],
+    ) -> bool:
+        """쓰기 시작한 판을 표시하고 끝난 항목을 지운 뒤 바뀐 항목을 덮어씁니다.
+
+        더 새 판이 이미 표시돼 있으면 아무것도 쓰지 않고 거짓입니다. 한 트랜잭션이라 반쯤 쓴 쪽이 남지 않습니다.
+        """
         session = current_session()
+        if session.scalar(_mark_writing(str(project_id), approval_version)) is None:
+            return False
         if ended:
             session.execute(
                 delete(_ITEM).where(
@@ -224,6 +239,7 @@ class ProjectKnowledgeDao(BaseDao, ProjectKnowledgeRepository):
             )
         if items:
             session.execute(_upsert_items(), [to_index_row(project_id, item) for item in items])
+        return True
 
     async def _fill_embeddings(self, project_id: Tsid) -> None:
         """임베딩이 없는 행을 묶음으로 채웁니다.
@@ -270,11 +286,23 @@ class ProjectKnowledgeDao(BaseDao, ProjectKnowledgeRepository):
         current_session().execute(statement, rows)
 
 
-def _advance_version(project_id: str, approval_version: int) -> Any:
-    """적힌 승인 버전보다 클 때만 바꿉니다. 늦게 끝난 옛 따라잡기가 판을 되돌리지 못합니다.
+def _mark_writing(project_id: str, approval_version: int) -> Any:
+    """그 판의 쪽을 쓰기 시작했다고 표시합니다. 더 새 판이 이미 표시돼 있으면 아무 행도 돌려주지 않습니다.
 
-    `replacing_version` 은 옛 전체 교체가 쓰던 칸이라 읽지 않습니다. 비울 수 없어 처음 적을 때 같은 값을 둡니다.
+    `replacing_version` 이 그 표시입니다. 늦게 온 옛 판의 쪽이 새 판이 지운 항목을 되살리지 못하게 막습니다.
     """
+    statement = insert(_VERSION).values(
+        project_id=project_id, approval_version=None, replacing_version=approval_version
+    )
+    return statement.on_conflict_do_update(
+        index_elements=[_VERSION.project_id],
+        set_={"replacing_version": statement.excluded.replacing_version},
+        where=_VERSION.replacing_version <= statement.excluded.replacing_version,
+    ).returning(_VERSION.project_id)
+
+
+def _advance_version(project_id: str, approval_version: int) -> Any:
+    """적힌 승인 버전보다 클 때만 바꿉니다. 늦게 끝난 옛 따라잡기가 판을 되돌리지 못합니다."""
     statement = insert(_VERSION).values(
         project_id=project_id,
         approval_version=approval_version,
@@ -291,11 +319,7 @@ def _advance_version(project_id: str, approval_version: int) -> Any:
 
 
 def _upsert_items() -> Any:
-    """저장된 것보다 옛 revision 은 쓰지 않습니다. 같으면 산 벡터를 두고, 바뀌었으면 비워서 새로 삽니다.
-
-    끝난 항목은 지우기만 해서, 같은 프로젝트를 동시에 따라잡는 옛 읽기가 지운 뒤에 쓰면 그 항목이
-    되살아납니다. 묘비 칸이 필요하면 마이그레이션으로 더합니다.
-    """
+    """저장된 것보다 옛 revision 은 쓰지 않습니다. 같으면 산 벡터를 두고, 바뀌었으면 비워서 새로 삽니다."""
     statement = insert(_ITEM)
     excluded = statement.excluded
     same = _ITEM.revision == excluded.revision

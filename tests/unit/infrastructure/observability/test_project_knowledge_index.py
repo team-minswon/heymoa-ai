@@ -36,9 +36,13 @@ class _Index:
         return await self._answer(3)
 
     async def apply_changes(
-        self, project_id: Tsid, items: tuple[ApprovedItemDto, ...], ended: tuple[Tsid, ...]
-    ) -> None:
-        await self._answer(None)
+        self,
+        project_id: Tsid,
+        approval_version: int,
+        items: tuple[ApprovedItemDto, ...],
+        ended: tuple[Tsid, ...],
+    ) -> bool:
+        return await self._answer(True)
 
     async def advance_version(self, project_id: Tsid, approval_version: int) -> None:
         await self._answer(None)
@@ -82,7 +86,7 @@ async def test_여섯_메서드의_반환과_시간은_관측_장애에도_보�
     measured = _measured(_Index(), recorder)
 
     version = await measured.find_version(PROJECT)
-    await measured.apply_changes(PROJECT, (), ())
+    await measured.apply_changes(PROJECT, 3, (), ())
     await measured.advance_version(PROJECT, 3)
     returned = (
         version,
@@ -111,7 +115,9 @@ async def test_실패는_오류_유형으로_취소는_따로_보고하고_그�
             PROJECT, ("질의",)
         )
     with pytest.raises(asyncio.CancelledError):
-        await _measured(_Index(asyncio.CancelledError()), recorder).apply_changes(PROJECT, (), ())
+        await _measured(_Index(asyncio.CancelledError()), recorder).apply_changes(
+            PROJECT, 3, (), ()
+        )
 
     assert recorder.calls == [
         ("measure_axes", "failure", "ValueError", 125.0),

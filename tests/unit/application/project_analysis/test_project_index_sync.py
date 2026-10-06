@@ -43,8 +43,10 @@ class Changes:
 
 
 class Index:
-    def __init__(self, version: int | None) -> None:
+    def __init__(self, version: int | None, fence: int = 0) -> None:
         self.version = version
+        self.fence = fence
+        """다른 따라잡기가 쓰기 시작한 가장 새 판입니다. 이보다 옛 판의 쪽은 쓰지 않습니다."""
         self.applied: list[tuple[tuple[ApprovedItemDto, ...], tuple[Tsid, ...]]] = []
         self.advanced: list[int] = []
 
@@ -52,9 +54,17 @@ class Index:
         return self.version
 
     async def apply_changes(
-        self, project_id: Tsid, items: tuple[ApprovedItemDto, ...], ended: tuple[Tsid, ...]
-    ) -> None:
+        self,
+        project_id: Tsid,
+        approval_version: int,
+        items: tuple[ApprovedItemDto, ...],
+        ended: tuple[Tsid, ...],
+    ) -> bool:
+        if approval_version < self.fence:
+            return False
+        self.fence = approval_version
         self.applied.append((items, ended))
+        return True
 
     async def advance_version(self, project_id: Tsid, approval_version: int) -> None:
         self.advanced.append(approval_version)
@@ -153,3 +163,10 @@ def test_바뀐_항목과_끝난_항목이_겹치는_변경분은_만들어지�
 def test_과거_항목이_섞인_변경분은_만들어지지_않습니다() -> None:
     with pytest.raises(ValueError):
         KnowledgeChangesDto(6, (replace(item(1), current=False),), (), None)
+
+
+async def test_더_새_판이_쓰기_시작했으면_남은_쪽을_읽지_않고_판을_올리지_않습니다() -> None:
+    changes = Changes(page(6, item(1), cursor="c-2"), page(6, item(2)))
+    index = Index(version=3, fence=7)
+    await ProjectIndexSyncService(changes, index).catch_up(READER, PROJECT, 6)
+    assert (len(changes.reads), index.applied, index.advanced) == (1, [], [])

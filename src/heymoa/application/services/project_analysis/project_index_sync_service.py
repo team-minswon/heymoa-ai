@@ -45,18 +45,26 @@ class ProjectIndexSyncService:
                 if error.code is not KnowledgeReadFailure.CONFLICT:
                     raise
                 continue
-            await self._index.advance_version(project_id, version)
+            if version is not None:
+                await self._index.advance_version(project_id, version)
             return
         raise KnowledgeReadError(KnowledgeReadFailure.UNAVAILABLE)
 
-    async def _apply_pages(self, reader: KnowledgeReaderDto, project_id: Tsid, since: int) -> int:
-        """`since` 뒤의 변경분을 끝까지 읽어 쓰고, 마지막 쪽의 승인 버전을 돌려줍니다."""
-        changes = await self._changes.read_changes(
-            reader, KnowledgeChangesReadDto(project_id, since)
-        )
-        await self._index.apply_changes(project_id, changes.items, changes.ended)
-        while changes.cursor is not None:
-            query = KnowledgeChangesReadDto(project_id, since, changes.cursor)
+    async def _apply_pages(
+        self, reader: KnowledgeReaderDto, project_id: Tsid, since: int
+    ) -> int | None:
+        """`since` 뒤의 변경분을 끝까지 읽어 쓰고, 마지막 쪽의 승인 버전을 돌려줍니다.
+
+        더 새 판의 따라잡기가 이미 쓰고 있으면 거기서 멈추고 None 입니다. 그쪽이 판을 올립니다.
+        """
+        query = KnowledgeChangesReadDto(project_id, since)
+        while True:
             changes = await self._changes.read_changes(reader, query)
-            await self._index.apply_changes(project_id, changes.items, changes.ended)
-        return changes.approval_version
+            version = changes.approval_version
+            if not await self._index.apply_changes(
+                project_id, version, changes.items, changes.ended
+            ):
+                return None
+            if changes.cursor is None:
+                return version
+            query = KnowledgeChangesReadDto(project_id, since, changes.cursor)

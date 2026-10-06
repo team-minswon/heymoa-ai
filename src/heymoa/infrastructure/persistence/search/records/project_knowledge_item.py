@@ -52,7 +52,7 @@ class ProjectKnowledgeItemRecord(Base):
 
 
 class ProjectKnowledgeVersionRecord(Base):
-    """색인이 어느 승인 버전까지 따라잡았는지입니다. `replacing_version` 은 옛 전체 교체의 칸이라 읽지 않습니다."""
+    """색인이 어느 승인 버전까지 따라잡았는지와, 쪽을 쓰기 시작한 가장 새 승인 버전입니다."""
 
     __tablename__ = "project_knowledge_versions"
 

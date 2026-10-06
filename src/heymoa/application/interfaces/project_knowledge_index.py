@@ -58,12 +58,18 @@ class ProjectKnowledgeRepository(Protocol):
         ...
 
     async def apply_changes(
-        self, project_id: Tsid, items: tuple[ApprovedItemDto, ...], ended: tuple[Tsid, ...]
-    ) -> None:
-        """바뀐 항목을 덮어쓰고 끝난 항목을 지운 뒤, 임베딩이 없는 행을 채웁니다.
+        self,
+        project_id: Tsid,
+        approval_version: int,
+        items: tuple[ApprovedItemDto, ...],
+        ended: tuple[Tsid, ...],
+    ) -> bool:
+        """그 승인 버전의 변경분 한 쪽을 씁니다. 바뀐 항목을 덮어쓰고 끝난 항목을 지운 뒤 빈 임베딩을 채웁니다.
 
-        한 항목은 저장된 것과 revision 이 같거나 큰 쪽만 씁니다. 같은 변경분을 두 번 써도, 두 분석이
-        동시에 따라잡아도 결과가 같습니다. revision 이 바뀐 항목만 임베딩을 새로 삽니다.
+        다른 따라잡기가 더 새 승인 버전의 쪽을 이미 쓰기 시작했으면 아무것도 쓰지 않고 거짓입니다 — 늦게 온
+        옛 쪽이 새 쪽이 지운 항목을 되살리지 못하게 합니다. 쓰기 시작한 판 표시와 쪽 쓰기는 한 트랜잭션입니다.
+        같은 판 안에서 한 항목은 저장된 것과 revision 이 같거나 큰 쪽만 씁니다. revision 이 바뀐 항목만
+        임베딩을 새로 삽니다.
 
         Raises:
             ValueError: 임베딩 제공자가 본문 수와 다른 수의 벡터를 돌려줬을 때. 임베딩 호출 실패도 전파합니다.

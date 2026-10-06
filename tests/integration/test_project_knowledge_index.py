@@ -111,7 +111,7 @@ async def _catch_up(
     ended: tuple[Tsid, ...] = (),
 ) -> None:
     """서버 변경분 한 쪽을 쓰고 그 판까지 따라잡았다고 적습니다."""
-    await store.apply_changes(PROJECT, items, ended)
+    await store.apply_changes(PROJECT, version, items, ended)
     await store.advance_version(PROJECT, version)
 
 
@@ -162,6 +162,7 @@ async def test_벡터_수가_본문_수와_다르면_어느_본문의_임베딩�
     with pytest.raises(ValueError):
         await store.apply_changes(
             PROJECT,
+            3,
             (_item(FIRST, 1, "금요일에 배포한다"), _item(SECOND, 2, "배포 담당은 민수")),
             (),
         )
@@ -177,9 +178,9 @@ async def test_덜_채운_변경분을_다시_쓰면_빈_임베딩을_채웁니�
     items = (_item(FIRST, 1, "금요일에 배포한다"), _item(SECOND, 2, "배포 담당은 민수"))
     embeddings.short = True
     with pytest.raises(ValueError):
-        await store.apply_changes(PROJECT, items, ())
+        await store.apply_changes(PROJECT, 3, items, ())
     embeddings.short = False
-    await store.apply_changes(PROJECT, items, ())
+    await store.apply_changes(PROJECT, 3, items, ())
     measured = await store.find_scores(PROJECT, ("배포",))
     assert [axes.semantic is not None for axes in measured[0]] == [True, True]
 
@@ -212,8 +213,8 @@ async def test_늦게_온_옛_revision은_새_revision을_덮지_않습니다(
 ) -> None:
     store, _ = index
     newer = _item(FIRST, 2, "토요일에 배포한다")
-    await store.apply_changes(PROJECT, (newer,), ())
-    await store.apply_changes(PROJECT, (_item(FIRST, 1, "금요일에 배포한다"),), ())
+    await store.apply_changes(PROJECT, 3, (newer,), ())
+    await store.apply_changes(PROJECT, 3, (_item(FIRST, 1, "금요일에 배포한다"),), ())
     assert await store.find_all_by_references(PROJECT, (newer.reference,)) == (newer,)
 
 
@@ -235,7 +236,7 @@ async def test_임베딩하는_사이_본문이_바뀐_항목은_옛_벡터를_�
         sync.dispose()
 
     embeddings.meanwhile = change_content
-    await store.apply_changes(PROJECT, (_item(FIRST, 1, "금요일에 배포한다"),), ())
+    await store.apply_changes(PROJECT, 3, (_item(FIRST, 1, "금요일에 배포한다"),), ())
     assert embeddings.texts == ["금요일에 배포한다", "토요일에 배포한다"]
 
 
@@ -373,6 +374,7 @@ async def scored(schema: str) -> AsyncIterator[ProjectKnowledgeDao]:
     store = ProjectKnowledgeDao(database, _Vectors(), 64)
     await store.apply_changes(
         PROJECT,
+        3,
         (
             _item(FIRST, 1, "금요일에 배포한다"),
             _item(SECOND, 1, "배포 담당은 민수"),
@@ -494,7 +496,7 @@ async def test_실시간_분류가_같은_명제로_산_임베딩만_다시_사�
         )
     sync.dispose()
     await store.apply_changes(
-        PROJECT, (_item(FIRST, 1, "금요일에 배포한다"), _item(SECOND, 1, "배포 담당은 민수")), ()
+        PROJECT, 3, (_item(FIRST, 1, "금요일에 배포한다"), _item(SECOND, 1, "배포 담당은 민수")), ()
     )
     vectors.texts.clear()
     proposals = (
@@ -538,7 +540,7 @@ async def test_저장본과_새로_산_임베딩이_섞여도_축은_자기_명�
         )
     sync.dispose()
     await store.apply_changes(
-        PROJECT, (_item(FIRST, 1, "금요일에 배포한다"), _item(SECOND, 1, "배포 담당은 민수")), ()
+        PROJECT, 3, (_item(FIRST, 1, "금요일에 배포한다"), _item(SECOND, 1, "배포 담당은 민수")), ()
     )
     contents = ("회고는 격주로 한다", "배포 일정", "배포 담당은 민수")
     floor = ScoreFloorDto(0.0, 0.0)
@@ -593,3 +595,18 @@ async def test_승인_버전이_하나_오른_뒤_따라잡기는_바뀐_항목�
         ["배포 담당은 영희"],
         4,
     )
+
+
+async def test_늦게_온_옛_판의_쪽은_새_판이_지운_항목을_되살리지_않습니다(
+    index: tuple[ProjectKnowledgeDao, _Embeddings],
+) -> None:
+    """B(판 5)가 끝난 항목을 지운 뒤, 그 전에 읽기 시작한 A(판 4)의 쪽이 늦게 씁니다."""
+    store, _ = index
+    await _catch_up(store, 3, (_item(FIRST, 1, "금요일에 배포한다"),))
+    newer = await store.apply_changes(PROJECT, 5, (), (FIRST,))
+    stale = await store.apply_changes(PROJECT, 4, (_item(FIRST, 2, "토요일에 배포한다"),), ())
+    assert (
+        newer,
+        stale,
+        await store.find_all_by_references(PROJECT, (ApprovedReferenceDto(FIRST, 2),)),
+    ) == (True, False, ())

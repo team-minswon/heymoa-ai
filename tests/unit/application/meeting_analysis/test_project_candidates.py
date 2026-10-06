@@ -78,8 +78,12 @@ class _Index:
         return self.version
 
     async def apply_changes(
-        self, project_id: Tsid, items: tuple[ApprovedItemDto, ...], ended: tuple[Tsid, ...]
-    ) -> None:
+        self,
+        project_id: Tsid,
+        approval_version: int,
+        items: tuple[ApprovedItemDto, ...],
+        ended: tuple[Tsid, ...],
+    ) -> bool:
         raise AssertionError("서버에 바뀐 것이 없습니다")
 
     async def advance_version(self, project_id: Tsid, approval_version: int) -> None:

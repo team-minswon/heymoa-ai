@@ -76,9 +76,16 @@ class MeasuredProjectKnowledgeIndex:
         return await self._measured("load_version", self._inner.find_version(project_id))
 
     async def apply_changes(
-        self, project_id: Tsid, items: tuple[ApprovedItemDto, ...], ended: tuple[Tsid, ...]
-    ) -> None:
-        await self._measured("apply_changes", self._inner.apply_changes(project_id, items, ended))
+        self,
+        project_id: Tsid,
+        approval_version: int,
+        items: tuple[ApprovedItemDto, ...],
+        ended: tuple[Tsid, ...],
+    ) -> bool:
+        return await self._measured(
+            "apply_changes",
+            self._inner.apply_changes(project_id, approval_version, items, ended),
+        )
 
     async def advance_version(self, project_id: Tsid, approval_version: int) -> None:
         await self._measured(
