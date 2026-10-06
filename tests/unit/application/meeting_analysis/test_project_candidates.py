@@ -1,7 +1,7 @@
 import asyncio
 from collections.abc import Callable
-from dataclasses import replace
-from typing import Literal
+from dataclasses import dataclass, field, replace
+from typing import Any, Literal
 
 import pytest
 from tests.unit.application.knowledge_graph.graph_double import (
@@ -14,6 +14,7 @@ from tests.unit.application.knowledge_graph.graph_double import (
     relation,
 )
 
+from heymoa.application.dto.knowledge_graph import FrontierExpansionDto, FrontierReadDto
 from heymoa.application.dto.meeting_analysis.input import MeetingInputDto, MeetingProposalDto
 from heymoa.application.dto.meeting_analysis.report import TargetCollectionReportDto
 from heymoa.application.dto.project_analysis.input import ApprovedItemDto, ApprovedReferenceDto
@@ -387,3 +388,43 @@ async def test_보고에_모으기_전체의_경과_시간을_싣습니다(meeti
         monotonic=lambda: next(ticks),
     ).collect_targets(READER, _pinned(meeting))
     assert [report.elapsed_ms for report in observer.reports] == [2500.0]
+
+
+class _WaitingIndex(_Index):
+    """도착 항목을 읽는 동안 관계 확장이 시작되기를 기다립니다. 차례로 부르면 끝나지 않습니다."""
+
+    def __init__(self, started: asyncio.Event, **values: Any) -> None:
+        super().__init__(**values)
+        self.started = started
+
+    async def find_all_by_references(
+        self, project_id: Tsid, references: tuple[ApprovedReferenceDto, ...]
+    ) -> tuple[ApprovedItemDto, ...]:
+        await self.started.wait()
+        return await super().find_all_by_references(project_id, references)
+
+
+@dataclass
+class _SignalingGraph(FakeKnowledgeGraph):
+    started: asyncio.Event = field(default_factory=asyncio.Event)
+
+    async def expand_frontier(
+        self, reader: KnowledgeReaderDto, query: FrontierReadDto
+    ) -> FrontierExpansionDto:
+        self.started.set()
+        return await super().expand_frontier(reader, query)
+
+
+async def test_도착_항목_읽기와_관계_확장을_함께_돌립니다(meeting: MeetingInputDto) -> None:
+    candidate = item(1)
+    graph = _SignalingGraph((candidate,), ())
+    index = _WaitingIndex(
+        graph.started,
+        version=VERSION,
+        axes=(KnowledgeScoreDto(candidate.reference, 0.9, None),),
+        items=(candidate,),
+    )
+    collected = await asyncio.wait_for(
+        _candidates(index, graph).collect_targets(READER, _pinned(meeting)), timeout=1
+    )
+    assert [target.reference for target in collected.targets] == [candidate.reference]

@@ -31,6 +31,7 @@ from heymoa.application.interfaces.project_knowledge_index import (
 )
 from heymoa.application.policies.meeting_analysis import ProjectCandidatePolicy
 from heymoa.application.services.rank_fusion import fused_score, ranks_of
+from heymoa.application.services.task_groups import unwrap_error
 from heymoa.domain.value_objects.knowledge_graph import TraversalDirection
 from heymoa.domain.value_objects.project_relation import SOURCE_KINDS
 
@@ -135,19 +136,23 @@ class ProjectCandidateService:
         project_id: Tsid,
         start: tuple[ApprovedReferenceDto, ...],
     ) -> tuple[dict[ApprovedReferenceDto, ApprovedItemDto], tuple[ApprovedRelationDto, ...]]:
-        """후보를 색인에서 읽고 저장된 관계를 따라 현재 이웃을 더합니다. 관계는 실은 항목끼리의 것만 둡니다."""
+        """후보를 색인에서 읽고 저장된 관계를 따라 현재 이웃을 더합니다. 관계는 실은 항목끼리의 것만 둡니다.
+
+        색인 읽기와 서버 관계 확장은 서로를 기다리지 않아 함께 돌립니다. 하나가 실패하면 다른 하나를 거둡니다.
+        """
         if not start:
             return {}, ()
-        targets = {
-            item.reference: item
-            for item in await self._index.find_all_by_references(project_id, start)
-        }
-        traversal = await self._graph.traverse(
-            reader,
-            GraphTraversalDto(
-                project_id, None, start, TraversalDirection.BOTH, self._policy.expansion_depth
-            ),
+        request = GraphTraversalDto(
+            project_id, None, start, TraversalDirection.BOTH, self._policy.expansion_depth
         )
+        try:
+            async with asyncio.TaskGroup() as group:
+                indexed = group.create_task(self._index.find_all_by_references(project_id, start))
+                expanded = group.create_task(self._graph.traverse(reader, request))
+        except BaseExceptionGroup as grouped:
+            raise unwrap_error(grouped) from None
+        targets = {item.reference: item for item in indexed.result()}
+        traversal = expanded.result()
         for item in traversal.items:
             if item.current:
                 targets.setdefault(item.reference, item)
