@@ -149,7 +149,7 @@ class KnowledgeItemBody(ServerBody):
 
 
 class KnowledgeChangesBody(ServerBody):
-    """`since` 뒤로 바뀐 항목입니다. 필드 이름은 APP-921 서버 계약이 확정되면 맞춥니다."""
+    """`since` 뒤로 바뀐 항목입니다(APP-921). 커서는 첫 쪽의 승인 버전을 고정합니다."""
 
     approval_version: Annotated[int, Field(strict=True, ge=0, le=INT64_MAX)]
     items: list[ApprovedItemBody]

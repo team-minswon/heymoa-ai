@@ -1,6 +1,11 @@
 """프로젝트 지식 색인을 서버의 승인 버전으로 따라잡습니다."""
 
-from heymoa.application.dto.project_knowledge import KnowledgeChangesReadDto, KnowledgeReaderDto
+from heymoa.application.dto.project_knowledge import (
+    KnowledgeChangesReadDto,
+    KnowledgeReaderDto,
+    KnowledgeReadError,
+    KnowledgeReadFailure,
+)
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.project_knowledge_index import (
     KnowledgeChanges,
@@ -8,6 +13,9 @@ from heymoa.application.interfaces.project_knowledge_index import (
 )
 
 __all__ = ["ProjectIndexSyncService"]
+
+_CONFLICT_ATTEMPTS = 3
+"""충돌은 읽는 사이 확정이 끼어들 때만 납니다. 세 번 연달아면 읽기를 붙잡지 않고 일시 실패로 돌려보냅니다."""
 
 
 class ProjectIndexSyncService:
@@ -20,19 +28,35 @@ class ProjectIndexSyncService:
     ) -> None:
         """두 분석이 같은 색인을 동시에 따라잡아도 잠그지 않습니다. 덮어쓰기와 판 올리기가 순서와 무관합니다.
 
-        이어 읽는 사이 서버 판이 올라도 첫 응답의 판만 적습니다. 그 뒤 것은 다음 따라잡기가 다시 읽습니다.
+        커서가 첫 쪽의 승인 버전을 고정하므로, 이어 읽는 사이 판이 오르면 서버가 CONFLICT 로 답합니다.
+        그때는 같은 판부터 처음부터 다시 읽습니다. 이미 쓴 쪽은 다시 써도 결과가 같습니다.
+
+        Raises:
+            KnowledgeReadError: 서버가 읽어 주지 못할 때. 충돌이 상한만큼 이어지면 UNAVAILABLE 입니다.
         """
         indexed = await self._index.find_version(project_id)
         if indexed is not None and expected_version is not None and indexed >= expected_version:
             return
         since = indexed or 0
+        for _ in range(_CONFLICT_ATTEMPTS):
+            try:
+                version = await self._apply_pages(reader, project_id, since)
+            except KnowledgeReadError as error:
+                if error.code is not KnowledgeReadFailure.CONFLICT:
+                    raise
+                continue
+            await self._index.advance_version(project_id, version)
+            return
+        raise KnowledgeReadError(KnowledgeReadFailure.UNAVAILABLE)
+
+    async def _apply_pages(self, reader: KnowledgeReaderDto, project_id: Tsid, since: int) -> int:
+        """`since` 뒤의 변경분을 끝까지 읽어 쓰고, 마지막 쪽의 승인 버전을 돌려줍니다."""
         changes = await self._changes.read_changes(
             reader, KnowledgeChangesReadDto(project_id, since)
         )
-        version = changes.approval_version
         await self._index.apply_changes(project_id, changes.items, changes.ended)
         while changes.cursor is not None:
             query = KnowledgeChangesReadDto(project_id, since, changes.cursor)
             changes = await self._changes.read_changes(reader, query)
             await self._index.apply_changes(project_id, changes.items, changes.ended)
-        await self._index.advance_version(project_id, version)
+        return changes.approval_version

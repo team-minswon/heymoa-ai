@@ -107,10 +107,11 @@ class KnowledgeChanges(Protocol):
     ) -> KnowledgeChangesDto:
         """`query.since` 승인 버전 뒤로 바뀐 항목과 끝난 항목을 한 쪽 읽습니다.
 
-        그보다 옛 승인 버전을 주면 서버는 현재 항목 전체를 돌려줍니다.
+        그보다 옛 승인 버전을 주면 서버는 현재 항목 전체를 돌려줍니다. 커서는 첫 쪽의 승인 버전을 고정합니다.
 
         Raises:
-            KnowledgeReadError: 서버가 읽어 주지 못하거나 응답이 계약과 다를 때.
+            KnowledgeReadError: 서버가 읽어 주지 못하거나 응답이 계약과 다를 때. 이어 읽는 사이 승인 버전이
+                오르면 CONFLICT 입니다.
         """
         ...
 
@@ -122,9 +123,10 @@ class ProjectIndexCatchUp(Protocol):
         """색인을 서버의 현재 승인 버전으로 따라잡습니다.
 
         `expected_version` 은 요청이 알려 준 버전입니다. 색인이 이미 그 버전 이상이면 서버를 읽지 않습니다.
-        아니면 색인 버전 뒤로 바뀐 것만 읽어 덮어쓰고, 다 쓴 뒤에 첫 응답의 승인 버전을 기록합니다.
+        아니면 색인 버전 뒤로 바뀐 것만 읽어 덮어쓰고, 다 쓴 뒤에 마지막 쪽의 승인 버전을 기록합니다.
 
         Raises:
-            KnowledgeReadError: 서버가 읽어 주지 못할 때. 그때는 승인 버전을 올리지 않습니다.
+            KnowledgeReadError: 서버가 읽어 주지 못할 때. 그때는 승인 버전을 올리지 않습니다. 이어 읽는 사이의
+                판 충돌이 상한만큼 이어지면 UNAVAILABLE 입니다.
         """
         ...

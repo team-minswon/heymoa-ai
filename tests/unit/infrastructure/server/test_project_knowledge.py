@@ -319,7 +319,7 @@ async def test_응답_모양이_깨지면_걸린_필드를_로그에_남깁니�
 
 
 def _changes(**data: object) -> dict[str, Any]:
-    """변경분 응답입니다. 필드 이름은 APP-921 서버 계약이 나오면 맞춥니다."""
+    """변경분 응답입니다(APP-921 서버가 확인한 이름)."""
     item = fixture("items")["data"]["items"][0]
     body = {
         "approvalVersion": 6,

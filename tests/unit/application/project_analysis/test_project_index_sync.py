@@ -101,9 +101,8 @@ async def test_색인_판_뒤로_바뀐_항목을_덮어쓰고_끝난_항목을_
     ) == ([(3, None)], [((item(1),), (Tsid(9),))], [6])
 
 
-async def test_이어_읽을_자리가_있으면_같은_판부터_이어_읽고_첫_응답의_판을_기록합니다() -> None:
-    """뒤 쪽의 판이 더 커도 첫 응답의 판까지만 따라잡았다고 적습니다. 그 사이 것은 다음에 다시 읽습니다."""
-    changes = Changes(page(6, item(1), cursor="c-2"), page(7, item(2)))
+async def test_이어_읽을_자리가_있으면_같은_판부터_이어_읽고_마지막_쪽의_판을_기록합니다() -> None:
+    changes = Changes(page(6, item(1), cursor="c-2"), page(6, item(2)))
     index = Index(version=3)
     await ProjectIndexSyncService(changes, index).catch_up(READER, PROJECT, 6)
     assert (
@@ -111,6 +110,30 @@ async def test_이어_읽을_자리가_있으면_같은_판부터_이어_읽고_
         len(index.applied),
         index.advanced,
     ) == ([(3, None), (3, "c-2")], 2, [6])
+
+
+async def test_이어_읽는_사이_승인_버전이_오르면_같은_판부터_처음부터_다시_읽습니다() -> None:
+    conflict = KnowledgeReadError(KnowledgeReadFailure.CONFLICT)
+    changes = Changes(page(6, item(1), cursor="c-2"), conflict, page(7, item(1), item(2)))
+    index = Index(version=3)
+    await ProjectIndexSyncService(changes, index).catch_up(READER, PROJECT, 6)
+    assert (
+        [(read.since, read.cursor) for read in changes.reads],
+        index.advanced,
+    ) == ([(3, None), (3, "c-2"), (3, None)], [7])
+
+
+async def test_충돌이_계속되면_판을_올리지_않고_일시_실패로_끝냅니다() -> None:
+    conflict = KnowledgeReadError(KnowledgeReadFailure.CONFLICT)
+    changes = Changes(*(conflict for _ in range(3)))
+    index = Index(version=3)
+    with pytest.raises(KnowledgeReadError) as raised:
+        await ProjectIndexSyncService(changes, index).catch_up(READER, PROJECT, 6)
+    assert (raised.value.code, len(changes.reads), index.advanced) == (
+        KnowledgeReadFailure.UNAVAILABLE,
+        3,
+        [],
+    )
 
 
 async def test_이어_읽다_실패하면_판을_올리지_않고_실패를_올립니다() -> None:
