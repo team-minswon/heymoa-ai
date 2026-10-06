@@ -19,7 +19,8 @@ from heymoa.infrastructure.server.schemas.context import NoteContextBody
 from tests.doubles.ports import Sources
 from tests.factories.chat import NOTE_ID, context, turn, turn_reads
 
-POLICY = load_policies().chat
+POLICIES = load_policies()
+POLICY = POLICIES.chat
 SPEC: ContextSources = POLICY.sources or pytest.fail("배포 정책에 보조 블록 예산이 없습니다")
 LINES = tuple(
     SpokenLineDto(f"{at}번째 말", at * 1000, "지민", speaker_assigned=True) for at in range(20)
@@ -107,3 +108,34 @@ def test_server_가_보낸_화자_지정_여부를_읽는다() -> None:
     )
 
     assert body.to_snapshot().lines[0].speaker_assigned is False
+
+
+async def _row_names(states: tuple[NoteState, ...]) -> set[str]:
+    """그 블록이 실제로 내는 줄의 이름(「분석 개요」, 「이름 없는 화자」)입니다."""
+    lines = (SpokenLineDto("네", 0, "화자 A", speaker_assigned=False),)
+    blocks = await _blocks(states, _snapshot(lines))
+    return {
+        line.split(":")[0]
+        for line in blocks.splitlines()
+        if ": " in line and not line.startswith("[")
+    }
+
+
+def _example_rows(guide: str, head: str) -> list[str]:
+    """안내 절 예시에서 그 블록을 흉내 낸 줄의 항목 이름입니다(`검토 현황: 분석 개요 "…", 이름 없는 화자 2명`)."""
+    rows = [
+        line.split(":", 1)[1]
+        for line in POLICIES.prompt_fallbacks[guide].splitlines()
+        if line.strip().startswith(f"{head}:")
+    ]
+    return [item.strip().split(" ")[0] for row in rows for item in row.split(",")]
+
+
+async def test_검토_안내_절_예시는_블록이_내는_줄만_쓴다() -> None:
+    """안내 절이 블록에 없는 줄을 약속하면 모델이 그 값을 지어내거나 0 으로 말합니다."""
+    names = await _row_names(REVIEW)
+
+    assert all(
+        any(name.startswith(item) or item.startswith(name.split(" ")[0]) for name in names)
+        for item in _example_rows("chat/guide/review", "검토 현황")
+    ), (names, _example_rows("chat/guide/review", "검토 현황"))
