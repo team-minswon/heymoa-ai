@@ -30,6 +30,12 @@ class LiveProgressDto:
     lane_status: LaneStatus = LaneStatus.ACTIVE
     lane_failure: str | None = None
 
+    def is_complete(self) -> bool:
+        """끝난 회의를 경계까지 다 처리했나입니다."""
+        return (
+            self.boundary_sequence is not None and self.watermark_sequence == self.boundary_sequence
+        )
+
 
 @dataclass(frozen=True, slots=True)
 class AttemptDto:
@@ -108,3 +114,5 @@ class LiveNoteStateDto:
     오래됐으면(`AttemptDto.is_stale`) 그 태스크가 죽은 자리라 서버에 결과를 되묻습니다."""
     waiting_due: bool = False
     """다시 들 시각이 지난 대기 칸이 있습니다. 잠그기 전에 거를 때 재처리를 막지 않으려고 봅니다."""
+    next_waiting_at: datetime | None = None
+    """대기 칸이 가장 먼저 다시 들 시각입니다. 할 일 없는 회의를 이 시각까지 다시 읽지 않습니다."""

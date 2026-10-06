@@ -67,6 +67,7 @@ class FakeLiveProgresses(
             self.progress.get(note_id),
             self.open_attempt(note_id),
             self._has_waiting(note_id),
+            self._next_waiting_at(note_id),
         )
 
     async def find_states_by_note_ids(
@@ -74,7 +75,10 @@ class FakeLiveProgresses(
     ) -> dict[Tsid, LiveNoteStateDto]:
         return {
             note_id: LiveNoteStateDto(
-                self.progress[note_id], self.open_attempt(note_id), self._has_waiting(note_id)
+                self.progress[note_id],
+                self.open_attempt(note_id),
+                self._has_waiting(note_id),
+                self._next_waiting_at(note_id),
             )
             for note_id in note_ids
             if note_id in self.progress
@@ -294,6 +298,16 @@ class FakeLiveProgresses(
     async def unclaim(self, note_id: Tsid, owner: Tsid) -> None:
         if self.relation_leases.get(note_id) == owner:
             del self.relation_leases[note_id]
+
+    def _next_waiting_at(self, note_id: Tsid) -> datetime | None:
+        due = [
+            item.next_attempt_at
+            for item in self.log
+            if item.note_id == note_id
+            and is_waiting(item.status, item.next_attempt_at)
+            and item.next_attempt_at is not None
+        ]
+        return min(due, default=None)
 
     def _has_waiting(self, note_id: Tsid) -> bool:
         return any(item.note_id == note_id and self._is_due(item, self.now) for item in self.log)

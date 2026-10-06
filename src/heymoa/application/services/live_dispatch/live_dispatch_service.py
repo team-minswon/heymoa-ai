@@ -43,6 +43,7 @@ from heymoa.application.services.live_dispatch.discovery import (
     DiscoveredNote,
     discover_notes,
 )
+from heymoa.application.services.live_dispatch.idle_notes import IdleNotes
 from heymoa.application.services.live_dispatch.note_intake_service import Intake, NoteIntakeService
 from heymoa.application.services.live_dispatch.outcomes import lane_status_for
 from heymoa.application.services.live_dispatch.reports import (
@@ -194,6 +195,7 @@ class LiveDispatchService:
         # 인스턴스마다 따로 기억합니다. 다른 인스턴스가 그 꼬리를 처리하면 워터마크가
         # 올라 기억과 안 맞고, 그때는 다시 읽습니다.
         self._waiting: dict[Tsid, WaitingTail] = {}
+        self._idle = IdleNotes()
         self._inflight: set[Tsid] = set()
         self._finished: list[DispatchNoteReport] = []
         self._group: TaskGroup | None = None
@@ -249,6 +251,7 @@ class LiveDispatchService:
         self._waiting = {
             note_id: tail for note_id, tail in self._waiting.items() if note_id in listed
         }
+        self._idle.retain(listed)
         # 목록을 못 읽은 tick 은 회의가 빠진 것이 아닙니다.
         if discovered.error_type is None:
             self._isolated.retain(str(candidate.note_id) for candidate in discovered.notes)
@@ -257,10 +260,15 @@ class LiveDispatchService:
                 for note_id, run_key in self._left_open.items()
                 if note_id in listed
             }
-        candidates = tuple(
+        now = self._clock()
+        fresh = [
             candidate for candidate in discovered.notes if candidate.note_id not in self._inflight
-        )
-        states = await self._load_states(candidates)
+        ]
+        idle = {c.note_id for c in fresh if self._idle.is_idle(c, now)}
+        # 할 일 없다고 읽은 뒤 목록이 그대로인 회의는 상태를 다시 읽지 않고 쉬는 보고만 냅니다.
+        self._finished += (DispatchNoteReport(note_id) for note_id in idle)
+        candidates = tuple(candidate for candidate in fresh if candidate.note_id not in idle)
+        states = await self._load_states(candidates) if candidates else {}
         if self._group is not None:
             self._start_notes(self._group, candidates, states)
         else:
@@ -308,9 +316,11 @@ class LiveDispatchService:
     ) -> DispatchNoteReport:
         try:
             idle = None if state is None else self._idle_report(candidate, state)
-            if idle is not None:
+            if idle is not None and state is not None:
+                self._idle.remember(candidate, state)
                 report = idle
             else:
+                self._idle.forget(candidate.note_id)
                 async with self._limiter:
                     with timings.measure("total_ms", self._monotonic):
                         report = await self._tick_note(candidate, timings)
@@ -376,7 +386,8 @@ class LiveDispatchService:
 
     def _reads_new(self, candidate: DiscoveredNote, progress: LiveProgressDto | None) -> bool:
         """이번 tick 에 새 전사를 읽을 까닭이 있나입니다."""
-        return not (self._is_complete(progress) or self._nothing_new(candidate, progress))
+        complete = progress is not None and progress.is_complete()
+        return not (complete or self._nothing_new(candidate, progress))
 
     def _nothing_new(self, candidate: DiscoveredNote, progress: LiveProgressDto | None) -> bool:
         discovery = candidate.discovery
@@ -558,14 +569,6 @@ class LiveDispatchService:
             "다른 태스크가 처리 중인 회의라 건너뜁니다: note_id=%s reason=%s", note_id, reason
         )
         return DispatchNoteReport(note_id, lock_missed=True)
-
-    @staticmethod
-    def _is_complete(progress: LiveProgressDto | None) -> bool:
-        return (
-            progress is not None
-            and progress.boundary_sequence is not None
-            and progress.watermark_sequence == progress.boundary_sequence
-        )
 
     async def _block_lane_report(
         self, note_id: Tsid, status: LaneStatus, error: BaseException

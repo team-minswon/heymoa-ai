@@ -339,6 +339,24 @@ async def test_states는_다시_들_때가_된_대기_칸만_알린다(repositor
     assert (due, postponed, single) == (True, False, False)
 
 
+async def test_states는_때가_안_된_대기_칸이_다시_들_시각을_알린다(
+    repository: RepositoryFixture,
+) -> None:
+    """할 일 없는 회의를 그 시각까지 다시 읽지 않아도 재처리를 놓치지 않습니다."""
+    store, _ = repository
+    later = NOW + timedelta(minutes=5)
+    await store.update_boundary(NOTE, 3)
+    await store.save_started_attempt(_attempt(delivery_count=3))
+    await store.update_attempt_failed(
+        _attempt(delivery_count=3).as_failed("TimeoutError", next_attempt_at=later),
+        advance_watermark=True,
+    )
+
+    state = (await store.find_states_by_note_ids([NOTE]))[NOTE]
+
+    assert (state.waiting_due, state.next_waiting_at) == (False, later)
+
+
 async def test_끝까지_처리한_회의만_색인_작업에_들고_표시하면_빠진다(
     repository: RepositoryFixture, indexing: LiveIndexDao
 ) -> None:
