@@ -19,10 +19,12 @@ from heymoa.application.dto.turn_events import (
     ToolTarget,
     TurnEvent,
 )
+from heymoa.application.policies.chat import ProgressLines
 from heymoa.application.services.chat.chat_references import ChatReferences
 from heymoa.infrastructure.agent.chatbot.branches import refusal
-from heymoa.infrastructure.agent.chatbot.state import MESSAGES, AgentState
+from heymoa.infrastructure.agent.chatbot.state import MESSAGES, PLAN, AgentState
 from heymoa.infrastructure.agent.chatbot.stream.events import GraphEvents
+from heymoa.infrastructure.agent.chatbot.stream.progress_lines import ProgressMoments
 from heymoa.infrastructure.agent.chatbot.stream.tool_cards import SUMMARY_CHARS, TOOL_FAILED
 from heymoa.infrastructure.agent.chatbot.tool_output import normalize_output
 from heymoa.infrastructure.observability import CHAT, TurnMetrics
@@ -785,3 +787,55 @@ def test_조각으로_갈린_번호도_답에서_이름으로_바뀐다() -> Non
     )
 
     assert (streamed, counted) == ("결론은 금요일입니다. 출시 회의에서 정했습니다.", [(1, 0)])
+
+
+def _plan_todo(id: str, status: str) -> dict[str, object]:
+    return {
+        "id": id,
+        "goal": id,
+        "headline": id,
+        "worker": "meetings",
+        "notes": [],
+        "depends_on": [],
+        "status": status,
+        "finding": "",
+    }
+
+
+def test_계획이_끝난_갱신에_위임_결과가_같이_와도_답_줄은_한_번이다() -> None:
+    """계획이 끝난 갱신 하나에 마지막 할 일의 위임과 그 결과가 같이 실립니다. 같은 줄이 두 번 서면
+    답을 쓴다고 해 놓고 또 무언가 하는 것처럼 보입니다(APP-928 스모크에서 발견)."""
+    events = GraphEvents(
+        default_catalog(RENDERING),
+        lambda name: False,
+        RENDERING.narration_chars,
+        ChatReferences(),
+        answers=frozenset({ANSWERS}),
+        hold_chars=RENDERING.plan_hold_chars,
+        narrates=frozenset({NARRATES}),
+        delegates=lambda name: name.endswith("_explore"),
+        progress=ProgressMoments(ProgressLines(reporting="정리", answering="답")),
+    )
+    list(
+        events.from_updates(
+            ROOT, {"plan": {PLAN: [_plan_todo("t1", "done"), _plan_todo("t2", "pending")]}}
+        )
+    )
+    delegated = AIMessage(
+        content="", tool_calls=[{"name": "meetings_explore", "id": "w2", "args": {}}]
+    )
+    returned = ToolMessage(content="보고", tool_call_id="w2", name="meetings_explore")
+
+    found = list(
+        events.from_updates(
+            ROOT,
+            {
+                "plan": {
+                    PLAN: [_plan_todo("t1", "done"), _plan_todo("t2", "done")],
+                    MESSAGES: [delegated, returned],
+                }
+            },
+        )
+    )
+
+    assert [e.text for e in found if isinstance(e, ThinkingDelta)].count("답") == 1
