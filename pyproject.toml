@@ -38,6 +38,7 @@ dependencies = [
     "tsidpy>=1.1.5",
     "redis>=5",
     "aioboto3>=7.0.0",
+    "openai-codex>=0.160.1",
 ]
 
 [dependency-groups]
