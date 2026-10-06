@@ -89,8 +89,8 @@ def screen_assignments(inputs: MeetingInputDto, drafts: AssignmentDraftsDto) -> 
     """번호 그대로의 초안을 입력의 참조로 해석하고, 규칙을 어긴 부분만 버리거나 미정으로 돌립니다.
 
     출력이 할 일 번호를 받으므로 할 일이 아닌 명제의 담당·기한은 출력에 없습니다. 표 밖 번호·철회한
-    할 일·같은 할 일의 두 번째 판정은 버리고, 요청 밖 참조나 확정 값과 같이 온 후보는 그 담당 또는
-    기한만 미정·후보 없음으로 둡니다. 판정 하나 때문에 영역을 버리지 않습니다(APP-579).
+    할 일·같은 할 일의 두 번째 판정은 버리고, 요청 밖 참조나 날짜가 아닌 기한은 그 담당 또는 기한만
+    미정으로 둡니다. 판정 하나 때문에 영역을 버리지 않습니다(APP-579).
     """
     current = tuple(item.reference for item in _current_action_items(inputs))
     kept: dict[ProposalReferenceDto, AssignmentDto] = {}
@@ -122,37 +122,29 @@ def _judge_assignment(
         return None, ("철회한 할 일에는 담당·기한을 두지 않습니다",)
     if proposal in judged:
         return None, ("같은 할 일의 담당·기한이 두 번 왔습니다",)
-    assignee, assignee_candidates, assignee_reason = _assignees(inputs, draft)
-    due, due_candidates, due_reason = _dues(draft)
+    assignee, assignee_reason = _assignee(inputs, draft)
+    due, due_reason = _due(draft)
     reasons = tuple(reason for reason in (assignee_reason, due_reason) if reason is not None)
-    assignment = AssignmentDto(
-        proposal, assignee, assignee_candidates, due, due_candidates, citations
-    )
-    return assignment, reasons
+    return AssignmentDto(proposal, assignee, due, citations), reasons
 
 
-def _assignees(
+def _assignee(
     inputs: MeetingInputDto, draft: AssignmentDraftDto
-) -> tuple[MeetingAssignee | None, tuple[MeetingAssignee, ...], str | None]:
-    """담당과 후보를 되돌립니다. 화자 정보가 없는 회의는 확정 담당을 후보로 내립니다.
+) -> tuple[MeetingAssignee | None, str | None]:
+    """담당을 되돌립니다. 화자 정보가 없는 회의는 담당을 정하지 않습니다.
 
     화자 분리가 없거나 실패하면 "제가 할게요"의 주인을 알 수 없어 모델이 아무 참여자에게 붙일 수
     있습니다. 틀린 담당자가 박히는 것이 비는 것보다 나쁘므로 사람이 검토에서 고르게 둡니다(`SpeakerState`).
     """
-    if draft.assignee is not None and draft.assignee_candidates:
-        return None, (), "확정 담당과 담당 후보가 함께 왔습니다"
+    if draft.assignee is None:
+        return None, None
     try:
-        value = resolve_assignee(inputs, draft.assignee) if draft.assignee is not None else None
-        candidates = tuple(
-            dict.fromkeys(
-                resolve_assignee(inputs, candidate) for candidate in draft.assignee_candidates
-            )
-        )
+        value = resolve_assignee(inputs, draft.assignee)
     except ValueError as error:
-        return None, (), str(error)
-    if value is not None and not inputs.read.speakers_processed:
-        return None, (value,), "화자 정보가 없어 확정 담당을 후보로 내렸습니다"
-    return value, candidates, None
+        return None, str(error)
+    if not inputs.read.speakers_processed:
+        return None, "화자 정보가 없어 담당을 정하지 않았습니다"
+    return value, None
 
 
 def resolve_assignee(inputs: MeetingInputDto, draft: AssigneeDraftDto) -> MeetingAssignee:
@@ -168,19 +160,17 @@ def resolve_assignee(inputs: MeetingInputDto, draft: AssigneeDraftDto) -> Meetin
     return participant_table(inputs).require_item(draft.participant, "참여자")
 
 
-def _dues(draft: AssignmentDraftDto) -> tuple[date | None, tuple[date, ...], str | None]:
-    if draft.due is not None and draft.due_candidates:
-        return None, (), "확정 기한과 기한 후보가 함께 왔습니다"
+def _due(draft: AssignmentDraftDto) -> tuple[date | None, str | None]:
+    if draft.due is None:
+        return None, None
     try:
-        value = date.fromisoformat(draft.due) if draft.due is not None else None
-        candidates = tuple(dict.fromkeys(date.fromisoformat(item) for item in draft.due_candidates))
+        return date.fromisoformat(draft.due), None
     except ValueError:
-        return None, (), "기한은 YYYY-MM-DD 날짜여야 합니다"
-    return value, candidates, None
+        return None, "기한은 YYYY-MM-DD 날짜여야 합니다"
 
 
 def _undetermined(proposal: ProposalReferenceDto) -> AssignmentDto:
-    return AssignmentDto(proposal, None, (), None, (), ())
+    return AssignmentDto(proposal, None, None, ())
 
 
 def _current_action_items(inputs: MeetingInputDto) -> tuple[MeetingProposalDto, ...]:

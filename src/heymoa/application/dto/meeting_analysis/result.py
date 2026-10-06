@@ -12,6 +12,7 @@ from heymoa.application.identifiers.tsid import Tsid
 __all__ = [
     "AnalysisRegion",
     "EVALUATION_RETIRED",
+    "ItemEnrichmentResultDto",
     "SUMMARY_SHAPE_RETIRED",
     "RegionFailureDto",
     "RegionResult",
@@ -26,18 +27,24 @@ class AnalysisRegion(StrEnum):
     EVALUATION = "EVALUATION"
     """더 만들지 않는 영역입니다. 옛 요청에 실려 오면 `EVALUATION_RETIRED` 로 닫습니다."""
     SUMMARY = "SUMMARY"
+    ITEM_ENRICHMENT = "ITEM_ENRICHMENT"
+    """할 일 명제의 담당·기한입니다. 화자가 정해진 뒤의 요청에서만 옵니다."""
 
 
 @dataclass(frozen=True, slots=True)
 class RelationResultDto:
-    """할 일의 담당·기한과 회의 명제를 프로젝트 지식에 견준 결과입니다. 회의 안 관계는 실시간 흐름이 원장에 쌓습니다."""
+    """회의 명제를 프로젝트 지식에 견준 결과입니다. 회의 안 관계는 실시간 흐름이 원장에 쌓습니다."""
 
-    assignments: tuple[AssignmentDto, ...] = ()
-    """현재 할 일 명제마다 담당·기한 하나입니다. 할 일이 없는 회의는 비어 있습니다."""
     project_relations: tuple[MeetingProjectRelationDto, ...] = ()
     """이번 회의 명제 → 요청 승인 버전의 현재 지식 노드·할 일 관계입니다."""
     task_changes: tuple[TaskChangeDto, ...] = ()
     """기존 할 일의 변경 제안입니다. 검토 표시용이고 사람이 반영합니다."""
+
+
+@dataclass(frozen=True, slots=True)
+class ItemEnrichmentResultDto:
+    assignments: tuple[AssignmentDto, ...]
+    """현재 할 일 명제마다 담당·기한 하나입니다. 할 일이 없는 회의는 비어 있습니다."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -64,5 +71,5 @@ SUMMARY_SHAPE_RETIRED = RegionFailureDto(
 )
 """안건 묶음(clustering) 모양으로 보관된 옛 요약 성공을 읽은 자리입니다. 보낼 wire 모양이 없습니다."""
 
-type RegionResult = RelationResultDto | SummaryResultDto
+type RegionResult = RelationResultDto | SummaryResultDto | ItemEnrichmentResultDto
 """영역 하나가 성공했을 때의 결과입니다. 영역과 결과 종류의 짝은 보관이 확인합니다."""

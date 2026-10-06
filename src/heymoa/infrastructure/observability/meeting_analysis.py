@@ -1,5 +1,4 @@
 import logging
-from collections.abc import Mapping
 from typing import get_args
 
 from opentelemetry import metrics
@@ -136,8 +135,3 @@ class MeetingAnalysisObserver:
                 summary.changed_conclusions,
                 ",".join(f"{stage}:{count}" for stage, count in drops.items() if count) or "none",
             )
-
-    def report_steps(self, graph: str, run_id: Tsid, seconds: Mapping[str, float]) -> None:
-        """그래프 한 판의 단계별 시간을 한 줄로 남깁니다. 영역 안에서 어디가 오래 걸렸는지 봅니다."""
-        steps = " ".join(f"{name}={value:.2f}" for name, value in seconds.items())
-        logger.info("회의 단계 시간: run_id=%s graph=%s %s", run_id, graph, steps)

@@ -23,15 +23,19 @@
 
 ```mermaid
 flowchart LR
-    S(["START"]) --> R["<b>relations</b>"]
+    S(["START"]) --> R["<b>relations</b><br/>프로젝트 대비"]
     S --> SU["<b>summary</b><br/>관계를 안 읽음"]
+    S --> IE["<b>item_enrichment</b><br/>할 일 담당·기한"]
     R --> E(["END"])
     SU --> E
+    IE --> E
 ```
 
-요약은 안건 경로 하나이고 관계를 읽지 않는다. relations·summary 가 START 에서 함께 나가고 서로를 기다리거나
-닫지 않는다(APP-922). RELATIONS 는 프로젝트 대비(`project_relations`·`task_changes`)와 담당·기한(`assignments`)만
-싣는다. 회의 안 관계는 실시간 흐름이 원장에 쌓고 회의 뒤에는 다시 판정하지 않는다.
+영역 노드는 요청에 든 것만 돌고, 셋이 START 에서 함께 나가 서로를 기다리거나 닫지 않는다(APP-922). 요약은 안건
+경로 하나이고 관계를 읽지 않는다. RELATIONS 는 프로젝트 대비(`project_relations`·`task_changes`)만 싣고, 할 일
+담당·기한은 화자가 정해진 뒤의 요청에서 ITEM_ENRICHMENT(`assignments`)로 낸다. 회의 안 관계는 실시간 흐름이
+원장에 쌓고 회의 뒤에는 다시 판정하지 않는다. 프로젝트 항목 수집·대비 호출이 실패하면 RELATIONS 는 빈 대비로,
+담당 호출이 실패하면 할 일마다 미정으로 줄어든다.
 
 EVALUATION 은 더 만들지 않는다(APP-922). 옛 요청에 실려 오면 그래프 밖에서 모델 없이 `REGION_RETIRED` 로 닫고,
 옛 보관본의 평가 성공도 같은 실패로 읽는다.
@@ -39,7 +43,7 @@ EVALUATION 은 더 만들지 않는다(APP-922). 옛 요청에 실려 오면 그
 노드는 `MeetingGenerationService` 의 영역 단계만 부른다. 한 판 기한·호출 실패는 그 단계 안에서 사유 코드로 바뀌어
 노드 밖으로 예외가 나가지 않는다. 영역이 끝나면 노드가 stream writer 로 결과를 흘리고
 (`stream_mode="custom"`), `LangGraphMeetingGeneration` 이 앞 영역이 다 나올 때까지 붙잡았다가
-요청 영역 순서(RELATIONS → EVALUATION → SUMMARY)로 내보낸다. 호출자가 보관하는 동안에도 도는 영역은 계속 돈다.
+요청 영역 순서(RELATIONS → EVALUATION → SUMMARY → ITEM_ENRICHMENT)로 내보낸다. 호출자가 보관하는 동안에도 도는 영역은 계속 돈다.
 
 영역 노드 시간은 `heymoa.meeting_analysis.region.duration`(영역·사유), 호출별 토큰은
 `heymoa.meeting_analysis.call.tokens`(영역·호출·종류: prefill·cache_read·cache_write·output)로 남는다.

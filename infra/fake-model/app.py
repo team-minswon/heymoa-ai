@@ -463,32 +463,6 @@ def _rendered_input(payload: dict[str, Any], key: str | None = None) -> dict[str
     return {}
 
 
-def _summary(rendered: dict[str, Any]) -> dict[str, Any]:
-    """클러스터마다 단락 하나, 단락마다 첫 구성원과 첫 관계를 말하는 문장 하나입니다."""
-    clusters = rendered.get("clusters") or []
-    return {
-        "headline": {
-            "text": "짝 확인용 헤드라인",
-            "clusters": [c["ordinal"] for c in clusters][:1],
-        },
-        "lead": [],
-        "paragraphs": [
-            {
-                "cluster": cluster["ordinal"],
-                "topic": "짝 확인용 주제",
-                "sentences": [
-                    {
-                        "text": "짝 확인용 문장입니다",
-                        "proposals": [member["label"] for member in cluster["members"]][:1],
-                        "relations": [1] if cluster["relations"] else [],
-                    }
-                ],
-            }
-            for cluster in clusters
-        ],
-    }
-
-
 def _assignments(rendered: dict[str, Any]) -> dict[str, Any]:
     """할 일마다 첫 화자(없으면 첫 참여자)를 담당으로, 분석 기준 날짜를 기한으로 둡니다."""
     return {
@@ -496,9 +470,7 @@ def _assignments(rendered: dict[str, Any]) -> dict[str, Any]:
             {
                 "action_item": item["number"],
                 "assignee": _assignee(rendered),
-                "assignee_candidates": [],
                 "due": rendered["analysis_date"],
-                "due_candidates": [],
                 "citations": (item["citations"] or item["window"])[:1],
             }
             for item in rendered.get("action_items") or []
@@ -560,7 +532,6 @@ def _assignee(rendered: dict[str, Any]) -> dict[str, int | None] | None:
 
 
 MEETING_OUTPUTS = {
-    "SummaryOutput": _summary,
     "AssignmentOutput": _assignments,
     "ProjectRelationOutput": _project_relations,
 }

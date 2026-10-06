@@ -17,7 +17,9 @@ __all__ = ["CreateMeetingAnalysisRequest", "meeting_analysis_request"]
 
 class CreateMeetingAnalysisRequest(Wire):
     request_id: MeetingTsid
-    requested_regions: Annotated[list[AnalysisRegion], Field(min_length=1, max_length=3)]
+    requested_regions: Annotated[
+        list[AnalysisRegion], Field(min_length=1, max_length=len(AnalysisRegion))
+    ]
     callback_url: AnyHttpUrl
     workspace_id: MeetingTsid
     requested_by: MeetingTsid

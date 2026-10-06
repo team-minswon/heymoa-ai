@@ -4,11 +4,16 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 
 from heymoa.application.dto.meeting_analysis.agenda import AgendaSummaryDto
+from heymoa.application.dto.meeting_analysis.assignment import AssignmentDraftsDto
 from heymoa.application.dto.meeting_analysis.job import MeetingAnalysisJobDto
-from heymoa.application.dto.meeting_analysis.relations_drafts import RelationsDraftsDto
+from heymoa.application.dto.meeting_analysis.project_relation import (
+    ProjectRelationDraftsDto,
+    ProjectRelationInputDto,
+)
 from heymoa.application.dto.meeting_analysis.result import (
     EVALUATION_RETIRED,
     AnalysisRegion,
+    ItemEnrichmentResultDto,
     RegionFailureDto,
     RegionSuccessDto,
     RelationResultDto,
@@ -17,8 +22,10 @@ from heymoa.application.dto.meeting_analysis.summary import SummaryResultDto
 from heymoa.application.identifiers.tsid import Tsid, new_tsid
 from heymoa.application.interfaces.meeting_analysis import (
     AgendaSummarizer,
+    AssignmentGenerator,
     MeetingReadiness,
-    RelationsDraftsGenerator,
+    ProjectRelationGenerator,
+    ProjectRelationTargets,
 )
 from heymoa.application.policies.meeting_analysis import (
     MeetingAnalysisPolicy,
@@ -26,12 +33,16 @@ from heymoa.application.policies.meeting_analysis import (
 )
 from heymoa.application.services.failure_sites import first_stack, raise_site, schema_fields
 from heymoa.application.services.meeting_analysis.relations.generation import (
-    screen_relations_drafts,
+    generate_assignment_drafts,
+    generate_project_drafts,
+    screen_item_enrichment,
+    screen_project_comparison,
 )
 
 __all__ = [
     "AgendaRoute",
     "MeetingGenerationService",
+    "ModelRoute",
     "Outcome",
     "retired_outcomes",
 ]
@@ -39,8 +50,20 @@ __all__ = [
 logger = logging.getLogger(__name__)
 
 type Outcome[T] = RegionSuccessDto[T] | RegionFailureDto
+type _ProjectDrafts = tuple[ProjectRelationInputDto, ProjectRelationDraftsDto]
 
 _RUN_TIMEOUT = RegionFailureDto("GENERATION_TIMEOUT", "회의 분석 전체 제한 시간을 넘었습니다.")
+
+
+@dataclass(frozen=True, slots=True)
+class ModelRoute:
+    """RELATIONS 와 ITEM_ENRICHMENT 가 부르는 모델 호출과 프로젝트 항목 수집입니다."""
+
+    assignments: AssignmentGenerator
+    project_relations: ProjectRelationGenerator
+    projects: ProjectRelationTargets
+    assignment_window: int
+    """할 일 인용 발화 앞뒤로 함께 싣는 발화 수입니다."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -63,14 +86,13 @@ class MeetingGenerationService:
         readiness: MeetingReadiness,
         *,
         result_version_factory: Callable[[], Tsid],
-        relations: RelationsDraftsGenerator,
+        models: ModelRoute,
         agendas: AgendaRoute,
         run_timeout_seconds: float | None = None,
     ) -> None:
         self._readiness = readiness
         self._result_version_factory = result_version_factory
-        self._relations = relations
-        """담당·기한과 프로젝트 대비를 함께 돌립니다."""
+        self._models = models
         self._run_timeout = run_timeout_seconds
         """한 판 전체 기한입니다. 없으면 영역별 기한만 둡니다."""
         self._agendas = agendas
@@ -82,14 +104,16 @@ class MeetingGenerationService:
         readiness: MeetingReadiness,
         policy: MeetingAnalysisPolicy,
         *,
-        relations: RelationsDraftsGenerator,
+        assignments: AssignmentGenerator,
+        project_relations: ProjectRelationGenerator,
+        projects: ProjectRelationTargets,
         agendas: AgendaRoute,
     ) -> "MeetingGenerationService":
         """회의 분석 정책으로 영역 생성을 세웁니다. 제품 조립과 벤치마크가 같은 정책 값을 같은 자리에 꽂습니다."""
         return cls(
             readiness,
             result_version_factory=new_tsid,
-            relations=relations,
+            models=ModelRoute(assignments, project_relations, projects, policy.assignment_window),
             run_timeout_seconds=policy.run_timeout_seconds,
             agendas=agendas,
         )
@@ -125,8 +149,16 @@ class MeetingGenerationService:
     async def generate_relations(
         self, job: MeetingAnalysisJobDto, deadline: float | None
     ) -> Outcome[RelationResultDto]:
-        """회의 명제를 프로젝트 지식에 견주고 할 일마다 담당·기한을 정합니다."""
+        """회의 명제를 프로젝트 지식에 견줍니다."""
         return await self._before(job, AnalysisRegion.RELATIONS, deadline, self._generate_relations)
+
+    async def generate_item_enrichment(
+        self, job: MeetingAnalysisJobDto, deadline: float | None
+    ) -> Outcome[ItemEnrichmentResultDto]:
+        """할 일마다 담당·기한을 정합니다."""
+        return await self._before(
+            job, AnalysisRegion.ITEM_ENRICHMENT, deadline, self._generate_item_enrichment
+        )
 
     async def generate_summary(
         self, job: MeetingAnalysisJobDto, deadline: float | None
@@ -156,19 +188,36 @@ class MeetingGenerationService:
             return _RUN_TIMEOUT
 
     async def _generate_relations(self, job: MeetingAnalysisJobDto) -> Outcome[RelationResultDto]:
-        """담당·기한과 프로젝트 대비 실패는 그 갈래의 빈 결과로 격리합니다."""
+        """항목 수집·대비 호출이 실패하면 빈 대비로 줄입니다(`generate_project_drafts`)."""
+        models = self._models
 
-        async def generate() -> RelationsDraftsDto | RelationResultDto:
+        async def generate(_: str | None) -> _ProjectDrafts | None:
             if _is_empty(job):
-                return RelationResultDto()
-            return await self._relations.generate_drafts(job)
+                return None
+            return await generate_project_drafts(models.project_relations, models.projects, job)
 
-        def validate(raw: RelationsDraftsDto | RelationResultDto) -> RelationResultDto:
-            if isinstance(raw, RelationResultDto):
-                return raw
-            return screen_relations_drafts(job, raw)
+        def validate(drafts: _ProjectDrafts | None) -> RelationResultDto:
+            return (
+                RelationResultDto() if drafts is None else screen_project_comparison(job, *drafts)
+            )
 
-        return await self._attempt(job, AnalysisRegion.RELATIONS, lambda _: generate(), validate)
+        return await self._attempt(job, AnalysisRegion.RELATIONS, generate, validate)
+
+    async def _generate_item_enrichment(
+        self, job: MeetingAnalysisJobDto
+    ) -> Outcome[ItemEnrichmentResultDto]:
+        """호출이 실패하면 할 일마다 미정으로 줄입니다(`generate_assignment_drafts`)."""
+        models = self._models
+
+        async def generate(_: str | None) -> AssignmentDraftsDto:
+            return await generate_assignment_drafts(
+                models.assignments, job, models.assignment_window
+            )
+
+        def validate(drafts: AssignmentDraftsDto) -> ItemEnrichmentResultDto:
+            return screen_item_enrichment(job, drafts)
+
+        return await self._attempt(job, AnalysisRegion.ITEM_ENRICHMENT, generate, validate)
 
     async def _agenda_summary(self, job: MeetingAnalysisJobDto) -> Outcome[SummaryResultDto]:
         """단위 실패는 대체 결과로 채워 영역은 성공입니다. 조립이 불변식에 걸린 것만 영역 실패입니다."""

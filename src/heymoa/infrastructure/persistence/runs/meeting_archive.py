@@ -9,6 +9,7 @@ from heymoa.application.dto.meeting_analysis.result import (
     EVALUATION_RETIRED,
     SUMMARY_SHAPE_RETIRED,
     AnalysisRegion,
+    ItemEnrichmentResultDto,
     RegionFailureDto,
     RegionResult,
     RegionSuccessDto,
@@ -51,6 +52,9 @@ def archive_region(
     if not (
         (region is AnalysisRegion.RELATIONS and isinstance(result, RelationResultDto))
         or (region is AnalysisRegion.SUMMARY and isinstance(result, SummaryResultDto))
+        or (
+            region is AnalysisRegion.ITEM_ENRICHMENT and isinstance(result, ItemEnrichmentResultDto)
+        )
     ):
         raise ValueError("보관 영역과 결과 종류가 다릅니다")
     # 내부 보관 형식의 첫 버전입니다. 버전 없는 기존 본문은 읽을 때 그대로 보존합니다.

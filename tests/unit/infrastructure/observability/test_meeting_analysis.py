@@ -1,6 +1,3 @@
-import logging
-
-import pytest
 from opentelemetry.sdk.metrics import MeterProvider
 from opentelemetry.sdk.metrics.export import InMemoryMetricReader, Sum
 
@@ -197,13 +194,3 @@ def test_호출의_캐시_읽기와_쓰기를_영역과_호출로_가릅니다()
     finally:
         provider.shutdown()
     assert points == {"prefill": 100, "cache_read": 80, "cache_write": 20, "output": 0}
-
-
-def test_단계_시간은_그래프마다_한_줄로_남깁니다(caplog: pytest.LogCaptureFixture) -> None:
-    caplog.set_level(logging.INFO)
-    MeetingAnalysisObserver(MeterProvider().get_meter("test")).report_steps(
-        "relations", Tsid(1), {"relations": 52.346, "project": 3.0}
-    )
-    assert caplog.messages == [
-        f"회의 단계 시간: run_id={Tsid(1)} graph=relations relations=52.35 project=3.00"
-    ]

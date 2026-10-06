@@ -25,6 +25,7 @@ from heymoa.application.dto.meeting_analysis.project_relation import (
 from heymoa.application.dto.meeting_analysis.result import (
     EVALUATION_RETIRED,
     AnalysisRegion,
+    ItemEnrichmentResultDto,
     RegionFailureDto,
     RegionSuccessDto,
     RelationResultDto,
@@ -46,6 +47,7 @@ from heymoa.application.policies.meeting_analysis import (
 from heymoa.application.services.meeting_analysis.meeting_generation_service import (
     AgendaRoute,
     MeetingGenerationService,
+    ModelRoute,
 )
 from heymoa.application.services.meeting_analysis.meeting_readiness_service import (
     MeetingReadinessService,
@@ -55,7 +57,6 @@ from heymoa.domain.value_objects.meeting_relation import RelationJudgment
 from heymoa.domain.value_objects.project_relation import ProjectRelationKind
 from heymoa.domain.value_objects.proposal import ProposalKind
 from heymoa.infrastructure.agent.analysis.meeting_graph import LangGraphMeetingGeneration
-from heymoa.infrastructure.agent.analysis.relations_drafts_graph import LangGraphRelationsDrafts
 from heymoa.infrastructure.policies.loading import load_policies
 
 NO_WAIT = ReadinessWaitPolicy(timeout_seconds=0, interval_seconds=1)
@@ -115,7 +116,7 @@ def _generation(
         MeetingGenerationService(
             readiness or MeetingReadinessService(Progress(), NO_WAIT),
             result_version_factory=_versions(),
-            relations=LangGraphRelationsDrafts(generator, projects or EmptyProjects(), 3),
+            models=ModelRoute(generator, generator, projects or EmptyProjects(), 3),
             agendas=agendas or _route(AgendaSummaries()),
             run_timeout_seconds=run_timeout_seconds,
         )
@@ -194,26 +195,31 @@ async def test_관계를_먼저_내고_호출자가_보관하는_동안_요약�
 
 
 async def test_바깥_취소는_도는_영역까지_취소하고_전파합니다(job: MeetingAnalysisJobDto) -> None:
-    class Hanging(Generator):
-        cancelled = 0
-
-        async def generate_assignments(
-            self, inputs: AssignmentInputDto, run_id: Tsid
-        ) -> AssignmentDraftsDto:
-            try:
-                await asyncio.sleep(3600)
-            except asyncio.CancelledError:
-                self.cancelled += 1
-                raise
-            raise AssertionError
-
-    generator = Hanging()
-    consume = asyncio.ensure_future(_drain(_generation(generator).generate(job)))
+    projects = HangingProjects()
+    consume = asyncio.ensure_future(
+        _drain(_generation(Generator(), projects=projects).generate(job))
+    )
     await asyncio.sleep(0.05)
     consume.cancel()
     with pytest.raises(asyncio.CancelledError):
         await consume
-    assert generator.cancelled == 1
+    assert projects.cancelled
+
+
+class HangingProjects:
+    """프로젝트 항목 수집이 멈춥니다. 취소되면 `cancelled` 가 섭니다."""
+
+    cancelled = False
+
+    async def collect_targets(
+        self, reader: KnowledgeReaderDto, inputs: MeetingInputDto
+    ) -> ProjectRelationInputDto:
+        try:
+            await asyncio.sleep(3600)
+        except asyncio.CancelledError:
+            self.cancelled = True
+            raise
+        raise AssertionError
 
 
 async def _drain(stream: AsyncIterator[object]) -> None:
@@ -331,7 +337,7 @@ async def test_도착_항목이_없으면_프로젝트_대비_모델을_부르�
     assert not isinstance(results[AnalysisRegion.RELATIONS], RegionFailureDto)
 
 
-async def test_담당_기한_생성_실패는_미정으로_줄이고_다른_분석을_유지합니다(
+async def test_담당_기한_생성_실패는_할_일마다_미정으로_줄입니다(
     job: MeetingAnalysisJobDto, caplog: pytest.LogCaptureFixture
 ) -> None:
     class FailingAssignments(Generator):
@@ -340,24 +346,24 @@ async def test_담당_기한_생성_실패는_미정으로_줄이고_다른_분�
         ) -> AssignmentDraftsDto:
             raise RuntimeError("private-assignment-response")
 
-    results = dict([item async for item in _generation(FailingAssignments()).generate(job)])
-    relations = results[AnalysisRegion.RELATIONS]
+    enrichment = replace(job, requested=frozenset({AnalysisRegion.ITEM_ENRICHMENT}))
+    results = dict([item async for item in _generation(FailingAssignments()).generate(enrichment)])
+    outcome = results[AnalysisRegion.ITEM_ENRICHMENT]
 
     assert (
-        isinstance(relations, RegionSuccessDto)
-        and isinstance(relations.result, RelationResultDto)
-        and bool(relations.result.assignments)
+        isinstance(outcome, RegionSuccessDto)
+        and isinstance(outcome.result, ItemEnrichmentResultDto)
+        and bool(outcome.result.assignments)
         and all(
             assignment.assignee is None and assignment.due is None
-            for assignment in relations.result.assignments
+            for assignment in outcome.result.assignments
         )
-        and isinstance(results[AnalysisRegion.SUMMARY], RegionSuccessDto)
         and "stage=assignments exception_type=RuntimeError" in caplog.text
         and "private-assignment-response" not in caplog.text
     )
 
 
-async def test_프로젝트_지식_실패는_담당과_요약을_유지합니다(
+async def test_프로젝트_지식_실패는_빈_대비로_줄이고_요약을_유지합니다(
     job: MeetingAnalysisJobDto, caplog: pytest.LogCaptureFixture
 ) -> None:
     class Conflicting:
@@ -381,7 +387,7 @@ async def test_프로젝트_지식_실패는_담당과_요약을_유지합니다
     )
 
 
-async def test_프로젝트_대비_생성_실패는_담당과_요약을_유지합니다(
+async def test_프로젝트_대비_생성_실패는_빈_대비로_줄이고_요약을_유지합니다(
     job: MeetingAnalysisJobDto, caplog: pytest.LogCaptureFixture
 ) -> None:
     target = ApprovedItemDto(
@@ -530,21 +536,8 @@ async def test_영역_시간_초과는_조용히_지나가지_않습니다(
 async def test_한_판_기한을_넘기면_도는_영역을_시간_초과로_닫고_끝난_영역은_남깁니다(
     job: MeetingAnalysisJobDto,
 ) -> None:
-    class HangingRelations(Generator):
-        cancelled = False
-
-        async def generate_assignments(
-            self, inputs: AssignmentInputDto, run_id: Tsid
-        ) -> AssignmentDraftsDto:
-            try:
-                await asyncio.sleep(3600)
-            except asyncio.CancelledError:
-                self.cancelled = True
-                raise
-            raise AssertionError
-
-    generator = HangingRelations()
-    generation = _generation(generator, run_timeout_seconds=0.05)
+    projects = HangingProjects()
+    generation = _generation(Generator(), projects=projects, run_timeout_seconds=0.05)
     async with asyncio.timeout(2):
         results = dict([item async for item in generation.generate(job)])
 
@@ -552,7 +545,7 @@ async def test_한_판_기한을_넘기면_도는_영역을_시간_초과로_닫
         region: result.code if isinstance(result, RegionFailureDto) else "OK"
         for region, result in results.items()
     } == {AnalysisRegion.RELATIONS: "GENERATION_TIMEOUT", AnalysisRegion.SUMMARY: "OK"}
-    assert generator.cancelled
+    assert projects.cancelled
 
 
 async def test_준비_조회도_한_판_기한_안에서_끊고_모델을_부르지_않습니다(
@@ -671,3 +664,25 @@ async def test_평가를_요청하면_모델_없이_퇴역_사유로_닫습니�
         ]
     )
     assert (generator.calls, results) == ([], {AnalysisRegion.EVALUATION: EVALUATION_RETIRED})
+
+
+async def test_담당_기한은_ITEM_ENRICHMENT_로_할_일마다_하나씩_냅니다(
+    job: MeetingAnalysisJobDto,
+) -> None:
+    generator = Generator()
+    enrichment = replace(job, requested=frozenset({AnalysisRegion.ITEM_ENRICHMENT}))
+    results = dict([item async for item in _generation(generator).generate(enrichment)])
+    outcome = results[AnalysisRegion.ITEM_ENRICHMENT]
+    assert (
+        generator.calls,
+        isinstance(outcome, RegionSuccessDto)
+        and isinstance(outcome.result, ItemEnrichmentResultDto)
+        and len(outcome.result.assignments),
+    ) == (["assignments"], 3)
+
+
+async def test_관계_영역은_담당_기한을_묻지_않습니다(job: MeetingAnalysisJobDto) -> None:
+    generator = Generator()
+    relations = replace(job, requested=frozenset({AnalysisRegion.RELATIONS}))
+    _ = [item async for item in _generation(generator).generate(relations)]
+    assert "assignments" not in generator.calls

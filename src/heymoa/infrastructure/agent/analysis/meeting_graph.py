@@ -1,7 +1,8 @@
 """회의 뒤 분석 그래프. 영역을 서로 기다리지 않고 함께 돌리고 서버 순서대로 냅니다.
 
-    START ─┬─ relations ─┬→ END
-           └─ summary ───┘
+    START ─┬─ relations ───────┬→ END
+           ├─ summary ─────────┤
+           └─ item_enrichment ─┘
 
 더 만들지 않는 EVALUATION 은 그래프 밖에서 모델 없이 닫습니다.
 
@@ -10,7 +11,7 @@
 """
 
 import time
-from collections.abc import AsyncGenerator, Callable, Iterator
+from collections.abc import AsyncGenerator, Awaitable, Callable, Iterator
 from contextlib import aclosing
 from typing import Any, TypedDict
 
@@ -108,14 +109,22 @@ def _build_graph(
     generation: MeetingGenerationService, observer: MeetingAnalysisObserver | None
 ) -> Any:
     observe = _observing(observer)
+    regions: dict[AnalysisRegion, _Generate] = {
+        AnalysisRegion.RELATIONS: generation.generate_relations,
+        AnalysisRegion.SUMMARY: generation.generate_summary,
+        AnalysisRegion.ITEM_ENRICHMENT: generation.generate_item_enrichment,
+    }
     graph = StateGraph(_State)
-    graph.add_node("relations", _relations_node(generation, observe))
-    graph.add_node("summary", _summary_node(generation, observe))
-    for branch in ("relations", "summary"):
-        graph.add_edge(START, branch)
-        graph.add_edge(branch, END)
+    for region, generate in regions.items():
+        name = region.value.lower()
+        graph.add_node(name, _region_node(region, generate, observe))
+        graph.add_edge(START, name)
+        graph.add_edge(name, END)
     return graph.compile()
 
+
+type _Generate = Callable[[MeetingAnalysisJobDto, float | None], Awaitable[Outcome[Any]]]
+"""영역 하나를 한 판 기한 안에서 만드는 `MeetingGenerationService` 의 단계입니다."""
 
 type _Observe = Callable[[AnalysisRegion, float, Outcome[Any]], None]
 """영역 노드 하나가 시작한 시각과 결과를 받아 걸린 시간과 사유를 관측에 넘깁니다."""
@@ -129,29 +138,17 @@ def _observing(observer: MeetingAnalysisObserver | None) -> _Observe:
     return observe
 
 
-def _relations_node(generation: MeetingGenerationService, observe: _Observe) -> Any:
+def _region_node(region: AnalysisRegion, generate: _Generate, observe: _Observe) -> Any:
+    """요청에 없는 영역이면 아무것도 하지 않습니다. 끝나면 결과를 흘려보냅니다."""
+
     async def node(state: _State) -> _State:
         job = state["job"]
-        if AnalysisRegion.RELATIONS not in job.requested:
+        if region not in job.requested:
             return {}
         started = time.perf_counter()
-        outcome = await generation.generate_relations(job, state["deadline"])
-        observe(AnalysisRegion.RELATIONS, started, outcome)
-        get_stream_writer()((AnalysisRegion.RELATIONS, outcome))
-        return {}
-
-    return node
-
-
-def _summary_node(generation: MeetingGenerationService, observe: _Observe) -> Any:
-    async def node(state: _State) -> _State:
-        job = state["job"]
-        if AnalysisRegion.SUMMARY not in job.requested:
-            return {}
-        started = time.perf_counter()
-        outcome = await generation.generate_summary(job, state["deadline"])
-        observe(AnalysisRegion.SUMMARY, started, outcome)
-        get_stream_writer()((AnalysisRegion.SUMMARY, outcome))
+        outcome = await generate(job, state["deadline"])
+        observe(region, started, outcome)
+        get_stream_writer()((region, outcome))
         return {}
 
     return node

@@ -47,7 +47,6 @@ from heymoa.infrastructure.agent.analysis.agenda_graph import LangGraphAgendaSum
 from heymoa.infrastructure.agent.analysis.meeting import LangChainMeetingGenerator
 from heymoa.infrastructure.agent.analysis.meeting_graph import LangGraphMeetingGeneration
 from heymoa.infrastructure.agent.analysis.project import LangChainProjectGenerator
-from heymoa.infrastructure.agent.analysis.relations_drafts_graph import LangGraphRelationsDrafts
 from heymoa.infrastructure.config.settings import RuntimeSettings
 from heymoa.infrastructure.container.adapters import build_async_sqs_client
 from heymoa.infrastructure.container.config import Settings
@@ -183,12 +182,9 @@ def build_meeting_analysis(
                     policies.meeting_analysis.readiness_wait,
                 ),
                 policies.meeting_analysis,
-                relations=LangGraphRelationsDrafts(
-                    generator,
-                    projects,
-                    policies.meeting_analysis.assignment_window,
-                    partial(observer.report_steps, "relations"),
-                ),
+                assignments=generator,
+                project_relations=generator,
+                projects=projects,
                 agendas=agendas,
             ),
             tracing,

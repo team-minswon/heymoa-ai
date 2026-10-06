@@ -13,6 +13,7 @@ from heymoa.application.dto.meeting_analysis.project_relation import (
 )
 from heymoa.application.dto.meeting_analysis.result import (
     AnalysisRegion,
+    ItemEnrichmentResultDto,
     RegionSuccessDto,
     RelationResultDto,
 )
@@ -97,25 +98,22 @@ def test_상태와_기한을_바꾸지_않는_할_일_변경은_두_필드를_�
     ]
 
 
-def test_담당_후보는_참여자와_화자_참조로_기한_후보는_날짜로_나갑니다() -> None:
+def test_담당은_참여자_참조로_기한은_날짜로_ITEM_ENRICHMENT_에_나갑니다() -> None:
     assignment = AssignmentDto(
         SOURCE,
-        None,
-        (ParticipantAssigneeDto(ParticipantKind.GUEST, Tsid(5)), SpeakerAssigneeDto("label:민수")),
-        None,
-        (date(2026, 9, 20),),
+        ParticipantAssigneeDto(ParticipantKind.GUEST, Tsid(5)),
+        date(2026, 9, 20),
         (Tsid(10),),
     )
-    assert _wire(RelationResultDto(assignments=(assignment,)))["assignments"] == [
+    archived = archive_region(
+        AnalysisRegion.ITEM_ENRICHMENT,
+        RegionSuccessDto(Tsid(9), ItemEnrichmentResultDto((assignment,))),
+    )
+    assert parse_archived_result(archived).model_dump(mode="json")["assignments"] == [
         {
             "proposal": SOURCE_WIRE,
-            "assignee": None,
-            "assigneeCandidates": [
-                {"type": "PARTICIPANT", "participantType": "GUEST", "id": str(Tsid(5))},
-                {"type": "SPEAKER", "speakerId": "label:민수"},
-            ],
-            "due": None,
-            "dueCandidates": ["2026-09-20"],
+            "assignee": {"type": "PARTICIPANT", "participantType": "GUEST", "id": str(Tsid(5))},
+            "due": "2026-09-20",
             "citations": [str(Tsid(10))],
         }
     ]

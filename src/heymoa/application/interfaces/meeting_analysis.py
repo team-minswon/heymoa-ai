@@ -16,7 +16,6 @@ from heymoa.application.dto.meeting_analysis.project_relation import (
     ProjectRelationDraftsDto,
     ProjectRelationInputDto,
 )
-from heymoa.application.dto.meeting_analysis.relations_drafts import RelationsDraftsDto
 from heymoa.application.dto.meeting_analysis.report import TargetCollectionReportDto
 from heymoa.application.dto.meeting_analysis.result import (
     AnalysisRegion,
@@ -31,15 +30,14 @@ from heymoa.application.policies.callback import CallbackTarget
 
 __all__ = [
     "AgendaSummarizer",
+    "AssignmentGenerator",
     "MeetingAnalysisRequests",
     "MeetingProgressReader",
-    "MeetingGenerator",
     "MeetingReadiness",
     "MeetingRegionGeneration",
     "MeetingResultNotifier",
     "ProjectRelationGenerator",
     "ProjectRelationTargets",
-    "RelationsDraftsGenerator",
     "TargetCollectionObserver",
 ]
 
@@ -77,21 +75,12 @@ class ProjectRelationGenerator(Protocol):
         ...
 
 
-class MeetingGenerator(ProjectRelationGenerator, Protocol):
+class AssignmentGenerator(Protocol):
     async def generate_assignments(
         self, inputs: AssignmentInputDto, run_id: Tsid
     ) -> AssignmentDraftsDto:
         """할 일마다 담당·기한을 번호 그대로의 초안으로 받습니다. 해석·선별은 호출자가 합니다.
         파싱·호출 실패와 취소는 전파합니다."""
-        ...
-
-
-class RelationsDraftsGenerator(Protocol):
-    async def generate_drafts(self, job: MeetingAnalysisJobDto) -> RelationsDraftsDto:
-        """담당·기한과 프로젝트 대비를 함께 돌립니다. 둘은 서로의 결과를 읽지 않습니다.
-
-        각 갈래의 실패는 빈 초안으로 줄입니다. 취소는 전파합니다.
-        """
         ...
 
 

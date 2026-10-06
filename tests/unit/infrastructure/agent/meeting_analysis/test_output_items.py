@@ -15,9 +15,7 @@ from heymoa.infrastructure.agent.analysis.outputs.project_relation import Projec
 _ASSIGNMENT = {
     "action_item": 1,
     "assignee": None,
-    "assignee_candidates": [],
     "due": None,
-    "due_candidates": [],
     "citations": [1],
 }
 _PROJECT_LINK = {

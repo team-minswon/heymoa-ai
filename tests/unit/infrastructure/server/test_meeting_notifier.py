@@ -7,7 +7,7 @@ from typing import Any
 import httpx
 import pytest
 
-from heymoa.application.dto.meeting_analysis.assignment import AssignmentDto
+from heymoa.application.dto.meeting_analysis.project_relation import FieldChangeDto, TaskChangeDto
 from heymoa.application.dto.meeting_analysis.result import (
     AnalysisRegion,
     RegionFailureDto,
@@ -19,6 +19,7 @@ from heymoa.application.dto.meeting_analysis.run import (
     MeetingAnalysisRunDto,
     MeetingRunStatus,
 )
+from heymoa.application.dto.project_analysis.input import ApprovedReferenceDto
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.policies.callback import CallbackTarget
 from heymoa.infrastructure.persistence.runs.meeting_archive import archive_region
@@ -37,7 +38,17 @@ def run() -> MeetingAnalysisRunDto:
     request = wire.to_request(CallbackTarget(str(wire.callback_url), None))
     source = request.inputs.proposals[0].reference
     relations = RelationResultDto(
-        assignments=(AssignmentDto(source, None, (), None, (), (Tsid(31),)),)
+        task_changes=(
+            TaskChangeDto(
+                source,
+                ApprovedReferenceDto(Tsid(50), 1),
+                None,
+                None,
+                FieldChangeDto(None),
+                "기한을 비웁니다",
+                (Tsid(31),),
+            ),
+        )
     )
     return MeetingAnalysisRunDto(
         Tsid(1),
@@ -84,7 +95,7 @@ async def test_보관_결과를_camelCase로_정확히_전달합니다(run: Meet
     assert {"previousRunId", "retainedResults"}.isdisjoint(body)
     relations = body["regions"][0]
     assert relations["resultVersion"] == str(Tsid(90))
-    assert relations["result"]["assignments"][0]["proposal"] == {
+    assert relations["result"]["taskChanges"][0]["proposal"] == {
         "proposalId": str(Tsid(10)),
         "revision": 1,
     }
@@ -204,7 +215,7 @@ async def test_종결이나_보관_복원_오류는_HTTP_전에_실패합니다(
         if change == "version":
             value["format_version"] = 99
         elif change == "missing":
-            del value["assignments"][0]["proposal"]
+            del value["task_changes"][0]["proposal"]
         body = b"broken-json" if change == "json" else json.dumps(value).encode()
         run = replace(run, results=(replace(run.results[0], body=body), run.results[1]))
     calls = []
@@ -236,7 +247,7 @@ def test_알_수_없는_보관_버전을_초기_형식으로_읽지_않습니다
         MeetingAnalysisCallback.of(changed)
 
 
-@pytest.mark.parametrize("field", ["assignments", "project_relations"])
+@pytest.mark.parametrize("field", ["task_changes", "project_relations"])
 @pytest.mark.parametrize("value", ["broken", None, [None]])
 def test_필드_형식_손상은_일관된_복원_오류입니다(
     run: MeetingAnalysisRunDto, field: str, value: Any
@@ -269,7 +280,6 @@ async def test_정상_빈_관계를_실패와_구별합니다(run: MeetingAnalys
     body = json.loads((await _deliver(only))[0].content)
     assert [item["status"] for item in body["regions"]] == ["SUCCEEDED"]
     assert body["regions"][0]["result"] == {
-        "assignments": [],
         "projectRelations": [],
         "taskChanges": [],
     }
@@ -293,7 +303,6 @@ async def test_옛_보관본의_회의_안_관계와_맥락은_보내지_않습�
     original = replace(run.results[0], body=_LEGACY_RESULT)
     sent = json.loads((await _deliver(replace(run, results=(original, run.results[1]))))[0].content)
     assert sent["regions"][0]["result"] == {
-        "assignments": [],
         "projectRelations": [],
         "taskChanges": [],
     }

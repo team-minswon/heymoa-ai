@@ -13,6 +13,7 @@ from heymoa.infrastructure.server.schemas.project_results import ApprovedReferen
 from heymoa.infrastructure.server.schemas.wire import TsidWire
 
 __all__ = [
+    "MeetingItemEnrichmentBody",
     "MeetingRelationsBody",
     "MeetingSummaryBody",
 ]
@@ -38,9 +39,7 @@ class _AssignmentBody(ServerBody):
     model_config = ConfigDict(extra="forbid")
     proposal: RelationReferenceBody
     assignee: _Assignee | None
-    assignee_candidates: list[_Assignee]
     due: date | None
-    due_candidates: list[date]
     citations: list[TsidWire]
 
 
@@ -87,9 +86,13 @@ class _TaskChangeBody(ServerBody):
     citations: list[TsidWire]
 
 
-class MeetingRelationsBody(ServerBody):
+class MeetingItemEnrichmentBody(ServerBody):
     model_config = ConfigDict(extra="forbid")
     assignments: list[_AssignmentBody]
+
+
+class MeetingRelationsBody(ServerBody):
+    model_config = ConfigDict(extra="forbid")
     project_relations: list[_ProjectRelationBody]
     task_changes: list[_TaskChangeBody]
 

@@ -10,6 +10,7 @@ from typing import Any
 from heymoa.application.dto.meeting_analysis.result import AnalysisRegion
 from heymoa.application.dto.meeting_analysis.run import ArchivedRegionDto
 from heymoa.infrastructure.server.schemas.meeting_results import (
+    MeetingItemEnrichmentBody,
     MeetingRelationsBody,
     MeetingSummaryBody,
 )
@@ -17,7 +18,9 @@ from heymoa.infrastructure.server.schemas.meeting_results import (
 __all__ = ["parse_archived_result"]
 
 
-def parse_archived_result(archived: ArchivedRegionDto) -> MeetingRelationsBody | MeetingSummaryBody:
+def parse_archived_result(
+    archived: ArchivedRegionDto,
+) -> MeetingRelationsBody | MeetingSummaryBody | MeetingItemEnrichmentBody:
     """보관 형식만 옮깁니다. 현재 관계 enum이나 모델로 과거 결과를 다시 판정하지 않습니다."""
     if archived.body is None:
         raise ValueError("성공 결과의 보관 본문이 없습니다")
@@ -33,17 +36,20 @@ def parse_archived_result(archived: ArchivedRegionDto) -> MeetingRelationsBody |
             return _relations(value)
         if archived.region is AnalysisRegion.SUMMARY:
             return _summary(value)
+        if archived.region is AnalysisRegion.ITEM_ENRICHMENT:
+            return MeetingItemEnrichmentBody.model_validate(
+                {"assignments": [_assignment(item) for item in value["assignments"]]}
+            )
         raise ValueError(f"성공 본문을 보내지 않는 영역입니다: {archived.region.value}")
     except (KeyError, TypeError) as error:
         raise ValueError("보관 결과의 필드 형식이 올바르지 않습니다") from error
 
 
 def _relations(value: dict[str, Any]) -> MeetingRelationsBody:
-    # 옛 보관분의 회의 안 관계·맥락은 보낼 칸이 없어 읽지 않습니다. 담당·기한과 프로젝트 대비를 싣기 전의
+    # 옛 보관분의 회의 안 관계·맥락·담당은 보낼 칸이 없어 읽지 않습니다. 프로젝트 대비를 싣기 전의
     # 보관분에는 그 목록이 없습니다.
     return MeetingRelationsBody.model_validate(
         {
-            "assignments": [_assignment(item) for item in value.get("assignments", [])],
             "projectRelations": [
                 _project_relation(item) for item in value.get("project_relations", [])
             ],
@@ -56,9 +62,7 @@ def _assignment(item: dict[str, Any]) -> dict[str, Any]:
     return {
         "proposal": _reference(item["proposal"]),
         "assignee": _assignee(item["assignee"]),
-        "assigneeCandidates": [_assignee(candidate) for candidate in item["assignee_candidates"]],
         "due": item["due"],
-        "dueCandidates": item["due_candidates"],
         "citations": item["citations"],
     }
 

@@ -703,11 +703,10 @@ meeting/assignments: |
   담당은 발화에서 맡겠다고 하거나 맡긴 사람이 분명할 때만 assignee 에 적고, 발언자라는 이유만으로
   담당으로 보지 마세요. 회의에서 말한 사람은 speakers 의 number 를 speaker 에, 말하지 않은 참여자만
   participants 의 number 를 participant 에 적고 다른 칸은 null 로 둡니다. 새 이름은 쓰지 마세요.
-  담당이 분명하지 않으면 assignee 를 null 로 두고, 가능성이 있는 사람만 assignee_candidates 에 적어 주세요.
+  담당이 분명하지 않으면 assignee 를 null 로 둡니다.
 
   기한은 YYYY-MM-DD 날짜로 적고, 「다음 주 금요일」 같은 상대 표현은 analysis_date 를 오늘로 보고 계산해 주세요.
-  기한이 분명하지 않으면 due 를 null 로 두고, 가능한 날짜만 due_candidates 에 적어 주세요.
-  assignee·due 에 값을 적었으면 그 후보 목록은 빈 목록입니다. 근거가 없으면 null 과 빈 목록으로 둡니다.
+  기한이 분명하지 않으면 due 를 null 로 둡니다.
 
 meeting/project-relations: |
   이번 회의 명제를 프로젝트에 이미 확정된 지식 노드·할 일과 견주어 관계를 정리해 주세요.

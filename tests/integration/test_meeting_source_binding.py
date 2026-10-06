@@ -18,13 +18,13 @@ from heymoa.application.services.meeting_analysis.meeting_execution_service impo
 from heymoa.application.services.meeting_analysis.meeting_generation_service import (
     AgendaRoute,
     MeetingGenerationService,
+    ModelRoute,
 )
 from heymoa.application.services.meeting_analysis.meeting_readiness_service import (
     MeetingReadinessService,
 )
 from heymoa.domain.value_objects.live_dispatch import AttemptStatus
 from heymoa.infrastructure.agent.analysis.meeting_graph import LangGraphMeetingGeneration
-from heymoa.infrastructure.agent.analysis.relations_drafts_graph import LangGraphRelationsDrafts
 from heymoa.infrastructure.persistence.database.transaction_runner import TransactionRunner
 from heymoa.infrastructure.persistence.runs.meeting_analysis_run_dao import MeetingAnalysisRunDao
 from heymoa.infrastructure.persistence.runs.meeting_archive import input_version
@@ -83,7 +83,7 @@ async def setup(database: TransactionRunner, factory: Any, payload: Any) -> Any:
                         _Progress(), ReadinessWaitPolicy(timeout_seconds=0, interval_seconds=1)
                     ),
                     result_version_factory=new_tsid,
-                    relations=LangGraphRelationsDrafts(generator, EmptyProjects(), 3),
+                    models=ModelRoute(generator, generator, EmptyProjects(), 3),
                     agendas=AgendaRoute(EmptyAgendas(), lambda _run, _summary: None),
                 )
             ),
