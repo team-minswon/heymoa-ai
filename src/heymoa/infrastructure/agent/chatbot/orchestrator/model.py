@@ -18,6 +18,7 @@ from heymoa.domain.entities.chat import ChatTurn
 from heymoa.infrastructure.agent.chatbot.citation_marks import strip_marks
 from heymoa.infrastructure.agent.chatbot.context.history import fold_history
 from heymoa.infrastructure.agent.chatbot.context.retrievers import Retriever
+from heymoa.infrastructure.agent.chatbot.context.situation import before_question, situation_block
 from heymoa.infrastructure.agent.chatbot.orchestrator.binding import INTEGRATIONS, Binding
 from heymoa.infrastructure.agent.chatbot.orchestrator.repair import Ask, repair_answer
 from heymoa.infrastructure.agent.chatbot.state import (
@@ -80,8 +81,11 @@ def build_model_node(
             bound = model.bind_tools(tools, parallel_tool_calls=True) if tools else model
             # 접은 사본을 넘깁니다. 상태는 그대로 둡니다 — 접는 것을 되돌릴 수
             # 없게 되고, 다음 턴에 더 접을 수도 없습니다.
-            messages = fold_history(
-                state[MESSAGES], intact_turns=history.intact_turns, max_chars=history.max_chars
+            messages = before_question(
+                fold_history(
+                    state[MESSAGES], intact_turns=history.intact_turns, max_chars=history.max_chars
+                ),
+                situation_block(runtime.context.turn, runtime.context.references),
             )
         with metrics.stage(MODEL):
             # 프롬프트가 슬롯으로 근거 자리를 정합니다. 슬롯이 없으면 지시 뒤에 순서대로 붙습니다.
