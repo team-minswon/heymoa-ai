@@ -1,0 +1,21 @@
+name: parlamint-es-meetings-30
+unit: meeting
+size: 30
+visibility: full
+access: public
+redistributable: true
+fetch: ParlaMint-ES 5.0 의 `ParlaMint-ES.tgz` 를 http://hdl.handle.net/11356/2004 에서 받아 풀고 `uv run python -m scripts.migrate_datasets parlamint --source <ParlaMint-ES.TEI 폴더> --store <store>` 로 `store/parlamint-es-meetings-30/` 를 만듭니다.
+format: parquet
+tier: gold
+license: CC BY 4.0
+source: ParlaMint-ES 5.0 (CLARIN.SI, http://hdl.handle.net/11356/2004). 스페인 하원(Congreso de los Diputados) 본회의 회의록입니다. CC BY 4.0 이라 쓸 때 출처를 밝힙니다.
+collected_by: ECPC 연구 그룹이 스페인 하원 누리집 회의록을 TEI 로 정리
+data_class: null
+group_keys: []
+description: |
+  - language: es
+  본회의만 있고 위원회가 없습니다. 입법기 X~XIV 마다 날짜순 가운데의 본회의 6개가 한 묶음이고, 색인의 `series_id`·`date` 가 묶음과 순서입니다.
+  발화는 발언 안의 문단(TEI `seg`) 하나입니다. 박수·소란 기록은 뺐습니다.
+  회의마다 앞 150 문단만 실었습니다. 원래 문단 수는 색인의 `source_utterance_count` 입니다. 회의 뒷부분의 안건은 빠집니다.
+  의장석은 원본에 사람이 없어 화자가 `Presidencia` 입니다. 나머지 화자는 명단의 이름입니다.
+  원본에 시각이 없어 `finalized_after_ms` 가 0 입니다.

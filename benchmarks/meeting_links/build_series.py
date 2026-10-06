@@ -32,8 +32,10 @@ _DATASETS = {
     "nodejs": "nodejs-tsc-meetings-400",
     "wasm": "wasm-cg-meetings-808",
     "openjs": "openjs-cpc-meetings-213",
-    "ethereum": "ethereum-acd-meetings-345",
+    "parlamint-ko": "parlamint-es-ko-meetings-30",
 }
+_PRETRANSLATED = {"parlamint-ko"}
+"""store 가 이미 한국어 번역본인 원천입니다. 번역을 건너뛰고 분류만 합니다."""
 _MODEL = ("gpt-6-luna", "low")
 """운영 실시간 분류는 minimal 인데 Codex 의 gpt-6-luna 는 minimal 을 400 으로 거절합니다(none·low… 만 받음).
 요약(`meeting-analysis.yml`)·번역과 같은 low 로 돌립니다."""
@@ -48,7 +50,7 @@ async def _build(args: argparse.Namespace) -> None:
     sessions = {s.session_id: s for s in load_store_sessions(_STORE / _DATASETS[args.source])}
     policies = load_policies()
     models = CountingRegistry(CodexRegistry(*_MODEL))
-    translator = models.inner.chat_model(None)
+    translator = None if args.source in _PRETRANSLATED else models.inner.chat_model(None)
     gate = asyncio.Semaphore(args.concurrency)
     if args.session:
         done = await _meeting(translator, models, policies, sessions[args.session], gate)
@@ -66,7 +68,7 @@ async def _build(args: argparse.Namespace) -> None:
             print(f"{series_id}: 실패가 남은 회의 {failed} — 묶음을 쓰지 않습니다")
             continue
         body = {
-            "id": series_id,
+            "id": series_id if ":" in series_id else f"{args.source}:{series_id}",
             "source": args.source,
             "meetings": [
                 m | {"date": day, "title": sid}
@@ -85,7 +87,9 @@ async def _meeting(
     session: TranscriptSession,
     gate: asyncio.Semaphore,
 ) -> dict[str, Any]:
-    translated = await translate_session(translator, session, gate)
+    translated = (
+        session if translator is None else await translate_session(translator, session, gate)
+    )
     # 분류는 배치가 원장을 이어받아 회의 안에서 순서대로 돕니다. 동시성은 회의 단위입니다.
     async with gate:
         classified = await classify_session(models, policies, translated)
@@ -105,9 +109,11 @@ def _series(
     """(묶음 id, [(세션 id, 날짜)]) 를 냅니다. AMI 는 같은 팀 시나리오 a→d, 나머지는 `series_catalog` 입니다."""
     if source != "ami":
         # 다른 작업이 만드는 파일이라 이 자리에서만 가져옵니다.
-        from benchmarks.meeting_links.series_catalog import catalog
+        from benchmarks.meeting_links.series_catalog import series_of
 
-        yield from catalog(_DATASETS[source])
+        window = None if source in _PRETRANSLATED else 6
+        for series_id, members in series_of(_DATASETS[source], window=window):
+            yield series_id, list(members)
         return
     by_team: dict[str, list[str]] = {}
     for sid in sorted(sessions):

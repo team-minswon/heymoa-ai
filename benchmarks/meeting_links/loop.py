@@ -25,7 +25,13 @@ _QUEUE = EXPERIMENT_HOME / "queue.json"
 _LOCK = EXPERIMENT_HOME / "lock.json"
 _RUNS = EXPERIMENT_HOME / "runs"
 _LOGS = EXPERIMENT_HOME / "logs"
-_MODULES = {"run", "inject", "build_series", "sections"}
+_MODULES = {
+    "run": "benchmarks.meeting_links.run",
+    "inject": "benchmarks.meeting_links.inject",
+    "build_series": "benchmarks.meeting_links.build_series",
+    "parlamint_translate": "scripts.migration.parlamint_translate",
+    "migrate": "scripts.migrate_datasets",
+}
 _STRONG = {"대체", "취소", "완료", "해결", "승계"}
 _USEFUL = {"꼭 봐야 함", "쓸모 있는 맥락"}
 
@@ -79,7 +85,7 @@ def _next(_: argparse.Namespace) -> int:
     try:
         with log.open("w") as out:
             code = subprocess.call(
-                [sys.executable, "-m", f"benchmarks.meeting_links.{job[0]}", *job[1:]],
+                [sys.executable, "-m", _MODULES[job[0]], *job[1:]],
                 stdout=out,
                 stderr=subprocess.STDOUT,
             )
