@@ -291,6 +291,13 @@ async def test_관계_질의는_다른_회의의_명제를_안_섞습니다(inde
     assert await index.find_related_scores(NOTE, [RelatedQueryDto(CANDIDATE, "배포")]) == ((),)
 
 
+async def test_관계_질의는_닫힌_명제를_재지_않습니다(index: ProposalIndexDao) -> None:
+    """후보 풀은 열린 명제뿐입니다."""
+    await index.upsert_all(NOTE, [replace(_revision(), closed=True)])
+
+    assert await index.find_related_scores(NOTE, [RelatedQueryDto(CANDIDATE, "배포")]) == ((),)
+
+
 async def test_한_페이지에_온_두_revision도_최신이_섭니다(
     index: ProposalIndexDao, empty: str
 ) -> None:

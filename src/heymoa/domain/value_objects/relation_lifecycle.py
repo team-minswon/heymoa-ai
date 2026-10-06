@@ -4,7 +4,7 @@
 상태는 이력을 처음부터 접어 계산합니다. 설계 근거는 PRO-48 PRD의 "관계의 생성과 생애주기"입니다.
 """
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, replace
 from enum import StrEnum
 
@@ -161,15 +161,19 @@ class RelationStateVo:
 
 def fold_relation_events(
     events: Iterable[RelationEventVo],
+    onto: Mapping[RelationEdgeVo, RelationStateVo] | None = None,
 ) -> dict[RelationEdgeVo, RelationStateVo]:
     """이력을 순서대로 접어 관계마다 현재 상태를 냅니다.
+
+    Args:
+        onto: 앞 이력을 이미 접은 상태입니다. 주면 그 뒤에 `events` 만 이어 접습니다.
 
     Raises:
         RelationHistoryError: 제안 전에 다른 사건이 오거나, 사람이 판단한 관계의 상태를 AI 사건이
             바꾸려 하거나, 닫힌 관계에 제안 없이 사건이 오거나, 무효가 된 관계를 사람이 판단할
             때입니다. 사람은 기각·철회된 관계를 다시 판단할 수 있습니다.
     """
-    states: dict[RelationEdgeVo, RelationStateVo] = {}
+    states = dict(onto or {})
     for event in events:
         states[event.edge] = _fold(states.get(event.edge), event)
     return states

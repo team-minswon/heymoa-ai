@@ -155,7 +155,11 @@ class ProposalIndexDao(BaseDao, ProposalIndexWriter, ProposalIndexReader):
             .outerjoin(
                 source, and_(source.candidate_id == given.c.source_id, source.note_id == note)
             )
-            .join(candidate, candidate.note_id == note)
+            # 후보 풀은 열린 명제뿐이라 닫힌 명제는 재지 않습니다.
+            .join(
+                candidate,
+                and_(candidate.note_id == note, candidate.status == ProposalStatus.OPEN.value),
+            )
             .order_by(given.c.ordinal)
         )
         measured: list[list[ProposalScoreDto]] = [[] for _ in probes]

@@ -5,7 +5,7 @@
 """
 
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from heymoa.application.policies.relations import RelationPolicy
 from heymoa.domain.value_objects.proposal import ProposalKind
@@ -18,6 +18,7 @@ from heymoa.domain.value_objects.relation_lifecycle import (
     RelationEventVo,
     RelationOriginVo,
     RelationStateVo,
+    fold_relation_events,
 )
 
 __all__ = [
@@ -42,6 +43,15 @@ class RelationContext:
     """명제 → 현재 판입니다. 사건에 걸리는 명제는 전부 들어 있어야 합니다."""
     rejected_evidence: frozenset[tuple[RelationEdgeVo, str]] = frozenset()
     """사람이 기각한 관계와 그때의 근거입니다. 같은 근거로는 다시 제안하지 않습니다."""
+
+    def with_events(self, events: Sequence[RelationEventVo]) -> "RelationContext":
+        """우리가 만든 AI 사건을 이어 접은 모습입니다. 이력 전체를 다시 접지 않습니다.
+
+        AI 사건에는 사람의 기각이 없으므로 기각 근거는 그대로 둡니다.
+        """
+        if not events:
+            return self
+        return replace(self, states=fold_relation_events(events, self.states))
 
     def event(
         self,

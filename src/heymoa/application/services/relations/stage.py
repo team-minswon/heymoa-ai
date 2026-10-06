@@ -111,7 +111,8 @@ class RelationRound:
     cycle_key: Tsid
     """이 바퀴의 식별자입니다. 원장 덧붙이기의 멱등 키라 바퀴마다 새로 땁니다."""
     cycle: RelationCycle
-    history: tuple[RelationEventVo, ...]
+    context: RelationContext
+    """읽은 이력을 한 번 접은 모습입니다. 이 바퀴의 사건은 `with_events` 로 이어 접습니다."""
     reactions: tuple[RelationEventVo, ...]
     """끝점 변화에 반응한 사건입니다. 도착의 사건보다 먼저 덧붙입니다."""
     gone: frozenset[str]
@@ -194,15 +195,18 @@ class RelationStage:
         history, dropped = split_foldable_events(
             await self._ledger.find_all_by_note_id(cycle.note_id)
         )
+        context = RelationContext(
+            fold_relation_events(history), cycle.kinds, cycle.revisions, rejected_evidence(history)
+        )
         recorded = set(history)
         reactions: list[RelationEventVo] = []
         for change in cycle.changes:
-            reacted = react_to_change(_context(cycle, history, reactions), change, self._policy)
+            reacted = react_to_change(context.with_events(reactions), change, self._policy)
             reactions += [event for event in reacted if event not in recorded]
         return RelationRound(
             self._identifier(),
             cycle,
-            history,
+            context,
             tuple(reactions),
             self._gone(cycle),
             frozenset(event.edge.source for event in history),
@@ -219,9 +223,7 @@ class RelationStage:
         """
         if arrival.proposition in round_.asked:
             return JudgedArrival(arrival)
-        linked = _linked_to(
-            arrival.proposition, _context(round_.cycle, round_.history, round_.reactions)
-        )
+        linked = _linked_to(arrival.proposition, round_.context.with_events(round_.reactions))
         prepared = self._query(round_.cycle, arrival, round_.gone, linked)
         if prepared is None:
             return JudgedArrival(arrival)
@@ -249,7 +251,7 @@ class RelationStage:
             if item.query is None or item.answers is None:
                 continue
             events, rejected = self._apply_answers(
-                cycle, round_.history, added, item.arrival, item.query, item.answers
+                round_, added, item.arrival, item.query, item.answers
             )
             added += events
             rejections += rejected
@@ -267,8 +269,7 @@ class RelationStage:
 
     def _apply_answers(
         self,
-        cycle: RelationCycle,
-        history: Sequence[RelationEventVo],
+        round_: RelationRound,
         added: Sequence[RelationEventVo],
         arrival: RelationArrival,
         query: RelationQueryDto,
@@ -279,7 +280,7 @@ class RelationStage:
         같은 바퀴의 앞 도착이 이 도착을 이미 가리켰으면 그 쌍의 답은 버립니다. 후보를 고를 때는 앞
         도착의 사건이 아직 없어서 여기서 다시 봅니다.
         """
-        context = _context(cycle, history, added)
+        context = round_.context.with_events(added)
         existing = _open_from(arrival.proposition, context)
         resolved = _drop_linked_back(
             resolve_answers(
@@ -287,17 +288,20 @@ class RelationStage:
                 query.kind,
                 query.questions,
                 answers,
-                cycle.kinds,
+                round_.cycle.kinds,
                 self._policy,
                 existing,
             ),
             _linked_to(arrival.proposition, context) - set(existing),
         )
-        events = list(self._recheck(cycle, history, added, resolved.recheck))
+        base = round_.context
+        events = _recheck(context, resolved.recheck)
         for edge in resolved.edges:
-            events += self._propose(cycle, history, [*added, *events], edge, arrival.evidence)
+            events += propose_relation(
+                base.with_events([*added, *events]), edge, arrival.evidence, self._policy
+            )
         for held in _held_for_review(arrival.proposition, resolved.rejections):
-            events += self._hold(cycle, history, [*added, *events], held, arrival.evidence)
+            events += self._hold(base.with_events([*added, *events]), held, arrival.evidence)
         return tuple(events), tuple(resolved.rejections)
 
     def _gone(self, cycle: RelationCycle) -> frozenset[str]:
@@ -345,38 +349,10 @@ class RelationStage:
             cycle.contents,
         ), cut
 
-    def _propose(
-        self,
-        cycle: RelationCycle,
-        history: Sequence[RelationEventVo],
-        added: Sequence[RelationEventVo],
-        edge: RelationEdgeVo,
-        evidence: str,
-    ) -> tuple[RelationEventVo, ...]:
-        return propose_relation(_context(cycle, history, added), edge, evidence, self._policy)
-
-    def _recheck(
-        self,
-        cycle: RelationCycle,
-        history: Sequence[RelationEventVo],
-        added: Sequence[RelationEventVo],
-        edges: Sequence[RelationEdgeVo],
-    ) -> list[RelationEventVo]:
-        context = _context(cycle, history, added)
-        return [
-            context.event(RelationEventType.FLAGGED, edge, reason="PAIR_OVERLAP") for edge in edges
-        ]
-
     def _hold(
-        self,
-        cycle: RelationCycle,
-        history: Sequence[RelationEventVo],
-        added: Sequence[RelationEventVo],
-        edge: RelationEdgeVo,
-        evidence: str,
+        self, context: RelationContext, edge: RelationEdgeVo, evidence: str
     ) -> list[RelationEventVo]:
         """겹침을 정하지 못한 관계는 제안하되 곧바로 재확인으로 보냅니다."""
-        context = _context(cycle, history, added)
         events = list(propose_relation(context, edge, evidence, self._policy))
         if any(event.type is RelationEventType.ASSERTED for event in events):
             events.append(context.event(RelationEventType.FLAGGED, edge, reason="PAIR_REVIEW"))
@@ -399,14 +375,8 @@ def _count(
     )
 
 
-def _context(
-    cycle: RelationCycle, history: Sequence[RelationEventVo], added: Sequence[RelationEventVo]
-) -> RelationContext:
-    # ponytail: 사건마다 이력 전체를 다시 접습니다. 회의 하나의 관계 이력이 수천 건을 넘으면 증분으로 바꿉니다.
-    events = [*history, *added]
-    return RelationContext(
-        fold_relation_events(events), cycle.kinds, cycle.revisions, rejected_evidence(events)
-    )
+def _recheck(context: RelationContext, edges: Sequence[RelationEdgeVo]) -> list[RelationEventVo]:
+    return [context.event(RelationEventType.FLAGGED, edge, reason="PAIR_OVERLAP") for edge in edges]
 
 
 def _open_from(source: str, context: RelationContext) -> dict[str, frozenset[str]]:

@@ -58,15 +58,17 @@ class HttpRelationLedger(RelationEventRepository):
 
     async def find_all_by_note_id(self, note_id: Tsid) -> tuple[RelationEventVo, ...]:
         # 읽다 실패하면 기억을 버려 다음에 처음부터 받습니다.
-        history, since = self._histories.pop(note_id, ((), 0))
+        known, since = self._histories.pop(note_id, ((), 0))
+        received: list[RelationEventVo] = []
         page: int | None = since
         while page is not None:
             body = await self._read_page(note_id, page)
             if body.next_since is not None and body.next_since <= page:
                 raise RelationLedgerError(f"다음 쪽 순번이 뒤로 갑니다: {page} → {body.next_since}")
-            history = (*history, *(_to_event(item) for item in body.events))
+            received += (_to_event(item) for item in body.events)
             since = body.events[-1].sequence if body.events else since
             page = body.next_since
+        history = (*known, *received)
         self._histories[note_id] = (history, since)
         if len(self._histories) > _REMEMBERED_NOTES:
             self._histories.popitem(last=False)
