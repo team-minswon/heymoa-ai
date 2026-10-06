@@ -7,9 +7,10 @@
 끝난 회의도 판정 안 받은 열린 명제가 남아 있으면 끝까지 판정합니다(APP-922). 폴링은 판정 대기로 표시된
 회의만 집고, 다 판정했으면 표시를 지워 다시 집지 않습니다.
 
-흐름이 실패하면 회의마다 물러납니다(`reprocess_delay_seconds`). 일시 장애는 버리는 까닭이 아니라 원장이
-돌아올 때까지 물러나며 다시 돕니다. 버리는 것은 원장이 요청을 거절했을 때(`RelationLedgerRejectedError`)와
-첫 실패부터 재시도 창이 지났을 때뿐입니다 — 그때 남은 도착은 판정받은 것으로 적고 끝점 변화는 버립니다.
+흐름이 실패하면 회의마다 물러나고(`reprocess_delay_seconds`) 판정 대기 순서를 뒤로 미룹니다. 일시 장애(원장 ·
+서버 읽기 · DB 연결 · 시간 초과)는 버리는 까닭이 아니라 원장이 돌아올 때까지 물러나며 다시 돕니다. 버리는 것은
+원장이 거절했을 때(`RelationLedgerRejectedError`), 일시 장애가 아닌 오류가 `failure_limit` 번 났을 때, 첫 실패부터
+재시도 창이 지났을 때뿐입니다 — 그때 남은 도착은 판정받은 것으로 적고 끝점 변화는 버립니다.
 
 쪼개는 선(250줄)을 넘깁니다. 신호 · 폴링 · 물러나기가 같은 회의 상태(`_running` · `_held` · `_backoffs`)를
 함께 고쳐서 한 파일에서 읽히게 둡니다.
@@ -17,8 +18,8 @@
 같은 회의는 이 프로세스에서 하나만 돕니다. 태스크 사이는 판정 전에 잡는 회의 담당(`RelationClaimRepository`)가
 막습니다. 도는 동안 온 신호는 대기열에 쌓지 않고 회의별로 합쳐 두었다가 (같은 명제의 변경은 마지막 것)
 실행이 끝나면 한 번 더 돌립니다. 다른 태스크의 담당에 막힌 신호의 끝점 변화도 같은 식으로 합쳐 두었다가
-다음 tick 에 다시 담당을 잡습니다 — 폴링은 판정 안 받은 명제만 집어 끝점 변화를 다시 찾지 못합니다. 도는 동안 온 폴링은 건너뜁니다 — 도는
-흐름이 같은 도착을 봅니다. 프로세스가 죽어 합쳐 둔 것을 잃으면 폴링이 도착만 잇고 끝점 변화는 잃습니다.
+다음 tick 에 다시 담당을 잡습니다 — 폴링은 판정 안 받은 명제만 집어 끝점 변화를 다시 찾지 못합니다.
+도는 동안 온 폴링은 건너뜁니다 — 도는 흐름이 같은 도착을 봅니다. 프로세스가 죽어 합쳐 둔 것을 잃으면 폴링이 도착만 잇고 끝점 변화는 잃습니다.
 """
 
 import logging
@@ -37,14 +38,17 @@ from heymoa.application.dto.live.change import ChangeDto
 from heymoa.application.dto.live.snapshot import LiveSnapshotDto
 from heymoa.application.dto.relations import RelationCountsDto
 from heymoa.application.identifiers.tsid import Tsid, new_tsid
+from heymoa.application.interfaces.live.errors import LiveRetryableError
 from heymoa.application.interfaces.live.runs import LiveRuns
 from heymoa.application.interfaces.relations import (
     RelationClaimRepository,
     RelationFlow,
+    RelationLedgerError,
     RelationLedgerRejectedError,
     RelationQueueRepository,
     UnjudgedNoteDto,
 )
+from heymoa.application.interfaces.storage import StorageTimeoutError, StorageUnavailableError
 from heymoa.domain.value_objects.live_dispatch import reprocess_delay_seconds
 
 __all__ = [
@@ -108,6 +112,8 @@ class _Backoff:
     failures: int
     first_failed_at: float
     retry_at: float
+    faults: int = 0
+    """그중 일시 장애가 아닌 실패 수입니다."""
 
 
 @dataclass(slots=True)
@@ -151,6 +157,7 @@ class LiveRelationService:
         backoff_seconds: float,
         backoff_max_seconds: float,
         retry_window_seconds: float,
+        failure_limit: int,
         identifier: Callable[[], Tsid] = new_tsid,
         monotonic: Callable[[], float] = time.perf_counter,
     ) -> None:
@@ -159,6 +166,8 @@ class LiveRelationService:
         backoff_seconds: 실패한 회의의 첫 물러남입니다. 실패마다 두 배로 `backoff_max_seconds` 까지 늘어
             장애 동안 판정 호출과 원장 요청을 tick 마다 되풀이하지 않습니다.
         retry_window_seconds: 첫 실패부터 이만큼 지나도 실패하면 버립니다. 끝나지 않는 일시 장애의 안전판입니다.
+        failure_limit: 일시 장애가 아닌 오류(결함 따위)를 다시 돌리는 횟수입니다. 넘으면 버립니다 — 창 내내
+            되풀이하면 판정 호출을 수십 번 다시 삽니다.
         """
         self._flow = flow
         self._runs = runs
@@ -169,9 +178,11 @@ class LiveRelationService:
         self._backoff_seconds = backoff_seconds
         self._backoff_max_seconds = backoff_max_seconds
         self._retry_window_seconds = retry_window_seconds
+        self._failure_limit = failure_limit
         self._backoffs: dict[Tsid, _Backoff] = {}
-        self._rejected: set[Tsid] = set()
-        """원장이 거절한 회의입니다. 다음 폴링이 남은 도착을 버립니다."""
+        """회의 → 잇달아 실패한 기록입니다. 흐름이 성공하거나 회의를 버리면 지웁니다."""
+        self._abandoned: set[Tsid] = set()
+        """버리기로 한 회의입니다. 다음 폴링이 남은 도착을 판정받은 것으로 적습니다."""
         self._ended_unjudged: list[int] = []
         self._identifier = identifier
         self._monotonic = monotonic
@@ -235,8 +246,10 @@ class LiveRelationService:
         for note in notes:
             if note.ended:
                 self._ended_unjudged.append(len(note.propositions))
-            if self._gives_up(note):
-                await self._settle_note_isolated(note)
+            if note.note_id in self._abandoned or self._is_past_window(note.note_id):
+                await self._settle_note_isolated(note, self._abandon_arrivals)
+            elif not note.propositions:
+                await self._settle_note_isolated(note, self._drain_judged)
             elif self._is_backing_off(note.note_id):
                 self._skipped[RelationSkip.BACKOFF] += 1
             else:
@@ -247,29 +260,33 @@ class LiveRelationService:
                 )
         return self._drain(None)
 
-    async def _settle_note_isolated(self, note: UnjudgedNoteDto) -> None:
-        """남은 도착을 판정받은 것으로 적고(버릴 때) 판정 대기 표시를 지웁니다. 실패는 여기서 멈춥니다."""
+    async def _settle_note_isolated(
+        self, note: UnjudgedNoteDto, settle: Callable[[UnjudgedNoteDto], Awaitable[None]]
+    ) -> None:
+        """흐름 없이 정리합니다. 실패는 여기서 멈추고 다음 tick 이 같은 회의를 다시 집습니다."""
         try:
-            if note.propositions:
-                await self._arrivals.save_judged(note.note_id, sorted(note.propositions))
-                self._skipped[RelationSkip.EXHAUSTED] += 1
-            await self._arrivals.mark_drained(note.note_id, note.mark)
-            self._backoffs.pop(note.note_id, None)
-            self._rejected.discard(note.note_id)
-        except Exception as error:  # noqa: BLE001 — 다음 tick 이 같은 회의를 다시 집습니다
+            await settle(note)
+        except Exception as error:  # noqa: BLE001
             self._finished.append(
                 RelationRunReport(
                     note.note_id, RelationTrigger.POLL, 0, error_type=type(error).__name__
                 )
             )
 
-    def _gives_up(self, note: UnjudgedNoteDto) -> bool:
-        """다 판정했거나, 원장이 거절했거나, 재시도 창이 지난 회의입니다. 흐름 없이 정리합니다."""
-        return (
-            not note.propositions
-            or note.note_id in self._rejected
-            or self._is_past_window(note.note_id)
-        )
+    async def _abandon_arrivals(self, note: UnjudgedNoteDto) -> None:
+        """버리기로 한 회의의 남은 도착을 판정받은 것으로 적고 판정 대기 표시를 지웁니다."""
+        if note.propositions:
+            await self._arrivals.save_judged(note.note_id, sorted(note.propositions))
+            self._skipped[RelationSkip.EXHAUSTED] += 1
+        await self._arrivals.mark_drained(note.note_id, note.mark)
+        self._backoffs.pop(note.note_id, None)
+        self._abandoned.discard(note.note_id)
+
+    async def _drain_judged(self, note: UnjudgedNoteDto) -> None:
+        """다 판정한 회의의 표시만 지웁니다. 붙잡힌 끝점 변화의 물러남은 그대로 둡니다."""
+        await self._arrivals.mark_drained(note.note_id, note.mark)
+        if note.note_id not in self._held:
+            self._backoffs.pop(note.note_id, None)
 
     def _is_backing_off(self, note_id: Tsid) -> bool:
         backoff = self._backoffs.get(note_id)
@@ -345,42 +362,60 @@ class LiveRelationService:
             finally:
                 await self._leases.unclaim(note_id, owner)
             self._backoffs.pop(note_id, None)
+            self._abandoned.discard(note_id)
         except Exception as error:  # noqa: BLE001
             error_type = type(error).__name__
-            self._record_failure(note_id, trigger, error, given)
+            await self._record_failure(note_id, error, given)
         elapsed = max(0, round((self._monotonic() - started) * 1000))
         self._finished.append(RelationRunReport(note_id, trigger, elapsed, counts, error_type))
 
-    def _record_failure(
+    async def _record_failure(
         self,
         note_id: Tsid,
-        trigger: RelationTrigger,
         error: Exception,
         given: tuple[LiveSnapshotDto, Sequence[ChangeDto]] | None,
     ) -> None:
-        """실패를 회의의 물러남에 적고 끝점 변화를 붙잡아 둡니다. 거절됐거나 창이 지났으면 변화는 버립니다."""
+        """실패를 회의의 물러남에 적고 끝점 변화를 붙잡아 둡니다. 더 돌릴 까닭이 없으면 회의를 버립니다."""
         changes = None if given is None or not given[1] else given
-        if isinstance(error, RelationLedgerRejectedError):
-            if trigger is RelationTrigger.POLL:
-                self._rejected.add(note_id)
-            if changes is not None:
+        backoff = self._back_off(note_id, error)
+        if (
+            isinstance(error, RelationLedgerRejectedError)
+            or backoff.faults >= self._failure_limit
+            or self._is_past_window(note_id)
+        ):
+            if self._abandon(note_id) or changes is not None:
                 self._skipped[RelationSkip.EXHAUSTED] += 1
             return
-        self._back_off(note_id)
-        if changes is None:
-            return
-        if self._is_past_window(note_id):
-            self._skipped[RelationSkip.EXHAUSTED] += 1
-        else:
+        await self._defer_mark_isolated(note_id)
+        if changes is not None:
             _merge(self._held, *changes)
 
-    def _back_off(self, note_id: Tsid) -> None:
+    def _back_off(self, note_id: Tsid, error: Exception) -> _Backoff:
         now = self._monotonic()
         backoff = self._backoffs.setdefault(note_id, _Backoff(0, now, now))
         backoff.failures += 1
+        backoff.faults += not isinstance(error, _TRANSIENT)
         backoff.retry_at = now + reprocess_delay_seconds(
             backoff.failures, self._backoff_seconds, self._backoff_max_seconds
         )
+        return backoff
+
+    def _abandon(self, note_id: Tsid) -> bool:
+        """붙잡힌 끝점 변화를 버리고, 다음 폴링이 남은 도착을 판정받은 것으로 적게 합니다.
+
+        Returns:
+            버린 끝점 변화가 있었나입니다.
+        """
+        self._backoffs.pop(note_id, None)
+        self._abandoned.add(note_id)
+        return self._held.pop(note_id, None) is not None
+
+    async def _defer_mark_isolated(self, note_id: Tsid) -> None:
+        """판정 대기 순서를 미룹니다. 못 미뤄도 순서만 늦을 뿐이라 흐름의 실패 보고로 충분합니다."""
+        try:
+            await self._arrivals.defer_mark(note_id)
+        except Exception:  # noqa: BLE001, S110 — 다음 실패가 다시 미룹니다
+            pass
 
     async def _load_snapshot_marking_closed(
         self, note: UnjudgedNoteDto
@@ -399,6 +434,17 @@ class LiveRelationService:
         if closed := sorted(note.propositions - open_ids):
             await self._arrivals.save_judged(note.note_id, closed)
         return snapshot, ()
+
+
+_TRANSIENT = (
+    RelationLedgerError,
+    LiveRetryableError,
+    StorageUnavailableError,
+    StorageTimeoutError,
+    TimeoutError,
+    ConnectionError,
+)
+"""물러나며 기다리면 지나가는 실패입니다. 원장 거절은 `RelationLedgerError` 이지만 먼저 가려 버립니다."""
 
 
 def _merge(

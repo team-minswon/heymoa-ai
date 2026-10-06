@@ -50,6 +50,8 @@ class FakeLiveProgresses(
         self.relation_marks: dict[Tsid, int] = {}
         """판정 대기 번호입니다. 적지 않은 회의는 한 번 표시된 것으로 봅니다."""
         self.relation_drained: dict[Tsid, int] = {}
+        self.deferred: list[Tsid] = []
+        """판정 대기 순서를 뒤로 미룬 회의입니다."""
         for note_id, attempt in (attempts or {}).items():
             if note_id != attempt.note_id or attempt.status is not AttemptStatus.STARTED:
                 raise ValueError("attempt fixture 는 그 note 의 STARTED 시도여야 합니다")
@@ -281,6 +283,9 @@ class FakeLiveProgresses(
                     )
                 )
         return tuple(found[:limit])
+
+    async def defer_mark(self, note_id: Tsid) -> None:
+        self.deferred.append(note_id)
 
     async def mark_drained(self, note_id: Tsid, mark: int) -> None:
         if self.relation_marks.get(note_id, 1) == mark and not self._unjudged(note_id):

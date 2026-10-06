@@ -522,6 +522,19 @@ async def test_오래_기다린_회의부터_찾는다(
     assert [note.note_id for note in await arrivals.find_unjudged_notes(8)] == [later, NOTE]
 
 
+async def test_순서를_미룬_회의는_뒤로_간다(
+    database: TransactionRunner, arrivals: RelationQueueDao
+) -> None:
+    """물러나는 회의가 폴링 몫의 앞자리를 차지하지 않습니다."""
+    later = parse_tsid("01JBBBBBBBBBB")
+    _seed_note(database.engine, marked_at="2026-10-06T00:00:00Z")
+    _seed_note(database.engine, later, marked_at="2026-10-06T00:00:10Z")
+
+    await arrivals.defer_mark(NOTE)
+
+    assert [note.note_id for note in await arrivals.find_unjudged_notes(8)] == [later, NOTE]
+
+
 async def test_다_판정했으면_표시를_지운다(
     database: TransactionRunner, arrivals: RelationQueueDao
 ) -> None:
@@ -630,6 +643,7 @@ def _relation_service(database: TransactionRunner, flow: RelationFlow) -> LiveRe
         backoff_seconds=5,
         backoff_max_seconds=300,
         retry_window_seconds=3600,
+        failure_limit=3,
     )
 
 

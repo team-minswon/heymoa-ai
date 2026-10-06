@@ -71,6 +71,15 @@ class RelationQueueDao(BaseDao, RelationQueueRepository):
         )
 
     @transactional()
+    def defer_mark(self, note_id: Tsid) -> None:
+        progress = LiveProgressRecord
+        current_session().execute(
+            update(progress)
+            .where(progress.note_id == note_id)
+            .values(relation_marked_at=func.now())
+        )
+
+    @transactional()
     def mark_drained(self, note_id: Tsid, mark: int) -> None:
         progress, index = LiveProgressRecord, ProposalIndexRecord
         unjudged = exists().where(

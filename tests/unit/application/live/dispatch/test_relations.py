@@ -106,7 +106,7 @@ def _service_for(
     runs: LiveRuns | None = None,
     clock: _Seconds | None = None,
 ) -> LiveRelationService:
-    """물러나기는 5 초에서 두 배씩 300 초까지, 재시도 창은 한 시간입니다."""
+    """물러나기는 5 초에서 두 배씩 300 초까지, 재시도 창은 한 시간, 예상 밖 오류는 세 번입니다."""
     return LiveRelationService(
         flow,
         runs or _ScriptedRuns(),
@@ -117,6 +117,7 @@ def _service_for(
         backoff_seconds=5,
         backoff_max_seconds=300,
         retry_window_seconds=3600,
+        failure_limit=3,
         monotonic=clock or _Seconds(),
     )
 
@@ -451,3 +452,60 @@ async def test_원장이_거절한_흐름의_끝점_변화는_다시_띄우지_�
     await relations.tick()
 
     assert flow.calls == 1
+
+
+class _BuggyFlow(_AlwaysFailingFlow):
+    """코드 결함처럼 예상 밖 오류를 냅니다."""
+
+    async def run_relations(
+        self, snapshot: LiveSnapshotDto, changes: Sequence[ChangeDto]
+    ) -> RelationCountsDto | None:
+        self.calls += 1
+        raise KeyError("결함")
+
+
+async def test_물러나는_회의는_판정_대기_순서를_뒤로_미룬다() -> None:
+    """앞자리에 남으면 같은 회의들이 폴링 몫을 다 차지해 다른 회의가 밀립니다."""
+    service, repository = _polled(_AlwaysFailingFlow())
+    await service.tick()
+    assert repository.deferred == [NOTE]
+
+
+async def test_도착을_다_판정해도_붙잡힌_변화가_있으면_계속_물러난다() -> None:
+    """표시만 지우는 정리가 물러남을 지우면 실패한 변화가 tick 마다 다시 돕니다."""
+    clock, flow = _Seconds(), _AlwaysFailingFlow()
+    repository = FakeLiveProgresses({NOTE: LiveProgressDto(NOTE, 1, None)})
+    relations = _service_for(flow, repository, clock=clock)
+    await relations.start_relations(_with_arrivals(), (_CORRECT,))
+    clock.now = 5
+    await relations.tick()
+
+    clock.now = 6
+    await relations.tick()
+
+    assert flow.calls == 2
+
+
+async def test_예상_밖_오류는_배달_상한만큼만_다시_돌고_버린다() -> None:
+    """결함을 재시도 창 내내 되풀이하면 판정 호출을 수십 번 다시 삽니다."""
+    clock, flow = _Seconds(), _BuggyFlow()
+    service, repository = _polled(flow, clock=clock)
+    skipped: list[RelationSkip] = []
+    for _ in range(5):
+        skipped += (await service.tick()).skipped
+        clock.now += 300
+
+    assert (flow.calls, RelationSkip.EXHAUSTED in skipped) == (3, True)
+
+
+async def test_신호로_띄운_흐름이_거절되면_다음_폴링은_다시_묻지_않고_버린다() -> None:
+    flow = _RejectedFlow()
+    service, repository = _polled(flow)
+    await service.start_relations(_with_arrivals(), (_CORRECT,))
+
+    await service.tick()
+
+    assert (flow.calls, repository.relation_judged[NOTE]) == (
+        1,
+        {Tsid(1).to_string(), Tsid(2).to_string()},
+    )

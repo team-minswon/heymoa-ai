@@ -111,6 +111,10 @@ class RelationQueueRepository(ABC):
         """
 
     @abstractmethod
+    async def defer_mark(self, note_id: Tsid) -> None:
+        """판정 대기 순서를 지금으로 미룹니다. 물러나는 회의가 폴링 몫의 앞자리를 차지하지 않게 합니다."""
+
+    @abstractmethod
     async def mark_drained(self, note_id: Tsid, mark: int) -> None:
         """판정 안 받은 열린 명제가 없고 `mark` 뒤로 새 표시가 없으면 판정 대기 표시를 지웁니다."""
 

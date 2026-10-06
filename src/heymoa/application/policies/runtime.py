@@ -227,13 +227,15 @@ class LiveLanePolicy(BaseModel):
     relation_notes_per_tick: int = Field(gt=0)
     """폴링 한 번이 띄우는 관계 흐름 수입니다. 남은 회의는 다음 주기가 봅니다."""
 
+    relation_backoff_seconds: float = Field(gt=0)
     relation_backoff_max_seconds: float = Field(gt=0)
-    """실패한 회의가 물러나는 상한입니다. 첫 물러남은 `relation_poll_seconds` 이고 실패마다 두 배입니다.
+    """실패한 회의가 물러나는 시간입니다. `relation_backoff_seconds` 부터 실패마다 두 배로 이 상한까지 늘어
     원장 장애 동안 판정 호출과 원장 요청을 이 간격보다 자주 되풀이하지 않습니다."""
 
     relation_retry_window_seconds: float = Field(gt=0)
     """일시 장애로 실패하는 회의를 첫 실패부터 이만큼 다시 돌리고, 그 뒤에는 남은 도착을 버립니다.
-    원장 장애가 이보다 길면 그 사이 회의의 관계가 빠집니다. 끝나지 않는 장애의 안전판이라 길게 둡니다."""
+    원장 장애가 이보다 길면 그 사이 회의의 관계가 빠집니다. 끝나지 않는 장애의 안전판이라 길게 둡니다.
+    일시 장애가 아닌 오류는 `delivery_limit` 번만 다시 돌립니다."""
 
     relation_lease_seconds: float = Field(gt=0)
     """관계 흐름이 회의를 쥐는 담당 길이입니다. 흐름은 끝나면 놓으므로 이 값은 태스크가 죽었을 때

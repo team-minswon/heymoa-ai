@@ -190,9 +190,11 @@ flowchart LR
   오래 기다린 것부터 부분 색인(`ix_live_context_progress_relation_pending`)으로 집는다. 남은 것이 없으면
   읽은 번호까지 지웠다고 적는다 — 그사이 다시 표시됐으면 번호가 달라 지우지 않는다. 0028 은 진행 중인 회의만
   표시해 배포 때 지난 회의를 소급 판정하지 않는다.
-- 흐름이 실패하면 그 회의는 `relation_poll_seconds` 부터 두 배씩 `relation_backoff_max_seconds` 까지 물러난다.
+- 흐름이 실패하면 그 회의는 `relation_backoff_seconds` 부터 두 배씩 `relation_backoff_max_seconds` 까지 물러나고
+  판정 대기 순서를 지금으로 미룬다(`defer_mark`) — 물러나는 회의가 폴링 몫의 앞자리를 차지하지 않는다.
   물러나는 동안 온 신호의 끝점 변화는 합쳐 두고 폴링도 그 회의를 건너뛴다(`skipped`{reason=backoff}). 일시
-  장애(5xx·시간 초과·연결·401/408/429·읽지 못한 응답)는 버리는 까닭이 아니다. 버리는 것은 원장 거절(400·404 `NOTE_NOT_FOUND`·원장이 받지 않는
+  장애(원장 5xx·시간 초과·연결·401/408/429·읽지 못한 응답, 서버 읽기·DB 연결 장애)는 버리는 까닭이 아니다.
+  그 밖의 오류(결함 따위)는 `delivery_limit` 번만 다시 돈다. 버리는 것은 원장 거절(400·404 `NOTE_NOT_FOUND`·원장이 받지 않는
   사건 종류·정책에 없는 관계, `RelationLedgerRejectedError`)과 첫 실패부터 `relation_retry_window_seconds`(6 시간)가
   지났을 때뿐이고, 그때 남은 도착은 판정받은 것으로 적고 표시를 지운다(`skipped`{reason=exhausted}). 끝난 회의마다 남은 도착 수는
   `heymoa.live_context.relation_ended_unjudged` 로 그린다.
@@ -287,7 +289,7 @@ lane 이 서는 자리: 인증 → `BLOCKED_AUTH`(재기동으로만 해제), �
 | `relation_timeout_seconds` · `relation_ledger_seconds` | 관계 판정 호출 하나의 상한 · 도착 모으기와 반영 한 단계의 상한 | 30 / 10 |
 | `relation_max_concurrency` · `relation_poll_seconds` · `relation_notes_per_tick` | 흐름 하나의 동시 판정 · 폴링 주기 · 폴링 한 번이 띄우는 흐름 수 | 4 / 5 / 8 |
 | `idle_lane_stop_seconds` | 끝이 오지 않은 채 전사가 멈춘 회의를 `STOPPED_IDLE` 로 내리기까지 | 86400 |
-| `relation_backoff_max_seconds` · `relation_retry_window_seconds` | 실패한 회의가 물러나는 상한 · 일시 장애를 다시 돌리는 창 | 300 / 21600 |
+| `relation_backoff_seconds` · `relation_backoff_max_seconds` · `relation_retry_window_seconds` | 실패한 회의의 첫 물러남 · 상한 · 일시 장애를 다시 돌리는 창 | 5 / 300 / 21600 |
 | `relation_lease_seconds` | 관계 흐름의 회의 임대. 흐름이 끝나면 놓으므로 태스크가 죽었을 때 그 회의의 관계가 멈추는 시간이다 | 300 |
 | `judge_enabled` | Jev 필터와 Jev 관계 판정. 회의 본문이 판정 제공자로 나간다(2026-09-29 결정). 짝 검사는 가짜 모델에 decisions 가 없어 끈다 | 켬 |
 | `LIVE_RELATIONS_ENABLED`(env) | 관계 흐름. 이력은 서버 관계 원장에 쓴다. 꺼지면 흐름을 세우지 않는다. 게이트는 바꾸지 않는다. 관계 흐름 실패·명제 수 급변 때만 끈다 | 켬 |
