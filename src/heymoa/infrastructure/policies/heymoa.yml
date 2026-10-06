@@ -68,6 +68,10 @@ live:
   relation_max_concurrency: 4
   relation_poll_seconds: 5.0
   relation_notes_per_tick: 8
+  # 실패한 회의는 relation_poll_seconds 부터 두 배씩 이 상한까지 물러납니다.
+  relation_backoff_max_seconds: 300.0
+  # 일시 장애를 이만큼(6시간) 다시 돌린 뒤에야 남은 도착을 버립니다.
+  relation_retry_window_seconds: 21600.0
   # 판정 상한(30초) × 도착 수 ÷ 동시 호출에 이력 쓰기를 더해도 남게 둡니다. 흐름이 끝나면 바로 놓습니다.
   relation_lease_seconds: 300.0
   # 색인 작업이 한 회의에 한 주기 동안 채우는 임베딩입니다.

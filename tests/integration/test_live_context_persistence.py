@@ -603,7 +603,9 @@ def _relation_service(database: TransactionRunner, flow: RelationFlow) -> LiveRe
         RelationClaimDao(database),
         notes_per_tick=8,
         lease_seconds=60,
-        retry_limit=3,
+        backoff_seconds=5,
+        backoff_max_seconds=300,
+        retry_window_seconds=3600,
     )
 
 

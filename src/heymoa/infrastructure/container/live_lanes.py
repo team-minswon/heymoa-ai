@@ -92,7 +92,9 @@ def live_dispatch(
             arrivals,
             registry.get(RelationClaimDao),
             notes_per_tick=lane.relation_notes_per_tick,
-            retry_limit=lane.delivery_limit,
+            backoff_seconds=lane.relation_poll_seconds,
+            backoff_max_seconds=lane.relation_backoff_max_seconds,
+            retry_window_seconds=lane.relation_retry_window_seconds,
             lease_seconds=lane.relation_lease_seconds,
         )
     )
