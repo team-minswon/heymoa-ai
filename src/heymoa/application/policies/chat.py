@@ -5,7 +5,7 @@
 """
 
 from collections.abc import Collection, Mapping
-from typing import Self
+from typing import Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
@@ -16,6 +16,8 @@ from heymoa.domain.entities.chat import ChatTurn
 
 __all__ = [
     "ChatPolicy",
+    "ContextBlock",
+    "ContextSources",
     "DelegationSpec",
     "ExplorerSpec",
     "HistoryLimits",
@@ -292,6 +294,39 @@ class PlanSpec(BaseModel):
     """함께 도는 탐색 수입니다. 넘는 할 일은 앞 묶음이 끝난 뒤 돕니다."""
 
 
+class RecentTranscriptSpec(BaseModel):
+    """회의 중 질문 앞에 싣는 최근 확정 발언입니다. 「방금」을 도구 왕복 없이 답하게 합니다."""
+
+    model_config = ConfigDict(frozen=True)
+
+    lines: int = Field(gt=0)
+    """마지막에서부터 싣는 줄 수입니다. 턴마다 바뀌는 블록이라 늘리면 매 턴 캐시 밖 토큰이 늡니다."""
+
+    line_chars: int = Field(gt=0)
+    """한 줄 본문의 상한입니다. 긴 발언은 앞부분만 싣고 전문은 탐색이 찾습니다."""
+
+
+class ReviewDigestSpec(BaseModel):
+    """검토 가능한 회의의 질문 앞에 싣는 검토 현황입니다."""
+
+    model_config = ConfigDict(frozen=True)
+
+    overview_chars: int = Field(gt=0)
+    """분석 개요 첫머리의 상한입니다. 전문은 탐색이 읽습니다."""
+
+
+class ContextSources(BaseModel):
+    """profile 이 이름으로 고르는 보조 블록의 예산입니다. 블록을 더하면 여기 한 칸과 소스 하나입니다."""
+
+    model_config = ConfigDict(frozen=True)
+
+    recent_transcript: RecentTranscriptSpec
+    review_digest: ReviewDigestSpec
+
+
+type ContextBlock = Literal["recent_transcript", "review_digest"]
+
+
 class ProfileSpec(BaseModel):
     """활성 범위와 노트 상태 하나에서 무엇으로 답하나입니다. 도구는 고르지 않습니다.
 
@@ -304,6 +339,9 @@ class ProfileSpec(BaseModel):
     when: ProfileMatch = Field(default_factory=ProfileMatch)
     """이 profile 을 고르는 활성 범위입니다. 순서대로 처음 맞는 것이 이기고, 마지막은 조건이 없어야 합니다."""
 
+    context: tuple[ContextBlock, ...] = ()
+    """이 상황에서 질문 앞에 더 싣는 보조 블록입니다. 없는 이름은 기동에서 막힙니다."""
+
     guide: str | None = Field(default=None, min_length=1)
     """이 상황의 안내 절 이름입니다. 오케스트레이터가 기본 지시문의 근거 앞에 끼웁니다. 공통 규칙은
     기본 지시문(`orchestrator.prompt`)에 한 번만 두고, 여기에는 이 화면·상태에서 다른 것만 둡니다."""
@@ -314,7 +352,7 @@ class ProfileSpec(BaseModel):
 
 
 class ResolvedProfile(BaseModel):
-    """고른 역할과 그 역할이 실제로 쓸 provider들입니다. override가 이미 얹혀 있습니다."""
+    """고른 역할과 그 역할이 쓰는 도구·예산입니다. 도구는 profile 과 상관없이 정책의 정의 전부입니다."""
 
     model_config = ConfigDict(frozen=True)
 
@@ -322,6 +360,8 @@ class ResolvedProfile(BaseModel):
     spec: ProfileSpec
     providers: Mapping[str, ProviderSpec]
     limits: TurnLimits
+    sources: ContextSources | None = None
+    """보조 블록의 예산입니다. 정책이 정하고, profile 의 `context` 가 비면 쓰지 않습니다."""
     explorers: Mapping[str, ExplorerSpec] = Field(default_factory=dict)
     delegation: DelegationSpec = Field(default_factory=DelegationSpec)
     repair: RepairSpec = Field(default_factory=RepairSpec)
@@ -361,6 +401,8 @@ class ChatPolicy(BaseModel):
     model_config = ConfigDict(frozen=True)
 
     limits: TurnLimits
+    sources: ContextSources | None = None
+    """보조 블록의 예산입니다. profile 이 `context` 로 고르면 있어야 합니다."""
     providers: Mapping[str, ProviderSpec] = Field(min_length=1)
     profiles: Mapping[str, ProfileSpec] = Field(min_length=1)
     """활성 범위마다의 profile 입니다. **순서가 판정 순서입니다** — 처음 맞는 것을 고릅니다."""
@@ -390,6 +432,7 @@ class ChatPolicy(BaseModel):
             spec=spec,
             providers=self.providers,
             limits=self.limits,
+            sources=self.sources,
             explorers=self.explorers,
             delegation=self.delegation,
             repair=self.repair,
@@ -407,6 +450,8 @@ class ChatPolicy(BaseModel):
     @model_validator(mode="after")
     def _every_conversation_lands_somewhere(self) -> Self:
         _reject_unreachable_profiles(self.profiles)
+        if self.sources is None and any(spec.context for spec in self.profiles.values()):
+            raise ValueError("profile 이 보조 블록을 고르는데 sources 예산이 없습니다")
         return self
 
 

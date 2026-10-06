@@ -125,13 +125,21 @@ progress:
 # gpt-6-luna/medium: 6-luna low 는 5.6 low 보다 거짓 부재(정답이 있는데 「없다」)가 많았고(17 턴 중 3 대 14),
 # medium 은 5.6 low 와 같은 수준에 비용은 절반 안팎이라 medium 입니다(2026-10-01 합본 201 두 회차).
 # 되돌리는 신호는 첫 글자 지연(TTFT) p95 가 5초를 넘거나 거짓 부재가 늘 때이고, 지연이면 low 로 내립니다.
+# 질문 바로 앞에 더 싣는 보조 블록의 예산입니다. profile 이 context 로 이름을 고릅니다. 턴마다 바뀌는 블록이라
+# 늘리면 매 턴 캐시 밖 토큰이 늘고 첫 글자가 늦어집니다. 값은 APP-928 측정에서 첫 글자 지연과 함께 봅니다.
+sources:
+  recent_transcript: { lines: 8, line_chars: 120 }  # 「방금」을 도구 없이 답할 만큼. 줄 길이는 전사 검색 후보 줄과 같다
+  review_digest: { overview_chars: 300 }            # 지도의 요약 첫머리(200자)보다 조금 길게. 전문은 탐색이 읽는다
+
 profiles:
   meeting:
     when: { meeting: true }
+    context: [recent_transcript]
     guide: chat/guide/meeting
     orchestrator: { model: openai/gpt-6-luna, effort: medium, prompt: chat/base }
   review:
     when: { reviewable: true }
+    context: [review_digest]
     guide: chat/guide/review
     orchestrator: { model: openai/gpt-6-luna, effort: medium, prompt: chat/base }
   note:
