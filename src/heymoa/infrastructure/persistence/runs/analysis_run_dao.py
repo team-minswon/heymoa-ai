@@ -66,7 +66,7 @@ class AnalysisRunDao[RunT](BaseDao):
     def renew_claim(self, run_id: Tsid, owner: Tsid, seconds: float) -> None:
         """소유자가 DB 시계의 지금부터 `seconds` 만큼 담당 기한을 늘립니다. 행 본문을 읽지 않는 한 문장입니다.
 
-        도메인 `renew_claim` 과 같은 규칙입니다. 실행 중이고 자기 소유면 늘리고, 자기가 종결했으면 그대로 두고,
+        도메인 `renew_claim` 과 같은 규칙을 SQL 로 옮긴 것이고, 회의·프로젝트 실행이 함께 씁니다(테스트 대역은 도메인을 부릅니다). 실행 중이고 자기 소유면 늘리고, 자기가 종결했으면 그대로 두고,
         다른 소유자가 넘겨받았으면 `missing` 을 올립니다. 주기마다 도는 쓰기라 입력 본문·결과를 싣지 않습니다.
         """
         table: Any = self.record_type
