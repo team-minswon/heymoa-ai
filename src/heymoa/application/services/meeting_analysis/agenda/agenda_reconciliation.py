@@ -70,7 +70,12 @@ def apply_reconciliation(
             dropped += 1
             continue
         removed[change.earlier] = note
-    revised = tuple(_revise(index, piece, where, removed) for index, piece in enumerate(pieces))
+    numbered: list[list[tuple[int, SummarySentenceDto]]] = [[] for _ in pieces]
+    for n, (owner, sentence) in enumerate(where, start=1):
+        numbered[owner].append((n, sentence))
+    revised = tuple(
+        _revise(piece, mine, removed) for piece, mine in zip(pieces, numbered, strict=True)
+    )
     return Reconciliation(revised, len(removed), dropped)
 
 
@@ -95,12 +100,11 @@ def _note(
 
 
 def _revise(
-    index: int,
     piece: AgendaReading,
-    where: list[tuple[int, SummarySentenceDto]],
+    mine: list[tuple[int, SummarySentenceDto]],
     removed: dict[int, SummarySentenceDto],
 ) -> AgendaReading:
-    mine = [(n, s) for n, (owner, s) in enumerate(where, start=1) if owner == index]
+    """`mine` 은 이 조각 결론의 이어 붙인 번호와 문장입니다."""
     if not any(n in removed for n, _ in mine):
         return piece
     notes = tuple(note for n, _ in mine if (note := removed.get(n)) is not None)

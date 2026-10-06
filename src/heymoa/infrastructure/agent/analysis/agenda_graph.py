@@ -225,7 +225,7 @@ def _segment_node(
 
             kept, failure = await _attempt(segment, seconds)
         drafts, dropped = kept or (None, 0)
-        agendas = build_agendas(inputs, drafts, policy)
+        agendas = build_agendas(ordered, drafts, policy)
         return {"agendas": agendas, "segmentation": failure, "segmentation_dropped": dropped}
 
     return node
@@ -250,12 +250,14 @@ def _read_node(generator: AgendaSummaryGenerator, seconds: float) -> Any:
         unit = agendas.units[task["unit"]]
 
         async def read() -> AgendaReading:
-            draft = await generator.read_agenda(build_reading_input(inputs, unit), task["run_id"])
+            draft = await generator.read_agenda(
+                build_reading_input(inputs, agendas, unit), task["run_id"]
+            )
             return to_reading(draft, unit)
 
         reading, failure = await _attempt(read, seconds)
         if reading is None:
-            reading = build_fallback_reading(inputs, unit)
+            reading = build_fallback_reading(agendas, unit)
         return {"readings": [(task["unit"], reading, failure)]}
 
     return node

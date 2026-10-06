@@ -9,6 +9,7 @@
 실제 할 일이 빠졌습니다.
 """
 
+from bisect import bisect_right
 from collections.abc import Mapping
 
 from heymoa.application.dto.meeting_analysis.input import (
@@ -46,7 +47,8 @@ def _select_lead_candidates(
     items = _list_lead_items(inputs, agendas)
     if len({u.speaker_id for u in inputs.utterances if u.speaker_id is not None}) < 2:
         return items
-    replied = {p.reference for p in items if _has_reply(inputs.utterances, p)}
+    transcript = _Transcript(inputs.utterances)
+    replied = {p.reference for p in items if transcript.has_reply(p)}
     last_action = {
         agenda_of[p.reference]: order[p.reference]
         for p in items
@@ -91,16 +93,23 @@ def _is_followed(
     )
 
 
-def _has_reply(utterances: tuple[MeetingUtteranceDto, ...], proposal: MeetingProposalDto) -> bool:
-    cited_ids = {c.segment_id for c in proposal.citations}
-    cited = [u for u in utterances if u.id in cited_ids]
-    if not cited:
-        return True
-    speakers = {u.speaker_id for u in cited}
-    if None in speakers or len(speakers) > 1:
-        return True
-    last = max(u.sequence for u in cited)
-    after = min(
-        (u for u in utterances if u.sequence > last), key=lambda u: u.sequence, default=None
-    )
-    return after is not None and (after.speaker_id is None or after.speaker_id not in speakers)
+class _Transcript:
+    """발화를 id 와 발화 순으로 한 번 정리해 둡니다. 명제마다 전사를 다시 훑지 않습니다."""
+
+    def __init__(self, utterances: tuple[MeetingUtteranceDto, ...]) -> None:
+        self._by_id = {u.id: u for u in utterances}
+        self._ordered = sorted(utterances, key=lambda u: u.sequence)
+        self._sequences = [u.sequence for u in self._ordered]
+
+    def has_reply(self, proposal: MeetingProposalDto) -> bool:
+        cited = [u for c in proposal.citations if (u := self._by_id.get(c.segment_id))]
+        if not cited:
+            return True
+        speakers = {u.speaker_id for u in cited}
+        if None in speakers or len(speakers) > 1:
+            return True
+        position = bisect_right(self._sequences, max(u.sequence for u in cited))
+        if position == len(self._ordered):
+            return False
+        after = self._ordered[position]
+        return after.speaker_id is None or after.speaker_id not in speakers

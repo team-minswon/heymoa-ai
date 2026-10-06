@@ -5,6 +5,7 @@
 관계와 안건 소속(BELONGS_TO)은 경계에 쓰지 않습니다. 같은 입력이면 같은 출력입니다.
 """
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 
 from heymoa.application.dto.meeting_analysis.agenda import AgendaDraftDto
@@ -48,6 +49,8 @@ class AgendaUnit:
 class Agendas:
     segments: tuple[AgendaSegment, ...]
     units: tuple[AgendaUnit, ...]
+    proposals: Mapping[ProposalReferenceDto, MeetingProposalDto]
+    """안건에 놓인 명제입니다. 해석 입력과 대체 결과가 참조로 본문을 찾습니다."""
 
 
 def order_proposals(inputs: MeetingInputDto) -> tuple[MeetingProposalDto, ...]:
@@ -62,19 +65,19 @@ def order_proposals(inputs: MeetingInputDto) -> tuple[MeetingProposalDto, ...]:
 
 
 def build_agendas(
-    inputs: MeetingInputDto,
+    ordered: tuple[MeetingProposalDto, ...],
     drafts: tuple[AgendaDraftDto, ...] | None,
     policy: AgendaSummaryPolicy,
 ) -> Agendas:
     """경계로 안건을 만들고 안건마다 처리 단위로 나눕니다.
 
     Args:
+        ordered: `order_proposals` 가 늘어놓은 명제입니다. 경계 번호가 이 순서를 가리킵니다.
         drafts: 모델이 준 경계입니다. None 이면 모델 경계가 실패한 것이라 상한마다 개수로 자릅니다.
 
     Raises:
         ValueError: 경계가 비었거나 명제 범위 밖을 가리킬 때.
     """
-    ordered = order_proposals(inputs)
     count = len(ordered)
     cap = policy.max_unit_proposals
     segments = _model_segments(drafts, count) if drafts is not None else _count_segments(count, cap)
@@ -88,7 +91,7 @@ def build_agendas(
         agenda = next((p.reference for p in proposals if p.kind is ProposalKind.AGENDA), None)
         built.append(AgendaSegment(title, agenda, refs))
         units.extend(AgendaUnit(ordinal, piece) for piece in _split_evenly(refs, cap))
-    return Agendas(tuple(built), tuple(units))
+    return Agendas(tuple(built), tuple(units), {p.reference: p for p in ordered})
 
 
 def _model_segments(drafts: tuple[AgendaDraftDto, ...], count: int) -> list[_Boundary]:

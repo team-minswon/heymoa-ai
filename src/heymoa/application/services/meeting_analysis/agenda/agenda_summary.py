@@ -45,13 +45,13 @@ def build_summary(
     """
     if not agendas.segments:
         return SummaryResultDto(None, (), ())
-    kept = _drop_answered_open(inputs, readings)
-    decisions = _decisions(agendas, kept, synthesis, policy)
+    pieces = _by_agenda(agendas, _drop_answered_open(inputs, readings))
+    decisions = _decisions(pieces, synthesis, policy)
     sections = tuple(
-        _section(inputs, agendas, ordinal, kept, decisions)
-        for ordinal in range(1, len(agendas.segments) + 1)
+        _section(agendas, ordinal, agenda_pieces, decisions)
+        for ordinal, agenda_pieces in enumerate(pieces, 1)
     )
-    return SummaryResultDto(_headline(inputs, sections, synthesis), decisions, sections)
+    return SummaryResultDto(_headline(agendas, sections, synthesis), decisions, sections)
 
 
 def _drop_answered_open(
@@ -72,9 +72,18 @@ def _drop_answered_open(
     )
 
 
+def _by_agenda(
+    agendas: Agendas, readings: tuple[AgendaReading, ...]
+) -> tuple[tuple[AgendaReading, ...], ...]:
+    """처리 단위 순서의 해석을 안건마다 묶습니다. 안건 순서입니다."""
+    grouped: list[list[AgendaReading]] = [[] for _ in agendas.segments]
+    for unit, reading in zip(agendas.units, readings, strict=True):
+        grouped[unit.agenda - 1].append(reading)
+    return tuple(tuple(pieces) for pieces in grouped)
+
+
 def _decisions(
-    agendas: Agendas,
-    readings: tuple[AgendaReading, ...],
+    pieces: tuple[tuple[AgendaReading, ...], ...],
     synthesis: LeadSynthesis | None,
     policy: AgendaSummaryPolicy,
 ) -> tuple[SummarySentenceDto, ...]:
@@ -84,17 +93,16 @@ def _decisions(
         return synthesis.decisions[:cap]
     firsts = (
         conclusions[0]
-        for ordinal in range(1, len(agendas.segments) + 1)
-        if (conclusions := [s for r in _pieces(agendas, readings, ordinal) for s in r.conclusions])
+        for agenda_pieces in pieces
+        if (conclusions := [s for r in agenda_pieces for s in r.conclusions])
     )
     return tuple(firsts)[:cap]
 
 
 def _section(
-    inputs: MeetingInputDto,
     agendas: Agendas,
     ordinal: int,
-    readings: tuple[AgendaReading, ...],
+    pieces: tuple[AgendaReading, ...],
     decisions: tuple[SummarySentenceDto, ...],
 ) -> AgendaSectionDto:
     """안건의 조각 해석을 요약 안건 하나로 합칩니다.
@@ -103,7 +111,6 @@ def _section(
     찍히지 않게 하려는 것이고, 빼면 안건에 문장이 하나도 남지 않으면 그대로 둡니다.
     """
     segment = agendas.segments[ordinal - 1]
-    pieces = _pieces(agendas, readings, ordinal)
     description = tuple(s for r in pieces for s in r.description)
     conclusions = tuple(s for r in pieces for s in r.conclusions)
     open_items = tuple(s for r in pieces for s in r.open_items)
@@ -113,7 +120,7 @@ def _section(
         conclusions = fresh
     return AgendaSectionDto(
         ordinal,
-        _title(inputs, agendas, ordinal, pieces[0]),
+        _title(agendas, ordinal, pieces[0]),
         segment.agenda,
         segment.proposals,
         description,
@@ -122,33 +129,27 @@ def _section(
     )
 
 
-def _pieces(
-    agendas: Agendas, readings: tuple[AgendaReading, ...], ordinal: int
-) -> list[AgendaReading]:
-    return [r for u, r in zip(agendas.units, readings, strict=True) if u.agenda == ordinal]
-
-
-def _title(inputs: MeetingInputDto, agendas: Agendas, ordinal: int, first: AgendaReading) -> str:
+def _title(agendas: Agendas, ordinal: int, first: AgendaReading) -> str:
     """안건 제목 → 첫 처리 단위의 해석 제목 → 안건 첫 명제 본문 앞부분 순으로 씁니다."""
     segment = agendas.segments[ordinal - 1]
     for title in (segment.title, first.title):
         if title is not None and (shown := display_text(title)):
             return shown
-    content = next(p.content for p in inputs.current_items if p.reference == segment.proposals[0])
+    content = agendas.proposals[segment.proposals[0]].content
     return content[:_FALLBACK_TOPIC_CHARACTERS].strip()
 
 
 def _headline(
-    inputs: MeetingInputDto,
+    agendas: Agendas,
     sections: tuple[AgendaSectionDto, ...],
     synthesis: LeadSynthesis | None,
 ) -> str:
     """종합의 한 줄 요약을 씁니다. 없으면 결정·할 일 명제가 가장 많은 안건의 제목입니다."""
     if synthesis is not None and synthesis.headline:
         return synthesis.headline
-    concluding = {p.reference for p in inputs.current_items if p.kind in CONCLUSION_KINDS}
 
     def weight(section: AgendaSectionDto) -> tuple[int, int]:
-        return sum(ref in concluding for ref in section.members), -section.ordinal
+        kinds = (agendas.proposals[ref].kind for ref in section.members)
+        return sum(kind in CONCLUSION_KINDS for kind in kinds), -section.ordinal
 
     return max(sections, key=weight).title

@@ -23,7 +23,7 @@ from heymoa.application.dto.meeting_analysis.input import (
 )
 from heymoa.application.dto.meeting_analysis.summary import SummarySentenceDto
 from heymoa.application.policies.meeting_analysis import MeetingInputTooLargeError
-from heymoa.application.services.meeting_analysis.agenda.agendas import AgendaUnit
+from heymoa.application.services.meeting_analysis.agenda.agendas import Agendas, AgendaUnit
 
 __all__ = [
     "AgendaReading",
@@ -83,10 +83,11 @@ def validate_agenda_starts(
     return inside
 
 
-def build_reading_input(inputs: MeetingInputDto, unit: AgendaUnit) -> AgendaReadingInputDto:
+def build_reading_input(
+    inputs: MeetingInputDto, agendas: Agendas, unit: AgendaUnit
+) -> AgendaReadingInputDto:
     """처리 단위 하나의 해석 입력입니다."""
-    proposals = _proposals(inputs)
-    return AgendaReadingInputDto(inputs, tuple(proposals[r] for r in unit.proposals))
+    return AgendaReadingInputDto(inputs, tuple(agendas.proposals[r] for r in unit.proposals))
 
 
 def to_reading(draft: AgendaReadingDraftDto, unit: AgendaUnit) -> AgendaReading:
@@ -104,10 +105,9 @@ def to_reading(draft: AgendaReadingDraftDto, unit: AgendaUnit) -> AgendaReading:
     return reading
 
 
-def build_fallback_reading(inputs: MeetingInputDto, unit: AgendaUnit) -> AgendaReading:
+def build_fallback_reading(agendas: Agendas, unit: AgendaUnit) -> AgendaReading:
     """명제를 발화 순으로 늘어놓습니다."""
-    proposals = _proposals(inputs)
-    listed = tuple(SummarySentenceDto(proposals[r].content, (r,)) for r in unit.proposals)
+    listed = tuple(SummarySentenceDto(agendas.proposals[r].content, (r,)) for r in unit.proposals)
     return AgendaReading(None, listed, (), (), 0)
 
 
@@ -133,10 +133,6 @@ def to_unit_failure(error: Exception) -> UnitFailure:
     if isinstance(error, ValueError):
         return UnitFailure.INVALID_OUTPUT
     return UnitFailure.FAILED
-
-
-def _proposals(inputs: MeetingInputDto) -> dict[ProposalReferenceDto, MeetingProposalDto]:
-    return {p.reference: p for p in inputs.current_items}
 
 
 def _resolve(
