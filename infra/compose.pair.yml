@@ -79,6 +79,8 @@ services:
       # 기본값 localhost 는 컨테이너 안에서 서로를 못 찾습니다
       ANALYSIS_AI_BASE_URL: http://ai:8000
       ANALYSIS_AI_CALLBACK_BASE_URL: http://server:8080
+      # 판 2 두 단계 요청입니다(APP-921). 요청 A(요약·프로젝트 대비)는 회의 종료 즉시, 요청 B(담당·기한)는 화자 분리 뒤입니다
+      ANALYSIS_TWO_PHASE: "true"
     ports:
       - "18080:8080"
     depends_on:
