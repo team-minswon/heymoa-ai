@@ -21,8 +21,18 @@ from typing import Any
 
 from benchmarks.meeting_links.data import EXPERIMENT_HOME
 
-_QUEUE = EXPERIMENT_HOME / "queue.json"
-_LOCK = EXPERIMENT_HOME / "lock.json"
+_LANES = ("links", "summary", "data")
+"""동시에 도는 줄입니다. 줄마다 큐·잠금이 따로라 Codex 작업이 줄 수만큼 함께 돕니다."""
+
+
+def _queue(lane: str) -> Path:
+    return EXPERIMENT_HOME / f"queue-{lane}.json"
+
+
+def _lock(lane: str) -> Path:
+    return EXPERIMENT_HOME / f"lock-{lane}.json"
+
+
 _RUNS = EXPERIMENT_HOME / "runs"
 _LOGS = EXPERIMENT_HOME / "logs"
 _MODULES = {
@@ -41,9 +51,10 @@ def main() -> int:
     parser = argparse.ArgumentParser()
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("status")
-    sub.add_parser("next")
-    sub.add_parser("drain")
+    for name in ("next", "drain"):
+        sub.add_parser(name).add_argument("--lane", choices=_LANES, default="links")
     enqueue = sub.add_parser("enqueue")
+    enqueue.add_argument("--lane", choices=_LANES, default="links")
     enqueue.add_argument("job", nargs=argparse.REMAINDER)
     compare = sub.add_parser("compare")
     compare.add_argument("best")
@@ -64,29 +75,29 @@ def _enqueue(args: argparse.Namespace) -> int:
     if not job or job[0] not in _MODULES:
         print(f"작업은 {sorted(_MODULES)} 중 하나로 시작합니다", file=sys.stderr)
         return 2
-    queue = _read(_QUEUE, [])
+    queue = _read(_queue(args.lane), [])
     queue.append(job)
-    _write(_QUEUE, queue)
+    _write(_queue(args.lane), queue)
     print(f"큐 {len(queue)}개: {' '.join(job)}")
     return 0
 
 
-def _next(_: argparse.Namespace) -> int:
+def _next(args: argparse.Namespace) -> int:
     """잠금을 잡고 큐 맨 앞 작업을 끝까지 돌립니다. 이미 돌고 있으면 아무것도 안 합니다."""
-    holder = _read(_LOCK, None)
+    holder = _read(_lock(args.lane), None)
     if holder and _alive(holder["pid"]):
         print(f"돌고 있음: {' '.join(holder['job'])} (시작 {holder['started']})")
         return 0
-    queue = _read(_QUEUE, [])
+    queue = _read(_queue(args.lane), [])
     if not queue:
         print("큐가 비었습니다")
         return 0
     job = queue.pop(0)
-    _write(_QUEUE, queue)
+    _write(_queue(args.lane), queue)
     _LOGS.mkdir(parents=True, exist_ok=True)
     log = _LOGS / f"{time.strftime('%Y%m%d-%H%M%S')}-{job[0]}.log"
     _write(
-        _LOCK,
+        _lock(args.lane),
         {"pid": os.getpid(), "job": job, "started": time.strftime("%H:%M:%S"), "log": str(log)},
     )
     try:
@@ -97,7 +108,7 @@ def _next(_: argparse.Namespace) -> int:
                 stderr=subprocess.STDOUT,
             )
     finally:
-        _LOCK.unlink(missing_ok=True)
+        _lock(args.lane).unlink(missing_ok=True)
     history = _read(EXPERIMENT_HOME / "history.json", [])
     history.append(
         {"job": job, "exit": code, "log": str(log), "ended": time.strftime("%Y-%m-%d %H:%M")}
@@ -109,8 +120,8 @@ def _next(_: argparse.Namespace) -> int:
 
 def _drain(args: argparse.Namespace) -> int:
     """큐가 빌 때까지 하나씩 돌립니다. 실패한 작업은 기록하고 다음으로 넘어갑니다. 도는 중에 넣은 작업도 이어 돕니다."""
-    while _read(_QUEUE, []):
-        holder = _read(_LOCK, None)
+    while _read(_queue(args.lane), []):
+        holder = _read(_lock(args.lane), None)
         if holder and _alive(holder["pid"]):
             time.sleep(60)
             continue
@@ -120,18 +131,18 @@ def _drain(args: argparse.Namespace) -> int:
 
 
 def _status(_: argparse.Namespace) -> int:
-    holder = _read(_LOCK, None)
-    if holder and _alive(holder["pid"]):
-        tail = (
-            Path(holder["log"]).read_text(errors="ignore").strip().splitlines()[-1:]
-            if Path(holder["log"]).exists()
-            else []
-        )
-        print(f"돌고 있음: {' '.join(holder['job'])} (시작 {holder['started']}) {tail}")
-    else:
-        print("돌고 있는 작업 없음")
-    for job in _read(_QUEUE, []):
-        print(f"  대기: {' '.join(job)}")
+    for lane in _LANES:
+        holder = _read(_lock(lane), None)
+        if holder and _alive(holder["pid"]):
+            log = Path(holder["log"])
+            tail = log.read_text(errors="ignore").strip().splitlines()[-1:] if log.exists() else []
+            print(
+                f"[{lane}] 돌고 있음: {' '.join(holder['job'])} (시작 {holder['started']}) {tail}"
+            )
+        else:
+            print(f"[{lane}] 돌고 있는 작업 없음")
+        for job in _read(_queue(lane), []):
+            print(f"  [{lane}] 대기: {' '.join(job)}")
     print(
         "\n| 회차 | 원천 | 강한 관계 오류율 | 결정 충돌 | 할 일 운명 | 잡음 | 쓸모 있는 연결 | 주입 재현율 | 무관 오검출 | 안건 오류율 | 최대 호출 |"
     )
