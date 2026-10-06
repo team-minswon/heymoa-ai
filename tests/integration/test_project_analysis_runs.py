@@ -217,3 +217,17 @@ async def test_과거_결과의_열린_어휘는_현재_enum으로_재검증하�
     restored = await runs.find_by_id(job.run_id)
     assert restored is not None and restored.result is not None
     assert restored.result.body == body.encode()
+
+
+async def test_소유자의_갱신은_담당_기한을_늘리고_넘겨받힌_뒤의_갱신은_충돌입니다(
+    database: TransactionRunner, factory: Any, job: ProjectAnalysisJobDto
+) -> None:
+    runs = ProjectAnalysisRunDao(database)
+    await runs.get_or_create(job)
+    claimed = await runs.update(job.run_id, claim(OWNER, 1.0))
+    await runs.renew_claim(job.run_id, OWNER, LEASE)
+    renewed = await runs.find_by_id(job.run_id)
+    with pytest.raises(ProjectRunConflictError):
+        await runs.renew_claim(job.run_id, Tsid(999), LEASE)
+    assert renewed is not None and renewed.claimed_until is not None
+    assert claimed.claimed_until is not None and renewed.claimed_until > claimed.claimed_until

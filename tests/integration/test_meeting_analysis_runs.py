@@ -27,14 +27,10 @@ from heymoa.application.dto.project_knowledge import KnowledgeReaderDto
 from heymoa.application.identifiers.tsid import Tsid, new_tsid
 from heymoa.application.interfaces.deleted_notes import NoteDeletionDto
 from heymoa.application.policies.callback import CallbackTarget
-from heymoa.application.services.meeting_analysis.references import resolve_citations, resolve_label
-from heymoa.application.services.meeting_analysis.relations.refinement import build_relation
-from heymoa.domain.value_objects.meeting_relation import MeetingRelationKind, RelationJudgment
 from heymoa.infrastructure.persistence.database.transaction_runner import TransactionRunner
 from heymoa.infrastructure.persistence.deleted_note_dao import DeletedNoteDao
 from heymoa.infrastructure.persistence.runs.meeting_analysis_run_dao import MeetingAnalysisRunDao
 from heymoa.infrastructure.persistence.runs.records import MeetingRunRecord
-from heymoa.infrastructure.policies.loading import load_policies
 from tests.doubles.database import database_for
 from tests.doubles.run_claims import claim, interrupt
 from tests.unit.application.meeting_analysis import conftest as base
@@ -120,7 +116,7 @@ async def test_부분_보관_뒤_재진입은_성공을_보존하고_늦은_쓰�
         job.run_id,
         OWNER,
         AnalysisRegion.RELATIONS,
-        RegionSuccessDto(Tsid(902), RelationResultDto((), ())),
+        RegionSuccessDto(Tsid(902), RelationResultDto()),
     )
     restarted = MeetingAnalysisRunDao(database)
     terminal = await restarted.update(job.run_id, interrupt(OWNER))
@@ -149,7 +145,7 @@ async def test_영역_셋의_부분_보관은_관계_성공과_요약_실패를_
         three.run_id,
         OWNER,
         AnalysisRegion.RELATIONS,
-        RegionSuccessDto(Tsid(902), RelationResultDto((), ())),
+        RegionSuccessDto(Tsid(902), RelationResultDto()),
     )
     await runs.update_region(
         three.run_id,
@@ -216,31 +212,6 @@ async def test_없는_보관과_손상된_보관을_구분합니다(
         await runs.find_by_id(job.run_id)
 
 
-async def test_관계를_보관하고_다시_읽어도_만든_당시의_정의_그대로입니다(
-    database: TransactionRunner, factory: Any, job: MeetingAnalysisJobDto
-) -> None:
-    runs = MeetingAnalysisRunDao(database)
-    await runs.get_or_create(job)
-    await runs.update(job.run_id, claim(OWNER, LEASE))
-    relation = build_relation(
-        load_policies().relations,
-        resolve_label(job.inputs, "T1"),
-        resolve_label(job.inputs, "D1"),
-        MeetingRelationKind.IMPLEMENTS,
-        RelationJudgment.PROPOSED,
-        "결정의 실행입니다.",
-        resolve_citations(job.inputs, (1,)),
-    )
-    saved = await runs.update_region(
-        job.run_id,
-        OWNER,
-        AnalysisRegion.RELATIONS,
-        RegionSuccessDto(Tsid(902), RelationResultDto((), (replace(relation, label="당시 이름"),))),
-    )
-    reread = await MeetingAnalysisRunDao(database).find_by_id(job.run_id)
-    assert reread == saved
-
-
 async def test_본문_손상을_결과_없음으로_숨기지_않습니다(
     database: TransactionRunner, factory: Any, job: MeetingAnalysisJobDto
 ) -> None:
@@ -251,7 +222,7 @@ async def test_본문_손상을_결과_없음으로_숨기지_않습니다(
         job.run_id,
         OWNER,
         AnalysisRegion.RELATIONS,
-        RegionSuccessDto(Tsid(902), RelationResultDto((), ())),
+        RegionSuccessDto(Tsid(902), RelationResultDto()),
     )
     with factory() as session, session.begin():
         session.execute(
@@ -409,3 +380,37 @@ async def test_요청_목록이_잘린_노트_삭제는_실제_접수가_남긴_
     finally:
         with factory() as session, session.begin():
             session.execute(text("DELETE FROM deleted_notes WHERE note_id = :n"), {"n": str(note)})
+
+
+async def test_소유자의_갱신은_DB_시계로_담당_기한만_늘립니다(
+    database: TransactionRunner, job: MeetingAnalysisJobDto
+) -> None:
+    runs = MeetingAnalysisRunDao(database)
+    await runs.get_or_create(job)
+    claimed = await runs.update(job.run_id, claim(OWNER, 1.0))
+    await runs.renew_claim(job.run_id, OWNER, LEASE)
+    renewed = await runs.find_by_id(job.run_id)
+    assert renewed is not None and renewed == replace(claimed, claimed_until=renewed.claimed_until)
+    assert claimed.claimed_until is not None and renewed.claimed_until is not None
+    assert renewed.claimed_until > claimed.claimed_until
+
+
+async def test_넘겨받힌_실행의_갱신은_충돌입니다(
+    database: TransactionRunner, job: MeetingAnalysisJobDto
+) -> None:
+    runs = MeetingAnalysisRunDao(database)
+    await runs.get_or_create(job)
+    await runs.update(job.run_id, claim(OWNER, LEASE))
+    with pytest.raises(MeetingRunConflictError):
+        await runs.renew_claim(job.run_id, Tsid(999), LEASE)
+
+
+async def test_자기가_종결한_실행의_갱신은_아무것도_바꾸지_않습니다(
+    database: TransactionRunner, job: MeetingAnalysisJobDto
+) -> None:
+    runs = MeetingAnalysisRunDao(database)
+    await runs.get_or_create(job)
+    await runs.update(job.run_id, claim(OWNER, LEASE))
+    stopped = await runs.update(job.run_id, interrupt(OWNER))
+    await runs.renew_claim(job.run_id, OWNER, LEASE)
+    assert await runs.find_by_id(job.run_id) == stopped

@@ -6,30 +6,17 @@ from typing import Any
 import pytest
 from pydantic import BaseModel
 
-from heymoa.infrastructure.agent.analysis.outputs.meeting import ObservationOutput
 from heymoa.infrastructure.agent.analysis.outputs.project_relation import (
     ProjectLinkOutput,
     TaskChangeOutput,
 )
 
 _CASES: dict[str, tuple[type[BaseModel], Callable[[str], dict[str, Any]], Callable[[Any], str]]] = {
-    "평가 관찰": (
-        ObservationOutput,
-        lambda label: {
-            "axis": "DECISION_CLARITY",
-            "observation": "관찰",
-            "suggestion": "제안",
-            "proposals": [label],
-            "citations": [1],
-        },
-        lambda output: output.proposals[0],
-    ),
     "프로젝트 관계": (
         ProjectLinkOutput,
         lambda label: {
             "source": label,
             "target": 1,
-            "kind": "REFINES",
             "judgment": "PROPOSED",
             "reason": "근거",
             "conditions": None,

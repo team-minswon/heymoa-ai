@@ -48,12 +48,25 @@ INFO 한 줄). 시도는 배치 기록까지 마친 뒤 닫는다. 열린 시도
 대기 칸을 얼마나 자주 보나는 대기 칸의 다음 확인 시각이 정합니다. 새 전사를 안 읽는 회의도 잠근
 뒤에는 대기 칸을 봅니다(`NoteIntakeService.take(read_new=False)`).
 
+**할 일 없다고 읽은 회의는 다시 읽지 않습니다**(`IdleNotes`, APP-922). 전사가 아예 없어 쉬는 회의는 목록의
+`maxSequence`·종료 여부가 그대로이고 대기 칸이 다시 들 시각(`next_waiting_at`) 전이면 상태를 읽지 않고 쉬는 보고만
+냅니다. 처음 본 회의, 번호가 오르거나 끝난 회의, 게이트를 기다리는 꼬리, 프로세스가 다시 뜬 뒤는 읽습니다.
+
+**끝이 오지 않은 채 멈춘 회의는 lane 을 내립니다**(`STOPPED_IDLE`, APP-922). server 목록은 진행 중인 회의와,
+우리가 따라가겠다고 알린 회의 중 남아 있는 것을 싣습니다 — 지워진 노트는 빠지고, 그 회의는 `/transcript`
+가 404 를 내 `STOPPED_NOT_FOUND` 가 됩니다. 그래서 "목록에서 빠짐" 은 따로 보지 않고, 목록에 계속 실리면서
+`meetingEnded` 가 오지 않고 전사도 늘지 않는 회의만 봅니다. 마지막으로 처리한 시각(없으면 진행 행을 세운
+`created_at`)부터 `idle_lane_stop_seconds`(24 시간)가 지났고 열린 시도·대기 칸이 없으면 내립니다. 내린 회의는
+밀린 회의와 목록 요청에서 빠지고, 뒤에 목록이 새 전사나 끝과 함께 실으면 `update_lane_active` 로 되살려 새
+회의처럼 이어 봅니다.
+
 ## 자리
 
 ```
 LiveDispatchWorker.tick()                       poll_interval_seconds 마다
 └ LiveDispatchService.tick() → DispatchTickReport
-  ├ NoteIntakeService.take                              application/services/live_dispatch/note_intake_service.py
+  ├ discover_notes · IdleNotes                          application/services/live_dispatch/intake/
+  ├ NoteIntakeService.take                              application/services/live_dispatch/intake/note_intake_service.py
   │   ├ 대기 칸: 확인 시각이 지난 구간 하나를 /transcript 로 다시 읽어 안 덮인 줄만 재처리 배치로.
   │   │         다 덮인 구간은 닫고, 드는 구간은 확인 시각을 미룸(한 트랜잭션)
   │   └ 없으면 워터마크 다음을 /transcript 로
@@ -172,9 +185,21 @@ flowchart LR
 
 - 시작은 두 자리다. 적용 직후 cycle 의 신호(`LiveRelationService.start_relations`)와, 판정 안 받은 열린
   명제가 색인(`candidate_index`)에 남은 회의를 집는 폴링(`find_unjudged_notes`). 신호를 놓치거나 프로세스가
-  죽어도 폴링이 잇는다. **진행 중인 회의만 돈다** — 분류 lane 이 종료 경계(`boundary_sequence`)를 적은 회의는
-  폴링이 집지 않고, 스냅숏이 끝난 회의(`meeting_ended`)면 신호도 판정하지 않는다. 끝난 회의의 관계는 회의 뒤
-  분석의 RELATIONS 가 맡는다(APP-815). 관계가 꺼져 있던 동안 끝난 회의를 소급 판정하지 않으려는 것이다.
+  죽어도 폴링이 잇는다. **끝난 회의도 남은 도착분을 끝까지 판정한다**(APP-922).
+- 폴링은 판정 대기로 표시된 회의만 본다. 색인에 열린 명제를 넣는 트랜잭션이 진행 행의 `relation_mark` 를
+  올리고(`relation_marked_at` 도 그 시각으로), 폴링은 `relation_mark > relation_drained_mark` 인 ACTIVE 회의를
+  오래 기다린 것부터 부분 색인(`ix_live_context_progress_relation_pending`)으로 집는다. 남은 것이 없으면
+  읽은 번호까지 지웠다고 적는다 — 그사이 다시 표시됐으면 번호가 달라 지우지 않는다. 0028 은 진행 중인 회의만
+  표시해 배포 때 지난 회의를 소급 판정하지 않는다.
+- 흐름이 실패하면 그 회의는 `relation_backoff_seconds` 부터 두 배씩 `relation_backoff_max_seconds` 까지 물러나고
+  판정 대기 순서를 지금으로 미룬다(`defer_mark`) — 물러나는 회의가 폴링 몫의 앞자리를 차지하지 않는다.
+  물러나는 동안 온 신호의 끝점 변화는 합쳐 두고 폴링도 그 회의를 건너뛴다(`skipped`{reason=backoff}). 일시
+  장애(원장 5xx·시간 초과·연결·401/408/429·읽지 못한 응답, 서버 읽기·DB 연결 장애)는 버리는 까닭이 아니다. 401 은
+  내부 토큰 설정이라 `RelationLedgerAuthError` 로 올려 `ERROR` 로 남긴다.
+  그 밖의 오류(결함 따위)는 `delivery_limit` 번만 다시 돈다. 버리는 것은 원장 거절(400·404 `NOTE_NOT_FOUND`·원장이 받지 않는
+  사건 종류·정책에 없는 관계, `RelationLedgerRejectedError`)과 첫 실패부터 `relation_retry_window_seconds`(6 시간)가
+  지났을 때뿐이고, 그때 남은 도착은 판정받은 것으로 적고 표시를 지운다(`skipped`{reason=exhausted}). 끝난 회의마다 남은 도착 수는
+  `heymoa.live_context.relation_ended_unjudged` 로 그린다.
 - 같은 회의는 이 프로세스에서 하나만 돈다. 도는 동안 온 신호는 대기열 없이 회의별로 합쳐 두고 실행이
   끝나면 한 번 더 돌린다. 같은 명제의 변경은 마지막 것이 이기고, 앞 신호에만 있던 명제는 닫힌 것으로 남겨
   끝점 반응에 판을 댈 수 있게 한다. 도는 동안 온 폴링은 건너뛴다. 합쳐 둔 것은 메모리에만 있어 프로세스가
@@ -182,8 +207,9 @@ flowchart LR
 - 판정은 도착마다 따로 돌고 호출 하나에 `relation_timeout_seconds` 를 건다. 실패·시간 초과는 그 도착의
   관계 없음이고 재시도는 없다. 사유는 `heymoa.live_context.relation_judge_failure`{error_type} 로 센다.
 - 반영은 판정을 도착 순서대로 사건으로 옮겨 한 번에 덧붙이고, 그 뒤에 물은 도착을 `relation_judged` 에 적는다.
-  도착 모으기와 반영에는 단계마다 `relation_ledger_seconds` 를 건다. 이력을 못 쓰면 흐름이 실패하고 적지 않아
-  다음 흐름이 다시 묻는다.
+  도착 모으기와 반영에는 단계마다 `relation_ledger_seconds` 를 건다. 이력을 못 읽으면 그 바퀴를 판정하지 않고,
+  못 쓰면 흐름이 실패하고 적지 않아 다음 흐름이 원장을 다시 읽어 묻는다. 원장이 사건 하나를 거절하면 그
+  사건만 빠지고 사유를 `heymoa.live_context.relation_ledger_rejection`{reason} 로 센다.
 - 색인은 열렸다는데 다시 읽은 스냅숏에 없는 명제는 그사이 닫힌 것이라 판정받은 것으로 적는다. 안 적으면
   폴링이 그 회의를 매번 집는다.
 
@@ -192,9 +218,8 @@ flowchart LR
 잡고 끝나면 놓는다. 남이 쥐고 있으면 건너뛰고 `heymoa.live_context.relation_flow.skipped`{reason=leased} 로 센다.
 막힌 신호의 끝점 변화는 회의별로 합쳐 두었다가 다음 tick 에 다시 임대를 잡는다 — 폴링은 판정 안 받은 명제만
 집어 끝점 변화를 다시 찾지 못한다. 합쳐 둔 것과 같이 메모리에만 있어 프로세스가 죽으면 잃는다
-(끝난 회의는 `ended`, 이 프로세스에서 도는 중이면 `running`). 판정 동안 연결을 쥐지 않으려고 세션 advisory
-lock 대신 행 임대를 쓴다(APP-766). 임대가 지나 겹쳐도 이력 덧붙이기의 길이 검사가 겹친 쓰기를 막고, 충돌하면
-이력을 다시 읽어 판정은 그대로 한 번 더 덧붙인다. 두 번째도 충돌하면 흐름이 실패하고 다음 흐름이 다시 묻는다.
+(이 프로세스에서 도는 중이면 `running`). 판정 동안 연결을 쥐지 않으려고 세션 advisory
+lock 대신 행 임대를 쓴다(APP-766). 원장은 길이 검사를 하지 않으므로 한 회의를 쓰는 쪽은 이 임대 하나다.
 
 ## 상태
 
@@ -206,17 +231,20 @@ AI 에 남는 실시간 상태는 노트당 `live_context_progress` 셋(워터�
 끝난 명제까지 `live_context_progress.relation_judged` 에 적어 다시 묻지 않는다. 직전 배치의 경계로
 가르지 않아 재처리로 늦게 선 명제도 빠지지 않는다. 관계 흐름이 도착을 모을 때 읽는다.
 
-관계 이력은 heymoa-ai DB 의 작업 원장 `relation_events`(회의·순번이 키)에 쓰고, 최종 관계는 회의 뒤 분석의
-RELATIONS 본문으로 서버에 간다([ADR](../decisions/2026-10-01-relation-ledger-in-ai-db.md)). 덧붙이기는 회의별
-트랜잭션 잠금 안에서 길이를 세어 읽은 길이와 다르면 충돌로 거절한다. 원장은 `RELATION_LEDGER`(env)로
-서버 관계 사건 API(`HttpRelationLedger`)로 바꿔 끼울 수 있다. 그쪽은 이어 받는 자리가 없어 회의별 이력을
-기억하고(최근 256 회의), 덧붙이기를 시작하면 기억을 버려 충돌·결과 불명 뒤에는 전체를 다시 받는다.
+관계 이력은 서버 관계 원장(`POST`·`GET /internal/v1/notes/{noteId}/relation-events`, `HttpRelationLedger`)에
+쓴다(APP-922). 판정 바퀴 하나가 요청 하나이고 바퀴 식별자(`cycleKey`)가 멱등 키다. 실패한 묶음은 그대로 다시
+보내지 않는다 — 다음 바퀴가 원장을 다시 읽고 이미 들어간 도착을 건너뛴다. 어댑터는 회의별 이력을
+기억하고(최근 256 회의) 다음에는 마지막 순번 뒤(`since`)만 이어 받는다. heymoa-ai DB 의 `relation_events` 는
+쓰지 않고 표만 남는다([ADR](../decisions/2026-10-06-relation-ledger-on-server.md)).
 
 도착의 후보는 같은 cycle 의 도착·안건 전부에 검색 몫 `retrieval_candidates` 개를 더한 것이다. 검색 몫은
 분류 선별과 같은 색인(`ShortlistIndex.measure_related`)·같은 RRF 가중치(`live.yml` 의 `retrieval`)로
 도착마다 고르고, 질의는 도착의 본문과 근거 발화다. 색인 호출은 도착 수와 관계없이 관계 흐름 한 번에
 하나이고, 의미 축은 도착이 색인에 가진 임베딩을 써서 임베딩을 새로 사지 않는다. 색인이 실패하면 최근순으로
 덮지 않고 관계 흐름을 실패로 올려, 판정받은 것으로 기록되지 않은 도착을 다음 흐름(폴링)이 다시 묻는다.
+도착과 열린 관계로 이미 이어진 명제는 방향과 관계없이 후보에서 뺀다 — 같은 쌍에 관계는 하나다(APP-922).
+같은 바퀴의 앞 도착이 이미 가리킨 도착의 반대 방향 답은 반영할 때 `ALREADY_LINKED` 로 버린다. 원장에서 읽은
+이력이 생애주기 규칙을 어기면 그 사건만 빼고 접어 `heymoa.live_context.relation_history_dropped` 로 센다.
 
 ```
 STARTED ──apply 결과──▶ PROCESSED
@@ -262,10 +290,11 @@ lane 이 서는 자리: 인증 → `BLOCKED_AUTH`(재기동으로만 해제), �
 | `model_timeout_seconds` · `judge_timeout_seconds` | 호출 마감. 쓰기는 끝까지 간다 | 60 / 10 |
 | `relation_timeout_seconds` · `relation_ledger_seconds` | 관계 판정 호출 하나의 상한 · 도착 모으기와 반영 한 단계의 상한 | 30 / 10 |
 | `relation_max_concurrency` · `relation_poll_seconds` · `relation_notes_per_tick` | 흐름 하나의 동시 판정 · 폴링 주기 · 폴링 한 번이 띄우는 흐름 수 | 4 / 5 / 8 |
+| `idle_lane_stop_seconds` | 끝이 오지 않은 채 전사가 멈춘 회의를 `STOPPED_IDLE` 로 내리기까지 | 86400 |
+| `relation_backoff_seconds` · `relation_backoff_max_seconds` · `relation_retry_window_seconds` | 실패한 회의의 첫 물러남 · 상한 · 일시 장애를 다시 돌리는 창 | 5 / 300 / 21600 |
 | `relation_lease_seconds` | 관계 흐름의 회의 임대. 흐름이 끝나면 놓으므로 태스크가 죽었을 때 그 회의의 관계가 멈추는 시간이다 | 300 |
 | `judge_enabled` | Jev 필터와 Jev 관계 판정. 회의 본문이 판정 제공자로 나간다(2026-09-29 결정). 짝 검사는 가짜 모델에 decisions 가 없어 끈다 | 켬 |
-| `LIVE_RELATIONS_ENABLED`(env) | 관계 흐름. 이력은 `RELATION_LEDGER` 의 원장에 쓰므로 서버 관계 사건 API(APP-737) 배포를 기다리지 않는다. 꺼지면 흐름을 세우지 않는다. 게이트는 바꾸지 않는다. 관계 흐름 실패·명제 수 급변 때만 끈다 | 켬 |
-| `RELATION_LEDGER`(env) | 관계 이력을 쓰는 자리. `database` 는 heymoa-ai DB 작업 원장, `server` 는 서버 관계 사건 API | `database` |
+| `LIVE_RELATIONS_ENABLED`(env) | 관계 흐름. 이력은 서버 관계 원장에 쓴다. 꺼지면 흐름을 세우지 않는다. 게이트는 바꾸지 않는다. 관계 흐름 실패·명제 수 급변 때만 끈다 | 켬 |
 
 처리 지연 목표는 p95 15 초이고 지표이지 마감이 아니다. 15 초를 넘긴 배치는 느린 것이지 잃는 것이 아니며 손실 목표는 0 이다. 배치 대기를 더한 체감 지연(`heymoa.live_context.stage.duration` 의 stage `perceived`)의 목표는 p95 30 초다([ADR](../decisions/2026-09-28-live-stream-consumption.md)).
 

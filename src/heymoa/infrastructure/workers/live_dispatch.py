@@ -33,11 +33,13 @@ class LiveDispatchWorker:
         *,
         interval_seconds: float,
         sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
+        wake_index: Callable[[], None] = lambda: None,
     ) -> None:
         self._service = service
         self._observer = observer
         self._interval = interval_seconds
         self._sleep = sleep
+        self._wake_index = wake_index
         self._resume_pending = True
         # 같은 이유로 이어진 실패는 처음 한 번만 남깁니다. 1초 루프라 접지 않으면 경보가 묻힙니다.
         self._resume_log = RepeatedFailureLog(
@@ -62,6 +64,9 @@ class LiveDispatchWorker:
                     self._observer.report_failure(error)
                 else:
                     self._observer.report_tick(report)
+                    # 끝난 회의의 마지막 명제는 색인 주기를 기다리지 않고 바로 색인합니다
+                    if report.has_closed_meeting():
+                        self._wake_index()
                 await self._sleep(self._interval)
 
     async def _resume_auth_blocked(self) -> bool:

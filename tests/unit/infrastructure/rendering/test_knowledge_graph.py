@@ -63,3 +63,25 @@ def test_관계가_없으면_없다고_답합니다() -> None:
     value = TraversalResultDto(4, TraversalOutcome.NO_RELATIONS, (), (), (), 1, 1, 1, 1)
 
     assert _render(value, (), 0) == "이 항목들에 이어진 관계가 없습니다."
+
+
+def test_이유가_없는_관계는_이유_칸을_싣지_않습니다() -> None:
+    """회의에서 확정된 관계는 이유가 없습니다. 빈 칸을 「이유: None」 으로 보이지 않습니다."""
+    unexplained = replace(relation(10, START, NEAR), reason=None)
+
+    assert "이유" not in _render(result(unexplained), (NEAR,), 1)
+
+
+def test_이웃마다_자기와_잇는_관계만_받은_순서대로_붙습니다() -> None:
+    """관계 10·12 는 가까움에, 11 은 멂에 닿습니다. 관계 순서대로 각 이웃 아래에 서고 번호는 실린 순서입니다."""
+    text = _render(
+        result(relation(10, START, NEAR), relation(11, START, FAR), relation(12, NEAR, START)),
+        (NEAR, FAR),
+    )
+    assert [line.split("]")[0] for line in text.splitlines()[1:]] == [
+        "- [K2",
+        "  - [R1",
+        "  - [R2",
+        "- [K3",
+        "  - [R3",
+    ]

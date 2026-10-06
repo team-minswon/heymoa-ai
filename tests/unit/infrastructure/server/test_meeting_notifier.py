@@ -7,13 +7,9 @@ from typing import Any
 import httpx
 import pytest
 
+from heymoa.application.dto.meeting_analysis.project_relation import FieldChangeDto, TaskChangeDto
 from heymoa.application.dto.meeting_analysis.result import (
     AnalysisRegion,
-    ContextAdditionDto,
-    EvaluationAxis,
-    EvaluationObservationDto,
-    EvaluationResultDto,
-    MeetingRelationDto,
     RegionFailureDto,
     RegionSuccessDto,
     RelationResultDto,
@@ -23,9 +19,9 @@ from heymoa.application.dto.meeting_analysis.run import (
     MeetingAnalysisRunDto,
     MeetingRunStatus,
 )
+from heymoa.application.dto.project_analysis.input import ApprovedReferenceDto
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.policies.callback import CallbackTarget
-from heymoa.domain.value_objects.meeting_relation import MeetingRelationKind, RelationJudgment
 from heymoa.infrastructure.persistence.runs.meeting_archive import archive_region
 from heymoa.infrastructure.server import INTERNAL_TOKEN_HEADER
 from heymoa.infrastructure.server.meeting_notifier import HttpMeetingResultNotifier
@@ -40,50 +36,32 @@ def run() -> MeetingAnalysisRunDto:
     path = Path(__file__).resolve().parents[3] / "fixtures/meeting_analysis/request.json"
     wire = CreateMeetingAnalysisRequest.model_validate_json(path.read_text())
     request = wire.to_request(CallbackTarget(str(wire.callback_url), None))
-    source, target = (item.reference for item in request.inputs.proposals)
-    relation = MeetingRelationDto(
-        source,
-        target,
-        MeetingRelationKind.IMPLEMENTS,
-        RelationJudgment.PROPOSED,
-        "결정을 실행합니다.",
-        (Tsid(31),),
-        "결정 실행",
-        1,
-    )
+    source = request.inputs.proposals[0].reference
     relations = RelationResultDto(
-        (
-            ContextAdditionDto(
-                source, "캐시 도입 배경입니다.", (Tsid(31),), RelationJudgment.PROPOSED
-            ),
-        ),
-        (relation,),
-    )
-    evaluation = EvaluationResultDto(
-        (
-            EvaluationObservationDto(
-                EvaluationAxis.DECISION_CLARITY,
-                "도입은 명확합니다.",
-                "적용 범위를 적어 주세요.",
-                (source,),
+        task_changes=(
+            TaskChangeDto(
+                source,
+                ApprovedReferenceDto(Tsid(50), 1),
+                None,
+                None,
+                FieldChangeDto(None),
+                "기한을 비웁니다",
                 (Tsid(31),),
             ),
-        ),
-        "현재 회의",
-        "명확성",
+        )
     )
     return MeetingAnalysisRunDto(
         Tsid(1),
         Tsid(2),
         "input-version",
-        frozenset({AnalysisRegion.RELATIONS, AnalysisRegion.EVALUATION}),
+        frozenset({AnalysisRegion.RELATIONS, AnalysisRegion.SUMMARY}),
         str(wire.callback_url),
         b"private-input",
         MeetingRunStatus.TERMINAL,
         Tsid(3),
         (
             archive_region(AnalysisRegion.RELATIONS, RegionSuccessDto(Tsid(90), relations)),
-            archive_region(AnalysisRegion.EVALUATION, RegionSuccessDto(Tsid(91), evaluation)),
+            archive_region(AnalysisRegion.SUMMARY, RegionSuccessDto(Tsid(92), summary())),
         ),
         request.inputs.note_id,
         request.inputs.project_id,
@@ -112,19 +90,19 @@ async def test_보관_결과를_camelCase로_정확히_전달합니다(run: Meet
     request = (await _deliver(run))[0]
     body = json.loads(request.content)
     assert request.method == "POST" and str(request.url) == run.callback_url
-    assert body["requestId"] == str(run.request_id) and body["runId"] == str(run.run_id)
-    assert body["status"] == "TERMINAL"
-    assert {"previousRunId", "retainedResults"}.isdisjoint(body)
-    relations, evaluation = body["regions"]
+    assert (body["schemaVersion"], body["runId"], body["inputVersion"], body["status"]) == (
+        2,
+        str(run.run_id),
+        run.input_version,
+        "TERMINAL",
+    )
+    assert {"requestId", "noteId", "projectId", "requestedRegions"}.isdisjoint(body)
+    relations = _region(body, "RELATIONS")
     assert relations["resultVersion"] == str(Tsid(90))
-    assert relations["result"]["relations"][0]["source"] == {
+    assert relations["result"]["taskChanges"][0]["proposal"] == {
         "proposalId": str(Tsid(10)),
         "revision": 1,
     }
-    assert relations["result"]["relations"][0]["target"]["revision"] == 2
-    assert relations["result"]["contexts"][0]["proposal"]["proposalId"] == str(Tsid(10))
-    assert evaluation["result"]["observations"][0]["proposals"][0]["proposalId"] == str(Tsid(10))
-    assert evaluation["result"]["unavailableReason"] is None
     assert (
         "format_version" not in request.content.decode()
         and "private-input" not in request.content.decode()
@@ -154,31 +132,6 @@ async def test_부분_실패는_요청한_영역만_전달합니다(run: Meeting
     ]
 
 
-@pytest.mark.parametrize("legacy", [False, True])
-async def test_미등록_kind와_보관된_표시_이름을_보존합니다(
-    run: MeetingAnalysisRunDto, legacy: bool
-) -> None:
-    original = run.results[0]
-    assert original.body is not None
-    body = json.loads(original.body)
-    relation = body["relations"][0]
-    relation.update(kind="FUTURE_RELATION", label="과거 표시 이름", definition_version=7)
-    if legacy:
-        body.pop("format_version")
-        for key in ("source", "target"):
-            relation[key]["proposalId"] = relation[key].pop("id")
-        relation["definitionVersion"] = relation.pop("definition_version")
-    changed = replace(
-        run, results=(replace(original, body=json.dumps(body).encode()), run.results[1])
-    )
-    sent = json.loads((await _deliver(changed))[0].content)["regions"][0]["result"]["relations"][0]
-    assert (sent["kind"], sent["label"], sent["definitionVersion"]) == (
-        "FUTURE_RELATION",
-        "과거 표시 이름",
-        7,
-    )
-
-
 @pytest.mark.parametrize("status", [200, 202, 301, 307, 401, 403, 500])
 async def test_204가_아니면_재시도와_redirect없이_실패를_전파합니다(
     run: MeetingAnalysisRunDto, status: int
@@ -204,9 +157,7 @@ def _rejecting(status: int, code: str | None) -> httpx.MockTransport:
     return httpx.MockTransport(lambda request: httpx.Response(status, json=body))
 
 
-@pytest.mark.parametrize(
-    ("status", "code"), [(400, "BAD_REQUEST"), (404, "PROJECT_NOT_FOUND"), (409, None)]
-)
+@pytest.mark.parametrize(("status", "code"), [(400, "BAD_REQUEST"), (404, "PROJECT_NOT_FOUND")])
 async def test_다시_보내도_같은_거절은_로그를_남기고_끝냅니다(
     run: MeetingAnalysisRunDto, caplog: pytest.LogCaptureFixture, status: int, code: str | None
 ) -> None:
@@ -254,7 +205,7 @@ async def test_target에_없는_토큰은_client_기본값에서도_상속하지
     assert (await _deliver(run, token=value))[0].headers[INTERNAL_TOKEN_HEADER] == value
 
 
-@pytest.mark.parametrize("change", ["json", "version", "missing", "running", "missing_metadata"])
+@pytest.mark.parametrize("change", ["json", "version", "missing", "running"])
 async def test_종결이나_보관_복원_오류는_HTTP_전에_실패합니다(
     run: MeetingAnalysisRunDto, change: str
 ) -> None:
@@ -266,9 +217,7 @@ async def test_종결이나_보관_복원_오류는_HTTP_전에_실패합니다(
         if change == "version":
             value["format_version"] = 99
         elif change == "missing":
-            del value["contexts"]
-        elif change == "missing_metadata":
-            del value["relations"][0]["label"]
+            del value["task_changes"][0]["proposal"]
         body = b"broken-json" if change == "json" else json.dumps(value).encode()
         run = replace(run, results=(replace(run.results[0], body=body), run.results[1]))
     calls = []
@@ -297,10 +246,10 @@ def test_알_수_없는_보관_버전을_초기_형식으로_읽지_않습니다
         run, results=(replace(original, body=json.dumps(body).encode()), run.results[1])
     )
     with pytest.raises(ValueError, match="보관 형식"):
-        MeetingAnalysisCallback.of(changed)
+        MeetingAnalysisCallback.as_terminal(changed)
 
 
-@pytest.mark.parametrize("field", ["contexts", "relations"])
+@pytest.mark.parametrize("field", ["task_changes", "project_relations"])
 @pytest.mark.parametrize("value", ["broken", None, [None]])
 def test_필드_형식_손상은_일관된_복원_오류입니다(
     run: MeetingAnalysisRunDto, field: str, value: Any
@@ -313,39 +262,28 @@ def test_필드_형식_손상은_일관된_복원_오류입니다(
         run, results=(replace(original, body=json.dumps(body).encode()), run.results[1])
     )
     with pytest.raises(ValueError, match="보관 결과의 필드 형식"):
-        MeetingAnalysisCallback.of(changed)
+        MeetingAnalysisCallback.as_terminal(changed)
 
 
-async def test_관계만_실패해도_평가_성공을_전달합니다(run: MeetingAnalysisRunDto) -> None:
+async def test_관계만_실패해도_요약_성공을_전달합니다(run: MeetingAnalysisRunDto) -> None:
     failure = archive_region(
         AnalysisRegion.RELATIONS, RegionFailureDto("INVALID_OUTPUT", "관계 검증에 실패했습니다.")
     )
     body = json.loads((await _deliver(replace(run, results=(failure, run.results[1]))))[0].content)
     assert [item["status"] for item in body["regions"]] == ["FAILED", "SUCCEEDED"]
-    assert body["requestedRegions"] == [item["region"] for item in body["regions"]]
 
 
-async def test_정상_빈_관계와_평가_불가를_실패와_구별합니다(run: MeetingAnalysisRunDto) -> None:
+async def test_정상_빈_관계를_실패와_구별합니다(run: MeetingAnalysisRunDto) -> None:
     relations = archive_region(
-        AnalysisRegion.RELATIONS, RegionSuccessDto(Tsid(90), RelationResultDto((), ()))
+        AnalysisRegion.RELATIONS, RegionSuccessDto(Tsid(90), RelationResultDto())
     )
-    evaluation = archive_region(
-        AnalysisRegion.EVALUATION,
-        RegionSuccessDto(
-            Tsid(91), EvaluationResultDto((), "현재 회의", "명확성", "평가할 근거가 없습니다.")
-        ),
-    )
-    body = json.loads((await _deliver(replace(run, results=(relations, evaluation))))[0].content)
-    assert [item["status"] for item in body["regions"]] == ["SUCCEEDED", "SUCCEEDED"]
+    only = replace(run, requested=frozenset({AnalysisRegion.RELATIONS}), results=(relations,))
+    body = json.loads((await _deliver(only))[0].content)
+    assert [item["status"] for item in body["regions"]] == ["SUCCEEDED"]
     assert body["regions"][0]["result"] == {
-        "contexts": [],
-        "relations": [],
-        "assignments": [],
         "projectRelations": [],
         "taskChanges": [],
     }
-    assert body["regions"][1]["result"]["observations"] == []
-    assert body["regions"][1]["result"]["unavailableReason"] == "평가할 근거가 없습니다."
 
 
 # f242c591의 writer·관계 schema로 생성한 보관 본문입니다.
@@ -360,41 +298,92 @@ _LEGACY_RESULT = (
 )
 
 
-async def test_초기_writer의_실제_보관_본문을_재전달합니다(run: MeetingAnalysisRunDto) -> None:
-    original = replace(run.results[0], body=_LEGACY_RESULT)
-    sent = json.loads((await _deliver(replace(run, results=(original, run.results[1]))))[0].content)
-    expected = MeetingAnalysisCallback.of(run).model_dump(mode="json")
-    # 옛 어휘로 보관한 관계는 그때의 종류와 이름 그대로 다시 나갑니다.
-    expected["regions"][0]["result"]["relations"][0].update(
-        kind="EXECUTES", label="실행으로 구체화"
-    )
-    assert sent == expected
-
-
-async def test_요약_성공_본문은_camelCase_로_전달하고_영역_셋을_싣습니다(
+async def test_옛_보관본의_회의_안_관계와_맥락은_보내지_않습니다(
     run: MeetingAnalysisRunDto,
 ) -> None:
-    with_summary = replace(
-        run,
-        requested=frozenset(AnalysisRegion),
-        results=(
-            *run.results,
-            archive_region(AnalysisRegion.SUMMARY, RegionSuccessDto(Tsid(92), summary())),
-        ),
-    )
-    body = json.loads((await _deliver(with_summary))[0].content)
-    summary_body = body["regions"][2]
-    cluster = summary_body["result"]["clusters"][0]
-    assert (body["requestedRegions"], summary_body["region"], summary_body["resultVersion"]) == (
-        ["RELATIONS", "EVALUATION", "SUMMARY"],
-        "SUMMARY",
-        str(Tsid(92)),
-    )
-    assert (
-        cluster["signals"]["agendaSequence"],
-        cluster["members"][1]["proposal"]["proposalId"],
-    ) == (4, str(Tsid(3)))
-    assert summary_body["result"]["paragraphs"][0]["slots"]["decisions"][0]["insights"][0] == {
-        "proposalId": str(Tsid(3)),
-        "revision": 2,
+    original = replace(run.results[0], body=_LEGACY_RESULT)
+    sent = json.loads((await _deliver(replace(run, results=(original, run.results[1]))))[0].content)
+    assert _region(sent, "RELATIONS")["result"] == {
+        "projectRelations": [],
+        "taskChanges": [],
     }
+
+
+async def test_요약_성공_본문은_camelCase_로_전달합니다(run: MeetingAnalysisRunDto) -> None:
+    body = json.loads((await _deliver(run))[0].content)
+    summary_body = body["regions"][1]
+    section = summary_body["result"]["sections"][0]
+    assert (summary_body["region"], summary_body["resultVersion"]) == ("SUMMARY", str(Tsid(92)))
+    assert (summary_body["result"]["headline"], section["openItems"], section["members"][2]) == (
+        "한 줄",
+        [],
+        {"proposalId": str(Tsid(3)), "revision": 2},
+    )
+
+
+async def _progress(
+    run: MeetingAnalysisRunDto,
+    *,
+    status: int = 204,
+    conflicts: list[tuple[str, str | None]] | None = None,
+    body: Any = None,
+) -> list[httpx.Request]:
+    seen = []
+
+    def respond(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        return httpx.Response(status, json=body)
+
+    sink = [] if conflicts is None else conflicts
+    async with httpx.AsyncClient(transport=httpx.MockTransport(respond)) as client:
+        notifier = HttpMeetingResultNotifier(
+            client, report_conflict=lambda state, code: sink.append((state, code))
+        )
+        await notifier.notify_progress(run, CallbackTarget(run.callback_url, None))
+    return seen
+
+
+async def test_진행_콜백은_정해진_영역만_RUNNING_으로_보냅니다(run: MeetingAnalysisRunDto) -> None:
+    running = replace(run, status=MeetingRunStatus.RUNNING, results=(run.results[1],))
+    body = json.loads((await _progress(running))[0].content)
+    assert (body["status"], [item["region"] for item in body["regions"]]) == (
+        "RUNNING",
+        ["SUMMARY"],
+    )
+
+
+async def test_정해진_영역이_없으면_진행_콜백을_보내지_않습니다(run: MeetingAnalysisRunDto) -> None:
+    running = replace(run, status=MeetingRunStatus.RUNNING, results=())
+    with pytest.raises(ValueError, match="정해진 영역"):
+        await _progress(running)
+
+
+async def test_server_가_불변_보장_충돌_409_를_주면_경고와_지표만_남기고_올리지_않습니다(
+    run: MeetingAnalysisRunDto, caplog: pytest.LogCaptureFixture
+) -> None:
+    conflicts: list[tuple[str, str | None]] = []
+    running = replace(run, status=MeetingRunStatus.RUNNING, results=(run.results[1],))
+    body = {"success": False, "error": {"code": "MEETING_ANALYSIS_CONFLICT", "message": "x"}}
+    with caplog.at_level(logging.WARNING):
+        await _progress(running, status=409, conflicts=conflicts, body=body)
+    assert (conflicts, [r.levelno for r in caplog.records]) == (
+        [("RUNNING", "MEETING_ANALYSIS_CONFLICT")],
+        [logging.WARNING],
+    )
+    assert "code=MEETING_ANALYSIS_CONFLICT" in caplog.text
+
+
+async def test_종결_콜백의_409_도_경고와_지표만_남깁니다(run: MeetingAnalysisRunDto) -> None:
+    conflicts: list[tuple[str, str | None]] = []
+    transport = httpx.MockTransport(lambda request: httpx.Response(409))
+    async with httpx.AsyncClient(transport=transport) as client:
+        notifier = HttpMeetingResultNotifier(
+            client, report_conflict=lambda state, code: conflicts.append((state, code))
+        )
+        await notifier.notify(run, CallbackTarget(run.callback_url, None))
+    assert conflicts == [("TERMINAL", None)]
+
+
+def _region(body: dict[str, Any], name: str) -> dict[str, Any]:
+    """영역 순서는 계약상 뜻이 없어 이름으로 고릅니다."""
+    return next(item for item in body["regions"] if item["region"] == name)

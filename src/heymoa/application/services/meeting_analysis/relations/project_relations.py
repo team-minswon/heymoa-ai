@@ -4,7 +4,8 @@
 되돌리지 못한 것만 예외로 받아 사유로 옮깁니다. 선별 결과 값과 되돌리는 표는 이 선별만 써서 함께 둡니다.
 """
 
-from collections.abc import Mapping, Sequence
+from collections import Counter
+from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import date
 
@@ -42,19 +43,15 @@ type _Judged[T] = tuple[T | None, tuple[str, ...]]
 
 
 @dataclass(frozen=True, slots=True)
-class DroppedProjectJudgment:
-    """모델이 낸 프로젝트 관계·할 일 변경 중 규칙에 맞지 않아 버리거나 줄인 부분입니다."""
-
-    kind: ProjectRelationKind | None
-    """할 일 변경을 버리거나 줄였거나, 스키마를 어겨 종류를 읽지 못했으면 `None` 입니다."""
-    reason: str
-
-
-@dataclass(frozen=True, slots=True)
 class ProjectRelationScreening:
     relations: tuple[MeetingProjectRelationDto, ...]
     task_changes: tuple[TaskChangeDto, ...]
-    dropped: tuple[DroppedProjectJudgment, ...]
+    dropped: tuple[str, ...]
+    """모델이 낸 관계·할 일 변경 중 규칙에 맞지 않아 버리거나 줄인 사유입니다."""
+
+    def count_drops(self) -> dict[str, int]:
+        """버리거나 줄인 판정의 사유별 수입니다."""
+        return dict(Counter(self.dropped))
 
 
 def screen_project_relations(
@@ -62,7 +59,7 @@ def screen_project_relations(
 ) -> ProjectRelationScreening:
     """라벨·번호 그대로의 초안을 참조로 해석하고, 판정 하나 단위로 받거나 버립니다.
 
-    도착은 이번 입력의 도착 항목 표 안이어야 합니다. 철회한 명제를 출발로 쓰거나 종류 정의가 허용하지
+    출발은 이번 입력이 견준 명제, 도착은 도착 항목 표 안이어야 합니다. 그 밖을 쓰거나 종류 정의가 허용하지
     않는 방향이면 그 관계만 버립니다. 완료·취소 관계에는 도착 할 일의 상태 변경 제안을 코드가 붙입니다 —
     모델이 같은 출발·도착의 변경을 냈으면 거기에 싣고, 없으면 관계의 이유·근거로 새로 둡니다. 같은
     출발·도착에 완료와 취소가 함께 오면 뒤의 것을 버립니다. 판정 하나 때문에 영역을 버리지 않습니다(APP-579).
@@ -70,9 +67,7 @@ def screen_project_relations(
     lookup = _Lookup.of(inputs)
     relations, relation_drops = _screen_relations(lookup, drafts.relations)
     changes, change_drops = _screen_task_changes(lookup, drafts.task_changes, relations)
-    rejected = tuple(
-        DroppedProjectJudgment(None, REJECTED_BY_SCHEMA) for _ in range(drafts.rejected)
-    )
+    rejected = (REJECTED_BY_SCHEMA,) * drafts.rejected
     return ProjectRelationScreening(relations, changes, rejected + relation_drops + change_drops)
 
 
@@ -82,14 +77,20 @@ class _Lookup:
 
     meeting: MeetingInputDto
     current: dict[ProposalReferenceDto, MeetingProposalDto]
+    """이번 입력이 출발로 견준 현재 명제입니다."""
     numbers: OrdinalTable[ApprovedReferenceDto]
     targets: dict[ApprovedReferenceDto, ApprovedItemDto]
 
     @classmethod
     def of(cls, inputs: ProjectRelationInputDto) -> "_Lookup":
+        offered = {source.proposal for source in inputs.sources}
         return cls(
             inputs.meeting,
-            {item.reference: item for item in inputs.meeting.current_items},
+            {
+                item.reference: item
+                for item in inputs.meeting.current_items
+                if item.reference in offered
+            },
             inputs.target_numbers(),
             {item.reference: item for item in inputs.targets},
         )
@@ -98,29 +99,34 @@ class _Lookup:
         """출발 라벨과 도착 번호를 이번 입력의 명제·프로젝트 항목으로 되돌립니다.
 
         Raises:
-            ValueError: 표 밖 라벨·번호이거나 철회한 명제를 출발로 썼을 때.
+            ValueError: 표 밖 라벨·번호이거나, 이번 입력이 출발로 견주지 않은 명제(철회했거나 좁히기에서
+                빠진 것)를 썼을 때.
         """
         proposal = self.current.get(resolve_label(self.meeting, source))
         if proposal is None:
-            raise ValueError("철회한 명제를 출발로 썼습니다")
+            raise ValueError("프로젝트와 견준 출발 명제가 아닙니다")
         return proposal, self.targets[self.numbers.require_item(target, "프로젝트 항목")]
 
 
 def _screen_relations(
     lookup: _Lookup, drafts: tuple[ProjectRelationDraftDto, ...]
-) -> tuple[tuple[MeetingProjectRelationDto, ...], tuple[DroppedProjectJudgment, ...]]:
+) -> tuple[tuple[MeetingProjectRelationDto, ...], tuple[str, ...]]:
     kept: list[MeetingProjectRelationDto] = []
-    dropped: list[DroppedProjectJudgment] = []
+    kinds: dict[_Pair, set[ProjectRelationKind]] = {}
+    dropped: list[str] = []
     for draft in drafts:
-        relation, reasons = _judge_relation(lookup, draft, tuple(kept))
+        relation, reasons = _judge_relation(lookup, draft, kinds)
         if relation is not None:
             kept.append(relation)
-        dropped.extend(DroppedProjectJudgment(draft.kind, reason) for reason in reasons)
+            kinds.setdefault((relation.source, relation.target), set()).add(relation.kind)
+        dropped.extend(reasons)
     return tuple(kept), tuple(dropped)
 
 
 def _judge_relation(
-    lookup: _Lookup, draft: ProjectRelationDraftDto, kept: Sequence[MeetingProjectRelationDto]
+    lookup: _Lookup,
+    draft: ProjectRelationDraftDto,
+    kinds: Mapping[_Pair, set[ProjectRelationKind]],
 ) -> _Judged[MeetingProjectRelationDto]:
     """같은 출발·도착·종류는 먼저 온 관계만, 같은 출발·도착의 완료·취소도 먼저 온 것만 받습니다."""
     try:
@@ -139,15 +145,11 @@ def _judge_relation(
         return None, (str(error),)
     if not draft.kind.accepts(source.kind, target.kind):
         return None, (f"{source.kind}→{target.kind} 는 정의가 허용하지 않는 종류입니다",)
-    same_pair = [
-        other
-        for other in kept
-        if (other.source, other.target) == (relation.source, relation.target)
-    ]
-    if any(other.kind is relation.kind for other in same_pair):
+    same_pair = kinds.get((relation.source, relation.target), set())
+    if relation.kind in same_pair:
         return None, ("같은 관계가 두 번 왔습니다",)
     if relation.kind.task_status is not None and any(
-        other.kind.task_status is not None for other in same_pair
+        other.task_status is not None for other in same_pair
     ):
         return None, ("같은 할 일에 완료와 취소가 함께 왔습니다",)
     return relation, ()
@@ -157,19 +159,19 @@ def _screen_task_changes(
     lookup: _Lookup,
     drafts: tuple[TaskChangeDraftDto, ...],
     relations: tuple[MeetingProjectRelationDto, ...],
-) -> tuple[tuple[TaskChangeDto, ...], tuple[DroppedProjectJudgment, ...]]:
+) -> tuple[tuple[TaskChangeDto, ...], tuple[str, ...]]:
     closing = {
         (relation.source, relation.target): relation
         for relation in relations
         if relation.kind.task_status is not None
     }
     kept: dict[_Pair, TaskChangeDto] = {}
-    dropped: list[DroppedProjectJudgment] = []
+    dropped: list[str] = []
     for draft in drafts:
         change, reasons = _judge_task_change(lookup, draft, closing, frozenset(kept))
         if change is not None:
             kept[(change.proposal, change.target)] = change
-        dropped.extend(DroppedProjectJudgment(None, reason) for reason in reasons)
+        dropped.extend(reasons)
     for pair, relation in closing.items():
         kept.setdefault(pair, _status_change(relation))
     return tuple(kept.values()), tuple(dropped)

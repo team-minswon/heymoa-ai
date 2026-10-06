@@ -33,6 +33,7 @@ __all__ = ["MeetingAnalysisRunDao"]
 class MeetingAnalysisRunDao(AnalysisRunDao[MeetingAnalysisRunDto], MeetingAnalysisRunRepository):
     record_type = MeetingRunRecord
     missing = MeetingRunConflictError
+    running = MeetingRunStatus.RUNNING
 
     @transactional()
     def get_or_create(self, job: MeetingAnalysisJobDto) -> MeetingAnalysisRunDto:

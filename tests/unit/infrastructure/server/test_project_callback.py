@@ -63,7 +63,12 @@ def test_요약의_원본_설명과_승인_출처를_구분합니다(run: Projec
     body = ProjectAnalysisCallback.of(run).model_dump(mode="json", exclude_unset=True)
     sources = body["result"]["statements"][0]["sources"]
     assert [source["type"] for source in sources] == ["DESCRIPTION", "APPROVED"]
-    assert sources[1]["item"]["type"] == "APPROVED" and body["noteId"] is None
+    assert sources[1]["item"]["type"] == "APPROVED"
+
+
+def test_요청이_이미_아는_요청_식별자와_회의_칸은_싣지_않습니다(run: ProjectAnalysisRunDto) -> None:
+    body = ProjectAnalysisCallback.of(run).model_dump(mode="json")
+    assert {"requestId", "noteId"}.isdisjoint(body)
 
 
 def test_미종결_실행을_callback으로_만들지_않습니다(run: ProjectAnalysisRunDto) -> None:

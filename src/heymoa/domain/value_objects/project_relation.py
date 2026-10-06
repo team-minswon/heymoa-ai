@@ -4,7 +4,17 @@ from enum import StrEnum
 from heymoa.domain.value_objects.proposal import ProposalKind
 from heymoa.domain.value_objects.task import TaskStatus
 
-__all__ = ["ProjectRelationKind"]
+__all__ = ["SOURCE_KINDS", "ProjectRelationKind"]
+
+SOURCE_KINDS = (
+    ProposalKind.DECISION,
+    ProposalKind.ACTION_ITEM,
+    ProposalKind.ISSUE,
+    ProposalKind.QUESTION,
+    ProposalKind.STATUS_REPORT,
+)
+"""프로젝트 항목과 견주는 이번 회의 명제 종류입니다. 현황은 할 일을 끝내는 길이라 견줍니다(APP-922).
+안건·인사이트는 견주지 않습니다."""
 
 
 @dataclass(frozen=True, slots=True)

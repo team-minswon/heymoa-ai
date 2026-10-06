@@ -83,6 +83,12 @@ class ProjectAnalysisRunRepository(Protocol):
         `interrupt_expired`) 자리입니다."""
         ...
 
+    async def renew_claim(self, run_id: Tsid, owner: Tsid, seconds: float) -> None:
+        """소유자가 보관소 시계의 지금부터 `seconds` 만큼 담당 기한을 늘립니다. 규칙은
+        `ProjectAnalysisRunDto.renew_claim` 과 같고, 넘겨받힌 뒤면 `ProjectRunConflictError` 입니다.
+        주기마다 도는 쓰기라 입력 본문·결과를 읽지 않습니다."""
+        ...
+
     async def update_result(
         self,
         run_id: Tsid,

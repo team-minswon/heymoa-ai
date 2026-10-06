@@ -5,6 +5,7 @@ import pytest
 from pydantic import ValidationError
 
 from heymoa.application.dto.assignee import SpeakerLabelAssigneeDto
+from heymoa.application.dto.project_analysis.input import ProjectInputDto
 from heymoa.application.dto.project_analysis.job import ProjectPurpose
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.policies.callback import CallbackTarget, TrustedOrigins
@@ -59,7 +60,7 @@ def test_원본_버전과_목적의_잘못된_형식을_거절합니다(payload:
     elif invalid == "negative":
         project["descriptionRevision"] = -1
     elif invalid == "missing":
-        del project["consistent"]
+        del project["approvalVersion"]
     elif invalid == "tsid":
         project["projectId"] = "ZZZZZZZZZZZZZ"
     else:
@@ -142,10 +143,9 @@ def test_공백_이름_담당이나_날짜가_아닌_기한은_접수하지_않�
         model.to_request(CallbackTarget(str(model.callback_url), None))
 
 
-@pytest.mark.parametrize("conditions", [None, "비용 검토를 완료한 경우"])
-def test_승인_관계의_조건을_원문_그대로_받습니다(
-    payload: dict[str, Any], conditions: str | None
-) -> None:
+def _with_relation(
+    payload: dict[str, Any], conditions: str | None, reason: str | None
+) -> ProjectInputDto:
     project = payload["inputs"]["project"]
     refs = [
         {"type": "APPROVED", "itemId": id_, "revision": 1}
@@ -172,14 +172,26 @@ def test_승인_관계의_조건을_원문_그대로_받습니다(
             "kind": "FUTURE_KIND",
             "label": "승인된 관계",
             "definitionVersion": 7,
-            "reason": "승인 이유",
+            "reason": reason,
             "conditions": conditions,
             "evidence": [],
         }
     ]
     model = CreateProjectAnalysisRequest.model_validate(payload)
-    request = model.to_request(CallbackTarget(str(model.callback_url), None))
-    assert request.inputs.project.relations[0].conditions == conditions
+    return model.to_request(CallbackTarget(str(model.callback_url), None)).inputs
+
+
+@pytest.mark.parametrize("conditions", [None, "비용 검토를 완료한 경우"])
+def test_승인_관계의_조건을_원문_그대로_받습니다(
+    payload: dict[str, Any], conditions: str | None
+) -> None:
+    inputs = _with_relation(payload, conditions, "승인 이유")
+    assert inputs.project.relations[0].conditions == conditions
+
+
+def test_회의_원장에서_확정된_설명_없는_승인_관계를_받습니다(payload: dict[str, Any]) -> None:
+    inputs = _with_relation(payload, None, None)
+    assert inputs.project.relations[0].reason is None
 
 
 def test_되물은_본문은_신뢰하는_출처의_callback_이면_토큰을_실어_요청으로_읽습니다(

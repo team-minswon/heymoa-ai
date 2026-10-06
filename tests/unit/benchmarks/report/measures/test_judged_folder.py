@@ -26,6 +26,7 @@ from tests.unit.benchmarks.grading.claims.fixtures.judged import (
 from tests.unit.benchmarks.report.folders import make_folder
 
 MEETING = "synthetic-meeting-proposal-cases-22"
+PROJECT = "synthetic-meeting-project-relation-cases-26"
 
 
 def _named(measures: tuple[Measure, ...], name: str) -> Measure:
@@ -96,7 +97,7 @@ def test_규칙_미적용을_따로_센다() -> None:
 
 
 def _relation_folder(root: Path, name: str, *, judged: bool) -> Path:
-    folder = make_folder(root, name, workflow="meeting_relation", dataset=MEETING)
+    folder = make_folder(root, name, workflow="project_relation", dataset=PROJECT)
     if judged:
         output = {
             "reason": "[1]",

@@ -1,5 +1,5 @@
 from collections.abc import Mapping
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 from urllib.parse import urlsplit
 
 from pydantic import AnyHttpUrl, Field, field_validator, model_validator
@@ -14,14 +14,42 @@ from heymoa.presentation.schemas.meeting_input import MeetingInputBody, MeetingT
 
 __all__ = ["CreateMeetingAnalysisRequest", "meeting_analysis_request"]
 
+_RETIRED_READ_FIELDS = (
+    "transcriptRevision",
+    "speakerRevision",
+    "speakerSourceRevision",
+    "complete",
+    "consistent",
+)
+"""`schemaVersion` 이 없는 옛 요청의 `read` 에만 오는 칸입니다. 늘 같은 값이라 읽지 않습니다(APP-922).
+server 가 모두 `schemaVersion` 2 로 보내면 이 표와 떼어내는 검증기를 지웁니다."""
+
 
 class CreateMeetingAnalysisRequest(Wire):
+    schema_version: Literal[2] | None = None
+    """입력 모양입니다. 없으면 옛 모양이라 `read` 의 옛 칸을 떼고 읽고, 2 면 새 모양만 받습니다."""
     request_id: MeetingTsid
-    requested_regions: Annotated[list[AnalysisRegion], Field(min_length=1, max_length=3)]
+    requested_regions: Annotated[
+        list[AnalysisRegion], Field(min_length=1, max_length=len(AnalysisRegion))
+    ]
     callback_url: AnyHttpUrl
     workspace_id: MeetingTsid
     requested_by: MeetingTsid
     inputs: MeetingInputBody
+
+    @model_validator(mode="before")
+    @classmethod
+    def _drop_retired_read(cls, value: object) -> object:
+        """옛 요청이면 `read` 의 옛 칸을 떼어 새 모양으로 읽습니다."""
+        if not isinstance(value, dict) or any(
+            value.get(key) is not None for key in ("schemaVersion", "schema_version")
+        ):
+            return value
+        inputs = value.get("inputs")
+        if not isinstance(inputs, dict) or not isinstance(inputs.get("read"), dict):
+            return value
+        read = {k: v for k, v in inputs["read"].items() if k not in _RETIRED_READ_FIELDS}
+        return {**value, "inputs": {**inputs, "read": read}}
 
     @field_validator("callback_url", mode="before")
     @classmethod
@@ -34,12 +62,6 @@ class CreateMeetingAnalysisRequest(Wire):
     def _require_request(self) -> "CreateMeetingAnalysisRequest":
         if len(set(self.requested_regions)) != len(self.requested_regions):
             raise ValueError("요청 영역이 중복되었습니다")
-        if (
-            AnalysisRegion.SUMMARY in self.requested_regions
-            and AnalysisRegion.RELATIONS not in self.requested_regions
-        ):
-            # 요약은 같은 실행의 관계 결과 위에 섭니다.
-            raise ValueError("요약 영역은 같은 요청에 관계 영역이 있어야 합니다")
         parts = urlsplit(str(self.callback_url))
         if (
             parts.path != f"/internal/v1/callbacks/meeting-analyses/{self.request_id}"

@@ -2,7 +2,7 @@
 
 from collections.abc import Sequence
 
-from sqlalchemy import all_, bindparam, func, select, update
+from sqlalchemy import all_, and_, bindparam, exists, func, select, update
 
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.relations import RelationQueueRepository, UnjudgedNoteDto
@@ -16,7 +16,6 @@ from heymoa.infrastructure.persistence.database.transaction import (
     current_session,
 )
 from heymoa.infrastructure.persistence.live.records import LiveProgressRecord
-from heymoa.infrastructure.persistence.live.statements import ensure_progress_statement
 from heymoa.infrastructure.persistence.search.records.proposal import ProposalIndexRecord
 
 __all__ = ["RelationQueueDao"]
@@ -34,33 +33,70 @@ class RelationQueueDao(BaseDao, RelationQueueRepository):
     @transactional(READ_ONLY)
     def find_unjudged_notes(self, limit: int) -> tuple[UnjudgedNoteDto, ...]:
         progress, index = LiveProgressRecord, ProposalIndexRecord
-        statement = (
-            select(
-                progress.note_id, progress.watermark_sequence, func.array_agg(index.candidate_id)
-            )
-            .join(index, index.note_id == progress.note_id)
+        # 조건은 부분 색인 `ix_live_context_progress_relation_pending` 과 같아야 그 색인을 탑니다.
+        pending = (
+            select(progress)
             .where(
                 fixed(progress.lane_status, LaneStatus.ACTIVE),
+                progress.relation_mark > progress.relation_drained_mark,
                 progress.watermark_sequence > 0,
-                progress.boundary_sequence.is_(None),
-                index.status == ProposalStatus.OPEN.value,
-                index.candidate_id != all_(progress.relation_judged),
             )
-            .group_by(progress.note_id, progress.watermark_sequence)
-            .order_by(progress.note_id)
+            .order_by(progress.relation_marked_at, progress.note_id)
             .limit(limit)
+            .subquery()
+        )
+        ids = func.array_agg(index.candidate_id).filter(index.candidate_id.is_not(None))
+        statement = (
+            select(
+                pending.c.note_id,
+                pending.c.watermark_sequence,
+                pending.c.relation_mark,
+                pending.c.boundary_sequence,
+                ids,
+            )
+            .outerjoin(
+                index,
+                and_(
+                    index.note_id == pending.c.note_id,
+                    index.status == ProposalStatus.OPEN.value,
+                    index.candidate_id != all_(pending.c.relation_judged),
+                ),
+            )
+            .group_by(*(pending.c[name] for name in _GROUPED))
+            .order_by(pending.c.relation_marked_at, pending.c.note_id)
         )
         return tuple(
-            UnjudgedNoteDto(note_id, watermark, frozenset(ids))
-            for note_id, watermark, ids in current_session().execute(statement)
+            UnjudgedNoteDto(note_id, watermark, frozenset(found or ()), mark, boundary is not None)
+            for note_id, watermark, mark, boundary, found in current_session().execute(statement)
+        )
+
+    @transactional()
+    def defer_mark(self, note_id: Tsid) -> None:
+        progress = LiveProgressRecord
+        current_session().execute(
+            update(progress)
+            .where(progress.note_id == note_id)
+            .values(relation_marked_at=func.now())
+        )
+
+    @transactional()
+    def mark_drained(self, note_id: Tsid, mark: int) -> None:
+        progress, index = LiveProgressRecord, ProposalIndexRecord
+        unjudged = exists().where(
+            index.note_id == progress.note_id,
+            index.status == ProposalStatus.OPEN.value,
+            index.candidate_id != all_(progress.relation_judged),
+        )
+        current_session().execute(
+            update(progress)
+            .where(progress.note_id == note_id, progress.relation_mark == mark, ~unjudged)
+            .values(relation_drained_mark=mark)
         )
 
     @transactional()
     def save_judged(self, note_id: Tsid, propositions: Sequence[str]) -> None:
         column = LiveProgressRecord.relation_judged
-        session = current_session()
-        session.execute(ensure_progress_statement(note_id))
-        session.execute(
+        current_session().execute(
             update(LiveProgressRecord)
             .where(LiveProgressRecord.note_id == note_id)
             .values(
@@ -69,3 +105,12 @@ class RelationQueueDao(BaseDao, RelationQueueRepository):
                 )
             )
         )
+
+
+_GROUPED = (
+    "note_id",
+    "watermark_sequence",
+    "relation_mark",
+    "boundary_sequence",
+    "relation_marked_at",
+)

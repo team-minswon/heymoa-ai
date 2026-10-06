@@ -337,7 +337,10 @@ async def replay_through_lane(
             repository,
             notes_per_tick=lane.relation_notes_per_tick,
             lease_seconds=lane.relation_lease_seconds,
-            retry_limit=lane.delivery_limit,
+            backoff_seconds=lane.relation_backoff_seconds,
+            backoff_max_seconds=lane.relation_backoff_max_seconds,
+            retry_window_seconds=lane.relation_retry_window_seconds,
+            failure_limit=lane.delivery_limit,
         )
     )
     service = LiveDispatchService(

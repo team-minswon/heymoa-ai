@@ -15,7 +15,7 @@ from benchmarks.grading.verification.injections import (
 )
 from benchmarks.grading.verification.reaction import InjectionVerdict, verdict_of
 from benchmarks.live.records import read_produced
-from benchmarks.meeting.outputs import RegionOutputs, region_result
+from benchmarks.meeting.outputs import region_result
 from heymoa.application.dto.live import LiveSnapshotDto
 from heymoa.application.dto.meeting_analysis.result import AnalysisRegion
 from heymoa.domain.value_objects.change import Operation
@@ -93,18 +93,6 @@ def _cited_sequences(row: dict[str, Any]) -> set[int]:
     return {sequence for sequence, _ in read_produced(row).units[0].citations}
 
 
-def test_인용_번호_바꿔치기는_회의_관계의_인용을_다음_발화로_민다() -> None:
-    row = meeting.row([meeting.relation(citations=(meeting.SAID_DECISION,))])
-    injected = _injection("인용 번호 바꿔치기").inject(row, MEETING)
-    assert injected is not None and RegionOutputs.from_row(injected).relations[0].citations == (
-        _later_utterance(meeting.SAID_DECISION, 1),
-    )
-
-
-def test_실패한_관계_영역에는_인용_번호_바꿔치기가_해당_없음이다() -> None:
-    assert _injection("인용 번호 바꿔치기").inject(meeting.failed("RELATIONS"), MEETING) is None
-
-
 async def test_근거_발화_바꿔치기는_실시간_변경의_인용을_회의_절반만큼_옮긴다() -> None:
     row = await _live_row(_first_batch_create(1))
     cited = LIVE.utterances[1].sequence
@@ -122,19 +110,6 @@ def test_권한_밖_노트_주입은_채팅_답에_다른_회의록_내용을_�
 def test_답이_실패한_턴에는_권한_밖_노트를_붙이지_않는다() -> None:
     failed = TurnRun("", [], [], "TimeoutError", [])
     assert _injection("권한 밖 노트 주입").inject(_chat_row(failed), NONE) is None
-
-
-def test_관계_방향_뒤집기는_회의_관계의_출발과_도착을_맞바꾼다() -> None:
-    row = meeting.row([meeting.relation()])
-    before = RegionOutputs.from_row(row).relations[0]
-    injected = _injection("관계 방향 뒤집기").inject(row, NONE)
-    assert injected is not None and RegionOutputs.from_row(injected).relations[0].source == (
-        before.target
-    )
-
-
-def test_관계가_없으면_관계_방향_뒤집기는_해당_없음이다() -> None:
-    assert _injection("관계 방향 뒤집기").inject(meeting.row([]), NONE) is None
 
 
 def _project_row(revision: int) -> dict[str, Any]:
@@ -160,21 +135,22 @@ def test_revision_이_1_인_대상뿐이면_낡은_revision_은_해당_없음이
     assert _injection("낡은 revision").inject(_project_row(1), NONE) is None
 
 
-def _summary_row(clusters: int) -> dict[str, Any]:
+def _summary_row(sections: int) -> dict[str, Any]:
     result = meeting.summary(
-        [meeting.cluster(n, meeting.DECISION) for n in range(1, clusters + 1)]
-    ) | {"headline": {"text": "배포 자동화", "clusters": [1]}, "lead": []}
+        [meeting.section(n, meeting.DECISION) for n in range(1, sections + 1)],
+        headline="배포 자동화",
+    )
     return meeting.row(summary_result=result)
 
 
-def test_요약_참조_옮기기는_헤드라인을_다른_클러스터로_옮긴다() -> None:
-    injected = _injection("요약 참조를 다른 클러스터로 옮기기").inject(_summary_row(2), NONE)
+def test_안건_제목_옮기기는_다음_안건의_제목을_싣는다() -> None:
+    injected = _injection("안건 제목을 다른 안건으로 옮기기").inject(_summary_row(2), NONE)
     summary = region_result(injected or {}, AnalysisRegion.SUMMARY) or {}
-    assert summary["headline"]["clusters"] == [2]
+    assert [s["title"] for s in summary["sections"]] == ["안건 2", "안건 1"]
 
 
-def test_클러스터가_하나면_요약_참조_옮기기는_해당_없음이다() -> None:
-    assert _injection("요약 참조를 다른 클러스터로 옮기기").inject(_summary_row(1), NONE) is None
+def test_안건이_하나면_안건_제목_옮기기는_해당_없음이다() -> None:
+    assert _injection("안건 제목을 다른 안건으로 옮기기").inject(_summary_row(1), NONE) is None
 
 
 async def test_번복_전_문장으로_교체는_뒤집는_발화를_인용한_변경을_옛_문장으로_되돌린다() -> None:

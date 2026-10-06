@@ -9,7 +9,7 @@ from heymoa.infrastructure.observability.analysis_runs import AnalysisRunObserve
 from heymoa.infrastructure.observability.meeting_analysis import MeetingAnalysisObserver
 from heymoa.infrastructure.observability.project_analysis import ProjectAnalysisObserver
 
-EVENTS = ("takeover_restart", "takeover_interrupt", "busy", "callback_resent")
+EVENTS = ("takeover_restart", "takeover_interrupt", "busy", "callback_resent", "progress_failed")
 
 
 class Metrics:
@@ -29,7 +29,7 @@ class Metrics:
         }
 
 
-def test_관측_클래스를_만들면_사건_네_값이_분석_라벨로_0_입니다() -> None:
+def test_관측_클래스를_만들면_사건마다_분석_라벨로_0_입니다() -> None:
     metrics = Metrics()
 
     AnalysisRunObserver("project", metrics.meter)

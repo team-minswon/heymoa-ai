@@ -46,7 +46,7 @@ def payload() -> dict[str, Any]:
 def read(
     frontier: tuple[ApprovedReferenceDto, ...] = (TASK,),
     direction: TraversalDirection = TraversalDirection.BOTH,
-    version: int = 4,
+    version: int | None = 4,
 ) -> FrontierReadDto:
     return FrontierReadDto(PROJECT, version, frontier, direction, 50)
 
@@ -145,6 +145,15 @@ async def test_읽은_승인_버전이_요청과_다르면_충돌입니다() -> 
 
 
 @pytest.mark.asyncio
+async def test_버전을_고정하지_않으면_승인_버전을_보내지_않고_받은_버전을_그대로_둡니다() -> None:
+    calls: list[httpx.Request] = []
+
+    result = await expand(payload(), read((TASK, DECISION), version=None), calls)
+
+    assert ("approvalVersion" in calls[0].url.params, result.approval_version) == (False, 4)
+
+
+@pytest.mark.asyncio
 async def test_관계가_가리키지_않는_끝점은_걸러서_넘깁니다() -> None:
     body = payload()
     stray = dict(body["data"]["items"][1])
@@ -240,3 +249,21 @@ async def test_채팅_도구와_같은_조립은_넓은_frontier_를_서버_상�
         )
 
     assert [len(x.url.params.get_list("itemId")) for x in calls] == [20, 20, 5]
+
+
+@pytest.mark.asyncio
+async def test_버전을_고정하지_않으면_frontier_를_id_로_맞춰_오른_revision_의_관계도_받습니다() -> (
+    None
+):
+    """색인은 할 일을 revision 1 로 알고 있지만 서버의 현재는 revision 2 입니다."""
+    stale = ApprovedReferenceDto(TASK.id, 1)
+
+    result = await expand(payload(), read((stale,), version=None))
+
+    assert [str(x.id) for x in result.relations] == ["0K9GVJT2C4Q1Z", "0K9GVJT2C4Q20"]
+
+
+@pytest.mark.asyncio
+async def test_버전을_고정했으면_다른_revision_의_frontier_관계는_계약_오류입니다() -> None:
+    with pytest.raises(KnowledgeReadError, match="INVALID_RESPONSE"):
+        await expand(payload(), read((ApprovedReferenceDto(TASK.id, 1),)))

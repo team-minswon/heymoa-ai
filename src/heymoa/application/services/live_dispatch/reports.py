@@ -31,7 +31,6 @@ _OBSERVABLE_ERROR_TYPES = frozenset(
         "JudgeUnavailableError",
         "RelationJudgeError",
         "RelationLedgerError",
-        "RelationLedgerConflictError",
         "HTTPStatusError",
         "ReadTimeout",
         "ConnectError",
@@ -111,6 +110,13 @@ class DispatchTickReport:
     없으면 server 장애가 정상 tick 으로 집계됩니다. 재시도 가능한 실패는 빈 목록으로
     바뀌어 `discovery_blocked` 를 안 세우므로, 지표에 남는 것이 여기 하나뿐입니다.
     """
+
+    def has_closed_meeting(self) -> bool:
+        """회의 끝 경계까지 처리한 회의가 있는지입니다. 그 회의의 마지막 명제는 색인과 관계가 이어 받습니다."""
+        return any(
+            note.gate is BatchGate.BOUNDARY and note.attempt_status is AttemptStatus.PROCESSED
+            for note in self.notes
+        )
 
 
 @dataclass(slots=True)

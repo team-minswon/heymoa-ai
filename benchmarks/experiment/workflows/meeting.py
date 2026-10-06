@@ -50,7 +50,6 @@ class MeetingAdapter:
                 policies=run.policies,
                 models=run.models,
                 prompts=prompts,
-                meeting=run.settings.meeting,
                 report=lambda _run_id, summary: agendas.append(summary),
             )
         except Exception as error:  # noqa: BLE001 — 실패를 기록하고 다음 회의로 갑니다.

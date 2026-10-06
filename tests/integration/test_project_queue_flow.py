@@ -114,12 +114,3 @@ async def test_저장_실패는_올라가_메시지를_남기고_원문을_callb
         event.remove(engine, "before_cursor_execute", fail)
 
     assert not callbacks and not model.messages
-
-
-async def test_준비_실패는_같은_실행의_실패_callback으로_보입니다(setup: Any, payload: Any) -> None:
-    service, callbacks, model, ack = setup
-    payload["inputs"]["project"]["complete"] = False
-
-    assert await _run(service, payload) is True
-
-    assert json.loads(callbacks[0])["error"]["code"] == "NEW_SOURCE_REQUIRED" and not model.messages

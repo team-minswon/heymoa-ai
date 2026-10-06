@@ -48,6 +48,39 @@ class KnowledgeItemReadDto:
         _require_version(self.approval_version, (self.relations, self.evidence))
 
 
+@dataclass(frozen=True, slots=True)
+class KnowledgeChangesReadDto:
+    """`since` 승인 버전 뒤로 바뀐 항목을 읽어 달라는 요청입니다. `cursor` 는 앞 응답이 준 이어 읽을 자리입니다."""
+
+    project_id: Tsid
+    since: int
+    cursor: str | None = None
+
+    def __post_init__(self) -> None:
+        require_approval_version(self.since)
+
+
+@dataclass(frozen=True, slots=True)
+class KnowledgeChangesDto:
+    """`since` 뒤로 생기거나 바뀐 현재 항목, 끝난 항목 id, 응답 시점의 현재 승인 버전입니다.
+
+    `cursor` 가 있으면 이어 읽을 것이 남았습니다.
+    """
+
+    approval_version: int
+    items: tuple[ApprovedItemDto, ...]
+    ended: tuple[Tsid, ...]
+    cursor: str | None
+
+    def __post_init__(self) -> None:
+        require_approval_version(self.approval_version)
+        changed = [item.reference.id for item in self.items]
+        if not all(item.current for item in self.items):
+            raise ValueError("바뀐 항목에 과거 항목이 섞였습니다")
+        if len(set(changed)) != len(changed) or set(changed) & set(self.ended):
+            raise ValueError("한 항목이 변경분에 두 번 왔습니다")
+
+
 def require_approval_version(version: int) -> None:
     if version < 0:
         raise ValueError("승인 버전은 음수일 수 없습니다")

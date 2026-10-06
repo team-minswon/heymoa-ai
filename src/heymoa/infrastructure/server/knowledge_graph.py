@@ -1,7 +1,7 @@
 import httpx
 
 from heymoa.application.dto.knowledge_graph import FrontierExpansionDto, FrontierReadDto
-from heymoa.application.dto.project_analysis.input import ApprovedRelationDto
+from heymoa.application.dto.project_analysis.input import ApprovedReferenceDto, ApprovedRelationDto
 from heymoa.application.dto.project_knowledge import (
     KnowledgeReaderDto,
     KnowledgeReadError,
@@ -25,7 +25,7 @@ HOPS = 1
 class HttpKnowledgeGraph:
     """frontier 묶음의 직접 관계와 양 끝점을 APP-568 관계 조회에서 읽습니다.
 
-    판정은 하지 않고 **요청과 응답의 일치**만 봅니다 — 읽은 승인 버전, 관계가 요청 방향으로
+    판정은 하지 않고 **요청과 응답의 일치**만 봅니다 — 고정했으면 읽은 승인 버전, 관계가 요청 방향으로
     frontier 에 닿는지, 한 홉만 시켰는지. 관계가 가리키지 않는 끝점은 안쪽 값이 거절하므로
     여기서 걸러서 넘깁니다. 이어 읽기 커서는 없고(spec 「잘리면 거기서 끝난다」) 잘림만 그대로
     올립니다 — frontier 를 줄여 다시 읽는 것은 예산을 세는 코어의 몫입니다.
@@ -45,7 +45,7 @@ class HttpKnowledgeGraph:
         self, reader: KnowledgeReaderDto, query: FrontierReadDto
     ) -> FrontierExpansionDto:
         params: KnowledgeParams = reader_params(reader, query.approval_version)
-        # revision 은 안 보냅니다 — 승인 버전 하나가 모든 항목의 revision 을 고정합니다.
+        # revision 은 안 보냅니다 — 고정한 승인 버전이나, 고정하지 않으면 서버의 현재가 revision 을 정합니다.
         params["itemId"] = [str(reference.id) for reference in query.frontier]
         params["direction"] = query.direction.value
         params["hops"] = HOPS
@@ -79,10 +79,21 @@ def _relations_of(
     if any(x.hop != HOPS for x in body.relations):
         raise ValueError("한 홉만 시켰는데 다른 홉의 관계가 왔습니다")
     relations = tuple(x.to_value() for x in body.relations)
-    frontier = frozenset(query.frontier)
+    if query.approval_version is None:
+        # 고정하지 않으면 그사이 revision 이 오른 frontier 항목이 현재 revision 으로 옵니다. id 로 맞춥니다.
+        ids = frozenset(reference.id for reference in query.frontier)
+
+        def in_frontier(end: ApprovedReferenceDto) -> bool:
+            return end.id in ids
+    else:
+        frontier = frozenset(query.frontier)
+
+        def in_frontier(end: ApprovedReferenceDto) -> bool:
+            return end in frontier
+
     if any(
         not query.direction.accepts_endpoints(
-            source_in_frontier=x.source in frontier, target_in_frontier=x.target in frontier
+            source_in_frontier=in_frontier(x.source), target_in_frontier=in_frontier(x.target)
         )
         for x in relations
     ):

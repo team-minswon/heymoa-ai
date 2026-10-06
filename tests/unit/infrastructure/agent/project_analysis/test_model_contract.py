@@ -11,7 +11,9 @@ from tests.unit.application.project_analysis import test_values as values
 from heymoa.application.dto.meeting_analysis.input import MeetingInputDto
 from heymoa.application.dto.project_analysis.input import ProjectSnapshotDto
 from heymoa.application.identifiers.tsid import Tsid
-from heymoa.domain.value_objects.proposal import ProposalKind
+from heymoa.application.services.meeting_analysis.relations.assignments import (
+    select_assignment_windows,
+)
 from heymoa.infrastructure.agent.analysis.meeting import LangChainMeetingGenerator
 from heymoa.infrastructure.agent.analysis.project import LangChainProjectGenerator
 from heymoa.infrastructure.llm.models import ClientOptions, build
@@ -23,7 +25,7 @@ meeting = meetings.meeting
 snapshot = values.snapshot
 
 
-@pytest.mark.parametrize("purpose", ["evaluation", "concept_summary"])
+@pytest.mark.parametrize("purpose", ["assignments", "concept_summary"])
 async def test_실제_모델_HTTP는_strict_없이_출력_스키마를_전달합니다(
     meeting: MeetingInputDto, snapshot: ProjectSnapshotDto, purpose: str
 ) -> None:
@@ -34,7 +36,7 @@ async def test_실제_모델_HTTP는_strict_없이_출력_스키마를_전달합
         return httpx.Response(400, json={"error": {"message": "fixture", "type": "fixture"}})
 
     policies = load_policies()
-    policy = policies.meeting_analysis if purpose == "evaluation" else policies.project_analysis
+    policy = policies.meeting_analysis if purpose == "assignments" else policies.project_analysis
     async with httpx.AsyncClient(transport=httpx.MockTransport(capture)) as client:
         model = build(
             ClientOptions.of(getattr(policy, purpose), ("fixture",), max_retries=0),
@@ -47,14 +49,12 @@ async def test_실제_모델_HTTP는_strict_없이_출력_스키마를_전달합
         registry.chat_model.return_value = model
         prompts = StaticPrompts(policies.prompt_fallbacks)
         with pytest.raises(BadRequestError):
-            if purpose == "evaluation":
+            if purpose == "assignments":
                 await LangChainMeetingGenerator(
                     policies.meeting_analysis,
                     registry,
                     prompts,
-                    relations=policies.relations,
-                    decision=policies.live.judge.criteria[ProposalKind.DECISION],
-                ).generate_evaluation(meeting, Tsid(500))
+                ).generate_assignments(select_assignment_windows(meeting, 3), Tsid(500))
             else:
                 await LangChainProjectGenerator(
                     policies.project_analysis, registry, prompts

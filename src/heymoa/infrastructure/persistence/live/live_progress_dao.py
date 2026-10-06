@@ -134,6 +134,22 @@ class LiveProgressDao(BaseDao, LiveProgressRepository):
         return record.to_progress()
 
     @transactional()
+    def update_lane_idle(self, note_id: Tsid, watermark_sequence: int, failure: str) -> bool:
+        progress = LiveProgressRecord
+        stopped = current_session().scalar(
+            update(progress)
+            .where(
+                progress.note_id == note_id,
+                progress.lane_status == LaneStatus.ACTIVE,
+                progress.watermark_sequence == watermark_sequence,
+                progress.boundary_sequence.is_(None),
+            )
+            .values(lane_status=LaneStatus.STOPPED_IDLE, lane_failure=failure)
+            .returning(progress.note_id)
+        )
+        return stopped is not None
+
+    @transactional()
     def update_auth_blocked_lanes_active(self) -> tuple[Tsid, ...]:
         statement = (
             update(LiveProgressRecord)
@@ -251,17 +267,25 @@ class LiveProgressDao(BaseDao, LiveProgressRepository):
             )
 
 
-def _state_query(now: datetime) -> Select[tuple[LiveProgressRecord, LiveAttemptRecord, bool]]:
+def _state_query(
+    now: datetime,
+) -> Select[tuple[LiveProgressRecord, LiveAttemptRecord, bool, datetime | None]]:
     # 시도는 progress 를 먼저 세운 뒤에만 생기므로 progress 를 왼쪽에 두고 한 번에 읽습니다.
     # 대기 칸은 `ix_live_context_attempts_waiting` 부분 색인으로 봅니다.
     waiting = aliased(LiveAttemptRecord)
-    waiting_due = exists().where(
+    of_note = (
         waiting.note_id == LiveProgressRecord.note_id,
         fixed(waiting.status, AttemptStatus.FAILED),
-        waiting.next_attempt_at <= now,
     )
+    waiting_due = exists().where(*of_note, waiting.next_attempt_at <= now)
+    next_waiting_at = select(func.min(waiting.next_attempt_at)).where(*of_note).scalar_subquery()
     return (
-        select(LiveProgressRecord, LiveAttemptRecord, waiting_due.label("waiting_due"))
+        select(
+            LiveProgressRecord,
+            LiveAttemptRecord,
+            waiting_due.label("waiting_due"),
+            next_waiting_at.label("next_waiting_at"),
+        )
         .select_from(LiveProgressRecord)
         .outerjoin(
             LiveAttemptRecord,
@@ -271,10 +295,16 @@ def _state_query(now: datetime) -> Select[tuple[LiveProgressRecord, LiveAttemptR
 
 
 def _to_state(
-    progress: LiveProgressRecord, attempt: LiveAttemptRecord | None, waiting_due: bool
+    progress: LiveProgressRecord,
+    attempt: LiveAttemptRecord | None,
+    waiting_due: bool,
+    next_waiting_at: datetime | None,
 ) -> LiveNoteStateDto:
     return LiveNoteStateDto(
-        progress.to_progress(), None if attempt is None else attempt.to_attempt(), waiting_due
+        progress.to_progress(),
+        None if attempt is None else attempt.to_attempt(),
+        waiting_due,
+        next_waiting_at,
     )
 
 

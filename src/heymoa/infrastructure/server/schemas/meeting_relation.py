@@ -1,48 +1,16 @@
-"""새 회의 관계의 공통 전달 초안입니다. 기존 callback에는 연결하지 않습니다."""
+"""회의 분석 결과가 명제 하나의 특정 revision 을 가리키는 wire 참조입니다."""
 
 from typing import Annotated
 
 from pydantic import ConfigDict, Field
 
-from heymoa.application.dto.meeting_analysis.input import ProposalReferenceDto
-from heymoa.application.dto.meeting_analysis.result import MeetingRelationDto
-from heymoa.domain.value_objects.meeting_relation import RelationJudgment
 from heymoa.infrastructure.server.schemas.base import ServerBody
 from heymoa.infrastructure.server.schemas.wire import TsidWire
 
-__all__ = ["MeetingRelationBody", "RelationReferenceBody"]
+__all__ = ["RelationReferenceBody"]
 
 
 class RelationReferenceBody(ServerBody):
     model_config = ConfigDict(extra="forbid")
     proposal_id: TsidWire
     revision: Annotated[int, Field(strict=True, gt=0)]
-
-
-class MeetingRelationBody(ServerBody):
-    source: RelationReferenceBody
-    target: RelationReferenceBody
-    # 종류의 의미는 AI가 소유합니다. 소비자는 미등록 이름도 같은 형식으로 보존합니다.
-    kind: Annotated[str, Field(strict=True, pattern=r"^[A-Z][A-Z0-9_]*$")]
-    definition_version: Annotated[int, Field(strict=True, gt=0)]
-    label: Annotated[str, Field(min_length=1)]
-    judgment: RelationJudgment
-    reason: Annotated[str, Field(min_length=1)]
-    citations: list[TsidWire]
-
-    @classmethod
-    def of(cls, relation: MeetingRelationDto) -> "MeetingRelationBody":
-        return cls(
-            source=_reference(relation.source),
-            target=_reference(relation.target),
-            kind=relation.kind.value,
-            definition_version=relation.definition_version,
-            label=relation.label,
-            judgment=relation.judgment,
-            reason=relation.reason,
-            citations=[str(item) for item in relation.citations],
-        )
-
-
-def _reference(reference: ProposalReferenceDto) -> RelationReferenceBody:
-    return RelationReferenceBody(proposal_id=str(reference.id), revision=reference.revision)

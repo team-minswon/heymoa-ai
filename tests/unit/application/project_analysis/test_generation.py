@@ -54,16 +54,6 @@ async def test_요약은_승인본으로_생성합니다(inputs: ProjectInputDto
     assert (generator.calls, isinstance(result, ProjectSummaryDto)) == (1, True)
 
 
-async def test_불완전_승인본을_빈_첫_프로젝트로_판정하지_않습니다(inputs: ProjectInputDto) -> None:
-    generator = Generator()
-    changed = replace(inputs, project=replace(inputs.project, complete=False))
-    result = await ProjectGenerationService(generator).generate(job(changed))
-    assert (generator.calls, isinstance(result, ProjectFailureDto) and result.code) == (
-        0,
-        "NEW_SOURCE_REQUIRED",
-    )
-
-
 async def test_요약할_원본이_없으면_모델_없이_불가_사유를_보존합니다(
     inputs: ProjectInputDto,
 ) -> None:

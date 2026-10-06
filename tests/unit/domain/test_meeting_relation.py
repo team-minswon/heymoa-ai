@@ -11,12 +11,6 @@ def test_회의_관계_어휘는_실시간_관계_정책과_같습니다() -> No
     assert [kind.value for kind in MeetingRelationKind] == list(RELATIONS.relations)
 
 
-def test_반박만_부모_관계가_아닙니다() -> None:
-    assert [kind for kind in MeetingRelationKind if not kind.is_parent()] == [
-        MeetingRelationKind.CHALLENGES
-    ]
-
-
 @pytest.mark.parametrize(
     ("kind", "source", "target"),
     [

@@ -10,8 +10,6 @@ from typing import Any
 import pytest
 from pydantic import BaseModel
 
-from heymoa.application.dto.meeting_analysis.input import MeetingInputDto
-from heymoa.application.dto.meeting_analysis.refinement import LinkInputDto, LinkPurpose
 from heymoa.infrastructure.agent.analysis.agenda import (
     reading_output,
     reconciliation_output,
@@ -19,12 +17,10 @@ from heymoa.infrastructure.agent.analysis.agenda import (
     synthesis_output,
 )
 from heymoa.infrastructure.agent.analysis.outputs.assignment import AssignmentOutput
-from heymoa.infrastructure.agent.analysis.outputs.meeting import EvaluationOutput
 from heymoa.infrastructure.agent.analysis.outputs.project_relation import (
     ProjectRelationOutput,
 )
 from heymoa.infrastructure.agent.analysis.outputs.project_summary import SummaryOutput
-from heymoa.infrastructure.agent.analysis.relation_links import link_output
 from heymoa.infrastructure.agent.chatbot.explorers.report import ReportOutput
 from heymoa.infrastructure.agent.live.model_io.output import RawOutput
 from heymoa.infrastructure.tools.plan import Plan
@@ -47,7 +43,6 @@ def _ref_siblings(node: Any, path: str = "") -> list[str]:
     [
         AssignmentOutput,
         ProjectRelationOutput,
-        EvaluationOutput,
         SummaryOutput,
         RawOutput,
         ReportOutput,
@@ -60,11 +55,3 @@ def _ref_siblings(node: Any, path: str = "") -> list[str]:
 )
 def test_출력_스키마의_참조_옆에_키워드가_없습니다(schema: type[BaseModel]) -> None:
     assert _ref_siblings(schema.model_json_schema()) == []
-
-
-def test_관계_다듬기_출력_스키마의_참조_옆에_키워드가_없습니다(meeting: MeetingInputDto) -> None:
-    """부모 칸은 enum 과 null 을 함께 받습니다. 그 조합도 참조 옆에 키워드를 남기지 않아야 합니다."""
-    proposals = meeting.current_items[:3]
-    references = tuple(p.reference for p in proposals)
-    call = LinkInputDto(meeting, LinkPurpose.REFINE, proposals, references, references)
-    assert _ref_siblings(link_output(call).model_json_schema()) == []

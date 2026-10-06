@@ -60,7 +60,12 @@ from heymoa.infrastructure.container.analysis_lanes import (
 )
 from heymoa.infrastructure.container.config import Settings
 from heymoa.infrastructure.container.lanes import build_chat, deleted_note_sweep, queue_consumer
-from heymoa.infrastructure.container.live_lanes import build_judge_client, live_dispatch, live_index
+from heymoa.infrastructure.container.live_lanes import (
+    LiveNudges,
+    build_judge_client,
+    live_dispatch,
+    live_index,
+)
 from heymoa.infrastructure.injection import Registry
 from heymoa.infrastructure.llm import drift
 from heymoa.infrastructure.llm.prompts import (
@@ -206,6 +211,7 @@ async def container(
         )
 
         def live_workers() -> list[tuple[_Worker, str]]:
+            nudges = LiveNudges()
             dispatch, relations = live_dispatch(
                 resolved,
                 policy,
@@ -216,12 +222,13 @@ async def container(
                 registry=registry,
                 judge_client=judge_http,
                 tracing=tracing,
+                nudges=nudges,
             )
             # 관계 자리가 먼저 열려야 cycle 의 첫 신호가 자리 밖에서 cycle 을 붙잡지 않습니다.
             first: list[tuple[_Worker, str]] = (
                 [] if relations is None else [(relations, "live-relations")]
             )
-            indexer = live_index(policy, server, registry=registry)
+            indexer = live_index(policy, server, registry=registry, nudges=nudges)
             return [*first, (dispatch, "live-dispatch"), (indexer, "live-index")]
 
         live = _start_live_lane(resolved.runtime, live_workers)
@@ -410,7 +417,6 @@ def assemble(
     return Container(
         settings=settings,
         meeting_analysis=build_meeting_analysis(
-            settings.runtime,
             policies,
             registry,
             server,
@@ -419,7 +425,6 @@ def assemble(
             tracing,
             index,
             build_project_candidates(settings, policies, registry, server),
-            build_proposal_index(policies, registry),
         ),
         project_analysis=build_project_analysis(
             settings.runtime, policies, registry, server, models, prompts, tracing

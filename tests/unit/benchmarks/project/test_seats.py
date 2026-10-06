@@ -21,6 +21,7 @@ from benchmarks.experiment.workflows.port import CaseSet, RunContext
 from benchmarks.grading.rule_checks import Verdict
 from benchmarks.project.relation_checks import check_relation_row
 from benchmarks.settings import DEFAULT_SETTINGS, load_settings
+from heymoa.domain.value_objects.project_relation import ProjectRelationKind
 from heymoa.infrastructure.policies.loading import load_policies
 from tests.paths import DATASETS
 from tests.unit.benchmarks.gateway import StructuredGateway
@@ -31,11 +32,11 @@ RELATIONS = CASE_LOADERS[Workflow.PROJECT_RELATION](
 SUMMARIES = CASE_LOADERS[Workflow.PROJECT_SUMMARY]("synthetic-project-summary-cases-24", DATASETS)
 
 REPLACES = {
-    "relations": [
+    **{kind.value.lower(): [] for kind in ProjectRelationKind},
+    "replaces": [
         {
             "source": "D1",
             "target": 1,
-            "kind": "REPLACES",
             "judgment": "PROPOSED",
             "reason": "3만원 결정을 폐기하고 2만5천원으로 바꿨습니다",
             "conditions": None,
@@ -106,17 +107,11 @@ async def test_기록한_관계_줄을_규칙_층이_읽는다(tmp_path: Path) -
     assert Verdict.VIOLATION not in {check.verdict for check in check_relation_row(row, case)}
 
 
-async def test_불완전한_스냅숏은_게이트웨이로_안_나간다(tmp_path: Path) -> None:
+async def test_설명할_원본이_없는_스냅숏은_게이트웨이로_안_나간다(tmp_path: Path) -> None:
     gateway = StructuredGateway({})
     loaded = _only(SUMMARIES, "17-incomplete-empty")
     await _rows(Workflow.PROJECT_SUMMARY, loaded, Mode.RECORD, tmp_path, gateway)
     assert gateway.calls == 0
-
-
-async def test_불완전한_스냅숏은_실패_코드를_기록한다(tmp_path: Path) -> None:
-    loaded = _only(SUMMARIES, "17-incomplete-empty")
-    rows = await _rows(Workflow.PROJECT_SUMMARY, loaded, Mode.REPLAY, tmp_path, None)
-    assert rows[0]["failure"]["code"] == "NEW_SOURCE_REQUIRED"
 
 
 async def test_요약_자리는_복원한_문장을_기록한다(tmp_path: Path) -> None:

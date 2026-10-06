@@ -16,9 +16,8 @@ from heymoa.application.dto.meeting_analysis.agenda import (
     ReconciliationInputDto,
 )
 from heymoa.application.dto.meeting_analysis.input import MeetingInputDto, MeetingProposalDto
-from heymoa.application.dto.meeting_analysis.summary import RelationKeyDto, SummarySentenceDto
+from heymoa.application.dto.meeting_analysis.summary import SummarySentenceDto
 from heymoa.application.identifiers.tsid import Tsid
-from heymoa.domain.value_objects.meeting_relation import MeetingRelationKind
 from heymoa.infrastructure.agent.analysis.agenda import (
     reading_output,
     reconciliation_output,
@@ -33,11 +32,7 @@ def ordered(meeting: MeetingInputDto) -> tuple[MeetingProposalDto, ...]:
 
 def reading_input(meeting: MeetingInputDto) -> AgendaReadingInputDto:
     first, second, *_ = meeting.current_items
-    return AgendaReadingInputDto(
-        meeting,
-        (first, second),
-        (RelationKeyDto(first.reference, second.reference, MeetingRelationKind.IMPLEMENTS),),
-    )
+    return AgendaReadingInputDto(meeting, (first, second))
 
 
 def sentence(text: str, *labels: str) -> dict[str, Any]:
@@ -90,7 +85,7 @@ async def test_결정_종합의_번호를_옮기고_제목의_명제_번호를_�
     )
 
 
-async def test_해석_렌더는_단위_명제와_그_인용_발화와_관계만_싣습니다(
+async def test_해석_렌더는_단위_명제와_그_인용_발화만_싣습니다(
     meeting: MeetingInputDto,
 ) -> None:
     model = Model({"title": "t", "description": [], "conclusions": [], "open_items": []})
@@ -105,9 +100,8 @@ async def test_해석_렌더는_단위_명제와_그_인용_발화와_관계만_
     assert (
         all(text in rendered for text in texts),
         any(text in rendered for text in others),
-        "P1 IMPLEMENTS P2" in rendered,
         "P3" in rendered,
-    ) == (True, False, True, False)
+    ) == (True, False, False)
 
 
 async def test_스키마에_없는_출력은_구조화_출력_거절입니다(meeting: MeetingInputDto) -> None:
@@ -121,8 +115,8 @@ def pieces(meeting: MeetingInputDto) -> ReconciliationInputDto:
     first, second, *_ = meeting.current_items
     return ReconciliationInputDto(
         (
-            (SummarySentenceDto("일반 배터리를 씁니다.", (first.reference,), ()),),
-            (SummarySentenceDto("손 발전기를 씁니다.", (second.reference,), ()),),
+            (0, SummarySentenceDto("일반 배터리를 씁니다.", (first.reference,))),
+            (1, SummarySentenceDto("손 발전기를 씁니다.", (second.reference,))),
         )
     )
 

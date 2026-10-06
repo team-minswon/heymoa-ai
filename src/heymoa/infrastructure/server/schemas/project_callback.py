@@ -20,11 +20,8 @@ class _ProjectErrorBody(ServerBody):
 
 class ProjectAnalysisCallback(ServerBody):
     model_config = ConfigDict(extra="forbid")
-    request_id: TsidWire
     run_id: TsidWire
     project_id: TsidWire
-    note_id: TsidWire | None
-    """계약에 남은 회의 칸입니다. 회의와 견주는 목적이 없어져 늘 비어 있습니다."""
     input_version: str = Field(min_length=1)
     purpose: ProjectPurpose
     status: Literal["TERMINAL"]
@@ -48,10 +45,8 @@ class ProjectAnalysisCallback(ServerBody):
             raise ValueError("종결 보관된 프로젝트 실행만 전달할 수 있습니다")
         result = run.result
         return cls(
-            request_id=str(run.request_id),
             run_id=str(run.run_id),
             project_id=str(run.project_id),
-            note_id=None,
             input_version=run.input_version,
             purpose=run.purpose,
             status="TERMINAL",

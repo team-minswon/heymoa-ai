@@ -208,7 +208,7 @@ def _record_project(
             }
             for item in screening.task_changes
         ],
-        "dropped": [item.reason for item in screening.dropped],
+        "dropped": list(screening.dropped),
     }
 
 

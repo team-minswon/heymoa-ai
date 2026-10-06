@@ -48,7 +48,6 @@ _LANE_NAME = {
     Workflow.ANALYSIS: "회의 뒤 분석",
     Workflow.MEETING_SUMMARY: "회의 뒤 분석",
     Workflow.SUMMARY_LOSS: "회의 뒤 분석",
-    Workflow.MEETING_EVALUATION: "회의 뒤 분석",
     Workflow.CHAT: "채팅",
 }
 """자리마다 프롬프트의 근거 범위 문장을 고르는 lane 이름입니다. 회의 뒤 분석 자리들은 회의 끝까지의 전사를 봅니다."""
