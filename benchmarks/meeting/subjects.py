@@ -45,7 +45,10 @@ def analysis_subjects(row: dict[str, Any], session: TranscriptSession) -> tuple[
 
 
 def relation_subjects(row: Row, case: MeetingCase) -> tuple[Subject, ...]:
-    """관계마다 하나입니다. UNCERTAIN 관계도 내고 판단은 산출에 적어 둡니다."""
+    """관계마다 하나입니다. UNCERTAIN 관계도 내고 판단은 산출에 적어 둡니다.
+
+    회의 뒤 분석이 회의 안 관계를 내지 않게 된 뒤(APP-922)의 기록에는 관계가 없어 단위도 없습니다.
+    """
     result = region_result(row, AnalysisRegion.RELATIONS)
     if result is None:
         return ()
@@ -58,7 +61,7 @@ def relation_subjects(row: Row, case: MeetingCase) -> tuple[Subject, ...]:
             f"{numbering.proposal(item['target'])} ({item['judgment']})\n"
             f"이유: {item['reason']}\n근거 줄: {numbering.lines(item['citations'])}",
         )
-        for index, item in enumerate(result["relations"], 1)
+        for index, item in enumerate(result.get("relations", ()), 1)
     )
 
 

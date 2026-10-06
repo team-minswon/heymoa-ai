@@ -39,9 +39,6 @@ def _used_prompts() -> set[str]:
         | {spec.prompt for spec in chat.providers.values()}
         | {ClassificationPolicy().prompt, load_policies().live.precision_judge.prompt}
         | {
-            load_policies().meeting_analysis.relation_refine.prompt,
-            load_policies().meeting_analysis.relation_attach.prompt,
-            load_policies().meeting_analysis.relation_connect.prompt,
             load_policies().meeting_analysis.assignments.prompt,
             load_policies().meeting_analysis.project_relations.prompt,
             load_policies().meeting_analysis.agenda_segmentation.prompt,

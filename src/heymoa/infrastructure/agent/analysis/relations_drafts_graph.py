@@ -1,11 +1,10 @@
-"""RELATIONS 영역의 세 갈래 그래프. 서로의 결과를 읽지 않아 한 단계에서 함께 돕니다.
+"""RELATIONS 영역의 두 갈래 그래프. 서로의 결과를 읽지 않아 한 단계에서 함께 돕니다.
 
-    START ─┬─ 관계 다듬기 ───┬→ END
-           ├─ 담당·기한 ─────┤
+    START ─┬─ 담당·기한 ─────┬→ END
            └─ 프로젝트 대비 ─┘
 
-담당·기한과 프로젝트 대비는 실패를 빈 초안으로 줄이는 application 함수를 부릅니다. 다듬기 실패와 바깥
-취소는 그대로 올립니다(`docs/decisions/2026-10-01-dag-flows-use-langgraph.md`).
+두 갈래는 실패를 빈 초안으로 줄이는 application 함수를 부릅니다. 바깥 취소는 그대로 올립니다
+(`docs/decisions/2026-10-01-dag-flows-use-langgraph.md`).
 """
 
 from typing import Any, TypedDict
@@ -18,12 +17,10 @@ from heymoa.application.dto.meeting_analysis.project_relation import (
     ProjectRelationDraftsDto,
     ProjectRelationInputDto,
 )
-from heymoa.application.dto.meeting_analysis.refinement import RefinedRelationsDto
 from heymoa.application.dto.meeting_analysis.relations_drafts import RelationsDraftsDto
 from heymoa.application.interfaces.meeting_analysis import (
     MeetingGenerator,
     ProjectRelationTargets,
-    RelationRefiner,
 )
 from heymoa.application.services.meeting_analysis.relations.generation import (
     generate_assignment_drafts,
@@ -36,7 +33,6 @@ __all__ = ["LangGraphRelationsDrafts"]
 
 class _State(TypedDict, total=False):
     job: MeetingAnalysisJobDto
-    relations: RefinedRelationsDto
     assignments: AssignmentDraftsDto
     project: tuple[ProjectRelationInputDto, ProjectRelationDraftsDto]
 
@@ -45,7 +41,6 @@ class LangGraphRelationsDrafts:
     def __init__(
         self,
         generator: MeetingGenerator,
-        refiner: RelationRefiner,
         projects: ProjectRelationTargets,
         assignment_window: int,
         report_steps: StepReport = lambda _run, _seconds: None,
@@ -54,7 +49,7 @@ class LangGraphRelationsDrafts:
 
         `report_steps` 는 갈래별 시간을 관측에 넘깁니다. 영역 시간은 가장 느린 갈래가 정합니다.
         """
-        self._graph = _build_graph(generator, refiner, projects, assignment_window)
+        self._graph = _build_graph(generator, projects, assignment_window)
         self._report_steps = report_steps
 
     async def generate_drafts(self, job: MeetingAnalysisJobDto) -> RelationsDraftsDto:
@@ -63,21 +58,14 @@ class LangGraphRelationsDrafts:
                 {"job": job}, {"run_name": "meeting-relations-drafts"}
             )
         project, project_relations = state["project"]
-        return RelationsDraftsDto(
-            state["relations"], state["assignments"], project, project_relations
-        )
+        return RelationsDraftsDto(state["assignments"], project, project_relations)
 
 
 def _build_graph(
     generator: MeetingGenerator,
-    refiner: RelationRefiner,
     projects: ProjectRelationTargets,
     assignment_window: int,
 ) -> Any:
-    async def relations(state: _State) -> _State:
-        job = state["job"]
-        return {"relations": await refiner.refine_relations(job.inputs, job.run_id)}
-
     async def assignments(state: _State) -> _State:
         drafts = await generate_assignment_drafts(generator, state["job"], assignment_window)
         return {"assignments": drafts}
@@ -86,11 +74,7 @@ def _build_graph(
         return {"project": await generate_project_drafts(generator, projects, state["job"])}
 
     graph = StateGraph(_State)
-    for name, node in (
-        ("relations", relations),
-        ("assignments", assignments),
-        ("project", project),
-    ):
+    for name, node in (("assignments", assignments), ("project", project)):
         graph.add_node(name, timed(name, node))
         graph.add_edge(START, name)
         graph.add_edge(name, END)

@@ -7,7 +7,6 @@ __all__ = [
     "MeetingAnalysisPolicy",
     "MeetingRetryPolicy",
     "ProjectCandidatePolicy",
-    "RelationRefinementPolicy",
     "require_input_budget",
     "MeetingInputTooLargeError",
 ]
@@ -32,25 +31,6 @@ class MeetingRetryPolicy(BaseModel):
     max_attempts: int = Field(gt=0)
     initial_backoff_seconds: float = Field(ge=0)
     max_backoff_seconds: float = Field(ge=0)
-
-
-class RelationRefinementPolicy(BaseModel):
-    """회의 뒤 관계 다듬기의 호출 크기와 시간입니다. 한계선이고 실측으로 조입니다."""
-
-    model_config = ConfigDict(frozen=True)
-
-    unit_timeout_seconds: float = Field(gt=0)
-    """다듬기 호출 하나의 시간 상한입니다. 재시도까지 이 안에서 끝나야 하고, 넘으면 그 호출만 초안을 남깁니다."""
-    max_concurrency: int = Field(gt=0)
-    """동시에 나가는 다듬기 호출 수입니다."""
-    max_cluster_proposals: int = Field(gt=0)
-    """이보다 큰 덩어리는 다듬지 않고 초안을 그대로 둡니다. 호출 하나가 감당할 명제 수입니다."""
-    attach_batch_size: int = Field(gt=0)
-    """혼자인 명제를 대표에 잇는 호출 하나에 싣는 명제 수입니다."""
-    max_attach_parents: int = Field(gt=0)
-    """그 호출 하나에 싣는 부모 후보 수입니다. 명제마다의 후보는 `relations.yml` 의 후보 상한이 줄입니다."""
-    max_connect_proposals: int = Field(gt=0)
-    """대표끼리 잇는 호출 하나에 싣는 대표 수입니다. 넘으면 발화 순으로 나눠 따로 묻습니다."""
 
 
 class AgendaSummaryPolicy(BaseModel):
@@ -128,10 +108,6 @@ class MeetingAnalysisPolicy(BaseModel):
     늘리지 않으므로(ShedLock 의 `lockAtMostFor`) 한 판 기한에 보관 쓰기 여유를 더한 길이여야 살아 있는
     실행이 선점되지 않습니다. 갱신이 켜지면 `analysis_queue.lease_renewal` 의 TTL 을 주기마다 늘리므로
     이 값과 한 판 기한의 관계는 뜻이 없습니다. 준비 대기는 소유자를 세우기 전이라 들지 않습니다."""
-    relation_refine: MeetingCall
-    relation_attach: MeetingCall
-    relation_connect: MeetingCall
-    relation_refinement: RelationRefinementPolicy
     assignments: MeetingCall
     project_relations: MeetingCall
     agenda_segmentation: MeetingCall
@@ -163,7 +139,6 @@ class MeetingAnalysisPolicy(BaseModel):
         같으면 첫 시도가 시간을 다 쓰는 순간 자리도 함께 끝나 재시도 예산이 말뿐입니다.
         """
         regions = (self.assignments, self.project_relations)
-        links = (self.relation_refine, self.relation_attach, self.relation_connect)
         agendas = (
             self.agenda_segmentation,
             self.agenda_reading,
@@ -172,12 +147,6 @@ class MeetingAnalysisPolicy(BaseModel):
         )
         if any(call.timeout_seconds >= self.run_timeout_seconds for call in regions):
             raise ValueError("영역 호출 한 번의 시간이 한 판 기한보다 짧아야 합니다")
-        if self.relation_refinement.unit_timeout_seconds >= self.run_timeout_seconds:
-            raise ValueError("관계 다듬기의 단위 시간이 한 판 기한보다 짧아야 합니다")
-        if any(
-            call.timeout_seconds >= self.relation_refinement.unit_timeout_seconds for call in links
-        ):
-            raise ValueError("관계 다듬기 호출 한 번의 시간이 단위 시간보다 짧아야 합니다")
         unit = self.agenda_summary.unit_timeout_seconds
         if any(call.timeout_seconds >= unit for call in agendas):
             raise ValueError("안건 요약 호출 한 번의 시간이 단위 시간보다 짧아야 합니다")

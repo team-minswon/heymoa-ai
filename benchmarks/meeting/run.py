@@ -32,7 +32,6 @@ from heymoa.application.services.meeting_analysis.meeting_generation_service imp
 from heymoa.infrastructure.agent.analysis.agenda_graph import LangGraphAgendaSummarizer
 from heymoa.infrastructure.agent.analysis.meeting import LangChainMeetingGenerator
 from heymoa.infrastructure.agent.analysis.meeting_graph import LangGraphMeetingGeneration
-from heymoa.infrastructure.agent.analysis.relation_refinement_graph import LangGraphRelationRefiner
 from heymoa.infrastructure.agent.analysis.relations_drafts_graph import LangGraphRelationsDrafts
 from heymoa.infrastructure.llm.prompts import PromptSource
 from heymoa.infrastructure.llm.registry import ModelRegistry
@@ -76,7 +75,6 @@ async def analyze_meeting(
         policy,
         models,
         prompts,
-        relations=policies.relations,
     )
     agendas = AgendaRoute(
         LangGraphAgendaSummarizer(generator, policy.agenda_summary),
@@ -88,7 +86,6 @@ async def analyze_meeting(
             policy,
             relations=LangGraphRelationsDrafts(
                 generator,
-                LangGraphRelationRefiner(generator, policies.relations, policy.relation_refinement),
                 _NoProjectTargets(),
                 policy.assignment_window,
             ),

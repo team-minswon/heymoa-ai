@@ -12,10 +12,6 @@ from heymoa.application.dto.live import LiveSnapshotDto, ProposalDto
 from heymoa.application.dto.meeting_analysis.agenda import AgendaSummaryDto
 from heymoa.application.dto.meeting_analysis.input import MeetingInputDto
 from heymoa.application.dto.meeting_analysis.project_relation import ProjectRelationInputDto
-from heymoa.application.dto.meeting_analysis.refinement import (
-    RefinedRelationsDto,
-    RefinementReportDto,
-)
 from heymoa.application.dto.meeting_analysis.summary import SummaryResultDto
 from heymoa.application.dto.notes import (
     NoteProposalsDto,
@@ -43,7 +39,6 @@ __all__ = [
     "Deleted",
     "EmptyAgendas",
     "EmptyProjects",
-    "NoRelations",
     "UnreachableProjects",
     "Measure",
     "Search",
@@ -266,13 +261,6 @@ class UnreachableProjects:
         self, reader: KnowledgeReaderDto, inputs: MeetingInputDto
     ) -> ProjectRelationInputDto:
         raise AssertionError("이 검사는 프로젝트 대비에 닿지 않아야 합니다")
-
-
-class NoRelations:
-    """관계 다듬기가 관계 없음으로 끝나는 자리입니다. 호출 하나 없이 빈 보고를 냅니다."""
-
-    async def refine_relations(self, inputs: MeetingInputDto, run_id: Tsid) -> RefinedRelationsDto:
-        return RefinedRelationsDto((), RefinementReportDto(0, 0, 0, 0, (), 0, (), 0))
 
 
 class EmptyAgendas:

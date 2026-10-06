@@ -2,20 +2,16 @@ from dataclasses import dataclass
 from enum import StrEnum
 
 from heymoa.application.dto.meeting_analysis.assignment import AssignmentDto
-from heymoa.application.dto.meeting_analysis.input import ProposalReferenceDto
 from heymoa.application.dto.meeting_analysis.project_relation import (
     MeetingProjectRelationDto,
     TaskChangeDto,
 )
 from heymoa.application.dto.meeting_analysis.summary import SummaryResultDto
 from heymoa.application.identifiers.tsid import Tsid
-from heymoa.domain.value_objects.meeting_relation import MeetingRelationKind, RelationJudgment
 
 __all__ = [
     "AnalysisRegion",
-    "ContextAdditionDto",
     "EVALUATION_RETIRED",
-    "MeetingRelationDto",
     "RegionFailureDto",
     "RegionResult",
     "RegionSuccessDto",
@@ -32,51 +28,9 @@ class AnalysisRegion(StrEnum):
 
 
 @dataclass(frozen=True, slots=True)
-class MeetingRelationDto:
-    """회의 명제 사이 관계 하나입니다. 출발이 자식, 도착이 부모입니다.
-
-    `label`·`definition_version` 은 만들 때의 정의를 고정해, 보관·전달에서 현재 정의로 다시 해석하지
-    않게 합니다.
-    """
-
-    source: ProposalReferenceDto
-    target: ProposalReferenceDto
-    kind: MeetingRelationKind
-    judgment: RelationJudgment
-    reason: str
-    citations: tuple[Tsid, ...]
-    label: str
-    definition_version: int
-
-    def __post_init__(self) -> None:
-        if self.source.id == self.target.id or not self.reason.strip():
-            raise ValueError("관계에는 서로 다른 끝점과 이유가 필요합니다")
-        if type(self.source) is not type(self.target):
-            raise ValueError("회의 관계는 같은 종류의 끝점을 참조해야 합니다")
-        if self.judgment is RelationJudgment.PROPOSED and not self.citations:
-            raise ValueError("관계 제안에는 실제 전사 근거가 필요합니다")
-        if not self.label.strip() or self.definition_version < 1:
-            raise ValueError("관계에는 정의의 이름과 버전이 필요합니다")
-
-
-@dataclass(frozen=True, slots=True)
-class ContextAdditionDto:
-    proposal: ProposalReferenceDto
-    explanation: str
-    citations: tuple[Tsid, ...]
-    judgment: RelationJudgment
-
-    def __post_init__(self) -> None:
-        if not self.explanation.strip():
-            raise ValueError("맥락 설명이 비었습니다")
-        if self.judgment is RelationJudgment.PROPOSED and not self.citations:
-            raise ValueError("맥락 설명에는 실제 전사 근거가 필요합니다")
-
-
-@dataclass(frozen=True, slots=True)
 class RelationResultDto:
-    contexts: tuple[ContextAdditionDto, ...]
-    relations: tuple[MeetingRelationDto, ...]
+    """회의 명제를 프로젝트 지식에 견준 결과입니다. 회의 안 관계는 실시간 흐름이 원장에 쌓아 여기 없습니다."""
+
     assignments: tuple[AssignmentDto, ...] = ()
     """현재 할 일 명제마다 담당·기한 하나입니다. 할 일이 없는 회의는 비어 있습니다."""
     project_relations: tuple[MeetingProjectRelationDto, ...] = ()

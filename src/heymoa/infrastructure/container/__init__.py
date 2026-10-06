@@ -410,7 +410,6 @@ def assemble(
     return Container(
         settings=settings,
         meeting_analysis=build_meeting_analysis(
-            settings.runtime,
             policies,
             registry,
             server,
@@ -419,7 +418,6 @@ def assemble(
             tracing,
             index,
             build_project_candidates(settings, policies, registry, server),
-            build_proposal_index(policies, registry),
         ),
         project_analysis=build_project_analysis(
             settings.runtime, policies, registry, server, models, prompts, tracing

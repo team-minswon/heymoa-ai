@@ -6,7 +6,6 @@ from opentelemetry import metrics
 from opentelemetry.metrics import Meter
 
 from heymoa.application.dto.meeting_analysis.agenda import AgendaSummaryDto, UnitFailure
-from heymoa.application.dto.meeting_analysis.refinement import RefinedRelationsDto
 from heymoa.application.dto.meeting_analysis.result import (
     AnalysisRegion,
     RegionFailureDto,
@@ -35,10 +34,6 @@ class MeetingAnalysisObserver:
         self._agenda_units = meter.create_counter("heymoa.meeting_analysis.agenda_unit")
         self._agenda_changed = meter.create_counter(
             "heymoa.meeting_analysis.agenda_changed_conclusion"
-        )
-        self._refinement = meter.create_counter("heymoa.meeting_analysis.relation_refinement")
-        self._refinement_cluster = meter.create_histogram(
-            "heymoa.meeting_analysis.relation_refinement.cluster_size"
         )
         self._releases = meter.create_counter("heymoa.meeting_analysis.release")
         # 드문 사건이라 계열을 0 으로 먼저 둡니다. 첫 사건 때 생기면 increase() 가 그 표본을 놓칩니다.
@@ -141,24 +136,6 @@ class MeetingAnalysisObserver:
                 summary.changed_conclusions,
                 ",".join(f"{stage}:{count}" for stage, count in drops.items() if count) or "none",
             )
-
-    def report_relation_refinement(self, run_id: Tsid, refined: RefinedRelationsDto) -> None:
-        """관계 다듬기 한 판의 수를 종류(`outcome`)별로 더하고 덩어리 크기를 남깁니다."""
-        report = refined.report
-        for outcome, count in (
-            ("relation", len(refined.relations)),
-            ("inherited", report.inherited),
-            ("cut", report.cut),
-            ("changed", report.changed),
-            ("filled", report.filled),
-            ("call", report.calls),
-            ("call_failed", len(report.failures)),
-            ("dropped", report.dropped),
-            ("ledger_failed", int(report.ledger_failed)),
-        ):
-            self._refinement.add(count, {"outcome": outcome})
-        for size in report.cluster_sizes:
-            self._refinement_cluster.record(size)
 
     def report_steps(self, graph: str, run_id: Tsid, seconds: Mapping[str, float]) -> None:
         """그래프 한 판의 단계별 시간을 한 줄로 남깁니다. 영역 안에서 어디가 오래 걸렸는지 봅니다."""

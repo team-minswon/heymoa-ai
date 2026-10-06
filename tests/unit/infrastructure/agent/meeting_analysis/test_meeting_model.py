@@ -12,7 +12,6 @@ from heymoa.application.dto.meeting_analysis.assignment import (
     AssignmentInputDto,
 )
 from heymoa.application.dto.meeting_analysis.input import MeetingInputDto
-from heymoa.application.dto.meeting_analysis.refinement import LinkInputDto, LinkPurpose
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.policies.meeting_analysis import MeetingInputTooLargeError
 from heymoa.application.services.meeting_analysis.relations.assignments import (
@@ -20,7 +19,6 @@ from heymoa.application.services.meeting_analysis.relations.assignments import (
 )
 from heymoa.infrastructure.agent.analysis.meeting import LangChainMeetingGenerator
 from heymoa.infrastructure.agent.analysis.outputs.assignment import AssignmentOutput
-from heymoa.infrastructure.agent.analysis.relation_links import link_output
 from heymoa.infrastructure.llm.prompts import StaticPrompts
 from heymoa.infrastructure.llm.registry import ModelRegistry
 from heymoa.infrastructure.policies.loading import load_policies
@@ -79,7 +77,6 @@ def build(model: Model, **updates: Any) -> LangChainMeetingGenerator:
         policies.meeting_analysis.model_copy(update=updates),
         registry,
         StaticPrompts(policies.prompt_fallbacks),
-        relations=policies.relations,
     )
 
 
@@ -88,12 +85,6 @@ ASSIGNMENTS: dict[str, Any] = {"assignments": []}
 
 def assignments_call(meeting: MeetingInputDto) -> AssignmentInputDto:
     return select_assignment_windows(meeting, 3)
-
-
-def links_call(meeting: MeetingInputDto) -> LinkInputDto:
-    proposals = meeting.current_items[:3]
-    references = tuple(p.reference for p in proposals)
-    return LinkInputDto(meeting, LinkPurpose.REFINE, proposals, references, references)
 
 
 async def test_구조화_출력_설정을_유지합니다(meeting: MeetingInputDto) -> None:
@@ -170,37 +161,11 @@ async def test_구조화_출력_실패는_재시도하지_않습니다(meeting: 
     assert model.invocations == 1
 
 
-async def test_관계_다듬기는_자식마다_부모를_번호_그대로_옮깁니다(meeting: MeetingInputDto) -> None:
-    output = {
-        "parents": [
-            {
-                "child": "P2",
-                "parent": "P1",
-                "kind": "IMPLEMENTS",
-                "judgment": "PROPOSED",
-                "reason": "결정의 실행입니다.",
-                "citations": [1],
-            }
-        ],
-        "challenges": [],
-    }
-    drafts = await build(Model(output)).link_relations(links_call(meeting), Tsid(401))
-    assert [(d.child, d.parent, d.kind) for d in drafts.links] == [(2, 1, "IMPLEMENTS")]
-
-
-async def test_관계_다듬기_입력은_관계_종류의_정의를_싣습니다(meeting: MeetingInputDto) -> None:
-    model = Model({"parents": [], "challenges": []})
-    await build(model).link_relations(links_call(meeting), Tsid(401))
-    definition = load_policies().relations.rule("IMPLEMENTS").definition
-    assert any(definition in str(message.content) for message in model.messages)
-
-
 def test_출력_스키마는_중첩_필드도_누락과_추가를_허용하지_않습니다(
     meeting: MeetingInputDto,
 ) -> None:
     schemas = [
         AssignmentOutput.model_json_schema(),
-        link_output(links_call(meeting)).model_json_schema(),
     ]
     objects = [
         item

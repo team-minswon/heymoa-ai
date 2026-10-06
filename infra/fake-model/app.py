@@ -270,8 +270,6 @@ def _output(payload: dict[str, Any]) -> dict[str, Any]:
         return _live_output(payload)
     if name == PRECISION_SCHEMA:
         return _precision_output(payload)
-    if name == LINKS_SCHEMA:
-        return _links(_text_input(payload, "[부모를 정할 명제]"))
     if name in MEETING_OUTPUTS:
         return MEETING_OUTPUTS[name](_rendered_input(payload))
     if name in AGENDA_OUTPUTS:
@@ -463,50 +461,6 @@ def _rendered_input(payload: dict[str, Any], key: str | None = None) -> dict[str
         if isinstance(parsed, dict) and (key is None or key in parsed):
             return parsed
     return {}
-
-
-LINKS_SCHEMA = "LinksOutput"
-"""회의 뒤 관계 다듬기의 출력 스키마 이름입니다. 입력은 JSON 이 아니라 표시 글이라 따로 읽습니다."""
-
-
-def _text_input(payload: dict[str, Any], marker: str) -> str:
-    """`marker` 가 든 마지막 입력 글입니다."""
-    for message in reversed(payload.get("input", ())):
-        content = message.get("content")
-        if isinstance(content, list):
-            content = "".join(part.get("text", "") for part in content if isinstance(part, dict))
-        if isinstance(content, str) and marker in content:
-            return content
-    return ""
-
-
-def _links(text: str) -> dict[str, Any]:
-    """할 일마다 부모 후보의 첫 결정을 IMPLEMENTS 부모로, 나머지 자식은 부모 없음으로 냅니다."""
-    kinds = dict(re.findall(r"^(P\d+) \(([A-Z_]+)\) ", text, re.M))
-    cited = {
-        label: [int(n) for n in re.findall(r"\d+", numbers)][:1]
-        for label, numbers in re.findall(r"^(P\d+) \([A-Z_]+\) .*근거 발화 \[(.*)\]$", text, re.M)
-    }
-    found = re.search(r"\[부모 후보\] (.*)", text)
-    parents = found.group(1).split() if found else []
-    decision = next((p for p in parents if kinds.get(p) == "DECISION"), None)
-    children = re.findall(r"^(P\d+) \([A-Z_]+\): ", text, re.M)
-
-    def parent_of(child: str) -> dict[str, Any]:
-        if kinds.get(child) == "ACTION_ITEM" and decision is not None and cited.get(child):
-            return {"parent": decision, "kind": "IMPLEMENTS", **_judged(cited[child])}
-        return {
-            "parent": None,
-            "kind": None,
-            "judgment": "UNCERTAIN",
-            "reason": "짝 확인용 부모 없음입니다",
-            "citations": [],
-        }
-
-    return {
-        "parents": [{"child": child, **parent_of(child)} for child in children],
-        "challenges": [],
-    }
 
 
 def _summary(rendered: dict[str, Any]) -> dict[str, Any]:

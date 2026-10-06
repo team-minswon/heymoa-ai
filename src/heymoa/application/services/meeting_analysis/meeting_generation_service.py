@@ -5,7 +5,6 @@ from dataclasses import dataclass
 
 from heymoa.application.dto.meeting_analysis.agenda import AgendaSummaryDto
 from heymoa.application.dto.meeting_analysis.job import MeetingAnalysisJobDto
-from heymoa.application.dto.meeting_analysis.refinement import RefinedRelationsDto
 from heymoa.application.dto.meeting_analysis.relations_drafts import RelationsDraftsDto
 from heymoa.application.dto.meeting_analysis.result import (
     EVALUATION_RETIRED,
@@ -67,20 +66,15 @@ class MeetingGenerationService:
         relations: RelationsDraftsGenerator,
         agendas: AgendaRoute,
         run_timeout_seconds: float | None = None,
-        report_refinement: Callable[[Tsid, RefinedRelationsDto], None] = lambda _run, _refined: (
-            None
-        ),
     ) -> None:
         self._readiness = readiness
         self._result_version_factory = result_version_factory
         self._relations = relations
-        """관계 다듬기·담당·기한·프로젝트 대비를 함께 돌립니다."""
+        """담당·기한과 프로젝트 대비를 함께 돌립니다."""
         self._run_timeout = run_timeout_seconds
         """한 판 전체 기한입니다. 없으면 영역별 기한만 둡니다."""
         self._agendas = agendas
         """SUMMARY 를 안건 경계·안건별 해석으로 만듭니다."""
-        self._report_refinement = report_refinement
-        """관계 다듬기의 수를 관측에 넘깁니다."""
 
     @classmethod
     def from_policy(
@@ -90,9 +84,6 @@ class MeetingGenerationService:
         *,
         relations: RelationsDraftsGenerator,
         agendas: AgendaRoute,
-        report_refinement: Callable[[Tsid, RefinedRelationsDto], None] = lambda _run, _refined: (
-            None
-        ),
     ) -> "MeetingGenerationService":
         """회의 분석 정책으로 영역 생성을 세웁니다. 제품 조립과 벤치마크가 같은 정책 값을 같은 자리에 꽂습니다."""
         return cls(
@@ -101,7 +92,6 @@ class MeetingGenerationService:
             relations=relations,
             run_timeout_seconds=policy.run_timeout_seconds,
             agendas=agendas,
-            report_refinement=report_refinement,
         )
 
     async def find_failure(self, job: MeetingAnalysisJobDto) -> RegionFailureDto | None:
@@ -135,7 +125,7 @@ class MeetingGenerationService:
     async def generate_relations(
         self, job: MeetingAnalysisJobDto, deadline: float | None
     ) -> Outcome[RelationResultDto]:
-        """원장 초안을 다듬어 관계를 만듭니다."""
+        """회의 명제를 프로젝트 지식에 견주고 할 일마다 담당·기한을 정합니다."""
         return await self._before(job, AnalysisRegion.RELATIONS, deadline, self._generate_relations)
 
     async def generate_summary(
@@ -166,17 +156,16 @@ class MeetingGenerationService:
             return _RUN_TIMEOUT
 
     async def _generate_relations(self, job: MeetingAnalysisJobDto) -> Outcome[RelationResultDto]:
-        """관계 다듬기는 필수이고 담당·기한과 프로젝트 대비 실패는 선택 결과로 격리합니다."""
+        """담당·기한과 프로젝트 대비 실패는 그 갈래의 빈 결과로 격리합니다."""
 
         async def generate() -> RelationsDraftsDto | RelationResultDto:
             if _is_empty(job):
-                return RelationResultDto((), ())
+                return RelationResultDto()
             return await self._relations.generate_drafts(job)
 
         def validate(raw: RelationsDraftsDto | RelationResultDto) -> RelationResultDto:
             if isinstance(raw, RelationResultDto):
                 return raw
-            self._report_refinement(job.run_id, raw.relations)
             return screen_relations_drafts(job, raw)
 
         return await self._attempt(job, AnalysisRegion.RELATIONS, lambda _: generate(), validate)

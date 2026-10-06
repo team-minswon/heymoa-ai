@@ -1,7 +1,4 @@
 import json
-from dataclasses import replace
-from hashlib import sha256
-from typing import Any
 
 import pytest
 
@@ -9,10 +6,7 @@ from heymoa.application.dto.meeting_analysis.input import ProposalReferenceDto
 from heymoa.application.dto.meeting_analysis.result import (
     EVALUATION_RETIRED,
     AnalysisRegion,
-    ContextAdditionDto,
-    MeetingRelationDto,
     RegionSuccessDto,
-    RelationResultDto,
 )
 from heymoa.application.dto.meeting_analysis.summary import (
     AgendaSectionDto,
@@ -20,61 +14,16 @@ from heymoa.application.dto.meeting_analysis.summary import (
     SummarySentenceDto,
 )
 from heymoa.application.identifiers.tsid import Tsid
-from heymoa.domain.value_objects.meeting_relation import MeetingRelationKind, RelationJudgment
 from heymoa.infrastructure.persistence.runs.meeting_archive import (
     archive_region,
     decode_region,
     encode_region,
 )
-from heymoa.infrastructure.server.schemas.meeting_relation import (
-    MeetingRelationBody,
-    RelationReferenceBody,
-)
+from heymoa.infrastructure.server.schemas.meeting_relation import RelationReferenceBody
 from heymoa.infrastructure.server.schemas.meeting_result_archive import parse_archived_result
 from heymoa.infrastructure.server.schemas.meeting_results import (
     MeetingSummaryBody,
 )
-
-
-def relation() -> MeetingRelationDto:
-    return MeetingRelationDto(
-        ProposalReferenceDto(Tsid(2), 1),
-        ProposalReferenceDto(Tsid(3), 1),
-        MeetingRelationKind.IMPLEMENTS,
-        RelationJudgment.PROPOSED,
-        "결정의 실행입니다.",
-        (Tsid(101),),
-        "결정 실행",
-        1,
-    )
-
-
-def test_만든_당시의_관계_정의_이름과_버전을_보관합니다() -> None:
-    result = replace(relation(), label="당시 이름", definition_version=2)
-    archived = archive_region(
-        AnalysisRegion.RELATIONS, RegionSuccessDto(Tsid(500), RelationResultDto((), (result,)))
-    )
-    assert archived.body is not None
-    stored = json.loads(archived.body)
-    assert (
-        stored["format_version"],
-        stored["relations"][0]["label"],
-        stored["relations"][0]["definition_version"],
-    ) == (1, "당시 이름", 2)
-
-
-def test_서버_전송_변환이_실패해도_내부_보관은_영향받지_않습니다(monkeypatch: Any) -> None:
-    def fail(*args: Any) -> None:
-        raise RuntimeError("wire changed")
-
-    monkeypatch.setattr(MeetingRelationBody, "of", fail)
-    archived = archive_region(
-        AnalysisRegion.RELATIONS, RegionSuccessDto(Tsid(500), RelationResultDto((), (relation(),)))
-    )
-    assert archived.body is not None and json.loads(archived.body)["relations"][0]["source"] == {
-        "id": str(Tsid(2)),
-        "revision": 1,
-    }
 
 
 def test_버전_없는_기존_전송_본문도_그대로_재조회합니다() -> None:
@@ -136,35 +85,6 @@ def test_안건_묶음_모양의_옛_요약_보관본은_형식_오류입니다(
 def test_요약_왕복은_보관_본문을_바꾸지_않습니다() -> None:
     first = archive_region(AnalysisRegion.SUMMARY, RegionSuccessDto(Tsid(500), summary()))
     assert decode_region(encode_region(first)) == first
-
-
-def test_기존_관계_영역의_보관_본문은_바이트_단위로_같습니다() -> None:
-    """요약 영역을 더하기 전(pro-34 `14748935`)의 같은 입력에서 잰 digest 입니다."""
-    result = RelationResultDto(
-        (
-            ContextAdditionDto(
-                ProposalReferenceDto(Tsid(1), 2), "맥락", (Tsid(31),), RelationJudgment.PROPOSED
-            ),
-        ),
-        (
-            MeetingRelationDto(
-                ProposalReferenceDto(Tsid(1), 2),
-                ProposalReferenceDto(Tsid(4), 1),
-                MeetingRelationKind.IMPLEMENTS,
-                RelationJudgment.UNCERTAIN,
-                "이유",
-                (),
-                "결정 실행",
-                1,
-            ),
-        ),
-    )
-    archived = archive_region(AnalysisRegion.RELATIONS, RegionSuccessDto(Tsid(9), result))
-    assert (
-        archived.body is not None
-        and sha256(archived.body).hexdigest()
-        == "0aff23642dba2496a9f075aeb74492c8c71fe27a9bad660b66b821c5f6a759b0"
-    )
 
 
 def test_옛_평가_성공_보관본은_퇴역_실패로_읽습니다() -> None:

@@ -16,7 +16,6 @@ from heymoa.application.dto.meeting_analysis.project_relation import (
     ProjectRelationDraftsDto,
     ProjectRelationInputDto,
 )
-from heymoa.application.dto.meeting_analysis.refinement import RefinedRelationsDto
 from heymoa.application.dto.meeting_analysis.relations_drafts import RelationsDraftsDto
 from heymoa.application.dto.meeting_analysis.report import TargetCollectionReportDto
 from heymoa.application.dto.meeting_analysis.result import (
@@ -40,7 +39,6 @@ __all__ = [
     "MeetingResultNotifier",
     "ProjectRelationGenerator",
     "ProjectRelationTargets",
-    "RelationRefiner",
     "RelationsDraftsGenerator",
     "TargetCollectionObserver",
 ]
@@ -88,21 +86,11 @@ class MeetingGenerator(ProjectRelationGenerator, Protocol):
         ...
 
 
-class RelationRefiner(Protocol):
-    async def refine_relations(self, inputs: MeetingInputDto, run_id: Tsid) -> RefinedRelationsDto:
-        """실시간 원장의 초안을 이어받아 덩어리마다 다듬고 부모가 하나인 나무로 모읍니다.
-
-        원장을 못 읽거나 호출 하나가 실패해도 결과를 냅니다. 그 사실은 보고에 남습니다. 최악은 초안 그대로이고,
-        초안이 없으면 관계 없음입니다. 취소는 전파합니다.
-        """
-        ...
-
-
 class RelationsDraftsGenerator(Protocol):
     async def generate_drafts(self, job: MeetingAnalysisJobDto) -> RelationsDraftsDto:
-        """관계 다듬기·담당·기한·프로젝트 대비를 함께 돌립니다. 셋은 서로의 결과를 읽지 않습니다.
+        """담당·기한과 프로젝트 대비를 함께 돌립니다. 둘은 서로의 결과를 읽지 않습니다.
 
-        담당·기한과 프로젝트 대비의 실패는 빈 초안으로 줄입니다. 다듬기 실패와 취소는 전파합니다.
+        각 갈래의 실패는 빈 초안으로 줄입니다. 취소는 전파합니다.
         """
         ...
 

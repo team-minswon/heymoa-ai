@@ -11,7 +11,6 @@
 |---|---|---|
 | 채팅 | 순환. 무엇을 몇 번 부를지 모델이 정해 상한과 checkpoint가 따라온다 | `agent/chatbot/` · 아래 |
 | 회의 뒤 분석 | 영역 셋을 의존만큼 함께 돌리고 서버 순서로 냄. checkpoint 없음 | `agent/analysis/meeting_graph.py` · 아래 |
-| 회의 뒤 관계 다듬기 | 원장 초안 → 덩어리 → 호출마다 다듬기(Send) → 한 나무로 조립. 회의 그래프의 RELATIONS 노드 안에서 돈다(APP-601) | `agent/analysis/relation_refinement_graph.py` · 아래 |
 | 회의 Summary 안건 경로 | 경계 → 해석(Send)·종합 → 나뉜 안건의 조각 결론 대조(Send) → 조립. 회의 그래프의 SUMMARY 노드 안에서 돈다 | `agent/analysis/agenda_graph.py` · 아래 |
 | 실시간 분류 | 직선 4노드. 임베딩·색인·모델 세 호출이고 노드는 순수 함수를 부른다(APP-452) | `agent/live/graph.py` |
 | 실시간 관계 | 도착 모으기 → 도착마다 판정(Send) → 이력 반영. 분류 cycle 밖에서 돈다(APP-775) | `agent/live/relations/graph.py` · [live-lane](live-lane.md#관계-흐름) |
@@ -31,7 +30,8 @@ flowchart LR
 ```
 
 요약은 안건 경로 하나이고 관계를 읽지 않는다. relations·summary 가 START 에서 함께 나가고 서로를 기다리거나
-닫지 않는다(APP-922).
+닫지 않는다(APP-922). RELATIONS 는 프로젝트 대비(`project_relations`·`task_changes`)와 담당·기한(`assignments`)만
+싣는다. 회의 안 관계는 실시간 흐름이 원장에 쌓고 회의 뒤에는 다시 판정하지 않는다.
 
 EVALUATION 은 더 만들지 않는다(APP-922). 옛 요청에 실려 오면 그래프 밖에서 모델 없이 `REGION_RETIRED` 로 닫고,
 옛 보관본의 평가 성공도 같은 실패로 읽는다.
@@ -41,30 +41,10 @@ EVALUATION 은 더 만들지 않는다(APP-922). 옛 요청에 실려 오면 그
 (`stream_mode="custom"`), `LangGraphMeetingGeneration` 이 앞 영역이 다 나올 때까지 붙잡았다가
 요청 영역 순서(RELATIONS → EVALUATION → SUMMARY)로 내보낸다. 호출자가 보관하는 동안에도 도는 영역은 계속 돈다.
 
-사용자가 읽는 글에 명제 label·전사 번호를 적지 말라는 문장을 관계 다듬기 지시에 둔다.
 영역 노드 시간은 `heymoa.meeting_analysis.region.duration`(영역·사유), 호출별 토큰은
 `heymoa.meeting_analysis.call.tokens`(영역·호출·종류: prefill·cache_read·cache_write·output)로 남는다.
 안건 요약의 대체 비율은 `agenda_fallback` ÷ `agenda_unit`(단계별)이다. 대조 단계의 단위는 대조한 안건이고,
 대조가 결론에서 뺀 앞 결론 수는 `agenda_changed_conclusion` 이다.
-
----
-
-# 회의 뒤 관계 다듬기 그래프
-
-```mermaid
-flowchart LR
-    S(["START"]) --> I["<b>inherit</b><br/>원장 현재 관계 → 초안<br/>못 읽으면 초안 없이"]
-    I --> P["<b>plan</b><br/>부모 관계로 덩어리·대표<br/>혼자인 명제 후보(색인 RRF)"]
-    P -->|"Send × 호출"| K["<b>link</b><br/>덩어리 다듬기 · 혼자인 명제 잇기 · 대표끼리 잇기<br/>실패면 그 덩어리 초안"]
-    P -->|"호출 없음"| A
-    K --> A["<b>assemble</b><br/>부모 하나 · 쌍 하나 · cycle 없음 · 반박 상한"]
-    A --> E(["END"])
-```
-
-관계 어휘는 실시간 원장과 같은 `relations.yml` 하나다. 출발이 자식, 도착이 부모이고 반박(`CHALLENGES`)만 부모
-관계가 아니다. 사람이 승인한 관계는 그대로 내고 기각한 쌍은 다시 만들지 않는다. 판마다 로그 한 줄
-(`회의 관계 다듬기: run_id·relations·inherited·cut·changed·filled·clusters·largest·calls·failed·dropped·ledger_failed`)
-로 남는다. 호출 크기·동시 실행·단위 시간은 `meeting_analysis.relation_refinement` 이 갖는다.
 
 ---
 

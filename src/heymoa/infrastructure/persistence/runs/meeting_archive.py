@@ -40,10 +40,6 @@ def snapshot_job(job: MeetingAnalysisJobDto) -> bytes:
     )
 
 
-_ADDED_RELATION_LISTS = ("assignments", "project_relations", "task_changes")
-"""관계 결과에 나중에 더한 목록입니다. 비었으면 빼서 이미 보관한 본문과 같은 바이트로 둡니다."""
-
-
 def archive_region(
     region: AnalysisRegion,
     outcome: RegionSuccessDto[RegionResult] | RegionFailureDto,
@@ -58,10 +54,6 @@ def archive_region(
         raise ValueError("보관 영역과 결과 종류가 다릅니다")
     # 내부 보관 형식의 첫 버전입니다. 버전 없는 기존 본문은 읽을 때 그대로 보존합니다.
     body = {"format_version": 1, **asdict(result)}
-    if isinstance(result, RelationResultDto):
-        for key in _ADDED_RELATION_LISTS:
-            if not body[key]:
-                del body[key]
     return ArchivedRegionDto(region, outcome.version, to_archive_json(body), None)
 
 

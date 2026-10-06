@@ -11,16 +11,7 @@ from pydantic import ValidationError
 from heymoa.infrastructure.agent.analysis.outputs.assignment import AssignmentOutput
 from heymoa.infrastructure.agent.analysis.outputs.items import ItemListOutput
 from heymoa.infrastructure.agent.analysis.outputs.project_relation import ProjectRelationOutput
-from heymoa.infrastructure.agent.analysis.relation_links import LinksOutput
 
-_PARENT = {
-    "child": "P2",
-    "parent": "P1",
-    "kind": "IMPLEMENTS",
-    "judgment": "PROPOSED",
-    "reason": "결정을 실행합니다",
-    "citations": [1],
-}
 _ASSIGNMENT = {
     "action_item": 1,
     "assignee": None,
@@ -40,12 +31,7 @@ _PROJECT_LINK = {
 }
 
 
-def _links(*parents: object) -> dict[str, Any]:
-    return {"parents": list(parents), "challenges": []}
-
-
 _CASES: list[tuple[type[ItemListOutput], str, Any, object, object]] = [
-    (LinksOutput, "parents", _links, _PARENT, {**_PARENT, "judgment": "MAYBE"}),
     (
         AssignmentOutput,
         "assignments",
@@ -79,11 +65,6 @@ def test_항목이_전부_틀리면_지금처럼_호출이_실패합니다(
         schema.model_validate(payload(invalid, invalid))
 
 
-def test_버린_부모_판정은_초안에_수로_남습니다() -> None:
-    drafts = LinksOutput.model_validate(_links(_PARENT, {**_PARENT, "citations": "1"})).to_drafts()
-    assert (len(drafts.links), drafts.rejected) == (1, 1)
-
-
 def test_버린_담당_기한은_초안에_수로_남습니다() -> None:
     drafts = AssignmentOutput.model_validate(
         {"assignments": [_ASSIGNMENT, {**_ASSIGNMENT, "due": 3}]}
@@ -99,7 +80,5 @@ def test_버린_프로젝트_관계는_초안에_수로_남습니다() -> None:
 
 
 def test_봉투의_칸이_빠지면_지금처럼_호출이_실패합니다() -> None:
-    payload = _links(_PARENT)
-    del payload["challenges"]
     with pytest.raises(ValidationError):
-        LinksOutput.model_validate(payload)
+        ProjectRelationOutput.model_validate({"relations": [_PROJECT_LINK]})

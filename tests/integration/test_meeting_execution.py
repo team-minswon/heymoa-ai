@@ -44,7 +44,6 @@ from heymoa.infrastructure.persistence.runs.meeting_archive import input_version
 from tests.doubles.ports import (
     EmptyAgendas,
     EmptyProjects,
-    NoRelations,
     UnreachableProjects,
     idle_indexing,
 )
@@ -93,7 +92,7 @@ class Generation:
                         return
                     yield region, RegionFailureDto("EVALUATION_FAILED", "평가에 실패했습니다.")
                 else:
-                    yield region, RegionSuccessDto(Tsid(902), RelationResultDto((), ()))
+                    yield region, RegionSuccessDto(Tsid(902), RelationResultDto())
         finally:
             self.closed = True
 
@@ -341,9 +340,7 @@ async def test_준비_실패는_보관하고_재요청에_관측됩니다(
             MeetingGenerationService(
                 Readiness(),
                 result_version_factory=new_tsid,
-                relations=LangGraphRelationsDrafts(
-                    Model(), NoRelations(), UnreachableProjects(), 3
-                ),
+                relations=LangGraphRelationsDrafts(Model(), UnreachableProjects(), 3),
                 agendas=AgendaRoute(EmptyAgendas(), lambda _run, _summary: None),
             )
         ),
@@ -478,9 +475,7 @@ async def test_한_판_기한을_넘기면_끝난_영역을_실어_종결_콜백
             MeetingGenerationService(
                 Ready(),
                 result_version_factory=new_tsid,
-                relations=LangGraphRelationsDrafts(
-                    NoAssignments(), NoRelations(), EmptyProjects(), 3
-                ),
+                relations=LangGraphRelationsDrafts(NoAssignments(), EmptyProjects(), 3),
                 agendas=AgendaRoute(HangingAgendas(), lambda _run, _summary: None),
                 run_timeout_seconds=0.2,
             )

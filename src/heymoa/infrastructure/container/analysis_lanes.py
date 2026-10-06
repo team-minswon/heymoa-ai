@@ -10,7 +10,6 @@ from heymoa.application.dto.meeting_analysis.job import MeetingAnalysisRequestDt
 from heymoa.application.dto.project_analysis.job import ProjectAnalysisRequestDto
 from heymoa.application.identifiers.tsid import new_tsid
 from heymoa.application.interfaces.meeting_analysis import ProjectRelationTargets
-from heymoa.application.interfaces.proposal_index import ProposalIndexReader
 from heymoa.application.interfaces.transcript_search import TranscriptIndexWriter
 from heymoa.application.policies.callback import CallbackTarget
 from heymoa.application.services.chat.search.graph_retriever import GraphRetriever
@@ -48,15 +47,10 @@ from heymoa.infrastructure.agent.analysis.agenda_graph import LangGraphAgendaSum
 from heymoa.infrastructure.agent.analysis.meeting import LangChainMeetingGenerator
 from heymoa.infrastructure.agent.analysis.meeting_graph import LangGraphMeetingGeneration
 from heymoa.infrastructure.agent.analysis.project import LangChainProjectGenerator
-from heymoa.infrastructure.agent.analysis.relation_refinement_graph import (
-    LangGraphRelationRefiner,
-    RelatedRanking,
-)
 from heymoa.infrastructure.agent.analysis.relations_drafts_graph import LangGraphRelationsDrafts
 from heymoa.infrastructure.config.settings import RuntimeSettings
 from heymoa.infrastructure.container.adapters import build_async_sqs_client
 from heymoa.infrastructure.container.config import Settings
-from heymoa.infrastructure.container.live_lanes import relation_ledger
 from heymoa.infrastructure.injection import Registry
 from heymoa.infrastructure.llm.measure import TiktokenMeasure
 from heymoa.infrastructure.llm.prompts import (
@@ -158,7 +152,6 @@ def project_queue_consumer(
 
 
 def build_meeting_analysis(
-    runtime: RuntimeSettings,
     policies: Policies,
     registry: Registry,
     server: httpx.AsyncClient,
@@ -167,9 +160,7 @@ def build_meeting_analysis(
     tracing: observability.Callbacks,
     index: TranscriptIndexWriter,
     projects: ProjectRelationTargets,
-    proposals: ProposalIndexReader,
 ) -> MeetingExecutionService:
-    """`proposals` 는 실시간 lane 의 명제 색인입니다. 관계 다듬기가 혼자인 명제의 후보를 세우는 데 씁니다."""
     # 모델 호출과 안건 요약 그래프는 회의 그래프 trace 아래로 이어지므로 회의 그래프만 콜백을 받습니다.
     observer = MeetingAnalysisObserver()
     runs = AnalysisRunObserver("meeting")
@@ -178,7 +169,6 @@ def build_meeting_analysis(
         models,
         prompts,
         observer=observer,
-        relations=policies.relations,
     )
     agendas = AgendaRoute(
         LangGraphAgendaSummarizer(generator, policies.meeting_analysis.agenda_summary),
@@ -195,20 +185,11 @@ def build_meeting_analysis(
                 policies.meeting_analysis,
                 relations=LangGraphRelationsDrafts(
                     generator,
-                    LangGraphRelationRefiner(
-                        generator,
-                        policies.relations,
-                        policies.meeting_analysis.relation_refinement,
-                        relation_ledger(runtime, server, registry),
-                        RelatedRanking(proposals, policies.live.retrieval),
-                        report_steps=partial(observer.report_steps, "refinement"),
-                    ),
                     projects,
                     policies.meeting_analysis.assignment_window,
                     partial(observer.report_steps, "relations"),
                 ),
                 agendas=agendas,
-                report_refinement=observer.report_relation_refinement,
             ),
             tracing,
             observer,

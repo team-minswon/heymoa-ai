@@ -54,7 +54,6 @@ async def test_실제_모델_HTTP는_strict_없이_출력_스키마를_전달합
                     policies.meeting_analysis,
                     registry,
                     prompts,
-                    relations=policies.relations,
                 ).generate_assignments(select_assignment_windows(meeting, 3), Tsid(500))
             else:
                 await LangChainProjectGenerator(

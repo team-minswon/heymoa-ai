@@ -47,7 +47,7 @@ def test_프로젝트_관계는_끝낼_표시와_도착_근거를_싣습니다()
         None,
         (Tsid(10),),
     )
-    assert _wire(RelationResultDto((), (), project_relations=(relation,)))["projectRelations"] == [
+    assert _wire(RelationResultDto(project_relations=(relation,)))["projectRelations"] == [
         {
             "source": SOURCE_WIRE,
             "target": TARGET_WIRE,
@@ -73,7 +73,7 @@ def test_할_일_변경은_적은_필드만_보냅니다() -> None:
         "끝냈습니다",
         (),
     )
-    assert _wire(RelationResultDto((), (), task_changes=(change,)))["taskChanges"] == [
+    assert _wire(RelationResultDto(task_changes=(change,)))["taskChanges"] == [
         {
             "proposal": SOURCE_WIRE,
             "target": TARGET_WIRE,
@@ -87,7 +87,7 @@ def test_할_일_변경은_적은_필드만_보냅니다() -> None:
 
 def test_상태와_기한을_바꾸지_않는_할_일_변경은_두_필드를_싣지_않습니다() -> None:
     change = TaskChangeDto(SOURCE, TARGET, None, FieldChangeDto(None), None, "비움", ())
-    body = _wire(RelationResultDto((), (), task_changes=(change,)))
+    body = _wire(RelationResultDto(task_changes=(change,)))
     assert sorted(body["taskChanges"][0]) == [
         "assignee",
         "citations",
@@ -106,7 +106,7 @@ def test_담당_후보는_참여자와_화자_참조로_기한_후보는_날짜�
         (date(2026, 9, 20),),
         (Tsid(10),),
     )
-    assert _wire(RelationResultDto((), (), assignments=(assignment,)))["assignments"] == [
+    assert _wire(RelationResultDto(assignments=(assignment,)))["assignments"] == [
         {
             "proposal": SOURCE_WIRE,
             "assignee": None,
@@ -128,7 +128,7 @@ def test_담당_변경은_화자_참조와_해제를_구별합니다() -> None:
         ),
         TaskChangeDto(SOURCE, TARGET, None, FieldChangeDto(None), None, "비움", ()),
     )
-    body = _wire(RelationResultDto((), (), task_changes=changes))
+    body = _wire(RelationResultDto(task_changes=changes))
     assert [item["assignee"] for item in body["taskChanges"]] == [
         {"value": {"type": "SPEAKER", "speakerId": "label:민수"}},
         {"value": None},

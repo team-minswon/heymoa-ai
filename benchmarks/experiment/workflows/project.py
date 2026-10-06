@@ -49,7 +49,6 @@ class ProjectRelationAdapter:
             policies.meeting_analysis,
             run.models,
             StaticPrompts(policies.prompt_fallbacks),
-            relations=policies.relations,
         )
         for case_id, case in cases.cases:
             row: Row = {

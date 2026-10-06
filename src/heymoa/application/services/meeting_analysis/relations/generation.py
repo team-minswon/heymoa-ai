@@ -1,11 +1,10 @@
-"""RELATIONS 영역의 선택 갈래 둘(담당·기한, 프로젝트 대비)과 세 갈래 초안의 선별입니다.
+"""RELATIONS 영역의 두 갈래(담당·기한, 프로젝트 대비)와 그 초안의 선별입니다.
 
 영역을 한 번 시도하고 실패를 영역 실패로 옮기는 일은 `MeetingGenerationService` 이 합니다. 여기는 영역 하나
-안에서 무엇을 부르고 어떻게 거르는지만 둡니다. 세 갈래를 함께 돌리는 것은 `RelationsDraftsGenerator` 구현입니다.
+안에서 무엇을 부르고 어떻게 거르는지만 둡니다. 두 갈래를 함께 돌리는 것은 `RelationsDraftsGenerator` 구현입니다.
 """
 
 import logging
-from dataclasses import replace
 
 from heymoa.application.dto.meeting_analysis.assignment import AssignmentDraftsDto
 from heymoa.application.dto.meeting_analysis.job import MeetingAnalysisJobDto
@@ -13,7 +12,6 @@ from heymoa.application.dto.meeting_analysis.project_relation import (
     ProjectRelationDraftsDto,
     ProjectRelationInputDto,
 )
-from heymoa.application.dto.meeting_analysis.refinement import RefinedRelationsDto
 from heymoa.application.dto.meeting_analysis.relations_drafts import RelationsDraftsDto
 from heymoa.application.dto.meeting_analysis.result import RelationResultDto
 from heymoa.application.identifiers.tsid import Tsid
@@ -95,46 +93,22 @@ async def generate_project_relation_drafts(
 def screen_relations_drafts(
     job: MeetingAnalysisJobDto, drafts: RelationsDraftsDto
 ) -> RelationResultDto:
-    """담당·기한과 프로젝트 대비 초안을 입력의 참조로 해석해 관계와 한 결과로 합칩니다.
+    """담당·기한과 프로젝트 대비 초안을 입력의 참조로 해석해 한 결과로 합칩니다.
 
     버린 판정은 사유와 함께 로그로 남깁니다.
     """
-    relations = drafts.relations
     assignments = screen_assignments(job.inputs, drafts.assignments)
     project = screen_project_relations(drafts.project, drafts.project_relations)
-    _report_dropped(job, relations, assignments, project)
-    return replace(
-        RelationResultDto((), relations.relations),
-        assignments=assignments.assignments,
-        project_relations=project.relations,
-        task_changes=project.task_changes,
-    )
+    _report_dropped(job, assignments, project)
+    return RelationResultDto(assignments.assignments, project.relations, project.task_changes)
 
 
 def _report_dropped(
     job: MeetingAnalysisJobDto,
-    relations: RefinedRelationsDto,
     assignments: AssignmentScreening,
     project: ProjectRelationScreening,
 ) -> None:
-    """다듬기 수와 버린 판정을 호출마다 로그로 남깁니다. 응답 본문은 싣지 않습니다."""
-    report = relations.report
-    logger.info(
-        "회의 관계 다듬기: run_id=%s relations=%d inherited=%d cut=%d changed=%d filled=%d "
-        "clusters=%d largest=%d calls=%d failed=%d dropped=%d ledger_failed=%s",
-        job.run_id,
-        len(relations.relations),
-        report.inherited,
-        report.cut,
-        report.changed,
-        report.filled,
-        len(report.cluster_sizes),
-        max(report.cluster_sizes, default=0),
-        report.calls,
-        len(report.failures),
-        report.dropped,
-        report.ledger_failed,
-    )
+    """버린 판정을 호출마다 로그로 남깁니다. 응답 본문은 싣지 않습니다."""
     if assignments.dropped:
         logger.warning(
             "회의 담당·기한 선별: run_id=%s dropped=%d reasons=%s",

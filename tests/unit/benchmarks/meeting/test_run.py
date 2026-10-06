@@ -45,7 +45,7 @@ def _cassette_models(
     return _models(build_cassette_transport(mode, cassette, gateway, meter=meter))
 
 
-async def test_관계는_명제_전부를_한_번에_묻지_않고_다듬기_호출로_묻는다() -> None:
+async def test_회의_뒤_분석은_관계_다듬기와_평가를_부르지_않는다() -> None:
     gateway = MeetingGateway()
     await analyze_meeting(
         CASE,
@@ -54,7 +54,7 @@ async def test_관계는_명제_전부를_한_번에_묻지_않고_다듬기_호
         models=_models(gateway),
         prompts=PROMPTS,
     )
-    assert {"LinksOutput", "RelationOutput"} & set(gateway.formats) == {"LinksOutput"}
+    assert {"LinksOutput", "EvaluationOutput"} & set(gateway.formats) == set()
 
 
 async def test_안건_요약을_켜면_요약을_한_번에_만들지_않고_안건마다_해석한다() -> None:

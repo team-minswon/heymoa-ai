@@ -8,10 +8,7 @@ from heymoa.application.dto.meeting_analysis.input import ParticipantKind
 from heymoa.domain.value_objects.meeting_relation import RelationJudgment
 from heymoa.domain.value_objects.task import TaskStatus
 from heymoa.infrastructure.server.schemas.base import ServerBody
-from heymoa.infrastructure.server.schemas.meeting_relation import (
-    MeetingRelationBody,
-    RelationReferenceBody,
-)
+from heymoa.infrastructure.server.schemas.meeting_relation import RelationReferenceBody
 from heymoa.infrastructure.server.schemas.project_results import ApprovedReferenceBody
 from heymoa.infrastructure.server.schemas.wire import TsidWire
 
@@ -19,14 +16,6 @@ __all__ = [
     "MeetingRelationsBody",
     "MeetingSummaryBody",
 ]
-
-
-class _ContextAdditionBody(ServerBody):
-    model_config = ConfigDict(extra="forbid")
-    proposal: RelationReferenceBody
-    explanation: str = Field(min_length=1)
-    citations: list[TsidWire]
-    judgment: RelationJudgment
 
 
 class _SpeakerAssigneeBody(ServerBody):
@@ -100,8 +89,6 @@ class _TaskChangeBody(ServerBody):
 
 class MeetingRelationsBody(ServerBody):
     model_config = ConfigDict(extra="forbid")
-    contexts: list[_ContextAdditionBody]
-    relations: list[MeetingRelationBody]
     assignments: list[_AssignmentBody]
     project_relations: list[_ProjectRelationBody]
     task_changes: list[_TaskChangeBody]

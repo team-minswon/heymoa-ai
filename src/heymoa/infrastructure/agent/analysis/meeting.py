@@ -26,11 +26,6 @@ from heymoa.application.dto.meeting_analysis.project_relation import (
     ProjectRelationDraftsDto,
     ProjectRelationInputDto,
 )
-from heymoa.application.dto.meeting_analysis.refinement import (
-    LinkDraftsDto,
-    LinkInputDto,
-    LinkPurpose,
-)
 from heymoa.application.dto.meeting_analysis.result import AnalysisRegion
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.policies.meeting_analysis import (
@@ -38,7 +33,6 @@ from heymoa.application.policies.meeting_analysis import (
     MeetingCall,
     require_input_budget,
 )
-from heymoa.application.policies.relations import RelationPolicy
 from heymoa.application.services.failure_sites import failure_where
 from heymoa.infrastructure.agent.analysis.agenda import (
     reading_output,
@@ -52,7 +46,6 @@ from heymoa.infrastructure.agent.analysis.agenda import (
 )
 from heymoa.infrastructure.agent.analysis.outputs.assignment import AssignmentOutput
 from heymoa.infrastructure.agent.analysis.outputs.project_relation import ProjectRelationOutput
-from heymoa.infrastructure.agent.analysis.relation_links import link_output, render_links
 from heymoa.infrastructure.llm.failures import FailureKind, translate
 from heymoa.infrastructure.llm.prompts import PromptSource, call_linked
 from heymoa.infrastructure.llm.registry import ModelRegistry
@@ -87,32 +80,12 @@ class LangChainMeetingGenerator:
         prompts: PromptSource,
         callbacks: Callbacks = list,
         observer: MeetingAnalysisObserver | None = None,
-        *,
-        relations: RelationPolicy,
     ) -> None:
-        """`relations` 는 관계 다듬기 호출에 싣는 관계 종류의 정의입니다."""
         self._policy = policy
-        self._relations = relations
         self._observer = observer
         self._models = models
         self._prompts = prompts
         self._callbacks = callbacks
-
-    async def link_relations(self, inputs: LinkInputDto, run_id: Tsid) -> LinkDraftsDto:
-        spec = {
-            LinkPurpose.REFINE: self._policy.relation_refine,
-            LinkPurpose.ATTACH: self._policy.relation_attach,
-            LinkPurpose.CONNECT: self._policy.relation_connect,
-        }[inputs.purpose]
-        links = await self._generate(
-            render_links(inputs, self._relations),
-            spec,
-            link_output(inputs),
-            AnalysisRegion.RELATIONS,
-            run_id,
-            f"relation_{inputs.purpose.value}",
-        )
-        return links.to_drafts()
 
     async def generate_assignments(
         self, inputs: AssignmentInputDto, run_id: Tsid

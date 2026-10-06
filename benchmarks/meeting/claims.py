@@ -160,7 +160,10 @@ def summary_loss(
 
 
 def relation_units(row: Row, case: MeetingCase) -> tuple[RelationUnit, ...]:
-    """회의 안 관계마다 하나입니다. 단위 이름은 규칙 층과 같은 `relation-<순번>` 이라 그 판정으로 거릅니다."""
+    """회의 안 관계마다 하나입니다. 단위 이름은 규칙 층과 같은 `relation-<순번>` 이라 그 판정으로 거릅니다.
+
+    회의 뒤 분석이 회의 안 관계를 내지 않게 된 뒤(APP-922)의 기록에는 관계가 없어 단위도 없습니다.
+    """
     result = _result_of(row, AnalysisRegion.RELATIONS)
     if result is None:
         return ()
@@ -168,7 +171,7 @@ def relation_units(row: Row, case: MeetingCase) -> tuple[RelationUnit, ...]:
     rejected = _rejections(check_outputs(row, case.inputs))
     return tuple(
         _relation_unit(f"relation-{n}", item, transcript, rejected.get(f"relation-{n}", ()))
-        for n, item in enumerate(result["relations"], 1)
+        for n, item in enumerate(result.get("relations", ()), 1)
     )
 
 

@@ -7,10 +7,9 @@ from typing import Any
 import httpx
 import pytest
 
+from heymoa.application.dto.meeting_analysis.assignment import AssignmentDto
 from heymoa.application.dto.meeting_analysis.result import (
     AnalysisRegion,
-    ContextAdditionDto,
-    MeetingRelationDto,
     RegionFailureDto,
     RegionSuccessDto,
     RelationResultDto,
@@ -22,7 +21,6 @@ from heymoa.application.dto.meeting_analysis.run import (
 )
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.policies.callback import CallbackTarget
-from heymoa.domain.value_objects.meeting_relation import MeetingRelationKind, RelationJudgment
 from heymoa.infrastructure.persistence.runs.meeting_archive import archive_region
 from heymoa.infrastructure.server import INTERNAL_TOKEN_HEADER
 from heymoa.infrastructure.server.meeting_notifier import HttpMeetingResultNotifier
@@ -37,24 +35,9 @@ def run() -> MeetingAnalysisRunDto:
     path = Path(__file__).resolve().parents[3] / "fixtures/meeting_analysis/request.json"
     wire = CreateMeetingAnalysisRequest.model_validate_json(path.read_text())
     request = wire.to_request(CallbackTarget(str(wire.callback_url), None))
-    source, target = (item.reference for item in request.inputs.proposals)
-    relation = MeetingRelationDto(
-        source,
-        target,
-        MeetingRelationKind.IMPLEMENTS,
-        RelationJudgment.PROPOSED,
-        "결정을 실행합니다.",
-        (Tsid(31),),
-        "결정 실행",
-        1,
-    )
+    source = request.inputs.proposals[0].reference
     relations = RelationResultDto(
-        (
-            ContextAdditionDto(
-                source, "캐시 도입 배경입니다.", (Tsid(31),), RelationJudgment.PROPOSED
-            ),
-        ),
-        (relation,),
+        assignments=(AssignmentDto(source, None, (), None, (), (Tsid(31),)),)
     )
     return MeetingAnalysisRunDto(
         Tsid(1),
@@ -101,12 +84,10 @@ async def test_보관_결과를_camelCase로_정확히_전달합니다(run: Meet
     assert {"previousRunId", "retainedResults"}.isdisjoint(body)
     relations = body["regions"][0]
     assert relations["resultVersion"] == str(Tsid(90))
-    assert relations["result"]["relations"][0]["source"] == {
+    assert relations["result"]["assignments"][0]["proposal"] == {
         "proposalId": str(Tsid(10)),
         "revision": 1,
     }
-    assert relations["result"]["relations"][0]["target"]["revision"] == 2
-    assert relations["result"]["contexts"][0]["proposal"]["proposalId"] == str(Tsid(10))
     assert (
         "format_version" not in request.content.decode()
         and "private-input" not in request.content.decode()
@@ -134,31 +115,6 @@ async def test_부분_실패는_요청한_영역만_전달합니다(run: Meeting
             "error": {"code": "EXECUTION_INTERRUPTED", "message": "중단됐습니다."},
         }
     ]
-
-
-@pytest.mark.parametrize("legacy", [False, True])
-async def test_미등록_kind와_보관된_표시_이름을_보존합니다(
-    run: MeetingAnalysisRunDto, legacy: bool
-) -> None:
-    original = run.results[0]
-    assert original.body is not None
-    body = json.loads(original.body)
-    relation = body["relations"][0]
-    relation.update(kind="FUTURE_RELATION", label="과거 표시 이름", definition_version=7)
-    if legacy:
-        body.pop("format_version")
-        for key in ("source", "target"):
-            relation[key]["proposalId"] = relation[key].pop("id")
-        relation["definitionVersion"] = relation.pop("definition_version")
-    changed = replace(
-        run, results=(replace(original, body=json.dumps(body).encode()), run.results[1])
-    )
-    sent = json.loads((await _deliver(changed))[0].content)["regions"][0]["result"]["relations"][0]
-    assert (sent["kind"], sent["label"], sent["definitionVersion"]) == (
-        "FUTURE_RELATION",
-        "과거 표시 이름",
-        7,
-    )
 
 
 @pytest.mark.parametrize("status", [200, 202, 301, 307, 401, 403, 500])
@@ -236,7 +192,7 @@ async def test_target에_없는_토큰은_client_기본값에서도_상속하지
     assert (await _deliver(run, token=value))[0].headers[INTERNAL_TOKEN_HEADER] == value
 
 
-@pytest.mark.parametrize("change", ["json", "version", "missing", "running", "missing_metadata"])
+@pytest.mark.parametrize("change", ["json", "version", "missing", "running"])
 async def test_종결이나_보관_복원_오류는_HTTP_전에_실패합니다(
     run: MeetingAnalysisRunDto, change: str
 ) -> None:
@@ -248,9 +204,7 @@ async def test_종결이나_보관_복원_오류는_HTTP_전에_실패합니다(
         if change == "version":
             value["format_version"] = 99
         elif change == "missing":
-            del value["contexts"]
-        elif change == "missing_metadata":
-            del value["relations"][0]["label"]
+            del value["assignments"][0]["proposal"]
         body = b"broken-json" if change == "json" else json.dumps(value).encode()
         run = replace(run, results=(replace(run.results[0], body=body), run.results[1]))
     calls = []
@@ -282,7 +236,7 @@ def test_알_수_없는_보관_버전을_초기_형식으로_읽지_않습니다
         MeetingAnalysisCallback.of(changed)
 
 
-@pytest.mark.parametrize("field", ["contexts", "relations"])
+@pytest.mark.parametrize("field", ["assignments", "project_relations"])
 @pytest.mark.parametrize("value", ["broken", None, [None]])
 def test_필드_형식_손상은_일관된_복원_오류입니다(
     run: MeetingAnalysisRunDto, field: str, value: Any
@@ -298,7 +252,7 @@ def test_필드_형식_손상은_일관된_복원_오류입니다(
         MeetingAnalysisCallback.of(changed)
 
 
-async def test_관계만_실패해도_평가_성공을_전달합니다(run: MeetingAnalysisRunDto) -> None:
+async def test_관계만_실패해도_요약_성공을_전달합니다(run: MeetingAnalysisRunDto) -> None:
     failure = archive_region(
         AnalysisRegion.RELATIONS, RegionFailureDto("INVALID_OUTPUT", "관계 검증에 실패했습니다.")
     )
@@ -309,14 +263,12 @@ async def test_관계만_실패해도_평가_성공을_전달합니다(run: Meet
 
 async def test_정상_빈_관계를_실패와_구별합니다(run: MeetingAnalysisRunDto) -> None:
     relations = archive_region(
-        AnalysisRegion.RELATIONS, RegionSuccessDto(Tsid(90), RelationResultDto((), ()))
+        AnalysisRegion.RELATIONS, RegionSuccessDto(Tsid(90), RelationResultDto())
     )
     only = replace(run, requested=frozenset({AnalysisRegion.RELATIONS}), results=(relations,))
     body = json.loads((await _deliver(only))[0].content)
     assert [item["status"] for item in body["regions"]] == ["SUCCEEDED"]
     assert body["regions"][0]["result"] == {
-        "contexts": [],
-        "relations": [],
         "assignments": [],
         "projectRelations": [],
         "taskChanges": [],
@@ -335,15 +287,16 @@ _LEGACY_RESULT = (
 )
 
 
-async def test_초기_writer의_실제_보관_본문을_재전달합니다(run: MeetingAnalysisRunDto) -> None:
+async def test_옛_보관본의_회의_안_관계와_맥락은_보내지_않습니다(
+    run: MeetingAnalysisRunDto,
+) -> None:
     original = replace(run.results[0], body=_LEGACY_RESULT)
     sent = json.loads((await _deliver(replace(run, results=(original, run.results[1]))))[0].content)
-    expected = MeetingAnalysisCallback.of(run).model_dump(mode="json")
-    # 옛 어휘로 보관한 관계는 그때의 종류와 이름 그대로 다시 나갑니다.
-    expected["regions"][0]["result"]["relations"][0].update(
-        kind="EXECUTES", label="실행으로 구체화"
-    )
-    assert sent == expected
+    assert sent["regions"][0]["result"] == {
+        "assignments": [],
+        "projectRelations": [],
+        "taskChanges": [],
+    }
 
 
 async def test_요약_성공_본문은_camelCase_로_전달합니다(run: MeetingAnalysisRunDto) -> None:

@@ -15,7 +15,6 @@ from heymoa.application.dto.meeting_analysis.input import (
     ProposalReferenceDto,
 )
 from heymoa.application.policies.meeting_analysis import AgendaSummaryPolicy
-from heymoa.application.services.meeting_analysis.agenda.clusters import ClusterItems
 from heymoa.domain.value_objects.proposal import ProposalKind
 
 __all__ = ["AgendaSegment", "AgendaUnit", "Agendas", "build_agendas", "order_proposals"]
@@ -54,14 +53,16 @@ class Agendas:
 
 
 def order_proposals(inputs: MeetingInputDto) -> tuple[MeetingProposalDto, ...]:
-    """철회를 뺀 명제를 첫 인용 발화 순으로 늘어놓습니다. 경계 번호가 이 순서를 가리킵니다."""
-    items = ClusterItems(inputs)
-    return tuple(
-        sorted(
-            inputs.current_items,
-            key=lambda p: (items.first_sequence(p.reference), p.reference.id),
-        )
-    )
+    """철회를 뺀 명제를 첫 인용 발화 순으로 늘어놓습니다. 경계 번호가 이 순서를 가리킵니다.
+
+    인용 발화가 없는 명제는 맨 뒤입니다.
+    """
+    sequences = {u.id: u.sequence for u in inputs.utterances}
+
+    def first(proposal: MeetingProposalDto) -> float:
+        return min((sequences[c.segment_id] for c in proposal.citations), default=float("inf"))
+
+    return tuple(sorted(inputs.current_items, key=lambda p: (first(p), p.reference.id)))
 
 
 def build_agendas(

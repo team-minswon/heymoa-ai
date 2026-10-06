@@ -5,7 +5,6 @@ from tests.unit.benchmarks.gateway import StructuredGateway
 __all__ = ["MeetingGateway"]
 
 _REPLIES: dict[str, object] = {
-    "LinksOutput": {"parents": [], "challenges": []},
     "AssignmentOutput": {"assignments": []},
 }
 """출력 스키마마다 그 스키마가 받는 작은 답입니다. 선별을 통과하는지는 이 대역의 관심이 아닙니다."""

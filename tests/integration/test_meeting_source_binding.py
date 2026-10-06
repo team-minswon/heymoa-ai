@@ -24,12 +24,10 @@ from heymoa.application.services.meeting_analysis.meeting_readiness_service impo
 )
 from heymoa.domain.value_objects.live_dispatch import AttemptStatus
 from heymoa.infrastructure.agent.analysis.meeting_graph import LangGraphMeetingGeneration
-from heymoa.infrastructure.agent.analysis.relation_refinement_graph import LangGraphRelationRefiner
 from heymoa.infrastructure.agent.analysis.relations_drafts_graph import LangGraphRelationsDrafts
 from heymoa.infrastructure.persistence.database.transaction_runner import TransactionRunner
 from heymoa.infrastructure.persistence.runs.meeting_analysis_run_dao import MeetingAnalysisRunDao
 from heymoa.infrastructure.persistence.runs.meeting_archive import input_version
-from heymoa.infrastructure.policies.loading import load_policies
 from heymoa.infrastructure.server.meeting_notifier import HttpMeetingResultNotifier
 from heymoa.presentation.schemas.meeting_analysis import meeting_analysis_request
 from tests.doubles.ports import EmptyAgendas, EmptyProjects, idle_indexing
@@ -85,16 +83,7 @@ async def setup(database: TransactionRunner, factory: Any, payload: Any) -> Any:
                         _Progress(), ReadinessWaitPolicy(timeout_seconds=0, interval_seconds=1)
                     ),
                     result_version_factory=new_tsid,
-                    relations=LangGraphRelationsDrafts(
-                        generator,
-                        LangGraphRelationRefiner(
-                            generator,
-                            load_policies().relations,
-                            load_policies().meeting_analysis.relation_refinement,
-                        ),
-                        EmptyProjects(),
-                        3,
-                    ),
+                    relations=LangGraphRelationsDrafts(generator, EmptyProjects(), 3),
                     agendas=AgendaRoute(EmptyAgendas(), lambda _run, _summary: None),
                 )
             ),

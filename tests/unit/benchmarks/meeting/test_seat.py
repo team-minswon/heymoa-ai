@@ -46,4 +46,4 @@ async def test_회의_요약_자리는_관계와_요약_영역을_싣는다() ->
 
 async def test_관계_결과는_JSON_값으로_싣는다() -> None:
     row = await _first_row(Workflow.MEETING_RELATION, MeetingGateway())
-    assert row["regions"]["RELATIONS"]["result"]["relations"] == []
+    assert row["regions"]["RELATIONS"]["result"]["project_relations"] == []
