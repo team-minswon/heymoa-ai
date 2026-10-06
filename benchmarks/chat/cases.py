@@ -116,6 +116,9 @@ class ChatCase:
     project_ids: tuple[str, ...] = ()
     """이 턴에 붙인 프로젝트입니다. 승인 지식 도구는 이 범위를 먼저 봅니다."""
 
+    note_state: str | None = None
+    """범위 회의에 붙일 노트 상태(`meeting`·`review`)입니다. 케이스 JSON 이 아니라 실험 조건이 정합니다."""
+
     knowledge: tuple["KnowledgeStub", ...] = field(default_factory=tuple)
     """승인 지식 조회 대역입니다. 맞는 것이 없으면 서버처럼 `NOT_FOUND` 로 답합니다."""
 

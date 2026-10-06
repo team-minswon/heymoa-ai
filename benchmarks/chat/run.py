@@ -39,6 +39,7 @@ from heymoa.application.interfaces.proposal_search import ProposalReader
 from heymoa.application.interfaces.transcript_search import TranscriptReader
 from heymoa.domain.entities.chat import ChatTurn
 from heymoa.domain.value_objects.approval import ApprovalDecision
+from heymoa.domain.value_objects.note_state import NoteState
 from heymoa.infrastructure.agent.chatbot.citation_marks import cited_answer
 from heymoa.infrastructure.agent.chatbot.runner import LangGraphAgentRunner, build_chat_runner
 from heymoa.infrastructure.config.settings import RuntimeSettings
@@ -237,7 +238,20 @@ def _case_turn(case: ChatCase, message: str) -> ChatTurn:
         note_ids=case.note_ids or ((EVAL_NOTE_ID,) if case.profile == "note" else ()),
         project_ids=case.project_ids,
         requested_by_user_id=EVAL_USER_ID,
+        note_states=_note_states(case),
     )
+
+
+_STATES = {"meeting": ("IN_PROGRESS", "DIARIZING"), "review": ("ENDED", "REVIEWABLE")}
+"""실험 조건의 노트 상태를 server 가 보낼 값으로 옮깁니다. 회의 중은 분석 전이고, 검토 가능은 회의가 끝났습니다."""
+
+
+def _note_states(case: ChatCase) -> tuple[NoteState, ...]:
+    if case.note_state is None:
+        return ()
+    meeting, flow = _STATES[case.note_state]
+    note_ids = case.note_ids or ((EVAL_NOTE_ID,) if case.profile == "note" else ())
+    return tuple(NoteState(note_id, meeting, flow) for note_id in note_ids)
 
 
 async def _stream(
