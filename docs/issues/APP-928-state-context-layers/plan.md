@@ -1,7 +1,7 @@
 # 채팅 agent 상태별 컨텍스트와 지시문 층 구현 순서
 
 - 이슈: [APP-928](https://linear.app/minswon/issue/APP-928)
-- spec: docs `docs/app-928/state-context-layers:projects/PRO-56-인앱-에이전트-도구와-컨텍스트/spec/APP-928/spec.md` @ `1eb0b30`
+- spec: docs `docs/app-928/state-context-layers:projects/PRO-56-인앱-에이전트-도구와-컨텍스트/spec/APP-928/spec.md` @ `dd22eee`
 - 프로젝트 브랜치: `pro-56/인앱-에이전트-도구와-컨텍스트` ← `dev`
 - APP 브랜치: `feat/app-928/state-context-layers` ← `pro-56/인앱-에이전트-도구와-컨텍스트`
 - 병합: APP → PRO는 마지막 관문을 통과한 뒤 `merge-worktree.sh`로 squash합니다(PR 없음). PRO → `dev`는 프로젝트의 ai 이슈(APP-928, APP-929)가 모두 들어간 뒤 PR을 열어 rebase합니다
@@ -32,14 +32,14 @@
 | `src/heymoa/infrastructure/runtime.py` | `AgentContext` | 이 턴의 `ResolvedProfile`을 더합니다 |
 | `src/heymoa/infrastructure/agent/chatbot/orchestrator/model.py` | 그래프에 묶인 모델 하나와 프롬프트 하나 | 턴의 profile에서 모델(`ModelRegistry.chat_model`, 옵션 키 캐시)을 고릅니다. 기본 지시문과 안내 절은 함께 resolve하고, 안내 절을 기본 지시문의 첫 슬롯 앞에 끼웁니다. 상황·보조 블록은 접은 이력 안에서 이번 턴 사람 메시지 바로 앞에 끼워 모델에만 넘기고, state에는 쓰지 않습니다 |
 | `src/heymoa/infrastructure/agent/chatbot/context/situation.py` | (신규) | 상황 블록 렌더링: 요청자, `requestedAt`, 범위 노트별 지도 번호와 두 상태. `<evidence>`로 감쌉니다(`rendering/data_tags.fence`) |
-| `src/heymoa/infrastructure/agent/chatbot/context/sources/` | (신규) | 보조 소스 둘. 둘 다 이미 턴 캐시가 있는 `context.sources.note()`를 읽어 HTTP를 늘리지 않습니다. 검토 소스의 할 일 수는 지도가 이미 읽은 승인 할 일에서 셉니다 |
+| `src/heymoa/infrastructure/agent/chatbot/context/sources.py` | (신규) | 보조 소스 둘. 둘 다 이미 턴 캐시가 있는 `context.sources.note()`를 읽어 HTTP를 늘리지 않습니다. 파일 하나짜리 폴더를 만들지 않습니다 |
 | `src/heymoa/infrastructure/server/schemas/context.py`, `src/heymoa/application/dto/notes.py` | 전사 줄 `speaker`만 받습니다 | `speakerAssigned`(없으면 None)를 받아 `SpokenLineDto`에 싣습니다 |
 | `tests/unit/application/chatbot/test_chat_policy.py`, `tests/unit/infrastructure/agent/chatbot/test_orchestrator_{binding,prefix}.py`, `test_turn_map.py`, `test_approval_gate.py`, `tests/unit/infrastructure/config/test_{prompt_examples,scope_prompt_semantics,policies}.py`, `tests/unit/infrastructure/llm/{test_startup,test_registry,test_models}.py`, `tests/factories/{policies,chat}.py` | 세 profile과 profile별 그래프 가정 | 단계마다 해당 테스트를 고칩니다 |
 | `benchmarks/chat/cases.py`, `benchmarks/chat/run.py` | 케이스의 `profile`이 노트를 붙일지만 정합니다 | 케이스에 `noteStates`를 실을 수 있게 합니다. 복제 케이스는 실행 인자로 상태만 바꿉니다 |
 | `docs/issues/APP-928-state-context-layers/docs/` | (신규) | 기준선과 바꾼 뒤 측정 결과. 마감 때 보고서를 spec 폴더 `docs/`로 옮깁니다 |
 
 배치를 정한 것:
-- 보조 소스는 `context/retrievers/`가 아니라 `context/sources/`에 둡니다. retriever는 지도처럼 이력 앞 섹션을 만들고, 소스는 이력 뒤 블록을 만듭니다. 자리가 달라 섞지 않습니다.
+- 보조 소스는 `context/retrievers/`가 아니라 `context/sources.py`에 둡니다. retriever는 지도처럼 이력 앞 섹션을 만들고, 소스는 이력 뒤 블록을 만듭니다. 자리가 달라 섞지 않습니다.
 - 축 뽑기는 `application/policies/chat_scope.py`에 둡니다. 상태 값 판정(`IN_PROGRESS`·`PAUSED`, `REVIEWABLE`)이 정책 판단이라 domain이 아닙니다.
 
 ## 순서
