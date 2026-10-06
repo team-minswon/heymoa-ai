@@ -112,12 +112,17 @@ def _revise(
     mine: list[tuple[int, SummarySentenceDto]],
     removed: dict[int, SummarySentenceDto],
 ) -> AgendaReading:
-    """`mine` 은 이 조각 결론의 이어 붙인 번호와 문장입니다."""
-    if not any(n in removed for n, _ in mine):
+    """`mine` 은 이 조각 결론의 대조 번호와 문장입니다. 대조 번호는 마지막으로 다룬 순서라, 남은 결론과
+    경위는 번호 순이 아니라 조각의 원래 결론 순서로 둡니다."""
+    pending = [(s, note) for n, s in mine if (note := removed.get(n)) is not None]
+    if not pending:
         return piece
-    notes = tuple(note for n, _ in mine if (note := removed.get(n)) is not None)
-    return replace(
-        piece,
-        description=(*piece.description, *notes),
-        conclusions=tuple(s for n, s in mine if n not in removed),
-    )
+    kept: list[SummarySentenceDto] = []
+    notes: list[SummarySentenceDto] = []
+    for sentence in piece.conclusions:
+        match = next((i for i, (s, _) in enumerate(pending) if s == sentence), None)
+        if match is None:
+            kept.append(sentence)
+        else:
+            notes.append(pending.pop(match)[1])
+    return replace(piece, description=(*piece.description, *notes), conclusions=tuple(kept))
