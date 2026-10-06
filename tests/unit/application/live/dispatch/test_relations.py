@@ -4,8 +4,11 @@
 from tests.unit.application.live.dispatch.data import *
 from tests.unit.application.live.dispatch.fakes import *
 
+import logging
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import replace
+
+import pytest
 
 import anyio
 
@@ -16,6 +19,7 @@ from heymoa.application.interfaces.relations import (
     RelationFlow,
     RelationJudge,
     RelationJudgeError,
+    RelationLedgerAuthError,
     RelationLedgerError,
     RelationLedgerRejectedError,
 )
@@ -509,3 +513,60 @@ async def test_신호로_띄운_흐름이_거절되면_다음_폴링은_다시_�
         1,
         {Tsid(1).to_string(), Tsid(2).to_string()},
     )
+
+
+async def test_물러날_시간은_상한에서_더_늘지_않는다() -> None:
+    """5 초에서 두 배씩 늘다가 300 초에서 멈춥니다. 상한이 없으면 일곱째 실패 뒤 320 초를 기다립니다."""
+    clock, flow = _Seconds(), _AlwaysFailingFlow()
+    relations = _service_for(flow, FakeLiveProgresses(), clock=clock)
+    await relations.start_relations(_with_arrivals(), (_CORRECT,))
+
+    for now in (5, 15, 35, 75, 155, 315, 615):
+        clock.now = now
+        await relations.tick()
+
+    assert flow.calls == 8
+
+
+class _UnauthorizedFlow(_AlwaysFailingFlow):
+    """원장이 우리 내부 토큰을 받지 않습니다. 설정을 고치면 같은 요청이 통과합니다."""
+
+    async def run_relations(
+        self, snapshot: LiveSnapshotDto, changes: Sequence[ChangeDto]
+    ) -> RelationCountsDto | None:
+        self.calls += 1
+        raise RelationLedgerAuthError("401")
+
+
+async def test_원장이_내부_토큰을_거절해도_버리지_않고_물러나며_다시_돈다() -> None:
+    """버리면 토큰을 고치는 동안 온 도착의 관계를 잃습니다."""
+    clock, flow = _Seconds(), _UnauthorizedFlow()
+    service, _ = _polled(flow, clock=clock)
+    skipped: list[RelationSkip] = []
+    for _ in range(5):
+        skipped += (await service.tick()).skipped
+        clock.now += 300
+
+    assert (flow.calls, RelationSkip.EXHAUSTED in skipped) == (5, False)
+
+
+class _DeferDown(FakeLiveProgresses):
+    async def defer_mark(self, note_id: Tsid) -> None:
+        raise ConnectionError("DB 끊김")
+
+
+async def test_판정_대기_순서를_못_미뤄도_tick_은_멈추지_않고_경고를_남깁니다(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    repository = _DeferDown({NOTE: LiveProgressDto(NOTE, 1, None)})
+    repository.indexed_open[NOTE] = {Tsid(1).to_string(), Tsid(2).to_string()}
+    service = _service_for(
+        _AlwaysFailingFlow(), repository, _ScriptedRuns(snapshots=[_with_arrivals()])
+    )
+
+    with caplog.at_level(logging.WARNING):
+        await service.tick()
+
+    assert [r.levelno for r in caplog.records if "미루기 실패" in r.getMessage()] == [
+        logging.WARNING
+    ]

@@ -110,6 +110,18 @@ async def test_멈춘_회의가_다시_말하면_되살려_새_전사를_읽는�
     )
 
 
+async def test_멈춘_회의에_끝이_오면_되살린다() -> None:
+    """안 되살리면 종료 경계를 못 받아 회의 뒤 분석이 준비를 기다리다 실패합니다."""
+    clock = _Now()
+    repository = FakeLiveProgresses({NOTE: _progress(lane=LaneStatus.STOPPED_IDLE)})
+    ended = replace(QUIET, meeting_ended=True, boundary_sequence=1)
+    page = replace(EMPTY, meeting_ended=True, boundary_sequence=1)
+
+    await _dispatch(FakeLiveSource((ended,), {NOTE: page}), repository, clock).tick()
+
+    assert repository.progress[NOTE].lane_status is LaneStatus.ACTIVE
+
+
 async def test_멈춘_회의는_목록이_그대로면_되살리지_않는다() -> None:
     clock = _Now()
     repository = FakeLiveProgresses({NOTE: _progress(lane=LaneStatus.STOPPED_IDLE)})

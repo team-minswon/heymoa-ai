@@ -121,6 +121,7 @@ def test_화자_처리를_안_했는데_처리_대상이_있으면_새_원본이
         "transcript",
         "speaker_source",
         "speaker_mismatch",
+        "speaker_extra",
     ],
 )
 def test_전체_입력이_준비되지_않으면_성공하지_않습니다(
@@ -134,6 +135,10 @@ def test_전체_입력이_준비되지_않으면_성공하지_않습니다(
         "speaker_source": replace(meeting.read, speaker_source_segment_ids=None),
         "speaker_mismatch": replace(
             meeting.read, speaker_source_segment_ids=tuple(u.id for u in meeting.utterances[1:])
+        ),
+        "speaker_extra": replace(
+            meeting.read,
+            speaker_source_segment_ids=(*(u.id for u in meeting.utterances), Tsid(999)),
         ),
     }[change]
     assert assess_readiness(replace(meeting, read=read), history) is not None

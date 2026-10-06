@@ -202,6 +202,15 @@ async def test_원장이_거절한_사건의_사유를_결과에_남깁니다() 
     assert outcome.counts.ledger_rejections == ("UNKNOWN_REVISION",)
 
 
+async def test_원장이_사건을_거절해도_물은_도착은_판정받은_것으로_남깁니다() -> None:
+    """같은 판으로 다시 물으면 같은 거절을 받습니다. 안 남기면 폴링이 tick 마다 판정을 다시 삽니다."""
+    asserted = RelationEventVo(RelationEventType.ASSERTED, _SUPPORTS, Actor.AI, 1, 1, "u1")
+    arrivals = FakeLiveProgresses()
+    ledger = FakeRelationLedger(rejected={asserted: "UNKNOWN_REVISION"})
+    await _run(ledger, _Judge({"SUPPORTS": [1]}), _cycle([_arrival()]), arrivals)
+    assert await arrivals.find_judged_by_note_id(_NOTE) == frozenset({"insight"})
+
+
 async def test_바퀴마다_다른_식별자로_원장에_덧붙입니다() -> None:
     """식별자는 멱등 키라, 앞 바퀴의 것을 다시 쓰면 서버가 이번 사건을 버리고 앞 응답을 돌려줍니다."""
     ledger = FakeRelationLedger()
