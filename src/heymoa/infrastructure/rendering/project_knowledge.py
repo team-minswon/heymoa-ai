@@ -7,6 +7,7 @@
 import json
 from collections.abc import Callable, Sequence
 from dataclasses import replace
+from itertools import accumulate
 
 from heymoa.application.dto.assignee import PersonAssigneeDto, ProjectAssignee
 from heymoa.application.dto.knowledge_summary import KnowledgeSummaryDto
@@ -199,21 +200,32 @@ def index_unavailable(
 def render_items(
     value: KnowledgeItemsDto, project_id: str, limit: int, references: ChatReferences
 ) -> str:
-    for count in range(len(value.page.items), -1, -1):
-        if count == 0 and value.page.items:
-            break
-        body = {
-            "items": _page(
-                value.page,
-                count,
-                lambda item: _render_unit(item, project_id, value.approval_version, references),
-                lambda item: _label(item.reference, project_id, value.approval_version, references),
-            )
+    """`limit` 안에 드는 만큼 앞에서부터 싣습니다. 하나도 못 실으면 실패입니다.
+
+    항목마다 한 번 렌더해 길이를 누적하고, 실을 수가 정해지면 그만큼만 다시 엮습니다. 번호는 첫 렌더에서
+    페이지 순서로 매깁니다.
+    """
+    version = value.approval_version
+
+    def render(item: ApprovedItemDto) -> dict[str, object]:
+        return _render_unit(item, project_id, version, references)
+
+    def label(item: ApprovedItemDto) -> str:
+        return _label(item.reference, project_id, version, references)
+
+    items = value.page.items
+    lengths = list(accumulate((len(_json(render(item))) for item in items), initial=0))
+    for count in range(len(items), 0 if items else -1, -1):
+        has_more = count < len(items) or value.page.more
+        tail = {
+            "has_more": has_more,
+            "next_after": label(items[count - 1]) if has_more and count else None,
         }
-        text = _json(body)
-        if len(text) <= limit:
-            record_clipped("items", len(value.page.items) - count)
-            return text
+        # `{"items":{"items":[항목,…],"has_more":…,"next_after":…}}` 의 길이입니다.
+        size = len('{"items":{"items":[]}') + lengths[count] + max(count - 1, 0) + len(_json(tail))
+        if size <= limit:
+            record_clipped("items", len(items) - count)
+            return _json({"items": _page(value.page, count, render, label)})
     raise KnowledgeReadError(KnowledgeReadFailure.ITEM_TOO_LARGE)
 
 
