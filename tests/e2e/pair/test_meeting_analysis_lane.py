@@ -109,18 +109,21 @@ def test_요약은_안건_경로의_결정_종합이_낸_제목으로_나갑니�
     )
 
 
-def test_할_일에_담당과_기한이_검토_항목으로_남습니다(analysed: str, server_sql: Sql) -> None:
-    """담당·기한은 화자 분리 뒤의 요청 B(ITEM_ENRICHMENT)로만 옵니다."""
-    assigned = wait_until(
-        lambda: server_sql(
-            "SELECT count(*) > 0 FROM meeting_review_items i "
-            "JOIN meeting_reviews r ON r.id = i.review_id "
-            f"WHERE r.note_id='{analysed}' AND i.kind='ACTION_ITEM' "
-            "AND i.assignee_type IS NOT NULL AND i.due_date IS NOT NULL"
-        ),
-        lambda value: value == "t",
-    )
-    assert assigned == "t"
+def test_할_일에_담당과_기한_제안이_검토_항목에_붙습니다(analysed: str, server_api: Api) -> None:
+    """담당·기한은 화자 분리 뒤의 요청 B(ITEM_ENRICHMENT)로만 오고, server 는 검토 항목의 제안으로 보입니다."""
+
+    def suggested() -> str:
+        items = server_api("GET", f"/v1/notes/{analysed}/meeting-review")[1]["data"]["items"]
+        return str(
+            any(
+                (item["suggestedAssignment"] or {}).get("assignee") is not None
+                and item["suggestedAssignment"]["due"] is not None
+                for item in items
+                if item["kind"] == "ACTION_ITEM"
+            )
+        )
+
+    assert wait_until(suggested, lambda value: value == "True") == "True"
 
 
 def test_검토를_확정하면_프로젝트_할_일이_생깁니다(approved: int, server_sql: Sql) -> None:
@@ -180,7 +183,7 @@ def test_화자_분리_잡이_없는_회의는_자동_요청으로_검토_가능
     assert _flow(server_api, speakerless) == "REVIEWABLE"
 
 
-def test_화자_분리가_실패한_회의는_다시_요청하면_검토_가능에_섭니다(
+def test_화자_분리가_실패한_회의도_자동_요청으로_검토_가능에_섭니다(
     failed_diarization: str, server_api: Api
 ) -> None:
     assert _flow(server_api, failed_diarization) == "REVIEWABLE"
