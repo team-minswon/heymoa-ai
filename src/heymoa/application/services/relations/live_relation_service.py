@@ -4,7 +4,8 @@
 폴링 tick 은 색인에 판정 안 받은 명제가 남은 회의를 집어 새 스냅숏으로 띄웁니다. 신호를 놓치거나
 프로세스가 죽어도 tick 이 잇습니다.
 
-진행 중인 회의만 돌립니다. 끝난 회의의 관계는 회의 뒤 분석의 RELATIONS 가 맡습니다.
+끝난 회의도 판정 안 받은 열린 명제가 남아 있으면 끝까지 판정합니다(APP-922). 폴링은 남은 것이 있는
+회의만 집으므로 다 판정한 회의를 계속 띄우지 않습니다.
 
 같은 회의는 이 프로세스에서 하나만 돕니다. 태스크 사이는 판정 전에 잡는 회의 담당(`RelationClaimRepository`)가
 막습니다. 도는 동안 온 신호는 대기열에 쌓지 않고 회의별로 합쳐 두었다가 (같은 명제의 변경은 마지막 것)
@@ -61,8 +62,6 @@ class RelationSkip(StrEnum):
     """이 프로세스에서 같은 회의가 돌고 있습니다."""
     LEASED = "leased"
     """다른 태스크가 같은 회의의 담당을 쥐고 있습니다."""
-    ENDED = "ended"
-    """회의가 끝났습니다. 회의 뒤 분석이 관계를 맡습니다."""
     EXHAUSTED = "exhausted"
     """실패한 흐름의 끝점 변화를 다시 띄울 횟수를 다 썼습니다. 그 변화는 버립니다."""
 
@@ -250,7 +249,7 @@ class LiveRelationService:
     ) -> None:
         """흐름 하나를 돌립니다. **실패는 여기서 멈춥니다** — 다른 회의와 분류 cycle 은 계속 돕니다.
 
-        끝난 회의와 남이 담당을 쥔 회의는 판정하지 않고 건너뜁니다. 담당에 막히거나 실패한 흐름의
+        남이 담당을 쥔 회의는 판정하지 않고 건너뜁니다. 담당에 막히거나 실패한 흐름의
         끝점 변화는 합쳐 두었다가 다음 tick 이 다시 띄웁니다.
         """
         started = self._monotonic()
@@ -259,11 +258,6 @@ class LiveRelationService:
         given: tuple[LiveSnapshotDto, Sequence[ChangeDto]] | None = None
         try:
             given = snapshot, changes = await source()
-            if snapshot.meeting_ended:
-                self._skipped[RelationSkip.ENDED] += 1
-                self._failures.pop(note_id, None)
-                self._held.pop(note_id, None)
-                return
             owner = self._identifier()
             if not await self._leases.claim(note_id, owner, self._lease_seconds):
                 self._skipped[RelationSkip.LEASED] += 1

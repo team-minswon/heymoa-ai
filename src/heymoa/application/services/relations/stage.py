@@ -213,7 +213,10 @@ class RelationStage:
         """
         if arrival.proposition in round_.asked:
             return JudgedArrival(arrival)
-        prepared = self._query(round_.cycle, arrival, round_.gone)
+        linked = _linked_to(
+            arrival.proposition, _context(round_.cycle, round_.history, round_.reactions)
+        )
+        prepared = self._query(round_.cycle, arrival, round_.gone, linked)
         if prepared is None:
             return JudgedArrival(arrival)
         query, cut = prepared
@@ -293,9 +296,17 @@ class RelationStage:
         )
 
     def _query(
-        self, cycle: RelationCycle, arrival: RelationArrival, gone: frozenset[str]
+        self,
+        cycle: RelationCycle,
+        arrival: RelationArrival,
+        gone: frozenset[str],
+        linked: frozenset[str],
     ) -> tuple[RelationQueryDto, int] | None:
-        """물을 질문과, 질문 하나의 후보 상한에 잘린 관계 × 후보 수입니다."""
+        """물을 질문과, 질문 하나의 후보 상한에 잘린 관계 × 후보 수입니다.
+
+        Args:
+            linked: 도착과 열린 관계로 이미 이어진 명제입니다. 후보에서 뺍니다.
+        """
         kind = cycle.kinds[arrival.proposition]
         scope = CandidateScope(
             *(
@@ -307,7 +318,9 @@ class RelationStage:
                 )
             )
         )
-        candidates = compose_candidates(arrival.proposition, kind, scope, cycle.kinds, self._policy)
+        candidates = compose_candidates(
+            arrival.proposition, kind, scope, cycle.kinds, self._policy, linked=linked
+        )
         questions = build_questions(kind, candidates, cycle.kinds, self._policy)
         if not questions:
             return None
@@ -391,6 +404,15 @@ def _open_from(source: str, context: RelationContext) -> dict[str, frozenset[str
         if edge.source == source and not state.status.is_closed():
             kinds.setdefault(edge.target, set()).add(edge.kind)
     return {target: frozenset(found) for target, found in kinds.items()}
+
+
+def _linked_to(proposition: str, context: RelationContext) -> frozenset[str]:
+    """열린 관계로 이 명제와 이어진 명제입니다. 방향은 보지 않습니다."""
+    return frozenset(
+        edge.target if edge.source == proposition else edge.source
+        for edge, state in context.states.items()
+        if proposition in (edge.source, edge.target) and not state.status.is_closed()
+    )
 
 
 def _held_for_review(source: str, rejections: Sequence[AnswerRejection]) -> list[RelationEdgeVo]:

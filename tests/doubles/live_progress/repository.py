@@ -264,7 +264,6 @@ class FakeLiveProgresses(
             if (
                 progress.lane_status is LaneStatus.ACTIVE
                 and progress.watermark_sequence
-                and progress.boundary_sequence is None
                 and waiting
             ):
                 found.append(

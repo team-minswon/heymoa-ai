@@ -368,18 +368,27 @@ async def test_관계_판정받은_명제를_덧붙이고_집합으로_읽는다
 
 
 async def _find_unjudged(
-    database: TransactionRunner, boundary_sequence: int | None
+    database: TransactionRunner,
+    boundary_sequence: int | None,
+    *,
+    lane_status: str = "ACTIVE",
+    judged: Sequence[str] = ("01JEEEEEEEEEE",),
 ) -> tuple[UnjudgedNoteDto, ...]:
-    """열린 명제 둘·닫힌 명제 하나를 색인에 두고 하나를 판정받은 것으로 적은 뒤 폴링이 찾는 것입니다."""
+    """열린 명제 둘·닫힌 명제 하나를 색인에 두고 `judged` 를 판정받은 것으로 적은 뒤 폴링이 찾는 것입니다."""
     arrivals, engine = RelationQueueDao(database), database.engine
     with engine.begin() as connection:
         connection.execute(
             text(
                 "INSERT INTO live_context_progress "
-                "(note_id, watermark_sequence, boundary_sequence, lane_status) "
-                "VALUES (:note, 3, :boundary, 'ACTIVE')"
+                "(note_id, watermark_sequence, boundary_sequence, lane_status, lane_failure) "
+                "VALUES (:note, 3, :boundary, :lane, :failure)"
             ),
-            {"note": str(NOTE), "boundary": boundary_sequence},
+            {
+                "note": str(NOTE),
+                "boundary": boundary_sequence,
+                "lane": lane_status,
+                "failure": None if lane_status == "ACTIVE" else "멈춤",
+            },
         )
         connection.execute(
             text(
@@ -393,7 +402,7 @@ async def _find_unjudged(
                 {"id": "01JGGGGGGGGGG", "note": str(NOTE), "status": "CLOSED"},
             ],
         )
-    await arrivals.save_judged(NOTE, ["01JEEEEEEEEEE"])
+    await arrivals.save_judged(NOTE, judged)
 
     try:
         return await arrivals.find_unjudged_notes(8)
@@ -413,11 +422,25 @@ async def test_색인에_열린_명제가_판정을_안_받았으면_그_회의�
     assert found == (UnjudgedNoteDto(NOTE, 3, frozenset({"01JFFFFFFFFFF"})),)
 
 
-async def test_끝난_회의는_판정을_안_받은_명제가_있어도_찾지_않는다(
+async def test_끝난_회의도_판정을_안_받은_명제가_남았으면_찾는다(
     database: TransactionRunner,
 ) -> None:
-    """끝난 회의의 관계는 회의 뒤 분석의 RELATIONS 가 맡습니다. 소급해 묻지 않습니다."""
-    assert await _find_unjudged(database, 3) == ()
+    """회의 끝의 남은 도착분을 끝까지 판정합니다(APP-922)."""
+    found = await _find_unjudged(database, 3)
+
+    assert found == (UnjudgedNoteDto(NOTE, 3, frozenset({"01JFFFFFFFFFF"})),)
+
+
+async def test_끝난_회의의_열린_명제를_다_판정했으면_찾지_않는다(
+    database: TransactionRunner,
+) -> None:
+    """남은 것이 없는 끝난 회의를 폴링이 계속 집지 않습니다."""
+    assert await _find_unjudged(database, 3, judged=("01JEEEEEEEEEE", "01JFFFFFFFFFF")) == ()
+
+
+async def test_lane_이_멈춘_회의는_찾지_않는다(database: TransactionRunner) -> None:
+    """서버가 노트를 모르거나 막힌 lane 은 스냅숏을 못 읽어 매 tick 실패만 되풀이합니다."""
+    assert await _find_unjudged(database, None, lane_status="STOPPED_NOT_FOUND") == ()
 
 
 _DECISION = ProposalDto(Tsid(1), 1, ProposalKind.DECISION, "결제 모듈을 옮깁니다", False, 1, 1)

@@ -73,3 +73,12 @@ def test_가까운_범위가_상한을_넘어도_검색_몫은_남깁니다() ->
         "far-15",
         "far-16",
     )
+
+
+def test_출발_명제와_이미_이어진_명제는_뺍니다() -> None:
+    """같은 쌍에 관계를 하나만 둡니다. 이어진 방향은 보지 않습니다."""
+    scope = CandidateScope(["same-cycle"], [], ["far-0"])
+    found = compose_candidates(
+        "new", ProposalKind.ACTION_ITEM, scope, _KINDS, _policy(), linked=frozenset({"far-0"})
+    )
+    assert found == ("same-cycle",)

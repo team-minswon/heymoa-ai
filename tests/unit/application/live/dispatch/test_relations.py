@@ -20,7 +20,6 @@ from heymoa.application.interfaces.relations import (
 )
 from heymoa.application.services.relations.live_relation_service import (
     LiveRelationService,
-    RelationSkip,
 )
 from heymoa.application.services.relations.stage import RelationStage
 from heymoa.application.dto.live.change import ChangeDto
@@ -129,8 +128,8 @@ async def test_같은_회의의_흐름이_돌고_있으면_겹쳐_돌리지_않�
     assert (judge.asked, (await relations.tick()).coalesced) == (1, 1)
 
 
-async def test_끝난_회의의_신호로는_판정하지_않습니다() -> None:
-    """끝난 회의의 관계는 회의 뒤 분석의 RELATIONS 가 맡습니다."""
+async def test_끝난_회의의_신호도_판정합니다() -> None:
+    """회의 끝의 남은 도착분도 실시간 관계 흐름이 끝까지 판정합니다(APP-922)."""
     judge = _GatedJudge()
     judge.release.set()
     relations = _relations(FakeLiveProgresses(), judge, _ScriptedRuns())
@@ -138,12 +137,25 @@ async def test_끝난_회의의_신호로는_판정하지_않습니다() -> None
 
     await relations.start_relations(ended, ())
 
-    assert (judge.asked, (await relations.tick()).skipped) == (0, {RelationSkip.ENDED: 1})
+    assert judge.asked == 1
+
+
+async def test_폴링이_끝난_회의의_남은_도착을_판정합니다() -> None:
+    repository = FakeLiveProgresses({NOTE: LiveProgressDto(NOTE, 1, 1)})
+    repository.indexed_open[NOTE] = {Tsid(1).to_string(), Tsid(2).to_string()}
+    ended = replace(_with_arrivals(), meeting_ended=True, boundary_sequence=1)
+
+    await _relations(repository, _BrokenJudge(), _ScriptedRuns(snapshots=[ended])).tick()
+
+    assert repository.relation_judged[NOTE] == {Tsid(1).to_string(), Tsid(2).to_string()}
 
 
 async def test_도는_동안_온_닫힘은_다음_실행에서_끝점_반응을_냅니다() -> None:
     decision, action = _with_arrivals().proposals
-    # 출발을 결정에 두어 이력이 가로막지 않게 합니다. 실행 항목의 도착이 판정을 붙잡습니다.
+    # 결정과 실행 항목은 이미 이어져 서로를 묻지 않습니다. 새 실행 항목의 도착이 판정을 붙잡습니다.
+    snapshot = replace(
+        _with_arrivals(), proposals=(decision, action, _proposal(3, ProposalKind.ACTION_ITEM))
+    )
     edge = RelationEdgeVo(decision.id.to_string(), action.id.to_string(), "IMPLEMENTS")
     ledger = FakeRelationLedger(
         [RelationEventVo(RelationEventType.ASSERTED, edge, Actor.AI, 1, 1, "u0")]
@@ -153,9 +165,9 @@ async def test_도는_동안_온_닫힘은_다음_실행에서_끝점_반응을_
     retract = ChangeDto(1, Operation.RETRACT, decision, None, None, ())
 
     async with relations.open_slots():
-        await relations.start_relations(_with_arrivals(), ())
+        await relations.start_relations(snapshot, ())
         await _until(lambda: judge.asked == 1)
-        await relations.start_relations(_with_arrivals(), (retract,))
+        await relations.start_relations(snapshot, (retract,))
         judge.release.set()
 
     assert fold_relation_events(ledger.events)[edge].status is RelationStatus.INVALID
@@ -293,27 +305,3 @@ async def test_앞_변화가_실패를_쌓아도_새_끝점_변화는_자기_상
         await relations.tick()
 
     assert flow.calls == 5
-
-
-async def test_회의가_끝나면_보류된_끝점_변화를_다시_띄우지_않는다() -> None:
-    """끝난 회의의 관계는 회의 뒤 분석이 맡습니다. 보류를 남기면 다음 tick 이 끝나기 전 스냅숏으로 다시 돕니다."""
-    repository = FakeLiveProgresses()
-    flow = _AlwaysFailingFlow()
-    relations = LiveRelationService(
-        flow,
-        _ScriptedRuns(),
-        repository,
-        repository,
-        notes_per_tick=8,
-        lease_seconds=60,
-        retry_limit=3,
-    )
-    correct = ChangeDto(1, Operation.CORRECT, _proposal(1, ProposalKind.DECISION), None, None, ())
-
-    await relations.start_relations(_with_arrivals(), (correct,))
-    await relations.start_relations(
-        replace(_with_arrivals(), meeting_ended=True, boundary_sequence=1), ()
-    )
-    await relations.tick()
-
-    assert flow.calls == 1

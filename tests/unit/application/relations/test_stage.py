@@ -209,6 +209,26 @@ async def test_바퀴마다_다른_식별자로_원장에_덧붙입니다() -> N
     assert len(set(ledger.cycles)) == 2
 
 
+async def test_도착과_열린_관계로_이어진_명제는_후보로_묻지_않습니다() -> None:
+    """도착이 끝점이어도 같은 쌍입니다. 방향과 관계없이 뺍니다."""
+    linked = RelationEdgeVo("decision", "action", "IMPLEMENTS")
+    history = [RelationEventVo(RelationEventType.ASSERTED, linked, Actor.AI, 1, 1, "u0")]
+    judge = _Judge({"IMPLEMENTS": [1]})
+    await _run(FakeRelationLedger(history), judge, _cycle([_arrival("action")]))
+    assert judge.queries == []
+
+
+async def test_닫힌_관계로_이어졌던_명제는_다시_후보로_묻습니다() -> None:
+    linked = RelationEdgeVo("decision", "action", "IMPLEMENTS")
+    history = [
+        RelationEventVo(RelationEventType.ASSERTED, linked, Actor.AI, 1, 1, "u0"),
+        RelationEventVo(RelationEventType.WITHDRAWN, linked, Actor.AI, 1, 1, "u1"),
+    ]
+    judge = _Judge({"IMPLEMENTS": [1]})
+    await _run(FakeRelationLedger(history), judge, _cycle([_arrival("action")]))
+    assert len(judge.queries) == 1
+
+
 def test_판이_빠진_명제가_있으면_cycle을_만들_수_없습니다() -> None:
     with pytest.raises(ValueError, match="판"):
         RelationCycle(_NOTE, (), (), _KINDS, {}, _CONTENTS)

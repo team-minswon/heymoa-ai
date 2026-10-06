@@ -42,7 +42,6 @@ class RelationQueueDao(BaseDao, RelationQueueRepository):
             .where(
                 fixed(progress.lane_status, LaneStatus.ACTIVE),
                 progress.watermark_sequence > 0,
-                progress.boundary_sequence.is_(None),
                 index.status == ProposalStatus.OPEN.value,
                 index.candidate_id != all_(progress.relation_judged),
             )
