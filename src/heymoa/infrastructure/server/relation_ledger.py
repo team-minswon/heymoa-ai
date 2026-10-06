@@ -13,6 +13,7 @@ from collections.abc import Sequence
 import httpx
 from pydantic import BaseModel, ValidationError
 
+from heymoa.application.dto.relations import RelationHistoryDto
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.relations import (
     RelationEventRepository,
@@ -76,22 +77,32 @@ class HttpRelationLedger(RelationEventRepository):
         self._histories: OrderedDict[Tsid, tuple[tuple[RelationEventVo, ...], int]] = OrderedDict()
 
     async def find_all_by_note_id(self, note_id: Tsid) -> tuple[RelationEventVo, ...]:
+        return (await self.find_history_by_note_id(note_id)).events
+
+    async def find_history_by_note_id(self, note_id: Tsid) -> RelationHistoryDto:
+        """읽지 못하는 사건은 빼고 셉니다. 순번은 그 사건 뒤로 넘겨 다시 받지 않습니다."""
         # 읽다 실패하면 기억을 버려 다음에 처음부터 받습니다.
         known, since = self._histories.pop(note_id, ((), 0))
         received: list[RelationEventVo] = []
+        dropped = 0
         page: int | None = since
         while page is not None:
             body = await self._read_page(note_id, page)
             if body.next_since is not None and body.next_since <= page:
                 raise RelationLedgerError(f"다음 쪽 순번이 뒤로 갑니다: {page} → {body.next_since}")
-            received += (_to_event(item) for item in body.events)
+            for item in body.events:
+                event = _to_event(item)
+                if event is None:
+                    dropped += 1
+                else:
+                    received.append(event)
             since = body.events[-1].sequence if body.events else since
             page = body.next_since
         history = (*known, *received)
         self._histories[note_id] = (history, since)
         if len(self._histories) > _REMEMBERED_NOTES:
             self._histories.popitem(last=False)
-        return history
+        return RelationHistoryDto(history, dropped)
 
     async def save_all(
         self, note_id: Tsid, cycle_key: Tsid, events: Sequence[RelationEventVo]
@@ -180,7 +191,8 @@ def _read[B: BaseModel](
         raise RelationLedgerError(f"{path}: 응답을 읽지 못했습니다") from error
 
 
-def _to_event(body: RelationStoredEventBody) -> RelationEventVo:
+def _to_event(body: RelationStoredEventBody) -> RelationEventVo | None:
+    """원장 사건을 우리 사건으로 옮깁니다. 종류·행위자·판이 우리 규칙에 안 맞으면 `None` 입니다."""
     origin = body.origin
     try:
         return RelationEventVo(
@@ -198,5 +210,5 @@ def _to_event(body: RelationStoredEventBody) -> RelationEventVo:
                 origin.target.revision,
             ),
         )
-    except ValueError as error:
-        raise RelationLedgerError(f"사건 {body.sequence}을 읽지 못했습니다") from error
+    except ValueError:
+        return None

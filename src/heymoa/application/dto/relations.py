@@ -6,8 +6,9 @@ from dataclasses import dataclass
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.policies.relations import RelationRule
 from heymoa.domain.value_objects.proposal import ProposalKind
+from heymoa.domain.value_objects.relation_lifecycle import RelationEventVo
 
-__all__ = ["RelationCountsDto", "RelationQueryDto", "RelationQuestionDto"]
+__all__ = ["RelationCountsDto", "RelationHistoryDto", "RelationQueryDto", "RelationQuestionDto"]
 
 
 @dataclass(frozen=True, slots=True)
@@ -37,6 +38,15 @@ class RelationQueryDto:
         candidates = {item for question in self.questions for item in question.candidates}
         if missing := candidates - set(self.contents):
             raise ValueError(f"본문이 없는 후보가 있습니다: {sorted(missing)}")
+
+
+@dataclass(frozen=True, slots=True)
+class RelationHistoryDto:
+    """원장에서 읽은 한 회의의 이력입니다."""
+
+    events: tuple[RelationEventVo, ...]
+    dropped: int = 0
+    """우리 사건으로 읽지 못해 뺀 원장 사건 수입니다."""
 
 
 @dataclass(frozen=True, slots=True)

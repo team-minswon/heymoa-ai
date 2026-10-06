@@ -301,3 +301,39 @@ async def test_원장이_받지_않는_사건_종류가_섞이면_보내지_않�
     with pytest.raises(RelationLedgerRejectedError):
         await _ledger(handler).save_all(_NOTE, _CYCLE, [rejudged])
     assert sent == []
+
+
+@pytest.mark.parametrize(
+    "broken",
+    [
+        {"type": "SOMETHING"},
+        {"actor": "ROBOT"},
+        {"source": {"proposalId": _SOURCE, "revision": 0}},
+        {
+            "origin": {
+                "source": {"proposalId": _SOURCE, "revision": 0},
+                "target": {"proposalId": _TARGET, "revision": 1},
+                "kind": "SUPPORTS",
+            }
+        },
+    ],
+)
+async def test_읽지_못하는_사건은_빼고_센다(broken: dict[str, Any]) -> None:
+    """한 사건 때문에 그 회의의 관계를 영영 못 읽지 않게 합니다."""
+    bad = {**_WIRE, "sequence": 2, **broken}
+    ledger = _ledger(lambda request: _history(_WIRE, bad))
+
+    history = await ledger.find_history_by_note_id(_NOTE)
+
+    assert (history.events, history.dropped) == ((_ASSERTED,), 1)
+
+
+async def test_뺀_사건_뒤부터_이어_받습니다() -> None:
+    """읽지 못한 사건을 다시 받으며 매번 세지 않습니다."""
+    server = _Server(_WIRE, {**_WIRE, "sequence": 2, "type": "SOMETHING"})
+    ledger = _ledger(server)
+    await ledger.find_history_by_note_id(_NOTE)
+
+    await ledger.find_history_by_note_id(_NOTE)
+
+    assert server.sinces == [0, 2]

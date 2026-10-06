@@ -4,7 +4,11 @@ from dataclasses import dataclass
 
 from heymoa.application.dto.live.change import ChangeDto
 from heymoa.application.dto.live.snapshot import LiveSnapshotDto
-from heymoa.application.dto.relations import RelationCountsDto, RelationQueryDto
+from heymoa.application.dto.relations import (
+    RelationCountsDto,
+    RelationHistoryDto,
+    RelationQueryDto,
+)
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.domain.value_objects.relation_lifecycle import (
     RelationEdgeVo,
@@ -41,6 +45,14 @@ class RelationEventRepository(ABC):
         Raises:
             RelationLedgerError: 이력을 읽지 못했을 때입니다. 부르는 쪽은 읽지 못한 채로 쓰지 않습니다.
         """
+
+    async def find_history_by_note_id(self, note_id: Tsid) -> RelationHistoryDto:
+        """이력과, 우리 사건으로 읽지 못해 뺀 사건 수입니다. 관계 흐름이 읽는 자리입니다.
+
+        Raises:
+            RelationLedgerError: 이력을 읽지 못했을 때입니다.
+        """
+        return RelationHistoryDto(await self.find_all_by_note_id(note_id))
 
     @abstractmethod
     async def save_all(

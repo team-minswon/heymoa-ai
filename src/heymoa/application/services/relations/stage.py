@@ -192,9 +192,8 @@ class RelationStage:
         같은 판의 같은 반응이 이력에 이미 있으면 다시 만들지 않습니다. 앞 바퀴의 덧붙이기가 원장에는
         들어갔는데 응답을 못 받아 실패로 끝난 자리입니다.
         """
-        history, dropped = split_foldable_events(
-            await self._ledger.find_all_by_note_id(cycle.note_id)
-        )
+        read = await self._ledger.find_history_by_note_id(cycle.note_id)
+        history, dropped = split_foldable_events(read.events)
         context = RelationContext(
             fold_relation_events(history), cycle.kinds, cycle.revisions, rejected_evidence(history)
         )
@@ -210,7 +209,7 @@ class RelationStage:
             tuple(reactions),
             self._gone(cycle),
             frozenset(event.edge.source for event in history),
-            len(dropped),
+            read.dropped + len(dropped),
         )
 
     async def ask_arrival(

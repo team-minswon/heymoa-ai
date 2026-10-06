@@ -3,7 +3,7 @@ from collections.abc import Mapping, Sequence
 import anyio
 import pytest
 
-from heymoa.application.dto.relations import RelationQueryDto
+from heymoa.application.dto.relations import RelationHistoryDto, RelationQueryDto
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.relations import (
     RelationJudge,
@@ -275,6 +275,15 @@ async def test_응답을_잃은_덧붙이기의_반응은_다음_바퀴가_다�
         await _run(ledger, _Judge({}), cycle)
     await _run(ledger, _Judge({}), cycle)
     assert len(ledger.events) == 2
+
+
+async def test_원장이_읽지_못한_사건_수도_뺀_수에_더합니다() -> None:
+    class _Undecodable(FakeRelationLedger):
+        async def find_history_by_note_id(self, note_id: Tsid) -> RelationHistoryDto:
+            return RelationHistoryDto(tuple(self.events), dropped=2)
+
+    outcome = await _outcome(_Undecodable(), _Judge({}), _cycle([_arrival()]))
+    assert outcome.counts.dropped_history == 2
 
 
 def test_판이_빠진_명제가_있으면_cycle을_만들_수_없습니다() -> None:
