@@ -126,6 +126,10 @@ def _drain(args: argparse.Namespace) -> int:
         if holder and _alive(holder["pid"]):
             time.sleep(60)
             continue
+        if _available_gb() < _MIN_FREE_GB:
+            # 줄이 여럿 돌 때 Codex 앱 서버가 메모리를 쌓으므로 여유가 생길 때까지 기다립니다
+            time.sleep(120)
+            continue
         _next(args)
     print("큐가 비어 drain 을 마칩니다")
     return 0
@@ -229,6 +233,16 @@ def _sign_p(wins: int, losses: int) -> float:
         return 1.0
     k = min(wins, losses)
     return min(1.0, 2 * sum(math.comb(n, i) for i in range(k + 1)) / 2**n)
+
+
+_MIN_FREE_GB = 4.0
+
+
+def _available_gb() -> float:
+    for line in Path("/proc/meminfo").read_text().splitlines():
+        if line.startswith("MemAvailable:"):
+            return int(line.split()[1]) / 1024 / 1024
+    return 99.0
 
 
 def _alive(pid: int) -> bool:
