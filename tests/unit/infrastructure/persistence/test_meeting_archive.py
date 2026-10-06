@@ -1,10 +1,9 @@
 import json
 
-import pytest
-
 from heymoa.application.dto.meeting_analysis.input import ProposalReferenceDto
 from heymoa.application.dto.meeting_analysis.result import (
     EVALUATION_RETIRED,
+    SUMMARY_SHAPE_RETIRED,
     AnalysisRegion,
     RegionSuccessDto,
 )
@@ -74,12 +73,14 @@ def test_요약_보관은_같은_봉투이고_참조만_wire_모양으로_돌아
     )
 
 
-def test_안건_묶음_모양의_옛_요약_보관본은_형식_오류입니다() -> None:
+def test_안건_묶음_모양의_옛_요약_보관본은_퇴역_실패로_읽습니다() -> None:
     from heymoa.application.dto.meeting_analysis.run import ArchivedRegionDto
 
     body = b'{"format_version":1,"clustering":{"clusters":[]},"headline":null,"lead":[],"paragraphs":[]}'
-    with pytest.raises(ValueError, match="요약 보관 형식"):
-        parse_archived_result(ArchivedRegionDto(AnalysisRegion.SUMMARY, Tsid(500), body, None))
+    stored = encode_region(ArchivedRegionDto(AnalysisRegion.SUMMARY, Tsid(500), body, None))
+    assert decode_region(stored) == ArchivedRegionDto(
+        AnalysisRegion.SUMMARY, None, None, SUMMARY_SHAPE_RETIRED
+    )
 
 
 def test_요약_왕복은_보관_본문을_바꾸지_않습니다() -> None:

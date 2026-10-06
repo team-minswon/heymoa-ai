@@ -7,6 +7,7 @@ from heymoa.application.dto.meeting_analysis.input import MeetingInputDto
 from heymoa.application.dto.meeting_analysis.job import MeetingAnalysisJobDto
 from heymoa.application.dto.meeting_analysis.result import (
     EVALUATION_RETIRED,
+    SUMMARY_SHAPE_RETIRED,
     AnalysisRegion,
     RegionFailureDto,
     RegionResult,
@@ -72,15 +73,24 @@ def decode_region(value: dict[str, Any]) -> ArchivedRegionDto:
     if value["digest"] != (sha256(body).hexdigest() if body is not None else None):
         raise ValueError("보관 결과의 무결성 검증에 실패했습니다")
     region = AnalysisRegion(value["region"])
-    if region is AnalysisRegion.EVALUATION and value["failure"] is None:
-        # 평가는 더 만들지 않아 옛 성공 본문도 읽지 않고 퇴역 실패로 돌려줍니다.
-        return ArchivedRegionDto(region, None, None, EVALUATION_RETIRED)
+    retired = _retired(region, body) if value["failure"] is None else None
+    if retired is not None:
+        return ArchivedRegionDto(region, None, None, retired)
     return ArchivedRegionDto(
         region,
         parse_tsid(value["version"]) if value["version"] else None,
         body,
         RegionFailureDto(**value["failure"]) if value["failure"] is not None else None,
     )
+
+
+def _retired(region: AnalysisRegion, body: bytes | None) -> RegionFailureDto | None:
+    """다시 보낼 wire 모양이 없는 옛 성공 본문을 실패로 돌려줍니다. 평가 전부와 안건 묶음 모양의 요약입니다."""
+    if region is AnalysisRegion.EVALUATION:
+        return EVALUATION_RETIRED
+    if region is AnalysisRegion.SUMMARY and body is not None and "sections" not in json.loads(body):
+        return SUMMARY_SHAPE_RETIRED
+    return None
 
 
 def input_version(inputs: MeetingInputDto) -> str:

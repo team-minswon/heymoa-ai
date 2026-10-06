@@ -113,10 +113,7 @@ def _assignee(value: dict[str, Any] | None) -> dict[str, Any] | None:
 
 
 def _summary(value: dict[str, Any]) -> MeetingSummaryBody:
-    # 요약 보관은 안쪽 형식이고 참조만 wire 모양으로 옮깁니다. 안건 묶음(clustering) 모양의 옛 보관분은
-    # 보낼 wire 가 없어 형식 오류로 거절합니다.
-    if "sections" not in value:
-        raise ValueError("지원하지 않는 요약 보관 형식입니다")
+    # 요약 보관은 안쪽 형식이고 참조만 wire 모양으로 옮깁니다. 옛 모양은 보관을 읽을 때 실패로 바뀝니다.
     return MeetingSummaryBody.model_validate(_with_wire_references(value))
 
 

@@ -12,6 +12,7 @@ from heymoa.application.identifiers.tsid import Tsid
 __all__ = [
     "AnalysisRegion",
     "EVALUATION_RETIRED",
+    "SUMMARY_SHAPE_RETIRED",
     "RegionFailureDto",
     "RegionResult",
     "RegionSuccessDto",
@@ -57,6 +58,11 @@ class RegionFailureDto:
 
 EVALUATION_RETIRED = RegionFailureDto("REGION_RETIRED", "회의 평가는 더 이상 만들지 않습니다.")
 """옛 요청과 옛 보관본의 EVALUATION 을 닫는 실패입니다. 모델을 부르지 않습니다."""
+
+SUMMARY_SHAPE_RETIRED = RegionFailureDto(
+    "RESULT_SHAPE_RETIRED", "이전 모양으로 보관된 요약이라 다시 보낼 수 없습니다."
+)
+"""안건 묶음(clustering) 모양으로 보관된 옛 요약 성공을 읽은 자리입니다. 보낼 wire 모양이 없습니다."""
 
 type RegionResult = RelationResultDto | SummaryResultDto
 """영역 하나가 성공했을 때의 결과입니다. 영역과 결과 종류의 짝은 보관이 확인합니다."""
