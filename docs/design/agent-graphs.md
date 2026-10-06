@@ -10,7 +10,7 @@
 | 흐름 | 그래프 | 자리 |
 |---|---|---|
 | 채팅 | 순환. 무엇을 몇 번 부를지 모델이 정해 상한과 checkpoint가 따라온다 | `agent/chatbot/` · 아래 |
-| 회의 뒤 분석 | 요청한 영역을 서로 기다리지 않고 함께 돌리고 서버 순서로 냄. checkpoint 없음 | `agent/analysis/meeting_graph.py` · 아래 |
+| 회의 뒤 분석 | 요청한 영역을 서로 기다리지 않고 함께 돌리고 끝나는 대로 냄. checkpoint 없음 | `agent/analysis/meeting_graph.py` · 아래 |
 | 회의 Summary 안건 경로 | 경계 → 해석(Send)·종합 → 나뉜 안건의 조각 결론 대조(Send) → 조립. 회의 그래프의 SUMMARY 노드 안에서 돈다 | `agent/analysis/agenda_graph.py` · 아래 |
 | 실시간 분류 | 직선 4노드. 임베딩·색인·모델 세 호출이고 노드는 순수 함수를 부른다(APP-452) | `agent/live/graph.py` |
 | 실시간 관계 | 도착 모으기 → 도착마다 판정(Send) → 이력 반영. 분류 cycle 밖에서 돈다(APP-775) | `agent/live/relations/graph.py` · [live-lane](live-lane.md#관계-흐름) |
@@ -42,8 +42,14 @@ EVALUATION 은 더 만들지 않는다(APP-922). 옛 요청에 실려 오면 그
 
 노드는 `MeetingGenerationService` 의 영역 단계만 부른다. 한 판 기한·호출 실패는 그 단계 안에서 사유 코드로 바뀌어
 노드 밖으로 예외가 나가지 않는다. 영역이 끝나면 노드가 stream writer 로 결과를 흘리고
-(`stream_mode="custom"`), `LangGraphMeetingGeneration` 이 앞 영역이 다 나올 때까지 붙잡았다가
-요청 영역 순서(RELATIONS → EVALUATION → SUMMARY → ITEM_ENRICHMENT)로 내보낸다. 호출자가 보관하는 동안에도 도는 영역은 계속 돈다.
+(`stream_mode="custom"`), `LangGraphMeetingGeneration` 이 끝나는 대로 내보낸다. 호출자가 보관하는 동안에도 도는
+영역은 계속 돈다.
+
+실행은 영역을 보관할 때마다 그때까지 정해진 영역만 실은 `RUNNING` 콜백을 한 번 보내고(재시도 없음, 실패는
+경고와 `progress_failed` 사건), 끝나면 요청 영역 전부를 실은 `TERMINAL` 콜백을 재시도와 함께 보낸다. 정해진
+영역은 같은 실행 안에서 바뀌지 않는다 — 끊긴 실행을 넘겨받아 다시 돌 때도 보관된 영역은 두고 남은 영역만
+만든다. server 가 정해진 영역과 다르다며 409 로 받지 않으면 경고와
+`heymoa.meeting_analysis.callback_conflict`(상태)만 남긴다.
 
 영역 노드 시간은 `heymoa.meeting_analysis.region.duration`(영역·사유), 호출별 토큰은
 `heymoa.meeting_analysis.call.tokens`(영역·호출·종류: prefill·cache_read·cache_write·output)로 남는다.

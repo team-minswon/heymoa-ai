@@ -1,3 +1,4 @@
+import json
 from dataclasses import replace
 from typing import Any
 
@@ -60,4 +61,6 @@ async def test_실제_조립은_빈_회의를_보관하고_동일_결과를_재�
         assert terminal.status is MeetingRunStatus.TERMINAL
         assert await service.accept(request) == terminal
         assert await service.execute(request) == terminal
-    assert len(callbacks) == 2 and callbacks[0] == callbacks[1]
+    [*progress, first, again] = [json.loads(body) for body in callbacks]
+    assert {body["status"] for body in progress} <= {"RUNNING"}
+    assert first == again and first["status"] == "TERMINAL"

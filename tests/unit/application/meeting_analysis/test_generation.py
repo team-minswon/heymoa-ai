@@ -182,14 +182,14 @@ async def test_부분_반영_회의는_요청한_영역을_모두_생성합니�
     assert all(isinstance(result, RegionSuccessDto) for result in results.values())
 
 
-async def test_관계를_먼저_내고_호출자가_보관하는_동안_요약은_계속_돕니다(
+async def test_한_영역을_먼저_내고_호출자가_보관하는_동안_다른_영역은_계속_돕니다(
     job: MeetingAnalysisJobDto,
 ) -> None:
-    generator = Generator()
-    stream = _generation(generator).generate(job)
+    stream = _generation(Generator()).generate(job)
     try:
-        region, result = await anext(stream)
-        assert (region, isinstance(result, RegionSuccessDto)) == (AnalysisRegion.RELATIONS, True)
+        first, _ = await anext(stream)
+        second, _ = await anext(stream)
+        assert {first, second} == {AnalysisRegion.RELATIONS, AnalysisRegion.SUMMARY}
     finally:
         await stream.aclose()
 
@@ -628,14 +628,27 @@ async def test_요약은_관계와_동시에_시작합니다(
     assert isinstance(results[AnalysisRegion.RELATIONS], RegionSuccessDto)
 
 
-async def test_요약을_관계와_동시에_시작해도_결과는_영역_순서로_냅니다(
+async def test_요약이_먼저_끝나면_관계를_기다리지_않고_요약을_먼저_냅니다(
     job: MeetingAnalysisJobDto,
 ) -> None:
-    generation = _generation(Generator(), agendas=_route(AgendaSummaries()))
+    class WaitingProjects:
+        def __init__(self) -> None:
+            self.release = asyncio.Event()
 
-    regions = [region async for region, _ in generation.generate(job)]
+        async def collect_targets(
+            self, reader: KnowledgeReaderDto, inputs: MeetingInputDto
+        ) -> ProjectRelationInputDto:
+            await self.release.wait()
+            return ProjectRelationInputDto(inputs, (), (), ())
 
-    assert regions == [AnalysisRegion.RELATIONS, AnalysisRegion.SUMMARY]
+    projects = WaitingProjects()
+    stream = _generation(Generator(), projects=projects).generate(job)
+    async with asyncio.timeout(2):
+        first, _ = await anext(stream)
+        projects.release.set()
+        rest = [region async for region, _ in stream]
+
+    assert [first, *rest] == [AnalysisRegion.SUMMARY, AnalysisRegion.RELATIONS]
 
 
 async def test_안건_요약의_단계별_결과를_관측에_넘깁니다(job: MeetingAnalysisJobDto) -> None:

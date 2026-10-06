@@ -11,7 +11,7 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 from tests.doubles.ports import idle_indexing
-from tests.doubles.run_claims import claim, drops, reclaim_expired, renews
+from tests.doubles.run_claims import claim, drops, reclaim_expired
 
 from heymoa.application.dto.meeting_analysis.input import MeetingInputDto
 from heymoa.application.dto.meeting_analysis.job import (
@@ -99,6 +99,10 @@ class MemoryRuns:
     ) -> MeetingAnalysisRunDto | None:
         return self._put_taken(change(self.rows[run_id], self.clock()))
 
+    async def renew_claim(self, run_id: Tsid, owner: Tsid, seconds: float) -> None:
+        until = self.clock() + timedelta(seconds=seconds)
+        self._put(self.rows[run_id].renew_claim(owner, until))
+
     async def update_region(
         self,
         run_id: Tsid,
@@ -157,6 +161,9 @@ class Notifier:
         self.targets.append(target)
         if self.error is not None:
             raise self.error
+
+    async def notify_progress(self, run: MeetingAnalysisRunDto, target: CallbackTarget) -> None:
+        """진행 콜백은 이 대역의 관심이 아닙니다. 따로 보는 검사는 `Progressing` 을 씁니다."""
 
 
 def _service(
@@ -630,14 +637,10 @@ class Renewals(MemoryRuns):
 
     renewals = 0
 
-    async def update(
-        self,
-        run_id: Tsid,
-        change: Callable[[MeetingAnalysisRunDto, datetime], MeetingAnalysisRunDto],
-    ) -> MeetingAnalysisRunDto:
-        if renews(self.rows[run_id], change):
+    async def renew_claim(self, run_id: Tsid, owner: Tsid, seconds: float) -> None:
+        if self.rows[run_id].status is MeetingRunStatus.RUNNING:
             self.renewals += 1
-        return await super().update(run_id, change)
+        await super().renew_claim(run_id, owner, seconds)
 
 
 async def test_갱신_중_다른_태스크가_넘겨받으면_생성을_취소하고_거짓입니다(
@@ -666,14 +669,8 @@ async def test_갱신_쓰기가_연속_실패해_허용을_넘기면_생성을_�
     """DB 만 끊긴 좀비가 임대를 확인 못 한 채 한 판 기한까지 LLM 을 태우지 않게 합니다."""
 
     class RenewFailing(MemoryRuns):
-        async def update(
-            self,
-            run_id: Tsid,
-            change: Callable[[MeetingAnalysisRunDto, datetime], MeetingAnalysisRunDto],
-        ) -> MeetingAnalysisRunDto:
-            if renews(self.rows[run_id], change):
-                raise OSError("db down")
-            return await super().update(run_id, change)
+        async def renew_claim(self, run_id: Tsid, owner: Tsid, seconds: float) -> None:
+            raise OSError("db down")
 
     runs = RenewFailing()
     generation = Blocking(runs)
@@ -697,15 +694,11 @@ async def test_갱신_쓰기가_한_번_실패해도_생성은_계속됩니다(
     class FlakyOnce(MemoryRuns):
         failed = False
 
-        async def update(
-            self,
-            run_id: Tsid,
-            change: Callable[[MeetingAnalysisRunDto, datetime], MeetingAnalysisRunDto],
-        ) -> MeetingAnalysisRunDto:
-            if renews(self.rows[run_id], change) and not self.failed:
+        async def renew_claim(self, run_id: Tsid, owner: Tsid, seconds: float) -> None:
+            if not self.failed:
                 self.failed = True
                 raise OSError("db hiccup")
-            return await super().update(run_id, change)
+            await super().renew_claim(run_id, owner, seconds)
 
     class Slow(Generation):
         async def generate_regions(
@@ -812,4 +805,74 @@ async def test_종료로_취소되면_갱신_루프가_취소를_삼키지_않�
         True,
         MeetingRunStatus.ACCEPTED,
         ["released"],
+    )
+
+
+class Progressing(Notifier):
+    """진행 콜백마다 그때 정해진 영역을 적습니다."""
+
+    def __init__(self, error: Exception | None = None) -> None:
+        super().__init__()
+        self.progress: list[list[AnalysisRegion]] = []
+        self.progress_error = error
+
+    async def notify_progress(self, run: MeetingAnalysisRunDto, target: CallbackTarget) -> None:
+        self.progress.append([item.region for item in run.results])
+        if self.progress_error is not None:
+            raise self.progress_error
+
+
+async def test_영역이_정해질_때마다_종결_전이면_정해진_영역을_진행_콜백으로_보냅니다(
+    request_body: MeetingAnalysisRequestDto,
+) -> None:
+    runs = MemoryRuns()
+    notifier = Progressing()
+
+    await _service(runs, Generation(runs), notifier=notifier).execute_queued(request_body, NOW)
+
+    assert (notifier.progress, len(notifier.runs)) == ([[AnalysisRegion.EVALUATION]], 1)
+
+
+async def test_진행_콜백이_실패해도_다시_보내지_않고_종결_콜백은_보냅니다(
+    request_body: MeetingAnalysisRequestDto,
+) -> None:
+    runs = MemoryRuns()
+    notifier = Progressing(OSError("server down"))
+
+    delivered = await _service(runs, Generation(runs), notifier=notifier).execute_queued(
+        request_body, NOW
+    )
+
+    assert (delivered, len(notifier.progress), len(notifier.runs)) == (True, 1, 1)
+
+
+async def test_끊긴_실행을_이어받으면_정해진_영역은_다시_만들지_않습니다(
+    request_body: MeetingAnalysisRequestDto,
+) -> None:
+    class Remembering(Generation):
+        async def generate_regions(
+            self, job: MeetingAnalysisJobDto, failure: RegionFailureDto | None
+        ) -> AsyncGenerator[
+            tuple[AnalysisRegion, RegionSuccessDto[RegionResult] | RegionFailureDto]
+        ]:
+            self.requested = job.requested
+            async for item in super().generate_regions(job, failure):
+                yield item
+
+    runs = MemoryRuns()
+    generation = Remembering(runs)
+    running = await _running(runs, request_body, Tsid(77))
+    settled = ArchivedRegionDto(
+        AnalysisRegion.RELATIONS, None, None, RegionFailureDto("FAILED", "실패했습니다.")
+    )
+    runs.rows[running.run_id] = running.record_region(Tsid(77), settled)
+    runs.clock.now = NOW + timedelta(seconds=LEASE_SECONDS)
+
+    await _service(runs, generation).execute_queued(request_body, NOW)
+
+    run = runs.rows[running.run_id]
+    assert (generation.requested, run.results[0], run.status) == (
+        frozenset({AnalysisRegion.EVALUATION}),
+        settled,
+        MeetingRunStatus.TERMINAL,
     )

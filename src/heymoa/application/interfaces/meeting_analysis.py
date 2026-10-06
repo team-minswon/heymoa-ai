@@ -131,5 +131,11 @@ class MeetingRegionGeneration(Protocol):
 
 class MeetingResultNotifier(Protocol):
     async def notify(self, run: MeetingAnalysisRunDto, target: CallbackTarget) -> None:
-        """보관된 종결 결과만 전달합니다. 전달 실패는 전파하며 결과를 다시 생성하지 않습니다."""
+        """보관된 종결 결과를 요청 영역 전부로 전달합니다(TERMINAL). 전달 실패는 전파하며 결과를 다시
+        생성하지 않습니다. server 가 정해진 영역과 다르다고(불변 보장 위반) 받지 않으면 관측만 남깁니다."""
+        ...
+
+    async def notify_progress(self, run: MeetingAnalysisRunDto, target: CallbackTarget) -> None:
+        """실행 중에 지금까지 정해진 영역만 전달합니다(RUNNING). 한 번만 보내고 다시 보내지 않으며 실패는
+        전파합니다. 정해진 영역이 없으면 `ValueError` 입니다."""
         ...

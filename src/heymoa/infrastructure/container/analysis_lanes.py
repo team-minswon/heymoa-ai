@@ -190,7 +190,7 @@ def build_meeting_analysis(
             tracing,
             observer,
         ),
-        HttpMeetingResultNotifier(server),
+        HttpMeetingResultNotifier(server, report_conflict=observer.report_callback_conflict),
         identifier_factory=new_tsid,
         input_version_factory=input_version,
         indexing=TranscriptIndexingService(

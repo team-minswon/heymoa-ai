@@ -110,7 +110,10 @@ def test_허용하지_않는_변경을_DB_없이_거절합니다(
             accepted.require_snapshot(b"changed")
 
 
-def test_끊긴_실행은_한_번만_처음부터_다시_접수로_돌립니다(accepted: MeetingAnalysisRunDto) -> None:
+def test_끊긴_실행은_한_번만_정해진_영역을_남기고_접수로_돌립니다(
+    accepted: MeetingAnalysisRunDto,
+) -> None:
+    """한 번 콜백에 실린 영역은 같은 실행 안에서 바뀌지 않아야 해 다시 만들지 않습니다."""
     partial = accepted.claim(OWNER, LEASE).record_region(OWNER, RELATION)
 
     restarted = partial.restart(OWNER)
@@ -118,7 +121,7 @@ def test_끊긴_실행은_한_번만_처음부터_다시_접수로_돌립니다(
     assert (restarted.status, restarted.claimed_by, restarted.results) == (
         MeetingRunStatus.ACCEPTED,
         None,
-        (),
+        (RELATION,),
     )
     assert restarted.restarted
     again = restarted.claim(Tsid(11), LEASE)
@@ -145,7 +148,7 @@ def test_우리가_끈_실행은_재시작_횟수를_쓰지_않고_접수로_돌
     assert (released.status, released.claimed_by, released.results, released.restarted) == (
         MeetingRunStatus.ACCEPTED,
         None,
-        (),
+        (RELATION,),
         False,
     )
     with pytest.raises(MeetingRunConflictError):
@@ -182,3 +185,8 @@ def test_자기가_종결한_실행의_갱신은_그대로_둡니다(accepted: M
     )
 
     assert terminal.renew_claim(OWNER, LEASE.replace(minute=9)) == terminal
+
+
+def test_아직_정해지지_않은_영역을_압니다(accepted: MeetingAnalysisRunDto) -> None:
+    partial = accepted.claim(OWNER, LEASE).record_region(OWNER, EVALUATION)
+    assert partial.pending == frozenset({AnalysisRegion.RELATIONS})

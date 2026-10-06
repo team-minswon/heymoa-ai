@@ -61,11 +61,8 @@ class _Progress:
 
 @pytest.fixture
 async def setup(database: TransactionRunner, factory: Any, payload: Any) -> Any:
-    payload["requestedRegions"] = ["RELATIONS"]
-    model = Model(
-        {"parents": [], "challenges": []},
-        replies={"AssignmentOutput": {"assignments": []}},
-    )
+    payload["requestedRegions"] = ["ITEM_ENRICHMENT"]
+    model = Model({}, replies={"AssignmentOutput": {"assignments": []}})
     generator = build(model)
     callbacks: list[bytes] = []
     runs = MeetingAnalysisRunDao(database)
@@ -110,17 +107,17 @@ async def test_화자_대상_검증을_통과한_원본만_모델에_전달하�
     )
     terminal = await service.execute(_request(payload))
     stored = await runs.find_by_id(terminal.run_id)
-    links = model.sent.get("LinksOutput")
+    sent = model.sent.get("AssignmentOutput")
     rendered = (
-        next(m.content for m in links if m.type == "human").split("[근거 발화]\n")[1]
-        if links
+        json.loads(next(m.content for m in sent if m.type == "human"))["utterances"]
+        if sent
         else None
     )
     [result] = terminal.results
     assert (
         json.loads(stored.snapshot)["inputs"]["read"].get("speaker_source_segment_ids"),
         None if result.failure is None else result.failure.code,
-        None if rendered is None else [line.split(": ", 1)[1] for line in rendered.splitlines()],
+        None if rendered is None else [item["text"] for item in rendered],
         len(callbacks),
     ) == (
         [target],

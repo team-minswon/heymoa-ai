@@ -94,7 +94,7 @@ class LangChainMeetingGenerator:
             render_assignment_input(inputs),
             self._policy.assignments,
             AssignmentOutput,
-            AnalysisRegion.RELATIONS,
+            AnalysisRegion.ITEM_ENRICHMENT,
             run_id,
             "assignments",
         )

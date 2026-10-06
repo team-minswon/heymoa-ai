@@ -380,3 +380,37 @@ async def test_요청_목록이_잘린_노트_삭제는_실제_접수가_남긴_
     finally:
         with factory() as session, session.begin():
             session.execute(text("DELETE FROM deleted_notes WHERE note_id = :n"), {"n": str(note)})
+
+
+async def test_소유자의_갱신은_DB_시계로_담당_기한만_늘립니다(
+    database: TransactionRunner, job: MeetingAnalysisJobDto
+) -> None:
+    runs = MeetingAnalysisRunDao(database)
+    await runs.get_or_create(job)
+    claimed = await runs.update(job.run_id, claim(OWNER, 1.0))
+    await runs.renew_claim(job.run_id, OWNER, LEASE)
+    renewed = await runs.find_by_id(job.run_id)
+    assert renewed is not None and renewed == replace(claimed, claimed_until=renewed.claimed_until)
+    assert claimed.claimed_until is not None and renewed.claimed_until is not None
+    assert renewed.claimed_until > claimed.claimed_until
+
+
+async def test_넘겨받힌_실행의_갱신은_충돌입니다(
+    database: TransactionRunner, job: MeetingAnalysisJobDto
+) -> None:
+    runs = MeetingAnalysisRunDao(database)
+    await runs.get_or_create(job)
+    await runs.update(job.run_id, claim(OWNER, LEASE))
+    with pytest.raises(MeetingRunConflictError):
+        await runs.renew_claim(job.run_id, Tsid(999), LEASE)
+
+
+async def test_자기가_종결한_실행의_갱신은_아무것도_바꾸지_않습니다(
+    database: TransactionRunner, job: MeetingAnalysisJobDto
+) -> None:
+    runs = MeetingAnalysisRunDao(database)
+    await runs.get_or_create(job)
+    await runs.update(job.run_id, claim(OWNER, LEASE))
+    stopped = await runs.update(job.run_id, interrupt(OWNER))
+    await runs.renew_claim(job.run_id, OWNER, LEASE)
+    assert await runs.find_by_id(job.run_id) == stopped

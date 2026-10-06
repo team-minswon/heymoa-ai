@@ -101,6 +101,7 @@ class Notifier:
     def __init__(self, runs: MeetingAnalysisRunDao) -> None:
         self.runs = runs
         self.calls: list[tuple[MeetingAnalysisRunDto, CallbackTarget]] = []
+        self.progress: list[MeetingAnalysisRunDto] = []
         self.fail = False
 
     async def notify(self, run: MeetingAnalysisRunDto, target: CallbackTarget) -> None:
@@ -109,6 +110,10 @@ class Notifier:
         self.calls.append((run, target))
         if self.fail:
             raise OSError("ACK lost")
+
+    async def notify_progress(self, run: MeetingAnalysisRunDto, target: CallbackTarget) -> None:
+        assert run.status is MeetingRunStatus.RUNNING and run.results
+        self.progress.append(run)
 
 
 @pytest.fixture
@@ -352,7 +357,10 @@ async def test_준비_실패는_보관하고_재요청에_관측됩니다(
         lease_seconds=RUN_LEASE,
     )
     terminal = await service.execute(request_body)
-    assert all(item.failure is not None and item.failure.code == code for item in terminal.results)
+    assert {item.region: item.failure and item.failure.code for item in terminal.results} == {
+        AnalysisRegion.RELATIONS: code,
+        AnalysisRegion.EVALUATION: EVALUATION_RETIRED.code,
+    }
     assert await service.accept(request_body) == terminal
     assert await service.execute(request_body) == terminal
 
@@ -451,6 +459,10 @@ async def test_단순_재접수가_예약된_생성을_막지_않습니다(
 async def test_한_판_기한을_넘기면_끝난_영역을_실어_종결_콜백을_보냅니다(
     database: TransactionRunner, factory: Any, request_body: Any
 ) -> None:
+    request = replace(
+        request_body, requested=frozenset({AnalysisRegion.RELATIONS, AnalysisRegion.SUMMARY})
+    )
+
     class Ready:
         async def find_failure(self, inputs: Any) -> None:
             return None
@@ -488,15 +500,18 @@ async def test_한_판_기한을_넘기면_끝난_영역을_실어_종결_콜백
         lease_seconds=RUN_LEASE,
     )
     async with asyncio.timeout(5):
-        terminal = await service.execute(request_body)
+        terminal = await service.execute(request)
 
     assert [call[0] for call in notifier.calls] == [terminal]
+    assert [[item.region for item in run.results] for run in notifier.progress] == [
+        [AnalysisRegion.RELATIONS]
+    ]
     assert {
         item.region: None if item.failure is None else item.failure.code
         for item in terminal.results
     } == {
         AnalysisRegion.RELATIONS: None,
-        AnalysisRegion.EVALUATION: EVALUATION_RETIRED.code,
+        AnalysisRegion.SUMMARY: "GENERATION_TIMEOUT",
     }
 
 

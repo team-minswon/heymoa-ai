@@ -194,3 +194,23 @@ def test_호출의_캐시_읽기와_쓰기를_영역과_호출로_가릅니다()
     finally:
         provider.shutdown()
     assert points == {"prefill": 100, "cache_read": 80, "cache_write": 20, "output": 0}
+
+
+def test_받지_않은_콜백을_상태별로_셉니다() -> None:
+    reader = InMemoryMetricReader()
+    provider = MeterProvider(metric_readers=[reader])
+    try:
+        MeetingAnalysisObserver(provider.get_meter("test")).report_callback_conflict("RUNNING")
+        result = reader.get_metrics_data()
+        points = {
+            dict(point.attributes or {})["status"]: int(point.value)
+            for resource in (result.resource_metrics if result else ())
+            for scope in resource.scope_metrics
+            for metric in scope.metrics
+            if metric.name == "heymoa.meeting_analysis.callback_conflict"
+            and isinstance(metric.data, Sum)
+            for point in metric.data.data_points
+        }
+    finally:
+        provider.shutdown()
+    assert points == {"RUNNING": 1, "TERMINAL": 0}

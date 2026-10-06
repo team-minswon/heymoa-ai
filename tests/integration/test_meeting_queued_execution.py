@@ -14,6 +14,7 @@ import anyio
 import httpx
 import pytest
 
+from heymoa.application.dto.meeting_analysis.result import AnalysisRegion
 from heymoa.application.dto.meeting_analysis.run import MeetingAnalysisRunDto, MeetingRunStatus
 from heymoa.application.identifiers.tsid import Tsid, new_tsid
 from heymoa.application.policies.callback import CallbackTarget
@@ -156,7 +157,9 @@ async def test_전달이_실패하면_예외를_올려_메시지를_남깁니다
         await service.execute_queued(request_body, REQUESTED_AT)
 
 
-async def test_끊긴_실행은_처음부터_한_번_다시_돕니다(setup: Any, request_body: Any) -> None:
+async def test_끊긴_실행은_정해진_영역을_두고_남은_영역만_다시_돕니다(
+    setup: Any, request_body: Any
+) -> None:
     service, generation, notifier = setup
     generation.crash = True
     with pytest.raises(RuntimeError, match="process stopped"):
@@ -166,7 +169,11 @@ async def test_끊긴_실행은_처음부터_한_번_다시_돕니다(setup: Any
 
     assert await service.execute_queued(request_body, REQUESTED_AT) is True
 
-    assert len(generation.calls) == 4, "처음 영역부터 다시 생성합니다"
+    assert [region for _, region in generation.calls] == [
+        AnalysisRegion.RELATIONS,
+        AnalysisRegion.EVALUATION,
+        AnalysisRegion.EVALUATION,
+    ]
     [(run, _)] = notifier.calls
     assert run.status is MeetingRunStatus.TERMINAL and run.run_id == crashed
     assert all(

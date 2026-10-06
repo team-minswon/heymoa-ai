@@ -65,27 +65,38 @@ type _RegionBody = (
 
 
 class MeetingAnalysisCallback(ServerBody):
+    """경로의 requestId 로 server 가 요청 행을 찾으므로 요청이 이미 아는 칸은 되풀이하지 않습니다."""
+
     model_config = ConfigDict(extra="forbid")
-    request_id: TsidWire
+    schema_version: Literal[2] = 2
+    """영역 결과를 실제 산출물 모양으로 싣는 콜백 판입니다(APP-922). server 가 이 값으로 본문을 읽습니다."""
     run_id: TsidWire
-    note_id: TsidWire
-    project_id: TsidWire
     input_version: str = Field(min_length=1)
-    status: Literal["TERMINAL"] = "TERMINAL"
-    requested_regions: list[AnalysisRegion] = Field(min_length=1, max_length=len(AnalysisRegion))
-    regions: list[_RegionBody]
+    status: Literal["RUNNING", "TERMINAL"]
+    regions: list[_RegionBody] = Field(min_length=1)
 
     @classmethod
-    def of(cls, run: MeetingAnalysisRunDto) -> "MeetingAnalysisCallback":
+    def terminal(cls, run: MeetingAnalysisRunDto) -> "MeetingAnalysisCallback":
+        """요청 영역 전부를 싣습니다."""
         if run.status is not MeetingRunStatus.TERMINAL:
-            raise ValueError("종결 보관된 실행만 전달할 수 있습니다")
+            raise ValueError("종결 보관된 실행만 종결로 전달할 수 있습니다")
+        return cls._of(run, "TERMINAL")
+
+    @classmethod
+    def running(cls, run: MeetingAnalysisRunDto) -> "MeetingAnalysisCallback":
+        """지금까지 정해진 영역만 요청 순서로 싣습니다."""
+        if run.status is not MeetingRunStatus.RUNNING or not run.results:
+            raise ValueError("진행 콜백은 실행 중이고 정해진 영역이 있을 때만 보냅니다")
+        return cls._of(run, "RUNNING")
+
+    @classmethod
+    def _of(
+        cls, run: MeetingAnalysisRunDto, status: Literal["RUNNING", "TERMINAL"]
+    ) -> "MeetingAnalysisCallback":
         return cls(
-            request_id=str(run.request_id),
             run_id=str(run.run_id),
-            note_id=str(run.note_id),
-            project_id=str(run.project_id),
             input_version=run.input_version,
-            requested_regions=[region for region in AnalysisRegion if region in run.requested],
+            status=status,
             regions=[_region(item) for item in run.results],
         )
 

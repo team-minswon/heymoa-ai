@@ -90,9 +90,13 @@ async def test_보관_결과를_camelCase로_정확히_전달합니다(run: Meet
     request = (await _deliver(run))[0]
     body = json.loads(request.content)
     assert request.method == "POST" and str(request.url) == run.callback_url
-    assert body["requestId"] == str(run.request_id) and body["runId"] == str(run.run_id)
-    assert body["status"] == "TERMINAL"
-    assert {"previousRunId", "retainedResults"}.isdisjoint(body)
+    assert (body["schemaVersion"], body["runId"], body["inputVersion"], body["status"]) == (
+        2,
+        str(run.run_id),
+        run.input_version,
+        "TERMINAL",
+    )
+    assert {"requestId", "noteId", "projectId", "requestedRegions"}.isdisjoint(body)
     relations = body["regions"][0]
     assert relations["resultVersion"] == str(Tsid(90))
     assert relations["result"]["taskChanges"][0]["proposal"] == {
@@ -153,9 +157,7 @@ def _rejecting(status: int, code: str | None) -> httpx.MockTransport:
     return httpx.MockTransport(lambda request: httpx.Response(status, json=body))
 
 
-@pytest.mark.parametrize(
-    ("status", "code"), [(400, "BAD_REQUEST"), (404, "PROJECT_NOT_FOUND"), (409, None)]
-)
+@pytest.mark.parametrize(("status", "code"), [(400, "BAD_REQUEST"), (404, "PROJECT_NOT_FOUND")])
 async def test_다시_보내도_같은_거절은_로그를_남기고_끝냅니다(
     run: MeetingAnalysisRunDto, caplog: pytest.LogCaptureFixture, status: int, code: str | None
 ) -> None:
@@ -244,7 +246,7 @@ def test_알_수_없는_보관_버전을_초기_형식으로_읽지_않습니다
         run, results=(replace(original, body=json.dumps(body).encode()), run.results[1])
     )
     with pytest.raises(ValueError, match="보관 형식"):
-        MeetingAnalysisCallback.of(changed)
+        MeetingAnalysisCallback.terminal(changed)
 
 
 @pytest.mark.parametrize("field", ["task_changes", "project_relations"])
@@ -260,7 +262,7 @@ def test_필드_형식_손상은_일관된_복원_오류입니다(
         run, results=(replace(original, body=json.dumps(body).encode()), run.results[1])
     )
     with pytest.raises(ValueError, match="보관 결과의 필드 형식"):
-        MeetingAnalysisCallback.of(changed)
+        MeetingAnalysisCallback.terminal(changed)
 
 
 async def test_관계만_실패해도_요약_성공을_전달합니다(run: MeetingAnalysisRunDto) -> None:
@@ -269,7 +271,6 @@ async def test_관계만_실패해도_요약_성공을_전달합니다(run: Meet
     )
     body = json.loads((await _deliver(replace(run, results=(failure, run.results[1]))))[0].content)
     assert [item["status"] for item in body["regions"]] == ["FAILED", "SUCCEEDED"]
-    assert body["requestedRegions"] == [item["region"] for item in body["regions"]]
 
 
 async def test_정상_빈_관계를_실패와_구별합니다(run: MeetingAnalysisRunDto) -> None:
@@ -312,13 +313,59 @@ async def test_요약_성공_본문은_camelCase_로_전달합니다(run: Meetin
     body = json.loads((await _deliver(run))[0].content)
     summary_body = body["regions"][1]
     section = summary_body["result"]["sections"][0]
-    assert (body["requestedRegions"], summary_body["region"], summary_body["resultVersion"]) == (
-        ["RELATIONS", "SUMMARY"],
-        "SUMMARY",
-        str(Tsid(92)),
-    )
+    assert (summary_body["region"], summary_body["resultVersion"]) == ("SUMMARY", str(Tsid(92)))
     assert (summary_body["result"]["headline"], section["openItems"], section["members"][2]) == (
         "한 줄",
         [],
         {"proposalId": str(Tsid(3)), "revision": 2},
     )
+
+
+async def _progress(
+    run: MeetingAnalysisRunDto, *, status: int = 204, conflicts: list[str] | None = None
+) -> list[httpx.Request]:
+    seen = []
+
+    def respond(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        return httpx.Response(status)
+
+    sink = [] if conflicts is None else conflicts
+    async with httpx.AsyncClient(transport=httpx.MockTransport(respond)) as client:
+        notifier = HttpMeetingResultNotifier(client, report_conflict=sink.append)
+        await notifier.notify_progress(run, CallbackTarget(run.callback_url, None))
+    return seen
+
+
+async def test_진행_콜백은_정해진_영역만_RUNNING_으로_보냅니다(run: MeetingAnalysisRunDto) -> None:
+    running = replace(run, status=MeetingRunStatus.RUNNING, results=(run.results[1],))
+    body = json.loads((await _progress(running))[0].content)
+    assert (body["status"], [item["region"] for item in body["regions"]]) == (
+        "RUNNING",
+        ["SUMMARY"],
+    )
+
+
+async def test_정해진_영역이_없으면_진행_콜백을_보내지_않습니다(run: MeetingAnalysisRunDto) -> None:
+    running = replace(run, status=MeetingRunStatus.RUNNING, results=())
+    with pytest.raises(ValueError, match="정해진 영역"):
+        await _progress(running)
+
+
+async def test_server_가_불변_보장_충돌_409_를_주면_경고와_지표만_남기고_올리지_않습니다(
+    run: MeetingAnalysisRunDto, caplog: pytest.LogCaptureFixture
+) -> None:
+    conflicts: list[str] = []
+    running = replace(run, status=MeetingRunStatus.RUNNING, results=(run.results[1],))
+    with caplog.at_level(logging.WARNING):
+        await _progress(running, status=409, conflicts=conflicts)
+    assert (conflicts, [r.levelno for r in caplog.records]) == (["RUNNING"], [logging.WARNING])
+
+
+async def test_종결_콜백의_409_도_경고와_지표만_남깁니다(run: MeetingAnalysisRunDto) -> None:
+    conflicts: list[str] = []
+    transport = httpx.MockTransport(lambda request: httpx.Response(409))
+    async with httpx.AsyncClient(transport=transport) as client:
+        notifier = HttpMeetingResultNotifier(client, report_conflict=conflicts.append)
+        await notifier.notify(run, CallbackTarget(run.callback_url, None))
+    assert conflicts == ["TERMINAL"]
