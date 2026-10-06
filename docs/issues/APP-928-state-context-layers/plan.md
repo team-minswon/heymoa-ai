@@ -115,11 +115,12 @@ flowchart LR
 
 9단계 뒤 APP 워크트리에서 `uv run ruff check . && uv run mypy && uv run lint-imports --cache-dir .cache/import-linter && uv run pytest`를 한 번 통째로 돌립니다. `-m`을 따로 주지 않습니다. 주면 `not eval`이 풀려 과금되는 eval이 같이 돕니다.
 
+계약 사본(`contracts/specs/openapi3-ai.yml`)은 2단계에서 docs spec 브랜치에 같이 올렸다(`tests/contracts.py`의 관례). 그래서 계약 대조는 `DOCS_CONTRACT_REF=origin/docs/app-928/state-context-layers`로 돌린다. 마감 뒤에는 `origin/docs/pro-56/specs`, 프로젝트가 `main`에 들어간 뒤에는 기본값으로 돈다.
+
 APP → PRO는 PR 없이 squash하므로 이 관문이 그 병합의 유일한 검사입니다. PRO → `dev` PR의 CI가 그다음 그물입니다.
 
 ## 안 하는 것
 
 - R2(노트 정리 현황) 경로로 검토 소스의 자료를 바꾸는 일: APP-927이 배포된 뒤 후속 이슈로 엽니다. 이 이슈는 그 경로를 기다리지 않습니다
 - 새 내부 읽기 경로에 `turnId`와 `requestedBy`를 싣는 일: APP-929
-- `openapi3-ai.yml` 정본 수정: 구현이 먼저이고, 마감(`finalizing-an-issue`) 때 docs에 옮깁니다
 - 지도(`TurnMap`)의 자리와 내용 변경: 지도는 그대로 이력 앞에 둡니다
