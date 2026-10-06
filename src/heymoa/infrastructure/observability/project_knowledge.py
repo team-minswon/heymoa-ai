@@ -19,8 +19,7 @@ from heymoa.application.dto.project_knowledge import (
     KnowledgeReadError,
 )
 from heymoa.application.identifiers.tsid import Tsid
-from heymoa.application.interfaces.project_knowledge import ProjectKnowledge
-from heymoa.application.interfaces.project_knowledge_index import KnowledgeChanges
+from heymoa.application.interfaces.project_knowledge import KnowledgeChanges, ProjectKnowledge
 from heymoa.application.services.failure_sites import failure_where
 
 __all__ = [

@@ -1,6 +1,6 @@
 """프로젝트 지식 색인입니다. 회의 분석의 프로젝트 대비가 후보를 고르고 도착 항목을 읽을 때 씁니다.
 
-색인과 그 색인을 따라잡는 데 필요한 약속이라 한 파일에 둡니다.
+색인 한 곳의 약속이라 한 파일에 둡니다.
 """
 
 from dataclasses import dataclass
@@ -8,17 +8,12 @@ from typing import Protocol
 
 from heymoa.application.dto.meeting_analysis.input import MeetingProposalDto
 from heymoa.application.dto.project_analysis.input import ApprovedItemDto, ApprovedReferenceDto
-from heymoa.application.dto.project_knowledge import (
-    KnowledgeChangesDto,
-    KnowledgeChangesReadDto,
-    KnowledgeReaderDto,
-)
+from heymoa.application.dto.project_knowledge import KnowledgeReaderDto
 from heymoa.application.identifiers.tsid import Tsid
 
 __all__ = [
     "ScoreFloorDto",
     "EligibleScoresDto",
-    "KnowledgeChanges",
     "KnowledgeScoreDto",
     "ProjectIndexCatchUp",
     "ProjectKnowledgeRepository",
@@ -103,21 +98,6 @@ class ProjectKnowledgeRepository(Protocol):
         명제의 임베딩은 같은 명제(id·revision·문장)의 저장본이 있으면 다시 사지 않습니다.
 
         문턱 아래 쌍을 색인 밖으로 꺼내지 않으려는 것입니다. 결과 순서와 실패 전파는 `measure_axes` 와 같습니다.
-        """
-        ...
-
-
-class KnowledgeChanges(Protocol):
-    async def read_changes(
-        self, reader: KnowledgeReaderDto, query: KnowledgeChangesReadDto
-    ) -> KnowledgeChangesDto:
-        """`query.since` 승인 버전 뒤로 바뀐 항목과 끝난 항목을 한 쪽 읽습니다.
-
-        그보다 옛 승인 버전을 주면 서버는 현재 항목 전체를 돌려줍니다. 커서는 첫 쪽의 승인 버전을 고정합니다.
-
-        Raises:
-            KnowledgeReadError: 서버가 읽어 주지 못하거나 응답이 계약과 다를 때. 이어 읽는 사이 승인 버전이
-                오르면 CONFLICT 입니다.
         """
         ...
 
