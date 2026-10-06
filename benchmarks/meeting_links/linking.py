@@ -6,6 +6,7 @@
 
 import asyncio
 import math
+import os
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -16,6 +17,7 @@ from langchain_core.messages import HumanMessage, SystemMessage
 
 from benchmarks.meeting_links.data import Meeting, Series
 from benchmarks.meeting_links.propositions import PastItem, past_items, rank_candidates
+from benchmarks.meeting_links.retrieval import rank_candidates_rrf
 
 __all__ = ["FATES", "REQUIRED", "Link", "MeetingResult", "link_series", "load_prompts"]
 
@@ -105,7 +107,12 @@ async def _link_meeting(
 ) -> MeetingResult:
     result = MeetingResult(meeting.inputs.meeting_id)
     targets = [p for p in meeting.inputs.proposals if p.kind in _TARGET_KINDS]
-    ranked = [(p, rank_candidates(p, pool, _CANDIDATES_PER_PROPOSAL)) for p in targets]
+    rank = (
+        rank_candidates_rrf
+        if os.environ.get("MEETING_LINKS_RETRIEVAL") == "rrf"
+        else rank_candidates
+    )
+    ranked = [(p, rank(p, pool, _CANDIDATES_PER_PROPOSAL)) for p in targets]
     ranked = [(p, c) for p, c in ranked if c]
     if not ranked:
         return result

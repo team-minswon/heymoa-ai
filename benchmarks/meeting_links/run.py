@@ -9,6 +9,7 @@ import argparse
 import asyncio
 import hashlib
 import json
+import os
 import subprocess
 import time
 from dataclasses import replace
@@ -16,6 +17,7 @@ from pathlib import Path
 from typing import Any
 
 from benchmarks.meeting_links.agenda import aggregate_agenda_links, judge_agenda_links
+from benchmarks.meeting_links.cache import JsonCache, fingerprint
 from benchmarks.meeting_links.codex import CodexRegistry
 from benchmarks.meeting_links.data import EXPERIMENT_HOME, Meeting, load_all, split_of
 from benchmarks.meeting_links.inject import INJECTED_PREFIX, apply_injections
@@ -28,6 +30,7 @@ _ROLES = {"student": ("gpt-6-luna", "low"), "teacher": ("gpt-6-sol", "medium")}
 
 async def main() -> None:
     args = _args()
+    os.environ["MEETING_LINKS_RETRIEVAL"] = args.retrieval
     series = [s for s in load_all() if args.split == "all" or split_of(s.id) == args.split]
     if args.sources:
         series = [s for s in series if s.source in args.sources.split(",")]
@@ -48,7 +51,27 @@ async def main() -> None:
     started = time.monotonic()
     rows: list[dict[str, Any]] = []
     calls: dict[str, list[int]] = {}
+    teacher_cache = JsonCache("teacher-runs")
+    teacher_key = fingerprint(
+        args.retrieval,
+        prompts,
+        _ROLES["teacher"],
+        [
+            (
+                s.id,
+                [m.inputs.meeting_id for m in s.meetings],
+                [len(m.inputs.proposals) for m in s.meetings],
+            )
+            for s in series
+        ],
+    )
     for role, (model_name, effort) in _ROLES.items():
+        if role == "teacher" and (cached := teacher_cache.get(teacher_key)):
+            # teacher 는 비교 기준이라 프롬프트·표본이 같으면 한 번 돈 결과를 다시 씁니다
+            print(f"{time.strftime('%H:%M:%S')} teacher 캐시 재사용", flush=True)
+            rows += cached["rows"]
+            calls["teacher"] = cached["calls"]
+            continue
         model = CodexRegistry(model_name, effort).chat_model(None)
         gate = asyncio.Semaphore(args.concurrency)
         print(f"{time.strftime('%H:%M:%S')} {role} 시작 · 묶음 {len(series)}", flush=True)
@@ -64,6 +87,14 @@ async def main() -> None:
                 rows += [
                     {"role": role, "meeting": result.meeting_id, "error": e} for e in result.errors
                 ]
+    if not teacher_cache.get(teacher_key):
+        teacher_cache.put(
+            teacher_key,
+            {
+                "rows": [r for r in rows if r["role"] == "teacher"],
+                "calls": calls.get("teacher", []),
+            },
+        )
     links = [r for r in rows if "error" not in r]
     unique = list(
         {r["key"]: r for r in links if not r["proposal"].startswith(INJECTED_PREFIX)}.values()
@@ -132,6 +163,7 @@ def _write_manifest(
         "commit": commit,
         "dirty": dirty,
         "tag": args.tag,
+        "retrieval": args.retrieval,
         "split": args.split,
         "roles": _ROLES,
         "judge": "claude sonnet (subscription)",
@@ -151,6 +183,7 @@ def _args() -> argparse.Namespace:
     parser.add_argument("--sources", default="")
     parser.add_argument("--max-series", type=int, default=0)
     parser.add_argument("--inject", action="store_true")
+    parser.add_argument("--retrieval", default="gram", choices=("gram", "rrf"))
     parser.add_argument("--max-meetings", type=int, default=0)
     parser.add_argument("--concurrency", type=int, default=3)
     parser.add_argument("--judge-concurrency", type=int, default=3)

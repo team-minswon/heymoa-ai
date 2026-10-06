@@ -39,6 +39,7 @@ dependencies = [
     "redis>=5",
     "aioboto3>=7.0.0",
     "openai-codex>=0.160.1",
+    "sentence-transformers>=6.1.0",
 ]
 
 [dependency-groups]

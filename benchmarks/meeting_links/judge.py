@@ -9,6 +9,7 @@ from typing import Any
 
 from claude_agent_sdk import ClaudeAgentOptions, ResultMessage, query
 
+from benchmarks.meeting_links.cache import JsonCache, fingerprint
 from benchmarks.meeting_links.data import Meeting
 
 __all__ = ["GRADES", "judge_links"]
@@ -16,7 +17,7 @@ __all__ = ["GRADES", "judge_links"]
 GRADES = ("꼭 봐야 함", "쓸모 있는 맥락", "잡음", "틀림")
 _FATES = ("대체", "취소", "완료", "해결", "승계", "의존", "보강", "재언급", "연결 없음")
 _PROMPT = (Path(__file__).parent / "prompts" / "judge.md").read_text("utf-8")
-_PER_CALL = 8
+_PER_CALL = 16
 _LINES = 4
 _CHARS = 260
 
@@ -28,11 +29,37 @@ async def judge_links(
     model: str = "sonnet",
 ) -> dict[str, dict[str, str]]:
     """`key` 마다 등급·맞는 관계·이유를 돌려줍니다. 실패한 묶음의 키는 빠집니다."""
-    batches = [links[i : i + _PER_CALL] for i in range(0, len(links), _PER_CALL)]
-    out: dict[str, dict[str, str]] = {}
+    cache = JsonCache("judge")
+    signature = {link["key"]: _signature(link, model) for link in links}
+    out: dict[str, dict[str, str]] = {
+        link["key"]: cache.get(signature[link["key"]])
+        for link in links
+        if cache.get(signature[link["key"]])
+    }
+    misses = [link for link in links if link["key"] not in out]
+    batches = [misses[i : i + _PER_CALL] for i in range(0, len(misses), _PER_CALL)]
     for got in await asyncio.gather(*(_judge(b, meetings, gate, model) for b in batches)):
         out.update(got)
+        for key, value in got.items():
+            cache.put(signature[key], value)
     return out
+
+
+def _signature(link: Mapping[str, Any], model: str) -> str:
+    """같은 연결·같은 근거·같은 판정 프롬프트면 같은 등급을 재사용합니다."""
+    return fingerprint(
+        model,
+        _PROMPT,
+        link["text"],
+        link["evidence"],
+        link["past_text"],
+        link["past_evidence"],
+        link["fate"],
+        link["kind"],
+        link["past_kind"],
+        link["meeting"],
+        link["past_meeting"],
+    )
 
 
 async def _judge(

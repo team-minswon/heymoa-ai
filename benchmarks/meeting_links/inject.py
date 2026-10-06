@@ -71,7 +71,8 @@ def apply_injections(series: Series) -> tuple[Series, list[dict[str, Any]]]:
 async def _generate(
     series: Series, per_series: int, model: Any, rng: random.Random
 ) -> list[dict[str, Any]]:
-    cases = []
+    """묶음 하나의 사례를 한 호출로 짓습니다. 사례마다 부르지 않습니다."""
+    plans = []
     fates = list(_PLAN)
     for n in range(per_series):
         fate = fates[n % len(fates)]
@@ -79,37 +80,53 @@ async def _generate(
         later = rng.randrange(1, len(series.meetings))
         pool = [it for m in series.meetings[:later] for it in past_items(m.inputs, m.date)]
         pool = [it for it in pool if past_kind is None or it.kind == past_kind] or pool
-        if not pool:
-            continue
-        target = rng.choice(pool)
-        meeting = series.meetings[later]
-        tail = meeting.inputs.utterances[-4:]
-        human = "\n".join(
+        if pool:
+            plans.append((f"S{n}", n, fate, kind, rng.choice(pool), series.meetings[later]))
+    if not plans:
+        return []
+    lines = []
+    for label, _, fate, kind, target, meeting in plans:
+        lines += [
+            f"[{label}] 관계: {fate} · 심을 명제 종류: {kind}",
+            f"  지난 항목({target.kind}, {target.meeting_date}): {target.content}",
+            "  이번 회의 마지막 발화들:",
+            *[f"  - {u.speaker or '?'}: {u.text[:200]}" for u in meeting.inputs.utterances[-4:]],
+        ]
+    item = {
+        "type": "object",
+        "properties": {
+            "label": {"type": "string", "enum": [p[0] for p in plans]},
+            "speaker": {"type": "string"},
+            "utterance": {"type": "string"},
+            "proposition": {"type": "string"},
+        },
+        "required": ["label", "speaker", "utterance", "proposition"],
+        "additionalProperties": False,
+    }
+    schema = {
+        "type": "object",
+        "properties": {"cases": {"type": "array", "items": item}},
+        "required": ["cases"],
+        "additionalProperties": False,
+    }
+    runnable = model.with_structured_output(
+        {"name": "Injections", "schema": schema}, method="json_schema"
+    )
+    try:
+        raw = await runnable.ainvoke(
             [
-                f"관계: {fate}",
-                f"지난 항목({target.kind}, {target.meeting_date}): {target.content}",
-                f"심을 명제 종류: {kind}",
-                "이번 회의 마지막 발화들:",
-                *[f"- {u.speaker or '?'}: {u.text[:200]}" for u in tail],
+                SystemMessage(_SYSTEM + "\n- 사례마다 하나씩, 라벨을 그대로 붙여 냅니다."),
+                HumanMessage("\n".join(lines)),
             ]
         )
-        schema = {
-            "type": "object",
-            "properties": {
-                "speaker": {"type": "string"},
-                "utterance": {"type": "string"},
-                "proposition": {"type": "string"},
-            },
-            "required": ["speaker", "utterance", "proposition"],
-            "additionalProperties": False,
-        }
-        runnable = model.with_structured_output(
-            {"name": "Injection", "schema": schema}, method="json_schema"
-        )
-        try:
-            raw = await runnable.ainvoke([SystemMessage(_SYSTEM), HumanMessage(human)])
-        except Exception:  # noqa: BLE001 - 사례 하나만 버립니다
+    except Exception:  # noqa: BLE001 - 이 묶음은 다음 바퀴에 다시 짓습니다
+        return []
+    made = {c["label"]: c for c in raw["cases"]}
+    cases = []
+    for label, n, fate, kind, target, meeting in plans:
+        if label not in made:
             continue
+        got = made[label]
         cases.append(
             {
                 "id": f"{INJECTED_PREFIX}{series.id}-{n}",
@@ -119,7 +136,9 @@ async def _generate(
                 "fate": fate,
                 "target": None if fate == "무관" else target.id,
                 "decoy": target.id if fate == "무관" else None,
-                **raw,
+                "speaker": got["speaker"],
+                "utterance": got["utterance"],
+                "proposition": got["proposition"],
             }
         )
     return cases

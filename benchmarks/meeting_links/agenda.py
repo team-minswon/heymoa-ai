@@ -12,6 +12,7 @@ from typing import Any
 
 from claude_agent_sdk import ClaudeAgentOptions, ResultMessage, query
 
+from benchmarks.meeting_links.cache import JsonCache, fingerprint
 from benchmarks.meeting_links.data import Meeting
 from benchmarks.meeting_links.judge import GRADES
 
@@ -19,7 +20,7 @@ __all__ = ["aggregate_agenda_links", "judge_agenda_links"]
 
 _STRENGTH = ("대체", "취소", "완료", "해결", "승계", "의존", "보강", "재언급")
 _PROMPT = (Path(__file__).parent / "prompts" / "agenda-judge.md").read_text("utf-8")
-_PER_CALL = 6
+_PER_CALL = 12
 _MEMBERS = 6
 
 
@@ -60,10 +61,20 @@ async def judge_agenda_links(
     pairs: Sequence[Mapping[str, Any]], gate: asyncio.Semaphore
 ) -> dict[str, dict[str, str]]:
     unique = list({p["key"]: p for p in pairs}.values())
-    batches = [unique[i : i + _PER_CALL] for i in range(0, len(unique), _PER_CALL)]
-    out: dict[str, dict[str, str]] = {}
+    cache = JsonCache("agenda-judge")
+    signature = {
+        p["key"]: fingerprint(_PROMPT, p["here_title"], p["there_title"], p["fate"], p["pairs"])
+        for p in unique
+    }
+    out: dict[str, dict[str, str]] = {
+        p["key"]: cache.get(signature[p["key"]]) for p in unique if cache.get(signature[p["key"]])
+    }
+    misses = [p for p in unique if p["key"] not in out]
+    batches = [misses[i : i + _PER_CALL] for i in range(0, len(misses), _PER_CALL)]
     for got in await asyncio.gather(*(_judge(b, gate) for b in batches)):
         out.update(got)
+        for key, value in got.items():
+            cache.put(signature[key], value)
     return out
 
 
