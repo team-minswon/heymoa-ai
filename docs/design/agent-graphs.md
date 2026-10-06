@@ -79,7 +79,8 @@ flowchart LR
 다른 결론을 낼 수 있다. 대조는 그 조각 결론을 한 호출로 맞대어, 바뀐 앞 결론을 결론에서 빼고 경위 문장을 그 조각
 설명에 남긴다. 뒤 결론이 이긴다. 스위치는 `agenda_summary.reconcile_split_conclusions`(기본 켬).
 
-해석·종합·대조는 run config `max_concurrency`(정책 `agenda_summary.max_concurrency`) 안에서 함께 돈다.
+해석·종합·대조는 run config `max_concurrency`(정책 `agenda_summary.max_concurrency`) 안에서 함께 돈다. 해석과 함께
+도는 종합은 해석보다 먼저 보내 상한의 첫 자리를 받는다 — 처리 단위가 상한보다 많은 회의에서 해석 뒤에 줄 서면 요약이 늦다.
 단위 실패·시간 초과(`unit_timeout_seconds`)는 노드 안에서 대체 결과와 사유로 바뀌어 다른 단위를 막지 않고,
 바깥 취소는 그대로 올라간다. 모델 출력의 틀린 항목(범위 밖 경계·근거 번호, 근거가 빈 문장, 앞뒤가 뒤집힌 대조 짝)은
 그 항목만 버리고 단계별 수를 센다(`agenda_dropped`). 남는 것이 없을 때만 단위가 대체된다. 노드 밖으로 나가는 예외는 조립이 불변식에 걸린 것뿐이고 영역 실패가 된다.

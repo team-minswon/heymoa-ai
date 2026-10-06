@@ -152,6 +152,11 @@ class Agendas:
     active: int = 0
     peak: int = 0
     """해석·종합 호출이 동시에 돈 최대 수입니다."""
+    reconciling: int = 0
+    reconcile_peak: int = 0
+    """대조 호출이 동시에 돈 최대 수입니다."""
+    readings_before_synthesis: int | None = None
+    """종합이 시작할 때 이미 시작한 해석 수입니다."""
 
     async def _call(self) -> None:
         self.active += 1
@@ -182,6 +187,7 @@ class Agendas:
         self, inputs: DecisionSynthesisInputDto, run_id: Tsid
     ) -> DecisionSynthesisDraftDto:
         self.syntheses.append(inputs)
+        self.readings_before_synthesis = len(self.readings)
         await self._call()
         if isinstance(self.synthesis, Exception):
             raise self.synthesis
@@ -191,8 +197,11 @@ class Agendas:
         self, inputs: ReconciliationInputDto, run_id: Tsid
     ) -> ReconciliationDraftDto:
         self.reconciliations.append(inputs)
+        self.reconciling += 1
+        self.reconcile_peak = max(self.reconcile_peak, self.reconciling)
         await self._call()
         await anyio.sleep(self.reconcile_pause)
+        self.reconciling -= 1
         if isinstance(self.reconciliation, Exception):
             raise self.reconciliation
         if callable(self.reconciliation):
@@ -677,6 +686,17 @@ async def test_종합을_해석과_동시에_돌려도_동시_호출은_상한�
     assert generator.peak == max_concurrency
 
 
+async def test_종합은_해석보다_먼저_동시_실행_자리를_받습니다() -> None:
+    """처리 단위가 상한보다 많아도 종합이 해석 뒤에 줄 서지 않습니다."""
+    generator = Agendas(pause=0.01)
+    policy = POLICY.model_copy(update={"max_concurrency": 2})
+
+    await summarize(decisions(30), generator, policy)
+
+    assert generator.readings_before_synthesis is not None
+    assert generator.readings_before_synthesis < policy.max_concurrency
+
+
 async def test_명제가_없으면_모델을_부르지_않고_빈_요약입니다() -> None:
     generator = Agendas()
 
@@ -1025,3 +1045,16 @@ async def test_종합이_없으면_안건마다_근거를_가장_늦게_다룬_�
     summary = await summarize(decisions(3), generator)
 
     assert [s.text for s in summary.result.decisions] == ["나중 결론입니다."]
+
+
+async def test_나뉜_안건의_대조는_서로를_기다리지_않고_함께_돕니다() -> None:
+    generator = Agendas(
+        segments=(AgendaDraftDto(1, "앞"), AgendaDraftDto(21, "뒤")),
+        reading=by_unit(PICK_A, PICK_B, PICK_C, PICK_D),
+        synthesis=NO_LEAD,
+        reconcile_pause=0.05,
+    )
+
+    await summarize(decisions(40), generator)
+
+    assert generator.reconcile_peak == 2

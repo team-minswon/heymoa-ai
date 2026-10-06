@@ -2,14 +2,15 @@
 
     START → segment ─┬─ Send × 처리 단위 → read → gather ─┬─ Send × 나뉜 안건 → reconcile ─┐
                      │                                    └────────────────────────────────┴→ settle ─┐
-                     └─ synthesize ───────────────────────────────────────────────────────────────────┴→ assemble   (종합이 해석과 동시)
+                     └─ Send(맨 앞) → synthesize ─────────────────────────────────────────────────────┴→ assemble   (종합이 해석과 동시)
     START → segment → Send × 처리 단위 → read → gather → (reconcile) → settle → synthesize → assemble   (종합이 해석 뒤)
 
 `gather` 는 해석이 다 끝난 자리, `settle` 은 대조가 다 끝난 자리입니다. 대조할 안건이 없어도 `settle` 을
 지나므로 조립이 해석·대조·종합을 모두 기다린 뒤 한 번 돕니다. 나뉘지 않은 안건은 대조를 지나지 않습니다.
 
 노드는 application 의 순수 함수와 모델 호출만 부릅니다. 동시 실행 상한은 run config 의
-`max_concurrency` 가 해석·종합·대조를 합쳐 겁니다. 호출 단위 하나의 실패·시간 초과는 노드 안에서 그
+`max_concurrency` 가 해석·종합·대조를 합쳐 겁니다. 해석과 함께 도는 종합은 해석보다 먼저 보내 그 상한의
+첫 자리를 받습니다 — 요약의 마지막 단계라, 해석 뒤에 줄 서면 처리 단위가 상한보다 많은 회의에서 요약이 늦습니다. 호출 단위 하나의 실패·시간 초과는 노드 안에서 그
 단위의 대체 결과와 사유로 바꿔 나머지 단위를 막지 않고, 바깥 취소는 그대로 올립니다. 왜 노드 안에서
 잡는지는 [ADR](../../../../../docs/decisions/2026-10-01-dag-flows-use-langgraph.md)에 있습니다.
 """
@@ -188,12 +189,11 @@ def _build_graph(generator: AgendaSummaryGenerator, policy: AgendaSummaryPolicy)
     graph.add_node("synthesize", _synthesize_node(generator, policy, seconds))
     graph.add_node("assemble", _assemble_node(policy))
     graph.add_edge(START, "segment")
-    graph.add_conditional_edges("segment", _fan_out, ["read", "gather"])
+    graph.add_conditional_edges("segment", _fan_out(policy), ["read", "gather", "synthesize"])
     graph.add_edge("read", "gather")
     graph.add_conditional_edges("gather", _reconcile_fan_out(policy), ["reconcile", "settle"])
     graph.add_edge("reconcile", "settle")
     if policy.synthesize_with_reading:
-        graph.add_edge("segment", "synthesize")
         graph.add_edge(["settle", "synthesize"], "assemble")
     else:
         graph.add_edge("settle", "synthesize")
@@ -233,17 +233,29 @@ def _segment_node(
     return node
 
 
-def _fan_out(state: _State) -> list[Send] | str:
-    """처리 단위마다 해석을 하나씩 보냅니다. 단위가 없으면 해석이 끝난 자리로 바로 갑니다."""
-    agendas = state["agendas"]
-    sends = [
-        Send(
-            "read",
-            _ReadTask(inputs=state["inputs"], agendas=agendas, run_id=state["run_id"], unit=index),
+def _fan_out(policy: AgendaSummaryPolicy) -> Callable[[_State], list[Send | str]]:
+    """처리 단위마다 해석을 하나씩 보냅니다. 단위가 없으면 해석이 끝난 자리로 바로 갑니다.
+
+    종합을 해석과 함께 돌리면 종합을 맨 앞에 보냅니다. 보낸 순서대로 동시 실행 상한의 자리를 받습니다.
+    """
+
+    def route(state: _State) -> list[Send | str]:
+        agendas = state["agendas"]
+        reads: list[Send | str] = [
+            Send(
+                "read",
+                _ReadTask(
+                    inputs=state["inputs"], agendas=agendas, run_id=state["run_id"], unit=index
+                ),
+            )
+            for index in range(len(agendas.units))
+        ]
+        first: list[Send | str] = (
+            [Send("synthesize", state)] if policy.synthesize_with_reading else []
         )
-        for index in range(len(agendas.units))
-    ]
-    return sends or "gather"
+        return [*first, *(reads or ["gather"])]
+
+    return route
 
 
 def _read_node(generator: AgendaSummaryGenerator, seconds: float) -> Any:
