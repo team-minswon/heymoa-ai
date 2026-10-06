@@ -1,14 +1,20 @@
-"""화면에 나간 줄에 사용자가 모르는 말이 몇 번 섞였는지 셉니다(APP-848).
+"""화면에 나간 줄에 사용자가 모르는 말이 몇 번 섞였는지 셉니다(APP-848). 내부 번호는 이름으로 바꿉니다(APP-928).
 
-세기만 하고 글은 고치지 않습니다. 모델이 쓴 글은 지시문이 정하고, 이 값은 그 지시가 지켜지는지를 운영에서
-보는 자리입니다.
+1차 책임은 지시문입니다. 세는 값은 그 지시가 지켜지는지를 운영에서 보는 자리이고, 번호를 이름으로 바꾸는
+것은 지시가 어겨졌을 때의 그물입니다. 내부 말(「전사」 같은 것)은 세기만 하고 고치지 않습니다 — 문장에서
+바꿔 넣을 자리를 기계로 정할 수 없습니다.
 """
 
 import re
 
 from heymoa.application.services.chat.chat_references import ChatReferences
 
-__all__ = ["INTERNAL_TERMS", "count_internal_terms", "count_reference_numbers"]
+__all__ = [
+    "INTERNAL_TERMS",
+    "count_internal_terms",
+    "count_reference_numbers",
+    "rename_reference_numbers",
+]
 
 INTERNAL_TERMS = ("전사", "명제", "걸음", "홉", "후보 구간")
 """사용자 화면에 쓰지 않는 말입니다. 화면 말은 「스크립트」·「요약」입니다(APP-848 사용자 결정)."""
@@ -19,6 +25,16 @@ _REFERENCE_NUMBER = re.compile(r"(?<![0-9A-Za-z])[NPKRED]\d+(?![0-9A-Za-z])")
 def count_reference_numbers(text: str, references: ChatReferences) -> int:
     """번호표에 있는 근거 번호(N·P·K·R·E·D)가 몇 번 나왔나. 표에 없는 같은 꼴은 사용자가 쓴 말일 수 있어 안 셉니다."""
     return sum(1 for found in _REFERENCE_NUMBER.findall(text) if references.resolves(found))
+
+
+def rename_reference_numbers(text: str, references: ChatReferences) -> str:
+    """번호표에 있는 근거 번호를 화면 이름으로 바꿉니다. 「N95」·「E2E」처럼 표에 없는 꼴은 그대로 둡니다."""
+
+    def swap(match: re.Match[str]) -> str:
+        label = match.group(0)
+        return references.screen_name(label) if references.resolves(label) else label
+
+    return _REFERENCE_NUMBER.sub(swap, text)
 
 
 _PARTICLES = (

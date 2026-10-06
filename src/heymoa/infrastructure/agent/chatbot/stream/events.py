@@ -5,6 +5,7 @@
 """
 
 from collections.abc import Callable, Iterator, Mapping
+from dataclasses import replace
 from typing import Any
 
 from langchain_core.messages import AIMessage, AIMessageChunk, ToolMessage
@@ -19,6 +20,7 @@ from heymoa.infrastructure.agent.chatbot.stream.tool_cards import ToolCards
 from heymoa.infrastructure.agent.chatbot.stream.wording import (
     count_internal_terms,
     count_reference_numbers,
+    rename_reference_numbers,
 )
 from heymoa.infrastructure.agent.chatbot.visible_text import (
     holds_as_plan,
@@ -82,7 +84,7 @@ class GraphEvents:
         self._references = references
         self._cards = ToolCards(catalog, skips, references)
         self._narrated: dict[tuple[str, ...], list[str]] = {}
-        self._marks = MarkStripper()
+        self._marks = MarkStripper(self._renamed)
         self._hold_chars = hold_chars
         self._report_leak = report_leak
         self._opening: str | None = ""
@@ -127,7 +129,21 @@ class GraphEvents:
         )
         for event in events:
             self._count_wording(event)
-            yield event
+            yield self._on_screen(event)
+
+    def _renamed(self, text: str) -> str:
+        """답 조각의 맨 번호를 화면 말로 바꿉니다. 바꾼 수는 진행 줄과 같은 지표에 셉니다."""
+        if numbers := count_reference_numbers(text, self._references):
+            self._report_wording(numbers, 0)
+        return rename_reference_numbers(text, self._references)
+
+    def _on_screen(self, event: TurnEvent) -> TurnEvent:
+        """진행 줄과 단계 줄의 맨 번호를 화면 말로 바꿉니다. 세는 것은 바꾸기 전 글로 합니다."""
+        if isinstance(event, ThinkingDelta):
+            return replace(event, text=rename_reference_numbers(event.text, self._references))
+        if isinstance(event, ToolStarted) and event.summary:
+            return replace(event, summary=rename_reference_numbers(event.summary, self._references))
+        return event
 
     def _count_wording(self, event: TurnEvent) -> None:
         """화면에 서는 줄에 사용자가 모르는 말이 섞였는지 셉니다. 진행 줄과 단계 줄만 봅니다."""
@@ -249,7 +265,7 @@ class GraphEvents:
             if text.strip():
                 yield ThinkingDelta(_line(_clip(text.strip(), self._narration_chars)))
             return
-        yield from self._answer_delta(text)
+        yield from self._answer_delta(self._renamed(text))
         self._round_open = True
 
     def _answer_delta(self, text: str) -> Iterator[TurnEvent]:

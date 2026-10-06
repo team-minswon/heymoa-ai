@@ -8,7 +8,7 @@ from collections.abc import Callable
 from types import SimpleNamespace
 from typing import Any, cast
 
-from langchain_core.messages import AIMessage, ToolMessage
+from langchain_core.messages import AIMessage, AIMessageChunk, ToolMessage
 
 from heymoa.application.dto.turn_events import (
     TextDelta,
@@ -693,11 +693,12 @@ def test_보고만_부른_응답의_앞_문장은_버린다() -> None:
     assert list(events.from_updates(ROOT, {NARRATES: {MESSAGES: [message]}})) == []
 
 
-def test_번호가_든_진행_줄은_고치지_않고_세기만_한다() -> None:
-    """모델이 쓴 글은 지시문이 정합니다. 코드는 지켜졌는지 셀 뿐입니다(APP-848)."""
+def test_번호가_든_진행_줄은_세고_번호를_회의_제목으로_바꾼다() -> None:
+    """번호는 내부 표기라 화면에 내지 않습니다(APP-928). 세는 값은 지시문이 지켜지는지 보는 자리라
+    바꾸기 전 글로 셉니다. 내부 말(「전사」)은 세기만 하고 고치지 않습니다(APP-848)."""
     counted: list[tuple[int, int]] = []
     references = ChatReferences()
-    references.notes.add_item("0NOTE1")
+    references.named(references.notes.label_of("0NOTE1"), "출시 회의")
     events = GraphEvents(
         default_catalog(RENDERING),
         lambda name: False,
@@ -715,7 +716,7 @@ def test_번호가_든_진행_줄은_고치지_않고_세기만_한다() -> None
 
     found = list(events.translate_event("updates", ROOT, {ANSWERS: {MESSAGES: [message]}}))
 
-    assert (found[0], counted[0]) == (ThinkingDelta("N1 전사를 볼게요" + "\n"), (1, 1))
+    assert (found[0], counted[0]) == (ThinkingDelta("출시 회의 전사를 볼게요" + "\n"), (1, 1))
 
 
 def test_체크포인트에서_dict_로_돌아온_위임_결과도_결론_줄을_낸다() -> None:
@@ -739,3 +740,57 @@ def test_생각_줄은_개행으로_끝나_이어_붙어도_경계가_남는다(
         "찾은 내용을 정리하고 있어요",
         "MCP는 연결해요",
     ]
+
+
+def _renaming_events(counted: list[tuple[int, int]]) -> GraphEvents:
+    references = ChatReferences()
+    references.named(references.notes.label_of("0NOTE1"), "출시 회의")
+    return GraphEvents(
+        default_catalog(RENDERING),
+        lambda name: False,
+        RENDERING.narration_chars,
+        references,
+        answers=frozenset({ANSWERS}),
+        hold_chars=RENDERING.plan_hold_chars,
+        narrates=frozenset({NARRATES}),
+        report_wording=lambda numbers, terms: counted.append((numbers, terms)),
+    )
+
+
+def test_번호표에_없는_같은_꼴은_그대로_둔다() -> None:
+    """「N95 마스크」는 사용자가 쓴 말일 수 있습니다. 표에 없는 번호는 건드리지 않습니다."""
+    message = AIMessage(
+        content="N95 마스크를 찾아볼게요",
+        tool_calls=[{"name": "transcripts_search", "id": "c1", "args": {}}],
+    )
+
+    found = list(
+        _renaming_events([]).translate_event("updates", ROOT, {ANSWERS: {MESSAGES: [message]}})
+    )
+
+    assert found[0] == ThinkingDelta("N95 마스크를 찾아볼게요" + "\n")
+
+
+def test_조각으로_갈린_번호도_답에서_이름으로_바뀐다() -> None:
+    """「N」과 「1 회의에서」가 다른 조각으로 와도 한 번에 바꾼 것과 같아야 합니다."""
+    counted: list[tuple[int, int]] = []
+    events = _renaming_events(counted)
+    pieces = ["결론은 금요일입니다. ", "N", "1에서 정했습니다", "."]
+
+    streamed = "".join(
+        event.delta
+        for piece in pieces
+        for event in events.translate_event(
+            "messages", ROOT, (AIMessageChunk(content=piece), {"langgraph_node": ANSWERS})
+        )
+        if isinstance(event, TextDelta)
+    )
+    streamed += "".join(
+        event.delta
+        for event in events.translate_event(
+            "updates", ROOT, {ANSWERS: {MESSAGES: [AIMessage(content="".join(pieces))]}}
+        )
+        if isinstance(event, TextDelta)
+    )
+
+    assert (streamed, counted) == ("결론은 금요일입니다. 출시 회의에서 정했습니다.", [(1, 0)])

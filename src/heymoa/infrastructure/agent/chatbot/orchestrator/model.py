@@ -30,6 +30,7 @@ from heymoa.infrastructure.agent.chatbot.state import (
     TURN_CONTENT,
     AgentState,
 )
+from heymoa.infrastructure.agent.chatbot.stream.wording import rename_reference_numbers
 from heymoa.infrastructure.agent.chatbot.visible_text import (
     holds_as_plan,
     round_break,
@@ -113,7 +114,9 @@ def build_model_node(
             profile.repair.enabled
             or holds_as_plan(visible, profile.limits.rendering.plan_hold_chars)
         )
-        answer = "" if planned else strip_marks(visible)
+        # 저장되는 답은 흘린 답과 같아야 해서 스트림과 같은 순서로 표식을 걷고 번호를 바꿉니다.
+        references = runtime.context.references
+        answer = "" if planned else rename_reference_numbers(strip_marks(visible), references)
         return {
             MESSAGES: [response],
             # 스트림과 같이 표식을 걷은 본문입니다. 표식 있는 전문은 `MESSAGES` 에 남습니다.

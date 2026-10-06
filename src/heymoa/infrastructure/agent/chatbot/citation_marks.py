@@ -9,7 +9,7 @@ checkpoint 의 이력에만 남고 사용자에게 흘리는 본문과 server �
 """
 
 import re
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 
 from langchain_core.messages import AIMessage, AnyMessage, HumanMessage
 
@@ -21,6 +21,9 @@ _LABEL = re.compile(r"[NPKRED]\d+")
 
 _MARK = re.compile(r"[ \t]?\[[NPKRED]\d+(?:\s*,\s*[NPKRED]\d+)*\]")
 """표식 하나와 바로 앞 공백 하나입니다. 줄바꿈은 먹지 않습니다."""
+
+_BARE_TAIL = re.compile(r"(?<![0-9A-Za-z])[NPKRED]\d*$")
+"""더 받으면 맨 번호가 될 수 있는 꼬리입니다(`N` · `N1` 뒤에 숫자가 더 올 수 있음)."""
 
 _PARTIAL = re.compile(r"[ \t]?(?:\[(?:[NPKRED]\d*(?:\s*,\s*[NPKRED]?\d*)*\s*)?)?")
 """더 받으면 표식이 될 수도 있는 꼬리입니다. 넉넉하게 받아도 됩니다 — 더 붙잡을 뿐입니다."""
@@ -58,24 +61,28 @@ def cited_answer(messages: Sequence[AnyMessage]) -> str:
 
 
 class MarkStripper:
-    """스트림 조각에서 표식을 걷습니다. 답 하나마다 `flush` 로 끝냅니다."""
+    """스트림 조각에서 표식을 걷고 맨 번호를 화면 말로 바꿉니다. 답 하나마다 `flush` 로 끝냅니다."""
 
-    def __init__(self) -> None:
+    def __init__(self, rename: Callable[[str], str] = lambda text: text) -> None:
         self._held = ""
+        self._rename = rename
+        """맨 번호(`N1`)를 화면 말로 바꿉니다. 조각 사이에서 갈린 번호는 꼬리로 붙잡았다가 바꿉니다."""
 
     def feed(self, chunk: str) -> str:
-        """흘려도 되는 만큼을 돌려줍니다. 표식이 될 수 있는 꼬리는 다음 조각까지 붙잡습니다."""
+        """흘려도 되는 만큼을 돌려줍니다. 표식이나 번호가 될 수 있는 꼬리는 다음 조각까지 붙잡습니다."""
         text = self._held + chunk
         cut = _held_from(text)
-        released, self._held = strip_marks(text[:cut]), text[cut:]
+        if bare := _BARE_TAIL.search(text, 0, cut):
+            cut = bare.start()
+        released, self._held = self._rename(strip_marks(text[:cut])), text[cut:]
         if len(self._held) >= MAX_MARK_CHARS:
-            released, self._held = released + self._held, ""
+            released, self._held = released + self._rename(self._held), ""
         return released
 
     def flush(self) -> str:
-        """답이 끝났습니다. 붙잡은 꼬리는 닫히지 않은 것이라 그대로 흘립니다."""
+        """답이 끝났습니다. 붙잡은 꼬리는 닫히지 않은 것이라 이름만 바꿔 흘립니다."""
         held, self._held = self._held, ""
-        return held
+        return self._rename(held)
 
 
 def _held_from(text: str) -> int:

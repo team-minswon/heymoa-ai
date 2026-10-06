@@ -152,3 +152,21 @@ def test_명제_번호는_다른_표의_글자와_겹치지_않는다() -> None:
     }
 
     assert len(labels) == 6
+
+
+def test_번호의_화면_이름이_다음_턴에도_남는다() -> None:
+    """다음 턴의 답이 지난 턴의 번호를 쓰면 같은 이름으로 바꿔야 합니다."""
+    before = ChatReferences()
+    before.named(before.notes.label_of("0NOTE1"), "출시 회의")
+    after = ChatReferences()
+
+    after.merge_state(before.to_state())
+
+    assert after.screen_name("N1") == "출시 회의"
+
+
+def test_이름을_모르는_번호는_종류_이름으로_부른다() -> None:
+    references = ChatReferences()
+    references.items.add_item("item")  # type: ignore[arg-type]
+
+    assert references.screen_name("K1") == "항목"

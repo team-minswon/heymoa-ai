@@ -293,7 +293,8 @@ def _out_of_range(missing: list[int], snapshot: NoteSnapshotDto) -> str:
 
 def _note_head(brief: NoteBriefDto, context: AgentContext) -> str:
     date = f" ({brief.created_at[:10]})" if brief.created_at else ""
-    return f"### [{context.references.notes.label_of(brief.note_id)}] {brief.title}{date}"
+    label = context.references.named(context.references.notes.label_of(brief.note_id), brief.title)
+    return f"### [{label}] {brief.title}{date}"
 
 
 def summarize_hop(args: Mapping[str, Any]) -> str:

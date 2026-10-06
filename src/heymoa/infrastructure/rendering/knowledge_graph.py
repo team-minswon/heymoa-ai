@@ -63,7 +63,8 @@ def render_hop(
 
     def named(reference: ApprovedReferenceDto) -> str:
         handle = KnowledgeHandle(project_id, version, reference)
-        return f"[{references.items.label_of(handle)}] {_first_line(items[reference].content, item_chars)}"
+        line = _first_line(items[reference].content, item_chars)
+        return f"[{references.named(references.items.label_of(handle), line)}] {line}"
 
     current = {item.reference: item.current for item in value.items}
     touching: dict[ApprovedReferenceDto, list[ApprovedRelationDto]] = {}
