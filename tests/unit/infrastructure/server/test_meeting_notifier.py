@@ -97,7 +97,7 @@ async def test_보관_결과를_camelCase로_정확히_전달합니다(run: Meet
         "TERMINAL",
     )
     assert {"requestId", "noteId", "projectId", "requestedRegions"}.isdisjoint(body)
-    relations = body["regions"][0]
+    relations = _region(body, "RELATIONS")
     assert relations["resultVersion"] == str(Tsid(90))
     assert relations["result"]["taskChanges"][0]["proposal"] == {
         "proposalId": str(Tsid(10)),
@@ -303,7 +303,7 @@ async def test_옛_보관본의_회의_안_관계와_맥락은_보내지_않습�
 ) -> None:
     original = replace(run.results[0], body=_LEGACY_RESULT)
     sent = json.loads((await _deliver(replace(run, results=(original, run.results[1]))))[0].content)
-    assert sent["regions"][0]["result"] == {
+    assert _region(sent, "RELATIONS")["result"] == {
         "projectRelations": [],
         "taskChanges": [],
     }
@@ -382,3 +382,8 @@ async def test_종결_콜백의_409_도_경고와_지표만_남깁니다(run: Me
         )
         await notifier.notify(run, CallbackTarget(run.callback_url, None))
     assert conflicts == [("TERMINAL", None)]
+
+
+def _region(body: dict[str, Any], name: str) -> dict[str, Any]:
+    """영역 순서는 계약상 뜻이 없어 이름으로 고릅니다."""
+    return next(item for item in body["regions"] if item["region"] == name)
