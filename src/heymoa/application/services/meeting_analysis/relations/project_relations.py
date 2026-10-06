@@ -5,7 +5,7 @@
 """
 
 from collections import Counter
-from collections.abc import Mapping, Sequence
+from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import date
 
@@ -117,17 +117,21 @@ def _screen_relations(
     lookup: _Lookup, drafts: tuple[ProjectRelationDraftDto, ...]
 ) -> tuple[tuple[MeetingProjectRelationDto, ...], tuple[DroppedProjectJudgment, ...]]:
     kept: list[MeetingProjectRelationDto] = []
+    kinds: dict[_Pair, set[ProjectRelationKind]] = {}
     dropped: list[DroppedProjectJudgment] = []
     for draft in drafts:
-        relation, reasons = _judge_relation(lookup, draft, tuple(kept))
+        relation, reasons = _judge_relation(lookup, draft, kinds)
         if relation is not None:
             kept.append(relation)
+            kinds.setdefault((relation.source, relation.target), set()).add(relation.kind)
         dropped.extend(DroppedProjectJudgment(draft.kind, reason) for reason in reasons)
     return tuple(kept), tuple(dropped)
 
 
 def _judge_relation(
-    lookup: _Lookup, draft: ProjectRelationDraftDto, kept: Sequence[MeetingProjectRelationDto]
+    lookup: _Lookup,
+    draft: ProjectRelationDraftDto,
+    kinds: Mapping[_Pair, set[ProjectRelationKind]],
 ) -> _Judged[MeetingProjectRelationDto]:
     """같은 출발·도착·종류는 먼저 온 관계만, 같은 출발·도착의 완료·취소도 먼저 온 것만 받습니다."""
     try:
@@ -146,15 +150,11 @@ def _judge_relation(
         return None, (str(error),)
     if not draft.kind.accepts(source.kind, target.kind):
         return None, (f"{source.kind}→{target.kind} 는 정의가 허용하지 않는 종류입니다",)
-    same_pair = [
-        other
-        for other in kept
-        if (other.source, other.target) == (relation.source, relation.target)
-    ]
-    if any(other.kind is relation.kind for other in same_pair):
+    same_pair = kinds.get((relation.source, relation.target), set())
+    if relation.kind in same_pair:
         return None, ("같은 관계가 두 번 왔습니다",)
     if relation.kind.task_status is not None and any(
-        other.kind.task_status is not None for other in same_pair
+        other.task_status is not None for other in same_pair
     ):
         return None, ("같은 할 일에 완료와 취소가 함께 왔습니다",)
     return relation, ()
