@@ -35,15 +35,10 @@ async def _first_row(workflow: Workflow, transport: httpx.AsyncBaseTransport) ->
 
 
 def test_회의_자리는_데이터셋_샘플에서_케이스를_읽는다() -> None:
-    loaded = CASE_LOADERS[Workflow.MEETING_RELATION]("synthetic-meeting-smoke-cases-6", DATASETS)
+    loaded = CASE_LOADERS[Workflow.MEETING_SUMMARY]("synthetic-meeting-smoke-cases-6", DATASETS)
     assert len(loaded.cases) == 6
 
 
-async def test_회의_요약_자리는_관계와_요약_영역을_싣는다() -> None:
+async def test_회의_요약_자리는_요약_영역만_싣는다() -> None:
     row = await _first_row(Workflow.MEETING_SUMMARY, MeetingGateway())
-    assert list(row["regions"]) == ["RELATIONS", "SUMMARY"]
-
-
-async def test_관계_결과는_JSON_값으로_싣는다() -> None:
-    row = await _first_row(Workflow.MEETING_RELATION, MeetingGateway())
-    assert row["regions"]["RELATIONS"]["result"]["project_relations"] == []
+    assert list(row["regions"]) == ["SUMMARY"]

@@ -25,7 +25,6 @@ CASE_LOADERS: dict[Workflow, Callable[[str, Path], CaseSet[Any]]] = {
     Workflow.ANALYSIS: load_transcript_sessions,
     Workflow.CHAT: load_chat_cases,
     Workflow.LIVE: load_transcript_sessions,
-    Workflow.MEETING_RELATION: load_meeting_cases,
     Workflow.MEETING_SUMMARY: load_meeting_cases,
     Workflow.SUMMARY_LOSS: load_transcript_sessions,
     Workflow.PROJECT_RELATION: load_relation_case_set,
@@ -35,11 +34,8 @@ CASE_LOADERS: dict[Workflow, Callable[[str, Path], CaseSet[Any]]] = {
 ADAPTERS: dict[Workflow, WorkflowAdapter[Any]] = {
     Workflow.CHAT: ChatAdapter(),
     Workflow.LIVE: LiveAdapter(),
-    Workflow.MEETING_RELATION: MeetingAdapter(
-        Workflow.MEETING_RELATION, frozenset({AnalysisRegion.RELATIONS})
-    ),
     Workflow.MEETING_SUMMARY: MeetingAdapter(
-        Workflow.MEETING_SUMMARY, frozenset({AnalysisRegion.RELATIONS, AnalysisRegion.SUMMARY})
+        Workflow.MEETING_SUMMARY, frozenset({AnalysisRegion.SUMMARY})
     ),
     Workflow.SUMMARY_LOSS: SummaryLossAdapter(),
     Workflow.PROJECT_RELATION: ProjectRelationAdapter(),

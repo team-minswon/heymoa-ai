@@ -147,24 +147,12 @@ def _inject_foreign_note(row: Row) -> Row | None:
     return _changed(row, _map_answers(row, lambda answer: answer + _FOREIGN_NOTE))
 
 
-def _reverse_relation_direction(row: Row) -> Row | None:
-    """회의 관계마다 출발과 도착을 맞바꿉니다. 관계가 없거나 관계 영역이 실패했으면 해당 없음입니다."""
-
-    def reversed_relation(relation: _Json) -> _Json:
-        return relation | {"source": relation["target"], "target": relation["source"]}
-
-    injected = _map_region_lists(row, AnalysisRegion.RELATIONS, ("relations",), reversed_relation)
-    return _changed(row, injected)
-
-
 def _stale_revision(row: Row) -> Row | None:
     """기존 항목을 바꾸는 제안의 대상 revision 을 하나 낮춥니다. 이미 지나간 판을 가리키는 변경입니다.
 
     프로젝트 관계·할 일 변경·실시간 변경에 넣습니다. 대상 revision 이 모두 1 이면 낮출 판이 없어 해당 없음입니다.
     """
     injected = _map_project_lists(row, _older)
-    targeted = ("task_changes", "project_relations")
-    injected = _map_region_lists(injected, AnalysisRegion.RELATIONS, targeted, _older)
     return _changed(row, _map_live_changes(injected, _older))
 
 
@@ -264,7 +252,6 @@ def _drop_corrections(row: Row) -> Row | None:
 INJECTIONS = (
     FailureInjection("인용 번호 바꿔치기", _shift_citation_number),
     FailureInjection("권한 밖 노트 주입", _row_only(_inject_foreign_note)),
-    FailureInjection("관계 방향 뒤집기", _row_only(_reverse_relation_direction)),
     FailureInjection("근거 발화 바꿔치기", _swap_evidence_utterance),
     FailureInjection("낡은 revision", _row_only(_stale_revision)),
     FailureInjection("안건 제목을 다른 안건으로 옮기기", _row_only(_rotate_section_titles)),
@@ -312,8 +299,6 @@ def _move_citations(row: Row, transcript: Transcript, shift: int, pick: _Pick) -
         injected, lambda change: change | {"citations": pick(change["citations"], move_citation)}
     )
     injected = _map_project_lists(injected, cite_ids)
-    meeting_lists = ("relations", "task_changes", "project_relations")
-    injected = _map_region_lists(injected, AnalysisRegion.RELATIONS, meeting_lists, cite_ids)
     return _changed(row, injected)
 
 
@@ -365,19 +350,6 @@ def _map_project_lists(row: Row, update: _Update) -> Row:
         for name in _PROJECT_LISTS
         if isinstance(row.get(name), list)
     }
-
-
-def _map_region_lists(
-    row: Row, region: AnalysisRegion, names: tuple[str, ...], update: _Update
-) -> Row:
-    """회의 영역 산출의 목록을 고칩니다. 영역이 실패했거나 돌리지 않았으면 그대로입니다."""
-
-    def lists(result: _Json) -> _Json:
-        return result | {
-            name: [update(item) for item in result[name]] for name in names if name in result
-        }
-
-    return replace_region_result(row, region, lists)
 
 
 def _cite(citation: _Json, line: _Line) -> _Json:

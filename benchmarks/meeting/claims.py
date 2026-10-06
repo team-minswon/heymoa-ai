@@ -15,38 +15,26 @@ from benchmarks.grading.claims.model_io.inputs import (
     EvidenceScope,
     Numbered,
     Proposition,
-    RelationFamily,
-    RelationInput,
-    RelationUnit,
     SourceText,
     Span,
     Statements,
     SummaryLoss,
 )
-from benchmarks.grading.rule_checks import RuleCheck, Verdict
 from benchmarks.grading.subjects import PROPOSAL_KIND_LABELS
 from benchmarks.meeting.cases import MeetingCase
-from benchmarks.meeting.checks import MeetingRule, check_outputs
 from benchmarks.meeting.outputs import section_sentences
-from benchmarks.meeting.vocabulary import read_kind
 from heymoa.application.dto.meeting_analysis.input import MeetingInputDto, MeetingProposalDto
 from heymoa.application.dto.meeting_analysis.result import AnalysisRegion
 
 __all__ = [
     "REFERENCE_POINT",
     "MeetingTranscript",
-    "relation_units",
     "summary_loss",
     "summary_statements",
 ]
 
 REFERENCE_POINT = "회의 끝"
 """회의 뒤 분석 산출을 판정하는 기준 시점입니다(`judge-prompt-principles.md` 「근거 범위와 기준 시점」)."""
-
-_PREFILTER = frozenset(
-    {MeetingRule.KIND_ACCEPTS, MeetingRule.CITATIONS_IN_INPUT, MeetingRule.PROPOSED_HAS_CITATION}
-)
-"""관계를 판정자에게 보내기 전에 거르는 규칙입니다. 위반이 하나라도 있으면 보내지 않습니다."""
 
 type _Json = dict[str, Any]
 
@@ -157,55 +145,6 @@ def summary_loss(
         )
     )
     return SummaryLoss(reference, sentences, proposal_evidence=proposal_evidence)
-
-
-def relation_units(row: Row, case: MeetingCase) -> tuple[RelationUnit, ...]:
-    """회의 안 관계마다 하나입니다. 단위 이름은 규칙 층과 같은 `relation-<순번>` 이라 그 판정으로 거릅니다.
-
-    회의 뒤 분석이 회의 안 관계를 내지 않게 된 뒤(APP-922)의 기록에는 관계가 없어 단위도 없습니다.
-    """
-    result = _result_of(row, AnalysisRegion.RELATIONS)
-    if result is None:
-        return ()
-    transcript = MeetingTranscript.of(case.inputs)
-    rejected = _rejections(check_outputs(row, case.inputs))
-    return tuple(
-        _relation_unit(f"relation-{n}", item, transcript, rejected.get(f"relation-{n}", ()))
-        for n, item in enumerate(result.get("relations", ()), 1)
-    )
-
-
-def _relation_unit(
-    unit_id: str, item: _Json, transcript: MeetingTranscript, rejected: tuple[str, ...]
-) -> RelationUnit:
-    kind, flipped = read_kind(item["kind"])
-    ends = (item["target"], item["source"]) if flipped else (item["source"], item["target"])
-    source, target = (transcript.proposition(end["id"]) for end in ends)
-    if source is None or target is None:
-        return RelationUnit(unit_id, None)
-    subject = RelationInput(
-        family=RelationFamily.MEETING,
-        kind=kind.value,
-        definition_version=int(item["definition_version"]),
-        judgment=item["judgment"],
-        conditions=None,
-        reason=item["reason"],
-        citations=transcript.numbers(item["citations"]),
-        source=source,
-        target=target,
-        scope=transcript.scope,
-        reference_point=REFERENCE_POINT,
-        evidence=transcript.evidence,
-    )
-    return RelationUnit(unit_id, subject, rejected)
-
-
-def _rejections(checks: Iterable[RuleCheck]) -> dict[str, tuple[str, ...]]:
-    found: dict[str, tuple[str, ...]] = {}
-    for check in checks:
-        if check.rule in _PREFILTER and check.verdict is Verdict.VIOLATION:
-            found[check.unit] = (*found.get(check.unit, ()), check.reason)
-    return found
 
 
 def _summary_parts(result: _Json | None) -> list[tuple[str, list[tuple[str, tuple[str, ...]]]]]:

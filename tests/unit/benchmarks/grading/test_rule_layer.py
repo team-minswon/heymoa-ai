@@ -17,12 +17,16 @@ from benchmarks.grading.seats import load_rule_layer
 from benchmarks.settings import DEFAULT_SETTINGS, BenchmarkEnv, load_settings
 from tests.paths import DATASETS
 from tests.unit.benchmarks.grading.recorded import recorded_folder
-from tests.unit.benchmarks.meeting.checks.rows import relation, row
+from tests.unit.benchmarks.meeting.checks.rows import DECISION, row, section, summary
 
 SETTINGS = load_settings(DEFAULT_SETTINGS)
 MEETING = "synthetic-meeting-proposal-cases-22"
 PROJECT = "synthetic-meeting-project-relation-cases-26"
 _LOCAL = BenchmarkEnv(_env_file=None, results_bucket="")
+
+
+def _summary_row() -> dict[str, object]:
+    return row(summary_result=summary([section(1, DECISION)], mentioned=(DECISION,)))
 
 
 async def _replay(folder: Path) -> None:
@@ -32,13 +36,13 @@ async def _replay(folder: Path) -> None:
 
 
 async def test_재생_채점도_규칙_층_판정을_남긴다(tmp_path: Path) -> None:
-    folder = recorded_folder(tmp_path, "meeting_relation", MEETING, [row([relation()])])
+    folder = recorded_folder(tmp_path, "meeting_summary", MEETING, [_summary_row()])
     await _replay(folder)
     assert RuleCheckLog(folder).read()
 
 
 async def test_재생_채점은_판정자_호출을_세지_않는다(tmp_path: Path) -> None:
-    folder = recorded_folder(tmp_path, "meeting_relation", MEETING, [row([relation()])])
+    folder = recorded_folder(tmp_path, "meeting_summary", MEETING, [_summary_row()])
     await _replay(folder)
     summary = json.loads(ExperimentFolder(folder).grading.read_text(encoding="utf-8"))
     assert summary["usage"]["judge"]["calls"] == 0

@@ -23,7 +23,7 @@ from tests.unit.benchmarks.grading.claims.fixtures.judged import (
     tiny_datasets,
 )
 from tests.unit.benchmarks.grading.recorded import recorded_folder
-from tests.unit.benchmarks.meeting.checks.rows import ACTION, DECISION, relation, row
+from tests.unit.benchmarks.meeting.checks.rows import row
 
 MEETING = "synthetic-meeting-proposal-cases-22"
 
@@ -39,29 +39,6 @@ async def _grade_summary(
     folder = summary_folder(tmp_path, sentences=sentences)
     gateway = ToolRouteGateway(reference_answers(candidate=sentences))
     await grade_recorded(tmp_path, folder, datasets, gateway)
-    return folder, gateway
-
-
-async def _grade_relation(
-    tmp_path: Path, recorded: dict[str, Any]
-) -> tuple[Path, ToolRouteGateway]:
-    folder = recorded_folder(tmp_path, "meeting_relation", MEETING, [row([recorded])])
-    answer: dict[str, object] = {
-        "reason": "[1]·[2] 에서 확인합니다",
-        "status": "판정함",
-        "label": "타당함",
-        "confirmed_kind": None,
-        "judgment_fit": "맞음",
-        "conditions_fit": None,
-        "evidence_numbers": [1, 2],
-    }
-    gateway = ToolRouteGateway(
-        {
-            "Judgment": [{"grade": 5, "fix_tag": "없음", "reason": "그대로 씁니다"}],
-            "RelationValidity": [answer],
-        }
-    )
-    await grade_recorded(tmp_path, folder, DATASETS, gateway)
     return folder, gateway
 
 
@@ -99,7 +76,7 @@ async def test_빈_요약은_판정자를_부르지_않고_빠짐으로_남긴�
 
 async def test_기준_요약이_없는_데이터셋은_계산_불가로_남긴다(tmp_path: Path) -> None:
     result: dict[str, Any] = {"headline": None, "decisions": [], "sections": []}
-    folder = recorded_folder(tmp_path, "meeting_summary", MEETING, [row([], summary_result=result)])
+    folder = recorded_folder(tmp_path, "meeting_summary", MEETING, [row(summary_result=result)])
     await grade_recorded(tmp_path, folder, DATASETS, ToolRouteGateway(reference_answers()))
     assert [each.outcome for each in _records(folder, "coverage", "reference")] == ["계산 불가"]
 
@@ -135,31 +112,6 @@ async def test_건너뛴_주장_판정은_결측이_아니라_건너뜀으로_�
     folder, _ = await _grade_summary_only(tmp_path)
     claims = json.loads((folder / "grading.json").read_text(encoding="utf-8"))["claims"]
     assert (claims["missing"], claims["skipped_cases"]) == (0, 1)
-
-
-async def test_규칙_층에_걸린_관계는_판정자를_부르지_않는다(tmp_path: Path) -> None:
-    _, gateway = await _grade_relation(tmp_path, relation(source=ACTION, target=DECISION))
-    assert gateway.calls["RelationValidity"] == 0
-
-
-async def test_규칙_층에_걸린_관계는_규칙_위반으로_남긴다(tmp_path: Path) -> None:
-    folder, _ = await _grade_relation(tmp_path, relation(source=ACTION, target=DECISION))
-    assert [each.outcome for each in _records(folder, "relation")] == ["규칙 위반"]
-
-
-async def test_규칙_층을_통과한_관계는_판정한다(tmp_path: Path) -> None:
-    folder, _ = await _grade_relation(tmp_path, relation())
-    assert [each.outcome for each in _records(folder, "relation")] == ["판정함"]
-
-
-async def test_정의_버전이_다른_관계는_부르지_않는다(tmp_path: Path) -> None:
-    _, gateway = await _grade_relation(tmp_path, relation(definition_version=9))
-    assert gateway.calls["RelationValidity"] == 0
-
-
-async def test_정의_버전이_다른_관계는_입력_불충분으로_남긴다(tmp_path: Path) -> None:
-    folder, _ = await _grade_relation(tmp_path, relation(definition_version=9))
-    assert [each.outcome for each in _records(folder, "relation")] == ["입력 불충분"]
 
 
 async def test_manifest_에_주장_판정_프롬프트_해시를_그_lane_문장으로_남긴다(

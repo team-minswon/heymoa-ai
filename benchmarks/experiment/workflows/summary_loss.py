@@ -48,7 +48,7 @@ class SummaryLossAdapter:
                     agendas: list[AgendaSummaryDto] = []
                     outcomes = await analyze_meeting(
                         case,
-                        frozenset({AnalysisRegion.RELATIONS, AnalysisRegion.SUMMARY}),
+                        frozenset({AnalysisRegion.SUMMARY}),
                         policies=run.policies,
                         models=run.models,
                         prompts=prompts,

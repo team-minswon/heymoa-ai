@@ -20,7 +20,6 @@ __all__ = [
     "SAID_ACTION",
     "SAID_DECISION",
     "failed",
-    "relation",
     "row",
     "section",
     "summary",
@@ -41,28 +40,6 @@ OUTSIDE = "0000000ZZZZZZ"
 
 def _reference(proposal: str, revision: int = 1) -> dict[str, Any]:
     return {"id": proposal, "revision": revision}
-
-
-def relation(
-    source: str = DECISION,
-    target: str = ACTION,
-    *,
-    kind: str = "EXECUTES",
-    judgment: str = "PROPOSED",
-    citations: tuple[str, ...] = (SAID_ACTION,),
-    revision: int = 1,
-    definition_version: int = 1,
-) -> dict[str, Any]:
-    return {
-        "source": _reference(source, revision),
-        "target": _reference(target),
-        "kind": kind,
-        "judgment": judgment,
-        "reason": "이유",
-        "citations": list(citations),
-        "label": "라벨",
-        "definition_version": definition_version,
-    }
 
 
 def section(ordinal: int, *members: str, agenda: str | None = None) -> dict[str, Any]:
@@ -90,13 +67,10 @@ def summary(
 
 
 def row(
-    relations: list[dict[str, Any]] | None = None,
     *,
     summary_result: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     regions: dict[str, Any] = {}
-    if relations is not None:
-        regions["RELATIONS"] = {"result": {"contexts": [], "relations": relations}}
     if summary_result is not None:
         regions["SUMMARY"] = {"result": summary_result}
     return {"case_id": "01-deploy-execution", "ok": True, "regions": regions}

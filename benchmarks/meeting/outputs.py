@@ -9,13 +9,10 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from benchmarks.experiment.recording import Row
-from benchmarks.meeting.vocabulary import read_kind
 from heymoa.application.dto.meeting_analysis.result import AnalysisRegion
-from heymoa.domain.value_objects.meeting_relation import MeetingRelationKind, RelationJudgment
 
 __all__ = [
     "ProducedReference",
-    "ProducedRelation",
     "RegionOutputs",
     "region_result",
     "replace_region_result",
@@ -49,26 +46,6 @@ class ProducedReference:
 
 
 @dataclass(frozen=True, slots=True)
-class ProducedRelation:
-    source: ProducedReference
-    target: ProducedReference
-    kind: MeetingRelationKind
-    judgment: RelationJudgment
-    citations: tuple[str, ...]
-    definition_version: int
-
-    def joins(self, first: str, second: str) -> bool:
-        """방향과 무관하게 두 명제를 잇나입니다."""
-        return {self.source.id, self.target.id} == {first, second}
-
-
-@dataclass(frozen=True, slots=True)
-class _ProducedContext:
-    proposals: tuple[ProducedReference, ...]
-    citations: tuple[str, ...]
-
-
-@dataclass(frozen=True, slots=True)
 class _ProducedSection:
     ordinal: int
     nodes: frozenset[str]
@@ -81,8 +58,6 @@ class _ProducedSection:
 class RegionOutputs:
     ran: frozenset[AnalysisRegion] = frozenset()
     failures: dict[AnalysisRegion, str] = field(default_factory=dict)
-    relations: tuple[ProducedRelation, ...] = ()
-    contexts: tuple[_ProducedContext, ...] = ()
     sections: tuple[_ProducedSection, ...] = ()
     decisions: tuple[tuple[ProducedReference, ...], ...] = ()
     """회의 결정 문장마다 참조한 명제입니다."""
@@ -102,7 +77,6 @@ class RegionOutputs:
     @classmethod
     def from_row(cls, row: Row) -> "RegionOutputs":
         regions: dict[str, Any] = row.get("regions", {})
-        relations = region_result(row, AnalysisRegion.RELATIONS) or {}
         summary = region_result(row, AnalysisRegion.SUMMARY) or {}
         return cls(
             ran=frozenset(AnalysisRegion(name) for name in regions),
@@ -111,11 +85,6 @@ class RegionOutputs:
                 for name, value in regions.items()
                 if "failure" in value
             },
-            relations=tuple(_to_relation(item) for item in relations.get("relations", ())),
-            contexts=tuple(
-                _ProducedContext((_to_reference(item["proposal"]),), tuple(item["citations"]))
-                for item in relations.get("contexts", ())
-            ),
             sections=tuple(_to_section(item) for item in summary.get("sections", ())),
             decisions=tuple(_to_references(item) for item in summary.get("decisions", ())),
         )
@@ -123,22 +92,6 @@ class RegionOutputs:
 
 def _to_reference(value: dict[str, Any]) -> ProducedReference:
     return ProducedReference(str(value["id"]), int(value["revision"]))
-
-
-def _to_relation(value: dict[str, Any]) -> ProducedRelation:
-    """옛 이름 기록은 지금 종류로 바꿔 읽고, 방향이 뒤집힌 종류는 끝점도 뒤집습니다."""
-    kind, flipped = read_kind(value["kind"])
-    source, target = _to_reference(value["source"]), _to_reference(value["target"])
-    if flipped:
-        source, target = target, source
-    return ProducedRelation(
-        source,
-        target,
-        kind,
-        RelationJudgment(value["judgment"]),
-        tuple(value["citations"]),
-        int(value["definition_version"]),
-    )
 
 
 def section_sentences(section: dict[str, Any]) -> list[dict[str, Any]]:

@@ -22,13 +22,13 @@ MODELS = ("openai/gpt-x", "anthropic/claude-x")
 """이름에 codex 가 들어가면 클라이언트가 Responses API 로 나가 Chat Completions 대역이 못 받습니다."""
 
 SURE = {"reason": "[1] 이 결정을 그대로 뒷받침합니다.", "fix_tag": "없음", "grade": 5}
-PROMPT = load_annotation_prompt(load_rubric("meeting-relation"), load_scale())
-UNIT = AnnotationInput("a", "01-deploy-execution", "relation-1", (("산출", "관계"),))
+PROMPT = load_annotation_prompt(load_rubric("meeting-summary"), load_scale())
+UNIT = AnnotationInput("a", "01-deploy-execution", "sentence-1-1", (("산출", "문장"),))
 EXPERIMENT = Experiment.model_validate(
     {
-        "name": "relation-probe",
+        "name": "summary-probe",
         "kind": "probe",
-        "workflow": "meeting_relation",
+        "workflow": "meeting_summary",
         "variable": "prompt",
         "dataset": "synthetic-meeting-proposal-cases-22",
         "conditions": [{"name": "a"}, {"name": "b"}],
@@ -37,8 +37,14 @@ EXPERIMENT = Experiment.model_validate(
 
 
 def _graded(tmp_path: Path, *conditions: str) -> Graded:
-    relations = [meeting.relation(), meeting.relation(meeting.ACTION, meeting.RECEIPT)]
-    rows = tuple(meeting.row(relations) | {"condition": condition} for condition in conditions)
+    result = meeting.summary(
+        [meeting.section(1, meeting.DECISION, meeting.ACTION)],
+        mentioned=(meeting.DECISION,),
+        headline="배포 일정",
+    )
+    rows = tuple(
+        meeting.row(summary_result=result) | {"condition": condition} for condition in conditions
+    )
     cases: dict[str, Any] = {"01-deploy-execution": meeting.CASE}
     return Graded(tmp_path, EXPERIMENT, 1, cases, rows, SETTINGS.grading)
 
@@ -46,15 +52,15 @@ def _graded(tmp_path: Path, *conditions: str) -> Graded:
 def test_앵커_후보는_조건_케이스_단위_순으로_설정한_수만큼이다(tmp_path: Path) -> None:
     picked = select_anchor_candidates(_graded(tmp_path, "b", "a"), 3)
     assert [(unit.condition, unit.unit_id) for unit in picked] == [
-        ("a", "relation-1"),
-        ("a", "relation-2"),
-        ("b", "relation-1"),
+        ("a", "headline"),
+        ("a", "sentence-1-1"),
+        ("b", "headline"),
     ]
 
 
 def test_회의_자리의_앵커_후보는_판정자가_보는_산출을_싣는다(tmp_path: Path) -> None:
-    (unit,) = select_anchor_candidates(_graded(tmp_path, "a"), 1)
-    assert dict(unit.sections)["산출"].startswith("[라벨]")
+    _, unit = select_anchor_candidates(_graded(tmp_path, "a"), 2)
+    assert dict(unit.sections)["산출"].startswith("[안건 1")
 
 
 def _counting() -> tuple[list[ToolCallGateway], Any]:
