@@ -1,0 +1,110 @@
+<title>APP-922 요약 먼저 분석</title>
+<style>
+/* 한 단 읽기 문서. 위에서 아래로: 무엇이 바뀌었나 → 흐름 → 잰 것 → 남은 것 */
+:root {
+  --bg: #f6f7f8; --surface: #ffffff; --fg: #1d2329; --muted: #5b6672;
+  --line: #d9dee3; --accent: #1f6f8b; --ok: #2f7d4f; --warn: #a3651a;
+  --body: "Pretendard", "Apple SD Gothic Neo", "Noto Sans KR", system-ui, sans-serif;
+  --mono: ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #14181c; --surface: #1b2026; --fg: #e3e8ec; --muted: #9aa6b1;
+  --line: #2c343c; --accent: #6bb6d1; --ok: #6cc28f; --warn: #e0a25a; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #14181c; --surface: #1b2026; --fg: #e3e8ec; --muted: #9aa6b1;
+  --line: #2c343c; --accent: #6bb6d1; --ok: #6cc28f; --warn: #e0a25a; color-scheme: dark }
+body { background: var(--bg); color: var(--fg); font: 15px/1.65 var(--body); padding: 0 16px; }
+main { max-width: 760px; margin: 0 auto; padding-block: 40px 64px; display: grid; gap: 36px; }
+h1 { font-size: 1.7rem; line-height: 1.25; margin: 0; text-wrap: balance; }
+h2 { font-size: 1.15rem; margin: 0 0 10px; text-wrap: balance; }
+p { margin: 0 0 10px; max-width: 65ch; }
+.eyebrow { font: 600 .75rem/1 var(--mono); letter-spacing: .08em; color: var(--accent); text-transform: uppercase; }
+.lead { color: var(--muted); }
+section { min-width: 0; }
+.scroll { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: .9rem; font-variant-numeric: tabular-nums; }
+th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: var(--muted); font-weight: 600; font-size: .8rem; }
+code { font: .85em var(--mono); background: var(--surface); border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; }
+pre.mermaid { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 14px; overflow-x: auto; }
+ul { margin: 0; padding-left: 20px; display: grid; gap: 4px; }
+.ok { color: var(--ok); font-weight: 600; }
+.warn { color: var(--warn); font-weight: 600; }
+</style>
+
+<main>
+  <header>
+    <div class="eyebrow">APP-922 · heymoa-ai · PRO-48</div>
+    <h1>회의 뒤 분석을 요약 먼저로</h1>
+    <p class="lead">요약이 끝나는 즉시 화면에 보내고, 회의 안 관계는 실시간 흐름이 서버 원장에 바로 쌓습니다. 담당·기한은 화자 분리 뒤 두 번째 요청에서만 판정하고, 쓰이지 않던 평가·다듬기와 옛 계약 칸을 지웠습니다.</p>
+  </header>
+
+  <section>
+    <h2>무엇이 바뀌었나</h2>
+    <div class="scroll"><table>
+      <tr><th>자리</th><th>전</th><th>후</th></tr>
+      <tr><td>요청 A</td><td>관계 · 평가 · 요약을 한 번에, 다 끝나야 콜백</td><td>요약 · 프로젝트 대비. 요약이 정해지면 <code>RUNNING</code> 으로 먼저 보냄</td></tr>
+      <tr><td>요청 B</td><td>없음 (담당·기한은 관계 영역 안)</td><td>화자 분리 뒤 <code>ITEM_ENRICHMENT</code> 하나</td></tr>
+      <tr><td>회의 안 관계</td><td>실시간 판정 + 회의 뒤 다듬기로 두 번</td><td>실시간 판정 한 번, 서버 원장에 바로 덧붙임</td></tr>
+      <tr><td>평가 영역</td><td>모델 호출로 생성</td><td>은퇴. 옛 요청은 모델 없이 <code>EVALUATION_RETIRED</code></td></tr>
+      <tr><td>프로젝트 대비</td><td>출발 명제 전부, 관계 한 칸</td><td>주요 종류 + 점수 상위 40, 종류별 칸</td></tr>
+      <tr><td>승인 지식 색인</td><td>판이 오르면 전부 다시 읽기</td><td>변경분만 읽기</td></tr>
+      <tr><td>회의 끝 관계</td><td>색인 → 관계를 5초 폴링 두 번</td><td>신호로 바로 이음 (9초 → 0.14초)</td></tr>
+    </table></div>
+  </section>
+
+  <section>
+    <h2>회의 끝에서 화면까지</h2>
+    <pre class="mermaid">
+sequenceDiagram
+    participant L as 실시간 흐름
+    participant S as heymoa-server
+    participant A as 회의 뒤 분석
+    L->>S: 마지막 배치 적용
+    L->>S: 회의 끝 관계를 원장에 덧붙임 (신호로 바로)
+    S->>A: 요청 A (요약 · 프로젝트 대비)
+    A-->>S: RUNNING — 요약만 먼저
+    Note over S: 검토 화면에 요약이 먼저 뜸
+    A-->>S: TERMINAL — 요약 + 대비
+    S->>A: 요청 B (화자 분리 뒤)
+    A-->>S: TERMINAL — 담당 · 기한
+    </pre>
+  </section>
+
+  <section>
+    <h2>잰 것</h2>
+    <p>운영 회의 4개를 바꾸기 전과 뒤로 같은 입력·같은 모델(Codex 구독)로 한 번씩 돌렸습니다. 지연은 운영 게이트웨이와 직접 비교할 수 없고, 한 회차라 시간은 방향만 봅니다.</p>
+    <div class="scroll"><table>
+      <tr><th>회의 (명제)</th><th>요약 도달 전 → 후</th><th>종합 대기 전 → 후</th></tr>
+      <tr><td>0RFTW (96)</td><td>44.7 → 42.5초</td><td>0.1 → 0.0초</td></tr>
+      <tr><td>0RFVDC (80)</td><td>51.3 → 45.4초</td><td>0.0 → 0.0초</td></tr>
+      <tr><td>0RHE (119)</td><td>47.7 → 44.2초</td><td>13.3 → 0.0초</td></tr>
+      <tr><td>0RRR (178)</td><td>64.7 → 85.5초</td><td>14.4 → 0.0초</td></tr>
+    </table></div>
+    <ul>
+      <li>요청 A 는 이제 요약 하나로 끝납니다. 기준선에서는 네 회의 중 셋에서 관계 영역이 전체 시간을 정했습니다.</li>
+      <li>미룬 결정이 회의 결정 목록에 남은 경우: 1 → 0건.</li>
+      <li>같은 결정이 두 섹션에 들어간 경우: 확실한 것 1건(기준선에도 있음).</li>
+      <li class="warn">회의 결정 7개가 대부분 할 일 명제로 채워집니다 — 정답 모양을 정한 뒤 따로 다룹니다.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>검사</h2>
+    <ul>
+      <li class="ok">검사 넷 통과 · 단위 3829 · 벤치마크 1478 · 계약 8(docs 계약 브랜치 대조)</li>
+      <li class="ok">짝 검사(서버 이미지 02b43c4df5d1) 통과 — 요약 중간 저장 순서, 원장 재전송 멱등, 요청 B, reason 없는 지식 관계</li>
+      <li>짝 검사에서 찾아 고친 것: 콜백 영역 순서 409 · 검토본 동시 생성 500(서버) · 유휴 기억이 운영자 재처리를 120초 놓침 · 확정보다 늦은 회의 끝 관계</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>남은 것</h2>
+    <ul>
+      <li>확정 뒤 원장에 온 관계를 지식에 반영 — 서버(APP-921) 몫, 들어오면 짝 시나리오 추가</li>
+      <li>바뀐 프롬프트 eval · 프로젝트 대비 새 출력 스키마 게이트웨이 smoke — 과금이라 승인 뒤</li>
+      <li>명제를 다듬은 뒤 관계가 남는지 보는 짝 시나리오</li>
+      <li>배포: 서버 먼저 → 진행 중 실시간 회의 0 확인 → 이 PR → 플래그</li>
+    </ul>
+  </section>
+</main>
