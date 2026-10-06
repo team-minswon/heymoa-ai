@@ -24,8 +24,8 @@
 | `src/heymoa/presentation/schemas/chat.py` | 턴·재개 요청. 범위와 요청자만 받습니다 | `noteStates`(항목: `noteId`, `meetingStatus`, `analysisFlowStatus` 문자열)와 `requestedAt`(오프셋 있는 datetime)을 선택 필드로 받아 `to_turn()`에 넘깁니다 |
 | `src/heymoa/domain/entities/chat.py` | `ChatTurn`. 범위 id와 요청자를 담습니다 | 노트별 상태 값 객체와 `requested_at`을 더합니다. `noteIds`에 없는 노트의 상태는 여기서 버리고 그 수를 돌려줍니다. 로그는 router가 남깁니다 |
 | `src/heymoa/application/policies/chat_scope.py` | 두 축 `Scope`, `SCOPES` 넷, `ProfileMatch(notes, projects)` | 네 축 `(notes, projects, meeting, reviewable)`으로 바꿉니다. `SCOPES`에는 가능한 조합만 남깁니다. 회의 중·검토는 노트가 있을 때만 참입니다. 턴에서 축을 뽑는 함수도 여기 둡니다 |
-| `src/heymoa/application/policies/chat.py` | `ProfileSpec`이 `explorers`·`providers`·`overrides`를 갖고, `ResolvedProfile`이 그것을 풉니다 | `ChatPolicy.catalog`(탐색 agent 순서와 provider 목록)를 최상위에 둡니다. `ProfileSpec`에서 셋을 빼고 `context`(보조 소스 이름)를 더합니다. `ResolvedProfile`은 카탈로그에서 explorers와 providers를 채웁니다. `connected_providers`는 그대로 둡니다. 컨텍스트 소스 정의(`ContextSourceSpec`)와 이름 검사도 여기 둡니다 |
-| `src/heymoa/infrastructure/policies/profiles.yml` | profile 셋, 각자 탐색 agent·provider | `catalog` 한 벌, profile 다섯(`meeting`, `review`, `note`, `project`, `workspace`), `context_sources`(`recent_transcript`, `review_digest`)와 그 줄 수·글자 수 |
+| `src/heymoa/application/policies/chat.py` | `ProfileSpec`이 `explorers`·`providers`·`overrides`를 갖고, `ResolvedProfile`이 그것을 풉니다 | 정책에 정의된 `explorers`·`providers` 전부가 카탈로그입니다(정의 순서가 도구 순서). 새 키를 만들지 않습니다. `ProfileSpec`에서 셋을 빼고, 모르는 키는 거절하게 하고(`extra="forbid"`) `context`(보조 소스 이름)를 더합니다. `ResolvedProfile`은 카탈로그에서 explorers와 providers를 채웁니다. `connected_providers`는 그대로 둡니다. 컨텍스트 소스 정의(`ContextSourceSpec`)와 이름 검사도 여기 둡니다 |
+| `src/heymoa/infrastructure/policies/profiles.yml` | profile 셋, 각자 탐색 agent·provider | profile에서 `explorers`·`providers`를 뺌(정의 블록이 카탈로그), profile 다섯(`meeting`, `review`, `note`, `project`, `workspace`), `context_sources`(`recent_transcript`, `review_digest`)와 그 줄 수·글자 수 |
 | `src/heymoa/infrastructure/policies/prompts.yml` | `chat/note`·`chat/project`·`chat/workspace`·`chat/scoped` | `chat/base`(맡김 구조), `chat/scoped`(직결 구조 기본), `chat/guide/{meeting,review,note,project,workspace}`. 기본 지시문만 슬롯을 갖고, 안내 절에는 슬롯이 없습니다 |
 | `src/heymoa/infrastructure/agent/chatbot/runner.py` | profile마다 그래프 하나(`_graph_for`) | 그래프 하나. `session()`과 `pending_approval()`이 profile을 골라 `AgentContext`에 싣고, 그래프는 고르지 않습니다 |
 | `src/heymoa/infrastructure/agent/chatbot/builder.py` | `build_agent_graph(profile, …)` | 카탈로그 기준으로 한 번 조립합니다. 오케스트레이터 모델은 노드가 턴마다 고릅니다 |
@@ -77,7 +77,7 @@ flowchart LR
 
 ### 4. 도구 카탈로그 한 벌
 
-- 바꾸는 것: `ChatPolicy.catalog`, `ProfileSpec`에서 세 필드 제거, `ResolvedProfile`, `builder._validate_profile`, `profiles.yml`
+- 바꾸는 것: 정의 블록을 카탈로그로 쓰기, `ProfileSpec`에서 세 필드 제거, `ResolvedProfile`, `builder._validate_profile`, `profiles.yml`
 - 검증: `uv run pytest tests/unit/infrastructure/agent/chatbot/test_orchestrator_binding.py tests/unit/application/chatbot`. 범위와 연동이 같으면 다섯 profile의 `Binding.visible()` 이름 목록이 같은지, 프로젝트 없는 턴에서 knowledge가 숨는지 확인합니다
 - 되돌리기: revert 한 번입니다. workspace profile에 knowledge 탐색이 생기지만 `requires_projects`가 프로젝트 없는 턴에서 숨깁니다
 

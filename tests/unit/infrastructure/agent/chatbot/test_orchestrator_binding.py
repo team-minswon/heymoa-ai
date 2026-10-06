@@ -78,8 +78,6 @@ def _profile() -> ResolvedProfile:
         orchestrator=OrchestratorSpec(
             model="openai/gpt-5.6-luna", effort=Effort.LOW, prompt=PROMPT
         ),
-        scopes=("note",),
-        providers=(),
     )
     return ResolvedProfile(
         key="note",
@@ -160,9 +158,9 @@ async def test_게이트웨이_호출_id를_실행_지표에_남긴다() -> None
 
 def _integrations(*connected: str) -> str:
     from tests.factories.chat import context, turn
-    from tests.factories.policies import chat_policy, profile
+    from tests.factories.policies import chat_policy
 
-    resolved = chat_policy(chat=profile(providers=["linear"])).select_profile(turn())
+    resolved = chat_policy().select_profile(turn())
     return Binding(resolved, []).integrations(context(*connected))
 
 
