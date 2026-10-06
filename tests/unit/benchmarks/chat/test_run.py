@@ -4,6 +4,7 @@
 """
 
 import logging
+from dataclasses import replace
 from pathlib import Path
 
 import httpx
@@ -14,7 +15,7 @@ from benchmarks.cassette.registry import CassetteRegistry
 from benchmarks.cassette.store import FileCassette, Mode
 from benchmarks.cassette.transport import build_cassette_transport
 from benchmarks.chat.cases import load_cases
-from benchmarks.chat.run import TurnRun, _ToolTrace, run_case
+from benchmarks.chat.run import TurnRun, _case_turn, _ToolTrace, run_case
 from benchmarks.chat.runtime.metrics import METRIC_LOGGER
 from benchmarks.settings import DEFAULT_SETTINGS, load_settings
 from heymoa.application.dto.turn_events import ToolStarted
@@ -132,3 +133,16 @@ def test_회의_안으로_좁힌_전사_검색은_옛_회의록_읽기로_기록
 
 def test_좁히지_않은_전사_검색은_그대로_기록한다() -> None:
     assert _traced({"queries": ["제출"]}, "transcripts.search") == ["transcripts.search"]
+
+
+def test_실험_조건의_노트_상태가_범위_회의마다_실린다() -> None:
+    """같은 질문을 회의 중·검토 가능 상황으로 다시 재는 조건입니다(APP-928). 범위 회의 전부에 붙습니다."""
+    turn = _case_turn(replace(CASE, note_state="meeting"), "질문")
+
+    assert [(each.meeting_status, each.analysis_flow_status) for each in turn.note_states] == [
+        ("IN_PROGRESS", "DIARIZING")
+    ] * len(turn.note_ids)
+
+
+def test_노트_상태_조건이_없으면_상태_없이_돈다() -> None:
+    assert _case_turn(CASE, "질문").note_states == ()

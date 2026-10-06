@@ -8,7 +8,7 @@ from collections.abc import Mapping
 from decimal import Decimal
 from enum import StrEnum
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -85,6 +85,10 @@ class Condition(BaseModel):
     name: str = Field(min_length=1)
     overrides: dict[str, Any] = Field(default_factory=dict)
     """배포 정책에서 덮어쓸 값입니다. 비면 배포 그대로이고 그것이 기준선입니다."""
+
+    note_state: Literal["meeting", "review"] | None = None
+    """채팅 케이스의 범위 회의에 붙일 노트 상태입니다. 같은 질문을 회의 중·검토 가능 상황으로 다시 잽니다(APP-928).
+    비면 상태 없이(옛 server 처럼) 돕니다."""
 
     prompts: dict[str, str] = Field(default_factory=dict)
     """프롬프트 이름 → 정의 파일 옆의 프롬프트 파일 경로입니다. 파일 내용이 그 이름의 프롬프트로
