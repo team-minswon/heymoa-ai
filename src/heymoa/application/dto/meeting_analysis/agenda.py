@@ -10,11 +10,7 @@ from dataclasses import dataclass
 from enum import StrEnum
 
 from heymoa.application.dto.meeting_analysis.input import MeetingInputDto, MeetingProposalDto
-from heymoa.application.dto.meeting_analysis.summary import (
-    RelationKeyDto,
-    SummaryResultDto,
-    SummarySentenceDto,
-)
+from heymoa.application.dto.meeting_analysis.summary import SummaryResultDto, SummarySentenceDto
 
 __all__ = [
     "AgendaDraftDto",
@@ -57,8 +53,6 @@ class AgendaReadingInputDto:
     meeting: MeetingInputDto
     proposals: tuple[MeetingProposalDto, ...]
     """발화 순입니다. 모델이 보는 번호가 이 순서입니다."""
-    relations: tuple[RelationKeyDto, ...]
-    """두 끝이 모두 `proposals` 안에 있는 관계입니다. 관계 해석을 끄면 비웁니다."""
 
 
 @dataclass(frozen=True, slots=True)

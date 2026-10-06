@@ -12,7 +12,6 @@
 from collections.abc import Callable
 
 from benchmarks.meeting.cases import MeetingCase
-from benchmarks.settings import MeetingSettings
 from heymoa.application.dto.meeting_analysis.agenda import AgendaSummaryDto
 from heymoa.application.dto.meeting_analysis.input import MeetingInputDto
 from heymoa.application.dto.meeting_analysis.job import MeetingAnalysisJobDto
@@ -69,14 +68,9 @@ async def analyze_meeting(
     policies: Policies,
     models: ModelRegistry,
     prompts: PromptSource,
-    meeting: MeetingSettings,
     report: AgendaReport = lambda _run_id, _summary: None,
 ) -> tuple[tuple[AnalysisRegion, RegionOutcome], ...]:
-    """요청한 영역을 제품처럼 함께 돌려 영역 순서로 한 번씩 받습니다. 영역 실패는 예외가 아니라 결과로 돌아옵니다.
-
-    Args:
-        regions: 요약을 요청하면 관계도 같이 요청해야 합니다. 제품 접수 규칙과 같습니다.
-    """
+    """요청한 영역을 제품처럼 함께 돌려 영역 순서로 한 번씩 받습니다. 영역 실패는 예외가 아니라 결과로 돌아옵니다."""
     policy = policies.meeting_analysis
     generator = LangChainMeetingGenerator(
         policy,
@@ -86,7 +80,6 @@ async def analyze_meeting(
     )
     agendas = AgendaRoute(
         LangGraphAgendaSummarizer(generator, policy.agenda_summary),
-        meeting.summary_relations,
         report,
     )
     generation = LangGraphMeetingGeneration(

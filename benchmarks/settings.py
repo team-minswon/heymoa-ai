@@ -20,7 +20,6 @@ __all__ = [
     "GradingSettings",
     "JudgeSettings",
     "JudgeSource",
-    "MeetingSettings",
     "ReviewQueueSettings",
     "StorageSettings",
     "load_settings",
@@ -95,15 +94,6 @@ class LiveSettings(BaseModel):
 
     batch_lines: int = Field(gt=0)
     feed_proposals: bool
-
-
-class MeetingSettings(BaseModel):
-    """회의 뒤 분석의 런타임 스위치입니다. 제품은 환경변수로 켜고, 벤치마크는 이 절로 켭니다."""
-
-    model_config = _STRICT
-
-    summary_relations: bool
-    """안건 해석이 같은 run 의 관계를 읽습니다. 제품의 `MEETING_SUMMARY_RELATIONS_ENABLED` 입니다."""
 
 
 class GradingSettings(BaseModel):
@@ -191,7 +181,6 @@ class BenchmarkSettings(BaseModel):
     codex_judge: CodexJudgeSettings
     verification: VerificationSettings
     live: LiveSettings
-    meeting: MeetingSettings
     grading: GradingSettings
     chat: ChatSettings
     annotation: AnnotationSettings

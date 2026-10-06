@@ -182,7 +182,6 @@ def build_meeting_analysis(
     )
     agendas = AgendaRoute(
         LangGraphAgendaSummarizer(generator, policies.meeting_analysis.agenda_summary),
-        runtime.meeting_summary_relations_enabled,
         observer.report_agenda_summary,
     )
     return MeetingExecutionService(

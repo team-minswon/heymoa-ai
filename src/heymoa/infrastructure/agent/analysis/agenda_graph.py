@@ -16,7 +16,7 @@
 
 import asyncio
 import operator
-from collections.abc import Awaitable, Callable, Sequence
+from collections.abc import Awaitable, Callable
 from typing import Annotated, Any, Protocol, TypedDict
 
 from langchain_core.runnables import RunnableConfig
@@ -36,7 +36,7 @@ from heymoa.application.dto.meeting_analysis.agenda import (
     UnitFailure,
 )
 from heymoa.application.dto.meeting_analysis.input import MeetingInputDto, MeetingProposalDto
-from heymoa.application.dto.meeting_analysis.result import AnalysisRegion, MeetingRelationDto
+from heymoa.application.dto.meeting_analysis.result import AnalysisRegion
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.policies.meeting_analysis import AgendaSummaryPolicy
 from heymoa.application.services.meeting_analysis.agenda.agenda_readings import (
@@ -112,7 +112,6 @@ type _Reconciled = tuple[int, Reconciliation | None, UnitFailure | None]
 
 class _State(TypedDict, total=False):
     inputs: MeetingInputDto
-    relations: tuple[MeetingRelationDto, ...]
     run_id: Tsid
     agendas: Agendas
     segmentation: UnitFailure | None
@@ -153,9 +152,7 @@ class LangGraphAgendaSummarizer:
         self._graph = _build_graph(generator, policy)
         self._callbacks = callbacks
 
-    async def summarize_agendas(
-        self, inputs: MeetingInputDto, relations: Sequence[MeetingRelationDto], run_id: Tsid
-    ) -> AgendaSummaryDto:
+    async def summarize_agendas(self, inputs: MeetingInputDto, run_id: Tsid) -> AgendaSummaryDto:
         callbacks = self._callbacks()
         config: RunnableConfig = {
             "callbacks": callbacks,
@@ -165,9 +162,7 @@ class LangGraphAgendaSummarizer:
         }
         with measure("meeting_agenda_summary", str(run_id), callbacks) as metrics:
             try:
-                state = await self._graph.ainvoke(
-                    {"inputs": inputs, "relations": tuple(relations), "run_id": run_id}, config
-                )
+                state = await self._graph.ainvoke({"inputs": inputs, "run_id": run_id}, config)
             except asyncio.CancelledError:
                 metrics.outcome = ABORTED
                 raise
@@ -230,7 +225,7 @@ def _segment_node(
 
             kept, failure = await _attempt(segment, seconds)
         drafts, dropped = kept or (None, 0)
-        agendas = build_agendas(inputs, drafts, policy, state["relations"])
+        agendas = build_agendas(inputs, drafts, policy)
         return {"agendas": agendas, "segmentation": failure, "segmentation_dropped": dropped}
 
     return node
@@ -345,9 +340,7 @@ def _assemble_node(policy: AgendaSummaryPolicy) -> Any:
         readings = _ordered(state)
         reconciled = sorted(state.get("reconciled", []), key=_agenda)
         synthesis = state["synthesis"]
-        result = build_summary(
-            state["inputs"], state["relations"], agendas, readings, synthesis, policy
-        )
+        result = build_summary(state["inputs"], agendas, readings, synthesis, policy)
         summary = AgendaSummaryDto(
             result,
             state["segmentation"],

@@ -57,7 +57,7 @@ async def _outcomes(inputs: MeetingInputDto, output: dict[str, Any]) -> list[Any
                     EmptyProjects(),
                     3,
                 ),
-                agendas=AgendaRoute(EmptyAgendas(), False, lambda _run, _summary: None),
+                agendas=AgendaRoute(EmptyAgendas(), lambda _run, _summary: None),
             )
         ).generate(_job(inputs))
     ]

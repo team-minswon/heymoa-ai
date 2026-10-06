@@ -151,8 +151,6 @@ services:
       # 회의 하나의 응답이면 그 lane 만 BLOCKED_CONTRACT 로 서고, 회의 목록 응답이면
       # 그 tick 이 통째로 멈춰 어느 lane 도 안 바뀝니다.
       LIVE_CONTEXT_ENABLED: "true"
-      # 회의 Summary 를 안건 경로로 만듭니다. 기본은 운영과 같은 켬이고, 현행 경로를 볼 때 끕니다.
-      MEETING_SUMMARY_RELATIONS_ENABLED: "${MEETING_SUMMARY_RELATIONS_ENABLED:-false}"
       # **정책은 환경변수가 아니라 manifest 로 밉니다.** 배치 문턱과 동시 실행 상한이
       # 정책으로 옮겨 가서(APP-518), 이 통로가 없으면 짝이 그 값을 못 바꿉니다.
       POLICY_MANIFEST_PATH: /app/src/heymoa/infrastructure/policies/pair.yml

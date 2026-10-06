@@ -344,7 +344,7 @@ async def test_준비_실패는_보관하고_재요청에_관측됩니다(
                 relations=LangGraphRelationsDrafts(
                     Model(), NoRelations(), UnreachableProjects(), 3
                 ),
-                agendas=AgendaRoute(EmptyAgendas(), False, lambda _run, _summary: None),
+                agendas=AgendaRoute(EmptyAgendas(), lambda _run, _summary: None),
             )
         ),
         notifier,
@@ -481,7 +481,7 @@ async def test_한_판_기한을_넘기면_끝난_영역을_실어_종결_콜백
                 relations=LangGraphRelationsDrafts(
                     NoAssignments(), NoRelations(), EmptyProjects(), 3
                 ),
-                agendas=AgendaRoute(HangingAgendas(), False, lambda _run, _summary: None),
+                agendas=AgendaRoute(HangingAgendas(), lambda _run, _summary: None),
                 run_timeout_seconds=0.2,
             )
         ),

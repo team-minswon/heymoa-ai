@@ -55,7 +55,7 @@ class Workflow(StrEnum):
     MEETING_RELATION = "meeting_relation"
     """회의 뒤 분석의 RELATIONS 영역입니다."""
     MEETING_SUMMARY = "meeting_summary"
-    """회의 뒤 분석의 SUMMARY 영역입니다. 제품처럼 같은 요청의 RELATIONS 위에 섭니다."""
+    """회의 뒤 분석의 SUMMARY 영역입니다. 제품 요청처럼 RELATIONS 와 함께 돌고 서로 기다리지 않습니다."""
     SUMMARY_LOSS = "summary_loss"
     """실시간 누적 명제로 만든 회의 요약을 병합 전 전체 전사 요약과 비교합니다."""
     PROJECT_RELATION = "project_relation"

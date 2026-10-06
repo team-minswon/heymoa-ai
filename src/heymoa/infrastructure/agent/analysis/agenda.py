@@ -207,7 +207,7 @@ def render_segmentation(proposals: Sequence[MeetingProposalDto]) -> str:
 
 
 def render_reading(inputs: AgendaReadingInputDto) -> str:
-    """단위 명제·그 안의 관계·명제가 인용한 발화만 싣습니다."""
+    """단위 명제와 그 명제가 인용한 발화만 싣습니다."""
     meeting = inputs.meeting
     label = {p.reference: f"P{n}" for n, p in enumerate(inputs.proposals, start=1)}
     cited = {c.segment_id for p in inputs.proposals for c in p.citations}
@@ -220,8 +220,6 @@ def render_reading(inputs: AgendaReadingInputDto) -> str:
         f"{sorted(sequence[c.segment_id] for c in p.citations if c.segment_id in sequence)}"
         for p in inputs.proposals
     ]
-    lines.append("[관계]")
-    lines += [f"{label[r.source]} {r.kind.value} {label[r.target]}" for r in inputs.relations]
     lines.append("[근거 발화]")
     lines += [
         f"#{u.sequence} {names.get(u.speaker_id or '') or '?'}: {u.text}"

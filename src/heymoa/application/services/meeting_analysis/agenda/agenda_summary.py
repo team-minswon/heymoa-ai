@@ -9,7 +9,6 @@ from collections.abc import Sequence
 from dataclasses import replace
 
 from heymoa.application.dto.meeting_analysis.input import MeetingInputDto, ProposalReferenceDto
-from heymoa.application.dto.meeting_analysis.result import MeetingRelationDto
 from heymoa.application.dto.meeting_analysis.summary import (
     ClusterSentenceDto,
     ClusterSetDto,
@@ -25,7 +24,6 @@ from heymoa.application.services.meeting_analysis.agenda.agenda_readings import 
 )
 from heymoa.application.services.meeting_analysis.agenda.agendas import Agendas
 from heymoa.application.services.meeting_analysis.agenda.skeleton import build_skeleton
-from heymoa.domain.value_objects.meeting_relation import MeetingRelationKind
 from heymoa.domain.value_objects.proposal import ProposalStatus
 
 __all__ = ["build_summary"]
@@ -33,13 +31,9 @@ __all__ = ["build_summary"]
 _FALLBACK_TOPIC_CHARACTERS = 30
 """모델 제목이 없을 때 안건 첫 명제에서 잘라 쓰는 길이입니다. 경계 프롬프트의 제목 길이(20자 안팎)에 맞춥니다."""
 
-_ANSWERING = frozenset({MeetingRelationKind.ADDRESSES, MeetingRelationKind.EXPLAINS})
-"""도착 명제에 답이 나왔다고 보는 관계입니다. 대응(결정·할 일·답)이 현안·질문에 들어오면 답이 나온 것입니다."""
-
 
 def build_summary(
     inputs: MeetingInputDto,
-    relations: Sequence[MeetingRelationDto],
     agendas: Agendas,
     readings: Sequence[AgendaReading],
     synthesis: LeadSynthesis | None,
@@ -48,13 +42,12 @@ def build_summary(
     """안건마다 해석을 단락 하나로 합치고 도입을 채웁니다. 안건이 없으면 빈 요약입니다.
 
     Args:
-        relations: 같은 run 의 RELATIONS 결과입니다. 관계 해석을 끄면 비웁니다.
         readings: 처리 단위 순서의 해석입니다. 실패한 단위는 대체 결과입니다.
         synthesis: 결정 종합입니다. 실패했거나 부르지 않았으면 None 입니다.
     """
     if not agendas.clustering.clusters:
         return SummaryResultDto(ClusterSetDto(()), None, (), ())
-    kept = _drop_answered_open(inputs, relations, readings)
+    kept = _drop_answered_open(inputs, readings)
     led = _lead_proposals(synthesis, policy)
     paragraphs = tuple(
         _paragraph(inputs, agendas, cluster, kept, led) for cluster in agendas.clustering.clusters
@@ -64,19 +57,16 @@ def build_summary(
 
 
 def _drop_answered_open(
-    inputs: MeetingInputDto,
-    relations: Sequence[MeetingRelationDto],
-    readings: Sequence[AgendaReading],
+    inputs: MeetingInputDto, readings: Sequence[AgendaReading]
 ) -> tuple[AgendaReading, ...]:
     """회의 어디선가 답이 나온 명제만 가리키는 미결 문장을 뺍니다.
 
-    답은 결론 문장의 근거, 원장이 표시한 해결(`resolves`)과 닫힘, 대응·설명 관계의 도착입니다.
+    답은 결론 문장의 근거와 원장이 표시한 해결(`resolves`)·닫힘입니다.
     """
     answered = (
         {ref for r in readings for s in r.conclusions for ref in s.proposals}
         | {p.resolves for p in inputs.current_items if p.resolves is not None}
         | {p.reference for p in inputs.current_items if p.status is not ProposalStatus.OPEN}
-        | {r.target for r in relations if r.kind in _ANSWERING}
     )
     return tuple(
         replace(r, open_items=tuple(s for s in r.open_items if not set(s.proposals) <= answered))

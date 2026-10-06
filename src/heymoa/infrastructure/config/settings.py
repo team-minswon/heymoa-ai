@@ -188,14 +188,6 @@ class RuntimeSettings(EnvSettings):
     heymoa-server 관계 사건 API 입니다. 근거는 `docs/decisions/2026-10-01-relation-ledger-in-ai-db.md`.
     """
 
-    meeting_summary_relations_enabled: bool = Field(
-        default=False, alias="MEETING_SUMMARY_RELATIONS_ENABLED"
-    )
-    """안건 해석이 같은 run 의 RELATIONS 결과 중 안건 안쪽 관계를 읽습니다.
-
-    켜고 끈 요약 품질 차이가 없어 기본은 꺼짐입니다. 켜면 SUMMARY 가 RELATIONS 뒤에 돕니다.
-    """
-
     policy_manifest_path: Path | None = Field(default=None, alias="POLICY_MANIFEST_PATH")
     """정책 manifest 를 다른 파일로 바꿉니다. 비면 이미지에 담긴 것으로 돕니다.
 

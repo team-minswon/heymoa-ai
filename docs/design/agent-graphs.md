@@ -24,23 +24,21 @@
 
 ```mermaid
 flowchart LR
-    S(["START"]) --> L
-    subgraph L["relations_lane (요약이 관계 위에 설 때)"]
-        R["<b>relations</b>"] --> SU["<b>summary</b><br/>관계 실패면 안 부름"]
-    end
-    L --> G["<b>gate</b><br/>관계 실패면 요약도 같은 사유"]
-    G --> E(["END"])
+    S(["START"]) --> R["<b>relations</b>"]
+    S --> SU["<b>summary</b><br/>관계를 안 읽음"]
+    R --> E(["END"])
+    SU --> E
 ```
 
-요약은 안건 경로 하나다. 안건 해석이 관계를 읽지 않으면(`MEETING_SUMMARY_RELATIONS_ENABLED`, 기본 끔) 하위 그래프 없이 relations·
-summary 가 START 에서 함께 나가고, 관계가 실패하면 끝난 요약을 `gate` 가 버린다.
+요약은 안건 경로 하나이고 관계를 읽지 않는다. relations·summary 가 START 에서 함께 나가고 서로를 기다리거나
+닫지 않는다(APP-922).
 
 EVALUATION 은 더 만들지 않는다(APP-922). 옛 요청에 실려 오면 그래프 밖에서 모델 없이 `REGION_RETIRED` 로 닫고,
 옛 보관본의 평가 성공도 같은 실패로 읽는다.
 
 노드는 `MeetingGenerationService` 의 영역 단계만 부른다. 한 판 기한·호출 실패는 그 단계 안에서 사유 코드로 바뀌어
 노드 밖으로 예외가 나가지 않는다. 영역이 끝나면 노드가 stream writer 로 결과를 흘리고
-(`stream_mode="custom"`, `subgraphs=True`), `LangGraphMeetingGeneration` 이 앞 영역이 다 나올 때까지 붙잡았다가
+(`stream_mode="custom"`), `LangGraphMeetingGeneration` 이 앞 영역이 다 나올 때까지 붙잡았다가
 요청 영역 순서(RELATIONS → EVALUATION → SUMMARY)로 내보낸다. 호출자가 보관하는 동안에도 도는 영역은 계속 돈다.
 
 사용자가 읽는 글에 명제 label·전사 번호를 적지 말라는 문장을 관계 다듬기 지시에 둔다.

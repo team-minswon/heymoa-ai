@@ -16,7 +16,6 @@ from heymoa.application.dto.meeting_analysis.refinement import (
     RefinedRelationsDto,
     RefinementReportDto,
 )
-from heymoa.application.dto.meeting_analysis.result import MeetingRelationDto
 from heymoa.application.dto.meeting_analysis.summary import ClusterSetDto, SummaryResultDto
 from heymoa.application.dto.notes import (
     NoteProposalsDto,
@@ -279,9 +278,7 @@ class NoRelations:
 class EmptyAgendas:
     """안건이 없는 빈 요약을 냅니다. 요약 자리를 채우기만 하는 검사에 씁니다."""
 
-    async def summarize_agendas(
-        self, inputs: MeetingInputDto, relations: Sequence[MeetingRelationDto], run_id: Tsid
-    ) -> AgendaSummaryDto:
+    async def summarize_agendas(self, inputs: MeetingInputDto, run_id: Tsid) -> AgendaSummaryDto:
         return AgendaSummaryDto(
             SummaryResultDto(ClusterSetDto(()), None, (), ()), None, (), None, 0
         )

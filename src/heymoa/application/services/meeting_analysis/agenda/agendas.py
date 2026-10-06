@@ -5,7 +5,6 @@
 관계와 안건 소속(BELONGS_TO)은 경계에 쓰지 않습니다. 같은 입력이면 같은 출력입니다.
 """
 
-from collections.abc import Sequence
 from dataclasses import dataclass
 
 from heymoa.application.dto.meeting_analysis.agenda import AgendaDraftDto
@@ -14,13 +13,11 @@ from heymoa.application.dto.meeting_analysis.input import (
     MeetingProposalDto,
     ProposalReferenceDto,
 )
-from heymoa.application.dto.meeting_analysis.result import MeetingRelationDto
 from heymoa.application.dto.meeting_analysis.summary import (
     ClusterMemberDto,
     ClusterSetDto,
     ClusterSignalsDto,
     MeetingClusterDto,
-    RelationKeyDto,
 )
 from heymoa.application.policies.meeting_analysis import AgendaSummaryPolicy
 from heymoa.application.services.meeting_analysis.agenda.clusters import ClusterItems
@@ -74,14 +71,11 @@ def build_agendas(
     inputs: MeetingInputDto,
     drafts: tuple[AgendaDraftDto, ...] | None,
     policy: AgendaSummaryPolicy,
-    relations: Sequence[MeetingRelationDto],
 ) -> Agendas:
     """경계로 안건을 만들고 안건마다 처리 단위로 나눕니다.
 
     Args:
         drafts: 모델이 준 경계입니다. None 이면 모델 경계가 실패한 것이라 상한마다 개수로 자릅니다.
-        relations: 안건에 실을 관계입니다. 두 끝이 한 안건 안에 있는 것만 실립니다.
-            관계 해석을 끄면 비웁니다.
 
     Raises:
         ValueError: 경계가 비었거나 명제 범위 밖을 가리킬 때.
@@ -97,7 +91,7 @@ def build_agendas(
     units: list[AgendaUnit] = []
     for ordinal, (start, end) in enumerate(zip(bounds, bounds[1:], strict=False), start=1):
         proposals = ordered[start:end]
-        clusters.append(_cluster(items, ordinal, proposals, relations))
+        clusters.append(_cluster(items, ordinal, proposals))
         refs = tuple(p.reference for p in proposals)
         units.extend(AgendaUnit(ordinal, piece) for piece in _split_evenly(refs, cap))
     return Agendas(ClusterSetDto(tuple(clusters)), tuple(t for _, t in segments), tuple(units))
@@ -144,10 +138,7 @@ def _split_evenly(
 
 
 def _cluster(
-    items: ClusterItems,
-    ordinal: int,
-    proposals: tuple[MeetingProposalDto, ...],
-    relations: Sequence[MeetingRelationDto],
+    items: ClusterItems, ordinal: int, proposals: tuple[MeetingProposalDto, ...]
 ) -> MeetingClusterDto:
     """안건 하나입니다. 경계로 들어온 구성원이라 불확실 표시가 없습니다."""
     agenda = _agenda_root(proposals)
@@ -156,16 +147,11 @@ def _cluster(
         key=lambda n: (member_rank(items.kind(n)), items.first_sequence(n), n.id),
     )
     members = tuple(ClusterMemberDto(n, items.kind(n), False) for n in nodes)
-    position = {n: i for i, n in enumerate((agenda, *nodes))}
-    kept = sorted(
-        (r for r in relations if r.source in position and r.target in position),
-        key=lambda r: (position[r.source], position[r.target], r.kind.value),
-    )
     return MeetingClusterDto(
         ordinal,
         agenda,
         members,
-        tuple(dict.fromkeys(RelationKeyDto(r.source, r.target, r.kind) for r in kept)),
+        (),
         (),
         ClusterSignalsDto(
             len(members),

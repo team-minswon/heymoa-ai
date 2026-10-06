@@ -34,12 +34,6 @@ class CreateMeetingAnalysisRequest(Wire):
     def _require_request(self) -> "CreateMeetingAnalysisRequest":
         if len(set(self.requested_regions)) != len(self.requested_regions):
             raise ValueError("요청 영역이 중복되었습니다")
-        if (
-            AnalysisRegion.SUMMARY in self.requested_regions
-            and AnalysisRegion.RELATIONS not in self.requested_regions
-        ):
-            # 요약은 같은 실행의 관계 결과 위에 섭니다.
-            raise ValueError("요약 영역은 같은 요청에 관계 영역이 있어야 합니다")
         parts = urlsplit(str(self.callback_url))
         if (
             parts.path != f"/internal/v1/callbacks/meeting-analyses/{self.request_id}"

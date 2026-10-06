@@ -1,4 +1,4 @@
-from collections.abc import AsyncGenerator, Sequence
+from collections.abc import AsyncGenerator
 from typing import Protocol
 
 from heymoa.application.dto.meeting_analysis.agenda import AgendaSummaryDto
@@ -21,7 +21,6 @@ from heymoa.application.dto.meeting_analysis.relations_drafts import RelationsDr
 from heymoa.application.dto.meeting_analysis.report import TargetCollectionReportDto
 from heymoa.application.dto.meeting_analysis.result import (
     AnalysisRegion,
-    MeetingRelationDto,
     RegionFailureDto,
     RegionResult,
     RegionSuccessDto,
@@ -109,16 +108,11 @@ class RelationsDraftsGenerator(Protocol):
 
 
 class AgendaSummarizer(Protocol):
-    async def summarize_agendas(
-        self, inputs: MeetingInputDto, relations: Sequence[MeetingRelationDto], run_id: Tsid
-    ) -> AgendaSummaryDto:
+    async def summarize_agendas(self, inputs: MeetingInputDto, run_id: Tsid) -> AgendaSummaryDto:
         """회의를 안건 경계로 나눠 해석하고 결정을 종합한 요약을 만듭니다.
 
         호출 단위 하나의 실패·시간 초과는 그 단위의 대체 결과로 채우고 사유를 결과에 남깁니다. 조립이
         불변식에 걸린 것과 취소는 전파합니다.
-
-        Args:
-            relations: 같은 run 의 RELATIONS 결과입니다. 관계 해석을 끄면 비웁니다.
         """
         ...
 

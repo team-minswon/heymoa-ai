@@ -121,14 +121,10 @@ def test_실제_화자_처리_목록의_null과_빈_대상을_구분합니다(pa
     assert (None if actual is None else [str(item) for item in actual]) == targets
 
 
-def test_요약만_요청하면_거절하고_관계와_함께면_영역_셋을_접수합니다(payload: Any) -> None:
-    with pytest.raises(ValidationError, match="관계 영역"):
-        CreateMeetingAnalysisRequest.model_validate({**payload, "requestedRegions": ["SUMMARY"]})
-    wire = CreateMeetingAnalysisRequest.model_validate(
-        {**payload, "requestedRegions": ["RELATIONS", "EVALUATION", "SUMMARY"]}
-    )
+def test_요약만_요청해도_접수합니다(payload: Any) -> None:
+    wire = CreateMeetingAnalysisRequest.model_validate({**payload, "requestedRegions": ["SUMMARY"]})
     assert wire.to_request(CallbackTarget(str(wire.callback_url), None)).requested == frozenset(
-        AnalysisRegion
+        {AnalysisRegion.SUMMARY}
     )
 
 

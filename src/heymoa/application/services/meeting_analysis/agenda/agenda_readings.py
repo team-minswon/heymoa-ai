@@ -86,12 +86,9 @@ def validate_agenda_starts(
 def build_reading_input(
     inputs: MeetingInputDto, agendas: Agendas, unit: AgendaUnit
 ) -> AgendaReadingInputDto:
-    """처리 단위 하나의 해석 입력입니다. 관계는 두 끝이 그 단위 안에 있는 것만 싣습니다."""
+    """처리 단위 하나의 해석 입력입니다."""
     proposals = _proposals(inputs)
-    inside = set(unit.proposals)
-    cluster = agendas.clustering.clusters[unit.agenda - 1]
-    relations = tuple(r for r in cluster.relations if r.source in inside and r.target in inside)
-    return AgendaReadingInputDto(inputs, tuple(proposals[r] for r in unit.proposals), relations)
+    return AgendaReadingInputDto(inputs, tuple(proposals[r] for r in unit.proposals))
 
 
 def to_reading(draft: AgendaReadingDraftDto, unit: AgendaUnit) -> AgendaReading:

@@ -95,7 +95,7 @@ async def setup(database: TransactionRunner, factory: Any, payload: Any) -> Any:
                         EmptyProjects(),
                         3,
                     ),
-                    agendas=AgendaRoute(EmptyAgendas(), False, lambda _run, _summary: None),
+                    agendas=AgendaRoute(EmptyAgendas(), lambda _run, _summary: None),
                 )
             ),
             HttpMeetingResultNotifier(remote),

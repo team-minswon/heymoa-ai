@@ -52,7 +52,6 @@ class SummaryLossAdapter:
                         policies=run.policies,
                         models=run.models,
                         prompts=prompts,
-                        meeting=run.settings.meeting,
                         report=lambda _run_id, summary: agendas.append(summary),  # noqa: B023 — 같은 회의 안에서만 불립니다.
                     )
                 except Exception as error:  # noqa: BLE001 — 한 회의의 실패를 다음 회의와 격리합니다.

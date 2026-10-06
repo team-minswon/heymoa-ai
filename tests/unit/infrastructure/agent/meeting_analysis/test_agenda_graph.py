@@ -203,7 +203,7 @@ class Agendas:
 async def summarize(
     inputs: MeetingInputDto, generator: Agendas, policy: AgendaSummaryPolicy = POLICY
 ) -> AgendaSummaryDto:
-    return await LangGraphAgendaSummarizer(generator, policy).summarize_agendas(inputs, (), Tsid(9))
+    return await LangGraphAgendaSummarizer(generator, policy).summarize_agendas(inputs, Tsid(9))
 
 
 TWO_AGENDAS = (AgendaDraftDto(1, "일정"), AgendaDraftDto(4, "예산"))
@@ -692,7 +692,7 @@ async def test_그래프_실행은_실행마다_받은_콜백으로_한_trace_�
     runs = Runs()
     summarizer = LangGraphAgendaSummarizer(Agendas(), POLICY, lambda: [runs])
 
-    await summarizer.summarize_agendas(decisions(6), (), Tsid(9))
+    await summarizer.summarize_agendas(decisions(6), Tsid(9))
 
     assert runs.started[0] == ("summarize-meeting-agendas", True)
 
@@ -816,7 +816,7 @@ async def test_해석과_종합을_동시에_돌려도_조립은_대조_뒤에_�
     )
     summarizer = LangGraphAgendaSummarizer(generator, POLICY, lambda: [runs])
 
-    await summarizer.summarize_agendas(decisions(14), (), Tsid(9))
+    await summarizer.summarize_agendas(decisions(14), Tsid(9))
 
     assert [name for name, _ in runs.started if name in {"reconcile", "assemble"}] == [
         "reconcile",

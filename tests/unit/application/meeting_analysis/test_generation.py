@@ -1,7 +1,7 @@
 import asyncio
 import logging
 import re
-from collections.abc import AsyncIterator, Callable, Sequence
+from collections.abc import AsyncIterator, Callable
 from dataclasses import replace
 
 import pytest
@@ -167,22 +167,17 @@ def _generation(
     )
 
 
-async def test_관계가_실패하면_요약은_같은_사유로_실패하고_모델을_부르지_않습니다(
-    job: MeetingAnalysisJobDto,
-) -> None:
+async def test_관계가_실패해도_요약은_성공으로_남습니다(job: MeetingAnalysisJobDto) -> None:
     generator = Generator(AnalysisRegion.RELATIONS, TimeoutError())
     results = dict([item async for item in _generation(generator).generate(job)])
-    assert (results[AnalysisRegion.SUMMARY], generator.calls.count(AnalysisRegion.SUMMARY)) == (
-        results[AnalysisRegion.RELATIONS],
-        0,
-    )
+    assert isinstance(results[AnalysisRegion.SUMMARY], RegionSuccessDto)
 
 
-async def test_관계_없이_요약만_요청하면_오류입니다(job: MeetingAnalysisJobDto) -> None:
+async def test_요약만_요청하면_관계_없이_요약만_만듭니다(job: MeetingAnalysisJobDto) -> None:
+    generator = Generator()
     only_summary = replace(job, requested=frozenset({AnalysisRegion.SUMMARY}))
-    generation = _generation(Generator())
-    with pytest.raises(ValueError, match="관계 결과"):
-        _ = [item async for item in generation.generate(only_summary)]
+    results = [item async for item in _generation(generator).generate(only_summary)]
+    assert (generator.calls, [region for region, _ in results]) == ([], [AnalysisRegion.SUMMARY])
 
 
 @pytest.mark.parametrize("change", ["speaker_source", "incomplete"])
@@ -606,7 +601,7 @@ async def test_영역_시간_초과는_조용히_지나가지_않습니다(
     assert "error_type=GENERATION_TIMEOUT" in caplog.text
 
 
-async def test_한_판_기한을_넘기면_도는_영역을_취소하고_시간_초과로_닫습니다(
+async def test_한_판_기한을_넘기면_도는_영역을_시간_초과로_닫고_끝난_영역은_남깁니다(
     job: MeetingAnalysisJobDto,
 ) -> None:
     class HangingRelations(Generator):
@@ -626,10 +621,11 @@ async def test_한_판_기한을_넘기면_도는_영역을_취소하고_시간_
     async with asyncio.timeout(2):
         results = dict([item async for item in generation.generate(job)])
 
-    assert (results[AnalysisRegion.RELATIONS], generator.cancelled) == (
-        RegionFailureDto("GENERATION_TIMEOUT", "회의 분석 전체 제한 시간을 넘었습니다."),
-        True,
-    )
+    assert {
+        region: result.code if isinstance(result, RegionFailureDto) else "OK"
+        for region, result in results.items()
+    } == {AnalysisRegion.RELATIONS: "GENERATION_TIMEOUT", AnalysisRegion.SUMMARY: "OK"}
+    assert generator.cancelled
 
 
 async def test_준비_조회도_한_판_기한_안에서_끊고_모델을_부르지_않습니다(
@@ -658,29 +654,22 @@ AGENDA_SUMMARY = AgendaSummaryDto(
 
 
 class AgendaSummaries:
-    """`AgendaSummarizer` 의 가짜입니다. 받은 관계를 남기고 빈 요약을 돌려줍니다."""
+    """`AgendaSummarizer` 의 가짜입니다. 빈 요약을 돌려줍니다."""
 
     def __init__(self) -> None:
         self.started = asyncio.Event()
         """안건 요약이 시작되면 섭니다."""
-        self.relations: list[tuple[MeetingRelationDto, ...]] = []
 
-    async def summarize_agendas(
-        self, inputs: MeetingInputDto, relations: Sequence[MeetingRelationDto], run_id: Tsid
-    ) -> AgendaSummaryDto:
+    async def summarize_agendas(self, inputs: MeetingInputDto, run_id: Tsid) -> AgendaSummaryDto:
         self.started.set()
-        self.relations.append(tuple(relations))
         return AGENDA_SUMMARY
 
 
 def _route(
-    agendas: AgendaSummaries,
-    *,
-    with_relations: bool = False,
-    reported: list[tuple[Tsid, AgendaSummaryDto]] | None = None,
+    agendas: AgendaSummaries, *, reported: list[tuple[Tsid, AgendaSummaryDto]] | None = None
 ) -> AgendaRoute:
     sink = [] if reported is None else reported
-    return AgendaRoute(agendas, with_relations, lambda run_id, s: sink.append((run_id, s)))
+    return AgendaRoute(agendas, lambda run_id, s: sink.append((run_id, s)))
 
 
 class RelationsAfterAgendas(Generator):
@@ -712,7 +701,7 @@ async def test_안건_경로를_켜면_요약을_안건_경로로_만들고_기�
     ) == (0, AGENDA_SUMMARY.result)
 
 
-async def test_관계_해석을_끈_안건_경로는_요약을_관계와_동시에_시작합니다(
+async def test_요약은_관계와_동시에_시작합니다(
     job: MeetingAnalysisJobDto,
 ) -> None:
     agendas = AgendaSummaries()
@@ -731,32 +720,6 @@ async def test_요약을_관계와_동시에_시작해도_결과는_영역_순�
     regions = [region async for region, _ in generation.generate(job)]
 
     assert regions == [AnalysisRegion.RELATIONS, AnalysisRegion.SUMMARY]
-
-
-async def test_요약을_관계와_동시에_시작해도_관계가_실패하면_요약은_같은_사유입니다(
-    job: MeetingAnalysisJobDto,
-) -> None:
-    generation = _generation(Generator(AnalysisRegion.RELATIONS), agendas=_route(AgendaSummaries()))
-
-    results = dict([item async for item in generation.generate(job)])
-
-    assert results[AnalysisRegion.SUMMARY] == results[AnalysisRegion.RELATIONS]
-
-
-@pytest.mark.parametrize(("with_relations", "expected"), [(True, 1), (False, 0)])
-async def test_관계_해석을_켜야_안건_해석이_관계를_읽습니다(
-    job: MeetingAnalysisJobDto, with_relations: bool, expected: int
-) -> None:
-    agendas = AgendaSummaries()
-    generation = _generation(
-        LocalRelationGenerator(),
-        agendas=_route(agendas, with_relations=with_relations),
-        drafts=one_draft(job.inputs),
-    )
-
-    _ = [item async for item in generation.generate(job)]
-
-    assert sum(len(r) for r in agendas.relations) == expected
 
 
 async def test_안건_요약의_단계별_결과를_관측에_넘깁니다(job: MeetingAnalysisJobDto) -> None:
