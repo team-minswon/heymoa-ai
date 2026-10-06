@@ -19,7 +19,7 @@ from heymoa.domain.value_objects.proposal import ProposalKind
 
 __all__ = ["AgendaSegment", "AgendaUnit", "Agendas", "build_agendas", "order_proposals"]
 
-_Segment = tuple[int, str | None]
+_Boundary = tuple[int, str | None]
 """안건이 시작하는 0 기반 자리와 제목입니다."""
 
 
@@ -91,7 +91,7 @@ def build_agendas(
     return Agendas(tuple(built), tuple(units))
 
 
-def _model_segments(drafts: tuple[AgendaDraftDto, ...], count: int) -> list[_Segment]:
+def _model_segments(drafts: tuple[AgendaDraftDto, ...], count: int) -> list[_Boundary]:
     """경계를 자리 순으로 정렬합니다. 같은 자리는 처음 것을 쓰고, 첫 안건은 첫 명제부터 덮습니다."""
     if not drafts or any(not 1 <= d.start <= count for d in drafts):
         raise ValueError("안건 경계가 비었거나 명제 범위 밖을 가리킵니다")
@@ -103,11 +103,11 @@ def _model_segments(drafts: tuple[AgendaDraftDto, ...], count: int) -> list[_Seg
     return segments
 
 
-def _count_segments(count: int, cap: int) -> list[_Segment]:
+def _count_segments(count: int, cap: int) -> list[_Boundary]:
     return [(start, None) for start in range(0, count, cap)]
 
 
-def _merge_short(segments: list[_Segment], count: int, minimum: int) -> list[_Segment]:
+def _merge_short(segments: list[_Boundary], count: int, minimum: int) -> list[_Boundary]:
     """명제가 `minimum` 개보다 적은 안건을 앞 안건에 붙입니다. 첫 안건이 짧으면 다음 안건을 붙입니다."""
     merged = list(segments)
     index = 0

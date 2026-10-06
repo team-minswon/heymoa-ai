@@ -27,6 +27,7 @@ from benchmarks.grading.rule_checks import RuleCheck, Verdict
 from benchmarks.grading.subjects import PROPOSAL_KIND_LABELS
 from benchmarks.meeting.cases import MeetingCase
 from benchmarks.meeting.checks import MeetingRule, check_outputs
+from benchmarks.meeting.outputs import section_sentences
 from benchmarks.meeting.vocabulary import read_kind
 from heymoa.application.dto.meeting_analysis.input import MeetingInputDto, MeetingProposalDto
 from heymoa.application.dto.meeting_analysis.result import AnalysisRegion
@@ -214,8 +215,7 @@ def _summary_parts(result: _Json | None) -> list[tuple[str, list[tuple[str, tupl
     if decisions := result.get("decisions"):
         parts.append(("decisions", [_sentence_part(item) for item in decisions]))
     for section in result.get("sections", ()):
-        sentences = [*section["description"], *section["conclusions"], *section["open_items"]]
-        if sentences:
+        if sentences := section_sentences(section):
             parts.append((f"section-{section['ordinal']}", [_sentence_part(s) for s in sentences]))
     return parts
 

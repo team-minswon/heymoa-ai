@@ -14,7 +14,7 @@ from benchmarks.experiment.recording import Row
 from benchmarks.grading.models.judge import Subject
 from benchmarks.grading.subjects import PROPOSAL_KIND_LABELS, citation_numbers, utterance_line
 from benchmarks.meeting.cases import MeetingCase
-from benchmarks.meeting.outputs import region_result
+from benchmarks.meeting.outputs import region_result, section_sentences
 from heymoa.application.dto.meeting_analysis.input import MeetingProposalDto
 from heymoa.application.dto.meeting_analysis.result import AnalysisRegion
 
@@ -94,13 +94,9 @@ def summary_subjects(row: Row, case: MeetingCase) -> tuple[Subject, ...]:
                 f"참조 명제: {numbering.proposals(sentence['proposals'])}",
             )
             for section in result["sections"]
-            for index, sentence in enumerate(_section_sentences(section), 1)
+            for index, sentence in enumerate(section_sentences(section), 1)
         ),
     )
-
-
-def _section_sentences(section: dict[str, Any]) -> list[dict[str, Any]]:
-    return [*section["description"], *section["conclusions"], *section["open_items"]]
 
 
 @dataclass(frozen=True, slots=True)

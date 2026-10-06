@@ -19,6 +19,7 @@ __all__ = [
     "RegionOutputs",
     "region_result",
     "replace_region_result",
+    "section_sentences",
 ]
 
 
@@ -140,12 +141,16 @@ def _to_relation(value: dict[str, Any]) -> ProducedRelation:
     )
 
 
+def section_sentences(section: dict[str, Any]) -> list[dict[str, Any]]:
+    """요약 안건 하나의 문장을 설명·결론·남은 것 순으로 늘어놓습니다. 문장 위치 번호가 이 순서입니다."""
+    return [*section["description"], *section["conclusions"], *section["open_items"]]
+
+
 def _to_section(value: dict[str, Any]) -> _ProducedSection:
-    sentences = (*value["description"], *value["conclusions"], *value["open_items"])
     return _ProducedSection(
         int(value["ordinal"]),
         frozenset(str(member["id"]) for member in value["members"]),
-        tuple(_to_references(sentence) for sentence in sentences),
+        tuple(_to_references(sentence) for sentence in section_sentences(value)),
     )
 
 
