@@ -52,6 +52,8 @@ def summarize(
     for name, goal in (
         ("strong_wrong_rate", f"< {_TARGET_WRONG:.0%}"),
         ("conflict_wrong_rate", f"< {_TARGET_WRONG:.0%}"),
+        ("decision_conflict_wrong_rate", f"< {_TARGET_WRONG:.0%}"),
+        ("task_fate_wrong_rate", f"< {_TARGET_WRONG:.0%}"),
         ("inject_recall", "≥ 90%"),
         ("inject_recall_any_fate", ""),
         ("inject_false_positive", "0"),
@@ -91,6 +93,22 @@ def _metrics(rows: Sequence[Mapping[str, Any]], calls: list[int]) -> dict[str, A
         "kept": len(kept),
         "strong_kept": len(strong),
         "strong_wrong_rate": _rate(sum(r["grade"] == "틀림" for r in strong), len(strong)),
+        "decision_conflict_wrong_rate": _rate(
+            sum(
+                r["grade"] == "틀림"
+                for r in strong
+                if r["fate"] in _CONFLICT and r["past_kind"] == "DECISION"
+            ),
+            sum(r["fate"] in _CONFLICT and r["past_kind"] == "DECISION" for r in strong),
+        ),
+        "task_fate_wrong_rate": _rate(
+            sum(
+                r["grade"] == "틀림"
+                for r in strong
+                if r["fate"] in {"취소", "완료"} and r["past_kind"] == "ACTION_ITEM"
+            ),
+            sum(r["fate"] in {"취소", "완료"} and r["past_kind"] == "ACTION_ITEM" for r in strong),
+        ),
         "conflict_wrong_rate": _rate(
             sum(r["grade"] == "틀림" for r in strong if r["fate"] in _CONFLICT),
             sum(r["fate"] in _CONFLICT for r in strong),

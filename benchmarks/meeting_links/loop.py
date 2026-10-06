@@ -31,6 +31,7 @@ _MODULES = {
     "build_series": "benchmarks.meeting_links.build_series",
     "parlamint_translate": "scripts.migration.parlamint_translate",
     "migrate": "scripts.migrate_datasets",
+    "summary": "benchmarks.meeting_links.summary_lane",
 }
 _STRONG = {"대체", "취소", "완료", "해결", "승계"}
 _USEFUL = {"꼭 봐야 함", "쓸모 있는 맥락"}
@@ -132,9 +133,9 @@ def _status(_: argparse.Namespace) -> int:
     for job in _read(_QUEUE, []):
         print(f"  대기: {' '.join(job)}")
     print(
-        "\n| 회차 | 원천 | 강한 관계 오류율 | 충돌 오류율 | 잡음 | 쓸모 있는 연결 | 주입 재현율 | 무관 오검출 | 안건 오류율 | 최대 호출 |"
+        "\n| 회차 | 원천 | 강한 관계 오류율 | 결정 충돌 | 할 일 운명 | 잡음 | 쓸모 있는 연결 | 주입 재현율 | 무관 오검출 | 안건 오류율 | 최대 호출 |"
     )
-    print("|---|---|---|---|---|---|---|---|---|---|")
+    print("|---|---|---|---|---|---|---|---|---|---|---|")
     for run in sorted(_RUNS.glob("*/summary.json")):
         summary = json.loads(run.read_text())
         for role in ("student", "teacher"):
@@ -142,11 +143,29 @@ def _status(_: argparse.Namespace) -> int:
                 summary.get(role, {}).get("by_source", {"전체": summary.get(role, {})}).items()
             ):
                 print(
-                    f"| {run.parent.name}:{role[0]} | {source} | {m.get('strong_wrong_rate')} | {m.get('conflict_wrong_rate')} | "
+                    f"| {run.parent.name}:{role[0]} | {source} | {m.get('strong_wrong_rate')} | {m.get('decision_conflict_wrong_rate')} | {m.get('task_fate_wrong_rate')} | "
                     f"{m.get('noise_rate')} | {m.get('useful_kept')} | {m.get('inject_recall')} | "
                     f"{m.get('inject_false_positive')} | {m.get('agenda_wrong_rate')} | {m.get('max_calls')} |"
                 )
+    _summary_status()
     return 0
+
+
+def _summary_status() -> None:
+    """요약 초록 회차입니다. 목표: 흐름 누락 < 5% · what ≥ 95% · 재진술 < 5% · 장황한 나열 < 5%."""
+    runs = sorted((EXPERIMENT_HOME / "summary-runs").glob("*/summary.json"))
+    if not runs:
+        return
+    print("\n| 요약 회차 | 원천 | 흐름 누락률 | what | 재진술 | 장황한 나열 | 막연한 제목 |")
+    print("|---|---|---|---|---|---|---|")
+    for run in runs:
+        summary = json.loads(run.read_text())
+        for role in ("student", "teacher"):
+            for source, m in summary.get(role, {}).get("by_source", {}).items():
+                print(
+                    f"| {run.parent.name}:{role[0]} | {source} | {m['flow_miss_rate']} | {m['what_rate']} | "
+                    f"{m['restating_rate']} | {m['verbose_listing_rate']} | {m['vague_title_rate']} |"
+                )
 
 
 def _compare(args: argparse.Namespace) -> int:
