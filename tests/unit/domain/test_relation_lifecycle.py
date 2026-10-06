@@ -6,8 +6,10 @@ from heymoa.domain.value_objects.relation_lifecycle import (
     RelationEventType,
     RelationEventVo,
     RelationHistoryError,
+    RelationOriginVo,
     RelationStatus,
     fold_relation_events,
+    split_foldable_events,
 )
 
 _EDGE = RelationEdgeVo("action", "decision", "IMPLEMENTS")
@@ -112,3 +114,21 @@ def test_사람은_철회된_관계를_다시_승인할_수_있습니다() -> No
         _fold(RelationEventType.ASSERTED, RelationEventType.WITHDRAWN, RelationEventType.APPROVED)
         is RelationStatus.APPROVED
     )
+
+
+def test_옮겨_온_관계의_원래_판은_1_이상입니다() -> None:
+    with pytest.raises(ValueError, match="판"):
+        RelationOriginVo(RelationEdgeVo("a", "b", "SUPPORTS"), 0, 1)
+
+
+def test_접을_수_없는_사건은_빼고_나머지로_접습니다() -> None:
+    """서버 원장의 이력이 규칙을 어겨도 읽기가 영영 막히지 않게 합니다."""
+    asserted = RelationEventVo(RelationEventType.ASSERTED, _EDGE, Actor.AI, 1, 1)
+    again = RelationEventVo(RelationEventType.ASSERTED, _EDGE, Actor.AI, 1, 1, "다시")
+    kept, dropped = split_foldable_events([asserted, again])
+    assert (kept, dropped) == ((asserted,), (again,))
+
+
+def test_제안_전에_온_사건은_뺍니다() -> None:
+    flagged = RelationEventVo(RelationEventType.FLAGGED, _EDGE, Actor.AI, 1, 1)
+    assert split_foldable_events([flagged]) == ((), (flagged,))

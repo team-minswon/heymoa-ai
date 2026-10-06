@@ -17,6 +17,7 @@ from heymoa.application.interfaces.relations import (
     RelationJudge,
     RelationJudgeError,
     RelationLedgerError,
+    RelationLedgerRejectedError,
 )
 from heymoa.application.services.relations.live_relation_service import (
     LiveRelationService,
@@ -86,8 +87,38 @@ def _relations(
         load_policies().live.retrieval,
     )
     flow = LangGraphRelationFlow(stage, judge_seconds=5, ledger_seconds=5, max_concurrency=2)
+    return _service_for(flow, repository, runs)
+
+
+class _Seconds:
+    """`monotonic` 대역입니다. 테스트가 시간을 옮깁니다."""
+
+    def __init__(self) -> None:
+        self.now = 0.0
+
+    def __call__(self) -> float:
+        return self.now
+
+
+def _service_for(
+    flow: RelationFlow,
+    repository: FakeLiveProgresses,
+    runs: LiveRuns | None = None,
+    clock: _Seconds | None = None,
+) -> LiveRelationService:
+    """물러나기는 5 초에서 두 배씩 300 초까지, 재시도 창은 한 시간, 예상 밖 오류는 세 번입니다."""
     return LiveRelationService(
-        flow, runs, repository, repository, notes_per_tick=8, lease_seconds=60, retry_limit=3
+        flow,
+        runs or _ScriptedRuns(),
+        repository,
+        repository,
+        notes_per_tick=8,
+        lease_seconds=60,
+        backoff_seconds=5,
+        backoff_max_seconds=300,
+        retry_window_seconds=3600,
+        failure_limit=3,
+        monotonic=clock or _Seconds(),
     )
 
 
@@ -129,8 +160,8 @@ async def test_같은_회의의_흐름이_돌고_있으면_겹쳐_돌리지_않�
     assert (judge.asked, (await relations.tick()).coalesced) == (1, 1)
 
 
-async def test_끝난_회의의_신호로는_판정하지_않습니다() -> None:
-    """끝난 회의의 관계는 회의 뒤 분석의 RELATIONS 가 맡습니다."""
+async def test_끝난_회의의_신호도_판정합니다() -> None:
+    """회의 끝의 남은 도착분도 실시간 관계 흐름이 끝까지 판정합니다(APP-922)."""
     judge = _GatedJudge()
     judge.release.set()
     relations = _relations(FakeLiveProgresses(), judge, _ScriptedRuns())
@@ -138,12 +169,25 @@ async def test_끝난_회의의_신호로는_판정하지_않습니다() -> None
 
     await relations.start_relations(ended, ())
 
-    assert (judge.asked, (await relations.tick()).skipped) == (0, {RelationSkip.ENDED: 1})
+    assert judge.asked == 1
+
+
+async def test_폴링이_끝난_회의의_남은_도착을_판정합니다() -> None:
+    repository = FakeLiveProgresses({NOTE: LiveProgressDto(NOTE, 1, 1)})
+    repository.indexed_open[NOTE] = {Tsid(1).to_string(), Tsid(2).to_string()}
+    ended = replace(_with_arrivals(), meeting_ended=True, boundary_sequence=1)
+
+    await _relations(repository, _BrokenJudge(), _ScriptedRuns(snapshots=[ended])).tick()
+
+    assert repository.relation_judged[NOTE] == {Tsid(1).to_string(), Tsid(2).to_string()}
 
 
 async def test_도는_동안_온_닫힘은_다음_실행에서_끝점_반응을_냅니다() -> None:
     decision, action = _with_arrivals().proposals
-    # 출발을 결정에 두어 이력이 가로막지 않게 합니다. 실행 항목의 도착이 판정을 붙잡습니다.
+    # 결정과 실행 항목은 이미 이어져 서로를 묻지 않습니다. 새 실행 항목의 도착이 판정을 붙잡습니다.
+    snapshot = replace(
+        _with_arrivals(), proposals=(decision, action, _proposal(3, ProposalKind.ACTION_ITEM))
+    )
     edge = RelationEdgeVo(decision.id.to_string(), action.id.to_string(), "IMPLEMENTS")
     ledger = FakeRelationLedger(
         [RelationEventVo(RelationEventType.ASSERTED, edge, Actor.AI, 1, 1, "u0")]
@@ -153,9 +197,9 @@ async def test_도는_동안_온_닫힘은_다음_실행에서_끝점_반응을_
     retract = ChangeDto(1, Operation.RETRACT, decision, None, None, ())
 
     async with relations.open_slots():
-        await relations.start_relations(_with_arrivals(), ())
+        await relations.start_relations(snapshot, ())
         await _until(lambda: judge.asked == 1)
-        await relations.start_relations(_with_arrivals(), (retract,))
+        await relations.start_relations(snapshot, (retract,))
         judge.release.set()
 
     assert fold_relation_events(ledger.events)[edge].status is RelationStatus.INVALID
@@ -216,20 +260,12 @@ class _FailingOnceFlow(RelationFlow):
 
 async def test_흐름이_실패한_끝점_변화는_다음_tick_에_다시_돈다() -> None:
     """폴링은 끝점 변화를 다시 찾지 못합니다. 실패한 흐름이 변화를 버리면 그 변화는 사라집니다."""
-    repository = FakeLiveProgresses()
-    flow = _FailingOnceFlow()
-    relations = LiveRelationService(
-        flow,
-        _ScriptedRuns(),
-        repository,
-        repository,
-        notes_per_tick=8,
-        lease_seconds=60,
-        retry_limit=3,
-    )
+    clock, flow = _Seconds(), _FailingOnceFlow()
+    relations = _service_for(flow, FakeLiveProgresses(), clock=clock)
     correct = ChangeDto(1, Operation.CORRECT, _proposal(1, ProposalKind.DECISION), None, None, ())
 
     await relations.start_relations(_with_arrivals(), (correct,))
+    clock.now = 5
     await relations.tick()
 
     assert flow.changes == [correct]
@@ -248,72 +284,228 @@ class _AlwaysFailingFlow(RelationFlow):
         raise RelationLedgerError("이력을 쓰지 못했습니다")
 
 
-async def test_계속_실패하는_끝점_변화는_재시도_상한까지만_다시_돈다() -> None:
-    """상한이 없으면 tick 마다 판정 호출까지 되풀이됩니다."""
-    repository = FakeLiveProgresses()
-    flow = _AlwaysFailingFlow()
-    relations = LiveRelationService(
-        flow,
-        _ScriptedRuns(),
-        repository,
-        repository,
-        notes_per_tick=8,
-        lease_seconds=60,
-        retry_limit=3,
-    )
-    correct = ChangeDto(1, Operation.CORRECT, _proposal(1, ProposalKind.DECISION), None, None, ())
-
-    await relations.start_relations(_with_arrivals(), (correct,))
-    for _ in range(5):
-        await relations.tick()
-
-    assert flow.calls == 3
+_CORRECT = ChangeDto(1, Operation.CORRECT, _proposal(1, ProposalKind.DECISION), None, None, ())
 
 
-async def test_앞_변화가_실패를_쌓아도_새_끝점_변화는_자기_상한만큼_다시_돈다() -> None:
-    """실패를 회의 단위로 세면 새 변화가 앞 변화의 실패를 물려받아 한 번 만에 버려집니다."""
-    repository = FakeLiveProgresses()
-    flow = _AlwaysFailingFlow()
-    relations = LiveRelationService(
-        flow,
-        _ScriptedRuns(),
-        repository,
-        repository,
-        notes_per_tick=8,
-        lease_seconds=60,
-        retry_limit=3,
-    )
-    first = ChangeDto(1, Operation.CORRECT, _proposal(1, ProposalKind.DECISION), None, None, ())
-    second = ChangeDto(2, Operation.CORRECT, _proposal(2, ProposalKind.ACTION_ITEM), None, None, ())
+async def test_실패한_흐름은_물러날_시간이_지나기_전에는_다시_돌지_않는다() -> None:
+    """장애 동안 tick 마다 판정 호출과 원장 요청을 되풀이하지 않습니다."""
+    clock, flow = _Seconds(), _AlwaysFailingFlow()
+    relations = _service_for(flow, FakeLiveProgresses(), clock=clock)
+    await relations.start_relations(_with_arrivals(), (_CORRECT,))
 
-    await relations.start_relations(_with_arrivals(), (first,))
-    await relations.tick()
-    await relations.start_relations(_with_arrivals(), (second,))
-    for _ in range(5):
-        await relations.tick()
-
-    assert flow.calls == 5
-
-
-async def test_회의가_끝나면_보류된_끝점_변화를_다시_띄우지_않는다() -> None:
-    """끝난 회의의 관계는 회의 뒤 분석이 맡습니다. 보류를 남기면 다음 tick 이 끝나기 전 스냅숏으로 다시 돕니다."""
-    repository = FakeLiveProgresses()
-    flow = _AlwaysFailingFlow()
-    relations = LiveRelationService(
-        flow,
-        _ScriptedRuns(),
-        repository,
-        repository,
-        notes_per_tick=8,
-        lease_seconds=60,
-        retry_limit=3,
-    )
-    correct = ChangeDto(1, Operation.CORRECT, _proposal(1, ProposalKind.DECISION), None, None, ())
-
-    await relations.start_relations(_with_arrivals(), (correct,))
-    await relations.start_relations(
-        replace(_with_arrivals(), meeting_ended=True, boundary_sequence=1), ()
-    )
+    clock.now = 4
     await relations.tick()
 
     assert flow.calls == 1
+
+
+async def test_물러날_시간은_실패마다_두_배로_늘어난다() -> None:
+    clock, flow = _Seconds(), _AlwaysFailingFlow()
+    relations = _service_for(flow, FakeLiveProgresses(), clock=clock)
+    await relations.start_relations(_with_arrivals(), (_CORRECT,))
+    clock.now = 5
+    await relations.tick()
+
+    clock.now = 14
+    await relations.tick()
+
+    assert flow.calls == 2
+
+
+async def test_물러나는_동안_온_신호는_띄우지_않고_합쳐_둔다() -> None:
+    clock, flow = _Seconds(), _AlwaysFailingFlow()
+    relations = _service_for(flow, FakeLiveProgresses(), clock=clock)
+    await relations.start_relations(_with_arrivals(), (_CORRECT,))
+
+    await relations.start_relations(_with_arrivals(), ())
+
+    assert flow.calls == 1
+
+
+async def test_재시도_창을_넘긴_끝점_변화는_버린다() -> None:
+    """일시 장애가 창 너머로 이어지면 그 사이 쌓인 변화를 버립니다. 나머지는 창 안에서 끝까지 다시 돕니다."""
+    clock, flow = _Seconds(), _AlwaysFailingFlow()
+    relations = _service_for(flow, FakeLiveProgresses(), clock=clock)
+    await relations.start_relations(_with_arrivals(), (_CORRECT,))
+    clock.now = 3600
+    report = await relations.tick()
+    clock.now = 10_000
+    await relations.tick()
+
+    assert (flow.calls, report.skipped) == (2, {RelationSkip.EXHAUSTED: 1})
+
+
+class _RejectedFlow(_AlwaysFailingFlow):
+    """원장이 요청을 받지 않습니다. 다시 해도 같습니다."""
+
+    async def run_relations(
+        self, snapshot: LiveSnapshotDto, changes: Sequence[ChangeDto]
+    ) -> RelationCountsDto | None:
+        self.calls += 1
+        raise RelationLedgerRejectedError("400")
+
+
+def _polled(
+    flow: RelationFlow, *, ended: bool = False, clock: _Seconds | None = None
+) -> tuple[LiveRelationService, FakeLiveProgresses]:
+    """판정 대기 회의 하나와, 판정 안 받은 열린 명제 둘을 둡니다."""
+    repository = FakeLiveProgresses({NOTE: LiveProgressDto(NOTE, 1, 1 if ended else None)})
+    repository.indexed_open[NOTE] = {Tsid(1).to_string(), Tsid(2).to_string()}
+    runs = _ScriptedRuns(snapshots=[_with_arrivals()] * 20)
+    return _service_for(flow, repository, runs, clock), repository
+
+
+async def test_다_판정한_대기_회의는_흐름_없이_표시만_지운다() -> None:
+    flow = _AlwaysFailingFlow()
+    service, repository = _polled(flow)
+    repository.relation_judged[NOTE] = {Tsid(1).to_string(), Tsid(2).to_string()}
+
+    await service.tick()
+
+    assert (flow.calls, repository.relation_drained) == (0, {NOTE: 1})
+
+
+class _Implements(RelationJudge):
+    async def judge_relations(self, query: RelationQueryDto) -> Mapping[str, Sequence[int]]:
+        return {"IMPLEMENTS": [1]}
+
+
+class _DownForWrites(FakeRelationLedger):
+    """처음 `outages` 번의 덧붙이기는 일시 장애로 실패합니다."""
+
+    def __init__(self, outages: int) -> None:
+        super().__init__()
+        self.outages = outages
+
+    async def save_all(
+        self, note_id: Tsid, cycle_key: Tsid, events: Sequence[RelationEventVo]
+    ) -> tuple[str | None, ...]:
+        if self.outages:
+            self.outages -= 1
+            raise RelationLedgerError("503")
+        return await super().save_all(note_id, cycle_key, events)
+
+
+async def test_원장이_열_번_잇달아_막혀도_돌아오면_관계를_쓰고_버리지_않는다() -> None:
+    """일시 장애는 버리는 횟수에 세지 않습니다. 원장이 돌아올 때까지 물러나며 다시 돕니다."""
+    repository = FakeLiveProgresses({NOTE: LiveProgressDto(NOTE, 1, None)})
+    repository.indexed_open[NOTE] = {Tsid(1).to_string(), Tsid(2).to_string()}
+    ledger, clock = _DownForWrites(10), _Seconds()
+    stage = RelationStage(
+        ledger,
+        repository,
+        _Implements(),
+        load_policies().relations,
+        SnapshotShortlistIndex(),
+        load_policies().live.retrieval,
+    )
+    flow = LangGraphRelationFlow(stage, judge_seconds=5, ledger_seconds=5, max_concurrency=2)
+    runs = _ScriptedRuns(snapshots=[_with_arrivals()] * 11)
+    service = _service_for(flow, repository, runs, clock)
+
+    skipped: list[RelationSkip] = []
+    for _ in range(11):
+        skipped += (await service.tick()).skipped
+        clock.now += 300
+
+    assert (len(ledger.events), RelationSkip.EXHAUSTED in skipped) == (1, False)
+
+
+async def test_재시도_창을_넘긴_폴링_회의는_남은_도착을_판정받은_것으로_적고_버린다() -> None:
+    clock, flow = _Seconds(), _AlwaysFailingFlow()
+    service, repository = _polled(flow, clock=clock)
+    await service.tick()
+    clock.now = 3600
+
+    report = await service.tick()
+
+    assert (flow.calls, repository.relation_drained, report.skipped) == (
+        1,
+        {NOTE: 1},
+        {RelationSkip.EXHAUSTED: 1},
+    )
+
+
+async def test_원장이_요청을_거절하면_다시_묻지_않고_버린다() -> None:
+    flow = _RejectedFlow()
+    service, repository = _polled(flow)
+    await service.tick()
+    await service.tick()
+
+    assert (flow.calls, repository.relation_judged[NOTE]) == (
+        1,
+        {Tsid(1).to_string(), Tsid(2).to_string()},
+    )
+
+
+async def test_끝난_회의의_남은_도착_수를_보고합니다() -> None:
+    service, _ = _polled(_AlwaysFailingFlow(), ended=True)
+    assert (await service.tick()).ended_unjudged == (2,)
+
+
+async def test_원장이_거절한_흐름의_끝점_변화는_다시_띄우지_않는다() -> None:
+    clock, flow = _Seconds(), _RejectedFlow()
+    relations = _service_for(flow, FakeLiveProgresses(), clock=clock)
+
+    await relations.start_relations(_with_arrivals(), (_CORRECT,))
+    clock.now = 10_000
+    await relations.tick()
+
+    assert flow.calls == 1
+
+
+class _BuggyFlow(_AlwaysFailingFlow):
+    """코드 결함처럼 예상 밖 오류를 냅니다."""
+
+    async def run_relations(
+        self, snapshot: LiveSnapshotDto, changes: Sequence[ChangeDto]
+    ) -> RelationCountsDto | None:
+        self.calls += 1
+        raise KeyError("결함")
+
+
+async def test_물러나는_회의는_판정_대기_순서를_뒤로_미룬다() -> None:
+    """앞자리에 남으면 같은 회의들이 폴링 몫을 다 차지해 다른 회의가 밀립니다."""
+    service, repository = _polled(_AlwaysFailingFlow())
+    await service.tick()
+    assert repository.deferred == [NOTE]
+
+
+async def test_도착을_다_판정해도_붙잡힌_변화가_있으면_계속_물러난다() -> None:
+    """표시만 지우는 정리가 물러남을 지우면 실패한 변화가 tick 마다 다시 돕니다."""
+    clock, flow = _Seconds(), _AlwaysFailingFlow()
+    repository = FakeLiveProgresses({NOTE: LiveProgressDto(NOTE, 1, None)})
+    relations = _service_for(flow, repository, clock=clock)
+    await relations.start_relations(_with_arrivals(), (_CORRECT,))
+    clock.now = 5
+    await relations.tick()
+
+    clock.now = 6
+    await relations.tick()
+
+    assert flow.calls == 2
+
+
+async def test_예상_밖_오류는_배달_상한만큼만_다시_돌고_버린다() -> None:
+    """결함을 재시도 창 내내 되풀이하면 판정 호출을 수십 번 다시 삽니다."""
+    clock, flow = _Seconds(), _BuggyFlow()
+    service, repository = _polled(flow, clock=clock)
+    skipped: list[RelationSkip] = []
+    for _ in range(5):
+        skipped += (await service.tick()).skipped
+        clock.now += 300
+
+    assert (flow.calls, RelationSkip.EXHAUSTED in skipped) == (3, True)
+
+
+async def test_신호로_띄운_흐름이_거절되면_다음_폴링은_다시_묻지_않고_버린다() -> None:
+    flow = _RejectedFlow()
+    service, repository = _polled(flow)
+    await service.start_relations(_with_arrivals(), (_CORRECT,))
+
+    await service.tick()
+
+    assert (flow.calls, repository.relation_judged[NOTE]) == (
+        1,
+        {Tsid(1).to_string(), Tsid(2).to_string()},
+    )

@@ -10,7 +10,6 @@ from heymoa.infrastructure.injection import component
 from heymoa.infrastructure.persistence.database.base_dao import BaseDao, transactional
 from heymoa.infrastructure.persistence.database.transaction import current_session
 from heymoa.infrastructure.persistence.live.records import LiveProgressRecord
-from heymoa.infrastructure.persistence.live.statements import ensure_progress_statement
 
 __all__ = ["RelationClaimDao"]
 
@@ -21,9 +20,7 @@ class RelationClaimDao(BaseDao, RelationClaimRepository):
     def claim(self, note_id: Tsid, owner: Tsid, seconds: float) -> bool:
         progress = LiveProgressRecord
         expires_at = progress.relation_claimed_until
-        session = current_session()
-        session.execute(ensure_progress_statement(note_id))
-        taken = session.scalar(
+        taken = current_session().scalar(
             update(progress)
             .where(progress.note_id == note_id, or_(expires_at.is_(None), expires_at <= func.now()))
             .values(

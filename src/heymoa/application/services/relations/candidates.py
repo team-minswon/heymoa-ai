@@ -30,16 +30,25 @@ def compose_candidates(
     scope: CandidateScope,
     kinds: Mapping[str, ProposalKind],
     policy: RelationPolicy,
+    *,
+    linked: frozenset[str] = frozenset(),
 ) -> tuple[str, ...]:
     """가까운 범위 전부와 검색 상위를 합쳐, 출발 종류가 가리킬 수 있는 명제만 남깁니다.
 
     가까운 범위가 전체 상한을 넘으면 가까운 범위를 자르고 검색 몫은 남깁니다. 검색이 다른
     안건·승인 기억을 보는 유일한 통로라서입니다.
+
+    Args:
+        linked: 출발 명제와 열린 관계로 이미 이어진 명제입니다. 같은 쌍에 관계를 하나만 두려고 뺍니다.
     """
     allowed = policy.targets_of(source_kind)
 
     def eligible(items: Sequence[str]) -> list[str]:
-        return [item for item in items if item != source and kinds[item] in allowed]
+        return [
+            item
+            for item in items
+            if item != source and item not in linked and kinds[item] in allowed
+        ]
 
     near = list(dict.fromkeys((*eligible(scope.cycle_group), *eligible(scope.agenda_segment))))
     retrieved = [item for item in eligible(scope.retrieved) if item not in near][

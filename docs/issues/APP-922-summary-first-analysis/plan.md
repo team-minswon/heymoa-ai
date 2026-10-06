@@ -14,7 +14,7 @@
 |---|---|---|
 | 계약 | 우리가 발행한 약속과 어긋나나 | `openapi3-ai.yml` 은 owner 가 heymoa-ai 라 이 이슈가 고친다. 계약 대조 테스트(`tests/unit/presentation/test_contract.py`)는 `DOCS_CONTRACT_REF`(기본 `origin/main`)로 docs 를 읽으므로, 계약 문장은 docs 브랜치 `docs/app-922/ai-contract` 에서 고치고 단계마다 `DOCS_CONTRACT_REF=origin/docs/app-922/ai-contract` 로 맞댄다. docs `main` 반영은 마감 때 사람이 여는 docs PR 이다(`docs-commit.sh` 는 `projects/` 밖을 막는다). 서버 쪽 `openapi3-server.yml` · `asyncapi.yml` 은 APP-921 |
 | 실측 | 근거로 댄 숫자가 실제로 잰 것인가 | 다듬기 41호출/4 변경(note `0RTVKAGG0EFCE`), 프로젝트 대비 준비 117초 · 35만 쌍, 요약 60초 → 11초 추정(note `0RV1F3BQZSH5K`)은 10-06 운영 로그로 잰 것. 11초는 짧은 회의 하나 기준이라 완료 판정은 재생으로 다시 잰다(단계 14). 같은 쌍 중복 30%는 APP-823 재생 3회의 |
-| 경계 | 영향받는 호출자 · 마이그레이션 · 테스트 더블을 모두 확인했나 | 코드 조사로 셌다(아래 표). heymoa-ai 마이그레이션은 없다 — `relation_events` 표는 남기고 쓰기만 멈춘다. 테스트 더블: `RelationEventRepository` 대역(`tests/…/test_stage.py` 계열), 서버 원장 HTTP 대역(`test_relation_ledger.py`), 콜백 수신 대역(`test_meeting_notifier.py`), 짝 검사 서버 이미지 |
+| 경계 | 영향받는 호출자 · 마이그레이션 · 테스트 더블을 모두 확인했나 | 코드 조사로 셌다(아래 표). heymoa-ai 마이그레이션은 0028 하나다(관계 판정 대기 표시, 단계 10) — `relation_events` 표는 남기고 쓰기만 멈춘다. 테스트 더블: `RelationEventRepository` 대역(`tests/…/test_stage.py` 계열), 서버 원장 HTTP 대역(`test_relation_ledger.py`), 콜백 수신 대역(`test_meeting_notifier.py`), 짝 검사 서버 이미지 |
 | 되돌리기 | 복구 비용은 얼마인가 | 코드는 revert. 서버 원장으로 바꾼 뒤 생긴 회의 관계는 heymoa-ai DB 에 없어 되돌리면 그 회의만 비어 보인다 — 서버 플래그를 끄고 진행 중 요청이 끝난 뒤 되돌리면 서버는 자기 원장을 읽는다(spec 실패 표). 배포 관문(진행 중 실시간 회의 0) 을 어기면 한 회의의 관계가 두 원장으로 나뉜다 |
 | 사람에게 물은 것 | spec 의 열린 질문에 답이 났나 | 넷 다 구현 중 재생으로 닫는 것이라 막지 않는다: 다듬기 손실의 쓸모(단계 14 재생 판독), 프로젝트 대비 상한(단계 10 재생), 긴 회의 요약 병목(단계 14 영역 시간), 실시간 관계 품질은 APP-753 |
 
@@ -35,7 +35,7 @@
 | `src/heymoa/application/services/project_analysis/project_index_sync_service.py` | `replace_all` | 변경분 upsert · 삭제, 판 단조 증가 |
 | `src/heymoa/application/services/project_analysis/project_generation_service.py` | 완전 · 일관 검사 | 그 분기 삭제 |
 | `src/heymoa/application/services/relations/stage.py` · `candidates.py` · `live.py` | 후보 뒤에 기존 관계 읽음 | 기존 관계를 후보 앞에 읽고 이어진 쌍 제외 |
-| `src/heymoa/application/services/relations/live_relation_service.py` | `RelationSkip.ENDED` | 질의가 고르지 않는 회의에만 |
+| `src/heymoa/application/services/relations/live_relation_service.py` | `RelationSkip.ENDED` | `ENDED` 삭제, 폴링 흐름 실패 상한 · 거절은 바로 버림, 끝난 회의 남은 도착 수 보고 |
 | `src/heymoa/application/policies/meeting_analysis.py` · `infrastructure/policies/meeting-analysis.yml` | 다듬기 · 평가 정책 | 삭제, 프로젝트 대비 출발 명제 상한 필드 추가 |
 | `src/heymoa/infrastructure/agent/analysis/meeting_graph.py` | 영역 순서 버퍼 · gate | 끝나는 대로 내보냄, ITEM_ENRICHMENT 노드 |
 | `src/heymoa/infrastructure/agent/analysis/relation_refinement_graph.py` · `relation_links.py` · `relations_drafts_graph.py` 의 다듬기 몫 | 다듬기 | 삭제 |
@@ -46,7 +46,9 @@
 | `src/heymoa/infrastructure/server/meeting_notifier.py` · `callback_rejection.py` | 종결 콜백 송신 | `RUNNING` 은 한 번 · 재시도 없음, 204 정상 · 409 경고 |
 | `src/heymoa/infrastructure/server/relation_ledger.py` | 9월 시제품 계약(기존 사건 수 대조) | 새 계약: 바퀴 키, 사건별 결과 |
 | `src/heymoa/infrastructure/server/project_knowledge.py` · `knowledge_graph.py` · `knowledge_request.py` | 판 고정 읽기 | 변경분 조회, 판 고정 해제 |
-| `src/heymoa/infrastructure/persistence/live/relation_queue_dao.py` | `ACTIVE` · 경계 없음만 | 판정 안 된 열린 명제가 있는 회의 |
+| `src/heymoa/infrastructure/persistence/live/relation_queue_dao.py` | `ACTIVE` · 경계 없음만 | `ACTIVE` 이고 판정 대기로 표시된 회의(부분 색인, 오래 기다린 순), 다 판정하면 표시 지움 |
+| `src/heymoa/infrastructure/persistence/search/proposal_index_dao.py` · `migrations/versions/0028_relation_pending_mark.py` | — | 열린 명제를 넣는 트랜잭션이 회의를 판정 대기로 표시, 진행 중인 회의만 초기 표시 |
+| `src/heymoa/application/services/live_dispatch/live_dispatch_service.py` · `idle_notes.py` | 회의마다 tick 마다 진행 상태 읽기 | 할 일 없다고 읽은 회의는 목록이 그대로면 다시 읽지 않음 |
 | `src/heymoa/infrastructure/persistence/runs/meeting_archive.py` | 영역별 형 검사 | 새 영역 · 옛 평가 보관본은 실패로 읽음 |
 | `src/heymoa/infrastructure/persistence/search/project_knowledge_dao.py` | `replace_all` | 키 덮어쓰기 · 삭제 · 판 단조 갱신 |
 | `src/heymoa/infrastructure/container/` (`analysis_lanes.py` · `live_lanes.py`) · `config/settings.py` | 원장 스위치 · 요약 관계 스위치 · 평가 배선 | 원장은 서버 하나, 스위치 둘 삭제 |
@@ -136,9 +138,17 @@ flowchart LR
 
 ### 10. 끝난 회의 판정과 같은 쌍 하나
 
-- 바꾸는 것: `find_unjudged_notes` 조건을 "판정 안 된 열린 명제가 있는 회의"로, `RelationSkip.ENDED` 를 그 밖으로 좁힘. `stage.py` 에서 열린 관계 읽기(`_context`)를 후보 질의(`_query`) 앞으로, `compose_candidates` 가 출발 명제와 이어진 명제(방향 무관)를 뺌
-- 검증: `uv run pytest tests/unit/application/relations tests/unit/application/live/dispatch/test_relations.py` · 통합 `tests/integration/test_live_context_persistence.py`
-- 되돌리기: revert
+- 바꾸는 것:
+  - `find_unjudged_notes` 에서 종료 경계 조건을 뺀다. **`lane_status == ACTIVE` 는 남긴다** — 끝난 회의도 lane 은 `ACTIVE` 로 남고, 멈춘 lane(`STOPPED_NOT_FOUND`·`BLOCKED_*`)은 스냅숏을 못 읽어 tick 마다 실패만 되풀이하기 때문이다
+  - `RelationSkip.ENDED` 는 지운다. 질의가 고른 회의와 신호로 온 회의 모두 판정할 것이 있다
+  - 폴링이 회의마다 색인 전체를 판정 기록과 맞대지 않게 진행 행에 판정 대기 표시를 둔다(마이그레이션 0028: `relation_mark` · `relation_drained_mark` · `relation_marked_at`, 부분 색인 `ix_live_context_progress_relation_pending`). 색인에 열린 명제를 넣는 트랜잭션이 번호를 올리고, 폴링은 표시된 회의를 오래 기다린 순으로 집어 남은 것이 없으면 읽은 번호까지 지운다. 시각 대신 번호를 쓰는 것은 지우는 사이 다시 표시된 것을 잃지 않으려는 것이다
+  - **배포 때 지난 회의를 소급 판정하지 않는다**(사용자 결정) — 0028 은 경계가 없는 회의만 표시한다
+  - 실패한 회의는 `relation_poll_seconds` 부터 두 배씩 `relation_backoff_max_seconds` 까지 물러나며 다시 돈다. 일시 장애(5xx · 시간 초과 · 연결 · 401/408/429 · 읽지 못한 응답)로는 버리지 않는다. 원장 거절(400 · 404 `NOTE_NOT_FOUND` · 원장이 받지 않는 사건 종류 · 정책에 없는 관계, `RelationLedgerRejectedError`)과 첫 실패부터 `relation_retry_window_seconds`(6 시간)가 지난 경우만 남은 도착을 판정받은 것으로 적고 표시를 지운다. 끝난 회의마다 남은 도착 수를 지표로 그린다
+  - 서버가 끝을 알리지 않은 채 전사가 `idle_lane_stop_seconds`(24 시간) 넘게 멈춘 회의는 lane 을 `STOPPED_IDLE` 로 내리고, 목록이 새 전사나 끝을 실으면 되살린다. 0028 에 `created_at` 과 lane 제약의 새 상태를 더한다
+  - `stage.py` 에서 열린 관계를 후보 질의 앞에서 읽어 `compose_candidates` 가 이어진 명제(방향 무관)를 빼고, 같은 바퀴의 앞 도착이 가리킨 반대 방향 답은 반영 때 `ALREADY_LINKED` 로 버린다
+  - 폴링 최적화: live dispatch 가 할 일 없다고 읽은 회의는 목록의 전사 번호 · 종료 여부가 그대로이고 대기 칸이 다시 들 시각 전이면 진행 상태를 다시 읽지 않는다(`IdleNotes`)
+- 검증: `uv run pytest tests/unit/application/relations tests/unit/application/live/dispatch` · 통합(직렬) `tests/integration/test_live_context_persistence.py tests/integration/test_migrations.py tests/integration/test_context_index.py tests/integration/test_live_context_dispatch.py`
+- 되돌리기: revert. 0028 은 downgrade 가 있다
 
 ### 11. 프로젝트 대비 좁히기
 

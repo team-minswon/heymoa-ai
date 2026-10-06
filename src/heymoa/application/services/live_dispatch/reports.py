@@ -31,7 +31,6 @@ _OBSERVABLE_ERROR_TYPES = frozenset(
         "JudgeUnavailableError",
         "RelationJudgeError",
         "RelationLedgerError",
-        "RelationLedgerConflictError",
         "HTTPStatusError",
         "ReadTimeout",
         "ConnectError",

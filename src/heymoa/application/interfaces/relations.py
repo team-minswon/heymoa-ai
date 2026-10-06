@@ -4,13 +4,18 @@ from dataclasses import dataclass
 
 from heymoa.application.dto.live.change import ChangeDto
 from heymoa.application.dto.live.snapshot import LiveSnapshotDto
-from heymoa.application.dto.relations import RelationCountsDto, RelationQueryDto
+from heymoa.application.dto.relations import (
+    RelationCountsDto,
+    RelationHistoryDto,
+    RelationQueryDto,
+)
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.domain.value_objects.relation_lifecycle import (
     RelationEdgeVo,
     RelationEventVo,
     RelationStateVo,
     fold_relation_events,
+    split_foldable_events,
 )
 
 __all__ = [
@@ -19,35 +24,51 @@ __all__ = [
     "RelationJudge",
     "RelationJudgeError",
     "RelationEventRepository",
-    "RelationLedgerConflictError",
+    "RelationLedgerAuthError",
     "RelationLedgerError",
+    "RelationLedgerRejectedError",
     "RelationClaimRepository",
     "UnjudgedNoteDto",
 ]
 
 
 class RelationEventRepository(ABC):
-    """한 회의의 관계 이력입니다. 실시간 흐름의 작업 원장이고, 최종 관계는 회의 뒤 분석의
-    RELATIONS 본문으로 server 에 갑니다(`docs/decisions/2026-10-01-relation-ledger-in-ai-db.md`).
+    """한 회의의 관계 이력입니다.
 
-    이력은 추가만 합니다. 부르는 쪽은 읽은 이력을 접어 현재 상태를 계산합니다.
+    이력은 추가만 합니다. 부르는 쪽은 읽은 이력을 접어 현재 상태를 계산합니다. 한 회의를 쓰는
+    쪽은 회의 담당(`RelationClaimRepository`)이 하나로 막습니다.
     """
 
     @abstractmethod
-    async def find_all_by_note_id(self, note_id: Tsid) -> tuple[RelationEventVo, ...]: ...
+    async def find_all_by_note_id(self, note_id: Tsid) -> tuple[RelationEventVo, ...]:
+        """회의의 이력 전체를 순서대로 냅니다.
+
+        Raises:
+            RelationLedgerError: 이력을 읽지 못했을 때입니다. 부르는 쪽은 읽지 못한 채로 쓰지 않습니다.
+        """
+
+    async def find_history_by_note_id(self, note_id: Tsid) -> RelationHistoryDto:
+        """이력과, 우리 사건으로 읽지 못해 뺀 사건 수입니다. 관계 흐름이 읽는 자리입니다.
+
+        Raises:
+            RelationLedgerError: 이력을 읽지 못했을 때입니다.
+        """
+        return RelationHistoryDto(await self.find_all_by_note_id(note_id))
 
     @abstractmethod
     async def save_all(
-        self, note_id: Tsid, expected_length: int, events: Sequence[RelationEventVo]
-    ) -> None:
-        """사건 묶음을 전부 덧붙이거나 하나도 덧붙이지 않습니다.
+        self, note_id: Tsid, cycle_key: Tsid, events: Sequence[RelationEventVo]
+    ) -> tuple[str | None, ...]:
+        """판정 바퀴 하나의 사건 묶음을 덧붙입니다. 원장은 사건마다 받거나 거절합니다.
+
+        거절된 사건은 다시 보내지 않습니다. 실패한 묶음도 그대로 다시 보내지 않고, 다음 바퀴가 이력을
+        다시 읽어 새로 만듭니다.
 
         Args:
-            expected_length: 부르는 쪽이 읽은 이력 길이입니다. 그사이 다른 cycle이 덧붙였으면
-                쓰지 않습니다.
+            cycle_key: 판정 바퀴의 식별자입니다. 같은 값으로 다시 보내면 첫 결과를 그대로 받습니다.
 
-        Raises:
-            RelationLedgerConflictError: 저장된 이력 길이가 `expected_length`와 다를 때입니다.
+        Returns:
+            보낸 사건과 같은 순서로 거절 사유입니다. 받은 사건은 `None` 입니다.
         """
 
     async def find_states_by_note_id(self, note_id: Tsid) -> dict[RelationEdgeVo, RelationStateVo]:
@@ -56,7 +77,8 @@ class RelationEventRepository(ABC):
         Raises:
             RelationHistoryError: 이력이 관계 생애주기 규칙을 어길 때입니다.
         """
-        return fold_relation_events(await self.find_all_by_note_id(note_id))
+        kept, _ = split_foldable_events(await self.find_all_by_note_id(note_id))
+        return fold_relation_events(kept)
 
 
 @dataclass(frozen=True, slots=True)
@@ -67,7 +89,10 @@ class UnjudgedNoteDto:
     watermark_sequence: int
     """마지막으로 적용한 전사입니다. 스냅숏을 이 자리로 읽습니다."""
     propositions: frozenset[str]
-    """색인이 열렸다고 아는, 판정을 안 받은 명제입니다."""
+    """색인이 열렸다고 아는, 판정을 안 받은 명제입니다. 비면 다 판정한 회의라 표시만 지웁니다."""
+    mark: int
+    """읽은 때의 판정 대기 표시 번호입니다. 그사이 새로 표시됐으면 `mark_drained` 가 지우지 않습니다."""
+    ended: bool = False
 
 
 class RelationQueueRepository(ABC):
@@ -80,10 +105,19 @@ class RelationQueueRepository(ABC):
 
     @abstractmethod
     async def find_unjudged_notes(self, limit: int) -> tuple[UnjudgedNoteDto, ...]:
-        """lane 이 서 있고 적용한 전사가 있는 **진행 중** 회의만 냅니다. 신호를 놓친 회의를 폴링이 잇는 자리입니다.
+        """판정 대기로 표시된 회의를 오래 기다린 것부터 냅니다. lane 이 서 있고 적용한 전사가 있어야 합니다.
 
-        분류 lane 이 종료 경계를 적은 회의는 끝난 것이라 내지 않습니다. 그 관계는 회의 뒤 분석이 맡습니다.
+        색인에 열린 명제가 들어오면 그 회의를 표시합니다. 신호를 놓친 회의를 폴링이 잇는 자리이고,
+        끝난 회의의 남은 도착분도 여기서 끝까지 판정합니다. 멈춘 lane 은 스냅숏을 못 읽으므로 내지 않습니다.
         """
+
+    @abstractmethod
+    async def defer_mark(self, note_id: Tsid) -> None:
+        """판정 대기 순서를 지금으로 미룹니다. 물러나는 회의가 폴링 몫의 앞자리를 차지하지 않게 합니다."""
+
+    @abstractmethod
+    async def mark_drained(self, note_id: Tsid, mark: int) -> None:
+        """판정 안 받은 열린 명제가 없고 `mark` 뒤로 새 표시가 없으면 판정 대기 표시를 지웁니다."""
 
     @abstractmethod
     async def find_judged_by_note_id(self, note_id: Tsid) -> frozenset[str]: ...
@@ -112,8 +146,12 @@ class RelationLedgerError(Exception):
     """이력을 읽거나 쓰지 못했습니다. 이 cycle의 관계만 실패하고 lane은 계속 돕니다."""
 
 
-class RelationLedgerConflictError(RelationLedgerError):
-    """읽은 뒤 다른 쪽이 이력을 덧붙였습니다. 이력을 다시 읽고 cycle을 다시 돌립니다."""
+class RelationLedgerAuthError(RelationLedgerError):
+    """원장이 우리 내부 토큰을 받지 않습니다. 설정을 고치면 같은 요청이 통과하므로 물러나며 다시 돕니다."""
+
+
+class RelationLedgerRejectedError(RelationLedgerError):
+    """원장이 요청 자체를 받지 않습니다. 같은 요청을 다시 해도 같으므로 다시 하지 않습니다."""
 
 
 class RelationJudgeError(Exception):

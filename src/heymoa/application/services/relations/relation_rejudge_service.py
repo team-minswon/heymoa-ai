@@ -8,7 +8,7 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 
 from heymoa.application.dto.relations import RelationQueryDto, RelationQuestionDto
-from heymoa.application.identifiers.tsid import Tsid
+from heymoa.application.identifiers.tsid import Tsid, new_tsid
 from heymoa.application.interfaces.relations import RelationEventRepository, RelationJudge
 from heymoa.application.policies.relations import RelationPolicy
 from heymoa.application.services.relations.lifecycle import (
@@ -83,7 +83,7 @@ class RelationRejudgeService:
                 continue
             added.append(rejudge_relation(context, edge, keep))
         if added:
-            await self._ledger.save_all(request.note_id, len(history), added)
+            await self._ledger.save_all(request.note_id, new_tsid(), added)
         return RejudgeOutcome(tuple(added), len(targets))
 
     async def _keeps(self, request: RejudgeRequest, edge: RelationEdgeVo) -> bool:

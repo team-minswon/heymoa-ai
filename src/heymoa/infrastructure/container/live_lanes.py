@@ -20,7 +20,6 @@ from heymoa.infrastructure import observability
 from heymoa.infrastructure.agent.live.relations.graph import LangGraphRelationFlow
 from heymoa.infrastructure.agent.live.relations.jev_judge import JevRelationJudge
 from heymoa.infrastructure.agent.live.relations.judge import LiveRelationJudge
-from heymoa.infrastructure.config.settings import RuntimeSettings
 from heymoa.infrastructure.container.config import Settings
 from heymoa.infrastructure.injection import Registry
 from heymoa.infrastructure.llm.decisions import JevDecisions
@@ -33,7 +32,6 @@ from heymoa.infrastructure.persistence.deleted_note_dao import DeletedNoteDao
 from heymoa.infrastructure.persistence.live.live_index_dao import LiveIndexDao
 from heymoa.infrastructure.persistence.live.live_progress_dao import LiveProgressDao
 from heymoa.infrastructure.persistence.live.relation_claim_dao import RelationClaimDao
-from heymoa.infrastructure.persistence.live.relation_event_dao import RelationEventDao
 from heymoa.infrastructure.persistence.live.relation_queue_dao import RelationQueueDao
 from heymoa.infrastructure.persistence.search import (
     ProposalIndexDao,
@@ -52,7 +50,6 @@ __all__ = [
     "build_judge_client",
     "live_dispatch",
     "live_index",
-    "relation_ledger",
 ]
 
 
@@ -77,7 +74,7 @@ def live_dispatch(
     judge = _judge(policies, judge_client)
     progress = registry.get(LiveProgressDao)
     index = registry.get(ProposalIndexDao, revival_batches=policies.indexing.revival_batches)
-    ledger = relation_ledger(settings.runtime, server, registry)
+    ledger = HttpRelationLedger(server, policies.relations)
     arrivals = registry.get(RelationQueueDao)
     stage = _relations(settings, policies, ledger, arrivals, index, models, judge)
     relations = (
@@ -95,7 +92,10 @@ def live_dispatch(
             arrivals,
             registry.get(RelationClaimDao),
             notes_per_tick=lane.relation_notes_per_tick,
-            retry_limit=lane.delivery_limit,
+            backoff_seconds=lane.relation_backoff_seconds,
+            backoff_max_seconds=lane.relation_backoff_max_seconds,
+            retry_window_seconds=lane.relation_retry_window_seconds,
+            failure_limit=lane.delivery_limit,
             lease_seconds=lane.relation_lease_seconds,
         )
     )
@@ -173,17 +173,6 @@ def _judge(policies: Policies, client: httpx.AsyncClient | None) -> PropositionJ
         model=policies.live.judge.model,
         timeout_seconds=policies.lane.judge_timeout_seconds,
     )
-
-
-def relation_ledger(
-    runtime: RuntimeSettings,
-    server: httpx.AsyncClient,
-    registry: Registry,
-) -> RelationEventRepository:
-    """`server` 는 heymoa-server 가 실시간 관계를 보여 줘야 할 때 고릅니다."""
-    if runtime.relation_ledger == "server":
-        return HttpRelationLedger(server)
-    return registry.get(RelationEventDao)
 
 
 def _relations(
