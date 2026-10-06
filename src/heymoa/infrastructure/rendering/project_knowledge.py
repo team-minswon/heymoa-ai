@@ -341,18 +341,24 @@ def _render_relation(
     references: ChatReferences,
     current: bool = True,
 ) -> dict[str, object]:
-    """관계 하나입니다. 양 끝점은 항목 번호라 모델이 그대로 상세·탐색에 넘길 수 있습니다."""
-    return {
+    """관계 하나입니다. 양 끝점은 항목 번호라 모델이 그대로 상세·탐색에 넘길 수 있습니다.
+
+    회의에서 확정된 관계는 이유가 없고 근거가 비어 있어 그 칸을 싣지 않습니다.
+    """
+    rendered: dict[str, object] = {
         "number": references.relations.label_of(relation.id),
         "source": _label(relation.source, project_id, approval_version, references),
         "target": _label(relation.target, project_id, approval_version, references),
         "kind": relation.kind,
         "label": relation.label,
-        "reason": relation.reason,
         "conditions": relation.conditions,
-        "evidence": [references.evidence.label_of(each) for each in relation.evidence],
         "current": current,
     }
+    if relation.reason is not None:
+        rendered["reason"] = relation.reason
+    if relation.evidence:
+        rendered["evidence"] = [references.evidence.label_of(each) for each in relation.evidence]
+    return rendered
 
 
 def _evidence(value: ApprovedEvidenceDto, references: ChatReferences) -> dict[str, object]:

@@ -17,11 +17,19 @@ from heymoa.application.dto.meeting_analysis.input import (
     ProposalReferenceDto,
 )
 from heymoa.application.dto.project_analysis.input import ApprovedItemDto, ApprovedReferenceDto
+from heymoa.application.dto.project_knowledge import (
+    KnowledgeChangesDto,
+    KnowledgeChangesReadDto,
+    KnowledgeReaderDto,
+)
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid
 from heymoa.application.interfaces.project_knowledge_index import (
     EligibleScoresDto,
     KnowledgeScoreDto,
     ScoreFloorDto,
+)
+from heymoa.application.services.project_analysis.project_index_sync_service import (
+    ProjectIndexSyncService,
 )
 from heymoa.domain.value_objects.proposal import ProposalKind, ProposalStatus
 from heymoa.domain.value_objects.task import TaskStatus
@@ -32,6 +40,7 @@ PROJECT = parse_tsid("0K9GVJT2C4Q3A")
 FIRST = parse_tsid("0K9GVJT2C4Q3B")
 SECOND = parse_tsid("0K9GVJT2C4Q3C")
 THIRD = parse_tsid("0K9GVJT2C4Q3D")
+READER = KnowledgeReaderDto(parse_tsid("0K9GVJT2C4Q3E"), parse_tsid("0K9GVJT2C4Q3F"))
 
 
 class _Embeddings:
@@ -95,12 +104,23 @@ async def index(schema: str) -> AsyncIterator[tuple[ProjectKnowledgeDao, _Embedd
     database.engine.dispose()
 
 
-async def test_교체한_승인_버전을_기록하고_모든_항목의_임베딩을_채웁니다(
+async def _catch_up(
+    store: ProjectKnowledgeDao,
+    version: int,
+    items: tuple[ApprovedItemDto, ...],
+    ended: tuple[Tsid, ...] = (),
+) -> None:
+    """서버 변경분 한 쪽을 쓰고 그 판까지 따라잡았다고 적습니다."""
+    await store.apply_changes(PROJECT, items, ended)
+    await store.advance_version(PROJECT, version)
+
+
+async def test_따라잡은_승인_버전을_기록하고_바뀐_항목의_임베딩을_채웁니다(
     index: tuple[ProjectKnowledgeDao, _Embeddings],
 ) -> None:
     store, embeddings = index
-    await store.replace_all(
-        PROJECT, 3, (_item(FIRST, 1, "금요일에 배포한다"), _item(SECOND, 2, "배포 담당은 민수"))
+    await _catch_up(
+        store, 3, (_item(FIRST, 1, "금요일에 배포한다"), _item(SECOND, 2, "배포 담당은 민수"))
     )
     measured = await store.find_scores(PROJECT, ("배포",))
     assert (
@@ -110,12 +130,12 @@ async def test_교체한_승인_버전을_기록하고_모든_항목의_임베�
     ) == (3, ["금요일에 배포한다", "배포 담당은 민수"], [True, True])
 
 
-async def test_사라진_항목은_지우고_revision이_바뀐_항목만_다시_임베딩합니다(
+async def test_끝난_항목은_지우고_revision이_바뀐_항목만_다시_임베딩합니다(
     index: tuple[ProjectKnowledgeDao, _Embeddings],
 ) -> None:
     store, embeddings = index
-    await store.replace_all(
-        PROJECT,
+    await _catch_up(
+        store,
         3,
         (
             _item(FIRST, 1, "금요일에 배포한다"),
@@ -124,27 +144,13 @@ async def test_사라진_항목은_지우고_revision이_바뀐_항목만_다시
         ),
     )
     embeddings.texts.clear()
-    await store.replace_all(
-        PROJECT, 4, (_item(FIRST, 1, "금요일에 배포한다"), _item(SECOND, 3, "배포 담당은 영희"))
-    )
+    await _catch_up(store, 4, (_item(SECOND, 3, "배포 담당은 영희"),), (THIRD,))
     replaced = list(embeddings.texts)
     measured = await store.find_scores(PROJECT, ("배포",))
     assert (replaced, [axes.reference for axes in measured[0]]) == (
         ["배포 담당은 영희"],
         [ApprovedReferenceDto(FIRST, 1), ApprovedReferenceDto(SECOND, 3)],
     )
-
-
-async def test_제공자가_벡터를_덜_주면_실패하고_승인_버전을_기록하지_않습니다(
-    index: tuple[ProjectKnowledgeDao, _Embeddings],
-) -> None:
-    store, embeddings = index
-    embeddings.short = True
-    with pytest.raises(ValueError):
-        await store.replace_all(
-            PROJECT, 3, (_item(FIRST, 1, "금요일에 배포한다"), _item(SECOND, 2, "배포 담당은 민수"))
-        )
-    assert await store.find_version(PROJECT) is None
 
 
 async def test_벡터_수가_본문_수와_다르면_어느_본문의_임베딩도_적지_않습니다(
@@ -154,38 +160,61 @@ async def test_벡터_수가_본문_수와_다르면_어느_본문의_임베딩�
     store, embeddings = index
     embeddings.short = True
     with pytest.raises(ValueError):
-        await store.replace_all(
-            PROJECT, 3, (_item(FIRST, 1, "금요일에 배포한다"), _item(SECOND, 2, "배포 담당은 민수"))
+        await store.apply_changes(
+            PROJECT,
+            (_item(FIRST, 1, "금요일에 배포한다"), _item(SECOND, 2, "배포 담당은 민수")),
+            (),
         )
     embeddings.short = False
     measured = await store.find_scores(PROJECT, ("배포",))
     assert [axes.semantic for axes in measured[0]] == [None, None]
 
 
-async def test_덜_채운_승인_버전을_같은_버전으로_다시_교체하면_기록합니다(
+async def test_덜_채운_변경분을_다시_쓰면_빈_임베딩을_채웁니다(
     index: tuple[ProjectKnowledgeDao, _Embeddings],
 ) -> None:
     store, embeddings = index
     items = (_item(FIRST, 1, "금요일에 배포한다"), _item(SECOND, 2, "배포 담당은 민수"))
     embeddings.short = True
     with pytest.raises(ValueError):
-        await store.replace_all(PROJECT, 3, items)
+        await store.apply_changes(PROJECT, items, ())
     embeddings.short = False
-    await store.replace_all(PROJECT, 3, items)
-    assert await store.find_version(PROJECT) == 3
+    await store.apply_changes(PROJECT, items, ())
+    measured = await store.find_scores(PROJECT, ("배포",))
+    assert [axes.semantic is not None for axes in measured[0]] == [True, True]
 
 
-async def test_더_새_승인_버전으로_바뀐_색인은_늦게_온_옛_교체가_되돌리지_않습니다(
+async def test_같은_변경분을_두_번_써도_결과가_같고_임베딩을_다시_사지_않습니다(
+    index: tuple[ProjectKnowledgeDao, _Embeddings],
+) -> None:
+    store, embeddings = index
+    first = _item(FIRST, 1, "금요일에 배포한다")
+    await _catch_up(store, 3, (first,))
+    await _catch_up(store, 3, (first,))
+    assert (
+        await store.find_all_by_references(PROJECT, (first.reference,)),
+        await store.find_version(PROJECT),
+        embeddings.texts,
+    ) == ((first,), 3, ["금요일에 배포한다"])
+
+
+async def test_늦게_끝난_옛_따라잡기는_승인_버전을_되돌리지_않습니다(
     index: tuple[ProjectKnowledgeDao, _Embeddings],
 ) -> None:
     store, _ = index
-    newer = _item(FIRST, 1, "금요일에 배포한다")
-    await store.replace_all(PROJECT, 4, (newer,))
-    await store.replace_all(PROJECT, 3, ())
-    assert (
-        await store.find_version(PROJECT),
-        await store.find_all_by_references(PROJECT, (newer.reference,)),
-    ) == (4, (newer,))
+    await store.advance_version(PROJECT, 4)
+    await store.advance_version(PROJECT, 3)
+    assert await store.find_version(PROJECT) == 4
+
+
+async def test_늦게_온_옛_revision은_새_revision을_덮지_않습니다(
+    index: tuple[ProjectKnowledgeDao, _Embeddings],
+) -> None:
+    store, _ = index
+    newer = _item(FIRST, 2, "토요일에 배포한다")
+    await store.apply_changes(PROJECT, (newer,), ())
+    await store.apply_changes(PROJECT, (_item(FIRST, 1, "금요일에 배포한다"),), ())
+    assert await store.find_all_by_references(PROJECT, (newer.reference,)) == (newer,)
 
 
 async def test_임베딩하는_사이_본문이_바뀐_항목은_옛_벡터를_물지_않고_새_본문으로_다시_삽니다(
@@ -206,16 +235,16 @@ async def test_임베딩하는_사이_본문이_바뀐_항목은_옛_벡터를_�
         sync.dispose()
 
     embeddings.meanwhile = change_content
-    await store.replace_all(PROJECT, 3, (_item(FIRST, 1, "금요일에 배포한다"),))
+    await store.apply_changes(PROJECT, (_item(FIRST, 1, "금요일에 배포한다"),), ())
     assert embeddings.texts == ["금요일에 배포한다", "토요일에 배포한다"]
 
 
-async def test_항목이_모두_사라진_승인_버전은_색인을_비우고_버전을_기록합니다(
+async def test_모든_항목이_끝나면_색인을_비우고_버전을_기록합니다(
     index: tuple[ProjectKnowledgeDao, _Embeddings],
 ) -> None:
     store, _ = index
-    await store.replace_all(PROJECT, 3, (_item(FIRST, 1, "금요일에 배포한다"),))
-    await store.replace_all(PROJECT, 4, ())
+    await _catch_up(store, 3, (_item(FIRST, 1, "금요일에 배포한다"),))
+    await _catch_up(store, 4, (), (FIRST,))
     assert (
         await store.find_all_by_references(PROJECT, (ApprovedReferenceDto(FIRST, 1),)),
         await store.find_version(PROJECT),
@@ -244,7 +273,7 @@ async def test_제공자가_질의_벡터를_덜_주면_의미_축을_비우지_
 ) -> None:
     """질의와 벡터 배열의 길이가 다르면 SQL 이 모자란 쪽을 NULL 로 채워 의미 축이 조용히 사라집니다."""
     store, embeddings = index
-    await store.replace_all(PROJECT, 3, (_item(FIRST, 1, "금요일에 배포한다"),))
+    await _catch_up(store, 3, (_item(FIRST, 1, "금요일에 배포한다"),))
     embeddings.short = True
     with pytest.raises(ValueError):
         await store.find_eligible_scores(
@@ -266,24 +295,11 @@ async def test_읽은_항목은_할_일_상태와_근거를_그대로_돌려주�
         date(2026, 9, 18),
         (FIRST,),
     )
-    await store.replace_all(PROJECT, 3, (_item(FIRST, 1, "금요일에 배포한다"), task))
+    await _catch_up(store, 3, (_item(FIRST, 1, "금요일에 배포한다"), task))
     loaded = await store.find_all_by_references(
         PROJECT, (ApprovedReferenceDto(THIRD, 2), ApprovedReferenceDto(FIRST, 9))
     )
     assert loaded == (task,)
-
-
-async def test_교체가_끝나기_전에_다른_교체가_행을_바꾸면_앞_교체는_승인_버전을_기록하지_않습니다(
-    index: tuple[ProjectKnowledgeDao, _Embeddings],
-) -> None:
-    store, embeddings = index
-
-    async def replace_newer() -> None:
-        await store.replace_all(PROJECT, 4, (_item(SECOND, 1, "배포 담당은 민수"),))
-
-    embeddings.meanwhile = replace_newer
-    await store.replace_all(PROJECT, 3, (_item(FIRST, 1, "금요일에 배포한다"),))
-    assert await store.find_version(PROJECT) == 4
 
 
 async def test_회의_라벨_담당도_그대로_돌려줍니다(
@@ -300,11 +316,11 @@ async def test_회의_라벨_담당도_그대로_돌려줍니다(
         None,
         (),
     )
-    await store.replace_all(PROJECT, 3, (task,))
+    await _catch_up(store, 3, (task,))
     assert await store.find_all_by_references(PROJECT, (task.reference,)) == (task,)
 
 
-async def test_담당과_기한만_바뀐_할_일을_교체하면_새_담당과_기한을_돌려줍니다(
+async def test_담당과_기한만_바뀐_할_일을_덮어쓰면_새_담당과_기한을_돌려줍니다(
     index: tuple[ProjectKnowledgeDao, _Embeddings],
 ) -> None:
     store, _ = index
@@ -319,8 +335,8 @@ async def test_담당과_기한만_바뀐_할_일을_교체하면_새_담당과_
         (),
     )
     after = replace(before, assignee=SpeakerLabelAssigneeDto(FIRST, "S2"), due=date(2026, 9, 25))
-    await store.replace_all(PROJECT, 3, (before,))
-    await store.replace_all(PROJECT, 4, (after,))
+    await _catch_up(store, 3, (before,))
+    await _catch_up(store, 4, (after,))
     assert await store.find_all_by_references(PROJECT, (after.reference,)) == (after,)
 
 
@@ -355,14 +371,14 @@ async def scored(schema: str) -> AsyncIterator[ProjectKnowledgeDao]:
         conn.execute(text("TRUNCATE project_knowledge_index, project_knowledge_versions"))
     database = database_for(schema)
     store = ProjectKnowledgeDao(database, _Vectors(), 64)
-    await store.replace_all(
+    await store.apply_changes(
         PROJECT,
-        3,
         (
             _item(FIRST, 1, "금요일에 배포한다"),
             _item(SECOND, 1, "배포 담당은 민수"),
             _item(THIRD, 1, "회고는 격주로 한다"),
         ),
+        (),
     )
     with sync.begin() as conn:
         conn.execute(
@@ -477,8 +493,8 @@ async def test_실시간_분류가_같은_명제로_산_임베딩만_다시_사�
             ],
         )
     sync.dispose()
-    await store.replace_all(
-        PROJECT, 3, (_item(FIRST, 1, "금요일에 배포한다"), _item(SECOND, 1, "배포 담당은 민수"))
+    await store.apply_changes(
+        PROJECT, (_item(FIRST, 1, "금요일에 배포한다"), _item(SECOND, 1, "배포 담당은 민수")), ()
     )
     vectors.texts.clear()
     proposals = (
@@ -521,8 +537,8 @@ async def test_저장본과_새로_산_임베딩이_섞여도_축은_자기_명�
             ],
         )
     sync.dispose()
-    await store.replace_all(
-        PROJECT, 3, (_item(FIRST, 1, "금요일에 배포한다"), _item(SECOND, 1, "배포 담당은 민수"))
+    await store.apply_changes(
+        PROJECT, (_item(FIRST, 1, "금요일에 배포한다"), _item(SECOND, 1, "배포 담당은 민수")), ()
     )
     contents = ("회고는 격주로 한다", "배포 일정", "배포 담당은 민수")
     floor = ScoreFloorDto(0.0, 0.0)
@@ -538,3 +554,42 @@ async def test_저장본과_새로_산_임베딩이_섞여도_축은_자기_명�
     )
     database.engine.dispose()
     assert mixed.per_query == fresh.per_query
+
+
+class _Approvals:
+    """승인 버전마다 그 판에서 바뀐 항목입니다. `since` 뒤의 판을 모아 한 쪽으로 냅니다."""
+
+    def __init__(self, versions: dict[int, tuple[ApprovedItemDto, ...]]) -> None:
+        self.versions = versions
+        self.reads: list[int] = []
+
+    async def read_changes(
+        self, reader: KnowledgeReaderDto, query: KnowledgeChangesReadDto
+    ) -> KnowledgeChangesDto:
+        self.reads.append(query.since)
+        changed = {
+            item.reference.id: item
+            for version, items in sorted(self.versions.items())
+            if version > query.since
+            for item in items
+        }
+        return KnowledgeChangesDto(max(self.versions), tuple(changed.values()), (), None)
+
+
+async def test_승인_버전이_하나_오른_뒤_따라잡기는_바뀐_항목만_읽고_임베딩합니다(
+    index: tuple[ProjectKnowledgeDao, _Embeddings],
+) -> None:
+    store, embeddings = index
+    approvals = _Approvals(
+        {3: (_item(FIRST, 1, "금요일에 배포한다"), _item(SECOND, 1, "배포 담당은 민수"))}
+    )
+    sync = ProjectIndexSyncService(approvals, store)
+    await sync.catch_up(READER, PROJECT, 3)
+    embeddings.texts.clear()
+    approvals.versions[4] = (_item(SECOND, 2, "배포 담당은 영희"),)
+    await sync.catch_up(READER, PROJECT, 4)
+    assert (approvals.reads, embeddings.texts, await store.find_version(PROJECT)) == (
+        [0, 3],
+        ["배포 담당은 영희"],
+        4,
+    )

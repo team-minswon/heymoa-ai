@@ -63,3 +63,10 @@ def test_관계가_없으면_없다고_답합니다() -> None:
     value = TraversalResultDto(4, TraversalOutcome.NO_RELATIONS, (), (), (), 1, 1, 1, 1)
 
     assert _render(value, (), 0) == "이 항목들에 이어진 관계가 없습니다."
+
+
+def test_이유가_없는_관계는_이유_칸을_싣지_않습니다() -> None:
+    """회의에서 확정된 관계는 이유가 없습니다. 빈 칸을 「이유: None」 으로 보이지 않습니다."""
+    unexplained = replace(relation(10, START, NEAR), reason=None)
+
+    assert "이유" not in _render(result(unexplained), (NEAR,), 1)

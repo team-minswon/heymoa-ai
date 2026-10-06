@@ -9,6 +9,8 @@ from opentelemetry.metrics import Meter
 
 from heymoa.application.dto.knowledge_summary import KnowledgeSummaryDto
 from heymoa.application.dto.project_knowledge import (
+    KnowledgeChangesDto,
+    KnowledgeChangesReadDto,
     KnowledgeItemDto,
     KnowledgeItemReadDto,
     KnowledgeItemsDto,
@@ -18,6 +20,7 @@ from heymoa.application.dto.project_knowledge import (
 )
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.project_knowledge import ProjectKnowledge
+from heymoa.application.interfaces.project_knowledge_index import KnowledgeChanges
 from heymoa.application.services.failure_sites import failure_where
 
 __all__ = [
@@ -28,7 +31,7 @@ __all__ = [
 ]
 
 logger = logging.getLogger(__name__)
-type Operation = Literal["items", "item", "summary"]
+type Operation = Literal["items", "item", "summary", "changes"]
 type Outcome = Literal["success", "failure", "cancelled"]
 type Rendering = Literal["items", "relations", "evidence"]
 
@@ -72,10 +75,14 @@ class KnowledgeReadObserver:
         self._duration.record(elapsed_ms, attributes)
 
 
+class _KnowledgeReads(ProjectKnowledge, KnowledgeChanges, Protocol):
+    """채팅이 읽는 승인 지식과 색인 따라잡기가 읽는 변경분입니다. 서버 어댑터 하나가 둘 다 냅니다."""
+
+
 class MeasuredProjectKnowledge:
     def __init__(
         self,
-        inner: ProjectKnowledge,
+        inner: _KnowledgeReads,
         recorder: KnowledgeReadRecorder,
         *,
         monotonic: Callable[[], float] = time.perf_counter,
@@ -93,6 +100,11 @@ class MeasuredProjectKnowledge:
         self, reader: KnowledgeReaderDto, query: KnowledgeItemReadDto
     ) -> KnowledgeItemDto:
         return await self._measured("item", self._inner.read_item(reader, query))
+
+    async def read_changes(
+        self, reader: KnowledgeReaderDto, query: KnowledgeChangesReadDto
+    ) -> KnowledgeChangesDto:
+        return await self._measured("changes", self._inner.read_changes(reader, query))
 
     async def read_summary(
         self, reader: KnowledgeReaderDto, project_id: Tsid, approval_version: int | None = None

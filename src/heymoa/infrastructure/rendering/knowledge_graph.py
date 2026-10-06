@@ -120,9 +120,8 @@ def _relation_line(
         )
     else:
         sentence = f"{kind.definition.label}: " + _SENTENCES[kind].format(new=new, old=old)
-    parts = [
-        f"- [{references.relations.label_of(relation.id)}] {sentence}. 이유: {relation.reason}"
-    ]
+    reason = f". 이유: {relation.reason}" if relation.reason is not None else ""
+    parts = [f"- [{references.relations.label_of(relation.id)}] {sentence}{reason}"]
     if relation.conditions:
         parts.append(f"조건: {relation.conditions}")
     if relation.evidence:

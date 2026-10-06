@@ -14,16 +14,12 @@ from tests.unit.application.knowledge_graph.graph_double import (
     relation,
 )
 
-from heymoa.application.dto.knowledge_summary import KnowledgeSummaryDto
 from heymoa.application.dto.meeting_analysis.input import MeetingInputDto, MeetingProposalDto
 from heymoa.application.dto.meeting_analysis.report import TargetCollectionReportDto
 from heymoa.application.dto.project_analysis.input import ApprovedItemDto, ApprovedReferenceDto
 from heymoa.application.dto.project_knowledge import (
-    KnowledgeEntriesDto,
-    KnowledgeItemDto,
-    KnowledgeItemReadDto,
-    KnowledgeItemsDto,
-    KnowledgeItemsReadDto,
+    KnowledgeChangesDto,
+    KnowledgeChangesReadDto,
     KnowledgeReaderDto,
     KnowledgeReadError,
     KnowledgeReadFailure,
@@ -45,45 +41,17 @@ from heymoa.application.services.project_analysis.project_index_sync_service imp
 from heymoa.domain.value_objects.proposal import ProposalKind
 
 
-class _Knowledge:
-    """서버의 현재 승인 버전으로 페이지 목록을 차례로 냅니다. 마지막 페이지만 `more` 가 거짓입니다."""
+class _Changes:
+    """서버에 바뀐 것이 없습니다. 색인이 요청 버전보다 뒤처졌을 때만 읽힙니다."""
 
-    def __init__(
-        self,
-        pages: list[tuple[ApprovedItemDto, ...]],
-        *,
-        version: int = VERSION,
-        conflict_at: int | None = None,
-    ) -> None:
-        self.pages = pages
-        self.version = version
-        self.conflict_at = conflict_at
-        """이 순번의 읽기에서 다른 확정이 승인 버전을 올려 서버가 CONFLICT 로 답합니다."""
-        self.reads: list[KnowledgeItemsReadDto] = []
+    def __init__(self) -> None:
+        self.reads: list[KnowledgeChangesReadDto] = []
 
-    async def read_items(
-        self, reader: KnowledgeReaderDto, query: KnowledgeItemsReadDto
-    ) -> KnowledgeItemsDto:
+    async def read_changes(
+        self, reader: KnowledgeReaderDto, query: KnowledgeChangesReadDto
+    ) -> KnowledgeChangesDto:
         self.reads.append(query)
-        index = len(self.reads) - 1
-        if index == self.conflict_at:
-            raise KnowledgeReadError(KnowledgeReadFailure.CONFLICT)
-        page = index % len(self.pages)
-        items = self.pages[page]
-        more = page + 1 < len(self.pages)
-        return KnowledgeItemsDto(
-            self.version, KnowledgeEntriesDto(items, more, items[-1].reference.id if more else None)
-        )
-
-    async def read_item(
-        self, reader: KnowledgeReaderDto, query: KnowledgeItemReadDto
-    ) -> KnowledgeItemDto:
-        raise AssertionError("따라잡기는 항목 상세를 읽지 않습니다")
-
-    async def read_summary(
-        self, reader: KnowledgeReaderDto, project_id: Tsid, approval_version: int | None = None
-    ) -> KnowledgeSummaryDto:
-        raise AssertionError("따라잡기는 요약을 읽지 않습니다")
+        return KnowledgeChangesDto(VERSION, (), (), None)
 
 
 class _Index:
@@ -99,16 +67,17 @@ class _Index:
         self.items = items
         self.by_content = by_content
         """명제 문장마다 따로 잴 축입니다. 주면 여기 없는 명제는 아무 축도 넘지 않습니다."""
-        self.replaced: list[tuple[int, tuple[ApprovedItemDto, ...]]] = []
         self.queries: list[tuple[str, ...]] = []
 
     async def find_version(self, project_id: Tsid) -> int | None:
         return self.version
 
-    async def replace_all(
-        self, project_id: Tsid, approval_version: int, items: tuple[ApprovedItemDto, ...]
+    async def apply_changes(
+        self, project_id: Tsid, items: tuple[ApprovedItemDto, ...], ended: tuple[Tsid, ...]
     ) -> None:
-        self.replaced.append((approval_version, items))
+        raise AssertionError("서버에 바뀐 것이 없습니다")
+
+    async def advance_version(self, project_id: Tsid, approval_version: int) -> None:
         self.version = approval_version
 
     async def find_all_by_references(
@@ -154,7 +123,6 @@ class _Observer:
 def _candidates(
     index: _Index,
     graph: FakeKnowledgeGraph,
-    knowledge: _Knowledge | None = None,
     observer: _Observer | None = None,
     monotonic: Callable[[], float] = lambda: 0.0,
     **overrides: int | float,
@@ -168,7 +136,7 @@ def _candidates(
         "index_embedding_batch": 8,
     }
     return ProjectCandidateService(
-        ProjectIndexSyncService(knowledge or _Knowledge([()]), index),
+        ProjectIndexSyncService(_Changes(), index),
         index,
         GraphRetriever(graph, policy()),
         ProjectCandidatePolicy.model_validate({**values, **overrides}),
@@ -179,38 +147,6 @@ def _candidates(
 
 def _pinned(meeting: MeetingInputDto) -> MeetingInputDto:
     return replace(meeting, project_id=PROJECT, approval_version=VERSION)
-
-
-async def test_색인_승인_버전이_요청과_같으면_서버를_읽지_않습니다() -> None:
-    knowledge, index = _Knowledge([(item(1),)]), _Index(version=3)
-    version = await ProjectIndexSyncService(knowledge, index).catch_up(READER, PROJECT, 3)
-    assert (version, knowledge.reads, index.replaced) == (3, [], [])
-
-
-async def test_승인_버전이_다르면_첫_페이지를_버전_없이_읽고_응답_버전으로_이어_읽습니다() -> None:
-    stale = replace(item(3), current=False)
-    knowledge = _Knowledge([(item(1), stale), (item(2, revision=4),)], version=5)
-    index = _Index(version=2)
-    version = await ProjectIndexSyncService(knowledge, index).catch_up(READER, PROJECT, 3)
-    assert (
-        version,
-        [(read.approval_version, read.page.after) for read in knowledge.reads],
-        index.replaced,
-    ) == (5, [(None, None), (5, stale.reference.id)], [(5, (item(1), item(2, revision=4)))])
-
-
-async def test_서버의_현재_버전이_이미_색인과_같으면_색인을_바꾸지_않습니다() -> None:
-    knowledge, index = _Knowledge([(item(1),)], version=5), _Index(version=5)
-    version = await ProjectIndexSyncService(knowledge, index).catch_up(READER, PROJECT, 3)
-    assert (version, len(knowledge.reads), index.replaced) == (5, 1, [])
-
-
-async def test_이어_읽는_도중_승인_버전이_바뀌면_색인을_바꾸지_않고_충돌을_전파합니다() -> None:
-    knowledge = _Knowledge([(item(1),), (item(2),)], version=5, conflict_at=1)
-    index = _Index(version=2)
-    with pytest.raises(KnowledgeReadError) as raised:
-        await ProjectIndexSyncService(knowledge, index).catch_up(READER, PROJECT, 3)
-    assert (raised.value.code, index.replaced) == (KnowledgeReadFailure.CONFLICT, [])
 
 
 async def test_철회한_명제는_후보_질의에_싣지_않습니다(meeting: MeetingInputDto) -> None:
@@ -319,7 +255,7 @@ async def test_현재_명제가_없으면_색인도_서버도_읽지_않습니�
     collected = await _candidates(index, FakeKnowledgeGraph((), ())).collect_targets(
         READER, replace(meeting, proposals=())
     )
-    assert (collected.targets, index.queries, index.replaced) == ((), [], [])
+    assert (collected.targets, index.queries) == ((), [])
 
 
 async def test_후보에서_저장된_관계를_따라_현재_이웃만_더합니다(meeting: MeetingInputDto) -> None:

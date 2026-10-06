@@ -20,14 +20,10 @@ from sqlalchemy import text
 
 from benchmarks.meeting.cases import read_meeting_input
 from heymoa.application.dto.knowledge_graph import GraphTraversalDto, TraversalResultDto
-from heymoa.application.dto.knowledge_summary import KnowledgeSummaryDto
 from heymoa.application.dto.project_analysis.input import ApprovedItemDto, ApprovedReferenceDto
 from heymoa.application.dto.project_knowledge import (
-    KnowledgeEntriesDto,
-    KnowledgeItemDto,
-    KnowledgeItemReadDto,
-    KnowledgeItemsDto,
-    KnowledgeItemsReadDto,
+    KnowledgeChangesDto,
+    KnowledgeChangesReadDto,
     KnowledgeReaderDto,
 )
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid
@@ -68,25 +64,15 @@ class _Hit:
 
 
 class _Knowledge:
-    """골든 셋 항목 전부를 한 페이지로 돌려주는 서버 지식 조회 대역입니다."""
+    """골든 셋 항목 전부를 한 쪽 변경분으로 돌려주는 서버 대역입니다."""
 
     def __init__(self, items: tuple[ApprovedItemDto, ...]) -> None:
         self._items = items
 
-    async def read_items(
-        self, reader: KnowledgeReaderDto, query: KnowledgeItemsReadDto
-    ) -> KnowledgeItemsDto:
-        return KnowledgeItemsDto(APPROVAL_VERSION, KnowledgeEntriesDto(self._items, False, None))
-
-    async def read_item(
-        self, reader: KnowledgeReaderDto, query: KnowledgeItemReadDto
-    ) -> KnowledgeItemDto:
-        raise AssertionError("후보 고르기는 항목 상세를 읽지 않습니다")
-
-    async def read_summary(
-        self, reader: KnowledgeReaderDto, project_id: Tsid, approval_version: int | None = None
-    ) -> KnowledgeSummaryDto:
-        raise AssertionError("후보 고르기는 요약을 읽지 않습니다")
+    async def read_changes(
+        self, reader: KnowledgeReaderDto, query: KnowledgeChangesReadDto
+    ) -> KnowledgeChangesDto:
+        return KnowledgeChangesDto(APPROVAL_VERSION, self._items, (), None)
 
 
 class _NoRelations:

@@ -24,7 +24,12 @@ __all__ = ["KnowledgeIndexObserver", "KnowledgeIndexRecorder", "MeasuredProjectK
 
 logger = logging.getLogger(__name__)
 type Operation = Literal[
-    "load_version", "replace_items", "load_items", "measure_axes", "measure_eligible"
+    "load_version",
+    "apply_changes",
+    "advance_version",
+    "load_items",
+    "measure_axes",
+    "measure_eligible",
 ]
 type Outcome = Literal["success", "failure", "cancelled"]
 
@@ -70,11 +75,14 @@ class MeasuredProjectKnowledgeIndex:
     async def find_version(self, project_id: Tsid) -> int | None:
         return await self._measured("load_version", self._inner.find_version(project_id))
 
-    async def replace_all(
-        self, project_id: Tsid, approval_version: int, items: tuple[ApprovedItemDto, ...]
+    async def apply_changes(
+        self, project_id: Tsid, items: tuple[ApprovedItemDto, ...], ended: tuple[Tsid, ...]
     ) -> None:
+        await self._measured("apply_changes", self._inner.apply_changes(project_id, items, ended))
+
+    async def advance_version(self, project_id: Tsid, approval_version: int) -> None:
         await self._measured(
-            "replace_items", self._inner.replace_all(project_id, approval_version, items)
+            "advance_version", self._inner.advance_version(project_id, approval_version)
         )
 
     async def find_all_by_references(

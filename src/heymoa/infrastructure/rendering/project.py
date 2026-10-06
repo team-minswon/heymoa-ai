@@ -43,9 +43,13 @@ def _approved(project: ProjectSnapshotDto) -> dict[str, Any]:
                 "kind": item.kind,
                 "label": item.label,
                 "definition_version": item.definition_version,
-                "reason": item.reason,
                 "conditions": item.conditions,
-                "evidence": [evidence.number_of(id_) for id_ in item.evidence],
+                **({"reason": item.reason} if item.reason is not None else {}),
+                **(
+                    {"evidence": [evidence.number_of(id_) for id_ in item.evidence]}
+                    if item.evidence
+                    else {}
+                ),
             }
             for item in project.current_relations
         ],

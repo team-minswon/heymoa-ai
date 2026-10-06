@@ -78,13 +78,15 @@ class ProjectKnowledgeDao(BaseDao, ProjectKnowledgeRepository):
         )
         return None if version is None else int(version)
 
-    async def replace_all(
-        self, project_id: Tsid, approval_version: int, items: tuple[ApprovedItemDto, ...]
+    async def apply_changes(
+        self, project_id: Tsid, items: tuple[ApprovedItemDto, ...], ended: tuple[Tsid, ...]
     ) -> None:
-        if not await self._replace_rows(project_id, approval_version, items):
-            return
+        await self._write_changes(project_id, items, ended)
         await self._fill_embeddings(project_id)
-        await self._save_version(project_id, approval_version)
+
+    @transactional()
+    def advance_version(self, project_id: Tsid, approval_version: int) -> None:
+        current_session().execute(_advance_version(str(project_id), approval_version))
 
     async def find_all_by_references(
         self, project_id: Tsid, references: tuple[ApprovedReferenceDto, ...]
@@ -112,18 +114,6 @@ class ProjectKnowledgeDao(BaseDao, ProjectKnowledgeRepository):
         vectors = await self._proposal_vectors(proposals)
         per_query = await self._measure(project_id, texts, vectors, floor)
         return EligibleScoresDto(per_query, len(proposals) * items)
-
-    @transactional()
-    def _save_version(self, project_id: Tsid, approval_version: int) -> None:
-        """그 사이 다른 교체가 행을 바꿨으면 아무것도 쓰지 않습니다. 버전은 행을 마지막에 바꾼 교체의 것입니다."""
-        current_session().execute(
-            update(_VERSION)
-            .where(
-                _VERSION.project_id == str(project_id),
-                _VERSION.replacing_version == approval_version,
-            )
-            .values(approval_version=_VERSION.replacing_version)
-        )
 
     @transactional(READ_ONLY)
     def _load_items(
@@ -220,30 +210,20 @@ class ProjectKnowledgeDao(BaseDao, ProjectKnowledgeRepository):
         return tuple(tuple(axes) for axes in measured)
 
     @transactional()
-    def _replace_rows(
-        self, project_id: Tsid, approval_version: int, items: tuple[ApprovedItemDto, ...]
-    ) -> bool:
-        """교체 표시와 행 교체를 한 트랜잭션에서 합니다. 표시가 곧 마지막으로 행을 바꾼 교체입니다.
-
-        이미 더 새 승인 버전이 행을 바꿨으면 아무것도 바꾸지 않고 거짓입니다.
-        """
+    def _write_changes(
+        self, project_id: Tsid, items: tuple[ApprovedItemDto, ...], ended: tuple[Tsid, ...]
+    ) -> None:
+        """끝난 항목을 지우고 바뀐 항목을 덮어씁니다. 한 트랜잭션이라 반쯤 쓴 쪽이 남지 않습니다."""
         session = current_session()
-        project = str(project_id)
-        # 같은 프로젝트의 행 교체를 한 번에 하나로 둡니다. 트랜잭션이 끝나면 풀립니다.
-        key = f"project-knowledge-index:{project_id}"
-        session.execute(select(func.pg_advisory_xact_lock(func.hashtext(key))))
-        if session.scalar(_mark_replacing(project, approval_version)) is None:
-            return False
-        rows = [to_index_row(project_id, item) for item in items]
-        session.execute(
-            delete(_ITEM).where(
-                _ITEM.project_id == project, _ITEM.item_id.not_in([row["item_id"] for row in rows])
+        if ended:
+            session.execute(
+                delete(_ITEM).where(
+                    _ITEM.project_id == str(project_id),
+                    _ITEM.item_id.in_([str(item_id) for item_id in ended]),
+                )
             )
-        )
-        if rows:
-            # 행마다 한 문장을 executemany 한 번으로 보냅니다. 승인 버전이 바뀐 따라잡기에서만 돕니다.
-            session.execute(_upsert_items(), rows)
-        return True
+        if items:
+            session.execute(_upsert_items(), [to_index_row(project_id, item) for item in items])
 
     async def _fill_embeddings(self, project_id: Tsid) -> None:
         """임베딩이 없는 행을 묶음으로 채웁니다.
@@ -290,27 +270,32 @@ class ProjectKnowledgeDao(BaseDao, ProjectKnowledgeRepository):
         current_session().execute(statement, rows)
 
 
-def _mark_replacing(project_id: str, approval_version: int) -> Any:
-    """행을 바꾸는 트랜잭션 안에서 적습니다. 마지막으로 행을 바꾼 교체가 누구인지가 여기 남습니다.
+def _advance_version(project_id: str, approval_version: int) -> Any:
+    """적힌 승인 버전보다 클 때만 바꿉니다. 늦게 끝난 옛 따라잡기가 판을 되돌리지 못합니다.
 
-    이미 더 새 승인 버전이 행을 바꿨으면 아무 행도 돌려주지 않아, 늦게 온 옛 교체가 색인을 되돌리지
-    못합니다.
+    `replacing_version` 은 옛 전체 교체가 쓰던 칸이라 읽지 않습니다. 비울 수 없어 처음 적을 때 같은 값을 둡니다.
     """
     statement = insert(_VERSION).values(
-        project_id=project_id, approval_version=None, replacing_version=approval_version
+        project_id=project_id,
+        approval_version=approval_version,
+        replacing_version=approval_version,
     )
     return statement.on_conflict_do_update(
         index_elements=[_VERSION.project_id],
         set_={
-            "approval_version": null(),
-            "replacing_version": statement.excluded.replacing_version,
+            "approval_version": func.greatest(
+                _VERSION.approval_version, statement.excluded.approval_version
+            )
         },
-        where=_VERSION.replacing_version <= statement.excluded.replacing_version,
-    ).returning(_VERSION.project_id)
+    )
 
 
 def _upsert_items() -> Any:
-    """revision 이 그대로면 산 벡터를 둡니다. 바뀌었으면 비워서 새로 삽니다."""
+    """저장된 것보다 옛 revision 은 쓰지 않습니다. 같으면 산 벡터를 두고, 바뀌었으면 비워서 새로 삽니다.
+
+    끝난 항목은 지우기만 해서, 같은 프로젝트를 동시에 따라잡는 옛 읽기가 지운 뒤에 쓰면 그 항목이
+    되살아납니다. 묘비 칸이 필요하면 마이그레이션으로 더합니다.
+    """
     statement = insert(_ITEM)
     excluded = statement.excluded
     same = _ITEM.revision == excluded.revision
@@ -332,6 +317,7 @@ def _upsert_items() -> Any:
             "embedding": case((same, _ITEM.embedding), else_=null()),
             "embedding_model": case((same, _ITEM.embedding_model), else_=null()),
         },
+        where=_ITEM.revision <= excluded.revision,
     )
 
 
