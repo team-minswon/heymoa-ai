@@ -29,12 +29,15 @@ def test_관계는_적힌_칸의_종류로_초안이_됩니다() -> None:
     ]
 
 
-def test_그_종류가_받지_않는_출발_명제는_그_관계만_버립니다() -> None:
-    """대체는 결정에서만 나갑니다. 이슈 I1 에서 나가는 대체는 스키마가 받지 않습니다."""
-    drafts = ProjectRelationOutput.model_validate(
-        _output(replaces=[_link("I1"), _link("D1")])
-    ).to_drafts()
-    assert ([draft.source for draft in drafts.relations], drafts.rejected) == (["D1"], 1)
+def test_그_종류가_받지_않는_출발도_호출을_깨지_않고_선별에_넘깁니다() -> None:
+    """패턴을 강제하지 않는 제공자가 이슈 I1 에서 나가는 대체 하나만 내도 영역이 실패하지 않습니다."""
+    drafts = ProjectRelationOutput.model_validate(_output(replaces=[_link("I1")])).to_drafts()
+    assert ([draft.source for draft in drafts.relations], drafts.rejected) == (["I1"], 0)
+
+
+def test_스키마는_칸마다_받는_출발_종류를_패턴으로_싣습니다() -> None:
+    schema = ProjectRelationOutput.model_json_schema()
+    assert schema["$defs"]["ReplacesOutput"]["properties"]["source"]["pattern"] == "^[D][0-9]+$"
 
 
 def test_현황_보고는_완료_칸의_출발입니다() -> None:

@@ -1,16 +1,15 @@
 """이번 회의 명제 → 프로젝트 항목 관계와 기존 할 일 변경의 구조화 출력입니다.
 
-관계는 종류마다 칸(`replaces`·`mentions`…)이 따로이고, 칸마다 그 종류가 받는 출발 명제 종류의 라벨만
-받습니다. 그래서 이슈에서 나가는 대체 같은 조합은 출력이 받지 않습니다. 도착은 `project_items` 의
-번호이고 도착 종류는 `screen_project_relations` 가 마지막으로 봅니다. 끝낼 표시와 할 일 상태는 출력에
+관계는 종류마다 칸(`replaces`·`mentions`…)이 따로이고, 칸의 스키마가 그 종류가 받는 출발 명제 종류의
+라벨만 내게 묶습니다. 그래서 이슈에서 나가는 대체 같은 조합은 모델이 내지 않습니다. 도착은
+`project_items` 의 번호이고, 출발·도착 종류는 `screen_project_relations` 가 마지막으로 봅니다. 끝낼 표시와 할 일 상태는 출력에
 없습니다 — 코드가 관계 종류 정의에서 붙입니다. enum 필드의 설명은 `$ref` 옆에 둘 수 없어 클래스
 docstring 에 둡니다. 출력 한 벌의 중첩 모델이라 한 파일에 둡니다.
 """
 
-from typing import Annotated, Any
+from typing import Any
 
 from pydantic import (
-    AfterValidator,
     BaseModel,
     ConfigDict,
     Field,
@@ -65,32 +64,23 @@ class ProjectLinkOutput(BaseModel):
 
 
 def _link_output(kind: ProjectRelationKind) -> type[ProjectLinkOutput]:
-    """그 종류가 받는 출발 명제 종류의 라벨만 `source` 로 받는 관계 모델입니다. 규칙은 종류 정의에서 읽습니다.
+    """그 종류가 받는 출발 명제 종류의 라벨을 `source` 스키마 패턴으로 싣는 관계 모델입니다.
 
-    스키마에는 라벨 패턴을 싣고, 받을 때는 라벨 뒤 설명을 걷어 낸 다음 종류 글자만 봅니다 — 패턴을
-    검증에 걸면 `D1(결정): …` 처럼 설명을 붙인 관계가 통째로 버려집니다.
+    규칙은 종류 정의에서 읽습니다. 패턴은 모델 출력을 묶는 쪽에만 걸고 받을 때는 검증하지 않습니다 —
+    패턴을 강제하지 않는 제공자가 어긋난 라벨 하나만 내면 항목 검증이 영역 전체를 실패시킵니다.
+    어긋난 라벨은 선별이 그 관계만 버립니다.
     """
     letters = "".join(
         KIND_PREFIXES[source]
         for source in SOURCE_KINDS
         if any(kind.accepts(source, target) for target in ProposalKind)
     )
-
-    def accepts(label: str) -> str:
-        if label[:1].upper() not in letters:
-            raise ValueError(f"{kind.value} 의 출발은 {letters} 명제입니다")
-        return label
-
     source = Field(
         description=f"출발 명제 라벨입니다. {letters} 로 시작하는 것만 씁니다",
         json_schema_extra={"pattern": rf"^[{letters}][0-9]+$"},
     )
     name = "".join(part.title() for part in kind.value.split("_"))
-    return create_model(
-        f"{name}Output",
-        __base__=ProjectLinkOutput,
-        source=(Annotated[ProposalLabel, AfterValidator(accepts)], source),
-    )
+    return create_model(f"{name}Output", __base__=ProjectLinkOutput, source=(ProposalLabel, source))
 
 
 class AssigneeChangeOutput(BaseModel):
