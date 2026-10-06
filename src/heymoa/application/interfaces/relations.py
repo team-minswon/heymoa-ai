@@ -21,6 +21,7 @@ __all__ = [
     "RelationJudgeError",
     "RelationEventRepository",
     "RelationLedgerError",
+    "RelationLedgerRejectedError",
     "RelationClaimRepository",
     "UnjudgedNoteDto",
 ]
@@ -75,7 +76,10 @@ class UnjudgedNoteDto:
     watermark_sequence: int
     """마지막으로 적용한 전사입니다. 스냅숏을 이 자리로 읽습니다."""
     propositions: frozenset[str]
-    """색인이 열렸다고 아는, 판정을 안 받은 명제입니다."""
+    """색인이 열렸다고 아는, 판정을 안 받은 명제입니다. 비면 다 판정한 회의라 표시만 지웁니다."""
+    mark: int
+    """읽은 때의 판정 대기 표시 번호입니다. 그사이 새로 표시됐으면 `mark_drained` 가 지우지 않습니다."""
+    ended: bool = False
 
 
 class RelationQueueRepository(ABC):
@@ -88,11 +92,15 @@ class RelationQueueRepository(ABC):
 
     @abstractmethod
     async def find_unjudged_notes(self, limit: int) -> tuple[UnjudgedNoteDto, ...]:
-        """lane 이 서 있고 적용한 전사가 있는 회의 중 판정 안 받은 열린 명제가 남은 것만 냅니다.
+        """판정 대기로 표시된 회의를 오래 기다린 것부터 냅니다. lane 이 서 있고 적용한 전사가 있어야 합니다.
 
-        신호를 놓친 회의를 폴링이 잇는 자리이고, 끝난 회의의 남은 도착분도 여기서 끝까지 판정합니다.
-        멈춘 lane 은 스냅숏을 못 읽으므로 내지 않습니다.
+        색인에 열린 명제가 들어오면 그 회의를 표시합니다. 신호를 놓친 회의를 폴링이 잇는 자리이고,
+        끝난 회의의 남은 도착분도 여기서 끝까지 판정합니다. 멈춘 lane 은 스냅숏을 못 읽으므로 내지 않습니다.
         """
+
+    @abstractmethod
+    async def mark_drained(self, note_id: Tsid, mark: int) -> None:
+        """판정 안 받은 열린 명제가 없고 `mark` 뒤로 새 표시가 없으면 판정 대기 표시를 지웁니다."""
 
     @abstractmethod
     async def find_judged_by_note_id(self, note_id: Tsid) -> frozenset[str]: ...
@@ -119,6 +127,10 @@ class RelationClaimRepository(ABC):
 
 class RelationLedgerError(Exception):
     """이력을 읽거나 쓰지 못했습니다. 이 cycle의 관계만 실패하고 lane은 계속 돕니다."""
+
+
+class RelationLedgerRejectedError(RelationLedgerError):
+    """원장이 요청 자체를 받지 않습니다. 같은 요청을 다시 해도 같으므로 다시 하지 않습니다."""
 
 
 class RelationJudgeError(Exception):

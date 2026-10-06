@@ -36,6 +36,11 @@ class LiveProgressRecord(Base):
         "relation_lease_expires_at", DateTime(timezone=True)
     )
     """관계 흐름을 도는 태스크의 담당이 끝나는 DB 시각입니다. 지나면 다른 태스크가 넘겨받습니다."""
+    relation_mark: Mapped[int] = mapped_column(BigInteger, default=0)
+    """색인에 열린 명제가 들어올 때마다 오르는 판정 대기 번호입니다. `relation_drained_mark` 보다 크면 대기입니다."""
+    relation_drained_mark: Mapped[int] = mapped_column(BigInteger, default=0)
+    relation_marked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    """마지막으로 표시한 시각입니다. 폴링이 오래 기다린 회의부터 집습니다."""
 
     def to_progress(self) -> LiveProgressDto:
         return LiveProgressDto(

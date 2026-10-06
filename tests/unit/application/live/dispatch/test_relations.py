@@ -17,9 +17,11 @@ from heymoa.application.interfaces.relations import (
     RelationJudge,
     RelationJudgeError,
     RelationLedgerError,
+    RelationLedgerRejectedError,
 )
 from heymoa.application.services.relations.live_relation_service import (
     LiveRelationService,
+    RelationSkip,
 )
 from heymoa.application.services.relations.stage import RelationStage
 from heymoa.application.dto.live.change import ChangeDto
@@ -305,3 +307,93 @@ async def test_앞_변화가_실패를_쌓아도_새_끝점_변화는_자기_상
         await relations.tick()
 
     assert flow.calls == 5
+
+
+class _RejectedFlow(_AlwaysFailingFlow):
+    """원장이 요청을 받지 않습니다. 다시 해도 같습니다."""
+
+    async def run_relations(
+        self, snapshot: LiveSnapshotDto, changes: Sequence[ChangeDto]
+    ) -> RelationCountsDto | None:
+        self.calls += 1
+        raise RelationLedgerRejectedError("400")
+
+
+def _polled(
+    flow: RelationFlow, *, ended: bool = False
+) -> tuple[LiveRelationService, FakeLiveProgresses]:
+    """판정 대기 회의 하나와, 판정 안 받은 열린 명제 둘을 둡니다."""
+    repository = FakeLiveProgresses({NOTE: LiveProgressDto(NOTE, 1, 1 if ended else None)})
+    repository.indexed_open[NOTE] = {Tsid(1).to_string(), Tsid(2).to_string()}
+    service = LiveRelationService(
+        flow,
+        _ScriptedRuns(snapshots=[_with_arrivals()] * 10),
+        repository,
+        repository,
+        notes_per_tick=8,
+        lease_seconds=60,
+        retry_limit=3,
+    )
+    return service, repository
+
+
+async def test_다_판정한_대기_회의는_흐름_없이_표시만_지운다() -> None:
+    flow = _AlwaysFailingFlow()
+    service, repository = _polled(flow)
+    repository.relation_judged[NOTE] = {Tsid(1).to_string(), Tsid(2).to_string()}
+
+    await service.tick()
+
+    assert (flow.calls, repository.relation_drained) == (0, {NOTE: 1})
+
+
+async def test_폴링_흐름이_상한까지_실패하면_남은_도착을_판정받은_것으로_적고_버린다() -> None:
+    """원장이 오래 막혀도 같은 회의를 끝없이 다시 묻지 않습니다."""
+    flow = _AlwaysFailingFlow()
+    service, repository = _polled(flow)
+    for _ in range(3):
+        await service.tick()
+
+    report = await service.tick()
+
+    assert (flow.calls, repository.relation_drained, report.skipped) == (
+        3,
+        {NOTE: 1},
+        {RelationSkip.EXHAUSTED: 1},
+    )
+
+
+async def test_원장이_요청을_거절하면_다시_묻지_않고_버린다() -> None:
+    flow = _RejectedFlow()
+    service, repository = _polled(flow)
+    await service.tick()
+    await service.tick()
+
+    assert (flow.calls, repository.relation_judged[NOTE]) == (
+        1,
+        {Tsid(1).to_string(), Tsid(2).to_string()},
+    )
+
+
+async def test_끝난_회의의_남은_도착_수를_보고합니다() -> None:
+    service, _ = _polled(_AlwaysFailingFlow(), ended=True)
+    assert (await service.tick()).ended_unjudged == (2,)
+
+
+async def test_원장이_거절한_흐름의_끝점_변화는_다시_띄우지_않는다() -> None:
+    flow = _RejectedFlow()
+    relations = LiveRelationService(
+        flow,
+        _ScriptedRuns(),
+        FakeLiveProgresses(),
+        FakeLiveProgresses(),
+        notes_per_tick=8,
+        lease_seconds=60,
+        retry_limit=3,
+    )
+    correct = ChangeDto(1, Operation.CORRECT, _proposal(1, ProposalKind.DECISION), None, None, ())
+
+    await relations.start_relations(_with_arrivals(), (correct,))
+    await relations.tick()
+
+    assert flow.calls == 1

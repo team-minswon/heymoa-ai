@@ -733,3 +733,43 @@ async def test_임베딩이_빈_회의만_색인_작업에_든다(index: Proposa
     await index.update_embeddings(NOTE, 64)
 
     assert (before, await index.find_unembedded_notes(8)) == ((NOTE,), ())
+
+
+def _relation_mark(url: str) -> int:
+    engine = create_engine(url)
+    with engine.connect() as conn:
+        mark = conn.execute(
+            text("SELECT relation_mark FROM live_context_progress WHERE note_id = :n"),
+            {"n": str(NOTE)},
+        ).scalar_one()
+    engine.dispose()
+    return int(mark)
+
+
+@pytest.fixture
+def progress(empty: str) -> Iterator[str]:
+    """색인을 쓰는 회의는 분류 lane 이 진행 행을 먼저 세웁니다."""
+    engine = create_engine(empty)
+    with engine.begin() as conn:
+        conn.execute(text("DELETE FROM live_context_progress WHERE note_id = :n"), {"n": str(NOTE)})
+        conn.execute(
+            text("INSERT INTO live_context_progress (note_id) VALUES (:n)"), {"n": str(NOTE)}
+        )
+    engine.dispose()
+    yield empty
+    engine = create_engine(empty)
+    with engine.begin() as conn:
+        conn.execute(text("DELETE FROM live_context_progress WHERE note_id = :n"), {"n": str(NOTE)})
+    engine.dispose()
+
+
+async def test_열린_명제를_넣으면_회의를_관계_판정_대기로_표시합니다(
+    index: ProposalIndexDao, progress: str
+) -> None:
+    await index.upsert_all(NOTE, [_revision()])
+    assert _relation_mark(progress) == 1
+
+
+async def test_닫힌_명제만_넣으면_표시하지_않습니다(index: ProposalIndexDao, progress: str) -> None:
+    await index.upsert_all(NOTE, [replace(_revision(), closed=True)])
+    assert _relation_mark(progress) == 0

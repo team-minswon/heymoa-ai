@@ -14,7 +14,11 @@ import httpx
 from pydantic import BaseModel, ValidationError
 
 from heymoa.application.identifiers.tsid import Tsid
-from heymoa.application.interfaces.relations import RelationEventRepository, RelationLedgerError
+from heymoa.application.interfaces.relations import (
+    RelationEventRepository,
+    RelationLedgerError,
+    RelationLedgerRejectedError,
+)
 from heymoa.application.policies.relations import RelationPolicy
 from heymoa.domain.value_objects.relation_lifecycle import (
     Actor,
@@ -42,6 +46,9 @@ _PAGE_LIMIT = 500
 
 _UNSTATED_REASON = "UNSTATED"
 """서버가 거절하면서 사유를 안 실었을 때 지표에 남기는 사유입니다."""
+
+_RETRYABLE_CLIENT_ERRORS = frozenset({408, 429})
+"""4xx 중 다시 하면 될 수 있는 응답입니다. 나머지 4xx 는 같은 요청을 다시 해도 같습니다."""
 
 _REMEMBERED_NOTES = 256
 """이력을 기억해 두는 회의 수입니다. 태스크 하나가 동시에 도는 회의보다 넉넉히 둡니다."""
@@ -110,7 +117,9 @@ class HttpRelationLedger(RelationEventRepository):
     def _to_body(self, event: RelationEventVo) -> RelationEventBody:
         rule = self._policy.relations.get(event.edge.kind)
         if rule is None:
-            raise RelationLedgerError(f"정책에 없는 관계라 보낼 수 없습니다: {event.edge.kind}")
+            raise RelationLedgerRejectedError(
+                f"정책에 없는 관계라 보낼 수 없습니다: {event.edge.kind}"
+            )
         origin = event.origin
         return RelationEventBody(
             type=event.type.value,
@@ -142,8 +151,11 @@ def _endpoint(proposal_id: str, revision: int) -> RelationEndpointBody:
 def _read[B: BaseModel](
     response: httpx.Response, path: str, envelope: type[SuccessResponse[B]]
 ) -> B:
-    if response.status_code != 200:
-        raise RelationLedgerError(f"{path}: server가 {response.status_code}로 답했습니다")
+    status = response.status_code
+    if 400 <= status < 500 and status not in _RETRYABLE_CLIENT_ERRORS:
+        raise RelationLedgerRejectedError(f"{path}: server가 {status}로 거절했습니다")
+    if status != 200:
+        raise RelationLedgerError(f"{path}: server가 {status}로 답했습니다")
     try:
         return envelope.model_validate_json(response.content).data
     except ValidationError as error:

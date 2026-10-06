@@ -172,8 +172,16 @@ flowchart LR
 
 - 시작은 두 자리다. 적용 직후 cycle 의 신호(`LiveRelationService.start_relations`)와, 판정 안 받은 열린
   명제가 색인(`candidate_index`)에 남은 회의를 집는 폴링(`find_unjudged_notes`). 신호를 놓치거나 프로세스가
-  죽어도 폴링이 잇는다. **끝난 회의도 남은 도착분을 끝까지 판정한다**(APP-922) — 폴링은 lane 이 서 있고 판정
-  안 받은 열린 명제가 남은 회의만 집으므로, 다 판정한 회의와 멈춘 lane 은 다시 띄우지 않는다.
+  죽어도 폴링이 잇는다. **끝난 회의도 남은 도착분을 끝까지 판정한다**(APP-922).
+- 폴링은 판정 대기로 표시된 회의만 본다. 색인에 열린 명제를 넣는 트랜잭션이 진행 행의 `relation_mark` 를
+  올리고(`relation_marked_at` 도 그 시각으로), 폴링은 `relation_mark > relation_drained_mark` 인 ACTIVE 회의를
+  오래 기다린 것부터 부분 색인(`ix_live_context_progress_relation_pending`)으로 집는다. 남은 것이 없으면
+  읽은 번호까지 지웠다고 적는다 — 그사이 다시 표시됐으면 번호가 달라 지우지 않는다. 0028 은 진행 중인 회의만
+  표시해 배포 때 지난 회의를 소급 판정하지 않는다.
+- 폴링 흐름이 `delivery_limit` 번 잇달아 실패하거나 원장이 요청을 거절하면(4xx·정책에 없는 관계,
+  `RelationLedgerRejectedError`) 남은 도착을 판정받은 것으로 적고 표시를 지운다(`skipped`{reason=exhausted}).
+  거절된 흐름의 끝점 변화도 다시 띄우지 않는다. 끝난 회의마다 남은 도착 수는
+  `heymoa.live_context.relation_ended_unjudged` 로 그린다.
 - 같은 회의는 이 프로세스에서 하나만 돈다. 도는 동안 온 신호는 대기열 없이 회의별로 합쳐 두고 실행이
   끝나면 한 번 더 돌린다. 같은 명제의 변경은 마지막 것이 이기고, 앞 신호에만 있던 명제는 닫힌 것으로 남겨
   끝점 반응에 판을 댈 수 있게 한다. 도는 동안 온 폴링은 건너뛴다. 합쳐 둔 것은 메모리에만 있어 프로세스가

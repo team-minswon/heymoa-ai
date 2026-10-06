@@ -82,3 +82,12 @@ def test_원장_이력에서_뺀_사건_수를_셉니다() -> None:
     meter = RecordingMeter()
     _report(meter)
     assert meter.counters["heymoa.live_context.relation_history_dropped"].calls == [(3, {})]
+
+
+def test_끝난_회의마다_남은_도착_수를_그립니다() -> None:
+    meter = RecordingMeter()
+    LiveRelationObserver(cast(Meter, meter)).report_tick(RelationTickReport(ended_unjudged=(4, 0)))
+    assert meter.histograms["heymoa.live_context.relation_ended_unjudged"].calls == [
+        (4, {}),
+        (0, {}),
+    ]

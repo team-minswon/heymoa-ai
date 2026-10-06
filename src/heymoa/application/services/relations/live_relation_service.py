@@ -4,8 +4,9 @@
 폴링 tick 은 색인에 판정 안 받은 명제가 남은 회의를 집어 새 스냅숏으로 띄웁니다. 신호를 놓치거나
 프로세스가 죽어도 tick 이 잇습니다.
 
-끝난 회의도 판정 안 받은 열린 명제가 남아 있으면 끝까지 판정합니다(APP-922). 폴링은 남은 것이 있는
-회의만 집으므로 다 판정한 회의를 계속 띄우지 않습니다.
+끝난 회의도 판정 안 받은 열린 명제가 남아 있으면 끝까지 판정합니다(APP-922). 폴링은 판정 대기로 표시된
+회의만 집고, 다 판정했으면 표시를 지워 다시 집지 않습니다. 폴링 흐름이 재시도 상한까지 실패하거나 원장이
+요청을 거절하면 남은 도착을 판정받은 것으로 적고 버립니다 — 안 그러면 같은 회의를 끝없이 다시 묻습니다.
 
 같은 회의는 이 프로세스에서 하나만 돕니다. 태스크 사이는 판정 전에 잡는 회의 담당(`RelationClaimRepository`)가
 막습니다. 도는 동안 온 신호는 대기열에 쌓지 않고 회의별로 합쳐 두었다가 (같은 명제의 변경은 마지막 것)
@@ -34,6 +35,7 @@ from heymoa.application.interfaces.live.runs import LiveRuns
 from heymoa.application.interfaces.relations import (
     RelationClaimRepository,
     RelationFlow,
+    RelationLedgerRejectedError,
     RelationQueueRepository,
     UnjudgedNoteDto,
 )
@@ -63,7 +65,7 @@ class RelationSkip(StrEnum):
     LEASED = "leased"
     """다른 태스크가 같은 회의의 담당을 쥐고 있습니다."""
     EXHAUSTED = "exhausted"
-    """실패한 흐름의 끝점 변화를 다시 띄울 횟수를 다 썼습니다. 그 변화는 버립니다."""
+    """실패한 흐름을 다시 띄울 횟수를 다 썼거나 원장이 거절했습니다. 끝점 변화나 회의의 남은 도착을 버립니다."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -86,6 +88,8 @@ class RelationTickReport:
     coalesced: int = 0
     """같은 회의가 돌고 있어 합쳐 둔 신호 수입니다. 실행이 끝나면 한 번 더 돌립니다."""
     find_error_type: str | None = None
+    ended_unjudged: tuple[int, ...] = ()
+    """이번 폴링이 집은 끝난 회의마다 판정 안 받은 열린 명제 수입니다."""
 
 
 @dataclass(slots=True)
@@ -142,6 +146,9 @@ class LiveRelationService:
         self._notes_per_tick = notes_per_tick
         self._lease_seconds = lease_seconds
         self._retry_limit = retry_limit
+        self._poll_failures: dict[Tsid, int] = {}
+        """회의 → 폴링 흐름이 잇달아 실패한 횟수입니다. 상한에 닿으면 남은 도착을 버립니다."""
+        self._ended_unjudged: list[int] = []
         self._failures: dict[Tsid, dict[str, int]] = {}
         """회의 → 끝점 명제 → 그 끝점 변화가 실패한 횟수입니다. 변화마다 세야 새 변화가 앞 변화의 실패를 물려받지 않습니다."""
         self._identifier = identifier
@@ -198,18 +205,39 @@ class LiveRelationService:
         except Exception as error:  # noqa: BLE001 — 다음 tick 이 다시 찾습니다
             return self._drain(type(error).__name__)
         for note in notes:
-            await self._start(
-                note.note_id,
-                RelationTrigger.POLL,
-                partial(self._load_snapshot_marking_closed, note),
-            )
+            if note.ended:
+                self._ended_unjudged.append(len(note.propositions))
+            if note.propositions and self._poll_failures.get(note.note_id, 0) < self._retry_limit:
+                await self._start(
+                    note.note_id,
+                    RelationTrigger.POLL,
+                    partial(self._load_snapshot_marking_closed, note),
+                )
+            else:
+                await self._settle_note_isolated(note)
         return self._drain(None)
+
+    async def _settle_note_isolated(self, note: UnjudgedNoteDto) -> None:
+        """남은 도착을 판정받은 것으로 적고(상한에 닿았으면) 판정 대기 표시를 지웁니다. 실패는 여기서 멈춥니다."""
+        try:
+            if note.propositions:
+                await self._arrivals.save_judged(note.note_id, sorted(note.propositions))
+                self._skipped[RelationSkip.EXHAUSTED] += 1
+            await self._arrivals.mark_drained(note.note_id, note.mark)
+            self._poll_failures.pop(note.note_id, None)
+        except Exception as error:  # noqa: BLE001 — 다음 tick 이 같은 회의를 다시 집습니다
+            self._finished.append(
+                RelationRunReport(
+                    note.note_id, RelationTrigger.POLL, 0, error_type=type(error).__name__
+                )
+            )
 
     def _drain(self, find_error_type: str | None) -> RelationTickReport:
         finished, self._finished = self._finished, []
         skipped, self._skipped = dict(self._skipped), Counter()
         coalesced, self._coalesced = self._coalesced, 0
-        return RelationTickReport(tuple(finished), skipped, coalesced, find_error_type)
+        ended, self._ended_unjudged = tuple(self._ended_unjudged), []
+        return RelationTickReport(tuple(finished), skipped, coalesced, find_error_type, ended)
 
     async def _start(
         self,
@@ -269,12 +297,31 @@ class LiveRelationService:
             finally:
                 await self._leases.unclaim(note_id, owner)
             self._failures.pop(note_id, None)
+            self._poll_failures.pop(note_id, None)
         except Exception as error:  # noqa: BLE001
             error_type = type(error).__name__
-            if given is not None and given[1]:
-                self._hold_failed(note_id, *given)
+            self._record_failure(note_id, trigger, error, given)
         elapsed = max(0, round((self._monotonic() - started) * 1000))
         self._finished.append(RelationRunReport(note_id, trigger, elapsed, counts, error_type))
+
+    def _record_failure(
+        self,
+        note_id: Tsid,
+        trigger: RelationTrigger,
+        error: Exception,
+        given: tuple[LiveSnapshotDto, Sequence[ChangeDto]] | None,
+    ) -> None:
+        """폴링 흐름의 실패를 세고 끝점 변화를 붙잡아 둡니다. 원장이 거절했으면 다시 띄우지 않습니다."""
+        rejected = isinstance(error, RelationLedgerRejectedError)
+        if trigger is RelationTrigger.POLL:
+            failures = self._poll_failures.get(note_id, 0) + 1
+            self._poll_failures[note_id] = self._retry_limit if rejected else failures
+        if given is None or not given[1]:
+            return
+        if rejected:
+            self._skipped[RelationSkip.EXHAUSTED] += 1
+        else:
+            self._hold_failed(note_id, *given)
 
     def _hold_failed(
         self, note_id: Tsid, snapshot: LiveSnapshotDto, changes: Sequence[ChangeDto]

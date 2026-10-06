@@ -843,3 +843,30 @@ def test_0010_downgrade가_승격한_값과_포기_표식을_metadata로_되돌�
         "run_key": "0HZX2K7M9Q4R1",
         "embedding_abandoned": "provider_rejected",
     }
+
+
+def test_0028은_진행_중인_회의만_관계_판정_대기로_표시한다(migrated: str) -> None:
+    """배포 때 끝난 회의를 소급 판정하지 않습니다(APP-922 사용자 결정)."""
+    _alembic(migrated, "downgrade", "0027")
+    try:
+        engine = create_engine(migrated)
+        with engine.begin() as conn:
+            conn.execute(
+                text(
+                    "INSERT INTO live_context_progress (note_id, watermark_sequence, "
+                    "boundary_sequence) VALUES ('0K9GVJT2C4Q81', 3, NULL), ('0K9GVJT2C4Q82', 3, 3)"
+                )
+            )
+        _alembic(migrated, "upgrade", "head")
+        with engine.connect() as conn:
+            rows = conn.execute(
+                text(
+                    "SELECT note_id, relation_mark > relation_drained_mark "
+                    "FROM live_context_progress ORDER BY note_id"
+                )
+            ).all()
+        engine.dispose()
+    finally:
+        _clear_live_ledger(migrated)
+
+    assert [tuple(row) for row in rows] == [("0K9GVJT2C4Q81", True), ("0K9GVJT2C4Q82", False)]

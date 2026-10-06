@@ -22,6 +22,7 @@ from heymoa.domain.value_objects.proposal import ProposalKind
 from heymoa.domain.value_objects.relation_lifecycle import RelationEdgeVo, RelationStatus
 from heymoa.infrastructure.agent.live.relations.graph import LangGraphRelationFlow
 from heymoa.infrastructure.persistence.live.relation_queue_dao import RelationQueueDao
+from heymoa.infrastructure.persistence.live.statements import ensure_progress_statement
 from heymoa.infrastructure.policies.loading import load_policies
 from heymoa.infrastructure.server.relation_ledger import HttpRelationLedger
 from tests.doubles.database import database_for
@@ -92,6 +93,9 @@ def _truncate(url: str) -> None:
 def queue(schema: str) -> Iterator[RelationQueueDao]:
     _truncate(schema)
     database = database_for(schema)
+    # 관계 흐름에 드는 회의는 분류 lane 이 진행 행을 먼저 세웁니다.
+    with database.engine.begin() as conn:
+        conn.execute(ensure_progress_statement(NOTE))
     yield RelationQueueDao(database)
     database.engine.dispose()
     _truncate(schema)

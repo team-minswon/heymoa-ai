@@ -37,6 +37,10 @@ class LiveRelationObserver:
         self._coalesced = self._meter.create_counter("heymoa.live_context.relation_flow.coalesced")
         """도는 동안 와서 합쳐 둔 신호 수입니다. 늘 높으면 판정이 적용 주기보다 느린 것입니다."""
         self._failures = self._meter.create_counter("heymoa.live_context.relation_flow.failure")
+        self._ended_unjudged = self._meter.create_histogram(
+            "heymoa.live_context.relation_ended_unjudged"
+        )
+        """폴링이 집은 끝난 회의마다 판정 안 받은 열린 명제 수입니다. 줄지 않으면 남은 도착분이 막힌 것입니다."""
         self._arrivals = self._meter.create_counter("heymoa.live_context.relation_arrival")
         self._judge_failures = self._meter.create_counter(
             "heymoa.live_context.relation_judge_failure"
@@ -63,6 +67,8 @@ class LiveRelationObserver:
                 self._skipped.add(count, {"reason": str(reason)})
             if report.coalesced:
                 self._coalesced.add(report.coalesced)
+            for count in report.ended_unjudged:
+                self._ended_unjudged.record(count, {})
             if report.find_error_type is not None:
                 self._fail("find", report.find_error_type, "")
             for run in report.runs:
