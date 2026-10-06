@@ -56,11 +56,10 @@ class SummaryResultDto:
         members = [ref for s in self.sections for ref in s.members]
         if len(set(members)) != len(members):
             raise ValueError("명제는 한 안건에만 놓입니다")
-        if (self.headline is None) != (not self.sections) or (self.decisions and not self.sections):
-            raise ValueError(
-                "한 줄 요약과 결정은 안건이 있을 때만, 한 줄 요약은 반드시 있어야 합니다"
-            )
-        if self.headline is not None and not self.headline.strip():
-            raise ValueError("한 줄 요약이 비었습니다")
+        if not self.sections:
+            if self.headline is not None or self.decisions:
+                raise ValueError("안건이 없으면 한 줄 요약과 결정도 없습니다")
+        elif self.headline is None or not self.headline.strip():
+            raise ValueError("안건이 있으면 한 줄 요약이 있어야 합니다")
         if any(not set(s.proposals) <= set(members) for s in self.decisions):
             raise ValueError("결정 문장이 안건에 없는 명제를 가리킵니다")

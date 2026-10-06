@@ -68,3 +68,24 @@ def test_결정_문장은_안건에_놓인_명제만_가리킵니다() -> None:
 
 def test_안건_없는_빈_요약을_만듭니다() -> None:
     assert SummaryResultDto(None, (), ()).sections == ()
+
+
+def test_안건이_있으면_한_줄_요약이_있어야_합니다() -> None:
+    with pytest.raises(ValueError, match="한 줄 요약"):
+        SummaryResultDto(None, (), (section(),))
+
+
+def test_빈_글의_한_줄_요약은_받지_않습니다() -> None:
+    with pytest.raises(ValueError, match="한 줄 요약"):
+        SummaryResultDto("  ", (), (section(),))
+
+
+def test_안건이_없으면_결정도_없습니다() -> None:
+    with pytest.raises(ValueError, match="결정"):
+        SummaryResultDto(None, (sentence(DECISION),), ())
+
+
+@pytest.mark.parametrize("members", [(), (DECISION, DECISION)])
+def test_안건의_명제는_비거나_중복될_수_없습니다(members: tuple[ProposalReferenceDto, ...]) -> None:
+    with pytest.raises(ValueError, match="비었거나 중복"):
+        section(agenda=None, members=members, conclusions=())

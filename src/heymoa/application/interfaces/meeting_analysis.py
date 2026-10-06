@@ -124,7 +124,8 @@ class MeetingRegionGeneration(Protocol):
         self, job: MeetingAnalysisJobDto, failure: RegionFailureDto | None
     ) -> AsyncGenerator[tuple[AnalysisRegion, RegionSuccessDto[RegionResult] | RegionFailureDto]]:
         """요청 영역을 한 번씩 반환합니다. 다음 생성 전 호출자가 보관하며 취소는 전파합니다.
-        `failure` 가 있으면 모델을 부르지 않고 요청 영역 전부를 그 실패로 닫습니다."""
+        `failure` 가 있으면 모델을 부르지 않고 요청 영역 전부를 그 실패로 닫습니다. 더 만들지 않는
+        영역(EVALUATION)은 모델 없이 퇴역 사유(`EVALUATION_RETIRED`)로 닫습니다."""
         ...
 
 

@@ -90,7 +90,7 @@ class AgendaSummaryGenerator(Protocol):
     async def synthesize_decisions(
         self, inputs: DecisionSynthesisInputDto, run_id: Tsid
     ) -> DecisionSynthesisDraftDto:
-        """도입 후보에서 회의 제목 한 줄과 최종 결정 목록을 받습니다. 목록은 정책 상한 이하입니다."""
+        """회의 결정 후보에서 회의 제목 한 줄과 최종 결정 목록을 받습니다. 목록은 정책 상한 이하입니다."""
         ...
 
     async def reconcile_conclusions(
@@ -314,7 +314,7 @@ def _reconcile_node(generator: AgendaSummaryGenerator, seconds: float) -> Any:
 def _synthesize_node(
     generator: AgendaSummaryGenerator, policy: AgendaSummaryPolicy, seconds: float
 ) -> Any:
-    """도입 후보가 없으면 부르지 않습니다. 해석과 같은 단계면 해석 결과가 아직 없어 결론 없이 종합합니다."""
+    """회의 결정 후보가 없으면 부르지 않습니다. 해석과 같은 단계면 해석 결과가 아직 없어 결론 없이 종합합니다."""
 
     async def node(state: _State) -> _State:
         candidates = lead_candidates(state["inputs"], state["agendas"], policy)

@@ -66,7 +66,7 @@ class AgendaReadingDraftDto:
 @dataclass(frozen=True, slots=True)
 class DecisionSynthesisInputDto:
     proposals: tuple[MeetingProposalDto, ...]
-    """도입 후보인 결정·할 일입니다. 발화 순이라 번호가 클수록 회의 뒤쪽입니다."""
+    """회의 결정 후보인 결정·할 일입니다. 발화 순이라 번호가 클수록 회의 뒤쪽입니다."""
     conclusions: tuple[SummarySentenceDto, ...]
     """안건 해석의 결론입니다. 해석과 동시에 돌면 비어 있습니다."""
 
@@ -138,7 +138,7 @@ class AgendaSummaryDto:
     readings: tuple[UnitFailure | None, ...]
     """처리 단위마다 해석이 대체 결과로 채워진 사유입니다."""
     synthesis: UnitFailure | None
-    """결정 종합이 안건 제목과 결론으로 대신된 사유입니다. 도입 후보가 없어 부르지 않았으면 None 입니다."""
+    """결정 종합이 안건 제목과 결론으로 대신된 사유입니다. 회의 결정 후보가 없어 부르지 않았으면 None 입니다."""
     split_conclusions: int
     """결론이 둘 이상의 처리 단위에서 나온 안건 수입니다. 대조 전 해석으로 셉니다. 단위끼리 서로를 못 보고
     썼으므로 같은 대상에 결론이 둘 나왔을 수 있는 자리이고, 대조를 켜면 이 안건들을 대조합니다."""

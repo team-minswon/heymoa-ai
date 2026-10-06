@@ -1,4 +1,4 @@
-"""결정 종합에 싣는 도입 후보를 고릅니다. 모델 호출은 없습니다.
+"""결정 종합에 싣는 회의 결정 후보를 고릅니다. 모델 호출은 없습니다.
 
 후보는 명제 수가 아니라 합의 신호로 고릅니다. 입력만으로 보이는 신호는 둘입니다 — 다른 사람이 그
 자리에서 받았는가(인용 발화에 화자가 둘 이상이거나, 인용 발화 바로 다음 발화를 다른 사람이 했다),
@@ -29,7 +29,7 @@ __all__ = ["lead_candidates"]
 def lead_candidates(
     inputs: MeetingInputDto, agendas: Agendas, policy: AgendaSummaryPolicy
 ) -> tuple[MeetingProposalDto, ...]:
-    """결정 종합에 싣는 도입 후보입니다. 정책이 거르기를 끄면 결정·할 일 전부입니다."""
+    """결정 종합에 싣는 회의 결정 후보입니다. 정책이 거르기를 끄면 결정·할 일 전부입니다."""
     if policy.screen_lead_candidates:
         return _select_lead_candidates(inputs, agendas)
     return _list_lead_items(inputs, agendas)
@@ -64,7 +64,7 @@ def _select_lead_candidates(
 
 
 def _list_lead_items(inputs: MeetingInputDto, agendas: Agendas) -> tuple[MeetingProposalDto, ...]:
-    """거르기 전의 도입 후보, 곧 결정·할 일 전부를 발화 순으로 돌려줍니다."""
+    """거르기 전의 회의 결정 후보, 곧 결정·할 일 전부를 발화 순으로 돌려줍니다."""
     order = _order(agendas)
     return tuple(
         sorted(

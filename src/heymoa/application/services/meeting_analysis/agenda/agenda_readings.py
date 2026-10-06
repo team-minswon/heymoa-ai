@@ -114,7 +114,7 @@ def build_fallback_reading(agendas: Agendas, unit: AgendaUnit) -> AgendaReading:
 def to_lead_synthesis(
     draft: DecisionSynthesisDraftDto, candidates: tuple[MeetingProposalDto, ...]
 ) -> LeadSynthesis:
-    """종합 초안의 근거 번호를 도입 후보 명제로 되돌립니다. 낸 결정이 모두 버려지면 거절합니다."""
+    """종합 초안의 근거 번호를 회의 결정 후보 명제로 되돌립니다. 낸 결정이 모두 버려지면 거절합니다."""
     refs = tuple(p.reference for p in candidates)
     decisions, dropped = _resolve(draft.decisions, refs)
     if draft.decisions and not decisions:

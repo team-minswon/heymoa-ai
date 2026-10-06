@@ -18,7 +18,7 @@ from heymoa.domain.value_objects.meeting_relation import RelationJudgment
 from heymoa.domain.value_objects.project_relation import ProjectRelationKind
 from heymoa.infrastructure.agent.analysis.outputs.assignment import AssigneeOutput
 from heymoa.infrastructure.agent.analysis.outputs.items import ItemListOutput
-from heymoa.infrastructure.agent.analysis.outputs.meeting import ProposalLabel
+from heymoa.infrastructure.agent.analysis.outputs.labels import ProposalLabel
 
 __all__ = ["ProjectRelationOutput"]
 

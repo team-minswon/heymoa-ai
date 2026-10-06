@@ -608,19 +608,13 @@ class RelationsAfterAgendas(Generator):
         return await super().generate_assignments(inputs, run_id)
 
 
-async def test_안건_경로를_켜면_요약을_안건_경로로_만들고_기존_요약_모델은_부르지_않습니다(
-    job: MeetingAnalysisJobDto,
-) -> None:
-    generator = Generator()
-    generation = _generation(generator, agendas=_route(AgendaSummaries()))
+async def test_요약은_안건_경로의_결과를_그대로_싣습니다(job: MeetingAnalysisJobDto) -> None:
+    generation = _generation(Generator(), agendas=_route(AgendaSummaries()))
 
     results = dict([item async for item in generation.generate(job)])
 
     summary = results[AnalysisRegion.SUMMARY]
-    assert (
-        generator.calls.count(AnalysisRegion.SUMMARY),
-        isinstance(summary, RegionSuccessDto) and summary.result,
-    ) == (0, AGENDA_SUMMARY.result)
+    assert isinstance(summary, RegionSuccessDto) and summary.result == AGENDA_SUMMARY.result
 
 
 async def test_요약은_관계와_동시에_시작합니다(

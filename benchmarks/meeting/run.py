@@ -1,12 +1,12 @@
 """회의 하나를 제품의 영역 생성(`MeetingGenerationService` 과 그것을 엮는 회의 그래프)으로 돌립니다.
 
-**제품 use case 를 그대로 부릅니다.** 관계 다듬기 → 담당·기한 → 프로젝트 대비 → 평가 → 요약의 순서와
-선별은 제품이 갖고, 정책 값을 꽂는 조립도 제품 container 와 같은 `MeetingGenerationService.from_policy` 입니다. 바깥과 닿는
-셋만 갈아끼웁니다 — 준비 확인은 DB 의 진행 기록을 읽는 일이라 늘 준비됨이고, 프로젝트 대비의 도착 항목은
-서버 승인 지식이라 비어 그 호출을 건너뜁니다. 관계 원장은 실시간 lane 의 DB 라 없어 초안 없이 다듬습니다.
+**제품 use case 를 그대로 부릅니다.** 영역마다의 호출과 선별은 제품이 갖고, 정책 값을 꽂는 조립도 제품
+container 와 같은 `MeetingGenerationService.from_policy` 입니다. 바깥과 닿는 둘만 갈아끼웁니다 — 준비 확인은
+DB 의 진행 기록을 읽는 일이라 늘 준비됨이고, 프로젝트 대비의 도착 항목은 서버 승인 지식이라 비어 그 호출을
+건너뜁니다.
 
-요약은 안건 경계·안건별 해석으로 만듭니다. 안건 해석이 관계를 읽을지는 설정의 `meeting` 절이 정하고, 그 경로의
-정책 값은 조건의 덮어쓰기(`meeting_analysis.agenda_summary.…`)로 바꿉니다.
+요약은 안건 경계·안건별 해석으로 만들고, 그 경로의 정책 값은 조건의 덮어쓰기
+(`meeting_analysis.agenda_summary.…`)로 바꿉니다.
 """
 
 from collections.abc import Callable
