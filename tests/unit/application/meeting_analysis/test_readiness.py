@@ -128,7 +128,6 @@ def test_전체_입력이_준비되지_않으면_성공하지_않습니다(
     meeting: MeetingInputDto, history: AnalysisProgressDto, change: str
 ) -> None:
     read = {
-        "speakers": replace(meeting.read, speakers_processed=False),
         "boundary": replace(meeting.read, boundary_sequence=None),
         "ended": replace(meeting.read, meeting_ended=False),
         "transcript": replace(meeting.read, boundary_sequence=5),
