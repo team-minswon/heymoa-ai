@@ -32,7 +32,7 @@ from heymoa.application.services.meeting_analysis.references import (
     resolve_label,
 )
 from heymoa.application.services.meeting_analysis.relations.assignments import resolve_assignee
-from heymoa.domain.value_objects.project_relation import SOURCE_KINDS, ProjectRelationKind
+from heymoa.domain.value_objects.project_relation import ProjectRelationKind
 from heymoa.domain.value_objects.proposal import ProposalKind
 
 __all__ = ["ProjectRelationScreening", "screen_project_relations"]
@@ -59,7 +59,7 @@ def screen_project_relations(
 ) -> ProjectRelationScreening:
     """라벨·번호 그대로의 초안을 참조로 해석하고, 판정 하나 단위로 받거나 버립니다.
 
-    도착은 이번 입력의 도착 항목 표 안이어야 합니다. 철회한 명제를 출발로 쓰거나 종류 정의가 허용하지
+    출발은 이번 입력이 견준 명제, 도착은 도착 항목 표 안이어야 합니다. 그 밖을 쓰거나 종류 정의가 허용하지
     않는 방향이면 그 관계만 버립니다. 완료·취소 관계에는 도착 할 일의 상태 변경 제안을 코드가 붙입니다 —
     모델이 같은 출발·도착의 변경을 냈으면 거기에 싣고, 없으면 관계의 이유·근거로 새로 둡니다. 같은
     출발·도착에 완료와 취소가 함께 오면 뒤의 것을 버립니다. 판정 하나 때문에 영역을 버리지 않습니다(APP-579).
@@ -77,14 +77,20 @@ class _Lookup:
 
     meeting: MeetingInputDto
     current: dict[ProposalReferenceDto, MeetingProposalDto]
+    """이번 입력이 출발로 견준 현재 명제입니다."""
     numbers: OrdinalTable[ApprovedReferenceDto]
     targets: dict[ApprovedReferenceDto, ApprovedItemDto]
 
     @classmethod
     def of(cls, inputs: ProjectRelationInputDto) -> "_Lookup":
+        offered = {source.proposal for source in inputs.sources}
         return cls(
             inputs.meeting,
-            {item.reference: item for item in inputs.meeting.current_items},
+            {
+                item.reference: item
+                for item in inputs.meeting.current_items
+                if item.reference in offered
+            },
             inputs.target_numbers(),
             {item.reference: item for item in inputs.targets},
         )
@@ -93,13 +99,12 @@ class _Lookup:
         """출발 라벨과 도착 번호를 이번 입력의 명제·프로젝트 항목으로 되돌립니다.
 
         Raises:
-            ValueError: 표 밖 라벨·번호이거나, 철회한 명제나 프로젝트와 견주지 않는 종류를 출발로 썼을 때.
+            ValueError: 표 밖 라벨·번호이거나, 이번 입력이 출발로 견주지 않은 명제(철회했거나 좁히기에서
+                빠진 것)를 썼을 때.
         """
         proposal = self.current.get(resolve_label(self.meeting, source))
         if proposal is None:
-            raise ValueError("철회한 명제를 출발로 썼습니다")
-        if proposal.kind not in SOURCE_KINDS:
-            raise ValueError("프로젝트와 견주지 않는 종류의 명제를 출발로 썼습니다")
+            raise ValueError("프로젝트와 견준 출발 명제가 아닙니다")
         return proposal, self.targets[self.numbers.require_item(target, "프로젝트 항목")]
 
 

@@ -21,6 +21,7 @@ from heymoa.application.dto.meeting_analysis.project_relation import (
     ProjectRelationDraftDto,
     ProjectRelationDraftsDto,
     ProjectRelationInputDto,
+    ProjectRelationSourceDto,
 )
 from heymoa.application.dto.meeting_analysis.refinement import (
     RefinedRelationsDto,
@@ -632,7 +633,10 @@ async def test_프로젝트_대비_판정이_관계_결과에_실립니다(job: 
         async def collect_targets(
             self, reader: KnowledgeReaderDto, inputs: MeetingInputDto
         ) -> ProjectRelationInputDto:
-            return ProjectRelationInputDto(inputs, (), (target,), ())
+            sources = tuple(
+                ProjectRelationSourceDto(item.reference, ()) for item in inputs.current_items
+            )
+            return ProjectRelationInputDto(inputs, sources, (target,), ())
 
     class Relating(Generator):
         async def generate_project_relations(

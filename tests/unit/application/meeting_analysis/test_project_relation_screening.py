@@ -14,6 +14,7 @@ from heymoa.application.dto.meeting_analysis.project_relation import (
     ProjectRelationDraftDto,
     ProjectRelationDraftsDto,
     ProjectRelationInputDto,
+    ProjectRelationSourceDto,
     TaskChangeDraftDto,
     TaskChangeDto,
 )
@@ -71,9 +72,19 @@ def _screen(
     meeting: MeetingInputDto,
     relations: tuple[ProjectRelationDraftDto, ...] = (),
     changes: tuple[TaskChangeDraftDto, ...] = (),
+    sources: tuple[ProposalReferenceDto, ...] | None = None,
 ) -> ProjectRelationScreening:
+    """`sources` 를 안 주면 현재 명제 전부를 출발로 견준 입력입니다."""
+    offered = (
+        tuple(item.reference for item in meeting.current_items) if sources is None else sources
+    )
     return screen_project_relations(
-        ProjectRelationInputDto(meeting, (), (DECISION, TASK), ()),
+        ProjectRelationInputDto(
+            meeting,
+            tuple(ProjectRelationSourceDto(reference, ()) for reference in offered),
+            (DECISION, TASK),
+            (),
+        ),
         ProjectRelationDraftsDto(relations, changes),
     )
 
@@ -147,7 +158,7 @@ def test_버린_판정을_사유별로_셉니다(meeting: MeetingInputDto) -> No
         ),
     )
     assert screening.count_drops() == {
-        "철회한 명제를 출발로 썼습니다": 2,
+        "프로젝트와 견준 출발 명제가 아닙니다": 2,
         "같은 관계가 두 번 왔습니다": 1,
     }
 
@@ -254,3 +265,9 @@ def test_프로젝트_관계는_판단만_바꿔_다시_만들어도_끝낼_표�
 ) -> None:
     (relation,) = _screen(meeting, (_relation(ProjectRelationKind.REPLACES, "D1", 1),)).relations
     assert replace(relation, judgment=RelationJudgment.UNCERTAIN).ends_target is True
+
+
+def test_좁힌_출발에_없는_명제는_출발로_받지_않습니다(meeting: MeetingInputDto) -> None:
+    """D1(id 2)은 열린 결정이지만 이번 입력의 출발로 고르지 않았습니다."""
+    screening = _screen(meeting, (_relation(ProjectRelationKind.REPLACES, "D1", 1),), sources=(T1,))
+    assert list(screening.dropped) == ["프로젝트와 견준 출발 명제가 아닙니다"]
