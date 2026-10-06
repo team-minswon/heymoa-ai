@@ -12,10 +12,9 @@ from heymoa.application.services.relations.live_relation_service import (
 
 __all__ = ["LiveRelationObserver"]
 
-_LEDGER_REJECTIONS = frozenset(
-    {"PROPOSAL_NOT_FOUND", "REVISION_NOT_FOUND", "UNSUPPORTED_EVENT_TYPE", "UNSTATED"}
-)
-"""지표에 그대로 남기는 원장 거절 사유입니다. 그 밖은 `OTHER` 로 묶어 계열 수를 묶어 둡니다."""
+_LEDGER_REJECTIONS = frozenset({"UNKNOWN_REVISION", "SAME_PROPOSAL", "UNSTATED"})
+"""지표에 그대로 남기는 원장 거절 사유입니다. 앞 둘이 서버 계약의 사유 전부이고(APP-921), 그 밖은 `OTHER` 로
+묶어 계열 수를 묶어 둡니다."""
 
 logger = logging.getLogger(__name__)
 

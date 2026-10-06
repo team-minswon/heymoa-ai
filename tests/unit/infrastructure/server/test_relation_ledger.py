@@ -264,14 +264,40 @@ async def test_정책에_없는_관계는_보내지_않고_거절로_올립니�
         await _ledger(lambda request: _results(_APPLIED)).save_all(_NOTE, _CYCLE, [unknown])
 
 
-@pytest.mark.parametrize("status", [400, 404, 422])
+@pytest.mark.parametrize("status", [400, 404])
 async def test_요청을_받지_않는_응답은_거절로_올립니다(status: int) -> None:
     with pytest.raises(RelationLedgerRejectedError):
         await _ledger(lambda request: httpx.Response(status)).save_all(_NOTE, _CYCLE, [_ASSERTED])
 
 
-@pytest.mark.parametrize("status", [408, 429, 500, 503])
+@pytest.mark.parametrize("status", [401, 408, 429, 500, 503])
 async def test_다시_하면_될_수_있는_응답은_거절로_올리지_않습니다(status: int) -> None:
+    """401 은 내부 토큰 설정이라 고치면 같은 요청이 통과합니다. 버리면 그 사이 관계를 잃습니다."""
     with pytest.raises(RelationLedgerError) as raised:
         await _ledger(lambda request: httpx.Response(status)).find_all_by_note_id(_NOTE)
     assert not isinstance(raised.value, RelationLedgerRejectedError)
+
+
+async def test_빈_묶음은_보내지_않습니다() -> None:
+    """서버는 빈 묶음을 400 으로 거절합니다."""
+    sent: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        sent.append(request)
+        return _results()
+
+    assert (await _ledger(handler).save_all(_NOTE, _CYCLE, []), sent) == ((), [])
+
+
+async def test_원장이_받지_않는_사건_종류가_섞이면_보내지_않고_거절로_올립니다() -> None:
+    """서버는 묶음 전체를 400 으로 거절합니다. 보내기 전에 막습니다."""
+    sent: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        sent.append(request)
+        return _results(_APPLIED)
+
+    rejudged = RelationEventVo(RelationEventType.REJUDGED, _EDGE, Actor.AI, 1, 2)
+    with pytest.raises(RelationLedgerRejectedError):
+        await _ledger(handler).save_all(_NOTE, _CYCLE, [rejudged])
+    assert sent == []

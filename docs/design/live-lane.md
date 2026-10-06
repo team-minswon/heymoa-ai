@@ -184,7 +184,7 @@ flowchart LR
   표시해 배포 때 지난 회의를 소급 판정하지 않는다.
 - 흐름이 실패하면 그 회의는 `relation_poll_seconds` 부터 두 배씩 `relation_backoff_max_seconds` 까지 물러난다.
   물러나는 동안 온 신호의 끝점 변화는 합쳐 두고 폴링도 그 회의를 건너뛴다(`skipped`{reason=backoff}). 일시
-  장애(5xx·시간 초과·연결·408/429·읽지 못한 응답)는 버리는 까닭이 아니다. 버리는 것은 원장 거절(408/429 밖의
+  장애(5xx·시간 초과·연결·401/408/429·읽지 못한 응답)는 버리는 까닭이 아니다. 버리는 것은 원장 거절(400·404 `NOTE_NOT_FOUND`·원장이 받지 않는 사건 종류·
   4xx·정책에 없는 관계, `RelationLedgerRejectedError`)과 첫 실패부터 `relation_retry_window_seconds`(6 시간)가
   지났을 때뿐이고, 그때 남은 도착은 판정받은 것으로 적고 표시를 지운다(`skipped`{reason=exhausted}). 끝난 회의마다 남은 도착 수는
   `heymoa.live_context.relation_ended_unjudged` 로 그린다.

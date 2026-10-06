@@ -20,7 +20,7 @@ _COUNTS = RelationCountsDto(
     questions=10,
     truncated_questions=4,
     failure_types=("TimeoutError",),
-    ledger_rejections=("REVISION_NOT_FOUND", "REVISION_NOT_FOUND"),
+    ledger_rejections=("UNKNOWN_REVISION", "UNKNOWN_REVISION"),
     dropped_history=3,
 )
 
@@ -63,14 +63,14 @@ def test_원장이_거절한_사건을_사유별로_셉니다() -> None:
     meter = RecordingMeter()
     _report(meter)
     assert meter.counters["heymoa.live_context.relation_ledger_rejection"].calls == [
-        (2, {"reason": "REVISION_NOT_FOUND"})
+        (2, {"reason": "UNKNOWN_REVISION"})
     ]
 
 
 def test_모르는_거절_사유는_OTHER_로_묶습니다() -> None:
     """서버가 사유를 늘려도 지표의 계열 수가 늘지 않게 합니다."""
     meter = RecordingMeter()
-    counts = RelationCountsDto(ledger_rejections=("SOMETHING_NEW",))
+    counts = RelationCountsDto(ledger_rejections=("PROPOSAL_NOT_FOUND",))
     run = RelationRunReport(parse_tsid("0K9GVJT2C4Q2A"), RelationTrigger.APPLIED, 1, counts)
     LiveRelationObserver(cast(Meter, meter)).report_tick(RelationTickReport((run,)))
     assert meter.counters["heymoa.live_context.relation_ledger_rejection"].calls == [

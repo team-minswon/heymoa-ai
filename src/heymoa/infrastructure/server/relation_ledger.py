@@ -47,8 +47,20 @@ _PAGE_LIMIT = 500
 _UNSTATED_REASON = "UNSTATED"
 """서버가 거절하면서 사유를 안 실었을 때 지표에 남기는 사유입니다."""
 
-_RETRYABLE_CLIENT_ERRORS = frozenset({408, 429})
-"""4xx 중 다시 하면 될 수 있는 응답입니다. 나머지 4xx 는 같은 요청을 다시 해도 같습니다."""
+_RETRYABLE_CLIENT_ERRORS = frozenset({401, 408, 429})
+"""4xx 중 다시 하면 될 수 있는 응답입니다. 401 은 내부 토큰 설정이라 고치면 통과합니다. 나머지 4xx(400 모양,
+404 `NOTE_NOT_FOUND`)는 같은 요청을 다시 해도 같습니다."""
+
+_ACCEPTED_TYPES = frozenset(
+    {
+        RelationEventType.ASSERTED,
+        RelationEventType.INVALIDATED,
+        RelationEventType.WITHDRAWN,
+        RelationEventType.FLAGGED,
+        RelationEventType.DIFF_FOR_REVIEW,
+    }
+)
+"""원장이 받는 사건 종류입니다(APP-921 §9). 하나라도 다른 종류가 섞이면 묶음 전체가 400 입니다."""
 
 _REMEMBERED_NOTES = 256
 """이력을 기억해 두는 회의 수입니다. 태스크 하나가 동시에 도는 회의보다 넉넉히 둡니다."""
@@ -84,6 +96,12 @@ class HttpRelationLedger(RelationEventRepository):
     async def save_all(
         self, note_id: Tsid, cycle_key: Tsid, events: Sequence[RelationEventVo]
     ) -> tuple[str | None, ...]:
+        if not events:
+            return ()
+        if unaccepted := {e.type for e in events} - _ACCEPTED_TYPES:
+            raise RelationLedgerRejectedError(
+                f"원장이 받지 않는 사건 종류입니다: {sorted(unaccepted)}"
+            )
         path = _path(note_id)
         request = RelationEventsRequest(
             cycle_key=to_wire_tsid(cycle_key), events=tuple(self._to_body(e) for e in events)
