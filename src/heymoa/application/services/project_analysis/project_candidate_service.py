@@ -2,6 +2,7 @@
 뒤 저장된 관계로 넓힙니다."""
 
 import asyncio
+import math
 import time
 from collections.abc import Callable
 from dataclasses import replace
@@ -200,8 +201,14 @@ def _closest_sources(
     semantic = {
         at: max(values)
         for at in present
-        if (values := [item.semantic for item in eligible[at] if item.semantic is not None])
+        if (values := [value for value in map(_semantic, eligible[at]) if value is not None])
     }
     ranks = [ranks_of(surface, order), ranks_of(semantic, order)]
     ranked = sorted(present, key=lambda at: (-fused_score(ranks, at), at))
     return tuple(sorted(ranked[:limit]))
+
+
+def _semantic(score: KnowledgeScoreDto) -> float | None:
+    """의미 점수입니다. 영벡터의 NaN 은 없는 것으로 봅니다."""
+    value = score.semantic
+    return None if value is None or math.isnan(value) else value

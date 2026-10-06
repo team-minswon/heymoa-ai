@@ -489,3 +489,23 @@ async def test_색인보다_서버_revision_이_오른_후보는_서버의_현�
         collected.sources[0].candidates,
         len(collected.relations),
     ) == (1, False, (current,), 2)
+
+
+async def test_의미_점수가_NaN_인_후보는_의미_축이_없는_것으로_줄_세웁니다(
+    meeting: MeetingInputDto,
+) -> None:
+    """영벡터의 코사인은 NaN 입니다. 값으로 비교하면 회의 앞쪽의 「서버 캐시를 도입합니다.」가 의미 축 1위에
+    섭니다."""
+    blank, close = item(1), item(2)
+    index = _Index(
+        version=VERSION,
+        items=(blank, close),
+        by_content={
+            "서버 캐시를 도입합니다.": (KnowledgeScoreDto(blank.reference, 0.9, float("nan")),),
+            "캐시를 적용합니다.": (KnowledgeScoreDto(close.reference, 0.2, 0.4),),
+        },
+    )
+    collected = await _candidates(
+        index, FakeKnowledgeGraph((blank, close), ()), max_source_proposals=1
+    ).collect_targets(READER, _pinned(meeting))
+    assert [source.proposal.id for source in collected.sources] == [Tsid(3)]
