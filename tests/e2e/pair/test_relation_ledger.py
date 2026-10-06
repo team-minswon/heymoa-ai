@@ -16,7 +16,7 @@ Sql = Callable[[str], str]
 RESEND = """
 import asyncio, json, sys
 from heymoa.application.identifiers.tsid import parse_tsid
-from heymoa.infrastructure.config.settings import Settings
+from heymoa.infrastructure.container.config import Settings
 from heymoa.infrastructure.container.adapters import build_server_client
 from heymoa.infrastructure.policies.loading import load_policies
 from heymoa.infrastructure.server.relation_ledger import HttpRelationLedger
@@ -89,7 +89,10 @@ def test_요약은_중간_콜백으로_종결보다_먼저_저장됩니다(analy
         text=True,
         check=True,
     ).stdout.splitlines()
-    mine = [line for line in logs if f"noteId={analysed}" in line and "회의 분석" in line]
-    progressed = next(i for i, line in enumerate(mine) if "중간 저장 완료" in line)
-    completed = next(i for i, line in enumerate(mine) if "종결 저장 완료" in line)
-    assert progressed < completed
+    mine = [line for line in logs if f"noteId={analysed}" in line]
+    progressed = next(line for line in mine if "중간 저장 완료" in line)
+    request = progressed.split("analysisRequestId=")[1].split(",")[0]
+    completed = next(
+        i for i, line in enumerate(mine) if "종결 저장 완료" in line and request in line
+    )
+    assert mine.index(progressed) < completed
