@@ -2,15 +2,14 @@
 
 from collections.abc import Sequence
 
-from langchain_core.language_models import BaseChatModel
 from langgraph.graph import START, StateGraph
 from langgraph.graph.state import CompiledStateGraph
 
-from heymoa.application.policies.chat import HistoryLimits, ResolvedProfile
+from heymoa.application.policies.chat import HistoryLimits
 from heymoa.infrastructure.agent.chatbot.context.retrievers import Retriever
 from heymoa.infrastructure.agent.chatbot.orchestrator.binding import Binding
 from heymoa.infrastructure.agent.chatbot.orchestrator.branch import Branch
-from heymoa.infrastructure.agent.chatbot.orchestrator.model import build_model_node
+from heymoa.infrastructure.agent.chatbot.orchestrator.model import Pick, build_model_node
 from heymoa.infrastructure.agent.chatbot.orchestrator.routing import route, route_map
 from heymoa.infrastructure.agent.chatbot.state import AgentState
 from heymoa.infrastructure.llm.prompts import PromptSource
@@ -25,8 +24,7 @@ type AgentGraph = CompiledStateGraph[AgentState, AgentContext, AgentState, Agent
 
 
 def build_orchestrator_graph(
-    profile: ResolvedProfile,
-    model: BaseChatModel,
+    pick: Pick,
     prompts: PromptSource,
     binding: Binding,
     retriever: Retriever,
@@ -35,7 +33,7 @@ def build_orchestrator_graph(
     refusal: Branch,
 ) -> OrchestratorGraph:
     graph = StateGraph(AgentState, context_schema=AgentContext, input_schema=AgentState)
-    graph.add_node(MODEL, build_model_node(profile, model, prompts, binding, retriever, history))
+    graph.add_node(MODEL, build_model_node(pick, prompts, binding, retriever, history))
     graph.add_edge(START, MODEL)
     for each in (*branches, refusal):
         graph.add_node(each.name, each.graph)

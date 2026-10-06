@@ -5,7 +5,7 @@
 """
 
 import asyncio
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from typing import Any
 
 from langchain_core.language_models import BaseChatModel
@@ -14,6 +14,7 @@ from langchain_core.runnables import Runnable
 from langgraph.runtime import Runtime
 
 from heymoa.application.policies.chat import HistoryLimits, ResolvedProfile
+from heymoa.domain.entities.chat import ChatTurn
 from heymoa.infrastructure.agent.chatbot.citation_marks import strip_marks
 from heymoa.infrastructure.agent.chatbot.context.history import fold_history
 from heymoa.infrastructure.agent.chatbot.context.retrievers import Retriever
@@ -46,12 +47,14 @@ from heymoa.infrastructure.rendering.data_tags import fence
 from heymoa.infrastructure.rendering.plan import SECTION, plan_section
 from heymoa.infrastructure.runtime import AgentContext
 
-__all__ = ["build_model_node"]
+__all__ = ["Pick", "build_model_node"]
+
+type Pick = Callable[[ChatTurn], tuple[ResolvedProfile, BaseChatModel]]
+"""턴에 맞는 profile 과 그 오케스트레이터 모델입니다. 그래프는 하나라 턴마다 여기서 고릅니다."""
 
 
 def build_model_node(
-    profile: ResolvedProfile,
-    model: BaseChatModel,
+    pick: Pick,
     prompts: PromptSource,
     binding: Binding,
     retriever: Retriever,
@@ -59,6 +62,7 @@ def build_model_node(
 ) -> Node:
     async def call_model(state: AgentState, runtime: Runtime[AgentContext]) -> dict[str, Any]:
         metrics = runtime.context.metrics
+        profile, model = pick(runtime.context.turn)
         # 지난 턴(과 승인 앞 조각)이 매긴 번호를 먼저 깝니다. 직결 도구는 늘 이 노드 뒤에
         # 도니 여기서 깔면 도구도 같은 표를 봅니다. checkpoint 를 따로 읽지 않습니다.
         runtime.context.references.merge_state(state.get(REFERENCES))

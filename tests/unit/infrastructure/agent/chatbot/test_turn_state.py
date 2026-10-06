@@ -110,8 +110,7 @@ def _context() -> AgentContext:
 async def _model_node(state: dict[str, Any], context: AgentContext) -> dict[str, Any]:
     profile = _profile()
     node = build_model_node(
-        profile,
-        _Answering(),  # type: ignore[arg-type]
+        lambda _: (profile, _Answering()),  # type: ignore[arg-type,return-value]
         StaticPrompts({PROMPT: "지시"}),
         Binding(profile, []),
         _Reading(),
@@ -238,8 +237,7 @@ async def test_모델_노드가_턴_본문에는_표식을_걷어_싣는다() ->
     """`TurnFinished.content` 가 server 히스토리가 됩니다. 스트림과 같이 걷어야 불변식이 섭니다."""
     profile = _profile()
     node = build_model_node(
-        profile,
-        _Citing(),  # type: ignore[arg-type]
+        lambda _: (profile, _Citing()),  # type: ignore[arg-type,return-value]
         StaticPrompts({PROMPT: "지시"}),
         Binding(profile, []),
         _Reading(),
@@ -352,8 +350,7 @@ async def test_도구를_부르는_응답의_글은_턴_본문에_안_싣는다(
     """계획 문장은 단계 줄로만 보입니다. 본문에 실으면 저장된 답이 두 덩어리가 됩니다."""
     profile = _profile()
     node = build_model_node(
-        profile,
-        _Planning(),  # type: ignore[arg-type]
+        lambda _: (profile, _Planning()),  # type: ignore[arg-type,return-value]
         StaticPrompts({PROMPT: "지시"}),
         Binding(profile, []),
         _Reading(),

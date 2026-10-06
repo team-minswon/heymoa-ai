@@ -110,8 +110,7 @@ async def _answer(
 ) -> dict[str, Any]:
     profile = _profile(repair or RepairSpec(enabled=True))
     node = build_model_node(
-        profile,
-        model,  # type: ignore[arg-type]
+        lambda _: (profile, model),  # type: ignore[arg-type,return-value]
         StaticPrompts({PROMPT: "지시", REPAIR_PROMPT: "고쳐 쓰세요"}),
         Binding(profile, []),
         _Nothing(),
