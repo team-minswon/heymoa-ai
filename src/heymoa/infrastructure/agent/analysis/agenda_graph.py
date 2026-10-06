@@ -250,9 +250,7 @@ def _read_node(generator: AgendaSummaryGenerator, seconds: float) -> Any:
         unit = agendas.units[task["unit"]]
 
         async def read() -> AgendaReading:
-            draft = await generator.read_agenda(
-                build_reading_input(inputs, agendas, unit), task["run_id"]
-            )
+            draft = await generator.read_agenda(build_reading_input(inputs, unit), task["run_id"])
             return to_reading(draft, unit)
 
         reading, failure = await _attempt(read, seconds)

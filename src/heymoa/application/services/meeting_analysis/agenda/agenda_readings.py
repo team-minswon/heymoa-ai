@@ -23,7 +23,7 @@ from heymoa.application.dto.meeting_analysis.input import (
 )
 from heymoa.application.dto.meeting_analysis.summary import SummarySentenceDto
 from heymoa.application.policies.meeting_analysis import MeetingInputTooLargeError
-from heymoa.application.services.meeting_analysis.agenda.agendas import Agendas, AgendaUnit
+from heymoa.application.services.meeting_analysis.agenda.agendas import AgendaUnit
 
 __all__ = [
     "AgendaReading",
@@ -83,9 +83,7 @@ def validate_agenda_starts(
     return inside
 
 
-def build_reading_input(
-    inputs: MeetingInputDto, agendas: Agendas, unit: AgendaUnit
-) -> AgendaReadingInputDto:
+def build_reading_input(inputs: MeetingInputDto, unit: AgendaUnit) -> AgendaReadingInputDto:
     """처리 단위 하나의 해석 입력입니다."""
     proposals = _proposals(inputs)
     return AgendaReadingInputDto(inputs, tuple(proposals[r] for r in unit.proposals))
