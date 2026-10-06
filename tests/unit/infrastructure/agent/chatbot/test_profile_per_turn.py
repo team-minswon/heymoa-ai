@@ -6,13 +6,24 @@ profile 마다 그래프를 두면 승인 카드와 재개 사이에 profile 이
 
 from dataclasses import replace
 
+import httpx
 from langchain_core.messages import AIMessage
 
 from heymoa.application.dto.credentials import ToolCredentialsDto
+from heymoa.application.dto.turn_events import TurnFailed, TurnFinished
+from heymoa.domain.value_objects.approval import ApprovalDecision
 from heymoa.domain.value_objects.note_state import NoteState
 from tests.doubles.chat_models import ScriptedModel
 from tests.factories.chat import turn
-from tests.unit.infrastructure.agent.chatbot.test_explorers import NOTE, POLICIES, _runner
+from tests.factories.policies import transport
+from tests.unit.infrastructure.agent.chatbot.test_explorers import (
+    NOTE,
+    POLICIES,
+    QUESTION,
+    _call,
+    _created,
+    _runner,
+)
 
 MEETING = (NoteState(NOTE, "IN_PROGRESS", "DIARIZING"),)
 
@@ -69,3 +80,52 @@ async def test_profile_이_바뀐_다음_턴도_같은_대화를_잇는다() -> 
     await _ask(runner, MEETING)
 
     assert "노트 답" in str(meeting.prompts[0])
+
+
+REVIEW = (NoteState(NOTE, "ENDED", "REVIEWABLE"),)
+
+
+async def test_승인을_기다리는_사이_상태가_바뀌어도_재개가_이어진다() -> None:
+    """회의 중에 낸 승인 카드를, 회의가 끝나 검토 가능해진 뒤 승인해도 같은 그래프에서 재개합니다.
+
+    server 는 재개 때 턴 시작 때 찍은 상태를 다시 보내지만, 그 약속이 깨져도 재개가 실패하면 안 됩니다.
+    """
+    handoff = _call("handoff_linear", {"intent": "issues", "task": "이슈를 만들어 주세요"}, "o1")
+    orchestrator = ScriptedModel(
+        replies=[
+            AIMessage("이슈를 만들게요.", tool_calls=[handoff]),
+            AIMessage("이슈를 만들었습니다."),
+        ]
+    )
+    provider = ScriptedModel(
+        replies=[
+            AIMessage(
+                "",
+                tool_calls=[
+                    _call("linear_create_issue", {"team_id": "T1", "title": "제출일"}, "p1")
+                ],
+            ),
+            AIMessage("APP-1 을 만들었습니다."),
+        ]
+    )
+    runner = _runner(
+        {"chat/base": orchestrator, "providers/linear": provider},
+        external=transport(httpx.MockTransport(_created)),
+        external_writes=True,
+    )
+    credentials = ToolCredentialsDto({"linear": "linear-token"})
+    asked = turn(message=QUESTION, note_ids=(NOTE,), note_states=MEETING)
+    resumed = turn(message=QUESTION, note_ids=(NOTE,), note_states=REVIEW)
+
+    async with runner.session(asked, credentials) as session:
+        [event async for event in session.stream()]
+    pending = await runner.pending_approval(resumed)
+    async with runner.session(resumed, credentials) as session:
+        events = [event async for event in session.stream(resume=ApprovalDecision.APPROVED)]
+
+    assert (
+        pending is not None,
+        any(isinstance(event, TurnFailed) for event in events),
+        any(isinstance(event, TurnFinished) for event in events),
+        provider.calls,
+    ) == (True, False, True, 2)
