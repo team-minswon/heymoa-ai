@@ -41,15 +41,21 @@ def main() -> int:
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("status")
     sub.add_parser("next")
+    sub.add_parser("drain")
     enqueue = sub.add_parser("enqueue")
     enqueue.add_argument("job", nargs=argparse.REMAINDER)
     compare = sub.add_parser("compare")
     compare.add_argument("best")
     compare.add_argument("candidate")
     args = parser.parse_args()
-    return {"status": _status, "next": _next, "enqueue": _enqueue, "compare": _compare}[
-        args.command
-    ](args)
+    commands = {
+        "status": _status,
+        "next": _next,
+        "drain": _drain,
+        "enqueue": _enqueue,
+        "compare": _compare,
+    }
+    return commands[args.command](args)
 
 
 def _enqueue(args: argparse.Namespace) -> int:
@@ -98,6 +104,18 @@ def _next(_: argparse.Namespace) -> int:
     _write(EXPERIMENT_HOME / "history.json", history)
     print(f"끝: {' '.join(job)} exit={code} log={log}")
     return code
+
+
+def _drain(args: argparse.Namespace) -> int:
+    """큐가 빌 때까지 하나씩 돌립니다. 실패한 작업은 기록하고 다음으로 넘어갑니다. 도는 중에 넣은 작업도 이어 돕니다."""
+    while _read(_QUEUE, []):
+        holder = _read(_LOCK, None)
+        if holder and _alive(holder["pid"]):
+            time.sleep(60)
+            continue
+        _next(args)
+    print("큐가 비어 drain 을 마칩니다")
+    return 0
 
 
 def _status(_: argparse.Namespace) -> int:
