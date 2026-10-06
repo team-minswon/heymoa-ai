@@ -5,7 +5,7 @@
 관계와 안건 소속(BELONGS_TO)은 경계에 쓰지 않습니다. 같은 입력이면 같은 출력입니다.
 """
 
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 
 from heymoa.application.dto.meeting_analysis.agenda import AgendaDraftDto
@@ -14,13 +14,51 @@ from heymoa.application.dto.meeting_analysis.input import (
     MeetingProposalDto,
     ProposalReferenceDto,
 )
+from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.policies.meeting_analysis import AgendaSummaryPolicy
 from heymoa.domain.value_objects.proposal import ProposalKind
 
-__all__ = ["AgendaSegment", "AgendaUnit", "Agendas", "build_agendas", "order_proposals"]
+__all__ = ["AgendaSegment", "AgendaUnit", "Agendas", "ProposalTimeline", "build_agendas"]
 
 _Boundary = tuple[int, str | None]
 """안건이 시작하는 0 기반 자리와 제목입니다."""
+
+
+type _Moment = tuple[float, float, Tsid]
+"""명제 하나를 마지막·처음 인용 발화 sequence 와 id 로 견주는 열쇠입니다."""
+
+_UNCITED = float("inf")
+
+
+@dataclass(frozen=True, slots=True)
+class ProposalTimeline:
+    """철회를 뺀 명제가 회의에서 처음·마지막으로 다뤄진 발화입니다. 인용 발화가 없는 명제는 맨 뒤입니다.
+
+    안건 경계는 처음 다룬 순서(`ordered`)로 자르고, "뒤에 정한 것이 최종" 을 묻는 결정 종합·조각 결론 대조는
+    마지막으로 다룬 순서(`last_key`)로 번호를 매깁니다. 초반에 나와 끝에 다시 확정한 결정이 중간의 대안보다
+    뒤에 서게 하려는 것입니다.
+    """
+
+    ordered: tuple[MeetingProposalDto, ...]
+    """처음 다룬 순서입니다. 같으면 id 순입니다. 경계 번호가 이 순서를 가리킵니다."""
+    spans: Mapping[ProposalReferenceDto, tuple[float, float]]
+    """명제마다 (처음, 마지막) 인용 발화 sequence 입니다."""
+
+    @classmethod
+    def of(cls, inputs: MeetingInputDto) -> "ProposalTimeline":
+        sequences = {u.id: u.sequence for u in inputs.utterances}
+        spans: dict[ProposalReferenceDto, tuple[float, float]] = {}
+        for proposal in inputs.current_items:
+            cited = [sequences[c.segment_id] for c in proposal.citations]
+            spans[proposal.reference] = (min(cited), max(cited)) if cited else (_UNCITED, _UNCITED)
+        ordered = sorted(
+            inputs.current_items, key=lambda p: (spans[p.reference][0], p.reference.id)
+        )
+        return cls(tuple(ordered), spans)
+
+    def last_key(self, references: Iterable[ProposalReferenceDto]) -> _Moment:
+        """참조 가운데 가장 늦게 다룬 명제의 열쇠입니다. 마지막·처음 인용 발화, id 순으로 견줍니다."""
+        return max((self.spans[r][1], self.spans[r][0], r.id) for r in references)
 
 
 # 아래 세 타입은 `build_agendas` 의 결과 모양이라 함께 둡니다.
@@ -50,35 +88,23 @@ class Agendas:
     units: tuple[AgendaUnit, ...]
     proposals: Mapping[ProposalReferenceDto, MeetingProposalDto]
     """안건에 놓인 명제입니다. 해석 입력과 대체 결과가 참조로 본문을 찾습니다."""
-
-
-def order_proposals(inputs: MeetingInputDto) -> tuple[MeetingProposalDto, ...]:
-    """철회를 뺀 명제를 첫 인용 발화 순으로 늘어놓습니다. 경계 번호가 이 순서를 가리킵니다.
-
-    인용 발화가 없는 명제는 맨 뒤입니다.
-    """
-    sequences = {u.id: u.sequence for u in inputs.utterances}
-
-    def first(proposal: MeetingProposalDto) -> float:
-        return min((sequences[c.segment_id] for c in proposal.citations), default=float("inf"))
-
-    return tuple(sorted(inputs.current_items, key=lambda p: (first(p), p.reference.id)))
+    timeline: ProposalTimeline
 
 
 def build_agendas(
-    ordered: tuple[MeetingProposalDto, ...],
+    timeline: ProposalTimeline,
     drafts: tuple[AgendaDraftDto, ...] | None,
     policy: AgendaSummaryPolicy,
 ) -> Agendas:
     """경계로 안건을 만들고 안건마다 처리 단위로 나눕니다.
 
     Args:
-        ordered: `order_proposals` 가 늘어놓은 명제입니다. 경계 번호가 이 순서를 가리킵니다.
         drafts: 모델이 준 경계입니다. None 이면 모델 경계가 실패한 것이라 상한마다 개수로 자릅니다.
 
     Raises:
         ValueError: 경계가 비었거나 명제 범위 밖을 가리킬 때.
     """
+    ordered = timeline.ordered
     count = len(ordered)
     cap = policy.max_unit_proposals
     segments = _model_segments(drafts, count) if drafts is not None else _count_segments(count, cap)
@@ -92,7 +118,7 @@ def build_agendas(
         agenda = next((p.reference for p in proposals if p.kind is ProposalKind.AGENDA), None)
         built.append(AgendaSegment(title, agenda, refs))
         units.extend(AgendaUnit(ordinal, piece) for piece in _split_evenly(refs, cap))
-    return Agendas(tuple(built), tuple(units), {p.reference: p for p in ordered})
+    return Agendas(tuple(built), tuple(units), {p.reference: p for p in ordered}, timeline)
 
 
 def _model_segments(drafts: tuple[AgendaDraftDto, ...], count: int) -> list[_Boundary]:

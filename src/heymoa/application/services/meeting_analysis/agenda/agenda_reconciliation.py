@@ -19,7 +19,7 @@ from heymoa.application.services.meeting_analysis.agenda.agenda_readings import 
     AgendaReading,
     display_text,
 )
-from heymoa.application.services.meeting_analysis.agenda.agendas import Agendas
+from heymoa.application.services.meeting_analysis.agenda.agendas import Agendas, ProposalTimeline
 
 __all__ = [
     "Reconciliation",
@@ -49,19 +49,27 @@ def split_agendas(agendas: Agendas, readings: Sequence[AgendaReading]) -> tuple[
     return tuple(sorted(agenda for agenda, pieces in concluded.items() if pieces > 1))
 
 
-def build_reconciliation_input(pieces: Sequence[AgendaReading]) -> ReconciliationInputDto:
-    return ReconciliationInputDto(tuple(piece.conclusions for piece in pieces))
+def build_reconciliation_input(
+    pieces: Sequence[AgendaReading], timeline: ProposalTimeline
+) -> ReconciliationInputDto:
+    """조각 결론을 근거 명제를 마지막으로 다룬 순서로 늘어놓습니다. 같으면 조각 순입니다."""
+    conclusions = [(index, s) for index, piece in enumerate(pieces) for s in piece.conclusions]
+    conclusions.sort(key=lambda item: timeline.last_key(item[1].proposals))
+    return ReconciliationInputDto(tuple(conclusions))
 
 
 def apply_reconciliation(
-    draft: ReconciliationDraftDto, pieces: Sequence[AgendaReading]
+    draft: ReconciliationDraftDto,
+    request: ReconciliationInputDto,
+    pieces: Sequence[AgendaReading],
 ) -> Reconciliation:
     """판정마다 앞 결론을 빼고 경위 문장을 그 조각 설명 끝에 붙입니다.
 
-    번호가 범위 밖이거나, 앞이 뒤 조각보다 앞 조각에 있지 않거나, 경위 문장이 비면 버리고 셉니다. 같은 앞 결론을 여러 항목이
+    번호는 `request` 의 결론 순서입니다. 번호가 범위 밖이거나, 앞이 뒤보다 늦지 않거나, 두 결론이 같은
+    조각에 있거나, 경위 문장이 비면 버리고 셉니다. 같은 앞 결론을 여러 항목이
     가리키면 가장 뒤 결론과의 짝만 남기고 나머지를 버립니다. 경위는 최종 결론까지 바뀐 것이어야 합니다.
     """
-    where = [(index, s) for index, piece in enumerate(pieces) for s in piece.conclusions]
+    where = list(request.conclusions)
     removed: dict[int, SummarySentenceDto] = {}
     dropped = 0
     for change in sorted(draft.changes, key=lambda c: c.later, reverse=True):
@@ -82,10 +90,10 @@ def apply_reconciliation(
 def _is_valid(
     change: ConclusionChangeDraftDto, where: list[tuple[int, SummarySentenceDto]]
 ) -> bool:
-    """대조 대상은 서로 못 본 다른 조각의 결론입니다. 같은 조각 안의 순서는 발화 순서가 아닙니다."""
+    """대조 대상은 서로 못 본 다른 조각의 결론이고, 번호가 큰 쪽이 나중까지 다룬 결론입니다."""
     if not 1 <= change.earlier < change.later <= len(where):
         return False
-    return where[change.earlier - 1][0] < where[change.later - 1][0]
+    return where[change.earlier - 1][0] != where[change.later - 1][0]
 
 
 def _note(

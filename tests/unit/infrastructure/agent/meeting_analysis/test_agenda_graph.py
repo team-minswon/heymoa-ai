@@ -5,7 +5,7 @@
 
 import asyncio
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date
 from typing import Any
 
@@ -751,9 +751,9 @@ async def test_대조_입력은_조각_순서의_결론입니다() -> None:
     await summarize(decisions(14), generator)
 
     (inputs,) = generator.reconciliations
-    assert [[s.text for s in piece] for piece in inputs.pieces] == [
-        ["일반 배터리를 쓰기로 했습니다."],
-        ["손 발전기를 쓰기로 했습니다."],
+    assert [(piece, s.text) for piece, s in inputs.conclusions] == [
+        (0, "일반 배터리를 쓰기로 했습니다."),
+        (1, "손 발전기를 쓰기로 했습니다."),
     ]
 
 
@@ -979,7 +979,7 @@ async def test_시간을_넘긴_대조는_시간_초과로_남고_조각_결론�
 
 async def test_한_안건의_대조가_실패해도_다른_나뉜_안건의_대조는_반영됩니다() -> None:
     def reconcile(inputs: ReconciliationInputDto) -> ReconciliationDraftDto:
-        if inputs.pieces[0][0].text == PICK_A:
+        if inputs.conclusions[0][1].text == PICK_A:
             raise RuntimeError("연결 실패")
         return ReconciliationDraftDto((ConclusionChangeDraftDto(1, 2, "C 에서 D 로 바꿨습니다."),))
 
@@ -996,3 +996,32 @@ async def test_한_안건의_대조가_실패해도_다른_나뉜_안건의_대�
         (UnitFailure.FAILED, None),
         1,
     )
+
+
+async def test_초반에_나와_끝에_다시_다룬_결정은_중간_대안보다_종합_번호가_큽니다() -> None:
+    reaffirmed = replace(
+        proposal(1),
+        citations=tuple(
+            OriginalCitationDto(Tsid(1000 + s), CitationRole.SUPPORTS) for s in (1, 39)
+        ),
+    )
+    generator = Agendas()
+    policy = POLICY.model_copy(update={"screen_lead_candidates": False})
+
+    await summarize(meeting(reaffirmed, proposal(2, sequence=20)), generator, policy)
+
+    (synthesis,) = generator.syntheses
+    assert [p.reference for p in synthesis.proposals] == [ref(2), ref(1)]
+
+
+async def test_종합이_없으면_안건마다_근거를_가장_늦게_다룬_결론을_회의_결정으로_씁니다() -> None:
+    generator = Agendas(
+        reading=lambda inputs: AgendaReadingDraftDto(
+            "t", (), (says("앞 결론입니다.", 1), says("나중 결론입니다.", 3)), ()
+        ),
+        synthesis=RuntimeError(),
+    )
+
+    summary = await summarize(decisions(3), generator)
+
+    assert [s.text for s in summary.result.decisions] == ["나중 결론입니다."]

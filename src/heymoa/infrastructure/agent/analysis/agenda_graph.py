@@ -58,8 +58,8 @@ from heymoa.application.services.meeting_analysis.agenda.agenda_reconciliation i
 from heymoa.application.services.meeting_analysis.agenda.agenda_summary import build_summary
 from heymoa.application.services.meeting_analysis.agenda.agendas import (
     Agendas,
+    ProposalTimeline,
     build_agendas,
-    order_proposals,
 )
 from heymoa.application.services.meeting_analysis.agenda.lead_candidates import lead_candidates
 from heymoa.infrastructure.observability import ABORTED, ERROR, OK, Callbacks, measure
@@ -133,6 +133,7 @@ class _ReadTask(TypedDict):
 
 class _ReconcileTask(TypedDict):
     run_id: Tsid
+    timeline: ProposalTimeline
     agenda: int
     pieces: tuple[tuple[int, AgendaReading], ...]
     """그 안건의 처리 단위 순번과 해석입니다. 처리 단위 순입니다."""
@@ -213,7 +214,8 @@ def _segment_node(
 
     async def node(state: _State) -> _State:
         inputs = state["inputs"]
-        ordered = order_proposals(inputs)
+        timeline = ProposalTimeline.of(inputs)
+        ordered = timeline.ordered
         kept: tuple[tuple[AgendaDraftDto, ...], int] | None = None
         failure: UnitFailure | None = None
         if ordered:
@@ -225,7 +227,7 @@ def _segment_node(
 
             kept, failure = await _attempt(segment, seconds)
         drafts, dropped = kept or (None, 0)
-        agendas = build_agendas(ordered, drafts, policy)
+        agendas = build_agendas(timeline, drafts, policy)
         return {"agendas": agendas, "segmentation": failure, "segmentation_dropped": dropped}
 
     return node
@@ -276,6 +278,7 @@ def _reconcile_fan_out(policy: AgendaSummaryPolicy) -> Callable[[_State], list[S
                 "reconcile",
                 _ReconcileTask(
                     run_id=state["run_id"],
+                    timeline=state["agendas"].timeline,
                     agenda=agenda,
                     pieces=tuple(
                         (index, reading)
@@ -299,10 +302,9 @@ def _reconcile_node(generator: AgendaSummaryGenerator, seconds: float) -> Any:
         pieces = tuple(reading for _, reading in task["pieces"])
 
         async def reconcile() -> Reconciliation:
-            draft = await generator.reconcile_conclusions(
-                build_reconciliation_input(pieces), task["run_id"]
-            )
-            return apply_reconciliation(draft, pieces)
+            request = build_reconciliation_input(pieces, task["timeline"])
+            draft = await generator.reconcile_conclusions(request, task["run_id"])
+            return apply_reconciliation(draft, request, pieces)
 
         result, failure = await _attempt(reconcile, seconds)
         revisions = list(zip(units, result.pieces, strict=True)) if result else []

@@ -159,7 +159,7 @@ class LangChainMeetingGenerator:
         reconciliation = await self._generate(
             render_reconciliation(inputs),
             self._policy.agenda_reconciliation,
-            reconciliation_output(sum(len(piece) for piece in inputs.pieces)),
+            reconciliation_output(len(inputs.conclusions)),
             AnalysisRegion.SUMMARY,
             run_id,
             "agenda_reconciliation",

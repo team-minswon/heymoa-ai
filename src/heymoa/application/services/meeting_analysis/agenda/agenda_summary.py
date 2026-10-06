@@ -20,7 +20,7 @@ from heymoa.application.services.meeting_analysis.agenda.agenda_readings import 
     LeadSynthesis,
     display_text,
 )
-from heymoa.application.services.meeting_analysis.agenda.agendas import Agendas
+from heymoa.application.services.meeting_analysis.agenda.agendas import Agendas, ProposalTimeline
 from heymoa.domain.value_objects.meeting_summary import CONCLUSION_KINDS
 from heymoa.domain.value_objects.proposal import ProposalStatus
 
@@ -46,7 +46,7 @@ def build_summary(
     if not agendas.segments:
         return SummaryResultDto(None, (), ())
     pieces = _by_agenda(agendas, _drop_answered_open(inputs, readings))
-    decisions = _decisions(pieces, synthesis, policy)
+    decisions = _decisions(agendas.timeline, pieces, synthesis, policy)
     sections = tuple(
         _section(agendas, ordinal, agenda_pieces, decisions)
         for ordinal, agenda_pieces in enumerate(pieces, 1)
@@ -83,20 +83,21 @@ def _by_agenda(
 
 
 def _decisions(
+    timeline: ProposalTimeline,
     pieces: tuple[tuple[AgendaReading, ...], ...],
     synthesis: LeadSynthesis | None,
     policy: AgendaSummaryPolicy,
 ) -> tuple[SummarySentenceDto, ...]:
-    """종합의 결정을 상한까지 씁니다. 종합이 없으면 안건마다 해석의 첫 결론을 안건 순으로 씁니다."""
+    """종합의 결정을 상한까지 씁니다. 종합이 없으면 안건마다 근거를 가장 늦게 다룬 결론을 안건 순으로 씁니다."""
     cap = policy.max_lead_decisions
     if synthesis is not None:
         return synthesis.decisions[:cap]
-    firsts = (
-        conclusions[0]
+    latest = (
+        max(conclusions, key=lambda s: timeline.last_key(s.proposals))
         for agenda_pieces in pieces
         if (conclusions := [s for r in agenda_pieces for s in r.conclusions])
     )
-    return tuple(firsts)[:cap]
+    return tuple(latest)[:cap]
 
 
 def _section(

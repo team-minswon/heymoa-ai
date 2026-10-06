@@ -66,7 +66,7 @@ class AgendaReadingDraftDto:
 @dataclass(frozen=True, slots=True)
 class DecisionSynthesisInputDto:
     proposals: tuple[MeetingProposalDto, ...]
-    """회의 결정 후보인 결정·할 일입니다. 발화 순이라 번호가 클수록 회의 뒤쪽입니다."""
+    """회의 결정 후보인 결정·할 일입니다. 마지막으로 다룬 순서라 번호가 클수록 회의에서 나중까지 다뤘습니다."""
     conclusions: tuple[SummarySentenceDto, ...]
     """안건 해석의 결론입니다. 해석과 동시에 돌면 비어 있습니다."""
 
@@ -79,9 +79,11 @@ class DecisionSynthesisDraftDto:
 
 @dataclass(frozen=True, slots=True)
 class ReconciliationInputDto:
-    """여러 처리 단위로 나뉜 안건 하나의 조각별 결론입니다. 처리 단위 순이라 뒤 조각일수록 회의 뒤쪽입니다."""
+    """여러 처리 단위로 나뉜 안건 하나의 조각 결론입니다."""
 
-    pieces: tuple[tuple[SummarySentenceDto, ...], ...]
+    conclusions: tuple[tuple[int, SummarySentenceDto], ...]
+    """(조각 순번, 결론)입니다. 근거 명제를 마지막으로 다룬 순서라 뒤일수록 회의에서 나중까지 다뤘습니다.
+    모델이 보는 결론 번호가 이 순서의 1 기반 번호입니다. 조각 순번은 0 기반입니다."""
 
 
 @dataclass(frozen=True, slots=True)

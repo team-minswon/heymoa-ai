@@ -229,11 +229,11 @@ def render_reading(inputs: AgendaReadingInputDto) -> str:
 
 
 def render_synthesis(inputs: DecisionSynthesisInputDto, max_decisions: int) -> str:
-    """결정·할 일을 발화 순 번호로 싣고, 안건 해석의 결론이 있으면 그 번호로 옮겨 적습니다."""
+    """결정·할 일을 마지막으로 다룬 순서의 번호로 싣고, 안건 해석의 결론이 있으면 그 번호로 옮겨 적습니다."""
     label = {p.reference: f"D{n}" for n, p in enumerate(inputs.proposals, start=1)}
     lines = [
         f"[도입 결정 상한] {max_decisions}개",
-        "[결정·할 일 명제] (번호가 클수록 회의 뒤쪽에서 나왔습니다)",
+        "[결정·할 일 명제] (번호가 클수록 회의에서 나중까지 다뤘습니다)",
     ]
     lines += [f"{label[p.reference]} ({p.kind.value}) {p.content}" for p in inputs.proposals]
     if inputs.conclusions:
@@ -246,12 +246,14 @@ def render_synthesis(inputs: DecisionSynthesisInputDto, max_decisions: int) -> s
 
 
 def render_reconciliation(inputs: ReconciliationInputDto) -> str:
-    """조각마다 결론을 싣고 번호는 조각을 건너 이어 붙입니다. 번호가 클수록 회의 뒤쪽입니다."""
+    """조각마다 결론을 싣습니다. 번호는 조각을 건너 매긴 마지막으로 다룬 순서라 클수록 나중까지 다뤘습니다."""
+    numbered = list(enumerate(inputs.conclusions, start=1))
     lines: list[str] = []
-    number = 0
-    for index, piece in enumerate(inputs.pieces, start=1):
-        lines.append(f"[조각 {index}]")
-        for sentence in piece:
-            number += 1
-            lines.append(f"{_RECONCILIATION}{number} {sentence.text}")
+    for piece in sorted({piece for piece, _ in inputs.conclusions}):
+        lines.append(f"[조각 {piece + 1}]")
+        lines += [
+            f"{_RECONCILIATION}{number} {sentence.text}"
+            for number, (owner, sentence) in numbered
+            if owner == piece
+        ]
     return "\n".join(lines)

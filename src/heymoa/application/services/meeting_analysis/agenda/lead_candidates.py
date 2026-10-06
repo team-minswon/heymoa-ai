@@ -38,7 +38,7 @@ def lead_candidates(
 def _select_lead_candidates(
     inputs: MeetingInputDto, agendas: Agendas
 ) -> tuple[MeetingProposalDto, ...]:
-    """할 일 전부와 합의 신호가 있는 결정을 발화 순으로 돌려줍니다.
+    """할 일 전부와 합의 신호가 있는 결정을 마지막으로 다룬 순서로 돌려줍니다.
 
     회의의 화자가 한 명 이하면 신호가 생길 수 없으므로 거르지 않습니다.
     """
@@ -64,12 +64,12 @@ def _select_lead_candidates(
 
 
 def _list_lead_items(inputs: MeetingInputDto, agendas: Agendas) -> tuple[MeetingProposalDto, ...]:
-    """거르기 전의 회의 결정 후보, 곧 결정·할 일 전부를 발화 순으로 돌려줍니다."""
-    order = _order(agendas)
+    """거르기 전의 회의 결정 후보, 곧 결정·할 일 전부를 마지막으로 다룬 순서로 돌려줍니다."""
+    timeline = agendas.timeline
     return tuple(
         sorted(
             (p for p in inputs.current_items if p.kind in CONCLUSION_KINDS),
-            key=lambda p: order[p.reference],
+            key=lambda p: timeline.last_key((p.reference,)),
         )
     )
 

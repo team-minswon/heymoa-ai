@@ -115,18 +115,8 @@ def pieces(meeting: MeetingInputDto) -> ReconciliationInputDto:
     first, second, *_ = meeting.current_items
     return ReconciliationInputDto(
         (
-            (
-                SummarySentenceDto(
-                    "일반 배터리를 씁니다.",
-                    (first.reference,),
-                ),
-            ),
-            (
-                SummarySentenceDto(
-                    "손 발전기를 씁니다.",
-                    (second.reference,),
-                ),
-            ),
+            (0, SummarySentenceDto("일반 배터리를 씁니다.", (first.reference,))),
+            (1, SummarySentenceDto("손 발전기를 씁니다.", (second.reference,))),
         )
     )
 
