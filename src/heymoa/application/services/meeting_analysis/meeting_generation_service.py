@@ -191,7 +191,7 @@ class MeetingGenerationService:
         """항목 수집·대비 호출이 실패하면 빈 대비로 줄입니다(`generate_project_drafts`)."""
         models = self._models
 
-        async def generate(_: str | None) -> _ProjectDrafts | None:
+        async def generate() -> _ProjectDrafts | None:
             if _is_empty(job):
                 return None
             return await generate_project_drafts(models.project_relations, models.projects, job)
@@ -209,7 +209,7 @@ class MeetingGenerationService:
         """호출이 실패하면 할 일마다 미정으로 줄입니다(`generate_assignment_drafts`)."""
         models = self._models
 
-        async def generate(_: str | None) -> AssignmentDraftsDto:
+        async def generate() -> AssignmentDraftsDto:
             return await generate_assignment_drafts(
                 models.assignments, job, models.assignment_window
             )
@@ -223,7 +223,7 @@ class MeetingGenerationService:
         """단위 실패는 대체 결과로 채워 영역은 성공입니다. 조립이 불변식에 걸린 것만 영역 실패입니다."""
         route = self._agendas
 
-        async def generate(_: str | None) -> AgendaSummaryDto:
+        async def generate() -> AgendaSummaryDto:
             return await route.summarizer.summarize_agendas(job.inputs, job.run_id)
 
         def validate(summary: AgendaSummaryDto) -> SummaryResultDto:
@@ -236,80 +236,63 @@ class MeetingGenerationService:
         self,
         job: MeetingAnalysisJobDto,
         region: AnalysisRegion,
-        generate: Callable[[str | None], Awaitable[R]],
+        generate: Callable[[], Awaitable[R]],
         validate: Callable[[R], T],
-        regenerations: int = 0,
     ) -> Outcome[T]:
-        """생성과 검증을 시도하고 실패를 영역 실패로 옮깁니다. 응답 본문은 로그에 싣지 않습니다.
+        """생성과 검증을 한 번 시도하고 실패를 영역 실패로 옮깁니다. 응답 본문은 로그에 싣지 않습니다.
 
-        검증에 걸리면 걸린 규칙 문장을 `generate` 에 교정 지시로 주고 `regenerations` 번까지 다시
-        만듭니다. 규칙 문장은 모델에게만 가고 로그에는 규칙 위치만 남깁니다. 생성 단계의 실패는 다시
-        하지 않습니다.
+        모델 호출의 재시도는 어댑터가 갖고(`retry`), 영역은 다시 하지 않습니다.
         """
-        correction: str | None = None
-        while True:
-            stage = "generation"
-            try:
-                raw = await generate(correction)
-                stage = "validation"
-                result = validate(raw)
-                return RegionSuccessDto(self._result_version_factory(), result)
-            except MeetingInputTooLargeError:
-                # 아래 두 갈래는 로그를 남기는데 여기만 조용했다. 상한 초과와 시간 초과는
-                # **정책 값을 고쳐야 하는 실패**라 오히려 운영이 제일 먼저 봐야 한다
-                logger.warning(
-                    "회의 영역 실패: run_id=%s region=%s stage=%s error_type=INPUT_TOO_LARGE",
-                    job.run_id,
-                    region.value,
-                    stage,
-                )
-                return RegionFailureDto(
-                    "INPUT_TOO_LARGE", "회의 전체 입력이 처리 한도를 넘었습니다."
-                )
-            except TimeoutError as error:
-                logger.warning(
-                    "회의 영역 실패: run_id=%s region=%s stage=%s error_type=GENERATION_TIMEOUT "
-                    "rule=%s",
-                    job.run_id,
-                    region.value,
-                    stage,
-                    raise_site(error),
-                )
-                return RegionFailureDto("GENERATION_TIMEOUT", "영역 생성 제한 시간을 넘었습니다.")
-            except ValueError as error:
-                if stage == "validation" and regenerations > 0:
-                    regenerations -= 1
-                    correction = str(error)
-                    logger.info(
-                        "회의 영역 다시 생성: run_id=%s region=%s rule=%s",
-                        job.run_id,
-                        region.value,
-                        raise_site(error),
-                    )
-                    continue
-                logger.warning(
-                    "회의 영역 출력 거절: run_id=%s region=%s stage=%s error_type=INVALID_OUTPUT "
-                    "exception_type=%s%s rule=%s",
-                    job.run_id,
-                    region.value,
-                    stage,
-                    type(error).__name__,
-                    schema_fields(error),
-                    raise_site(error),
-                )
-                return RegionFailureDto("INVALID_OUTPUT", "영역 출력 검증에 실패했습니다.")
-            except Exception as error:
-                logger.warning(
-                    "회의 영역 실패: run_id=%s region=%s stage=%s error_type=GENERATION_FAILED "
-                    "exception_type=%s rule=%s%s",
-                    job.run_id,
-                    region.value,
-                    stage,
-                    type(error).__name__,
-                    raise_site(error),
-                    first_stack(error),
-                )
-                return RegionFailureDto("GENERATION_FAILED", "영역을 생성하지 못했습니다.")
+        stage = "generation"
+        try:
+            raw = await generate()
+            stage = "validation"
+            result = validate(raw)
+            return RegionSuccessDto(self._result_version_factory(), result)
+        except MeetingInputTooLargeError:
+            # 아래 두 갈래는 로그를 남기는데 여기만 조용했다. 상한 초과와 시간 초과는
+            # **정책 값을 고쳐야 하는 실패**라 오히려 운영이 제일 먼저 봐야 한다
+            logger.warning(
+                "회의 영역 실패: run_id=%s region=%s stage=%s error_type=INPUT_TOO_LARGE",
+                job.run_id,
+                region.value,
+                stage,
+            )
+            return RegionFailureDto("INPUT_TOO_LARGE", "회의 전체 입력이 처리 한도를 넘었습니다.")
+        except TimeoutError as error:
+            logger.warning(
+                "회의 영역 실패: run_id=%s region=%s stage=%s error_type=GENERATION_TIMEOUT "
+                "rule=%s",
+                job.run_id,
+                region.value,
+                stage,
+                raise_site(error),
+            )
+            return RegionFailureDto("GENERATION_TIMEOUT", "영역 생성 제한 시간을 넘었습니다.")
+        except ValueError as error:
+            logger.warning(
+                "회의 영역 출력 거절: run_id=%s region=%s stage=%s error_type=INVALID_OUTPUT "
+                "exception_type=%s%s rule=%s",
+                job.run_id,
+                region.value,
+                stage,
+                type(error).__name__,
+                schema_fields(error),
+                raise_site(error),
+            )
+            return RegionFailureDto("INVALID_OUTPUT", "영역 출력 검증에 실패했습니다.")
+        except Exception as error:
+            logger.warning(
+                "회의 영역 실패: run_id=%s region=%s stage=%s error_type=GENERATION_FAILED "
+                "exception_type=%s rule=%s%s",
+                job.run_id,
+                region.value,
+                stage,
+                type(error).__name__,
+                raise_site(error),
+                first_stack(error),
+            )
+            return RegionFailureDto("GENERATION_FAILED", "영역을 생성하지 못했습니다.")
 
 
 def retired_outcomes(job: MeetingAnalysisJobDto) -> dict[AnalysisRegion, RegionFailureDto]:
