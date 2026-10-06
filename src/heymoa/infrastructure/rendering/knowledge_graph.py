@@ -66,14 +66,17 @@ def render_hop(
         return f"[{references.items.label_of(handle)}] {_first_line(items[reference].content, item_chars)}"
 
     current = {item.reference: item.current for item in value.items}
+    touching: dict[ApprovedReferenceDto, list[ApprovedRelationDto]] = {}
+    for each in value.relations:
+        for end in (each.source, each.target):
+            touching.setdefault(end, []).append(each)
     lines = [_hop_status(value, len(ranked), total)]
     for reference in ranked:
         brief = replace(items[reference], content=_first_line(items[reference].content, item_chars))
         lines.append(_item_line(brief, project_id, version, references))
         lines += [
             "  " + _relation_line(each, current, named, references)
-            for each in value.relations
-            if reference in (each.source, each.target)
+            for each in touching.get(reference, ())
         ]
     return "\n".join(lines)
 
