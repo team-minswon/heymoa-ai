@@ -4,6 +4,7 @@ import asyncio
 
 from heymoa.application.dto.credentials import ToolCredentialsDto
 from heymoa.domain.entities.chat import ChatTurn
+from heymoa.domain.value_objects.note_state import NoteState
 from heymoa.infrastructure.observability import CHAT, TurnMetrics
 from heymoa.infrastructure.policies.loading import load_policies
 from heymoa.infrastructure.runtime import AgentContext
@@ -34,6 +35,7 @@ def turn(
     message: str = "지난주 배포 얘기 정리해 줘",
     note_ids: tuple[str, ...] = (),
     project_ids: tuple[str, ...] = (),
+    note_states: tuple[NoteState, ...] = (),
 ) -> ChatTurn:
     """성립하는 턴입니다. 안 성립하는 것은 도메인 테스트가 직접 만듭니다.
 
@@ -46,6 +48,7 @@ def turn(
         workspace_id=WORKSPACE_ID,
         note_ids=note_ids,
         project_ids=project_ids,
+        note_states=note_states,
     )
 
 

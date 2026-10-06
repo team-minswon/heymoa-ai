@@ -109,8 +109,11 @@ progress:
   reporting: 찾은 내용을 정리하고 있어요
   answering: 찾은 내용으로 답을 쓰고 있어요
 
-# 활성 범위(사용자가 지금 있는 페이지)마다 profile 하나입니다. 계약이 범위를 턴의 noteIds·projectIds 로만
-# 싣으므로 그 둘의 유무로 고릅니다. 순서대로 처음 맞는 profile 이 이기고, 마지막은 조건이 없습니다.
+# 활성 범위(사용자가 지금 있는 페이지)와 범위 노트의 상태로 profile 하나를 고릅니다. 범위는 턴의
+# noteIds·projectIds 유무이고, 상태는 server 가 턴 시작 때 찍은 noteStates 입니다(`chat_scope.scope_of`).
+# 순서대로 처음 맞는 profile 이 이기고, 마지막은 조건이 없습니다.
+#   meeting    범위 노트 중 회의가 진행 중이거나 일시정지된 것이 있습니다
+#   review     범위 노트 중 검토 가능한 것이 있습니다
 #   note       회의록 페이지. noteIds 가 있습니다(프로젝트가 같이 붙을 수 있습니다)
 #   project    프로젝트 페이지. projectIds 만 있습니다
 #   workspace  홈. 둘 다 없습니다
@@ -122,11 +125,21 @@ progress:
 # medium 은 5.6 low 와 같은 수준에 비용은 절반 안팎이라 medium 입니다(2026-10-01 합본 201 두 회차).
 # 되돌리는 신호는 첫 글자 지연(TTFT) p95 가 5초를 넘거나 거짓 부재가 늘 때이고, 지연이면 low 로 내립니다.
 profiles:
+  meeting:
+    when: { meeting: true }
+    orchestrator: { model: openai/gpt-6-luna, effort: medium, prompt: chat/note }
+    explorers: [meetings, knowledge]
+    providers: &providers [linear, github]
+  review:
+    when: { reviewable: true }
+    orchestrator: { model: openai/gpt-6-luna, effort: medium, prompt: chat/note }
+    explorers: [meetings, knowledge]
+    providers: *providers
   note:
     when: { notes: true }
     orchestrator: { model: openai/gpt-6-luna, effort: medium, prompt: chat/note }
     explorers: [meetings, knowledge]
-    providers: &providers [linear, github]
+    providers: *providers
   project:
     when: { projects: true }
     orchestrator: { model: openai/gpt-6-luna, effort: medium, prompt: chat/project }

@@ -1,13 +1,14 @@
-"""활성 범위로 profile 을 어떻게 고르나, 그리고 잘못된 정책이 기동을 막나.
+"""활성 범위와 노트 상태로 profile 을 어떻게 고르나, 그리고 잘못된 정책이 기동을 막나.
 
-활성 범위는 턴의 `noteIds`·`projectIds` 유무입니다. 순서대로 처음 맞는 profile 을 고르고, 마지막은
-조건이 없어야 합니다.
+활성 범위는 턴의 `noteIds`·`projectIds` 유무이고 상태는 `noteStates` 입니다. 순서대로 처음 맞는
+profile 을 고르고, 마지막은 조건이 없어야 합니다.
 """
 
 import pytest
 from pydantic import ValidationError
 
 from heymoa.application.policies.chat import DelegationSpec
+from heymoa.domain.value_objects.note_state import NoteState
 from tests.factories.chat import turn as _turn
 from tests.factories.policies import RENDERING, chat_policy, profile
 
@@ -40,6 +41,67 @@ def test_활성_범위에_처음_맞는_profile_을_고른다(
     chosen = policy.select_profile(_turn(note_ids=note_ids, project_ids=project_ids))  # type: ignore[attr-defined]
 
     assert chosen.key == expected
+
+
+def _stated() -> object:
+    return chat_policy(
+        meeting=profile(when={"meeting": True}),
+        review=profile(when={"reviewable": True}),
+        note=profile(when={"notes": True}),
+        project=profile(when={"projects": True}),
+        workspace=profile(),
+    )
+
+
+def _state(meeting: str, flow: str, note_id: str = NOTE[0]) -> NoteState:
+    return NoteState(note_id, meeting, flow)
+
+
+@pytest.mark.parametrize(
+    ("states", "expected"),
+    [
+        ((_state("IN_PROGRESS", "DIARIZING"),), "meeting"),
+        ((_state("PAUSED", "DIARIZING"),), "meeting"),
+        ((_state("ENDED", "REVIEWABLE"),), "review"),
+        ((_state("ENDED", "ANALYZING"),), "note"),
+        ((_state("ENDED", "CONFIRMED"),), "note"),
+        ((), "note"),
+    ],
+)
+def test_노트_상태에_처음_맞는_profile_을_고른다(
+    states: tuple[NoteState, ...], expected: str
+) -> None:
+    chosen = _stated().select_profile(_turn(note_ids=NOTE, note_states=states))  # type: ignore[attr-defined]
+
+    assert chosen.key == expected
+
+
+def test_회의_중이_검토보다_먼저다() -> None:
+    """범위에 진행 중인 회의와 검토 가능한 회의가 같이 있으면 지금 진행 중인 회의가 급합니다."""
+    states = (
+        _state("IN_PROGRESS", "DIARIZING", "0NOTE00000001"),
+        _state("ENDED", "REVIEWABLE", "0NOTE00000002"),
+    )
+    turn = _turn(note_ids=("0NOTE00000001", "0NOTE00000002"), note_states=states)
+
+    assert _stated().select_profile(turn).key == "meeting"  # type: ignore[attr-defined]
+
+
+def test_모르는_상태_값은_범위로_고른다() -> None:
+    """server 가 값을 더해도 턴이 깨지지 않고, 지금처럼 범위로 고릅니다."""
+    turn = _turn(note_ids=NOTE, note_states=(_state("ARCHIVED", "SOMETHING_NEW"),))
+
+    assert _stated().select_profile(turn).key == "note"  # type: ignore[attr-defined]
+
+
+def test_상태_축_profile_도_안_골라지면_거절한다() -> None:
+    """노트 조건이 앞에 있으면 회의 중 profile 은 한 번도 안 골라집니다."""
+    with pytest.raises(ValidationError, match="안 골라지는"):
+        chat_policy(
+            note=profile(when={"notes": True}),
+            meeting=profile(when={"meeting": True}),
+            workspace=profile(),
+        )
 
 
 def test_마지막_profile_에_조건이_있으면_거절한다() -> None:

@@ -10,7 +10,7 @@ from typing import Self
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from heymoa.application.dto.project_knowledge import MAX_PAGE_SIZE
-from heymoa.application.policies.chat_scope import SCOPES, ProfileMatch
+from heymoa.application.policies.chat_scope import SCOPES, ProfileMatch, scope_of
 from heymoa.application.policies.nodes import Capability, NodeSpec
 from heymoa.domain.entities.chat import ChatTurn
 
@@ -378,11 +378,11 @@ class ChatPolicy(BaseModel):
     progress: ProgressLines = Field(default_factory=ProgressLines)
 
     def select_profile(self, turn: ChatTurn) -> ResolvedProfile:
-        """턴의 활성 범위(`noteIds`·`projectIds` 유무)에 처음 맞는 profile 을 고릅니다.
+        """턴의 활성 범위와 노트 상태(`chat_scope.scope_of`)에 처음 맞는 profile 을 고릅니다.
 
         기동 검증이 마지막 profile 을 조건 없이 두게 해서 고르지 못하는 범위는 없습니다.
         """
-        scope = (bool(turn.note_ids), bool(turn.project_ids))
+        scope = scope_of(turn)
         key = next(key for key, spec in self.profiles.items() if spec.when.accepts(scope))
         spec = self.profiles[key]
         return ResolvedProfile(
