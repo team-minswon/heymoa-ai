@@ -160,3 +160,9 @@ def test_맡기는_구조를_켜도_탐색_agent_가_없는_범위는_직결_지
 def test_탐색_agent_의_결과_예산은_탐색_쪽_상한을_쓴다() -> None:
     """탐색 결과는 checkpoint 에 남지 않아 오케스트레이터와 다른 상한을 씁니다. 같으면 긴 회의의 대목이 잘립니다."""
     assert RENDERING.as_explorer().tool_result_chars == RENDERING.explorer_result_chars
+
+
+def test_보조_블록을_고르는데_예산이_없으면_거절한다() -> None:
+    """예산 없이 기동하면 블록이 조용히 빠져, 고른 사람은 실린다고 믿습니다."""
+    with pytest.raises(ValidationError, match="sources"):
+        chat_policy(chat=profile(context=["recent_transcript"]))

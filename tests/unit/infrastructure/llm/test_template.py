@@ -67,3 +67,8 @@ def test_안내_절은_첫_슬롯_앞에_끼운다() -> None:
     )
 
     assert "# 지금 화면" in str(fixed[0].content)
+
+
+def test_슬롯이_없는_지시문에도_안내_절이_빠지지_않는다() -> None:
+    """근거 자리가 없는 지시문이어도 안내 절은 지시 뒤에 붙어야 합니다."""
+    assert insert_before_slots("지시", "# 지금 화면\n안내").endswith("# 지금 화면\n안내\n")
