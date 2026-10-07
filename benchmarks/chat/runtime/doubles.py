@@ -116,10 +116,9 @@ def _note_context_response(case: ChatCase, note_id: str, line_interval_ms: int) 
     """요청한 노트의 컨텍스트입니다. 케이스에 그 노트 본문이 없으면 케이스의 기본 노트를 줍니다."""
     note = case.note_bodies.get(note_id, case.note or {})
     lines = note.get("transcript", [])
+    # 회의 중 조건입니다. 진행 중인 회의는 분석이 없습니다. 전사는 자르지 않습니다 — 전사 조회와
+    # 검색 대역은 케이스 전사 전부를 보여 줘서, 여기만 자르면 도구마다 다른 전사를 보게 됩니다.
     live = case.is_meeting_in_progress(note_id)
-    if live:
-        # 회의 중 조건입니다. 진행 중인 회의는 분석이 없고 전사도 아직 앞부분까지만 있습니다.
-        lines = lines[: (len(lines) + 1) // 2]
     transcript = [{"text": line, "startMs": at * line_interval_ms} for at, line in enumerate(lines)]
     return _success_response(
         {

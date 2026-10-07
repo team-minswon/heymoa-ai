@@ -103,13 +103,39 @@ def build_agent_graph(
     graph = orchestrator.build_orchestrator_graph(
         lambda turn: _orchestrator(select(turn), models),
         prompts,
-        Binding(profile, direct, delegations, plan_tool() if loops else None),
+        Binding(
+            profile,
+            direct,
+            delegations,
+            plan_tool() if loops else None,
+            _project_only(profile, catalog, deps),
+        ),
         build_retriever(profile.limits, deps),
         profile.limits.history,
         branches,
         refusal.build_branch(refused),
     )
     return graph.compile(checkpointer=checkpointer)
+
+
+def _project_only(profile: ResolvedProfile, catalog: ToolCatalog, deps: ToolDeps) -> frozenset[str]:
+    """맡기지 않는 구조에서 선택 프로젝트가 있어야 하는 탐색 agent 에만 있는 직결 도구 이름입니다."""
+    if profile.delegates():
+        return frozenset()
+    shared = {
+        tool
+        for spec in profile.explorers.values()
+        if not spec.requires_projects
+        for tool in spec.tools
+    }
+    only = [
+        tool
+        for spec in profile.explorers.values()
+        if spec.requires_projects
+        for tool in spec.tools
+        if tool not in shared
+    ]
+    return frozenset(each.name for each in catalog.build_all_tools(only, deps))
 
 
 def _orchestrator(
