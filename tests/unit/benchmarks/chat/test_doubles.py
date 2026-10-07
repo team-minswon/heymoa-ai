@@ -1,5 +1,6 @@
 """채팅 대역이 서버 조회를 케이스대로 답하고, 모르는 조회를 조용히 넘기지 않는지입니다."""
 
+from dataclasses import replace
 from typing import Any
 
 import httpx
@@ -399,3 +400,46 @@ def test_녹음에_없는_항목의_상세는_여전히_찾지_못함으로_답�
     case = _case(knowledge=[_graph_stub("0I1", "0I2")])
 
     assert _send_get(case, f"{_KNOWLEDGE}/items/0I9").status_code == 404
+
+
+def _scoped(note_state: str | None) -> ChatCase:
+    note = {
+        "title": "출시 회의",
+        "transcript": ["첫 말", "둘째 말", "셋째 말", "넷째 말"],
+        "analysis": {"overview": "배포를 금요일로 정했다"},
+    }
+    return replace(_case(profile="note", note=note), note_state=note_state)
+
+
+def test_회의_중_조건이면_범위_회의를_진행_중으로_준다() -> None:
+    """상황 블록은 회의 중인데 노트가 끝난 회의로 오면 모델이 실제로는 없는 입력을 봅니다."""
+    body = _send_get(_scoped("meeting"), f"/internal/v1/notes/{EVAL_NOTE_ID}/context").json()[
+        "data"
+    ]
+
+    assert (body["meetingStatus"], body["analysis"], len(body["transcript"])) == (
+        "IN_PROGRESS",
+        None,
+        2,
+    )
+
+
+def test_회의_중_조건이면_목록도_진행_중이다() -> None:
+    """지도의 노트 목록과 상세가 다르면 같은 회의가 두 상태로 보입니다."""
+    notes = _send_get(_scoped("meeting"), "/internal/v1/workspaces/0WS/notes").json()["data"][
+        "notes"
+    ]
+    scoped = next(each for each in notes if each["noteId"] == EVAL_NOTE_ID)
+
+    assert (scoped["meetingStatus"], scoped["hasAnalysis"]) == ("IN_PROGRESS", False)
+
+
+def test_검토_조건은_노트를_그대로_준다() -> None:
+    """검토 가능은 끝난 회의라 케이스 노트와 모순이 없습니다."""
+    body = _send_get(_scoped("review"), f"/internal/v1/notes/{EVAL_NOTE_ID}/context").json()["data"]
+
+    assert (body["meetingStatus"], body["analysis"] is not None, len(body["transcript"])) == (
+        "ENDED",
+        True,
+        4,
+    )

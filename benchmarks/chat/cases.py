@@ -129,6 +129,14 @@ class ChatCase:
     `note_bodies` 전사의 줄 번호(1부터)이고, 전사 구간 조회가 같은 번호로 줄을 자릅니다.
     """
 
+    def scoped_note_ids(self) -> tuple[str, ...]:
+        """이 턴의 범위 회의입니다. `note` 케이스가 범위를 안 적으면 기본 회의록 하나입니다."""
+        return self.note_ids or ((EVAL_NOTE_ID,) if self.profile == "note" else ())
+
+    def is_meeting_in_progress(self, note_id: str) -> bool:
+        """회의 중 조건에서 이 노트가 진행 중인 범위 회의로 보여야 하나입니다."""
+        return self.note_state == "meeting" and note_id in self.scoped_note_ids()
+
     def __post_init__(self) -> None:
         if self.approves and self.rejects:
             raise ValueError(f"{self.name}: 승인과 거절을 같이 적었습니다")
