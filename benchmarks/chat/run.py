@@ -18,7 +18,7 @@ import httpx
 from langchain_core.callbacks import BaseCallbackHandler
 from langgraph.checkpoint.memory import InMemorySaver
 
-from benchmarks.chat.cases import EVAL_NOTE_ID, EVAL_USER_ID, EVAL_WORKSPACE_ID, ChatCase
+from benchmarks.chat.cases import EVAL_USER_ID, EVAL_WORKSPACE_ID, ChatCase
 from benchmarks.chat.runtime.doubles import ServedRequest, context_transport, provider_transport
 from benchmarks.chat.runtime.evidence import EvidenceCallback
 from benchmarks.chat.runtime.metrics import METRIC_LOGGER, MetricRows
@@ -235,7 +235,7 @@ def _case_turn(case: ChatCase, message: str) -> ChatTurn:
         chat_id=f"eval-{case.name}",
         message=message,
         workspace_id=EVAL_WORKSPACE_ID,
-        note_ids=case.note_ids or ((EVAL_NOTE_ID,) if case.profile == "note" else ()),
+        note_ids=case.scoped_note_ids(),
         project_ids=case.project_ids,
         requested_by_user_id=EVAL_USER_ID,
         note_states=_note_states(case),
@@ -250,8 +250,7 @@ def _note_states(case: ChatCase) -> tuple[NoteState, ...]:
     if case.note_state is None:
         return ()
     meeting, flow = _STATES[case.note_state]
-    note_ids = case.note_ids or ((EVAL_NOTE_ID,) if case.profile == "note" else ())
-    return tuple(NoteState(note_id, meeting, flow) for note_id in note_ids)
+    return tuple(NoteState(note_id, meeting, flow) for note_id in case.scoped_note_ids())
 
 
 async def _stream(
