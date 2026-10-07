@@ -12,6 +12,7 @@ from heymoa.application.dto.notes import (
 )
 from heymoa.application.policies.chat import ContextSources
 from heymoa.application.services.chat.turn_context import TurnScopedContext
+from heymoa.domain.exceptions import ContextUnavailableError
 from heymoa.domain.value_objects.note_state import NoteState
 from heymoa.infrastructure.agent.chatbot.context.sources import context_blocks
 from heymoa.infrastructure.policies.loading import load_policies
@@ -139,3 +140,23 @@ async def test_검토_안내_절_예시는_블록이_내는_줄만_쓴다() -> N
         any(name.startswith(item) or item.startswith(name.split(" ")[0]) for name in names)
         for item in _example_rows("chat/guide/review", "검토 현황")
     ), (names, _example_rows("chat/guide/review", "검토 현황"))
+
+
+class _OneUnreadable(Sources):
+    """노트 하나만 못 읽습니다. 나머지는 같은 스냅숏을 돌려줍니다."""
+
+    async def note(self, note_id: str) -> NoteSnapshotDto:
+        if note_id == "0NOTEBROKEN01":
+            raise ContextUnavailableError(note_id)
+        return await super().note(note_id)
+
+
+async def test_노트_하나를_못_읽어도_다른_회의의_블록은_싣는다() -> None:
+    """보조 블록은 덧붙이는 자료입니다. 한 노트의 조회 실패가 턴이나 다른 노트의 블록을 막으면 안 됩니다."""
+    states = (NoteState("0NOTEBROKEN01", "IN_PROGRESS", "DIARIZING"), *MEETING)
+    chat_turn = turn(note_ids=("0NOTEBROKEN01", NOTE_ID), note_states=states)
+    runtime = replace(context(), turn=chat_turn, sources=_OneUnreadable(note=_snapshot()))
+
+    blocks = await context_blocks(POLICY.select_profile(chat_turn), runtime)
+
+    assert "19번째 말" in blocks

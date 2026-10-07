@@ -227,3 +227,12 @@ async def test_시작_시각은_server_가_준_오프셋_그대로_싣는다() -
     sent = await _sent([HumanMessage("질문")], requested_at=STARTED)
 
     assert "2026-10-06T20:30+09:00" in sent[2]
+
+
+async def test_모르는_상태_값은_그대로_싣는다() -> None:
+    """server 가 값을 더해도 그 노트 줄이 빠지거나 다른 상태로 읽히지 않습니다."""
+    sent = await _sent(
+        [HumanMessage("질문")], note_states=(NoteState("n1", "ARCHIVED", "SOMETHING_NEW"),)
+    )
+
+    assert "ARCHIVED · SOMETHING_NEW" in sent[2]

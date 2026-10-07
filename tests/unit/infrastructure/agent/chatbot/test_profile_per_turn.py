@@ -11,6 +11,7 @@ from langchain_core.messages import AIMessage
 
 from heymoa.application.dto.credentials import ToolCredentialsDto
 from heymoa.application.dto.turn_events import TurnFailed, TurnFinished
+from heymoa.application.policies.chat_scope import SCOPES, Scope
 from heymoa.domain.value_objects.approval import ApprovalDecision
 from heymoa.domain.value_objects.note_state import NoteState
 from tests.doubles.chat_models import ScriptedModel
@@ -129,3 +130,26 @@ async def test_승인을_기다리는_사이_상태가_바뀌어도_재개가_�
         any(isinstance(event, TurnFinished) for event in events),
         provider.calls,
     ) == (True, False, True, 2)
+
+
+def _turn_in(scope: Scope) -> object:
+    """그 네 축으로 골라지는 턴입니다. 회의 중·검토 가능은 같은 노트 하나의 상태로 냅니다."""
+    meeting = "IN_PROGRESS" if scope.meeting else "ENDED"
+    flow = "REVIEWABLE" if scope.reviewable else "ANALYZING"
+    states = (NoteState(NOTE, meeting, flow),) if scope.notes else ()
+    return turn(
+        note_ids=(NOTE,) if scope.notes else (),
+        project_ids=("0PROJ00000001",) if scope.projects else (),
+        note_states=states,
+    )
+
+
+def test_어느_범위에서_골라도_그래프를_짓는_재료가_같다() -> None:
+    """그래프는 기동 뒤 첫 턴의 profile 로 한 번 짓습니다. 도구·위임·예산이 profile 마다 다르면 첫 턴이
+    무엇이었느냐에 따라 다른 그래프가 굳습니다. 턴마다 갈리는 것은 지시문과 모델(`spec`)뿐이어야 합니다."""
+    built = [
+        POLICIES.chat.select_profile(_turn_in(scope)).model_dump(exclude={"key", "spec"})  # type: ignore[arg-type]
+        for scope in SCOPES
+    ]
+
+    assert all(each == built[0] for each in built)
