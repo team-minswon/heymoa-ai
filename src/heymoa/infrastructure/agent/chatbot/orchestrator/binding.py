@@ -36,10 +36,16 @@ class Binding:
         direct: Sequence[BaseTool],
         delegations: Sequence[tuple[ExplorerSpec, BaseTool]] = (),
         plan: dict[str, Any] | None = None,
+        project_only: frozenset[str] = frozenset(),
     ) -> None:
-        """`plan` 은 계획 도구입니다. 맡기는 구조일 때만 옵니다."""
+        """`plan` 은 계획 도구입니다. 맡기는 구조일 때만 옵니다.
+
+        `project_only` 는 맡기지 않는 구조에서 선택 프로젝트가 있어야 하는 직결 도구 이름입니다. 맡기는
+        구조의 승인 지식 탐색처럼 프로젝트가 없는 턴에는 안 보입니다.
+        """
         self._profile = profile
         self._direct = list(direct)
+        self._project_only = project_only
         self._delegations = list(delegations)
         self._plan = [plan] if plan is not None else []
         self._handoffs: Mapping[str, BaseTool] = {
@@ -54,8 +60,13 @@ class Binding:
             for spec, tool in self._delegations
             if not spec.requires_projects or context.turn.project_ids
         ]
+        direct = [
+            tool
+            for tool in self._direct
+            if tool.name not in self._project_only or context.turn.project_ids
+        ]
         return [
-            *self._direct,
+            *direct,
             *delegations,
             *self._plan,
             *(self._handoffs[provider] for provider in connected),

@@ -412,7 +412,8 @@ def _scoped(note_state: str | None) -> ChatCase:
 
 
 def test_회의_중_조건이면_범위_회의를_진행_중으로_준다() -> None:
-    """상황 블록은 회의 중인데 노트가 끝난 회의로 오면 모델이 실제로는 없는 입력을 봅니다."""
+    """상황 블록은 회의 중인데 노트가 끝난 회의로 오면 모델이 실제로는 없는 입력을 봅니다.
+    전사는 자르지 않습니다. 전사 조회와 검색이 전부를 보여 줘서 여기만 자르면 도구마다 다릅니다."""
     body = _send_get(_scoped("meeting"), f"/internal/v1/notes/{EVAL_NOTE_ID}/context").json()[
         "data"
     ]
@@ -420,7 +421,7 @@ def test_회의_중_조건이면_범위_회의를_진행_중으로_준다() -> N
     assert (body["meetingStatus"], body["analysis"], len(body["transcript"])) == (
         "IN_PROGRESS",
         None,
-        2,
+        4,
     )
 
 

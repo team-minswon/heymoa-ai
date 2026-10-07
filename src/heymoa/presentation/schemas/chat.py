@@ -125,9 +125,9 @@ class AgentChatMessageRequest(Wire):
             for each in self.note_states
             if each.note_id in self.note_ids and first[each.note_id] is each
         )
-        if dropped := len(self.note_states) - len(scoped):
+        if outside := sum(1 for each in self.note_states if each.note_id not in self.note_ids):
             logger.warning(
-                "범위 밖 노트의 상태를 버렸습니다: turn_id=%s count=%d", self.turn_id, dropped
+                "범위 밖 노트의 상태를 버렸습니다: turn_id=%s count=%d", self.turn_id, outside
             )
         return scoped
 

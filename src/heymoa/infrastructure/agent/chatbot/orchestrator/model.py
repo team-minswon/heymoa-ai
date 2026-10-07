@@ -10,7 +10,7 @@ from typing import Any
 
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import AnyMessage
-from langchain_core.runnables import Runnable
+from langchain_core.runnables import Runnable, RunnableConfig
 from langgraph.runtime import Runtime
 
 from heymoa.application.policies.chat import HistoryLimits, ResolvedProfile
@@ -94,7 +94,9 @@ def build_model_node(
         with metrics.stage(MODEL):
             # 프롬프트가 슬롯으로 근거 자리를 정합니다. 슬롯이 없으면 지시 뒤에 순서대로 붙습니다.
             fixed, shared = assemble(prompt.text, {**sections, **_plan(state)})
-            response = await call_linked(bound, prompt, fixed, shared, messages)
+            response = await call_linked(
+                bound, prompt, fixed, shared, messages, config=_traced(profile)
+            )
         metrics.record_usage(response.usage_metadata, response.id)
         response = await repair_answer(
             response,
@@ -144,6 +146,11 @@ def _asker(
         return await call_linked(bound, prompt, fixed, shared, [*messages, *extra])
 
     return ask
+
+
+def _traced(profile: ResolvedProfile) -> RunnableConfig:
+    """추적은 기본 지시문에 잇고, 이 턴에 끼운 안내 절과 profile 은 metadata 로 남깁니다."""
+    return {"metadata": {"chat_profile": profile.key, "chat_guide": profile.spec.guide or ""}}
 
 
 def _joined(*blocks: str) -> str:

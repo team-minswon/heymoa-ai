@@ -35,7 +35,7 @@ async def _recent_transcript(sources: ContextSources, context: AgentContext) -> 
     """진행 중인 회의마다 마지막 확정 발언 몇 줄입니다."""
     spec = sources.recent_transcript
     sections = []
-    for note_id in _notes(context, lambda each: each.meeting_status in MEETING_STATUSES):
+    for note_id in await _notes(context, lambda each: each.meeting_status in MEETING_STATUSES):
         snapshot = await _read(context, note_id)
         if snapshot is None or not snapshot.lines:
             continue
@@ -52,7 +52,9 @@ async def _review_digest(sources: ContextSources, context: AgentContext) -> str:
     """검토 가능한 회의마다 분석 개요 첫머리와 이름 없는 화자 수입니다."""
     spec = sources.review_digest
     sections = []
-    for note_id in _notes(context, lambda each: each.analysis_flow_status == REVIEWABLE_STATUS):
+    for note_id in await _notes(
+        context, lambda each: each.analysis_flow_status == REVIEWABLE_STATUS
+    ):
         snapshot = await _read(context, note_id)
         if snapshot is None:
             continue
@@ -66,8 +68,20 @@ async def _review_digest(sources: ContextSources, context: AgentContext) -> str:
     return fence("review", "\n\n".join(sections))
 
 
-def _notes(context: AgentContext, keep: Callable[..., bool]) -> list[str]:
-    return [each.note_id for each in context.turn.note_states if keep(each)]
+async def _notes(context: AgentContext, keep: Callable[..., bool]) -> list[str]:
+    """상태가 맞고 이 워크스페이스에 있는 범위 회의입니다.
+
+    지도와 같은 경계(`WorkspaceNotesDto.allows`)를 지납니다. 상태 필드만 보고 읽으면 다른 워크스페이스의
+    노트 id 가 섞인 요청에서 그 회의의 전사가 모델에 실립니다. 목록을 못 읽으면 아무것도 싣지 않습니다.
+    """
+    wanted = [each.note_id for each in context.turn.note_states if keep(each)]
+    if not wanted:
+        return []
+    try:
+        found = await context.sources.workspace_notes(context.turn.workspace_id)
+    except ContextUnavailableError:
+        return []
+    return [note_id for note_id in wanted if found.allows(note_id)]
 
 
 async def _read(context: AgentContext, note_id: str) -> NoteSnapshotDto | None:
