@@ -86,7 +86,7 @@ def _unnamed_speakers(snapshot: NoteSnapshotDto) -> int | None:
 
     표시 문자열(「화자 A」 꼴)로 판정하지 않습니다. server 의 표시 규칙이 바뀌면 조용히 틀립니다.
     """
-    if any(line.speaker_assigned is None for line in snapshot.lines):
+    if not snapshot.lines or any(line.speaker_assigned is None for line in snapshot.lines):
         return None
     return len({line.speaker for line in snapshot.lines if not line.speaker_assigned})
 
