@@ -848,3 +848,32 @@ def test_계획이_끝난_갱신에_위임_결과가_같이_와도_답_줄은_�
     )
 
     assert [e.text for e in found if isinstance(e, ThinkingDelta)].count("답\n") == 1
+def test_번호를_이름으로_바꿔_길어진_계획_문장도_화면_한_줄을_넘지_않는다() -> None:
+    """번호가 긴 회의 제목으로 바뀌면 상한 안이던 문장이 넘칩니다. 바꾼 뒤에 다시 자릅니다."""
+    references = ChatReferences()
+    references.named(references.notes.label_of("0NOTE1"), "가" * RENDERING.narration_chars)
+    events = GraphEvents(
+        default_catalog(RENDERING),
+        lambda name: False,
+        RENDERING.narration_chars,
+        references,
+        answers=frozenset({ANSWERS}),
+        hold_chars=RENDERING.plan_hold_chars,
+        narrates=frozenset({NARRATES}),
+    )
+    message = AIMessage(
+        content="N1 볼게요", tool_calls=[{"name": "transcripts_search", "id": "c1", "args": {}}]
+    )
+
+    found = list(events.translate_event("updates", ROOT, {ANSWERS: {MESSAGES: [message]}}))
+
+    assert len(found[0].text.removesuffix("\n")) <= RENDERING.narration_chars + 1  # type: ignore[union-attr]
+
+
+def test_바로_앞과_같은_진행_줄은_다시_내지_않는다() -> None:
+    """같은 때를 알리는 자리가 둘인 갱신에서 같은 줄이 연달아 섰습니다(APP-928 전체 측정에서 3턴)."""
+    events = _events()
+    line = ThinkingDelta("찾은 내용으로 답을 쓰고 있어요")
+    events.from_updates = lambda namespace, item: iter([line, line])  # type: ignore[method-assign]
+
+    assert list(events.translate_event("updates", ROOT, {})) == [line]

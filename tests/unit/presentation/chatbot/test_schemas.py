@@ -162,3 +162,11 @@ def test_재개_요청도_노트_상태를_받는다() -> None:
         }
     )
     assert len(request.to_turn(CHAT_ID).note_states) == 1
+
+
+def test_같은_노트의_상태가_두_번_오면_처음_것만_싣는다() -> None:
+    """같은 회의가 두 상태로 상황 블록에 서면 모델이 어느 쪽을 믿을지 모릅니다."""
+    states = [_state(meeting="IN_PROGRESS"), _state(meeting="ENDED")]
+    turn = _request(noteIds=[NOTE_ID], noteStates=states).to_turn(CHAT_ID)
+
+    assert [each.meeting_status for each in turn.note_states] == ["IN_PROGRESS"]

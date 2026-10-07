@@ -65,6 +65,8 @@ class MarkStripper:
 
     def __init__(self, rename: Callable[[str], str] = lambda text: text) -> None:
         self._held = ""
+        self._last = ""
+        """이미 흘린 마지막 글자입니다. 다음 조각 첫머리의 번호가 앞 글자에 붙은 말(`IDN1`)인지 가릅니다."""
         self._rename = rename
         """맨 번호(`N1`)를 화면 말로 바꿉니다. 조각 사이에서 갈린 번호는 꼬리로 붙잡았다가 바꿉니다."""
 
@@ -74,15 +76,23 @@ class MarkStripper:
         cut = _held_from(text)
         if bare := _BARE_TAIL.search(text, 0, cut):
             cut = bare.start()
-        released, self._held = self._rename(strip_marks(text[:cut])), text[cut:]
+        released, self._held = self._renamed(strip_marks(text[:cut])), text[cut:]
         if len(self._held) >= MAX_MARK_CHARS:
-            released, self._held = released + self._rename(self._held), ""
+            released, self._held = released + self._renamed(self._held), ""
         return released
 
     def flush(self) -> str:
         """답이 끝났습니다. 붙잡은 꼬리는 닫히지 않은 것이라 이름만 바꿔 흘립니다."""
         held, self._held = self._held, ""
-        return self._rename(held)
+        return self._renamed(held)
+
+    def _renamed(self, text: str) -> str:
+        """앞 글자를 붙여 바꾼 뒤 떼어냅니다. 한꺼번에 바꾼 결과와 같아야 저장되는 답이 흘린 답과 같습니다."""
+        if not text:
+            return text
+        renamed = self._rename(self._last + text)[len(self._last) :]
+        self._last = renamed[-1]
+        return renamed
 
 
 def _held_from(text: str) -> int:

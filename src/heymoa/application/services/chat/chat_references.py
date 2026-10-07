@@ -116,7 +116,14 @@ class ChatReferences:
         _restore(self.proposals, value.get("proposals"), _proposal_of)
         names = value.get("names")
         if isinstance(names, Mapping):
-            self.names.update({str(k): str(v) for k, v in names.items() if isinstance(v, str)})
+            # 복원이 멈춘 번호의 이름은 버립니다. 그 번호를 이번 턴에 다른 대상이 받으면 옛 이름이 붙습니다.
+            self.names.update(
+                {
+                    str(k): v
+                    for k, v in names.items()
+                    if isinstance(v, str) and self.resolves(str(k))
+                }
+            )
 
 
 _KINDS = {"N": "회의", "P": "프로젝트", "K": "항목", "R": "관계", "E": "근거", "D": "요약"}

@@ -85,6 +85,10 @@ class GraphEvents:
         self._cards = ToolCards(catalog, skips, references)
         self._narrated: dict[tuple[str, ...], list[str]] = {}
         self._marks = MarkStripper(self._renamed)
+        self._last_line: str | None = None
+        self._narrations: set[int] = set()
+        """화면에 내기 전에 길이를 자를 계획 문장 진행 줄입니다."""
+        """바로 앞에 낸 진행 줄입니다. 다른 사건이 끼면 비웁니다."""
         self._hold_chars = hold_chars
         self._report_leak = report_leak
         self._opening: str | None = ""
@@ -129,7 +133,12 @@ class GraphEvents:
         )
         for event in events:
             self._count_wording(event)
-            yield self._on_screen(event)
+            shown = self._on_screen(event)
+            # 바로 앞 진행 줄과 같은 줄은 내지 않습니다. 같은 때를 알리는 자리가 둘인 갱신에서 같은 줄이 두 번 섰습니다.
+            if isinstance(shown, ThinkingDelta) and shown.text == self._last_line:
+                continue
+            self._last_line = shown.text if isinstance(shown, ThinkingDelta) else None
+            yield shown
 
     def _renamed(self, text: str) -> str:
         """답 조각의 맨 번호를 화면 말로 바꿉니다. 바꾼 수는 진행 줄과 같은 지표에 셉니다."""
@@ -137,10 +146,23 @@ class GraphEvents:
             self._report_wording(numbers, 0)
         return rename_reference_numbers(text, self._references)
 
+    def _narration(self, text: str) -> ThinkingDelta:
+        """계획 문장 진행 줄입니다. 지금 자르고, 화면 말로 바꿔 길어지면 다시 자르도록 표시해 둡니다."""
+        event = ThinkingDelta(_line(_clip(text, self._narration_chars)))
+        self._narrations.add(id(event))
+        return event
+
     def _on_screen(self, event: TurnEvent) -> TurnEvent:
-        """진행 줄과 단계 줄의 맨 번호를 화면 말로 바꿉니다. 세는 것은 바꾸기 전 글로 합니다."""
+        """진행 줄과 단계 줄의 맨 번호를 화면 말로 바꿉니다. 세는 것은 바꾸기 전 글로 합니다.
+
+        계획 문장은 바꾼 뒤에 자릅니다. 번호가 이름으로 늘어나도 화면 한 줄을 넘지 않게 하려는 것입니다.
+        """
         if isinstance(event, ThinkingDelta):
-            return replace(event, text=rename_reference_numbers(event.text, self._references))
+            text = rename_reference_numbers(event.text, self._references)
+            if id(event) in self._narrations:
+                self._narrations.discard(id(event))
+                text = _line(_clip(text.removesuffix("\n"), self._narration_chars))
+            return replace(event, text=text)
         if isinstance(event, ToolStarted) and event.summary:
             return replace(event, summary=rename_reference_numbers(event.summary, self._references))
         return event
@@ -265,7 +287,7 @@ class GraphEvents:
         text = strip_marks(to_visible_text(message.content))
         if message.tool_calls:
             if text.strip():
-                yield ThinkingDelta(_line(_clip(text.strip(), self._narration_chars)))
+                yield self._narration(text.strip())
             return
         yield from self._answer_delta(self._renamed(text))
         self._round_open = True
@@ -297,7 +319,7 @@ class GraphEvents:
         if all(self._hands_back(str(call["name"])) for call in message.tool_calls):
             return
         if buffered:
-            yield ThinkingDelta(_line(_clip(buffered, self._narration_chars)))
+            yield self._narration(buffered)
 
     def _calls_back(self, chunk: AIMessageChunk) -> bool:
         """이 조각이 보고처럼 결과를 돌려주는 호출을 시작했나. 이름은 호출의 첫 조각에만 실립니다."""

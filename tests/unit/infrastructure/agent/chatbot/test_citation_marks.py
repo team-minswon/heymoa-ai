@@ -164,10 +164,6 @@ def test_맨_번호도_한_글자씩_흘려도_한꺼번에_바꾼_것과_같다
     assert _renamed_stream(list(text)) == _renaming()(strip_marks(text))
 
 
-@pytest.mark.xfail(
-    reason="이미 흘린 글자를 기억하지 않아, 영문·숫자 뒤에 붙은 번호를 다음 조각에서 맨 번호로 읽습니다",
-    strict=True,
-)
 def test_영문_뒤에_붙은_번호는_조각이_갈려도_바꾸지_않는다() -> None:
     """한꺼번에 바꾸면 「IDN1」 은 번호가 아닙니다. 「ID」 를 먼저 흘린 뒤 「N1」 이 와도 같아야 합니다."""
     assert _renamed_stream(["ID", "N1"]) == _renaming()(strip_marks("IDN1"))

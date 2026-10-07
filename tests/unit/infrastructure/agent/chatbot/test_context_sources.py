@@ -160,3 +160,8 @@ async def test_노트_하나를_못_읽어도_다른_회의의_블록은_싣는�
     blocks = await context_blocks(POLICY.select_profile(chat_turn), runtime)
 
     assert "19번째 말" in blocks
+
+
+async def test_발언이_없는_회의는_이름_없는_화자_수를_싣지_않는다() -> None:
+    """발언이 없으면 화자를 셀 수 없습니다. 「0명」은 지정이 끝났다는 뜻으로 읽힙니다."""
+    assert "이름 없는 화자" not in await _blocks(REVIEW, _snapshot(()))

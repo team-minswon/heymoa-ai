@@ -1,7 +1,5 @@
 """대화 번호표가 checkpoint 를 오가도 같은 것이 같은 번호를 받아야 합니다."""
 
-import pytest
-
 from heymoa.application.dto.project_analysis.input import ApprovedReferenceDto
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid
 from heymoa.application.services.chat.chat_references import (
@@ -192,11 +190,6 @@ def test_이름_칸이_사전이_아니어도_번호표는_복원한다() -> Non
     assert references.resolves("N1")
 
 
-@pytest.mark.xfail(
-    reason="번호표는 손상 지점에서 복원을 멈추지만 이름 칸은 통째로 복원해, 비워진 번호의 옛 이름이 "
-    "그 번호를 새로 받은 회의에 붙습니다",
-    strict=True,
-)
 def test_복원이_멈춘_번호의_옛_이름은_새로_받은_회의에_붙지_않는다() -> None:
     references = ChatReferences()
     references.merge_state(

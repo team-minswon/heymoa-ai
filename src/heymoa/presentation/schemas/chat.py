@@ -118,10 +118,12 @@ class AgentChatMessageRequest(Wire):
 
     def _scoped_note_states(self) -> tuple[NoteState, ...]:
         """범위 밖 노트의 상태는 버립니다. 턴을 거절하면 상태 때문에 질문까지 못 받습니다."""
+        # 같은 노트가 두 번 오면 처음 것만 씁니다. 상황 블록에 같은 회의가 두 상태로 서지 않게 합니다.
+        first = {each.note_id: each for each in reversed(self.note_states)}
         scoped = tuple(
             NoteState(each.note_id, each.meeting_status, each.analysis_flow_status)
             for each in self.note_states
-            if each.note_id in self.note_ids
+            if each.note_id in self.note_ids and first[each.note_id] is each
         )
         if dropped := len(self.note_states) - len(scoped):
             logger.warning(
