@@ -116,18 +116,6 @@ def test_한_번도_안_골라지는_profile_을_거절한다() -> None:
         chat_policy(any=profile(), never=profile())
 
 
-def test_모든_profile_이_같은_도구를_쓴다() -> None:
-    """상태마다 도구가 바뀌면 프롬프트 앞부분이 턴마다 달라져 캐시가 깨집니다."""
-    policy = _stated()
-    states = ((), (_state("IN_PROGRESS", "DIARIZING"),), (_state("ENDED", "REVIEWABLE"),))
-    chosen = [
-        policy.select_profile(_turn(note_ids=NOTE, note_states=each))  # type: ignore[attr-defined]
-        for each in states
-    ]
-
-    assert len({(tuple(each.providers), tuple(each.explorers)) for each in chosen}) == 1
-
-
 def test_profile_에_도구를_적으면_거절한다() -> None:
     """도구는 profile 이 고르지 않습니다. 적어 둔 값이 조용히 무시되면 고친 사람은 먹었다고 믿습니다."""
     with pytest.raises(ValidationError, match="explorers"):

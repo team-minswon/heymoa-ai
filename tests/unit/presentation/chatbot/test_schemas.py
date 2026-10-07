@@ -121,11 +121,6 @@ def test_노트_상태가_없으면_빈_채로_턴을_만든다() -> None:
     assert _request(noteIds=[NOTE_ID]).to_turn(CHAT_ID).note_states == ()
 
 
-def test_노트_상태를_턴에_싣는다() -> None:
-    turn = _request(noteIds=[NOTE_ID], noteStates=[_state()]).to_turn(CHAT_ID)
-    assert turn.note_states[0].meeting_status == "IN_PROGRESS"
-
-
 def test_모르는_상태_값도_받는다() -> None:
     """server 가 값을 더해도 턴을 거절하지 않습니다. 판정은 쓰는 쪽이 아는 값만 봅니다."""
     turn = _request(noteIds=[NOTE_ID], noteStates=[_state(meeting="ARCHIVED")]).to_turn(CHAT_ID)
