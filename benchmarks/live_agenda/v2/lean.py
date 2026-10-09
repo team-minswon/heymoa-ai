@@ -19,9 +19,9 @@ from benchmarks.live_agenda.run import HOME, build_cases
 from benchmarks.live_agenda.timed import note
 from benchmarks.live_agenda.v2 import score
 from benchmarks.live_agenda.v2.gold import full_refs
-from benchmarks.live_agenda.v2.link import run_link
+from benchmarks.live_agenda.v2.link import State, run_link
 from benchmarks.live_agenda.v2.models import TRACES, Codex, step
-from benchmarks.live_agenda.v2.settle import settle
+from benchmarks.live_agenda.v2.settle import Settled, settle
 from benchmarks.live_agenda.v2.timeline import render
 from benchmarks.live_agenda.v2.windows import batch_of, batches
 
@@ -46,6 +46,9 @@ def main() -> None:
     parser.add_argument("--min-rounds", type=int, default=Promotion().min_rounds)
     parser.add_argument("--link", action="store_true", help="연결 노드(L1)도 돌려 비교")
     parser.add_argument(
+        "--anchor", action="store_true", help="직전 주기 확정 결과를 다음 확정의 출발점으로"
+    )
+    parser.add_argument(
         "--every",
         type=int,
         default=0,
@@ -53,11 +56,27 @@ def main() -> None:
     )
     args = parser.parse_args()
     policy = Promotion(promote_min=args.promote_min, min_rounds=args.min_rounds)
-    asyncio.run(_run(args.tag, args.meetings.split(","), args.role, policy, args.every, args.link))
+    asyncio.run(
+        _run(
+            args.tag,
+            args.meetings.split(","),
+            args.role,
+            policy,
+            args.every,
+            args.link,
+            args.anchor,
+        )
+    )
 
 
 async def _run(
-    tag: str, ids: list[str], role: str, policy: Promotion, every: int, link: bool
+    tag: str,
+    ids: list[str],
+    role: str,
+    policy: Promotion,
+    every: int,
+    link: bool,
+    anchor: bool,
 ) -> None:
     out = HOME / "runs" / f"{time.strftime('%Y%m%d-%H%M%S')}-{tag}"
     (out / "timelines").mkdir(parents=True)
@@ -75,7 +94,7 @@ async def _run(
         l1 = await run_link("L1", model, items, lines, policy) if link else None
         step.set({"meeting": mid, "role": role, "step": "settle-F0"})
         f0 = await settle("F0", model, items, lines, None)
-        periodic = []
+        periodic: list[tuple[int, list[Any], Settled]] = []
         if every:
             step.set({"meeting": mid, "role": role, "step": "periodic-F1"})
             index = batch_of(batches(lines))
@@ -83,7 +102,8 @@ async def _run(
                 upto = next((k for k, b in enumerate(index) if b >= end), len(lines))
                 sub = [i for i in items if max(i.lines) < upto]
                 if sub:
-                    periodic.append((upto, sub, await settle("F1", model, sub, lines[:upto], None)))
+                    live = _as_state(periodic[-1][2]) if anchor and periodic else None
+                    periodic.append((upto, sub, await settle("F1", model, sub, lines[:upto], live)))
         if l1 is not None:
             (out / "timelines" / f"{mid}.md").write_text(render(items, l1, f0), "utf-8")
         note(f"lean {tag} {mid} 끝")
@@ -96,6 +116,18 @@ async def _run(
     )
     (out / "lean.md").write_text(_report(tag, policy, cases, got), "utf-8")
     print(out)
+
+
+def _as_state(st: Settled) -> State | None:
+    """직전 확정을 회의 중 상태로 바꿔 다음 확정의 출발점으로 줍니다. 실패한 확정은 넘기지 않습니다."""
+    if st.failed:
+        return None
+    members = {p: a for p, a in st.members.items() if a is not None}
+    return State(
+        agendas=dict(st.agendas),
+        done={a for a, x in st.status.items() if x == "DONE"},
+        members=members,
+    )
 
 
 def _report(tag: str, policy: Promotion, cases: dict[str, Any], got: dict[str, Any]) -> str:
