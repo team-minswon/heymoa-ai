@@ -416,7 +416,7 @@ async def test_근거가_모두_틀린_보고의_결론은_화면에_서지_않�
     wrong = ScriptedModel(replies=[_report(refs=["N9"])])
     events = await _turn(_runner({"chat/note": _orchestrator(), "explorers/meetings": wrong}))
 
-    said = [event.text for event in events if isinstance(event, ThinkingDelta)]
+    said = [event.text.rstrip("\n") for event in events if isinstance(event, ThinkingDelta)]
     assert "앱 스토어 제출일은 11월 17일이에요" not in said
 
 
@@ -651,7 +651,7 @@ async def test_보고_정리_줄과_답_줄이_답_앞에_차례로_선다() -> 
     )
     lines = POLICIES.chat.progress
     answered = next(at for at, event in enumerate(events) if isinstance(event, TextDelta))
-    before = [e.text for e in events[:answered] if isinstance(e, ThinkingDelta)]
+    before = [e.text.rstrip("\n") for e in events[:answered] if isinstance(e, ThinkingDelta)]
 
     assert [line for line in before if line in (lines.reporting, lines.answering)] == [
         lines.reporting,
@@ -664,7 +664,7 @@ async def test_위임이_돌아오면_탐색이_적은_결론이_한_번_선다(
     events = await _turn(
         _runner({"chat/note": _orchestrator(), "explorers/meetings": _explorer(_report())})
     )
-    said = [event.text for event in events if isinstance(event, ThinkingDelta)]
+    said = [event.text.rstrip("\n") for event in events if isinstance(event, ThinkingDelta)]
 
     assert said.count("앱 스토어 제출일은 11월 17일이에요") == 1
 

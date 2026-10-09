@@ -180,7 +180,7 @@ async def test_계획은_한_줄_단계_줄과_마크다운_번호_목록_진행
     started = next(
         event for event in events if isinstance(event, ToolStarted) and event.tool == "plan.write"
     )
-    said = [event.text for event in events if isinstance(event, ThinkingDelta)]
+    said = [event.text.rstrip("\n") for event in events if isinstance(event, ThinkingDelta)]
     assert (started.summary, "1. 건우 님 일\n2. 수아 님 일" in said) == ("계획 · 할 일 2개", True)
 
 
@@ -214,7 +214,7 @@ async def test_답_줄은_할_일이_다_끝난_뒤에_선다() -> None:
     plan = _plan(_todo("t1", "a"), _todo("t2", "b"))
     events = await _turn(_runner(_models(_orchestrator(plan), _explorer())))
 
-    said = [event.text for event in events if isinstance(event, ThinkingDelta)]
+    said = [event.text.rstrip("\n") for event in events if isinstance(event, ThinkingDelta)]
     assert said[-3:] == [
         f"1. 완료 — a · {OUTCOME}",
         f"2. 완료 — b · {OUTCOME}",
@@ -227,7 +227,7 @@ async def test_다시_계획해도_끝난_할_일의_완료_줄은_한_번만_�
     again = _plan(_todo("t1", "앞 일", status="done"), _todo("t2", "더 찾을 일"), call_id="p2")
     events = await _turn(_runner(_models(_orchestrator(first, again), _explorer())))
 
-    said = [event.text for event in events if isinstance(event, ThinkingDelta)]
+    said = [event.text.rstrip("\n") for event in events if isinstance(event, ThinkingDelta)]
     assert sum(line.startswith("1. 완료 — 앞 일") for line in said) == 1
 
 
@@ -241,7 +241,7 @@ async def test_다시_계획하며_끝난_할_일의_목표만_고쳐도_완료_
     )
     events = await _turn(_runner(_models(_orchestrator(first, again), _explorer())))
 
-    said = [event.text for event in events if isinstance(event, ThinkingDelta)]
+    said = [event.text.rstrip("\n") for event in events if isinstance(event, ThinkingDelta)]
     assert sum(line.startswith("1. 완료 — 앞 일") for line in said) == 1
 
 
@@ -251,5 +251,5 @@ async def test_보고의_결론이_공백뿐이면_완료_줄에_빈_결론을_�
     plan = _plan(_todo("t1", "N1 제출일", headline="출시 회의 제출일"))
     events = await _turn(_runner(_models(_orchestrator(plan), ScriptedModel(replies=[blank]))))
 
-    said = [event.text for event in events if isinstance(event, ThinkingDelta)]
+    said = [event.text.rstrip("\n") for event in events if isinstance(event, ThinkingDelta)]
     assert "1. 완료 — 출시 회의 제출일" in said

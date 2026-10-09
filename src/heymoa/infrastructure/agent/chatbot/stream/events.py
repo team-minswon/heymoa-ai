@@ -203,13 +203,13 @@ class GraphEvents:
         listed = tuple(todo_name(todo) for todo in plan)
         if listed != self._listed and any(todo.get("status") == "pending" for todo in plan):
             self._listed = listed
-            yield ThinkingDelta(plan_lines(plan))
+            yield ThinkingDelta(_line(plan_lines(plan)))
         for at, todo in enumerate(plan):
             key = (str(todo.get("id")), todo_name(todo), str(todo.get("status")))
             if todo.get("status") == "pending" or key in self._settled:
                 continue
             self._settled.add(key)
-            yield ThinkingDelta(todo_line(at, todo))
+            yield ThinkingDelta(_line(todo_line(at, todo)))
         yield from _thinking(self._progress.answering_line_for_plan(plan))
 
     def _answer_chunk(self, text: str, calls: bool) -> Iterator[TurnEvent]:
@@ -247,7 +247,7 @@ class GraphEvents:
         text = strip_marks(to_visible_text(message.content))
         if message.tool_calls:
             if text.strip():
-                yield ThinkingDelta(_clip(text.strip(), self._narration_chars))
+                yield ThinkingDelta(_line(_clip(text.strip(), self._narration_chars)))
             return
         yield from self._answer_delta(text)
         self._round_open = True
@@ -279,7 +279,7 @@ class GraphEvents:
         if all(self._hands_back(str(call["name"])) for call in message.tool_calls):
             return
         if buffered:
-            yield ThinkingDelta(_clip(buffered, self._narration_chars))
+            yield ThinkingDelta(_line(_clip(buffered, self._narration_chars)))
 
     def _calls_back(self, chunk: AIMessageChunk) -> bool:
         """이 조각이 보고처럼 결과를 돌려주는 호출을 시작했나. 이름은 호출의 첫 조각에만 실립니다."""
@@ -289,7 +289,12 @@ class GraphEvents:
 def _thinking(line: str | None) -> Iterator[TurnEvent]:
     """고정 진행 줄이 있으면 냅니다."""
     if line:
-        yield ThinkingDelta(line)
+        yield ThinkingDelta(_line(line))
+
+
+def _line(text: str) -> str:
+    """생각 줄 하나의 끝에 개행을 둡니다. 줄이 이어 붙어도(코얼레싱·화면) 경계가 남습니다."""
+    return text + "\n"
 
 
 def _clip(text: str, limit: int) -> str:
