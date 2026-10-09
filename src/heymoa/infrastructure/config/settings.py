@@ -248,6 +248,11 @@ class ObservabilitySettings(EnvSettings):
     )
     langfuse_base_url: str = Field(default="https://cloud.langfuse.com", alias="LANGFUSE_BASE_URL")
     langfuse_environment: str = Field(default="development", alias="LANGFUSE_ENVIRONMENT")
+    langfuse_enabled: bool = Field(
+        default=True,
+        alias="LANGFUSE_ENABLED",
+        description="false 면 키가 있어도 Langfuse를 안 붙입니다. 프롬프트는 코드의 값을 씁니다.",
+    )
 
     @field_validator("log_level")
     @classmethod
@@ -265,8 +270,12 @@ class ObservabilitySettings(EnvSettings):
 
     @property
     def tracing_enabled(self) -> bool:
-        """키가 둘 다 있어야 켭니다. 하나만 있으면 Langfuse가 조용히 버립니다."""
-        return bool(
+        """키가 둘 다 있어야 켭니다. 하나만 있으면 Langfuse가 조용히 버립니다.
+
+        `LANGFUSE_ENABLED=false` 면 키가 있어도 끕니다. 크레딧이 소진돼 내보내기가 403으로 실패하고
+        error 알림이 울릴 때(APP-1021) 시크릿을 지우지 않고 끄는 길입니다. 다시 켜는 것도 이 값뿐입니다.
+        """
+        return self.langfuse_enabled and bool(
             self.langfuse_public_key.get_secret_value()
             and self.langfuse_secret_key.get_secret_value()
         )

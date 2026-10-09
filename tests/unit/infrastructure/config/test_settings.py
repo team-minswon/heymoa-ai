@@ -55,6 +55,7 @@ ENV_NAMES = {
     "LANGFUSE_SECRET_KEY",
     "LANGFUSE_BASE_URL",
     "LANGFUSE_ENVIRONMENT",
+    "LANGFUSE_ENABLED",
     "VALKEY_URL",
     "VALKEY_PASSWORD",
     "TURN_STREAM_TTL_SECONDS",
@@ -133,6 +134,26 @@ def test_env_example에_안_읽는_키가_없다() -> None:
 def test_langfuse는_키가_둘_다_있어야_켜진다() -> None:
     """하나만 있으면 Langfuse가 조용히 버립니다. 켜진 줄 알고 trace를 찾게 됩니다."""
     assert not ObservabilitySettings(LANGFUSE_PUBLIC_KEY="pk-lf-x").tracing_enabled
+
+
+def test_langfuse는_키가_둘_다_있고_스위치를_안_건드리면_켜진다() -> None:
+    settings = ObservabilitySettings(
+        LANGFUSE_PUBLIC_KEY="pk-lf-x",
+        LANGFUSE_SECRET_KEY="sk-lf-x",  # noqa: S106 — 테스트용 자리표시자입니다
+    )
+
+    assert settings.tracing_enabled
+
+
+def test_langfuse는_스위치를_끄면_키가_있어도_꺼진다() -> None:
+    """크레딧이 소진돼 내보내기가 403으로 실패할 때 시크릿을 지우지 않고 끄는 길입니다(APP-1021)."""
+    settings = ObservabilitySettings(
+        LANGFUSE_PUBLIC_KEY="pk-lf-x",
+        LANGFUSE_SECRET_KEY="sk-lf-x",  # noqa: S106 — 테스트용 자리표시자입니다
+        LANGFUSE_ENABLED=False,
+    )
+
+    assert not settings.tracing_enabled
 
 
 def test_callback_출처를_비우면_server_주소만_믿는다() -> None:

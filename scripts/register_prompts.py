@@ -7,6 +7,8 @@
 올리지 않고 갈렸는지만 보려면 `--check`입니다. 갈렸거나 못 읽었으면 종료 코드가 `1`입니다.
 (Langfuse 키가 `.env`에 있어야 합니다. 키가 없으면 아무것도 안 하고 끝냅니다.
 배포처럼 키가 꼭 있어야 하는 자리는 `--require-keys`를 붙입니다. 그때는 키가 없으면 `2`입니다.)
+`LANGFUSE_ENABLED=false`면 키가 있어도 `--require-keys`와 상관없이 아무것도 안 하고 `0`으로 끝납니다 —
+끈 배포가 Langfuse 장애(크레딧 소진 등)로 실패하면 안 되기 때문입니다(APP-1021).
 """
 
 import argparse
@@ -70,6 +72,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     settings = ObservabilitySettings()
+    # 끈 배포는 Langfuse 에 의존하지 않는다. 크레딧이 소진돼 API 가 403 이어도 배포가 실패하면 안 된다(APP-1021).
+    # 끈 상태에서는 프롬프트를 코드의 값으로 쓰므로 올릴 것도, 키가 꼭 있어야 할 이유도 없다
+    if not settings.langfuse_enabled:
+        print("LANGFUSE_ENABLED=false 라 Langfuse 를 쓰지 않습니다. 아무것도 안 합니다.")
+        return 0
     if not settings.langfuse_public_key.get_secret_value():
         print("Langfuse 키가 없습니다. 아무것도 안 합니다.")
         return 2 if args.require_keys else 0

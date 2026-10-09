@@ -270,7 +270,9 @@ async def container(
     finally:
         await _stop_workers(consumers, *live, queue, sweep, audit, lag)
         # 안 보낸 trace를 밀어냅니다. 안 부르면 마지막 몇 실행이 Langfuse에 안 뜹니다.
-        observability.flush()
+        # 끈 상태에서는 부르지 않는다 — 새 클라이언트를 만들어 시크릿 없이 인증 경고만 남긴다(APP-1021)
+        if resolved.observability.tracing_enabled:
+            observability.flush()
         await server.aclose()
         await embedding_http.aclose()
         embedding_sync_http.close()  # noqa: ASYNC212 — 요청을 안 보낸 풀이라 닫을 연결이 없습니다
