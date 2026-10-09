@@ -22,7 +22,7 @@ from heymoa.application.dto.turn_events import (
 from heymoa.application.services.chat.chat_references import ChatReferences
 from heymoa.infrastructure.agent.chatbot.branches import refusal
 from heymoa.infrastructure.agent.chatbot.state import MESSAGES, AgentState
-from heymoa.infrastructure.agent.chatbot.stream.events import GraphEvents
+from heymoa.infrastructure.agent.chatbot.stream.events import GraphEvents, _thinking
 from heymoa.infrastructure.agent.chatbot.stream.tool_cards import SUMMARY_CHARS, TOOL_FAILED
 from heymoa.infrastructure.agent.chatbot.tool_output import normalize_output
 from heymoa.infrastructure.observability import CHAT, TurnMetrics
@@ -324,7 +324,7 @@ def test_붙잡는_동안_도구_호출이_오면_그_글은_진행_줄로_흘�
 
     found = list(events.from_updates(ROOT, {ANSWERS: {MESSAGES: [message]}}))
 
-    assert found[0] == ThinkingDelta("출시일을 찾아보겠습니다.")
+    assert found[0] == ThinkingDelta("출시일을 찾아보겠습니다." + "\n")
 
 
 def test_도구_호출을_본_응답의_뒤_글은_답으로_흘리지_않는다() -> None:
@@ -366,7 +366,7 @@ def test_계획_문장은_호출이_확정될_때_생각으로_흘린다() -> No
 
     found = list(events.from_updates(ROOT, {NARRATES: {MESSAGES: [message]}}))
 
-    assert found[0] == ThinkingDelta("찾아볼게요")
+    assert found[0] == ThinkingDelta("찾아볼게요" + "\n")
 
 
 def test_계획_문장이_정책_상한을_넘으면_코드가_자른다() -> None:
@@ -382,7 +382,7 @@ def test_계획_문장이_정책_상한을_넘으면_코드가_자른다() -> No
 
     found = list(events.from_updates(ROOT, {NARRATES: {MESSAGES: [message]}}))
 
-    assert found[0] == ThinkingDelta("가" * RENDERING.narration_chars + "…")
+    assert found[0] == ThinkingDelta("가" * RENDERING.narration_chars + "…\n")
 
 
 def test_완성된_메시지는_다시_안_흘린다() -> None:
@@ -635,7 +635,7 @@ def test_핸드오프를_부르는_응답의_계획_문장도_진행_줄로_흘�
 
     found = list(events.from_updates(ROOT, {ANSWERS: {MESSAGES: [message]}}))
 
-    assert found == [ThinkingDelta("Linear에 이슈를 만들겠습니다.")]
+    assert found == [ThinkingDelta("Linear에 이슈를 만들겠습니다." + "\n")]
 
 
 def test_모아_두는_답이_도구를_같이_부르면_그_글은_진행_줄로_흘린다() -> None:
@@ -647,7 +647,7 @@ def test_모아_두는_답이_도구를_같이_부르면_그_글은_진행_줄�
 
     found = list(_holding_events().from_updates(ROOT, {ANSWERS: {MESSAGES: [message]}}))
 
-    assert found[0] == ThinkingDelta("출시일을 찾아보겠습니다.")
+    assert found[0] == ThinkingDelta("출시일을 찾아보겠습니다." + "\n")
 
 
 def _explorer_events() -> GraphEvents:
@@ -673,7 +673,7 @@ def test_위임만_부른_오케스트레이터의_문장은_진행_줄로_흘�
 
     found = list(_explorer_events().from_updates(ROOT, {ANSWERS: {MESSAGES: [message]}}))
 
-    assert found == [ThinkingDelta("회의에서 찾아볼게요")]
+    assert found == [ThinkingDelta("회의에서 찾아볼게요" + "\n")]
 
 
 def test_보고만_부른_응답의_앞_문장은_버린다() -> None:
@@ -715,7 +715,7 @@ def test_번호가_든_진행_줄은_고치지_않고_세기만_한다() -> None
 
     found = list(events.translate_event("updates", ROOT, {ANSWERS: {MESSAGES: [message]}}))
 
-    assert (found[0], counted[0]) == (ThinkingDelta("N1 전사를 볼게요"), (1, 1))
+    assert (found[0], counted[0]) == (ThinkingDelta("N1 전사를 볼게요" + "\n"), (1, 1))
 
 
 def test_체크포인트에서_dict_로_돌아온_위임_결과도_결론_줄을_낸다() -> None:
@@ -729,4 +729,13 @@ def test_체크포인트에서_dict_로_돌아온_위임_결과도_결론_줄을
 
     found = list(_events().from_updates(ROOT, {ANSWERS: {MESSAGES: [restored]}}))
 
-    assert ThinkingDelta("제출일은 11월 17일이에요") in found
+    assert ThinkingDelta("제출일은 11월 17일이에요" + "\n") in found
+
+
+def test_생각_줄은_개행으로_끝나_이어_붙어도_경계가_남는다() -> None:
+    first, second = [*_thinking("찾은 내용을 정리하고 있어요"), *_thinking("MCP는 연결해요")]
+
+    assert (first.text + second.text).splitlines() == [
+        "찾은 내용을 정리하고 있어요",
+        "MCP는 연결해요",
+    ]
