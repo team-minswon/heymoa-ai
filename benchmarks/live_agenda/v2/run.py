@@ -55,7 +55,11 @@ async def _run(
 ) -> None:
     out = HOME / "runs" / f"{time.strftime('%Y%m%d-%H%M%S')}-{tag}"
     out.mkdir(parents=True)
-    cases = build_cases(ids)
+    cases = {
+        mid: (lines, spans, [i for i in items if i.kind != "AGENDA"])
+        for mid, (lines, spans, items) in build_cases(ids).items()
+    }
+    """옛 운영 분류기가 남긴 AGENDA 요약은 뺍니다. 내용이 안건이 아닌 일반 문장이고, 새 설계에서 안건은 연결 노드가 만듭니다."""
     sonnet_gate, codex_gate = asyncio.Semaphore(3), asyncio.Semaphore(concurrency)
     sol = Codex("sol")
     models = {r: Codex(r) for r in roles}

@@ -67,7 +67,7 @@ async def run_drift(model: Codex, lines: Sequence[tuple[str, str]], link: LinkRu
 
 
 def _titles_at(link: LinkRun, line: int) -> list[str]:
-    seen = [state for upto, state in link.snapshots if upto < line]
+    seen = [state for upto, state, _ in link.snapshots if upto < line]
     return list(seen[-1].agendas.values()) if seen else []
 
 

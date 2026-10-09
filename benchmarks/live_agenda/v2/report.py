@@ -55,7 +55,7 @@ def score_all(
             run = p[cond]
             row[cond]["band"] = {}
             for frac, (upto, pair) in gold[mid]["prefix"].items():
-                snap = [s for u, s in run.snapshots if u < upto]
+                snap = [s for u, s, _ in run.snapshots if u < upto]
                 pred_band = score.band(snap[-1].members, by_id, upto) if snap else [0] * upto
                 row[cond]["band"][f"{frac:.2f}"] = score.band_scores(
                     pred_band, score.prefix_gold(pair, upto)
@@ -72,20 +72,24 @@ def score_all(
                 "parse_failures": run.parse_failures,
                 "field_failures": run.field_failures,
             }
-        row["F0"]["cost"] = {"tokens_in": p["F0"].tokens_in}
-        row["F1"]["cost"] = {"tokens_in": p["F1"].tokens_in}
-        row["F2"]["cost"] = {"tokens_in": p["F2"].tokens_in}
+        for fin in ("F0", "F1", "F2"):
+            row[fin]["cost"] = {"tokens_in": p[fin].tokens_in, "tokens_out": p[fin].tokens_out}
         for cond in ("F0", "F1", "F2"):
             row[cond]["titles"] = _titles(mid, p[cond].agendas, judged["title"])
         d = p["drift"]
         for cond, alerts in (("D0", d.alerts_d0), ("D1", d.alerts_d1)):
-            caught, dup = score.alert_items(alerts, spans)
+            caught, dup, loose = score.alert_items(
+                alerts, spans, refs[0].labels if refs and refs[0] else []
+            )
             right = sum(1 for a in alerts if _both(judged["alert"].get(f"{mid}|{a}", {}), "DRIFT"))
             wrong = sum(1 for a in alerts if _either(judged["alert"].get(f"{mid}|{a}", {}), "NOT"))
+            unjudged = len(alerts) - right - wrong
             row[cond] = {
                 "alerts": len(alerts),
                 "inside": caught,
                 "duplicates": dup,
+                "loose": loose,
+                "unjudged": unjudged,
                 "spans": len(spans),
                 "right": right,
                 "wrong": wrong,
@@ -169,6 +173,7 @@ def _t_interval(xs: Sequence[float]) -> tuple[float, float]:
         10: 2.26,
         11: 2.23,
         12: 2.20,
+        13: 2.18,
     }.get(n, 2.0)
     half = t * statistics.stdev(xs) / math.sqrt(n)
     return (_mean(xs) - half, _mean(xs) + half)
@@ -308,8 +313,7 @@ def _verdicts(rs: Sequence[dict[str, Any]], agree: float) -> list[str]:
         e = [r[cond]["edges"] for r in rs]
         pr = [r[cond]["pairs"] for r in rs]
         secs = sorted(x for r in rs for x in r[cond]["seconds"])
-        call = statistics.median(secs) if secs else math.nan
-        delay = [d * 15 + call for r in rs for d in r[cond]["delay"]]
+        delay = [d for r in rs for d in r[cond]["delay"]]
         p95 = secs[int(0.95 * (len(secs) - 1))] if secs else math.nan
         checks = {
             "띠 재현 ≥70%": _tri(
@@ -343,6 +347,7 @@ def _verdicts(rs: Sequence[dict[str, Any]], agree: float) -> list[str]:
     for cond in ("D0", "D1"):
         d = [r[cond] for r in rs]
         checks = {
+            "회의 목적 입력": "미결(데이터에 목적 없음 — 첫머리 10줄로 대신)",
             "주입 재현 ≥80%": _tri([_ratio_of(x["inside"], x["spans"]) for x in d], low=INJ_RECALL),
             "알림 정밀 ≥85%": _tri(
                 [_ratio_of(x["right"], x["right"] + x["wrong"]) for x in d], low=ALERT_PRECISION
@@ -351,16 +356,26 @@ def _verdicts(rs: Sequence[dict[str, Any]], agree: float) -> list[str]:
             "반복 알림 0": "통과" if sum(x["duplicates"] for x in d) == 0 else "실패",
         }
         line(f"이탈 {cond}", checks)
-    f0 = sum(r["F0"]["cost"]["tokens_in"] for r in rs)
-    units = (
-        sum(r["L1"]["cost"]["tokens_in"] for r in rs)
-        + sum(r["D1"].get("tokens_in", 0) for r in rs)
-        + f0
-    ) / max(1, f0)
-    line(
-        "파이프라인 전체(L1 + D1 + F0)",
-        {f"비용 ≤{COST_UNITS}단위 ({units:.2f})": "통과" if units <= COST_UNITS else "실패"},
-    )
+    f0 = sum(r["F0"]["cost"]["tokens_in"] + r["F0"]["cost"].get("tokens_out", 0) for r in rs)
+    for fin in ("F0", "F1", "F2"):
+        total = sum(
+            r["L1"]["cost"]["tokens_in"]
+            + r["L1"]["cost"]["tokens_out"]
+            + r["D1"].get("tokens_in", 0)
+            + r[fin]["cost"]["tokens_in"]
+            + r[fin]["cost"].get("tokens_out", 0)
+            for r in rs
+        )
+        units = total / max(1, f0)
+        line(
+            f"파이프라인 L1 + D1 + {fin}",
+            {
+                f"비용(입력+출력) ≤{COST_UNITS}단위 ({units:.2f})": "통과"
+                if units <= COST_UNITS
+                else "실패",
+                "분류 cycle 비차단": "미결(구조상 cycle 밖, 실험에서 못 잼)",
+            },
+        )
     return out
 
 

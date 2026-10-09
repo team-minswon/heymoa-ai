@@ -23,6 +23,7 @@ class Settled:
     status: dict[int, str]
     failed: bool
     tokens_in: int
+    tokens_out: int = 0
 
 
 def _schema(labels: Sequence[str]) -> dict[str, Any]:
@@ -82,7 +83,7 @@ async def settle(
     for m in out["members"]:
         if m["p"] in by_label and m["agenda"] in agendas:
             members[by_label[m["p"]].id] = m["agenda"]
-    return Settled(members, agendas, status, False, tokens)
+    return Settled(members, agendas, status, False, tokens, len(_ENC.encode(str(out))))
 
 
 def _render(

@@ -6,7 +6,7 @@ from collections.abc import Mapping, Sequence
 from typing import Any
 
 from benchmarks.live_agenda.assign import Item
-from benchmarks.live_agenda.v2.gold import NONE, Ref
+from benchmarks.live_agenda.v2.gold import DRIFT, NONE, Ref
 from benchmarks.live_agenda.v2.prompts import RELATIONS
 
 __all__ = [
@@ -218,25 +218,45 @@ def candidate_pairs(items: Sequence[Item], seed: str) -> list[tuple[str, str, st
     )
 
 
-def alert_items(alerts: Sequence[int], spans: Sequence[Sequence[int]]) -> tuple[int, int]:
-    """(주입 구간을 잡은 수, 반복 알림 수). 재현은 알림이 주입 구간 안에서 울렸을 때만입니다.
+def alert_items(
+    alerts: Sequence[int], spans: Sequence[Sequence[int]], ref_labels: Sequence[int]
+) -> tuple[int, int, int]:
+    """(주입 구간을 잡은 수, 중복 알림 수, 대응 불확실 알림 수).
 
-    반복 알림은 앞 알림 뒤 `REPEAT` 줄 안에 다시 울린 것입니다 — 사용자는 이탈의 출처와 무관하게 같은 이탈로 겪습니다.
-    알림이 맞았는지(정밀도)는 모든 알림을 두 판정자가 따로 봅니다.
+    정답 이탈 구간은 심은 주입 구간과 기준(Sonnet 첫 표)이 그은 이탈 구간입니다. 알림을 그 구간(시작 `TOLERANCE` 줄
+    앞부터)에 대응시키고, 같은 구간에 대응한 두 번째 이후 알림을 중복으로 셉니다. 어느 구간에도 대응하지 않는 알림은
+    대응 불확실로 따로 셉니다(맞았는지는 판정자가 봄).
     """
+    episodes = [tuple(sp) for sp in spans]
+    start = None
+    for i, x in enumerate([*ref_labels, 0]):
+        if x == DRIFT and start is None:
+            start = i
+        elif x != DRIFT and start is not None:
+            episodes.append((start, i))
+            start = None
     caught = {n for a in alerts for n, (s, e) in enumerate(spans) if s <= a < e}
-    ordered = sorted(alerts)
-    repeat = sum(1 for x, y in zip(ordered, ordered[1:], strict=False) if y - x <= REPEAT)
-    return len(caught), repeat
+    seen: set[int] = set()
+    dup = loose = 0
+    for a in sorted(alerts):
+        k = next((n for n, (s, e) in enumerate(episodes) if s - TOLERANCE <= a < e), None)
+        if k is None:
+            loose += 1
+        elif k in seen:
+            dup += 1
+        else:
+            seen.add(k)
+    return len(caught), dup, loose
 
 
 def first_display_delay(
-    snapshots: Sequence[tuple[int, Any]],
+    snapshots: Sequence[tuple[int, Any, float]],
     gold: Mapping[str, int | None],
     agreed: set[str],
     items: Mapping[str, Item],
-) -> list[int]:
-    """정답 안건마다 첫 합의 요약이 도착한 묶음부터 그 요약이 어떤 안건에든 붙어 띠로 보인 묶음까지의 묶음 수입니다.
+) -> list[float]:
+    """정답 안건마다 첫 합의 요약이 도착한 때부터 그 요약이 어떤 안건에든 붙어 띠로 보인 때까지의 초입니다.
+    묶음 하나를 15초로 보고, 띠를 처음 그린 바퀴의 호출 시간을 더합니다.
 
     끝까지 안 붙으면 회의 끝까지의 묶음 수를 씁니다(가장 나쁜 값으로 셈)."""
     out = []
@@ -249,6 +269,6 @@ def first_display_delay(
     end = snapshots[-1][0] if snapshots else 0
     for p in first.values():
         arrived = max(items[p].lines)
-        shown = next((upto for upto, st in snapshots if p in st.members), end + 15)
-        out.append(max(0, (shown - arrived) // 15))
+        hit = next(((upto, sec) for upto, st, sec in snapshots if p in st.members), (end + 15, 0.0))
+        out.append(max(0, (hit[0] - arrived) // 15) * 15 + hit[1])
     return out

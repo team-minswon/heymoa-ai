@@ -41,8 +41,8 @@ class State:
 
 @dataclass
 class LinkRun:
-    snapshots: list[tuple[int, State]]
-    """(그 호출까지 도착한 마지막 줄 위치, 호출 직후 상태)."""
+    snapshots: list[tuple[int, State, float]]
+    """(그 호출까지 도착한 마지막 줄 위치, 호출 직후 상태, 그 바퀴 호출에 걸린 초)."""
     final: State
     calls: int = 0
     parse_failures: int = 0
@@ -85,6 +85,7 @@ async def run_link(
         _expire(state, rnd, policy.lifespan)
         prefix = "\n".join(log)
         tail = _tail(state, [number[p.id] for p in pending], number)
+        round_seconds = 0.0
         for system, schema in _calls(mode, len(order), state):
             human = f"회의 로그:\n{prefix}\n\n{tail}"
             run.calls += 1
@@ -93,6 +94,7 @@ async def run_link(
             began = time.monotonic()
             out = await model.ask(system, human, schema)
             run.seconds.append(time.monotonic() - began)
+            round_seconds += run.seconds[-1]
             if out is None:
                 run.parse_failures += 1
                 continue
@@ -100,7 +102,9 @@ async def run_link(
             _apply(state, out, pending, order, rnd, policy, run)
         prev_prefix = system + prefix  # 고정부가 L2 에선 둘이지만 회의 로그는 같음
         run.log_tokens.append(len(_ENC.encode(prefix)))
-        run.snapshots.append((max(max(p.lines) for p in pending), copy.deepcopy(state)))
+        run.snapshots.append(
+            (max(max(p.lines) for p in pending), copy.deepcopy(state), round_seconds)
+        )
         pending, last_round = [], rnd
     run.final = state
     return run
