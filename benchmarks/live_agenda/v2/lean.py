@@ -64,6 +64,12 @@ def main() -> None:
     parser.add_argument(
         "--rrf-reps", action="store_true", help="대표 요약을 최근성·표면 겹침 RRF 로"
     )
+    parser.add_argument(
+        "--refresh",
+        type=int,
+        default=0,
+        help="증분일 때 N번째 확정마다 전부 넣어 다시 정리(0 이면 안 함)",
+    )
     args = parser.parse_args()
     global _RRF_REPS
     _RRF_REPS = args.rrf_reps
@@ -79,6 +85,7 @@ def main() -> None:
             args.anchor,
             args.style,
             args.incremental,
+            args.refresh,
         )
     )
 
@@ -93,6 +100,7 @@ async def _run(
     anchor: bool,
     style: str = "F1",
     incremental: int = 0,
+    refresh: int = 0,
 ) -> None:
     out = HOME / "runs" / f"{time.strftime('%Y%m%d-%H%M%S')}-{tag}"
     (out / "timelines").mkdir(parents=True)
@@ -120,7 +128,8 @@ async def _run(
                 if not sub:
                     continue
                 prev = periodic[-1][2] if periodic else None
-                if incremental and prev is not None and not prev.failed:
+                full_turn = refresh and len(periodic) % refresh == refresh - 1
+                if incremental and prev is not None and not prev.failed and not full_turn:
                     got_p = await _incremental(model, style, sub, lines[:upto], prev, incremental)
                 else:
                     live = _as_state(prev) if anchor and prev is not None else None
