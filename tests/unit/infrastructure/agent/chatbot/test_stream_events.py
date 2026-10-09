@@ -848,6 +848,8 @@ def test_계획이_끝난_갱신에_위임_결과가_같이_와도_답_줄은_�
     )
 
     assert [e.text for e in found if isinstance(e, ThinkingDelta)].count("답\n") == 1
+
+
 def test_번호를_이름으로_바꿔_길어진_계획_문장도_화면_한_줄을_넘지_않는다() -> None:
     """번호가 긴 회의 제목으로 바뀌면 상한 안이던 문장이 넘칩니다. 바꾼 뒤에 다시 자릅니다."""
     references = ChatReferences()
