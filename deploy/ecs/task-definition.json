@@ -29,6 +29,7 @@
         { "name": "SERVER_BASE_URL", "value": "http://heymoa-server:8080" },
         { "name": "TRUSTED_CALLBACK_ORIGINS", "value": "http://heymoa-server:8080,https://api.heymoa.app" },
         { "name": "LANGFUSE_ENVIRONMENT", "value": "production" },
+        { "name": "LANGFUSE_ENABLED", "value": "false" },
         { "name": "LOG_LEVEL", "value": "INFO" },
         { "name": "VALKEY_URL", "value": "rediss://master.heymoa-valkey.d1trbd.apn2.cache.amazonaws.com:6379/0" },
         { "name": "OTEL_SERVICE_NAME", "value": "heymoa-ai" },
