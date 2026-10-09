@@ -326,7 +326,7 @@ class GraphEvents:
         return any(self._hands_back(str(call.get("name") or "")) for call in chunk.tool_call_chunks)
 
 
-def _thinking(line: str | None) -> Iterator[TurnEvent]:
+def _thinking(line: str | None) -> Iterator[ThinkingDelta]:
     """고정 진행 줄이 있으면 냅니다."""
     if line:
         yield ThinkingDelta(_line(line))
