@@ -64,7 +64,7 @@ async def _run(
 
     async def one(mid: str, role: str) -> list[dict[str, Any]]:
         lines, _, items = cases[mid]
-        gold, at = refs[mid]["members"], {i.id: max(i.lines) for i in items}
+        gold, at = _gold(refs[mid]["members"]), {i.id: max(i.lines) for i in items}
         planned: list[
             str
         ] = []  # 실험 데이터엔 회의 전 사전 안건이 없음. 기준이 정한 제목을 주면 미래 정보가 샘
@@ -104,7 +104,7 @@ async def _run(
                         mid,
                         f"{r['role']}-구간",
                         derived_members(r["labels"], at),
-                        refs[mid]["members"],
+                        _gold(refs[mid]["members"]),
                         at,
                     )
                 )
@@ -115,6 +115,11 @@ async def _run(
             f.write(json.dumps(row, ensure_ascii=False) + "\n")
     (out / "report.md").write_text(_report(tag, base.name, report), "utf-8")
     print(out)
+
+
+def _gold(members: dict[str, int | None]) -> dict[str, int | None]:
+    """주입한 다른 회의 조각에서 나온 요약은 정의상 안건 밖입니다. 기준이 그 줄을 앞뒤 안건에 흡수해도 따르지 않습니다."""
+    return {pid: (None if pid.startswith("inj:") else agenda) for pid, agenda in members.items()}
 
 
 def _row(

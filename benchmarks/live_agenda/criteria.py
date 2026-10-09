@@ -45,17 +45,18 @@ def wilson(k: int, n: int) -> tuple[float, float]:
 
 
 def valid_meetings(rows: Sequence[dict[str, Any]]) -> dict[str, str]:
-    """회의마다 기준이 믿을 만한지입니다(사유가 빈 문자열이면 유효). 기준이 그 회의의 주입을 다 잡고, 두 번 물은
-    기준끼리 요약 소속이 `REFERENCE_AGREEMENT` 이상 같아야 그 회의로 학생을 판정합니다."""
+    """회의마다 기준이 믿을 만한지입니다(사유가 빈 문자열이면 유효). 두 번 물은 기준끼리 요약 소속이
+    `REFERENCE_AGREEMENT` 이상 같아야 그 회의로 학생을 판정합니다.
+
+    기준이 주입 구간을 잡는지는 보지 않습니다. 기준은 회의 전체를 핵심 안건 몇 개로 크게 나누므로 10줄짜리
+    끼어든 대화를 앞뒤 안건에 흡수합니다(10-10 base4-r1, 12/24). 이탈의 정답은 심은 주입 구간이 맡습니다."""
     first = {r["meeting"]: r for r in rows if r["role"] == "ref" and not r.get("failed")}
     second = {r["meeting"]: r for r in rows if r["role"] == "ref2" and not r.get("failed")}
     out = {}
     for m, ref in first.items():
         caught, total, _, _ = metrics.injection(ref["labels"], ref["spans"])
         k, n, _, _ = accuracy(second[m]["members"], ref["members"]) if m in second else (0, 0, 0, 0)
-        if caught < total:
-            out[m] = f"기준이 주입 {caught}/{total}"
-        elif n and k / n < REFERENCE_AGREEMENT:
+        if n and k / n < REFERENCE_AGREEMENT:
             out[m] = f"기준끼리 소속 {k}/{n}"
         elif not n and ref["members"]:
             out[m] = "둘째 기준 없음"
@@ -130,10 +131,11 @@ def _track_cells(
             rnd.append(metrics.random_wf1(gb, len(b), r["meeting"]) or 0.0)
             bor.append(len(pb) / len(gb))
         err.append(abs(metrics.drift_rate(a) - metrics.drift_rate(b)))
-        right, sent = metrics.alerts(a, b)
+        right, sent = metrics.alerts(r["labels"], _drift_truth(ref["labels"], r["spans"]))
         alerts_right, alerts_sent = alerts_right + right, alerts_sent + sent
-        both += sum(1 for x, y in zip(a, b, strict=True) if x == y == metrics.DRIFT)
-        pred += a.count(metrics.DRIFT)
+        truth = _drift_truth(ref["labels"], r["spans"])
+        both += sum(1 for x, y in zip(r["labels"], truth, strict=True) if x == y == metrics.DRIFT)
+        pred += r["labels"].count(metrics.DRIFT)
         calls, fails = calls + r.get("calls", 0), fails + r.get("failures", 0)
     mean = lambda xs: sum(xs) / len(xs) if xs else float("nan")  # noqa: E731
     return {
@@ -233,6 +235,14 @@ def _roles(rows: Sequence[dict[str, Any]]) -> list[str]:
 def _injected(rows: Any) -> tuple[int, int]:
     pairs = [metrics.injection(r["labels"], r["spans"])[:2] for r in rows]
     return sum(k for k, _ in pairs), sum(n for _, n in pairs)
+
+
+def _drift_truth(ref_labels: Sequence[int], spans: Sequence[Sequence[int]]) -> list[int]:
+    """이탈 정답입니다. 기준이 그은 이탈에 심은 주입 구간을 더합니다."""
+    truth = list(ref_labels)
+    for a, b in spans:
+        truth[a:b] = [metrics.DRIFT] * (b - a)
+    return truth
 
 
 def _original(labels: Sequence[int], spans: Sequence[Sequence[int]]) -> list[int]:
