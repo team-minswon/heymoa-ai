@@ -26,7 +26,64 @@ _GRADES = ["SAME", "CHILD", "PARENT", "NONE"]
 
 
 def main() -> None:
-    asyncio.run(_run(sys.argv[1].split(",")))
+    if sys.argv[1:2] == ["--five"]:
+        asyncio.run(_five(sys.argv[2].split(",")))
+    else:
+        asyncio.run(_run(sys.argv[1].split(",")))
+
+
+async def _five(series_ids: list[str]) -> None:
+    """같은 쌍을 판정자 둘(Sonnet·sol)만 다섯 등급으로 다시 매깁니다. `RELATED` 는 이어지지만 위아래가 아닌 것입니다."""
+    out_dir = HOME / "section-hierarchy-5"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    holdout = set(json.loads((_SRC / "holdout-ops.json").read_text("utf-8"))["meetings"])
+    sol, gate, grades = Codex("sol"), asyncio.Semaphore(3), [*_GRADES[:3], "RELATED", "NONE"]
+    for sid in series_ids:
+        name = sid.replace(":", "_")
+        rows = [json.loads(x) for x in (_OUT / f"{name}.jsonl").read_text("utf-8").splitlines()]
+        secs = {s["key"]: s for s in _sections(_series(sid), holdout)}
+        by_b: dict[str, list[dict[str, Any]]] = {}
+        for r in rows:
+            by_b.setdefault(r["b"], []).append(r)
+
+        async def one(b: str, group: list[dict[str, Any]], secs: Any = secs) -> None:
+            labels = [f"A{k}" for k in range(1, len(group) + 1)]
+            human = f"B (뒤 회의)\n{_render(secs[b])}\n\n" + "\n\n".join(
+                f"{lab} (앞 회의)\n{_render(secs[r['a']])}"
+                for lab, r in zip(labels, group, strict=True)
+            )
+            schema = _schema(labels)
+            schema["properties"]["pairs"]["items"]["properties"]["grade"]["enum"] = grades
+            outs = await asyncio.gather(
+                sonnet(prompt("hierarchy5"), human, schema, gate),
+                sol.ask(prompt("hierarchy5"), human, schema),
+            )
+            got = [
+                {p["a"]: p["grade"] for p in (o or {}).get("pairs", []) if p.get("a") in labels}
+                for o in outs
+            ]
+            for lab, r in zip(labels, group, strict=True):
+                r["sonnet5"], r["sol5"] = got[0].get(lab), got[1].get(lab)
+                r["agreed5"] = (
+                    r["sonnet5"] if r["sonnet5"] is not None and r["sonnet5"] == r["sol5"] else None
+                )
+
+        limit = asyncio.Semaphore(4)
+
+        async def bounded(
+            b: str, group: list[dict[str, Any]], limit: asyncio.Semaphore = limit, one: Any = one
+        ) -> None:
+            async with limit:
+                await one(b, group)
+
+        await asyncio.gather(*(bounded(b, g) for b, g in by_b.items()))
+        (out_dir / f"{name}.jsonl").write_text(
+            "".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows), "utf-8"
+        )
+        agreed = [r for r in rows if r["agreed5"]]
+        note(
+            f"다섯 등급 {sid}: 쌍 {len(rows)} · 합의 {len(agreed)} · NONE 아닌 합의 {sum(1 for r in agreed if r['agreed5'] != 'NONE')}"
+        )
 
 
 def _series(sid: str) -> dict[str, Any]:
