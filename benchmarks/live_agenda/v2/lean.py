@@ -78,6 +78,8 @@ async def _run(
     every: int,
     link: bool,
     anchor: bool,
+    style: str = "F1",
+    incremental: int = 0,
 ) -> None:
     out = HOME / "runs" / f"{time.strftime('%Y%m%d-%H%M%S')}-{tag}"
     (out / "timelines").mkdir(parents=True)
@@ -102,9 +104,15 @@ async def _run(
             for end in range(every, index[-1] + every + 1, every):
                 upto = next((k for k, b in enumerate(index) if b >= end), len(lines))
                 sub = [i for i in items if max(i.lines) < upto]
-                if sub:
-                    live = _as_state(periodic[-1][2]) if anchor and periodic else None
-                    periodic.append((upto, sub, await settle("F1", model, sub, lines[:upto], live)))
+                if not sub:
+                    continue
+                prev = periodic[-1][2] if periodic else None
+                if incremental and prev is not None and not prev.failed:
+                    got_p = await _incremental(model, style, sub, lines[:upto], prev, incremental)
+                else:
+                    live = _as_state(prev) if anchor and prev is not None else None
+                    got_p = await settle(style, model, sub, lines[:upto], live)
+                periodic.append((upto, sub, got_p))
         if l1 is not None:
             (out / "timelines" / f"{mid}.md").write_text(render(items, l1, f0), "utf-8")
         note(f"lean {tag} {mid} 끝")
@@ -147,6 +155,40 @@ def _bcubed_lines(cases: dict[str, Any], got: dict[str, Any]) -> list[str]:
         f"| 회의 평균 | | {mean[0]:.2f} | {mean[1]:.2f} ({mean[1] / mean[0]:.0%}) | {mean[2]:.2f} ({mean[2] / mean[0]:.0%}) |"
     )
     return out
+
+
+async def _incremental(
+    model: Codex, style: str, sub: list[Any], lines: list[Any], prev: Settled, reps: int
+) -> Settled:
+    """직전 확정의 안건마다 최근 소속 요약 `reps` 개만 대표로 남기고, 새 요약·안건 밖 요약과 함께 다시 확정합니다.
+
+    옛 연결 노드의 꼬리(안건 + 최근 소속 요약)와 같은 생각입니다. 대표 요약의 새 소속으로 새 안건 번호를 직전 번호에
+    대응하고, 보내지 않은 요약은 직전 소속을 그대로 이어받습니다. 입력이 회의 길이와 무관하게 거의 일정합니다."""
+    line_of = {i.id: max(i.lines) for i in sub}
+    rep_ids: set[str] = set()
+    for aid in prev.agendas:
+        mem = sorted(
+            (p for p, a in prev.members.items() if a == aid and p in line_of),
+            key=line_of.__getitem__,
+        )
+        rep_ids.update(mem[-reps:])
+    send = [i for i in sub if i.id in rep_ids or prev.members.get(i.id) is None]
+    live = _as_state(
+        Settled({p: prev.members.get(p) for p in rep_ids}, prev.agendas, prev.status, False, 0)
+    )
+    got = await settle(style, model, send, lines, live)
+    if got.failed:
+        return got
+    mapping = score.align(
+        {p: prev.members.get(p) for p in rep_ids}, {p: got.members.get(p) for p in rep_ids}
+    )
+    fresh = iter(range(max(prev.agendas, default=0) + 1, 10**6))
+    new_id = {a: mapping.get(a) or next(fresh) for a in got.agendas}
+    members = {i.id: prev.members.get(i.id) for i in sub}
+    members.update({p: (None if a is None else new_id[a]) for p, a in got.members.items()})
+    agendas = dict(prev.agendas) | {new_id[a]: t for a, t in got.agendas.items()}
+    status = dict(prev.status) | {new_id[a]: x for a, x in got.status.items()}
+    return Settled(members, agendas, status, False, got.tokens_in, got.tokens_out)
 
 
 def _as_state(st: Settled) -> State | None:
