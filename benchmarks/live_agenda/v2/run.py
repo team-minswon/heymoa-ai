@@ -134,9 +134,7 @@ async def _judge_all(
                 members = [by_id[x] for x, a in st.members.items() if a == aid][:5]
                 title_items.append({"id": f"{mid}|{title}", "text": _title_text(title, members)})
         for a in sorted(set(p["drift"].alerts_d0) | set(p["drift"].alerts_d1)):
-            ask, _, _ = score.alert_items([a], spans)
-            if ask:
-                alert_items.append({"id": f"{mid}|{a}", "text": _alert_text(a, lines)})
+            alert_items.append({"id": f"{mid}|{a}", "text": _alert_text(a, lines)})
     uniq = lambda xs: list({x["id"]: x for x in xs}.values())  # noqa: E731
     results = await asyncio.gather(
         judge("edge", uniq(edge_items), gate, sol),

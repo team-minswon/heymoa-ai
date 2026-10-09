@@ -108,6 +108,22 @@ def _render(
             f"{aid}. {t}{' (완료)' if aid in live.done else ''}" for aid, t in live.agendas.items()
         ]
         attach = [f"P{number[p]} → {a}" for p, a in live.members.items() if p in number]
+        waiting = [
+            f"P{number[p]}{f' (묶인 주제: {t})' if t else ''}"
+            for p, (_, t) in live.waiting.items()
+            if p in number
+        ]
+        edges = [
+            f"P{number[a]} -{k}→ P{number[b]}"
+            for a, k, b in live.edges
+            if a in number and b in number
+        ]
+        attach += [
+            "회의 중 기다리던 요약:",
+            *(waiting or ["(없음)"]),
+            "회의 중 관계:",
+            *(edges or ["(없음)"]),
+        ]
         parts.append(
             "회의 중에 정한 안건:\n"
             + ("\n".join(rows) or "(없음)")

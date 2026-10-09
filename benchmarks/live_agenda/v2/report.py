@@ -79,19 +79,20 @@ def score_all(
             row[cond]["titles"] = _titles(mid, p[cond].agendas, judged["title"])
         d = p["drift"]
         for cond, alerts in (("D0", d.alerts_d0), ("D1", d.alerts_d1)):
-            ask, inside, dup = score.alert_items(alerts, spans)
-            right = sum(1 for a in ask if _both(judged["alert"].get(f"{mid}|{a}", {}), "DRIFT"))
-            wrong = sum(1 for a in ask if _either(judged["alert"].get(f"{mid}|{a}", {}), "NOT"))
+            caught, dup = score.alert_items(alerts, spans)
+            right = sum(1 for a in alerts if _both(judged["alert"].get(f"{mid}|{a}", {}), "DRIFT"))
+            wrong = sum(1 for a in alerts if _either(judged["alert"].get(f"{mid}|{a}", {}), "NOT"))
             row[cond] = {
                 "alerts": len(alerts),
-                "inside": inside,
+                "inside": caught,
                 "duplicates": dup,
                 "spans": len(spans),
-                "right": inside + right,
+                "right": right,
                 "wrong": wrong,
                 "unconfirmed": d.unconfirmed if cond == "D1" else 0,
                 "calls": d.calls,
                 "failures": d.failures,
+                "tokens_in": d.tokens_in,
             }
         rows.append(row)
     return rows
@@ -249,89 +250,117 @@ def _section(rs: Sequence[dict[str, Any]]) -> list[str]:
     return lines
 
 
+def _tri(values: Sequence[float], low: float | None = None, high: float | None = None) -> str:
+    """회의별 값의 95% t 구간으로 문턱을 가릅니다. 구간이 문턱 안이면 통과, 밖이면 실패, 걸치면 미결."""
+    xs = [v for v in values if not math.isnan(v)]
+    if len(xs) < 2:
+        return "미결"
+    lo, hi = _t_interval(xs)
+    ok = (low is None or lo >= low) and (high is None or hi <= high)
+    bad = (low is not None and hi < low) or (high is not None and lo > high)
+    return "통과" if ok else ("실패" if bad else "미결")
+
+
+def _ratio_of(a: float, b: float) -> float:
+    return a / b if b else math.nan
+
+
 def _verdicts(rs: Sequence[dict[str, Any]], agree: float) -> list[str]:
-    def diff(cond: str, base: str) -> tuple[float, float]:
-        xs = [
-            a - b
-            for r in rs
-            if (a := _acc(r, cond)) is not None and (b := _acc(r, base)) is not None
-        ]
-        return _t_interval(xs)
+    out = [
+        "판정은 회의별 값의 95% t 구간으로 — 구간이 문턱 안이면 통과, 밖이면 실패, 걸치면 미결. 하나라도 실패면 기각, 실패 없이 미결이 있으면 미결.",
+        "",
+        "| 구성요소 | 판정 | 조건별 |",
+        "|---|---|---|",
+    ]
 
-    def mean_acc(cond: str) -> float:
-        return _mean([a for a in (_acc(r, cond) for r in rs) if a is not None])
+    def acc(cond: str) -> list[float]:
+        return [a if (a := _acc(r, cond)) is not None else math.nan for r in rs]
 
-    out = ["| 구성요소 | 판정 | 근거 |", "|---|---|---|"]
-    ok_f0 = mean_acc("F0") >= MEMBERSHIP_ABS and agree >= AGREEMENT_MIN
-    out.append(
-        f"| 회의 뒤 F0 | {_word(ok_f0)} | 소속 {mean_acc('F0'):.0%}(≥80%) · 합의율 {agree:.0%}(≥70%) |"
-    )
-    for cond in ("F1", "F2"):
-        lo, _ = diff(cond, "F0")
-        ok = ok_f0 and mean_acc(cond) >= MEMBERSHIP_ABS and lo > NONINFERIOR
-        out.append(
-            f"| 회의 뒤 {cond} | {_word(ok)} | 소속 {mean_acc(cond):.0%} · F0 대비 차이 하한 {lo:+.1%}(> −3%p) |"
+    def line(name: str, checks: dict[str, str]) -> None:
+        verdict = (
+            "기각"
+            if "실패" in checks.values()
+            else ("미결" if "미결" in checks.values() else "채택 후보")
         )
-    for cond in ("L1", "L2"):
-        b = [r[cond]["band"].get("0.67", {}) for r in rs]
-        rec = sum(x.get("recall_hit", 0) for x in b) / max(1, sum(x.get("should", 0) for x in b))
-        pre = sum(x.get("precision_hit", 0) for x in b) / max(1, sum(x.get("shown", 0) for x in b))
-        e = [r[cond]["edges"] for r in rs]
-        judged = sum(x["judged"] for x in e)
-        wrong = sum(x["wrong"] for x in e) / judged if judged else math.nan
-        noise = sum(x["noise"] for x in e) / judged if judged else math.nan
-        pr = [r[cond]["pairs"] for r in rs]
-        pos = sum(x["positive"] for x in pr)
-        miss = sum(x["missed"] for x in pr) / pos if pos else math.nan
-        delays = [d for r in rs for d in r[cond]["delay"]]
-        secs = sorted(s for r in rs for s in r[cond]["seconds"])
-        p95 = secs[int(0.95 * (len(secs) - 1))] if secs else math.nan
-        med = statistics.median(delays) if delays else math.nan
-        conds = [
-            rec >= BAND_MIN,
-            pre >= BAND_MIN,
-            wrong < EDGE_WRONG,
-            noise <= EDGE_NOISE,
-            miss <= PAIR_MISS,
-            med <= DELAY_BATCHES,
-            p95 <= CALL_SECONDS,
-        ]
-        if cond == "L1":
-            lo, _ = diff("L1", "L2")
-            conds.append(lo > NONINFERIOR)
-            extra = f" · L2 대비 소속 차이 하한 {lo:+.1%}"
-        else:
-            extra = ""
-        word = (
-            "미결"
-            if any(
-                isinstance(x, float) and math.isnan(x)
-                for x in (rec, pre, wrong, noise, miss, med, p95)
+        out.append(
+            f"| {name} | {verdict} | " + " · ".join(f"{k} {v}" for k, v in checks.items()) + " |"
+        )
+
+    agree_m = [_ratio_of(r["agreed"], r["items"]) for r in rs]
+    for cond in ("F0", "F1", "F2"):
+        checks = {
+            "소속 ≥80%": _tri(acc(cond), low=MEMBERSHIP_ABS),
+            "합의율 ≥70%": _tri(agree_m, low=AGREEMENT_MIN),
+            "안건 수 비 0.7~1.5": _tri(
+                [r[cond]["agenda_ratio"] or math.nan for r in rs], low=0.7, high=1.5
+            ),
+            "안건 밖 재현 ≥80%": _tri(
+                [_ratio_of(r[cond]["outside_hit"], r[cond]["outside_gold"]) for r in rs], low=0.8
+            ),
+        }
+        if cond != "F0":
+            checks["F0 대비 > −3%p"] = _tri(
+                [a - b for a, b in zip(acc(cond), acc("F0"), strict=True)], low=NONINFERIOR
             )
-            else _word(all(conds))
-        )
-        out.append(
-            f"| 회의 중 {cond} | {word} | 띠 2/3 재현 {rec:.0%}·정밀 {pre:.0%}(≥70%) · 간선 틀림 {wrong:.0%}(<10%)·잡음 {noise:.0%}(≤20%) "
-            f"· 필수 누락 {miss:.0%}(≤30%) · 첫 띠 중앙 {med}묶음(≤8) · 호출 p95 {p95:.0f}초(≤60){extra} |"
-        )
+        line(f"회의 뒤 {cond}", checks)
+    for cond in ("L1", "L2"):
+        bands = [r[cond]["band"].get("0.67", {}) for r in rs]
+        e = [r[cond]["edges"] for r in rs]
+        pr = [r[cond]["pairs"] for r in rs]
+        secs = sorted(x for r in rs for x in r[cond]["seconds"])
+        call = statistics.median(secs) if secs else math.nan
+        delay = [d * 15 + call for r in rs for d in r[cond]["delay"]]
+        p95 = secs[int(0.95 * (len(secs) - 1))] if secs else math.nan
+        checks = {
+            "띠 재현 ≥70%": _tri(
+                [_ratio_of(b.get("recall_hit", 0), b.get("should", 0)) for b in bands], low=BAND_MIN
+            ),
+            "띠 정밀 ≥70%": _tri(
+                [_ratio_of(b.get("precision_hit", 0), b.get("shown", 0)) for b in bands],
+                low=BAND_MIN,
+            ),
+            "간선 틀림 <10%": _tri(
+                [_ratio_of(x["wrong"], x["judged"]) for x in e], high=EDGE_WRONG
+            ),
+            "간선 잡음 ≤20%": _tri(
+                [_ratio_of(x["noise"], x["judged"]) for x in e], high=EDGE_NOISE
+            ),
+            "필수 누락 ≤30%": _tri(
+                [_ratio_of(x["missed"], x["positive"]) for x in pr], high=PAIR_MISS
+            ),
+            f"첫 띠 중앙 ≤{DELAY_BATCHES * 15}초": "미결"
+            if not delay
+            else ("통과" if statistics.median(delay) <= DELAY_BATCHES * 15 else "실패"),
+            f"호출 p95 ≤{CALL_SECONDS}초": "미결"
+            if math.isnan(p95)
+            else ("통과" if p95 <= CALL_SECONDS else "실패"),
+        }
+        if cond == "L1":
+            checks["L2 대비 소속 > −3%p"] = _tri(
+                [a - b for a, b in zip(acc("L1"), acc("L2"), strict=True)], low=NONINFERIOR
+            )
+        line(f"회의 중 {cond}", checks)
     for cond in ("D0", "D1"):
         d = [r[cond] for r in rs]
-        spans = sum(x["spans"] for x in d)
-        judged = sum(x["right"] + x["wrong"] for x in d)
-        recall = sum(x["inside"] for x in d) / spans if spans else math.nan
-        precision = sum(x["right"] for x in d) / judged if judged else math.nan
-        false = sum(x["wrong"] for x in d) / len(d)
-        dup = sum(x["duplicates"] for x in d)
-        ok = (
-            recall >= INJ_RECALL
-            and precision >= ALERT_PRECISION
-            and false <= FALSE_ALERTS
-            and dup == 0
-        )
-        word = "미결" if math.isnan(recall) or math.isnan(precision) else _word(ok)
-        out.append(
-            f"| 이탈 {cond} | {word} | 주입 재현 {recall:.0%}(≥80%) · 알림 정밀 {precision:.0%}(≥85%) · 회의당 틀린 알림 {false:.2f}(≤0.5) · 중복 {dup}(0) |"
-        )
+        checks = {
+            "주입 재현 ≥80%": _tri([_ratio_of(x["inside"], x["spans"]) for x in d], low=INJ_RECALL),
+            "알림 정밀 ≥85%": _tri(
+                [_ratio_of(x["right"], x["right"] + x["wrong"]) for x in d], low=ALERT_PRECISION
+            ),
+            "회의당 틀린 알림 ≤0.5": _tri([float(x["wrong"]) for x in d], high=FALSE_ALERTS),
+            "반복 알림 0": "통과" if sum(x["duplicates"] for x in d) == 0 else "실패",
+        }
+        line(f"이탈 {cond}", checks)
+    f0 = sum(r["F0"]["cost"]["tokens_in"] for r in rs)
+    units = (
+        sum(r["L1"]["cost"]["tokens_in"] for r in rs)
+        + sum(r["D1"].get("tokens_in", 0) for r in rs)
+        + f0
+    ) / max(1, f0)
+    line(
+        "파이프라인 전체(L1 + D1 + F0)",
+        {f"비용 ≤{COST_UNITS}단위 ({units:.2f})": "통과" if units <= COST_UNITS else "실패"},
+    )
     return out
 
 

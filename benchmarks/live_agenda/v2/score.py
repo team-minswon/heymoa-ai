@@ -25,6 +25,8 @@ NEAR = 10
 NEAR_SAMPLE = 30
 FAR_SAMPLE = 20
 TOLERANCE = 5
+REPEAT = 30
+"""이만큼 안에 다시 울린 알림은 같은 이탈의 반복으로 셉니다(묶음 둘)."""
 
 
 def align(a: Mapping[str, int | None], b: Mapping[str, int | None]) -> dict[int, int]:
@@ -59,6 +61,7 @@ def agreed_members(
 
     votes = [base, *(mapped(r) for r in sonnets[1:])]
     sol_m = mapped(sol)
+    contested = set().union(*(_contested(base, r.members) for r in [*sonnets[1:], sol]))
     gold: dict[str, int | None] = {}
     agreed: set[str] = set()
     for it in items:
@@ -67,11 +70,28 @@ def agreed_members(
             agreed.add(it.id)
             continue
         top, n = Counter(v.get(it.id) for v in votes).most_common(1)[0]
-        if n >= 2 and top != -1:
+        if n >= 2 and top != -1 and top not in contested:
             gold[it.id] = top
             if sol_m.get(it.id) == top:
                 agreed.add(it.id)
     return gold, agreed
+
+
+def _contested(base: Mapping[str, int | None], other: Mapping[str, int | None]) -> set[int]:
+    """첫 표의 안건 중 다른 표가 둘 이상으로 나누거나 다른 안건과 합친 것입니다(각 조각 요약 2개 이상)."""
+    split: dict[int, Counter[int]] = {}
+    merge: dict[int, Counter[int]] = {}
+    for p, a in base.items():
+        b = other.get(p)
+        if a is not None and b is not None:
+            split.setdefault(a, Counter())[b] += 1
+            merge.setdefault(b, Counter())[a] += 1
+    out = {a for a, c in split.items() if sum(1 for v in c.values() if v >= 2) >= 2}
+    for c in merge.values():
+        parts = [a for a, v in c.items() if v >= 2]
+        if len(parts) >= 2:
+            out.update(parts)
+    return out
 
 
 def membership_scores(
@@ -198,22 +218,16 @@ def candidate_pairs(items: Sequence[Item], seed: str) -> list[tuple[str, str, st
     )
 
 
-def alert_items(
-    alerts: Sequence[int], spans: Sequence[Sequence[int]]
-) -> tuple[list[int], int, int]:
-    """(판정자에게 물을 원본 위 알림, 주입 구간 안 알림 수, 중복 알림 수)."""
-    ask, inside, dup = [], 0, 0
-    hit_spans: set[int] = set()
-    for a in alerts:
-        k = next((n for n, (s, e) in enumerate(spans) if s - TOLERANCE <= a < e), None)
-        if k is None:
-            ask.append(a)
-        elif k in hit_spans:
-            dup += 1
-        else:
-            hit_spans.add(k)
-            inside += 1
-    return ask, inside, dup
+def alert_items(alerts: Sequence[int], spans: Sequence[Sequence[int]]) -> tuple[int, int]:
+    """(주입 구간을 잡은 수, 반복 알림 수). 재현은 알림이 주입 구간 안에서 울렸을 때만입니다.
+
+    반복 알림은 앞 알림 뒤 `REPEAT` 줄 안에 다시 울린 것입니다 — 사용자는 이탈의 출처와 무관하게 같은 이탈로 겪습니다.
+    알림이 맞았는지(정밀도)는 모든 알림을 두 판정자가 따로 봅니다.
+    """
+    caught = {n for a in alerts for n, (s, e) in enumerate(spans) if s <= a < e}
+    ordered = sorted(alerts)
+    repeat = sum(1 for x, y in zip(ordered, ordered[1:], strict=False) if y - x <= REPEAT)
+    return len(caught), repeat
 
 
 def first_display_delay(

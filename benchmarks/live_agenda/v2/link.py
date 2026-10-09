@@ -239,7 +239,7 @@ def _apply(
         if "agenda" in entry:
             _agenda(state, src, entry["agenda"], by_label, rnd, policy, run)
     for u in out.get("agenda_updates", []):
-        _update(state, u, run)
+        _update(state, u, run, rnd)
 
 
 def _agenda(
@@ -281,7 +281,7 @@ def _agenda(
             state.members[p] = aid
 
 
-def _update(state: State, u: dict[str, Any], run: LinkRun) -> None:
+def _update(state: State, u: dict[str, Any], run: LinkRun, rnd: int) -> None:
     aid = u["agenda"]
     if aid not in state.agendas:
         _fail(run, "update")
@@ -296,7 +296,7 @@ def _update(state: State, u: dict[str, Any], run: LinkRun) -> None:
         for p, a in list(state.members.items()):
             if a == aid:
                 state.members.pop(p)
-                state.waiting[p] = (0, None)
+                state.waiting[p] = (rnd, None)  # 대기는 철회한 때부터
         state.agendas.pop(aid)
         state.done.discard(aid)
     elif u["action"] == "MERGE" and u["into"] in state.agendas and u["into"] != aid:
