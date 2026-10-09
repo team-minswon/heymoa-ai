@@ -24,8 +24,21 @@ from benchmarks.meeting_links.codex import CodexRegistry
 
 HOME = Path.home() / "heymoa-experiments/live-agenda"
 _SOURCE = Path.home() / "heymoa-experiments/cross-meeting-links"
-MEETINGS = ("ES2002b", "IS1003b", "TS3003b", "ES2008c", "0RHE92RCSGVFN", "0RJZ9G0CBC0XG")
-"""작은 표본입니다. AMI 시나리오 넷(조정용 묶음)과 운영 회의 둘. 확인용 묶음은 쓰지 않습니다."""
+MEETINGS = (
+    "ES2002b",
+    "IS1003b",
+    "TS3003b",
+    "ES2008c",
+    "ES2004c",
+    "ES2009c",
+    "IS1007c",
+    "TS3003c",
+    "0RHE92RCSGVFN",
+    "0RJZ9G0CBC0XG",
+    "0RHCFW3PNGVF0",
+    "0RT1PHHWA94ZY",
+)
+"""AMI 시나리오 여덟(조정용 묶음)과 운영 회의 넷. 확인용 묶음은 쓰지 않습니다."""
 _DONORS = ("icsi:Bed-0", "icsi:Bed-1")
 """이탈로 끼울 줄을 가져오는 회의입니다. 같은 회의체가 아닌 연구 모임 대화라 어느 안건과도 무관합니다."""
 ROLES = {"s": ("gpt-6-luna", "low"), "t": ("gpt-6-sol", "medium")}
@@ -67,7 +80,7 @@ async def _run(tag: str, ids: Sequence[str], roles: Sequence[str], concurrency: 
             return (
                 mid,
                 role,
-                await track(models[role], cases[mid][0], planned_titles(reference[mid])),
+                await track(models[role], cases[mid][0]),
             )
 
     tracks = await asyncio.gather(*(tracked(m, r) for m in cases for r in roles))

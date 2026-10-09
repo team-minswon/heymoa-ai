@@ -7,6 +7,7 @@ from benchmarks.live_agenda.tracker import DRIFT
 
 __all__ = [
     "TOLERANCE",
+    "alerts",
     "boundaries",
     "drift_rate",
     "injection",
@@ -60,6 +61,14 @@ def drift_rate(labels: Sequence[int]) -> float:
 def off_plan_rate(labels: Sequence[int], planned: frozenset[int]) -> float:
     """계획 밖 안건에 쓴 줄의 비율입니다. 이탈·구간 밖은 세지 않습니다(분모에는 듭니다)."""
     return sum(1 for x in labels if x > 0 and x not in planned) / len(labels) if labels else 0.0
+
+
+def alerts(pred: Sequence[int], ref: Sequence[int]) -> tuple[int, int]:
+    """(맞은 알림, 보낸 알림). 알림은 이탈이 시작된 줄 하나이고, 그 줄부터 `TOLERANCE` 줄 안에 기준의 이탈이
+    있으면 맞은 것입니다. 긴 이탈 하나와 짧은 오탐 여럿을 줄 수로 섞지 않으려고 시작 단위로 셉니다."""
+    starts = [i for i, x in enumerate(pred) if x == DRIFT and (i == 0 or pred[i - 1] != DRIFT)]
+    right = sum(1 for i in starts if DRIFT in ref[max(0, i - TOLERANCE) : i + TOLERANCE + 1])
+    return right, len(starts)
 
 
 def max_rolling_drift(labels: Sequence[int], window: int = ROLLING) -> float:

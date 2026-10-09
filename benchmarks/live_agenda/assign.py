@@ -208,6 +208,7 @@ def _render(
         out.append(
             f"{label} ({item.kind}) {item.content}" + (f" — 묶인 주제: {title}" if title else "")
         )
+        out += [f"    근거 [{lines[i][0]}] {lines[i][1]}" for i in sorted(item.lines)[-1:]]
     if not waiting:
         out.append("(없음)")
     out += ["", "새 요약:"]

@@ -15,7 +15,7 @@ from typing import Any
 
 from benchmarks.live_agenda import batch
 from benchmarks.live_agenda.assign import PROMPT, Promotion, assign
-from benchmarks.live_agenda.criteria import assign_criteria
+from benchmarks.live_agenda.criteria import assign_criteria, valid_meetings
 from benchmarks.live_agenda.membership import accuracy, by_case, derived_members
 from benchmarks.live_agenda.run import HOME, ROLES, build_cases
 from benchmarks.meeting_links.codex import CodexRegistry
@@ -64,7 +64,9 @@ async def _run(
     async def one(mid: str, role: str) -> list[dict[str, Any]]:
         lines, _, items = cases[mid]
         gold, at = refs[mid]["members"], {i.id: max(i.lines) for i in items}
-        planned = [refs[mid]["agendas"][str(k)] for k in refs[mid].get("planned", [])]
+        planned: list[
+            str
+        ] = []  # 실험 데이터엔 회의 전 사전 안건이 없음. 기준이 정한 제목을 주면 미래 정보가 샘
         async with gate:
             live = await assign(models[role], items, lines, planned, policy)
         async with gate:
@@ -90,6 +92,7 @@ async def _run(
 
     results = await asyncio.gather(*(one(m, r) for m in cases for r in roles))
     report = [row for rows_ in results for row in rows_]
+    validity = valid_meetings(rows)
     for mid, (_, _, items) in cases.items():
         at = {i.id: max(i.lines) for i in items}
         for r in rows:
@@ -103,6 +106,8 @@ async def _run(
                         at,
                     )
                 )
+    for row in report:
+        row["invalid"] = validity.get(row["meeting"], "기준 없음")
     with (out / "records.jsonl").open("w", encoding="utf-8") as f:
         for row in report:
             f.write(json.dumps(row, ensure_ascii=False) + "\n")

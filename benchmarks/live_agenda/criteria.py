@@ -25,14 +25,14 @@ BOR_RANGE = (0.7, 1.5)
 DRIFT_ABS_ERROR = 0.05
 DRIFT_PRECISION = 0.85
 """진행자 알림에 쓰므로 정밀도를 재현율보다 먼저 봅니다(10-09)."""
-OFF_PLAN_ERROR = 0.1
 FAILURE_RATE = 0.01
 MEMBERSHIP = 0.85
 AGENDA_RATIO = (0.7, 1.5)
 ATTACH_GAP = 0.15
 """안 붙여서 안 틀리는 쏠림과 억지로 붙이는 쏠림을 함께 막습니다."""
 OUTSIDE_PRECISION = 0.7
-REFERENCE_GATE = 0.9
+REFERENCE_AGREEMENT = 0.8
+"""기준끼리 요약 소속이 이만큼 같아야 그 회의로 학생을 판정합니다."""
 
 
 def wilson(k: int, n: int) -> tuple[float, float]:
@@ -44,28 +44,44 @@ def wilson(k: int, n: int) -> tuple[float, float]:
     return centre - half, centre + half
 
 
+def valid_meetings(rows: Sequence[dict[str, Any]]) -> dict[str, str]:
+    """회의마다 기준이 믿을 만한지입니다(사유가 빈 문자열이면 유효). 기준이 그 회의의 주입을 다 잡고, 두 번 물은
+    기준끼리 요약 소속이 `REFERENCE_AGREEMENT` 이상 같아야 그 회의로 학생을 판정합니다."""
+    first = {r["meeting"]: r for r in rows if r["role"] == "ref" and not r.get("failed")}
+    second = {r["meeting"]: r for r in rows if r["role"] == "ref2" and not r.get("failed")}
+    out = {}
+    for m, ref in first.items():
+        caught, total, _, _ = metrics.injection(ref["labels"], ref["spans"])
+        k, n, _, _ = accuracy(second[m]["members"], ref["members"]) if m in second else (0, 0, 0, 0)
+        if caught < total:
+            out[m] = f"기준이 주입 {caught}/{total}"
+        elif n and k / n < REFERENCE_AGREEMENT:
+            out[m] = f"기준끼리 소속 {k}/{n}"
+        elif not n and ref["members"]:
+            out[m] = "둘째 기준 없음"
+        else:
+            out[m] = ""
+    return out
+
+
 def track_criteria(rows: Sequence[dict[str, Any]]) -> str:
-    refs = {r["meeting"]: r for r in rows if r["role"] == "ref" and not r.get("failed")}
-    rk, rn = _injected(refs.values())
-    gate = rn > 0 and rk / rn >= REFERENCE_GATE
+    validity = valid_meetings(rows)
+    good = {m for m, why in validity.items() if not why}
+    refs = {r["meeting"]: r for r in rows if r["role"] == "ref" and r["meeting"] in good}
     out = [
-        f"기준 유효성(Sonnet 주입 재현율 ≥ {REFERENCE_GATE:.0%}): {rk}/{rn} → {'통과' if gate else '**무효 — 판정하지 않음**'}",
+        f"판정에 쓴 회의 {len(good)}/{len(validity)}"
+        + "".join(f" · {m} 뺌({why})" for m, why in sorted(validity.items()) if why),
         "",
     ]
-    if not gate:
+    if len(good) * 2 < len(validity) or not good:
         return (
             "\n".join(
-                [
-                    *out,
-                    "기준이 유효하지 않아 기록자 성공 기준은 판정하지 않습니다.",
-                    "",
-                    *_agreement(rows),
-                ]
+                [*out, "유효한 회의가 절반 미만이라 판정하지 않습니다.", "", *_agreement(rows)]
             )
             + "\n"
         )
     cells = [
-        _track_cells([r for r in rows if r["role"] == role and r["meeting"] in refs], refs)
+        _track_cells([r for r in rows if r["role"] == role and r["meeting"] in good], refs)
         for role in _roles(rows)
     ]
     return "\n".join(out + _table(_roles(rows), cells) + ["", *_agreement(rows)]) + "\n"
@@ -102,7 +118,7 @@ def _track_cells(
     caught, total = _injected(mine)
     returned = returnable = 0
     wf, rnd, bor, err, both, pred, calls, fails = [], [], [], [], 0, 0, 0, 0
-    plan_err: list[float] = []
+    alerts_right = alerts_sent = 0
     for r in mine:
         _, _, ret, retn = metrics.injection(r["labels"], r["spans"])
         returned, returnable = returned + ret, returnable + retn
@@ -114,13 +130,8 @@ def _track_cells(
             rnd.append(metrics.random_wf1(gb, len(b), r["meeting"]) or 0.0)
             bor.append(len(pb) / len(gb))
         err.append(abs(metrics.drift_rate(a) - metrics.drift_rate(b)))
-        if ref.get("planned"):
-            plan_err.append(
-                abs(
-                    metrics.off_plan_rate(a, frozenset(range(1, r.get("planned", 0) + 1)))
-                    - metrics.off_plan_rate(b, frozenset(ref["planned"]))
-                )
-            )
+        right, sent = metrics.alerts(a, b)
+        alerts_right, alerts_sent = alerts_right + right, alerts_sent + sent
         both += sum(1 for x, y in zip(a, b, strict=True) if x == y == metrics.DRIFT)
         pred += a.count(metrics.DRIFT)
         calls, fails = calls + r.get("calls", 0), fails + r.get("failures", 0)
@@ -141,9 +152,14 @@ def _track_cells(
             mean(err), mean(err) <= DRIFT_ABS_ERROR, f"≤ {DRIFT_ABS_ERROR:.0%}p", pct=True
         ),
         "이탈 줄 정밀도": _ratio(both, pred, DRIFT_PRECISION, f"≥ {DRIFT_PRECISION:.0%}"),
-        "계획 밖 비율 오차 평균": _value(
-            mean(plan_err), mean(plan_err) <= OFF_PLAN_ERROR, f"≤ {OFF_PLAN_ERROR:.0%}p", pct=True
+        "이탈 알림 정밀도": _ratio(
+            alerts_right, alerts_sent, DRIFT_PRECISION, f"≥ {DRIFT_PRECISION:.0%}"
         ),
+        "회의당 틀린 알림": (
+            "보고",
+            f"{(alerts_sent - alerts_right) / max(1, len(mine)):.1f}",
+        ),
+        "계획 밖 비율": ("측정 불가", "실험 데이터에 회의 전 사전 안건이 없음"),
         "호출 실패율": _value(
             fails / calls if calls else 0.0,
             (fails / calls if calls else 0.0) <= FAILURE_RATE,
@@ -154,6 +170,11 @@ def _track_cells(
 
 
 def assign_criteria(rows: Sequence[dict[str, Any]]) -> str:
+    dropped = sorted({(r["meeting"], r["invalid"]) for r in rows if r.get("invalid")})
+    rows = [r for r in rows if not r.get("invalid")]
+    head = "판정에서 뺀 회의: " + (" · ".join(f"{m}({why})" for m, why in dropped) or "없음")
+    if not rows:
+        return head + "\n\n유효한 회의가 없어 판정하지 않습니다.\n"
     conds = sorted({r["cond"] for r in rows})
     cells = []
     for cond in conds:
@@ -202,7 +223,7 @@ def assign_criteria(rows: Sequence[dict[str, Any]]) -> str:
             f"{sum(lat) / len(lat):.1f} · {max(lat)}" if lat else "-",
         )
         cells.append(cell)
-    return "\n".join(_table(conds, cells)) + "\n"
+    return "\n".join([head, "", *_table(conds, cells)]) + "\n"
 
 
 def _roles(rows: Sequence[dict[str, Any]]) -> list[str]:

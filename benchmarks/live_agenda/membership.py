@@ -56,9 +56,16 @@ def _correct(
     for pid, agenda in pred.items():
         if agenda is not None:
             votes.setdefault(agenda, Counter())[gold[pid]] += 1
-    mapping = {agenda: c.most_common(1)[0][0] for agenda, c in votes.items()}
+    mapping = {agenda: _majority(c) for agenda, c in votes.items()}
     correct = {
         pid: (mapping.get(agenda) if agenda is not None else None) == gold[pid]
         for pid, agenda in pred.items()
     }
     return correct, votes
+
+
+def _majority(votes: Counter[int | None]) -> int | None:
+    """예측 안건을 기준 안건 하나로 옮깁니다. 기준이 안건 밖으로 둔 요약끼리 모은 가짜 안건은 어떤 기준 안건에도
+    대응하지 않습니다 — 안건 밖에 대응시키면 안건 밖 요약을 붙인 답이 정답으로 셉니다."""
+    real = Counter({k: v for k, v in votes.items() if k is not None})
+    return real.most_common(1)[0][0] if real else -1
