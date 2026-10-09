@@ -1,0 +1,132 @@
+"""도입 판단에 필요한 것만 재는 짧은 회차입니다. 연결 노드(L1)와 회의 뒤 확정(F0) 둘만 돌립니다.
+
+    uv run python -m benchmarks.live_agenda.v2.lean --tag l1 --meetings a,b,c,d [--role s] [--promote-min 3]
+
+판단 준거(10-10 사용자 「판단 준거 넣고 가능할 때까지, 작게 작게」)는 `CRITERIA` 입니다. 결과는
+`runs/<시각>-<태그>/` 의 lean.md(표·판정)·preds.pkl·timelines/(직접 읽는 덤프)입니다. 정답은 캐시에서 다시 씁니다.
+"""
+
+import argparse
+import asyncio
+import json
+import pickle
+import statistics
+import time
+from typing import Any
+
+from benchmarks.live_agenda.assign import Promotion
+from benchmarks.live_agenda.run import HOME, build_cases
+from benchmarks.live_agenda.timed import note
+from benchmarks.live_agenda.v2 import score
+from benchmarks.live_agenda.v2.gold import full_refs
+from benchmarks.live_agenda.v2.link import run_link
+from benchmarks.live_agenda.v2.models import TRACES, Codex, step
+from benchmarks.live_agenda.v2.settle import settle
+from benchmarks.live_agenda.v2.timeline import render
+
+CRITERIA = {
+    "L1 소속 ≥ 70%": lambda t: t["L1"]["acc"] >= 0.70,
+    "L1 붙인 수 ≥ 정답의 80%": lambda t: t["L1"]["attach_ratio"] >= 0.80,
+    "F0 소속 ≥ 80%": lambda t: t["F0"]["acc"] >= 0.80,
+    "1개짜리 안건 ≤ 10% (L1·F0)": lambda t: max(t["L1"]["single"], t["F0"]["single"]) <= 0.10,
+    "안건 수 비 0.5~2 (L1·F0 회의 중앙)": lambda t: all(
+        0.5 <= t[c]["ratio_median"] <= 2.0 for c in ("L1", "F0")
+    ),
+}
+"""옛 설계 실측(luna 실시간 39~41%, 회의 뒤 83~86%, 기준끼리 84%)에서 잡은 선입니다. 하나라도 못 넘으면 고칩니다."""
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--tag", required=True)
+    parser.add_argument("--meetings", required=True)
+    parser.add_argument("--role", default="s")
+    parser.add_argument("--promote-min", type=int, default=Promotion().promote_min)
+    parser.add_argument("--min-rounds", type=int, default=Promotion().min_rounds)
+    args = parser.parse_args()
+    policy = Promotion(promote_min=args.promote_min, min_rounds=args.min_rounds)
+    asyncio.run(_run(args.tag, args.meetings.split(","), args.role, policy))
+
+
+async def _run(tag: str, ids: list[str], role: str, policy: Promotion) -> None:
+    out = HOME / "runs" / f"{time.strftime('%Y%m%d-%H%M%S')}-{tag}"
+    (out / "timelines").mkdir(parents=True)
+    cases = {
+        m: (lines, [i for i in items if i.kind != "AGENDA"])
+        for m, (lines, _, items) in build_cases(ids).items()
+    }
+    sonnet_gate, sol, model = asyncio.Semaphore(3), Codex("sol"), Codex(role)
+
+    async def one(mid: str) -> dict[str, Any]:
+        lines, items = cases[mid]
+        step.set({"meeting": mid, "role": "gold", "step": "gold"})
+        refs = await full_refs(lines, items, sonnet_gate, sol)
+        step.set({"meeting": mid, "role": role, "step": "link-L1"})
+        l1 = await run_link("L1", model, items, lines, policy)
+        step.set({"meeting": mid, "role": role, "step": "settle-F0"})
+        f0 = await settle("F0", model, items, lines, None)
+        (out / "timelines" / f"{mid}.md").write_text(render(items, l1, f0), "utf-8")
+        note(f"lean {tag} {mid} 끝")
+        return {"refs": refs, "L1": l1, "F0": f0}
+
+    got = dict(zip(ids, await asyncio.gather(*(one(m) for m in ids)), strict=True))
+    (out / "preds.pkl").write_bytes(pickle.dumps(got))
+    (out / "traces.jsonl").write_text(
+        "".join(json.dumps(t, ensure_ascii=False) + "\n" for t in TRACES), "utf-8"
+    )
+    (out / "lean.md").write_text(_report(tag, policy, cases, got), "utf-8")
+    print(out)
+
+
+def _report(tag: str, policy: Promotion, cases: dict[str, Any], got: dict[str, Any]) -> str:
+    rows: list[str] = []
+    per: dict[str, list[dict[str, Any]]] = {"L1": [], "F0": []}
+    for mid, g in got.items():
+        _, items = cases[mid]
+        gold, agreed = score.agreed_members(g["refs"], items)
+        n_gold = len(g["refs"][0].agendas) if g["refs"] and g["refs"][0] else 0
+        for cond in ("L1", "F0"):
+            members = g[cond].final.members if cond == "L1" else g[cond].members
+            full = {i.id: members.get(i.id) for i in items}
+            m = score.membership_scores(full, gold, agreed, n_gold)
+            sizes = [
+                sum(1 for a in full.values() if a == k)
+                for k in {a for a in full.values() if a is not None}
+            ]
+            m["agendas"], m["singles"] = len(sizes), sum(1 for s in sizes if s == 1)
+            per[cond].append(m)
+            rows.append(
+                f"| {mid} | {cond} | {m['hit']}/{m['n']} | {m['attached']}/{m['gold_attached']} | "
+                f"{m['agendas']}/{n_gold} | {m['singles']} | {m['split']} | {m['merge']} |"
+            )
+    total: dict[str, dict[str, float]] = {}
+    for cond, ms in per.items():
+        total[cond] = {
+            "acc": sum(m["hit"] for m in ms) / max(1, sum(m["n"] for m in ms)),
+            "attach_ratio": sum(m["attached"] for m in ms)
+            / max(1, sum(m["gold_attached"] for m in ms)),
+            "single": sum(m["singles"] for m in ms) / max(1, sum(m["agendas"] for m in ms)),
+            "ratio_median": statistics.median(m["agenda_ratio"] or 0.0 for m in ms),
+        }
+    verdict = {k: ("통과" if f(total) else "미달") for k, f in CRITERIA.items()}
+    lines = [
+        f"# {tag} (승격 {policy.promote_min}개·{policy.min_rounds}바퀴)",
+        "",
+        "| 회의 | 조건 | 소속 일치 | 붙임/정답 | 안건/정답 | 1개짜리 | 분할 | 병합 |",
+        "|---|---|---|---|---|---|---|---|",
+        *rows,
+        "",
+        "| 조건 | 소속 | 붙임 비 | 1개짜리 비율 | 안건 수 비(중앙) |",
+        "|---|---|---|---|---|",
+        *(
+            f"| {c} | {t['acc']:.0%} | {t['attach_ratio']:.0%} | {t['single']:.0%} | {t['ratio_median']:.2f} |"
+            for c, t in total.items()
+        ),
+        "",
+        "판단 준거: " + " · ".join(f"{k} {v}" for k, v in verdict.items()),
+    ]
+    return "\n".join(lines) + "\n"
+
+
+if __name__ == "__main__":
+    main()
