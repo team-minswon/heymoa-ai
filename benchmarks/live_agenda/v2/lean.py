@@ -55,6 +55,12 @@ def main() -> None:
         default=0,
         help="주기 확정: 이 묶음 수마다 요약만으로 확정(0 이면 안 함)",
     )
+    parser.add_argument(
+        "--style", default="F1", choices=["F1", "F1c"], help="F1c = 근거 발화 없이 본문만"
+    )
+    parser.add_argument(
+        "--incremental", type=int, default=0, help="증분 확정: 안건마다 대표 요약 수"
+    )
     args = parser.parse_args()
     policy = Promotion(promote_min=args.promote_min, min_rounds=args.min_rounds)
     asyncio.run(
@@ -66,6 +72,8 @@ def main() -> None:
             args.every,
             args.link,
             args.anchor,
+            args.style,
+            args.incremental,
         )
     )
 
