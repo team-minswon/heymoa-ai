@@ -18,6 +18,7 @@ from benchmarks.live_agenda.assign import PROMPT, Promotion, assign
 from benchmarks.live_agenda.criteria import assign_criteria, valid_meetings
 from benchmarks.live_agenda.membership import accuracy, by_case, derived_members
 from benchmarks.live_agenda.run import HOME, ROLES, build_cases
+from benchmarks.live_agenda.timed import Timed, note
 from benchmarks.meeting_links.codex import CodexRegistry
 
 
@@ -59,7 +60,7 @@ async def _run(
         if spans != [tuple(s) for s in refs[mid]["spans"]]:
             raise SystemExit(f"{mid}: 주입이 기준선 회차와 다릅니다")
     gate = asyncio.Semaphore(concurrency)
-    models = {r: CodexRegistry(*ROLES[r]).chat_model(None) for r in roles}
+    models = {r: Timed(CodexRegistry(*ROLES[r]).chat_model(None)) for r in roles}
 
     async def one(mid: str, role: str) -> list[dict[str, Any]]:
         lines, _, items = cases[mid]
@@ -74,6 +75,7 @@ async def _run(
                 batch.settle(models[role], items, lines),
                 batch.settle(models[role], items, lines, (live.agendas, live.members)),
             )
+        note(f"소속 {mid} {role} 끝")
         live_row = _row(mid, f"{role}-실시간", live.members, gold, at)
         live_row.update(
             calls=live.calls,

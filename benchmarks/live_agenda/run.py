@@ -19,6 +19,7 @@ from benchmarks.live_agenda import metrics
 from benchmarks.live_agenda.assign import Item
 from benchmarks.live_agenda.criteria import track_criteria
 from benchmarks.live_agenda.reference import Reference, reference_labels
+from benchmarks.live_agenda.timed import Timed, note
 from benchmarks.live_agenda.tracker import PROMPT, track
 from benchmarks.meeting_links.codex import CodexRegistry
 
@@ -63,7 +64,7 @@ async def _run(tag: str, ids: Sequence[str], roles: Sequence[str], concurrency: 
     (out / "tracker.md").write_text(PROMPT, "utf-8")
     cases = build_cases(ids)
     gate, judge_gate = asyncio.Semaphore(concurrency), asyncio.Semaphore(2)
-    models = {r: CodexRegistry(*ROLES[r]).chat_model(None) for r in roles}
+    models = {r: Timed(CodexRegistry(*ROLES[r]).chat_model(None)) for r in roles}
 
     votes = await asyncio.gather(
         *(
@@ -77,11 +78,9 @@ async def _run(tag: str, ids: Sequence[str], roles: Sequence[str], concurrency: 
 
     async def tracked(mid: str, role: str) -> tuple[str, str, Any]:
         async with gate:
-            return (
-                mid,
-                role,
-                await track(models[role], cases[mid][0]),
-            )
+            got = await track(models[role], cases[mid][0])
+            note(f"기록자 {mid} {role} 끝 (실패 {got.failures}/{got.calls})")
+            return mid, role, got
 
     tracks = await asyncio.gather(*(tracked(m, r) for m in cases for r in roles))
     rows = [_measure(mid, role, t, cases[mid], reference[mid]) for mid, role, t in tracks]
