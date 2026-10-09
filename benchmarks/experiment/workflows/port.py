@@ -38,6 +38,8 @@ class RunContext:
     settings: BenchmarkSettings
     index: SearchIndex | None = None
     """비면 검색은 대역입니다."""
+    note_state: str | None = None
+    """채팅 케이스의 범위 회의에 붙일 노트 상태입니다(`meeting`·`review`). 비면 상태 없이 돕니다."""
 
 
 class WorkflowAdapter[T](Protocol):

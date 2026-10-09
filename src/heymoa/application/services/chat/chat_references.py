@@ -56,6 +56,22 @@ class ChatReferences:
     번호와 달리 턴마다 지도에서 다시 채우므로 state 에 남기지 않습니다. 열쇠를 `ProposalHandle` 로
     바꾸지 않습니다 — 도구 호출이 실행 맥락을 통째로 복사할 때 값 객체 열쇠는 턴을 깨뜨립니다."""
 
+    names: dict[str, str] = field(default_factory=dict)
+    """번호(`N3`) → 화면에서 부를 이름(회의 제목, 프로젝트 이름, 항목 앞부분)입니다.
+
+    번호는 내부 표기라 화면에 나가는 글에서는 이 이름으로 바꿉니다. 번호를 매기는 렌더가 이름을 같이
+    적고, 번호와 함께 state 에 남아 다음 턴의 글도 같은 이름으로 바꿉니다."""
+
+    def named(self, label: str, text: str) -> str:
+        """번호의 화면 이름을 적고 번호를 그대로 돌려줍니다. 빈 이름은 적지 않습니다."""
+        if text.strip():
+            self.names[label] = text.strip()
+        return label
+
+    def screen_name(self, label: str) -> str:
+        """화면에서 그 번호 대신 쓸 말입니다. 이름을 모르면 종류 이름입니다."""
+        return self.names.get(label) or self.proposal_titles.get(label) or _KINDS[label[:1]]
+
     def resolves(self, label: str) -> bool:
         """답의 표식이 가리키는 번호가 이 표에 있나. 접두사가 표를 고릅니다."""
         tables: dict[str, OrdinalTable[Any]] = {
@@ -69,7 +85,7 @@ class ChatReferences:
         table = tables.get(label[:1])
         return table is not None and table.item_at(label) is not None
 
-    def to_state(self) -> dict[str, list[Any]]:
+    def to_state(self) -> dict[str, Any]:
         """checkpoint 에 남길 모양입니다. 번호 순서가 곧 목록 순서라 번호는 안 적습니다."""
         return {
             "notes": list(self.notes),
@@ -81,6 +97,7 @@ class ChatReferences:
                 {"note_id": each.note_id, "proposal_id": each.proposal_id}
                 for each in self.proposals
             ],
+            "names": dict(self.names),
         }
 
     def merge_state(self, value: object) -> None:
@@ -97,6 +114,20 @@ class ChatReferences:
         _restore(self.relations, value.get("relations"), _tsid_of)
         _restore(self.evidence, value.get("evidence"), _tsid_of)
         _restore(self.proposals, value.get("proposals"), _proposal_of)
+        names = value.get("names")
+        if isinstance(names, Mapping):
+            # 복원이 멈춘 번호의 이름은 버립니다. 그 번호를 이번 턴에 다른 대상이 받으면 옛 이름이 붙습니다.
+            self.names.update(
+                {
+                    str(k): v
+                    for k, v in names.items()
+                    if isinstance(v, str) and self.resolves(str(k))
+                }
+            )
+
+
+_KINDS = {"N": "회의", "P": "프로젝트", "K": "항목", "R": "관계", "E": "근거", "D": "요약"}
+"""이름을 모르는 번호를 화면에서 부를 종류 이름입니다."""
 
 
 def _handle_state(handle: KnowledgeHandle) -> dict[str, Any]:

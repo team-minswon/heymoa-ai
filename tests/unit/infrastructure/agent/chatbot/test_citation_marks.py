@@ -4,15 +4,19 @@
 `TurnFinished.content` 라는 불변식이 여기에 걸려 있고, 조각이 어디서 갈리든 같아야 합니다.
 """
 
+from collections.abc import Callable
+
 import pytest
 from langchain_core.messages import AIMessage, AnyMessage, HumanMessage
 
+from heymoa.application.services.chat.chat_references import ChatReferences
 from heymoa.infrastructure.agent.chatbot.citation_marks import (
     MarkStripper,
     cited_answer,
     claims_of,
     strip_marks,
 )
+from heymoa.infrastructure.agent.chatbot.stream.wording import rename_reference_numbers
 
 SAMPLES = (
     "배포는 민수 님이 맡기로 했습니다[N2].",
@@ -122,3 +126,44 @@ def test_도구를_부른_응답의_계획_문장은_답에_넣지_않습니다(
     ]
 
     assert cited_answer(messages) == "제출은 11월 17일입니다[N2]."
+
+
+def _renaming() -> Callable[[str], str]:
+    """N1 만 이름이 있는 번호표로 맨 번호를 바꿉니다. 스트림과 저장용 답이 같은 함수를 씁니다."""
+    references = ChatReferences()
+    references.named(references.notes.label_of("0NOTE1"), "출시 회의")
+    references.notes.label_of("0NOTE2")
+    return lambda text: rename_reference_numbers(text, references)
+
+
+RENAMED_SAMPLES = (
+    "N1에서 정했습니다.",
+    "결론은 N1 회의입니다",
+    "끝에 번호가 옵니다 N1",
+    "N12 는 표에 없습니다",
+    "N2 와 N1 근거[N1] 입니다.",
+    "근거 [N1, N2] 와 N1.",
+    "N95 마스크와 E2E 테스트",
+)
+
+
+def _renamed_stream(pieces: list[str]) -> str:
+    stripper = MarkStripper(_renaming())
+    return "".join(stripper.feed(piece) for piece in pieces) + stripper.flush()
+
+
+@pytest.mark.parametrize("text", RENAMED_SAMPLES)
+def test_맨_번호도_두_조각으로_어디서_갈라도_한꺼번에_바꾼_것과_같다(text: str) -> None:
+    """흘린 답과 저장한 답(`TURN_CONTENT`)이 같아야 합니다. 저장 쪽은 한꺼번에 걷고 바꿉니다."""
+    split = {_renamed_stream([text[:at], text[at:]]) for at in range(len(text) + 1)}
+    assert split == {_renaming()(strip_marks(text))}
+
+
+@pytest.mark.parametrize("text", RENAMED_SAMPLES)
+def test_맨_번호도_한_글자씩_흘려도_한꺼번에_바꾼_것과_같다(text: str) -> None:
+    assert _renamed_stream(list(text)) == _renaming()(strip_marks(text))
+
+
+def test_영문_뒤에_붙은_번호는_조각이_갈려도_바꾸지_않는다() -> None:
+    """한꺼번에 바꾸면 「IDN1」 은 번호가 아닙니다. 「ID」 를 먼저 흘린 뒤 「N1」 이 와도 같아야 합니다."""
+    assert _renamed_stream(["ID", "N1"]) == _renaming()(strip_marks("IDN1"))

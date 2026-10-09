@@ -365,19 +365,39 @@ def _live_output(payload: dict[str, Any]) -> dict[str, Any]:
     return {
         "analysis": "결정 하나를 봅니다.",
         "creates": [
-            {
-                "kind": "DECISION",
-                "content": "목요일에 배포한다",
-                "answers": None,
-                "evidence": [{"role": "SUPPORTS", "line": int(batch[0]["line"])}],
-                # 앞 맥락이 있으면 첫 줄을 참조합니다. REFERENCES 인용이 서버까지 가는지 봅니다.
-                "references": [{"line": int(window[0]["line"])}] if window else [],
-            },
+            *_decision(batch, window, rendered.get("candidates") or []),
             *_action_items(batch),
             *_unknown_lines(batch),
         ],
         "updates": [],
     }
+
+
+DECISION_CONTENT = "목요일에 배포한다"
+
+
+def _decision(
+    batch: list[dict[str, Any]], window: list[dict[str, Any]], candidates: list[dict[str, Any]]
+) -> list[dict[str, Any]]:
+    """batch 첫 줄로 결정 하나를 냅니다. 할 일을 내는 batch 에서는 이미 후보에 있는 결정을 다시 내지 않습니다.
+
+    회의 끝의 할 일 발화가 시간 신호로 따로 batch 가 되면 같은 문장의 결정이 둘 확정되고, 할 일이 어느
+    결정을 실행하는지가 실행 시점에 따라 갈립니다. 할 일 없는 batch 는 그대로 결정을 내야 앞 맥락
+    REFERENCES 인용이 서버까지 가는지를 봅니다.
+    """
+    exists = any(each.get("content") == DECISION_CONTENT for each in candidates)
+    if exists and _action_items(batch):
+        return []
+    return [
+        {
+            "kind": "DECISION",
+            "content": DECISION_CONTENT,
+            "answers": None,
+            "evidence": [{"role": "SUPPORTS", "line": int(batch[0]["line"])}],
+            # 앞 맥락이 있으면 첫 줄을 참조합니다. REFERENCES 인용이 서버까지 가는지 봅니다.
+            "references": [{"line": int(window[0]["line"])}] if window else [],
+        }
+    ]
 
 
 TASK_WORD = "할게요"

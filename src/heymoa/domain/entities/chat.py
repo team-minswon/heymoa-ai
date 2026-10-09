@@ -1,4 +1,7 @@
 from dataclasses import dataclass
+from datetime import datetime
+
+from heymoa.domain.value_objects.note_state import NoteState
 
 __all__ = ["ChatTurn"]
 
@@ -39,6 +42,13 @@ class ChatTurn:
     우리가 돌리는 데 필요한 값이 아니라 로그와 trace 를 server 쪽 턴 행에 잇는 열쇠입니다.
     eval 이 server 없이 부르는 경로가 있어서 비어 있는 것이 정상입니다.
     """
+    note_states: tuple[NoteState, ...] = ()
+    """턴 시작 때 찍은 범위 노트의 상태입니다. 승인 재개도 같은 값을 받습니다.
+
+    비면 상태를 모르는 것이고, profile 은 범위만으로 고릅니다. 옛 server 와 eval 이 그렇습니다.
+    """
+    requested_at: datetime | None = None
+    """턴을 시작한 시각입니다. server 가 정한 시간대의 오프셋을 달고 와서 그대로 보여 줍니다."""
 
     def __post_init__(self) -> None:
         if not self.chat_id:
@@ -51,6 +61,10 @@ class ChatTurn:
         for label, ids in (("note_ids", self.note_ids), ("project_ids", self.project_ids)):
             if len(ids) > MAX_SCOPE_ITEMS:
                 raise ValueError(f"{label}가 {MAX_SCOPE_ITEMS}개를 넘었습니다: {len(ids)}")
+        if stray := {state.note_id for state in self.note_states} - set(self.note_ids):
+            raise ValueError(f"범위 밖 노트의 상태입니다: {len(stray)}개")
+        if self.requested_at is not None and self.requested_at.utcoffset() is None:
+            raise ValueError("requested_at에 시간대가 없습니다")
 
     @property
     def scoped(self) -> bool:

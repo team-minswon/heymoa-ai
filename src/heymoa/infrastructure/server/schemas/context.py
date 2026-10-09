@@ -36,6 +36,7 @@ class TranscriptLineBody(ServerBody):
     text: str
     start_ms: int = 0
     speaker: str | None = None
+    speaker_assigned: bool | None = None
 
 
 class NoteSummaryBody(ServerBody):
@@ -57,7 +58,12 @@ class NoteContextBody(ServerBody):
             title=self.title,
             status=_status(self.meeting_status),
             lines=tuple(
-                SpokenLineDto(line.text, line.start_ms, line.speaker or "")
+                SpokenLineDto(
+                    line.text,
+                    line.start_ms,
+                    line.speaker or "",
+                    speaker_assigned=line.speaker_assigned,
+                )
                 for line in self.transcript
             ),
             summary=NoteSummaryDto(

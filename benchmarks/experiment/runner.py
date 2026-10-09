@@ -129,7 +129,9 @@ async def run_experiment(
                 break
             await _run_condition(
                 experiment.mode,
-                _Condition(experiment.name, condition.name, applied[condition.name]),
+                _Condition(
+                    experiment.name, condition.name, applied[condition.name], condition.note_state
+                ),
                 _Workload(
                     adapter,
                     loaded,
@@ -211,6 +213,7 @@ class _Condition:
     experiment: str
     name: str
     policies: Policies
+    note_state: str | None = None
 
 
 def _prepare_recording(
@@ -254,7 +257,9 @@ def _prepare_recording(
         prompt_hash=prompt_hashes(policy.prompt_fallbacks),
         policy_hash=policy_hash(policy),
         conditions={
-            condition.name: dict(condition.overrides) for condition in experiment.conditions
+            condition.name: dict(condition.overrides)
+            | ({"note_state": condition.note_state} if condition.note_state else {})
+            for condition in experiment.conditions
         },
         policy_hashes={name: policy_hash(each) for name, each in applied.items()},
         prompt_hashes={
@@ -355,7 +360,13 @@ async def _run_condition(
             else None
         )
         run = RunContext(
-            condition.experiment, condition.name, policy, models, workload.settings, index
+            condition.experiment,
+            condition.name,
+            policy,
+            models,
+            workload.settings,
+            index,
+            note_state=condition.note_state,
         )
         async with aclosing(workload.adapter.rows(workload.loaded, run)) as rows:
             async for row in rows:

@@ -84,7 +84,7 @@ def scoped_index(
         return ""
     dates = {each.note_id: each.created_at[:10] for each in found.notes} if found else {}
     available = [
-        f"### [{references.notes.label_of(each.note_id)}] {each.title} "
+        f"### [{references.named(references.notes.label_of(each.note_id), each.title)}] {each.title} "
         f"({', '.join(part for part in (dates.get(each.note_id, ''), each.status) if part)})\n"
         f"{_lead(each, lead_chars)}"
         for each in snapshots
@@ -132,12 +132,16 @@ def project_label(project_id: str, references: ChatReferences) -> str:
 
 
 def _project_heading(project_id: str, title: str, references: ChatReferences) -> str:
-    return f"{project_label(project_id, references)} {title}" if project_id else title
+    if not project_id:
+        return title
+    references.named(references.projects.label_of(project_id), title)
+    return f"{project_label(project_id, references)} {title}"
 
 
 def _index_line(each: NoteBriefDto, references: ChatReferences) -> str:
     return (
-        f"- [{references.notes.label_of(each.note_id)}] {each.title} ({each.created_at[:10]}, "
+        f"- [{references.named(references.notes.label_of(each.note_id), each.title)}] "
+        f"{each.title} ({each.created_at[:10]}, "
         f"{each.status}, 요약 {'있음' if each.has_summary else '없음'})"
     )
 

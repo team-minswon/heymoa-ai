@@ -3,9 +3,12 @@
 **여기가 막지 못하면 그래프 한가운데서 터집니다.** 그때는 이미 SSE가 열려 있습니다.
 """
 
+from datetime import datetime
+
 import pytest
 
 from heymoa.domain.entities.chat import MAX_SCOPE_ITEMS, ChatTurn
+from heymoa.domain.value_objects.note_state import NoteState
 
 
 def _turn(**overrides: object) -> ChatTurn:
@@ -57,3 +60,20 @@ def test_범위_상한을_넘기면_거절한다(field: str) -> None:
 
     with pytest.raises(ValueError, match=field):
         _turn(**{field: too_many})
+
+
+def test_범위_밖_노트의_상태는_만들_수_없다() -> None:
+    """범위와 상태가 어긋난 턴이 있으면 profile 판정이 범위 밖 노트로 갈립니다."""
+    with pytest.raises(ValueError, match="범위 밖"):
+        ChatTurn(
+            chat_id="c",
+            message="m",
+            workspace_id="w",
+            note_ids=("n1",),
+            note_states=(NoteState("n2", "ENDED", "REVIEWABLE"),),
+        )
+
+
+def test_시간대_없는_시작_시각은_만들_수_없다() -> None:
+    with pytest.raises(ValueError, match="시간대"):
+        ChatTurn(chat_id="c", message="m", workspace_id="w", requested_at=datetime(2026, 10, 6))

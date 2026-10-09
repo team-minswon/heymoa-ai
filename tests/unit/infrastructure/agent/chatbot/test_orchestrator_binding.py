@@ -78,8 +78,6 @@ def _profile() -> ResolvedProfile:
         orchestrator=OrchestratorSpec(
             model="openai/gpt-5.6-luna", effort=Effort.LOW, prompt=PROMPT
         ),
-        scopes=("note",),
-        providers=(),
     )
     return ResolvedProfile(
         key="note",
@@ -116,8 +114,7 @@ async def _answered(calls: int, runtime: Runtime[AgentContext]) -> dict[str, Any
     profile = _profile()
     model = _Model(calls)
     node = build_model_node(
-        profile,
-        model,  # type: ignore[arg-type]
+        lambda _: (profile, model),  # type: ignore[arg-type,return-value]
         StaticPrompts({PROMPT: "지시"}),
         Binding(profile, [_notes_read]),
         _NoContext(),
@@ -160,9 +157,9 @@ async def test_게이트웨이_호출_id를_실행_지표에_남긴다() -> None
 
 def _integrations(*connected: str) -> str:
     from tests.factories.chat import context, turn
-    from tests.factories.policies import chat_policy, profile
+    from tests.factories.policies import chat_policy
 
-    resolved = chat_policy(chat=profile(providers=["linear"])).select_profile(turn())
+    resolved = chat_policy().select_profile(turn())
     return Binding(resolved, []).integrations(context(*connected))
 
 
@@ -173,3 +170,49 @@ def test_연결_안_된_도구도_연결_상태_절에는_선다() -> None:
 
 def test_연결된_도구는_부를_핸드오프_이름과_선다() -> None:
     assert "Linear: 연결됨 (handoff_linear)" in _integrations("linear")
+
+
+def test_맡기지_않는_구조에서도_프로젝트_없는_턴에는_프로젝트_도구를_숨긴다() -> None:
+    """맡기는 구조의 승인 지식 탐색과 같은 규칙입니다. 도구를 고정하며 직결 구조에서 빠졌던 자리입니다."""
+
+    @tool
+    def project_knowledge_read(item: str) -> str:
+        """승인 지식을 읽습니다."""
+        return item
+
+    @tool
+    def transcripts_search(query: str) -> str:
+        """전사를 찾습니다."""
+        return query
+
+    profile = _profile()
+    binding = Binding(
+        profile,
+        [project_knowledge_read, transcripts_search],
+        project_only=frozenset({"project_knowledge_read"}),
+    )
+
+    assert [each.name for each in binding.visible(_runtime().context)] == ["transcripts_search"]  # type: ignore[union-attr]
+
+
+def test_맡김을_끄면_승인_지식_탐색의_도구만_프로젝트_전용이다() -> None:
+    """회의 탐색과 겹치는 도구까지 숨기면 프로젝트 없는 턴에서 회의를 못 찾습니다."""
+    from heymoa.infrastructure.agent.chatbot.builder import _project_only
+    from heymoa.infrastructure.policies.loading import load_policies
+    from heymoa.infrastructure.tools import default_catalog
+    from tests.factories.chat import turn
+    from tests.factories.policies import tool_deps
+
+    chat = load_policies().chat
+    off = chat.model_copy(
+        update={"delegation": chat.delegation.model_copy(update={"enabled": False})}
+    )
+    profile = off.select_profile(turn())
+
+    names = _project_only(profile, default_catalog(RENDERING), tool_deps())
+
+    assert sorted(names) == [
+        "project_knowledge_hop",
+        "project_knowledge_read",
+        "project_knowledge_summary",
+    ]

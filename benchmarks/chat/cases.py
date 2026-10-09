@@ -116,6 +116,9 @@ class ChatCase:
     project_ids: tuple[str, ...] = ()
     """이 턴에 붙인 프로젝트입니다. 승인 지식 도구는 이 범위를 먼저 봅니다."""
 
+    note_state: str | None = None
+    """범위 회의에 붙일 노트 상태(`meeting`·`review`)입니다. 케이스 JSON 이 아니라 실험 조건이 정합니다."""
+
     knowledge: tuple["KnowledgeStub", ...] = field(default_factory=tuple)
     """승인 지식 조회 대역입니다. 맞는 것이 없으면 서버처럼 `NOT_FOUND` 로 답합니다."""
 
@@ -125,6 +128,14 @@ class ChatCase:
     안 적은 회의는 빈 피드입니다 — 실시간 lane 이 안 돈 회의와 같습니다. 인용 sequence 는
     `note_bodies` 전사의 줄 번호(1부터)이고, 전사 구간 조회가 같은 번호로 줄을 자릅니다.
     """
+
+    def scoped_note_ids(self) -> tuple[str, ...]:
+        """이 턴의 범위 회의입니다. `note` 케이스가 범위를 안 적으면 기본 회의록 하나입니다."""
+        return self.note_ids or ((EVAL_NOTE_ID,) if self.profile == "note" else ())
+
+    def is_meeting_in_progress(self, note_id: str) -> bool:
+        """회의 중 조건에서 이 노트가 진행 중인 범위 회의로 보여야 하나입니다."""
+        return self.note_state == "meeting" and note_id in self.scoped_note_ids()
 
     def __post_init__(self) -> None:
         if self.approves and self.rejects:

@@ -8,7 +8,7 @@ from collections.abc import Callable
 from types import SimpleNamespace
 from typing import Any, cast
 
-from langchain_core.messages import AIMessage, ToolMessage
+from langchain_core.messages import AIMessage, AIMessageChunk, ToolMessage
 
 from heymoa.application.dto.turn_events import (
     TextDelta,
@@ -19,10 +19,12 @@ from heymoa.application.dto.turn_events import (
     ToolTarget,
     TurnEvent,
 )
+from heymoa.application.policies.chat import ProgressLines
 from heymoa.application.services.chat.chat_references import ChatReferences
 from heymoa.infrastructure.agent.chatbot.branches import refusal
-from heymoa.infrastructure.agent.chatbot.state import MESSAGES, AgentState
+from heymoa.infrastructure.agent.chatbot.state import MESSAGES, PLAN, AgentState
 from heymoa.infrastructure.agent.chatbot.stream.events import GraphEvents, _thinking
+from heymoa.infrastructure.agent.chatbot.stream.progress_lines import ProgressMoments
 from heymoa.infrastructure.agent.chatbot.stream.tool_cards import SUMMARY_CHARS, TOOL_FAILED
 from heymoa.infrastructure.agent.chatbot.tool_output import normalize_output
 from heymoa.infrastructure.observability import CHAT, TurnMetrics
@@ -693,11 +695,12 @@ def test_보고만_부른_응답의_앞_문장은_버린다() -> None:
     assert list(events.from_updates(ROOT, {NARRATES: {MESSAGES: [message]}})) == []
 
 
-def test_번호가_든_진행_줄은_고치지_않고_세기만_한다() -> None:
-    """모델이 쓴 글은 지시문이 정합니다. 코드는 지켜졌는지 셀 뿐입니다(APP-848)."""
+def test_번호가_든_진행_줄은_세고_번호를_회의_제목으로_바꾼다() -> None:
+    """번호는 내부 표기라 화면에 내지 않습니다(APP-928). 세는 값은 지시문이 지켜지는지 보는 자리라
+    바꾸기 전 글로 셉니다. 내부 말(「전사」)은 세기만 하고 고치지 않습니다(APP-848)."""
     counted: list[tuple[int, int]] = []
     references = ChatReferences()
-    references.notes.add_item("0NOTE1")
+    references.named(references.notes.label_of("0NOTE1"), "출시 회의")
     events = GraphEvents(
         default_catalog(RENDERING),
         lambda name: False,
@@ -715,7 +718,7 @@ def test_번호가_든_진행_줄은_고치지_않고_세기만_한다() -> None
 
     found = list(events.translate_event("updates", ROOT, {ANSWERS: {MESSAGES: [message]}}))
 
-    assert (found[0], counted[0]) == (ThinkingDelta("N1 전사를 볼게요" + "\n"), (1, 1))
+    assert (found[0], counted[0]) == (ThinkingDelta("출시 회의 전사를 볼게요" + "\n"), (1, 1))
 
 
 def test_체크포인트에서_dict_로_돌아온_위임_결과도_결론_줄을_낸다() -> None:
@@ -739,3 +742,140 @@ def test_생각_줄은_개행으로_끝나_이어_붙어도_경계가_남는다(
         "찾은 내용을 정리하고 있어요",
         "MCP는 연결해요",
     ]
+
+
+def _renaming_events(counted: list[tuple[int, int]]) -> GraphEvents:
+    references = ChatReferences()
+    references.named(references.notes.label_of("0NOTE1"), "출시 회의")
+    return GraphEvents(
+        default_catalog(RENDERING),
+        lambda name: False,
+        RENDERING.narration_chars,
+        references,
+        answers=frozenset({ANSWERS}),
+        hold_chars=RENDERING.plan_hold_chars,
+        narrates=frozenset({NARRATES}),
+        report_wording=lambda numbers, terms: counted.append((numbers, terms)),
+    )
+
+
+def test_번호표에_없는_같은_꼴은_그대로_둔다() -> None:
+    """「N95 마스크」는 사용자가 쓴 말일 수 있습니다. 표에 없는 번호는 건드리지 않습니다."""
+    message = AIMessage(
+        content="N95 마스크를 찾아볼게요",
+        tool_calls=[{"name": "transcripts_search", "id": "c1", "args": {}}],
+    )
+
+    found = list(
+        _renaming_events([]).translate_event("updates", ROOT, {ANSWERS: {MESSAGES: [message]}})
+    )
+
+    assert found[0] == ThinkingDelta("N95 마스크를 찾아볼게요" + "\n")
+
+
+def test_조각으로_갈린_번호도_답에서_이름으로_바뀐다() -> None:
+    """「N」과 「1 회의에서」가 다른 조각으로 와도 한 번에 바꾼 것과 같아야 합니다."""
+    counted: list[tuple[int, int]] = []
+    events = _renaming_events(counted)
+    pieces = ["결론은 금요일입니다. ", "N", "1에서 정했습니다", "."]
+
+    streamed = "".join(
+        event.delta
+        for piece in pieces
+        for event in events.translate_event(
+            "messages", ROOT, (AIMessageChunk(content=piece), {"langgraph_node": ANSWERS})
+        )
+        if isinstance(event, TextDelta)
+    )
+    streamed += "".join(
+        event.delta
+        for event in events.translate_event(
+            "updates", ROOT, {ANSWERS: {MESSAGES: [AIMessage(content="".join(pieces))]}}
+        )
+        if isinstance(event, TextDelta)
+    )
+
+    assert (streamed, counted) == ("결론은 금요일입니다. 출시 회의에서 정했습니다.", [(1, 0)])
+
+
+def _plan_todo(id: str, status: str) -> dict[str, object]:
+    return {
+        "id": id,
+        "goal": id,
+        "headline": id,
+        "worker": "meetings",
+        "notes": [],
+        "depends_on": [],
+        "status": status,
+        "finding": "",
+    }
+
+
+def test_계획이_끝난_갱신에_위임_결과가_같이_와도_답_줄은_한_번이다() -> None:
+    """계획이 끝난 갱신 하나에 마지막 할 일의 위임과 그 결과가 같이 실립니다. 같은 줄이 두 번 서면
+    답을 쓴다고 해 놓고 또 무언가 하는 것처럼 보입니다(APP-928 스모크에서 발견)."""
+    events = GraphEvents(
+        default_catalog(RENDERING),
+        lambda name: False,
+        RENDERING.narration_chars,
+        ChatReferences(),
+        answers=frozenset({ANSWERS}),
+        hold_chars=RENDERING.plan_hold_chars,
+        narrates=frozenset({NARRATES}),
+        delegates=lambda name: name.endswith("_explore"),
+        progress=ProgressMoments(ProgressLines(reporting="정리", answering="답")),
+    )
+    list(
+        events.from_updates(
+            ROOT, {"plan": {PLAN: [_plan_todo("t1", "done"), _plan_todo("t2", "pending")]}}
+        )
+    )
+    delegated = AIMessage(
+        content="", tool_calls=[{"name": "meetings_explore", "id": "w2", "args": {}}]
+    )
+    returned = ToolMessage(content="보고", tool_call_id="w2", name="meetings_explore")
+
+    found = list(
+        events.from_updates(
+            ROOT,
+            {
+                "plan": {
+                    PLAN: [_plan_todo("t1", "done"), _plan_todo("t2", "done")],
+                    MESSAGES: [delegated, returned],
+                }
+            },
+        )
+    )
+
+    assert [e.text for e in found if isinstance(e, ThinkingDelta)].count("답\n") == 1
+
+
+def test_번호를_이름으로_바꿔_길어진_계획_문장도_화면_한_줄을_넘지_않는다() -> None:
+    """번호가 긴 회의 제목으로 바뀌면 상한 안이던 문장이 넘칩니다. 바꾼 뒤에 다시 자릅니다."""
+    references = ChatReferences()
+    references.named(references.notes.label_of("0NOTE1"), "가" * RENDERING.narration_chars)
+    events = GraphEvents(
+        default_catalog(RENDERING),
+        lambda name: False,
+        RENDERING.narration_chars,
+        references,
+        answers=frozenset({ANSWERS}),
+        hold_chars=RENDERING.plan_hold_chars,
+        narrates=frozenset({NARRATES}),
+    )
+    message = AIMessage(
+        content="N1 볼게요", tool_calls=[{"name": "transcripts_search", "id": "c1", "args": {}}]
+    )
+
+    found = list(events.translate_event("updates", ROOT, {ANSWERS: {MESSAGES: [message]}}))
+
+    assert len(found[0].text.removesuffix("\n")) <= RENDERING.narration_chars + 1  # type: ignore[union-attr]
+
+
+def test_바로_앞과_같은_진행_줄은_다시_내지_않는다() -> None:
+    """같은 때를 알리는 자리가 둘인 갱신에서 같은 줄이 연달아 섰습니다(APP-928 전체 측정에서 3턴)."""
+    events = _events()
+    line = ThinkingDelta("찾은 내용으로 답을 쓰고 있어요")
+    events.from_updates = lambda namespace, item: iter([line, line])  # type: ignore[method-assign]
+
+    assert list(events.translate_event("updates", ROOT, {})) == [line]

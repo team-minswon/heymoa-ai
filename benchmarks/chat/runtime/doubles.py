@@ -115,17 +115,18 @@ def context_transport(
 def _note_context_response(case: ChatCase, note_id: str, line_interval_ms: int) -> httpx.Response:
     """요청한 노트의 컨텍스트입니다. 케이스에 그 노트 본문이 없으면 케이스의 기본 노트를 줍니다."""
     note = case.note_bodies.get(note_id, case.note or {})
-    transcript = [
-        {"text": line, "startMs": at * line_interval_ms}
-        for at, line in enumerate(note.get("transcript", []))
-    ]
+    lines = note.get("transcript", [])
+    # 회의 중 조건입니다. 진행 중인 회의는 분석이 없습니다. 전사는 자르지 않습니다 — 전사 조회와
+    # 검색 대역은 케이스 전사 전부를 보여 줘서, 여기만 자르면 도구마다 다른 전사를 보게 됩니다.
+    live = case.is_meeting_in_progress(note_id)
+    transcript = [{"text": line, "startMs": at * line_interval_ms} for at, line in enumerate(lines)]
     return _success_response(
         {
             "noteId": note_id,
             "title": note.get("title", ""),
-            "meetingStatus": note.get("meetingStatus", "ENDED"),
+            "meetingStatus": "IN_PROGRESS" if live else note.get("meetingStatus", "ENDED"),
             "transcript": transcript,
-            "analysis": note.get("analysis"),
+            "analysis": None if live else note.get("analysis"),
         }
     )
 
@@ -412,4 +413,11 @@ def _workspace_notes(case: ChatCase) -> list[dict[str, Any]]:
                 "hasAnalysis": case.note.get("analysis") is not None,
             }
         )
-    return listed
+    return [_listed_as_seen(case, each) for each in listed]
+
+
+def _listed_as_seen(case: ChatCase, entry: dict[str, Any]) -> dict[str, Any]:
+    """회의 중 조건이면 범위 회의를 목록에서도 진행 중·분석 없음으로 보입니다. 상세와 목록이 같아야 합니다."""
+    if not case.is_meeting_in_progress(str(entry.get("noteId", ""))):
+        return entry
+    return entry | {"meetingStatus": "IN_PROGRESS", "hasAnalysis": False}

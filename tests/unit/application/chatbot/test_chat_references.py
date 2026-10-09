@@ -152,3 +152,50 @@ def test_명제_번호는_다른_표의_글자와_겹치지_않는다() -> None:
     }
 
     assert len(labels) == 6
+
+
+def test_번호의_화면_이름이_다음_턴에도_남는다() -> None:
+    """다음 턴의 답이 지난 턴의 번호를 쓰면 같은 이름으로 바꿔야 합니다."""
+    before = ChatReferences()
+    before.named(before.notes.label_of("0NOTE1"), "출시 회의")
+    after = ChatReferences()
+
+    after.merge_state(before.to_state())
+
+    assert after.screen_name("N1") == "출시 회의"
+
+
+def test_이름을_모르는_번호는_종류_이름으로_부른다() -> None:
+    references = ChatReferences()
+    references.items.add_item("item")  # type: ignore[arg-type]
+
+    assert references.screen_name("K1") == "항목"
+
+
+def test_문자열이_아닌_이름은_복원하지_않는다() -> None:
+    """손상된 이름이 「3」 같은 글자로 화면에 나가면 안 됩니다. 종류 이름으로 물러섭니다."""
+    references = ChatReferences()
+
+    references.merge_state({"notes": ["0NOTE1"], "names": {"N1": 3}})
+
+    assert references.screen_name("N1") == "회의"
+
+
+def test_이름_칸이_사전이_아니어도_번호표는_복원한다() -> None:
+    """이름 칸 하나가 망가졌다고 턴이 죽거나 번호를 잃지 않습니다."""
+    references = ChatReferences()
+
+    references.merge_state({"notes": ["0NOTE1"], "names": ["N1"]})
+
+    assert references.resolves("N1")
+
+
+def test_복원이_멈춘_번호의_옛_이름은_새로_받은_회의에_붙지_않는다() -> None:
+    references = ChatReferences()
+    references.merge_state(
+        {"notes": ["0NOTE1", 7], "names": {"N1": "출시 회의", "N2": "지난주 회고"}}
+    )
+
+    references.notes.label_of("0NOTE9")
+
+    assert references.screen_name("N2") == "회의"

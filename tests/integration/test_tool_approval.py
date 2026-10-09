@@ -682,13 +682,14 @@ async def test_승인된_외부_쓰기는_임대상실_뒤에도_완료되고_�
     from tests.doubles import assembly
 
     policies = load_policies()
+    # 첫 턴이 그래프를 컴파일하는 동안 갱신이 못 돌아도 임대가 남을 만큼 둡니다.
     monkeypatch.setattr(
         assembly,
         "load_policies",
         lambda: replace(
             policies,
             turn_lock=policies.turn_lock.model_copy(
-                update={"hold_seconds": 0.3, "renew_seconds": 0.05}
+                update={"hold_seconds": 1.5, "renew_seconds": 0.25}
             ),
         ),
     )
