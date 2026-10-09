@@ -29,6 +29,7 @@ CRITERIA = {
     "L1 소속 ≥ 70%": lambda t: t["L1"]["acc"] >= 0.70,
     "L1 붙인 수 ≥ 정답의 80%": lambda t: t["L1"]["attach_ratio"] >= 0.80,
     "F0 소속 ≥ 80%": lambda t: t["F0"]["acc"] >= 0.80,
+    "주기 확정 소속 ≥ 70%": lambda t: t.get("P", {"acc": 0.0})["acc"] >= 0.70,
     "1개짜리 안건 ≤ 10% (L1·F0)": lambda t: max(t["L1"]["single"], t["F0"]["single"]) <= 0.10,
     "안건 수 비 0.5~2 (L1·F0 회의 중앙)": lambda t: all(
         0.5 <= t[c]["ratio_median"] <= 2.0 for c in ("L1", "F0")
@@ -115,6 +116,7 @@ def _report(tag: str, policy: Promotion, cases: dict[str, Any], got: dict[str, A
                 f"| {mid} | {cond} | {m['hit']}/{m['n']} | {m['attached']}/{m['gold_attached']} | "
                 f"{m['agendas']}/{n_gold} | {m['singles']} | {m['split']} | {m['merge']} |"
             )
+    p_hit = p_n = 0
     for mid, g in got.items():
         if not g.get("periodic"):
             continue
@@ -122,7 +124,10 @@ def _report(tag: str, policy: Promotion, cases: dict[str, Any], got: dict[str, A
         gold, agreed = score.agreed_members(g["refs"], items)
         n_gold = len(g["refs"][0].agendas) if g["refs"] and g["refs"][0] else 0
         hit = n = tok = 0
+        prev = None
         for upto, sub, st in g["periodic"]:
+            st = prev if st.failed and prev is not None else st  # 실패하면 화면은 직전 결과를 유지
+            prev = st
             full = {i.id: st.members.get(i.id) for i in sub}
             m = score.membership_scores(full, gold, {p for p in agreed if p in full}, n_gold)
             hit, n, tok = hit + m["hit"], n + m["n"], tok + st.tokens_in
@@ -141,6 +146,8 @@ def _report(tag: str, policy: Promotion, cases: dict[str, Any], got: dict[str, A
             "single": sum(m["singles"] for m in ms) / max(1, sum(m["agendas"] for m in ms)),
             "ratio_median": statistics.median(m["agenda_ratio"] or 0.0 for m in ms),
         }
+    if p_n:
+        total["P"] = {"acc": p_hit / p_n, "attach_ratio": 1.0, "single": 0.0, "ratio_median": 1.0}
     verdict = {k: ("통과" if f(total) else "미달") for k, f in CRITERIA.items()}
     lines = [
         f"# {tag} (승격 {policy.promote_min}개·{policy.min_rounds}바퀴)",

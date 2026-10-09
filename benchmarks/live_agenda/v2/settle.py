@@ -73,6 +73,8 @@ async def settle(
     human = _render(mode, order, lines, live)
     tokens = len(_ENC.encode(prompt("settle") + human))
     out = await model.ask(prompt("settle"), human, _schema(labels))
+    if out is None:  # 한 번 실패는 흔해서 한 번만 다시 부릅니다
+        out = await model.ask(prompt("settle"), human, _schema(labels))
     empty: dict[str, int | None] = {it.id: None for it in order}
     if out is None:
         return Settled(empty, {}, {}, True, tokens)
