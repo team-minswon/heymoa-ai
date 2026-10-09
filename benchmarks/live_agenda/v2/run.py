@@ -22,7 +22,7 @@ from benchmarks.live_agenda.v2.drift import run_drift, titles_at
 from benchmarks.live_agenda.v2.gold import full_refs, prefix_refs
 from benchmarks.live_agenda.v2.judge import judge
 from benchmarks.live_agenda.v2.link import run_link
-from benchmarks.live_agenda.v2.models import ROLES, Codex
+from benchmarks.live_agenda.v2.models import ROLES, TRACES, Codex, step
 from benchmarks.live_agenda.v2.settle import settle
 from benchmarks.live_agenda.v2.windows import opening, sentence_cut
 from benchmarks.meeting_links.codex import CodexRegistry
@@ -69,6 +69,7 @@ async def _run(
 
     async def gold_of(mid: str) -> dict[str, Any]:
         lines, _, items = cases[mid]
+        step.set({"meeting": mid, "role": "gold", "step": "gold"})
         full = await full_refs(lines, items, sonnet_gate, sol)
         prefixes = {}
         for frac in REPLAY:
@@ -86,20 +87,29 @@ async def _run(
         lines, spans, items = cases[mid]
         model = models[role]
         async with codex_gate:
+            mark = lambda name: step.set({"meeting": mid, "role": role, "step": name})  # noqa: E731
+            mark("link-L1")
             l1 = await run_link("L1", model, items, lines, policy)
+            mark("link-L2")
             l2 = await run_link("L2", model, items, lines, policy)
+            mark("link-L1-full")
             lfull = await run_link("L1-full", model, items, lines, policy)
             c2 = await assign(
                 Timed(CodexRegistry(*ROLES[role]).chat_model(None)), items, lines, (), policy
             )
             busy = {l1.batch_index[max(i.lines)] for i in items}
+            mark("drift")
             drift = await run_drift(model, lines, l1, busy)
             inj_batches = {l1.batch_index[x] for a, b in spans for x in range(a, b)}
+            mark("drift-gateless")
             gateless = await run_drift(
                 model, lines, l1, set(range(len(l1.batch_index))) - inj_batches
             )
+            mark("settle-F0")
             f0 = await settle("F0", model, items, lines, None)
+            mark("settle-F1")
             f1 = await settle("F1", model, items, lines, l1.final)
+            mark("settle-F2")
             f2 = await settle("F2", model, items, lines, l1.final)
         note(f"예측 {mid} {role} 끝")
         return {
@@ -116,6 +126,9 @@ async def _run(
 
     keys = [(m, r) for m in cases for r in roles]
     preds = dict(zip(keys, await asyncio.gather(*(predict(m, r) for m, r in keys)), strict=True))
+    (out / "traces.jsonl").write_text(
+        "".join(json.dumps(t, ensure_ascii=False) + "\n" for t in TRACES), "utf-8"
+    )
     (out / "preds.pkl").write_bytes(
         pickle.dumps(preds)
     )  # 흐름 단서·답 읽기를 호출 없이 다시 계산하려고 원본을 남김
@@ -162,6 +175,7 @@ async def _judge_all(
             alert_items.append(
                 {"id": f"{mid}|{a}", "text": _alert_text(a, lines, titles_at(p["L1"], a))}
             )
+    step.set({"meeting": "*", "role": "judge", "step": "judge"})
     uniq = lambda xs: list({x["id"]: x for x in xs}.values())  # noqa: E731
     results = await asyncio.gather(
         judge("edge", uniq(edge_items), gate, sol),
