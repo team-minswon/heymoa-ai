@@ -52,6 +52,18 @@ def track_criteria(rows: Sequence[dict[str, Any]]) -> str:
         f"기준 유효성(Sonnet 주입 재현율 ≥ {REFERENCE_GATE:.0%}): {rk}/{rn} → {'통과' if gate else '**무효 — 판정하지 않음**'}",
         "",
     ]
+    if not gate:
+        return (
+            "\n".join(
+                [
+                    *out,
+                    "기준이 유효하지 않아 기록자 성공 기준은 판정하지 않습니다.",
+                    "",
+                    *_agreement(rows),
+                ]
+            )
+            + "\n"
+        )
     cells = [
         _track_cells([r for r in rows if r["role"] == role and r["meeting"] in refs], refs)
         for role in _roles(rows)
@@ -201,7 +213,7 @@ def _original(labels: Sequence[int], spans: Sequence[Sequence[int]]) -> list[int
 
 def _ratio(k: int, n: int, target: float, goal: str) -> tuple[str, str]:
     if n == 0:
-        return goal, "-"
+        return goal, "✗ 분모 없음(그 답을 한 번도 안 냄)"
     low, _ = wilson(k, n)
     mark = "✓✓ 확정" if low >= target else ("✓ 달성" if k / n >= target else "✗ 미달")
     return goal, f"{k}/{n} ({k / n:.0%}, 하한 {low:.0%}) {mark}"
