@@ -107,7 +107,7 @@ plan: { max_todos: 8, max_replans: 3, max_parallel_workers: 4 }
 # 진행 줄입니다. 위임 묶음마다 한 번씩입니다. 화면 말은 「스크립트」·「요약」이고 내부 말을 쓰지 않습니다.
 progress:
   reporting: 찾은 내용을 정리하고 있어요
-  answering: 찾은 내용으로 답을 쓰고 있어요
+  answering: 찾은 내용을 모았어요
 
 # 활성 범위(사용자가 지금 있는 페이지)와 범위 노트의 상태로 profile 하나를 고릅니다. 범위는 턴의
 # noteIds·projectIds 유무이고, 상태는 server 가 턴 시작 때 찍은 noteStates 입니다(`chat_scope.scope_of`).

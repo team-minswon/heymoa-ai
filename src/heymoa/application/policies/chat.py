@@ -272,8 +272,8 @@ class ProgressLines(BaseModel):
     reporting: str = Field(default="찾은 내용을 정리하고 있어요", min_length=1)
     """탐색 agent 가 보고를 쓰기 시작할 때입니다."""
 
-    answering: str = Field(default="찾은 내용으로 답을 쓰고 있어요", min_length=1)
-    """맡긴 탐색이 모두 돌아와 오케스트레이터가 답으로 넘어갈 때입니다."""
+    answering: str = Field(default="찾은 내용을 모았어요", min_length=1)
+    """맡긴 탐색이 모두 돌아왔을 때입니다. 다음이 답인지 외부 작업인지는 아직 모르므로 답을 약속하지 않습니다."""
 
 
 class PlanSpec(BaseModel):
