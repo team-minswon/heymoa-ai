@@ -4,6 +4,7 @@ import asyncio
 import json
 import tempfile
 from collections.abc import Sequence
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
@@ -13,7 +14,7 @@ from benchmarks.live_agenda.assign import Item
 from benchmarks.live_agenda.tracker import DRIFT, NONE
 from benchmarks.meeting_links.cache import JsonCache, fingerprint
 
-__all__ = ["reference_labels"]
+__all__ = ["Reference", "reference_labels"]
 
 _PROMPT = (Path(__file__).parent / "prompts" / "reference.md").read_text("utf-8")
 
@@ -48,8 +49,12 @@ _BASE: dict[str, Any] = {
             "type": "array",
             "items": {
                 "type": "object",
-                "properties": {"id": {"type": "integer"}, "title": {"type": "string"}},
-                "required": ["id", "title"],
+                "properties": {
+                    "id": {"type": "integer"},
+                    "title": {"type": "string"},
+                    "planned": {"type": "boolean"},
+                },
+                "required": ["id", "title", "planned"],
                 "additionalProperties": False,
             },
         },
@@ -72,16 +77,28 @@ _BASE: dict[str, Any] = {
 }
 
 
+@dataclass(frozen=True, slots=True)
+class Reference:
+    labels: tuple[int, ...]
+    """줄마다 안건 번호·`DRIFT`·`NONE`(구간 밖) 입니다."""
+    agendas: dict[int, str]
+    planned: frozenset[int]
+    members: dict[str, int | None]
+    """요약마다 안건입니다. 회의 목적과 무관하면 None 입니다."""
+
+
 async def reference_labels(
     lines: Sequence[tuple[str, str]],
     items: Sequence[Item],
     gate: asyncio.Semaphore,
+    vote: int = 0,
     model: str = "sonnet",
-) -> tuple[tuple[int, ...], dict[int, str], dict[str, int | None]] | None:
-    """줄마다 안건 번호·`DRIFT`·`NONE`(구간 밖), 안건 제목, 요약마다 안건(무관하면 None) 입니다.
-    세 번 다 실패하면 None 입니다."""
+) -> Reference | None:
+    """세 번 다 실패하면 None 입니다. `vote` 가 다르면 따로 묻습니다(기준 자체의 흔들림을 잴 때)."""
     cache = JsonCache("live-agenda-reference")
-    key = fingerprint(model, _PROMPT, list(lines), [(i.id, i.content, i.lines) for i in items])
+    key = fingerprint(
+        model, _PROMPT, vote, list(lines), [(i.id, i.content, i.lines) for i in items]
+    )
     raw = cache.get(key) or await _ask(lines, items, gate, model)
     if raw is None:
         return None
@@ -92,11 +109,12 @@ async def reference_labels(
             labels[i - 1] = DRIFT if seg["agenda"] is None else seg["agenda"]
     labels_of = {f"P{n}": item.id for n, item in enumerate(items, start=1)}
     agendas = {a["id"]: a["title"] for a in raw["agendas"]}
+    planned = frozenset(a["id"] for a in raw["agendas"] if a["planned"])
     members: dict[str, int | None] = {item.id: None for item in items}
     for m in raw["members"]:
         if m["p"] in labels_of:
             members[labels_of[m["p"]]] = m["agenda"] if m["agenda"] in agendas else None
-    return tuple(labels), agendas, members
+    return Reference(tuple(labels), agendas, planned, members)
 
 
 async def _ask(

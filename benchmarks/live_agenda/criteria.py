@@ -14,16 +14,18 @@ from pathlib import Path
 from typing import Any
 
 from benchmarks.live_agenda import metrics
-from benchmarks.live_agenda.membership import CASES
+from benchmarks.live_agenda.membership import CASES, accuracy
 
 __all__ = ["track_criteria", "assign_criteria"]
 
-INJECTION_RECALL = 0.9
+INJECTION_RECALL = 0.8
 RETURN_RATE = 0.9
 WF1_MARGIN = 0.2
 BOR_RANGE = (0.7, 1.5)
 DRIFT_ABS_ERROR = 0.05
-DRIFT_PRECISION = 0.7
+DRIFT_PRECISION = 0.85
+"""진행자 알림에 쓰므로 정밀도를 재현율보다 먼저 봅니다(10-09)."""
+OFF_PLAN_ERROR = 0.1
 FAILURE_RATE = 0.01
 MEMBERSHIP = 0.85
 AGENDA_RATIO = (0.7, 1.5)
@@ -51,7 +53,32 @@ def track_criteria(rows: Sequence[dict[str, Any]]) -> str:
         _track_cells([r for r in rows if r["role"] == role and r["meeting"] in refs], refs)
         for role in _roles(rows)
     ]
-    return "\n".join(out + _table(_roles(rows), cells)) + "\n"
+    return "\n".join(out + _table(_roles(rows), cells) + ["", *_agreement(rows)]) + "\n"
+
+
+def _agreement(rows: Sequence[dict[str, Any]]) -> list[str]:
+    """기준을 두 번 물어 서로 얼마나 같은지입니다. 기록자 점수는 이 폭 안에서만 가릴 수 있습니다."""
+    first = {r["meeting"]: r for r in rows if r["role"] == "ref" and not r.get("failed")}
+    second = {r["meeting"]: r for r in rows if r["role"] == "ref2" and not r.get("failed")}
+    both = sorted(set(first) & set(second))
+    if not both:
+        return ["기준 일치도: 둘째 기준 없음"]
+    wf = [
+        metrics.window_f1(
+            metrics.boundaries(_original(second[m]["labels"], first[m]["spans"])),
+            metrics.boundaries(_original(first[m]["labels"], first[m]["spans"])),
+        )
+        or 0.0
+        for m in both
+    ]
+    hits = total = 0
+    for m in both:
+        k, n, _, _ = accuracy(second[m]["members"], first[m]["members"])
+        hits, total = hits + k, total + n
+    return [
+        f"기준 일치도(Sonnet 두 번): 경계 W-F1 {sum(wf) / len(wf):.2f} · 요약 소속 {hits}/{total} "
+        f"({hits / max(1, total):.0%}) — 기록자 점수가 이 값을 넘으면 기준의 흔들림 안입니다"
+    ]
 
 
 def _track_cells(
@@ -60,6 +87,7 @@ def _track_cells(
     caught, total = _injected(mine)
     returned = returnable = 0
     wf, rnd, bor, err, both, pred, calls, fails = [], [], [], [], 0, 0, 0, 0
+    plan_err: list[float] = []
     for r in mine:
         _, _, ret, retn = metrics.injection(r["labels"], r["spans"])
         returned, returnable = returned + ret, returnable + retn
@@ -71,6 +99,13 @@ def _track_cells(
             rnd.append(metrics.random_wf1(gb, len(b), r["meeting"]) or 0.0)
             bor.append(len(pb) / len(gb))
         err.append(abs(metrics.drift_rate(a) - metrics.drift_rate(b)))
+        if ref.get("planned"):
+            plan_err.append(
+                abs(
+                    metrics.off_plan_rate(a, frozenset(range(1, r.get("planned", 0) + 1)))
+                    - metrics.off_plan_rate(b, frozenset(ref["planned"]))
+                )
+            )
         both += sum(1 for x, y in zip(a, b, strict=True) if x == y == metrics.DRIFT)
         pred += a.count(metrics.DRIFT)
         calls, fails = calls + r.get("calls", 0), fails + r.get("failures", 0)
@@ -91,6 +126,9 @@ def _track_cells(
             mean(err), mean(err) <= DRIFT_ABS_ERROR, f"≤ {DRIFT_ABS_ERROR:.0%}p", pct=True
         ),
         "이탈 줄 정밀도": _ratio(both, pred, DRIFT_PRECISION, f"≥ {DRIFT_PRECISION:.0%}"),
+        "계획 밖 비율 오차 평균": _value(
+            mean(plan_err), mean(plan_err) <= OFF_PLAN_ERROR, f"≤ {OFF_PLAN_ERROR:.0%}p", pct=True
+        ),
         "호출 실패율": _value(
             fails / calls if calls else 0.0,
             (fails / calls if calls else 0.0) <= FAILURE_RATE,

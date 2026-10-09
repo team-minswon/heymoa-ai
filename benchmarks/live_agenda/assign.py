@@ -36,6 +36,9 @@ class Assignment:
     agendas: dict[int, str]
     calls: int
     failures: int
+    planned: int
+    answers: dict[str, dict[str, Any]]
+    """읽기용 원래 답입니다(요약 id → 답)."""
 
 
 def _schema(labels: Sequence[str]) -> dict[str, Any]:
@@ -51,8 +54,9 @@ def _schema(labels: Sequence[str]) -> dict[str, Any]:
                         "action": {"type": "string", "enum": ["BELONGS_TO", "NEW_AGENDA", "NONE"]},
                         "agenda": {"type": ["integer", "null"]},
                         "title": {"type": ["string", "null"]},
+                        "reason": {"type": "string"},
                     },
-                    "required": ["p", "action", "agenda", "title"],
+                    "required": ["p", "action", "agenda", "title", "reason"],
                     "additionalProperties": False,
                 },
             }
@@ -62,8 +66,14 @@ def _schema(labels: Sequence[str]) -> dict[str, Any]:
     }
 
 
-async def assign(model: Any, items: Sequence[Item], lines: Sequence[tuple[str, str]]) -> Assignment:
-    agendas: dict[int, str] = {}
+async def assign(
+    model: Any, items: Sequence[Item], lines: Sequence[tuple[str, str]], planned: Sequence[str] = ()
+) -> Assignment:
+    """Args:
+    planned: 계획 안건 제목입니다. 운영에서는 서버의 사전 안건이 이 자리에 옵니다.
+    """
+    agendas = dict(enumerate(planned, start=1))
+    said: dict[str, dict[str, Any]] = {}
     members: dict[str, int | None] = {}
     rounds: dict[int, list[Item]] = {}
     for item in sorted(items, key=lambda i: max(i.lines)):
@@ -72,7 +82,9 @@ async def assign(model: Any, items: Sequence[Item], lines: Sequence[tuple[str, s
     recent: dict[int, list[str]] = {}
     for batch in rounds.values():
         labels = [f"P{i}" for i in range(1, len(batch) + 1)]
-        human = _render(agendas, recent, current, dict(zip(labels, batch, strict=True)), lines)
+        human = _render(
+            agendas, len(planned), recent, current, dict(zip(labels, batch, strict=True)), lines
+        )
         try:
             out = await model.with_structured_output(_schema(labels)).ainvoke(
                 [SystemMessage(PROMPT), HumanMessage(human)]
@@ -81,11 +93,13 @@ async def assign(model: Any, items: Sequence[Item], lines: Sequence[tuple[str, s
         except Exception:  # noqa: BLE001 - 바퀴 하나만 잃습니다
             failures, answers = failures + 1, {}
         for label, item in zip(labels, batch, strict=True):
+            if label in answers:
+                said[item.id] = answers[label]
             members[item.id] = _apply(answers.get(label), agendas)
             if members[item.id] is not None:
                 current = members[item.id]
                 recent.setdefault(current, []).append(item.content)
-    return Assignment(members, agendas, len(rounds), failures)
+    return Assignment(members, agendas, len(rounds), failures, len(planned), said)
 
 
 def _apply(answer: dict[str, Any] | None, agendas: dict[int, str]) -> int | None:
@@ -105,6 +119,7 @@ def _apply(answer: dict[str, Any] | None, agendas: dict[int, str]) -> int | None
 
 def _render(
     agendas: dict[int, str],
+    planned: int,
     recent: dict[int, list[str]],
     current: int | None,
     batch: dict[str, Item],
@@ -112,7 +127,10 @@ def _render(
 ) -> str:
     out = ["안건 목록:"]
     for number, title in agendas.items():
-        mark = " ← 지금 논의 중" if number == current else ""
+        notes = [
+            n for n, on in (("계획", number <= planned), ("지금 논의 중", number == current)) if on
+        ]
+        mark = f" ({', '.join(notes)})" if notes else ""
         out.append(f"{number}. {title}{mark}")
         out += [f"    - {c}" for c in recent.get(number, [])[-_RECENT_MEMBERS:]]
     if not agendas:

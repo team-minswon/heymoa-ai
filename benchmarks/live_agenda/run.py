@@ -18,7 +18,7 @@ from typing import Any
 from benchmarks.live_agenda import metrics
 from benchmarks.live_agenda.assign import Item
 from benchmarks.live_agenda.criteria import track_criteria
-from benchmarks.live_agenda.reference import reference_labels
+from benchmarks.live_agenda.reference import Reference, reference_labels
 from benchmarks.live_agenda.tracker import PROMPT, track
 from benchmarks.meeting_links.codex import CodexRegistry
 
@@ -51,17 +51,28 @@ async def _run(tag: str, ids: Sequence[str], roles: Sequence[str], concurrency: 
     gate, judge_gate = asyncio.Semaphore(concurrency), asyncio.Semaphore(2)
     models = {r: CodexRegistry(*ROLES[r]).chat_model(None) for r in roles}
 
+    votes = await asyncio.gather(
+        *(
+            reference_labels(cases[m][0], cases[m][2], judge_gate, vote)
+            for m in cases
+            for vote in (0, 1)
+        )
+    )
+    reference = {m: votes[2 * i] for i, m in enumerate(cases)}
+    second = {m: votes[2 * i + 1] for i, m in enumerate(cases)}
+
     async def tracked(mid: str, role: str) -> tuple[str, str, Any]:
         async with gate:
-            return mid, role, await track(models[role], cases[mid][0])
+            return (
+                mid,
+                role,
+                await track(models[role], cases[mid][0], planned_titles(reference[mid])),
+            )
 
-    refs, tracks = await asyncio.gather(
-        asyncio.gather(*(reference_labels(cases[m][0], cases[m][2], judge_gate) for m in cases)),
-        asyncio.gather(*(tracked(m, r) for m in cases for r in roles)),
-    )
-    reference = dict(zip(cases, refs, strict=True))
+    tracks = await asyncio.gather(*(tracked(m, r) for m in cases for r in roles))
     rows = [_measure(mid, role, t, cases[mid], reference[mid]) for mid, role, t in tracks]
-    rows += [_measure_reference(mid, cases[mid], reference[mid]) for mid in cases]
+    rows += [_measure_reference(mid, "ref", cases[mid], reference[mid]) for mid in cases]
+    rows += [_measure_reference(mid, "ref2", cases[mid], second[mid]) for mid in cases]
     with (out / "records.jsonl").open("w", encoding="utf-8") as f:
         for row in rows:
             f.write(json.dumps(row, ensure_ascii=False) + "\n")
@@ -175,13 +186,25 @@ def _original(labels: Sequence[int], spans: Sequence[tuple[int, int]]) -> list[i
     return [x for i, x in enumerate(labels) if i not in inside]
 
 
-def _measure(mid: str, role: str, t: Any, case: Any, ref: Any) -> dict[str, Any]:
+def planned_titles(ref: Reference | None) -> list[str]:
+    """기준이 계획 안건으로 본 제목입니다. 운영의 사전 안건 자리를 대신합니다. 기준이 없으면 비웁니다."""
+    return [] if ref is None else [ref.agendas[k] for k in sorted(ref.planned) if k in ref.agendas]
+
+
+def _measure(mid: str, role: str, t: Any, case: Any, ref: Reference | None) -> dict[str, Any]:
     spans = case[1]
     labels = list(t.labels)
-    row = _common(mid, role, labels, spans)
-    row.update(calls=t.calls, failures=t.failures, agendas=t.agendas, closed=sorted(t.closed))
+    row = _common(mid, role, labels, spans, frozenset(range(1, t.planned + 1)))
+    row.update(
+        calls=t.calls,
+        failures=t.failures,
+        agendas=t.agendas,
+        closed=sorted(t.closed),
+        planned=t.planned,
+        transitions=list(t.transitions),
+    )
     if ref is not None:
-        mine, theirs = _original(labels, spans), _original(ref[0], spans)
+        mine, theirs = _original(labels, spans), _original(ref.labels, spans)
         pred, gold = metrics.boundaries(mine), metrics.boundaries(theirs)
         drift_both = sum(1 for a, b in zip(mine, theirs, strict=True) if a == b == metrics.DRIFT)
         row.update(
@@ -191,20 +214,25 @@ def _measure(mid: str, role: str, t: Any, case: Any, ref: Any) -> dict[str, Any]
             ref_drift_rate=metrics.drift_rate(theirs),
             drift_abs_err=abs(metrics.drift_rate(mine) - metrics.drift_rate(theirs)),
             drift_lines=(drift_both, mine.count(metrics.DRIFT), theirs.count(metrics.DRIFT)),
+            ref_off_plan_rate=metrics.off_plan_rate(theirs, ref.planned),
         )
     return row
 
 
-def _measure_reference(mid: str, case: Any, ref: Any) -> dict[str, Any]:
+def _measure_reference(mid: str, role: str, case: Any, ref: Reference | None) -> dict[str, Any]:
     if ref is None:
-        return {"meeting": mid, "role": "ref", "failed": True}
-    row = _common(mid, "ref", list(ref[0]), case[1])
-    row.update(agendas=ref[1], members=ref[2])
+        return {"meeting": mid, "role": role, "failed": True}
+    row = _common(mid, role, list(ref.labels), case[1], ref.planned)
+    row.update(agendas=ref.agendas, planned=sorted(ref.planned), members=ref.members)
     return row
 
 
 def _common(
-    mid: str, role: str, labels: list[int], spans: Sequence[tuple[int, int]]
+    mid: str,
+    role: str,
+    labels: list[int],
+    spans: Sequence[tuple[int, int]],
+    planned: frozenset[int],
 ) -> dict[str, Any]:
     original = _original(labels, spans)
     caught, total, returned, returnable = metrics.injection(labels, spans)
@@ -219,6 +247,7 @@ def _common(
         "inj_returned": returned,
         "inj_returnable": returnable,
         "drift_rate": metrics.drift_rate(original),
+        "off_plan_rate": metrics.off_plan_rate(original, planned),
         "max_rolling_drift": metrics.max_rolling_drift(original),
         "boundaries": len(metrics.boundaries(original)),
     }
@@ -228,19 +257,25 @@ def _report(tag: str, rows: Sequence[dict[str, Any]]) -> str:
     lines = [
         f"# {tag}",
         "",
-        "| 회의 | 자리 | 줄 | 안건 | 경계 | W-F1 | 무작위 | BOR | 이탈률 | 기준 이탈률 | 최근60 최대 | 주입 잡음 | 복귀 | 실패 |",
-        "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|",
+        "| 회의 | 자리 | 줄 | 안건(계획) | 경계 | W-F1 | 무작위 | BOR | 이탈률 | 기준 이탈률 | 최근60 최대 | 계획 밖 | 기준 계획 밖 | 주입 잡음 | 복귀 | 실패 |",
+        "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|",
     ]
     for r in sorted(rows, key=lambda r: (r["meeting"], r["role"])):
         if r.get("failed"):
             lines.append(f"| {r['meeting']} | {r['role']} | 기준 실패 |")
             continue
         lines.append(
-            "| {meeting} | {role} | {lines} | {n} | {boundaries} | {wf1} | {rnd} | {bor} | {dr:.1%} | {rdr} | {mr:.0%} "
+            "| {meeting} | {role} | {lines} | {n}({np}) | {boundaries} | {wf1} | {rnd} | {bor} | {dr:.1%} | {rdr} | {mr:.0%} "
+            "| {op:.0%} | {rop} "
             "| {inj_caught}/{inj_total} | {inj_returned}/{inj_returnable} | {fail} |".format(
                 **{
                     **r,
                     "n": len(r.get("agendas", {})),
+                    "np": r["planned"]
+                    if isinstance(r.get("planned"), int)
+                    else len(r.get("planned", [])),
+                    "op": r["off_plan_rate"],
+                    "rop": _pct(r.get("ref_off_plan_rate")),
                     "wf1": _f(r.get("wf1")),
                     "rnd": _f(r.get("wf1_random")),
                     "bor": _f(r.get("bor")),

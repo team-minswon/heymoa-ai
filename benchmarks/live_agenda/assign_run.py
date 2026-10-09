@@ -44,7 +44,8 @@ async def _run(base: Path, tag: str, roles: Sequence[str], concurrency: int) -> 
 
     async def one(mid: str, role: str) -> tuple[str, str, Any]:
         async with gate:
-            return mid, role, await assign(models[role], cases[mid][2], cases[mid][0])
+            planned = [refs[mid]["agendas"][str(k)] for k in refs[mid].get("planned", [])]
+            return mid, role, await assign(models[role], cases[mid][2], cases[mid][0], planned)
 
     results = await asyncio.gather(*(one(m, r) for m in cases for r in roles))
     report = []
@@ -59,7 +60,13 @@ async def _run(base: Path, tag: str, roles: Sequence[str], concurrency: int) -> 
     for mid, role, a in results:
         at = {i.id: max(i.lines) for i in cases[mid][2]}
         row = _row(mid, f"{role}-관계", a.members, refs[mid]["members"], at)
-        row.update(calls=a.calls, failures=a.failures, agendas=a.agendas)
+        row.update(
+            calls=a.calls,
+            failures=a.failures,
+            agendas=a.agendas,
+            planned=a.planned,
+            answers=a.answers,
+        )
         report.append(row)
     with (out / "records.jsonl").open("w", encoding="utf-8") as f:
         for row in report:

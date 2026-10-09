@@ -11,6 +11,7 @@ __all__ = [
     "drift_rate",
     "injection",
     "max_rolling_drift",
+    "off_plan_rate",
     "random_wf1",
     "window_f1",
 ]
@@ -54,6 +55,11 @@ def random_wf1(ref: Sequence[int], length: int, seed: str, draws: int = 50) -> f
 
 def drift_rate(labels: Sequence[int]) -> float:
     return sum(1 for x in labels if x == DRIFT) / len(labels) if labels else 0.0
+
+
+def off_plan_rate(labels: Sequence[int], planned: frozenset[int]) -> float:
+    """계획 밖 안건에 쓴 줄의 비율입니다. 이탈·구간 밖은 세지 않습니다(분모에는 듭니다)."""
+    return sum(1 for x in labels if x > 0 and x not in planned) / len(labels) if labels else 0.0
 
 
 def max_rolling_drift(labels: Sequence[int], window: int = ROLLING) -> float:
