@@ -66,6 +66,28 @@ def test_키가_없으면_기본은_0으로_끝낸다(monkeypatch: pytest.Monkey
     assert main([]) == 0
 
 
+def test_끈_배포는_키가_있어도_Langfuse를_안_부르고_0으로_끝낸다(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """크레딧이 소진돼 API 가 403 이어도 배포가 실패하면 안 됩니다(APP-1021).
+
+    `--require-keys` 를 붙여도 같습니다 — 끈 상태에서 키가 꼭 있어야 할 이유가 없습니다.
+    클라이언트를 만들면 이 테스트가 터지게 `Langfuse` 를 막아 둡니다.
+    """
+    monkeypatch.setenv("LANGFUSE_PUBLIC_KEY", "pk-lf-x")
+    monkeypatch.setenv("LANGFUSE_SECRET_KEY", "sk-lf-x")
+    monkeypatch.setenv("LANGFUSE_ENABLED", "false")
+
+    def _forbidden(*args: Any, **kwargs: Any) -> None:
+        raise AssertionError("끈 배포가 Langfuse 클라이언트를 만들었습니다")
+
+    monkeypatch.setattr("langfuse.Langfuse", _forbidden)
+
+    assert main(["--require-keys"]) == 0
+    assert main([]) == 0
+    assert main(["--check"]) == 0
+
+
 def test_키를_요구하면_키가_없을_때_2를_낸다(monkeypatch: pytest.MonkeyPatch) -> None:
     """배포가 「등록 안 함」을 성공으로 보고하지 않게 합니다."""
     monkeypatch.setenv("LANGFUSE_PUBLIC_KEY", "")
