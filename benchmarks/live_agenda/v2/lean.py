@@ -23,6 +23,7 @@ from benchmarks.live_agenda.v2.link import run_link
 from benchmarks.live_agenda.v2.models import TRACES, Codex, step
 from benchmarks.live_agenda.v2.settle import settle
 from benchmarks.live_agenda.v2.timeline import render
+from benchmarks.live_agenda.v2.windows import batch_of, batches
 
 CRITERIA = {
     "L1 소속 ≥ 70%": lambda t: t["L1"]["acc"] >= 0.70,
@@ -43,12 +44,18 @@ def main() -> None:
     parser.add_argument("--role", default="s")
     parser.add_argument("--promote-min", type=int, default=Promotion().promote_min)
     parser.add_argument("--min-rounds", type=int, default=Promotion().min_rounds)
+    parser.add_argument(
+        "--every",
+        type=int,
+        default=0,
+        help="주기 확정: 이 묶음 수마다 요약만으로 확정(0 이면 안 함)",
+    )
     args = parser.parse_args()
     policy = Promotion(promote_min=args.promote_min, min_rounds=args.min_rounds)
-    asyncio.run(_run(args.tag, args.meetings.split(","), args.role, policy))
+    asyncio.run(_run(args.tag, args.meetings.split(","), args.role, policy, args.every))
 
 
-async def _run(tag: str, ids: list[str], role: str, policy: Promotion) -> None:
+async def _run(tag: str, ids: list[str], role: str, policy: Promotion, every: int) -> None:
     out = HOME / "runs" / f"{time.strftime('%Y%m%d-%H%M%S')}-{tag}"
     (out / "timelines").mkdir(parents=True)
     cases = {
@@ -65,9 +72,18 @@ async def _run(tag: str, ids: list[str], role: str, policy: Promotion) -> None:
         l1 = await run_link("L1", model, items, lines, policy)
         step.set({"meeting": mid, "role": role, "step": "settle-F0"})
         f0 = await settle("F0", model, items, lines, None)
+        periodic = []
+        if every:
+            step.set({"meeting": mid, "role": role, "step": "periodic-F1"})
+            index = batch_of(batches(lines))
+            for end in range(every, index[-1] + every + 1, every):
+                upto = next((k for k, b in enumerate(index) if b >= end), len(lines))
+                sub = [i for i in items if max(i.lines) < upto]
+                if sub:
+                    periodic.append((upto, sub, await settle("F1", model, sub, lines[:upto], None)))
         (out / "timelines" / f"{mid}.md").write_text(render(items, l1, f0), "utf-8")
         note(f"lean {tag} {mid} 끝")
-        return {"refs": refs, "L1": l1, "F0": f0}
+        return {"refs": refs, "L1": l1, "F0": f0, "periodic": periodic}
 
     got = dict(zip(ids, await asyncio.gather(*(one(m) for m in ids)), strict=True))
     (out / "preds.pkl").write_bytes(pickle.dumps(got))
@@ -99,6 +115,23 @@ def _report(tag: str, policy: Promotion, cases: dict[str, Any], got: dict[str, A
                 f"| {mid} | {cond} | {m['hit']}/{m['n']} | {m['attached']}/{m['gold_attached']} | "
                 f"{m['agendas']}/{n_gold} | {m['singles']} | {m['split']} | {m['merge']} |"
             )
+    for mid, g in got.items():
+        if not g.get("periodic"):
+            continue
+        _, items = cases[mid]
+        gold, agreed = score.agreed_members(g["refs"], items)
+        n_gold = len(g["refs"][0].agendas) if g["refs"] and g["refs"][0] else 0
+        hit = n = tok = 0
+        for upto, sub, st in g["periodic"]:
+            full = {i.id: st.members.get(i.id) for i in sub}
+            m = score.membership_scores(full, gold, {p for p in agreed if p in full}, n_gold)
+            hit, n, tok = hit + m["hit"], n + m["n"], tok + st.tokens_in
+            rows.append(
+                f"| {mid} | 주기@{upto}줄 | {m['hit']}/{m['n']} | {m['attached']}/{m['gold_attached']} | {len(st.agendas)}/{n_gold} | - | {m['split']} | {m['merge']} |"
+            )
+        rows.append(
+            f"| {mid} | 주기 합 | {hit}/{n} | 호출 {len(g['periodic'])} · 입력 {tok} | | | | |"
+        )
     total: dict[str, dict[str, float]] = {}
     for cond, ms in per.items():
         total[cond] = {
