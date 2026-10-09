@@ -13,7 +13,7 @@ import sys
 import time
 from pathlib import Path
 
-PROMPTS = Path(__file__).parent / "prompts"
+PROMPTS = Path(__file__).parent / "prompts" / "v2"
 OUT = Path.home() / "heymoa-experiments/live-agenda/reviews"
 _CRITERIA = Path(__file__).parent / "criteria.py"
 _TIMEOUT = 1200
@@ -25,12 +25,6 @@ _FORBIDDEN = {
 }
 _TARGET_WORDS = ("리모컨", "칩", "티타늄", "라텍스", "iPod", "회의 모아", "다른 회의")
 """실험 회의에 나온 고유한 말입니다. 지시문에 나오면 표적 문장일 가능성이 큽니다."""
-_SHARED = (
-    "안건은 회의에서 이어서 다루는 핵심 주제이고, 한 회의에 몇 개뿐입니다.",
-    "요약의 수나 진행 순서가 아니라 무엇을 논의하는지로 구분합니다.",
-)
-"""기록자·관계 흐름·기준·배치가 같은 뜻으로 재야 하는 정의 문장입니다. 하나라도 빠지면 다른 것을 잽니다."""
-
 _RUBRIC = """\
 지시문 원칙(사용자 결정)
 - 최소 원리 지침만. 특정 예시나 실험 데이터 사례를 겨냥한 문장, 예시 절 금지. 고칠 때 덧대지 않고 문장을 다시 씀
@@ -59,7 +53,8 @@ def check() -> None:
             for w in _TARGET_WORDS
             if re.search(rf"(?<![가-힣]){re.escape(w)}", text)
         ]
-        problems += [f"{path.name} 공통 정의 빠짐: {s}" for s in _SHARED if s not in text]
+        if path.name != "definitions.md" and "{definitions}" not in text:
+            problems.append(f"{path.name} 공통 정의 자리({{definitions}}) 빠짐")
     print("\n".join(problems) or "원칙 검사 통과")
     sys.exit(1 if problems else 0)
 
