@@ -297,6 +297,10 @@ def _apply(
     rank = {it.id: n for n, it in enumerate(order)}
     for entry in out.get("items", []):
         src = by_label.get(entry.get("p"))
+        if src is not None and src.id not in new_ids and src.id in state.waiting:
+            if "agenda" in entry:  # 기다리던 요약의 재판단은 안건만 받습니다
+                _agenda(state, src, entry["agenda"], by_label, rnd, policy, run)
+            continue
         if src is None or src.id not in new_ids:
             _fail(run, "item")
             continue
@@ -336,13 +340,22 @@ def _agenda(
             state.waiting.setdefault(src.id, (rnd, None))
         return
     title = (a["title"] or "").strip() or None
-    state.waiting[src.id] = (rnd, title if a["action"] == "GROUP" else None)
+    first = state.waiting.get(src.id, (rnd, None))[
+        0
+    ]  # 다시 판단한 대기 요약은 처음 들어온 바퀴를 지킵니다
+    state.waiting[src.id] = (first, title if a["action"] == "GROUP" else None)
     if a["action"] != "GROUP" or title is None:
         return
     for label in a["with"]:
         other = by_label.get(label)
         if other and other.id in state.waiting:
             state.waiting[other.id] = (state.waiting[other.id][0], title)
+    same = next((k for k, t in state.agendas.items() if t == title), None)
+    if same is not None:  # 이미 있는 안건과 같은 주제로 묶었으면 그 안건에 붙입니다
+        for p in [p for p, (_, t) in state.waiting.items() if t == title]:
+            state.waiting.pop(p)
+            state.members[p] = same
+        return
     group = [p for p, (_, t) in state.waiting.items() if t == title]
     if (
         len(group) >= policy.promote_min
