@@ -123,7 +123,7 @@ async def run_link(
             prefix += "\n새 요약:\n" + "\n".join(_entry(number[q.id], q, lines) for q in pending)
         tail = _tail(state, [number[p.id] for p in pending], number, {q.id: q for q in order})
         round_seconds, failed = 0.0, 0
-        for system, schema in _calls(mode, len(order), state):
+        for system, schema in _calls(mode):
             human = f"{prefix}\n\n{tail}"
             run.calls += 1
             run.tokens_in += len(_ENC.encode(system + human))
@@ -139,7 +139,7 @@ async def run_link(
                 continue
             run.tokens_out += len(_ENC.encode(str(out)))
             _apply(state, out, pending, order, rnd, policy, run)
-        dead = failed == len(_calls(mode, len(order), state))
+        dead = failed == len(_calls(mode))
         run.dead_rounds += dead
         run.rounds.append((rnd, [p.id for p in pending], dead))
         prev_prefix = system + prefix  # 고정부가 L2 에선 둘이지만 회의 로그는 같음
@@ -203,27 +203,28 @@ def _tail(state: State, new: Sequence[int], number: dict[str, int], by_id: dict[
     return "\n".join(out)
 
 
-def _calls(mode: str, total: int, state: State) -> list[tuple[str, dict[str, Any]]]:
-    labels = [f"P{n}" for n in range(1, total + 1)]
+def _calls(mode: str) -> list[tuple[str, dict[str, Any]]]:
+    """스키마는 회의·바퀴와 무관하게 같습니다. 요약 번호는 문자열로 받고 코드가 도착한 것만 받아들입니다 — 번호 목록을
+    스키마에 넣으면 회의 전체 요약 수가 미리 드러나고 캐시 앞부분도 회의마다 달라집니다."""
     if mode in ("L1", "L1-full"):
-        return [(prompt("link"), _schema(labels, relations=True, agenda=True))]
+        return [(prompt("link"), _schema(relations=True, agenda=True))]
     return [
-        (prompt("link_relations"), _schema(labels, relations=True, agenda=False)),
-        (prompt("link_agenda"), _schema(labels, relations=False, agenda=True)),
+        (prompt("link_relations"), _schema(relations=True, agenda=False)),
+        (prompt("link_agenda"), _schema(relations=False, agenda=True)),
     ]
 
 
-def _schema(labels: Sequence[str], *, relations: bool, agenda: bool) -> dict[str, Any]:
-    item: dict[str, Any] = {"p": {"type": "string", "enum": list(labels)}}
+def _schema(*, relations: bool, agenda: bool) -> dict[str, Any]:
+    item: dict[str, Any] = {"p": {"type": "string"}}
     if relations:
         item["relations"] = {
             "type": "array",
             "items": {
                 "type": "object",
                 "properties": {
-                    "source": {"type": "string", "enum": list(labels)},
+                    "source": {"type": "string"},
                     "type": {"type": "string", "enum": list(RELATIONS)},
-                    "target": {"type": "string", "enum": list(labels)},
+                    "target": {"type": "string"},
                     "reason": {"type": "string"},
                 },
                 "required": ["source", "type", "target", "reason"],
@@ -236,7 +237,7 @@ def _schema(labels: Sequence[str], *, relations: bool, agenda: bool) -> dict[str
             "properties": {
                 "action": {"type": "string", "enum": ["ATTACH", "GROUP", "WAIT"]},
                 "agenda": {"type": ["integer", "null"]},
-                "with": {"type": "array", "items": {"type": "string", "enum": list(labels)}},
+                "with": {"type": "array", "items": {"type": "string"}},
                 "title": {"type": ["string", "null"]},
                 "reason": {"type": "string"},
             },
