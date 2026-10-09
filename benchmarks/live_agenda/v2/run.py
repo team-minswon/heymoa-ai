@@ -35,11 +35,24 @@ def main() -> None:
     parser.add_argument("--meetings", default=",".join(MEETINGS))
     parser.add_argument("--roles", default="s,t")
     parser.add_argument("--concurrency", type=int, default=4)
+    parser.add_argument(
+        "--gold-only", action="store_true", help="정답만 만들어 캐시에 두고 끝냅니다"
+    )
     args = parser.parse_args()
-    asyncio.run(_run(args.tag, args.meetings.split(","), args.roles.split(","), args.concurrency))
+    asyncio.run(
+        _run(
+            args.tag,
+            args.meetings.split(","),
+            args.roles.split(","),
+            args.concurrency,
+            args.gold_only,
+        )
+    )
 
 
-async def _run(tag: str, ids: Sequence[str], roles: Sequence[str], concurrency: int) -> None:
+async def _run(
+    tag: str, ids: Sequence[str], roles: Sequence[str], concurrency: int, gold_only: bool = False
+) -> None:
     out = HOME / "runs" / f"{time.strftime('%Y%m%d-%H%M%S')}-{tag}"
     out.mkdir(parents=True)
     cases = build_cases(ids)
@@ -59,6 +72,9 @@ async def _run(tag: str, ids: Sequence[str], roles: Sequence[str], concurrency: 
         return {"full": full, "prefix": prefixes}
 
     gold = dict(zip(cases, await asyncio.gather(*(gold_of(m) for m in cases)), strict=True))
+    if gold_only:
+        print(out)
+        return
 
     async def predict(mid: str, role: str) -> dict[str, Any]:
         lines, _, items = cases[mid]
