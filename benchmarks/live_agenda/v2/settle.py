@@ -1,0 +1,117 @@
+"""회의 뒤 확정입니다. F0 는 전사 + 요약, F1 은 연결 노드 로그 + 접은 상태, F2 는 F1 + 전사입니다."""
+
+from collections.abc import Sequence
+from dataclasses import dataclass
+from typing import Any
+
+import tiktoken
+
+from benchmarks.live_agenda.assign import Item
+from benchmarks.live_agenda.v2.link import State
+from benchmarks.live_agenda.v2.models import Codex
+from benchmarks.live_agenda.v2.prompts import prompt
+
+__all__ = ["Settled", "settle"]
+
+_ENC = tiktoken.get_encoding("o200k_base")
+
+
+@dataclass(frozen=True, slots=True)
+class Settled:
+    members: dict[str, int | None]
+    agendas: dict[int, str]
+    status: dict[int, str]
+    failed: bool
+    tokens_in: int
+
+
+def _schema(labels: Sequence[str]) -> dict[str, Any]:
+    return {
+        "type": "object",
+        "properties": {
+            "agendas": {
+                "type": "array",
+                "items": {
+                    "type": "object",
+                    "properties": {
+                        "id": {"type": "integer"},
+                        "title": {"type": "string"},
+                        "status": {"type": "string", "enum": ["DONE", "OPEN"]},
+                    },
+                    "required": ["id", "title", "status"],
+                    "additionalProperties": False,
+                },
+            },
+            "members": {
+                "type": "array",
+                "items": {
+                    "type": "object",
+                    "properties": {
+                        "p": {"type": "string", "enum": list(labels)},
+                        "agenda": {"type": ["integer", "null"]},
+                    },
+                    "required": ["p", "agenda"],
+                    "additionalProperties": False,
+                },
+            },
+        },
+        "required": ["agendas", "members"],
+        "additionalProperties": False,
+    }
+
+
+async def settle(
+    mode: str,
+    model: Codex,
+    items: Sequence[Item],
+    lines: Sequence[tuple[str, str]],
+    live: State | None,
+) -> Settled:
+    order = sorted(items, key=lambda i: max(i.lines))
+    labels = [f"P{n}" for n in range(1, len(order) + 1)]
+    human = _render(mode, order, lines, live)
+    tokens = len(_ENC.encode(prompt("settle") + human))
+    out = await model.ask(prompt("settle"), human, _schema(labels))
+    empty: dict[str, int | None] = {it.id: None for it in order}
+    if out is None:
+        return Settled(empty, {}, {}, True, tokens)
+    agendas = {a["id"]: a["title"] for a in out["agendas"]}
+    status = {a["id"]: a["status"] for a in out["agendas"]}
+    by_label = dict(zip(labels, order, strict=True))
+    members = dict(empty)
+    for m in out["members"]:
+        if m["p"] in by_label and m["agenda"] in agendas:
+            members[by_label[m["p"]].id] = m["agenda"]
+    return Settled(members, agendas, status, False, tokens)
+
+
+def _render(
+    mode: str, order: Sequence[Item], lines: Sequence[tuple[str, str]], live: State | None
+) -> str:
+    parts = []
+    if mode in ("F0", "F2"):
+        parts.append(
+            f"전사 {len(lines)}줄:\n"
+            + "\n".join(f"{i} [{s}] {t}" for i, (s, t) in enumerate(lines, start=1))
+        )
+    summaries = []
+    for n, it in enumerate(order, start=1):
+        speaker, text = lines[max(it.lines)]
+        where = ", ".join(str(x + 1) for x in sorted(it.lines))
+        summaries.append(
+            f"P{n} ({it.kind}) {it.content} — 근거 줄 {where} [{speaker}] {text[:100]}"
+        )
+    parts.append(f"요약 {len(order)}개:\n" + "\n".join(summaries))
+    if mode in ("F1", "F2") and live is not None:
+        number = {it.id: n for n, it in enumerate(order, start=1)}
+        rows = [
+            f"{aid}. {t}{' (완료)' if aid in live.done else ''}" for aid, t in live.agendas.items()
+        ]
+        attach = [f"P{number[p]} → {a}" for p, a in live.members.items() if p in number]
+        parts.append(
+            "회의 중에 정한 안건:\n"
+            + ("\n".join(rows) or "(없음)")
+            + "\n회의 중 소속:\n"
+            + ("\n".join(attach) or "(없음)")
+        )
+    return "\n\n".join(parts)

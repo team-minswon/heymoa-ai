@@ -1,0 +1,163 @@
+"""설계 v2 1단계 한 회차입니다. 정답 → 조건별 예측(student·teacher) → 판정 → 채점·보고 순서로 돕니다.
+
+    uv run python -m benchmarks.live_agenda.v2.run --tag v2-r1 [--meetings ES2008c] [--roles s,t]
+
+결과는 `~/heymoa-experiments/live-agenda/runs/<시각>-<태그>/` 의 records.json · report.md 입니다. 정답과 판정은 캐시라
+같은 지시문·같은 입력이면 회차 사이에 고정됩니다.
+"""
+
+import argparse
+import asyncio
+import json
+import time
+from collections.abc import Sequence
+from typing import Any
+
+from benchmarks.live_agenda.assign import Item, Promotion, assign
+from benchmarks.live_agenda.run import HOME, MEETINGS, build_cases
+from benchmarks.live_agenda.timed import Timed, note
+from benchmarks.live_agenda.v2 import report, score
+from benchmarks.live_agenda.v2.drift import run_drift
+from benchmarks.live_agenda.v2.gold import full_refs, prefix_refs
+from benchmarks.live_agenda.v2.judge import judge
+from benchmarks.live_agenda.v2.link import run_link
+from benchmarks.live_agenda.v2.models import ROLES, Codex
+from benchmarks.live_agenda.v2.settle import settle
+from benchmarks.meeting_links.codex import CodexRegistry
+
+EDGE_SAMPLE = 15
+REPLAY = (1 / 3, 2 / 3)
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--tag", required=True)
+    parser.add_argument("--meetings", default=",".join(MEETINGS))
+    parser.add_argument("--roles", default="s,t")
+    parser.add_argument("--concurrency", type=int, default=4)
+    args = parser.parse_args()
+    asyncio.run(_run(args.tag, args.meetings.split(","), args.roles.split(","), args.concurrency))
+
+
+async def _run(tag: str, ids: Sequence[str], roles: Sequence[str], concurrency: int) -> None:
+    out = HOME / "runs" / f"{time.strftime('%Y%m%d-%H%M%S')}-{tag}"
+    out.mkdir(parents=True)
+    cases = build_cases(ids)
+    sonnet_gate, codex_gate = asyncio.Semaphore(3), asyncio.Semaphore(concurrency)
+    sol = Codex("sol")
+    models = {r: Codex(r) for r in roles}
+    policy = Promotion()
+
+    async def gold_of(mid: str) -> dict[str, Any]:
+        lines, _, items = cases[mid]
+        full = await full_refs(lines, items, sonnet_gate, sol)
+        prefixes = {}
+        for frac in REPLAY:
+            upto = int(len(lines) * frac)
+            prefixes[frac] = (upto, await prefix_refs(lines, items, upto, sonnet_gate, sol))
+        note(f"정답 {mid} 끝")
+        return {"full": full, "prefix": prefixes}
+
+    gold = dict(zip(cases, await asyncio.gather(*(gold_of(m) for m in cases)), strict=True))
+
+    async def predict(mid: str, role: str) -> dict[str, Any]:
+        lines, _, items = cases[mid]
+        model = models[role]
+        async with codex_gate:
+            l1 = await run_link("L1", model, items, lines, policy)
+            l2 = await run_link("L2", model, items, lines, policy)
+            c2 = await assign(
+                Timed(CodexRegistry(*ROLES[role]).chat_model(None)), items, lines, (), policy
+            )
+            drift = await run_drift(model, lines, l1)
+            f0 = await settle("F0", model, items, lines, None)
+            f1 = await settle("F1", model, items, lines, l1.final)
+            f2 = await settle("F2", model, items, lines, l1.final)
+        note(f"예측 {mid} {role} 끝")
+        return {"L1": l1, "L2": l2, "C2": c2, "drift": drift, "F0": f0, "F1": f1, "F2": f2}
+
+    keys = [(m, r) for m in cases for r in roles]
+    preds = dict(zip(keys, await asyncio.gather(*(predict(m, r) for m, r in keys)), strict=True))
+    judged = await _judge_all(cases, preds, keys, sonnet_gate, sol)
+    rows = report.score_all(cases, gold, preds, judged, keys)
+    (out / "records.json").write_text(json.dumps(rows, ensure_ascii=False, default=str), "utf-8")
+    (out / "report.md").write_text(report.render(tag, rows), "utf-8")
+    print(out)
+
+
+async def _judge_all(
+    cases: dict[str, Any],
+    preds: dict[tuple[str, str], Any],
+    keys: Sequence[tuple[str, str]],
+    gate: asyncio.Semaphore,
+    sol: Codex,
+) -> dict[str, Any]:
+    import random
+
+    edge_items, pair_items, title_items, alert_items = [], [], [], []
+    for mid, (lines, _spans, items) in cases.items():
+        by_id = {i.id: i for i in items}
+        for a, b in score.candidate_pairs(items, mid):
+            pair_items.append(
+                {"id": f"{mid}|{a}|{b}", "text": _pair_text(by_id[a], by_id[b], lines)}
+            )
+    for mid, role in keys:
+        lines, spans, items = cases[mid]
+        by_id = {i.id: i for i in items}
+        p = preds[(mid, role)]
+        for cond in ("L1", "L2"):
+            edges = p[cond].final.edges
+            rng = random.Random(f"{mid}{role}{cond}")  # noqa: S311 - 재현되는 표본
+            for s, t, d in rng.sample(edges, min(EDGE_SAMPLE, len(edges))):
+                edge_items.append(
+                    {"id": f"{mid}|{s}|{t}|{d}", "text": _edge_text(by_id[s], t, by_id[d], lines)}
+                )
+        for cond in ("F0", "F1", "F2"):
+            st = p[cond]
+            for aid, title in st.agendas.items():
+                members = [by_id[x] for x, a in st.members.items() if a == aid][:5]
+                title_items.append({"id": f"{mid}|{title}", "text": _title_text(title, members)})
+        for a in sorted(set(p["drift"].alerts_d0) | set(p["drift"].alerts_d1)):
+            ask, _, _ = score.alert_items([a], spans)
+            if ask:
+                alert_items.append({"id": f"{mid}|{a}", "text": _alert_text(a, lines)})
+    uniq = lambda xs: list({x["id"]: x for x in xs}.values())  # noqa: E731
+    results = await asyncio.gather(
+        judge("edge", uniq(edge_items), gate, sol),
+        judge("pair", uniq(pair_items), gate, sol),
+        judge("title", uniq(title_items), gate, sol),
+        judge("alert", uniq(alert_items), gate, sol),
+    )
+    note("판정 끝")
+    return dict(zip(("edge", "pair", "title", "alert"), results, strict=True))
+
+
+def _ev(it: Item, lines: Sequence[tuple[str, str]]) -> str:
+    s, t = lines[max(it.lines)]
+    return f"({it.kind}) {it.content}\n    근거 [{s}] {t[:160]}"
+
+
+def _edge_text(src: Item, kind: str, dst: Item, lines: Sequence[tuple[str, str]]) -> str:
+    return f"관계 {kind}: 출발 → 도착\n  출발 {_ev(src, lines)}\n  도착 {_ev(dst, lines)}"
+
+
+def _pair_text(src: Item, dst: Item, lines: Sequence[tuple[str, str]]) -> str:
+    return f"나중 요약 → 앞 요약 사이에 관계가 성립하는가\n  나중 {_ev(src, lines)}\n  앞 {_ev(dst, lines)}"
+
+
+def _title_text(title: str, members: Sequence[Item]) -> str:
+    return f"안건 제목: {title}\n  소속 요약:\n" + "\n".join(
+        f"  - ({m.kind}) {m.content}" for m in members
+    )
+
+
+def _alert_text(at: int, lines: Sequence[tuple[str, str]]) -> str:
+    window = lines[max(0, at - 3) : at + 10]
+    return "알림이 울린 줄은 ▶ 표시입니다\n" + "\n".join(
+        f"{'▶' if max(0, at - 3) + k == at else ' '} [{s}] {t[:160]}"
+        for k, (s, t) in enumerate(window)
+    )
+
+
+if __name__ == "__main__":
+    main()

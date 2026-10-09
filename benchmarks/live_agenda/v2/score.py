@@ -1,0 +1,209 @@
+"""설계 v2 6·7절의 자입니다. 정답 합의, 소속·분할·병합, 시점별 띠, 관계, 이탈 알림을 셉니다. 모델은 부르지 않습니다."""
+
+import random
+from collections import Counter
+from collections.abc import Mapping, Sequence
+from typing import Any
+
+from benchmarks.live_agenda.assign import Item
+from benchmarks.live_agenda.v2.gold import NONE, Ref
+from benchmarks.live_agenda.v2.prompts import RELATIONS
+
+__all__ = [
+    "agreed_members",
+    "alert_items",
+    "band",
+    "band_scores",
+    "candidate_pairs",
+    "membership_scores",
+    "prefix_gold",
+]
+
+GAP = 30
+"""근거 사이가 이만큼 벌어지면 띠를 끊습니다(설계 6절 띠 표시 규칙)."""
+NEAR = 10
+NEAR_SAMPLE = 30
+FAR_SAMPLE = 20
+TOLERANCE = 5
+
+
+def align(a: Mapping[str, int | None], b: Mapping[str, int | None]) -> dict[int, int]:
+    """b 의 안건을 a 의 안건에 일대일로 대응합니다. 겹치는 요약이 많은 쌍부터, 남은 것은 대응 없음."""
+    overlap = Counter((b[p], a[p]) for p in a if p in b and a[p] is not None and b[p] is not None)
+    out: dict[int, int] = {}
+    used: set[int] = set()
+    for (x, y), _ in overlap.most_common():
+        if x not in out and y not in used:
+            out[x] = y
+            used.add(y)
+    return out
+
+
+def agreed_members(
+    refs: Sequence[Ref | None], items: Sequence[Item]
+) -> tuple[dict[str, int | None], set[str]]:
+    """(정답 소속, 합의한 요약 id). 정답의 안건 번호는 Sonnet 첫 표 기준입니다.
+
+    Sonnet 세 표는 첫 표에 일대일 대응한 뒤 두 표 이상 같으면 다수결, sol 표도 대응해 같으면 합의입니다. 대응이 안
+    되는 안건(분할·병합이 갈림)의 요약은 불합의입니다. 주입한 다른 회의 조각의 요약은 정의상 안건 밖이고 합의로 봅니다.
+    """
+    sonnets = [r for r in refs[:3] if r is not None]
+    sol = refs[3] if len(refs) > 3 else None
+    if not sonnets or sol is None:
+        return {}, set()
+    base = sonnets[0].members
+
+    def mapped(r: Ref) -> dict[str, int | None]:
+        m = align(base, r.members)
+        return {p: (None if a is None else m.get(a, -1)) for p, a in r.members.items()}
+
+    votes = [base, *(mapped(r) for r in sonnets[1:])]
+    sol_m = mapped(sol)
+    gold: dict[str, int | None] = {}
+    agreed: set[str] = set()
+    for it in items:
+        if it.id.startswith("inj:"):
+            gold[it.id] = None
+            agreed.add(it.id)
+            continue
+        top, n = Counter(v.get(it.id) for v in votes).most_common(1)[0]
+        if n >= 2 and top != -1:
+            gold[it.id] = top
+            if sol_m.get(it.id) == top:
+                agreed.add(it.id)
+    return gold, agreed
+
+
+def membership_scores(
+    pred: Mapping[str, int | None],
+    gold: Mapping[str, int | None],
+    agreed: set[str],
+    gold_agendas: int,
+) -> dict[str, Any]:
+    keys = [p for p in agreed if p in pred]
+    m = align({p: gold[p] for p in keys}, {p: pred[p] for p in keys})
+    hit = sum(1 for p in keys if (None if pred[p] is None else m.get(pred[p], -1)) == gold[p])
+    by_gold: dict[int, Counter[int]] = {}
+    by_pred: dict[int, Counter[int]] = {}
+    for p in keys:
+        if gold[p] is not None and pred[p] is not None:
+            by_gold.setdefault(gold[p], Counter())[pred[p]] += 1
+            by_pred.setdefault(pred[p], Counter())[gold[p]] += 1
+    split = sum(1 for c in by_gold.values() if sum(1 for v in c.values() if v >= 2) >= 2)
+    merge = sum(1 for c in by_pred.values() if sum(1 for v in c.values() if v >= 2) >= 2)
+    used = {a for a in pred.values() if a is not None}
+    attached = sum(1 for p in keys if pred[p] is not None)
+    gold_attached = sum(1 for p in keys if gold[p] is not None)
+    out_both = sum(1 for p in keys if pred[p] is None and gold[p] is None)
+    return {
+        "hit": hit,
+        "n": len(keys),
+        "agenda_ratio": len(used) / gold_agendas if gold_agendas else None,
+        "split": split,
+        "merge": merge,
+        "attached": attached,
+        "gold_attached": gold_attached,
+        "outside_hit": out_both,
+        "outside_pred": len(keys) - attached,
+        "outside_gold": len(keys) - gold_attached,
+    }
+
+
+def band(members: Mapping[str, int], items: Mapping[str, Item], upto: int) -> list[int]:
+    """줄마다 표시되는 안건(없으면 NONE)입니다. 근거 줄이 `upto` 미만인 요약만 씁니다."""
+    labels = [NONE] * upto
+    spots: dict[int, list[int]] = {}
+    for p, a in members.items():
+        if p in items:
+            spots.setdefault(a, []).extend(x for x in items[p].lines if x < upto)
+    for a, xs in spots.items():
+        xs = sorted(set(xs))
+        for x, y in zip(xs, xs[1:], strict=False):
+            if y - x <= GAP:
+                for i in range(x, y + 1):
+                    labels[i] = a
+        for x in xs:
+            labels[x] = a
+    return labels
+
+
+def prefix_gold(pair: Sequence[Ref | None], upto: int) -> list[int | None]:
+    """그 시점까지의 전사로 만든 두 계열 기준이 같은 줄만 정답(안건 번호는 Sonnet 기준), 갈리면 None."""
+    s, o = pair
+    if s is None or o is None:
+        return [None] * upto
+    m = _segment_align(s.labels[:upto], o.labels[:upto])
+    out: list[int | None] = []
+    for a, b in zip(s.labels[:upto], o.labels[:upto], strict=True):
+        bb = m.get(b, -9) if b > 0 else b
+        out.append(a if a == bb else None)
+    return out
+
+
+def _segment_align(a: Sequence[int], b: Sequence[int]) -> dict[int, int]:
+    overlap = Counter((y, x) for x, y in zip(a, b, strict=True) if x > 0 and y > 0)
+    out: dict[int, int] = {}
+    used: set[int] = set()
+    for (y, x), _ in overlap.most_common():
+        if y not in out and x not in used:
+            out[y] = x
+            used.add(x)
+    return out
+
+
+def band_scores(pred: Sequence[int], gold: Sequence[int | None]) -> dict[str, int]:
+    """도착한 줄만 비교합니다. 예측 안건 번호는 겹침으로 정답 번호에 일대일 대응합니다."""
+    m = _segment_align([g if g is not None else NONE for g in gold], list(pred))
+    should = shown = hit_r = hit_p = empty = 0
+    for p, g in zip(pred, gold, strict=True):
+        if g is None:
+            continue
+        pm = m.get(p, -9) if p > 0 else p
+        empty += p <= 0
+        if g > 0:
+            should += 1
+            hit_r += pm == g
+        if p > 0:
+            shown += 1
+            hit_p += pm == g
+    return {
+        "should": should,
+        "recall_hit": hit_r,
+        "shown": shown,
+        "precision_hit": hit_p,
+        "empty": empty,
+    }
+
+
+def candidate_pairs(items: Sequence[Item], seed: str) -> list[tuple[str, str]]:
+    """예측과 독립인 관계 후보 (나중 요약, 앞 요약). 가까운 쌍 일부와 먼 쌍 일부를 고정 씨앗으로 뽑습니다."""
+    order = sorted((i for i in items if not i.id.startswith("inj:")), key=lambda i: max(i.lines))
+    near, far = [], []
+    for j, src in enumerate(order):
+        for k, dst in enumerate(order[:j]):
+            if any(
+                src.kind in r["sources"] and dst.kind in r["targets"] for r in RELATIONS.values()
+            ):
+                (near if j - k <= NEAR else far).append((src.id, dst.id))
+    rng = random.Random(seed)  # noqa: S311 - 재현되는 표본
+    return rng.sample(near, min(NEAR_SAMPLE, len(near))) + rng.sample(
+        far, min(FAR_SAMPLE, len(far))
+    )
+
+
+def alert_items(
+    alerts: Sequence[int], spans: Sequence[Sequence[int]]
+) -> tuple[list[int], int, int]:
+    """(판정자에게 물을 원본 위 알림, 주입 구간 안 알림 수, 중복 알림 수)."""
+    ask, inside, dup = [], 0, 0
+    hit_spans: set[int] = set()
+    for a in alerts:
+        k = next((n for n, (s, e) in enumerate(spans) if s - TOLERANCE <= a < e), None)
+        if k is None:
+            ask.append(a)
+        elif k in hit_spans:
+            dup += 1
+        else:
+            hit_spans.add(k)
+            inside += 1
+    return ask, inside, dup
