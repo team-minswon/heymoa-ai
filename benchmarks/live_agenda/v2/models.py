@@ -20,7 +20,12 @@ TRACES: list[dict[str, Any]] = []
 같은 모양이라 결론 보드에서 전 과정의 속도·크기를 한 표로 맞댑니다."""
 step: contextvars.ContextVar[dict[str, str] | None] = contextvars.ContextVar("step", default=None)
 
-ROLES = {"s": ("gpt-6-luna", "low"), "t": ("gpt-6-sol", "medium"), "sol": ("gpt-6-sol", "medium")}
+ROLES = {
+    "s": ("gpt-6-luna", "low"),
+    "sm": ("gpt-6-luna", "medium"),
+    "t": ("gpt-6-sol", "medium"),
+    "sol": ("gpt-6-sol", "medium"),
+}
 
 
 class Codex:
