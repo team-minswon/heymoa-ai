@@ -99,11 +99,7 @@ def test_멤버가_아닌_조회_주체는_서버가_거절하고_턴은_죽지_
 
 @pytest.fixture
 def graph_tool(fake_model: FakeModel) -> Iterator[None]:
-    """가짜 모델이 승인 지식 탐색을 맡기고, 탐색 agent 가 K1·K2 에서 한 걸음(`project_knowledge_hop`)을 부르게 합니다. 끝나면 컨테이너 환경변수 값으로 돌립니다.
-
-    **K1 하나로 시작하지 않습니다.** 회의 끝 도착분을 실시간 흐름이 먼저 분석하면 같은 문장의 결정이 하나
-    더 확정되고(구체화 관계로 이어짐), 할 일이 어느 결정을 실행하는지는 그 순서가 정합니다. 앞의 두 번호에서
-    시작하면 결정이 하나든 둘이든 실행 관계가 한 걸음 안에 듭니다.
+    """가짜 모델이 승인 지식 탐색을 맡기고, 탐색 agent 가 K1 에서 한 걸음(`project_knowledge_hop`)을 부르게 합니다. 끝나면 컨테이너 환경변수 값으로 돌립니다.
 
     `TOOLCALL` 도 같이 켭니다 — 앞선 모듈이 다른 환경으로 짝을 다시 띄우면 컨테이너는 도구 호출이
     꺼진 채 남고(`TOOLCALL=0`), 그러면 이 검사가 도구를 한 번도 안 부르고 빨갛게 됩니다.
@@ -117,7 +113,7 @@ def graph_tool(fake_model: FakeModel) -> Iterator[None]:
                     {"name": "knowledge_explore", "args": {"question": "K1 의 실행", "goal": ""}},
                     {
                         "name": "project_knowledge_hop",
-                        "args": {"items": ["K1", "K2"], "looking_for": "K1 의 실행"},
+                        "args": {"items": ["K1"], "looking_for": "K1 의 실행"},
                     },
                     {"name": "report_findings", "args": None},
                 ]
@@ -137,9 +133,9 @@ def test_관계_확장_조회가_서버의_승인_관계와_끝점을_돌려줍�
     turn_frames: Frames,
     fake_model: FakeModel,
 ) -> None:
-    """결정의 실행인 할 일은 관계 확장 조회로 도구 결과에 들어옵니다.
+    """K1 의 실행인 할 일은 관계 확장 조회로 도구 결과에 들어옵니다.
 
-    관계는 할 일 → 결정(IMPLEMENTS)이라 결정으로 들어오는 관계입니다. 한 단계 확장은 들어오고 나가는
+    관계는 할 일 → 결정(IMPLEMENTS)이라 K1 로 들어오는 관계입니다. 한 단계 확장은 들어오고 나가는
     관계를 함께 따라가므로 할 일이 들어옵니다.
 
     도구 본문은 프레임이 아니라 탐색 agent 의 다음 모델 입력(`function_call_output`)에 실리므로 가짜
