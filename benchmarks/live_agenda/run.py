@@ -1,0 +1,222 @@
+"""실시간 안건·이탈 실험 한 회차입니다. 회의마다 이탈을 주입하고, student·teacher 기록자와 Sonnet 기준을 맞댑니다.
+
+    uv run python -m benchmarks.live_agenda.run --tag base-r1
+
+결과는 `~/heymoa-experiments/live-agenda/runs/<시각>-<태그>/` 의 records.jsonl·report.md 입니다.
+"""
+
+import argparse
+import asyncio
+import hashlib
+import json
+import random
+import time
+from collections.abc import Sequence
+from pathlib import Path
+from typing import Any
+
+from benchmarks.live_agenda import metrics
+from benchmarks.live_agenda.reference import reference_labels
+from benchmarks.live_agenda.tracker import PROMPT, track
+from benchmarks.meeting_links.codex import CodexRegistry
+
+HOME = Path.home() / "heymoa-experiments/live-agenda"
+_SOURCE = Path.home() / "heymoa-experiments/cross-meeting-links"
+MEETINGS = ("ES2002b", "IS1003b", "TS3003b", "ES2008c", "0RHE92RCSGVFN", "0RJZ9G0CBC0XG")
+"""작은 표본입니다. AMI 시나리오 넷(조정용 묶음)과 운영 회의 둘. 확인용 묶음은 쓰지 않습니다."""
+_DONORS = ("icsi:Bed-0", "icsi:Bed-1")
+"""이탈로 끼울 줄을 가져오는 회의입니다. 같은 회의체가 아닌 연구 모임 대화라 어느 안건과도 무관합니다."""
+ROLES = {"s": ("gpt-6-luna", "low"), "t": ("gpt-6-sol", "medium")}
+_SPANS = ((0.35, 10), (0.7, 8))
+"""(회의 안 위치, 줄 수). 위치는 회의 길이에 대한 비율이고 회의마다 조금 흔듭니다."""
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--tag", required=True)
+    parser.add_argument("--meetings", default=",".join(MEETINGS))
+    parser.add_argument("--roles", default="s,t")
+    parser.add_argument("--concurrency", type=int, default=4)
+    args = parser.parse_args()
+    asyncio.run(_run(args.tag, args.meetings.split(","), args.roles.split(","), args.concurrency))
+
+
+async def _run(tag: str, ids: Sequence[str], roles: Sequence[str], concurrency: int) -> None:
+    out = HOME / "runs" / f"{time.strftime('%Y%m%d-%H%M%S')}-{tag}"
+    out.mkdir(parents=True)
+    (out / "tracker.md").write_text(PROMPT, "utf-8")
+    meetings, donors = _load(ids)
+    cases = {mid: _inject(mid, lines, donors) for mid, lines in meetings.items()}
+    gate, judge_gate = asyncio.Semaphore(concurrency), asyncio.Semaphore(2)
+    models = {r: CodexRegistry(*ROLES[r]).chat_model(None) for r in roles}
+
+    async def tracked(mid: str, role: str) -> tuple[str, str, Any]:
+        async with gate:
+            return mid, role, await track(models[role], cases[mid][0])
+
+    refs, tracks = await asyncio.gather(
+        asyncio.gather(*(reference_labels(cases[m][0], judge_gate) for m in cases)),
+        asyncio.gather(*(tracked(m, r) for m in cases for r in roles)),
+    )
+    reference = dict(zip(cases, refs, strict=True))
+    rows = [_measure(mid, role, t, cases[mid], reference[mid]) for mid, role, t in tracks]
+    rows += [_measure_reference(mid, cases[mid], reference[mid]) for mid in cases]
+    with (out / "records.jsonl").open("w", encoding="utf-8") as f:
+        for row in rows:
+            f.write(json.dumps(row, ensure_ascii=False) + "\n")
+    (out / "report.md").write_text(_report(tag, rows), "utf-8")
+    print(out)
+
+
+def _load(
+    ids: Sequence[str],
+) -> tuple[dict[str, list[tuple[str, str]]], list[list[tuple[str, str]]]]:
+    meetings, donors = {}, []
+    for path in sorted(
+        [*(_SOURCE / "series").glob("*.json"), *(_SOURCE / "series-ops").glob("*.json")]
+    ):
+        raw = json.loads(path.read_text("utf-8"))
+        for m in raw["meetings"]:
+            lines = [(str(sp), str(t)) for _, sp, t in m["utterances"]]
+            if m["id"] in ids:
+                meetings[m["id"]] = lines
+            if raw["id"] in _DONORS:
+                donors.append(lines)
+    missing = set(ids) - set(meetings)
+    if missing:
+        raise SystemExit(f"회의를 못 찾았습니다: {sorted(missing)}")
+    return meetings, donors
+
+
+def _inject(
+    mid: str, lines: list[tuple[str, str]], donors: Sequence[list[tuple[str, str]]]
+) -> tuple[list[tuple[str, str]], list[tuple[int, int]]]:
+    """다른 회의의 연속한 줄을 끼웁니다. 화자 이름은 이 회의의 화자로 바꿔 화자로 티가 나지 않게 합니다."""
+    rng = random.Random(int(hashlib.sha256(mid.encode()).hexdigest(), 16))  # noqa: S311 - 회의마다 같은 주입
+    speakers = sorted({s for s, _ in lines})
+    out, spans, taken = list(lines), [], 0
+    for where, size in _SPANS:
+        donor = donors[rng.randrange(len(donors))]
+        start = rng.randrange(0, len(donor) - size)
+        chunk = donor[start : start + size]
+        mapping = {
+            s: speakers[i % len(speakers)] for i, s in enumerate(dict.fromkeys(s for s, _ in chunk))
+        }
+        at = int(len(lines) * where) + rng.randrange(-7, 8) + taken
+        out[at:at] = [(mapping[s], t) for s, t in chunk]
+        spans.append((at, at + size))
+        taken += size
+    return out, spans
+
+
+def _original(labels: Sequence[int], spans: Sequence[tuple[int, int]]) -> list[int]:
+    inside = {i for a, b in spans for i in range(a, b)}
+    return [x for i, x in enumerate(labels) if i not in inside]
+
+
+def _measure(mid: str, role: str, t: Any, case: Any, ref: Any) -> dict[str, Any]:
+    lines, spans = case
+    labels = list(t.labels)
+    row = _common(mid, role, labels, spans)
+    row.update(calls=t.calls, failures=t.failures, agendas=t.agendas, closed=sorted(t.closed))
+    if ref is not None:
+        mine, theirs = _original(labels, spans), _original(ref[0], spans)
+        pred, gold = metrics.boundaries(mine), metrics.boundaries(theirs)
+        drift_both = sum(1 for a, b in zip(mine, theirs, strict=True) if a == b == metrics.DRIFT)
+        row.update(
+            wf1=metrics.window_f1(pred, gold),
+            wf1_random=metrics.random_wf1(gold, len(theirs), mid),
+            bor=len(pred) / len(gold) if gold else None,
+            ref_drift_rate=metrics.drift_rate(theirs),
+            drift_abs_err=abs(metrics.drift_rate(mine) - metrics.drift_rate(theirs)),
+            drift_lines=(drift_both, mine.count(metrics.DRIFT), theirs.count(metrics.DRIFT)),
+        )
+    return row
+
+
+def _measure_reference(mid: str, case: Any, ref: Any) -> dict[str, Any]:
+    if ref is None:
+        return {"meeting": mid, "role": "ref", "failed": True}
+    row = _common(mid, "ref", list(ref[0]), case[1])
+    row.update(agendas=ref[1])
+    return row
+
+
+def _common(
+    mid: str, role: str, labels: list[int], spans: Sequence[tuple[int, int]]
+) -> dict[str, Any]:
+    original = _original(labels, spans)
+    caught, total, returned, returnable = metrics.injection(labels, spans)
+    return {
+        "meeting": mid,
+        "role": role,
+        "lines": len(original),
+        "labels": labels,
+        "spans": list(spans),
+        "inj_caught": caught,
+        "inj_total": total,
+        "inj_returned": returned,
+        "inj_returnable": returnable,
+        "drift_rate": metrics.drift_rate(original),
+        "max_rolling_drift": metrics.max_rolling_drift(original),
+        "boundaries": len(metrics.boundaries(original)),
+    }
+
+
+def _report(tag: str, rows: Sequence[dict[str, Any]]) -> str:
+    lines = [
+        f"# {tag}",
+        "",
+        "| 회의 | 자리 | 줄 | 안건 | 경계 | W-F1 | 무작위 | BOR | 이탈률 | 기준 이탈률 | 최근60 최대 | 주입 잡음 | 복귀 | 실패 |",
+        "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|",
+    ]
+    for r in sorted(rows, key=lambda r: (r["meeting"], r["role"])):
+        if r.get("failed"):
+            lines.append(f"| {r['meeting']} | {r['role']} | 기준 실패 |")
+            continue
+        lines.append(
+            "| {meeting} | {role} | {lines} | {n} | {boundaries} | {wf1} | {rnd} | {bor} | {dr:.1%} | {rdr} | {mr:.0%} "
+            "| {inj_caught}/{inj_total} | {inj_returned}/{inj_returnable} | {fail} |".format(
+                **{
+                    **r,
+                    "n": len(r.get("agendas", {})),
+                    "wf1": _f(r.get("wf1")),
+                    "rnd": _f(r.get("wf1_random")),
+                    "bor": _f(r.get("bor")),
+                    "dr": r["drift_rate"],
+                    "rdr": _pct(r.get("ref_drift_rate")),
+                    "mr": r["max_rolling_drift"],
+                    "fail": r.get("failures", "-"),
+                }
+            )
+        )
+    lines += ["", "## 합계", ""]
+    for role in ("s", "t", "ref"):
+        mine = [r for r in rows if r["role"] == role and not r.get("failed")]
+        if not mine:
+            continue
+        caught = sum(r["inj_caught"] for r in mine)
+        total = sum(r["inj_total"] for r in mine)
+        ret = sum(r["inj_returned"] for r in mine)
+        retn = sum(r["inj_returnable"] for r in mine)
+        wf = [r["wf1"] for r in mine if r.get("wf1") is not None]
+        rnd = [r["wf1_random"] for r in mine if r.get("wf1_random") is not None]
+        err = [r["drift_abs_err"] for r in mine if r.get("drift_abs_err") is not None]
+        lines.append(
+            f"- {role}: 주입 {caught}/{total} · 복귀 {ret}/{retn}"
+            + (f" · W-F1 {sum(wf) / len(wf):.2f} (무작위 {sum(rnd) / len(rnd):.2f})" if wf else "")
+            + (f" · 이탈률 오차 평균 {sum(err) / len(err):.1%}p" if err else "")
+        )
+    return "\n".join(lines) + "\n"
+
+
+def _f(x: float | None) -> str:
+    return "-" if x is None else f"{x:.2f}"
+
+
+def _pct(x: float | None) -> str:
+    return "-" if x is None else f"{x:.1%}"
+
+
+if __name__ == "__main__":
+    main()
