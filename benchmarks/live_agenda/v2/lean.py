@@ -62,6 +62,8 @@ def main() -> None:
         "--incremental", type=int, default=0, help="증분 확정: 안건마다 대표 요약 수"
     )
     args = parser.parse_args()
+    global _RRF_REPS
+    _RRF_REPS = args.rrf_reps
     policy = Promotion(promote_min=args.promote_min, min_rounds=args.min_rounds)
     asyncio.run(
         _run(
@@ -165,6 +167,14 @@ def _bcubed_lines(cases: dict[str, Any], got: dict[str, Any]) -> list[str]:
     return out
 
 
+_RRF_REPS = False
+
+
+def _grams(text: str) -> set[str]:
+    t = "".join(text.split())
+    return {t[i : i + 2] for i in range(len(t) - 1)}
+
+
 async def _incremental(
     model: Codex, style: str, sub: list[Any], lines: list[Any], prev: Settled, reps: int
 ) -> Settled:
@@ -174,11 +184,23 @@ async def _incremental(
     대응하고, 보내지 않은 요약은 직전 소속을 그대로 이어받습니다. 입력이 회의 길이와 무관하게 거의 일정합니다."""
     line_of = {i.id: max(i.lines) for i in sub}
     rep_ids: set[str] = set()
+    fresh_items = [i for i in sub if i.id not in prev.members]
+    query = set().union(*(_grams(i.content) for i in fresh_items)) if fresh_items else set()
     for aid in prev.agendas:
         mem = sorted(
             (p for p, a in prev.members.items() if a == aid and p in line_of),
             key=line_of.__getitem__,
         )
+        if _RRF_REPS:  # 최근성과 새 요약과의 표면 겹침을 RRF 로 섞어 대표를 고릅니다(옛 연결 노드의 선별과 같은 축)
+            by_id = {i.id: i for i in sub}
+            recent = {p: r for r, p in enumerate(reversed(mem))}
+            surface = {
+                p: r
+                for r, p in enumerate(
+                    sorted(mem, key=lambda p: -len(query & _grams(by_id[p].content)))
+                )
+            }
+            mem = sorted(mem, key=lambda p: 1 / (60 + recent[p]) + 1 / (60 + surface[p]))
         rep_ids.update(mem[-reps:])
     send = [i for i in sub if i.id in rep_ids or prev.members.get(i.id) is None]
     live = _as_state(
