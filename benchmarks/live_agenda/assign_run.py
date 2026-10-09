@@ -1,5 +1,6 @@
-"""관계 흐름 안 안건 생성·소속 조건(C2) 한 회차입니다. 기준선 회차의 주입 전사·Sonnet 기준·기록자 구간을 그대로 쓰고,
-같은 요약으로 구간 파생 소속(C0)과 관계 흐름 소속(C2)을 함께 잽니다.
+"""안건 소속 조건 한 회차입니다. 기준선 회차의 주입 전사·Sonnet 기준·기록자 구간을 그대로 쓰고, 같은 요약으로
+네 조건을 잽니다 — 구간 파생(기록자 구간에서), 실시간(관계 흐름의 붙이기·묶기·기다리기), 배치(회의 뒤 전사
+전체로 처음부터), 배치이어(실시간 결과를 받아 회의 뒤 확정).
 
     uv run python -m benchmarks.live_agenda.assign_run --base <기준선 회차 폴더> --tag assign-r1
 """
@@ -12,7 +13,8 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
-from benchmarks.live_agenda.assign import PROMPT, assign
+from benchmarks.live_agenda import batch
+from benchmarks.live_agenda.assign import PROMPT, Promotion, assign
 from benchmarks.live_agenda.criteria import assign_criteria
 from benchmarks.live_agenda.membership import accuracy, by_case, derived_members
 from benchmarks.live_agenda.run import HOME, ROLES, build_cases
@@ -25,14 +27,31 @@ def main() -> None:
     parser.add_argument("--tag", required=True)
     parser.add_argument("--roles", default="s,t")
     parser.add_argument("--concurrency", type=int, default=4)
+    parser.add_argument("--promote-min", type=int, default=Promotion.promote_min)
+    parser.add_argument("--min-rounds", type=int, default=Promotion.min_rounds)
+    parser.add_argument("--lifespan", type=int, default=Promotion.lifespan)
     args = parser.parse_args()
-    asyncio.run(_run(Path(args.base), args.tag, args.roles.split(","), args.concurrency))
+    policy = Promotion(args.promote_min, args.min_rounds, args.lifespan)
+    asyncio.run(_run(Path(args.base), args.tag, args.roles.split(","), args.concurrency, policy))
 
 
-async def _run(base: Path, tag: str, roles: Sequence[str], concurrency: int) -> None:
+async def _run(
+    base: Path, tag: str, roles: Sequence[str], concurrency: int, policy: Promotion
+) -> None:
     out = HOME / "runs" / f"{time.strftime('%Y%m%d-%H%M%S')}-{tag}"
     out.mkdir(parents=True)
     (out / "assign.md").write_text(PROMPT, "utf-8")
+    (out / "batch.md").write_text(batch.PROMPT, "utf-8")
+    (out / "policy.json").write_text(
+        json.dumps(
+            {
+                "promote_min": policy.promote_min,
+                "min_rounds": policy.min_rounds,
+                "lifespan": policy.lifespan,
+            }
+        ),
+        "utf-8",
+    )
     rows = [json.loads(line) for line in (base / "records.jsonl").read_text("utf-8").splitlines()]
     refs = {r["meeting"]: r for r in rows if r["role"] == "ref" and not r.get("failed")}
     cases = build_cases(list(refs))
@@ -42,32 +61,48 @@ async def _run(base: Path, tag: str, roles: Sequence[str], concurrency: int) -> 
     gate = asyncio.Semaphore(concurrency)
     models = {r: CodexRegistry(*ROLES[r]).chat_model(None) for r in roles}
 
-    async def one(mid: str, role: str) -> tuple[str, str, Any]:
+    async def one(mid: str, role: str) -> list[dict[str, Any]]:
+        lines, _, items = cases[mid]
+        gold, at = refs[mid]["members"], {i.id: max(i.lines) for i in items}
+        planned = [refs[mid]["agendas"][str(k)] for k in refs[mid].get("planned", [])]
         async with gate:
-            planned = [refs[mid]["agendas"][str(k)] for k in refs[mid].get("planned", [])]
-            return mid, role, await assign(models[role], cases[mid][2], cases[mid][0], planned)
+            live = await assign(models[role], items, lines, planned, policy)
+        async with gate:
+            scratch, inherited = await asyncio.gather(
+                batch.settle(models[role], items, lines),
+                batch.settle(models[role], items, lines, (live.agendas, live.members)),
+            )
+        live_row = _row(mid, f"{role}-실시간", live.members, gold, at)
+        live_row.update(
+            calls=live.calls,
+            failures=live.failures,
+            agendas=live.agendas,
+            planned=live.planned,
+            answers=live.answers,
+            latency=live.latency,
+        )
+        made = []
+        for name, got in (("배치", scratch), ("배치이어", inherited)):
+            row = _row(mid, f"{role}-{name}", got.members, gold, at)
+            row.update(agendas=got.agendas, failures=int(got.failed))
+            made.append(row)
+        return [live_row, *made]
 
     results = await asyncio.gather(*(one(m, r) for m in cases for r in roles))
-    report = []
+    report = [row for rows_ in results for row in rows_]
     for mid, (_, _, items) in cases.items():
         at = {i.id: max(i.lines) for i in items}
-        gold = refs[mid]["members"]
         for r in rows:
-            if r["meeting"] == mid and r["role"] in ROLES:
+            if r["meeting"] == mid and r["role"] in roles:
                 report.append(
-                    _row(mid, f"{r['role']}-구간", derived_members(r["labels"], at), gold, at)
+                    _row(
+                        mid,
+                        f"{r['role']}-구간",
+                        derived_members(r["labels"], at),
+                        refs[mid]["members"],
+                        at,
+                    )
                 )
-    for mid, role, a in results:
-        at = {i.id: max(i.lines) for i in cases[mid][2]}
-        row = _row(mid, f"{role}-관계", a.members, refs[mid]["members"], at)
-        row.update(
-            calls=a.calls,
-            failures=a.failures,
-            agendas=a.agendas,
-            planned=a.planned,
-            answers=a.answers,
-        )
-        report.append(row)
     with (out / "records.jsonl").open("w", encoding="utf-8") as f:
         for row in report:
             f.write(json.dumps(row, ensure_ascii=False) + "\n")
@@ -84,6 +119,8 @@ def _row(
 ) -> dict[str, Any]:
     hits, total, pred_agendas, gold_agendas = accuracy(members, gold)
     outside = sum(1 for v in members.values() if v is None)
+    gold_outside = sum(1 for v in gold.values() if v is None)
+    both_outside = sum(1 for pid, v in members.items() if v is None and gold[pid] is None)
     return {
         "meeting": mid,
         "cond": cond,
@@ -92,6 +129,8 @@ def _row(
         "pred_agendas": pred_agendas,
         "gold_agendas": gold_agendas,
         "outside": outside,
+        "gold_outside": gold_outside,
+        "both_outside": both_outside,
         "cases": by_case(members, gold, at),
         "members": members,
     }

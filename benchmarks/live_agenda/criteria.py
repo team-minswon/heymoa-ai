@@ -29,6 +29,9 @@ OFF_PLAN_ERROR = 0.1
 FAILURE_RATE = 0.01
 MEMBERSHIP = 0.85
 AGENDA_RATIO = (0.7, 1.5)
+ATTACH_GAP = 0.15
+"""안 붙여서 안 틀리는 쏠림과 억지로 붙이는 쏠림을 함께 막습니다."""
+OUTSIDE_PRECISION = 0.7
 REFERENCE_GATE = 0.9
 
 
@@ -145,6 +148,10 @@ def assign_criteria(rows: Sequence[dict[str, Any]]) -> str:
         mine = [r for r in rows if r["cond"] == cond]
         hits, total = sum(r["hits"] for r in mine), sum(r["total"] for r in mine)
         ratio = sum(r["pred_agendas"] for r in mine) / max(1, sum(r["gold_agendas"] for r in mine))
+        attached = total - sum(r["outside"] for r in mine)
+        gold_attached = total - sum(r["gold_outside"] for r in mine)
+        gap = abs(attached - gold_attached) / max(1, total)
+        outside = sum(r["outside"] for r in mine)
         cell = {
             "소속 일치율": _ratio(hits, total, MEMBERSHIP, f"≥ {MEMBERSHIP:.0%}"),
             "안건 수 비": _value(
@@ -152,11 +159,28 @@ def assign_criteria(rows: Sequence[dict[str, Any]]) -> str:
                 AGENDA_RATIO[0] <= ratio <= AGENDA_RATIO[1],
                 f"{AGENDA_RATIO[0]}~{AGENDA_RATIO[1]}",
             ),
+            "붙인 비율(기준과의 차)": _value(
+                gap,
+                gap <= ATTACH_GAP,
+                f"≤ {ATTACH_GAP:.0%}p",
+                f"{attached}/{total} vs {gold_attached}/{total}",
+            ),
+            "안건 밖 정밀도": _ratio(
+                sum(r["both_outside"] for r in mine),
+                outside,
+                OUTSIDE_PRECISION,
+                f"≥ {OUTSIDE_PRECISION:.0%}",
+            ),
         }
         for case in CASES:
             k = sum(r["cases"][case][0] for r in mine)
             n = sum(r["cases"][case][1] for r in mine)
             cell[f"· {case}"] = _ratio(k, n, MEMBERSHIP, f"≥ {MEMBERSHIP:.0%}")
+        lat = [v for r in mine for v in r.get("latency", {}).values()]
+        cell["승격 지연(바퀴, 평균·최대)"] = (
+            "보고",
+            f"{sum(lat) / len(lat):.1f} · {max(lat)}" if lat else "-",
+        )
         cells.append(cell)
     return "\n".join(_table(conds, cells)) + "\n"
 

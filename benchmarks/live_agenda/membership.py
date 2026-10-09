@@ -7,10 +7,10 @@ from benchmarks.live_agenda.tracker import BATCH_LINES, DRIFT, NONE
 
 __all__ = ["CASES", "accuracy", "by_case", "derived_members"]
 
-CASES = ("안건 안", "다시 꺼낸 주제", "벗어나는 주제", "섞인 바퀴")
+CASES = ("안건 안", "다시 꺼낸 주제", "안건 밖", "섞인 바퀴")
 """안건 안: 직전 요약과 같은 안건이거나 그 안건의 첫 요약. 다시 꺼낸 주제: 다른 안건의 요약이 끼었다가 앞 안건으로
-돌아온 요약 — 새 안건이 아니라 앞 안건에 붙어야 합니다. 벗어나는 주제: 기준이 소속 없음으로 둔 요약(주입 조각의
-요약 포함). 섞인 바퀴: 같은 바퀴에 든 요약들의 정답이 서로 다른 경우(앞 셋과 겹쳐 셉니다)."""
+돌아온 요약 — 새 안건이 아니라 앞 안건에 붙어야 합니다. 안건 밖: 기준이 어느 안건에도 넣지 않은 요약 — 단발 이슈·메모와 주입 조각의
+요약. 섞인 바퀴: 같은 바퀴에 든 요약들의 정답이 서로 다른 경우(앞 셋과 겹쳐 셉니다)."""
 
 Members = Mapping[str, int | None]
 
@@ -38,7 +38,7 @@ def by_case(pred: Members, gold: Members, at: Mapping[str, int]) -> dict[str, tu
     for pid in sorted(at, key=lambda p: at[p]):
         g = gold[pid]
         if g is None:
-            case = "벗어나는 주제"
+            case = "안건 밖"
         else:
             case = "다시 꺼낸 주제" if g in seen and g != last else "안건 안"
             seen.add(g)
