@@ -45,7 +45,7 @@ def align(a: Mapping[str, int | None], b: Mapping[str, int | None]) -> dict[int,
 def agreed_members(
     refs: Sequence[Ref | None], items: Sequence[Item]
 ) -> tuple[dict[str, int | None], set[str]]:
-    """(정답 소속, 합의한 요약 id). 정답의 안건 번호는 Sonnet 첫 표 기준입니다.
+    """(정답 소속, 합의한 요약 id). 정답의 안건 번호는 나머지 표와 가장 많이 일치하는 Sonnet 표 기준입니다 — 첫 표가 튀면 그 표의 안건 전체가 불합의로 빠졌습니다(10-10 ES2008c 27개 중 10개만 남음).
 
     Sonnet 세 표는 첫 표에 일대일 대응한 뒤 두 표 이상 같으면 다수결, sol 표도 대응해 같으면 합의입니다. 대응이 안
     되는 안건(분할·병합이 갈림)의 요약은 불합의입니다. 주입한 다른 회의 조각의 요약은 정의상 안건 밖이고 합의로 봅니다.
@@ -54,6 +54,7 @@ def agreed_members(
     sol = refs[3] if len(refs) > 3 else None
     if not sonnets or sol is None:
         return {}, set()
+    sonnets.sort(key=lambda r: -sum(_agree(r.members, o.members) for o in [*sonnets, sol]))
     base = sonnets[0].members
 
     def mapped(r: Ref) -> dict[str, int | None]:
@@ -62,7 +63,10 @@ def agreed_members(
 
     votes = [base, *(mapped(r) for r in sonnets[1:])]
     sol_m = mapped(sol)
-    contested = set().union(*(_contested(base, r.members) for r in [*sonnets[1:], sol]))
+    counts = Counter(a for r in [*sonnets[1:], sol] for a in _contested(base, r.members))
+    contested = {
+        a for a, n in counts.items() if n >= 2
+    }  # 표 하나만 나누거나 합친 안건은 요약별 다수결에 맡김
     gold: dict[str, int | None] = {}
     agreed: set[str] = set()
     for it in items:
@@ -76,6 +80,14 @@ def agreed_members(
             if sol_m.get(it.id) == top:
                 agreed.add(it.id)
     return gold, agreed
+
+
+def _agree(a: Mapping[str, int | None], b: Mapping[str, int | None]) -> int:
+    """b 를 a 에 대응한 뒤 같은 안건에 둔 요약 수입니다. 기준 표로 가장 많이 동의받는 표를 고를 때 씁니다."""
+    m = align(a, b)
+    return sum(
+        1 for p, x in a.items() if p in b and (None if b[p] is None else m.get(b[p], -1)) == x
+    )
 
 
 def _contested(base: Mapping[str, int | None], other: Mapping[str, int | None]) -> set[int]:
