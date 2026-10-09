@@ -97,9 +97,9 @@ async def _judge_all(
     edge_items, pair_items, title_items, alert_items = [], [], [], []
     for mid, (lines, _spans, items) in cases.items():
         by_id = {i.id: i for i in items}
-        for a, b in score.candidate_pairs(items, mid):
+        for a, kind, b in score.candidate_pairs(items, mid):
             pair_items.append(
-                {"id": f"{mid}|{a}|{b}", "text": _pair_text(by_id[a], by_id[b], lines)}
+                {"id": f"{mid}|{a}|{kind}|{b}", "text": _pair_text(by_id[a], kind, by_id[b], lines)}
             )
     for mid, role in keys:
         lines, spans, items = cases[mid]
@@ -141,8 +141,8 @@ def _edge_text(src: Item, kind: str, dst: Item, lines: Sequence[tuple[str, str]]
     return f"관계 {kind}: 출발 → 도착\n  출발 {_ev(src, lines)}\n  도착 {_ev(dst, lines)}"
 
 
-def _pair_text(src: Item, dst: Item, lines: Sequence[tuple[str, str]]) -> str:
-    return f"나중 요약 → 앞 요약 사이에 관계가 성립하는가\n  나중 {_ev(src, lines)}\n  앞 {_ev(dst, lines)}"
+def _pair_text(src: Item, kind: str, dst: Item, lines: Sequence[tuple[str, str]]) -> str:
+    return f"관계 {kind} 가 출발 → 도착으로 성립하는가\n  출발 {_ev(src, lines)}\n  도착 {_ev(dst, lines)}"
 
 
 def _title_text(title: str, members: Sequence[Item]) -> str:

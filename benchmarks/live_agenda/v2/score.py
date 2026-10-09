@@ -175,16 +175,23 @@ def band_scores(pred: Sequence[int], gold: Sequence[int | None]) -> dict[str, in
     }
 
 
-def candidate_pairs(items: Sequence[Item], seed: str) -> list[tuple[str, str]]:
-    """예측과 독립인 관계 후보 (나중 요약, 앞 요약). 가까운 쌍 일부와 먼 쌍 일부를 고정 씨앗으로 뽑습니다."""
+def candidate_pairs(items: Sequence[Item], seed: str) -> list[tuple[str, str, str]]:
+    """예측과 독립인 관계 후보 (출발, 종류, 도착). 순서상 가까운 쌍과 먼 쌍에서 고정 씨앗으로 뽑습니다.
+
+    한 쌍에 허용되는 종류가 여럿이면 종류마다 따로 후보입니다(공존하는 관계를 각각 셉니다). 출발은 어느 쪽이든 정의에
+    허용되면 됩니다.
+    """
     order = sorted((i for i in items if not i.id.startswith("inj:")), key=lambda i: max(i.lines))
-    near, far = [], []
-    for j, src in enumerate(order):
-        for k, dst in enumerate(order[:j]):
-            if any(
-                src.kind in r["sources"] and dst.kind in r["targets"] for r in RELATIONS.values()
-            ):
-                (near if j - k <= NEAR else far).append((src.id, dst.id))
+    near: list[tuple[str, str, str]] = []
+    far: list[tuple[str, str, str]] = []
+    for j, x in enumerate(order):
+        for k, y in enumerate(order[:j]):
+            bucket = near if j - k <= NEAR else far
+            for name, r in RELATIONS.items():
+                if x.kind in r["sources"] and y.kind in r["targets"]:
+                    bucket.append((x.id, name, y.id))
+                if y.kind in r["sources"] and x.kind in r["targets"]:
+                    bucket.append((y.id, name, x.id))
     rng = random.Random(seed)  # noqa: S311 - 재현되는 표본
     return rng.sample(near, min(NEAR_SAMPLE, len(near))) + rng.sample(
         far, min(FAR_SAMPLE, len(far))
@@ -207,3 +214,27 @@ def alert_items(
             hit_spans.add(k)
             inside += 1
     return ask, inside, dup
+
+
+def first_display_delay(
+    snapshots: Sequence[tuple[int, Any]],
+    gold: Mapping[str, int | None],
+    agreed: set[str],
+    items: Mapping[str, Item],
+) -> list[int]:
+    """정답 안건마다 첫 합의 요약이 도착한 묶음부터 그 요약이 어떤 안건에든 붙어 띠로 보인 묶음까지의 묶음 수입니다.
+
+    끝까지 안 붙으면 회의 끝까지의 묶음 수를 씁니다(가장 나쁜 값으로 셈)."""
+    out = []
+    first: dict[int, str] = {}
+    for p in sorted(
+        (p for p in agreed if gold.get(p) is not None and p in items),
+        key=lambda p: max(items[p].lines),
+    ):
+        first.setdefault(gold[p], p)  # type: ignore[arg-type]
+    end = snapshots[-1][0] if snapshots else 0
+    for p in first.values():
+        arrived = max(items[p].lines)
+        shown = next((upto for upto, st in snapshots if p in st.members), end + 15)
+        out.append(max(0, (shown - arrived) // 15))
+    return out

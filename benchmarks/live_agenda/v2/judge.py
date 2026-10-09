@@ -8,7 +8,7 @@ from collections.abc import Sequence
 from typing import Any
 
 from benchmarks.live_agenda.v2.models import Codex, sonnet
-from benchmarks.live_agenda.v2.prompts import RELATIONS, prompt
+from benchmarks.live_agenda.v2.prompts import prompt
 from benchmarks.meeting_links.cache import JsonCache, fingerprint
 
 __all__ = ["GRADES", "judge"]
@@ -63,10 +63,9 @@ async def _ask(
                     "properties": {
                         "id": {"type": "string", "enum": list(labels)},
                         "grade": {"type": "string", "enum": GRADES[task]},
-                        "type": {"type": ["string", "null"], "enum": [*RELATIONS, None]},
                         "reason": {"type": "string"},
                     },
-                    "required": ["id", "grade", "type", "reason"],
+                    "required": ["id", "grade", "reason"],
                     "additionalProperties": False,
                 },
             }
@@ -85,7 +84,7 @@ async def _ask(
     if not raw:
         return {}
     return {
-        labels[g["id"]]: {"grade": g["grade"], "type": g["type"], "reason": g["reason"]}
+        labels[g["id"]]: {"grade": g["grade"], "reason": g["reason"]}
         for g in raw.get("grades", [])
         if g.get("id") in labels
     }

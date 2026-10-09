@@ -6,6 +6,7 @@
 """
 
 import copy
+import time
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import Any
@@ -51,6 +52,8 @@ class LinkRun:
     shared_prefix: int = 0
     """직전 호출과 같은 앞부분(고정부 + 로그) 토큰 수의 합입니다. 캐시 적중의 상한이지 적중이 아닙니다."""
     log_tokens: list[int] = field(default_factory=list)
+    seconds: list[float] = field(default_factory=list)
+    """호출마다 걸린 시간입니다(구독 대역이라 운영과 같지 않음)."""
 
 
 async def run_link(
@@ -87,7 +90,9 @@ async def run_link(
             run.calls += 1
             run.tokens_in += len(_ENC.encode(system + human))
             run.shared_prefix += _common_tokens(prev_prefix, system + prefix)
+            began = time.monotonic()
             out = await model.ask(system, human, schema)
+            run.seconds.append(time.monotonic() - began)
             if out is None:
                 run.parse_failures += 1
                 continue
@@ -142,11 +147,12 @@ def _schema(labels: Sequence[str], *, relations: bool, agenda: bool) -> dict[str
             "items": {
                 "type": "object",
                 "properties": {
+                    "source": {"type": "string", "enum": list(labels)},
                     "type": {"type": "string", "enum": list(RELATIONS)},
                     "target": {"type": "string", "enum": list(labels)},
                     "reason": {"type": "string"},
                 },
-                "required": ["type", "target", "reason"],
+                "required": ["source", "type", "target", "reason"],
                 "additionalProperties": False,
             },
         }
@@ -181,7 +187,10 @@ def _schema(labels: Sequence[str], *, relations: bool, agenda: bool) -> dict[str
                 "type": "object",
                 "properties": {
                     "agenda": {"type": "integer"},
-                    "action": {"type": "string", "enum": ["RENAME", "COMPLETE", "MERGE"]},
+                    "action": {
+                        "type": "string",
+                        "enum": ["RENAME", "COMPLETE", "REOPEN", "MERGE", "RETRACT"],
+                    },
                     "title": {"type": ["string", "null"]},
                     "into": {"type": ["integer", "null"]},
                     "reason": {"type": "string"},
@@ -216,14 +225,16 @@ def _apply(
         if src is None or src.id not in new_ids:
             _fail(run, "item")
             continue
+        arrived = {it.id for it in order[: max(rank[p.id] for p in pending) + 1]}
         for e in entry.get("relations", []):
-            dst = by_label.get(e["target"])
+            a, b = by_label.get(e["source"]), by_label.get(e["target"])
             rule = RELATIONS.get(e["type"])
-            ok = dst is not None and rule is not None and rank[dst.id] < rank[src.id]
-            ok = ok and src.kind in rule["sources"] and dst.kind in rule["targets"]
-            if ok:
-                state.edges.append((src.id, e["type"], dst.id))
-            else:
+            ok = a is not None and b is not None and rule is not None and a.id != b.id
+            ok = ok and src.id in (a.id, b.id) and a.id in arrived and b.id in arrived  # type: ignore[union-attr]
+            ok = ok and a.kind in rule["sources"] and b.kind in rule["targets"]  # type: ignore[union-attr,index]
+            if ok and (a.id, e["type"], b.id) not in state.edges:  # type: ignore[union-attr]
+                state.edges.append((a.id, e["type"], b.id))  # type: ignore[union-attr]
+            elif not ok:
                 _fail(run, "relation")
         if "agenda" in entry:
             _agenda(state, src, entry["agenda"], by_label, rnd, policy, run)
@@ -241,7 +252,8 @@ def _agenda(
     run: LinkRun,
 ) -> None:
     if a["action"] == "ATTACH":
-        if a["agenda"] in state.agendas and a["agenda"] not in state.done:
+        if a["agenda"] in state.agendas:
+            state.done.discard(a["agenda"])  # 완료 안건이 다시 논의되면 다시 엶
             state.members[src.id] = a["agenda"]
             state.waiting.pop(src.id, None)
         else:
@@ -278,6 +290,15 @@ def _update(state: State, u: dict[str, Any], run: LinkRun) -> None:
         state.agendas[aid] = u["title"].strip()
     elif u["action"] == "COMPLETE":
         state.done.add(aid)
+    elif u["action"] == "REOPEN":
+        state.done.discard(aid)
+    elif u["action"] == "RETRACT":
+        for p, a in list(state.members.items()):
+            if a == aid:
+                state.members.pop(p)
+                state.waiting[p] = (0, None)
+        state.agendas.pop(aid)
+        state.done.discard(aid)
     elif u["action"] == "MERGE" and u["into"] in state.agendas and u["into"] != aid:
         for p, a in list(state.members.items()):
             if a == aid:

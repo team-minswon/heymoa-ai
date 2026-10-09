@@ -20,6 +20,9 @@ INJ_RECALL = 0.80
 ALERT_PRECISION = 0.85
 FALSE_ALERTS = 0.5
 COST_UNITS = 3.0
+DELAY_BATCHES = 8
+"""첫 띠까지 묶음 수의 중앙값 상한입니다(묶음 15줄 ≈ 15초라 약 2분)."""
+CALL_SECONDS = 60
 
 
 def score_all(
@@ -59,6 +62,8 @@ def score_all(
                 )
             row[cond]["edges"] = _edges(mid, run.final.edges, judged["edge"])
             row[cond]["pairs"] = _pairs(mid, run.final.edges, items, judged["pair"])
+            row[cond]["delay"] = score.first_display_delay(run.snapshots, g, agreed, by_id)
+            row[cond]["seconds"] = sorted(run.seconds)
             row[cond]["cost"] = {
                 "calls": run.calls,
                 "tokens_in": run.tokens_in,
@@ -109,11 +114,12 @@ def _edges(
         if j is None:
             continue
         out["judged"] += 1
-        if _either(j, "WRONG"):
+        grades = [v["grade"] for v in j.values()]
+        if "WRONG" in grades:
             out["wrong"] += 1
-        elif _either(j, "NOISE"):
+        elif len(grades) == 2 and all(g == "NOISE" for g in grades):
             out["noise"] += 1
-        elif len(j) == 2:
+        elif len(grades) == 2 and all(g in ("MUST", "USEFUL") for g in grades):
             out["right"] += 1
         else:
             out["unsure"] += 1
@@ -123,14 +129,14 @@ def _edges(
 def _pairs(
     mid: str, edges: Sequence[tuple[str, str, str]], items: Sequence[Any], judged: dict[str, Any]
 ) -> dict[str, int]:
-    have = {(s, d) for s, _, d in edges}
+    have = set(edges)
     out = {"candidates": 0, "positive": 0, "missed": 0, "disagree": 0}
-    for a, b in score.candidate_pairs(items, mid):
-        j = judged.get(f"{mid}|{a}|{b}", {})
+    for a, kind, b in score.candidate_pairs(items, mid):
+        j = judged.get(f"{mid}|{a}|{kind}|{b}", {})
         out["candidates"] += 1
         if _both(j, "YES"):
             out["positive"] += 1
-            out["missed"] += (a, b) not in have
+            out["missed"] += (a, kind, b) not in have
         elif len(j) == 2 and not _both(j, "NO"):
             out["disagree"] += 1
     return out
@@ -244,25 +250,90 @@ def _section(rs: Sequence[dict[str, Any]]) -> list[str]:
 
 
 def _verdicts(rs: Sequence[dict[str, Any]], agree: float) -> list[str]:
-    def diff(cond: str) -> tuple[float, float]:
+    def diff(cond: str, base: str) -> tuple[float, float]:
         xs = [
             a - b
             for r in rs
-            if (a := _acc(r, cond)) is not None and (b := _acc(r, "F0")) is not None
+            if (a := _acc(r, cond)) is not None and (b := _acc(r, base)) is not None
         ]
         return _t_interval(xs)
 
-    f0 = [a for a in (_acc(r, "F0") for r in rs) if a is not None]
+    def mean_acc(cond: str) -> float:
+        return _mean([a for a in (_acc(r, cond) for r in rs) if a is not None])
+
     out = ["| 구성요소 | 판정 | 근거 |", "|---|---|---|"]
-    ok_f0 = _mean(f0) >= MEMBERSHIP_ABS and agree >= AGREEMENT_MIN
+    ok_f0 = mean_acc("F0") >= MEMBERSHIP_ABS and agree >= AGREEMENT_MIN
     out.append(
-        f"| 회의 뒤 F0 | {'채택 후보' if ok_f0 else '미결'} | 소속 {_mean(f0):.0%} (≥80%) · 합의율 {agree:.0%} (≥70%) |"
+        f"| 회의 뒤 F0 | {_word(ok_f0)} | 소속 {mean_acc('F0'):.0%}(≥80%) · 합의율 {agree:.0%}(≥70%) |"
     )
     for cond in ("F1", "F2"):
-        lo, _ = diff(cond)
-        accs = [a for a in (_acc(r, cond) for r in rs) if a is not None]
-        ok = ok_f0 and _mean(accs) >= MEMBERSHIP_ABS and lo > NONINFERIOR
+        lo, _ = diff(cond, "F0")
+        ok = ok_f0 and mean_acc(cond) >= MEMBERSHIP_ABS and lo > NONINFERIOR
         out.append(
-            f"| 회의 뒤 {cond} | {'채택 후보' if ok else '미결'} | 소속 {_mean(accs):.0%} · F0 대비 차이 하한 {lo:+.0%} (> −3%p) |"
+            f"| 회의 뒤 {cond} | {_word(ok)} | 소속 {mean_acc(cond):.0%} · F0 대비 차이 하한 {lo:+.1%}(> −3%p) |"
+        )
+    for cond in ("L1", "L2"):
+        b = [r[cond]["band"].get("0.67", {}) for r in rs]
+        rec = sum(x.get("recall_hit", 0) for x in b) / max(1, sum(x.get("should", 0) for x in b))
+        pre = sum(x.get("precision_hit", 0) for x in b) / max(1, sum(x.get("shown", 0) for x in b))
+        e = [r[cond]["edges"] for r in rs]
+        judged = sum(x["judged"] for x in e)
+        wrong = sum(x["wrong"] for x in e) / judged if judged else math.nan
+        noise = sum(x["noise"] for x in e) / judged if judged else math.nan
+        pr = [r[cond]["pairs"] for r in rs]
+        pos = sum(x["positive"] for x in pr)
+        miss = sum(x["missed"] for x in pr) / pos if pos else math.nan
+        delays = [d for r in rs for d in r[cond]["delay"]]
+        secs = sorted(s for r in rs for s in r[cond]["seconds"])
+        p95 = secs[int(0.95 * (len(secs) - 1))] if secs else math.nan
+        med = statistics.median(delays) if delays else math.nan
+        conds = [
+            rec >= BAND_MIN,
+            pre >= BAND_MIN,
+            wrong < EDGE_WRONG,
+            noise <= EDGE_NOISE,
+            miss <= PAIR_MISS,
+            med <= DELAY_BATCHES,
+            p95 <= CALL_SECONDS,
+        ]
+        if cond == "L1":
+            lo, _ = diff("L1", "L2")
+            conds.append(lo > NONINFERIOR)
+            extra = f" · L2 대비 소속 차이 하한 {lo:+.1%}"
+        else:
+            extra = ""
+        word = (
+            "미결"
+            if any(
+                isinstance(x, float) and math.isnan(x)
+                for x in (rec, pre, wrong, noise, miss, med, p95)
+            )
+            else _word(all(conds))
+        )
+        out.append(
+            f"| 회의 중 {cond} | {word} | 띠 2/3 재현 {rec:.0%}·정밀 {pre:.0%}(≥70%) · 간선 틀림 {wrong:.0%}(<10%)·잡음 {noise:.0%}(≤20%) "
+            f"· 필수 누락 {miss:.0%}(≤30%) · 첫 띠 중앙 {med}묶음(≤8) · 호출 p95 {p95:.0f}초(≤60){extra} |"
+        )
+    for cond in ("D0", "D1"):
+        d = [r[cond] for r in rs]
+        spans = sum(x["spans"] for x in d)
+        judged = sum(x["right"] + x["wrong"] for x in d)
+        recall = sum(x["inside"] for x in d) / spans if spans else math.nan
+        precision = sum(x["right"] for x in d) / judged if judged else math.nan
+        false = sum(x["wrong"] for x in d) / len(d)
+        dup = sum(x["duplicates"] for x in d)
+        ok = (
+            recall >= INJ_RECALL
+            and precision >= ALERT_PRECISION
+            and false <= FALSE_ALERTS
+            and dup == 0
+        )
+        word = "미결" if math.isnan(recall) or math.isnan(precision) else _word(ok)
+        out.append(
+            f"| 이탈 {cond} | {word} | 주입 재현 {recall:.0%}(≥80%) · 알림 정밀 {precision:.0%}(≥85%) · 회의당 틀린 알림 {false:.2f}(≤0.5) · 중복 {dup}(0) |"
         )
     return out
+
+
+def _word(ok: bool) -> str:
+    return "채택 후보" if ok else "기각"

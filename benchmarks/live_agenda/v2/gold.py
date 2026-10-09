@@ -55,9 +55,10 @@ def _schema(labels: Sequence[str]) -> dict[str, Any]:
                     "properties": {
                         "from": {"type": "integer"},
                         "to": {"type": "integer"},
+                        "kind": {"type": "string", "enum": ["AGENDA", "OUTSIDE", "DRIFT"]},
                         "agenda": {"type": ["integer", "null"]},
                     },
-                    "required": ["from", "to", "agenda"],
+                    "required": ["from", "to", "kind", "agenda"],
                     "additionalProperties": False,
                 },
             },
@@ -144,12 +145,11 @@ def _to_ref(source: str, raw: Any, lines: Sequence[tuple[str, str]], items: Sequ
     status = {a["id"]: a["status"] for a in raw["agendas"]}
     labels = [NONE] * len(lines)
     for seg in raw["segments"]:
+        value = {"DRIFT": DRIFT, "OUTSIDE": NONE}.get(
+            seg["kind"], seg["agenda"] if seg["agenda"] in agendas else NONE
+        )
         for i in range(max(seg["from"], 1), min(seg["to"], len(lines)) + 1):
-            labels[i - 1] = (
-                DRIFT
-                if seg["agenda"] is None
-                else (seg["agenda"] if seg["agenda"] in agendas else NONE)
-            )
+            labels[i - 1] = value
     by_label = {f"P{n}": it.id for n, it in enumerate(items, start=1)}
     members: dict[str, int | None] = {it.id: None for it in items}
     for m in raw["members"]:
