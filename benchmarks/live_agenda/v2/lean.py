@@ -26,16 +26,15 @@ from benchmarks.live_agenda.v2.timeline import render
 from benchmarks.live_agenda.v2.windows import batch_of, batches
 
 CRITERIA = {
-    "L1 소속 ≥ 70%": lambda t: t["L1"]["acc"] >= 0.70,
-    "L1 붙인 수 ≥ 정답의 80%": lambda t: t["L1"]["attach_ratio"] >= 0.80,
-    "F0 소속 ≥ 80%": lambda t: t["F0"]["acc"] >= 0.80,
-    "주기 확정 소속 ≥ 70%": lambda t: t.get("P", {"acc": 0.0})["acc"] >= 0.70,
-    "1개짜리 안건 ≤ 10% (L1·F0)": lambda t: max(t["L1"]["single"], t["F0"]["single"]) <= 0.10,
-    "안건 수 비 0.5~2 (L1·F0 회의 중앙)": lambda t: all(
-        0.5 <= t[c]["ratio_median"] <= 2.0 for c in ("L1", "F0")
+    "실시간(주기 확정) 소속 ≥ 70%": lambda t: t.get("P", {"acc": 0.0})["acc"] >= 0.70,
+    "회의 뒤 F0 소속 ≥ 80%": lambda t: t["F0"]["acc"] >= 0.80,
+    "1개짜리 안건 ≤ 10% (F0)": lambda t: t["F0"]["single"] <= 0.10,
+    "안건 수 비 0.5~2 (F0·주기 마지막, 회의 중앙)": lambda t: all(
+        0.5 <= t[c]["ratio_median"] <= 2.0 for c in ("F0", "P") if c in t
     ),
 }
-"""옛 설계 실측(luna 실시간 39~41%, 회의 뒤 83~86%, 기준끼리 84%)에서 잡은 선입니다. 하나라도 못 넘으면 고칩니다."""
+"""옛 설계 실측(luna 실시간 39~41%, 회의 뒤 83~86%, 기준끼리 84%)에서 잡은 선입니다. 하나라도 못 넘으면 고칩니다.
+실시간 안건은 10-10 06:3x 부터 연결 노드(L1)가 아니라 주기 확정으로 잽니다 — L1 은 같은 회의에서 44~93%로 흔들렸습니다."""
 
 
 def main() -> None:
@@ -45,6 +44,7 @@ def main() -> None:
     parser.add_argument("--role", default="s")
     parser.add_argument("--promote-min", type=int, default=Promotion().promote_min)
     parser.add_argument("--min-rounds", type=int, default=Promotion().min_rounds)
+    parser.add_argument("--link", action="store_true", help="연결 노드(L1)도 돌려 비교")
     parser.add_argument(
         "--every",
         type=int,
@@ -53,10 +53,12 @@ def main() -> None:
     )
     args = parser.parse_args()
     policy = Promotion(promote_min=args.promote_min, min_rounds=args.min_rounds)
-    asyncio.run(_run(args.tag, args.meetings.split(","), args.role, policy, args.every))
+    asyncio.run(_run(args.tag, args.meetings.split(","), args.role, policy, args.every, args.link))
 
 
-async def _run(tag: str, ids: list[str], role: str, policy: Promotion, every: int) -> None:
+async def _run(
+    tag: str, ids: list[str], role: str, policy: Promotion, every: int, link: bool
+) -> None:
     out = HOME / "runs" / f"{time.strftime('%Y%m%d-%H%M%S')}-{tag}"
     (out / "timelines").mkdir(parents=True)
     cases = {
@@ -70,7 +72,7 @@ async def _run(tag: str, ids: list[str], role: str, policy: Promotion, every: in
         step.set({"meeting": mid, "role": "gold", "step": "gold"})
         refs = await full_refs(lines, items, sonnet_gate, sol)
         step.set({"meeting": mid, "role": role, "step": "link-L1"})
-        l1 = await run_link("L1", model, items, lines, policy)
+        l1 = await run_link("L1", model, items, lines, policy) if link else None
         step.set({"meeting": mid, "role": role, "step": "settle-F0"})
         f0 = await settle("F0", model, items, lines, None)
         periodic = []
@@ -82,7 +84,8 @@ async def _run(tag: str, ids: list[str], role: str, policy: Promotion, every: in
                 sub = [i for i in items if max(i.lines) < upto]
                 if sub:
                     periodic.append((upto, sub, await settle("F1", model, sub, lines[:upto], None)))
-        (out / "timelines" / f"{mid}.md").write_text(render(items, l1, f0), "utf-8")
+        if l1 is not None:
+            (out / "timelines" / f"{mid}.md").write_text(render(items, l1, f0), "utf-8")
         note(f"lean {tag} {mid} 끝")
         return {"refs": refs, "L1": l1, "F0": f0, "periodic": periodic}
 
@@ -103,6 +106,8 @@ def _report(tag: str, policy: Promotion, cases: dict[str, Any], got: dict[str, A
         gold, agreed = score.agreed_members(g["refs"], items)
         n_gold = len(g["refs"][0].agendas) if g["refs"] and g["refs"][0] else 0
         for cond in ("L1", "F0"):
+            if g[cond] is None:
+                continue
             members = g[cond].final.members if cond == "L1" else g[cond].members
             full = {i.id: members.get(i.id) for i in items}
             m = score.membership_scores(full, gold, agreed, n_gold)
@@ -117,6 +122,7 @@ def _report(tag: str, policy: Promotion, cases: dict[str, Any], got: dict[str, A
                 f"{m['agendas']}/{n_gold} | {m['singles']} | {m['split']} | {m['merge']} |"
             )
     p_hit = p_n = 0
+    p_ratio: list[float] = []
     for mid, g in got.items():
         if not g.get("periodic"):
             continue
@@ -134,11 +140,15 @@ def _report(tag: str, policy: Promotion, cases: dict[str, Any], got: dict[str, A
             rows.append(
                 f"| {mid} | 주기@{upto}줄 | {m['hit']}/{m['n']} | {m['attached']}/{m['gold_attached']} | {len(st.agendas)}/{n_gold} | - | {m['split']} | {m['merge']} |"
             )
+        p_hit, p_n = p_hit + hit, p_n + n
+        p_ratio.append(len(prev.agendas) / n_gold if prev and n_gold else 0.0)
         rows.append(
             f"| {mid} | 주기 합 | {hit}/{n} | 호출 {len(g['periodic'])} · 입력 {tok} | | | | |"
         )
     total: dict[str, dict[str, float]] = {}
     for cond, ms in per.items():
+        if not ms:
+            continue
         total[cond] = {
             "acc": sum(m["hit"] for m in ms) / max(1, sum(m["n"] for m in ms)),
             "attach_ratio": sum(m["attached"] for m in ms)
@@ -147,7 +157,12 @@ def _report(tag: str, policy: Promotion, cases: dict[str, Any], got: dict[str, A
             "ratio_median": statistics.median(m["agenda_ratio"] or 0.0 for m in ms),
         }
     if p_n:
-        total["P"] = {"acc": p_hit / p_n, "attach_ratio": 1.0, "single": 0.0, "ratio_median": 1.0}
+        total["P"] = {
+            "acc": p_hit / p_n,
+            "attach_ratio": 1.0,
+            "single": 0.0,
+            "ratio_median": statistics.median(p_ratio),
+        }
     verdict = {k: ("통과" if f(total) else "미달") for k, f in CRITERIA.items()}
     lines = [
         f"# {tag} (승격 {policy.promote_min}개·{policy.min_rounds}바퀴)",
