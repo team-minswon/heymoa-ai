@@ -254,11 +254,13 @@ def first_display_delay(
     gold: Mapping[str, int | None],
     agreed: set[str],
     items: Mapping[str, Item],
+    batch_index: Sequence[int],
+    batch_seconds: float,
 ) -> list[float]:
     """정답 안건마다 첫 합의 요약이 도착한 때부터 그 요약이 어떤 안건에든 붙어 띠로 보인 때까지의 초입니다.
-    묶음 하나를 15초로 보고, 띠를 처음 그린 바퀴의 호출 시간을 더합니다.
 
-    끝까지 안 붙으면 회의 끝까지의 묶음 수를 씁니다(가장 나쁜 값으로 셈)."""
+    토큰 묶음 하나를 `batch_seconds` 로 보고, 띠를 처음 그린 바퀴의 호출 시간을 더합니다. 끝까지 안 붙으면 회의
+    끝까지로 셉니다(가장 나쁜 값)."""
     out = []
     first: dict[int, str] = {}
     for p in sorted(
@@ -266,9 +268,12 @@ def first_display_delay(
         key=lambda p: max(items[p].lines),
     ):
         first.setdefault(gold[p], p)  # type: ignore[arg-type]
-    end = snapshots[-1][0] if snapshots else 0
+    last = batch_index[-1] + 1 if batch_index else 0
     for p in first.values():
-        arrived = max(items[p].lines)
-        hit = next(((upto, sec) for upto, st, sec in snapshots if p in st.members), (end + 15, 0.0))
-        out.append(max(0, (hit[0] - arrived) // 15) * 15 + hit[1])
+        arrived = batch_index[max(items[p].lines)]
+        hit = next(
+            ((batch_index[upto], sec) for upto, st, sec in snapshots if p in st.members),
+            (last, 0.0),
+        )
+        out.append(max(0, hit[0] - arrived) * batch_seconds + hit[1])
     return out

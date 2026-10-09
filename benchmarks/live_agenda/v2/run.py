@@ -86,6 +86,7 @@ async def _run(
         async with codex_gate:
             l1 = await run_link("L1", model, items, lines, policy)
             l2 = await run_link("L2", model, items, lines, policy)
+            lfull = await run_link("L1-full", model, items, lines, policy)
             c2 = await assign(
                 Timed(CodexRegistry(*ROLES[role]).chat_model(None)), items, lines, (), policy
             )
@@ -94,7 +95,16 @@ async def _run(
             f1 = await settle("F1", model, items, lines, l1.final)
             f2 = await settle("F2", model, items, lines, l1.final)
         note(f"예측 {mid} {role} 끝")
-        return {"L1": l1, "L2": l2, "C2": c2, "drift": drift, "F0": f0, "F1": f1, "F2": f2}
+        return {
+            "L1": l1,
+            "L2": l2,
+            "L1-full": lfull,
+            "C2": c2,
+            "drift": drift,
+            "F0": f0,
+            "F1": f1,
+            "F2": f2,
+        }
 
     keys = [(m, r) for m in cases for r in roles]
     preds = dict(zip(keys, await asyncio.gather(*(predict(m, r) for m, r in keys)), strict=True))
@@ -125,7 +135,7 @@ async def _judge_all(
         lines, spans, items = cases[mid]
         by_id = {i.id: i for i in items}
         p = preds[(mid, role)]
-        for cond in ("L1", "L2"):
+        for cond in ("L1", "L2", "L1-full"):
             edges = p[cond].final.edges
             rng = random.Random(f"{mid}{role}{cond}")  # noqa: S311 - 재현되는 표본
             for s, t, d in rng.sample(edges, min(EDGE_SAMPLE, len(edges))):

@@ -5,15 +5,13 @@ from dataclasses import dataclass, field
 
 import tiktoken
 
-from benchmarks.live_agenda.v2.link import BATCH_LINES, LinkRun
+from benchmarks.live_agenda.v2.link import LinkRun
 from benchmarks.live_agenda.v2.models import Codex
 from benchmarks.live_agenda.v2.prompts import prompt
+from benchmarks.live_agenda.v2.windows import batches, context, is_filler, opening, sentence_cut
 
 __all__ = ["DriftRun", "run_drift"]
 
-_CONTEXT = 6
-_OPENING = 10
-"""회의 목적은 따로 없으므로 회의 첫 줄들을 목적의 단서로 줍니다(그 시점에 이미 지난 대화라 미래 정보가 아님)."""
 _ENC = tiktoken.get_encoding("o200k_base")
 _SCHEMA = {
     "type": "object",
@@ -39,18 +37,22 @@ class DriftRun:
 async def run_drift(model: Codex, lines: Sequence[tuple[str, str]], link: LinkRun) -> DriftRun:
     """안건 제목은 그 시점까지의 연결 노드 상태에서 가져옵니다(미래 정보 없음)."""
     run = DriftRun([])
-    for start in range(0, len(lines), BATCH_LINES):
-        batch = lines[start : start + BATCH_LINES]
+    for start, end in batches(lines):
+        batch = lines[start:end]
         titles = _titles_at(link, start)
         human = "\n".join(
             [
                 "회의 첫머리(목적의 단서):",
-                *[f"  [{s}] {t[:120]}" for s, t in lines[: min(_OPENING, start)]],
+                *[
+                    f"  [{s}] {sentence_cut(t)}"
+                    for s, t in opening(lines, start)
+                    if not is_filler(t)
+                ],
                 "핵심 안건: " + (" · ".join(titles) or "(아직 없음)"),
                 "최근 대화(판단 대상 아님):",
-                *[f"  [{s}] {t}" for s, t in lines[max(0, start - _CONTEXT) : start]],
+                *[f"  [{s}] {t}" for s, t in context(lines, start) if not is_filler(t)],
                 "이번 묶음:",
-                *[f"{i} [{s}] {t}" for i, (s, t) in enumerate(batch, start=1)],
+                *[f"{i} [{s}] {t}" for i, (s, t) in enumerate(batch, start=1) if not is_filler(t)],
             ]
         )
         run.calls += 1

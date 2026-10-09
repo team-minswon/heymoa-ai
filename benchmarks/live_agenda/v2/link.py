@@ -16,14 +16,21 @@ import tiktoken
 from benchmarks.live_agenda.assign import Item, Promotion
 from benchmarks.live_agenda.v2.models import Codex
 from benchmarks.live_agenda.v2.prompts import RELATIONS, prompt
+from benchmarks.live_agenda.v2.windows import batch_of, batches, sentence_cut
 
 __all__ = ["LinkRun", "run_link"]
 
-BATCH_LINES = 15
 BATCH_SUMMARIES = 5
-BATCH_ROUNDS = 4
-"""묶음 15줄이 운영에서 약 15초이므로 4묶음은 약 60초입니다."""
-_EVIDENCE_CHARS = 100
+BATCH_ROUNDS = 3
+"""토큰 묶음(약 300토큰) 하나가 운영 게이트로 약 20초라 3묶음은 약 60초입니다."""
+BATCH_SECONDS = 20
+_RECENT = 2
+_WAITING = 10
+_SHORT = 80
+RRF_PER_SUMMARY = 6
+RRF_CAP = 12
+_RRF_K = 60
+"""운영 실시간 선별과 같은 RRF 상수입니다."""
 _ENC = tiktoken.get_encoding("o200k_base")
 
 
@@ -52,6 +59,8 @@ class LinkRun:
     shared_prefix: int = 0
     """직전 호출과 같은 앞부분(고정부 + 로그) 토큰 수의 합입니다. 캐시 적중의 상한이지 적중이 아닙니다."""
     log_tokens: list[int] = field(default_factory=list)
+    batch_index: list[int] = field(default_factory=list)
+    """줄 위치 → 토큰 묶음 번호입니다(첫 띠 지연을 묶음으로 셀 때)."""
     seconds: list[float] = field(default_factory=list)
     """호출마다 걸린 시간입니다(구독 대역이라 운영과 같지 않음)."""
 
@@ -63,31 +72,49 @@ async def run_link(
     lines: Sequence[tuple[str, str]],
     policy: Promotion,
 ) -> LinkRun:
-    """`mode` 는 「L1」(한 호출) 또는 「L2」(관계·안건 따로)."""
+    """`mode` 는 「L1」(한 호출, 검색 맥락) · 「L1-full」(한 호출, 전체 로그) · 「L2」(관계·안건 따로, 검색 맥락).
+
+    검색 맥락은 새 요약마다 RRF 로 고른 앞선 요약 몇 개와 안건 목록·기다리는 요약만 줍니다. 호출당 입력이 회의
+    길이와 무관하게 거의 일정하고, 고정부(지시문)만 모든 호출이 공유하는 캐시 앞부분입니다.
+    """
     order = sorted(items, key=lambda i: max(i.lines))
     number = {it.id: n for n, it in enumerate(order, start=1)}
     state, run = State(), LinkRun([], State())
+    run.batch_index = batch_of(batches(lines))
     log: list[str] = []
     pending: list[Item] = []
     last_round, prev_prefix = 0, ""
     for idx, it in enumerate(order):
-        rnd = max(it.lines) // BATCH_LINES
+        rnd = run.batch_index[max(it.lines)]
         pending.append(it)
         nxt = order[idx + 1] if idx + 1 < len(order) else None
         due = (
             len(pending) >= BATCH_SUMMARIES
             or nxt is None
-            or max(nxt.lines) // BATCH_LINES - last_round >= BATCH_ROUNDS
+            or run.batch_index[max(nxt.lines)] - last_round >= BATCH_ROUNDS
         )
         if not due:
             continue
         log += [_entry(number[p.id], p, lines) for p in pending]
         _expire(state, rnd, policy.lifespan)
-        prefix = "\n".join(log)
-        tail = _tail(state, [number[p.id] for p in pending], number)
+        if mode == "L1-full":
+            prefix = (
+                "관련 요약(앞선 요약 전부):\n"
+                + "\n".join(log[: len(log) - len(pending)])
+                + "\n새 요약:\n"
+                + "\n".join(log[len(log) - len(pending) :])
+            )
+        else:
+            seen = order[: idx + 1 - len(pending)]
+            picked = _retrieve(pending, seen, lines)
+            prefix = "관련 요약(검색으로 고른 앞선 요약):\n" + (
+                "\n".join(_entry(number[q.id], q, lines) for q in picked) or "(없음)"
+            )
+            prefix += "\n새 요약:\n" + "\n".join(_entry(number[q.id], q, lines) for q in pending)
+        tail = _tail(state, [number[p.id] for p in pending], number, {q.id: q for q in order})
         round_seconds = 0.0
         for system, schema in _calls(mode, len(order), state):
-            human = f"회의 로그:\n{prefix}\n\n{tail}"
+            human = f"{prefix}\n\n{tail}"
             run.calls += 1
             run.tokens_in += len(_ENC.encode(system + human))
             run.shared_prefix += _common_tokens(prev_prefix, system + prefix)
@@ -110,19 +137,47 @@ async def run_link(
     return run
 
 
+def _retrieve(
+    new: Sequence[Item], seen: Sequence[Item], lines: Sequence[tuple[str, str]]
+) -> list[Item]:
+    """새 요약마다 앞선 요약을 표면 겹침과 최근성 두 순위로 RRF 해 몇 개씩 고르고, 합쳐 상한까지 둡니다.
+
+    실험에서는 의미 축(임베딩) 없이 표면 축만 씁니다 — 운영은 색인의 의미 축이 더해집니다."""
+    if not seen:
+        return []
+    rank_recent = {q.id: r for r, q in enumerate(reversed(seen))}
+    scores: dict[str, float] = {}
+    for it in new:
+        query = _grams(it.content + " " + lines[max(it.lines)][1])
+        by_surface = sorted(seen, key=lambda q: -len(query & _grams(q.content)))
+        fused = {
+            q.id: 1 / (_RRF_K + r) + 1 / (_RRF_K + rank_recent[q.id])
+            for r, q in enumerate(by_surface)
+        }
+        for qid in sorted(fused, key=lambda x: -fused[x])[:RRF_PER_SUMMARY]:
+            scores[qid] = max(scores.get(qid, 0.0), fused[qid])
+    keep = set(sorted(scores, key=lambda x: -scores[x])[:RRF_CAP])
+    return [q for q in seen if q.id in keep]
+
+
+def _grams(text: str) -> set[str]:
+    t = "".join(text.split())
+    return {t[i : i + 2] for i in range(len(t) - 1)}
+
+
 def _entry(n: int, it: Item, lines: Sequence[tuple[str, str]]) -> str:
     speaker, text = lines[max(it.lines)]
-    return f"P{n} ({it.kind}) {it.content} — 근거 [{speaker}] {text[:_EVIDENCE_CHARS]}"
+    return f"P{n} ({it.kind}) {it.content} — 근거 [{speaker}] {sentence_cut(text)}"
 
 
-def _tail(state: State, new: Sequence[int], number: dict[str, int]) -> str:
-    """코드가 접은 현재 상태입니다. 매번 바뀌므로 로그 뒤에 둡니다."""
+def _tail(state: State, new: Sequence[int], number: dict[str, int], by_id: dict[str, Item]) -> str:
+    """코드가 접은 현재 상태입니다. 매번 바뀌므로 맨 뒤에 둡니다. 안건마다 최근 소속 요약 둘의 본문까지 보여 줘
+    회의 전체의 줄기를 대신합니다."""
     out = ["현재 안건:"]
     for aid, title in state.agendas.items():
-        recent = [f"P{number[p]}" for p, a in state.members.items() if a == aid][-3:]
-        out.append(
-            f"{aid}. {title}{' (완료)' if aid in state.done else ''} — 최근 소속 {', '.join(recent) or '없음'}"
-        )
+        recent = [p for p, a in state.members.items() if a == aid][-_RECENT:]
+        out.append(f"{aid}. {title}{' (완료)' if aid in state.done else ''}")
+        out += [f"    - P{number[p]} {by_id[p].content[:_SHORT]}" for p in recent]
     if not state.agendas:
         out.append("(없음)")
     out.append("기다리는 요약:")
@@ -135,7 +190,7 @@ def _tail(state: State, new: Sequence[int], number: dict[str, int]) -> str:
 
 def _calls(mode: str, total: int, state: State) -> list[tuple[str, dict[str, Any]]]:
     labels = [f"P{n}" for n in range(1, total + 1)]
-    if mode == "L1":
+    if mode in ("L1", "L1-full"):
         return [(prompt("link"), _schema(labels, relations=True, agenda=True))]
     return [
         (prompt("link_relations"), _schema(labels, relations=True, agenda=False)),

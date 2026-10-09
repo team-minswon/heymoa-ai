@@ -6,6 +6,7 @@ from collections.abc import Sequence
 from typing import Any
 
 from benchmarks.live_agenda.v2 import score
+from benchmarks.live_agenda.v2.link import BATCH_SECONDS
 
 __all__ = ["render", "score_all"]
 
@@ -47,11 +48,11 @@ def score_all(
             "agreed": len(agreed),
             "items": len(items),
         }
-        for cond in ("L1", "L2", "C2", "F0", "F1", "F2"):
-            members = p[cond].final.members if cond in ("L1", "L2") else p[cond].members
+        for cond in ("L1", "L2", "L1-full", "C2", "F0", "F1", "F2"):
+            members = p[cond].final.members if cond in ("L1", "L2", "L1-full") else p[cond].members
             full = {i.id: members.get(i.id) for i in items}
             row[cond] = score.membership_scores(full, g, agreed, gold_agendas)
-        for cond in ("L1", "L2"):
+        for cond in ("L1", "L2", "L1-full"):
             run = p[cond]
             row[cond]["band"] = {}
             for frac, (upto, pair) in gold[mid]["prefix"].items():
@@ -62,7 +63,9 @@ def score_all(
                 )
             row[cond]["edges"] = _edges(mid, run.final.edges, judged["edge"])
             row[cond]["pairs"] = _pairs(mid, run.final.edges, items, judged["pair"])
-            row[cond]["delay"] = score.first_display_delay(run.snapshots, g, agreed, by_id)
+            row[cond]["delay"] = score.first_display_delay(
+                run.snapshots, g, agreed, by_id, run.batch_index, BATCH_SECONDS
+            )
             row[cond]["seconds"] = sorted(run.seconds)
             row[cond]["cost"] = {
                 "calls": run.calls,
@@ -200,7 +203,7 @@ def _section(rs: Sequence[dict[str, Any]]) -> list[str]:
         "| 조건 | 소속(회의 평균) | 95% 구간 | 안건 수 비 | 분할 | 병합 | 안건 밖 재현 | 안건 밖 정밀 |",
         "|---|---|---|---|---|---|---|---|",
     ]
-    for cond in ("F0", "F1", "F2", "L1", "L2", "C2"):
+    for cond in ("F0", "F1", "F2", "L1", "L2", "L1-full", "C2"):
         accs = [a for a in (_acc(r, cond) for r in rs) if a is not None]
         lo, hi = _t_interval(accs)
         ratio = [r[cond]["agenda_ratio"] for r in rs if r[cond]["agenda_ratio"] is not None]
@@ -219,7 +222,7 @@ def _section(rs: Sequence[dict[str, Any]]) -> list[str]:
         "| 회의 중 | 띠 2/3 재현 | 띠 2/3 정밀 | 간선 틀림 | 간선 잡음 | 필수 누락 | 호출 | 입력 토큰 | 앞부분 공유 |",
         "|---|---|---|---|---|---|---|---|---|",
     ]
-    for cond in ("L1", "L2"):
+    for cond in ("L1", "L2", "L1-full"):
         b = [r[cond]["band"].get("0.67", {}) for r in rs]
         rec = sum(x.get("recall_hit", 0) for x in b) / max(1, sum(x.get("should", 0) for x in b))
         pre = sum(x.get("precision_hit", 0) for x in b) / max(1, sum(x.get("shown", 0) for x in b))
@@ -308,7 +311,7 @@ def _verdicts(rs: Sequence[dict[str, Any]], agree: float) -> list[str]:
                 [a - b for a, b in zip(acc(cond), acc("F0"), strict=True)], low=NONINFERIOR
             )
         line(f"회의 뒤 {cond}", checks)
-    for cond in ("L1", "L2"):
+    for cond in ("L1", "L2", "L1-full"):
         bands = [r[cond]["band"].get("0.67", {}) for r in rs]
         e = [r[cond]["edges"] for r in rs]
         pr = [r[cond]["pairs"] for r in rs]
