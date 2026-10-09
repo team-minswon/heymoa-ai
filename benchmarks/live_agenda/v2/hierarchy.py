@@ -26,10 +26,65 @@ _GRADES = ["SAME", "CHILD", "PARENT", "NONE"]
 
 
 def main() -> None:
-    if sys.argv[1:2] == ["--five"]:
+    if sys.argv[1:2] == ["--two"]:
+        asyncio.run(_two(sys.argv[2].split(",")))
+    elif sys.argv[1:2] == ["--five"]:
         asyncio.run(_five(sys.argv[2].split(",")))
     else:
         asyncio.run(_run(sys.argv[1].split(",")))
+
+
+async def _two(series_ids: list[str]) -> None:
+    """같은 쌍을 luna medium 으로 「이어짐/없음」 두 등급만 다시 매기고, 다섯 등급 합의를 둘로 접은 정답과 맞댑니다."""
+    luna, grades = Codex("sm"), ["LINKED", "NONE"]
+    holdout = set(json.loads((_SRC / "holdout-ops.json").read_text("utf-8"))["meetings"])
+    out_dir = HOME / "section-hierarchy-2"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    fold = lambda g: None if g is None else ("NONE" if g == "NONE" else "LINKED")  # noqa: E731
+    tp = fp = fn = 0
+    for sid in series_ids:
+        name = sid.replace(":", "_")
+        rows = [
+            json.loads(x)
+            for x in (HOME / "section-hierarchy-5" / f"{name}.jsonl")
+            .read_text("utf-8")
+            .splitlines()
+        ]
+        secs = {s["key"]: s for s in _sections(_series(sid), holdout)}
+        by_b: dict[str, list[dict[str, Any]]] = {}
+        for r in rows:
+            by_b.setdefault(r["b"], []).append(r)
+        limit = asyncio.Semaphore(4)
+
+        async def one(
+            b: str, group: list[dict[str, Any]], secs: Any = secs, limit: Any = limit
+        ) -> None:
+            labels = [f"A{k}" for k in range(1, len(group) + 1)]
+            human = f"B (뒤 회의)\n{_render(secs[b])}\n\n" + "\n\n".join(
+                f"{lab} (앞 회의)\n{_render(secs[r['a']])}"
+                for lab, r in zip(labels, group, strict=True)
+            )
+            schema = _schema(labels)
+            schema["properties"]["pairs"]["items"]["properties"]["grade"]["enum"] = grades
+            async with limit:
+                out = await luna.ask(prompt("hierarchy2"), human, schema)
+            got = {p["a"]: p["grade"] for p in (out or {}).get("pairs", []) if p.get("a") in labels}
+            for lab, r in zip(labels, group, strict=True):
+                r["luna2"] = got.get(lab)
+
+        await asyncio.gather(*(one(b, g) for b, g in by_b.items()))
+        for r in rows:
+            s5, o5 = fold(r.get("sonnet5")), fold(r.get("sol5"))
+            r["agreed2"] = s5 if s5 is not None and s5 == o5 else None
+            if r["agreed2"] and r["luna2"]:
+                tp += r["agreed2"] == "LINKED" and r["luna2"] == "LINKED"
+                fp += r["agreed2"] == "NONE" and r["luna2"] == "LINKED"
+                fn += r["agreed2"] == "LINKED" and r["luna2"] == "NONE"
+        (out_dir / f"{name}.jsonl").write_text(
+            "".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows), "utf-8"
+        )
+        note(f"두 등급 {sid} 끝")
+    note(f"두 등급 합계: 정밀도 {tp}/{tp + fp} · 재현율 {tp}/{tp + fn}")
 
 
 async def _five(series_ids: list[str]) -> None:
