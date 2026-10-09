@@ -9,13 +9,39 @@ from typing import Any
 
 from claude_agent_sdk import ClaudeAgentOptions, ResultMessage, query
 
+from benchmarks.live_agenda.assign import Item
 from benchmarks.live_agenda.tracker import DRIFT, NONE
 from benchmarks.meeting_links.cache import JsonCache, fingerprint
 
 __all__ = ["reference_labels"]
 
 _PROMPT = (Path(__file__).parent / "prompts" / "reference.md").read_text("utf-8")
-_SCHEMA = {
+
+
+def _schema(labels: Sequence[str]) -> dict[str, Any]:
+    return {
+        **_BASE,
+        "properties": {**_BASE["properties"], "members": _members(labels)},
+        "required": [*_BASE["required"], "members"],
+    }
+
+
+def _members(labels: Sequence[str]) -> dict[str, Any]:
+    return {
+        "type": "array",
+        "items": {
+            "type": "object",
+            "properties": {
+                "p": {"type": "string", "enum": list(labels)},
+                "agenda": {"type": ["integer", "null"]},
+            },
+            "required": ["p", "agenda"],
+            "additionalProperties": False,
+        },
+    }
+
+
+_BASE: dict[str, Any] = {
     "type": "object",
     "properties": {
         "agendas": {
@@ -47,12 +73,16 @@ _SCHEMA = {
 
 
 async def reference_labels(
-    lines: Sequence[tuple[str, str]], gate: asyncio.Semaphore, model: str = "sonnet"
-) -> tuple[tuple[int, ...], dict[int, str]] | None:
-    """줄마다 안건 번호·`DRIFT`·`NONE`(구간 밖) 과 안건 제목입니다. 세 번 다 실패하면 None 입니다."""
+    lines: Sequence[tuple[str, str]],
+    items: Sequence[Item],
+    gate: asyncio.Semaphore,
+    model: str = "sonnet",
+) -> tuple[tuple[int, ...], dict[int, str], dict[str, int | None]] | None:
+    """줄마다 안건 번호·`DRIFT`·`NONE`(구간 밖), 안건 제목, 요약마다 안건(무관하면 None) 입니다.
+    세 번 다 실패하면 None 입니다."""
     cache = JsonCache("live-agenda-reference")
-    key = fingerprint(model, _PROMPT, list(lines))
-    raw = cache.get(key) or await _ask(lines, gate, model)
+    key = fingerprint(model, _PROMPT, list(lines), [(i.id, i.content, i.lines) for i in items])
+    raw = cache.get(key) or await _ask(lines, items, gate, model)
     if raw is None:
         return None
     cache.put(key, raw)
@@ -60,11 +90,23 @@ async def reference_labels(
     for seg in raw["segments"]:
         for i in range(max(seg["from"], 1), min(seg["to"], len(lines)) + 1):
             labels[i - 1] = DRIFT if seg["agenda"] is None else seg["agenda"]
-    return tuple(labels), {a["id"]: a["title"] for a in raw["agendas"]}
+    labels_of = {f"P{n}": item.id for n, item in enumerate(items, start=1)}
+    agendas = {a["id"]: a["title"] for a in raw["agendas"]}
+    members: dict[str, int | None] = {item.id: None for item in items}
+    for m in raw["members"]:
+        if m["p"] in labels_of:
+            members[labels_of[m["p"]]] = m["agenda"] if m["agenda"] in agendas else None
+    return tuple(labels), agendas, members
 
 
-async def _ask(lines: Sequence[tuple[str, str]], gate: asyncio.Semaphore, model: str) -> Any:
+async def _ask(
+    lines: Sequence[tuple[str, str]], items: Sequence[Item], gate: asyncio.Semaphore, model: str
+) -> Any:
     text = "\n".join(f"{i} [{s}] {t}" for i, (s, t) in enumerate(lines, start=1))
+    listed = "\n".join(
+        f"P{n} ({item.kind}) {item.content} — 근거 줄 {', '.join(str(x + 1) for x in sorted(item.lines))}"
+        for n, item in enumerate(items, start=1)
+    )
     options = ClaudeAgentOptions(
         model=model,
         system_prompt=_PROMPT,
@@ -73,15 +115,21 @@ async def _ask(lines: Sequence[tuple[str, str]], gate: asyncio.Semaphore, model:
         max_turns=4,
         setting_sources=[],
         cwd=tempfile.gettempdir(),
-        output_format={"type": "json_schema", "schema": _SCHEMA},
+        output_format={
+            "type": "json_schema",
+            "schema": _schema([f"P{n}" for n in range(1, len(items) + 1)]),
+        },
     )
     async with gate:
         for attempt in range(3):
             try:
-                async for message in query(prompt=f"전사 {len(lines)}줄:\n{text}", options=options):
+                async for message in query(
+                    prompt=f"전사 {len(lines)}줄:\n{text}\n\n요약 {len(items)}개:\n{listed}",
+                    options=options,
+                ):
                     if isinstance(message, ResultMessage):
                         got = message.structured_output or json.loads(message.result or "null")
-                        if got and got.get("segments"):
+                        if got and got.get("segments") and "members" in got:
                             return got
             except Exception:  # noqa: BLE001, S110 - 다음 시도로 갑니다
                 pass

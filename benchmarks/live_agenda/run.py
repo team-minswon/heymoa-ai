@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Any
 
 from benchmarks.live_agenda import metrics
+from benchmarks.live_agenda.assign import Item
 from benchmarks.live_agenda.criteria import track_criteria
 from benchmarks.live_agenda.reference import reference_labels
 from benchmarks.live_agenda.tracker import PROMPT, track
@@ -46,8 +47,7 @@ async def _run(tag: str, ids: Sequence[str], roles: Sequence[str], concurrency: 
     out = HOME / "runs" / f"{time.strftime('%Y%m%d-%H%M%S')}-{tag}"
     out.mkdir(parents=True)
     (out / "tracker.md").write_text(PROMPT, "utf-8")
-    meetings, donors = _load(ids)
-    cases = {mid: _inject(mid, lines, donors) for mid, lines in meetings.items()}
+    cases = build_cases(ids)
     gate, judge_gate = asyncio.Semaphore(concurrency), asyncio.Semaphore(2)
     models = {r: CodexRegistry(*ROLES[r]).chat_model(None) for r in roles}
 
@@ -56,7 +56,7 @@ async def _run(tag: str, ids: Sequence[str], roles: Sequence[str], concurrency: 
             return mid, role, await track(models[role], cases[mid][0])
 
     refs, tracks = await asyncio.gather(
-        asyncio.gather(*(reference_labels(cases[m][0], judge_gate) for m in cases)),
+        asyncio.gather(*(reference_labels(cases[m][0], cases[m][2], judge_gate) for m in cases)),
         asyncio.gather(*(tracked(m, r) for m in cases for r in roles)),
     )
     reference = dict(zip(cases, refs, strict=True))
@@ -72,6 +72,39 @@ async def _run(tag: str, ids: Sequence[str], roles: Sequence[str], concurrency: 
 Lines = list[tuple[str, str]]
 Props = list[tuple[str, str, str, list[int]]]
 """(id, 종류, 본문, 근거 줄 위치 또는 sequence) 입니다."""
+
+
+def build_cases(ids: Sequence[str]) -> dict[str, tuple[Lines, list[tuple[int, int]], list[Item]]]:
+    """회의마다 (주입 뒤 전사, 주입 구간, 요약). 요약은 그 회의의 것(근거를 주입 뒤 위치로 옮김)과 주입한 조각의 것입니다."""
+    meetings, donors = _load(ids)
+    proposals = _proposals(ids)
+    cases = {}
+    for mid, lines in meetings.items():
+        injected, spans, off_topic = _inject(mid, lines, donors)
+        items = [
+            Item(pid, kind, text, tuple(_shift(s - 1, spans) for s in seqs))
+            for pid, kind, text, seqs in proposals[mid]
+        ]
+        items += [Item(pid, kind, text, tuple(at)) for pid, kind, text, at in off_topic]
+        cases[mid] = (injected, spans, items)
+    return cases
+
+
+def _proposals(ids: Sequence[str]) -> dict[str, Props]:
+    out = {}
+    for path in [*(_SOURCE / "series").glob("*.json"), *(_SOURCE / "series-ops").glob("*.json")]:
+        for m in json.loads(path.read_text("utf-8"))["meetings"]:
+            if m["id"] in ids:
+                out[m["id"]] = [(p[0], p[1], p[2], p[3]) for p in m["proposals"] if p[3]]
+    return out
+
+
+def _shift(index: int, spans: Sequence[tuple[int, int]]) -> int:
+    """원래 전사의 줄 위치를 주입 뒤 위치로 옮깁니다. 구간은 주입 뒤 좌표로 앞에서부터 놓였습니다."""
+    for start, end in spans:
+        if index >= start:
+            index += end - start
+    return index
 
 
 def _load(ids: Sequence[str]) -> tuple[dict[str, Lines], list[tuple[Lines, Props]]]:
@@ -166,7 +199,7 @@ def _measure_reference(mid: str, case: Any, ref: Any) -> dict[str, Any]:
     if ref is None:
         return {"meeting": mid, "role": "ref", "failed": True}
     row = _common(mid, "ref", list(ref[0]), case[1])
-    row.update(agendas=ref[1])
+    row.update(agendas=ref[1], members=ref[2])
     return row
 
 
