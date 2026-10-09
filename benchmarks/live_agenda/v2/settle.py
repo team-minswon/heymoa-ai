@@ -112,12 +112,12 @@ def _render(
         summaries.append(
             f"P{n} ({it.kind}) {it.content}"
             if mode == "F1c"
-            else f"P{n} ({it.kind}) {it.content} — 근거 줄 {where} [{speaker}] {text[:100]}"
+            else f"P{n} ({it.kind}) {it.content} — 근거 줄 {where} [{speaker}] {text[: 200 if mode == 'F1L' else 100]}"
         )
     parts.append(
         "요약:\n" + "\n".join(summaries)
     )  # 개수를 앞에 두면 요약이 늘 때마다 캐시 앞부분이 깨집니다
-    if mode in ("F1", "F1c", "F2") and live is not None:
+    if mode in ("F1", "F1c", "F1L", "F2") and live is not None:
         number = {it.id: n for n, it in enumerate(order, start=1)}
         rows = [
             f"{aid}. {t}{' (완료)' if aid in live.done else ''}" for aid, t in live.agendas.items()
