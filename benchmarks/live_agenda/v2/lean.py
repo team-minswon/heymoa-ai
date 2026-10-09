@@ -8,6 +8,7 @@
 
 import argparse
 import asyncio
+import itertools
 import json
 import pickle
 import statistics
@@ -118,6 +119,36 @@ async def _run(
     print(out)
 
 
+def _bcubed_lines(cases: dict[str, Any], got: dict[str, Any]) -> list[str]:
+    """판정자 표 넷과 B-cubed F1 로 맞댑니다. 판정자끼리의 값이 그 회의에서 닿을 수 있는 천장입니다."""
+    out = ["", "| 회의 | 요약 | 판정자끼리 | F0 | 주기 확정 |", "|---|---|---|---|---|"]
+    acc: list[tuple[int, float, float, float]] = []
+    for mid, g in got.items():
+        ids = [i.id for i in cases[mid][1]]
+        votes = [{p: r.members.get(p) for p in ids} for r in g["refs"] if r is not None]
+        ceil = statistics.mean(score.bcubed(a, b) for a, b in itertools.permutations(votes, 2))
+        f0 = statistics.mean(
+            score.bcubed({p: g["F0"].members.get(p) for p in ids}, v) for v in votes
+        )
+        parts, prev = [], None
+        for _, sub, st in g.get("periodic", []):
+            st = prev if st.failed and prev is not None else st
+            prev = st
+            sid = [i.id for i in sub]
+            pm = {p: st.members.get(p) for p in sid}
+            parts.append(
+                (len(sid), statistics.mean(score.bcubed(pm, {p: v[p] for p in sid}) for v in votes))
+            )
+        per = sum(n * f for n, f in parts) / sum(n for n, _ in parts) if parts else float("nan")
+        acc.append((len(ids), ceil, f0, per))
+        out.append(f"| {mid} | {len(ids)} | {ceil:.2f} | {f0:.2f} | {per:.2f} |")
+    mean = [statistics.mean(a[k] for a in acc) for k in (1, 2, 3)]
+    out.append(
+        f"| 회의 평균 | | {mean[0]:.2f} | {mean[1]:.2f} ({mean[1] / mean[0]:.0%}) | {mean[2]:.2f} ({mean[2] / mean[0]:.0%}) |"
+    )
+    return out
+
+
 def _as_state(st: Settled) -> State | None:
     """직전 확정을 회의 중 상태로 바꿔 다음 확정의 출발점으로 줍니다. 실패한 확정은 넘기지 않습니다."""
     if st.failed:
@@ -211,6 +242,7 @@ def _report(tag: str, policy: Promotion, cases: dict[str, Any], got: dict[str, A
         ),
         "",
         "판단 준거: " + " · ".join(f"{k} {v}" for k, v in verdict.items()),
+        *_bcubed_lines(cases, got),
     ]
     return "\n".join(lines) + "\n"
 

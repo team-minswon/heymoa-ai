@@ -11,6 +11,7 @@ from benchmarks.live_agenda.v2.prompts import RELATIONS
 
 __all__ = [
     "agreed_members",
+    "bcubed",
     "remention",
     "alert_items",
     "band",
@@ -336,3 +337,23 @@ def remention(
         last[a] = x  # type: ignore[index]
         prev_agenda = a
     return out
+
+
+def bcubed(pred: Mapping[str, int | None], gold: Mapping[str, int | None]) -> float:
+    """B-cubed F1 입니다. 요약마다 같은 안건에 함께 든 요약 집합을 맞대므로 안건 번호를 대응하지 않고, 안건 크기가
+    갈려도 망가지지 않습니다. 안건 밖 요약은 저마다 혼자인 묶음으로 봅니다."""
+    keys = [p for p in gold if p in pred]
+    if not keys:
+        return float("nan")
+
+    def groups(m: Mapping[str, int | None]) -> dict[str, frozenset[str]]:
+        by: dict[int, set[str]] = {}
+        for p in keys:
+            if m[p] is not None:
+                by.setdefault(m[p], set()).add(p)  # type: ignore[arg-type]
+        return {p: frozenset(by[m[p]]) if m[p] is not None else frozenset({p}) for p in keys}  # type: ignore[index]
+
+    gp, gg = groups(pred), groups(gold)
+    prec = sum(len(gp[p] & gg[p]) / len(gp[p]) for p in keys) / len(keys)
+    rec = sum(len(gp[p] & gg[p]) / len(gg[p]) for p in keys) / len(keys)
+    return 2 * prec * rec / (prec + rec) if prec + rec else 0.0
