@@ -55,6 +55,8 @@ class LinkRun:
     parse_failures: int = 0
     rounds: list[tuple[int, list[str], bool]] = field(default_factory=list)
     """스냅숏과 짝인 바퀴 기록 (묶음 번호, 이번에 들어간 요약 id, 호출이 전부 실패했나). 연산은 앞뒤 스냅숏 차이로 복원합니다."""
+    bad_attach: list[Any] = field(default_factory=list)
+    """없는 안건에 붙이려 한 값입니다(무엇을 안건 번호로 착각하는지 보려고)."""
     dead_rounds: int = 0
     """호출이 전부 실패해 관계와 안건이 함께 빈 바퀴 수입니다. 실패를 성공한 빈 출력으로 세지 않으려고 따로 둡니다."""
     field_failures: dict[str, int] = field(default_factory=dict)
@@ -337,6 +339,7 @@ def _agenda(
             state.waiting.pop(src.id, None)
         else:
             _fail(run, "attach")
+            run.bad_attach.append((a.get("agenda"), sorted(state.agendas)))
             state.waiting.setdefault(src.id, (rnd, None))
         return
     title = (a["title"] or "").strip() or None
