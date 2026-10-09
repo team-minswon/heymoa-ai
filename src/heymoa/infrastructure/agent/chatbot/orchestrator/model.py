@@ -5,18 +5,21 @@
 """
 
 import asyncio
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from typing import Any
 
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import AnyMessage
-from langchain_core.runnables import Runnable
+from langchain_core.runnables import Runnable, RunnableConfig
 from langgraph.runtime import Runtime
 
 from heymoa.application.policies.chat import HistoryLimits, ResolvedProfile
+from heymoa.domain.entities.chat import ChatTurn
 from heymoa.infrastructure.agent.chatbot.citation_marks import strip_marks
 from heymoa.infrastructure.agent.chatbot.context.history import fold_history
 from heymoa.infrastructure.agent.chatbot.context.retrievers import Retriever
+from heymoa.infrastructure.agent.chatbot.context.situation import before_question, situation_block
+from heymoa.infrastructure.agent.chatbot.context.sources import context_blocks
 from heymoa.infrastructure.agent.chatbot.orchestrator.binding import INTEGRATIONS, Binding
 from heymoa.infrastructure.agent.chatbot.orchestrator.repair import Ask, repair_answer
 from heymoa.infrastructure.agent.chatbot.state import (
@@ -27,6 +30,7 @@ from heymoa.infrastructure.agent.chatbot.state import (
     TURN_CONTENT,
     AgentState,
 )
+from heymoa.infrastructure.agent.chatbot.stream.wording import rename_reference_numbers
 from heymoa.infrastructure.agent.chatbot.visible_text import (
     holds_as_plan,
     round_break,
@@ -40,18 +44,20 @@ from heymoa.infrastructure.llm.prompts import (
     Stable,
     call_linked,
 )
-from heymoa.infrastructure.llm.template import Sections, assemble
+from heymoa.infrastructure.llm.template import Sections, assemble, insert_before_slots
 from heymoa.infrastructure.observability import ASSEMBLE, CONTEXT_FETCH, MODEL
 from heymoa.infrastructure.rendering.data_tags import fence
 from heymoa.infrastructure.rendering.plan import SECTION, plan_section
 from heymoa.infrastructure.runtime import AgentContext
 
-__all__ = ["build_model_node"]
+__all__ = ["Pick", "build_model_node"]
+
+type Pick = Callable[[ChatTurn], tuple[ResolvedProfile, BaseChatModel]]
+"""턴에 맞는 profile 과 그 오케스트레이터 모델입니다. 그래프는 하나라 턴마다 여기서 고릅니다."""
 
 
 def build_model_node(
-    profile: ResolvedProfile,
-    model: BaseChatModel,
+    pick: Pick,
     prompts: PromptSource,
     binding: Binding,
     retriever: Retriever,
@@ -59,15 +65,18 @@ def build_model_node(
 ) -> Node:
     async def call_model(state: AgentState, runtime: Runtime[AgentContext]) -> dict[str, Any]:
         metrics = runtime.context.metrics
+        profile, model = pick(runtime.context.turn)
         # 지난 턴(과 승인 앞 조각)이 매긴 번호를 먼저 깝니다. 직결 도구는 늘 이 노드 뒤에
         # 도니 여기서 깔면 도구도 같은 표를 봅니다. checkpoint 를 따로 읽지 않습니다.
         runtime.context.references.merge_state(state.get(REFERENCES))
         with metrics.stage(CONTEXT_FETCH):
             # 둘이 서로를 안 기다립니다. 순차로 두면 왕복 하나가 TTFT에 그대로 붙습니다.
             prompt, sections = await asyncio.gather(
-                prompts.resolve(profile.orchestrator().prompt),
+                _instruction(prompts, profile),
                 _turn_sections(retriever, binding, runtime.context),
             )
+            # 지도가 노트를 먼저 읽게 둔 뒤 부릅니다. 같은 노트는 턴 캐시에서 옵니다.
+            extra = await context_blocks(profile, runtime.context)
         with metrics.stage(ASSEMBLE):
             tools = binding.visible(runtime.context)
             # 한 번에 여러 도구를 부르게 둡니다. 노트 넷을 읽는 턴이 왕복 넷이 아니라
@@ -76,13 +85,18 @@ def build_model_node(
             bound = model.bind_tools(tools, parallel_tool_calls=True) if tools else model
             # 접은 사본을 넘깁니다. 상태는 그대로 둡니다 — 접는 것을 되돌릴 수
             # 없게 되고, 다음 턴에 더 접을 수도 없습니다.
-            messages = fold_history(
-                state[MESSAGES], intact_turns=history.intact_turns, max_chars=history.max_chars
+            messages = before_question(
+                fold_history(
+                    state[MESSAGES], intact_turns=history.intact_turns, max_chars=history.max_chars
+                ),
+                _joined(situation_block(runtime.context.turn, runtime.context.references), extra),
             )
         with metrics.stage(MODEL):
             # 프롬프트가 슬롯으로 근거 자리를 정합니다. 슬롯이 없으면 지시 뒤에 순서대로 붙습니다.
             fixed, shared = assemble(prompt.text, {**sections, **_plan(state)})
-            response = await call_linked(bound, prompt, fixed, shared, messages)
+            response = await call_linked(
+                bound, prompt, fixed, shared, messages, config=_traced(profile)
+            )
         metrics.record_usage(response.usage_metadata, response.id)
         response = await repair_answer(
             response,
@@ -102,7 +116,9 @@ def build_model_node(
             profile.repair.enabled
             or holds_as_plan(visible, profile.limits.rendering.plan_hold_chars)
         )
-        answer = "" if planned else strip_marks(visible)
+        # 저장되는 답은 흘린 답과 같아야 해서 스트림과 같은 순서로 표식을 걷고 번호를 바꿉니다.
+        references = runtime.context.references
+        answer = "" if planned else rename_reference_numbers(strip_marks(visible), references)
         return {
             MESSAGES: [response],
             # 스트림과 같이 표식을 걷은 본문입니다. 표식 있는 전문은 `MESSAGES` 에 남습니다.
@@ -130,6 +146,24 @@ def _asker(
         return await call_linked(bound, prompt, fixed, shared, [*messages, *extra])
 
     return ask
+
+
+def _traced(profile: ResolvedProfile) -> RunnableConfig:
+    """추적은 기본 지시문에 잇고, 이 턴에 끼운 안내 절과 profile 은 metadata 로 남깁니다."""
+    return {"metadata": {"chat_profile": profile.key, "chat_guide": profile.spec.guide or ""}}
+
+
+def _joined(*blocks: str) -> str:
+    return "\n\n".join(block for block in blocks if block)
+
+
+async def _instruction(prompts: PromptSource, profile: ResolvedProfile) -> ResolvedPrompt:
+    """기본 지시문의 근거 앞에 이 상황의 안내 절을 끼웁니다. 추적은 기본 지시문에 잇습니다."""
+    base = prompts.resolve(profile.orchestrator().prompt)
+    if profile.spec.guide is None:
+        return await base
+    resolved, guide = await asyncio.gather(base, prompts.resolve(profile.spec.guide))
+    return resolved._replace(text=insert_before_slots(resolved.text, guide.text))
 
 
 def _plan(state: AgentState) -> Sections:

@@ -17,7 +17,7 @@ from langchain_core.messages import BaseMessage, SystemMessage
 
 from heymoa.infrastructure.llm.prompts import PerRun, Stable, per_run, stable
 
-__all__ = ["SLOT", "Sections", "assemble", "slot_names"]
+__all__ = ["SLOT", "Sections", "assemble", "insert_before_slots", "slot_names"]
 
 SLOT = re.compile(r"\{\{\s*([a-z][a-z0-9_]*)\s*\}\}")
 """Langfuse 텍스트 프롬프트의 변수 표기와 같습니다. 그쪽 화면에서도 변수로 보입니다."""
@@ -57,6 +57,17 @@ def assemble(
     messages: list[BaseMessage] = [SystemMessage(filled)] if filled else []
     messages.extend(trailing(body) for name, body in sections.items() if name not in used and body)
     return stable(SystemMessage(head)), per_run(*messages)
+
+
+def insert_before_slots(text: str, insert: str) -> str:
+    """본문의 첫 슬롯 앞에 글을 끼웁니다. 슬롯이 없으면 맨 뒤에 붙입니다.
+
+    끼운 글은 첫 슬롯 앞이라 캐시가 먹는 자리(`Stable`)에 섭니다. 안내 절처럼 배포 사이에만 바뀌는
+    글을 넣는 자리이고, 실행마다 바뀌는 글을 넣으면 그 뒤가 매 턴 캐시를 놓칩니다.
+    """
+    first = SLOT.search(text)
+    at = len(text) if first is None else first.start()
+    return f"{text[:at].rstrip()}\n\n{insert.strip()}\n\n{text[at:]}".rstrip() + "\n"
 
 
 def slot_names(text: str) -> tuple[str, ...]:

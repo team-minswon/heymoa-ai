@@ -2,7 +2,7 @@
 
 from collections.abc import AsyncGenerator, AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from pathlib import Path
 
 from langchain_core.callbacks import BaseCallbackHandler
@@ -39,7 +39,8 @@ class ChatAdapter:
     async def rows(self, cases: CaseSet[ChatCase], run: RunContext) -> AsyncGenerator[Row]:
         prompts = StaticPrompts(run.policies.prompt_fallbacks)
         async with _searches(run) as (search_for, proposals):
-            for case_id, case in cases.cases:
+            for case_id, original in cases.cases:
+                case = replace(original, note_state=run.note_state)
                 row: Row = {
                     "condition": run.condition,
                     "case_id": case_id,

@@ -1,4 +1,4 @@
-"""`AgentRunner` 구현. 그래프를 profile마다 한 번 컴파일해 두고 턴마다 세션을 엽니다."""
+"""`AgentRunner` 구현. 그래프를 한 번 컴파일해 두고 턴마다 세션을 엽니다."""
 
 import asyncio
 from collections.abc import AsyncGenerator
@@ -72,7 +72,7 @@ class LangGraphAgentRunner(AgentRunner):
         self._contexts = contexts
         self._checkpointer = checkpointer
         self._callbacks = callbacks
-        self._graphs: dict[str, AgentGraph] = {}
+        self._compiled: AgentGraph | None = None
 
     @asynccontextmanager
     async def session(
@@ -90,7 +90,7 @@ class LangGraphAgentRunner(AgentRunner):
         다를 수 있어 checkpoint(그래프 state 와 interrupt payload)가 갖습니다.
         """
         profile = self._policy.select_profile(turn)
-        graph = self._graph_for(profile)
+        graph = self._graph(profile)
         # 조회 창구의 수명은 `TurnContext`가 갖습니다. 여기서 만들고 닫으면 그
         # 뒷정리가 그래프 코드에 섞입니다.
         # 이 턴 전용 콜백입니다. `measure`가 끝날 때 여기서 trace id를 받아 갑니다.
@@ -122,24 +122,29 @@ class LangGraphAgentRunner(AgentRunner):
         세션을 안 엽니다 — 계측도 조회 창구도 필요 없고, 여는 순간 답하지 않은 실행 하나가
         지표에 남습니다.
         """
-        graph = self._graph_for(self._policy.select_profile(turn))
+        graph = self._graph(self._policy.select_profile(turn))
         snapshot = await graph.aget_state({"configurable": {"thread_id": turn.chat_id}})
         if not snapshot.interrupts:
             return None
         return to_approval_request(snapshot.interrupts[0].value).approval_id
 
-    def _graph_for(self, profile: ResolvedProfile) -> AgentGraph:
-        """profile 하나에 그래프 하나입니다. 기동 뒤 첫 턴에 한 번 컴파일합니다."""
-        if profile.key not in self._graphs:
-            self._graphs[profile.key] = build_agent_graph(
+    def _graph(self, profile: ResolvedProfile) -> AgentGraph:
+        """그래프는 하나입니다. 기동 뒤 첫 턴에 그 턴의 profile 로 한 번 컴파일합니다.
+
+        profile 마다 그래프를 두면 승인 카드와 재개 사이에 profile 이 바뀔 때 대기 중인 interrupt 가
+        다른 그래프의 노드에 남습니다. 도구와 갈래가 profile 과 상관없이 같아 하나로 둡니다.
+        """
+        if self._compiled is None:
+            self._compiled = build_agent_graph(
                 profile,
+                self._policy.select_profile,
                 self._models,
                 self._prompts,
                 self._catalog,
                 self._deps,
                 self._checkpointer,
             )
-        return self._graphs[profile.key]
+        return self._compiled
 
     def _build_events(self, profile: ResolvedProfile, context: AgentContext) -> GraphEvents:
         """고쳐 쓰기를 켜면 답을 노드가 끝낼 때 흘립니다. 토큰은 덧붙이기만 되는 계약이라 흘린 답은 못 바꿉니다."""

@@ -137,3 +137,20 @@ def test_도구_결과가_서버의_실제_노트를_담습니다(
     turn()
 
     assert "짝 회의" in json.dumps(fake_model(f"/seen?since={since}")["inputs"], ensure_ascii=False)
+
+
+def test_서버가_보내는_노트_상태와_시작_시각을_받아_끝까지_돕니다(seeded: None, turn: Turn) -> None:
+    """server(APP-927)가 턴 컨텍스트 설정을 켜면 싣는 모양 그대로입니다(APP-928).
+
+    server 는 `ISO_OFFSET_DATE_TIME` 이라 소수 초가 붙어 옵니다. 요청 스키마가 모르는 필드를 거절하므로
+    이름이 하나라도 어긋나면 여기서 202 가 아니라 422 입니다.
+    """
+    status, frames = turn(
+        noteIds=[NOTE],
+        noteStates=[
+            {"noteId": NOTE, "meetingStatus": "IN_PROGRESS", "analysisFlowStatus": "DIARIZING"}
+        ],
+        requestedAt="2026-10-08T14:40:12.123456+09:00",
+    )
+
+    assert (status, _events(frames)[-1]) == (202, "message_end")

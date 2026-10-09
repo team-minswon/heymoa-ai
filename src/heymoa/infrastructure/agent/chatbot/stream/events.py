@@ -5,6 +5,7 @@
 """
 
 from collections.abc import Callable, Iterator, Mapping
+from dataclasses import replace
 from typing import Any
 
 from langchain_core.messages import AIMessage, AIMessageChunk, ToolMessage
@@ -19,6 +20,7 @@ from heymoa.infrastructure.agent.chatbot.stream.tool_cards import ToolCards
 from heymoa.infrastructure.agent.chatbot.stream.wording import (
     count_internal_terms,
     count_reference_numbers,
+    rename_reference_numbers,
 )
 from heymoa.infrastructure.agent.chatbot.visible_text import (
     holds_as_plan,
@@ -82,7 +84,11 @@ class GraphEvents:
         self._references = references
         self._cards = ToolCards(catalog, skips, references)
         self._narrated: dict[tuple[str, ...], list[str]] = {}
-        self._marks = MarkStripper()
+        self._marks = MarkStripper(self._renamed)
+        self._last_line: str | None = None
+        self._narrations: set[int] = set()
+        """화면에 내기 전에 길이를 자를 계획 문장 진행 줄입니다."""
+        """바로 앞에 낸 진행 줄입니다. 다른 사건이 끼면 비웁니다."""
         self._hold_chars = hold_chars
         self._report_leak = report_leak
         self._opening: str | None = ""
@@ -127,7 +133,39 @@ class GraphEvents:
         )
         for event in events:
             self._count_wording(event)
-            yield event
+            shown = self._on_screen(event)
+            # 바로 앞 진행 줄과 같은 줄은 내지 않습니다. 같은 때를 알리는 자리가 둘인 갱신에서 같은 줄이 두 번 섰습니다.
+            if isinstance(shown, ThinkingDelta) and shown.text == self._last_line:
+                continue
+            self._last_line = shown.text if isinstance(shown, ThinkingDelta) else None
+            yield shown
+
+    def _renamed(self, text: str) -> str:
+        """답 조각의 맨 번호를 화면 말로 바꿉니다. 바꾼 수는 진행 줄과 같은 지표에 셉니다."""
+        if numbers := count_reference_numbers(text, self._references):
+            self._report_wording(numbers, 0)
+        return rename_reference_numbers(text, self._references)
+
+    def _narration(self, text: str) -> ThinkingDelta:
+        """계획 문장 진행 줄입니다. 지금 자르고, 화면 말로 바꿔 길어지면 다시 자르도록 표시해 둡니다."""
+        event = ThinkingDelta(_line(_clip(text, self._narration_chars)))
+        self._narrations.add(id(event))
+        return event
+
+    def _on_screen(self, event: TurnEvent) -> TurnEvent:
+        """진행 줄과 단계 줄의 맨 번호를 화면 말로 바꿉니다. 세는 것은 바꾸기 전 글로 합니다.
+
+        계획 문장은 바꾼 뒤에 자릅니다. 번호가 이름으로 늘어나도 화면 한 줄을 넘지 않게 하려는 것입니다.
+        """
+        if isinstance(event, ThinkingDelta):
+            text = rename_reference_numbers(event.text, self._references)
+            if id(event) in self._narrations:
+                self._narrations.discard(id(event))
+                text = _line(_clip(text.removesuffix("\n"), self._narration_chars))
+            return replace(event, text=text)
+        if isinstance(event, ToolStarted) and event.summary:
+            return replace(event, summary=rename_reference_numbers(event.summary, self._references))
+        return event
 
     def _count_wording(self, event: TurnEvent) -> None:
         """화면에 서는 줄에 사용자가 모르는 말이 섞였는지 셉니다. 진행 줄과 단계 줄만 봅니다."""
@@ -167,7 +205,6 @@ class GraphEvents:
     def _from_node(
         self, node: str, namespace: tuple[str, ...], payload: Mapping[str, Any]
     ) -> Iterator[TurnEvent]:
-        yield from self._todo_progress(payload.get(PLAN))
         messages = payload.get(MESSAGES) or payload.get(PROVIDER_MESSAGES) or []
         for message in messages:
             if isinstance(message, AIMessage):
@@ -195,6 +232,9 @@ class GraphEvents:
                     self._concluded.add(done)
                     yield from _thinking(result.outcome)
                 yield from _thinking(self._progress.answering_line_after(done))
+        # 계획이 끝난 갱신에는 마지막 할 일의 위임과 결과가 같이 실립니다. 그것을 먼저 닫아야
+        # 「답」 줄이 계획 끝에서 한 번만 섭니다.
+        yield from self._todo_progress(payload.get(PLAN))
 
     def _todo_progress(self, plan: object) -> Iterator[TurnEvent]:
         """새 할 일 목록을 마크다운 번호 목록으로 한 번, 끝난 할 일마다 진행 줄 하나를 흘립니다. 예: 1. 완료 — 계약서 검토."""
@@ -247,9 +287,9 @@ class GraphEvents:
         text = strip_marks(to_visible_text(message.content))
         if message.tool_calls:
             if text.strip():
-                yield ThinkingDelta(_line(_clip(text.strip(), self._narration_chars)))
+                yield self._narration(text.strip())
             return
-        yield from self._answer_delta(text)
+        yield from self._answer_delta(self._renamed(text))
         self._round_open = True
 
     def _answer_delta(self, text: str) -> Iterator[TurnEvent]:
@@ -279,14 +319,14 @@ class GraphEvents:
         if all(self._hands_back(str(call["name"])) for call in message.tool_calls):
             return
         if buffered:
-            yield ThinkingDelta(_line(_clip(buffered, self._narration_chars)))
+            yield self._narration(buffered)
 
     def _calls_back(self, chunk: AIMessageChunk) -> bool:
         """이 조각이 보고처럼 결과를 돌려주는 호출을 시작했나. 이름은 호출의 첫 조각에만 실립니다."""
         return any(self._hands_back(str(call.get("name") or "")) for call in chunk.tool_call_chunks)
 
 
-def _thinking(line: str | None) -> Iterator[TurnEvent]:
+def _thinking(line: str | None) -> Iterator[ThinkingDelta]:
     """고정 진행 줄이 있으면 냅니다."""
     if line:
         yield ThinkingDelta(_line(line))

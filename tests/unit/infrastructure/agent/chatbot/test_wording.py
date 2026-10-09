@@ -1,9 +1,10 @@
 """화면에 나간 줄에 섞인 회의록 번호와 내부 말을 세기만 하나(APP-848)."""
 
-from heymoa.application.services.chat.chat_references import ChatReferences
+from heymoa.application.services.chat.chat_references import ChatReferences, ProposalHandle
 from heymoa.infrastructure.agent.chatbot.stream.wording import (
     count_internal_terms,
     count_reference_numbers,
+    rename_reference_numbers,
 )
 
 
@@ -55,3 +56,23 @@ def test_조사를_길게_이어_붙여도_바로_끝난다() -> None:
     count_internal_terms("전사" + "이나" * 200 + "자")
 
     assert time.perf_counter() - started < 2
+
+
+def test_표에_있는_번호로_시작하는_더_긴_번호는_바꾸지_않는다() -> None:
+    """N1 만 있을 때 「N10」 을 「출시 회의0」 으로 바꾸면 사용자가 쓴 말이 깨집니다."""
+    references = ChatReferences()
+    references.named(references.notes.label_of("0NOTE1"), "출시 회의")
+
+    assert rename_reference_numbers("N10 과 N1", references) == "N10 과 출시 회의"
+
+
+def test_명제_번호는_지도가_실은_내용으로_부른다() -> None:
+    """명제는 이름을 따로 적지 않고 이 턴 지도의 내용 앞부분으로 부릅니다."""
+    references = ChatReferences()
+    label = references.proposals.label_of(ProposalHandle("0NOTE1", "p1"))
+    references.proposal_titles[label] = "결정: 배포는 금요일"
+
+    assert (
+        rename_reference_numbers(f"{label} 를 봅니다", references)
+        == "결정: 배포는 금요일 를 봅니다"
+    )

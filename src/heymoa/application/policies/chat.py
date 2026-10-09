@@ -5,17 +5,19 @@
 """
 
 from collections.abc import Collection, Mapping
-from typing import Self
+from typing import Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from heymoa.application.dto.project_knowledge import MAX_PAGE_SIZE
-from heymoa.application.policies.chat_scope import SCOPES, ProfileMatch
+from heymoa.application.policies.chat_scope import SCOPES, ProfileMatch, scope_of
 from heymoa.application.policies.nodes import Capability, NodeSpec
 from heymoa.domain.entities.chat import ChatTurn
 
 __all__ = [
     "ChatPolicy",
+    "ContextBlock",
+    "ContextSources",
     "DelegationSpec",
     "ExplorerSpec",
     "HistoryLimits",
@@ -270,8 +272,8 @@ class ProgressLines(BaseModel):
     reporting: str = Field(default="찾은 내용을 정리하고 있어요", min_length=1)
     """탐색 agent 가 보고를 쓰기 시작할 때입니다."""
 
-    answering: str = Field(default="찾은 내용으로 답을 쓰고 있어요", min_length=1)
-    """맡긴 탐색이 모두 돌아와 오케스트레이터가 답으로 넘어갈 때입니다."""
+    answering: str = Field(default="찾은 내용을 모았어요", min_length=1)
+    """맡긴 탐색이 모두 돌아왔을 때입니다. 다음이 답인지 외부 작업인지는 아직 모르므로 답을 약속하지 않습니다."""
 
 
 class PlanSpec(BaseModel):
@@ -292,29 +294,65 @@ class PlanSpec(BaseModel):
     """함께 도는 탐색 수입니다. 넘는 할 일은 앞 묶음이 끝난 뒤 돕니다."""
 
 
-class ProfileSpec(BaseModel):
-    """활성 범위 하나에서 무엇으로 답하나입니다."""
+class RecentTranscriptSpec(BaseModel):
+    """회의 중 질문 앞에 싣는 최근 확정 발언입니다. 「방금」을 도구 왕복 없이 답하게 합니다."""
 
     model_config = ConfigDict(frozen=True)
 
+    lines: int = Field(gt=0)
+    """마지막에서부터 싣는 줄 수입니다. 턴마다 바뀌는 블록이라 늘리면 매 턴 캐시 밖 토큰이 늡니다."""
+
+    line_chars: int = Field(gt=0)
+    """한 줄 본문의 상한입니다. 긴 발언은 앞부분만 싣고 전문은 탐색이 찾습니다."""
+
+
+class ReviewDigestSpec(BaseModel):
+    """검토 가능한 회의의 질문 앞에 싣는 검토 현황입니다."""
+
+    model_config = ConfigDict(frozen=True)
+
+    overview_chars: int = Field(gt=0)
+    """분석 개요 첫머리의 상한입니다. 전문은 탐색이 읽습니다."""
+
+
+class ContextSources(BaseModel):
+    """profile 이 이름으로 고르는 보조 블록의 예산입니다. 블록을 더하면 여기 한 칸과 소스 하나입니다."""
+
+    model_config = ConfigDict(frozen=True)
+
+    recent_transcript: RecentTranscriptSpec
+    review_digest: ReviewDigestSpec
+
+
+type ContextBlock = Literal["recent_transcript", "review_digest"]
+
+
+class ProfileSpec(BaseModel):
+    """활성 범위와 노트 상태 하나에서 무엇으로 답하나입니다. 도구는 고르지 않습니다.
+
+    도구는 정책에 정의된 탐색 agent·provider 전부이고 profile 과 상관없이 같습니다. 상태마다 도구가
+    바뀌면 같은 규칙이 server 와 두 벌이 되고, 도구 목록이 턴마다 바뀌어 캐시가 깨집니다.
+    """
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
     when: ProfileMatch = Field(default_factory=ProfileMatch)
     """이 profile 을 고르는 활성 범위입니다. 순서대로 처음 맞는 것이 이기고, 마지막은 조건이 없어야 합니다."""
+
+    context: tuple[ContextBlock, ...] = ()
+    """이 상황에서 질문 앞에 더 싣는 보조 블록입니다. 없는 이름은 기동에서 막힙니다."""
+
+    guide: str | None = Field(default=None, min_length=1)
+    """이 상황의 안내 절 이름입니다. 오케스트레이터가 기본 지시문의 근거 앞에 끼웁니다. 공통 규칙은
+    기본 지시문(`orchestrator.prompt`)에 한 번만 두고, 여기에는 이 화면·상태에서 다른 것만 둡니다."""
 
     orchestrator: OrchestratorSpec
     """라우터이면서 최종 답을 쓰는 쪽입니다. 별도 프리앰블 노드는 없습니다 — 핸드오프
     도구를 부르기 전에 흘리는 텍스트가 그 역할을 하고, 도구를 안 부르면 그게 곧 답입니다."""
 
-    explorers: tuple[str, ...] = ()
-    """이 범위에서 맡길 수 있는 탐색 agent 입니다. 맡기는 구조를 끄면 이들의 도구가 오케스트레이터에 직결됩니다."""
-
-    providers: tuple[str, ...] = ()
-    """이 역할이 넘길 수 있는 곳입니다. 좁히면 오케스트레이터가 읽는 스키마도 줄어듭니다."""
-
-    overrides: Mapping[str, Mapping[str, object]] = Field(default_factory=dict)
-
 
 class ResolvedProfile(BaseModel):
-    """고른 역할과 그 역할이 실제로 쓸 provider들입니다. override가 이미 얹혀 있습니다."""
+    """고른 역할과 그 역할이 쓰는 도구·예산입니다. 도구는 profile 과 상관없이 정책의 정의 전부입니다."""
 
     model_config = ConfigDict(frozen=True)
 
@@ -322,6 +360,8 @@ class ResolvedProfile(BaseModel):
     spec: ProfileSpec
     providers: Mapping[str, ProviderSpec]
     limits: TurnLimits
+    sources: ContextSources | None = None
+    """보조 블록의 예산입니다. 정책이 정하고, profile 의 `context` 가 비면 쓰지 않습니다."""
     explorers: Mapping[str, ExplorerSpec] = Field(default_factory=dict)
     delegation: DelegationSpec = Field(default_factory=DelegationSpec)
     repair: RepairSpec = Field(default_factory=RepairSpec)
@@ -361,12 +401,14 @@ class ChatPolicy(BaseModel):
     model_config = ConfigDict(frozen=True)
 
     limits: TurnLimits
+    sources: ContextSources | None = None
+    """보조 블록의 예산입니다. profile 이 `context` 로 고르면 있어야 합니다."""
     providers: Mapping[str, ProviderSpec] = Field(min_length=1)
     profiles: Mapping[str, ProfileSpec] = Field(min_length=1)
     """활성 범위마다의 profile 입니다. **순서가 판정 순서입니다** — 처음 맞는 것을 고릅니다."""
 
     explorers: Mapping[str, ExplorerSpec] = Field(default_factory=dict)
-    """탐색 agent 의 정의입니다. profile 이 이름으로 고릅니다."""
+    """탐색 agent 의 정의입니다. 정의된 것 전부가 모든 profile 에 붙고, 정의 순서가 도구 순서입니다."""
 
     delegation: DelegationSpec = Field(default_factory=DelegationSpec)
 
@@ -378,74 +420,39 @@ class ChatPolicy(BaseModel):
     progress: ProgressLines = Field(default_factory=ProgressLines)
 
     def select_profile(self, turn: ChatTurn) -> ResolvedProfile:
-        """턴의 활성 범위(`noteIds`·`projectIds` 유무)에 처음 맞는 profile 을 고릅니다.
+        """턴의 활성 범위와 노트 상태(`chat_scope.scope_of`)에 처음 맞는 profile 을 고릅니다.
 
         기동 검증이 마지막 profile 을 조건 없이 두게 해서 고르지 못하는 범위는 없습니다.
         """
-        scope = (bool(turn.note_ids), bool(turn.project_ids))
+        scope = scope_of(turn)
         key = next(key for key, spec in self.profiles.items() if spec.when.accepts(scope))
         spec = self.profiles[key]
         return ResolvedProfile(
             key=key,
             spec=spec,
-            providers=self._providers_of(spec),
+            providers=self.providers,
             limits=self.limits,
-            explorers={name: self.explorers[name] for name in spec.explorers},
+            sources=self.sources,
+            explorers=self.explorers,
             delegation=self.delegation,
             repair=self.repair,
             plan=self.plan,
         )
 
     def call_specs(self) -> tuple[NodeSpec, ...]:
-        """실제로 부를 자리 전부입니다. **override 가 얹힌 뒤의 것입니다** —
-        기본값만 대조하면 진짜 부르는 이름은 아무도 안 봅니다."""
-        return tuple(
-            spec
-            for profile in self.profiles.values()
-            for spec in (
-                profile.orchestrator,
-                *(self.explorers[name] for name in profile.explorers),
-                *self._providers_of(profile).values(),
-            )
+        """실제로 부를 자리 전부입니다. 기동 검증이 모델 이름을 대조합니다."""
+        return (
+            *(profile.orchestrator for profile in self.profiles.values()),
+            *self.explorers.values(),
+            *self.providers.values(),
         )
-
-    def _providers_of(self, spec: ProfileSpec) -> Mapping[str, ProviderSpec]:
-        """**`model_copy(update=...)`를 안 씁니다.** 그쪽은 validator 를 건너뛰어서,
-        override 로 들어온 값이 아무 검사 없이 호출 인자가 됩니다."""
-        return {
-            name: ProviderSpec.model_validate(
-                self.providers[name].model_dump() | dict(spec.overrides.get(name, {}))
-            )
-            for name in spec.providers
-        }
 
     @model_validator(mode="after")
     def _every_conversation_lands_somewhere(self) -> Self:
-        _reject_unknown_providers(self.providers, self.profiles)
-        _reject_unknown_explorers(self.explorers, self.profiles)
         _reject_unreachable_profiles(self.profiles)
-        # override 를 여기서 한 번 얹어 봅니다. 턴에서 처음 얹으면 그 실패가 기동이 아니라
-        # 사용자의 첫 handoff 에서 납니다.
-        self.call_specs()
+        if self.sources is None and any(spec.context for spec in self.profiles.values()):
+            raise ValueError("profile 이 보조 블록을 고르는데 sources 예산이 없습니다")
         return self
-
-
-def _reject_unknown_providers(
-    providers: Mapping[str, ProviderSpec], profiles: Mapping[str, ProfileSpec]
-) -> None:
-    for key, spec in profiles.items():
-        if unknown := set(spec.providers) - set(providers):
-            raise ValueError(f"`{key}`가 없는 provider를 가리킵니다: {sorted(unknown)}")
-        if stray := set(spec.overrides) - set(spec.providers):
-            raise ValueError(f"`{key}`가 안 쓰는 provider를 덮어씁니다: {sorted(stray)}")
-
-
-def _reject_unknown_explorers(
-    explorers: Mapping[str, ExplorerSpec], profiles: Mapping[str, ProfileSpec]
-) -> None:
-    for key, spec in profiles.items():
-        if unknown := set(spec.explorers) - set(explorers):
-            raise ValueError(f"`{key}`가 없는 탐색 agent를 가리킵니다: {sorted(unknown)}")
 
 
 def _reject_unreachable_profiles(profiles: Mapping[str, ProfileSpec]) -> None:

@@ -107,10 +107,14 @@ plan: { max_todos: 8, max_replans: 3, max_parallel_workers: 4 }
 # 진행 줄입니다. 위임 묶음마다 한 번씩입니다. 화면 말은 「스크립트」·「요약」이고 내부 말을 쓰지 않습니다.
 progress:
   reporting: 찾은 내용을 정리하고 있어요
-  answering: 찾은 내용으로 답을 쓰고 있어요
+  answering: 찾은 내용을 모았어요
 
-# 활성 범위(사용자가 지금 있는 페이지)마다 profile 하나입니다. 계약이 범위를 턴의 noteIds·projectIds 로만
-# 싣으므로 그 둘의 유무로 고릅니다. 순서대로 처음 맞는 profile 이 이기고, 마지막은 조건이 없습니다.
+# 활성 범위(사용자가 지금 있는 페이지)와 범위 노트의 상태로 profile 하나를 고릅니다. 범위는 턴의
+# noteIds·projectIds 유무이고, 상태는 server 가 턴 시작 때 찍은 noteStates 입니다(`chat_scope.scope_of`).
+# 순서대로 처음 맞는 profile 이 이기고, 마지막은 조건이 없습니다.
+# profile 은 안내 절(guide)과 모델만 고릅니다. 기본 지시문은 모두 chat/base 입니다. 도구는 위 providers·explorers 정의 전부이고 profile 과 상관없이 같습니다.
+#   meeting    범위 노트 중 회의가 진행 중이거나 일시정지된 것이 있습니다
+#   review     범위 노트 중 검토 가능한 것이 있습니다
 #   note       회의록 페이지. noteIds 가 있습니다(프로젝트가 같이 붙을 수 있습니다)
 #   project    프로젝트 페이지. projectIds 만 있습니다
 #   workspace  홈. 둘 다 없습니다
@@ -118,21 +122,37 @@ progress:
 # 턴 앞에는 지도(범위 회의록 번호·제목·요약 첫머리, 노트 목록, 승인 항목 색인)만
 # 싣습니다. 전사는 회의가 짧아도 싣지 않고 모델이 검색 도구로 찾습니다.
 #
+# 질문 바로 앞에 더 싣는 보조 블록의 예산입니다. profile 이 context 로 이름을 고릅니다. 턴마다 바뀌는 블록이라
+# 늘리면 매 턴 캐시 밖 토큰이 늘고 첫 글자가 늦어집니다. 값은 APP-928 측정에서 첫 글자 지연과 함께 봅니다.
+sources:
+  recent_transcript: { lines: 8, line_chars: 120 }  # 「방금」을 도구 없이 답할 만큼. 줄 길이는 전사 검색 후보 줄과 같다
+  review_digest: { overview_chars: 300 }            # 지도의 요약 첫머리(200자)보다 조금 길게. 전문은 탐색이 읽는다
+
 # gpt-6-luna/medium: 6-luna low 는 5.6 low 보다 거짓 부재(정답이 있는데 「없다」)가 많았고(17 턴 중 3 대 14),
 # medium 은 5.6 low 와 같은 수준에 비용은 절반 안팎이라 medium 입니다(2026-10-01 합본 201 두 회차).
+# meeting 도 medium 입니다. 같은 시각에 띄운 대조(2026-10-09 합본 201)에서 low 는 첫 글자 p95 가 낫지 않았고
+# (6148 대 6079 ms) 거짓 부재도 같았습니다(23 대 24).
 # 되돌리는 신호는 첫 글자 지연(TTFT) p95 가 5초를 넘거나 거짓 부재가 늘 때이고, 지연이면 low 로 내립니다.
+# 모델 응답 시간은 시간대마다 달라 그날 default 도 5초를 넘었습니다. 신호는 같은 시각에 띄운 기준선과 견줘 봅니다.
 profiles:
+  meeting:
+    when: { meeting: true }
+    context: [recent_transcript]
+    guide: chat/guide/meeting
+    orchestrator: { model: openai/gpt-6-luna, effort: medium, prompt: chat/base }
+  review:
+    when: { reviewable: true }
+    context: [review_digest]
+    guide: chat/guide/review
+    orchestrator: { model: openai/gpt-6-luna, effort: medium, prompt: chat/base }
   note:
     when: { notes: true }
-    orchestrator: { model: openai/gpt-6-luna, effort: medium, prompt: chat/note }
-    explorers: [meetings, knowledge]
-    providers: &providers [linear, github]
+    guide: chat/guide/note
+    orchestrator: { model: openai/gpt-6-luna, effort: medium, prompt: chat/base }
   project:
     when: { projects: true }
-    orchestrator: { model: openai/gpt-6-luna, effort: medium, prompt: chat/project }
-    explorers: [knowledge, meetings]
-    providers: *providers
+    guide: chat/guide/project
+    orchestrator: { model: openai/gpt-6-luna, effort: medium, prompt: chat/base }
   workspace:
-    orchestrator: { model: openai/gpt-6-luna, effort: medium, prompt: chat/workspace }
-    explorers: [meetings]
-    providers: *providers
+    guide: chat/guide/workspace
+    orchestrator: { model: openai/gpt-6-luna, effort: medium, prompt: chat/base }

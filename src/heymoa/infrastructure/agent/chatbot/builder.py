@@ -7,10 +7,12 @@
 
 from collections.abc import Awaitable, Callable, Sequence
 
+from langchain_core.language_models import BaseChatModel
 from langchain_core.tools import BaseTool
 from langgraph.checkpoint.base import BaseCheckpointSaver
 
 from heymoa.application.policies.chat import ResolvedProfile
+from heymoa.domain.entities.chat import ChatTurn
 from heymoa.infrastructure.agent.chatbot import explorers, orchestrator, providers
 from heymoa.infrastructure.agent.chatbot.branches import (
     direct_tools,
@@ -65,12 +67,15 @@ NARRATION_NODES = frozenset({providers.MODEL, explorers.MODEL})
 
 def build_agent_graph(
     profile: ResolvedProfile,
+    select: Callable[[ChatTurn], ResolvedProfile],
     models: ModelRegistry,
     prompts: PromptSource,
     catalog: ToolCatalog,
     deps: ToolDeps,
     checkpointer: BaseCheckpointSaver[str] | None,
 ) -> AgentGraph:
+    """채팅 그래프 하나를 조립합니다. 도구와 갈래는 profile 과 상관없이 같아 `profile` 아무것으로나
+    한 번 조립하고, 오케스트레이터의 지시문과 모델은 턴마다 `select` 로 고릅니다."""
     _validate_profile(profile, catalog)
     direct = catalog.build_all_tools(profile.direct_tools(), deps)
     delegations = [
@@ -96,16 +101,48 @@ def build_agent_graph(
         duplicate = _prompt_text(prompts, DUPLICATE_PROMPT)
         branches.append(direct_tools.build_branch(direct, catalog, duplicate, refused))
     graph = orchestrator.build_orchestrator_graph(
-        profile,
-        models.chat_model(profile.orchestrator(), watch_progress=True),
+        lambda turn: _orchestrator(select(turn), models),
         prompts,
-        Binding(profile, direct, delegations, plan_tool() if loops else None),
+        Binding(
+            profile,
+            direct,
+            delegations,
+            plan_tool() if loops else None,
+            _project_only(profile, catalog, deps),
+        ),
         build_retriever(profile.limits, deps),
         profile.limits.history,
         branches,
         refusal.build_branch(refused),
     )
     return graph.compile(checkpointer=checkpointer)
+
+
+def _project_only(profile: ResolvedProfile, catalog: ToolCatalog, deps: ToolDeps) -> frozenset[str]:
+    """맡기지 않는 구조에서 선택 프로젝트가 있어야 하는 탐색 agent 에만 있는 직결 도구 이름입니다."""
+    if profile.delegates():
+        return frozenset()
+    shared = {
+        tool
+        for spec in profile.explorers.values()
+        if not spec.requires_projects
+        for tool in spec.tools
+    }
+    only = [
+        tool
+        for spec in profile.explorers.values()
+        if spec.requires_projects
+        for tool in spec.tools
+        if tool not in shared
+    ]
+    return frozenset(each.name for each in catalog.build_all_tools(only, deps))
+
+
+def _orchestrator(
+    profile: ResolvedProfile, models: ModelRegistry
+) -> tuple[ResolvedProfile, BaseChatModel]:
+    """같은 옵션의 클라이언트는 registry 가 하나만 만들어 두므로 턴마다 불러도 새로 만들지 않습니다."""
+    return profile, models.chat_model(profile.orchestrator(), watch_progress=True)
 
 
 def _build_handoffs(
