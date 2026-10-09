@@ -26,6 +26,9 @@ class Settled:
     tokens_out: int = 0
 
 
+_TRIES = 3
+
+
 def _schema(labels: Sequence[str]) -> dict[str, Any]:
     return {
         "type": "object",
@@ -72,9 +75,14 @@ async def settle(
     labels = [f"P{n}" for n in range(1, len(order) + 1)]
     human = _render(mode, order, lines, live)
     tokens = len(_ENC.encode(prompt("settle") + human))
-    out = await model.ask(prompt("settle"), human, _schema(labels))
-    if out is None:  # 한 번 실패는 흔해서 한 번만 다시 부릅니다
+    out = None
+    for _ in range(
+        _TRIES
+    ):  # luna 가 안건·소속을 빈 목록으로 돌려주는 일이 잦아(같은 입력 넷 중 둘) 실패로 보고 다시 부릅니다
         out = await model.ask(prompt("settle"), human, _schema(labels))
+        if out and out.get("agendas") and out.get("members"):
+            break
+        out = None
     empty: dict[str, int | None] = {it.id: None for it in order}
     if out is None:
         return Settled(empty, {}, {}, True, tokens)
