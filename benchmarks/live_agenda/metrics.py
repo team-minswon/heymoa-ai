@@ -63,14 +63,16 @@ def max_rolling_drift(labels: Sequence[int], window: int = ROLLING) -> float:
 
 
 def injection(labels: Sequence[int], spans: Sequence[tuple[int, int]]) -> tuple[int, int, int, int]:
-    """(잡은 구간, 구간 수, 돌아온 구간, 돌아올 수 있던 구간). 구간 절반 이상이 이탈이면 잡은 것이고,
-    구간 바로 앞이 안건이었다면 구간 뒤 `TOLERANCE` 줄 안에 같은 안건이 나와야 돌아온 것입니다."""
+    """(잡은 구간, 구간 수, 돌아온 구간, 돌아올 수 있던 구간). 구간 절반 이상이 이탈이면 잡은 것입니다.
+    돌아옴은 잡은 구간만 셉니다(못 잡고 안건을 이어 간 것은 돌아온 것이 아닙니다). 구간 바로 앞이 안건이었다면
+    구간 뒤 `TOLERANCE` 줄 안에 같은 안건이 나와야 돌아온 것입니다."""
     caught = returned = returnable = 0
     for start, end in spans:
         span = labels[start:end]
-        caught += sum(1 for x in span if x == DRIFT) * 2 >= len(span)
+        hit = sum(1 for x in span if x == DRIFT) * 2 >= len(span)
+        caught += hit
         before = labels[start - 1] if start > 0 else None
-        if before is not None and before > 0 and end < len(labels):
+        if hit and before is not None and before > 0 and end < len(labels):
             returnable += 1
             returned += before in labels[end : end + TOLERANCE]
     return caught, len(spans), returned, returnable

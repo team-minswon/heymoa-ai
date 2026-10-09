@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Any
 
 from benchmarks.live_agenda import metrics
+from benchmarks.live_agenda.criteria import track_criteria
 from benchmarks.live_agenda.reference import reference_labels
 from benchmarks.live_agenda.tracker import PROMPT, track
 from benchmarks.meeting_links.codex import CodexRegistry
@@ -68,9 +69,13 @@ async def _run(tag: str, ids: Sequence[str], roles: Sequence[str], concurrency: 
     print(out)
 
 
-def _load(
-    ids: Sequence[str],
-) -> tuple[dict[str, list[tuple[str, str]]], list[list[tuple[str, str]]]]:
+Lines = list[tuple[str, str]]
+Props = list[tuple[str, str, str, list[int]]]
+"""(id, 종류, 본문, 근거 줄 위치 또는 sequence) 입니다."""
+
+
+def _load(ids: Sequence[str]) -> tuple[dict[str, Lines], list[tuple[Lines, Props]]]:
+    """회의 본문과, 이탈로 끼울 회의의 (본문, 요약) 입니다."""
     meetings, donors = {}, []
     for path in sorted(
         [*(_SOURCE / "series").glob("*.json"), *(_SOURCE / "series-ops").glob("*.json")]
@@ -81,7 +86,7 @@ def _load(
             if m["id"] in ids:
                 meetings[m["id"]] = lines
             if raw["id"] in _DONORS:
-                donors.append(lines)
+                donors.append((lines, [(p[0], p[1], p[2], p[3]) for p in m["proposals"]]))
     missing = set(ids) - set(meetings)
     if missing:
         raise SystemExit(f"회의를 못 찾았습니다: {sorted(missing)}")
@@ -89,16 +94,18 @@ def _load(
 
 
 def _inject(
-    mid: str, lines: list[tuple[str, str]], donors: Sequence[list[tuple[str, str]]]
-) -> tuple[list[tuple[str, str]], list[tuple[int, int]]]:
-    """다른 회의의 연속한 줄을 끼웁니다. 화자 이름은 이 회의의 화자로 바꿔 화자로 티가 나지 않게 합니다."""
+    mid: str, lines: Lines, donors: Sequence[tuple[Lines, Props]]
+) -> tuple[Lines, list[tuple[int, int]], Props]:
+    """다른 회의의 연속한 줄을 끼웁니다. 화자 이름은 이 회의의 화자로 바꿔 화자로 티가 나지 않게 합니다.
+
+    셋째 값은 끼운 줄에서만 근거를 댄 그 회의의 요약이고, 근거는 주입 뒤 줄 위치입니다. 안건 밖이 정답인 요약입니다.
+    """
     rng = random.Random(int(hashlib.sha256(mid.encode()).hexdigest(), 16))  # noqa: S311 - 회의마다 같은 주입
     speakers = sorted({s for s, _ in lines})
-    out, spans, taken = list(lines), [], 0
+    out, spans, taken, props = list(lines), [], 0, []
     for where, size in _SPANS:
-        donor = donors[rng.randrange(len(donors))]
-        start = rng.randrange(0, len(donor) - size)
-        chunk = donor[start : start + size]
+        (donor_lines, donor_props), start = _content_chunk(rng, donors, size)
+        chunk = donor_lines[start : start + size]
         mapping = {
             s: speakers[i % len(speakers)] for i, s in enumerate(dict.fromkeys(s for s, _ in chunk))
         }
@@ -106,7 +113,28 @@ def _inject(
         out[at:at] = [(mapping[s], t) for s, t in chunk]
         spans.append((at, at + size))
         taken += size
-    return out, spans
+        props += [
+            (f"inj:{pid}", kind, text, [at + q - 1 - start for q in seqs])
+            for pid, kind, text, seqs in donor_props
+            if seqs and all(start < q <= start + size for q in seqs)
+        ]
+    return out, spans, props
+
+
+_CONTENT_CHARS = 12
+"""이만큼 넘는 줄을 내용 있는 줄로 봅니다. 맞장구만 이어진 조각은 어느 회의에 끼워도 무관하다고 말할 수 없습니다."""
+
+
+def _content_chunk(
+    rng: random.Random, donors: Sequence[tuple[Lines, Props]], size: int
+) -> tuple[tuple[Lines, Props], int]:
+    """줄 절반 이상이 내용 있는 줄인 조각을 고릅니다. (끼울 회의, 시작 위치) 입니다."""
+    while True:
+        donor = donors[rng.randrange(len(donors))]
+        start = rng.randrange(0, len(donor[0]) - size)
+        chunk = donor[0][start : start + size]
+        if sum(len(t.strip()) > _CONTENT_CHARS for _, t in chunk) * 2 >= size:
+            return donor, start
 
 
 def _original(labels: Sequence[int], spans: Sequence[tuple[int, int]]) -> list[int]:
@@ -115,7 +143,7 @@ def _original(labels: Sequence[int], spans: Sequence[tuple[int, int]]) -> list[i
 
 
 def _measure(mid: str, role: str, t: Any, case: Any, ref: Any) -> dict[str, Any]:
-    lines, spans = case
+    spans = case[1]
     labels = list(t.labels)
     row = _common(mid, role, labels, spans)
     row.update(calls=t.calls, failures=t.failures, agendas=t.agendas, closed=sorted(t.closed))
@@ -190,7 +218,7 @@ def _report(tag: str, rows: Sequence[dict[str, Any]]) -> str:
                 }
             )
         )
-    lines += ["", "## 합계", ""]
+    lines += ["", "## 성공 기준", "", track_criteria(rows), "## 합계", ""]
     for role in ("s", "t", "ref"):
         mine = [r for r in rows if r["role"] == role and not r.get("failed")]
         if not mine:

@@ -13,7 +13,8 @@ from pathlib import Path
 from typing import Any
 
 from benchmarks.live_agenda.assign import PROMPT, Item, assign
-from benchmarks.live_agenda.membership import accuracy, derived_members
+from benchmarks.live_agenda.criteria import assign_criteria
+from benchmarks.live_agenda.membership import accuracy, by_case, derived_members
 from benchmarks.live_agenda.run import _SOURCE, HOME, ROLES, _inject, _load
 from benchmarks.meeting_links.codex import CodexRegistry
 
@@ -38,13 +39,14 @@ async def _run(base: Path, tag: str, roles: Sequence[str], concurrency: int) -> 
     proposals = _proposals(list(refs))
     cases = {}
     for mid, lines in meetings.items():
-        injected, spans = _inject(mid, lines, donors)
+        injected, spans, off_topic = _inject(mid, lines, donors)
         if spans != [tuple(s) for s in refs[mid]["spans"]]:
             raise SystemExit(f"{mid}: 주입이 기준선 회차와 다릅니다")
         items = [
             Item(pid, kind, text, tuple(_shift(s - 1, spans) for s in seqs))
             for pid, kind, text, seqs in proposals[mid]
         ]
+        items += [Item(pid, kind, text, tuple(at)) for pid, kind, text, at in off_topic]
         cases[mid] = (injected, items)
     gate = asyncio.Semaphore(concurrency)
     models = {r: CodexRegistry(*ROLES[r]).chat_model(None) for r in roles}
@@ -105,6 +107,7 @@ def _row(
         "pred_agendas": pred_agendas,
         "gold_agendas": gold_agendas,
         "outside": outside,
+        "cases": by_case(members, ref, at),
         "members": members,
     }
 
@@ -121,7 +124,7 @@ def _report(tag: str, base: str, rows: Sequence[dict[str, Any]]) -> str:
             f"| {r['meeting']} | {r['cond']} | {r['hits']}/{r['total']} | {r['pred_agendas']} | {r['gold_agendas']} "
             f"| {r['outside']} | {r.get('failures', '-')} |"
         )
-    out += ["", "## 합계", ""]
+    out += ["", "## 성공 기준", "", assign_criteria(rows), "## 합계", ""]
     for cond in sorted({r["cond"] for r in rows}):
         mine = [r for r in rows if r["cond"] == cond]
         hits, total = sum(r["hits"] for r in mine), sum(r["total"] for r in mine)
