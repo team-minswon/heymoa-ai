@@ -9,6 +9,7 @@
 import argparse
 import asyncio
 import json
+from pathlib import Path
 
 from benchmarks.live_agenda.assign import Item
 from benchmarks.live_agenda.run import HOME, _load, _proposals
@@ -25,14 +26,17 @@ def main() -> None:
     parser.add_argument("--meetings", default="")
     parser.add_argument("--role", default="s")
     parser.add_argument("--concurrency", type=int, default=3)
+    parser.add_argument(
+        "--out", default=str(OUT), help="다 만든 뒤 sections 로 옮겨 읽는 쪽이 빈 폴더를 보지 않게"
+    )
     args = parser.parse_args()
     ids = args.meetings.split(",") if args.meetings else json.loads(_TUNE.read_text("utf-8"))
-    asyncio.run(_export(ids, args.role, args.concurrency))
+    asyncio.run(_export(ids, args.role, args.concurrency, Path(args.out)))
 
 
-async def _export(ids: list[str], role: str, concurrency: int) -> None:
-    OUT.mkdir(parents=True, exist_ok=True)
-    todo = [m for m in ids if not (OUT / f"{m}.json").exists()]
+async def _export(ids: list[str], role: str, concurrency: int, out: Path) -> None:
+    out.mkdir(parents=True, exist_ok=True)
+    todo = [m for m in ids if not (out / f"{m}.json").exists()]
     meetings, _, _ = _load(todo)
     proposals = _proposals(todo)
     model, gate = Codex(role), asyncio.Semaphore(concurrency)
@@ -62,13 +66,13 @@ async def _export(ids: list[str], role: str, concurrency: int) -> None:
         sections = sorted(
             (s for s in sections if s["members"]), key=lambda s: first[s["members"][0]]
         )
-        (OUT / f"{mid}.json").write_text(
+        (out / f"{mid}.json").write_text(
             json.dumps(sections, ensure_ascii=False, indent=1), "utf-8"
         )
         note(f"섹션 {mid} {len(sections)}개")
 
     await asyncio.gather(*(one(m) for m in todo))
-    note(f"섹션 끝: {len(list(OUT.glob('*.json')))}/{len(ids)}")
+    note(f"섹션 끝: {len(list(out.glob('*.json')))}/{len(ids)}")
 
 
 if __name__ == "__main__":
