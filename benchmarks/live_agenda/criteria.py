@@ -177,17 +177,25 @@ def assign_criteria(rows: Sequence[dict[str, Any]]) -> str:
                 f"≤ {ATTACH_GAP:.0%}p",
                 f"{attached}/{total} vs {gold_attached}/{total}",
             ),
-            "안건 밖 정밀도": _ratio(
-                sum(r["both_outside"] for r in mine),
-                outside,
-                OUTSIDE_PRECISION,
-                f"≥ {OUTSIDE_PRECISION:.0%}",
+            "안건 밖 정밀도": (
+                (f"≥ {OUTSIDE_PRECISION:.0%}", "해당 없음(정답에도 안건 밖이 없음)")
+                if total == gold_attached and outside == 0
+                else _ratio(
+                    sum(r["both_outside"] for r in mine),
+                    outside,
+                    OUTSIDE_PRECISION,
+                    f"≥ {OUTSIDE_PRECISION:.0%}",
+                )
             ),
         }
         for case in CASES:
             k = sum(r["cases"][case][0] for r in mine)
             n = sum(r["cases"][case][1] for r in mine)
-            cell[f"· {case}"] = _ratio(k, n, MEMBERSHIP, f"≥ {MEMBERSHIP:.0%}")
+            cell[f"· {case}"] = (
+                (f"≥ {MEMBERSHIP:.0%}", "해당 없음(정답에 이 유형이 없음)")
+                if n == 0
+                else _ratio(k, n, MEMBERSHIP, f"≥ {MEMBERSHIP:.0%}")
+            )
         lat = [v for r in mine for v in r.get("latency", {}).values()]
         cell["승격 지연(바퀴, 평균·최대)"] = (
             "보고",

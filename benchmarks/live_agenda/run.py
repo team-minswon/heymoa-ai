@@ -40,7 +40,8 @@ def main() -> None:
     parser.add_argument("--roles", default="s,t")
     parser.add_argument("--concurrency", type=int, default=4)
     args = parser.parse_args()
-    asyncio.run(_run(args.tag, args.meetings.split(","), args.roles.split(","), args.concurrency))
+    roles = [r for r in args.roles.split(",") if r in ROLES]
+    asyncio.run(_run(args.tag, args.meetings.split(","), roles, args.concurrency))
 
 
 async def _run(tag: str, ids: Sequence[str], roles: Sequence[str], concurrency: int) -> None:

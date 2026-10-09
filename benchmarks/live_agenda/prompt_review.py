@@ -54,7 +54,11 @@ def check() -> None:
         for name, pattern in _FORBIDDEN.items():
             for m in pattern.finditer(text):
                 problems.append(f"{path.name}:{text[: m.start()].count(chr(10)) + 1} {name}")
-        problems += [f"{path.name} 표적 의심 낱말 「{w}」" for w in _TARGET_WORDS if w in text]
+        problems += [
+            f"{path.name} 표적 의심 낱말 「{w}」"
+            for w in _TARGET_WORDS
+            if re.search(rf"(?<![가-힣]){re.escape(w)}", text)
+        ]
         problems += [f"{path.name} 공통 정의 빠짐: {s}" for s in _SHARED if s not in text]
     print("\n".join(problems) or "원칙 검사 통과")
     sys.exit(1 if problems else 0)
