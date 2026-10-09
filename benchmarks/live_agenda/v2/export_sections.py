@@ -35,7 +35,7 @@ def main() -> None:
 
 
 async def _export(ids: list[str], role: str, concurrency: int, out: Path) -> None:
-    out.mkdir(parents=True, exist_ok=True)
+    out.mkdir(parents=True, exist_ok=True)  # noqa: ASYNC240 - 시작 때 한 번
     todo = [m for m in ids if not (out / f"{m}.json").exists()]
     meetings, _, _ = _load(todo)
     proposals = _proposals(todo)
@@ -72,7 +72,7 @@ async def _export(ids: list[str], role: str, concurrency: int, out: Path) -> Non
         note(f"섹션 {mid} {len(sections)}개")
 
     await asyncio.gather(*(one(m) for m in todo))
-    note(f"섹션 끝: {len(list(out.glob('*.json')))}/{len(ids)}")
+    note(f"섹션 끝: {len(list(out.glob('*.json')))}/{len(ids)}")  # noqa: ASYNC240
 
 
 if __name__ == "__main__":
