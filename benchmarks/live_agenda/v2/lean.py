@@ -61,6 +61,9 @@ def main() -> None:
     parser.add_argument(
         "--incremental", type=int, default=0, help="증분 확정: 안건마다 대표 요약 수"
     )
+    parser.add_argument(
+        "--rrf-reps", action="store_true", help="대표 요약을 최근성·표면 겹침 RRF 로"
+    )
     args = parser.parse_args()
     global _RRF_REPS
     _RRF_REPS = args.rrf_reps
