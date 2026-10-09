@@ -61,6 +61,8 @@ class LinkRun:
     log_tokens: list[int] = field(default_factory=list)
     batch_index: list[int] = field(default_factory=list)
     """줄 위치 → 토큰 묶음 번호입니다(첫 띠 지연을 묶음으로 셀 때)."""
+    system_tokens: int = 0
+    """고정부(지시문) 토큰 × 호출 수입니다. 모든 호출이 같은 앞부분이라 캐시를 뺀 비용 추정에 씁니다."""
     seconds: list[float] = field(default_factory=list)
     """호출마다 걸린 시간입니다(구독 대역이라 운영과 같지 않음)."""
 
@@ -117,6 +119,7 @@ async def run_link(
             human = f"{prefix}\n\n{tail}"
             run.calls += 1
             run.tokens_in += len(_ENC.encode(system + human))
+            run.system_tokens += len(_ENC.encode(system))
             run.shared_prefix += _common_tokens(prev_prefix, system + prefix)
             began = time.monotonic()
             out = await model.ask(system, human, schema)

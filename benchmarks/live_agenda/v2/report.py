@@ -72,6 +72,7 @@ def score_all(
                 "tokens_in": run.tokens_in,
                 "tokens_out": run.tokens_out,
                 "shared_prefix": run.shared_prefix,
+                "system_tokens": run.system_tokens,
                 "parse_failures": run.parse_failures,
                 "field_failures": run.field_failures,
             }
@@ -100,6 +101,8 @@ def score_all(
                 "calls": d.calls,
                 "failures": d.failures,
                 "tokens_in": d.tokens_in,
+                "system_tokens": d.system_tokens,
+                "skipped": d.skipped,
             }
         rows.append(row)
     return rows
@@ -360,6 +363,7 @@ def _verdicts(rs: Sequence[dict[str, Any]], agree: float) -> list[str]:
         }
         line(f"이탈 {cond}", checks)
     f0 = sum(r["F0"]["cost"]["tokens_in"] + r["F0"]["cost"].get("tokens_out", 0) for r in rs)
+    cached = sum(r["L1"]["cost"]["system_tokens"] + r["D1"].get("system_tokens", 0) for r in rs)
     for fin in ("F0", "F1", "F2"):
         total = sum(
             r["L1"]["cost"]["tokens_in"]
@@ -369,13 +373,14 @@ def _verdicts(rs: Sequence[dict[str, Any]], agree: float) -> list[str]:
             + r[fin]["cost"].get("tokens_out", 0)
             for r in rs
         )
-        units = total / max(1, f0)
+        units, units_cached = total / max(1, f0), (total - cached) / max(1, f0)
         line(
             f"파이프라인 L1 + D1 + {fin}",
             {
-                f"비용(입력+출력) ≤{COST_UNITS}단위 ({units:.2f})": "통과"
+                f"비용 원시 ≤{COST_UNITS}단위 ({units:.2f})": "통과"
                 if units <= COST_UNITS
                 else "실패",
+                f"(참고) 고정부 캐시 가정 {units_cached:.2f}단위": "보고",
                 "분류 cycle 비차단": "미결(구조상 cycle 밖, 실험에서 못 잼)",
             },
         )

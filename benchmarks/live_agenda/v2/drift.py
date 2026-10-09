@@ -32,13 +32,26 @@ class DriftRun:
     calls: int = 0
     failures: int = 0
     tokens_in: int = 0
+    skipped: int = 0
+    system_tokens: int = 0
+    """고정부(지시문) 토큰 × 호출 수입니다. 캐시를 뺀 비용 추정에 씁니다."""
 
 
-async def run_drift(model: Codex, lines: Sequence[tuple[str, str]], link: LinkRun) -> DriftRun:
-    """안건 제목은 그 시점까지의 연결 노드 상태에서 가져옵니다(미래 정보 없음)."""
+async def run_drift(
+    model: Codex, lines: Sequence[tuple[str, str]], link: LinkRun, busy: set[int]
+) -> DriftRun:
+    """안건 제목은 그 시점까지의 연결 노드 상태에서 가져옵니다(미래 정보 없음).
+
+    `busy` 는 요약이 나온 묶음 번호입니다. 그 묶음은 회의 내용을 말하고 있었으므로 이탈 노드를 부르지 않고 「없음」
+    으로 둡니다 — 무관한 잡담에서는 요약이 거의 나오지 않습니다. 운영에서는 추출 결과로 이미 알고 있는 문입니다.
+    """
     run = DriftRun([])
-    for start, end in batches(lines):
+    for n, (start, end) in enumerate(batches(lines)):
         batch = lines[start:end]
+        if n in busy:
+            run.skipped += 1
+            run.starts.append(None)
+            continue
         titles = _titles_at(link, start)
         human = "\n".join(
             [
@@ -57,6 +70,7 @@ async def run_drift(model: Codex, lines: Sequence[tuple[str, str]], link: LinkRu
         )
         run.calls += 1
         run.tokens_in += len(_ENC.encode(prompt("drift") + human))
+        run.system_tokens += len(_ENC.encode(prompt("drift")))
         out = await model.ask(prompt("drift"), human, _SCHEMA)
         if out is None:
             run.failures += 1

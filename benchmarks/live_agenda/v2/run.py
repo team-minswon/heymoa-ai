@@ -90,7 +90,8 @@ async def _run(
             c2 = await assign(
                 Timed(CodexRegistry(*ROLES[role]).chat_model(None)), items, lines, (), policy
             )
-            drift = await run_drift(model, lines, l1)
+            busy = {l1.batch_index[max(i.lines)] for i in items if not i.id.startswith("inj:")}
+            drift = await run_drift(model, lines, l1, busy)
             f0 = await settle("F0", model, items, lines, None)
             f1 = await settle("F1", model, items, lines, l1.final)
             f2 = await settle("F2", model, items, lines, l1.final)
