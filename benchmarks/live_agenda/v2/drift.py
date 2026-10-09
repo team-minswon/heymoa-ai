@@ -34,6 +34,8 @@ class DriftRun:
     starts: list[int | None]
     """묶음마다 이탈이 시작된 줄 위치(전사 기준, 0부터) 또는 None."""
     spans: list[tuple[int, int]] = field(default_factory=list)
+    observed: list[str] = field(default_factory=list)
+    """묶음마다 「판정」·「건너뜀」(요약이 나옴)·「실패」입니다. 실패는 이탈 아님이 아니라 미관측입니다."""
     alerts_d0: list[Alert] = field(default_factory=list)
     alerts_d1: list[Alert] = field(default_factory=list)
     unconfirmed: int = 0
@@ -60,6 +62,7 @@ async def run_drift(
         batch = lines[start:end]
         if n in busy:
             run.skipped += 1
+            run.observed.append("건너뜀")
             run.starts.append(None)
             continue
         titles = titles_at(link, start)
@@ -80,9 +83,11 @@ async def run_drift(
         out = await model.ask(prompt("drift"), human, _SCHEMA)
         if out is None:
             run.failures += 1
+            run.observed.append("실패")
             run.starts.append(None)
             continue
         run.tokens_out += len(_ENC.encode(str(out)))
+        run.observed.append("판정")
         s = out.get("start")
         run.starts.append(start + s - 1 if isinstance(s, int) and 1 <= s <= len(batch) else None)
     _alerts(run)

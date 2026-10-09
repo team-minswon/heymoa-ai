@@ -9,6 +9,7 @@
 import argparse
 import asyncio
 import json
+import pickle
 import time
 from collections.abc import Sequence
 from typing import Any
@@ -115,6 +116,9 @@ async def _run(
 
     keys = [(m, r) for m in cases for r in roles]
     preds = dict(zip(keys, await asyncio.gather(*(predict(m, r) for m, r in keys)), strict=True))
+    (out / "preds.pkl").write_bytes(
+        pickle.dumps(preds)
+    )  # 흐름 단서·답 읽기를 호출 없이 다시 계산하려고 원본을 남김
     judged = await _judge_all(cases, preds, keys, sonnet_gate, sol)
     rows = report.score_all(cases, gold, preds, judged, keys)
     (out / "records.json").write_text(json.dumps(rows, ensure_ascii=False, default=str), "utf-8")

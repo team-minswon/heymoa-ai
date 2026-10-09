@@ -53,6 +53,8 @@ class LinkRun:
     final: State
     calls: int = 0
     parse_failures: int = 0
+    rounds: list[tuple[int, list[str], bool]] = field(default_factory=list)
+    """스냅숏과 짝인 바퀴 기록 (묶음 번호, 이번에 들어간 요약 id, 호출이 전부 실패했나). 연산은 앞뒤 스냅숏 차이로 복원합니다."""
     dead_rounds: int = 0
     """호출이 전부 실패해 관계와 안건이 함께 빈 바퀴 수입니다. 실패를 성공한 빈 출력으로 세지 않으려고 따로 둡니다."""
     field_failures: dict[str, int] = field(default_factory=dict)
@@ -137,7 +139,9 @@ async def run_link(
                 continue
             run.tokens_out += len(_ENC.encode(str(out)))
             _apply(state, out, pending, order, rnd, policy, run)
-        run.dead_rounds += failed == len(_calls(mode, len(order), state))
+        dead = failed == len(_calls(mode, len(order), state))
+        run.dead_rounds += dead
+        run.rounds.append((rnd, [p.id for p in pending], dead))
         prev_prefix = system + prefix  # 고정부가 L2 에선 둘이지만 회의 로그는 같음
         run.log_tokens.append(len(_ENC.encode(prefix)))
         run.snapshots.append((spans[rnd][1] - 1, copy.deepcopy(state), round_seconds))
