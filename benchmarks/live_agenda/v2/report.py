@@ -5,7 +5,7 @@ import statistics
 from collections.abc import Sequence
 from typing import Any
 
-from benchmarks.live_agenda.v2 import score
+from benchmarks.live_agenda.v2 import score, windows
 from benchmarks.live_agenda.v2.link import BATCH_SECONDS
 
 __all__ = ["render", "score_all"]
@@ -74,6 +74,8 @@ def score_all(
                 "shared_prefix": run.shared_prefix,
                 "system_tokens": run.system_tokens,
                 "parse_failures": run.parse_failures,
+                "dead_rounds": run.dead_rounds,
+                "rounds": len(run.snapshots),
                 "field_failures": run.field_failures,
             }
         for fin in ("F0", "F1", "F2"):
@@ -81,28 +83,35 @@ def score_all(
         for cond in ("F0", "F1", "F2"):
             row[cond]["titles"] = _titles(mid, p[cond].agendas, judged["title"])
         d = p["drift"]
-        for cond, alerts in (("D0", d.alerts_d0), ("D1", d.alerts_d1)):
-            caught, dup, loose = score.alert_items(
-                alerts, spans, refs[0].labels if refs and refs[0] else []
+        for cond, run_d, alerts in (
+            ("D0", d, d.alerts_d0),
+            ("D1", d, d.alerts_d1),
+            ("D1-gateless", p["drift_gateless"], p["drift_gateless"].alerts_d1),
+        ):
+            caught, dup, loose, waits = score.alert_items(
+                alerts, run_d.spans, spans, refs[0].labels if refs and refs[0] else []
             )
-            right = sum(1 for a in alerts if _both(judged["alert"].get(f"{mid}|{a}", {}), "DRIFT"))
-            wrong = sum(1 for a in alerts if _either(judged["alert"].get(f"{mid}|{a}", {}), "NOT"))
-            unjudged = len(alerts) - right - wrong
+            grades = [judged["alert"].get(f"{mid}|{a.start}", {}) for a in alerts]
+            right = sum(1 for j in grades if _both(j, "DRIFT"))
+            wrong = sum(1 for j in grades if _either(j, "NOT"))
             row[cond] = {
                 "alerts": len(alerts),
                 "inside": caught,
+                "waits": waits,
                 "duplicates": dup,
                 "loose": loose,
-                "unjudged": unjudged,
+                "unjudged": len(alerts) - right - wrong,
                 "spans": len(spans),
                 "right": right,
                 "wrong": wrong,
-                "unconfirmed": d.unconfirmed if cond == "D1" else 0,
-                "calls": d.calls,
-                "failures": d.failures,
-                "tokens_in": d.tokens_in,
-                "system_tokens": d.system_tokens,
-                "skipped": d.skipped,
+                "unconfirmed": run_d.unconfirmed if cond != "D0" else 0,
+                "calls": run_d.calls,
+                "failures": run_d.failures,
+                "tokens_in": run_d.tokens_in,
+                "tokens_out": run_d.tokens_out,
+                "system_tokens": run_d.system_tokens,
+                "skipped": run_d.skipped,
+                "forced_cuts": windows.forced_cuts(lines),
             }
         rows.append(row)
     return rows
@@ -241,13 +250,14 @@ def _section(rs: Sequence[dict[str, Any]]) -> list[str]:
         )
     lines += [
         "",
-        "| 이탈 | 주입 재현 | 알림 정밀 | 회의당 틀린 알림 | 중복 | 확인 기회 없음 |",
-        "|---|---|---|---|---|---|",
+        "| 이탈 | 주입 재현 | 알림까지 묶음(중앙) | 알림 정밀 | 회의당 틀린 알림 | 중복 | 확인 기회 없음 |",
+        "|---|---|---|---|---|---|---|",
     ]
-    for cond in ("D0", "D1"):
+    for cond in ("D0", "D1", "D1-gateless"):
         d = [r[cond] for r in rs]
         lines.append(
-            f"| {cond} | {sum(x['inside'] for x in d)}/{sum(x['spans'] for x in d)} | {sum(x['right'] for x in d)}/{sum(x['right'] + x['wrong'] for x in d)} "
+            f"| {cond} | {sum(x['inside'] for x in d)}/{sum(x['spans'] for x in d)} "
+            f"| {statistics.median(w) if (w := [v for x in d for v in x['waits']]) else '-'} | {sum(x['right'] for x in d)}/{sum(x['right'] + x['wrong'] for x in d)} "
             f"| {sum(x['wrong'] for x in d) / len(d):.2f} | {sum(x['duplicates'] for x in d)} | {sum(x['unconfirmed'] for x in d)} |"
         )
     f0_cost = sum(r["F0"]["cost"]["tokens_in"] for r in rs)
@@ -270,6 +280,16 @@ def _tri(values: Sequence[float], low: float | None = None, high: float | None =
     ok = (low is None or lo >= low) and (high is None or hi <= high)
     bad = (low is not None and hi < low) or (high is not None and lo > high)
     return "통과" if ok else ("실패" if bad else "미결")
+
+
+def _wilson(hit: int, n: int) -> str:
+    """사건 비율과 95% 윌슨 구간입니다. 판정이 아니라 보고값입니다."""
+    if not n:
+        return "보고 0/0"
+    z, p = 1.96, hit / n
+    mid = (p + z * z / (2 * n)) / (1 + z * z / n)
+    half = z * math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / (1 + z * z / n)
+    return f"보고 {hit}/{n} [{mid - half:.0%}, {mid + half:.0%}]"
 
 
 def _ratio_of(a: float, b: float) -> float:
@@ -345,6 +365,10 @@ def _verdicts(rs: Sequence[dict[str, Any]], agree: float) -> list[str]:
             if math.isnan(p95)
             else ("통과" if p95 <= CALL_SECONDS else "실패"),
         }
+        checks["(보고) 호출 실패·동시 결손 바퀴"] = (
+            f"보고 {sum(r[cond]['cost']['parse_failures'] for r in rs)}/{sum(r[cond]['cost']['calls'] for r in rs)}"
+            f" · {sum(r[cond]['cost']['dead_rounds'] for r in rs)}/{sum(r[cond]['cost']['rounds'] for r in rs)}"
+        )
         if cond == "L1":
             checks["L2 대비 소속 > −3%p"] = _tri(
                 [a - b for a, b in zip(acc("L1"), acc("L2"), strict=True)], low=NONINFERIOR
@@ -355,9 +379,15 @@ def _verdicts(rs: Sequence[dict[str, Any]], agree: float) -> list[str]:
         checks = {
             "회의 목적 입력": "미결(데이터에 목적 없음 — 첫머리 10줄로 대신)",
             "주입 재현 ≥80%": _tri([_ratio_of(x["inside"], x["spans"]) for x in d], low=INJ_RECALL),
-            "알림 정밀 ≥85%": _tri(
+            "알림 정밀 ≥85%": "미결(판정 빠짐·불합의·불확실 알림 있음)"
+            if any(x["unjudged"] for x in d)
+            else _tri(
                 [_ratio_of(x["right"], x["right"] + x["wrong"]) for x in d], low=ALERT_PRECISION
             ),
+            "(진단) 문 끈 주입 재현": _wilson(
+                sum(r["D1-gateless"]["inside"] for r in rs), sum(x["spans"] for x in d)
+            ),
+            "주입 재현 윌슨": _wilson(sum(x["inside"] for x in d), sum(x["spans"] for x in d)),
             "회의당 틀린 알림 ≤0.5": _tri([float(x["wrong"]) for x in d], high=FALSE_ALERTS),
             "반복 알림 0": "통과" if sum(x["duplicates"] for x in d) == 0 else "실패",
         }
@@ -369,6 +399,7 @@ def _verdicts(rs: Sequence[dict[str, Any]], agree: float) -> list[str]:
             r["L1"]["cost"]["tokens_in"]
             + r["L1"]["cost"]["tokens_out"]
             + r["D1"].get("tokens_in", 0)
+            + r["D1"].get("tokens_out", 0)
             + r[fin]["cost"]["tokens_in"]
             + r[fin]["cost"].get("tokens_out", 0)
             for r in rs
@@ -382,6 +413,7 @@ def _verdicts(rs: Sequence[dict[str, Any]], agree: float) -> list[str]:
                 else "실패",
                 f"(참고) 고정부 캐시 가정 {units_cached:.2f}단위": "보고",
                 "분류 cycle 비차단": "미결(구조상 cycle 밖, 실험에서 못 잼)",
+                "전체 비용": "미결(추출·정밀 분류 경로를 이 실험이 돌리지 않음 — 위 값은 새 노드의 추가분)",
             },
         )
     return out

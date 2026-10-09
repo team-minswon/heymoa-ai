@@ -11,7 +11,7 @@ from collections.abc import Sequence
 
 import tiktoken
 
-__all__ = ["batches", "batch_of", "context", "is_filler", "opening", "sentence_cut"]
+__all__ = ["batches", "batch_of", "context", "forced_cuts", "opening", "sentence_cut"]
 
 BATCH_TOKENS = 300
 BATCH_MAX_TOKENS = 450
@@ -21,21 +21,8 @@ SENTENCE_CHARS = 160
 _ENC = tiktoken.get_encoding("o200k_base")
 
 
-_FILLER = re.compile(
-    r"^(?:(?:응|음|으음|어|아|오|네|넵|예|ㅇㅇ|그쵸|그죠|그렇죠|그렇군요|맞아요|맞아|맞습니다|아하|흠|오케이|좋아요|알겠어요|"
-    r"알겠습니다|그래요|그래|uh|um|hmm|okay|ok|\{[a-z]+\}|\[[^\]]*\]|\(웃음\))[\s.,!?…~ㅋㅎ]*)+$",
-    re.IGNORECASE,
-)
-"""줄 전체가 맞장구·간투사·전사 표식뿐인 줄입니다. 「아니」는 넣지 않습니다 — 혼자 나와도 앞말을 부정하는 답입니다."""
-
-
-def is_filler(text: str) -> bool:
-    return bool(_FILLER.match(text.strip())) or not text.strip()
-
-
 def _tokens(text: str) -> int:
-    """맞장구만 있는 줄은 예산에 세지 않습니다."""
-    return 0 if is_filler(text) else len(_ENC.encode(text))
+    return len(_ENC.encode(text))
 
 
 def batches(lines: Sequence[tuple[str, str]]) -> list[tuple[int, int]]:
@@ -51,6 +38,11 @@ def batches(lines: Sequence[tuple[str, str]]) -> list[tuple[int, int]]:
     if start < len(lines):
         out.append((start, len(lines)))
     return out
+
+
+def forced_cuts(lines: Sequence[tuple[str, str]]) -> int:
+    """`BATCH_MAX_TOKENS` 에 닿아 한 발언 중간에서 끊은 묶음 경계 수입니다."""
+    return sum(1 for _, end in batches(lines)[:-1] if lines[end - 1][0] == lines[end][0])
 
 
 def batch_of(spans: Sequence[tuple[int, int]]) -> list[int]:

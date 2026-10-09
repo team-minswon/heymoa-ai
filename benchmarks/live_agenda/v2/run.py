@@ -17,12 +17,13 @@ from benchmarks.live_agenda.assign import Item, Promotion, assign
 from benchmarks.live_agenda.run import HOME, MEETINGS, build_cases
 from benchmarks.live_agenda.timed import Timed, note
 from benchmarks.live_agenda.v2 import report, score
-from benchmarks.live_agenda.v2.drift import run_drift
+from benchmarks.live_agenda.v2.drift import run_drift, titles_at
 from benchmarks.live_agenda.v2.gold import full_refs, prefix_refs
 from benchmarks.live_agenda.v2.judge import judge
 from benchmarks.live_agenda.v2.link import run_link
 from benchmarks.live_agenda.v2.models import ROLES, Codex
 from benchmarks.live_agenda.v2.settle import settle
+from benchmarks.live_agenda.v2.windows import opening, sentence_cut
 from benchmarks.meeting_links.codex import CodexRegistry
 
 EDGE_SAMPLE = 15
@@ -81,7 +82,7 @@ async def _run(
         return
 
     async def predict(mid: str, role: str) -> dict[str, Any]:
-        lines, _, items = cases[mid]
+        lines, spans, items = cases[mid]
         model = models[role]
         async with codex_gate:
             l1 = await run_link("L1", model, items, lines, policy)
@@ -90,8 +91,12 @@ async def _run(
             c2 = await assign(
                 Timed(CodexRegistry(*ROLES[role]).chat_model(None)), items, lines, (), policy
             )
-            busy = {l1.batch_index[max(i.lines)] for i in items if not i.id.startswith("inj:")}
+            busy = {l1.batch_index[max(i.lines)] for i in items}
             drift = await run_drift(model, lines, l1, busy)
+            inj_batches = {l1.batch_index[x] for a, b in spans for x in range(a, b)}
+            gateless = await run_drift(
+                model, lines, l1, set(range(len(l1.batch_index))) - inj_batches
+            )
             f0 = await settle("F0", model, items, lines, None)
             f1 = await settle("F1", model, items, lines, l1.final)
             f2 = await settle("F2", model, items, lines, l1.final)
@@ -102,6 +107,7 @@ async def _run(
             "L1-full": lfull,
             "C2": c2,
             "drift": drift,
+            "drift_gateless": gateless,
             "F0": f0,
             "F1": f1,
             "F2": f2,
@@ -148,8 +154,10 @@ async def _judge_all(
             for aid, title in st.agendas.items():
                 members = [by_id[x] for x, a in st.members.items() if a == aid][:5]
                 title_items.append({"id": f"{mid}|{title}", "text": _title_text(title, members)})
-        for a in sorted(set(p["drift"].alerts_d0) | set(p["drift"].alerts_d1)):
-            alert_items.append({"id": f"{mid}|{a}", "text": _alert_text(a, lines)})
+        for a in sorted({x.start for x in (*p["drift"].alerts_d0, *p["drift"].alerts_d1)}):
+            alert_items.append(
+                {"id": f"{mid}|{a}", "text": _alert_text(a, lines, titles_at(p["L1"], a))}
+            )
     uniq = lambda xs: list({x["id"]: x for x in xs}.values())  # noqa: E731
     results = await asyncio.gather(
         judge("edge", uniq(edge_items), gate, sol),
@@ -180,9 +188,15 @@ def _title_text(title: str, members: Sequence[Item]) -> str:
     )
 
 
-def _alert_text(at: int, lines: Sequence[tuple[str, str]]) -> str:
+def _alert_text(at: int, lines: Sequence[tuple[str, str]], titles: Sequence[str]) -> str:
+    """판정자도 실시간 노드와 같은 목적 단서(회의 첫머리·그때까지의 안건)를 봅니다. 목적을 가릴 수 없으면 NOT 대신
+    판정 지시문이 정한 대로 둘이 갈려 불합의로 남습니다."""
     window = lines[max(0, at - 3) : at + 10]
-    return "알림이 울린 줄은 ▶ 표시입니다\n" + "\n".join(
+    head = "\n".join(f"  [{s}] {sentence_cut(t)}" for s, t in opening(lines, at))
+    return (
+        f"회의 첫머리(목적의 단서):\n{head}\n핵심 안건: {' · '.join(titles) or '(아직 없음)'}\n"
+        "알림이 울린 줄은 ▶ 표시입니다\n"
+    ) + "\n".join(
         f"{'▶' if max(0, at - 3) + k == at else ' '} [{s}] {t[:160]}"
         for k, (s, t) in enumerate(window)
     )

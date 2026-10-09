@@ -53,6 +53,8 @@ class LinkRun:
     final: State
     calls: int = 0
     parse_failures: int = 0
+    dead_rounds: int = 0
+    """호출이 전부 실패해 관계와 안건이 함께 빈 바퀴 수입니다. 실패를 성공한 빈 출력으로 세지 않으려고 따로 둡니다."""
     field_failures: dict[str, int] = field(default_factory=dict)
     tokens_in: int = 0
     tokens_out: int = 0
@@ -83,17 +85,21 @@ async def run_link(
     number = {it.id: n for n, it in enumerate(order, start=1)}
     state, run = State(), LinkRun([], State())
     run.batch_index = batch_of(batches(lines))
+    spans = batches(lines)
+    arrivals: dict[int, list[Item]] = {}
+    for it in order:
+        arrivals.setdefault(run.batch_index[max(it.lines)], []).append(it)
     log: list[str] = []
     pending: list[Item] = []
+    done = 0
     last_round, prev_prefix = 0, ""
-    for idx, it in enumerate(order):
-        rnd = run.batch_index[max(it.lines)]
-        pending.append(it)
-        nxt = order[idx + 1] if idx + 1 < len(order) else None
-        due = (
+    for rnd in range(len(spans)):
+        # 그때까지 도착한 요약만 보고 호출 여부를 정합니다
+        pending += arrivals.get(rnd, [])
+        due = pending and (
             len(pending) >= BATCH_SUMMARIES
-            or nxt is None
-            or run.batch_index[max(nxt.lines)] - last_round >= BATCH_ROUNDS
+            or rnd - last_round >= BATCH_ROUNDS
+            or rnd == len(spans) - 1
         )
         if not due:
             continue
@@ -107,14 +113,14 @@ async def run_link(
                 + "\n".join(log[len(log) - len(pending) :])
             )
         else:
-            seen = order[: idx + 1 - len(pending)]
+            seen = order[:done]
             picked = _retrieve(pending, seen, lines)
             prefix = "관련 요약(검색으로 고른 앞선 요약):\n" + (
                 "\n".join(_entry(number[q.id], q, lines) for q in picked) or "(없음)"
             )
             prefix += "\n새 요약:\n" + "\n".join(_entry(number[q.id], q, lines) for q in pending)
         tail = _tail(state, [number[p.id] for p in pending], number, {q.id: q for q in order})
-        round_seconds = 0.0
+        round_seconds, failed = 0.0, 0
         for system, schema in _calls(mode, len(order), state):
             human = f"{prefix}\n\n{tail}"
             run.calls += 1
@@ -127,14 +133,15 @@ async def run_link(
             round_seconds += run.seconds[-1]
             if out is None:
                 run.parse_failures += 1
+                failed += 1
                 continue
             run.tokens_out += len(_ENC.encode(str(out)))
             _apply(state, out, pending, order, rnd, policy, run)
+        run.dead_rounds += failed == len(_calls(mode, len(order), state))
         prev_prefix = system + prefix  # 고정부가 L2 에선 둘이지만 회의 로그는 같음
         run.log_tokens.append(len(_ENC.encode(prefix)))
-        run.snapshots.append(
-            (max(max(p.lines) for p in pending), copy.deepcopy(state), round_seconds)
-        )
+        run.snapshots.append((spans[rnd][1] - 1, copy.deepcopy(state), round_seconds))
+        done += len(pending)
         pending, last_round = [], rnd
     run.final = state
     return run
@@ -185,7 +192,8 @@ def _tail(state: State, new: Sequence[int], number: dict[str, int], by_id: dict[
         out.append("(없음)")
     out.append("기다리는 요약:")
     out += [
-        f"P{number[p]}{f' — 묶인 주제: {t}' if t else ''}" for p, (_, t) in state.waiting.items()
+        f"P{number[p]} {by_id[p].content[:_SHORT]}{f' — 묶인 주제: {t}' if t else ''}"
+        for p, (_, t) in list(state.waiting.items())[-_WAITING:]
     ] or ["(없음)"]
     out.append(f"이번 새 요약: {', '.join(f'P{n}' for n in new)}")
     return "\n".join(out)

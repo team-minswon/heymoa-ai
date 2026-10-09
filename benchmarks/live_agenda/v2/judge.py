@@ -17,7 +17,7 @@ GRADES = {
     "edge": ["MUST", "USEFUL", "NOISE", "WRONG"],
     "pair": ["YES", "NO"],
     "title": ["OK", "BAD"],
-    "alert": ["DRIFT", "NOT"],
+    "alert": ["DRIFT", "NOT", "UNSURE"],
 }
 _PER_CALL = 20
 _CACHE = JsonCache("live-agenda-v2-judge")

@@ -109,8 +109,8 @@ def membership_scores(
         if gold[p] is not None and pred[p] is not None:
             by_gold.setdefault(gold[p], Counter())[pred[p]] += 1
             by_pred.setdefault(pred[p], Counter())[gold[p]] += 1
-    split = sum(1 for c in by_gold.values() if sum(1 for v in c.values() if v >= 2) >= 2)
-    merge = sum(1 for c in by_pred.values() if sum(1 for v in c.values() if v >= 2) >= 2)
+    split = sum(1 for c in by_gold.values() if len(c) >= 2)
+    merge = sum(1 for c in by_pred.values() if len(c) >= 2)  # 기준 합의와 달리 한 요약 조각도 오류
     used = {a for a in pred.values() if a is not None}
     attached = sum(1 for p in keys if pred[p] is not None)
     gold_attached = sum(1 for p in keys if gold[p] is not None)
@@ -219,12 +219,16 @@ def candidate_pairs(items: Sequence[Item], seed: str) -> list[tuple[str, str, st
 
 
 def alert_items(
-    alerts: Sequence[int], spans: Sequence[Sequence[int]], ref_labels: Sequence[int]
-) -> tuple[int, int, int]:
-    """(주입 구간을 잡은 수, 중복 알림 수, 대응 불확실 알림 수).
+    alerts: Sequence[Any],
+    batch_spans: Sequence[tuple[int, int]],
+    spans: Sequence[Sequence[int]],
+    ref_labels: Sequence[int],
+) -> tuple[int, int, int, list[int]]:
+    """(주입 구간을 잡은 수, 중복 알림 수, 대응 불확실 알림 수, 잡은 주입 구간마다 알림까지 걸린 묶음 수).
 
-    정답 이탈 구간은 심은 주입 구간과 기준(Sonnet 첫 표)이 그은 이탈 구간입니다. 알림을 그 구간(시작 `TOLERANCE` 줄
-    앞부터)에 대응시키고, 같은 구간에 대응한 두 번째 이후 알림을 중복으로 셉니다. 어느 구간에도 대응하지 않는 알림은
+    정답 이탈 구간은 심은 주입 구간과 기준(Sonnet 첫 표)이 그은 이탈 구간입니다. 알림은 짚은 시작 줄이 구간 안이고
+    **실제로 보낸 묶음이 구간이 끝나기 전에 시작했을 때만** 그 구간을 잡은 것입니다 — 이탈이 끝난 뒤에 확인된 D1
+    알림은 재현에 세지 않습니다. 같은 구간에 대응한 두 번째 이후 알림은 중복, 어느 구간에도 대응하지 않는 알림은
     대응 불확실로 따로 셉니다(맞았는지는 판정자가 봄).
     """
     episodes = [tuple(sp) for sp in spans]
@@ -235,18 +239,23 @@ def alert_items(
         elif x != DRIFT and start is not None:
             episodes.append((start, i))
             start = None
-    caught = {n for a in alerts for n, (s, e) in enumerate(spans) if s <= a < e}
+    first_batch: dict[int, int] = {}
+    for a in alerts:
+        for n, (s, e) in enumerate(spans):
+            if s <= a.start < e and batch_spans[a.sent_batch][0] < e:
+                opened = next(k for k, (bs, be) in enumerate(batch_spans) if bs <= s < be)
+                first_batch[n] = min(first_batch.get(n, 10**9), a.sent_batch - opened)
     seen: set[int] = set()
     dup = loose = 0
-    for a in sorted(alerts):
-        k = next((n for n, (s, e) in enumerate(episodes) if s - TOLERANCE <= a < e), None)
+    for a in sorted(alerts, key=lambda x: x.start):
+        k = next((n for n, (s, e) in enumerate(episodes) if s - TOLERANCE <= a.start < e), None)
         if k is None:
             loose += 1
         elif k in seen:
             dup += 1
         else:
             seen.add(k)
-    return len(caught), dup, loose
+    return len(first_batch), dup, loose, sorted(first_batch.values())
 
 
 def first_display_delay(
