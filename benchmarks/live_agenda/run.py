@@ -41,8 +41,13 @@ MEETINGS = (
     "0RK92Z20QC0YT",
 )
 """AMI 시나리오 여덟(조정용 묶음)과 운영 회의 다섯(마지막은 1,390줄 긴 회의 — 안건이 많은 경우). 확인용 묶음은 쓰지 않습니다."""
-_DONORS = ("icsi:Bed-0", "icsi:Bed-1")
-"""이탈로 끼울 줄을 가져오는 회의입니다. 같은 회의체가 아닌 연구 모임 대화라 어느 안건과도 무관합니다."""
+_DONORS = {
+    "research": ("icsi:Bed-0", "icsi:Bed-1"),
+    "design": ("ami:ES2005", "ami:ES2006", "ami:ES2007"),
+}
+"""이탈로 끼울 줄을 가져오는 회의입니다. 끼울 회의와 분야가 먼 쪽을 고릅니다 — 운영 회의(소프트웨어·AI 개발)에는
+제품 디자인 회의(AMI)를, AMI 디자인 회의에는 언어 연구 모임(ICSI)을 끼웁니다. 운영 회의에 언어 연구 대화를 끼우면
+그 회의의 곁가지로 읽혀 이탈 정답이 모호해졌습니다(10-10 데이터 점검). AMI 원천은 실험 표본에 없는 묶음입니다."""
 ROLES = {"s": ("gpt-6-luna", "low"), "t": ("gpt-6-sol", "medium")}
 _SPANS = ((0.35, 10), (0.7, 8))
 """(회의 안 위치, 줄 수). 위치는 회의 길이에 대한 비율이고 회의마다 조금 흔듭니다."""
@@ -101,11 +106,12 @@ Props = list[tuple[str, str, str, list[int]]]
 
 def build_cases(ids: Sequence[str]) -> dict[str, tuple[Lines, list[tuple[int, int]], list[Item]]]:
     """회의마다 (주입 뒤 전사, 주입 구간, 요약). 요약은 그 회의의 것(근거를 주입 뒤 위치로 옮김)과 주입한 조각의 것입니다."""
-    meetings, donors = _load(ids)
+    meetings, donors, sources = _load(ids)
     proposals = _proposals(ids)
     cases = {}
     for mid, lines in meetings.items():
-        injected, spans, off_topic = _inject(mid, lines, donors)
+        field = "design" if sources[mid] == "ops" else "research"
+        injected, spans, off_topic = _inject(mid, lines, donors[field])
         items = [
             Item(pid, kind, text, tuple(_shift(s - 1, spans) for s in seqs))
             for pid, kind, text, seqs in proposals[mid]
@@ -132,9 +138,12 @@ def _shift(index: int, spans: Sequence[tuple[int, int]]) -> int:
     return index
 
 
-def _load(ids: Sequence[str]) -> tuple[dict[str, Lines], list[tuple[Lines, Props]]]:
-    """회의 본문과, 이탈로 끼울 회의의 (본문, 요약) 입니다."""
-    meetings, donors = {}, []
+def _load(
+    ids: Sequence[str],
+) -> tuple[dict[str, Lines], dict[str, list[tuple[Lines, Props]]], dict[str, str]]:
+    """회의 본문, 분야별로 이탈로 끼울 회의의 (본문, 요약), 회의마다 원천입니다."""
+    meetings, sources = {}, {}
+    donors: dict[str, list[tuple[Lines, Props]]] = {k: [] for k in _DONORS}
     for path in sorted(
         [*(_SOURCE / "series").glob("*.json"), *(_SOURCE / "series-ops").glob("*.json")]
     ):
@@ -143,12 +152,16 @@ def _load(ids: Sequence[str]) -> tuple[dict[str, Lines], list[tuple[Lines, Props
             lines = [(str(sp), str(t)) for _, sp, t in m["utterances"]]
             if m["id"] in ids:
                 meetings[m["id"]] = lines
-            if raw["id"] in _DONORS:
-                donors.append((lines, [(p[0], p[1], p[2], p[3]) for p in m["proposals"]]))
+                sources[m["id"]] = raw["source"]
+            for field, series in _DONORS.items():
+                if raw["id"] in series:
+                    donors[field].append(
+                        (lines, [(p[0], p[1], p[2], p[3]) for p in m["proposals"]])
+                    )
     missing = set(ids) - set(meetings)
     if missing:
         raise SystemExit(f"회의를 못 찾았습니다: {sorted(missing)}")
-    return meetings, donors
+    return meetings, donors, sources
 
 
 def _inject(
