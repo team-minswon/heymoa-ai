@@ -11,6 +11,7 @@ from benchmarks.live_agenda.v2.prompts import RELATIONS
 
 __all__ = [
     "agreed_members",
+    "remention",
     "alert_items",
     "band",
     "band_scores",
@@ -285,4 +286,41 @@ def first_display_delay(
             (last, 0.0),
         )
         out.append(max(0, hit[0] - arrived) * batch_seconds + hit[1])
+    return out
+
+
+def remention(
+    gold: Mapping[str, int | None],
+    agreed: set[str],
+    items: Mapping[str, Item],
+    members_at: Any,
+) -> dict[str, int]:
+    """다시 꺼낸 안건을 앞 띠에 다시 이었는지 셉니다.
+
+    재언급은 정답 안건의 합의 요약 p 가 다른 안건 요약 뒤에 나오고, 같은 정답 안건의 앞선 합의 요약 q 와 `GAP` 줄
+    넘게 떨어진 경우입니다. `members_at(p)` 는 p 를 처음 판단한 시점의 소속(실시간) 또는 최종 소속(회의 뒤)입니다.
+    p 와 q 가 그 시점에 같은 예측 안건이면 이음, p 가 다른 안건에 붙으면 갈라짐, 안 붙으면 놓침입니다.
+    """
+    order = sorted(
+        (x for x in agreed if gold.get(x) is not None and x in items),
+        key=lambda x: max(items[x].lines),
+    )
+    out = {"returns": 0, "joined": 0, "split": 0, "missed": 0}
+    last: dict[int, str] = {}
+    prev_agenda: int | None = None
+    for x in order:
+        a = gold[x]
+        q = last.get(a)  # type: ignore[arg-type]
+        if q is not None and prev_agenda != a and max(items[x].lines) - max(items[q].lines) > GAP:
+            m = members_at(x)
+            out["returns"] += 1
+            px, pq = m.get(x), m.get(q)
+            if px is None:
+                out["missed"] += 1
+            elif px == pq:
+                out["joined"] += 1
+            else:
+                out["split"] += 1
+        last[a] = x  # type: ignore[index]
+        prev_agenda = a
     return out

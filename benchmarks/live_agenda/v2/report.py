@@ -63,6 +63,7 @@ def score_all(
                 )
             row[cond]["edges"] = _edges(mid, run.final.edges, judged["edge"])
             row[cond]["pairs"] = _pairs(mid, run.final.edges, items, judged["pair"])
+            row[cond]["remention"] = score.remention(g, agreed, by_id, _first_judged(run.snapshots))
             row[cond]["delay"] = score.first_display_delay(
                 run.snapshots, g, agreed, by_id, run.batch_index, BATCH_SECONDS
             )
@@ -80,6 +81,10 @@ def score_all(
             }
         for fin in ("F0", "F1", "F2"):
             row[fin]["cost"] = {"tokens_in": p[fin].tokens_in, "tokens_out": p[fin].tokens_out}
+        for cond in ("F0", "F1", "F2"):
+            row[cond]["remention"] = score.remention(
+                g, agreed, by_id, lambda _x, m=p[cond].members: m
+            )
         for cond in ("F0", "F1", "F2"):
             row[cond]["titles"] = _titles(mid, p[cond].agendas, judged["title"])
         d = p["drift"]
@@ -115,6 +120,18 @@ def score_all(
             }
         rows.append(row)
     return rows
+
+
+def _first_judged(snapshots: Sequence[tuple[int, Any, float]]) -> Any:
+    """요약을 처음 어느 안건에든 붙인 바퀴의 소속을 돌려줍니다. 끝까지 안 붙으면 최종 소속입니다(실시간 판단 그대로)."""
+
+    def at(x: str) -> dict[str, int]:
+        for _, st, _ in snapshots:
+            if x in st.members:
+                return st.members
+        return snapshots[-1][1].members if snapshots else {}
+
+    return at
 
 
 def _both(j: dict[str, Any], grade: str) -> bool:
@@ -248,6 +265,17 @@ def _section(rs: Sequence[dict[str, Any]]) -> list[str]:
             f"| {cond} | {rec:.0%} | {pre:.0%} | {sum(x['wrong'] for x in e) / judged:.0%} | {sum(x['noise'] for x in e) / judged:.0%} "
             f"| {miss:.0%} | {sum(x['calls'] for x in c)} | {tin} | {sum(x['shared_prefix'] for x in c) / max(1, tin):.0%} |"
         )
+    lines += [
+        "",
+        "| 재언급 | 다시 꺼낸 수 | 앞 띠에 이음 | 다른 안건 | 안 붙음 |",
+        "|---|---|---|---|---|",
+    ]
+    for cond in ("L1", "L2", "L1-full", "F0", "F1", "F2"):
+        t = {
+            k: sum(r[cond]["remention"][k] for r in rs)
+            for k in ("returns", "joined", "split", "missed")
+        }
+        lines.append(f"| {cond} | {t['returns']} | {t['joined']} | {t['split']} | {t['missed']} |")
     lines += [
         "",
         "| 이탈 | 주입 재현 | 알림까지 묶음(중앙) | 알림 정밀 | 회의당 틀린 알림 | 중복 | 확인 기회 없음 |",
