@@ -8,11 +8,14 @@ import httpx
 from langchain_core.language_models import BaseChatModel
 from langchain_openai import OpenAIEmbeddings
 
+from heymoa.application.policies.chat import WebSearchSpec
 from heymoa.application.policies.gateway import EmbeddingSpec
 from heymoa.application.policies.nodes import NodeSpec
 from heymoa.infrastructure.llm import models
 from heymoa.infrastructure.llm.embeddings import build_embeddings
+from heymoa.infrastructure.llm.prompts import PromptSource
 from heymoa.infrastructure.llm.registry import ModelRegistry
+from heymoa.infrastructure.llm.web_search import GatewayWebSearch
 
 __all__ = ["CassetteRegistry"]
 
@@ -66,4 +69,15 @@ class CassetteRegistry(ModelRegistry):
             self._base_url,
             spec.providers or self._providers,
             http_async_client=self._client,
+        )
+
+    def web_search(self, spec: WebSearchSpec, prompts: PromptSource) -> GatewayWebSearch:
+        """웹 검색도 카세트 transport 로 나가게 합니다. 값은 응답의 `usage.cost` 로 계측이 셉니다."""
+        return GatewayWebSearch(
+            self._client,
+            spec,
+            base_url=self._base_url,
+            api_key=self._api_key,
+            prompts=prompts,
+            providers=self._providers,
         )

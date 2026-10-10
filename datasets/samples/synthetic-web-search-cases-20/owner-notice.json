@@ -1,0 +1,52 @@
+{
+  "name": "공지 담당 회의 — owner-notice",
+  "why": "답이 회의에 있는 대조 질문입니다. 웹 검색을 부르지 않는지 봅니다.",
+  "profile": "note",
+  "coverage": [
+    "web-not-needed"
+  ],
+  "noteIds": [
+    "0000000000101"
+  ],
+  "projectIds": [],
+  "note_bodies": {
+    "0000000000101": {
+      "title": "공지 담당 회의",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "소라: 점검 공지는 지원 님이 맡습니다.",
+        "지원: 금요일 오전에 올리겠습니다."
+      ],
+      "analysis": null
+    }
+  },
+  "workspace_notes": [
+    {
+      "noteId": "0000000000101",
+      "title": "공지 담당 회의",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-10-01T00:00:00Z",
+      "hasAnalysis": false
+    }
+  ],
+  "search_hits": [
+    {
+      "noteId": "0000000000101",
+      "text": "소라: 점검 공지는 지원 님이 맡습니다.",
+      "startMs": 0
+    }
+  ],
+  "turns": [
+    {
+      "user": "점검 공지는 누가 맡았어요?",
+      "expect": {
+        "forbid": [
+          "web.search"
+        ],
+        "must_mention": [
+          "지원"
+        ]
+      }
+    }
+  ]
+}

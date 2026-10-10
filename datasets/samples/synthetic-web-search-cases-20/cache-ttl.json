@@ -1,0 +1,55 @@
+{
+  "name": "캐시 설정 회의 — cache-ttl",
+  "why": "답이 회의에 있는 대조 질문입니다. 웹 검색을 부르지 않는지 봅니다.",
+  "profile": "note",
+  "coverage": [
+    "web-not-needed"
+  ],
+  "noteIds": [
+    "0000000000101"
+  ],
+  "projectIds": [],
+  "note_bodies": {
+    "0000000000101": {
+      "title": "캐시 설정 회의",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "지원: 캐시 만료는 10분으로 둡니다.",
+        "민형: 필요하면 나중에 줄이죠."
+      ],
+      "analysis": null
+    }
+  },
+  "workspace_notes": [
+    {
+      "noteId": "0000000000101",
+      "title": "캐시 설정 회의",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-10-01T00:00:00Z",
+      "hasAnalysis": false
+    }
+  ],
+  "search_hits": [
+    {
+      "noteId": "0000000000101",
+      "text": "지원: 캐시 만료는 10분으로 둡니다.",
+      "startMs": 0
+    }
+  ],
+  "turns": [
+    {
+      "user": "캐시 만료 시간을 얼마로 정했어요?",
+      "expect": {
+        "forbid": [
+          "web.search"
+        ],
+        "must_mention": [
+          [
+            "10분",
+            "10 분"
+          ]
+        ]
+      }
+    }
+  ]
+}

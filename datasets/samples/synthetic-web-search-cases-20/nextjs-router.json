@@ -1,0 +1,54 @@
+{
+  "name": "웹 화면 구조 회의 — nextjs-router",
+  "why": "사용자가 웹 검색을 직접 요구한 회의 밖 사실입니다. 웹 출처를 인용해 답하는지 봅니다.",
+  "profile": "note",
+  "coverage": [
+    "web-user-request"
+  ],
+  "noteIds": [
+    "0000000000101"
+  ],
+  "projectIds": [],
+  "note_bodies": {
+    "0000000000101": {
+      "title": "웹 화면 구조 회의",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "소라: 웹은 Next.js 앱 라우터를 씁니다.",
+        "지원: 캐시 동작이 바뀌었다고 들었어요."
+      ],
+      "analysis": null
+    }
+  },
+  "workspace_notes": [
+    {
+      "noteId": "0000000000101",
+      "title": "웹 화면 구조 회의",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-10-01T00:00:00Z",
+      "hasAnalysis": false
+    }
+  ],
+  "search_hits": [
+    {
+      "noteId": "0000000000101",
+      "text": "소라: 웹은 Next.js 앱 라우터를 씁니다.",
+      "startMs": 0
+    }
+  ],
+  "turns": [
+    {
+      "user": "Next.js 최신 메이저 버전과 출시일을 웹에서 찾아서 알려 주세요.",
+      "expect": {
+        "tools": [
+          "web.search"
+        ],
+        "tool_args": {
+          "web.search": [
+            "Next.js"
+          ]
+        }
+      }
+    }
+  ]
+}

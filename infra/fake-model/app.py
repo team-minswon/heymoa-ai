@@ -111,6 +111,8 @@ async def responses(request: Request) -> Any:
             "tools": [tool.get("name") for tool in (payload.get("tools") or [])],
         }
     )
+    if _asks_web_search(payload):
+        return _web_search_response(payload)
     call = _tool_call(payload)
     body = "" if call else json.dumps(_output(payload), ensure_ascii=False)
     response = {
@@ -137,6 +139,45 @@ async def responses(request: Request) -> Any:
     if not payload.get("stream"):
         return response
     return StreamingResponse(_stream(response), media_type="text/event-stream")
+
+
+WEB_SOURCE = {
+    "type": "url_citation",
+    "url": "https://pypi.org/project/langgraph/",
+    "title": "langgraph · PyPI",
+    "content": "짝 검사가 돌려준 웹 발췌입니다.",
+    "start_index": 0,
+    "end_index": 0,
+}
+"""웹 검색 도구가 받는 출처 하나입니다. 짝 검사는 이 URL 이 단계 카드와 다음 모델 입력에 닿는지 봅니다."""
+
+
+def _asks_web_search(payload: dict[str, Any]) -> bool:
+    """웹 검색 도구 안의 호출입니다. 서버 도구(`openrouter:web_search`)가 실린 요청입니다."""
+    return any(tool.get("type") == "openrouter:web_search" for tool in payload.get("tools") or [])
+
+
+def _web_search_response(payload: dict[str, Any]) -> dict[str, Any]:
+    """검색을 한 번 한 응답입니다. 출처는 `url_citation` 주석에, 비용은 `usage.cost` 에 싣습니다."""
+    return {
+        "id": f"resp_pair_{len(seen)}",
+        "object": "response",
+        "status": "completed",
+        "model": payload.get("model", "fake"),
+        "output": [
+            {"type": "openrouter:web_search", "status": "completed"},
+            {
+                "id": f"msg_pair_{len(seen)}",
+                "type": "message",
+                "role": "assistant",
+                "status": "completed",
+                "content": [
+                    {"type": "output_text", "text": "찾았습니다.", "annotations": [WEB_SOURCE]}
+                ],
+            },
+        ],
+        "usage": {"input_tokens": 0, "output_tokens": 0, "total_tokens": 0, "cost": 0.001},
+    }
 
 
 def _tool_call(payload: dict[str, Any]) -> dict[str, Any] | None:

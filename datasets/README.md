@@ -11,7 +11,7 @@
 | heymoa-ontology `4e2f86a` | 17장 | 외부 공개 넷은 ontology 고정 커밋, 운영 DB 에서 뽑은 아홉은 받는 길을 아직 정하지 않았습니다 |
 | 공개 회의록 시리즈 | 9장 | 상류 공개 git 과 고정 커밋 |
 | AMI Meeting Corpus 1.7 | 1장 | AMI 배포처. CC BY 4.0 |
-| 합성 | 32장 | 이 레포. 채팅 합본 셋(`chat-agent-pool-129`·`chat-agent-pool-177`·`chat-agent-pool-201`)은 원천 파일로 가는 링크입니다(아래 「합본」). 채팅 보류 셋 `synthetic-holdout-cases-40` 은 튜닝에 쓰지 않아 합본에 넣지 않습니다(규칙은 그 카드) |
+| 합성 | 33장 | 이 레포. 채팅 합본 셋(`chat-agent-pool-129`·`chat-agent-pool-177`·`chat-agent-pool-201`)은 원천 파일로 가는 링크입니다(아래 「합본」). 채팅 보류 셋 `synthetic-holdout-cases-40` 은 튜닝에 쓰지 않아 합본에 넣지 않습니다(규칙은 그 카드) |
 
 카드는 `scripts.migrate_datasets` 의 하위 명령이 만듭니다. 손으로 고치지 않고 원본과 변환을
 고쳐 다시 돌립니다.

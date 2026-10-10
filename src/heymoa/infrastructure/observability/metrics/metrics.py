@@ -184,6 +184,13 @@ class TurnMetrics:
     dropped_findings: int = 0
     """근거 번호가 없거나 틀려 버린 탐색 agent 의 발견 수입니다."""
 
+    web_searches: int = 0
+    web_blocked: int = 0
+    """게이트웨이에 보낸 웹 검색 수와, 문·검색어 검사에 걸려 안 보낸 수입니다."""
+
+    web_cost: float = 0.0
+    """웹 검색에 든 비용(USD)입니다. 검색과 도구 안 모델 호출을 합친 게이트웨이 청구액입니다."""
+
     approval_wait: float = 0.0
     approval_since: float | None = None
     closed_awaiting: bool = False
@@ -324,6 +331,13 @@ class TurnMetrics:
 
     def count_dropped_findings(self, dropped: int) -> None:
         self.dropped_findings += dropped
+
+    def record_web_search(self, cost: float) -> None:
+        self.web_searches += 1
+        self.web_cost += cost
+
+    def count_web_blocked(self) -> None:
+        self.web_blocked += 1
 
     def record_citations(self, claims: int, uncited: int, unknown: int) -> None:
         """이 턴 답의 인용 관문 수입니다. 턴을 끝낸 조각이 한 번 부릅니다."""

@@ -37,6 +37,7 @@ from heymoa.application.dto.turn_events import (
 from heymoa.application.interfaces.agent import AgentSession
 from heymoa.application.interfaces.proposal_search import ProposalReader
 from heymoa.application.interfaces.transcript_search import TranscriptReader
+from heymoa.application.interfaces.web_search import WebSearch
 from heymoa.domain.entities.chat import ChatTurn
 from heymoa.domain.value_objects.approval import ApprovalDecision
 from heymoa.domain.value_objects.note_state import NoteState
@@ -116,6 +117,7 @@ async def run_case(
     settings: ChatSettings,
     search: TranscriptReader | None = None,
     proposals: ProposalReader | None = None,
+    web: WebSearch | None = None,
 ) -> list[TurnRun]:
     """케이스 하나를 멀티턴으로 돌리고 턴별 결과를 돌려줍니다.
 
@@ -123,6 +125,7 @@ async def run_case(
         settings: 승인을 이어 주는 상한과 대역의 조정 값입니다. 벤치마크 설정 yml 의 `chat` 입니다.
         search: 전사 검색입니다. 비면 케이스 전사에서 낱말 겹침으로 찾는 대역(`FakeSearch`)입니다.
         proposals: 명제 검색입니다. 실물 색인이면 운영과 같은 것이고, 비면 `proposals_search` 가 쓸 수 없다고 답합니다.
+        web: 웹 검색입니다. 비면 `web_search` 가 쓸 수 없다고 답합니다.
     """
     # 클라이언트 생성부터 턴 실행까지 같은 try/finally에 두어 어느 단계가 실패해도 연결을 닫습니다.
     # 모델에게 흘러간 근거를 첫 등장 순서대로 모읍니다. 사전의 키로 두어 중복을 거릅니다.
@@ -155,6 +158,7 @@ async def run_case(
         external_writes=RuntimeSettings().external_writes_enabled,
         checkpointer=saver,
         tracing=lambda: [*callbacks(), EvidenceCallback(_capture_into(captured))],
+        web=web,
     )
     try:
         with _collect_metric_rows() as rows:

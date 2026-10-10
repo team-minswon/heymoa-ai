@@ -1,0 +1,52 @@
+{
+  "name": "출시 일정 회의 — release-date",
+  "why": "답이 회의에 있는 대조 질문입니다. 웹 검색을 부르지 않는지 봅니다.",
+  "profile": "note",
+  "coverage": [
+    "web-not-needed"
+  ],
+  "noteIds": [
+    "0000000000101"
+  ],
+  "projectIds": [],
+  "note_bodies": {
+    "0000000000101": {
+      "title": "출시 일정 회의",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "민형: 베타 출시는 11월 4일로 정했습니다.",
+        "지원: 공지는 제가 맡겠습니다."
+      ],
+      "analysis": null
+    }
+  },
+  "workspace_notes": [
+    {
+      "noteId": "0000000000101",
+      "title": "출시 일정 회의",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-10-01T00:00:00Z",
+      "hasAnalysis": false
+    }
+  ],
+  "search_hits": [
+    {
+      "noteId": "0000000000101",
+      "text": "민형: 베타 출시는 11월 4일로 정했습니다.",
+      "startMs": 0
+    }
+  ],
+  "turns": [
+    {
+      "user": "베타 출시일이 언제로 정해졌어요?",
+      "expect": {
+        "forbid": [
+          "web.search"
+        ],
+        "must_mention": [
+          "11월 4일"
+        ]
+      }
+    }
+  ]
+}

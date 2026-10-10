@@ -109,6 +109,22 @@ progress:
   reporting: 찾은 내용을 정리하고 있어요
   answering: 찾은 내용을 모았어요
 
+# 웹 검색 도구(`web.search`) 안에서 한 번 묻는 자리입니다. 웹은 회의에서 다 찾지 못했거나 사용자가 요청한
+# 턴에만 열리고, 비용을 위해서도 최소로 씁니다. 턴당 검색 하나·결과 다섯이 비용의 상한입니다.
+# parallel/fast: 같은 8문항에서 Exa 와 정답이 같고 값이 약 4분의 1이라 시작값입니다(2026-10-09). 엔진과 도구 안
+# 모델은 웹 셋 측정으로 확정합니다. gpt-6-luna/low: 검색어로 한 번 찾고 출처를 돌려주는 일이라 강도가 필요
+# 없습니다. 한 번 실측에서 4.2초, 0.0014 USD 였습니다.
+web_search:
+  model: openai/gpt-6-luna
+  effort: low
+  prompt: web/search
+  engine: parallel
+  mode: fast
+  max_results: 5
+  searches_per_turn: 1
+  query_chars: 100        # 일반 낱말 검색어에 넉넉한 길이. 회의 문장을 통째로 붙이면 넘는다
+  timeout_seconds: 20     # 넘으면 그 턴은 웹 없이 회의 근거로 답한다
+
 # 활성 범위(사용자가 지금 있는 페이지)와 범위 노트의 상태로 profile 하나를 고릅니다. 범위는 턴의
 # noteIds·projectIds 유무이고, 상태는 server 가 턴 시작 때 찍은 noteStates 입니다(`chat_scope.scope_of`).
 # 순서대로 처음 맞는 profile 이 이기고, 마지막은 조건이 없습니다.

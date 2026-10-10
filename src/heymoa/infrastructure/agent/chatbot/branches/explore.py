@@ -27,6 +27,7 @@ from langgraph.runtime import Runtime
 from heymoa.application.dto.chat_plan import TodoResult
 from heymoa.infrastructure.agent.chatbot.explorers import ExplorerLoop
 from heymoa.infrastructure.agent.chatbot.explorers.report import (
+    ParsedReport,
     find_report,
     parse_report,
     render_report,
@@ -178,6 +179,7 @@ def _build_collect_node(tool_name: str, label: str) -> Node:
         if report is not None:
             parsed = parse_report(report, runtime.context.references)
             runtime.context.metrics.count_dropped_findings(parsed.dropped)
+            _record_unfound(runtime.context, parsed)
             text = render_report(label, parsed)
             found, missed, outcome = len(parsed.findings), len(parsed.missing), parsed.headline
         content = fence(tool_name, text)
@@ -203,8 +205,15 @@ def _build_todo_collect(label: str) -> Node:
             return {TODO_RESULTS: [TodoResult(id=todo, status="failed", finding="")]}
         parsed = parse_report(report, runtime.context.references)
         runtime.context.metrics.count_dropped_findings(parsed.dropped)
+        _record_unfound(runtime.context, parsed)
         finding = "\n".join(render_report(label, parsed).splitlines()[1:])
         result = TodoResult(id=todo, status="done", finding=finding, outcome=parsed.headline)
         return {TODO_RESULTS: [result]}
 
     return collect
+
+
+def _record_unfound(context: AgentContext, report: ParsedReport) -> None:
+    """더 찾을 곳이 없다고 한 보고의 못 찾은 하위 질문을 턴에 남깁니다. 웹 검색의 문이 읽습니다."""
+    if report.exhausted:
+        context.unfound.extend(report.missing)

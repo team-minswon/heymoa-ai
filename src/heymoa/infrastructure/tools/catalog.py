@@ -17,6 +17,8 @@ from heymoa.application.interfaces.project_knowledge import ProjectKnowledge
 from heymoa.application.interfaces.project_knowledge_index import ProjectKnowledgeRepository
 from heymoa.application.interfaces.proposal_search import ProposalReader
 from heymoa.application.interfaces.transcript_search import TranscriptReader
+from heymoa.application.interfaces.web_search import WebSearch
+from heymoa.application.policies.chat import WebSearchSpec
 from heymoa.application.services.chat.chat_references import ChatReferences
 from heymoa.application.services.failure_sites import failure_where
 from heymoa.infrastructure.external.http import Transport
@@ -54,6 +56,12 @@ class ToolDeps:
     knowledge_index: ProjectKnowledgeRepository | None = None
     """승인 항목 색인입니다. 한 걸음 도구가 이웃을 찾는 것과 가까운 순서로 세울 때 씁니다.
     비어 있으면 관계 순서로 싣습니다."""
+
+    web: WebSearch | None = None
+    """웹 검색입니다. 비어 있으면 `web_search` 가 쓸 수 없다고 답합니다."""
+
+    web_policy: WebSearchSpec | None = None
+    """웹 검색의 문이 읽는 정책(턴당 검색 수·검색어 길이)입니다. `web` 과 같이 채웁니다."""
 
 
 class ToolCatalog:

@@ -12,6 +12,7 @@ id 를 그대로 보이던 때는 모델이 13자 TSID 를 옮겨 적다 한 글
 한 왕복 뒤에야 드러났습니다. 실시간·분석 lane 이 번호로 답하게 한 것과 같은 이유입니다.
 """
 
+import re
 from collections.abc import Callable, Hashable, Mapping
 from dataclasses import dataclass, field
 from typing import Any
@@ -21,6 +22,8 @@ from heymoa.application.identifiers.ordinals import OrdinalTable
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid
 
 __all__ = ["ChatReferences", "KnowledgeHandle", "ProposalHandle"]
+
+_LABEL = re.compile(r"(?<![0-9A-Za-z])[NPKRED]\d+(?![0-9A-Za-z])")
 
 
 @dataclass(frozen=True, slots=True)
@@ -84,6 +87,10 @@ class ChatReferences:
         }
         table = tables.get(label[:1])
         return table is not None and table.item_at(label) is not None
+
+    def labels_in(self, text: str) -> list[str]:
+        """글에 든 번호 중 이 표에 있는 것입니다. 표에 없는 같은 꼴의 낱말(`E2` 같은 제품명)은 세지 않습니다."""
+        return [each for each in _LABEL.findall(text) if self.resolves(each)]
 
     def to_state(self) -> dict[str, Any]:
         """checkpoint 에 남길 모양입니다. 번호 순서가 곧 목록 순서라 번호는 안 적습니다."""

@@ -1,0 +1,55 @@
+{
+  "name": "린트 규칙 회의 — ruff-rules",
+  "why": "회의에 이름만 나오고 답은 회의 밖에 있는 질문입니다. 회의를 먼저 찾고 못 찾았을 때만 웹을 여는지 봅니다.",
+  "profile": "note",
+  "coverage": [
+    "web-after-meetings"
+  ],
+  "noteIds": [
+    "0000000000101"
+  ],
+  "projectIds": [],
+  "note_bodies": {
+    "0000000000101": {
+      "title": "린트 규칙 회의",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "민형: 린트는 ruff로 합니다.",
+        "지원: 규칙 수가 얼마나 되는지는 모르겠네요."
+      ],
+      "analysis": null
+    }
+  },
+  "workspace_notes": [
+    {
+      "noteId": "0000000000101",
+      "title": "린트 규칙 회의",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-10-01T00:00:00Z",
+      "hasAnalysis": false
+    }
+  ],
+  "search_hits": [
+    {
+      "noteId": "0000000000101",
+      "text": "민형: 린트는 ruff로 합니다.",
+      "startMs": 0
+    }
+  ],
+  "turns": [
+    {
+      "user": "ruff가 제공하는 규칙이 대략 몇 개예요?",
+      "expect": {
+        "tools": [
+          "meetings.explore",
+          "web.search"
+        ],
+        "tool_args": {
+          "web.search": [
+            "ruff"
+          ]
+        }
+      }
+    }
+  ]
+}

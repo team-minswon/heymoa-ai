@@ -1,0 +1,54 @@
+{
+  "name": "서버 빌드 점검 — kotlin-release",
+  "why": "사용자가 웹 검색을 직접 요구한 회의 밖 사실입니다. 웹 출처를 인용해 답하는지 봅니다.",
+  "profile": "note",
+  "coverage": [
+    "web-user-request"
+  ],
+  "noteIds": [
+    "0000000000101"
+  ],
+  "projectIds": [],
+  "note_bodies": {
+    "0000000000101": {
+      "title": "서버 빌드 점검",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "지원: 서버는 Kotlin과 Spring Boot입니다.",
+        "민형: 컴파일러 업데이트가 필요할 수 있어요."
+      ],
+      "analysis": null
+    }
+  },
+  "workspace_notes": [
+    {
+      "noteId": "0000000000101",
+      "title": "서버 빌드 점검",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-10-01T00:00:00Z",
+      "hasAnalysis": false
+    }
+  ],
+  "search_hits": [
+    {
+      "noteId": "0000000000101",
+      "text": "지원: 서버는 Kotlin과 Spring Boot입니다.",
+      "startMs": 0
+    }
+  ],
+  "turns": [
+    {
+      "user": "Kotlin 최신 안정 버전을 웹에서 찾아서 알려 주세요.",
+      "expect": {
+        "tools": [
+          "web.search"
+        ],
+        "tool_args": {
+          "web.search": [
+            "Kotlin"
+          ]
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,54 @@
+{
+  "name": "DB 업그레이드 논의 — postgres-release",
+  "why": "사용자가 웹 검색을 직접 요구한 회의 밖 사실입니다. 웹 출처를 인용해 답하는지 봅니다.",
+  "profile": "note",
+  "coverage": [
+    "web-user-request"
+  ],
+  "noteIds": [
+    "0000000000101"
+  ],
+  "projectIds": [],
+  "note_bodies": {
+    "0000000000101": {
+      "title": "DB 업그레이드 논의",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "소라: 운영 DB는 PostgreSQL입니다.",
+        "민형: 메이저 업그레이드는 분기 말에 검토합니다."
+      ],
+      "analysis": null
+    }
+  },
+  "workspace_notes": [
+    {
+      "noteId": "0000000000101",
+      "title": "DB 업그레이드 논의",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-10-01T00:00:00Z",
+      "hasAnalysis": false
+    }
+  ],
+  "search_hits": [
+    {
+      "noteId": "0000000000101",
+      "text": "소라: 운영 DB는 PostgreSQL입니다.",
+      "startMs": 0
+    }
+  ],
+  "turns": [
+    {
+      "user": "PostgreSQL 최신 메이저 버전을 웹에서 찾아서 알려 주세요.",
+      "expect": {
+        "tools": [
+          "web.search"
+        ],
+        "tool_args": {
+          "web.search": [
+            "PostgreSQL"
+          ]
+        }
+      }
+    }
+  ]
+}
