@@ -34,6 +34,12 @@ def summarize(
         summary[role] = _metrics(mine, calls.get(role, []))
         summary[role].update(_injection([r for r in links if r["role"] == role], injected))
         summary[role].update(_agenda([a for a in agenda if a["role"] == role]))
+        summary[role]["by_link_type"] = _by_link_type(
+            mine,
+            [r for r in links if r["role"] == role],
+            injected,
+            [a for a in agenda if a["role"] == role],
+        )
         sources = sorted({r.get("source", "?") for r in mine})
         summary[role]["by_source"] = {
             source: {
@@ -196,3 +202,97 @@ def _agenda(pairs: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
         "agenda_wrong_rate": _rate(sum(p["grade"] == "틀림" for p in graded), len(graded)),
         "agenda_noise_rate": _rate(sum(p["grade"] == "잡음" for p in graded), len(graded)),
     }
+
+
+_LINK_TYPES = {
+    "decision": ("결정사항 연결", {"DECISION"}),
+    "todo": ("할 일 연결", {"ACTION_ITEM"}),
+    "all": ("회의 간 연결(전체)", {"DECISION", "ACTION_ITEM", "QUESTION", "ISSUE"}),
+}
+
+
+def _by_link_type(
+    rows: Sequence[Mapping[str, Any]],
+    with_injected: Sequence[Mapping[str, Any]],
+    injected: Sequence[Mapping[str, Any]],
+    agenda: Sequence[Mapping[str, Any]],
+) -> dict[str, Any]:
+    """핵심 넷(결정사항·할 일·회의 간·요약 간 연결)을 따로 셉니다. 비율마다 분모와 95% 상한을 붙입니다."""
+    kinds_of = {c["target"]: None for c in injected}
+    out: dict[str, Any] = {}
+    for key, (label, past_kinds) in _LINK_TYPES.items():
+        graded = [r for r in rows if r["kept"] and "grade" in r and r["past_kind"] in past_kinds]
+        wrong = sum(r["grade"] == "틀림" for r in graded)
+        noise = sum(r["grade"] == "잡음" for r in graded)
+        real = [
+            c
+            for c in injected
+            if c["fate"] != "무관" and _past_kind(c, with_injected) in past_kinds
+        ]
+        kept = {(r["proposal"], r["past"]) for r in with_injected if r["kept"]}
+        hit = sum((c["id"], c["target"]) in kept for c in real)
+        wrong_pair = sum(r["grade"] == "틀림" and r.get("same_work") == "아니오" for r in graded)
+        wrong_label = sum(r["grade"] == "틀림" and r.get("same_work") == "예" for r in graded)
+        wrong_c3 = sum(wrong3(r) for r in graded if "correct" in r)
+        out[key] = {
+            "label": label,
+            "wrong": _ci(wrong, len(graded)),
+            "wrong_pair": _ci(wrong_pair, len(graded)),
+            "wrong_label": _ci(wrong_label, len(graded)),
+            "wrong3": _ci(wrong_c3, len(graded)),
+            "noise": _ci(noise, len(graded)),
+            "useful": sum(r["grade"] in _USEFUL for r in graded),
+            "inject_recall": _ci(hit, len(real)),
+        }
+    graded = [a for a in agenda if "grade" in a]
+    out["agenda"] = {
+        "label": "요약(안건) 간 연결",
+        "wrong": _ci(sum(a["grade"] == "틀림" for a in graded), len(graded)),
+        "noise": _ci(sum(a["grade"] == "잡음" for a in graded), len(graded)),
+        "useful": sum(a["grade"] in _USEFUL for a in graded),
+    }
+    del kinds_of
+    return out
+
+
+def _past_kind(case: Mapping[str, Any], rows: Sequence[Mapping[str, Any]]) -> str:
+    """주입의 대상 종류입니다. 주입 계획(inject._PLAN)과 같습니다."""
+    return {
+        "대체": "DECISION",
+        "취소": "DECISION",
+        "완료": "ACTION_ITEM",
+        "해결": "QUESTION",
+        "승계": "ISSUE",
+    }.get(case["fate"], "")
+
+
+def _ci(part: int, whole: int) -> str:
+    """윌슨 95% 상한을 함께 적습니다. 분모가 작으면 상한이 크게 나와 판정할 수 없음이 드러납니다."""
+    if not whole:
+        return "0/0"
+    z, p = 1.96, part / whole
+    upper = (p + z * z / (2 * whole) + z * ((p * (1 - p) + z * z / (4 * whole)) / whole) ** 0.5) / (
+        1 + z * z / whole
+    )
+    return f"{part}/{whole} ({p:.0%}, 상한 {upper:.0%})"
+
+
+_CLASS3 = {
+    "해결": "닫음",
+    "완료": "닫음",
+    "대체": "바꿈",
+    "취소": "바꿈",
+    "승계": "이어짐",
+    "의존": "이어짐",
+    "보강": "이어짐",
+    "재언급": "이어짐",
+}
+"""사용자에게 보이는 3분류입니다(10-07 사용자 결정). 안쪽은 8종을 두되 목표와 판정은 이 분류로 봅니다."""
+
+
+def wrong3(row: Mapping[str, Any]) -> bool:
+    """3분류로 본 틀림: 같은 일이 아니거나, 맞는 관계의 분류가 낸 관계의 분류와 다릅니다."""
+    if row.get("same_work") == "아니오" or row.get("correct") == "연결 없음":
+        return True
+    correct = row.get("correct")
+    return bool(correct) and _CLASS3.get(correct) != _CLASS3.get(row["fate"])

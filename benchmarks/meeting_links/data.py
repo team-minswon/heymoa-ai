@@ -56,8 +56,12 @@ def load_all() -> tuple[Series, ...]:
     return (*_load_ops(), *_load_json(EXPERIMENT_HOME / "series"))
 
 
-def _load_ops(db: str = "srv0929", order_db: str = "srv604") -> tuple[Series, ...]:
+def _load_ops() -> tuple[Series, ...]:
     import psycopg
+
+    # 최신 복원(srv1007)은 회의 순서와 명제가 한 DB 에 있습니다. 없으면 옛 두 DB 를 씁니다
+    db = os.environ.get("MEETING_LINKS_OPS_DB", "srv1007")
+    order_db = os.environ.get("MEETING_LINKS_OPS_DB", "srv1007")
 
     try:
         with psycopg.connect(_DSN.format(order_db), connect_timeout=3) as conn:
@@ -67,8 +71,9 @@ def _load_ops(db: str = "srv0929", order_db: str = "srv604") -> tuple[Series, ..
                    from notes n where n.project_id is not null and n.meeting_ended_at is not null
                    order by 1, coalesce(n.meeting_started_at, n.created_at)"""
             ).fetchall()
-    except psycopg.OperationalError:
-        return ()
+    except psycopg.OperationalError as error:
+        # 운영 표본이 조용히 빠지면 회차가 멀쩡해 보이므로 멈춥니다(10-07 실측: 컨테이너가 내려가 3시간치 회차에서 ops 누락)
+        raise RuntimeError(f"운영 복원 DB({order_db})를 읽지 못했습니다: {error}") from error
     by_project: dict[str, list[tuple[str, str, str]]] = {}
     for project, note, date, title in notes:
         by_project.setdefault(project, []).append((note, date, title))
@@ -125,7 +130,8 @@ def _load_json(folder: Path) -> tuple[Series, ...]:
                 ),
                 m["date"],
                 m.get("title", ""),
-                tuple(Section(s["title"], tuple(s["members"])) for s in m.get("sections", ()))
+                _override_sections(m["id"])
+                or tuple(Section(s["title"], tuple(s["members"])) for s in m.get("sections", ()))
                 or _cached_sections(m["id"]),
             )
             for m in raw["meetings"]
@@ -136,8 +142,21 @@ def _load_json(folder: Path) -> tuple[Series, ...]:
     return tuple(series)
 
 
+def _override_sections(meeting_id: str) -> tuple[Section, ...]:
+    """`MEETING_LINKS_SECTIONS_DIR` 가 있으면 그 폴더의 섹션을 먼저 씁니다(실시간 안건 세션이 내보낸 주제 구조)."""
+    folder = os.environ.get("MEETING_LINKS_SECTIONS_DIR")
+    path = Path(folder) / f"{meeting_id}.json" if folder else None
+    if path is None or not path.exists():
+        return ()
+    raw = json.loads(path.read_text(encoding="utf-8"))
+    sections = raw["sections"] if isinstance(raw, dict) else raw
+    return tuple(Section(s["title"], tuple(s["members"])) for s in sections)
+
+
 def _cached_sections(meeting_id: str) -> tuple[Section, ...]:
     """`sections/<회의>.json` 캐시입니다. 운영 회의는 옛 분석 형식이라 요약을 다시 돌려 채웁니다."""
+    if found := _override_sections(meeting_id):
+        return found
     path = EXPERIMENT_HOME / "sections" / f"{meeting_id}.json"
     if not path.exists():
         return ()

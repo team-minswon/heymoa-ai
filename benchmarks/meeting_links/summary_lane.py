@@ -16,6 +16,7 @@ import argparse
 import asyncio
 import hashlib
 import json
+import os
 import subprocess
 import tempfile
 import time
@@ -57,6 +58,7 @@ _SUMMARY_PROMPTS = (
     "meeting/agenda-reconciliation",
 )
 _JUDGE_PROMPT = (Path(__file__).parent / "prompts" / "summary-judge.md").read_text("utf-8")
+_FLOW_PROMPT = (Path(__file__).parent / "prompts" / "summary-flows.md").read_text("utf-8")
 _RUNS = EXPERIMENT_HOME / "summary-runs"
 _UTTERANCE_BASE = 1_000_000
 """발화 id 는 판정·요약이 읽지 않아 순번으로 만듭니다. 명제 id 와 겹치지 않게 띄웁니다."""
@@ -96,6 +98,9 @@ async def main() -> None:
     report = _report(args.tag, summary, rows)
     (out / "report.md").write_text(report, "utf-8")
     print(out)
+    from benchmarks.meeting_links.archive import push_run_quietly
+
+    push_run_quietly(out)
     print(report[:4000])
 
 
@@ -145,6 +150,7 @@ async def _summary_row(
     key = fingerprint(
         _ROLES[role],
         [prompts[n] for n in _SUMMARY_PROMPTS],
+        _ABSTRACT_PROMPT if os.environ.get("SUMMARY_ABSTRACT") else "",
         [(p.id, p.kind, p.content, p.status, p.sequences) for p in meeting.inputs.proposals],
     )
     base = {"role": role, "meeting": meeting.inputs.meeting_id, "source": source}
@@ -175,13 +181,47 @@ async def _summarize(
         report=lambda _run, summary: agendas.append(agenda_value(summary)),
     )
     row = region_row(outcomes)
+    summary = row["regions"][AnalysisRegion.SUMMARY.value].get("result")
+    if summary and os.environ.get("SUMMARY_ABSTRACT"):
+        summary = {**summary, "headline": await _abstract(models, summary)}
     return {
-        "summary": row["regions"][AnalysisRegion.SUMMARY.value].get("result"),
+        "summary": summary,
         "error": row.get("error"),
         "fallbacks": agendas[-1] if agendas else None,
         "calls": models.calls,
         "seconds": round(time.monotonic() - started, 1),
     }
+
+
+_ABSTRACT_FILE = {"1": "meeting-abstract.md", "2": "meeting-abstract-2.md"}.get(
+    os.environ.get("SUMMARY_ABSTRACT", ""), "meeting-abstract.md"
+)
+"""AB 는 초록 한 문장(150자), AB2 는 큰 줄기를 다 짚는 짧은 단락입니다."""
+_ABSTRACT_PROMPT = (Path(__file__).parent / "prompts" / _ABSTRACT_FILE).read_text("utf-8")
+
+
+async def _abstract(models: Any, summary: dict[str, Any]) -> str:
+    """AB: 안건 해석 뒤 한 번 더 불러 안건들로 회의 초록 한 문장을 씁니다. 실패하면 원래 제목을 둡니다."""
+    from langchain_core.messages import HumanMessage, SystemMessage
+
+    lines = []
+    for section in summary.get("sections") or ():
+        first = next(iter(section.get("description") or ()), {}).get("text", "")
+        lines.append(f"- {section.get('title')}: {first}")
+    schema = {
+        "type": "object",
+        "properties": {"abstract": {"type": "string"}},
+        "required": ["abstract"],
+        "additionalProperties": False,
+    }
+    model = models.chat_model(None).with_structured_output(
+        {"name": "Abstract", "schema": schema}, method="json_schema"
+    )
+    try:
+        got = await model.ainvoke([SystemMessage(_ABSTRACT_PROMPT), HumanMessage("\n".join(lines))])
+        return str(got["abstract"]).strip() or summary.get("headline", "")
+    except Exception:  # noqa: BLE001 - 초록 하나만 잃고 원래 제목을 둡니다
+        return summary.get("headline", "")
 
 
 def _save_ops_sections(rows: list[dict[str, Any]]) -> None:
@@ -263,11 +303,16 @@ async def _judge_all(
             r["role"]: r["summary"] for r in rows if r["meeting"] == meeting_id and r["summary"]
         }
         if summaries:
-            key = fingerprint("sonnet", _JUDGE_PROMPT, _proposal_lines(meeting), summaries)
+            key = fingerprint(
+                "sonnet", _JUDGE_PROMPT, _FLOW_PROMPT, _proposal_lines(meeting), summaries
+            )
             jobs.append((meeting_id, key, meeting, summaries))
     out = {mid: cache.get(key) for mid, key, _, _ in jobs if cache.get(key)}
     todo = [j for j in jobs if j[0] not in out]
-    results = await asyncio.gather(*(_judge(m, s, gate) for _, _, m, s in todo))
+    flows = await asyncio.gather(*(_flows(m, gate) for _, _, m, _ in todo))
+    results = await asyncio.gather(
+        *(_judge(m, s, gate, f) for (_, _, m, s), f in zip(todo, flows, strict=True))
+    )
     for (meeting_id, key, _, _), got in zip(todo, results, strict=True):
         if got:
             out[meeting_id] = got
@@ -280,12 +325,44 @@ def _proposal_lines(meeting: Meeting) -> list[str]:
     return [f"P{n} ({p.kind}) {p.content}" for n, p in enumerate(ordered, start=1)]
 
 
+async def _flows(meeting: Meeting, gate: asyncio.Semaphore) -> list[dict[str, Any]] | None:
+    """회의의 흐름을 명제만 보고 한 번 묶어 고정합니다. 요약마다 다시 묶으면 후보마다 분모가 달라집니다."""
+    from benchmarks.meeting_links.judge import ask_sonnet
+
+    cache = JsonCache("summary-flows")
+    key = fingerprint("sonnet", _FLOW_PROMPT, _proposal_lines(meeting))
+    if got := cache.get(key):
+        return got
+    schema = _judge_schema(["S1"])["properties"]["flows"]
+    wrapped = {
+        "type": "object",
+        "properties": {"flows": schema},
+        "required": ["flows"],
+        "additionalProperties": False,
+    }
+    async with gate:
+        got = await ask_sonnet(_FLOW_PROMPT, "\n".join(["[명제]", *_proposal_lines(meeting)]), wrapped)
+    if got and got.get("flows"):
+        cache.put(key, got["flows"])
+        return got["flows"]
+    return None
+
+
 async def _judge(
-    meeting: Meeting, summaries: dict[str, dict[str, Any]], gate: asyncio.Semaphore
+    meeting: Meeting,
+    summaries: dict[str, dict[str, Any]],
+    gate: asyncio.Semaphore,
+    flows: list[dict[str, Any]] | None,
 ) -> dict[str, Any] | None:
     # 역할 이름을 숨겨 판정자가 어느 쪽이 큰 모델인지 모르게 합니다
     labels = {f"S{i}": role for i, role in enumerate(sorted(summaries), start=1)}
-    lines = ["[명제]", *_proposal_lines(meeting)]
+    if not flows:
+        return None
+    lines = ["[명제]", *_proposal_lines(meeting), "\n[흐름]"]
+    lines += [
+        f"F{f['f']}{' (잡담)' if f['chatter'] else ''} {f['title']} · 명제 {f['members']}"
+        for f in flows
+    ]
     for label, role in labels.items():
         s = summaries[role]
         lines += [f"\n[요약 {label}]", f"초록: {s.get('headline') or ''}", "안건 제목:"]
@@ -309,7 +386,7 @@ async def _judge(
                     if isinstance(message, ResultMessage) and message.structured_output:
                         got = message.structured_output
                         verdicts = {labels[v["s"]]: v for v in got["summaries"] if v["s"] in labels}
-                        return {"flows": got["flows"], **verdicts}
+                        return {"flows": flows, **verdicts}
             except Exception:  # noqa: BLE001, S110 - 회의 하나만 잃습니다
                 pass
             await asyncio.sleep(15 * (attempt + 1))
@@ -334,6 +411,7 @@ def _judge_schema(labels: list[str]) -> dict[str, Any]:
             "s": {"type": "string", "enum": labels},
             "what": {"type": "boolean"},
             "covered": {"type": "array", "items": {"type": "integer"}},
+            "covered_with_titles": {"type": "array", "items": {"type": "integer"}},
             "restating": {"type": "boolean"},
             "verbose_listing": {"type": "boolean"},
             "vague_titles": {"type": "array", "items": {"type": "integer"}},
@@ -343,6 +421,7 @@ def _judge_schema(labels: list[str]) -> dict[str, Any]:
             "s",
             "what",
             "covered",
+            "covered_with_titles",
             "restating",
             "verbose_listing",
             "vague_titles",
@@ -375,11 +454,12 @@ def _metrics(rows: list[dict[str, Any]]) -> dict[str, Any]:
 
 def _group_metrics(rows: list[dict[str, Any]]) -> dict[str, Any]:
     judged = [r for r in rows if r.get("judge") and r.get("flows")]
-    flows = missed = titles = vague = 0
+    flows = missed = missed_all = titles = vague = 0
     for r in judged:
         main = {f["f"] for f in r["flows"] if not f["chatter"]}
         flows += len(main)
         missed += len(main - set(r["judge"]["covered"]))
+        missed_all += len(main - set(r["judge"].get("covered_with_titles", r["judge"]["covered"])))
         titles += len(r["summary"].get("sections") or ())
         vague += len(set(r["judge"]["vague_titles"]))
     n = len(judged)
@@ -388,6 +468,7 @@ def _group_metrics(rows: list[dict[str, Any]]) -> dict[str, Any]:
         "unjudged": len(rows) - n,
         "errors": sum(1 for r in rows if r.get("error") or not r.get("summary")),
         "flow_miss_rate": _rate(missed, flows),
+        "flow_miss_with_titles_rate": _rate(missed_all, flows),
         "what_rate": _rate(sum(r["judge"]["what"] for r in judged), n),
         "restating_rate": _rate(sum(r["judge"]["restating"] for r in judged), n),
         "verbose_listing_rate": _rate(sum(r["judge"]["verbose_listing"] for r in judged), n),

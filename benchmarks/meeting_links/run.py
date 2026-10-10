@@ -17,21 +17,29 @@ from pathlib import Path
 from typing import Any
 
 from benchmarks.meeting_links.agenda import aggregate_agenda_links, judge_agenda_links
+from benchmarks.meeting_links.archive import push_run_quietly
 from benchmarks.meeting_links.cache import JsonCache, fingerprint
 from benchmarks.meeting_links.codex import CodexRegistry
 from benchmarks.meeting_links.data import EXPERIMENT_HOME, Meeting, load_all, split_of
 from benchmarks.meeting_links.inject import INJECTED_PREFIX, apply_injections
 from benchmarks.meeting_links.judge import judge_links
 from benchmarks.meeting_links.linking import Link, link_series, load_prompts
+from benchmarks.meeting_links.openrouter import OpenRouterRegistry
 from benchmarks.meeting_links.report import summarize
 
-_ROLES = {"student": ("gpt-6-luna", "low"), "teacher": ("gpt-6-sol", "medium")}
+_STUDENT_ONLY = frozenset({"se"})
+"""SE 는 effort 가 low 인 모델(student)에만 걸립니다."""
+_ROLES = {
+    "student": ("gpt-6-luna", os.environ.get("MEETING_LINKS_STUDENT_EFFORT", "low")),
+    "teacher": ("gpt-6-sol", "medium"),
+}
 
 
 async def main() -> None:
     args = _args()
     os.environ["MEETING_LINKS_RETRIEVAL"] = args.retrieval
     os.environ["MEETING_LINKS_FEATURES"] = args.features
+    os.environ["MEETING_LINKS_INJECT_SET"] = args.inject_set
     series = [s for s in load_all() if args.split == "all" or split_of(s.id) == args.split]
     if args.sources:
         series = [s for s in series if s.source in args.sources.split(",")]
@@ -49,13 +57,20 @@ async def main() -> None:
     out = EXPERIMENT_HOME / "runs" / f"{time.strftime('%Y%m%d-%H%M%S')}-{args.tag}"
     out.mkdir(parents=True)
     _write_manifest(out, args, series, prompts)
+    (out / "injected.jsonl").write_text(
+        "\n".join(json.dumps(c, ensure_ascii=False) for c in injected), "utf-8"
+    )
     started = time.monotonic()
     rows: list[dict[str, Any]] = []
     calls: dict[str, list[int]] = {}
+    traces: list[dict[str, Any]] = []
+    structures: list[dict[str, Any]] = []
     teacher_cache = JsonCache("teacher-runs")
+    # student 에만 걸리는 스위치는 teacher 결과를 바꾸지 않으므로 캐시 키에서 뺍니다
+    teacher_features = ",".join(f for f in args.features.split(",") if f and f not in _STUDENT_ONLY)
     teacher_key = fingerprint(
         args.retrieval,
-        args.features,
+        teacher_features,
         prompts,
         _ROLES["teacher"],
         [
@@ -68,13 +83,16 @@ async def main() -> None:
         ],
     )
     for role, (model_name, effort) in _ROLES.items():
+        if role not in args.roles.split(","):
+            continue
         if role == "teacher" and (cached := teacher_cache.get(teacher_key)):
             # teacher 는 비교 기준이라 프롬프트·표본이 같으면 한 번 돈 결과를 다시 씁니다
             print(f"{time.strftime('%H:%M:%S')} teacher 캐시 재사용", flush=True)
             rows += cached["rows"]
             calls["teacher"] = cached["calls"]
             continue
-        model = CodexRegistry(model_name, effort).chat_model(None)
+        registry = OpenRouterRegistry if args.provider == "openrouter" else CodexRegistry
+        model = registry(model_name, effort).chat_model(None)
         gate = asyncio.Semaphore(args.concurrency)
         print(f"{time.strftime('%H:%M:%S')} {role} 시작 · 묶음 {len(series)}", flush=True)
         results = await asyncio.gather(*(link_series(model, s, prompts, gate) for s in series))
@@ -82,6 +100,11 @@ async def main() -> None:
         for per_series in results:
             for result in per_series:
                 calls.setdefault(role, []).append(result.calls)
+                traces.append({"role": role, "meeting": result.meeting_id, "calls": result.traces})
+                if result.structure:
+                    structures.append(
+                        {"role": role, "meeting": result.meeting_id, "attach": result.attach, "structure": result.structure}
+                    )
                 rows += [
                     {**_row(role, link), "source": source_of[link.meeting_id]}
                     for link in result.links
@@ -89,7 +112,7 @@ async def main() -> None:
                 rows += [
                     {"role": role, "meeting": result.meeting_id, "error": e} for e in result.errors
                 ]
-    if not teacher_cache.get(teacher_key):
+    if "teacher" in calls and not teacher_cache.get(teacher_key):
         teacher_cache.put(
             teacher_key,
             {
@@ -112,6 +135,12 @@ async def main() -> None:
     (out / "agenda.jsonl").write_text(
         "\n".join(json.dumps(a, ensure_ascii=False) for a in agenda), "utf-8"
     )
+    (out / "structure.jsonl").write_text(
+        "\n".join(json.dumps(t, ensure_ascii=False) for t in structures), "utf-8"
+    )
+    (out / "traces.jsonl").write_text(
+        "\n".join(json.dumps(t, ensure_ascii=False) for t in traces), "utf-8"
+    )
     (out / "links.jsonl").write_text(
         "\n".join(json.dumps(r, ensure_ascii=False) for r in rows), "utf-8"
     )
@@ -121,6 +150,7 @@ async def main() -> None:
     )
     (out / "report.md").write_text(report["markdown"], "utf-8")
     print(out)
+    push_run_quietly(out)
     print(report["markdown"][:3000])
 
 
@@ -167,6 +197,7 @@ def _write_manifest(
         "tag": args.tag,
         "retrieval": args.retrieval,
         "features": args.features,
+        "inject_set": args.inject_set,
         "split": args.split,
         "roles": _ROLES,
         "judge": "claude sonnet (subscription)",
@@ -186,11 +217,16 @@ def _args() -> argparse.Namespace:
     parser.add_argument("--sources", default="")
     parser.add_argument("--max-series", type=int, default=0)
     parser.add_argument("--inject", action="store_true")
+    parser.add_argument("--inject-set", default="v1", choices=("v1", "v2", "v3"))
     parser.add_argument("--retrieval", default="gram", choices=("gram", "rrf"))
     parser.add_argument("--features", default="", help="실험 스위치 쉼표 목록: b1,b2,a2")
     parser.add_argument("--max-meetings", type=int, default=0)
     parser.add_argument("--concurrency", type=int, default=3)
     parser.add_argument("--judge-concurrency", type=int, default=3)
+    parser.add_argument(
+        "--provider", default="codex", choices=("codex", "openrouter"), help="openrouter 는 유료, 승인 뒤"
+    )
+    parser.add_argument("--roles", default="student,teacher", help="openrouter 계측은 student 만")
     return parser.parse_args()
 
 

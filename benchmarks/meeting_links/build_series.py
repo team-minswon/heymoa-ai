@@ -33,8 +33,11 @@ _DATASETS = {
     "wasm": "wasm-cg-meetings-808",
     "openjs": "openjs-cpc-meetings-213",
     "parlamint-ko": "parlamint-es-ko-meetings-30",
+    "icsi": "qmsum-specific-queries-1576",
 }
 _PRETRANSLATED = {"parlamint-ko"}
+_ICSI_WINDOW = 4
+"""ICSI 는 회의가 길어 번역·분류 비용이 커서 연속 4회의씩 묶습니다."""
 """store 가 이미 한국어 번역본인 원천입니다. 번역을 건너뛰고 분류만 합니다."""
 _MODEL = ("gpt-6-luna", "low")
 """운영 실시간 분류는 minimal 인데 Codex 의 gpt-6-luna 는 minimal 을 400 으로 거절합니다(none·low… 만 받음).
@@ -107,6 +110,17 @@ def _series(
     source: str, sessions: dict[str, TranscriptSession]
 ) -> Iterator[tuple[str, list[tuple[str, str]]]]:
     """(묶음 id, [(세션 id, 날짜)]) 를 냅니다. AMI 는 같은 팀 시나리오 a→d, 나머지는 `series_catalog` 입니다."""
+    if source == "icsi":
+        # ICSI 연구 그룹(Bed·Bmr·Bro…)의 연속 주간 회의입니다. 번호가 순서라 묶음 안 번호순으로 가짜 날짜를 줍니다
+        groups: dict[str, list[str]] = {}
+        for sid in sorted(sessions):
+            if sid[:1] == "B" and sid[1:4].isalpha() is False and sid[3:].isdigit():
+                groups.setdefault(sid[:3], []).append(sid)
+        for group, members in groups.items():
+            for start in range(0, len(members) - _ICSI_WINDOW + 1, _ICSI_WINDOW):
+                window = members[start : start + _ICSI_WINDOW]
+                yield f"icsi:{group}-{start // _ICSI_WINDOW}", [(sid, f"2000-01-{i + 1:02d}") for i, sid in enumerate(window)]
+        return
     if source != "ami":
         # 다른 작업이 만드는 파일이라 이 자리에서만 가져옵니다.
         from benchmarks.meeting_links.series_catalog import series_of
