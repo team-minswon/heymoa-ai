@@ -80,7 +80,9 @@ async def settle(
         _TRIES
     ):  # luna 가 안건·소속을 빈 목록으로 돌려주는 일이 잦아(같은 입력 넷 중 둘) 실패로 보고 다시 부릅니다
         out = await model.ask(prompt("settle"), human, _schema(labels))
-        if out and out.get("agendas") and out.get("members"):
+        if out and out.get(
+            "members"
+        ):  # 안건이 비어도 소속이 오면 「아직 안건 없음」이라는 정상 답입니다
             break
         out = None
     empty: dict[str, int | None] = {it.id: None for it in order}

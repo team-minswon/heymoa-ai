@@ -228,7 +228,12 @@ async def _incremental(
     new_id = {a: mapping.get(a) or next(fresh) for a in got.agendas}
     members = {i.id: prev.members.get(i.id) for i in sub}
     members.update({p: (None if a is None else new_id[a]) for p, a in got.members.items()})
-    agendas = dict(prev.agendas) | {new_id[a]: t for a, t in got.agendas.items()}
+    alive = {a for a in members.values() if a is not None}
+    agendas = {
+        k: t
+        for k, t in (dict(prev.agendas) | {new_id[a]: t for a, t in got.agendas.items()}).items()
+        if k in alive
+    }
     status = dict(prev.status) | {new_id[a]: x for a, x in got.status.items()}
     return Settled(members, agendas, status, False, got.tokens_in, got.tokens_out)
 
