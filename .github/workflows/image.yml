@@ -73,6 +73,9 @@ jobs:
       - name: Build and push
         if: steps.exists.outputs.found == 'false'
         uses: docker/build-push-action@v6
+        # 판마다 `*.dockerbuild` 빌드 기록 아티팩트(보관 90일)가 쌓여 조직 Actions 저장공간 0.5GB 를 갉습니다(APP-1052).
+        env:
+          DOCKER_BUILD_RECORD_UPLOAD: false
         with:
           context: .
           file: infra/Dockerfile
