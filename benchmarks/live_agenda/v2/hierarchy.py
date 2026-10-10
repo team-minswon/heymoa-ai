@@ -26,12 +26,98 @@ _GRADES = ["SAME", "CHILD", "PARENT", "NONE"]
 
 
 def main() -> None:
-    if sys.argv[1:2] == ["--two"]:
+    if sys.argv[1:2] == ["--all"]:
+        asyncio.run(_all(sys.argv[2].split(",")))
+    elif sys.argv[1:2] == ["--two"]:
         asyncio.run(_two(sys.argv[2].split(",")))
     elif sys.argv[1:2] == ["--five"]:
         asyncio.run(_five(sys.argv[2].split(",")))
     else:
         asyncio.run(_run(sys.argv[1].split(",")))
+
+
+async def _all(series_ids: list[str]) -> None:
+    """뒤 회의 섹션 × 앞 회의 섹션 전부를 luna medium·Sonnet·sol 이 「이어짐/없음」으로 판정해, 후보 상위 3 밖의 놓침을 잽니다."""
+    luna, sol, gate, grades = Codex("sm"), Codex("sol"), asyncio.Semaphore(3), ["LINKED", "NONE"]
+    holdout = set(json.loads((_SRC / "holdout-ops.json").read_text("utf-8"))["meetings"])
+    out_dir = HOME / "section-hierarchy-all"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    for sid in series_ids:
+        raw = _series(sid)
+        order = [m["id"] for m in raw["meetings"]]
+        secs = _sections(raw, holdout)
+        vecs = _embed(tuple(f"passage: {s['title']}. " + " ".join(s["body"]) for s in secs))
+        limit = asyncio.Semaphore(4)
+
+        async def one(
+            i: int,
+            secs: Any = secs,
+            order: Any = order,
+            vecs: Any = vecs,
+            limit: Any = limit,
+            sid: str = sid,
+        ) -> list[dict[str, Any]]:
+            b = secs[i]
+            earlier = [
+                j
+                for j, a in enumerate(secs)
+                if order.index(a["meeting"]) < order.index(b["meeting"])
+            ]
+            if not earlier:
+                return []
+            ranked = sorted(earlier, key=lambda j: -float(vecs[j] @ vecs[i]))
+            labels = [f"A{k}" for k in range(1, len(ranked) + 1)]
+            human = f"B (뒤 회의)\n{_render(b)}\n\n" + "\n\n".join(
+                f"{lab} (앞 회의)\n{_render(secs[j])}"
+                for lab, j in zip(labels, ranked, strict=True)
+            )
+            schema = _schema(labels)
+            schema["properties"]["pairs"]["items"]["properties"]["grade"]["enum"] = grades
+            system = prompt("hierarchy2")
+            step.set({"meeting": b["meeting"], "role": "hier", "step": "hierarchy-all"})
+            async with limit:
+                outs = await asyncio.gather(
+                    luna.ask(system, human, schema),
+                    sonnet(system, human, schema, gate),
+                    sol.ask(system, human, schema),
+                )
+            got = [
+                {p["a"]: p["grade"] for p in (o or {}).get("pairs", []) if p.get("a") in labels}
+                for o in outs
+            ]
+            rows = []
+            for rank, (lab, j) in enumerate(zip(labels, ranked, strict=True), start=1):
+                lu, so, sl = (g.get(lab) for g in got)
+                rows.append(
+                    {
+                        "series": sid,
+                        "a": secs[j]["key"],
+                        "a_title": secs[j]["title"],
+                        "b": b["key"],
+                        "b_title": b["title"],
+                        "rank": rank,
+                        "in_top3": rank <= _TOP,
+                        "luna": lu,
+                        "sonnet": so,
+                        "sol": sl,
+                        "agreed": so if so is not None and so == sl else None,
+                    }
+                )
+            return rows
+
+        rows = [r for rs in await asyncio.gather(*(one(i) for i in range(len(secs)))) for r in rs]
+        (out_dir / f"{sid.replace(':', '_')}.jsonl").write_text(
+            "".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows), "utf-8"
+        )
+        linked = [r for r in rows if r["agreed"] == "LINKED"]
+        judged = [r for r in rows if r["agreed"] and r["luna"]]
+        tp = sum(1 for r in judged if r["agreed"] == r["luna"] == "LINKED")
+        pred = sum(1 for r in judged if r["luna"] == "LINKED")
+        gold = sum(1 for r in judged if r["agreed"] == "LINKED")
+        note(
+            f"전 쌍 {sid}: 쌍 {len(rows)} · 합의 {sum(1 for r in rows if r['agreed'])} · 합의 이어짐 {len(linked)} · "
+            f"후보 밖 {sum(1 for r in linked if not r['in_top3'])}/{len(linked)} · luna 정밀도 {tp}/{pred} · 재현율 {tp}/{gold}"
+        )
 
 
 async def _two(series_ids: list[str]) -> None:

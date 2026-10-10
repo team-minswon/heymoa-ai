@@ -15,14 +15,14 @@ from typing import Any
 
 from benchmarks.live_agenda.run import HOME
 from benchmarks.live_agenda.timed import note
-from benchmarks.live_agenda.v2.models import Codex
+from benchmarks.live_agenda.v2.models import Codex, sonnet
 
 _SRC = HOME.parent / "cross-meeting-links"
 _DEF = (
     Path.home()
     / "Projects/HeyMoa/heymoa-ai/.worktrees/exp-cross-meeting-links/benchmarks/meeting_links/prompts/relations.md"
 )
-_OUT = _SRC / "reviews" / "lm-strong-sol.jsonl"
+_OUT = _SRC / "reviews" / "lm-strong-2judge-newdef.jsonl"
 _TYPES = ["완료", "해결", "대체", "취소", "승계", "의존", "보강", "재언급", "연결 없음"]
 _CLASS = {"완료": "닫음", "해결": "닫음", "대체": "바꿈", "취소": "바꿈", "연결 없음": "연결 없음"}
 _PER_CALL = 8
@@ -51,6 +51,10 @@ _SYSTEM = """# 역할
 
 - `items`: 쌍마다 `id`, `type`(관계 이름 하나), `reason`(근거 한 문장)
 """
+
+
+def _class(kind: str | None) -> str | None:
+    return _CLASS.get(kind, "이어짐") if kind else None
 
 
 def main() -> None:
@@ -115,54 +119,60 @@ async def _run(tags: list[str]) -> None:
     }
     gate = asyncio.Semaphore(3)
 
-    async def ask(chunk: list[dict[str, Any]]) -> dict[str, str]:
+    async def ask(chunk: list[dict[str, Any]], judge: str) -> dict[str, str | None]:
         human = "\n\n".join(
             f"Q{n}\n지난 항목({r['past_kind']}, {r['past_date']}): {r['past_text']}\n  근거: "
             f"{_lines(utt, r['past_meeting'], r['past_evidence'])}\n이번 명제({r['kind']}): {r['text']}\n  근거: "
             f"{_lines(utt, r['meeting'], r['evidence'])}"
             for n, r in enumerate(chunk, start=1)
         )
-        async with gate:
-            out = await sol.ask(system, human, schema)
+        if judge == "sol":
+            async with gate:
+                out = await sol.ask(system, human, schema)
+        else:
+            out = await sonnet(system, human, schema, gate)
         got = {i["id"]: i["type"] for i in (out or {}).get("items", [])}
-        return {r["key"]: got.get(f"Q{n}") for n, r in enumerate(chunk, start=1)}
+        return {r["key"]: _class(got.get(f"Q{n}")) for n, r in enumerate(chunk, start=1)}
 
     chunks = [rows[i : i + _PER_CALL] for i in range(0, len(rows), _PER_CALL)]
-    answers: dict[str, str | None] = {}
-    for got in await asyncio.gather(*(ask(c) for c in chunks)):
-        answers.update(got)
-    out, wrong, total, agree = [], Counter(), Counter(), 0
+    judges = ("sonnet", "sol")
+    jobs = [(j, c) for j in judges for c in chunks]
+    answers: dict[str, dict[str, str | None]] = {j: {} for j in judges}
+    for (j, _), got in zip(jobs, await asyncio.gather(*(ask(c, j) for j, c in jobs)), strict=True):
+        answers[j].update(got)
+    out, wrong, total, agree, both_ok = [], Counter(), Counter(), 0, 0
     for r in rows:
-        sol_type = answers.get(r["key"])
-        sol_class = _CLASS.get(sol_type or "", "이어짐") if sol_type else None
-        sonnet_class = _CLASS.get(r.get("correct") or "", "이어짐") if r.get("correct") else None
-        ok = sol_class is not None and sol_class == _CLASS[r["fate"]]
+        got = {j: answers[j].get(r["key"]) for j in judges}
+        truth = _CLASS[r["fate"]]
         total[r["source"]] += 1
-        wrong[r["source"]] += not ok
-        agree += sol_class is not None and sol_class == sonnet_class
+        for j in judges:
+            wrong[(r["source"], j)] += got[j] != truth
+        same = got["sol"] is not None and got["sol"] == got["sonnet"]
+        agree += same
+        both_ok += same and got["sol"] == truth
         out.append(
             {
                 "key": r["key"],
                 "source": r["source"],
                 "fate": r["fate"],
-                "sonnet_correct": r.get("correct"),
-                "sol_type": sol_type,
-                "sol_class": sol_class,
-                "agree": sol_class == sonnet_class,
+                "sonnet_class": got["sonnet"],
+                "sol_class": got["sol"],
+                "agree": same,
             }
         )
     summary = {
         "summary": True,
-        "evidence": "명제 문장 + 근거 발화(묶음 json 본문, 앞 3개·200자)",
-        "sol_wrong": {s: f"{wrong[s]}/{total[s]}" for s in total},
+        "definitions": "relations.md (완료·승계 경계 반영본)",
+        "wrong": {f"{src}:{j}": f"{wrong[(src, j)]}/{total[src]}" for src in total for j in judges},
         "agree_rate": f"{agree}/{len(rows)}",
-        "unanswered": sum(1 for r in out if r["sol_type"] is None),
+        "both_correct": f"{both_ok}/{len(rows)}",
+        "unanswered": {j: sum(1 for r in out if r[f"{j}_class"] is None) for j in judges},
     }
     _OUT.parent.mkdir(parents=True, exist_ok=True)
     _OUT.write_text(
         "".join(json.dumps(x, ensure_ascii=False) + "\n" for x in [*out, summary]), "utf-8"
     )
-    note(f"강한 관계 sol 재판정: {json.dumps(summary, ensure_ascii=False)}")
+    note(f"강한 관계 Sonnet·sol 재판정(새 정의): {json.dumps(summary, ensure_ascii=False)}")
 
 
 if __name__ == "__main__":
