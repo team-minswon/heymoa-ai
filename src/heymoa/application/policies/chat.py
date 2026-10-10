@@ -30,8 +30,13 @@ __all__ = [
     "RenderingLimits",
     "RepairSpec",
     "ResolvedProfile",
+    "WEB_BUNDLE",
     "TurnLimits",
+    "WebSearchSpec",
 ]
+
+WEB_BUNDLE = "web.search"
+"""웹 검색 도구 묶음입니다. 맡김을 켜든 끄든 오케스트레이터에 직결합니다."""
 
 
 class HistoryLimits(BaseModel):
@@ -229,6 +234,34 @@ class DelegationSpec(BaseModel):
     """끈 구조에서 오케스트레이터가 쓰는 지시문입니다. 직결 도구를 직접 부르는 규칙을 갖습니다."""
 
 
+class WebSearchSpec(NodeSpec):
+    """웹 검색 도구 안에서 한 번 묻는 자리입니다. 작은 모델이 검색 서버 도구로 찾고 출처를 돌려줍니다.
+
+    웹은 회의 탐색의 보충이라 비용을 위해서도 최소로 씁니다. 엔진과 도구 안 모델은 측정으로 확정합니다.
+    """
+
+    engine: str = Field(min_length=1)
+    """검색 제공자입니다(`parallel`·`exa`). 비용과 지연이 엔진마다 다릅니다."""
+
+    mode: str = Field(min_length=1)
+    """엔진의 검색 깊이입니다(`fast`·`auto`)."""
+
+    max_results: int = Field(gt=0)
+    """검색 한 번이 돌려줄 출처 수입니다. 결과는 오케스트레이터 맥락에 그대로 실립니다."""
+
+    searches_per_turn: int = Field(gt=0)
+    """한 턴에 부를 수 있는 검색 수입니다. 비용의 상한입니다."""
+
+    query_chars: int = Field(gt=0)
+    """검색어 길이 상한입니다. 회의 문장을 통째로 붙여 넣는 것을 막습니다."""
+
+    timeout_seconds: float = Field(gt=0)
+    """검색 한 번을 기다리는 상한입니다. 넘으면 웹 없이 답합니다."""
+
+    def required_capabilities(self) -> frozenset[Capability]:
+        return super().required_capabilities() | {Capability.TOOLS}
+
+
 class OrchestratorSpec(NodeSpec):
     """라우터이면서 최종 답을 쓰는 자리입니다. 핸드오프도 도구라 도구 호출이 필요합니다."""
 
@@ -384,10 +417,14 @@ class ResolvedProfile(BaseModel):
         return self.explorers if self.delegates() else {}
 
     def direct_tools(self) -> tuple[str, ...]:
-        """오케스트레이터에 직결하는 읽기 도구 묶음입니다. 맡기는 구조면 비고, 끄면 탐색 agent 들의 도구입니다."""
-        if self.delegates():
-            return ()
-        return tuple(dict.fromkeys(tool for spec in self.explorers.values() for tool in spec.tools))
+        """오케스트레이터에 직결하는 읽기 도구 묶음입니다. 웹 검색은 늘 있고, 맡기지 않는 구조면 탐색 agent 들의
+        도구가 앞에 섭니다."""
+        explored = (
+            ()
+            if self.delegates()
+            else (tool for spec in self.explorers.values() for tool in spec.tools)
+        )
+        return tuple(dict.fromkeys((*explored, WEB_BUNDLE)))
 
     def connected_providers(self, integrations: Collection[str]) -> Mapping[str, ProviderSpec]:
         """연동된 provider만 남깁니다. 연동 안 된 핸드오프는 모델에게 안 보입니다.
@@ -419,6 +456,8 @@ class ChatPolicy(BaseModel):
 
     progress: ProgressLines = Field(default_factory=ProgressLines)
 
+    web_search: WebSearchSpec
+
     def select_profile(self, turn: ChatTurn) -> ResolvedProfile:
         """턴의 활성 범위와 노트 상태(`chat_scope.scope_of`)에 처음 맞는 profile 을 고릅니다.
 
@@ -445,6 +484,7 @@ class ChatPolicy(BaseModel):
             *(profile.orchestrator for profile in self.profiles.values()),
             *self.explorers.values(),
             *self.providers.values(),
+            self.web_search,
         )
 
     @model_validator(mode="after")

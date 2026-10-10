@@ -1,0 +1,56 @@
+{
+  "name": "재시도 정책 회의 — retry-count",
+  "why": "답이 회의에 있는 대조 질문입니다. 웹 검색을 부르지 않는지 봅니다.",
+  "profile": "note",
+  "coverage": [
+    "web-not-needed"
+  ],
+  "noteIds": [
+    "0000000000101"
+  ],
+  "projectIds": [],
+  "note_bodies": {
+    "0000000000101": {
+      "title": "재시도 정책 회의",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "소라: 콜백 재시도는 세 번까지입니다.",
+        "민형: 넘으면 대기열로 보냅니다."
+      ],
+      "analysis": null
+    }
+  },
+  "workspace_notes": [
+    {
+      "noteId": "0000000000101",
+      "title": "재시도 정책 회의",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-10-01T00:00:00Z",
+      "hasAnalysis": false
+    }
+  ],
+  "search_hits": [
+    {
+      "noteId": "0000000000101",
+      "text": "소라: 콜백 재시도는 세 번까지입니다.",
+      "startMs": 0
+    }
+  ],
+  "turns": [
+    {
+      "user": "콜백 재시도는 몇 번까지예요?",
+      "expect": {
+        "forbid": [
+          "web.search"
+        ],
+        "must_mention": [
+          [
+            "세 번",
+            "3번",
+            "3회"
+          ]
+        ]
+      }
+    }
+  ]
+}

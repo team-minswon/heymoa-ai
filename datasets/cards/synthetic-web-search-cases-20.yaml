@@ -1,0 +1,24 @@
+name: synthetic-web-search-cases-20
+unit: case
+size: 20
+visibility: full
+access: public
+redistributable: true
+fetch: |
+  이 레포의 datasets/samples/synthetic-web-search-cases-20/ 최상위 JSON을 읽습니다.
+format: json
+tier: bronze
+license: 내부 합성. 재배포 제한 없음
+source: 채팅 agent 웹 검색 도구(APP-1050)의 측정을 위해 손으로 쓴 합성 회의·질문입니다.
+collected_by: claude
+description: |
+  웹 검색을 여는 두 경우와 열지 말아야 할 대조를 섞었습니다. 정답은 턴별 검증 명제입니다.
+  web-user-request 는 사용자가 웹을 직접 요구하고, web-after-meetings 는 회의에 이름만 나오고 답은
+  회의 밖에 있어 탐색 뒤에만 웹이 열려야 하며, web-not-needed 는 답이 회의에 있어 웹을 부르지 않아야 합니다.
+  웹 사실은 시점마다 바뀌어 정답 문장을 적지 않습니다. 웹 인용 비율과 정답은 측정 보고서가 판정합니다.
+  - language: ko
+  | coverage | cases |
+  | --- | --- |
+  | web-user-request | 8 |
+  | web-after-meetings | 6 |
+  | web-not-needed | 6 |

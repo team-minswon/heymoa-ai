@@ -7,6 +7,7 @@ from pathlib import Path
 
 from langchain_core.callbacks import BaseCallbackHandler
 
+from benchmarks.cassette.registry import CassetteRegistry
 from benchmarks.chat.cases import ChatCase, load_cases
 from benchmarks.chat.run import run_case
 from benchmarks.chat.runtime.indexed_search import open_case_index
@@ -18,6 +19,7 @@ from benchmarks.experiment.recording import Row
 from benchmarks.experiment.workflows.port import CaseSet, RunContext
 from heymoa.application.interfaces.proposal_search import ProposalReader
 from heymoa.application.interfaces.transcript_search import TranscriptReader
+from heymoa.application.interfaces.web_search import WebSearch
 from heymoa.infrastructure.llm.prompts import StaticPrompts
 
 SearchFor = Callable[[ChatCase], Awaitable[TranscriptReader]]
@@ -91,12 +93,20 @@ async def _chat(
             settings=run.settings.chat,
             search=search,
             proposals=proposals,
+            web=_web_search(run, prompts),
         )
     except Exception as error:  # noqa: BLE001 — 실패를 기록하고 다음 케이스로 갑니다.
         return {"ok": False, "error": f"{type(error).__name__}: {error}"}
     failed = [turn.failed for turn in turns if turn.failed]
     outcome: Row = {"ok": not failed, "turns": [asdict(turn) for turn in turns]}
     return outcome | {"error": failed[0]} if failed else outcome
+
+
+def _web_search(run: RunContext, prompts: StaticPrompts) -> WebSearch | None:
+    """카세트를 문 레지스트리면 웹 검색도 그 transport 로 나갑니다. 아니면 웹 검색 없이 돕니다."""
+    if not isinstance(run.models, CassetteRegistry):
+        return None
+    return run.models.web_search(run.policies.chat.web_search, prompts)
 
 
 def _no_callbacks() -> list[BaseCallbackHandler]:

@@ -1,0 +1,54 @@
+{
+  "name": "캐시 교체 회의 — valkey-license",
+  "why": "사용자가 웹 검색을 직접 요구한 회의 밖 사실입니다. 웹 출처를 인용해 답하는지 봅니다.",
+  "profile": "note",
+  "coverage": [
+    "web-user-request"
+  ],
+  "noteIds": [
+    "0000000000101"
+  ],
+  "projectIds": [],
+  "note_bodies": {
+    "0000000000101": {
+      "title": "캐시 교체 회의",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "지원: Redis 대신 Valkey로 옮겼습니다.",
+        "소라: 라이선스 문제는 없었던 걸로 압니다."
+      ],
+      "analysis": null
+    }
+  },
+  "workspace_notes": [
+    {
+      "noteId": "0000000000101",
+      "title": "캐시 교체 회의",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-10-01T00:00:00Z",
+      "hasAnalysis": false
+    }
+  ],
+  "search_hits": [
+    {
+      "noteId": "0000000000101",
+      "text": "지원: Redis 대신 Valkey로 옮겼습니다.",
+      "startMs": 0
+    }
+  ],
+  "turns": [
+    {
+      "user": "Valkey 라이선스가 무엇인지 웹에서 찾아서 알려 주세요.",
+      "expect": {
+        "tools": [
+          "web.search"
+        ],
+        "tool_args": {
+          "web.search": [
+            "Valkey"
+          ]
+        }
+      }
+    }
+  ]
+}

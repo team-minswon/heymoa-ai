@@ -1,0 +1,54 @@
+{
+  "name": "에이전트 프레임워크 점검 — langgraph-latest",
+  "why": "사용자가 웹 검색을 직접 요구한 회의 밖 사실입니다. 웹 출처를 인용해 답하는지 봅니다.",
+  "profile": "note",
+  "coverage": [
+    "web-user-request"
+  ],
+  "noteIds": [
+    "0000000000101"
+  ],
+  "projectIds": [],
+  "note_bodies": {
+    "0000000000101": {
+      "title": "에이전트 프레임워크 점검",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "민형: 채팅 그래프는 LangGraph로 계속 갑니다.",
+        "지원: 버전 올릴지는 따로 보죠."
+      ],
+      "analysis": null
+    }
+  },
+  "workspace_notes": [
+    {
+      "noteId": "0000000000101",
+      "title": "에이전트 프레임워크 점검",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-10-01T00:00:00Z",
+      "hasAnalysis": false
+    }
+  ],
+  "search_hits": [
+    {
+      "noteId": "0000000000101",
+      "text": "민형: 채팅 그래프는 LangGraph로 계속 갑니다.",
+      "startMs": 0
+    }
+  ],
+  "turns": [
+    {
+      "user": "LangGraph 최신 버전이 뭔지 웹에서 찾아서 알려 주세요.",
+      "expect": {
+        "tools": [
+          "web.search"
+        ],
+        "tool_args": {
+          "web.search": [
+            "LangGraph"
+          ]
+        }
+      }
+    }
+  ]
+}

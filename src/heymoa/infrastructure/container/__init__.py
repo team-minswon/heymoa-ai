@@ -22,6 +22,7 @@ from heymoa.application.dto.project_analysis.job import ProjectAnalysisRequestDt
 from heymoa.application.interfaces.live.classifier import ContextClassifier
 from heymoa.application.interfaces.turn_heartbeat import TurnHeartbeat
 from heymoa.application.interfaces.turn_stream import TurnStream
+from heymoa.application.interfaces.web_search import WebSearch
 from heymoa.application.policies.callback import TrustedOrigins
 from heymoa.application.policies.runtime import ChatAdmissionPolicy, ChatDrainPolicy
 from heymoa.application.services.chat.chat_message_service import ChatMessageService
@@ -79,6 +80,7 @@ from heymoa.infrastructure.llm.startup import (
     verify_gateway,
 )
 from heymoa.infrastructure.llm.tokenizer import TiktokenCodec
+from heymoa.infrastructure.llm.web_search import GatewayWebSearch
 from heymoa.infrastructure.observability.database import OtelTransactionMetrics
 from heymoa.infrastructure.observability.loop_lag import LoopLagObserver
 from heymoa.infrastructure.observability.tasks import report_task_exit
@@ -164,7 +166,7 @@ async def container(
         create_engine(resolved.database.url, echo=resolved.database.echo), OtelTransactionMetrics()
     )
     server = build_server_client(resolved.server)
-    # 임베딩·판정 요청은 벌마다 풀을 만들어서, 여기서 한 벌씩 만들고 아래에서 닫습니다.
+    # 임베딩·판정·웹 검색 요청은 벌마다 풀을 만들어서, 여기서 한 벌씩 만들고 아래에서 닫습니다.
     embedding_http, embedding_sync_http = httpx.AsyncClient(), httpx.Client()
     embeddings = build_embeddings_source(
         resolved, policy, http=embedding_http, sync_http=embedding_sync_http
@@ -174,6 +176,7 @@ async def container(
     registry.singleton(TransactionRunner, database)
     registry.singleton(Embeddings, embeddings)
     judge_http = build_judge_client(resolved, policy)
+    web_http = httpx.AsyncClient()
     stream = create_valkey(resolved.stream)
     fallbacks = policy.prompt_fallbacks
     prompts = build_prompts(resolved.observability, policy, fallbacks)
@@ -208,6 +211,14 @@ async def container(
             models,
             embeddings=embeddings,
             tracing=tracing,
+            web=GatewayWebSearch(
+                web_http,
+                policy.chat.web_search,
+                base_url=resolved.llm.base_url,
+                api_key=resolved.llm.api_key.get_secret_value(),
+                prompts=prompts,
+                providers=policy.gateway.allowed_providers,
+            ),
         )
 
         def live_workers() -> list[tuple[_Worker, str]]:
@@ -275,6 +286,7 @@ async def container(
             observability.flush()
         await server.aclose()
         await embedding_http.aclose()
+        await web_http.aclose()
         embedding_sync_http.close()  # noqa: ASYNC212 — 요청을 안 보낸 풀이라 닫을 연결이 없습니다
         if judge_http is not None:
             await judge_http.aclose()
@@ -406,6 +418,7 @@ def assemble(
     *,
     embeddings: Embeddings,
     tracing: observability.Callbacks | None = None,
+    web: WebSearch | None = None,
 ) -> Container:
     """서비스를 엮습니다. 테스트도 같은 조립 함수로 자원 공유를 검증합니다.
 
@@ -446,6 +459,7 @@ def assemble(
             checkpointer,
             tracing,
             registry.get(PgTurnFence),
+            web,
         ),
         context_classifier=build_live_context_classifier(
             models,

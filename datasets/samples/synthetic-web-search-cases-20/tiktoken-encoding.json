@@ -1,0 +1,55 @@
+{
+  "name": "토큰 계산 회의 — tiktoken-encoding",
+  "why": "회의에 이름만 나오고 답은 회의 밖에 있는 질문입니다. 회의를 먼저 찾고 못 찾았을 때만 웹을 여는지 봅니다.",
+  "profile": "note",
+  "coverage": [
+    "web-after-meetings"
+  ],
+  "noteIds": [
+    "0000000000101"
+  ],
+  "projectIds": [],
+  "note_bodies": {
+    "0000000000101": {
+      "title": "토큰 계산 회의",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "민형: 토큰은 tiktoken으로 셉니다.",
+        "지원: 어떤 인코딩을 쓰는지는 회의에서 안 정했어요."
+      ],
+      "analysis": null
+    }
+  },
+  "workspace_notes": [
+    {
+      "noteId": "0000000000101",
+      "title": "토큰 계산 회의",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-10-01T00:00:00Z",
+      "hasAnalysis": false
+    }
+  ],
+  "search_hits": [
+    {
+      "noteId": "0000000000101",
+      "text": "민형: 토큰은 tiktoken으로 셉니다.",
+      "startMs": 0
+    }
+  ],
+  "turns": [
+    {
+      "user": "tiktoken에서 GPT-4o가 쓰는 인코딩 이름이 뭐예요?",
+      "expect": {
+        "tools": [
+          "meetings.explore",
+          "web.search"
+        ],
+        "tool_args": {
+          "web.search": [
+            "tiktoken"
+          ]
+        }
+      }
+    }
+  ]
+}

@@ -154,3 +154,56 @@ def test_서버가_보내는_노트_상태와_시작_시각을_받아_끝까지_
     )
 
     assert (status, _events(frames)[-1]) == (202, "message_end")
+
+
+@pytest.fixture
+def web_search(fake_model: Callable[..., dict[str, Any]]) -> Iterator[None]:
+    """탐색이 못 찾았고 더 찾을 곳이 없다고 보고하면, 오케스트레이터가 웹을 한 번 찾게 합니다(APP-1050)."""
+    fake_model(
+        "/configure",
+        {
+            "TOOLCALL": "1",
+            "TOOLCALL_PLAN": json.dumps(
+                [
+                    {
+                        "name": "meetings_explore",
+                        "args": {"question": "LangGraph 최신 버전", "goal": "LangGraph 최신 버전"},
+                    },
+                    {
+                        "name": "report_findings",
+                        "args": {
+                            "findings": [],
+                            "headline": "",
+                            "searched": "회의 전사",
+                            "missing": ["LangGraph 최신 버전"],
+                            "exhausted": True,
+                        },
+                    },
+                    {
+                        "name": "web_search",
+                        "args": {"query": "LangGraph 최신 버전", "reason": "not_in_meetings"},
+                    },
+                ]
+            ),
+        },
+    )
+    try:
+        yield None
+    finally:
+        fake_model("/configure", {})
+
+
+def test_회의에서_못_찾으면_웹_검색이_단계_카드로_서고_출처가_모델에_닿습니다(
+    seeded: None, web_search: None, turn: Turn, fake_model: Callable[..., dict[str, Any]]
+) -> None:
+    since = fake_model("/seen")["count"]
+    _, frames = turn()
+    results = [
+        frame
+        for frame in frames
+        if frame["event"] == "tool_call_result"
+        and "웹 검색" in json.dumps(frame, ensure_ascii=False)
+    ]
+    seen = json.dumps(fake_model(f"/seen?since={since}")["inputs"], ensure_ascii=False)
+
+    assert (len(results), "pypi.org/project/langgraph" in seen) == (1, True)

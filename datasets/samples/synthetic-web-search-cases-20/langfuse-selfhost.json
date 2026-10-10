@@ -1,0 +1,55 @@
+{
+  "name": "관측 도구 회의 — langfuse-selfhost",
+  "why": "회의에 이름만 나오고 답은 회의 밖에 있는 질문입니다. 회의를 먼저 찾고 못 찾았을 때만 웹을 여는지 봅니다.",
+  "profile": "note",
+  "coverage": [
+    "web-after-meetings"
+  ],
+  "noteIds": [
+    "0000000000101"
+  ],
+  "projectIds": [],
+  "note_bodies": {
+    "0000000000101": {
+      "title": "관측 도구 회의",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "지원: trace는 Langfuse에 올립니다.",
+        "소라: 자체 호스팅 여부는 미정입니다."
+      ],
+      "analysis": null
+    }
+  },
+  "workspace_notes": [
+    {
+      "noteId": "0000000000101",
+      "title": "관측 도구 회의",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-10-01T00:00:00Z",
+      "hasAnalysis": false
+    }
+  ],
+  "search_hits": [
+    {
+      "noteId": "0000000000101",
+      "text": "지원: trace는 Langfuse에 올립니다.",
+      "startMs": 0
+    }
+  ],
+  "turns": [
+    {
+      "user": "Langfuse 자체 호스팅에 필요한 저장소가 뭐예요?",
+      "expect": {
+        "tools": [
+          "meetings.explore",
+          "web.search"
+        ],
+        "tool_args": {
+          "web.search": [
+            "Langfuse"
+          ]
+        }
+      }
+    }
+  ]
+}

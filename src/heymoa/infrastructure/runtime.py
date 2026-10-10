@@ -76,6 +76,15 @@ class AgentContext:
     번호 각주는 다음 단계입니다.
     """
 
+    unfound: list[str] = field(default_factory=list)
+    """이번 턴 탐색 보고가 못 찾았고 더 찾을 곳도 없다고 한 하위 질문입니다(`missing` + `exhausted`).
+
+    웹 검색의 문이 이것을 봅니다. 확인됐거나 일부만 확인된 하위 질문은 여기 오지 않습니다.
+    """
+
+    web_queries: list[str] = field(default_factory=list)
+    """이번 턴에 웹으로 보낸 검색어입니다. 턴당 검색 상한을 셉니다."""
+
     async def read[T](self, pending: Awaitable[T]) -> T:
         """검색·승인 지식 읽기 하나를 턴의 동시 상한 안에서 기다립니다. 조회 창구 읽기는 감싸지 않습니다."""
         async with self.reads:

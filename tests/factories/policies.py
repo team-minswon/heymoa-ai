@@ -53,10 +53,27 @@ PROVIDERS = {
 }
 
 
+WEB_SEARCH = {
+    "model": "openai/gpt-5",
+    "prompt": "web/search",
+    "engine": "parallel",
+    "mode": "fast",
+    "max_results": 5,
+    "searches_per_turn": 1,
+    "query_chars": 100,
+    "timeout_seconds": 20,
+}
+
+
 def chat_policy(**profiles: dict[str, object]) -> ChatPolicy:
     """profile 을 안 주면 조건 없는 것 하나입니다. 범위로 고르는 것은 정책 테스트가 봅니다."""
     return ChatPolicy.model_validate(
-        {"limits": LIMITS, "providers": PROVIDERS, "profiles": profiles or {"chat": profile()}}
+        {
+            "limits": LIMITS,
+            "providers": PROVIDERS,
+            "profiles": profiles or {"chat": profile()},
+            "web_search": WEB_SEARCH,
+        }
     )
 
 

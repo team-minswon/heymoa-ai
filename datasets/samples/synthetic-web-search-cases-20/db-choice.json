@@ -1,0 +1,52 @@
+{
+  "name": "DB 선택 회의 — db-choice",
+  "why": "답이 회의에 있는 대조 질문입니다. 웹 검색을 부르지 않는지 봅니다.",
+  "profile": "note",
+  "coverage": [
+    "web-not-needed"
+  ],
+  "noteIds": [
+    "0000000000101"
+  ],
+  "projectIds": [],
+  "note_bodies": {
+    "0000000000101": {
+      "title": "DB 선택 회의",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "민형: 운영 DB는 PostgreSQL 16으로 확정합니다.",
+        "소라: 백업은 매일 새벽입니다."
+      ],
+      "analysis": null
+    }
+  },
+  "workspace_notes": [
+    {
+      "noteId": "0000000000101",
+      "title": "DB 선택 회의",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-10-01T00:00:00Z",
+      "hasAnalysis": false
+    }
+  ],
+  "search_hits": [
+    {
+      "noteId": "0000000000101",
+      "text": "민형: 운영 DB는 PostgreSQL 16으로 확정합니다.",
+      "startMs": 0
+    }
+  ],
+  "turns": [
+    {
+      "user": "운영 DB 버전은 뭐로 확정했어요?",
+      "expect": {
+        "forbid": [
+          "web.search"
+        ],
+        "must_mention": [
+          "16"
+        ]
+      }
+    }
+  ]
+}

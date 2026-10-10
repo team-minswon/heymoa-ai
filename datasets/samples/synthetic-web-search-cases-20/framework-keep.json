@@ -1,0 +1,52 @@
+{
+  "name": "에이전트 프레임워크 유지 회의 — framework-keep",
+  "why": "답이 회의에 있는 대조 질문입니다. 웹 검색을 부르지 않는지 봅니다.",
+  "profile": "note",
+  "coverage": [
+    "web-not-needed"
+  ],
+  "noteIds": [
+    "0000000000101"
+  ],
+  "projectIds": [],
+  "note_bodies": {
+    "0000000000101": {
+      "title": "에이전트 프레임워크 유지 회의",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "민형: LangGraph는 그대로 유지하기로 했습니다.",
+        "지원: 교체 검토는 하지 않습니다."
+      ],
+      "analysis": null
+    }
+  },
+  "workspace_notes": [
+    {
+      "noteId": "0000000000101",
+      "title": "에이전트 프레임워크 유지 회의",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-10-01T00:00:00Z",
+      "hasAnalysis": false
+    }
+  ],
+  "search_hits": [
+    {
+      "noteId": "0000000000101",
+      "text": "민형: LangGraph는 그대로 유지하기로 했습니다.",
+      "startMs": 0
+    }
+  ],
+  "turns": [
+    {
+      "user": "회의에서 LangGraph를 바꾸기로 했어요?",
+      "expect": {
+        "forbid": [
+          "web.search"
+        ],
+        "must_mention": [
+          "유지"
+        ]
+      }
+    }
+  ]
+}

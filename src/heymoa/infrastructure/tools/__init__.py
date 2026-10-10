@@ -9,6 +9,7 @@ from heymoa.infrastructure.tools import (
     project_knowledge,
     proposals,
     transcripts,
+    web,
 )
 from heymoa.infrastructure.tools.catalog import ToolCatalog
 
@@ -28,5 +29,6 @@ def default_catalog(limits: RenderingLimits) -> ToolCatalog:
             *plan.tool_specs(limits),
             *linear.tool_specs(limits),
             *github.tool_specs(limits),
+            *web.tool_specs(limits),
         )
     )
