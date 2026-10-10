@@ -13,6 +13,7 @@ import json
 import pickle
 import statistics
 import time
+from collections import Counter
 from typing import Any
 
 from benchmarks.live_agenda.assign import Promotion
@@ -70,8 +71,15 @@ def main() -> None:
         default=0,
         help="증분일 때 N번째 확정마다 전부 넣어 다시 정리(0 이면 안 함)",
     )
+    parser.add_argument(
+        "--fresh-until",
+        type=int,
+        default=0,
+        help="요약이 이 수 미만인 동안은 출발점 없이 전부 넣어 확정",
+    )
     args = parser.parse_args()
-    global _RRF_REPS
+    global _RRF_REPS, _FRESH_UNTIL
+    _FRESH_UNTIL = args.fresh_until
     _RRF_REPS = args.rrf_reps
     policy = Promotion(promote_min=args.promote_min, min_rounds=args.min_rounds)
     asyncio.run(
@@ -129,6 +137,13 @@ async def _run(
                     continue
                 prev = periodic[-1][2] if periodic else None
                 full_turn = refresh and len(periodic) % refresh == refresh - 1
+                if (
+                    len(sub) < _FRESH_UNTIL
+                ):  # 요약이 적은 초반은 직전 결과에 묶이지 않게 매번 전부 넣어 새로 확정합니다
+                    periodic.append(
+                        (upto, sub, await settle(style, model, sub, lines[:upto], None))
+                    )
+                    continue
                 if incremental and prev is not None and not prev.failed and not full_turn:
                     got_p = await _incremental(model, style, sub, lines[:upto], prev, incremental)
                 else:
@@ -179,6 +194,7 @@ def _bcubed_lines(cases: dict[str, Any], got: dict[str, Any]) -> list[str]:
     return out
 
 
+_FRESH_UNTIL = 0
 _RRF_REPS = False
 
 
@@ -226,7 +242,8 @@ async def _incremental(
     )
     fresh = iter(range(max(prev.agendas, default=0) + 1, 10**6))
     new_id = {a: mapping.get(a) or next(fresh) for a in got.agendas}
-    members = {i.id: prev.members.get(i.id) for i in sub}
+    follow = _follow(prev, {p: got.members[p] for p in rep_ids if p in got.members}, new_id)
+    members = {i.id: follow.get(prev.members.get(i.id), prev.members.get(i.id)) for i in sub}
     members.update({p: (None if a is None else new_id[a]) for p, a in got.members.items()})
     alive = {a for a in members.values() if a is not None}
     agendas = {
@@ -236,6 +253,20 @@ async def _incremental(
     }
     status = dict(prev.status) | {new_id[a]: x for a, x in got.status.items()}
     return Settled(members, agendas, status, False, got.tokens_in, got.tokens_out)
+
+
+def _follow(
+    prev: Settled, got: dict[str, int | None], new_id: dict[int, int]
+) -> dict[int, int | None]:
+    """옛 안건마다 그 대표 요약이 가장 많이 옮겨 간 새 안건을 돌려줍니다. 보내지 않은 요약이 이를 따라가야 합치기·빼기가 남습니다."""
+    out: dict[int, int | None] = {}
+    for aid in prev.agendas:
+        moved = Counter(
+            None if a is None else new_id[a] for p, a in got.items() if prev.members.get(p) == aid
+        )
+        if moved:
+            out[aid] = moved.most_common(1)[0][0]
+    return out
 
 
 def _as_state(st: Settled) -> State | None:
