@@ -157,6 +157,7 @@ class _ResumedGraph:
 
     def astream(self, payload: Any, **kwargs: Any) -> AsyncIterator[Any]:
         self._resumed = True
+        self.payload = payload
 
         async def items() -> AsyncIterator[Any]:
             return
@@ -192,6 +193,17 @@ async def test_재개_조각은_카드가_적어_둔_시각으로_대기를_잰�
         pass
 
     assert context.metrics.approval_wait == 30.0
+
+
+async def test_재개_값에_사람이_답한_카드의_승인_id_를_싣는다() -> None:
+    """승인 노드는 재개 때 다시 돌아 새 id 를 만듭니다. server 가 승인 행에 묶은 id 는 카드의 id 입니다."""
+    graph = _ResumedGraph(asked_at=0.0, read_notes={})
+    session = _session(graph, _context(), now=1.0)
+
+    async for _ in session.stream(resume=ApprovalDecision.APPROVED):
+        pass
+
+    assert graph.payload.resume == {"decision": "APPROVED", "approval_id": "ap-1"}
 
 
 async def test_재개_조각의_근거는_state_에서_온다() -> None:

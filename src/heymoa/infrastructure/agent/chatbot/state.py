@@ -15,9 +15,13 @@ from langgraph.graph.message import add_messages
 
 from heymoa.application.dto.chat_plan import Todo, TodoResult
 from heymoa.domain.value_objects.approval import ApprovalDecision
+from heymoa.infrastructure.tools.heymoa import calls
 
 __all__ = [
     "APPROVALS",
+    "APPROVAL_IDS",
+    "BEFORES",
+    "NAMES",
     "REFERENCES",
     "REPORTS",
     "HANDOFF",
@@ -88,6 +92,16 @@ PROVIDER_MESSAGES: Final = "provider_messages"
 APPROVALS: Final = "provider_approvals"
 """`tool_call_id` → 사용자의 결정. `providers/nodes/approval`이 쓰고 `tools`가 읽습니다."""
 
+APPROVAL_IDS: Final = calls.APPROVAL_IDS
+"""`tool_call_id` → 사람이 답한 승인 카드의 id. `providers/nodes/approval`이 재개 값에서 쓰고 heymoa 쓰기 도구가
+쿼리 `approvalId` 로 읽습니다. 재개 때 노드가 새로 만드는 id 는 카드의 id 가 아니라 쓰지 않습니다."""
+
+BEFORES: Final = calls.BEFORES
+"""`tool_call_id` → 바뀌기 전 값. `providers/nodes/prepare`가 쓰고 승인 카드와 heymoa 쓰기 도구가 읽습니다."""
+
+NAMES: Final = calls.NAMES
+"""`tool_call_id` → 대상 id 의 이름. `providers/nodes/prepare`가 쓰고 승인 카드와 heymoa 쓰기 결과가 읽습니다."""
+
 SUMMARY: Final = "provider_summary"
 """하위 agent가 위로 올리는 한 줄. `providers/nodes/summary`가 쓰고 `collect`가 읽습니다."""
 
@@ -136,6 +150,9 @@ class AgentState(TypedDict, total=False):
     handoff: Handoff
     provider_messages: Annotated[list[AnyMessage], add_messages]
     provider_approvals: dict[str, ApprovalDecision]
+    provider_approval_ids: dict[str, str]
+    provider_befores: dict[str, Any]
+    provider_names: dict[str, dict[str, str]]
     provider_summary: str
     provider_steps: int
 
@@ -146,6 +163,9 @@ class ProviderState(TypedDict, total=False):
     handoff: Handoff
     provider_messages: Annotated[list[AnyMessage], add_messages]
     provider_approvals: dict[str, ApprovalDecision]
+    provider_approval_ids: dict[str, str]
+    provider_befores: dict[str, Any]
+    provider_names: dict[str, dict[str, str]]
     provider_summary: str
     provider_steps: int
 

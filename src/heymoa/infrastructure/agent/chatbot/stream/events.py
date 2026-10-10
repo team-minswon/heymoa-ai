@@ -228,7 +228,8 @@ class GraphEvents:
                     yield event
                 done = str(message.tool_call_id)
                 result = ToolResult.from_artifact(message.artifact)
-                if result is not None and done not in self._concluded:
+                shown = self._cards.shows_outcome(str(message.name))
+                if result is not None and done not in self._concluded and not shown:
                     self._concluded.add(done)
                     yield from _thinking(result.outcome)
                 yield from _thinking(self._progress.answering_line_after(done))

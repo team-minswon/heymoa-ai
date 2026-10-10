@@ -22,6 +22,7 @@ from heymoa.application.policies.chat import WebSearchSpec
 from heymoa.application.services.chat.chat_references import ChatReferences
 from heymoa.application.services.failure_sites import failure_where
 from heymoa.infrastructure.external.http import Transport
+from heymoa.infrastructure.server.agent_api import AgentApi
 from heymoa.infrastructure.tools.spec import ToolSpec
 
 __all__ = ["ToolCatalog", "ToolDeps"]
@@ -57,6 +58,8 @@ class ToolDeps:
     """승인 항목 색인입니다. 한 걸음 도구가 이웃을 찾는 것과 가까운 순서로 세울 때 씁니다.
     비어 있으면 관계 순서로 싣습니다."""
 
+    heymoa: AgentApi | None = None
+    """heymoa 안의 읽기·쓰기(에이전트 내부 경로)입니다. 비어 있으면 heymoa 도구가 쓸 수 없다고 답합니다."""
     web: WebSearch | None = None
     """웹 검색입니다. 비어 있으면 `web_search` 가 쓸 수 없다고 답합니다."""
 
@@ -76,6 +79,16 @@ class ToolCatalog:
     def write_model_names(self) -> frozenset[str]:
         """승인 게이트가 실행 직전에 대조하는 집합입니다."""
         return frozenset(spec.model_name for spec in self._specs if spec.kind == "write")
+
+    def prepare_of(self, model_name: str) -> Any:
+        """카드 전에 읽을 값이 있는 쓰기면 그 읽기입니다. 없으면 `None` 입니다."""
+        spec = self._by_model_name.get(model_name)
+        return spec.prepare if spec is not None else None
+
+    def names_of(self, model_name: str) -> Any:
+        """카드 전에 대상 이름을 읽는 쓰기면 그 읽기입니다. 없으면 `None` 입니다."""
+        spec = self._by_model_name.get(model_name)
+        return spec.names if spec is not None else None
 
     def shows_step(self, model_name: str) -> bool:
         """단계 줄로 서는 호출인가. 모르는 이름(모델이 지어낸 것)은 지금처럼 섭니다."""

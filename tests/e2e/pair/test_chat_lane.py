@@ -194,10 +194,22 @@ def web_search(fake_model: Callable[..., dict[str, Any]]) -> Iterator[None]:
 
 
 def test_회의에서_못_찾으면_웹_검색이_단계_카드로_서고_출처가_모델에_닿습니다(
-    seeded: None, web_search: None, turn: Turn, fake_model: Callable[..., dict[str, Any]]
+    seeded: None,
+    web_search: None,
+    server_api: Callable[..., tuple[int, Any]],
+    turn_frames: Frames,
+    fake_model: Callable[..., dict[str, Any]],
 ) -> None:
+    """server 로 보냅니다. 웹 검색어 검사가 server 에서 멤버·손님 이름을 읽어, server 가 모르는 턴은 막습니다."""
     since = fake_model("/seen")["count"]
-    _, frames = turn()
+    _, created = server_api("POST", f"/v1/workspaces/{WORKSPACE}/agent-chats", {"title": "짝 점검"})
+    chat = created["data"]["chatId"]
+    _, sent = server_api(
+        "POST",
+        f"/v1/agent-chats/{chat}/messages",
+        {"message": "LangGraph 최신 버전 알려 주세요", "noteIds": [], "projectIds": []},
+    )
+    frames = turn_frames(sent["data"]["turnId"])
     results = [
         frame
         for frame in frames

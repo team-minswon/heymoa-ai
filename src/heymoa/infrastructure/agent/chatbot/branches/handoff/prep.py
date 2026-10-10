@@ -11,6 +11,7 @@ from langgraph.graph.message import REMOVE_ALL_MESSAGES
 
 from heymoa.infrastructure.agent.chatbot.branches.handoff import tool
 from heymoa.infrastructure.agent.chatbot.state import (
+    APPROVAL_IDS,
     APPROVALS,
     HANDOFF,
     MESSAGES,
@@ -46,6 +47,7 @@ def build_prep_node(provider: str) -> Node:
             # 다음 provider 호출에 실려서 모델이 이미 한 일을 또 합니다.
             PROVIDER_MESSAGES: [RemoveMessage(id=REMOVE_ALL_MESSAGES), HumanMessage(brief)],
             APPROVALS: {},
+            APPROVAL_IDS: {},
             SUMMARY: "",
             STEPS: 0,
         }

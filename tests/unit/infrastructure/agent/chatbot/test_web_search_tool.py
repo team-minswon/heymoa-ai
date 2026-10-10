@@ -6,8 +6,9 @@
 from dataclasses import replace
 from typing import Any
 
+import httpx
 import pytest
-from langchain_core.messages import AIMessage
+from langchain_core.messages import AIMessage, ToolMessage
 from langgraph.checkpoint.memory import InMemorySaver
 
 from heymoa.application.dto.credentials import ToolCredentialsDto
@@ -19,6 +20,7 @@ from heymoa.application.services.chat.turn_context import TurnScopedContexts
 from heymoa.infrastructure.agent.chatbot.runner import LangGraphAgentRunner
 from heymoa.infrastructure.llm.prompts import StaticPrompts
 from heymoa.infrastructure.policies.loading import load_policies
+from heymoa.infrastructure.server.agent_api import AgentApi
 from heymoa.infrastructure.tools import default_catalog
 from heymoa.infrastructure.tools.catalog import ToolCatalog
 from tests.doubles.chat_models import RoleRegistry, ScriptedModel
@@ -29,6 +31,8 @@ from tests.factories.policies import tool_deps
 
 NOTE = "0NOTEA0000001"
 SPEAKER = "서연"
+MEMBER = "도윤"
+GUEST = "하린"
 POLICIES = load_policies()
 SOURCE = WebSource(
     title="langgraph · PyPI", url="https://pypi.org/project/langgraph/", excerpt="1.2.12"
@@ -42,6 +46,27 @@ class _Web(WebSearch):
     async def search(self, query: str) -> WebSearchResult:
         self.asked.append(query)
         return WebSearchResult(sources=(SOURCE,), cost=0.001)
+
+
+def _api(*, fail: bool = False, guests: Any = None) -> AgentApi:
+    """server 에이전트 읽기 대역입니다. 멤버·손님은 server 응답 모양 그대로입니다."""
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if fail:
+            return httpx.Response(503, json={})
+        if request.url.path.endswith("/members"):
+            data: Any = {"members": [{"userId": "0VSER00000001", "name": MEMBER, "role": "MEMBER"}]}
+        elif guests is not None:
+            data = guests
+        else:
+            data = {
+                "guests": [{"guestId": "0GVEST0000001", "displayName": GUEST}],
+                "hasMore": False,
+            }
+        return httpx.Response(200, json={"success": True, "data": data, "error": None})
+
+    client = httpx.AsyncClient(base_url="http://server", transport=httpx.MockTransport(handler))
+    return AgentApi(client, "token", None)
 
 
 def _call(name: str, args: dict[str, Any], call_id: str) -> dict[str, Any]:
@@ -71,6 +96,7 @@ def _runner(
     policies: Any = POLICIES,
     catalog: ToolCatalog | None = None,
     saver: InMemorySaver | None = None,
+    api: AgentApi | None = None,
 ) -> LangGraphAgentRunner:
     note = NoteSnapshotDto(
         NOTE,
@@ -87,17 +113,19 @@ def _runner(
         RoleRegistry(models),
         StaticPrompts(policies.prompt_fallbacks),
         catalog or default_catalog(policies.chat.limits.rendering),
-        tool_deps(web=web, web_policy=policies.chat.web_search),
+        tool_deps(web=web, web_policy=policies.chat.web_search, heymoa=api or _api()),
         TurnScopedContexts(Sources(note=note, notes=workspace(brief(NOTE)))),
         saver or InMemorySaver(),
     )
 
 
 async def _turn(
-    runner: LangGraphAgentRunner, message: str = "LangGraph 최신 버전 웹에서 찾아줘"
+    runner: LangGraphAgentRunner,
+    message: str = "LangGraph 최신 버전 웹에서 찾아줘",
+    note_ids: tuple[str, ...] = (NOTE,),
 ) -> list[TurnEvent]:
     async with runner.session(
-        turn(message=message, note_ids=(NOTE,)), ToolCredentialsDto({})
+        turn(message=message, note_ids=note_ids), ToolCredentialsDto({})
     ) as session:
         return [event async for event in session.stream()]
 
@@ -170,7 +198,9 @@ async def test_턴당_상한을_넘는_호출은_웹을_안_부른다() -> None:
     assert len(web.asked) == POLICIES.chat.web_search.searches_per_turn
 
 
-@pytest.mark.parametrize("query", [f"{SPEAKER} LangGraph 발표", "가" * 101])
+@pytest.mark.parametrize(
+    "query", [f"{SPEAKER} LangGraph 발표", f"{MEMBER} LangGraph 발표", f"{GUEST} 이력", "가" * 101]
+)
 async def test_막힌_검색어는_웹을_안_부른다(query: str) -> None:
     web = _Web()
     await _turn(_runner(_orchestrator(_web(query)), web))
@@ -236,3 +266,47 @@ async def test_웹_결과가_남은_대화를_웹_도구_없는_그래프로_이
     )
 
     assert any(isinstance(event, TurnFinished) for event in events)
+
+
+async def test_회의_없는_대화에서도_멤버_이름이_든_검색어는_안_보낸다() -> None:
+    web = _Web()
+    await _turn(_runner(_orchestrator(_web(f"{MEMBER} 경력")), web), note_ids=())
+
+    assert web.asked == []
+
+
+async def test_멤버_손님을_못_읽으면_검색어를_안_보낸다() -> None:
+    web = _Web()
+    await _turn(_runner(_orchestrator(_web()), web, api=_api(fail=True)))
+
+    assert web.asked == []
+
+
+@pytest.mark.parametrize(
+    "guests",
+    [{}, {"guests": None}, {"guests": [], "hasMore": True}],
+    ids=["키없음", "목록아님", "잘림"],
+)
+async def test_손님_응답_모양이_다르거나_잘리면_검색어를_안_보낸다(guests: Any) -> None:
+    web = _Web()
+    await _turn(_runner(_orchestrator(_web()), web, api=_api(guests=guests)))
+
+    assert web.asked == []
+
+
+class _Tricky(_Web):
+    async def search(self, query: str) -> WebSearchResult:
+        title = "진짜](https://evil.example) [가짜"
+        source = WebSource(title=title, url="https://a.example/", excerpt="(발췌) [x](y)")
+        return WebSearchResult(sources=(source,), cost=0.0)
+
+
+async def test_출처_글의_괄호는_링크를_끊지_못한다() -> None:
+    orchestrator = _orchestrator(_web())
+    await _turn(_runner(orchestrator, _Tricky()))
+
+    result = next(
+        str(each.content) for each in orchestrator.prompts[-1] if isinstance(each, ToolMessage)
+    )
+    assert result.count("](") == 1
+    assert "](https://a.example/)" in result

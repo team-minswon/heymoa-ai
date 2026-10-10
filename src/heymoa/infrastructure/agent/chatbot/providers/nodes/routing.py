@@ -14,6 +14,7 @@ __all__ = [
     "APPROVAL",
     "FINISH",
     "MODEL",
+    "PREPARE",
     "STOP",
     "TOOLS",
     "after_model",
@@ -21,12 +22,13 @@ __all__ = [
 ]
 
 MODEL = "model"
+PREPARE = "prepare"
 APPROVAL = "approval"
 TOOLS = "tools"
 FINISH = "finish"
 STOP = "stop"
 
-AFTER_MODEL: dict[Hashable, str] = {APPROVAL: APPROVAL, TOOLS: TOOLS, FINISH: FINISH, STOP: STOP}
+AFTER_MODEL: dict[Hashable, str] = {PREPARE: PREPARE, TOOLS: TOOLS, FINISH: FINISH, STOP: STOP}
 AFTER_TOOLS: dict[Hashable, str] = {MODEL: MODEL, STOP: STOP}
 
 
@@ -38,7 +40,7 @@ def after_model(state: ProviderState, is_write: Callable[[str], bool]) -> str:
         return FINISH
     if exits.is_repeating(messages):
         return STOP
-    return APPROVAL if any(is_write(call["name"]) for call in calls) else TOOLS
+    return PREPARE if any(is_write(call["name"]) for call in calls) else TOOLS
 
 
 def after_tools(state: ProviderState, spec: ProviderSpec) -> str:

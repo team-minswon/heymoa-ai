@@ -184,6 +184,9 @@ class ProviderSpec(NodeSpec):
     거절은 실패가 아닙니다. 사용자가 막은 작업을 provider가 설명할 기회는 남깁니다.
     """
 
+    internal: bool = False
+    """heymoa 자신의 provider 입니다. 연동 키가 없어도 늘 보입니다. 끄는 스위치가 아니라 provider 의 성질입니다."""
+
     def required_capabilities(self) -> frozenset[Capability]:
         return super().required_capabilities() | {Capability.TOOLS}
 
@@ -427,11 +430,15 @@ class ResolvedProfile(BaseModel):
         return tuple(dict.fromkeys((*explored, WEB_BUNDLE)))
 
     def connected_providers(self, integrations: Collection[str]) -> Mapping[str, ProviderSpec]:
-        """연동된 provider만 남깁니다. 연동 안 된 핸드오프는 모델에게 안 보입니다.
+        """연동된 provider와 내부 provider만 남깁니다. 연동 안 된 핸드오프는 모델에게 안 보입니다.
 
         탐색 agent 와 직결 도구는 내부 것이라 여기 안 걸립니다.
         """
-        return {name: spec for name, spec in self.providers.items() if name in integrations}
+        return {
+            name: spec
+            for name, spec in self.providers.items()
+            if spec.internal or name in integrations
+        }
 
 
 class ChatPolicy(BaseModel):

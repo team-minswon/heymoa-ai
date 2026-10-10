@@ -20,12 +20,17 @@ INTERNAL = (
     "proposal",
     "proposals",
     "plan",
+    "workspace",
     "web",
 )
 """연동 없이 쓰는 우리 도구입니다. 나머지는 외부 provider라 자격이 필요합니다."""
 
 SPECS = default_catalog(RENDERING)._specs  # noqa: SLF001 — 등록된 것 전부가 검증 대상입니다
 IDS = [spec.name for spec in SPECS]
+
+SERVER_NAMED = "heymoa_"
+"""server 가 이름을 정한 heymoa 쓰기 도구입니다(`AgentWriteOperation.toolName`). 승인 행의 `tool` 이 그 이름과
+같아야 server 쓰기 가드를 지나므로 `provider.동작` 꼴이 아니라 server 이름 그대로입니다."""
 
 
 def test_등록된_도구가_있다() -> None:
@@ -36,6 +41,8 @@ def test_등록된_도구가_있다() -> None:
 @pytest.mark.parametrize("spec", SPECS, ids=IDS)
 def test_계약_이름은_provider_점_동작_형식이다(spec: ToolSpec) -> None:
     """SSE `tool` 필드에 이 값이 그대로 나갑니다."""
+    if spec.name.startswith(SERVER_NAMED):
+        return
     provider, _, action = spec.name.partition(".")
 
     assert provider and action
@@ -70,7 +77,7 @@ def test_계약_이름과_모델_이름이_왕복한다(spec: ToolSpec) -> None:
 def test_외부_도구는_자격_키가_provider와_같다(spec: ToolSpec) -> None:
     """자격 키가 어긋나면 연동했는데도 도구가 안 보이거나, 안 했는데 보입니다."""
     provider = spec.name.split(".")[0]
-    expected = None if provider in INTERNAL else provider
+    expected = None if provider in INTERNAL or provider.startswith(SERVER_NAMED) else provider
 
     assert spec.credential == expected
 

@@ -20,7 +20,7 @@ __all__ = ["INTEGRATIONS", "Binding"]
 INTEGRATIONS = "integrations"
 """외부 도구 연결 상태 절입니다. 숨긴 핸드오프를 모델이 「없는 것」이 아니라 「연결 안 된 것」으로 압니다."""
 
-_NAMES = {"github": "GitHub", "linear": "Linear"}
+_NAMES = {"github": "GitHub", "linear": "Linear", "heymoa": "heymoa"}
 
 
 class Binding:

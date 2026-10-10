@@ -45,6 +45,11 @@ def test_근거_번호가_없는_발견은_버린다() -> None:
     assert _parse(_finding(refs=[])).dropped == 1
 
 
+def test_워크스페이스_상태_발견은_번호_없이도_받는다() -> None:
+    """할 일·멤버는 번호표에 없습니다. 그 발견만 번호 없이 받습니다."""
+    assert len(_parse(_finding(target="workspace", refs=[])).findings) == 1
+
+
 def test_이_대화에_없는_번호만_단_발견은_버린다() -> None:
     """번호표에 없는 번호는 오케스트레이터 답에서 표식이 되지 못합니다."""
     assert _parse(_finding(refs=["N9"])).findings == ()

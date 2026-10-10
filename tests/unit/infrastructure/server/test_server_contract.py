@@ -8,8 +8,11 @@
 그것과 우리 클라이언트를 여기서 맞춥니다.
 """
 
+import re
 from typing import Any
 
+from heymoa.infrastructure.tools.heymoa.reads import READS
+from heymoa.infrastructure.tools.heymoa.writes import WRITES
 from tests.contracts import read_contract
 
 CONTRACT = "contracts/specs/openapi3-server.yml"
@@ -29,6 +32,18 @@ CALLED_PATHS = (
 여기 없는 것을 부르기 시작하면 이 목록도 같이 늘려야 합니다 — 안 늘리면 다음에 그 경로가
 바뀌어도 안 걸립니다.
 """
+
+
+AGENT_CALLS = frozenset(
+    {("get", each.path) for each in READS} | {(each.method.lower(), each.path) for each in WRITES}
+)
+"""`AgentApi` 로 부르는 에이전트 경로와 메서드입니다. 카드 전 읽기·이름 읽기·웹 검색어 검사가 부르는 경로도
+읽기 도구와 같은 경로라 여기 들어 있습니다."""
+
+
+def contract_path(template: str) -> str:
+    """우리 경로 자리(`{note_id}`)를 계약의 자리(`{noteId}`)로 바꿉니다."""
+    return re.sub(r"_([a-z])", lambda found: found.group(1).upper(), template)
 
 
 def _paths() -> dict[str, Any]:
@@ -79,3 +94,15 @@ def test_명제_변경_피드는_since와_limit을_받는다() -> None:
     names = {parameter["name"] for parameter in operation.get("parameters", ())}
 
     assert {"since", "limit"} <= names
+
+
+def test_에이전트_경로와_메서드가_전부_계약에_있다() -> None:
+    """에이전트 경로는 승인된 쓰기를 실어 나릅니다. 메서드가 어긋나면 승인한 쓰기가 405 로 사라집니다."""
+    paths = _paths()
+    missing = sorted(
+        (method, path)
+        for method, path in AGENT_CALLS
+        if method not in paths.get(contract_path(path), {})
+    )
+
+    assert missing == []

@@ -1,7 +1,7 @@
 """도구 하나의 선언. provider 모듈이 `SPECS`로 내놓고 카탈로그가 모읍니다."""
 
 import re
-from collections.abc import Callable, Mapping
+from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Literal
 
@@ -11,6 +11,7 @@ from heymoa.application.dto.turn_events import ToolTarget
 
 if TYPE_CHECKING:
     from heymoa.application.services.chat.chat_references import ChatReferences
+    from heymoa.infrastructure.runtime import AgentContext
     from heymoa.infrastructure.tools.catalog import ToolDeps
 
 __all__ = ["MODEL_NAME_PATTERN", "ToolSpec", "to_one_line"]
@@ -60,6 +61,18 @@ class ToolSpec:
     )
     """카드가 가리키는 곳입니다. `summarize` 와 같은 계약(검증 전 JSON, 어떤 값이 와도 안 터짐)에
     이 턴의 번호표가 더해집니다 -- 모델은 번호로 부르고 칩은 id 로 그립니다."""
+
+    prepare: Callable[[Mapping[str, Any], "ToolDeps", "AgentContext"], Awaitable[Any]] | None = None
+    """승인 카드를 내기 전에 읽어 둘 값입니다(고치는 쓰기의 바뀌기 전 값). 카드와 실행이 같은 값을 씁니다.
+
+    `None` 을 돌려주면 못 읽은 것이고, 그 쓰기는 카드 없이 도구 오류로 끝납니다."""
+
+    names: (
+        Callable[[Mapping[str, Any], Any, "ToolDeps", "AgentContext"], Awaitable[dict[str, str]]]
+        | None
+    ) = None
+    """승인 카드 전에 읽어 둘 대상 id 의 이름입니다(인자, 바뀌기 전 값 → id → 이름). 카드와 결과가 id 대신
+    이름을 적습니다. 못 읽은 이름은 빠질 뿐 쓰기를 막지 않습니다."""
 
     step_line: bool = True
     """호출이 화면의 단계 줄(`tool_call_start`·`tool_call_result`)로 서는지입니다.

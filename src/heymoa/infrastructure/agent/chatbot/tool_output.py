@@ -51,7 +51,7 @@ def is_bounded(message: ToolMessage) -> bool:
 
 
 def refuse_call(
-    call: Mapping[str, object], content: str, *, status: str = "success"
+    call: Mapping[str, object], content: str, *, status: str = "success", shown: str = ""
 ) -> ToolMessage:
     """실행하지 않고 답만 답니다.
 
@@ -63,6 +63,8 @@ def refuse_call(
         tool_call_id=str(call["id"]),
         name=str(call["name"]),
         status=status,
+        # 화면 요약은 `shown` 입니다. 모델에게 쓴 안내(`content`)가 카드와 대화 이력에 서지 않게 가릅니다.
+        artifact=ToolResult(text=content, outcome=shown) if shown else None,
         additional_kwargs={BOUNDARY_MARK: True},
     )
 

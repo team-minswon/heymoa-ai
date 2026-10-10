@@ -19,6 +19,7 @@ from heymoa.application.services.failure_sites import failure_where
 from heymoa.domain.exceptions import ContextUnavailableError
 from heymoa.infrastructure.rendering.data_tags import neutralize
 from heymoa.infrastructure.runtime import AgentContext
+from heymoa.infrastructure.server.agent_api import AgentApi, AgentApiError
 from heymoa.infrastructure.tools.catalog import ToolDeps
 from heymoa.infrastructure.tools.result import (
     ToolResult,
@@ -45,9 +46,7 @@ UNAVAILABLE = "웹 검색을 이 환경에서 쓸 수 없습니다. 회의 근�
 FAILED = (
     "웹 검색이 실패했습니다. 다시 부르지 말고, 웹 검색이 실패해 회의 근거로만 답한다고 밝힙니다."
 )
-PARTICIPANTS_UNREADABLE = (
-    "검색어를 확인할 회의 참여자를 지금 읽지 못해 보내지 않았습니다. 회의 근거로 답합니다."
-)
+PARTICIPANTS_UNREADABLE = "검색어를 확인할 회의 참여자·멤버·손님을 지금 읽지 못해 보내지 않았습니다. 회의 근거로 답합니다."
 NO_QUERY = "찾을 말을 query 에 넣어 다시 부릅니다."
 NOTHING_FOUND = "웹에서 출처를 찾지 못했습니다. 회의와 웹에서 모두 확인하지 못했다고 밝힙니다."
 
@@ -78,7 +77,7 @@ def build_web_search(deps: ToolDeps, limits: RenderingLimits) -> BaseTool:
         if deps.web is None or deps.web_policy is None:
             return unavailable_with(UNAVAILABLE)
         context = runtime.context
-        participants = await _participants(context)
+        participants = await _participants(context, deps.heymoa)
         if participants is None:
             context.metrics.count_web_blocked()
             return failed_with(PARTICIPANTS_UNREADABLE)
@@ -110,37 +109,70 @@ def build_web_search(deps: ToolDeps, limits: RenderingLimits) -> BaseTool:
     return web_search
 
 
-async def _participants(context: AgentContext) -> list[str] | None:
-    """이번 턴 범위 회의의 참여자 이름입니다. 못 읽으면 `None` 이고, 그때는 보내지 않습니다."""
-    try:
-        notes = await asyncio.gather(
-            *(context.sources.note(each) for each in context.turn.note_ids)
-        )
-    except ContextUnavailableError as error:
-        logger.warning("웹 검색어를 확인할 회의를 못 읽었습니다: %s", failure_where(error))
+async def _participants(context: AgentContext, api: AgentApi | None) -> list[str] | None:
+    """검색어에 실으면 안 되는 사람 이름입니다. 이번 턴 범위 회의의 화자, 워크스페이스 멤버와 손님입니다.
+
+    하나라도 못 읽으면 `None` 이고, 그때는 보내지 않습니다. 회의 없는 대화도 멤버·손님 이름은 막습니다.
+    """
+    if api is None:
         return None
-    return sorted(
-        {
-            line.speaker
-            for note in notes
-            for line in note.lines
-            if line.speaker and line.speaker_assigned is not False
-        }
-    )
+    turn = context.turn
+    try:
+        notes, members, guests = await asyncio.gather(
+            asyncio.gather(*(context.sources.note(each) for each in turn.note_ids)),
+            api.read("/internal/v1/workspaces/{workspace_id}/members", turn),
+            api.read("/internal/v1/workspaces/{workspace_id}/guests", turn),
+        )
+    except (ContextUnavailableError, AgentApiError) as error:
+        logger.warning("웹 검색어를 확인할 사람 이름을 못 읽었습니다: %s", failure_where(error))
+        return None
+    speakers = {
+        line.speaker
+        for note in notes
+        for line in note.lines
+        if line.speaker and line.speaker_assigned is not False
+    }
+    member_names = _names(members, "members", "name")
+    guest_names = _names(guests, "guests", "displayName")
+    if member_names is None or guest_names is None:
+        logger.warning("웹 검색어를 확인할 멤버·손님 응답 모양이 다르거나 잘렸습니다")
+        return None
+    return sorted(speakers | member_names | guest_names)
+
+
+def _names(data: Any, rows: str, field: str) -> set[str] | None:
+    """목록의 이름입니다. 모양이 다르거나 목록이 잘렸으면(`hasMore`) `None` 입니다 — 빠진 이름이 새지 않게 합니다.
+
+    server 의 에이전트 멤버·손님 경로는 쪽을 나누지 않고 전건을 줍니다(`hasMore` 는 늘 false).
+    """
+    if not isinstance(data, Mapping) or data.get("hasMore") is True:
+        return None
+    found = data.get(rows)
+    if not isinstance(found, list):
+        return None
+    return {
+        row[field]
+        for row in found
+        if isinstance(row, Mapping) and isinstance(row.get(field), str) and row[field].strip()
+    }
 
 
 def _render(sources: Sequence[WebSource], chars: int) -> str:
     """출처마다 한 줄입니다. 발췌 하나가 결과 예산을 다 먹지 않게 나눠 자릅니다."""
     excerpt_chars = max(chars // len(sources), 1)
     return "\n".join(
-        f"- [{neutralize(_one_line(each.title))}]({each.url}) "
-        f"{neutralize(_one_line(each.excerpt))[:excerpt_chars]}"
+        f"- [{_plain(each.title)}]({each.url}) {_plain(each.excerpt)[:excerpt_chars]}"
         for each in sources
     )
 
 
-def _one_line(text: str) -> str:
-    return " ".join(text.split())
+def _plain(text: str) -> str:
+    """한 줄로 펴고 태그·마크다운 링크로 읽히는 글자를 비슷한 글자로 바꿉니다. 출처 글이 링크를 끊거나 가짜 링크를
+    만들지 못합니다(주소 쪽은 `GatewayWebSearch` 가 인코딩합니다)."""
+    return neutralize(" ".join(text.split())).translate(_BRACKETS)
+
+
+_BRACKETS = str.maketrans({"[": "［", "]": "］", "(": "（", ")": "）"})
 
 
 def summarize_search(args: Mapping[str, Any]) -> str:

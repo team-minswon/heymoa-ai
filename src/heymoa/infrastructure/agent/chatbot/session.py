@@ -29,7 +29,11 @@ from heymoa.domain.exceptions import DomainError
 from heymoa.domain.value_objects.approval import ApprovalDecision, ApprovalRequestVo
 from heymoa.infrastructure.agent.chatbot.citation_marks import cited_answer, claims_of
 from heymoa.infrastructure.agent.chatbot.orchestrator import AgentGraph
-from heymoa.infrastructure.agent.chatbot.providers.nodes.approval import ASKED_AT
+from heymoa.infrastructure.agent.chatbot.providers.nodes.approval import (
+    ASKED_AT,
+    RESUME_APPROVAL_ID,
+    RESUME_DECISION,
+)
 from heymoa.infrastructure.agent.chatbot.state import (
     MESSAGE_ID,
     MESSAGES,
@@ -69,6 +73,7 @@ class GraphSession(AgentSession):
         self._callbacks = callbacks
         self._clock = clock
         self._message_id = ""
+        self._resumed_approval_id = ""
 
     async def stream(
         self, resume: ApprovalDecision | None = None
@@ -162,7 +167,9 @@ class GraphSession(AgentSession):
         if not snapshot.interrupts:
             return
         value = snapshot.interrupts[0].value
-        self._events.expect_result(to_approval_request(value).tool_call_id)
+        request = to_approval_request(value)
+        self._resumed_approval_id = request.approval_id
+        self._events.expect_result(request.tool_call_id)
         asked_at = asked_at_of(value)
         if not asked_here and asked_at is not None:
             metrics.approval_wait += max(0.0, self._clock() - asked_at)
@@ -209,7 +216,14 @@ class GraphSession(AgentSession):
 
     def _build_payload(self, resume: ApprovalDecision | None) -> AgentState | Command[Any]:
         if resume is not None:
-            return Command(resume=resume.value)
+            # 사람이 답한 카드의 id 를 같이 싣습니다. 승인 노드는 재개 때 다시 돌아 새 id 를 만들기 때문에,
+            # server 가 승인 행에 묶은 id 는 이 값뿐입니다.
+            return Command(
+                resume={
+                    RESUME_DECISION: resume.value,
+                    RESUME_APPROVAL_ID: self._resumed_approval_id,
+                }
+            )
         payload: AgentState = {
             MESSAGES: [HumanMessage(self._context.turn.message)],
             MESSAGE_ID: self._message_id,
