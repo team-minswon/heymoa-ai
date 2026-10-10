@@ -133,6 +133,15 @@ def test_연동된_provider만_남긴다() -> None:
     assert set(resolved.connected_providers(("linear",))) == {"linear"}
 
 
+def test_내부_provider는_연동_없이도_남긴다() -> None:
+    """heymoa provider 는 연동 키가 없습니다. 걸러지면 쓰기 도구가 한 번도 안 보입니다."""
+    resolved = chat_policy().select_profile(_turn())
+    internal = resolved.providers["linear"].model_copy(update={"internal": True})
+    resolved = resolved.model_copy(update={"providers": {"heymoa": internal}})
+
+    assert set(resolved.connected_providers(())) == {"heymoa"}
+
+
 def test_맡기는_구조를_켜도_탐색_agent_가_없는_범위는_직결_지시문을_쓴다() -> None:
     """맡길 곳이 없는데 맡기는 지시문을 쓰면 모델이 보이지 않는 위임 도구를 부르려 합니다."""
     on = DelegationSpec(enabled=True, direct_prompt="chat/direct")

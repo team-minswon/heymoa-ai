@@ -15,6 +15,7 @@ from heymoa.infrastructure.agent.chatbot.providers.guards import Guard
 from heymoa.infrastructure.agent.chatbot.providers.nodes import routing, summary
 from heymoa.infrastructure.agent.chatbot.providers.nodes.approval import build_approval_node
 from heymoa.infrastructure.agent.chatbot.providers.nodes.model import build_model_node
+from heymoa.infrastructure.agent.chatbot.providers.nodes.prepare import build_prepare_node
 from heymoa.infrastructure.agent.chatbot.providers.nodes.tools import build_tools_node
 from heymoa.infrastructure.agent.chatbot.state import ProviderState
 from heymoa.infrastructure.llm.prompts import PromptSource
@@ -38,6 +39,7 @@ def build_provider_loop(
     bundles = {intent: value.tools for intent, value in spec.intents.items()}
     graph = StateGraph(ProviderState, context_schema=AgentContext, input_schema=ProviderState)
     graph.add_node(routing.MODEL, build_model_node(spec, model, prompts, catalog, deps))
+    graph.add_node(routing.PREPARE, build_prepare_node(catalog, deps))
     graph.add_node(routing.APPROVAL, build_approval_node(catalog))
     graph.add_node(routing.TOOLS, build_tools_node(bundles, catalog, deps, rejection, guard))
     graph.add_node(routing.FINISH, summary.summarize_finish)
@@ -48,6 +50,7 @@ def build_provider_loop(
         lambda state: routing.after_model(state, catalog.is_write),
         routing.AFTER_MODEL,
     )
+    graph.add_edge(routing.PREPARE, routing.APPROVAL)
     graph.add_edge(routing.APPROVAL, routing.TOOLS)
     graph.add_conditional_edges(
         routing.TOOLS,

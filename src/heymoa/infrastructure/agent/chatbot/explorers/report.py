@@ -36,13 +36,16 @@ class FindingOutput(BaseModel):
 
     model_config = _STRICT
 
-    target: Literal["meeting", "proposal", "transcript", "knowledge"]
+    target: Literal["meeting", "proposal", "transcript", "knowledge", "workspace"]
     certainty: Literal["confirmed", "partial", "not_found"]
     fact: str = Field(
         description="찾은 사실 한 줄입니다. 근거에 적힌 날짜·이름·값을 그대로 씁니다."
     )
     refs: list[str] = Field(
-        description='이 사실을 뒷받침하는 근거 번호입니다. 예: ["N3", "D1"]. 번호 없는 사실은 적지 않습니다.'
+        description=(
+            '이 사실을 뒷받침하는 근거 번호입니다. 예: ["N3", "D1"]. 번호 없는 사실은 적지 않습니다. '
+            "target 이 workspace 인 발견만 번호가 없으면 비웁니다."
+        )
     )
     meeting: str = Field(
         description="어느 회의인지 번호와 제목입니다. 예: N3 출시 회의. 아니면 빈 문자열."
@@ -61,7 +64,7 @@ class ReportOutput(BaseModel):
     """탐색을 마치며 보고합니다. 이 호출이 탐색의 끝입니다.
 
     target 은 그 사실을 어디서 찾았나(meeting 회의 분석, proposal 명제, transcript 전사 발언,
-    knowledge 승인 지식)이고 certainty 는 confirmed(확인함)·partial(일부만 확인)·not_found(찾아봤지만 없음)입니다.
+    knowledge 승인 지식, workspace 워크스페이스의 지금 상태)이고 certainty 는 confirmed(확인함)·partial(일부만 확인)·not_found(찾아봤지만 없음)입니다.
     """
 
     model_config = _STRICT
@@ -99,6 +102,7 @@ _TARGETS = {
     "proposal": "명제",
     "transcript": "전사",
     "knowledge": "승인 지식",
+    "workspace": "워크스페이스",
 }
 _CERTAINTY = {"confirmed": "확인됨", "partial": "일부 확인", "not_found": "찾았지만 없음"}
 
@@ -154,7 +158,9 @@ def _finding(item: object, references: ChatReferences) -> FindingOutput | None:
         return None
     refs = [ref.strip().strip("[]").upper() for ref in finding.refs]
     known = [ref for ref in dict.fromkeys(refs) if references.resolves(ref)]
-    if not known or not finding.fact.strip():
+    # 워크스페이스의 지금 상태(할 일·멤버)는 번호표에 없습니다. 그 발견만 번호 없이 받습니다.
+    unnumbered = finding.target == "workspace"
+    if not finding.fact.strip() or (not known and not unnumbered):
         return None
     return finding.model_copy(update={"refs": known})
 

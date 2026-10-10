@@ -10,7 +10,7 @@
 import asyncio
 import logging
 from collections.abc import Awaitable, Callable, Collection, Mapping
-from typing import cast
+from typing import Any, cast
 
 from langgraph.prebuilt import ToolNode
 from langgraph.prebuilt.tool_node import ToolCallRequest
@@ -20,6 +20,7 @@ from heymoa.domain.value_objects.approval import ApprovalDecision
 from heymoa.infrastructure.agent.chatbot.providers.guards import Guard
 from heymoa.infrastructure.agent.chatbot.state import (
     APPROVALS,
+    BEFORES,
     HANDOFF,
     PROVIDER_MESSAGES,
     ProviderState,
@@ -41,6 +42,14 @@ __all__ = ["NOT_ALLOWED", "build_tools_node"]
 logger = logging.getLogger(__name__)
 
 NOT_ALLOWED = "현재 작업에서 사용할 수 없는 도구입니다."
+
+REJECTED_SHOWN = "승인하지 않아 실행하지 않았어요"
+"""사람이 거절한 쓰기의 화면 요약입니다. 모델에게 가는 안내(`providers/rejection`)와 칸을 나눕니다."""
+
+UNPREPARED = (
+    "바뀌기 전 값을 server 에서 읽지 못해 승인 카드를 내지 않았고 보내지 않았습니다. "
+    "대상 id 가 맞는지 읽기 도구로 확인하고, 맞으면 다시 부릅니다."
+)
 
 
 def build_tools_node(
@@ -71,8 +80,11 @@ def build_tools_node(
         )
         if call["name"] not in allowed:
             return refuse_call(call, NOT_ALLOWED, status="error")
+        if _unprepared(catalog, state, call):
+            return refuse_call(call, UNPREPARED, status="error")
         if catalog.is_write(call["name"]) and not _approved(state, call["id"]):
-            return refuse_call(call, await rejection())
+            context.metrics.record_write(str(call["name"]), "rejected")
+            return refuse_call(call, await rejection(), shown=REJECTED_SHOWN)
         blocked = guard(dict(call), state.get(PROVIDER_MESSAGES, []))
         if blocked is not None:
             return refuse_call(call, blocked, status="error")
@@ -117,6 +129,13 @@ async def _execute_protected(
                 tool,
             )
         raise
+
+
+def _unprepared(catalog: ToolCatalog, state: ProviderState, call: Mapping[str, Any]) -> bool:
+    """카드 전에 읽어야 하는 쓰기인데 못 읽었습니다. 승인 노드가 카드를 내지 않은 호출입니다."""
+    if catalog.prepare_of(str(call["name"])) is None:
+        return False
+    return (state.get(BEFORES) or {}).get(str(call["id"])) is None
 
 
 def _approved(state: ProviderState, call_id: object) -> bool:

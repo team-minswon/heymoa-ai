@@ -67,7 +67,7 @@ def test_안_쓰는_fallback이_없다() -> None:
     assert set(load_policies().prompt_fallbacks) - _used_prompts() == set()
 
 
-PROVIDER_PROMPTS = ("providers/linear", "providers/github")
+PROVIDER_PROMPTS = ("providers/linear", "providers/github", "providers/heymoa")
 """도구를 여러 번 도는 자리입니다. 여기 서술 규칙만 본문까지 못박습니다.
 
 호출마다 한 문장씩 알리게 하면 한 handoff에 최대 `max_steps`번 나갑니다. 그것을 첫 호출

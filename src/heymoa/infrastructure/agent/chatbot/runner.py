@@ -43,6 +43,7 @@ from heymoa.infrastructure.observability.project_knowledge import (
 )
 from heymoa.infrastructure.policies.loading import Policies
 from heymoa.infrastructure.runtime import AgentContext
+from heymoa.infrastructure.server.agent_api import AgentApi
 from heymoa.infrastructure.server.context_source import HttpContextSource
 from heymoa.infrastructure.server.knowledge_graph import HttpKnowledgeGraph
 from heymoa.infrastructure.server.project_knowledge import HttpProjectKnowledge
@@ -225,6 +226,7 @@ def build_chat_runner(
             external_writes=external_writes,
             proposals=proposals,
             knowledge_index=knowledge_index,
+            heymoa=AgentApi(server, token, policies.server_reads),
             web=web,
             web_policy=policies.chat.web_search,
         ),

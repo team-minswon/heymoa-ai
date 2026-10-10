@@ -36,7 +36,8 @@ _STRICT = ConfigDict(extra="forbid")
 class TodoArgs(BaseModel):
     """할 일 하나입니다. 탐색 하나가 이 할 일 하나를 맡습니다.
 
-    worker 는 맡을 탐색입니다. meetings 는 회의 분석·명제·전사 발언, knowledge 는 선택 프로젝트의 승인 지식입니다.
+    worker 는 맡을 탐색입니다. meetings 는 회의 분석·명제·전사 발언, knowledge 는 선택 프로젝트의 승인 지식,
+    workspace 는 할 일·멤버·검토본 같은 워크스페이스의 지금 상태입니다.
     status 는 새로 적는 할 일이면 pending 이고, 다시 계획할 때 이미 끝난 할 일은 계획 절에 적힌 상태(done·failed·blocked)를
     그대로 적습니다. done 으로 적은 할 일은 다시 돌지 않고 발견을 지킵니다.
     """
@@ -53,7 +54,7 @@ class TodoArgs(BaseModel):
             "예: 월요 기획 회의에서 건우 님이 맡은 일"
         )
     )
-    worker: Literal["meetings", "knowledge"]
+    worker: Literal["meetings", "knowledge", "workspace"]
     notes: list[str] = Field(
         description='좁힐 회의록 번호입니다. 예: ["N1"]. 좁히지 않으면 빈 목록입니다.'
     )

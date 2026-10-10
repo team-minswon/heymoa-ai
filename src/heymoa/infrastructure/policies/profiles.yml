@@ -60,6 +60,33 @@ providers:
       issues:
         tools: [github.issues]
 
+  # heymoa 안의 쓰기(노트·안건·참석자·검토 항목·할 일·화자·알림·회의 결과 메일)를 맡는 provider 입니다. 연동 키가
+  # 없는 내부 provider 라 늘 보입니다(internal). 쓰기마다 승인 카드가 서고, 수정 쓰기는 카드 전에 바뀌기 전 값을 읽습니다.
+  # gpt-6-luna/medium: linear·github 과 같은 이유다. 도구 인자를 정확히 채워야 하는 자리다.
+  # intent 하나에서 eval 의 도구 인자 검사가 떨어지면 그 intent 만 별도 provider 로 뗀다(APP-929 spec)
+  heymoa:
+    model: openai/gpt-6-luna
+    effort: medium
+    prompt: providers/heymoa
+    internal: true
+    max_steps: 12        # 안전장치. linear 와 같다
+    max_failures: 2
+    intents:
+      notes:
+        tools: [heymoa.notes, heymoa.reads]
+      participants:
+        tools: [heymoa.participants, heymoa.reads]
+      review:
+        tools: [heymoa.review, heymoa.reads]
+      tasks:
+        tools: [heymoa.tasks, heymoa.reads]
+      speakers:
+        tools: [heymoa.speakers, heymoa.reads]
+      mail:
+        tools: [heymoa.mail, heymoa.reads]
+      notifications:
+        tools: [heymoa.notifications, heymoa.reads]
+
 # 탐색 agent 는 회의나 승인 지식에서 답을 찾는 하위 agent 입니다. 오케스트레이터가 질문과 찾을 것을 맡기면
 # 하위 질문마다 도구를 고르고, 결과를 읽고, 모자라면 다시 찾다가 근거 번호가 붙은 발견을 보고합니다.
 # 원 도구 결과는 탐색 agent 안에서만 살고 오케스트레이터에는 발견만 돌아갑니다. 읽기 전용이라 승인이 없습니다.
@@ -86,6 +113,16 @@ explorers:
     max_reports: 3
     max_hop_depth: 6    # 안전장치
     requires_projects: true
+  # 할 일·멤버·회의 정리 현황 같은 heymoa 안의 지금 상태를 읽습니다(APP-929). 회의 내용은 meetings 가 찾습니다.
+  # gpt-6-luna/medium: 다른 탐색 agent 와 같은 이유다. 한 걸음 도구가 없어 걸음 깊이는 쓰지 않는다
+  workspace:
+    model: openai/gpt-6-luna
+    effort: medium
+    prompt: explorers/workspace
+    tools: [heymoa.reads]
+    max_steps: 10       # 안전장치
+    max_failures: 4
+    max_reports: 2
 
 # 오케스트레이터가 탐색 agent 에 맡기는 구조를 쓰나입니다. 끄면(`chat.delegation.enabled: false`) 탐색 agent 의
 # 도구를 오케스트레이터에 직결하고 지시문은 direct_prompt 를 씁니다. 켜는 값은 오케스트레이터 맥락이 지도와

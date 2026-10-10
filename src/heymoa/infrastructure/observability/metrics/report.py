@@ -47,7 +47,7 @@ def _emit(metrics: TurnMetrics) -> None:
         " narration_leaked=%d reference_numbers_shown=%d internal_terms_shown=%d"
         " repairs=%d repairs_passed=%d repair_prefill_tokens=%d repair_output_tokens=%d"
         " delegations=%d explorer_calls=%d explorer_prefill_tokens=%d explorer_output_tokens=%d"
-        " dropped_findings=%d web_searches=%d web_blocked=%d web_cost=%.6f outcome=%s",
+        " dropped_findings=%d writes=%s web_searches=%d web_blocked=%d web_cost=%.6f outcome=%s",
         metrics.feature,
         metrics.run_key,
         NONE if metrics.first_output is None else ms(metrics.first_output - metrics.started),
@@ -92,6 +92,7 @@ def _emit(metrics: TurnMetrics) -> None:
         metrics.explorer_prefill_tokens,
         metrics.explorer_output_tokens,
         metrics.dropped_findings,
+        ",".join(metrics.writes) or NONE,
         metrics.web_searches,
         metrics.web_blocked,
         metrics.web_cost,

@@ -16,6 +16,7 @@ import json
 import os
 import re
 import time
+from collections import Counter
 from typing import Any
 
 from fastapi import FastAPI, Request
@@ -80,7 +81,14 @@ async def embeddings(request: Request) -> dict[str, Any]:
 async def recorded(since: int = 0) -> dict[str, Any]:
     """`since` 뒤로 받은 요청의 입력도 돌려줍니다. 탐색 agent 가 본 도구 결과는 마지막 요청에 없습니다."""
     inputs = [each.get("input") for each in seen[since:]]
-    return {"count": len(seen), "last": seen[-1] if seen else None, "inputs": inputs}
+    return {
+        "count": len(seen),
+        "last": seen[-1] if seen else None,
+        "inputs": inputs,
+        # 실시간 lane 이 같은 가짜를 늘 부르므로, 도구가 실린 첫 요청(채팅 오케스트레이터)을 따로 짚어 줍니다.
+        "first_tool_request": next((each for each in seen[since:] if each.get("tools")), None),
+        "web_calls": sum(1 for each in seen if each.get("web")),
+    }
 
 
 @app.post("/configure")
@@ -109,12 +117,14 @@ async def responses(request: Request) -> Any:
             "input": payload.get("input"),
             "schema": _declared_schema(payload).get("name"),
             "tools": [tool.get("name") for tool in (payload.get("tools") or [])],
+            "web": _asks_web_search(payload),
         }
     )
     if _asks_web_search(payload):
         return _web_search_response(payload)
     call = _tool_call(payload)
-    body = "" if call else json.dumps(_output(payload), ensure_ascii=False)
+    body = "" if call else _answer_text(payload)
+    say = call.pop("say", None) if call else None
     response = {
         "id": f"resp_pair_{len(seen)}",
         "created_at": int(time.time()),
@@ -124,21 +134,30 @@ async def responses(request: Request) -> Any:
         # **되돌려줘야 파서가 붙습니다.** 이것이 없으면 부르는 쪽이 본문을 스키마로 안 읽고
         # `parsed` 가 없다며 죽습니다 — 분석 lane 이 실제로 그 상태였습니다.
         "text": payload.get("text"),
-        "output": [
-            call
-            or {
-                "id": f"msg_pair_{len(seen)}",
-                "type": "message",
-                "role": "assistant",
-                "status": "completed",
-                "content": [{"type": "output_text", "text": body, "annotations": []}],
-            }
-        ],
+        "output": [_message(say), call] if call and say else [call or _message(body)],
         "usage": {"input_tokens": 0, "output_tokens": 0, "total_tokens": 0},
     }
     if not payload.get("stream"):
         return response
     return StreamingResponse(_stream(response), media_type="text/event-stream")
+
+
+def _message(text: str) -> dict[str, Any]:
+    return {
+        "id": f"msg_pair_{len(seen)}",
+        "type": "message",
+        "role": "assistant",
+        "status": "completed",
+        "content": [{"type": "output_text", "text": text, "annotations": []}],
+    }
+
+
+def _answer_text(payload: dict[str, Any]) -> str:
+    """스키마가 없는 답(채팅 답)은 `ANSWER_TEXT` 가 있으면 그 글을 그대로 냅니다."""
+    given = _knob("ANSWER_TEXT")
+    if given and not _declared_schema(payload):
+        return given
+    return json.dumps(_output(payload), ensure_ascii=False)
 
 
 WEB_SOURCE = {
@@ -215,18 +234,22 @@ def _planned_call(payload: dict[str, Any], tools: list[dict[str, Any]]) -> dict[
     그 안의 조회를 둘 다 지나가게 못 합니다. 항목은 `{"name": ..., "args": ...}` 이고 args 가 없으면
     스키마로 채웁니다.
     """
-    called = {
+    called = Counter(
         item.get("name")
         for item in payload.get("input") or []
         if isinstance(item, dict) and item.get("type") == "function_call"
-    }
+    )
     by_name = {tool.get("name"): tool for tool in tools}
+    # 같은 이름이 계획에 두 번 있으면 두 번 부릅니다. 앞에서 부른 횟수만큼 건너뜁니다.
     for step in json.loads(_knob("TOOLCALL_PLAN") or "[]"):
         tool = by_name.get(step["name"])
-        if tool is None or step["name"] in called:
+        if tool is None:
+            continue
+        if called[step["name"]] > 0:
+            called[step["name"]] -= 1
             continue
         args = step.get("args")
-        return {
+        call = {
             "id": f"fc_pair_{len(seen)}",
             "call_id": f"call_pair_{len(seen)}",
             "type": "function_call",
@@ -234,6 +257,8 @@ def _planned_call(payload: dict[str, Any], tools: list[dict[str, Any]]) -> dict[
             "arguments": json.dumps(_arguments(tool) if args is None else args, ensure_ascii=False),
             "status": "completed",
         }
+        # `say` 가 있으면 진짜 모델처럼 도구 앞에 한 문장을 같은 응답에 싣습니다(진행 줄).
+        return {**call, "say": step["say"]} if step.get("say") else call
     return None
 
 
@@ -646,87 +671,74 @@ AGENDA_OUTPUTS = {"ReadingOutput": _reading, "SynthesisOutput": _synthesis}
 def _stream(response: dict[str, Any]) -> Any:
     """**본문은 델타로 흘려야 잡힙니다.** 완료 사건에만 넣으면 파서가 빈 문자열을 봅니다.
 
-    실제 Responses API 가 내는 순서 그대로 냅니다 — 항목이 열리고, 텍스트가 흐르고,
-    항목이 닫히고, 응답이 끝납니다.
+    실제 Responses API 가 내는 순서 그대로 냅니다 — 항목마다 열리고, 텍스트나 인자가 흐르고,
+    닫히고, 마지막에 응답이 끝납니다. 도구 앞 한 문장(`say`)은 도구 호출 앞의 메시지 항목입니다.
     """
-    item = response["output"][0]
     opening = {**response, "status": "in_progress", "output": []}
-    if item["type"] == "function_call":
-        yield _event("response.created", {"response": opening})
-        yield _event(
-            "response.output_item.added",
-            {"output_index": 0, "item": {**item, "arguments": "", "status": "in_progress"}},
-        )
-        yield _event(
-            "response.function_call_arguments.delta",
-            {"item_id": item["id"], "output_index": 0, "delta": item["arguments"]},
-        )
-        yield _event(
-            "response.function_call_arguments.done",
-            {"item_id": item["id"], "output_index": 0, "arguments": item["arguments"]},
-        )
-        yield _event("response.output_item.done", {"output_index": 0, "item": item})
-        yield _event("response.completed", {"response": response})
-        yield "data: [DONE]\n\n"
-        return
-    text = item["content"][0]["text"]
     yield _event("response.created", {"response": opening})
     yield _event("response.in_progress", {"response": opening})
+    for index, item in enumerate(response["output"]):
+        if item["type"] == "function_call":
+            yield from _call_events(item, index)
+        else:
+            yield from _text_events(item, index)
+    yield _event("response.completed", {"response": response})
+    yield "data: [DONE]\n\n"
+
+
+def _call_events(item: dict[str, Any], index: int) -> Any:
     yield _event(
         "response.output_item.added",
-        {
-            "output_index": 0,
-            "item": {
-                "id": response["output"][0]["id"],
-                "type": "message",
-                "role": "assistant",
-                "status": "in_progress",
-                "content": [],
-            },
-        },
+        {"output_index": index, "item": {**item, "arguments": "", "status": "in_progress"}},
+    )
+    yield _event(
+        "response.function_call_arguments.delta",
+        {"item_id": item["id"], "output_index": index, "delta": item["arguments"]},
+    )
+    yield _event(
+        "response.function_call_arguments.done",
+        {"item_id": item["id"], "output_index": index, "arguments": item["arguments"]},
+    )
+    yield _event("response.output_item.done", {"output_index": index, "item": item})
+
+
+def _text_events(item: dict[str, Any], index: int) -> Any:
+    text = item["content"][0]["text"]
+    where = {"item_id": item["id"], "output_index": index, "content_index": 0}
+    yield _event(
+        "response.output_item.added",
+        {"output_index": index, "item": {**item, "status": "in_progress", "content": []}},
     )
     yield _event(
         "response.content_part.added",
-        {
-            "item_id": response["output"][0]["id"],
-            "output_index": 0,
-            "content_index": 0,
-            "part": {"type": "output_text", "text": "", "annotations": []},
-        },
+        {**where, "part": {"type": "output_text", "text": "", "annotations": []}},
     )
-    yield _event(
-        "response.output_text.delta",
-        {
-            "item_id": response["output"][0]["id"],
-            "output_index": 0,
-            "content_index": 0,
-            "delta": text,
-        },
-    )
-    yield _event(
-        "response.output_text.done",
-        {
-            "item_id": response["output"][0]["id"],
-            "output_index": 0,
-            "content_index": 0,
-            "text": text,
-        },
-    )
+    for number, piece in enumerate(_pieces(text)):
+        if number:
+            time.sleep(PIECE_PAUSE_SECONDS)
+        yield _event("response.output_text.delta", {**where, "delta": piece})
+    yield _event("response.output_text.done", {**where, "text": text})
     yield _event(
         "response.content_part.done",
-        {
-            "item_id": response["output"][0]["id"],
-            "output_index": 0,
-            "content_index": 0,
-            "part": {"type": "output_text", "text": text, "annotations": []},
-        },
+        {**where, "part": {"type": "output_text", "text": text, "annotations": []}},
     )
-    yield _event(
-        "response.output_item.done",
-        {"output_index": 0, "item": response["output"][0]},
-    )
-    yield _event("response.completed", {"response": response})
-    yield "data: [DONE]\n\n"
+    yield _event("response.output_item.done", {"output_index": index, "item": item})
+
+
+def _pieces(text: str) -> list[str]:
+    """`ANSWER_CHUNKS` 조각으로 나눠 흘립니다. 조각 사이를 ai 의 델타 묶음 주기보다 길게 띄웁니다.
+
+    한 조각으로만 흘리면 답이 여러 `token` 프레임으로 이어지는지를 짝에서 못 봅니다.
+    """
+    count = int(_knob("ANSWER_CHUNKS") or "1")
+    if count <= 1 or len(text) < count:
+        return [text]
+    size = -(-len(text) // count)
+    return [text[start : start + size] for start in range(0, len(text), size)]
+
+
+PIECE_PAUSE_SECONDS = 0.3
+"""ai 가 델타를 묶는 주기(`turn_run_service.DELTA_INTERVAL_SECONDS`)보다 길어야 조각이 따로 나갑니다."""
 
 
 def _event(name: str, data: dict[str, Any]) -> str:

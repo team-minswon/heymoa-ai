@@ -8,6 +8,7 @@
 규칙 층(`benchmarks/chat/checks.py`)입니다.
 """
 
+import re
 from collections import Counter
 from collections.abc import Callable
 from dataclasses import dataclass, replace
@@ -88,6 +89,11 @@ def context_transport(
 
     def handler(request: httpx.Request) -> httpx.Response:
         path = request.url.path.rstrip("/")
+        if "approvalId" in request.url.params:
+            return _write_refused()
+        agent = _agent_read(case, path)
+        if agent is not None:
+            return _success_response(agent)
         if "/workspaces/" in path:
             return _success_response({"notes": _workspace_notes(case)})
         if "/knowledge/" in path:
@@ -110,6 +116,111 @@ def context_transport(
         return _note_context_response(case, note_id, line_interval_ms)
 
     return httpx.MockTransport(_record_requests(handler, requests))
+
+
+def _write_refused() -> httpx.Response:
+    """에이전트 쓰기(쿼리 `approvalId`)에 늘 주는 거절입니다. 벤치마크에는 승인 행이 없어 server 도 같은 코드로 거절합니다."""
+    return httpx.Response(
+        403,
+        json={
+            "success": False,
+            "data": None,
+            "error": {
+                "code": "AGENT_APPROVAL_INVALID",
+                "message": "벤치마크는 heymoa 쓰기를 실행하지 않습니다",
+            },
+        },
+    )
+
+
+AGENT_READ_ROUTES = (
+    "/internal/v1/workspaces/{workspaceId}/tasks/search",
+    "/internal/v1/workspaces/{workspaceId}/members",
+    "/internal/v1/workspaces/{workspaceId}/guests",
+    "/internal/v1/workspaces/{workspaceId}/projects",
+    "/internal/v1/workspaces/{workspaceId}/projects/{projectId}/tasks",
+    "/internal/v1/notes/{noteId}",
+    "/internal/v1/notes/{noteId}/agendas",
+    "/internal/v1/notes/{noteId}/meeting-review",
+    "/internal/v1/notes/{noteId}/meeting-review/summary",
+    "/internal/v1/notes/{noteId}/tidy-status",
+)
+"""대역이 답하는 에이전트 읽기 경로(계약의 꼴)입니다. 계약과 대역 둘 다와 맞는지 시험이 봅니다."""
+
+_WORKSPACE_READ = re.compile(
+    r"^/internal/v1/workspaces/[^/]+/(tasks/search|members|guests|projects(?:/([^/]+)/tasks)?)$"
+)
+_NOTE_READ = re.compile(
+    r"^/internal/v1/notes/([^/]+)(?:/(agendas|meeting-review|meeting-review/summary|tidy-status))?$"
+)
+
+
+def _agent_read(case: ChatCase, path: str) -> Any:
+    """에이전트 읽기 경로(APP-929)의 `data` 입니다. 케이스에 없는 것은 계약 모양의 빈 값입니다. 다른 경로면 `None`."""
+    if found := _WORKSPACE_READ.match(path):
+        route, project = found.groups()
+        if route == "tasks/search" or project is not None:
+            return {"tasks": []}
+        if route == "members":
+            return {"members": []}
+        if route == "guests":
+            return {
+                "guests": [],
+                "hasMore": False,
+                "totalCount": 0,
+                "nextGuestId": None,
+                "nextDisplayName": None,
+            }
+        return {"projects": [_project(each) for each in case.project_ids]}
+    found = _NOTE_READ.match(path)
+    if found is None or found.group(1) == "transcript-cursors":
+        return None
+    note_id, route = found.groups()
+    if route is None:
+        return _agent_note(case, note_id)
+    return {
+        "agendas": {"agendas": []},
+        "meeting-review": {"reviewId": "", "noteId": note_id, "reviewVersion": 0, "items": []},
+        "meeting-review/summary": {
+            "noteId": note_id,
+            "status": "NONE",
+            "resultVersion": None,
+            "headline": {"text": "", "topics": []},
+            "lead": [],
+            "topics": [],
+        },
+        "tidy-status": {
+            "noteId": note_id,
+            "hasReview": False,
+            "confirmed": False,
+            "unnamedSpeakerCount": 0,
+            "remainingItemCount": 0,
+            "incompleteItems": [],
+        },
+    }[route]
+
+
+def _project(project_id: str) -> dict[str, Any]:
+    return {"projectId": project_id, "name": project_id, "description": "", "workspaceId": ""}
+
+
+def _agent_note(case: ChatCase, note_id: str) -> dict[str, Any]:
+    """회의록 하나입니다. 제목·상태는 케이스 본문에서, 참석자는 케이스에 없어 비웁니다."""
+    note = case.note_bodies.get(note_id, case.note or {})
+    return {
+        "noteId": note_id,
+        "title": note.get("title", ""),
+        "meetingStatus": "IN_PROGRESS"
+        if case.is_meeting_in_progress(note_id)
+        else note.get("meetingStatus", "ENDED"),
+        "workspaceId": "",
+        "projectId": "",
+        "projectName": "",
+        "participants": [],
+        "createdAt": "2026-08-01T00:00:00Z",
+        "updatedAt": "2026-08-01T00:00:00Z",
+        "recordedDurationMs": 0,
+    }
 
 
 def _note_context_response(case: ChatCase, note_id: str, line_interval_ms: int) -> httpx.Response:

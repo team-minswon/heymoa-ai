@@ -56,6 +56,11 @@ class ToolCards:
         """
         self._started.add(tool_call_id)
 
+    def shows_outcome(self, tool_name: str) -> bool:
+        """결론 한 줄(`ToolResult.outcome`)을 카드가 직접 보이는 도구인가. 쓰기 도구는 카드 결과가 그 한 줄이라,
+        진행 줄로 한 번 더 세우지 않습니다."""
+        return self._catalog.is_write(tool_name)
+
     def started_events(self, message: AIMessage) -> Iterator[ToolStarted]:
         for call in message.tool_calls:
             call_id = str(call["id"])
@@ -106,6 +111,8 @@ class ToolCards:
         """
         if result is None and message.status == "error":
             return TOOL_FAILED
+        if result is not None and result.outcome and self._catalog.is_write(str(message.name)):
+            return result.outcome
         if not self._catalog.is_write(str(message.name)):
             return self._counted_label(str(message.tool_call_id), result)
         return _UUID.sub("", strip_tags(str(message.content)))[:SUMMARY_CHARS]

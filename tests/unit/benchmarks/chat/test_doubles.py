@@ -1,5 +1,6 @@
 """채팅 대역이 서버 조회를 케이스대로 답하고, 모르는 조회를 조용히 넘기지 않는지입니다."""
 
+import re
 from dataclasses import replace
 from typing import Any
 
@@ -8,11 +9,15 @@ import pytest
 
 from benchmarks.chat.cases import EVAL_NOTE_ID, ChatCase, build_case
 from benchmarks.chat.runtime.doubles import (
+    AGENT_READ_ROUTES,
     ServedRequest,
     UnexpectedRequestError,
     context_transport,
     provider_transport,
 )
+from heymoa.infrastructure.tools.heymoa.reads import READS
+from tests.contracts import read_contract
+from tests.unit.infrastructure.server.test_server_contract import contract_path
 
 _KNOWLEDGE = "/internal/v1/projects/0PR0JECT00001/knowledge"
 
@@ -444,3 +449,86 @@ def test_검토_조건은_노트를_그대로_준다() -> None:
         True,
         4,
     )
+
+
+@pytest.mark.parametrize(
+    ("path", "field"),
+    [
+        ("/internal/v1/workspaces/0WS/tasks/search", "tasks"),
+        ("/internal/v1/workspaces/0WS/members", "members"),
+        ("/internal/v1/workspaces/0WS/guests", "guests"),
+        ("/internal/v1/workspaces/0WS/projects", "projects"),
+        ("/internal/v1/workspaces/0WS/projects/0PR0JECT00001/tasks", "tasks"),
+        ("/internal/v1/notes/0NOTE/agendas", "agendas"),
+        ("/internal/v1/notes/0NOTE/meeting-review", "items"),
+        ("/internal/v1/notes/0NOTE/meeting-review/summary", "topics"),
+        ("/internal/v1/notes/0NOTE/tidy-status", "incompleteItems"),
+    ],
+)
+def test_에이전트_읽기는_계약_모양의_빈_목록으로_답한다(path: str, field: str) -> None:
+    response = _send_get(_case(), path, {"requestedBy": "0USER", "turnId": "t"})
+
+    assert response.json()["data"][field] == []
+
+
+def test_에이전트_회의록_읽기는_케이스_제목을_준다() -> None:
+    case = _case(profile="note", note={"title": "주간 회의", "transcript": []})
+
+    response = _send_get(case, f"/internal/v1/notes/{EVAL_NOTE_ID}", {"requestedBy": "0USER"})
+
+    assert response.json()["data"]["title"] == "주간 회의"
+
+
+def test_프로젝트_목록은_케이스의_프로젝트를_싣는다() -> None:
+    case = _case(projectIds=["0PR0JECT00001"])
+
+    response = _send_get(case, "/internal/v1/workspaces/0WS/projects")
+
+    assert [each["projectId"] for each in response.json()["data"]["projects"]] == ["0PR0JECT00001"]
+
+
+def test_에이전트_쓰기는_실행하지_않고_거절한다() -> None:
+    transport = context_transport(_case(), [], line_interval_ms=30000)
+    with httpx.Client(transport=transport, base_url="http://server") as client:
+        response = client.patch(
+            "/internal/v1/workspaces/0WS/tasks/batch",
+            params={"approvalId": "A", "requestedBy": "U"},
+            json={},
+        )
+
+    assert (response.status_code, response.json()["error"]["code"]) == (
+        403,
+        "AGENT_APPROVAL_INVALID",
+    )
+
+
+def test_기존_워크스페이스_회의록_목록은_그대로다() -> None:
+    response = _send_get(_case(), "/internal/v1/workspaces/0WS/notes")
+
+    assert "notes" in response.json()["data"]
+
+
+_IDS = {"workspaceId": "0WS0000000001", "noteId": EVAL_NOTE_ID, "projectId": "0PR0JECT00001"}
+
+
+def _filled(route: str) -> str:
+    return re.sub(r"\{(\w+)\}", lambda found: _IDS[found.group(1)], route)
+
+
+def test_대역이_답하는_에이전트_읽기_경로는_계약의_GET_이다() -> None:
+    paths = read_contract("contracts/specs/openapi3-server.yml")["paths"]
+
+    assert [each for each in AGENT_READ_ROUTES if "get" not in paths.get(each, {})] == []
+
+
+@pytest.mark.parametrize("route", AGENT_READ_ROUTES)
+def test_대역은_에이전트_읽기_경로마다_답한다(route: str) -> None:
+    response = _send_get(_case(), _filled(route))
+
+    assert response.status_code == 200
+
+
+def test_ai_가_부르는_에이전트_읽기는_대역이_전부_답한다() -> None:
+    called = {contract_path(each.path) for each in READS}
+
+    assert called - set(AGENT_READ_ROUTES) == set()

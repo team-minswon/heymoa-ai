@@ -735,6 +735,19 @@ def test_체크포인트에서_dict_로_돌아온_위임_결과도_결론_줄을
     assert ThinkingDelta("제출일은 11월 17일이에요" + "\n") in found
 
 
+def test_쓰기_결과의_결론_한_줄은_카드에만_서고_진행_줄로_다시_서지_않는다() -> None:
+    written = ToolMessage(
+        content="할 일을 바꿨습니다.",
+        tool_call_id="w1",
+        name="heymoa_update_task",
+        artifact={"text": "할 일을 바꿨습니다.", "outcome": "‘보고서 초안’ 할 일을 바꿨어요."},
+    )
+
+    found = list(_events().from_updates(ROOT, {ANSWERS: {MESSAGES: [written]}}))
+
+    assert not any(isinstance(event, ThinkingDelta) for event in found)
+
+
 def test_생각_줄은_개행으로_끝나_이어_붙어도_경계가_남는다() -> None:
     first, second = [*_thinking("찾은 내용을 정리하고 있어요"), *_thinking("MCP는 연결해요")]
 

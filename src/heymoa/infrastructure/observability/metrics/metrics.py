@@ -140,6 +140,10 @@ class TurnMetrics:
     tool_failures: int = 0
     """실행했지만 실패해 `UNAVAILABLE` 로 답한 도구 호출 수입니다."""
 
+    writes: list[str] = field(default_factory=list)
+    """heymoa 쓰기의 `도구:결과` 입니다(결과는 `ok`, 사람의 `rejected`, server 거절 코드 같은 것). 쓰기가 어디서
+    막히는지(권한·상태 규칙·한도·승인 불일치)가 도구별로 보이게 순서대로 남깁니다."""
+
     claims: int = 0
     uncited_claims: int = 0
     unknown_marks: int = 0
@@ -314,6 +318,9 @@ class TurnMetrics:
 
     def count_tool_failure(self) -> None:
         self.tool_failures += 1
+
+    def record_write(self, tool: str, outcome: str) -> None:
+        self.writes.append(f"{tool}:{outcome}")
 
     def count_delegation(self) -> None:
         """탐색 agent 에 하나를 맡겼습니다."""
