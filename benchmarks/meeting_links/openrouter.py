@@ -5,7 +5,7 @@
 """
 
 import os
-from typing import Any
+from typing import Any, Literal
 
 from langchain_openai import ChatOpenAI
 
@@ -41,7 +41,9 @@ class _Model:
             extra_body={"provider": provider_routing(_PROVIDERS, frozenset())},
         )
 
-    def with_structured_output(self, schema: dict[str, Any], method: str) -> "_Structured":
+    def with_structured_output(
+        self, schema: dict[str, Any], method: Literal["json_schema"]
+    ) -> "_Structured":
         return _Structured(
             self._client.with_structured_output(schema, method=method, include_raw=True)
         )

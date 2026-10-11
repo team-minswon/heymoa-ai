@@ -12,6 +12,7 @@ import hashlib
 import re
 from collections.abc import Sequence
 from functools import lru_cache
+from typing import Any
 
 import numpy as np
 
@@ -94,7 +95,7 @@ def _cache() -> JsonCache:
 
 
 @lru_cache(maxsize=1)
-def _model() -> object:
+def _model() -> Any:
     import torch
     from sentence_transformers import SentenceTransformer
 

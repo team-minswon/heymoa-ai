@@ -11,6 +11,7 @@ import argparse
 import json
 import statistics
 from collections import Counter
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -66,10 +67,12 @@ def _meetings(tag: str) -> set[str]:
 
 def _family(tag: str, holdout_only: bool, only: set[str], role: str = "student") -> dict[str, Any]:
     holdout, negative, dup = _excluded()
-    keep = (lambda m: m in holdout) if holdout_only else (lambda m: m not in holdout)
+    keep: Callable[[str], bool] = (
+        (lambda m: m in holdout) if holdout_only else (lambda m: m not in holdout)
+    )
     strong: dict[tuple[str, str], dict[str, Any]] = {}
     weak: dict[tuple[str, str], dict[str, Any]] = {}
-    inj = Counter()
+    inj: Counter[tuple[str, str, str]] = Counter()
     traces: list[dict[str, Any]] = []
     for run in _runs(tag):
         cases = (

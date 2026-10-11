@@ -295,4 +295,6 @@ def wrong3(row: Mapping[str, Any]) -> bool:
     if row.get("same_work") == "아니오" or row.get("correct") == "연결 없음":
         return True
     correct = row.get("correct")
-    return bool(correct) and _CLASS3.get(correct) != _CLASS3.get(row["fate"])
+    if not correct:
+        return False
+    return _CLASS3.get(correct) != _CLASS3.get(row["fate"])

@@ -101,7 +101,7 @@ def push_run_quietly(folder: Path) -> None:
 
 
 def _client() -> tuple[Any, str]:
-    env = BenchmarkEnv(_env_file=str(_REPO / ".env"))  # type: ignore[call-arg]
+    env = BenchmarkEnv(_env_file=str(_REPO / ".env"))
     if not env.results_bucket:
         raise RuntimeError("BENCHMARK_RESULTS_BUCKET 이 없습니다")
     return open_clients(env).s3, env.results_bucket
@@ -309,7 +309,7 @@ def _build_translated_datasets() -> dict[str, dict[str, Any]]:
     `<출처>-ko-meetings-<회의 수>/` 에 sessions·utterances parquet(원문과 같은 열)과, 분류가 끝난 회의의
     명제(`proposals.parquet`: session_id·id·kind·content·sequences)를 둡니다.
     """
-    import pandas as pd
+    import pandas as pd  # type: ignore[import-untyped]
 
     groups: dict[str, list[dict[str, Any]]] = {}
     for path in sorted((EXPERIMENT_HOME / "translated").glob("*.json")):

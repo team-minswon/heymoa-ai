@@ -128,9 +128,9 @@ def _series(
         # 다른 작업이 만드는 파일이라 이 자리에서만 가져옵니다.
         from benchmarks.meeting_links.series_catalog import series_of
 
-        window = None if source in _PRETRANSLATED else 6
-        for series_id, members in series_of(_DATASETS[source], window=window):
-            yield series_id, list(members)
+        size = None if source in _PRETRANSLATED else 6
+        for series_id, pairs in series_of(_DATASETS[source], window=size):
+            yield series_id, list(pairs)
         return
     by_team: dict[str, list[str]] = {}
     for sid in sorted(sessions):

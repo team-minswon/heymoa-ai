@@ -14,7 +14,9 @@ import subprocess
 import time
 from dataclasses import replace
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
+
+from langchain_core.language_models import BaseChatModel
 
 from benchmarks.meeting_links.agenda import aggregate_agenda_links, judge_agenda_links
 from benchmarks.meeting_links.archive import push_run_quietly
@@ -83,7 +85,8 @@ async def main() -> None:
             calls["teacher"] = cached["calls"]
             continue
         registry = OpenRouterRegistry if args.provider == "openrouter" else CodexRegistry
-        model = registry(model_name, effort).chat_model(None)
+        # OpenRouter 계측 모델도 구조화 출력 호출만 쓰므로 같은 자리에 넣습니다
+        model = cast("BaseChatModel", registry(model_name, effort).chat_model(None))
         gate = asyncio.Semaphore(args.concurrency)
         print(f"{time.strftime('%H:%M:%S')} {role} 시작 · 묶음 {len(series)}", flush=True)
         results = await asyncio.gather(*(link_series(model, s, prompts, gate) for s in series))

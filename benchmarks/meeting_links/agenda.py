@@ -39,14 +39,14 @@ def aggregate_agenda_links(
         if link["kept"] and here and there:
             grouped[(link["role"], here[0], there[0])].append(link)
     out = []
-    for (role, here, there), members in grouped.items():
+    for (role, here_id, there_id), members in grouped.items():
         fate = min((m["fate"] for m in members), key=_STRENGTH.index)
         out.append(
             {
                 "role": role,
-                "key": f"{here}>{there}",
-                "here": here,
-                "there": there,
+                "key": f"{here_id}>{there_id}",
+                "here": here_id,
+                "there": there_id,
                 "here_title": section_of[members[0]["proposal"]][1],
                 "there_title": section_of[members[0]["past"]][1],
                 "fate": fate,
