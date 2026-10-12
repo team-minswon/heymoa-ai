@@ -150,7 +150,7 @@ async def test_위임에서_답까지_이어지고_표식이_걷힌다(seeded: s
     async with app.router.lifespan_context(app):
         events = await _send(app, "결제 얘기 있었나요?")
 
-    assert events[-1]["content"] == "결제 모듈 리팩터링은 다음 스프린트에 들어갑니다."
+    assert events[-1]["content"].endswith("\n\n결제 모듈 리팩터링은 다음 스프린트에 들어갑니다.")
 
 
 async def test_탐색_agent_가_운영_색인에서_찾는다(seeded: str, valkey_url: str) -> None:

@@ -9,11 +9,12 @@ from collections.abc import Callable, Sequence
 from typing import Any
 
 from langchain_core.language_models import BaseChatModel
-from langchain_core.messages import AnyMessage
+from langchain_core.messages import AIMessage, AnyMessage, ToolMessage
 from langchain_core.runnables import Runnable, RunnableConfig
 from langgraph.runtime import Runtime
 
 from heymoa.application.policies.chat import HistoryLimits, ResolvedProfile
+from heymoa.application.services.chat.chat_references import ChatReferences
 from heymoa.domain.entities.chat import ChatTurn
 from heymoa.infrastructure.agent.chatbot.citation_marks import strip_marks
 from heymoa.infrastructure.agent.chatbot.context.history import fold_history
@@ -30,7 +31,11 @@ from heymoa.infrastructure.agent.chatbot.state import (
     TURN_CONTENT,
     AgentState,
 )
-from heymoa.infrastructure.agent.chatbot.stream.wording import rename_reference_numbers
+from heymoa.infrastructure.agent.chatbot.stream.wording import (
+    NARRATION,
+    narration_paragraph,
+    rename_reference_numbers,
+)
 from heymoa.infrastructure.agent.chatbot.visible_text import (
     holds_as_plan,
     round_break,
@@ -108,7 +113,10 @@ def build_model_node(
         # 이 응답이 도구를 부르면 왕복이 하나 더 붙습니다. 호출이 몇 개든 하나입니다.
         if response.tool_calls:
             metrics.count_tool_batch()
-        before = state.get(TURN_CONTENT, "")
+        references = runtime.context.references
+        before = _with_explorer_narration(
+            state.get(TURN_CONTENT, ""), state.get(MESSAGES, []), references
+        )
         # 도구를 같이 부른 응답의 글은 계획 문장이라 답에 들지 않습니다. 앞머리 한도를 넘겨 스트림이
         # 이미 답으로 흘린 글은 남깁니다 — 승인으로 턴이 끊기면 재개 조각이 이 값을 이어 받습니다.
         visible = to_visible_text(response.content)
@@ -117,12 +125,16 @@ def build_model_node(
             or holds_as_plan(visible, profile.limits.rendering.plan_hold_chars)
         )
         # 저장되는 답은 흘린 답과 같아야 해서 스트림과 같은 순서로 표식을 걷고 번호를 바꿉니다.
-        references = runtime.context.references
-        answer = "" if planned else rename_reference_numbers(strip_marks(visible), references)
+        # 도구를 같이 부른 계획 문장은 답에 한 문단으로 섭니다(`stream/events.py` 와 같은 함수).
+        if planned:
+            content = before + narration_paragraph(before, response.content, references)
+        else:
+            answer = rename_reference_numbers(strip_marks(visible), references)
+            content = before + round_break(before, answer) + answer
         return {
             MESSAGES: [response],
             # 스트림과 같이 표식을 걷은 본문입니다. 표식 있는 전문은 `MESSAGES` 에 남습니다.
-            TURN_CONTENT: before + round_break(before, answer) + answer,
+            TURN_CONTENT: content,
             # 갈래는 전부 여기로 돌아오므로 이 노드가 마지막입니다. 승인으로 조각나도
             # 앞 조각의 근거는 state 에, 이번 조각의 근거는 context 에 있습니다.
             READ_NOTES: {**state.get(READ_NOTES, {}), **runtime.context.read_notes},
@@ -177,3 +189,23 @@ async def _turn_sections(retriever: Retriever, binding: Binding, context: AgentC
         context.sections.update(await retriever.build_sections(context))
         context.sections[INTEGRATIONS] = binding.integrations(context)
     return context.sections
+
+
+def _with_explorer_narration(
+    before: str, messages: Sequence[AnyMessage], references: ChatReferences
+) -> str:
+    """지난 응답 뒤에 돌아온 탐색 agent 답의 계획 문장을 저장되는 답에 붙입니다. 스트림도 그 답이 올 때 같은 순서로 흘립니다."""
+    # ponytail: 함께 돈 탐색 둘이 모두 계획 문장을 남기고 같은 턴에 승인까지 가면, 스트림 순서(끝난 순)와
+    # 이력 순서가 갈릴 수 있습니다. 갈리면 탐색 답을 이력 순서로 흘리게 바꿉니다.
+    tail: list[AnyMessage] = []
+    for message in reversed(messages):
+        if isinstance(message, AIMessage):
+            break
+        tail.append(message)
+    for message in reversed(tail):
+        said = (
+            message.additional_kwargs.get(NARRATION) if isinstance(message, ToolMessage) else None
+        )
+        for text in said if isinstance(said, list) else ():
+            before += narration_paragraph(before, text, references)
+    return before

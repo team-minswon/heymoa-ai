@@ -130,6 +130,23 @@ class ToolCatalog:
             )
             return None
 
+    def card_call(self, model_name: str, args: Any) -> dict[str, Any] | None:
+        """승인 카드의 구조입니다. [summarize_call]과 같은 이유로 예외를 통째로 잡습니다 — 없으면 한 줄로 묻습니다."""
+        spec = self._by_model_name.get(model_name)
+        if spec is None or spec.card is None or not isinstance(args, dict):
+            return None
+        try:
+            card = spec.card(args)
+        except Exception as error:
+            logger.debug(
+                "승인 카드를 못 만들었습니다: tool=%s code=%s %s",
+                model_name,
+                type(error).__name__,
+                failure_where(error),
+            )
+            return None
+        return dict(card) if card is not None else None
+
     def target(self, model_name: str, args: Any, references: ChatReferences) -> ToolTarget | None:
         """카드가 가리키는 곳입니다. [summarize]와 같은 이유로 예외를 통째로 잡습니다."""
         spec = self._by_model_name.get(model_name)

@@ -18,6 +18,7 @@ from heymoa.infrastructure.tools.catalog import ToolDeps
 from heymoa.infrastructure.tools.heymoa import args as a
 from heymoa.infrastructure.tools.heymoa.calls import (
     ARGS_DIGEST,
+    CARD_DIGEST,
     approval_id_of,
     args_digest,
     befores_of,
@@ -82,7 +83,11 @@ OVERWRITTEN = (
 )
 
 
-def build_write(op: WriteOp, deps: ToolDeps) -> BaseTool:
+type CardDigest = Callable[[Mapping[str, Any], Any, Mapping[str, str]], str]
+"""(인자, 바뀌기 전 값, 이름 표) → 승인 카드의 지문입니다."""
+
+
+def build_write(op: WriteOp, deps: ToolDeps, card_digest: CardDigest) -> BaseTool:
     async def run(runtime: ToolRuntime[AgentContext], **given: Any) -> tuple[str, ToolResult]:
         metrics = runtime.context.metrics
         if deps.heymoa is None:
@@ -106,6 +111,10 @@ def build_write(op: WriteOp, deps: ToolDeps) -> BaseTool:
         except NothingToChangeError:
             metrics.record_write(op.name, "nothing")
             return failed_with(NOTHING)
+        # 사람이 승인한 근거는 카드라 같은 요청·바뀌기 전 값·이름으로 다시 만든 카드가 같아야 보냅니다.
+        if names.get(CARD_DIGEST) != card_digest(given, befores_of(runtime), names):
+            metrics.record_write(op.name, "changed")
+            return failed_with(CHANGED)
         turn = runtime.context.turn
         try:
             outcome = await deps.heymoa.write(op.method, op.path, turn, ids, approval_id, body)

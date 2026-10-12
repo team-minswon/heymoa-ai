@@ -14,7 +14,7 @@ from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.server.agent_api import AgentApi, AgentApiError
 from heymoa.infrastructure.tools.heymoa.args import TSID
 
-__all__ = ["ID_FIELDS", "NAME_CHARS", "UNNAMED", "read_names", "tail_of"]
+__all__ = ["ID_FIELDS", "NAME_CHARS", "UNNAMED", "read_names", "short_name", "tail_of"]
 
 logger = logging.getLogger(__name__)
 
@@ -151,11 +151,11 @@ def _take(names: _Seen, rows: Any, id_key: str, name_key: str) -> None:
         if not isinstance(row, Mapping):
             continue
         key, name = row.get(id_key), row.get(name_key)
-        if isinstance(key, str) and isinstance(name, str) and (short := _short(name)):
+        if isinstance(key, str) and isinstance(name, str) and (short := short_name(name)):
             names.setdefault(key, (id_key, short))
 
 
-def _short(name: str) -> str:
+def short_name(name: str) -> str:
     """한 줄의 보이는 글자로 편 이름입니다. 이름이 카드 줄이나 「전 → 후」를 꾸미지 못하게 합니다.
 
     줄바꿈은 빈칸이 되고, 제어·서식 글자(방향 바꿈, 폭 없는 글자)는 빠지고, 카드의 화살표는 `->` 가 됩니다.

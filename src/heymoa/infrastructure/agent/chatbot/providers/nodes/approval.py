@@ -24,7 +24,7 @@ from heymoa.infrastructure.agent.chatbot.state import (
 )
 from heymoa.infrastructure.agent.nodes import Node
 from heymoa.infrastructure.tools.catalog import ToolCatalog
-from heymoa.infrastructure.tools.heymoa.cards import BEFORE, NAMED
+from heymoa.infrastructure.tools.heymoa.cards import BEFORE, NAMED, summary_of
 
 __all__ = ["ASKED_AT", "RESUME_APPROVAL_ID", "RESUME_DECISION", "build_approval_node"]
 
@@ -70,12 +70,16 @@ def build_approval_node(
                 args[NAMED] = names.get(str(call["id"])) or {}
             if prepared:
                 args[BEFORE] = before
+            card = catalog.card_call(call["name"], args)
             request = ApprovalRequestVo(
                 approval_id=new_id(),
                 tool_call_id=str(call["id"]),
                 tool=catalog.contract_name(call["name"]),
-                summary=catalog.summarize_call(call["name"], args)
+                summary=summary_of(card)
+                if card
+                else catalog.summarize_call(call["name"], args)
                 or catalog.contract_name(call["name"]),
+                card=card,
             )
             payload = {**asdict(request), ASKED_AT: clock()}
             answer = interrupt(payload)

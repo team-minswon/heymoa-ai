@@ -9,14 +9,15 @@ from heymoa.application.policies.chat import RenderingLimits
 from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.tools.catalog import ToolDeps
 from heymoa.infrastructure.tools.heymoa.befores import PREPARES
-from heymoa.infrastructure.tools.heymoa.calls import ARGS_DIGEST, args_digest
-from heymoa.infrastructure.tools.heymoa.cards import card_of
+from heymoa.infrastructure.tools.heymoa.calls import ARGS_DIGEST, CARD_DIGEST, args_digest
+from heymoa.infrastructure.tools.heymoa.cards import BEFORE, NAMED, card_of, title_of
 from heymoa.infrastructure.tools.heymoa.names import read_names
 from heymoa.infrastructure.tools.heymoa.reads import (
     READS,
     READS_BUNDLE,
     ReadOp,
     build_read,
+    describe_read,
     summarize_read,
 )
 from heymoa.infrastructure.tools.heymoa.writes import WRITES, WriteOp, build_write
@@ -44,12 +45,13 @@ def _read_spec(op: ReadOp, limits: RenderingLimits) -> ToolSpec:
         build=build,
         max_chars=limits.tool_result_chars,
         summarize=summarize_read(op),
+        describe=describe_read(op),
     )
 
 
 def _write_spec(op: WriteOp, limits: RenderingLimits) -> ToolSpec:
     def build(deps: ToolDeps) -> BaseTool:
-        return build_write(op, deps)
+        return build_write(op, deps, _card_digest(op))
 
     return ToolSpec(
         name=op.name,
@@ -58,7 +60,8 @@ def _write_spec(op: WriteOp, limits: RenderingLimits) -> ToolSpec:
         credential=None,
         build=build,
         max_chars=limits.tool_result_chars,
-        summarize=lambda args: card_of(op, args),
+        summarize=lambda _args: title_of(op),
+        card=lambda args: card_of(op, args),
         prepare=_prepare(op.name),
         names=_names(op),
     )
@@ -76,7 +79,7 @@ def _prepare(name: str) -> Any:
 
 
 def _names(op: WriteOp) -> Any:
-    """카드에 적을 이름과, 카드를 만든 인자의 지문입니다. 쓰기 도구가 실행 때 지문을 대조합니다."""
+    """카드에 적을 이름과, 카드를 만든 인자·카드의 지문입니다. 쓰기 도구가 실행 때 두 지문을 대조합니다."""
 
     async def names(
         args: Mapping[str, Any], before: Any, deps: ToolDeps, context: AgentContext
@@ -86,6 +89,16 @@ def _names(op: WriteOp) -> Any:
             values = op.args.model_validate(args).model_dump(exclude={"runtime"})
         except ValueError:  # 모양이 틀린 인자는 지문 없이 둡니다. 도구가 같은 검증에서 멈춥니다.
             return found
-        return {**found, ARGS_DIGEST: args_digest(values)}
+        card = _card_digest(op)(args, before, found)
+        return {**found, ARGS_DIGEST: args_digest(values), CARD_DIGEST: card}
 
     return names
+
+
+def _card_digest(op: WriteOp) -> Any:
+    """사람이 본 카드의 지문입니다. 카드 전과 실행 때 같은 요청·바뀌기 전 값·이름 표로 다시 만들어 견줍니다."""
+
+    def digest(args: Mapping[str, Any], before: Any, names: Mapping[str, str]) -> str:
+        return args_digest({"card": card_of(op, {**args, BEFORE: before, NAMED: dict(names)})})
+
+    return digest

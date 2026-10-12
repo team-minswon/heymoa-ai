@@ -21,6 +21,7 @@ __all__ = [
     "create_issue",
     "create_variables",
     "issue_by_identifier",
+    "issue_state",
     "search_by_title",
     "update_issue",
     "update_variables",
@@ -53,6 +54,23 @@ query IssueByIdentifier($id: String!) {
   }
 }
 """
+
+ISSUE_STATE_QUERY = """
+query IssueState($id: String!) {
+  issue(id: $id) {
+    identifier
+    title
+    priority
+    dueDate
+    team { id name }
+    assignee { id name }
+    state { id name }
+    project { id name }
+    labels(first: 50) { nodes { id name } }
+  }
+}
+"""
+"""승인 카드가 「지금 값 → 새 값」을 이름으로 적으려고 고치기 전에 읽는 값입니다."""
 
 CREATE_MUTATION = """
 mutation Create(
@@ -182,6 +200,11 @@ async def issue_by_identifier(transport: Transport, token: str, term: str) -> di
             return None
         raise
     return child(data, "issue")
+
+
+async def issue_state(transport: Transport, token: str, issue_id: str) -> dict[str, Any] | None:
+    """고치기 전 이슈의 지금 값(팀·담당·상태·프로젝트·라벨 이름 포함)입니다."""
+    return child(await execute(transport, token, ISSUE_STATE_QUERY, {"id": issue_id}), "issue")
 
 
 async def create_issue(

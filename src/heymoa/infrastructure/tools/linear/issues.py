@@ -1,22 +1,26 @@
 """이슈 검색·생성·수정 도구. 고치기 사슬은 `search_issues` → `update_issue`입니다.
 
 GraphQL 문서와 변수 판정은 `external/linear/issues.py`에 있습니다. 여기 있는 것은
-모델에게 보이는 선언, 결과 렌더, 승인 카드 한 줄입니다.
+모델에게 보이는 선언, 결과 렌더, 승인 카드입니다.
 """
 
 import hashlib
 import json
+import logging
 from collections.abc import Mapping
 from typing import Any
 
 from langchain.tools import ToolRuntime
 from langchain_core.tools import BaseTool
 
-from heymoa.infrastructure.external.linear import CREDENTIAL, issues
+from heymoa.infrastructure.external.http import FailureError
+from heymoa.infrastructure.external.linear import CREDENTIAL, issues, options
 from heymoa.infrastructure.external.linear.client import has_more, nodes
 from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.tools.boundary import ToolReturn, external_tool
 from heymoa.infrastructure.tools.catalog import ToolDeps
+from heymoa.infrastructure.tools.heymoa.cards import BEFORE, NAMED
+from heymoa.infrastructure.tools.heymoa.names import short_name
 from heymoa.infrastructure.tools.result import failed_with, succeeded_with
 from heymoa.infrastructure.tools.spec import to_one_line
 
@@ -24,9 +28,15 @@ __all__ = [
     "build_create_issue",
     "build_search_issues",
     "build_update_issue",
+    "card_create_issue",
+    "card_update_issue",
+    "read_issue",
+    "read_names",
     "summarize_create_issue",
     "summarize_update_issue",
 ]
+
+_LOGGER = logging.getLogger(__name__)
 
 PRIORITIES = "0 없음, 1 긴급, 2 높음, 3 보통, 4 낮음"
 
@@ -268,3 +278,118 @@ def _write_success(issue: dict[str, Any], verb: str) -> ToolReturn:
     named = f"{identifier} 이슈를" if isinstance(identifier, str) and identifier else "이슈를"
     text = f"{named} {verb}"
     return succeeded_with(text + f": {link}" if link else text, url=link)
+
+
+# 승인 카드 ----------------------------------------------------------------------------------------
+# 모델 인자는 전부 id 라 카드 전에 팀·담당·상태·프로젝트·라벨의 이름과 고칠 이슈의 지금 값을 읽습니다.
+# 이름은 보여 주기 위한 것이라 못 읽어도 쓰기를 막지 않습니다 — 못 읽은 칸은 「지정」으로 섭니다.
+
+_PRIORITY_NAMES = {0: "없음", 1: "긴급", 2: "높음", 3: "보통", 4: "낮음"}
+
+
+async def read_issue(args: Mapping[str, Any], deps: ToolDeps, context: AgentContext) -> Any:
+    """고칠 이슈의 지금 값입니다. 못 읽으면 빈 값이고, 카드는 새 값만 적습니다."""
+    issue_id = args.get("issue_id")
+    if not isinstance(issue_id, str) or not issue_id:
+        return {}
+    try:
+        found = await issues.issue_state(deps.external, context.token(CREDENTIAL), issue_id)
+    except FailureError as error:
+        _LOGGER.info("Linear 이슈의 지금 값을 못 읽었습니다: %s", type(error).__name__)
+        return {}
+    return found or {}
+
+
+async def read_names(
+    args: Mapping[str, Any], before: Any, deps: ToolDeps, context: AgentContext
+) -> dict[str, str]:
+    """팀과 그 팀의 담당·상태·프로젝트·라벨 id → 이름입니다. 못 읽은 것은 빠집니다."""
+    current = before if isinstance(before, Mapping) else {}
+    team = current.get("team")
+    team_id = args.get("team_id") or (team.get("id") if isinstance(team, Mapping) else None)
+    if not isinstance(team_id, str) or not team_id:
+        return {}
+    token = context.token(CREDENTIAL)
+    try:
+        teams = await options.list_teams(deps.external, token)
+        found = await options.team_options(deps.external, token, team_id)
+    except FailureError as error:
+        _LOGGER.info("Linear 이름을 못 읽었습니다: %s", type(error).__name__)
+        return {}
+    rows = [*teams, *(row for each in found.values() for row in each)]
+    return {
+        str(row["id"]): short_name(str(row["name"]))
+        for row in rows
+        if isinstance(row, Mapping) and row.get("id") and row.get("name")
+    }
+
+
+def card_create_issue(args: Mapping[str, Any]) -> dict[str, Any] | None:
+    if NAMED not in args:
+        return None
+    names = args.get(NAMED) or {}
+    variables = issues.create_variables(args)
+    fields = []
+    if isinstance(team := args.get("team_id"), str) and team:
+        fields.append({"label": "팀", "value": names.get(team, "지정")})
+    for _, variable, label in issues.ISSUE_FIELDS:
+        if variables.get(variable) is not None:
+            fields.append({"label": label, "value": _shown(variable, variables[variable], names)})
+    card: dict[str, Any] = {"title": "Linear 이슈 만들기", "fields": fields}
+    if title := to_one_line(args.get("title")):
+        card["target"] = title
+    if isinstance(description := args.get("description"), str) and description.strip():
+        card["body"] = {"label": "설명", "text": description}
+    return card
+
+
+def card_update_issue(args: Mapping[str, Any]) -> dict[str, Any] | None:
+    """바꾸는 칸마다 지금 값 → 새 값입니다. 지금 값을 못 읽었으면 새 값만 적습니다."""
+    if NAMED not in args:
+        return None
+    names = args.get(NAMED) or {}
+    current = args.get(BEFORE) if isinstance(args.get(BEFORE), Mapping) else {}
+    variables = issues.update_variables(args)
+    fields = []
+    for _, variable, label in issues.ISSUE_FIELDS:
+        if variable not in variables:
+            continue
+        after = _shown(variable, variables[variable], names)
+        if current:
+            before = _shown(variable, _current(current, variable), names)
+            fields.append({"label": label, "before": before, "after": after})
+        else:
+            fields.append({"label": label, "value": after})
+    card: dict[str, Any] = {"title": "Linear 이슈 고치기", "fields": fields}
+    if target := issue_name(current):
+        card["target"] = target
+    return card
+
+
+def issue_name(current: Any) -> str:
+    """「APP-12 로그인 버그」 꼴의 이름입니다. 못 읽었으면 빈 글입니다."""
+    if not isinstance(current, Mapping):
+        return ""
+    return to_one_line(f"{current.get('identifier') or ''} {current.get('title') or ''}")
+
+
+def _current(issue: Mapping[str, Any], variable: str) -> Any:
+    """이슈의 지금 값을 보낼 변수와 같은 모양(id·값)으로 꺼냅니다."""
+    nested = {"assigneeId": "assignee", "stateId": "state", "projectId": "project"}
+    if variable in nested:
+        node = issue.get(nested[variable])
+        return node.get("id") if isinstance(node, Mapping) else None
+    if variable == "labelIds":
+        return [row["id"] for row in nodes(dict(issue), "labels")]
+    return issue.get(variable)
+
+
+def _shown(variable: str, value: Any, names: Mapping[str, str]) -> str:
+    if variable == "priority":
+        return _PRIORITY_NAMES.get(value, "없음") if isinstance(value, int) else "없음"
+    if variable == "dueDate":
+        return str(value) if value else "없음"
+    if variable == "labelIds":
+        listed = [names.get(str(each), "이름을 확인하지 못한 라벨") for each in value or ()]
+        return ", ".join(listed) or "없음"
+    return names.get(str(value), "지정") if value else "없음"

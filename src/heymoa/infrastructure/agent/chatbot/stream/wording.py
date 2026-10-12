@@ -6,11 +6,16 @@
 """
 
 import re
+from typing import Any
 
 from heymoa.application.services.chat.chat_references import ChatReferences
+from heymoa.infrastructure.agent.chatbot.citation_marks import strip_marks
+from heymoa.infrastructure.agent.chatbot.visible_text import to_visible_text
 
 __all__ = [
     "INTERNAL_TERMS",
+    "NARRATION",
+    "narration_paragraph",
     "count_internal_terms",
     "count_reference_numbers",
     "rename_reference_numbers",
@@ -82,3 +87,23 @@ def _is_particles(rest: str) -> bool:
             return False
         rest = rest[len(particle) :]
     return True
+
+
+NARRATION = "narration"
+"""탐색 agent 의 답(`ToolMessage.additional_kwargs`)에 싣는 계획 문장 목록입니다. 스트림과 저장되는 답이 같은 것을 씁니다."""
+
+
+def narration_paragraph(before: str, content: Any, references: ChatReferences) -> str:
+    """도구를 부르기 전 계획 문장을 답에 덧붙일 문단입니다. 이미 흘린 같은 문장이면 빈 글입니다.
+
+    스트림(`stream/events.py`)과 저장되는 답(`TURN_CONTENT`)이 이것 하나로 같은 글을 만듭니다. 승인으로 턴이
+    끊기면 재개 조각이 `TURN_CONTENT` 를 이어 받으므로 둘이 갈리면 저장되는 답이 흘린 토큰과 달라집니다.
+    """
+    text = rename_reference_numbers(strip_marks(to_visible_text(content)), references).strip()
+    if not text or text in before:
+        return ""
+    if not before or before.endswith("\n\n"):
+        lead = ""
+    else:
+        lead = "\n" if before.endswith("\n") else "\n\n"
+    return lead + text + "\n\n"

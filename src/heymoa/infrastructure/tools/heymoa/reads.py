@@ -15,6 +15,7 @@ from langchain.tools import ToolRuntime
 from langchain_core.tools import BaseTool, StructuredTool
 from pydantic import BaseModel, ConfigDict, Field
 
+from heymoa.application.services.chat.chat_references import ChatReferences
 from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.server.agent_api import AgentApiError
 from heymoa.infrastructure.tools.catalog import ToolDeps
@@ -215,8 +216,16 @@ def _split(
 
 
 def summarize_read(op: ReadOp) -> Any:
-    def card(args: Mapping[str, Any]) -> str:
-        target = to_one_line(args.get("note") or args.get("project"))
-        return f"{op.label} · {target}" if target else op.label
+    """번호표 없이 부를 때의 단계 줄입니다. 인자는 번호나 id 라 사람 말이 아니어서 싣지 않습니다."""
+    return lambda _args: op.label
+
+
+def describe_read(op: ReadOp) -> Any:
+    """단계 줄에 대상의 이름을 붙입니다(「할 일 찾기 · 멘토링」). 이름을 모르는 번호·id 는 뺍니다."""
+
+    def card(args: Mapping[str, Any], references: ChatReferences) -> str:
+        given = to_one_line(args.get("note") or args.get("project"))
+        name = references.names.get(given) if given else None
+        return f"{op.label} · {name}" if name else op.label
 
     return card

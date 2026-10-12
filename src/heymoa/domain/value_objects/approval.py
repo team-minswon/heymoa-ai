@@ -1,5 +1,7 @@
+from collections.abc import Mapping
 from dataclasses import dataclass
 from enum import StrEnum
+from typing import Any
 
 __all__ = ["ApprovalDecision", "ApprovalRequestVo", "ApprovalResolutionVo"]
 
@@ -15,6 +17,8 @@ class ApprovalRequestVo:
     tool_call_id: str
     tool: str
     summary: str | None = None
+    card: Mapping[str, Any] | None = None
+    """승인 카드의 구조(제목·대상·경고·줄·본문)입니다. 없으면 `summary` 한 줄로 묻습니다."""
 
     def __post_init__(self) -> None:
         if not (self.approval_id and self.tool_call_id and self.tool):

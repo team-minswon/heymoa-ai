@@ -144,6 +144,44 @@ class ToolCallStart(Event):
     """
 
 
+class ApprovalCardField(Wire):
+    """카드 한 줄입니다. `value` 하나이거나, 바뀌는 값이면 `before`·`after` 둘이고, 명단 교체는 든·빠진·남은 이름입니다."""
+
+    label: str
+    value: str | None = None
+    before: str | None = None
+    after: str | None = None
+    added: list[str] | None = None
+    removed: list[str] | None = None
+    kept: list[str] | None = None
+
+
+class ApprovalCardItem(Wire):
+    """일괄 쓰기의 대상 하나입니다. 모든 대상에 같은 변경이면 그 줄은 카드 바깥 `fields` 에 섭니다."""
+
+    title: str
+    target: str | None = None
+    fields: list[ApprovalCardField] = Field(default_factory=list)
+
+
+class ApprovalCardBody(Wire):
+    """메일·이슈 설명처럼 긴 평문입니다. 줄바꿈을 그대로 그립니다."""
+
+    label: str
+    text: str
+
+
+class ApprovalCard(Wire):
+    """승인 카드의 구조입니다. 값은 모두 사람이 읽는 이름이고 id 를 싣지 않습니다."""
+
+    title: str
+    target: str | None = None
+    warning: str | None = None
+    fields: list[ApprovalCardField] = Field(default_factory=list)
+    items: list[ApprovalCardItem] | None = None
+    body: ApprovalCardBody | None = None
+
+
 class ToolApprovalRequest(Event):
     """쓰기 도구가 실행 전에 멈췄습니다. **이 프레임으로 스트림이 끝납니다.**
 
@@ -159,7 +197,10 @@ class ToolApprovalRequest(Event):
     approval_id: Tsid = Field(description="승인 API 호출에 쓰는 13자 TSID")
     tool_call_id: str
     tool: str
-    summary: str | None = Field(default=None, description="승인 카드 표시용 설명")
+    summary: str | None = Field(
+        default=None, description="승인 카드의 한 줄 평문. card 가 없을 때 폴백"
+    )
+    card: ApprovalCard | None = Field(default=None, description="승인 카드의 구조")
 
     @classmethod
     def of(cls, event: Any) -> Self:
