@@ -64,6 +64,7 @@ from heymoa.infrastructure.container.lanes import build_chat, deleted_note_sweep
 from heymoa.infrastructure.container.live_lanes import (
     LiveNudges,
     build_judge_client,
+    live_agendas,
     live_dispatch,
     live_index,
 )
@@ -240,7 +241,15 @@ async def container(
                 [] if relations is None else [(relations, "live-relations")]
             )
             indexer = live_index(policy, server, registry=registry, nudges=nudges)
-            return [*first, (dispatch, "live-dispatch"), (indexer, "live-index")]
+            agendas = live_agendas(
+                policy, server, models, prompts, registry=registry, tracing=tracing
+            )
+            return [
+                *first,
+                (dispatch, "live-dispatch"),
+                (indexer, "live-index"),
+                (agendas, "live-agendas"),
+            ]
 
         live = _start_live_lane(resolved.runtime, live_workers)
         if resolved.runtime.queue_consumer_enabled:

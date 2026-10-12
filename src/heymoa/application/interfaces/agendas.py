@@ -11,6 +11,7 @@ from heymoa.application.identifiers.tsid import Tsid
 
 __all__ = [
     "AgendaIndex",
+    "AgendaSettleFlow",
     "AgendaSettleQueue",
     "AgendaSettler",
     "NoteAgendas",
@@ -56,6 +57,19 @@ class AgendaIndex(ABC):
         """이 노트의 안건 제목을 색인에 맞춥니다. 바뀐 제목만 임베딩하고 사라진 안건은 지웁니다.
 
         임베딩이 실패하면 벡터 없이 제목만 남기고, 다음 쓰기가 벡터 없는 행을 다시 임베딩합니다.
+        """
+
+
+class AgendaSettleFlow(ABC):
+    @abstractmethod
+    async def run_settle(self, note: DueNoteDto) -> NoteAgendasDto | None:
+        """회의 하나의 안건을 확정해 server 에 쓰고 색인을 맞춥니다.
+
+        Returns:
+            server 가 받은 안건 묶음. 명제가 없거나 빈 답으로 끝나 쓰지 않았으면 None 입니다.
+
+        Raises:
+            NoteMeetingEndedError: 그사이 회의가 끝났습니다. 회의 뒤 확정이 맡습니다.
         """
 
 

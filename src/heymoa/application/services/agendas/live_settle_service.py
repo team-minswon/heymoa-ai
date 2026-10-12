@@ -1,0 +1,67 @@
+"""회의 중 확정을 할 때가 된 회의를 주기로 집어, 회의마다 한 태스크만 확정하게 합니다."""
+
+import logging
+from dataclasses import dataclass
+
+from heymoa.application.dto.agendas import DueNoteDto
+from heymoa.application.identifiers.tsid import new_tsid
+from heymoa.application.interfaces.agendas import (
+    AgendaSettleFlow,
+    AgendaSettleQueue,
+    NoteAgendasError,
+    NoteMeetingEndedError,
+)
+from heymoa.application.policies.agendas import AgendaSettlePolicy
+
+__all__ = ["AgendaTickReport", "LiveAgendaSettleService"]
+
+logger = logging.getLogger(__name__)
+
+_NOTES_PER_TICK = 8
+"""한 tick 에 집는 회의 수입니다. 확정은 회의당 2~3분에 한 번이라 동시 회의 수보다 넉넉하면 됩니다."""
+
+
+@dataclass(frozen=True, slots=True)
+class AgendaTickReport:
+    due: int
+    settled: int
+    failed: int
+
+
+class LiveAgendaSettleService:
+    def __init__(
+        self, flow: AgendaSettleFlow, queue: AgendaSettleQueue, policy: AgendaSettlePolicy
+    ) -> None:
+        self._flow = flow
+        self._queue = queue
+        self._policy = policy
+
+    async def tick(self) -> AgendaTickReport:
+        due = await self._queue.find_due_notes(self._policy.every_batches, _NOTES_PER_TICK)
+        settled = failed = 0
+        for note in due:
+            outcome = await self._settle(note)
+            settled += outcome is True
+            failed += outcome is False
+        return AgendaTickReport(len(due), settled, failed)
+
+    async def _settle(self, note: DueNoteDto) -> bool | None:
+        """확정했으면 참, 실패했으면 거짓, 남이 맡고 있으면 None 입니다.
+
+        끝난 시도는 성패와 무관하게 묶음 수를 남깁니다 — 남기지 않으면 server 가 쓰기를 거절하는 동안 tick
+        마다 같은 회의의 확정 호출을 다시 냅니다. 다음 확정은 묶음이 더 쌓인 뒤입니다.
+        """
+        owner = new_tsid()
+        if not await self._queue.claim(note.note_id, owner, self._policy.lease_seconds):
+            return None
+        try:
+            await self._flow.run_settle(note)
+            return True
+        except NoteMeetingEndedError:
+            return True
+        except NoteAgendasError as error:
+            logger.warning("회의 중 안건 쓰기 실패: note_id=%s error=%s", note.note_id, error)
+            return False
+        finally:
+            await self._queue.mark_settled(note.note_id, note.processed_batches)
+            await self._queue.unclaim(note.note_id, owner)

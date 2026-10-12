@@ -13,22 +13,29 @@ from heymoa.application.interfaces.relations import (
     RelationJudge,
     RelationQueueRepository,
 )
+from heymoa.application.services.agendas.live_inputs import TranscriptTexts
+from heymoa.application.services.agendas.live_settle_service import LiveAgendaSettleService
 from heymoa.application.services.live_dispatch import LiveDispatchService
 from heymoa.application.services.live_dispatch.live_index_service import LiveIndexService
 from heymoa.application.services.relations.live_relation_service import LiveRelationService
 from heymoa.application.services.relations.stage import RelationStage
 from heymoa.infrastructure import observability
+from heymoa.infrastructure.agent.agendas.live_flow import LangGraphAgendaSettleFlow
+from heymoa.infrastructure.agent.agendas.settler import LangChainAgendaSettler
 from heymoa.infrastructure.agent.live.relations.graph import LangGraphRelationFlow
 from heymoa.infrastructure.agent.live.relations.jev_judge import JevRelationJudge
 from heymoa.infrastructure.agent.live.relations.judge import LiveRelationJudge
 from heymoa.infrastructure.container.config import Settings
 from heymoa.infrastructure.injection import Registry
 from heymoa.infrastructure.llm.decisions import JevDecisions
+from heymoa.infrastructure.llm.prompts import PromptSource
 from heymoa.infrastructure.llm.registry import ModelRegistry
 from heymoa.infrastructure.llm.tokenizer import TiktokenCodec
 from heymoa.infrastructure.observability.live_dispatch import LiveDispatchObserver
 from heymoa.infrastructure.observability.live_index import LiveIndexObserver
 from heymoa.infrastructure.observability.live_relations import LiveRelationObserver
+from heymoa.infrastructure.persistence.agendas.agenda_index_dao import AgendaIndexDao
+from heymoa.infrastructure.persistence.agendas.settle_queue_dao import AgendaSettleQueueDao
 from heymoa.infrastructure.persistence.deleted_note_dao import DeletedNoteDao
 from heymoa.infrastructure.persistence.live.live_index_dao import LiveIndexDao
 from heymoa.infrastructure.persistence.live.live_progress_dao import LiveProgressDao
@@ -40,9 +47,11 @@ from heymoa.infrastructure.persistence.search import (
 )
 from heymoa.infrastructure.policies.live import configured_model_version
 from heymoa.infrastructure.policies.loading import Policies
+from heymoa.infrastructure.server.agendas import HttpNoteAgendas
 from heymoa.infrastructure.server.apply_request import JsonApplyRequestWriter
 from heymoa.infrastructure.server.live_client import HttpLiveClient
 from heymoa.infrastructure.server.relation_ledger import HttpRelationLedger
+from heymoa.infrastructure.workers.live_agendas import LiveAgendaWorker
 from heymoa.infrastructure.workers.live_dispatch import LiveDispatchWorker
 from heymoa.infrastructure.workers.live_index import LiveIndexWorker
 from heymoa.infrastructure.workers.live_relations import LiveRelationWorker
@@ -145,6 +154,31 @@ def live_dispatch(
         interval_seconds=lane.relation_poll_seconds,
         sleep=nudges.relations.sleep,
     )
+
+
+def live_agendas(
+    policies: Policies,
+    server: httpx.AsyncClient,
+    models: ModelRegistry,
+    prompts: PromptSource,
+    *,
+    registry: Registry,
+    tracing: observability.Callbacks,
+) -> LiveAgendaWorker:
+    """회의 중 안건 확정입니다. 분류 cycle 밖에서 처리한 묶음 수를 보고 돕니다."""
+    agendas = policies.agendas
+    remote = HttpLiveClient(server, policies.live.max_context_segments)
+    flow = LangGraphAgendaSettleFlow(
+        HttpNoteAgendas(server),
+        remote,
+        TranscriptTexts(remote),
+        LangChainAgendaSettler(agendas.live, agendas, models, prompts, tracing),
+        registry.get(AgendaIndexDao),
+        agendas,
+        tracing,
+    )
+    service = LiveAgendaSettleService(flow, registry.get(AgendaSettleQueueDao), agendas)
+    return LiveAgendaWorker(service, interval_seconds=agendas.poll_seconds)
 
 
 def live_index(

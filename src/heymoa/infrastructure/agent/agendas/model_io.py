@@ -71,7 +71,7 @@ def render_settle(request: SettleRequestDto, evidence_chars: int) -> str:
         + "\n".join(
             f"P{n} ({p.kind.value}) {p.content} — 근거 줄 "
             f"{', '.join(str(s) for s in sorted(p.evidence_sequences))} "
-            f"[{p.speaker}] {p.evidence_text[:evidence_chars]}"
+            f"{f'[{p.speaker}] ' if p.speaker else ''}{p.evidence_text[:evidence_chars]}"
             for n, p in enumerate(request.proposals, start=1)
         )
     )
