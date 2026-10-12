@@ -71,8 +71,8 @@ flowchart LR
 - 검증: `uv run pytest tests/unit/infrastructure/server -q` (MockTransport, 409·401·재시도)
 - 되돌리기: revert
 
-### 4. 안건 색인 테이블과 검색 도구
-- 바꾸는 것: 0029 마이그레이션(새 표 둘: 안건 색인 + 확정 진행), record·DAO, 채팅 안건 검색 도구
+### 4. 안건 색인 테이블과 확정 진행 표
+- 바꾸는 것: 0029 마이그레이션(새 표 둘: 안건 색인 + 확정 진행), record·DAO(색인 채우기·확정 대기 회의 찾기·담당 잡기). 채팅 안건 검색 도구는 채팅 도구 묶음·지시문을 함께 건드려 7단계 뒤 9단계로 옮긴다
 - 검증: `uv run pytest tests/integration/test_migrations.py tests/unit/infrastructure/tools -q`
 - 되돌리기: downgrade 0028 + revert
 
@@ -94,6 +94,11 @@ flowchart LR
 ### 8. tester 와 짝 검사
 - tester 가 실패 경로를 더한다(빈 답 3번 실패 시 직전 유지, 회의 종료 409, 0개 planned 안건 유지, 재분석 시 id 유지, 합치기·쪼개기 id).
 - server ① 브랜치 이미지로 `uv run pytest -m "pair and not eval"` 를 돌린다. 이미지가 없으면 판정 못 함으로 둔다.
+
+### 9. 채팅 안건 검색 도구
+- 바꾸는 것: `AgendaReader` 포트·DAO 읽기, `agendas_search` 도구와 도구 묶음 등록
+- 검증: `uv run pytest tests/unit/infrastructure/tools -q`
+- 되돌리기: revert
 
 ## 마지막 관문
 

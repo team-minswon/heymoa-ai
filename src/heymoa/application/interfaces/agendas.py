@@ -1,10 +1,17 @@
+from abc import ABC, abstractmethod
 from typing import Protocol
 
-from heymoa.application.dto.agendas import NoteAgendasDto, SettleAnswerDto, SettleRequestDto
+from heymoa.application.dto.agendas import (
+    DueNoteDto,
+    NoteAgendasDto,
+    SettleAnswerDto,
+    SettleRequestDto,
+)
 from heymoa.application.identifiers.tsid import Tsid
 
 __all__ = [
     "AgendaIndex",
+    "AgendaSettleQueue",
     "AgendaSettler",
     "NoteAgendas",
     "NoteAgendasError",
@@ -41,15 +48,34 @@ class NoteAgendas(Protocol):
         ...
 
 
-class AgendaIndex(Protocol):
+class AgendaIndex(ABC):
     """안건 제목 검색 색인입니다. 명제 색인과 따로 둡니다."""
 
+    @abstractmethod
     async def save_titles(self, note_id: Tsid, agendas: NoteAgendasDto) -> None:
         """이 노트의 안건 제목을 색인에 맞춥니다. 바뀐 제목만 임베딩하고 사라진 안건은 지웁니다.
 
-        실패해도 안건 쓰기를 막지 않습니다. 부르는 쪽이 실패를 기록하고 다음 쓰기에 다시 맞춥니다.
+        임베딩이 실패하면 벡터 없이 제목만 남기고, 다음 쓰기가 벡터 없는 행을 다시 임베딩합니다.
         """
-        ...
+
+
+class AgendaSettleQueue(ABC):
+    """회의 중 확정을 기다리는 회의와 그 담당입니다. 저장 실패는 `StorageError` 로 올립니다."""
+
+    @abstractmethod
+    async def find_due_notes(self, every_batches: int, limit: int) -> tuple[DueNoteDto, ...]:
+        """진행 중인 회의 중 마지막 확정 뒤로 처리한 묶음이 `every_batches` 이상 쌓인 것입니다."""
+
+    @abstractmethod
+    async def claim(self, note_id: Tsid, owner: Tsid, seconds: float) -> bool:
+        """담당이 비었거나 지났으면 `owner` 가 잡고 참을 냅니다."""
+
+    @abstractmethod
+    async def unclaim(self, note_id: Tsid, owner: Tsid) -> None: ...
+
+    @abstractmethod
+    async def mark_settled(self, note_id: Tsid, batches: int) -> None:
+        """이 회의의 확정이 `batches` 묶음까지 반영했다고 남깁니다. 빈 답으로 끝난 확정도 남겨 매 tick 다시 부르지 않습니다."""
 
 
 class NoteAgendasError(Exception):

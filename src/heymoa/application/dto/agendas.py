@@ -5,6 +5,7 @@ from heymoa.domain.value_objects.proposal import ProposalKind
 
 __all__ = [
     "AgendaDto",
+    "DueNoteDto",
     "NoteAgendasDto",
     "SettleAnswerDto",
     "SettleProposalDto",
@@ -108,3 +109,14 @@ class SettleAnswerDto:
 
     agendas: tuple[SettledAgendaDto, ...]
     members: tuple[tuple[Tsid, int | None], ...]
+
+
+@dataclass(frozen=True, slots=True)
+class DueNoteDto:
+    """회의 중 확정을 할 때가 된 회의입니다."""
+
+    note_id: Tsid
+    processed_batches: int
+    """지금까지 처리를 마친 묶음 수입니다. 확정이 끝나면 이 값을 반영한 수로 남깁니다."""
+    watermark_sequence: int
+    """처리를 마친 마지막 발화 sequence 입니다. 확정의 `as_of_sequence` 가 됩니다."""
