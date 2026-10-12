@@ -74,3 +74,15 @@ async def test_claim_is_released_after_failure() -> None:
     queue = Queue()
     await _service(Flow(NoteAgendasError("down")), queue).tick()
     assert queue.released == 1
+
+
+async def test_unexpected_failure_does_not_stop_other_notes() -> None:
+    other = DueNoteDto(new_tsid(), 8, 60)
+
+    class TwoNotes(Queue):
+        async def find_due_notes(self, every_batches: int, limit: int) -> tuple[DueNoteDto, ...]:
+            return (NOTE, other)
+
+    queue = TwoNotes()
+    report = await _service(Flow(RuntimeError("snapshot")), queue).tick()
+    assert (report.failed, queue.marked) == (2, [16, 8])

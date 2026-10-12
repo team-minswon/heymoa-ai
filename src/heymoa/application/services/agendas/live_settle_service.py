@@ -62,6 +62,9 @@ class LiveAgendaSettleService:
         except NoteAgendasError as error:
             logger.warning("회의 중 안건 쓰기 실패: note_id=%s error=%s", note.note_id, error)
             return False
+        except Exception:  # noqa: BLE001 — 회의 하나의 실패가 같은 tick 의 다른 회의를 막지 않습니다
+            logger.exception("회의 중 안건 확정 실패: note_id=%s", note.note_id)
+            return False
         finally:
             await self._queue.mark_settled(note.note_id, note.processed_batches)
             await self._queue.unclaim(note.note_id, owner)
