@@ -1,3 +1,8 @@
+import asyncio
+
+import pytest
+from pydantic import ValidationError
+
 from heymoa.application.dto.agendas import DueNoteDto, NoteAgendasDto
 from heymoa.application.identifiers.tsid import Tsid, new_tsid
 from heymoa.application.interfaces.agendas import (
@@ -5,6 +10,7 @@ from heymoa.application.interfaces.agendas import (
     NoteAgendasError,
     NoteMeetingEndedError,
 )
+from heymoa.application.policies.agendas import AgendaSettlePolicy
 from heymoa.application.services.agendas.live_settle_service import LiveAgendaSettleService
 from heymoa.application.services.agendas.live_settlement import LiveAgendaSettlement
 from heymoa.infrastructure.policies.loading import load_policies
@@ -95,3 +101,33 @@ async def test_release_failure_does_not_stop_the_tick() -> None:
 
     report = await _service(Flow(), Broken()).tick()
     assert report.settled == 1
+
+
+async def test_notes_in_one_tick_settle_together() -> None:
+    """한 회의의 확정이 끝나기를 기다리는 동안 다른 회의도 확정을 시작합니다."""
+    other = DueNoteDto(new_tsid(), 8, 60)
+    started: list[Tsid] = []
+    both = asyncio.Event()
+
+    class Waiting(Flow):
+        async def settle_note(self, note: DueNoteDto) -> NoteAgendasDto | None:
+            started.append(note.note_id)
+            if len(started) == 2:
+                both.set()
+            await asyncio.wait_for(both.wait(), timeout=1)
+            return None
+
+    class TwoNotes(Queue):
+        async def find_due_notes(self, every_batches: int, limit: int) -> tuple[DueNoteDto, ...]:
+            return (NOTE, other)
+
+    report = await _service(Waiting(), TwoNotes()).tick()
+    assert report.settled == 2
+
+
+def test_lease_not_beyond_worst_settle_is_rejected() -> None:
+    """담당이 확정 도중에 풀리면 다른 태스크가 같은 회의를 다시 확정합니다."""
+    policy = load_policies().agendas
+    worst = policy.live.timeout_seconds * policy.empty_attempts
+    with pytest.raises(ValidationError):
+        AgendaSettlePolicy.model_validate({**policy.model_dump(), "lease_seconds": worst})
