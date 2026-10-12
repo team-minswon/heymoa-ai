@@ -355,3 +355,16 @@ async def test_안건이_다_사라진_새_묶음_뒤에도_옛_묶음은_되살
     await store.save_titles(NOTE, _agendas((BUDGET, "예산"), as_of=10))
 
     assert _rows(database, NOTE) == {}
+
+
+async def test_늦게_끝난_일꾼은_진행을_되돌리지_않는다(
+    database: TransactionRunner, queue: AgendaSettleQueueDao
+) -> None:
+    """담당이 만료된 사이 다른 일꾼이 더 뒤까지 남겼으면, 먼저 시작한 일꾼의 기록이 그것을 덮지 않습니다."""
+    _meeting(database, NOTE, EVERY * 2)
+    await queue.claim(NOTE, OWNER, 60)
+    await queue.mark_settled_batches(NOTE, EVERY * 2)
+
+    await queue.mark_settled_batches(NOTE, EVERY)
+
+    assert await _due(queue) == []

@@ -75,6 +75,9 @@ class AgendaSettleQueueDao(BaseDao, AgendaSettleQueue):
 
     @transactional()
     def mark_settled_batches(self, note_id: Tsid, batches: int) -> None:
+        """진행은 앞으로만 갑니다. 담당이 만료된 뒤 늦게 끝난 일꾼이 남은 진행을 되돌리지 않습니다."""
         current_session().execute(
-            update(_SETTLE).where(_SETTLE.note_id == note_id).values(settled_batches=batches)
+            update(_SETTLE)
+            .where(_SETTLE.note_id == note_id)
+            .values(settled_batches=func.greatest(_SETTLE.settled_batches, batches))
         )
