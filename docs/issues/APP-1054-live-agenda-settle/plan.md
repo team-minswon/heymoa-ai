@@ -7,6 +7,8 @@
 - 병합: APP → PRO 는 squash(`merge-worktree.sh`), PRO → dev 는 rebase. 검증 넷과 짝 검사(server ① 이미지) 통과 뒤
 - 검증: `uv run ruff check . && uv run mypy && uv run lint-imports --cache-dir .cache/import-linter && uv run pytest`
 
+> `planned`(사람이 미리 적은 안건)는 server 쪽 사용자 결정으로 계약에서 빠졌다(웹 PUT 없음). 아래에 그 보호 단계는 없다.
+
 ## spec 검토 결과
 
 | 관점 | 물은 것 | 답 |
@@ -15,14 +17,14 @@
 | 실측 | 근거로 댄 숫자가 실제로 잰 것인가 | 확정 규칙의 값(주기 8·문턱 60·대표 3·재시도 3·medium)은 `exp/live-agenda @ 13fc9bcb` 실행 기록(journal)의 채택값이다. 「소속 없는 명제 상한」과 「1개짜리 안건 치우기」는 실험 코드에 규칙이 없어 넣지 않는다(있는 것은 0개 안건 삭제뿐) |
 | 경계 | 영향받는 호출자·마이그레이션·테스트 더블 | 실시간 `AGENDA` 출력은 dev 에서 이미 빠져 있다(`agent/live/model_io/output.py` `_KINDS`). 남은 것은 안건 창 규칙·drop 사유·정책 칸·BELONGS_TO 후보다. `ProposalKind.AGENDA` 와 서버 입력 Literal 은 옛 원장을 읽으므로 남긴다. 채팅 안건 쓰기 도구 셋은 dev(APP-929)에 있다. 마이그레이션은 0029 한 장이고 새 표 둘만 더한다(안건 색인 `agenda_index`, 노트당 한 행인 확정 진행 `agenda_settle_progress` — 담당·만료·마지막 확정 sequence). 기존 `live_context_progress` 는 건드리지 않는다(사용자 결정) |
 | 되돌리기 | 복구 비용 | 0029 는 더하기만이라 downgrade 로 지운다. 일꾼은 조립에서 빼면 멈춘다. 회의 뒤 확정은 그래프 첫 노드 교체라 커밋 revert 로 돌아간다. 다만 ai 는 server ① 보다 먼저 배포하면 안 된다(옛 server 가 새 sections 칸을 거절) |
-| 사람에게 물은 것 | 열린 질문 | 되돌리는 문턱은 운영 계측 뒤로(spec). 「출발점 없이 확정할 때도 `planned` 안건 제목을 넣는다」와 「회의 뒤 확정은 실험대로 전사 전체」는 추천안을 기본으로 진행한다고 사용자에게 알렸다 |
+| 사람에게 물은 것 | 열린 질문 | 되돌리는 문턱은 운영 계측 뒤로(spec). 「회의 뒤 확정은 실험대로 전사 전체」는 추천안을 기본으로 진행한다고 사용자에게 알렸다 |
 
 ## 구조 — 하나의 확정 모듈, 두 그래프
 
 ```mermaid
 flowchart LR
     subgraph 모듈["안건 확정 모듈 (표준)"]
-      R[입력 조립<br/>새로·증분] --> C[확정 호출<br/>빈 답 재시도] --> A[결과 풀기<br/>맞대기·따라가기·planned 보호]
+      R[입력 조립<br/>새로·증분] --> C[확정 호출<br/>빈 답 재시도] --> A[결과 풀기<br/>맞대기·따라가기]
     end
     L[회의 중 확정 그래프<br/>담당 잡기 → GET → 확정 → PUT → 색인] --> 모듈
     P[회의 뒤 요약 그래프<br/>첫 노드 = 회의 뒤 확정] --> 모듈
@@ -35,8 +37,8 @@ flowchart LR
 
 | 파일 | 지금 무엇인가 | 무엇으로 바뀌나 |
 |---|---|---|
-| `src/heymoa/application/dto/agendas.py` | (신규) | `AgendaDto`(id 또는 ref·제목·완료·planned·명제 id들)·`NoteAgendasDto`(asOfSequence·안건들). 불변식: 명제는 최대 한 안건 |
-| `src/heymoa/application/services/agendas/` | (신규) | `inputs.py`(새로·증분 입력 조립, 대표 고르기), `resolve.py`(번호 → 안건, `align`·`follow`, 0개 안건 삭제와 planned 보호), `live_settle_service.py`(폴링·담당 잡기·묶음 세기) |
+| `src/heymoa/application/dto/agendas.py` | (신규) | `AgendaDto`(id 또는 ref·제목·완료·명제 id들)·`NoteAgendasDto`(asOfSequence·안건들). 불변식: 명제는 최대 한 안건 |
+| `src/heymoa/application/services/agendas/` | (신규) | `inputs.py`(새로·증분 입력 조립, 대표 고르기), `resolve.py`(번호 → 안건, `align`·`follow`, 0개 안건 삭제), `live_settle_service.py`(폴링·담당 잡기·묶음 세기) |
 | `src/heymoa/application/interfaces/agendas.py` | (신규) | port 셋: `NoteAgendas`(load·save), `AgendaSettler`(확정 호출), `AgendaIndex`(제목 임베딩 넣기·지우기·찾기) |
 | `src/heymoa/application/policies/agendas.py` · `infrastructure/policies/agendas.yml` | (신규) | 확정 정책: 주기·새로 확정 문턱·대표 수·재시도·모델 사양(회의 중·회의 뒤) |
 | `src/heymoa/infrastructure/agent/agendas/` | (신규) | `model_io.py`(렌더·출력 스키마), `settle_graph.py`(확정 하위 그래프), `live_settle_graph.py` |
@@ -57,7 +59,7 @@ flowchart LR
 ## 순서
 
 ### 1. 안건 확정 모듈의 순수 함수
-- 바꾸는 것: `dto/agendas.py`, `services/agendas/inputs.py`·`resolve.py`(실험 `settle._render` 의 입력 규칙, `lean._incremental`·`_follow`, `score.align` 을 옮김), `planned` 보호
+- 바꾸는 것: `dto/agendas.py`, `services/agendas/inputs.py`·`resolve.py`(실험 `settle._render` 의 입력 규칙, `lean._incremental`·`_follow`, `score.align` 을 옮김)
 - 검증: `uv run pytest tests/unit/application/agendas -q`
 - 되돌리기: 신규 파일뿐이라 revert 로 끝
 
@@ -93,7 +95,7 @@ flowchart LR
 
 ### 8. tester·재측정·짝 검사
 - 지시문 재측정: 운영 지시문·렌더는 실험과 세 곳이 다르다(앞서 정한 번호를 그대로 쓰라는 문장, 「끝난 회의」·이탈·관계 정의 줄 삭제, 회의 중 화자 이름 없음). 구조가 같아 그대로 반영하고, 9단계까지 전부 옮긴 뒤 마지막에 실험 회의 셋으로 다시 잰다(사용자 결정)
-- tester 가 실패 경로를 더한다(빈 답 3번 실패 시 직전 유지, 회의 종료 409, 0개 planned 안건 유지, 재분석 시 id 유지, 합치기·쪼개기 id).
+- tester 가 실패 경로를 더한다(빈 답 3번 실패 시 직전 유지, 회의 종료 409, 재분석 시 id 유지, 합치기·쪼개기 id).
 - server ① 브랜치 이미지로 `uv run pytest -m "pair and not eval"` 를 돌린다. 이미지가 없으면 판정 못 함으로 둔다.
 
 ### 9. 채팅 안건 검색 도구

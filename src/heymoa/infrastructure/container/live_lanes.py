@@ -31,6 +31,7 @@ from heymoa.infrastructure.llm.decisions import JevDecisions
 from heymoa.infrastructure.llm.prompts import PromptSource
 from heymoa.infrastructure.llm.registry import ModelRegistry
 from heymoa.infrastructure.llm.tokenizer import TiktokenCodec
+from heymoa.infrastructure.observability.live_agendas import LiveAgendasObserver
 from heymoa.infrastructure.observability.live_dispatch import LiveDispatchObserver
 from heymoa.infrastructure.observability.live_index import LiveIndexObserver
 from heymoa.infrastructure.observability.live_relations import LiveRelationObserver
@@ -177,7 +178,7 @@ def live_agendas(
         agendas,
     )
     service = LiveAgendaSettleService(settlement, registry.get(AgendaSettleQueueDao), agendas)
-    return LiveAgendaWorker(service, interval_seconds=agendas.poll_seconds)
+    return LiveAgendaWorker(service, LiveAgendasObserver(), interval_seconds=agendas.poll_seconds)
 
 
 def live_index(

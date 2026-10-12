@@ -29,7 +29,7 @@ def to_note_agendas(
     """확정 답을 노트의 안건 묶음 전체로 만듭니다.
 
     안건 번호는 먼저 소속이 가장 많이 겹치는 직전 안건에 일대일로 잇고, 남은 번호가 출발점 번호와 같으면
-    그 안건을 잇습니다. 둘 다 아니면 새 안건입니다. 보내지 않은 명제는
+    그 안건을 잇습니다. 둘 다 아니면 새 안건입니다. 보내지 않았거나 답에서 빠진 명제는
     직전 안건의 대표가 가장 많이 옮겨 간 안건을 따라가야 합치기·빼기가 남습니다. 소속이 없어진 안건은
     지웁니다.
 
@@ -45,10 +45,10 @@ def to_note_agendas(
     members: dict[Tsid, _Target | None] = {}
     for proposal in all_proposals:
         before = prior.agenda_of(proposal)
-        if proposal in sent:
-            number = got.get(proposal)
+        if proposal in got:
+            number = got[proposal]
             members[proposal] = None if number is None else target.get(number)
-        elif before is not None:
+        elif before is not None:  # 보내지 않았거나 답에서 빠진 명제는 직전 소속을 따라갑니다
             key = before.key
             members[proposal] = follow.get(key, key)
     return NoteAgendasDto(as_of_sequence, _agendas(prior, by_number, target, members))

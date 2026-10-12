@@ -21,6 +21,10 @@ from sqlalchemy.orm import Mapped, mapped_column
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid
 from heymoa.application.interfaces.deleted_notes import DeletedNoteRepository, NoteDeletionDto
 from heymoa.infrastructure.injection import component
+from heymoa.infrastructure.persistence.agendas.records import (
+    AgendaIndexRecord,
+    AgendaSettleProgressRecord,
+)
 from heymoa.infrastructure.persistence.database.base_dao import BaseDao, transactional
 from heymoa.infrastructure.persistence.database.columns import Base, TsidColumn
 from heymoa.infrastructure.persistence.database.transaction import current_session
@@ -65,6 +69,8 @@ _NOTE_RECORDS: tuple[Any, ...] = (
     ProposalIndexRecord,
     _TranscriptEmbeddingRecord,
     RelationEventRecord,
+    AgendaIndexRecord,
+    AgendaSettleProgressRecord,
 )
 
 _RUN = MeetingRunRecord

@@ -75,3 +75,19 @@ def test_unmatched_agenda_becomes_new_ref() -> None:
     answer = _answer([(9, "새 안건")], [(6, 9)])
     result = to_note_agendas(PRIOR, numbering, request, answer, [P[6]], 9)
     assert [a.ref for a in result.agendas if a.proposal_ids] == ["new-9"]
+
+
+def test_member_missing_from_answer_keeps_its_agenda() -> None:
+    """모델이 보낸 명제 하나를 답에서 빠뜨려도 그 명제의 직전 소속을 지우지 않습니다."""
+    request, numbering = build_incremental_request(PRIOR, [_proposal(i) for i in range(6)], 2)
+    answer = _answer([(1, "예산"), (2, "일정"), (3, "채용")], [(3, 1), (4, 2), (5, 3)])
+    result = to_note_agendas(PRIOR, numbering, request, answer, P[:6], 9)
+    assert result.agenda_of(P[2]) == result.agenda_of(P[3])
+
+
+def test_member_answered_unassigned_leaves_its_agenda() -> None:
+    """「소속 없음」으로 답한 명제는 빠뜨린 명제와 달리 안건에서 뺍니다."""
+    request, numbering = build_incremental_request(PRIOR, [_proposal(i) for i in range(6)], 2)
+    answer = _answer([(1, "예산"), (2, "일정"), (3, "채용")], [(2, None), (3, 1), (4, 2), (5, 3)])
+    result = to_note_agendas(PRIOR, numbering, request, answer, P[:6], 9)
+    assert result.agenda_of(P[2]) is None

@@ -8,6 +8,7 @@ from heymoa.application.identifiers.tsid import Tsid, new_tsid
 from heymoa.application.interfaces.agendas import (
     AgendaSettleQueue,
     NoteAgendasError,
+    NoteAgendasRejectedError,
     NoteMeetingEndedError,
 )
 from heymoa.application.policies.agendas import AgendaSettlePolicy
@@ -59,15 +60,30 @@ async def test_settled_note_records_its_batches() -> None:
     assert queue.marked == [16]
 
 
-async def test_failed_write_still_records_batches() -> None:
+async def test_rejected_write_still_records_batches() -> None:
+    """다시 해도 같은 거절이라, 남기지 않으면 tick 마다 같은 확정 호출을 다시 냅니다."""
     queue = Queue()
-    report = await _service(Flow(NoteAgendasError("down")), queue).tick()
-    assert (report.failed, queue.marked) == (1, [16])
+    report = await _service(Flow(NoteAgendasRejectedError("bad")), queue).tick()
+    assert (report.failures, queue.marked) == (("NoteAgendasRejectedError",), [16])
+
+
+async def test_transient_server_failure_keeps_batches_for_retry() -> None:
+    """묶음 수를 남기면 새 묶음이 쌓이기 전까지 그 회의를 다시 집지 않아 확정을 잃습니다."""
+    queue = Queue()
+    await _service(Flow(NoteAgendasError("down")), queue).tick()
+    assert queue.marked == []
+
+
+async def test_transient_server_failure_holds_claim_until_lease_expires() -> None:
+    """담당을 놓으면 장애 동안 5 초마다 확정 호출을 다시 냅니다."""
+    queue = Queue()
+    await _service(Flow(NoteAgendasError("down")), queue).tick()
+    assert queue.released == 0
 
 
 async def test_meeting_ended_is_not_a_failure() -> None:
     report = await _service(Flow(NoteMeetingEndedError()), Queue()).tick()
-    assert (report.settled, report.failed) == (1, 0)
+    assert (report.settled, report.failures) == (1, ())
 
 
 async def test_note_held_by_another_task_is_skipped() -> None:
@@ -78,7 +94,7 @@ async def test_note_held_by_another_task_is_skipped() -> None:
 
 async def test_claim_is_released_after_failure() -> None:
     queue = Queue()
-    await _service(Flow(NoteAgendasError("down")), queue).tick()
+    await _service(Flow(RuntimeError("bug")), queue).tick()
     assert queue.released == 1
 
 
@@ -91,7 +107,7 @@ async def test_unexpected_failure_does_not_stop_other_notes() -> None:
 
     queue = TwoNotes()
     report = await _service(Flow(RuntimeError("snapshot")), queue).tick()
-    assert (report.failed, queue.marked) == (2, [16, 8])
+    assert (len(report.failures), queue.marked) == (2, [16, 8])
 
 
 async def test_release_failure_does_not_stop_the_tick() -> None:

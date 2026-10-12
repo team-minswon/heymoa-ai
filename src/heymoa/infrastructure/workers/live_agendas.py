@@ -1,12 +1,19 @@
 import asyncio
-import logging
 from collections.abc import Awaitable, Callable
+from typing import Protocol
 
-from heymoa.application.services.agendas.live_settle_service import LiveAgendaSettleService
+from heymoa.application.services.agendas.live_settle_service import (
+    AgendaTickReport,
+    LiveAgendaSettleService,
+)
 
 __all__ = ["LiveAgendaWorker"]
 
-logger = logging.getLogger(__name__)
+
+class AgendaObserver(Protocol):
+    def report_tick(self, report: AgendaTickReport) -> None: ...
+
+    def report_failure(self, error: BaseException) -> None: ...
 
 
 class LiveAgendaWorker:
@@ -15,11 +22,13 @@ class LiveAgendaWorker:
     def __init__(
         self,
         service: LiveAgendaSettleService,
+        observer: AgendaObserver,
         *,
         interval_seconds: float,
         sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
     ) -> None:
         self._service = service
+        self._observer = observer
         self._interval = interval_seconds
         self._sleep = sleep
 
@@ -27,14 +36,8 @@ class LiveAgendaWorker:
         while True:
             try:
                 report = await self._service.tick()
-            except Exception:  # noqa: BLE001 — 한 주기의 실패가 작업을 멈추지 않습니다
-                logger.exception("회의 중 안건 확정 주기 실패")
+            except Exception as error:  # noqa: BLE001 — 한 주기의 실패가 작업을 멈추지 않습니다
+                self._observer.report_failure(error)
             else:
-                if report.due:
-                    logger.info(
-                        "회의 중 안건 확정: due=%s settled=%s failed=%s",
-                        report.due,
-                        report.settled,
-                        report.failed,
-                    )
+                self._observer.report_tick(report)
             await self._sleep(self._interval)
