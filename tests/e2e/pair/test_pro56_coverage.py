@@ -281,9 +281,9 @@ def test_R2_할_일_카드는_프로젝트를_id_없이_이름으로_보입니�
     created: tuple[Asked, Frames], server_sql: Sql
 ) -> None:
     asked, _ = created
-    summary = asked.card()["summary"]
+    shown = json.dumps(asked.card()["card"], ensure_ascii=False)
     project = server_sql(f"SELECT name FROM projects WHERE id = '{PROJECT}'")
-    assert (f"프로젝트: {project}" in summary, SERVER_ID.search(summary)) == (True, None)
+    assert (project in shown, SERVER_ID.search(shown)) == (True, None)
 
 
 def test_R15_바깥_쓰기_스위치가_꺼져도_heymoa_쓰기는_돕니다(
@@ -341,14 +341,16 @@ def narrated(
         fake_model("/configure", {})
 
 
-def test_F2_단계_문장은_진행_줄로만_나가고_token_에_섞이지_않습니다(narrated: Frames) -> None:
+def test_F2_진행_문장은_본문_token_으로_나가고_생각_과정에_섞이지_않습니다(
+    narrated: Frames,
+) -> None:
     thinking = "".join(f["data"]["text"] for f in narrated if f["event"] == "thinking_delta")
     tokens = "".join(f["data"]["delta"] for f in narrated if f["event"] == "token")
     assert (
-        SAY_ORCHESTRATOR in thinking,
-        SAY_PROVIDER in thinking,
         SAY_ORCHESTRATOR in tokens,
         SAY_PROVIDER in tokens,
+        SAY_ORCHESTRATOR in thinking,
+        SAY_PROVIDER in thinking,
     ) == (True, True, False, False)
 
 
@@ -403,20 +405,21 @@ def test_R14_카드가_server_에서_읽은_바뀌기_전_값과_바뀐_뒤_값�
     review_update: tuple[str, str, Asked, Frames],
 ) -> None:
     _, before, asked, _ = review_update
-    assert f"기한: {before or '없음'} → {DUE}" in asked.card()["summary"]
+    rows = asked.card()["card"]["fields"]
+    assert {"label": "기한", "before": before or "없음", "after": DUE} in rows
 
 
 def test_R1_검토_항목_카드는_회의와_항목을_id_없이_이름으로_보입니다(
     review_update: tuple[str, str, Asked, Frames], note: str, server_sql: Sql
 ) -> None:
     item, _, asked, _ = review_update
-    summary = asked.card()["summary"]
+    shown = json.dumps(asked.card()["card"], ensure_ascii=False)
     title = server_sql(f"SELECT title FROM notes WHERE id = '{note}'")
     content = server_sql(f"SELECT content FROM meeting_review_items WHERE item_id = '{item}'")
     assert (
-        f"회의록: {title}" in summary,
-        " ".join(content.split())[:20] in summary,
-        SERVER_ID.search(summary),
+        title in asked.card()["card"]["target"],
+        " ".join(content.split())[:20] in shown,
+        SERVER_ID.search(shown),
     ) == (True, True, None)
 
 
@@ -513,11 +516,15 @@ def test_R5_회의_결과_메일이_승인_뒤_한_건_접수됩니다(
 
 
 def test_R5_메일_카드가_받는_사람과_본문_전문을_보입니다(mailed: tuple[Asked, Frames]) -> None:
-    summary = mailed[0].card()["summary"]
+    card = mailed[0].card()["card"]
+    shown = json.dumps(card, ensure_ascii=False)
     assert (
-        "받는 사람 1명: 민수" in summary,
-        "결정: 목요일 배포\n할 일: 배포 체크리스트" in summary,
-        SERVER_ID.search(summary),
+        any(
+            row["label"].startswith("받는 사람") and row["value"] == "민수"
+            for row in card["fields"]
+        ),
+        card["body"]["text"].startswith("결정: 목요일 배포\n할 일: 배포 체크리스트"),
+        SERVER_ID.search(shown),
     ) == (True, True, None)
 
 
