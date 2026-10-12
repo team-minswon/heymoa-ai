@@ -236,7 +236,7 @@ def _agendas_node(
         if timeline.ordered:
             settled, failure = await _attempt(run, seconds)
         agendas = _pick_agendas(timeline, settled, prior, policy)
-        return {"agendas": agendas, "segmentation": failure, "as_of": as_of}
+        return {"agendas": agendas, "segmentation": failure, "as_of": _as_of(settled, prior, as_of)}
 
     return node
 
@@ -252,6 +252,18 @@ def _pick_agendas(
     if chosen is None:
         return build_agendas(timeline, policy)
     return build_settled_agendas(timeline, chosen, policy)
+
+
+def _as_of(settled: NoteAgendasDto | None, prior: NoteAgendasDto, end: int) -> int:
+    """고른 안건이 실제로 반영한 발화입니다. 회의 중 확정으로 물러섰으면 그 확정의 sequence 입니다.
+
+    회의 끝을 싣으면 화면이 그 뒤 명제를 「확정이 보고도 어디에도 넣지 않은 명제」로 읽습니다.
+    """
+    if settled is not None:
+        return settled.as_of_sequence or end
+    if prior.agendas and prior.as_of_sequence is not None:
+        return prior.as_of_sequence
+    return end
 
 
 def _fan_out(policy: AgendaSummaryPolicy) -> Callable[[_State], list[Send | str]]:

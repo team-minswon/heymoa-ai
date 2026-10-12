@@ -215,9 +215,9 @@ def index(database: TransactionRunner) -> tuple[AgendaIndexDao, _Embeddings]:
     return AgendaIndexDao(database, embeddings), embeddings
 
 
-def _agendas(*titled: tuple[Tsid, str]) -> NoteAgendasDto:
+def _agendas(*titled: tuple[Tsid, str], as_of: int = 1) -> NoteAgendasDto:
     return NoteAgendasDto(
-        1, tuple(AgendaDto(agenda_id, None, title, False, ()) for agenda_id, title in titled)
+        as_of, tuple(AgendaDto(agenda_id, None, title, False, ()) for agenda_id, title in titled)
     )
 
 
@@ -331,3 +331,15 @@ async def test_벡터_없는_제목은_검색에_나오지_않는다(
     await store.save_titles(NOTE, _agendas((BUDGET, "예산")))
 
     assert await store.find_similar(NoteScopeVo("ws", (str(NOTE),)), "예산", 10) == []
+
+
+async def test_늦게_닿은_옛_묶음은_새_색인을_덮지_않는다(
+    database: TransactionRunner, index: tuple[AgendaIndexDao, _Embeddings]
+) -> None:
+    """회의 중 쓰기의 임베딩이 늦어 회의 뒤 쓰기보다 나중에 닿아도 회의 뒤 안건이 남습니다."""
+    store, _ = index
+    await store.save_titles(NOTE, _agendas((BUDGET, "예산"), as_of=20))
+
+    await store.save_titles(NOTE, _agendas((BUDGET, "예산"), (SCHEDULE, "일정"), as_of=10))
+
+    assert set(_rows(database, NOTE)) == {str(BUDGET)}

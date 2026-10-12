@@ -69,53 +69,64 @@ class LiveAgendaSettleService:
         )
 
     async def _settle(self, note: DueNoteDto) -> _Outcome:
-        """회의 하나를 맡아 확정합니다. 한 회의가 느려도 같은 tick 의 다른 회의를 기다리게 하지 않습니다.
+        """회의 하나를 맡아 확정합니다. 끝은 둘 중 하나입니다(`docs/design/agent-graphs.md` 실패 처리 표).
 
-        server 일시 장애(안건 행·스냅숏·전사)면 묶음 수를 남기지 않고 담당도 놓지 않습니다. 담당이 만료되면 다음 tick 이 다시
-        집어서, 장애 동안 tick 마다 확정 호출을 다시 내지 않으면서도 그 회의를 놓치지 않습니다. 거절이나 그 밖의
-        실패는 다시 해도 같으므로 묶음 수를 남기고 다음 확정은 묶음이 더 쌓인 뒤입니다.
+        - 소비: 묶음 수를 남기고 담당을 놓습니다. 성공·회의 종료·거절·그 밖의 실패입니다. 다음 확정은 묶음이 더 쌓인 뒤입니다
+        - 다시: 남기지 않고 담당을 쥡니다. 다시 하면 달라질 server·전사 일시 장애뿐이고, 담당이 만료되면 다시 집힙니다
         """
         owner = new_tsid()
         try:
             taken = await self._queue.claim(note.note_id, owner, self._policy.lease_seconds)
-        except Exception as error:  # noqa: BLE001 — 회의 하나의 담당 실패가 같은 tick 의 다른 회의를 막지 않습니다
-            logger.warning("회의 중 안건 담당 잡기 실패: note_id=%s error=%s", note.note_id, error)
-            return _Outcome(error_type=type(error).__name__)
+        except Exception as claim_error:  # noqa: BLE001 — 회의 하나의 담당 실패가 같은 tick 의 다른 회의를 막지 않습니다
+            return _Outcome(error_type=type(claim_error).__name__)
         if not taken:
             return _TAKEN
-        try:
-            await self._settlement.settle_note(note)
-        except NoteMeetingEndedError:
-            pass
-        except NoteAgendasRejectedError as error:
-            logger.warning("회의 중 안건 쓰기 거절: note_id=%s error=%s", note.note_id, error)
-            await self._release(note, owner)
-            return _Outcome(error_type=type(error).__name__)
-        except (NoteAgendasError, LiveRetryableError) as error:
-            logger.warning(
-                "회의 중 안건 읽기·쓰기 일시 실패: note_id=%s error=%s", note.note_id, error
-            )
-            return _Outcome(error_type=type(error).__name__)
-        except Exception as error:  # noqa: BLE001 — 회의 하나의 실패가 같은 tick 의 다른 회의를 막지 않습니다
-            logger.exception("회의 중 안건 확정 실패: note_id=%s", note.note_id)
-            await self._release(note, owner)
-            return _Outcome(error_type=type(error).__name__)
+        settle_error = await self._settle_note(note)
+        failure = None if settle_error is None else type(settle_error).__name__
+        if _is_retryable(settle_error):
+            return _Outcome(error_type=failure)
         # 쓴 뒤 취소돼도 묶음 수는 끝까지 남겨야 같은 묶음을 다시 확정하지 않습니다
         release = asyncio.ensure_future(self._release(note, owner))
         try:
-            await asyncio.shield(release)
+            unreleased = await asyncio.shield(release)
         except asyncio.CancelledError:
             await release
             raise
-        return _Outcome(settled=True)
+        return _Outcome(
+            settled=failure is None and unreleased is None, error_type=failure or unreleased
+        )
 
-    async def _release(self, note: DueNoteDto, owner: Tsid) -> None:
-        """묶음 수를 남기고 담당을 놓습니다. 저장 실패는 남기기만 하고 다른 회의로 넘어갑니다.
+    async def _settle_note(self, note: DueNoteDto) -> Exception | None:
+        """확정하고 실패를 값으로 돌려줍니다. 회의 종료는 회의 뒤 확정이 맡으므로 실패가 아닙니다."""
+        try:
+            await self._settlement.settle_note(note)
+        except NoteMeetingEndedError:
+            return None
+        except Exception as error:  # noqa: BLE001 — 회의 하나의 실패가 같은 tick 의 다른 회의를 막지 않습니다
+            logger.warning(
+                "회의 중 안건 확정 실패: note_id=%s error_type=%s",
+                note.note_id,
+                type(error).__name__,
+            )
+            return error
+        return None
+
+    async def _release(self, note: DueNoteDto, owner: Tsid) -> str | None:
+        """묶음 수를 남기고 담당을 놓습니다. 저장에 실패하면 그 오류 종류를 돌려주고 다른 회의로 넘어갑니다.
 
         담당은 만료되면 다른 태스크가 넘겨받으므로, 놓지 못해도 회의가 영영 묶이지 않습니다.
         """
         try:
             await self._queue.mark_settled_batches(note.note_id, note.processed_batches)
             await self._queue.unclaim(note.note_id, owner)
-        except Exception:  # noqa: BLE001 — 회의 하나의 저장 실패가 tick 을 멈추지 않습니다
+        except Exception as error:  # noqa: BLE001 — 회의 하나의 저장 실패가 tick 을 멈추지 않습니다
             logger.exception("회의 중 안건 확정 마무리 실패: note_id=%s", note.note_id)
+            return type(error).__name__
+        return None
+
+
+def _is_retryable(error: Exception | None) -> bool:
+    """다시 하면 달라질 실패입니다. 거절은 server 가 같은 요청에 같은 답을 하므로 아닙니다."""
+    if isinstance(error, NoteAgendasRejectedError):
+        return False
+    return isinstance(error, (NoteAgendasError, LiveRetryableError))

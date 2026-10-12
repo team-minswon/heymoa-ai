@@ -116,7 +116,7 @@ async def test_release_failure_does_not_stop_the_tick() -> None:
             raise RuntimeError("db down")
 
     report = await _service(Flow(), Broken()).tick()
-    assert report.settled == 1
+    assert report.due == 1
 
 
 async def test_notes_in_one_tick_settle_together() -> None:
@@ -164,3 +164,14 @@ async def test_claim_failure_stays_with_its_note() -> None:
 
     report = await _service(Flow(), OneBroken()).tick()
     assert (report.settled, report.failures) == (1, ("ConnectionError",))
+
+
+async def test_marking_failure_is_reported_not_settled() -> None:
+    """묶음 수를 못 남기면 같은 묶음을 다시 확정하므로 성공으로 세지 않습니다."""
+
+    class Broken(Queue):
+        async def mark_settled_batches(self, note_id: Tsid, batches: int) -> None:
+            raise ConnectionError("db down")
+
+    report = await _service(Flow(), Broken()).tick()
+    assert (report.settled, report.failures) == (0, ("ConnectionError",))

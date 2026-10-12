@@ -23,6 +23,8 @@ class LiveAgendasObserver:
         self._duration = self._meter.create_histogram("heymoa.live_agendas.duration", unit="ms")
         self._failing: str | None = None
         """마지막으로 로그를 낸 주기 실패 종류입니다. 주기가 성공하면 비웁니다."""
+        self._note_failing: set[str] = set()
+        """지난 주기에 회의 단위로 난 실패 종류입니다. 새로 난 종류만 로그를 냅니다."""
 
     def report_tick(self, report: AgendaTickReport) -> None:
         try:
@@ -30,6 +32,9 @@ class LiveAgendasObserver:
             self._settled.add(report.settled)
             for error_type in report.failures:
                 self._failures.add(1, {"stage": "note", "error_type": error_type})
+            for error_type in set(report.failures) - self._note_failing:
+                logger.warning("회의 중 안건 확정 회의 실패: error_type=%s", error_type)
+            self._note_failing = set(report.failures)
             if report.due:
                 outcome = "failure" if report.failures else "success"
                 self._duration.record(report.elapsed_ms, {"outcome": outcome})

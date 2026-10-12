@@ -29,6 +29,7 @@ def upgrade() -> None:
         sa.Column("title", sa.Text(), nullable=False),
         sa.Column("embedding", Vector(DIMENSIONS), nullable=True),
         sa.Column("embedding_model", sa.Text(), nullable=True),
+        sa.Column("as_of_sequence", sa.Integer(), nullable=True),
     )
     op.create_index("ix_agenda_index_note_id", "agenda_index", ["note_id"])
     op.execute(

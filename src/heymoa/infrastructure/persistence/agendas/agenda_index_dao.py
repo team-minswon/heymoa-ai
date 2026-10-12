@@ -4,7 +4,7 @@ import logging
 from dataclasses import asdict, dataclass
 from typing import Annotated
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.dialects.postgresql import insert
 
 from heymoa.application.dto.agendas import NoteAgendasDto
@@ -52,10 +52,17 @@ class AgendaIndexDao(BaseDao, AgendaIndex, AgendaReader):
                 )
         embedded = dict(zip(stale, vectors, strict=False))
         rows = [
-            _IndexRow(k, note_id, titles[k], embedded.get(k), self._model_of(k in embedded))
+            _IndexRow(
+                k,
+                note_id,
+                titles[k],
+                embedded.get(k),
+                self._model_of(k in embedded),
+                agendas.as_of_sequence,
+            )
             for k in stale
         ]
-        await self._replace(note_id, frozenset(titles), rows)
+        await self._replace(note_id, agendas.as_of_sequence, frozenset(titles), rows)
 
     def _model_of(self, embedded: bool) -> str | None:
         return self._embeddings.model if embedded else None
@@ -94,8 +101,23 @@ class AgendaIndexDao(BaseDao, AgendaIndex, AgendaReader):
         return {k: _Indexed(t, model) for k, t, model in current_session().execute(statement)}
 
     @transactional()
-    def _replace(self, note_id: Tsid, alive: frozenset[Tsid], rows: list["_IndexRow"]) -> None:
+    def _replace(
+        self,
+        note_id: Tsid,
+        as_of: int | None,
+        alive: frozenset[Tsid],
+        rows: list["_IndexRow"],
+    ) -> None:
+        """이 노트의 색인을 안건 묶음으로 맞춥니다. 색인이 이미 더 뒤의 묶음이면 손대지 않습니다.
+
+        임베딩은 트랜잭션 밖이라, 먼저 시작한 회의 중 쓰기가 회의 뒤 쓰기보다 늦게 닿을 수 있습니다.
+        """
         session = current_session()
+        newest = session.scalar(
+            select(func.max(_INDEX.as_of_sequence)).where(_INDEX.note_id == note_id)
+        )
+        if newest is not None and (as_of is None or as_of < newest):
+            return
         session.execute(
             delete(_INDEX).where(_INDEX.note_id == note_id, _INDEX.agenda_id.not_in(alive))
         )
@@ -108,9 +130,13 @@ class AgendaIndexDao(BaseDao, AgendaIndex, AgendaReader):
                         "title": statement.excluded.title,
                         "embedding": statement.excluded.embedding,
                         "embedding_model": statement.excluded.embedding_model,
+                        "as_of_sequence": statement.excluded.as_of_sequence,
                     },
                 )
             )
+        session.execute(
+            update(_INDEX).where(_INDEX.note_id == note_id).values(as_of_sequence=as_of)
+        )
 
 
 @dataclass(frozen=True, slots=True)
@@ -134,3 +160,4 @@ class _IndexRow:
     title: str
     embedding: list[float] | None
     embedding_model: str | None
+    as_of_sequence: int | None

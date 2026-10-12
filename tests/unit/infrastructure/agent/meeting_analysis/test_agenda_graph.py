@@ -1233,6 +1233,13 @@ async def test_요약은_마지막_발화를_확정_기준_sequence_로_싣습�
     assert summary.result.as_of_sequence == 40
 
 
+async def test_회의_중_확정으로_물러서면_그_확정의_sequence_를_싣습니다() -> None:
+    """회의 끝을 싣으면 화면이 그 뒤 명제를 「확정이 보고도 어디에도 넣지 않은 명제」로 읽습니다."""
+    summary = await summarize(decisions(6), Agendas(), settler=Settler(None), prior=LIVE)
+
+    assert summary.result.as_of_sequence == 20
+
+
 async def test_회의_뒤_확정은_전사_전체를_싣습니다() -> None:
     settler = Settler()
 
