@@ -88,7 +88,7 @@ flowchart LR
 - 되돌리기: revert. server 가 prior-notes 를 끄면 연결 없이 예전처럼 돈다
 
 ### 7. 채팅 도구 교체
-- 바꾸는 것: `project_knowledge_summary` 와 summary 체인(`dto/knowledge_summary.py`·`server/schemas/knowledge_summary.py`·`read_summary` 셋·`render_summary`) 삭제, `meeting-links` 내부 조회 도구 추가, 관련 테스트·픽스처·`prompts.yml` 탐색 지시문 언급
+- 바꾸는 것: `project_knowledge_summary` 와 summary 체인(`dto/knowledge_summary.py`·`server/schemas/knowledge_summary.py`·`read_summary` 셋·`render_summary`) 삭제, `meeting-links` 내부 조회 도구 추가, 관련 테스트·픽스처·`prompts.yml` 탐색 지시문 언급. 내부 경로는 다른 에이전트 읽기와 같이 `requestedBy`·`turnId` 가 필수이고 멤버십을 검사하므로(server `8a2417a0`), 지식 조회(`knowledge_request.py`, 경로가 `knowledge/` 로 고정)가 아니라 에이전트 읽기 패턴(`infrastructure/tools/heymoa/reads.py` 의 `deps.heymoa.read(path, turn, ids)`)을 따른다
 - 검증: `uv run pytest -q tests/unit/infrastructure/tools tests/unit/infrastructure/server tests/unit/infrastructure/agent/chatbot -n 4`
 - 되돌리기: revert
 
