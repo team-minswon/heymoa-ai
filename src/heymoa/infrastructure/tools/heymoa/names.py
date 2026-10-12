@@ -6,6 +6,7 @@
 
 import logging
 import re
+import unicodedata
 from collections.abc import Iterator, Mapping
 from typing import Any
 
@@ -119,12 +120,17 @@ def _distinct(names: _Seen, wanted: set[str]) -> dict[str, str]:
     """
     counts: dict[tuple[str, str], int] = {}
     for seen in names.values():
-        counts[seen] = counts.get(seen, 0) + 1
+        counts[_kind(seen)] = counts.get(_kind(seen), 0) + 1
     return {
-        key: f"{seen[1]} ({tail_of(key)})" if counts[seen] > 1 else seen[1]
+        key: f"{seen[1]} ({tail_of(key)})" if counts[_kind(seen)] > 1 else seen[1]
         for key, seen in names.items()
         if key in wanted
     }
+
+
+def _kind(seen: tuple[str, str]) -> tuple[str, str]:
+    """멤버와 손님은 카드의 담당 칸에 이름만 서므로 한 종류로 셉니다."""
+    return ("person" if seen[0] in ("userId", "guestId") else seen[0], seen[1])
 
 
 async def _safe(read: Any) -> Any:
@@ -145,12 +151,18 @@ def _take(names: _Seen, rows: Any, id_key: str, name_key: str) -> None:
         if not isinstance(row, Mapping):
             continue
         key, name = row.get(id_key), row.get(name_key)
-        if isinstance(key, str) and isinstance(name, str) and name.strip():
-            names.setdefault(key, (id_key, _short(name)))
+        if isinstance(key, str) and isinstance(name, str) and (short := _short(name)):
+            names.setdefault(key, (id_key, short))
 
 
 def _short(name: str) -> str:
-    flat = " ".join(name.split())
+    """한 줄의 보이는 글자로 편 이름입니다. 이름이 카드 줄이나 「전 → 후」를 꾸미지 못하게 합니다.
+
+    줄바꿈은 빈칸이 되고, 제어·서식 글자(방향 바꿈, 폭 없는 글자)는 빠지고, 카드의 화살표는 `->` 가 됩니다.
+    """
+    text = unicodedata.normalize("NFKC", name).replace("→", "->")
+    kept = "".join(c for c in text if c.isspace() or not unicodedata.category(c).startswith("C"))
+    flat = " ".join(kept.split())
     return flat if len(flat) <= NAME_CHARS else flat[: NAME_CHARS - 1] + "…"
 
 
