@@ -56,7 +56,7 @@ def _ref_siblings(node: Any, path: str = "") -> list[str]:
         reconciliation_output(3),
         link_candidate_output(3, 4),
         link_verify_output(3),
-        agenda_link_output(3),
+        agenda_link_output(2, 3),
     ],
 )
 def test_출력_스키마의_참조_옆에_키워드가_없습니다(schema: type[BaseModel]) -> None:

@@ -21,6 +21,8 @@ from heymoa.application.dto.meeting_analysis.assignment import (
     AssignmentInputDto,
 )
 from heymoa.application.dto.meeting_analysis.meeting_links import (
+    AgendaLinkDraftDto,
+    AgendaLinkInputDto,
     LinkAnswerDraftDto,
     LinkCandidateInputDto,
     LinkHypothesisDraftDto,
@@ -47,8 +49,10 @@ from heymoa.infrastructure.agent.analysis.agenda import (
     synthesis_output,
 )
 from heymoa.infrastructure.agent.analysis.meeting_links import (
+    agenda_link_output,
     link_candidate_output,
     link_verify_output,
+    render_agenda_link,
     render_link_candidates,
     render_link_verify,
 )
@@ -146,6 +150,19 @@ class LangChainMeetingGenerator:
             "link_verify",
         )
         return verified.to_drafts()
+
+    async def link_agendas(
+        self, inputs: AgendaLinkInputDto, run_id: Tsid
+    ) -> tuple[AgendaLinkDraftDto, ...]:
+        linked = await self._generate(
+            render_agenda_link(inputs),
+            self._policy.meeting_links.agenda,
+            agenda_link_output(len(inputs.heres), len(inputs.pool)),
+            AnalysisRegion.RELATIONS,
+            run_id,
+            "agenda_link",
+        )
+        return linked.to_drafts()
 
     async def read_agenda(
         self, inputs: AgendaReadingInputDto, run_id: Tsid

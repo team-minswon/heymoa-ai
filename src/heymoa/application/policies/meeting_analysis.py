@@ -123,6 +123,8 @@ class MeetingLinksPolicy(BaseModel):
     agenda_members: int = Field(gt=0)
     """안건 이어짐 판정에 안건마다 보이는 소속 명제 수입니다."""
     agenda_candidates: int = Field(gt=0)
+    agenda_batch: int = Field(gt=0)
+    """안건 이어짐 호출 하나에 묶는 이번 회의 안건 수입니다. 안건이 많은 회의는 이만큼씩 나눠 병렬로 부릅니다."""
     """이번 안건마다 제목 임베딩으로 고르는 앞선 안건 수입니다. 3 으로 자르면 이어진 쌍의 40% 를 놓쳤습니다."""
 
 

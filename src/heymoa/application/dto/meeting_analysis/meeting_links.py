@@ -17,6 +17,7 @@ from heymoa.domain.value_objects.proposal import ProposalKind, ProposalStatus
 
 __all__ = [
     "AgendaLinkDraftDto",
+    "AgendaLinkHereDto",
     "AgendaLinkDto",
     "AgendaLinkInputDto",
     "AgendaSketchDto",
@@ -186,13 +187,25 @@ class AgendaSketchDto:
 
 
 @dataclass(frozen=True, slots=True)
+class AgendaLinkHereDto:
+    """이번 회의 안건 하나와, 묶음의 앞선 안건 목록에서 이 안건에 보일 후보의 0 기반 위치입니다."""
+
+    sketch: AgendaSketchDto
+    candidates: tuple[int, ...]
+
+
+@dataclass(frozen=True, slots=True)
 class AgendaLinkInputDto:
-    here: AgendaSketchDto
-    candidates: tuple[AgendaSketchDto, ...]
+    """이번 회의 안건 여럿을 한 호출에 묶습니다. 앞선 안건은 한 번씩만 싣고 번호로 가리킵니다."""
+
+    heres: tuple[AgendaLinkHereDto, ...]
+    pool: tuple[AgendaSketchDto, ...]
 
 
 @dataclass(frozen=True, slots=True)
 class AgendaLinkDraftDto:
+    here: int
+    """입력 이번 안건의 0 기반 위치입니다."""
     candidate: int
-    """입력 후보의 0 기반 위치입니다."""
+    """입력 앞선 안건 목록의 0 기반 위치입니다."""
     linked: bool

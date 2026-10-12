@@ -106,6 +106,7 @@ class LinkVerifyOutput(BaseModel):
 
 class AgendaLinkPairOutput(BaseModel):
     model_config = STRICT
+    b: StrictStr
     a: StrictStr
     grade: Literal["LINKED", "NONE"]
     reason: StrictStr
@@ -118,7 +119,9 @@ class AgendaLinkOutput(BaseModel):
     pairs: list[AgendaLinkPairOutput]
 
     def to_drafts(self) -> tuple[AgendaLinkDraftDto, ...]:
-        return tuple(AgendaLinkDraftDto(_number(p.a), p.grade == "LINKED") for p in self.pairs)
+        return tuple(
+            AgendaLinkDraftDto(_number(p.b), _number(p.a), p.grade == "LINKED") for p in self.pairs
+        )
 
 
 def link_candidate_output(proposals: int, past: int) -> type[LinkCandidateOutput]:
@@ -140,9 +143,12 @@ def link_verify_output(hypotheses: int) -> type[LinkVerifyOutput]:
     return create_model("LinkVerifyOutput", __base__=LinkVerifyOutput, answers=(list[item], ...))
 
 
-def agenda_link_output(candidates: int) -> type[AgendaLinkOutput]:
+def agenda_link_output(heres: int, candidates: int) -> type[AgendaLinkOutput]:
     pair = create_model(
-        "AgendaLinkPairOutput", __base__=AgendaLinkPairOutput, a=(_labels("A", candidates), ...)
+        "AgendaLinkPairOutput",
+        __base__=AgendaLinkPairOutput,
+        b=(_labels("B", heres), ...),
+        a=(_labels("A", candidates), ...),
     )
     return create_model("AgendaLinkOutput", __base__=AgendaLinkOutput, pairs=(list[pair], ...))
 
@@ -173,10 +179,16 @@ def render_link_verify(inputs: LinkVerifyInputDto) -> str:
 
 
 def render_agenda_link(inputs: AgendaLinkInputDto) -> str:
-    return f"B (뒤 회의)\n{_sketch(inputs.here)}\n\n" + "\n\n".join(
-        f"A{n} (앞 회의)\n{_sketch(candidate)}"
-        for n, candidate in enumerate(inputs.candidates, start=1)
+    """앞선 안건은 한 번씩 적고, 이번 안건마다 볼 후보 번호를 붙입니다."""
+    pool = "\n\n".join(
+        f"A{n} (앞 회의)\n{_sketch(sketch)}" for n, sketch in enumerate(inputs.pool, start=1)
     )
+    heres = "\n\n".join(
+        f"B{n} (뒤 회의)\n{_sketch(here.sketch)}\n  후보: "
+        + ", ".join(f"A{i + 1}" for i in here.candidates)
+        for n, here in enumerate(inputs.heres, start=1)
+    )
+    return f"[앞 회의 섹션]\n{pool}\n\n[뒤 회의 섹션]\n{heres}"
 
 
 def _past_head(item: PastItemDto) -> str:

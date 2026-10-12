@@ -1,4 +1,4 @@
-from collections.abc import AsyncGenerator
+from collections.abc import AsyncGenerator, Sequence
 from typing import Protocol
 
 from heymoa.application.dto.meeting_analysis.agenda import AgendaSummaryDto
@@ -12,6 +12,8 @@ from heymoa.application.dto.meeting_analysis.job import (
     MeetingAnalysisRequestDto,
 )
 from heymoa.application.dto.meeting_analysis.meeting_links import (
+    AgendaLinkDraftDto,
+    AgendaLinkInputDto,
     LinkAnswerDraftDto,
     LinkCandidateInputDto,
     LinkHypothesisDraftDto,
@@ -93,6 +95,19 @@ class MeetingLinkJudge(Protocol):
         self, inputs: LinkVerifyInputDto, run_id: Tsid
     ) -> tuple[LinkAnswerDraftDto, ...]:
         """검증 단계 호출 하나입니다. 가설마다 조건 질문의 답을 받습니다. 파싱·호출 실패와 취소는 전파합니다."""
+        ...
+
+    async def link_agendas(
+        self, inputs: AgendaLinkInputDto, run_id: Tsid
+    ) -> tuple[AgendaLinkDraftDto, ...]:
+        """안건 이어짐 호출 하나입니다. 이번 안건마다 후보 앞선 안건의 이어짐 여부를 받습니다.
+        파싱·호출 실패와 취소는 전파합니다."""
+        ...
+
+
+class TextEmbedder(Protocol):
+    async def embed_texts(self, texts: Sequence[str]) -> tuple[tuple[float, ...], ...]:
+        """글마다 벡터 하나를 같은 순서로 돌려줍니다. 실패는 전파합니다."""
         ...
 
 
