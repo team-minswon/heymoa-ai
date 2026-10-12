@@ -343,7 +343,8 @@ def card_update_issue(args: Mapping[str, Any]) -> dict[str, Any] | None:
     """바꾸는 칸마다 지금 값 → 새 값입니다. 지금 값을 못 읽었으면 새 값만 적습니다."""
     if NAMED not in args:
         return None
-    current = args.get(BEFORE) if isinstance(args.get(BEFORE), Mapping) else {}
+    given = args.get(BEFORE)
+    current: Mapping[str, Any] = given if isinstance(given, Mapping) else {}
     card = _card(
         "Linear 이슈 고치기", issues.update_variables(args), args.get(NAMED) or {}, current
     )
