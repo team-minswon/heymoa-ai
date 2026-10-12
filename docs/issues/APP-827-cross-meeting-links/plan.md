@@ -86,8 +86,8 @@ flowchart LR
 - 검증: 가짜 유사도·가짜 judge 단위 테스트(앞선 노트에 안건이 없으면 빈 결과)
 - 되돌리기: revert
 
-### 6. RELATIONS 영역에 싣기 (APP-1054 가 PRO-36 에 들어온 뒤)
-- 바꾸는 것: RELATIONS 생성에 4·5 를 붙이고 안건 이어짐은 회의 뒤 확정 뒤로, RELATIONS 만 온 요청은 안건 조회 client, 결과 DTO·wire·보관본
+### 6. RELATIONS 영역에 싣기 — 확정 공통 노드와 세 갈래 병렬 (APP-1054 가 들어온 뒤)
+- 바꾸는 것: 회의 뒤 안건 확정(`agenda_graph.py` 맨 앞 `agendas` 노드)을 바깥 회의 그래프(`meeting_graph.py`)의 공통 맨 앞 노드로 올려 요약과 안건 이어짐이 한 결과를 쓴다(확정 한 번). RELATIONS 를 하위 그래프로 만들어 프로젝트 대비 ∥ 명제 간 연결(후보 병렬 → 검증 병렬) ∥ 안건 이어짐(확정 뒤)을 병렬로 돌리고 합친다. RELATIONS 만 온 요청은 확정 대신 안건 조회 client. 결과 DTO·wire·보관본
 - 검증: `uv run pytest -q tests/unit/application/meeting_analysis tests/unit/infrastructure/server -n 4`, 이어서 짝 검사(서버를 `ANALYSIS_PRIOR_NOTES=30` 으로 띄움) `uv run pytest -m "pair and not eval"`
 - 되돌리기: revert. server 가 prior-notes 를 끄면 연결 없이 예전처럼 돈다
 
@@ -107,7 +107,7 @@ flowchart LR
 - 되돌리기: 문서 revert
 
 ### 10. 회의 한 문장 — 결정 종합을 해석 뒤로 (APP-1054 가 들어온 뒤)
-- 바꾸는 것: `meeting-analysis.yml` `synthesize_with_reading` 을 끄고(종합이 해석 결과를 받음), `prompts.yml` `meeting/decision-synthesis` 의 headline 규칙을 「자리의 목적·성격과 중심 줄기 한 문장」으로. 문장은 측정한 지시문(`benchmarks/meeting_links/prompts/meeting-overview*.md` 중 채택판)의 회의 문장 규칙을 옮긴다
+- 바꾸는 것: 회의 뒤 확정 예산 `agendas.yml` `final_budget_seconds` 110 → 60(실측 확정 1호출 p95 29초) 과 기동 예산 검사(`policies/loading.py`)에 종합 한 단계를 더함, `meeting-analysis.yml` `synthesize_with_reading` 을 끄고(종합이 해석 결과를 받음), `prompts.yml` `meeting/decision-synthesis` 의 headline 규칙을 「자리의 목적·성격과 중심 줄기 한 문장」으로. 문장은 측정한 지시문(`benchmarks/meeting_links/prompts/meeting-overview*.md` 중 채택판)의 회의 문장 규칙을 옮긴다
 - 검증: `uv run pytest -q tests/unit/infrastructure/agent tests/unit/application/meeting_analysis -n 4`
 - 되돌리기: revert, 칸 이름은 그대로라 server·web 영향 없음
 
@@ -126,6 +126,9 @@ flowchart LR
 6단계 짝 검사가 통과한 뒤, PRO-36 에 합치기 전에 `uv run ruff check . && uv run mypy && uv run lint-imports --cache-dir .cache/import-linter && uv run pytest` 를 한 번 통째로 돌린다. PR 은 PRO-36 → dev 때 하나이므로 APP → PRO 는 이 관문이 전부다. 이어서 확인용 운영 회의 5개를 운영 경로로 한 번 돌려 spec 성공 기준(심은 강한 관계·충돌 90% 이상, 강한 관계 틀림, 안건 이어짐 정밀·재현)을 잰다.
 
 ## 안 하는 것
+
+- 안건마다 해석이 끝나는 대로 대조하는 파이프라인 — 대조는 나뉜 안건에만 있어 이득이 호출 한 번 남짓이고 그래프가 크게 복잡해진다
+- 프로젝트 대비와 회의 간 연결 판정 합치기 — 입력(승인 지식 대 앞선 노트)과 목적이 달라 품질 위험
 
 - 강한 관계 틀림을 5% 아래로 내리는 개선 — 인터페이스 고정·병렬 개발 뒤 성능 개선으로
 - 회의 뒤 요약 구조 변경(초록·종합 이동) — APP-1054
