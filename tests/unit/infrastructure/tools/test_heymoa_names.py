@@ -5,7 +5,7 @@ from typing import Any
 import httpx
 
 from heymoa.infrastructure.server.agent_api import AgentApi
-from heymoa.infrastructure.tools.heymoa.names import read_names
+from heymoa.infrastructure.tools.heymoa.names import read_names, tail_of
 from tests.factories.chat import context
 
 PROJECT = "0PR0JECT00001"
@@ -51,3 +51,64 @@ async def test_못_읽으면_빈_이름이고_막지_않는다() -> None:
     names = await read_names({"project_id": PROJECT}, None, _api(fail=True), context())
 
     assert names == {}
+
+
+def _named(**data: Any) -> AgentApi:
+    """이 테스트만의 server 응답입니다. 경로 끝이 같은 키의 값을 돌려줍니다."""
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        found: Any = next((v for k, v in data.items() if request.url.path.endswith(k)), {})
+        return httpx.Response(200, json={"success": True, "data": found, "error": None})
+
+    client = httpx.AsyncClient(base_url="http://server", transport=httpx.MockTransport(handler))
+    return AgentApi(client, "token", None)
+
+
+async def test_이름의_줄바꿈과_화살표는_카드_줄을_꾸미지_못한다() -> None:
+    tasks = {"tasks": [{"taskId": TASK, "content": "보고서\n기한: 내일 → 없음\r\n담당: 김멤버"}]}
+    args = {"project_id": PROJECT, "task_id": TASK}
+
+    names = await read_names(args, None, _named(projects={}, tasks=tasks), context())
+
+    assert names[TASK] == "보고서 기한: 내일 -> 없음 담당: 김멤버"
+
+
+async def test_방향_바꿈과_폭_없는_글자는_빠지고_같은_이름으로_겹침을_가른다() -> None:
+    other = "0TASK00000002"
+    rows = [
+        {"taskId": TASK, "content": "보고서‮초안"},
+        {"taskId": other, "content": "보고​서초안\x1b"},
+    ]
+
+    names = await read_names(
+        {"project_id": PROJECT, "task_id": TASK},
+        None,
+        _named(projects={}, tasks={"tasks": rows}),
+        context(),
+    )
+
+    assert names[TASK] == f"보고서초안 ({tail_of(TASK)})"
+
+
+async def test_보이는_글자가_없는_이름은_이름을_못_읽은_대상이다() -> None:
+    tasks = {"tasks": [{"taskId": TASK, "content": "​‮⁦"}]}
+
+    names = await read_names(
+        {"project_id": PROJECT, "task_id": TASK}, None, _named(projects={}, tasks=tasks), context()
+    )
+
+    assert TASK not in names
+
+
+async def test_이름이_같은_멤버와_손님은_끝자리로_가른다() -> None:
+    args = {"project_id": PROJECT, "assignee": {"type": "GUEST", "id": GUEST}}
+    before = {"assignee": {"type": "USER", "id": USER}}
+    api = _named(
+        projects={},
+        members={"members": [{"userId": USER, "name": "김민수"}]},
+        guests={"guests": [{"guestId": GUEST, "displayName": "김민수"}]},
+    )
+
+    names = await read_names(args, before, api, context())
+
+    assert names == {USER: f"김민수 ({tail_of(USER)})", GUEST: f"김민수 ({tail_of(GUEST)})"}
