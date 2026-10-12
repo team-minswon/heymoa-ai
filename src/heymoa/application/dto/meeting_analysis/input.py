@@ -3,6 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date
 from enum import StrEnum
+from typing import TYPE_CHECKING
 
 from heymoa.application.identifiers.ordinals import OrdinalTable
 from heymoa.application.identifiers.tsid import Tsid
@@ -10,6 +11,9 @@ from heymoa.domain.entities.transcript import Transcript, TranscriptSegmentVo
 from heymoa.domain.value_objects.change import CitationRole
 from heymoa.domain.value_objects.live_dispatch import ApplyStatus
 from heymoa.domain.value_objects.proposal import CloseReason, ProposalKind, ProposalStatus
+
+if TYPE_CHECKING:
+    from heymoa.application.dto.meeting_analysis.meeting_links import PriorNoteDto
 
 __all__ = [
     "AppliedRangeDto",
@@ -168,6 +172,8 @@ class MeetingInputDto:
     """충돌 판정이 읽는 프로젝트 판입니다."""
     participants: tuple[MeetingParticipantDto, ...]
     agendas: tuple[MeetingAgendaDto, ...]
+    prior_notes: tuple[PriorNoteDto, ...] = ()
+    """회의 간 연결이 비교하는 앞선 노트입니다. server 가 싣지 않으면 연결 없이 예전처럼 돕니다."""
 
     @property
     def current_items(self) -> tuple[MeetingProposalDto, ...]:

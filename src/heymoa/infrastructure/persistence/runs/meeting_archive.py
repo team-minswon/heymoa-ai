@@ -130,6 +130,8 @@ def _input_body(inputs: MeetingInputDto) -> dict[str, Any]:
     # 출처가 없는 기존 요청은 새 필드 도입 전 digest와 snapshot을 그대로 유지합니다.
     if inputs.read.speaker_source_segment_ids is None:
         del body["read"]["speaker_source_segment_ids"]
+    if not inputs.prior_notes:
+        del body["prior_notes"]
     return body
 
 
