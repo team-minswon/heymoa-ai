@@ -476,7 +476,6 @@ def assemble(
             policies.live.context,
             build_proposal_index(policies, registry),
             window_lines=policies.live.max_context_segments,
-            agenda_window=policies.live.agenda_window_utterances,
             tokenizer=tokenizer,
             callbacks=tracing,
             vectors=QueryVectors(embeddings),

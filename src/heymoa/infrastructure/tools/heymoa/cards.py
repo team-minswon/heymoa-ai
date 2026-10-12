@@ -45,9 +45,6 @@ _ROSTER_LABELS = {"userIds": "참석 멤버", "guestIds": "손님 참석자"}
 CARDS: Mapping[str, CardSpec] = {
     "heymoa_create_note": CardSpec("회의록 만들기"),
     "heymoa_update_note": CardSpec("회의록 제목 바꾸기"),
-    "heymoa_create_agenda": CardSpec("안건 더하기"),
-    "heymoa_update_agenda": CardSpec("안건 바꾸기"),
-    "heymoa_delete_agenda": CardSpec("안건 지우기", "지운 안건은 되돌릴 수 없습니다"),
     "heymoa_replace_note_participants": CardSpec(
         "참석 멤버 바꾸기", "목록에 없는 멤버는 빠집니다", roster="userIds"
     ),
@@ -70,7 +67,7 @@ CARDS: Mapping[str, CardSpec] = {
         "회의 결과 메일 보내기", "보낸 메일은 거둘 수 없습니다"
     ),
 }
-"""heymoa 쓰기 20개의 카드 선언입니다. 도구를 더하면 여기 한 줄을 더합니다."""
+"""heymoa 쓰기 17개의 카드 선언입니다. 도구를 더하면 여기 한 줄을 더합니다."""
 
 _SUBJECTS = ("title", "content", "displayName", "display_name")
 """만드는 쓰기에서 새 대상의 이름인 칸입니다. 카드의 대상 줄로 올리고 줄에서는 뺍니다."""
@@ -94,7 +91,6 @@ _VALUES = {
 _LABELS = {
     "note_id": "회의록",
     "project_id": "프로젝트",
-    "agenda_id": "안건",
     "item_id": "검토 항목",
     "task_id": "할 일",
     "label": "화자 라벨",

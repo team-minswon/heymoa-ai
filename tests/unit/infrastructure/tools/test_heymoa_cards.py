@@ -68,12 +68,6 @@ MAIL_BODY = "안녕하세요.\n오늘 회의에서 정한 것을 보냅니다.\n
 CASES: dict[str, tuple[dict[str, Any], Any]] = {
     "heymoa_create_note": ({"project_id": P, "title": "주간 회의"}, None),
     "heymoa_update_note": ({"note_id": N, "title": "새 제목"}, {"title": "옛 제목"}),
-    "heymoa_create_agenda": ({"note_id": N, "content": "출시 일정"}, None),
-    "heymoa_update_agenda": (
-        {"note_id": N, "agenda_id": A, "content": "출시 일정 확정"},
-        {"content": "출시 일정"},
-    ),
-    "heymoa_delete_agenda": ({"note_id": N, "agenda_id": A}, {"content": "지울 안건 본문"}),
     "heymoa_replace_note_participants": (
         {"note_id": N, "user_ids": [U]},
         {"userIds": ["0VSER00000002"]},
@@ -408,12 +402,6 @@ def test_대상_줄에_나온_대상은_줄에서_반복하지_않는다() -> No
 
     assert card["target"] == "출시 · QA 체크리스트"
     assert all(row.get("value") != "QA 체크리스트" for row in card["fields"])
-
-
-def test_지우기_카드는_지울_내용을_적는다() -> None:
-    card = _card("heymoa_delete_agenda")
-
-    assert "지울 내용: 지울 안건 본문" in card
 
 
 def test_메일은_카드에_보인_명단을_보낼_때_명단으로_싣는다() -> None:

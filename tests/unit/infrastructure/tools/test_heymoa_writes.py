@@ -29,9 +29,6 @@ from tests.factories.policies import RENDERING, tool_deps
 SERVER_TOOL_NAMES = {
     "heymoa_create_note",
     "heymoa_update_note",
-    "heymoa_create_agenda",
-    "heymoa_update_agenda",
-    "heymoa_delete_agenda",
     "heymoa_replace_note_participants",
     "heymoa_create_note_guest_participant",
     "heymoa_replace_note_guest_participants",
@@ -218,7 +215,7 @@ async def test_일괄_결과는_항목별_거절을_센다() -> None:
 
 @pytest.mark.parametrize("note_id", ["../../callbacks/x", "0NOTE"])
 async def test_경로에_실리는_id_는_TSID_모양만_받는다(note_id: str) -> None:
-    seen, result = await _call("heymoa_create_agenda", {"note_id": note_id, "content": "안건"})
+    seen, result = await _call("heymoa_update_note", {"note_id": note_id, "title": "제목"})
 
     assert (seen, result.failed) == ([], True)
 

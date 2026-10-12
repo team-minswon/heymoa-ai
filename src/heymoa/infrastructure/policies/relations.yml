@@ -86,19 +86,6 @@ relations:
     holds: 상위 명제가 정한 범위 안에서 그중 한 부분을 구체적으로 정하거나 알립니다. 상위를 지우면 이 명제만으로는 뜻이 덜 섭니다.
     not_holds: 상위와 나란한 별개 항목이거나, 상위를 받치는 근거이거나, 상위를 수행하는 할 일이면 아닙니다.
 
-  BELONGS_TO:
-    label: 안건 소속
-    field: belongs_to
-    priority: 7
-    sources: [DECISION, ACTION_ITEM, ISSUE, STATUS_REPORT, INSIGHT, QUESTION]
-    targets: [AGENDA]
-    max_targets: 1
-    definition: 출발 명제가 도착 안건에서 다뤄진 내용입니다.
-    counter_example: 같은 낱말이 나왔을 뿐 다른 주제를 다루면 그 안건의 내용이 아닙니다.
-    question: 이 명제가 다뤄진 안건은 무엇입니까?
-    holds: 그 안건을 논의하다 나온 내용입니다. 안건이 묻는 것에 답하거나 그 범위 안의 결정·문제·진행입니다.
-    not_holds: 같은 제품이나 사람을 언급했을 뿐 그 안건의 논의가 아니면 아닙니다.
-
   UPDATES:
     label: 진행 보고
     field: updates

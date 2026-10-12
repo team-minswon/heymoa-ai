@@ -1,6 +1,6 @@
 """새 명제가 관계를 맺을 후보와, 출발 종류별로 묻는 질문을 만듭니다.
 
-같은 분석 묶음과 같은 안건 구간은 유사도에 기대지 않고 전부 후보로 넣고, 그 밖의 범위만
+같은 분석 묶음은 유사도에 기대지 않고 전부 후보로 넣고, 그 밖의 범위만
 검색 결과에서 가져옵니다. 관계가 몰리는 가까운 범위를 빠뜨리지 않기 위해서입니다.
 """
 
@@ -18,8 +18,6 @@ __all__ = ["CandidateScope", "build_questions", "compose_candidates", "count_cut
 class CandidateScope:
     cycle_group: Sequence[str]
     """같은 분석 묶음에서 함께 확정된 명제입니다."""
-    agenda_segment: Sequence[str]
-    """같은 안건 구간의 명제입니다. 분할이 없으면 비웁니다."""
     retrieved: Sequence[str]
     """그 밖의 범위에서 검색이 순위대로 고른 명제입니다."""
 
@@ -50,7 +48,7 @@ def compose_candidates(
             if item != source and item not in linked and kinds[item] in allowed
         ]
 
-    near = list(dict.fromkeys((*eligible(scope.cycle_group), *eligible(scope.agenda_segment))))
+    near = list(dict.fromkeys(eligible(scope.cycle_group)))
     retrieved = [item for item in eligible(scope.retrieved) if item not in near][
         : min(policy.retrieval_candidates, policy.max_candidates)
     ]
