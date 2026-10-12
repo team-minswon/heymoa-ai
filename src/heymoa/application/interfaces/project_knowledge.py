@@ -1,6 +1,5 @@
 from typing import Protocol
 
-from heymoa.application.dto.knowledge_summary import KnowledgeSummaryDto
 from heymoa.application.dto.project_knowledge import (
     KnowledgeChangesDto,
     KnowledgeChangesReadDto,
@@ -10,7 +9,6 @@ from heymoa.application.dto.project_knowledge import (
     KnowledgeItemsReadDto,
     KnowledgeReaderDto,
 )
-from heymoa.application.identifiers.tsid import Tsid
 
 
 class ProjectKnowledge(Protocol):
@@ -23,13 +21,6 @@ class ProjectKnowledge(Protocol):
     async def read_item(
         self, reader: KnowledgeReaderDto, query: KnowledgeItemReadDto
     ) -> KnowledgeItemDto: ...
-
-    async def read_summary(
-        self,
-        reader: KnowledgeReaderDto,
-        project_id: Tsid,
-        approval_version: int | None = None,
-    ) -> KnowledgeSummaryDto: ...
 
 
 class KnowledgeChanges(Protocol):

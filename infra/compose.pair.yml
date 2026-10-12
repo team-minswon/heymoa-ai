@@ -81,6 +81,8 @@ services:
       ANALYSIS_AI_CALLBACK_BASE_URL: http://server:8080
       # 판 2 두 단계 요청입니다(APP-921). 요청 A(요약·프로젝트 대비)는 회의 종료 즉시, 요청 B(담당·기한)는 화자 분리 뒤입니다
       ANALYSIS_TWO_PHASE: "true"
+      # 회의 간 연결(APP-827)이 비교할 앞선 노트 수입니다. 운영 기본은 0 이고 짝 검사는 켠 쪽을 봅니다
+      ANALYSIS_PRIOR_NOTES: ${ANALYSIS_PRIOR_NOTES:-30}
       # 턴 시작 때 찍은 노트 상태와 시작 시각(noteStates · requestedAt)을 ai 에 싣습니다(APP-927·928).
       # 끈 것이 기본이고, 짝 검사가 켠 것과 끈 것을 둘 다 띄워 옛 server 와 새 server 를 함께 봅니다
       AGENT_CHAT_TURN_CONTEXT_ENABLED: ${AGENT_CHAT_TURN_CONTEXT_ENABLED:-false}
@@ -168,9 +170,6 @@ services:
       # 지운 노트 메시지(APP-711)도 같은 엔드포인트의 heymoa-ai 큐에서 받습니다.
       SQS_CONSUMER_ENABLED: "true"
       ANALYSIS_QUEUE_NAME: heymoa-meeting-analysis
-      # 프로젝트 분석(개념 요약) 요청도 큐로 받습니다(APP-786).
-      PROJECT_CONSUMER_ENABLED: "true"
-      PROJECT_QUEUE_NAME: heymoa-project-analysis
       AWS_ENDPOINT_URL_SQS: http://ministack:4566
       AWS_ACCESS_KEY_ID: pair
       AWS_SECRET_ACCESS_KEY: pair

@@ -6,13 +6,15 @@
 """
 
 import re
-from dataclasses import dataclass
+from collections.abc import Mapping
+from dataclasses import dataclass, field
 
 from heymoa.application.dto.meeting_analysis.agenda import (
     AgendaReadingDraftDto,
     AgendaReadingInputDto,
     DecisionSynthesisDraftDto,
     NumberedSentenceDraftDto,
+    TopicOverviewDto,
     UnitFailure,
 )
 from heymoa.application.dto.meeting_analysis.input import (
@@ -20,9 +22,9 @@ from heymoa.application.dto.meeting_analysis.input import (
     MeetingProposalDto,
     ProposalReferenceDto,
 )
+from heymoa.application.dto.meeting_analysis.settled_agendas import Agendas, AgendaUnit
 from heymoa.application.dto.meeting_analysis.summary import SummarySentenceDto
 from heymoa.application.policies.meeting_analysis import MeetingInputTooLargeError
-from heymoa.application.services.meeting_analysis.agenda.agendas import Agendas, AgendaUnit
 
 __all__ = [
     "AgendaReading",
@@ -34,6 +36,9 @@ __all__ = [
     "to_reading",
     "to_unit_failure",
 ]
+
+_MAX_AGENDA_LINE = 1000
+"""안건 한 줄의 글자 상한입니다(server `sections[].summary` maxLength)."""
 
 _PLACEHOLDER_SUBJECT = re.compile(
     r"(?<![가-힣])(?:발화자|화자|상대방|참석자)(?:께서|이|가|은|는|도)?\s+"
@@ -67,6 +72,8 @@ class LeadSynthesis:
     headline: str
     decisions: tuple[SummarySentenceDto, ...]
     dropped: int
+    agenda_lines: Mapping[int, str] = field(default_factory=dict)
+    """안건 순번(1 기반)마다 한 줄 요약입니다. 종합이 내지 않은 안건은 없습니다."""
 
 
 def build_reading_input(
@@ -98,14 +105,36 @@ def build_fallback_reading(agendas: Agendas, unit: AgendaUnit) -> AgendaReading:
 
 
 def to_lead_synthesis(
-    draft: DecisionSynthesisDraftDto, candidates: tuple[MeetingProposalDto, ...]
+    draft: DecisionSynthesisDraftDto,
+    candidates: tuple[MeetingProposalDto, ...],
+    topics: tuple[TopicOverviewDto, ...] = (),
 ) -> LeadSynthesis:
-    """종합 초안의 근거 번호를 회의 결정 후보 명제로 되돌립니다. 낸 결정이 모두 버려지면 거절합니다."""
+    """종합 초안의 근거 번호를 회의 결정 후보 명제로 되돌립니다. 낸 결정이 모두 버려지면 거절합니다.
+
+    안건 한 줄은 주제 번호를 안건 순번으로 옮깁니다. 범위 밖 번호·같은 주제의 둘째 줄·빈 줄·상한을 넘는 줄은
+    그 줄만 버립니다 — 한 줄 때문에 회의 한 문장과 결정까지 잃지 않게 하려는 것입니다.
+    """
     refs = tuple(p.reference for p in candidates)
     decisions, dropped = _resolve(draft.decisions, refs)
     if draft.decisions and not decisions:
         raise _nothing_left(draft.decisions, refs)
-    return LeadSynthesis(display_text(draft.headline), decisions, dropped)
+    return LeadSynthesis(
+        display_text(draft.headline), decisions, dropped, _agenda_lines(draft, topics)
+    )
+
+
+def _agenda_lines(
+    draft: DecisionSynthesisDraftDto, topics: tuple[TopicOverviewDto, ...]
+) -> dict[int, str]:
+    lines: dict[int, str] = {}
+    for line in draft.topic_lines:
+        if not 1 <= line.topic <= len(topics):
+            continue
+        agenda = topics[line.topic - 1].agenda
+        shown = display_text(line.text)
+        if shown and len(shown) <= _MAX_AGENDA_LINE and agenda not in lines:
+            lines[agenda] = shown
+    return lines
 
 
 def to_unit_failure(error: Exception) -> UnitFailure:

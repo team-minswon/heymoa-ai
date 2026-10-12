@@ -1,3 +1,4 @@
+from collections.abc import Sequence
 from typing import Any
 
 from langchain_openai import OpenAIEmbeddings
@@ -5,8 +6,9 @@ from pydantic import SecretStr
 
 from heymoa.application.policies.gateway import EmbeddingSpec
 from heymoa.infrastructure.llm.models import provider_routing
+from heymoa.infrastructure.persistence.search.embeddings import Embeddings
 
-__all__ = ["build_embeddings"]
+__all__ = ["GatewayTextEmbedder", "build_embeddings"]
 
 
 def build_embeddings(
@@ -44,3 +46,16 @@ def build_embeddings(
             **client,
         }
     )
+
+
+class GatewayTextEmbedder:
+    """`TextEmbedder` 를 색인과 같은 게이트웨이 임베딩으로 구현합니다. 회의 간 안건 후보 고르기가 씁니다."""
+
+    def __init__(self, embeddings: Embeddings) -> None:
+        self._embeddings = embeddings
+
+    async def embed_texts(self, texts: Sequence[str]) -> tuple[tuple[float, ...], ...]:
+        if not texts:
+            return ()
+        vectors = await self._embeddings.aembed_documents(list(texts))
+        return tuple(tuple(v) for v in vectors)

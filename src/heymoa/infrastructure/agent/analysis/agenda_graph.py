@@ -3,10 +3,10 @@
     START → agendas ─┬─ Send × 처리 단위 → read → gather ─┬─ Send × 나뉜 안건 → reconcile ─┐
                      │                                    └────────────────────────────────┴→ settle ─┐
                      └─ Send(맨 앞) → synthesize ─────────────────────────────────────────────────────┴→ assemble   (종합이 해석과 동시)
-    START → agendas → Send × 처리 단위 → read → gather → (reconcile) → settle → synthesize → assemble   (종합이 해석 뒤)
+    START → agendas → Send × 처리 단위 → read → gather ─┬─ (reconcile) → settle ─┬→ assemble   (종합이 해석 뒤, 대조와 동시)
+                                                        └─ synthesize ───────────┘
 
-`agendas` 는 회의 뒤 확정(`MeetingAgendaSettlement`)으로 안건과 소속을 정합니다. 확정이 실패하면
-회의 중 마지막 확정을, 그것도 없으면 개수로 자른 구간을 씁니다. `gather` 는 해석이 다 끝난 자리, `settle` 은 대조가 다 끝난 자리입니다. 대조할 안건이 없어도 `settle` 을
+`agendas` 는 받은 회의 뒤 확정 결과를 쓰고, 받지 않았으면 여기서 확정합니다(`settle_meeting_agendas`). `gather` 는 해석이 다 끝난 자리, `settle` 은 대조가 다 끝난 자리입니다. 대조할 안건이 없어도 `settle` 을
 지나므로 조립이 해석·대조·종합을 모두 기다린 뒤 한 번 돕니다. 나뉘지 않은 안건은 대조를 지나지 않습니다.
 
 노드는 application 의 순수 함수와 모델 호출만 부릅니다. 동시 실행 상한은 run config 의
@@ -18,7 +18,7 @@
 
 import asyncio
 import operator
-from collections.abc import Awaitable, Callable
+from collections.abc import Callable
 from dataclasses import replace
 from typing import Annotated, Any, Protocol, TypedDict
 
@@ -26,7 +26,6 @@ from langchain_core.runnables import RunnableConfig
 from langgraph.graph import END, START, StateGraph
 from langgraph.types import Send
 
-from heymoa.application.dto.agendas import NoteAgendasDto
 from heymoa.application.dto.meeting_analysis.agenda import (
     AgendaReadingDraftDto,
     AgendaReadingInputDto,
@@ -36,10 +35,16 @@ from heymoa.application.dto.meeting_analysis.agenda import (
     DroppedItemsDto,
     ReconciliationDraftDto,
     ReconciliationInputDto,
+    TopicOverviewDto,
     UnitFailure,
 )
 from heymoa.application.dto.meeting_analysis.input import MeetingInputDto
 from heymoa.application.dto.meeting_analysis.result import AnalysisRegion
+from heymoa.application.dto.meeting_analysis.settled_agendas import (
+    Agendas,
+    ProposalTimeline,
+    SettledAgendas,
+)
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.policies.meeting_analysis import AgendaSummaryPolicy
 from heymoa.application.services.agendas.meeting_settlement import MeetingAgendaSettlement
@@ -50,7 +55,6 @@ from heymoa.application.services.meeting_analysis.agenda.agenda_readings import 
     build_reading_input,
     to_lead_synthesis,
     to_reading,
-    to_unit_failure,
 )
 from heymoa.application.services.meeting_analysis.agenda.agenda_reconciliation import (
     Reconciliation,
@@ -59,13 +63,12 @@ from heymoa.application.services.meeting_analysis.agenda.agenda_reconciliation i
     split_agendas,
 )
 from heymoa.application.services.meeting_analysis.agenda.agenda_summary import build_summary
-from heymoa.application.services.meeting_analysis.agenda.agendas import (
-    Agendas,
-    ProposalTimeline,
-    build_agendas,
-    build_settled_agendas,
-)
 from heymoa.application.services.meeting_analysis.agenda.lead_candidates import lead_candidates
+from heymoa.application.services.meeting_analysis.agenda.meeting_agendas import (
+    attempt_unit,
+    load_meeting_agendas,
+    settle_meeting_agendas,
+)
 from heymoa.infrastructure.observability import ABORTED, ERROR, OK, Callbacks, measure
 
 __all__ = ["AgendaSummaryGenerator", "LangGraphAgendaSummarizer"]
@@ -150,10 +153,21 @@ class LangGraphAgendaSummarizer:
         callbacks: Callbacks = list,
     ) -> None:
         self._max_concurrency = policy.max_concurrency
+        self._settle = (settlement, settle_seconds, policy)
         self._graph = _build_graph(generator, policy, settlement, settle_seconds)
         self._callbacks = callbacks
 
-    async def summarize_agendas(self, inputs: MeetingInputDto, run_id: Tsid) -> AgendaSummaryDto:
+    async def settle_agendas(self, inputs: MeetingInputDto, run_id: Tsid) -> SettledAgendas:
+        settlement, seconds, policy = self._settle
+        return await settle_meeting_agendas(settlement, inputs, run_id, seconds, policy)
+
+    async def load_agendas(self, inputs: MeetingInputDto) -> SettledAgendas:
+        settlement, _, policy = self._settle
+        return await load_meeting_agendas(settlement, inputs, policy)
+
+    async def summarize_agendas(
+        self, inputs: MeetingInputDto, run_id: Tsid, settled: SettledAgendas | None = None
+    ) -> AgendaSummaryDto:
         callbacks = self._callbacks()
         config: RunnableConfig = {
             "callbacks": callbacks,
@@ -163,7 +177,10 @@ class LangGraphAgendaSummarizer:
         }
         with measure("meeting_agenda_summary", str(run_id), callbacks) as metrics:
             try:
-                state = await self._graph.ainvoke({"inputs": inputs, "run_id": run_id}, config)
+                start: _State = {"inputs": inputs, "run_id": run_id}
+                if settled is not None:
+                    start |= _settled_state(settled)
+                state = await self._graph.ainvoke(start, config)
             except asyncio.CancelledError:
                 metrics.outcome = ABORTED
                 raise
@@ -182,7 +199,7 @@ def _build_graph(
     settlement: MeetingAgendaSettlement,
     settle_seconds: float,
 ) -> Any:
-    """종합을 해석과 동시에 돌리면 조립이 대조와 종합을 함께 기다리고, 아니면 종합이 대조 뒤에 섭니다."""
+    """종합을 해석과 동시에 돌리거나 해석 뒤 대조와 동시에 돌립니다. 어느 쪽이든 조립이 대조와 종합을 함께 기다립니다."""
     seconds = policy.unit_timeout_seconds
     graph = StateGraph(_State)
     graph.add_node("agendas", _agendas_node(settlement, settle_seconds, policy))
@@ -197,11 +214,10 @@ def _build_graph(
     graph.add_edge("read", "gather")
     graph.add_conditional_edges("gather", _reconcile_fan_out(policy), ["reconcile", "settle"])
     graph.add_edge("reconcile", "settle")
-    if policy.synthesize_with_reading:
-        graph.add_edge(["settle", "synthesize"], "assemble")
-    else:
-        graph.add_edge("settle", "synthesize")
-        graph.add_edge("synthesize", "assemble")
+    if not policy.synthesize_with_reading:
+        # 종합은 대조를 기다리지 않습니다 — 결론이 엇갈리면 뒤쪽을 쓰는 규칙을 종합이 따로 지킵니다
+        graph.add_edge("gather", "synthesize")
+    graph.add_edge(["settle", "synthesize"], "assemble")
     graph.add_edge("assemble", END)
     return graph.compile()
 
@@ -214,59 +230,25 @@ def _pass(state: _State) -> _State:
 def _agendas_node(
     settlement: MeetingAgendaSettlement, seconds: float, policy: AgendaSummaryPolicy
 ) -> Any:
-    """회의 뒤 확정으로 안건과 소속을 정합니다. 확정이 실패하면 회의 중 마지막 확정, 그것도 없으면 개수로 자릅니다.
-
-    명제가 없는 회의는 확정을 부르지 않고 회의 중 마지막 확정을 그대로 씁니다.
-    """
+    """받은 확정 결과가 있으면 그대로 쓰고, 없으면 회의 뒤 확정을 여기서 합니다."""
 
     async def node(state: _State) -> _State:
-        inputs, run_id = state["inputs"], state["run_id"]
-        timeline = ProposalTimeline.of(inputs)
-        as_of = max((u.sequence for u in inputs.utterances), default=0)
-        # 안건 행을 못 읽으면 분석을 실패시켜 기존 재시도에 맡깁니다. 덮어쓸 행을 모른 채 쓰면 안건 id 를 잃습니다
-        prior = await settlement.load_prior(inputs.note_id)
-
-        async def run() -> NoteAgendasDto:
-            settled = await settlement.settle_agendas(prior, inputs, as_of, str(run_id))
-            if settled is None:
-                raise ValueError("회의 뒤 안건 확정이 빈 답으로 끝났습니다")
-            return settled
-
-        settled, failure = (None, None)
-        if timeline.ordered:
-            settled, failure = await _attempt(run, seconds)
-        agendas = _pick_agendas(timeline, settled, prior, policy)
-        return {"agendas": agendas, "segmentation": failure, "as_of": _as_of(settled, prior, as_of)}
+        if "agendas" in state:
+            return {}
+        settled = await settle_meeting_agendas(
+            settlement, state["inputs"], state["run_id"], seconds, policy
+        )
+        return _settled_state(settled)
 
     return node
 
 
-def _pick_agendas(
-    timeline: ProposalTimeline,
-    settled: NoteAgendasDto | None,
-    prior: NoteAgendasDto,
-    policy: AgendaSummaryPolicy,
-) -> Agendas:
-    """회의 뒤 확정 → 회의 중 마지막 확정 → 개수로 자른 구간 순으로 고릅니다.
-
-    회의 중 확정이 「안건 없음」으로 끝났어도 확정한 결과이므로 그대로 씁니다. 확정한 적이 없을 때만 자릅니다.
-    """
-    chosen = settled or (prior if prior.as_of_sequence is not None else None)
-    if chosen is None:
-        return build_agendas(timeline, policy)
-    return build_settled_agendas(timeline, chosen, policy)
-
-
-def _as_of(settled: NoteAgendasDto | None, prior: NoteAgendasDto, end: int) -> int:
-    """고른 안건이 실제로 반영한 발화입니다. 회의 중 확정으로 물러섰으면 그 확정의 sequence 입니다.
-
-    회의 끝을 싣으면 화면이 그 뒤 명제를 「확정이 보고도 어디에도 넣지 않은 명제」로 읽습니다.
-    """
-    if settled is not None:
-        return settled.as_of_sequence or end
-    if prior.as_of_sequence is not None:
-        return prior.as_of_sequence
-    return end
+def _settled_state(settled: SettledAgendas) -> _State:
+    return {
+        "agendas": settled.agendas,
+        "segmentation": settled.segmentation,
+        "as_of": settled.as_of,
+    }
 
 
 def _fan_out(policy: AgendaSummaryPolicy) -> Callable[[_State], list[Send | str]]:
@@ -305,7 +287,7 @@ def _read_node(generator: AgendaSummaryGenerator, seconds: float) -> Any:
             )
             return to_reading(draft, unit)
 
-        reading, failure = await _attempt(read, seconds)
+        reading, failure = await attempt_unit(read, seconds)
         if reading is None:
             reading = build_fallback_reading(agendas, unit)
         return {"readings": [(task["unit"], reading, failure)]}
@@ -354,7 +336,7 @@ def _reconcile_node(generator: AgendaSummaryGenerator, seconds: float) -> Any:
             draft = await generator.reconcile_conclusions(request, task["run_id"])
             return apply_reconciliation(draft, request, pieces)
 
-        result, failure = await _attempt(reconcile, seconds)
+        result, failure = await attempt_unit(reconcile, seconds)
         revisions = list(zip(units, result.pieces, strict=True)) if result else []
         return {"revisions": revisions, "reconciled": [(task["agenda"], result, failure)]}
 
@@ -364,21 +346,22 @@ def _reconcile_node(generator: AgendaSummaryGenerator, seconds: float) -> Any:
 def _synthesize_node(
     generator: AgendaSummaryGenerator, policy: AgendaSummaryPolicy, seconds: float
 ) -> Any:
-    """회의 결정 후보가 없으면 부르지 않습니다. 해석과 같은 단계면 해석 결과가 아직 없어 결론 없이 종합합니다."""
+    """회의 결정 후보도 안건 해석도 없으면 부르지 않습니다. 해석과 같은 단계면 해석 결과가 아직 없어 결론 없이 종합합니다."""
 
     async def node(state: _State) -> _State:
         candidates = lead_candidates(state["inputs"], state["agendas"], policy)
-        if not candidates:
+        topics = _topics(state)
+        if not candidates and not topics:
             return {"synthesis": None, "synthesis_failure": None}
         conclusions = tuple(s for r in _ordered(state) for s in r.conclusions)
 
         async def synthesize() -> LeadSynthesis:
             draft = await generator.synthesize_decisions(
-                DecisionSynthesisInputDto(candidates, conclusions), state["run_id"]
+                DecisionSynthesisInputDto(candidates, conclusions, topics), state["run_id"]
             )
-            return to_lead_synthesis(draft, candidates)
+            return to_lead_synthesis(draft, candidates, topics)
 
-        synthesis, failure = await _attempt(synthesize, seconds)
+        synthesis, failure = await attempt_unit(synthesize, seconds)
         return {"synthesis": synthesis, "synthesis_failure": failure}
 
     return node
@@ -413,6 +396,26 @@ def _assemble_node(policy: AgendaSummaryPolicy) -> Any:
     return node
 
 
+def _topics(state: _State) -> tuple[TopicOverviewDto, ...]:
+    """회의 한 문장의 재료입니다. 안건마다 확정 제목(없으면 해석 제목)과 그 안건 조각들의 설명·남은 일을 모읍니다."""
+    agendas, readings = state["agendas"], _ordered(state)
+    topics = []
+    for index, segment in enumerate(agendas.segments, start=1):
+        mine = [r for unit, r in zip(agendas.units, readings, strict=False) if unit.agenda == index]
+        title = segment.title or next((r.title for r in mine if r.title), None)
+        if title is None or not mine:
+            continue
+        topics.append(
+            TopicOverviewDto(
+                index,
+                title,
+                tuple(s.text for r in mine for s in r.description),
+                tuple(s.text for r in mine for s in r.open_items),
+            )
+        )
+    return tuple(topics)
+
+
 def _ordered(state: _State) -> tuple[AgendaReading, ...]:
     """처리 단위 순서의 해석에 대조가 고친 것을 덮습니다."""
     revised = dict(state.get("revisions", []))
@@ -430,14 +433,3 @@ def _unit(reading: _Reading) -> int:
 
 def _agenda(reconciled: _Reconciled) -> int:
     return reconciled[0]
-
-
-async def _attempt[T](
-    call: Callable[[], Awaitable[T]], seconds: float
-) -> tuple[T | None, UnitFailure | None]:
-    """호출 단위 하나를 시간 상한 안에서 돌립니다. 실패하면 값 대신 사유를 돌려줍니다."""
-    try:
-        async with asyncio.timeout(seconds):
-            return await call(), None
-    except Exception as error:  # noqa: BLE001 — 단위 하나의 실패는 대체 결과로 멈추고 나머지는 계속 돕니다.
-        return None, to_unit_failure(error)

@@ -55,6 +55,7 @@ async def test_실제_조립은_빈_회의를_보관하고_동일_결과를_재�
             list,
             Search(),  # type: ignore[arg-type]
             UnreachableProjects(),
+            Search(),  # type: ignore[arg-type]
         )
         assert (await service.accept(request)).status is MeetingRunStatus.ACCEPTED
         terminal = await service.execute(request)

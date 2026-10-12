@@ -9,6 +9,7 @@ from collections.abc import Sequence
 from dataclasses import replace
 
 from heymoa.application.dto.meeting_analysis.input import MeetingInputDto
+from heymoa.application.dto.meeting_analysis.settled_agendas import Agendas, ProposalTimeline
 from heymoa.application.dto.meeting_analysis.summary import (
     AgendaSectionDto,
     SummaryResultDto,
@@ -20,7 +21,6 @@ from heymoa.application.services.meeting_analysis.agenda.agenda_readings import 
     LeadSynthesis,
     display_text,
 )
-from heymoa.application.services.meeting_analysis.agenda.agendas import Agendas, ProposalTimeline
 from heymoa.domain.value_objects.meeting_summary import CONCLUSION_KINDS
 from heymoa.domain.value_objects.proposal import ProposalStatus
 
@@ -51,8 +51,9 @@ def build_summary(
         )
     pieces = _by_agenda(agendas, _drop_answered_open(inputs, readings))
     decisions = _decisions(agendas.timeline, pieces, synthesis, policy)
+    lines = synthesis.agenda_lines if synthesis is not None else {}
     sections = tuple(
-        _section(agendas, ordinal, agenda_pieces, decisions)
+        _section(agendas, ordinal, agenda_pieces, decisions, lines.get(ordinal))
         for ordinal, agenda_pieces in enumerate(pieces, 1)
     )
     return SummaryResultDto(_headline(agendas, sections, synthesis), decisions, sections)
@@ -109,6 +110,7 @@ def _section(
     ordinal: int,
     pieces: tuple[AgendaReading, ...],
     decisions: tuple[SummarySentenceDto, ...],
+    line: str | None,
 ) -> AgendaSectionDto:
     """안건의 조각 해석을 요약 안건 하나로 합칩니다.
 
@@ -133,6 +135,7 @@ def _section(
         description,
         conclusions,
         open_items,
+        line,
     )
 
 

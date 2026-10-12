@@ -26,7 +26,6 @@ from heymoa.infrastructure.rendering.project_knowledge import (
     failure_text,
     render_item,
     render_items,
-    render_summary,
 )
 from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.tools.boundary import ToolReturn
@@ -38,7 +37,6 @@ __all__ = [
     "UNKNOWN_REFERENCE",
     "UnknownReferenceError",
     "build_read",
-    "build_summary",
     "failure_text",
     "invalid_request",
     "reader_for",
@@ -166,46 +164,6 @@ async def _read_item(
     return render_item(result, handle.project_id, limits.tool_result_chars, context.references)
 
 
-def build_summary(knowledge: ProjectKnowledge, limits: RenderingLimits) -> BaseTool:
-
-    @tool("project_knowledge_summary", response_format="content_and_artifact")
-    async def read_summary(
-        project: str, runtime: ToolRuntime[AgentContext]
-    ) -> tuple[str, ToolResult]:
-        """프로젝트의 개념 요약(승인 지식을 묶어 쓴 글)을 읽습니다. 새로 만들지 않습니다.
-
-        언제 부르나: 「이 프로젝트가 뭐 하는 거예요」처럼 프로젝트 전체 그림을 물을 때입니다. 항목 하나의
-        사실은 project_knowledge_read 가 정확합니다.
-
-        인자: project 는 프로젝트 번호입니다. 예: project="P1"
-
-        결과 읽기: status 는 최신 생성 상태이고 result 는 마지막 성공 결과라 둘은 별개입니다. stale=true 면
-        이전 승인 기준의 요약이니 「이전 기준」이라고 밝힙니다. 요약 문장에 번호가 없으면 출처를 말로 밝힙니다.
-        """
-        try:
-            context = runtime.context
-            project_id = require_project(context, project)
-            reader, project_tsid = reader_for(context, project_id)
-            result = await context.read(knowledge.read_summary(reader, project_tsid, None))
-            text = render_summary(result, project_id, limits.tool_result_chars, context.references)
-            return succeeded_with(text)
-        except KnowledgeReadError as error:
-            logger.debug(
-                "승인 지식을 못 읽어 모델에게 돌려줍니다: code=%s %s",
-                error.code,
-                failure_where(error),
-            )
-            return failed_with(failure_text(error.code))
-        except UnknownReferenceError as error:
-            return rejected("project_knowledge_summary", error, UNKNOWN_REFERENCE)
-        except FailureError as error:
-            return rejected("project_knowledge_summary", error, str(error))
-        except ValueError as error:
-            return rejected("project_knowledge_summary", error, INVALID_REQUEST)
-
-    return read_summary
-
-
 UNKNOWN_REFERENCE = (
     "UNKNOWN_REFERENCE: 그 번호가 이 턴의 목록에 없습니다. "
     "근거에 실린 목록이나 도구 결과에 적힌 번호(P·K·R·E)를 그대로 넘깁니다."
@@ -300,15 +258,6 @@ def tool_specs(limits: RenderingLimits) -> tuple[ToolSpec, ...]:
             lambda deps: build_read(deps.knowledge, limits),
             budget,
             summarize=summarize_read,
-        ),
-        ToolSpec(
-            "project.knowledge_summary",
-            "project.knowledge",
-            "read",
-            None,
-            lambda deps: build_summary(deps.knowledge, limits),
-            budget,
-            summarize=lambda _: "프로젝트 개념 요약 읽기",
         ),
     )
 

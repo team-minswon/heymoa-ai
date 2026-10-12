@@ -15,11 +15,15 @@ from heymoa.infrastructure.agent.analysis.agenda import (
     reconciliation_output,
     synthesis_output,
 )
+from heymoa.infrastructure.agent.analysis.meeting_links import (
+    agenda_link_output,
+    link_candidate_output,
+    link_verify_output,
+)
 from heymoa.infrastructure.agent.analysis.outputs.assignment import AssignmentOutput
 from heymoa.infrastructure.agent.analysis.outputs.project_relation import (
     ProjectRelationOutput,
 )
-from heymoa.infrastructure.agent.analysis.outputs.project_summary import SummaryOutput
 from heymoa.infrastructure.agent.chatbot.explorers.report import ReportOutput
 from heymoa.infrastructure.agent.live.model_io.output import RawOutput
 from heymoa.infrastructure.tools.plan import Plan
@@ -42,13 +46,15 @@ def _ref_siblings(node: Any, path: str = "") -> list[str]:
     [
         AssignmentOutput,
         ProjectRelationOutput,
-        SummaryOutput,
         RawOutput,
         ReportOutput,
         Plan,
         reading_output(3),
-        synthesis_output(3, 2),
+        synthesis_output(3, 2, 2),
         reconciliation_output(3),
+        link_candidate_output(3, 4),
+        link_verify_output(3),
+        agenda_link_output(2, 3),
     ],
 )
 def test_출력_스키마의_참조_옆에_키워드가_없습니다(schema: type[BaseModel]) -> None:

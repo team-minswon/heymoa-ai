@@ -2,6 +2,7 @@ from dataclasses import dataclass
 from enum import StrEnum
 
 from heymoa.application.dto.meeting_analysis.assignment import AssignmentDto
+from heymoa.application.dto.meeting_analysis.meeting_links import AgendaLinkDto, MeetingLinkDto
 from heymoa.application.dto.meeting_analysis.project_relation import (
     MeetingProjectRelationDto,
     TaskChangeDto,
@@ -39,6 +40,10 @@ class RelationResultDto:
     """이번 회의 명제 → 요청 승인 버전의 현재 지식 노드·할 일 관계입니다."""
     task_changes: tuple[TaskChangeDto, ...] = ()
     """기존 할 일의 변경 제안입니다. 검토 표시용이고 사람이 반영합니다."""
+    meeting_links: tuple[MeetingLinkDto, ...] = ()
+    """이번 명제 → 앞선 노트 명제의 연결입니다(APP-827). 화면 표시용이고 상태를 바꾸지 않습니다."""
+    agenda_links: tuple[AgendaLinkDto, ...] = ()
+    """이번 안건 → 앞선 노트 안건의 이어짐입니다(APP-827)."""
 
 
 @dataclass(frozen=True, slots=True)

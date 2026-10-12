@@ -1,4 +1,4 @@
-"""프로젝트 두 자리가 카세트를 지나 제품 경로로 돌고 기록 한 줄을 내는지 봅니다.
+"""프로젝트 관계 자리가 카세트를 지나 제품 경로로 돌고 기록 한 줄을 내는지 봅니다.
 
 게이트웨이는 구조화 출력 하나를 답하는 대역입니다. 녹음한 뒤 게이트웨이 없이 재생해 같은 줄이 나오는지,
 녹음이 없으면 그 케이스만 실패로 남는지, 기록 줄을 규칙 층이 그대로 읽는지를 봅니다.
@@ -29,7 +29,6 @@ from tests.unit.benchmarks.gateway import StructuredGateway
 RELATIONS = CASE_LOADERS[Workflow.PROJECT_RELATION](
     "synthetic-meeting-project-relation-cases-26", DATASETS
 )
-SUMMARIES = CASE_LOADERS[Workflow.PROJECT_SUMMARY]("synthetic-project-summary-cases-24", DATASETS)
 
 REPLACES = {
     **{kind.value.lower(): [] for kind in ProjectRelationKind},
@@ -105,29 +104,3 @@ async def test_기록한_관계_줄을_규칙_층이_읽는다(tmp_path: Path) -
     row = await _record_price(tmp_path)
     case = dict(RELATIONS.cases)["01-orbit-price-replaces"]
     assert Verdict.VIOLATION not in {check.verdict for check in check_relation_row(row, case)}
-
-
-async def test_설명할_원본이_없는_스냅숏은_게이트웨이로_안_나간다(tmp_path: Path) -> None:
-    gateway = StructuredGateway({})
-    loaded = _only(SUMMARIES, "17-incomplete-empty")
-    await _rows(Workflow.PROJECT_SUMMARY, loaded, Mode.RECORD, tmp_path, gateway)
-    assert gateway.calls == 0
-
-
-async def test_요약_자리는_복원한_문장을_기록한다(tmp_path: Path) -> None:
-    payload = {
-        "statements": [
-            {
-                "section": "CONCEPTS",
-                "title": "멱등 키",
-                "explanation": "재시도는 같은 멱등 키로 중복 청구를 막습니다.",
-                "sources": [{"type": "APPROVED", "number": 2, "revision": 1, "evidence": [2]}],
-            }
-        ],
-        "criteria": "현재 승인본",
-        "unavailable_reason": None,
-    }
-    loaded = _only(SUMMARIES, "05-kinds-payguard")
-    gateway = StructuredGateway(payload)
-    rows = await _rows(Workflow.PROJECT_SUMMARY, loaded, Mode.RECORD, tmp_path, gateway)
-    assert rows[0]["summary"]["statements"][0]["sources"][0]["item"]["id"] == "0000000HQGPK0"

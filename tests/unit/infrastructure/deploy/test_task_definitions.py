@@ -40,26 +40,21 @@ def test_분석_서비스가_없으면_원본_정의_하나만_그대로_씁니�
 
 def test_나누면_기존_서비스는_분석_큐를_끕니다(tmp_path: Path) -> None:
     live = _derive("split", tmp_path)["heymoa-ai"]
-    assert (live["ANALYSIS_CONSUMER_ENABLED"], live["PROJECT_CONSUMER_ENABLED"]) == (
-        "false",
-        "false",
-    )
+    assert live["ANALYSIS_CONSUMER_ENABLED"] == "false"
 
 
-def test_나누면_분석_서비스는_분석_큐_둘만_켭니다(tmp_path: Path) -> None:
+def test_나누면_분석_서비스는_분석_큐만_켭니다(tmp_path: Path) -> None:
     analysis = _derive("split", tmp_path)["heymoa-ai-analysis"]
     switches = {
         name: analysis[name]
         for name in (
             "ANALYSIS_CONSUMER_ENABLED",
-            "PROJECT_CONSUMER_ENABLED",
             "LIVE_CONTEXT_ENABLED",
             "SQS_CONSUMER_ENABLED",
         )
     }
     assert switches == {
         "ANALYSIS_CONSUMER_ENABLED": "true",
-        "PROJECT_CONSUMER_ENABLED": "true",
         "LIVE_CONTEXT_ENABLED": "false",
         "SQS_CONSUMER_ENABLED": "false",
     }
@@ -87,7 +82,6 @@ def _environment(path: Path) -> list[dict[str, str]]:
 
 OVERRIDDEN = {
     "ANALYSIS_CONSUMER_ENABLED",
-    "PROJECT_CONSUMER_ENABLED",
     "LIVE_CONTEXT_ENABLED",
     "SQS_CONSUMER_ENABLED",
     "LANGFUSE_SAMPLE_RATE",

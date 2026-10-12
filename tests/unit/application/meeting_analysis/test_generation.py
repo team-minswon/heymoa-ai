@@ -3,10 +3,11 @@ import logging
 import re
 from collections.abc import AsyncIterator, Callable
 from dataclasses import replace
+from datetime import UTC, datetime
 
 import pytest
 from pydantic import BaseModel, ConfigDict, ValidationError
-from tests.doubles.ports import EmptyProjects
+from tests.doubles.ports import NO_AGENDAS, EmptyProjects
 
 from heymoa.application.dto.live.dispatch import LiveProgressDto
 from heymoa.application.dto.meeting_analysis.agenda import AgendaSummaryDto
@@ -16,6 +17,11 @@ from heymoa.application.dto.meeting_analysis.assignment import (
 )
 from heymoa.application.dto.meeting_analysis.input import MeetingInputDto
 from heymoa.application.dto.meeting_analysis.job import MeetingAnalysisJobDto
+from heymoa.application.dto.meeting_analysis.meeting_links import (
+    AgendaLinkDto,
+    MeetingLinkDto,
+    PriorNoteDto,
+)
 from heymoa.application.dto.meeting_analysis.progress import AnalysisAttemptDto, AnalysisProgressDto
 from heymoa.application.dto.meeting_analysis.project_relation import (
     ProjectRelationDraftDto,
@@ -31,6 +37,7 @@ from heymoa.application.dto.meeting_analysis.result import (
     RegionSuccessDto,
     RelationResultDto,
 )
+from heymoa.application.dto.meeting_analysis.settled_agendas import Agendas, SettledAgendas
 from heymoa.application.dto.meeting_analysis.summary import SummaryResultDto
 from heymoa.application.dto.project_analysis.input import ApprovedItemDto, ApprovedReferenceDto
 from heymoa.application.dto.project_knowledge import (
@@ -585,7 +592,15 @@ class AgendaSummaries:
         """안건 요약이 시작되면 섭니다."""
         self.error = error
 
-    async def summarize_agendas(self, inputs: MeetingInputDto, run_id: Tsid) -> AgendaSummaryDto:
+    async def settle_agendas(self, inputs: MeetingInputDto, run_id: Tsid) -> SettledAgendas:
+        return NO_AGENDAS
+
+    async def load_agendas(self, inputs: MeetingInputDto) -> SettledAgendas:
+        return NO_AGENDAS
+
+    async def summarize_agendas(
+        self, inputs: MeetingInputDto, run_id: Tsid, settled: SettledAgendas | None = None
+    ) -> AgendaSummaryDto:
         self.started.set()
         if self.error is not None:
             raise self.error
@@ -699,3 +714,82 @@ async def test_관계_영역은_담당_기한을_묻지_않습니다(job: Meetin
     relations = replace(job, requested=frozenset({AnalysisRegion.RELATIONS}))
     _ = [item async for item in _generation(generator).generate(relations)]
     assert "assignments" not in generator.calls
+
+
+_PRIOR = PriorNoteDto(Tsid(70), datetime(2026, 10, 1, tzinfo=UTC), (), (), ())
+_AGENDA_LINK = AgendaLinkDto(Tsid(70), Tsid(71), source_ref="a-1")
+
+
+class Linker:
+    """`MeetingLinker` 의 가짜입니다. 안건 이어짐이 받은 안건을 남깁니다."""
+
+    def __init__(self) -> None:
+        self.agendas: list[Agendas] = []
+
+    async def link_meetings(
+        self, inputs: MeetingInputDto, run_id: Tsid
+    ) -> tuple[MeetingLinkDto, ...]:
+        return ()
+
+    async def link_agendas(
+        self, inputs: MeetingInputDto, agendas: Agendas, run_id: Tsid
+    ) -> tuple[AgendaLinkDto, ...]:
+        self.agendas.append(agendas)
+        return (_AGENDA_LINK,)
+
+
+class StoredAgendas(AgendaSummaries):
+    """확정과 저장된 안건 읽기 중 무엇을 불렀는지 남깁니다."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.calls: list[str] = []
+
+    async def settle_agendas(self, inputs: MeetingInputDto, run_id: Tsid) -> SettledAgendas:
+        self.calls.append("settle")
+        return NO_AGENDAS
+
+    async def load_agendas(self, inputs: MeetingInputDto) -> SettledAgendas:
+        self.calls.append("load")
+        return NO_AGENDAS
+
+
+def _linked(agendas: StoredAgendas, linker: Linker) -> LangGraphMeetingGeneration:
+    return LangGraphMeetingGeneration(
+        MeetingGenerationService(
+            MeetingReadinessService(Progress(), NO_WAIT),
+            result_version_factory=_versions(),
+            models=ModelRoute(Generator(), Generator(), EmptyProjects(), 3, linker),
+            agendas=_route(agendas),
+        )
+    )
+
+
+async def test_관계는_요약과_같은_확정_안건으로_안건_이어짐을_싣습니다(
+    job: MeetingAnalysisJobDto,
+) -> None:
+    linked = replace(job, inputs=replace(job.inputs, prior_notes=(_PRIOR,)))
+    linker = Linker()
+    results = dict([item async for item in _linked(StoredAgendas(), linker).generate(linked)])
+
+    relations = results[AnalysisRegion.RELATIONS]
+    assert isinstance(relations, RegionSuccessDto)
+    assert isinstance(relations.result, RelationResultDto)
+    assert (relations.result.agenda_links, linker.agendas) == (
+        (_AGENDA_LINK,),
+        [NO_AGENDAS.agendas],
+    )
+
+
+async def test_관계만_다시_돌면_확정하지_않고_저장된_안건을_읽습니다(
+    job: MeetingAnalysisJobDto,
+) -> None:
+    retry = replace(
+        job,
+        requested=frozenset({AnalysisRegion.RELATIONS}),
+        inputs=replace(job.inputs, prior_notes=(_PRIOR,)),
+    )
+    agendas = StoredAgendas()
+    [item async for item in _linked(agendas, Linker()).generate(retry)]
+
+    assert agendas.calls == ["load"]

@@ -5,7 +5,6 @@ from pathlib import Path
 import httpx
 import pytest
 
-from heymoa.application.dto.project_analysis.summary import DescriptionSourceDto
 from heymoa.application.dto.project_knowledge import (
     KnowledgeItemReadDto,
     KnowledgeItemsReadDto,
@@ -114,14 +113,4 @@ async def test_실제_서버_PG_HTTP_응답_바이트를_파일별_범위로_소
                     (x["id"], x["text"], None) for x in expected["evidence"]["items"]
                 ]
                 assert detail.evidence.more == expected["evidence"]["hasMore"]
-        else:
-            summary = await service.read_summary(reader, project, version)
-            assert summary.project_id == project
-            assert summary.status == "FAILED" and summary.stale is True
-            assert summary.generation is not None and summary.result is not None
-            assert summary.generation.error == "MODEL_FAILED"
-            assert summary.generation.description_revision == summary.description_revision == 1
-            assert summary.result.description_revision == 0
-            source = summary.result.statements[0].sources[0]
-            assert isinstance(source, DescriptionSourceDto) and source.revision == 0
     assert len(calls) == 1

@@ -23,7 +23,6 @@ from heymoa.application.policies.gateway import GatewayPolicy
 from heymoa.application.policies.knowledge_graph import KnowledgeGraphPolicy
 from heymoa.application.policies.meeting_analysis import MeetingAnalysisPolicy
 from heymoa.application.policies.nodes import ModelSpec
-from heymoa.application.policies.project_analysis import ProjectAnalysisPolicy
 from heymoa.application.policies.relations import RelationPolicy
 from heymoa.application.policies.runtime import (
     AnalysisQueuePolicy,
@@ -50,7 +49,6 @@ class PolicyFiles(BaseModel):
     chat: str
     live: str
     meeting_analysis: str
-    project_analysis: str
     knowledge_graph: str
     relations: str
     agendas: str
@@ -90,19 +88,17 @@ class Policies:
     chat: ChatPolicy
     live: LiveContextPolicy
     meeting_analysis: MeetingAnalysisPolicy
-    project_analysis: ProjectAnalysisPolicy
     knowledge_graph: KnowledgeGraphPolicy
     relations: RelationPolicy
     agendas: AgendaSettlePolicy
     prompt_fallbacks: Mapping[str, str]
 
     def __post_init__(self) -> None:
-        """회의 뒤 확정 · 해석 · 결론 대조(· 종합)가 차례로 실행 기한 안에 들어가야 요약 전체가 취소되지 않습니다."""
+        """회의 뒤 확정 · 해석 · 결론 대조(종합은 대조와 동시)가 차례로 실행 기한 안에 들어가야 요약 전체가 취소되지 않습니다."""
         meeting = self.meeting_analysis
         summary = meeting.agenda_summary
-        # 확정 뒤 해석 → 대조, 종합을 해석과 함께 돌리지 않으면 그 뒤에 종합이 한 단계 더 섭니다
-        units = 2 if summary.synthesize_with_reading else 3
-        stages = self.agendas.final_budget_seconds + units * summary.unit_timeout_seconds
+        # 확정 뒤 해석 → 대조, 종합은 해석과 함께 돌거나 해석 뒤 대조와 함께 돌아 단계를 더하지 않습니다
+        stages = self.agendas.final_budget_seconds + 2 * summary.unit_timeout_seconds
         if stages >= meeting.run_timeout_seconds:
             raise ValueError(
                 "회의 뒤 안건 확정 예산과 그 뒤 단계 시간의 합이 실행 기한보다 짧아야 합니다"
@@ -124,7 +120,9 @@ class Policies:
             self.meeting_analysis.agenda_reading,
             self.meeting_analysis.decision_synthesis,
             self.meeting_analysis.agenda_reconciliation,
-            self.project_analysis.concept_summary,
+            self.meeting_analysis.meeting_links.candidate,
+            self.meeting_analysis.meeting_links.verify,
+            self.meeting_analysis.meeting_links.agenda,
         )
 
 
@@ -151,7 +149,6 @@ def load_policies(path: Path | None = None) -> Policies:
         chat=_load(ChatPolicy, files.chat, beside),
         live=_load(LiveContextPolicy, files.live, beside),
         meeting_analysis=_load(MeetingAnalysisPolicy, files.meeting_analysis, beside),
-        project_analysis=_load(ProjectAnalysisPolicy, files.project_analysis, beside),
         knowledge_graph=_load(KnowledgeGraphPolicy, files.knowledge_graph, beside),
         relations=_load(RelationPolicy, files.relations, beside),
         agendas=_load(AgendaSettlePolicy, files.agendas, beside),

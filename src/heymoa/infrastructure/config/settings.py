@@ -214,13 +214,6 @@ class RuntimeSettings(EnvSettings):
     analysis_queue_name: str = Field(default="heymoa-meeting-analysis", alias="ANALYSIS_QUEUE_NAME")
     """server 설정의 회의 분석 큐와 같은 값입니다."""
 
-    project_consumer_enabled: bool = Field(default=False, alias="PROJECT_CONSUMER_ENABLED")
-    """프로젝트 분석 요청을 큐에서 받습니다 (APP-786). 이것을 켠 ai 가 나가기 전에 server 가 먼저 나가야
-    합니다 — ai 가 먼저 나가면 옛 server 의 HTTP 요청이 받을 곳이 없습니다."""
-
-    project_queue_name: str = Field(default="heymoa-project-analysis", alias="PROJECT_QUEUE_NAME")
-    """server 설정의 프로젝트 분석 큐(`aws.sqs.queues.project-analysis`)와 같은 값입니다."""
-
     analysis_workers: int = Field(default=2, gt=0, alias="ANALYSIS_WORKERS")
     """분석 큐 하나(회의·프로젝트 각각)를 동시에 처리하는 일꾼 수입니다. 분석 동시 수는 이 값이
     정합니다 — 연결 풀 몫으로 자르지 않습니다 (APP-845)."""

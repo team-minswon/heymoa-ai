@@ -11,7 +11,6 @@ from pydantic import BaseModel
 
 from benchmarks.chat.cases import KnowledgeStub, build_case
 from heymoa.infrastructure.server.schemas.knowledge_graph import KnowledgeGraphBody
-from heymoa.infrastructure.server.schemas.knowledge_summary import KnowledgeSummaryBody
 from heymoa.infrastructure.server.schemas.project_knowledge import (
     KnowledgeItemBody,
     KnowledgeItemsBody,
@@ -21,8 +20,9 @@ from tests.paths import DATASETS
 _BODIES: dict[str, type[BaseModel]] = {
     "items": KnowledgeItemsBody,
     "relations": KnowledgeGraphBody,
-    "concept-summary": KnowledgeSummaryBody,
 }
+_RETIRED = {"concept-summary"}
+"""도구를 지워 더는 불리지 않는 경로입니다(APP-827). 옛 샘플의 대역은 남아 있어도 읽지 않습니다."""
 
 
 def _chat_cases() -> list[Path]:
@@ -55,6 +55,8 @@ def _problem_of(path: Path) -> str:
         if not case.turns:
             return "턴이 없습니다"
         for stub in case.knowledge:
+            if stub.path in _RETIRED:
+                continue
             if stub.status == 200:
                 _body_of(stub).model_validate(stub.data)
             elif stub.data is not None or stub.error_code is None:

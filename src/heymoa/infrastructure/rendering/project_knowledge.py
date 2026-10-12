@@ -10,14 +10,12 @@ from dataclasses import replace
 from itertools import accumulate
 
 from heymoa.application.dto.assignee import PersonAssigneeDto, ProjectAssignee
-from heymoa.application.dto.knowledge_summary import KnowledgeSummaryDto
 from heymoa.application.dto.project_analysis.input import (
     ApprovedEvidenceDto,
     ApprovedItemDto,
     ApprovedReferenceDto,
     ApprovedRelationDto,
 )
-from heymoa.application.dto.project_analysis.summary import ApprovedSourceDto, DescriptionSourceDto
 from heymoa.application.dto.project_knowledge import (
     KnowledgeEntriesDto,
     KnowledgeItemDto,
@@ -43,7 +41,6 @@ __all__ = [
     "render_item",
     "render_items",
     "render_line",
-    "render_summary",
     "tasks",
     "tasks_unavailable",
 ]
@@ -65,7 +62,6 @@ _FAILURE_TEXT = {
     KnowledgeReadFailure.ITEM_TOO_LARGE: "결과가 너무 큽니다. limit 을 줄여 다시 읽습니다.",
     KnowledgeReadFailure.NOT_FOUND: "요청한 항목이나 프로젝트가 없습니다. 다시 부르지 않습니다.",
     KnowledgeReadFailure.PROJECT_NOT_SELECTED: "선택 프로젝트가 아닙니다. 「선택 프로젝트」 번호로만 읽을 수 있습니다.",
-    KnowledgeReadFailure.SUMMARY_TOO_LARGE: "요약이 너무 커서 실을 수 없습니다. 다시 불러도 같으니 승인 항목 목록으로 답합니다.",
     KnowledgeReadFailure.UNAVAILABLE: "서버가 응답하지 않아 읽지 못했습니다. 한 번 더 부르고, 그래도 안 되면 확인하지 못했다고 밝힙니다.",
 }
 
@@ -265,69 +261,6 @@ def render_item(
             relations -= 1
         else:
             evidence -= 1
-
-
-def render_summary(
-    value: KnowledgeSummaryDto, project_id: str, limit: int, references: ChatReferences
-) -> str:
-    """개념 요약입니다. 출처의 승인 항목도 번호를 받아 상세·탐색 도구로 이어집니다.
-
-    요약이 만들어진 승인 버전으로 번호를 매깁니다 — 출처의 revision 이 그 버전의 것이라
-    현재 버전으로 읽으면 다른 revision 을 가리킬 수 있습니다. stale 이면 모델이 이력으로 씁니다.
-    """
-    result = value.result
-    body = {
-        "status": value.status,
-        "stale": value.stale,
-        "description_revision": value.description_revision,
-        "approval_version": value.approval_version,
-        "generation": None
-        if value.generation is None
-        else {
-            "description_revision": value.generation.description_revision,
-            "approval_version": value.generation.approval_version,
-            "error": value.generation.error,
-            "unavailable_reason": value.generation.unavailable_reason,
-        },
-        "result": None
-        if result is None
-        else {
-            "description_revision": result.description_revision,
-            "approval_version": result.approval_version,
-            "criteria": result.criteria,
-            "statements": [
-                {
-                    "section": statement.section,
-                    "title": statement.title,
-                    "explanation": statement.explanation,
-                    "sources": [
-                        _source(source, project_id, result.approval_version, references)
-                        for source in statement.sources
-                    ],
-                }
-                for statement in result.statements
-            ],
-        },
-    }
-    text = _json(body)
-    if len(text) > limit:
-        raise KnowledgeReadError(KnowledgeReadFailure.SUMMARY_TOO_LARGE)
-    return text
-
-
-def _source(
-    source: DescriptionSourceDto | ApprovedSourceDto,
-    project_id: str,
-    approval_version: int,
-    references: ChatReferences,
-) -> dict[str, object]:
-    if isinstance(source, DescriptionSourceDto):
-        return {"type": "DESCRIPTION", "revision": source.revision}
-    return {
-        "type": "APPROVED",
-        "item": _label(source.item, project_id, approval_version, references),
-        "evidence": [references.evidence.label_of(each) for each in source.evidence],
-    }
 
 
 def _render_unit(

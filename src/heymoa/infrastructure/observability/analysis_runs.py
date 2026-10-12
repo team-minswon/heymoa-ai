@@ -7,7 +7,7 @@ from heymoa.application.services.run_claims import RenewalOutcome, RunEvent
 
 __all__ = ["Analysis", "AnalysisRunObserver"]
 
-type Analysis = Literal["meeting", "project"]
+type Analysis = Literal["meeting"]
 
 
 class AnalysisRunObserver:

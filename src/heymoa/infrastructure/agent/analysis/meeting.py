@@ -20,6 +20,14 @@ from heymoa.application.dto.meeting_analysis.assignment import (
     AssignmentDraftsDto,
     AssignmentInputDto,
 )
+from heymoa.application.dto.meeting_analysis.meeting_links import (
+    AgendaLinkDraftDto,
+    AgendaLinkInputDto,
+    LinkAnswerDraftDto,
+    LinkCandidateInputDto,
+    LinkHypothesisDraftDto,
+    LinkVerifyInputDto,
+)
 from heymoa.application.dto.meeting_analysis.project_relation import (
     ProjectRelationDraftsDto,
     ProjectRelationInputDto,
@@ -39,6 +47,14 @@ from heymoa.infrastructure.agent.analysis.agenda import (
     render_reconciliation,
     render_synthesis,
     synthesis_output,
+)
+from heymoa.infrastructure.agent.analysis.meeting_links import (
+    agenda_link_output,
+    link_candidate_output,
+    link_verify_output,
+    render_agenda_link,
+    render_link_candidates,
+    render_link_verify,
 )
 from heymoa.infrastructure.agent.analysis.outputs.assignment import AssignmentOutput
 from heymoa.infrastructure.agent.analysis.outputs.project_relation import ProjectRelationOutput
@@ -109,6 +125,45 @@ class LangChainMeetingGenerator:
         )
         return relations.to_drafts()
 
+    async def propose_links(
+        self, inputs: LinkCandidateInputDto, run_id: Tsid
+    ) -> tuple[LinkHypothesisDraftDto, ...]:
+        proposed = await self._generate(
+            render_link_candidates(inputs),
+            self._policy.meeting_links.candidate,
+            link_candidate_output(len(inputs.proposals), len(inputs.past)),
+            AnalysisRegion.RELATIONS,
+            run_id,
+            "link_candidate",
+        )
+        return proposed.to_drafts()
+
+    async def verify_links(
+        self, inputs: LinkVerifyInputDto, run_id: Tsid
+    ) -> tuple[LinkAnswerDraftDto, ...]:
+        verified = await self._generate(
+            render_link_verify(inputs),
+            self._policy.meeting_links.verify,
+            link_verify_output(len(inputs.hypotheses)),
+            AnalysisRegion.RELATIONS,
+            run_id,
+            "link_verify",
+        )
+        return verified.to_drafts()
+
+    async def link_agendas(
+        self, inputs: AgendaLinkInputDto, run_id: Tsid
+    ) -> tuple[AgendaLinkDraftDto, ...]:
+        linked = await self._generate(
+            render_agenda_link(inputs),
+            self._policy.meeting_links.agenda,
+            agenda_link_output(len(inputs.heres), len(inputs.pool)),
+            AnalysisRegion.RELATIONS,
+            run_id,
+            "agenda_link",
+        )
+        return linked.to_drafts()
+
     async def read_agenda(
         self, inputs: AgendaReadingInputDto, run_id: Tsid
     ) -> AgendaReadingDraftDto:
@@ -129,7 +184,7 @@ class LangChainMeetingGenerator:
         synthesis = await self._generate(
             render_synthesis(inputs, cap),
             self._policy.decision_synthesis,
-            synthesis_output(len(inputs.proposals), cap),
+            synthesis_output(len(inputs.proposals), cap, len(inputs.topics)),
             AnalysisRegion.SUMMARY,
             run_id,
             "decision_synthesis",

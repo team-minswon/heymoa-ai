@@ -13,6 +13,7 @@ from heymoa.application.dto.meeting_analysis.input import MeetingInputDto, Meeti
 from heymoa.application.dto.meeting_analysis.summary import SummaryResultDto, SummarySentenceDto
 
 __all__ = [
+    "TopicOverviewDto",
     "AgendaReadingDraftDto",
     "AgendaReadingInputDto",
     "AgendaSummaryDto",
@@ -21,6 +22,7 @@ __all__ = [
     "DecisionSynthesisInputDto",
     "DroppedItemsDto",
     "NumberedSentenceDraftDto",
+    "TopicLineDraftDto",
     "ReconciliationDraftDto",
     "ReconciliationInputDto",
     "UnitFailure",
@@ -52,17 +54,36 @@ class AgendaReadingDraftDto:
 
 
 @dataclass(frozen=True, slots=True)
+class TopicOverviewDto:
+    agenda: int
+    """요약 안의 안건 순번(1 기반)입니다. 해석이 없어 빠진 안건이 있어도 한 줄이 제 안건에 붙게 합니다."""
+    title: str
+    description: tuple[str, ...]
+    open_items: tuple[str, ...]
+
+
+@dataclass(frozen=True, slots=True)
 class DecisionSynthesisInputDto:
     proposals: tuple[MeetingProposalDto, ...]
     """회의 결정 후보인 결정·할 일입니다. 마지막으로 다룬 순서라 번호가 클수록 회의에서 나중까지 다뤘습니다."""
     conclusions: tuple[SummarySentenceDto, ...]
     """안건 해석의 결론입니다. 해석과 동시에 돌면 비어 있습니다."""
+    topics: tuple[TopicOverviewDto, ...] = ()
+    """회의 한 문장을 쓰는 재료입니다. 안건마다 제목과 해석이 쓴 설명·남은 일을 다룬 순서로 둡니다."""
+
+
+@dataclass(frozen=True, slots=True)
+class TopicLineDraftDto:
+    topic: int
+    """입력 주제의 1 기반 번호입니다."""
+    text: str
 
 
 @dataclass(frozen=True, slots=True)
 class DecisionSynthesisDraftDto:
     headline: str
     decisions: tuple[NumberedSentenceDraftDto, ...]
+    topic_lines: tuple[TopicLineDraftDto, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)

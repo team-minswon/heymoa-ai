@@ -91,10 +91,50 @@ class MeetingItemEnrichmentBody(ServerBody):
     assignments: list[_AssignmentBody]
 
 
+class _MeetingLinkTargetBody(ServerBody):
+    model_config = ConfigDict(extra="forbid")
+    note_id: TsidWire
+    proposal_id: TsidWire
+    revision: Annotated[int, Field(strict=True, gt=0)]
+
+
+class _MeetingLinkBody(ServerBody):
+    """이번 노트 명제 → 앞선 노트 명제(APP-827)."""
+
+    model_config = ConfigDict(extra="forbid")
+    source: RelationReferenceBody
+    target: _MeetingLinkTargetBody
+    kind: Annotated[str, Field(strict=True, pattern=r"^[A-Z][A-Z0-9_]*$")]
+    evidence_sequences: list[int]
+    reason: str = Field(min_length=1)
+
+
+class _AgendaLinkSourceBody(ServerBody):
+    """이번 노트 안건 id 나 같은 요청 sections 의 ref 중 하나입니다."""
+
+    model_config = ConfigDict(extra="forbid")
+    agenda_id: TsidWire | None = None
+    ref: str | None = None
+
+
+class _AgendaLinkTargetBody(ServerBody):
+    model_config = ConfigDict(extra="forbid")
+    note_id: TsidWire
+    agenda_id: TsidWire
+
+
+class _AgendaLinkBody(ServerBody):
+    model_config = ConfigDict(extra="forbid")
+    source: _AgendaLinkSourceBody
+    target: _AgendaLinkTargetBody
+
+
 class MeetingRelationsBody(ServerBody):
     model_config = ConfigDict(extra="forbid")
     project_relations: list[_ProjectRelationBody]
     task_changes: list[_TaskChangeBody]
+    meeting_links: list[_MeetingLinkBody] = []
+    agenda_links: list[_AgendaLinkBody] = []
 
 
 class _SummarySentenceBody(ServerBody):
@@ -108,12 +148,14 @@ class _SummarySectionBody(ServerBody):
 
     model_config = ConfigDict(extra="forbid")
     agenda_id: str | None = None
-    ref: str | None = None
-    title: str = Field(min_length=1)
+    ref: str | None = Field(default=None, max_length=100)
+    title: str = Field(min_length=1, max_length=1000)
     completed: bool
     proposal_ids: list[str]
     description: list[_SummarySentenceBody]
     conclusions: list[_SummarySentenceBody]
+    summary: str | None = Field(default=None, max_length=1000, exclude_if=lambda v: v is None)
+    """안건 한 줄 요약입니다(APP-1074). 비었으면 칸을 빼 이 칸을 모르는 server 도 받습니다."""
     open_items: list[_SummarySentenceBody]
 
 

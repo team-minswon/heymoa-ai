@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, datetime
 from typing import Annotated
 
 from pydantic import AfterValidator, Field, StrictBool, StrictStr
@@ -15,6 +15,12 @@ from heymoa.application.dto.meeting_analysis.input import (
     ParticipantKind,
     ProposalReferenceDto,
     SourceReadDto,
+)
+from heymoa.application.dto.meeting_analysis.meeting_links import (
+    PriorAgendaDto,
+    PriorEvidenceDto,
+    PriorNoteDto,
+    PriorProposalDto,
 )
 from heymoa.application.identifiers.tsid import CANONICAL_TSID, parse_tsid, validate_tsid_wire
 from heymoa.domain.value_objects.change import CitationRole
@@ -141,6 +147,76 @@ class _SourceReadBody(Wire):
         )
 
 
+class _PriorEvidenceBody(Wire):
+    sequence: _Positive
+    speaker_id: StrictStr | None
+    text: StrictStr
+
+    def to_value(self) -> PriorEvidenceDto:
+        return PriorEvidenceDto(self.sequence, self.speaker_id, self.text)
+
+
+class _PriorProposalBody(Wire):
+    reference: _ProposalReferenceBody
+    kind: ProposalKind
+    content: StrictStr
+    status: ProposalStatus
+    evidence: list[_PriorEvidenceBody]
+
+    def to_value(self) -> PriorProposalDto:
+        return PriorProposalDto(
+            self.reference.to_value(),
+            self.kind,
+            self.content,
+            self.status,
+            tuple(item.to_value() for item in self.evidence),
+        )
+
+
+class _PriorStatementBody(Wire):
+    text: StrictStr
+    proposal_ids: list[MeetingTsid]
+    """회의 간 연결은 문장만 읽습니다."""
+
+
+class _PriorAgendaBody(Wire):
+    agenda_id: MeetingTsid
+    title: StrictStr
+    completed: StrictBool
+    proposal_ids: list[MeetingTsid]
+    description: list[_PriorStatementBody]
+    conclusions: list[_PriorStatementBody]
+    open_items: list[_PriorStatementBody]
+
+    def to_value(self) -> PriorAgendaDto:
+        return PriorAgendaDto(
+            parse_tsid(self.agenda_id),
+            self.title,
+            self.completed,
+            tuple(parse_tsid(item) for item in self.proposal_ids),
+            tuple(item.text for item in self.description),
+            tuple(item.text for item in self.conclusions),
+            tuple(item.text for item in self.open_items),
+        )
+
+
+class _PriorNoteBody(Wire):
+    note_id: MeetingTsid
+    started_at: datetime
+    speakers: list[_MeetingSpeakerBody]
+    agendas: list[_PriorAgendaBody]
+    proposals: list[_PriorProposalBody]
+
+    def to_value(self) -> PriorNoteDto:
+        return PriorNoteDto(
+            parse_tsid(self.note_id),
+            self.started_at,
+            tuple(item.to_value() for item in self.speakers),
+            tuple(item.to_value() for item in self.agendas),
+            tuple(item.to_value() for item in self.proposals),
+        )
+
+
 class MeetingInputBody(Wire):
     note_id: MeetingTsid
     project_id: MeetingTsid
@@ -152,6 +228,7 @@ class MeetingInputBody(Wire):
     approval_version: _NonNegative
     participants: list[_MeetingParticipantBody]
     agendas: list[_MeetingAgendaBody]
+    prior_notes: list[_PriorNoteBody] = []
 
     def to_input(self) -> MeetingInputDto:
         """누락 원본을 보충하지 않고 참조를 검증해 안쪽 입력으로 옮깁니다."""
@@ -166,4 +243,5 @@ class MeetingInputBody(Wire):
             self.approval_version,
             tuple(item.to_value() for item in self.participants),
             tuple(item.to_value() for item in self.agendas),
+            tuple(item.to_value() for item in self.prior_notes),
         )

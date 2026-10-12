@@ -1,14 +1,15 @@
 """회의 뒤 분석 그래프. 영역을 서로 기다리지 않고 함께 돌리고 끝나는 대로 냅니다.
 
-    START ─┬─ relations ───────┬→ END
-           ├─ summary ─────────┤
-           └─ item_enrichment ─┘
+    START → settle ─┬─ summary ─────────────────────────────────────────┬→ END
+                    ├─ relations [ project ∥ meeting_links ∥ agenda_links ] ┤
+                    └─ item_enrichment ──────────────────────────────────┘
+
+회의 뒤 안건 확정(`settle`)은 요약과 회의 간 안건 이어짐이 함께 씁니다. 이어짐이 가리키는 새 안건 ref 가 같은
+요청 SUMMARY 의 sections ref 와 같아야 해서 확정은 한 번만 합니다. 그래프는 단계마다 모든 노드를 기다리므로 영역
+셋을 확정 뒤 한 단계에 두고, RELATIONS 의 세 갈래는 그 노드 안의 하위 그래프에서 함께 돕니다. 영역 노드 하나가 다른
+영역을 기다리는 간선을 더하면 먼저 끝난 영역이 늦게 나갑니다.
 
 더 만들지 않는 EVALUATION 은 그래프 밖에서 모델 없이 닫습니다.
-
-노드는 application 의 영역 단계만 부르고, 실패·시간 상한은 그 단계 안에서 사유 코드로 바뀝니다. 영역이
-끝나면 노드가 결과를 흘려보내고 바깥은 받은 대로 냅니다. 먼저 끝난 요약이 느린 영역을 기다리지 않고
-진행 콜백으로 나가게 하려는 것입니다.
 """
 
 import time
@@ -21,11 +22,14 @@ from langgraph.config import get_stream_writer
 from langgraph.graph import END, START, StateGraph
 
 from heymoa.application.dto.meeting_analysis.job import MeetingAnalysisJobDto
+from heymoa.application.dto.meeting_analysis.meeting_links import AgendaLinkDto, MeetingLinkDto
 from heymoa.application.dto.meeting_analysis.result import (
     AnalysisRegion,
     RegionFailureDto,
     RegionResult,
+    RelationResultDto,
 )
+from heymoa.application.dto.meeting_analysis.settled_agendas import SettledAgendas
 from heymoa.application.services.meeting_analysis.meeting_generation_service import (
     MeetingGenerationService,
     Outcome,
@@ -42,6 +46,11 @@ type _Emitted = tuple[AnalysisRegion, Outcome[RegionResult]]
 class _State(TypedDict, total=False):
     job: MeetingAnalysisJobDto
     deadline: float | None
+    started: float
+    settled: SettledAgendas | RegionFailureDto
+    project: Outcome[RelationResultDto]
+    meeting_links: tuple[MeetingLinkDto, ...]
+    agenda_links: tuple[AgendaLinkDto, ...]
 
 
 class LangGraphMeetingGeneration:
@@ -88,7 +97,11 @@ class LangGraphMeetingGeneration:
             "run_name": "analyze-meeting",
             "metadata": {"run_key": str(job.run_id)},
         }
-        state: _State = {"job": job, "deadline": self._generation.find_deadline()}
+        state: _State = {
+            "job": job,
+            "deadline": self._generation.find_deadline(),
+            "started": time.perf_counter(),
+        }
         stream = self._graph.astream(state, config, stream_mode="custom")
         async with aclosing(stream) as chunks:
             async for item in chunks:
@@ -99,18 +112,95 @@ def _build_graph(
     generation: MeetingGenerationService, observer: MeetingAnalysisObserver | None
 ) -> Any:
     observe = _observing(observer)
-    regions: dict[AnalysisRegion, _Generate] = {
-        AnalysisRegion.RELATIONS: generation.generate_relations,
-        AnalysisRegion.SUMMARY: generation.generate_summary,
-        AnalysisRegion.ITEM_ENRICHMENT: generation.generate_item_enrichment,
-    }
     graph = StateGraph(_State)
-    for region, generate in regions.items():
-        name = region.value.lower()
-        graph.add_node(name, _region_node(region, generate, observe))
-        graph.add_edge(START, name)
-        graph.add_edge(name, END)
+    graph.add_node("settle", _settle_node(generation))
+    graph.add_node("summary", _summary_node(generation, observe))
+    graph.add_node("relations", _relations_node(_build_relations_graph(generation), observe))
+    graph.add_node(
+        "item_enrichment",
+        _region_node(AnalysisRegion.ITEM_ENRICHMENT, generation.generate_item_enrichment, observe),
+    )
+    graph.add_edge(START, "settle")
+    for region in ("summary", "relations", "item_enrichment"):
+        graph.add_edge("settle", region)
+        graph.add_edge(region, END)
     return graph.compile()
+
+
+def _build_relations_graph(generation: MeetingGenerationService) -> Any:
+    """프로젝트 대비 · 명제 연결 · 안건 이어짐을 함께 돌리고 셋이 모이면 끝납니다."""
+    graph = StateGraph(_State)
+    graph.add_node("project_relations", _project_node(generation))
+    graph.add_node("meeting_links", _meeting_links_node(generation))
+    graph.add_node("agenda_links", _agenda_links_node(generation))
+    for branch in ("project_relations", "meeting_links", "agenda_links"):
+        graph.add_edge(START, branch)
+        graph.add_edge(branch, END)
+    return graph.compile()
+
+
+def _settle_node(generation: MeetingGenerationService) -> Any:
+    """SUMMARY 가 있으면 확정하고, RELATIONS 만 있으면 저장된 안건을 읽습니다."""
+
+    async def node(state: _State) -> _State:
+        job = state["job"]
+        if not {AnalysisRegion.SUMMARY, AnalysisRegion.RELATIONS} & set(job.requested):
+            return {}
+        return {"settled": await generation.settle_agendas(job, state["deadline"])}
+
+    return node
+
+
+def _summary_node(generation: MeetingGenerationService, observe: "_Observe") -> Any:
+    async def node(state: _State) -> _State:
+        job = state["job"]
+        if AnalysisRegion.SUMMARY not in job.requested:
+            return {}
+        outcome = await generation.generate_summary(job, state["deadline"], state.get("settled"))
+        observe(AnalysisRegion.SUMMARY, state["started"], outcome)
+        get_stream_writer()((AnalysisRegion.SUMMARY, outcome))
+        return {}
+
+    return node
+
+
+def _agenda_links_node(generation: MeetingGenerationService) -> Any:
+    async def node(state: _State) -> _State:
+        links = await generation.link_agendas(state["job"], state["deadline"], state.get("settled"))
+        return {"agenda_links": links}
+
+    return node
+
+
+def _meeting_links_node(generation: MeetingGenerationService) -> Any:
+    async def node(state: _State) -> _State:
+        return {"meeting_links": await generation.link_meetings(state["job"], state["deadline"])}
+
+    return node
+
+
+def _project_node(generation: MeetingGenerationService) -> Any:
+    async def node(state: _State) -> _State:
+        return {"project": await generation.generate_relations(state["job"], state["deadline"])}
+
+    return node
+
+
+def _relations_node(branches: Any, observe: "_Observe") -> Any:
+    """세 갈래가 다 끝나면 프로젝트 대비에 회의 간 연결을 더해 RELATIONS 를 냅니다."""
+
+    async def node(state: _State, config: RunnableConfig) -> _State:
+        if AnalysisRegion.RELATIONS not in state["job"].requested:
+            return {}
+        done: _State = await branches.ainvoke(state, config)
+        outcome = MeetingGenerationService.with_links(
+            done["project"], done.get("meeting_links", ()), done.get("agenda_links", ())
+        )
+        observe(AnalysisRegion.RELATIONS, state["started"], outcome)
+        get_stream_writer()((AnalysisRegion.RELATIONS, outcome))
+        return {}
+
+    return node
 
 
 type _Generate = Callable[[MeetingAnalysisJobDto, float | None], Awaitable[Outcome[Any]]]

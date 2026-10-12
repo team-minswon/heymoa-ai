@@ -30,14 +30,12 @@ case "${mode}" in
   split)
     jq "${set_env} set_env({
           \"ANALYSIS_CONSUMER_ENABLED\": \"false\",
-          \"PROJECT_CONSUMER_ENABLED\": \"false\",
           \"LANGFUSE_SAMPLE_RATE\": \"${LIVE_SAMPLE_RATE}\"
         })" "${source_json}" > "${out}/heymoa-ai.json"
     jq "${set_env} .family = \"heymoa-ai-analysis\"
         | (.containerDefinitions[0].environment[] | select(.name == \"OTEL_RESOURCE_ATTRIBUTES\") | .value) |= . + \",heymoa.role=analysis\"
         | set_env({
           \"ANALYSIS_CONSUMER_ENABLED\": \"true\",
-          \"PROJECT_CONSUMER_ENABLED\": \"true\",
           \"LIVE_CONTEXT_ENABLED\": \"false\",
           \"SQS_CONSUMER_ENABLED\": \"false\",
           \"LANGFUSE_SAMPLE_RATE\": \"${ANALYSIS_SAMPLE_RATE}\"

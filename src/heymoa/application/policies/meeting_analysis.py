@@ -1,6 +1,7 @@
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from heymoa.application.policies.nodes import Capability, NodeSpec
+from heymoa.domain.value_objects.proposal import ProposalKind
 
 __all__ = [
     "AgendaSummaryPolicy",
@@ -98,6 +99,35 @@ class ReadinessWaitPolicy(BaseModel):
     interval_seconds: float = Field(gt=0)
 
 
+class MeetingLinksPolicy(BaseModel):
+    """회의 간 연결(APP-827)의 호출과 묶음 크기입니다. 값은 실험 채택 구성(CDLM, `exp/cross-meeting-links-1010`)입니다."""
+
+    model_config = ConfigDict(frozen=True)
+
+    candidate: MeetingCall
+    verify: MeetingCall
+    agenda: MeetingCall
+    target_kinds: tuple[ProposalKind, ...]
+    """이번 회의에서 앞선 회의와 이을 명제 종류입니다."""
+    past_kinds: tuple[ProposalKind, ...]
+    """앞선 회의에서 도착점이 될 명제 종류입니다."""
+    candidates_per_proposal: int = Field(gt=0)
+    """명제마다 표면 일치 순위로 모델에 보이는 앞선 항목 수입니다."""
+    max_candidate_calls: int = Field(gt=0)
+    min_candidate_chunk: int = Field(gt=0)
+    """후보 호출 하나에 싣는 명제 수의 하한입니다. 명제가 많으면 호출 상한에 맞춰 늘어납니다."""
+    max_verify_calls: int = Field(gt=0)
+    min_verify_batch: int = Field(gt=0)
+    evidence_lines: int = Field(gt=0)
+    evidence_chars: int = Field(gt=0)
+    agenda_members: int = Field(gt=0)
+    """안건 이어짐 판정에 안건마다 보이는 소속 명제 수입니다."""
+    agenda_candidates: int = Field(gt=0)
+    agenda_batch: int = Field(gt=0)
+    """안건 이어짐 호출 하나에 묶는 이번 회의 안건 수입니다. 안건이 많은 회의는 이만큼씩 나눠 병렬로 부릅니다."""
+    """이번 안건마다 제목 임베딩으로 고르는 앞선 안건 수입니다. 3 으로 자르면 이어진 쌍의 40% 를 놓쳤습니다."""
+
+
 class MeetingAnalysisPolicy(BaseModel):
     model_config = ConfigDict(frozen=True)
 
@@ -118,6 +148,7 @@ class MeetingAnalysisPolicy(BaseModel):
     agenda_reconciliation: MeetingCall
     agenda_summary: AgendaSummaryPolicy
     project_candidates: ProjectCandidatePolicy
+    meeting_links: MeetingLinksPolicy
     assignment_window: int = Field(gt=0)
     """할 일 인용 발화 앞뒤로 함께 싣는 발화 수입니다. 한계선이고 담당·기한 골든 셋으로 조입니다."""
 
@@ -140,7 +171,14 @@ class MeetingAnalysisPolicy(BaseModel):
 
         같으면 첫 시도가 시간을 다 쓰는 순간 자리도 함께 끝나 재시도 예산이 말뿐입니다.
         """
-        regions = (self.assignments, self.project_relations)
+        links = self.meeting_links
+        regions = (
+            self.assignments,
+            self.project_relations,
+            links.candidate,
+            links.verify,
+            links.agenda,
+        )
         agendas = (
             self.agenda_reading,
             self.decision_synthesis,

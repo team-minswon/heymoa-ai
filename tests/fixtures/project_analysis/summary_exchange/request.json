@@ -1,1 +1,0 @@
-{"requestId":"0RJATGCFKFR6Z","purpose":"CONCEPT_SUMMARY","callbackUrl":"http://localhost:8080/internal/v1/callbacks/project-analyses/0RJATGCFKFR6Z","inputs":{"project":{"projectId":"0RJATGCAYH87H","description":"회의에서 합의한 업무를 추적합니다.","descriptionRevision":1,"approvalVersion":0,"complete":true,"consistent":true,"items":[],"relations":[],"evidence":[]}}}

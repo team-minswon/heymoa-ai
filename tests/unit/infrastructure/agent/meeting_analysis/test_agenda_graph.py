@@ -31,6 +31,7 @@ from heymoa.application.dto.meeting_analysis.agenda import (
     NumberedSentenceDraftDto,
     ReconciliationDraftDto,
     ReconciliationInputDto,
+    TopicLineDraftDto,
     UnitFailure,
 )
 from heymoa.application.dto.meeting_analysis.input import (
@@ -726,6 +727,16 @@ async def test_종합이_해석_뒤에_돌면_해석_결론을_싣습니다() ->
     assert [s.text for s in generator.syntheses[0].conclusions] == ["첫 결정을 정했습니다."]
 
 
+async def test_종합의_주제_한_줄이_그_안건의_한_줄_요약이_됩니다() -> None:
+    line = TopicLineDraftDto(2, "예산 상한을 정한다")
+    generator = Agendas(synthesis=DecisionSynthesisDraftDto("회의 제목", (), (line,)))
+    policy = POLICY.model_copy(update={"synthesize_with_reading": False})
+
+    summary = await summarize(decisions(6), generator, policy, settler=Settler(TWO_AGENDAS))
+
+    assert [p.summary for p in summary.result.sections] == [None, "예산 상한을 정한다"]
+
+
 async def test_종합이_해석_뒤에_돌면_모든_처리_단위의_해석을_기다려_한_번_돕니다() -> None:
     generator = Agendas()
     policy = POLICY.model_copy(update={"synthesize_with_reading": False})
@@ -886,14 +897,15 @@ async def test_대조를_끄면_나뉜_안건도_대조를_부르지_않습니�
     assert generator.reconciliations == []
 
 
-async def test_해석_뒤_종합은_대조한_결론을_받습니다() -> None:
+async def test_해석_뒤_종합은_대조를_기다리지_않고_조각_결론을_다룬_순서로_받습니다() -> None:
+    """엇갈린 결론 가운데 무엇을 최종으로 쓸지는 종합 지시문의 「뒤쪽을 쓴다」 규칙이 정합니다."""
     generator = Agendas(reading=by_piece, reconciliation=ReconciliationDraftDto((CHANGED,)))
     policy = POLICY.model_copy(update={"synthesize_with_reading": False})
 
     await summarize(decisions(14), generator, policy)
 
     assert [[s.text for s in g.conclusions] for g in generator.syntheses] == [
-        ["손 발전기를 쓰기로 했습니다."]
+        ["일반 배터리를 쓰기로 했습니다.", "손 발전기를 쓰기로 했습니다."]
     ]
 
 

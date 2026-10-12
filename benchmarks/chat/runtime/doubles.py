@@ -144,12 +144,14 @@ AGENT_READ_ROUTES = (
     "/internal/v1/notes/{noteId}/meeting-review",
     "/internal/v1/notes/{noteId}/meeting-review/summary",
     "/internal/v1/notes/{noteId}/tidy-status",
+    "/internal/v1/projects/{projectId}/meeting-links",
 )
 """대역이 답하는 에이전트 읽기 경로(계약의 꼴)입니다. 계약과 대역 둘 다와 맞는지 시험이 봅니다."""
 
 _WORKSPACE_READ = re.compile(
     r"^/internal/v1/workspaces/[^/]+/(tasks/search|members|guests|projects(?:/([^/]+)/tasks)?)$"
 )
+_MEETING_LINKS_READ = re.compile(r"^/internal/v1/projects/[^/]+/meeting-links$")
 _NOTE_READ = re.compile(
     r"^/internal/v1/notes/([^/]+)(?:/(agendas|meeting-review|meeting-review/summary|tidy-status))?$"
 )
@@ -172,6 +174,8 @@ def _agent_read(case: ChatCase, path: str) -> Any:
                 "nextDisplayName": None,
             }
         return {"projects": [_project(each) for each in case.project_ids]}
+    if _MEETING_LINKS_READ.match(path):
+        return {"notes": [], "meetingLinks": [], "agendaLinks": []}
     found = _NOTE_READ.match(path)
     if found is None or found.group(1) == "transcript-cursors":
         return None

@@ -59,9 +59,6 @@ class Workflow(StrEnum):
     PROJECT_RELATION = "project_relation"
     """회의 명제 → 프로젝트 승인 항목 관계와 할 일 변경입니다."""
 
-    PROJECT_SUMMARY = "project_summary"
-    """프로젝트 개념 요약(`POST /project-analyses`)입니다."""
-
 
 class Variable(StrEnum):
     """무엇을 흔드는가입니다. **한 실험에 하나입니다.**

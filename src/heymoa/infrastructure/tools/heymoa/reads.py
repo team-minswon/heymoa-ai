@@ -44,6 +44,11 @@ class _ProjectArgs(WriteArgs):
     project: str = Field(description='프로젝트 번호나 id. 예: "P1"')
 
 
+class _MeetingLinksArgs(WriteArgs):
+    project: str = Field(description='프로젝트 번호나 id. 예: "P1"')
+    note: str | None = Field(default=None, description="이 회의록에 닿은 연결만. 번호나 id")
+
+
 class _NoArgs(WriteArgs):
     pass
 
@@ -140,6 +145,15 @@ READS: tuple[ReadOp, ...] = (
         "회의 검토 요약 보기",
     ),
     ReadOp(
+        "workspace.meeting_links",
+        "/internal/v1/projects/{project_id}/meeting-links",
+        _MeetingLinksArgs,
+        "프로젝트의 회의 사이 연결을 읽습니다. 뒤 회의의 결정·할 일이 앞 회의의 것을 바꾸거나 닫은 연결과 이어진 "
+        "안건입니다. 「지난 회의 결정이 바뀌었나」, 「이 안건이 언제부터 이어졌나」 같은 질문에 씁니다.",
+        "meetingLinks",
+        "회의 사이 연결 보기",
+    ),
+    ReadOp(
         "workspace.note",
         "/internal/v1/notes/{note_id}",
         _NoteArgs,
@@ -159,8 +173,9 @@ def build_read(op: ReadOp, deps: ToolDeps) -> BaseTool:
         ids, params = _split(args, context)
         if ids is None:
             return failed_with(UNKNOWN_REFERENCE)
-        if "project_id" in ids and "{project_id}" not in op.path:
-            params["projectId"] = ids.pop("project_id")
+        for field, param in (("project_id", "projectId"), ("note_id", "noteId")):
+            if field in ids and f"{{{field}}}" not in op.path:
+                params[param] = ids.pop(field)
         try:
             data = await context.read(deps.heymoa.read(op.path, context.turn, ids, **params))
         except AgentApiError as error:

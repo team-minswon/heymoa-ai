@@ -11,26 +11,18 @@ import pytest
 from pydantic import ValidationError
 
 from benchmarks.meeting.cases import to_meeting_input
-from benchmarks.project.cases import read_relation_case, read_summary_case
+from benchmarks.project.cases import read_relation_case
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid
 from tests.paths import DATASETS, ROOT
 
 RELATIONS = tuple(
     sorted((DATASETS / "samples" / "synthetic-meeting-project-relation-cases-26").glob("*.json"))
 )
-SUMMARIES = tuple(
-    sorted((DATASETS / "samples" / "synthetic-project-summary-cases-24").glob("*.json"))
-)
 
 
 @pytest.mark.parametrize("path", RELATIONS, ids=lambda path: path.stem)
 def test_관계_케이스를_판정_입력으로_읽는다(path: Path) -> None:
     assert read_relation_case(path).inputs.meeting.note_id == Tsid(1)
-
-
-@pytest.mark.parametrize("path", SUMMARIES, ids=lambda path: path.stem)
-def test_요약_케이스를_프로젝트_입력으로_읽는다(path: Path) -> None:
-    assert read_summary_case(path).inputs.project.project_id
 
 
 def test_관계_케이스의_회의_입력은_회의_자리_로더로_읽는다() -> None:
@@ -76,12 +68,6 @@ def test_관계_기대의_모르는_종류는_읽을_때_거절한다(tmp_path: 
     path = _copy_case(RELATIONS[0], tmp_path, misspell)
     with pytest.raises(ValidationError):
         read_relation_case(path)
-
-
-def test_요약_기대의_모르는_키는_읽을_때_거절한다(tmp_path: Path) -> None:
-    path = _copy_case(SUMMARIES[0], tmp_path, lambda expect: expect.update(must_covers={}))
-    with pytest.raises(ValidationError):
-        read_summary_case(path)
 
 
 _PROBE = (
