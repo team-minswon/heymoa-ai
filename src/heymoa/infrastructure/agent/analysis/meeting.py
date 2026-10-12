@@ -20,6 +20,12 @@ from heymoa.application.dto.meeting_analysis.assignment import (
     AssignmentDraftsDto,
     AssignmentInputDto,
 )
+from heymoa.application.dto.meeting_analysis.meeting_links import (
+    LinkAnswerDraftDto,
+    LinkCandidateInputDto,
+    LinkHypothesisDraftDto,
+    LinkVerifyInputDto,
+)
 from heymoa.application.dto.meeting_analysis.project_relation import (
     ProjectRelationDraftsDto,
     ProjectRelationInputDto,
@@ -39,6 +45,12 @@ from heymoa.infrastructure.agent.analysis.agenda import (
     render_reconciliation,
     render_synthesis,
     synthesis_output,
+)
+from heymoa.infrastructure.agent.analysis.meeting_links import (
+    link_candidate_output,
+    link_verify_output,
+    render_link_candidates,
+    render_link_verify,
 )
 from heymoa.infrastructure.agent.analysis.outputs.assignment import AssignmentOutput
 from heymoa.infrastructure.agent.analysis.outputs.project_relation import ProjectRelationOutput
@@ -108,6 +120,32 @@ class LangChainMeetingGenerator:
             "project_relations",
         )
         return relations.to_drafts()
+
+    async def propose_links(
+        self, inputs: LinkCandidateInputDto, run_id: Tsid
+    ) -> tuple[LinkHypothesisDraftDto, ...]:
+        proposed = await self._generate(
+            render_link_candidates(inputs),
+            self._policy.meeting_links.candidate,
+            link_candidate_output(len(inputs.proposals), len(inputs.past)),
+            AnalysisRegion.RELATIONS,
+            run_id,
+            "link_candidate",
+        )
+        return proposed.to_drafts()
+
+    async def verify_links(
+        self, inputs: LinkVerifyInputDto, run_id: Tsid
+    ) -> tuple[LinkAnswerDraftDto, ...]:
+        verified = await self._generate(
+            render_link_verify(inputs),
+            self._policy.meeting_links.verify,
+            link_verify_output(len(inputs.hypotheses)),
+            AnalysisRegion.RELATIONS,
+            run_id,
+            "link_verify",
+        )
+        return verified.to_drafts()
 
     async def read_agenda(
         self, inputs: AgendaReadingInputDto, run_id: Tsid

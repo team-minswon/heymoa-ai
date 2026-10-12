@@ -109,6 +109,8 @@ class MeetingLinksPolicy(BaseModel):
     agenda: MeetingCall
     target_kinds: tuple[ProposalKind, ...]
     """이번 회의에서 앞선 회의와 이을 명제 종류입니다."""
+    past_kinds: tuple[ProposalKind, ...]
+    """앞선 회의에서 도착점이 될 명제 종류입니다."""
     candidates_per_proposal: int = Field(gt=0)
     """명제마다 표면 일치 순위로 모델에 보이는 앞선 항목 수입니다."""
     max_candidate_calls: int = Field(gt=0)

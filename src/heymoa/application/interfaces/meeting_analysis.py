@@ -11,6 +11,12 @@ from heymoa.application.dto.meeting_analysis.job import (
     MeetingAnalysisJobDto,
     MeetingAnalysisRequestDto,
 )
+from heymoa.application.dto.meeting_analysis.meeting_links import (
+    LinkAnswerDraftDto,
+    LinkCandidateInputDto,
+    LinkHypothesisDraftDto,
+    LinkVerifyInputDto,
+)
 from heymoa.application.dto.meeting_analysis.progress import AnalysisProgressDto
 from heymoa.application.dto.meeting_analysis.project_relation import (
     ProjectRelationDraftsDto,
@@ -72,6 +78,21 @@ class ProjectRelationGenerator(Protocol):
     ) -> ProjectRelationDraftsDto:
         """이번 회의 명제와 도착 항목의 관계·할 일 변경을 라벨·번호 그대로의 초안으로 받습니다.
         해석·선별은 호출자가 합니다. 파싱·호출 실패와 취소는 전파합니다."""
+        ...
+
+
+class MeetingLinkJudge(Protocol):
+    async def propose_links(
+        self, inputs: LinkCandidateInputDto, run_id: Tsid
+    ) -> tuple[LinkHypothesisDraftDto, ...]:
+        """후보 단계 호출 하나입니다. 명제마다 앞선 항목과의 관계 가설을 번호 그대로 받습니다.
+        파싱·호출 실패와 취소는 전파합니다."""
+        ...
+
+    async def verify_links(
+        self, inputs: LinkVerifyInputDto, run_id: Tsid
+    ) -> tuple[LinkAnswerDraftDto, ...]:
+        """검증 단계 호출 하나입니다. 가설마다 조건 질문의 답을 받습니다. 파싱·호출 실패와 취소는 전파합니다."""
         ...
 
 

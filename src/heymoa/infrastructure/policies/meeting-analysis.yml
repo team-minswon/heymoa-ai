@@ -76,6 +76,7 @@ meeting_links:
     prompt: meeting/agenda-link
     timeout_seconds: 60
   target_kinds: [DECISION, ACTION_ITEM, QUESTION, ISSUE, STATUS_REPORT]
+  past_kinds: [DECISION, ACTION_ITEM, QUESTION, ISSUE]
   candidates_per_proposal: 5
   max_candidate_calls: 10
   min_candidate_chunk: 12
