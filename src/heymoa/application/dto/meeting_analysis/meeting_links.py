@@ -6,17 +6,29 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import datetime
 
 from heymoa.application.dto.meeting_analysis.input import MeetingSpeakerDto, ProposalReferenceDto
 from heymoa.application.identifiers.tsid import Tsid
-from heymoa.domain.value_objects.meeting_link import LinkFate
+from heymoa.domain.value_objects.meeting_link import LinkAnswer, LinkCondition, LinkFate
 from heymoa.domain.value_objects.proposal import ProposalKind, ProposalStatus
 
 __all__ = [
+    "AgendaLinkDraftDto",
     "AgendaLinkDto",
+    "AgendaLinkInputDto",
+    "AgendaSketchDto",
+    "LinkAnswerDraftDto",
+    "LinkCandidateInputDto",
+    "LinkCandidateProposalDto",
+    "LinkEvidenceDto",
+    "LinkHypothesisDraftDto",
+    "LinkHypothesisDto",
+    "LinkVerifyInputDto",
     "MeetingLinkDto",
+    "PastItemDto",
     "PriorAgendaDto",
     "PriorEvidenceDto",
     "PriorNoteDto",
@@ -96,3 +108,91 @@ class AgendaLinkDto:
     def __post_init__(self) -> None:
         if (self.source_agenda_id is None) == (self.source_ref is None):
             raise ValueError("이번 안건은 id 와 ref 중 하나로만 가리킵니다")
+
+
+@dataclass(frozen=True, slots=True)
+class LinkEvidenceDto:
+    """모델에 보일 근거 발화 한 줄입니다. 화자는 이름을 알면 이름, 아니면 None 입니다."""
+
+    sequence: int
+    speaker: str | None
+    text: str
+
+
+@dataclass(frozen=True, slots=True)
+class PastItemDto:
+    """앞선 노트의 명제 하나입니다. 후보·검증 입력과 연결의 도착점이 이것을 씁니다."""
+
+    note_id: Tsid
+    started_at: datetime
+    reference: ProposalReferenceDto
+    kind: ProposalKind
+    content: str
+    evidence: tuple[LinkEvidenceDto, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class LinkCandidateProposalDto:
+    reference: ProposalReferenceDto
+    kind: ProposalKind
+    content: str
+    evidence: tuple[LinkEvidenceDto, ...]
+    candidates: tuple[int, ...]
+    """입력의 앞선 항목 목록에서 이 명제에 보일 항목의 0 기반 위치입니다."""
+
+
+@dataclass(frozen=True, slots=True)
+class LinkCandidateInputDto:
+    proposals: tuple[LinkCandidateProposalDto, ...]
+    past: tuple[PastItemDto, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class LinkHypothesisDraftDto:
+    """후보 단계의 가설입니다. 번호는 0 기반 위치이고, 이어지는 항목이 없으면 `past` 가 None 입니다."""
+
+    proposal: int
+    past: int | None
+    fate: LinkFate
+    reason: str
+
+
+@dataclass(frozen=True, slots=True)
+class LinkHypothesisDto:
+    proposal: LinkCandidateProposalDto
+    past: PastItemDto
+    fate: LinkFate
+
+
+@dataclass(frozen=True, slots=True)
+class LinkVerifyInputDto:
+    hypotheses: tuple[LinkHypothesisDto, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class LinkAnswerDraftDto:
+    hypothesis: int
+    """입력 가설의 0 기반 위치입니다."""
+    answers: Mapping[LinkCondition, LinkAnswer]
+    reason: str
+
+
+@dataclass(frozen=True, slots=True)
+class AgendaSketchDto:
+    """안건 이어짐 판정에 보일 안건 하나입니다. 소속 명제 본문을 요약 줄로 씁니다."""
+
+    title: str
+    lines: tuple[str, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class AgendaLinkInputDto:
+    here: AgendaSketchDto
+    candidates: tuple[AgendaSketchDto, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class AgendaLinkDraftDto:
+    candidate: int
+    """입력 후보의 0 기반 위치입니다."""
+    linked: bool

@@ -31,7 +31,7 @@ spec 과 코드가 어긋나는 곳이 하나 있다. spec 이 말하는 `RELATI
 | `domain/value_objects/meeting_link.py` | (신규) | 관계 넷(바꿈·닫음)과 관계마다 필요한 조건, 결정 위 완료 → 승계(= 버림) 규칙 |
 | `application/services/meeting_analysis/meeting_links/` | (신규) | 후보 고르기(표면 일치 순위) → 후보 단계 → 약한 가설 버림 → 검증 단계 → 조건 관문. 안건 이어짐(임베딩 상위 후보 → 한 호출) |
 | `application/interfaces/meeting_analysis.py` | 분석 port 들 | `MeetingLinkJudge`(후보·검증·안건 이어짐 호출), `TextSimilarity`(제목 임베딩 유사도) port |
-| `infrastructure/agent/analysis/meeting_links.py`·`outputs/meeting_link.py` | (신규) | 지시문 렌더와 구조화 출력 스키마 |
+| `infrastructure/agent/analysis/meeting_links.py` | (신규) | 세 호출(후보·검증·안건 이어짐)의 렌더와 구조화 출력 — `agenda.py` 처럼 번호 규칙을 나눠 써서 한 파일 |
 | `infrastructure/policies/meeting-analysis.yml`·`prompts.yml`·`loading.py` | 호출 자리·지시문 | 세 자리(`meeting_link_candidate`·`meeting_link_verify`·`agenda_link`, luna medium)와 지시문 키(`meeting/link-candidate`·`meeting/link-verify`·`meeting/agenda-link`) |
 | `application/services/meeting_analysis/meeting_generation_service.py`·`agent/analysis/meeting_graph.py` | RELATIONS 는 SUMMARY 와 병렬, 서로 안 봄 | 명제 간 연결은 RELATIONS 안에서, 안건 이어짐은 회의 뒤 확정(APP-1054) 결과를 기다려서. RELATIONS 만 온 요청은 `GET /internal/v1/notes/{noteId}/agendas` 로 이번 안건을 읽음 |
 | `dto/meeting_analysis/result.py`·`server/schemas/meeting_results.py`·`meeting_result_archive.py` | RELATIONS = projectRelations·taskChanges | `meetingLinks`·`agendaLinks` 추가, 옛 보관분은 빈 목록 |
@@ -72,7 +72,7 @@ flowchart LR
 - 되돌리기: revert, 호출자 없음
 
 ### 3. 판정 호출 자리·지시문·출력 스키마
-- 바꾸는 것: 세 호출 자리 정책, 지시문 셋(실험 `benchmarks/meeting_links/prompts/` 의 candidate·verify 에서 옮기고 부분 변경 문장 포함, 안건 이어짐은 실험의 「이어짐/없음」), `outputs/meeting_link.py`, `test_output_schemas.py` 에 새 출력
+- 바꾸는 것: 세 호출 자리 정책(`meeting_links`), 지시문 셋(후보·검증은 채택 구성 그대로 — 부분 변경 문장은 실험에서 효과가 없어 판정 정의에만 둠, 안건 이어짐은 exp/live-agenda hierarchy2), `agent/analysis/meeting_links.py`(렌더·출력), 입력·초안 DTO, `test_output_schemas.py` 에 새 출력. 안건 이어짐은 측정 구성대로 **이번 안건마다 1호출**(병렬)이다
 - 검증: `uv run pytest -q tests/unit/infrastructure/agent tests/unit/infrastructure/config -n 4`
 - 되돌리기: revert, 아직 부르는 곳 없음
 

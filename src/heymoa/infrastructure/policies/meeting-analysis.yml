@@ -57,6 +57,35 @@ project_relations:
   effort: low
   prompt: meeting/project-relations
   timeout_seconds: 90
+# 회의 간 연결(APP-827). 값은 실험 채택 구성(CDLM: luna medium · 후보 → 검증 2단계, exp/cross-meeting-links-1010)입니다.
+# 회의당 판정 호출은 후보 상한 + 검증 상한(10 + 5)이고, 안건 이어짐은 이번 안건마다 한 호출을 병렬로 붙입니다.
+meeting_links:
+  candidate:
+    model: openai/gpt-6-luna
+    effort: medium
+    prompt: meeting/link-candidate
+    timeout_seconds: 90
+  verify:
+    model: openai/gpt-6-luna
+    effort: medium
+    prompt: meeting/link-verify
+    timeout_seconds: 90
+  agenda:
+    model: openai/gpt-6-luna
+    effort: medium
+    prompt: meeting/agenda-link
+    timeout_seconds: 60
+  target_kinds: [DECISION, ACTION_ITEM, QUESTION, ISSUE, STATUS_REPORT]
+  candidates_per_proposal: 5
+  max_candidate_calls: 10
+  min_candidate_chunk: 12
+  max_verify_calls: 5
+  min_verify_batch: 10
+  evidence_lines: 3
+  evidence_chars: 220
+  agenda_members: 8
+  agenda_candidates: 10
+
 # 안건 요약 경로의 호출 셋입니다(APP-603). 호출 하나가 재시도까지 `agenda_summary.unit_timeout_seconds`
 # 안에서 끝나야 합니다. 시도 하나의 상한은 단위 시간보다 짧아야 재시도가 설 자리가 있어 정책이 검사합니다
 # (APP-780). 넘으면 그 단위만 대체 결과로 채웁니다.

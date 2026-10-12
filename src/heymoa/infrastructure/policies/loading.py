@@ -123,6 +123,9 @@ class Policies:
             self.meeting_analysis.agenda_reading,
             self.meeting_analysis.decision_synthesis,
             self.meeting_analysis.agenda_reconciliation,
+            self.meeting_analysis.meeting_links.candidate,
+            self.meeting_analysis.meeting_links.verify,
+            self.meeting_analysis.meeting_links.agenda,
             self.project_analysis.concept_summary,
         )
 
