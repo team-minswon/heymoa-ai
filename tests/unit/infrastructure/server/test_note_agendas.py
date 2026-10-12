@@ -73,3 +73,10 @@ async def test_server_error_is_retryable() -> None:
     with pytest.raises(NoteAgendasError) as caught:
         await _agendas(503, {}, []).load_agendas(NOTE)
     assert not isinstance(caught.value, NoteAgendasRejectedError)
+
+
+async def test_auth_failure_is_retryable_not_rejected() -> None:
+    """토큰을 고치면 풀리는 실패라, 거절로 소비하면 묶음이 다시 쌓일 때까지 그 회의를 놓칩니다."""
+    with pytest.raises(NoteAgendasError) as caught:
+        await _agendas(401, {}, []).load_agendas(NOTE)
+    assert not isinstance(caught.value, NoteAgendasRejectedError)
