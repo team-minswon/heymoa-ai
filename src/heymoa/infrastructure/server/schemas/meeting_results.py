@@ -148,12 +148,14 @@ class _SummarySectionBody(ServerBody):
 
     model_config = ConfigDict(extra="forbid")
     agenda_id: str | None = None
-    ref: str | None = None
-    title: str = Field(min_length=1)
+    ref: str | None = Field(default=None, max_length=100)
+    title: str = Field(min_length=1, max_length=1000)
     completed: bool
     proposal_ids: list[str]
     description: list[_SummarySentenceBody]
     conclusions: list[_SummarySentenceBody]
+    summary: str | None = Field(default=None, max_length=1000, exclude_if=lambda v: v is None)
+    """안건 한 줄 요약입니다(APP-1074). 비었으면 칸을 빼 이 칸을 모르는 server 도 받습니다."""
     open_items: list[_SummarySentenceBody]
 
 

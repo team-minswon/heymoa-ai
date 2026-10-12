@@ -26,6 +26,7 @@ from heymoa.infrastructure.persistence.runs.meeting_archive import archive_regio
 from heymoa.infrastructure.server import INTERNAL_TOKEN_HEADER
 from heymoa.infrastructure.server.meeting_notifier import HttpMeetingResultNotifier
 from heymoa.infrastructure.server.schemas.meeting_callback import MeetingAnalysisCallback
+from heymoa.infrastructure.server.schemas.meeting_results import MeetingSummaryBody
 from heymoa.presentation.schemas.meeting_analysis import CreateMeetingAnalysisRequest
 from tests.unit.infrastructure.persistence.test_meeting_archive import summary
 
@@ -397,3 +398,25 @@ async def test_종결_콜백의_409_도_경고와_지표만_남깁니다(run: Me
 def _region(body: dict[str, Any], name: str) -> dict[str, Any]:
     """영역 순서는 계약상 뜻이 없어 이름으로 고릅니다."""
     return next(item for item in body["regions"] if item["region"] == name)
+
+
+def test_안건_한_줄_요약이_없으면_칸을_싣지_않습니다() -> None:
+    """이 칸을 모르는 server 는 callback 전체를 거절합니다(APP-1074 전)."""
+    section = MeetingSummaryBody.model_validate(
+        {
+            "headline": None,
+            "decisions": [],
+            "sections": [
+                {
+                    "ref": "new-1",
+                    "title": "안건",
+                    "completed": False,
+                    "proposalIds": [],
+                    "description": [],
+                    "conclusions": [],
+                    "openItems": [],
+                }
+            ],
+        }
+    ).model_dump(mode="json")["sections"][0]
+    assert "summary" not in section
