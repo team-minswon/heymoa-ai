@@ -60,11 +60,6 @@ project_relations:
 # 안건 요약 경로의 호출 셋입니다(APP-603). 호출 하나가 재시도까지 `agenda_summary.unit_timeout_seconds`
 # 안에서 끝나야 합니다. 시도 하나의 상한은 단위 시간보다 짧아야 재시도가 설 자리가 있어 정책이 검사합니다
 # (APP-780). 넘으면 그 단위만 대체 결과로 채웁니다.
-agenda_segmentation:
-  model: openai/gpt-6-luna
-  effort: low
-  prompt: meeting/agenda-segmentation
-  timeout_seconds: 60
 agenda_reading:
   model: openai/gpt-6-luna
   effort: low
@@ -80,9 +75,9 @@ agenda_reconciliation:
   effort: low
   prompt: meeting/agenda-reconciliation
   timeout_seconds: 60
-# 안건 경계로 나눠 안건마다 병렬로 해석하는 요약 경로입니다 (APP-603). 값은 exp/meeting-modules-dev 의 채택 조합입니다.
+# 확정한 안건마다 병렬로 해석하는 요약 경로입니다 (APP-603). 값은 exp/meeting-modules-dev 의 채택 조합입니다.
 agenda_summary:
-  # 3 보다 짧은 안건을 앞에 붙여 우리 회의 과분할을 67 → 27 안건으로 줄였습니다.
+  # 안건 확정이 없어 개수로 자를 때 3 보다 짧은 자투리를 앞 안건에 붙입니다.
   min_agenda_proposals: 3
   # 12 로 나눈 해석이 현행 대비 요약 손실 5%p 비열등이었습니다(AMI 60회의, 판정 계열 둘).
   max_unit_proposals: 12

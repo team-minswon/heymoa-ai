@@ -12,6 +12,7 @@ DB 의 진행 기록을 읽는 일이라 늘 준비됨이고, 프로젝트 대�
 from collections.abc import Callable
 
 from benchmarks.meeting.cases import MeetingCase
+from heymoa.application.dto.agendas import NoteAgendasDto
 from heymoa.application.dto.meeting_analysis.agenda import AgendaSummaryDto
 from heymoa.application.dto.meeting_analysis.input import MeetingInputDto
 from heymoa.application.dto.meeting_analysis.job import MeetingAnalysisJobDto
@@ -25,11 +26,15 @@ from heymoa.application.dto.meeting_analysis.result import (
 from heymoa.application.dto.project_knowledge import KnowledgeReaderDto
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.policies.callback import CallbackTarget
+from heymoa.application.services.agendas.meeting_settlement import MeetingAgendaSettlement
 from heymoa.application.services.meeting_analysis.meeting_generation_service import (
     AgendaRoute,
     MeetingGenerationService,
 )
-from heymoa.infrastructure.agent.analysis.agenda_graph import LangGraphAgendaSummarizer
+from heymoa.infrastructure.agent.agendas.settler import LangChainAgendaSettler
+from heymoa.infrastructure.agent.analysis.agenda_graph import (
+    LangGraphAgendaSummarizer,
+)
 from heymoa.infrastructure.agent.analysis.meeting import LangChainMeetingGenerator
 from heymoa.infrastructure.agent.analysis.meeting_graph import LangGraphMeetingGeneration
 from heymoa.infrastructure.llm.prompts import PromptSource
@@ -59,6 +64,16 @@ class _NoProjectTargets:
         return ProjectRelationInputDto(inputs, (), (), ())
 
 
+class _NoPriorAgendas:
+    """회의 중 확정이 없던 노트처럼 빈 안건 행을 돌려줍니다. 케이스에는 server 가 없습니다."""
+
+    async def load_agendas(self, note_id: Tsid) -> NoteAgendasDto:
+        return NoteAgendasDto(None, ())
+
+    async def save_agendas(self, note_id: Tsid, agendas: NoteAgendasDto) -> NoteAgendasDto:
+        return agendas
+
+
 async def analyze_meeting(
     case: MeetingCase,
     regions: frozenset[AnalysisRegion],
@@ -76,7 +91,16 @@ async def analyze_meeting(
         prompts,
     )
     agendas = AgendaRoute(
-        LangGraphAgendaSummarizer(generator, policy.agenda_summary),
+        LangGraphAgendaSummarizer(
+            generator,
+            policy.agenda_summary,
+            MeetingAgendaSettlement(
+                _NoPriorAgendas(),
+                LangChainAgendaSettler(policies.agendas.live, policies.agendas, models, prompts),
+                policies.agendas,
+            ),
+            policies.agendas.final_budget_seconds,
+        ),
         report,
     )
     generation = LangGraphMeetingGeneration(

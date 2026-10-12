@@ -33,6 +33,7 @@ def test_manifest_경로를_주면_그_파일을_읽는다(tmp_path: Path) -> No
         "project-analysis.yml",
         "knowledge-graph.yml",
         "relations.yml",
+        "agendas.yml",
         "prompts.yml",
     ):
         (tmp_path / name).write_text((_PACKAGED / name).read_text("utf-8"), encoding="utf-8")
@@ -107,6 +108,7 @@ def test_짝_검사용_manifest_가_같은_모양을_지킨다(tmp_path: Path) -
         "project-analysis.yml",
         "knowledge-graph.yml",
         "relations.yml",
+        "agendas.yml",
         "prompts.yml",
     ):
         (tmp_path / name).write_text((_PACKAGED / name).read_text("utf-8"), encoding="utf-8")

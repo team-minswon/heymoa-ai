@@ -64,6 +64,7 @@ from heymoa.infrastructure.container.lanes import build_chat, deleted_note_sweep
 from heymoa.infrastructure.container.live_lanes import (
     LiveNudges,
     build_judge_client,
+    live_agendas,
     live_dispatch,
     live_index,
 )
@@ -84,6 +85,7 @@ from heymoa.infrastructure.llm.web_search import GatewayWebSearch
 from heymoa.infrastructure.observability.database import OtelTransactionMetrics
 from heymoa.infrastructure.observability.loop_lag import LoopLagObserver
 from heymoa.infrastructure.observability.tasks import report_task_exit
+from heymoa.infrastructure.persistence.agendas.agenda_index_dao import AgendaIndexDao
 from heymoa.infrastructure.persistence.checkpoints.checkpoint_saver import PgCheckpointSaver
 from heymoa.infrastructure.persistence.checkpoints.turn_fence import PgTurnFence
 from heymoa.infrastructure.persistence.database.engine import create_engine
@@ -240,7 +242,15 @@ async def container(
                 [] if relations is None else [(relations, "live-relations")]
             )
             indexer = live_index(policy, server, registry=registry, nudges=nudges)
-            return [*first, (dispatch, "live-dispatch"), (indexer, "live-index")]
+            agendas = live_agendas(
+                policy, server, models, prompts, registry=registry, tracing=tracing
+            )
+            return [
+                *first,
+                (dispatch, "live-dispatch"),
+                (indexer, "live-index"),
+                (agendas, "live-agendas"),
+            ]
 
         live = _start_live_lane(resolved.runtime, live_workers)
         if resolved.runtime.queue_consumer_enabled:
@@ -460,6 +470,7 @@ def assemble(
             tracing,
             registry.get(PgTurnFence),
             web,
+            agendas=registry.get(AgendaIndexDao),
         ),
         context_classifier=build_live_context_classifier(
             models,
@@ -467,7 +478,6 @@ def assemble(
             policies.live.context,
             build_proposal_index(policies, registry),
             window_lines=policies.live.max_context_segments,
-            agenda_window=policies.live.agenda_window_utterances,
             tokenizer=tokenizer,
             callbacks=tracing,
             vectors=QueryVectors(embeddings),

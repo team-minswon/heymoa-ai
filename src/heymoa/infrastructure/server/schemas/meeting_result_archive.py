@@ -118,7 +118,14 @@ def _assignee(value: dict[str, Any] | None) -> dict[str, Any] | None:
 
 def _summary(value: dict[str, Any]) -> MeetingSummaryBody:
     # 요약 보관은 안쪽 형식이고 참조만 wire 모양으로 옮깁니다. 옛 모양은 보관을 읽을 때 실패로 바뀝니다.
-    return MeetingSummaryBody.model_validate(_with_wire_references(value))
+    sections = [_section(section) for section in value.get("sections", [])]
+    return MeetingSummaryBody.model_validate(_with_wire_references({**value, "sections": sections}))
+
+
+def _section(value: dict[str, Any]) -> dict[str, Any]:
+    """안건의 순번은 보관에만 두고, 소속은 명제 id 목록으로 냅니다. 순서는 server 가 정합니다."""
+    section = {k: v for k, v in value.items() if k not in ("ordinal", "members")}
+    return {**section, "proposal_ids": [member["id"] for member in value["members"]]}
 
 
 def _with_wire_references(value: Any) -> Any:

@@ -1,0 +1,370 @@
+"""안건 확정의 두 표 — 실제 Postgres + pgvector.
+
+확정 대기 회의를 고르는 조건, 회의마다 한 태스크만 확정하게 하는 담당, 안건 제목 색인의 증분 임베딩을 봅니다.
+임베딩 모델은 가짜입니다. 실제 호출은 과금됩니다.
+"""
+
+from collections.abc import Iterator
+
+import pytest
+from sqlalchemy import text
+
+from heymoa.application.dto.agendas import AgendaDto, NoteAgendasDto
+from heymoa.application.identifiers.tsid import Tsid, parse_tsid
+from heymoa.domain.value_objects.search import NoteScopeVo
+from heymoa.infrastructure.persistence.agendas.agenda_index_dao import AgendaIndexDao
+from heymoa.infrastructure.persistence.agendas.settle_queue_dao import AgendaSettleQueueDao
+from heymoa.infrastructure.persistence.database.transaction_runner import TransactionRunner
+from tests.doubles.database import database_for
+
+NOTE = parse_tsid("0K9GVJT2C4Q4A")
+OTHER = parse_tsid("0K9GVJT2C4Q4B")
+OWNER = parse_tsid("0K9GVJT2C4Q4C")
+RIVAL = parse_tsid("0K9GVJT2C4Q4D")
+BUDGET = parse_tsid("0K9GVJT2C4Q4E")
+SCHEDULE = parse_tsid("0K9GVJT2C4Q4F")
+HIRING = parse_tsid("0K9GVJT2C4Q4G")
+EVERY = 8
+
+_TRUNCATE = text(
+    "TRUNCATE agenda_index, agenda_settle_progress, live_context_attempts, live_context_progress"
+)
+
+
+@pytest.fixture
+def database(migrated: str) -> Iterator[TransactionRunner]:
+    made = database_for(migrated)
+    with made.engine.begin() as connection:
+        connection.execute(_TRUNCATE)
+    yield made
+    with made.engine.begin() as connection:
+        connection.execute(_TRUNCATE)
+    made.engine.dispose()
+
+
+@pytest.fixture
+def queue(database: TransactionRunner) -> AgendaSettleQueueDao:
+    return AgendaSettleQueueDao(database)
+
+
+def _meeting(
+    database: TransactionRunner,
+    note_id: Tsid,
+    processed: int,
+    *,
+    boundary: int | None = None,
+    lane: str = "ACTIVE",
+    failed: int = 0,
+) -> None:
+    """실시간 lane 이 묶음 `processed` 개를 처리로, `failed` 개를 실패로 닫은 회의입니다."""
+    with database.engine.begin() as connection:
+        connection.execute(
+            text(
+                "INSERT INTO live_context_progress (note_id, watermark_sequence, "
+                "boundary_sequence, lane_status, lane_failure, processed_at) "
+                "VALUES (:note, :watermark, :boundary, :lane, :failure, now())"
+            ),
+            {
+                "note": str(note_id),
+                "watermark": processed + failed,
+                "boundary": boundary,
+                "lane": lane,
+                "failure": None if lane == "ACTIVE" else "x",
+            },
+        )
+        for sequence in range(1, processed + failed + 1):
+            done = sequence <= processed
+            connection.execute(
+                text(
+                    "INSERT INTO live_context_attempts (run_key, note_id, from_sequence, "
+                    "to_sequence, status, failure, started_at, finished_at) "
+                    "VALUES (:run, :note, :seq, :seq, :status, :failure, now(), now())"
+                ),
+                {
+                    "run": f"{str(note_id)[:10]}{sequence:03d}",
+                    "note": str(note_id),
+                    "seq": sequence,
+                    "status": "PROCESSED" if done else "FAILED",
+                    "failure": None if done else "x",
+                },
+            )
+
+
+async def _due(queue: AgendaSettleQueueDao) -> list[Tsid]:
+    return [note.note_id for note in await queue.find_due_notes(EVERY, 8)]
+
+
+async def test_처리한_묶음이_주기만큼_쌓이면_확정_대기다(
+    database: TransactionRunner, queue: AgendaSettleQueueDao
+) -> None:
+    _meeting(database, NOTE, EVERY)
+
+    assert await _due(queue) == [NOTE]
+
+
+async def test_주기에_하나_모자라면_대기가_아니다(
+    database: TransactionRunner, queue: AgendaSettleQueueDao
+) -> None:
+    _meeting(database, NOTE, EVERY - 1)
+
+    assert await _due(queue) == []
+
+
+async def test_실패로_닫은_묶음은_세지_않는다(
+    database: TransactionRunner, queue: AgendaSettleQueueDao
+) -> None:
+    _meeting(database, NOTE, EVERY - 1, failed=1)
+
+    assert await _due(queue) == []
+
+
+async def test_끝난_회의는_대기가_아니다(
+    database: TransactionRunner, queue: AgendaSettleQueueDao
+) -> None:
+    """회의 뒤 확정이 맡습니다. 여기서 또 집으면 server 가 409 로 거절할 확정 호출을 냅니다."""
+    _meeting(database, NOTE, EVERY, boundary=EVERY)
+
+    assert await _due(queue) == []
+
+
+async def test_멈춘_lane_의_회의는_대기가_아니다(
+    database: TransactionRunner, queue: AgendaSettleQueueDao
+) -> None:
+    _meeting(database, NOTE, EVERY, lane="BLOCKED_AUTH")
+
+    assert await _due(queue) == []
+
+
+async def test_확정을_남기면_다음_주기까지_대기가_아니다(
+    database: TransactionRunner, queue: AgendaSettleQueueDao
+) -> None:
+    _meeting(database, NOTE, EVERY * 2 - 1)
+    await queue.claim(NOTE, OWNER, 60)
+    await queue.mark_settled_batches(NOTE, EVERY)
+
+    assert await _due(queue) == []
+
+
+async def test_남이_맡은_회의는_대기에서_빠진다(
+    database: TransactionRunner, queue: AgendaSettleQueueDao
+) -> None:
+    """맡은 회의가 한 tick 의 자리를 다 차지하면 그 뒤 회의가 담당 만료까지 밀립니다."""
+    _meeting(database, NOTE, EVERY)
+    await queue.claim(NOTE, OWNER, 60)
+
+    assert await _due(queue) == []
+
+
+async def test_남이_잡은_담당이_살아_있으면_못_잡는다(queue: AgendaSettleQueueDao) -> None:
+    await queue.claim(NOTE, OWNER, 60)
+
+    assert await queue.claim(NOTE, RIVAL, 60) is False
+
+
+async def test_남이_잡은_담당이_지나면_넘겨받는다(
+    database: TransactionRunner, queue: AgendaSettleQueueDao
+) -> None:
+    """확정 도중 죽은 태스크의 회의가 영영 묶이지 않아야 합니다."""
+    await queue.claim(NOTE, OWNER, 60)
+    with database.engine.begin() as connection:
+        connection.execute(
+            text(
+                "UPDATE agenda_settle_progress "
+                "SET lease_expires_at = now() - interval '1 second' WHERE note_id = :note"
+            ),
+            {"note": str(NOTE)},
+        )
+
+    assert await queue.claim(NOTE, RIVAL, 60) is True
+
+
+async def test_담당이_아닌_쪽의_놓기는_담당을_풀지_않는다(queue: AgendaSettleQueueDao) -> None:
+    await queue.claim(NOTE, OWNER, 60)
+    await queue.unclaim(NOTE, RIVAL)
+
+    assert await queue.claim(NOTE, RIVAL, 60) is False
+
+
+async def test_담당이_놓으면_바로_다른_태스크가_잡는다(queue: AgendaSettleQueueDao) -> None:
+    await queue.claim(NOTE, OWNER, 60)
+    await queue.unclaim(NOTE, OWNER)
+
+    assert await queue.claim(NOTE, RIVAL, 60) is True
+
+
+class _Embeddings:
+    model = "fixed-embedding"
+
+    def __init__(self) -> None:
+        self.texts: list[str] = []
+        self.down = False
+
+    async def aembed_documents(self, texts: list[str]) -> list[list[float]]:
+        if self.down:
+            raise RuntimeError("embedding down")
+        self.texts.extend(texts)
+        return [[0.1] * 1536 for _ in texts]
+
+    async def aembed_query(self, text: str) -> list[float]:
+        return [0.1] * 1536
+
+
+@pytest.fixture
+def index(database: TransactionRunner) -> tuple[AgendaIndexDao, _Embeddings]:
+    embeddings = _Embeddings()
+    return AgendaIndexDao(database, embeddings), embeddings
+
+
+def _agendas(*titled: tuple[Tsid, str], as_of: int = 1) -> NoteAgendasDto:
+    return NoteAgendasDto(
+        as_of, tuple(AgendaDto(agenda_id, None, title, False, ()) for agenda_id, title in titled)
+    )
+
+
+def _rows(database: TransactionRunner, note_id: Tsid) -> dict[str, bool]:
+    """색인 행의 안건 id → 벡터가 있는가."""
+    with database.engine.connect() as connection:
+        rows = connection.execute(
+            text("SELECT agenda_id, embedding IS NOT NULL FROM agenda_index WHERE note_id = :n"),
+            {"n": str(note_id)},
+        )
+        return {row[0]: row[1] for row in rows}
+
+
+async def test_같은_제목은_다시_임베딩하지_않는다(
+    index: tuple[AgendaIndexDao, _Embeddings],
+) -> None:
+    store, embeddings = index
+    await store.save_titles(NOTE, _agendas((BUDGET, "예산"), (SCHEDULE, "일정")))
+
+    await store.save_titles(NOTE, _agendas((BUDGET, "예산"), (SCHEDULE, "일정 조정")))
+
+    assert embeddings.texts == ["예산", "일정", "일정 조정"]
+
+
+async def test_확정에서_사라진_안건은_색인에서_지운다(
+    database: TransactionRunner, index: tuple[AgendaIndexDao, _Embeddings]
+) -> None:
+    store, _ = index
+    await store.save_titles(NOTE, _agendas((BUDGET, "예산"), (SCHEDULE, "일정")))
+
+    await store.save_titles(NOTE, _agendas((BUDGET, "예산")))
+
+    assert set(_rows(database, NOTE)) == {str(BUDGET)}
+
+
+async def test_안건이_다_사라지면_그_회의의_색인이_빈다(
+    database: TransactionRunner, index: tuple[AgendaIndexDao, _Embeddings]
+) -> None:
+    store, _ = index
+    await store.save_titles(NOTE, _agendas((BUDGET, "예산")))
+
+    await store.save_titles(NOTE, _agendas())
+
+    assert _rows(database, NOTE) == {}
+
+
+async def test_한_회의를_맞춰도_다른_회의의_색인은_남는다(
+    database: TransactionRunner, index: tuple[AgendaIndexDao, _Embeddings]
+) -> None:
+    store, _ = index
+    await store.save_titles(OTHER, _agendas((HIRING, "채용")))
+
+    await store.save_titles(NOTE, _agendas((BUDGET, "예산")))
+
+    assert set(_rows(database, OTHER)) == {str(HIRING)}
+
+
+async def test_임베딩이_실패해도_제목은_벡터_없이_남는다(
+    database: TransactionRunner, index: tuple[AgendaIndexDao, _Embeddings]
+) -> None:
+    store, embeddings = index
+    embeddings.down = True
+
+    await store.save_titles(NOTE, _agendas((BUDGET, "예산")))
+
+    assert _rows(database, NOTE) == {str(BUDGET): False}
+
+
+async def test_벡터_없이_남은_제목은_다음_쓰기가_다시_임베딩한다(
+    database: TransactionRunner, index: tuple[AgendaIndexDao, _Embeddings]
+) -> None:
+    store, embeddings = index
+    embeddings.down = True
+    await store.save_titles(NOTE, _agendas((BUDGET, "예산")))
+    embeddings.down = False
+
+    await store.save_titles(NOTE, _agendas((BUDGET, "예산")))
+
+    assert _rows(database, NOTE) == {str(BUDGET): True}
+
+
+async def test_id_없는_새_안건은_색인하지_않는다(
+    database: TransactionRunner, index: tuple[AgendaIndexDao, _Embeddings]
+) -> None:
+    """server 가 id 를 매기기 전의 안건은 검색 결과로 가리킬 수 없습니다."""
+    store, _ = index
+    fresh = NoteAgendasDto(1, (AgendaDto(None, "new-1", "새 안건", False, ()),))
+
+    await store.save_titles(NOTE, fresh)
+
+    assert _rows(database, NOTE) == {}
+
+
+async def test_검색은_범위_안의_회의만_돌려준다(
+    index: tuple[AgendaIndexDao, _Embeddings],
+) -> None:
+    store, _ = index
+    await store.save_titles(NOTE, _agendas((BUDGET, "예산")))
+    await store.save_titles(OTHER, _agendas((HIRING, "채용")))
+
+    found = await store.find_similar(NoteScopeVo("ws", (str(NOTE),)), "예산", 10)
+
+    assert [each.note_id for each in found] == [str(NOTE)]
+
+
+async def test_벡터_없는_제목은_검색에_나오지_않는다(
+    index: tuple[AgendaIndexDao, _Embeddings],
+) -> None:
+    store, embeddings = index
+    embeddings.down = True
+    await store.save_titles(NOTE, _agendas((BUDGET, "예산")))
+
+    assert await store.find_similar(NoteScopeVo("ws", (str(NOTE),)), "예산", 10) == []
+
+
+async def test_늦게_닿은_옛_묶음은_새_색인을_덮지_않는다(
+    database: TransactionRunner, index: tuple[AgendaIndexDao, _Embeddings]
+) -> None:
+    """회의 중 쓰기의 임베딩이 늦어 회의 뒤 쓰기보다 나중에 닿아도 회의 뒤 안건이 남습니다."""
+    store, _ = index
+    await store.save_titles(NOTE, _agendas((BUDGET, "예산"), as_of=20))
+
+    await store.save_titles(NOTE, _agendas((BUDGET, "예산"), (SCHEDULE, "일정"), as_of=10))
+
+    assert set(_rows(database, NOTE)) == {str(BUDGET)}
+
+
+async def test_안건이_다_사라진_새_묶음_뒤에도_옛_묶음은_되살아나지_않는다(
+    database: TransactionRunner, index: tuple[AgendaIndexDao, _Embeddings]
+) -> None:
+    """최신 묶음이 「안건 없음」이어도 그 순서 표식이 남아, 늦게 닿은 옛 제목을 다시 넣지 않습니다."""
+    store, _ = index
+    await store.save_titles(NOTE, _agendas(as_of=20))
+
+    await store.save_titles(NOTE, _agendas((BUDGET, "예산"), as_of=10))
+
+    assert _rows(database, NOTE) == {}
+
+
+async def test_늦게_끝난_일꾼은_진행을_되돌리지_않는다(
+    database: TransactionRunner, queue: AgendaSettleQueueDao
+) -> None:
+    """담당이 만료된 사이 다른 일꾼이 더 뒤까지 남겼으면, 먼저 시작한 일꾼의 기록이 그것을 덮지 않습니다."""
+    _meeting(database, NOTE, EVERY * 2)
+    await queue.claim(NOTE, OWNER, 60)
+    await queue.mark_settled_batches(NOTE, EVERY * 2)
+
+    await queue.mark_settled_batches(NOTE, EVERY)
+
+    assert await _due(queue) == []

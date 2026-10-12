@@ -18,7 +18,6 @@ from heymoa.infrastructure.persistence.runs.meeting_archive import (
     decode_region,
     encode_region,
 )
-from heymoa.infrastructure.server.schemas.meeting_relation import RelationReferenceBody
 from heymoa.infrastructure.server.schemas.meeting_result_archive import parse_archived_result
 from heymoa.infrastructure.server.schemas.meeting_results import (
     MeetingSummaryBody,
@@ -36,41 +35,89 @@ def test_버전_없는_기존_전송_본문도_그대로_재조회합니다() ->
 
 
 def summary() -> SummaryResultDto:
-    """안건 A(1) 안에 결정 D(2)·인사이트 N(3, 둘째 판)을 둔 요약입니다."""
-    agenda, decision, insight = (
-        ProposalReferenceDto(Tsid(1), 1),
+    """이어 쓰는 안건(40) 안에 결정 D(2)·인사이트 N(3, 둘째 판)을 두고, 다루지 않은 새 안건 하나를 더합니다.
+
+    결정 문장은 어느 안건에도 없는 명제 O(9)도 가리킵니다.
+    """
+    decision, insight, outside = (
         ProposalReferenceDto(Tsid(2), 1),
         ProposalReferenceDto(Tsid(3), 2),
+        ProposalReferenceDto(Tsid(9), 1),
     )
-    section = AgendaSectionDto(
+    kept = AgendaSectionDto(
         1,
+        Tsid(40),
+        None,
         "안건",
-        agenda,
-        (agenda, decision, insight),
+        True,
+        (decision, insight),
         (SummarySentenceDto("근거를 살폈습니다.", (insight,)),),
         (SummarySentenceDto("결정했습니다.", (decision,)),),
         (),
     )
+    planned = AgendaSectionDto(2, None, "a2", "예산", False, (), (), (), ())
     return SummaryResultDto(
-        "한 줄", (SummarySentenceDto("결정했습니다.", (decision,)),), (section,)
-    )
-
-
-def test_요약_보관은_같은_봉투이고_참조만_wire_모양으로_돌아옵니다() -> None:
-    archived = archive_region(AnalysisRegion.SUMMARY, RegionSuccessDto(Tsid(500), summary()))
-    assert archived.body is not None and json.loads(archived.body)["format_version"] == 1
-    body = parse_archived_result(archived)
-    assert isinstance(body, MeetingSummaryBody)
-    section = body.sections[0]
-    assert (
-        body.headline,
-        section.agenda,
-        section.description[0].proposals[0].model_dump(by_alias=True),
-    ) == (
         "한 줄",
-        RelationReferenceBody(proposal_id=str(Tsid(1)), revision=1),
-        {"proposalId": str(Tsid(3)), "revision": 2},
+        (SummarySentenceDto("결정했습니다.", (decision, outside)),),
+        (kept, planned),
+        as_of_sequence=120,
     )
+
+
+def _wire() -> MeetingSummaryBody:
+    body = parse_archived_result(
+        archive_region(AnalysisRegion.SUMMARY, RegionSuccessDto(Tsid(500), summary()))
+    )
+    assert isinstance(body, MeetingSummaryBody)
+    return body
+
+
+def test_요약_보관은_형식_버전_1_봉투입니다() -> None:
+    archived = archive_region(AnalysisRegion.SUMMARY, RegionSuccessDto(Tsid(500), summary()))
+
+    assert archived.body is not None and json.loads(archived.body)["format_version"] == 1
+
+
+def test_보관한_요약의_문장_참조는_wire_모양으로_돌아옵니다() -> None:
+    section = _wire().sections[0]
+
+    assert section.description[0].proposals[0].model_dump(by_alias=True) == {
+        "proposalId": str(Tsid(3)),
+        "revision": 2,
+    }
+
+
+def test_보관한_안건은_순번과_members_없이_소속_명제_id_로_나갑니다() -> None:
+    section = _wire().model_dump(by_alias=True, exclude_none=True)["sections"][0]
+
+    assert section == {
+        "agendaId": str(Tsid(40)),
+        "title": "안건",
+        "completed": True,
+        "proposalIds": [str(Tsid(2)), str(Tsid(3))],
+        "description": [
+            {
+                "text": "근거를 살폈습니다.",
+                "proposals": [{"proposalId": str(Tsid(3)), "revision": 2}],
+            }
+        ],
+        "conclusions": [
+            {"text": "결정했습니다.", "proposals": [{"proposalId": str(Tsid(2)), "revision": 1}]}
+        ],
+        "openItems": [],
+    }
+
+
+def test_다루지_않은_새_안건은_임시_참조와_빈_소속으로_나갑니다() -> None:
+    section = _wire().sections[1]
+
+    assert (section.ref, section.agenda_id, section.proposal_ids) == ("a2", None, [])
+
+
+def test_결정_문장의_안건_밖_명제도_보관에서_잃지_않습니다() -> None:
+    decision = _wire().decisions[0]
+
+    assert [p.proposal_id for p in decision.proposals] == [str(Tsid(2)), str(Tsid(9))]
 
 
 def test_안건_묶음_모양의_옛_요약_보관본은_퇴역_실패로_읽습니다() -> None:

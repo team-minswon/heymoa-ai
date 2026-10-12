@@ -1,8 +1,8 @@
-"""안건 경계·안건 해석·결정 종합·조각 결론 대조 호출이 주고받는 값과 안건 요약의 결과입니다.
+"""안건 해석·결정 종합·조각 결론 대조 호출이 주고받는 값과 안건 요약의 결과입니다.
 
 모델은 명제를 입력에 실린 순서의 1 기반 번호로 가리킵니다. 초안은 번호를 그대로 옮기고, 번호를
 명제로 되돌리고 범위를 검사하는 것은 application 의 몫입니다. 대조는 명제 대신 결론 문장을 같은 1 기반
-번호로 가리킵니다. 네 호출이 같은 번호 규칙을 나눠 써서
+번호로 가리킵니다. 세 호출이 같은 번호 규칙을 나눠 써서
 한 파일에 둡니다.
 """
 
@@ -13,7 +13,6 @@ from heymoa.application.dto.meeting_analysis.input import MeetingInputDto, Meeti
 from heymoa.application.dto.meeting_analysis.summary import SummaryResultDto, SummarySentenceDto
 
 __all__ = [
-    "AgendaDraftDto",
     "AgendaReadingDraftDto",
     "AgendaReadingInputDto",
     "AgendaSummaryDto",
@@ -26,17 +25,6 @@ __all__ = [
     "ReconciliationInputDto",
     "UnitFailure",
 ]
-
-
-@dataclass(frozen=True, slots=True)
-class AgendaDraftDto:
-    """안건 하나가 시작하는 자리와 제목입니다.
-
-    자리는 명제를 첫 인용 발화 순으로 늘어놓은 목록의 1 기반 번호입니다(`ProposalTimeline.ordered`).
-    """
-
-    start: int
-    title: str
 
 
 @dataclass(frozen=True, slots=True)
@@ -119,10 +107,9 @@ class UnitFailure(StrEnum):
 class DroppedItemsDto:
     """모델 출력에서 틀려서 버린 항목 수입니다. 단위는 버린 것이 있어도 남은 항목으로 성공합니다.
 
-    경계는 범위 밖 시작 번호, 해석·종합은 범위 밖 근거 번호와 글이나 근거가 남지 않은 문장을 셉니다.
+    해석·종합은 범위 밖 근거 번호와 글이나 근거가 남지 않은 문장을 셉니다.
     """
 
-    segmentation: int = 0
     reading: int = 0
     """처리 단위 전부를 합친 수입니다."""
     synthesis: int = 0
@@ -136,7 +123,7 @@ class AgendaSummaryDto:
 
     result: SummaryResultDto
     segmentation: UnitFailure | None
-    """안건 경계가 개수 경계로 대신된 사유입니다. 명제가 없어 부르지 않았으면 None 입니다."""
+    """회의 뒤 안건 확정이 실패한 사유입니다. 성공했거나 명제가 없어 부르지 않았으면 None 입니다."""
     readings: tuple[UnitFailure | None, ...]
     """처리 단위마다 해석이 대체 결과로 채워진 사유입니다."""
     synthesis: UnitFailure | None

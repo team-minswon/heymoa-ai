@@ -1,0 +1,115 @@
+from typing import Any
+from unittest.mock import Mock
+
+import pytest
+from langchain_core.messages import AIMessage
+from langchain_core.runnables import RunnableLambda
+
+from heymoa.application.dto.agendas import SettleProposalDto, SettleRequestDto
+from heymoa.application.identifiers.tsid import new_tsid
+from heymoa.domain.value_objects.proposal import ProposalKind
+from heymoa.infrastructure.agent.agendas.model_io import render_settle_request
+from heymoa.infrastructure.agent.agendas.settler import LangChainAgendaSettler
+from heymoa.infrastructure.llm.prompts import StaticPrompts
+from heymoa.infrastructure.llm.registry import ModelRegistry
+from heymoa.infrastructure.policies.loading import load_policies
+
+P1, P2 = new_tsid(), new_tsid()
+REQUEST = SettleRequestDto(
+    proposals=(
+        SettleProposalDto(P1, ProposalKind.DECISION, "예산을 줄인다", (3,), "가", "예산 줄이죠"),
+        SettleProposalDto(
+            P2, ProposalKind.ACTION_ITEM, "견적을 받는다", (7,), "나", "견적 받을게요"
+        ),
+    ),
+    prior_titles=(("예산", False),),
+    prior_members=((P1, 1),),
+)
+EMPTY: dict[str, Any] = {"agendas": [], "members": []}
+SETTLED: dict[str, Any] = {
+    "agendas": [{"id": 1, "title": "예산  조정", "status": "OPEN"}],
+    "members": [{"p": "P1", "agenda": 1}, {"p": "P2", "agenda": 9}],
+}
+
+
+class Model:
+    def __init__(self, *outputs: dict[str, Any]) -> None:
+        self.outputs = list(outputs)
+        self.calls = 0
+
+    def with_structured_output(self, schema: Any, **_: Any) -> RunnableLambda[Any, Any]:
+        async def invoke(_: Any) -> dict[str, Any]:
+            self.calls += 1
+            return {"raw": AIMessage(content=""), "parsed": self.outputs.pop(0)}
+
+        return RunnableLambda(invoke)
+
+
+def _settler(model: Model) -> LangChainAgendaSettler:
+    policies = load_policies()
+    registry = Mock(spec=ModelRegistry)
+    registry.chat_model.return_value = model
+    return LangChainAgendaSettler(
+        policies.agendas.live,
+        policies.agendas,
+        registry,
+        StaticPrompts(policies.prompt_fallbacks),
+    )
+
+
+async def test_empty_answer_is_retried() -> None:
+    model = Model(EMPTY, SETTLED)
+    await _settler(model).settle_agendas(REQUEST, "run")
+    assert model.calls == 2
+
+
+async def test_repeated_empty_answers_give_none() -> None:
+    model = Model(EMPTY, EMPTY, EMPTY)
+    assert await _settler(model).settle_agendas(REQUEST, "run") is None
+
+
+async def test_answer_maps_labels_and_drops_unknown_agenda() -> None:
+    answer = await _settler(Model(SETTLED)).settle_agendas(REQUEST, "run")
+    assert answer is not None and answer.members == ((P1, 1), (P2, None))
+
+
+async def test_title_whitespace_is_collapsed() -> None:
+    answer = await _settler(Model(SETTLED)).settle_agendas(REQUEST, "run")
+    assert answer is not None and answer.agendas[0].title == "예산 조정"
+
+
+async def test_repeated_agenda_number_keeps_first_title() -> None:
+    """같은 번호를 두 번 내면 마지막 제목이 조용히 덮지 않습니다."""
+    twice = {
+        "agendas": [
+            {"id": 1, "title": "예산", "status": "OPEN"},
+            {"id": 1, "title": "일정", "status": "OPEN"},
+        ],
+        "members": [{"p": "P1", "agenda": 1}],
+    }
+    answer = await _settler(Model(twice)).settle_agendas(REQUEST, "run")
+    assert answer is not None and [a.title for a in answer.agendas] == ["예산"]
+
+
+def test_render_has_no_count_header() -> None:
+    assert render_settle_request(REQUEST, 100).startswith("요약:\nP1 (DECISION) 예산을 줄인다")
+
+
+def test_render_lists_prior_agendas_and_members() -> None:
+    assert render_settle_request(REQUEST, 100).endswith(
+        "앞서 정한 안건:\n1. 예산\n앞서 정한 소속:\nP1 → 1"
+    )
+
+
+async def test_outage_on_every_attempt_is_raised_not_empty() -> None:
+    """빈 답으로 돌려주면 부르는 쪽이 묶음 수를 남기고 성공으로 셉니다."""
+
+    class Down(Model):
+        def with_structured_output(self, schema: Any, **_: Any) -> RunnableLambda[Any, Any]:
+            async def invoke(_: Any) -> dict[str, Any]:
+                raise TimeoutError("gateway")
+
+            return RunnableLambda(invoke)
+
+    with pytest.raises(TimeoutError):
+        await _settler(Down()).settle_agendas(REQUEST, "run")

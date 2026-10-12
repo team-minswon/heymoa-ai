@@ -1,4 +1,4 @@
-"""안건 요약 그래프입니다. 경계 → 안건 해석(단위마다 병렬)·결정 종합 → `SummaryResult` 조립.
+"""안건 요약 그래프입니다. 회의 뒤 안건 확정 → 안건 해석(단위마다 병렬)·결정 종합 → `SummaryResult` 조립.
 
 단위 하나가 실패하거나 시간을 넘겨도 결과는 나오고, 바깥 취소는 대체 결과로 삼키지 않습니다.
 """
@@ -13,8 +13,14 @@ import anyio
 import pytest
 from langchain_core.callbacks import BaseCallbackHandler
 
+from heymoa.application.dto.agendas import (
+    AgendaDto,
+    NoteAgendasDto,
+    SettleAnswerDto,
+    SettledAgendaDto,
+    SettleRequestDto,
+)
 from heymoa.application.dto.meeting_analysis.agenda import (
-    AgendaDraftDto,
     AgendaReadingDraftDto,
     AgendaReadingInputDto,
     AgendaSummaryDto,
@@ -42,9 +48,13 @@ from heymoa.application.policies.meeting_analysis import (
     AgendaSummaryPolicy,
     MeetingInputTooLargeError,
 )
+from heymoa.application.services.agendas.meeting_settlement import MeetingAgendaSettlement
 from heymoa.domain.value_objects.change import CitationRole
 from heymoa.domain.value_objects.proposal import ProposalKind, ProposalStatus
-from heymoa.infrastructure.agent.analysis.agenda_graph import LangGraphAgendaSummarizer
+from heymoa.infrastructure.agent.analysis.agenda_graph import (
+    LangGraphAgendaSummarizer,
+)
+from heymoa.infrastructure.policies.loading import load_policies
 
 POLICY = AgendaSummaryPolicy(
     min_agenda_proposals=3,
@@ -132,7 +142,6 @@ class Agendas:
     `slow` 에 든 처리 단위 순번(0 기반)의 해석은 `pause` 만큼 더 기다립니다.
     """
 
-    segments: tuple[AgendaDraftDto, ...] | Exception = (AgendaDraftDto(1, "안건 제목"),)
     reading: Callable[[AgendaReadingInputDto], AgendaReadingDraftDto] | Exception = concluding
     synthesis: DecisionSynthesisDraftDto | Exception = DecisionSynthesisDraftDto(
         "회의 제목", (says("첫 결정입니다.", 1),)
@@ -163,13 +172,6 @@ class Agendas:
         self.peak = max(self.peak, self.active)
         await anyio.sleep(self.pause)
         self.active -= 1
-
-    async def segment_agendas(
-        self, proposals: tuple[MeetingProposalDto, ...], run_id: Tsid
-    ) -> tuple[AgendaDraftDto, ...]:
-        if isinstance(self.segments, Exception):
-            raise self.segments
-        return self.segments
 
     async def read_agenda(
         self, inputs: AgendaReadingInputDto, run_id: Tsid
@@ -209,13 +211,97 @@ class Agendas:
         return self.reconciliation
 
 
+type Settled = tuple[tuple[str, tuple[int, ...] | None], ...]
+"""확정 답의 안건마다 (제목, 소속 명제 번호)입니다. 번호가 None 이면 보낸 명제 전부입니다."""
+
+ALL: Settled = (("안건 제목", None),)
+
+
+@dataclass
+class Settler:
+    """`AgendaSettler` 의 가짜입니다. None 이면 빈 답으로 끝난 확정, 예외면 확정 실패입니다.
+
+    답의 안건 번호는 1 부터 `agendas` 순서입니다. 출발점에 사람이 적은 안건이 있으면 같은 번호가 그 안건을
+    잇습니다.
+    """
+
+    agendas: Settled | None | Exception = ALL
+    pause: float = 0
+    requests: list[SettleRequestDto] = field(default_factory=list)
+
+    async def settle_agendas(
+        self, request: SettleRequestDto, run_key: str
+    ) -> SettleAnswerDto | None:
+        self.requests.append(request)
+        await anyio.sleep(self.pause)
+        if isinstance(self.agendas, Exception):
+            raise self.agendas
+        if self.agendas is None:
+            return None
+        numbered = list(enumerate(self.agendas, 1))
+
+        def number(proposal: Tsid) -> int | None:
+            return next(
+                (
+                    n
+                    for n, (_, members) in numbered
+                    if members is None or proposal in {Tsid(m) for m in members}
+                ),
+                None,
+            )
+
+        return SettleAnswerDto(
+            tuple(SettledAgendaDto(n, title, False) for n, (title, _) in numbered),
+            tuple((p.id, number(p.id)) for p in request.proposals),
+        )
+
+
+@dataclass
+class Prior:
+    """`NoteAgendas` 의 가짜입니다. 회의 중 마지막 확정을 돌려주고, 예외면 읽기에 실패합니다."""
+
+    agendas: NoteAgendasDto | Exception = field(default_factory=lambda: NoteAgendasDto(None, ()))
+    loads: int = 0
+
+    async def load_agendas(self, note_id: Tsid) -> NoteAgendasDto:
+        self.loads += 1
+        if isinstance(self.agendas, Exception):
+            raise self.agendas
+        return self.agendas
+
+    async def save_agendas(self, note_id: Tsid, agendas: NoteAgendasDto) -> NoteAgendasDto:
+        raise AssertionError("회의 뒤 요약은 안건 행을 직접 쓰지 않습니다")
+
+
+def summarizer(
+    generator: Agendas,
+    policy: AgendaSummaryPolicy = POLICY,
+    settler: Settler | None = None,
+    prior: Prior | None = None,
+    *,
+    settle_seconds: float = 1,
+    callbacks: Callable[[], list[BaseCallbackHandler]] = list,
+) -> LangGraphAgendaSummarizer:
+    settlement = MeetingAgendaSettlement(
+        prior or Prior(), settler or Settler(), load_policies().agendas
+    )
+    return LangGraphAgendaSummarizer(generator, policy, settlement, settle_seconds, callbacks)
+
+
 async def summarize(
-    inputs: MeetingInputDto, generator: Agendas, policy: AgendaSummaryPolicy = POLICY
+    inputs: MeetingInputDto,
+    generator: Agendas,
+    policy: AgendaSummaryPolicy = POLICY,
+    settler: Settler | None = None,
+    prior: Prior | None = None,
+    *,
+    settle_seconds: float = 1,
 ) -> AgendaSummaryDto:
-    return await LangGraphAgendaSummarizer(generator, policy).summarize_agendas(inputs, Tsid(9))
+    built = summarizer(generator, policy, settler, prior, settle_seconds=settle_seconds)
+    return await built.summarize_agendas(inputs, Tsid(9))
 
 
-TWO_AGENDAS = (AgendaDraftDto(1, "일정"), AgendaDraftDto(4, "예산"))
+TWO_AGENDAS: Settled = (("일정", (1, 2, 3)), ("예산", (4, 5, 6)))
 NO_LEAD = DecisionSynthesisDraftDto("회의 제목", ())
 """결정이 없는 종합입니다. 안건 결론이 회의 결정과 겹쳐 빠지지 않습니다."""
 
@@ -225,7 +311,7 @@ def section_sentences(section: AgendaSectionDto) -> tuple[SummarySentenceDto, ..
 
 
 async def test_안건마다_요약_안건_하나이고_제목은_안건_제목입니다() -> None:
-    summary = await summarize(decisions(6), Agendas(segments=TWO_AGENDAS))
+    summary = await summarize(decisions(6), Agendas(), settler=Settler(TWO_AGENDAS))
 
     assert [p.title for p in summary.result.sections] == ["일정", "예산"]
 
@@ -238,7 +324,7 @@ async def test_처리_단위로_나눈_안건의_해석은_요약_안건_하나�
 
 
 async def test_회의_결정이_말한_명제만_가리키는_안건_결론은_뺍니다() -> None:
-    summary = await summarize(decisions(6), Agendas(segments=TWO_AGENDAS))
+    summary = await summarize(decisions(6), Agendas(), settler=Settler(TWO_AGENDAS))
 
     first, second = summary.result.sections
     assert (
@@ -269,7 +355,6 @@ async def test_회의_결정_둘의_명제를_묶은_안건_결론은_남깁니�
 
 async def test_결론을_빼면_비는_안건은_결론을_그대로_둡니다() -> None:
     generator = Agendas(
-        segments=(AgendaDraftDto(1, "일정"),),
         reading=lambda inputs: AgendaReadingDraftDto("t", (), (says("결정입니다.", 1),), ()),
     )
 
@@ -280,11 +365,10 @@ async def test_결론을_빼면_비는_안건은_결론을_그대로_둡니다()
 
 async def test_종합의_결정은_근거_명제를_그대로_싣습니다() -> None:
     generator = Agendas(
-        segments=TWO_AGENDAS,
         synthesis=DecisionSynthesisDraftDto("회의 제목", (says("예산을 정했습니다.", 5),)),
     )
 
-    summary = await summarize(decisions(6), generator)
+    summary = await summarize(decisions(6), generator, settler=Settler(TWO_AGENDAS))
 
     assert [s.proposals for s in summary.result.decisions] == [(ref(5),)]
 
@@ -298,8 +382,10 @@ async def test_회의_결정_수는_정책_상한을_넘지_않습니다() -> No
     assert len(summary.result.decisions) == POLICY.max_lead_decisions
 
 
-async def test_경계가_실패하면_개수로_자르고_제목은_첫_단위의_해석_제목입니다() -> None:
-    summary = await summarize(decisions(6), Agendas(segments=RuntimeError("연결 실패")))
+async def test_확정이_실패하고_직전_안건도_없으면_개수로_자르고_제목은_첫_단위의_해석_제목입니다() -> (
+    None
+):
+    summary = await summarize(decisions(6), Agendas(), settler=Settler(RuntimeError("연결 실패")))
 
     assert (summary.segmentation, [p.title for p in summary.result.sections]) == (
         UnitFailure.FAILED,
@@ -307,10 +393,10 @@ async def test_경계가_실패하면_개수로_자르고_제목은_첫_단위�
     )
 
 
-async def test_경계와_해석이_모두_실패하면_제목은_안건_첫_명제_본문_앞부분입니다() -> None:
-    generator = Agendas(segments=RuntimeError(), reading=RuntimeError())
+async def test_확정과_해석이_모두_실패하면_제목은_안건_첫_명제_본문_앞부분입니다() -> None:
+    generator = Agendas(reading=RuntimeError())
 
-    summary = await summarize(decisions(6), generator)
+    summary = await summarize(decisions(6), generator, settler=Settler(RuntimeError()))
 
     assert summary.result.sections[0].title.startswith("명제 1 의")
 
@@ -330,26 +416,26 @@ async def test_해석_실패는_단위마다_사유로_남습니다() -> None:
 
 async def test_종합이_실패하면_한_줄_요약은_결론이_가장_많은_안건의_제목입니다() -> None:
     inputs = meeting(proposal(1, Q), proposal(2, Q), proposal(3, Q), *map(proposal, range(4, 7)))
-    generator = Agendas(segments=TWO_AGENDAS, synthesis=RuntimeError())
+    generator = Agendas(synthesis=RuntimeError())
 
-    summary = await summarize(inputs, generator)
+    summary = await summarize(inputs, generator, settler=Settler(TWO_AGENDAS))
 
     assert (summary.synthesis, summary.result.headline) == (UnitFailure.FAILED, "예산")
 
 
 async def test_종합에_결정이_없어도_한_줄_요약은_종합의_것입니다() -> None:
     inputs = meeting(proposal(1, Q), proposal(2, Q), proposal(3, Q), *map(proposal, range(4, 7)))
-    generator = Agendas(segments=TWO_AGENDAS, synthesis=DecisionSynthesisDraftDto("회의 제목", ()))
+    generator = Agendas(synthesis=DecisionSynthesisDraftDto("회의 제목", ()))
 
-    summary = await summarize(inputs, generator)
+    summary = await summarize(inputs, generator, settler=Settler(TWO_AGENDAS))
 
     assert summary.result.headline == "회의 제목"
 
 
 async def test_종합이_실패하면_회의_결정은_안건마다_해석의_첫_결론입니다() -> None:
-    generator = Agendas(segments=TWO_AGENDAS, synthesis=RuntimeError())
+    generator = Agendas(synthesis=RuntimeError())
 
-    summary = await summarize(decisions(6), generator)
+    summary = await summarize(decisions(6), generator, settler=Settler(TWO_AGENDAS))
 
     assert [s.text for s in summary.result.decisions] == ["첫 결정을 정했습니다."] * 2
 
@@ -362,12 +448,6 @@ async def test_입력에_없는_번호는_참조_범위_위반입니다() -> Non
     summary = await summarize(decisions(3), generator)
 
     assert summary.readings == (UnitFailure.REFERENCE_OUT_OF_RANGE,)
-
-
-async def test_경계가_입력에_없는_번호를_가리키면_참조_범위_위반입니다() -> None:
-    summary = await summarize(decisions(3), Agendas(segments=(AgendaDraftDto(9, "범위 밖"),)))
-
-    assert summary.segmentation is UnitFailure.REFERENCE_OUT_OF_RANGE
 
 
 async def test_범위_밖_번호만_버리고_남은_근거로_문장을_씁니다() -> None:
@@ -415,25 +495,6 @@ async def test_근거가_모두_빈_해석은_구조화_출력_거절입니다()
     summary = await summarize(decisions(3), generator)
 
     assert summary.readings == (UnitFailure.INVALID_OUTPUT,)
-
-
-async def test_범위_밖_경계만_버리고_나머지_경계로_나눕니다() -> None:
-    segments = (*TWO_AGENDAS, AgendaDraftDto(9, "범위 밖"))
-
-    summary = await summarize(decisions(6), Agendas(segments=segments))
-
-    assert (summary.segmentation, [p.title for p in summary.result.sections]) == (
-        None,
-        ["일정", "예산"],
-    )
-
-
-async def test_버린_경계를_셉니다() -> None:
-    segments = (*TWO_AGENDAS, AgendaDraftDto(9, "범위 밖"))
-
-    summary = await summarize(decisions(6), Agendas(segments=segments))
-
-    assert summary.dropped == DroppedItemsDto(segmentation=1)
 
 
 async def test_종합은_틀린_결정만_버립니다() -> None:
@@ -717,9 +778,9 @@ class Runs(BaseCallbackHandler):
 
 async def test_그래프_실행은_실행마다_받은_콜백으로_한_trace_의_뿌리가_됩니다() -> None:
     runs = Runs()
-    summarizer = LangGraphAgendaSummarizer(Agendas(), POLICY, lambda: [runs])
+    built = summarizer(Agendas(), callbacks=lambda: [runs])
 
-    await summarizer.summarize_agendas(decisions(6), Tsid(9))
+    await built.summarize_agendas(decisions(6), Tsid(9))
 
     assert runs.started[0] == ("summarize-meeting-agendas", True)
 
@@ -809,9 +870,9 @@ async def test_앞_결론이_뒤_결론보다_뒤를_가리키는_대조_항목�
 
 
 async def test_나뉘지_않은_안건은_대조를_부르지_않습니다() -> None:
-    generator = Agendas(segments=TWO_AGENDAS)
+    generator = Agendas()
 
-    summary = await summarize(decisions(6), generator)
+    summary = await summarize(decisions(6), generator, settler=Settler(TWO_AGENDAS))
 
     assert (generator.reconciliations, summary.reconciliations) == ([], ())
 
@@ -841,9 +902,9 @@ async def test_해석과_종합을_동시에_돌려도_조립은_대조_뒤에_�
     generator = Agendas(
         reading=by_piece, synthesis=NO_LEAD, reconciliation=ReconciliationDraftDto((CHANGED,))
     )
-    summarizer = LangGraphAgendaSummarizer(generator, POLICY, lambda: [runs])
+    built = summarizer(generator, callbacks=lambda: [runs])
 
-    await summarizer.summarize_agendas(decisions(14), Tsid(9))
+    await built.summarize_agendas(decisions(14), Tsid(9))
 
     assert [name for name, _ in runs.started if name in {"reconcile", "assemble"}] == [
         "reconcile",
@@ -868,6 +929,7 @@ def by_unit(*conclusions: str | None) -> Callable[[AgendaReadingInputDto], Agend
 
 
 PICK_A, PICK_B, PICK_C, PICK_D = (f"{name} 를 쓰기로 했습니다." for name in "ABCD")
+FRONT_AND_BACK: Settled = (("앞", tuple(range(1, 21))), ("뒤", tuple(range(21, 41))))
 
 
 async def test_세_조각에서_연쇄로_바뀐_결론은_마지막_결론만_남고_경위가_조각마다_남습니다() -> None:
@@ -1004,13 +1066,12 @@ async def test_한_안건의_대조가_실패해도_다른_나뉜_안건의_대�
         return ReconciliationDraftDto((ConclusionChangeDraftDto(1, 2, "C 에서 D 로 바꿨습니다."),))
 
     generator = Agendas(
-        segments=(AgendaDraftDto(1, "앞"), AgendaDraftDto(21, "뒤")),
         reading=by_unit(PICK_A, PICK_B, PICK_C, PICK_D),
         synthesis=NO_LEAD,
         reconciliation=reconcile,
     )
 
-    summary = await summarize(decisions(40), generator)
+    summary = await summarize(decisions(40), generator, settler=Settler(FRONT_AND_BACK))
 
     assert (summary.reconciliations, summary.changed_conclusions) == (
         (UnitFailure.FAILED, None),
@@ -1049,12 +1110,155 @@ async def test_종합이_없으면_안건마다_근거를_가장_늦게_다룬_�
 
 async def test_나뉜_안건의_대조는_서로를_기다리지_않고_함께_돕니다() -> None:
     generator = Agendas(
-        segments=(AgendaDraftDto(1, "앞"), AgendaDraftDto(21, "뒤")),
         reading=by_unit(PICK_A, PICK_B, PICK_C, PICK_D),
         synthesis=NO_LEAD,
         reconcile_pause=0.05,
     )
 
-    await summarize(decisions(40), generator)
+    await summarize(decisions(40), generator, settler=Settler(FRONT_AND_BACK))
 
     assert generator.reconcile_peak == 2
+
+
+def live(*agendas: AgendaDto) -> Prior:
+    """회의 중 마지막 확정이 남긴 안건 행입니다."""
+    return Prior(NoteAgendasDto(20, agendas))
+
+
+def kept(number: int, title: str, *members: int) -> AgendaDto:
+    return AgendaDto(Tsid(500 + number), None, title, False, tuple(map(Tsid, members)))
+
+
+LIVE = live(kept(1, "회의 중 일정", 1, 2, 3), kept(2, "회의 중 예산", 4, 5, 6))
+
+
+def titles(summary: AgendaSummaryDto) -> list[str]:
+    return [section.title for section in summary.result.sections]
+
+
+async def test_확정이_빈_답으로_끝나면_회의_중_마지막_안건을_씁니다() -> None:
+    summary = await summarize(decisions(6), Agendas(), settler=Settler(None), prior=LIVE)
+
+    assert titles(summary) == ["회의 중 일정", "회의 중 예산"]
+
+
+async def test_확정이_빈_답으로_끝나면_안건_나누기_실패로_셉니다() -> None:
+    summary = await summarize(decisions(6), Agendas(), settler=Settler(None), prior=LIVE)
+
+    assert summary.segmentation is UnitFailure.INVALID_OUTPUT
+
+
+async def test_확정이_빈_답이고_직전_안건도_없으면_개수로_자릅니다() -> None:
+    summary = await summarize(decisions(6), Agendas(), settler=Settler(None))
+
+    assert [(s.agenda_id, s.ref, s.title) for s in summary.result.sections] == [
+        (None, "split-1", "해석 제목")
+    ]
+
+
+async def test_확정이_실패해도_회의_중_마지막_안건의_id_를_잇습니다() -> None:
+    summary = await summarize(
+        decisions(6), Agendas(), settler=Settler(RuntimeError("연결 실패")), prior=LIVE
+    )
+
+    assert [s.agenda_id for s in summary.result.sections] == [Tsid(501), Tsid(502)]
+
+
+async def test_시간을_넘긴_확정은_시간_초과로_남고_회의_중_마지막_안건을_씁니다() -> None:
+    summary = await summarize(
+        decisions(6), Agendas(), settler=Settler(pause=1), prior=LIVE, settle_seconds=0.01
+    )
+
+    assert (summary.segmentation, titles(summary)) == (
+        UnitFailure.TIMEOUT,
+        ["회의 중 일정", "회의 중 예산"],
+    )
+
+
+async def test_안건_행을_못_읽으면_요약을_실패시켜_재시도에_맡깁니다() -> None:
+    """덮어쓸 행을 모른 채 sections 를 쓰면 사람이 적은 안건과 id 를 잃습니다."""
+    with pytest.raises(RuntimeError):
+        await summarize(decisions(6), Agendas(), prior=Prior(RuntimeError("server 연결 실패")))
+
+
+async def test_명제가_없는_회의는_사람이_적은_안건을_그대로_둡니다() -> None:
+    summary = await summarize(meeting(), Agendas(), prior=live(kept(1, "예산")))
+
+    assert [s.title for s in summary.result.sections] == ["예산"]
+
+
+async def test_안건_없음_답이어도_회의_결정은_남습니다() -> None:
+    summary = await summarize(decisions(3), Agendas(), settler=Settler(()))
+
+    assert summary.result.decisions != ()
+
+
+async def test_확정은_회의_중_안건과_소속이_겹치면_그_id_를_잇습니다() -> None:
+    summary = await summarize(decisions(6), Agendas(), settler=Settler(TWO_AGENDAS), prior=LIVE)
+
+    assert [(s.agenda_id, s.title) for s in summary.result.sections] == [
+        (Tsid(501), "일정"),
+        (Tsid(502), "예산"),
+    ]
+
+
+async def test_확정이_정한_제목을_해석_제목이_덮지_않습니다() -> None:
+    summary = await summarize(decisions(3), Agendas())
+
+    assert titles(summary) == ["안건 제목"]
+
+
+async def test_소속이_없어진_회의_중_안건은_요약에서_빠집니다() -> None:
+    settler = Settler((("예산", ()), ("일정", None)))
+
+    summary = await summarize(decisions(3), Agendas(), settler=settler, prior=live(kept(1, "예산")))
+
+    assert [s.title for s in summary.result.sections] == ["일정"]
+
+
+async def test_어느_안건에도_없는_명제는_어느_요약_안건에도_없습니다() -> None:
+    summary = await summarize(decisions(3), Agendas(), settler=Settler((("일정", (1, 2)),)))
+
+    assert [s.members for s in summary.result.sections] == [(ref(1), ref(2))]
+
+
+async def test_회의_결정은_어느_안건에도_없는_명제를_가리킬_수_있습니다() -> None:
+    generator = Agendas(synthesis=DecisionSynthesisDraftDto("회의 제목", (says("정했습니다.", 3),)))
+
+    summary = await summarize(decisions(3), generator, settler=Settler((("일정", (1, 2)),)))
+
+    assert [s.proposals for s in summary.result.decisions] == [(ref(3),)]
+
+
+async def test_요약은_마지막_발화를_확정_기준_sequence_로_싣습니다() -> None:
+    summary = await summarize(decisions(3), Agendas())
+
+    assert summary.result.as_of_sequence == 40
+
+
+async def test_회의_중_확정으로_물러서면_그_확정의_sequence_를_싣습니다() -> None:
+    """회의 끝을 싣으면 화면이 그 뒤 명제를 「확정이 보고도 어디에도 넣지 않은 명제」로 읽습니다."""
+    summary = await summarize(decisions(6), Agendas(), settler=Settler(None), prior=LIVE)
+
+    assert summary.result.as_of_sequence == 20
+
+
+async def test_회의_중_확정이_안건_없음이었으면_실패해도_자르지_않는다() -> None:
+    """「안건 없음」도 확정한 결과입니다. 확정한 적이 없을 때만 개수로 자릅니다."""
+    nothing = Prior(NoteAgendasDto(20, ()))
+
+    summary = await summarize(decisions(6), Agendas(), settler=Settler(None), prior=nothing)
+
+    assert (summary.result.sections, summary.result.as_of_sequence) == ((), 20)
+
+
+async def test_회의_중_확정이_회의_끝까지_반영했으면_다시_부르지_않는다() -> None:
+    """회의 뒤에는 남은 명제만 붙이므로, 남은 것이 없으면 호출이 없습니다."""
+    settler = Settler()
+    done = Prior(
+        NoteAgendasDto(40, (kept(1, "회의 중 일정", 1, 2, 3), kept(2, "회의 중 예산", 4, 5, 6)))
+    )
+
+    await summarize(decisions(6), Agendas(), settler=settler, prior=done)
+
+    assert settler.requests == []

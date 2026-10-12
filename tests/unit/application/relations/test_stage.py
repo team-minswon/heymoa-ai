@@ -80,7 +80,7 @@ class _BrokenOn(_Judge):
 
 def _arrival(proposition: str = "insight", cycle: Sequence[str] = ("decision",)) -> RelationArrival:
     return RelationArrival(
-        proposition, _CONTENTS[proposition], "발화", "u1", CandidateScope(cycle, (), ())
+        proposition, _CONTENTS[proposition], "발화", "u1", CandidateScope(cycle, ())
     )
 
 

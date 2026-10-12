@@ -9,7 +9,6 @@ import re
 from dataclasses import dataclass
 
 from heymoa.application.dto.meeting_analysis.agenda import (
-    AgendaDraftDto,
     AgendaReadingDraftDto,
     AgendaReadingInputDto,
     DecisionSynthesisDraftDto,
@@ -34,7 +33,6 @@ __all__ = [
     "to_lead_synthesis",
     "to_reading",
     "to_unit_failure",
-    "validate_agenda_starts",
 ]
 
 _PLACEHOLDER_SUBJECT = re.compile(
@@ -69,18 +67,6 @@ class LeadSynthesis:
     headline: str
     decisions: tuple[SummarySentenceDto, ...]
     dropped: int
-
-
-def validate_agenda_starts(
-    drafts: tuple[AgendaDraftDto, ...], count: int
-) -> tuple[AgendaDraftDto, ...]:
-    """명제 `count` 개에 받은 안건 시작 번호 중 범위 안의 것만 남깁니다. 남는 것이 없으면 거절합니다."""
-    if not drafts:
-        raise ValueError("안건 경계가 비었습니다")
-    inside = tuple(d for d in drafts if 1 <= d.start <= count)
-    if not inside:
-        raise _ReferenceRangeError("안건 경계가 모두 입력에 없는 명제 번호를 가리킵니다")
-    return inside
 
 
 def build_reading_input(

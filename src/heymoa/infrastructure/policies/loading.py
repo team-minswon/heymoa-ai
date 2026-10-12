@@ -16,6 +16,7 @@ from pathlib import Path
 import yaml
 from pydantic import BaseModel, ConfigDict, RootModel
 
+from heymoa.application.policies.agendas import AgendaSettlePolicy
 from heymoa.application.policies.chat import ChatPolicy
 from heymoa.application.policies.classification import LiveContextPolicy
 from heymoa.application.policies.gateway import GatewayPolicy
@@ -52,6 +53,7 @@ class PolicyFiles(BaseModel):
     project_analysis: str
     knowledge_graph: str
     relations: str
+    agendas: str
     prompts: str
 
 
@@ -91,7 +93,20 @@ class Policies:
     project_analysis: ProjectAnalysisPolicy
     knowledge_graph: KnowledgeGraphPolicy
     relations: RelationPolicy
+    agendas: AgendaSettlePolicy
     prompt_fallbacks: Mapping[str, str]
+
+    def __post_init__(self) -> None:
+        """회의 뒤 확정 · 해석 · 결론 대조(· 종합)가 차례로 실행 기한 안에 들어가야 요약 전체가 취소되지 않습니다."""
+        meeting = self.meeting_analysis
+        summary = meeting.agenda_summary
+        # 확정 뒤 해석 → 대조, 종합을 해석과 함께 돌리지 않으면 그 뒤에 종합이 한 단계 더 섭니다
+        units = 2 if summary.synthesize_with_reading else 3
+        stages = self.agendas.final_budget_seconds + units * summary.unit_timeout_seconds
+        if stages >= meeting.run_timeout_seconds:
+            raise ValueError(
+                "회의 뒤 안건 확정 예산과 그 뒤 단계 시간의 합이 실행 기한보다 짧아야 합니다"
+            )
 
     def call_sites(self) -> tuple[ModelSpec, ...]:
         """모델을 부르는 채팅 자리 전부입니다. 기동 검증이 이것을 게이트웨이와 대조합니다.
@@ -105,7 +120,7 @@ class Policies:
             self.live.precision_judge,
             self.meeting_analysis.assignments,
             self.meeting_analysis.project_relations,
-            self.meeting_analysis.agenda_segmentation,
+            self.agendas.live,
             self.meeting_analysis.agenda_reading,
             self.meeting_analysis.decision_synthesis,
             self.meeting_analysis.agenda_reconciliation,
@@ -139,6 +154,7 @@ def load_policies(path: Path | None = None) -> Policies:
         project_analysis=_load(ProjectAnalysisPolicy, files.project_analysis, beside),
         knowledge_graph=_load(KnowledgeGraphPolicy, files.knowledge_graph, beside),
         relations=_load(RelationPolicy, files.relations, beside),
+        agendas=_load(AgendaSettlePolicy, files.agendas, beside),
         prompt_fallbacks=_load(PromptFallbacks, files.prompts, beside).root,
     )
 

@@ -297,27 +297,6 @@ def test_RESOLVE의_답에서도_인용_합계_상한이_적용된다() -> None:
     assert (len(results[0].citations), derived.trimmed_references) == (3, 1)
 
 
-def test_회의_앞부분_밖의_근거로_만든_안건은_버립니다() -> None:
-    """안건은 시작에 선언되는 틀입니다. 중간의 "정해야 한다"가 안건이 되는 오분류를 위치로 막습니다."""
-    late = ModelInputDto(
-        window=(),
-        batch=(_utterance(POLICY.agenda_window_utterances + 1),),
-        proposals=(),
-    )
-    derived = _derive(late, _output(kind=ProposalKind.AGENDA, content="X를 정해야 한다"))
-    assert (derived.changes, [d.reason for d in derived.drops]) == (
-        (),
-        [DropReason.AGENDA_OUT_OF_WINDOW],
-    )
-
-
-def test_회의_앞부분의_안건_선언은_받습니다() -> None:
-    derived = _derive(
-        _input(), _output(kind=ProposalKind.AGENDA, content="오늘 안건은 결제 안정화다")
-    )
-    assert [c.kind for c in derived.changes] == [ProposalKind.AGENDA]
-
-
 def test_문두의_발화자_자리표시_주어는_벗긴다() -> None:
     derived = _derive(
         _input(),

@@ -252,21 +252,10 @@ def _create_change(
     tokenizer: TokenCodec,
     policy: ClassificationPolicy,
 ) -> ChangeDto:
-    _require_agenda_window(item.value.kind, citations, policy)
     content = validate_content(item.value.content or "", tokenizer, policy)
     return _check_citations(
         ChangeDto(item.ordinal, Operation.CREATE, None, item.value.kind, content, citations)
     )
-
-
-def _require_agenda_window(
-    kind: ProposalKind | None, citations: tuple[CitationDto, ...], policy: ClassificationPolicy
-) -> None:
-    """안건은 회의 시작에 선언되는 틀입니다. 앞부분 밖의 근거로 만든 AGENDA 는 내용을 틀로 착각한 것입니다."""
-    if kind is ProposalKind.AGENDA and any(
-        c.utterance.sequence > policy.agenda_window_utterances for c in citations
-    ):
-        raise InvalidChangeError(DropReason.AGENDA_OUT_OF_WINDOW)
 
 
 def _resolve_change(
@@ -308,7 +297,6 @@ def _answer(
     citations = citing.cite(output)
     if not Operation.RESOLVE.accepts_citations([c.role for c in citations]):
         raise InvalidChangeError(DropReason.INVALID_EVIDENCE_ROLE)
-    _require_agenda_window(output.kind, citations, policy)
     content = validate_content(output.content or "", tokenizer, policy)
     return ChangeResultDto(ordinal, output.kind, content, citations)
 

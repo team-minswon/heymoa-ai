@@ -13,7 +13,6 @@ class MeetingRelationKind(StrEnum):
     ADDRESSES = "ADDRESSES"
     IMPLEMENTS = "IMPLEMENTS"
     DETAILS = "DETAILS"
-    BELONGS_TO = "BELONGS_TO"
     UPDATES = "UPDATES"
 
 

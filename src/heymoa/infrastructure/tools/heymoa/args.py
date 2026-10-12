@@ -9,9 +9,6 @@ from langchain_core.tools import InjectedToolArg
 from pydantic import BaseModel, ConfigDict, Field
 
 __all__ = [
-    "AgendaArgs",
-    "AgendaCreateArgs",
-    "AgendaDeleteArgs",
     "Assignee",
     "GuestCreateArgs",
     "GuestsArgs",
@@ -81,22 +78,6 @@ class NoteCreateArgs(WriteArgs):
 class NoteTitleArgs(WriteArgs):
     note_id: Id
     title: str = Field(min_length=1, max_length=200, description="바꿀 제목")
-
-
-class AgendaCreateArgs(WriteArgs):
-    note_id: Id
-    content: str = Field(min_length=1, max_length=1000)
-
-
-class AgendaArgs(WriteArgs):
-    note_id: Id
-    agenda_id: Id
-    content: str = Field(min_length=1, max_length=1000, description="바꿀 안건 내용")
-
-
-class AgendaDeleteArgs(WriteArgs):
-    note_id: Id
-    agenda_id: Id
 
 
 class ParticipantsArgs(WriteArgs):

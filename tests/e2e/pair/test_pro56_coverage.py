@@ -783,8 +783,8 @@ def test_S2_승인_대기_중_노트_상태가_바뀌어도_재개한_턴이_끝
     decide: Callable[[Asked, str], Frames],
     server_sql: Sql,
 ) -> None:
-    plan(handoff("notes"), call("heymoa_create_agenda", note_id=note, content="상태 바뀐 뒤 안건"))
-    asked = ask("이 회의에 안건을 더해 주세요", notes=(note,))
+    plan(handoff("notes"), call("heymoa_update_note", note_id=note, title="상태 바뀐 뒤 제목"))
+    asked = ask("이 회의 제목을 바꿔 주세요", notes=(note,))
     server_sql(
         f"UPDATE notes SET meeting_status = 'IN_PROGRESS', updated_at = now() WHERE id = '{note}'"
     )

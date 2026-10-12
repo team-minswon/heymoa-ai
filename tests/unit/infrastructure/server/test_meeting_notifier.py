@@ -314,11 +314,17 @@ async def test_요약_성공_본문은_camelCase_로_전달합니다(run: Meetin
     summary_body = body["regions"][1]
     section = summary_body["result"]["sections"][0]
     assert (summary_body["region"], summary_body["resultVersion"]) == ("SUMMARY", str(Tsid(92)))
-    assert (summary_body["result"]["headline"], section["openItems"], section["members"][2]) == (
+    assert (summary_body["result"]["headline"], section["openItems"], section["proposalIds"]) == (
         "한 줄",
         [],
-        {"proposalId": str(Tsid(3)), "revision": 2},
+        [str(Tsid(2)), str(Tsid(3))],
     )
+
+
+async def test_요약_결과_최상위에_asOfSequence_를_싣습니다(run: MeetingAnalysisRunDto) -> None:
+    result = _region(json.loads((await _deliver(run))[0].content), "SUMMARY")["result"]
+
+    assert result["asOfSequence"] == 120
 
 
 async def _progress(

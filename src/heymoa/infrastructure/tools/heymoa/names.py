@@ -22,7 +22,6 @@ ID_FIELDS = frozenset(
     {
         "note_id",
         "project_id",
-        "agenda_id",
         "item_id",
         "task_id",
         "segment_id",
@@ -83,10 +82,6 @@ async def read_names(
         _take(names, _rows(note, "participants"), "participantId", "name")
         _take(names, _rows(note, "participants"), "userId", "name")
         _take(names, _rows(note, "participants"), "guestId", "name")
-        if wanted & {args.get("agenda_id")}:
-            path = "/internal/v1/notes/{note_id}/agendas"
-            agendas = await _safe(api.read(path, turn, {"note_id": note_id}))
-            _take(names, _rows(agendas, "agendas"), "agendaId", "content")
         if "item_id" in args or _has(args, "item_id"):
             path = "/internal/v1/notes/{note_id}/meeting-review"
             review = await _safe(api.read(path, turn, {"note_id": note_id}))

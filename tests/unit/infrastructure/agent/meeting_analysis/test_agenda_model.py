@@ -8,7 +8,6 @@ from langchain_core.runnables import RunnableLambda
 from tests.unit.infrastructure.agent.meeting_analysis.test_meeting_model import Model, build
 
 from heymoa.application.dto.meeting_analysis.agenda import (
-    AgendaDraftDto,
     AgendaReadingInputDto,
     ConclusionChangeDraftDto,
     DecisionSynthesisInputDto,
@@ -21,7 +20,6 @@ from heymoa.application.identifiers.tsid import Tsid
 from heymoa.infrastructure.agent.analysis.agenda import (
     reading_output,
     reconciliation_output,
-    segmentation_output,
     synthesis_output,
 )
 
@@ -37,16 +35,6 @@ def reading_input(meeting: MeetingInputDto) -> AgendaReadingInputDto:
 
 def sentence(text: str, *labels: str) -> dict[str, Any]:
     return {"text": text, "proposals": list(labels)}
-
-
-async def test_안건_경계의_번호와_제목을_그대로_옮깁니다(meeting: MeetingInputDto) -> None:
-    model = Model(
-        {"agendas": [{"start": "P1", "title": "일정"}, {"start": "P3", "title": "예산 (P3)"}]}
-    )
-
-    drafts = await build(model).segment_agendas(ordered(meeting), Tsid(9))
-
-    assert drafts == (AgendaDraftDto(1, "일정"), AgendaDraftDto(3, "예산"))
 
 
 async def test_안건_해석의_번호를_옮기고_문장의_명제_번호를_지웁니다(
@@ -105,10 +93,17 @@ async def test_해석_렌더는_단위_명제와_그_인용_발화만_싣습니�
 
 
 async def test_스키마에_없는_출력은_구조화_출력_거절입니다(meeting: MeetingInputDto) -> None:
-    model = Model({"agendas": [{"start": "P99", "title": "범위 밖"}]})
+    model = Model(
+        {
+            "title": "범위 밖",
+            "description": [sentence("캐시를 도입합니다.", "P99")],
+            "conclusions": [],
+            "open_items": [],
+        }
+    )
 
     with pytest.raises(ValueError):
-        await build(model).segment_agendas(ordered(meeting), Tsid(9))
+        await build(model).read_agenda(reading_input(meeting), Tsid(9))
 
 
 def pieces(meeting: MeetingInputDto) -> ReconciliationInputDto:
@@ -153,12 +148,6 @@ def test_대조_번호는_입력_결론_번호만_고를_수_있습니다() -> N
     assert (change["earlier"]["enum"], change["later"]["enum"]) == (["C1", "C2"], ["C1", "C2"])
 
 
-def test_명제_번호는_입력에_실린_번호만_고를_수_있습니다() -> None:
-    schema = segmentation_output(3).model_json_schema()
-    start = schema["$defs"]["AgendaStartOutput"]["properties"]["start"]
-    assert start["enum"] == ["P1", "P2", "P3"]
-
-
 def test_해석_근거_번호는_입력_번호만_고르고_빈_배열도_받습니다() -> None:
     """근거가 빈 문장은 application 이 그 문장만 버립니다. 스키마가 막으면 해석 전체가 떨어집니다."""
     schema = reading_output(2).model_json_schema()
@@ -183,11 +172,11 @@ def test_결정_목록은_도입_상한까지입니다() -> None:
 async def test_명제_번호만_지우고_다른_글자는_남깁니다(
     meeting: MeetingInputDto, text: str, stripped: str
 ) -> None:
-    model = Model({"agendas": [{"start": "P1", "title": text}]})
+    model = Model({"title": text, "description": [], "conclusions": [], "open_items": []})
 
-    drafts = await build(model).segment_agendas(ordered(meeting), Tsid(9))
+    draft = await build(model).read_agenda(reading_input(meeting), Tsid(9))
 
-    assert drafts[0].title == stripped
+    assert draft.title == stripped
 
 
 class Nested(BaseCallbackHandler):

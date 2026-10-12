@@ -34,20 +34,20 @@ class MeetingRetryPolicy(BaseModel):
 
 
 class AgendaSummaryPolicy(BaseModel):
-    """안건 경계로 명제를 나눠 안건마다 병렬로 해석하는 요약 경로의 값입니다.
+    """확정한 안건마다 병렬로 해석하는 요약 경로의 값입니다.
 
-    경계·병합·분할은 이 값과 입력만으로 정해집니다. 동시 실행 수와 단위 시간은 운영 모델의
+    개수 경계·병합·분할은 이 값과 입력만으로 정해집니다. 동시 실행 수와 단위 시간은 운영 모델의
     Summary 시간을 재며 고르는 값이라 정책에 둡니다.
     """
 
     model_config = ConfigDict(frozen=True)
 
     min_agenda_proposals: int = Field(gt=0)
-    """명제가 이보다 적은 안건은 앞 안건에 붙입니다. 모델 경계의 한두 명제짜리 자투리를 막습니다."""
+    """안건 확정이 없어 개수로 자를 때 명제가 이보다 적은 자투리는 앞 안건에 붙입니다."""
     max_unit_proposals: int = Field(gt=0)
     """해석 호출 하나에 싣는 명제 수 상한입니다. 넘는 안건은 처리 단위로만 고르게 나누고 안건은 그대로입니다."""
     unit_timeout_seconds: float = Field(gt=0)
-    """경계·해석·종합 호출 하나의 시간 상한입니다. 넘으면 그 단위만 대체 결과로 채웁니다."""
+    """해석·종합 호출 하나의 시간 상한입니다. 넘으면 그 단위만 대체 결과로 채웁니다."""
     max_concurrency: int = Field(gt=0)
     """동시에 나가는 해석·종합 호출 수입니다. 큰 회의의 안건 수를 덮어야 나눠 기다리지 않습니다."""
     synthesize_with_reading: bool
@@ -113,7 +113,6 @@ class MeetingAnalysisPolicy(BaseModel):
     이 값과 한 판 기한의 관계는 뜻이 없습니다. 준비 대기는 소유자를 세우기 전이라 들지 않습니다."""
     assignments: MeetingCall
     project_relations: MeetingCall
-    agenda_segmentation: MeetingCall
     agenda_reading: MeetingCall
     decision_synthesis: MeetingCall
     agenda_reconciliation: MeetingCall
@@ -143,7 +142,6 @@ class MeetingAnalysisPolicy(BaseModel):
         """
         regions = (self.assignments, self.project_relations)
         agendas = (
-            self.agenda_segmentation,
             self.agenda_reading,
             self.decision_synthesis,
             self.agenda_reconciliation,

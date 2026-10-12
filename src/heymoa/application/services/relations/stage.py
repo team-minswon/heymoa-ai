@@ -324,11 +324,7 @@ class RelationStage:
         scope = CandidateScope(
             *(
                 [item for item in items if item not in gone]
-                for items in (
-                    arrival.scope.cycle_group,
-                    arrival.scope.agenda_segment,
-                    arrival.scope.retrieved,
-                )
+                for items in (arrival.scope.cycle_group, arrival.scope.retrieved)
             )
         )
         candidates = compose_candidates(

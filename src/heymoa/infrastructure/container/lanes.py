@@ -4,6 +4,7 @@ import httpx
 import redis.asyncio as valkey
 from langgraph.checkpoint.base import BaseCheckpointSaver
 
+from heymoa.application.interfaces.agendas import AgendaReader
 from heymoa.application.interfaces.project_knowledge_index import ProjectKnowledgeRepository
 from heymoa.application.interfaces.proposal_search import ProposalReader
 from heymoa.application.interfaces.transcript_search import TranscriptReader
@@ -64,6 +65,7 @@ def build_chat(
     tracing: observability.Callbacks,
     turn_fence: PgTurnFence,
     web: WebSearch | None = None,
+    agendas: AgendaReader | None = None,
 ) -> ChatMessageService:
     """`searches` 는 채팅 도구가 찾는 세 색인(전사, 명제, 승인 항목)입니다."""
     search, proposals, knowledge_index = searches
@@ -81,6 +83,7 @@ def build_chat(
         tracing=tracing,
         knowledge_index=knowledge_index,
         web=web,
+        agendas=agendas,
     )
     return ChatMessageService(
         runner,

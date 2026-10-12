@@ -1,5 +1,6 @@
 from heymoa.application.policies.chat import RenderingLimits
 from heymoa.infrastructure.tools import (
+    agendas,
     explorers,
     github,
     heymoa,
@@ -26,6 +27,7 @@ def default_catalog(limits: RenderingLimits) -> ToolCatalog:
             *knowledge_graph.tool_specs(limits),
             *transcripts.tool_specs(limits),
             *proposals.tool_specs(limits),
+            *agendas.tool_specs(limits),
             *explorers.tool_specs(limits),
             *plan.tool_specs(limits),
             *linear.tool_specs(limits),

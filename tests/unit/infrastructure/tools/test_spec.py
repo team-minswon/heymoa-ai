@@ -19,6 +19,7 @@ INTERNAL = (
     "project",
     "proposal",
     "proposals",
+    "agendas",
     "plan",
     "workspace",
     "web",

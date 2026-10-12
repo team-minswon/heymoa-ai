@@ -9,7 +9,6 @@ from langchain_core.runnables.config import ensure_config, merge_configs
 from pydantic import BaseModel
 
 from heymoa.application.dto.meeting_analysis.agenda import (
-    AgendaDraftDto,
     AgendaReadingDraftDto,
     AgendaReadingInputDto,
     DecisionSynthesisDraftDto,
@@ -21,7 +20,6 @@ from heymoa.application.dto.meeting_analysis.assignment import (
     AssignmentDraftsDto,
     AssignmentInputDto,
 )
-from heymoa.application.dto.meeting_analysis.input import MeetingProposalDto
 from heymoa.application.dto.meeting_analysis.project_relation import (
     ProjectRelationDraftsDto,
     ProjectRelationInputDto,
@@ -39,9 +37,7 @@ from heymoa.infrastructure.agent.analysis.agenda import (
     reconciliation_output,
     render_reading,
     render_reconciliation,
-    render_segmentation,
     render_synthesis,
-    segmentation_output,
     synthesis_output,
 )
 from heymoa.infrastructure.agent.analysis.outputs.assignment import AssignmentOutput
@@ -112,19 +108,6 @@ class LangChainMeetingGenerator:
             "project_relations",
         )
         return relations.to_drafts()
-
-    async def segment_agendas(
-        self, proposals: tuple[MeetingProposalDto, ...], run_id: Tsid
-    ) -> tuple[AgendaDraftDto, ...]:
-        segments = await self._generate(
-            render_segmentation(proposals),
-            self._policy.agenda_segmentation,
-            segmentation_output(len(proposals)),
-            AnalysisRegion.SUMMARY,
-            run_id,
-            "agenda_segmentation",
-        )
-        return segments.to_drafts()
 
     async def read_agenda(
         self, inputs: AgendaReadingInputDto, run_id: Tsid

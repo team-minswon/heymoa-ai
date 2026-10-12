@@ -76,9 +76,6 @@ async def _arrivals(
         return ()
     open_proposals = [item for item in snapshot.proposals if not item.closed]
     arrived_ids = {item.id for item in arrived}
-    agendas = tuple(
-        item.id.to_string() for item in open_proposals if item.kind is ProposalKind.AGENDA
-    )
     pool = [
         item
         for item in open_proposals
@@ -102,7 +99,7 @@ async def _arrivals(
         _arrival(
             item,
             utterance,
-            CandidateScope(group, agendas, tuple(p.id.to_string() for p in related[:limit])),
+            CandidateScope(group, tuple(p.id.to_string() for p in related[:limit])),
         )
         for item, utterance, related in zip(arrived, utterances, ranked, strict=True)
     )

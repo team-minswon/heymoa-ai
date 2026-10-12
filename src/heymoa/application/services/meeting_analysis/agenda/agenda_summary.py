@@ -44,7 +44,11 @@ def build_summary(
         synthesis: 결정 종합입니다. 실패했거나 부르지 않았으면 None 입니다.
     """
     if not agendas.segments:
-        return SummaryResultDto(None, (), ())
+        if synthesis is None:
+            return SummaryResultDto(None, (), ())
+        return SummaryResultDto(
+            synthesis.headline or None, synthesis.decisions[: policy.max_lead_decisions], ()
+        )
     pieces = _by_agenda(agendas, _drop_answered_open(inputs, readings))
     decisions = _decisions(agendas.timeline, pieces, synthesis, policy)
     sections = tuple(
@@ -121,8 +125,10 @@ def _section(
         conclusions = fresh
     return AgendaSectionDto(
         ordinal,
-        _title(agendas, ordinal, pieces[0]),
-        segment.agenda,
+        segment.agenda_id,
+        segment.ref,
+        _title(agendas, ordinal, pieces),
+        segment.completed,
         segment.proposals,
         description,
         conclusions,
@@ -130,10 +136,13 @@ def _section(
     )
 
 
-def _title(agendas: Agendas, ordinal: int, first: AgendaReading) -> str:
-    """안건 제목 → 첫 처리 단위의 해석 제목 → 안건 첫 명제 본문 앞부분 순으로 씁니다."""
+def _title(agendas: Agendas, ordinal: int, pieces: tuple[AgendaReading, ...]) -> str:
+    """확정한 제목 → 첫 처리 단위의 해석 제목 → 안건 첫 명제 본문 앞부분 순으로 씁니다.
+
+    확정이 제목을 정하면 요약은 제목을 바꾸지 않습니다. 해석 제목은 확정 대신 개수로 잘랐을 때만 씁니다.
+    """
     segment = agendas.segments[ordinal - 1]
-    for title in (segment.title, first.title):
+    for title in (segment.title, pieces[0].title if pieces else None):
         if title is not None and (shown := display_text(title)):
             return shown
     content = agendas.proposals[segment.proposals[0]].content

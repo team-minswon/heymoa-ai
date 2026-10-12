@@ -1,4 +1,4 @@
-"""heymoa 쓰기 도구 20개입니다. 이름은 server `AgentWriteOperation.toolName` 그대로입니다.
+"""heymoa 쓰기 도구 17개입니다. 이름은 server `AgentWriteOperation.toolName` 그대로입니다.
 
 승인 행의 `tool` 이 그 이름과 같아야 server 쓰기 가드를 지나므로 계약 이름에 점을 쓰지 않습니다. 도구는 표 한 줄
 (`WriteOp`)에서 만듭니다. 경로·방법·본문만 다르고 승인 id·요청자·결과 읽기는 같습니다.
@@ -359,36 +359,6 @@ WRITES: tuple[WriteOp, ...] = (
         "회의록 제목을 바꿨습니다.",
     ),
     _op(
-        "heymoa_create_agenda",
-        NOTES,
-        "POST",
-        _NOTE + "/agendas",
-        a.AgendaCreateArgs,
-        lambda x, _: {"content": x.content},
-        "회의록에 안건을 더합니다. 실행 전에 사용자 승인을 받습니다.",
-        "안건을 더했습니다.",
-    ),
-    _op(
-        "heymoa_update_agenda",
-        NOTES,
-        "PUT",
-        _NOTE + "/agendas/{agenda_id}",
-        a.AgendaArgs,
-        lambda x, b: {"content": {"before": _one_before(b, "content"), "value": x.content}},
-        "안건 내용을 바꿉니다. 실행 전에 사용자 승인을 받습니다.",
-        "안건을 바꿨습니다.",
-    ),
-    _op(
-        "heymoa_delete_agenda",
-        NOTES,
-        "DELETE",
-        _NOTE + "/agendas/{agenda_id}",
-        a.AgendaDeleteArgs,
-        _no_body,
-        "안건을 지웁니다. 실행 전에 사용자 승인을 받습니다.",
-        "안건을 지웠습니다.",
-    ),
-    _op(
         "heymoa_replace_note_participants",
         PARTICIPANTS,
         "PUT",
@@ -548,4 +518,4 @@ WRITES: tuple[WriteOp, ...] = (
         "회의 결과 메일을 접수했습니다.",
     ),
 )
-"""server `AgentWriteOperation` 과 같은 20개입니다. 시험이 이름 목록을 대조합니다."""
+"""server `AgentWriteOperation` 에서 안건 쓰기 셋(APP-1054 에서 정본이 안건 행으로 옮김)을 뺀 17개입니다. 시험이 이름 목록을 대조합니다."""

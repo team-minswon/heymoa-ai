@@ -12,6 +12,8 @@ from heymoa.application.identifiers.tsid import new_tsid
 from heymoa.application.interfaces.meeting_analysis import ProjectRelationTargets
 from heymoa.application.interfaces.transcript_search import TranscriptIndexWriter
 from heymoa.application.policies.callback import CallbackTarget
+from heymoa.application.services.agendas.meeting_index import AgendaIndexingNotifier
+from heymoa.application.services.agendas.meeting_settlement import MeetingAgendaSettlement
 from heymoa.application.services.chat.search.graph_retriever import GraphRetriever
 from heymoa.application.services.meeting_analysis.meeting_analysis_queue_service import (
     MeetingAnalysisQueueService,
@@ -43,7 +45,10 @@ from heymoa.application.services.project_analysis.project_index_sync_service imp
 )
 from heymoa.application.services.transcript_indexing_service import TranscriptIndexingService
 from heymoa.infrastructure import observability
-from heymoa.infrastructure.agent.analysis.agenda_graph import LangGraphAgendaSummarizer
+from heymoa.infrastructure.agent.agendas.settler import LangChainAgendaSettler
+from heymoa.infrastructure.agent.analysis.agenda_graph import (
+    LangGraphAgendaSummarizer,
+)
 from heymoa.infrastructure.agent.analysis.meeting import LangChainMeetingGenerator
 from heymoa.infrastructure.agent.analysis.meeting_graph import LangGraphMeetingGeneration
 from heymoa.infrastructure.agent.analysis.project import LangChainProjectGenerator
@@ -73,6 +78,7 @@ from heymoa.infrastructure.observability.project_knowledge_index import (
     MeasuredProjectKnowledgeIndex,
 )
 from heymoa.infrastructure.observability.queue_consumer import QueueConsumerObserver
+from heymoa.infrastructure.persistence.agendas.agenda_index_dao import AgendaIndexDao
 from heymoa.infrastructure.persistence.live.meeting_progress_dao import MeetingProgressDao
 from heymoa.infrastructure.persistence.runs.meeting_analysis_run_dao import MeetingAnalysisRunDao
 from heymoa.infrastructure.persistence.runs.meeting_archive import input_version
@@ -84,6 +90,7 @@ from heymoa.infrastructure.persistence.search import (
     ProjectKnowledgeDao,
 )
 from heymoa.infrastructure.policies.loading import Policies
+from heymoa.infrastructure.server.agendas import HttpNoteAgendas
 from heymoa.infrastructure.server.knowledge_graph import HttpKnowledgeGraph
 from heymoa.infrastructure.server.meeting_notifier import HttpMeetingResultNotifier
 from heymoa.infrastructure.server.meeting_requests import HttpMeetingAnalysisRequests
@@ -170,7 +177,16 @@ def build_meeting_analysis(
         observer=observer,
     )
     agendas = AgendaRoute(
-        LangGraphAgendaSummarizer(generator, policies.meeting_analysis.agenda_summary),
+        LangGraphAgendaSummarizer(
+            generator,
+            policies.meeting_analysis.agenda_summary,
+            MeetingAgendaSettlement(
+                HttpNoteAgendas(server),
+                LangChainAgendaSettler(policies.agendas.live, policies.agendas, models, prompts),
+                policies.agendas,
+            ),
+            policies.agendas.final_budget_seconds,
+        ),
         observer.report_agenda_summary,
     )
     return MeetingExecutionService(
@@ -190,7 +206,11 @@ def build_meeting_analysis(
             tracing,
             observer,
         ),
-        HttpMeetingResultNotifier(server, report_conflict=observer.report_callback_conflict),
+        AgendaIndexingNotifier(
+            HttpMeetingResultNotifier(server, report_conflict=observer.report_callback_conflict),
+            HttpNoteAgendas(server),
+            registry.get(AgendaIndexDao),
+        ),
         identifier_factory=new_tsid,
         input_version_factory=input_version,
         indexing=TranscriptIndexingService(

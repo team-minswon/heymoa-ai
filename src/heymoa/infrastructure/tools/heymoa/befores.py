@@ -61,14 +61,6 @@ async def _note(args: Mapping[str, Any], api: AgentApi, context: AgentContext) -
     return {"title": data.get("title")} if isinstance(data, Mapping) else None
 
 
-async def _agenda(args: Mapping[str, Any], api: AgentApi, context: AgentContext) -> Any:
-    data = await api.read("/internal/v1/notes/{note_id}/agendas", context.turn, args)
-    row = _find(
-        data.get("agendas") if isinstance(data, Mapping) else None, "agendaId", args["agenda_id"]
-    )
-    return {"content": row.get("content")} if row is not None else None
-
-
 async def _review_rows(note_id: Any, api: AgentApi, context: AgentContext) -> Any:
     path = "/internal/v1/notes/{note_id}/meeting-review"
     data = await api.read(path, context.turn, {"note_id": note_id})
@@ -166,8 +158,6 @@ def _guarded(read: Prepare) -> Prepare:
 
 PREPARES: Mapping[str, Prepare] = {
     "heymoa_update_note": _guarded(_note),
-    "heymoa_update_agenda": _guarded(_agenda),
-    "heymoa_delete_agenda": _guarded(_agenda),
     "heymoa_update_review_item": _guarded(_review),
     "heymoa_batch_update_review_items": _guarded(_reviews),
     "heymoa_update_task": _guarded(_one_task),
