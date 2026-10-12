@@ -4,7 +4,7 @@ import logging
 from dataclasses import dataclass
 
 from heymoa.application.dto.agendas import DueNoteDto
-from heymoa.application.identifiers.tsid import new_tsid
+from heymoa.application.identifiers.tsid import Tsid, new_tsid
 from heymoa.application.interfaces.agendas import (
     AgendaSettleFlow,
     AgendaSettleQueue,
@@ -66,5 +66,15 @@ class LiveAgendaSettleService:
             logger.exception("회의 중 안건 확정 실패: note_id=%s", note.note_id)
             return False
         finally:
+            await self._release(note, owner)
+
+    async def _release(self, note: DueNoteDto, owner: Tsid) -> None:
+        """묶음 수를 남기고 담당을 놓습니다. 저장 실패는 남기기만 하고 다른 회의로 넘어갑니다.
+
+        담당은 만료되면 다른 태스크가 넘겨받으므로, 놓지 못해도 회의가 영영 묶이지 않습니다.
+        """
+        try:
             await self._queue.mark_settled_batches(note.note_id, note.processed_batches)
             await self._queue.unclaim(note.note_id, owner)
+        except Exception:  # noqa: BLE001 — 회의 하나의 저장 실패가 tick 을 멈추지 않습니다
+            logger.exception("회의 중 안건 확정 마무리 실패: note_id=%s", note.note_id)

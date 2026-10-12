@@ -86,3 +86,12 @@ async def test_unexpected_failure_does_not_stop_other_notes() -> None:
     queue = TwoNotes()
     report = await _service(Flow(RuntimeError("snapshot")), queue).tick()
     assert (report.failed, queue.marked) == (2, [16, 8])
+
+
+async def test_release_failure_does_not_stop_the_tick() -> None:
+    class Broken(Queue):
+        async def mark_settled_batches(self, note_id: Tsid, batches: int) -> None:
+            raise RuntimeError("db down")
+
+    report = await _service(Flow(), Broken()).tick()
+    assert report.settled == 1
