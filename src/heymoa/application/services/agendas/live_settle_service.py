@@ -74,7 +74,12 @@ class LiveAgendaSettleService:
         실패는 다시 해도 같으므로 묶음 수를 남기고 다음 확정은 묶음이 더 쌓인 뒤입니다.
         """
         owner = new_tsid()
-        if not await self._queue.claim(note.note_id, owner, self._policy.lease_seconds):
+        try:
+            taken = await self._queue.claim(note.note_id, owner, self._policy.lease_seconds)
+        except Exception as error:  # noqa: BLE001 — 회의 하나의 담당 실패가 같은 tick 의 다른 회의를 막지 않습니다
+            logger.warning("회의 중 안건 담당 잡기 실패: note_id=%s error=%s", note.note_id, error)
+            return _Outcome(error_type=type(error).__name__)
+        if not taken:
             return _TAKEN
         try:
             await self._settlement.settle_note(note)
@@ -93,7 +98,8 @@ class LiveAgendaSettleService:
             logger.exception("회의 중 안건 확정 실패: note_id=%s", note.note_id)
             await self._release(note, owner)
             return _Outcome(error_type=type(error).__name__)
-        await self._release(note, owner)
+        # 쓴 뒤 취소돼도 묶음 수는 남겨야 같은 묶음을 다시 확정하지 않습니다
+        await asyncio.shield(self._release(note, owner))
         return _Outcome(settled=True)
 
     async def _release(self, note: DueNoteDto, owner: Tsid) -> None:

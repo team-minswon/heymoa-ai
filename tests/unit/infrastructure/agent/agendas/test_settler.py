@@ -78,6 +78,19 @@ async def test_title_whitespace_is_collapsed() -> None:
     assert answer is not None and answer.agendas[0].title == "예산 조정"
 
 
+async def test_repeated_agenda_number_keeps_first_title() -> None:
+    """같은 번호를 두 번 내면 마지막 제목이 조용히 덮지 않습니다."""
+    twice = {
+        "agendas": [
+            {"id": 1, "title": "예산", "status": "OPEN"},
+            {"id": 1, "title": "일정", "status": "OPEN"},
+        ],
+        "members": [{"p": "P1", "agenda": 1}],
+    }
+    answer = await _settler(Model(twice)).settle_agendas(REQUEST, "run")
+    assert answer is not None and [a.title for a in answer.agendas] == ["예산"]
+
+
 def test_render_has_no_count_header() -> None:
     assert render_settle_request(REQUEST, 100).startswith("요약:\nP1 (DECISION) 예산을 줄인다")
 

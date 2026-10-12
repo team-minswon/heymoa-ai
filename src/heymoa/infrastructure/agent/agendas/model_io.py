@@ -32,14 +32,18 @@ class SettleOutput(BaseModel):
     members: list[MemberOutput]
 
     def to_answer(self, request: SettleRequestDto) -> SettleAnswerDto:
-        """번호를 명제 id 로 되돌립니다. 없는 안건 번호를 가리킨 소속은 소속 없음으로 둡니다."""
+        """번호를 명제 id 로 되돌립니다. 없는 안건 번호를 가리킨 소속은 소속 없음으로 둡니다.
+
+        같은 번호를 두 번 내면 처음 것만 씁니다. 다시 부르지 않고 그 안건만 깎입니다.
+        """
+        first = {a.id: a for a in reversed(self.agendas) if a.title.strip()}
         numbers = {a.id for a in self.agendas}
         by_label = {f"P{n}": p.id for n, p in enumerate(request.proposals, start=1)}
         return SettleAnswerDto(
             agendas=tuple(
                 SettledAgendaDto(a.id, " ".join(a.title.split()), a.status == "DONE")
                 for a in self.agendas
-                if a.title.strip()
+                if first.get(a.id) is a
             ),
             members=tuple(
                 (by_label[m.p], m.agenda if m.agenda in numbers else None)

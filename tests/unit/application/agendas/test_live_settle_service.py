@@ -147,3 +147,20 @@ def test_lease_not_beyond_worst_settle_is_rejected() -> None:
     worst = policy.live.timeout_seconds * policy.empty_attempts
     with pytest.raises(ValidationError):
         AgendaSettlePolicy.model_validate({**policy.model_dump(), "lease_seconds": worst})
+
+
+async def test_claim_failure_stays_with_its_note() -> None:
+    """한 회의의 담당 잡기가 실패해도 같은 tick 의 다른 회의는 확정하고 결과에 남습니다."""
+    other = DueNoteDto(new_tsid(), 8, 60)
+
+    class OneBroken(Queue):
+        async def find_due_notes(self, every_batches: int, limit: int) -> tuple[DueNoteDto, ...]:
+            return (NOTE, other)
+
+        async def claim(self, note_id: Tsid, owner: Tsid, seconds: float) -> bool:
+            if note_id == NOTE.note_id:
+                raise ConnectionError("db")
+            return True
+
+    report = await _service(Flow(), OneBroken()).tick()
+    assert (report.settled, report.failures) == (1, ("ConnectionError",))

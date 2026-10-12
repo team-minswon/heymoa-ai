@@ -52,7 +52,9 @@ def _select_lead_candidates(
     last_action = {
         agenda_of[p.reference]: order[p.reference]
         for p in items
-        if p.kind is ProposalKind.ACTION_ITEM and p.reference in replied
+        if p.kind is ProposalKind.ACTION_ITEM
+        and p.reference in replied
+        and p.reference in agenda_of
     }
     return tuple(
         p
@@ -85,7 +87,8 @@ def _is_followed(
     last_action: Mapping[int, int],
 ) -> bool:
     """같은 안건에서 신호가 있는 할 일이 이 결정보다 뒤에 있습니다."""
-    last = last_action.get(agenda_of[proposal.reference])
+    agenda = agenda_of.get(proposal.reference)
+    last = None if agenda is None else last_action.get(agenda)
     return (
         proposal.kind is ProposalKind.DECISION
         and last is not None
