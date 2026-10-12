@@ -85,6 +85,7 @@ from heymoa.infrastructure.llm.web_search import GatewayWebSearch
 from heymoa.infrastructure.observability.database import OtelTransactionMetrics
 from heymoa.infrastructure.observability.loop_lag import LoopLagObserver
 from heymoa.infrastructure.observability.tasks import report_task_exit
+from heymoa.infrastructure.persistence.agendas.agenda_index_dao import AgendaIndexDao
 from heymoa.infrastructure.persistence.checkpoints.checkpoint_saver import PgCheckpointSaver
 from heymoa.infrastructure.persistence.checkpoints.turn_fence import PgTurnFence
 from heymoa.infrastructure.persistence.database.engine import create_engine
@@ -469,6 +470,7 @@ def assemble(
             tracing,
             registry.get(PgTurnFence),
             web,
+            agendas=registry.get(AgendaIndexDao),
         ),
         context_classifier=build_live_context_classifier(
             models,

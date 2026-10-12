@@ -12,6 +12,7 @@ from typing import Any
 from langchain_core.tools import BaseTool
 
 from heymoa.application.dto.turn_events import ToolTarget
+from heymoa.application.interfaces.agendas import AgendaReader
 from heymoa.application.interfaces.knowledge_graph import GraphTraverser
 from heymoa.application.interfaces.project_knowledge import ProjectKnowledge
 from heymoa.application.interfaces.project_knowledge_index import ProjectKnowledgeRepository
@@ -53,6 +54,9 @@ class ToolDeps:
 
     proposals: ProposalReader | None
     """회의 중에 정리된 명제를 뜻으로 찾습니다. 비어 있으면 `proposals_search` 가 쓸 수 없다고 답합니다."""
+
+    agendas: AgendaReader | None = None
+    """회의 안건 제목 색인입니다. 비어 있으면 `agendas_search` 가 쓸 수 없다고 답합니다."""
 
     knowledge_index: ProjectKnowledgeRepository | None = None
     """승인 항목 색인입니다. 한 걸음 도구가 이웃을 찾는 것과 가까운 순서로 세울 때 씁니다.

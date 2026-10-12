@@ -1,4 +1,5 @@
 from abc import ABC, abstractmethod
+from dataclasses import dataclass
 from typing import Protocol
 
 from heymoa.application.dto.agendas import (
@@ -8,12 +9,15 @@ from heymoa.application.dto.agendas import (
     SettleRequestDto,
 )
 from heymoa.application.identifiers.tsid import Tsid
+from heymoa.domain.value_objects.search import NoteScopeVo
 
 __all__ = [
     "AgendaIndex",
+    "AgendaReader",
     "AgendaSettleFlow",
     "AgendaSettleQueue",
     "AgendaSettler",
+    "FoundAgendaDto",
     "NoteAgendas",
     "NoteAgendasError",
     "NoteAgendasRejectedError",
@@ -58,6 +62,23 @@ class AgendaIndex(ABC):
 
         임베딩이 실패하면 벡터 없이 제목만 남기고, 다음 쓰기가 벡터 없는 행을 다시 임베딩합니다.
         """
+
+
+@dataclass(frozen=True, slots=True)
+class FoundAgendaDto:
+    note_id: str
+    agenda_id: str
+    title: str
+
+
+class AgendaReader(ABC):
+    """회의의 안건을 제목의 뜻으로 찾는 능력입니다."""
+
+    @abstractmethod
+    async def find_similar(
+        self, scope: NoteScopeVo, query: str, limit: int
+    ) -> list[FoundAgendaDto]:
+        """범위 안의 안건을 가까운 순으로 돌려줍니다. 못 찾으면 `SearchUnavailableError` 입니다."""
 
 
 class AgendaSettleFlow(ABC):

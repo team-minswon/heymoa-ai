@@ -8,7 +8,9 @@ from sqlalchemy.dialects.postgresql import insert
 
 from heymoa.application.dto.agendas import NoteAgendasDto
 from heymoa.application.identifiers.tsid import Tsid
-from heymoa.application.interfaces.agendas import AgendaIndex
+from heymoa.application.interfaces.agendas import AgendaIndex, AgendaReader, FoundAgendaDto
+from heymoa.domain.exceptions import SearchUnavailableError
+from heymoa.domain.value_objects.search import NoteScopeVo
 from heymoa.infrastructure.injection import Inject, component
 from heymoa.infrastructure.persistence.agendas.records import AgendaIndexRecord
 from heymoa.infrastructure.persistence.database.base_dao import BaseDao, transactional
@@ -24,7 +26,7 @@ _INDEX = AgendaIndexRecord
 
 
 @component
-class AgendaIndexDao(BaseDao, AgendaIndex):
+class AgendaIndexDao(BaseDao, AgendaIndex, AgendaReader):
     def __init__(
         self,
         database: Annotated[TransactionRunner, Inject],
@@ -58,6 +60,32 @@ class AgendaIndexDao(BaseDao, AgendaIndex):
             for k in stale
         ]
         await self._replace(note_id, frozenset(titles), rows)
+
+    async def find_similar(
+        self, scope: NoteScopeVo, query: str, limit: int
+    ) -> list[FoundAgendaDto]:
+        if not scope.note_ids:
+            return []
+        try:
+            vector = await self._embeddings.aembed_query(query)
+        except Exception as error:
+            raise SearchUnavailableError("안건 검색어를 임베딩하지 못했습니다") from error
+        return await self._nearest(scope.note_ids, vector, limit)
+
+    @transactional(READ_ONLY)
+    def _nearest(
+        self, note_ids: tuple[str, ...], vector: list[float], limit: int
+    ) -> list[FoundAgendaDto]:
+        statement = (
+            select(_INDEX.note_id, _INDEX.agenda_id, _INDEX.title)
+            .where(_INDEX.note_id.in_(note_ids), _INDEX.embedding.is_not(None))
+            .order_by(_INDEX.embedding.cosine_distance(vector), _INDEX.agenda_id)
+            .limit(limit)
+        )
+        return [
+            FoundAgendaDto(str(note_id), str(agenda_id), title)
+            for note_id, agenda_id, title in current_session().execute(statement)
+        ]
 
     @transactional(READ_ONLY)
     def _load_indexed(self, note_id: Tsid) -> dict[Tsid, tuple[str, bool]]:
