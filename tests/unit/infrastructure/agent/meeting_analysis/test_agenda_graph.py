@@ -54,6 +54,7 @@ from heymoa.domain.value_objects.proposal import ProposalKind, ProposalStatus
 from heymoa.infrastructure.agent.analysis.agenda_graph import (
     LangGraphAgendaSummarizer,
 )
+from heymoa.infrastructure.policies.loading import load_policies
 
 POLICY = AgendaSummaryPolicy(
     min_agenda_proposals=3,
@@ -281,7 +282,9 @@ def summarizer(
     settle_seconds: float = 1,
     callbacks: Callable[[], list[BaseCallbackHandler]] = list,
 ) -> LangGraphAgendaSummarizer:
-    settlement = MeetingAgendaSettlement(prior or Prior(), settler or Settler())
+    settlement = MeetingAgendaSettlement(
+        prior or Prior(), settler or Settler(), load_policies().agendas
+    )
     return LangGraphAgendaSummarizer(generator, policy, settlement, settle_seconds, callbacks)
 
 
@@ -1240,10 +1243,13 @@ async def test_회의_중_확정으로_물러서면_그_확정의_sequence_를_�
     assert summary.result.as_of_sequence == 20
 
 
-async def test_회의_뒤_확정은_전사_전체를_싣습니다() -> None:
+async def test_회의_중_확정이_회의_끝까지_반영했으면_다시_부르지_않는다() -> None:
+    """회의 뒤에는 남은 명제만 붙이므로, 남은 것이 없으면 호출이 없습니다."""
     settler = Settler()
+    done = Prior(
+        NoteAgendasDto(40, (kept(1, "회의 중 일정", 1, 2, 3), kept(2, "회의 중 예산", 4, 5, 6)))
+    )
 
-    await summarize(decisions(3), Agendas(), settler=settler)
+    await summarize(decisions(6), Agendas(), settler=settler, prior=done)
 
-    (request,) = settler.requests
-    assert [line[0] for line in request.transcript or ()] == list(range(1, 41))
+    assert settler.requests == []

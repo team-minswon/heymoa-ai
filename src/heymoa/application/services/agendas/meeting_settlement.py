@@ -1,13 +1,15 @@
-"""회의 뒤 확정 한 번입니다. 회의 분석 입력의 명제 전부와 전사 전체로 새로 확정하고, 이어지는 안건은 직전 id 를 잇습니다.
+"""회의 뒤 마지막 확정입니다. 회의 중 확정과 같은 규칙으로, 회의 끝까지 남은 명제를 직전 안건 행에 붙입니다.
 
-server 안건 행은 쓰지 않습니다. 회의 뒤 요약 callback 이 확정 결과로 행을 교체합니다.
+회의 뒤 분석은 실시간 lane 이 final 뒤 남은 전사까지 명제로 처리한 뒤 시작하므로, 여기서 한 번이면 회의
+끝부분까지 안건이 정해집니다. server 안건 행은 쓰지 않고 SUMMARY callback 이 이 결과로 행을 교체합니다.
 """
 
 from heymoa.application.dto.agendas import NoteAgendasDto, SettleProposalDto
 from heymoa.application.dto.meeting_analysis.input import MeetingInputDto
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.agendas import AgendaSettler, NoteAgendas
-from heymoa.application.services.agendas.inputs import build_transcript_request
+from heymoa.application.policies.agendas import AgendaSettlePolicy
+from heymoa.application.services.agendas.inputs import build_settle_request
 from heymoa.application.services.agendas.resolve import to_note_agendas
 from heymoa.domain.value_objects.proposal import ProposalKind
 
@@ -15,39 +17,36 @@ __all__ = ["MeetingAgendaSettlement"]
 
 
 class MeetingAgendaSettlement:
-    def __init__(self, agendas: NoteAgendas, settler: AgendaSettler) -> None:
+    def __init__(
+        self, agendas: NoteAgendas, settler: AgendaSettler, policy: AgendaSettlePolicy
+    ) -> None:
         self._agendas = agendas
         self._settler = settler
+        self._policy = policy
 
     async def load_prior(self, note_id: Tsid) -> NoteAgendasDto:
-        """회의 중 마지막 확정입니다. 회의 뒤 확정이 id 를 잇는 출발점이자 실패했을 때 물러설 자리입니다."""
+        """회의 중 마지막 확정입니다. 회의 뒤 확정의 출발점이자 실패했을 때 물러설 자리입니다."""
         return await self._agendas.load_agendas(note_id)
 
     async def settle_agendas(
         self, prior: NoteAgendasDto, inputs: MeetingInputDto, as_of_sequence: int, run_key: str
     ) -> NoteAgendasDto | None:
-        """회의 뒤 확정입니다.
+        """회의 끝까지 남은 명제를 붙입니다. 직전 행이 이미 회의 끝까지 반영했으면 부르지 않고 그 행입니다.
 
         Returns:
             확정한 안건 묶음. 명제가 없거나 빈 답으로 끝나면 None 입니다.
         """
+        if prior.agendas and (prior.as_of_sequence or 0) >= as_of_sequence:
+            return prior
         proposals = _proposals(inputs)
         if not proposals:
             return None
-        request, numbering = build_transcript_request(proposals, _transcript(inputs))
+        request, numbering = build_settle_request(prior, proposals, self._policy)
         answer = await self._settler.settle_agendas(request, run_key)
         if answer is None:
             return None
         ids = [p.id for p in proposals]
         return to_note_agendas(prior, numbering, request, answer, ids, as_of_sequence)
-
-
-def _transcript(inputs: MeetingInputDto) -> tuple[tuple[int, str, str], ...]:
-    names = _speaker_names(inputs)
-    return tuple(
-        (u.sequence, names.get(u.speaker_id or "", ""), u.text)
-        for u in sorted(inputs.utterances, key=lambda u: u.sequence)
-    )
 
 
 def _proposals(inputs: MeetingInputDto) -> tuple[SettleProposalDto, ...]:

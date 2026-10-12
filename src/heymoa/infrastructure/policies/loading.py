@@ -97,14 +97,12 @@ class Policies:
     prompt_fallbacks: Mapping[str, str]
 
     def __post_init__(self) -> None:
-        """회의 뒤 확정과 그 뒤 해석이 회의 분석 실행 기한 안에 들어가야 요약 전체가 취소되지 않습니다."""
+        """회의 뒤 확정 · 해석 · 결론 대조가 차례로 실행 기한 안에 들어가야 요약 전체가 취소되지 않습니다."""
         meeting = self.meeting_analysis
-        if (
-            self.agendas.final_budget_seconds + meeting.agenda_summary.unit_timeout_seconds
-            >= meeting.run_timeout_seconds
-        ):
+        stages = self.agendas.final_budget_seconds + 2 * meeting.agenda_summary.unit_timeout_seconds
+        if stages >= meeting.run_timeout_seconds:
             raise ValueError(
-                "회의 뒤 안건 확정 예산과 해석 단위 시간의 합이 실행 기한보다 짧아야 합니다"
+                "회의 뒤 안건 확정 예산과 해석·대조 단위 시간의 합이 실행 기한보다 짧아야 합니다"
             )
 
     def call_sites(self) -> tuple[ModelSpec, ...]:
@@ -120,7 +118,6 @@ class Policies:
             self.meeting_analysis.assignments,
             self.meeting_analysis.project_relations,
             self.agendas.live,
-            self.agendas.final,
             self.meeting_analysis.agenda_reading,
             self.meeting_analysis.decision_synthesis,
             self.meeting_analysis.agenda_reconciliation,

@@ -96,7 +96,8 @@ async def analyze_meeting(
             policy.agenda_summary,
             MeetingAgendaSettlement(
                 _NoPriorAgendas(),
-                LangChainAgendaSettler(policies.agendas.final, policies.agendas, models, prompts),
+                LangChainAgendaSettler(policies.agendas.live, policies.agendas, models, prompts),
+                policies.agendas,
             ),
             policies.agendas.final_budget_seconds,
         ),

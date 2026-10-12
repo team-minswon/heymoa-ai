@@ -97,10 +97,16 @@ callback 이 server 의 안건 행을 덮어 id 를 잃는다.
 
 호출이 하나이고 분기·병렬이 없어서 그래프로 만들지 않고 application 유스케이스(`LiveAgendaSettlement`)로 둔다.
 `live-agendas` 일꾼이 처리한 묶음이 `agendas.every_batches` 만큼 쌓인 회의를 폴링으로 집어(`agenda_settle_progress` 담당
-잡기, 한 tick 의 회의는 함께 돈다) 읽기(server 안건 행·열린 명제·근거 발화) → 확정(명제가 적으면 새로, 많으면 직전 안건과
-대표 명제로 증분) → 쓰기(`PUT /internal/v1/notes/{noteId}/agendas`, 안건 제목 색인) 순으로 돈다. 회의 뒤 확정
-(`MeetingAgendaSettlement`)과는 입력 조립·답 풀기 함수와 지시문 `agenda/settle` 만 같이 쓴다. 빈 답이 이어지면 직전 행을
-그대로 두고, 회의가 끝난 노트의 쓰기(409)는 회의 뒤 확정에 맡긴다.
+잡기, 한 tick 의 회의는 함께 돈다) 읽기(server 안건 행·열린 명제·근거 발화) → 확정 → 쓰기(`PUT /internal/v1/notes/{noteId}/agendas`,
+안건 제목 색인) 순으로 돈다. 확정 입력은 `build_settle_request` 하나가 고른다 — 명제가 `fresh_until_proposals` 보다 적으면
+새로, 많으면 직전 안건과 대표 명제로 증분. 빈 답이 이어지면 직전 행을 그대로 두고, 회의가 끝난 노트의 쓰기(409)는 회의 뒤
+확정에 맡긴다.
+
+회의 뒤 요약의 `agendas` 노드(`MeetingAgendaSettlement`)는 같은 규칙·같은 호출(`agendas.live`)로 마지막 한 번만 한다. 회의
+뒤 분석은 실시간 lane 이 final 뒤 남은 전사까지 명제로 처리한 뒤 시작하므로, 직전 안건 행에 회의 끝까지 남은 명제를 붙이면
+된다. 직전 행이 이미 회의 끝까지 반영했으면 부르지 않는다. 결과는 server 행을 쓰지 않고 SUMMARY callback 이 교체한다.
+시간 상한은 `agendas.final_budget_seconds`(110초)이고, 이 예산과 해석·대조 단위 시간의 합이 회의 분석 실행 기한보다
+짧아야 한다(정책 묶음이 만들 때 검사).
 
 ### 실패 처리 표
 

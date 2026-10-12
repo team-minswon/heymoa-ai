@@ -61,21 +61,15 @@ def settle_output(count: int) -> type[SettleOutput]:
 
 
 def render_settle_request(request: SettleRequestDto, evidence_chars: int) -> str:
-    """전사(회의 뒤만) · 요약 목록 · 앞서 정한 안건과 소속 순으로 씁니다.
+    """요약 목록 · 앞서 정한 안건과 소속 순으로 씁니다.
 
     개수를 머리에 두지 않습니다 — 명제가 늘 때마다 앞부분이 바뀌어 캐시가 깨집니다.
     """
     parts = [
-        _transcript(request) if request.transcript is not None else "",
         _proposals(request, evidence_chars),
         _prior(request) if request.prior_titles else "",
     ]
     return "\n\n".join(part for part in parts if part)
-
-
-def _transcript(request: SettleRequestDto) -> str:
-    lines = request.transcript or ()
-    return "전사:\n" + "\n".join(f"{s} [{who}] {text}" for s, who, text in lines)
 
 
 def _proposals(request: SettleRequestDto, evidence_chars: int) -> str:

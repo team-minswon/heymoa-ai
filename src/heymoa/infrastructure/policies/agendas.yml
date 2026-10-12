@@ -1,4 +1,4 @@
-# 안건 확정(APP-1054). 회의 중 일꾼과 회의 뒤 요약이 같은 지시문 `agenda/settle` 을 씁니다.
+# 안건 확정(APP-1054). 회의 중 일꾼과 회의 뒤 요약이 같은 호출 `live` 와 지시문 `agenda/settle` 을 씁니다.
 # 값은 실시간 안건 실험(exp/live-agenda 13fc9bcb)의 채택값입니다.
 every_batches: 8
 fresh_until_proposals: 60
@@ -12,9 +12,4 @@ live:
   effort: medium
   prompt: agenda/settle
   timeout_seconds: 60
-final:
-  model: openai/gpt-6-luna
-  effort: medium
-  prompt: agenda/settle
-  timeout_seconds: 120
-final_budget_seconds: 180
+final_budget_seconds: 110

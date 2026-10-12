@@ -23,7 +23,6 @@ REQUEST = SettleRequestDto(
     ),
     prior_titles=(("예산", False),),
     prior_members=((P1, 1),),
-    transcript=None,
 )
 EMPTY: dict[str, Any] = {"agendas": [], "members": []}
 SETTLED: dict[str, Any] = {

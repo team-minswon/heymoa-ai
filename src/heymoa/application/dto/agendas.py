@@ -88,8 +88,6 @@ class SettleRequestDto:
     proposals: tuple[SettleProposalDto, ...]
     prior_titles: tuple[tuple[str, bool], ...]
     prior_members: tuple[tuple[Tsid, int], ...]
-    transcript: tuple[tuple[int, str, str], ...] | None
-    """회의 뒤 확정만 싣는 전사 전체(sequence·화자·본문)입니다."""
 
 
 @dataclass(frozen=True, slots=True)

@@ -6,10 +6,7 @@ from heymoa.application.dto.agendas import DueNoteDto, NoteAgendasDto
 from heymoa.application.interfaces.agendas import AgendaIndex, AgendaSettler, NoteAgendas
 from heymoa.application.interfaces.live.runs import LiveRuns
 from heymoa.application.policies.agendas import AgendaSettlePolicy
-from heymoa.application.services.agendas.inputs import (
-    build_fresh_request,
-    build_incremental_request,
-)
+from heymoa.application.services.agendas.inputs import build_settle_request
 from heymoa.application.services.agendas.live_inputs import TranscriptTexts, load_live_proposals
 from heymoa.application.services.agendas.resolve import to_note_agendas
 
@@ -57,17 +54,12 @@ class LiveAgendaSettlement:
         return saved
 
     async def _settle(self, note: DueNoteDto) -> NoteAgendasDto | None:
-        """명제가 적으면 새로, 많아지면 직전 결과에서 이어 확정합니다."""
+        """직전 안건 행과 열린 명제로 확정합니다."""
         prior = await self._agendas.load_agendas(note.note_id)
         proposals = await load_live_proposals(self._runs, self._texts, note)
         if not proposals:
             return None
-        if len(proposals) < self._policy.fresh_until_proposals:
-            request, numbering = build_fresh_request(proposals)
-        else:
-            request, numbering = build_incremental_request(
-                prior, proposals, self._policy.representatives
-            )
+        request, numbering = build_settle_request(prior, proposals, self._policy)
         answer = await self._settler.settle_agendas(request, str(note.note_id))
         if answer is None:
             return None

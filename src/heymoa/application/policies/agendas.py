@@ -9,7 +9,7 @@ _CALL_SLACK_SECONDS = 5.0
 
 
 class AgendaSettlePolicy(BaseModel):
-    """안건 확정의 주기·입력·호출 사양입니다. 회의 중 일꾼과 회의 뒤 요약이 같은 규칙을 씁니다.
+    """안건 확정의 주기·입력·호출 사양입니다. 회의 중 일꾼과 회의 뒤 요약이 같은 규칙과 호출을 씁니다.
 
     값은 실시간 안건 실험(APP-1054)의 채택값에서 왔고, 운영 계측을 보며 바꿀 자리라 정책으로 둡니다.
     """
@@ -30,13 +30,11 @@ class AgendaSettlePolicy(BaseModel):
     """회의 하나를 맡는 담당 잡기의 만료입니다. 회의 중 확정 호출을 빈 답 재시도까지 다 부른 시간보다 길어야 합니다."""
     poll_seconds: float = Field(gt=0)
     live: MeetingCall
-    """회의 중 확정 호출입니다. 직전 결과와 대표 명제만 봅니다."""
-    final: MeetingCall
-    """회의 뒤 확정 호출입니다. 전사 전체와 명제 전부를 봅니다."""
+    """확정 호출입니다. 회의 중과 회의 뒤가 같은 호출을 씁니다. 직전 결과와 대표 명제만 봅니다."""
     final_budget_seconds: float = Field(gt=0)
-    """회의 뒤 확정이 재시도까지 쓸 수 있는 시간입니다. 넘기면 회의 중 안건으로 물러섭니다.
+    """회의 뒤 마지막 확정이 재시도까지 쓸 수 있는 시간입니다. 넘기면 회의 중 안건으로 물러섭니다.
 
-    확정 뒤에도 해석이 회의 분석 실행 기한 안에 들어가야 해서 재시도 전부보다 짧을 수 있습니다.
+    확정 뒤의 해석·대조가 회의 분석 실행 기한 안에 들어가야 해서 재시도 전부보다 짧을 수 있습니다.
     """
 
     @model_validator(mode="after")
@@ -52,6 +50,6 @@ class AgendaSettlePolicy(BaseModel):
     @model_validator(mode="after")
     def _require_budget_fits_one_call(self) -> "AgendaSettlePolicy":
         """한 번도 끝까지 못 부르는 예산이면 회의 뒤 확정이 늘 물러섭니다."""
-        if self.final_budget_seconds < self.final.timeout_seconds:
+        if self.final_budget_seconds < self.live.timeout_seconds:
             raise ValueError("회의 뒤 확정 예산이 호출 한 번의 상한보다 짧습니다")
         return self

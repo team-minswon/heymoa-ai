@@ -21,4 +21,4 @@ def test_회의_뒤_확정_예산은_호출_한_번보다_길어야_합니다() 
     """한 번도 끝까지 못 부르면 회의 뒤 확정이 늘 물러섭니다."""
     agendas = load_policies().agendas
     with pytest.raises(ValidationError):
-        AgendaSettlePolicy.model_validate({**agendas.model_dump(), "final_budget_seconds": 60})
+        AgendaSettlePolicy.model_validate({**agendas.model_dump(), "final_budget_seconds": 30})
