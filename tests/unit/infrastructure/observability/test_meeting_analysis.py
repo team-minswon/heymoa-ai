@@ -134,11 +134,11 @@ def test_안건_요약에서_버린_항목을_단계별로_셉니다() -> None:
         (None,),
         None,
         0,
-        DroppedItemsDto(segmentation=1, reading=3),
+        DroppedItemsDto(reading=3, synthesis=1),
     )
     assert _agenda_counts(summary, "heymoa.meeting_analysis.agenda_dropped") == {
-        (("stage", "segmentation"),): 1,
         (("stage", "reading"),): 3,
+        (("stage", "synthesis"),): 1,
     }
 
 

@@ -1,11 +1,8 @@
-"""확정한 안건(또는 경계)으로 명제를 안건과 해석 처리 단위로 나누는 규칙입니다. 모델 없이 코드가 정합니다."""
+"""확정한 안건(없으면 개수 경계)으로 명제를 안건과 해석 처리 단위로 나누는 규칙입니다. 모델 없이 코드가 정합니다."""
 
 from datetime import date
 
-import pytest
-
 from heymoa.application.dto.agendas import AgendaDto, NoteAgendasDto
-from heymoa.application.dto.meeting_analysis.agenda import AgendaDraftDto
 from heymoa.application.dto.meeting_analysis.input import (
     MeetingInputDto,
     MeetingProposalDto,
@@ -83,13 +80,6 @@ def flat(count: int) -> MeetingInputDto:
     return meeting(*(proposal(n, n) for n in range(1, count + 1)))
 
 
-def sizes(inputs: MeetingInputDto, drafts: tuple[AgendaDraftDto, ...] | None) -> list[int]:
-    return [
-        len(s.proposals)
-        for s in build_agendas(ProposalTimeline.of(inputs), drafts, POLICY).segments
-    ]
-
-
 def test_명제를_첫_인용_발화_순으로_늘어놓는다() -> None:
     inputs = meeting(proposal(1, 3), proposal(2, 1), proposal(3, 2))
 
@@ -104,91 +94,17 @@ def test_철회한_명제는_안건에_넣지_않는다() -> None:
     assert [p.reference for p in ProposalTimeline.of(inputs).ordered] == [ref(1), ref(2), ref(3)]
 
 
-def test_모델_경계마다_안건_하나다() -> None:
-    drafts = (AgendaDraftDto(1, "일정"), AgendaDraftDto(5, "예산"))
-
-    assert sizes(flat(9), drafts) == [4, 5]
-
-
-def test_하한보다_짧은_안건은_앞_안건에_붙는다() -> None:
-    drafts = (AgendaDraftDto(1, "일정"), AgendaDraftDto(5, "잡담"), AgendaDraftDto(6, "예산"))
-
-    assert [
-        s.title for s in build_agendas(ProposalTimeline.of(flat(10)), drafts, POLICY).segments
-    ] == [
-        "일정",
-        "예산",
-    ]
-
-
-def test_첫_안건이_짧으면_다음_안건과_합친다() -> None:
-    drafts = (AgendaDraftDto(1, "인사"), AgendaDraftDto(2, "일정"), AgendaDraftDto(6, "예산"))
-
-    assert sizes(flat(9), drafts) == [5, 4]
-
-
-def test_상한을_넘는_안건도_안건_하나로_남는다() -> None:
-    assert sizes(flat(14), (AgendaDraftDto(1, "일정"),)) == [14]
-
-
-def test_상한을_넘는_안건은_처리_단위로만_고르게_나눈다() -> None:
-    units = build_agendas(ProposalTimeline.of(flat(14)), (AgendaDraftDto(1, "일정"),), POLICY).units
-
-    assert [len(unit.proposals) for unit in units] == [7, 7]
-
-
-def test_처리_단위는_발화_순이고_자기_안건의_순번을_가리킨다() -> None:
-    drafts = (AgendaDraftDto(1, "일정"), AgendaDraftDto(4, "예산"))
-    units = build_agendas(ProposalTimeline.of(flat(6)), drafts, POLICY).units
-
-    assert [(u.agenda, u.proposals) for u in units] == [
-        (1, (ref(1), ref(2), ref(3))),
-        (2, (ref(4), ref(5), ref(6))),
-    ]
-
-
-def test_안건_순번은_1부터_발화_순이다() -> None:
-    drafts = (AgendaDraftDto(4, "예산"), AgendaDraftDto(1, "일정"))
-    segments = build_agendas(ProposalTimeline.of(flat(6)), drafts, POLICY).segments
-
-    assert [s.proposals[0] for s in segments] == [ref(1), ref(4)]
-
-
-def test_경계가_첫_명제에서_시작하지_않아도_첫_명제부터_덮는다() -> None:
-    assert sizes(flat(6), (AgendaDraftDto(3, "예산"),)) == [6]
-
-
-def test_범위_밖_경계는_거절한다() -> None:
-    with pytest.raises(ValueError, match="경계"):
-        build_agendas(ProposalTimeline.of(flat(3)), (AgendaDraftDto(4, "예산"),), POLICY)
-
-
-def test_빈_경계는_거절한다() -> None:
-    with pytest.raises(ValueError, match="경계"):
-        build_agendas(ProposalTimeline.of(flat(3)), (), POLICY)
-
-
-def test_모델_경계가_없으면_개수로_자른다() -> None:
+def test_확정한_안건이_없으면_개수로_자른다() -> None:
     """상한마다 자르고 자투리는 앞에 붙습니다. 25 개는 12 + 13 입니다."""
-    agendas = build_agendas(ProposalTimeline.of(flat(25)), None, POLICY)
+    agendas = build_agendas(ProposalTimeline.of(flat(25)), POLICY)
 
     assert [len(s.proposals) for s in agendas.segments] == [12, 13]
 
 
 def test_빈_회의는_안건이_없다() -> None:
-    agendas = build_agendas(ProposalTimeline.of(meeting()), None, POLICY)
+    agendas = build_agendas(ProposalTimeline.of(meeting()), POLICY)
 
     assert (agendas.segments, agendas.units) == ((), ())
-
-
-def test_모델이_준_제목을_안건에_싣는다() -> None:
-    drafts = (AgendaDraftDto(1, "일정"), AgendaDraftDto(4, "예산"))
-    assert [
-        s.title for s in build_agendas(ProposalTimeline.of(flat(6)), drafts, POLICY).segments
-    ] == [
-        "일정",
-        "예산",
-    ]
 
 
 def settled(*agendas: AgendaDto) -> NoteAgendasDto:

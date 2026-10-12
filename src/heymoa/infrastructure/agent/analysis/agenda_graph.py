@@ -28,7 +28,6 @@ from langgraph.types import Send
 
 from heymoa.application.dto.agendas import NoteAgendasDto
 from heymoa.application.dto.meeting_analysis.agenda import (
-    AgendaDraftDto,
     AgendaReadingDraftDto,
     AgendaReadingInputDto,
     AgendaSummaryDto,
@@ -39,7 +38,7 @@ from heymoa.application.dto.meeting_analysis.agenda import (
     ReconciliationInputDto,
     UnitFailure,
 )
-from heymoa.application.dto.meeting_analysis.input import MeetingInputDto, MeetingProposalDto
+from heymoa.application.dto.meeting_analysis.input import MeetingInputDto
 from heymoa.application.dto.meeting_analysis.result import AnalysisRegion
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.agendas import AgendaSettler, NoteAgendas
@@ -82,15 +81,9 @@ __all__ = ["AgendaSettleStep", "AgendaSummaryGenerator", "LangGraphAgendaSummari
 
 # 모델 호출 port 와 그래프 상태 두 타입은 이 그래프만 쓰는 모양이라 구현과 함께 둡니다.
 class AgendaSummaryGenerator(Protocol):
-    """안건 요약의 모델 호출 넷입니다. 출력은 번호 그대로의 초안이고, 번호를 명제로 되돌리고 범위를
+    """안건 요약의 모델 호출 셋입니다. 출력은 번호 그대로의 초안이고, 번호를 명제로 되돌리고 범위를
     검사하는 것은 부르는 쪽이 합니다. 사용자에게 보이는 글에 새어 나온 명제 번호는 지워서 돌려줍니다.
     시간 상한은 부르는 쪽이 두며, 파싱·호출 실패와 취소는 전파합니다."""
-
-    async def segment_agendas(
-        self, proposals: tuple[MeetingProposalDto, ...], run_id: Tsid
-    ) -> tuple[AgendaDraftDto, ...]:
-        """발화 순으로 늘어놓은 명제에서 안건이 시작하는 번호와 안건 제목을 받습니다."""
-        ...
 
     async def read_agenda(
         self, inputs: AgendaReadingInputDto, run_id: Tsid
@@ -126,7 +119,6 @@ class _State(TypedDict, total=False):
     run_id: Tsid
     agendas: Agendas
     segmentation: UnitFailure | None
-    segmentation_dropped: int
     readings: Annotated[list[_Reading], operator.add]
     revisions: Annotated[list[_Revision], operator.add]
     reconciled: Annotated[list[_Reconciled], operator.add]
@@ -265,14 +257,9 @@ def _agendas_node(settle: AgendaSettleStep, policy: AgendaSummaryPolicy) -> Any:
         agendas = (
             build_settled_agendas(timeline, chosen, policy)
             if chosen is not None
-            else build_agendas(timeline, None, policy)
+            else build_agendas(timeline, policy)
         )
-        return {
-            "agendas": agendas,
-            "segmentation": failure,
-            "segmentation_dropped": 0,
-            "as_of": as_of,
-        }
+        return {"agendas": agendas, "segmentation": failure, "as_of": as_of}
 
     return node
 
@@ -409,7 +396,6 @@ def _assemble_node(policy: AgendaSummaryPolicy) -> Any:
             state["synthesis_failure"],
             len(split_agendas(agendas, _raw_readings(state))),
             DroppedItemsDto(
-                state["segmentation_dropped"],
                 sum(r.dropped for r in readings),
                 synthesis.dropped if synthesis else 0,
                 sum(result.dropped for _, result, _ in reconciled if result),

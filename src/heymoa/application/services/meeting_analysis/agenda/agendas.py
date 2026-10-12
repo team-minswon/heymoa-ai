@@ -8,9 +8,9 @@
 
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
+from itertools import pairwise
 
 from heymoa.application.dto.agendas import NoteAgendasDto
-from heymoa.application.dto.meeting_analysis.agenda import AgendaDraftDto
 from heymoa.application.dto.meeting_analysis.input import (
     MeetingInputDto,
     MeetingProposalDto,
@@ -27,10 +27,6 @@ __all__ = [
     "build_agendas",
     "build_settled_agendas",
 ]
-
-_Boundary = tuple[int, str | None]
-"""안건이 시작하는 0 기반 자리와 제목입니다."""
-
 
 type _Moment = tuple[float, float, Tsid]
 """명제 하나를 마지막·처음 인용 발화 sequence 와 id 로 견주는 열쇠입니다."""
@@ -103,31 +99,19 @@ class Agendas:
     timeline: ProposalTimeline
 
 
-def build_agendas(
-    timeline: ProposalTimeline,
-    drafts: tuple[AgendaDraftDto, ...] | None,
-    policy: AgendaSummaryPolicy,
-) -> Agendas:
-    """경계로 안건을 만들고 안건마다 처리 단위로 나눕니다.
-
-    Args:
-        drafts: 모델이 준 경계입니다. None 이면 모델 경계가 실패한 것이라 상한마다 개수로 자릅니다.
-
-    Raises:
-        ValueError: 경계가 비었거나 명제 범위 밖을 가리킬 때.
-    """
+def build_agendas(timeline: ProposalTimeline, policy: AgendaSummaryPolicy) -> Agendas:
+    """확정한 안건이 없을 때 처음 다룬 순서를 상한마다 잘라 안건을 만듭니다. 하한보다 짧은 자투리는 앞 안건에 붙습니다."""
     ordered = timeline.ordered
     count = len(ordered)
     cap = policy.max_unit_proposals
-    segments = _model_segments(drafts, count) if drafts is not None else _count_segments(count, cap)
-    segments = _merge_short(segments, count, policy.min_agenda_proposals)
-    bounds = [start for start, _ in segments] + [count]
+    starts = list(range(0, count, cap))
+    if len(starts) > 1 and count - starts[-1] < policy.min_agenda_proposals:
+        starts.pop()
     built: list[AgendaSegment] = []
     units: list[AgendaUnit] = []
-    for ordinal, ((start, title), end) in enumerate(zip(segments, bounds[1:], strict=True), 1):
-        proposals = ordered[start:end]
-        refs = tuple(p.reference for p in proposals)
-        built.append(AgendaSegment(title, None, None, False, refs))
+    for ordinal, (start, end) in enumerate(pairwise([*starts, count]), 1):
+        refs = tuple(p.reference for p in ordered[start:end])
+        built.append(AgendaSegment(None, None, None, False, refs))
         units.extend(AgendaUnit(ordinal, piece) for piece in _split_evenly(refs, cap))
     return Agendas(tuple(built), tuple(units), {p.reference: p for p in ordered}, timeline)
 
@@ -153,37 +137,6 @@ def build_settled_agendas(
             )
     proposals = {p.reference: p for p in timeline.ordered}
     return Agendas(tuple(built), tuple(units), proposals, timeline)
-
-
-def _model_segments(drafts: tuple[AgendaDraftDto, ...], count: int) -> list[_Boundary]:
-    """경계를 자리 순으로 정렬합니다. 같은 자리는 처음 것을 쓰고, 첫 안건은 첫 명제부터 덮습니다."""
-    if not drafts or any(not 1 <= d.start <= count for d in drafts):
-        raise ValueError("안건 경계가 비었거나 명제 범위 밖을 가리킵니다")
-    first: dict[int, str | None] = {}
-    for draft in sorted(drafts, key=lambda d: d.start):
-        first.setdefault(draft.start - 1, draft.title.strip() or None)
-    segments = sorted(first.items())
-    segments[0] = (0, segments[0][1])
-    return segments
-
-
-def _count_segments(count: int, cap: int) -> list[_Boundary]:
-    return [(start, None) for start in range(0, count, cap)]
-
-
-def _merge_short(segments: list[_Boundary], count: int, minimum: int) -> list[_Boundary]:
-    """명제가 `minimum` 개보다 적은 안건을 앞 안건에 붙입니다. 첫 안건이 짧으면 다음 안건을 붙입니다."""
-    merged = list(segments)
-    index = 0
-    while len(merged) > 1 and index < len(merged):
-        end = merged[index + 1][0] if index + 1 < len(merged) else count
-        if end - merged[index][0] >= minimum:
-            index += 1
-            continue
-        drop = index if index > 0 else 1
-        del merged[drop]
-        index = max(0, drop - 1)
-    return merged
 
 
 def _split_evenly(

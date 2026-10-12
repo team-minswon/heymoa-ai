@@ -128,7 +128,6 @@ class MeetingAnalysisObserver:
         for stage, failure in fallbacks:
             self._agenda_fallbacks.add(1, {"stage": stage, "code": failure.value})
         drops = {
-            "segmentation": summary.dropped.segmentation,
             "reading": summary.dropped.reading,
             "synthesis": summary.dropped.synthesis,
             "reconciliation": summary.dropped.reconciliation,

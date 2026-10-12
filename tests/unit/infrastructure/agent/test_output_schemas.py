@@ -13,7 +13,6 @@ from pydantic import BaseModel
 from heymoa.infrastructure.agent.analysis.agenda import (
     reading_output,
     reconciliation_output,
-    segmentation_output,
     synthesis_output,
 )
 from heymoa.infrastructure.agent.analysis.outputs.assignment import AssignmentOutput
@@ -47,7 +46,6 @@ def _ref_siblings(node: Any, path: str = "") -> list[str]:
         RawOutput,
         ReportOutput,
         Plan,
-        segmentation_output(3),
         reading_output(3),
         synthesis_output(3, 2),
         reconciliation_output(3),

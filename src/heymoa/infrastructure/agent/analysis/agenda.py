@@ -1,19 +1,17 @@
-"""안건 경계·안건 해석·결정 종합·조각 결론 대조의 입력 렌더와 구조화 출력입니다.
+"""안건 해석·결정 종합·조각 결론 대조의 입력 렌더와 구조화 출력입니다.
 
-명제는 입력에 실린 순서의 번호로 부릅니다. 경계·해석은 `P1`, 종합은 `D1`, 대조는 결론을 `C1` 로 부릅니다. 스키마는 그 호출의
+명제는 입력에 실린 순서의 번호로 부릅니다. 해석은 `P1`, 종합은 `D1`, 대조는 결론을 `C1` 로 부릅니다. 스키마는 그 호출의
 입력 번호만 enum 으로 받아 입력에 없는 번호를 낼 길을 막습니다. 출력은 번호를 숫자로만 옮기고, 명제로
 되돌리는 것은 application 이 합니다. enum 필드에 `Field(description=…)` 을 달지 않습니다
-(`outputs/meeting.py` 와 같은 이유). 네 호출이 같은 번호 규칙을 나눠 써서 한 파일에 둡니다.
+(`outputs/meeting.py` 와 같은 이유). 세 호출이 같은 번호 규칙을 나눠 써서 한 파일에 둡니다.
 """
 
 import re
-from collections.abc import Sequence
 from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StrictStr, create_model
 
 from heymoa.application.dto.meeting_analysis.agenda import (
-    AgendaDraftDto,
     AgendaReadingDraftDto,
     AgendaReadingInputDto,
     ConclusionChangeDraftDto,
@@ -23,16 +21,13 @@ from heymoa.application.dto.meeting_analysis.agenda import (
     ReconciliationDraftDto,
     ReconciliationInputDto,
 )
-from heymoa.application.dto.meeting_analysis.input import MeetingProposalDto
 
 __all__ = [
     "reading_output",
     "reconciliation_output",
     "render_reading",
     "render_reconciliation",
-    "render_segmentation",
     "render_synthesis",
-    "segmentation_output",
     "synthesis_output",
 ]
 
@@ -57,24 +52,6 @@ def _strip_conclusion_labels(text: str) -> str:
 
 def _number(label: str) -> int:
     return int(label[1:])
-
-
-class AgendaStartOutput(BaseModel):
-    """안건 하나입니다. start 는 안건이 시작하는 명제 번호, title 은 안건 제목입니다."""
-
-    model_config = STRICT
-    start: StrictStr
-    title: StrictStr
-
-
-class SegmentationOutput(BaseModel):
-    """회의를 안건 단위의 연속 구간으로 나눈 것입니다. 첫 안건은 P1 에서 시작합니다."""
-
-    model_config = STRICT
-    agendas: list[AgendaStartOutput]
-
-    def to_drafts(self) -> tuple[AgendaDraftDto, ...]:
-        return tuple(AgendaDraftDto(_number(a.start), _strip_labels(a.title)) for a in self.agendas)
 
 
 class SentenceOutput(BaseModel):
@@ -144,16 +121,6 @@ class ReconciliationOutput(BaseModel):
         return ReconciliationDraftDto(tuple(c.to_draft() for c in self.changes))
 
 
-def segmentation_output(count: int) -> type[SegmentationOutput]:
-    """입력 명제 `count` 개의 번호만 안건 시작으로 받는 출력 모델입니다."""
-    start = create_model(
-        "AgendaStartOutput", __base__=AgendaStartOutput, start=(_labels(_READING, count), ...)
-    )
-    return create_model(
-        "SegmentationOutput", __base__=SegmentationOutput, agendas=(list[start], ...)
-    )
-
-
 def reading_output(count: int) -> type[ReadingOutput]:
     sentence = create_model(
         "SentenceOutput", __base__=SentenceOutput, proposals=_proposals(_READING, count)
@@ -200,10 +167,6 @@ def _proposals(prefix: str, count: int) -> tuple[Any, Any]:
 def _labels(prefix: str, count: int) -> Any:
     """입력 번호만 고를 수 있는 문자열 타입입니다. 스키마에서 enum 이 됩니다."""
     return Literal.__getitem__(tuple(f"{prefix}{n}" for n in range(1, count + 1)))
-
-
-def render_segmentation(proposals: Sequence[MeetingProposalDto]) -> str:
-    return "\n".join(f"P{n} ({p.kind.value}) {p.content}" for n, p in enumerate(proposals, start=1))
 
 
 def render_reading(inputs: AgendaReadingInputDto) -> str:

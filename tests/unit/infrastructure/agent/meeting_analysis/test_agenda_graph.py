@@ -21,7 +21,6 @@ from heymoa.application.dto.agendas import (
     SettleRequestDto,
 )
 from heymoa.application.dto.meeting_analysis.agenda import (
-    AgendaDraftDto,
     AgendaReadingDraftDto,
     AgendaReadingInputDto,
     AgendaSummaryDto,
@@ -174,11 +173,6 @@ class Agendas:
         self.peak = max(self.peak, self.active)
         await anyio.sleep(self.pause)
         self.active -= 1
-
-    async def segment_agendas(
-        self, proposals: tuple[MeetingProposalDto, ...], run_id: Tsid
-    ) -> tuple[AgendaDraftDto, ...]:
-        raise AssertionError("회의 뒤 요약은 안건 경계를 모델에게 묻지 않습니다")
 
     async def read_agenda(
         self, inputs: AgendaReadingInputDto, run_id: Tsid
