@@ -9,12 +9,15 @@
 import argparse
 import asyncio
 import json
+import os
 import random
 from pathlib import Path
 
 from benchmarks.meeting_links.archive import push_run_quietly
 from benchmarks.meeting_links.data import EXPERIMENT_HOME, load_all
 from benchmarks.meeting_links.judge import judge_links, judge_links_majority
+
+_STRONG = frozenset({"대체", "취소", "완료", "해결"})
 
 
 async def main() -> None:
@@ -29,7 +32,13 @@ async def main() -> None:
     parser.add_argument("--source", default="", help="이 원천의 연결만 다시 채점")
     parser.add_argument("--judge-concurrency", type=int, default=3)
     parser.add_argument("--votes", type=int, default=1, help="1 이면 한 번 채점, 3 이면 v3 다수결")
+    parser.add_argument(
+        "--strong-only", action="store_true", help="화면에 내는 강한 관계(대체·취소·완료·해결)만 다시 채점"
+    )
     args = parser.parse_args()
+    if os.environ.get("MEETING_LINKS_JUDGE") != "v3":
+        # 관계 정의 없이 옛 판정 프롬프트로 채점하면 회차 기준이 섞입니다(10-12 사고)
+        raise SystemExit("MEETING_LINKS_JUDGE=v3 로 실행하세요")
     meetings = {m.inputs.meeting_id: m for s in load_all() for m in s.meetings}
     gate = asyncio.Semaphore(args.judge_concurrency)
     pooled = []
@@ -47,6 +56,7 @@ async def main() -> None:
                 and (not args.source or r.get("source") == args.source)
                 and r["meeting"] in meetings
                 and r["past_meeting"] in meetings
+                and (not args.strong_only or r["fate"] in _STRONG)
             ]
             unique = list({r["key"]: r for r in links}.values())
             if args.consistency_only:
