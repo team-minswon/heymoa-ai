@@ -140,14 +140,6 @@ READS: tuple[ReadOp, ...] = (
         "회의 검토 요약 보기",
     ),
     ReadOp(
-        "workspace.note_agendas",
-        "/internal/v1/notes/{note_id}/agendas",
-        _NoteArgs,
-        "회의록의 안건(제목·완료·소속 요약 id)을 읽습니다. 회의 중에는 잠정, 회의 뒤에는 확정 안건입니다.",
-        "agendas",
-        "안건 보기",
-    ),
-    ReadOp(
         "workspace.note",
         "/internal/v1/notes/{note_id}",
         _NoteArgs,

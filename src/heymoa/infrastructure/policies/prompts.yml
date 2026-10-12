@@ -458,7 +458,6 @@ explorers/workspace: |
      - 회의 정리가 얼마나 남았나(이름 없는 화자, 담당·기한이 빈 항목): workspace_note_tidy_status
      - 회의 검토본 항목: workspace_meeting_review
      - 회의 검토 요약(요지·주제별 정리): workspace_meeting_review_summary
-     - 회의 안건: workspace_note_agendas
      - 회의 제목·상태·참석자: workspace_note
      - 사람 이름 ↔ userId: workspace_members, 손님: workspace_guests
      - 프로젝트 이름 ↔ projectId: workspace_projects

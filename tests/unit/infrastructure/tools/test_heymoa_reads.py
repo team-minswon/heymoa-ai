@@ -50,13 +50,13 @@ async def _read(name: str, args: dict[str, Any]) -> tuple[list[httpx.Request], T
 
 
 async def test_회의록_번호를_id_로_풀어_경로에_싣는다() -> None:
-    seen, _ = await _read("workspace_note_agendas", {"note": "N1"})
+    seen, _ = await _read("workspace_meeting_review", {"note": "N1"})
 
-    assert seen[0].url.path == f"/internal/v1/notes/{NOTE}/agendas"
+    assert seen[0].url.path == f"/internal/v1/notes/{NOTE}/meeting-review"
 
 
 async def test_이_대화에_없는_번호면_읽지_않는다() -> None:
-    seen, result = await _read("workspace_note_agendas", {"note": "N9"})
+    seen, result = await _read("workspace_meeting_review", {"note": "N9"})
 
     assert (seen, result.text) == ([], UNKNOWN_REFERENCE)
 
