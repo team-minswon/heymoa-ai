@@ -15,12 +15,12 @@ from heymoa.application.interfaces.relations import (
 )
 from heymoa.application.services.agendas.live_inputs import TranscriptTexts
 from heymoa.application.services.agendas.live_settle_service import LiveAgendaSettleService
+from heymoa.application.services.agendas.live_settlement import LiveAgendaSettlement
 from heymoa.application.services.live_dispatch import LiveDispatchService
 from heymoa.application.services.live_dispatch.live_index_service import LiveIndexService
 from heymoa.application.services.relations.live_relation_service import LiveRelationService
 from heymoa.application.services.relations.stage import RelationStage
 from heymoa.infrastructure import observability
-from heymoa.infrastructure.agent.agendas.live_flow import LangGraphAgendaSettleFlow
 from heymoa.infrastructure.agent.agendas.settler import LangChainAgendaSettler
 from heymoa.infrastructure.agent.live.relations.graph import LangGraphRelationFlow
 from heymoa.infrastructure.agent.live.relations.jev_judge import JevRelationJudge
@@ -168,16 +168,15 @@ def live_agendas(
     """회의 중 안건 확정입니다. 분류 cycle 밖에서 처리한 묶음 수를 보고 돕니다."""
     agendas = policies.agendas
     remote = HttpLiveClient(server, policies.live.max_context_segments)
-    flow = LangGraphAgendaSettleFlow(
+    settlement = LiveAgendaSettlement(
         HttpNoteAgendas(server),
         remote,
         TranscriptTexts(remote),
         LangChainAgendaSettler(agendas.live, agendas, models, prompts, tracing),
         registry.get(AgendaIndexDao),
         agendas,
-        tracing,
     )
-    service = LiveAgendaSettleService(flow, registry.get(AgendaSettleQueueDao), agendas)
+    service = LiveAgendaSettleService(settlement, registry.get(AgendaSettleQueueDao), agendas)
     return LiveAgendaWorker(service, interval_seconds=agendas.poll_seconds)
 
 

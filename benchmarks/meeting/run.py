@@ -26,13 +26,13 @@ from heymoa.application.dto.meeting_analysis.result import (
 from heymoa.application.dto.project_knowledge import KnowledgeReaderDto
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.policies.callback import CallbackTarget
+from heymoa.application.services.agendas.meeting_settlement import MeetingAgendaSettlement
 from heymoa.application.services.meeting_analysis.meeting_generation_service import (
     AgendaRoute,
     MeetingGenerationService,
 )
 from heymoa.infrastructure.agent.agendas.settler import LangChainAgendaSettler
 from heymoa.infrastructure.agent.analysis.agenda_graph import (
-    AgendaSettleStep,
     LangGraphAgendaSummarizer,
 )
 from heymoa.infrastructure.agent.analysis.meeting import LangChainMeetingGenerator
@@ -94,11 +94,11 @@ async def analyze_meeting(
         LangGraphAgendaSummarizer(
             generator,
             policy.agenda_summary,
-            AgendaSettleStep(
+            MeetingAgendaSettlement(
                 _NoPriorAgendas(),
                 LangChainAgendaSettler(policies.agendas.final, policies.agendas, models, prompts),
-                policies.agendas,
             ),
+            policies.agendas.final_seconds,
         ),
         report,
     )

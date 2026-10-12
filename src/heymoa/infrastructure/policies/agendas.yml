@@ -5,7 +5,7 @@ fresh_until_proposals: 60
 representatives: 3
 empty_attempts: 3
 evidence_chars: 100
-lease_seconds: 180
+lease_seconds: 240
 poll_seconds: 5
 live:
   model: openai/gpt-6-luna

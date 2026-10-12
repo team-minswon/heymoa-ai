@@ -50,10 +50,10 @@ from heymoa.application.policies.meeting_analysis import (
     MeetingCall,
     MeetingInputTooLargeError,
 )
+from heymoa.application.services.agendas.meeting_settlement import MeetingAgendaSettlement
 from heymoa.domain.value_objects.change import CitationRole
 from heymoa.domain.value_objects.proposal import ProposalKind, ProposalStatus
 from heymoa.infrastructure.agent.analysis.agenda_graph import (
-    AgendaSettleStep,
     LangGraphAgendaSummarizer,
 )
 
@@ -283,7 +283,7 @@ def settle_policy(seconds: float = 1) -> AgendaSettlePolicy:
         representatives=3,
         empty_attempts=1,
         evidence_chars=100,
-        lease_seconds=180,
+        lease_seconds=240,
         poll_seconds=5,
         live=call,
         final=call,
@@ -299,8 +299,9 @@ def summarizer(
     settle_seconds: float = 1,
     callbacks: Callable[[], list[BaseCallbackHandler]] = list,
 ) -> LangGraphAgendaSummarizer:
-    step = AgendaSettleStep(prior or Prior(), settler or Settler(), settle_policy(settle_seconds))
-    return LangGraphAgendaSummarizer(generator, policy, step, callbacks)
+    settlement = MeetingAgendaSettlement(prior or Prior(), settler or Settler())
+    seconds = settle_policy(settle_seconds).final_seconds
+    return LangGraphAgendaSummarizer(generator, policy, settlement, seconds, callbacks)
 
 
 async def summarize(

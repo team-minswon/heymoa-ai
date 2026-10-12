@@ -93,13 +93,14 @@ flowchart LR
 가리키는 안건 결론은 그 안건에서 뺀다. `agendas` 노드가 안건 행을 못 읽으면 영역 실패로 재시도한다 — 모른 채 쓰면
 callback 이 server 의 안건 행을 덮어 id 를 잃는다.
 
-## 회의 중 안건 확정 그래프
+## 회의 중 안건 확정 (그래프 아님)
 
+호출이 하나이고 분기·병렬이 없어서 그래프로 만들지 않고 application 유스케이스(`LiveAgendaSettlement`)로 둔다.
 `live-agendas` 일꾼이 처리한 묶음이 `agendas.every_batches` 만큼 쌓인 회의를 폴링으로 집어(`agenda_settle_progress` 담당
-잡기) 한 번 돈다. `read`(server 안건 행·열린 명제·근거 발화) → `settle`(명제가 적으면 새로, 많으면 직전 안건과 대표 명제로
-증분 확정) → `write`(`PUT /internal/v1/notes/{noteId}/agendas`, 안건 제목 색인). 회의 뒤 요약의 `agendas` 노드와 같은
-확정 모듈(`application/services/agendas/`)과 지시문 `agenda/settle` 을 쓴다. 빈 답이 이어지면 직전 행을 그대로 두고,
-회의가 끝난 노트의 쓰기(409)는 회의 뒤 확정에 맡긴다.
+잡기, 한 tick 의 회의는 함께 돈다) 읽기(server 안건 행·열린 명제·근거 발화) → 확정(명제가 적으면 새로, 많으면 직전 안건과
+대표 명제로 증분) → 쓰기(`PUT /internal/v1/notes/{noteId}/agendas`, 안건 제목 색인) 순으로 돈다. 회의 뒤 확정
+(`MeetingAgendaSettlement`)과는 입력 조립·답 풀기 함수와 지시문 `agenda/settle` 만 같이 쓴다. 빈 답이 이어지면 직전 행을
+그대로 두고, 회의가 끝난 노트의 쓰기(409)는 회의 뒤 확정에 맡긴다.
 
 ---
 

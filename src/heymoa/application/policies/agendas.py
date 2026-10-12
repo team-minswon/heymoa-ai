@@ -1,4 +1,4 @@
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from heymoa.application.policies.meeting_analysis import MeetingCall
 
@@ -24,9 +24,21 @@ class AgendaSettlePolicy(BaseModel):
     evidence_chars: int = Field(gt=0)
     """명제마다 싣는 마지막 근거 발화의 글자 수 상한입니다."""
     lease_seconds: float = Field(gt=0)
-    """회의 하나를 맡는 담당 잡기의 만료입니다. 확정 호출 상한보다 길어야 합니다."""
+    """회의 하나를 맡는 담당 잡기의 만료입니다. 회의 중 확정 호출을 빈 답 재시도까지 다 부른 시간보다 길어야 합니다."""
     poll_seconds: float = Field(gt=0)
     live: MeetingCall
     """회의 중 확정 호출입니다. 직전 결과와 대표 명제만 봅니다."""
     final: MeetingCall
     """회의 뒤 확정 호출입니다. 전사 전체와 명제 전부를 봅니다."""
+
+    @property
+    def final_seconds(self) -> float:
+        """회의 뒤 확정 호출을 빈 답 재시도까지 다 부른 시간입니다. 요약 그래프가 이만큼 기다린 뒤 물러섭니다."""
+        return self.final.timeout_seconds * self.empty_attempts
+
+    @model_validator(mode="after")
+    def _require_lease_beyond_settle(self) -> "AgendaSettlePolicy":
+        """담당이 확정 도중에 풀리면 다른 태스크가 같은 회의를 다시 확정합니다."""
+        if self.lease_seconds <= self.live.timeout_seconds * self.empty_attempts:
+            raise ValueError("회의 중 확정 담당이 확정 호출의 최악보다 길어야 합니다")
+        return self

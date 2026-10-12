@@ -1,12 +1,12 @@
 from heymoa.application.dto.agendas import DueNoteDto, NoteAgendasDto
 from heymoa.application.identifiers.tsid import Tsid, new_tsid
 from heymoa.application.interfaces.agendas import (
-    AgendaSettleFlow,
     AgendaSettleQueue,
     NoteAgendasError,
     NoteMeetingEndedError,
 )
 from heymoa.application.services.agendas.live_settle_service import LiveAgendaSettleService
+from heymoa.application.services.agendas.live_settlement import LiveAgendaSettlement
 from heymoa.infrastructure.policies.loading import load_policies
 
 NOTE = DueNoteDto(new_tsid(), 16, 120)
@@ -31,7 +31,7 @@ class Queue(AgendaSettleQueue):
         self.marked.append(batches)
 
 
-class Flow(AgendaSettleFlow):
+class Flow(LiveAgendaSettlement):
     def __init__(self, error: Exception | None = None) -> None:
         self.error = error
         self.runs = 0

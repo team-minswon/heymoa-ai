@@ -14,7 +14,6 @@ from heymoa.domain.value_objects.search import NoteScopeVo
 __all__ = [
     "AgendaIndex",
     "AgendaReader",
-    "AgendaSettleFlow",
     "AgendaSettleQueue",
     "AgendaSettler",
     "FoundAgendaDto",
@@ -81,19 +80,6 @@ class AgendaReader(ABC):
         self, scope: NoteScopeVo, query: str, limit: int
     ) -> list[FoundAgendaDto]:
         """범위 안의 안건을 가까운 순으로 돌려줍니다. 못 찾으면 `SearchUnavailableError` 입니다."""
-
-
-class AgendaSettleFlow(ABC):
-    @abstractmethod
-    async def settle_note(self, note: DueNoteDto) -> NoteAgendasDto | None:
-        """회의 하나의 안건을 확정해 server 에 쓰고 색인을 맞춥니다.
-
-        Returns:
-            server 가 받은 안건 묶음. 명제가 없거나 빈 답으로 끝나 쓰지 않았으면 None 입니다.
-
-        Raises:
-            NoteMeetingEndedError: 그사이 회의가 끝났습니다. 회의 뒤 확정이 맡습니다.
-        """
 
 
 class AgendaSettleQueue(ABC):

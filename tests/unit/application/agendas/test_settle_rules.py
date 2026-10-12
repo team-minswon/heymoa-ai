@@ -45,19 +45,19 @@ def test_incremental_sends_recent_representatives_and_unassigned() -> None:
 
 
 def test_fresh_request_has_no_anchor() -> None:
-    request, numbering = build_fresh_request([_proposal(i) for i in range(6)], None)
+    request, numbering = build_fresh_request([_proposal(i) for i in range(6)])
     assert (request.prior_titles, request.prior_members, numbering) == ((), (), ())
 
 
 def test_renumbered_agenda_keeps_id_by_overlap() -> None:
-    request, numbering = build_fresh_request([_proposal(i) for i in range(5)], None)
+    request, numbering = build_fresh_request([_proposal(i) for i in range(5)])
     answer = _answer([(7, "예산안")], [(i, 7) for i in range(4)] + [(4, None)])
     result = to_note_agendas(PRIOR, numbering, request, answer, P[:5], 9)
     assert [(a.agenda_id, a.title) for a in result.agendas if a.proposal_ids] == [(A, "예산안")]
 
 
 def test_agenda_left_without_members_is_dropped() -> None:
-    request, numbering = build_fresh_request([_proposal(i) for i in range(6)], None)
+    request, numbering = build_fresh_request([_proposal(i) for i in range(6)])
     answer = _answer([(7, "예산")], [(i, 7) for i in range(6)])
     result = to_note_agendas(PRIOR, numbering, request, answer, P[:6], 9)
     assert [a.agenda_id for a in result.agendas] == [A]
@@ -71,7 +71,7 @@ def test_unsent_members_follow_their_merged_agenda() -> None:
 
 
 def test_unmatched_agenda_becomes_new_ref() -> None:
-    request, numbering = build_fresh_request([_proposal(6)], None)
+    request, numbering = build_fresh_request([_proposal(6)])
     answer = _answer([(9, "새 안건")], [(6, 9)])
     result = to_note_agendas(PRIOR, numbering, request, answer, [P[6]], 9)
     assert [a.ref for a in result.agendas if a.proposal_ids] == ["new-9"]

@@ -1,9 +1,8 @@
-"""회의 중 확정 그래프: 빈 답은 쓰지 않고, 회의 종료는 올리고, 색인 실패는 쓰기를 되돌리지 않습니다."""
+"""회의 중 확정: 빈 답은 쓰지 않고, 회의 종료는 올리고, 색인 실패는 쓰기를 되돌리지 않습니다."""
 
 from datetime import UTC, datetime
 
 import pytest
-from tests.doubles.live_context import FakeLiveRuns, FakeLiveSource
 
 from heymoa.application.dto.agendas import (
     AgendaDto,
@@ -19,9 +18,10 @@ from heymoa.application.identifiers.tsid import Tsid, new_tsid
 from heymoa.application.interfaces.agendas import AgendaIndex, NoteMeetingEndedError
 from heymoa.application.policies.agendas import AgendaSettlePolicy
 from heymoa.application.services.agendas.live_inputs import TranscriptTexts
+from heymoa.application.services.agendas.live_settlement import LiveAgendaSettlement
 from heymoa.domain.value_objects.proposal import ProposalKind
-from heymoa.infrastructure.agent.agendas.live_flow import LangGraphAgendaSettleFlow
 from heymoa.infrastructure.policies.loading import load_policies
+from tests.doubles.live_context import FakeLiveRuns, FakeLiveSource
 
 NOTE = new_tsid()
 P1, P2 = new_tsid(), new_tsid()
@@ -104,8 +104,8 @@ def _flow(
     settler: _Settler,
     index: _Index | None = None,
     policy: AgendaSettlePolicy | None = None,
-) -> LangGraphAgendaSettleFlow:
-    return LangGraphAgendaSettleFlow(
+) -> LiveAgendaSettlement:
+    return LiveAgendaSettlement(
         agendas,
         _runs(),
         TranscriptTexts(_Source()),

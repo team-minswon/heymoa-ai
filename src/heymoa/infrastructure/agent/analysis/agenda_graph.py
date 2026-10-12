@@ -5,7 +5,7 @@
                      └─ Send(맨 앞) → synthesize ─────────────────────────────────────────────────────┴→ assemble   (종합이 해석과 동시)
     START → agendas → Send × 처리 단위 → read → gather → (reconcile) → settle → synthesize → assemble   (종합이 해석 뒤)
 
-`agendas` 는 회의 중 확정과 같은 확정 모듈(`AgendaSettlement`)로 안건과 소속을 정합니다. 확정이 실패하면
+`agendas` 는 회의 뒤 확정(`MeetingAgendaSettlement`)으로 안건과 소속을 정합니다. 확정이 실패하면
 회의 중 마지막 확정을, 그것도 없으면 개수로 자른 구간을 씁니다. `gather` 는 해석이 다 끝난 자리, `settle` 은 대조가 다 끝난 자리입니다. 대조할 안건이 없어도 `settle` 을
 지나므로 조립이 해석·대조·종합을 모두 기다린 뒤 한 번 돕니다. 나뉘지 않은 안건은 대조를 지나지 않습니다.
 
@@ -41,14 +41,8 @@ from heymoa.application.dto.meeting_analysis.agenda import (
 from heymoa.application.dto.meeting_analysis.input import MeetingInputDto
 from heymoa.application.dto.meeting_analysis.result import AnalysisRegion
 from heymoa.application.identifiers.tsid import Tsid
-from heymoa.application.interfaces.agendas import AgendaSettler, NoteAgendas
-from heymoa.application.policies.agendas import AgendaSettlePolicy
 from heymoa.application.policies.meeting_analysis import AgendaSummaryPolicy
-from heymoa.application.services.agendas.meeting_inputs import (
-    build_settle_proposals,
-    build_settle_transcript,
-)
-from heymoa.application.services.agendas.settlement import AgendaSettlement
+from heymoa.application.services.agendas.meeting_settlement import MeetingAgendaSettlement
 from heymoa.application.services.meeting_analysis.agenda.agenda_readings import (
     AgendaReading,
     LeadSynthesis,
@@ -74,7 +68,7 @@ from heymoa.application.services.meeting_analysis.agenda.agendas import (
 from heymoa.application.services.meeting_analysis.agenda.lead_candidates import lead_candidates
 from heymoa.infrastructure.observability import ABORTED, ERROR, OK, Callbacks, measure
 
-__all__ = ["AgendaSettleStep", "AgendaSummaryGenerator", "LangGraphAgendaSummarizer"]
+__all__ = ["AgendaSummaryGenerator", "LangGraphAgendaSummarizer"]
 
 # 250 줄을 넘지만 나누지 않습니다. 노드들이 그래프 상태 타입과 단위 실패 처리를 함께 써서, 나누면 그 둘을 공개면에 올려야 합니다.
 
@@ -151,11 +145,12 @@ class LangGraphAgendaSummarizer:
         self,
         generator: AgendaSummaryGenerator,
         policy: AgendaSummaryPolicy,
-        settle: "AgendaSettleStep",
+        settlement: MeetingAgendaSettlement,
+        settle_seconds: float,
         callbacks: Callbacks = list,
     ) -> None:
         self._max_concurrency = policy.max_concurrency
-        self._graph = _build_graph(generator, policy, settle)
+        self._graph = _build_graph(generator, policy, settlement, settle_seconds)
         self._callbacks = callbacks
 
     async def summarize_agendas(self, inputs: MeetingInputDto, run_id: Tsid) -> AgendaSummaryDto:
@@ -181,24 +176,16 @@ class LangGraphAgendaSummarizer:
         return summary
 
 
-class AgendaSettleStep:
-    """요약 그래프의 첫 노드가 쓰는 안건 확정 의존입니다. 회의 중 일꾼과 같은 확정 모듈입니다."""
-
-    def __init__(
-        self, agendas: NoteAgendas, settler: AgendaSettler, policy: AgendaSettlePolicy
-    ) -> None:
-        self.agendas = agendas
-        self.settlement = AgendaSettlement(settler, policy)
-        self.seconds = policy.final.timeout_seconds * policy.empty_attempts
-
-
 def _build_graph(
-    generator: AgendaSummaryGenerator, policy: AgendaSummaryPolicy, settle: AgendaSettleStep
+    generator: AgendaSummaryGenerator,
+    policy: AgendaSummaryPolicy,
+    settlement: MeetingAgendaSettlement,
+    settle_seconds: float,
 ) -> Any:
     """종합을 해석과 동시에 돌리면 조립이 대조와 종합을 함께 기다리고, 아니면 종합이 대조 뒤에 섭니다."""
     seconds = policy.unit_timeout_seconds
     graph = StateGraph(_State)
-    graph.add_node("agendas", _agendas_node(settle, policy))
+    graph.add_node("agendas", _agendas_node(settlement, settle_seconds, policy))
     graph.add_node("read", _read_node(generator, seconds), input_schema=_ReadTask)
     graph.add_node("gather", _pass)
     graph.add_node("reconcile", _reconcile_node(generator, seconds), input_schema=_ReconcileTask)
@@ -224,7 +211,9 @@ def _pass(state: _State) -> _State:
     return {}
 
 
-def _agendas_node(settle: AgendaSettleStep, policy: AgendaSummaryPolicy) -> Any:
+def _agendas_node(
+    settlement: MeetingAgendaSettlement, seconds: float, policy: AgendaSummaryPolicy
+) -> Any:
     """회의 뒤 확정으로 안건과 소속을 정합니다. 확정이 실패하면 회의 중 마지막 확정, 그것도 없으면 개수로 자릅니다.
 
     명제가 없는 회의는 확정을 부르지 않고 회의 중 마지막 확정을 그대로 씁니다.
@@ -235,23 +224,17 @@ def _agendas_node(settle: AgendaSettleStep, policy: AgendaSummaryPolicy) -> Any:
         timeline = ProposalTimeline.of(inputs)
         as_of = max((u.sequence for u in inputs.utterances), default=0)
         # 안건 행을 못 읽으면 분석을 실패시켜 기존 재시도에 맡깁니다. 덮어쓸 행을 모른 채 쓰면 안건 id 를 잃습니다
-        prior = await settle.agendas.load_agendas(inputs.note_id)
+        prior = await settlement.load_prior(inputs.note_id)
 
         async def run() -> NoteAgendasDto:
-            settled = await settle.settlement.settle_after_meeting(
-                prior,
-                build_settle_proposals(inputs),
-                build_settle_transcript(inputs),
-                as_of,
-                str(run_id),
-            )
+            settled = await settlement.settle_agendas(prior, inputs, as_of, str(run_id))
             if settled is None:
                 raise ValueError("회의 뒤 안건 확정이 빈 답으로 끝났습니다")
             return settled
 
         settled, failure = (None, None)
         if timeline.ordered:
-            settled, failure = await _attempt(run, settle.seconds)
+            settled, failure = await _attempt(run, seconds)
         agendas = _pick_agendas(timeline, settled, prior, policy)
         return {"agendas": agendas, "segmentation": failure, "as_of": as_of}
 

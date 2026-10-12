@@ -12,6 +12,7 @@ from heymoa.application.identifiers.tsid import new_tsid
 from heymoa.application.interfaces.meeting_analysis import ProjectRelationTargets
 from heymoa.application.interfaces.transcript_search import TranscriptIndexWriter
 from heymoa.application.policies.callback import CallbackTarget
+from heymoa.application.services.agendas.meeting_settlement import MeetingAgendaSettlement
 from heymoa.application.services.chat.search.graph_retriever import GraphRetriever
 from heymoa.application.services.meeting_analysis.meeting_analysis_queue_service import (
     MeetingAnalysisQueueService,
@@ -45,7 +46,6 @@ from heymoa.application.services.transcript_indexing_service import TranscriptIn
 from heymoa.infrastructure import observability
 from heymoa.infrastructure.agent.agendas.settler import LangChainAgendaSettler
 from heymoa.infrastructure.agent.analysis.agenda_graph import (
-    AgendaSettleStep,
     LangGraphAgendaSummarizer,
 )
 from heymoa.infrastructure.agent.analysis.meeting import LangChainMeetingGenerator
@@ -178,11 +178,11 @@ def build_meeting_analysis(
         LangGraphAgendaSummarizer(
             generator,
             policies.meeting_analysis.agenda_summary,
-            AgendaSettleStep(
+            MeetingAgendaSettlement(
                 HttpNoteAgendas(server),
                 LangChainAgendaSettler(policies.agendas.final, policies.agendas, models, prompts),
-                policies.agendas,
             ),
+            policies.agendas.final_seconds,
         ),
         observer.report_agenda_summary,
     )

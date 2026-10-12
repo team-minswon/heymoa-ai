@@ -1,4 +1,4 @@
-"""확정 호출에 무엇을 넣을지 정합니다. 새로 확정과 증분 확정 두 가지입니다."""
+"""확정 호출에 무엇을 넣을지 정합니다. 새로(회의 중) · 전사 포함(회의 뒤) · 증분(회의 중) 셋입니다."""
 
 from collections.abc import Sequence
 
@@ -10,13 +10,13 @@ from heymoa.application.dto.agendas import (
 )
 from heymoa.application.identifiers.tsid import Tsid
 
-__all__ = ["build_fresh_request", "build_incremental_request"]
+__all__ = ["build_fresh_request", "build_incremental_request", "build_transcript_request"]
 
 
 def build_fresh_request(
-    proposals: Sequence[SettleProposalDto], transcript: tuple[tuple[int, str, str], ...] | None
+    proposals: Sequence[SettleProposalDto],
 ) -> tuple[SettleRequestDto, tuple[AgendaDto, ...]]:
-    """명제 전부를 출발점 없이 넣습니다.
+    """명제 전부를 출발점 없이 넣습니다(회의 중, 명제가 적을 때).
 
     직전 소속을 출발점으로 주면 회의 초반에 잘게 쪼갠 결이 끝까지 남아서, 명제가 적을 때와 회의 뒤에는
     새로 확정합니다. 직전 안건 id 는 결과를 풀 때 소속 겹침으로 잇습니다.
@@ -24,13 +24,25 @@ def build_fresh_request(
     Returns:
         요청과, 요청의 안건 번호가 가리키는 출발점 안건(없음)입니다.
     """
-    request = SettleRequestDto(
+    return _fresh(proposals, None), ()
+
+
+def build_transcript_request(
+    proposals: Sequence[SettleProposalDto], transcript: tuple[tuple[int, str, str], ...]
+) -> tuple[SettleRequestDto, tuple[AgendaDto, ...]]:
+    """명제 전부와 전사 전체를 출발점 없이 넣습니다(회의 뒤)."""
+    return _fresh(proposals, transcript), ()
+
+
+def _fresh(
+    proposals: Sequence[SettleProposalDto], transcript: tuple[tuple[int, str, str], ...] | None
+) -> SettleRequestDto:
+    return SettleRequestDto(
         proposals=tuple(sorted(proposals, key=lambda p: p.last_sequence)),
         prior_titles=(),
         prior_members=(),
         transcript=transcript,
     )
-    return request, ()
 
 
 def build_incremental_request(
