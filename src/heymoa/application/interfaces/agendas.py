@@ -1,0 +1,45 @@
+from typing import Protocol
+
+from heymoa.application.dto.agendas import NoteAgendasDto, SettleAnswerDto, SettleRequestDto
+from heymoa.application.identifiers.tsid import Tsid
+
+__all__ = ["AgendaIndex", "AgendaSettler", "NoteAgendas", "NoteMeetingEndedError"]
+
+
+class NoteMeetingEndedError(Exception):
+    """회의가 끝난 노트에 회의 중 확정을 쓰려 했습니다. 회의 뒤 확정이 그 자리를 맡습니다."""
+
+
+class AgendaSettler(Protocol):
+    async def settle(self, request: SettleRequestDto, run_key: str) -> SettleAnswerDto | None:
+        """안건을 확정합니다. 빈 답이 정해진 횟수만큼 이어지면 None 을 돌려줍니다.
+
+        「안건 없음」(안건은 비고 소속은 있는 답)은 정상 답입니다. 일시 장애도 같은 횟수 안에서 다시
+        부르고, 그 밖의 실패는 올립니다.
+        """
+        ...
+
+
+class NoteAgendas(Protocol):
+    """server 의 노트 안건 행입니다."""
+
+    async def load_agendas(self, note_id: Tsid) -> NoteAgendasDto: ...
+
+    async def save_agendas(self, note_id: Tsid, agendas: NoteAgendasDto) -> NoteAgendasDto:
+        """행을 통째로 교체하고 server 가 id 를 매긴 결과를 돌려줍니다.
+
+        Raises:
+            NoteMeetingEndedError: 회의가 끝난 노트입니다.
+        """
+        ...
+
+
+class AgendaIndex(Protocol):
+    """안건 제목 검색 색인입니다. 명제 색인과 따로 둡니다."""
+
+    async def save_titles(self, note_id: Tsid, agendas: NoteAgendasDto) -> None:
+        """이 노트의 안건 제목을 색인에 맞춥니다. 바뀐 제목만 임베딩하고 사라진 안건은 지웁니다.
+
+        실패해도 안건 쓰기를 막지 않습니다. 부르는 쪽이 실패를 기록하고 다음 쓰기에 다시 맞춥니다.
+        """
+        ...

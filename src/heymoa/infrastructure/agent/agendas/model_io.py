@@ -1,0 +1,91 @@
+"""안건 확정 호출의 모델 입력 렌더와 출력 스키마입니다. 명제는 `P1…`, 안건은 정수 번호로 부릅니다."""
+
+from typing import Any, Literal
+
+from pydantic import BaseModel, ConfigDict, StrictStr, create_model
+
+from heymoa.application.dto.agendas import SettleAnswerDto, SettledAgendaDto, SettleRequestDto
+
+__all__ = ["SettleOutput", "render_settle", "settle_output"]
+
+_STRICT = ConfigDict(extra="forbid")
+
+
+class AgendaOutput(BaseModel):
+    model_config = _STRICT
+    id: int
+    title: StrictStr
+    status: Literal["DONE", "OPEN"]
+
+
+class MemberOutput(BaseModel):
+    model_config = _STRICT
+    p: StrictStr
+    agenda: int | None
+
+
+class SettleOutput(BaseModel):
+    """확정한 안건과 요약마다의 소속입니다."""
+
+    model_config = _STRICT
+    agendas: list[AgendaOutput]
+    members: list[MemberOutput]
+
+    def to_answer(self, request: SettleRequestDto) -> SettleAnswerDto:
+        """번호를 명제 id 로 되돌립니다. 없는 안건 번호를 가리킨 소속은 소속 없음으로 둡니다."""
+        numbers = {a.id for a in self.agendas}
+        by_label = {f"P{n}": p.id for n, p in enumerate(request.proposals, start=1)}
+        return SettleAnswerDto(
+            agendas=tuple(
+                SettledAgendaDto(a.id, " ".join(a.title.split()), a.status == "DONE")
+                for a in self.agendas
+                if a.title.strip()
+            ),
+            members=tuple(
+                (by_label[m.p], m.agenda if m.agenda in numbers else None)
+                for m in self.members
+                if m.p in by_label
+            ),
+        )
+
+
+def settle_output(count: int) -> type[SettleOutput]:
+    """입력 명제 `count` 개의 번호만 고를 수 있는 출력 모델입니다."""
+    labels: Any = Literal.__getitem__(tuple(f"P{n}" for n in range(1, count + 1)))
+    member = create_model("MemberOutput", __base__=MemberOutput, p=(labels, ...))
+    return create_model("SettleOutput", __base__=SettleOutput, members=(list[member], ...))
+
+
+def render_settle(request: SettleRequestDto, evidence_chars: int) -> str:
+    """전사(회의 뒤만) · 요약 목록 · 앞서 정한 안건과 소속 순으로 씁니다.
+
+    개수를 머리에 두지 않습니다 — 명제가 늘 때마다 앞부분이 바뀌어 캐시가 깨집니다.
+    """
+    parts = []
+    if request.transcript is not None:
+        parts.append(
+            "전사:\n" + "\n".join(f"{s} [{who}] {text}" for s, who, text in request.transcript)
+        )
+    parts.append(
+        "요약:\n"
+        + "\n".join(
+            f"P{n} ({p.kind.value}) {p.content} — 근거 줄 "
+            f"{', '.join(str(s) for s in sorted(p.evidence_sequences))} "
+            f"[{p.speaker}] {p.evidence_text[:evidence_chars]}"
+            for n, p in enumerate(request.proposals, start=1)
+        )
+    )
+    if request.prior_titles:
+        label = {p.id: f"P{n}" for n, p in enumerate(request.proposals, start=1)}
+        rows = [
+            f"{n}. {title}{' (완료)' if done else ''}"
+            for n, (title, done) in enumerate(request.prior_titles, start=1)
+        ]
+        members = [f"{label[p]} → {n}" for p, n in request.prior_members if p in label]
+        parts.append(
+            "앞서 정한 안건:\n"
+            + "\n".join(rows)
+            + "\n앞서 정한 소속:\n"
+            + ("\n".join(members) or "(없음)")
+        )
+    return "\n\n".join(parts)

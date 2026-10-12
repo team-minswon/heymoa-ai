@@ -1,0 +1,32 @@
+from pydantic import BaseModel, ConfigDict, Field
+
+from heymoa.application.policies.meeting_analysis import MeetingCall
+
+__all__ = ["AgendaSettlePolicy"]
+
+
+class AgendaSettlePolicy(BaseModel):
+    """안건 확정의 주기·입력·호출 사양입니다. 회의 중 일꾼과 회의 뒤 요약이 같은 규칙을 씁니다.
+
+    값은 실시간 안건 실험(APP-1054)의 채택값에서 왔고, 운영 계측을 보며 바꿀 자리라 정책으로 둡니다.
+    """
+
+    model_config = ConfigDict(frozen=True)
+
+    every_batches: int = Field(gt=0)
+    """처리한 묶음이 이만큼 쌓일 때마다 회의 중 확정을 한 번 합니다."""
+    fresh_until_proposals: int = Field(ge=0)
+    """열린 명제가 이보다 적으면 출발점 없이 새로 확정합니다. 회의 초반에 잘게 쪼갠 결이 굳는 것을 막습니다."""
+    representatives: int = Field(gt=0)
+    """증분 확정에서 안건마다 싣는 최근 소속 명제 수입니다."""
+    empty_attempts: int = Field(gt=0)
+    """안건·소속이 빈 답을 실패로 보고 다시 부르는 횟수의 상한입니다."""
+    evidence_chars: int = Field(gt=0)
+    """명제마다 싣는 마지막 근거 발화의 글자 수 상한입니다."""
+    lease_seconds: float = Field(gt=0)
+    """회의 하나를 맡는 담당 잡기의 만료입니다. 확정 호출 상한보다 길어야 합니다."""
+    poll_seconds: float = Field(gt=0)
+    live: MeetingCall
+    """회의 중 확정 호출입니다. 직전 결과와 대표 명제만 봅니다."""
+    final: MeetingCall
+    """회의 뒤 확정 호출입니다. 전사 전체와 명제 전부를 봅니다."""

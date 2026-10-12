@@ -16,6 +16,7 @@ from pathlib import Path
 import yaml
 from pydantic import BaseModel, ConfigDict, RootModel
 
+from heymoa.application.policies.agendas import AgendaSettlePolicy
 from heymoa.application.policies.chat import ChatPolicy
 from heymoa.application.policies.classification import LiveContextPolicy
 from heymoa.application.policies.gateway import GatewayPolicy
@@ -52,6 +53,7 @@ class PolicyFiles(BaseModel):
     project_analysis: str
     knowledge_graph: str
     relations: str
+    agendas: str
     prompts: str
 
 
@@ -91,6 +93,7 @@ class Policies:
     project_analysis: ProjectAnalysisPolicy
     knowledge_graph: KnowledgeGraphPolicy
     relations: RelationPolicy
+    agendas: AgendaSettlePolicy
     prompt_fallbacks: Mapping[str, str]
 
     def call_sites(self) -> tuple[ModelSpec, ...]:
@@ -105,6 +108,8 @@ class Policies:
             self.live.precision_judge,
             self.meeting_analysis.assignments,
             self.meeting_analysis.project_relations,
+            self.agendas.live,
+            self.agendas.final,
             self.meeting_analysis.agenda_segmentation,
             self.meeting_analysis.agenda_reading,
             self.meeting_analysis.decision_synthesis,
@@ -139,6 +144,7 @@ def load_policies(path: Path | None = None) -> Policies:
         project_analysis=_load(ProjectAnalysisPolicy, files.project_analysis, beside),
         knowledge_graph=_load(KnowledgeGraphPolicy, files.knowledge_graph, beside),
         relations=_load(RelationPolicy, files.relations, beside),
+        agendas=_load(AgendaSettlePolicy, files.agendas, beside),
         prompt_fallbacks=_load(PromptFallbacks, files.prompts, beside).root,
     )
 
