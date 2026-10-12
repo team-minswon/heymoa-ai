@@ -56,11 +56,11 @@ SNAPSHOT = LiveSnapshotDto(
 async def test_두번째_읽기는_기억한_마지막_발화_뒤부터_읽는다() -> None:
     source = _Source(last=3)
     texts = TranscriptTexts(source)
-    await texts.read_upto(NOTE, 3)
+    await texts.load_texts(NOTE, 3)
     source.last = 5
     source.segment_calls.clear()
 
-    await texts.read_upto(NOTE, 5)
+    await texts.load_texts(NOTE, 5)
 
     assert source.segment_calls == [(NOTE, 3)]
 
@@ -68,10 +68,10 @@ async def test_두번째_읽기는_기억한_마지막_발화_뒤부터_읽는�
 async def test_이미_읽은_범위면_server_에_묻지_않는다() -> None:
     source = _Source(last=5)
     texts = TranscriptTexts(source)
-    await texts.read_upto(NOTE, 5)
+    await texts.load_texts(NOTE, 5)
     source.segment_calls.clear()
 
-    await texts.read_upto(NOTE, 4)
+    await texts.load_texts(NOTE, 4)
 
     assert source.segment_calls == []
 
@@ -104,5 +104,5 @@ class _Stuck(_Source):
 
 async def test_앞으로_나아가지_않는_쪽이면_멈춘다() -> None:
     source = _Stuck(last=5)
-    await TranscriptTexts(source).read_upto(NOTE, 5)
+    await TranscriptTexts(source).load_texts(NOTE, 5)
     assert len(source.segment_calls) == 2

@@ -12,13 +12,13 @@ from heymoa.application.dto.agendas import (
 )
 from heymoa.application.identifiers.tsid import Tsid
 
-__all__ = ["resolve_answer"]
+__all__ = ["to_note_agendas"]
 
 _Target = Tsid | str
 """이어 쓰는 안건은 agendaId, 새 안건은 임시 참조(ref)입니다."""
 
 
-def resolve_answer(
+def to_note_agendas(
     prior: NoteAgendasDto,
     numbering: tuple[AgendaDto, ...],
     request: SettleRequestDto,
@@ -40,8 +40,8 @@ def resolve_answer(
     sent = {p.id for p in request.proposals}
     got = {p: n for p, n in answer.members if p in sent}
     by_number = {a.number: a for a in answer.agendas}
-    target = _match(prior, numbering, got, set(by_number))
-    follow = _follow(prior, got, target)
+    target = _match_numbers(prior, numbering, got, set(by_number))
+    follow = _follow_moves(prior, got, target)
     members: dict[Tsid, _Target | None] = {}
     for proposal in all_proposals:
         before = prior.agenda_of(proposal)
@@ -54,7 +54,7 @@ def resolve_answer(
     return NoteAgendasDto(as_of_sequence, _agendas(prior, by_number, target, members))
 
 
-def _match(
+def _match_numbers(
     prior: NoteAgendasDto,
     numbering: tuple[AgendaDto, ...],
     got: dict[Tsid, int | None],
@@ -77,7 +77,7 @@ def _match(
     return target
 
 
-def _follow(
+def _follow_moves(
     prior: NoteAgendasDto, got: dict[Tsid, int | None], target: dict[int, _Target]
 ) -> dict[_Target, _Target | None]:
     moved: dict[_Target, Counter[_Target | None]] = {}
@@ -95,30 +95,39 @@ def _agendas(
     target: dict[int, _Target],
     members: dict[Tsid, _Target | None],
 ) -> tuple[AgendaDto, ...]:
+    """직전 안건을 먼저, 새 안건을 뒤에 둡니다. 소속이 없어진 안건은 지웁니다."""
     settled = {target[n]: a for n, a in by_number.items()}
     before = {a.key: a for a in prior.agendas}
-    out = [_carried(old, settled.get(key), members) for key, old in before.items()]
-    out += [_created(key, new, members) for key, new in settled.items() if key not in before]
+    out = [_carry_agenda(old, settled.get(key), members) for key, old in before.items()]
+    out += [_create_agenda(key, new, members) for key, new in settled.items() if key not in before]
     return tuple(a for a in out if a.proposal_ids)
 
 
-def _carried(
+def _carry_agenda(
     old: AgendaDto, new: SettledAgendaDto | None, members: dict[Tsid, _Target | None]
 ) -> AgendaDto:
+    """이어 쓰는 안건입니다. id 를 지키고 제목·완료는 새 답이 있으면 그것으로 바꿉니다."""
     return AgendaDto(
         agenda_id=old.agenda_id,
         ref=old.ref,
         title=new.title if new is not None else old.title,
         completed=new.completed if new is not None else old.completed,
-        proposal_ids=tuple(p for p, k in members.items() if k == old.key),
+        proposal_ids=_members_of(old.key, members),
     )
 
 
-def _created(key: _Target, new: SettledAgendaDto, members: dict[Tsid, _Target | None]) -> AgendaDto:
+def _create_agenda(
+    key: _Target, new: SettledAgendaDto, members: dict[Tsid, _Target | None]
+) -> AgendaDto:
+    """새 안건입니다. server 가 id 를 매기기 전까지 임시 참조로 부릅니다."""
     return AgendaDto(
         agenda_id=None,
         ref=str(key),
         title=new.title,
         completed=new.completed,
-        proposal_ids=tuple(p for p, k in members.items() if k == key),
+        proposal_ids=_members_of(key, members),
     )
+
+
+def _members_of(key: _Target, members: dict[Tsid, _Target | None]) -> tuple[Tsid, ...]:
+    return tuple(p for p, k in members.items() if k == key)

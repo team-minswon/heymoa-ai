@@ -6,7 +6,7 @@ from pydantic import BaseModel, ConfigDict, StrictStr, create_model
 
 from heymoa.application.dto.agendas import SettleAnswerDto, SettledAgendaDto, SettleRequestDto
 
-__all__ = ["SettleOutput", "render_settle", "settle_output"]
+__all__ = ["SettleOutput", "render_settle_request", "settle_output"]
 
 _STRICT = ConfigDict(extra="forbid")
 
@@ -56,36 +56,44 @@ def settle_output(count: int) -> type[SettleOutput]:
     return create_model("SettleOutput", __base__=SettleOutput, members=(list[member], ...))
 
 
-def render_settle(request: SettleRequestDto, evidence_chars: int) -> str:
+def render_settle_request(request: SettleRequestDto, evidence_chars: int) -> str:
     """전사(회의 뒤만) · 요약 목록 · 앞서 정한 안건과 소속 순으로 씁니다.
 
     개수를 머리에 두지 않습니다 — 명제가 늘 때마다 앞부분이 바뀌어 캐시가 깨집니다.
     """
-    parts = []
-    if request.transcript is not None:
-        parts.append(
-            "전사:\n" + "\n".join(f"{s} [{who}] {text}" for s, who, text in request.transcript)
-        )
-    parts.append(
-        "요약:\n"
-        + "\n".join(
-            f"P{n} ({p.kind.value}) {p.content} — 근거 줄 "
-            f"{', '.join(str(s) for s in sorted(p.evidence_sequences))} "
-            f"{f'[{p.speaker}] ' if p.speaker else ''}{p.evidence_text[:evidence_chars]}"
-            for n, p in enumerate(request.proposals, start=1)
-        )
+    parts = [
+        _transcript(request) if request.transcript is not None else "",
+        _proposals(request, evidence_chars),
+        _prior(request) if request.prior_titles else "",
+    ]
+    return "\n\n".join(part for part in parts if part)
+
+
+def _transcript(request: SettleRequestDto) -> str:
+    lines = request.transcript or ()
+    return "전사:\n" + "\n".join(f"{s} [{who}] {text}" for s, who, text in lines)
+
+
+def _proposals(request: SettleRequestDto, evidence_chars: int) -> str:
+    rows = (
+        f"P{n} ({p.kind.value}) {p.content} — 근거 줄 "
+        f"{', '.join(str(s) for s in sorted(p.evidence_sequences))} "
+        f"{f'[{p.speaker}] ' if p.speaker else ''}{p.evidence_text[:evidence_chars]}"
+        for n, p in enumerate(request.proposals, start=1)
     )
-    if request.prior_titles:
-        label = {p.id: f"P{n}" for n, p in enumerate(request.proposals, start=1)}
-        rows = [
-            f"{n}. {title}{' (완료)' if done else ''}"
-            for n, (title, done) in enumerate(request.prior_titles, start=1)
-        ]
-        members = [f"{label[p]} → {n}" for p, n in request.prior_members if p in label]
-        parts.append(
-            "앞서 정한 안건:\n"
-            + "\n".join(rows)
-            + "\n앞서 정한 소속:\n"
-            + ("\n".join(members) or "(없음)")
-        )
-    return "\n\n".join(parts)
+    return "요약:\n" + "\n".join(rows)
+
+
+def _prior(request: SettleRequestDto) -> str:
+    label = {p.id: f"P{n}" for n, p in enumerate(request.proposals, start=1)}
+    rows = [
+        f"{n}. {title}{' (완료)' if done else ''}"
+        for n, (title, done) in enumerate(request.prior_titles, start=1)
+    ]
+    members = [f"{label[p]} → {n}" for p, n in request.prior_members if p in label]
+    return (
+        "앞서 정한 안건:\n"
+        + "\n".join(rows)
+        + "\n앞서 정한 소속:\n"
+        + ("\n".join(members) or "(없음)")
+    )

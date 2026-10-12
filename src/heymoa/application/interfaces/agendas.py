@@ -30,7 +30,9 @@ class NoteMeetingEndedError(Exception):
 
 
 class AgendaSettler(Protocol):
-    async def settle(self, request: SettleRequestDto, run_key: str) -> SettleAnswerDto | None:
+    async def settle_agendas(
+        self, request: SettleRequestDto, run_key: str
+    ) -> SettleAnswerDto | None:
         """안건을 확정합니다. 빈 답이 정해진 횟수만큼 이어지면 None 을 돌려줍니다.
 
         「안건 없음」(안건은 비고 소속은 있는 답)은 정상 답입니다. 일시 장애도 같은 횟수 안에서 다시
@@ -83,7 +85,7 @@ class AgendaReader(ABC):
 
 class AgendaSettleFlow(ABC):
     @abstractmethod
-    async def run_settle(self, note: DueNoteDto) -> NoteAgendasDto | None:
+    async def settle_note(self, note: DueNoteDto) -> NoteAgendasDto | None:
         """회의 하나의 안건을 확정해 server 에 쓰고 색인을 맞춥니다.
 
         Returns:
@@ -109,7 +111,7 @@ class AgendaSettleQueue(ABC):
     async def unclaim(self, note_id: Tsid, owner: Tsid) -> None: ...
 
     @abstractmethod
-    async def mark_settled(self, note_id: Tsid, batches: int) -> None:
+    async def mark_settled_batches(self, note_id: Tsid, batches: int) -> None:
         """이 회의의 확정이 `batches` 묶음까지 반영했다고 남깁니다. 빈 답으로 끝난 확정도 남겨 매 tick 다시 부르지 않습니다."""
 
 

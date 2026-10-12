@@ -41,12 +41,7 @@ def build_incremental_request(
     입력이 회의 길이와 거의 무관해집니다. 보내지 않은 명제는 결과를 풀 때 직전 소속을 잇습니다.
     """
     by_id = {p.id: p for p in proposals}
-    reps: dict[Tsid, int] = {}
-    for number, agenda in enumerate(prior.agendas, start=1):
-        members = sorted(
-            (by_id[p] for p in agenda.proposal_ids if p in by_id), key=lambda p: p.last_sequence
-        )
-        reps |= {p.id: number for p in members[max(0, len(members) - representatives) :]}
+    reps = _representatives(prior, by_id, representatives)
     unassigned = [p for p in proposals if prior.agenda_of(p.id) is None]
     sent = sorted([by_id[p] for p in reps] + unassigned, key=lambda p: p.last_sequence)
     request = SettleRequestDto(
@@ -56,3 +51,16 @@ def build_incremental_request(
         transcript=None,
     )
     return request, prior.agendas
+
+
+def _representatives(
+    prior: NoteAgendasDto, by_id: dict[Tsid, SettleProposalDto], count: int
+) -> dict[Tsid, int]:
+    """안건마다 마지막 근거가 가장 늦은 소속 명제 `count` 개와 그 안건 번호(1 부터)입니다."""
+    reps: dict[Tsid, int] = {}
+    for number, agenda in enumerate(prior.agendas, start=1):
+        members = sorted(
+            (by_id[p] for p in agenda.proposal_ids if p in by_id), key=lambda p: p.last_sequence
+        )
+        reps |= {p.id: number for p in members[max(0, len(members) - count) :]}
+    return reps

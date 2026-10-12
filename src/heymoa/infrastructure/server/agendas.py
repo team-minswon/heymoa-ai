@@ -36,7 +36,7 @@ class HttpNoteAgendas:
             response = await self._client.get(path)
         except httpx.HTTPError as error:
             raise NoteAgendasError(f"{path}: {type(error).__name__}") from error
-        return _to_agendas(_read(response, path), path)
+        return _to_agendas(_read_body(response, path), path)
 
     async def save_agendas(self, note_id: Tsid, agendas: NoteAgendasDto) -> NoteAgendasDto:
         path = _path(note_id)
@@ -54,7 +54,7 @@ class HttpNoteAgendas:
             )
         except httpx.HTTPError as error:
             raise NoteAgendasError(f"{path}: {type(error).__name__}") from error
-        return _to_agendas(_read(response, path), path)
+        return _to_agendas(_read_body(response, path), path)
 
 
 def _path(note_id: Tsid) -> str:
@@ -71,7 +71,7 @@ def _to_write(agenda: AgendaDto) -> AgendaWriteBody:
     )
 
 
-def _read(response: httpx.Response, path: str) -> NoteAgendasBody:
+def _read_body(response: httpx.Response, path: str) -> NoteAgendasBody:
     status = response.status_code
     if status == _MEETING_ENDED:
         raise NoteMeetingEndedError(f"{path}: 회의가 끝난 노트입니다")

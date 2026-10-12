@@ -230,7 +230,9 @@ class Settler:
     pause: float = 0
     requests: list[SettleRequestDto] = field(default_factory=list)
 
-    async def settle(self, request: SettleRequestDto, run_key: str) -> SettleAnswerDto | None:
+    async def settle_agendas(
+        self, request: SettleRequestDto, run_key: str
+    ) -> SettleAnswerDto | None:
         self.requests.append(request)
         await anyio.sleep(self.pause)
         if isinstance(self.agendas, Exception):

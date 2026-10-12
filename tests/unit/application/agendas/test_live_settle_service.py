@@ -27,7 +27,7 @@ class Queue(AgendaSettleQueue):
     async def unclaim(self, note_id: Tsid, owner: Tsid) -> None:
         self.released += 1
 
-    async def mark_settled(self, note_id: Tsid, batches: int) -> None:
+    async def mark_settled_batches(self, note_id: Tsid, batches: int) -> None:
         self.marked.append(batches)
 
 
@@ -36,7 +36,7 @@ class Flow(AgendaSettleFlow):
         self.error = error
         self.runs = 0
 
-    async def run_settle(self, note: DueNoteDto) -> NoteAgendasDto | None:
+    async def settle_note(self, note: DueNoteDto) -> NoteAgendasDto | None:
         self.runs += 1
         if self.error is not None:
             raise self.error

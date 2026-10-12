@@ -73,12 +73,14 @@ def build_agendas_search(deps: ToolDeps, limits: RenderingLimits) -> BaseTool:
         if not found:
             return succeeded_with("", found=0, notice=NOTHING_FOUND)
         titles = {brief.note_id: brief.title for brief in allowed.notes}
-        return succeeded_with(_render(found, titles, context), found=len(found))
+        return succeeded_with(_render_found(found, titles, context), found=len(found))
 
     return agendas_search
 
 
-def _render(found: list[FoundAgendaDto], titles: dict[str, str], context: AgentContext) -> str:
+def _render_found(
+    found: list[FoundAgendaDto], titles: dict[str, str], context: AgentContext
+) -> str:
     by_note: dict[str, list[str]] = {}
     for each in found:
         by_note.setdefault(each.note_id, []).append(each.title)
@@ -90,7 +92,7 @@ def _render(found: list[FoundAgendaDto], titles: dict[str, str], context: AgentC
     )
 
 
-def _summarize(args: Mapping[str, Any]) -> str:
+def _summarize_search(args: Mapping[str, Any]) -> str:
     asked = to_queries(args.get("queries"))
     return f'안건 찾기 · "{" / ".join(asked)}"' if asked else "안건 찾기"
 
@@ -107,6 +109,6 @@ def tool_specs(limits: RenderingLimits) -> tuple[ToolSpec, ...]:
             credential=None,
             build=build,
             max_chars=limits.tool_result_chars,
-            summarize=_summarize,
+            summarize=_summarize_search,
         ),
     )

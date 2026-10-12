@@ -140,7 +140,7 @@ async def test_확정을_남기면_다음_주기까지_대기가_아니다(
 ) -> None:
     _meeting(database, NOTE, EVERY * 2 - 1)
     await queue.claim(NOTE, OWNER, 60)
-    await queue.mark_settled(NOTE, EVERY)
+    await queue.mark_settled_batches(NOTE, EVERY)
 
     assert await _due(queue) == []
 

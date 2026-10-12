@@ -72,7 +72,7 @@ class AgendaSettleQueueDao(BaseDao, AgendaSettleQueue):
         )
 
     @transactional()
-    def mark_settled(self, note_id: Tsid, batches: int) -> None:
+    def mark_settled_batches(self, note_id: Tsid, batches: int) -> None:
         current_session().execute(
             update(_SETTLE).where(_SETTLE.note_id == note_id).values(settled_batches=batches)
         )

@@ -1,6 +1,7 @@
 """회의 중 확정에 넣을 명제와 그 근거 발화를 읽습니다."""
 
 from collections import OrderedDict
+from collections.abc import Mapping
 
 from heymoa.application.dto.agendas import DueNoteDto, SettleProposalDto
 from heymoa.application.identifiers.tsid import Tsid
@@ -24,7 +25,8 @@ class TranscriptTexts:
         self._source = source
         self._texts: OrderedDict[Tsid, dict[int, str]] = OrderedDict()
 
-    async def read_upto(self, note_id: Tsid, sequence: int) -> dict[int, str]:
+    async def load_texts(self, note_id: Tsid, sequence: int) -> Mapping[int, str]:
+        """`sequence` 까지의 확정 전사(sequence → 본문)입니다."""
         texts = self._texts.pop(note_id, {})
         after = max(texts, default=0)
         while after < sequence:
@@ -49,7 +51,7 @@ async def load_live_proposals(
     snapshot = await runs.load_batch_snapshot(
         note.note_id, from_sequence=watermark, to_sequence=watermark
     )
-    lines = await texts.read_upto(note.note_id, watermark)
+    lines = await texts.load_texts(note.note_id, watermark)
     return tuple(
         SettleProposalDto(
             id=p.id,

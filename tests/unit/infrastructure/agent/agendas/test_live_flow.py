@@ -52,7 +52,9 @@ class _Settler:
         self.answer = answer
         self.requests: list[SettleRequestDto] = []
 
-    async def settle(self, request: SettleRequestDto, run_key: str) -> SettleAnswerDto | None:
+    async def settle_agendas(
+        self, request: SettleRequestDto, run_key: str
+    ) -> SettleAnswerDto | None:
         self.requests.append(request)
         return self.answer
 
@@ -120,7 +122,7 @@ def _fresh_until(count: int) -> AgendaSettlePolicy:
 async def test_빈_답으로_끝나면_server_에_쓰지_않는다() -> None:
     agendas = _Agendas()
 
-    await _flow(agendas, _Settler(None)).run_settle(DUE)
+    await _flow(agendas, _Settler(None)).settle_note(DUE)
 
     assert agendas.saved == []
 
@@ -130,20 +132,20 @@ async def test_그사이_회의가_끝나면_종료를_올린다() -> None:
     flow = _flow(_Agendas(NoteMeetingEndedError()), _Settler(ANSWER))
 
     with pytest.raises(NoteMeetingEndedError):
-        await flow.run_settle(DUE)
+        await flow.settle_note(DUE)
 
 
 async def test_색인이_실패해도_server_가_받은_안건을_돌려준다() -> None:
     flow = _flow(_Agendas(), _Settler(ANSWER), _Index(RuntimeError("embedding down")))
 
-    assert await flow.run_settle(DUE) == SAVED
+    assert await flow.settle_note(DUE) == SAVED
 
 
 async def test_색인에는_server_가_id_를_매긴_안건을_넣는다() -> None:
     """확정 직후의 묶음은 새 안건이 임시 참조뿐이라 색인에 못 들어갑니다."""
     index = _Index()
 
-    await _flow(_Agendas(), _Settler(ANSWER), index).run_settle(DUE)
+    await _flow(_Agendas(), _Settler(ANSWER), index).settle_note(DUE)
 
     assert index.saved == [SAVED]
 
@@ -151,7 +153,7 @@ async def test_색인에는_server_가_id_를_매긴_안건을_넣는다() -> No
 async def test_명제가_문턱보다_적으면_출발점_없이_새로_확정한다() -> None:
     settler = _Settler(ANSWER)
 
-    await _flow(_Agendas(), settler, policy=_fresh_until(3)).run_settle(DUE)
+    await _flow(_Agendas(), settler, policy=_fresh_until(3)).settle_note(DUE)
 
     assert settler.requests[0].prior_titles == ()
 
@@ -159,6 +161,6 @@ async def test_명제가_문턱보다_적으면_출발점_없이_새로_확정�
 async def test_명제가_문턱에_닿으면_직전_안건에서_이어_확정한다() -> None:
     settler = _Settler(ANSWER)
 
-    await _flow(_Agendas(), settler, policy=_fresh_until(2)).run_settle(DUE)
+    await _flow(_Agendas(), settler, policy=_fresh_until(2)).settle_note(DUE)
 
     assert settler.requests[0].prior_titles == (("예산", False),)

@@ -7,7 +7,7 @@ from langchain_core.runnables import RunnableLambda
 from heymoa.application.dto.agendas import SettleProposalDto, SettleRequestDto
 from heymoa.application.identifiers.tsid import new_tsid
 from heymoa.domain.value_objects.proposal import ProposalKind
-from heymoa.infrastructure.agent.agendas.model_io import render_settle
+from heymoa.infrastructure.agent.agendas.model_io import render_settle_request
 from heymoa.infrastructure.agent.agendas.settler import LangChainAgendaSettler
 from heymoa.infrastructure.llm.prompts import StaticPrompts
 from heymoa.infrastructure.llm.registry import ModelRegistry
@@ -59,28 +59,30 @@ def _settler(model: Model) -> LangChainAgendaSettler:
 
 async def test_empty_answer_is_retried() -> None:
     model = Model(EMPTY, SETTLED)
-    await _settler(model).settle(REQUEST, "run")
+    await _settler(model).settle_agendas(REQUEST, "run")
     assert model.calls == 2
 
 
 async def test_repeated_empty_answers_give_none() -> None:
     model = Model(EMPTY, EMPTY, EMPTY)
-    assert await _settler(model).settle(REQUEST, "run") is None
+    assert await _settler(model).settle_agendas(REQUEST, "run") is None
 
 
 async def test_answer_maps_labels_and_drops_unknown_agenda() -> None:
-    answer = await _settler(Model(SETTLED)).settle(REQUEST, "run")
+    answer = await _settler(Model(SETTLED)).settle_agendas(REQUEST, "run")
     assert answer is not None and answer.members == ((P1, 1), (P2, None))
 
 
 async def test_title_whitespace_is_collapsed() -> None:
-    answer = await _settler(Model(SETTLED)).settle(REQUEST, "run")
+    answer = await _settler(Model(SETTLED)).settle_agendas(REQUEST, "run")
     assert answer is not None and answer.agendas[0].title == "예산 조정"
 
 
 def test_render_has_no_count_header() -> None:
-    assert render_settle(REQUEST, 100).startswith("요약:\nP1 (DECISION) 예산을 줄인다")
+    assert render_settle_request(REQUEST, 100).startswith("요약:\nP1 (DECISION) 예산을 줄인다")
 
 
 def test_render_lists_prior_agendas_and_members() -> None:
-    assert render_settle(REQUEST, 100).endswith("앞서 정한 안건:\n1. 예산\n앞서 정한 소속:\nP1 → 1")
+    assert render_settle_request(REQUEST, 100).endswith(
+        "앞서 정한 안건:\n1. 예산\n앞서 정한 소속:\nP1 → 1"
+    )

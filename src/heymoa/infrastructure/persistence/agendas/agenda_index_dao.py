@@ -1,7 +1,8 @@
 """안건 제목 검색 색인입니다. 바뀐 제목만 임베딩하고, 확정에서 사라진 안건은 지웁니다."""
 
 import logging
-from typing import Annotated, Any
+from dataclasses import asdict, dataclass
+from typing import Annotated
 
 from sqlalchemy import delete, select
 from sqlalchemy.dialects.postgresql import insert
@@ -38,7 +39,7 @@ class AgendaIndexDao(BaseDao, AgendaIndex, AgendaReader):
     async def save_titles(self, note_id: Tsid, agendas: NoteAgendasDto) -> None:
         titles = {a.agenda_id: a.title for a in agendas.agendas if a.agenda_id is not None}
         indexed = await self._load_indexed(note_id)
-        stale = [k for k, t in titles.items() if indexed.get(k) != (t, True)]
+        stale = [k for k, t in titles.items() if indexed.get(k) != _Indexed(t, embedded=True)]
         vectors: list[list[float]] = []
         if stale:
             try:
@@ -50,16 +51,13 @@ class AgendaIndexDao(BaseDao, AgendaIndex, AgendaReader):
                 )
         embedded = dict(zip(stale, vectors, strict=False))
         rows = [
-            {
-                "agenda_id": k,
-                "note_id": note_id,
-                "title": titles[k],
-                "embedding": embedded.get(k),
-                "embedding_model": self._embeddings.model if k in embedded else None,
-            }
+            _IndexRow(k, note_id, titles[k], embedded.get(k), self._model_of(k in embedded))
             for k in stale
         ]
         await self._replace(note_id, frozenset(titles), rows)
+
+    def _model_of(self, embedded: bool) -> str | None:
+        return self._embeddings.model if embedded else None
 
     async def find_similar(
         self, scope: NoteScopeVo, query: str, limit: int
@@ -88,20 +86,20 @@ class AgendaIndexDao(BaseDao, AgendaIndex, AgendaReader):
         ]
 
     @transactional(READ_ONLY)
-    def _load_indexed(self, note_id: Tsid) -> dict[Tsid, tuple[str, bool]]:
+    def _load_indexed(self, note_id: Tsid) -> dict[Tsid, "_Indexed"]:
         statement = select(_INDEX.agenda_id, _INDEX.title, _INDEX.embedding.is_not(None)).where(
             _INDEX.note_id == note_id
         )
-        return {k: (t, has) for k, t, has in current_session().execute(statement)}
+        return {k: _Indexed(t, embedded=has) for k, t, has in current_session().execute(statement)}
 
     @transactional()
-    def _replace(self, note_id: Tsid, alive: frozenset[Tsid], rows: list[dict[str, Any]]) -> None:
+    def _replace(self, note_id: Tsid, alive: frozenset[Tsid], rows: list["_IndexRow"]) -> None:
         session = current_session()
         session.execute(
             delete(_INDEX).where(_INDEX.note_id == note_id, _INDEX.agenda_id.not_in(alive))
         )
         if rows:
-            statement = insert(_INDEX).values(rows)
+            statement = insert(_INDEX).values([asdict(row) for row in rows])
             session.execute(
                 statement.on_conflict_do_update(
                     index_elements=[_INDEX.agenda_id],
@@ -112,3 +110,22 @@ class AgendaIndexDao(BaseDao, AgendaIndex, AgendaReader):
                     },
                 )
             )
+
+
+@dataclass(frozen=True, slots=True)
+class _Indexed:
+    """색인에 이미 있는 제목과 벡터가 있는지입니다. 같으면 다시 임베딩하지 않습니다."""
+
+    title: str
+    embedded: bool
+
+
+@dataclass(frozen=True, slots=True)
+class _IndexRow:
+    """색인에 넣을 행 하나입니다. 칸 이름이 표 칸 이름과 같습니다."""
+
+    agenda_id: Tsid
+    note_id: Tsid
+    title: str
+    embedding: list[float] | None
+    embedding_model: str | None

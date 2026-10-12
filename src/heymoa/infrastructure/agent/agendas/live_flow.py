@@ -2,7 +2,7 @@
 
     START → read → settle → write → END
 
-확정 규칙은 회의 뒤 요약 그래프와 같은 `settle_during_meeting`·`settle_after_meeting` 이 갖고, 이 그래프는 순서만
+확정 규칙은 회의 뒤 요약 그래프와 같은 `AgendaSettlement` 가 갖고, 이 그래프는 순서만
 갖습니다. 색인 실패는 안건 쓰기를 막지 않습니다.
 """
 
@@ -22,7 +22,7 @@ from heymoa.application.interfaces.agendas import (
 from heymoa.application.interfaces.live.runs import LiveRuns
 from heymoa.application.policies.agendas import AgendaSettlePolicy
 from heymoa.application.services.agendas.live_inputs import TranscriptTexts, load_live_proposals
-from heymoa.application.services.agendas.settle import settle_during_meeting
+from heymoa.application.services.agendas.settlement import AgendaSettlement
 from heymoa.infrastructure.observability import Callbacks
 
 __all__ = ["LangGraphAgendaSettleFlow"]
@@ -49,10 +49,11 @@ class LangGraphAgendaSettleFlow(AgendaSettleFlow):
         policy: AgendaSettlePolicy,
         callbacks: Callbacks = list,
     ) -> None:
-        self._graph = _build_graph(agendas, runs, texts, settler, index, policy)
+        settlement = AgendaSettlement(settler, policy)
+        self._graph = _build_graph(agendas, runs, texts, settlement, index)
         self._callbacks = callbacks
 
-    async def run_settle(self, note: DueNoteDto) -> NoteAgendasDto | None:
+    async def settle_note(self, note: DueNoteDto) -> NoteAgendasDto | None:
         config: RunnableConfig = {
             "callbacks": self._callbacks(),
             "run_name": "live-agendas",
@@ -67,9 +68,8 @@ def _build_graph(
     agendas: NoteAgendas,
     runs: LiveRuns,
     texts: TranscriptTexts,
-    settler: AgendaSettler,
+    settlement: AgendaSettlement,
     index: AgendaIndex,
-    policy: AgendaSettlePolicy,
 ) -> Any:
     async def read(state: _State) -> _State:
         note = state["note"]
@@ -78,13 +78,8 @@ def _build_graph(
 
     async def settle(state: _State) -> _State:
         note = state["note"]
-        settled = await settle_during_meeting(
-            state["prior"],
-            state["proposals"],
-            note.watermark_sequence,
-            settler,
-            policy,
-            str(note.note_id),
+        settled = await settlement.settle_during_meeting(
+            state["prior"], state["proposals"], note.watermark_sequence, str(note.note_id)
         )
         return {"settled": settled}
 

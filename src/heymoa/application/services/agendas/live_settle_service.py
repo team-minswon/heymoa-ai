@@ -55,7 +55,7 @@ class LiveAgendaSettleService:
         if not await self._queue.claim(note.note_id, owner, self._policy.lease_seconds):
             return None
         try:
-            await self._flow.run_settle(note)
+            await self._flow.settle_note(note)
             return True
         except NoteMeetingEndedError:
             return True
@@ -66,5 +66,5 @@ class LiveAgendaSettleService:
             logger.exception("회의 중 안건 확정 실패: note_id=%s", note.note_id)
             return False
         finally:
-            await self._queue.mark_settled(note.note_id, note.processed_batches)
+            await self._queue.mark_settled_batches(note.note_id, note.processed_batches)
             await self._queue.unclaim(note.note_id, owner)

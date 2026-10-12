@@ -9,7 +9,11 @@ from langchain_core.runnables.config import ensure_config, merge_configs
 from heymoa.application.dto.agendas import SettleAnswerDto, SettleRequestDto
 from heymoa.application.policies.agendas import AgendaSettlePolicy
 from heymoa.application.policies.meeting_analysis import MeetingCall
-from heymoa.infrastructure.agent.agendas.model_io import SettleOutput, render_settle, settle_output
+from heymoa.infrastructure.agent.agendas.model_io import (
+    SettleOutput,
+    render_settle_request,
+    settle_output,
+)
 from heymoa.infrastructure.llm.failures import FailureKind, translate
 from heymoa.infrastructure.llm.prompts import PromptSource, call_linked
 from heymoa.infrastructure.llm.registry import ModelRegistry
@@ -48,12 +52,14 @@ class LangChainAgendaSettler:
         self._prompts = prompts
         self._callbacks = callbacks
 
-    async def settle(self, request: SettleRequestDto, run_key: str) -> SettleAnswerDto | None:
+    async def settle_agendas(
+        self, request: SettleRequestDto, run_key: str
+    ) -> SettleAnswerDto | None:
         schema = settle_output(len(request.proposals))
-        rendered = render_settle(request, self._policy.evidence_chars)
+        rendered = render_settle_request(request, self._policy.evidence_chars)
         for attempt in range(1, self._policy.empty_attempts + 1):
             try:
-                output = await self._call(rendered, schema, run_key)
+                output = await self._call_model(rendered, schema, run_key)
             except asyncio.CancelledError:
                 raise
             except Exception as error:
@@ -67,7 +73,7 @@ class LangChainAgendaSettler:
             logger.warning("안건 확정 빈 답: run_key=%s attempt=%s", run_key, attempt)
         return None
 
-    async def _call(
+    async def _call_model(
         self, rendered: str, schema: type[SettleOutput], run_key: str
     ) -> SettleOutput | None:
         callbacks = self._callbacks()
@@ -85,10 +91,7 @@ class LangChainAgendaSettler:
                 raise
             metrics.outcome = OK
             metrics.mark_output()
-        parsed = response.get("parsed") if isinstance(response, dict) else None
-        if isinstance(parsed, dict):
-            parsed = schema.model_validate(parsed)
-        return parsed if isinstance(parsed, SettleOutput) else None
+        return _parse_output(response, schema)
 
     async def _invoke(
         self, rendered: str, schema: type[SettleOutput], run_key: str, callbacks: list[Any]
@@ -108,3 +111,11 @@ class LangChainAgendaSettler:
         messages = assemble(prompt.text, {_INPUT_SLOT: rendered}, trailing=HumanMessage)
         async with asyncio.timeout(self._spec.timeout_seconds):
             return await call_linked(runnable, prompt, *messages, (), config)
+
+
+def _parse_output(response: Any, schema: type[SettleOutput]) -> SettleOutput | None:
+    """구조화 출력을 읽습니다. 못 읽으면 None 이고 부르는 쪽이 빈 답처럼 다시 부릅니다."""
+    parsed = response.get("parsed") if isinstance(response, dict) else None
+    if isinstance(parsed, dict):
+        parsed = schema.model_validate(parsed)
+    return parsed if isinstance(parsed, SettleOutput) else None
