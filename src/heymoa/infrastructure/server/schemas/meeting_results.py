@@ -91,10 +91,50 @@ class MeetingItemEnrichmentBody(ServerBody):
     assignments: list[_AssignmentBody]
 
 
+class _MeetingLinkTargetBody(ServerBody):
+    model_config = ConfigDict(extra="forbid")
+    note_id: TsidWire
+    proposal_id: TsidWire
+    revision: Annotated[int, Field(strict=True, gt=0)]
+
+
+class _MeetingLinkBody(ServerBody):
+    """이번 노트 명제 → 앞선 노트 명제(APP-827)."""
+
+    model_config = ConfigDict(extra="forbid")
+    source: RelationReferenceBody
+    target: _MeetingLinkTargetBody
+    kind: Annotated[str, Field(strict=True, pattern=r"^[A-Z][A-Z0-9_]*$")]
+    evidence_sequences: list[int]
+    reason: str = Field(min_length=1)
+
+
+class _AgendaLinkSourceBody(ServerBody):
+    """이번 노트 안건 id 나 같은 요청 sections 의 ref 중 하나입니다."""
+
+    model_config = ConfigDict(extra="forbid")
+    agenda_id: TsidWire | None = None
+    ref: str | None = None
+
+
+class _AgendaLinkTargetBody(ServerBody):
+    model_config = ConfigDict(extra="forbid")
+    note_id: TsidWire
+    agenda_id: TsidWire
+
+
+class _AgendaLinkBody(ServerBody):
+    model_config = ConfigDict(extra="forbid")
+    source: _AgendaLinkSourceBody
+    target: _AgendaLinkTargetBody
+
+
 class MeetingRelationsBody(ServerBody):
     model_config = ConfigDict(extra="forbid")
     project_relations: list[_ProjectRelationBody]
     task_changes: list[_TaskChangeBody]
+    meeting_links: list[_MeetingLinkBody] = []
+    agenda_links: list[_AgendaLinkBody] = []
 
 
 class _SummarySentenceBody(ServerBody):

@@ -30,6 +30,8 @@ from heymoa.application.interfaces.proposal_index import (
     ShortlistQueryDto,
 )
 from heymoa.application.interfaces.turn_stream import TurnStream
+from heymoa.application.services.meeting_analysis.agenda.agendas import Agendas, ProposalTimeline
+from heymoa.application.services.meeting_analysis.agenda.meeting_agendas import SettledAgendas
 from heymoa.application.services.transcript_indexing_service import TranscriptIndexingService
 from heymoa.domain.exceptions import ContextUnavailableError
 from heymoa.domain.value_objects.transcript_unit import TranscriptUnitVo
@@ -38,6 +40,7 @@ __all__ = [
     "Blocking",
     "Deleted",
     "EmptyAgendas",
+    "NO_AGENDAS",
     "EmptyProjects",
     "UnreachableProjects",
     "Measure",
@@ -263,8 +266,20 @@ class UnreachableProjects:
         raise AssertionError("이 검사는 프로젝트 대비에 닿지 않아야 합니다")
 
 
+NO_AGENDAS = SettledAgendas(Agendas((), (), {}, ProposalTimeline((), {})), None, 0)
+"""안건이 하나도 없는 확정 결과입니다."""
+
+
 class EmptyAgendas:
     """안건이 없는 빈 요약을 냅니다. 요약 자리를 채우기만 하는 검사에 씁니다."""
 
-    async def summarize_agendas(self, inputs: MeetingInputDto, run_id: Tsid) -> AgendaSummaryDto:
+    async def settle_agendas(self, inputs: MeetingInputDto, run_id: Tsid) -> SettledAgendas:
+        return NO_AGENDAS
+
+    async def load_agendas(self, inputs: MeetingInputDto) -> SettledAgendas:
+        return NO_AGENDAS
+
+    async def summarize_agendas(
+        self, inputs: MeetingInputDto, run_id: Tsid, settled: SettledAgendas | None = None
+    ) -> AgendaSummaryDto:
         return AgendaSummaryDto(SummaryResultDto(None, (), ()), None, (), None, 0)

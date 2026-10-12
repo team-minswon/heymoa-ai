@@ -283,6 +283,8 @@ async def test_정상_빈_관계를_실패와_구별합니다(run: MeetingAnalys
     assert body["regions"][0]["result"] == {
         "projectRelations": [],
         "taskChanges": [],
+        "meetingLinks": [],
+        "agendaLinks": [],
     }
 
 
@@ -306,6 +308,8 @@ async def test_옛_보관본의_회의_안_관계와_맥락은_보내지_않습�
     assert _region(sent, "RELATIONS")["result"] == {
         "projectRelations": [],
         "taskChanges": [],
+        "meetingLinks": [],
+        "agendaLinks": [],
     }
 
 

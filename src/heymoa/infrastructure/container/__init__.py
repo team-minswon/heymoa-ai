@@ -450,6 +450,7 @@ def assemble(
             tracing,
             index,
             build_project_candidates(settings, policies, registry, server),
+            embeddings,
         ),
         project_analysis=build_project_analysis(
             settings.runtime, policies, registry, server, models, prompts, tracing

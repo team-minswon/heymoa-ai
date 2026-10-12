@@ -474,7 +474,7 @@ async def test_한_판_기한을_넘기면_끝난_영역을_실어_종결_콜백
         async def generate_project_relations(self, *args: Any) -> Any:
             raise AssertionError("도착 항목이 없어 부르지 않습니다")
 
-    class HangingAgendas:
+    class HangingAgendas(EmptyAgendas):
         async def summarize_agendas(self, *args: Any) -> AgendaSummaryDto:
             await asyncio.sleep(3600)
             raise AssertionError("기한이 먼저 끊습니다")

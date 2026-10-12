@@ -8,7 +8,7 @@ import math
 from collections.abc import Sequence
 from dataclasses import dataclass
 
-from heymoa.application.dto.meeting_analysis.input import MeetingInputDto, ProposalReferenceDto
+from heymoa.application.dto.meeting_analysis.input import MeetingInputDto
 from heymoa.application.dto.meeting_analysis.meeting_links import (
     AgendaLinkDraftDto,
     AgendaLinkDto,
@@ -19,6 +19,7 @@ from heymoa.application.dto.meeting_analysis.meeting_links import (
 )
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.policies.meeting_analysis import MeetingLinksPolicy
+from heymoa.application.services.meeting_analysis.agenda.agendas import AgendaSegment
 
 __all__ = [
     "AgendaLinkCall",
@@ -58,19 +59,21 @@ class AgendaLinkCall:
 
 
 def here_agendas(
-    agendas: Sequence[tuple[Tsid | None, str | None, str, Sequence[ProposalReferenceDto]]],
-    inputs: MeetingInputDto,
-    policy: MeetingLinksPolicy,
+    segments: Sequence[AgendaSegment], inputs: MeetingInputDto, policy: MeetingLinksPolicy
 ) -> tuple[HereAgenda, ...]:
-    """(id, ref, 제목, 소속 명제) 로 받은 이번 안건을 판정 입력 모양으로 옮깁니다. 소속이 빈 안건은 뺍니다."""
+    """이번 안건을 판정 입력 모양으로 옮깁니다. 제목이 없는(개수로 자른) 안건과 소속이 빈 안건은 뺍니다."""
     by_ref = {p.reference: p for p in inputs.proposals}
     found = []
-    for agenda_id, ref, title, members in agendas:
+    for segment in segments:
         lines = tuple(
-            f"({by_ref[m].kind.value}) {by_ref[m].content}" for m in members if m in by_ref
+            f"({by_ref[m].kind.value}) {by_ref[m].content}"
+            for m in segment.proposals
+            if m in by_ref
         )[: policy.agenda_members]
-        if lines:
-            found.append(HereAgenda(agenda_id, ref, AgendaSketchDto(title, lines)))
+        if segment.title and lines:
+            found.append(
+                HereAgenda(segment.agenda_id, segment.ref, AgendaSketchDto(segment.title, lines))
+            )
     return tuple(found)
 
 

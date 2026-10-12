@@ -13,11 +13,13 @@ from heymoa.application.dto.meeting_analysis.job import (
 )
 from heymoa.application.dto.meeting_analysis.meeting_links import (
     AgendaLinkDraftDto,
+    AgendaLinkDto,
     AgendaLinkInputDto,
     LinkAnswerDraftDto,
     LinkCandidateInputDto,
     LinkHypothesisDraftDto,
     LinkVerifyInputDto,
+    MeetingLinkDto,
 )
 from heymoa.application.dto.meeting_analysis.progress import AnalysisProgressDto
 from heymoa.application.dto.meeting_analysis.project_relation import (
@@ -35,11 +37,15 @@ from heymoa.application.dto.meeting_analysis.run import MeetingAnalysisRunDto
 from heymoa.application.dto.project_knowledge import KnowledgeReaderDto
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.policies.callback import CallbackTarget
+from heymoa.application.services.meeting_analysis.agenda.agendas import Agendas
+from heymoa.application.services.meeting_analysis.agenda.meeting_agendas import SettledAgendas
 
 __all__ = [
     "AgendaSummarizer",
     "AssignmentGenerator",
     "MeetingAnalysisRequests",
+    "MeetingLinkJudge",
+    "MeetingLinker",
     "MeetingProgressReader",
     "MeetingReadiness",
     "MeetingRegionGeneration",
@@ -47,6 +53,7 @@ __all__ = [
     "ProjectRelationGenerator",
     "ProjectRelationTargets",
     "TargetCollectionObserver",
+    "TextEmbedder",
 ]
 
 
@@ -105,6 +112,20 @@ class MeetingLinkJudge(Protocol):
         ...
 
 
+class MeetingLinker(Protocol):
+    async def link_meetings(
+        self, inputs: MeetingInputDto, run_id: Tsid
+    ) -> tuple[MeetingLinkDto, ...]:
+        """이번 명제 → 앞선 노트 명제의 연결입니다. 호출 하나가 실패하면 그 호출의 연결만 빠지고, 취소는 전파합니다."""
+        ...
+
+    async def link_agendas(
+        self, inputs: MeetingInputDto, agendas: Agendas, run_id: Tsid
+    ) -> tuple[AgendaLinkDto, ...]:
+        """이번 안건 → 앞선 노트 안건의 이어짐입니다. 임베딩이나 호출이 실패하면 그만큼 빠지고, 취소는 전파합니다."""
+        ...
+
+
 class TextEmbedder(Protocol):
     async def embed_texts(self, texts: Sequence[str]) -> tuple[tuple[float, ...], ...]:
         """글마다 벡터 하나를 같은 순서로 돌려줍니다. 실패는 전파합니다."""
@@ -121,8 +142,18 @@ class AssignmentGenerator(Protocol):
 
 
 class AgendaSummarizer(Protocol):
-    async def summarize_agendas(self, inputs: MeetingInputDto, run_id: Tsid) -> AgendaSummaryDto:
-        """회의를 안건 경계로 나눠 해석하고 결정을 종합한 요약을 만듭니다.
+    async def settle_agendas(self, inputs: MeetingInputDto, run_id: Tsid) -> SettledAgendas:
+        """회의 뒤 안건 확정입니다. 확정이 실패하면 물러선 안건과 사유를 돌려주고, 안건 행을 못 읽으면 전파합니다."""
+        ...
+
+    async def load_agendas(self, inputs: MeetingInputDto) -> SettledAgendas:
+        """저장된 안건 행을 확정 없이 읽습니다. 못 읽으면 전파합니다."""
+        ...
+
+    async def summarize_agendas(
+        self, inputs: MeetingInputDto, run_id: Tsid, settled: SettledAgendas | None = None
+    ) -> AgendaSummaryDto:
+        """회의를 안건 경계로 나눠 해석하고 결정을 종합한 요약을 만듭니다. 확정 결과를 안 주면 스스로 확정합니다.
 
         호출 단위 하나의 실패·시간 초과는 그 단위의 대체 결과로 채우고 사유를 결과에 남깁니다. 조립이
         불변식에 걸린 것과 취소는 전파합니다.

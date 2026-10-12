@@ -54,8 +54,37 @@ def _relations(value: dict[str, Any]) -> MeetingRelationsBody:
                 _project_relation(item) for item in value.get("project_relations", [])
             ],
             "taskChanges": [_task_change(item) for item in value.get("task_changes", [])],
+            "meetingLinks": [_meeting_link(item) for item in value.get("meeting_links", [])],
+            "agendaLinks": [_agenda_link(item) for item in value.get("agenda_links", [])],
         }
     )
+
+
+def _meeting_link(item: dict[str, Any]) -> dict[str, Any]:
+    target = item["target"]
+    return {
+        "source": _reference(item["source"]),
+        "target": {
+            "noteId": item["target_note_id"],
+            "proposalId": target["id"],
+            "revision": target["revision"],
+        },
+        "kind": item["fate"],
+        "evidenceSequences": item["evidence_sequences"],
+        "reason": item["reason"],
+    }
+
+
+def _agenda_link(item: dict[str, Any]) -> dict[str, Any]:
+    source = (
+        {"agendaId": item["source_agenda_id"]}
+        if item["source_agenda_id"] is not None
+        else {"ref": item["source_ref"]}
+    )
+    return {
+        "source": source,
+        "target": {"noteId": item["target_note_id"], "agendaId": item["target_agenda_id"]},
+    }
 
 
 def _assignment(item: dict[str, Any]) -> dict[str, Any]:

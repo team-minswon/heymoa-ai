@@ -87,7 +87,7 @@ flowchart LR
 - 되돌리기: revert
 
 ### 6. RELATIONS 영역에 싣기 — 확정 공통 노드와 세 갈래 병렬 (APP-1054 가 들어온 뒤)
-- 바꾸는 것: 회의 뒤 안건 확정(`agenda_graph.py` 맨 앞 `agendas` 노드)을 바깥 회의 그래프(`meeting_graph.py`)의 공통 맨 앞 노드로 올려 요약과 안건 이어짐이 한 결과를 쓴다(확정 한 번). RELATIONS 를 하위 그래프로 만들어 프로젝트 대비 ∥ 명제 간 연결(후보 병렬 → 검증 병렬) ∥ 안건 이어짐(확정 뒤)을 병렬로 돌리고 합친다. RELATIONS 만 온 요청은 확정 대신 안건 조회 client. 결과 DTO·wire·보관본
+- 바꾸는 것: 회의 뒤 안건 확정(`agenda_graph.py` 맨 앞 `agendas` 노드)을 바깥 회의 그래프(`meeting_graph.py`)의 공통 맨 앞 노드로 올려 요약과 안건 이어짐이 한 결과를 쓴다(확정 한 번). RELATIONS 를 하위 그래프로 만들어 프로젝트 대비 ∥ 명제 간 연결(후보 병렬 → 검증 병렬) ∥ 안건 이어짐(확정 뒤)을 병렬로 돌리고 합친다. RELATIONS 만 온 요청(server `RELATIONS_RETRY`)은 확정 대신 저장된 안건 행을 읽는다. 결과 DTO·wire·보관본. 그래프는 단계마다 모든 노드를 기다리므로 영역 셋(요약·RELATIONS·담당)을 확정 뒤 한 단계에 두고, RELATIONS 의 세 갈래는 그 노드 안의 하위 그래프에서 돈다 — 명제 간 연결·프로젝트 대비도 확정(중앙 11초) 뒤에 출발한다. 영역끼리 간선을 이으면 요약이 연결을 기다린다
 - 검증: `uv run pytest -q tests/unit/application/meeting_analysis tests/unit/infrastructure/server -n 4`, 이어서 짝 검사(서버를 `ANALYSIS_PRIOR_NOTES=30` 으로 띄움) `uv run pytest -m "pair and not eval"`
 - 되돌리기: revert. server 가 prior-notes 를 끄면 연결 없이 예전처럼 돈다
 

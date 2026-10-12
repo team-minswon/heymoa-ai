@@ -49,6 +49,7 @@ from heymoa.infrastructure.agent.agendas.settler import LangChainAgendaSettler
 from heymoa.infrastructure.agent.analysis.agenda_graph import (
     LangGraphAgendaSummarizer,
 )
+from heymoa.infrastructure.agent.analysis.link_graph import LangGraphMeetingLinker
 from heymoa.infrastructure.agent.analysis.meeting import LangChainMeetingGenerator
 from heymoa.infrastructure.agent.analysis.meeting_graph import LangGraphMeetingGeneration
 from heymoa.infrastructure.agent.analysis.project import LangChainProjectGenerator
@@ -56,6 +57,7 @@ from heymoa.infrastructure.config.settings import RuntimeSettings
 from heymoa.infrastructure.container.adapters import build_async_sqs_client
 from heymoa.infrastructure.container.config import Settings
 from heymoa.infrastructure.injection import Registry
+from heymoa.infrastructure.llm.embeddings import GatewayTextEmbedder
 from heymoa.infrastructure.llm.measure import TiktokenMeasure
 from heymoa.infrastructure.llm.prompts import (
     PromptSource,
@@ -89,6 +91,7 @@ from heymoa.infrastructure.persistence.runs.project_archive import (
 from heymoa.infrastructure.persistence.search import (
     ProjectKnowledgeDao,
 )
+from heymoa.infrastructure.persistence.search.embeddings import Embeddings
 from heymoa.infrastructure.policies.loading import Policies
 from heymoa.infrastructure.server.agendas import HttpNoteAgendas
 from heymoa.infrastructure.server.knowledge_graph import HttpKnowledgeGraph
@@ -166,6 +169,7 @@ def build_meeting_analysis(
     tracing: observability.Callbacks,
     index: TranscriptIndexWriter,
     projects: ProjectRelationTargets,
+    embeddings: Embeddings,
 ) -> MeetingExecutionService:
     # 모델 호출과 안건 요약 그래프는 회의 그래프 trace 아래로 이어지므로 회의 그래프만 콜백을 받습니다.
     observer = MeetingAnalysisObserver()
@@ -202,6 +206,12 @@ def build_meeting_analysis(
                 project_relations=generator,
                 projects=projects,
                 agendas=agendas,
+                linker=LangGraphMeetingLinker(
+                    generator,
+                    GatewayTextEmbedder(embeddings),
+                    policies.meeting_analysis.meeting_links,
+                    policies.meeting_analysis.agenda_summary.max_concurrency,
+                ),
             ),
             tracing,
             observer,
