@@ -21,7 +21,7 @@ def section(**changes: object) -> AgendaSectionDto:
     fields: dict[str, object] = {
         "ordinal": 1,
         "agenda_id": None,
-        "ref": None,
+        "ref": "new-1",
         "title": "일정",
         "completed": False,
         "members": (DECISION, INSIGHT),
@@ -40,6 +40,12 @@ def test_요약_문장에는_명제_참조가_필요합니다() -> None:
 def test_안건은_id_와_임시_참조를_함께_갖지_않습니다() -> None:
     with pytest.raises(ValueError, match="임시 참조"):
         section(agenda_id=Tsid(7), ref="a1")
+
+
+def test_안건은_id_와_임시_참조_중_하나는_갖습니다() -> None:
+    """둘 다 없으면 server 가 SUMMARY callback 전체를 거절합니다."""
+    with pytest.raises(ValueError, match="임시 참조"):
+        section(agenda_id=None, ref=None)
 
 
 def test_안건_문장은_그_안건의_명제만_가리킵니다() -> None:

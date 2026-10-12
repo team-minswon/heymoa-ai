@@ -58,7 +58,9 @@ class LiveAgendaSettleService:
     async def tick(self) -> AgendaTickReport:
         started = time.monotonic()
         due = await self._queue.find_due_notes(self._policy.every_batches, _NOTES_PER_TICK)
-        outcomes = await asyncio.gather(*(self._settle(note) for note in due))
+        async with asyncio.TaskGroup() as group:
+            tasks = [group.create_task(self._settle(note)) for note in due]
+        outcomes = [task.result() for task in tasks]
         return AgendaTickReport(
             due=len(due),
             settled=sum(o.settled for o in outcomes),
@@ -98,8 +100,13 @@ class LiveAgendaSettleService:
             logger.exception("회의 중 안건 확정 실패: note_id=%s", note.note_id)
             await self._release(note, owner)
             return _Outcome(error_type=type(error).__name__)
-        # 쓴 뒤 취소돼도 묶음 수는 남겨야 같은 묶음을 다시 확정하지 않습니다
-        await asyncio.shield(self._release(note, owner))
+        # 쓴 뒤 취소돼도 묶음 수는 끝까지 남겨야 같은 묶음을 다시 확정하지 않습니다
+        release = asyncio.ensure_future(self._release(note, owner))
+        try:
+            await asyncio.shield(release)
+        except asyncio.CancelledError:
+            await release
+            raise
         return _Outcome(settled=True)
 
     async def _release(self, note: DueNoteDto, owner: Tsid) -> None:

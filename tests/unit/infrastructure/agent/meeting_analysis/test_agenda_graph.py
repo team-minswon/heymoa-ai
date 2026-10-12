@@ -44,10 +44,8 @@ from heymoa.application.dto.meeting_analysis.input import (
 )
 from heymoa.application.dto.meeting_analysis.summary import AgendaSectionDto, SummarySentenceDto
 from heymoa.application.identifiers.tsid import Tsid
-from heymoa.application.policies.agendas import AgendaSettlePolicy
 from heymoa.application.policies.meeting_analysis import (
     AgendaSummaryPolicy,
-    MeetingCall,
     MeetingInputTooLargeError,
 )
 from heymoa.application.services.agendas.meeting_settlement import MeetingAgendaSettlement
@@ -274,22 +272,6 @@ class Prior:
         raise AssertionError("회의 뒤 요약은 안건 행을 직접 쓰지 않습니다")
 
 
-def settle_policy(seconds: float = 1) -> AgendaSettlePolicy:
-    """요약 그래프가 확정 정책에서 읽는 것은 회의 뒤 호출 시간과 빈 답 재시도 수뿐입니다."""
-    call = MeetingCall(model="test/settle", prompt="agenda/settle", timeout_seconds=seconds)
-    return AgendaSettlePolicy(
-        every_batches=8,
-        fresh_until_proposals=60,
-        representatives=3,
-        empty_attempts=1,
-        evidence_chars=100,
-        lease_seconds=240,
-        poll_seconds=5,
-        live=call,
-        final=call,
-    )
-
-
 def summarizer(
     generator: Agendas,
     policy: AgendaSummaryPolicy = POLICY,
@@ -300,8 +282,7 @@ def summarizer(
     callbacks: Callable[[], list[BaseCallbackHandler]] = list,
 ) -> LangGraphAgendaSummarizer:
     settlement = MeetingAgendaSettlement(prior or Prior(), settler or Settler())
-    seconds = settle_policy(settle_seconds).final_seconds
-    return LangGraphAgendaSummarizer(generator, policy, settlement, seconds, callbacks)
+    return LangGraphAgendaSummarizer(generator, policy, settlement, settle_seconds, callbacks)
 
 
 async def summarize(
@@ -1168,7 +1149,7 @@ async def test_확정이_빈_답이고_직전_안건도_없으면_개수로_자�
     summary = await summarize(decisions(6), Agendas(), settler=Settler(None))
 
     assert [(s.agenda_id, s.ref, s.title) for s in summary.result.sections] == [
-        (None, None, "해석 제목")
+        (None, "split-1", "해석 제목")
     ]
 
 

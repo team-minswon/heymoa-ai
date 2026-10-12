@@ -100,7 +100,10 @@ class Agendas:
 
 
 def build_agendas(timeline: ProposalTimeline, policy: AgendaSummaryPolicy) -> Agendas:
-    """확정한 안건이 없을 때 처음 다룬 순서를 상한마다 잘라 안건을 만듭니다. 하한보다 짧은 자투리는 앞 안건에 붙습니다."""
+    """확정한 안건이 없을 때 처음 다룬 순서를 상한마다 잘라 안건을 만듭니다. 하한보다 짧은 자투리는 앞 안건에 붙습니다.
+
+    잘라 만든 안건은 server 에 새 안건(`ref`)으로 갑니다.
+    """
     ordered = timeline.ordered
     count = len(ordered)
     cap = policy.max_unit_proposals
@@ -111,7 +114,7 @@ def build_agendas(timeline: ProposalTimeline, policy: AgendaSummaryPolicy) -> Ag
     units: list[AgendaUnit] = []
     for ordinal, (start, end) in enumerate(pairwise([*starts, count]), 1):
         refs = tuple(p.reference for p in ordered[start:end])
-        built.append(AgendaSegment(None, None, None, False, refs))
+        built.append(AgendaSegment(None, None, f"split-{ordinal}", False, refs))
         units.extend(AgendaUnit(ordinal, piece) for piece in _split_evenly(refs, cap))
     return Agendas(tuple(built), tuple(units), {p.reference: p for p in ordered}, timeline)
 

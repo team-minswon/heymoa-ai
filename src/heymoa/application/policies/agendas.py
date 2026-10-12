@@ -4,6 +4,9 @@ from heymoa.application.policies.meeting_analysis import MeetingCall
 
 __all__ = ["AgendaSettlePolicy"]
 
+_CALL_SLACK_SECONDS = 5.0
+"""호출 한 번마다 지시문 조회·예외 처리에 드는 여유입니다. 없으면 마지막 재시도가 제 시간을 다 못 받습니다."""
+
 
 class AgendaSettlePolicy(BaseModel):
     """안건 확정의 주기·입력·호출 사양입니다. 회의 중 일꾼과 회의 뒤 요약이 같은 규칙을 씁니다.
@@ -34,11 +37,14 @@ class AgendaSettlePolicy(BaseModel):
     @property
     def final_seconds(self) -> float:
         """회의 뒤 확정 호출을 빈 답 재시도까지 다 부른 시간입니다. 요약 그래프가 이만큼 기다린 뒤 물러섭니다."""
-        return self.final.timeout_seconds * self.empty_attempts
+        return (self.final.timeout_seconds + _CALL_SLACK_SECONDS) * self.empty_attempts
 
     @model_validator(mode="after")
     def _require_lease_beyond_settle(self) -> "AgendaSettlePolicy":
         """담당이 확정 도중에 풀리면 다른 태스크가 같은 회의를 다시 확정합니다."""
-        if self.lease_seconds <= self.live.timeout_seconds * self.empty_attempts:
+        if (
+            self.lease_seconds
+            <= (self.live.timeout_seconds + _CALL_SLACK_SECONDS) * self.empty_attempts
+        ):
             raise ValueError("회의 중 확정 담당이 확정 호출의 최악보다 길어야 합니다")
         return self

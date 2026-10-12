@@ -20,8 +20,8 @@ class SummarySentenceDto:
 class AgendaSectionDto:
     """안건 하나의 요약입니다. 안건과 소속은 회의 뒤 확정이 정하고, 문장은 그 안건의 명제만 가리킵니다.
 
-    이어 쓰는 안건은 `agenda_id`, 새 안건은 요청 안 임시 참조 `ref` 를 갖습니다. 확정 대신 개수로 자른
-    구간이면 둘 다 없습니다. 소속 명제가 없는 안건(사람이 적었고 다루지 않은 안건)도 있습니다.
+    이어 쓰는 안건은 `agenda_id`, 새 안건(확정 대신 개수로 자른 구간 포함)은 요청 안 임시 참조 `ref` 를
+    정확히 하나 갖습니다.
     """
 
     ordinal: int
@@ -39,8 +39,8 @@ class AgendaSectionDto:
     def __post_init__(self) -> None:
         if self.ordinal < 1 or not self.title.strip():
             raise ValueError("안건 요약에는 양수 순번과 제목이 필요합니다")
-        if self.agenda_id is not None and self.ref is not None:
-            raise ValueError("안건은 id 와 임시 참조 중 하나만 갖습니다")
+        if (self.agenda_id is None) == (self.ref is None):
+            raise ValueError("안건은 id 와 임시 참조 중 정확히 하나를 갖습니다")
         inside = set(self.members)
         if len(inside) != len(self.members):
             raise ValueError("안건의 명제가 중복됩니다")
