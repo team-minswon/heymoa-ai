@@ -26,6 +26,7 @@ CALLED_PATHS = (
     "/internal/v1/notes/{noteId}/context",
     "/internal/v1/workspaces/{workspaceId}/notes",
     "/internal/v1/meeting-analyses/{requestId}",
+    "/internal/v1/notes/{noteId}/agendas",
 )
 """heymoa-ai 가 실제로 부르는 경로 전부.
 

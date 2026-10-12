@@ -3,7 +3,14 @@ from typing import Protocol
 from heymoa.application.dto.agendas import NoteAgendasDto, SettleAnswerDto, SettleRequestDto
 from heymoa.application.identifiers.tsid import Tsid
 
-__all__ = ["AgendaIndex", "AgendaSettler", "NoteAgendas", "NoteMeetingEndedError"]
+__all__ = [
+    "AgendaIndex",
+    "AgendaSettler",
+    "NoteAgendas",
+    "NoteAgendasError",
+    "NoteAgendasRejectedError",
+    "NoteMeetingEndedError",
+]
 
 
 class NoteMeetingEndedError(Exception):
@@ -43,3 +50,11 @@ class AgendaIndex(Protocol):
         실패해도 안건 쓰기를 막지 않습니다. 부르는 쪽이 실패를 기록하고 다음 쓰기에 다시 맞춥니다.
         """
         ...
+
+
+class NoteAgendasError(Exception):
+    """server 안건 행을 읽거나 쓰지 못했습니다. 다음 확정에서 다시 하면 될 수 있습니다."""
+
+
+class NoteAgendasRejectedError(NoteAgendasError):
+    """server 가 요청을 거절했습니다. 같은 요청을 다시 해도 같습니다."""
