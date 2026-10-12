@@ -88,11 +88,16 @@ def decode_region(value: dict[str, Any]) -> ArchivedRegionDto:
 
 
 def _retired(region: AnalysisRegion, body: bytes | None) -> RegionFailureDto | None:
-    """다시 보낼 wire 모양이 없는 옛 성공 본문을 실패로 돌려줍니다. 평가 전부와 안건 묶음 모양의 요약입니다."""
+    """다시 보낼 wire 모양이 없는 옛 성공 본문을 실패로 돌려줍니다.
+
+    평가 전부, 안건 묶음 모양의 요약, 안건 확정 전(APP-1054)의 연속 구간 모양 요약입니다.
+    """
     if region is AnalysisRegion.EVALUATION:
         return EVALUATION_RETIRED
-    if region is AnalysisRegion.SUMMARY and body is not None and "sections" not in json.loads(body):
-        return SUMMARY_SHAPE_RETIRED
+    if region is AnalysisRegion.SUMMARY and body is not None:
+        sections = json.loads(body).get("sections")
+        if sections is None or any("completed" not in s for s in sections):
+            return SUMMARY_SHAPE_RETIRED
     return None
 
 

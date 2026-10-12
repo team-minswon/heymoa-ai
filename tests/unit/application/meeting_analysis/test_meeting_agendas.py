@@ -1,9 +1,10 @@
-"""모델이 준 안건 경계로 명제를 안건과 해석 처리 단위로 나누는 규칙입니다. 모델 없이 코드가 정합니다."""
+"""확정한 안건(또는 경계)으로 명제를 안건과 해석 처리 단위로 나누는 규칙입니다. 모델 없이 코드가 정합니다."""
 
 from datetime import date
 
 import pytest
 
+from heymoa.application.dto.agendas import AgendaDto, NoteAgendasDto
 from heymoa.application.dto.meeting_analysis.agenda import AgendaDraftDto
 from heymoa.application.dto.meeting_analysis.input import (
     MeetingInputDto,
@@ -19,6 +20,7 @@ from heymoa.application.policies.meeting_analysis import AgendaSummaryPolicy
 from heymoa.application.services.meeting_analysis.agenda.agendas import (
     ProposalTimeline,
     build_agendas,
+    build_settled_agendas,
 )
 from heymoa.domain.value_objects.change import CitationRole
 from heymoa.domain.value_objects.proposal import CloseReason, ProposalKind, ProposalStatus
@@ -179,15 +181,6 @@ def test_빈_회의는_안건이_없다() -> None:
     assert (agendas.segments, agendas.units) == ((), ())
 
 
-def test_안건_안의_AGENDA_명제를_그_안건의_AGENDA_로_둔다() -> None:
-    inputs = meeting(proposal(1, 1), proposal(2, 2, ProposalKind.AGENDA), proposal(3, 3))
-    (segment,) = build_agendas(
-        ProposalTimeline.of(inputs), (AgendaDraftDto(1, "일정"),), POLICY
-    ).segments
-
-    assert (segment.agenda, segment.proposals) == (ref(2), (ref(1), ref(2), ref(3)))
-
-
 def test_모델이_준_제목을_안건에_싣는다() -> None:
     drafts = (AgendaDraftDto(1, "일정"), AgendaDraftDto(4, "예산"))
     assert [
@@ -196,3 +189,82 @@ def test_모델이_준_제목을_안건에_싣는다() -> None:
         "일정",
         "예산",
     ]
+
+
+def settled(*agendas: AgendaDto) -> NoteAgendasDto:
+    return NoteAgendasDto(30, agendas)
+
+
+def agenda(ref_: str, *members: int, title: str = "일정") -> AgendaDto:
+    return AgendaDto(None, ref_, title, False, False, tuple(Tsid(n) for n in members))
+
+
+def test_확정한_안건의_명제는_첫_인용_발화_순으로_놓는다() -> None:
+    inputs = meeting(proposal(1, 3), proposal(2, 1), proposal(3, 2))
+    (segment,) = build_settled_agendas(
+        ProposalTimeline.of(inputs), settled(agenda("a1", 1, 2, 3)), POLICY
+    ).segments
+
+    assert segment.proposals == (ref(2), ref(3), ref(1))
+
+
+def test_확정한_소속은_발화_순으로_연속이_아니어도_된다() -> None:
+    segments = build_settled_agendas(
+        ProposalTimeline.of(flat(4)), settled(agenda("a1", 1, 3), agenda("a2", 2, 4)), POLICY
+    ).segments
+
+    assert [s.proposals for s in segments] == [(ref(1), ref(3)), (ref(2), ref(4))]
+
+
+def test_어느_안건에도_없는_명제는_어느_안건에도_놓지_않는다() -> None:
+    agendas = build_settled_agendas(ProposalTimeline.of(flat(3)), settled(agenda("a1", 1)), POLICY)
+
+    assert [s.proposals for s in agendas.segments] == [(ref(1),)]
+
+
+def test_다루지_않은_안건은_명제_없이_안건으로_남는다() -> None:
+    agendas = build_settled_agendas(
+        ProposalTimeline.of(flat(2)),
+        settled(agenda("a1", 1, 2), agenda("a2", title="예산")),
+        POLICY,
+    )
+
+    assert [(s.title, s.proposals) for s in agendas.segments] == [
+        ("일정", (ref(1), ref(2))),
+        ("예산", ()),
+    ]
+
+
+def test_명제_없는_안건에는_처리_단위가_없다() -> None:
+    agendas = build_settled_agendas(
+        ProposalTimeline.of(flat(2)),
+        settled(agenda("a1", title="예산"), agenda("a2", 1, 2)),
+        POLICY,
+    )
+
+    assert [u.agenda for u in agendas.units] == [2]
+
+
+def test_입력에_없는_소속_명제는_버린다() -> None:
+    """철회한 명제처럼 타임라인에 없는 id 를 안건에 놓지 않습니다."""
+    inputs = meeting(proposal(1, 1), proposal(2, 2, reason=CloseReason.RETRACTED))
+    (segment,) = build_settled_agendas(
+        ProposalTimeline.of(inputs), settled(agenda("a1", 1, 2, 99)), POLICY
+    ).segments
+
+    assert segment.proposals == (ref(1),)
+
+
+def test_상한을_넘는_확정_안건은_처리_단위로만_고르게_나눈다() -> None:
+    agendas = build_settled_agendas(
+        ProposalTimeline.of(flat(14)), settled(agenda("a1", *range(1, 15))), POLICY
+    )
+
+    assert [len(u.proposals) for u in agendas.units] == [7, 7]
+
+
+def test_이어_쓰는_안건은_id_와_완료_여부를_싣는다() -> None:
+    kept = AgendaDto(Tsid(500), None, "일정", True, True, (Tsid(1),))
+    (segment,) = build_settled_agendas(ProposalTimeline.of(flat(1)), settled(kept), POLICY).segments
+
+    assert (segment.agenda_id, segment.ref, segment.completed) == (Tsid(500), None, True)

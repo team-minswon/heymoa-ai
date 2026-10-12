@@ -1,6 +1,7 @@
 from dataclasses import dataclass
 
 from heymoa.application.dto.meeting_analysis.input import ProposalReferenceDto
+from heymoa.application.identifiers.tsid import Tsid
 
 __all__ = ["AgendaSectionDto", "SummaryResultDto", "SummarySentenceDto"]
 
@@ -17,14 +18,20 @@ class SummarySentenceDto:
 
 @dataclass(frozen=True, slots=True)
 class AgendaSectionDto:
-    """안건 하나의 요약입니다. 안건은 경계 사이 명제의 발화 순 연속 구간이고, 문장은 그 구간의 명제만 가리킵니다."""
+    """안건 하나의 요약입니다. 안건과 소속은 회의 뒤 확정이 정하고, 문장은 그 안건의 명제만 가리킵니다.
+
+    이어 쓰는 안건은 `agenda_id`, 새 안건은 요청 안 임시 참조 `ref` 를 갖습니다. 확정 대신 개수로 자른
+    구간이면 둘 다 없습니다. 소속 명제가 없는 안건(사람이 적었고 다루지 않은 안건)도 있습니다.
+    """
 
     ordinal: int
+    """요약 안의 순서입니다. 보관과 화면 순서에만 쓰고 server 에는 싣지 않습니다."""
+    agenda_id: Tsid | None
+    ref: str | None
     title: str
-    agenda: ProposalReferenceDto | None
-    """구간 안의 AGENDA 명제입니다. 없으면 None 입니다."""
+    completed: bool
     members: tuple[ProposalReferenceDto, ...]
-    """구간의 명제 전부입니다. 발화 순이고 AGENDA 명제도 들어 있습니다."""
+    """안건의 명제 전부입니다. 첫 인용 발화 순입니다."""
     description: tuple[SummarySentenceDto, ...]
     conclusions: tuple[SummarySentenceDto, ...]
     open_items: tuple[SummarySentenceDto, ...]
@@ -32,11 +39,11 @@ class AgendaSectionDto:
     def __post_init__(self) -> None:
         if self.ordinal < 1 or not self.title.strip():
             raise ValueError("안건 요약에는 양수 순번과 제목이 필요합니다")
+        if self.agenda_id is not None and self.ref is not None:
+            raise ValueError("안건은 id 와 임시 참조 중 하나만 갖습니다")
         inside = set(self.members)
-        if not self.members or len(inside) != len(self.members):
-            raise ValueError("안건의 명제가 비었거나 중복됩니다")
-        if self.agenda is not None and self.agenda not in inside:
-            raise ValueError("안건의 AGENDA 명제는 그 안건의 명제여야 합니다")
+        if len(inside) != len(self.members):
+            raise ValueError("안건의 명제가 중복됩니다")
         sentences = (*self.description, *self.conclusions, *self.open_items)
         if any(not set(s.proposals) <= inside for s in sentences):
             raise ValueError("안건 문장이 안건 밖 명제를 가리킵니다")
@@ -44,11 +51,16 @@ class AgendaSectionDto:
 
 @dataclass(frozen=True, slots=True)
 class SummaryResultDto:
-    """회의 전체의 한 줄 요약과 결정, 안건마다의 요약입니다. 안건이 없으면 셋 다 비어 있습니다."""
+    """회의 전체의 한 줄 요약과 결정, 안건마다의 요약입니다. 「안건 없음」 회의도 종합의 한 줄 요약과 결정은 있습니다.
+
+    어느 안건에도 속하지 않는 명제가 있을 수 있습니다. 결정 문장은 안건 밖 명제도 가리킬 수 있습니다.
+    """
 
     headline: str | None
     decisions: tuple[SummarySentenceDto, ...]
     sections: tuple[AgendaSectionDto, ...]
+    as_of_sequence: int | None = None
+    """이 안건 확정이 반영한 마지막 발화 sequence 입니다. 회의 뒤에는 종료 경계입니다."""
 
     def __post_init__(self) -> None:
         if [s.ordinal for s in self.sections] != list(range(1, len(self.sections) + 1)):
@@ -56,10 +68,5 @@ class SummaryResultDto:
         members = [ref for s in self.sections for ref in s.members]
         if len(set(members)) != len(members):
             raise ValueError("명제는 한 안건에만 놓입니다")
-        if not self.sections:
-            if self.headline is not None or self.decisions:
-                raise ValueError("안건이 없으면 한 줄 요약과 결정도 없습니다")
-        elif self.headline is None or not self.headline.strip():
+        if self.sections and (self.headline is None or not self.headline.strip()):
             raise ValueError("안건이 있으면 한 줄 요약이 있어야 합니다")
-        if any(not set(s.proposals) <= set(members) for s in self.decisions):
-            raise ValueError("결정 문장이 안건에 없는 명제를 가리킵니다")

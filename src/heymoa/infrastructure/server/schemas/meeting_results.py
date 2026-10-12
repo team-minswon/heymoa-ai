@@ -104,11 +104,14 @@ class _SummarySentenceBody(ServerBody):
 
 
 class _SummarySectionBody(ServerBody):
+    """안건 하나입니다. 이어 쓰는 안건은 `agenda_id`, 새 안건은 요청 안 임시 참조 `ref` 를 싣습니다(APP-1054)."""
+
     model_config = ConfigDict(extra="forbid")
-    ordinal: Annotated[int, Field(strict=True, gt=0)]
+    agenda_id: str | None = None
+    ref: str | None = None
     title: str = Field(min_length=1)
-    agenda: RelationReferenceBody | None
-    members: list[RelationReferenceBody]
+    completed: bool
+    proposal_ids: list[str]
     description: list[_SummarySentenceBody]
     conclusions: list[_SummarySentenceBody]
     open_items: list[_SummarySentenceBody]
@@ -116,6 +119,8 @@ class _SummarySectionBody(ServerBody):
 
 class MeetingSummaryBody(ServerBody):
     model_config = ConfigDict(extra="forbid")
+    as_of_sequence: int | None = None
+    """이 안건 확정이 반영한 마지막 발화 sequence 입니다."""
     headline: str | None
     decisions: list[_SummarySentenceBody]
     sections: list[_SummarySectionBody]

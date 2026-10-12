@@ -1,13 +1,15 @@
-"""모델이 준 안건 경계로 명제를 안건과 해석 처리 단위로 나눕니다. 모델 호출은 없습니다.
+"""확정한 안건으로 명제를 안건과 해석 처리 단위로 나눕니다. 모델 호출은 없습니다.
 
-명제를 첫 인용 발화 순으로 늘어놓고 경계마다 안건 하나(`AgendaSegment`)를 만듭니다. 하한보다 짧은
-안건은 앞 안건에 붙입니다. 상한을 넘는 안건은 나누지 않고 해석 호출의 처리 단위로만 고르게 나눕니다.
-관계와 안건 소속(BELONGS_TO)은 경계에 쓰지 않습니다. 같은 입력이면 같은 출력입니다.
+안건은 회의 뒤 확정(`settle_after_meeting`)이 정한 소속으로 묶고, 안건 안의 명제는 첫 인용 발화 순으로
+늘어놓습니다. 소속은 연속 구간이 아니어도 되고 어느 안건에도 속하지 않는 명제는 안건에 놓지 않습니다.
+상한을 넘는 안건은 나누지 않고 해석 호출의 처리 단위로만 고르게 나눕니다. 확정이 실패하면 개수로 자른
+연속 구간으로 물러섭니다. 같은 입력이면 같은 출력입니다.
 """
 
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 
+from heymoa.application.dto.agendas import NoteAgendasDto
 from heymoa.application.dto.meeting_analysis.agenda import AgendaDraftDto
 from heymoa.application.dto.meeting_analysis.input import (
     MeetingInputDto,
@@ -16,9 +18,15 @@ from heymoa.application.dto.meeting_analysis.input import (
 )
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.policies.meeting_analysis import AgendaSummaryPolicy
-from heymoa.domain.value_objects.proposal import ProposalKind
 
-__all__ = ["AgendaSegment", "AgendaUnit", "Agendas", "ProposalTimeline", "build_agendas"]
+__all__ = [
+    "AgendaSegment",
+    "AgendaUnit",
+    "Agendas",
+    "ProposalTimeline",
+    "build_agendas",
+    "build_settled_agendas",
+]
 
 _Boundary = tuple[int, str | None]
 """안건이 시작하는 0 기반 자리와 제목입니다."""
@@ -64,13 +72,17 @@ class ProposalTimeline:
 # 아래 세 타입은 `build_agendas` 의 결과 모양이라 함께 둡니다.
 @dataclass(frozen=True, slots=True)
 class AgendaSegment:
-    """경계 사이 명제의 발화 순 연속 구간입니다."""
+    """안건 하나와 그 소속 명제입니다. 명제는 첫 인용 발화 순입니다."""
 
     title: str | None
-    """모델이 준 제목입니다. 경계를 개수로 대신했으면 None 입니다."""
-    agenda: ProposalReferenceDto | None
-    """구간 안의 첫 AGENDA 명제입니다."""
+    """확정이 정한 제목입니다. 확정 대신 개수로 잘랐으면 None 입니다."""
+    agenda_id: Tsid | None
+    """이어 쓰는 안건의 id 입니다. 새 안건과 개수로 자른 구간은 None 입니다."""
+    ref: str | None
+    """새 안건의 요청 안 임시 참조입니다."""
+    completed: bool
     proposals: tuple[ProposalReferenceDto, ...]
+    """비어 있을 수 있습니다 — 사람이 회의 전에 적었고 회의에서 다루지 않은 안건입니다."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -115,10 +127,32 @@ def build_agendas(
     for ordinal, ((start, title), end) in enumerate(zip(segments, bounds[1:], strict=True), 1):
         proposals = ordered[start:end]
         refs = tuple(p.reference for p in proposals)
-        agenda = next((p.reference for p in proposals if p.kind is ProposalKind.AGENDA), None)
-        built.append(AgendaSegment(title, agenda, refs))
+        built.append(AgendaSegment(title, None, None, False, refs))
         units.extend(AgendaUnit(ordinal, piece) for piece in _split_evenly(refs, cap))
     return Agendas(tuple(built), tuple(units), {p.reference: p for p in ordered}, timeline)
+
+
+def build_settled_agendas(
+    timeline: ProposalTimeline, settled: NoteAgendasDto, policy: AgendaSummaryPolicy
+) -> Agendas:
+    """확정한 안건 순서대로 안건을 만들고, 안건마다 처리 단위로 나눕니다."""
+    order = {p.reference.id: n for n, p in enumerate(timeline.ordered)}
+    by_id = {p.reference.id: p.reference for p in timeline.ordered}
+    built: list[AgendaSegment] = []
+    units: list[AgendaUnit] = []
+    for ordinal, agenda in enumerate(settled.agendas, 1):
+        members = sorted((p for p in agenda.proposal_ids if p in by_id), key=order.__getitem__)
+        refs = tuple(by_id[p] for p in members)
+        built.append(
+            AgendaSegment(agenda.title, agenda.agenda_id, agenda.ref, agenda.completed, refs)
+        )
+        if refs:
+            units.extend(
+                AgendaUnit(ordinal, piece)
+                for piece in _split_evenly(refs, policy.max_unit_proposals)
+            )
+    proposals = {p.reference: p for p in timeline.ordered}
+    return Agendas(tuple(built), tuple(units), proposals, timeline)
 
 
 def _model_segments(drafts: tuple[AgendaDraftDto, ...], count: int) -> list[_Boundary]:
