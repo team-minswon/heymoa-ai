@@ -98,7 +98,7 @@ async def analyze_meeting(
                 _NoPriorAgendas(),
                 LangChainAgendaSettler(policies.agendas.final, policies.agendas, models, prompts),
             ),
-            policies.agendas.final_seconds,
+            policies.agendas.final_budget_seconds,
         ),
         report,
     )

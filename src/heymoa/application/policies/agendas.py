@@ -33,11 +33,11 @@ class AgendaSettlePolicy(BaseModel):
     """회의 중 확정 호출입니다. 직전 결과와 대표 명제만 봅니다."""
     final: MeetingCall
     """회의 뒤 확정 호출입니다. 전사 전체와 명제 전부를 봅니다."""
+    final_budget_seconds: float = Field(gt=0)
+    """회의 뒤 확정이 재시도까지 쓸 수 있는 시간입니다. 넘기면 회의 중 안건으로 물러섭니다.
 
-    @property
-    def final_seconds(self) -> float:
-        """회의 뒤 확정 호출을 빈 답 재시도까지 다 부른 시간입니다. 요약 그래프가 이만큼 기다린 뒤 물러섭니다."""
-        return (self.final.timeout_seconds + _CALL_SLACK_SECONDS) * self.empty_attempts
+    확정 뒤에도 해석이 회의 분석 실행 기한 안에 들어가야 해서 재시도 전부보다 짧을 수 있습니다.
+    """
 
     @model_validator(mode="after")
     def _require_lease_beyond_settle(self) -> "AgendaSettlePolicy":
@@ -47,4 +47,11 @@ class AgendaSettlePolicy(BaseModel):
             <= (self.live.timeout_seconds + _CALL_SLACK_SECONDS) * self.empty_attempts
         ):
             raise ValueError("회의 중 확정 담당이 확정 호출의 최악보다 길어야 합니다")
+        return self
+
+    @model_validator(mode="after")
+    def _require_budget_fits_one_call(self) -> "AgendaSettlePolicy":
+        """한 번도 끝까지 못 부르는 예산이면 회의 뒤 확정이 늘 물러섭니다."""
+        if self.final_budget_seconds < self.final.timeout_seconds:
+            raise ValueError("회의 뒤 확정 예산이 호출 한 번의 상한보다 짧습니다")
         return self

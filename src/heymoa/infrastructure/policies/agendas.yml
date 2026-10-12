@@ -17,3 +17,4 @@ final:
   effort: medium
   prompt: agenda/settle
   timeout_seconds: 120
+final_budget_seconds: 180

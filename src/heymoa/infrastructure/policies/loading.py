@@ -96,6 +96,17 @@ class Policies:
     agendas: AgendaSettlePolicy
     prompt_fallbacks: Mapping[str, str]
 
+    def __post_init__(self) -> None:
+        """회의 뒤 확정과 그 뒤 해석이 회의 분석 실행 기한 안에 들어가야 요약 전체가 취소되지 않습니다."""
+        meeting = self.meeting_analysis
+        if (
+            self.agendas.final_budget_seconds + meeting.agenda_summary.unit_timeout_seconds
+            >= meeting.run_timeout_seconds
+        ):
+            raise ValueError(
+                "회의 뒤 안건 확정 예산과 해석 단위 시간의 합이 실행 기한보다 짧아야 합니다"
+            )
+
     def call_sites(self) -> tuple[ModelSpec, ...]:
         """모델을 부르는 채팅 자리 전부입니다. 기동 검증이 이것을 게이트웨이와 대조합니다.
 
