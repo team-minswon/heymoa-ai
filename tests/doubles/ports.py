@@ -12,6 +12,11 @@ from heymoa.application.dto.live import LiveSnapshotDto, ProposalDto
 from heymoa.application.dto.meeting_analysis.agenda import AgendaSummaryDto
 from heymoa.application.dto.meeting_analysis.input import MeetingInputDto
 from heymoa.application.dto.meeting_analysis.project_relation import ProjectRelationInputDto
+from heymoa.application.dto.meeting_analysis.settled_agendas import (
+    Agendas,
+    ProposalTimeline,
+    SettledAgendas,
+)
 from heymoa.application.dto.meeting_analysis.summary import SummaryResultDto
 from heymoa.application.dto.notes import (
     NoteProposalsDto,
@@ -30,8 +35,6 @@ from heymoa.application.interfaces.proposal_index import (
     ShortlistQueryDto,
 )
 from heymoa.application.interfaces.turn_stream import TurnStream
-from heymoa.application.services.meeting_analysis.agenda.agendas import Agendas, ProposalTimeline
-from heymoa.application.services.meeting_analysis.agenda.meeting_agendas import SettledAgendas
 from heymoa.application.services.transcript_indexing_service import TranscriptIndexingService
 from heymoa.domain.exceptions import ContextUnavailableError
 from heymoa.domain.value_objects.transcript_unit import TranscriptUnitVo

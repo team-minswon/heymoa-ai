@@ -29,7 +29,7 @@ from heymoa.application.dto.meeting_analysis.result import (
     RegionResult,
     RelationResultDto,
 )
-from heymoa.application.services.meeting_analysis.agenda.meeting_agendas import SettledAgendas
+from heymoa.application.dto.meeting_analysis.settled_agendas import SettledAgendas
 from heymoa.application.services.meeting_analysis.meeting_generation_service import (
     MeetingGenerationService,
     Outcome,

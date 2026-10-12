@@ -6,32 +6,25 @@
 
 import asyncio
 from collections.abc import Awaitable, Callable
-from dataclasses import dataclass
 
 from heymoa.application.dto.agendas import NoteAgendasDto
 from heymoa.application.dto.meeting_analysis.agenda import UnitFailure
 from heymoa.application.dto.meeting_analysis.input import MeetingInputDto
+from heymoa.application.dto.meeting_analysis.settled_agendas import (
+    Agendas,
+    ProposalTimeline,
+    SettledAgendas,
+)
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.policies.meeting_analysis import AgendaSummaryPolicy
 from heymoa.application.services.agendas.meeting_settlement import MeetingAgendaSettlement
 from heymoa.application.services.meeting_analysis.agenda.agenda_readings import to_unit_failure
 from heymoa.application.services.meeting_analysis.agenda.agendas import (
-    Agendas,
-    ProposalTimeline,
     build_agendas,
     build_settled_agendas,
 )
 
-__all__ = ["SettledAgendas", "attempt_unit", "load_meeting_agendas", "settle_meeting_agendas"]
-
-
-@dataclass(frozen=True, slots=True)
-class SettledAgendas:
-    agendas: Agendas
-    segmentation: UnitFailure | None
-    """회의 뒤 확정이 실패해 물러섰으면 그 사유입니다."""
-    as_of: int
-    """고른 안건이 실제로 반영한 발화입니다."""
+__all__ = ["attempt_unit", "load_meeting_agendas", "settle_meeting_agendas"]
 
 
 async def settle_meeting_agendas(

@@ -58,7 +58,7 @@ project_relations:
   prompt: meeting/project-relations
   timeout_seconds: 90
 # 회의 간 연결(APP-827). 값은 실험 채택 구성(CDLM: luna medium · 후보 → 검증 2단계, exp/cross-meeting-links-1010)입니다.
-# 회의당 판정 호출은 후보 상한 + 검증 상한(10 + 5)이고, 안건 이어짐은 이번 안건마다 한 호출을 병렬로 붙입니다.
+# 회의당 판정 호출은 후보 상한 + 검증 상한(10 + 5)이고, 안건 이어짐은 이번 안건을 `agenda_batch` 씩 묶은 호출을 병렬로 붙입니다.
 meeting_links:
   candidate:
     model: openai/gpt-6-luna

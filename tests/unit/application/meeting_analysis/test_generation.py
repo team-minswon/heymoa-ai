@@ -37,6 +37,7 @@ from heymoa.application.dto.meeting_analysis.result import (
     RegionSuccessDto,
     RelationResultDto,
 )
+from heymoa.application.dto.meeting_analysis.settled_agendas import Agendas, SettledAgendas
 from heymoa.application.dto.meeting_analysis.summary import SummaryResultDto
 from heymoa.application.dto.project_analysis.input import ApprovedItemDto, ApprovedReferenceDto
 from heymoa.application.dto.project_knowledge import (
@@ -51,8 +52,6 @@ from heymoa.application.policies.meeting_analysis import (
     MeetingInputTooLargeError,
     ReadinessWaitPolicy,
 )
-from heymoa.application.services.meeting_analysis.agenda.agendas import Agendas
-from heymoa.application.services.meeting_analysis.agenda.meeting_agendas import SettledAgendas
 from heymoa.application.services.meeting_analysis.meeting_generation_service import (
     AgendaRoute,
     MeetingGenerationService,

@@ -17,9 +17,9 @@ from heymoa.application.dto.meeting_analysis.meeting_links import (
     AgendaSketchDto,
     PriorNoteDto,
 )
+from heymoa.application.dto.meeting_analysis.settled_agendas import AgendaSegment
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.policies.meeting_analysis import MeetingLinksPolicy
-from heymoa.application.services.meeting_analysis.agenda.agendas import AgendaSegment
 
 __all__ = [
     "AgendaLinkCall",

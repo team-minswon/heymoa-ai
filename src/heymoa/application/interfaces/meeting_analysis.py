@@ -34,11 +34,10 @@ from heymoa.application.dto.meeting_analysis.result import (
     RegionSuccessDto,
 )
 from heymoa.application.dto.meeting_analysis.run import MeetingAnalysisRunDto
+from heymoa.application.dto.meeting_analysis.settled_agendas import Agendas, SettledAgendas
 from heymoa.application.dto.project_knowledge import KnowledgeReaderDto
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.policies.callback import CallbackTarget
-from heymoa.application.services.meeting_analysis.agenda.agendas import Agendas
-from heymoa.application.services.meeting_analysis.agenda.meeting_agendas import SettledAgendas
 
 __all__ = [
     "AgendaSummarizer",

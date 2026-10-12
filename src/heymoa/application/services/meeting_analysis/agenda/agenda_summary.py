@@ -9,6 +9,7 @@ from collections.abc import Sequence
 from dataclasses import replace
 
 from heymoa.application.dto.meeting_analysis.input import MeetingInputDto
+from heymoa.application.dto.meeting_analysis.settled_agendas import Agendas, ProposalTimeline
 from heymoa.application.dto.meeting_analysis.summary import (
     AgendaSectionDto,
     SummaryResultDto,
@@ -20,7 +21,6 @@ from heymoa.application.services.meeting_analysis.agenda.agenda_readings import 
     LeadSynthesis,
     display_text,
 )
-from heymoa.application.services.meeting_analysis.agenda.agendas import Agendas, ProposalTimeline
 from heymoa.domain.value_objects.meeting_summary import CONCLUSION_KINDS
 from heymoa.domain.value_objects.proposal import ProposalStatus
 

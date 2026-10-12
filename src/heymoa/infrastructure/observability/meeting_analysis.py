@@ -26,6 +26,10 @@ _CONFLICT_CODES = ("MEETING_ANALYSIS_CONFLICT",)
 _OTHER_CODE = "OTHER"
 
 
+_LINK_STAGES = ("link_candidate", "link_verify", "agenda_embedding", "agenda_link")
+"""회의 간 연결 그래프(`link_graph`)가 실패를 세는 호출 자리입니다."""
+
+
 class MeetingAnalysisObserver:
     def __init__(self, meter: Meter | None = None) -> None:
         meter = meter or metrics.get_meter(__name__)
@@ -44,6 +48,9 @@ class MeetingAnalysisObserver:
         # 드문 사건이라 계열을 0 으로 먼저 둡니다. 첫 사건 때 생기면 increase() 가 그 표본을 놓칩니다.
         for outcome in get_args(ReleaseOutcome.__value__):
             self._releases.add(0, {"outcome": outcome})
+        self._link_failures = meter.create_counter("heymoa.meeting_analysis.link_failure")
+        for stage in _LINK_STAGES:
+            self._link_failures.add(0, {"stage": stage})
         self._callback_conflicts = meter.create_counter("heymoa.meeting_analysis.callback_conflict")
         for status in ("RUNNING", "TERMINAL"):
             for code in (*_CONFLICT_CODES, _OTHER_CODE):
@@ -52,6 +59,10 @@ class MeetingAnalysisObserver:
     def report_release(self, outcome: ReleaseOutcome) -> None:
         """종료 정리가 어떻게 끝났는지 셉니다. `conflict` 는 인수된 뒤라 남의 실행을 둔 것입니다."""
         self._releases.add(1, {"outcome": outcome})
+
+    def report_link_failure(self, stage: str) -> None:
+        """회의 간 연결 호출 하나가 실패해 그 연결이 빠진 것을 셉니다. RELATIONS 는 성공으로 나가 여기서만 보입니다."""
+        self._link_failures.add(1, {"stage": stage})
 
     def report_callback_conflict(self, status: str, code: str | None) -> None:
         """server 가 받지 않은(409) 콜백을 그 상태(`RUNNING`·`TERMINAL`)와 오류 코드로 셉니다. 모르는 코드는 `OTHER` 입니다."""

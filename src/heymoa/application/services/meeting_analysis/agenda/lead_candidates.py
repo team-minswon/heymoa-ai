@@ -18,8 +18,8 @@ from heymoa.application.dto.meeting_analysis.input import (
     MeetingUtteranceDto,
     ProposalReferenceDto,
 )
+from heymoa.application.dto.meeting_analysis.settled_agendas import Agendas
 from heymoa.application.policies.meeting_analysis import AgendaSummaryPolicy
-from heymoa.application.services.meeting_analysis.agenda.agendas import Agendas
 from heymoa.domain.value_objects.meeting_summary import CONCLUSION_KINDS
 from heymoa.domain.value_objects.proposal import ProposalKind
 

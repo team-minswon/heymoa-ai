@@ -40,6 +40,11 @@ from heymoa.application.dto.meeting_analysis.agenda import (
 )
 from heymoa.application.dto.meeting_analysis.input import MeetingInputDto
 from heymoa.application.dto.meeting_analysis.result import AnalysisRegion
+from heymoa.application.dto.meeting_analysis.settled_agendas import (
+    Agendas,
+    ProposalTimeline,
+    SettledAgendas,
+)
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.policies.meeting_analysis import AgendaSummaryPolicy
 from heymoa.application.services.agendas.meeting_settlement import MeetingAgendaSettlement
@@ -58,13 +63,8 @@ from heymoa.application.services.meeting_analysis.agenda.agenda_reconciliation i
     split_agendas,
 )
 from heymoa.application.services.meeting_analysis.agenda.agenda_summary import build_summary
-from heymoa.application.services.meeting_analysis.agenda.agendas import (
-    Agendas,
-    ProposalTimeline,
-)
 from heymoa.application.services.meeting_analysis.agenda.lead_candidates import lead_candidates
 from heymoa.application.services.meeting_analysis.agenda.meeting_agendas import (
-    SettledAgendas,
     attempt_unit,
     load_meeting_agendas,
     settle_meeting_agendas,

@@ -20,9 +20,9 @@ from heymoa.application.dto.meeting_analysis.input import (
     MeetingProposalDto,
     ProposalReferenceDto,
 )
+from heymoa.application.dto.meeting_analysis.settled_agendas import Agendas, AgendaUnit
 from heymoa.application.dto.meeting_analysis.summary import SummarySentenceDto
 from heymoa.application.policies.meeting_analysis import MeetingInputTooLargeError
-from heymoa.application.services.meeting_analysis.agenda.agendas import Agendas, AgendaUnit
 
 __all__ = [
     "AgendaReading",

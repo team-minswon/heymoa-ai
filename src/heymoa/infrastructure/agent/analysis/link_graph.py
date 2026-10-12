@@ -25,10 +25,10 @@ from heymoa.application.dto.meeting_analysis.meeting_links import (
     MeetingLinkDto,
 )
 from heymoa.application.dto.meeting_analysis.result import AnalysisRegion
+from heymoa.application.dto.meeting_analysis.settled_agendas import Agendas
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.meeting_analysis import MeetingLinkJudge, TextEmbedder
 from heymoa.application.policies.meeting_analysis import MeetingLinksPolicy
-from heymoa.application.services.meeting_analysis.agenda.agendas import Agendas
 from heymoa.application.services.meeting_analysis.relations.agenda_links import (
     AgendaLinkCall,
     agenda_link_calls,
@@ -49,6 +49,8 @@ from heymoa.infrastructure.observability import Callbacks
 __all__ = ["LangGraphMeetingLinker"]
 
 logger = logging.getLogger(__name__)
+
+type _ReportFailure = Callable[[str], None]
 
 
 class _LinkState(TypedDict, total=False):
@@ -89,12 +91,14 @@ class LangGraphMeetingLinker:
         policy: MeetingLinksPolicy,
         max_concurrency: int,
         callbacks: Callbacks = list,
+        report_failure: _ReportFailure = lambda _stage: None,
     ) -> None:
         self._policy = policy
         self._max_concurrency = max_concurrency
         self._callbacks = callbacks
-        self._links = _build_link_graph(judge, policy)
-        self._agendas = _build_agenda_graph(judge, embedder, policy)
+        quietly = _quietly(report_failure)
+        self._links = _build_link_graph(judge, policy, quietly)
+        self._agendas = _build_agenda_graph(judge, embedder, policy, quietly)
 
     async def link_meetings(
         self, inputs: MeetingInputDto, run_id: Tsid
@@ -127,11 +131,13 @@ class LangGraphMeetingLinker:
         }
 
 
-def _build_link_graph(judge: MeetingLinkJudge, policy: MeetingLinksPolicy) -> Any:
+def _build_link_graph(
+    judge: MeetingLinkJudge, policy: MeetingLinksPolicy, quietly: "_Quietly"
+) -> Any:
     graph = StateGraph(_LinkState)
-    graph.add_node("propose", _propose_node(judge), input_schema=_ProposeTask)
+    graph.add_node("propose", _propose_node(judge, quietly), input_schema=_ProposeTask)
     graph.add_node("gather", _pass)
-    graph.add_node("verify", _verify_node(judge), input_schema=_VerifyTask)
+    graph.add_node("verify", _verify_node(judge, quietly), input_schema=_VerifyTask)
     graph.add_conditional_edges(START, _propose_fan_out, ["propose"])
     graph.add_edge("propose", "gather")
     graph.add_conditional_edges("gather", _verify_fan_out(policy), ["verify", END])
@@ -140,11 +146,11 @@ def _build_link_graph(judge: MeetingLinkJudge, policy: MeetingLinksPolicy) -> An
 
 
 def _build_agenda_graph(
-    judge: MeetingLinkJudge, embedder: TextEmbedder, policy: MeetingLinksPolicy
+    judge: MeetingLinkJudge, embedder: TextEmbedder, policy: MeetingLinksPolicy, quietly: "_Quietly"
 ) -> Any:
     graph = StateGraph(_AgendaState)
-    graph.add_node("shortlist", _shortlist_node(embedder, policy))
-    graph.add_node("judge", _judge_node(judge), input_schema=_JudgeTask)
+    graph.add_node("shortlist", _shortlist_node(embedder, policy, quietly))
+    graph.add_node("judge", _judge_node(judge, quietly), input_schema=_JudgeTask)
     graph.add_edge(START, "shortlist")
     graph.add_conditional_edges("shortlist", _judge_fan_out, ["judge", END])
     graph.add_edge("judge", END)
@@ -160,10 +166,10 @@ def _propose_fan_out(state: _LinkState) -> list[Send]:
     return [Send("propose", _ProposeTask(run_id=state["run_id"], call=c)) for c in state["calls"]]
 
 
-def _propose_node(judge: MeetingLinkJudge) -> Any:
+def _propose_node(judge: MeetingLinkJudge, quietly: "_Quietly") -> Any:
     async def node(task: _ProposeTask) -> _LinkState:
         call = task["call"]
-        drafts = await _quietly(lambda: judge.propose_links(call, task["run_id"]), "link_candidate")
+        drafts = await quietly(lambda: judge.propose_links(call, task["run_id"]), "link_candidate")
         return {"hypotheses": list(hypotheses_from(call, drafts or ()))}
 
     return node
@@ -178,16 +184,16 @@ def _verify_fan_out(policy: MeetingLinksPolicy) -> Callable[[_LinkState], list[S
     return route
 
 
-def _verify_node(judge: MeetingLinkJudge) -> Any:
+def _verify_node(judge: MeetingLinkJudge, quietly: "_Quietly") -> Any:
     async def node(task: _VerifyTask) -> _LinkState:
         batch = task["batch"]
-        answers = await _quietly(lambda: judge.verify_links(batch, task["run_id"]), "link_verify")
+        answers = await quietly(lambda: judge.verify_links(batch, task["run_id"]), "link_verify")
         return {"links": list(links_from(batch, answers or ()))}
 
     return node
 
 
-def _shortlist_node(embedder: TextEmbedder, policy: MeetingLinksPolicy) -> Any:
+def _shortlist_node(embedder: TextEmbedder, policy: MeetingLinksPolicy, quietly: "_Quietly") -> Any:
     """이번 안건과 앞선 안건을 임베딩해 판정 묶음을 만듭니다. 임베딩이 실패하면 안건 이어짐 없이 끝납니다."""
 
     async def node(state: _AgendaState) -> _AgendaState:
@@ -196,7 +202,7 @@ def _shortlist_node(embedder: TextEmbedder, policy: MeetingLinksPolicy) -> Any:
         if not heres or not priors:
             return {"calls": ()}
         texts = [sketch_text(a.sketch) for a in heres] + [sketch_text(a.sketch) for a in priors]
-        vectors = await _quietly(lambda: embedder.embed_texts(texts), "agenda_embedding")
+        vectors = await quietly(lambda: embedder.embed_texts(texts), "agenda_embedding")
         if vectors is None:
             return {"calls": ()}
         split = len(heres)
@@ -210,10 +216,10 @@ def _judge_fan_out(state: _AgendaState) -> list[Send] | str:
     return sends or END
 
 
-def _judge_node(judge: MeetingLinkJudge) -> Any:
+def _judge_node(judge: MeetingLinkJudge, quietly: "_Quietly") -> Any:
     async def node(task: _JudgeTask) -> _AgendaState:
         call = task["call"]
-        drafts = await _quietly(
+        drafts = await quietly(
             lambda: judge.link_agendas(call.inputs, task["run_id"]), "agenda_link"
         )
         return {"links": list(agenda_links_from(call, drafts or ()))}
@@ -221,12 +227,20 @@ def _judge_node(judge: MeetingLinkJudge) -> Any:
     return node
 
 
-async def _quietly[T](call: Callable[[], Awaitable[T]], stage: str) -> T | None:
-    """호출 하나의 실패를 그 호출의 결과 없음으로 바꿉니다. 취소는 그대로 올립니다."""
-    try:
-        return await call()
-    except Exception as error:  # noqa: BLE001 — 호출 하나가 실패해도 나머지 연결은 냅니다.
-        logger.warning(
-            "회의 간 연결 호출 실패: stage=%s exception_type=%s", stage, type(error).__name__
-        )
-        return None
+type _Quietly = Callable[[Callable[[], Awaitable[Any]], str], Awaitable[Any]]
+
+
+def _quietly(report_failure: _ReportFailure) -> _Quietly:
+    """호출 하나의 실패를 그 호출의 결과 없음으로 바꾸고 셉니다. 취소는 그대로 올립니다."""
+
+    async def run(call: Callable[[], Awaitable[Any]], stage: str) -> Any:
+        try:
+            return await call()
+        except Exception as error:  # noqa: BLE001 — 호출 하나가 실패해도 나머지 연결은 냅니다.
+            logger.warning(
+                "회의 간 연결 호출 실패: stage=%s exception_type=%s", stage, type(error).__name__
+            )
+            report_failure(stage)
+            return None
+
+    return run

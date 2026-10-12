@@ -19,6 +19,7 @@ from heymoa.application.dto.meeting_analysis.result import (
     RegionSuccessDto,
     RelationResultDto,
 )
+from heymoa.application.dto.meeting_analysis.settled_agendas import SettledAgendas
 from heymoa.application.dto.meeting_analysis.summary import SummaryResultDto
 from heymoa.application.identifiers.tsid import Tsid, new_tsid
 from heymoa.application.interfaces.meeting_analysis import (
@@ -34,7 +35,6 @@ from heymoa.application.policies.meeting_analysis import (
     MeetingInputTooLargeError,
 )
 from heymoa.application.services.failure_sites import first_stack, raise_site, schema_fields
-from heymoa.application.services.meeting_analysis.agenda.meeting_agendas import SettledAgendas
 from heymoa.application.services.meeting_analysis.relations.generation import (
     generate_assignment_drafts,
     generate_project_drafts,
@@ -84,6 +84,7 @@ class MeetingGenerationService:
     """회의 뒤 분석의 영역 하나씩을 한 판 기한 안에서 만들고 실패를 사유 코드로 옮깁니다.
 
     영역을 어떤 순서로, 무엇과 함께 돌릴지는 이것을 부르는 흐름(`MeetingRegionGeneration` 구현)이 정합니다.
+    파일이 쪼개는 선을 넘지만 영역마다 같은 기한(`_before`)·실패 사유(`_attempt`)를 거쳐야 해서 한 클래스에 둡니다.
     """
 
     def __init__(

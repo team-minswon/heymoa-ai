@@ -13,10 +13,10 @@ from heymoa.application.dto.meeting_analysis.input import (
     ProposalReferenceDto,
     SourceReadDto,
 )
+from heymoa.application.dto.meeting_analysis.settled_agendas import ProposalTimeline
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.policies.meeting_analysis import AgendaSummaryPolicy
 from heymoa.application.services.meeting_analysis.agenda.agendas import (
-    ProposalTimeline,
     build_agendas,
     build_settled_agendas,
 )
