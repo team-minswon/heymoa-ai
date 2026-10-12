@@ -1,7 +1,7 @@
 # 회의 간 연결 판정과 프로젝트 요약 교체 — 구현 순서
 
 - 이슈: [APP-827](https://linear.app/minswon/issue/APP-827)
-- spec: docs `docs/app-827/cross-meeting-links:projects/PRO-36-프로젝트-맥락-연결/spec/APP-827/spec.md` @ `87101e7` (계약 제안 `docs/openapi.yaml` 같은 폴더)
+- spec: docs `docs/app-827/cross-meeting-links:projects/PRO-36-프로젝트-맥락-연결/spec/APP-827/spec.md` @ `6c3fd66` (계약 제안 `docs/openapi.yaml` 같은 폴더)
 - 프로젝트 브랜치: `pro-36/회의-간-연결` ← `dev`
 - APP 브랜치: `feat/app-827/cross-meeting-links` ← `pro-36/회의-간-연결`
 - 병합: APP → PRO 는 squash(`merge-worktree.sh`, APP-1054·APP-925 가 PRO 에 들어간 뒤), PRO → dev 는 rebase
