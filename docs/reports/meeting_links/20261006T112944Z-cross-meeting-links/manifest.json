@@ -1,0 +1,47 @@
+{
+  "experiment": "cross-meeting-links",
+  "code_tag": "exp/cross-meeting-links-1010",
+  "code_commit": "b4809f39",
+  "adopted": {
+    "tag_prefix": "cdlm",
+    "runs": 4,
+    "student": [
+      "gpt-6-luna",
+      "medium"
+    ],
+    "teacher": [
+      "gpt-6-sol",
+      "medium"
+    ],
+    "judge": "claude sonnet (subscription)",
+    "prompt_hashes": {
+      "candidate": "8b186f83054b",
+      "verify": "5ffd81f9eae2"
+    },
+    "gates": [
+      "closed-definition",
+      "decision-completion-to-succession"
+    ]
+  },
+  "baseline": {
+    "tag_prefix": "base",
+    "runs": 7,
+    "student": [
+      "gpt-6-luna",
+      "low"
+    ]
+  },
+  "sample": {
+    "series": 31,
+    "sources": {
+      "ops": 2,
+      "ami": 27,
+      "icsi": 2
+    },
+    "split": "tune",
+    "holdout_opened": false,
+    "inject_set": "v2"
+  },
+  "rubric": "relations.md as of 2026-10-10 13:53; runs scored earlier were rejudged on 2026-10-12",
+  "records": "s3://heymoa-prod-benchmarks-110080810555/experiments/cross-meeting-links/"
+}
