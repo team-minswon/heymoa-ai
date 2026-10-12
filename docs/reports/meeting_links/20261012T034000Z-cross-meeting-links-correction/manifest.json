@@ -1,0 +1,9 @@
+{
+  "experiment": "cross-meeting-links",
+  "corrects": "20261006T112944Z-cross-meeting-links",
+  "judge": "claude sonnet (subscription), MEETING_LINKS_JUDGE=v3 (judge-v3.md + relations.md)",
+  "rejudged": "strong relations only (대체·취소·완료·해결)",
+  "runs": {"baseline": "base-r7..r13", "adopted": "cdlm-r1..r4", "partial_change": "pc-r1"},
+  "previous_grades_kept_as": "runs/*/links.judgemd.jsonl",
+  "records": "s3://heymoa-prod-benchmarks-110080810555/experiments/cross-meeting-links/"
+}
