@@ -95,7 +95,6 @@ def _to_agendas(body: NoteAgendasBody, path: str) -> NoteAgendasDto:
                     ref=None,
                     title=a.title,
                     completed=a.completed,
-                    planned=a.planned,
                     proposal_ids=tuple(parse_wire_tsid(p, path) for p in a.proposal_ids),
                 )
                 for a in body.agendas

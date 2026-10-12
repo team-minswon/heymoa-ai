@@ -19,14 +19,12 @@ class AgendaDto:
     """노트의 안건 하나입니다. 명제를 묶는 스코프이고 server 의 안건 행 원소 하나입니다.
 
     이미 있는 안건은 `agenda_id`, 이번에 새로 생긴 안건은 요청 안 임시 참조 `ref` 를 갖습니다.
-    `planned` 는 server 가 매기는 값이라 읽기만 합니다 — 사람이 회의 전에 적은 안건입니다.
     """
 
     agenda_id: Tsid | None
     ref: str | None
     title: str
     completed: bool
-    planned: bool
     proposal_ids: tuple[Tsid, ...]
 
     def __post_init__(self) -> None:

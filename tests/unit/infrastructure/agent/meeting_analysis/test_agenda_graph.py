@@ -1144,8 +1144,8 @@ def live(*agendas: AgendaDto) -> Prior:
     return Prior(NoteAgendasDto(20, agendas))
 
 
-def kept(number: int, title: str, *members: int, planned: bool = False) -> AgendaDto:
-    return AgendaDto(Tsid(500 + number), None, title, False, planned, tuple(map(Tsid, members)))
+def kept(number: int, title: str, *members: int) -> AgendaDto:
+    return AgendaDto(Tsid(500 + number), None, title, False, tuple(map(Tsid, members)))
 
 
 LIVE = live(kept(1, "회의 중 일정", 1, 2, 3), kept(2, "회의 중 예산", 4, 5, 6))
@@ -1201,7 +1201,7 @@ async def test_안건_행을_못_읽으면_요약을_실패시켜_재시도에_�
 
 
 async def test_명제가_없는_회의는_사람이_적은_안건을_그대로_둡니다() -> None:
-    summary = await summarize(meeting(), Agendas(), prior=live(kept(1, "예산", planned=True)))
+    summary = await summarize(meeting(), Agendas(), prior=live(kept(1, "예산")))
 
     assert [s.title for s in summary.result.sections] == ["예산"]
 
@@ -1227,16 +1227,12 @@ async def test_확정이_정한_제목을_해석_제목이_덮지_않습니다()
     assert titles(summary) == ["안건 제목"]
 
 
-async def test_다루지_않은_사람이_적은_안건은_명제_없이_제목으로_남습니다() -> None:
-    planned = live(kept(1, "예산", planned=True))
+async def test_소속이_없어진_회의_중_안건은_요약에서_빠집니다() -> None:
     settler = Settler((("예산", ()), ("일정", None)))
 
-    summary = await summarize(decisions(3), Agendas(), settler=settler, prior=planned)
+    summary = await summarize(decisions(3), Agendas(), settler=settler, prior=live(kept(1, "예산")))
 
-    assert [(s.agenda_id, s.title, s.members) for s in summary.result.sections] == [
-        (Tsid(501), "예산", ()),
-        (None, "일정", (ref(1), ref(2), ref(3))),
-    ]
+    assert [s.title for s in summary.result.sections] == ["일정"]
 
 
 async def test_어느_안건에도_없는_명제는_어느_요약_안건에도_없습니다() -> None:

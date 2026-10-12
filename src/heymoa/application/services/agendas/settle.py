@@ -30,7 +30,7 @@ async def settle_during_meeting(
     if not proposals:
         return None
     if len(proposals) < policy.fresh_until_proposals:
-        request, numbering = build_fresh_request(prior, proposals, None)
+        request, numbering = build_fresh_request(proposals, None)
     else:
         request, numbering = build_incremental_request(prior, proposals, policy.representatives)
     answer = await settler.settle(request, run_key)
@@ -51,7 +51,7 @@ async def settle_after_meeting(
     """회의 뒤 확정입니다. 전사와 명제 전부로 새로 확정하고, 이어지는 안건은 직전 id 를 잇습니다."""
     if not proposals:
         return None
-    request, numbering = build_fresh_request(prior, proposals, transcript)
+    request, numbering = build_fresh_request(proposals, transcript)
     answer = await settler.settle(request, run_key)
     if answer is None:
         return None

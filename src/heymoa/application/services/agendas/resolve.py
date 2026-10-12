@@ -29,9 +29,9 @@ def resolve_answer(
     """확정 답을 노트의 안건 묶음 전체로 만듭니다.
 
     안건 번호는 먼저 소속이 가장 많이 겹치는 직전 안건에 일대일로 잇고, 남은 번호가 출발점 번호와 같으면
-    그 안건을 잇습니다(소속이 없는 사람이 적은 안건). 둘 다 아니면 새 안건입니다. 보내지 않은 명제는
+    그 안건을 잇습니다. 둘 다 아니면 새 안건입니다. 보내지 않은 명제는
     직전 안건의 대표가 가장 많이 옮겨 간 안건을 따라가야 합치기·빼기가 남습니다. 소속이 없어진 안건은
-    지우되 사람이 적은 안건(`planned`)은 남깁니다.
+    지웁니다.
 
     Args:
         numbering: 요청의 안건 번호 1… 이 가리키는 출발점 안건.
@@ -99,7 +99,7 @@ def _agendas(
     before = {a.key: a for a in prior.agendas}
     out = [_carried(old, settled.get(key), members) for key, old in before.items()]
     out += [_created(key, new, members) for key, new in settled.items() if key not in before]
-    return tuple(a for a in out if a.proposal_ids or a.planned)
+    return tuple(a for a in out if a.proposal_ids)
 
 
 def _carried(
@@ -110,7 +110,6 @@ def _carried(
         ref=old.ref,
         title=new.title if new is not None else old.title,
         completed=new.completed if new is not None else old.completed,
-        planned=old.planned,
         proposal_ids=tuple(p for p, k in members.items() if k == old.key),
     )
 
@@ -121,6 +120,5 @@ def _created(key: _Target, new: SettledAgendaDto, members: dict[Tsid, _Target | 
         ref=str(key),
         title=new.title,
         completed=new.completed,
-        planned=False,
         proposal_ids=tuple(p for p, k in members.items() if k == key),
     )

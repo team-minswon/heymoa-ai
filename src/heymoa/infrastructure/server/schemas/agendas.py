@@ -9,7 +9,6 @@ class AgendaBody(ServerBody):
     agenda_id: str
     title: str
     completed: bool
-    planned: bool
     proposal_ids: tuple[str, ...]
 
 
@@ -19,7 +18,7 @@ class NoteAgendasBody(ServerBody):
 
 
 class AgendaWriteBody(ServerBody):
-    """이어 쓰는 안건은 `agenda_id`, 새 안건은 `ref` 하나만 싣습니다. `planned` 는 server 가 매깁니다."""
+    """이어 쓰는 안건은 `agenda_id`, 새 안건은 `ref` 하나만 싣습니다."""
 
     agenda_id: str | None = None
     ref: str | None = None

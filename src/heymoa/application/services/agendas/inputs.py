@@ -14,26 +14,23 @@ __all__ = ["build_fresh_request", "build_incremental_request"]
 
 
 def build_fresh_request(
-    prior: NoteAgendasDto,
-    proposals: Sequence[SettleProposalDto],
-    transcript: tuple[tuple[int, str, str], ...] | None,
+    proposals: Sequence[SettleProposalDto], transcript: tuple[tuple[int, str, str], ...] | None
 ) -> tuple[SettleRequestDto, tuple[AgendaDto, ...]]:
-    """명제 전부를 출발점 소속 없이 넣습니다. 사람이 적은 안건은 제목만 싣습니다.
+    """명제 전부를 출발점 없이 넣습니다.
 
     직전 소속을 출발점으로 주면 회의 초반에 잘게 쪼갠 결이 끝까지 남아서, 명제가 적을 때와 회의 뒤에는
-    새로 확정합니다. 사람이 적은 안건은 제목을 모르면 같은 안건을 새로 만들어 중복되므로 제목만 줍니다.
+    새로 확정합니다. 직전 안건 id 는 결과를 풀 때 소속 겹침으로 잇습니다.
 
     Returns:
-        요청과, 요청의 안건 번호 1… 이 가리키는 출발점 안건입니다.
+        요청과, 요청의 안건 번호가 가리키는 출발점 안건(없음)입니다.
     """
-    numbering = tuple(a for a in prior.agendas if a.planned)
     request = SettleRequestDto(
         proposals=tuple(sorted(proposals, key=lambda p: p.last_sequence)),
-        prior_titles=tuple((a.title, a.completed) for a in numbering),
+        prior_titles=(),
         prior_members=(),
         transcript=transcript,
     )
-    return request, numbering
+    return request, ()
 
 
 def build_incremental_request(

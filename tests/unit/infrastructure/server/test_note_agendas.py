@@ -21,7 +21,6 @@ ROW = {
             "agendaId": AGENDA.to_string(),
             "title": "예산",
             "completed": False,
-            "planned": True,
             "proposalIds": [PROPOSAL.to_string()],
         }
     ],
@@ -38,14 +37,14 @@ def _agendas(status: int, body: dict[str, Any], seen: list[httpx.Request]) -> Ht
     return HttpNoteAgendas(client)
 
 
-async def test_load_reads_planned_and_members() -> None:
+async def test_load_reads_members() -> None:
     loaded = await _agendas(200, ROW, []).load_agendas(NOTE)
-    assert loaded.agendas[0].planned and loaded.agendas[0].proposal_ids == (PROPOSAL,)
+    assert loaded.agendas[0].proposal_ids == (PROPOSAL,)
 
 
-async def test_save_sends_ref_for_new_agenda_without_planned() -> None:
+async def test_save_sends_ref_for_new_agenda() -> None:
     seen: list[httpx.Request] = []
-    new = AgendaDto(None, "new-3", "일정", False, False, (PROPOSAL,))
+    new = AgendaDto(None, "new-3", "일정", False, (PROPOSAL,))
     await _agendas(200, ROW, seen).save_agendas(NOTE, NoteAgendasDto(41, (new,)))
     assert json.loads(seen[0].content) == {
         "asOfSequence": 41,

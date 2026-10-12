@@ -196,7 +196,7 @@ def settled(*agendas: AgendaDto) -> NoteAgendasDto:
 
 
 def agenda(ref_: str, *members: int, title: str = "일정") -> AgendaDto:
-    return AgendaDto(None, ref_, title, False, False, tuple(Tsid(n) for n in members))
+    return AgendaDto(None, ref_, title, False, tuple(Tsid(n) for n in members))
 
 
 def test_확정한_안건의_명제는_첫_인용_발화_순으로_놓는다() -> None:
@@ -264,7 +264,7 @@ def test_상한을_넘는_확정_안건은_처리_단위로만_고르게_나눈�
 
 
 def test_이어_쓰는_안건은_id_와_완료_여부를_싣는다() -> None:
-    kept = AgendaDto(Tsid(500), None, "일정", True, True, (Tsid(1),))
+    kept = AgendaDto(Tsid(500), None, "일정", True, (Tsid(1),))
     (segment,) = build_settled_agendas(ProposalTimeline.of(flat(1)), settled(kept), POLICY).segments
 
     assert (segment.agenda_id, segment.ref, segment.completed) == (Tsid(500), None, True)
