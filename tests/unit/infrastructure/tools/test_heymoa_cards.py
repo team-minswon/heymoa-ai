@@ -1,4 +1,4 @@
-"""heymoa 쓰기의 승인 카드 ⇔ 실제 요청. 20개 도구마다 실제로 보낸 요청의 대상과 본문 값이 카드에 빠짐없이 있는가.
+"""heymoa 쓰기의 승인 카드 ⇔ 실제 요청. 17개 도구마다 실제로 보낸 요청의 대상과 본문 값이 카드에 빠짐없이 있는가.
 
 카드는 승인 노드가 얹는 바뀌기 전 값(`BEFORE`)과 모델 인자로 만들고, 요청은 같은 값을 state 에 둔 채 도구를
 실제로 돌려 받습니다. 둘을 따로 만들어 비교해야 카드가 요청과 갈라지는 날 이 시험이 깨집니다.
@@ -39,7 +39,6 @@ T2 = "0TASK00000002"
 R = "0REV1EW000001"
 U = "0VSER00000001"
 G = "0GVEST0000001"
-A = "0AGENDA000001"
 S = "0SEGMENT00001"
 X = "0N0T1F1CAT001"
 
@@ -52,7 +51,6 @@ NAMED_IDS = {
     U: "김멤버",
     "0VSER00000002": "이멤버",
     G: "김손님",
-    A: "출시 일정",
 }
 """카드 전에 읽은 이름입니다. 발언·알림은 읽을 이름이 없어 일반 명사로 섭니다."""
 
@@ -149,7 +147,7 @@ LABEL = re.compile(LABEL_PATTERN)
 SPECS = {spec.name: spec for spec in tool_specs(RENDERING) if spec.kind == "write"}
 
 
-def test_시험이_20개_도구를_모두_덮는다() -> None:
+def test_시험이_17개_도구를_모두_덮는다() -> None:
     assert set(CASES) == set(SPECS)
 
 
