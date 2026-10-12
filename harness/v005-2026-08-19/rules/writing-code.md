@@ -80,6 +80,18 @@ flowchart TD
 | I | "Keep interfaces small so that users don't end up depending on things they don't need." | port는 부르는 쪽이 실제로 쓰는 메서드만 갖습니다 |
 | D | "Depend in the direction of abstraction. High level modules should not depend upon low level details." | use case는 `TranscriptAnalyzer`를 알지 `LangGraphAnalyzer`를 모릅니다 |
 
+**표를 외우는 것보다 아래 넷을 어기지 않는 것이 중요합니다.** 넷 다 실제로 어겼다가 되돌린 자리입니다(APP-1054).
+
+- **공통 클래스는 같이 바뀌는 것만 묶습니다(S).** 두 유스케이스가 한 클래스의 메서드로 들어가 있고 실제로
+  공유하는 것이 몇 줄뿐이면, 유스케이스마다 클래스를 따로 두고 공유하는 부분은 함수로 뺍니다. 정책 값을 한쪽만
+  쓰면 그 클래스는 이미 둘입니다. `X | None` 인자로 쓰임새를 가르는 것도 플래그 인자입니다
+- **유스케이스 본문은 application 에 둡니다(S·D).** 순서·물러서기·실패 처리를 그래프 노드나 일꾼 안에 쓰면
+  규칙이 infrastructure 로 샙니다. 노드와 일꾼은 유스케이스를 부르기만 합니다
+- **바깥 층 클래스가 생성자에서 안쪽 객체를 만들지 않습니다(D).** 만드는 곳은 `container/` 하나이고, 받는 쪽은
+  만들어진 것을 받습니다. 정책에서 값을 계산해 넘겨야 하면 그 계산은 정책의 속성입니다
+- **port 는 바깥 기술을 숨길 때만 만듭니다(I).** application 안에서 끝나는 흐름은 port 없이 클래스를 바로 부릅니다.
+  port 가 늘었으면 먼저 이 점을 의심합니다. 분기·병렬·대기가 없는 일직선 흐름은 그래프로 감싸지 않습니다
+
 ## 함수와 클래스
 
 - 함수는 작게 쓰고 하나만 하게 합니다. 인자는 적을수록 좋습니다
