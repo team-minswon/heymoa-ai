@@ -13,6 +13,8 @@ from heymoa.application.dto.meeting_analysis.agenda import (
     DecisionSynthesisInputDto,
     NumberedSentenceDraftDto,
     ReconciliationInputDto,
+    TopicLineDraftDto,
+    TopicOverviewDto,
 )
 from heymoa.application.dto.meeting_analysis.input import MeetingInputDto, MeetingProposalDto
 from heymoa.application.dto.meeting_analysis.summary import SummarySentenceDto
@@ -61,7 +63,11 @@ async def test_결정_종합의_번호를_옮기고_제목의_명제_번호를_�
     meeting: MeetingInputDto,
 ) -> None:
     model = Model(
-        {"headline": "캐시 도입 결정 [D1]", "decisions": [sentence("캐시를 도입합니다.", "D1")]}
+        {
+            "headline": "캐시 도입 결정 [D1]",
+            "decisions": [sentence("캐시를 도입합니다.", "D1")],
+            "topic_lines": [],
+        }
     )
     inputs = DecisionSynthesisInputDto(ordered(meeting)[:2], ())
 
@@ -156,7 +162,7 @@ def test_해석_근거_번호는_입력_번호만_고르고_빈_배열도_받습
 
 
 def test_결정_목록은_도입_상한까지입니다() -> None:
-    schema = synthesis_output(4, 2).model_json_schema()
+    schema = synthesis_output(4, 2, 1).model_json_schema()
     assert schema["properties"]["decisions"]["maxItems"] == 2
 
 
@@ -203,3 +209,24 @@ async def test_그래프_노드_안의_모델_호출은_노드의_trace_아래�
     await RunnableLambda(node).ainvoke(None, {"callbacks": [nested]})
 
     assert "generate-meeting-agenda_reading" in nested.names
+
+
+def test_주제_한_줄은_입력_주제_번호만_고릅니다() -> None:
+    schema = synthesis_output(4, 2, 2).model_json_schema()
+    assert schema["$defs"]["TopicLineOutput"]["properties"]["topic"]["enum"] == ["T1", "T2"]
+
+
+async def test_주제_한_줄의_번호를_옮기고_명제_번호를_지웁니다(meeting: MeetingInputDto) -> None:
+    model = Model(
+        {
+            "headline": "캐시",
+            "decisions": [],
+            "topic_lines": [{"topic": "T1", "text": "반복 조회가 병목이다 (D1)"}],
+        }
+    )
+    topic = TopicOverviewDto(1, "조회 성능", (), ())
+    inputs = DecisionSynthesisInputDto(ordered(meeting)[:2], (), (topic,))
+
+    draft = await build(model).synthesize_decisions(inputs, Tsid(9))
+
+    assert draft.topic_lines == (TopicLineDraftDto(1, "반복 조회가 병목이다"),)

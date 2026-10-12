@@ -55,7 +55,7 @@ def summary() -> SummaryResultDto:
         (SummarySentenceDto("결정했습니다.", (decision,)),),
         (),
     )
-    planned = AgendaSectionDto(2, None, "a2", "예산", False, (), (), (), ())
+    planned = AgendaSectionDto(2, None, "a2", "예산", False, (), (), (), (), "예산 상한을 정한다")
     return SummaryResultDto(
         "한 줄",
         (SummarySentenceDto("결정했습니다.", (decision, outside)),),
@@ -142,4 +142,11 @@ def test_옛_평가_성공_보관본은_퇴역_실패로_읽습니다() -> None:
     stored = encode_region(ArchivedRegionDto(AnalysisRegion.EVALUATION, Tsid(9), body, None))
     assert decode_region(stored) == ArchivedRegionDto(
         AnalysisRegion.EVALUATION, None, None, EVALUATION_RETIRED
+    )
+
+
+def test_보관한_안건_한_줄_요약이_wire_로_나갑니다() -> None:
+    assert (
+        _wire().model_dump(mode="json", by_alias=True)["sections"][1]["summary"]
+        == "예산 상한을 정한다"
     )

@@ -31,6 +31,7 @@ from heymoa.application.dto.meeting_analysis.agenda import (
     NumberedSentenceDraftDto,
     ReconciliationDraftDto,
     ReconciliationInputDto,
+    TopicLineDraftDto,
     UnitFailure,
 )
 from heymoa.application.dto.meeting_analysis.input import (
@@ -724,6 +725,16 @@ async def test_종합이_해석_뒤에_돌면_해석_결론을_싣습니다() ->
     await summarize(decisions(3), generator, policy)
 
     assert [s.text for s in generator.syntheses[0].conclusions] == ["첫 결정을 정했습니다."]
+
+
+async def test_종합의_주제_한_줄이_그_안건의_한_줄_요약이_됩니다() -> None:
+    line = TopicLineDraftDto(2, "예산 상한을 정한다")
+    generator = Agendas(synthesis=DecisionSynthesisDraftDto("회의 제목", (), (line,)))
+    policy = POLICY.model_copy(update={"synthesize_with_reading": False})
+
+    summary = await summarize(decisions(6), generator, policy, settler=Settler(TWO_AGENDAS))
+
+    assert [p.summary for p in summary.result.sections] == [None, "예산 상한을 정한다"]
 
 
 async def test_종합이_해석_뒤에_돌면_모든_처리_단위의_해석을_기다려_한_번_돕니다() -> None:

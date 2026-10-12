@@ -22,6 +22,7 @@ __all__ = [
     "DecisionSynthesisInputDto",
     "DroppedItemsDto",
     "NumberedSentenceDraftDto",
+    "TopicLineDraftDto",
     "ReconciliationDraftDto",
     "ReconciliationInputDto",
     "UnitFailure",
@@ -54,6 +55,8 @@ class AgendaReadingDraftDto:
 
 @dataclass(frozen=True, slots=True)
 class TopicOverviewDto:
+    agenda: int
+    """요약 안의 안건 순번(1 기반)입니다. 해석이 없어 빠진 안건이 있어도 한 줄이 제 안건에 붙게 합니다."""
     title: str
     description: tuple[str, ...]
     open_items: tuple[str, ...]
@@ -70,9 +73,17 @@ class DecisionSynthesisInputDto:
 
 
 @dataclass(frozen=True, slots=True)
+class TopicLineDraftDto:
+    topic: int
+    """입력 주제의 1 기반 번호입니다."""
+    text: str
+
+
+@dataclass(frozen=True, slots=True)
 class DecisionSynthesisDraftDto:
     headline: str
     decisions: tuple[NumberedSentenceDraftDto, ...]
+    topic_lines: tuple[TopicLineDraftDto, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)

@@ -113,7 +113,8 @@ flowchart LR
 - 되돌리기: revert, 칸 이름은 그대로라 server·web 영향 없음
 
 ### 11. 안건 한 줄 요약 (server 칸이 정해진 뒤 — server 가 모르는 callback 칸을 거절하므로 server 가 먼저)
-- 바꾸는 것: `meeting/agenda-reading` 출력에 한 줄 요약 칸, `outputs/` 스키마, 조립(`agenda_summary.py`)·wire(`meeting_results.py` SUMMARY sections)·보관본
+- 구현에서 바뀐 것: 한 줄은 해석이 아니라 결정 종합 출력(`topic_lines`, 주제 번호 `T1`…)에 둔다. 측정한 OS2 가 회의 한 문장과 주제 한 줄을 한 호출에서 냈고, 10단계로 종합이 해석 결과를 받으므로 같은 구성이다. 주제 번호는 안건 순번으로 옮기고(`TopicOverviewDto.agenda`), 못 쓰는 줄은 그 줄만 버린다. wire 는 비면 칸을 뺀다(`exclude_if`)
+- 바꾸는 것: `meeting/decision-synthesis` 출력에 주제 한 줄, 조립(`agenda_summary.py`)·wire(`meeting_results.py` SUMMARY sections)·보관본
 - 검증: `test_output_schemas.py` 포함 단위, 짝 검사
 - 되돌리기: revert. server 칸은 선택이라 비어도 된다
 

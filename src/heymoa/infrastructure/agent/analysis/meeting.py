@@ -184,7 +184,7 @@ class LangChainMeetingGenerator:
         synthesis = await self._generate(
             render_synthesis(inputs, cap),
             self._policy.decision_synthesis,
-            synthesis_output(len(inputs.proposals), cap),
+            synthesis_output(len(inputs.proposals), cap, len(inputs.topics)),
             AnalysisRegion.SUMMARY,
             run_id,
             "decision_synthesis",

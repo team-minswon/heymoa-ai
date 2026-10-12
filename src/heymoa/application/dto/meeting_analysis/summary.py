@@ -35,6 +35,8 @@ class AgendaSectionDto:
     description: tuple[SummarySentenceDto, ...]
     conclusions: tuple[SummarySentenceDto, ...]
     open_items: tuple[SummarySentenceDto, ...]
+    summary: str | None = None
+    """안건 한 줄 요약입니다. 결정 종합이 실패했거나 그 안건의 줄을 내지 않았으면 None 입니다."""
 
     def __post_init__(self) -> None:
         if self.ordinal < 1 or not self.title.strip():

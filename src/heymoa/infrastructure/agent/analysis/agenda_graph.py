@@ -359,7 +359,7 @@ def _synthesize_node(
             draft = await generator.synthesize_decisions(
                 DecisionSynthesisInputDto(candidates, conclusions, topics), state["run_id"]
             )
-            return to_lead_synthesis(draft, candidates)
+            return to_lead_synthesis(draft, candidates, topics)
 
         synthesis, failure = await attempt_unit(synthesize, seconds)
         return {"synthesis": synthesis, "synthesis_failure": failure}
@@ -407,6 +407,7 @@ def _topics(state: _State) -> tuple[TopicOverviewDto, ...]:
             continue
         topics.append(
             TopicOverviewDto(
+                index,
                 title,
                 tuple(s.text for r in mine for s in r.description),
                 tuple(s.text for r in mine for s in r.open_items),

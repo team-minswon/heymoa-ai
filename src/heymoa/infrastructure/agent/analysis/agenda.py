@@ -20,6 +20,7 @@ from heymoa.application.dto.meeting_analysis.agenda import (
     NumberedSentenceDraftDto,
     ReconciliationDraftDto,
     ReconciliationInputDto,
+    TopicLineDraftDto,
 )
 
 __all__ = [
@@ -33,11 +34,12 @@ __all__ = [
 
 STRICT = ConfigDict(extra="forbid")
 
-_LABELS = re.compile(r"\s*[\(\[]?\b[PD]\d+(?:\s*[,·/]\s*[PD]\d+)*\b[\)\]]?")
+_LABELS = re.compile(r"\s*[\(\[]?\b[PDT]\d+(?:\s*[,·/]\s*[PDT]\d+)*\b[\)\]]?")
 _CONCLUSION_LABELS = re.compile(r"\s*[\(\[]?\bC\d+(?:\s*[,·/]\s*C\d+)*\b[\)\]]?")
 _READING = "P"
 _SYNTHESIS = "D"
 _RECONCILIATION = "C"
+_TOPIC = "T"
 
 
 def _strip_labels(text: str) -> str:
@@ -84,16 +86,30 @@ class ReadingOutput(BaseModel):
         )
 
 
+class TopicLineOutput(BaseModel):
+    """주제 하나의 한 줄입니다. topic 은 입력 주제 번호(`T1` 등)입니다."""
+
+    model_config = STRICT
+    topic: StrictStr
+    text: StrictStr
+
+    def to_draft(self) -> TopicLineDraftDto:
+        return TopicLineDraftDto(_number(self.topic), _strip_labels(self.text))
+
+
 class SynthesisOutput(BaseModel):
-    """회의 제목 한 줄과 최종 결정·할 일 목록입니다. 중요한 것부터 씁니다."""
+    """회의 제목 한 줄과 최종 결정·할 일 목록, 주제마다 한 줄입니다. 결정은 중요한 것부터 씁니다."""
 
     model_config = STRICT
     headline: StrictStr
     decisions: list[SentenceOutput]
+    topic_lines: list[TopicLineOutput]
 
     def to_draft(self) -> DecisionSynthesisDraftDto:
         return DecisionSynthesisDraftDto(
-            _strip_labels(self.headline), tuple(s.to_draft() for s in self.decisions)
+            _strip_labels(self.headline),
+            tuple(s.to_draft() for s in self.decisions),
+            tuple(t.to_draft() for t in self.topic_lines),
         )
 
 
@@ -134,14 +150,21 @@ def reading_output(count: int) -> type[ReadingOutput]:
     )
 
 
-def synthesis_output(count: int, max_decisions: int) -> type[SynthesisOutput]:
+def synthesis_output(count: int, max_decisions: int, topics: int) -> type[SynthesisOutput]:
+    """주제가 없으면 한 줄 목록을 비우게 합니다."""
     sentence = create_model(
         "SentenceOutput", __base__=SentenceOutput, proposals=_proposals(_SYNTHESIS, count)
     )
+    line = TopicLineOutput
+    if topics:
+        line = create_model(
+            "TopicLineOutput", __base__=TopicLineOutput, topic=(_labels(_TOPIC, topics), ...)
+        )
     return create_model(
         "SynthesisOutput",
         __base__=SynthesisOutput,
         decisions=(list[sentence], Field(max_length=max_decisions)),
+        topic_lines=(list[line], Field(max_length=topics)),
     )
 
 
@@ -202,7 +225,7 @@ def render_synthesis(inputs: DecisionSynthesisInputDto, max_decisions: int) -> s
     if inputs.topics:
         lines.append("[주제] (다룬 순서)")
         for n, topic in enumerate(inputs.topics, start=1):
-            lines.append(f"{n}. {topic.title}")
+            lines.append(f"{_TOPIC}{n}. {topic.title}")
             lines += [f"  설명: {text}" for text in topic.description]
             lines += [f"  남은 일: {text}" for text in topic.open_items]
     if inputs.conclusions:

@@ -50,7 +50,7 @@ def _ref_siblings(node: Any, path: str = "") -> list[str]:
         ReportOutput,
         Plan,
         reading_output(3),
-        synthesis_output(3, 2),
+        synthesis_output(3, 2, 2),
         reconciliation_output(3),
         link_candidate_output(3, 4),
         link_verify_output(3),
