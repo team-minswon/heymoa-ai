@@ -5,6 +5,7 @@
 | 1 | Claude → Codex | 6a838cc2 → d9b66c1c | 전체 | P1 3 · P2 3 | 0 (수용 5 · 반려 1) |
 | 2 | Claude → Codex | d9b66c1c → 32440adb | 1회차 수정과 주변 | P2 2 | 0 (수용 2) |
 | 3 | Claude → Codex | 6a838cc2 → afa25d00 | 전체 | P2 5 | 0 (수용 4 · 반려 1) |
+| — | rebase | dev 2dd70ff5(APP-1057) 위로 | 충돌 cards.py·test_heymoa_cards.py, 안건 카드 셋 제거 | — | — |
 
 ## 1회차
 
