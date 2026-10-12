@@ -81,11 +81,16 @@ def candidate_calls(
 def hypotheses_from(
     call: LinkCandidateInputDto, drafts: Sequence[LinkHypothesisDraftDto]
 ) -> tuple[LinkHypothesisDto, ...]:
-    """후보 단계 답을 가설로 옮깁니다. 명제마다 첫 답 하나만 받고, 화면에 내지 않는 관계는 검증 전에 버립니다."""
+    """후보 단계 답을 가설로 옮깁니다. 명제마다 첫 답 하나만 받고, 화면에 내지 않는 관계는 검증 전에 버립니다.
+
+    그 명제에 보인 후보가 아닌 앞선 항목을 고른 답은 버립니다. 출력 스키마는 묶음 전체 번호를 받습니다.
+    """
     seen: set[int] = set()
     found = []
     for draft in drafts:
         if draft.past is None or draft.proposal in seen:
+            continue
+        if draft.past not in call.proposals[draft.proposal].candidates:
             continue
         seen.add(draft.proposal)
         proposal, past = call.proposals[draft.proposal], call.past[draft.past]
