@@ -84,6 +84,17 @@ def test_요약은_안건_경로의_결정_종합이_낸_제목으로_나갑니�
     )
 
 
+def test_안건_한_줄이_server_가_받은_요약에_실립니다(analysed: str, server_sql: Sql) -> None:
+    """server 가 sections[].summary 를 받았는지 봅니다(APP-1074). 모르는 칸이면 callback 전체가 거절됩니다."""
+    assert (
+        server_sql(
+            "SELECT count(*) FROM meeting_analysis_requests "
+            f"WHERE note_id='{analysed}' AND callback_body LIKE '%짝 확인용 안건 한 줄%'"
+        )
+        == "1"
+    )
+
+
 def test_할_일에_담당과_기한_제안이_검토_항목에_붙습니다(analysed: str, server_api: Api) -> None:
     """담당·기한은 화자 분리 뒤의 요청 B(ITEM_ENRICHMENT)로만 오고, server 는 검토 항목의 제안으로 보입니다."""
 

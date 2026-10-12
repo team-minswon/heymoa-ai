@@ -652,8 +652,18 @@ SYNTHESIS_HEADLINE = "짝 확인용 종합 제목"
 """현행 요약의 헤드라인과 다르게 둡니다. 짝이 서버에 간 요약에서 이 말을 찾아 안건 경로가 돌았는지 봅니다."""
 
 
+SYNTHESIS_TOPIC_LINE = "짝 확인용 안건 한 줄"
+"""주제가 있으면 첫 주제에 붙입니다. 짝이 서버에 간 sections 의 summary 에서 이 말을 찾습니다."""
+
+
 def _synthesis(schema: dict[str, Any]) -> dict[str, Any]:
-    return {"headline": SYNTHESIS_HEADLINE, "decisions": [_sentence(schema)]}
+    """주제 번호(`T1` 등)는 스키마가 갖습니다. 주제가 둘 이상이면 enum, 하나면 const 이고, 없으면 둘 다 없어 비웁니다."""
+    topic = (
+        schema.get("$defs", {}).get("TopicLineOutput", {}).get("properties", {}).get("topic", {})
+    )
+    label = topic["enum"][0] if "enum" in topic else topic.get("const")
+    lines = [{"topic": label, "text": SYNTHESIS_TOPIC_LINE}] if label else []
+    return {"headline": SYNTHESIS_HEADLINE, "decisions": [_sentence(schema)], "topic_lines": lines}
 
 
 def _sentence(schema: dict[str, Any]) -> Any:
