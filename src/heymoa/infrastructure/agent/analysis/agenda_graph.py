@@ -227,7 +227,7 @@ def _pass(state: _State) -> _State:
 def _agendas_node(settle: AgendaSettleStep, policy: AgendaSummaryPolicy) -> Any:
     """회의 뒤 확정으로 안건과 소속을 정합니다. 확정이 실패하면 회의 중 마지막 확정, 그것도 없으면 개수로 자릅니다.
 
-    명제가 없는 회의는 확정을 부르지 않고 회의 중 마지막 확정(사람이 적은 안건 포함)을 그대로 씁니다.
+    명제가 없는 회의는 확정을 부르지 않고 회의 중 마지막 확정을 그대로 씁니다.
     """
 
     async def node(state: _State) -> _State:
