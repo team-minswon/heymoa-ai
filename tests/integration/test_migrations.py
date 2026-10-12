@@ -896,3 +896,28 @@ def test_0028을_되돌리면_멈춘_lane_을_다시_ACTIVE_로_돌린다(migrat
         engine.dispose()
 
     assert status == "ACTIVE"
+
+
+def test_0029를_되돌리면_안건_표_둘이_사라지고_다시_올리면_돌아온다(migrated: str) -> None:
+    _alembic(migrated, "downgrade", "0028")
+    gone = _tables(migrated, ("agenda_index", "agenda_settle_progress"))
+    _alembic(migrated, "upgrade", "head")
+
+    assert (gone, _tables(migrated, ("agenda_index", "agenda_settle_progress"))) == (
+        set(),
+        {"agenda_index", "agenda_settle_progress"},
+    )
+
+
+def _tables(url: str, names: tuple[str, ...]) -> set[str]:
+    engine = create_engine(url)
+    with engine.connect() as conn:
+        found = {
+            row[0]
+            for row in conn.execute(
+                text("SELECT table_name FROM information_schema.tables WHERE table_name = ANY(:n)"),
+                {"n": list(names)},
+            )
+        }
+    engine.dispose()
+    return found
