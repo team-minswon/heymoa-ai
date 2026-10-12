@@ -64,6 +64,8 @@ _FATE_LABEL = {"SUPERSEDES": "대체", "CANCELS": "취소", "COMPLETES": "완료
 """제품 kind → 실험 판정자의 관계 이름입니다. 화면에 내는 강한 관계 넷뿐입니다."""
 _STRONG = frozenset(_FATE_LABEL.values())
 _EVIDENCE_LINES = 3
+_SPEAKERLESS = False
+"""명령줄 `--speakerless` 가 켭니다. 회의마다 입력을 만드는 함수 여럿이 함께 읽습니다."""
 
 
 class _Tokens(MeetingAnalysisObserver):
@@ -82,6 +84,8 @@ class _Tokens(MeetingAnalysisObserver):
 
 async def main() -> None:
     args = _args()
+    global _SPEAKERLESS  # noqa: PLW0603 — 실행 하나의 조건입니다
+    _SPEAKERLESS = args.speakerless
     targets = _targets(args.meetings)
     policies = load_policies()
     key = os.environ["HEYMOA_EXPERIMENT_KEY"]
@@ -113,7 +117,7 @@ async def main() -> None:
     rows = [row for result in results for row in result["rows"]]
     meetings = {m.inputs.meeting_id: m for s, _ in targets for m in s.meetings}
     ids = {s.meetings[i].inputs.meeting_id for s, i in targets}
-    baseline = await _baseline(targets, args.concurrency)
+    baseline = [] if args.no_baseline else await _baseline(targets, args.concurrency)
     graded = await judge_links_majority(
         [*rows, *baseline], meetings, asyncio.Semaphore(args.judge_concurrency), votes=3
     )
@@ -221,9 +225,14 @@ def _inputs(series: Series, index: int) -> MeetingInputDto:
 
 
 def _utterances(meeting: Meeting, index: int) -> tuple[MeetingUtteranceDto, ...]:
+    """`--speakerless` 면 운영 요청 A 처럼 이번 회의 발화에 화자가 없습니다. 앞선 회의는 화자가 그대로입니다."""
     return tuple(
         MeetingUtteranceDto(
-            _segment(index, u.sequence), u.sequence, u.text, u.speaker, u.sequence * 1000
+            _segment(index, u.sequence),
+            u.sequence,
+            u.text,
+            None if _SPEAKERLESS else u.speaker,
+            u.sequence * 1000,
         )
         for u in meeting.inputs.utterances
         if u.text.strip()
@@ -325,6 +334,12 @@ def _args() -> argparse.Namespace:
     parser = argparse.ArgumentParser()
     parser.add_argument("--tag", required=True)
     parser.add_argument("--meetings", type=int, default=15)
+    parser.add_argument(
+        "--speakerless", action="store_true", help="이번 회의 발화의 화자를 지웁니다"
+    )
+    parser.add_argument(
+        "--no-baseline", action="store_true", help="실험 구현 기준선을 돌리지 않습니다"
+    )
     parser.add_argument("--concurrency", type=int, default=5)
     parser.add_argument("--judge-concurrency", type=int, default=3)
     return parser.parse_args()
