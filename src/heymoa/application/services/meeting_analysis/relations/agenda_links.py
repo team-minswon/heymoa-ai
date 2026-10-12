@@ -121,17 +121,23 @@ def agenda_link_calls(
 def agenda_links_from(
     call: AgendaLinkCall, drafts: Sequence[AgendaLinkDraftDto]
 ) -> tuple[AgendaLinkDto, ...]:
-    """이어짐으로 답한 짝만 냅니다. 같은 짝이 두 번 오면 한 번만 둡니다."""
-    seen: set[tuple[int, int]] = set()
-    links = []
+    """이번 안건마다 이어짐으로 답한 후보 가운데 임베딩이 가장 가까운 하나만 냅니다(10-12 사용자 결정).
+
+    화면은 안건마다 「〈회의〉에서 이어짐」 한 줄이라, 여럿을 내면 줄이 쌓입니다. 후보 목록은 가까운 순서입니다.
+    """
+    best: dict[int, int] = {}
     for draft in drafts:
-        if not draft.linked or (draft.here, draft.candidate) in seen:
+        if not draft.linked or not 0 <= draft.here < len(call.heres):
             continue
-        here = call.heres[draft.here]
-        if draft.candidate not in call.inputs.heres[draft.here].candidates:
+        candidates = call.inputs.heres[draft.here].candidates
+        if draft.candidate not in candidates:
             continue
-        seen.add((draft.here, draft.candidate))
-        prior = call.pool[draft.candidate]
+        rank = candidates.index(draft.candidate)
+        if draft.here not in best or rank < candidates.index(best[draft.here]):
+            best[draft.here] = draft.candidate
+    links = []
+    for index in sorted(best):
+        here, prior = call.heres[index], call.pool[best[index]]
         links.append(AgendaLinkDto(prior.note_id, prior.agenda_id, here.agenda_id, here.ref))
     return tuple(links)
 
