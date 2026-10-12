@@ -4,7 +4,8 @@
 
 회의마다 같은 묶음의 앞선 회의 전부를 `prior_notes` 로 싣고, 이번 안건은 실험이 남긴 제품 요약 섹션으로 둡니다.
 모델은 제품 정책 그대로(게이트웨이, `HEYMOA_EXPERIMENT_KEY`)이고 유료입니다. 채점은 실험 판정자(v3 다수결)이고,
-기준선은 같은 회의의 CDLM 4회차 연결을 같은 판정자로 다시 잽니다. 결과는 `EXPERIMENT_HOME/runs/` 에 남습니다.
+기준선은 같은 회의·같은 데이터에 실험 구현(`linking._link_meeting`, Codex 구독 luna medium)을 함께 돌린 것입니다.
+지난 회차 기록과 맞대지 않는 것은 그 뒤 명제가 다시 만들어져 id 가 달라졌기 때문입니다. 결과는 `EXPERIMENT_HOME/runs/` 에 남습니다.
 """
 
 import argparse
@@ -16,9 +17,13 @@ from collections import defaultdict
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
+from benchmarks.meeting_links.codex import CodexRegistry
 from benchmarks.meeting_links.data import EXPERIMENT_HOME, Meeting, Series, load_all, split_of
 from benchmarks.meeting_links.judge import judge_links_majority
+from benchmarks.meeting_links.linking import _link_meeting, load_prompts
+from benchmarks.meeting_links.propositions import past_items
 from benchmarks.meeting_links.report import summarize
+from benchmarks.meeting_links.run import _row
 from heymoa.application.dto.meeting_analysis.input import (
     AppliedRangeDto,
     MeetingInputDto,
@@ -55,7 +60,6 @@ from heymoa.infrastructure.observability.metrics import TurnMetrics
 from heymoa.infrastructure.policies.loading import load_policies
 
 _GATEWAY = "https://openrouter.ai/api/v1"
-_BASELINE = "20261010-172154-cdlm-r4"
 _FATE_LABEL = {"SUPERSEDES": "대체", "CANCELS": "취소", "COMPLETES": "완료", "RESOLVES": "해결"}
 """제품 kind → 실험 판정자의 관계 이름입니다. 화면에 내는 강한 관계 넷뿐입니다."""
 _STRONG = frozenset(_FATE_LABEL.values())
@@ -109,7 +113,7 @@ async def main() -> None:
     rows = [row for result in results for row in result["rows"]]
     meetings = {m.inputs.meeting_id: m for s, _ in targets for m in s.meetings}
     ids = {s.meetings[i].inputs.meeting_id for s, i in targets}
-    baseline = _baseline(ids)
+    baseline = await _baseline(targets, args.concurrency)
     graded = await judge_links_majority(
         [*rows, *baseline], meetings, asyncio.Semaphore(args.judge_concurrency), votes=3
     )
@@ -291,25 +295,22 @@ def _agendas(meeting: Meeting, inputs: MeetingInputDto) -> Agendas:
     return Agendas(segments, (), {p.reference: p for p in inputs.proposals}, timeline)
 
 
-def _baseline(meetings: set[str]) -> list[dict[str, Any]]:
-    """같은 회의의 CDLM 4회차 학생 연결 가운데 강한 관계로 남긴 것입니다. 판정 칸은 지우고 다시 잽니다."""
-    rows = []
-    for line in (EXPERIMENT_HOME / "runs" / _BASELINE / "links.jsonl").open(encoding="utf-8"):
-        row = json.loads(line)
-        if (
-            row.get("role") == "student"
-            and row.get("meeting") in meetings
-            and row.get("kept")
-            and row.get("fate") in _STRONG
-        ):
-            rows.append(
-                {
-                    k: v
-                    for k, v in row.items()
-                    if k not in ("grade", "correct", "same_work", "votes")
-                }
-            )
-    return rows
+async def _baseline(targets: list[tuple[Series, int]], concurrency: int) -> list[dict[str, Any]]:
+    """같은 회의에 실험 구현을 돌려 강한 관계로 남긴 연결입니다(Codex 구독이라 과금이 없습니다)."""
+    model = CodexRegistry("gpt-6-luna", "medium").chat_model(None)
+    prompts, gate = load_prompts(), asyncio.Semaphore(concurrency)
+
+    async def one(series: Series, index: int) -> list[dict[str, Any]]:
+        by_id = {m.inputs.meeting_id: m for m in series.meetings}
+        pool = [i for m in series.meetings[:index] for i in past_items(m.inputs, m.date)]
+        result = await _link_meeting(model, series.meetings[index], pool, by_id, prompts, gate)
+        return [
+            {**_row("student", link), "source": series.source}
+            for link in result.links
+            if link.kept and link.fate in _STRONG
+        ]
+
+    return [row for rows in await asyncio.gather(*(one(s, i) for s, i in targets)) for row in rows]
 
 
 def _segment(index: int, sequence: int) -> Tsid:

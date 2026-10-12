@@ -74,7 +74,8 @@ meeting_links:
     model: openai/gpt-6-luna
     effort: medium
     prompt: meeting/agenda-link
-    timeout_seconds: 60
+    # 앞선 안건이 많으면 출력이 길어 60초에서 재시도가 잦았습니다(10-12 재생 측정). 게이트웨이 요청 상한 120 안쪽입니다.
+    timeout_seconds: 110
   target_kinds: [DECISION, ACTION_ITEM, QUESTION, ISSUE, STATUS_REPORT]
   past_kinds: [DECISION, ACTION_ITEM, QUESTION, ISSUE]
   candidates_per_proposal: 5
