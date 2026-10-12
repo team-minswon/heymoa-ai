@@ -7,6 +7,7 @@
 import math
 from collections.abc import Sequence
 from dataclasses import dataclass
+from datetime import datetime
 
 from heymoa.application.dto.meeting_analysis.input import MeetingInputDto
 from heymoa.application.dto.meeting_analysis.meeting_links import (
@@ -45,6 +46,8 @@ class HereAgenda:
 @dataclass(frozen=True, slots=True)
 class PriorAgenda:
     note_id: Tsid
+    started_at: datetime
+    """앞선 노트의 시작 시각입니다. 이어짐 여럿 가운데 바로 앞 회의의 것을 고를 때 씁니다."""
     agenda_id: Tsid
     sketch: AgendaSketchDto
 
@@ -90,7 +93,11 @@ def prior_agendas(
                 for i in agenda.proposal_ids
                 if i in content
             )[: policy.agenda_members]
-            found.append(PriorAgenda(note.note_id, agenda.id, AgendaSketchDto(agenda.title, lines)))
+            found.append(
+                PriorAgenda(
+                    note.note_id, note.started_at, agenda.id, AgendaSketchDto(agenda.title, lines)
+                )
+            )
     return tuple(found)
 
 
@@ -121,9 +128,10 @@ def agenda_link_calls(
 def agenda_links_from(
     call: AgendaLinkCall, drafts: Sequence[AgendaLinkDraftDto]
 ) -> tuple[AgendaLinkDto, ...]:
-    """이번 안건마다 이어짐으로 답한 후보 가운데 임베딩이 가장 가까운 하나만 냅니다(10-12 사용자 결정).
+    """이번 안건마다 이어짐으로 답한 후보 가운데 바로 앞 안건 하나만 냅니다(10-12 사용자 결정).
 
-    화면은 안건마다 「〈회의〉에서 이어짐」 한 줄이라, 여럿을 내면 줄이 쌓입니다. 후보 목록은 가까운 순서입니다.
+    가장 최근 회의의 안건을 고르고, 같은 회의 안에서는 임베딩이 가까운 것(후보 순서가 앞선 것)을 고릅니다.
+    화면은 안건마다 「〈회의〉에서 이어짐」 한 줄이고, 바로 앞 안건만 가리켜야 따라가면 흐름 전체가 이어집니다.
     """
     best: dict[int, int] = {}
     for draft in drafts:
@@ -132,14 +140,21 @@ def agenda_links_from(
         candidates = call.inputs.heres[draft.here].candidates
         if draft.candidate not in candidates:
             continue
-        rank = candidates.index(draft.candidate)
-        if draft.here not in best or rank < candidates.index(best[draft.here]):
+        current = best.get(draft.here)
+        if current is None or _order(call, candidates, draft.candidate) < _order(
+            call, candidates, current
+        ):
             best[draft.here] = draft.candidate
     links = []
     for index in sorted(best):
         here, prior = call.heres[index], call.pool[best[index]]
         links.append(AgendaLinkDto(prior.note_id, prior.agenda_id, here.agenda_id, here.ref))
     return tuple(links)
+
+
+def _order(call: AgendaLinkCall, candidates: tuple[int, ...], candidate: int) -> tuple[float, int]:
+    """최근 회의가 앞이고, 같은 회의면 후보 순서(임베딩이 가까운 순)가 앞입니다."""
+    return (-call.pool[candidate].started_at.timestamp(), candidates.index(candidate))
 
 
 def _call(
