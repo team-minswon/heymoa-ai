@@ -1,7 +1,7 @@
 # 회의 간 연결 판정, 회의 뒤 요약 정리, 프로젝트 요약 교체 — 구현 순서
 
 - 이슈: [APP-827](https://linear.app/minswon/issue/APP-827)
-- spec: docs `docs/app-827/cross-meeting-links:projects/PRO-36-프로젝트-맥락-연결/spec/APP-827/spec.md` @ `78c0ef0` (계약 제안 `docs/openapi.yaml` 같은 폴더)
+- spec: docs `docs/app-827/cross-meeting-links:projects/PRO-36-프로젝트-맥락-연결/spec/APP-827/spec.md` @ `e7b03d3` (계약 제안 `docs/openapi.yaml` 같은 폴더)
 - 프로젝트 브랜치: `pro-36/회의-간-연결` ← `dev`
 - APP 브랜치: `feat/app-827/cross-meeting-links` ← `pro-36/회의-간-연결`
 - 병합: APP → PRO 는 squash(`merge-worktree.sh`, APP-1054·APP-925 가 PRO 에 들어간 뒤), PRO → dev 는 rebase
@@ -106,12 +106,13 @@ flowchart LR
 - 검증: 문법 검사, `tests/unit/presentation/test_contract.py`
 - 되돌리기: 문서 revert
 
-### 10. 회의 한 문장 — 결정 종합을 해석 뒤로 (APP-1054 가 들어온 뒤)
+### 10. 회의 한 문장 — 결정 종합을 해석 뒤로 (구현됨 b612a2cd)
+- 구현에서 바뀐 것: 종합은 해석 뒤 **대조와 동시에** 돈다(차례 단계를 늘리지 않음). 실행 기한은 300초 그대로, 확정 예산만 60초. 아래 원래 문장 중 「기동 예산 검사에 종합 한 단계를 더함」은 하지 않았다
 - 바꾸는 것: 회의 뒤 확정 예산 `agendas.yml` `final_budget_seconds` 110 → 60(실측 확정 1호출 p95 29초) 과 기동 예산 검사(`policies/loading.py`)에 종합 한 단계를 더함, `meeting-analysis.yml` `synthesize_with_reading` 을 끄고(종합이 해석 결과를 받음), `prompts.yml` `meeting/decision-synthesis` 의 headline 규칙을 「자리의 목적·성격과 중심 줄기 한 문장」으로. 문장은 측정한 지시문(`benchmarks/meeting_links/prompts/meeting-overview*.md` 중 채택판)의 회의 문장 규칙을 옮긴다
 - 검증: `uv run pytest -q tests/unit/infrastructure/agent tests/unit/application/meeting_analysis -n 4`
 - 되돌리기: revert, 칸 이름은 그대로라 server·web 영향 없음
 
-### 11. 안건 한 줄 요약 (server 칸이 정해진 뒤)
+### 11. 안건 한 줄 요약 (server 칸이 정해진 뒤 — server 가 모르는 callback 칸을 거절하므로 server 가 먼저)
 - 바꾸는 것: `meeting/agenda-reading` 출력에 한 줄 요약 칸, `outputs/` 스키마, 조립(`agenda_summary.py`)·wire(`meeting_results.py` SUMMARY sections)·보관본
 - 검증: `test_output_schemas.py` 포함 단위, 짝 검사
 - 되돌리기: revert. server 칸은 선택이라 비어도 된다
