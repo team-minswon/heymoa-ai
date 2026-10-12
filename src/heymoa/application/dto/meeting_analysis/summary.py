@@ -60,7 +60,7 @@ class SummaryResultDto:
     decisions: tuple[SummarySentenceDto, ...]
     sections: tuple[AgendaSectionDto, ...]
     as_of_sequence: int | None = None
-    """이 안건 확정이 반영한 마지막 발화 sequence 입니다. 회의 뒤에는 종료 경계입니다."""
+    """고른 안건이 반영한 마지막 발화 sequence 입니다. 회의 뒤 확정이면 종료 경계, 회의 중 확정으로 물러섰으면 그 확정의 값입니다."""
 
     def __post_init__(self) -> None:
         if [s.ordinal for s in self.sections] != list(range(1, len(self.sections) + 1)):
