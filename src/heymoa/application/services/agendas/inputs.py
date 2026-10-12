@@ -1,0 +1,61 @@
+"""확정 호출에 무엇을 넣을지 정합니다. 새로 확정과 증분 확정 두 가지입니다."""
+
+from collections.abc import Sequence
+
+from heymoa.application.dto.agendas import (
+    AgendaDto,
+    NoteAgendasDto,
+    SettleProposalDto,
+    SettleRequestDto,
+)
+from heymoa.application.identifiers.tsid import Tsid
+
+__all__ = ["build_fresh_request", "build_incremental_request"]
+
+
+def build_fresh_request(
+    prior: NoteAgendasDto,
+    proposals: Sequence[SettleProposalDto],
+    transcript: tuple[tuple[int, str, str], ...] | None,
+) -> tuple[SettleRequestDto, tuple[AgendaDto, ...]]:
+    """명제 전부를 출발점 소속 없이 넣습니다. 사람이 적은 안건은 제목만 싣습니다.
+
+    직전 소속을 출발점으로 주면 회의 초반에 잘게 쪼갠 결이 끝까지 남아서, 명제가 적을 때와 회의 뒤에는
+    새로 확정합니다. 사람이 적은 안건은 제목을 모르면 같은 안건을 새로 만들어 중복되므로 제목만 줍니다.
+
+    Returns:
+        요청과, 요청의 안건 번호 1… 이 가리키는 출발점 안건입니다.
+    """
+    numbering = tuple(a for a in prior.agendas if a.planned)
+    request = SettleRequestDto(
+        proposals=tuple(sorted(proposals, key=lambda p: p.last_sequence)),
+        prior_titles=tuple((a.title, a.completed) for a in numbering),
+        prior_members=(),
+        transcript=transcript,
+    )
+    return request, numbering
+
+
+def build_incremental_request(
+    prior: NoteAgendasDto, proposals: Sequence[SettleProposalDto], representatives: int
+) -> tuple[SettleRequestDto, tuple[AgendaDto, ...]]:
+    """안건마다 최근 소속 명제 몇 개와 소속 없는 명제만 넣고, 직전 안건과 대표의 소속을 출발점으로 줍니다.
+
+    입력이 회의 길이와 거의 무관해집니다. 보내지 않은 명제는 결과를 풀 때 직전 소속을 잇습니다.
+    """
+    by_id = {p.id: p for p in proposals}
+    reps: dict[Tsid, int] = {}
+    for number, agenda in enumerate(prior.agendas, start=1):
+        members = sorted(
+            (by_id[p] for p in agenda.proposal_ids if p in by_id), key=lambda p: p.last_sequence
+        )
+        reps |= {p.id: number for p in members[max(0, len(members) - representatives) :]}
+    unassigned = [p for p in proposals if prior.agenda_of(p.id) is None]
+    sent = sorted([by_id[p] for p in reps] + unassigned, key=lambda p: p.last_sequence)
+    request = SettleRequestDto(
+        proposals=tuple(sent),
+        prior_titles=tuple((a.title, a.completed) for a in prior.agendas),
+        prior_members=tuple((p.id, reps[p.id]) for p in sent if p.id in reps),
+        transcript=None,
+    )
+    return request, prior.agendas

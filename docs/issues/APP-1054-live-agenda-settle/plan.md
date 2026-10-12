@@ -13,7 +13,7 @@
 |---|---|---|
 | 계약 | 우리가 발행한 약속과 어긋나나 | ai 계약(`openapi3-ai.yml`)의 SUMMARY sections 모양과 「명제는 정확히 한 섹션」이 바뀐다 — 계약 파일은 마감 때 docs 로 고친다. 요청의 `inputs.agendas` 는 server ② 전까지 오므로 `presentation/schemas/meeting_input.py` 가 `extra="forbid"` 라 칸을 지우지 않고 받아서 버린다. 서버 쪽 새 경로는 `test_server_contract.py` 의 `CALLED_PATHS` 에 더한다 |
 | 실측 | 근거로 댄 숫자가 실제로 잰 것인가 | 확정 규칙의 값(주기 8·문턱 60·대표 3·재시도 3·medium)은 `exp/live-agenda @ 13fc9bcb` 실행 기록(journal)의 채택값이다. 「소속 없는 명제 상한」과 「1개짜리 안건 치우기」는 실험 코드에 규칙이 없어 넣지 않는다(있는 것은 0개 안건 삭제뿐) |
-| 경계 | 영향받는 호출자·마이그레이션·테스트 더블 | 실시간 `AGENDA` 출력은 dev 에서 이미 빠져 있다(`agent/live/model_io/output.py` `_KINDS`). 남은 것은 안건 창 규칙·drop 사유·정책 칸·BELONGS_TO 후보다. `ProposalKind.AGENDA` 와 서버 입력 Literal 은 옛 원장을 읽으므로 남긴다. 채팅 안건 쓰기 도구 셋은 dev(APP-929)에 있다. 마이그레이션은 0029 한 장(안건 색인 테이블 + 확정 담당 잡기 칸) |
+| 경계 | 영향받는 호출자·마이그레이션·테스트 더블 | 실시간 `AGENDA` 출력은 dev 에서 이미 빠져 있다(`agent/live/model_io/output.py` `_KINDS`). 남은 것은 안건 창 규칙·drop 사유·정책 칸·BELONGS_TO 후보다. `ProposalKind.AGENDA` 와 서버 입력 Literal 은 옛 원장을 읽으므로 남긴다. 채팅 안건 쓰기 도구 셋은 dev(APP-929)에 있다. 마이그레이션은 0029 한 장이고 새 표 둘만 더한다(안건 색인 `agenda_index`, 노트당 한 행인 확정 진행 `agenda_settle_progress` — 담당·만료·마지막 확정 sequence). 기존 `live_context_progress` 는 건드리지 않는다(사용자 결정) |
 | 되돌리기 | 복구 비용 | 0029 는 더하기만이라 downgrade 로 지운다. 일꾼은 조립에서 빼면 멈춘다. 회의 뒤 확정은 그래프 첫 노드 교체라 커밋 revert 로 돌아간다. 다만 ai 는 server ① 보다 먼저 배포하면 안 된다(옛 server 가 새 sections 칸을 거절) |
 | 사람에게 물은 것 | 열린 질문 | 되돌리는 문턱은 운영 계측 뒤로(spec). 「출발점 없이 확정할 때도 `planned` 안건 제목을 넣는다」와 「회의 뒤 확정은 실험대로 전사 전체」는 추천안을 기본으로 진행한다고 사용자에게 알렸다 |
 
@@ -42,7 +42,7 @@ flowchart LR
 | `src/heymoa/infrastructure/agent/agendas/` | (신규) | `model_io.py`(렌더·출력 스키마), `settle_graph.py`(확정 하위 그래프), `live_settle_graph.py` |
 | `src/heymoa/infrastructure/policies/prompts.yml` | `meeting/agenda-segmentation` | `agenda/settle` 추가(실험 `settle.md` 윤문판), 경계 프롬프트 삭제 |
 | `src/heymoa/infrastructure/server/agendas.py` · `schemas/agendas.py` | (신규) | `HttpNoteAgendas`: `GET/PUT /internal/v1/notes/{noteId}/agendas`. 409 는 회의 종료 오류로 옮긴다 |
-| `src/heymoa/infrastructure/persistence/search/records/agenda.py` · `agenda_index_dao.py` · `migrations/versions/0029_agenda_index.py` | (신규) | 안건 색인 테이블(`agenda_index`) + `live_context_progress` 의 확정 담당 잡기 칸 |
+| `src/heymoa/infrastructure/persistence/search/records/agenda.py` · `agenda_index_dao.py` · `migrations/versions/0029_agenda_index.py` | (신규) | 안건 색인 테이블(`agenda_index`) + 확정 진행 표(`agenda_settle_progress`) — 새 표 둘, 기존 표 변경 없음 |
 | `src/heymoa/infrastructure/workers/live_agendas.py` · `container/live_lanes.py` · `container/__init__.py` | 관계 일꾼만 | 세 번째 일꾼 `live-agendas` 조립 |
 | `src/heymoa/application/services/live_dispatch/cycle.py` | 배치 뒤 관계 신호 | 같은 자리에서 확정 신호 |
 | `src/heymoa/infrastructure/agent/analysis/agenda_graph.py` · `agenda.py` · `meeting.py` | 경계 노드(`_segment_node`)·`ReadingOutput.title` | 첫 노드가 확정 하위 그래프(회의 뒤 모드, 전사 포함). 요약은 제목을 쓰지 않는다 |
@@ -72,7 +72,7 @@ flowchart LR
 - 되돌리기: revert
 
 ### 4. 안건 색인 테이블과 검색 도구
-- 바꾸는 것: 0029 마이그레이션(색인 테이블 + 확정 담당 잡기 칸), record·DAO, 채팅 안건 검색 도구
+- 바꾸는 것: 0029 마이그레이션(새 표 둘: 안건 색인 + 확정 진행), record·DAO, 채팅 안건 검색 도구
 - 검증: `uv run pytest tests/integration/test_migrations.py tests/unit/infrastructure/tools -q`
 - 되돌리기: downgrade 0028 + revert
 
