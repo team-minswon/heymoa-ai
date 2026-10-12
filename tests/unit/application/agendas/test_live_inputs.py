@@ -90,3 +90,19 @@ async def test_명제에_마지막_근거_발화의_본문을_싣는다() -> Non
     )
 
     assert proposals[0].evidence_text == "발화 2"
+
+
+class _Stuck(_Source):
+    """`after_sequence` 를 무시하고 늘 같은 발화를 돌려주는 server 입니다."""
+
+    async def load_segments(self, note_id: Tsid, *, after_sequence: int) -> SegmentPageDto:
+        self.segment_calls.append((note_id, after_sequence))
+        return SegmentPageDto(
+            note_id, False, None, (CommittedSegmentDto(new_tsid(), 1, "발화 1", AT),)
+        )
+
+
+async def test_앞으로_나아가지_않는_쪽이면_멈춘다() -> None:
+    source = _Stuck(last=5)
+    await TranscriptTexts(source).read_upto(NOTE, 5)
+    assert len(source.segment_calls) == 2

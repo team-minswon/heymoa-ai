@@ -32,6 +32,8 @@ class TranscriptTexts:
             if not page.segments:
                 break
             texts |= {s.sequence: s.text for s in page.segments}
+            if max(texts) <= after:  # 앞으로 나아가지 않는 쪽이면 같은 쪽을 다시 받으므로 멈춥니다
+                break
             after = max(texts)
         self._texts[note_id] = texts
         if len(self._texts) > _REMEMBERED_NOTES:
