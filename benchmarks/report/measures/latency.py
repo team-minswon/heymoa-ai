@@ -13,7 +13,6 @@ _LATENCY = {
     Workflow.MEETING_SUMMARY: "회의 요약 영역 지연 p95",
     Workflow.SUMMARY_LOSS: "요약 손실 경로 지연 p95",
     Workflow.PROJECT_RELATION: "프로젝트 관계 지연 p95",
-    Workflow.PROJECT_SUMMARY: "프로젝트 개념 요약 지연 p95",
 }
 
 
@@ -24,7 +23,6 @@ _LATENCY_GAP = {
     Workflow.MEETING_SUMMARY: "기록에 지연 표본이 없음(adapter 가 남기지 않음)",
     Workflow.SUMMARY_LOSS: "기록에 지연 표본이 없음(adapter 가 남기지 않음)",
     Workflow.PROJECT_RELATION: "기록에 지연 표본이 없음(adapter 가 남기지 않음)",
-    Workflow.PROJECT_SUMMARY: "기록에 지연 표본이 없음(adapter 가 남기지 않음)",
 }
 """자리마다 지연을 못 재는 이유입니다. 재려면 스트리밍 전달 시점을 보존하는 transport 와 adapter 계측이 필요합니다."""
 

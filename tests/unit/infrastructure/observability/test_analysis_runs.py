@@ -7,7 +7,6 @@ from opentelemetry.sdk.metrics.export import Histogram, InMemoryMetricReader, Su
 
 from heymoa.infrastructure.observability.analysis_runs import AnalysisRunObserver
 from heymoa.infrastructure.observability.meeting_analysis import MeetingAnalysisObserver
-from heymoa.infrastructure.observability.project_analysis import ProjectAnalysisObserver
 
 EVENTS = ("takeover_restart", "takeover_interrupt", "busy", "callback_resent", "progress_failed")
 
@@ -32,10 +31,10 @@ class Metrics:
 def test_관측_클래스를_만들면_사건마다_분석_라벨로_0_입니다() -> None:
     metrics = Metrics()
 
-    AnalysisRunObserver("project", metrics.meter)
+    AnalysisRunObserver("meeting", metrics.meter)
 
     assert metrics.series("heymoa.analysis_run.event") == {
-        (("analysis", "project"), ("event", event)): 0 for event in EVENTS
+        (("analysis", "meeting"), ("event", event)): 0 for event in EVENTS
     }
 
 
@@ -61,27 +60,6 @@ def test_회의_종료_정리_결과_네_값이_0_으로_먼저_있습니다() -
     }
 
 
-def test_프로젝트_종료_정리_성공과_충돌_계열이_0_으로_먼저_있습니다() -> None:
-    metrics = Metrics()
-
-    ProjectAnalysisObserver(metrics.meter)
-
-    assert metrics.series("heymoa.project_analysis.stage") == {
-        (
-            ("error_type", "none"),
-            ("outcome", "success"),
-            ("purpose", "CONCEPT_SUMMARY"),
-            ("stage", "release"),
-        ): 0,
-        (
-            ("error_type", "ProjectRunConflictError"),
-            ("outcome", "failure"),
-            ("purpose", "CONCEPT_SUMMARY"),
-            ("stage", "release"),
-        ): 0,
-    }
-
-
 def test_관측_클래스를_만들면_갱신_결과_네_값이_0_입니다() -> None:
     metrics = Metrics()
 
@@ -95,7 +73,7 @@ def test_관측_클래스를_만들면_갱신_결과_네_값이_0_입니다() ->
 
 def test_늘린_갱신만_간격을_기록합니다() -> None:
     metrics = Metrics()
-    observer = AnalysisRunObserver("project", metrics.meter)
+    observer = AnalysisRunObserver("meeting", metrics.meter)
 
     observer.report_renewal("renewed", 15.2)
     observer.report_renewal("failed", None)

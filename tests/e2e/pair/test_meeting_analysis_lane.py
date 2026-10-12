@@ -64,31 +64,6 @@ def test_분석_요청은_큐를_거쳐_나갔습니다(analysed: str, server_sq
     )
 
 
-def test_확정이_연_프로젝트_개념_요약_요청은_큐를_거쳐_나갑니다(
-    approved: int, server_sql: Sql
-) -> None:
-    """프로젝트 지식이 바뀌면 server 가 요청과 아웃박스 행을 같은 트랜잭션에 남기고 발행기가 큐로 보냅니다."""
-    published = wait_until(
-        lambda: server_sql(
-            "SELECT coalesce(string_agg(DISTINCT status, ','), '') FROM outbox_events "
-            "WHERE event_type='PROJECT_ANALYSIS_REQUESTED'"
-        ),
-        lambda value: value == "PUBLISHED",
-    )
-    assert (approved, published) == (200, "PUBLISHED")
-
-
-def test_프로젝트_개념_요약_결과가_callback_으로_돌아옵니다(approved: int, server_sql: Sql) -> None:
-    """ai 가 큐 메시지를 받아 server 에 되묻고 요약을 만든 뒤 callback 으로 보낸 것은 요청 행의 callback_body 로 보입니다."""
-    answered = wait_until(
-        lambda: server_sql(
-            "SELECT count(*) FROM project_analysis_requests WHERE callback_body IS NOT NULL"
-        ),
-        lambda count: int(count) > 0,
-    )
-    assert (approved, int(answered) > 0) == (200, True)
-
-
 def test_요청_A_의_요약_대비와_요청_B_의_담당이_모두_성공합니다(
     analysed: str, server_sql: Sql
 ) -> None:
@@ -154,6 +129,18 @@ def test_다음_회의가_확정된_할_일의_담당_기한_변경을_냅니다
     assert (
         server_sql(
             "SELECT sum(jsonb_array_length(r->'result'->'taskChanges')) > 0 "
+            "FROM meeting_analysis_requests q, jsonb_array_elements(q.callback_body::jsonb->'regions') r "
+            f"WHERE q.note_id='{next_meeting}' AND r->>'region' = 'RELATIONS'"
+        )
+        == "t"
+    )
+
+
+def test_다음_회의가_앞선_회의와의_안건_이어짐을_냅니다(next_meeting: str, server_sql: Sql) -> None:
+    """앞선 노트(`priorNotes`)를 받아 안건 이어짐을 RELATIONS 에 싣고 server 가 받았는지 봅니다(APP-827)."""
+    assert (
+        server_sql(
+            "SELECT sum(jsonb_array_length(r->'result'->'agendaLinks')) > 0 "
             "FROM meeting_analysis_requests q, jsonb_array_elements(q.callback_body::jsonb->'regions') r "
             f"WHERE q.note_id='{next_meeting}' AND r->>'region' = 'RELATIONS'"
         )

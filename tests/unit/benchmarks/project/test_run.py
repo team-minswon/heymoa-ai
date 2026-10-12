@@ -1,23 +1,20 @@
-"""프로젝트 두 자리가 운영과 같은 순서로 생성기와 선별을 부르는지 봅니다. 생성기는 대역입니다."""
+"""프로젝트 관계 자리가 운영과 같은 순서로 생성기와 선별을 부르는지 봅니다. 생성기는 대역입니다."""
 
 from dataclasses import replace
 
-from benchmarks.project.cases import read_relation_case, read_summary_case
-from benchmarks.project.run import relate, summarize
+from benchmarks.project.cases import read_relation_case
+from benchmarks.project.run import relate
 from heymoa.application.dto.meeting_analysis.project_relation import (
     ProjectRelationDraftDto,
     ProjectRelationDraftsDto,
     ProjectRelationInputDto,
 )
-from heymoa.application.dto.project_analysis.input import ProjectSnapshotDto
-from heymoa.application.dto.project_analysis.summary import ProjectSummaryDto
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.domain.value_objects.meeting_relation import RelationJudgment
 from heymoa.domain.value_objects.project_relation import ProjectRelationKind
 from tests.paths import DATASETS
 
 RELATIONS = DATASETS / "samples" / "synthetic-meeting-project-relation-cases-26"
-SUMMARIES = DATASETS / "samples" / "synthetic-project-summary-cases-24"
 RUN_ID = Tsid(9)
 
 
@@ -31,15 +28,6 @@ class _RelationGenerator:
     ) -> ProjectRelationDraftsDto:
         self.calls.append(inputs)
         return self._drafts
-
-
-class _SummaryGenerator:
-    def __init__(self) -> None:
-        self.calls = 0
-
-    async def summarize(self, project: ProjectSnapshotDto, run_id: Tsid) -> ProjectSummaryDto:
-        self.calls += 1
-        raise AssertionError("부르지 않아야 합니다")
 
 
 _REPLACES = ProjectRelationDraftDto(
@@ -67,9 +55,3 @@ async def test_도착_항목이_없으면_관계_생성기를_부르지_않는�
     empty = replace(case, inputs=ProjectRelationInputDto(case.inputs.meeting, (), (), ()))
     await relate(empty, generator, RUN_ID)
     assert generator.calls == []
-
-
-async def test_설명할_원본이_없으면_모델_없이_요약_불가를_낸다() -> None:
-    generator = _SummaryGenerator()
-    await summarize(read_summary_case(SUMMARIES / "03-empty-null.json"), generator, RUN_ID)
-    assert generator.calls == 0

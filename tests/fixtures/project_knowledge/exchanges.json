@@ -47,15 +47,6 @@
       "requestBody": "{\n  \"method\" : \"GET\",\n  \"path\" : \"/internal/v1/projects/0RJAPW44HKW2R/knowledge/items\",\n  \"query\" : {\n    \"workspaceId\" : \"0RJAPW43SKW1Q\",\n    \"requestedBy\" : \"0RJAPW445KW3R\",\n    \"afterItemId\" : \"0RJAPW44XKW0V\",\n    \"approvalVersion\" : \"1\"\n  },\n  \"rawQuery\" : \"workspaceId=0RJAPW43SKW1Q&requestedBy=0RJAPW445KW3R&afterItemId=0RJAPW44XKW0V&approvalVersion=1\",\n  \"status\" : 200\n}",
       "responseBody": "{\"success\":true,\"data\":{\"approvalVersion\":1,\"items\":[{\"reference\":{\"itemId\":\"0RJAPW451KW0X\",\"revision\":1,\"type\":\"APPROVED\"},\"kind\":\"DECISION\",\"content\":\"승인 2\",\"current\":true,\"taskStatus\":null,\"assigneeText\":null,\"dueText\":null,\"evidence\":[]}],\"hasMore\":false,\"nextAfterId\":null},\"error\":null}",
       "requestSha256": "051a6f3c2377b6a8e0e62d7fcf19b07b92ed6cd09a9576a5d47c6bb6be736075"
-    },
-    {
-      "name": "summary-failed",
-      "request": "summary-failed.request.json",
-      "response": "summary-failed.response.json",
-      "responseSha256": "dcd4798934235ec2181ea9094dd57bef21060d6bd1619bdfefecb6b4c98fd63d",
-      "requestBody": "{\n  \"method\" : \"GET\",\n  \"path\" : \"/internal/v1/projects/0RJAPW285KW0R/knowledge/concept-summary\",\n  \"query\" : {\n    \"workspaceId\" : \"0RJAPW27DKW0Y\",\n    \"requestedBy\" : \"0RJAPW27SKW5N\"\n  },\n  \"rawQuery\" : \"workspaceId=0RJAPW27DKW0Y&requestedBy=0RJAPW27SKW5N\",\n  \"status\" : 200\n}",
-      "responseBody": "{\"success\":true,\"data\":{\"projectId\":\"0RJAPW285KW0R\",\"descriptionRevision\":1,\"approvalVersion\":0,\"status\":\"FAILED\",\"generation\":{\"requestId\":\"0RJAPW2QBH44Q\",\"descriptionRevision\":1,\"approvalVersion\":0,\"errorCode\":\"MODEL_FAILED\",\"unavailableReason\":null},\"result\":{\"requestId\":\"0RJAPW2QBH44P\",\"runId\":\"0RJAPW2QBH44R\",\"inputVersion\":\"actual-input\",\"resultVersion\":\"0RJAPW2QBH44S\",\"descriptionRevision\":0,\"approvalVersion\":0,\"summary\":{\"statements\":[{\"section\":\"PURPOSE_SCOPE\",\"title\":\"목적\",\"explanation\":\"프로젝트 설명\",\"sources\":[{\"type\":\"DESCRIPTION\",\"revision\":0,\"item\":null,\"evidence\":[]}]}],\"criteria\":\"승인 원본 기준\",\"unavailableReason\":null}},\"stale\":true},\"error\":null}",
-      "requestSha256": "22b21ea574d21f7372de478d329c9fb24aa7c67e9496c929787ec7734a3c9bba"
     }
   ]
 }

@@ -39,15 +39,9 @@ class Recorder:
 
 
 @pytest.mark.parametrize("broken", [False, True])
-async def test_세_조회의_실제_반환과_시간은_관측_장애에도_보존됩니다(broken: bool) -> None:
+async def test_두_조회의_실제_반환과_시간은_관측_장애에도_보존됩니다(broken: bool) -> None:
     def respond(request: httpx.Request) -> httpx.Response:
-        name = (
-            "summary"
-            if request.url.path.endswith("concept-summary")
-            else "items"
-            if request.url.path.endswith("items")
-            else "item"
-        )
+        name = "items" if request.url.path.endswith("items") else "item"
         return httpx.Response(200, json=fixture(name))
 
     recorder = Recorder(broken)
@@ -61,15 +55,12 @@ async def test_세_조회의_실제_반환과_시간은_관측_장애에도_보�
         )
         items = await reader.read_items(READER, KnowledgeItemsReadDto(PROJECT, None, PAGE))
         item = await reader.read_item(READER, KnowledgeItemReadDto(PROJECT, ITEM, 4, PAGE, PAGE))
-        summary = await reader.read_summary(READER, PROJECT, 4)
-    assert (items.page.after, item.item.reference.id, summary.status, recorder.calls) == (
+    assert (items.page.after, item.item.reference.id, recorder.calls) == (
         ITEM,
         ITEM,
-        "FAILED",
         [
             ("items", "success", None, 125.0),
             ("item", "success", None, 125.0),
-            ("summary", "success", None, 125.0),
         ],
     )
 
@@ -163,7 +154,7 @@ async def test_지표에도_충돌_분류와_소요_시간을_남깁니다() -> 
         provider.shutdown()
 
 
-@pytest.mark.parametrize("operation", ["items", "item", "summary"])
+@pytest.mark.parametrize("operation", ["items", "item"])
 @pytest.mark.parametrize(
     "status,body,code",
     [
@@ -174,7 +165,7 @@ async def test_지표에도_충돌_분류와_소요_시간을_남깁니다() -> 
         (504, b'{"error":{"code":"OTHER_ERROR"}}', "UNAVAILABLE"),
     ],
 )
-async def test_세_조회가_HTTP_장애_본문과_무관하게_실패를_한번_보고합니다(
+async def test_두_조회가_HTTP_장애_본문과_무관하게_실패를_한번_보고합니다(
     operation: str, status: int, body: bytes, code: str
 ) -> None:
     calls: list[httpx.Request] = []
@@ -195,12 +186,10 @@ async def test_세_조회가_HTTP_장애_본문과_무관하게_실패를_한번
         with pytest.raises(KnowledgeReadError) as caught:
             if operation == "items":
                 await reader.read_items(READER, KnowledgeItemsReadDto(PROJECT, None, PAGE))
-            elif operation == "item":
+            else:
                 await reader.read_item(
                     READER, KnowledgeItemReadDto(PROJECT, ITEM, None, PAGE, PAGE)
                 )
-            else:
-                await reader.read_summary(READER, PROJECT)
     assert (caught.value.code, len(calls), recorder.calls) == (
         code,
         1,

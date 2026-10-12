@@ -18,7 +18,6 @@ import redis.asyncio as valkey
 from langgraph.checkpoint.base import BaseCheckpointSaver
 
 from heymoa.application.dto.meeting_analysis.job import MeetingAnalysisRequestDto
-from heymoa.application.dto.project_analysis.job import ProjectAnalysisRequestDto
 from heymoa.application.interfaces.live.classifier import ContextClassifier
 from heymoa.application.interfaces.turn_heartbeat import TurnHeartbeat
 from heymoa.application.interfaces.turn_stream import TurnStream
@@ -29,9 +28,6 @@ from heymoa.application.services.chat.chat_message_service import ChatMessageSer
 from heymoa.application.services.failure_sites import failure_where
 from heymoa.application.services.meeting_analysis.meeting_execution_service import (
     MeetingExecutionService,
-)
-from heymoa.application.services.project_analysis.project_execution_service import (
-    ProjectExecutionService,
 )
 from heymoa.infrastructure import observability
 from heymoa.infrastructure.agent.live.classifier import build_live_context_classifier
@@ -54,10 +50,8 @@ from heymoa.infrastructure.container.adapters import (
 from heymoa.infrastructure.container.analysis_lanes import (
     build_knowledge_index,
     build_meeting_analysis,
-    build_project_analysis,
     build_project_candidates,
     meeting_queue_consumer,
-    project_queue_consumer,
 )
 from heymoa.infrastructure.container.config import Settings
 from heymoa.infrastructure.container.lanes import build_chat, deleted_note_sweep, queue_consumer
@@ -101,7 +95,6 @@ from heymoa.infrastructure.workers.queue_consumer import AnalysisQueueConsumer
 __all__ = ["Container", "Settings", "assemble", "container"]
 
 type MeetingRequestParser = Callable[[Mapping[str, Any], TrustedOrigins], MeetingAnalysisRequestDto]
-type ProjectRequestParser = Callable[[Mapping[str, Any], TrustedOrigins], ProjectAnalysisRequestDto]
 
 logger = logging.getLogger(__name__)
 
@@ -120,7 +113,6 @@ class Container:
 
     settings: Settings
     meeting_analysis: MeetingExecutionService
-    project_analysis: ProjectExecutionService
     chat: ChatMessageService
     context_classifier: ContextClassifier
     callback_origins: TrustedOrigins
@@ -149,7 +141,6 @@ async def container(
     policies: Policies | None = None,
     *,
     meeting_request: MeetingRequestParser | None = None,
-    project_request: ProjectRequestParser | None = None,
 ) -> AsyncGenerator[Container]:
     """자원을 열고 서비스를 엮고, 나갈 때 역순으로 닫습니다.
 
@@ -157,8 +148,7 @@ async def container(
 
     `policies`를 주면 그것으로 돕니다. 계측 스크립트가 한 축만 바꿔 돌리는 자리입니다.
 
-    `meeting_request`·`project_request` 는 분석 큐가 되물은 본문을 읽는 웹 표면의 스키마입니다. 진입점이
-    넘깁니다.
+    `meeting_request` 는 분석 큐가 되물은 본문을 읽는 웹 표면의 스키마입니다. 진입점이 넘깁니다.
     """
     resolved = settings or Settings.from_env()
     policy = policies or load_policies(resolved.runtime.policy_manifest_path)
@@ -271,20 +261,6 @@ async def container(
                 lag_monitor,
             )
             consumers.append((meeting, _spawn_consumer(meeting, "analysis-queue")))
-        if resolved.runtime.project_consumer_enabled:
-            if project_request is None:
-                raise ValueError("프로젝트 분석 큐를 켜려면 요청 스키마가 필요합니다")
-            parse_project = project_request
-            project = project_queue_consumer(
-                resolved,
-                policy,
-                server,
-                assembled.project_analysis,
-                lambda body: parse_project(body, origins),
-                origins.target_for,
-                lag_monitor,
-            )
-            consumers.append((project, _spawn_consumer(project, "project-analysis-queue")))
         if consumers:
             assembled = replace(assembled, stop_intake=partial(_stop_intake, consumers))
         yield assembled
@@ -451,9 +427,6 @@ def assemble(
             index,
             build_project_candidates(settings, policies, registry, server),
             embeddings,
-        ),
-        project_analysis=build_project_analysis(
-            settings.runtime, policies, registry, server, models, prompts, tracing
         ),
         chat=build_chat(
             settings,

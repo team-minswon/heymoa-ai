@@ -6,7 +6,6 @@ from typing import Any
 import httpx
 import pytest
 
-from heymoa.application.dto.project_analysis.summary import DescriptionSourceDto
 from heymoa.application.dto.project_knowledge import (
     KnowledgeChangesDto,
     KnowledgeChangesReadDto,
@@ -55,18 +54,12 @@ async def test_kind_를_주면_목록_요청에_싣고_안_주면_싣지_않는�
 
 
 @pytest.mark.asyncio
-async def test_서버_문서의_세_조회_응답을_읽고_생성_요청을_보내지_않습니다() -> None:
+async def test_서버_문서의_두_조회_응답을_읽고_생성_요청을_보내지_않습니다() -> None:
     calls: list[httpx.Request] = []
 
     def respond(request: httpx.Request) -> httpx.Response:
         calls.append(request)
-        name = (
-            "summary"
-            if request.url.path.endswith("concept-summary")
-            else "items"
-            if request.url.path.endswith("items")
-            else "item"
-        )
+        name = "items" if request.url.path.endswith("items") else "item"
         return httpx.Response(200, json=fixture(name))
 
     async with httpx.AsyncClient(
@@ -75,17 +68,11 @@ async def test_서버_문서의_세_조회_응답을_읽고_생성_요청을_보
         reader: ProjectKnowledge = HttpProjectKnowledge(client, "internal-test")
         items = await reader.read_items(READER, KnowledgeItemsReadDto(PROJECT, None, PAGE))
         item = await reader.read_item(READER, KnowledgeItemReadDto(PROJECT, ITEM, 4, PAGE, PAGE))
-        summary = await reader.read_summary(READER, PROJECT, 4)
     assert items.page.after == ITEM and items.page.more
     assert item.relations is not None
     assert item.relations.items[0].relation.kind == "NEW_KIND"
     assert item.relations.items[0].relation.conditions == "승인 조건"
     assert item.relations.items[0].current is True
-    assert summary.status == "FAILED" and summary.stale is True
-    assert summary.generation is not None and summary.result is not None
-    assert summary.generation.approval_version == 4 and summary.result.approval_version == 3
-    source = summary.result.statements[0].sources[1]
-    assert isinstance(source, DescriptionSourceDto) and source.revision == 1
     assert all(
         x.method == "GET" and x.headers["X-Internal-Token"] == "internal-test" for x in calls
     )
@@ -245,58 +232,23 @@ async def test_종류에_맞지_않는_담당이나_날짜가_아닌_기한은_�
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("fault", ["project", "stale", "source", "missing-result"])
-async def test_요약의_소속과_성공_기준을_섞지_않습니다(fault: str) -> None:
-    payload = fixture("summary")
-    data = payload["data"]
-    if fault == "project":
-        data["projectId"] = str(ITEM)
-    elif fault == "stale":
-        data["stale"] = False
-    elif fault == "source":
-        data["result"]["summary"]["statements"][0]["sources"][1]["item"] = data["result"][
-            "summary"
-        ]["statements"][0]["sources"][0]["item"]
-    else:
-        del data["result"]
-    async with httpx.AsyncClient(
-        base_url="https://server",
-        transport=httpx.MockTransport(lambda _: httpx.Response(200, json=payload)),
-    ) as client:
-        with pytest.raises(KnowledgeReadError, match="INVALID_RESPONSE"):
-            await HttpProjectKnowledge(client, "t").read_summary(READER, PROJECT)
-
-
-@pytest.mark.asyncio
-async def test_정상_빈_목록과_미접수_요약은_실패가_아닙니다() -> None:
-    payload = fixture("summary")
-    payload["data"].update(status="NOT_REQUESTED", generation=None, result=None, stale=None)
-
+async def test_정상_빈_목록은_실패가_아닙니다() -> None:
     def respond(request: httpx.Request) -> httpx.Response:
-        if request.url.path.endswith("items"):
-            return httpx.Response(
-                200,
-                json={
-                    "success": True,
-                    "data": {
-                        "approvalVersion": 0,
-                        "items": [],
-                        "hasMore": False,
-                        "nextAfterId": None,
-                    },
-                    "error": None,
-                },
-            )
-        return httpx.Response(200, json=payload)
+        return httpx.Response(
+            200,
+            json={
+                "success": True,
+                "data": {"approvalVersion": 0, "items": [], "hasMore": False, "nextAfterId": None},
+                "error": None,
+            },
+        )
 
     async with httpx.AsyncClient(
         base_url="https://server", transport=httpx.MockTransport(respond)
     ) as client:
         reader = HttpProjectKnowledge(client, "t")
         items = await reader.read_items(READER, KnowledgeItemsReadDto(PROJECT, None, PAGE))
-        summary = await reader.read_summary(READER, PROJECT)
     assert items.page.items == () and items.page.more is False
-    assert summary.result is None and summary.stale is None
 
 
 @pytest.mark.asyncio

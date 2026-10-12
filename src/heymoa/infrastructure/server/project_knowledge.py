@@ -1,6 +1,5 @@
 import httpx
 
-from heymoa.application.dto.knowledge_summary import KnowledgeSummaryDto
 from heymoa.application.dto.project_knowledge import (
     MAX_PAGE_SIZE,
     KnowledgeChangesDto,
@@ -14,7 +13,7 @@ from heymoa.application.dto.project_knowledge import (
     KnowledgeReadFailure,
     KnowledgeRelationDto,
 )
-from heymoa.application.identifiers.tsid import Tsid, parse_tsid
+from heymoa.application.identifiers.tsid import parse_tsid
 from heymoa.application.policies.runtime import ServerReadRetryPolicy
 from heymoa.infrastructure.server.knowledge_request import (
     get_knowledge,
@@ -23,7 +22,6 @@ from heymoa.infrastructure.server.knowledge_request import (
     reader_params,
     require_version,
 )
-from heymoa.infrastructure.server.schemas.knowledge_summary import KnowledgeSummaryBody
 from heymoa.infrastructure.server.schemas.project_knowledge import (
     KnowledgeChangesBody,
     KnowledgeItemBody,
@@ -140,29 +138,5 @@ class HttpProjectKnowledge:
             ):
                 raise ValueError("요청한 상세 페이지가 누락되거나 생략이 바뀌었습니다")
             return KnowledgeItemDto(body.approval_version, item, relations, evidence)
-        except ValueError as error:
-            raise KnowledgeReadError(KnowledgeReadFailure.INVALID_RESPONSE) from error
-
-    async def read_summary(
-        self,
-        reader: KnowledgeReaderDto,
-        project_id: Tsid,
-        approval_version: int | None = None,
-    ) -> KnowledgeSummaryDto:
-        body = await get_knowledge(
-            self._client,
-            self._token,
-            project_id,
-            "concept-summary",
-            reader_params(reader, approval_version),
-            KnowledgeSummaryBody,
-            self._retry,
-        )
-        try:
-            require_version(body.approval_version, approval_version)
-            summary = body.to_summary()
-            if summary.project_id != project_id:
-                raise ValueError("요청한 프로젝트와 요약 소속이 다릅니다")
-            return summary
         except ValueError as error:
             raise KnowledgeReadError(KnowledgeReadFailure.INVALID_RESPONSE) from error

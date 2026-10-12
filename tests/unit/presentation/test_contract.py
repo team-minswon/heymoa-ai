@@ -16,10 +16,8 @@ from fastapi import FastAPI
 from pydantic import BaseModel
 
 from heymoa.infrastructure.server.schemas.meeting_callback import MeetingAnalysisCallback
-from heymoa.infrastructure.server.schemas.project_callback import ProjectAnalysisCallback
 from heymoa.main import build
 from heymoa.presentation.schemas.meeting_analysis import CreateMeetingAnalysisRequest
-from heymoa.presentation.schemas.project_analysis import CreateProjectAnalysisRequest
 from tests.contracts import read_contract
 
 CONTRACT = "contracts/specs/openapi3-ai.yml"
@@ -41,11 +39,6 @@ ALIASES = {
     "ProjectOriginalProposalBody": "_ProjectOriginalProposalBody",
     "ProjectSnapshotBody": "_ProjectSnapshotBody",
     "ProjectApprovedReferenceBody": "ApprovedReferenceBody",
-    "ProjectSummarySection": "SummarySection",
-    "ProjectApprovedSourceBody": "_ApprovedSourceBody",
-    "ProjectDescriptionSourceBody": "_DescriptionSourceBody",
-    "ProjectErrorBody": "_ProjectErrorBody",
-    "ProjectSummaryStatementBody": "_SummaryStatementBody",
     "MeetingAnalysisRegion": "AnalysisRegion",
     "MeetingAppliedRangeBody": "_AppliedRangeBody",
     "MeetingApplyStatus": "ApplyStatus",
@@ -96,15 +89,13 @@ ALIASES = {
 """
 
 OUTBOUND: dict[str, type[BaseModel]] = {
-    "ProjectAnalysisCallback": ProjectAnalysisCallback,
     "MeetingAnalysisCallback": MeetingAnalysisCallback,
     "CreateMeetingAnalysisRequest": CreateMeetingAnalysisRequest,
-    "CreateProjectAnalysisRequest": CreateProjectAnalysisRequest,
 }
 """OpenAPI에 안 나오는 본문입니다. pydantic 모델이 그 자리를 대신합니다.
 
-callback 둘은 **우리가 보내는** 것이고, 회의·프로젝트 분석 요청은 큐 메시지를 받고 server 에
-되물어 읽는 것입니다 (APP-751, APP-786). 라우트가 없어도 그 본문을 이 모델로 검사합니다."""
+callback 은 **우리가 보내는** 것이고, 회의 분석 요청은 큐 메시지를 받고 server 에
+되물어 읽는 것입니다 (APP-751). 라우트가 없어도 그 본문을 이 모델로 검사합니다."""
 
 
 def _contract() -> dict[str, Any]:

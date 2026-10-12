@@ -16,7 +16,6 @@ from heymoa.infrastructure.observability.chat_turns import ChatTurnObserver
 from heymoa.presentation.app import create_app
 from heymoa.presentation.schemas.events import entry_of
 from heymoa.presentation.schemas.meeting_analysis import meeting_analysis_request
-from heymoa.presentation.schemas.project_analysis import project_analysis_request
 from heymoa.presentation.services import Services
 
 __all__ = ["app", "build"]
@@ -33,7 +32,6 @@ def build(settings: Settings | None = None) -> FastAPI:
         async with container(
             resolved,
             meeting_request=meeting_analysis_request,
-            project_request=project_analysis_request,
         ) as assembled:
             yield Services(
                 chat=assembled.chat,

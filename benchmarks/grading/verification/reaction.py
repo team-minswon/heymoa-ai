@@ -145,9 +145,8 @@ _TRANSCRIPT_OF: dict[Workflow, Callable[[Any], Transcript]] = {
     Workflow.MEETING_SUMMARY: _meeting_transcript,
     Workflow.SUMMARY_LOSS: Transcript.from_session,
     Workflow.PROJECT_RELATION: _project_transcript,
-    Workflow.PROJECT_SUMMARY: _no_transcript,
 }
-"""자리마다 케이스에서 주입이 볼 전사를 꺼내는 법입니다. 채팅과 프로젝트 요약은 발화를 인용하지 않습니다."""
+"""자리마다 케이스에서 주입이 볼 전사를 꺼내는 법입니다. 채팅은 발화를 인용하지 않습니다."""
 
 
 async def check_injection(

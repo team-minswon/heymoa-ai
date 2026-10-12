@@ -7,7 +7,6 @@ from typing import Any, Literal, Protocol
 from opentelemetry import metrics
 from opentelemetry.metrics import Meter
 
-from heymoa.application.dto.knowledge_summary import KnowledgeSummaryDto
 from heymoa.application.dto.project_knowledge import (
     KnowledgeChangesDto,
     KnowledgeChangesReadDto,
@@ -18,7 +17,6 @@ from heymoa.application.dto.project_knowledge import (
     KnowledgeReaderDto,
     KnowledgeReadError,
 )
-from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.project_knowledge import KnowledgeChanges, ProjectKnowledge
 from heymoa.application.services.failure_sites import failure_where
 
@@ -30,7 +28,7 @@ __all__ = [
 ]
 
 logger = logging.getLogger(__name__)
-type Operation = Literal["items", "item", "summary", "changes"]
+type Operation = Literal["items", "item", "changes"]
 type Outcome = Literal["success", "failure", "cancelled"]
 type Rendering = Literal["items", "relations", "evidence"]
 
@@ -104,13 +102,6 @@ class MeasuredProjectKnowledge:
         self, reader: KnowledgeReaderDto, query: KnowledgeChangesReadDto
     ) -> KnowledgeChangesDto:
         return await self._measured("changes", self._inner.read_changes(reader, query))
-
-    async def read_summary(
-        self, reader: KnowledgeReaderDto, project_id: Tsid, approval_version: int | None = None
-    ) -> KnowledgeSummaryDto:
-        return await self._measured(
-            "summary", self._inner.read_summary(reader, project_id, approval_version)
-        )
 
     async def _measured[T](self, operation: Operation, call: Coroutine[Any, Any, T]) -> T:
         started = self._monotonic()

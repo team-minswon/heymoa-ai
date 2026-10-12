@@ -160,7 +160,7 @@ class KnowledgeStub:
     """
 
     path: str
-    """`/knowledge/` 뒤의 경로입니다. `items` · `items/<항목 id>` · `relations` · `concept-summary`."""
+    """`/knowledge/` 뒤의 경로입니다. `items` · `items/<항목 id>` · `relations`."""
 
     query: dict[str, str | list[str]]
     """요청 파라미터 중 맞춰야 하는 것만 적습니다. 여러 값(`itemId`)은 목록으로, 순서는 안 봅니다."""

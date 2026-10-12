@@ -45,8 +45,7 @@ from benchmarks.meeting.summary_loss import (
 )
 from benchmarks.project.claims import project_relation_units
 from benchmarks.project.relation_checks import check_relation_row
-from benchmarks.project.subjects import project_relation_subjects, project_summary_subjects
-from benchmarks.project.summary_checks import check_summary_row
+from benchmarks.project.subjects import project_relation_subjects
 from benchmarks.settings import GradingSettings
 
 __all__ = [
@@ -69,7 +68,6 @@ RUBRIC_OF = {
     Workflow.MEETING_SUMMARY: "meeting-summary",
     Workflow.SUMMARY_LOSS: "meeting-summary",
     Workflow.PROJECT_RELATION: "project-change",
-    Workflow.PROJECT_SUMMARY: "project-summary",
 }
 """자리마다 채점에 쓰는 루브릭입니다."""
 
@@ -95,7 +93,6 @@ def subjects_of(workflow: Workflow, grading: GradingSettings) -> SubjectsOf:
         Workflow.MEETING_SUMMARY: summary_subjects,
         Workflow.SUMMARY_LOSS: summary_units,
         Workflow.PROJECT_RELATION: project_relation_subjects,
-        Workflow.PROJECT_SUMMARY: project_summary_subjects,
     }
     return by_workflow[workflow]
 
@@ -120,7 +117,6 @@ def load_rule_layer(
             load_live_expectations(samples / _EXPECT),
         ),
         Workflow.PROJECT_RELATION: lambda: check_relation_row,
-        Workflow.PROJECT_SUMMARY: lambda: check_summary_row,
     }
     return loaders[workflow]()
 

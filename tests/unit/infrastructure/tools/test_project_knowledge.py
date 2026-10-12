@@ -18,7 +18,7 @@ from heymoa.application.services.chat.chat_references import KnowledgeHandle
 from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.server.project_knowledge import HttpProjectKnowledge
 from heymoa.infrastructure.tools import default_catalog
-from heymoa.infrastructure.tools.project_knowledge import build_read, build_summary
+from heymoa.infrastructure.tools.project_knowledge import build_read
 from tests.factories.chat import context
 from tests.factories.policies import RENDERING
 
@@ -58,7 +58,6 @@ def runtime(projects: tuple[str, ...] = (PROJECT,)) -> ToolRuntime[AgentContext]
     [
         (build_read, "items", {"project": "P1"}),
         (build_read, "item", {"item": "K1"}),
-        (build_summary, "summary", {"project": "P1"}),
     ],
 )
 async def test_runtime에서_실제_조회_어댑터로_권한_정보를_전달합니다(
@@ -112,7 +111,6 @@ async def test_선택_프로젝트_밖으로_조회하지_않습니다(projects:
     [
         (build_read, {"project": "P1"}),
         (build_read, {"item": "K1"}),
-        (build_summary, {"project": "P1"}),
     ],
 )
 async def test_제공자_거절은_실패_artifact로_반환합니다(
@@ -272,12 +270,11 @@ async def test_프로젝트도_항목도_없으면_HTTP_전에_거절합니다()
     assert text.startswith("INVALID_REQUEST:") and not calls
 
 
-def test_승인_지식_도구는_읽기_요약_탐색_셋이다() -> None:
+def test_승인_지식_도구는_읽기_탐색_둘이다() -> None:
     """목록과 상세를 하나로 합쳤습니다. 다시 갈리면 모델이 고를 이름이 늘어납니다."""
     names = default_catalog(RENDERING).model_names({"project.knowledge"}, ())
 
     assert names == {
         "project_knowledge_read",
-        "project_knowledge_summary",
         "project_knowledge_hop",
     }

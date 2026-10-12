@@ -7,7 +7,6 @@ from typing import Any
 import httpx
 
 from heymoa.application.dto.meeting_analysis.job import MeetingAnalysisRequestDto
-from heymoa.application.dto.project_analysis.job import ProjectAnalysisRequestDto
 from heymoa.application.identifiers.tsid import new_tsid
 from heymoa.application.interfaces.meeting_analysis import ProjectRelationTargets
 from heymoa.application.interfaces.transcript_search import TranscriptIndexWriter
@@ -28,17 +27,8 @@ from heymoa.application.services.meeting_analysis.meeting_generation_service imp
 from heymoa.application.services.meeting_analysis.meeting_readiness_service import (
     MeetingReadinessService,
 )
-from heymoa.application.services.project_analysis.project_analysis_queue_service import (
-    ProjectAnalysisQueueService,
-)
 from heymoa.application.services.project_analysis.project_candidate_service import (
     ProjectCandidateService,
-)
-from heymoa.application.services.project_analysis.project_execution_service import (
-    ProjectExecutionService,
-)
-from heymoa.application.services.project_analysis.project_generation_service import (
-    ProjectGenerationService,
 )
 from heymoa.application.services.project_analysis.project_index_sync_service import (
     ProjectIndexSyncService,
@@ -52,8 +42,6 @@ from heymoa.infrastructure.agent.analysis.agenda_graph import (
 from heymoa.infrastructure.agent.analysis.link_graph import LangGraphMeetingLinker
 from heymoa.infrastructure.agent.analysis.meeting import LangChainMeetingGenerator
 from heymoa.infrastructure.agent.analysis.meeting_graph import LangGraphMeetingGeneration
-from heymoa.infrastructure.agent.analysis.project import LangChainProjectGenerator
-from heymoa.infrastructure.config.settings import RuntimeSettings
 from heymoa.infrastructure.container.adapters import build_async_sqs_client
 from heymoa.infrastructure.container.config import Settings
 from heymoa.infrastructure.injection import Registry
@@ -69,7 +57,6 @@ from heymoa.infrastructure.observability.knowledge_graph import (
     TraversalObserver,
 )
 from heymoa.infrastructure.observability.meeting_analysis import MeetingAnalysisObserver
-from heymoa.infrastructure.observability.project_analysis import ProjectAnalysisObserver
 from heymoa.infrastructure.observability.project_candidates import ProjectCandidatesObserver
 from heymoa.infrastructure.observability.project_knowledge import (
     KnowledgeReadObserver,
@@ -84,10 +71,6 @@ from heymoa.infrastructure.persistence.agendas.agenda_index_dao import AgendaInd
 from heymoa.infrastructure.persistence.live.meeting_progress_dao import MeetingProgressDao
 from heymoa.infrastructure.persistence.runs.meeting_analysis_run_dao import MeetingAnalysisRunDao
 from heymoa.infrastructure.persistence.runs.meeting_archive import input_version
-from heymoa.infrastructure.persistence.runs.project_analysis_run_dao import ProjectAnalysisRunDao
-from heymoa.infrastructure.persistence.runs.project_archive import (
-    input_version as project_input_version,
-)
 from heymoa.infrastructure.persistence.search import (
     ProjectKnowledgeDao,
 )
@@ -98,17 +81,13 @@ from heymoa.infrastructure.server.knowledge_graph import HttpKnowledgeGraph
 from heymoa.infrastructure.server.meeting_notifier import HttpMeetingResultNotifier
 from heymoa.infrastructure.server.meeting_requests import HttpMeetingAnalysisRequests
 from heymoa.infrastructure.server.project_knowledge import HttpProjectKnowledge
-from heymoa.infrastructure.server.project_notifier import HttpProjectResultNotifier
-from heymoa.infrastructure.server.project_requests import HttpProjectAnalysisRequests
 from heymoa.infrastructure.workers.queue_consumer import AnalysisQueueConsumer, IntakeGate
 
 __all__ = [
     "build_knowledge_index",
     "build_meeting_analysis",
-    "build_project_analysis",
     "build_project_candidates",
     "meeting_queue_consumer",
-    "project_queue_consumer",
 ]
 
 
@@ -130,30 +109,6 @@ def meeting_queue_consumer(
         workers=settings.runtime.analysis_workers,
         event_type="MEETING_ANALYSIS_REQUESTED",
         label="회의 분석",
-        observer=QueueConsumerObserver(),
-        queue_policy=policies.analysis_queue,
-        intake=intake,
-    )
-
-
-def project_queue_consumer(
-    settings: Settings,
-    policies: Policies,
-    server: httpx.AsyncClient,
-    execution: ProjectExecutionService,
-    parse: Callable[[Mapping[str, Any]], ProjectAnalysisRequestDto],
-    callback_target: Callable[[str], CallbackTarget | None],
-    intake: IntakeGate,
-) -> AnalysisQueueConsumer:
-    return AnalysisQueueConsumer(
-        partial(build_async_sqs_client, policies.analysis_queue),
-        settings.runtime.project_queue_name,
-        ProjectAnalysisQueueService(
-            HttpProjectAnalysisRequests(server, parse), execution, callback_target
-        ),
-        workers=settings.runtime.analysis_workers,
-        event_type="PROJECT_ANALYSIS_REQUESTED",
-        label="프로젝트 분석",
         observer=QueueConsumerObserver(),
         queue_policy=policies.analysis_queue,
         intake=intake,
@@ -211,6 +166,7 @@ def build_meeting_analysis(
                     GatewayTextEmbedder(embeddings),
                     policies.meeting_analysis.meeting_links,
                     policies.meeting_analysis.agenda_summary.max_concurrency,
+                    report_failure=observer.report_link_failure,
                 ),
             ),
             tracing,
@@ -275,30 +231,4 @@ def build_project_candidates(
         ),
         policy,
         ProjectCandidatesObserver(),
-    )
-
-
-def build_project_analysis(
-    runtime: RuntimeSettings,
-    policies: Policies,
-    registry: Registry,
-    server: httpx.AsyncClient,
-    models: ModelRegistry,
-    prompts: PromptSource,
-    tracing: observability.Callbacks,
-) -> ProjectExecutionService:
-    runs = AnalysisRunObserver("project")
-    return ProjectExecutionService(
-        registry.get(ProjectAnalysisRunDao),
-        ProjectGenerationService(
-            LangChainProjectGenerator(policies.project_analysis, models, prompts, tracing)
-        ),
-        HttpProjectResultNotifier(server),
-        identifier_factory=new_tsid,
-        input_version_factory=project_input_version,
-        lease_seconds=policies.project_analysis.lease_seconds,
-        lease_renewal=policies.analysis_queue.lease_renewal,
-        report_stage=ProjectAnalysisObserver().report_stage,
-        report_event=runs.report_event,
-        report_renewal=runs.report_renewal,
     )

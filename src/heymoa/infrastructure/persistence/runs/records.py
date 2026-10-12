@@ -1,4 +1,4 @@
-"""회의 · 프로젝트 분석 실행 행입니다. 레코드 ↔ 도메인 변환을 레코드가 갖습니다."""
+"""회의 분석 실행 행입니다. 레코드 ↔ 도메인 변환을 레코드가 갖습니다."""
 
 from datetime import datetime
 from typing import Any
@@ -9,8 +9,6 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from heymoa.application.dto.meeting_analysis.result import AnalysisRegion
 from heymoa.application.dto.meeting_analysis.run import MeetingAnalysisRunDto, MeetingRunStatus
-from heymoa.application.dto.project_analysis.job import ProjectPurpose
-from heymoa.application.dto.project_analysis.run import ProjectAnalysisRunDto, ProjectRunStatus
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.infrastructure.persistence.database.columns import Base, TsidColumn, text_enum
 from heymoa.infrastructure.persistence.runs.meeting_archive import (
@@ -18,13 +16,8 @@ from heymoa.infrastructure.persistence.runs.meeting_archive import (
     encode_region,
     snapshot_references,
 )
-from heymoa.infrastructure.persistence.runs.project_archive import (
-    decode_result,
-    encode_result,
-    snapshot_project_id,
-)
 
-__all__ = ["MeetingRunRecord", "ProjectRunRecord", "RunRecord"]
+__all__ = ["MeetingRunRecord", "RunRecord"]
 
 
 class RunRecord(Base):
@@ -82,36 +75,5 @@ class MeetingRunRecord(RunRecord):
         self.status = run.status
         self.claimed_by = run.claimed_by
         self.results = {item.region.value: encode_region(item) for item in run.results}
-        self.restarted = run.restarted
-        self.claimed_until = run.claimed_until
-
-
-class ProjectRunRecord(RunRecord):
-    __tablename__ = "project_analysis_runs"
-
-    purpose: Mapped[ProjectPurpose] = mapped_column(text_enum(ProjectPurpose))
-    status: Mapped[ProjectRunStatus] = mapped_column(text_enum(ProjectRunStatus))
-    result: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
-
-    def to_run(self) -> ProjectAnalysisRunDto:
-        return ProjectAnalysisRunDto(
-            self.request_id,
-            self.run_id,
-            self.input_version,
-            self.purpose,
-            snapshot_project_id(self.snapshot),
-            self.callback_url,
-            self.snapshot,
-            self.status,
-            self.claimed_by,
-            decode_result(self.result) if self.result is not None else None,
-            self.restarted,
-            self.claimed_until,
-        )
-
-    def apply(self, run: ProjectAnalysisRunDto) -> None:
-        self.status = run.status
-        self.claimed_by = run.claimed_by
-        self.result = encode_result(run.result) if run.result is not None else None
         self.restarted = run.restarted
         self.claimed_until = run.claimed_until

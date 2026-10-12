@@ -14,9 +14,7 @@ from benchmarks.experiment.workflows.meeting import MeetingAdapter, load_meeting
 from benchmarks.experiment.workflows.port import CaseSet, WorkflowAdapter
 from benchmarks.experiment.workflows.project import (
     ProjectRelationAdapter,
-    ProjectSummaryAdapter,
     load_relation_case_set,
-    load_summary_case_set,
 )
 from benchmarks.experiment.workflows.summary_loss import SummaryLossAdapter
 from heymoa.application.dto.meeting_analysis.result import AnalysisRegion
@@ -28,7 +26,6 @@ CASE_LOADERS: dict[Workflow, Callable[[str, Path], CaseSet[Any]]] = {
     Workflow.MEETING_SUMMARY: load_meeting_cases,
     Workflow.SUMMARY_LOSS: load_transcript_sessions,
     Workflow.PROJECT_RELATION: load_relation_case_set,
-    Workflow.PROJECT_SUMMARY: load_summary_case_set,
 }
 
 ADAPTERS: dict[Workflow, WorkflowAdapter[Any]] = {
@@ -39,6 +36,5 @@ ADAPTERS: dict[Workflow, WorkflowAdapter[Any]] = {
     ),
     Workflow.SUMMARY_LOSS: SummaryLossAdapter(),
     Workflow.PROJECT_RELATION: ProjectRelationAdapter(),
-    Workflow.PROJECT_SUMMARY: ProjectSummaryAdapter(),
 }
 """운영 호출 경계가 없는 ANALYSIS를 제외한 실행 가능한 workflow입니다."""

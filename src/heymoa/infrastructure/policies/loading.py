@@ -23,7 +23,6 @@ from heymoa.application.policies.gateway import GatewayPolicy
 from heymoa.application.policies.knowledge_graph import KnowledgeGraphPolicy
 from heymoa.application.policies.meeting_analysis import MeetingAnalysisPolicy
 from heymoa.application.policies.nodes import ModelSpec
-from heymoa.application.policies.project_analysis import ProjectAnalysisPolicy
 from heymoa.application.policies.relations import RelationPolicy
 from heymoa.application.policies.runtime import (
     AnalysisQueuePolicy,
@@ -50,7 +49,6 @@ class PolicyFiles(BaseModel):
     chat: str
     live: str
     meeting_analysis: str
-    project_analysis: str
     knowledge_graph: str
     relations: str
     agendas: str
@@ -90,7 +88,6 @@ class Policies:
     chat: ChatPolicy
     live: LiveContextPolicy
     meeting_analysis: MeetingAnalysisPolicy
-    project_analysis: ProjectAnalysisPolicy
     knowledge_graph: KnowledgeGraphPolicy
     relations: RelationPolicy
     agendas: AgendaSettlePolicy
@@ -126,7 +123,6 @@ class Policies:
             self.meeting_analysis.meeting_links.candidate,
             self.meeting_analysis.meeting_links.verify,
             self.meeting_analysis.meeting_links.agenda,
-            self.project_analysis.concept_summary,
         )
 
 
@@ -153,7 +149,6 @@ def load_policies(path: Path | None = None) -> Policies:
         chat=_load(ChatPolicy, files.chat, beside),
         live=_load(LiveContextPolicy, files.live, beside),
         meeting_analysis=_load(MeetingAnalysisPolicy, files.meeting_analysis, beside),
-        project_analysis=_load(ProjectAnalysisPolicy, files.project_analysis, beside),
         knowledge_graph=_load(KnowledgeGraphPolicy, files.knowledge_graph, beside),
         relations=_load(RelationPolicy, files.relations, beside),
         agendas=_load(AgendaSettlePolicy, files.agendas, beside),
