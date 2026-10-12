@@ -12,7 +12,13 @@ from langchain_core.messages import AIMessage
 from langgraph.checkpoint.memory import InMemorySaver
 
 from heymoa.application.dto.credentials import ToolCredentialsDto
-from heymoa.application.dto.turn_events import ApprovalRequested, ToolFinished, TurnEvent
+from heymoa.application.dto.turn_events import (
+    ApprovalRequested,
+    TextDelta,
+    ToolFinished,
+    TurnEvent,
+    TurnFinished,
+)
 from heymoa.application.services.chat.turn_context import TurnScopedContexts
 from heymoa.domain.value_objects.approval import ApprovalDecision
 from heymoa.infrastructure.agent.chatbot.providers.nodes.tools import REJECTED_SHOWN, UNPREPARED
@@ -78,7 +84,10 @@ def _runner(server: _Server) -> LangGraphAgentRunner:
         "heymoa_update_task", {"project_id": PROJECT, "task_id": TASK, "due": "2026-10-20"}, "p1"
     )
     provider = ScriptedModel(
-        replies=[AIMessage("", tool_calls=[update]), AIMessage("기한을 바꿨습니다.")]
+        replies=[
+            AIMessage("보고서 초안 기한을 고칠게요.", tool_calls=[update]),
+            AIMessage("기한을 바꿨습니다."),
+        ]
     )
     api = AgentApi(
         httpx.AsyncClient(base_url="http://server", transport=httpx.MockTransport(server)),
@@ -115,11 +124,13 @@ def _card(events: list[TurnEvent]) -> ApprovalRequested:
 async def test_카드는_server_에서_읽은_바뀌기_전_값과_바뀐_뒤_값을_보인다() -> None:
     events = await _approved(_Server([TASK_ROW]))
 
-    assert (
-        _card(events).request.summary
-        == "할 일 바꾸기\n프로젝트: 출시\n할 일: 보고서 초안\n대상: 보고서 초안\n"
-        "기한: 2026-10-17 → 2026-10-20"
-    )
+    request = _card(events).request
+    assert request.summary == "할 일 바꾸기 · 출시 · 보고서 초안"
+    assert request.card == {
+        "title": "할 일 바꾸기",
+        "target": "출시 · 보고서 초안",
+        "fields": [{"label": "기한", "before": "2026-10-17", "after": "2026-10-20"}],
+    }
 
 
 async def test_쓰기는_카드의_승인_id_와_카드에_보인_바뀌기_전_값을_싣는다() -> None:
@@ -159,3 +170,14 @@ async def test_거절하면_쓰지_않고_카드_결과는_사용자용_문장�
 
     finished = [event for event in events if isinstance(event, ToolFinished)]
     assert (server.writes, [event.summary for event in finished]) == ([], [REJECTED_SHOWN])
+
+
+async def test_승인을_건너도_저장되는_답은_두_조각에_흘린_진행_문장과_답을_이은_것이다() -> None:
+    """하위 agent 의 진행 문장은 답에 흐릅니다(APP-1057). 승인 뒤 재개 조각이 그 문장을 잃으면
+    저장되는 답이 흘린 토큰과 달라집니다."""
+    events = await _approved(_Server([TASK_ROW]))
+
+    said = "".join(event.delta for event in events if isinstance(event, TextDelta))
+    finished = next(event for event in events if isinstance(event, TurnFinished))
+    assert "보고서 초안 기한을 고칠게요.\n\n" in said
+    assert finished.content == said.strip()

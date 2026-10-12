@@ -21,6 +21,7 @@ from heymoa.domain.entities.chat import ChatTurn
 from heymoa.infrastructure.agent.chatbot.branches.handoff.tool import is_handoff
 from heymoa.infrastructure.agent.chatbot.builder import (
     ANSWER_NODES,
+    EXPLORER_NODES,
     NARRATION_NODES,
     build_agent_graph,
 )
@@ -155,11 +156,11 @@ class LangGraphAgentRunner(AgentRunner):
         return GraphEvents(
             self._catalog,
             lambda name: _hides_card(name) or not self._catalog.shows_step(name),
-            rendering.narration_chars,
             context.references,
             answers=frozenset() if held else ANSWER_NODES,
             hold_chars=rendering.plan_hold_chars,
             narrates=NARRATION_NODES,
+            explores=EXPLORER_NODES,
             holds=ANSWER_NODES if held else frozenset(),
             report_leak=context.metrics.count_narration_leak,
             hands_back=lambda name: name == REPORT_TOOL,

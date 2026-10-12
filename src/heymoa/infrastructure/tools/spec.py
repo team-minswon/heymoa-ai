@@ -50,6 +50,10 @@ class ToolSpec:
     와도 문자열을 내야 합니다.
     """
 
+    card: Callable[[Mapping[str, Any]], Mapping[str, Any] | None] | None = None
+    """쓰기 도구의 승인 카드 구조입니다(계약 `tool_approval_request.card`). 값은 모두 사람이 읽는 이름이고
+    id 를 싣지 않습니다. 받는 인자의 계약은 `summarize` 와 같습니다. 없으면 카드는 `summary` 한 줄로 묻습니다."""
+
     describe: Callable[[Mapping[str, Any], "ChatReferences"], str] | None = None
     """번호표를 보고 카드 한 줄을 만듭니다. 있으면 `summarize` 대신 씁니다.
 

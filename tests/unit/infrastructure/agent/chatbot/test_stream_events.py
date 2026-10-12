@@ -48,7 +48,6 @@ def _events(
     return GraphEvents(
         default_catalog(RENDERING),
         lambda name: name in skips,
-        RENDERING.narration_chars,
         references or ChatReferences(),
         answers=frozenset({ANSWERS}),
         hold_chars=RENDERING.plan_hold_chars,
@@ -314,8 +313,8 @@ def test_붙잡은_앞머리는_도구_없이_끝나면_답으로_흘린다() ->
     assert found == [TextDelta("둘입니다.")]
 
 
-def test_붙잡는_동안_도구_호출이_오면_그_글은_진행_줄로_흘린다() -> None:
-    """도구 앞 계획 문장이 답 본문에 섞이면 답이 두 덩어리로 읽힙니다."""
+def test_붙잡는_동안_도구_호출이_오면_그_글은_답에_한_문단으로_흘린다() -> None:
+    """도구 앞 계획 문장은 생각 접이식이 아니라 답에 한 문단으로 섭니다(APP-1057)."""
     events = _events()
     list(events.from_messages(ROOT, _chunk("출시일을 찾아보겠습니다.")))
     list(events.from_messages(ROOT, _chunk("", calls=True)))
@@ -326,7 +325,7 @@ def test_붙잡는_동안_도구_호출이_오면_그_글은_진행_줄로_흘�
 
     found = list(events.from_updates(ROOT, {ANSWERS: {MESSAGES: [message]}}))
 
-    assert found[0] == ThinkingDelta("출시일을 찾아보겠습니다." + "\n")
+    assert found[0] == TextDelta("출시일을 찾아보겠습니다.\n\n")
 
 
 def test_도구_호출을_본_응답의_뒤_글은_답으로_흘리지_않는다() -> None:
@@ -348,12 +347,8 @@ def test_답으로_흘린_뒤_도구를_부르면_샌_계획_문장으로_센다
     assert leaks == [1]
 
 
-def test_계획_문장은_호출이_확정될_때_생각으로_흘린다() -> None:
-    """**모아 뒀다 냅니다.** 도구를 안 부르면 계획이 아니라 그냥 답입니다.
-
-    `TextDelta`가 아니라 `ThinkingDelta`인 것이 요점입니다 — 예전에는 둘이 같은 채널로 나가서
-    계획 문장이 답변 본문에 섞였습니다.
-    """
+def test_하위_agent_의_계획_문장은_호출이_확정될_때_답에_한_문단으로_흘린다() -> None:
+    """도구를 안 부른 하위 agent 의 글은 오케스트레이터에게 하는 보고라 흘리지 않습니다. 도구 앞 문장만 답에 섭니다."""
     from langchain_core.messages import AIMessageChunk
 
     events = _events()
@@ -363,28 +358,29 @@ def test_계획_문장은_호출이_확정될_때_생각으로_흘린다() -> No
         )
     )
     message = AIMessage(
-        content="", tool_calls=[{"name": "linear_list_teams", "id": "c1", "args": {}}]
+        content="찾아볼게요", tool_calls=[{"name": "linear_list_teams", "id": "c1", "args": {}}]
     )
 
     found = list(events.from_updates(ROOT, {NARRATES: {MESSAGES: [message]}}))
 
-    assert found[0] == ThinkingDelta("찾아볼게요" + "\n")
+    assert found[0] == TextDelta("찾아볼게요\n\n")
 
 
-def test_계획_문장이_정책_상한을_넘으면_코드가_자른다() -> None:
-    """화면 단계 줄에 그대로 서는 문장입니다. 프롬프트의 글자 수 지시에 기대지 않습니다."""
-    from langchain_core.messages import AIMessageChunk
-
+def test_같은_계획_문장은_답에_한_번만_선다() -> None:
     events = _events()
-    long = "가" * (RENDERING.narration_chars + 20)
-    list(events.from_messages(ROOT, (AIMessageChunk(content=long), {"langgraph_node": NARRATES})))
     message = AIMessage(
-        content="", tool_calls=[{"name": "linear_list_teams", "id": "c1", "args": {}}]
+        content="찾아볼게요", tool_calls=[{"name": "linear_list_teams", "id": "c1", "args": {}}]
+    )
+    again = AIMessage(
+        content="찾아볼게요", tool_calls=[{"name": "linear_list_teams", "id": "c2", "args": {}}]
     )
 
-    found = list(events.from_updates(ROOT, {NARRATES: {MESSAGES: [message]}}))
+    first = list(events.from_updates(ROOT, {NARRATES: {MESSAGES: [message]}}))
+    second = list(events.from_updates(ROOT, {NARRATES: {MESSAGES: [again]}}))
 
-    assert found[0] == ThinkingDelta("가" * RENDERING.narration_chars + "…\n")
+    assert [e for e in [*first, *second] if isinstance(e, TextDelta)] == [
+        TextDelta("찾아볼게요\n\n")
+    ]
 
 
 def test_완성된_메시지는_다시_안_흘린다() -> None:
@@ -423,16 +419,8 @@ def test_조회_결과에_섞인_링크는_안_집는다() -> None:
     assert event.url is None
 
 
-def test_조회_결과는_시작이_말한_한_줄에_건수를_더한다() -> None:
-    """★ **결과가 아무 말도 안 하면 「너무 간단」해집니다.**
-
-    조회 도구의 본문은 모델용 덤프라 요약으로 못 싣습니다. 그렇다고 아무것도 안 실으면
-    화면의 단계 줄은 「전사 검색」에서 멈춰, **찾았는지 못 찾았는지를 답 본문까지 읽어야**
-    압니다. ChatGPT 의 「Searched 5 sites」, Claude 의 「Read file (120 lines)」가 같은 자리입니다.
-
-    시작이 말한 한 줄을 그대로 두고 **건수만** 뒤에 붙입니다 — 뜻이 안 바뀌므로 끝나는
-    순간 글자가 딴것으로 치환되지 않습니다.
-    """
+def test_웹_검색이_아닌_조회_결과는_건수를_붙이지_않는다() -> None:
+    """건수는 웹 검색의 출처 수만 붙입니다. 다른 조회의 건수는 사람에게 뜻이 없어 단계 줄을 어지럽혔습니다(APP-1057)."""
     events = _events()
     _call(events, name="transcripts_search")
     message = _tool_message(
@@ -441,7 +429,7 @@ def test_조회_결과는_시작이_말한_한_줄에_건수를_더한다() -> N
 
     found = list(events.from_updates(ROOT, {RUNS_TOOLS: {MESSAGES: [message]}}))
 
-    assert cast(ToolFinished, found[0]).summary == "스크립트 검색 · 3건"
+    assert cast(ToolFinished, found[0]).summary is None
 
 
 def test_건수가_없으면_요약을_안_만든다() -> None:
@@ -449,20 +437,6 @@ def test_건수가_없으면_요약을_안_만든다() -> None:
     message = _tool_message("본문 덤프", artifact=succeeded_with("x")[1])
 
     assert _finished(message).summary is None
-
-
-def test_한_건도_못_찾은_것도_말한다() -> None:
-    """**`0건`이 가장 쓸모 있는 값입니다.** 「찾아봤지만 없었다」와 「안 찾아봤다」가
-    갈립니다. `0` 을 거짓으로 취급해 빠뜨리기 쉬운 자리라 검사로 못박습니다."""
-    events = _events()
-    _call(events, "linear_search_issues")
-    message = _tool_message(
-        "없습니다", name="linear_search_issues", artifact=succeeded_with("x", found=0)[1]
-    )
-
-    found = list(events.from_updates(ROOT, {RUNS_TOOLS: {MESSAGES: [message]}}))
-
-    assert cast(ToolFinished, found[0]).summary == "Linear 이슈 검색 · 0건"
 
 
 def _started_note(note: str, references: ChatReferences) -> ToolStarted:
@@ -542,7 +516,6 @@ def _holding_events() -> GraphEvents:
     return GraphEvents(
         default_catalog(RENDERING),
         lambda name: False,
-        RENDERING.narration_chars,
         ChatReferences(),
         answers=frozenset(),
         hold_chars=RENDERING.plan_hold_chars,
@@ -625,7 +598,7 @@ def test_앞머리를_넘긴_순간_붙잡아_둔_조각까지_표식을_걷고_
     assert _answer_deltas(_events(), [head, "1]입니다."]) == head[:-2] + "입니다."
 
 
-def test_핸드오프를_부르는_응답의_계획_문장도_진행_줄로_흘린다() -> None:
+def test_핸드오프를_부르는_응답의_계획_문장도_답에_흘린다() -> None:
     """핸드오프는 단계 줄로 안 서지만, 오케스트레이터의 계획 문장은 사용자에게 하는 말이라 버리지 않습니다."""
     events = _events(skips=("handoff_linear",))
     list(events.from_messages(ROOT, _chunk("Linear에 이슈를 만들겠습니다.")))
@@ -637,10 +610,10 @@ def test_핸드오프를_부르는_응답의_계획_문장도_진행_줄로_흘�
 
     found = list(events.from_updates(ROOT, {ANSWERS: {MESSAGES: [message]}}))
 
-    assert found == [ThinkingDelta("Linear에 이슈를 만들겠습니다." + "\n")]
+    assert found == [TextDelta("Linear에 이슈를 만들겠습니다.\n\n")]
 
 
-def test_모아_두는_답이_도구를_같이_부르면_그_글은_진행_줄로_흘린다() -> None:
+def test_모아_두는_답이_도구를_같이_부르면_그_글은_답에_한_문단으로_흘린다() -> None:
     """고쳐 쓰기를 켠 조립에서도 계획 문장이 답 본문과 저장되는 답에 섞이면 안 됩니다."""
     message = AIMessage(
         "출시일을 찾아보겠습니다.",
@@ -649,7 +622,7 @@ def test_모아_두는_답이_도구를_같이_부르면_그_글은_진행_줄�
 
     found = list(_holding_events().from_updates(ROOT, {ANSWERS: {MESSAGES: [message]}}))
 
-    assert found[0] == ThinkingDelta("출시일을 찾아보겠습니다." + "\n")
+    assert found[0] == TextDelta("출시일을 찾아보겠습니다.\n\n")
 
 
 def _explorer_events() -> GraphEvents:
@@ -657,7 +630,6 @@ def _explorer_events() -> GraphEvents:
     return GraphEvents(
         default_catalog(RENDERING),
         lambda name: name in {"meetings_explore", "report_findings"},
-        RENDERING.narration_chars,
         ChatReferences(),
         answers=frozenset({ANSWERS}),
         hold_chars=RENDERING.plan_hold_chars,
@@ -666,7 +638,7 @@ def _explorer_events() -> GraphEvents:
     )
 
 
-def test_위임만_부른_오케스트레이터의_문장은_진행_줄로_흘린다() -> None:
+def test_위임만_부른_오케스트레이터의_문장도_답에_흘린다() -> None:
     """위임은 단계 줄로 안 서지만 그 앞 「…찾아볼게요」는 사용자에게 하는 말입니다."""
     message = AIMessage(
         content="회의에서 찾아볼게요",
@@ -675,7 +647,7 @@ def test_위임만_부른_오케스트레이터의_문장은_진행_줄로_흘�
 
     found = list(_explorer_events().from_updates(ROOT, {ANSWERS: {MESSAGES: [message]}}))
 
-    assert found == [ThinkingDelta("회의에서 찾아볼게요" + "\n")]
+    assert found == [TextDelta("회의에서 찾아볼게요\n\n")]
 
 
 def test_보고만_부른_응답의_앞_문장은_버린다() -> None:
@@ -695,7 +667,7 @@ def test_보고만_부른_응답의_앞_문장은_버린다() -> None:
     assert list(events.from_updates(ROOT, {NARRATES: {MESSAGES: [message]}})) == []
 
 
-def test_번호가_든_진행_줄은_세고_번호를_회의_제목으로_바꾼다() -> None:
+def test_번호가_든_계획_문장은_세고_번호를_회의_제목으로_바꾼다() -> None:
     """번호는 내부 표기라 화면에 내지 않습니다(APP-928). 세는 값은 지시문이 지켜지는지 보는 자리라
     바꾸기 전 글로 셉니다. 내부 말(「전사」)은 세기만 하고 고치지 않습니다(APP-848)."""
     counted: list[tuple[int, int]] = []
@@ -704,7 +676,6 @@ def test_번호가_든_진행_줄은_세고_번호를_회의_제목으로_바꾼
     events = GraphEvents(
         default_catalog(RENDERING),
         lambda name: False,
-        RENDERING.narration_chars,
         references,
         answers=frozenset({ANSWERS}),
         hold_chars=RENDERING.plan_hold_chars,
@@ -718,7 +689,7 @@ def test_번호가_든_진행_줄은_세고_번호를_회의_제목으로_바꾼
 
     found = list(events.translate_event("updates", ROOT, {ANSWERS: {MESSAGES: [message]}}))
 
-    assert (found[0], counted[0]) == (ThinkingDelta("출시 회의 전사를 볼게요" + "\n"), (1, 1))
+    assert (found[0], counted[0]) == (TextDelta("출시 회의 전사를 볼게요\n\n"), (1, 1))
 
 
 def test_체크포인트에서_dict_로_돌아온_위임_결과도_결론_줄을_낸다() -> None:
@@ -763,7 +734,6 @@ def _renaming_events(counted: list[tuple[int, int]]) -> GraphEvents:
     return GraphEvents(
         default_catalog(RENDERING),
         lambda name: False,
-        RENDERING.narration_chars,
         references,
         answers=frozenset({ANSWERS}),
         hold_chars=RENDERING.plan_hold_chars,
@@ -783,7 +753,7 @@ def test_번호표에_없는_같은_꼴은_그대로_둔다() -> None:
         _renaming_events([]).translate_event("updates", ROOT, {ANSWERS: {MESSAGES: [message]}})
     )
 
-    assert found[0] == ThinkingDelta("N95 마스크를 찾아볼게요" + "\n")
+    assert found[0] == TextDelta("N95 마스크를 찾아볼게요\n\n")
 
 
 def test_조각으로_갈린_번호도_답에서_이름으로_바뀐다() -> None:
@@ -830,7 +800,6 @@ def test_계획이_끝난_갱신에_위임_결과가_같이_와도_답_줄은_�
     events = GraphEvents(
         default_catalog(RENDERING),
         lambda name: False,
-        RENDERING.narration_chars,
         ChatReferences(),
         answers=frozenset({ANSWERS}),
         hold_chars=RENDERING.plan_hold_chars,
@@ -861,28 +830,6 @@ def test_계획이_끝난_갱신에_위임_결과가_같이_와도_답_줄은_�
     )
 
     assert [e.text for e in found if isinstance(e, ThinkingDelta)].count("답\n") == 1
-
-
-def test_번호를_이름으로_바꿔_길어진_계획_문장도_화면_한_줄을_넘지_않는다() -> None:
-    """번호가 긴 회의 제목으로 바뀌면 상한 안이던 문장이 넘칩니다. 바꾼 뒤에 다시 자릅니다."""
-    references = ChatReferences()
-    references.named(references.notes.label_of("0NOTE1"), "가" * RENDERING.narration_chars)
-    events = GraphEvents(
-        default_catalog(RENDERING),
-        lambda name: False,
-        RENDERING.narration_chars,
-        references,
-        answers=frozenset({ANSWERS}),
-        hold_chars=RENDERING.plan_hold_chars,
-        narrates=frozenset({NARRATES}),
-    )
-    message = AIMessage(
-        content="N1 볼게요", tool_calls=[{"name": "transcripts_search", "id": "c1", "args": {}}]
-    )
-
-    found = list(events.translate_event("updates", ROOT, {ANSWERS: {MESSAGES: [message]}}))
-
-    assert len(found[0].text.removesuffix("\n")) <= RENDERING.narration_chars + 1  # type: ignore[union-attr]
 
 
 def test_바로_앞과_같은_진행_줄은_다시_내지_않는다() -> None:

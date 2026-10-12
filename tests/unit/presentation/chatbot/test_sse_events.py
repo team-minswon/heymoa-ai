@@ -84,14 +84,27 @@ def test_message_start에_chat_id가_실린다() -> None:
 
 def test_승인_요청을_펴서_담는다() -> None:
     """우리 사건은 요청을 한 겹 안에 들고 있고 계약은 펴진 모양입니다."""
-    body = json.loads(to_wire(ApprovalRequested(APPROVAL)).model_dump_json(exclude={"event"}))
+    _, data = entry_of(ApprovalRequested(APPROVAL))
 
-    assert body == {
+    assert json.loads(data) == {
         "approvalId": "0K9GVJT2C4Q7F",
         "toolCallId": "call_02",
         "tool": "linear.create_issue",
         "summary": "이슈 생성",
     }
+
+
+def test_승인_카드_구조를_계약_표기로_담는다() -> None:
+    card = {
+        "title": "할 일 바꾸기",
+        "target": "출시 · 보고서 초안",
+        "fields": [{"label": "기한", "before": "2026-10-17", "after": "2026-10-21"}],
+    }
+    request = ApprovalRequestVo("0K9GVJT2C4Q7F", "call_02", "heymoa_update_task", "한 줄", card)
+
+    _, data = entry_of(ApprovalRequested(request))
+
+    assert json.loads(data)["card"] == card
 
 
 def test_비운_값은_안_싣는다() -> None:

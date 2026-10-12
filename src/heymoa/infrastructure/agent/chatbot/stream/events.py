@@ -18,8 +18,10 @@ from heymoa.infrastructure.agent.chatbot.state import MESSAGES, PLAN, PROVIDER_M
 from heymoa.infrastructure.agent.chatbot.stream.progress_lines import ProgressMoments
 from heymoa.infrastructure.agent.chatbot.stream.tool_cards import ToolCards
 from heymoa.infrastructure.agent.chatbot.stream.wording import (
+    NARRATION,
     count_internal_terms,
     count_reference_numbers,
+    narration_paragraph,
     rename_reference_numbers,
 )
 from heymoa.infrastructure.agent.chatbot.visible_text import (
@@ -44,12 +46,12 @@ class GraphEvents:
         self,
         catalog: ToolCatalog,
         skips: Callable[[str], bool],
-        narration_chars: int,
         references: ChatReferences,
         *,
         answers: frozenset[str],
         hold_chars: int,
         narrates: frozenset[str] = frozenset(),
+        explores: frozenset[str] = frozenset(),
         holds: frozenset[str] = frozenset(),
         report_leak: Callable[[], None] = lambda: None,
         hands_back: Callable[[str], bool] | None = None,
@@ -61,7 +63,9 @@ class GraphEvents:
         answers: 최종 답을 쓰는 노드. 응답의 앞머리 `hold_chars` 자까지는 붙잡고, 그 안에 도구 호출
             조각이 오면 그 글은 계획 문장이라 진행 줄로 보냅니다. 넘거나 호출 없이 끝나면 답으로 흘립니다.
         hold_chars: 답 노드 응답의 앞머리를 붙잡는 글자 수입니다.
-        narrates: 도구를 부르기 전 계획을 쓰는 노드. 모아 두고 호출이 확정될 때 흘립니다.
+        narrates: 도구를 부르기 전 계획을 쓰는 노드. 호출이 확정될 때 그 문장을 답에 한 문단으로 흘립니다.
+        explores: `narrates` 중 탐색 agent 노드. 그 문장은 탐색이 답을 돌려줄 때(`NARRATION`) 흘립니다 —
+            함께 도는 탐색과 계획 갈래의 탐색이 저장되는 답과 같은 순서로 서게 하려는 것입니다.
         holds: 답을 쓰지만 노드가 끝낼 때 한 번에 흘리는 노드. 노드 안에서 답을 고쳐 쓰는 자리라
             조각을 흘리면 고치기 전 답이 나갑니다.
         report_leak: 답으로 흘리기 시작한 응답이 도구를 부르고 끝났을 때 부릅니다. 앞머리보다 긴
@@ -74,8 +78,8 @@ class GraphEvents:
         """
         self._answers = answers
         self._narrates = narrates
+        self._explores = explores
         self._holds = holds
-        self._narration_chars = narration_chars
         self._skips = skips
         self._hands_back = hands_back or skips
         self._delegates = delegates
@@ -83,11 +87,10 @@ class GraphEvents:
         self._report_wording = report_wording
         self._references = references
         self._cards = ToolCards(catalog, skips, references)
-        self._narrated: dict[tuple[str, ...], list[str]] = {}
+        self._told: set[str] = set()
+        """계획 문장을 흘린 탐색 답입니다. 같은 답이 하위 그래프와 부모 갱신으로 두 번 옵니다."""
         self._marks = MarkStripper(self._renamed)
         self._last_line: str | None = None
-        self._narrations: set[int] = set()
-        """화면에 내기 전에 길이를 자를 계획 문장 진행 줄입니다."""
         """바로 앞에 낸 진행 줄입니다. 다른 사건이 끼면 비웁니다."""
         self._hold_chars = hold_chars
         self._report_leak = report_leak
@@ -146,23 +149,27 @@ class GraphEvents:
             self._report_wording(numbers, 0)
         return rename_reference_numbers(text, self._references)
 
-    def _narration(self, text: str) -> ThinkingDelta:
-        """계획 문장 진행 줄입니다. 지금 자르고, 화면 말로 바꿔 길어지면 다시 자르도록 표시해 둡니다."""
-        event = ThinkingDelta(_line(_clip(text, self._narration_chars)))
-        self._narrations.add(id(event))
-        return event
+    def _narrate(self, content: Any) -> Iterator[TurnEvent]:
+        """도구 앞 계획 문장을 답에 한 문단으로 흘립니다. 같은 문장은 한 번만 섭니다.
+
+        저장되는 답(`TURN_CONTENT`)도 같은 함수로 같은 글을 둡니다. 생각 접이식에는 단계 줄과 계획 줄만 남습니다.
+        """
+        said = narration_paragraph(self._streamed, content, self._references)
+        if not said:
+            return
+        text = to_visible_text(content)
+        self._report_wording(
+            count_reference_numbers(text, self._references), count_internal_terms(text)
+        )
+        self._answered = said[-1]
+        self._streamed += said
+        self._round_open = False
+        yield TextDelta(said)
 
     def _on_screen(self, event: TurnEvent) -> TurnEvent:
-        """진행 줄과 단계 줄의 맨 번호를 화면 말로 바꿉니다. 세는 것은 바꾸기 전 글로 합니다.
-
-        계획 문장은 바꾼 뒤에 자릅니다. 번호가 이름으로 늘어나도 화면 한 줄을 넘지 않게 하려는 것입니다.
-        """
+        """진행 줄과 단계 줄의 맨 번호를 화면 말로 바꿉니다. 세는 것은 바꾸기 전 글로 합니다."""
         if isinstance(event, ThinkingDelta):
-            text = rename_reference_numbers(event.text, self._references)
-            if id(event) in self._narrations:
-                self._narrations.discard(id(event))
-                text = _line(_clip(text.removesuffix("\n"), self._narration_chars))
-            return replace(event, text=text)
+            return replace(event, text=rename_reference_numbers(event.text, self._references))
         if isinstance(event, ToolStarted) and event.summary:
             return replace(event, summary=rename_reference_numbers(event.summary, self._references))
         return event
@@ -189,8 +196,6 @@ class GraphEvents:
         node = str(metadata.get("langgraph_node", ""))
         if node in self._answers:
             yield from self._answer_chunk(text, bool(chunk.tool_call_chunks))
-        elif text and node in self._narrates:
-            self._narrated.setdefault(namespace, []).append(text)
         if node in self._narrates and self._calls_back(chunk):
             yield from _thinking(self._progress.reporting_line())
 
@@ -220,13 +225,18 @@ class GraphEvents:
                 yield from self._finish_answer(message)
                 yield from self._cards.started_events(message)
             elif isinstance(message, AIMessage) and node in self._narrates:
-                yield from self._flush_narration(node, namespace, message)
+                yield from self._flush_narration(node, message)
                 yield from self._cards.started_events(message)
             elif isinstance(message, ToolMessage):
                 event = self._cards.finished_event(message)
                 if event is not None:
                     yield event
                 done = str(message.tool_call_id)
+                said = message.additional_kwargs.get(NARRATION)
+                if isinstance(said, list) and done not in self._told:
+                    self._told.add(done)
+                    for text in said:
+                        yield from self._narrate(text)
                 result = ToolResult.from_artifact(message.artifact)
                 shown = self._cards.shows_outcome(str(message.name))
                 if result is not None and done not in self._concluded and not shown:
@@ -285,11 +295,10 @@ class GraphEvents:
         핸드오프처럼 단계 줄로 서지 않는 호출이어도 흘립니다. 탐색 agent 의 보고 앞 문장과 달리
         오케스트레이터의 계획 문장은 사용자에게 하는 말입니다.
         """
-        text = strip_marks(to_visible_text(message.content))
         if message.tool_calls:
-            if text.strip():
-                yield self._narration(text.strip())
+            yield from self._narrate(message.content)
             return
+        text = strip_marks(to_visible_text(message.content))
         yield from self._answer_delta(self._renamed(text))
         self._round_open = True
 
@@ -304,23 +313,18 @@ class GraphEvents:
         self._streamed += text
         yield TextDelta(text)
 
-    def _flush_narration(
-        self, node: str, namespace: tuple[str, ...], message: AIMessage
-    ) -> Iterator[TurnEvent]:
-        """모아 둔 계획 문장을 도구 호출이 확정될 때 `ThinkingDelta` 로 흘립니다.
+    def _flush_narration(self, node: str, message: AIMessage) -> Iterator[TurnEvent]:
+        """도구 호출이 확정된 응답의 계획 문장을 답에 한 문단으로 흘립니다(provider 가 저장되는 답에 같은 글을 둡니다).
 
-        도구를 안 부르는 턴에서는 그 문장이 곧 답이라 `TextDelta` 로 흘러야 합니다. 그 갈림이
-        `message.tool_calls` 조건입니다. 결과를 돌려주는 호출(탐색 agent 의 보고·핸드오프)만 부른 응답의
-        앞 문장은 내부 답이라 버립니다. 단계 줄로 서지 않는 이어 읽기만 부른 응답의 문장은 흘립니다 — 그
-        사이 화면을 채우는 것이 그 문장입니다.
+        도구 없이 끝낸 응답의 글은 오케스트레이터에게 하는 보고라 흘리지 않습니다. 탐색 agent 의 문장은 그 탐색이
+        답을 돌려줄 때 흘립니다(`NARRATION`). 결과를 돌려주는 호출(보고·핸드오프)만 부른 응답의 앞 문장은
+        내부 답이라 버립니다.
         """
-        if node not in self._narrates or not message.tool_calls:
+        if node in self._explores or not message.tool_calls:
             return
-        buffered = "".join(self._narrated.pop(namespace, []))
         if all(self._hands_back(str(call["name"])) for call in message.tool_calls):
             return
-        if buffered:
-            yield self._narration(buffered)
+        yield from self._narrate(message.content)
 
     def _calls_back(self, chunk: AIMessageChunk) -> bool:
         """이 조각이 보고처럼 결과를 돌려주는 호출을 시작했나. 이름은 호출의 첫 조각에만 실립니다."""
@@ -336,10 +340,3 @@ def _thinking(line: str | None) -> Iterator[ThinkingDelta]:
 def _line(text: str) -> str:
     """생각 줄 하나의 끝에 개행을 둡니다. 줄이 이어 붙어도(코얼레싱·화면) 경계가 남습니다."""
     return text + "\n"
-
-
-def _clip(text: str, limit: int) -> str:
-    """화면 단계 줄은 자르는 곳이 없어서 여기서 자릅니다."""
-    if len(text) <= limit:
-        return text
-    return text[:limit].rstrip() + "…"

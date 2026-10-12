@@ -11,6 +11,7 @@ from collections.abc import Callable, Iterator
 from langchain_core.messages import AIMessage, ToolMessage
 
 from heymoa.application.dto.turn_events import ToolFinished, ToolStarted, ToolStatus
+from heymoa.application.policies.chat import WEB_BUNDLE
 from heymoa.application.services.chat.chat_references import ChatReferences
 from heymoa.infrastructure.rendering.data_tags import strip_tags
 from heymoa.infrastructure.tools.catalog import ToolCatalog
@@ -113,12 +114,15 @@ class ToolCards:
             return TOOL_FAILED
         if result is not None and result.outcome and self._catalog.is_write(str(message.name)):
             return result.outcome
-        if not self._catalog.is_write(str(message.name)):
+        if self._catalog.contract_name(str(message.name)) == WEB_BUNDLE:
             return self._counted_label(str(message.tool_call_id), result)
+        if not self._catalog.is_write(str(message.name)):
+            return None
         return _UUID.sub("", strip_tags(str(message.content)))[:SUMMARY_CHARS]
 
     def _counted_label(self, call_id: str, result: ToolResult | None) -> str | None:
-        """시작이 말한 한 줄에 건수만 더합니다.
+        """시작이 말한 한 줄에 건수만 더합니다. 웹 검색의 출처 수만 셉니다 — 다른 조회의 건수는
+        사람에게 뜻이 없어 단계 줄을 어지럽혔습니다(APP-1057).
 
         뜻을 안 바꿉니다. 이 값은 끝나는 순간 화면의 그 줄을 대신하므로, 다른 문장을
         쓰면 사용자 눈에는 읽던 글자가 치환됩니다. 「전사 검색」→「전사 검색 · 3건」은

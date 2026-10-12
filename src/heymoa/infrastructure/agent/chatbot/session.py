@@ -161,9 +161,8 @@ class GraphSession(AgentSession):
         metrics = self._context.metrics
         asked_here = metrics.approval_since is not None
         metrics.approval_resolved()
-        snapshot = await self._graph.aget_state(config)
-        values = snapshot.values if isinstance(snapshot.values, Mapping) else {}
-        self._events.continue_answer(str(values.get(TURN_CONTENT, "")))
+        snapshot = await self._graph.aget_state(config, subgraphs=True)
+        self._events.continue_answer(_turn_content(snapshot))
         if not snapshot.interrupts:
             return
         value = snapshot.interrupts[0].value
@@ -263,6 +262,17 @@ def asked_at_of(value: Any) -> float | None:
     return float(asked) if isinstance(asked, int | float) else None
 
 
+def _turn_content(snapshot: Any) -> str:
+    """멈춘 자리의 저장되는 답입니다. 하위 agent 안에서 멈췄으면 그 안의 값이 그 agent 가 흘린 진행 문장까지 갖습니다."""
+    for task in snapshot.tasks:
+        if task.state is not None and not isinstance(task.state, Mapping):
+            inner = _turn_content(task.state)
+            if inner:
+                return inner
+    values = snapshot.values if isinstance(snapshot.values, Mapping) else {}
+    return str(values.get(TURN_CONTENT, ""))
+
+
 def to_approval_request(value: Any) -> ApprovalRequestVo:
     """interrupt가 실어 보낸 것을 승인 요청으로 읽습니다. 읽는 자리가 둘이라 여기 있습니다."""
     payload = value if isinstance(value, Mapping) else {}
@@ -271,4 +281,5 @@ def to_approval_request(value: Any) -> ApprovalRequestVo:
         tool_call_id=str(payload.get("tool_call_id", "")),
         tool=str(payload.get("tool", "")),
         summary=str(payload["summary"]) if payload.get("summary") is not None else None,
+        card=payload["card"] if isinstance(payload.get("card"), Mapping) else None,
     )

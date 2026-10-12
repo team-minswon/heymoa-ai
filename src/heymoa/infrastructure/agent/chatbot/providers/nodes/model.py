@@ -8,8 +8,10 @@ from heymoa.infrastructure.agent.chatbot.state import (
     HANDOFF,
     PROVIDER_MESSAGES,
     STEPS,
+    TURN_CONTENT,
     ProviderState,
 )
+from heymoa.infrastructure.agent.chatbot.stream.wording import narration_paragraph
 from heymoa.infrastructure.agent.nodes import Node
 from heymoa.infrastructure.llm.prompts import PromptSource, call_linked
 from heymoa.infrastructure.llm.template import assemble
@@ -52,12 +54,17 @@ def build_model_node(
         # provider의 왕복도 사용자가 기다린 왕복입니다. 오케스트레이터와 같이 셉니다.
         if response.tool_calls:
             metrics.count_tool_batch()
-        # `TURN_CONTENT` 를 안 건드립니다. 여기 문장은 계획이지 답이 아니고, 사용자에게
-        # 흘리는 일은 `ThinkingDelta` 가 합니다(`stream/events.py` 의 `_flush_narration`).
-        # 여기서도 쓰면 같은 문장이 접이식과 답변 본문, 히스토리에 두 벌 섭니다.
-        return {
+        update: dict[str, Any] = {
             PROVIDER_MESSAGES: [response],
             STEPS: state.get(STEPS, 0) + 1,
         }
+        # 도구 앞 계획 문장은 답에 한 문단으로 흘립니다(`stream/events.py`). 승인으로 턴이 끊겨도 재개 조각이
+        # 이어 받도록 저장되는 답에도 같은 글을 둡니다. 도구 없이 끝낸 글은 오케스트레이터에게 하는 보고라 안 씁니다.
+        if response.tool_calls:
+            before = state.get(TURN_CONTENT, "")
+            said = narration_paragraph(before, response.content, runtime.context.references)
+            if said:
+                update[TURN_CONTENT] = before + said
+        return update
 
     return call_model

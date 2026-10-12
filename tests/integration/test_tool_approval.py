@@ -42,7 +42,11 @@ GITHUB_TOKEN = "github-token"  # noqa: S105 — 테스트용 더미입니다
 
 
 class _External:
-    """Linear·GitHub 대역. **호출 횟수가 이 파일의 핵심 assert입니다.**"""
+    """Linear·GitHub 대역. **쓰기 호출 횟수가 이 파일의 핵심 assert입니다.**
+
+    승인 카드 전에 이름을 읽는 조회(GraphQL query)는 세지 않습니다(APP-1057). 세는 것은 상태를 바꾸는
+    호출(mutation, GitHub REST 의 POST)뿐입니다.
+    """
 
     def __init__(self, status: int = 200, null_data: bool = False) -> None:
         self.calls: list[str] = []
@@ -54,11 +58,12 @@ class _External:
         self.null_data = null_data
 
     def __call__(self, request: httpx.Request) -> httpx.Response:
-        self.calls.append(str(request.url))
+        body: dict[str, Any] = json.loads(request.content or b"{}")
+        if "query" not in body or str(body["query"]).lstrip().startswith("mutation"):
+            self.calls.append(str(request.url))
         self.auth.append(request.headers.get("Authorization", ""))
         if self.status != 200:
             return httpx.Response(self.status, json={})
-        body: dict[str, Any] = json.loads(request.content or b"{}")
         self.bodies.append(body)
         if self.null_data:
             return httpx.Response(
@@ -705,6 +710,8 @@ async def test_승인된_외부_쓰기는_임대상실_뒤에도_완료되고_�
     external = _External()
 
     async def write(request: httpx.Request) -> httpx.Response:
+        if not str(json.loads(request.content).get("query", "")).lstrip().startswith("mutation"):
+            return external(request)  # 승인 카드 전의 이름 읽기입니다
         lease = CURRENT_TURN_LEASE.get()
         if lease is None:
             raise AssertionError("승인 쓰기에 실제 실행 임대가 없습니다")

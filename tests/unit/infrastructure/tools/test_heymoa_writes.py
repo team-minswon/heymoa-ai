@@ -101,7 +101,7 @@ async def _call(
         PROVIDER_MESSAGES: [AIMessage("", tool_calls=[call])],
         APPROVAL_IDS: {"c1": approval} if approval else {},
         BEFORES: {"c1": before} if before is not None else {},
-        NAMES: {"c1": names if names is not None else await tools_spec_names(name, args)},
+        NAMES: {"c1": names if names is not None else await tools_spec_names(name, args, before)},
     }
     out = await graph.ainvoke(state, context=context())  # type: ignore[call-overload]
     message = out[PROVIDER_MESSAGES][-1]
@@ -112,11 +112,22 @@ async def _call(
     return seen, result
 
 
-async def tools_spec_names(name: str, args: dict[str, Any]) -> dict[str, str]:
-    """승인 노드 앞 준비 노드가 남기는 이름 표입니다. 카드를 만든 인자의 지문이 들어 있습니다."""
+async def tools_spec_names(name: str, args: dict[str, Any], before: Any = None) -> dict[str, str]:
+    """승인 노드 앞 준비 노드가 남기는 이름 표입니다. 카드를 만든 인자와 카드의 지문이 들어 있습니다."""
     spec = next(spec for spec in tool_specs(RENDERING) if spec.name == name)
     assert spec.names is not None
-    return await spec.names(args, None, tool_deps(), context())
+    return await spec.names(args, before, tool_deps(), context())
+
+
+async def test_카드_뒤에_이름이나_바뀌기_전_값이_바뀌면_보내지_않는다() -> None:
+    """사람이 승인한 근거는 카드입니다. 인자가 같아도 카드에 보인 이름·지금 값이 실행 때와 다르면 보내지 않습니다."""
+    args = {"project_id": PROJECT, "task_id": TASK, "due": "2026-10-21"}
+    before = {"content": "초안", "due": "2026-10-17", "assignee": None, "taskStatus": "OPEN"}
+    names = await tools_spec_names("heymoa_update_task", args, before)
+    seen, result = await _call(
+        "heymoa_update_task", args, before={**before, "due": "2026-10-18"}, names=names
+    )
+    assert (seen, result.failed) == ([], True)
 
 
 async def test_카드_뒤에_인자가_바뀌면_보내지_않는다() -> None:

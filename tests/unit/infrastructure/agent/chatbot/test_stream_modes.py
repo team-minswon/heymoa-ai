@@ -56,6 +56,7 @@ class _Snapshot:
     def __init__(self, content: str, interrupts: tuple[Any, ...] = ()) -> None:
         self.values = {"turn_content": content}
         self.interrupts = interrupts
+        self.tasks: tuple[Any, ...] = ()
 
 
 class _FakeGraph:
@@ -97,7 +98,7 @@ class _FakeGraph:
 
         return items()
 
-    async def aget_state(self, config: Any) -> _Snapshot:
+    async def aget_state(self, config: Any, subgraphs: bool = False) -> _Snapshot:
         if self._approvals:
             self._approvals -= 1
             return _Snapshot(self._content, (_Interrupt(),))
@@ -124,7 +125,6 @@ def _session(graph: _FakeGraph, context: AgentContext) -> GraphSession:
     events = GraphEvents(
         default_catalog(RENDERING),
         lambda _: False,
-        RENDERING.narration_chars,
         context.references,
         answers=frozenset({ANSWERS}),
         hold_chars=RENDERING.plan_hold_chars,
@@ -186,7 +186,7 @@ class _SilentGraph(_FakeGraph):
     def __init__(self) -> None:
         super().__init__(content="")
 
-    async def aget_state(self, config: Any) -> _Snapshot:
+    async def aget_state(self, config: Any, subgraphs: bool = False) -> _Snapshot:
         return _Snapshot("답")
 
 

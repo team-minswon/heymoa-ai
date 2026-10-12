@@ -117,6 +117,18 @@ def summarize_create_issue(args: Mapping[str, Any]) -> str:
     return f"GitHub 이슈 만들기 · {title}" if title else "GitHub 이슈 만들기"
 
 
+def card_create_issue(args: Mapping[str, Any]) -> dict[str, Any]:
+    """승인 카드입니다. 저장소는 `owner/name` 이름이라 그대로 적습니다."""
+    card: dict[str, Any] = {"title": "GitHub 이슈 만들기", "fields": []}
+    if title := to_one_line(args.get("title")):
+        card["target"] = title
+    if repo := to_one_line(args.get("repo")):
+        card["fields"].append({"label": "저장소", "value": repo})
+    if isinstance(body := args.get("body"), str) and body.strip():
+        card["body"] = {"label": "본문", "text": body}
+    return card
+
+
 def tool_specs(limits: RenderingLimits) -> tuple[ToolSpec, ...]:
     """예산을 얹은 선언입니다. 상한은 정책이 정합니다."""
     return (
@@ -145,6 +157,7 @@ def tool_specs(limits: RenderingLimits) -> tuple[ToolSpec, ...]:
             credential=CREDENTIAL,
             build=build_create_issue,
             summarize=summarize_create_issue,
+            card=card_create_issue,
             max_chars=limits.tool_result_chars,
         ),
     )

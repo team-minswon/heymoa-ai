@@ -136,6 +136,19 @@ async def _mail(args: Mapping[str, Any], api: AgentApi, context: AgentContext) -
     return {"recipients": list(people.values()), "userIds": list(people)}
 
 
+def _roster(field: str, row_key: str) -> Prepare:
+    """지금 참석 명단의 id 입니다. 카드가 새 명단과 견줘 든·빠진·남은 사람을 적습니다."""
+
+    async def read(args: Mapping[str, Any], api: AgentApi, context: AgentContext) -> Any:
+        note = await api.read("/internal/v1/notes/{note_id}", context.turn, args)
+        rows = (note.get("participants") if isinstance(note, Mapping) else None) or ()
+        return {
+            field: [row[row_key] for row in rows if isinstance(row, Mapping) and row.get(row_key)]
+        }
+
+    return read
+
+
 def _guarded(read: Prepare) -> Prepare:
     """못 읽으면 `None` 입니다. 모양이 틀린 인자도 같습니다 — 그 쓰기는 보내지 않고 도구 오류로 끝납니다."""
 
@@ -160,5 +173,8 @@ PREPARES: Mapping[str, Prepare] = {
     "heymoa_update_task": _guarded(_one_task),
     "heymoa_batch_update_tasks": _guarded(_tasks),
     "heymoa_send_note_result_mail": _guarded(_mail),
+    "heymoa_replace_note_participants": _guarded(_roster("userIds", "userId")),
+    "heymoa_replace_note_guest_participants": _guarded(_roster("guestIds", "guestId")),
 }
-"""카드 전에 값을 읽는 쓰기입니다. 안건 지우기는 지울 내용을, 메일은 받는 사람을 카드에 보이려고 읽습니다."""
+"""카드 전에 값을 읽는 쓰기입니다. 안건 지우기는 지울 내용을, 메일은 받는 사람을, 명단 교체는 지금 명단을
+카드에 보이려고 읽습니다."""

@@ -145,6 +145,7 @@ class _Snapshot:
     def __init__(self, values: dict[str, Any], interrupts: tuple[Any, ...] = ()) -> None:
         self.values = values
         self.interrupts = interrupts
+        self.tasks: tuple[Any, ...] = ()
 
 
 class _ResumedGraph:
@@ -165,7 +166,7 @@ class _ResumedGraph:
 
         return items()
 
-    async def aget_state(self, config: Any) -> _Snapshot:
+    async def aget_state(self, config: Any, subgraphs: bool = False) -> _Snapshot:
         if not self._resumed:
             # 승인 앞 조각이 이미 흘린 답입니다. 재개 뒤에는 더 흘리지 않습니다.
             return _Snapshot({TURN_CONTENT: "답"}, (_Interrupt(self._asked_at),))
@@ -176,7 +177,6 @@ def _session(graph: Any, context: AgentContext, now: float) -> GraphSession:
     events = GraphEvents(
         default_catalog(RENDERING),
         lambda _: False,
-        RENDERING.narration_chars,
         context.references,
         answers=frozenset(),
         hold_chars=RENDERING.plan_hold_chars,
@@ -264,7 +264,7 @@ async def test_모델_노드가_턴_본문에는_표식을_걷어_싣는다() ->
 class _AnsweredGraph(_ResumedGraph):
     """표식 있는 답이 checkpoint 에 굳은 턴입니다."""
 
-    async def aget_state(self, config: Any) -> _Snapshot:
+    async def aget_state(self, config: Any, subgraphs: bool = False) -> _Snapshot:
         messages = [HumanMessage("질문"), AIMessage("가[N1].\n나[N9].\n다.")]
         return _Snapshot({TURN_CONTENT: "가.\n나.\n다.", MESSAGES: messages})
 
@@ -325,7 +325,7 @@ class _ContinuedGraph(_ResumedGraph):
 
         return items()
 
-    async def aget_state(self, config: Any) -> _Snapshot:
+    async def aget_state(self, config: Any, subgraphs: bool = False) -> _Snapshot:
         if not self._resumed:
             return _Snapshot({TURN_CONTENT: "만들겠습니다."}, (_Interrupt(0.0),))
         return _Snapshot({TURN_CONTENT: "만들겠습니다.\n만들었습니다."})
@@ -337,7 +337,6 @@ async def test_재개_조각의_토큰은_앞_조각이_흘린_답과_줄을_바
     events = GraphEvents(
         default_catalog(RENDERING),
         lambda _: False,
-        RENDERING.narration_chars,
         context.references,
         answers=frozenset({ANSWERS}),
         hold_chars=RENDERING.plan_hold_chars,
@@ -358,8 +357,8 @@ class _Planning:
         )
 
 
-async def test_도구를_부르는_응답의_글은_턴_본문에_안_싣는다() -> None:
-    """계획 문장은 단계 줄로만 보입니다. 본문에 실으면 저장된 답이 두 덩어리가 됩니다."""
+async def test_도구를_부르는_응답의_글은_턴_본문에_한_문단으로_싣는다() -> None:
+    """계획 문장은 답에 한 문단으로 흐릅니다(APP-1057). 저장되는 답도 스트림과 같은 글이어야 합니다."""
     profile = _profile()
     node = build_model_node(
         lambda _: (profile, _Planning()),  # type: ignore[arg-type,return-value]
@@ -371,7 +370,7 @@ async def test_도구를_부르는_응답의_글은_턴_본문에_안_싣는다(
 
     result = await node({MESSAGES: [HumanMessage("질문")]}, Runtime(context=_context()))
 
-    assert result[TURN_CONTENT] == ""
+    assert result[TURN_CONTENT] == "회의록을 찾아보겠습니다.\n\n"
 
 
 def test_생각_문장은_첫_답_시각으로_세지_않는다() -> None:
