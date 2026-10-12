@@ -1,6 +1,7 @@
 from typing import Any
 from unittest.mock import Mock
 
+import pytest
 from langchain_core.messages import AIMessage
 from langchain_core.runnables import RunnableLambda
 
@@ -98,3 +99,17 @@ def test_render_lists_prior_agendas_and_members() -> None:
     assert render_settle_request(REQUEST, 100).endswith(
         "앞서 정한 안건:\n1. 예산\n앞서 정한 소속:\nP1 → 1"
     )
+
+
+async def test_outage_on_every_attempt_is_raised_not_empty() -> None:
+    """빈 답으로 돌려주면 부르는 쪽이 묶음 수를 남기고 성공으로 셉니다."""
+
+    class Down(Model):
+        def with_structured_output(self, schema: Any, **_: Any) -> RunnableLambda[Any, Any]:
+            async def invoke(_: Any) -> dict[str, Any]:
+                raise TimeoutError("gateway")
+
+            return RunnableLambda(invoke)
+
+    with pytest.raises(TimeoutError):
+        await _settler(Down()).settle_agendas(REQUEST, "run")

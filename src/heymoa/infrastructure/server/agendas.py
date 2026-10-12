@@ -21,8 +21,9 @@ from heymoa.infrastructure.server.schemas.envelope import SuccessResponse
 
 __all__ = ["HttpNoteAgendas"]
 
-_RETRYABLE_CLIENT_ERRORS = frozenset({401, 403, 408, 429})
-"""다시 하면 달라질 수 있는 4xx 입니다. 인증은 토큰을 고치면 풀리므로 거절로 소비하지 않습니다."""
+_RETRYABLE_CLIENT_ERRORS = frozenset({408, 429})
+"""다시 하면 달라질 수 있는 4xx 입니다. 인증 실패(401·403)는 재시도하지 않습니다 — 같은 토큰을 쓰는 실시간 lane 이
+`BLOCKED_AUTH` 로 서고, 안건 대기 조회는 그 lane 의 회의를 집지 않습니다."""
 _MEETING_ENDED = 409
 """회의가 끝난 노트의 회의 중 쓰기입니다(server 가 노트 잠금 아래에서 판정)."""
 

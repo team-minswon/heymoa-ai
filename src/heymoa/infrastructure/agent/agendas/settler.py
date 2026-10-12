@@ -57,6 +57,7 @@ class LangChainAgendaSettler:
     ) -> SettleAnswerDto | None:
         schema = settle_output(len(request.proposals))
         rendered = render_settle_request(request, self._policy.evidence_chars)
+        transient: Exception | None = None
         for attempt in range(1, self._policy.empty_attempts + 1):
             try:
                 output = await self._call_model(rendered, schema, run_key)
@@ -66,11 +67,16 @@ class LangChainAgendaSettler:
                 if translate(error).kind not in _TRANSIENT:
                     raise
                 logger.warning("안건 확정 일시 실패: run_key=%s attempt=%s", run_key, attempt)
+                transient = error
                 continue
+            transient = None
             # 안건이 비어도 소속이 오면 「아직 안건 없음」이라는 정상 답입니다
             if output is not None and output.members:
                 return output.to_answer(request)
             logger.warning("안건 확정 빈 답: run_key=%s attempt=%s", run_key, attempt)
+        # 마지막 시도까지 장애였으면 빈 답이 아니라 실패입니다
+        if transient is not None:
+            raise transient
         return None
 
     async def _call_model(
