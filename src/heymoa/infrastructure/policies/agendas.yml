@@ -12,4 +12,5 @@ live:
   effort: medium
   prompt: agenda/settle
   timeout_seconds: 60
-final_budget_seconds: 110
+# 확정은 증분 1호출(실측 p95 29초)이라 호출 상한 60초 한 번이면 됩니다. 넘으면 회의 중 마지막 확정으로 물러섭니다.
+final_budget_seconds: 60

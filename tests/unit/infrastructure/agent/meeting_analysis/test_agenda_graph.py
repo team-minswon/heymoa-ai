@@ -886,14 +886,15 @@ async def test_대조를_끄면_나뉜_안건도_대조를_부르지_않습니�
     assert generator.reconciliations == []
 
 
-async def test_해석_뒤_종합은_대조한_결론을_받습니다() -> None:
+async def test_해석_뒤_종합은_대조를_기다리지_않고_조각_결론을_다룬_순서로_받습니다() -> None:
+    """엇갈린 결론 가운데 무엇을 최종으로 쓸지는 종합 지시문의 「뒤쪽을 쓴다」 규칙이 정합니다."""
     generator = Agendas(reading=by_piece, reconciliation=ReconciliationDraftDto((CHANGED,)))
     policy = POLICY.model_copy(update={"synthesize_with_reading": False})
 
     await summarize(decisions(14), generator, policy)
 
     assert [[s.text for s in g.conclusions] for g in generator.syntheses] == [
-        ["손 발전기를 쓰기로 했습니다."]
+        ["일반 배터리를 쓰기로 했습니다.", "손 발전기를 쓰기로 했습니다."]
     ]
 
 

@@ -199,6 +199,12 @@ def render_synthesis(inputs: DecisionSynthesisInputDto, max_decisions: int) -> s
         "[결정·할 일 명제] (번호가 클수록 회의에서 나중까지 다뤘습니다)",
     ]
     lines += [f"{label[p.reference]} ({p.kind.value}) {p.content}" for p in inputs.proposals]
+    if inputs.topics:
+        lines.append("[주제] (다룬 순서)")
+        for n, topic in enumerate(inputs.topics, start=1):
+            lines.append(f"{n}. {topic.title}")
+            lines += [f"  설명: {text}" for text in topic.description]
+            lines += [f"  남은 일: {text}" for text in topic.open_items]
     if inputs.conclusions:
         lines.append("[주제별 결론]")
         lines += [

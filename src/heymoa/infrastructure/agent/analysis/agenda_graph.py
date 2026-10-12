@@ -3,7 +3,8 @@
     START → agendas ─┬─ Send × 처리 단위 → read → gather ─┬─ Send × 나뉜 안건 → reconcile ─┐
                      │                                    └────────────────────────────────┴→ settle ─┐
                      └─ Send(맨 앞) → synthesize ─────────────────────────────────────────────────────┴→ assemble   (종합이 해석과 동시)
-    START → agendas → Send × 처리 단위 → read → gather → (reconcile) → settle → synthesize → assemble   (종합이 해석 뒤)
+    START → agendas → Send × 처리 단위 → read → gather ─┬─ (reconcile) → settle ─┬→ assemble   (종합이 해석 뒤, 대조와 동시)
+                                                        └─ synthesize ───────────┘
 
 `agendas` 는 회의 뒤 확정(`MeetingAgendaSettlement`)으로 안건과 소속을 정합니다. 확정이 실패하면
 회의 중 마지막 확정을, 그것도 없으면 개수로 자른 구간을 씁니다. `gather` 는 해석이 다 끝난 자리, `settle` 은 대조가 다 끝난 자리입니다. 대조할 안건이 없어도 `settle` 을
@@ -36,6 +37,7 @@ from heymoa.application.dto.meeting_analysis.agenda import (
     DroppedItemsDto,
     ReconciliationDraftDto,
     ReconciliationInputDto,
+    TopicOverviewDto,
     UnitFailure,
 )
 from heymoa.application.dto.meeting_analysis.input import MeetingInputDto
@@ -182,7 +184,7 @@ def _build_graph(
     settlement: MeetingAgendaSettlement,
     settle_seconds: float,
 ) -> Any:
-    """종합을 해석과 동시에 돌리면 조립이 대조와 종합을 함께 기다리고, 아니면 종합이 대조 뒤에 섭니다."""
+    """종합을 해석과 동시에 돌리거나 해석 뒤 대조와 동시에 돌립니다. 어느 쪽이든 조립이 대조와 종합을 함께 기다립니다."""
     seconds = policy.unit_timeout_seconds
     graph = StateGraph(_State)
     graph.add_node("agendas", _agendas_node(settlement, settle_seconds, policy))
@@ -197,11 +199,10 @@ def _build_graph(
     graph.add_edge("read", "gather")
     graph.add_conditional_edges("gather", _reconcile_fan_out(policy), ["reconcile", "settle"])
     graph.add_edge("reconcile", "settle")
-    if policy.synthesize_with_reading:
-        graph.add_edge(["settle", "synthesize"], "assemble")
-    else:
-        graph.add_edge("settle", "synthesize")
-        graph.add_edge("synthesize", "assemble")
+    if not policy.synthesize_with_reading:
+        # 종합은 대조를 기다리지 않습니다 — 결론이 엇갈리면 뒤쪽을 쓰는 규칙을 종합이 따로 지킵니다
+        graph.add_edge("gather", "synthesize")
+    graph.add_edge(["settle", "synthesize"], "assemble")
     graph.add_edge("assemble", END)
     return graph.compile()
 
@@ -364,17 +365,18 @@ def _reconcile_node(generator: AgendaSummaryGenerator, seconds: float) -> Any:
 def _synthesize_node(
     generator: AgendaSummaryGenerator, policy: AgendaSummaryPolicy, seconds: float
 ) -> Any:
-    """회의 결정 후보가 없으면 부르지 않습니다. 해석과 같은 단계면 해석 결과가 아직 없어 결론 없이 종합합니다."""
+    """회의 결정 후보도 안건 해석도 없으면 부르지 않습니다. 해석과 같은 단계면 해석 결과가 아직 없어 결론 없이 종합합니다."""
 
     async def node(state: _State) -> _State:
         candidates = lead_candidates(state["inputs"], state["agendas"], policy)
-        if not candidates:
+        topics = _topics(state)
+        if not candidates and not topics:
             return {"synthesis": None, "synthesis_failure": None}
         conclusions = tuple(s for r in _ordered(state) for s in r.conclusions)
 
         async def synthesize() -> LeadSynthesis:
             draft = await generator.synthesize_decisions(
-                DecisionSynthesisInputDto(candidates, conclusions), state["run_id"]
+                DecisionSynthesisInputDto(candidates, conclusions, topics), state["run_id"]
             )
             return to_lead_synthesis(draft, candidates)
 
@@ -411,6 +413,25 @@ def _assemble_node(policy: AgendaSummaryPolicy) -> Any:
         return {"summary": summary}
 
     return node
+
+
+def _topics(state: _State) -> tuple[TopicOverviewDto, ...]:
+    """회의 한 문장의 재료입니다. 안건마다 확정 제목(없으면 해석 제목)과 그 안건 조각들의 설명·남은 일을 모읍니다."""
+    agendas, readings = state["agendas"], _ordered(state)
+    topics = []
+    for index, segment in enumerate(agendas.segments, start=1):
+        mine = [r for unit, r in zip(agendas.units, readings, strict=False) if unit.agenda == index]
+        title = segment.title or next((r.title for r in mine if r.title), None)
+        if title is None or not mine:
+            continue
+        topics.append(
+            TopicOverviewDto(
+                title,
+                tuple(s.text for r in mine for s in r.description),
+                tuple(s.text for r in mine for s in r.open_items),
+            )
+        )
+    return tuple(topics)
 
 
 def _ordered(state: _State) -> tuple[AgendaReading, ...]:
