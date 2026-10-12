@@ -145,6 +145,16 @@ async def test_확정을_남기면_다음_주기까지_대기가_아니다(
     assert await _due(queue) == []
 
 
+async def test_남이_맡은_회의는_대기에서_빠진다(
+    database: TransactionRunner, queue: AgendaSettleQueueDao
+) -> None:
+    """맡은 회의가 한 tick 의 자리를 다 차지하면 그 뒤 회의가 담당 만료까지 밀립니다."""
+    _meeting(database, NOTE, EVERY)
+    await queue.claim(NOTE, OWNER, 60)
+
+    assert await _due(queue) == []
+
+
 async def test_남이_잡은_담당이_살아_있으면_못_잡는다(queue: AgendaSettleQueueDao) -> None:
     await queue.claim(NOTE, OWNER, 60)
 

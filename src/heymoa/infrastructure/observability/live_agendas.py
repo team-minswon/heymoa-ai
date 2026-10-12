@@ -36,10 +36,11 @@ class LiveAgendasObserver:
         except Exception as error:  # noqa: BLE001
             logger.debug("안건 확정 지표를 남기지 못했습니다: error_type=%s", type(error).__name__)
 
-    def report_failure(self, error: BaseException) -> None:
+    def report_failure(self, error: BaseException, elapsed_ms: float) -> None:
         """관측이 실패해도 작업을 멈추지 않습니다. 이 호출이 올리면 워커 task 가 끝납니다."""
         try:
             self._failures.add(1, {"stage": "tick", "error_type": type(error).__name__})
+            self._duration.record(elapsed_ms, {"outcome": "failure"})
             logger.warning("회의 중 안건 확정 주기 실패: error_type=%s", type(error).__name__)
         except Exception as observer_error:  # noqa: BLE001
             logger.debug(

@@ -1,4 +1,5 @@
 import asyncio
+import time
 from collections.abc import Awaitable, Callable
 from typing import Protocol
 
@@ -13,7 +14,7 @@ __all__ = ["LiveAgendaWorker"]
 class AgendaObserver(Protocol):
     def report_tick(self, report: AgendaTickReport) -> None: ...
 
-    def report_failure(self, error: BaseException) -> None: ...
+    def report_failure(self, error: BaseException, elapsed_ms: float) -> None: ...
 
 
 class LiveAgendaWorker:
@@ -34,10 +35,11 @@ class LiveAgendaWorker:
 
     async def run(self) -> None:
         while True:
+            started = time.monotonic()
             try:
                 report = await self._service.tick()
             except Exception as error:  # noqa: BLE001 — 한 주기의 실패가 작업을 멈추지 않습니다
-                self._observer.report_failure(error)
+                self._observer.report_failure(error, (time.monotonic() - started) * 1000)
             else:
                 self._observer.report_tick(report)
             await self._sleep(self._interval)

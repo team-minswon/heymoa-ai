@@ -41,6 +41,8 @@ class AgendaSettleQueueDao(BaseDao, AgendaSettleQueue):
                 fixed(progress.lane_status, LaneStatus.ACTIVE),
                 progress.boundary_sequence.is_(None),
                 processed.c.batches - settled >= every_batches,
+                # 다른 태스크가 맡은 회의는 빼야 그 회의들이 한 tick 의 자리를 다 차지하지 않습니다
+                or_(_SETTLE.lease_expires_at.is_(None), _SETTLE.lease_expires_at <= func.now()),
             )
             .order_by(progress.processed_at, progress.note_id)
             .limit(limit)
