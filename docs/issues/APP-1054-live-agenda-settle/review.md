@@ -66,6 +66,7 @@
 |---|---|---|
 | #453 418148ac | 30a20da3 | 81 passed · 2 failed |
 | #453 8c4049e8 | 30a20da3 | 81 passed · 2 failed |
+| #453 95db528f(= dev e944ab24) | e0eff6e4 | 81 passed · 2 failed |
 
 실패 둘은 `test_meeting_analysis_lane.py` 의 프로젝트 개념 요약 테스트다. server #453 이 개념 요약 생성을 멈춰서 나고, 827 단계 8(개념 요약 lane 삭제)이 함께 정리한다. 새 `test_note_agendas.py` 4개(안건 행 쓰기·읽기, 다른 회의 명제 거절, 회의 종료 409)는 통과했다.
 
