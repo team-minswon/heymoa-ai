@@ -39,7 +39,8 @@ class AgendaIndexDao(BaseDao, AgendaIndex, AgendaReader):
     async def save_titles(self, note_id: Tsid, agendas: NoteAgendasDto) -> None:
         titles = {a.agenda_id: a.title for a in agendas.agendas if a.agenda_id is not None}
         indexed = await self._load_indexed(note_id)
-        stale = [k for k, t in titles.items() if indexed.get(k) != _Indexed(t, embedded=True)]
+        current = self._embeddings.model
+        stale = [k for k, t in titles.items() if indexed.get(k) != _Indexed(t, current)]
         vectors: list[list[float]] = []
         if stale:
             try:
@@ -87,10 +88,10 @@ class AgendaIndexDao(BaseDao, AgendaIndex, AgendaReader):
 
     @transactional(READ_ONLY)
     def _load_indexed(self, note_id: Tsid) -> dict[Tsid, "_Indexed"]:
-        statement = select(_INDEX.agenda_id, _INDEX.title, _INDEX.embedding.is_not(None)).where(
+        statement = select(_INDEX.agenda_id, _INDEX.title, _INDEX.embedding_model).where(
             _INDEX.note_id == note_id
         )
-        return {k: _Indexed(t, embedded=has) for k, t, has in current_session().execute(statement)}
+        return {k: _Indexed(t, model) for k, t, model in current_session().execute(statement)}
 
     @transactional()
     def _replace(self, note_id: Tsid, alive: frozenset[Tsid], rows: list["_IndexRow"]) -> None:
@@ -114,10 +115,14 @@ class AgendaIndexDao(BaseDao, AgendaIndex, AgendaReader):
 
 @dataclass(frozen=True, slots=True)
 class _Indexed:
-    """색인에 이미 있는 제목과 벡터가 있는지입니다. 같으면 다시 임베딩하지 않습니다."""
+    """색인에 이미 있는 제목과 그 벡터를 만든 모델입니다. 벡터가 없으면 모델도 없습니다.
+
+    제목과 지금 모델이 같을 때만 다시 임베딩하지 않습니다. 모델을 바꾸면 옛 벡터는 새 검색어 벡터와 다른 공간이라
+    다음 쓰기에서 다시 만듭니다.
+    """
 
     title: str
-    embedded: bool
+    model: str | None
 
 
 @dataclass(frozen=True, slots=True)

@@ -31,6 +31,9 @@ def upgrade() -> None:
         sa.Column("embedding_model", sa.Text(), nullable=True),
     )
     op.create_index("ix_agenda_index_note_id", "agenda_index", ["note_id"])
+    op.execute(
+        "CREATE INDEX ix_agenda_index_hnsw ON agenda_index USING hnsw (embedding vector_cosine_ops)"
+    )
     op.create_table(
         "agenda_settle_progress",
         sa.Column("note_id", sa.String(13), primary_key=True),
@@ -42,5 +45,6 @@ def upgrade() -> None:
 
 def downgrade() -> None:
     op.drop_table("agenda_settle_progress")
+    op.drop_index("ix_agenda_index_hnsw", table_name="agenda_index")
     op.drop_index("ix_agenda_index_note_id", table_name="agenda_index")
     op.drop_table("agenda_index")

@@ -13,6 +13,7 @@ from heymoa.application.interfaces.agendas import (
     NoteAgendasRejectedError,
     NoteMeetingEndedError,
 )
+from heymoa.application.interfaces.live.errors import LiveRetryableError
 from heymoa.application.policies.agendas import AgendaSettlePolicy
 from heymoa.application.services.agendas.live_settlement import LiveAgendaSettlement
 
@@ -68,7 +69,7 @@ class LiveAgendaSettleService:
     async def _settle(self, note: DueNoteDto) -> _Outcome:
         """회의 하나를 맡아 확정합니다. 한 회의가 느려도 같은 tick 의 다른 회의를 기다리게 하지 않습니다.
 
-        server 일시 장애면 묶음 수를 남기지 않고 담당도 놓지 않습니다. 담당이 만료되면 다음 tick 이 다시
+        server 일시 장애(안건 행·스냅숏·전사)면 묶음 수를 남기지 않고 담당도 놓지 않습니다. 담당이 만료되면 다음 tick 이 다시
         집어서, 장애 동안 tick 마다 확정 호출을 다시 내지 않으면서도 그 회의를 놓치지 않습니다. 거절이나 그 밖의
         실패는 다시 해도 같으므로 묶음 수를 남기고 다음 확정은 묶음이 더 쌓인 뒤입니다.
         """
@@ -83,7 +84,7 @@ class LiveAgendaSettleService:
             logger.warning("회의 중 안건 쓰기 거절: note_id=%s error=%s", note.note_id, error)
             await self._release(note, owner)
             return _Outcome(error_type=type(error).__name__)
-        except NoteAgendasError as error:
+        except (NoteAgendasError, LiveRetryableError) as error:
             logger.warning(
                 "회의 중 안건 읽기·쓰기 일시 실패: note_id=%s error=%s", note.note_id, error
             )
