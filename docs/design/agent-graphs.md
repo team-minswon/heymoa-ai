@@ -62,7 +62,7 @@ EVALUATION 은 더 만들지 않는다(APP-922). 옛 요청에 실려 오면 그
 
 ```mermaid
 flowchart LR
-    S(["START"]) --> SEG["<b>segment</b><br/>안건 경계 호출 하나<br/>실패면 개수로 자름"]
+    S(["START"]) --> SEG["<b>agendas</b><br/>회의 뒤 안건 확정<br/>실패면 회의 중 마지막 확정·없으면 개수로 자름"]
     SEG -->|"처리 단위마다 Send"| R["<b>read</b><br/>안건 해석<br/>실패면 명제 나열"]
     SEG -->|"종합이 해석과 동시"| SY["<b>synthesize</b><br/>결정 종합<br/>후보 없으면 안 부름"]
     R --> G["<b>gather</b><br/>해석이 다 끝난 자리"]
@@ -82,13 +82,24 @@ flowchart LR
 해석·종합·대조는 run config `max_concurrency`(정책 `agenda_summary.max_concurrency`) 안에서 함께 돈다. 해석과 함께
 도는 종합은 해석보다 먼저 보내 상한의 첫 자리를 받는다 — 처리 단위가 상한보다 많은 회의에서 해석 뒤에 줄 서면 요약이 늦다.
 단위 실패·시간 초과(`unit_timeout_seconds`)는 노드 안에서 대체 결과와 사유로 바뀌어 다른 단위를 막지 않고,
-바깥 취소는 그대로 올라간다. 모델 출력의 틀린 항목(범위 밖 경계·근거 번호, 근거가 빈 문장, 앞뒤가 뒤집힌 대조 짝)은
+바깥 취소는 그대로 올라간다. 모델 출력의 틀린 항목(범위 밖 근거 번호, 근거가 빈 문장, 앞뒤가 뒤집힌 대조 짝)은
 그 항목만 버리고 단계별 수를 센다(`agenda_dropped`). 남는 것이 없을 때만 단위가 대체된다. 노드 밖으로 나가는 예외는 조립이 불변식에 걸린 것뿐이고 영역 실패가 된다.
 
 조립 결과(`SummaryResultDto`)는 안건 요약의 산출물을 그대로 싣는다(APP-922). 회의 전체의 한 줄 요약(`headline`,
 명제를 가리키지 않음)과 결정(`decisions`, 종합의 결정이고 종합이 없으면 안건마다의 첫 결론), 안건마다 한
-`sections` 원소(`title`·구간의 AGENDA 명제 `agenda`·구간 명제 전부 `members`·`description`·`conclusions`·`open_items`)다.
-회의 결정이 이미 말한 명제만 가리키는 안건 결론은 그 안건에서 뺀다.
+`sections` 원소(`agenda_id` 또는 새 안건의 `ref`·`title`·`completed`·소속 명제 `members`·`description`·`conclusions`·`open_items`)와
+확정 기준 발화 `as_of_sequence` 다. 안건과 소속·제목은 `agendas` 노드의 확정이 정하고(APP-1054), 요약은 문장만 채운다.
+어느 안건에도 속하지 않는 명제는 sections 에 없고 결정 문장은 그것도 가리킬 수 있다. 회의 결정이 이미 말한 명제만
+가리키는 안건 결론은 그 안건에서 뺀다. `agendas` 노드가 안건 행을 못 읽으면 영역 실패로 재시도한다 — 모른 채 쓰면
+callback 이 server 의 안건 행을 덮어 id 를 잃는다.
+
+## 회의 중 안건 확정 그래프
+
+`live-agendas` 일꾼이 처리한 묶음이 `agendas.every_batches` 만큼 쌓인 회의를 폴링으로 집어(`agenda_settle_progress` 담당
+잡기) 한 번 돈다. `read`(server 안건 행·열린 명제·근거 발화) → `settle`(명제가 적으면 새로, 많으면 직전 안건과 대표 명제로
+증분 확정) → `write`(`PUT /internal/v1/notes/{noteId}/agendas`, 안건 제목 색인). 회의 뒤 요약의 `agendas` 노드와 같은
+확정 모듈(`application/services/agendas/`)과 지시문 `agenda/settle` 을 쓴다. 빈 답이 이어지면 직전 행을 그대로 두고,
+회의가 끝난 노트의 쓰기(409)는 회의 뒤 확정에 맡긴다.
 
 ---
 
