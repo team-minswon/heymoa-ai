@@ -328,14 +328,10 @@ def card_create_issue(args: Mapping[str, Any]) -> dict[str, Any] | None:
     if NAMED not in args:
         return None
     names = args.get(NAMED) or {}
-    variables = issues.create_variables(args)
-    fields = []
-    if isinstance(team := args.get("team_id"), str) and team:
-        fields.append({"label": "팀", "value": names.get(team, "지정")})
-    for _, variable, label in issues.ISSUE_FIELDS:
-        if variables.get(variable) is not None:
-            fields.append({"label": label, "value": _shown(variable, variables[variable], names)})
-    card: dict[str, Any] = {"title": "Linear 이슈 만들기", "fields": fields}
+    team = {"label": "팀", "value": names.get(str(args.get("team_id")), "지정")}
+    sent = {key: each for key, each in issues.create_variables(args).items() if each is not None}
+    card = _card("Linear 이슈 만들기", sent, names, {})
+    card["fields"].insert(0, team)
     if title := to_one_line(args.get("title")):
         card["target"] = title
     if isinstance(description := args.get("description"), str) and description.strip():
@@ -347,9 +343,18 @@ def card_update_issue(args: Mapping[str, Any]) -> dict[str, Any] | None:
     """바꾸는 칸마다 지금 값 → 새 값입니다. 지금 값을 못 읽었으면 새 값만 적습니다."""
     if NAMED not in args:
         return None
-    names = args.get(NAMED) or {}
     current = args.get(BEFORE) if isinstance(args.get(BEFORE), Mapping) else {}
-    variables = issues.update_variables(args)
+    card = _card(
+        "Linear 이슈 고치기", issues.update_variables(args), args.get(NAMED) or {}, current
+    )
+    if target := issue_name(current):
+        card["target"] = target
+    return card
+
+
+def _card(
+    title: str, variables: Mapping[str, Any], names: Mapping[str, str], current: Mapping[str, Any]
+) -> dict[str, Any]:
     fields = []
     for _, variable, label in issues.ISSUE_FIELDS:
         if variable not in variables:
@@ -360,10 +365,7 @@ def card_update_issue(args: Mapping[str, Any]) -> dict[str, Any] | None:
             fields.append({"label": label, "before": before, "after": after})
         else:
             fields.append({"label": label, "value": after})
-    card: dict[str, Any] = {"title": "Linear 이슈 고치기", "fields": fields}
-    if target := issue_name(current):
-        card["target"] = target
-    return card
+    return {"title": title, "fields": fields}
 
 
 def issue_name(current: Any) -> str:
