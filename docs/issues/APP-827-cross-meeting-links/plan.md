@@ -1,7 +1,7 @@
-# 회의 간 연결 판정과 프로젝트 요약 교체 — 구현 순서
+# 회의 간 연결 판정, 회의 뒤 요약 정리, 프로젝트 요약 교체 — 구현 순서
 
 - 이슈: [APP-827](https://linear.app/minswon/issue/APP-827)
-- spec: docs `docs/app-827/cross-meeting-links:projects/PRO-36-프로젝트-맥락-연결/spec/APP-827/spec.md` @ `6c3fd66` (계약 제안 `docs/openapi.yaml` 같은 폴더)
+- spec: docs `docs/app-827/cross-meeting-links:projects/PRO-36-프로젝트-맥락-연결/spec/APP-827/spec.md` @ `78c0ef0` (계약 제안 `docs/openapi.yaml` 같은 폴더)
 - 프로젝트 브랜치: `pro-36/회의-간-연결` ← `dev`
 - APP 브랜치: `feat/app-827/cross-meeting-links` ← `pro-36/회의-간-연결`
 - 병합: APP → PRO 는 squash(`merge-worktree.sh`, APP-1054·APP-925 가 PRO 에 들어간 뒤), PRO → dev 는 rebase
@@ -53,6 +53,10 @@ flowchart LR
     X[APP-1054 회의 뒤 확정<br/>PRO-36 합류] --> S6
     S6 --> S9[9 ai 계약]
     S7[7 채팅 도구 교체] --> S8[8 개념 요약 lane 삭제]
+    X --> S10[10 회의 한 문장]
+    S10 --> S11[11 안건 한 줄]
+    S6 --> S12[12 제품 경로 재생 측정]
+    S11 --> S12
 ```
 
 1~5·7·8 은 APP-1054 를 기다리지 않는다. 6 만 회의 뒤 확정이 PRO-36 에 들어온 뒤다.
@@ -101,6 +105,21 @@ flowchart LR
 - 바꾸는 것: docs `contracts/specs/openapi3-ai.yml` 에 callback `meetingLinks`·`agendaLinks`(spec 제안 그대로), 개념 요약 서술 삭제 — docs 브랜치에서 별도 커밋
 - 검증: 문법 검사, `tests/unit/presentation/test_contract.py`
 - 되돌리기: 문서 revert
+
+### 10. 회의 한 문장 — 결정 종합을 해석 뒤로 (APP-1054 가 들어온 뒤)
+- 바꾸는 것: `meeting-analysis.yml` `synthesize_with_reading` 을 끄고(종합이 해석 결과를 받음), `prompts.yml` `meeting/decision-synthesis` 의 headline 규칙을 「자리의 목적·성격과 중심 줄기 한 문장」으로. 문장은 측정한 지시문(`benchmarks/meeting_links/prompts/meeting-overview*.md` 중 채택판)의 회의 문장 규칙을 옮긴다
+- 검증: `uv run pytest -q tests/unit/infrastructure/agent tests/unit/application/meeting_analysis -n 4`
+- 되돌리기: revert, 칸 이름은 그대로라 server·web 영향 없음
+
+### 11. 안건 한 줄 요약 (server 칸이 정해진 뒤)
+- 바꾸는 것: `meeting/agenda-reading` 출력에 한 줄 요약 칸, `outputs/` 스키마, 조립(`agenda_summary.py`)·wire(`meeting_results.py` SUMMARY sections)·보관본
+- 검증: `test_output_schemas.py` 포함 단위, 짝 검사
+- 되돌리기: revert. server 칸은 선택이라 비어도 된다
+
+### 12. 제품 경로 재생 성능 측정
+- 바꾸는 것: `benchmarks/meeting_links/replay.py` — 실험 묶음(운영·AMI)마다 앞선 회의로 `prior_notes` 를 채워 **제품** `analyze_meeting`(RELATIONS·SUMMARY)을 돌리고, 기존 판정자(연결 `MEETING_LINKS_JUDGE=v3`, 요약 `summary-judge`)와 호출 수·지연·토큰 계측으로 실험 기준선(CDLM 4회차, OS·AB2)과 맞댄다. 기준선·후보 각 3회차, 회의 단위 부호 검정
+- 검증: 회의 한 묶음 smoke 뒤 전체
+- 되돌리기: 벤치마크라 제품에 영향 없음
 
 ## 마지막 관문
 
