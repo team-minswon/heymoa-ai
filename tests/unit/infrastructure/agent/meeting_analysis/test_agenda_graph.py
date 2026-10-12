@@ -1243,6 +1243,15 @@ async def test_회의_중_확정으로_물러서면_그_확정의_sequence_를_�
     assert summary.result.as_of_sequence == 20
 
 
+async def test_회의_중_확정이_안건_없음이었으면_실패해도_자르지_않는다() -> None:
+    """「안건 없음」도 확정한 결과입니다. 확정한 적이 없을 때만 개수로 자릅니다."""
+    nothing = Prior(NoteAgendasDto(20, ()))
+
+    summary = await summarize(decisions(6), Agendas(), settler=Settler(None), prior=nothing)
+
+    assert (summary.result.sections, summary.result.as_of_sequence) == ((), 20)
+
+
 async def test_회의_중_확정이_회의_끝까지_반영했으면_다시_부르지_않는다() -> None:
     """회의 뒤에는 남은 명제만 붙이므로, 남은 것이 없으면 호출이 없습니다."""
     settler = Settler()

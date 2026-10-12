@@ -343,3 +343,15 @@ async def test_늦게_닿은_옛_묶음은_새_색인을_덮지_않는다(
     await store.save_titles(NOTE, _agendas((BUDGET, "예산"), (SCHEDULE, "일정"), as_of=10))
 
     assert set(_rows(database, NOTE)) == {str(BUDGET)}
+
+
+async def test_안건이_다_사라진_새_묶음_뒤에도_옛_묶음은_되살아나지_않는다(
+    database: TransactionRunner, index: tuple[AgendaIndexDao, _Embeddings]
+) -> None:
+    """최신 묶음이 「안건 없음」이어도 그 순서 표식이 남아, 늦게 닿은 옛 제목을 다시 넣지 않습니다."""
+    store, _ = index
+    await store.save_titles(NOTE, _agendas(as_of=20))
+
+    await store.save_titles(NOTE, _agendas((BUDGET, "예산"), as_of=10))
+
+    assert _rows(database, NOTE) == {}

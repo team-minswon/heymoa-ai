@@ -29,7 +29,6 @@ def upgrade() -> None:
         sa.Column("title", sa.Text(), nullable=False),
         sa.Column("embedding", Vector(DIMENSIONS), nullable=True),
         sa.Column("embedding_model", sa.Text(), nullable=True),
-        sa.Column("as_of_sequence", sa.Integer(), nullable=True),
     )
     op.create_index("ix_agenda_index_note_id", "agenda_index", ["note_id"])
     op.execute(
@@ -41,6 +40,7 @@ def upgrade() -> None:
         sa.Column("settled_batches", sa.Integer(), nullable=False, server_default="0"),
         sa.Column("lease_owner", sa.String(13), nullable=True),
         sa.Column("lease_expires_at", sa.DateTime(timezone=True), nullable=True),
+        sa.Column("indexed_sequence", sa.Integer(), nullable=True),
     )
 
 

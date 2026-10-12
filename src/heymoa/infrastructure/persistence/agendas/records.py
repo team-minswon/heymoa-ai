@@ -23,8 +23,6 @@ class AgendaIndexRecord(Base):
     title: Mapped[str] = mapped_column(Text)
     embedding: Mapped[list[float] | None] = mapped_column(Vector(DIMENSIONS))
     embedding_model: Mapped[str | None] = mapped_column(Text)
-    as_of_sequence: Mapped[int | None] = mapped_column(Integer)
-    """이 행을 쓴 안건 묶음이 반영한 발화입니다. 늦게 끝난 옛 쓰기가 새 색인을 덮지 못하게 합니다."""
 
 
 class AgendaSettleProgressRecord(Base):
@@ -37,3 +35,5 @@ class AgendaSettleProgressRecord(Base):
     """마지막 확정이 반영한, 처리를 마친 묶음 수입니다."""
     lease_owner: Mapped[Tsid | None] = mapped_column(TsidColumn)
     lease_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    indexed_sequence: Mapped[int | None] = mapped_column(Integer)
+    """제목 색인에 마지막으로 반영한 안건 묶음의 sequence 입니다. 안건이 다 사라져도 남아, 늦게 닿은 옛 색인 쓰기를 막습니다."""

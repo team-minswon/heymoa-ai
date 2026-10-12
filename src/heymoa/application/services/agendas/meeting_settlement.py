@@ -36,7 +36,7 @@ class MeetingAgendaSettlement:
         Returns:
             확정한 안건 묶음. 명제가 없거나 빈 답으로 끝나면 None 입니다.
         """
-        if prior.agendas and (prior.as_of_sequence or 0) >= as_of_sequence:
+        if prior.as_of_sequence is not None and prior.as_of_sequence >= as_of_sequence:
             return prior
         proposals = _proposals(inputs)
         if not proposals:

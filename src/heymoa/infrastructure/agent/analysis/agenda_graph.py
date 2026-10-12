@@ -247,8 +247,11 @@ def _pick_agendas(
     prior: NoteAgendasDto,
     policy: AgendaSummaryPolicy,
 ) -> Agendas:
-    """회의 뒤 확정 → 회의 중 마지막 확정 → 개수로 자른 구간 순으로 고릅니다."""
-    chosen = settled or (prior if prior.agendas else None)
+    """회의 뒤 확정 → 회의 중 마지막 확정 → 개수로 자른 구간 순으로 고릅니다.
+
+    회의 중 확정이 「안건 없음」으로 끝났어도 확정한 결과이므로 그대로 씁니다. 확정한 적이 없을 때만 자릅니다.
+    """
+    chosen = settled or (prior if prior.as_of_sequence is not None else None)
     if chosen is None:
         return build_agendas(timeline, policy)
     return build_settled_agendas(timeline, chosen, policy)
@@ -261,7 +264,7 @@ def _as_of(settled: NoteAgendasDto | None, prior: NoteAgendasDto, end: int) -> i
     """
     if settled is not None:
         return settled.as_of_sequence or end
-    if prior.agendas and prior.as_of_sequence is not None:
+    if prior.as_of_sequence is not None:
         return prior.as_of_sequence
     return end
 

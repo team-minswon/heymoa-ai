@@ -4,7 +4,7 @@ import logging
 from dataclasses import asdict, dataclass
 from typing import Annotated
 
-from sqlalchemy import delete, func, select, update
+from sqlalchemy import delete, select, update
 from sqlalchemy.dialects.postgresql import insert
 
 from heymoa.application.dto.agendas import NoteAgendasDto
@@ -13,7 +13,10 @@ from heymoa.application.interfaces.agendas import AgendaIndex, AgendaReader, Fou
 from heymoa.domain.exceptions import SearchUnavailableError
 from heymoa.domain.value_objects.search import NoteScopeVo
 from heymoa.infrastructure.injection import Inject, component
-from heymoa.infrastructure.persistence.agendas.records import AgendaIndexRecord
+from heymoa.infrastructure.persistence.agendas.records import (
+    AgendaIndexRecord,
+    AgendaSettleProgressRecord,
+)
 from heymoa.infrastructure.persistence.database.base_dao import BaseDao, transactional
 from heymoa.infrastructure.persistence.database.transaction import READ_ONLY, current_session
 from heymoa.infrastructure.persistence.database.transaction_runner import TransactionRunner
@@ -24,6 +27,7 @@ __all__ = ["AgendaIndexDao"]
 logger = logging.getLogger(__name__)
 
 _INDEX = AgendaIndexRecord
+_PROGRESS = AgendaSettleProgressRecord
 
 
 @component
@@ -58,7 +62,6 @@ class AgendaIndexDao(BaseDao, AgendaIndex, AgendaReader):
                 titles[k],
                 embedded.get(k),
                 self._model_of(k in embedded),
-                agendas.as_of_sequence,
             )
             for k in stale
         ]
@@ -113,8 +116,9 @@ class AgendaIndexDao(BaseDao, AgendaIndex, AgendaReader):
         임베딩은 트랜잭션 밖이라, 먼저 시작한 회의 중 쓰기가 회의 뒤 쓰기보다 늦게 닿을 수 있습니다.
         """
         session = current_session()
+        session.execute(insert(_PROGRESS).values(note_id=note_id).on_conflict_do_nothing())
         newest = session.scalar(
-            select(func.max(_INDEX.as_of_sequence)).where(_INDEX.note_id == note_id)
+            select(_PROGRESS.indexed_sequence).where(_PROGRESS.note_id == note_id).with_for_update()
         )
         if newest is not None and (as_of is None or as_of < newest):
             return
@@ -130,12 +134,11 @@ class AgendaIndexDao(BaseDao, AgendaIndex, AgendaReader):
                         "title": statement.excluded.title,
                         "embedding": statement.excluded.embedding,
                         "embedding_model": statement.excluded.embedding_model,
-                        "as_of_sequence": statement.excluded.as_of_sequence,
                     },
                 )
             )
         session.execute(
-            update(_INDEX).where(_INDEX.note_id == note_id).values(as_of_sequence=as_of)
+            update(_PROGRESS).where(_PROGRESS.note_id == note_id).values(indexed_sequence=as_of)
         )
 
 
@@ -160,4 +163,3 @@ class _IndexRow:
     title: str
     embedding: list[float] | None
     embedding_model: str | None
-    as_of_sequence: int | None

@@ -8,6 +8,7 @@
 | 4 | Claude → Codex | 2dd70ff5 → f50d892a | 전체(rebase 뒤) | P1 1 · P2 3 | 0 (수용 4) |
 | 5 | Claude → Codex | 2dd70ff5 → 275700b1 | 전체 | P2 2 | 0 (수용 2) |
 | 6 | Claude → Codex | 2dd70ff5 → 4b9fbf1f | 전체 | P1 1 · P2 4 | 0 (수용 5) |
+| 7 | Claude → Codex | 2dd70ff5 → 461e9a03 | 전체 | P1 1 · P2 2 | 0 (수용 3) |
 | — | rebase | dev 2dd70ff5(APP-1057) 위로 | 충돌 cards.py·test_heymoa_cards.py, 안건 카드 셋 제거 | — | — |
 
 ## 1회차
@@ -90,3 +91,11 @@
 - 하나로 한 것: 입력 고르기 `build_settle_request`(회의 중·회의 뒤 공용)
 - 직전 행이 회의 끝까지 반영했으면 호출하지 않는다. 예산은 `final_budget_seconds: 110`, 「예산 + 해석·대조 단위 < 실행 기한」을 검사한다
 - server 409 규칙은 바꾸지 않는다(결과는 SUMMARY 로 간다). server 와 합의했다
+
+## 7회차
+
+| 지적 | 판정 | 무엇을 |
+|---|---|---|
+| P1 회의 중 「안건 없음」을 확정 이력 없음으로 봄 | 수용 | 확정 여부를 안건 유무가 아니라 `asOfSequence` 유무로 가른다. 「안건 없음」 확정 뒤 실패하면 그대로 빈 안건으로 간다 |
+| P2 최신 묶음이 비면 색인 순서 표식이 사라짐 | 수용 | 표식을 색인 행이 아니라 회의마다 한 행인 `agenda_settle_progress.indexed_sequence` 에 둔다(0029 고쳐 씀) |
+| P2 종합을 해석 뒤에 돌리는 정책 조합의 실행 기한 | 수용 | `synthesize_with_reading` 이 꺼지면 종합 한 단계를 더해 검사한다 |
