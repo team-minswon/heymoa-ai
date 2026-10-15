@@ -1,6 +1,6 @@
 """관계 조건 여럿을 같은 자로 맞댑니다. 모든 조건의 간선을 묶음 단위로 바꿔 묶음 판정 하나로 재고, 재현은 합동 풀로 셉니다.
 
-    uv run python -m benchmarks.live_agenda.v2.compare <이름>=<회차 폴더> [<이름>=<회차 폴더> ...]
+    uv run python -m benchmarks.live_agenda.v2.compare [--modules=decision_basis] <이름>=<회차 폴더> ...
 
 합동 풀은 어느 조건이든 낸 간선 가운데 판정자 둘이 맞다고 본 것과, 예측과 독립인 후보 쌍 중 판정자 둘이 성립한다고 본 것의
 합집합입니다(같은 회의들만). 간선은 표본 없이 전부 판정합니다(캐시). 결과는 첫 회차 폴더의 `compare.md` 에 씁니다.
@@ -10,12 +10,13 @@ import asyncio
 import pickle
 import sys
 from pathlib import Path
+from typing import Any
 
 from benchmarks.live_agenda.run import build_cases
 from benchmarks.live_agenda.v2.judge import judge
-from benchmarks.live_agenda.v2.link_eval import _both, _verdict, labeled_edges, labeled_pairs
+from benchmarks.live_agenda.v2.link_eval import _all_edges, _both, _verdict, labeled_pairs
 from benchmarks.live_agenda.v2.models import Codex
-from benchmarks.live_agenda.v2.prompts import group_of
+from benchmarks.live_agenda.v2.prompts import GROUPS, RELATIONS, group_of, use_modules
 from benchmarks.live_agenda.v2.run import _edge_text, _pair_text
 
 _INSTRUCTIONS = "judge_group"
@@ -28,7 +29,11 @@ async def _compare(arms: dict[str, Path]) -> str:
         m: (lines, [i for i in items if i.kind != "AGENDA"])
         for m, (lines, _, items) in build_cases(meetings).items()
     }
-    edges = {name: {m: labeled_edges(g[m], group_of) for m in meetings} for name, g in got.items()}
+    kinds = {i.id: i.kind for _, items in cases.values() for i in items}
+    edges = {
+        name: {m: _in_scope(labeled_edges_raw(g[m]), kinds) for m in meetings}
+        for name, g in got.items()
+    }
     union: dict[str, dict[str, str]] = {}
     pairs: dict[str, dict[str, str]] = {}
     for m in meetings:
@@ -73,16 +78,17 @@ async def _compare(arms: dict[str, Path]) -> str:
             f"| {name} | {n} | {n / max(1, n_items):.2f} | {_pct(count['right'], n)} | {_pct(count['both_wrong'], n)} | "
             f"{_pct(count['one_wrong'], n)} | {_pct(count['other'], n)} | {_pct(hit, len(pool))} |"
         )
+    names = list(GROUPS)
     rows += [
         "",
         "## 묶음별 (둘 다 맞음 / 간선)",
         "",
-        "| 조건 | " + " | ".join(("근거", "반대", "대응", "구체화")) + " |",
-        "|---|---|---|---|---|",
+        "| 조건 | " + " | ".join(names) + " |",
+        "|---" * (len(names) + 1) + "|",
     ]
     for name in arms:
         cells = []
-        for group in ("근거", "반대", "대응", "구체화"):
+        for group in names:
             keys = [
                 f"{m}|{s}|{t}|{d}" for m in meetings for s, t, d in edges[name][m] if t == group
             ]
@@ -92,12 +98,29 @@ async def _compare(arms: dict[str, Path]) -> str:
     return "\n".join(rows) + "\n"
 
 
+def labeled_edges_raw(g: dict[str, Any]) -> set[tuple[str, str, str]]:
+    return set(_all_edges(g))
+
+
+def _in_scope(edges: set[tuple[str, str, str]], kinds: dict[str, str]) -> set[tuple[str, str, str]]:
+    """켜 둔 관계 모듈 범위 안의 간선만 묶음 이름으로 남깁니다. 범위 밖 간선은 이 비교에서 세지 않습니다."""
+    out = set()
+    for s, t, d in edges:
+        rule = RELATIONS.get(t)
+        if rule and kinds[s] in rule["sources"] and kinds[d] in rule["targets"]:
+            out.add((s, group_of(t), d))
+    return out
+
+
 def _pct(n: int, d: int) -> str:
     return f"{n / d:.0%} ({n}/{d})" if d else "-"
 
 
 if __name__ == "__main__":
-    arms = dict(a.split("=", 1) for a in sys.argv[1:])
+    args = sys.argv[1:]
+    if args and args[0].startswith("--modules="):
+        use_modules(args.pop(0).removeprefix("--modules=").split(","))
+    arms = dict(a.split("=", 1) for a in args)
     paths = {k: Path(v).expanduser() for k, v in arms.items()}
     text = asyncio.run(_compare(paths))
     target = next(iter(paths.values())) / "compare.md"
