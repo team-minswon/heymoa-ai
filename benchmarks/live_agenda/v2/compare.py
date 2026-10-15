@@ -20,6 +20,7 @@ from benchmarks.live_agenda.v2.prompts import GROUPS, RELATIONS, group_of, use_m
 from benchmarks.live_agenda.v2.run import _edge_text, _pair_text
 
 _INSTRUCTIONS = ["judge_group"]
+_EDGES_ONLY = [False]
 """비교에 쓰는 판정 지시문입니다. `--judge=judge_reason` 으로 바꿉니다."""
 
 
@@ -59,10 +60,12 @@ async def _compare(arms: dict[str, list[Path]]) -> str:
                 "text": _pair_text(by_id[a], k, by_id[b], lines),
             }
     gate, sol = asyncio.Semaphore(3), Codex("sol")
-    judged, judged_pairs = await asyncio.gather(
-        judge("edge", list(union.values()), gate, sol, _INSTRUCTIONS[0]),
-        judge("pair", list(pairs.values()), gate, sol, _INSTRUCTIONS[0]),
-    )
+    judged = await judge("edge", list(union.values()), gate, sol, _INSTRUCTIONS[0])
+    judged_pairs = (
+        {}
+        if _EDGES_ONLY[0]
+        else await judge("pair", list(pairs.values()), gate, sol, _INSTRUCTIONS[0])
+    )  # --edges-only 면 재현용 후보 쌍 판정을 건너뜁니다(정밀만 먼저 볼 때)
     pool = {k for k in union if _verdict(judged.get(k, {})) == "right"}
     pool |= {k for k in pairs if _both(judged_pairs.get(k, {}), ("YES",))}
     rows = [
@@ -130,6 +133,8 @@ if __name__ == "__main__":
         flag = args.pop(0)
         if flag.startswith("--modules="):
             use_modules(flag.removeprefix("--modules=").split(","))
+        elif flag == "--edges-only":
+            _EDGES_ONLY[0] = True
         elif flag.startswith("--judge="):
             _INSTRUCTIONS[0] = flag.removeprefix("--judge=")
     arms = dict(a.split("=", 1) for a in args)
