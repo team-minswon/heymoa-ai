@@ -24,6 +24,7 @@ from benchmarks.live_agenda.v2.gold import full_refs
 from benchmarks.live_agenda.v2.link import State, run_link
 from benchmarks.live_agenda.v2.link_eval import relation_lines
 from benchmarks.live_agenda.v2.models import TRACES, Codex, step
+from benchmarks.live_agenda.v2.readable import write_readable
 from benchmarks.live_agenda.v2.settle import Settled, settle
 from benchmarks.live_agenda.v2.timeline import render
 from benchmarks.live_agenda.v2.windows import batch_of, batches
@@ -178,6 +179,7 @@ async def _run(
     if _RELATIONS:
         report += await relation_lines(cases, got, sonnet_gate, sol)
     (out / "lean.md").write_text(report, "utf-8")
+    await write_readable(out, cases, got, sonnet_gate, sol)
     print(out)
 
 

@@ -16,6 +16,7 @@ from benchmarks.live_agenda.run import build_cases
 from benchmarks.live_agenda.v2.lean import _report
 from benchmarks.live_agenda.v2.link_eval import relation_lines
 from benchmarks.live_agenda.v2.models import TRACES, Codex
+from benchmarks.live_agenda.v2.readable import write_readable
 
 
 async def _rescore(run: Path) -> None:
@@ -29,6 +30,7 @@ async def _rescore(run: Path) -> None:
     if any(getattr(st, "edges", ()) for g in got.values() for _, _, st in g.get("periodic", [])):
         text += await relation_lines(cases, got, asyncio.Semaphore(3), Codex("sol"))
     (run / "lean.md").write_text(text, "utf-8")
+    await write_readable(run, cases, got, asyncio.Semaphore(3), Codex("sol"))
     print(run / "lean.md")
 
 
