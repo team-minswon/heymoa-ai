@@ -18,6 +18,18 @@ relation:
   effort: none
   prompt: live/relate
   timeout_seconds: 60
+# 관계 후보: 같은 창 새 명제 + 가까운 직전 안건의 소속 + 가중치 합 검색. 값은 병렬 트랙 실험(21회의)의 채택값입니다.
+relation_candidates:
+  sources: [INSIGHT, STATUS_REPORT, ISSUE]
+  targets: [DECISION]
+  near_sequences: 60
+  agenda_groups: 1
+  retrieved: 2
+  semantic_weight: 0.5
+  distance_weight: 0.25
+  near_bonus: 0.25
+  kind_bonus:
+    INSIGHT: 0.5
 final:
   model: openai/gpt-6-luna
   effort: medium
