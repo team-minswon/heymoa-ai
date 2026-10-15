@@ -25,6 +25,8 @@ relation_candidates:
   near_sequences: 60
   agenda_groups: 1
   retrieved: 2
+  # 실험 판에는 상한이 없었습니다. 옛 관계 흐름의 전체 상한(30)을 안전선으로 둡니다.
+  max_candidates: 30
   semantic_weight: 0.5
   distance_weight: 0.25
   near_bonus: 0.25

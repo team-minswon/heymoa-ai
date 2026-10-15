@@ -40,7 +40,7 @@ def pick_candidates(
         taken = set(near) | set(grouped)
         pool = [o for o in older if o.id not in taken and _linkable(item, o, policy)]
         searched = _search(item, pool, similarities.get(item.id, {}), policy)
-        chosen = tuple(dict.fromkeys([*near, *grouped, *searched]))
+        chosen = tuple(dict.fromkeys([*near, *grouped, *searched]))[: policy.max_candidates]
         if chosen:
             picked[item.id] = chosen
     return picked

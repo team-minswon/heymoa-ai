@@ -28,6 +28,8 @@ class RelationCandidatePolicy(BaseModel):
     """직전 안건 가운데 새 명제와 가까운 몇 개의 소속을 후보로 싣습니다."""
     retrieved: int = Field(ge=0)
     """그 밖에서 가중치 합 상위 몇 개를 싣습니다."""
+    max_candidates: int = Field(gt=0)
+    """새 명제 하나에 싣는 후보 전체의 상한입니다. 같은 창·안건 소속이 넘치는 구간에서 입력을 묶는 안전선입니다."""
     semantic_weight: float
     """풀 안에서 정규화한 의미 유사도의 가중치입니다."""
     distance_weight: float

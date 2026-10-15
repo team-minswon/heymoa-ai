@@ -45,9 +45,16 @@ class LiveLinkObserver:
             for failure in report.failures:
                 thread, _, error_type = failure.partition(":")
                 self._failures.add(1, {"stage": thread, "error_type": error_type})
-            for failure in set(report.failures) - self._note_failing:
+            failing = set(report.failures) | {
+                f"{run.thread}:{run.error_type}" for run in report.runs if run.error_type
+            }
+            for failure in failing - self._note_failing:
                 logger.warning("회의 중 연결 실패: %s", failure)
-            self._note_failing = set(report.failures)
+            # 실패한 회의는 담당 만료 뒤에야 다시 돌아, 그 사이 빈 tick 에 지우면 같은 로그가 다시 납니다
+            if failing:
+                self._note_failing |= failing
+            elif any(run.error_type is None for run in report.runs):
+                self._note_failing = set()
             if report.due:
                 failed = report.failures or any(run.error_type for run in report.runs)
                 outcome = "failure" if failed else "success"

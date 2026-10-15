@@ -112,14 +112,6 @@ class LiveLinkService:
             return _Outcome(failures=(f"claim:{type(error).__name__}",))
         runs = await self._run_due(note, owner)
         failed = any(run.is_unfinished() for run in runs)
-        for run in runs:
-            if run.error_type is not None:
-                logger.warning(
-                    "회의 중 연결 실패: note_id=%s thread=%s error_type=%s",
-                    note.note_id,
-                    run.thread,
-                    run.error_type,
-                )
         close_failure = await self._close(note.note_id) if note.ended and not failed else None
         release_failure = (
             await _until_done(self._release(note.note_id, owner)) if not failed else None

@@ -11,6 +11,7 @@ POLICY = RelationCandidatePolicy(
     near_sequences=60,
     agenda_groups=1,
     retrieved=2,
+    max_candidates=30,
     semantic_weight=0.5,
     distance_weight=0.25,
     near_bonus=0.25,
@@ -64,3 +65,11 @@ def test_가중치_검색은_상위_몇_개만_싣는다() -> None:
     }
     picked = pick_candidates([decision], pool, sims, NONE, POLICY)[decision.id]
     assert set(picked) == {pool[0].id, pool[2].id}
+
+
+def test_후보는_정책_상한까지만_싣는다() -> None:
+    """같은 창에 이을 수 있는 명제가 넘치는 구간에서 입력을 묶습니다."""
+    decision = _p(K.DECISION, 500)
+    window = [_p(K.INSIGHT, 500 + n) for n in range(1, 6)]
+    policy = POLICY.model_copy(update={"max_candidates": 3})
+    assert len(pick_candidates([decision, *window], [], {}, NONE, policy)[decision.id]) == 3
