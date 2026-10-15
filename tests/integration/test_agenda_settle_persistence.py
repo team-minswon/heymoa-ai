@@ -97,6 +97,12 @@ async def _due(queue: LinkQueueDao) -> list[Tsid]:
     return [note.note_id for note in await queue.find_due_notes(EVERY, EVERY, 8)]
 
 
+async def _released(queue: LinkQueueDao) -> None:
+    """연결 진행 행을 만들고 담당은 놓습니다. 담당이 살아 있으면 커서와 무관하게 대기에서 빠집니다."""
+    await queue.claim(NOTE, OWNER, 60)
+    await queue.unclaim(NOTE, OWNER)
+
+
 async def test_처리한_묶음이_주기만큼_쌓이면_확정_대기다(
     database: TransactionRunner, queue: LinkQueueDao
 ) -> None:
@@ -160,7 +166,8 @@ async def test_확정을_남기면_다음_주기까지_대기가_아니다(
     database: TransactionRunner, queue: LinkQueueDao
 ) -> None:
     _meeting(database, NOTE, EVERY * 2 - 1)
-    await queue.claim(NOTE, OWNER, 60)
+    await _released(queue)
+    await queue.mark_relation_batches(NOTE, EVERY)
     await queue.mark_settled_batches(NOTE, EVERY)
 
     assert await _due(queue) == []
@@ -383,7 +390,8 @@ async def test_늦게_끝난_일꾼은_진행을_되돌리지_않는다(
 ) -> None:
     """담당이 만료된 사이 다른 일꾼이 더 뒤까지 남겼으면, 먼저 시작한 일꾼의 기록이 그것을 덮지 않습니다."""
     _meeting(database, NOTE, EVERY * 2)
-    await queue.claim(NOTE, OWNER, 60)
+    await _released(queue)
+    await queue.mark_relation_batches(NOTE, EVERY * 2)
     await queue.mark_settled_batches(NOTE, EVERY * 2)
 
     await queue.mark_settled_batches(NOTE, EVERY)
