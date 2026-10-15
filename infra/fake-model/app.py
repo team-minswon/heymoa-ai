@@ -336,6 +336,8 @@ def _output(payload: dict[str, Any]) -> dict[str, Any]:
         return _live_output(payload)
     if name == PRECISION_SCHEMA:
         return _precision_output(payload)
+    if name == RELATE_SCHEMA:
+        return _relate_output(payload)
     if name in MEETING_OUTPUTS:
         return MEETING_OUTPUTS[name](_rendered_input(payload))
     if name in AGENDA_OUTPUTS:
@@ -360,6 +362,22 @@ def _precision_output(payload: dict[str, Any]) -> dict[str, Any]:
     listed = text.split("## 판정할 명제", 1)[-1] if "## 판정할 명제" in text else ""
     numbers = [int(m.group(1)) for m in re.finditer(r"^(\d+)\. ", listed, re.MULTILINE)]
     return {"verdicts": [{"item": n, "verdict": "KEEP", "kind": None} for n in numbers]}
+
+
+RELATE_SCHEMA = "RelateOutput"
+"""회의 중 관계 호출의 선언 이름입니다(`relate_call.py`). 새 명제마다 첫 후보를 「결정의 이유」로 답합니다."""
+
+
+def _relate_output(payload: dict[str, Any]) -> dict[str, Any]:
+    """`RELATION_CANDIDATES` 의 `새 번호: 후보 번호, …` 줄마다 첫 후보를 유리(`+`)로 고릅니다."""
+    listed = _last_text(payload).split("RELATION_CANDIDATES:", 1)[-1]
+    cells = []
+    for line in listed.strip().splitlines():
+        new, _, candidates = line.partition(":")
+        first = candidates.split(",")[0].strip()
+        if new.strip() and first:
+            cells.append({"n": new.strip(), "p": first, "e": "+"})
+    return {"r": cells}
 
 
 def _last_text(payload: dict[str, Any]) -> str:
@@ -440,6 +458,7 @@ def _live_output(payload: dict[str, Any]) -> dict[str, Any]:
 
 
 DECISION_CONTENT = "목요일에 배포한다"
+REASON_CONTENT = "목요일에는 사용자 접속이 가장 적다"
 
 
 def _decision(
@@ -454,15 +473,24 @@ def _decision(
     exists = any(each.get("content") == DECISION_CONTENT for each in candidates)
     if exists and _action_items(batch):
         return []
+    line = int(batch[0]["line"])
     return [
         {
             "kind": "DECISION",
             "content": DECISION_CONTENT,
             "answers": None,
-            "evidence": [{"role": "SUPPORTS", "line": int(batch[0]["line"])}],
+            "evidence": [{"role": "SUPPORTS", "line": line}],
             # 앞 맥락이 있으면 첫 줄을 참조합니다. REFERENCES 인용이 서버까지 가는지 봅니다.
             "references": [{"line": int(window[0]["line"])}] if window else [],
-        }
+        },
+        # 결정의 이유가 될 사실 하나입니다. 회의 중 관계 thread 가 이 쌍을 원장에 잇습니다(APP-924).
+        {
+            "kind": "INSIGHT",
+            "content": REASON_CONTENT,
+            "answers": None,
+            "evidence": [{"role": "SUPPORTS", "line": line}],
+            "references": [],
+        },
     ]
 
 
