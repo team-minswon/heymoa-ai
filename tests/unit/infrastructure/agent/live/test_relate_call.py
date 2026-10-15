@@ -98,3 +98,10 @@ async def test_일시_장애가_아닌_실패는_다시_부르지_않는다() ->
 def test_새_명제가_아닌_번호에_답한_칸은_스키마가_거절한다() -> None:
     with pytest.raises(ValidationError):
         relate_output(["P2"]).model_validate({"r": [{"n": "P1", "p": "P2", "e": "+"}]})
+
+
+async def test_스키마에_어긋난_답은_못_읽은_답으로_다시_부른다() -> None:
+    """스키마를 강제하지 않는 공급자가 새 명제가 아닌 번호로 답한 자리입니다."""
+    model = _Model({"r": [{"n": "P1", "p": "P2", "e": "+"}]}, LINKED)
+    answer = await _linker(model).link_relations(REQUEST, "run")
+    assert (model.calls, answer is not None) == (2, True)

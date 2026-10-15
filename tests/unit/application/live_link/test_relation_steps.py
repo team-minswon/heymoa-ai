@@ -309,3 +309,9 @@ async def test_전진하면_본_명제와_반응한_만큼의_끝점_변화와_�
         [later],
         8,
     )
+
+
+async def test_다시_해도_같은_실패면_새_명제를_본_것으로_남긴다() -> None:
+    """본 것으로 남기지 않으면 같은 요청에 같은 답이 오는 실패를 매 구간 다시 부릅니다."""
+    link = await _steps(linker=_Linker(error=RuntimeError("모델"))).link(DUE)
+    assert (set(link.new), link.edges) == ({DECISION.id, REASON.id}, ())

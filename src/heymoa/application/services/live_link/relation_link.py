@@ -134,10 +134,17 @@ class RelationLinkSteps:
         self._policy, self._relations = policy, relations
 
     async def link(self, note: DueNoteDto) -> RelationLinkDto:
-        """새 명제의 후보를 골라 관계를 묻습니다. 다시 할 실패는 올리고, 그 밖은 간선 없는 결과입니다."""
+        """새 명제의 후보를 골라 관계를 묻습니다. 다시 할 실패는 올리고, 그 밖은 간선 없는 결과입니다.
+
+        그 밖의 실패도 새 명제를 본 것으로 남깁니다. 같은 요청에 같은 답이 오는 실패를 매 구간 다시 묻지 않습니다.
+        """
         changes = await self._progress.find_endpoint_changes(note.note_id)
+        new, older = await self._split_new(note)
+        ids = tuple(p.id for p in new)
+        if not new:
+            return RelationLinkDto((), (), changes)
         try:
-            new, edges = await self._link_new(note)
+            edges = await self._link_new(note, new, older)
         except Exception as error:
             if is_retryable(error):
                 raise
@@ -146,8 +153,8 @@ class RelationLinkSteps:
                 note.note_id,
                 type(error).__name__,
             )
-            return RelationLinkDto((), (), changes)
-        return RelationLinkDto(new, edges, changes)
+            return RelationLinkDto(ids, (), changes)
+        return RelationLinkDto(ids, edges, changes)
 
     async def hold_claim(self, note_id: Tsid, owner: Tsid) -> bool:
         return await self._queue.extend_claim(note_id, owner, self._policy.lease_seconds)
@@ -179,13 +186,20 @@ class RelationLinkSteps:
         await self._progress.drop_endpoint_changes(note_id, len(link.changes))
         await self._queue.mark_relation_batches(note_id, batches)
 
-    async def _link_new(self, note: DueNoteDto) -> tuple[tuple[Tsid, ...], tuple[ReasonEdge, ...]]:
+    async def _split_new(
+        self, note: DueNoteDto
+    ) -> tuple[list[SettleProposalDto], list[SettleProposalDto]]:
+        """열린 명제를 이번 구간의 새 명제와 이미 본 명제로 가릅니다. 읽기 실패는 그대로 올립니다."""
         proposals = await load_live_proposals(self._runs, self._texts, note)
         linked = await self._progress.find_linked_proposals(note.note_id)
-        new = [p for p in proposals if str(p.id) not in linked]
-        if not new:
-            return (), ()
-        older = [p for p in proposals if str(p.id) in linked]
+        return (
+            [p for p in proposals if str(p.id) not in linked],
+            [p for p in proposals if str(p.id) in linked],
+        )
+
+    async def _link_new(
+        self, note: DueNoteDto, new: list[SettleProposalDto], older: list[SettleProposalDto]
+    ) -> tuple[ReasonEdge, ...]:
         probes = [RelatedQueryDto(p.id, f"{p.content} {p.evidence_text}") for p in new]
         measured = await self._index.find_related_scores(note.note_id, probes)
         similarities = {
@@ -195,14 +209,13 @@ class RelationLinkSteps:
         prior = await self._agendas.load_agendas(note.note_id)
         candidates_policy = self._policy.relation_candidates
         picked = pick_candidates(new, older, similarities, prior, candidates_policy)
-        ids = tuple(p.id for p in new)
         if not picked:
-            return ids, ()
+            return ()
         request = build_relate_request(new, older, picked)
         answer = await self._linker.link_relations(request, str(note.note_id))
         if answer is None:
-            return ids, ()
-        return ids, to_reason_edges(request, answer, candidates_policy)
+            return ()
+        return to_reason_edges(request, answer, candidates_policy)
 
     async def _events(self, note: DueNoteDto, link: RelationLinkDto) -> list[RelationEventVo]:
         watermark = note.watermark_sequence

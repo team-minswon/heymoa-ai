@@ -5,6 +5,7 @@ from typing import Any
 from langchain_core.messages import HumanMessage
 from langchain_core.runnables import RunnableConfig
 from langchain_core.runnables.config import ensure_config, merge_configs
+from pydantic import ValidationError
 
 from heymoa.application.dto.agendas import SettleAnswerDto, SettleRequestDto
 from heymoa.application.policies.agendas import AgendaSettlePolicy
@@ -118,5 +119,8 @@ def _parse_output(response: Any, schema: type[SettleOutput]) -> SettleOutput | N
     """구조화 출력을 읽습니다. 못 읽으면 None 이고 부르는 쪽이 빈 답처럼 다시 부릅니다."""
     parsed = response.get("parsed") if isinstance(response, dict) else None
     if isinstance(parsed, dict):
-        parsed = schema.model_validate(parsed)
+        try:
+            parsed = schema.model_validate(parsed)
+        except ValidationError:
+            return None
     return parsed if isinstance(parsed, SettleOutput) else None

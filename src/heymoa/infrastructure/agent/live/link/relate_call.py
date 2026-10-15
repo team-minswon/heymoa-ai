@@ -7,7 +7,7 @@ from typing import Any, Literal
 from langchain_core.messages import HumanMessage
 from langchain_core.runnables import RunnableConfig
 from langchain_core.runnables.config import ensure_config, merge_configs
-from pydantic import BaseModel, ConfigDict, create_model
+from pydantic import BaseModel, ConfigDict, ValidationError, create_model
 
 from heymoa.application.dto.relations import (
     RelateAnswerDto,
@@ -108,7 +108,12 @@ class LangChainRelationLinker:
             metrics.mark_output()
         parsed = response.get("parsed") if isinstance(response, dict) else None
         if isinstance(parsed, dict):
-            parsed = schema.model_validate(parsed)
+            try:
+                parsed = schema.model_validate(parsed)
+            except ValidationError:
+                return (
+                    None  # 스키마를 강제하지 않는 공급자의 어긋난 답은 못 읽은 답으로 다시 부릅니다
+                )
         return parsed if isinstance(parsed, _Output) else None
 
     async def _invoke(self, rendered: str, schema: type[_Output], run_key: str) -> Any:
