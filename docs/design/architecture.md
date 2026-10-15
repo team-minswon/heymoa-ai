@@ -169,7 +169,7 @@ flowchart LR
 |---|---|
 | `DatabaseSettings` | 접속 URL · SQL 에코 |
 | `LlmSettings` | 게이트웨이 키·주소 · 임베딩 모델 |
-| `ObservabilitySettings` | 로그 레벨·경로 · Langfuse |
+| `ObservabilitySettings` | 로그 레벨·경로 |
 | `ServerSettings` | heymoa-server 주소 · 내부 토큰 · 타임아웃 · 신뢰 출처 |
 | `RuntimeSettings` | 실시간 lane 토글 · 후보 피드 주기 · 정책 manifest 경로 |
 | `StreamSettings` | 턴 스트림 Valkey 주소·비밀번호 · 스트림 TTL · MAXLEN |

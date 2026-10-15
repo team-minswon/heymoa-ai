@@ -118,7 +118,7 @@ uv run python -m benchmarks run benchmarks/experiment/examples/live-prompt.yaml 
 ## 조건별 프롬프트
 
 벤치마크는 늘 레포 프롬프트로 돈다. 조립이 제품 container 를 거치지 않고 `StaticPrompts(정책의 프롬프트)` 를 직접
-세우므로 `.env` 에 Langfuse 키가 있어도 Langfuse 가 원천이 되지 않는다(`tests/unit/benchmarks/test_prompt_origin.py` 가 그 구조를 고정한다).
+세우므로 운영 DB 의 활성 버전이 원천이 되지 않는다(`pyproject.toml` 의 import-linter 계약 「실험은 운영 프롬프트 원천을 모른다」가 그 구조를 고정한다).
 
 조건마다 프롬프트를 바꾸는 길은 둘이다.
 
