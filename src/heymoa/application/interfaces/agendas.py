@@ -89,12 +89,12 @@ class LinkQueue(ABC):
 
     @abstractmethod
     async def find_due_notes(
-        self, agenda_every: int, relation_every: int, limit: int
+        self, agenda_every: int, relation_every: int | None, limit: int
     ) -> tuple[DueNoteDto, ...]:
         """열린 명제가 모두 임베딩된 회의 중 연결할 차례인 것입니다. 임베딩 뒤에 연결해야 두 호출이 의미 축을 씁니다.
 
         진행 중이면 안건이나 관계 커서 뒤로 처리한 묶음이 그 주기 이상 쌓인 회의, end 가 찍혔으면 마지막 묶음까지
-        처리·색인됐고 아직 마무리하지 않은 회의입니다."""
+        처리·색인됐고 아직 마무리하지 않은 회의입니다. `relation_every` 가 None 이면 관계는 보지 않습니다."""
 
     @abstractmethod
     async def claim(self, note_id: Tsid, owner: Tsid, seconds: float) -> bool:
@@ -114,10 +114,6 @@ class LinkQueue(ABC):
     @abstractmethod
     async def mark_closed(self, note_id: Tsid) -> None:
         """회의 끝 마무리를 마쳤다고 남깁니다. 다시 고르지 않습니다."""
-
-    @abstractmethod
-    async def mark_relation_batches(self, note_id: Tsid, batches: int) -> None:
-        """이 회의의 관계 연결이 `batches` 묶음까지 반영했다고 남깁니다."""
 
 
 class LinkThreads(ABC):

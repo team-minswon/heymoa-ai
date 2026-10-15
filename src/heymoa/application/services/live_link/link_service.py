@@ -16,53 +16,79 @@ from heymoa.application.identifiers.tsid import Tsid, new_tsid
 from heymoa.application.interfaces.agendas import LinkQueue, LinkThreads
 from heymoa.application.policies.agendas import AgendaSettlePolicy
 
-__all__ = ["LinkTickReport", "LiveLinkService"]
+__all__ = ["LinkTickReport", "LiveLinkService", "ThreadRunReport"]
 
 logger = logging.getLogger(__name__)
+
+type _Run = Callable[[DueNoteDto, Tsid], Awaitable[LinkRunDto]]
 
 _NOTES_PER_TICK = 8
 """한 tick 에 집어 함께 연결하는 회의 수입니다. 연결은 회의당 1~2분에 한 번이라 동시 회의 수보다 넉넉하면 됩니다."""
 
 
 @dataclass(frozen=True, slots=True)
+class ThreadRunReport:
+    """thread 하나를 한 번 돌린 결과입니다. 관측이 thread 별로 어디서 멈췄는지를 가릅니다."""
+
+    thread: str
+    """`agenda` · `relation`."""
+    lag_batches: int
+    """돌기 전 커서 뒤로 쌓인 처리 묶음 수입니다. 계속 늘면 그 thread 가 멈춘 것입니다."""
+    resumed: bool = False
+    applied: bool = False
+    error_type: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
 class LinkTickReport:
     due: int
-    agenda_runs: int
-    relation_runs: int
+    runs: tuple[ThreadRunReport, ...]
     closed: int
     """회의 끝 마무리를 마친 회의 수입니다."""
     failures: tuple[str, ...]
-    """실패한 thread 마다 `agenda:오류 종류` · `relation:오류 종류` 입니다."""
+    """thread 밖 실패(`claim:오류 종류` · `close:오류 종류`)입니다. thread 의 실패는 `runs` 에 있습니다."""
     elapsed_ms: float
 
 
 @dataclass(frozen=True, slots=True)
 class _Outcome:
-    agenda_ran: bool = False
-    relation_ran: bool = False
+    runs: tuple[ThreadRunReport, ...] = ()
     closed: bool = False
     failures: tuple[str, ...] = ()
 
 
 class LiveLinkService:
-    def __init__(self, queue: LinkQueue, threads: LinkThreads, policy: AgendaSettlePolicy) -> None:
+    def __init__(
+        self,
+        queue: LinkQueue,
+        threads: LinkThreads,
+        policy: AgendaSettlePolicy,
+        *,
+        relations_enabled: bool = True,
+    ) -> None:
+        """
+        Args:
+            relations_enabled: 관계 스위치(`LIVE_RELATIONS_ENABLED`)입니다. 꺼지면 회의 끝에서도 관계 thread 를
+                돌리지 않습니다.
+        """
         self._queue = queue
         self._threads = threads
         self._policy = policy
+        self._relations_enabled = relations_enabled
 
     async def tick(self) -> LinkTickReport:
         started = time.monotonic()
         policy = self._policy
+        relation_every = policy.relation_every_batches if self._relations_enabled else None
         due = await self._queue.find_due_notes(
-            policy.every_batches, policy.relation_every_batches, _NOTES_PER_TICK
+            policy.every_batches, relation_every, _NOTES_PER_TICK
         )
         async with asyncio.TaskGroup() as group:
             tasks = [group.create_task(self._link(note)) for note in due]
         outcomes = [task.result() for task in tasks]
         return LinkTickReport(
             due=len(due),
-            agenda_runs=sum(o.agenda_ran for o in outcomes),
-            relation_runs=sum(o.relation_ran for o in outcomes),
+            runs=tuple(run for o in outcomes for run in o.runs),
             closed=sum(o.closed for o in outcomes),
             failures=tuple(f for o in outcomes for f in o.failures),
             elapsed_ms=(time.monotonic() - started) * 1000,
@@ -75,29 +101,58 @@ class LiveLinkService:
                 return _Outcome()
         except Exception as error:  # noqa: BLE001 — 회의 하나의 실패가 같은 tick 의 다른 회의를 막지 않습니다
             return _Outcome(failures=(f"claim:{type(error).__name__}",))
-        runs = self._due_runs(note, owner)
-        results = await asyncio.gather(*runs.values(), return_exceptions=True)
-        failures = tuple(
-            f"{name}:{type(result).__name__}"
-            for name, result in zip(runs, results, strict=True)
-            if isinstance(result, BaseException)
-        )
-        for failure in failures:
-            logger.warning("회의 중 연결 실패: note_id=%s %s", note.note_id, failure)
-        closed = note.ended and not failures and await self._close(note.note_id)
-        if not failures:
+        runs = await self._run_due(note, owner)
+        failed = any(run.error_type is not None for run in runs)
+        for run in runs:
+            if run.error_type is not None:
+                logger.warning(
+                    "회의 중 연결 실패: note_id=%s thread=%s error_type=%s",
+                    note.note_id,
+                    run.thread,
+                    run.error_type,
+                )
+        closed = note.ended and not failed and await self._close(note.note_id)
+        if not failed:
             await asyncio.shield(self._release(note.note_id, owner))
-        return _Outcome("agenda" in runs, "relation" in runs, closed, failures)
+        return _Outcome(runs, closed)
 
-    def _due_runs(self, note: DueNoteDto, owner: Tsid) -> dict[str, Awaitable[LinkRunDto]]:
-        """할 차례인 thread 의 실행입니다. 안건과 관계는 서로를 기다리지 않습니다."""
+    async def _run_due(self, note: DueNoteDto, owner: Tsid) -> tuple[ThreadRunReport, ...]:
+        """할 차례인 thread 를 함께 돌립니다. 한 thread 의 실패는 그 thread 의 보고로 남고 다른 thread 를 끊지 않습니다.
+
+        task group 이라 바깥 취소가 오면 두 thread 가 함께 취소되고, checkpoint 저장기의 기록 구간이 그대로 듣습니다.
+        """
+        due = self._due_runs(note)
+        reports: dict[str, ThreadRunReport] = {}
+        async with asyncio.TaskGroup() as group:
+            for name, (run, lag) in due.items():
+                group.create_task(self._attempt(name, lag, run(note, owner), reports))
+        return tuple(reports[name] for name in due)
+
+    async def _attempt(
+        self,
+        name: str,
+        lag: int,
+        run: Awaitable[LinkRunDto],
+        reports: dict[str, ThreadRunReport],
+    ) -> None:
+        try:
+            done = await run
+        except Exception as error:  # noqa: BLE001 — 한 thread 의 실패가 다른 thread 를 끊지 않습니다
+            reports[name] = ThreadRunReport(name, lag, error_type=type(error).__name__)
+            return
+        reports[name] = ThreadRunReport(name, lag, done.resumed, done.applied)
+
+    def _due_runs(self, note: DueNoteDto) -> dict[str, tuple[_Run, int]]:
+        """할 차례인 thread 의 실행과 그 뒤처진 묶음 수입니다. 안건과 관계는 서로를 기다리지 않습니다."""
         policy = self._policy
-        due: dict[str, Callable[[DueNoteDto, Tsid], Awaitable[LinkRunDto]]] = {}
+        due: dict[str, tuple[_Run, int]] = {}
         if note.is_agenda_due(policy.every_batches):
-            due["agenda"] = self._threads.run_agendas
-        if note.is_relation_due(policy.relation_every_batches):
-            due["relation"] = self._threads.run_relations
-        return {name: run(note, owner) for name, run in due.items()}
+            lag = note.processed_batches - note.agenda_settled_batches
+            due["agenda"] = (self._threads.run_agendas, lag)
+        if self._relations_enabled and note.is_relation_due(policy.relation_every_batches):
+            lag = note.processed_batches - note.relation_settled_batches
+            due["relation"] = (self._threads.run_relations, lag)
+        return due
 
     async def _close(self, note_id: Tsid) -> bool:
         """끝난 회의의 두 thread 를 지우고 마무리를 남깁니다. 실패하면 다음 tick 이 다시 합니다."""

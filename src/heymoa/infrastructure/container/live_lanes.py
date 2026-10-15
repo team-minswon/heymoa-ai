@@ -49,9 +49,6 @@ from heymoa.infrastructure.workers.live_index import LiveIndexWorker
 from heymoa.infrastructure.workers.live_link import LiveLinkWorker
 from heymoa.infrastructure.workers.nudge import Nudge
 
-_NEVER = 2**62
-"""관계 스위치가 꺼졌을 때의 관계 주기입니다. 도래하지 않습니다."""
-
 __all__ = [
     "LiveNudges",
     "build_judge_client",
@@ -129,12 +126,10 @@ def live_link(
 ) -> LiveLinkWorker:
     """회의 중 연결(안건 ∥ 관계)입니다. 분류 cycle 밖에서 처리한 묶음 수와 임베딩을 보고 돕니다.
 
-    관계 스위치가 꺼져 있으면 관계 주기가 도래하지 않게 두고 안건만 돕니다.
+    관계 스위치가 꺼져 있으면 회의 끝에서도 관계 thread 를 돌리지 않고 안건만 돕니다.
     """
     nudges = nudges or LiveNudges()
     agendas = policies.agendas
-    if not settings.runtime.live_relations_enabled:
-        agendas = agendas.model_copy(update={"relation_every_batches": _NEVER})
     remote = HttpLiveClient(server, policies.live.max_context_segments)
     texts = TranscriptTexts(remote)
     note_agendas = HttpNoteAgendas(server)
@@ -164,7 +159,9 @@ def live_link(
         build_relation_graph(relation_steps, checkpointer),
     )
     return LiveLinkWorker(
-        LiveLinkService(queue, threads, agendas),
+        LiveLinkService(
+            queue, threads, agendas, relations_enabled=settings.runtime.live_relations_enabled
+        ),
         LiveLinkObserver(),
         interval_seconds=agendas.poll_seconds,
         sleep=nudges.link.sleep,

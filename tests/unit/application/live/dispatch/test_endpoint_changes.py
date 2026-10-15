@@ -25,8 +25,6 @@ class _Progress(RelationProgress):
     async def find_linked_proposals(self, note_id: Tsid) -> frozenset[str]:
         return frozenset()
 
-    async def mark_linked_proposals(self, note_id: Tsid, proposal_ids: Sequence[str]) -> None: ...
-
     async def save_endpoint_changes(
         self, note_id: Tsid, changes: Sequence[tuple[str, EndpointChange]]
     ) -> None:
@@ -37,7 +35,9 @@ class _Progress(RelationProgress):
     async def find_endpoint_changes(self, note_id: Tsid) -> tuple[tuple[str, EndpointChange], ...]:
         return ()
 
-    async def drop_endpoint_changes(self, note_id: Tsid, count: int) -> None: ...
+    async def record_relation_advance(
+        self, note_id: Tsid, batches: int, proposal_ids: Sequence[str], change_count: int
+    ) -> None: ...
 
 
 def _amending() -> FakeContextClassifier:

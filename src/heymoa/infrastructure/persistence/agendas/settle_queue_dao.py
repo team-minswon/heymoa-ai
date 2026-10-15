@@ -2,7 +2,7 @@
 
 from datetime import timedelta
 
-from sqlalchemy import and_, exists, func, or_, select, update
+from sqlalchemy import and_, exists, false, func, or_, select, update
 from sqlalchemy.dialects.postgresql import insert
 
 from heymoa.application.dto.agendas import DueNoteDto
@@ -27,7 +27,7 @@ _SETTLE = AgendaSettleProgressRecord
 class LinkQueueDao(BaseDao, LinkQueue):
     @transactional(READ_ONLY)
     def find_due_notes(
-        self, agenda_every: int, relation_every: int, limit: int
+        self, agenda_every: int, relation_every: int | None, limit: int
     ) -> tuple[DueNoteDto, ...]:
         progress, attempt, proposal = LiveProgressRecord, LiveAttemptRecord, ProposalIndexRecord
         processed = (
@@ -60,7 +60,9 @@ class LinkQueueDao(BaseDao, LinkQueue):
                         progress.boundary_sequence.is_(None),
                         or_(
                             processed.c.batches - settled >= agenda_every,
-                            processed.c.batches - related >= relation_every,
+                            false()
+                            if relation_every is None
+                            else processed.c.batches - related >= relation_every,
                         ),
                     ),
                     and_(
@@ -116,17 +118,6 @@ class LinkQueueDao(BaseDao, LinkQueue):
             update(_SETTLE)
             .where(_SETTLE.note_id == note_id)
             .values(settled_batches=func.greatest(_SETTLE.settled_batches, batches))
-        )
-
-    @transactional()
-    def mark_relation_batches(self, note_id: Tsid, batches: int) -> None:
-        """진행은 앞으로만 갑니다(`mark_settled_batches` 와 같은 까닭)."""
-        current_session().execute(
-            update(_SETTLE)
-            .where(_SETTLE.note_id == note_id)
-            .values(
-                relation_settled_batches=func.greatest(_SETTLE.relation_settled_batches, batches)
-            )
         )
 
     @transactional()

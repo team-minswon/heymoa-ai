@@ -9,6 +9,7 @@ from pydantic import ValidationError
 from heymoa.application.dto.agendas import SettleProposalDto
 from heymoa.application.dto.relations import RelateRequestDto, Stance
 from heymoa.application.identifiers.tsid import new_tsid
+from heymoa.application.interfaces.live.errors import LiveModelRetryableError
 from heymoa.domain.value_objects.proposal import ProposalKind
 from heymoa.infrastructure.agent.live.link.relate_call import (
     LangChainRelationLinker,
@@ -70,7 +71,7 @@ LINKED = {"r": [{"n": "P2", "p": "P1", "e": "+"}]}
 async def test_일시_장애가_시도를_다_쓰면_올린다() -> None:
     """빈 답으로 돌려주면 부르는 쪽이 새 명제를 본 것으로 남겨 다시 묻지 않습니다."""
     model = _Model(TimeoutError("1"), TimeoutError("2"), TimeoutError("3"))
-    with pytest.raises(TimeoutError):
+    with pytest.raises(LiveModelRetryableError):
         await _linker(model).link_relations(REQUEST, "run")
 
 
@@ -103,5 +104,12 @@ def test_새_명제가_아닌_번호에_답한_칸은_스키마가_거절한다(
 async def test_스키마에_어긋난_답은_못_읽은_답으로_다시_부른다() -> None:
     """스키마를 강제하지 않는 공급자가 새 명제가 아닌 번호로 답한 자리입니다."""
     model = _Model({"r": [{"n": "P1", "p": "P2", "e": "+"}]}, LINKED)
+    answer = await _linker(model).link_relations(REQUEST, "run")
+    assert (model.calls, answer is not None) == (2, True)
+
+
+async def test_새_명제의_칸이_빠지면_다시_부른다() -> None:
+    """받으면 빠진 명제가 본 것으로 남아 다시 묻지 않습니다."""
+    model = _Model({"r": []}, LINKED)
     answer = await _linker(model).link_relations(REQUEST, "run")
     assert (model.calls, answer is not None) == (2, True)

@@ -29,19 +29,6 @@ class RelationProgressDao(BaseDao, RelationProgress):
         return frozenset(linked or ())
 
     @transactional()
-    def mark_linked_proposals(self, note_id: Tsid, proposal_ids: Sequence[str]) -> None:
-        column = LiveProgressRecord.relation_judged
-        current_session().execute(
-            update(LiveProgressRecord)
-            .where(LiveProgressRecord.note_id == note_id)
-            .values(
-                relation_judged=func.array_cat(
-                    column, bindparam("linked", list(proposal_ids), type_=column.type)
-                )
-            )
-        )
-
-    @transactional()
     def save_endpoint_changes(
         self, note_id: Tsid, changes: Sequence[tuple[str, EndpointChange]]
     ) -> None:
@@ -63,11 +50,29 @@ class RelationProgressDao(BaseDao, RelationProgress):
         return tuple((p, EndpointChange(c)) for p, c in stored or ())
 
     @transactional()
-    def drop_endpoint_changes(self, note_id: Tsid, count: int) -> None:
-        if count <= 0:
+    def record_relation_advance(
+        self, note_id: Tsid, batches: int, proposal_ids: Sequence[str], change_count: int
+    ) -> None:
+        session = current_session()
+        path = cast(literal(f"$[{change_count} to last]"), JSONPATH)
+        moved = session.scalar(
+            update(_LINK)
+            .where(_LINK.note_id == note_id, _LINK.relation_settled_batches < batches)
+            .values(
+                relation_settled_batches=batches,
+                endpoint_changes=func.jsonb_path_query_array(_LINK.endpoint_changes, path),
+            )
+            .returning(_LINK.note_id)
+        )
+        if moved is None or not proposal_ids:
             return
-        path = cast(literal(f"$[{count} to last]"), JSONPATH)
-        rest = func.jsonb_path_query_array(_LINK.endpoint_changes, path)
-        current_session().execute(
-            update(_LINK).where(_LINK.note_id == note_id).values(endpoint_changes=rest)
+        column = LiveProgressRecord.relation_judged
+        session.execute(
+            update(LiveProgressRecord)
+            .where(LiveProgressRecord.note_id == note_id)
+            .values(
+                relation_judged=func.array_cat(
+                    column, bindparam("linked", list(proposal_ids), type_=column.type)
+                )
+            )
         )

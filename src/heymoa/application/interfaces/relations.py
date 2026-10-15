@@ -47,9 +47,6 @@ class RelationProgress(ABC):
         """관계를 이미 본 명제입니다. 그 밖의 열린 명제가 다음 구간의 새 명제입니다."""
 
     @abstractmethod
-    async def mark_linked_proposals(self, note_id: Tsid, proposal_ids: Sequence[str]) -> None: ...
-
-    @abstractmethod
     async def save_endpoint_changes(
         self, note_id: Tsid, changes: Sequence[tuple[str, EndpointChange]]
     ) -> None:
@@ -60,8 +57,11 @@ class RelationProgress(ABC):
         """쌓인 순서대로입니다."""
 
     @abstractmethod
-    async def drop_endpoint_changes(self, note_id: Tsid, count: int) -> None:
-        """앞에서부터 `count` 개를 지웁니다. 그사이 새로 쌓인 것은 남습니다."""
+    async def record_relation_advance(
+        self, note_id: Tsid, batches: int, proposal_ids: Sequence[str], change_count: int
+    ) -> None:
+        """관계 커서를 `batches` 로 옮기고, 본 새 명제를 더하고, 반응한 끝점 변화를 앞에서 `change_count` 개
+        지웁니다. 한 트랜잭션이고, 커서가 이미 `batches` 이상이면 같은 전진의 재실행이라 아무것도 바꾸지 않습니다."""
 
 
 class RelationEventRepository(ABC):

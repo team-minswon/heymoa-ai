@@ -15,6 +15,7 @@ from heymoa.application.dto.relations import (
     RelateRequestDto,
     Stance,
 )
+from heymoa.application.interfaces.live.errors import LiveModelRetryableError
 from heymoa.application.policies.meeting_analysis import MeetingCall
 from heymoa.infrastructure.llm.failures import FailureKind, translate
 from heymoa.infrastructure.llm.prompts import PromptSource, call_linked
@@ -67,7 +68,8 @@ class LangChainRelationLinker:
         self, request: RelateRequestDto, run_key: str
     ) -> RelateAnswerDto | None:
         labels = {p.id: f"P{n}" for n, p in enumerate(request.proposals, start=1)}
-        schema = relate_output(labels[i] for i in request.new)
+        news = [labels[i] for i in request.new]
+        schema = relate_output(news)
         rendered = render_relate_request(request)
         transient: Exception | None = None
         for attempt in range(1, self._attempts + 1):
@@ -82,11 +84,11 @@ class LangChainRelationLinker:
                 transient = error
                 continue
             transient = None
-            if output is not None:
+            if output is not None and _covers(output, news):
                 return _to_answer(output, {v: k for k, v in labels.items()})
             logger.warning("관계 호출 빈 답: run_key=%s attempt=%s", run_key, attempt)
         if transient is not None:
-            raise transient
+            raise LiveModelRetryableError("관계 호출이 일시 장애로 끝났습니다") from transient
         return None
 
     async def _call_model(
@@ -170,3 +172,9 @@ def _to_answer(output: _Output, by_label: dict[str, Any]) -> RelateAnswerDto:
             if c.n in by_label
         )
     )
+
+
+def _covers(output: _Output, news: list[str]) -> bool:
+    """새 명제마다 정확히 한 칸입니다. 빠지거나 겹치면 못 읽은 답이라 다시 부릅니다 — 받으면 빠진 명제가 본 것으로 남습니다."""
+    asked = [cell.n for cell in output.r]
+    return sorted(asked) == sorted(news)

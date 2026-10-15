@@ -19,6 +19,9 @@ class LiveLinkObserver:
     def __init__(self, meter: Meter | None = None) -> None:
         self._meter = meter or metrics.get_meter(__name__)
         self._runs = self._meter.create_counter("heymoa.live_link.runs")
+        """thread 별 실행 결과입니다. `outcome` 은 applied·skipped·failed, `resumed` 는 밀린 실행을 이어 돌렸나입니다."""
+        self._lag = self._meter.create_histogram("heymoa.live_link.lag_batches")
+        """돌기 전 커서 뒤로 쌓인 처리 묶음 수입니다. 계속 늘면 그 thread 가 멈춘 것입니다."""
         self._closed = self._meter.create_counter("heymoa.live_link.closed")
         self._failures = self._meter.create_counter("heymoa.live_link.failure")
         self._duration = self._meter.create_histogram("heymoa.live_link.duration", unit="ms")
@@ -28,8 +31,14 @@ class LiveLinkObserver:
     def report_tick(self, report: LinkTickReport) -> None:
         try:
             self._failing = None
-            self._runs.add(report.agenda_runs, {"thread": "agenda"})
-            self._runs.add(report.relation_runs, {"thread": "relation"})
+            for run in report.runs:
+                outcome = "failed" if run.error_type else "applied" if run.applied else "skipped"
+                self._runs.add(
+                    1, {"thread": run.thread, "outcome": outcome, "resumed": run.resumed}
+                )
+                self._lag.record(run.lag_batches, {"thread": run.thread})
+                if run.error_type:
+                    self._failures.add(1, {"stage": run.thread, "error_type": run.error_type})
             self._closed.add(report.closed)
             for failure in report.failures:
                 thread, _, error_type = failure.partition(":")
@@ -38,15 +47,15 @@ class LiveLinkObserver:
                 logger.warning("회의 중 연결 실패: %s", failure)
             self._note_failing = set(report.failures)
             if report.due:
-                outcome = "failure" if report.failures else "success"
+                failed = report.failures or any(run.error_type for run in report.runs)
+                outcome = "failure" if failed else "success"
                 self._duration.record(report.elapsed_ms, {"outcome": outcome})
                 logger.info(
-                    "회의 중 연결: due=%s agenda=%s relation=%s closed=%s failed=%s",
+                    "회의 중 연결: due=%s runs=%s closed=%s failed=%s",
                     report.due,
-                    report.agenda_runs,
-                    report.relation_runs,
+                    len(report.runs),
                     report.closed,
-                    len(report.failures),
+                    sum(1 for run in report.runs if run.error_type) + len(report.failures),
                 )
         except Exception as error:  # noqa: BLE001
             logger.debug("연결 지표를 남기지 못했습니다: error_type=%s", type(error).__name__)

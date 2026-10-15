@@ -15,6 +15,7 @@ from heymoa.domain.value_objects.search import NoteScopeVo
 from heymoa.infrastructure.persistence.agendas.agenda_index_dao import AgendaIndexDao
 from heymoa.infrastructure.persistence.agendas.settle_queue_dao import LinkQueueDao
 from heymoa.infrastructure.persistence.database.transaction_runner import TransactionRunner
+from heymoa.infrastructure.persistence.live.relation_progress_dao import RelationProgressDao
 from heymoa.infrastructure.persistence.search.embeddings import EmbeddingStatus
 from heymoa.infrastructure.persistence.search.records.proposal import ProposalIndexRecord
 from tests.doubles.database import database_for
@@ -100,6 +101,11 @@ def _meeting(
             )
 
 
+async def _relation_cursor(database: TransactionRunner, batches: int) -> None:
+    """관계 thread 가 `batches` 묶음까지 반영했다고 남깁니다."""
+    await RelationProgressDao(database).record_relation_advance(NOTE, batches, [], 0)
+
+
 async def _due(queue: LinkQueueDao) -> list[Tsid]:
     return [note.note_id for note in await queue.find_due_notes(EVERY, EVERY, 8)]
 
@@ -174,7 +180,7 @@ async def test_확정을_남기면_다음_주기까지_대기가_아니다(
 ) -> None:
     _meeting(database, NOTE, EVERY * 2 - 1)
     await _released(queue)
-    await queue.mark_relation_batches(NOTE, EVERY)
+    await _relation_cursor(database, EVERY)
     await queue.mark_settled_batches(NOTE, EVERY)
 
     assert await _due(queue) == []
@@ -398,7 +404,7 @@ async def test_늦게_끝난_일꾼은_진행을_되돌리지_않는다(
     """담당이 만료된 사이 다른 일꾼이 더 뒤까지 남겼으면, 먼저 시작한 일꾼의 기록이 그것을 덮지 않습니다."""
     _meeting(database, NOTE, EVERY * 2)
     await _released(queue)
-    await queue.mark_relation_batches(NOTE, EVERY * 2)
+    await _relation_cursor(database, EVERY * 2)
     await queue.mark_settled_batches(NOTE, EVERY * 2)
 
     await queue.mark_settled_batches(NOTE, EVERY)
@@ -466,7 +472,7 @@ async def test_관계는_반영했어도_안건_주기가_차면_대기다(
 ) -> None:
     _meeting(database, NOTE, EVERY)
     await _released(queue)
-    await queue.mark_relation_batches(NOTE, EVERY)
+    await _relation_cursor(database, EVERY)
 
     assert await _due(queue) == [NOTE]
 
@@ -477,9 +483,9 @@ async def test_관계_커서도_뒤로_가지_않는다(
     _meeting(database, NOTE, EVERY * 2)
     await _released(queue)
     await queue.mark_settled_batches(NOTE, EVERY * 2)
-    await queue.mark_relation_batches(NOTE, EVERY * 2)
+    await _relation_cursor(database, EVERY * 2)
 
-    await queue.mark_relation_batches(NOTE, EVERY)
+    await _relation_cursor(database, EVERY)
 
     assert await _due(queue) == []
 

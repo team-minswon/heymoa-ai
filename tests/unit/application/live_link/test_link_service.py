@@ -51,7 +51,7 @@ class _Queue(LinkQueue):
     async def mark_relation_batches(self, note_id: Tsid, batches: int) -> None: ...
 
     async def find_due_notes(
-        self, agenda_every: int, relation_every: int, limit: int
+        self, agenda_every: int, relation_every: int | None, limit: int
     ) -> tuple[DueNoteDto, ...]:
         return (self.note,)
 
@@ -117,7 +117,7 @@ class _ClaimBreaksFirst(_Queue):
         self.notes = notes
 
     async def find_due_notes(
-        self, agenda_every: int, relation_every: int, limit: int
+        self, agenda_every: int, relation_every: int | None, limit: int
     ) -> tuple[DueNoteDto, ...]:
         return self.notes
 
@@ -158,7 +158,7 @@ async def test_담당을_놓지_못해도_tick_은_끝난다() -> None:
     """담당은 만료되면 넘어가므로, 놓기 실패가 같은 tick 의 보고를 날리지 않습니다."""
     note = DueNoteDto(new_tsid(), 8, 100, relation_settled_batches=8)
     report = await LiveLinkService(_Unreleasable(note), _Threads(), POLICY).tick()
-    assert report.agenda_runs == 1
+    assert [run.thread for run in report.runs] == ["agenda"]
 
 
 async def test_끝난_회의에_남은_묶음이_없으면_호출_없이_마무리만_한다() -> None:
@@ -168,3 +168,20 @@ async def test_끝난_회의에_남은_묶음이_없으면_호출_없이_마무�
     threads = _Threads()
     queue = await _tick(note, threads)
     assert (threads.ran, queue.closed) == ([], [note.note_id])
+
+
+async def test_관계_스위치가_꺼지면_끝난_회의에서도_관계_thread_를_돌리지_않는다() -> None:
+    note = DueNoteDto(new_tsid(), 9, 100, agenda_settled_batches=8, ended=True)
+    threads = _Threads()
+    await LiveLinkService(_Queue(note), threads, POLICY, relations_enabled=False).tick()
+    assert threads.ran == ["agenda"]
+
+
+async def test_한_thread_가_실패하면_그_thread_만_실패로_보고한다() -> None:
+    report = await LiveLinkService(
+        _Queue(DueNoteDto(new_tsid(), 8, 100)), _Threads(fail="relation"), POLICY
+    ).tick()
+    assert [(r.thread, r.error_type) for r in report.runs] == [
+        ("agenda", None),
+        ("relation", "NoteAgendasError"),
+    ]

@@ -8,6 +8,7 @@ from langchain_core.runnables.config import ensure_config, merge_configs
 from pydantic import ValidationError
 
 from heymoa.application.dto.agendas import SettleAnswerDto, SettleRequestDto
+from heymoa.application.interfaces.live.errors import LiveModelRetryableError
 from heymoa.application.policies.agendas import AgendaSettlePolicy
 from heymoa.application.policies.meeting_analysis import MeetingCall
 from heymoa.infrastructure.agent.agendas.model_io import (
@@ -75,7 +76,7 @@ class LangChainAgendaSettler:
             logger.warning("안건 확정 빈 답: run_key=%s attempt=%s", run_key, attempt)
         # 마지막 시도까지 장애였으면 빈 답이 아니라 실패입니다
         if transient is not None:
-            raise transient
+            raise LiveModelRetryableError("안건 확정이 일시 장애로 끝났습니다") from transient
         return None
 
     async def _call_model(

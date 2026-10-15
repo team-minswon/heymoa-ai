@@ -110,12 +110,10 @@ class _Progress(RelationProgress):
     ) -> None:
         self.linked = {str(p) for p in linked}
         self.changes = list(changes)
+        self.relation_batches = 0
 
     async def find_linked_proposals(self, note_id: Tsid) -> frozenset[str]:
         return frozenset(self.linked)
-
-    async def mark_linked_proposals(self, note_id: Tsid, proposal_ids: Sequence[str]) -> None:
-        self.linked |= set(proposal_ids)
 
     async def save_endpoint_changes(
         self, note_id: Tsid, changes: Sequence[tuple[str, EndpointChange]]
@@ -125,16 +123,19 @@ class _Progress(RelationProgress):
     async def find_endpoint_changes(self, note_id: Tsid) -> tuple[tuple[str, EndpointChange], ...]:
         return tuple(self.changes)
 
-    async def drop_endpoint_changes(self, note_id: Tsid, count: int) -> None:
-        del self.changes[:count]
+    async def record_relation_advance(
+        self, note_id: Tsid, batches: int, proposal_ids: Sequence[str], change_count: int
+    ) -> None:
+        if batches <= self.relation_batches:
+            return
+        self.relation_batches = batches
+        self.linked |= set(proposal_ids)
+        del self.changes[:change_count]
 
 
 class _Queue(LinkQueue):
-    def __init__(self) -> None:
-        self.relation_batches = 0
-
     async def find_due_notes(
-        self, agenda_every: int, relation_every: int, limit: int
+        self, agenda_every: int, relation_every: int | None, limit: int
     ) -> tuple[DueNoteDto, ...]:
         return ()
 
@@ -147,9 +148,6 @@ class _Queue(LinkQueue):
     async def unclaim(self, note_id: Tsid, owner: Tsid) -> None: ...
 
     async def mark_settled_batches(self, note_id: Tsid, batches: int) -> None: ...
-
-    async def mark_relation_batches(self, note_id: Tsid, batches: int) -> None:
-        self.relation_batches = max(self.relation_batches, batches)
 
     async def mark_closed(self, note_id: Tsid) -> None: ...
 
@@ -301,10 +299,10 @@ async def test_전진하면_본_명제와_반응한_만큼의_끝점_변화와_�
     """반응하는 사이 새로 쌓인 끝점 변화는 다음 구간을 위해 남깁니다."""
     reacted = (str(OTHER_REASON.id), EndpointChange.CORRECT)
     later = (str(REASON.id), EndpointChange.RETRACT)
-    progress, queue = _Progress(changes=[reacted, later]), _Queue()
+    progress = _Progress(changes=[reacted, later])
     link = RelationLinkDto((DECISION.id,), (), (reacted,))
-    await _steps(progress=progress, queue=queue).advance(NOTE, 8, link)
-    assert (progress.linked, progress.changes, queue.relation_batches) == (
+    await _steps(progress=progress).advance(NOTE, 8, link)
+    assert (progress.linked, progress.changes, progress.relation_batches) == (
         {str(DECISION.id)},
         [later],
         8,

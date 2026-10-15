@@ -41,21 +41,6 @@ async def test_끝점_변화는_쌓인_순서로_읽힌다(progress: RelationPro
     )
 
 
-async def test_앞에서부터_지우면_그사이_쌓인_것은_남는다(progress: RelationProgressDao) -> None:
-    note = new_tsid()
-    await progress.save_endpoint_changes(note, [("A", EndpointChange.AMEND)])
-    await progress.save_endpoint_changes(note, [("B", EndpointChange.RESOLVE)])
-    await progress.drop_endpoint_changes(note, 1)
-    assert await progress.find_endpoint_changes(note) == (("B", EndpointChange.RESOLVE),)
-
-
-async def test_가진_것보다_많이_지우면_비운다(progress: RelationProgressDao) -> None:
-    note = new_tsid()
-    await progress.save_endpoint_changes(note, [("A", EndpointChange.AMEND)])
-    await progress.drop_endpoint_changes(note, 5)
-    assert await progress.find_endpoint_changes(note) == ()
-
-
 def _live_progress(database: TransactionRunner, note_id: Tsid) -> None:
     """실시간 lane 이 이 회의를 따라가기 시작했습니다. 관계 thread 가 본 명제는 이 행에 남습니다."""
     with database.engine.begin() as connection:
@@ -68,15 +53,50 @@ def _live_progress(database: TransactionRunner, note_id: Tsid) -> None:
         )
 
 
+async def test_전진은_반응한_만큼만_앞에서_지우고_그사이_쌓인_것은_남긴다(
+    database: TransactionRunner, progress: RelationProgressDao
+) -> None:
+    note = new_tsid()
+    _live_progress(database, note)
+    await progress.save_endpoint_changes(note, [("A", EndpointChange.AMEND)])
+    await progress.save_endpoint_changes(note, [("B", EndpointChange.RESOLVE)])
+    await progress.record_relation_advance(note, 4, [], 1)
+    assert await progress.find_endpoint_changes(note) == (("B", EndpointChange.RESOLVE),)
+
+
+async def test_가진_것보다_많이_지우면_비운다(
+    database: TransactionRunner, progress: RelationProgressDao
+) -> None:
+    note = new_tsid()
+    _live_progress(database, note)
+    await progress.save_endpoint_changes(note, [("A", EndpointChange.AMEND)])
+    await progress.record_relation_advance(note, 4, [], 5)
+    assert await progress.find_endpoint_changes(note) == ()
+
+
 async def test_본_명제는_구간마다_덧붙여_남는다(
     database: TransactionRunner, progress: RelationProgressDao
 ) -> None:
     """앞 구간에 본 명제를 덮으면 다음 구간이 그것을 새 명제로 다시 묻습니다."""
     note = new_tsid()
     _live_progress(database, note)
-    await progress.mark_linked_proposals(note, ["A"])
-    await progress.mark_linked_proposals(note, ["B"])
+    await progress.save_endpoint_changes(note, [])
+    await progress.record_relation_advance(note, 4, ["A"], 0)
+    await progress.record_relation_advance(note, 8, ["B"], 0)
     assert await progress.find_linked_proposals(note) == {"A", "B"}
+
+
+async def test_같은_전진을_다시_돌면_그사이_쌓인_끝점_변화를_지우지_않는다(
+    database: TransactionRunner, progress: RelationProgressDao
+) -> None:
+    """커서 기록 뒤 checkpoint 를 못 남겨 전진이 다시 돌아도, 새로 쌓인 반응 대상을 잃지 않습니다."""
+    note = new_tsid()
+    _live_progress(database, note)
+    await progress.save_endpoint_changes(note, [("A", EndpointChange.AMEND)])
+    await progress.record_relation_advance(note, 4, ["A"], 1)
+    await progress.save_endpoint_changes(note, [("B", EndpointChange.RESOLVE)])
+    await progress.record_relation_advance(note, 4, ["A"], 1)
+    assert await progress.find_endpoint_changes(note) == (("B", EndpointChange.RESOLVE),)
 
 
 async def test_끝점_변화가_쌓인_적_없는_회의는_빈_목록이다(progress: RelationProgressDao) -> None:

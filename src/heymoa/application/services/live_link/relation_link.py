@@ -182,9 +182,9 @@ class RelationLinkSteps:
 
     async def advance(self, note_id: Tsid, batches: int, link: RelationLinkDto) -> None:
         """관계 커서를 옮기고, 본 새 명제를 남기고, 반응한 끝점 변화를 지웁니다."""
-        await self._progress.mark_linked_proposals(note_id, [str(p) for p in link.new])
-        await self._progress.drop_endpoint_changes(note_id, len(link.changes))
-        await self._queue.mark_relation_batches(note_id, batches)
+        await self._progress.record_relation_advance(
+            note_id, batches, [str(p) for p in link.new], len(link.changes)
+        )
 
     async def _split_new(
         self, note: DueNoteDto

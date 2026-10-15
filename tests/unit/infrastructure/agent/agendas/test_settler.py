@@ -7,6 +7,7 @@ from langchain_core.runnables import RunnableLambda
 
 from heymoa.application.dto.agendas import SettleProposalDto, SettleRequestDto
 from heymoa.application.identifiers.tsid import new_tsid
+from heymoa.application.interfaces.live.errors import LiveModelRetryableError
 from heymoa.domain.value_objects.proposal import ProposalKind
 from heymoa.infrastructure.agent.agendas.model_io import render_settle_request
 from heymoa.infrastructure.agent.agendas.settler import LangChainAgendaSettler
@@ -111,5 +112,5 @@ async def test_outage_on_every_attempt_is_raised_not_empty() -> None:
 
             return RunnableLambda(invoke)
 
-    with pytest.raises(TimeoutError):
+    with pytest.raises(LiveModelRetryableError):
         await _settler(Down()).settle_agendas(REQUEST, "run")
