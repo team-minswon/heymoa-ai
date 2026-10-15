@@ -6,6 +6,7 @@ import pytest
 from sqlalchemy import text
 
 from heymoa.application.dto.prompts import PromptOrigin
+from heymoa.application.services.prompt_version_service import PromptVersionService
 from heymoa.infrastructure.persistence.database.transaction_runner import TransactionRunner
 from heymoa.infrastructure.persistence.prompts.prompt_version_dao import PromptVersionDao
 from tests.doubles.database import database_for
@@ -55,3 +56,20 @@ async def test_활성_버전은_이름의_마지막_활성화다(prompts: Prompt
 async def test_등록되지_않은_버전은_활성화하지_않는다(prompts: PromptVersionDao) -> None:
     with pytest.raises(LookupError):
         await prompts.activate_version("chat/note", "sha256:없음", COMMIT)
+
+
+async def test_같은_yml로_다시_활성화하면_바뀐_이름이_없다(prompts: PromptVersionDao) -> None:
+    service = PromptVersionService(prompts)
+    await service.activate_prompts({"chat/note": "지시", "live/context": "맥락"}, COMMIT)
+    assert (
+        await service.activate_prompts({"chat/note": "지시", "live/context": "맥락"}, COMMIT) == []
+    )
+
+
+async def test_본문이_바뀐_이름만_활성화가_바뀐다(prompts: PromptVersionDao) -> None:
+    service = PromptVersionService(prompts)
+    await service.activate_prompts({"chat/note": "지시", "live/context": "맥락"}, COMMIT)
+    changed = await service.activate_prompts(
+        {"chat/note": "새 지시", "live/context": "맥락"}, COMMIT
+    )
+    assert changed == ["chat/note"]

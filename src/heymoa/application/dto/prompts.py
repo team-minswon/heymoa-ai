@@ -1,10 +1,11 @@
 """프롬프트 버전과 활성화 이력입니다. 정본은 `prompts.yml` 이고 DB 는 그 버전과 lab 후보를 쌓습니다."""
 
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from enum import StrEnum
 
-__all__ = ["PromptActivationDto", "PromptOrigin", "PromptVersionDto"]
+__all__ = ["PromptActivationDto", "PromptCatalogDto", "PromptOrigin", "PromptVersionDto"]
 
 
 class PromptOrigin(StrEnum):
@@ -31,3 +32,12 @@ class PromptActivationDto:
     version: str
     deploy_commit: str
     activated_at: datetime
+
+
+@dataclass(frozen=True, slots=True)
+class PromptCatalogDto:
+    """조회 한 번에 돌려주는 전부입니다. 본문은 활성 버전에만 쓰입니다."""
+
+    active: Mapping[str, PromptVersionDto]
+    versions: Sequence[PromptVersionDto]
+    activations: Sequence[PromptActivationDto]
