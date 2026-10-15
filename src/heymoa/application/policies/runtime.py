@@ -208,14 +208,6 @@ class LiveLanePolicy(BaseModel):
     """서버가 끝을 알리지 않은 채 전사가 이만큼 멈춘 회의는 lane 을 `STOPPED_IDLE` 로 내립니다. 내리지 않으면
     1 초 폴링의 밀린 회의와 목록 요청에 영영 남습니다. 목록이 새 전사나 끝을 실으면 되살아납니다."""
 
-
-
-
-
-
-
-
-
     judge_timeout_seconds: float = Field(gt=0)
     """판정(Jev) 호출 하나의 상한입니다. 넘으면 전부 통과·관계 없음이고 lane 은 계속 돕니다."""
 
