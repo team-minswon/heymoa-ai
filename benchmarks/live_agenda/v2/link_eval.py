@@ -12,7 +12,7 @@ from benchmarks.live_agenda.v2.models import TRACES, Codex
 from benchmarks.live_agenda.v2.report import _edges, _pairs
 from benchmarks.live_agenda.v2.run import _edge_text, _pair_text
 
-__all__ = ["relation_lines"]
+__all__ = ["relation_lines", "was_candidate"]
 
 EDGE_SAMPLE = 30
 """회의마다 판정에 올리는 간선 수입니다. 회차 사이 표본이 같도록 씨앗을 회의 id 로 고정합니다."""
@@ -59,6 +59,14 @@ async def relation_lines(
             f"{e['wrong']} | {e['unsure']} | {p['positive']} | {p['missed']} |"
         )
     core = [it["id"] for it in positives if _both(graded.get(it["id"], {}), ("MUST",))]
+    search_miss = judge_miss = 0
+    for it in positives:
+        mid, a, _, b = it["id"].split("|")
+        if (a, it["id"].split("|")[2], b) in edges[mid]:
+            continue
+        reached = was_candidate(got[mid], a, b)
+        search_miss += reached is False
+        judge_miss += reached is True
     have = {f"{mid}|{s}|{t}|{d}" for mid, es in edges.items() for s, t, d in es}
     core_found = sum(1 for c in core if c in have)
     n_items = sum(len(items) for _, items in cases.values())
@@ -71,6 +79,7 @@ async def relation_lines(
         f"- 재현(후보 양성 중 잡음) {1 - tot['missed'] / max(1, tot['positive']):.0%} "
         f"({tot['positive'] - tot['missed']}/{tot['positive']})",
         f"- 핵심 재현(판정자 둘 다 MUST 인 관계) {core_found / max(1, len(core)):.0%} ({core_found}/{len(core)})",
+        f"- 놓친 관계 중 탐색 놓침(후보에 없었음) {search_miss} · 판단 놓침(후보에 있었는데 안 이음) {judge_miss}",
         *_cost_lines(got),
     ]
     return "\n".join(rows) + "\n"
@@ -84,6 +93,19 @@ def _as_edge(item: dict[str, str]) -> dict[str, str]:
     """후보 쌍 문장을 간선 판정 문장으로 바꿉니다. 같은 끝점·종류라 간선 판정 캐시와도 맞습니다."""
     text = item["text"].replace(" 가 출발 → 도착으로 성립하는가", ": 출발 → 도착", 1)
     return {"id": item["id"], "text": text}
+
+
+def was_candidate(g: dict[str, Any], a: str, b: str) -> bool | None:
+    """어느 확정에서든 한쪽이 새 요약일 때 다른 쪽이 그 후보였나입니다. 후보 기록이 없는 회차면 None."""
+    seen = False
+    for _, _, st in g.get("periodic", []):
+        cands = getattr(st, "candidates", None)
+        if cands is None:
+            continue
+        seen = True
+        if b in {c for c, _ in cands.get(a, [])} or a in {c for c, _ in cands.get(b, [])}:
+            return True
+    return False if seen else None
 
 
 def _all_edges(g: dict[str, Any]) -> set[tuple[str, str, str]]:

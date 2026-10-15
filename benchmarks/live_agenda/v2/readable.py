@@ -8,7 +8,7 @@ from typing import Any
 
 from benchmarks.live_agenda.v2 import score
 from benchmarks.live_agenda.v2.judge import judge
-from benchmarks.live_agenda.v2.link_eval import EDGE_SAMPLE, _all_edges, _both
+from benchmarks.live_agenda.v2.link_eval import EDGE_SAMPLE, _all_edges, _both, was_candidate
 from benchmarks.live_agenda.v2.models import Codex
 from benchmarks.live_agenda.v2.run import _edge_text, _pair_text
 
@@ -31,7 +31,7 @@ async def write_readable(
         edges = sorted(_all_edges(g))
         if edges:
             text += ["", "## 명제 ↔ 명제", ""]
-            text += await _relations(mid, lines, items, edges, gate, sol)
+            text += await _relations(mid, g, lines, items, edges, gate, sol)
         (out / "readable" / f"{mid}.md").write_text("\n".join(text) + "\n", "utf-8")
 
 
@@ -72,6 +72,7 @@ def _membership(
 
 async def _relations(
     mid: str,
+    g: dict[str, Any],
     lines: list[Any],
     items: list[Any],
     edges: list[tuple[str, str, str]],
@@ -112,8 +113,20 @@ async def _relations(
         if _both(judged_pairs.get(f"{mid}|{a}|{k}|{b}", {}), ("YES",)) and (a, k, b) not in have
     ]
     rows += ["", f"놓친 관계(판정자 둘 다 있다고 본 후보 중) {len(missed)}개", ""]
+    reason = {True: "판단 놓침", False: "탐색 놓침", None: "후보 기록 없음"}
     rows += [
-        f"- {k}: ({by_id[a].kind}) {by_id[a].content[:70]} → ({by_id[b].kind}) {by_id[b].content[:70]}"
+        f"- [{reason[was_candidate(g, a, b)]}] {k}: ({by_id[a].kind}) {by_id[a].content[:70]} → ({by_id[b].kind}) {by_id[b].content[:70]}"
         for a, k, b in missed
     ]
+    rows += ["", "## 관계 후보 탐색", ""]
+    for upto, _, st in g.get("periodic", []):
+        for p, cs in (getattr(st, "candidates", None) or {}).items():
+            linked = [(t, d) for s, t, d in st.edges if s == p] + [
+                (t, s) for s, t, d in st.edges if d == p
+            ]
+            rows.append(f"- @{upto}줄 ({by_id[p].kind}) {by_id[p].content[:60]}")
+            rows += [
+                f"  - {'●' if any(o == c for _, o in linked) else '·'} {why} ({by_id[c].kind}) {by_id[c].content[:60]}"
+                for c, why in cs
+            ]
     return rows

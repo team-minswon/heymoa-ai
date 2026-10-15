@@ -25,6 +25,8 @@ class Settled:
     tokens_in: int
     tokens_out: int = 0
     edges: tuple[tuple[str, str, str], ...] = ()
+    candidates: dict[str, list[tuple[str, str]]] | None = None
+    """새 요약 id → [(후보 id, 까닭)]. 관계 후보를 골라 준 확정에만 있습니다."""
     """(출발 요약 id, 관계 종류, 도착 요약 id). 관계를 함께 낸 확정에만 있습니다."""
 
 
@@ -92,8 +94,11 @@ async def settle(
     lines: Sequence[tuple[str, str]],
     live: State | None,
     new: Sequence[str] = (),
+    candidates: dict[str, list[tuple[str, str]]] | None = None,
 ) -> Settled:
-    """`new` 가 있으면 안건 확정과 함께 그 요약들의 관계 간선도 냅니다(연결 호출)."""
+    """`new` 가 있으면 안건 확정과 함께 그 요약들의 관계 간선도 냅니다(연결 호출).
+
+    `candidates` 가 있으면 새 요약마다 그 후보 안에서만 잇게 하고, 후보 밖 간선은 버립니다."""
     order = sorted(items, key=lambda i: max(i.lines))
     labels = [f"P{n}" for n in range(1, len(order) + 1)]
     human = _render(mode, order, lines, live)
@@ -102,6 +107,13 @@ async def settle(
         number = {it.id: n for n, it in enumerate(order, start=1)}
         fresh = [f"P{number[p]}" for p in new if p in number]
         human += "\n\n이번에 새로 들어온 요약: " + (", ".join(fresh) or "(없음)")
+        if candidates is not None:
+            human += "\n관계 후보:\n" + "\n".join(
+                f"P{number[p]}: "
+                + (", ".join(f"P{number[c]}" for c, _ in cs if c in number) or "(없음)")
+                for p, cs in candidates.items()
+                if p in number
+            )
         name, schema = ("settle_link", _link_schema(labels))
     tokens = len(_ENC.encode(prompt(name) + human))
     out = None
@@ -125,7 +137,12 @@ async def settle(
         if m["p"] in by_label and m["agenda"] in agendas:
             members[by_label[m["p"]].id] = m["agenda"]
     edges = _edges(out.get("relations", []), by_label, set(new))
-    return Settled(members, agendas, status, False, tokens, len(_ENC.encode(str(out))), edges)
+    if candidates is not None:
+        allowed = {frozenset((p, c)) for p, cs in candidates.items() for c, _ in cs}
+        edges = tuple(e for e in edges if frozenset((e[0], e[2])) in allowed)
+    return Settled(
+        members, agendas, status, False, tokens, len(_ENC.encode(str(out))), edges, candidates
+    )
 
 
 def _edges(

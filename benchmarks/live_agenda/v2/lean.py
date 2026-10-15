@@ -20,6 +20,7 @@ from benchmarks.live_agenda.assign import Promotion
 from benchmarks.live_agenda.run import HOME, build_cases
 from benchmarks.live_agenda.timed import note
 from benchmarks.live_agenda.v2 import score
+from benchmarks.live_agenda.v2.candidates import relation_candidates
 from benchmarks.live_agenda.v2.gold import full_refs
 from benchmarks.live_agenda.v2.link import State, run_link
 from benchmarks.live_agenda.v2.link_eval import relation_lines
@@ -146,22 +147,30 @@ async def _run(
                     continue
                 prev = periodic[-1][2] if periodic else None
                 new = [i.id for i in sub if i.id not in linked] if _RELATIONS else []
+                cands = (
+                    relation_candidates(
+                        [i for i in sub if i.id in set(new)],
+                        sorted((i for i in sub if i.id in linked), key=lambda i: max(i.lines)),
+                    )
+                    if _RELATIONS
+                    else None
+                )
                 full_turn = refresh and len(periodic) % refresh == refresh - 1
                 if (
                     len(sub) < _FRESH_UNTIL
                 ):  # 요약이 적은 초반은 직전 결과에 묶이지 않게 매번 전부 넣어 새로 확정합니다
-                    got_f = await settle(style, model, sub, lines[:upto], None, new)
+                    got_f = await settle(style, model, sub, lines[:upto], None, new, cands)
                     periodic.append((upto, sub, got_f))
                     if not got_f.failed:
                         linked.update(new)
                     continue
                 if incremental and prev is not None and not prev.failed and not full_turn:
                     got_p = await _incremental(
-                        model, style, sub, lines[:upto], prev, incremental, new
+                        model, style, sub, lines[:upto], prev, incremental, new, cands
                     )
                 else:
                     live = _as_state(prev) if anchor and prev is not None else None
-                    got_p = await settle(style, model, sub, lines[:upto], live, new)
+                    got_p = await settle(style, model, sub, lines[:upto], live, new, cands)
                 periodic.append((upto, sub, got_p))
                 if not got_p.failed:
                     linked.update(new)
@@ -251,6 +260,7 @@ async def _incremental(
     prev: Settled,
     reps: int,
     new: list[str] | None = None,
+    cands: dict[str, list[tuple[str, str]]] | None = None,
 ) -> Settled:
     """직전 확정의 안건마다 최근 소속 요약 `reps` 개만 대표로 남기고, 새 요약·안건 밖 요약과 함께 다시 확정합니다.
 
@@ -276,11 +286,14 @@ async def _incremental(
             }
             mem = sorted(mem, key=lambda p: 1 / (60 + recent[p]) + 1 / (60 + surface[p]))
         rep_ids.update(mem[-reps:])
-    send = [i for i in sub if i.id in rep_ids or prev.members.get(i.id) is None]
+    wanted = {
+        c for cs in (cands or {}).values() for c, _ in cs
+    }  # 관계 후보도 입력에 실어야 모델이 봅니다
+    send = [i for i in sub if i.id in rep_ids or i.id in wanted or prev.members.get(i.id) is None]
     live = _as_state(
         Settled({p: prev.members.get(p) for p in rep_ids}, prev.agendas, prev.status, False, 0)
     )
-    got = await settle(style, model, send, lines, live, new or ())
+    got = await settle(style, model, send, lines, live, new or (), cands)
     if got.failed:
         return got
     mapping = score.align(
@@ -298,7 +311,9 @@ async def _incremental(
         if k in alive
     }
     status = dict(prev.status) | {new_id[a]: x for a, x in got.status.items()}
-    return Settled(members, agendas, status, False, got.tokens_in, got.tokens_out, got.edges)
+    return Settled(
+        members, agendas, status, False, got.tokens_in, got.tokens_out, got.edges, got.candidates
+    )
 
 
 def _follow(
