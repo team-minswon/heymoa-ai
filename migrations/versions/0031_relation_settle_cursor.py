@@ -1,4 +1,4 @@
-"""회의 중 관계 thread 의 주기 커서 칸을 더합니다(APP-924).
+"""회의 중 관계 thread 의 주기 커서와 기다리는 끝점 변화 칸을 더합니다(APP-924).
 
 기본값이 있어 이 칸을 모르는 이전 앱이 행을 넣어도 깨지지 않습니다. downgrade 로 지워도 이전 앱은 그대로 돕니다.
 
@@ -10,6 +10,7 @@ from collections.abc import Sequence
 
 import sqlalchemy as sa
 from alembic import op
+from sqlalchemy.dialects.postgresql import JSONB
 
 revision: str = "0031"
 down_revision: str | None = "0030"
@@ -22,7 +23,12 @@ def upgrade() -> None:
         "agenda_settle_progress",
         sa.Column("relation_settled_batches", sa.Integer(), nullable=False, server_default="0"),
     )
+    op.add_column(
+        "agenda_settle_progress",
+        sa.Column("endpoint_changes", JSONB(), nullable=False, server_default="[]"),
+    )
 
 
 def downgrade() -> None:
+    op.drop_column("agenda_settle_progress", "endpoint_changes")
     op.drop_column("agenda_settle_progress", "relation_settled_batches")

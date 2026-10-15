@@ -11,34 +11,49 @@ from langchain_core.runnables import RunnableConfig
 from heymoa.application.dto.agendas import DueNoteDto, LinkRunDto
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.agendas import LinkThreads
-from heymoa.infrastructure.agent.live.link.agenda_graph import AgendaLinkState
 
 __all__ = ["LangGraphLinkThreads"]
 
+_AGENDA, _RELATION = "agenda", "relation"
+
 
 class LangGraphLinkThreads(LinkThreads):
-    def __init__(self, agenda_graph: Any) -> None:
+    def __init__(self, agenda_graph: Any, relation_graph: Any) -> None:
         """
         Args:
             agenda_graph: checkpointer 를 붙여 컴파일한 안건 그래프(`build_agenda_graph`).
+            relation_graph: 같은 checkpointer 의 관계 그래프(`build_relation_graph`).
         """
-        self._agenda_graph = agenda_graph
+        self._graphs = {_AGENDA: agenda_graph, _RELATION: relation_graph}
 
     async def run_agendas(self, note: DueNoteDto, owner: Tsid) -> LinkRunDto:
+        return await self._run(_AGENDA, note, owner)
+
+    async def run_relations(self, note: DueNoteDto, owner: Tsid) -> LinkRunDto:
+        return await self._run(_RELATION, note, owner)
+
+    async def delete_threads(self, note_id: Tsid) -> None:
+        for name, graph in self._graphs.items():
+            await graph.checkpointer.adelete_thread(_thread_id(note_id, name))
+
+    async def _run(self, name: str, note: DueNoteDto, owner: Tsid) -> LinkRunDto:
+        graph = self._graphs[name]
         config: RunnableConfig = {
-            "configurable": {"thread_id": f"{note.note_id}:agenda", "owner": str(owner)},
-            "run_name": "live-link-agenda",
+            "configurable": {"thread_id": _thread_id(note.note_id, name), "owner": str(owner)},
+            "run_name": f"live-link-{name}",
             "metadata": {"note_id": str(note.note_id)},
         }
-        pending = bool((await self._agenda_graph.aget_state(config)).next)
-        fresh: AgendaLinkState = {
+        pending = bool((await graph.aget_state(config)).next)
+        fresh = {
             "note_id": str(note.note_id),
             "batches": note.processed_batches,
             "watermark": note.watermark_sequence,
             "held": False,
             "applied": False,
         }
-        state = await self._agenda_graph.ainvoke(
-            None if pending else fresh, config, durability="sync"
-        )
+        state = await graph.ainvoke(None if pending else fresh, config, durability="sync")
         return LinkRunDto(resumed=pending, applied=bool(state.get("applied")))
+
+
+def _thread_id(note_id: Tsid, name: str) -> str:
+    return f"{note_id}:{name}"

@@ -121,6 +121,14 @@ class LinkThreads(ABC):
     async def run_agendas(self, note: DueNoteDto, owner: Tsid) -> LinkRunDto:
         """안건 thread 를 한 번 돌립니다. 다시 하면 달라질 실패는 올리고, 그 실행은 밀린 채 남습니다."""
 
+    @abstractmethod
+    async def run_relations(self, note: DueNoteDto, owner: Tsid) -> LinkRunDto:
+        """관계 thread 를 한 번 돌립니다. 실패 처리는 안건 thread 와 같습니다."""
+
+    @abstractmethod
+    async def delete_threads(self, note_id: Tsid) -> None:
+        """회의의 두 thread 를 지웁니다. 회의 끝 마무리 뒤나 노트가 지워졌을 때입니다."""
+
 
 class NoteAgendasError(Exception):
     """server 안건 행을 읽거나 쓰지 못했습니다. 다음 확정에서 다시 하면 될 수 있습니다."""

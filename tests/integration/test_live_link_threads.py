@@ -1,4 +1,4 @@
-"""안건 연결 thread 가 DB checkpoint 위에서 밀린 실행을 이어 돌리는지 봅니다(APP-924)."""
+"""안건·관계 연결 thread 가 DB checkpoint 위에서 밀린 실행을 이어 돌리는지 봅니다(APP-924)."""
 
 from collections.abc import Iterator
 from typing import Any
@@ -9,8 +9,11 @@ from sqlalchemy import Engine
 from heymoa.application.dto.agendas import AgendaDto, DueNoteDto, NoteAgendasDto
 from heymoa.application.identifiers.tsid import Tsid, new_tsid
 from heymoa.application.interfaces.agendas import NoteAgendasError
+from heymoa.application.interfaces.relations import RelationLedgerError
 from heymoa.application.services.live_link.agenda_link import AgendaLinkSteps
+from heymoa.application.services.live_link.relation_link import RelationLinkDto, RelationLinkSteps
 from heymoa.infrastructure.agent.live.link.agenda_graph import build_agenda_graph
+from heymoa.infrastructure.agent.live.link.relation_graph import build_relation_graph
 from heymoa.infrastructure.agent.live.link.threads import LangGraphLinkThreads
 from heymoa.infrastructure.persistence.checkpoints.checkpoint_saver import PgCheckpointSaver
 from heymoa.infrastructure.persistence.database.engine import create_engine
@@ -69,7 +72,7 @@ def engine(checkpoint_db: str) -> Iterator[Engine]:
 
 def _threads(engine: Engine, steps: _Steps) -> LangGraphLinkThreads:
     saver = PgCheckpointSaver(TransactionRunner(engine, _Reports()))
-    return LangGraphLinkThreads(build_agenda_graph(steps, saver))
+    return LangGraphLinkThreads(build_agenda_graph(steps, saver), None)
 
 
 async def test_적용이_실패하면_다음_실행은_확정을_다시_부르지_않고_같은_결과로_적용한다(
@@ -102,3 +105,68 @@ async def test_끝난_실행_뒤에는_새_구간을_연다(engine: Engine) -> N
     await threads.run_agendas(DueNoteDto(note_id, 8, 120), new_tsid())
     run = await threads.run_agendas(DueNoteDto(note_id, 16, 240), new_tsid())
     assert (run.resumed, steps.settled, steps.advanced) == (False, 2, [8, 16])
+
+
+class _RelationSteps(RelationLinkSteps):
+    def __init__(self, link: RelationLinkDto) -> None:
+        self.link_answer = link
+        self.linked = 0
+        self.keys: list[Tsid] = []
+        self.advanced: list[int] = []
+        self.fail_apply = 0
+
+    async def link(self, note: DueNoteDto) -> RelationLinkDto:
+        self.linked += 1
+        return self.link_answer
+
+    async def hold_claim(self, note_id: Tsid, owner: Tsid) -> bool:
+        return True
+
+    async def apply(self, note: DueNoteDto, link: RelationLinkDto, cycle_key: Tsid) -> bool:
+        self.keys.append(cycle_key)
+        if self.fail_apply:
+            self.fail_apply -= 1
+            raise RelationLedgerError("일시 장애")
+        return True
+
+    async def advance(self, note_id: Tsid, batches: int, link: RelationLinkDto) -> None:
+        self.advanced.append(batches)
+
+
+EDGE = RelationLinkDto((new_tsid(),), ((new_tsid(), new_tsid()),), ())
+
+
+def _relation_threads(engine: Engine, steps: _RelationSteps) -> LangGraphLinkThreads:
+    saver = PgCheckpointSaver(TransactionRunner(engine, _Reports()))
+    return LangGraphLinkThreads(
+        build_agenda_graph(_Steps(), saver), build_relation_graph(steps, saver)
+    )
+
+
+async def test_관계_적용을_이어_돌리면_같은_cycle_key_로_다시_쓴다(engine: Engine) -> None:
+    steps = _RelationSteps(EDGE)
+    steps.fail_apply = 1
+    threads, note = _relation_threads(engine, steps), DueNoteDto(new_tsid(), 8, 120)
+    with pytest.raises(RelationLedgerError):
+        await threads.run_relations(note, new_tsid())
+    await threads.run_relations(note, new_tsid())
+    assert (steps.linked, len(set(steps.keys)), steps.advanced) == (1, 1, [8])
+
+
+async def test_쓸_것이_없으면_적용_없이_커서만_전진한다(engine: Engine) -> None:
+    steps = _RelationSteps(RelationLinkDto((new_tsid(),), (), ()))
+    run = await _relation_threads(engine, steps).run_relations(
+        DueNoteDto(new_tsid(), 8, 120), new_tsid()
+    )
+    assert (run.applied, steps.keys, steps.advanced) == (False, [], [8])
+
+
+async def test_thread_를_지우면_밀린_실행도_사라진다(engine: Engine) -> None:
+    steps = _RelationSteps(EDGE)
+    steps.fail_apply = 1
+    threads, note = _relation_threads(engine, steps), DueNoteDto(new_tsid(), 8, 120)
+    with pytest.raises(RelationLedgerError):
+        await threads.run_relations(note, new_tsid())
+    await threads.delete_threads(note.note_id)
+    run = await threads.run_relations(note, new_tsid())
+    assert (run.resumed, steps.linked) == (False, 2)

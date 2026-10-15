@@ -1,17 +1,55 @@
-"""회의 중 관계 호출의 입력을 만들고, 답을 「결정의 이유」 간선으로 되돌립니다.
+"""회의 중 관계 thread 의 걸음들과, 관계 호출의 입력·답을 「결정의 이유」 간선으로 되돌리는 규칙입니다.
 
 간선은 코드가 정합니다. 모델은 새 명제마다 후보 하나와 그 쪽(유리·불리·무관)만 고르고, 유리이고 후보 안이며
 종류 규칙에 맞을 때만 이유 → 결정 방향으로 남깁니다. 어긋난 칸은 그 칸만 버립니다.
 """
 
+import logging
 from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
 
-from heymoa.application.dto.agendas import SettleProposalDto
+from heymoa.application.dto.agendas import DueNoteDto, SettleProposalDto
 from heymoa.application.dto.relations import RelateAnswerDto, RelateRequestDto, Stance
 from heymoa.application.identifiers.tsid import Tsid
-from heymoa.application.policies.agendas import RelationCandidatePolicy
+from heymoa.application.interfaces.agendas import LinkQueue, NoteAgendas
+from heymoa.application.interfaces.live.runs import LiveRuns
+from heymoa.application.interfaces.proposal_index import ProposalIndexReader, RelatedQueryDto
+from heymoa.application.interfaces.relations import (
+    RelationEventRepository,
+    RelationLedgerError,
+    RelationLedgerRejectedError,
+    RelationLinker,
+    RelationProgress,
+)
+from heymoa.application.interfaces.storage import StorageUnavailableError
+from heymoa.application.policies.agendas import AgendaSettlePolicy, RelationCandidatePolicy
+from heymoa.application.policies.relations import RelationPolicy
+from heymoa.application.services.agendas.live_inputs import TranscriptTexts, load_live_proposals
+from heymoa.application.services.live_link.agenda_link import is_retryable as is_agenda_retryable
+from heymoa.application.services.live_link.relation_candidates import pick_candidates
+from heymoa.application.services.relations.lifecycle import (
+    ObservedChange,
+    RelationContext,
+    propose_relation,
+    react_to_change,
+    rejected_evidence,
+)
+from heymoa.domain.value_objects.relation_lifecycle import (
+    EndpointChange,
+    RelationEdgeVo,
+    RelationEventVo,
+    fold_relation_events,
+    split_foldable_events,
+)
 
-__all__ = ["build_relate_request", "to_reason_edges"]
+__all__ = ["RelationLinkDto", "RelationLinkSteps", "build_relate_request", "to_reason_edges"]
+
+logger = logging.getLogger(__name__)
+
+_REASON_KIND = "SUPPORTS"
+"""「결정의 이유」의 계약 관계 종류입니다."""
+_REASON_EVIDENCE = "결정의 이유"
+"""제안 근거입니다. 사람이 기각한 관계는 같은 근거로 다시 제안하지 않습니다."""
 
 type ReasonEdge = tuple[Tsid, Tsid]
 """(이유 명제 id, 결정 명제 id)."""
@@ -59,3 +97,154 @@ def _oriented(
     if kinds.get(b) in policy.sources and kinds.get(a) in policy.targets:
         return (b, a)
     return None
+
+
+@dataclass(frozen=True, slots=True)
+class RelationLinkDto:
+    """관계 구간 하나의 호출 결과입니다. 적용 전까지 thread 가 들고 있습니다."""
+
+    new: tuple[Tsid, ...]
+    """이번 구간에 관계를 본 새 명제입니다. 커서가 전진하면 본 것으로 남깁니다."""
+    edges: tuple[ReasonEdge, ...]
+    changes: tuple[tuple[str, EndpointChange], ...]
+    """이번에 반응할 끝점 변화입니다. 커서가 전진하면 그만큼 지웁니다."""
+
+    def has_events(self) -> bool:
+        """원장에 쓸 것이 있을 수 있나입니다."""
+        return bool(self.edges or self.changes)
+
+
+class RelationLinkSteps:
+    def __init__(  # noqa: PLR0913 — 걸음 셋이 각자 읽는 정본이 달라 하나로 묶을 자리가 없습니다
+        self,
+        runs: LiveRuns,
+        texts: TranscriptTexts,
+        index: ProposalIndexReader,
+        agendas: NoteAgendas,
+        linker: RelationLinker,
+        progress: RelationProgress,
+        ledger: RelationEventRepository,
+        queue: LinkQueue,
+        policy: AgendaSettlePolicy,
+        relations: RelationPolicy,
+    ) -> None:
+        self._runs, self._texts, self._index = runs, texts, index
+        self._agendas, self._linker = agendas, linker
+        self._progress, self._ledger, self._queue = progress, ledger, queue
+        self._policy, self._relations = policy, relations
+
+    async def link(self, note: DueNoteDto) -> RelationLinkDto:
+        """새 명제의 후보를 골라 관계를 묻습니다. 다시 할 실패는 올리고, 그 밖은 간선 없는 결과입니다."""
+        changes = await self._progress.find_endpoint_changes(note.note_id)
+        try:
+            new, edges = await self._link_new(note)
+        except Exception as error:
+            if is_retryable(error):
+                raise
+            logger.warning(
+                "회의 중 관계 호출 실패: note_id=%s error_type=%s",
+                note.note_id,
+                type(error).__name__,
+            )
+            return RelationLinkDto((), (), changes)
+        return RelationLinkDto(new, edges, changes)
+
+    async def hold_claim(self, note_id: Tsid, owner: Tsid) -> bool:
+        return await self._queue.extend_claim(note_id, owner, self._policy.lease_seconds)
+
+    async def apply(self, note: DueNoteDto, link: RelationLinkDto, cycle_key: Tsid) -> bool:
+        """끝점 변화 반응과 새 간선을 원장에 한 번에 덧붙입니다. 쓸 것이 없으면 부르지 않습니다.
+
+        같은 `cycle_key` 로 다시 보내면 원장이 첫 응답을 돌려주므로, 밀린 실행을 이어 돌려도 사건이 한 번만 남습니다.
+        """
+        try:
+            events = await self._events(note, link)
+            if not events:
+                return False
+            await self._ledger.save_all(note.note_id, cycle_key, events)
+        except Exception as error:
+            if is_retryable(error):
+                raise
+            logger.warning(
+                "회의 중 관계 쓰기 실패: note_id=%s error_type=%s",
+                note.note_id,
+                type(error).__name__,
+            )
+            return False
+        return True
+
+    async def advance(self, note_id: Tsid, batches: int, link: RelationLinkDto) -> None:
+        """관계 커서를 옮기고, 본 새 명제를 남기고, 반응한 끝점 변화를 지웁니다."""
+        await self._progress.mark_linked_proposals(note_id, [str(p) for p in link.new])
+        await self._progress.drop_endpoint_changes(note_id, len(link.changes))
+        await self._queue.mark_relation_batches(note_id, batches)
+
+    async def _link_new(self, note: DueNoteDto) -> tuple[tuple[Tsid, ...], tuple[ReasonEdge, ...]]:
+        proposals = await load_live_proposals(self._runs, self._texts, note)
+        linked = await self._progress.find_linked_proposals(note.note_id)
+        new = [p for p in proposals if str(p.id) not in linked]
+        if not new:
+            return (), ()
+        older = [p for p in proposals if str(p.id) in linked]
+        probes = [RelatedQueryDto(p.id, f"{p.content} {p.evidence_text}") for p in new]
+        measured = await self._index.find_related_scores(note.note_id, probes)
+        similarities = {
+            p.id: {s.proposal_id: s.semantic or 0.0 for s in scores}
+            for p, scores in zip(new, measured, strict=True)
+        }
+        prior = await self._agendas.load_agendas(note.note_id)
+        candidates_policy = self._policy.relation_candidates
+        picked = pick_candidates(new, older, similarities, prior, candidates_policy)
+        ids = tuple(p.id for p in new)
+        if not picked:
+            return ids, ()
+        request = build_relate_request(new, older, picked)
+        answer = await self._linker.link_relations(request, str(note.note_id))
+        if answer is None:
+            return ids, ()
+        return ids, to_reason_edges(request, answer, candidates_policy)
+
+    async def _events(self, note: DueNoteDto, link: RelationLinkDto) -> list[RelationEventVo]:
+        watermark = note.watermark_sequence
+        snapshot = await self._runs.load_batch_snapshot(
+            note.note_id, from_sequence=watermark, to_sequence=watermark
+        )
+        read = await self._ledger.find_history_by_note_id(note.note_id)
+        history, _ = split_foldable_events(read.events)
+        context = RelationContext(
+            fold_relation_events(history),
+            {str(p.id): p.kind for p in snapshot.proposals},
+            {str(p.id): p.revision for p in snapshot.proposals},
+            rejected_evidence(history),
+        )
+        recorded = set(history)
+        events: list[RelationEventVo] = []
+        for proposition, change in link.changes:
+            reacted = react_to_change(
+                context.with_events(events), ObservedChange(proposition, change), self._relations
+            )
+            events += [e for e in reacted if e not in recorded]
+        for source, target in link.edges:
+            edge = RelationEdgeVo(str(source), str(target), _REASON_KIND)
+            if not self._accepts(edge, context):
+                continue
+            events += propose_relation(
+                context.with_events(events), edge, _REASON_EVIDENCE, self._relations
+            )
+        return events
+
+    def _accepts(self, edge: RelationEdgeVo, context: RelationContext) -> bool:
+        """두 끝점이 지금 판에 있고 계약의 관계 정의가 그 종류 쌍을 받나입니다. 아니면 그 간선만 건너뜁니다."""
+        source, target = context.kinds.get(edge.source), context.kinds.get(edge.target)
+        if source is None or target is None:
+            return False
+        return self._relations.accepts(edge.kind, source, target)
+
+
+def is_retryable(error: Exception) -> bool:
+    """다시 하면 달라질 실패입니다. 원장의 거절은 같은 요청에 같은 답이라 아닙니다."""
+    if isinstance(error, RelationLedgerRejectedError):
+        return False
+    return is_agenda_retryable(error) or isinstance(
+        error, (RelationLedgerError, StorageUnavailableError)
+    )

@@ -1,0 +1,115 @@
+"""회의 중 관계 thread 의 그래프입니다(APP-924).
+
+    START → link ─┬─ 쓸 것 있음 → hold ─┬─ 담당 그대로 → apply → advance → END
+                  │                     └─ 잃음 → END (커서 그대로)
+                  └─ 쓸 것 없음 → advance → END
+
+`cycle_key` 는 구간을 시작할 때 한 번 만들어 상태에 둡니다. 밀린 적용을 이어 돌려도 같은 키라 원장에 사건이
+한 번만 남습니다. 상태에는 기본 타입만 둡니다.
+"""
+
+from typing import Any, TypedDict
+
+from langchain_core.runnables import RunnableConfig
+from langgraph.checkpoint.base import BaseCheckpointSaver
+from langgraph.graph import END, START, StateGraph
+
+from heymoa.application.dto.agendas import DueNoteDto
+from heymoa.application.identifiers.tsid import Tsid, new_tsid, parse_tsid
+from heymoa.application.services.live_link.relation_link import RelationLinkDto, RelationLinkSteps
+from heymoa.domain.value_objects.relation_lifecycle import EndpointChange
+from heymoa.infrastructure.agent.live.link.agenda_graph import owner_of
+
+__all__ = ["RelationLinkState", "build_relation_graph"]
+
+
+class RelationLinkState(TypedDict, total=False):
+    note_id: str
+    batches: int
+    watermark: int
+    cycle_key: str
+    link: dict[str, Any] | None
+    """적용 전 호출 결과입니다. 커서가 전진하면 비웁니다."""
+    held: bool
+    applied: bool
+
+
+def build_relation_graph(steps: RelationLinkSteps, checkpointer: BaseCheckpointSaver[Any]) -> Any:
+    graph = StateGraph(RelationLinkState)
+    graph.add_node("link", _link_node(steps))
+    graph.add_node("hold", _hold_node(steps))
+    graph.add_node("apply", _apply_node(steps))
+    graph.add_node("advance", _advance_node(steps))
+    graph.add_edge(START, "link")
+    graph.add_conditional_edges("link", _after_link, ["hold", "advance"])
+    graph.add_conditional_edges("hold", _after_hold, ["apply", END])
+    graph.add_edge("apply", "advance")
+    graph.add_edge("advance", END)
+    return graph.compile(checkpointer=checkpointer)
+
+
+def _link_node(steps: RelationLinkSteps) -> Any:
+    async def node(state: RelationLinkState) -> RelationLinkState:
+        link = await steps.link(_note(state))
+        return {"link": _to_state(link), "cycle_key": str(new_tsid())}
+
+    return node
+
+
+def _hold_node(steps: RelationLinkSteps) -> Any:
+    async def node(state: RelationLinkState, config: RunnableConfig) -> RelationLinkState:
+        return {"held": await steps.hold_claim(_note_id(state), owner_of(config))}
+
+    return node
+
+
+def _apply_node(steps: RelationLinkSteps) -> Any:
+    async def node(state: RelationLinkState) -> RelationLinkState:
+        applied = await steps.apply(
+            _note(state), _from_state(state.get("link")), parse_tsid(state["cycle_key"])
+        )
+        return {"applied": applied}
+
+    return node
+
+
+def _advance_node(steps: RelationLinkSteps) -> Any:
+    async def node(state: RelationLinkState) -> RelationLinkState:
+        await steps.advance(_note_id(state), state["batches"], _from_state(state.get("link")))
+        return {"link": None}
+
+    return node
+
+
+def _after_link(state: RelationLinkState) -> str:
+    return "hold" if _from_state(state.get("link")).has_events() else "advance"
+
+
+def _after_hold(state: RelationLinkState) -> str:
+    return "apply" if state.get("held") else END
+
+
+def _note(state: RelationLinkState) -> DueNoteDto:
+    return DueNoteDto(_note_id(state), state["batches"], state["watermark"])
+
+
+def _note_id(state: RelationLinkState) -> Tsid:
+    return parse_tsid(state["note_id"])
+
+
+def _to_state(link: RelationLinkDto) -> dict[str, Any]:
+    return {
+        "new": [str(p) for p in link.new],
+        "edges": [[str(s), str(t)] for s, t in link.edges],
+        "changes": [[p, str(c)] for p, c in link.changes],
+    }
+
+
+def _from_state(raw: dict[str, Any] | None) -> RelationLinkDto:
+    if raw is None:
+        return RelationLinkDto((), (), ())
+    return RelationLinkDto(
+        tuple(parse_tsid(p) for p in raw["new"]),
+        tuple((parse_tsid(s), parse_tsid(t)) for s, t in raw["edges"]),
+        tuple((p, EndpointChange(c)) for p, c in raw["changes"]),
+    )

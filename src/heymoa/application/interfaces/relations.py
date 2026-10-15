@@ -14,6 +14,7 @@ from heymoa.application.dto.relations import (
 )
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.domain.value_objects.relation_lifecycle import (
+    EndpointChange,
     RelationEdgeVo,
     RelationEventVo,
     RelationStateVo,
@@ -31,6 +32,7 @@ __all__ = [
     "RelationLedgerError",
     "RelationLedgerRejectedError",
     "RelationLinker",
+    "RelationProgress",
     "RelationClaimRepository",
     "UnjudgedNoteDto",
 ]
@@ -43,6 +45,31 @@ class RelationLinker(Protocol):
         """새 명제마다 「결정의 이유」 후보 하나와 그 쪽을 고릅니다. 못 읽은 답이 정해진 횟수만큼
         이어지면 None 입니다. 일시 장애도 같은 횟수 안에서 다시 부르고, 마지막까지 장애면 올립니다."""
         ...
+
+
+class RelationProgress(ABC):
+    """회의 중 관계 thread 가 어디까지 봤나입니다. 저장 실패는 `StorageError` 로 올립니다."""
+
+    @abstractmethod
+    async def find_linked_proposals(self, note_id: Tsid) -> frozenset[str]:
+        """관계를 이미 본 명제입니다. 그 밖의 열린 명제가 다음 구간의 새 명제입니다."""
+
+    @abstractmethod
+    async def mark_linked_proposals(self, note_id: Tsid, proposal_ids: Sequence[str]) -> None: ...
+
+    @abstractmethod
+    async def save_endpoint_changes(
+        self, note_id: Tsid, changes: Sequence[tuple[str, EndpointChange]]
+    ) -> None:
+        """추출이 적용한 끝점 변화를 쌓습니다. 관계 thread 가 다음 구간에 반응합니다."""
+
+    @abstractmethod
+    async def find_endpoint_changes(self, note_id: Tsid) -> tuple[tuple[str, EndpointChange], ...]:
+        """쌓인 순서대로입니다."""
+
+    @abstractmethod
+    async def drop_endpoint_changes(self, note_id: Tsid, count: int) -> None:
+        """앞에서부터 `count` 개를 지웁니다. 그사이 새로 쌓인 것은 남습니다."""
 
 
 class RelationEventRepository(ABC):
