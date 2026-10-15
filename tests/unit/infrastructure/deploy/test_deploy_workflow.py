@@ -94,3 +94,10 @@ def test_분석_서비스_갱신이_실패하면_기존_서비스를_건드리�
     _run(_update_step("3"), env, tmp_path)
     updated = [line for line in calls.read_text().splitlines() if "update-service" in line]
     assert updated == [line for line in updated if "heymoa-ai-analysis" in line]
+
+
+def test_프롬프트_활성화는_마이그레이션_뒤_서비스_갱신_앞입니다() -> None:
+    steps = yaml.safe_load(WORKFLOW.read_text())["jobs"]["deploy"]["steps"]
+    names = [step.get("name") for step in steps]
+    order = [names.index(n) for n in ("Run migrations", "Activate prompts", "Update the services")]
+    assert order == sorted(order)

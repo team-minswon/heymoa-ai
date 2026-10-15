@@ -10,11 +10,13 @@ from fastapi import Depends, Request
 
 from heymoa.application.services.chat.chat_message_service import ChatMessageService
 from heymoa.application.services.chat.turn_run_service import TurnRunService
+from heymoa.application.services.prompt_version_service import PromptVersionService
 from heymoa.presentation.services import Services
 
 __all__ = [
     "STATE_KEY",
     "ChatDep",
+    "PromptsDep",
     "TurnRunServiceDep",
     "get_services",
 ]
@@ -40,3 +42,10 @@ async def get_turns(services: ServicesDep) -> TurnRunService:
 
 ChatDep = Annotated[ChatMessageService, Depends(get_chat)]
 TurnRunServiceDep = Annotated[TurnRunService, Depends(get_turns)]
+
+
+async def get_prompts(services: ServicesDep) -> PromptVersionService:
+    return services.prompts
+
+
+PromptsDep = Annotated[PromptVersionService, Depends(get_prompts)]

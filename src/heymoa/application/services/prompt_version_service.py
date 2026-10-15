@@ -1,0 +1,32 @@
+"""프롬프트 버전을 등록·활성화·조회합니다. 운영 활성화는 배포 태스크만 부릅니다."""
+
+from collections.abc import Mapping, Sequence
+
+from heymoa.application.dto.prompts import PromptCatalogDto, PromptOrigin, PromptVersionDto
+from heymoa.application.interfaces.prompts import PromptVersions
+
+__all__ = ["PromptVersionService"]
+
+
+class PromptVersionService:
+    def __init__(self, versions: PromptVersions) -> None:
+        self._versions = versions
+
+    async def register_candidate(self, name: str, text: str) -> tuple[PromptVersionDto, bool]:
+        """lab 후보를 등록합니다. 활성 버전은 바꾸지 않습니다."""
+        return await self._versions.register_version(name, text, PromptOrigin.LAB)
+
+    async def activate_prompts(
+        self, prompts: Mapping[str, str], deploy_commit: str
+    ) -> Sequence[str]:
+        """yml 의 이름을 모두 한 트랜잭션으로 등록하고 활성화합니다.
+
+        같은 yml 로 다시 돌려도 아무것도 바뀌지 않습니다. yml 에서 빠진 이름은 건드리지 않습니다.
+
+        Returns:
+            활성 버전이 바뀐 이름입니다.
+        """
+        return await self._versions.activate_prompts(prompts, deploy_commit)
+
+    async def load_catalog(self) -> PromptCatalogDto:
+        return await self._versions.load_catalog()

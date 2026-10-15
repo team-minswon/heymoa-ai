@@ -49,10 +49,11 @@ def build(settings: Settings | None = None) -> FastAPI:
                     observer=ChatTurnObserver(),
                     heartbeat=assembled.turn_heartbeat,
                 ),
+                prompts=assembled.prompts,
                 stop_intake=assembled.stop_intake,
             )
 
-    return create_app(open_services)
+    return create_app(open_services, lab_routes=resolved.runtime.lab_routes_enabled)
 
 
 app = build()
