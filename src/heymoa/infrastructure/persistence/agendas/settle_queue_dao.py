@@ -21,6 +21,8 @@ from heymoa.infrastructure.persistence.search.records.proposal import ProposalIn
 __all__ = ["LinkQueueDao"]
 
 _SETTLE = AgendaSettleProgressRecord
+_OPEN = "OPEN"
+"""색인 행의 열린 명제 상태입니다. 연결은 열린 명제만 입력으로 씁니다."""
 
 
 @component
@@ -41,6 +43,7 @@ class LinkQueueDao(BaseDao, LinkQueue):
         unembedded = exists().where(
             proposal.note_id == progress.note_id,
             fixed(proposal.embedding_status, EmbeddingStatus.PENDING),
+            proposal.status == _OPEN,
         )
         statement = (
             select(

@@ -14,7 +14,7 @@ from typing import Any
 
 from heymoa.application.dto.agendas import DueNoteDto, LinkRunDto
 from heymoa.application.identifiers.tsid import Tsid, new_tsid
-from heymoa.application.interfaces.agendas import LinkQueue, LinkThreads
+from heymoa.application.interfaces.agendas import LinkQueue, LinkStepError, LinkThreads
 from heymoa.application.policies.agendas import AgendaSettlePolicy
 
 __all__ = ["LinkTickReport", "LiveLinkService", "ThreadRunReport"]
@@ -42,6 +42,8 @@ class ThreadRunReport:
     """소비하고 넘어간 실패입니다. 커서는 전진했으므로 마무리를 막지 않습니다."""
     error_type: str | None = None
     """다시 할 실패입니다. thread 가 밀린 채 남습니다."""
+    failed_step: str | None = None
+    """다시 할 실패가 난 걸음입니다. 호출(settle·link)과 적용(apply)을 가릅니다."""
 
     def is_unfinished(self) -> bool:
         """이번 구간을 끝내지 못했나입니다. 그러면 회의 끝 마무리와 담당 놓기를 하지 않습니다."""
@@ -144,6 +146,11 @@ class LiveLinkService:
     ) -> None:
         try:
             done = await run
+        except LinkStepError as error:
+            reports[name] = ThreadRunReport(
+                name, lag, error_type=error.error_type, failed_step=error.step
+            )
+            return
         except Exception as error:  # noqa: BLE001 — 한 thread 의 실패가 다른 thread 를 끊지 않습니다
             reports[name] = ThreadRunReport(name, lag, error_type=type(error).__name__)
             return

@@ -147,9 +147,10 @@ class DeletedNoteDao(BaseDao, DeletedNoteRepository):
             .returning(_SNAPSHOT_NOTE)
         )
         swept.update(session.scalars(runs, execution_options=_UNSYNCED))
-        if swept:
-            _delete_link_threads(list(swept))
-        return {parse_tsid(note_id): rows for note_id, rows in swept.items()}
+        # 다른 행 없이 checkpoint 만 되살아난 노트도 있습니다. 지우는 사이 돌던 연결 실행이 다시 씁니다
+        for note_id in session.scalars(recent):
+            swept[str(note_id)] += _delete_link_threads([str(note_id)])
+        return {parse_tsid(note_id): rows for note_id, rows in swept.items() if rows}
 
 
 def _recent(since: datetime) -> Select[tuple[Tsid]]:

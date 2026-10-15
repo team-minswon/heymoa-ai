@@ -14,7 +14,7 @@ from heymoa.application.dto.agendas import (
     SettleStepDto,
 )
 from heymoa.application.identifiers.tsid import Tsid, new_tsid
-from heymoa.application.interfaces.agendas import NoteAgendasError
+from heymoa.application.interfaces.agendas import LinkStepError, NoteAgendasError
 from heymoa.application.interfaces.relations import RelationLedgerError
 from heymoa.application.services.live_link.agenda_link import AgendaLinkSteps
 from heymoa.application.services.live_link.relation_link import RelationLinkDto, RelationLinkSteps
@@ -87,7 +87,7 @@ async def test_적용이_실패하면_다음_실행은_확정을_다시_부르�
     steps = _Steps()
     steps.fail_apply = 1
     threads, note = _threads(engine, steps), DueNoteDto(new_tsid(), 8, 120)
-    with pytest.raises(NoteAgendasError):
+    with pytest.raises(LinkStepError, match="^apply: NoteAgendasError$"):
         await threads.run_agendas(note, new_tsid())
     run = await threads.run_agendas(DueNoteDto(note.note_id, 12, 180), new_tsid())
     assert (run.resumed, steps.settled, steps.applied, steps.advanced) == (True, 1, [ANSWER], [8])
@@ -155,7 +155,7 @@ async def test_관계_적용을_이어_돌리면_같은_cycle_key_로_다시_쓴
     steps = _RelationSteps(EDGE)
     steps.fail_apply = 1
     threads, note = _relation_threads(engine, steps), DueNoteDto(new_tsid(), 8, 120)
-    with pytest.raises(RelationLedgerError):
+    with pytest.raises(LinkStepError, match="^apply: RelationLedgerError$"):
         await threads.run_relations(note, new_tsid())
     await threads.run_relations(note, new_tsid())
     assert (steps.linked, len(set(steps.keys)), steps.advanced) == (1, 1, [8])
@@ -173,7 +173,7 @@ async def test_thread_를_지우면_밀린_실행도_사라진다(engine: Engine
     steps = _RelationSteps(EDGE)
     steps.fail_apply = 1
     threads, note = _relation_threads(engine, steps), DueNoteDto(new_tsid(), 8, 120)
-    with pytest.raises(RelationLedgerError):
+    with pytest.raises(LinkStepError, match="^apply: RelationLedgerError$"):
         await threads.run_relations(note, new_tsid())
     await threads.delete_threads(note.note_id)
     run = await threads.run_relations(note, new_tsid())

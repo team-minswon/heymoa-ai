@@ -10,7 +10,7 @@ from langchain_core.runnables import RunnableConfig
 
 from heymoa.application.dto.agendas import DueNoteDto, LinkRunDto
 from heymoa.application.identifiers.tsid import Tsid
-from heymoa.application.interfaces.agendas import LinkThreads
+from heymoa.application.interfaces.agendas import LinkStepError, LinkThreads
 
 __all__ = ["LangGraphLinkThreads"]
 
@@ -53,7 +53,12 @@ class LangGraphLinkThreads(LinkThreads):
             "applied": False,
             "consumed": None,
         }
-        state = await graph.ainvoke(None if pending else fresh, config, durability="sync")
+        try:
+            state = await graph.ainvoke(None if pending else fresh, config, durability="sync")
+        except Exception as error:
+            # 밀린 걸음을 실어 올려 관측이 호출 실패와 적용 실패를 가릅니다
+            stuck = (await graph.aget_state(config)).next
+            raise LinkStepError(stuck[0] if stuck else "unknown", error) from error
         return LinkRunDto(
             resumed=pending,
             applied=bool(state.get("applied")),

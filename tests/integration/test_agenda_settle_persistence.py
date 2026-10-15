@@ -545,3 +545,21 @@ async def test_고른_회의에는_남은_끝점_변화_수가_실린다(
     )
 
     assert [n.pending_endpoint_changes for n in await queue.find_due_notes(EVERY, EVERY, 8)] == [1]
+
+
+async def test_닫힌_명제의_임베딩_대기는_연결을_막지_않는다(
+    database: TransactionRunner, queue: LinkQueueDao
+) -> None:
+    """연결은 열린 명제만 씁니다. 닫힌 명제 하나가 PENDING 으로 남아도 회의 전체가 멈추면 안 됩니다."""
+    _meeting(database, NOTE, EVERY)
+    with database.engine.begin() as connection:
+        connection.execute(
+            text(
+                "INSERT INTO candidate_index (candidate_id, note_id, created_sequence, content, "
+                "embedding_status, revision, kind, status) "
+                "VALUES (:id, :note, 1, '본문', 'PENDING', 1, 'DECISION', 'CLOSED')"
+            ),
+            {"id": f"C{str(NOTE)[1:]}", "note": str(NOTE)},
+        )
+
+    assert await _due(queue) == [NOTE]

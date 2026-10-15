@@ -39,7 +39,8 @@ class LiveLinkObserver:
                 self._lag.record(run.lag_batches, {"thread": run.thread})
                 failure = run.error_type or run.consumed
                 if failure:
-                    labels = {"stage": run.thread, "error_type": failure}
+                    stage = f"{run.thread}.{run.failed_step}" if run.failed_step else run.thread
+                    labels = {"stage": stage, "error_type": failure}
                     self._failures.add(1, {**labels, "consumed": run.error_type is None})
             self._closed.add(report.closed)
             for failure in report.failures:

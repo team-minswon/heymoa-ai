@@ -267,3 +267,15 @@ async def test_회의_중_연결_thread_의_checkpoint_도_같이_지웁니다(
     await notes.delete_by_note(_deletion())
 
     assert _threads(empty) == {f"{OTHER}:agenda"}
+
+
+async def test_안전망은_checkpoint_만_되살아난_노트도_지웁니다(
+    notes: DeletedNoteDao, empty: str
+) -> None:
+    """지우는 사이 돌던 연결 실행이 checkpoint 만 다시 쓴 노트입니다. 다른 행이 없어도 지워야 합니다."""
+    await notes.delete_by_note(_deletion())
+    _checkpoint(empty, f"{NOTE}:relation")
+
+    swept = await notes.delete_recently_marked(since=DELETED_AT - timedelta(hours=1))
+
+    assert (_threads(empty), swept) == (set(), {parse_tsid(NOTE): 1})

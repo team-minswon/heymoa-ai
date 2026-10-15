@@ -18,6 +18,7 @@ __all__ = [
     "AgendaSettler",
     "FoundAgendaDto",
     "LinkQueue",
+    "LinkStepError",
     "LinkThreads",
     "NoteAgendas",
     "NoteAgendasError",
@@ -130,6 +131,16 @@ class LinkThreads(ABC):
     @abstractmethod
     async def delete_threads(self, note_id: Tsid) -> None:
         """회의의 두 thread 를 지웁니다. 회의 끝 마무리 뒤나 노트가 지워졌을 때입니다."""
+
+
+class LinkStepError(Exception):
+    """연결 thread 의 한 걸음이 다시 할 실패로 끝났습니다. thread 는 그 걸음에서 밀린 채 남습니다."""
+
+    def __init__(self, step: str, error: Exception) -> None:
+        super().__init__(f"{step}: {type(error).__name__}")
+        self.step = step
+        """실패한 걸음(그래프 노드) 이름입니다. 호출과 적용을 가릅니다."""
+        self.error_type = type(error).__name__
 
 
 class NoteAgendasError(Exception):

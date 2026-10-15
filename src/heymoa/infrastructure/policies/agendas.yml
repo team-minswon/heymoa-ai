@@ -1,7 +1,7 @@
 # 회의 중 연결(APP-924)과 회의 뒤 확정(APP-1054).
-# 값은 실시간 안건 실험(exp/live-agenda 13fc9bcb)의 채택값입니다. 관계 주기는 병렬 트랙 실험이 정할 때까지 안건과 같게 둡니다.
-every_batches: 8
-relation_every_batches: 8
+# 주기는 APP-924 결정(4묶음)이고, 관계도 병렬 트랙 실험에서 안건과 같은 4묶음으로 정했습니다(2묶음은 재현 차이 없이 입력 +20%).
+every_batches: 4
+relation_every_batches: 4
 fresh_until_proposals: 60
 representatives: 3
 empty_attempts: 3

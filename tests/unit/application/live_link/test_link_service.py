@@ -1,6 +1,11 @@
 from heymoa.application.dto.agendas import DueNoteDto, LinkRunDto
 from heymoa.application.identifiers.tsid import Tsid, new_tsid
-from heymoa.application.interfaces.agendas import LinkQueue, LinkThreads, NoteAgendasError
+from heymoa.application.interfaces.agendas import (
+    LinkQueue,
+    LinkStepError,
+    LinkThreads,
+    NoteAgendasError,
+)
 from heymoa.application.services.live_link.link_service import LiveLinkService
 from heymoa.infrastructure.policies.loading import load_policies
 
@@ -226,3 +231,16 @@ async def test_끝난_회의는_끝점_변화만_남아도_관계를_마무리�
     threads = _Threads()
     await _tick(note, threads)
     assert threads.ran == ["relation"]
+
+
+class _StuckAtApply(_Threads):
+    async def run_relations(self, note: DueNoteDto, owner: Tsid) -> LinkRunDto:
+        raise LinkStepError("apply", NoteAgendasError("원장 장애"))
+
+
+async def test_밀린_걸음을_보고에_실어_호출과_적용_실패를_가른다() -> None:
+    report = await LiveLinkService(
+        _Queue(DueNoteDto(new_tsid(), 8, 100)), _StuckAtApply(), POLICY
+    ).tick()
+    failed = [r for r in report.runs if r.thread == "relation"][0]
+    assert (failed.failed_step, failed.error_type) == ("apply", "NoteAgendasError")
