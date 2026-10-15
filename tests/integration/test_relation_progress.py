@@ -5,7 +5,9 @@ from collections.abc import Iterator
 import pytest
 from sqlalchemy import text
 
+from heymoa.application.dto.relations import EndpointChangeDto
 from heymoa.application.identifiers.tsid import Tsid, new_tsid
+from heymoa.domain.value_objects.proposal import ProposalKind
 from heymoa.domain.value_objects.relation_lifecycle import EndpointChange
 from heymoa.infrastructure.persistence.database.transaction_runner import TransactionRunner
 from heymoa.infrastructure.persistence.live.relation_progress_dao import RelationProgressDao
@@ -33,11 +35,15 @@ def progress(database: TransactionRunner) -> RelationProgressDao:
 
 async def test_끝점_변화는_쌓인_순서로_읽힌다(progress: RelationProgressDao) -> None:
     note = new_tsid()
-    await progress.save_endpoint_changes(note, [("A", EndpointChange.AMEND)])
-    await progress.save_endpoint_changes(note, [("B", EndpointChange.RESOLVE)])
+    await progress.save_endpoint_changes(
+        note, [EndpointChangeDto("A", EndpointChange.AMEND, ProposalKind.DECISION, 1)]
+    )
+    await progress.save_endpoint_changes(
+        note, [EndpointChangeDto("B", EndpointChange.RESOLVE, ProposalKind.DECISION, 1)]
+    )
     assert await progress.find_endpoint_changes(note) == (
-        ("A", EndpointChange.AMEND),
-        ("B", EndpointChange.RESOLVE),
+        EndpointChangeDto("A", EndpointChange.AMEND, ProposalKind.DECISION, 1),
+        EndpointChangeDto("B", EndpointChange.RESOLVE, ProposalKind.DECISION, 1),
     )
 
 
@@ -58,10 +64,16 @@ async def test_전진은_반응한_만큼만_앞에서_지우고_그사이_쌓�
 ) -> None:
     note = new_tsid()
     _live_progress(database, note)
-    await progress.save_endpoint_changes(note, [("A", EndpointChange.AMEND)])
-    await progress.save_endpoint_changes(note, [("B", EndpointChange.RESOLVE)])
+    await progress.save_endpoint_changes(
+        note, [EndpointChangeDto("A", EndpointChange.AMEND, ProposalKind.DECISION, 1)]
+    )
+    await progress.save_endpoint_changes(
+        note, [EndpointChangeDto("B", EndpointChange.RESOLVE, ProposalKind.DECISION, 1)]
+    )
     await progress.record_relation_advance(note, new_tsid(), 4, [], 1)
-    assert await progress.find_endpoint_changes(note) == (("B", EndpointChange.RESOLVE),)
+    assert await progress.find_endpoint_changes(note) == (
+        EndpointChangeDto("B", EndpointChange.RESOLVE, ProposalKind.DECISION, 1),
+    )
 
 
 async def test_가진_것보다_많이_지우면_비운다(
@@ -69,7 +81,9 @@ async def test_가진_것보다_많이_지우면_비운다(
 ) -> None:
     note = new_tsid()
     _live_progress(database, note)
-    await progress.save_endpoint_changes(note, [("A", EndpointChange.AMEND)])
+    await progress.save_endpoint_changes(
+        note, [EndpointChangeDto("A", EndpointChange.AMEND, ProposalKind.DECISION, 1)]
+    )
     await progress.record_relation_advance(note, new_tsid(), 4, [], 5)
     assert await progress.find_endpoint_changes(note) == ()
 
@@ -92,12 +106,18 @@ async def test_같은_전진을_다시_돌면_그사이_쌓인_끝점_변화를_
     """커서 기록 뒤 checkpoint 를 못 남겨 전진이 다시 돌아도, 새로 쌓인 반응 대상을 잃지 않습니다."""
     note = new_tsid()
     _live_progress(database, note)
-    await progress.save_endpoint_changes(note, [("A", EndpointChange.AMEND)])
+    await progress.save_endpoint_changes(
+        note, [EndpointChangeDto("A", EndpointChange.AMEND, ProposalKind.DECISION, 1)]
+    )
     key = new_tsid()
     await progress.record_relation_advance(note, key, 4, ["A"], 1)
-    await progress.save_endpoint_changes(note, [("B", EndpointChange.RESOLVE)])
+    await progress.save_endpoint_changes(
+        note, [EndpointChangeDto("B", EndpointChange.RESOLVE, ProposalKind.DECISION, 1)]
+    )
     await progress.record_relation_advance(note, key, 4, ["A"], 1)
-    assert await progress.find_endpoint_changes(note) == (("B", EndpointChange.RESOLVE),)
+    assert await progress.find_endpoint_changes(note) == (
+        EndpointChangeDto("B", EndpointChange.RESOLVE, ProposalKind.DECISION, 1),
+    )
 
 
 async def test_끝점_변화가_쌓인_적_없는_회의는_빈_목록이다(progress: RelationProgressDao) -> None:
@@ -130,6 +150,8 @@ async def test_커서가_그대로인_마무리도_반응한_끝점_변화를_�
     _live_progress(database, note)
     await progress.save_endpoint_changes(note, [])
     await progress.record_relation_advance(note, new_tsid(), 4, [], 0)
-    await progress.save_endpoint_changes(note, [("A", EndpointChange.AMEND)])
+    await progress.save_endpoint_changes(
+        note, [EndpointChangeDto("A", EndpointChange.AMEND, ProposalKind.DECISION, 1)]
+    )
     await progress.record_relation_advance(note, new_tsid(), 4, [], 1)
     assert await progress.find_endpoint_changes(note) == ()

@@ -8,9 +8,10 @@ from heymoa.application.dto.agendas import SettleProposalDto
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.policies.relations import RelationRule
 from heymoa.domain.value_objects.proposal import ProposalKind
-from heymoa.domain.value_objects.relation_lifecycle import RelationEventVo
+from heymoa.domain.value_objects.relation_lifecycle import EndpointChange, RelationEventVo
 
 __all__ = [
+    "EndpointChangeDto",
     "RelateAnswerDto",
     "RelateCellDto",
     "RelateRequestDto",
@@ -90,3 +91,17 @@ class RelateCellDto:
 @dataclass(frozen=True, slots=True)
 class RelateAnswerDto:
     cells: tuple[RelateCellDto, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class EndpointChangeDto:
+    """분류 cycle 이 적용한 끝점 변화 하나입니다. 관계 thread 가 다음 구간에 반응합니다.
+
+    대상 명제의 종류와 적용 전 판을 같이 듭니다. 철회된 명제는 적용 뒤 스냅숏에 없어, 이것이 없으면 반응에
+    판을 댈 수 없습니다.
+    """
+
+    proposition: str
+    change: EndpointChange
+    kind: ProposalKind
+    revision: int

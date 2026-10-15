@@ -9,7 +9,12 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
 from heymoa.application.dto.agendas import ApplyStepDto, DueNoteDto, SettleProposalDto
-from heymoa.application.dto.relations import RelateAnswerDto, RelateRequestDto, Stance
+from heymoa.application.dto.relations import (
+    EndpointChangeDto,
+    RelateAnswerDto,
+    RelateRequestDto,
+    Stance,
+)
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.agendas import LinkQueue, NoteAgendas
 from heymoa.application.interfaces.live.runs import LiveRuns
@@ -34,7 +39,6 @@ from heymoa.application.services.relations.lifecycle import (
     rejected_evidence,
 )
 from heymoa.domain.value_objects.relation_lifecycle import (
-    EndpointChange,
     RelationEdgeVo,
     RelationEventVo,
     fold_relation_events,
@@ -105,7 +109,7 @@ class RelationLinkDto:
     new: tuple[Tsid, ...]
     """이번 구간에 관계를 본 새 명제입니다. 커서가 전진하면 본 것으로 남깁니다."""
     edges: tuple[ReasonEdge, ...]
-    changes: tuple[tuple[str, EndpointChange], ...]
+    changes: tuple[EndpointChangeDto, ...]
     """이번에 반응할 끝점 변화입니다. 커서가 전진하면 그만큼 지웁니다."""
     consumed: str | None = None
     """관계 호출에서 소비한 실패의 오류 종류입니다."""
@@ -238,18 +242,19 @@ class RelationLinkSteps:
         )
         read = await self._ledger.find_history_by_note_id(note.note_id)
         history, _ = split_foldable_events(read.events)
+        # 철회된 끝점은 적용 뒤 스냅숏에 없어, 적어 둔 적용 전 종류·판으로 반응합니다
+        kinds = {c.proposition: c.kind for c in link.changes}
+        revisions = {c.proposition: c.revision for c in link.changes}
+        kinds |= {str(p.id): p.kind for p in snapshot.proposals}
+        revisions |= {str(p.id): p.revision for p in snapshot.proposals}
         context = RelationContext(
-            fold_relation_events(history),
-            {str(p.id): p.kind for p in snapshot.proposals},
-            {str(p.id): p.revision for p in snapshot.proposals},
-            rejected_evidence(history),
+            fold_relation_events(history), kinds, revisions, rejected_evidence(history)
         )
         recorded = set(history)
         events: list[RelationEventVo] = []
-        for proposition, change in link.changes:
-            reacted = react_to_change(
-                context.with_events(events), ObservedChange(proposition, change), self._relations
-            )
+        for change in link.changes:
+            observed = ObservedChange(change.proposition, change.change)
+            reacted = react_to_change(context.with_events(events), observed, self._relations)
             events += [e for e in reacted if e not in recorded]
         for source, target in link.edges:
             edge = RelationEdgeVo(str(source), str(target), _REASON_KIND)

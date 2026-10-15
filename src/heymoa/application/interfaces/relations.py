@@ -3,6 +3,7 @@ from collections.abc import Mapping, Sequence
 from typing import Protocol
 
 from heymoa.application.dto.relations import (
+    EndpointChangeDto,
     RelateAnswerDto,
     RelateRequestDto,
     RelationHistoryDto,
@@ -10,7 +11,6 @@ from heymoa.application.dto.relations import (
 )
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.domain.value_objects.relation_lifecycle import (
-    EndpointChange,
     RelationEdgeVo,
     RelationEventVo,
     RelationStateVo,
@@ -52,12 +52,12 @@ class RelationProgress(ABC):
 
     @abstractmethod
     async def save_endpoint_changes(
-        self, note_id: Tsid, changes: Sequence[tuple[str, EndpointChange]]
+        self, note_id: Tsid, changes: Sequence[EndpointChangeDto]
     ) -> None:
         """추출이 적용한 끝점 변화를 쌓습니다. 관계 thread 가 다음 구간에 반응합니다."""
 
     @abstractmethod
-    async def find_endpoint_changes(self, note_id: Tsid) -> tuple[tuple[str, EndpointChange], ...]:
+    async def find_endpoint_changes(self, note_id: Tsid) -> tuple[EndpointChangeDto, ...]:
         """쌓인 순서대로입니다."""
 
     @abstractmethod

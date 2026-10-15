@@ -5,8 +5,10 @@ from collections.abc import Sequence
 from sqlalchemy import bindparam, cast, func, literal, select, update
 from sqlalchemy.dialects.postgresql import JSONB, JSONPATH, insert
 
+from heymoa.application.dto.relations import EndpointChangeDto
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.relations import RelationProgress
+from heymoa.domain.value_objects.proposal import ProposalKind
 from heymoa.domain.value_objects.relation_lifecycle import EndpointChange
 from heymoa.infrastructure.injection import component
 from heymoa.infrastructure.persistence.agendas.records import AgendaSettleProgressRecord
@@ -42,10 +44,10 @@ class RelationProgressDao(BaseDao, RelationProgress):
         return frozenset(ready)
 
     @transactional()
-    def save_endpoint_changes(
-        self, note_id: Tsid, changes: Sequence[tuple[str, EndpointChange]]
-    ) -> None:
-        added = literal([[p, str(c)] for p, c in changes], JSONB)
+    def save_endpoint_changes(self, note_id: Tsid, changes: Sequence[EndpointChangeDto]) -> None:
+        added = literal(
+            [[c.proposition, str(c.change), str(c.kind), c.revision] for c in changes], JSONB
+        )
         current_session().execute(
             insert(_LINK)
             .values(note_id=note_id, endpoint_changes=added)
@@ -56,11 +58,14 @@ class RelationProgressDao(BaseDao, RelationProgress):
         )
 
     @transactional(READ_ONLY)
-    def find_endpoint_changes(self, note_id: Tsid) -> tuple[tuple[str, EndpointChange], ...]:
+    def find_endpoint_changes(self, note_id: Tsid) -> tuple[EndpointChangeDto, ...]:
         stored = current_session().scalar(
             select(_LINK.endpoint_changes).where(_LINK.note_id == note_id)
         )
-        return tuple((p, EndpointChange(c)) for p, c in stored or ())
+        return tuple(
+            EndpointChangeDto(p, EndpointChange(c), ProposalKind(k), int(r))
+            for p, c, k, r in stored or ()
+        )
 
     @transactional()
     def record_relation_advance(

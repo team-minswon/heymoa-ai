@@ -60,7 +60,7 @@ from heymoa.application.services.live_dispatch.validation import (
     ExpectedSnapshot,
     validate_snapshot,
 )
-from heymoa.application.services.relations.endpoints import observe_changes
+from heymoa.application.services.relations.endpoints import endpoint_changes
 from heymoa.application.services.run_claims import let_go
 from heymoa.domain.value_objects.live_dispatch import ApplyStatus, AttemptStatus
 
@@ -224,13 +224,11 @@ class AttemptExecutor:
         시도는 이미 server 에 적용돼 닫혔으므로 같은 변경을 다시 적을 원본이 없습니다. 적용 전에 적으면 적용되지
         않은 변경에 반응하게 되므로 이 자리에 둡니다. 빠진 반응은 회의 뒤 분석이 다시 봅니다.
         """
-        observed = observe_changes(changes)
+        observed = endpoint_changes(changes)
         if self._endpoints is None or not observed:
             return None
         try:
-            await self._endpoints.save_endpoint_changes(
-                note_id, [(o.proposition, o.change) for o in observed]
-            )
+            await self._endpoints.save_endpoint_changes(note_id, observed)
         except Exception as error:  # noqa: BLE001 — 관계 반응을 못 적어도 분류 cycle 은 계속 돕니다
             logger.warning(
                 "끝점 변화 기록 실패: note_id=%s error_type=%s", note_id, type(error).__name__

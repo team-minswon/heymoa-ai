@@ -1,8 +1,10 @@
 """회의 중 안건 thread 의 그래프입니다(APP-924).
 
-    START → settle ─┬─ 확정 있음 → hold ─┬─ 담당 그대로 → apply → advance → END
-                    │                    └─ 잃음 → END (커서 그대로, 담당을 가진 쪽이 다시)
-                    └─ 빈 결과 → advance → END
+    START → settle → hold ─┬─ 담당 그대로 ─┬─ 확정 있음 → apply → advance → END
+                           │                └─ 빈 결과 → advance → END
+                           └─ 잃음 → END (커서 그대로, 담당을 가진 쪽이 다시)
+
+빈 결과도 담당을 확인한 뒤 전진합니다. 넘겨받은 쪽의 전진을 덮어쓰지 않으려는 것입니다.
 
 상태에는 이번 구간 끝(묶음 수·워터마크)과 적용 전 확정만 둡니다. 명제·발화 본문은 노드 안에서 정본을
 읽습니다. 확정은 기본 타입으로 바꿔 둡니다 — 저장기가 모르는 타입은 되읽을 때 dict 로 떨어집니다.
@@ -44,8 +46,8 @@ def build_agenda_graph(steps: AgendaLinkSteps, checkpointer: BaseCheckpointSaver
     graph.add_node("apply", _apply_node(steps))
     graph.add_node("advance", _advance_node(steps))
     graph.add_edge(START, "settle")
-    graph.add_conditional_edges("settle", _after_settle, ["hold", "advance"])
-    graph.add_conditional_edges("hold", _after_hold, ["apply", END])
+    graph.add_edge("settle", "hold")
+    graph.add_conditional_edges("hold", _after_hold, ["apply", "advance", END])
     graph.add_edge("apply", "advance")
     graph.add_edge("advance", END)
     return graph.compile(checkpointer=checkpointer)
@@ -93,12 +95,10 @@ def _advance_node(steps: AgendaLinkSteps) -> Any:
     return node
 
 
-def _after_settle(state: AgendaLinkState) -> str:
-    return "advance" if state.get("answer") is None else "hold"
-
-
 def _after_hold(state: AgendaLinkState) -> str:
-    return "apply" if state.get("held") else END
+    if not state.get("held"):
+        return END
+    return "advance" if state.get("answer") is None else "apply"
 
 
 def _note_id(state: AgendaLinkState) -> Tsid:

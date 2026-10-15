@@ -12,6 +12,7 @@ from heymoa.application.identifiers.tsid import Tsid, new_tsid
 from heymoa.application.interfaces.relations import RelationProgress
 from heymoa.domain.value_objects.change import Operation
 from heymoa.domain.value_objects.proposal import ProposalKind
+from heymoa.application.dto.relations import EndpointChangeDto
 from heymoa.domain.value_objects.relation_lifecycle import EndpointChange
 
 TARGET = ProposalDto(new_tsid(), 2, ProposalKind.DECISION, "공급사를 바꾼다", False, 1, 1)
@@ -19,7 +20,7 @@ TARGET = ProposalDto(new_tsid(), 2, ProposalKind.DECISION, "공급사를 바꾼�
 
 class _Progress(RelationProgress):
     def __init__(self, *, broken: bool = False) -> None:
-        self.saved: list[tuple[str, EndpointChange]] = []
+        self.saved: list[EndpointChangeDto] = []
         self.broken = broken
 
     async def find_linked_proposals(self, note_id: Tsid) -> frozenset[str]:
@@ -29,13 +30,13 @@ class _Progress(RelationProgress):
         return frozenset()
 
     async def save_endpoint_changes(
-        self, note_id: Tsid, changes: Sequence[tuple[str, EndpointChange]]
+        self, note_id: Tsid, changes: Sequence[EndpointChangeDto]
     ) -> None:
         if self.broken:
             raise RuntimeError("저장 실패")
         self.saved += changes
 
-    async def find_endpoint_changes(self, note_id: Tsid) -> tuple[tuple[str, EndpointChange], ...]:
+    async def find_endpoint_changes(self, note_id: Tsid) -> tuple[EndpointChangeDto, ...]:
         return ()
 
     async def record_relation_advance(
@@ -60,7 +61,9 @@ def _runs() -> _ScriptedRuns:
 async def test_적용한_변경_가운데_기존_명제를_바꾼_것을_적어_둔다() -> None:
     progress = _Progress()
     await _service(runs=_runs(), classifier=_amending(), endpoints=progress).tick()
-    assert progress.saved == [(TARGET.id.to_string(), EndpointChange.AMEND)]
+    assert progress.saved == [
+        EndpointChangeDto(TARGET.id.to_string(), EndpointChange.AMEND, TARGET.kind, TARGET.revision)
+    ]
 
 
 async def test_적어_두지_못해도_시도는_닫힌다() -> None:

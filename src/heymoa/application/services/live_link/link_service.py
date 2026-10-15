@@ -8,8 +8,9 @@
 import asyncio
 import logging
 import time
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Coroutine
 from dataclasses import dataclass
+from typing import Any
 
 from heymoa.application.dto.agendas import DueNoteDto, LinkRunDto
 from heymoa.application.identifiers.tsid import Tsid, new_tsid
@@ -121,7 +122,7 @@ class LiveLinkService:
                 )
         close_failure = await self._close(note.note_id) if note.ended and not failed else None
         if not failed:
-            await asyncio.shield(self._release(note.note_id, owner))
+            await _until_done(self._release(note.note_id, owner))
         closed = note.ended and not failed and close_failure is None
         return _Outcome(runs, closed, () if close_failure is None else (f"close:{close_failure}",))
 
@@ -180,3 +181,13 @@ class LiveLinkService:
             await self._queue.unclaim(note_id, owner)
         except Exception:  # noqa: BLE001 — 담당은 만료되면 다른 태스크가 넘겨받습니다
             logger.exception("회의 중 연결 담당 놓기 실패: note_id=%s", note_id)
+
+
+async def _until_done(work: Coroutine[Any, Any, None]) -> None:
+    """취소가 와도 `work` 를 끝까지 기다린 뒤 취소를 올립니다. 담당을 못 놓으면 다음 인스턴스가 만료까지 기다립니다."""
+    task = asyncio.ensure_future(work)
+    try:
+        await asyncio.shield(task)
+    except asyncio.CancelledError:
+        await task
+        raise

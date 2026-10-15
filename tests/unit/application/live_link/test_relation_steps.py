@@ -8,6 +8,7 @@ from heymoa.application.dto.agendas import DueNoteDto, NoteAgendasDto
 from heymoa.application.dto.live import LiveSnapshotDto, ProposalDto, UtteranceDto
 from heymoa.application.dto.live.segments import SegmentPageDto
 from heymoa.application.dto.relations import (
+    EndpointChangeDto,
     RelateAnswerDto,
     RelateCellDto,
     RelateRequestDto,
@@ -106,7 +107,7 @@ class _Linker:
 
 class _Progress(RelationProgress):
     def __init__(
-        self, linked: Sequence[Tsid] = (), changes: Sequence[tuple[str, EndpointChange]] = ()
+        self, linked: Sequence[Tsid] = (), changes: Sequence[EndpointChangeDto] = ()
     ) -> None:
         self.linked = {str(p) for p in linked}
         self.changes = list(changes)
@@ -124,11 +125,11 @@ class _Progress(RelationProgress):
         )
 
     async def save_endpoint_changes(
-        self, note_id: Tsid, changes: Sequence[tuple[str, EndpointChange]]
+        self, note_id: Tsid, changes: Sequence[EndpointChangeDto]
     ) -> None:
         self.changes += changes
 
-    async def find_endpoint_changes(self, note_id: Tsid) -> tuple[tuple[str, EndpointChange], ...]:
+    async def find_endpoint_changes(self, note_id: Tsid) -> tuple[EndpointChangeDto, ...]:
         return tuple(self.changes)
 
     async def record_relation_advance(
@@ -235,9 +236,17 @@ async def test_다시_하면_달라질_실패는_올린다(error: Exception) -> 
 
 
 async def test_관계_호출이_실패해도_쌓인_끝점_변화에는_반응한다() -> None:
-    progress = _Progress(changes=[(str(OTHER_REASON.id), EndpointChange.CORRECT)])
+    progress = _Progress(
+        changes=[
+            EndpointChangeDto(
+                str(OTHER_REASON.id), EndpointChange.CORRECT, ProposalKind.DECISION, 1
+            )
+        ]
+    )
     link = await _steps(linker=_Linker(error=RuntimeError("모델")), progress=progress).link(DUE)
-    assert link.changes == ((str(OTHER_REASON.id), EndpointChange.CORRECT),)
+    assert link.changes == (
+        EndpointChangeDto(str(OTHER_REASON.id), EndpointChange.CORRECT, ProposalKind.DECISION, 1),
+    )
 
 
 async def test_쓸_사건이_없으면_원장을_부르지_않는다() -> None:
@@ -250,7 +259,13 @@ async def test_쓸_사건이_없으면_원장을_부르지_않는다() -> None:
 async def test_끝점_변화_반응과_새_간선을_한_요청에_쓴다() -> None:
     ledger = FakeRelationLedger(_history(OLD))
     link = RelationLinkDto(
-        (DECISION.id,), (EDGE,), ((str(OTHER_REASON.id), EndpointChange.CORRECT),)
+        (DECISION.id,),
+        (EDGE,),
+        (
+            EndpointChangeDto(
+                str(OTHER_REASON.id), EndpointChange.CORRECT, ProposalKind.DECISION, 1
+            ),
+        ),
     )
     await _steps(proposals=OPEN, ledger=ledger).apply(DUE, link, KEY)
     written = [(e.type, e.edge) for e in ledger.events[1:]]
@@ -304,7 +319,15 @@ async def test_원장_장애는_올린다() -> None:
 async def test_이미_쓴_반응은_다시_쓰지_않는다() -> None:
     """같은 구간을 다시 적용해도 이력에 있는 반응을 또 덧붙이지 않습니다."""
     ledger = FakeRelationLedger(_history(OLD))
-    link = RelationLinkDto((), (), ((str(OTHER_REASON.id), EndpointChange.CORRECT),))
+    link = RelationLinkDto(
+        (),
+        (),
+        (
+            EndpointChangeDto(
+                str(OTHER_REASON.id), EndpointChange.CORRECT, ProposalKind.DECISION, 1
+            ),
+        ),
+    )
     steps = _steps(proposals=OPEN, ledger=ledger)
     await steps.apply(DUE, link, KEY)
     assert (await steps.apply(DUE, link, new_tsid())).applied is False
@@ -312,8 +335,10 @@ async def test_이미_쓴_반응은_다시_쓰지_않는다() -> None:
 
 async def test_전진하면_본_명제와_반응한_만큼의_끝점_변화와_커서를_옮긴다() -> None:
     """반응하는 사이 새로 쌓인 끝점 변화는 다음 구간을 위해 남깁니다."""
-    reacted = (str(OTHER_REASON.id), EndpointChange.CORRECT)
-    later = (str(REASON.id), EndpointChange.RETRACT)
+    reacted = EndpointChangeDto(
+        str(OTHER_REASON.id), EndpointChange.CORRECT, ProposalKind.DECISION, 1
+    )
+    later = EndpointChangeDto(str(REASON.id), EndpointChange.RETRACT, ProposalKind.DECISION, 1)
     progress = _Progress(changes=[reacted, later])
     link = RelationLinkDto((DECISION.id,), (), (reacted,))
     await _steps(progress=progress).advance(NOTE, 8, link, KEY)
@@ -352,3 +377,15 @@ async def test_원장이_사건을_모두_거절하면_적용이_아니라_소�
     steps = _steps(proposals=OPEN, ledger=_RejectingLedger())
     step = await steps.apply(DUE, RelationLinkDto((DECISION.id,), (EDGE,), ()), KEY)
     assert (step.applied, step.consumed) == (False, "ledger_rejected:UNKNOWN_REVISION")
+
+
+async def test_철회돼_스냅숏에_없는_끝점에도_적어_둔_판으로_반응한다() -> None:
+    """스냅숏만 보면 그 끝점의 관계를 못 찾아, 철회가 관계를 무효로 만들지 못한 채 변화만 소비됩니다."""
+    ledger = FakeRelationLedger(_history(OLD))
+    retracted = EndpointChangeDto(
+        str(OTHER_REASON.id), EndpointChange.RETRACT, OTHER_REASON.kind, OTHER_REASON.revision
+    )
+    snapshot_without_retracted = (DECISION, REASON, OTHER_DECISION)
+    steps = _steps(proposals=snapshot_without_retracted, ledger=ledger)
+    step = await steps.apply(DUE, RelationLinkDto((), (), (retracted,)), KEY)
+    assert (step.applied, [e.edge for e in ledger.events[1:]]) == (True, [OLD])

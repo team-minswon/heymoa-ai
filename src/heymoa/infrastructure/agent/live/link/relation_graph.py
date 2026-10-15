@@ -1,8 +1,8 @@
 """회의 중 관계 thread 의 그래프입니다(APP-924).
 
-    START → link ─┬─ 쓸 것 있음 → hold ─┬─ 담당 그대로 → apply → advance → END
-                  │                     └─ 잃음 → END (커서 그대로)
-                  └─ 쓸 것 없음 → advance → END
+    START → link → hold ─┬─ 담당 그대로 ─┬─ 쓸 것 있음 → apply → advance → END
+                         │                └─ 쓸 것 없음 → advance → END
+                         └─ 잃음 → END (커서 그대로)
 
 `cycle_key` 는 구간을 시작할 때 한 번 만들어 상태에 둡니다. 밀린 적용을 이어 돌려도 같은 키라 원장에 사건이
 한 번만 남습니다. 상태에는 기본 타입만 둡니다.
@@ -15,8 +15,10 @@ from langgraph.checkpoint.base import BaseCheckpointSaver
 from langgraph.graph import END, START, StateGraph
 
 from heymoa.application.dto.agendas import DueNoteDto
+from heymoa.application.dto.relations import EndpointChangeDto
 from heymoa.application.identifiers.tsid import Tsid, new_tsid, parse_tsid
 from heymoa.application.services.live_link.relation_link import RelationLinkDto, RelationLinkSteps
+from heymoa.domain.value_objects.proposal import ProposalKind
 from heymoa.domain.value_objects.relation_lifecycle import EndpointChange
 from heymoa.infrastructure.agent.live.link.agenda_graph import owner_of
 
@@ -43,8 +45,8 @@ def build_relation_graph(steps: RelationLinkSteps, checkpointer: BaseCheckpointS
     graph.add_node("apply", _apply_node(steps))
     graph.add_node("advance", _advance_node(steps))
     graph.add_edge(START, "link")
-    graph.add_conditional_edges("link", _after_link, ["hold", "advance"])
-    graph.add_conditional_edges("hold", _after_hold, ["apply", END])
+    graph.add_edge("link", "hold")
+    graph.add_conditional_edges("hold", _after_hold, ["apply", "advance", END])
     graph.add_edge("apply", "advance")
     graph.add_edge("advance", END)
     return graph.compile(checkpointer=checkpointer)
@@ -89,12 +91,11 @@ def _advance_node(steps: RelationLinkSteps) -> Any:
     return node
 
 
-def _after_link(state: RelationLinkState) -> str:
-    return "hold" if _from_state(state.get("link")).has_events() else "advance"
-
-
 def _after_hold(state: RelationLinkState) -> str:
-    return "apply" if state.get("held") else END
+    """쓸 것이 없어도 담당을 확인한 뒤 전진합니다. 넘겨받은 쪽의 전진 키를 덮어쓰지 않으려는 것입니다."""
+    if not state.get("held"):
+        return END
+    return "apply" if _from_state(state.get("link")).has_events() else "advance"
 
 
 def _note(state: RelationLinkState) -> DueNoteDto:
@@ -109,7 +110,7 @@ def _to_state(link: RelationLinkDto) -> dict[str, Any]:
     return {
         "new": [str(p) for p in link.new],
         "edges": [[str(s), str(t)] for s, t in link.edges],
-        "changes": [[p, str(c)] for p, c in link.changes],
+        "changes": [[c.proposition, str(c.change), str(c.kind), c.revision] for c in link.changes],
     }
 
 
@@ -119,5 +120,8 @@ def _from_state(raw: dict[str, Any] | None) -> RelationLinkDto:
     return RelationLinkDto(
         tuple(parse_tsid(p) for p in raw["new"]),
         tuple((parse_tsid(s), parse_tsid(t)) for s, t in raw["edges"]),
-        tuple((p, EndpointChange(c)) for p, c in raw["changes"]),
+        tuple(
+            EndpointChangeDto(p, EndpointChange(c), ProposalKind(k), int(r))
+            for p, c, k, r in raw["changes"]
+        ),
     )
