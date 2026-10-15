@@ -81,13 +81,18 @@ async def _compare(arms: dict[str, list[Path]]) -> str:
         "",
         f"합동 풀 {len(pool)}개",
         "",
-        "| 조건 | 간선 | 요약당 | 둘 다 맞음 | 둘 다 틀림 | 한쪽 틀림 | 잡음·갈림 | 근거 불일치 | 인용 맞는 간선 중 맞음 | 합동 풀 재현 | **정답 재현** | 넓은 정답 재현 |",
-        "|---|---|---|---|---|---|---|---|---|---|---|---|",
+        "| 조건 | 간선 | 요약당 | Sonnet 맞음 | 둘 다 맞음 | 둘 다 틀림 | 한쪽 틀림 | 잡음·갈림 | 근거 불일치 | 인용 맞는 간선 중 맞음 | 합동 풀 재현 | **정답 재현** | 넓은 정답 재현 |",
+        "|---|---|---|---|---|---|---|---|---|---|---|---|---|",
     ]
     n_items = sum(len(items) for _, items in cases.values())
     for name in arms:
         keys = [f"{m}|{s}|{t}|{d}" for m in meetings for s, t, d in edges[name][m]]
         verdicts = [_verdict(judged.get(k, {})) for k in keys]
+        son = sum(
+            1
+            for k in keys
+            if (judged.get(k, {}).get("sonnet") or {}).get("grade") in ("MUST", "USEFUL")
+        )
         n = len(keys)
         count = {
             v: verdicts.count(v)
@@ -95,7 +100,7 @@ async def _compare(arms: dict[str, list[Path]]) -> str:
         }
         hit = len(pool & set(keys))
         rows.append(
-            f"| {name} | {n} | {n / max(1, n_items):.2f} | {_pct(count['right'], n)} | {_pct(count['both_wrong'], n)} | "
+            f"| {name} | {n} | {n / max(1, n_items):.2f} | {_pct(son, n)} | {_pct(count['right'], n)} | {_pct(count['both_wrong'], n)} | "
             f"{_pct(count['one_wrong'], n)} | {_pct(count['other'], n)} | {_pct(count['unverified'], n)} | "
             f"{_pct(count['right'], n - count['unverified'])} | {_pct(hit, len(pool))} | "
             f"{_pct(len(strict & _ids(edges[name])), len(strict))} | {_pct(len(loose & _ids(edges[name])), len(loose))} |"
