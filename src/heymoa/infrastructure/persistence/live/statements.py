@@ -2,7 +2,6 @@
 
 from datetime import datetime
 
-from sqlalchemy import Update, func, update
 from sqlalchemy.dialects.postgresql import Insert, insert
 from sqlalchemy.sql.dml import ReturningInsert
 
@@ -17,7 +16,6 @@ __all__ = [
     "ensure_progress_statement",
     "lane_upsert_statement",
     "open_attempt_statement",
-    "relation_mark_statement",
 ]
 
 
@@ -104,14 +102,4 @@ def open_attempt_statement(
             index_where=fixed(LiveAttemptRecord.status, AttemptStatus.STARTED),
         )
         .returning(LiveAttemptRecord.run_key)
-    )
-
-
-def relation_mark_statement(note_id: Tsid) -> Update:
-    """회의를 관계 판정 대기로 표시합니다. 색인에 열린 명제를 넣는 트랜잭션 안에서 부릅니다."""
-    progress = LiveProgressRecord
-    return (
-        update(progress)
-        .where(progress.note_id == note_id)
-        .values(relation_mark=progress.relation_mark + 1, relation_marked_at=func.now())
     )

@@ -5,7 +5,7 @@ server 계약의 값이기도 해서, 정책만 바꾸고 계약을 안 바꾸�
 """
 
 import re
-from typing import Literal, Self
+from typing import Self
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
@@ -77,24 +77,10 @@ class RelationPolicy(BaseModel):
     """
     readable_statuses: frozenset[RelationStatus]
     """감독·요약이 읽는 관계 상태입니다. 재확인 필요 표시가 켜진 관계는 상태와 관계없이 읽지 않습니다."""
-    max_arrivals: int = Field(gt=0)
-    """한 cycle에 관계를 묻는 새 명제 수입니다. 넘는 명제는 다음 cycle이 먼저 생긴 것부터 잇습니다.
-    도착 하나가 판정 호출 하나라 cycle의 관계 지연과 비용이 이 값에 비례합니다."""
-    max_candidates: int = Field(gt=0)
-    """관계 후보 전체 상한입니다."""
-    retrieval_candidates: int = Field(ge=0)
-    """같은 묶음·같은 안건 구간 밖에서 검색으로 더하는 후보 수입니다."""
     max_candidates_per_question: int = Field(gt=0)
     """질문 하나에 보여 주는 후보 수입니다. 출력 스키마 enum 상한이라 바꾸면 캐시가 갈립니다."""
-    skip_when_no_candidates: bool
     context_lines: int = Field(ge=0)
     show_graph_path: bool
-    judge: Literal["llm", "jev"] = "llm"
-    """관계를 누가 판정하나입니다. `jev` 는 판정자 스위치(`policies.live.judge_enabled`)가 켜져
-    있을 때만 서고, 꺼져 있으면 LLM 판정으로 물러섭니다."""
-    judge_threshold: float = Field(default=0.3, ge=0, le=1)
-    """Jev 판정에서 관계로 받는 점수 하한입니다. 실험(09-28 A/B)에서 0.3 이 LLM 판정과
-    구조 지표가 같았습니다."""
 
     @model_validator(mode="after")
     def _references_are_consistent(self) -> Self:

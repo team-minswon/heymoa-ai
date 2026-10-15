@@ -1,14 +1,10 @@
 from abc import ABC, abstractmethod
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
 from typing import Protocol
 
-from heymoa.application.dto.live.change import ChangeDto
-from heymoa.application.dto.live.snapshot import LiveSnapshotDto
 from heymoa.application.dto.relations import (
     RelateAnswerDto,
     RelateRequestDto,
-    RelationCountsDto,
     RelationHistoryDto,
     RelationQueryDto,
 )
@@ -23,8 +19,6 @@ from heymoa.domain.value_objects.relation_lifecycle import (
 )
 
 __all__ = [
-    "RelationQueueRepository",
-    "RelationFlow",
     "RelationJudge",
     "RelationJudgeError",
     "RelationEventRepository",
@@ -33,8 +27,6 @@ __all__ = [
     "RelationLedgerRejectedError",
     "RelationLinker",
     "RelationProgress",
-    "RelationClaimRepository",
-    "UnjudgedNoteDto",
 ]
 
 
@@ -121,67 +113,6 @@ class RelationEventRepository(ABC):
         return fold_relation_events(kept)
 
 
-@dataclass(frozen=True, slots=True)
-class UnjudgedNoteDto:
-    """색인에 열린 명제가 있는데 관계 판정을 아직 안 받은 회의입니다."""
-
-    note_id: Tsid
-    watermark_sequence: int
-    """마지막으로 적용한 전사입니다. 스냅숏을 이 자리로 읽습니다."""
-    propositions: frozenset[str]
-    """색인이 열렸다고 아는, 판정을 안 받은 명제입니다. 비면 다 판정한 회의라 표시만 지웁니다."""
-    mark: int
-    """읽은 때의 판정 대기 표시 번호입니다. 그사이 새로 표시됐으면 `mark_drained` 가 지우지 않습니다."""
-    ended: bool = False
-
-
-class RelationQueueRepository(ABC):
-    """관계 판정을 받은 명제입니다. 관계 없음으로 끝난 명제도 들어 있어 다시 묻지 않습니다.
-
-    관계 이력에는 간선이 생긴 명제만 남으므로 따로 둡니다.
-
-    저장 실패는 `StorageError`(`application/interfaces/storage.py`)로 올립니다.
-    """
-
-    @abstractmethod
-    async def find_unjudged_notes(self, limit: int) -> tuple[UnjudgedNoteDto, ...]:
-        """판정 대기로 표시된 회의를 오래 기다린 것부터 냅니다. lane 이 서 있고 적용한 전사가 있어야 합니다.
-
-        색인에 열린 명제가 들어오면 그 회의를 표시합니다. 신호를 놓친 회의를 폴링이 잇는 자리이고,
-        끝난 회의의 남은 도착분도 여기서 끝까지 판정합니다. 멈춘 lane 은 스냅숏을 못 읽으므로 내지 않습니다.
-        """
-
-    @abstractmethod
-    async def defer_mark(self, note_id: Tsid) -> None:
-        """판정 대기 순서를 지금으로 미룹니다. 물러나는 회의가 폴링 몫의 앞자리를 차지하지 않게 합니다."""
-
-    @abstractmethod
-    async def mark_drained(self, note_id: Tsid, mark: int) -> None:
-        """판정 안 받은 열린 명제가 없고 `mark` 뒤로 새 표시가 없으면 판정 대기 표시를 지웁니다."""
-
-    @abstractmethod
-    async def find_judged_by_note_id(self, note_id: Tsid) -> frozenset[str]: ...
-
-    @abstractmethod
-    async def save_judged(self, note_id: Tsid, propositions: Sequence[str]) -> None:
-        """덧붙이기만 합니다. 이미 기록된 명제를 다시 넣어도 됩니다."""
-
-
-class RelationClaimRepository(ABC):
-    """회의 하나의 관계 흐름을 태스크 하나만 돌리게 하는 담당입니다. 판정 동안 연결을 쥐지 않습니다.
-
-    저장 실패는 `StorageError`(`application/interfaces/storage.py`)로 올립니다.
-    """
-
-    @abstractmethod
-    async def claim(self, note_id: Tsid, owner: Tsid, seconds: float) -> bool:
-        """담당이 비었거나 지났으면 `owner` 가 `seconds` 동안 잡고 참을 냅니다. 남이 쥐고 있으면 거짓입니다."""
-
-    @abstractmethod
-    async def unclaim(self, note_id: Tsid, owner: Tsid) -> None:
-        """`owner` 가 쥔 담당만 놓습니다. 지나서 남이 넘겨받은 담당은 건드리지 않습니다."""
-
-
 class RelationLedgerError(Exception):
     """이력을 읽거나 쓰지 못했습니다. 이 cycle의 관계만 실패하고 lane은 계속 돕니다."""
 
@@ -207,19 +138,4 @@ class RelationJudge(ABC):
 
         Raises:
             RelationJudgeError: 응답이 질문 모양이 아닐 때입니다.
-        """
-
-
-class RelationFlow(ABC):
-    @abstractmethod
-    async def run_relations(
-        self, snapshot: LiveSnapshotDto, changes: Sequence[ChangeDto]
-    ) -> RelationCountsDto | None:
-        """스냅숏에서 판정 안 받은 명제의 관계를 묻고, `changes` 의 끝점 변화에 반응해 이력에 덧붙입니다.
-
-        도착 하나의 판정 실패·시간 초과는 그 도착의 관계 없음입니다. 이력을 읽거나 쓰지 못하면
-        올립니다 — 판정받은 것으로 안 적혀 다음 흐름이 다시 묻습니다.
-
-        Returns:
-            한 일의 수. 도착도 끝점 변화도 없어 부르지 않았으면 `None` 입니다.
         """

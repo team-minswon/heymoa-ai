@@ -93,16 +93,15 @@ flowchart LR
 가리키는 안건 결론은 그 안건에서 뺀다. `agendas` 노드가 안건 행을 못 읽으면 영역 실패로 재시도한다 — 모른 채 쓰면
 callback 이 server 의 안건 행을 덮어 id 를 잃는다.
 
-## 회의 중 안건 확정 (그래프 아님)
+## 회의 중 연결 (thread 둘)
 
-호출이 하나이고 분기·병렬이 없어서 그래프로 만들지 않고 application 유스케이스(`LiveAgendaSettlement`)로 둔다.
-`live-agendas` 일꾼이 처리한 묶음이 `agendas.every_batches` 만큼 쌓인 회의를 폴링으로 집어(`agenda_settle_progress` 담당
-잡기, 한 tick 의 회의는 함께 돈다) 읽기(server 안건 행·열린 명제·근거 발화) → 확정 → 쓰기(`PUT /internal/v1/notes/{noteId}/agendas`,
-안건 제목 색인) 순으로 돈다. 확정 입력은 `build_settle_request` 하나가 고른다 — 명제가 `fresh_until_proposals` 보다 적으면
-새로, 많으면 직전 안건과 대표 명제로 증분. 빈 답이 이어지면 직전 행을 그대로 두고, 회의가 끝난 노트의 쓰기(409)는 회의 뒤
-확정에 맡긴다.
+회의마다 `agent/live/link/` 의 그래프 둘이 DB checkpoint 위에서 돈다. 안건(`agenda_graph.py`)은 확정 → 담당 확인 →
+쓰기(`PUT /internal/v1/notes/{noteId}/agendas`, 안건 제목 색인) → 커서 전진, 관계(`relation_graph.py`)는 후보·호출 →
+담당 확인 → 원장 덧붙이기 → 커서 전진이다. 확정 입력은 `build_settle_request` 하나가 고른다 — 명제가
+`fresh_until_proposals` 보다 적으면 새로, 많으면 직전 안건과 대표 명제로 증분. 고르기·병렬·회의 끝은
+[`live-lane.md`](live-lane.md) 「회의 중 연결」에 있다.
 
-회의 뒤 요약의 `agendas` 노드(`MeetingAgendaSettlement`)는 같은 규칙·같은 호출(`agendas.live`)로 마지막 한 번만 한다. 회의
+회의 뒤 요약의 `agendas` 노드(`MeetingAgendaSettlement`)는 같은 규칙으로 회의 뒤 호출(`agendas.final`)을 마지막 한 번만 한다. 실시간 끝 마무리를 `handoff_wait_seconds` 만큼 기다린다. 회의
 뒤 분석은 실시간 lane 이 final 뒤 남은 전사까지 명제로 처리한 뒤 시작하므로, 직전 안건 행에 회의 끝까지 남은 명제를 붙이면
 된다. 직전 행이 이미 회의 끝까지 반영했으면 부르지 않는다. 결과는 server 행을 쓰지 않고 SUMMARY callback 이 교체한다.
 시간 상한은 `agendas.final_budget_seconds`(110초)이고, 이 예산과 해석·대조 단위 시간의 합이 회의 분석 실행 기한보다
@@ -112,7 +111,8 @@ callback 이 server 의 안건 행을 덮어 id 를 잃는다.
 
 규칙은 하나다. **다시 하면 달라질 실패만 담당을 쥐고, 나머지는 소비한다.** 소비는 처리한 묶음 수를 남기고 담당을
 놓는 것이고, 다음 확정은 묶음이 `every_batches` 만큼 더 쌓인 뒤다. 담당을 쥔 회의는 확정 대기 조회에서 빠지고,
-담당이 만료(`lease_seconds`)되면 다시 집힌다. 그래서 장애 동안 tick 마다 모델을 다시 부르지 않는다.
+담당이 만료(`lease_seconds`)되면 다시 집힌다. 그래서 장애 동안 tick 마다 모델을 다시 부르지 않는다. 다시 할 실패는 thread 에
+밀린 실행으로 남아, 다시 집혔을 때 새 입력 없이 이어 돌려 확정을 다시 부르지 않고 쓰기만 한다. 관계 thread 도 같다.
 
 | 끝 | 묶음 수 | 담당 | 다음 확정 | 보고 |
 |---|---|---|---|---|

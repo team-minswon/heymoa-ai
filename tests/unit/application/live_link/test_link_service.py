@@ -1,9 +1,8 @@
 from heymoa.application.dto.agendas import DueNoteDto, LinkRunDto
 from heymoa.application.identifiers.tsid import Tsid, new_tsid
-from heymoa.application.interfaces.agendas import LinkThreads, NoteAgendasError
+from heymoa.application.interfaces.agendas import LinkQueue, LinkThreads, NoteAgendasError
 from heymoa.application.services.live_link.link_service import LiveLinkService
 from heymoa.infrastructure.policies.loading import load_policies
-from tests.unit.application.agendas.test_live_settle_service import Queue
 
 POLICY = load_policies().agendas.model_copy(
     update={"every_batches": 4, "relation_every_batches": 4}
@@ -32,11 +31,24 @@ class _Threads(LinkThreads):
         return LinkRunDto(False, True)
 
 
-class _Queue(Queue):
+class _Queue(LinkQueue):
     def __init__(self, note: DueNoteDto) -> None:
-        super().__init__()
         self.note = note
         self.closed: list[Tsid] = []
+        self.released = 0
+
+    async def claim(self, note_id: Tsid, owner: Tsid, seconds: float) -> bool:
+        return True
+
+    async def extend_claim(self, note_id: Tsid, owner: Tsid, seconds: float) -> bool:
+        return True
+
+    async def unclaim(self, note_id: Tsid, owner: Tsid) -> None:
+        self.released += 1
+
+    async def mark_settled_batches(self, note_id: Tsid, batches: int) -> None: ...
+
+    async def mark_relation_batches(self, note_id: Tsid, batches: int) -> None: ...
 
     async def find_due_notes(
         self, agenda_every: int, relation_every: int, limit: int
