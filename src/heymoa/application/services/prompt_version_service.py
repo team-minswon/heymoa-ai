@@ -29,8 +29,4 @@ class PromptVersionService:
         return await self._versions.activate_prompts(prompts, deploy_commit)
 
     async def load_catalog(self) -> PromptCatalogDto:
-        return PromptCatalogDto(
-            await self._versions.load_active_versions(),
-            await self._versions.load_versions(),
-            await self._versions.load_activations(),
-        )
+        return await self._versions.load_catalog()

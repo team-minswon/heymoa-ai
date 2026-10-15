@@ -49,6 +49,9 @@ class _Sources(PromptSourceObserver):
     def report_source(self, name: str, source: PromptSourceKind) -> None:
         self.seen.append(source)
 
+    def report_yml_fallback(self, name: str, reason: str) -> None:
+        self.seen.append(PromptSourceKind.YML)
+
 
 def _prompts(versions: _Versions, sources: _Sources | None = None) -> DbPrompts:
     return DbPrompts(versions, YML, sources or _Sources())

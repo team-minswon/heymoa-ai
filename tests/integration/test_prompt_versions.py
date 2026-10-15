@@ -3,7 +3,7 @@
 from collections.abc import Iterator
 
 import pytest
-from sqlalchemy import text
+from sqlalchemy import event, text
 
 from heymoa.application.dto.prompts import PromptOrigin
 from heymoa.application.services.prompt_version_service import PromptVersionService
@@ -41,7 +41,7 @@ async def test_재등록은_처음_출처를_남긴다(prompts: PromptVersionDao
 async def test_같은_yml로_다시_활성화하면_이력이_늘지_않는다(prompts: PromptVersionDao) -> None:
     await prompts.activate_prompts({"chat/note": "지시"}, COMMIT)
     await prompts.activate_prompts({"chat/note": "지시"}, COMMIT)
-    assert len(await prompts.load_activations()) == 1
+    assert len((await prompts.load_catalog()).activations) == 1
 
 
 async def test_활성_버전은_이름의_마지막_활성화다(prompts: PromptVersionDao) -> None:
@@ -71,3 +71,18 @@ async def test_활성화_도중_실패하면_앞선_이름도_활성화되지_�
     with pytest.raises(Exception):  # noqa: B017 — Postgres 가 NUL 문자를 거절하는 오류면 무엇이든 됩니다
         await prompts.activate_prompts({"a/ok": "지시", "b/bad": "깨진\x00본문"}, COMMIT)
     assert await prompts.load_active_versions() == {}
+
+
+async def test_활성화_문장_수는_이름_수와_상관없다(prompts: PromptVersionDao) -> None:
+    statements: list[str] = []
+
+    def count(*args: object) -> None:
+        statements.append(str(args[2]))
+
+    event.listen(prompts.database.engine, "before_cursor_execute", count)
+    await prompts.activate_prompts({"one": "지시"}, COMMIT)
+    single = len(statements)
+    statements.clear()
+    await prompts.activate_prompts({f"name/{i}": f"지시 {i}" for i in range(5)}, COMMIT)
+    event.remove(prompts.database.engine, "before_cursor_execute", count)
+    assert len(statements) == single

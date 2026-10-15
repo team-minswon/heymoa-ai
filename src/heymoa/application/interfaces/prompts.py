@@ -1,7 +1,7 @@
 from abc import ABC, abstractmethod
 from collections.abc import Mapping, Sequence
 
-from heymoa.application.dto.prompts import PromptActivationDto, PromptOrigin, PromptVersionDto
+from heymoa.application.dto.prompts import PromptCatalogDto, PromptOrigin, PromptVersionDto
 
 __all__ = ["PinnedPromptMissingError", "PromptLookup", "PromptVersions"]
 
@@ -44,12 +44,8 @@ class PromptVersions(PromptLookup):
         """
 
     @abstractmethod
-    async def load_versions(self) -> Sequence[PromptVersionDto]:
-        """모든 버전입니다. 이름, 등록 시각 순입니다."""
-
-    @abstractmethod
-    async def load_activations(self) -> Sequence[PromptActivationDto]:
-        """모든 활성화 이력입니다. 이름, 활성화 순입니다."""
+    async def load_catalog(self) -> PromptCatalogDto:
+        """활성 버전·모든 버전·모든 활성화 이력을 한 시점에서 읽습니다."""
 
 
 class PinnedPromptMissingError(LookupError):
