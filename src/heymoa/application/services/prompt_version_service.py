@@ -19,20 +19,14 @@ class PromptVersionService:
     async def activate_prompts(
         self, prompts: Mapping[str, str], deploy_commit: str
     ) -> Sequence[str]:
-        """yml 의 이름을 모두 등록하고 활성화합니다.
+        """yml 의 이름을 모두 한 트랜잭션으로 등록하고 활성화합니다.
 
-        본문이 같은 이름은 버전도 이력도 늘지 않습니다. 그래서 같은 yml 로 다시 돌려도 아무것도 바뀌지
-        않습니다. yml 에서 빠진 이름은 건드리지 않습니다.
+        같은 yml 로 다시 돌려도 아무것도 바뀌지 않습니다. yml 에서 빠진 이름은 건드리지 않습니다.
 
         Returns:
             활성 버전이 바뀐 이름입니다.
         """
-        changed: list[str] = []
-        for name, text in sorted(prompts.items()):
-            version, _ = await self._versions.register_version(name, text, PromptOrigin.YML)
-            if await self._versions.activate_version(name, version.version, deploy_commit):
-                changed.append(name)
-        return changed
+        return await self._versions.activate_prompts(prompts, deploy_commit)
 
     async def load_catalog(self) -> PromptCatalogDto:
         return PromptCatalogDto(

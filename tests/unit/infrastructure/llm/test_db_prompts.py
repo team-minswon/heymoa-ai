@@ -8,11 +8,10 @@ import pytest
 
 from heymoa.application.dto.prompts import (
     PINNED_PROMPT_VERSIONS,
-    PromptActivationDto,
     PromptOrigin,
     PromptVersionDto,
 )
-from heymoa.application.interfaces.prompts import PinnedPromptMissingError, PromptVersions
+from heymoa.application.interfaces.prompts import PinnedPromptMissingError, PromptLookup
 from heymoa.application.interfaces.storage import StorageUnavailableError
 from heymoa.domain.value_objects.prompt_version import prompt_version
 from heymoa.infrastructure.llm.db_prompts import DbPrompts
@@ -26,7 +25,7 @@ def _version(text: str) -> PromptVersionDto:
     return PromptVersionDto(NAME, prompt_version(text), text, PromptOrigin.LAB, datetime.now(UTC))
 
 
-class _Versions(PromptVersions):
+class _Versions(PromptLookup):
     """읽기만 하는 대역입니다. `down` 이면 DB 장애처럼 올립니다."""
 
     def __init__(self, active: str | None = None, candidates: Sequence[str] = ()) -> None:
@@ -41,20 +40,6 @@ class _Versions(PromptVersions):
 
     async def find_version(self, name: str, version: str) -> PromptVersionDto | None:
         return self.candidates.get(version)
-
-    async def register_version(
-        self, name: str, text: str, origin: PromptOrigin
-    ) -> tuple[PromptVersionDto, bool]:
-        raise NotImplementedError
-
-    async def activate_version(self, name: str, version: str, deploy_commit: str) -> bool:
-        raise NotImplementedError
-
-    async def load_versions(self) -> Sequence[PromptVersionDto]:
-        raise NotImplementedError
-
-    async def load_activations(self) -> Sequence[PromptActivationDto]:
-        raise NotImplementedError
 
 
 class _Sources(PromptSourceObserver):

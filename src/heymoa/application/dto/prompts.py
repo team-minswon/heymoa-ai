@@ -44,7 +44,7 @@ class PromptActivationDto:
 
 @dataclass(frozen=True, slots=True)
 class PromptCatalogDto:
-    """조회 한 번에 돌려주는 전부입니다. 본문은 활성 버전에만 쓰입니다."""
+    """조회 한 번에 돌려주는 전부입니다. 응답에 어느 본문을 실을지는 표면이 정합니다."""
 
     active: Mapping[str, PromptVersionDto]
     versions: Sequence[PromptVersionDto]

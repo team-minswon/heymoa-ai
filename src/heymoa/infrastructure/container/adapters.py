@@ -6,7 +6,7 @@ from typing import Any
 import httpx
 from langchain_openai import OpenAIEmbeddings
 
-from heymoa.application.interfaces.prompts import PromptVersions
+from heymoa.application.interfaces.prompts import PromptLookup
 from heymoa.application.interfaces.transcript_search import TranscriptReader
 from heymoa.application.policies.gateway import EmbeddingSpec
 from heymoa.application.policies.retrieval import RetrievalChannel, TranscriptSearchPolicy
@@ -143,7 +143,7 @@ def build_server_client(settings: ServerSettings) -> httpx.AsyncClient:
     )
 
 
-def build_prompts(versions: PromptVersions, fallbacks: Mapping[str, str]) -> PromptSource:
+def build_prompts(versions: PromptLookup, fallbacks: Mapping[str, str]) -> PromptSource:
     """DB 의 활성 버전이 프롬프트입니다. 활성 버전이 없거나 DB 를 못 읽으면 yml 로 돕니다."""
     return DbPrompts(versions, fallbacks, PromptSourceObserver())
 

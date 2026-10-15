@@ -2,7 +2,7 @@ import asyncio
 from collections.abc import Mapping
 
 from heymoa.application.dto.prompts import PINNED_PROMPT_VERSIONS
-from heymoa.application.interfaces.prompts import PinnedPromptMissingError, PromptVersions
+from heymoa.application.interfaces.prompts import PinnedPromptMissingError, PromptLookup
 from heymoa.infrastructure.llm.prompts import PromptSource, ResolvedPrompt
 from heymoa.infrastructure.observability.prompts import PromptSourceKind, PromptSourceObserver
 
@@ -18,7 +18,7 @@ class DbPrompts(PromptSource):
 
     def __init__(
         self,
-        versions: PromptVersions,
+        versions: PromptLookup,
         fallbacks: Mapping[str, str],
         observer: PromptSourceObserver,
     ) -> None:

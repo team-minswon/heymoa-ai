@@ -3,10 +3,21 @@ from collections.abc import Mapping, Sequence
 
 from heymoa.application.dto.prompts import PromptActivationDto, PromptOrigin, PromptVersionDto
 
-__all__ = ["PinnedPromptMissingError", "PromptVersions"]
+__all__ = ["PinnedPromptMissingError", "PromptLookup", "PromptVersions"]
 
 
-class PromptVersions(ABC):
+class PromptLookup(ABC):
+    """모델 호출이 프롬프트를 찾는 자리입니다. 읽기만 합니다."""
+
+    @abstractmethod
+    async def load_active_versions(self) -> Mapping[str, PromptVersionDto]:
+        """이름마다 마지막으로 활성화한 버전입니다. 활성화한 적 없는 이름은 없습니다."""
+
+    @abstractmethod
+    async def find_version(self, name: str, version: str) -> PromptVersionDto | None: ...
+
+
+class PromptVersions(PromptLookup):
     """프롬프트 버전 저장소입니다. 버전 행은 바꾸지 않고, 활성화는 덧붙이기만 합니다."""
 
     @abstractmethod
@@ -21,22 +32,16 @@ class PromptVersions(ABC):
         """
 
     @abstractmethod
-    async def activate_version(self, name: str, version: str, deploy_commit: str) -> bool:
-        """이름의 활성 버전을 바꿉니다.
+    async def activate_prompts(
+        self, prompts: Mapping[str, str], deploy_commit: str
+    ) -> Sequence[str]:
+        """`{이름: 본문}` 을 yml 출처로 등록하고 활성화합니다. 전부 되거나 하나도 안 됩니다.
+
+        본문이 같고 이미 활성인 이름은 버전도 이력도 늘지 않습니다.
 
         Returns:
-            이력 줄을 더했는지. 이미 활성인 버전이면 아무것도 안 하고 False 입니다.
-
-        Raises:
-            LookupError: 등록되지 않은 버전입니다.
+            활성 버전이 바뀐 이름입니다.
         """
-
-    @abstractmethod
-    async def load_active_versions(self) -> Mapping[str, PromptVersionDto]:
-        """이름마다 마지막으로 활성화한 버전입니다. 활성화한 적 없는 이름은 없습니다."""
-
-    @abstractmethod
-    async def find_version(self, name: str, version: str) -> PromptVersionDto | None: ...
 
     @abstractmethod
     async def load_versions(self) -> Sequence[PromptVersionDto]:

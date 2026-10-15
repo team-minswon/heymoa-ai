@@ -26,32 +26,16 @@ class PromptVersionDao(BaseDao, PromptVersions):
     def register_version(
         self, name: str, text: str, origin: PromptOrigin
     ) -> tuple[PromptVersionDto, bool]:
-        session = current_session()
-        version = prompt_version(text)
-        inserted = session.execute(
-            insert(_VERSION)
-            .values(name=name, version=version, text=text, origin=origin)
-            .on_conflict_do_nothing(index_elements=[_VERSION.name, _VERSION.version])
-            .returning(_VERSION.name)
-        ).first()
-        row = session.get_one(_VERSION, (name, version))
-        return _to_version(row), inserted is not None
+        return _register(name, text, origin)
 
     @transactional()
-    def activate_version(self, name: str, version: str, deploy_commit: str) -> bool:
-        session = current_session()
-        if session.get(_VERSION, (name, version)) is None:
-            raise LookupError(f"등록되지 않은 프롬프트 버전입니다: {name} {version}")
-        active = session.scalar(
-            select(_ACTIVATION.version)
-            .where(_ACTIVATION.name == name)
-            .order_by(_ACTIVATION.id.desc())
-            .limit(1)
-        )
-        if active == version:
-            return False
-        session.add(_ACTIVATION(name=name, version=version, deploy_commit=deploy_commit))
-        return True
+    def activate_prompts(self, prompts: Mapping[str, str], deploy_commit: str) -> Sequence[str]:
+        changed: list[str] = []
+        for name, text in sorted(prompts.items()):
+            version, _ = _register(name, text, PromptOrigin.YML)
+            if _activate(name, version.version, deploy_commit):
+                changed.append(name)
+        return changed
 
     @transactional(READ_ONLY)
     def load_active_versions(self) -> Mapping[str, PromptVersionDto]:
@@ -89,6 +73,33 @@ class PromptVersionDao(BaseDao, PromptVersions):
             PromptActivationDto(row.name, row.version, row.deploy_commit, row.activated_at)
             for row in rows
         ]
+
+
+def _register(name: str, text: str, origin: PromptOrigin) -> tuple[PromptVersionDto, bool]:
+    session = current_session()
+    version = prompt_version(text)
+    inserted = session.execute(
+        insert(_VERSION)
+        .values(name=name, version=version, text=text, origin=origin)
+        .on_conflict_do_nothing(index_elements=[_VERSION.name, _VERSION.version])
+        .returning(_VERSION.name)
+    ).first()
+    row = session.get_one(_VERSION, (name, version))
+    return _to_version(row), inserted is not None
+
+
+def _activate(name: str, version: str, deploy_commit: str) -> bool:
+    session = current_session()
+    active = session.scalar(
+        select(_ACTIVATION.version)
+        .where(_ACTIVATION.name == name)
+        .order_by(_ACTIVATION.id.desc())
+        .limit(1)
+    )
+    if active == version:
+        return False
+    session.add(_ACTIVATION(name=name, version=version, deploy_commit=deploy_commit))
+    return True
 
 
 def _to_version(row: PromptVersionRecord) -> PromptVersionDto:
