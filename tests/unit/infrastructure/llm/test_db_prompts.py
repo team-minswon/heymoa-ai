@@ -170,3 +170,19 @@ async def test_지정_버전을_읽다_DB가_끊기면_yml로_대신하지_않�
             await _prompts(versions).resolve(NAME)
     finally:
         PINNED_PROMPT_VERSIONS.reset(token)
+
+
+async def test_첫_조회가_실패해도_몰린_호출은_조회를_다시_하지_않는다() -> None:
+    versions = _Versions(active="DB 지시")
+    loads = 0
+
+    async def failing() -> Mapping[str, PromptVersionDto]:
+        nonlocal loads
+        loads += 1
+        await asyncio.sleep(0)
+        raise StorageUnavailableError("DB 에 닿지 못했습니다")
+
+    versions.load_active_versions = failing  # type: ignore[method-assign]
+    prompts = _prompts(versions)
+    await asyncio.gather(*(prompts.resolve(NAME) for _ in range(5)))
+    assert loads == 1

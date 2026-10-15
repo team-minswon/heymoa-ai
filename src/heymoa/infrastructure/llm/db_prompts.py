@@ -26,7 +26,7 @@ class DbPrompts(PromptSource):
         self._fallbacks = fallbacks
         self._observer = observer
         self._active: Mapping[str, str] | None = None
-        self._loading = asyncio.Lock()
+        self._loading: asyncio.Task[Mapping[str, str]] | None = None
 
     async def resolve(self, name: str) -> ResolvedPrompt:
         pinned = PINNED_PROMPT_VERSIONS.get().get(name)
@@ -44,13 +44,25 @@ class DbPrompts(PromptSource):
         return ResolvedPrompt(active[name], None)
 
     async def _load_active(self) -> Mapping[str, str]:
-        async with self._loading:
-            if self._active is None:
-                loaded = await self._versions.load_active_versions()
-                if not loaded:
-                    return {}
-                self._active = {name: version.text for name, version in loaded.items()}
+        """동시에 들어온 호출은 진행 중인 조회 하나를 함께 기다립니다. 실패도 그 묶음이 같이 받습니다."""
+        if self._active is not None:
             return self._active
+        if self._loading is None:
+            self._loading = asyncio.ensure_future(self._fetch_active())
+            self._loading.add_done_callback(self._forget_loading)
+        return await asyncio.shield(self._loading)
+
+    async def _fetch_active(self) -> Mapping[str, str]:
+        loaded = await self._versions.load_active_versions()
+        if loaded:
+            self._active = {name: version.text for name, version in loaded.items()}
+        return self._active or {}
+
+    def _forget_loading(self, task: asyncio.Task[Mapping[str, str]]) -> None:
+        """성공·실패·취소 어느 쪽이든 지웁니다. 남으면 다음 호출이 끝난 조회를 계속 받습니다."""
+        self._loading = None
+        if not task.cancelled():
+            task.exception()
 
     async def _load_pinned(self, name: str, version: str) -> str:
         """지정 버전은 yml 로 대신하지 않습니다. 없거나 못 읽으면 그 실행이 실패합니다.
