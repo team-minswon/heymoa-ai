@@ -43,11 +43,16 @@ STOPS = [
     "해당 없음",
 ]
 """관계로 잇지 않는 쌍의 사유입니다(settle_relate.md 「관계로 잇지 않는 쌍」과 같은 목록)."""
-_QUOTED = {"settle_relate3", "settle_relate4"}
+_QUOTED = {"settle_relate3", "settle_relate4", "settle_relate5"}
+_TIMED = {"settle_relate5"}
+_UTTERANCE_QUOTES = {"settle_relate4"}
+"""인용을 근거 발화와도 대조하는 판입니다. 근거 줄을 나눠 쓰는 요약끼리 미끄러짐이 통과해 relate6 에서 정밀이 떨어졌습니다."""
+"""관계 후보 옆에 새 요약 기준 전사 줄 거리(앞·뒤)를 적는 지시문입니다."""
 """판정 칸마다 출발·도착 요약 본문의 앞부분을 옮겨 적게 하는 지시문입니다. 번호가 옆으로 미끄러진 간선을 버립니다."""
 _QUOTE_MIN = 6
 _STOPS_BY_PROMPT = {
     "settle_relate4": [*[x for x in STOPS if x != "해당 없음"], "반대 근거", "일반론", "해당 없음"],
+    "settle_relate5": [*[x for x in STOPS if x != "해당 없음"], "결정 뒤 부연", "해당 없음"],
     "settle_relate2": [x for x in STOPS if x != "방향 뒤집힘"],
 }
 """settle_relate2 는 방향을 정의에 맞춰 정하게 해서 「방향 뒤집힘」 사유를 없앴습니다(Codex sol 리뷰: 판단 회피 사유)."""
@@ -155,12 +160,24 @@ async def settle(
         number = {it.id: n for n, it in enumerate(order, start=1)}
         fresh = [f"P{number[p]}" for p in new if p in number]
         human += "\n\n<new_summaries>" + (", ".join(fresh) or "(없음)") + "</new_summaries>"
+        at = {it.id: max(it.lines) for it in order}
         if candidates is not None:
             human += (
                 "\n<relation_candidates>\n"
                 + "\n".join(
                     f"P{number[p]}: "
-                    + (", ".join(f"P{number[c]}" for c, _ in cs if c in number) or "(없음)")
+                    + (
+                        ", ".join(
+                            f"P{number[c]}" + (_where(at[c], at[p]) if variant in _TIMED else "")
+                            for c, _ in (
+                                sorted(cs, key=lambda x: at.get(x[0], 0))
+                                if variant in _TIMED
+                                else cs
+                            )  # 시간 축을 쓰는 판은 후보를 시간순으로 보여 줍니다(어느 후보를 부를지는 RRF 가 정함)
+                            if c in number
+                        )
+                        or "(없음)"
+                    )
                     for p, cs in candidates.items()
                     if p in number
                 )
@@ -207,7 +224,13 @@ async def settle(
     for m in out["members"]:
         if m["p"] in by_label and m["agenda"] in agendas:
             members[by_label[m["p"]].id] = m["agenda"]
-    edges = _edges(out.get("relations", []), by_label, set(new), grouped, lines)
+    edges = _edges(
+        out.get("relations", []),
+        by_label,
+        set(new),
+        grouped,
+        lines if variant in _UTTERANCE_QUOTES else (),
+    )
     if candidates is not None:
         allowed = {frozenset((p, c)) for p, cs in candidates.items() for c, _ in cs}
         edges = tuple(e for e in edges if frozenset((e[0], e[2])) in allowed)
@@ -332,3 +355,9 @@ def _quotes(quote: str, item: Item, lines: Sequence[tuple[str, str]]) -> bool:
     head = q[: max(_QUOTE_MIN, len(q) // 2)]
     said = lines[max(item.lines)][1] if lines and max(item.lines) < len(lines) else ""
     return any(head in "".join(t.split()) for t in (item.content, said))
+
+
+def _where(candidate_line: int, new_line: int) -> str:
+    """후보가 새 요약보다 전사에서 몇 줄 앞이나 뒤에 나왔는지입니다."""
+    gap = new_line - candidate_line
+    return f"(앞 {gap}줄)" if gap >= 0 else f"(뒤 {-gap}줄)"
