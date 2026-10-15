@@ -1,13 +1,13 @@
 # 실시간 연결 — 생성·색인·임베딩 뒤 안건 ∥ 관계 thread 의 구현 순서
 
 - 이슈: [APP-924](https://linear.app/minswon/issue/APP-924)
-- spec: docs `docs/app-924/live-link:projects/PRO-48-명제-관계-온톨로지-재정립/spec/APP-924/spec.md` @ `4daed42`
+- spec: docs `docs/app-924/live-link:projects/PRO-48-명제-관계-온톨로지-재정립/spec/APP-924/spec.md` @ `51d5e20`
 - 프로젝트 브랜치: `pro-48/명제-관계-온톨로지-재정립` ← `dev`
 - APP 브랜치: `feat/app-924/live-link` ← `pro-48/명제-관계-온톨로지-재정립`
 - 병합: APP → PRO 는 검사 넷과 짝 검사 통과 뒤 squash(`merge-worktree.sh`), PRO → dev 는 PRO-48 의 남은 이슈가 들어온 뒤 rebase
 - 검증: `uv run ruff check . && uv run mypy && uv run lint-imports --cache-dir .cache/import-linter && uv run pytest`
 
-**이번 plan 은 구조만 맞춘다(사용자 결정).** 지시문 문장·장치 조합·주기 기본값은 실험 트랙이 끝나면 프롬프트 버전 교체와 정책 값으로 들어간다. 그 전까지 안건은 지금 `agenda/settle` 문장, 관계는 실험 기준선 판(`exp/live-link` 의 `relate_stance`)을 새 이름으로 옮겨 쓴다.
+**이번 plan 은 구조만 맞춘다(사용자 결정).** 지시문 문장·장치 조합·주기 기본값은 실험 트랙이 끝나면 프롬프트 버전 교체와 정책 값으로 들어간다. 그 전까지 안건은 지금 `agenda/settle` 문장을 이름도 그대로 쓰고(문장이 갈릴 때 `live/agenda` 로 나눈다 — 같은 문장 두 벌을 두지 않는다), 관계는 실험 기준선 판(`exp/live-link` 의 `relate_stance`)을 새 이름으로 옮겨 쓴다.
 
 ## spec 검토 결과
 
@@ -28,8 +28,8 @@
 | `infrastructure/persistence/agendas/settle_queue_dao.py` | `find_due_notes`(안건 주기만), `claim`·`unclaim`·`mark_settled_batches` | 회의마다 두 thread 의 할 차례를 함께 돌려주고, 열린 명제의 임베딩이 PENDING 인 회의를 뺀다. 관계 커서 전진 메서드와 lease 갱신 메서드 |
 | `application/interfaces/agendas.py` | `AgendaSettleQueue` | 위 메서드를 반영. 이름은 큐의 역할이 넓어져 `LinkQueue` 로 |
 | `application/dto/agendas.py` | `DueNoteDto` | 두 thread 의 커서와 처리 묶음 수 |
-| `application/policies/agendas.py` | `AgendaSettlePolicy`(`every_batches`·`evidence_chars`·`live` 등) | 관계 주기 칸과 관계 호출 `MeetingCall` 칸을 더하고 `evidence_chars` 를 지운다. lease 검사는 두 호출 중 긴 쪽 기준 |
-| `infrastructure/policies/agendas.yml` | `live.effort: medium` | 두 호출 모두 `effort: none`, 관계 호출 칸 |
+| `application/policies/agendas.py` | `AgendaSettlePolicy`(`every_batches`·`evidence_chars`·`live` 등) | 호출 칸을 `live`(회의 중 안건)·`relation`(회의 중 관계)·`final`(회의 뒤 확정)로 나누고 관계 주기 칸을 더하며 `evidence_chars` 를 지운다. lease 검사는 회의 중 두 호출 중 긴 쪽 기준 |
+| `infrastructure/policies/agendas.yml` | `live.effort: medium` | 회의 중 두 호출은 `effort: none`, 회의 뒤 `final` 은 지금 값 그대로 |
 | `application/interfaces/live/link.py` | (신규) | port `LinkThreads`: 회의 하나의 안건·관계 thread 를 "밀렸으면 이어 돌리고 아니면 새 구간" 으로 한 번 돌린다 |
 | `application/services/live_link/link_service.py` | (신규) | `LiveLinkService.tick`: 할 차례인 회의를 고르고, lease 를 잡고 갱신하며, 할 차례인 thread 를 병렬로 돌린 뒤 놓는다. `LiveAgendaSettleService` 의 tick·claim·release 를 옮긴다 |
 | `application/services/live_link/relation_link.py` | (신규) | 관계 구간 하나: 새 명제(판정 목록 밖) 고르기 → `compose_candidates` 로 후보 → 호출 결과의 코드 판정 → 끝점 변화 반응(`lifecycle.py`)과 합친 사건. 판정은 `answers.py` 의 되돌리기를 다시 쓴다 |
@@ -38,7 +38,7 @@
 | `infrastructure/agent/live/link/relation_graph.py` | (신규) | 관계 thread: 호출 → 담당 확인 → 적용 → 커서 전진. 상태에 `cycleKey` |
 | `infrastructure/agent/live/link/relate_call.py` | (신규) | 관계 호출의 입력 렌더와 출력 스키마(쌍마다 판단 칸). 프롬프트 이름 `live/relate` |
 | `infrastructure/agent/live/link/threads.py` | (신규) | `LangGraphLinkThreads`: thread id `<noteId>:agenda`·`:relation`, `aget_state().next` 로 이어 돌리기 판단, 회의 끝에 `adelete_thread` |
-| `infrastructure/llm/prompts.yml` | `agenda/settle` | `live/agenda`(지금 `agenda/settle` 문장 그대로)·`live/relate`(기준선 판) 폴백 |
+| `infrastructure/llm/prompts.yml` | `agenda/settle` | `live/relate`(기준선 판) 폴백. 안건은 `agenda/settle` 을 그대로 쓴다 |
 | `infrastructure/workers/live_link.py` | (신규, `live_agendas.py` 자리) | `LiveLinkWorker` |
 | `infrastructure/container/live_lanes.py`, `container/__init__.py` | 관계 흐름·안건 워커 조립 | 연결 워커 하나로 교체. checkpointer 는 채팅과 같은 `PgCheckpointSaver` |
 | `application/services/live_dispatch/cycle.py`, `live_dispatch_service.py` | 적용 뒤 `start_relations` | 신호를 지운다. 추출은 연결을 모른다 |
@@ -89,8 +89,8 @@ flowchart LR
 
 ### 5. 연결 서비스와 워커로 교체
 
-- 바꾸는 것: `LiveLinkService`·`LiveLinkWorker`·관측, 컨테이너 조립, `cycle.py` 의 관계 신호 삭제
-- 검증: 단위(할 차례인 thread 만 병렬, 한쪽이 밀려도 다른 쪽 진행, lease 갱신), `uv run pytest tests/integration/test_live_context_dispatch.py`
+- 바꾸는 것: `LiveLinkService`·`LiveLinkWorker`·관측, 컨테이너 조립, `cycle.py` 의 관계 신호 삭제. 회의 끝 마무리 — 연결 큐가 end 가 찍히고 마지막 묶음까지 처리·색인·임베딩된 회의 중 관계 커서가 남은 것도 고르고, 서비스는 그 회의에서 관계 thread 만 주기와 무관하게 한 번 돌린 뒤 두 thread 를 지운다. 회의 뒤 분석은 server 가 따로 띄우므로 이쪽은 기다리게 하지 않는다
+- 검증: 단위(할 차례인 thread 만 병렬, 한쪽이 밀려도 다른 쪽 진행, lease 갱신, 끝난 회의는 관계만 돌고 thread 삭제), `uv run pytest tests/integration/test_live_context_dispatch.py tests/integration/test_agenda_settle_persistence.py`
 - 되돌리기: revert 하면 옛 워커 둘로 돌아간다(5와 6을 따로 커밋해서)
 
 ### 6. 옛 관계 흐름과 안건 tick 삭제
