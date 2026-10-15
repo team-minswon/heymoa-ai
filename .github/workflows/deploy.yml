@@ -152,7 +152,9 @@ jobs:
         run: ./run_once.sh "${{ steps.register.outputs.revision }}" alembic upgrade head
 
       # 새 태스크는 처음 읽은 활성 프롬프트를 계속 쓰므로 서비스를 바꾸기 전에 활성화합니다(APP-1082).
+      # 그 이전 커밋으로 되돌리면 이 단계가 없는 이미지라 건너뜁니다. 그 코드는 프롬프트를 DB 에서 읽지 않습니다.
       - name: Activate prompts
+        if: hashFiles('scripts/activate_prompts.py') != ''
         run: ./run_once.sh "${{ steps.register.outputs.revision }}" python -m scripts.activate_prompts --commit "${{ inputs.sha }}"
 
       # 분석 서비스를 먼저 바꾸고 안정된 뒤에 기존 서비스의 분석 큐를 끕니다. 분석 서비스 배포가 실패하면
