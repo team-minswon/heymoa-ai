@@ -138,3 +138,19 @@ async def test_실비를_못_받은_호출은_비용을_올리지_않는다() ->
     metrics = _Metrics()
     await _model(ModelCallRecorder(metrics.observer, CostLedger())).ainvoke("질문")
     assert metrics.series("heymoa.model.cost") == {}
+
+
+async def test_응답_id가_없으면_장부를_건드리지_않는다() -> None:
+    metrics = _Metrics()
+    ledger = CostLedger()
+    ledger.record_cost("resp-other", 0.3)
+    await _model(ModelCallRecorder(metrics.observer, ledger)).ainvoke("질문")
+    assert ledger.take_cost("resp-other") == 0.3
+
+
+async def test_끝난_호출과_실패한_호출의_라벨은_남지_않는다() -> None:
+    recorder = ModelCallRecorder(_Metrics().observer)
+    await _model(recorder).ainvoke("질문")
+    with pytest.raises(RuntimeError):
+        await _Failing(callbacks=[recorder]).ainvoke("질문")
+    assert recorder._started == {}
