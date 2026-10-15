@@ -9,13 +9,11 @@ from heymoa.application.dto.agendas import DueNoteDto
 from heymoa.application.identifiers.tsid import Tsid, new_tsid
 from heymoa.application.interfaces.agendas import (
     LinkQueue,
-    NoteAgendasError,
-    NoteAgendasRejectedError,
     NoteMeetingEndedError,
 )
-from heymoa.application.interfaces.live.errors import LiveRetryableError
 from heymoa.application.policies.agendas import AgendaSettlePolicy
 from heymoa.application.services.agendas.live_settlement import LiveAgendaSettlement
+from heymoa.application.services.live_link.agenda_link import is_retryable
 
 __all__ = ["AgendaTickReport", "LiveAgendaSettleService"]
 
@@ -130,7 +128,4 @@ class LiveAgendaSettleService:
 
 
 def _is_retryable(error: Exception | None) -> bool:
-    """다시 하면 달라질 실패입니다. 거절은 server 가 같은 요청에 같은 답을 하므로 아닙니다."""
-    if isinstance(error, NoteAgendasRejectedError):
-        return False
-    return isinstance(error, (NoteAgendasError, LiveRetryableError))
+    return error is not None and is_retryable(error)

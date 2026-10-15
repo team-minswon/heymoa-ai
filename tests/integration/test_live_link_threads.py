@@ -1,0 +1,104 @@
+"""안건 연결 thread 가 DB checkpoint 위에서 밀린 실행을 이어 돌리는지 봅니다(APP-924)."""
+
+from collections.abc import Iterator
+from typing import Any
+
+import pytest
+from sqlalchemy import Engine
+
+from heymoa.application.dto.agendas import AgendaDto, DueNoteDto, NoteAgendasDto
+from heymoa.application.identifiers.tsid import Tsid, new_tsid
+from heymoa.application.interfaces.agendas import NoteAgendasError
+from heymoa.application.services.live_link.agenda_link import AgendaLinkSteps
+from heymoa.infrastructure.agent.live.link.agenda_graph import build_agenda_graph
+from heymoa.infrastructure.agent.live.link.threads import LangGraphLinkThreads
+from heymoa.infrastructure.persistence.checkpoints.checkpoint_saver import PgCheckpointSaver
+from heymoa.infrastructure.persistence.database.engine import create_engine
+from heymoa.infrastructure.persistence.database.transaction_runner import TransactionRunner
+
+pytestmark = pytest.mark.anyio
+
+ANSWER = NoteAgendasDto(120, (AgendaDto(None, "a1", "예산", False, (new_tsid(),)),))
+
+
+class _Reports:
+    def report_wait(self, *_: Any) -> None: ...
+
+    def report_hold(self, *_: Any) -> None: ...
+
+    def report_error(self, *_: Any) -> None: ...
+
+
+class _Steps(AgendaLinkSteps):
+    def __init__(self, *, answer: NoteAgendasDto | None = ANSWER, held: bool = True) -> None:
+        self.answer, self.held = answer, held
+        self.settled = 0
+        self.applied: list[NoteAgendasDto] = []
+        self.advanced: list[int] = []
+        self.fail_apply = 0
+
+    async def settle(self, note: DueNoteDto) -> NoteAgendasDto | None:
+        self.settled += 1
+        return self.answer
+
+    async def hold_claim(self, note_id: Tsid, owner: Tsid) -> bool:
+        return self.held
+
+    async def apply(self, note_id: Tsid, agendas: NoteAgendasDto) -> bool:
+        if self.fail_apply:
+            self.fail_apply -= 1
+            raise NoteAgendasError("일시 장애")
+        self.applied.append(agendas)
+        return True
+
+    async def advance(self, note_id: Tsid, batches: int) -> None:
+        self.advanced.append(batches)
+
+
+@pytest.fixture
+def anyio_backend() -> str:
+    return "asyncio"
+
+
+@pytest.fixture
+def engine(checkpoint_db: str) -> Iterator[Engine]:
+    engine = create_engine(checkpoint_db)
+    yield engine
+    engine.dispose()
+
+
+def _threads(engine: Engine, steps: _Steps) -> LangGraphLinkThreads:
+    saver = PgCheckpointSaver(TransactionRunner(engine, _Reports()))
+    return LangGraphLinkThreads(build_agenda_graph(steps, saver))
+
+
+async def test_적용이_실패하면_다음_실행은_확정을_다시_부르지_않고_같은_결과로_적용한다(
+    engine: Engine,
+) -> None:
+    steps = _Steps()
+    steps.fail_apply = 1
+    threads, note = _threads(engine, steps), DueNoteDto(new_tsid(), 8, 120)
+    with pytest.raises(NoteAgendasError):
+        await threads.run_agendas(note, new_tsid())
+    run = await threads.run_agendas(DueNoteDto(note.note_id, 12, 180), new_tsid())
+    assert (run.resumed, steps.settled, steps.applied, steps.advanced) == (True, 1, [ANSWER], [8])
+
+
+async def test_담당을_잃으면_적용도_커서_전진도_하지_않는다(engine: Engine) -> None:
+    steps = _Steps(held=False)
+    run = await _threads(engine, steps).run_agendas(DueNoteDto(new_tsid(), 8, 120), new_tsid())
+    assert (run.applied, steps.applied, steps.advanced) == (False, [], [])
+
+
+async def test_빈_확정이면_적용_없이_커서만_전진한다(engine: Engine) -> None:
+    steps = _Steps(answer=None)
+    run = await _threads(engine, steps).run_agendas(DueNoteDto(new_tsid(), 8, 120), new_tsid())
+    assert (run.applied, steps.applied, steps.advanced) == (False, [], [8])
+
+
+async def test_끝난_실행_뒤에는_새_구간을_연다(engine: Engine) -> None:
+    steps = _Steps()
+    threads, note_id = _threads(engine, steps), new_tsid()
+    await threads.run_agendas(DueNoteDto(note_id, 8, 120), new_tsid())
+    run = await threads.run_agendas(DueNoteDto(note_id, 16, 240), new_tsid())
+    assert (run.resumed, steps.settled, steps.advanced) == (False, 2, [8, 16])

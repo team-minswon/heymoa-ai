@@ -6,6 +6,7 @@ from heymoa.domain.value_objects.proposal import ProposalKind
 __all__ = [
     "AgendaDto",
     "DueNoteDto",
+    "LinkRunDto",
     "NoteAgendasDto",
     "SettleAnswerDto",
     "SettleProposalDto",
@@ -120,3 +121,13 @@ class DueNoteDto:
     """안건 thread 가 마지막으로 반영한 묶음 수입니다."""
     relation_settled_batches: int = 0
     """관계 thread 가 마지막으로 반영한 묶음 수입니다."""
+
+
+@dataclass(frozen=True, slots=True)
+class LinkRunDto:
+    """회의 하나의 연결 thread 를 한 번 돌린 결과입니다."""
+
+    resumed: bool
+    """밀린 실행을 이어 돌렸으면 참입니다."""
+    applied: bool
+    """server 에 썼으면 참입니다. 빈 답·담당 잃음·거절·회의 끝이면 거짓입니다."""

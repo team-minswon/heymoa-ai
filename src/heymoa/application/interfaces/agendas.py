@@ -4,6 +4,7 @@ from typing import Protocol
 
 from heymoa.application.dto.agendas import (
     DueNoteDto,
+    LinkRunDto,
     NoteAgendasDto,
     SettleAnswerDto,
     SettleRequestDto,
@@ -17,6 +18,7 @@ __all__ = [
     "AgendaSettler",
     "FoundAgendaDto",
     "LinkQueue",
+    "LinkThreads",
     "NoteAgendas",
     "NoteAgendasError",
     "NoteAgendasRejectedError",
@@ -110,6 +112,14 @@ class LinkQueue(ABC):
     @abstractmethod
     async def mark_relation_batches(self, note_id: Tsid, batches: int) -> None:
         """이 회의의 관계 연결이 `batches` 묶음까지 반영했다고 남깁니다."""
+
+
+class LinkThreads(ABC):
+    """회의마다 안건·관계를 잇는 thread 입니다. 밀린 실행이 있으면 새 구간보다 그것을 먼저 이어 돌립니다."""
+
+    @abstractmethod
+    async def run_agendas(self, note: DueNoteDto, owner: Tsid) -> LinkRunDto:
+        """안건 thread 를 한 번 돌립니다. 다시 하면 달라질 실패는 올리고, 그 실행은 밀린 채 남습니다."""
 
 
 class NoteAgendasError(Exception):
