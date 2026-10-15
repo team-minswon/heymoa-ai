@@ -35,8 +35,9 @@ item id가 실리는데, 우리 이력은 checkpoint에 영구히 남는다. 그
 | `GATEWAY_BASE_URL`이 가리키는 곳에 `/responses`가 없다 | 그 게이트웨이를 안 쓰거나 표면을 바꾼다. 분기를 되살리지 않는다 |
 | 스레드가 400을 내기 시작한다 | `store=False`가 안 먹은 것이다. 이력에서 reasoning 블록을 걷어내는 후속을 판다 |
 
-두 비율은 Langfuse score로 본다. 조회 방법은
-[`APP-319`의 findings](../issues/APP-319-latency-breakdown/findings.md)의 「조회 명령」과 같다.
+두 비율은 `heymoa.model.tokens` 의 `kind`(`cache_read`·`cache_write`·`input`)로 Grafana 에서 계산한다.
+채팅 턴 로그 한 줄의 `prefill_tokens`·`cache_read_tokens`·`cache_write_tokens` 로도 계산된다. 예전에는
+Langfuse score 로 봤다(APP-1083 에서 지움).
 
 ## 같이 봐야 하는 것
 

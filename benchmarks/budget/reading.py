@@ -12,7 +12,7 @@ from collections.abc import Iterator, Mapping
 from decimal import Decimal
 from typing import Any
 
-from heymoa.infrastructure.llm.usage import GatewayUsage, normalize
+from heymoa.infrastructure.llm.usage import GatewayUsage, normalize, response_holders
 
 __all__ = ["read_actual_cost", "read_model", "read_served", "read_usage"]
 
@@ -42,7 +42,7 @@ def read_served(body: bytes) -> tuple[str, str] | None:
 def _served_in(payload: Any) -> tuple[str, str]:
     """사건 하나가 밝힌 `(모델, provider)` 입니다. 안 실린 쪽은 빈 문자열입니다."""
     model = provider = ""
-    for holder in _holders(payload):
+    for holder in response_holders(payload):
         if isinstance(found := holder.get("model"), str) and found:
             model = found
         if isinstance(found := holder.get("provider"), str) and found:
@@ -96,19 +96,10 @@ def _payloads(body: bytes) -> Iterator[Any]:
 
 
 def _usage_in(payload: Any) -> Mapping[str, Any] | None:
-    for holder in _holders(payload):
+    for holder in response_holders(payload):
         if isinstance(usage := holder.get("usage"), dict):
             return usage
     return None
-
-
-def _holders(payload: Any) -> Iterator[Mapping[str, Any]]:
-    """응답 값이 놓이는 자리 둘입니다. 본문 바로 아래이거나 `response` 안입니다."""
-    if not isinstance(payload, dict):
-        return
-    for holder in (payload, payload.get("response")):
-        if isinstance(holder, dict):
-            yield holder
 
 
 def _loads(raw: bytes) -> Any:

@@ -1,16 +1,14 @@
 """배포와 같은 조립으로 채팅 케이스를 돌립니다.
 
-pytest 게이트(`tests/evaluation/conftest.py`)와 데이터셋 실행 스크립트
-(`scripts/run_chatbot_eval.py`)가 이 함수로 답을 만듭니다. 실험은 이 길을 안 쓰고 카세트를 문
-모델로 `benchmarks.chat.run` 을 직접 부릅니다.
+pytest 게이트(`tests/evaluation/conftest.py`)가 이 함수로 답을 만듭니다. 실험은 이 길을 안 쓰고
+카세트를 문 모델로 `benchmarks.chat.run` 을 직접 부릅니다.
 """
 
 from benchmarks.chat.cases import ChatCase
 from benchmarks.chat.run import TurnRun, run_case
 from benchmarks.settings import DEFAULT_SETTINGS, load_settings
-from heymoa.infrastructure import observability
 from heymoa.infrastructure.container import Settings
-from heymoa.infrastructure.llm.prompts import LangfusePrompts, PromptSource, StaticPrompts
+from heymoa.infrastructure.llm.prompts import PromptSource, StaticPrompts
 from heymoa.infrastructure.llm.registry import ModelRegistry
 from heymoa.infrastructure.policies.loading import load_policies
 
@@ -27,13 +25,9 @@ def build_models(settings: Settings) -> ModelRegistry:
     )
 
 
-def build_prompts(settings: Settings) -> PromptSource:
-    """**Langfuse를 켜면 평가가 production 프롬프트를 검증합니다.**"""
-    policies = load_policies()
-    fallbacks = policies.prompt_fallbacks
-    if settings.observability.tracing_enabled:
-        return LangfusePrompts(fallbacks, policies.prompt_fetch)
-    return StaticPrompts(fallbacks)
+def build_prompts() -> PromptSource:
+    """이 브랜치의 `prompts.yml` 입니다. 배포가 활성화하는 본문과 같습니다."""
+    return StaticPrompts(load_policies().prompt_fallbacks)
 
 
 async def run_deployed(case: ChatCase, settings: Settings) -> list[TurnRun]:
@@ -45,7 +39,6 @@ async def run_deployed(case: ChatCase, settings: Settings) -> list[TurnRun]:
         case,
         policies=load_policies(),
         models=build_models(settings),
-        prompts=build_prompts(settings),
-        callbacks=observability.build_callback_factory(settings.observability),
+        prompts=build_prompts(),
         settings=load_settings(DEFAULT_SETTINGS).chat,
     )

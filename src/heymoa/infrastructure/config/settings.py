@@ -240,20 +240,6 @@ class ObservabilitySettings(EnvSettings):
         description="비면 파일 로깅을 안 합니다. OTLP가 유실됐을 때 읽는 포렌식 사본입니다.",
     )
 
-    langfuse_public_key: SecretStr = Field(
-        default=SecretStr(""), alias="LANGFUSE_PUBLIC_KEY", json_schema_extra=REQUIRED_IN_PROD
-    )
-    langfuse_secret_key: SecretStr = Field(
-        default=SecretStr(""), alias="LANGFUSE_SECRET_KEY", json_schema_extra=REQUIRED_IN_PROD
-    )
-    langfuse_base_url: str = Field(default="https://cloud.langfuse.com", alias="LANGFUSE_BASE_URL")
-    langfuse_environment: str = Field(default="development", alias="LANGFUSE_ENVIRONMENT")
-    langfuse_enabled: bool = Field(
-        default=True,
-        alias="LANGFUSE_ENABLED",
-        description="false 면 키가 있어도 Langfuse를 안 붙입니다. 프롬프트는 코드의 값을 씁니다.",
-    )
-
     @field_validator("log_level")
     @classmethod
     def _known_level(cls, value: str) -> str:
@@ -267,18 +253,6 @@ class ObservabilitySettings(EnvSettings):
                 f"모르는 로그 수준입니다: {value}. {sorted(LOG_LEVELS)} 중 하나여야 합니다"
             )
         return upper
-
-    @property
-    def tracing_enabled(self) -> bool:
-        """키가 둘 다 있어야 켭니다. 하나만 있으면 Langfuse가 조용히 버립니다.
-
-        `LANGFUSE_ENABLED=false` 면 키가 있어도 끕니다. 크레딧이 소진돼 내보내기가 403으로 실패하고
-        error 알림이 울릴 때(APP-1021) 시크릿을 지우지 않고 끄는 길입니다. 다시 켜는 것도 이 값뿐입니다.
-        """
-        return self.langfuse_enabled and bool(
-            self.langfuse_public_key.get_secret_value()
-            and self.langfuse_secret_key.get_secret_value()
-        )
 
 
 def missing_in_prod(*areas: BaseSettings) -> list[str]:

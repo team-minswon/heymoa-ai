@@ -1,7 +1,7 @@
 """챗봇 판정 규칙을 순수 함수로 모읍니다.
 
-pytest 게이트(`test_quality.py`)와 Langfuse 평가자(`scripts/run_chatbot_eval.py`)가 같은
-함수를 씁니다. `tests/evaluation/analysis/rules.py`와 같은 모양입니다.
+pytest 게이트(`test_quality.py`·`test_generation_quality.py`)가 씁니다.
+`tests/evaluation/analysis/rules.py`와 같은 모양입니다.
 
 규칙은 `True`(통과)·`False`(위반)·`None`(해당 없음)을 줍니다. LLM을 안 불러서 같은 입력에
 늘 같은 답이 나옵니다.

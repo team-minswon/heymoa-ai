@@ -46,7 +46,6 @@ def _screening_judge(policies: Policies) -> object:
         cast(Any, None),
         registry=registry_for(_DATABASE, cast(Any, None)),
         judge_client=build_judge_client(settings, policies),
-        tracing=list,
     )
     return cast(Any, worker)._service._executor._judge
 

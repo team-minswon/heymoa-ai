@@ -34,7 +34,7 @@ from heymoa.infrastructure.agent.chatbot.stream.progress_lines import ProgressMo
 from heymoa.infrastructure.external.http import Transport
 from heymoa.infrastructure.llm.prompts import PromptSource
 from heymoa.infrastructure.llm.registry import ModelRegistry
-from heymoa.infrastructure.observability import CHAT, Callbacks, measure
+from heymoa.infrastructure.observability import CHAT, measure
 from heymoa.infrastructure.observability.knowledge_graph import (
     MeasuredGraphTraverser,
     TraversalObserver,
@@ -66,7 +66,6 @@ class LangGraphAgentRunner(AgentRunner):
         deps: ToolDeps,
         contexts: TurnContext,
         checkpointer: BaseCheckpointSaver[str],
-        callbacks: Callbacks = list,
     ) -> None:
         self._policy = policy
         self._models = models
@@ -75,18 +74,16 @@ class LangGraphAgentRunner(AgentRunner):
         self._deps = deps
         self._contexts = contexts
         self._checkpointer = checkpointer
-        self._callbacks = callbacks
         self._compiled: AgentGraph | None = None
 
     @asynccontextmanager
     async def session(
         self, turn: ChatTurn, credentials: ToolCredentialsDto
     ) -> AsyncGenerator[AgentSession]:
-        """한 스트림이 한 trace입니다. 세션이 열리고 닫히는 사이가 계측 구간이고,
-        승인으로 스트림이 끝나면 그 조각도 거기서 한 줄을 냅니다.
+        """세션이 열리고 닫히는 사이가 계측 구간이고, 승인으로 스트림이 끝나면 그 조각도
+        거기서 한 줄을 냅니다.
 
-        조각들을 잇는 것은 `run_key`(턴 id)입니다. 같은 턴의 1차와 재개가 같은 열쇠를
-        달고, `langfuse_session_id`가 그 턴들을 다시 한 대화로 묶습니다.
+        조각들을 잇는 것은 `run_key`(턴 id)입니다. 같은 턴의 1차와 재개가 같은 열쇠를 답니다.
 
         server 가 중지해 이 컨텍스트가 닫히는 경우도 여기를 지나갑니다.
 
@@ -97,12 +94,10 @@ class LangGraphAgentRunner(AgentRunner):
         graph = self._graph(profile)
         # 조회 창구의 수명은 `TurnContext`가 갖습니다. 여기서 만들고 닫으면 그
         # 뒷정리가 그래프 코드에 섞입니다.
-        # 이 턴 전용 콜백입니다. `measure`가 끝날 때 여기서 trace id를 받아 갑니다.
-        callbacks = self._callbacks()
         # 열쇠는 턴입니다 — 대화로 재면 한 대화의 실행 수십 개가 한 값으로 뭉칩니다.
         # server 없이 부르는 eval 경로는 turn_id가 비어서 대화로 떨어집니다.
         key = turn.turn_id or turn.chat_id
-        with measure(CHAT, key, callbacks, session=turn.chat_id) as metrics:
+        with measure(CHAT, key) as metrics:
             reads = asyncio.Semaphore(profile.limits.max_concurrent_reads)
             async with self._contexts.session(reads) as sources:
                 context = AgentContext(
@@ -117,7 +112,6 @@ class LangGraphAgentRunner(AgentRunner):
                     context,
                     self._build_events(profile, context),
                     profile.limits.orchestrator_steps,
-                    callbacks,
                 )
 
     async def pending_approval(self, turn: ChatTurn) -> str | None:
@@ -188,7 +182,6 @@ def build_chat_runner(
     provider: httpx.AsyncBaseTransport | None,
     external_writes: bool,
     checkpointer: BaseCheckpointSaver[str],
-    tracing: Callbacks,
     knowledge_index: ProjectKnowledgeRepository | None = None,
     web: WebSearch | None = None,
     agendas: AgendaReader | None = None,
@@ -237,5 +230,4 @@ def build_chat_runner(
         ),
         TurnScopedContexts(HttpContextSource(server, token, policies.server_reads)),
         checkpointer,
-        tracing,
     )

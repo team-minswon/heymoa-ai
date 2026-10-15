@@ -18,7 +18,6 @@ from heymoa.application.dto.meeting_analysis.run import (
 from heymoa.application.dto.meeting_analysis.summary import SummaryResultDto
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.infrastructure.observability.meeting_analysis import MeetingAnalysisObserver
-from heymoa.infrastructure.observability.metrics import TurnMetrics
 
 
 def _terminal(*results: ArchivedRegionDto) -> MeetingAnalysisRunDto:
@@ -171,29 +170,6 @@ def test_대조가_바꾼_결론_수를_셉니다() -> None:
         _reconciled(None, changed=2), "heymoa.meeting_analysis.agenda_changed_conclusion"
     )
     assert counts == {(): 2}
-
-
-def test_호출의_캐시_읽기와_쓰기를_영역과_호출로_가릅니다() -> None:
-    reader = InMemoryMetricReader()
-    provider = MeterProvider(metric_readers=[reader])
-    metrics = TurnMetrics("meeting_relations", "1", prefill_tokens=100, cache_read_tokens=80)
-    metrics.cache_write_tokens = 20
-    try:
-        MeetingAnalysisObserver(provider.get_meter("test")).report_call(
-            AnalysisRegion.RELATIONS, "relations", metrics
-        )
-        result = reader.get_metrics_data()
-        points = {
-            dict(point.attributes or {})["kind"]: int(point.value)
-            for resource in (result.resource_metrics if result else ())
-            for scope in resource.scope_metrics
-            for metric in scope.metrics
-            if metric.name == "heymoa.meeting_analysis.call.tokens" and isinstance(metric.data, Sum)
-            for point in metric.data.data_points
-        }
-    finally:
-        provider.shutdown()
-    assert points == {"prefill": 100, "cache_read": 80, "cache_write": 20, "output": 0}
 
 
 def _conflicts(*reports: tuple[str, str | None]) -> dict[tuple[str, str], int]:

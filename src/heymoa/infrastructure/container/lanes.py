@@ -11,7 +11,6 @@ from heymoa.application.interfaces.transcript_search import TranscriptReader
 from heymoa.application.interfaces.web_search import WebSearch
 from heymoa.application.services.chat.chat_message_service import ChatMessageService
 from heymoa.application.services.note_deletion import DeletedNoteSweepService, NoteDeletedHandler
-from heymoa.infrastructure import observability
 from heymoa.infrastructure.agent.chatbot.runner import build_chat_runner
 from heymoa.infrastructure.container.adapters import build_sqs_client
 from heymoa.infrastructure.container.config import Settings
@@ -62,7 +61,6 @@ def build_chat(
     prompts: PromptSource,
     searches: tuple[TranscriptReader, ProposalReader, ProjectKnowledgeRepository],
     checkpointer: BaseCheckpointSaver[str],
-    tracing: observability.Callbacks,
     turn_fence: PgTurnFence,
     web: WebSearch | None = None,
     agendas: AgendaReader | None = None,
@@ -80,7 +78,6 @@ def build_chat(
         provider=None,
         external_writes=settings.runtime.external_writes_enabled,
         checkpointer=checkpointer,
-        tracing=tracing,
         knowledge_index=knowledge_index,
         web=web,
         agendas=agendas,

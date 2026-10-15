@@ -30,13 +30,9 @@ from heymoa.application.services.meeting_analysis.meeting_execution_service impo
     MeetingExecutionService,
 )
 from heymoa.application.services.prompt_version_service import PromptVersionService
-from heymoa.infrastructure import observability
 from heymoa.infrastructure.agent.live.classifier import build_live_context_classifier
 from heymoa.infrastructure.agent.live.inputs.vectors import QueryVectors
-from heymoa.infrastructure.config.settings import (
-    ObservabilitySettings,
-    RuntimeSettings,
-)
+from heymoa.infrastructure.config.settings import RuntimeSettings
 from heymoa.infrastructure.container.adapters import (
     build_embeddings_source,
     build_gateway_client,
@@ -64,11 +60,9 @@ from heymoa.infrastructure.container.live_lanes import (
     live_index,
 )
 from heymoa.infrastructure.injection import Registry
-from heymoa.infrastructure.llm import drift
-from heymoa.infrastructure.llm.prompts import (
-    ProductionPrompts,
-    PromptSource,
-)
+from heymoa.infrastructure.llm.call_recorder import ModelCallRecorder
+from heymoa.infrastructure.llm.cost_tap import CostLedger, build_gateway_http_client
+from heymoa.infrastructure.llm.prompts import PromptSource
 from heymoa.infrastructure.llm.registry import ModelRegistry
 from heymoa.infrastructure.llm.startup import (
     HttpGatewayEndpoints,
@@ -79,6 +73,7 @@ from heymoa.infrastructure.llm.tokenizer import TiktokenCodec
 from heymoa.infrastructure.llm.web_search import GatewayWebSearch
 from heymoa.infrastructure.observability.database import OtelTransactionMetrics
 from heymoa.infrastructure.observability.loop_lag import LoopLagObserver
+from heymoa.infrastructure.observability.model_calls import ModelCallObserver
 from heymoa.infrastructure.observability.tasks import report_task_exit
 from heymoa.infrastructure.persistence.agendas.agenda_index_dao import AgendaIndexDao
 from heymoa.infrastructure.persistence.checkpoints.checkpoint_saver import PgCheckpointSaver
@@ -172,10 +167,13 @@ async def container(
     registry.singleton(Embeddings, embeddings)
     judge_http = build_judge_client(resolved, policy)
     web_http = httpx.AsyncClient()
+    cost_ledger = CostLedger()
+    model_http = build_gateway_http_client(
+        resolved.llm.base_url, policy.gateway.request_timeout_seconds, cost_ledger
+    )
     stream = create_valkey(resolved.stream)
     fallbacks = policy.prompt_fallbacks
     prompts = build_prompts(registry.get(PromptVersionDao), fallbacks)
-    audit = _start_prompt_audit(resolved.observability, policy, fallbacks)
     live: tuple[asyncio.Task[None], ...] = ()
     queue: asyncio.Task[None] | None = None
     sweep: asyncio.Task[None] | None = None
@@ -191,9 +189,7 @@ async def container(
         logger.info("조립을 마쳤습니다: db=%s", build_host_of(resolved.database.url))
         tokenizer = TiktokenCodec()
         await _verify_standard(resolved, policy, embeddings)
-        models = build_models(resolved, policy)
-        # 하나를 만들어 조립과 실시간 lane 에 같이 넘깁니다. Langfuse 연결이 한 벌이어야 합니다.
-        tracing = observability.build_callback_factory(resolved.observability)
+        models = build_models(resolved, policy, model_http, cost_ledger)
         assembled = assemble(
             resolved,
             policy,
@@ -205,7 +201,6 @@ async def container(
             stream,
             models,
             embeddings=embeddings,
-            tracing=tracing,
             web=GatewayWebSearch(
                 web_http,
                 policy.chat.web_search,
@@ -227,7 +222,6 @@ async def container(
                 models,
                 registry=registry,
                 judge_client=judge_http,
-                tracing=tracing,
                 nudges=nudges,
             )
             # 관계 자리가 먼저 열려야 cycle 의 첫 신호가 자리 밖에서 cycle 을 붙잡지 않습니다.
@@ -235,9 +229,7 @@ async def container(
                 [] if relations is None else [(relations, "live-relations")]
             )
             indexer = live_index(policy, server, registry=registry, nudges=nudges)
-            agendas = live_agendas(
-                policy, server, models, prompts, registry=registry, tracing=tracing
-            )
+            agendas = live_agendas(policy, server, models, prompts, registry=registry)
             return [
                 *first,
                 (dispatch, "live-dispatch"),
@@ -268,14 +260,11 @@ async def container(
             assembled = replace(assembled, stop_intake=partial(_stop_intake, consumers))
         yield assembled
     finally:
-        await _stop_workers(consumers, *live, queue, sweep, audit, lag)
-        # 안 보낸 trace를 밀어냅니다. 안 부르면 마지막 몇 실행이 Langfuse에 안 뜹니다.
-        # 끈 상태에서는 부르지 않는다 — 새 클라이언트를 만들어 시크릿 없이 인증 경고만 남긴다(APP-1021)
-        if resolved.observability.tracing_enabled:
-            observability.flush()
+        await _stop_workers(consumers, *live, queue, sweep, lag)
         await server.aclose()
         await embedding_http.aclose()
         await web_http.aclose()
+        await model_http.aclose()
         embedding_sync_http.close()  # noqa: ASYNC212 — 요청을 안 보낸 풀이라 닫을 연결이 없습니다
         if judge_http is not None:
             await judge_http.aclose()
@@ -284,37 +273,23 @@ async def container(
         database.engine.dispose()
 
 
-def _start_prompt_audit(
-    settings: ObservabilitySettings,
+def build_models(
+    settings: Settings,
     policies: Policies,
-    fallbacks: Mapping[str, str],
-) -> asyncio.Task[None] | None:
-    """Langfuse를 켠 환경에서만, 코드와 production이 갈렸는지 주기로 봅니다.
+    http_client: httpx.AsyncClient | None = None,
+    ledger: CostLedger | None = None,
+) -> ModelRegistry:
+    """모델 게이트웨이 한 벌입니다. 실시간 lane 의 관계 판정도 같은 벌을 씁니다.
 
-    요청 경로가 쓰는 원본을 여기에 넘기지 않습니다. 그쪽은 캐시와 fallback으로 답해서
-    Langfuse가 죽어도 "같음"으로 보입니다.
-
-    돌려준 task를 부르는 쪽이 붙잡고 있어야 합니다. 놓으면 GC가 도중에 거둡니다.
+    운영 조립은 실비를 읽는 클라이언트와 그 장부를 넘깁니다. 조립 검증 테스트는 안 넘겨 LangChain 기본으로 돕니다.
     """
-    if not settings.tracing_enabled:
-        return None
-    return _spawn(
-        drift.watch(
-            ProductionPrompts(policies.prompt_fetch),
-            fallbacks,
-            policies.prompt_fetch.audit_interval_seconds,
-        ),
-        "prompt-audit",
-    )
-
-
-def build_models(settings: Settings, policies: Policies) -> ModelRegistry:
-    """모델 게이트웨이 한 벌입니다. 실시간 lane 의 관계 판정도 같은 벌을 씁니다."""
     return ModelRegistry(
         settings.llm.api_key.get_secret_value(),
         settings.llm.base_url,
         timeout_seconds=policies.gateway.request_timeout_seconds,
         providers=policies.gateway.allowed_providers,
+        callbacks=(ModelCallRecorder(ModelCallObserver(), ledger),),
+        http_client=http_client,
     )
 
 
@@ -406,18 +381,12 @@ def assemble(
     models: ModelRegistry | None = None,
     *,
     embeddings: Embeddings,
-    tracing: observability.Callbacks | None = None,
     web: WebSearch | None = None,
 ) -> Container:
-    """서비스를 엮습니다. 테스트도 같은 조립 함수로 자원 공유를 검증합니다.
-
-    `tracing` 을 안 주면 여기서 한 벌 만듭니다. Langfuse 연결이 한 벌이어야 하니 실시간 lane 과 나눠 쓰는
-    쪽은 만들어 넘깁니다.
-    """
+    """서비스를 엮습니다. 테스트도 같은 조립 함수로 자원 공유를 검증합니다."""
     models = models or build_models(settings, policies)
     search = build_search(registry)
     index = build_index(registry)
-    tracing = tracing or observability.build_callback_factory(settings.observability)
     return Container(
         settings=settings,
         meeting_analysis=build_meeting_analysis(
@@ -426,7 +395,6 @@ def assemble(
             server,
             models,
             prompts,
-            tracing,
             index,
             build_project_candidates(settings, policies, registry, server),
             embeddings,
@@ -444,7 +412,6 @@ def assemble(
                 build_knowledge_index(policies, registry),
             ),
             checkpointer,
-            tracing,
             registry.get(PgTurnFence),
             web,
             agendas=registry.get(AgendaIndexDao),
@@ -456,7 +423,6 @@ def assemble(
             build_proposal_index(policies, registry),
             window_lines=policies.live.max_context_segments,
             tokenizer=tokenizer,
-            callbacks=tracing,
             vectors=QueryVectors(embeddings),
             retrieval=policies.live.retrieval.model_dump(),
             precision=policies.live.precision_judge,

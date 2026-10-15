@@ -31,17 +31,17 @@ class DbPrompts(PromptSource):
     async def resolve(self, name: str) -> ResolvedPrompt:
         pinned = PINNED_PROMPT_VERSIONS.get().get(name)
         if pinned is not None:
-            return ResolvedPrompt(await self._load_pinned(name, pinned), None)
+            return ResolvedPrompt(name, await self._load_pinned(name, pinned))
         try:
             active = await self._load_active()
         except Exception as error:
             self._observer.report_yml_fallback(name, type(error).__name__)
-            return ResolvedPrompt(self._fallbacks[name], None)
+            return ResolvedPrompt(name, self._fallbacks[name])
         if name not in active:
             self._observer.report_yml_fallback(name, "no_active_version")
-            return ResolvedPrompt(self._fallbacks[name], None)
+            return ResolvedPrompt(name, self._fallbacks[name])
         self._observer.report_source(name, PromptSourceKind.DB)
-        return ResolvedPrompt(active[name], None)
+        return ResolvedPrompt(name, active[name])
 
     async def _load_active(self) -> Mapping[str, str]:
         """동시에 들어온 호출은 진행 중인 조회 하나를 함께 기다립니다. 실패도 그 묶음이 같이 받습니다."""

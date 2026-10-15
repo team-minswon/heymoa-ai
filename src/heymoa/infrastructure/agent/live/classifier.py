@@ -6,7 +6,6 @@ from uuid import UUID
 
 import anyio
 from langchain_core.callbacks import BaseCallbackHandler
-from langchain_core.callbacks.manager import AsyncCallbackManager
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import BaseMessage
 from langchain_core.outputs import LLMResult
@@ -45,7 +44,6 @@ from heymoa.infrastructure.llm.failures import FailureKind, translate
 from heymoa.infrastructure.llm.prompts import PromptSource
 from heymoa.infrastructure.llm.registry import ModelRegistry
 from heymoa.infrastructure.llm.tokenizer import TiktokenCodec
-from heymoa.infrastructure.observability import Callbacks
 from heymoa.infrastructure.observability.live_classifier import LiveClassifierObserver
 
 __all__ = ["LiveContextClassifier", "build_live_context_classifier"]
@@ -59,7 +57,6 @@ class LiveContextClassifier(ContextClassifier):
         prompts: PromptSource,
         tokenizer: TokenCodec,
         policy: ClassificationPolicy,
-        callbacks: Callbacks = list,
         *,
         index: ProposalIndexReader,
         model_observer: LiveClassifierObserver | None = None,
@@ -80,7 +77,6 @@ class LiveContextClassifier(ContextClassifier):
             vectors=vectors,
             precision=precision,
         )
-        self._callbacks = callbacks
         self._precision = precision
 
     async def classify(self, snapshot: LiveSnapshotDto, *, run_key: str) -> ClassificationResultDto:
@@ -95,9 +91,7 @@ class LiveContextClassifier(ContextClassifier):
         바깥 취소로 판정이 끊기면 그 사유를 관측에 남기고 취소를 그대로 올립니다. 이미 낸
         추출 결과를 쓸지는 부른 쪽이 정합니다.
         """
-        handlers = self._callbacks()
-        manager = AsyncCallbackManager(list(handlers), list(handlers))
-        config: RunnableConfig = {"callbacks": manager}
+        config: RunnableConfig = {}
         started = self._monotonic()
         state: LiveContextState = {}
         try:
@@ -245,7 +239,6 @@ def build_live_context_classifier(
     deployed: LiveContextSpec,
     index: ProposalIndexReader,
     tokenizer: TokenCodec | None = None,
-    callbacks: Callbacks = list,
     *,
     window_lines: int,
     model_observer: LiveClassifierObserver | None = None,
@@ -304,7 +297,6 @@ def build_live_context_classifier(
         prompts,
         tokenizer or TiktokenCodec(),
         policy,
-        callbacks,
         index=index,
         model_observer=model_observer,
         vectors=vectors,

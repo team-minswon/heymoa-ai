@@ -91,11 +91,6 @@ indexing:
   # 되살리기가 볼 과거 배치 수입니다. 넓히면 이 축이 나머지를 희석합니다.
   revival_batches: 5
 
-prompt_fetch:
-  timeout_seconds: 2
-  max_retries: 1
-  audit_interval_seconds: 600
-
 tools:
   http_timeout_seconds: 15.0
 

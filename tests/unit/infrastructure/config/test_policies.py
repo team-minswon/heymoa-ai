@@ -58,8 +58,8 @@ def _used_prompts() -> set[str]:
 def test_모든_프롬프트_이름에_fallback이_있다() -> None:
     """**없으면 그 노드가 첫 호출에서 `KeyError`로 죽습니다.**
 
-    Langfuse를 켜도 마찬가지입니다. fallback은 조회 실패 대비가 아니라 인자라서
-    이름이 없으면 조회를 시작하지도 못합니다.
+    DB 원천도 마찬가지입니다. yml 은 대체 본문이자 배포가 활성화하는 정본이라, 이름이 없으면
+    대체도 활성화도 못 합니다.
     """
     assert _used_prompts() <= set(load_policies().prompt_fallbacks)
 

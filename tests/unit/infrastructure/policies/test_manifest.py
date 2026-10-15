@@ -233,7 +233,7 @@ def test_채팅_드레인_상한과_정착_기한이_정책에서_온다() -> No
 def test_종료_예산이_ecs_stop_timeout_안에_든다() -> None:
     """SIGKILL 이 오기 전에 채팅 턴을 멈추고 자원을 닫아야 합니다.
 
-    닫기 여유 10초는 측정값이 아니라 가정입니다(DB 풀·Valkey·Langfuse flush). 도커 SIGTERM
+    닫기 여유 10초는 측정값이 아니라 가정입니다(DB 풀·Valkey·HTTP 클라이언트). 도커 SIGTERM
     실측(APP-859)으로 확인하고 다르면 이 상수와 정책을 같이 고칩니다.
     """
     import json

@@ -5,8 +5,6 @@ from contextlib import asynccontextmanager
 from dataclasses import asdict, replace
 from pathlib import Path
 
-from langchain_core.callbacks import BaseCallbackHandler
-
 from benchmarks.cassette.registry import CassetteRegistry
 from benchmarks.chat.cases import ChatCase, load_cases
 from benchmarks.chat.run import run_case
@@ -89,7 +87,6 @@ async def _chat(
             policies=run.policies,
             models=run.models,
             prompts=prompts,
-            callbacks=_no_callbacks,
             settings=run.settings.chat,
             search=search,
             proposals=proposals,
@@ -107,8 +104,3 @@ def _web_search(run: RunContext, prompts: StaticPrompts) -> WebSearch | None:
     if not isinstance(run.models, CassetteRegistry):
         return None
     return run.models.web_search(run.policies.chat.web_search, prompts)
-
-
-def _no_callbacks() -> list[BaseCallbackHandler]:
-    """운영 trace와 실험 기록을 섞지 않습니다."""
-    return []

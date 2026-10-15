@@ -1,9 +1,12 @@
 ---
 date: 2026-07-22
 scope: service
-status: active
+status: superseded
 ---
 # LLM 실행 추적은 Langfuse로 한다
+
+> **superseded (APP-1083).** Langfuse 를 걷어냈다. 모델 호출은 `heymoa.model.call`·`tokens`·`cost` 메트릭이
+> 프롬프트 이름·버전 라벨로 Grafana 에 남기고, 프롬프트 정본은 `prompts.yml`·런타임 원천은 ai DB 다(APP-1082).
 
 같은 날 LangSmith로 정했다가 뒤집었다. 설계 전문은
 [관측성 설계](../issues/APP-123-observability/spec.md)에 있고,

@@ -310,7 +310,7 @@ lane 이 서는 자리: 인증 → `BLOCKED_AUTH`(재기동으로만 해제), �
 관계 흐름은 따로 그린다(`observability/live_relations.py`) — 흐름 지연(`relation_flow.duration`{trigger,outcome}) ·
 합쳐 둔 신호(`relation_flow.coalesced`) · 건너뛴 폴링(`relation_flow.skipped`) · 흐름 실패(`relation_flow.failure`{stage,error_type}) · 도착의 답함·실패·넘김
 (`relation_arrival`) · 관계 없음으로 닫은 사유(`relation_judge_failure`) · 관계 물음·잘림(`relation_question`).
-Langfuse 에는 흐름 한 번이 trace 하나(`live-relations`)로 남는다.
+관계 판정 모델 호출은 `heymoa.model.call`·`tokens`·`cost` 에 프롬프트 라벨 `none`(코드가 만든 지시)으로 셈해진다.
 
 ## 아직 어긋난 자리
 

@@ -4,11 +4,11 @@
 **먼저 맞는 이름 하나를 씁니다** — 여러 이름이 같이 오면 앞의 것이 이깁니다.
 """
 
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
 from dataclasses import dataclass
 from typing import Any
 
-__all__ = ["GatewayUsage", "normalize"]
+__all__ = ["GatewayUsage", "normalize", "response_holders"]
 
 _INPUT = ("input_tokens", "prompt_tokens")
 _OUTPUT = ("output_tokens", "completion_tokens")
@@ -100,3 +100,12 @@ def _count(value: Any) -> int:
         return int(value)
     except (TypeError, ValueError):
         return 0
+
+
+def response_holders(payload: Any) -> Iterator[Mapping[str, Any]]:
+    """응답 값(`id`·`usage`·`model`)이 놓이는 자리 둘입니다. 본문 바로 아래이거나 `response` 안입니다."""
+    if not isinstance(payload, dict):
+        return
+    for holder in (payload, payload.get("response")):
+        if isinstance(holder, dict):
+            yield holder

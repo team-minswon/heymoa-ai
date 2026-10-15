@@ -68,7 +68,7 @@ flowchart LR
 |---|---|---|---|
 | 2026-07-22 | [분석은 in-process 큐 + LangGraph fan-out으로 돌린다](decisions/2026-07-22-analysis-execution-engine.md) | service | active |
 | 2026-07-22 | [하네스를 버전 폴더로 나눈다](decisions/2026-07-22-harness-layout.md) | harness | active |
-| 2026-07-22 | [관측은 Langfuse로 한다](decisions/2026-07-22-observability-tool.md) | service | active |
+| 2026-07-22 | [관측은 Langfuse로 한다](decisions/2026-07-22-observability-tool.md) | service | superseded |
 | 2026-07-22 | [이른 하네스를 걷어낸다](decisions/2026-07-22-strip-premature-harness.md) | harness | active |
 | 2026-07-23 | [임베딩을 MVP에 넣는다](decisions/2026-07-23-embedding-in-mvp.md) | service | active |
 | 2026-07-23 | [리뷰·아티팩트 skill은 실험으로 둔다](decisions/2026-07-23-experimental-review-artifact-skills.md) | harness | active |
