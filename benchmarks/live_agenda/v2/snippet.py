@@ -4,14 +4,20 @@
 근거가 인용 줄 뒷부분에 있었는데 앞 80자만 보여 인용 오류처럼 보였음).
 """
 
+import os
+
 __all__ = ["focus"]
 
 _WIDTH = 160
+_CUT = bool(os.environ.get("LIVE_FOCUS_CUT"))
 
 
 def focus(utterance: str, summary: str, width: int = _WIDTH) -> str:
-    """발화 안에서 요약과 글자 두 개 묶음이 가장 많이 겹치는 `width` 자 구간입니다. 잘렸으면 앞뒤에 …를 붙입니다."""
-    if len(utterance) <= width:
+    """인용한 확정 세그먼트를 그대로 돌려줍니다. 확정 세그먼트는 문장 중간에서 끊기지 않으므로 자르지 않습니다(10-15 사용자).
+
+    `LIVE_FOCUS_CUT` 를 켜면 요약과 가장 겹치는 `width` 자 구간만 돌려줍니다(비교용).
+    """
+    if not _CUT or len(utterance) <= width:
         return utterance
     want = _grams(summary)
     step = max(1, width // 4)
