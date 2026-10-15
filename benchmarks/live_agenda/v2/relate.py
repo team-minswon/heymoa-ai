@@ -39,8 +39,8 @@ async def relate(
         asked[q["source"].id] += [(c.id, why) for c, why in q["candidates"]]
     if not questions:
         return (), asked, False
-    human, number = _render(questions, agenda_of, titles, lines)
-    schema = _schema(len(questions), len(number))
+    human, qlabels, clabels = _render(questions, agenda_of, titles, lines)
+    schema = _schema(list(qlabels), list(clabels))
     out = None
     for _ in range(_TRIES):
         out = await model.ask(prompt("relate_group" if grouped else "relate"), human, schema)
@@ -49,20 +49,20 @@ async def relate(
     if out is None:
         return (), asked, True
     edges: dict[tuple[str, str, str], None] = {}
-    picked: dict[tuple[int, str], int] = {}
-    by_number = {n: item for item, n in number.items()}
+    picked: dict[tuple[str, str], int] = {}
     for a in out.get("answers", []):
-        q = _index(a["question"], len(questions))
-        target = by_number.get(_index(a["target"], len(number)) or 0)
-        if q is None or target is None:
+        question, target = qlabels.get(a["question"]), clabels.get(a["target"])
+        if (
+            not a.get("holds") or question is None or target is None
+        ):  # 성립하지 않는다고 판단한 쌍도 답으로 옵니다
             continue
-        question = questions[q - 1]
         if target.id not in {c.id for c, _ in question["candidates"]}:
             continue  # 그 질문의 후보가 아닌 번호는 버립니다
         kind = _member(question["members"], question["source"], target)
-        if kind is None or picked.get((q, kind), 0) >= RELATIONS[kind]["max_targets"]:
+        key = (a["question"], kind or "")
+        if kind is None or picked.get(key, 0) >= RELATIONS[kind]["max_targets"]:
             continue
-        picked[(q, kind)] = picked.get((q, kind), 0) + 1
+        picked[key] = picked.get(key, 0) + 1
         edges[(question["source"].id, kind, target.id)] = None
     return tuple(edges), asked, False
 
@@ -109,27 +109,44 @@ def _render(
     agenda_of: dict[str, int | None],
     titles: dict[int, str],
     lines: Sequence[tuple[str, str]],
-) -> tuple[str, dict[Any, int]]:
-    """새 요약별로 질문을 묶습니다. 후보는 실행 안에서 한 번호(C1…)를 씁니다."""
-    number: dict[Any, int] = {}
+) -> tuple[str, dict[str, dict[str, Any]], dict[str, Any]]:
+    """새 요약마다 후보를 한 번만 적고, 질문은 그 후보 번호만 가리킵니다. 번호는 새 요약 안에서만 씁니다(P2-C3).
+
+    Returns:
+        (입력 문장, 질문 번호 → 질문, 후보 번호 → 후보 요약).
+    """
+    by_source: dict[str, list[dict[str, Any]]] = {}
+    for q in questions:
+        by_source.setdefault(q["source"].id, []).append(q)
     rows: list[str] = []
-    current = None
-    for k, q in enumerate(questions, start=1):
-        src = q["source"]
-        if src is not current:
-            current = src
-            agenda = titles.get(agenda_of.get(src.id) or -1, "안건 밖")
-            rows += [
-                "",
-                f"새 요약 ({src.kind}) {src.content}",
-                f"  근거 발화: {_said(src, lines)}",
-                f"  안건: {agenda}",
-            ]
-        rows.append(f"  Q{k} {q['relation']}")
-        for c, _ in q["candidates"]:
-            n = number.setdefault(c, len(number) + 1)
-            rows.append(f"    C{n} ({c.kind}) {c.content} — {_said(c, lines)}")
-    return "\n".join(rows).strip(), number
+    qlabels: dict[str, dict[str, Any]] = {}
+    clabels: dict[str, Any] = {}
+    for s, qs in enumerate(by_source.values(), start=1):
+        src = qs[0]["source"]
+        agenda = titles.get(agenda_of.get(src.id) or -1, "안건 밖")
+        rows += [
+            "",
+            f"P{s} 새 요약 ({src.kind}) {src.content}",
+            f"  근거 발화: {_said(src, lines)}",
+            f"  안건: {agenda}",
+            "  후보:",
+        ]
+        local: dict[str, str] = {}
+        for q in qs:
+            for c, _ in q["candidates"]:
+                if c.id not in local:
+                    local[c.id] = f"P{s}-C{len(local) + 1}"
+                    clabels[local[c.id]] = c
+                    rows.append(f"    {local[c.id]} ({c.kind}) {c.content} — {_said(c, lines)}")
+        rows.append("  질문:")
+        for j, q in enumerate(qs, start=1):
+            label = f"P{s}-Q{j}"
+            qlabels[label] = q
+            rows.append(
+                f"    {label} {q['relation']}: "
+                + ", ".join(local[c.id] for c, _ in q["candidates"])
+            )
+    return "\n".join(rows).strip(), qlabels, clabels
 
 
 def _said(item: Any, lines: Sequence[tuple[str, str]]) -> str:
@@ -137,7 +154,7 @@ def _said(item: Any, lines: Sequence[tuple[str, str]]) -> str:
     return f"[{speaker}] {text[:100]}"
 
 
-def _schema(questions: int, candidates: int) -> dict[str, Any]:
+def _schema(questions: list[str], candidates: list[str]) -> dict[str, Any]:
     return {
         "type": "object",
         "properties": {
@@ -146,17 +163,12 @@ def _schema(questions: int, candidates: int) -> dict[str, Any]:
                 "items": {
                     "type": "object",
                     "properties": {
-                        "question": {
-                            "type": "string",
-                            "enum": [f"Q{k}" for k in range(1, questions + 1)],
-                        },
-                        "target": {
-                            "type": "string",
-                            "enum": [f"C{n}" for n in range(1, candidates + 1)],
-                        },
+                        "question": {"type": "string", "enum": questions},
+                        "target": {"type": "string", "enum": candidates},
                         "reason": {"type": "string"},
+                        "holds": {"type": "boolean"},
                     },
-                    "required": ["question", "target", "reason"],
+                    "required": ["question", "target", "reason", "holds"],
                     "additionalProperties": False,
                 },
             }
@@ -164,11 +176,3 @@ def _schema(questions: int, candidates: int) -> dict[str, Any]:
         "required": ["answers"],
         "additionalProperties": False,
     }
-
-
-def _index(label: str, size: int) -> int | None:
-    try:
-        n = int(label[1:])
-    except ValueError:
-        return None
-    return n if 1 <= n <= size else None
