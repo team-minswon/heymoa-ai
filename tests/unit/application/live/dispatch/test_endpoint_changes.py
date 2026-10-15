@@ -79,3 +79,28 @@ async def test_적어_두지_못하면_보고에_오류_종류가_남는다() ->
         runs=_runs(), classifier=_amending(), endpoints=_Progress(broken=True)
     ).tick()
     assert report.notes[0].endpoint_record_error_type == "RuntimeError"
+
+
+class _WatchingProgress(_Progress):
+    """적는 순간 그 회의의 시도가 아직 열려 있었는지 봅니다."""
+
+    def __init__(self, repository: FakeLiveProgresses) -> None:
+        super().__init__()
+        self.repository = repository
+        self.open_when_saved: list[bool] = []
+
+    async def save_endpoint_changes(
+        self, note_id: Tsid, changes: Sequence[EndpointChangeDto]
+    ) -> None:
+        self.open_when_saved.append(any(a.status.is_open for a in self.repository.log))
+        await super().save_endpoint_changes(note_id, changes)
+
+
+async def test_끝점_변화는_시도를_닫기_전에_적는다() -> None:
+    """닫은 뒤에 적으면 그 사이 연결 워커가 회의 끝 마무리를 마쳐, 늦게 적힌 변화를 다시 보지 않습니다."""
+    repository = FakeLiveProgresses()
+    progress = _WatchingProgress(repository)
+    await _service(
+        runs=_runs(), classifier=_amending(), repository=repository, endpoints=progress
+    ).tick()
+    assert progress.open_when_saved == [True]

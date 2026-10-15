@@ -244,20 +244,21 @@ class AttemptExecutor:
         result: ApplyResultDto,
         timings: DispatchTimings,
     ) -> DispatchExecutionReport:
-        """적용된 배치를 단위로 남기고 시도를 닫은 뒤, 기존 명제를 바꾼 변경을 끝점 변화로 적어 둡니다.
+        """적용된 배치를 단위로 남기고, 기존 명제를 바꾼 변경을 끝점 변화로 적은 뒤 시도를 닫습니다.
 
         관계는 연결 워커가 따로 돌며 다음 구간에 그 변화에 반응합니다. 추출은 연결을 부르지도 기다리지도 않습니다.
+        **끝점 변화를 시도를 닫기 전에 적습니다.** 닫으면 처리 묶음 수가 늘어 연결 워커가 회의 끝 마무리를 할 수
+        있는데, 그 뒤에 적힌 변화는 닫힌 회의라 다시 보지 않습니다.
         """
         unit_record_failure = None
+        endpoint_record_failure = None
         if result.status.is_applied:
             with timings.measure("unit_record_ms", self._monotonic):
                 unit_record_failure = await self._record_batch(snapshot, attempt)
-        status = await self._log.applied(attempt, result, classified.record)
-        endpoint_record_failure = None
-        if result.status.is_applied:
             endpoint_record_failure = await self._save_endpoint_changes(
                 snapshot.note_id, classified.result.changes
             )
+        status = await self._log.applied(attempt, result, classified.record)
         return DispatchExecutionReport(
             status,
             error_type=_rejection(result),

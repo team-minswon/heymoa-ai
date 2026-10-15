@@ -130,7 +130,7 @@ def _where(table: str) -> str:
 def _truncate(url: str) -> None:
     engine = create_engine(url)
     with engine.begin() as conn:
-        conn.execute(text(f"TRUNCATE {', '.join(_TABLES)}, deleted_notes CASCADE"))
+        conn.execute(text(f"TRUNCATE {', '.join(_TABLES)}, deleted_notes, checkpoints CASCADE"))
     engine.dispose()
 
 
@@ -235,3 +235,35 @@ async def test_최근에_지운_노트가_없으면_분석_실행의_본문을_�
     finally:
         event.remove(engine, "before_cursor_execute", record)
     assert not [sql for sql in statements if "convert_from" in sql]
+
+
+def _checkpoint(url: str, thread_id: str) -> None:
+    engine = create_engine(url)
+    with engine.begin() as conn:
+        conn.execute(
+            text(
+                "INSERT INTO checkpoints (thread_id, checkpoint_ns, checkpoint_id, checkpoint, metadata)"
+                " VALUES (:t, '', 'c1', '{}'::jsonb, '{}'::jsonb)"
+            ),
+            {"t": thread_id},
+        )
+    engine.dispose()
+
+
+def _threads(url: str) -> set[str]:
+    engine = create_engine(url)
+    with engine.begin() as conn:
+        rows = {r[0] for r in conn.execute(text("SELECT thread_id FROM checkpoints"))}
+    engine.dispose()
+    return rows
+
+
+async def test_회의_중_연결_thread_의_checkpoint_도_같이_지웁니다(
+    notes: DeletedNoteDao, empty: str
+) -> None:
+    """안건 제목과 적용 전 결과가 들어 있어 노트를 지우면 남기지 않습니다."""
+    for thread in (f"{NOTE}:agenda", f"{NOTE}:relation", f"{OTHER}:agenda"):
+        _checkpoint(empty, thread)
+    await notes.delete_by_note(_deletion())
+
+    assert _threads(empty) == {f"{OTHER}:agenda"}

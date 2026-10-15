@@ -1,5 +1,5 @@
 from collections import Counter
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from datetime import datetime
 from typing import Any
 
@@ -24,6 +24,11 @@ from heymoa.infrastructure.injection import component
 from heymoa.infrastructure.persistence.agendas.records import (
     AgendaIndexRecord,
     AgendaSettleProgressRecord,
+)
+from heymoa.infrastructure.persistence.checkpoints.records import (
+    CheckpointBlobRecord,
+    CheckpointRecord,
+    CheckpointWriteRecord,
 )
 from heymoa.infrastructure.persistence.database.base_dao import BaseDao, transactional
 from heymoa.infrastructure.persistence.database.columns import Base, TsidColumn
@@ -72,6 +77,14 @@ _NOTE_RECORDS: tuple[Any, ...] = (
     AgendaIndexRecord,
     AgendaSettleProgressRecord,
 )
+
+_CHECKPOINT_RECORDS: tuple[Any, ...] = (
+    CheckpointWriteRecord,
+    CheckpointBlobRecord,
+    CheckpointRecord,
+)
+_LINK_THREADS = ("agenda", "relation")
+"""회의 중 연결 thread 의 이름입니다(`agent/live/link/threads.py` 의 thread id 접미사)."""
 
 _RUN = MeetingRunRecord
 _UNSYNCED = {"synchronize_session": False}
@@ -134,6 +147,8 @@ class DeletedNoteDao(BaseDao, DeletedNoteRepository):
             .returning(_SNAPSHOT_NOTE)
         )
         swept.update(session.scalars(runs, execution_options=_UNSYNCED))
+        if swept:
+            _delete_link_threads(list(swept))
         return {parse_tsid(note_id): rows for note_id, rows in swept.items()}
 
 
@@ -143,13 +158,28 @@ def _recent(since: datetime) -> Select[tuple[Tsid]]:
 
 def _delete_note_rows(note_id: Tsid) -> int:
     session = current_session()
-    return sum(
+    rows = sum(
         _rowcount(
             session.execute(
                 delete(record).where(record.note_id == str(note_id)), execution_options=_UNSYNCED
             )
         )
         for record in _NOTE_RECORDS
+    )
+    return rows + _delete_link_threads([str(note_id)])
+
+
+def _delete_link_threads(note_ids: Sequence[str]) -> int:
+    """회의 중 연결 thread 의 checkpoint 입니다. 안건 제목·적용 전 결과가 들어 있어 노트와 같이 지웁니다."""
+    threads = [f"{note_id}:{name}" for note_id in note_ids for name in _LINK_THREADS]
+    session = current_session()
+    return sum(
+        _rowcount(
+            session.execute(
+                delete(record).where(record.thread_id.in_(threads)), execution_options=_UNSYNCED
+            )
+        )
+        for record in _CHECKPOINT_RECORDS
     )
 
 
