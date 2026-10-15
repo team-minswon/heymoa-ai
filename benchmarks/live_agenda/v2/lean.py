@@ -21,7 +21,7 @@ from benchmarks.live_agenda.assign import Promotion
 from benchmarks.live_agenda.run import HOME, build_cases
 from benchmarks.live_agenda.timed import note
 from benchmarks.live_agenda.v2 import score
-from benchmarks.live_agenda.v2.candidates import relation_candidates
+from benchmarks.live_agenda.v2.candidates import coherent, relation_candidates
 from benchmarks.live_agenda.v2.gold import full_refs
 from benchmarks.live_agenda.v2.link import State, run_link
 from benchmarks.live_agenda.v2.link_eval import relation_lines
@@ -96,6 +96,12 @@ def main() -> None:
         help="관계 노드를 4묶음(근거·반대·대응·구체화)으로 묻고 판정",
     )
     parser.add_argument(
+        "--coherent",
+        type=float,
+        default=0.0,
+        help="본문과 인용 발화의 겹침이 이 값 미만인 요약은 관계 후보에서 뺌(0 이면 안 뺌)",
+    )
+    parser.add_argument(
         "--prompt",
         default="",
         help="연결 지시문 이름(예: settle_relate). 주면 analysis 칸을 먼저 받음",
@@ -118,6 +124,7 @@ def main() -> None:
     _RELATE_NODE = args.relate_node
     _GROUPED = args.grouped or bool(args.modules)
     _VARIANT[0] = args.prompt
+    _COHERENT[0] = args.coherent
     if args.modules:
         _MODULES_USED[:] = args.modules.split(",")
         use_modules(_MODULES_USED)
@@ -183,8 +190,11 @@ async def _run(
                 )
                 cands = (
                     relation_candidates(
-                        [i for i in sub if i.id in set(new)],
-                        sorted((i for i in sub if i.id in linked), key=lambda i: max(i.lines)),
+                        [i for i in sub if i.id in set(new) and _ok(i, lines)],
+                        sorted(
+                            (i for i in sub if i.id in linked and _ok(i, lines)),
+                            key=lambda i: max(i.lines),
+                        ),
                         dict(prev.members) if prev is not None and not prev.failed else {},
                     )
                     if _RELATIONS
@@ -242,6 +252,7 @@ async def _run(
             "grouped": _GROUPED,
             "modules": tuple(_MODULES_USED),
             "prompt": _VARIANT[0],
+            "coherent": _COHERENT[0],
         }
 
     got = dict(zip(ids, await asyncio.gather(*(one(m) for m in ids)), strict=True))
@@ -255,6 +266,10 @@ async def _run(
     (out / "lean.md").write_text(report, "utf-8")
     await write_readable(out, cases, got, sonnet_gate, sol)
     print(out)
+
+
+def _ok(item: Any, lines: list[Any]) -> bool:
+    return not _COHERENT[0] or coherent(item, lines, _COHERENT[0])
 
 
 async def _related(
@@ -343,6 +358,7 @@ _RELATIONS = False
 _RELATE_NODE = False
 _MODULES_USED: list[str] = []
 _VARIANT = [""]
+_COHERENT = [0.0]
 _GROUPED = False
 
 

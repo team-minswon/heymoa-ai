@@ -12,7 +12,7 @@ from typing import Any
 
 from benchmarks.live_agenda.v2.prompts import RELATIONS
 
-__all__ = ["MAX_CANDIDATES", "RETRIEVED", "relation_candidates"]
+__all__ = ["MAX_CANDIDATES", "RETRIEVED", "coherent", "relation_candidates"]
 
 MAX_CANDIDATES = 30
 """운영 `relations.yml` 의 `max_candidates` 와 같은 값입니다."""
@@ -51,6 +51,23 @@ def relation_candidates(
         retrieved = [(o.id, "retrieved") for o in ranked[:RETRIEVED]]
         out[item.id] = [*near[: MAX_CANDIDATES - len(retrieved)], *retrieved]
     return out
+
+
+def coherent(item: Any, lines: Sequence[tuple[str, str]], floor: float) -> bool:
+    """요약 본문이 인용한 발화 가운데 하나와 글자 두 개 묶음으로 `floor` 이상 겹치나입니다.
+
+    인용이 틀린 요약(본문과 무관한 발화를 인용)은 관계를 판단할 근거가 없어 관계 후보에서 뺍니다.
+    """
+    body = _grams(item.content)
+    if not body:
+        return False
+    return (
+        max(
+            (len(body & _grams(lines[k][1])) / len(body) for k in item.lines if k < len(lines)),
+            default=0.0,
+        )
+        >= floor
+    )
 
 
 def _linkable(a: Any, b: Any) -> bool:
