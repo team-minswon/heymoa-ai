@@ -93,6 +93,11 @@ def main() -> None:
         help="관계 노드를 4묶음(근거·반대·대응·구체화)으로 묻고 판정",
     )
     parser.add_argument(
+        "--prompt",
+        default="",
+        help="연결 지시문 이름(예: settle_relate). 주면 analysis 칸을 먼저 받음",
+    )
+    parser.add_argument(
         "--modules",
         default="",
         help="켤 관계 모듈(prompts/v2/relations/<이름>.md, 쉼표). 주면 묶음 판정",
@@ -109,6 +114,7 @@ def main() -> None:
     _RELATIONS = args.relations
     _RELATE_NODE = args.relate_node
     _GROUPED = args.grouped or bool(args.modules)
+    _VARIANT[0] = args.prompt
     if args.modules:
         _MODULES_USED[:] = args.modules.split(",")
         use_modules(_MODULES_USED)
@@ -186,7 +192,15 @@ async def _run(
                     len(sub) < _FRESH_UNTIL
                 ):  # 요약이 적은 초반은 직전 결과에 묶이지 않게 매번 전부 넣어 새로 확정합니다
                     got_f = await settle(
-                        style, model, sub, lines[:upto], None, new, cands, grouped=_GROUPED
+                        style,
+                        model,
+                        sub,
+                        lines[:upto],
+                        None,
+                        new,
+                        cands,
+                        grouped=_GROUPED,
+                        variant=_VARIANT[0],
                     )
                     got_f = await _related(model, mid, got_f, sub, linked, new, lines[:upto])
                     periodic.append((upto, sub, got_f))
@@ -200,7 +214,15 @@ async def _run(
                 else:
                     live = _as_state(prev) if anchor and prev is not None else None
                     got_p = await settle(
-                        style, model, sub, lines[:upto], live, new, cands, grouped=_GROUPED
+                        style,
+                        model,
+                        sub,
+                        lines[:upto],
+                        live,
+                        new,
+                        cands,
+                        grouped=_GROUPED,
+                        variant=_VARIANT[0],
                     )
                 got_p = await _related(model, mid, got_p, sub, linked, new, lines[:upto])
                 periodic.append((upto, sub, got_p))
@@ -216,6 +238,7 @@ async def _run(
             "periodic": periodic,
             "grouped": _GROUPED,
             "modules": tuple(_MODULES_USED),
+            "prompt": _VARIANT[0],
         }
 
     got = dict(zip(ids, await asyncio.gather(*(one(m) for m in ids)), strict=True))
@@ -316,6 +339,7 @@ _RRF_REPS = False
 _RELATIONS = False
 _RELATE_NODE = False
 _MODULES_USED: list[str] = []
+_VARIANT = [""]
 _GROUPED = False
 
 
@@ -365,7 +389,9 @@ async def _incremental(
     live = _as_state(
         Settled({p: prev.members.get(p) for p in rep_ids}, prev.agendas, prev.status, False, 0)
     )
-    got = await settle(style, model, send, lines, live, new or (), cands, grouped=_GROUPED)
+    got = await settle(
+        style, model, send, lines, live, new or (), cands, grouped=_GROUPED, variant=_VARIANT[0]
+    )
     if got.failed:
         return got
     mapping = score.align(

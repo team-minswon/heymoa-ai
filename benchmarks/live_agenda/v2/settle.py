@@ -33,10 +33,43 @@ class Settled:
 
 
 _TRIES = 3
+STOPS = [
+    "같은 대상",
+    "나란한 대안",
+    "반복·찬성",
+    "시간 순서",
+    "방향 뒤집힘",
+    "막연한 할 일",
+    "해당 없음",
+]
+"""관계로 잇지 않는 쌍의 사유입니다(settle_relate.md 「관계로 잇지 않는 쌍」과 같은 목록)."""
 
 
-def _link_schema(labels: Sequence[str], grouped: bool = False) -> dict[str, Any]:
+def _link_schema(
+    labels: Sequence[str], grouped: bool = False, analysis: bool = False
+) -> dict[str, Any]:
     schema = _schema(labels)
+    if analysis:  # 판정 순서를 먼저 적고, 관계는 후보 쌍마다 판정 칸 하나로 받습니다
+        schema["properties"] = {"analysis": {"type": "string"}, **schema["properties"]}
+        schema["required"] = ["analysis", *schema["required"]]
+        schema["properties"]["relations"] = {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "source": {"type": "string", "enum": list(labels)},
+                    "target": {"type": "string", "enum": list(labels)},
+                    "type": {"type": "string", "enum": list(GROUPS)},
+                    "stop": {"type": "string", "enum": STOPS},
+                    "reason": {"type": "string"},
+                    "holds": {"type": "boolean"},
+                },
+                "required": ["source", "target", "type", "stop", "reason", "holds"],
+                "additionalProperties": False,
+            },
+        }
+        schema["required"] = [*schema["required"], "relations"]
+        return schema
     item: dict[str, Any] = {
         "source": {"type": "string", "enum": list(labels)},
         "type": {"type": "string", "enum": list(GROUPS if grouped else RELATIONS)},
@@ -101,6 +134,7 @@ async def settle(
     new: Sequence[str] = (),
     candidates: dict[str, list[tuple[str, str]]] | None = None,
     grouped: bool = False,
+    variant: str = "",
 ) -> Settled:
     """`new` 가 있으면 안건 확정과 함께 그 요약들의 관계 간선도 냅니다(연결 호출).
 
@@ -129,6 +163,9 @@ async def settle(
             if grouped
             else ("settle_link", _link_schema(labels))
         )
+        if variant:
+            name, schema = variant, _link_schema(labels, grouped=True, analysis=True)
+            human = _as_blocks(human)
     tokens = len(_ENC.encode(prompt(name) + human))
     out = None
     for _ in range(
@@ -174,7 +211,8 @@ def _edges(
         if src.id not in new and dst.id not in new:
             continue
         if grouped:
-            kind = member_of(GROUPS.get(r["type"], ()), src, dst) if r.get("holds") else None
+            ok = r.get("holds") and r.get("stop", "해당 없음") == "해당 없음"
+            kind = member_of(GROUPS.get(r["type"], ()), src, dst) if ok else None
             if kind is not None:
                 kept[(src.id, kind, dst.id)] = None
             continue
@@ -238,3 +276,19 @@ def _render(
             + ("\n".join(attach) or "(없음)")
         )
     return "\n\n".join(parts)
+
+
+def _as_blocks(human: str) -> str:
+    """입력을 지시문이 설명하는 이름 붙은 구획으로 바꿉니다. 내용은 그대로이고 비어 있는 옛 연결 노드 칸만 뺍니다."""
+    text = (
+        human.replace("요약:\n", "SUMMARIES:\n", 1)
+        .replace("회의 중에 정한 안건:\n", "PRIOR_AGENDAS:\n", 1)
+        .replace("\n회의 중 소속:\n", "\nPRIOR_MEMBERS:\n", 1)
+        .replace("\n회의 중 기다리던 요약:\n(없음)", "")
+        .replace("\n회의 중 관계:\n(없음)", "")
+        .replace("<new_summaries>", "NEW_SUMMARIES: ")
+        .replace("</new_summaries>", "")
+        .replace("<relation_candidates>\n", "RELATION_CANDIDATES:\n")
+        .replace("\n</relation_candidates>", "")
+    )
+    return text

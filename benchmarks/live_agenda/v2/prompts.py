@@ -26,6 +26,7 @@ def prompt(name: str) -> str:
         .replace("{relations}", _relations_text())
         .replace("{questions}", _questions_text())
         .replace("{groups}", _groups_text())
+        .replace("{groups_plain}", _groups_text(notes=False))
     )
 
 
@@ -68,7 +69,7 @@ def group_of(relation: str) -> str:
     return next(g for g, members in GROUPS.items() if relation in members)
 
 
-def _groups_text() -> str:
+def _groups_text(notes: bool = True) -> str:
     """켜 둔 관계 모듈마다 `<relation>` 구획 하나입니다. 묶음 안 세부 종류는 출발·도착 종류로 갈리므로 따로 고르게 하지 않습니다."""
     blocks = []
     for group, members in GROUPS.items():
@@ -77,7 +78,7 @@ def _groups_text() -> str:
             f'<relation name="{group}">',
             "질문: " + " 또는 ".join(r["question"] for r in rules),
         ]
-        if _NOTES.get(group):
+        if notes and _NOTES.get(group):
             lines.append(_NOTES[group])
         for r in rules:
             same = " 출발과 도착은 같은 종류여야 합니다." if r.get("same_kind_only") else ""
