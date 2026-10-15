@@ -3,7 +3,7 @@ from collections.abc import Mapping, Sequence
 
 from heymoa.application.dto.prompts import PromptActivationDto, PromptOrigin, PromptVersionDto
 
-__all__ = ["PromptVersions"]
+__all__ = ["PinnedPromptMissingError", "PromptVersions"]
 
 
 class PromptVersions(ABC):
@@ -45,3 +45,7 @@ class PromptVersions(ABC):
     @abstractmethod
     async def load_activations(self) -> Sequence[PromptActivationDto]:
         """모든 활성화 이력입니다. 이름, 활성화 순입니다."""
+
+
+class PinnedPromptMissingError(LookupError):
+    """실행이 지정한 프롬프트 버전이 없습니다. yml 로 대신 돌면 후보를 돌렸다고 믿는 결과가 운영 프롬프트로 나옵니다."""

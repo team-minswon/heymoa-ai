@@ -84,6 +84,7 @@ from heymoa.infrastructure.persistence.checkpoints.checkpoint_saver import PgChe
 from heymoa.infrastructure.persistence.checkpoints.turn_fence import PgTurnFence
 from heymoa.infrastructure.persistence.database.engine import create_engine
 from heymoa.infrastructure.persistence.database.transaction_runner import TransactionRunner
+from heymoa.infrastructure.persistence.prompts.prompt_version_dao import PromptVersionDao
 from heymoa.infrastructure.persistence.search import Embeddings
 from heymoa.infrastructure.persistence.turn_heartbeat import ValkeyTurnHeartbeat
 from heymoa.infrastructure.persistence.turn_stream import ValkeyTurnStream
@@ -171,7 +172,7 @@ async def container(
     web_http = httpx.AsyncClient()
     stream = create_valkey(resolved.stream)
     fallbacks = policy.prompt_fallbacks
-    prompts = build_prompts(resolved.observability, policy, fallbacks)
+    prompts = build_prompts(registry.get(PromptVersionDao), fallbacks)
     audit = _start_prompt_audit(resolved.observability, policy, fallbacks)
     live: tuple[asyncio.Task[None], ...] = ()
     queue: asyncio.Task[None] | None = None
