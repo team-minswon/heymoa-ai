@@ -36,8 +36,8 @@ class _Source(PromptSource):
         if name in self._broken:
             raise RuntimeError(name)
         if name not in self._production:
-            return ResolvedPrompt("코드-본문", None)
-        return ResolvedPrompt(self._production[name], object())
+            return ResolvedPrompt(name, "코드-본문")
+        return ResolvedPrompt(name, self._production[name], object())
 
 
 def _warnings(caplog: pytest.LogCaptureFixture) -> list[str]:

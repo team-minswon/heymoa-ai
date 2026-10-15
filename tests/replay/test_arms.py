@@ -13,4 +13,4 @@ async def test_부른_이름마다_본문_sha를_남긴다() -> None:
 
     await prompts.resolve("live/context")
 
-    assert prompts.versions == {"live/context": ResolvedPrompt("지시", None).version}
+    assert prompts.versions == {"live/context": ResolvedPrompt("chat/note", "지시").version}

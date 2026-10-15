@@ -3,6 +3,9 @@
 어떻게 만드는지는 `models.py`에 있습니다. 여기는 몇 개 만드는지만 봅니다.
 """
 
+from collections.abc import Sequence
+
+from langchain_core.callbacks import BaseCallbackHandler
 from langchain_core.language_models import BaseChatModel
 
 from heymoa.application.policies.nodes import NodeSpec
@@ -21,11 +24,14 @@ class ModelRegistry:
         *,
         timeout_seconds: float,
         providers: tuple[str, ...],
+        callbacks: Sequence[BaseCallbackHandler] = (),
     ) -> None:
+        """`callbacks` 는 이 registry 가 만드는 모든 클라이언트에 붙습니다. 운영 조립은 호출 기록기를 넘깁니다."""
         self._api_key = api_key
         self._base_url = base_url
         self._timeout_seconds = timeout_seconds
         self._providers = providers
+        self._callbacks = list(callbacks)
         self._models: dict[tuple[object, ...], BaseChatModel] = {}
 
     def chat_model(
@@ -56,5 +62,6 @@ class ModelRegistry:
                 self._api_key,
                 self._base_url,
                 timeout_seconds=self._timeout_seconds,
+                callbacks=self._callbacks,
             )
         return self._models[key]

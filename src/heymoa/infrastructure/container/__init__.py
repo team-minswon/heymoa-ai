@@ -65,6 +65,7 @@ from heymoa.infrastructure.container.live_lanes import (
 )
 from heymoa.infrastructure.injection import Registry
 from heymoa.infrastructure.llm import drift
+from heymoa.infrastructure.llm.call_recorder import ModelCallRecorder
 from heymoa.infrastructure.llm.prompts import (
     ProductionPrompts,
     PromptSource,
@@ -79,6 +80,7 @@ from heymoa.infrastructure.llm.tokenizer import TiktokenCodec
 from heymoa.infrastructure.llm.web_search import GatewayWebSearch
 from heymoa.infrastructure.observability.database import OtelTransactionMetrics
 from heymoa.infrastructure.observability.loop_lag import LoopLagObserver
+from heymoa.infrastructure.observability.model_calls import ModelCallObserver
 from heymoa.infrastructure.observability.tasks import report_task_exit
 from heymoa.infrastructure.persistence.agendas.agenda_index_dao import AgendaIndexDao
 from heymoa.infrastructure.persistence.checkpoints.checkpoint_saver import PgCheckpointSaver
@@ -315,6 +317,7 @@ def build_models(settings: Settings, policies: Policies) -> ModelRegistry:
         settings.llm.base_url,
         timeout_seconds=policies.gateway.request_timeout_seconds,
         providers=policies.gateway.allowed_providers,
+        callbacks=(ModelCallRecorder(ModelCallObserver()),),
     )
 
 

@@ -51,7 +51,7 @@ def test_대조가_실제로_production_본문을_읽는다() -> None:
 
     class _Recording(_Client):
         def get_prompt(self, name: str, /, **kwargs: Any) -> Any:
-            seen.append(ResolvedPrompt("코드-본문", None))
+            seen.append(ResolvedPrompt("chat/note", "코드-본문"))
             return _Prompt("코드-본문")
 
     _check(_Recording("코드-본문"), FALLBACKS)

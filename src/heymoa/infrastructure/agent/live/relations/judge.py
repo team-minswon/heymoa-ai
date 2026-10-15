@@ -35,7 +35,7 @@ class LiveRelationJudge(RelationJudge):
         self._policy = policy
 
     async def judge_relations(self, query: RelationQueryDto) -> Mapping[str, Sequence[int]]:
-        prompt = ResolvedPrompt(render_relation_instructions(query.kind, query.questions), None)
+        prompt = ResolvedPrompt("", render_relation_instructions(query.kind, query.questions))
         source = RelationPromptInput(query.kind, query.content, query.utterance, query.context)
         response = await invoke_json(
             self._model,

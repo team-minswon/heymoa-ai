@@ -20,6 +20,7 @@ __all__ = [
     "Stable",
     "StaticPrompts",
     "call_linked",
+    "with_prompt_metadata",
     "per_run",
     "stable",
 ]
@@ -46,8 +47,10 @@ def per_run(*messages: BaseMessage) -> PerRun:
 
 
 class ResolvedPrompt(NamedTuple):
+    name: str
+    """`prompts.yml` 의 이름입니다. 코드가 그 자리에서 만든 지시는 비어 있고 버전 라벨을 달지 않습니다."""
     text: str
-    langfuse_prompt: Any | None
+    langfuse_prompt: Any | None = None
 
     @property
     def version(self) -> str:
@@ -68,7 +71,7 @@ class StaticPrompts(PromptSource):
         self._prompts = prompts
 
     async def resolve(self, name: str) -> ResolvedPrompt:
-        return ResolvedPrompt(self._prompts[name], None)
+        return ResolvedPrompt(name, self._prompts[name])
 
 
 class LangfusePrompts(PromptSource):
@@ -88,7 +91,7 @@ class LangfusePrompts(PromptSource):
             max_retries=self._fetch.max_retries,
             fetch_timeout_seconds=self._fetch.timeout_seconds,
         )
-        return ResolvedPrompt(prompt.prompt, None if prompt.is_fallback else prompt)
+        return ResolvedPrompt(name, prompt.prompt, None if prompt.is_fallback else prompt)
 
 
 class ProductionPrompts(PromptSource):
@@ -119,7 +122,7 @@ class ProductionPrompts(PromptSource):
             max_retries=self._fetch.max_retries,
             fetch_timeout_seconds=self._fetch.timeout_seconds,
         )
-        return ResolvedPrompt(prompt.prompt, prompt)
+        return ResolvedPrompt(name, prompt.prompt, prompt)
 
 
 async def call_linked(
@@ -146,8 +149,22 @@ async def call_linked(
     (langfuse#5374), 메시지 인스턴스는 전사에 섞인 `{}`를 변수로 오해하지 않습니다.
     """
     prefix = (*fixed, *shared)
+    config = with_prompt_metadata(config, resolved)
     if resolved.langfuse_prompt is None:
         return await model.ainvoke([*prefix, *history], config=config)
     template = ChatPromptTemplate.from_messages([*prefix, MessagesPlaceholder(HISTORY)])
     template.metadata = {"langfuse_prompt": resolved.langfuse_prompt}
     return await (template | model).ainvoke({HISTORY: list(history)}, config=config)
+
+
+def with_prompt_metadata(config: RunnableConfig | None, resolved: ResolvedPrompt) -> RunnableConfig:
+    """호출 기록기가 읽는 프롬프트 이름·버전을 이 호출의 metadata 에 답니다."""
+    given: RunnableConfig = config or {}
+    if not resolved.name:
+        return given
+    metadata = {
+        **given.get("metadata", {}),
+        "prompt": resolved.name,
+        "prompt_version": resolved.version,
+    }
+    return {**given, "metadata": metadata}

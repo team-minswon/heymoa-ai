@@ -24,7 +24,7 @@ from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.runnables import Runnable, RunnableConfig
 
 from heymoa.application.identifiers.tsid import Tsid
-from heymoa.infrastructure.llm.prompts import ResolvedPrompt
+from heymoa.infrastructure.llm.prompts import ResolvedPrompt, with_prompt_metadata
 
 __all__ = ["cache_key", "invoke_json", "bind_structured_output"]
 
@@ -105,6 +105,7 @@ async def invoke_json(
     """
     bound = bind_structured_output(model, schema, key)
     messages = [SystemMessage(prompt.text), HumanMessage(rendered)]
+    config = with_prompt_metadata(config, prompt)
     if prompt.langfuse_prompt is None:
         return await bound.ainvoke(messages, config=config)
     # 링크는 template 의 `on_chain_start` 에서만 등록됩니다. 모델 config 의 metadata 로

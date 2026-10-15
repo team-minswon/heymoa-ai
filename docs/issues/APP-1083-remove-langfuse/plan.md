@@ -21,7 +21,8 @@
 
 | 파일 | 지금 무엇인가 | 무엇으로 바뀌나 |
 |---|---|---|
-| `src/heymoa/infrastructure/observability/model_calls.py` | (신규) | 모델 호출 기록기. LangChain 콜백으로 시작에서 run id별 프롬프트 metadata를 받아 두고, 끝·오류에서 `heymoa.model.call`·`tokens`·`cost` 를 남긴다. 예외를 삼킨다 |
+| `src/heymoa/infrastructure/llm/call_recorder.py` | (신규) | LangChain 콜백. 시작에서 run id별 프롬프트 metadata를 받아 두고 끝·오류에서 관측에 넘긴다. 콜백 예외는 LangChain이 삼킨다 |
+| `src/heymoa/infrastructure/observability/model_calls.py` | (신규) | LangChain을 모르는 관측 객체. `heymoa.model.call`·`tokens`·`cost` 를 그린다. 계측 계층은 그래프 프레임워크를 import하지 못한다(import-linter 계약) |
 | `src/heymoa/infrastructure/llm/cost_tap.py` | (신규) | 게이트웨이 httpx transport 래퍼. 응답 바이트를 그대로 흘리며 마지막 사용량의 `id`·`usage.cost` 를 읽어 상한 있는 맵에 둔다. 기록기가 응답 id로 꺼낸다. 본문 해석은 `benchmarks/budget/reading.py` 와 같은 규칙인데, 제품이 벤치마크를 import할 수 없으므로 제품 쪽에 두고 벤치마크가 이것을 쓰게 바꾼다 |
 | `src/heymoa/infrastructure/llm/models.py`·`registry.py` | 클라이언트마다 SDK 기본 httpx를 쓴다 | `ModelRegistry` 가 cost tap을 단 httpx 클라이언트 하나와 기록기 하나를 만들어 `build` 에 넘긴다. 닫는 것은 registry의 수명이다 |
 | `src/heymoa/infrastructure/llm/prompts.py` | `ResolvedPrompt(text, langfuse_prompt)` | `ResolvedPrompt(name, text)`. `call_linked` 는 `config.metadata` 에 이름·버전을 싣는다. `LangfusePrompts`·`ProductionPrompts` 삭제 |
@@ -37,7 +38,7 @@
 | `pyproject.toml`·`uv.lock`·`.env.example` | `langfuse` 패키지·import-linter 계약 이름·키 예시 | 패키지 제거, 계약은 container 금지만 |
 | `docs/design/*`·`docs/llmops/*`·`tests/evaluation/README.md` | Langfuse 설명 | 지금 구조로 |
 
-배치를 정한 이유 하나: 기록기는 메트릭을 그리는 관측 어댑터라 `observability/` 에, cost tap은 게이트웨이 전송을 감싸는 것이라 `llm/` 에 둔다. 둘은 응답 id 하나로만 만난다.
+배치를 정한 이유: 콜백은 LangChain을 알아야 해서 `llm/` 에, 메트릭은 `observability/` 에 둔다(계측 계층은 그래프 프레임워크를 import하지 못한다). cost tap은 게이트웨이 전송을 감싸는 것이라 `llm/` 에 둔다. 콜백과 cost tap은 응답 id 하나로만 만난다.
 
 ## 순서
 

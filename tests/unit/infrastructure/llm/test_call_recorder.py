@@ -1,0 +1,112 @@
+"""모델 호출 기록기 — 실제 LangChain 콜백 경로로 프롬프트 라벨과 토큰이 남는지 봅니다."""
+
+from typing import Any
+
+import pytest
+from langchain_core.language_models import BaseChatModel
+from langchain_core.language_models.fake_chat_models import FakeMessagesListChatModel
+from langchain_core.messages import AIMessage, BaseMessage
+from langchain_core.outputs import ChatResult
+from opentelemetry.sdk.metrics import MeterProvider
+from opentelemetry.sdk.metrics.export import InMemoryMetricReader, Sum
+
+from heymoa.infrastructure.llm.call_recorder import ModelCallRecorder
+from heymoa.infrastructure.llm.prompts import ResolvedPrompt, with_prompt_metadata
+from heymoa.infrastructure.observability.model_calls import ModelCallLabels, ModelCallObserver
+
+PROMPT = ResolvedPrompt("chat/note", "지시")
+USAGE = {
+    "input_tokens": 100,
+    "output_tokens": 20,
+    "total_tokens": 120,
+    "input_token_details": {"cache_read": 60},
+}
+
+
+class _Metrics:
+    def __init__(self) -> None:
+        self.reader = InMemoryMetricReader()
+        self.observer = ModelCallObserver(
+            MeterProvider(metric_readers=[self.reader]).get_meter("t")
+        )
+
+    def series(self, name: str) -> dict[tuple[tuple[str, Any], ...], int]:
+        data = self.reader.get_metrics_data()
+        return {
+            tuple(sorted((point.attributes or {}).items())): int(point.value)
+            for resource in (data.resource_metrics if data else ())
+            for scope in resource.scope_metrics
+            for metric in scope.metrics
+            if metric.name == name and isinstance(metric.data, Sum)
+            for point in metric.data.data_points
+        }
+
+
+def _model(recorder: ModelCallRecorder) -> BaseChatModel:
+    message = AIMessage("답", usage_metadata=USAGE)
+    return FakeMessagesListChatModel(responses=[message], callbacks=[recorder])
+
+
+class _Failing(BaseChatModel):
+    @property
+    def _llm_type(self) -> str:
+        return "failing"
+
+    def _generate(self, messages: list[BaseMessage], *args: Any, **kwargs: Any) -> ChatResult:
+        raise RuntimeError("게이트웨이 오류")
+
+
+async def test_호출이_끝나면_프롬프트_이름과_버전_라벨로_센다() -> None:
+    metrics = _Metrics()
+    await _model(ModelCallRecorder(metrics.observer)).ainvoke(
+        "질문", config=with_prompt_metadata(None, PROMPT)
+    )
+    labels = dict(next(iter(metrics.series("heymoa.model.call"))))
+    assert (labels["prompt"], labels["prompt_version"]) == (
+        "chat/note",
+        PROMPT.version.removeprefix("sha256:")[:12],
+    )
+
+
+async def test_캐시_읽기_토큰은_따로_센다() -> None:
+    metrics = _Metrics()
+    await _model(ModelCallRecorder(metrics.observer)).ainvoke(
+        "질문", config=with_prompt_metadata(None, PROMPT)
+    )
+    kinds = {
+        dict(key)["kind"]: value for key, value in metrics.series("heymoa.model.tokens").items()
+    }
+    assert kinds["cache_read"] == 60
+
+
+async def test_프롬프트_없이_부른_호출은_none_이다() -> None:
+    metrics = _Metrics()
+    await _model(ModelCallRecorder(metrics.observer)).ainvoke("질문")
+    labels = dict(next(iter(metrics.series("heymoa.model.call"))))
+    assert (labels["prompt"], labels["prompt_version"]) == ("none", "none")
+
+
+async def test_코드가_만든_지시는_버전을_달지_않는다() -> None:
+    metrics = _Metrics()
+    await _model(ModelCallRecorder(metrics.observer)).ainvoke(
+        "질문", config=with_prompt_metadata(None, ResolvedPrompt("", "매번 다른 지시"))
+    )
+    labels = dict(next(iter(metrics.series("heymoa.model.call"))))
+    assert labels["prompt_version"] == "none"
+
+
+async def test_실패한_호출은_error_로_센다() -> None:
+    metrics = _Metrics()
+    with pytest.raises(RuntimeError):
+        await _Failing(callbacks=[ModelCallRecorder(metrics.observer)]).ainvoke("질문")
+    labels = dict(next(iter(metrics.series("heymoa.model.call"))))
+    assert labels["outcome"] == "error"
+
+
+async def test_기록이_실패해도_호출_결과는_돌아온다() -> None:
+    class _Broken(ModelCallObserver):
+        def report_call(self, labels: ModelCallLabels, usage: Any) -> None:
+            raise RuntimeError("계측 오류")
+
+    answer = await _model(ModelCallRecorder(_Broken())).ainvoke("질문")
+    assert answer.content == "답"
