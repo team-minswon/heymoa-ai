@@ -11,6 +11,7 @@ from langchain_core.callbacks import BaseCallbackHandler
 from langchain_core.messages import BaseMessage
 from langchain_core.outputs import ChatGeneration, LLMResult
 
+from heymoa.infrastructure.llm.cost_tap import CostLedger
 from heymoa.infrastructure.observability.model_calls import ModelCallLabels, ModelCallObserver
 
 __all__ = ["ModelCallRecorder"]
@@ -26,8 +27,10 @@ class ModelCallRecorder(BaseCallbackHandler):
     run_inline = True
     """루프에서 바로 부릅니다. 스레드로 넘기면 라벨 맵을 여러 스레드가 만집니다."""
 
-    def __init__(self, observer: ModelCallObserver) -> None:
+    def __init__(self, observer: ModelCallObserver, ledger: CostLedger | None = None) -> None:
+        """`ledger` 는 게이트웨이 transport 가 채우는 실비입니다. 없으면 비용을 세지 않습니다."""
         self._observer = observer
+        self._ledger = ledger
         self._started: dict[UUID, ModelCallLabels] = {}
         """끝이나 오류에서 꺼냅니다. 둘 중 하나는 반드시 오므로 쌓이지 않습니다."""
 
@@ -51,17 +54,27 @@ class ModelCallRecorder(BaseCallbackHandler):
     def on_llm_end(self, response: LLMResult, *, run_id: UUID, **kwargs: Any) -> None:
         labels = self._started.pop(run_id, None)
         if labels is not None:
-            self._observer.report_call(labels, _usage_of(response))
+            self._observer.report_call(labels, _usage_of(response), self._take_cost(response))
 
     def on_llm_error(self, error: BaseException, *, run_id: UUID, **kwargs: Any) -> None:
         labels = self._started.pop(run_id, None)
         if labels is not None:
             self._observer.report_failure(labels)
 
+    def _take_cost(self, response: LLMResult) -> float | None:
+        message = _message_of(response)
+        response_id = message.response_metadata.get("id") if message is not None else None
+        if self._ledger is None or not isinstance(response_id, str):
+            return None
+        return self._ledger.take_cost(response_id)
+
+
+def _message_of(response: LLMResult) -> BaseMessage | None:
+    first = response.generations[0] if response.generations else []
+    return first[0].message if first and isinstance(first[0], ChatGeneration) else None
+
 
 def _usage_of(response: LLMResult) -> dict[str, Any] | None:
-    first = response.generations[0] if response.generations else []
-    if first and isinstance(first[0], ChatGeneration):
-        usage = getattr(first[0].message, "usage_metadata", None)
-        return dict(usage) if usage else None
-    return None
+    message = _message_of(response)
+    usage = getattr(message, "usage_metadata", None)
+    return dict(usage) if usage else None

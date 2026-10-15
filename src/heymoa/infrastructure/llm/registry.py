@@ -5,6 +5,7 @@
 
 from collections.abc import Sequence
 
+import httpx
 from langchain_core.callbacks import BaseCallbackHandler
 from langchain_core.language_models import BaseChatModel
 
@@ -25,13 +26,18 @@ class ModelRegistry:
         timeout_seconds: float,
         providers: tuple[str, ...],
         callbacks: Sequence[BaseCallbackHandler] = (),
+        http_client: httpx.AsyncClient | None = None,
     ) -> None:
-        """`callbacks` 는 이 registry 가 만드는 모든 클라이언트에 붙습니다. 운영 조립은 호출 기록기를 넘깁니다."""
+        """`callbacks`·`http_client` 는 이 registry 가 만드는 모든 클라이언트에 붙습니다.
+
+        운영 조립은 호출 기록기와 실비를 읽는 게이트웨이 클라이언트를 넘깁니다. 안 넘기면 LangChain 기본입니다.
+        """
         self._api_key = api_key
         self._base_url = base_url
         self._timeout_seconds = timeout_seconds
         self._providers = providers
         self._callbacks = list(callbacks)
+        self._http = {} if http_client is None else {"http_async_client": http_client}
         self._models: dict[tuple[object, ...], BaseChatModel] = {}
 
     def chat_model(
@@ -63,5 +69,6 @@ class ModelRegistry:
                 self._base_url,
                 timeout_seconds=self._timeout_seconds,
                 callbacks=self._callbacks,
+                **self._http,
             )
         return self._models[key]

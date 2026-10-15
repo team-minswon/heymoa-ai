@@ -66,6 +66,7 @@ from heymoa.infrastructure.container.live_lanes import (
 from heymoa.infrastructure.injection import Registry
 from heymoa.infrastructure.llm import drift
 from heymoa.infrastructure.llm.call_recorder import ModelCallRecorder
+from heymoa.infrastructure.llm.cost_tap import CostLedger, build_gateway_http_client
 from heymoa.infrastructure.llm.prompts import (
     ProductionPrompts,
     PromptSource,
@@ -174,6 +175,10 @@ async def container(
     registry.singleton(Embeddings, embeddings)
     judge_http = build_judge_client(resolved, policy)
     web_http = httpx.AsyncClient()
+    cost_ledger = CostLedger()
+    model_http = build_gateway_http_client(
+        resolved.llm.base_url, policy.gateway.request_timeout_seconds, cost_ledger
+    )
     stream = create_valkey(resolved.stream)
     fallbacks = policy.prompt_fallbacks
     prompts = build_prompts(registry.get(PromptVersionDao), fallbacks)
@@ -193,7 +198,7 @@ async def container(
         logger.info("조립을 마쳤습니다: db=%s", build_host_of(resolved.database.url))
         tokenizer = TiktokenCodec()
         await _verify_standard(resolved, policy, embeddings)
-        models = build_models(resolved, policy)
+        models = build_models(resolved, policy, model_http, cost_ledger)
         # 하나를 만들어 조립과 실시간 lane 에 같이 넘깁니다. Langfuse 연결이 한 벌이어야 합니다.
         tracing = observability.build_callback_factory(resolved.observability)
         assembled = assemble(
@@ -278,6 +283,7 @@ async def container(
         await server.aclose()
         await embedding_http.aclose()
         await web_http.aclose()
+        await model_http.aclose()
         embedding_sync_http.close()  # noqa: ASYNC212 — 요청을 안 보낸 풀이라 닫을 연결이 없습니다
         if judge_http is not None:
             await judge_http.aclose()
@@ -310,14 +316,23 @@ def _start_prompt_audit(
     )
 
 
-def build_models(settings: Settings, policies: Policies) -> ModelRegistry:
-    """모델 게이트웨이 한 벌입니다. 실시간 lane 의 관계 판정도 같은 벌을 씁니다."""
+def build_models(
+    settings: Settings,
+    policies: Policies,
+    http_client: httpx.AsyncClient | None = None,
+    ledger: CostLedger | None = None,
+) -> ModelRegistry:
+    """모델 게이트웨이 한 벌입니다. 실시간 lane 의 관계 판정도 같은 벌을 씁니다.
+
+    운영 조립은 실비를 읽는 클라이언트와 그 장부를 넘깁니다. 조립 검증 테스트는 안 넘겨 LangChain 기본으로 돕니다.
+    """
     return ModelRegistry(
         settings.llm.api_key.get_secret_value(),
         settings.llm.base_url,
         timeout_seconds=policies.gateway.request_timeout_seconds,
         providers=policies.gateway.allowed_providers,
-        callbacks=(ModelCallRecorder(ModelCallObserver()),),
+        callbacks=(ModelCallRecorder(ModelCallObserver(), ledger),),
+        http_client=http_client,
     )
 
 

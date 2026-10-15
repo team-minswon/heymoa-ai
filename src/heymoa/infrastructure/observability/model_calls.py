@@ -31,10 +31,18 @@ class ModelCallObserver:
         selected = meter or metrics.get_meter(__name__)
         self._calls = selected.create_counter("heymoa.model.call")
         self._tokens = selected.create_counter("heymoa.model.tokens")
+        self._cost = selected.create_counter("heymoa.model.cost", unit="USD")
 
-    def report_call(self, labels: ModelCallLabels, usage: Mapping[str, Any] | None) -> None:
-        """끝난 호출입니다. 사용량은 게이트웨이·LangChain 어느 모양이든 받습니다."""
+    def report_call(
+        self, labels: ModelCallLabels, usage: Mapping[str, Any] | None, cost: float | None
+    ) -> None:
+        """끝난 호출입니다. 사용량은 게이트웨이·LangChain 어느 모양이든 받습니다.
+
+        실비를 못 받은 호출은 비용을 올리지 않습니다. 0 으로 세면 공짜로 읽힙니다.
+        """
         base = labels.as_attributes()
+        if cost is not None:
+            self._cost.add(cost, base)
         self._calls.add(1, {**base, "outcome": "ok"})
         counted = normalize(usage)
         for kind, count in (

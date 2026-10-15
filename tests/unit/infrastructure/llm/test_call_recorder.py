@@ -11,6 +11,7 @@ from opentelemetry.sdk.metrics import MeterProvider
 from opentelemetry.sdk.metrics.export import InMemoryMetricReader, Sum
 
 from heymoa.infrastructure.llm.call_recorder import ModelCallRecorder
+from heymoa.infrastructure.llm.cost_tap import CostLedger
 from heymoa.infrastructure.llm.prompts import ResolvedPrompt, with_prompt_metadata
 from heymoa.infrastructure.observability.model_calls import ModelCallLabels, ModelCallObserver
 
@@ -105,8 +106,35 @@ async def test_실패한_호출은_error_로_센다() -> None:
 
 async def test_기록이_실패해도_호출_결과는_돌아온다() -> None:
     class _Broken(ModelCallObserver):
-        def report_call(self, labels: ModelCallLabels, usage: Any) -> None:
+        def report_call(self, labels: ModelCallLabels, usage: Any, cost: float | None) -> None:
             raise RuntimeError("계측 오류")
 
     answer = await _model(ModelCallRecorder(_Broken())).ainvoke("질문")
     assert answer.content == "답"
+
+
+async def test_장부에_있는_실비를_그_호출의_비용으로_센다() -> None:
+    metrics = _Metrics()
+    ledger = CostLedger()
+    ledger.record_cost("resp-1", 0.0012)
+    message = AIMessage("답", usage_metadata=USAGE, response_metadata={"id": "resp-1"})
+    model = FakeMessagesListChatModel(
+        responses=[message], callbacks=[ModelCallRecorder(metrics.observer, ledger)]
+    )
+    await model.ainvoke("질문", config=with_prompt_metadata(None, PROMPT))
+    data = metrics.reader.get_metrics_data()
+    costs = [
+        point.value
+        for resource in (data.resource_metrics if data else ())
+        for scope in resource.scope_metrics
+        for metric in scope.metrics
+        if metric.name == "heymoa.model.cost" and isinstance(metric.data, Sum)
+        for point in metric.data.data_points
+    ]
+    assert costs == [0.0012]
+
+
+async def test_실비를_못_받은_호출은_비용을_올리지_않는다() -> None:
+    metrics = _Metrics()
+    await _model(ModelCallRecorder(metrics.observer, CostLedger())).ainvoke("질문")
+    assert metrics.series("heymoa.model.cost") == {}
