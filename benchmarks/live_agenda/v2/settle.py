@@ -43,10 +43,12 @@ STOPS = [
     "해당 없음",
 ]
 """관계로 잇지 않는 쌍의 사유입니다(settle_relate.md 「관계로 잇지 않는 쌍」과 같은 목록)."""
+_STOPS_BY_PROMPT = {"settle_relate2": [x for x in STOPS if x != "방향 뒤집힘"]}
+"""settle_relate2 는 방향을 정의에 맞춰 정하게 해서 「방향 뒤집힘」 사유를 없앴습니다(Codex sol 리뷰: 판단 회피 사유)."""
 
 
 def _link_schema(
-    labels: Sequence[str], grouped: bool = False, analysis: bool = False
+    labels: Sequence[str], grouped: bool = False, analysis: bool = False, stops: Sequence[str] = ()
 ) -> dict[str, Any]:
     schema = _schema(labels)
     if analysis:  # 판정 순서를 먼저 적고, 관계는 후보 쌍마다 판정 칸 하나로 받습니다
@@ -60,7 +62,7 @@ def _link_schema(
                     "source": {"type": "string", "enum": list(labels)},
                     "target": {"type": "string", "enum": list(labels)},
                     "type": {"type": "string", "enum": list(GROUPS)},
-                    "stop": {"type": "string", "enum": STOPS},
+                    "stop": {"type": "string", "enum": list(stops or STOPS)},
                     "reason": {"type": "string"},
                     "holds": {"type": "boolean"},
                 },
@@ -164,7 +166,8 @@ async def settle(
             else ("settle_link", _link_schema(labels))
         )
         if variant:
-            name, schema = variant, _link_schema(labels, grouped=True, analysis=True)
+            stops = _STOPS_BY_PROMPT.get(variant, STOPS)
+            name, schema = variant, _link_schema(labels, grouped=True, analysis=True, stops=stops)
             human = _as_blocks(human)
     tokens = len(_ENC.encode(prompt(name) + human))
     out = None
