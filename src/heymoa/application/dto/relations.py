@@ -2,13 +2,24 @@
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from enum import StrEnum
 
+from heymoa.application.dto.agendas import SettleProposalDto
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.policies.relations import RelationRule
 from heymoa.domain.value_objects.proposal import ProposalKind
 from heymoa.domain.value_objects.relation_lifecycle import RelationEventVo
 
-__all__ = ["RelationCountsDto", "RelationHistoryDto", "RelationQueryDto", "RelationQuestionDto"]
+__all__ = [
+    "RelateAnswerDto",
+    "RelateCellDto",
+    "RelateRequestDto",
+    "RelationCountsDto",
+    "RelationHistoryDto",
+    "RelationQueryDto",
+    "RelationQuestionDto",
+    "Stance",
+]
 
 
 @dataclass(frozen=True, slots=True)
@@ -69,3 +80,36 @@ class RelationCountsDto:
     """원장이 거절한 사건마다의 사유입니다."""
     dropped_history: int = 0
     """읽은 이력에서 생애주기 규칙을 어겨 접지 않고 뺀 사건 수입니다."""
+
+
+class Stance(StrEnum):
+    """이유 쪽 사실이 그 결정의 선택에 어느 쪽인가입니다. 유리할 때만 「결정의 이유」입니다."""
+
+    FOR = "FOR"
+    AGAINST = "AGAINST"
+    NEUTRAL = "NEUTRAL"
+
+
+@dataclass(frozen=True, slots=True)
+class RelateRequestDto:
+    """회의 중 관계 호출 하나의 입력입니다. 새 명제와 그 후보만 싣습니다."""
+
+    proposals: tuple[SettleProposalDto, ...]
+    """새 명제와 후보 전부입니다. 이 순서가 모델이 보는 번호입니다."""
+    new: tuple[Tsid, ...]
+    candidates: Mapping[Tsid, tuple[Tsid, ...]]
+    """새 명제마다 관계를 볼 후보입니다. 후보 밖과는 잇지 않습니다."""
+
+
+@dataclass(frozen=True, slots=True)
+class RelateCellDto:
+    """새 명제 하나에 대한 모델의 답입니다. 고른 후보가 없으면 `partner` 가 비어 있습니다."""
+
+    new: Tsid
+    partner: Tsid | None
+    stance: Stance
+
+
+@dataclass(frozen=True, slots=True)
+class RelateAnswerDto:
+    cells: tuple[RelateCellDto, ...]

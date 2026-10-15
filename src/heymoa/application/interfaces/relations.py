@@ -1,10 +1,13 @@
 from abc import ABC, abstractmethod
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from typing import Protocol
 
 from heymoa.application.dto.live.change import ChangeDto
 from heymoa.application.dto.live.snapshot import LiveSnapshotDto
 from heymoa.application.dto.relations import (
+    RelateAnswerDto,
+    RelateRequestDto,
     RelationCountsDto,
     RelationHistoryDto,
     RelationQueryDto,
@@ -27,9 +30,19 @@ __all__ = [
     "RelationLedgerAuthError",
     "RelationLedgerError",
     "RelationLedgerRejectedError",
+    "RelationLinker",
     "RelationClaimRepository",
     "UnjudgedNoteDto",
 ]
+
+
+class RelationLinker(Protocol):
+    async def link_relations(
+        self, request: RelateRequestDto, run_key: str
+    ) -> RelateAnswerDto | None:
+        """새 명제마다 「결정의 이유」 후보 하나와 그 쪽을 고릅니다. 못 읽은 답이 정해진 횟수만큼
+        이어지면 None 입니다. 일시 장애도 같은 횟수 안에서 다시 부르고, 마지막까지 장애면 올립니다."""
+        ...
 
 
 class RelationEventRepository(ABC):

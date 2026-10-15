@@ -25,6 +25,7 @@ from heymoa.infrastructure.agent.analysis.outputs.project_relation import (
     ProjectRelationOutput,
 )
 from heymoa.infrastructure.agent.chatbot.explorers.report import ReportOutput
+from heymoa.infrastructure.agent.live.link.relate_call import relate_output
 from heymoa.infrastructure.agent.live.model_io.output import RawOutput
 from heymoa.infrastructure.tools.plan import Plan
 from tests.unit.application.meeting_analysis.conftest import meeting
@@ -55,6 +56,7 @@ def _ref_siblings(node: Any, path: str = "") -> list[str]:
         link_candidate_output(3, 4),
         link_verify_output(3),
         agenda_link_output(2, 3),
+        relate_output(["P1", "P3"]),
     ],
 )
 def test_출력_스키마의_참조_옆에_키워드가_없습니다(schema: type[BaseModel]) -> None:
