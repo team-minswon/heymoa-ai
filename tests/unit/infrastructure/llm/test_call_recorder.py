@@ -1,6 +1,8 @@
 """모델 호출 기록기 — 실제 LangChain 콜백 경로로 프롬프트 라벨과 토큰이 남는지 봅니다."""
 
+import asyncio
 from typing import Any
+from uuid import uuid4
 
 import pytest
 from langchain_core.language_models import BaseChatModel
@@ -9,6 +11,9 @@ from langchain_core.messages import AIMessage, BaseMessage
 from langchain_core.outputs import ChatResult
 from opentelemetry.sdk.metrics import MeterProvider
 from opentelemetry.sdk.metrics.export import InMemoryMetricReader, Sum
+from opentelemetry.sdk.trace import TracerProvider
+from opentelemetry.sdk.trace.export import SimpleSpanProcessor
+from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 
 from heymoa.infrastructure.llm.call_recorder import ModelCallRecorder
 from heymoa.infrastructure.llm.cost_tap import CostLedger
@@ -154,3 +159,41 @@ async def test_끝난_호출과_실패한_호출의_라벨은_남지_않는다()
     with pytest.raises(RuntimeError):
         await _Failing(callbacks=[recorder]).ainvoke("질문")
     assert recorder._started == {}
+
+
+def test_취소된_호출은_오류가_아니라_cancelled_로_센다() -> None:
+    metrics = _Metrics()
+    recorder = ModelCallRecorder(metrics.observer)
+    run_id = uuid4()
+    recorder.on_chat_model_start({}, [[]], run_id=run_id, metadata={})
+    recorder.on_llm_error(asyncio.CancelledError(), run_id=run_id)
+    labels = dict(next(iter(metrics.series("heymoa.model.call"))))
+    assert labels["outcome"] == "cancelled"
+
+
+def test_끝_콜백이_안_와도_라벨은_상한까지만_쌓인다() -> None:
+    recorder = ModelCallRecorder(_Metrics().observer)
+    for _ in range(1100):
+        recorder.on_chat_model_start({}, [[]], run_id=uuid4(), metadata={})
+    assert len(recorder._started) == 1024
+
+
+async def test_실패한_호출은_예외_종류를_error_type_으로_단다() -> None:
+    metrics = _Metrics()
+    with pytest.raises(RuntimeError):
+        await _Failing(callbacks=[ModelCallRecorder(metrics.observer)]).ainvoke("질문")
+    labels = dict(next(iter(metrics.series("heymoa.model.call"))))
+    assert labels["error_type"] == "RuntimeError"
+
+
+async def test_호출마다_지금_span_에_사건을_남긴다() -> None:
+    exporter = InMemorySpanExporter()
+    provider = TracerProvider()
+    provider.add_span_processor(SimpleSpanProcessor(exporter))
+    recorder = ModelCallRecorder(_Metrics().observer)
+    with provider.get_tracer("t").start_as_current_span("turn"):
+        await _model(recorder).ainvoke("질문", config=with_prompt_metadata(None, PROMPT))
+    events = exporter.get_finished_spans()[0].events
+    assert [(e.name, (e.attributes or {}).get("heymoa.prompt")) for e in events] == [
+        ("model_call", "chat/note")
+    ]

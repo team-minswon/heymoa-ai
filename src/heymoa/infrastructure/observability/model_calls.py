@@ -8,7 +8,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
 
-from opentelemetry import metrics
+from opentelemetry import metrics, trace
 from opentelemetry.metrics import Meter
 
 from heymoa.infrastructure.llm.usage import normalize
@@ -43,17 +43,39 @@ class ModelCallObserver:
         base = labels.as_attributes()
         if cost is not None:
             self._cost.add(cost, base)
-        self._calls.add(1, {**base, "outcome": "ok"})
+        self._calls.add(1, {**base, "outcome": "ok", "error_type": "none"})
         counted = normalize(usage)
-        for kind, count in (
-            ("input", counted.input_tokens),
-            ("cache_read", counted.cache_read_tokens),
-            ("cache_write", counted.cache_write_tokens),
-            ("output", counted.output_tokens),
-            ("reasoning", counted.reasoning_tokens),
-        ):
+        tokens = {
+            "input": counted.input_tokens,
+            "cache_read": counted.cache_read_tokens,
+            "cache_write": counted.cache_write_tokens,
+            "output": counted.output_tokens,
+            "reasoning": counted.reasoning_tokens,
+        }
+        for kind, count in tokens.items():
             if count:
                 self._tokens.add(count, {**base, "kind": kind})
+        _add_span_event(base, tokens)
 
-    def report_failure(self, labels: ModelCallLabels) -> None:
-        self._calls.add(1, {**labels.as_attributes(), "outcome": "error"})
+    def report_failure(self, labels: ModelCallLabels, error_type: str) -> None:
+        self._calls.add(1, {**labels.as_attributes(), "outcome": "error", "error_type": error_type})
+
+    def report_cancel(self, labels: ModelCallLabels) -> None:
+        """취소는 성공도 실패도 아닙니다. 실패로 세면 배포 종료가 게이트웨이 장애처럼 보입니다."""
+        self._calls.add(1, {**labels.as_attributes(), "outcome": "cancelled", "error_type": "none"})
+
+
+def _add_span_event(labels: Mapping[str, str], tokens: Mapping[str, int]) -> None:
+    """지금 떠 있는 span 에 호출 하나를 사건으로 남깁니다. 본문은 싣지 않습니다.
+
+    한 span 아래 호출이 여럿이라 속성으로 덮어쓰지 않고 사건으로 쌓습니다.
+    """
+    span = trace.get_current_span()
+    if span.is_recording():
+        span.add_event(
+            "model_call",
+            {
+                **{f"heymoa.{k}": v for k, v in labels.items()},
+                **{f"heymoa.tokens.{k}": v for k, v in tokens.items()},
+            },
+        )

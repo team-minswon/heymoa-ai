@@ -4,6 +4,8 @@
 콜백의 예외는 LangChain 이 경고로 남기고 삼킵니다. 호출 결과는 그대로 돌아갑니다.
 """
 
+import asyncio
+from collections import OrderedDict
 from typing import Any
 from uuid import UUID
 
@@ -19,6 +21,10 @@ __all__ = ["ModelCallRecorder"]
 NO_PROMPT = "none"
 """`prompts.yml` 에 없는 지시로 부른 호출입니다. 코드가 그 자리에서 만든 지시는 본문이 매번 달라 버전을 달지 않습니다."""
 
+_PENDING_CAPACITY = 1024
+"""시작만 받고 끝·오류를 못 받은 호출의 라벨을 들고 있는 상한입니다. 스트리밍을 안 쓰는 호출은 취소돼도 끝 콜백이
+안 와서, 상한이 없으면 그 라벨이 쌓입니다. 넘으면 가장 오래된 것부터 버립니다."""
+
 _VERSION_LABEL_LENGTH = 12
 """버전 라벨은 `sha256:` 뒤 앞 12자입니다. 같은 이름 안에서만 가르면 되므로 짧아도 충돌하지 않습니다."""
 
@@ -31,8 +37,7 @@ class ModelCallRecorder(BaseCallbackHandler):
         """`ledger` 는 게이트웨이 transport 가 채우는 실비입니다. 없으면 비용을 세지 않습니다."""
         self._observer = observer
         self._ledger = ledger
-        self._started: dict[UUID, ModelCallLabels] = {}
-        """끝이나 오류에서 꺼냅니다. 둘 중 하나는 반드시 오므로 쌓이지 않습니다."""
+        self._started: OrderedDict[UUID, ModelCallLabels] = OrderedDict()
 
     def on_chat_model_start(
         self,
@@ -45,6 +50,8 @@ class ModelCallRecorder(BaseCallbackHandler):
     ) -> None:
         given = metadata or {}
         version = str(given.get("prompt_version") or "")
+        while len(self._started) >= _PENDING_CAPACITY:
+            self._started.popitem(last=False)
         self._started[run_id] = ModelCallLabels(
             prompt=str(given.get("prompt") or NO_PROMPT),
             prompt_version=version.removeprefix("sha256:")[:_VERSION_LABEL_LENGTH] or NO_PROMPT,
@@ -58,8 +65,12 @@ class ModelCallRecorder(BaseCallbackHandler):
 
     def on_llm_error(self, error: BaseException, *, run_id: UUID, **kwargs: Any) -> None:
         labels = self._started.pop(run_id, None)
-        if labels is not None:
-            self._observer.report_failure(labels)
+        if labels is None:
+            return
+        if isinstance(error, asyncio.CancelledError):
+            self._observer.report_cancel(labels)
+        else:
+            self._observer.report_failure(labels, type(error).__name__)
 
     def _take_cost(self, response: LLMResult) -> float | None:
         message = _message_of(response)
