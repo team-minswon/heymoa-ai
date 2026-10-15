@@ -73,3 +73,12 @@ def test_후보는_정책_상한까지만_싣는다() -> None:
     window = [_p(K.INSIGHT, 500 + n) for n in range(1, 6)]
     policy = POLICY.model_copy(update={"max_candidates": 3})
     assert len(pick_candidates([decision, *window], [], {}, NONE, policy)[decision.id]) == 3
+
+
+def test_같은_창_가산은_뒤에_있는_먼_명제에_붙지_않는다() -> None:
+    """임베딩이 늦은 새 명제보다 근거가 한참 뒤인 명제가 가까운 명제를 밀어내지 않습니다."""
+    decision = _p(K.DECISION, 10)
+    near, later = _p(K.STATUS_REPORT, 40), _p(K.STATUS_REPORT, 1000)
+    sims: dict[Tsid, dict[Tsid, float]] = {decision.id: {near.id: 0.5, later.id: 0.5}}
+    policy = POLICY.model_copy(update={"retrieved": 1, "distance_weight": 0.0})
+    assert pick_candidates([decision], [later, near], sims, NONE, policy)[decision.id] == (near.id,)

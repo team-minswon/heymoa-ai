@@ -81,7 +81,7 @@ def _search(
         + policy.kind_bonus.get(o.kind, 0.0)
         + (
             policy.near_bonus
-            if item.last_sequence - o.last_sequence <= policy.near_sequences
+            if abs(item.last_sequence - o.last_sequence) <= policy.near_sequences
             else 0.0
         )
         for k, o in enumerate(pool)
