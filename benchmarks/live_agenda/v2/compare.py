@@ -23,8 +23,10 @@ _INSTRUCTIONS = ["judge_group"]
 """비교에 쓰는 판정 지시문입니다. `--judge=judge_reason` 으로 바꿉니다."""
 
 
-async def _compare(arms: dict[str, Path]) -> str:
-    got = {name: pickle.loads((run / "preds.pkl").read_bytes()) for name, run in arms.items()}  # noqa: S301 - 우리가 쓴 회차 파일
+async def _compare(arms: dict[str, list[Path]]) -> str:
+    load = lambda r: pickle.loads((r / "preds.pkl").read_bytes())  # noqa: E731, S301 - 우리가 쓴 회차 파일
+    got = {name: load(runs[0]) for name, runs in arms.items()}
+    extra = {name: [load(r) for r in runs[1:]] for name, runs in arms.items()}
     meetings = sorted(set.intersection(*(set(g) for g in got.values())))
     cases = {
         m: (lines, [i for i in items if i.kind != "AGENDA"])
@@ -32,9 +34,14 @@ async def _compare(arms: dict[str, Path]) -> str:
     }
     kinds = {i.id: i.kind for _, items in cases.values() for i in items}
     edges = {
-        name: {m: _in_scope(labeled_edges_raw(g[m]), kinds) for m in meetings}
+        name: {
+            m: _in_scope(labeled_edges_raw(g[m]), kinds).intersection(
+                *(_in_scope(labeled_edges_raw(o[m]), kinds) for o in extra[name])
+            )
+            for m in meetings
+        }
         for name, g in got.items()
-    }
+    }  # 회차를 + 로 이어 준 조건은 그 회차들이 모두 낸 간선(합의)만 셉니다
     union: dict[str, dict[str, str]] = {}
     pairs: dict[str, dict[str, str]] = {}
     for m in meetings:
@@ -126,8 +133,8 @@ if __name__ == "__main__":
         elif flag.startswith("--judge="):
             _INSTRUCTIONS[0] = flag.removeprefix("--judge=")
     arms = dict(a.split("=", 1) for a in args)
-    paths = {k: Path(v).expanduser() for k, v in arms.items()}
+    paths = {k: [Path(x).expanduser() for x in v.split("+")] for k, v in arms.items()}
     text = asyncio.run(_compare(paths))
-    target = next(iter(paths.values())) / "compare.md"
+    target = next(iter(paths.values()))[0] / "compare.md"
     target.write_text(text, "utf-8")
     print(text)
