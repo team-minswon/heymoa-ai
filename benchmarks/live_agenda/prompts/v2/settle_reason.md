@@ -32,4 +32,4 @@
 - `analysis`: 1~5를 한 줄씩
 - `agendas`: 안건마다 `id`(1부터), `title`, `status`(`DONE`·`OPEN`)
 - `members`: 요약마다 `p`와 `agenda`(안건 `id`, 안건 밖이면 null)
-- `reasons`: 결정마다 `decision`(결정 번호), `picked`(고른 이유마다 `p`(요약 번호), `quote`(그 요약 본문의 처음 열 글자 남짓), `why`(그 결정을 택한 이유로 어떻게 쓰였는지 한 문장)). 고른 것이 없으면 `picked`를 비웁니다
+- `reasons`: 결정마다 `decision`(결정 번호), `picked`(고른 이유마다 `p`(요약 번호), `quote`(그 요약 본문의 처음 열 글자 남짓), `why`(한 문장 시험의 문장: "~ 때문에 ~을 정했다")). 고른 것이 없으면 `picked`를 비웁니다
