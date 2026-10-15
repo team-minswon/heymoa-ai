@@ -51,7 +51,7 @@ NODE = "direct_tools"
 """
 
 type Reply = Callable[[], Awaitable[str]]
-"""실행하지 않은 호출에 답할 본문을 부를 때 받아 옵니다. 프롬프트라 Langfuse 갱신을 봅니다."""
+"""실행하지 않은 호출에 답할 본문을 부를 때 받아 옵니다. 프롬프트라 실행마다 지정한 버전을 따릅니다."""
 
 
 def build_branch(

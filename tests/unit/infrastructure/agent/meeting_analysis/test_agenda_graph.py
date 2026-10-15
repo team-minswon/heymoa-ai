@@ -5,6 +5,7 @@
 
 import asyncio
 from collections.abc import Callable
+from contextvars import ContextVar
 from dataclasses import dataclass, field, replace
 from datetime import date
 from typing import Any
@@ -12,6 +13,7 @@ from typing import Any
 import anyio
 import pytest
 from langchain_core.callbacks import BaseCallbackHandler
+from langchain_core.tracers.context import register_configure_hook
 
 from heymoa.application.dto.agendas import (
     AgendaDto,
@@ -281,12 +283,11 @@ def summarizer(
     prior: Prior | None = None,
     *,
     settle_seconds: float = 1,
-    callbacks: Callable[[], list[BaseCallbackHandler]] = list,
 ) -> LangGraphAgendaSummarizer:
     settlement = MeetingAgendaSettlement(
         prior or Prior(), settler or Settler(), load_policies().agendas
     )
-    return LangGraphAgendaSummarizer(generator, policy, settlement, settle_seconds, callbacks)
+    return LangGraphAgendaSummarizer(generator, policy, settlement, settle_seconds)
 
 
 async def summarize(
@@ -778,22 +779,18 @@ async def test_명제가_없으면_모델을_부르지_않고_빈_요약입니�
 
 
 class Runs(BaseCallbackHandler):
-    """시작한 실행의 이름과 바깥 실행이 있었는지를 적습니다."""
+    """시작한 실행의 이름을 순서대로 적습니다."""
 
     def __init__(self) -> None:
-        self.started: list[tuple[str | None, bool]] = []
+        self.started: list[str] = []
 
     def on_chain_start(self, serialized: Any, inputs: Any, **kwargs: Any) -> None:
-        self.started.append((kwargs.get("name"), kwargs.get("parent_run_id") is None))
+        self.started.append(str(kwargs.get("name")))
 
 
-async def test_그래프_실행은_실행마다_받은_콜백으로_한_trace_의_뿌리가_됩니다() -> None:
-    runs = Runs()
-    built = summarizer(Agendas(), callbacks=lambda: [runs])
-
-    await built.summarize_agendas(decisions(6), Tsid(9))
-
-    assert runs.started[0] == ("summarize-meeting-agendas", True)
+_RUNS: ContextVar[Runs | None] = ContextVar("agenda_graph_runs", default=None)
+register_configure_hook(_RUNS, inheritable=True)
+"""그래프 안 노드 실행까지 보려고 상속되는 훅으로 겁니다. 값이 없으면 아무 데도 안 붙습니다."""
 
 
 def by_piece(inputs: AgendaReadingInputDto) -> AgendaReadingDraftDto:
@@ -910,15 +907,19 @@ async def test_해석_뒤_종합은_대조를_기다리지_않고_조각_결론�
 
 
 async def test_해석과_종합을_동시에_돌려도_조립은_대조_뒤에_한_번입니다() -> None:
-    runs = Runs()
     generator = Agendas(
         reading=by_piece, synthesis=NO_LEAD, reconciliation=ReconciliationDraftDto((CHANGED,))
     )
-    built = summarizer(generator, callbacks=lambda: [runs])
+    built = summarizer(generator)
 
-    await built.summarize_agendas(decisions(14), Tsid(9))
+    runs = Runs()
+    token = _RUNS.set(runs)
+    try:
+        await built.summarize_agendas(decisions(14), Tsid(9))
+    finally:
+        _RUNS.reset(token)
 
-    assert [name for name, _ in runs.started if name in {"reconcile", "assemble"}] == [
+    assert [name for name in runs.started if name in {"reconcile", "assemble"}] == [
         "reconcile",
         "assemble",
     ]

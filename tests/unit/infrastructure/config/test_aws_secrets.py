@@ -13,14 +13,13 @@ from heymoa.infrastructure.config.settings import (
     DEFAULT_DATABASE_URL,
     DatabaseSettings,
     LlmSettings,
-    ObservabilitySettings,
+    ServerSettings,
 )
 
 APP_SECRET = {
     "LLM_API_KEY": "sk-from-secrets",
     "INTERNAL_API_TOKEN": "",
-    "LANGFUSE_PUBLIC_KEY": "",
-    "LANGFUSE_SECRET_KEY": "",
+    "SERVER_BASE_URL": "",
 }
 """키 이름이 곧 환경변수 이름입니다. APP-298에서 둘이 바뀌었습니다 (`.env.example` 참고)."""
 
@@ -76,8 +75,8 @@ def test_비밀번호의_URL_특수문자를_인코딩한다() -> None:
 
 @pytest.mark.usefixtures("prod_env")
 def test_시크릿의_빈_값은_기본값을_덮지_않는다() -> None:
-    """자리만 만들어둔 키가 덮으면 Langfuse가 켜진 것처럼 보입니다."""
-    assert ObservabilitySettings().langfuse_public_key.get_secret_value() == ""
+    """자리만 만들어둔 키가 덮으면 기본값이 사라져 설정이 빈 채로 돕니다."""
+    assert ServerSettings().base_url == "http://localhost:8080"
 
 
 @pytest.mark.usefixtures("prod_env")

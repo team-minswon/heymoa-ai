@@ -1,72 +1,14 @@
-"""조립이 프롬프트 대조 태스크를 어느 환경에서 띄우는가.
-
-Langfuse를 안 켠 환경에서 띄우면 대조할 production 자체가 없어서 매 주기 경고만 쌓입니다.
-"""
+"""조립이 배경 태스크를 어떻게 띄우고 끄는가."""
 
 import asyncio
-import contextlib
-from collections.abc import Mapping
 from typing import Any, cast
 
-import pytest
-from pydantic import SecretStr
-
 from heymoa.infrastructure import container
-from heymoa.infrastructure.config.settings import ObservabilitySettings, RuntimeSettings
-from heymoa.infrastructure.llm import drift
-from heymoa.infrastructure.llm.prompts import ProductionPrompts, PromptSource
+from heymoa.infrastructure.config.settings import RuntimeSettings
 from heymoa.infrastructure.observability.queue_consumer import QueueConsumerObserver
 from heymoa.infrastructure.policies.loading import load_policies
 
 POLICIES = load_policies()
-
-
-def _observability(*, tracing: bool) -> ObservabilitySettings:
-    if not tracing:
-        return ObservabilitySettings()
-    return ObservabilitySettings(
-        langfuse_public_key=SecretStr("pk-test"),
-        langfuse_secret_key=SecretStr("sk-test"),  # noqa: S106 — 테스트용 자리표시자입니다
-    )
-
-
-def test_추적을_안_켜면_대조_태스크를_안_띄운다() -> None:
-    audit = container._start_prompt_audit(
-        _observability(tracing=False), POLICIES, {"chat/meeting": "본문"}
-    )
-
-    assert audit is None
-
-
-async def test_추적을_켜면_띄운_태스크가_취소로_조용히_끝난다() -> None:
-    """조립이 나갈 때 취소합니다. 여기서 예외가 나오면 종료 경로가 시끄러워집니다."""
-    audit = container._start_prompt_audit(
-        _observability(tracing=True), POLICIES, {"chat/meeting": "본문"}
-    )
-    assert audit is not None
-    audit.cancel()
-
-    with contextlib.suppress(asyncio.CancelledError):
-        await audit
-
-    assert audit.cancelled()
-
-
-async def test_대조는_요청_경로의_캐시된_원본을_안_쓴다(monkeypatch: pytest.MonkeyPatch) -> None:
-    """캐시된 옛 값으로 대조하면 Langfuse가 죽은 동안에도 계속 `같음`으로 보입니다."""
-    seen: list[PromptSource] = []
-
-    async def spy(source: PromptSource, _fallbacks: Mapping[str, str], _interval: float) -> None:
-        seen.append(source)
-
-    monkeypatch.setattr(drift, "watch", spy)
-    audit = container._start_prompt_audit(
-        _observability(tracing=True), POLICIES, {"chat/meeting": "본문"}
-    )
-    assert audit is not None
-    await audit
-
-    assert isinstance(seen[0], ProductionPrompts)
 
 
 class _Worker:

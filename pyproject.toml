@@ -10,7 +10,6 @@ dependencies = [
     "fastapi>=0.139.2",
     "langchain>=1.3.14",
     "langchain-openai>=1.4.0",
-    "langfuse>=4.14.1",
     "langgraph>=1.2.9",
     "langgraph-checkpoint-postgres>=3.1.0",
     # OTel zero-code 계측 (APP-255). `opentelemetry-instrument`로 띄우면 아래 계측들이
@@ -278,12 +277,12 @@ forbidden_modules = ["heymoa.presentation", "heymoa.main"]
 ignore_imports = ["benchmarks.project.cases -> heymoa.presentation.schemas.project_input"]
 
 [[tool.importlinter.contracts]]
-# 실험은 늘 레포 프롬프트(`StaticPrompts`)로 돈다. Langfuse 원천을 고르는 제품 조립이나 langfuse 를
-# 직접 부르면 회차마다 운영 프롬프트가 끼어든다.
-name = "실험은 Langfuse 프롬프트 원천을 모른다"
+# 실험은 늘 레포 프롬프트(`StaticPrompts`)나 지정한 버전으로 돈다. DB 활성 버전을 고르는 제품 조립을
+# 부르면 회차마다 운영 프롬프트가 끼어든다.
+name = "실험은 운영 프롬프트 원천을 모른다"
 type = "forbidden"
 source_modules = ["benchmarks"]
-forbidden_modules = ["langfuse", "heymoa.infrastructure.container"]
+forbidden_modules = ["heymoa.infrastructure.container"]
 allow_indirect_imports = true
 
 [[tool.importlinter.contracts]]

@@ -47,7 +47,6 @@ async def _run_chat(
             policies=POLICIES,
             models=models,
             prompts=StaticPrompts(POLICIES.prompt_fallbacks),
-            callbacks=list,
             settings=load_settings(DEFAULT_SETTINGS).chat,
         )
     finally:
@@ -146,3 +145,11 @@ def test_실험_조건의_노트_상태가_범위_회의마다_실린다() -> No
 
 def test_노트_상태_조건이_없으면_상태_없이_돈다() -> None:
     assert _case_turn(CASE, "질문").note_states == ()
+
+
+async def test_모델이_받은_근거가_턴_기록에_모인다(tmp_path: Path) -> None:
+    """근거 기록 콜백은 제품 runner 를 거치지 않고 케이스 동안의 모든 실행에 붙습니다."""
+    runs = await _run_chat(
+        Mode.RECORD, FileCassette(tmp_path), SseGateway(), Meter("chat", 1, budget=None)
+    )
+    assert runs[0].contexts

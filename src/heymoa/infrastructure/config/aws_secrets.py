@@ -61,7 +61,7 @@ class AwsSecretsSource(PydanticBaseSettingsSource):
 
     def __call__(self) -> dict[str, Any]:
         # 빈 문자열은 넘기지 않습니다. 시크릿에 자리만 만들어둔 키가 기본값을 덮으면
-        # Langfuse처럼 "키가 없으면 끈다"로 동작하는 설정이 켜진 것처럼 보입니다.
+        # "키가 없으면 끈다"로 동작하는 설정이 켜진 것처럼 보입니다.
         values: dict[str, Any] = {
             key.upper(): value for key, value in _load(self._app_secret_id).items() if value != ""
         }

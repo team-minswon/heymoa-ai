@@ -171,7 +171,6 @@ def _services(
         provider=external,
         external_writes=True,  # 도구 승인을 검증하는 통합 테스트라 바깥 쓰기를 엽니다
         checkpointer=checkpointer,
-        tracing=list,
     )
     return Services(
         chat=ChatMessageService(

@@ -24,7 +24,7 @@ __all__ = ["LiveRelationJudge"]
 
 
 class LiveRelationJudge(RelationJudge):
-    """지시는 코드의 질문 문장으로 렌더하고 Langfuse를 거치지 않습니다.
+    """지시는 코드의 질문 문장으로 렌더하고 프롬프트 저장소(`prompts.yml`)를 거치지 않습니다.
 
     질문 문장의 정본이 정책 파일이라, 프롬프트 저장소에 두 벌을 두지 않으려는 것입니다.
     """

@@ -54,7 +54,6 @@ async def test_빈_discovery_tick을_반복하고_취소하면_task가_끝난다
         cast(Any, None),
         registry=registry_for(database, cast(Any, None)),
         judge_client=None,
-        tracing=list,
     )
     task = asyncio.create_task(worker.run())
     try:

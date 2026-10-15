@@ -10,7 +10,6 @@ import pytest
 
 from benchmarks.chat.cases import ChatCase
 from benchmarks.chat.run import TurnRun
-from heymoa.infrastructure import observability
 from heymoa.infrastructure.container import Settings
 from tests.evaluation.chatbot.deployed import run_deployed
 from tests.evaluation.execution import Once, require_api_key
@@ -31,11 +30,7 @@ def chat_settings() -> Settings:
 def run_chat(chat_settings: Settings) -> Iterator[RunChat]:
     """케이스 하나를 한 번만 돌리고 결과를 캐시합니다. 다시 부르면 비용이 배로 듭니다.
 
-    답을 만드는 일은 `chatbot/deployed.py`가 `benchmarks.chat.run`으로 합니다. 데이터셋 실행 스크립트가 같은 함수를
-    부르므로, 게이트와 스코어가 같은 답을 봅니다.
-
-    **끝에 `observability.flush()`을 부릅니다.** pytest 는 짧게 살다 죽습니다.
-    안 부르면 그래프 내부 trace가 버퍼에 남은 채 pytest가 죽어 Langfuse에 안 남습니다.
+    답을 만드는 일은 `chatbot/deployed.py`가 `benchmarks.chat.run`으로 합니다.
     """
     once: Once[str, list[TurnRun]] = Once()
 
@@ -43,4 +38,3 @@ def run_chat(chat_settings: Settings) -> Iterator[RunChat]:
         return await once.run(case.name, lambda: run_deployed(case, chat_settings))
 
     yield run
-    observability.flush()

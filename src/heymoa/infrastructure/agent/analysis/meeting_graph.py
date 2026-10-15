@@ -35,7 +35,6 @@ from heymoa.application.services.meeting_analysis.meeting_generation_service imp
     Outcome,
     retired_outcomes,
 )
-from heymoa.infrastructure.observability import Callbacks
 from heymoa.infrastructure.observability.meeting_analysis import MeetingAnalysisObserver
 
 __all__ = ["LangGraphMeetingGeneration"]
@@ -54,17 +53,12 @@ class _State(TypedDict, total=False):
 
 
 class LangGraphMeetingGeneration:
-    """`callbacks` 는 그래프 실행 하나의 trace 를 엽니다. 노드 안의 모델 호출과 안건 요약 그래프는 그
-    아래로 이어지므로 그쪽에 같은 콜백을 또 주면 trace 에 두 번 남습니다."""
-
     def __init__(
         self,
         generation: MeetingGenerationService,
-        callbacks: Callbacks = list,
         observer: MeetingAnalysisObserver | None = None,
     ) -> None:
         self._generation = generation
-        self._callbacks = callbacks
         self._graph = _build_graph(generation, observer)
 
     async def find_failure(self, job: MeetingAnalysisJobDto) -> RegionFailureDto | None:
@@ -93,7 +87,6 @@ class LangGraphMeetingGeneration:
         for item in retired.items():
             yield item
         config: RunnableConfig = {
-            "callbacks": self._callbacks(),
             "run_name": "analyze-meeting",
             "metadata": {"run_key": str(job.run_id)},
         }

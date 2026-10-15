@@ -64,8 +64,8 @@ def build_tools_node(
 
     `write_protect_seconds` 는 취소가 와도 승인된 쓰기가 끝나기를 기다리는 상한입니다.
 
-    문구를 코드에 박으면 모델이 거절을 무시하고 같은 호출을 다시 시도할 때 고칠
-    자리가 배포뿐입니다. 프롬프트로 두면 Langfuse에서 고칩니다.
+    문구를 프롬프트(`prompts.yml`)로 둡니다. 모델이 거절을 무시하고 같은 호출을 다시 시도할 때
+    lab 에서 후보 버전으로 고쳐 보고 배포로 올립니다.
     """
     all_bundles = {bundle for bundles in bundles_by_intent.values() for bundle in bundles}
 

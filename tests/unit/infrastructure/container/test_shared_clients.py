@@ -58,7 +58,6 @@ def test_실시간_cycle_은_받은_판정_클라이언트를_씁니다() -> Non
         cast(Any, None),
         registry=registry_for(_DATABASE, EMBEDDINGS),
         judge_client=client,
-        tracing=list,
     )
     assert cast(Any, worker)._service._executor._judge._client is client
 

@@ -34,7 +34,6 @@ from heymoa.application.services.project_analysis.project_index_sync_service imp
     ProjectIndexSyncService,
 )
 from heymoa.application.services.transcript_indexing_service import TranscriptIndexingService
-from heymoa.infrastructure import observability
 from heymoa.infrastructure.agent.agendas.settler import LangChainAgendaSettler
 from heymoa.infrastructure.agent.analysis.agenda_graph import (
     LangGraphAgendaSummarizer,
@@ -121,12 +120,10 @@ def build_meeting_analysis(
     server: httpx.AsyncClient,
     models: ModelRegistry,
     prompts: PromptSource,
-    tracing: observability.Callbacks,
     index: TranscriptIndexWriter,
     projects: ProjectRelationTargets,
     embeddings: Embeddings,
 ) -> MeetingExecutionService:
-    # 모델 호출과 안건 요약 그래프는 회의 그래프 trace 아래로 이어지므로 회의 그래프만 콜백을 받습니다.
     observer = MeetingAnalysisObserver()
     runs = AnalysisRunObserver("meeting")
     generator = LangChainMeetingGenerator(
@@ -168,7 +165,6 @@ def build_meeting_analysis(
                     report_failure=observer.report_link_failure,
                 ),
             ),
-            tracing,
             observer,
         ),
         AgendaIndexingNotifier(

@@ -1,7 +1,6 @@
 import asyncio
 import hashlib
 import json
-from collections.abc import Callable
 from dataclasses import replace
 from typing import Any, cast
 from uuid import UUID
@@ -13,7 +12,6 @@ from langchain_core.callbacks import BaseCallbackHandler
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import AIMessage
 from langchain_core.outputs import ChatGeneration, LLMResult
-from langchain_core.runnables import RunnableLambda
 
 from heymoa.application.dto.live import LiveSnapshotDto, ProposalDto, UtteranceDto
 from heymoa.application.identifiers.tsid import parse_tsid
@@ -161,7 +159,6 @@ def _create(**extra: Any) -> dict[str, Any]:
 
 def _classifier(
     model: CapturingModel,
-    callbacks: Callable[[], list[Any]] = list,
     model_observer: LiveClassifierObserver | None = None,
     policy: ClassificationPolicy | None = None,
     prompts: StaticPrompts = PROMPTS,
@@ -173,7 +170,6 @@ def _classifier(
         prompts,
         WordCodec(),
         selected_policy,
-        callbacks,
         index=SnapshotShortlistIndex(_snapshot().proposals),
         model_observer=model_observer,
     )
@@ -305,56 +301,15 @@ async def test_run_key는_tsid로_해석하지_않고_원문을_trace에_보존�
 
 
 @pytest.mark.asyncio
-async def test_model_callback은_기존_classifier_callback과_함께_전달한다() -> None:
-    own = RecordingHandler()
+async def test_모델_호출에_lane_계측_handler가_붙는다() -> None:
     model = CapturingModel(_output())
 
-    await _classifier(model, callbacks=lambda: [own]).classify(_snapshot(), run_key="attempt_1")
+    await _classifier(model).classify(_snapshot(), run_key="attempt_1")
 
     config = cast(dict[str, Any], model.configs[0])
-    handlers = cast(Any, config["callbacks"]).handlers
-    assert own in handlers
+    callbacks = config["callbacks"]
+    handlers = getattr(callbacks, "handlers", callbacks)
     assert any(isinstance(handler, classifier_module._LiveModelHandler) for handler in handlers)
-
-
-@pytest.mark.asyncio
-async def test_classifier_callback은_부모_trace를_상속하지_않고_자기_graph만_기록한다() -> None:
-    parent, own = RecordingHandler(), RecordingHandler()
-    classifier = _classifier(CapturingModel(_output()), callbacks=lambda: [own])
-
-    async def invoke(_: str) -> None:
-        await classifier.classify(_snapshot(), run_key="attempt_1")
-
-    await RunnableLambda(invoke).ainvoke(
-        "start",
-        config={"run_name": "outer", "callbacks": [parent]},
-    )
-
-    assert parent.chain_names == ["outer"]
-    assert own.chain_names.count("LangGraph") == 1
-    assert [
-        name
-        for name in own.chain_names
-        if name in ("build-context", "retrieve", "invoke-model", "validate-resolve")
-    ] == ["build-context", "retrieve", "invoke-model", "validate-resolve"]
-
-
-@pytest.mark.asyncio
-async def test_classifier_callback_factory는_호출마다_새로_평가한다() -> None:
-    handlers: list[RecordingHandler] = []
-
-    def callbacks() -> list[Any]:
-        handler = RecordingHandler()
-        handlers.append(handler)
-        return [handler]
-
-    classifier = _classifier(CapturingModel(_output()), callbacks=callbacks)
-
-    await classifier.classify(_snapshot(), run_key="attempt_1")
-    await classifier.classify(_snapshot(), run_key="attempt_2")
-
-    assert len(handlers) == 2
-    assert all(handler.chain_names.count("LangGraph") == 1 for handler in handlers)
 
 
 @pytest.mark.asyncio

@@ -30,7 +30,6 @@ from heymoa.application.policies.runtime import (
     ChatDrainPolicy,
     IndexingPolicy,
     LiveLanePolicy,
-    PromptFetchPolicy,
     ServerReadRetryPolicy,
     ToolsPolicy,
     TurnLockPolicy,
@@ -62,7 +61,6 @@ class Manifest(BaseModel):
     turn_lock: TurnLockPolicy
     live: LiveLanePolicy
     indexing: IndexingPolicy
-    prompt_fetch: PromptFetchPolicy
     tools: ToolsPolicy
     server_reads: ServerReadRetryPolicy
     chat_admission: ChatAdmissionPolicy = ChatAdmissionPolicy()
@@ -79,7 +77,6 @@ class Policies:
     turn_lock: TurnLockPolicy
     lane: LiveLanePolicy
     indexing: IndexingPolicy
-    prompt_fetch: PromptFetchPolicy
     tools: ToolsPolicy
     server_reads: ServerReadRetryPolicy
     chat_admission: ChatAdmissionPolicy
@@ -140,7 +137,6 @@ def load_policies(path: Path | None = None) -> Policies:
         turn_lock=manifest.turn_lock,
         lane=manifest.live,
         indexing=manifest.indexing,
-        prompt_fetch=manifest.prompt_fetch,
         tools=manifest.tools,
         server_reads=manifest.server_reads,
         chat_admission=manifest.chat_admission,
