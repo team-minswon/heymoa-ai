@@ -90,7 +90,7 @@ flowchart LR
 
 ### 7. 짝 검사
 
-- 바꾸는 것: 짝에서 채팅 한 턴 뒤 기록기가 프롬프트 라벨을 단 호출을 남기는지 보는 검사 하나. 짝은 메트릭 수집기가 없으므로(`OTEL_METRICS_EXPORTER=none`) 기록기의 디버그 로그 한 줄로 확인한다
+- 바꾸는 것: 없다. 짝에는 메트릭 수집기가 없어(`OTEL_METRICS_EXPORTER=none`) 라벨을 보려면 기록기에 테스트만을 위한 로그를 넣어야 한다. 라벨·실비는 단위 테스트가 실제 LangChain 콜백 경로로 본다. 짝에서는 모든 모델 호출이 새 transport와 기록기를 지나도 기존 시나리오가 그대로 통과하는지를 판정한다
 - 검증: AI 이미지를 이 워크트리에서 다시 빌드한 뒤 `uv run pytest -m "pair and not eval"`
 - 되돌리기: 테스트만 revert
 
