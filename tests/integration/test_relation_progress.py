@@ -3,8 +3,9 @@
 from collections.abc import Iterator
 
 import pytest
+from sqlalchemy import text
 
-from heymoa.application.identifiers.tsid import new_tsid
+from heymoa.application.identifiers.tsid import Tsid, new_tsid
 from heymoa.domain.value_objects.relation_lifecycle import EndpointChange
 from heymoa.infrastructure.persistence.database.transaction_runner import TransactionRunner
 from heymoa.infrastructure.persistence.live.relation_progress_dao import RelationProgressDao
@@ -53,3 +54,30 @@ async def test_가진_것보다_많이_지우면_비운다(progress: RelationPro
     await progress.save_endpoint_changes(note, [("A", EndpointChange.AMEND)])
     await progress.drop_endpoint_changes(note, 5)
     assert await progress.find_endpoint_changes(note) == ()
+
+
+def _live_progress(database: TransactionRunner, note_id: Tsid) -> None:
+    """실시간 lane 이 이 회의를 따라가기 시작했습니다. 관계 thread 가 본 명제는 이 행에 남습니다."""
+    with database.engine.begin() as connection:
+        connection.execute(
+            text(
+                "INSERT INTO live_context_progress (note_id, watermark_sequence, lane_status) "
+                "VALUES (:note, 0, 'ACTIVE')"
+            ),
+            {"note": str(note_id)},
+        )
+
+
+async def test_본_명제는_구간마다_덧붙여_남는다(
+    database: TransactionRunner, progress: RelationProgressDao
+) -> None:
+    """앞 구간에 본 명제를 덮으면 다음 구간이 그것을 새 명제로 다시 묻습니다."""
+    note = new_tsid()
+    _live_progress(database, note)
+    await progress.mark_linked_proposals(note, ["A"])
+    await progress.mark_linked_proposals(note, ["B"])
+    assert await progress.find_linked_proposals(note) == {"A", "B"}
+
+
+async def test_끝점_변화가_쌓인_적_없는_회의는_빈_목록이다(progress: RelationProgressDao) -> None:
+    assert await progress.find_endpoint_changes(new_tsid()) == ()

@@ -7,14 +7,16 @@
 from collections.abc import Iterator
 
 import pytest
-from sqlalchemy import text
+from sqlalchemy import insert, text
 
 from heymoa.application.dto.agendas import AgendaDto, NoteAgendasDto
-from heymoa.application.identifiers.tsid import Tsid, parse_tsid
+from heymoa.application.identifiers.tsid import Tsid, new_tsid, parse_tsid
 from heymoa.domain.value_objects.search import NoteScopeVo
 from heymoa.infrastructure.persistence.agendas.agenda_index_dao import AgendaIndexDao
 from heymoa.infrastructure.persistence.agendas.settle_queue_dao import LinkQueueDao
 from heymoa.infrastructure.persistence.database.transaction_runner import TransactionRunner
+from heymoa.infrastructure.persistence.search.embeddings import EmbeddingStatus
+from heymoa.infrastructure.persistence.search.records.proposal import ProposalIndexRecord
 from tests.doubles.database import database_for
 
 NOTE = parse_tsid("0K9GVJT2C4Q4A")
@@ -29,6 +31,9 @@ EVERY = 8
 _TRUNCATE = text(
     "TRUNCATE agenda_index, agenda_settle_progress, live_context_attempts, live_context_progress"
 )
+_DROP_INDEXED = text("DELETE FROM candidate_index WHERE note_id IN (:note, :other)").bindparams(
+    note=str(NOTE), other=str(OTHER)
+)
 
 
 @pytest.fixture
@@ -36,9 +41,11 @@ def database(migrated: str) -> Iterator[TransactionRunner]:
     made = database_for(migrated)
     with made.engine.begin() as connection:
         connection.execute(_TRUNCATE)
+        connection.execute(_DROP_INDEXED)
     yield made
     with made.engine.begin() as connection:
         connection.execute(_TRUNCATE)
+        connection.execute(_DROP_INDEXED)
     made.engine.dispose()
 
 
@@ -397,3 +404,123 @@ async def test_늦게_끝난_일꾼은_진행을_되돌리지_않는다(
     await queue.mark_settled_batches(NOTE, EVERY)
 
     assert await _due(queue) == []
+
+
+def _indexed(database: TransactionRunner, note_id: Tsid, status: str) -> None:
+    """회의의 명제 하나가 색인에 들어가 임베딩 `status` 에 있습니다."""
+    with database.engine.begin() as connection:
+        connection.execute(
+            insert(ProposalIndexRecord).values(
+                candidate_id=str(new_tsid()),
+                note_id=str(note_id),
+                created_sequence=1,
+                content="예산을 줄인다",
+                embedding_status=status,
+                revision=1,
+                kind="DECISION",
+                status="OPEN",
+            )
+        )
+
+
+async def test_임베딩을_기다리는_명제가_있는_회의는_대기가_아니다(
+    database: TransactionRunner, queue: LinkQueueDao
+) -> None:
+    """관계 후보 검색이 의미 축 없이 서지 않게 임베딩이 끝난 뒤에 고릅니다."""
+    _meeting(database, NOTE, EVERY)
+    _indexed(database, NOTE, EmbeddingStatus.PENDING)
+
+    assert await _due(queue) == []
+
+
+async def test_임베딩이_끝난_명제만_있으면_대기다(
+    database: TransactionRunner, queue: LinkQueueDao
+) -> None:
+    _meeting(database, NOTE, EVERY)
+    _indexed(database, NOTE, EmbeddingStatus.EMBEDDED)
+
+    assert await _due(queue) == [NOTE]
+
+
+async def test_다른_회의의_임베딩_대기는_이_회의를_막지_않는다(
+    database: TransactionRunner, queue: LinkQueueDao
+) -> None:
+    _meeting(database, NOTE, EVERY)
+    _indexed(database, OTHER, EmbeddingStatus.PENDING)
+
+    assert await _due(queue) == [NOTE]
+
+
+async def test_안건은_반영했어도_관계_주기가_차면_대기다(
+    database: TransactionRunner, queue: LinkQueueDao
+) -> None:
+    _meeting(database, NOTE, EVERY)
+    await _released(queue)
+    await queue.mark_settled_batches(NOTE, EVERY)
+
+    assert await _due(queue) == [NOTE]
+
+
+async def test_관계는_반영했어도_안건_주기가_차면_대기다(
+    database: TransactionRunner, queue: LinkQueueDao
+) -> None:
+    _meeting(database, NOTE, EVERY)
+    await _released(queue)
+    await queue.mark_relation_batches(NOTE, EVERY)
+
+    assert await _due(queue) == [NOTE]
+
+
+async def test_관계_커서도_뒤로_가지_않는다(
+    database: TransactionRunner, queue: LinkQueueDao
+) -> None:
+    _meeting(database, NOTE, EVERY * 2)
+    await _released(queue)
+    await queue.mark_settled_batches(NOTE, EVERY * 2)
+    await queue.mark_relation_batches(NOTE, EVERY * 2)
+
+    await queue.mark_relation_batches(NOTE, EVERY)
+
+    assert await _due(queue) == []
+
+
+async def test_담당이_만료된_회의는_다시_대기에_든다(
+    database: TransactionRunner, queue: LinkQueueDao
+) -> None:
+    """도중에 죽은 태스크의 회의를 다른 태스크가 고를 수 있어야 넘겨받습니다."""
+    _meeting(database, NOTE, EVERY)
+    await queue.claim(NOTE, OWNER, 60)
+    _expire(database, NOTE)
+
+    assert await _due(queue) == [NOTE]
+
+
+async def test_끝난_회의도_마지막_묶음까지_처리하기_전엔_마무리_대기가_아니다(
+    database: TransactionRunner, queue: LinkQueueDao
+) -> None:
+    """end 가 찍혀도 boundary 까지 처리하지 않았으면 남은 묶음이 아직 안 왔습니다."""
+    _meeting(database, NOTE, 1, boundary=EVERY, indexed=True)
+
+    assert await _due(queue) == []
+
+
+async def test_담당을_넘겨받으면_옛_담당은_늘리지_못한다(
+    database: TransactionRunner, queue: LinkQueueDao
+) -> None:
+    """만료 뒤 넘겨받은 회의에 옛 태스크가 적용하지 못하게 합니다."""
+    await queue.claim(NOTE, OWNER, 60)
+    _expire(database, NOTE)
+    await queue.claim(NOTE, RIVAL, 60)
+
+    assert await queue.extend_claim(NOTE, OWNER, 60) is False
+
+
+def _expire(database: TransactionRunner, note_id: Tsid) -> None:
+    with database.engine.begin() as connection:
+        connection.execute(
+            text(
+                "UPDATE agenda_settle_progress "
+                "SET lease_expires_at = now() - interval '1 second' WHERE note_id = :note"
+            ),
+            {"note": str(note_id)},
+        )
