@@ -17,6 +17,7 @@ from benchmarks.live_agenda.v2.judge import judge
 from benchmarks.live_agenda.v2.link_eval import _all_edges, _both, _verdict, labeled_pairs
 from benchmarks.live_agenda.v2.models import Codex
 from benchmarks.live_agenda.v2.prompts import GROUPS, RELATIONS, group_of, use_modules
+from benchmarks.live_agenda.v2.reason_gold import reason_gold
 from benchmarks.live_agenda.v2.run import _edge_text, _pair_text, edge_text_cited
 
 _INSTRUCTIONS = ["judge_group"]
@@ -66,6 +67,11 @@ async def _compare(arms: dict[str, list[Path]]) -> str:
         if _EDGES_ONLY[0]
         else await judge("pair", list(pairs.values()), gate, sol, _INSTRUCTIONS[0])
     )  # --edges-only 면 재현용 후보 쌍 판정을 건너뜁니다(정밀만 먼저 볼 때)
+    golds = await asyncio.gather(
+        *(reason_gold(cases[m][1], cases[m][0], gate, sol) for m in meetings)
+    )  # 결정의 이유 정답(판정자 둘이 회의 전체로 고름). 재현 바닥(50%)을 재는 분모입니다
+    strict = {(m, s, d) for m, (st, _) in zip(meetings, golds, strict=True) for s, d in st}
+    loose = {(m, s, d) for m, (_, lo) in zip(meetings, golds, strict=True) for s, d in lo}
     pool = {k for k in union if _verdict(judged.get(k, {})) == "right"}
     pool |= {k for k in pairs if _both(judged_pairs.get(k, {}), ("YES",))}
     rows = [
@@ -75,8 +81,8 @@ async def _compare(arms: dict[str, list[Path]]) -> str:
         "",
         f"합동 풀 {len(pool)}개",
         "",
-        "| 조건 | 간선 | 요약당 | 둘 다 맞음 | 둘 다 틀림 | 한쪽 틀림 | 잡음·갈림 | 근거 불일치 | 인용 맞는 간선 중 맞음 | 합동 풀 재현 |",
-        "|---|---|---|---|---|---|---|---|---|---|",
+        "| 조건 | 간선 | 요약당 | 둘 다 맞음 | 둘 다 틀림 | 한쪽 틀림 | 잡음·갈림 | 근거 불일치 | 인용 맞는 간선 중 맞음 | 합동 풀 재현 | **정답 재현** | 넓은 정답 재현 |",
+        "|---|---|---|---|---|---|---|---|---|---|---|---|",
     ]
     n_items = sum(len(items) for _, items in cases.values())
     for name in arms:
@@ -91,7 +97,8 @@ async def _compare(arms: dict[str, list[Path]]) -> str:
         rows.append(
             f"| {name} | {n} | {n / max(1, n_items):.2f} | {_pct(count['right'], n)} | {_pct(count['both_wrong'], n)} | "
             f"{_pct(count['one_wrong'], n)} | {_pct(count['other'], n)} | {_pct(count['unverified'], n)} | "
-            f"{_pct(count['right'], n - count['unverified'])} | {_pct(hit, len(pool))} |"
+            f"{_pct(count['right'], n - count['unverified'])} | {_pct(hit, len(pool))} | "
+            f"{_pct(len(strict & _ids(edges[name])), len(strict))} | {_pct(len(loose & _ids(edges[name])), len(loose))} |"
         )
     names = list(GROUPS)
     rows += [
@@ -125,6 +132,10 @@ def _in_scope(edges: set[tuple[str, str, str]], kinds: dict[str, str]) -> set[tu
         if rule and kinds[s] in rule["sources"] and kinds[d] in rule["targets"]:
             out.add((s, group_of(t), d))
     return out
+
+
+def _ids(by_meeting: dict[str, set[tuple[str, str, str]]]) -> set[tuple[str, str, str]]:
+    return {(m, s, d) for m, es in by_meeting.items() for s, _, d in es}
 
 
 def _task() -> str:
