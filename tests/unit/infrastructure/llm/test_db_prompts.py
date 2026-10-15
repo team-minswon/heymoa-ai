@@ -107,3 +107,63 @@ async def test_지정한_버전이_없으면_yml로_대신하지_않고_실패�
             await prompts.resolve(NAME)
     finally:
         PINNED_PROMPT_VERSIONS.reset(token)
+
+
+async def test_첫_호출이_몰려도_활성_버전은_한_번만_읽는다() -> None:
+    versions = _Versions(active="DB 지시")
+    loads = 0
+    original = versions.load_active_versions
+
+    async def counted() -> Mapping[str, PromptVersionDto]:
+        nonlocal loads
+        loads += 1
+        await asyncio.sleep(0)
+        return await original()
+
+    versions.load_active_versions = counted  # type: ignore[method-assign]
+    prompts = _prompts(versions)
+    await asyncio.gather(*(prompts.resolve(NAME) for _ in range(5)))
+    assert loads == 1
+
+
+async def test_활성_버전이_없다가_생기면_다음_호출부터_DB를_읽는다() -> None:
+    versions = _Versions()
+    prompts = _prompts(versions)
+    await prompts.resolve(NAME)
+    versions.active = {NAME: _version("DB 지시")}
+    assert (await prompts.resolve(NAME)).text == "DB 지시"
+
+
+async def test_활성_버전이_없는_이름만_yml로_돈다() -> None:
+    sources = _Sources()
+    prompts = DbPrompts(_Versions(active="DB 지시"), {**YML, "live/context": "맥락"}, sources)
+    await prompts.resolve("live/context")
+    assert sources.seen == [PromptSourceKind.YML]
+
+
+async def test_지정은_그_이름에만_걸린다() -> None:
+    prompts = DbPrompts(
+        _Versions(active="DB 지시", candidates=["후보 지시"]),
+        {**YML, "live/context": "맥락"},
+        _Sources(),
+    )
+    token = PINNED_PROMPT_VERSIONS.set({NAME: prompt_version("후보 지시")})
+    try:
+        assert (await prompts.resolve("live/context")).text == "맥락"
+    finally:
+        PINNED_PROMPT_VERSIONS.reset(token)
+
+
+async def test_지정_버전을_읽다_DB가_끊기면_yml로_대신하지_않는다() -> None:
+    versions = _Versions(active="DB 지시", candidates=["후보 지시"])
+
+    async def down(name: str, version: str) -> PromptVersionDto | None:
+        raise StorageUnavailableError("DB 에 닿지 못했습니다")
+
+    versions.find_version = down  # type: ignore[method-assign]
+    token = PINNED_PROMPT_VERSIONS.set({NAME: prompt_version("후보 지시")})
+    try:
+        with pytest.raises(StorageUnavailableError):
+            await _prompts(versions).resolve(NAME)
+    finally:
+        PINNED_PROMPT_VERSIONS.reset(token)

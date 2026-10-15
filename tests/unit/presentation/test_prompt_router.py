@@ -69,3 +69,14 @@ async def test_lab_에서는_후보를_등록한다() -> None:
 async def test_빈_본문은_거절한다() -> None:
     response = await _call("POST", lab_routes=True, json={"name": "chat/note", "text": ""})
     assert response.status_code == 400
+
+
+async def test_활성화된_적_없는_이름은_활성_칸이_비어_있다() -> None:
+    class _NeverActivated(_Prompts):
+        async def load_catalog(self) -> PromptCatalogDto:
+            return PromptCatalogDto({}, [CANDIDATE], [])
+
+    app = app_with(prompts=_NeverActivated())
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        body = (await client.get("/internal/v1/prompts")).json()
+    assert (body["prompts"][0]["activeVersion"], body["prompts"][0]["activeText"]) == (None, None)

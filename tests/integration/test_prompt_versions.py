@@ -63,3 +63,11 @@ async def test_본문이_바뀐_이름만_활성화가_바뀐다(prompts: Prompt
         {"chat/note": "새 지시", "live/context": "맥락"}, COMMIT
     )
     assert changed == ["chat/note"]
+
+
+async def test_활성화_도중_실패하면_앞선_이름도_활성화되지_않는다(
+    prompts: PromptVersionDao,
+) -> None:
+    with pytest.raises(Exception):  # noqa: B017 — Postgres 가 NUL 문자를 거절하는 오류면 무엇이든 됩니다
+        await prompts.activate_prompts({"a/ok": "지시", "b/bad": "깨진\x00본문"}, COMMIT)
+    assert await prompts.load_active_versions() == {}
