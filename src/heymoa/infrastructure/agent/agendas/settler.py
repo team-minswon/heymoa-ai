@@ -54,7 +54,7 @@ class LangChainAgendaSettler:
         self, request: SettleRequestDto, run_key: str
     ) -> SettleAnswerDto | None:
         schema = settle_output(len(request.proposals))
-        rendered = render_settle_request(request, self._policy.evidence_chars)
+        rendered = render_settle_request(request)
         transient: Exception | None = None
         for attempt in range(1, self._policy.empty_attempts + 1):
             try:

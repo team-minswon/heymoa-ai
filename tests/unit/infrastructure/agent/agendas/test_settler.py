@@ -92,11 +92,11 @@ async def test_repeated_agenda_number_keeps_first_title() -> None:
 
 
 def test_render_has_no_count_header() -> None:
-    assert render_settle_request(REQUEST, 100).startswith("요약:\nP1 (DECISION) 예산을 줄인다")
+    assert render_settle_request(REQUEST).startswith("요약:\nP1 (DECISION) 예산을 줄인다")
 
 
 def test_render_lists_prior_agendas_and_members() -> None:
-    assert render_settle_request(REQUEST, 100).endswith(
+    assert render_settle_request(REQUEST).endswith(
         "앞서 정한 안건:\n1. 예산\n앞서 정한 소속:\nP1 → 1"
     )
 

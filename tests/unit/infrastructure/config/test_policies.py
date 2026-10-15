@@ -50,6 +50,7 @@ def _used_prompts() -> set[str]:
             load_policies().meeting_analysis.meeting_links.verify.prompt,
             load_policies().meeting_analysis.meeting_links.agenda.prompt,
             load_policies().agendas.live.prompt,
+            load_policies().agendas.final.prompt,
         }
         | CODE_PROMPTS
     )

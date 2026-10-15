@@ -1,13 +1,24 @@
-# 안건 확정(APP-1054). 회의 중 일꾼과 회의 뒤 요약이 같은 호출 `live` 와 지시문 `agenda/settle` 을 씁니다.
-# 값은 실시간 안건 실험(exp/live-agenda 13fc9bcb)의 채택값입니다.
+# 회의 중 연결(APP-924)과 회의 뒤 확정(APP-1054).
+# 값은 실시간 안건 실험(exp/live-agenda 13fc9bcb)의 채택값입니다. 관계 주기는 병렬 트랙 실험이 정할 때까지 안건과 같게 둡니다.
 every_batches: 8
+relation_every_batches: 8
 fresh_until_proposals: 60
 representatives: 3
 empty_attempts: 3
-evidence_chars: 100
 lease_seconds: 240
 poll_seconds: 5
+# 회의 중 두 호출은 병렬로 돌고 추론을 쓰지 않습니다. 추론 출력이 호출 시한을 넘겨 안건까지 멈춘 실측이 근거입니다.
 live:
+  model: openai/gpt-6-luna
+  effort: none
+  prompt: agenda/settle
+  timeout_seconds: 60
+relation:
+  model: openai/gpt-6-luna
+  effort: none
+  prompt: live/relate
+  timeout_seconds: 60
+final:
   model: openai/gpt-6-luna
   effort: medium
   prompt: agenda/settle
