@@ -1,7 +1,7 @@
 # 실시간 연결 — 생성·색인·임베딩 뒤 안건 ∥ 관계 thread 의 구현 순서
 
 - 이슈: [APP-924](https://linear.app/minswon/issue/APP-924)
-- spec: docs `docs/app-924/live-link:projects/PRO-48-명제-관계-온톨로지-재정립/spec/APP-924/spec.md` @ `b2ea8e9`
+- spec: docs `docs/app-924/live-link:projects/PRO-48-명제-관계-온톨로지-재정립/spec/APP-924/spec.md` @ `4e09c9c`(병렬 트랙 장치 확정 `ece26f3` 과 구현 차이 정리 포함)
 - 프로젝트 브랜치: `pro-48/명제-관계-온톨로지-재정립` ← `dev`
 - APP 브랜치: `feat/app-924/live-link` ← `pro-48/명제-관계-온톨로지-재정립`
 - 병합: APP → PRO 는 검사 넷과 짝 검사 통과 뒤 squash(`merge-worktree.sh`), PRO → dev 는 PRO-48 의 남은 이슈가 들어온 뒤 rebase
