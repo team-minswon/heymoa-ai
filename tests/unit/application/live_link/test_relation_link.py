@@ -39,3 +39,23 @@ def test_불리하면_잇지_않는다() -> None:
 
 def test_후보_밖을_고르면_그_칸만_버린다() -> None:
     assert _edges(RelateCellDto(DECISION.id, OTHER.id, Stance.FOR)) == ()
+
+
+def test_새_명제가_이유여도_이유에서_결정으로_잇는다() -> None:
+    request = build_relate_request([INSIGHT], [DECISION], {INSIGHT.id: (DECISION.id,)})
+    answer = RelateAnswerDto((RelateCellDto(INSIGHT.id, DECISION.id, Stance.FOR),))
+    assert to_reason_edges(request, answer, POLICY) == ((INSIGHT.id, DECISION.id),)
+
+
+def test_둘_다_새_명제라_서로를_고르면_간선은_하나다() -> None:
+    """원장에 같은 관계를 두 번 제안하지 않습니다."""
+    both = build_relate_request(
+        [DECISION, INSIGHT], [], {DECISION.id: (INSIGHT.id,), INSIGHT.id: (DECISION.id,)}
+    )
+    answer = RelateAnswerDto(
+        (
+            RelateCellDto(DECISION.id, INSIGHT.id, Stance.FOR),
+            RelateCellDto(INSIGHT.id, DECISION.id, Stance.FOR),
+        )
+    )
+    assert to_reason_edges(both, answer, POLICY) == ((INSIGHT.id, DECISION.id),)

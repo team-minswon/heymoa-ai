@@ -98,3 +98,73 @@ async def test_끝난_회의도_실패하면_마무리하지_않는다() -> None
     threads = _Threads(fail="relation")
     queue = await _tick(note, threads)
     assert (threads.deleted, queue.closed) == ([], [])
+
+
+class _Taken(_Queue):
+    async def claim(self, note_id: Tsid, owner: Tsid, seconds: float) -> bool:
+        return False
+
+
+async def test_다른_태스크가_담당이면_돌리지_않는다() -> None:
+    threads = _Threads()
+    await LiveLinkService(_Taken(DueNoteDto(new_tsid(), 8, 100)), threads, POLICY).tick()
+    assert threads.ran == []
+
+
+class _ClaimBreaksFirst(_Queue):
+    def __init__(self, *notes: DueNoteDto) -> None:
+        super().__init__(notes[0])
+        self.notes = notes
+
+    async def find_due_notes(
+        self, agenda_every: int, relation_every: int, limit: int
+    ) -> tuple[DueNoteDto, ...]:
+        return self.notes
+
+    async def claim(self, note_id: Tsid, owner: Tsid, seconds: float) -> bool:
+        if note_id == self.notes[0].note_id:
+            raise RuntimeError("DB")
+        return True
+
+
+async def test_한_회의의_담당_잡기가_실패해도_다른_회의는_돈다() -> None:
+    broken = DueNoteDto(new_tsid(), 8, 100, relation_settled_batches=8)
+    fine = DueNoteDto(new_tsid(), 8, 100, relation_settled_batches=8)
+    threads = _Threads()
+    report = await LiveLinkService(_ClaimBreaksFirst(broken, fine), threads, POLICY).tick()
+    assert (threads.ran, report.failures) == (["agenda"], ("claim:RuntimeError",))
+
+
+class _UndeletableThreads(_Threads):
+    async def delete_threads(self, note_id: Tsid) -> None:
+        raise RuntimeError("checkpoint DB")
+
+
+async def test_thread_를_지우지_못하면_마무리를_남기지_않는다() -> None:
+    """마무리를 남기면 다음 tick 이 그 회의를 고르지 않아 thread 가 영영 남습니다."""
+    note = DueNoteDto(
+        new_tsid(), 9, 100, agenda_settled_batches=9, relation_settled_batches=9, ended=True
+    )
+    queue = await _tick(note, _UndeletableThreads())
+    assert queue.closed == []
+
+
+class _Unreleasable(_Queue):
+    async def unclaim(self, note_id: Tsid, owner: Tsid) -> None:
+        raise RuntimeError("DB")
+
+
+async def test_담당을_놓지_못해도_tick_은_끝난다() -> None:
+    """담당은 만료되면 넘어가므로, 놓기 실패가 같은 tick 의 보고를 날리지 않습니다."""
+    note = DueNoteDto(new_tsid(), 8, 100, relation_settled_batches=8)
+    report = await LiveLinkService(_Unreleasable(note), _Threads(), POLICY).tick()
+    assert report.agenda_runs == 1
+
+
+async def test_끝난_회의에_남은_묶음이_없으면_호출_없이_마무리만_한다() -> None:
+    note = DueNoteDto(
+        new_tsid(), 9, 100, agenda_settled_batches=9, relation_settled_batches=9, ended=True
+    )
+    threads = _Threads()
+    queue = await _tick(note, threads)
+    assert (threads.ran, queue.closed) == ([], [note.note_id])
