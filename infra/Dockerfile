@@ -12,7 +12,7 @@ COPY migrations ./migrations
 COPY alembic.ini ./
 # 배포가 부르는 것만 넣습니다. `harness_loop`는 개발용이라 이미지에 안 들어갑니다.
 # `live_reprocess.py` 는 운영자가 배포된 컨테이너에서 대기 칸을 당길 때 부릅니다.
-COPY scripts/__init__.py scripts/register_prompts.py scripts/live_reprocess.py scripts/check_settings.py ./scripts/
+COPY scripts/__init__.py scripts/register_prompts.py scripts/activate_prompts.py scripts/live_reprocess.py scripts/check_settings.py ./scripts/
 RUN uv sync --frozen --no-dev --no-group benchmarks
 
 ENV PATH="/app/.venv/bin:$PATH"
