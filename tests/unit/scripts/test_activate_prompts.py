@@ -8,7 +8,11 @@ from tests.paths import ROOT
 
 
 def test_DB에_못_닿으면_0이_아닌_코드로_끝난다() -> None:
-    env = {**os.environ, "DATABASE_URL": "postgresql+psycopg://heymoa:heymoa@127.0.0.1:9/heymoa_ai"}
+    # 없는 유닉스 소켓이라 망 상태와 상관없이 바로 실패합니다. TCP 주소는 패킷을 버리는 망에서 매달립니다.
+    env = {
+        **os.environ,
+        "DATABASE_URL": "postgresql+psycopg://heymoa:heymoa@/heymoa_ai?host=/nonexistent-heymoa-socket",
+    }
     done = subprocess.run(  # noqa: S603 — 인자가 전부 이 파일의 상수입니다
         [sys.executable, "-m", "scripts.activate_prompts", "--commit", "test"],
         cwd=ROOT,
