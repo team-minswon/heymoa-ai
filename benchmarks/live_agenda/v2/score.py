@@ -11,7 +11,9 @@ from benchmarks.live_agenda.v2.prompts import RELATIONS
 
 __all__ = [
     "agreed_members",
+    "agenda_recall",
     "bcubed",
+    "bcubed_pr",
     "remention",
     "alert_items",
     "band",
@@ -353,7 +355,48 @@ def bcubed(pred: Mapping[str, int | None], gold: Mapping[str, int | None]) -> fl
                 by.setdefault(m[p], set()).add(p)  # type: ignore[arg-type]
         return {p: frozenset(by[m[p]]) if m[p] is not None else frozenset({p}) for p in keys}  # type: ignore[index]
 
+    prec, rec = bcubed_pr(pred, gold)
+    return 2 * prec * rec / (prec + rec) if prec + rec else 0.0
+
+
+def bcubed_pr(
+    pred: Mapping[str, int | None], gold: Mapping[str, int | None]
+) -> tuple[float, float]:
+    """B-cubed 의 (정밀, 재현)입니다. 재현은 정답에서 함께 묶인 요약을 예측도 함께 묶은 정도입니다."""
+    keys = [p for p in gold if p in pred]
+    if not keys:
+        return float("nan"), float("nan")
+
+    def groups(m: Mapping[str, int | None]) -> dict[str, frozenset[str]]:
+        by: dict[int, set[str]] = {}
+        for p in keys:
+            if m[p] is not None:
+                by.setdefault(m[p], set()).add(p)  # type: ignore[arg-type]
+        return {p: frozenset(by[m[p]]) if m[p] is not None else frozenset({p}) for p in keys}  # type: ignore[index]
+
     gp, gg = groups(pred), groups(gold)
     prec = sum(len(gp[p] & gg[p]) / len(gp[p]) for p in keys) / len(keys)
     rec = sum(len(gp[p] & gg[p]) / len(gg[p]) for p in keys) / len(keys)
-    return 2 * prec * rec / (prec + rec) if prec + rec else 0.0
+    return prec, rec
+
+
+AGENDA_MATCH = 0.5
+"""정답 안건을 예측 안건이 찾았다고 보는 소속 겹침(Jaccard)입니다."""
+
+
+def agenda_recall(
+    pred: Mapping[str, int | None], gold: Mapping[str, int | None]
+) -> tuple[int, int]:
+    """(찾은 정답 안건 수, 정답 안건 수). 정답 안건마다 소속 겹침이 가장 큰 예측 안건이 문턱을 넘으면 찾은 것입니다."""
+    keys = [p for p in gold if p in pred]
+
+    def sets(m: Mapping[str, int | None]) -> dict[int, set[str]]:
+        return {a: {p for p in keys if m[p] == a} for a in {m[p] for p in keys} if a is not None}
+
+    gs, ps = sets(gold), sets(pred)
+    found = sum(
+        1
+        for g in gs.values()
+        if max((len(g & q) / len(g | q) for q in ps.values()), default=0.0) >= AGENDA_MATCH
+    )
+    return found, len(gs)

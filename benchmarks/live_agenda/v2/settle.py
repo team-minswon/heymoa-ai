@@ -9,7 +9,7 @@ import tiktoken
 from benchmarks.live_agenda.assign import Item
 from benchmarks.live_agenda.v2.link import State
 from benchmarks.live_agenda.v2.models import Codex
-from benchmarks.live_agenda.v2.prompts import prompt
+from benchmarks.live_agenda.v2.prompts import RELATIONS, prompt
 
 __all__ = ["Settled", "settle"]
 
@@ -24,9 +24,30 @@ class Settled:
     failed: bool
     tokens_in: int
     tokens_out: int = 0
+    edges: tuple[tuple[str, str, str], ...] = ()
+    """(출발 요약 id, 관계 종류, 도착 요약 id). 관계를 함께 낸 확정에만 있습니다."""
 
 
 _TRIES = 3
+
+
+def _link_schema(labels: Sequence[str]) -> dict[str, Any]:
+    schema = _schema(labels)
+    schema["properties"]["relations"] = {
+        "type": "array",
+        "items": {
+            "type": "object",
+            "properties": {
+                "source": {"type": "string", "enum": list(labels)},
+                "type": {"type": "string", "enum": list(RELATIONS)},
+                "target": {"type": "string", "enum": list(labels)},
+            },
+            "required": ["source", "type", "target"],
+            "additionalProperties": False,
+        },
+    }
+    schema["required"] = [*schema["required"], "relations"]
+    return schema
 
 
 def _schema(labels: Sequence[str]) -> dict[str, Any]:
@@ -70,16 +91,24 @@ async def settle(
     items: Sequence[Item],
     lines: Sequence[tuple[str, str]],
     live: State | None,
+    new: Sequence[str] = (),
 ) -> Settled:
+    """`new` 가 있으면 안건 확정과 함께 그 요약들의 관계 간선도 냅니다(연결 호출)."""
     order = sorted(items, key=lambda i: max(i.lines))
     labels = [f"P{n}" for n in range(1, len(order) + 1)]
     human = _render(mode, order, lines, live)
-    tokens = len(_ENC.encode(prompt("settle") + human))
+    name, schema = ("settle", _schema(labels))
+    if new:
+        number = {it.id: n for n, it in enumerate(order, start=1)}
+        fresh = [f"P{number[p]}" for p in new if p in number]
+        human += "\n\n이번에 새로 들어온 요약: " + (", ".join(fresh) or "(없음)")
+        name, schema = ("settle_link", _link_schema(labels))
+    tokens = len(_ENC.encode(prompt(name) + human))
     out = None
     for _ in range(
         _TRIES
     ):  # luna 가 안건·소속을 빈 목록으로 돌려주는 일이 잦아(같은 입력 넷 중 둘) 실패로 보고 다시 부릅니다
-        out = await model.ask(prompt("settle"), human, _schema(labels))
+        out = await model.ask(prompt(name), human, schema)
         if out and out.get(
             "members"
         ):  # 안건이 비어도 소속이 오면 「아직 안건 없음」이라는 정상 답입니다
@@ -95,7 +124,28 @@ async def settle(
     for m in out["members"]:
         if m["p"] in by_label and m["agenda"] in agendas:
             members[by_label[m["p"]].id] = m["agenda"]
-    return Settled(members, agendas, status, False, tokens, len(_ENC.encode(str(out))))
+    edges = _edges(out.get("relations", []), by_label, set(new))
+    return Settled(members, agendas, status, False, tokens, len(_ENC.encode(str(out))), edges)
+
+
+def _edges(
+    raw: Sequence[dict[str, str]], by_label: dict[str, Item], new: set[str]
+) -> tuple[tuple[str, str, str], ...]:
+    """정의의 끝점 종류에 맞고 한쪽이 새 요약인 간선만 남깁니다. 틀린 간선은 그 간선만 버립니다."""
+    kept: dict[tuple[str, str, str], None] = {}
+    for r in raw:
+        src, dst, rule = (
+            by_label.get(r["source"]),
+            by_label.get(r["target"]),
+            RELATIONS.get(r["type"]),
+        )
+        if src is None or dst is None or rule is None or src.id == dst.id:
+            continue
+        if src.id not in new and dst.id not in new:
+            continue
+        if src.kind in rule["sources"] and dst.kind in rule["targets"]:
+            kept[(src.id, r["type"], dst.id)] = None
+    return tuple(kept)
 
 
 def _render(

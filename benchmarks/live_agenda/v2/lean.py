@@ -22,6 +22,7 @@ from benchmarks.live_agenda.timed import note
 from benchmarks.live_agenda.v2 import score
 from benchmarks.live_agenda.v2.gold import full_refs
 from benchmarks.live_agenda.v2.link import State, run_link
+from benchmarks.live_agenda.v2.link_eval import relation_lines
 from benchmarks.live_agenda.v2.models import TRACES, Codex, step
 from benchmarks.live_agenda.v2.settle import Settled, settle
 from benchmarks.live_agenda.v2.timeline import render
@@ -72,14 +73,20 @@ def main() -> None:
         help="증분일 때 N번째 확정마다 전부 넣어 다시 정리(0 이면 안 함)",
     )
     parser.add_argument(
+        "--relations",
+        action="store_true",
+        help="주기 확정이 새 요약의 관계 간선도 함께 냄(연결 호출)",
+    )
+    parser.add_argument(
         "--fresh-until",
         type=int,
         default=0,
         help="요약이 이 수 미만인 동안은 출발점 없이 전부 넣어 확정",
     )
     args = parser.parse_args()
-    global _RRF_REPS, _FRESH_UNTIL
+    global _RRF_REPS, _FRESH_UNTIL, _RELATIONS
     _FRESH_UNTIL = args.fresh_until
+    _RELATIONS = args.relations
     _RRF_REPS = args.rrf_reps
     policy = Promotion(promote_min=args.promote_min, min_rounds=args.min_rounds)
     asyncio.run(
@@ -127,6 +134,7 @@ async def _run(
         step.set({"meeting": mid, "role": role, "step": "settle-F0"})
         f0 = await settle("F0", model, items, lines, None)
         periodic: list[tuple[int, list[Any], Settled]] = []
+        linked: set[str] = set()
         if every:
             step.set({"meeting": mid, "role": role, "step": "periodic-F1"})
             index = batch_of(batches(lines))
@@ -136,20 +144,26 @@ async def _run(
                 if not sub:
                     continue
                 prev = periodic[-1][2] if periodic else None
+                new = [i.id for i in sub if i.id not in linked] if _RELATIONS else []
                 full_turn = refresh and len(periodic) % refresh == refresh - 1
                 if (
                     len(sub) < _FRESH_UNTIL
                 ):  # 요약이 적은 초반은 직전 결과에 묶이지 않게 매번 전부 넣어 새로 확정합니다
-                    periodic.append(
-                        (upto, sub, await settle(style, model, sub, lines[:upto], None))
-                    )
+                    got_f = await settle(style, model, sub, lines[:upto], None, new)
+                    periodic.append((upto, sub, got_f))
+                    if not got_f.failed:
+                        linked.update(new)
                     continue
                 if incremental and prev is not None and not prev.failed and not full_turn:
-                    got_p = await _incremental(model, style, sub, lines[:upto], prev, incremental)
+                    got_p = await _incremental(
+                        model, style, sub, lines[:upto], prev, incremental, new
+                    )
                 else:
                     live = _as_state(prev) if anchor and prev is not None else None
-                    got_p = await settle(style, model, sub, lines[:upto], live)
+                    got_p = await settle(style, model, sub, lines[:upto], live, new)
                 periodic.append((upto, sub, got_p))
+                if not got_p.failed:
+                    linked.update(new)
         if l1 is not None:
             (out / "timelines" / f"{mid}.md").write_text(render(items, l1, f0), "utf-8")
         note(f"lean {tag} {mid} 끝")
@@ -160,14 +174,22 @@ async def _run(
     (out / "traces.jsonl").write_text(
         "".join(json.dumps(t, ensure_ascii=False) + "\n" for t in TRACES), "utf-8"
     )
-    (out / "lean.md").write_text(_report(tag, policy, cases, got), "utf-8")
+    report = _report(tag, policy, cases, got)
+    if _RELATIONS:
+        report += await relation_lines(cases, got, sonnet_gate, sol)
+    (out / "lean.md").write_text(report, "utf-8")
     print(out)
 
 
 def _bcubed_lines(cases: dict[str, Any], got: dict[str, Any]) -> list[str]:
     """판정자 표 넷과 B-cubed F1 로 맞댑니다. 판정자끼리의 값이 그 회의에서 닿을 수 있는 천장입니다."""
-    out = ["", "| 회의 | 요약 | 판정자끼리 | F0 | 주기 확정 |", "|---|---|---|---|---|"]
+    out = [
+        "",
+        "| 회의 | 요약 | 판정자끼리 | F0 | 주기 확정 | 주기 소속 재현 | 주기 안건 재현 |",
+        "|---|---|---|---|---|---|---|",
+    ]
     acc: list[tuple[int, float, float, float]] = []
+    recalls: list[tuple[float, int, int]] = []
     for mid, g in got.items():
         ids = [i.id for i in cases[mid][1]]
         votes = [{p: r.members.get(p) for p in ids} for r in g["refs"] if r is not None]
@@ -186,16 +208,32 @@ def _bcubed_lines(cases: dict[str, Any], got: dict[str, Any]) -> list[str]:
             )
         per = sum(n * f for n, f in parts) / sum(n for n, _ in parts) if parts else float("nan")
         acc.append((len(ids), ceil, f0, per))
-        out.append(f"| {mid} | {len(ids)} | {ceil:.2f} | {f0:.2f} | {per:.2f} |")
+        last = {p: prev.members.get(p) for p in ids} if prev is not None else dict.fromkeys(ids)
+        rec = statistics.mean(score.bcubed_pr(last, v)[1] for v in votes)
+        found = [score.agenda_recall(last, v) for v in votes]
+        hit, total = sum(f for f, _ in found), sum(t for _, t in found)
+        recalls.append((rec, hit, total))
+        out.append(
+            f"| {mid} | {len(ids)} | {ceil:.2f} | {f0:.2f} | {per:.2f} | {rec:.2f} | {hit}/{total} |"
+        )
     mean = [statistics.mean(a[k] for a in acc) for k in (1, 2, 3)]
+    r_mean = statistics.mean(r for r, _, _ in recalls)
+    r_hit, r_total = sum(h for _, h, _ in recalls), sum(t for _, _, t in recalls)
     out.append(
-        f"| 회의 평균 | | {mean[0]:.2f} | {mean[1]:.2f} ({mean[1] / mean[0]:.0%}) | {mean[2]:.2f} ({mean[2] / mean[0]:.0%}) |"
+        f"| 회의 평균 | | {mean[0]:.2f} | {mean[1]:.2f} ({mean[1] / mean[0]:.0%}) | {mean[2]:.2f} ({mean[2] / mean[0]:.0%}) "
+        f"| {r_mean:.2f} | {r_hit / max(1, r_total):.0%} |"
+    )
+    out.append("")
+    out.append(
+        "주기 재현은 회의 끝 시점의 주기 확정 결과를 판정자 표 넷과 맞댄 평균입니다. 소속 재현은 B-cubed 재현, "
+        f"안건 재현은 판정자 안건 중 소속 겹침 {score.AGENDA_MATCH} 이상인 예측 안건이 있는 비율입니다."
     )
     return out
 
 
 _FRESH_UNTIL = 0
 _RRF_REPS = False
+_RELATIONS = False
 
 
 def _grams(text: str) -> set[str]:
@@ -204,7 +242,13 @@ def _grams(text: str) -> set[str]:
 
 
 async def _incremental(
-    model: Codex, style: str, sub: list[Any], lines: list[Any], prev: Settled, reps: int
+    model: Codex,
+    style: str,
+    sub: list[Any],
+    lines: list[Any],
+    prev: Settled,
+    reps: int,
+    new: list[str] | None = None,
 ) -> Settled:
     """직전 확정의 안건마다 최근 소속 요약 `reps` 개만 대표로 남기고, 새 요약·안건 밖 요약과 함께 다시 확정합니다.
 
@@ -234,7 +278,7 @@ async def _incremental(
     live = _as_state(
         Settled({p: prev.members.get(p) for p in rep_ids}, prev.agendas, prev.status, False, 0)
     )
-    got = await settle(style, model, send, lines, live)
+    got = await settle(style, model, send, lines, live, new or ())
     if got.failed:
         return got
     mapping = score.align(
@@ -252,7 +296,7 @@ async def _incremental(
         if k in alive
     }
     status = dict(prev.status) | {new_id[a]: x for a, x in got.status.items()}
-    return Settled(members, agendas, status, False, got.tokens_in, got.tokens_out)
+    return Settled(members, agendas, status, False, got.tokens_in, got.tokens_out, got.edges)
 
 
 def _follow(
