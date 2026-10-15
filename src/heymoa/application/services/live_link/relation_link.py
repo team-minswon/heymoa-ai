@@ -169,7 +169,7 @@ class RelationLinkSteps:
             events = await self._events(note, link)
             if not events:
                 return ApplyStepDto(applied=False)
-            await self._ledger.save_all(note.note_id, cycle_key, events)
+            reasons = await self._ledger.save_all(note.note_id, cycle_key, events)
         except Exception as error:
             if is_retryable(error):
                 raise
@@ -179,12 +179,20 @@ class RelationLinkSteps:
                 type(error).__name__,
             )
             return ApplyStepDto(applied=False, consumed=type(error).__name__)
+        rejected = [reason for reason in reasons if reason is not None]
+        if rejected:
+            # 원장은 사건마다 받거나 거절합니다. 거절은 같은 사건을 다시 보내도 같아 소비하고 사유만 남깁니다
+            return ApplyStepDto(
+                applied=len(rejected) < len(reasons), consumed=f"ledger_rejected:{rejected[0]}"
+            )
         return ApplyStepDto(applied=True)
 
-    async def advance(self, note_id: Tsid, batches: int, link: RelationLinkDto) -> None:
-        """관계 커서를 옮기고, 본 새 명제를 남기고, 반응한 끝점 변화를 지웁니다."""
+    async def advance(
+        self, note_id: Tsid, batches: int, link: RelationLinkDto, cycle_key: Tsid
+    ) -> None:
+        """관계 커서를 옮기고, 본 새 명제를 남기고, 반응한 끝점 변화를 지웁니다. 같은 구간의 재실행은 건너뜁니다."""
         await self._progress.record_relation_advance(
-            note_id, batches, [str(p) for p in link.new], len(link.changes)
+            note_id, cycle_key, batches, [str(p) for p in link.new], len(link.changes)
         )
 
     async def _split_new(

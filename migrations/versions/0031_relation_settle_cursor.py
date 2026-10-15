@@ -28,9 +28,11 @@ def upgrade() -> None:
         sa.Column("endpoint_changes", JSONB(), nullable=False, server_default="[]"),
     )
     op.add_column("agenda_settle_progress", sa.Column("closed_at", sa.DateTime(timezone=True)))
+    op.add_column("agenda_settle_progress", sa.Column("relation_advance_key", sa.String(13)))
 
 
 def downgrade() -> None:
+    op.drop_column("agenda_settle_progress", "relation_advance_key")
     op.drop_column("agenda_settle_progress", "closed_at")
     op.drop_column("agenda_settle_progress", "endpoint_changes")
     op.drop_column("agenda_settle_progress", "relation_settled_batches")

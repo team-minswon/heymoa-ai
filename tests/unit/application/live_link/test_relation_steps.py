@@ -111,6 +111,7 @@ class _Progress(RelationProgress):
         self.linked = {str(p) for p in linked}
         self.changes = list(changes)
         self.relation_batches = 0
+        self.advance_key: Tsid | None = None
         self.ready: set[str] | None = None
         """색인·임베딩을 마친 명제입니다. None 이면 열린 명제 전부입니다."""
 
@@ -131,11 +132,17 @@ class _Progress(RelationProgress):
         return tuple(self.changes)
 
     async def record_relation_advance(
-        self, note_id: Tsid, batches: int, proposal_ids: Sequence[str], change_count: int
+        self,
+        note_id: Tsid,
+        advance_key: Tsid,
+        batches: int,
+        proposal_ids: Sequence[str],
+        change_count: int,
     ) -> None:
-        if batches <= self.relation_batches:
+        if advance_key == self.advance_key:
             return
-        self.relation_batches = batches
+        self.advance_key = advance_key
+        self.relation_batches = max(self.relation_batches, batches)
         self.linked |= set(proposal_ids)
         del self.changes[:change_count]
 
@@ -309,7 +316,7 @@ async def test_전진하면_본_명제와_반응한_만큼의_끝점_변화와_�
     later = (str(REASON.id), EndpointChange.RETRACT)
     progress = _Progress(changes=[reacted, later])
     link = RelationLinkDto((DECISION.id,), (), (reacted,))
-    await _steps(progress=progress).advance(NOTE, 8, link)
+    await _steps(progress=progress).advance(NOTE, 8, link, KEY)
     assert (progress.linked, progress.changes, progress.relation_batches) == (
         {str(DECISION.id)},
         [later],
@@ -329,3 +336,19 @@ async def test_색인_임베딩이_안_끝난_새_명제는_다음_구간으로_
     progress.ready = {str(DECISION.id), str(OTHER_DECISION.id), str(OTHER_REASON.id)}
     link = await _steps(progress=progress, linker=_Linker(FOR)).link(DUE)
     assert REASON.id not in link.new
+
+
+class _RejectingLedger(FakeRelationLedger):
+    """HTTP 는 성공하지만 사건마다 거절 사유를 돌려줍니다."""
+
+    async def save_all(
+        self, note_id: Tsid, cycle_key: Tsid, events: Sequence[RelationEventVo]
+    ) -> tuple[str | None, ...]:
+        return tuple("UNKNOWN_REVISION" for _ in events)
+
+
+async def test_원장이_사건을_모두_거절하면_적용이_아니라_소비로_보고한다() -> None:
+    """적용으로 보고하면 쓰이지 않은 관계가 지표에 성공으로 남습니다."""
+    steps = _steps(proposals=OPEN, ledger=_RejectingLedger())
+    step = await steps.apply(DUE, RelationLinkDto((DECISION.id,), (EDGE,), ()), KEY)
+    assert (step.applied, step.consumed) == (False, "ledger_rejected:UNKNOWN_REVISION")

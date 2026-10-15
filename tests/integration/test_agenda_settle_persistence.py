@@ -104,7 +104,7 @@ def _meeting(
 
 async def _relation_cursor(database: TransactionRunner, batches: int) -> None:
     """관계 thread 가 `batches` 묶음까지 반영했다고 남깁니다."""
-    await RelationProgressDao(database).record_relation_advance(NOTE, batches, [], 0)
+    await RelationProgressDao(database).record_relation_advance(NOTE, new_tsid(), batches, [], 0)
 
 
 async def _due(queue: LinkQueueDao) -> list[Tsid]:

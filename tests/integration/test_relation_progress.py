@@ -60,7 +60,7 @@ async def test_전진은_반응한_만큼만_앞에서_지우고_그사이_쌓�
     _live_progress(database, note)
     await progress.save_endpoint_changes(note, [("A", EndpointChange.AMEND)])
     await progress.save_endpoint_changes(note, [("B", EndpointChange.RESOLVE)])
-    await progress.record_relation_advance(note, 4, [], 1)
+    await progress.record_relation_advance(note, new_tsid(), 4, [], 1)
     assert await progress.find_endpoint_changes(note) == (("B", EndpointChange.RESOLVE),)
 
 
@@ -70,7 +70,7 @@ async def test_가진_것보다_많이_지우면_비운다(
     note = new_tsid()
     _live_progress(database, note)
     await progress.save_endpoint_changes(note, [("A", EndpointChange.AMEND)])
-    await progress.record_relation_advance(note, 4, [], 5)
+    await progress.record_relation_advance(note, new_tsid(), 4, [], 5)
     assert await progress.find_endpoint_changes(note) == ()
 
 
@@ -81,8 +81,8 @@ async def test_본_명제는_구간마다_덧붙여_남는다(
     note = new_tsid()
     _live_progress(database, note)
     await progress.save_endpoint_changes(note, [])
-    await progress.record_relation_advance(note, 4, ["A"], 0)
-    await progress.record_relation_advance(note, 8, ["B"], 0)
+    await progress.record_relation_advance(note, new_tsid(), 4, ["A"], 0)
+    await progress.record_relation_advance(note, new_tsid(), 8, ["B"], 0)
     assert await progress.find_linked_proposals(note) == {"A", "B"}
 
 
@@ -93,9 +93,10 @@ async def test_같은_전진을_다시_돌면_그사이_쌓인_끝점_변화를_
     note = new_tsid()
     _live_progress(database, note)
     await progress.save_endpoint_changes(note, [("A", EndpointChange.AMEND)])
-    await progress.record_relation_advance(note, 4, ["A"], 1)
+    key = new_tsid()
+    await progress.record_relation_advance(note, key, 4, ["A"], 1)
     await progress.save_endpoint_changes(note, [("B", EndpointChange.RESOLVE)])
-    await progress.record_relation_advance(note, 4, ["A"], 1)
+    await progress.record_relation_advance(note, key, 4, ["A"], 1)
     assert await progress.find_endpoint_changes(note) == (("B", EndpointChange.RESOLVE),)
 
 
@@ -119,3 +120,16 @@ async def test_준비된_명제는_임베딩이_끝났거나_포기한_것뿐이
             )
     ready = await progress.find_ready_proposals(note)
     assert {r[0] for r in ready} == {"A", "C"}
+
+
+async def test_커서가_그대로인_마무리도_반응한_끝점_변화를_지운다(
+    database: TransactionRunner, progress: RelationProgressDao
+) -> None:
+    """끝난 회의에서 커서가 이미 끝인데 변화만 남아 돈 마무리입니다. 안 지우면 같은 반응을 다시 씁니다."""
+    note = new_tsid()
+    _live_progress(database, note)
+    await progress.save_endpoint_changes(note, [])
+    await progress.record_relation_advance(note, new_tsid(), 4, [], 0)
+    await progress.save_endpoint_changes(note, [("A", EndpointChange.AMEND)])
+    await progress.record_relation_advance(note, new_tsid(), 4, [], 1)
+    assert await progress.find_endpoint_changes(note) == ()

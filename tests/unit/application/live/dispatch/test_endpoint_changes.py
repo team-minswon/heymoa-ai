@@ -39,7 +39,12 @@ class _Progress(RelationProgress):
         return ()
 
     async def record_relation_advance(
-        self, note_id: Tsid, batches: int, proposal_ids: Sequence[str], change_count: int
+        self,
+        note_id: Tsid,
+        advance_key: Tsid,
+        batches: int,
+        proposal_ids: Sequence[str],
+        change_count: int,
     ) -> None: ...
 
 
@@ -63,3 +68,11 @@ async def test_적어_두지_못해도_시도는_닫힌다() -> None:
         runs=_runs(), classifier=_amending(), endpoints=_Progress(broken=True)
     ).tick()
     assert report.notes[0].attempt_status is AttemptStatus.PROCESSED
+
+
+async def test_적어_두지_못하면_보고에_오류_종류가_남는다() -> None:
+    """빠진 관계 반응이 조용히 사라지지 않게 지표로 남깁니다."""
+    report = await _service(
+        runs=_runs(), classifier=_amending(), endpoints=_Progress(broken=True)
+    ).tick()
+    assert report.notes[0].endpoint_record_error_type == "RuntimeError"

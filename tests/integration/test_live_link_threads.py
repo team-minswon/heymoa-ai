@@ -135,7 +135,9 @@ class _RelationSteps(RelationLinkSteps):
             raise RelationLedgerError("일시 장애")
         return ApplyStepDto(applied=True)
 
-    async def advance(self, note_id: Tsid, batches: int, link: RelationLinkDto) -> None:
+    async def advance(
+        self, note_id: Tsid, batches: int, link: RelationLinkDto, cycle_key: Tsid
+    ) -> None:
         self.advanced.append(batches)
 
 

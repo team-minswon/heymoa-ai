@@ -62,10 +62,16 @@ class RelationProgress(ABC):
 
     @abstractmethod
     async def record_relation_advance(
-        self, note_id: Tsid, batches: int, proposal_ids: Sequence[str], change_count: int
+        self,
+        note_id: Tsid,
+        advance_key: Tsid,
+        batches: int,
+        proposal_ids: Sequence[str],
+        change_count: int,
     ) -> None:
-        """관계 커서를 `batches` 로 옮기고, 본 새 명제를 더하고, 반응한 끝점 변화를 앞에서 `change_count` 개
-        지웁니다. 한 트랜잭션이고, 커서가 이미 `batches` 이상이면 같은 전진의 재실행이라 아무것도 바꾸지 않습니다."""
+        """관계 커서를 `batches` 까지 옮기고(뒤로는 안 감), 본 새 명제를 더하고, 반응한 끝점 변화를 앞에서
+        `change_count` 개 지웁니다. 한 트랜잭션이고, `advance_key` 가 마지막으로 반영한 키와 같으면 같은 전진의
+        재실행이라 아무것도 바꾸지 않습니다."""
 
 
 class RelationEventRepository(ABC):

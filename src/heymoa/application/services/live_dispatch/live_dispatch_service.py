@@ -653,6 +653,7 @@ def _note_report(
         error_type=outcome.error_type,
         unit_record_error_type=outcome.unit_record_error_type,
         cycle_record_error_type=outcome.cycle_record_error_type,
+        endpoint_record_error_type=outcome.endpoint_record_error_type,
         index_error_type=outcome.index_error_type,
         screened_answers=outcome.screened_answers,
         screened_judge=outcome.screened_judge,

@@ -78,7 +78,12 @@ def _apply_node(steps: RelationLinkSteps) -> Any:
 
 def _advance_node(steps: RelationLinkSteps) -> Any:
     async def node(state: RelationLinkState) -> RelationLinkState:
-        await steps.advance(_note_id(state), state["batches"], _from_state(state.get("link")))
+        await steps.advance(
+            _note_id(state),
+            state["batches"],
+            _from_state(state.get("link")),
+            parse_tsid(state["cycle_key"]),
+        )
         return {"link": None}
 
     return node

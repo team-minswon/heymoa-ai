@@ -64,16 +64,25 @@ class RelationProgressDao(BaseDao, RelationProgress):
 
     @transactional()
     def record_relation_advance(
-        self, note_id: Tsid, batches: int, proposal_ids: Sequence[str], change_count: int
+        self,
+        note_id: Tsid,
+        advance_key: Tsid,
+        batches: int,
+        proposal_ids: Sequence[str],
+        change_count: int,
     ) -> None:
         session = current_session()
         path = cast(literal(f"$[{change_count} to last]"), JSONPATH)
         moved = session.scalar(
             update(_LINK)
-            .where(_LINK.note_id == note_id, _LINK.relation_settled_batches < batches)
+            .where(
+                _LINK.note_id == note_id,
+                _LINK.relation_advance_key.is_distinct_from(advance_key),
+            )
             .values(
-                relation_settled_batches=batches,
+                relation_settled_batches=func.greatest(_LINK.relation_settled_batches, batches),
                 endpoint_changes=func.jsonb_path_query_array(_LINK.endpoint_changes, path),
+                relation_advance_key=advance_key,
             )
             .returning(_LINK.note_id)
         )

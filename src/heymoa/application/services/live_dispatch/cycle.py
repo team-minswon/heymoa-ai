@@ -216,17 +216,27 @@ class AttemptExecutor:
             judge_error=screened.judge_error,
         )
 
-    async def _save_endpoint_changes(self, note_id: Tsid, changes: Sequence[ChangeDto]) -> None:
-        """적어 두지 못하면 그 변화에 대한 관계 반응만 빠집니다. 회의 끝 재판정이 다시 봅니다."""
+    async def _save_endpoint_changes(
+        self, note_id: Tsid, changes: Sequence[ChangeDto]
+    ) -> str | None:
+        """끝점 변화를 적어 둡니다. 실패하면 오류 종류이고 지표에 남습니다.
+
+        시도는 이미 server 에 적용돼 닫혔으므로 같은 변경을 다시 적을 원본이 없습니다. 적용 전에 적으면 적용되지
+        않은 변경에 반응하게 되므로 이 자리에 둡니다. 빠진 반응은 회의 뒤 분석이 다시 봅니다.
+        """
         observed = observe_changes(changes)
         if self._endpoints is None or not observed:
-            return
+            return None
         try:
             await self._endpoints.save_endpoint_changes(
                 note_id, [(o.proposition, o.change) for o in observed]
             )
-        except Exception:  # noqa: BLE001 — 관계 반응을 못 적어도 분류 cycle 은 계속 돕니다
-            logger.exception("끝점 변화 기록 실패: note_id=%s", note_id)
+        except Exception as error:  # noqa: BLE001 — 관계 반응을 못 적어도 분류 cycle 은 계속 돕니다
+            logger.warning(
+                "끝점 변화 기록 실패: note_id=%s error_type=%s", note_id, type(error).__name__
+            )
+            return type(error).__name__
+        return None
 
     async def _settle(
         self,
@@ -245,12 +255,16 @@ class AttemptExecutor:
             with timings.measure("unit_record_ms", self._monotonic):
                 unit_record_failure = await self._record_batch(snapshot, attempt)
         status = await self._log.applied(attempt, result, classified.record)
+        endpoint_record_failure = None
         if result.status.is_applied:
-            await self._save_endpoint_changes(snapshot.note_id, classified.result.changes)
+            endpoint_record_failure = await self._save_endpoint_changes(
+                snapshot.note_id, classified.result.changes
+            )
         return DispatchExecutionReport(
             status,
             error_type=_rejection(result),
             unit_record_error_type=unit_record_failure,
+            endpoint_record_error_type=endpoint_record_failure,
             cycle_record_error_type=classified.record_failure,
             index_error_type=classified.index_failure,
             screened_answers=classified.answers,

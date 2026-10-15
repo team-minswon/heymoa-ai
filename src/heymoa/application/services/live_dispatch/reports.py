@@ -84,6 +84,8 @@ class DispatchNoteReport:
     unit_record_error_type: str | None = None
     cycle_record_error_type: str | None = None
     """주기 기록을 조립하지 못한 유형입니다. 원장 행은 그대로 서고 기록에 오류 종류만 남습니다."""
+    endpoint_record_error_type: str | None = None
+    """끝점 변화를 연결 워커에 적지 못한 유형입니다. 그 변화에 대한 관계 반응이 빠집니다."""
     index_error_type: str | None = None
     """색인 쓰기나 임베딩이 실패한 유형입니다. 시도 결과와 갈라 셉니다."""
     screened_answers: int = 0
@@ -180,6 +182,7 @@ class DispatchExecutionReport:
     error_type: str | None = None
     unit_record_error_type: str | None = None
     cycle_record_error_type: str | None = None
+    endpoint_record_error_type: str | None = None
     index_error_type: str | None = None
     screened_answers: int = 0
     screened_judge: int = 0
