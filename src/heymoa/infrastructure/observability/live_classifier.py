@@ -21,7 +21,6 @@ class LiveClassifierObserver:
     ) -> None:
         selected = meter or metrics.get_meter(__name__)
         self._calls = selected.create_counter("heymoa.live_context.model.call")
-        self._tokens = selected.create_counter("heymoa.live_context.model.token")
         self._duration = selected.create_histogram("heymoa.live_context.model.duration", unit="ms")
         self._cycles = selected.create_counter("heymoa.live_context.cycle")
         self._deltas = selected.create_counter("heymoa.live_context.delta")
@@ -191,8 +190,6 @@ class LiveClassifierObserver:
             self._calls.add(1, attributes)
             if model_ms is not None:
                 self._duration.record(model_ms, attributes)
-            for token_type, value in tokens.items():
-                self._tokens.add(value, {"call": call, "token_type": token_type})
         except Exception as observer_error:  # noqa: BLE001
             logger.debug(
                 "실시간 classifier 지표를 남기지 못했습니다: error_type=%s",

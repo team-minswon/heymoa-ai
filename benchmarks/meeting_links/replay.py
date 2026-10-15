@@ -14,6 +14,7 @@ import json
 import os
 import time
 from collections import defaultdict
+from collections.abc import Mapping
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
@@ -40,7 +41,6 @@ from heymoa.application.dto.meeting_analysis.meeting_links import (
     PriorNoteDto,
     PriorProposalDto,
 )
-from heymoa.application.dto.meeting_analysis.result import AnalysisRegion
 from heymoa.application.dto.meeting_analysis.settled_agendas import (
     Agendas,
     AgendaSegment,
@@ -52,11 +52,12 @@ from heymoa.domain.value_objects.live_dispatch import ApplyStatus
 from heymoa.domain.value_objects.proposal import ProposalKind, ProposalStatus
 from heymoa.infrastructure.agent.analysis.link_graph import LangGraphMeetingLinker
 from heymoa.infrastructure.agent.analysis.meeting import LangChainMeetingGenerator
+from heymoa.infrastructure.llm.call_recorder import ModelCallRecorder
 from heymoa.infrastructure.llm.embeddings import GatewayTextEmbedder, build_embeddings
 from heymoa.infrastructure.llm.prompts import StaticPrompts
 from heymoa.infrastructure.llm.registry import ModelRegistry
-from heymoa.infrastructure.observability.meeting_analysis import MeetingAnalysisObserver
-from heymoa.infrastructure.observability.metrics import TurnMetrics
+from heymoa.infrastructure.llm.usage import normalize
+from heymoa.infrastructure.observability.model_calls import ModelCallLabels, ModelCallObserver
 from heymoa.infrastructure.policies.loading import load_policies
 
 _GATEWAY = "https://openrouter.ai/api/v1"
@@ -68,18 +69,21 @@ _SPEAKERLESS = False
 """명령줄 `--speakerless` 가 켭니다. 회의마다 입력을 만드는 함수 여럿이 함께 읽습니다."""
 
 
-class _Tokens(MeetingAnalysisObserver):
-    """호출 자리마다 입력·출력 토큰을 셉니다."""
+class _Tokens(ModelCallObserver):
+    """프롬프트마다 호출 수와 입력·출력 토큰을 셉니다."""
 
     def __init__(self) -> None:
         super().__init__()
         self.by_call: dict[str, dict[str, int]] = defaultdict(lambda: defaultdict(int))
 
-    def report_call(self, region: AnalysisRegion, call: str, metrics: TurnMetrics) -> None:
-        mine = self.by_call[call]
+    def report_call(
+        self, labels: ModelCallLabels, usage: Mapping[str, Any] | None, cost: float | None
+    ) -> None:
+        counted = normalize(usage)
+        mine = self.by_call[labels.prompt]
         mine["calls"] += 1
-        mine["input"] += metrics.prefill_tokens
-        mine["output"] += metrics.output_tokens
+        mine["input"] += counted.input_tokens
+        mine["output"] += counted.output_tokens
 
 
 async def main() -> None:
@@ -97,9 +101,9 @@ async def main() -> None:
             _GATEWAY,
             timeout_seconds=policies.gateway.request_timeout_seconds,
             providers=policies.gateway.allowed_providers,
+            callbacks=(ModelCallRecorder(tokens),),
         ),
         StaticPrompts(policies.prompt_fallbacks),
-        observer=tokens,
     )
     embeddings = build_embeddings(
         policies.gateway.embedding, key, _GATEWAY, policies.gateway.allowed_providers

@@ -77,13 +77,6 @@ def test_OpenAI_usage를_호출별_시간과_토큰으로_남긴다(
     assert meter.counters["heymoa.live_context.model.call"].calls == [
         (1, {"call": "detect", "outcome": "ok"})
     ]
-    assert meter.counters["heymoa.live_context.model.token"].calls == [
-        (100, {"call": "detect", "token_type": "input"}),
-        (40, {"call": "detect", "token_type": "cache_read"}),
-        (10, {"call": "detect", "token_type": "cache_write"}),
-        (20, {"call": "detect", "token_type": "reasoning"}),
-        (30, {"call": "detect", "token_type": "output"}),
-    ]
 
 
 def test_usage가_없어도_모델_성공을_깨지_않는다(caplog: Any) -> None:

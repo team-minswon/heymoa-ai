@@ -133,7 +133,6 @@ def build_meeting_analysis(
         policies.meeting_analysis,
         models,
         prompts,
-        observer=observer,
     )
     agendas = AgendaRoute(
         LangGraphAgendaSummarizer(
