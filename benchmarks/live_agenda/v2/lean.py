@@ -176,7 +176,9 @@ async def _run(
                 if (
                     len(sub) < _FRESH_UNTIL
                 ):  # 요약이 적은 초반은 직전 결과에 묶이지 않게 매번 전부 넣어 새로 확정합니다
-                    got_f = await settle(style, model, sub, lines[:upto], None, new, cands)
+                    got_f = await settle(
+                        style, model, sub, lines[:upto], None, new, cands, grouped=_GROUPED
+                    )
                     got_f = await _related(model, mid, got_f, sub, linked, new, lines[:upto])
                     periodic.append((upto, sub, got_f))
                     if not got_f.failed and not got_f.relate_failed:
@@ -188,7 +190,9 @@ async def _run(
                     )
                 else:
                     live = _as_state(prev) if anchor and prev is not None else None
-                    got_p = await settle(style, model, sub, lines[:upto], live, new, cands)
+                    got_p = await settle(
+                        style, model, sub, lines[:upto], live, new, cands, grouped=_GROUPED
+                    )
                 got_p = await _related(model, mid, got_p, sub, linked, new, lines[:upto])
                 periodic.append((upto, sub, got_p))
                 if not got_p.failed and not got_p.relate_failed:
@@ -344,7 +348,7 @@ async def _incremental(
     live = _as_state(
         Settled({p: prev.members.get(p) for p in rep_ids}, prev.agendas, prev.status, False, 0)
     )
-    got = await settle(style, model, send, lines, live, new or (), cands)
+    got = await settle(style, model, send, lines, live, new or (), cands, grouped=_GROUPED)
     if got.failed:
         return got
     mapping = score.align(

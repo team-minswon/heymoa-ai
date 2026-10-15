@@ -9,7 +9,7 @@ import tiktoken
 from benchmarks.live_agenda.assign import Item
 from benchmarks.live_agenda.v2.link import State
 from benchmarks.live_agenda.v2.models import Codex
-from benchmarks.live_agenda.v2.prompts import RELATIONS, prompt
+from benchmarks.live_agenda.v2.prompts import GROUPS, RELATIONS, member_of, prompt
 
 __all__ = ["Settled", "settle"]
 
@@ -35,18 +35,21 @@ class Settled:
 _TRIES = 3
 
 
-def _link_schema(labels: Sequence[str]) -> dict[str, Any]:
+def _link_schema(labels: Sequence[str], grouped: bool = False) -> dict[str, Any]:
     schema = _schema(labels)
+    item: dict[str, Any] = {
+        "source": {"type": "string", "enum": list(labels)},
+        "type": {"type": "string", "enum": list(GROUPS if grouped else RELATIONS)},
+        "target": {"type": "string", "enum": list(labels)},
+    }
+    if grouped:  # 판단 근거와 성립 여부를 따로 받습니다. 부정 판단이 간선으로 새지 않게 합니다
+        item |= {"reason": {"type": "string"}, "holds": {"type": "boolean"}}
     schema["properties"]["relations"] = {
         "type": "array",
         "items": {
             "type": "object",
-            "properties": {
-                "source": {"type": "string", "enum": list(labels)},
-                "type": {"type": "string", "enum": list(RELATIONS)},
-                "target": {"type": "string", "enum": list(labels)},
-            },
-            "required": ["source", "type", "target"],
+            "properties": item,
+            "required": list(item),
             "additionalProperties": False,
         },
     }
@@ -97,6 +100,7 @@ async def settle(
     live: State | None,
     new: Sequence[str] = (),
     candidates: dict[str, list[tuple[str, str]]] | None = None,
+    grouped: bool = False,
 ) -> Settled:
     """`new` 가 있으면 안건 확정과 함께 그 요약들의 관계 간선도 냅니다(연결 호출).
 
@@ -116,7 +120,11 @@ async def settle(
                 for p, cs in candidates.items()
                 if p in number
             )
-        name, schema = ("settle_link", _link_schema(labels))
+        name, schema = (
+            ("settle_link_group", _link_schema(labels, grouped=True))
+            if grouped
+            else ("settle_link", _link_schema(labels))
+        )
     tokens = len(_ENC.encode(prompt(name) + human))
     out = None
     for _ in range(
@@ -138,7 +146,7 @@ async def settle(
     for m in out["members"]:
         if m["p"] in by_label and m["agenda"] in agendas:
             members[by_label[m["p"]].id] = m["agenda"]
-    edges = _edges(out.get("relations", []), by_label, set(new))
+    edges = _edges(out.get("relations", []), by_label, set(new), grouped)
     if candidates is not None:
         allowed = {frozenset((p, c)) for p, cs in candidates.items() for c, _ in cs}
         edges = tuple(e for e in edges if frozenset((e[0], e[2])) in allowed)
@@ -148,19 +156,26 @@ async def settle(
 
 
 def _edges(
-    raw: Sequence[dict[str, str]], by_label: dict[str, Item], new: set[str]
+    raw: Sequence[dict[str, Any]], by_label: dict[str, Item], new: set[str], grouped: bool = False
 ) -> tuple[tuple[str, str, str], ...]:
-    """정의의 끝점 종류에 맞고 한쪽이 새 요약인 간선만 남깁니다. 틀린 간선은 그 간선만 버립니다."""
+    """정의의 끝점 종류에 맞고 한쪽이 새 요약인 간선만 남깁니다. 틀린 간선은 그 간선만 버립니다.
+
+    묶음으로 받은 간선은 성립한다고 한 것만 남기고, 세부 종류를 출발·도착 종류로 정합니다.
+    """
     kept: dict[tuple[str, str, str], None] = {}
     for r in raw:
-        src, dst, rule = (
-            by_label.get(r["source"]),
-            by_label.get(r["target"]),
-            RELATIONS.get(r["type"]),
-        )
-        if src is None or dst is None or rule is None or src.id == dst.id:
+        src, dst = by_label.get(r["source"]), by_label.get(r["target"])
+        if src is None or dst is None or src.id == dst.id:
             continue
         if src.id not in new and dst.id not in new:
+            continue
+        if grouped:
+            kind = member_of(GROUPS.get(r["type"], ()), src, dst) if r.get("holds") else None
+            if kind is not None:
+                kept[(src.id, kind, dst.id)] = None
+            continue
+        rule = RELATIONS.get(r["type"])
+        if rule is None:
             continue
         if rule.get("same_kind_only") and src.kind != dst.kind:
             continue

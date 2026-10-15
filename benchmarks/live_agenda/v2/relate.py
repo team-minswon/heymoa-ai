@@ -9,7 +9,7 @@ from typing import Any
 
 from benchmarks.live_agenda.v2.candidates import relation_candidates
 from benchmarks.live_agenda.v2.models import Codex
-from benchmarks.live_agenda.v2.prompts import GROUPS, RELATIONS, prompt
+from benchmarks.live_agenda.v2.prompts import GROUPS, RELATIONS, member_of, prompt
 
 __all__ = ["PER_QUESTION", "relate"]
 
@@ -58,7 +58,7 @@ async def relate(
             continue
         if target.id not in {c.id for c, _ in question["candidates"]}:
             continue  # 그 질문의 후보가 아닌 번호는 버립니다
-        kind = _member(question["members"], question["source"], target)
+        kind = member_of(question["members"], question["source"], target)
         key = (a["question"], kind or "")
         if kind is None or picked.get(key, 0) >= RELATIONS[kind]["max_targets"]:
             continue
@@ -79,7 +79,7 @@ def _questions(
             fits = [
                 (by_id[c], why)
                 for c, why in pool.get(item.id, [])
-                if _member(members, item, by_id[c]) is not None
+                if member_of(members, item, by_id[c]) is not None
             ]
             if fits:
                 out.append(
@@ -91,17 +91,6 @@ def _questions(
                     }
                 )
     return out
-
-
-def _member(members: Sequence[str], source: Any, target: Any) -> str | None:
-    """출발·도착 종류가 맞는 세부 관계입니다. 묶음 안에서는 많아야 하나입니다."""
-    for name in members:
-        rule = RELATIONS[name]
-        if rule.get("same_kind_only") and source.kind != target.kind:
-            continue
-        if source.kind in rule["sources"] and target.kind in rule["targets"]:
-            return name
-    return None
 
 
 def _render(

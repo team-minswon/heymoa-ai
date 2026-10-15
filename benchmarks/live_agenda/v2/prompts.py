@@ -2,10 +2,11 @@
 
 from functools import cache
 from pathlib import Path
+from typing import Any
 
 import yaml
 
-__all__ = ["GROUPS", "RELATIONS", "group_of", "prompt"]
+__all__ = ["GROUPS", "RELATIONS", "group_of", "member_of", "prompt"]
 
 _DIR = Path(__file__).parents[1] / "prompts" / "v2"
 _POLICY = Path(__file__).parents[3] / "src/heymoa/infrastructure/policies/relations.yml"
@@ -80,3 +81,14 @@ def _groups_text() -> str:
                 f"    불성립: {r['not_holds']} {r.get('counter_example', '')}".rstrip(),
             ]
     return "\n".join(lines)
+
+
+def member_of(members: tuple[str, ...] | list[str], source: Any, target: Any) -> str | None:
+    """출발·도착 종류가 맞는 세부 관계입니다. 한 묶음 안에서는 많아야 하나입니다."""
+    for name in members:
+        rule = RELATIONS[name]
+        if rule.get("same_kind_only") and source.kind != target.kind:
+            continue
+        if source.kind in rule["sources"] and target.kind in rule["targets"]:
+            return name
+    return None
