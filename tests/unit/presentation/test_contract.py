@@ -8,6 +8,7 @@
 operationId, 계약에 없는 응답, 필드 제약입니다.
 """
 
+import dataclasses
 import json
 from typing import Any
 
@@ -15,6 +16,7 @@ import pytest
 from fastapi import FastAPI
 from pydantic import BaseModel
 
+from heymoa.infrastructure.container import Settings
 from heymoa.infrastructure.server.schemas.meeting_callback import MeetingAnalysisCallback
 from heymoa.main import build
 from heymoa.presentation.schemas.meeting_analysis import CreateMeetingAnalysisRequest
@@ -108,8 +110,13 @@ def _contract() -> dict[str, Any]:
 
 @pytest.fixture(scope="module")
 def app() -> FastAPI:
-    """스키마만 뽑습니다. lifespan을 안 열어서 DB도 모델도 안 건드립니다."""
-    return build()
+    """스키마만 뽑습니다. lifespan을 안 열어서 DB도 모델도 안 건드립니다.
+
+    계약은 lab 에서만 열리는 경로까지 담으므로 lab 경로를 켠 앱과 맞댑니다.
+    """
+    settings = Settings.from_env()
+    runtime = settings.runtime.model_copy(update={"lab_routes_enabled": True})
+    return build(dataclasses.replace(settings, runtime=runtime))
 
 
 def _schemas(document: dict[str, Any]) -> dict[str, Any]:
