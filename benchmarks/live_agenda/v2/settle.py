@@ -45,9 +45,11 @@ STOPS = [
 """관계로 잇지 않는 쌍의 사유입니다(settle_relate.md 「관계로 잇지 않는 쌍」과 같은 목록)."""
 _QUOTED = {"settle_relate3", "settle_relate4", "settle_relate5", "settle_relate6"}
 _TIMED = {"settle_relate5"}
-_REASONED = {"settle_reason", "settle_reason2"}
+_REASONED = {"settle_reason", "settle_reason2", "settle_reason_wide"}
 """결정마다 이유를 고르는 지시문입니다(결정 중심). 관계 후보를 결정별 이유 후보로 바꿔 보여 줍니다."""
 _MAX_REASONS = 2
+_WIDE_REASONS = 4
+"""넓게 고르는 1단계의 결정당 이유 후보 수입니다. 2단계 검증이 걸러냅니다."""
 _SOURCE_KINDS = {"INSIGHT", "STATUS_REPORT", "ISSUE"}
 _UTTERANCE_QUOTES = {"settle_relate4"}
 """인용을 근거 발화와도 대조하는 판입니다. 근거 줄을 나눠 쓰는 요약끼리 미끄러짐이 통과해 relate6 에서 정밀이 떨어졌습니다."""
@@ -231,7 +233,12 @@ async def settle(
         if m["p"] in by_label and m["agenda"] in agendas:
             members[by_label[m["p"]].id] = m["agenda"]
     if variant in _REASONED:
-        edges = _picked(out.get("reasons", []), by_label, _decision_pool(order, candidates or {}))
+        edges = _picked(
+            out.get("reasons", []),
+            by_label,
+            _decision_pool(order, candidates or {}),
+            _WIDE_REASONS if variant == "settle_reason_wide" else _MAX_REASONS,
+        )
         return Settled(
             members, agendas, status, False, tokens, len(_ENC.encode(str(out))), edges, candidates
         )
@@ -444,7 +451,10 @@ def _reason_input(
 
 
 def _picked(
-    raw: Sequence[dict[str, Any]], by_label: dict[str, Item], pool: dict[str, set[str]]
+    raw: Sequence[dict[str, Any]],
+    by_label: dict[str, Item],
+    pool: dict[str, set[str]],
+    limit: int = _MAX_REASONS,
 ) -> tuple[tuple[str, str, str], ...]:
     """결정마다 고른 이유 가운데 그 결정의 후보이고 인용이 맞는 것만 두 개까지 간선으로 둡니다."""
     kept: dict[tuple[str, str, str], None] = {}
@@ -463,6 +473,6 @@ def _picked(
                 continue
             kept[(src.id, "SUPPORTS", decision.id)] = None
             taken += 1
-            if taken >= _MAX_REASONS:
+            if taken >= limit:
                 break
     return tuple(kept)
