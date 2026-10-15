@@ -10,6 +10,7 @@ from benchmarks.live_agenda.assign import Item
 from benchmarks.live_agenda.v2.link import State
 from benchmarks.live_agenda.v2.models import Codex
 from benchmarks.live_agenda.v2.prompts import GROUPS, RELATIONS, member_of, prompt
+from benchmarks.live_agenda.v2.snippet import focus
 
 __all__ = ["Settled", "settle"]
 
@@ -327,7 +328,7 @@ def _render(
             if mode == "F1c"
             else f"P{n} ({it.kind}) {it.content} — 인용 "
             + " / ".join(
-                f"[{lines[k][0]}] {lines[k][1][:80]}"
+                f"[{lines[k][0]}] {focus(lines[k][1], it.content)}"
                 for k in sorted(it.lines)[-3:]
                 if k < len(lines)
             )

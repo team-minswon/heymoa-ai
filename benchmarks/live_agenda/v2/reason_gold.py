@@ -9,6 +9,7 @@ from typing import Any
 from benchmarks.live_agenda.assign import Item
 from benchmarks.live_agenda.v2.models import Codex, sonnet
 from benchmarks.live_agenda.v2.prompts import prompt
+from benchmarks.live_agenda.v2.snippet import focus
 from benchmarks.meeting_links.cache import JsonCache, fingerprint
 
 __all__ = ["reason_gold"]
@@ -59,7 +60,9 @@ def _render(labels: dict[str, Item], lines: Sequence[tuple[str, str]], decisions
     rows = [
         f"{lab} ({it.kind}) {it.content} — 인용 "
         + " / ".join(
-            f"[{lines[k][0]}] {lines[k][1][:80]}" for k in sorted(it.lines)[-3:] if k < len(lines)
+            f"[{lines[k][0]}] {focus(lines[k][1], it.content)}"
+            for k in sorted(it.lines)[-3:]
+            if k < len(lines)
         )
         for lab, it in labels.items()
     ]

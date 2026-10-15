@@ -24,6 +24,7 @@ from benchmarks.live_agenda.v2.judge import judge
 from benchmarks.live_agenda.v2.link import run_link
 from benchmarks.live_agenda.v2.models import ROLES, TRACES, Codex, step
 from benchmarks.live_agenda.v2.settle import settle
+from benchmarks.live_agenda.v2.snippet import focus
 from benchmarks.live_agenda.v2.windows import opening, sentence_cut
 from benchmarks.meeting_links.codex import CodexRegistry
 
@@ -190,7 +191,9 @@ async def _judge_all(
 def ev_cited(it: Item, lines: Sequence[tuple[str, str]]) -> str:
     """요약 본문과 그 요약이 인용한 발화(마지막 셋)입니다. 생성 입력과 같은 발화를 판정자도 봅니다."""
     cited = "\n".join(
-        f"    [{lines[k][0]}] {lines[k][1][:160]}" for k in sorted(it.lines)[-3:] if k < len(lines)
+        f"    [{lines[k][0]}] {focus(lines[k][1], it.content)}"
+        for k in sorted(it.lines)[-3:]
+        if k < len(lines)
     )
     return f"({it.kind}) {it.content}\n    인용 발화\n{cited}"
 

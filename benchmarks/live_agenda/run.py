@@ -9,9 +9,11 @@ import argparse
 import asyncio
 import hashlib
 import json
+import os
 import random
 import time
 from collections.abc import Sequence
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -117,8 +119,28 @@ def build_cases(ids: Sequence[str]) -> dict[str, tuple[Lines, list[tuple[int, in
             for pid, kind, text, seqs in proposals[mid]
         ]
         items += [Item(pid, kind, text, tuple(at)) for pid, kind, text, at in off_topic]
-        cases[mid] = (injected, spans, items)
+        cases[mid] = (injected, spans, _repaired(items, injected) if _REPAIR else items)
     return cases
+
+
+_REPAIR = bool(os.environ.get("LIVE_REPAIR_CITATIONS"))
+"""켜면 요약마다 인용 줄 ±3 안에서 본문과 가장 겹치는 발화로 인용을 다시 고릅니다(명제 생성의 인용을 고쳤을 때의 상한)."""
+
+
+def _repaired(items: list[Item], lines: Lines) -> list[Item]:
+    def grams(t: str) -> set[str]:
+        t = "".join(t.split())
+        return {t[i : i + 2] for i in range(len(t) - 1)}
+
+    out = []
+    for it in items:
+        body = grams(it.content)
+        picks = set()
+        for k in it.lines:
+            near = range(max(0, k - 3), min(len(lines), k + 4))
+            picks.add(max(near, key=lambda j: (len(body & grams(lines[j][1])), -abs(j - k))))
+        out.append(replace(it, lines=tuple(sorted(picks))))
+    return out
 
 
 def _proposals(ids: Sequence[str]) -> dict[str, Props]:
