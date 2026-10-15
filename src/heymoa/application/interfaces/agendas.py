@@ -14,9 +14,9 @@ from heymoa.domain.value_objects.search import NoteScopeVo
 __all__ = [
     "AgendaIndex",
     "AgendaReader",
-    "AgendaSettleQueue",
     "AgendaSettler",
     "FoundAgendaDto",
+    "LinkQueue",
     "NoteAgendas",
     "NoteAgendasError",
     "NoteAgendasRejectedError",
@@ -82,16 +82,23 @@ class AgendaReader(ABC):
         """범위 안의 안건을 가까운 순으로 돌려줍니다. 못 찾으면 `SearchUnavailableError` 입니다."""
 
 
-class AgendaSettleQueue(ABC):
-    """회의 중 확정을 기다리는 회의와 그 담당입니다. 저장 실패는 `StorageError` 로 올립니다."""
+class LinkQueue(ABC):
+    """회의 중 연결(안건·관계)을 기다리는 회의와 그 담당입니다. 저장 실패는 `StorageError` 로 올립니다."""
 
     @abstractmethod
-    async def find_due_notes(self, every_batches: int, limit: int) -> tuple[DueNoteDto, ...]:
-        """진행 중인 회의 중 마지막 확정 뒤로 처리한 묶음이 `every_batches` 이상 쌓인 것입니다."""
+    async def find_due_notes(
+        self, agenda_every: int, relation_every: int, limit: int
+    ) -> tuple[DueNoteDto, ...]:
+        """진행 중이고 열린 명제가 모두 임베딩된 회의 중, 안건이나 관계 커서 뒤로 처리한 묶음이
+        그 주기 이상 쌓인 것입니다. 임베딩 뒤에 연결해야 두 호출이 의미 축을 씁니다."""
 
     @abstractmethod
     async def claim(self, note_id: Tsid, owner: Tsid, seconds: float) -> bool:
         """담당이 비었거나 지났으면 `owner` 가 잡고 참을 냅니다."""
+
+    @abstractmethod
+    async def extend_claim(self, note_id: Tsid, owner: Tsid, seconds: float) -> bool:
+        """`owner` 가 아직 담당이면 기한을 지금부터 `seconds` 로 늘리고 참을 냅니다."""
 
     @abstractmethod
     async def unclaim(self, note_id: Tsid, owner: Tsid) -> None: ...
@@ -99,6 +106,10 @@ class AgendaSettleQueue(ABC):
     @abstractmethod
     async def mark_settled_batches(self, note_id: Tsid, batches: int) -> None:
         """이 회의의 확정이 `batches` 묶음까지 반영했다고 남깁니다. 빈 답으로 끝난 확정도 남겨 매 tick 다시 부르지 않습니다."""
+
+    @abstractmethod
+    async def mark_relation_batches(self, note_id: Tsid, batches: int) -> None:
+        """이 회의의 관계 연결이 `batches` 묶음까지 반영했다고 남깁니다."""
 
 
 class NoteAgendasError(Exception):

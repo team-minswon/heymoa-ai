@@ -13,7 +13,7 @@ from heymoa.application.dto.agendas import AgendaDto, NoteAgendasDto
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid
 from heymoa.domain.value_objects.search import NoteScopeVo
 from heymoa.infrastructure.persistence.agendas.agenda_index_dao import AgendaIndexDao
-from heymoa.infrastructure.persistence.agendas.settle_queue_dao import AgendaSettleQueueDao
+from heymoa.infrastructure.persistence.agendas.settle_queue_dao import LinkQueueDao
 from heymoa.infrastructure.persistence.database.transaction_runner import TransactionRunner
 from tests.doubles.database import database_for
 
@@ -43,8 +43,8 @@ def database(migrated: str) -> Iterator[TransactionRunner]:
 
 
 @pytest.fixture
-def queue(database: TransactionRunner) -> AgendaSettleQueueDao:
-    return AgendaSettleQueueDao(database)
+def queue(database: TransactionRunner) -> LinkQueueDao:
+    return LinkQueueDao(database)
 
 
 def _meeting(
@@ -90,12 +90,12 @@ def _meeting(
             )
 
 
-async def _due(queue: AgendaSettleQueueDao) -> list[Tsid]:
-    return [note.note_id for note in await queue.find_due_notes(EVERY, 8)]
+async def _due(queue: LinkQueueDao) -> list[Tsid]:
+    return [note.note_id for note in await queue.find_due_notes(EVERY, EVERY, 8)]
 
 
 async def test_처리한_묶음이_주기만큼_쌓이면_확정_대기다(
-    database: TransactionRunner, queue: AgendaSettleQueueDao
+    database: TransactionRunner, queue: LinkQueueDao
 ) -> None:
     _meeting(database, NOTE, EVERY)
 
@@ -103,7 +103,7 @@ async def test_처리한_묶음이_주기만큼_쌓이면_확정_대기다(
 
 
 async def test_주기에_하나_모자라면_대기가_아니다(
-    database: TransactionRunner, queue: AgendaSettleQueueDao
+    database: TransactionRunner, queue: LinkQueueDao
 ) -> None:
     _meeting(database, NOTE, EVERY - 1)
 
@@ -111,16 +111,14 @@ async def test_주기에_하나_모자라면_대기가_아니다(
 
 
 async def test_실패로_닫은_묶음은_세지_않는다(
-    database: TransactionRunner, queue: AgendaSettleQueueDao
+    database: TransactionRunner, queue: LinkQueueDao
 ) -> None:
     _meeting(database, NOTE, EVERY - 1, failed=1)
 
     assert await _due(queue) == []
 
 
-async def test_끝난_회의는_대기가_아니다(
-    database: TransactionRunner, queue: AgendaSettleQueueDao
-) -> None:
+async def test_끝난_회의는_대기가_아니다(database: TransactionRunner, queue: LinkQueueDao) -> None:
     """회의 뒤 확정이 맡습니다. 여기서 또 집으면 server 가 409 로 거절할 확정 호출을 냅니다."""
     _meeting(database, NOTE, EVERY, boundary=EVERY)
 
@@ -128,7 +126,7 @@ async def test_끝난_회의는_대기가_아니다(
 
 
 async def test_멈춘_lane_의_회의는_대기가_아니다(
-    database: TransactionRunner, queue: AgendaSettleQueueDao
+    database: TransactionRunner, queue: LinkQueueDao
 ) -> None:
     _meeting(database, NOTE, EVERY, lane="BLOCKED_AUTH")
 
@@ -136,7 +134,7 @@ async def test_멈춘_lane_의_회의는_대기가_아니다(
 
 
 async def test_확정을_남기면_다음_주기까지_대기가_아니다(
-    database: TransactionRunner, queue: AgendaSettleQueueDao
+    database: TransactionRunner, queue: LinkQueueDao
 ) -> None:
     _meeting(database, NOTE, EVERY * 2 - 1)
     await queue.claim(NOTE, OWNER, 60)
@@ -146,7 +144,7 @@ async def test_확정을_남기면_다음_주기까지_대기가_아니다(
 
 
 async def test_남이_맡은_회의는_대기에서_빠진다(
-    database: TransactionRunner, queue: AgendaSettleQueueDao
+    database: TransactionRunner, queue: LinkQueueDao
 ) -> None:
     """맡은 회의가 한 tick 의 자리를 다 차지하면 그 뒤 회의가 담당 만료까지 밀립니다."""
     _meeting(database, NOTE, EVERY)
@@ -155,14 +153,14 @@ async def test_남이_맡은_회의는_대기에서_빠진다(
     assert await _due(queue) == []
 
 
-async def test_남이_잡은_담당이_살아_있으면_못_잡는다(queue: AgendaSettleQueueDao) -> None:
+async def test_남이_잡은_담당이_살아_있으면_못_잡는다(queue: LinkQueueDao) -> None:
     await queue.claim(NOTE, OWNER, 60)
 
     assert await queue.claim(NOTE, RIVAL, 60) is False
 
 
 async def test_남이_잡은_담당이_지나면_넘겨받는다(
-    database: TransactionRunner, queue: AgendaSettleQueueDao
+    database: TransactionRunner, queue: LinkQueueDao
 ) -> None:
     """확정 도중 죽은 태스크의 회의가 영영 묶이지 않아야 합니다."""
     await queue.claim(NOTE, OWNER, 60)
@@ -178,14 +176,14 @@ async def test_남이_잡은_담당이_지나면_넘겨받는다(
     assert await queue.claim(NOTE, RIVAL, 60) is True
 
 
-async def test_담당이_아닌_쪽의_놓기는_담당을_풀지_않는다(queue: AgendaSettleQueueDao) -> None:
+async def test_담당이_아닌_쪽의_놓기는_담당을_풀지_않는다(queue: LinkQueueDao) -> None:
     await queue.claim(NOTE, OWNER, 60)
     await queue.unclaim(NOTE, RIVAL)
 
     assert await queue.claim(NOTE, RIVAL, 60) is False
 
 
-async def test_담당이_놓으면_바로_다른_태스크가_잡는다(queue: AgendaSettleQueueDao) -> None:
+async def test_담당이_놓으면_바로_다른_태스크가_잡는다(queue: LinkQueueDao) -> None:
     await queue.claim(NOTE, OWNER, 60)
     await queue.unclaim(NOTE, OWNER)
 
@@ -358,7 +356,7 @@ async def test_안건이_다_사라진_새_묶음_뒤에도_옛_묶음은_되살
 
 
 async def test_늦게_끝난_일꾼은_진행을_되돌리지_않는다(
-    database: TransactionRunner, queue: AgendaSettleQueueDao
+    database: TransactionRunner, queue: LinkQueueDao
 ) -> None:
     """담당이 만료된 사이 다른 일꾼이 더 뒤까지 남겼으면, 먼저 시작한 일꾼의 기록이 그것을 덮지 않습니다."""
     _meeting(database, NOTE, EVERY * 2)

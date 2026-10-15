@@ -6,7 +6,7 @@ from pydantic import ValidationError
 from heymoa.application.dto.agendas import DueNoteDto, NoteAgendasDto
 from heymoa.application.identifiers.tsid import Tsid, new_tsid
 from heymoa.application.interfaces.agendas import (
-    AgendaSettleQueue,
+    LinkQueue,
     NoteAgendasError,
     NoteAgendasRejectedError,
     NoteMeetingEndedError,
@@ -19,13 +19,15 @@ from heymoa.infrastructure.policies.loading import load_policies
 NOTE = DueNoteDto(new_tsid(), 16, 120)
 
 
-class Queue(AgendaSettleQueue):
+class Queue(LinkQueue):
     def __init__(self, *, taken: bool = False) -> None:
         self.taken = taken
         self.marked: list[int] = []
         self.released = 0
 
-    async def find_due_notes(self, every_batches: int, limit: int) -> tuple[DueNoteDto, ...]:
+    async def find_due_notes(
+        self, agenda_every: int, relation_every: int, limit: int
+    ) -> tuple[DueNoteDto, ...]:
         return (NOTE,)
 
     async def claim(self, note_id: Tsid, owner: Tsid, seconds: float) -> bool:
@@ -36,6 +38,11 @@ class Queue(AgendaSettleQueue):
 
     async def mark_settled_batches(self, note_id: Tsid, batches: int) -> None:
         self.marked.append(batches)
+
+    async def extend_claim(self, note_id: Tsid, owner: Tsid, seconds: float) -> bool:
+        return not self.taken
+
+    async def mark_relation_batches(self, note_id: Tsid, batches: int) -> None: ...
 
 
 class Flow(LiveAgendaSettlement):
@@ -102,7 +109,9 @@ async def test_unexpected_failure_does_not_stop_other_notes() -> None:
     other = DueNoteDto(new_tsid(), 8, 60)
 
     class TwoNotes(Queue):
-        async def find_due_notes(self, every_batches: int, limit: int) -> tuple[DueNoteDto, ...]:
+        async def find_due_notes(
+            self, agenda_every: int, relation_every: int, limit: int
+        ) -> tuple[DueNoteDto, ...]:
             return (NOTE, other)
 
     queue = TwoNotes()
@@ -134,7 +143,9 @@ async def test_notes_in_one_tick_settle_together() -> None:
             return None
 
     class TwoNotes(Queue):
-        async def find_due_notes(self, every_batches: int, limit: int) -> tuple[DueNoteDto, ...]:
+        async def find_due_notes(
+            self, agenda_every: int, relation_every: int, limit: int
+        ) -> tuple[DueNoteDto, ...]:
             return (NOTE, other)
 
     report = await _service(Waiting(), TwoNotes()).tick()
@@ -154,7 +165,9 @@ async def test_claim_failure_stays_with_its_note() -> None:
     other = DueNoteDto(new_tsid(), 8, 60)
 
     class OneBroken(Queue):
-        async def find_due_notes(self, every_batches: int, limit: int) -> tuple[DueNoteDto, ...]:
+        async def find_due_notes(
+            self, agenda_every: int, relation_every: int, limit: int
+        ) -> tuple[DueNoteDto, ...]:
             return (NOTE, other)
 
         async def claim(self, note_id: Tsid, owner: Tsid, seconds: float) -> bool:

@@ -109,10 +109,14 @@ class SettleAnswerDto:
 
 @dataclass(frozen=True, slots=True)
 class DueNoteDto:
-    """회의 중 확정을 할 때가 된 회의입니다."""
+    """안건이나 관계 중 하나라도 할 차례가 된 회의입니다."""
 
     note_id: Tsid
     processed_batches: int
     """지금까지 처리를 마친 묶음 수입니다. 확정이 끝나면 이 값을 반영한 수로 남깁니다."""
     watermark_sequence: int
     """처리를 마친 마지막 발화 sequence 입니다. 확정의 `as_of_sequence` 가 됩니다."""
+    agenda_settled_batches: int = 0
+    """안건 thread 가 마지막으로 반영한 묶음 수입니다."""
+    relation_settled_batches: int = 0
+    """관계 thread 가 마지막으로 반영한 묶음 수입니다."""

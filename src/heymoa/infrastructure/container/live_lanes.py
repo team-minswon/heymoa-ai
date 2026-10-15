@@ -35,7 +35,7 @@ from heymoa.infrastructure.observability.live_dispatch import LiveDispatchObserv
 from heymoa.infrastructure.observability.live_index import LiveIndexObserver
 from heymoa.infrastructure.observability.live_relations import LiveRelationObserver
 from heymoa.infrastructure.persistence.agendas.agenda_index_dao import AgendaIndexDao
-from heymoa.infrastructure.persistence.agendas.settle_queue_dao import AgendaSettleQueueDao
+from heymoa.infrastructure.persistence.agendas.settle_queue_dao import LinkQueueDao
 from heymoa.infrastructure.persistence.deleted_note_dao import DeletedNoteDao
 from heymoa.infrastructure.persistence.live.live_index_dao import LiveIndexDao
 from heymoa.infrastructure.persistence.live.live_progress_dao import LiveProgressDao
@@ -173,7 +173,7 @@ def live_agendas(
         registry.get(AgendaIndexDao),
         agendas,
     )
-    service = LiveAgendaSettleService(settlement, registry.get(AgendaSettleQueueDao), agendas)
+    service = LiveAgendaSettleService(settlement, registry.get(LinkQueueDao), agendas)
     return LiveAgendaWorker(service, LiveAgendasObserver(), interval_seconds=agendas.poll_seconds)
 
 

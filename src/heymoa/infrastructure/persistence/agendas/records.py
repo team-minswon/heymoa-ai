@@ -32,7 +32,9 @@ class AgendaSettleProgressRecord(Base):
 
     note_id: Mapped[Tsid] = mapped_column(TsidColumn, primary_key=True)
     settled_batches: Mapped[int] = mapped_column(Integer, default=0)
-    """마지막 확정이 반영한, 처리를 마친 묶음 수입니다."""
+    """마지막 확정이 반영한, 처리를 마친 묶음 수입니다. 안건 thread 의 주기 커서입니다."""
+    relation_settled_batches: Mapped[int] = mapped_column(Integer, default=0)
+    """관계 thread 가 마지막으로 반영한, 처리를 마친 묶음 수입니다."""
     lease_owner: Mapped[Tsid | None] = mapped_column(TsidColumn)
     lease_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     indexed_sequence: Mapped[int | None] = mapped_column(Integer)

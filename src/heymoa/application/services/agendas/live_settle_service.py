@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from heymoa.application.dto.agendas import DueNoteDto
 from heymoa.application.identifiers.tsid import Tsid, new_tsid
 from heymoa.application.interfaces.agendas import (
-    AgendaSettleQueue,
+    LinkQueue,
     NoteAgendasError,
     NoteAgendasRejectedError,
     NoteMeetingEndedError,
@@ -23,6 +23,8 @@ logger = logging.getLogger(__name__)
 
 _NOTES_PER_TICK = 8
 """한 tick 에 집어 함께 확정하는 회의 수입니다. 확정은 회의당 2~3분에 한 번이라 동시 회의 수보다 넉넉하면 됩니다."""
+_RELATION_NEVER_DUE = 2**62
+"""이 일꾼은 안건만 확정해 관계 주기가 도래하지 않게 둡니다. 연결 워커로 바뀌면 이 일꾼과 같이 지웁니다."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -48,7 +50,7 @@ class LiveAgendaSettleService:
     def __init__(
         self,
         settlement: LiveAgendaSettlement,
-        queue: AgendaSettleQueue,
+        queue: LinkQueue,
         policy: AgendaSettlePolicy,
     ) -> None:
         self._settlement = settlement
@@ -57,7 +59,9 @@ class LiveAgendaSettleService:
 
     async def tick(self) -> AgendaTickReport:
         started = time.monotonic()
-        due = await self._queue.find_due_notes(self._policy.every_batches, _NOTES_PER_TICK)
+        due = await self._queue.find_due_notes(
+            self._policy.every_batches, _RELATION_NEVER_DUE, _NOTES_PER_TICK
+        )
         async with asyncio.TaskGroup() as group:
             tasks = [group.create_task(self._settle(note)) for note in due]
         outcomes = [task.result() for task in tasks]
