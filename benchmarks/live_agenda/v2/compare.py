@@ -1,0 +1,105 @@
+"""관계 조건 여럿을 같은 자로 맞댑니다. 모든 조건의 간선을 묶음 단위로 바꿔 묶음 판정 하나로 재고, 재현은 합동 풀로 셉니다.
+
+    uv run python -m benchmarks.live_agenda.v2.compare <이름>=<회차 폴더> [<이름>=<회차 폴더> ...]
+
+합동 풀은 어느 조건이든 낸 간선 가운데 판정자 둘이 맞다고 본 것과, 예측과 독립인 후보 쌍 중 판정자 둘이 성립한다고 본 것의
+합집합입니다(같은 회의들만). 간선은 표본 없이 전부 판정합니다(캐시). 결과는 첫 회차 폴더의 `compare.md` 에 씁니다.
+"""
+
+import asyncio
+import pickle
+import sys
+from pathlib import Path
+
+from benchmarks.live_agenda.run import build_cases
+from benchmarks.live_agenda.v2.judge import judge
+from benchmarks.live_agenda.v2.link_eval import _both, _verdict, labeled_edges, labeled_pairs
+from benchmarks.live_agenda.v2.models import Codex
+from benchmarks.live_agenda.v2.prompts import group_of
+from benchmarks.live_agenda.v2.run import _edge_text, _pair_text
+
+_INSTRUCTIONS = "judge_group"
+
+
+async def _compare(arms: dict[str, Path]) -> str:
+    got = {name: pickle.loads((run / "preds.pkl").read_bytes()) for name, run in arms.items()}  # noqa: S301 - 우리가 쓴 회차 파일
+    meetings = sorted(set.intersection(*(set(g) for g in got.values())))
+    cases = {
+        m: (lines, [i for i in items if i.kind != "AGENDA"])
+        for m, (lines, _, items) in build_cases(meetings).items()
+    }
+    edges = {name: {m: labeled_edges(g[m], group_of) for m in meetings} for name, g in got.items()}
+    union: dict[str, dict[str, str]] = {}
+    pairs: dict[str, dict[str, str]] = {}
+    for m in meetings:
+        lines, items = cases[m]
+        by_id = {i.id: i for i in items}
+        for es in edges.values():
+            for s, t, d in es[m]:
+                union[f"{m}|{s}|{t}|{d}"] = {
+                    "id": f"{m}|{s}|{t}|{d}",
+                    "text": _edge_text(by_id[s], t, by_id[d], lines),
+                }
+        for a, k, b in labeled_pairs(items, m, group_of):
+            pairs[f"{m}|{a}|{k}|{b}"] = {
+                "id": f"{m}|{a}|{k}|{b}",
+                "text": _pair_text(by_id[a], k, by_id[b], lines),
+            }
+    gate, sol = asyncio.Semaphore(3), Codex("sol")
+    judged, judged_pairs = await asyncio.gather(
+        judge("edge", list(union.values()), gate, sol, _INSTRUCTIONS),
+        judge("pair", list(pairs.values()), gate, sol, _INSTRUCTIONS),
+    )
+    pool = {k for k in union if _verdict(judged.get(k, {})) == "right"}
+    pool |= {k for k in pairs if _both(judged_pairs.get(k, {}), ("YES",))}
+    rows = [
+        f"# 관계 조건 비교 (회의 {len(meetings)}개: {', '.join(meetings)})",
+        "",
+        "모든 조건의 간선을 4묶음 판정 하나로 쟀습니다. 재현의 분모는 합동 풀입니다.",
+        "",
+        f"합동 풀 {len(pool)}개",
+        "",
+        "| 조건 | 간선 | 요약당 | 둘 다 맞음 | 둘 다 틀림 | 한쪽 틀림 | 잡음·갈림 | 합동 풀 재현 |",
+        "|---|---|---|---|---|---|---|---|",
+    ]
+    n_items = sum(len(items) for _, items in cases.values())
+    for name in arms:
+        keys = [f"{m}|{s}|{t}|{d}" for m in meetings for s, t, d in edges[name][m]]
+        verdicts = [_verdict(judged.get(k, {})) for k in keys]
+        n = len(keys)
+        count = {v: verdicts.count(v) for v in ("right", "both_wrong", "one_wrong", "other")}
+        hit = len(pool & set(keys))
+        rows.append(
+            f"| {name} | {n} | {n / max(1, n_items):.2f} | {_pct(count['right'], n)} | {_pct(count['both_wrong'], n)} | "
+            f"{_pct(count['one_wrong'], n)} | {_pct(count['other'], n)} | {_pct(hit, len(pool))} |"
+        )
+    rows += [
+        "",
+        "## 묶음별 (둘 다 맞음 / 간선)",
+        "",
+        "| 조건 | " + " | ".join(("근거", "반대", "대응", "구체화")) + " |",
+        "|---|---|---|---|---|",
+    ]
+    for name in arms:
+        cells = []
+        for group in ("근거", "반대", "대응", "구체화"):
+            keys = [
+                f"{m}|{s}|{t}|{d}" for m in meetings for s, t, d in edges[name][m] if t == group
+            ]
+            right = sum(1 for k in keys if _verdict(judged.get(k, {})) == "right")
+            cells.append(f"{right}/{len(keys)}")
+        rows.append(f"| {name} | " + " | ".join(cells) + " |")
+    return "\n".join(rows) + "\n"
+
+
+def _pct(n: int, d: int) -> str:
+    return f"{n / d:.0%} ({n}/{d})" if d else "-"
+
+
+if __name__ == "__main__":
+    arms = dict(a.split("=", 1) for a in sys.argv[1:])
+    paths = {k: Path(v).expanduser() for k, v in arms.items()}
+    text = asyncio.run(_compare(paths))
+    target = next(iter(paths.values())) / "compare.md"
+    target.write_text(text, "utf-8")
+    print(text)
