@@ -123,7 +123,7 @@ def _verdict(j: dict[str, Any]) -> str:
 
 def view(got: dict[str, Any]) -> tuple[Callable[[str], str], str]:
     """(관계 이름을 채점 단위로 바꾸는 함수, 판정 지시문). 4묶음 회차면 묶음 단위로 판정합니다."""
-    if any(g.get("prompt") == "settle_reason2" for g in got.values()):
+    if any(g.get("prompt") in ("settle_reason2", "settle_relate6") for g in got.values()):
         return group_of, "judge_reason2"
     if any(g.get("prompt") == "settle_reason" for g in got.values()):
         return group_of, "judge_reason"

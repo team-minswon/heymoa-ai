@@ -43,7 +43,7 @@ STOPS = [
     "해당 없음",
 ]
 """관계로 잇지 않는 쌍의 사유입니다(settle_relate.md 「관계로 잇지 않는 쌍」과 같은 목록)."""
-_QUOTED = {"settle_relate3", "settle_relate4", "settle_relate5"}
+_QUOTED = {"settle_relate3", "settle_relate4", "settle_relate5", "settle_relate6"}
 _TIMED = {"settle_relate5"}
 _REASONED = {"settle_reason", "settle_reason2"}
 """결정마다 이유를 고르는 지시문입니다(결정 중심). 관계 후보를 결정별 이유 후보로 바꿔 보여 줍니다."""
