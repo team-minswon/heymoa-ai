@@ -143,6 +143,8 @@ def _edges(
             continue
         if src.id not in new and dst.id not in new:
             continue
+        if rule.get("same_kind_only") and src.kind != dst.kind:
+            continue
         if src.kind in rule["sources"] and dst.kind in rule["targets"]:
             kept[(src.id, r["type"], dst.id)] = None
     return tuple(kept)
