@@ -43,10 +43,13 @@ STOPS = [
     "해당 없음",
 ]
 """관계로 잇지 않는 쌍의 사유입니다(settle_relate.md 「관계로 잇지 않는 쌍」과 같은 목록)."""
-_QUOTED = {"settle_relate3"}
+_QUOTED = {"settle_relate3", "settle_relate4"}
 """판정 칸마다 출발·도착 요약 본문의 앞부분을 옮겨 적게 하는 지시문입니다. 번호가 옆으로 미끄러진 간선을 버립니다."""
 _QUOTE_MIN = 6
-_STOPS_BY_PROMPT = {"settle_relate2": [x for x in STOPS if x != "방향 뒤집힘"]}
+_STOPS_BY_PROMPT = {
+    "settle_relate4": [*[x for x in STOPS if x != "해당 없음"], "반대 근거", "일반론", "해당 없음"],
+    "settle_relate2": [x for x in STOPS if x != "방향 뒤집힘"],
+}
 """settle_relate2 는 방향을 정의에 맞춰 정하게 해서 「방향 뒤집힘」 사유를 없앴습니다(Codex sol 리뷰: 판단 회피 사유)."""
 
 
@@ -204,7 +207,7 @@ async def settle(
     for m in out["members"]:
         if m["p"] in by_label and m["agenda"] in agendas:
             members[by_label[m["p"]].id] = m["agenda"]
-    edges = _edges(out.get("relations", []), by_label, set(new), grouped)
+    edges = _edges(out.get("relations", []), by_label, set(new), grouped, lines)
     if candidates is not None:
         allowed = {frozenset((p, c)) for p, cs in candidates.items() for c, _ in cs}
         edges = tuple(e for e in edges if frozenset((e[0], e[2])) in allowed)
@@ -214,7 +217,11 @@ async def settle(
 
 
 def _edges(
-    raw: Sequence[dict[str, Any]], by_label: dict[str, Item], new: set[str], grouped: bool = False
+    raw: Sequence[dict[str, Any]],
+    by_label: dict[str, Item],
+    new: set[str],
+    grouped: bool = False,
+    lines: Sequence[tuple[str, str]] = (),
 ) -> tuple[tuple[str, str, str], ...]:
     """정의의 끝점 종류에 맞고 한쪽이 새 요약인 간선만 남깁니다. 틀린 간선은 그 간선만 버립니다.
 
@@ -230,7 +237,11 @@ def _edges(
         if grouped:
             ok = r.get("holds") and r.get("stop", "해당 없음") == "해당 없음"
             if "source_quote" in r:
-                ok = ok and _quotes(r["source_quote"], src) and _quotes(r["target_quote"], dst)
+                ok = (
+                    ok
+                    and _quotes(r["source_quote"], src, lines)
+                    and _quotes(r["target_quote"], dst, lines)
+                )
             kind = member_of(GROUPS.get(r["type"], ()), src, dst) if ok else None
             if kind is not None:
                 kept[(src.id, kind, dst.id)] = None
@@ -313,7 +324,11 @@ def _as_blocks(human: str) -> str:
     return text
 
 
-def _quotes(quote: str, item: Item) -> bool:
-    """인용이 그 요약 본문의 일부인가입니다. 띄어쓰기는 보지 않습니다."""
-    q, body = "".join(quote.split()), "".join(item.content.split())
-    return len(q) >= min(_QUOTE_MIN, len(body)) and q[: max(_QUOTE_MIN, len(q) // 2)] in body
+def _quotes(quote: str, item: Item, lines: Sequence[tuple[str, str]]) -> bool:
+    """인용이 그 요약의 본문이나 근거 발화의 일부인가입니다. 띄어쓰기와 말줄임은 보지 않습니다."""
+    q = "".join(quote.replace("…", "").split())
+    if len(q) < _QUOTE_MIN:
+        return False
+    head = q[: max(_QUOTE_MIN, len(q) // 2)]
+    said = lines[max(item.lines)][1] if lines and max(item.lines) < len(lines) else ""
+    return any(head in "".join(t.split()) for t in (item.content, said))
