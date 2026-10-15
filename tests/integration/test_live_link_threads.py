@@ -6,7 +6,13 @@ from typing import Any
 import pytest
 from sqlalchemy import Engine
 
-from heymoa.application.dto.agendas import AgendaDto, DueNoteDto, NoteAgendasDto
+from heymoa.application.dto.agendas import (
+    AgendaDto,
+    ApplyStepDto,
+    DueNoteDto,
+    NoteAgendasDto,
+    SettleStepDto,
+)
 from heymoa.application.identifiers.tsid import Tsid, new_tsid
 from heymoa.application.interfaces.agendas import NoteAgendasError
 from heymoa.application.interfaces.relations import RelationLedgerError
@@ -40,19 +46,19 @@ class _Steps(AgendaLinkSteps):
         self.advanced: list[int] = []
         self.fail_apply = 0
 
-    async def settle(self, note: DueNoteDto) -> NoteAgendasDto | None:
+    async def settle(self, note: DueNoteDto) -> SettleStepDto:
         self.settled += 1
-        return self.answer
+        return SettleStepDto(self.answer)
 
     async def hold_claim(self, note_id: Tsid, owner: Tsid) -> bool:
         return self.held
 
-    async def apply(self, note_id: Tsid, agendas: NoteAgendasDto) -> bool:
+    async def apply(self, note_id: Tsid, agendas: NoteAgendasDto) -> ApplyStepDto:
         if self.fail_apply:
             self.fail_apply -= 1
             raise NoteAgendasError("일시 장애")
         self.applied.append(agendas)
-        return True
+        return ApplyStepDto(applied=True)
 
     async def advance(self, note_id: Tsid, batches: int) -> None:
         self.advanced.append(batches)
@@ -122,12 +128,12 @@ class _RelationSteps(RelationLinkSteps):
     async def hold_claim(self, note_id: Tsid, owner: Tsid) -> bool:
         return True
 
-    async def apply(self, note: DueNoteDto, link: RelationLinkDto, cycle_key: Tsid) -> bool:
+    async def apply(self, note: DueNoteDto, link: RelationLinkDto, cycle_key: Tsid) -> ApplyStepDto:
         self.keys.append(cycle_key)
         if self.fail_apply:
             self.fail_apply -= 1
             raise RelationLedgerError("일시 장애")
-        return True
+        return ApplyStepDto(applied=True)
 
     async def advance(self, note_id: Tsid, batches: int, link: RelationLinkDto) -> None:
         self.advanced.append(batches)
@@ -170,3 +176,11 @@ async def test_thread_를_지우면_밀린_실행도_사라진다(engine: Engine
     await threads.delete_threads(note.note_id)
     run = await threads.run_relations(note, new_tsid())
     assert (run.resumed, steps.linked) == (False, 2)
+
+
+async def test_담당을_잃으면_결과에_담당_잃음이_실린다(engine: Engine) -> None:
+    """정상 종료로 보이면 끝난 회의를 닫아 넘겨받은 쪽의 thread 를 지웁니다."""
+    run = await _threads(engine, _Steps(held=False)).run_agendas(
+        DueNoteDto(new_tsid(), 8, 120), new_tsid()
+    )
+    assert run.lost_claim is True

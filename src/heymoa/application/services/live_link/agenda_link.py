@@ -6,7 +6,7 @@
 
 import logging
 
-from heymoa.application.dto.agendas import DueNoteDto, NoteAgendasDto
+from heymoa.application.dto.agendas import ApplyStepDto, DueNoteDto, NoteAgendasDto, SettleStepDto
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.agendas import (
     LinkQueue,
@@ -32,10 +32,10 @@ class AgendaLinkSteps:
         self._queue = queue
         self._policy = policy
 
-    async def settle(self, note: DueNoteDto) -> NoteAgendasDto | None:
-        """확정합니다. 다시 할 실패는 올리고, 그 밖의 실패는 빈 결과입니다."""
+    async def settle(self, note: DueNoteDto) -> SettleStepDto:
+        """확정합니다. 다시 할 실패는 올리고, 그 밖의 실패는 소비한 오류 종류와 빈 결과입니다."""
         try:
-            return await self._settlement.settle(note)
+            return SettleStepDto(await self._settlement.settle(note))
         except Exception as error:
             if is_retryable(error):
                 raise
@@ -44,26 +44,26 @@ class AgendaLinkSteps:
                 note.note_id,
                 type(error).__name__,
             )
-            return None
+            return SettleStepDto(None, type(error).__name__)
 
     async def hold_claim(self, note_id: Tsid, owner: Tsid) -> bool:
         """적용 직전에 담당이 아직 내 것인지 보고 기한을 늘립니다. 잃었으면 거짓입니다."""
         return await self._queue.extend_claim(note_id, owner, self._policy.lease_seconds)
 
-    async def apply(self, note_id: Tsid, agendas: NoteAgendasDto) -> bool:
-        """server 에 씁니다. 썼으면 참이고, 회의 뒤 안건이 이미 쓰였거나 거절이면 거짓입니다."""
+    async def apply(self, note_id: Tsid, agendas: NoteAgendasDto) -> ApplyStepDto:
+        """server 에 씁니다. 회의 뒤 안건이 이미 쓰였으면 실패가 아니라 적용 없음이고, 거절은 소비합니다."""
         try:
             await self._settlement.apply(note_id, agendas)
         except NoteMeetingEndedError:
-            return False
+            return ApplyStepDto(applied=False)
         except Exception as error:
             if is_retryable(error):
                 raise
             logger.warning(
                 "회의 중 안건 쓰기 실패: note_id=%s error_type=%s", note_id, type(error).__name__
             )
-            return False
-        return True
+            return ApplyStepDto(applied=False, consumed=type(error).__name__)
+        return ApplyStepDto(applied=True)
 
     async def advance(self, note_id: Tsid, batches: int) -> None:
         """안건 커서를 이번 구간 끝으로 옮깁니다."""

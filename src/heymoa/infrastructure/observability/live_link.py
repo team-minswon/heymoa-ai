@@ -3,7 +3,7 @@ import logging
 from opentelemetry import metrics
 from opentelemetry.metrics import Meter
 
-from heymoa.application.services.live_link.link_service import LinkTickReport
+from heymoa.application.services.live_link.link_service import LinkTickReport, ThreadRunReport
 
 __all__ = ["LiveLinkObserver"]
 
@@ -32,13 +32,15 @@ class LiveLinkObserver:
         try:
             self._failing = None
             for run in report.runs:
-                outcome = "failed" if run.error_type else "applied" if run.applied else "skipped"
+                outcome = _outcome(run)
                 self._runs.add(
                     1, {"thread": run.thread, "outcome": outcome, "resumed": run.resumed}
                 )
                 self._lag.record(run.lag_batches, {"thread": run.thread})
-                if run.error_type:
-                    self._failures.add(1, {"stage": run.thread, "error_type": run.error_type})
+                failure = run.error_type or run.consumed
+                if failure:
+                    labels = {"stage": run.thread, "error_type": failure}
+                    self._failures.add(1, {**labels, "consumed": run.error_type is None})
             self._closed.add(report.closed)
             for failure in report.failures:
                 thread, _, error_type = failure.partition(":")
@@ -74,3 +76,14 @@ class LiveLinkObserver:
                 "연결 주기 실패 지표를 남기지 못했습니다: error_type=%s",
                 type(observer_error).__name__,
             )
+
+
+def _outcome(run: ThreadRunReport) -> str:
+    """failed(다시 할 실패) · lost_claim · consumed(소비한 실패) · applied · skipped 중 하나입니다."""
+    if run.error_type:
+        return "failed"
+    if run.lost_claim:
+        return "lost_claim"
+    if run.consumed:
+        return "consumed"
+    return "applied" if run.applied else "skipped"

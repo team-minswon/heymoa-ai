@@ -30,7 +30,11 @@ class AgendaLinkState(TypedDict, total=False):
     answer: dict[str, Any] | None
     """적용 전 확정입니다. 커서가 전진하면 비웁니다."""
     held: bool
+    lost_claim: bool
+    """적용 직전에 담당을 잃었습니다."""
     applied: bool
+    consumed: str | None
+    """이번 구간에서 소비한 실패의 오류 종류입니다."""
 
 
 def build_agenda_graph(steps: AgendaLinkSteps, checkpointer: BaseCheckpointSaver[Any]) -> Any:
@@ -55,15 +59,17 @@ def owner_of(config: RunnableConfig) -> Tsid:
 def _settle_node(steps: AgendaLinkSteps) -> Any:
     async def node(state: AgendaLinkState) -> AgendaLinkState:
         note = DueNoteDto(_note_id(state), state["batches"], state["watermark"])
-        settled = await steps.settle(note)
-        return {"answer": None if settled is None else _to_state(settled)}
+        step = await steps.settle(note)
+        answer = None if step.agendas is None else _to_state(step.agendas)
+        return {"answer": answer, "consumed": step.consumed}
 
     return node
 
 
 def _hold_node(steps: AgendaLinkSteps) -> Any:
     async def node(state: AgendaLinkState, config: RunnableConfig) -> AgendaLinkState:
-        return {"held": await steps.hold_claim(_note_id(state), owner_of(config))}
+        held = await steps.hold_claim(_note_id(state), owner_of(config))
+        return {"held": held, "lost_claim": not held}
 
     return node
 
@@ -73,7 +79,8 @@ def _apply_node(steps: AgendaLinkSteps) -> Any:
         answer = state.get("answer")
         if answer is None:
             return {"applied": False}
-        return {"applied": await steps.apply(_note_id(state), _from_state(answer))}
+        step = await steps.apply(_note_id(state), _from_state(answer))
+        return {"applied": step.applied, "consumed": step.consumed or state.get("consumed")}
 
     return node
 

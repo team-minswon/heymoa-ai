@@ -11,6 +11,7 @@ from sqlalchemy import insert, text
 
 from heymoa.application.dto.agendas import AgendaDto, NoteAgendasDto
 from heymoa.application.identifiers.tsid import Tsid, new_tsid, parse_tsid
+from heymoa.domain.value_objects.relation_lifecycle import EndpointChange
 from heymoa.domain.value_objects.search import NoteScopeVo
 from heymoa.infrastructure.persistence.agendas.agenda_index_dao import AgendaIndexDao
 from heymoa.infrastructure.persistence.agendas.settle_queue_dao import LinkQueueDao
@@ -530,3 +531,13 @@ def _expire(database: TransactionRunner, note_id: Tsid) -> None:
             ),
             {"note": str(note_id)},
         )
+
+
+async def test_고른_회의에는_남은_끝점_변화_수가_실린다(
+    database: TransactionRunner, queue: LinkQueueDao
+) -> None:
+    """끝난 회의는 이 수만 남아도 관계를 마무리합니다. 안 실리면 남은 변화가 원장에 안 갑니다."""
+    _meeting(database, NOTE, 1, boundary=1, indexed=True)
+    await RelationProgressDao(database).save_endpoint_changes(NOTE, [("A", EndpointChange.AMEND)])
+
+    assert [n.pending_endpoint_changes for n in await queue.find_due_notes(EVERY, EVERY, 8)] == [1]

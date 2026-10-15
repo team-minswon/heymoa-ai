@@ -36,7 +36,15 @@ class ThreadRunReport:
     """돌기 전 커서 뒤로 쌓인 처리 묶음 수입니다. 계속 늘면 그 thread 가 멈춘 것입니다."""
     resumed: bool = False
     applied: bool = False
+    lost_claim: bool = False
+    consumed: str | None = None
+    """소비하고 넘어간 실패입니다. 커서는 전진했으므로 마무리를 막지 않습니다."""
     error_type: str | None = None
+    """다시 할 실패입니다. thread 가 밀린 채 남습니다."""
+
+    def is_unfinished(self) -> bool:
+        """이번 구간을 끝내지 못했나입니다. 그러면 회의 끝 마무리와 담당 놓기를 하지 않습니다."""
+        return self.error_type is not None or self.lost_claim
 
 
 @dataclass(frozen=True, slots=True)
@@ -102,7 +110,7 @@ class LiveLinkService:
         except Exception as error:  # noqa: BLE001 — 회의 하나의 실패가 같은 tick 의 다른 회의를 막지 않습니다
             return _Outcome(failures=(f"claim:{type(error).__name__}",))
         runs = await self._run_due(note, owner)
-        failed = any(run.error_type is not None for run in runs)
+        failed = any(run.is_unfinished() for run in runs)
         for run in runs:
             if run.error_type is not None:
                 logger.warning(
@@ -141,7 +149,9 @@ class LiveLinkService:
         except Exception as error:  # noqa: BLE001 — 한 thread 의 실패가 다른 thread 를 끊지 않습니다
             reports[name] = ThreadRunReport(name, lag, error_type=type(error).__name__)
             return
-        reports[name] = ThreadRunReport(name, lag, done.resumed, done.applied)
+        reports[name] = ThreadRunReport(
+            name, lag, done.resumed, done.applied, done.lost_claim, done.consumed
+        )
 
     def _due_runs(self, note: DueNoteDto) -> dict[str, tuple[_Run, int]]:
         """할 차례인 thread 의 실행과 그 뒤처진 묶음 수입니다. 안건과 관계는 서로를 기다리지 않습니다."""

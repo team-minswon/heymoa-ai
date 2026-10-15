@@ -49,10 +49,17 @@ class LangGraphLinkThreads(LinkThreads):
             "batches": note.processed_batches,
             "watermark": note.watermark_sequence,
             "held": False,
+            "lost_claim": False,
             "applied": False,
+            "consumed": None,
         }
         state = await graph.ainvoke(None if pending else fresh, config, durability="sync")
-        return LinkRunDto(resumed=pending, applied=bool(state.get("applied")))
+        return LinkRunDto(
+            resumed=pending,
+            applied=bool(state.get("applied")),
+            lost_claim=bool(state.get("lost_claim")),
+            consumed=state.get("consumed"),
+        )
 
 
 def _thread_id(note_id: Tsid, name: str) -> str:

@@ -283,8 +283,8 @@ async def test_지금_판에_없는_끝점의_간선은_그것만_건너뛴다()
 async def test_원장이_거절하면_소비하고_거짓이다() -> None:
     """거절은 원장 오류의 하위라 따로 가리지 않으면 같은 구간을 끝없이 다시 씁니다."""
     ledger = _BrokenLedger(RelationLedgerRejectedError("거절"))
-    applied = await _steps(ledger=ledger).apply(DUE, RelationLinkDto((), (EDGE,), ()), KEY)
-    assert applied is False
+    step = await _steps(ledger=ledger).apply(DUE, RelationLinkDto((), (EDGE,), ()), KEY)
+    assert (step.applied, step.consumed) == (False, "RelationLedgerRejectedError")
 
 
 async def test_원장_장애는_올린다() -> None:
@@ -300,7 +300,7 @@ async def test_이미_쓴_반응은_다시_쓰지_않는다() -> None:
     link = RelationLinkDto((), (), ((str(OTHER_REASON.id), EndpointChange.CORRECT),))
     steps = _steps(proposals=OPEN, ledger=ledger)
     await steps.apply(DUE, link, KEY)
-    assert await steps.apply(DUE, link, new_tsid()) is False
+    assert (await steps.apply(DUE, link, new_tsid())).applied is False
 
 
 async def test_전진하면_본_명제와_반응한_만큼의_끝점_변화와_커서를_옮긴다() -> None:

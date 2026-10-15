@@ -38,7 +38,8 @@ def _steps(error: Exception) -> AgendaLinkSteps:
 
 async def test_확정이_거절되면_빈_결과로_소비한다() -> None:
     """거절은 일시 장애의 하위라 따로 가리지 않으면 같은 구간을 끝없이 다시 합니다."""
-    assert await _steps(NoteAgendasRejectedError("400")).settle(NOTE) is None
+    step = await _steps(NoteAgendasRejectedError("400")).settle(NOTE)
+    assert (step.agendas, step.consumed) == (None, "NoteAgendasRejectedError")
 
 
 async def test_확정_중_일시_장애는_올린다() -> None:
@@ -47,12 +48,14 @@ async def test_확정_중_일시_장애는_올린다() -> None:
 
 
 async def test_쓰기가_거절되면_소비하고_거짓이다() -> None:
-    assert await _steps(NoteAgendasRejectedError("400")).apply(NOTE.note_id, AGENDAS) is False
+    step = await _steps(NoteAgendasRejectedError("400")).apply(NOTE.note_id, AGENDAS)
+    assert (step.applied, step.consumed) == (False, "NoteAgendasRejectedError")
 
 
 async def test_회의가_끝나_쓰지_못하면_소비하고_거짓이다() -> None:
     """회의 뒤 확정이 그 자리를 맡으므로 회의 중 쓰기를 다시 하지 않습니다."""
-    assert await _steps(NoteMeetingEndedError()).apply(NOTE.note_id, AGENDAS) is False
+    step = await _steps(NoteMeetingEndedError()).apply(NOTE.note_id, AGENDAS)
+    assert (step.applied, step.consumed) == (False, None)
 
 
 async def test_쓰기의_일시_장애는_올린다() -> None:

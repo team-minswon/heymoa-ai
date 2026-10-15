@@ -194,3 +194,32 @@ async def test_마무리_실패는_tick_보고에_남는다() -> None:
     )
     report = await LiveLinkService(_Queue(note), _UndeletableThreads(), POLICY).tick()
     assert (report.closed, report.failures) == (0, ("close:RuntimeError",))
+
+
+class _LostThreads(_Threads):
+    def _run(self, name: str) -> LinkRunDto:
+        self.ran.append(name)
+        return LinkRunDto(False, False, lost_claim=True)
+
+
+async def test_담당을_잃은_끝난_회의는_닫지_않는다() -> None:
+    """닫으면 넘겨받은 쪽의 thread checkpoint 를 지우고 마무리를 남겨, 적용 못 한 결과가 버려집니다."""
+    note = DueNoteDto(new_tsid(), 9, 100, agenda_settled_batches=8, ended=True)
+    threads = _LostThreads()
+    queue = await _tick(note, threads)
+    assert (threads.deleted, queue.closed) == ([], [])
+
+
+async def test_끝난_회의는_끝점_변화만_남아도_관계를_마무리한다() -> None:
+    note = DueNoteDto(
+        new_tsid(),
+        9,
+        100,
+        agenda_settled_batches=9,
+        relation_settled_batches=9,
+        ended=True,
+        pending_endpoint_changes=1,
+    )
+    threads = _Threads()
+    await _tick(note, threads)
+    assert threads.ran == ["relation"]

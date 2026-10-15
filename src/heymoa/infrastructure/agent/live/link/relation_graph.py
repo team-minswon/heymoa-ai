@@ -31,7 +31,9 @@ class RelationLinkState(TypedDict, total=False):
     link: dict[str, Any] | None
     """적용 전 호출 결과입니다. 커서가 전진하면 비웁니다."""
     held: bool
+    lost_claim: bool
     applied: bool
+    consumed: str | None
 
 
 def build_relation_graph(steps: RelationLinkSteps, checkpointer: BaseCheckpointSaver[Any]) -> Any:
@@ -51,24 +53,25 @@ def build_relation_graph(steps: RelationLinkSteps, checkpointer: BaseCheckpointS
 def _link_node(steps: RelationLinkSteps) -> Any:
     async def node(state: RelationLinkState) -> RelationLinkState:
         link = await steps.link(_note(state))
-        return {"link": _to_state(link), "cycle_key": str(new_tsid())}
+        return {"link": _to_state(link), "cycle_key": str(new_tsid()), "consumed": link.consumed}
 
     return node
 
 
 def _hold_node(steps: RelationLinkSteps) -> Any:
     async def node(state: RelationLinkState, config: RunnableConfig) -> RelationLinkState:
-        return {"held": await steps.hold_claim(_note_id(state), owner_of(config))}
+        held = await steps.hold_claim(_note_id(state), owner_of(config))
+        return {"held": held, "lost_claim": not held}
 
     return node
 
 
 def _apply_node(steps: RelationLinkSteps) -> Any:
     async def node(state: RelationLinkState) -> RelationLinkState:
-        applied = await steps.apply(
+        step = await steps.apply(
             _note(state), _from_state(state.get("link")), parse_tsid(state["cycle_key"])
         )
-        return {"applied": applied}
+        return {"applied": step.applied, "consumed": step.consumed or state.get("consumed")}
 
     return node
 

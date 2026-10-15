@@ -8,7 +8,7 @@ import logging
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
-from heymoa.application.dto.agendas import DueNoteDto, SettleProposalDto
+from heymoa.application.dto.agendas import ApplyStepDto, DueNoteDto, SettleProposalDto
 from heymoa.application.dto.relations import RelateAnswerDto, RelateRequestDto, Stance
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.agendas import LinkQueue, NoteAgendas
@@ -107,6 +107,8 @@ class RelationLinkDto:
     edges: tuple[ReasonEdge, ...]
     changes: tuple[tuple[str, EndpointChange], ...]
     """이번에 반응할 끝점 변화입니다. 커서가 전진하면 그만큼 지웁니다."""
+    consumed: str | None = None
+    """관계 호출에서 소비한 실패의 오류 종류입니다."""
 
     def has_events(self) -> bool:
         """원장에 쓸 것이 있을 수 있나입니다."""
@@ -152,13 +154,13 @@ class RelationLinkSteps:
                 note.note_id,
                 type(error).__name__,
             )
-            return RelationLinkDto(ids, (), changes)
+            return RelationLinkDto(ids, (), changes, type(error).__name__)
         return RelationLinkDto(ids, edges, changes)
 
     async def hold_claim(self, note_id: Tsid, owner: Tsid) -> bool:
         return await self._queue.extend_claim(note_id, owner, self._policy.lease_seconds)
 
-    async def apply(self, note: DueNoteDto, link: RelationLinkDto, cycle_key: Tsid) -> bool:
+    async def apply(self, note: DueNoteDto, link: RelationLinkDto, cycle_key: Tsid) -> ApplyStepDto:
         """끝점 변화 반응과 새 간선을 원장에 한 번에 덧붙입니다. 쓸 것이 없으면 부르지 않습니다.
 
         같은 `cycle_key` 로 다시 보내면 원장이 첫 응답을 돌려주므로, 밀린 실행을 이어 돌려도 사건이 한 번만 남습니다.
@@ -166,7 +168,7 @@ class RelationLinkSteps:
         try:
             events = await self._events(note, link)
             if not events:
-                return False
+                return ApplyStepDto(applied=False)
             await self._ledger.save_all(note.note_id, cycle_key, events)
         except Exception as error:
             if is_retryable(error):
@@ -176,8 +178,8 @@ class RelationLinkSteps:
                 note.note_id,
                 type(error).__name__,
             )
-            return False
-        return True
+            return ApplyStepDto(applied=False, consumed=type(error).__name__)
+        return ApplyStepDto(applied=True)
 
     async def advance(self, note_id: Tsid, batches: int, link: RelationLinkDto) -> None:
         """관계 커서를 옮기고, 본 새 명제를 남기고, 반응한 끝점 변화를 지웁니다."""

@@ -50,6 +50,7 @@ class LinkQueueDao(BaseDao, LinkQueue):
                 settled,
                 related,
                 progress.boundary_sequence.is_not(None),
+                func.coalesce(func.jsonb_array_length(_SETTLE.endpoint_changes), 0),
             )
             .join(processed, processed.c.note_id == progress.note_id)
             .outerjoin(_SETTLE, _SETTLE.note_id == progress.note_id)

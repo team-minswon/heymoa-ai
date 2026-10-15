@@ -6,6 +6,7 @@
 |---|---|---|---|---|---|---|
 | 1 | `60715f9d` | 전체(src·migrations·infra diff + tests 경로) | 5 | 1 | 0 | 0 (전부 수용, `23bb598e`) |
 | 2 | `23bb598e` | 전체 | 2 | 1 | 0 | 0 (전부 수용) |
+| 3 | `d39111cc` | 전체 | 2 | 1 | 0 | 0 (전부 수용) |
 
 ## 1회차 수용
 
@@ -25,3 +26,11 @@
 | P1 진행 중 회의는 색인 전에도 골라져 새 명제가 의미 축 없이 본 것으로 남음 | 관계 thread 는 색인돼 임베딩이 끝났거나 포기된 명제만 새 명제로 봄(`RelationProgress.find_ready_proposals`), 나머지는 다음 구간 |
 | P1 `StorageTimeoutError` 가 다시 할 실패에서 빠짐 | 안건·관계 판정에 DB 연결 불가·시간 초과를 넣음 |
 | P2 회의 끝 마무리 실패가 성공으로 보고됨 | `close:<오류 종류>` 로 tick 보고에 남김 |
+
+## 3회차 수용
+
+| 지적 | 고친 것 |
+|---|---|
+| P1 관계 커서가 끝인데 끝점 변화만 남은 채 회의가 끝나면 변화가 버려짐 | 큐가 남은 끝점 변화 수를 읽고(`pending_endpoint_changes`), 끝난 회의는 그것만 남아도 관계 차례 |
+| P1 담당을 잃은 실행이 정상 종료로 보여 끝난 회의를 닫음 | thread 결과에 `lost_claim`, 그러면 닫지도 놓지도 않음 |
+| P2 소비한 실패가 성공으로 집계됨 | 걸음 결과(`SettleStepDto`·`ApplyStepDto`·`RelationLinkDto.consumed`)에 오류 종류를 싣고 `outcome=consumed` 로 지표 |
