@@ -54,13 +54,14 @@ def _questions_text() -> str:
     return "\n".join(lines)
 
 
-GROUPS = {
-    "근거": ("SUPPORTS", "EXPLAINS"),
-    "반대": ("CHALLENGES",),
-    "대응": ("ADDRESSES", "IMPLEMENTS", "UPDATES"),
-    "구체화": ("DETAILS",),
-}
-"""실시간 관계 묶음입니다(10-15 사용자 결정, 실험에서 먼저). 묶음 안에서는 출발·도착 종류로 세부 종류가 하나로 정해집니다."""
+_MODULES = Path(__file__).parents[1] / "prompts" / "v2" / "relations"
+DEFAULT_MODULES = ("basis", "oppose", "response", "detail")
+"""실시간 관계 묶음의 기본 모듈입니다(10-15 사용자 결정: 4묶음, 실험에서 먼저)."""
+
+GROUPS: dict[str, tuple[str, ...]] = {}
+"""관계 묶음 이름 → 세부 관계. `use_modules` 가 채웁니다. 묶음 안에서는 출발·도착 종류로 세부 관계가 하나로 정해집니다."""
+_NOTES: dict[str, str] = {}
+_BASE = dict(RELATIONS)
 
 
 def group_of(relation: str) -> str:
@@ -68,19 +69,25 @@ def group_of(relation: str) -> str:
 
 
 def _groups_text() -> str:
-    """관계 묶음의 질문·성립·불성립입니다. 묶음 안 세부 종류는 출발·도착 종류로 갈리므로 따로 고르게 하지 않습니다."""
-    lines = []
+    """켜 둔 관계 모듈마다 `<relation>` 구획 하나입니다. 묶음 안 세부 종류는 출발·도착 종류로 갈리므로 따로 고르게 하지 않습니다."""
+    blocks = []
     for group, members in GROUPS.items():
         rules = [RELATIONS[m] for m in members]
-        lines.append(f"- {group}: " + " 또는 ".join(r["question"] for r in rules))
+        lines = [
+            f'<relation name="{group}">',
+            "질문: " + " 또는 ".join(r["question"] for r in rules),
+        ]
+        if _NOTES.get(group):
+            lines.append(_NOTES[group])
         for r in rules:
             same = " 출발과 도착은 같은 종류여야 합니다." if r.get("same_kind_only") else ""
             lines += [
-                f"  - 새 요약이 {', '.join(r['sources'])}이고 후보가 {', '.join(r['targets'])}일 때, 최대 {r['max_targets']}개.{same}",
-                f"    성립: {r['holds']}",
-                f"    불성립: {r['not_holds']} {r.get('counter_example', '')}".rstrip(),
+                f"- 출발 {'·'.join(r['sources'])} → 도착 {'·'.join(r['targets'])}, 출발마다 최대 {r['max_targets']}개.{same}",
+                f"  성립: {r['holds']}",
+                f"  불성립: {r['not_holds']} {r.get('counter_example', '')}".rstrip(),
             ]
-    return "\n".join(lines)
+        blocks.append("\n".join([*lines, "</relation>"]))
+    return "\n\n".join(blocks)
 
 
 def member_of(members: tuple[str, ...] | list[str], source: Any, target: Any) -> str | None:
@@ -92,3 +99,31 @@ def member_of(members: tuple[str, ...] | list[str], source: Any, target: Any) ->
         if source.kind in rule["sources"] and target.kind in rule["targets"]:
             return name
     return None
+
+
+def use_modules(names: tuple[str, ...] | list[str]) -> None:
+    """관계 모듈(`prompts/v2/relations/<이름>.md`)만 켭니다. 후보 탐색·지시문·판정·재현 후보가 같은 범위를 보도록
+    정의 표(`RELATIONS`·`GROUPS`)를 그 자리에서 바꿉니다."""
+    chosen: dict[str, dict[str, Any]] = {}
+    GROUPS.clear()
+    _NOTES.clear()
+    for name in names:
+        text = (_MODULES / f"{name}.md").read_text("utf-8")
+        _, head, body = text.split("---", 2)
+        meta = yaml.safe_load(head)
+        for member in meta["members"]:
+            rule = dict(_BASE[member])
+            for key in ("targets", "sources", "question"):
+                if key in meta:
+                    rule[key] = meta[key]
+            chosen[member] = rule
+        GROUPS[meta["name"]] = tuple(meta["members"])
+        _NOTES[meta["name"]] = body.strip()
+    RELATIONS.clear()
+    RELATIONS.update(
+        {k: chosen[k] for k in _BASE if k in chosen}
+    )  # 정의 문장 순서를 운영 정책과 같게 둡니다
+    prompt.cache_clear()
+
+
+use_modules(DEFAULT_MODULES)

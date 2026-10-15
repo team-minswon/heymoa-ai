@@ -26,6 +26,7 @@ from benchmarks.live_agenda.v2.gold import full_refs
 from benchmarks.live_agenda.v2.link import State, run_link
 from benchmarks.live_agenda.v2.link_eval import relation_lines
 from benchmarks.live_agenda.v2.models import TRACES, Codex, step
+from benchmarks.live_agenda.v2.prompts import use_modules
 from benchmarks.live_agenda.v2.readable import write_readable
 from benchmarks.live_agenda.v2.relate import relate
 from benchmarks.live_agenda.v2.settle import Settled, settle
@@ -92,6 +93,11 @@ def main() -> None:
         help="관계 노드를 4묶음(근거·반대·대응·구체화)으로 묻고 판정",
     )
     parser.add_argument(
+        "--modules",
+        default="",
+        help="켤 관계 모듈(prompts/v2/relations/<이름>.md, 쉼표). 주면 묶음 판정",
+    )
+    parser.add_argument(
         "--fresh-until",
         type=int,
         default=0,
@@ -102,7 +108,10 @@ def main() -> None:
     _FRESH_UNTIL = args.fresh_until
     _RELATIONS = args.relations
     _RELATE_NODE = args.relate_node
-    _GROUPED = args.grouped
+    _GROUPED = args.grouped or bool(args.modules)
+    if args.modules:
+        _MODULES_USED[:] = args.modules.split(",")
+        use_modules(_MODULES_USED)
     _RRF_REPS = args.rrf_reps
     policy = Promotion(promote_min=args.promote_min, min_rounds=args.min_rounds)
     asyncio.run(
@@ -200,7 +209,14 @@ async def _run(
         if l1 is not None:
             (out / "timelines" / f"{mid}.md").write_text(render(items, l1, f0), "utf-8")
         note(f"lean {tag} {mid} 끝")
-        return {"refs": refs, "L1": l1, "F0": f0, "periodic": periodic, "grouped": _GROUPED}
+        return {
+            "refs": refs,
+            "L1": l1,
+            "F0": f0,
+            "periodic": periodic,
+            "grouped": _GROUPED,
+            "modules": tuple(_MODULES_USED),
+        }
 
     got = dict(zip(ids, await asyncio.gather(*(one(m) for m in ids)), strict=True))
     (out / "preds.pkl").write_bytes(pickle.dumps(got))
@@ -299,6 +315,7 @@ _FRESH_UNTIL = 0
 _RRF_REPS = False
 _RELATIONS = False
 _RELATE_NODE = False
+_MODULES_USED: list[str] = []
 _GROUPED = False
 
 

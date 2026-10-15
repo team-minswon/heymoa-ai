@@ -16,11 +16,15 @@ from benchmarks.live_agenda.run import build_cases
 from benchmarks.live_agenda.v2.lean import _report
 from benchmarks.live_agenda.v2.link_eval import relation_lines
 from benchmarks.live_agenda.v2.models import TRACES, Codex
+from benchmarks.live_agenda.v2.prompts import use_modules
 from benchmarks.live_agenda.v2.readable import write_readable
 
 
 async def _rescore(run: Path) -> None:
     got = pickle.loads((run / "preds.pkl").read_bytes())  # noqa: S301 - 우리가 쓴 회차 파일
+    modules = next((g["modules"] for g in got.values() if g.get("modules")), None)
+    if modules:
+        use_modules(modules)
     TRACES[:] = [json.loads(x) for x in (run / "traces.jsonl").read_text("utf-8").splitlines()]
     cases = {
         m: (lines, [i for i in items if i.kind != "AGENDA"])

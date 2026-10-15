@@ -112,13 +112,17 @@ async def settle(
     if new:
         number = {it.id: n for n, it in enumerate(order, start=1)}
         fresh = [f"P{number[p]}" for p in new if p in number]
-        human += "\n\n이번에 새로 들어온 요약: " + (", ".join(fresh) or "(없음)")
+        human += "\n\n<new_summaries>" + (", ".join(fresh) or "(없음)") + "</new_summaries>"
         if candidates is not None:
-            human += "\n관계 후보:\n" + "\n".join(
-                f"P{number[p]}: "
-                + (", ".join(f"P{number[c]}" for c, _ in cs if c in number) or "(없음)")
-                for p, cs in candidates.items()
-                if p in number
+            human += (
+                "\n<relation_candidates>\n"
+                + "\n".join(
+                    f"P{number[p]}: "
+                    + (", ".join(f"P{number[c]}" for c, _ in cs if c in number) or "(없음)")
+                    for p, cs in candidates.items()
+                    if p in number
+                )
+                + "\n</relation_candidates>"
             )
         name, schema = (
             ("settle_link_group", _link_schema(labels, grouped=True))
