@@ -45,7 +45,7 @@ STOPS = [
 """관계로 잇지 않는 쌍의 사유입니다(settle_relate.md 「관계로 잇지 않는 쌍」과 같은 목록)."""
 _QUOTED = {"settle_relate3", "settle_relate4", "settle_relate5"}
 _TIMED = {"settle_relate5"}
-_REASONED = {"settle_reason"}
+_REASONED = {"settle_reason", "settle_reason2"}
 """결정마다 이유를 고르는 지시문입니다(결정 중심). 관계 후보를 결정별 이유 후보로 바꿔 보여 줍니다."""
 _MAX_REASONS = 2
 _SOURCE_KINDS = {"INSIGHT", "STATUS_REPORT", "ISSUE"}
@@ -306,6 +306,13 @@ def _render(
         summaries.append(
             f"P{n} ({it.kind}) {it.content}"
             if mode == "F1c"
+            else f"P{n} ({it.kind}) {it.content} — 인용 "
+            + " / ".join(
+                f"[{lines[k][0]}] {lines[k][1][:80]}"
+                for k in sorted(it.lines)[-3:]
+                if k < len(lines)
+            )
+            if mode == "F1M"
             else f"P{n} ({it.kind}) {it.content} — 근거 줄 {where} [{speaker}] {text[: 200 if mode == 'F1L' else 100]}"
         )
     parts.append(

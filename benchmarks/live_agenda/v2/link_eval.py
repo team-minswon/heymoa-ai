@@ -116,11 +116,15 @@ def _verdict(j: dict[str, Any]) -> str:
         return "right"
     if len(grades) == 2 and all(g == "WRONG" for g in grades):
         return "both_wrong"
+    if "UNVERIFIED" in grades and "WRONG" not in grades:
+        return "unverified"  # 관계가 아니라 앞 단계(명제의 인용)가 틀린 간선입니다
     return "one_wrong" if "WRONG" in grades else "other"
 
 
 def view(got: dict[str, Any]) -> tuple[Callable[[str], str], str]:
     """(관계 이름을 채점 단위로 바꾸는 함수, 판정 지시문). 4묶음 회차면 묶음 단위로 판정합니다."""
+    if any(g.get("prompt") == "settle_reason2" for g in got.values()):
+        return group_of, "judge_reason2"
     if any(g.get("prompt") == "settle_reason" for g in got.values()):
         return group_of, "judge_reason"
     if any(g.get("grouped") for g in got.values()):

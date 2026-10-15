@@ -15,6 +15,7 @@ __all__ = ["GRADES", "judge"]
 
 GRADES = {
     "edge": ["MUST", "USEFUL", "NOISE", "WRONG"],
+    "edge2": ["MUST", "USEFUL", "NOISE", "WRONG", "UNVERIFIED"],
     "pair": ["YES", "NO"],
     "title": ["OK", "BAD"],
     "alert": ["DRIFT", "NOT", "UNSURE"],

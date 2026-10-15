@@ -19,9 +19,11 @@ from benchmarks.live_agenda.v2.judge import judge
 from benchmarks.live_agenda.v2.link_eval import _all_edges, _verdict
 from benchmarks.live_agenda.v2.models import Codex
 from benchmarks.live_agenda.v2.prompts import GROUPS, use_modules
-from benchmarks.live_agenda.v2.run import _edge_text, _ev
+from benchmarks.live_agenda.v2.run import _edge_text, _ev, edge_text_cited, ev_cited
 
 _PER_SET = 30
+_JUDGE = ["judge_group"]
+_TASK = ["edge"]
 _SOURCES = {"INSIGHT", "STATUS_REPORT", "ISSUE"}
 
 
@@ -67,17 +69,22 @@ async def _check(run: Path) -> str:
             {"id": f"check|{name}|{k}", "text": _text(s, label, d, lines)}
             for k, (_, s, d, lines) in enumerate(rows_in[:_PER_SET])
         ]
-        judged = await judge("edge", items, gate, sol, "judge_group")
+        judged = await judge(_TASK[0], items, gate, sol, _JUDGE[0])
         verdicts = [_verdict(judged.get(it["id"], {})) for it in items]
         n = len(items)
         rows.append(
-            f"| {name} | {n} | {verdicts.count('both_wrong')} | {verdicts.count('one_wrong')} | {verdicts.count('right')} |"
+            f"| {name} | {n} | {verdicts.count('both_wrong')} | {verdicts.count('one_wrong')} | "
+            f"{verdicts.count('unverified')} | {verdicts.count('right')} |"
         )
     return "\n".join(rows) + "\n"
 
 
 def _text(src: Any, label: str, dst: Any, lines: Any) -> str:
     """다른 회의 주입은 출발·도착이 각자 자기 회의 전사에서 근거를 읽습니다."""
+    if _JUDGE[0] == "judge_reason2":
+        if isinstance(lines, tuple):
+            return f"관계 {label}: 출발 → 도착\n  출발 {ev_cited(src, lines[0])}\n  도착 {ev_cited(dst, lines[1])}"
+        return edge_text_cited(src, label, dst, lines)
     if isinstance(lines, tuple):
         return (
             f"관계 {label}: 출발 → 도착\n  출발 {_ev(src, lines[0])}\n  도착 {_ev(dst, lines[1])}"
@@ -90,6 +97,10 @@ if __name__ == "__main__":
     modules = [a.removeprefix("--modules=") for a in args if a.startswith("--modules=")]
     if modules:
         use_modules(modules[0].split(","))
+    judges = [a.removeprefix("--judge=") for a in args if a.startswith("--judge=")]
+    if judges:
+        _JUDGE[0] = judges[0]
+        _TASK[0] = "edge2" if judges[0] == "judge_reason2" else "edge"
     run = Path(next(a for a in args if not a.startswith("--"))).expanduser()
     text = asyncio.run(_check(run))
     (run / "judge-check.md").write_text(text, "utf-8")

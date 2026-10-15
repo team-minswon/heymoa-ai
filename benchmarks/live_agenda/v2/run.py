@@ -187,6 +187,18 @@ async def _judge_all(
     return dict(zip(("edge", "pair", "title", "alert"), results, strict=True))
 
 
+def ev_cited(it: Item, lines: Sequence[tuple[str, str]]) -> str:
+    """요약 본문과 그 요약이 인용한 발화(마지막 셋)입니다. 생성 입력과 같은 발화를 판정자도 봅니다."""
+    cited = "\n".join(
+        f"    [{lines[k][0]}] {lines[k][1][:160]}" for k in sorted(it.lines)[-3:] if k < len(lines)
+    )
+    return f"({it.kind}) {it.content}\n    인용 발화\n{cited}"
+
+
+def edge_text_cited(src: Item, kind: str, dst: Item, lines: Sequence[tuple[str, str]]) -> str:
+    return f"관계 {kind}: 출발 → 도착\n  출발 {ev_cited(src, lines)}\n  도착 {ev_cited(dst, lines)}"
+
+
 def _ev(it: Item, lines: Sequence[tuple[str, str]]) -> str:
     at = max(it.lines)
     window = "\n".join(

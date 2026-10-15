@@ -17,7 +17,7 @@ from benchmarks.live_agenda.v2.judge import judge
 from benchmarks.live_agenda.v2.link_eval import _all_edges, _both, _verdict, labeled_pairs
 from benchmarks.live_agenda.v2.models import Codex
 from benchmarks.live_agenda.v2.prompts import GROUPS, RELATIONS, group_of, use_modules
-from benchmarks.live_agenda.v2.run import _edge_text, _pair_text
+from benchmarks.live_agenda.v2.run import _edge_text, _pair_text, edge_text_cited
 
 _INSTRUCTIONS = ["judge_group"]
 _EDGES_ONLY = [False]
@@ -52,7 +52,7 @@ async def _compare(arms: dict[str, list[Path]]) -> str:
             for s, t, d in es[m]:
                 union[f"{m}|{s}|{t}|{d}"] = {
                     "id": f"{m}|{s}|{t}|{d}",
-                    "text": _edge_text(by_id[s], t, by_id[d], lines),
+                    "text": _text_for()(by_id[s], t, by_id[d], lines),
                 }
         for a, k, b in labeled_pairs(items, m, group_of):
             pairs[f"{m}|{a}|{k}|{b}"] = {
@@ -60,7 +60,7 @@ async def _compare(arms: dict[str, list[Path]]) -> str:
                 "text": _pair_text(by_id[a], k, by_id[b], lines),
             }
     gate, sol = asyncio.Semaphore(3), Codex("sol")
-    judged = await judge("edge", list(union.values()), gate, sol, _INSTRUCTIONS[0])
+    judged = await judge(_task(), list(union.values()), gate, sol, _INSTRUCTIONS[0])
     judged_pairs = (
         {}
         if _EDGES_ONLY[0]
@@ -75,19 +75,23 @@ async def _compare(arms: dict[str, list[Path]]) -> str:
         "",
         f"합동 풀 {len(pool)}개",
         "",
-        "| 조건 | 간선 | 요약당 | 둘 다 맞음 | 둘 다 틀림 | 한쪽 틀림 | 잡음·갈림 | 합동 풀 재현 |",
-        "|---|---|---|---|---|---|---|---|",
+        "| 조건 | 간선 | 요약당 | 둘 다 맞음 | 둘 다 틀림 | 한쪽 틀림 | 잡음·갈림 | 근거 불일치 | 인용 맞는 간선 중 맞음 | 합동 풀 재현 |",
+        "|---|---|---|---|---|---|---|---|---|---|",
     ]
     n_items = sum(len(items) for _, items in cases.values())
     for name in arms:
         keys = [f"{m}|{s}|{t}|{d}" for m in meetings for s, t, d in edges[name][m]]
         verdicts = [_verdict(judged.get(k, {})) for k in keys]
         n = len(keys)
-        count = {v: verdicts.count(v) for v in ("right", "both_wrong", "one_wrong", "other")}
+        count = {
+            v: verdicts.count(v)
+            for v in ("right", "both_wrong", "one_wrong", "other", "unverified")
+        }
         hit = len(pool & set(keys))
         rows.append(
             f"| {name} | {n} | {n / max(1, n_items):.2f} | {_pct(count['right'], n)} | {_pct(count['both_wrong'], n)} | "
-            f"{_pct(count['one_wrong'], n)} | {_pct(count['other'], n)} | {_pct(hit, len(pool))} |"
+            f"{_pct(count['one_wrong'], n)} | {_pct(count['other'], n)} | {_pct(count['unverified'], n)} | "
+            f"{_pct(count['right'], n - count['unverified'])} | {_pct(hit, len(pool))} |"
         )
     names = list(GROUPS)
     rows += [
@@ -121,6 +125,15 @@ def _in_scope(edges: set[tuple[str, str, str]], kinds: dict[str, str]) -> set[tu
         if rule and kinds[s] in rule["sources"] and kinds[d] in rule["targets"]:
             out.add((s, group_of(t), d))
     return out
+
+
+def _task() -> str:
+    return "edge2" if _INSTRUCTIONS[0] == "judge_reason2" else "edge"
+
+
+def _text_for():  # noqa: ANN202
+    """판정 지시문에 맞는 간선 문장입니다. judge_reason2 는 생성 입력과 같은 인용 발화를 보여 줍니다."""
+    return edge_text_cited if _INSTRUCTIONS[0] == "judge_reason2" else _edge_text
 
 
 def _pct(n: int, d: int) -> str:
