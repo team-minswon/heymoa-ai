@@ -1,0 +1,174 @@
+"""연결 그래프의 관계 노드입니다. 안건 확정 뒤에 돌고, 새 요약마다 관계 종류별 질문과 후보를 묶어 한 번 부릅니다.
+
+질문 형식은 운영 관계 판정(`relations/candidates.build_questions`)과 같습니다. 새 요약이 출발이고, 질문마다 도착 종류에
+맞는 후보를 `PER_QUESTION` 개까지 둡니다. 후보 순서는 같은 안건(최근순) → 같은 확정 창 → 검색입니다.
+"""
+
+from collections.abc import Sequence
+from typing import Any
+
+from benchmarks.live_agenda.v2.candidates import relation_candidates
+from benchmarks.live_agenda.v2.models import Codex
+from benchmarks.live_agenda.v2.prompts import GROUPS, RELATIONS, prompt
+
+__all__ = ["PER_QUESTION", "relate"]
+
+PER_QUESTION = 6
+"""운영 `relations.yml` 의 `max_candidates_per_question` 과 같은 값입니다."""
+_TRIES = 2
+
+
+async def relate(
+    model: Codex,
+    new: Sequence[Any],
+    older: Sequence[Any],
+    agenda_of: dict[str, int | None],
+    titles: dict[int, str],
+    lines: Sequence[tuple[str, str]],
+    grouped: bool = False,
+) -> tuple[tuple[tuple[str, str, str], ...], dict[str, list[tuple[str, str]]], bool]:
+    """(간선, 새 요약 id → [(후보 id, 까닭)], 호출 실패 여부). 물을 것이 없으면 부르지 않습니다.
+
+    `grouped` 면 관계 묶음(`GROUPS`)마다 묻고, 고른 간선의 세부 종류는 출발·도착 종류로 정합니다.
+    """
+    pool = relation_candidates(new, older, agenda_of)
+    kinds = GROUPS if grouped else {name: (name,) for name in RELATIONS}
+    questions = _questions(new, pool, {i.id: i for i in [*new, *older]}, kinds)
+    asked = {q["source"].id: [] for q in questions}
+    for q in questions:
+        asked[q["source"].id] += [(c.id, why) for c, why in q["candidates"]]
+    if not questions:
+        return (), asked, False
+    human, number = _render(questions, agenda_of, titles, lines)
+    schema = _schema(len(questions), len(number))
+    out = None
+    for _ in range(_TRIES):
+        out = await model.ask(prompt("relate_group" if grouped else "relate"), human, schema)
+        if out is not None:
+            break
+    if out is None:
+        return (), asked, True
+    edges: dict[tuple[str, str, str], None] = {}
+    picked: dict[tuple[int, str], int] = {}
+    by_number = {n: item for item, n in number.items()}
+    for a in out.get("answers", []):
+        q = _index(a["question"], len(questions))
+        target = by_number.get(_index(a["target"], len(number)) or 0)
+        if q is None or target is None:
+            continue
+        question = questions[q - 1]
+        if target.id not in {c.id for c, _ in question["candidates"]}:
+            continue  # 그 질문의 후보가 아닌 번호는 버립니다
+        kind = _member(question["members"], question["source"], target)
+        if kind is None or picked.get((q, kind), 0) >= RELATIONS[kind]["max_targets"]:
+            continue
+        picked[(q, kind)] = picked.get((q, kind), 0) + 1
+        edges[(question["source"].id, kind, target.id)] = None
+    return tuple(edges), asked, False
+
+
+def _questions(
+    new: Sequence[Any],
+    pool: dict[str, list[tuple[str, str]]],
+    by_id: dict[str, Any],
+    kinds: dict[str, tuple[str, ...]],
+) -> list[dict[str, Any]]:
+    out = []
+    for item in new:
+        for name, members in kinds.items():
+            fits = [
+                (by_id[c], why)
+                for c, why in pool.get(item.id, [])
+                if _member(members, item, by_id[c]) is not None
+            ]
+            if fits:
+                out.append(
+                    {
+                        "source": item,
+                        "relation": name,
+                        "members": members,
+                        "candidates": fits[:PER_QUESTION],
+                    }
+                )
+    return out
+
+
+def _member(members: Sequence[str], source: Any, target: Any) -> str | None:
+    """출발·도착 종류가 맞는 세부 관계입니다. 묶음 안에서는 많아야 하나입니다."""
+    for name in members:
+        rule = RELATIONS[name]
+        if rule.get("same_kind_only") and source.kind != target.kind:
+            continue
+        if source.kind in rule["sources"] and target.kind in rule["targets"]:
+            return name
+    return None
+
+
+def _render(
+    questions: list[dict[str, Any]],
+    agenda_of: dict[str, int | None],
+    titles: dict[int, str],
+    lines: Sequence[tuple[str, str]],
+) -> tuple[str, dict[Any, int]]:
+    """새 요약별로 질문을 묶습니다. 후보는 실행 안에서 한 번호(C1…)를 씁니다."""
+    number: dict[Any, int] = {}
+    rows: list[str] = []
+    current = None
+    for k, q in enumerate(questions, start=1):
+        src = q["source"]
+        if src is not current:
+            current = src
+            agenda = titles.get(agenda_of.get(src.id) or -1, "안건 밖")
+            rows += [
+                "",
+                f"새 요약 ({src.kind}) {src.content}",
+                f"  근거 발화: {_said(src, lines)}",
+                f"  안건: {agenda}",
+            ]
+        rows.append(f"  Q{k} {q['relation']}")
+        for c, _ in q["candidates"]:
+            n = number.setdefault(c, len(number) + 1)
+            rows.append(f"    C{n} ({c.kind}) {c.content} — {_said(c, lines)}")
+    return "\n".join(rows).strip(), number
+
+
+def _said(item: Any, lines: Sequence[tuple[str, str]]) -> str:
+    speaker, text = lines[max(item.lines)]
+    return f"[{speaker}] {text[:100]}"
+
+
+def _schema(questions: int, candidates: int) -> dict[str, Any]:
+    return {
+        "type": "object",
+        "properties": {
+            "answers": {
+                "type": "array",
+                "items": {
+                    "type": "object",
+                    "properties": {
+                        "question": {
+                            "type": "string",
+                            "enum": [f"Q{k}" for k in range(1, questions + 1)],
+                        },
+                        "target": {
+                            "type": "string",
+                            "enum": [f"C{n}" for n in range(1, candidates + 1)],
+                        },
+                        "reason": {"type": "string"},
+                    },
+                    "required": ["question", "target", "reason"],
+                    "additionalProperties": False,
+                },
+            }
+        },
+        "required": ["answers"],
+        "additionalProperties": False,
+    }
+
+
+def _index(label: str, size: int) -> int | None:
+    try:
+        n = int(label[1:])
+    except ValueError:
+        return None
+    return n if 1 <= n <= size else None

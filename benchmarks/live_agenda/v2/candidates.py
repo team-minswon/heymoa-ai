@@ -29,11 +29,14 @@ def relation_candidates(
     가까운 범위는 이번 창의 새 명제와, 진행 중 안건(가장 최근 명제가 속한 직전 확정 안건)의 소속 명제입니다.
     """
     running = next((agenda_of.get(o.id) for o in reversed(older) if agenda_of.get(o.id)), None)
-    section = [o for o in older if running is not None and agenda_of.get(o.id) == running]
     out: dict[str, list[tuple[str, str]]] = {}
     for item in new:
-        near = [(o.id, "near") for o in new if o.id != item.id and _linkable(item, o)]
-        near += [(o.id, "agenda") for o in reversed(section) if _linkable(item, o)]
+        own = (
+            agenda_of.get(item.id) or running
+        )  # 확정이 끝난 뒤면 그 요약의 안건, 아니면 진행 중 안건
+        section = [o for o in older if own is not None and agenda_of.get(o.id) == own]
+        near = [(o.id, "agenda") for o in reversed(section) if _linkable(item, o)]
+        near += [(o.id, "near") for o in new if o.id != item.id and _linkable(item, o)]
         taken = {c for c, _ in near}
         pool = [o for o in older if o.id not in taken and _linkable(item, o)]
         recent = {o.id: r for r, o in enumerate(reversed(pool))}

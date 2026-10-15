@@ -24,14 +24,18 @@ _CACHE = JsonCache("live-agenda-v2-judge")
 
 
 async def judge(
-    task: str, items: Sequence[dict[str, str]], gate: asyncio.Semaphore, sol: Codex
+    task: str,
+    items: Sequence[dict[str, str]],
+    gate: asyncio.Semaphore,
+    sol: Codex,
+    instructions: str = "judge",
 ) -> dict[str, dict[str, dict[str, Any]]]:
     """항목(`id`, `text`)마다 {판정자: {grade, type, reason}} 입니다. 실패한 판정자의 칸은 빠집니다."""
     out: dict[str, dict[str, dict[str, Any]]] = {it["id"]: {} for it in items}
     for who in ("sonnet", "sol"):
         misses = []
         for it in items:
-            got = _CACHE.get(fingerprint(who, task, prompt("judge"), it["text"]))
+            got = _CACHE.get(fingerprint(who, task, prompt(instructions), it["text"]))
             if got:
                 out[it["id"]][who] = got
             else:
@@ -39,18 +43,25 @@ async def judge(
         chunks = [misses[i : i + _PER_CALL] for i in range(0, len(misses), _PER_CALL)]
         for chunk, got in zip(
             chunks,
-            await asyncio.gather(*(_ask(who, task, c, gate, sol) for c in chunks)),
+            await asyncio.gather(*(_ask(who, task, c, gate, sol, instructions) for c in chunks)),
             strict=True,
         ):
             for it in chunk:
                 if it["id"] in got:
                     out[it["id"]][who] = got[it["id"]]
-                    _CACHE.put(fingerprint(who, task, prompt("judge"), it["text"]), got[it["id"]])
+                    _CACHE.put(
+                        fingerprint(who, task, prompt(instructions), it["text"]), got[it["id"]]
+                    )
     return out
 
 
 async def _ask(
-    who: str, task: str, chunk: Sequence[dict[str, str]], gate: asyncio.Semaphore, sol: Codex
+    who: str,
+    task: str,
+    chunk: Sequence[dict[str, str]],
+    gate: asyncio.Semaphore,
+    sol: Codex,
+    instructions: str,
 ) -> dict[str, dict[str, Any]]:
     labels = {f"J{n}": it["id"] for n, it in enumerate(chunk, start=1)}
     schema = {
@@ -77,9 +88,9 @@ async def _ask(
         f"{lab}\n{it['text']}" for lab, it in zip(labels, chunk, strict=True)
     )
     raw = await (
-        sonnet(prompt("judge"), human, schema, gate)
+        sonnet(prompt(instructions), human, schema, gate)
         if who == "sonnet"
-        else sol.ask(prompt("judge"), human, schema)
+        else sol.ask(prompt(instructions), human, schema)
     )
     if not raw:
         return {}

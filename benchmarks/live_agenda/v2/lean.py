@@ -14,6 +14,7 @@ import pickle
 import statistics
 import time
 from collections import Counter
+from dataclasses import replace
 from typing import Any
 
 from benchmarks.live_agenda.assign import Promotion
@@ -26,6 +27,7 @@ from benchmarks.live_agenda.v2.link import State, run_link
 from benchmarks.live_agenda.v2.link_eval import relation_lines
 from benchmarks.live_agenda.v2.models import TRACES, Codex, step
 from benchmarks.live_agenda.v2.readable import write_readable
+from benchmarks.live_agenda.v2.relate import relate
 from benchmarks.live_agenda.v2.settle import Settled, settle
 from benchmarks.live_agenda.v2.timeline import render
 from benchmarks.live_agenda.v2.windows import batch_of, batches
@@ -80,15 +82,27 @@ def main() -> None:
         help="주기 확정이 새 요약의 관계 간선도 함께 냄(연결 호출)",
     )
     parser.add_argument(
+        "--relate-node",
+        action="store_true",
+        help="안건 확정 뒤 관계 노드(관계 종류별 질문)를 따로 부름",
+    )
+    parser.add_argument(
+        "--grouped",
+        action="store_true",
+        help="관계 노드를 4묶음(근거·반대·대응·구체화)으로 묻고 판정",
+    )
+    parser.add_argument(
         "--fresh-until",
         type=int,
         default=0,
         help="요약이 이 수 미만인 동안은 출발점 없이 전부 넣어 확정",
     )
     args = parser.parse_args()
-    global _RRF_REPS, _FRESH_UNTIL, _RELATIONS
+    global _RRF_REPS, _FRESH_UNTIL, _RELATIONS, _RELATE_NODE, _GROUPED
     _FRESH_UNTIL = args.fresh_until
     _RELATIONS = args.relations
+    _RELATE_NODE = args.relate_node
+    _GROUPED = args.grouped
     _RRF_REPS = args.rrf_reps
     policy = Promotion(promote_min=args.promote_min, min_rounds=args.min_rounds)
     asyncio.run(
@@ -146,7 +160,9 @@ async def _run(
                 if not sub:
                     continue
                 prev = periodic[-1][2] if periodic else None
-                new = [i.id for i in sub if i.id not in linked] if _RELATIONS else []
+                new = (
+                    [i.id for i in sub if i.id not in linked] if _RELATIONS or _RELATE_NODE else []
+                )
                 cands = (
                     relation_candidates(
                         [i for i in sub if i.id in set(new)],
@@ -161,8 +177,9 @@ async def _run(
                     len(sub) < _FRESH_UNTIL
                 ):  # 요약이 적은 초반은 직전 결과에 묶이지 않게 매번 전부 넣어 새로 확정합니다
                     got_f = await settle(style, model, sub, lines[:upto], None, new, cands)
+                    got_f = await _related(model, mid, got_f, sub, linked, new, lines[:upto])
                     periodic.append((upto, sub, got_f))
-                    if not got_f.failed:
+                    if not got_f.failed and not got_f.relate_failed:
                         linked.update(new)
                     continue
                 if incremental and prev is not None and not prev.failed and not full_turn:
@@ -172,13 +189,14 @@ async def _run(
                 else:
                     live = _as_state(prev) if anchor and prev is not None else None
                     got_p = await settle(style, model, sub, lines[:upto], live, new, cands)
+                got_p = await _related(model, mid, got_p, sub, linked, new, lines[:upto])
                 periodic.append((upto, sub, got_p))
-                if not got_p.failed:
+                if not got_p.failed and not got_p.relate_failed:
                     linked.update(new)
         if l1 is not None:
             (out / "timelines" / f"{mid}.md").write_text(render(items, l1, f0), "utf-8")
         note(f"lean {tag} {mid} 끝")
-        return {"refs": refs, "L1": l1, "F0": f0, "periodic": periodic}
+        return {"refs": refs, "L1": l1, "F0": f0, "periodic": periodic, "grouped": _GROUPED}
 
     got = dict(zip(ids, await asyncio.gather(*(one(m) for m in ids)), strict=True))
     (out / "preds.pkl").write_bytes(pickle.dumps(got))
@@ -186,11 +204,41 @@ async def _run(
         "".join(json.dumps(t, ensure_ascii=False) + "\n" for t in TRACES), "utf-8"
     )
     report = _report(tag, policy, cases, got)
-    if _RELATIONS:
+    if _RELATIONS or _RELATE_NODE:
         report += await relation_lines(cases, got, sonnet_gate, sol)
     (out / "lean.md").write_text(report, "utf-8")
     await write_readable(out, cases, got, sonnet_gate, sol)
     print(out)
+
+
+async def _related(
+    model: Codex,
+    mid: str,
+    st: Settled,
+    sub: list[Any],
+    linked: set[str],
+    new: list[str],
+    lines: list[Any],
+) -> Settled:
+    """관계 노드를 켠 회차면 확정된 안건으로 관계 후보를 고르고 관계 노드를 부릅니다."""
+    if not _RELATE_NODE or st.failed or not new:
+        return st
+    fresh = set(new)
+    older = sorted((i for i in sub if i.id in linked), key=lambda i: max(i.lines))
+    token = step.set({"meeting": mid, "role": "relate", "step": "relate"})
+    try:
+        edges, asked, failed = await relate(
+            model,
+            [i for i in sub if i.id in fresh],
+            older,
+            dict(st.members),
+            st.agendas,
+            lines,
+            grouped=_GROUPED,
+        )
+    finally:
+        step.reset(token)
+    return replace(st, edges=edges, candidates=asked, relate_failed=failed)
 
 
 def _bcubed_lines(cases: dict[str, Any], got: dict[str, Any]) -> list[str]:
@@ -246,6 +294,8 @@ def _bcubed_lines(cases: dict[str, Any], got: dict[str, Any]) -> list[str]:
 _FRESH_UNTIL = 0
 _RRF_REPS = False
 _RELATIONS = False
+_RELATE_NODE = False
+_GROUPED = False
 
 
 def _grams(text: str) -> set[str]:

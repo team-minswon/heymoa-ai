@@ -3,12 +3,20 @@
 
 import asyncio
 import random
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
 from benchmarks.live_agenda.v2 import score
 from benchmarks.live_agenda.v2.judge import judge
-from benchmarks.live_agenda.v2.link_eval import EDGE_SAMPLE, _all_edges, _both, was_candidate
+from benchmarks.live_agenda.v2.link_eval import (
+    EDGE_SAMPLE,
+    _both,
+    labeled_edges,
+    labeled_pairs,
+    view,
+    was_candidate,
+)
 from benchmarks.live_agenda.v2.models import Codex
 from benchmarks.live_agenda.v2.run import _edge_text, _pair_text
 
@@ -19,6 +27,7 @@ async def write_readable(
     out: Path, cases: dict[str, Any], got: dict[str, Any], gate: asyncio.Semaphore, sol: Codex
 ) -> None:
     (out / "readable").mkdir(exist_ok=True)
+    lab, instructions = view(got)
     for mid, g in got.items():
         lines, items = cases[mid]
         final = _final(g)
@@ -28,10 +37,10 @@ async def write_readable(
         base = next((r for r in g["refs"] if r is not None), None)
         text = [f"# {mid}", "", "## 안건 ↔ 명제", ""]
         text += _membership(items, final, gold, agreed, base.agendas if base else {})
-        edges = sorted(_all_edges(g))
+        edges = sorted(labeled_edges(g, lab))
         if edges:
             text += ["", "## 명제 ↔ 명제", ""]
-            text += await _relations(mid, g, lines, items, edges, gate, sol)
+            text += await _relations(mid, g, lines, items, edges, gate, sol, lab, instructions)
         (out / "readable" / f"{mid}.md").write_text("\n".join(text) + "\n", "utf-8")
 
 
@@ -78,6 +87,8 @@ async def _relations(
     edges: list[tuple[str, str, str]],
     gate: asyncio.Semaphore,
     sol: Codex,
+    lab: Callable[[str], str],
+    instructions: str,
 ) -> list[str]:
     by_id = {i.id: i for i in items}
     sample = random.Random(mid).sample(edges, min(EDGE_SAMPLE, len(edges)))  # noqa: S311 - link_eval 과 같은 표본
@@ -89,6 +100,7 @@ async def _relations(
         ],
         gate,
         sol,
+        instructions,
     )
     rows = [f"간선 {len(edges)}개 중 판정 표본 {len(sample)}개", ""]
     for s, t, d in sample:
@@ -96,7 +108,7 @@ async def _relations(
         rows.append(
             f"- [{grades}] {t}: ({by_id[s].kind}) {by_id[s].content[:70]} → ({by_id[d].kind}) {by_id[d].content[:70]}"
         )
-    pairs = score.candidate_pairs(items, mid)
+    pairs = labeled_pairs(items, mid, lab)
     judged_pairs = await judge(
         "pair",
         [
@@ -105,6 +117,7 @@ async def _relations(
         ],
         gate,
         sol,
+        instructions,
     )
     have = set(edges)
     missed = [

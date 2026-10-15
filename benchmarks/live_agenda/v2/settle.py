@@ -26,6 +26,8 @@ class Settled:
     tokens_out: int = 0
     edges: tuple[tuple[str, str, str], ...] = ()
     candidates: dict[str, list[tuple[str, str]]] | None = None
+    relate_failed: bool = False
+    """관계 노드 호출이 실패했나입니다. 안건 확정은 성공했어도 관계는 다음 확정에서 다시 봅니다."""
     """새 요약 id → [(후보 id, 까닭)]. 관계 후보를 골라 준 확정에만 있습니다."""
     """(출발 요약 id, 관계 종류, 도착 요약 id). 관계를 함께 낸 확정에만 있습니다."""
 
