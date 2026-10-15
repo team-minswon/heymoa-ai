@@ -29,6 +29,7 @@ from heymoa.application.services.failure_sites import failure_where
 from heymoa.application.services.meeting_analysis.meeting_execution_service import (
     MeetingExecutionService,
 )
+from heymoa.application.services.prompt_version_service import PromptVersionService
 from heymoa.infrastructure import observability
 from heymoa.infrastructure.agent.live.classifier import build_live_context_classifier
 from heymoa.infrastructure.agent.live.inputs.vectors import QueryVectors
@@ -84,6 +85,7 @@ from heymoa.infrastructure.persistence.checkpoints.checkpoint_saver import PgChe
 from heymoa.infrastructure.persistence.checkpoints.turn_fence import PgTurnFence
 from heymoa.infrastructure.persistence.database.engine import create_engine
 from heymoa.infrastructure.persistence.database.transaction_runner import TransactionRunner
+from heymoa.infrastructure.persistence.prompts.prompt_version_dao import PromptVersionDao
 from heymoa.infrastructure.persistence.search import Embeddings
 from heymoa.infrastructure.persistence.turn_heartbeat import ValkeyTurnHeartbeat
 from heymoa.infrastructure.persistence.turn_stream import ValkeyTurnStream
@@ -130,6 +132,7 @@ class Container:
     chat_drain: ChatDrainPolicy
     """종료 때 도는 턴을 기다리는 상한입니다. `main` 이 `TurnRunService` 에 넘깁니다."""
     turn_heartbeat: TurnHeartbeat
+    prompts: PromptVersionService
 
     stop_intake: Callable[[], None] = lambda: None
     """분석 큐들에서 새 메시지를 더 받지 않게 합니다. 분석 큐가 꺼져 있으면 할 일이 없습니다."""
@@ -171,7 +174,7 @@ async def container(
     web_http = httpx.AsyncClient()
     stream = create_valkey(resolved.stream)
     fallbacks = policy.prompt_fallbacks
-    prompts = build_prompts(resolved.observability, policy, fallbacks)
+    prompts = build_prompts(registry.get(PromptVersionDao), fallbacks)
     audit = _start_prompt_audit(resolved.observability, policy, fallbacks)
     live: tuple[asyncio.Task[None], ...] = ()
     queue: asyncio.Task[None] | None = None
@@ -468,4 +471,5 @@ def assemble(
         chat_admission=policies.chat_admission,
         chat_drain=policies.chat_drain,
         turn_heartbeat=ValkeyTurnHeartbeat(stream, policies.turn_lock.heartbeat),
+        prompts=PromptVersionService(registry.get(PromptVersionDao)),
     )

@@ -23,6 +23,8 @@ def app_with(
     *,
     chat: Any = None,
     turns: TurnRunService | None = None,
+    prompts: Any = None,
+    lab_routes: bool = False,
 ) -> FastAPI:
     """라우트만 도는 앱입니다.
 
@@ -32,12 +34,13 @@ def app_with(
     services = Services(
         chat=chat,
         turns=turns or TurnRunService(Stream(), entry_of, turn_timeout_seconds=60.0),
+        prompts=prompts,
     )
 
     @asynccontextmanager
     async def open_services() -> AsyncGenerator[Services]:
         yield services
 
-    app = create_app(open_services)
+    app = create_app(open_services, lab_routes=lab_routes)
     setattr(app.state, STATE_KEY, services)
     return app

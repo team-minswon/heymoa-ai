@@ -126,6 +126,16 @@ services:
       ai-db:
         condition: service_healthy
 
+  # 배포처럼 마이그레이션 뒤, ai 기동 전에 이 이미지의 prompts.yml 을 활성화합니다(APP-1082).
+  ai-prompts:
+    image: heymoa-ai:local
+    command: ["python", "-m", "scripts.activate_prompts", "--commit", "pair"]
+    environment:
+      DATABASE_URL: postgresql+psycopg://heymoa:heymoa@ai-db:5432/heymoa_ai
+    depends_on:
+      ai-migrate:
+        condition: service_completed_successfully
+
   fake-model:
     build: ./fake-model
     image: heymoa-fake-model:local
@@ -194,7 +204,7 @@ services:
       timeout: 3s
       retries: 40
     depends_on:
-      ai-migrate:
+      ai-prompts:
         condition: service_completed_successfully
       server:
         condition: service_healthy

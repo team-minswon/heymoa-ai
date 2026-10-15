@@ -179,6 +179,13 @@ class RuntimeSettings(EnvSettings):
     관계 흐름 실패·명제 수 급변이 운영 지표에 보일 때만 끕니다.
     """
 
+    lab_routes_enabled: bool = Field(default=False, alias="LAB_ROUTES_ENABLED")
+    """lab 만 쓰는 내부 쓰기 경로(프롬프트 후보 등록)를 엽니다.
+
+    **운영에서는 켜지 않습니다.** 내부 경로에 수신 인증이 없어서, 운영 프롬프트를 배포 밖에서 바꿀 길은
+    이 경로를 닫아 두는 것으로만 막힙니다(APP-1082).
+    """
+
     policy_manifest_path: Path | None = Field(default=None, alias="POLICY_MANIFEST_PATH")
     """정책 manifest 를 다른 파일로 바꿉니다. 비면 이미지에 담긴 것으로 돕니다.
 

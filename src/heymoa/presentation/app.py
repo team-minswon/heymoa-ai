@@ -10,7 +10,7 @@ from contextlib import AbstractAsyncContextManager, asynccontextmanager
 
 from fastapi import FastAPI
 
-from heymoa.presentation.api import ROUTERS
+from heymoa.presentation.api import LAB_ROUTERS, ROUTERS
 from heymoa.presentation.dependencies import STATE_KEY
 from heymoa.presentation.exception_handlers import install
 from heymoa.presentation.services import Services
@@ -25,7 +25,9 @@ VERSION = "1.0.0"
 DESCRIPTION = "heymoa-server → heymoa-ai 내부 API. 브라우저·외부 트래픽은 도달하지 않는다."
 
 
-def create_app(open_services: Open) -> FastAPI:
+def create_app(open_services: Open, *, lab_routes: bool = False) -> FastAPI:
+    """`lab_routes` 는 lab 에서만 켭니다. 끄면 lab 쓰기 경로가 라우터에 아예 없습니다."""
+
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
         async with open_services() as services:
@@ -39,6 +41,6 @@ def create_app(open_services: Open) -> FastAPI:
 
     app = FastAPI(title=TITLE, version=VERSION, description=DESCRIPTION, lifespan=lifespan)
     install(app)
-    for router in ROUTERS:
+    for router in (*ROUTERS, *LAB_ROUTERS) if lab_routes else ROUTERS:
         app.include_router(router)
     return app

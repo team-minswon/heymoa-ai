@@ -1,5 +1,4 @@
 import asyncio
-import hashlib
 from abc import ABC, abstractmethod
 from collections.abc import Mapping, Sequence
 from typing import Any, NamedTuple, NewType
@@ -10,6 +9,7 @@ from langchain_core.runnables import Runnable, RunnableConfig
 from langfuse import get_client
 
 from heymoa.application.policies.runtime import PromptFetchPolicy
+from heymoa.domain.value_objects.prompt_version import prompt_version
 
 __all__ = [
     "LangfusePrompts",
@@ -52,8 +52,7 @@ class ResolvedPrompt(NamedTuple):
     @property
     def version(self) -> str:
         """원본 위치와 무관하게 실제 호출에 쓴 UTF-8 본문으로 식별합니다."""
-        digest = hashlib.sha256(self.text.encode("utf-8")).hexdigest()
-        return f"sha256:{digest}"
+        return prompt_version(self.text)
 
 
 class PromptSource(ABC):

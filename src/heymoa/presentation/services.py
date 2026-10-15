@@ -9,6 +9,7 @@ from dataclasses import dataclass
 
 from heymoa.application.services.chat.chat_message_service import ChatMessageService
 from heymoa.application.services.chat.turn_run_service import TurnRunService
+from heymoa.application.services.prompt_version_service import PromptVersionService
 
 __all__ = ["Services"]
 
@@ -22,6 +23,8 @@ class Services:
 
     turns: TurnRunService
     """턴을 백그라운드로 돌리는 자리입니다. 종료 때 lifespan 이 여기를 기다립니다."""
+
+    prompts: PromptVersionService
 
     stop_intake: Callable[[], None] = lambda: None
     """큐에서 새 일을 더 받지 않게 합니다. 종료 때 턴을 기다리기 전에 부릅니다."""
