@@ -43,6 +43,9 @@ STOPS = [
     "해당 없음",
 ]
 """관계로 잇지 않는 쌍의 사유입니다(settle_relate.md 「관계로 잇지 않는 쌍」과 같은 목록)."""
+_QUOTED = {"settle_relate3"}
+"""판정 칸마다 출발·도착 요약 본문의 앞부분을 옮겨 적게 하는 지시문입니다. 번호가 옆으로 미끄러진 간선을 버립니다."""
+_QUOTE_MIN = 6
 _STOPS_BY_PROMPT = {"settle_relate2": [x for x in STOPS if x != "방향 뒤집힘"]}
 """settle_relate2 는 방향을 정의에 맞춰 정하게 해서 「방향 뒤집힘」 사유를 없앴습니다(Codex sol 리뷰: 판단 회피 사유)."""
 
@@ -168,6 +171,17 @@ async def settle(
         if variant:
             stops = _STOPS_BY_PROMPT.get(variant, STOPS)
             name, schema = variant, _link_schema(labels, grouped=True, analysis=True, stops=stops)
+            if variant in _QUOTED:
+                cell = schema["properties"]["relations"]["items"]
+                quotes = {"source_quote": {"type": "string"}, "target_quote": {"type": "string"}}
+                cell["properties"] = {
+                    **{k: cell["properties"][k] for k in ("source", "target")},
+                    **quotes,
+                    **{
+                        k: v for k, v in cell["properties"].items() if k not in ("source", "target")
+                    },
+                }
+                cell["required"] = list(cell["properties"])
             human = _as_blocks(human)
     tokens = len(_ENC.encode(prompt(name) + human))
     out = None
@@ -215,6 +229,8 @@ def _edges(
             continue
         if grouped:
             ok = r.get("holds") and r.get("stop", "해당 없음") == "해당 없음"
+            if "source_quote" in r:
+                ok = ok and _quotes(r["source_quote"], src) and _quotes(r["target_quote"], dst)
             kind = member_of(GROUPS.get(r["type"], ()), src, dst) if ok else None
             if kind is not None:
                 kept[(src.id, kind, dst.id)] = None
@@ -295,3 +311,9 @@ def _as_blocks(human: str) -> str:
         .replace("\n</relation_candidates>", "")
     )
     return text
+
+
+def _quotes(quote: str, item: Item) -> bool:
+    """인용이 그 요약 본문의 일부인가입니다. 띄어쓰기는 보지 않습니다."""
+    q, body = "".join(quote.split()), "".join(item.content.split())
+    return len(q) >= min(_QUOTE_MIN, len(body)) and q[: max(_QUOTE_MIN, len(q) // 2)] in body
