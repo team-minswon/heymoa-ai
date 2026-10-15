@@ -14,9 +14,12 @@ import json
 import os
 import time
 from collections import defaultdict
-from collections.abc import Mapping
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
+from uuid import UUID
+
+from langchain_core.callbacks import BaseCallbackHandler
+from langchain_core.outputs import LLMResult
 
 from benchmarks.meeting_links.codex import CodexRegistry
 from benchmarks.meeting_links.data import EXPERIMENT_HOME, Meeting, Series, load_all, split_of
@@ -52,12 +55,10 @@ from heymoa.domain.value_objects.live_dispatch import ApplyStatus
 from heymoa.domain.value_objects.proposal import ProposalKind, ProposalStatus
 from heymoa.infrastructure.agent.analysis.link_graph import LangGraphMeetingLinker
 from heymoa.infrastructure.agent.analysis.meeting import LangChainMeetingGenerator
-from heymoa.infrastructure.llm.call_recorder import ModelCallRecorder
 from heymoa.infrastructure.llm.embeddings import GatewayTextEmbedder, build_embeddings
 from heymoa.infrastructure.llm.prompts import StaticPrompts
 from heymoa.infrastructure.llm.registry import ModelRegistry
 from heymoa.infrastructure.llm.usage import normalize
-from heymoa.infrastructure.observability.model_calls import ModelCallLabels, ModelCallObserver
 from heymoa.infrastructure.policies.loading import load_policies
 
 _GATEWAY = "https://openrouter.ai/api/v1"
@@ -69,18 +70,25 @@ _SPEAKERLESS = False
 """명령줄 `--speakerless` 가 켭니다. 회의마다 입력을 만드는 함수 여럿이 함께 읽습니다."""
 
 
-class _Tokens(ModelCallObserver):
+class _Tokens(BaseCallbackHandler):
     """프롬프트마다 호출 수와 입력·출력 토큰을 셉니다."""
 
-    def __init__(self) -> None:
-        super().__init__()
-        self.by_call: dict[str, dict[str, int]] = defaultdict(lambda: defaultdict(int))
+    run_inline = True
 
-    def report_call(
-        self, labels: ModelCallLabels, usage: Mapping[str, Any] | None, cost: float | None
+    def __init__(self) -> None:
+        self.by_call: dict[str, dict[str, int]] = defaultdict(lambda: defaultdict(int))
+        self._prompts: dict[UUID, str] = {}
+
+    def on_chat_model_start(
+        self, serialized: Any, messages: Any, *, run_id: UUID, metadata: Any = None, **kwargs: Any
     ) -> None:
-        counted = normalize(usage)
-        mine = self.by_call[labels.prompt]
+        self._prompts[run_id] = str((metadata or {}).get("prompt") or "none")
+
+    def on_llm_end(self, response: LLMResult, *, run_id: UUID, **kwargs: Any) -> None:
+        generation = response.generations[0][0] if response.generations[0] else None
+        message = getattr(generation, "message", None)
+        counted = normalize(getattr(message, "usage_metadata", None))
+        mine = self.by_call[self._prompts.pop(run_id, "none")]
         mine["calls"] += 1
         mine["input"] += counted.input_tokens
         mine["output"] += counted.output_tokens
@@ -101,7 +109,7 @@ async def main() -> None:
             _GATEWAY,
             timeout_seconds=policies.gateway.request_timeout_seconds,
             providers=policies.gateway.allowed_providers,
-            callbacks=(ModelCallRecorder(tokens),),
+            callbacks=(tokens,),
         ),
         StaticPrompts(policies.prompt_fallbacks),
     )

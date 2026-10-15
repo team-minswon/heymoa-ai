@@ -13,9 +13,9 @@ from dataclasses import dataclass, fields
 from typing import Any, Self
 
 from langchain_core.language_models import BaseChatModel
-from langchain_openai import ChatOpenAI
 
 from heymoa.application.policies.nodes import Capability, NodeSpec
+from heymoa.infrastructure.llm.gateway_chat import GatewayChatOpenAI
 from heymoa.infrastructure.llm.progress import WatchedChatOpenAI
 
 __all__ = ["ClientOptions", "build", "provider_routing", "provider_slug", "provider_slugs"]
@@ -95,7 +95,7 @@ def build(
     if not options.providers:
         raise ValueError("허용 provider 목록이 비었습니다. 모델 클라이언트를 만들 수 없습니다")
     retries = {} if options.max_retries is None else {"max_retries": options.max_retries}
-    client_class = WatchedChatOpenAI if options.watch_progress else ChatOpenAI
+    client_class = WatchedChatOpenAI if options.watch_progress else GatewayChatOpenAI
     return client_class(
         model=options.model,
         api_key=api_key,

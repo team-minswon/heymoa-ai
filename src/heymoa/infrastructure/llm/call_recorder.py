@@ -14,7 +14,11 @@ from langchain_core.messages import BaseMessage
 from langchain_core.outputs import ChatGeneration, LLMResult
 
 from heymoa.infrastructure.llm.cost_tap import CostLedger
-from heymoa.infrastructure.observability.model_calls import ModelCallLabels, ModelCallObserver
+from heymoa.infrastructure.observability.model_calls import (
+    ModelCall,
+    ModelCallLabels,
+    ModelCallObserver,
+)
 
 __all__ = ["ModelCallRecorder"]
 
@@ -22,8 +26,8 @@ NO_PROMPT = "none"
 """`prompts.yml` 에 없는 지시로 부른 호출입니다. 코드가 그 자리에서 만든 지시는 본문이 매번 달라 버전을 달지 않습니다."""
 
 _PENDING_CAPACITY = 1024
-"""시작만 받고 끝·오류를 못 받은 호출의 라벨을 들고 있는 상한입니다. 스트리밍을 안 쓰는 호출은 취소돼도 끝 콜백이
-안 와서, 상한이 없으면 그 라벨이 쌓입니다. 넘으면 가장 오래된 것부터 버립니다."""
+"""시작만 받고 끝·오류를 못 받은 호출을 들고 있는 상한입니다. 콜백이 끝내 안 오는 경로가 있어도 쌓이지 않게,
+넘으면 가장 오래된 것부터 span 만 닫고 버립니다."""
 
 _VERSION_LABEL_LENGTH = 12
 """버전 라벨은 `sha256:` 뒤 앞 12자입니다. 같은 이름 안에서만 가르면 되므로 짧아도 충돌하지 않습니다."""
@@ -37,7 +41,7 @@ class ModelCallRecorder(BaseCallbackHandler):
         """`ledger` 는 게이트웨이 transport 가 채우는 실비입니다. 없으면 비용을 세지 않습니다."""
         self._observer = observer
         self._ledger = ledger
-        self._started: OrderedDict[UUID, ModelCallLabels] = OrderedDict()
+        self._started: OrderedDict[UUID, ModelCall] = OrderedDict()
 
     def on_chat_model_start(
         self,
@@ -51,26 +55,27 @@ class ModelCallRecorder(BaseCallbackHandler):
         given = metadata or {}
         version = str(given.get("prompt_version") or "")
         while len(self._started) >= _PENDING_CAPACITY:
-            self._started.popitem(last=False)
-        self._started[run_id] = ModelCallLabels(
+            self._started.popitem(last=False)[1].abandon()
+        labels = ModelCallLabels(
             prompt=str(given.get("prompt") or NO_PROMPT),
             prompt_version=version.removeprefix("sha256:")[:_VERSION_LABEL_LENGTH] or NO_PROMPT,
             model=str(given.get("ls_model_name") or "unknown"),
         )
+        self._started[run_id] = self._observer.start_call(labels)
 
     def on_llm_end(self, response: LLMResult, *, run_id: UUID, **kwargs: Any) -> None:
-        labels = self._started.pop(run_id, None)
-        if labels is not None:
-            self._observer.report_call(labels, _usage_of(response), self._take_cost(response))
+        call = self._started.pop(run_id, None)
+        if call is not None:
+            call.finish(_usage_of(response), self._take_cost(response))
 
     def on_llm_error(self, error: BaseException, *, run_id: UUID, **kwargs: Any) -> None:
-        labels = self._started.pop(run_id, None)
-        if labels is None:
+        call = self._started.pop(run_id, None)
+        if call is None:
             return
         if isinstance(error, asyncio.CancelledError):
-            self._observer.report_cancel(labels)
+            call.cancel()
         else:
-            self._observer.report_failure(labels, type(error).__name__)
+            call.fail(type(error).__name__)
 
     def _take_cost(self, response: LLMResult) -> float | None:
         message = _message_of(response)

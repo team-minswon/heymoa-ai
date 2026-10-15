@@ -14,9 +14,9 @@ from typing import Any, cast
 from langchain_core.callbacks import AsyncCallbackManagerForLLMRun
 from langchain_core.messages import BaseMessage
 from langchain_core.outputs import ChatGenerationChunk
-from langchain_openai import ChatOpenAI
 
 from heymoa.domain.exceptions import LlmIncompleteError, LlmStalledError
+from heymoa.infrastructure.llm.gateway_chat import GatewayChatOpenAI
 
 __all__ = ["PROGRESS_GAP_SECONDS", "WatchedChatOpenAI", "watch_progress"]
 
@@ -29,7 +29,7 @@ _STALLED = "모델이 답을 이어 가지 못했습니다"
 _INCOMPLETE = "모델 응답이 끝까지 오지 않았습니다"
 
 
-class WatchedChatOpenAI(ChatOpenAI):
+class WatchedChatOpenAI(GatewayChatOpenAI):
     gap_seconds: float = PROGRESS_GAP_SECONDS
 
     async def _astream(

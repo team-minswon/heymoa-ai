@@ -17,8 +17,13 @@ from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanE
 
 from heymoa.infrastructure.llm.call_recorder import ModelCallRecorder
 from heymoa.infrastructure.llm.cost_tap import CostLedger
+from heymoa.infrastructure.llm.gateway_chat import GatewayChatOpenAI
 from heymoa.infrastructure.llm.prompts import ResolvedPrompt, with_prompt_metadata
-from heymoa.infrastructure.observability.model_calls import ModelCallLabels, ModelCallObserver
+from heymoa.infrastructure.observability.model_calls import (
+    ModelCall,
+    ModelCallLabels,
+    ModelCallObserver,
+)
 
 PROMPT = ResolvedPrompt("chat/note", "지시")
 USAGE = {
@@ -111,7 +116,7 @@ async def test_실패한_호출은_error_로_센다() -> None:
 
 async def test_기록이_실패해도_호출_결과는_돌아온다() -> None:
     class _Broken(ModelCallObserver):
-        def report_call(self, labels: ModelCallLabels, usage: Any, cost: float | None) -> None:
+        def start_call(self, labels: ModelCallLabels) -> ModelCall:
             raise RuntimeError("계측 오류")
 
     answer = await _model(ModelCallRecorder(_Broken())).ainvoke("질문")
@@ -186,14 +191,56 @@ async def test_실패한_호출은_예외_종류를_error_type_으로_단다() -
     assert labels["error_type"] == "RuntimeError"
 
 
-async def test_호출마다_지금_span_에_사건을_남긴다() -> None:
+async def test_호출마다_model_call_span_을_떠_있는_span_아래에_연다() -> None:
     exporter = InMemorySpanExporter()
     provider = TracerProvider()
     provider.add_span_processor(SimpleSpanProcessor(exporter))
-    recorder = ModelCallRecorder(_Metrics().observer)
-    with provider.get_tracer("t").start_as_current_span("turn"):
-        await _model(recorder).ainvoke("질문", config=with_prompt_metadata(None, PROMPT))
-    events = exporter.get_finished_spans()[0].events
-    assert [(e.name, (e.attributes or {}).get("heymoa.prompt")) for e in events] == [
-        ("model_call", "chat/note")
-    ]
+    tracer = provider.get_tracer("t")
+    observer = ModelCallObserver(MeterProvider().get_meter("t"), tracer)
+    with tracer.start_as_current_span("turn"):
+        await _model(ModelCallRecorder(observer)).ainvoke(
+            "질문", config=with_prompt_metadata(None, PROMPT)
+        )
+    spans = {span.name: span for span in exporter.get_finished_spans()}
+    call, turn = spans["model_call"], spans["turn"]
+    assert (
+        call.parent.span_id if call.parent else None,
+        (call.attributes or {}).get("heymoa.prompt"),
+    ) == (
+        turn.context.span_id,
+        "chat/note",
+    )
+
+
+async def test_떠_있는_span_이_없어도_model_call_span_을_남긴다() -> None:
+    exporter = InMemorySpanExporter()
+    provider = TracerProvider()
+    provider.add_span_processor(SimpleSpanProcessor(exporter))
+    observer = ModelCallObserver(MeterProvider().get_meter("t"), provider.get_tracer("t"))
+    await _model(ModelCallRecorder(observer)).ainvoke("질문")
+    assert [span.name for span in exporter.get_finished_spans()] == ["model_call"]
+
+
+async def test_취소된_ainvoke_는_cancelled_로_센다() -> None:
+    """LangChain 의 `agenerate` 는 취소되면 콜백을 안 부릅니다. 게이트웨이 모델 클래스가 대신 부릅니다."""
+    metrics = _Metrics()
+    model = _SlowGateway(callbacks=[ModelCallRecorder(metrics.observer)])
+    task = asyncio.create_task(model.ainvoke("질문"))
+    await asyncio.sleep(0.01)
+    task.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await task
+    await asyncio.sleep(0.01)
+    labels = dict(next(iter(metrics.series("heymoa.model.call"))))
+    assert labels["outcome"] == "cancelled"
+
+
+class _SlowGateway(GatewayChatOpenAI):
+    """게이트웨이 모델 클래스의 취소 처리만 봅니다. 응답은 오지 않습니다."""
+
+    async def _agenerate(self, *args: Any, **kwargs: Any) -> ChatResult:
+        await asyncio.sleep(10)
+        raise NotImplementedError
+
+    def __init__(self, **kwargs: Any) -> None:
+        super().__init__(model="test", api_key="test", base_url="http://gateway.test/v1", **kwargs)
