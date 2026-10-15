@@ -12,10 +12,6 @@ source_json="$1"
 mode="$2"
 out="$3"
 
-# 채팅·실시간 서비스는 일부 trace 만 Langfuse 로 보냅니다. 회의 분석은 전부 보냅니다(사용자 결정 10-03).
-LIVE_SAMPLE_RATE="0.25"
-ANALYSIS_SAMPLE_RATE="1.0"
-
 # 환경 변수를 이름으로 덮어씁니다. 없으면 더합니다.
 set_env='def set_env($pairs):
   .containerDefinitions[0].environment |=
@@ -29,16 +25,14 @@ case "${mode}" in
     ;;
   split)
     jq "${set_env} set_env({
-          \"ANALYSIS_CONSUMER_ENABLED\": \"false\",
-          \"LANGFUSE_SAMPLE_RATE\": \"${LIVE_SAMPLE_RATE}\"
+          \"ANALYSIS_CONSUMER_ENABLED\": \"false\"
         })" "${source_json}" > "${out}/heymoa-ai.json"
     jq "${set_env} .family = \"heymoa-ai-analysis\"
         | (.containerDefinitions[0].environment[] | select(.name == \"OTEL_RESOURCE_ATTRIBUTES\") | .value) |= . + \",heymoa.role=analysis\"
         | set_env({
           \"ANALYSIS_CONSUMER_ENABLED\": \"true\",
           \"LIVE_CONTEXT_ENABLED\": \"false\",
-          \"SQS_CONSUMER_ENABLED\": \"false\",
-          \"LANGFUSE_SAMPLE_RATE\": \"${ANALYSIS_SAMPLE_RATE}\"
+          \"SQS_CONSUMER_ENABLED\": \"false\"
         })" "${source_json}" > "${out}/heymoa-ai-analysis.json"
     ;;
   *)

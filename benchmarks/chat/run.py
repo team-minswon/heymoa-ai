@@ -11,11 +11,13 @@ import logging
 import time
 from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass, field, replace
 from typing import Any, Self
 
 import httpx
 from langchain_core.callbacks import BaseCallbackHandler
+from langchain_core.tracers.context import register_configure_hook
 from langgraph.checkpoint.memory import InMemorySaver
 
 from benchmarks.chat.cases import EVAL_USER_ID, EVAL_WORKSPACE_ID, ChatCase
@@ -50,8 +52,9 @@ from heymoa.infrastructure.policies.loading import Policies
 
 __all__ = ["TurnRun", "run_case"]
 
-CallbackFactory = Callable[[], list[BaseCallbackHandler]]
-"""턴마다 붙일 관측 콜백을 만듭니다. 근거 기록 콜백은 여기서 따로 붙입니다."""
+_EVIDENCE: ContextVar[BaseCallbackHandler | None] = ContextVar("chat_case_evidence", default=None)
+register_configure_hook(_EVIDENCE, inheritable=True)
+"""케이스 하나가 도는 동안 그 안의 모든 실행에 근거 기록 콜백을 붙입니다. 제품 runner 는 콜백을 받지 않습니다."""
 
 EVAL_TOKEN = "eval-token"  # noqa: S105 — 대역만 받는 가짜 토큰입니다
 """가짜 연동 토큰입니다. 케이스 JSON에는 토큰을 안 적습니다. 외부 HTTP는 대역이 막습니다."""
@@ -113,7 +116,6 @@ async def run_case(
     policies: Policies,
     models: ModelRegistry,
     prompts: PromptSource,
-    callbacks: CallbackFactory,
     settings: ChatSettings,
     search: TranscriptReader | None = None,
     proposals: ProposalReader | None = None,
@@ -157,9 +159,9 @@ async def run_case(
         provider=provider_transport(case, requests),
         external_writes=RuntimeSettings().external_writes_enabled,
         checkpointer=saver,
-        tracing=lambda: [*callbacks(), EvidenceCallback(_capture_into(captured))],
         web=web,
     )
+    token = _EVIDENCE.set(EvidenceCallback(_capture_into(captured)))
     try:
         with _collect_metric_rows() as rows:
             return [
@@ -169,6 +171,7 @@ async def run_case(
                 for turn in case.turns
             ]
     finally:
+        _EVIDENCE.reset(token)
         await client.aclose()
 
 
@@ -232,8 +235,8 @@ async def _cited_answer(saver: InMemorySaver, chat_id: str) -> str:
 def _case_turn(case: ChatCase, message: str) -> ChatTurn:
     """케이스가 말하는 대화 하나입니다.
 
-    `profile`·`kind` 필드는 **이름을 그대로 둡니다** — 이미 올라간 Langfuse 데이터셋 아이템이
-    그 키로 붙어 있습니다. `profile`이 `note`인 케이스는 **범위에 회의록을 붙인 턴**으로 읽습니다.
+    `profile`·`kind` 필드는 **이름을 그대로 둡니다** — 이미 쌓인 케이스 JSON 이 그 키를 들고
+    있습니다. `profile`이 `note`인 케이스는 **범위에 회의록을 붙인 턴**으로 읽습니다.
     """
     return ChatTurn(
         chat_id=f"eval-{case.name}",

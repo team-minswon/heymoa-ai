@@ -96,7 +96,7 @@ class ExperimentRecord:
 
     prompt_sources: dict[str, dict[str, str]] = field(default_factory=dict)
     """조건마다 프롬프트가 어디서 왔는지입니다(`prompt_sources` 참고). 벤치마크는 늘 레포 프롬프트로 돌아
-    Langfuse 는 원천이 되지 않습니다."""
+    운영 DB 의 활성 버전은 원천이 되지 않습니다."""
 
     actual: int = 0
     failed: int = 0

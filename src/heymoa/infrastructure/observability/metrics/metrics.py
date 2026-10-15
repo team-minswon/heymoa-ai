@@ -24,13 +24,6 @@ class TurnMetrics:
     run_key: str
     """로그와 trace를 잇는 열쇠입니다. 비면 어느 실행의 것인지 알 수 없습니다."""
 
-    session: str = ""
-    """이 실행이 속한 대화입니다. 비면 trace가 낱개로 흩어집니다.
-
-    실행 하나가 trace 하나인데, 사용자가 보는 것은 대화입니다. 이 값이 있어야 Langfuse가
-    같은 대화의 trace들을 한 줄로 세워 줍니다.
-    """
-
     started: float = field(default_factory=time.perf_counter)
     first_output: float | None = None
     """사용자가 처음 뭔가 볼 수 있게 된 시각입니다.
@@ -212,9 +205,6 @@ class TurnMetrics:
     outcome: str = ABORTED
     """끝을 본 쪽이 덮어씁니다."""
 
-    trace_id: str | None = None
-    """이 실행이 만든 trace입니다. 못 잡았으면 점수를 안 남깁니다."""
-
     @contextmanager
     def stage(self, name: str) -> Generator[None]:
         """그 구간에 쓴 시간을 누적합니다. 실패한 구간도 셉니다.
@@ -380,14 +370,6 @@ class TurnMetrics:
             self.approval_wait += time.perf_counter() - self.approval_since
             self.approval_since = None
 
-    def bind_trace(self, callbacks: list[Any]) -> None:
-        """콜백이 남긴 trace id를 받아둡니다. 없으면 넘어갑니다."""
-        for callback in callbacks:
-            trace_id = getattr(callback, "last_trace_id", None)
-            if trace_id:
-                self.trace_id = trace_id
-                return
-
     def done(self) -> None:
         """한 줄을 냅니다. 성공한 실행도 실패한 실행도 부릅니다.
 
@@ -399,36 +381,19 @@ class TurnMetrics:
         """
         emit(self)
 
-    def as_metadata(self) -> dict[str, Any]:
-        """trace에 실을 형태입니다. 로그와 같은 이름을 씁니다.
-
-        `langfuse_session_id`만 이름이 다릅니다. Langfuse가 이 키를 보고 trace들을 한
-        대화로 묶습니다. 비었으면 아예 안 싣습니다 — 빈 문자열을 실으면 세션 없는 실행이
-        전부 같은 세션으로 뭉칩니다.
-        """
-        metadata: dict[str, Any] = {"feature": self.feature, "run_key": self.run_key}
-        if self.session:
-            metadata["langfuse_session_id"] = self.session
-        return metadata
-
 
 @contextmanager
-def measure(
-    feature: str, run_key: str, callbacks: list[Any], session: str = ""
-) -> Generator[TurnMetrics]:
+def measure(feature: str, run_key: str) -> Generator[TurnMetrics]:
     """실행 하나를 재는 구간입니다. 끝을 여기가 책임집니다.
 
     부르는 쪽이 마무리를 들고 있으면 새로 재는 자리가 생길 때 빠뜨립니다. 그 실행은
-    지표에도 trace에도 안 남고, 빠뜨렸다는 것을 알려주는 것이 없습니다.
-
-    `session`은 이 실행이 속한 대화입니다. 안 주면 trace가 낱개로 흩어집니다.
+    지표에 안 남고, 빠뜨렸다는 것을 알려주는 것이 없습니다.
 
     안에서 기다리는 것이 없어서 `async`가 아닙니다. `async with`를 감싸는 자리에서도
     `with`로 씁니다.
     """
-    metrics = TurnMetrics(feature=feature, run_key=run_key, session=session)
+    metrics = TurnMetrics(feature=feature, run_key=run_key)
     try:
         yield metrics
     finally:
-        metrics.bind_trace(callbacks)
         metrics.done()

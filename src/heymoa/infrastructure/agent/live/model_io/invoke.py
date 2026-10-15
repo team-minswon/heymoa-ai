@@ -20,11 +20,10 @@ from typing import Any
 
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import HumanMessage, SystemMessage
-from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.runnables import Runnable, RunnableConfig
 
 from heymoa.application.identifiers.tsid import Tsid
-from heymoa.infrastructure.llm.prompts import ResolvedPrompt
+from heymoa.infrastructure.llm.prompts import ResolvedPrompt, with_prompt_metadata
 
 __all__ = ["cache_key", "invoke_json", "bind_structured_output"]
 
@@ -99,16 +98,8 @@ async def invoke_json(
 ) -> Any:
     """지시 → 입력 순으로 두 장을 보냅니다. 스키마는 `text.format` 으로 나갑니다.
 
-    `from_template` 이 아니라 메시지 인스턴스를 쓰는 이유는 둘입니다 — `from_template` 이
-    과거 Langfuse 링크를 깨뜨린 이력이 있고(langfuse#5374), 메시지 인스턴스는 전사에 섞인
-    `{}` 를 변수로 오해하지 않습니다.
+    메시지 인스턴스로 보내므로 전사에 섞인 `{}` 를 변수로 오해하지 않습니다.
     """
     bound = bind_structured_output(model, schema, key)
     messages = [SystemMessage(prompt.text), HumanMessage(rendered)]
-    if prompt.langfuse_prompt is None:
-        return await bound.ainvoke(messages, config=config)
-    # 링크는 template 의 `on_chain_start` 에서만 등록됩니다. 모델 config 의 metadata 로
-    # 넣으면 벗겨집니다.
-    template = ChatPromptTemplate.from_messages(messages)
-    template.metadata = {"langfuse_prompt": prompt.langfuse_prompt}
-    return await (template | bound).ainvoke({}, config=config)
+    return await bound.ainvoke(messages, config=with_prompt_metadata(config, prompt))

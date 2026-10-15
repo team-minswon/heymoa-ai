@@ -48,7 +48,7 @@ type Reply = Callable[[], Awaitable[str]]
 def build_tools_node(
     tools: list[BaseTool], catalog: ToolCatalog, duplicate: Reply, max_hops: int
 ) -> ToolNode:
-    """`duplicate` 는 같은 조회를 다시 부른 호출에 답할 본문입니다. 프롬프트라 Langfuse 갱신을 봅니다.
+    """`duplicate` 는 같은 조회를 다시 부른 호출에 답할 본문입니다. 프롬프트라 실행마다 지정한 버전을 따릅니다.
 
     `max_hops` 는 한 걸음 도구를 이 탐색에서 이어 탈 수 있는 횟수입니다. 넘은 걸음은 실행하지 않고 보고하라고 답합니다.
     """

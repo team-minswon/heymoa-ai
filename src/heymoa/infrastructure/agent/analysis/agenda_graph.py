@@ -69,7 +69,7 @@ from heymoa.application.services.meeting_analysis.agenda.meeting_agendas import 
     load_meeting_agendas,
     settle_meeting_agendas,
 )
-from heymoa.infrastructure.observability import ABORTED, ERROR, OK, Callbacks, measure
+from heymoa.infrastructure.observability import ABORTED, ERROR, OK, measure
 
 __all__ = ["AgendaSummaryGenerator", "LangGraphAgendaSummarizer"]
 
@@ -141,21 +141,16 @@ class _ReconcileTask(TypedDict):
 
 
 class LangGraphAgendaSummarizer:
-    """`callbacks` 는 그래프 실행 하나의 trace 를 엽니다. 노드 안의 모델 호출은 그 아래로 이어지므로
-    `generator` 에 같은 콜백을 또 주면 모델 호출이 trace 에 두 번 남습니다."""
-
     def __init__(
         self,
         generator: AgendaSummaryGenerator,
         policy: AgendaSummaryPolicy,
         settlement: MeetingAgendaSettlement,
         settle_seconds: float,
-        callbacks: Callbacks = list,
     ) -> None:
         self._max_concurrency = policy.max_concurrency
         self._settle = (settlement, settle_seconds, policy)
         self._graph = _build_graph(generator, policy, settlement, settle_seconds)
-        self._callbacks = callbacks
 
     async def settle_agendas(self, inputs: MeetingInputDto, run_id: Tsid) -> SettledAgendas:
         settlement, seconds, policy = self._settle
@@ -168,14 +163,12 @@ class LangGraphAgendaSummarizer:
     async def summarize_agendas(
         self, inputs: MeetingInputDto, run_id: Tsid, settled: SettledAgendas | None = None
     ) -> AgendaSummaryDto:
-        callbacks = self._callbacks()
         config: RunnableConfig = {
-            "callbacks": callbacks,
             "run_name": "summarize-meeting-agendas",
             "metadata": {"run_key": str(run_id), "region": AnalysisRegion.SUMMARY.value},
             "max_concurrency": self._max_concurrency,
         }
-        with measure("meeting_agenda_summary", str(run_id), callbacks) as metrics:
+        with measure("meeting_agenda_summary", str(run_id)) as metrics:
             try:
                 start: _State = {"inputs": inputs, "run_id": run_id}
                 if settled is not None:

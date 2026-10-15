@@ -39,7 +39,7 @@ def _evidence_texts(model_input: Any) -> Iterator[str]:
 class EvidenceCallback(BaseCallbackHandler):
     """**모델이 실제로 받은 메시지**를 근거로 기록합니다.
 
-    모델을 감싸지 않고 콜백으로 붙습니다. 감싸면 Langfuse 프롬프트 링크가 끊깁니다.
+    모델을 감싸지 않고 콜백으로 붙습니다. 감싸면 어느 내부 경로가 불리는지 흉내 내야 합니다.
     """
 
     def __init__(self, capture: Capture) -> None:

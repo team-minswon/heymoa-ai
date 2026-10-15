@@ -5,7 +5,7 @@ import time
 from typing import TYPE_CHECKING
 
 from heymoa.application.services.failure_sites import failure_where
-from heymoa.infrastructure.observability.metrics.names import MODEL, NONE, REPAIR, SEQUENCE_LIMIT
+from heymoa.infrastructure.observability.metrics.names import MODEL, NONE, SEQUENCE_LIMIT
 from heymoa.infrastructure.observability.metrics.units import ms
 
 if TYPE_CHECKING:
@@ -41,6 +41,7 @@ def _emit(metrics: TurnMetrics) -> None:
         " approval_wait_ms=%d residual_ms=%d prefill_tokens=%d cache_read_tokens=%d"
         " cache_write_tokens=%d reasoning_tokens=%d output_tokens=%d dropped_unknown=%d"
         " dropped_duplicated=%d dropped_overflowed=%d dropped_unsupported=%d saturated_sections=%d"
+        " items=%d evidence=%d"
         " unreadable_usage_calls=%d provider_request_ids=%s"
         " events=%d tools=%d tool_batches=%d"
         " tool_seq=%s tool_repeats=%d refusals=%d tool_failures=%d claims=%d uncited_claims=%d unknown_marks=%d"
@@ -68,6 +69,8 @@ def _emit(metrics: TurnMetrics) -> None:
         metrics.dropped_overflowed,
         metrics.dropped_unsupported,
         metrics.saturated_sections,
+        metrics.items,
+        metrics.evidence,
         metrics.unreadable_usage_calls,
         _request_ids(metrics),
         metrics.events,
@@ -98,7 +101,6 @@ def _emit(metrics: TurnMetrics) -> None:
         metrics.web_cost,
         metrics.outcome,
     )
-    _score(metrics, total)
 
 
 def _request_ids(metrics: TurnMetrics) -> str:
@@ -142,79 +144,3 @@ def _ttft_fields(metrics: TurnMetrics) -> str:
     fields = [f"ttft_{name}_ms={ms}" for name, ms in others]
     fields.append(f"ttft_{MODEL}_ms={left}")
     return " ".join(fields)
-
-
-def _score(metrics: TurnMetrics, total: float) -> None:
-    """분포로 봐야 하는 값은 trace에도 남깁니다. 실패하면 조용히 넘어갑니다.
-
-    실행이 이미 끝난 뒤라 "지금 이 trace"로 붙는 방법은 안 씁니다. 잡아둔 id로
-    직접 붙입니다.
-    """
-    if metrics.trace_id is None:
-        return
-    try:
-        from langfuse import get_client
-
-        client = get_client()
-        for name, value in _scores(metrics, total):
-            client.create_score(name=name, value=value, trace_id=metrics.trace_id)
-    except Exception as exc:  # noqa: BLE001 — 계측이 본 기능을 끊으면 안 됩니다.
-        logger.debug(
-            "실행 지표를 trace에 못 남겼습니다: error_type=%s %s",
-            type(exc).__name__,
-            failure_where(exc),
-        )
-
-
-def _scores(metrics: TurnMetrics, total: float) -> list[tuple[str, float]]:
-    """점수로 남길 것들입니다. 캐시 비율은 추세로 봐야 해서 로그로는 안 보입니다.
-
-    적중과 쓰기를 같이 남깁니다. 되돌리는 기준이 두 비율에 걸려 있습니다
-    (`docs/decisions/2026-08-03-responses-api-without-server-state.md`).
-    """
-    scores = [
-        ("total_seconds", total),
-        # 사람을 기다린 시간을 뺀 몫입니다. `total_seconds`는 안 건드립니다.
-        # 그것을 고치면 이미 쌓인 분포와 비교가 끊깁니다.
-        ("busy_seconds", total - metrics.approval_wait),
-        # 호출 수입니다. 이름과 달리 왕복이 아니지만 정의를 안 바꿉니다 —
-        # 바꾸면 이미 쌓인 분포와 비교가 끊깁니다. 왕복은 아래 값이 갖습니다.
-        ("tool_roundtrips", float(metrics.tools)),
-        ("tool_batches", float(metrics.tool_batches)),
-    ]
-    if metrics.first_output is not None:
-        scores.append(("ttft_seconds", metrics.first_output - metrics.started))
-    if metrics.output_tokens:
-        scores.append(("output_tokens", float(metrics.output_tokens)))
-    if metrics.prefill_tokens:
-        scores.append(("cache_hit_ratio", metrics.cache_read_tokens / metrics.prefill_tokens))
-        scores.append(("cache_write_ratio", metrics.cache_write_tokens / metrics.prefill_tokens))
-    if metrics.claims:
-        scores.append(("uncited_ratio", metrics.uncited_claims / metrics.claims))
-    if metrics.repairs:
-        # 꺼 둔 배포의 턴이 0 으로 분포를 누르지 않게 고쳐 쓴 턴에만 남깁니다.
-        scores.append(("repairs", float(metrics.repairs)))
-        scores.append(("repairs_passed", float(metrics.repairs_passed)))
-        scores.append(("repair_seconds", metrics.stages.get(REPAIR, 0.0)))
-    if metrics.delegations:
-        # 맡기지 않은 턴이 0 으로 분포를 누르지 않게 맡긴 턴에만 남깁니다.
-        scores.append(("delegations", float(metrics.delegations)))
-        scores.append(("explorer_calls", float(metrics.explorer_calls)))
-    if metrics.web_searches:
-        # 웹을 열지 않은 턴의 0 이 분포를 끌어내리지 않게, 웹을 연 턴에만 남깁니다.
-        scores.append(("web_searches", float(metrics.web_searches)))
-        scores.append(("web_cost", metrics.web_cost))
-    if metrics.items:
-        scores.append(("evidence_per_item", metrics.evidence / metrics.items))
-    if metrics.saturated_sections:
-        scores.append(("saturated_sections", float(metrics.saturated_sections)))
-    dropped = (
-        metrics.dropped_unknown
-        + metrics.dropped_duplicated
-        + metrics.dropped_overflowed
-        + metrics.dropped_unsupported
-    )
-    if dropped:
-        # 0을 늘 남기면 분포가 "드롭 없음"으로 눌립니다. 사유는 로그가 갖습니다.
-        scores.append(("evidence_dropped", float(dropped)))
-    return scores

@@ -63,14 +63,12 @@ class GraphSession(AgentSession):
         context: AgentContext,
         events: GraphEvents,
         max_steps: int,
-        callbacks: list[Any],
         clock: Callable[[], float] = time.time,
     ) -> None:
         self._graph = graph
         self._context = context
         self._events = events
         self._max_steps = max_steps
-        self._callbacks = callbacks
         self._clock = clock
         self._message_id = ""
         self._resumed_approval_id = ""
@@ -236,13 +234,9 @@ class GraphSession(AgentSession):
     def _build_config(self) -> RunnableConfig:
         # `configurable`에는 thread_id만 둡니다. 여기 넣은 스칼라는 checkpoint에
         # 영속화돼서, 크리덴셜이 섞이면 DB에 남습니다.
-        #
-        # `metadata`에는 남아도 되는 것만 넣습니다. feature와 run_key입니다.
         return {
             "configurable": {"thread_id": self._context.turn.chat_id},
             "recursion_limit": self._max_steps,
-            "metadata": self._context.metrics.as_metadata(),
-            "callbacks": self._callbacks,
         }
 
 

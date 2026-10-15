@@ -67,10 +67,8 @@ from heymoa.infrastructure.observability import (
     ERROR,
     MODEL,
     OK,
-    Callbacks,
     measure,
 )
-from heymoa.infrastructure.observability.meeting_analysis import MeetingAnalysisObserver
 from heymoa.infrastructure.rendering.meeting_assignments import render_assignment_input
 from heymoa.infrastructure.rendering.meeting_project_relations import (
     render_project_relation_input,
@@ -90,14 +88,10 @@ class LangChainMeetingGenerator:
         policy: MeetingAnalysisPolicy,
         models: ModelRegistry,
         prompts: PromptSource,
-        callbacks: Callbacks = list,
-        observer: MeetingAnalysisObserver | None = None,
     ) -> None:
         self._policy = policy
-        self._observer = observer
         self._models = models
         self._prompts = prompts
-        self._callbacks = callbacks
 
     async def generate_assignments(
         self, inputs: AssignmentInputDto, run_id: Tsid
@@ -215,13 +209,12 @@ class LangChainMeetingGenerator:
         history: Sequence[AnyMessage] = (),
     ) -> T:
         """`call` 은 호출 하나의 이름입니다. 한 영역 안의 호출 여럿을 지표·trace 가 이것으로 가릅니다."""
-        callbacks = self._callbacks()
-        with measure(f"meeting_{call}", str(run_id), callbacks) as metrics:
+        with measure(f"meeting_{call}", str(run_id)) as metrics:
             try:
                 require_input_budget(rendered, self._policy)
                 with metrics.stage(MODEL):
                     response = await self._invoke(
-                        rendered, spec, schema, region, call, run_id, callbacks, history
+                        rendered, spec, schema, region, call, run_id, history
                     )
                 raw = response.get("raw") if isinstance(response, dict) else None
                 metrics.record_usage(getattr(raw, "usage_metadata", None), getattr(raw, "id", None))
@@ -240,9 +233,6 @@ class LangChainMeetingGenerator:
                 )
                 metrics.outcome = ERROR
                 raise
-            finally:
-                if self._observer is not None:
-                    self._observer.report_call(region, call, metrics)
             metrics.outcome = OK
             metrics.mark_output()
             return result
@@ -255,16 +245,13 @@ class LangChainMeetingGenerator:
         region: AnalysisRegion,
         call: str,
         run_id: Tsid,
-        callbacks: list[Any],
         history: Sequence[AnyMessage],
     ) -> Any:
         # SDK가 숨겨서 반복하지 않게 하고, YAML에 드러난 예산만 사용합니다.
         model = self._models.chat_model(spec, max_retries=0)
-        # 그래프 노드 안에서 불리면 노드의 실행 아래로 이어 붙여 trace 가 한 그루로 남습니다.
         config: RunnableConfig = merge_configs(
             ensure_config(),
             {
-                "callbacks": callbacks,
                 "run_name": f"generate-meeting-{call}",
                 "metadata": {"run_key": str(run_id), "region": region.value},
             },

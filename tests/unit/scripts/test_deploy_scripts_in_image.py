@@ -14,3 +14,10 @@ def test_every_script_the_deploy_runs_is_copied_into_the_image() -> None:
     called = set(re.findall(r"python -m scripts\.(\w+)", deploy))
     copied = set(re.findall(r"scripts/(\w+)\.py", dockerfile))
     assert called - copied == set()
+
+
+def test_image_copies_only_scripts_that_exist() -> None:
+    """지운 스크립트를 복사하면 이미지 빌드가 `COPY` 에서 멈춥니다."""
+    dockerfile = (ROOT / "infra/Dockerfile").read_text(encoding="utf-8")
+    copied = set(re.findall(r"scripts/(\w+)\.py", dockerfile))
+    assert {name for name in copied if not (ROOT / "scripts" / f"{name}.py").exists()} == set()

@@ -75,12 +75,12 @@ class ChatCase:
     name: str
     why: str
     profile: str
-    """실은 scope입니다. 이름을 갈면 이미 올라간 Langfuse 아이템이 안 읽힙니다."""
+    """실은 scope입니다. 이름을 갈면 이미 쌓인 케이스 JSON 이 안 읽힙니다."""
 
     kind: str
     """**더 이상 안 봅니다.** 공유 챗봇이 사라졌습니다.
 
-    이름을 지우지 않는 것은 이미 올라간 Langfuse 아이템이 이 키로 붙어 있어서입니다.
+    이름을 지우지 않는 것은 이미 쌓인 케이스 JSON 이 이 키를 들고 있어서입니다.
     """
 
     integrations: tuple[str, ...]
@@ -198,7 +198,7 @@ def load_cases(folder: Path) -> dict[str, ChatCase]:
 
 
 def build_case(raw: dict[str, Any]) -> ChatCase:
-    """케이스 JSON 한 벌을 읽습니다. 파일에서 읽는 쪽과 Langfuse 아이템에서 읽는 쪽이 같습니다."""
+    """케이스 JSON 한 벌을 읽습니다."""
     return ChatCase(
         name=raw["name"],
         why=raw["why"],

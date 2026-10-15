@@ -129,7 +129,7 @@ def _session(graph: _FakeGraph, context: AgentContext) -> GraphSession:
         answers=frozenset({ANSWERS}),
         hold_chars=RENDERING.plan_hold_chars,
     )
-    return GraphSession(cast(Any, graph), context, events, max_steps=10, callbacks=[])
+    return GraphSession(cast(Any, graph), context, events, max_steps=10)
 
 
 async def _run(graph: _FakeGraph) -> list[Any]:

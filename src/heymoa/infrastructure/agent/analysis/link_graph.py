@@ -44,7 +44,6 @@ from heymoa.application.services.meeting_analysis.relations.meeting_links import
     past_items,
     verify_batches,
 )
-from heymoa.infrastructure.observability import Callbacks
 
 __all__ = ["LangGraphMeetingLinker"]
 
@@ -90,12 +89,10 @@ class LangGraphMeetingLinker:
         embedder: TextEmbedder,
         policy: MeetingLinksPolicy,
         max_concurrency: int,
-        callbacks: Callbacks = list,
         report_failure: _ReportFailure = lambda _stage: None,
     ) -> None:
         self._policy = policy
         self._max_concurrency = max_concurrency
-        self._callbacks = callbacks
         quietly = _quietly(report_failure)
         self._links = _build_link_graph(judge, policy, quietly)
         self._agendas = _build_agenda_graph(judge, embedder, policy, quietly)
@@ -124,7 +121,6 @@ class LangGraphMeetingLinker:
 
     def _config(self, run_id: Tsid, name: str) -> RunnableConfig:
         return {
-            "callbacks": self._callbacks(),
             "run_name": name,
             "metadata": {"run_key": str(run_id), "region": AnalysisRegion.RELATIONS.value},
             "max_concurrency": self._max_concurrency,

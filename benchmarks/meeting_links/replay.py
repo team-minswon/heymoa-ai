@@ -16,6 +16,10 @@ import time
 from collections import defaultdict
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
+from uuid import UUID
+
+from langchain_core.callbacks import BaseCallbackHandler
+from langchain_core.outputs import LLMResult
 
 from benchmarks.meeting_links.codex import CodexRegistry
 from benchmarks.meeting_links.data import EXPERIMENT_HOME, Meeting, Series, load_all, split_of
@@ -40,7 +44,6 @@ from heymoa.application.dto.meeting_analysis.meeting_links import (
     PriorNoteDto,
     PriorProposalDto,
 )
-from heymoa.application.dto.meeting_analysis.result import AnalysisRegion
 from heymoa.application.dto.meeting_analysis.settled_agendas import (
     Agendas,
     AgendaSegment,
@@ -55,8 +58,7 @@ from heymoa.infrastructure.agent.analysis.meeting import LangChainMeetingGenerat
 from heymoa.infrastructure.llm.embeddings import GatewayTextEmbedder, build_embeddings
 from heymoa.infrastructure.llm.prompts import StaticPrompts
 from heymoa.infrastructure.llm.registry import ModelRegistry
-from heymoa.infrastructure.observability.meeting_analysis import MeetingAnalysisObserver
-from heymoa.infrastructure.observability.metrics import TurnMetrics
+from heymoa.infrastructure.llm.usage import normalize
 from heymoa.infrastructure.policies.loading import load_policies
 
 _GATEWAY = "https://openrouter.ai/api/v1"
@@ -68,18 +70,28 @@ _SPEAKERLESS = False
 """명령줄 `--speakerless` 가 켭니다. 회의마다 입력을 만드는 함수 여럿이 함께 읽습니다."""
 
 
-class _Tokens(MeetingAnalysisObserver):
-    """호출 자리마다 입력·출력 토큰을 셉니다."""
+class _Tokens(BaseCallbackHandler):
+    """프롬프트마다 호출 수와 입력·출력 토큰을 셉니다."""
+
+    run_inline = True
 
     def __init__(self) -> None:
-        super().__init__()
         self.by_call: dict[str, dict[str, int]] = defaultdict(lambda: defaultdict(int))
+        self._prompts: dict[UUID, str] = {}
 
-    def report_call(self, region: AnalysisRegion, call: str, metrics: TurnMetrics) -> None:
-        mine = self.by_call[call]
+    def on_chat_model_start(
+        self, serialized: Any, messages: Any, *, run_id: UUID, metadata: Any = None, **kwargs: Any
+    ) -> None:
+        self._prompts[run_id] = str((metadata or {}).get("prompt") or "none")
+
+    def on_llm_end(self, response: LLMResult, *, run_id: UUID, **kwargs: Any) -> None:
+        generation = response.generations[0][0] if response.generations[0] else None
+        message = getattr(generation, "message", None)
+        counted = normalize(getattr(message, "usage_metadata", None))
+        mine = self.by_call[self._prompts.pop(run_id, "none")]
         mine["calls"] += 1
-        mine["input"] += metrics.prefill_tokens
-        mine["output"] += metrics.output_tokens
+        mine["input"] += counted.input_tokens
+        mine["output"] += counted.output_tokens
 
 
 async def main() -> None:
@@ -97,9 +109,9 @@ async def main() -> None:
             _GATEWAY,
             timeout_seconds=policies.gateway.request_timeout_seconds,
             providers=policies.gateway.allowed_providers,
+            callbacks=(tokens,),
         ),
         StaticPrompts(policies.prompt_fallbacks),
-        observer=tokens,
     )
     embeddings = build_embeddings(
         policies.gateway.embedding, key, _GATEWAY, policies.gateway.allowed_providers

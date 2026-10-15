@@ -28,7 +28,6 @@ from heymoa.application.services.relations.stage import (
     RelationRound,
     RelationStage,
 )
-from heymoa.infrastructure.observability import Callbacks
 
 __all__ = ["LangGraphRelationFlow"]
 
@@ -48,8 +47,6 @@ class _AskTask(TypedDict):
 
 
 class LangGraphRelationFlow(RelationFlow):
-    """`callbacks` 는 흐름 한 번의 trace 를 엽니다. 노드 안의 판정 호출은 그 아래로 이어집니다."""
-
     def __init__(
         self,
         stage: RelationStage,
@@ -57,7 +54,6 @@ class LangGraphRelationFlow(RelationFlow):
         judge_seconds: float,
         ledger_seconds: float,
         max_concurrency: int,
-        callbacks: Callbacks = list,
     ) -> None:
         """Args:
         judge_seconds: 판정 호출 하나의 상한입니다(`relation_timeout_seconds`).
@@ -65,13 +61,11 @@ class LangGraphRelationFlow(RelationFlow):
         """
         self._graph = _build_graph(stage, judge_seconds, ledger_seconds)
         self._max_concurrency = max_concurrency
-        self._callbacks = callbacks
 
     async def run_relations(
         self, snapshot: LiveSnapshotDto, changes: Sequence[ChangeDto]
     ) -> RelationCountsDto | None:
         config: RunnableConfig = {
-            "callbacks": self._callbacks(),
             "run_name": "live-relations",
             "metadata": {"note_id": str(snapshot.note_id)},
             "max_concurrency": self._max_concurrency,

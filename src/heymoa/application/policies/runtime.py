@@ -11,7 +11,6 @@ __all__ = [
     "IndexingPolicy",
     "LeaseRenewalPolicy",
     "LiveLanePolicy",
-    "PromptFetchPolicy",
     "ServerReadRetryPolicy",
     "ToolsPolicy",
     "TurnLockPolicy",
@@ -280,22 +279,6 @@ class IndexingPolicy(BaseModel):
 
     **상한이 없으면 축이 아니라 전역 재정렬이 됩니다.** 한 번이라도 배치에 실린 후보가
     전부 순위를 받으면 RRF 에서 이 축이 나머지를 희석합니다. 가장 닮은 순간 몇 개만 봅니다.
-    """
-
-
-class PromptFetchPolicy(BaseModel):
-    """Langfuse 에서 프롬프트를 당겨올 때의 상한입니다. 넘으면 코드에 담긴 fallback 으로 돕니다."""
-
-    model_config = ConfigDict(frozen=True)
-
-    timeout_seconds: int = Field(gt=0)
-    max_retries: int = Field(ge=0)
-
-    audit_interval_seconds: int = Field(gt=0)
-    """코드와 production 프롬프트가 갈렸는지 보는 주기입니다.
-
-    **첫 점검을 한 주기 미룹니다.** 배포는 헬스체크를 통과한 뒤에 프롬프트를 올려서,
-    기동 직후에 대조하면 정상 배포마다 갈렸다고 웁니다.
     """
 
 

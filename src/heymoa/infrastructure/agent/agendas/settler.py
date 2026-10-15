@@ -18,7 +18,7 @@ from heymoa.infrastructure.llm.failures import FailureKind, translate
 from heymoa.infrastructure.llm.prompts import PromptSource, call_linked
 from heymoa.infrastructure.llm.registry import ModelRegistry
 from heymoa.infrastructure.llm.template import assemble
-from heymoa.infrastructure.observability import ABORTED, ERROR, MODEL, OK, Callbacks, measure
+from heymoa.infrastructure.observability import ABORTED, ERROR, MODEL, OK, measure
 
 __all__ = ["LangChainAgendaSettler"]
 
@@ -44,13 +44,11 @@ class LangChainAgendaSettler:
         policy: AgendaSettlePolicy,
         models: ModelRegistry,
         prompts: PromptSource,
-        callbacks: Callbacks = list,
     ) -> None:
         self._spec = spec
         self._policy = policy
         self._models = models
         self._prompts = prompts
-        self._callbacks = callbacks
 
     async def settle_agendas(
         self, request: SettleRequestDto, run_key: str
@@ -82,11 +80,10 @@ class LangChainAgendaSettler:
     async def _call_model(
         self, rendered: str, schema: type[SettleOutput], run_key: str
     ) -> SettleOutput | None:
-        callbacks = self._callbacks()
-        with measure("agenda_settle", run_key, callbacks) as metrics:
+        with measure("agenda_settle", run_key) as metrics:
             try:
                 with metrics.stage(MODEL):
-                    response = await self._invoke(rendered, schema, run_key, callbacks)
+                    response = await self._invoke(rendered, schema, run_key)
                 raw = response.get("raw") if isinstance(response, dict) else None
                 metrics.record_usage(getattr(raw, "usage_metadata", None), getattr(raw, "id", None))
             except asyncio.CancelledError:
@@ -99,13 +96,11 @@ class LangChainAgendaSettler:
             metrics.mark_output()
         return _parse_output(response, schema)
 
-    async def _invoke(
-        self, rendered: str, schema: type[SettleOutput], run_key: str, callbacks: list[Any]
-    ) -> Any:
+    async def _invoke(self, rendered: str, schema: type[SettleOutput], run_key: str) -> Any:
         model = self._models.chat_model(self._spec, max_retries=0)
         config: RunnableConfig = merge_configs(
             ensure_config(),
-            {"callbacks": callbacks, "run_name": "agenda-settle", "metadata": {"run_key": run_key}},
+            {"run_name": "agenda-settle", "metadata": {"run_key": run_key}},
         )
         prompt = await self._prompts.resolve(self._spec.prompt)
         config["metadata"] = {**config["metadata"], "prompt_version": prompt.version}

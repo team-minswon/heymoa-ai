@@ -20,7 +20,6 @@ from heymoa.application.services.live_dispatch import LiveDispatchService
 from heymoa.application.services.live_dispatch.live_index_service import LiveIndexService
 from heymoa.application.services.relations.live_relation_service import LiveRelationService
 from heymoa.application.services.relations.stage import RelationStage
-from heymoa.infrastructure import observability
 from heymoa.infrastructure.agent.agendas.settler import LangChainAgendaSettler
 from heymoa.infrastructure.agent.live.relations.graph import LangGraphRelationFlow
 from heymoa.infrastructure.agent.live.relations.jev_judge import JevRelationJudge
@@ -84,7 +83,6 @@ def live_dispatch(
     *,
     registry: Registry,
     judge_client: httpx.AsyncClient | None,
-    tracing: observability.Callbacks,
     nudges: LiveNudges | None = None,
 ) -> tuple[LiveDispatchWorker, LiveRelationWorker | None]:
     """분류 cycle 과 관계 흐름입니다. 관계 흐름은 cycle 의 신호를 받아야 해서 같은 자리에서 세웁니다.
@@ -109,7 +107,6 @@ def live_dispatch(
                 judge_seconds=lane.relation_timeout_seconds,
                 ledger_seconds=lane.relation_ledger_seconds,
                 max_concurrency=lane.relation_max_concurrency,
-                callbacks=tracing,
             ),
             remote,
             arrivals,
@@ -164,7 +161,6 @@ def live_agendas(
     prompts: PromptSource,
     *,
     registry: Registry,
-    tracing: observability.Callbacks,
 ) -> LiveAgendaWorker:
     """회의 중 안건 확정입니다. 분류 cycle 밖에서 처리한 묶음 수를 보고 돕니다."""
     agendas = policies.agendas
@@ -173,7 +169,7 @@ def live_agendas(
         HttpNoteAgendas(server),
         remote,
         TranscriptTexts(remote),
-        LangChainAgendaSettler(agendas.live, agendas, models, prompts, tracing),
+        LangChainAgendaSettler(agendas.live, agendas, models, prompts),
         registry.get(AgendaIndexDao),
         agendas,
     )

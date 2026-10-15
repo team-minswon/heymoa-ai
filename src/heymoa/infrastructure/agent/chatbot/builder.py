@@ -222,7 +222,7 @@ def _known_tool_names(direct: Sequence[BaseTool], profile: ResolvedProfile) -> t
 
 
 def _prompt_text(prompts: PromptSource, name: str) -> Callable[[], Awaitable[str]]:
-    """그 프롬프트의 본문을 부를 때 받아 옵니다. 기동 때 받으면 Langfuse 갱신을 못 봅니다."""
+    """그 프롬프트의 본문을 부를 때 받아 옵니다. 기동 때 받으면 실행마다 지정한 버전을 못 따릅니다."""
 
     async def resolve() -> str:
         return (await prompts.resolve(name)).text
