@@ -33,6 +33,7 @@ from heymoa.application.interfaces.live.runs import LiveRuns
 from heymoa.application.interfaces.live.source import LiveSource
 from heymoa.application.interfaces.live.tokenizer import TokenCodec
 from heymoa.application.interfaces.proposal_index import ProposalIndexWriter
+from heymoa.application.interfaces.relations import RelationProgress
 from heymoa.application.interfaces.transcript_units import TranscriptUnitRepository
 from heymoa.application.policies.judgement import JudgementPolicy
 from heymoa.application.policies.live_batching import WaitingTail, select_batch
@@ -60,7 +61,6 @@ from heymoa.application.services.live_dispatch.validation import (
     validate_page,
     validate_stored_boundary,
 )
-from heymoa.application.services.relations.live_relation_service import LiveRelationService
 from heymoa.application.services.repeated_failures import (
     FailureStreaks,
     RepeatedFailureLog,
@@ -160,7 +160,7 @@ class LiveDispatchService:
         gate: BatchGatePolicy,
         max_concurrency: int,
         context_lines: int,
-        relations: LiveRelationService | None = None,
+        endpoints: RelationProgress | None = None,
     ) -> None:
         self._deps = _Dependencies(
             source,
@@ -215,7 +215,7 @@ class LiveDispatchService:
             self._clock,
             monotonic,
             lane,
-            relations,
+            endpoints,
             context_lines,
         )
 

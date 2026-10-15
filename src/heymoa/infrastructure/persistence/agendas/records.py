@@ -38,6 +38,8 @@ class AgendaSettleProgressRecord(Base):
     """관계 thread 가 마지막으로 반영한, 처리를 마친 묶음 수입니다."""
     endpoint_changes: Mapped[list[list[str]]] = mapped_column(JSONB, default=list)
     """추출이 적용한 끝점 변화 가운데 관계 thread 가 아직 반응하지 않은 것입니다([명제 id, 변화])."""
+    closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    """회의 끝 마무리를 마친 시각입니다. 비어 있는 끝난 회의만 마무리 대상입니다."""
     lease_owner: Mapped[Tsid | None] = mapped_column(TsidColumn)
     lease_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     indexed_sequence: Mapped[int | None] = mapped_column(Integer)

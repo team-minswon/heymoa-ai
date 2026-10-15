@@ -42,10 +42,7 @@ from heymoa.application.policies.judgement import JudgementPolicy
 from heymoa.application.policies.runtime import BatchGatePolicy
 from heymoa.application.services.live_dispatch import LiveDispatchService
 from heymoa.application.services.live_dispatch.live_index_service import LiveIndexService
-from heymoa.application.services.relations.live_relation_service import LiveRelationService
-from heymoa.application.services.relations.stage import RelationStage
 from heymoa.domain.value_objects.live_dispatch import ApplyStatus
-from heymoa.infrastructure.agent.live.relations.graph import LangGraphRelationFlow
 from heymoa.infrastructure.llm.tokenizer import TiktokenCodec
 from heymoa.infrastructure.policies.loading import load_policies
 from tests.doubles.live_progress import FakeLiveProgresses
@@ -301,10 +298,9 @@ async def replay_through_lane(
     units: TranscriptUnitRepository | None = None,
     judge: PropositionJudge | None = None,
     judgement: JudgementPolicy | None = None,
-    relations: RelationStage | None = None,
     recorder: CycleRecorder | None = None,
 ) -> LaneReplay:
-    """회의 하나를 lane 으로 돌립니다. 안 준 자리는 대역(색인 없음·판정 없음·관계 없음)입니다."""
+    """회의 하나를 lane 으로 돌립니다. 안 준 자리는 대역(색인 없음·판정 없음)입니다. 관계는 연결 워커가 따로 돌아 재생하지 않습니다."""
     note_id = new_tsid()
     committed = tuple(
         CommittedSegmentDto(
@@ -321,28 +317,6 @@ async def replay_through_lane(
     repository = FakeLiveProgresses()
     lane = load_policies().lane
     runs = _Runs(meeting, ledger, writer, recorder)
-    # 자리를 열지 않아 관계 흐름은 cycle 의 신호 자리에서 끝까지 돕니다. 재생이 한 cycle 씩 세므로 그렇게 둡니다.
-    flow = (
-        None
-        if relations is None
-        else LiveRelationService(
-            LangGraphRelationFlow(
-                relations,
-                judge_seconds=lane.relation_timeout_seconds,
-                ledger_seconds=lane.relation_ledger_seconds,
-                max_concurrency=lane.relation_max_concurrency,
-            ),
-            runs,
-            repository,
-            repository,
-            notes_per_tick=lane.relation_notes_per_tick,
-            lease_seconds=lane.relation_lease_seconds,
-            backoff_seconds=lane.relation_backoff_seconds,
-            backoff_max_seconds=lane.relation_backoff_max_seconds,
-            retry_window_seconds=lane.relation_retry_window_seconds,
-            failure_limit=lane.delivery_limit,
-        )
-    )
     service = LiveDispatchService(
         _Source(meeting),
         runs,
@@ -355,7 +329,6 @@ async def replay_through_lane(
         judge=judge,
         judgement=judgement or load_policies().live.judge,
         deleted_notes=Deleted(),
-        relations=flow,
         clock=lambda: meeting.now,
         monotonic=time.perf_counter,
         lane=lane,
@@ -390,12 +363,6 @@ async def replay_through_lane(
         if indexer is not None and meeting.now - indexed_at >= index_every:
             await indexer.tick()
             indexed_at = meeting.now
-            if flow is not None:
-                # 운영의 폴링처럼 색인이 아는 열린 명제 중 판정 안 받은 것을 잇습니다.
-                repository.indexed_open[note_id] = {
-                    item.id.to_string() for item in ledger.open_candidates
-                }
-                await flow.tick()
         for note in tick.notes:
             if note.run_key is None:
                 continue

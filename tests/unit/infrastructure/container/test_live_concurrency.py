@@ -38,11 +38,10 @@ def _limit(configured: int) -> int:
         stream=StreamSettings(),
     )
     lane = POLICIES.lane.model_copy(update={"max_concurrency": configured})
-    worker, _ = live_dispatch(
+    worker = live_dispatch(
         settings,
         dataclasses.replace(POLICIES, lane=lane),
         httpx.AsyncClient(),
-        cast(Any, None),
         cast(Any, None),
         cast(Any, None),
         registry=registry_for(_DATABASE, cast(Any, None)),
@@ -67,11 +66,11 @@ def test_열린_시도의_회수_나이는_정책에서_옵니다() -> None:
         stream=StreamSettings(),
     )
     policies = dataclasses.replace(POLICIES, lane=lane)
-    worker, _ = live_dispatch(
+    worker = live_dispatch(
         settings,
         policies,
         httpx.AsyncClient(),
-        *(cast(Any, None),) * 3,
+        *(cast(Any, None),) * 2,
         registry=registry_for(_DATABASE, cast(Any, None)),
         judge_client=build_judge_client(settings, POLICIES),
     )

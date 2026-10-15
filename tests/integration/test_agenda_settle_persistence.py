@@ -55,14 +55,16 @@ def _meeting(
     boundary: int | None = None,
     lane: str = "ACTIVE",
     failed: int = 0,
+    indexed: bool = False,
 ) -> None:
     """실시간 lane 이 묶음 `processed` 개를 처리로, `failed` 개를 실패로 닫은 회의입니다."""
     with database.engine.begin() as connection:
         connection.execute(
             text(
                 "INSERT INTO live_context_progress (note_id, watermark_sequence, "
-                "boundary_sequence, lane_status, lane_failure, processed_at) "
-                "VALUES (:note, :watermark, :boundary, :lane, :failure, now())"
+                "boundary_sequence, lane_status, lane_failure, processed_at, indexed_at) "
+                "VALUES (:note, :watermark, :boundary, :lane, :failure, now(), "
+                "CASE WHEN :indexed THEN now() END)"
             ),
             {
                 "note": str(note_id),
@@ -70,6 +72,7 @@ def _meeting(
                 "boundary": boundary,
                 "lane": lane,
                 "failure": None if lane == "ACTIVE" else "x",
+                "indexed": indexed,
             },
         )
         for sequence in range(1, processed + failed + 1):
@@ -118,9 +121,29 @@ async def test_실패로_닫은_묶음은_세지_않는다(
     assert await _due(queue) == []
 
 
-async def test_끝난_회의는_대기가_아니다(database: TransactionRunner, queue: LinkQueueDao) -> None:
-    """회의 뒤 확정이 맡습니다. 여기서 또 집으면 server 가 409 로 거절할 확정 호출을 냅니다."""
-    _meeting(database, NOTE, EVERY, boundary=EVERY)
+async def test_끝난_회의는_마지막_묶음이_색인되기_전엔_대기가_아니다(
+    database: TransactionRunner, queue: LinkQueueDao
+) -> None:
+    _meeting(database, NOTE, EVERY + 1, boundary=EVERY + 1)
+
+    assert await _due(queue) == []
+
+
+async def test_끝난_회의는_색인되면_주기와_무관하게_마무리_대기다(
+    database: TransactionRunner, queue: LinkQueueDao
+) -> None:
+    _meeting(database, NOTE, 1, boundary=1, indexed=True)
+
+    assert [(n.note_id, n.ended) for n in await queue.find_due_notes(EVERY, EVERY, 8)] == [
+        (NOTE, True)
+    ]
+
+
+async def test_마무리한_회의는_다시_고르지_않는다(
+    database: TransactionRunner, queue: LinkQueueDao
+) -> None:
+    _meeting(database, NOTE, 1, boundary=1, indexed=True)
+    await queue.mark_closed(NOTE)
 
     assert await _due(queue) == []
 

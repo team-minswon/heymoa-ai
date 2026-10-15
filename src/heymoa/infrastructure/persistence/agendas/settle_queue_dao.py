@@ -2,7 +2,7 @@
 
 from datetime import timedelta
 
-from sqlalchemy import exists, func, or_, select, update
+from sqlalchemy import and_, exists, func, or_, select, update
 from sqlalchemy.dialects.postgresql import insert
 
 from heymoa.application.dto.agendas import DueNoteDto
@@ -49,15 +49,25 @@ class LinkQueueDao(BaseDao, LinkQueue):
                 progress.watermark_sequence,
                 settled,
                 related,
+                progress.boundary_sequence.is_not(None),
             )
             .join(processed, processed.c.note_id == progress.note_id)
             .outerjoin(_SETTLE, _SETTLE.note_id == progress.note_id)
             .where(
                 fixed(progress.lane_status, LaneStatus.ACTIVE),
-                progress.boundary_sequence.is_(None),
                 or_(
-                    processed.c.batches - settled >= agenda_every,
-                    processed.c.batches - related >= relation_every,
+                    and_(
+                        progress.boundary_sequence.is_(None),
+                        or_(
+                            processed.c.batches - settled >= agenda_every,
+                            processed.c.batches - related >= relation_every,
+                        ),
+                    ),
+                    and_(
+                        progress.watermark_sequence >= progress.boundary_sequence,
+                        progress.indexed_at >= progress.processed_at,
+                        _SETTLE.closed_at.is_(None),
+                    ),
                 ),
                 ~unembedded,
                 # 다른 태스크가 맡은 회의는 빼야 그 회의들이 한 tick 의 자리를 다 차지하지 않습니다
@@ -117,4 +127,12 @@ class LinkQueueDao(BaseDao, LinkQueue):
             .values(
                 relation_settled_batches=func.greatest(_SETTLE.relation_settled_batches, batches)
             )
+        )
+
+    @transactional()
+    def mark_closed(self, note_id: Tsid) -> None:
+        session = current_session()
+        session.execute(insert(_SETTLE).values(note_id=note_id).on_conflict_do_nothing())
+        session.execute(
+            update(_SETTLE).where(_SETTLE.note_id == note_id).values(closed_at=func.now())
         )

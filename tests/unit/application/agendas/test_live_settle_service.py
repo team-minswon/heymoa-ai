@@ -44,6 +44,8 @@ class Queue(LinkQueue):
 
     async def mark_relation_batches(self, note_id: Tsid, batches: int) -> None: ...
 
+    async def mark_closed(self, note_id: Tsid) -> None: ...
+
 
 class Flow(LiveAgendaSettlement):
     def __init__(self, error: Exception | None = None) -> None:

@@ -25,13 +25,13 @@ class LiveIndexWorker:
         *,
         interval_seconds: float,
         sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
-        wake_relations: Callable[[], None] = lambda: None,
+        wake_link: Callable[[], None] = lambda: None,
     ) -> None:
         self._service = service
         self._observer = observer
         self._interval = interval_seconds
         self._sleep = sleep
-        self._wake_relations = wake_relations
+        self._wake_link = wake_link
 
     async def run(self) -> None:
         while True:
@@ -43,5 +43,5 @@ class LiveIndexWorker:
                 self._observer.report_tick(report)
                 # 색인이 연 명제는 관계 판정 대기에 오르므로 관계 주기를 기다리지 않습니다
                 if report.indexed_notes:
-                    self._wake_relations()
+                    self._wake_link()
             await self._sleep(self._interval)

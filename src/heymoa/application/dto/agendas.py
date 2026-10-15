@@ -121,6 +121,19 @@ class DueNoteDto:
     """안건 thread 가 마지막으로 반영한 묶음 수입니다."""
     relation_settled_batches: int = 0
     """관계 thread 가 마지막으로 반영한 묶음 수입니다."""
+    ended: bool = False
+    """회의 end 가 찍혔고 마지막 묶음까지 처리·색인됐습니다. 주기와 무관하게 남은 구간을 마무리합니다."""
+
+    def is_agenda_due(self, every: int) -> bool:
+        """안건 thread 를 돌릴 차례인가입니다. 끝난 회의는 남은 묶음이 있으면 차례입니다."""
+        return self._is_due(self.agenda_settled_batches, every)
+
+    def is_relation_due(self, every: int) -> bool:
+        return self._is_due(self.relation_settled_batches, every)
+
+    def _is_due(self, settled: int, every: int) -> bool:
+        left = self.processed_batches - settled
+        return left > 0 if self.ended else left >= every
 
 
 @dataclass(frozen=True, slots=True)

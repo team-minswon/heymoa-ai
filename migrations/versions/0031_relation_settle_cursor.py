@@ -1,4 +1,4 @@
-"""회의 중 관계 thread 의 주기 커서와 기다리는 끝점 변화 칸을 더합니다(APP-924).
+"""회의 중 관계 thread 의 주기 커서·기다리는 끝점 변화와, 회의 끝 마무리 시각 칸을 더합니다(APP-924).
 
 기본값이 있어 이 칸을 모르는 이전 앱이 행을 넣어도 깨지지 않습니다. downgrade 로 지워도 이전 앱은 그대로 돕니다.
 
@@ -27,8 +27,10 @@ def upgrade() -> None:
         "agenda_settle_progress",
         sa.Column("endpoint_changes", JSONB(), nullable=False, server_default="[]"),
     )
+    op.add_column("agenda_settle_progress", sa.Column("closed_at", sa.DateTime(timezone=True)))
 
 
 def downgrade() -> None:
+    op.drop_column("agenda_settle_progress", "closed_at")
     op.drop_column("agenda_settle_progress", "endpoint_changes")
     op.drop_column("agenda_settle_progress", "relation_settled_batches")
