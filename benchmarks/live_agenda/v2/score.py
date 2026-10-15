@@ -224,6 +224,8 @@ def candidate_pairs(items: Sequence[Item], seed: str) -> list[tuple[str, str, st
         for k, y in enumerate(order[:j]):
             bucket = near if j - k <= NEAR else far
             for name, r in RELATIONS.items():
+                if r.get("same_kind_only") and x.kind != y.kind:
+                    continue  # 정책상 설 수 없는 쌍은 재현 분모에 넣지 않습니다
                 if x.kind in r["sources"] and y.kind in r["targets"]:
                     bucket.append((x.id, name, y.id))
                 if y.kind in r["sources"] and x.kind in r["targets"]:
