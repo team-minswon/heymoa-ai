@@ -188,8 +188,13 @@ async def _judge_all(
 
 
 def _ev(it: Item, lines: Sequence[tuple[str, str]]) -> str:
-    s, t = lines[max(it.lines)]
-    return f"({it.kind}) {it.content}\n    근거 [{s}] {t[:160]}"
+    at = max(it.lines)
+    window = "\n".join(
+        f"    {'▶' if k == at else ' '} [{s}] {t[:160]}"
+        for k, (s, t) in enumerate(lines)
+        if at - 2 <= k <= at
+    )  # 근거 발화와 그 앞 두 줄입니다. 앞 문장을 받아 쓰는 발화를 판정자가 읽을 수 있게 합니다
+    return f"({it.kind}) {it.content}\n    근거 전사 (▶ 근거 줄)\n{window}"
 
 
 def _edge_text(src: Item, kind: str, dst: Item, lines: Sequence[tuple[str, str]]) -> str:

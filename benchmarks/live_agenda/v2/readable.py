@@ -113,7 +113,12 @@ async def _relations(
         if _both(judged_pairs.get(f"{mid}|{a}|{k}|{b}", {}), ("YES",)) and (a, k, b) not in have
     ]
     rows += ["", f"놓친 관계(판정자 둘 다 있다고 본 후보 중) {len(missed)}개", ""]
-    reason = {True: "판단 놓침", False: "탐색 놓침", None: "후보 기록 없음"}
+    reason = {
+        "reached": "판단 놓침",
+        "search": "탐색 놓침",
+        "failed": "확정 실패",
+        None: "후보 기록 없음",
+    }
     rows += [
         f"- [{reason[was_candidate(g, a, b)]}] {k}: ({by_id[a].kind}) {by_id[a].content[:70]} → ({by_id[b].kind}) {by_id[b].content[:70]}"
         for a, k, b in missed

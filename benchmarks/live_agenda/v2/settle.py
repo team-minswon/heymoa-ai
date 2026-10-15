@@ -128,7 +128,7 @@ async def settle(
         out = None
     empty: dict[str, int | None] = {it.id: None for it in order}
     if out is None:
-        return Settled(empty, {}, {}, True, tokens)
+        return Settled(empty, {}, {}, True, tokens, 0, (), candidates)
     agendas = {a["id"]: a["title"] for a in out["agendas"]}
     status = {a["id"]: a["status"] for a in out["agendas"]}
     by_label = dict(zip(labels, order, strict=True))

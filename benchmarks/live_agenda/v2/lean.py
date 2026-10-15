@@ -151,6 +151,7 @@ async def _run(
                     relation_candidates(
                         [i for i in sub if i.id in set(new)],
                         sorted((i for i in sub if i.id in linked), key=lambda i: max(i.lines)),
+                        dict(prev.members) if prev is not None and not prev.failed else {},
                     )
                     if _RELATIONS
                     else None

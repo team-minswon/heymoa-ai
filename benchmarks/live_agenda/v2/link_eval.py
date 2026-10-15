@@ -59,15 +59,15 @@ async def relation_lines(
             f"{e['wrong']} | {e['unsure']} | {p['positive']} | {p['missed']} |"
         )
     core = [it["id"] for it in positives if _both(graded.get(it["id"], {}), ("MUST",))]
-    search_miss = judge_miss = 0
-    for it in positives:
-        mid, a, _, b = it["id"].split("|")
-        if (a, it["id"].split("|")[2], b) in edges[mid]:
-            continue
-        reached = was_candidate(got[mid], a, b)
-        search_miss += reached is False
-        judge_miss += reached is True
     have = {f"{mid}|{s}|{t}|{d}" for mid, es in edges.items() for s, t, d in es}
+    misses: dict[str | None, int] = {}
+    for it in positives:
+        if it["id"] in have:
+            continue
+        mid, a, _, b = it["id"].split("|")
+        why = was_candidate(got[mid], a, b)
+        misses[why] = misses.get(why, 0) + 1
+    found = sum(1 for it in positives if it["id"] in have)
     core_found = sum(1 for c in core if c in have)
     n_items = sum(len(items) for _, items in cases.values())
     judged = max(1, tot["judged"])
@@ -76,10 +76,11 @@ async def relation_lines(
         f"- 간선 {tot['total']}개 · 요약당 {tot['total'] / max(1, n_items):.2f}",
         f"- 맞음 {tot['right'] / judged:.0%} · 잡음 {tot['noise'] / judged:.0%} · "
         f"틀림 {tot['wrong'] / judged:.0%} · 갈림 {tot['unsure'] / judged:.0%} (판정 {tot['judged']}개)",
-        f"- 재현(후보 양성 중 잡음) {1 - tot['missed'] / max(1, tot['positive']):.0%} "
-        f"({tot['positive'] - tot['missed']}/{tot['positive']})",
-        f"- 핵심 재현(판정자 둘 다 MUST 인 관계) {core_found / max(1, len(core)):.0%} ({core_found}/{len(core)})",
-        f"- 놓친 관계 중 탐색 놓침(후보에 없었음) {search_miss} · 판단 놓침(후보에 있었는데 안 이음) {judge_miss}",
+        f"- 전체 표본 재현(판정자 둘 다 있다고 본 후보 쌍 중 낸 것) {_ratio(found, len(positives))}",
+        f"- 도달 후보 판단 재현(후보로 보여 준 양성 쌍 중 낸 것) {_ratio(found, found + misses.get('reached', 0))}",
+        f"- 핵심 재현(그중 판정자 둘 다 MUST) {_ratio(core_found, len(core))}",
+        f"- 놓침 원인: 탐색 놓침 {misses.get('search', 0)} · 판단 놓침 {misses.get('reached', 0)} · "
+        f"확정 실패 {misses.get('failed', 0)} · 후보 기록 없음 {misses.get(None, 0)}",
         *_cost_lines(got),
     ]
     return "\n".join(rows) + "\n"
@@ -95,17 +96,26 @@ def _as_edge(item: dict[str, str]) -> dict[str, str]:
     return {"id": item["id"], "text": text}
 
 
-def was_candidate(g: dict[str, Any], a: str, b: str) -> bool | None:
-    """어느 확정에서든 한쪽이 새 요약일 때 다른 쪽이 그 후보였나입니다. 후보 기록이 없는 회차면 None."""
-    seen = False
+def _ratio(n: int, d: int) -> str:
+    return f"{n / d:.0%} ({n}/{d})" if d else "판정 가능한 쌍 없음"
+
+
+def was_candidate(g: dict[str, Any], a: str, b: str) -> str | None:
+    """놓친 쌍의 원인입니다. `reached`(성공한 확정에서 후보였음) · `failed`(실패한 확정에서만 후보였음) ·
+    `search`(어느 확정에서도 후보가 아니었음) · None(후보 기록이 없는 회차)."""
+    seen, in_failed = False, False
     for _, _, st in g.get("periodic", []):
         cands = getattr(st, "candidates", None)
         if cands is None:
             continue
         seen = True
         if b in {c for c, _ in cands.get(a, [])} or a in {c for c, _ in cands.get(b, [])}:
-            return True
-    return False if seen else None
+            if not st.failed:
+                return "reached"
+            in_failed = True
+    if in_failed:
+        return "failed"
+    return "search" if seen else None
 
 
 def _all_edges(g: dict[str, Any]) -> set[tuple[str, str, str]]:

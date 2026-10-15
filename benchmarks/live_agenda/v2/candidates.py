@@ -22,13 +22,20 @@ _RRF_K = 60
 
 
 def relation_candidates(
-    new: Sequence[Any], older: Sequence[Any]
+    new: Sequence[Any], older: Sequence[Any], agenda_of: dict[str, int | None]
 ) -> dict[str, list[tuple[str, str]]]:
-    """새 명제 id → [(후보 id, 까닭)]. `older` 는 이번 창 전에 생긴 명제, 시간순입니다."""
+    """새 명제 id → [(후보 id, 까닭)]. `older` 는 이번 창 전에 생긴 명제, 시간순입니다.
+
+    가까운 범위는 이번 창의 새 명제와, 진행 중 안건(가장 최근 명제가 속한 직전 확정 안건)의 소속 명제입니다.
+    """
+    running = next((agenda_of.get(o.id) for o in reversed(older) if agenda_of.get(o.id)), None)
+    section = [o for o in older if running is not None and agenda_of.get(o.id) == running]
     out: dict[str, list[tuple[str, str]]] = {}
     for item in new:
         near = [(o.id, "near") for o in new if o.id != item.id and _linkable(item, o)]
-        pool = [o for o in older if _linkable(item, o)]
+        near += [(o.id, "agenda") for o in reversed(section) if _linkable(item, o)]
+        taken = {c for c, _ in near}
+        pool = [o for o in older if o.id not in taken and _linkable(item, o)]
         recent = {o.id: r for r, o in enumerate(reversed(pool))}
         grams = _grams(item.content)
         surface = {

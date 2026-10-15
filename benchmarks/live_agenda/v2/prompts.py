@@ -30,6 +30,7 @@ def _relations_text() -> str:
     for name, r in RELATIONS.items():
         lines.append(
             f"- {name}({r['label']}): {', '.join(r['sources'])} → {', '.join(r['targets'])}. "
-            f"{r['definition']} 성립: {r['holds']} 반례: {r['not_holds']}"
+            f"{r['definition']}{' 출발과 도착은 같은 종류여야 합니다.' if r.get('same_kind_only') else ''} "
+            f"성립: {r['holds']} 반례: {r['not_holds']}"
         )
     return "\n".join(lines)
