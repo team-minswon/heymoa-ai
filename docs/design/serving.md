@@ -126,24 +126,21 @@ gh secret set DOCS_TOKEN --repo team-minswon/heymoa-ai
 
 ## 프롬프트는 배포가 같이 올린다
 
-코드의 `instruction` 상수는 **fallback일 뿐이다.** Langfuse에 등록된 production이 이겨서,
-코드만 고치고 배포하면 **모델이 받는 지시가 안 바뀐다.** 예외도 경고도 없이 옛 프롬프트로
-계속 돈다.
+정본은 배포된 커밋의 `prompts.yml`이고, 모델 호출은 ai DB의 활성 버전을 읽는다(`DbPrompts`, APP-1082).
+활성 버전이 없거나 DB를 못 읽으면 yml로 돌고 `heymoa.prompt.resolve{source=yml}`와 경고 로그를 남긴다.
 
-그래서 `.github/workflows/deploy.yml`이 **서비스가 안정된 뒤** ⑤단계 `Register prompts`에서
-`register_prompts --require-keys`를 일회성 태스크로 부른다. 순서가 그런 이유는, 되돌릴 배포에서
-프롬프트만 앞서가면 되살아난 옛 코드가 새 지시를 받기 때문이다. 그래서 운영 production은
-**배포된 커밋의 `prompts.yml`**이다 — 브랜치에서 잰 프롬프트는 그 커밋이 배포되기 전까지 운영에 없다.
-재생(`tests.replay.arms`)은 usage 기록의 `prompts` 칸에 이름별 본문 sha256을 남겨 이 대조를 사람이 하게 한다.
+`.github/workflows/deploy.yml`의 `Activate prompts`가 **마이그레이션 바로 뒤, 서비스 교체 앞**에서
+`scripts.activate_prompts --commit <SHA>`를 일회성 태스크로 부른다. yml 전체를 한 트랜잭션으로
+등록·활성화하고, 본문이 같은 이름은 아무것도 늘리지 않는다. 앞에 두는 이유는 태스크가 처음 읽은 활성 버전을
+프로세스가 끝날 때까지 쓰기 때문이다. 교체 뒤에 활성화하면 새 태스크가 옛 버전을 들고 계속 돈다.
+실패하면 서비스를 바꾸기 전에 배포가 멈춘다.
 
-등록이 실패해도 **앱은 되돌리지 않는다** — Langfuse 장애로 서비스를 내릴 이유가 없다.
-**다만 워크플로는 실패로 끝난다.** 되돌리지 않는 것과 성공이라고 말하는 것은 다르다.
-"앱은 새것, 지시는 옛것"인 상태는 사람이 봐야 한다. 어느 쪽인지는 실패한 단계 이름이 가른다 —
-`Register prompts` 앞이면 앱을, 그 단계면 Langfuse를 본다. 태스크에 키가 비어 등록을 못 한 것도
-`--require-keys`가 exit 2로 실패시킨다.
+**되돌리기는 옛 SHA로 다시 배포하는 것이다.** 그 배포가 옛 yml을 다시 활성화한다. 서킷 브레이커가
+서비스를 이전 리비전으로 되돌린 경우에는 프롬프트가 새 커밋 것으로 남아, 옛 코드가 새 지시를 받는다.
+워크플로가 실패로 끝나므로 사람이 원인을 고쳐 다시 배포하거나 옛 SHA로 배포한다.
 
-손으로 돌릴 때는 `uv run python -m scripts.register_prompts`다. 멱등이라 여러 번 돌려도 되고,
-Langfuse 키가 없는 환경에서는 아무것도 안 하고 exit 0으로 끝난다.
+손으로 돌릴 때는 `uv run python -m scripts.activate_prompts --commit <SHA>`다. 지금 활성 버전과 이력은
+`GET /internal/v1/prompts`로 본다.
 
 ### 배포 뒤에도 주기로 대조한다
 
