@@ -111,10 +111,11 @@ class LiveLinkService:
                     run.thread,
                     run.error_type,
                 )
-        closed = note.ended and not failed and await self._close(note.note_id)
+        close_failure = await self._close(note.note_id) if note.ended and not failed else None
         if not failed:
             await asyncio.shield(self._release(note.note_id, owner))
-        return _Outcome(runs, closed)
+        closed = note.ended and not failed and close_failure is None
+        return _Outcome(runs, closed, () if close_failure is None else (f"close:{close_failure}",))
 
     async def _run_due(self, note: DueNoteDto, owner: Tsid) -> tuple[ThreadRunReport, ...]:
         """할 차례인 thread 를 함께 돌립니다. 한 thread 의 실패는 그 thread 의 보고로 남고 다른 thread 를 끊지 않습니다.
@@ -154,15 +155,15 @@ class LiveLinkService:
             due["relation"] = (self._threads.run_relations, lag)
         return due
 
-    async def _close(self, note_id: Tsid) -> bool:
-        """끝난 회의의 두 thread 를 지우고 마무리를 남깁니다. 실패하면 다음 tick 이 다시 합니다."""
+    async def _close(self, note_id: Tsid) -> str | None:
+        """끝난 회의의 두 thread 를 지우고 마무리를 남깁니다. 실패하면 오류 종류이고 다음 tick 이 다시 합니다."""
         try:
             await self._threads.delete_threads(note_id)
             await self._queue.mark_closed(note_id)
-        except Exception:  # noqa: BLE001 — 마무리 실패는 다음 tick 이 다시 합니다
+        except Exception as error:  # noqa: BLE001 — 마무리 실패는 다음 tick 이 다시 합니다
             logger.exception("회의 끝 연결 마무리 실패: note_id=%s", note_id)
-            return False
-        return True
+            return type(error).__name__
+        return None
 
     async def _release(self, note_id: Tsid, owner: Tsid) -> None:
         try:

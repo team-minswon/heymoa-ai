@@ -13,6 +13,8 @@ from heymoa.infrastructure.persistence.agendas.records import AgendaSettleProgre
 from heymoa.infrastructure.persistence.database.base_dao import BaseDao, transactional
 from heymoa.infrastructure.persistence.database.transaction import READ_ONLY, current_session
 from heymoa.infrastructure.persistence.live.records import LiveProgressRecord
+from heymoa.infrastructure.persistence.search.embeddings import EmbeddingStatus
+from heymoa.infrastructure.persistence.search.records.proposal import ProposalIndexRecord
 
 __all__ = ["RelationProgressDao"]
 
@@ -27,6 +29,17 @@ class RelationProgressDao(BaseDao, RelationProgress):
             select(LiveProgressRecord.relation_judged).where(LiveProgressRecord.note_id == note_id)
         )
         return frozenset(linked or ())
+
+    @transactional(READ_ONLY)
+    def find_ready_proposals(self, note_id: Tsid) -> frozenset[str]:
+        index = ProposalIndexRecord
+        ready = current_session().scalars(
+            select(index.candidate_id).where(
+                index.note_id == str(note_id),
+                index.embedding_status != EmbeddingStatus.PENDING,
+            )
+        )
+        return frozenset(ready)
 
     @transactional()
     def save_endpoint_changes(

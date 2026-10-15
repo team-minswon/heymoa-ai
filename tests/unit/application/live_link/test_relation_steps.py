@@ -21,7 +21,7 @@ from heymoa.application.interfaces.relations import (
     RelationLedgerRejectedError,
     RelationProgress,
 )
-from heymoa.application.interfaces.storage import StorageUnavailableError
+from heymoa.application.interfaces.storage import StorageTimeoutError, StorageUnavailableError
 from heymoa.application.services.agendas.live_inputs import TranscriptTexts
 from heymoa.application.services.live_link.relation_link import RelationLinkDto, RelationLinkSteps
 from heymoa.application.services.relations.lifecycle import (
@@ -111,9 +111,16 @@ class _Progress(RelationProgress):
         self.linked = {str(p) for p in linked}
         self.changes = list(changes)
         self.relation_batches = 0
+        self.ready: set[str] | None = None
+        """색인·임베딩을 마친 명제입니다. None 이면 열린 명제 전부입니다."""
 
     async def find_linked_proposals(self, note_id: Tsid) -> frozenset[str]:
         return frozenset(self.linked)
+
+    async def find_ready_proposals(self, note_id: Tsid) -> frozenset[str]:
+        return (
+            frozenset(self.ready) if self.ready is not None else frozenset(str(p.id) for p in OPEN)
+        )
 
     async def save_endpoint_changes(
         self, note_id: Tsid, changes: Sequence[tuple[str, EndpointChange]]
@@ -209,6 +216,7 @@ async def test_못_읽은_답이면_간선_없이_새_명제를_본_것으로_�
         NoteAgendasError("안건 읽기 실패"),
         RelationLedgerError("원장 장애"),
         StorageUnavailableError("DB"),
+        StorageTimeoutError("DB 시간 초과"),
         LiveRetryableError("server 장애"),
     ],
     ids=type,
@@ -313,3 +321,11 @@ async def test_다시_해도_같은_실패면_새_명제를_본_것으로_남긴
     """본 것으로 남기지 않으면 같은 요청에 같은 답이 오는 실패를 매 구간 다시 부릅니다."""
     link = await _steps(linker=_Linker(error=RuntimeError("모델"))).link(DUE)
     assert (set(link.new), link.edges) == ({DECISION.id, REASON.id}, ())
+
+
+async def test_색인_임베딩이_안_끝난_새_명제는_다음_구간으로_미룬다() -> None:
+    """지금 보면 의미 축 없이 판정된 채 본 것으로 남아 다시 묻지 않습니다."""
+    progress = _Progress()
+    progress.ready = {str(DECISION.id), str(OTHER_DECISION.id), str(OTHER_REASON.id)}
+    link = await _steps(progress=progress, linker=_Linker(FOR)).link(DUE)
+    assert REASON.id not in link.new

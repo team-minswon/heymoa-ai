@@ -25,6 +25,9 @@ class _Progress(RelationProgress):
     async def find_linked_proposals(self, note_id: Tsid) -> frozenset[str]:
         return frozenset()
 
+    async def find_ready_proposals(self, note_id: Tsid) -> frozenset[str]:
+        return frozenset()
+
     async def save_endpoint_changes(
         self, note_id: Tsid, changes: Sequence[tuple[str, EndpointChange]]
     ) -> None:

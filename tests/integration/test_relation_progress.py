@@ -101,3 +101,21 @@ async def test_같은_전진을_다시_돌면_그사이_쌓인_끝점_변화를_
 
 async def test_끝점_변화가_쌓인_적_없는_회의는_빈_목록이다(progress: RelationProgressDao) -> None:
     assert await progress.find_endpoint_changes(new_tsid()) == ()
+
+
+async def test_준비된_명제는_임베딩이_끝났거나_포기한_것뿐이다(
+    database: TransactionRunner, progress: RelationProgressDao
+) -> None:
+    note = new_tsid()
+    with database.engine.begin() as connection:
+        for candidate, status in (("A", "EMBEDDED"), ("B", "PENDING"), ("C", "ABANDONED")):
+            connection.execute(
+                text(
+                    "INSERT INTO candidate_index (candidate_id, note_id, created_sequence, content, "
+                    "embedding_status, revision, kind, status) "
+                    "VALUES (:id, :note, 1, '본문', :status, 1, 'DECISION', 'OPEN')"
+                ),
+                {"id": f"{candidate}{str(note)[1:]}", "note": str(note), "status": status},
+            )
+    ready = await progress.find_ready_proposals(note)
+    assert {r[0] for r in ready} == {"A", "C"}

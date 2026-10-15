@@ -15,6 +15,7 @@ from heymoa.application.interfaces.agendas import (
     NoteMeetingEndedError,
 )
 from heymoa.application.interfaces.live.errors import LiveRetryableError
+from heymoa.application.interfaces.storage import StorageTimeoutError, StorageUnavailableError
 from heymoa.application.policies.agendas import AgendaSettlePolicy
 from heymoa.application.services.agendas.live_settlement import LiveAgendaSettlement
 
@@ -73,4 +74,6 @@ def is_retryable(error: Exception) -> bool:
     """다시 하면 달라질 실패입니다. 거절은 server 가 같은 요청에 같은 답을 하므로 아닙니다."""
     if isinstance(error, NoteAgendasRejectedError):
         return False
-    return isinstance(error, (NoteAgendasError, LiveRetryableError))
+    return isinstance(
+        error, (NoteAgendasError, LiveRetryableError, StorageUnavailableError, StorageTimeoutError)
+    )

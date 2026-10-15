@@ -185,3 +185,12 @@ async def test_한_thread_가_실패하면_그_thread_만_실패로_보고한다
         ("agenda", None),
         ("relation", "NoteAgendasError"),
     ]
+
+
+async def test_마무리_실패는_tick_보고에_남는다() -> None:
+    """빠지면 관측이 그 tick 을 성공으로 그립니다."""
+    note = DueNoteDto(
+        new_tsid(), 9, 100, agenda_settled_batches=9, relation_settled_batches=9, ended=True
+    )
+    report = await LiveLinkService(_Queue(note), _UndeletableThreads(), POLICY).tick()
+    assert (report.closed, report.failures) == (0, ("close:RuntimeError",))

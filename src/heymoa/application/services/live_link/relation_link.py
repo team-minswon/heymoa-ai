@@ -21,7 +21,6 @@ from heymoa.application.interfaces.relations import (
     RelationLinker,
     RelationProgress,
 )
-from heymoa.application.interfaces.storage import StorageUnavailableError
 from heymoa.application.policies.agendas import AgendaSettlePolicy, RelationCandidatePolicy
 from heymoa.application.policies.relations import RelationPolicy
 from heymoa.application.services.agendas.live_inputs import TranscriptTexts, load_live_proposals
@@ -189,11 +188,16 @@ class RelationLinkSteps:
     async def _split_new(
         self, note: DueNoteDto
     ) -> tuple[list[SettleProposalDto], list[SettleProposalDto]]:
-        """열린 명제를 이번 구간의 새 명제와 이미 본 명제로 가릅니다. 읽기 실패는 그대로 올립니다."""
+        """열린 명제를 이번 구간의 새 명제와 이미 본 명제로 가릅니다. 읽기 실패는 그대로 올립니다.
+
+        아직 색인·임베딩이 안 끝난 명제는 새 명제에서 빼 다음 구간으로 미룹니다. 지금 보면 의미 축 없이
+        판정된 채 본 것으로 남아 다시 묻지 않습니다.
+        """
         proposals = await load_live_proposals(self._runs, self._texts, note)
         linked = await self._progress.find_linked_proposals(note.note_id)
+        ready = await self._progress.find_ready_proposals(note.note_id)
         return (
-            [p for p in proposals if str(p.id) not in linked],
+            [p for p in proposals if str(p.id) not in linked and str(p.id) in ready],
             [p for p in proposals if str(p.id) in linked],
         )
 
@@ -258,6 +262,4 @@ def is_retryable(error: Exception) -> bool:
     """다시 하면 달라질 실패입니다. 원장의 거절은 같은 요청에 같은 답이라 아닙니다."""
     if isinstance(error, RelationLedgerRejectedError):
         return False
-    return is_agenda_retryable(error) or isinstance(
-        error, (RelationLedgerError, StorageUnavailableError)
-    )
+    return is_agenda_retryable(error) or isinstance(error, RelationLedgerError)

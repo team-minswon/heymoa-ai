@@ -47,6 +47,10 @@ class RelationProgress(ABC):
         """관계를 이미 본 명제입니다. 그 밖의 열린 명제가 다음 구간의 새 명제입니다."""
 
     @abstractmethod
+    async def find_ready_proposals(self, note_id: Tsid) -> frozenset[str]:
+        """색인에 들어 있고 임베딩을 마쳤거나 포기한 명제입니다. 그 밖의 새 명제는 의미 축이 없어 다음 구간으로 미룹니다."""
+
+    @abstractmethod
     async def save_endpoint_changes(
         self, note_id: Tsid, changes: Sequence[tuple[str, EndpointChange]]
     ) -> None:
