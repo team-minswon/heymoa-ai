@@ -54,25 +54,37 @@ async def _evaluate(runs: list[Path], passes: int) -> str:
                 grades[k].append(v.get("grade"))
     (runs[0] / "verify-grades.json").write_text(json.dumps(grades, ensure_ascii=False), "utf-8")
     gold: set[tuple[str, str, str]] = set()
+    loose: set[tuple[str, str, str]] = set()
     for m in meetings:
         lines, _, its = cases[m]
-        strict, _ = await reason_gold([i for i in its if i.kind != "AGENDA"], lines, gate, sol)
+        strict, wide = await reason_gold([i for i in its if i.kind != "AGENDA"], lines, gate, sol)
         gold |= {(m, s, d) for s, d in strict}
+        loose |= {(m, s, d) for s, d in wide}
     rows = [
-        "| 단계 | 간선 | 둘 다 맞음 | 둘 다 틀림 | 근거 불일치 | 정답 재현 |",
-        "|---|---|---|---|---|---|",
+        "| 회의 | 단계 | 간선 | 둘 다 맞음 | 둘 다 틀림 | 근거 불일치 | 정답 재현 | 넓은 정답 재현 |",
+        "|---|---|---|---|---|---|---|---|",
     ]
     stages: dict[str, set[Any]] = {
         "1단계 출력": union,
         "검증 통과": {tuple(k.split("|")) for k, g in grades.items() if g and g[0] in _PASS},
     }
-    for name, edges in stages.items():
-        c = collections.Counter(_verdict(judged.get("|".join(k), {})) for k in edges)
-        n = len(edges)
-        rows.append(
-            f"| {name} | {n} | {_pct(c['right'], n)} | {_pct(c['both_wrong'], n)} | {_pct(c['unverified'], n)} | "
-            f"{_pct(len(edges & gold), len(gold))} |"
-        )
+    groups = {
+        "전체": lambda m: True,
+        "AMI": lambda m: not m.startswith("0R"),
+        "운영": lambda m: m.startswith("0R"),
+    }
+    for group, keep in groups.items():
+        g_strict = {k for k in gold if keep(k[0])}
+        g_loose = {k for k in loose if keep(k[0])}
+        for name, edges in stages.items():
+            mine = {k for k in edges if keep(k[0])}
+            c = collections.Counter(_verdict(judged.get("|".join(k), {})) for k in mine)
+            n = len(mine)
+            rows.append(
+                f"| {group} | {name} | {n} | {_pct(c['right'], n)} | {_pct(c['both_wrong'], n)} | "
+                f"{_pct(c['unverified'], n)} | {_pct(len(mine & g_strict), len(g_strict))} | "
+                f"{_pct(len(mine & g_loose), len(g_loose))} |"
+            )
     return "\n".join(rows) + "\n"
 
 
