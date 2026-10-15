@@ -158,7 +158,10 @@ async def test_담당을_놓지_못해도_tick_은_끝난다() -> None:
     """담당은 만료되면 넘어가므로, 놓기 실패가 같은 tick 의 보고를 날리지 않습니다."""
     note = DueNoteDto(new_tsid(), 8, 100, relation_settled_batches=8)
     report = await LiveLinkService(_Unreleasable(note), _Threads(), POLICY).tick()
-    assert [run.thread for run in report.runs] == ["agenda"]
+    assert ([run.thread for run in report.runs], report.failures) == (
+        ["agenda"],
+        ("release:RuntimeError",),
+    )
 
 
 async def test_끝난_회의에_남은_묶음이_없으면_호출_없이_마무리만_한다() -> None:

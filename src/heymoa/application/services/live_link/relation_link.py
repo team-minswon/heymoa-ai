@@ -255,7 +255,8 @@ class RelationLinkSteps:
         for change in link.changes:
             observed = ObservedChange(change.proposition, change.change)
             reacted = react_to_change(context.with_events(events), observed, self._relations)
-            events += [e for e in reacted if e not in recorded]
+            # 같은 끝점이 한 구간에 두 번 바뀌면 같은 반응이 나옵니다. 원장은 사건마다 받아 두 번 남습니다
+            events += [e for e in reacted if e not in recorded and e not in events]
         for source, target in link.edges:
             edge = RelationEdgeVo(str(source), str(target), _REASON_KIND)
             if not self._accepts(edge, context):

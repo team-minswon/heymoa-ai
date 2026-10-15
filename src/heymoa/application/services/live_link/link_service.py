@@ -121,10 +121,15 @@ class LiveLinkService:
                     run.error_type,
                 )
         close_failure = await self._close(note.note_id) if note.ended and not failed else None
-        if not failed:
-            await _until_done(self._release(note.note_id, owner))
+        release_failure = (
+            await _until_done(self._release(note.note_id, owner)) if not failed else None
+        )
         closed = note.ended and not failed and close_failure is None
-        return _Outcome(runs, closed, () if close_failure is None else (f"close:{close_failure}",))
+        failures = (
+            *(() if close_failure is None else (f"close:{close_failure}",)),
+            *(() if release_failure is None else (f"release:{release_failure}",)),
+        )
+        return _Outcome(runs, closed, failures)
 
     async def _run_due(self, note: DueNoteDto, owner: Tsid) -> tuple[ThreadRunReport, ...]:
         """할 차례인 thread 를 함께 돌립니다. 한 thread 의 실패는 그 thread 의 보고로 남고 다른 thread 를 끊지 않습니다.
@@ -176,18 +181,21 @@ class LiveLinkService:
             return type(error).__name__
         return None
 
-    async def _release(self, note_id: Tsid, owner: Tsid) -> None:
+    async def _release(self, note_id: Tsid, owner: Tsid) -> str | None:
+        """담당을 놓습니다. 실패하면 오류 종류이고, 담당은 만료되면 다른 태스크가 넘겨받습니다."""
         try:
             await self._queue.unclaim(note_id, owner)
-        except Exception:  # noqa: BLE001 — 담당은 만료되면 다른 태스크가 넘겨받습니다
+        except Exception as error:  # noqa: BLE001 — 담당은 만료되면 다른 태스크가 넘겨받습니다
             logger.exception("회의 중 연결 담당 놓기 실패: note_id=%s", note_id)
+            return type(error).__name__
+        return None
 
 
-async def _until_done(work: Coroutine[Any, Any, None]) -> None:
+async def _until_done[T](work: Coroutine[Any, Any, T]) -> T:
     """취소가 와도 `work` 를 끝까지 기다린 뒤 취소를 올립니다. 담당을 못 놓으면 다음 인스턴스가 만료까지 기다립니다."""
     task = asyncio.ensure_future(work)
     try:
-        await asyncio.shield(task)
+        return await asyncio.shield(task)
     except asyncio.CancelledError:
         await task
         raise

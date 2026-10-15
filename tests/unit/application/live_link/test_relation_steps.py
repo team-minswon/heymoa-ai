@@ -389,3 +389,14 @@ async def test_철회돼_스냅숏에_없는_끝점에도_적어_둔_판으로_�
     steps = _steps(proposals=snapshot_without_retracted, ledger=ledger)
     step = await steps.apply(DUE, RelationLinkDto((), (), (retracted,)), KEY)
     assert (step.applied, [e.edge for e in ledger.events[1:]]) == (True, [OLD])
+
+
+async def test_같은_끝점이_한_구간에_두_번_바뀌어도_반응은_한_번만_쓴다() -> None:
+    """원장은 사건마다 받아, 같은 반응을 두 번 보내면 이력에 두 번 남습니다."""
+    ledger = FakeRelationLedger(_history(OLD))
+    corrected = EndpointChangeDto(
+        str(OTHER_REASON.id), EndpointChange.CORRECT, OTHER_REASON.kind, OTHER_REASON.revision
+    )
+    steps = _steps(proposals=OPEN, ledger=ledger)
+    await steps.apply(DUE, RelationLinkDto((), (), (corrected, corrected)), KEY)
+    assert len(ledger.events[1:]) == 1
