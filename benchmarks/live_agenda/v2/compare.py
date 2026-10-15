@@ -144,12 +144,12 @@ def _ids(by_meeting: dict[str, set[tuple[str, str, str]]]) -> set[tuple[str, str
 
 
 def _task() -> str:
-    return "edge2" if _INSTRUCTIONS[0] == "judge_reason2" else "edge"
+    return "edge2" if _INSTRUCTIONS[0] in ("judge_reason2", "judge_core") else "edge"
 
 
 def _text_for():  # noqa: ANN202
     """판정 지시문에 맞는 간선 문장입니다. judge_reason2 는 생성 입력과 같은 인용 발화를 보여 줍니다."""
-    return edge_text_cited if _INSTRUCTIONS[0] == "judge_reason2" else _edge_text
+    return edge_text_cited if _INSTRUCTIONS[0] in ("judge_reason2", "judge_core") else _edge_text
 
 
 def _pct(n: int, d: int) -> str:
