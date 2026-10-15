@@ -19,7 +19,8 @@ from benchmarks.live_agenda.v2.models import Codex
 from benchmarks.live_agenda.v2.prompts import GROUPS, RELATIONS, group_of, use_modules
 from benchmarks.live_agenda.v2.run import _edge_text, _pair_text
 
-_INSTRUCTIONS = "judge_group"
+_INSTRUCTIONS = ["judge_group"]
+"""비교에 쓰는 판정 지시문입니다. `--judge=judge_reason` 으로 바꿉니다."""
 
 
 async def _compare(arms: dict[str, Path]) -> str:
@@ -52,8 +53,8 @@ async def _compare(arms: dict[str, Path]) -> str:
             }
     gate, sol = asyncio.Semaphore(3), Codex("sol")
     judged, judged_pairs = await asyncio.gather(
-        judge("edge", list(union.values()), gate, sol, _INSTRUCTIONS),
-        judge("pair", list(pairs.values()), gate, sol, _INSTRUCTIONS),
+        judge("edge", list(union.values()), gate, sol, _INSTRUCTIONS[0]),
+        judge("pair", list(pairs.values()), gate, sol, _INSTRUCTIONS[0]),
     )
     pool = {k for k in union if _verdict(judged.get(k, {})) == "right"}
     pool |= {k for k in pairs if _both(judged_pairs.get(k, {}), ("YES",))}
@@ -118,8 +119,12 @@ def _pct(n: int, d: int) -> str:
 
 if __name__ == "__main__":
     args = sys.argv[1:]
-    if args and args[0].startswith("--modules="):
-        use_modules(args.pop(0).removeprefix("--modules=").split(","))
+    while args and args[0].startswith("--"):
+        flag = args.pop(0)
+        if flag.startswith("--modules="):
+            use_modules(flag.removeprefix("--modules=").split(","))
+        elif flag.startswith("--judge="):
+            _INSTRUCTIONS[0] = flag.removeprefix("--judge=")
     arms = dict(a.split("=", 1) for a in args)
     paths = {k: Path(v).expanduser() for k, v in arms.items()}
     text = asyncio.run(_compare(paths))

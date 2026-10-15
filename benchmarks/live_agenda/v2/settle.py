@@ -45,6 +45,10 @@ STOPS = [
 """관계로 잇지 않는 쌍의 사유입니다(settle_relate.md 「관계로 잇지 않는 쌍」과 같은 목록)."""
 _QUOTED = {"settle_relate3", "settle_relate4", "settle_relate5"}
 _TIMED = {"settle_relate5"}
+_REASONED = {"settle_reason"}
+"""결정마다 이유를 고르는 지시문입니다(결정 중심). 관계 후보를 결정별 이유 후보로 바꿔 보여 줍니다."""
+_MAX_REASONS = 2
+_SOURCE_KINDS = {"INSIGHT", "STATUS_REPORT", "ISSUE"}
 _UTTERANCE_QUOTES = {"settle_relate4"}
 """인용을 근거 발화와도 대조하는 판입니다. 근거 줄을 나눠 쓰는 요약끼리 미끄러짐이 통과해 relate6 에서 정밀이 떨어졌습니다."""
 """관계 후보 옆에 새 요약 기준 전사 줄 거리(앞·뒤)를 적는 지시문입니다."""
@@ -203,6 +207,8 @@ async def settle(
                 }
                 cell["required"] = list(cell["properties"])
             human = _as_blocks(human)
+        if variant in _REASONED:
+            human, schema = _reason_input(human, order, number, candidates or {}, labels, schema)
     tokens = len(_ENC.encode(prompt(name) + human))
     out = None
     for _ in range(
@@ -224,6 +230,11 @@ async def settle(
     for m in out["members"]:
         if m["p"] in by_label and m["agenda"] in agendas:
             members[by_label[m["p"]].id] = m["agenda"]
+    if variant in _REASONED:
+        edges = _picked(out.get("reasons", []), by_label, _decision_pool(order, candidates or {}))
+        return Settled(
+            members, agendas, status, False, tokens, len(_ENC.encode(str(out))), edges, candidates
+        )
     edges = _edges(
         out.get("relations", []),
         by_label,
@@ -361,3 +372,90 @@ def _where(candidate_line: int, new_line: int) -> str:
     """후보가 새 요약보다 전사에서 몇 줄 앞이나 뒤에 나왔는지입니다."""
     gap = new_line - candidate_line
     return f"(앞 {gap}줄)" if gap >= 0 else f"(뒤 {-gap}줄)"
+
+
+def _decision_pool(
+    order: Sequence[Item], candidates: dict[str, list[tuple[str, str]]]
+) -> dict[str, set[str]]:
+    """결정 id → 이유 후보 id. 새 결정은 자기 후보 중 근거 종류를, 새 근거는 자기 후보인 결정에 자신을 더합니다."""
+    kind = {it.id: it.kind for it in order}
+    pool: dict[str, set[str]] = {}
+    for p, cs in candidates.items():
+        for c, _ in cs:
+            if kind.get(p) == "DECISION" and kind.get(c) in _SOURCE_KINDS:
+                pool.setdefault(p, set()).add(c)
+            elif kind.get(p) in _SOURCE_KINDS and kind.get(c) == "DECISION":
+                pool.setdefault(c, set()).add(p)
+    return pool
+
+
+def _reason_input(
+    human: str,
+    order: Sequence[Item],
+    number: dict[str, int],
+    candidates: dict[str, list[tuple[str, str]]],
+    labels: Sequence[str],
+    schema: dict[str, Any],
+) -> tuple[str, dict[str, Any]]:
+    """관계 후보 구획을 결정별 이유 후보 구획(`DECISIONS`)으로 바꾸고, 출력 칸을 `reasons` 로 바꿉니다."""
+    head = human.split("\n\nNEW_SUMMARIES:")[0]
+    at = {it.id: max(it.lines) for it in order}
+    pool = _decision_pool(order, candidates)
+    rows = [
+        f"P{number[d]}: " + ", ".join(f"P{number[c]}" for c in sorted(cs, key=at.__getitem__))
+        for d, cs in sorted(pool.items(), key=lambda x: at[x[0]])
+        if d in number
+    ]
+    human = head + "\n\nDECISIONS:\n" + ("\n".join(rows) or "(없음)")
+    props = dict(schema["properties"])
+    props.pop("relations", None)
+    props["reasons"] = {
+        "type": "array",
+        "items": {
+            "type": "object",
+            "properties": {
+                "decision": {"type": "string", "enum": list(labels)},
+                "picked": {
+                    "type": "array",
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "p": {"type": "string", "enum": list(labels)},
+                            "quote": {"type": "string"},
+                            "why": {"type": "string"},
+                        },
+                        "required": ["p", "quote", "why"],
+                        "additionalProperties": False,
+                    },
+                },
+            },
+            "required": ["decision", "picked"],
+            "additionalProperties": False,
+        },
+    }
+    return human, {**schema, "properties": props, "required": list(props)}
+
+
+def _picked(
+    raw: Sequence[dict[str, Any]], by_label: dict[str, Item], pool: dict[str, set[str]]
+) -> tuple[tuple[str, str, str], ...]:
+    """결정마다 고른 이유 가운데 그 결정의 후보이고 인용이 맞는 것만 두 개까지 간선으로 둡니다."""
+    kept: dict[tuple[str, str, str], None] = {}
+    for r in raw:
+        decision = by_label.get(r["decision"])
+        if decision is None or decision.id not in pool:
+            continue
+        taken = 0
+        for pick in r.get("picked", []):
+            src = by_label.get(pick["p"])
+            if (
+                src is None
+                or src.id not in pool[decision.id]
+                or not _quotes(pick["quote"], src, ())
+            ):
+                continue
+            kept[(src.id, "SUPPORTS", decision.id)] = None
+            taken += 1
+            if taken >= _MAX_REASONS:
+                break
+    return tuple(kept)

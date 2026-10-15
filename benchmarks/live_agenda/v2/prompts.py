@@ -27,6 +27,7 @@ def prompt(name: str) -> str:
         .replace("{questions}", _questions_text())
         .replace("{groups}", _groups_text())
         .replace("{groups_plain}", _groups_text(notes=False))
+        .replace("{reason_criterion}", (_DIR / "reason_criterion.md").read_text("utf-8").strip())
     )
 
 
