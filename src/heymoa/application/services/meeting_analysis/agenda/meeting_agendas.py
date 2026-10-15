@@ -40,7 +40,7 @@ async def settle_meeting_agendas(
     """
     timeline = ProposalTimeline.of(inputs)
     end = max((u.sequence for u in inputs.utterances), default=0)
-    prior = await settlement.load_prior(inputs.note_id)
+    prior = await settlement.wait_prior(inputs.note_id, end)
 
     async def run() -> NoteAgendasDto:
         settled = await settlement.settle_agendas(prior, inputs, end, str(run_id))

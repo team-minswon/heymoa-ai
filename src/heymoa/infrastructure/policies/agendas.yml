@@ -35,5 +35,7 @@ final:
   effort: medium
   prompt: agenda/settle
   timeout_seconds: 60
+# 회의 뒤 확정이 실시간의 끝 마무리를 기다리는 시간. server APP-1116 배포 뒤에 켭니다.
+handoff_wait_seconds: 0
 # 확정은 증분 1호출(실측 p95 29초)이라 호출 상한 60초 한 번이면 됩니다. 넘으면 회의 중 마지막 확정으로 물러섭니다.
 final_budget_seconds: 60

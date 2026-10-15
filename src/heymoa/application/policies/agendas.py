@@ -66,6 +66,9 @@ class AgendaSettlePolicy(BaseModel):
     relation_candidates: RelationCandidatePolicy
     final: MeetingCall
     """회의 뒤 확정 호출입니다. 회의 중 호출과 지시문은 같아도 시한·추론 강도를 따로 둡니다."""
+    handoff_wait_seconds: float = Field(ge=0)
+    """회의 뒤 확정이 실시간의 끝 마무리(server 안건 행이 회의 끝까지 반영)를 기다리는 시간입니다. 오면 확정 호출을
+    건너뜁니다. server 가 끝난 노트의 안건 쓰기를 받기 전(APP-1116)에는 0 으로 둡니다."""
     final_budget_seconds: float = Field(gt=0)
     """회의 뒤 마지막 확정이 재시도까지 쓸 수 있는 시간입니다. 넘기면 회의 중 안건으로 물러섭니다.
 

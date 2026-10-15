@@ -95,7 +95,12 @@ class Policies:
         meeting = self.meeting_analysis
         summary = meeting.agenda_summary
         # 확정 뒤 해석 → 대조, 종합은 해석과 함께 돌거나 해석 뒤 대조와 함께 돌아 단계를 더하지 않습니다
-        stages = self.agendas.final_budget_seconds + 2 * summary.unit_timeout_seconds
+        agendas = self.agendas
+        stages = (
+            agendas.handoff_wait_seconds
+            + agendas.final_budget_seconds
+            + 2 * summary.unit_timeout_seconds
+        )
         if stages >= meeting.run_timeout_seconds:
             raise ValueError(
                 "회의 뒤 안건 확정 예산과 그 뒤 단계 시간의 합이 실행 기한보다 짧아야 합니다"
