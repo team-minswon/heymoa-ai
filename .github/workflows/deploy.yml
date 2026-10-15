@@ -148,8 +148,12 @@ jobs:
       - name: Check required settings
         run: ./run_once.sh "${{ steps.register.outputs.revision }}" python -m scripts.check_settings
 
+      # 옛 SHA 로 되돌리면 그 이미지는 DB 에 올라간 새 revision 을 몰라 실패합니다. 그때만 건너뛰고 서비스를
+      # 바꿉니다. 마이그레이션은 추가만 하므로 옛 코드가 새 스키마 위에서 돕니다.
       - name: Run migrations
-        run: ./run_once.sh "${{ steps.register.outputs.revision }}" alembic upgrade head
+        run: |
+          ./run_once.sh "${{ steps.register.outputs.revision }}" sh -c \
+            'alembic upgrade head >/tmp/migrate.log 2>&1; code=$?; cat /tmp/migrate.log; [ $code -eq 0 ] && exit 0; grep -q locate.revision /tmp/migrate.log || exit $code; echo 이 이미지가 모르는 revision 이 DB 에 있어 마이그레이션을 건너뜁니다'
 
       # 새 태스크는 처음 읽은 활성 프롬프트를 계속 쓰므로 서비스를 바꾸기 전에 활성화합니다(APP-1082).
       # 그 이전 커밋으로 되돌리면 이 단계가 없는 이미지라 건너뜁니다. 그 코드는 프롬프트를 DB 에서 읽지 않습니다.
