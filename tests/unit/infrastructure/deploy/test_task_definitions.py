@@ -64,15 +64,6 @@ def test_나누면_분석_서비스의_family_가_따로입니다(tmp_path: Path
     assert _derive("split", tmp_path)["heymoa-ai-analysis"]["family"] == "heymoa-ai-analysis"
 
 
-def test_나누면_채팅_서비스만_Langfuse_를_일부만_보냅니다(tmp_path: Path) -> None:
-    derived = _derive("split", tmp_path)
-    rates = (
-        derived["heymoa-ai"]["LANGFUSE_SAMPLE_RATE"],
-        derived["heymoa-ai-analysis"]["LANGFUSE_SAMPLE_RATE"],
-    )
-    assert rates == ("0.25", "1.0")
-
-
 def _environment(path: Path) -> list[dict[str, str]]:
     environment: list[dict[str, str]] = json.loads(path.read_text())["containerDefinitions"][0][
         "environment"
@@ -84,7 +75,6 @@ OVERRIDDEN = {
     "ANALYSIS_CONSUMER_ENABLED",
     "LIVE_CONTEXT_ENABLED",
     "SQS_CONSUMER_ENABLED",
-    "LANGFUSE_SAMPLE_RATE",
     "OTEL_RESOURCE_ATTRIBUTES",
 }
 """두 서비스 중 하나라도 일부러 바꾸는 이름입니다. 나머지는 원본과 같아야 합니다."""

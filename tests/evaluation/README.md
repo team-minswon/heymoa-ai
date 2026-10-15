@@ -26,13 +26,6 @@ uv run pytest tests/evaluation/chatbot -m eval  # 챗봇만
 있고 그때 과금되는 111개가 기본 실행에 그대로 걸렸다. **대조하던 검사는 v005에서
 걷었으니 폴더를 옮길 때 표를 같이 고친다.**
 
-Langfuse 환경은 실사용과 분리한다. 안 나누면 평가 실행이 실사용 trace에 섞여서
-나중에 못 가른다.
-
-```bash
-LANGFUSE_ENVIRONMENT=eval uv run pytest -m eval
-```
-
 ## 배치
 
 대상 하나가 폴더 하나다. 케이스 JSON은 그 폴더 안의 `cases/`에 있어서, 무엇을 재는
@@ -51,12 +44,8 @@ execution.py 키 확인과 회차당 한 번 실행 (`require_api_key` · `Once`
 `execution.py`는 conftest에 두지 않는다. 단위 테스트가 이걸 import하는데, conftest에 두면
 챗봇 하네스가 통째로 딸려 온다.
 
-`rules.py`는 pytest 게이트와 Langfuse 평가자가 함께 쓴다. 규칙 본체가 두 벌이 되면
-스코어와 게이트가 서로 다른 것을 재게 된다.
-
-`benchmarks/chat/run.py`는 같은 이유로 **답을 만드는 쪽**을 한 벌로 둔다. conftest의 fixture와
-`scripts/run_chatbot_eval.py`가 이 함수를 부른다. 두 곳이 답을 따로 만들면 게이트와 스코어가
-다른 실행을 재게 된다.
+`benchmarks/chat/run.py`는 **답을 만드는 쪽**을 한 벌로 둔다. conftest의 fixture와 벤치마크가
+이 함수를 부른다. 두 곳이 답을 따로 만들면 게이트와 벤치마크가 다른 실행을 재게 된다.
 
 ## 검색 품질은 실물 pgvector로 잰다
 
@@ -118,10 +107,10 @@ uv run pytest -m eval -k generation_quality
 
 기대값을 고칠 때는 전사를 다시 읽는다. 날짜는 `analysisDate` 기준이고, 판정이 갈릴 수 있는 쌍은
 `required: false` 로 둬 재현율에서 뺀다. 문턱은 각 모듈 상단 상수이고 첫 측정 값에서 정했다.
-브랜치 프롬프트를 재려면 Langfuse 키를 비운다.
+평가는 늘 이 브랜치의 `prompts.yml` 로 돈다.
 
 ```bash
-LANGFUSE_PUBLIC_KEY= LANGFUSE_SECRET_KEY= uv run pytest tests/evaluation/meeting_analysis -m eval
+uv run pytest tests/evaluation/meeting_analysis -m eval
 ```
 
 ### 챗봇 케이스
@@ -149,12 +138,5 @@ LANGFUSE_PUBLIC_KEY= LANGFUSE_SECRET_KEY= uv run pytest tests/evaluation/meeting
 ```
 
 전체 예시는 [`datasets/samples/chatbot-golden-11/provider-linear-issue-lookup.json`](../../datasets/samples/chatbot-golden-11/provider-linear-issue-lookup.json)에 있다.
-
-Langfuse 키가 있으면 같은 골든셋을 데이터셋 실행으로 돌려 규칙을 스코어로 남길 수 있다.
-등록 스크립트가 `chatbot-golden`과 `retrieval-golden`을 같이 올린다.
-**케이스를 더하거나 고쳤으면 등록 스크립트를 한 번 다시 돌려야** 데이터셋이 파일과 맞는다.
-
-    uv run python -m scripts.register_datasets
-    LANGFUSE_ENVIRONMENT=eval uv run python -m scripts.run_chatbot_eval
 
 전략과 한계는 [`docs/llmops/eval.md`](../../docs/llmops/eval.md).

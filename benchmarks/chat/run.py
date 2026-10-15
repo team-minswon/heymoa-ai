@@ -235,8 +235,8 @@ async def _cited_answer(saver: InMemorySaver, chat_id: str) -> str:
 def _case_turn(case: ChatCase, message: str) -> ChatTurn:
     """케이스가 말하는 대화 하나입니다.
 
-    `profile`·`kind` 필드는 **이름을 그대로 둡니다** — 이미 올라간 Langfuse 데이터셋 아이템이
-    그 키로 붙어 있습니다. `profile`이 `note`인 케이스는 **범위에 회의록을 붙인 턴**으로 읽습니다.
+    `profile`·`kind` 필드는 **이름을 그대로 둡니다** — 이미 쌓인 케이스 JSON 이 그 키를 들고
+    있습니다. `profile`이 `note`인 케이스는 **범위에 회의록을 붙인 턴**으로 읽습니다.
     """
     return ChatTurn(
         chat_id=f"eval-{case.name}",
