@@ -1,7 +1,7 @@
 # 실시간 연결 — 생성·색인·임베딩 뒤 안건 ∥ 관계 thread 의 구현 순서
 
 - 이슈: [APP-924](https://linear.app/minswon/issue/APP-924)
-- spec: docs `docs/app-924/live-link:projects/PRO-48-명제-관계-온톨로지-재정립/spec/APP-924/spec.md` @ `51d5e20`
+- spec: docs `docs/app-924/live-link:projects/PRO-48-명제-관계-온톨로지-재정립/spec/APP-924/spec.md` @ `b2ea8e9`
 - 프로젝트 브랜치: `pro-48/명제-관계-온톨로지-재정립` ← `dev`
 - APP 브랜치: `feat/app-924/live-link` ← `pro-48/명제-관계-온톨로지-재정립`
 - 병합: APP → PRO 는 검사 넷과 짝 검사 통과 뒤 squash(`merge-worktree.sh`), PRO → dev 는 PRO-48 의 남은 이슈가 들어온 뒤 rebase
@@ -89,9 +89,15 @@ flowchart LR
 
 ### 5. 연결 서비스와 워커로 교체
 
-- 바꾸는 것: `LiveLinkService`·`LiveLinkWorker`·관측, 컨테이너 조립, `cycle.py` 의 관계 신호 삭제. 회의 끝 마무리 — 연결 큐가 end 가 찍히고 마지막 묶음까지 처리·색인·임베딩된 회의 중 관계 커서가 남은 것도 고르고, 서비스는 그 회의에서 관계 thread 만 주기와 무관하게 한 번 돌린 뒤 두 thread 를 지운다. 회의 뒤 분석은 server 가 따로 띄우므로 이쪽은 기다리게 하지 않는다
-- 검증: 단위(할 차례인 thread 만 병렬, 한쪽이 밀려도 다른 쪽 진행, lease 갱신, 끝난 회의는 관계만 돌고 thread 삭제), `uv run pytest tests/integration/test_live_context_dispatch.py tests/integration/test_agenda_settle_persistence.py`
+- 바꾸는 것: `LiveLinkService`·`LiveLinkWorker`·관측, 컨테이너 조립, `cycle.py` 의 관계 신호 삭제. 회의 끝 마무리 — 연결 큐가 end 가 찍히고 마지막 묶음까지 처리·색인·임베딩된 회의 중 안건·관계 커서가 남은 것도 고르고, 서비스는 그 회의에서 두 thread 를 주기와 무관하게 한 번씩 병렬로 돌린 뒤 지운다. 안건 PUT 이 409 면(server APP-1116 전) 적용 없이 끝낸다
+- 검증: 단위(할 차례인 thread 만 병렬, 한쪽이 밀려도 다른 쪽 진행, lease 갱신, 끝난 회의는 두 thread 가 한 번씩 돌고 삭제), `uv run pytest tests/integration/test_live_context_dispatch.py tests/integration/test_agenda_settle_persistence.py`
 - 되돌리기: revert 하면 옛 워커 둘로 돌아간다(5와 6을 따로 커밋해서)
+
+### 5-2. 회의 뒤 확정의 기다림
+
+- 바꾸는 것: `AgendaSettlePolicy` 에 기다림 칸, `MeetingAgendaSettlement` 가 server 안건 행이 회의 끝까지 반영될 때까지 그 시간만큼 다시 읽고(반영되면 호출 생략), 회의 뒤 단계 예산 검사(`loading.py` `Policies.__post_init__`)에 더함. server APP-1116 이 나가기 전엔 값 0 으로 둘 수 있게
+- 검증: `uv run pytest tests/unit/application/meeting_analysis tests/unit/infrastructure/policies tests/unit/infrastructure/config -m "not eval"`
+- 되돌리기: revert, 또는 값 0
 
 ### 6. 옛 관계 흐름과 안건 tick 삭제
 
@@ -114,3 +120,4 @@ flowchart LR
 - 품질 재생(13회의): 최적안을 꽂은 뒤에 잰다
 - 옛 칸 삭제 마이그레이션(`relation_events` 표, `relation_lease_*`·`relation_mark` 류): 다음 배포
 - 반박 관계·정답 재현: APP-1107
+- server 의 끝난 노트 안건 PUT 허용: APP-1116
