@@ -31,6 +31,7 @@ __all__ = [
     "MeetingLinkDto",
     "PastItemDto",
     "PriorAgendaDto",
+    "PriorAgendaLinkDto",
     "PriorEvidenceDto",
     "PriorNoteDto",
     "PriorProposalDto",
@@ -55,6 +56,12 @@ class PriorProposalDto:
 
 
 @dataclass(frozen=True, slots=True)
+class PriorAgendaLinkDto:
+    note_id: Tsid
+    agenda_id: Tsid
+
+
+@dataclass(frozen=True, slots=True)
 class PriorAgendaDto:
     id: Tsid
     title: str
@@ -63,6 +70,7 @@ class PriorAgendaDto:
     description: tuple[str, ...]
     conclusions: tuple[str, ...]
     open_items: tuple[str, ...]
+    previous: PriorAgendaLinkDto | None = None
 
 
 @dataclass(frozen=True, slots=True)
