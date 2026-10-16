@@ -4,7 +4,7 @@
 - spec: docs `origin/docs/app-604/final-summary:projects/PRO-48-명제-관계-온톨로지-재정립/spec/APP-604/spec.md` @ `c1fd413`
 - 프로젝트 브랜치: `pro-48/명제-관계-온톨로지-재정립` ← `dev`
 - APP 브랜치: `feat/app-604/final-summary` ← `origin/pro-48/명제-관계-온톨로지-재정립`
-- 병합: APP → PRO squash, 독립 tester·검사·짝 검증 뒤 PRO → dev rebase PR. 구현 단계마다 사용자 diff 확인을 받고 다음 단계로 간다.
+- 병합: APP → PRO squash, 독립 tester·검사·짝 검증 뒤 PRO → dev rebase PR. 구현 단계마다 세션이 diff를 직접 검토하고 다음 단계로 간다.
 - 검증: `uv run ruff check . && uv run mypy && uv run lint-imports --cache-dir .cache/import-linter && uv run pytest`
 
 ## spec 검토 결과
@@ -55,7 +55,7 @@ flowchart LR
     H --> T[tester · 전체 검사 · 짝 검증]
 ```
 
-순서 번호대로 한 단계씩 구현하고 커밋한다. 각 단계 뒤 사용자 확인을 받는다. plan은 첫 커밋으로 push하고 구현 커밋은 확인 전 push하지 않는다.
+순서 번호대로 한 단계씩 구현하고 커밋한다. 사용자의 후속 지시에 따라 단계별 diff 확인은 세션이 직접 수행한다. 각 단계의 실제 diff·검증 결과·범위를 대조하고 다음 단계로 간다. 미확정 제품 결정은 사용자에게 묻는다. 독립 tester와 최종 검증 관문은 유지한다.
 
 ### 1. 요약 출력 거르기
 
@@ -114,12 +114,12 @@ flowchart LR
 
 ## 마지막 관문
 
-사용자가 모든 단계 diff를 확인한 뒤 `.agents/README.md`와 tester 역할·구현 skill의 tests.md를 읽고 독립 tester를 호출한다. 미커밋 변경과 실제 대상 SHA를 대조한다. tester는 실패·경계 테스트 및 검증 표를 내고 유료 eval을 실행하지 않는다.
+세션이 모든 단계 diff를 직접 검토한 뒤 `.agents/README.md`와 tester 역할·구현 skill의 tests.md를 읽고 독립 tester를 호출한다. 미커밋 변경과 실제 대상 SHA를 대조한다. tester는 실패·경계 테스트 및 검증 표를 내고 유료 eval을 실행하지 않는다.
 
 그 뒤 레지스트리 검증 전문 `uv run ruff check . && uv run mypy && uv run lint-imports --cache-dir .cache/import-linter && uv run pytest`와 `uv run ruff format --check .`를 실행한다. 계약 대조는 `DOCS_CONTRACT_REF=origin/docs/app-604/final-summary REQUIRE_CONTRACT_TESTS=1`로 건너뛰지 않고 실행한다. `uv run pytest -m "pair and not eval"`는 APP-1151 구현이 반영된 `heymoa-app:local` 이미지로 저장·조회까지 확인한다. 이미지·상대 구현이 없어 못 돌면 미실행으로 남기고 마감하지 않는다.
 
-실험 입력·정답·manifest를 먼저 확인하고 승인된 비용 범위 안에서 운영 임베딩의 후보 담김과 요약/관계 품질·callback/노드별 시간을 기록한다. 주입/실제 데이터와 기존 실험/제품 이관 측정을 구별한다. 새 과금 승인이 필요하면 실행 전에 묻는다. 검사·짝 검증과 사용자 확인 뒤에만 아티팩트·PR·독립 리뷰·마감 단계로 간다. 배포는 계약→APP-1151 server→AI→APP-1152 web→옛 칸 제거 순서를 지킨다.
+실험 입력·정답·manifest를 먼저 확인하고 승인된 비용 범위 안에서 운영 임베딩의 후보 담김과 요약/관계 품질·callback/노드별 시간을 기록한다. 주입/실제 데이터와 기존 실험/제품 이관 측정을 구별한다. 새 과금 승인이 필요하면 실행 전에 묻는다. 검사·짝 검증과 diff 직접 검토 뒤에만 아티팩트·PR·독립 리뷰·마감 단계로 간다. 배포는 계약→APP-1151 server→AI→APP-1152 web→옛 칸 제거 순서를 지킨다.
 
 ## 안 하는 것
 
-server·web 코드는 이 이슈에서 수정하지 않는다. 확정한 파급 변경은 APP-1151·APP-1152 본문에 반영한다. 실시간 관계·프로젝트 상태 투영·community·그래프 통합·실험 코드 병합은 하지 않는다. 사용자 확인 없이 다음 구현 단계로 넘어가지 않는다.
+server·web 코드는 이 이슈에서 수정하지 않는다. 확정한 파급 변경은 APP-1151·APP-1152 본문에 반영한다. 실시간 관계·프로젝트 상태 투영·community·그래프 통합·실험 코드 병합은 하지 않는다. diff 직접 검토 없이 다음 구현 단계로 넘어가지 않는다.
