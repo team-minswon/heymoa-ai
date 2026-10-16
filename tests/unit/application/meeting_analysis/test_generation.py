@@ -765,23 +765,23 @@ def _linked(agendas: StoredAgendas, linker: Linker) -> LangGraphMeetingGeneratio
     )
 
 
-async def test_관계는_요약과_같은_확정_안건으로_안건_이어짐을_싣습니다(
+async def test_요약은_같은_확정_안건으로_안건_이어짐을_싣습니다(
     job: MeetingAnalysisJobDto,
 ) -> None:
     linked = replace(job, inputs=replace(job.inputs, prior_notes=(_PRIOR,)))
     linker = Linker()
     results = dict([item async for item in _linked(StoredAgendas(), linker).generate(linked)])
 
-    relations = results[AnalysisRegion.RELATIONS]
-    assert isinstance(relations, RegionSuccessDto)
-    assert isinstance(relations.result, RelationResultDto)
-    assert (relations.result.agenda_links, linker.agendas) == (
+    summary = results[AnalysisRegion.SUMMARY]
+    assert isinstance(summary, RegionSuccessDto)
+    assert isinstance(summary.result, SummaryResultDto)
+    assert (summary.result.agenda_links, linker.agendas) == (
         (_AGENDA_LINK,),
         [NO_AGENDAS.agendas],
     )
 
 
-async def test_관계만_다시_돌면_확정하지_않고_저장된_안건을_읽습니다(
+async def test_관계만_다시_돌면_안건을_읽거나_확정하지_않습니다(
     job: MeetingAnalysisJobDto,
 ) -> None:
     retry = replace(
@@ -792,4 +792,4 @@ async def test_관계만_다시_돌면_확정하지_않고_저장된_안건을_�
     agendas = StoredAgendas()
     [item async for item in _linked(agendas, Linker()).generate(retry)]
 
-    assert agendas.calls == ["load"]
+    assert agendas.calls == []
