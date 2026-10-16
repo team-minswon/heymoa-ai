@@ -40,10 +40,13 @@ def test_첫_회의도_앞선_모든_안건을_세_안건씩_묶어_판정합니
         for call in calls
     ] == [
         (
-            [Tsid(102), Tsid(103), Tsid(104)],
-            [[Tsid(101)], [Tsid(101), Tsid(102)], [Tsid(101), Tsid(102), Tsid(103)]],
+            [Tsid(102), Tsid(103)],
+            [[Tsid(101)], [Tsid(101), Tsid(102)]],
         ),
-        ([Tsid(105)], [[Tsid(101), Tsid(102), Tsid(103), Tsid(104)]]),
+        (
+            [Tsid(104), Tsid(105)],
+            [[Tsid(101), Tsid(102), Tsid(103)], [Tsid(101), Tsid(102), Tsid(103), Tsid(104)]],
+        ),
     ]
 
 

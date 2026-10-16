@@ -103,11 +103,17 @@ def _batches(
     context: dict[AgendaKey, AgendaPoint],
     size: int,
 ) -> tuple[AgendaLinkCall, ...]:
-    selected = [
-        (here, candidates) for here, candidates in zip(heres, ranked, strict=True) if candidates
-    ]
+    ordered = list(zip(heres, ranked, strict=True))
     return tuple(
-        _call(selected[start : start + size], context) for start in range(0, len(selected), size)
+        _call(selected, context)
+        for start in range(0, len(ordered), size)
+        if (
+            selected := [
+                (here, candidates)
+                for here, candidates in ordered[start : start + size]
+                if candidates
+            ]
+        )
     )
 
 
