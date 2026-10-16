@@ -137,7 +137,7 @@ def build_meeting_analysis(
             policies.meeting_analysis.agenda_summary,
             MeetingAgendaSettlement(
                 HttpNoteAgendas(server),
-                LangChainAgendaSettler(policies.agendas.live, policies.agendas, models, prompts),
+                LangChainAgendaSettler(policies.agendas.final, policies.agendas, models, prompts),
                 policies.agendas,
             ),
             policies.agendas.final_budget_seconds,

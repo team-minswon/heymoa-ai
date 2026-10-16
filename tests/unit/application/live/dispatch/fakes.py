@@ -18,7 +18,7 @@ from tests.doubles.ports import Deleted
 from tests.factories.policies import LANE
 from heymoa.application.interfaces.live.judge import PropositionJudge
 from heymoa.application.policies.judgement import JudgementPolicy
-from heymoa.application.services.relations.live_relation_service import LiveRelationService
+from heymoa.application.interfaces.relations import RelationProgress
 from heymoa.infrastructure.policies.loading import load_policies
 
 from tests.unit.application.live.dispatch.data import *
@@ -238,7 +238,7 @@ def _service(
     enabled: bool = True,
     lane: LiveLanePolicy = LANE,
     max_concurrency: int = 4,
-    relations: LiveRelationService | None = None,
+    endpoints: RelationProgress | None = None,
 ) -> LiveDispatchService:
     return LiveDispatchService(
         source or FakeLiveSource((_discovery(),), {NOTE: _page()}),
@@ -261,7 +261,7 @@ def _service(
         gate=lane.gate,
         max_concurrency=max_concurrency,
         context_lines=CONTEXT_LINES,
-        relations=relations,
+        endpoints=endpoints,
     )
 
 

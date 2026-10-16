@@ -1,3 +1,4 @@
+from dataclasses import replace
 from typing import Any
 from unittest.mock import Mock
 
@@ -7,6 +8,7 @@ from langchain_core.runnables import RunnableLambda
 
 from heymoa.application.dto.agendas import SettleProposalDto, SettleRequestDto
 from heymoa.application.identifiers.tsid import new_tsid
+from heymoa.application.interfaces.live.errors import LiveModelRetryableError
 from heymoa.domain.value_objects.proposal import ProposalKind
 from heymoa.infrastructure.agent.agendas.model_io import render_settle_request
 from heymoa.infrastructure.agent.agendas.settler import LangChainAgendaSettler
@@ -92,12 +94,20 @@ async def test_repeated_agenda_number_keeps_first_title() -> None:
 
 
 def test_render_has_no_count_header() -> None:
-    assert render_settle_request(REQUEST, 100).startswith("요약:\nP1 (DECISION) 예산을 줄인다")
+    assert render_settle_request(REQUEST).startswith("요약:\nP1 (DECISION) 예산을 줄인다")
 
 
 def test_render_lists_prior_agendas_and_members() -> None:
-    assert render_settle_request(REQUEST, 100).endswith(
+    assert render_settle_request(REQUEST).endswith(
         "앞서 정한 안건:\n1. 예산\n앞서 정한 소속:\nP1 → 1"
+    )
+
+
+def test_전사를_실으면_전사가_먼저이고_요약에는_근거_줄_번호만_붙는다() -> None:
+    """끝 마무리는 전사 전체를 읽으므로 근거 발화를 줄 옆에 겹쳐 싣지 않습니다."""
+    request = replace(REQUEST, transcript=((3, "가 발화"), (7, "나 발화")))
+    assert render_settle_request(request).startswith(
+        "전사:\n3 가 발화\n7 나 발화\n\n요약:\nP1 (DECISION) 예산을 줄인다 — 근거 줄 3\n"
     )
 
 
@@ -111,5 +121,5 @@ async def test_outage_on_every_attempt_is_raised_not_empty() -> None:
 
             return RunnableLambda(invoke)
 
-    with pytest.raises(TimeoutError):
+    with pytest.raises(LiveModelRetryableError):
         await _settler(Down()).settle_agendas(REQUEST, "run")

@@ -154,6 +154,9 @@ def _summary(value: dict[str, Any]) -> MeetingSummaryBody:
 def _section(value: dict[str, Any]) -> dict[str, Any]:
     """안건의 순번은 보관에만 두고, 소속은 명제 id 목록으로 냅니다. 순서는 server 가 정합니다."""
     section = {k: v for k, v in value.items() if k not in ("ordinal", "members")}
+    if section.get("agenda_id") and not section.get("ref"):
+        # 늦은 회의 중 쓰기가 이 안건을 지웠어도 server 가 누적 callback 사이에서 같은 id 로 잇습니다(APP-1116)
+        section["ref"] = section["agenda_id"]
     return {**section, "proposal_ids": [member["id"] for member in value["members"]]}
 
 

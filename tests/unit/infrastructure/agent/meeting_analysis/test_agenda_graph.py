@@ -284,9 +284,9 @@ def summarizer(
     *,
     settle_seconds: float = 1,
 ) -> LangGraphAgendaSummarizer:
-    settlement = MeetingAgendaSettlement(
-        prior or Prior(), settler or Settler(), load_policies().agendas
-    )
+    # 실시간 끝 마무리 기다림은 test_handoff_wait 가 봅니다. 여기서는 실제 시간을 기다리지 않습니다
+    agendas = load_policies().agendas.model_copy(update={"handoff_wait_seconds": 0})
+    settlement = MeetingAgendaSettlement(prior or Prior(), settler or Settler(), agendas)
     return LangGraphAgendaSummarizer(generator, policy, settlement, settle_seconds)
 
 

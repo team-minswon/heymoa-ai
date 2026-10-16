@@ -1,16 +1,50 @@
-# 안건 확정(APP-1054). 회의 중 일꾼과 회의 뒤 요약이 같은 호출 `live` 와 지시문 `agenda/settle` 을 씁니다.
-# 값은 실시간 안건 실험(exp/live-agenda 13fc9bcb)의 채택값입니다.
-every_batches: 8
+# 회의 중 연결(APP-924)과 회의 뒤 확정(APP-1054).
+# 주기는 APP-924 결정(4묶음)이고, 관계도 병렬 트랙 실험에서 안건과 같은 4묶음으로 정했습니다(2묶음은 재현 차이 없이 입력 +20%).
+every_batches: 4
+relation_every_batches: 4
 fresh_until_proposals: 60
 representatives: 3
 empty_attempts: 3
-evidence_chars: 100
 lease_seconds: 240
 poll_seconds: 5
+# 회의 중 두 호출은 병렬로 돌고 추론을 쓰지 않습니다. 추론 출력이 호출 시한을 넘겨 안건까지 멈춘 실측이 근거입니다.
 live:
+  model: openai/gpt-6-luna
+  effort: none
+  prompt: agenda/settle
+  timeout_seconds: 60
+relation:
+  model: openai/gpt-6-luna
+  effort: none
+  prompt: live/relate
+  timeout_seconds: 60
+# 회의 끝 마무리의 안건 호출. 같은 thread 의 마지막 한 번이라 모델·추론은 회의 중과 같고, 입력만 전사 전체입니다.
+closing:
+  model: openai/gpt-6-luna
+  effort: none
+  prompt: live/agenda_close
+  timeout_seconds: 60
+# 관계 후보: 같은 창 새 명제 + 가까운 직전 안건의 소속 + 가중치 합 검색. 값은 병렬 트랙 실험(21회의)의 채택값입니다.
+relation_candidates:
+  sources: [INSIGHT, STATUS_REPORT, ISSUE]
+  targets: [DECISION]
+  near_sequences: 60
+  agenda_groups: 1
+  retrieved: 2
+  # 실험 판에는 상한이 없었습니다. 옛 관계 흐름의 전체 상한(30)을 안전선으로 둡니다.
+  max_candidates: 30
+  semantic_weight: 0.5
+  distance_weight: 0.25
+  near_bonus: 0.25
+  kind_bonus:
+    INSIGHT: 0.5
+final:
   model: openai/gpt-6-luna
   effort: medium
   prompt: agenda/settle
   timeout_seconds: 60
+# 회의 뒤 확정이 실시간의 끝 마무리를 기다리는 시간. server APP-1116(끝난 노트 안건 쓰기)과 같이 나갑니다.
+# 회의 뒤 분석 실행 기한(300초)에서 확정 예산(60)과 그 뒤 두 단계(2×90)를 뺀 60초 안쪽입니다.
+handoff_wait_seconds: 45
 # 확정은 증분 1호출(실측 p95 29초)이라 호출 상한 60초 한 번이면 됩니다. 넘으면 회의 중 마지막 확정으로 물러섭니다.
 final_budget_seconds: 60

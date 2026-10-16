@@ -25,21 +25,10 @@ import httpx
 from heymoa.application.dto.json_value import JsonValue
 from heymoa.application.dto.live import ClassificationResultDto, LiveSnapshotDto
 from heymoa.application.dto.live.dispatch import ApplyResultDto
-from heymoa.application.dto.relations import RelationQueryDto
-from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.live.judge import JudgeQuestion, PropositionJudge
-from heymoa.application.interfaces.relations import RelationEventRepository, RelationJudge
-from heymoa.application.services.relations.stage import RelationStage
 from heymoa.domain.value_objects.proposal import ProposalKind
-from heymoa.domain.value_objects.relation_lifecycle import (
-    RelationEventVo,
-    RelationStatus,
-    fold_relation_events,
-)
 from heymoa.infrastructure.agent.live.classifier import build_live_context_classifier
 from heymoa.infrastructure.agent.live.inputs.vectors import QueryVectors
-from heymoa.infrastructure.agent.live.relations.jev_judge import JevRelationJudge
-from heymoa.infrastructure.agent.live.relations.judge import LiveRelationJudge
 from heymoa.infrastructure.config.settings import DatabaseSettings, LlmSettings
 from heymoa.infrastructure.llm.decisions import JevDecisions
 from heymoa.infrastructure.llm.embeddings import build_embeddings
@@ -47,10 +36,8 @@ from heymoa.infrastructure.llm.prompts import PromptSource, ResolvedPrompt, Stat
 from heymoa.infrastructure.llm.registry import ModelRegistry
 from heymoa.infrastructure.persistence.search import ProposalIndexDao
 from heymoa.infrastructure.persistence.search.transcript_unit_dao import TranscriptUnitDao
-from heymoa.infrastructure.policies.live import configured_model_version
 from heymoa.infrastructure.policies.loading import load_policies
 from tests.doubles.database import database_for
-from tests.doubles.live_progress import FakeLiveProgresses
 from tests.replay import lane
 from tests.replay.cli import LiveUsage
 from tests.replay.session import Utterance
@@ -59,23 +46,21 @@ __all__ = ["ARMS", "RecordingPrompts"]
 
 ARMS: dict[str, dict[str, Any]] = {
     # 도입 전: 운영 게이트 150/15, 운영 리트리버, 거름 없음, 관계는 LLM(실험 기준선과 같은 판정자).
-    "before": {"gate": (150, 15.0), "answer_rule": False, "judge": False, "relations": "llm"},
+    "before": {"gate": (150, 15.0), "answer_rule": False, "judge": False},
     # 도입 후: 게이트 150/30, 답변 규칙 ＋ Jev 필터, 관계는 Jev.
-    "after": {"gate": (150, 30.0), "answer_rule": True, "judge": True, "relations": "jev"},
+    "after": {"gate": (150, 30.0), "answer_rule": True, "judge": True},
     # 운영 배포 그대로입니다. 지금 운영(전)과 이번 배포(후) 모두 관계 스위치가 꺼져 있습니다.
     "deploy-before": {
         "gate": (150, 15.0),
         "answer_rule": False,
         "judge": False,
-        "relations": "off",
     },
-    "deploy-after": {"gate": (300, 20.0), "answer_rule": True, "judge": True, "relations": "off"},
+    "deploy-after": {"gate": (300, 20.0), "answer_rule": True, "judge": True},
     # 두 단계(APP-773): 운영 배포에서 Jev 거름 대신 정밀 판정 모델이 새 결정·할 일·현안을 다시 봅니다.
     "two-stage": {
         "gate": (300, 20.0),
         "answer_rule": True,
         "judge": False,
-        "relations": "off",
         "precision": True,
     },
     # 조용함 게이트(APP-761): 두 단계 위에 발화가 끊기면 시간 상한을 기다리지 않고 섭니다.
@@ -84,7 +69,6 @@ ARMS: dict[str, dict[str, Any]] = {
         "quiet": 3.0,
         "answer_rule": True,
         "judge": False,
-        "relations": "off",
         "precision": True,
     },
     "quiet-6": {
@@ -92,7 +76,6 @@ ARMS: dict[str, dict[str, Any]] = {
         "quiet": 6.0,
         "answer_rule": True,
         "judge": False,
-        "relations": "off",
         "precision": True,
     },
     # 도입 후에서 거름만 끈 조건입니다. 게이트와 거름의 몫을 가릅니다.
@@ -100,14 +83,12 @@ ARMS: dict[str, dict[str, Any]] = {
         "gate": (150, 30.0),
         "answer_rule": False,
         "judge": False,
-        "relations": "jev",
     },
     # 거름을 인사이트·현황에만 거는 조건입니다. 결정·할 일·이슈는 거르지 않습니다.
     "after-core": {
         "gate": (150, 30.0),
         "answer_rule": True,
         "judge": True,
-        "relations": "jev",
         "screened_kinds": ["INSIGHT", "STATUS_REPORT"],
     },
     # 리트리버 조건(도입 후 위). 식별자만 = 지금까지의 실험 재생이 쓰던 순위입니다.
@@ -115,28 +96,24 @@ ARMS: dict[str, dict[str, Any]] = {
         "gate": (150, 30.0),
         "answer_rule": True,
         "judge": True,
-        "relations": "jev",
         "retrieval": {"surface_weight": 0.0, "semantic_weight": 0.0, "revival_weight": 0.0},
     },
     "r-semantic": {
         "gate": (150, 30.0),
         "answer_rule": True,
         "judge": True,
-        "relations": "jev",
         "retrieval": {"semantic_weight": 2.0, "identifier_weight": 0.5},
     },
     "r-no-identifier": {
         "gate": (150, 30.0),
         "answer_rule": True,
         "judge": True,
-        "relations": "jev",
         "retrieval": {"identifier_weight": 0.0},
     },
     "r-k20": {
         "gate": (150, 30.0),
         "answer_rule": True,
         "judge": True,
-        "relations": "jev",
         "retrieval": {"rrf_k": 20},
     },
 }
@@ -184,37 +161,6 @@ class _MeteredJudge(PropositionJudge):
             raise
         finally:
             self._meter.ms.append(round((time.perf_counter() - started) * 1000))
-
-
-class _MeteredRelations(RelationJudge):
-    def __init__(self, inner: RelationJudge, meter: _Meter) -> None:
-        self._inner = inner
-        self._meter = meter
-
-    async def judge_relations(self, query: RelationQueryDto) -> Mapping[str, Sequence[int]]:
-        self._meter.calls += 1
-        started = time.perf_counter()
-        try:
-            return await self._inner.judge_relations(query)
-        except Exception:
-            self._meter.errors += 1
-            raise
-        finally:
-            self._meter.ms.append(round((time.perf_counter() - started) * 1000))
-
-
-class _Ledger(RelationEventRepository):
-    def __init__(self) -> None:
-        self.events: dict[Tsid, list[RelationEventVo]] = {}
-
-    async def find_all_by_note_id(self, note_id: Tsid) -> tuple[RelationEventVo, ...]:
-        return tuple(self.events.get(note_id, ()))
-
-    async def save_all(
-        self, note_id: Tsid, cycle_key: Tsid, events: Sequence[RelationEventVo]
-    ) -> tuple[str | None, ...]:
-        self.events.setdefault(note_id, []).extend(events)
-        return (None,) * len(events)
 
 
 @dataclass(slots=True)
@@ -301,7 +247,7 @@ async def _run(arm_name: str, limit: int | None, concurrency: int) -> None:
         model=policies.live.judge.model,
         timeout_seconds=policies.lane.judge_timeout_seconds,
     )
-    filter_meter, relation_meter = _Meter(), _Meter()
+    filter_meter = _Meter()
     judge = _MeteredJudge(jev, filter_meter) if arm["judge"] else None
     judgement = policies.live.judge.model_copy(
         update={
@@ -310,31 +256,6 @@ async def _run(arm_name: str, limit: int | None, concurrency: int) -> None:
             if "screened_kinds" in arm
             else None,
         }
-    )
-    ledger = _Ledger()
-    relation_judge: RelationJudge
-    if arm["relations"] == "jev":
-        relation_judge = JevRelationJudge(
-            _MeteredJudge(jev, _Meter()), threshold=policies.relations.judge_threshold
-        )
-    else:
-        spec = policies.live.context
-        relation_judge = LiveRelationJudge(
-            registry.chat_model(spec, max_retries=0, output_token_limit=spec.output_token_limit),
-            configured_model_version(spec),
-            policies.relations,
-        )
-    relations = (
-        None
-        if arm["relations"] == "off"
-        else RelationStage(
-            ledger,
-            FakeLiveProgresses(),
-            _MeteredRelations(relation_judge, relation_meter),
-            policies.relations,
-            index,
-            policies.live.retrieval.model_copy(update=arm.get("retrieval", {})),
-        )
     )
     token_threshold, time_threshold = arm["gate"]
     payloads = [json.loads(line) for line in sys.stdin if line.strip()]
@@ -356,23 +277,14 @@ async def _run(arm_name: str, limit: int | None, concurrency: int) -> None:
                 units=TranscriptUnitDao(database),
                 judge=judge,
                 judgement=judgement,
-                relations=relations,
                 recorder=recorder,
             )
-            events = ledger.events.get(report.note_id, []) if report.note_id else []
-            edges = [
-                {"source": e.source, "target": e.target, "kind": e.kind, "status": s.status.value}
-                for e, s in fold_relation_events(events).items()
-            ]
+            # 관계는 회의 중 연결 thread(APP-924)가 내고 이 재생은 분류·색인까지라 관계 칸을 싣지 않습니다
             return {
                 "arm": arm_name,
                 **report.to_json(),
                 "cycleLog": recorder.cycles,
                 "finalProposals": report.final,
-                "edges": edges,
-                "proposedEdges": sum(
-                    1 for e in edges if e["status"] == RelationStatus.PROPOSED.value
-                ),
             }
 
     for done in asyncio.as_completed([one(p) for p in payloads]):
@@ -399,11 +311,6 @@ async def _run(arm_name: str, limit: int | None, concurrency: int) -> None:
                     "calls": filter_meter.calls,
                     "errors": filter_meter.errors,
                     "ms": filter_meter.ms,
-                },
-                "relationJudge": {
-                    "calls": relation_meter.calls,
-                    "errors": relation_meter.errors,
-                    "ms": relation_meter.ms,
                 },
             }
         ),

@@ -38,11 +38,10 @@ def _gate(*, relations: bool) -> tuple[int, timedelta]:
         observability=ObservabilitySettings(),
         stream=StreamSettings(),
     )
-    worker, _ = live_dispatch(
+    worker = live_dispatch(
         settings,
         POLICIES,
         httpx.AsyncClient(),
-        cast(Any, None),
         cast(Any, None),
         cast(Any, None),
         registry=registry_for(_DATABASE, cast(Any, None)),

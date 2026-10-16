@@ -28,7 +28,7 @@ STRANGER = "0K9GVJT2C4B02"
 DECISION = "목요일에 배포한다"
 """확정한 결정입니다. 항목 id 순이라 할 일보다 먼저 와서 K1 이 됩니다."""
 
-IMPLEMENTS_LABEL = load_policies().relations.rule("IMPLEMENTS").label
+REASON_LABEL = load_policies().relations.rule("SUPPORTS").label
 """할 일 → 결정 실행 관계의 표시 이름입니다. 승인 관계에는 AI 가 보낸 이름이 그대로 저장됩니다."""
 
 Call = Callable[..., tuple[int, list[str]]]
@@ -133,10 +133,10 @@ def test_관계_확장_조회가_서버의_승인_관계와_끝점을_돌려줍�
     turn_frames: Frames,
     fake_model: FakeModel,
 ) -> None:
-    """K1 의 실행인 할 일은 관계 확장 조회로 도구 결과에 들어옵니다.
+    """K1 을 택하게 한 이유는 관계 확장 조회로 도구 결과에 들어옵니다.
 
-    관계는 할 일 → 결정(IMPLEMENTS)이라 K1 로 들어오는 관계입니다. 한 단계 확장은 들어오고 나가는
-    관계를 함께 따라가므로 할 일이 들어옵니다.
+    관계는 인사이트 → 결정(SUPPORTS, 회의 중 관계 thread 의 「결정의 이유」)이라 K1 로 들어오는 관계입니다.
+    한 단계 확장은 들어오고 나가는 관계를 함께 따라가므로 그 인사이트가 들어옵니다.
 
     도구 본문은 프레임이 아니라 탐색 agent 의 다음 모델 입력(`function_call_output`)에 실리므로 가짜
     모델이 이 턴에 본 입력 전체에서 확인합니다.
@@ -150,5 +150,5 @@ def test_관계_확장_조회가_서버의_승인_관계와_끝점을_돌려줍�
     # 위임은 단계 줄로 서지 않고 탐색 안의 도구 호출만 섭니다(APP-848). 그 하나가 시작·결과 짝을 이룹니다.
     assert (
         events.count("tool_call_start") == events.count("tool_call_result") == 1,
-        IMPLEMENTS_LABEL in output and "배포 체크리스트는 제가 할게요" in output,
+        REASON_LABEL in output and "목요일에는 사용자 접속이 가장 적다" in output,
     ) == (True, True)

@@ -47,7 +47,7 @@ async def test_색인한_회의가_있으면_관계를_깨웁니다() -> None:
         _Observer(),
         interval_seconds=5,
         sleep=_stop,
-        wake_relations=lambda: wakes.append(None),
+        wake_link=lambda: wakes.append(None),
     )
     try:
         await worker.run()
@@ -63,7 +63,7 @@ async def test_색인한_회의가_없으면_관계를_깨우지_않습니다() 
         _Observer(),
         interval_seconds=5,
         sleep=_stop,
-        wake_relations=lambda: wakes.append(None),
+        wake_link=lambda: wakes.append(None),
     )
     try:
         await worker.run()

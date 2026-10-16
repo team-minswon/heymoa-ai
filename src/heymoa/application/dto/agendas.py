@@ -6,6 +6,9 @@ from heymoa.domain.value_objects.proposal import ProposalKind
 __all__ = [
     "AgendaDto",
     "DueNoteDto",
+    "ApplyStepDto",
+    "LinkRunDto",
+    "SettleStepDto",
     "NoteAgendasDto",
     "SettleAnswerDto",
     "SettleProposalDto",
@@ -88,6 +91,8 @@ class SettleRequestDto:
     proposals: tuple[SettleProposalDto, ...]
     prior_titles: tuple[tuple[str, bool], ...]
     prior_members: tuple[tuple[Tsid, int], ...]
+    transcript: tuple[tuple[int, str], ...] = ()
+    """(sequence, 본문) 전사입니다. 회의 끝 마무리만 싣고, 실으면 명제의 근거 발화 대신 줄 번호만 봅니다."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -109,10 +114,62 @@ class SettleAnswerDto:
 
 @dataclass(frozen=True, slots=True)
 class DueNoteDto:
-    """회의 중 확정을 할 때가 된 회의입니다."""
+    """안건이나 관계 중 하나라도 할 차례가 된 회의입니다."""
 
     note_id: Tsid
     processed_batches: int
     """지금까지 처리를 마친 묶음 수입니다. 확정이 끝나면 이 값을 반영한 수로 남깁니다."""
     watermark_sequence: int
     """처리를 마친 마지막 발화 sequence 입니다. 확정의 `as_of_sequence` 가 됩니다."""
+    agenda_settled_batches: int = 0
+    """안건 thread 가 마지막으로 반영한 묶음 수입니다."""
+    relation_settled_batches: int = 0
+    """관계 thread 가 마지막으로 반영한 묶음 수입니다."""
+    ended: bool = False
+    """회의 end 가 찍혔고 마지막 묶음까지 처리·색인됐습니다. 주기와 무관하게 남은 구간을 마무리합니다."""
+    pending_endpoint_changes: int = 0
+    """관계 thread 가 아직 반응하지 않은 끝점 변화 수입니다. 끝난 회의는 이것만 남아도 관계를 마무리합니다."""
+
+    def is_agenda_due(self, every: int) -> bool:
+        """안건 thread 를 돌릴 차례인가입니다. 끝난 회의는 늘 차례입니다 — 끝 마무리는 남은 묶음이 없어도 전사
+        전체로 한 번 다시 확정합니다."""
+        return self.ended or self._is_due(self.agenda_settled_batches, every)
+
+    def is_relation_due(self, every: int) -> bool:
+        if self.ended and self.pending_endpoint_changes:
+            return True
+        return self._is_due(self.relation_settled_batches, every)
+
+    def _is_due(self, settled: int, every: int) -> bool:
+        left = self.processed_batches - settled
+        return left > 0 if self.ended else left >= every
+
+
+@dataclass(frozen=True, slots=True)
+class LinkRunDto:
+    """회의 하나의 연결 thread 를 한 번 돌린 결과입니다."""
+
+    resumed: bool
+    """밀린 실행을 이어 돌렸으면 참입니다."""
+    applied: bool
+    """server 에 썼으면 참입니다. 빈 답·담당 잃음·거절·회의 끝이면 거짓입니다."""
+    lost_claim: bool = False
+    """적용 직전에 담당을 잃어 적용도 커서 전진도 하지 않았습니다. 넘겨받은 쪽이 같은 thread 를 이어 돌립니다."""
+    consumed: str | None = None
+    """다시 해도 같은 실패라 소비하고 넘어간 오류 종류입니다. 커서는 전진했습니다."""
+
+
+@dataclass(frozen=True, slots=True)
+class SettleStepDto:
+    """안건 thread 확정 걸음의 결과입니다. 소비한 실패면 `agendas` 가 비고 오류 종류가 남습니다."""
+
+    agendas: NoteAgendasDto | None
+    consumed: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class ApplyStepDto:
+    """적용 걸음의 결과입니다. 소비한 실패면 `applied` 가 거짓이고 오류 종류가 남습니다."""
+
+    applied: bool
+    consumed: str | None = None

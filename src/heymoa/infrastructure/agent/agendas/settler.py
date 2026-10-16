@@ -5,8 +5,10 @@ from typing import Any
 from langchain_core.messages import HumanMessage
 from langchain_core.runnables import RunnableConfig
 from langchain_core.runnables.config import ensure_config, merge_configs
+from pydantic import ValidationError
 
 from heymoa.application.dto.agendas import SettleAnswerDto, SettleRequestDto
+from heymoa.application.interfaces.live.errors import LiveModelRetryableError
 from heymoa.application.policies.agendas import AgendaSettlePolicy
 from heymoa.application.policies.meeting_analysis import MeetingCall
 from heymoa.infrastructure.agent.agendas.model_io import (
@@ -54,7 +56,7 @@ class LangChainAgendaSettler:
         self, request: SettleRequestDto, run_key: str
     ) -> SettleAnswerDto | None:
         schema = settle_output(len(request.proposals))
-        rendered = render_settle_request(request, self._policy.evidence_chars)
+        rendered = render_settle_request(request)
         transient: Exception | None = None
         for attempt in range(1, self._policy.empty_attempts + 1):
             try:
@@ -74,7 +76,7 @@ class LangChainAgendaSettler:
             logger.warning("안건 확정 빈 답: run_key=%s attempt=%s", run_key, attempt)
         # 마지막 시도까지 장애였으면 빈 답이 아니라 실패입니다
         if transient is not None:
-            raise transient
+            raise LiveModelRetryableError("안건 확정이 일시 장애로 끝났습니다") from transient
         return None
 
     async def _call_model(
@@ -118,5 +120,8 @@ def _parse_output(response: Any, schema: type[SettleOutput]) -> SettleOutput | N
     """구조화 출력을 읽습니다. 못 읽으면 None 이고 부르는 쪽이 빈 답처럼 다시 부릅니다."""
     parsed = response.get("parsed") if isinstance(response, dict) else None
     if isinstance(parsed, dict):
-        parsed = schema.model_validate(parsed)
+        try:
+            parsed = schema.model_validate(parsed)
+        except ValidationError:
+            return None
     return parsed if isinstance(parsed, SettleOutput) else None
