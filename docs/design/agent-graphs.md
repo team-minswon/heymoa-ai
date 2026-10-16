@@ -13,7 +13,7 @@
 | 회의 뒤 분석 | 요청한 영역을 서로 기다리지 않고 함께 돌리고 끝나는 대로 냄. checkpoint 없음 | `agent/analysis/meeting_graph.py` · 아래 |
 | 회의 Summary 안건 경로 | 경계 → 해석(Send)·종합 → 나뉜 안건의 조각 결론 대조(Send) → 조립. 회의 그래프의 SUMMARY 노드 안에서 돈다 | `agent/analysis/agenda_graph.py` · 아래 |
 | 실시간 분류 | 직선 4노드. 임베딩·색인·모델 세 호출이고 노드는 순수 함수를 부른다(APP-452) | `agent/live/graph.py` |
-| 실시간 관계 | 도착 모으기 → 도착마다 판정(Send) → 이력 반영. 분류 cycle 밖에서 돈다(APP-775) | `agent/live/relations/graph.py` · [live-lane](live-lane.md#관계-흐름) |
+| 실시간 연결 | 회의마다 thread 둘(안건 ∥ 관계). 각각 호출 → 담당 확인 → 적용 → 커서 전진, DB checkpoint 로 밀린 실행을 이어 돈다. 분류 cycle 밖에서 4묶음마다(APP-924) | `agent/live/link/` · [live-lane](live-lane.md) |
 
 프로젝트 개념 요약은 호출 하나라 그래프가 없다(`agent/analysis/project.py`).
 

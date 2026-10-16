@@ -162,7 +162,6 @@ flowchart LR
 | 답변 규칙 | 근거 발화 바로 앞이 물음이고 근거 발화 자체는 물음이 아닌 명제를 버린다 | `application/services/live/screening.py` |
 | 정밀 판정 | 위 「두 단계 분류」. 분류 그래프 안의 노드이고, 분류기는 노드가 끝날 때마다 결과를 낸다(`stream_results`: 추출 → 판정). cycle 은 `model_timeout_seconds` 안에 나온 마지막 결과를 쓴다 — 판정이 그 마감에 끊기면 추출 결과로 서고 `precision.skipped{reason=cancelled}` 로 센다. 추출 전에 끊기면 실패다. 판정 자체 상한(`precision_judge.timeout_seconds`)은 따로 건다 | `agent/live/precision.py` · `agent/live/classifier.py` · `application/services/live_dispatch/cycle.py` |
 | Jev 필터 | `precision_judge` 가 모델 판정이 아닐 때만. 새 명제마다 Noul 하나. 문턱 아래는 `SCREENED_JUDGE` 로 버리고, 통과분 점수는 revision `metadata` 에 내부용으로만 싣는다. 점수는 확률이 아니라 순위다. 물음 상한(`max_questions_per_call`)을 넘은 명제는 싣지 않고 판정 없이 통과시키며, 그 수를 `heymoa.live_context.judge_truncated` 로 센다 | `PropositionJudge` port · `llm/decisions.py` |
-| Jev 관계 | 도착 명제마다 Jev 한 호출, 그 안에서 관계 × 후보마다 Noul 하나. 필터 질문과는 따로 부른다(Jev 는 호출 예산에 안 센다, 09-28). 기준 문장은 `relations.yml` 의 `holds`·`not_holds`. 질문 하나의 후보 상한(`max_candidates_per_question`)에 잘려 못 물은 수를 `heymoa.live_context.relation_question`{outcome=truncated} 로 센다 | `agent/live/relations/jev_judge.py` |
 
 판정 실패·timeout 은 전부 통과이고 lane 은 계속 돈다.
 
@@ -208,10 +207,9 @@ flowchart LR
 AI 에 남는 실시간 상태는 노트당 `live_context_progress` 셋(워터마크·경계·lane 상태)과 시도 로그
 `live_context_attempts` 하나다. 워터마크는 처리했거나 대기 칸으로 넘긴 마지막 sequence 다.
 
-관계의 도착은 스냅숏의 열린 명제 중 관계 판정을 아직 안 받은 것이다(먼저 생긴 것부터 cycle 당
-`relations.yml` 의 `max_arrivals`). 관계 이력에는 간선이 선 명제만 남으므로, 관계 없음으로
-끝난 명제까지 `live_context_progress.relation_judged` 에 적어 다시 묻지 않는다. 직전 배치의 경계로
-가르지 않아 재처리로 늦게 선 명제도 빠지지 않는다. 관계 thread 가 새 명제를 고를 때 읽는다.
+관계 thread 의 새 명제는 열린 명제 중 관계를 아직 안 본 것이다. 관계 이력에는 간선이 선 명제만 남으므로,
+관계 없음으로 끝난 명제까지 `live_context_progress.relation_judged` 에 적어 다시 묻지 않는다. 직전 배치의
+경계로 가르지 않아 재처리로 늦게 선 명제도 빠지지 않는다.
 
 관계 이력은 서버 관계 원장(`POST`·`GET /internal/v1/notes/{noteId}/relation-events`, `HttpRelationLedger`)에
 쓴다(APP-922). 판정 바퀴 하나가 요청 하나이고 바퀴 식별자(`cycleKey`)가 멱등 키다. 실패한 묶음은 그대로 다시
@@ -264,7 +262,7 @@ lane 이 서는 자리: 인증 → `BLOCKED_AUTH`(재기동으로만 해제), �
 | `reprocess_backoff_seconds` · `reprocess_backoff_max_seconds` | `FAILED` 구간을 다시 들기까지의 대기. 회차마다 두 배 | 30 / 1800 |
 | `model_timeout_seconds` · `judge_timeout_seconds` | 호출 마감. 쓰기는 끝까지 간다 | 60 / 10 |
 | `idle_lane_stop_seconds` | 끝이 오지 않은 채 전사가 멈춘 회의를 `STOPPED_IDLE` 로 내리기까지 | 86400 |
-| `judge_enabled` | Jev 필터와 Jev 관계 판정. 회의 본문이 판정 제공자로 나간다(2026-09-29 결정). 짝 검사는 가짜 모델에 decisions 가 없어 끈다 | 켬 |
+| `judge_enabled` | Jev 필터. 회의 본문이 판정 제공자로 나간다(2026-09-29 결정). 짝 검사는 가짜 모델에 decisions 가 없어 끈다 | 켬 |
 | `LIVE_RELATIONS_ENABLED`(env) | 관계 thread. 꺼지면 관계 주기가 도래하지 않고 끝점 변화도 적지 않는다. 안건 thread 는 돈다 | 켬 |
 
 처리 지연 목표는 p95 15 초이고 지표이지 마감이 아니다. 15 초를 넘긴 배치는 느린 것이지 잃는 것이 아니며 손실 목표는 0 이다. 배치 대기를 더한 체감 지연(`heymoa.live_context.stage.duration` 의 stage `perceived`)의 목표는 p95 30 초다([ADR](../decisions/2026-09-28-live-stream-consumption.md)).

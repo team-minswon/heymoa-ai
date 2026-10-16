@@ -25,15 +25,8 @@ import httpx
 from heymoa.application.dto.json_value import JsonValue
 from heymoa.application.dto.live import ClassificationResultDto, LiveSnapshotDto
 from heymoa.application.dto.live.dispatch import ApplyResultDto
-from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.live.judge import JudgeQuestion, PropositionJudge
-from heymoa.application.interfaces.relations import RelationEventRepository
 from heymoa.domain.value_objects.proposal import ProposalKind
-from heymoa.domain.value_objects.relation_lifecycle import (
-    RelationEventVo,
-    RelationStatus,
-    fold_relation_events,
-)
 from heymoa.infrastructure.agent.live.classifier import build_live_context_classifier
 from heymoa.infrastructure.agent.live.inputs.vectors import QueryVectors
 from heymoa.infrastructure.config.settings import DatabaseSettings, LlmSettings
@@ -170,20 +163,6 @@ class _MeteredJudge(PropositionJudge):
             self._meter.ms.append(round((time.perf_counter() - started) * 1000))
 
 
-class _Ledger(RelationEventRepository):
-    def __init__(self) -> None:
-        self.events: dict[Tsid, list[RelationEventVo]] = {}
-
-    async def find_all_by_note_id(self, note_id: Tsid) -> tuple[RelationEventVo, ...]:
-        return tuple(self.events.get(note_id, ()))
-
-    async def save_all(
-        self, note_id: Tsid, cycle_key: Tsid, events: Sequence[RelationEventVo]
-    ) -> tuple[str | None, ...]:
-        self.events.setdefault(note_id, []).extend(events)
-        return (None,) * len(events)
-
-
 @dataclass(slots=True)
 class _Recorder:
     """cycle 마다 모델에게 보인 후보와 낸 변경을 적습니다. 서버 자리에서 부릅니다."""
@@ -268,7 +247,7 @@ async def _run(arm_name: str, limit: int | None, concurrency: int) -> None:
         model=policies.live.judge.model,
         timeout_seconds=policies.lane.judge_timeout_seconds,
     )
-    filter_meter, relation_meter = _Meter(), _Meter()
+    filter_meter = _Meter()
     judge = _MeteredJudge(jev, filter_meter) if arm["judge"] else None
     judgement = policies.live.judge.model_copy(
         update={
@@ -278,7 +257,6 @@ async def _run(arm_name: str, limit: int | None, concurrency: int) -> None:
             else None,
         }
     )
-    ledger = _Ledger()
     token_threshold, time_threshold = arm["gate"]
     payloads = [json.loads(line) for line in sys.stdin if line.strip()]
     if limit is not None:
@@ -301,20 +279,12 @@ async def _run(arm_name: str, limit: int | None, concurrency: int) -> None:
                 judgement=judgement,
                 recorder=recorder,
             )
-            events = ledger.events.get(report.note_id, []) if report.note_id else []
-            edges = [
-                {"source": e.source, "target": e.target, "kind": e.kind, "status": s.status.value}
-                for e, s in fold_relation_events(events).items()
-            ]
+            # 관계는 회의 중 연결 thread(APP-924)가 내고 이 재생은 분류·색인까지라 관계 칸을 싣지 않습니다
             return {
                 "arm": arm_name,
                 **report.to_json(),
                 "cycleLog": recorder.cycles,
                 "finalProposals": report.final,
-                "edges": edges,
-                "proposedEdges": sum(
-                    1 for e in edges if e["status"] == RelationStatus.PROPOSED.value
-                ),
             }
 
     for done in asyncio.as_completed([one(p) for p in payloads]):
@@ -341,11 +311,6 @@ async def _run(arm_name: str, limit: int | None, concurrency: int) -> None:
                     "calls": filter_meter.calls,
                     "errors": filter_meter.errors,
                     "ms": filter_meter.ms,
-                },
-                "relationJudge": {
-                    "calls": relation_meter.calls,
-                    "errors": relation_meter.errors,
-                    "ms": relation_meter.ms,
                 },
             }
         ),
