@@ -1,4 +1,4 @@
-"""확정한 안건(없으면 개수 경계)으로 명제를 안건과 해석 처리 단위로 나누는 규칙입니다. 모델 없이 코드가 정합니다."""
+"""확정한 안건(없으면 개수 경계)으로 명제를 안건으로 나누는 규칙입니다. 모델 없이 코드가 정합니다."""
 
 from datetime import date
 
@@ -24,13 +24,9 @@ from heymoa.domain.value_objects.proposal import CloseReason, ProposalKind, Prop
 
 POLICY = AgendaSummaryPolicy(
     min_agenda_proposals=3,
-    max_unit_proposals=12,
+    fallback_agenda_proposals=12,
     unit_timeout_seconds=60,
     max_concurrency=16,
-    synthesize_with_reading=True,
-    max_lead_decisions=7,
-    screen_lead_candidates=True,
-    reconcile_split_conclusions=True,
 )
 
 
@@ -104,7 +100,7 @@ def test_확정한_안건이_없으면_개수로_자른다() -> None:
 def test_빈_회의는_안건이_없다() -> None:
     agendas = build_agendas(ProposalTimeline.of(meeting()), POLICY)
 
-    assert (agendas.segments, agendas.units) == ((), ())
+    assert agendas.segments == ()
 
 
 def settled(*agendas: AgendaDto) -> NoteAgendasDto:
@@ -118,7 +114,7 @@ def agenda(ref_: str, *members: int, title: str = "일정") -> AgendaDto:
 def test_확정한_안건의_명제는_첫_인용_발화_순으로_놓는다() -> None:
     inputs = meeting(proposal(1, 3), proposal(2, 1), proposal(3, 2))
     (segment,) = build_settled_agendas(
-        ProposalTimeline.of(inputs), settled(agenda("a1", 1, 2, 3)), POLICY
+        ProposalTimeline.of(inputs), settled(agenda("a1", 1, 2, 3))
     ).segments
 
     assert segment.proposals == (ref(2), ref(3), ref(1))
@@ -126,14 +122,14 @@ def test_확정한_안건의_명제는_첫_인용_발화_순으로_놓는다() -
 
 def test_확정한_소속은_발화_순으로_연속이_아니어도_된다() -> None:
     segments = build_settled_agendas(
-        ProposalTimeline.of(flat(4)), settled(agenda("a1", 1, 3), agenda("a2", 2, 4)), POLICY
+        ProposalTimeline.of(flat(4)), settled(agenda("a1", 1, 3), agenda("a2", 2, 4))
     ).segments
 
     assert [s.proposals for s in segments] == [(ref(1), ref(3)), (ref(2), ref(4))]
 
 
 def test_어느_안건에도_없는_명제는_어느_안건에도_놓지_않는다() -> None:
-    agendas = build_settled_agendas(ProposalTimeline.of(flat(3)), settled(agenda("a1", 1)), POLICY)
+    agendas = build_settled_agendas(ProposalTimeline.of(flat(3)), settled(agenda("a1", 1)))
 
     assert [s.proposals for s in agendas.segments] == [(ref(1),)]
 
@@ -142,7 +138,6 @@ def test_다루지_않은_안건은_명제_없이_안건으로_남는다() -> No
     agendas = build_settled_agendas(
         ProposalTimeline.of(flat(2)),
         settled(agenda("a1", 1, 2), agenda("a2", title="예산")),
-        POLICY,
     )
 
     assert [(s.title, s.proposals) for s in agendas.segments] == [
@@ -151,36 +146,35 @@ def test_다루지_않은_안건은_명제_없이_안건으로_남는다() -> No
     ]
 
 
-def test_명제_없는_안건에는_처리_단위가_없다() -> None:
+def test_비어_있는_첫_안건도_확정_순서를_유지합니다() -> None:
     agendas = build_settled_agendas(
         ProposalTimeline.of(flat(2)),
         settled(agenda("a1", title="예산"), agenda("a2", 1, 2)),
-        POLICY,
     )
 
-    assert [u.agenda for u in agendas.units] == [2]
+    assert [s.proposals for s in agendas.segments] == [(), (ref(1), ref(2))]
 
 
 def test_입력에_없는_소속_명제는_버린다() -> None:
     """철회한 명제처럼 타임라인에 없는 id 를 안건에 놓지 않습니다."""
     inputs = meeting(proposal(1, 1), proposal(2, 2, reason=CloseReason.RETRACTED))
     (segment,) = build_settled_agendas(
-        ProposalTimeline.of(inputs), settled(agenda("a1", 1, 2, 99)), POLICY
+        ProposalTimeline.of(inputs), settled(agenda("a1", 1, 2, 99))
     ).segments
 
     assert segment.proposals == (ref(1),)
 
 
-def test_상한을_넘는_확정_안건은_처리_단위로만_고르게_나눈다() -> None:
+def test_긴_확정_안건은_쪼개지_않습니다() -> None:
     agendas = build_settled_agendas(
-        ProposalTimeline.of(flat(14)), settled(agenda("a1", *range(1, 15))), POLICY
+        ProposalTimeline.of(flat(14)), settled(agenda("a1", *range(1, 15)))
     )
 
-    assert [len(u.proposals) for u in agendas.units] == [7, 7]
+    assert [len(s.proposals) for s in agendas.segments] == [14]
 
 
 def test_이어_쓰는_안건은_id_와_완료_여부를_싣는다() -> None:
     kept = AgendaDto(Tsid(500), None, "일정", True, (Tsid(1),))
-    (segment,) = build_settled_agendas(ProposalTimeline.of(flat(1)), settled(kept), POLICY).segments
+    (segment,) = build_settled_agendas(ProposalTimeline.of(flat(1)), settled(kept)).segments
 
     assert (segment.agenda_id, segment.ref, segment.completed) == (Tsid(500), None, True)

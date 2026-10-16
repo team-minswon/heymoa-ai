@@ -79,7 +79,7 @@ def _agendas(inputs: MeetingInputDto) -> Agendas:
     timeline = ProposalTimeline.of(inputs)
     members = tuple(p.reference for p in timeline.ordered)
     segment = AgendaSegment("이번 안건", None, "a-1", False, members)
-    return Agendas((segment,), (), {p.reference: p for p in timeline.ordered}, timeline)
+    return Agendas((segment,), {p.reference: p for p in timeline.ordered}, timeline)
 
 
 def _linker(stages: list[str], *, embed_fails: bool = False) -> LangGraphMeetingLinker:

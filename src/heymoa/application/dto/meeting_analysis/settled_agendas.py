@@ -11,7 +11,7 @@ from heymoa.application.dto.meeting_analysis.input import (
 )
 from heymoa.application.identifiers.tsid import Tsid
 
-__all__ = ["AgendaSegment", "AgendaUnit", "Agendas", "ProposalTimeline", "SettledAgendas"]
+__all__ = ["AgendaSegment", "Agendas", "ProposalTimeline", "SettledAgendas"]
 
 type _Moment = tuple[float, float, Tsid]
 """명제 하나를 마지막·처음 인용 발화 sequence 와 id 로 견주는 열쇠입니다."""
@@ -23,8 +23,8 @@ _UNCITED = float("inf")
 class ProposalTimeline:
     """철회를 뺀 명제가 회의에서 처음·마지막으로 다뤄진 발화입니다. 인용 발화가 없는 명제는 맨 뒤입니다.
 
-    안건 경계는 처음 다룬 순서(`ordered`)로 자르고, "뒤에 정한 것이 최종" 을 묻는 결정 종합·조각 결론 대조는
-    마지막으로 다룬 순서(`last_key`)로 번호를 매깁니다. 초반에 나와 끝에 다시 확정한 결정이 중간의 대안보다
+    안건 경계는 처음 다룬 순서(`ordered`)로 자르고, 명제 관계의 앞뒤는 마지막으로 다룬 순서(`last_key`)로
+    견줍니다. 초반에 나와 끝에 다시 확정한 결정이 중간의 대안보다
     뒤에 서게 하려는 것입니다.
     """
 
@@ -66,18 +66,8 @@ class AgendaSegment:
 
 
 @dataclass(frozen=True, slots=True)
-class AgendaUnit:
-    """해석 호출 하나에 싣는 명제입니다. 안건 하나 안의 발화 순 연속 조각입니다."""
-
-    agenda: int
-    """이 조각이 속한 안건의 1 기반 순번입니다."""
-    proposals: tuple[ProposalReferenceDto, ...]
-
-
-@dataclass(frozen=True, slots=True)
 class Agendas:
     segments: tuple[AgendaSegment, ...]
-    units: tuple[AgendaUnit, ...]
     proposals: Mapping[ProposalReferenceDto, MeetingProposalDto]
     """안건에 놓인 명제입니다. 해석 입력과 대체 결과가 참조로 본문을 찾습니다."""
     timeline: ProposalTimeline

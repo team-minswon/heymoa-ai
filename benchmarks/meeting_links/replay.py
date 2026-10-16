@@ -313,7 +313,7 @@ def _agendas(meeting: Meeting, inputs: MeetingInputDto) -> Agendas:
         )
         for n, section in enumerate(meeting.sections, start=1)
     )
-    return Agendas(segments, (), {p.reference: p for p in inputs.proposals}, timeline)
+    return Agendas(segments, {p.reference: p for p in inputs.proposals}, timeline)
 
 
 async def _baseline(targets: list[tuple[Series, int]], concurrency: int) -> list[dict[str, Any]]:
