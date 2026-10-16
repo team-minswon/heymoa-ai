@@ -35,6 +35,7 @@ from heymoa.application.services.rank_fusion import fused_score, ranks_of
 from heymoa.application.services.task_groups import unwrap_error
 from heymoa.domain.value_objects.knowledge_graph import TraversalDirection
 from heymoa.domain.value_objects.project_relation import SOURCE_KINDS
+from heymoa.domain.value_objects.task import TaskStatus
 
 __all__ = ["ProjectCandidateService"]
 
@@ -160,6 +161,11 @@ class ProjectCandidateService:
         targets = {item.reference.id: item for item in indexed.result()}
         traversal = expanded.result()
         targets.update((item.reference.id, item) for item in traversal.items if item.current)
+        targets = {
+            key: item
+            for key, item in targets.items()
+            if item.task_status is not TaskStatus.COMPLETED
+        }
         shown = {item.reference for item in targets.values()}
         relations = tuple(
             relation
