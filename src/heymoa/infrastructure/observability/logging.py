@@ -63,6 +63,20 @@ class _QuietAccessFilter(logging.Filter):
         return not any(path in message for path in QUIET_ACCESS_PATHS)
 
 
+class _QuietHttpxOkFilter(logging.Filter):
+    """httpx 가 요청마다 남기는 정상(2xx) 응답 INFO 줄을 버립니다. `httpx` 로거에만 붙습니다.
+
+    성공은 지표와 trace 가 이미 말하고, 실패는 4xx/5xx 줄과 호출한 쪽의 예외 로그가 남습니다.
+    실시간 discovery 가 매초 부르면 ai 로그의 95% 가 이 줄이었습니다.
+    """
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        args = record.args
+        if not isinstance(args, tuple) or len(args) < 4 or not isinstance(args[3], int):
+            return True
+        return not (record.levelno == logging.INFO and 200 <= args[3] < 300)
+
+
 def _route_uvicorn_to_root() -> None:
     """uvicorn 로그를 루트로 흘려보냅니다.
 
@@ -83,6 +97,13 @@ def _route_uvicorn_to_root() -> None:
     logging.getLogger("uvicorn.access").addFilter(_QuietAccessFilter())
 
 
+def _quiet_httpx_ok() -> None:
+    """같은 필터가 두 번 붙지 않게 합니다. `configure` 는 테스트에서 여러 번 불립니다."""
+    logger = logging.getLogger("httpx")
+    if not any(isinstance(f, _QuietHttpxOkFilter) for f in logger.filters):
+        logger.addFilter(_QuietHttpxOkFilter())
+
+
 def configure(level: str, log_dir: str | None = None) -> None:
     """루트 로거에 형식·레벨·필터를 걸고, `log_dir`이 있으면 회전 파일 핸들러를 붙입니다.
 
@@ -97,6 +118,7 @@ def configure(level: str, log_dir: str | None = None) -> None:
     root = logging.getLogger()
     root.setLevel(level)
     _route_uvicorn_to_root()
+    _quiet_httpx_ok()
 
     otel_ids = _OtelIdsFilter()
     for handler in root.handlers:
