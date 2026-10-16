@@ -22,6 +22,7 @@ from heymoa.application.dto.meeting_analysis.agenda import (
     ReconciliationInputDto,
     TopicLineDraftDto,
 )
+from heymoa.infrastructure.agent.analysis.outputs.summary_text import clean_summary_text
 
 __all__ = [
     "reading_output",
@@ -34,17 +35,11 @@ __all__ = [
 
 STRICT = ConfigDict(extra="forbid")
 
-_LABELS = re.compile(r"\s*[\(\[]?\b[PDT]\d+(?:\s*[,·/]\s*[PDT]\d+)*\b[\)\]]?")
 _CONCLUSION_LABELS = re.compile(r"\s*[\(\[]?\bC\d+(?:\s*[,·/]\s*C\d+)*\b[\)\]]?")
 _READING = "P"
 _SYNTHESIS = "D"
 _RECONCILIATION = "C"
 _TOPIC = "T"
-
-
-def _strip_labels(text: str) -> str:
-    """사용자에게 보이는 글에 새어 나온 명제 번호(`(P1, P2)`·`D3`)를 지웁니다. 근거는 따로 담깁니다."""
-    return " ".join(_LABELS.sub("", text).split())
 
 
 def _strip_conclusion_labels(text: str) -> str:
@@ -65,7 +60,7 @@ class SentenceOutput(BaseModel):
 
     def to_draft(self) -> NumberedSentenceDraftDto:
         numbers = tuple(dict.fromkeys(_number(label) for label in self.proposals))
-        return NumberedSentenceDraftDto(_strip_labels(self.text), numbers)
+        return NumberedSentenceDraftDto(clean_summary_text(self.text), numbers)
 
 
 class ReadingOutput(BaseModel):
@@ -79,7 +74,7 @@ class ReadingOutput(BaseModel):
 
     def to_draft(self) -> AgendaReadingDraftDto:
         return AgendaReadingDraftDto(
-            _strip_labels(self.title),
+            clean_summary_text(self.title),
             tuple(s.to_draft() for s in self.description),
             tuple(s.to_draft() for s in self.conclusions),
             tuple(s.to_draft() for s in self.open_items),
@@ -94,7 +89,7 @@ class TopicLineOutput(BaseModel):
     text: StrictStr
 
     def to_draft(self) -> TopicLineDraftDto:
-        return TopicLineDraftDto(_number(self.topic), _strip_labels(self.text))
+        return TopicLineDraftDto(_number(self.topic), clean_summary_text(self.text))
 
 
 class SynthesisOutput(BaseModel):
@@ -106,8 +101,11 @@ class SynthesisOutput(BaseModel):
     topic_lines: list[TopicLineOutput]
 
     def to_draft(self) -> DecisionSynthesisDraftDto:
+        headline = clean_summary_text(self.headline)
+        if not headline:
+            raise ValueError("회의 헤드라인을 거른 뒤 내용이 남지 않았습니다")
         return DecisionSynthesisDraftDto(
-            _strip_labels(self.headline),
+            headline,
             tuple(s.to_draft() for s in self.decisions),
             tuple(t.to_draft() for t in self.topic_lines),
         )
