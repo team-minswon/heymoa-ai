@@ -88,7 +88,7 @@ flowchart LR
 
 ### 4. 안건 핵심과 회의 정리
 
-- 커밋 경계: 먼저 `dto/meeting_analysis/prose.py`·`analysis/outputs/prose.py`·`rendering/meeting_summary.py`에 새 두 호출의 값·모델 출력·렌더를 추가하고 독립 검증한다. 다음 커밋에서 생성자·정책·LangGraph·조립과 그 호출자를 함께 전환하며 옛 호출을 제거한다.
+- 커밋 경계: 먼저 `dto/meeting_analysis/prose.py`·`analysis/outputs/prose.py`·`rendering/meeting_summary.py`에 새 두 호출의 값·모델 출력·렌더를 추가하고 독립 검증한다. 다음으로 생성자·정책·지시문을 연결한다. 그 뒤 LangGraph·조립과 호출자를 전환하고, 마지막으로 쓰지 않는 옛 호출·정책·대역을 제거한다.
 - 바꾸는 것: 안건 해석 출력은 title·agenda_summary·proposals, 정리 출력은 headline·summary로 바꾼다. 안건별 병렬 해석을 모은 뒤 overview 한 호출을 실행한다. 정리는 생성 안건 요약과 안건별 결정·할 일·열린 질문/이슈를 읽는다. 조각 대조·결정 목록·topic_lines와 더 이상 쓰지 않는 코드·정책을 제거한다. 새 결과의 옛 칸은 빈 목록이다.
 - 정책: 채택안대로 해석·overview effort none. 호출 시간·입력 예산과 동시 실행은 기존 정책을 잇고 안건당 한 해석으로 바꾼다. 단위 실패는 정제한 확정 안건·명제에 근거한 대체로 관측하고 정제 전 모델 원문을 되살리지 않는다.
 - 검증: `uv run pytest -q tests/unit/infrastructure/agent/meeting_analysis/test_agenda_model.py tests/unit/infrastructure/agent/meeting_analysis/test_agenda_graph.py tests/unit/application/meeting_analysis/test_summary_result.py tests/unit/application/policies/test_meeting_analysis_policy.py tests/unit/infrastructure/config`; 의존·전체 타입 검사. 빈 안건·빈 출력·잘못된 근거·해석 하나 실패·취소와 overview가 모든 해석을 기다리는 순서를 검증한다.
