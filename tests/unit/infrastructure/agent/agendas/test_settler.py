@@ -1,3 +1,4 @@
+from dataclasses import replace
 from typing import Any
 from unittest.mock import Mock
 
@@ -99,6 +100,14 @@ def test_render_has_no_count_header() -> None:
 def test_render_lists_prior_agendas_and_members() -> None:
     assert render_settle_request(REQUEST).endswith(
         "앞서 정한 안건:\n1. 예산\n앞서 정한 소속:\nP1 → 1"
+    )
+
+
+def test_전사를_실으면_전사가_먼저이고_요약에는_근거_줄_번호만_붙는다() -> None:
+    """끝 마무리는 전사 전체를 읽으므로 근거 발화를 줄 옆에 겹쳐 싣지 않습니다."""
+    request = replace(REQUEST, transcript=((3, "가 발화"), (7, "나 발화")))
+    assert render_settle_request(request).startswith(
+        "전사:\n3 가 발화\n7 나 발화\n\n요약:\nP1 (DECISION) 예산을 줄인다 — 근거 줄 3\n"
     )
 
 

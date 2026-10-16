@@ -45,8 +45,14 @@ class _Steps(AgendaLinkSteps):
         self.applied: list[NoteAgendasDto] = []
         self.advanced: list[int] = []
         self.fail_apply = 0
+        self.fail_settle = 0
+        self.notes: list[DueNoteDto] = []
 
     async def settle(self, note: DueNoteDto) -> SettleStepDto:
+        self.notes.append(note)
+        if self.fail_settle:
+            self.fail_settle -= 1
+            raise NoteAgendasError("일시 장애")
         self.settled += 1
         return SettleStepDto(self.answer)
 
@@ -111,6 +117,45 @@ async def test_끝난_실행_뒤에는_새_구간을_연다(engine: Engine) -> N
     await threads.run_agendas(DueNoteDto(note_id, 8, 120), new_tsid())
     run = await threads.run_agendas(DueNoteDto(note_id, 16, 240), new_tsid())
     assert (run.resumed, steps.settled, steps.advanced) == (False, 2, [8, 16])
+
+
+async def test_끝난_회의의_실행은_끝_마무리로_확정한다(engine: Engine) -> None:
+    steps = _Steps()
+    await _threads(engine, steps).run_agendas(
+        DueNoteDto(new_tsid(), 8, 120, ended=True), new_tsid()
+    )
+    assert steps.notes[0].ended is True
+
+
+async def test_끝_마무리의_확정이_끊긴_실행을_이어_돌려도_끝_마무리로_확정한다(
+    engine: Engine,
+) -> None:
+    """이어 돌릴 때는 새 입력을 주지 않아, 끝났다는 사실이 상태에 남아 있어야 합니다."""
+    steps = _Steps()
+    steps.fail_settle = 1
+    threads, note = _threads(engine, steps), DueNoteDto(new_tsid(), 8, 120, ended=True)
+    with pytest.raises(LinkStepError):
+        await threads.run_agendas(note, new_tsid())
+    await threads.run_agendas(note, new_tsid())
+    assert steps.notes[1].ended is True
+
+
+async def test_회의_중에_밀린_실행이_있는_채로_회의가_끝나면_이어_돈_뒤_끝_마무리까지_한다(
+    engine: Engine,
+) -> None:
+    """이어 돈 실행은 옛 구간의 회의 중 확정입니다. 서비스가 이 tick 뒤 thread 를 지우므로 여기서 끝 마무리를 놓치면
+    다시 오지 않습니다."""
+    steps = _Steps()
+    steps.fail_settle = 1
+    threads, note_id = _threads(engine, steps), new_tsid()
+    with pytest.raises(LinkStepError):
+        await threads.run_agendas(DueNoteDto(note_id, 8, 120), new_tsid())
+    await threads.run_agendas(DueNoteDto(note_id, 12, 180, ended=True), new_tsid())
+    assert [(n.ended, n.processed_batches) for n in steps.notes] == [
+        (False, 8),
+        (False, 8),
+        (True, 12),
+    ]
 
 
 class _RelationSteps(RelationLinkSteps):
