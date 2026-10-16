@@ -120,6 +120,7 @@ class Policies:
             self.meeting_analysis.project_relations,
             self.agendas.live,
             self.agendas.relation,
+            self.agendas.closing,
             self.agendas.final,
             self.meeting_analysis.agenda_reading,
             self.meeting_analysis.decision_synthesis,

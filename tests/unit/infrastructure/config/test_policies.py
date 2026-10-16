@@ -52,6 +52,7 @@ def _used_prompts() -> set[str]:
             load_policies().agendas.live.prompt,
             load_policies().agendas.final.prompt,
             load_policies().agendas.relation.prompt,
+            load_policies().agendas.closing.prompt,
         }
         | CODE_PROMPTS
     )
