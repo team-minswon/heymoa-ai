@@ -96,6 +96,7 @@ flowchart LR
 
 ### 5. 회의 안·밖 안건 사슬
 
+- 커밋 경계: 세 단계 판정·입력 표현, 후보와 사슬의 순수 함수, 안/밖 그래프 병렬 실행, SUMMARY 조립 순서로 나누어 각각 검증한다.
 - 바꾸는 것: `agenda_links.py`와 `link_graph.py`의 안건 경로를 고친다. 회의 안은 앞선 모든 안건, 밖은 임베딩 상위 10과 사슬 끝 후보다. 소속 명제 최대 8줄·코드 결론/질문을 만들고 생성 요약은 넣지 않는다. 묶음 크기 3·medium을 정책에 둔다. 안/밖 모델 호출은 전부 Send로 돌리고 알려진 조상과 현재 회의 결과를 합쳐 바로 앞 하나로 줄인다.
 - SUMMARY에 결과를 연결하되 요약 글 생성은 하위 요약 그래프로 독립 실행한다. 연결 실패는 그 묶음만 빠지고 실패 수를 보존한다. 같은 회의 ref는 SUMMARY 섹션과 같은 확정 결과에서 만든다.
 - 검증: `uv run pytest -q tests/unit/application/meeting_analysis/test_agenda_links.py tests/unit/infrastructure/agent/meeting_analysis/test_link_graph.py tests/unit/infrastructure/agent/meeting_analysis/test_agenda_graph.py`; A→B→C·안/밖 중복·동점·순환 입력·없는 조상·첫 회의·실패 묶음·역순 완료를 확인한다.
