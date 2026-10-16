@@ -91,15 +91,8 @@ meeting_links:
   # 8 이면 쌍마다 이유를 쓰는 출력이 호출당 약 3.9천 토큰이라 시간 초과 재시도가 났습니다(10-12 재생). 4 로 다른 호출 수준에 맞춥니다.
   agenda_batch: 4
 
-# 안건 요약 경로의 호출 셋입니다(APP-603). 호출 하나가 재시도까지 `agenda_summary.unit_timeout_seconds`
-# 안에서 끝나야 합니다. 시도 하나의 상한은 단위 시간보다 짧아야 재시도가 설 자리가 있어 정책이 검사합니다
-# (APP-780). 넘으면 그 단위만 대체 결과로 채웁니다.
-agenda_reading:
-  model: openai/gpt-6-luna
-  effort: low
-  prompt: meeting/agenda-reading
-  timeout_seconds: 60
-# 새 요약 형식은 옛 활성 지시문과 이름을 나눕니다. 두 호출 모두 T1 v16b의 none을 사용합니다.
+# T1 v16b 채택안의 안건 해석·회의 정리 두 호출입니다. 출력 거르기를 거친 뒤 none을 사용합니다.
+# 시도 하나의 상한은 단위 시간보다 짧아야 재시도가 설 자리가 있습니다(APP-780).
 agenda_prose:
   model: openai/gpt-6-luna
   effort: none
@@ -110,17 +103,6 @@ meeting_overview:
   effort: none
   prompt: meeting/meeting-overview
   timeout_seconds: 60
-decision_synthesis:
-  model: openai/gpt-6-luna
-  effort: low
-  prompt: meeting/decision-synthesis
-  timeout_seconds: 60
-agenda_reconciliation:
-  model: openai/gpt-6-luna
-  effort: low
-  prompt: meeting/agenda-reconciliation
-  timeout_seconds: 60
-# 확정한 안건마다 병렬로 해석하는 요약 경로입니다 (APP-603). 값은 exp/meeting-modules-dev 의 채택 조합입니다.
 agenda_summary:
   # 안건 확정이 없어 개수로 자를 때 3 보다 짧은 자투리를 앞 안건에 붙입니다.
   min_agenda_proposals: 3

@@ -1,6 +1,5 @@
 import pytest
 
-from heymoa.infrastructure.agent.analysis.agenda import reading_output, synthesis_output
 from heymoa.infrastructure.agent.analysis.outputs.summary_text import clean_summary_text
 
 
@@ -48,43 +47,3 @@ from heymoa.infrastructure.agent.analysis.outputs.summary_text import clean_summ
 )
 def test_요약_출력의_누출만_거르고_정상_내용은_보존합니다(text: str, expected: str) -> None:
     assert clean_summary_text(text) == expected
-
-
-def test_안건_제목과_문장에_같은_거르기를_적용합니다() -> None:
-    output = reading_output(1).model_validate(
-        {
-            "title": "[AGENDA] 캐시 도입 {broken",
-            "description": [{"text": "캐시를 도입합니다. Let me think.", "proposals": ["P1"]}],
-            "conclusions": [],
-            "open_items": [],
-        }
-    )
-    draft = output.to_draft()
-
-    assert (draft.title, draft.description[0].text, draft.description[0].proposals) == (
-        "캐시 도입",
-        "캐시를 도입합니다.",
-        (1,),
-    )
-
-
-def test_회의_헤드라인과_안건_요약에_같은_거르기를_적용합니다() -> None:
-    output = synthesis_output(1, 1, 1).model_validate(
-        {
-            "headline": "[OVERVIEW] 캐시 도입 {broken",
-            "decisions": [],
-            "topic_lines": [{"topic": "T1", "text": "캐시를 도입합니다. We should stop."}],
-        }
-    )
-    draft = output.to_draft()
-
-    assert (draft.headline, draft.topic_lines[0].text) == ("캐시 도입", "캐시를 도입합니다.")
-
-
-def test_거른_뒤_빈_헤드라인은_정상_종합으로_받지_않습니다() -> None:
-    output = synthesis_output(1, 1, 0).model_validate(
-        {"headline": "We should return JSON.", "decisions": [], "topic_lines": []}
-    )
-
-    with pytest.raises(ValueError, match="헤드라인"):
-        output.to_draft()

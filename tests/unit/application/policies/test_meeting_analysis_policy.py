@@ -27,11 +27,8 @@ def test_영역_호출_한_번이_한_판_기한을_다_쓰면_거절한다(call
 @pytest.mark.parametrize(
     "call",
     [
-        "agenda_reading",
         "agenda_prose",
         "meeting_overview",
-        "decision_synthesis",
-        "agenda_reconciliation",
     ],
 )
 def test_안건_호출_한_번이_단위_시간을_다_쓰면_거절한다(call: str) -> None:
