@@ -35,8 +35,12 @@ def render_meeting_overview(inputs: MeetingOverviewInputDto) -> str:
             lines.append(agenda.summary)
     lines.append("[결정·할 일]")
     for agenda in inputs.agendas:
-        lines.extend(f"T{agenda.ordinal} {text}" for text in agenda.decisions)
+        lines.extend(
+            f"T{agenda.ordinal} ({item.kind.value}) {item.content}" for item in agenda.decisions
+        )
     lines.append("[열린 질문·이슈]")
     for agenda in inputs.agendas:
-        lines.extend(f"T{agenda.ordinal} {text}" for text in agenda.open_items)
+        lines.extend(
+            f"T{agenda.ordinal} ({item.kind.value}) {item.content}" for item in agenda.open_items
+        )
     return "\n".join(lines)

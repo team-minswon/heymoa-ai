@@ -123,6 +123,8 @@ class Policies:
             self.agendas.closing,
             self.agendas.final,
             self.meeting_analysis.agenda_reading,
+            self.meeting_analysis.agenda_prose,
+            self.meeting_analysis.meeting_overview,
             self.meeting_analysis.decision_synthesis,
             self.meeting_analysis.agenda_reconciliation,
             self.meeting_analysis.meeting_links.candidate,
