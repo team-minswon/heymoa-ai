@@ -36,7 +36,7 @@ CALL = AgendaLinkCall(
 """첫 안건의 후보는 가까운 순서로 A1(옛 회의)·A2·A3(최근 회의)이고, 둘째 안건의 후보는 A4 하나입니다."""
 
 
-def _targets(*drafts: AgendaLinkDraftDto) -> list[Tsid]:
+def _targets(*drafts: AgendaLinkDraftDto) -> list[Tsid | None]:
     return [link.target_agenda_id for link in agenda_links_from(CALL, drafts)]
 
 

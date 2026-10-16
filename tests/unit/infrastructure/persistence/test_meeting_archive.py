@@ -1,18 +1,25 @@
 import json
+from dataclasses import replace
+
+import pytest
 
 from heymoa.application.dto.meeting_analysis.input import ProposalReferenceDto
+from heymoa.application.dto.meeting_analysis.meeting_links import AgendaLinkDto, MeetingLinkDto
 from heymoa.application.dto.meeting_analysis.result import (
     EVALUATION_RETIRED,
     SUMMARY_SHAPE_RETIRED,
     AnalysisRegion,
     RegionSuccessDto,
+    RelationResultDto,
 )
 from heymoa.application.dto.meeting_analysis.summary import (
     AgendaSectionDto,
     SummaryResultDto,
     SummarySentenceDto,
 )
+from heymoa.application.dto.project_analysis.input import ApprovedReferenceDto
 from heymoa.application.identifiers.tsid import Tsid
+from heymoa.domain.value_objects.meeting_link import LinkFate
 from heymoa.infrastructure.persistence.runs.meeting_archive import (
     archive_region,
     decode_region,
@@ -70,6 +77,82 @@ def _wire() -> MeetingSummaryBody:
     )
     assert isinstance(body, MeetingSummaryBody)
     return body
+
+
+@pytest.mark.parametrize("note_id", [Tsid(200), Tsid(70), None])
+@pytest.mark.parametrize("fate", [LinkFate.SUCCEEDS, LinkFate.SUPERSEDES])
+def test_관계의_세_대상과_이어짐을_보관후_전송합니다(note_id: Tsid | None, fate: LinkFate) -> None:
+    target = (
+        ApprovedReferenceDto(Tsid(3), 2) if note_id is None else ProposalReferenceDto(Tsid(3), 2)
+    )
+    link = MeetingLinkDto(ProposalReferenceDto(Tsid(2), 1), note_id, target, fate, (4,), "이유")
+    result = (
+        RelationResultDto(meeting_links=(link,))
+        if fate is LinkFate.SUCCEEDS
+        else RelationResultDto(conflicts=(link,))
+    )
+    archived = archive_region(AnalysisRegion.RELATIONS, RegionSuccessDto(Tsid(500), result))
+    wire = parse_archived_result(decode_region(encode_region(archived)))
+    expected_target = (
+        {"type": "APPROVED", "itemId": str(Tsid(3)), "revision": 2}
+        if note_id is None
+        else {"noteId": str(note_id), "proposalId": str(Tsid(3)), "revision": 2}
+    )
+
+    assert wire.model_dump(mode="json", by_alias=True)[
+        "meetingLinks" if fate is LinkFate.SUCCEEDS else "conflicts"
+    ] == [
+        {
+            "source": {"proposalId": str(Tsid(2)), "revision": 1},
+            "target": expected_target,
+            "kind": fate.value,
+            "evidenceSequences": [4],
+            "reason": "이유",
+        }
+    ]
+
+
+def test_정리와_같은_회의의_새_안건_연결을_SUMMARY로_전송합니다() -> None:
+    result = summary()
+    first = replace(result.sections[0], agenda_id=None, ref="a1")
+    result = replace(
+        result,
+        sections=(first, result.sections[1]),
+        abstract="캐시 도입을 논의했습니다. 다음 주에 배포합니다.",
+        agenda_links=(AgendaLinkDto(Tsid(200), None, source_ref="a2", target_ref="a1"),),
+    )
+    archived = archive_region(AnalysisRegion.SUMMARY, RegionSuccessDto(Tsid(500), result))
+    wire = parse_archived_result(decode_region(encode_region(archived)))
+    body = wire.model_dump(mode="json", by_alias=True, exclude_none=True)
+
+    assert (body["abstract"], body["agendaLinks"]) == (
+        "캐시 도입을 논의했습니다. 다음 주에 배포합니다.",
+        [{"source": {"ref": "a2"}, "target": {"noteId": str(Tsid(200)), "ref": "a1"}}],
+    )
+
+
+@pytest.mark.parametrize("fate", ["COMPLETES", "ARCHIVED_CUSTOM"])
+def test_옛_관계는_현재_enum으로_다시_판정하지_않고_전송합니다(fate: str) -> None:
+    from heymoa.application.dto.meeting_analysis.run import ArchivedRegionDto
+
+    body = json.dumps(
+        {
+            "format_version": 1,
+            "meeting_links": [
+                {
+                    "source": {"id": str(Tsid(2)), "revision": 1},
+                    "target_note_id": str(Tsid(70)),
+                    "target": {"id": str(Tsid(3)), "revision": 2},
+                    "fate": fate,
+                    "evidence_sequences": [4],
+                    "reason": "옛 판정",
+                }
+            ],
+        }
+    ).encode()
+    wire = parse_archived_result(ArchivedRegionDto(AnalysisRegion.RELATIONS, Tsid(500), body, None))
+
+    assert wire.model_dump(mode="json", by_alias=True)["meetingLinks"][0]["kind"] == fate
 
 
 def test_요약_보관은_형식_버전_1_봉투입니다() -> None:
