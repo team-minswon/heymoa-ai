@@ -1,0 +1,125 @@
+# 회의 뒤 요약과 관계 판정 이관 순서
+
+- 이슈: [APP-604](https://linear.app/minswon/issue/APP-604)
+- spec: docs `origin/docs/app-604/final-summary:projects/PRO-48-명제-관계-온톨로지-재정립/spec/APP-604/spec.md` @ `c1fd413`
+- 프로젝트 브랜치: `pro-48/명제-관계-온톨로지-재정립` ← `dev`
+- APP 브랜치: `feat/app-604/final-summary` ← `origin/pro-48/명제-관계-온톨로지-재정립`
+- 병합: APP → PRO squash, 독립 tester·검사·짝 검증 뒤 PRO → dev rebase PR. 구현 단계마다 사용자 diff 확인을 받고 다음 단계로 간다.
+- 검증: `uv run ruff check . && uv run mypy && uv run lint-imports --cache-dir .cache/import-linter && uv run pytest`
+
+## spec 검토 결과
+
+| 관점 | 물은 것 | 답 |
+|---|---|---|
+| 계약 | 발행한 약속과 어긋나나 | AI 계약 `c1fd413`에서 abstract·SUMMARY agendaLinks·conflicts·약한 meetingLinks·priorNotes previous를 확인했다. 옛 칸은 deprecated로 유지한다. server의 수기 계약은 바꾸지 않고 APP-1151이 생성·미러한다 |
+| 실측 | 실제로 잰 구성인가 | 인계 문서의 T1 v16b·T2 b3t·T3 nC·T4 f와 지시문·조건표를 열었다. T2의 요약 문구 삭제, 엄격한 질문 보강, 운영 임베딩은 이관 뒤 다시 비교한다. 로컬 e5 결과를 운영 검색 통과로 보지 않는다 |
+| 경계 | 호출자·저장·대역을 봤나 | meeting/agenda/link_graph, MeetingGenerationService, meeting_results와 meeting_result_archive, meeting_archive, 입력 파서, benchmarks/meeting 및 tests의 소비자를 조사했다. server는 요청 A에 priorNotes가 없고 관계 retry가 화자 없이 돈다. web의 SHOWN_LINK_KINDS와 같은 노트 연결 제외, overviewText의 headline 우선도 후속 이슈 변경 대상이다 |
+| 되돌리기 | 복구 비용은 무엇인가 | DB 파괴 변경 없이 옛 결과 재전송을 보존한다. server 선배포가 옛 칸·배정을 받는 동안 AI rollback이 가능하다. 이미 저장·승인한 관계를 삭제하거나 재분류하지 않는다 |
+| 사람에게 물은 것 | 미확정이 남았나 | 취소 결정→할 일 허용, 약한 이어짐도 서버 전송을 사용자가 확정했다. 그래프 통합 제외·병렬화 극대화·구현 전 rules 확인도 반영했다. 제품 동작의 열린 결정은 없다 |
+
+실험 코드는 합치지 않는다. 번호 복원·선별·호출 정책은 application, 관계 조건은 domain, 모델 형식·출력 거르기·LangGraph는 infrastructure에 둔다. 첫 단계는 현재 저강도 호출에 거르기를 연결하고 두 번째 단계 이후에 계약·생성 경로를 바꾼다.
+
+LangGraph API는 [공식 Graph API](https://docs.langchain.com/oss/python/langgraph/use-graph-api)의 Send·reducer·superstep·defer와 설치 버전을 대조한다. Context7 도구는 이 세션에 없어 공식 문서와 설치 소스를 직접 사용한다. 같은 superstep의 느린 연결 호출이 정리를 막지 않도록 요약과 연결을 별도 하위 그래프 실행으로 둔다. 모으기 노드는 자기 분기의 결과만 기다리며 최종 SUMMARY 조립에서 두 분기를 합친다. 그래프별 max_concurrency만으로 전체 모델 호출 상한이 된다고 가정하지 않고 모델 호출 경계의 공유 예산으로 묶는다.
+
+## 건드리는 것
+
+| 파일·영역 | 지금 무엇인가 | 무엇으로 바뀌나 |
+|---|---|---|
+| infrastructure/agent/analysis/outputs/summary_text.py (신규), analysis/agenda.py | 모델 번호 일부만 지움 | 번호·표식·깨진 꼬리·허용 문자·영어 혼잣말을 한 경계에서 정리 |
+| application/dto/meeting_analysis/summary.py·meeting_links.py·result.py | 결정 목록·과거 회의 연결만 있음 | 정리·SUMMARY 안건 연결·강한/약한 관계와 승격 대상, 이전 안건 사슬의 안쪽 값 |
+| domain/value_objects/meeting_link.py | 후보의 강한 라벨별 최소 질문 | 엄격한 조건 우선순위·유효 종류 짝·취소 예외·이어짐과 종료 효과 없음 |
+| application/services/meeting_analysis/agenda/agenda_readings.py·agenda_summary.py | 설명·결론·남은 것과 종합 | 안건 핵심·정리 입력 조립·번호 검증·대체 사유 |
+| infrastructure/agent/analysis/agenda.py·agenda_graph.py·meeting.py | 해석·결정 종합·조각 대조 | 안건별 해석과 헤드라인/정리, 출력 거르기 재사용 |
+| application/services/meeting_analysis/relations/agenda_links.py | 이전 안건 임베딩 후보·최근 후보 하나 | 같은 회의 앞선 안건과 사슬 끝 후보, 코드 결론·남은 질문·사슬 줄이기 |
+| application/services/meeting_analysis/relations/meeting_links.py, relations/proposal_candidates.py (신규) | 3-gram 상위 후보·강한 관계만 유지 | 기존 rank_fusion 재사용 RRF, 같은 회의 후보·승격 후보·엄격 검증, 이어짐도 유지 |
+| infrastructure/agent/analysis/meeting_links.py·link_graph.py | 후보/검증·과거 안건 Send | 같은 회의 쌍 판정·안건 목록 판정·명제 후보/검증 병렬화, 성공/실패 단위 결과 |
+| infrastructure/agent/analysis/meeting_graph.py, application/services/meeting_analysis/meeting_generation_service.py | 모든 영역이 안건 확정 뒤 시작 | A의 요약/안건 연결 병렬·B의 관계/담당 독립·영역별 callback |
+| infrastructure/server/schemas/meeting_results.py·meeting_result_archive.py, presentation/schemas/meeting_input.py | 옛 wire와 보관 결과 | 새 계약 변환·선택 previous 입력·옛 보관 재전송 유지 |
+| infrastructure/persistence/runs/meeting_archive.py | asdict 기반 보관·입력 digest | 새 결과 보관, 누락된 선택 입력이 옛 요청 digest를 바꾸지 않게 처리 |
+| application/policies/meeting_analysis.py, infrastructure/policies/meeting-analysis.yml·prompts.yml, container/analysis_lanes.py | 옛 호출·정책·활성 프롬프트 | 채택 정책·주입·새 지시문과 배포 전 활성화 |
+| tests/unit/application/meeting_analysis, tests/unit/infrastructure/agent/meeting_analysis, tests/unit/infrastructure/server, tests/e2e/pair | 옛 모양·일부 병렬성 검증 | 새 형식·실패 격리·시간 경계·왕복 검증 |
+| benchmarks/meeting, docs/design/agent-graphs.md·docs/README.md | 옛 결과 소비·흐름 설명 | 실제 출력과 계측에 맞춘 소비·그래프·문서 색인 |
+
+## 순서
+
+```mermaid
+flowchart LR
+    A[1 출력 거르기] --> B[2 호환 wire]
+    B --> C[3 관계 조건]
+    B --> D[4 핵심 요약]
+    D --> E[5 안건 사슬]
+    C --> F[6 명제 검색·판정]
+    E --> G[7 요청별 병렬 조립]
+    F --> G
+    G --> H[8 실패·계측·소비자 정리]
+    H --> T[tester · 전체 검사 · 짝 검증]
+```
+
+순서 번호대로 한 단계씩 구현하고 커밋한다. 각 단계 뒤 사용자 확인을 받는다. plan은 첫 커밋으로 push하고 구현 커밋은 확인 전 push하지 않는다.
+
+### 1. 요약 출력 거르기
+
+- 바꾸는 것: infrastructure `outputs/summary_text.py`에 순수 문자열 정리를 두고 `agenda.py`의 현행 제목·문장·headline·topic 줄 변환에서 사용한다. 대조 경위의 번호 처리는 기존 경계에 둔다. 새 정리 호출도 다음 단계에서 같은 함수를 사용한다.
+- 새 정책 상수는 없다. 정규식·문자 범위는 모델 출력 형식의 규칙이므로 어댑터 옆에 둔다. 정상 수치·기술명·한자·문장부호는 남긴다. 비어 버린 출력은 복구하지 않고 기존 단위 검증으로 넘긴다. 이번 단계에서 effort나 프롬프트를 바꾸지 않는다.
+- 검증: `uv run ruff check src/heymoa/infrastructure/agent/analysis/agenda.py src/heymoa/infrastructure/agent/analysis/outputs/summary_text.py`; 해당 두 파일 `ruff format --check`; `uv run pytest -q tests/unit/infrastructure/agent/meeting_analysis/test_agenda_model.py tests/unit/infrastructure/agent/meeting_analysis/test_summary_text.py tests/unit/application/meeting_analysis/test_summary_result.py`; `uv run mypy`; `uv run lint-imports --cache-dir .cache/import-linter`. 새 단언은 수정 전 구현으로 실제 실패함을 확인한다.
+- 되돌리기: 이 커밋만 revert하면 옛 번호 거르기로 돌아간다.
+
+### 2. 결과와 입력의 호환 wire
+
+- 바꾸는 것: 안쪽 결과에 선택 정리·SUMMARY 안건 연결·강한 관계를 추가하되 기존 생성자의 기본값을 보존한다. 세 종류 대상을 정확한 안쪽 참조로 표현한다. server 스키마/보관 변환에 `abstract`, `conflicts`, 확장 `meetingLinks`, 같은 회의 `agendaLinks`, 입력 `previous`를 연결한다. 아직 생성 경로는 전환하지 않는다.
+- 새 입력 선택 필드가 없으면 옛 digest·snapshot을 유지한다. 옛 보관 결과는 현재 관계 조건을 거치지 않는다. 결과 version과 schemaVersion은 임의로 바꾸지 않는다.
+- 검증: `uv run pytest -q tests/unit/infrastructure/server tests/unit/presentation/meeting_analysis tests/unit/infrastructure/persistence/test_meeting_archive.py`; `DOCS_CONTRACT_REF=origin/docs/app-604/final-summary REQUIRE_CONTRACT_TESTS=1 uv run pytest -q tests/unit/presentation/test_contract.py`. 새로운 스키마 이름은 ALIASES와 전체 대조 목록에도 등록한다.
+- 되돌리기: 다음 생성 전환 전에는 additive 값·변환만 revert한다. 새 결과 보관 뒤에는 새/옛 읽기를 유지한 코드로 rollback한다.
+
+### 3. 강한 관계와 이어짐 조건
+
+- 바꾸는 것: domain의 기존 관계 값에 충돌과 엄격한 조건표를 넣는다. 같은 대상·팀 결정·닫힘/양립 불가/명시 대체/취소 답으로 관계를 결정한다. 취소 결정→할 일 예외를 허용하고 실행·구체화·중복을 제외한다. 약한 이어짐은 SUCCEEDS이며 대상 종료 효과가 없다. DTO 생성의 불변식도 같은 규칙을 사용한다.
+- 검증: `uv run pytest -q tests/unit/domain tests/unit/application/meeting_analysis/test_meeting_links.py`에서 전체·부분 해결, 명시/암묵 대체, 취소 예외, 모름·빠진 답, 완료된 승격 할 일, 강한/약한 중복을 확인한다. 아직 옛 모델 경로가 사용하는 호환 메서드는 호출자를 전환할 때 제거한다.
+- 되돌리기: 아직 새 호출에 연결하지 않은 조건을 revert한다.
+
+### 4. 안건 핵심과 회의 정리
+
+- 바꾸는 것: 안건 해석 출력은 title·agenda_summary·proposals, 정리 출력은 headline·summary로 바꾼다. 안건별 병렬 해석을 모은 뒤 overview 한 호출을 실행한다. 정리는 생성 안건 요약과 안건별 결정·할 일·열린 질문/이슈를 읽는다. 조각 대조·결정 목록·topic_lines와 더 이상 쓰지 않는 코드·정책을 제거한다. 새 결과의 옛 칸은 빈 목록이다.
+- 정책: 채택안대로 해석·overview effort none. 호출 시간·입력 예산과 동시 실행은 기존 정책을 잇고 안건당 한 해석으로 바꾼다. 단위 실패는 정제한 확정 안건·명제에 근거한 대체로 관측하고 정제 전 모델 원문을 되살리지 않는다.
+- 검증: `uv run pytest -q tests/unit/infrastructure/agent/meeting_analysis/test_agenda_model.py tests/unit/infrastructure/agent/meeting_analysis/test_agenda_graph.py tests/unit/application/meeting_analysis/test_summary_result.py tests/unit/application/policies/test_meeting_analysis_policy.py tests/unit/infrastructure/config`; 의존·전체 타입 검사. 빈 안건·빈 출력·잘못된 근거·해석 하나 실패·취소와 overview가 모든 해석을 기다리는 순서를 검증한다.
+- 되돌리기: 옛 칸을 받는 server 배포 동안 이 단계 revert가 가능하다.
+
+### 5. 회의 안·밖 안건 사슬
+
+- 바꾸는 것: `agenda_links.py`와 `link_graph.py`의 안건 경로를 고친다. 회의 안은 앞선 모든 안건, 밖은 임베딩 상위 10과 사슬 끝 후보다. 소속 명제 최대 8줄·코드 결론/질문을 만들고 생성 요약은 넣지 않는다. 묶음 크기 3·medium을 정책에 둔다. 안/밖 모델 호출은 전부 Send로 돌리고 알려진 조상과 현재 회의 결과를 합쳐 바로 앞 하나로 줄인다.
+- SUMMARY에 결과를 연결하되 요약 글 생성은 하위 요약 그래프로 독립 실행한다. 연결 실패는 그 묶음만 빠지고 실패 수를 보존한다. 같은 회의 ref는 SUMMARY 섹션과 같은 확정 결과에서 만든다.
+- 검증: `uv run pytest -q tests/unit/application/meeting_analysis/test_agenda_links.py tests/unit/infrastructure/agent/meeting_analysis/test_link_graph.py tests/unit/infrastructure/agent/meeting_analysis/test_agenda_graph.py`; A→B→C·안/밖 중복·동점·순환 입력·없는 조상·첫 회의·실패 묶음·역순 완료를 확인한다.
+- 되돌리기: SUMMARY 선택 연결을 비우고 이 경로를 revert해도 글 요약은 동작한다.
+
+### 6. 명제 검색과 관계 병렬 판정
+
+- 바꾸는 것: 기존 rank_fusion과 임베딩 port를 재사용해 지난 명제를 글자·의미·최근성 RRF 상위 12로 고른다. 같은 회의는 T3 쌍 질문을 medium으로 병렬 판정하며 뒤 명제마다 최근 앞 명제 하나를 남긴다. 이전 회의와 승격 항목은 후보→검증 두 단계로 판정한다. 같은 회의·이전 회의·승격 끝점을 보존하고 강한 관계/이어짐으로 나눈다.
+- 완료된 할 일은 server가 주는 승인 항목의 task_status로 제외한다. 원본 명제의 OPEN/CLOSED는 업무 완료 상태가 아니므로 완료라고 추측하지 않는다. 원문에서 완료 보고인 후보도 채택 판정 정의에 따라 제외한다. 벡터가 없는 항목은 의미 축에서만 빼고 센다.
+- 검증: `uv run pytest -q tests/unit/application/meeting_analysis/test_meeting_links.py tests/unit/application/meeting_analysis/test_project_candidates.py tests/unit/infrastructure/agent/meeting_analysis/test_link_graph.py`; 같은 회의 최신 선택·종류 짝·이어짐 전송·명시 대체/전체 해결·후보 밖 번호·임베딩 실패·정상 빈 후보와 전부 호출 실패의 차이를 확인한다.
+- 되돌리기: 선배포 server가 옛 관계 결과도 받으므로 옛 경로로 revert 가능하다. 승인한 관계를 바꾸지 않는다.
+
+### 7. 요청별 병렬 조립과 callback
+
+- 바꾸는 것: `meeting_graph.py`가 요청별 경로를 고른다. A는 확정 뒤 요약/안건 연결을 병렬로 모아 SUMMARY, B는 같은/이전/승격 판정과 담당·기한을 안건 확정 없이 시작한다. 옛 배정도 들어오면 지정 영역을 실행하되 새 생성의 안건 연결은 SUMMARY만 소유한다. 옛 project-relations 모델 호출·판정을 제거하고 필요한 승인 후보 조회만 유지한다.
+- 강한 관계는 conflicts, 이어짐은 meetingLinks로 실제 보관·callback에 싣는다. 새 생성의 옛 칸은 빈 목록으로 유지하고 이미 보관된 옛 결과는 원래대로 재전송한다. 모델 호출 경계에 공유 동시 실행 예산을 주입해 중첩 그래프의 max_concurrency가 곱해지지 않게 한다.
+- 검증: `uv run pytest -q tests/unit/application/meeting_analysis tests/unit/infrastructure/agent/meeting_analysis tests/unit/infrastructure/server`; `uv run pytest -q tests/integration/test_meeting_execution.py tests/integration/test_meeting_analysis_runs.py tests/integration/test_meeting_analysis_progress.py`. 막힌 호출 대역으로 B의 담당이 먼저 callback되고 A의 overview가 연결을 기다리지 않음을 확인한다.
+- 되돌리기: 호환 server를 유지한 채 이전 AI 배포로 rollback한다. 새 보관분 읽기는 유지한다.
+
+### 8. 재시도·계측과 소비자 정리
+
+- 바꾸는 것: `_generate/_invoke`의 실제 파싱 경계까지 유한 재시도 안에 넣고 일시적 invalid_prompt·stream 중단·출력 검증·취소를 구분한다. 재시도 횟수·간격·메모리 수명·포기 뒤 단위/영역 실패·실행 소유권을 기존 정책과 원장에 연결한다. SDK 중복 retry와 노드 단위 retry를 겹치지 않는다. 전부 실패와 성공한 빈 판정의 차이를 observer에 남긴다.
+- 기존 measure·LLM 호출 기록을 사용하고 노드 로그를 새로 넣지 않는다. benchmarks/meeting 소비자·대역·루브릭, agent-graphs와 색인을 실제 결과로 갱신한다. prompts.yml의 새 본문은 배포 등록/활성화 경로를 사용해 DB의 옛 활성 프롬프트가 새 스키마로 호출되지 않게 한다.
+- 검증: `uv run pytest -q tests/unit/infrastructure/agent/meeting_analysis tests/unit/infrastructure/observability/test_meeting_analysis.py tests/unit/scripts/test_activate_prompts.py`; `uv run pytest -m "benchmark and not eval" tests/unit/benchmarks/meeting`. 단위 모델 오류·재시도 예산 소진·취소·누적 결과 중복·프롬프트 버전과 오류 지표를 확인한다.
+- 되돌리기: 직전 프롬프트 활성화와 코드 배포를 한 쌍으로 되돌린다. 사용자 승인 결과는 그대로 둔다.
+
+## 마지막 관문
+
+사용자가 모든 단계 diff를 확인한 뒤 `.agents/README.md`와 tester 역할·구현 skill의 tests.md를 읽고 독립 tester를 호출한다. 미커밋 변경과 실제 대상 SHA를 대조한다. tester는 실패·경계 테스트 및 검증 표를 내고 유료 eval을 실행하지 않는다.
+
+그 뒤 레지스트리 검증 전문 `uv run ruff check . && uv run mypy && uv run lint-imports --cache-dir .cache/import-linter && uv run pytest`와 `uv run ruff format --check .`를 실행한다. 계약 대조는 `DOCS_CONTRACT_REF=origin/docs/app-604/final-summary REQUIRE_CONTRACT_TESTS=1`로 건너뛰지 않고 실행한다. `uv run pytest -m "pair and not eval"`는 APP-1151 구현이 반영된 `heymoa-app:local` 이미지로 저장·조회까지 확인한다. 이미지·상대 구현이 없어 못 돌면 미실행으로 남기고 마감하지 않는다.
+
+실험 입력·정답·manifest를 먼저 확인하고 승인된 비용 범위 안에서 운영 임베딩의 후보 담김과 요약/관계 품질·callback/노드별 시간을 기록한다. 주입/실제 데이터와 기존 실험/제품 이관 측정을 구별한다. 새 과금 승인이 필요하면 실행 전에 묻는다. 검사·짝 검증과 사용자 확인 뒤에만 아티팩트·PR·독립 리뷰·마감 단계로 간다. 배포는 계약→APP-1151 server→AI→APP-1152 web→옛 칸 제거 순서를 지킨다.
+
+## 안 하는 것
+
+server·web 코드는 이 이슈에서 수정하지 않는다. 확정한 파급 변경은 APP-1151·APP-1152 본문에 반영한다. 실시간 관계·프로젝트 상태 투영·community·그래프 통합·실험 코드 병합은 하지 않는다. 사용자 확인 없이 다음 구현 단계로 넘어가지 않는다.
