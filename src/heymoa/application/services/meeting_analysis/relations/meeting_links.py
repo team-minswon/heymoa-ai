@@ -7,7 +7,11 @@
 import math
 from collections.abc import Mapping, Sequence
 
-from heymoa.application.dto.meeting_analysis.input import MeetingInputDto, MeetingProposalDto
+from heymoa.application.dto.meeting_analysis.input import (
+    MeetingInputDto,
+    MeetingProposalDto,
+    ProposalReferenceDto,
+)
 from heymoa.application.dto.meeting_analysis.meeting_links import (
     LinkAnswerDraftDto,
     LinkCandidateInputDto,
@@ -20,9 +24,21 @@ from heymoa.application.dto.meeting_analysis.meeting_links import (
     PastItemDto,
     PriorNoteDto,
 )
+from heymoa.application.dto.meeting_analysis.relation_pairs import RelationPairDto, RelationPairsDto
+from heymoa.application.dto.meeting_analysis.settled_agendas import ProposalTimeline
+from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.policies.meeting_analysis import MeetingLinksPolicy
+from heymoa.domain.value_objects.meeting_link import LinkFate
 
-__all__ = ["candidate_calls", "hypotheses_from", "links_from", "past_items", "verify_batches"]
+__all__ = [
+    "candidate_calls",
+    "hypotheses_from",
+    "links_from",
+    "past_items",
+    "verify_batches",
+    "pair_links_from",
+    "latest_same_meeting_links",
+]
 
 _GRAM = 3
 """후보 순위는 글자 3-gram Jaccard 입니다. 실험 채택 구성의 검색과 같아야 측정이 유효합니다."""
@@ -133,6 +149,63 @@ def links_from(
             )
         )
     return tuple(links)
+
+
+def pair_links_from(
+    batch: RelationPairsDto, answers: Sequence[LinkAnswerDraftDto]
+) -> tuple[MeetingLinkDto, ...]:
+    """새 쌍 판정의 조건표를 적용하며 같은 쌍의 답은 첫 번째만 읽습니다."""
+    seen: set[int] = set()
+    links = []
+    for answer in answers:
+        index = answer.hypothesis
+        if index in seen or not 0 <= index < len(batch.pairs):
+            continue
+        seen.add(index)
+        pair = batch.pairs[index]
+        if not answer.reason.strip():
+            continue
+        if (
+            pair.target.note_id == batch.note_id
+            and pair.source.reference.id == pair.target.reference.id
+        ):
+            continue
+        fate = LinkFate.from_answers(pair.source.kind, pair.target.kind, answer.answers)
+        if fate is not None:
+            links.append(_pair_link(pair, fate, answer.reason))
+    return tuple(links)
+
+
+def _pair_link(pair: RelationPairDto, fate: LinkFate, reason: str) -> MeetingLinkDto:
+    return MeetingLinkDto(
+        pair.source.reference,
+        pair.target.note_id,
+        pair.target.reference,
+        fate,
+        tuple(line.sequence for line in pair.source.evidence),
+        reason,
+    )
+
+
+def latest_same_meeting_links(
+    inputs: MeetingInputDto, links: Sequence[MeetingLinkDto]
+) -> tuple[MeetingLinkDto, ...]:
+    """뒤 명제마다 유효한 앞 명제 가운데 마지막에 다룬 하나만 남깁니다."""
+    timeline = ProposalTimeline.of(inputs)
+    best: dict[ProposalReferenceDto, tuple[tuple[float, float, Tsid], MeetingLinkDto]] = {}
+    for link in links:
+        target = link.target
+        if link.target_note_id != inputs.note_id or not isinstance(target, ProposalReferenceDto):
+            continue
+        if link.source not in timeline.spans or target not in timeline.spans:
+            continue
+        moment = timeline.last_key((target,))
+        if moment >= timeline.last_key((link.source,)):
+            continue
+        kept = best.get(link.source)
+        if kept is None or moment > kept[0]:
+            best[link.source] = moment, link
+    return tuple(best[item.reference][1] for item in timeline.ordered if item.reference in best)
 
 
 def _candidate_call(
