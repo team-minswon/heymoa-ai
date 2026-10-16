@@ -188,7 +188,7 @@ class LangChainMeetingGenerator:
             MeetingOverviewOutput,
             AnalysisRegion.SUMMARY,
             run_id,
-            "meeting_overview",
+            "overview",
         )
         return output.to_draft()
 
