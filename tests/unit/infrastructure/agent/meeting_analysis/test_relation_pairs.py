@@ -1,7 +1,9 @@
 from datetime import UTC, datetime
 from typing import Any
+from unittest.mock import Mock
 
 import pytest
+from tests.unit.infrastructure.agent.meeting_analysis.test_meeting_model import Model
 
 from heymoa.application.dto.meeting_analysis.input import ProposalReferenceDto
 from heymoa.application.dto.meeting_analysis.meeting_links import (
@@ -17,7 +19,11 @@ from heymoa.application.dto.project_analysis.input import ApprovedReferenceDto
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.domain.value_objects.meeting_link import LinkFate
 from heymoa.domain.value_objects.proposal import ProposalKind
+from heymoa.infrastructure.agent.analysis.meeting import LangChainMeetingGenerator
 from heymoa.infrastructure.agent.analysis.outputs.relation_pairs import relation_pair_output
+from heymoa.infrastructure.llm.prompts import StaticPrompts
+from heymoa.infrastructure.llm.registry import ModelRegistry
+from heymoa.infrastructure.policies.loading import load_policies
 from heymoa.infrastructure.rendering.meeting_relation_pairs import render_relation_pairs
 
 
@@ -96,3 +102,39 @@ def test_승격_항목에_노트_참조를_섞지_않습니다() -> None:
         RelationTargetDto(
             Tsid(1), ApprovedReferenceDto(Tsid(2), 1), ProposalKind.DECISION, "본문", ()
         )
+
+
+async def test_쌍_판정은_실제_호출에_medium과_새_출력_스키마를_사용합니다() -> None:
+    policies = load_policies()
+    registry = Mock(spec=ModelRegistry)
+    model = Model({"answers": [answer()]})
+    registry.chat_model.return_value = model
+    generator = LangChainMeetingGenerator(
+        policies.meeting_analysis,
+        registry,
+        StaticPrompts(policies.prompt_fallbacks),
+    )
+    source = LinkCandidateProposalDto(
+        ProposalReferenceDto(Tsid(1), 1),
+        ProposalKind.DECISION,
+        "뒤 본문",
+        (),
+        (),
+    )
+    target = RelationTargetDto(
+        Tsid(10),
+        ProposalReferenceDto(Tsid(2), 1),
+        ProposalKind.ISSUE,
+        "앞 본문",
+        (),
+    )
+    result = await generator.judge_pairs(
+        RelationPairsDto(Tsid(10), (RelationPairDto(source, target),)),
+        Tsid(9),
+    )
+
+    assert (
+        registry.chat_model.call_args.args[0].effort,
+        result[0].hypothesis,
+        LinkFate.from_answers(source.kind, target.kind, result[0].answers),
+    ) == ("medium", 0, LinkFate.SUCCEEDS)

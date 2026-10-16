@@ -96,6 +96,7 @@ class MeetingLinksPolicy(BaseModel):
     candidate: MeetingCall
     verify: MeetingCall
     agenda: MeetingCall
+    pairs: MeetingCall
     target_kinds: tuple[ProposalKind, ...]
     """이번 회의에서 앞선 회의와 이을 명제 종류입니다."""
     past_kinds: tuple[ProposalKind, ...]
@@ -166,6 +167,7 @@ class MeetingAnalysisPolicy(BaseModel):
             links.candidate,
             links.verify,
             links.agenda,
+            links.pairs,
         )
         agendas = (
             self.agenda_prose,

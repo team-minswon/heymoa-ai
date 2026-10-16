@@ -127,6 +127,7 @@ class Policies:
             self.meeting_analysis.meeting_links.candidate,
             self.meeting_analysis.meeting_links.verify,
             self.meeting_analysis.meeting_links.agenda,
+            self.meeting_analysis.meeting_links.pairs,
         )
 
 
