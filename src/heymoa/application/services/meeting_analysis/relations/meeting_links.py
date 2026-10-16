@@ -24,11 +24,17 @@ from heymoa.application.dto.meeting_analysis.meeting_links import (
     PastItemDto,
     PriorNoteDto,
 )
-from heymoa.application.dto.meeting_analysis.relation_pairs import RelationPairDto, RelationPairsDto
+from heymoa.application.dto.meeting_analysis.relation_pairs import (
+    RelationPairDto,
+    RelationPairsDto,
+    RelationTargetDto,
+)
 from heymoa.application.dto.meeting_analysis.settled_agendas import ProposalTimeline
+from heymoa.application.dto.project_analysis.input import ApprovedItemDto
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.policies.meeting_analysis import MeetingLinksPolicy
 from heymoa.domain.value_objects.meeting_link import LinkFate
+from heymoa.domain.value_objects.task import TaskStatus
 
 __all__ = [
     "candidate_calls",
@@ -38,6 +44,7 @@ __all__ = [
     "verify_batches",
     "pair_links_from",
     "latest_same_meeting_links",
+    "approved_relation_targets",
 ]
 
 _GRAM = 3
@@ -73,6 +80,19 @@ def past_items(
                 )
             )
     return tuple(items)
+
+
+def approved_relation_targets(
+    items: Sequence[ApprovedItemDto], policy: MeetingLinksPolicy
+) -> tuple[RelationTargetDto, ...]:
+    """현재 승격 항목 가운데 완료된 할 일을 빼고 관계 비교 대상으로 옮깁니다."""
+    return tuple(
+        RelationTargetDto(None, item.reference, item.kind, item.content, ())
+        for item in items
+        if item.current
+        and item.kind in policy.past_kinds
+        and item.task_status is not TaskStatus.COMPLETED
+    )
 
 
 def candidate_calls(
