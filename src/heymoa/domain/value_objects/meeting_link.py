@@ -10,11 +10,8 @@ __all__ = ["LinkAnswer", "LinkCondition", "LinkFate"]
 
 class LinkCondition(StrEnum):
     SAME_TARGET = "same_target"
-    SPECIFIC_TARGET = "specific_target"
     TEAM_DECIDED = "team_decided"
     CLOSED = "closed"
-    SAME_EVENT = "same_event"
-    STATE_CHANGED = "state_changed"
     INCOMPATIBLE = "incompatible"
     REPLACES = "replaces"
     CANCELS = "cancels"
@@ -75,32 +72,6 @@ class LinkFate(StrEnum):
                 return fate
         return None
 
-    def is_shown(self) -> bool:
-        """사용자 행동을 바꿀 만큼 믿을 수 있어 화면에 내는 관계(바꿈·닫음)인지 봅니다."""
-        return self in _REQUIRED
-
-    def on_target(self, kind: ProposalKind) -> "LinkFate":
-        """지난 결정에 붙은 완료는 승계입니다. 결정은 구현돼도 계속 유효하기 때문입니다."""
-        if self is LinkFate.COMPLETES and kind is ProposalKind.DECISION:
-            return LinkFate.SUCCEEDS
-        return self
-
-    def blocked_by(self, answers: Mapping[LinkCondition, LinkAnswer]) -> tuple[LinkCondition, ...]:
-        """「예」가 아니어서 이 관계를 막는 조건입니다. 비어 있으면 연결을 냅니다."""
-        return tuple(
-            condition
-            for condition in _REQUIRED.get(self, ())
-            if answers.get(condition) is not LinkAnswer.YES
-        )
-
-
-_REQUIRED: Mapping[LinkFate, tuple[LinkCondition, ...]] = {
-    LinkFate.SUPERSEDES: (LinkCondition.SAME_TARGET, LinkCondition.TEAM_DECIDED),
-    LinkFate.CANCELS: (LinkCondition.SAME_TARGET, LinkCondition.TEAM_DECIDED),
-    LinkFate.COMPLETES: (LinkCondition.SAME_TARGET, LinkCondition.CLOSED),
-    LinkFate.RESOLVES: (LinkCondition.SAME_TARGET, LinkCondition.CLOSED),
-}
-"""옛 후보·검증 경로의 조건입니다. 그 호출자를 전환할 때 함께 제거합니다."""
 
 # APP-604의 확정 조건표입니다. 앞 조건이 뒤 조건보다 우선합니다.
 _CONDITIONS: Mapping[LinkFate, tuple[LinkCondition, ...]] = {

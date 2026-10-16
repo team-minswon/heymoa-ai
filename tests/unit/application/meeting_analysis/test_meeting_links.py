@@ -68,25 +68,65 @@ def test_화면에_내지_않는_관계는_검증_전에_버립니다() -> None:
     assert hypotheses_from(CALL, (_draft(0, 0, LinkFate.REINFORCES),)) == ()
 
 
-def test_지난_결정에_붙은_완료는_승계라_버립니다() -> None:
+def test_완료_보고는_검증_전에_버립니다() -> None:
     assert hypotheses_from(CALL, (_draft(1, 1, LinkFate.COMPLETES),)) == ()
 
 
-def _verified(answers: dict[LinkCondition, LinkAnswer]) -> int:
+def _verified(answers: dict[LinkCondition, LinkAnswer]) -> tuple[LinkFate, ...]:
     (hypothesis,) = hypotheses_from(CALL, (_draft(0, 0, LinkFate.RESOLVES),))
     batch = LinkVerifyInputDto((hypothesis,))
-    return len(links_from(batch, (LinkAnswerDraftDto(0, answers, "근거"),)))
+    return tuple(link.fate for link in links_from(batch, (LinkAnswerDraftDto(0, answers, "근거"),)))
 
 
 def test_조건이_모두_예면_연결을_냅니다() -> None:
-    assert _verified(dict.fromkeys(LinkCondition, LinkAnswer.YES)) == 1
+    assert _verified(dict.fromkeys(LinkCondition, LinkAnswer.YES)) == (LinkFate.RESOLVES,)
 
 
-def test_필요한_조건_하나라도_모름이면_연결을_내지_않습니다() -> None:
+def test_전체_닫힘을_모르면_이어짐_근거가_있을_때만_약하게_냅니다() -> None:
     answers = dict.fromkeys(LinkCondition, LinkAnswer.YES) | {
         LinkCondition.CLOSED: LinkAnswer.UNKNOWN
     }
-    assert _verified(answers) == 0
+    assert _verified(answers) == (LinkFate.SUCCEEDS,)
+
+
+def test_전체_닫힘과_이어짐을_모두_모르면_연결을_내지_않습니다() -> None:
+    answers = dict.fromkeys(LinkCondition, LinkAnswer.YES) | {
+        LinkCondition.CLOSED: LinkAnswer.UNKNOWN,
+        LinkCondition.CONTINUES: LinkAnswer.UNKNOWN,
+    }
+    assert _verified(answers) == ()
+
+
+def test_후보의_이어짐도_검증으로_보냅니다() -> None:
+    assert [item.fate for item in hypotheses_from(CALL, (_draft(0, 0, LinkFate.SUCCEEDS),))] == [
+        LinkFate.SUCCEEDS
+    ]
+
+
+def test_후보가_없다는_첫_답을_뒤의_중복_답으로_뒤집지_않습니다() -> None:
+    assert (
+        hypotheses_from(CALL, (_draft(0, None, LinkFate.NEW), _draft(0, 0, LinkFate.RESOLVES)))
+        == ()
+    )
+
+
+@pytest.mark.parametrize("index", [-1, 2, 99])
+def test_범위_밖_현재_명제_번호는_버립니다(index: int) -> None:
+    assert hypotheses_from(CALL, (_draft(index, 0, LinkFate.RESOLVES),)) == ()
+
+
+def test_검증의_중복_답은_첫_판정만_받습니다() -> None:
+    (hypothesis,) = hypotheses_from(CALL, (_draft(0, 0, LinkFate.RESOLVES),))
+    assert (
+        links_from(
+            LinkVerifyInputDto((hypothesis,)),
+            (
+                LinkAnswerDraftDto(0, {}, "근거 없음"),
+                LinkAnswerDraftDto(0, dict.fromkeys(LinkCondition, LinkAnswer.YES), "뒤의 중복 답"),
+            ),
+        )
+        == ()
+    )
 
 
 def _relation(fate: LinkFate) -> MeetingLinkDto:

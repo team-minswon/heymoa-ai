@@ -1,16 +1,11 @@
-"""회의 간 연결 판정의 순서와 정책입니다. 모델 호출은 그래프가 하고, 여기서는 무엇을 부를지와 답을 어떻게 거를지만 정합니다.
-
-후보 단계가 이번 명제마다 앞선 항목과의 관계 가설을 세우고, 화면에 내지 않는 관계(이어짐·재언급·새 항목)는 그 자리에서
-버립니다. 검증 단계가 남은 가설의 조건에 답하면 조건이 모두 「예」인 것만 연결이 됩니다(`LinkFate.blocked_by`).
-"""
+"""명제 관계의 후보 묶음과 검증 답을 연결합니다."""
 
 import math
-from collections.abc import Mapping, Sequence
+from collections.abc import Sequence
 
 from heymoa.application.dto.meeting_analysis.input import (
     MeetingInputDto,
     MeetingProposalDto,
-    ProposalReferenceDto,
 )
 from heymoa.application.dto.meeting_analysis.meeting_links import (
     LinkAnswerDraftDto,
@@ -26,13 +21,11 @@ from heymoa.application.dto.meeting_analysis.meeting_links import (
 )
 from heymoa.application.dto.meeting_analysis.relation_pairs import (
     RelationPairDto,
-    RelationPairsDto,
     RelationTargetDto,
 )
-from heymoa.application.dto.meeting_analysis.settled_agendas import ProposalTimeline
 from heymoa.application.dto.project_analysis.input import ApprovedItemDto
-from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.policies.meeting_analysis import MeetingLinksPolicy
+from heymoa.application.services.meeting_analysis.relations.relation_links import link_from_answers
 from heymoa.domain.value_objects.meeting_link import LinkFate
 from heymoa.domain.value_objects.task import TaskStatus
 
@@ -42,8 +35,6 @@ __all__ = [
     "links_from",
     "past_items",
     "verify_batches",
-    "pair_links_from",
-    "latest_same_meeting_links",
     "approved_relation_targets",
 ]
 
@@ -117,21 +108,26 @@ def candidate_calls(
 def hypotheses_from(
     call: LinkCandidateInputDto, drafts: Sequence[LinkHypothesisDraftDto]
 ) -> tuple[LinkHypothesisDto, ...]:
-    """후보 단계 답을 가설로 옮깁니다. 명제마다 첫 답 하나만 받고, 화면에 내지 않는 관계는 검증 전에 버립니다.
+    """명제마다 첫 유효 후보 답을 받아 허용한 종류 짝의 강한 관계와 이어짐을 검증으로 보냅니다.
 
     그 명제에 보인 후보가 아닌 앞선 항목을 고른 답은 버립니다. 출력 스키마는 묶음 전체 번호를 받습니다.
     """
     seen: set[int] = set()
     found = []
     for draft in drafts:
-        if draft.past is None or draft.proposal in seen:
+        if draft.proposal in seen or not 0 <= draft.proposal < len(call.proposals):
+            continue
+        if draft.past is None:
+            seen.add(draft.proposal)
             continue
         if draft.past not in call.proposals[draft.proposal].candidates:
             continue
         seen.add(draft.proposal)
         proposal, past = call.proposals[draft.proposal], call.past[draft.past]
-        fate = draft.fate.on_target(past.kind)
-        if fate.is_shown():
+        fate = draft.fate
+        if (fate.is_strong() or fate is LinkFate.SUCCEEDS) and fate.accepts_pair(
+            proposal.kind, past.kind
+        ):
             found.append(LinkHypothesisDto(proposal, past, fate))
     return tuple(found)
 
@@ -151,81 +147,35 @@ def verify_batches(
 def links_from(
     batch: LinkVerifyInputDto, answers: Sequence[LinkAnswerDraftDto]
 ) -> tuple[MeetingLinkDto, ...]:
-    """조건이 모두 「예」인 가설만 연결로 냅니다. 답이 빠진 가설은 「모름」으로 보고 버립니다."""
-    by_hypothesis: Mapping[int, LinkAnswerDraftDto] = {a.hypothesis: a for a in answers}
+    """가설의 관계 이름 대신 엄격한 조건표로 강한 관계와 이어짐을 복원합니다."""
+    by_hypothesis: dict[int, LinkAnswerDraftDto] = {}
+    for draft in answers:
+        by_hypothesis.setdefault(draft.hypothesis, draft)
     links = []
     for index, hypothesis in enumerate(batch.hypotheses):
         answer = by_hypothesis.get(index)
-        if answer is None or hypothesis.fate.blocked_by(answer.answers):
+        if answer is None:
             continue
-        links.append(
-            MeetingLinkDto(
-                hypothesis.proposal.reference,
-                hypothesis.past.note_id,
-                hypothesis.past.reference,
-                hypothesis.fate,
-                tuple(e.sequence for e in hypothesis.proposal.evidence),
-                answer.reason,
-            )
-        )
+        link = link_from_answers(_pair(hypothesis), answer)
+        if link is not None:
+            links.append(link)
     return tuple(links)
 
 
-def pair_links_from(
-    batch: RelationPairsDto, answers: Sequence[LinkAnswerDraftDto]
-) -> tuple[MeetingLinkDto, ...]:
-    """새 쌍 판정의 조건표를 적용하며 같은 쌍의 답은 첫 번째만 읽습니다."""
-    seen: set[int] = set()
-    links = []
-    for answer in answers:
-        index = answer.hypothesis
-        if index in seen or not 0 <= index < len(batch.pairs):
-            continue
-        seen.add(index)
-        pair = batch.pairs[index]
-        if not answer.reason.strip():
-            continue
-        if (
-            pair.target.note_id == batch.note_id
-            and pair.source.reference.id == pair.target.reference.id
-        ):
-            continue
-        fate = LinkFate.from_answers(pair.source.kind, pair.target.kind, answer.answers)
-        if fate is not None:
-            links.append(_pair_link(pair, fate, answer.reason))
-    return tuple(links)
-
-
-def _pair_link(pair: RelationPairDto, fate: LinkFate, reason: str) -> MeetingLinkDto:
-    return MeetingLinkDto(
-        pair.source.reference,
-        pair.target.note_id,
-        pair.target.reference,
-        fate,
-        tuple(line.sequence for line in pair.source.evidence),
-        reason,
+def _pair(hypothesis: LinkHypothesisDto) -> RelationPairDto:
+    past = hypothesis.past
+    return RelationPairDto(
+        hypothesis.proposal,
+        RelationTargetDto(
+            past.note_id,
+            past.reference,
+            past.kind,
+            past.content,
+            past.evidence,
+            past.started_at,
+        ),
+        hypothesis.fate,
     )
-
-
-def latest_same_meeting_links(
-    inputs: MeetingInputDto, links: Sequence[MeetingLinkDto]
-) -> tuple[MeetingLinkDto, ...]:
-    """뒤 명제마다 유효한 앞 명제 가운데 마지막에 다룬 하나만 남깁니다."""
-    timeline = ProposalTimeline.of(inputs)
-    best: dict[ProposalReferenceDto, tuple[tuple[float, float, Tsid], MeetingLinkDto]] = {}
-    for link in links:
-        target = link.target
-        if link.target_note_id != inputs.note_id or not isinstance(target, ProposalReferenceDto):
-            continue
-        if link.source not in timeline.spans or target not in timeline.spans:
-            continue
-        moment = timeline.last_key((target,))
-        if moment >= timeline.last_key((link.source,)):
-            continue
-        kept = best.get(link.source)
-        if kept is None or moment > kept[0]:
-            best[link.source] = moment, link
-    return tuple(best[item.reference][1] for item in timeline.ordered if item.reference in best)
 
 
 def _candidate_call(
