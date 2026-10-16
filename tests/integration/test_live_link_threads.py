@@ -219,6 +219,19 @@ async def test_관계_적용을_이어_돌리면_같은_cycle_key_로_다시_쓴
     assert (steps.linked, len(set(steps.keys)), steps.advanced) == (1, 1, [8])
 
 
+async def test_끝_마무리의_관계_적용을_이어_돌린_뒤_새_구간을_다시_열지_않는다(
+    engine: Engine,
+) -> None:
+    """이미 마무리한 뒤 새 구간을 열면 그 추가 읽기의 실패가 끝난 회의의 닫기를 다시 막습니다."""
+    steps = _RelationSteps(EDGE)
+    steps.fail_apply = 1
+    threads, note = _relation_threads(engine, steps), DueNoteDto(new_tsid(), 8, 120, ended=True)
+    with pytest.raises(LinkStepError):
+        await threads.run_relations(note, new_tsid())
+    await threads.run_relations(note, new_tsid())
+    assert steps.linked == 1
+
+
 async def test_쓸_것이_없으면_적용_없이_커서만_전진한다(engine: Engine) -> None:
     steps = _RelationSteps(RelationLinkDto((new_tsid(),), (), ()))
     run = await _relation_threads(engine, steps).run_relations(

@@ -29,6 +29,8 @@ class RelationLinkState(TypedDict, total=False):
     note_id: str
     batches: int
     watermark: int
+    ended: bool
+    """회의 끝 마무리 실행입니다. 이어 돈 실행이 마무리였으면 다시 열지 않습니다."""
     cycle_key: str
     link: dict[str, Any] | None
     """적용 전 호출 결과입니다. 커서가 전진하면 비웁니다."""

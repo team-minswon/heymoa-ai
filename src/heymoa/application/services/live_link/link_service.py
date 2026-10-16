@@ -171,12 +171,21 @@ class LiveLinkService:
         return due
 
     async def _close(self, note_id: Tsid) -> str | None:
-        """끝난 회의의 두 thread 를 지우고 마무리를 남깁니다. 실패하면 오류 종류이고 다음 tick 이 다시 합니다."""
+        """끝난 회의의 마무리를 남기고 두 thread 를 지웁니다. 실패하면 오류 종류입니다.
+
+        마무리를 먼저 남깁니다. thread 를 먼저 지운 뒤 마무리 기록이 실패하면 다음 tick 이 같은 회의를 다시 골라
+        끝 안건 호출과 쓰기를 되풀이합니다.
+        """
         try:
-            await self._threads.delete_threads(note_id)
             await self._queue.mark_closed(note_id)
         except Exception as error:  # noqa: BLE001 — 마무리 실패는 다음 tick 이 다시 합니다
             logger.exception("회의 끝 연결 마무리 실패: note_id=%s", note_id)
+            return type(error).__name__
+        try:
+            await self._threads.delete_threads(note_id)
+        except Exception as error:  # noqa: BLE001 — 닫힌 회의는 다시 고르지 않으므로 지우지 못한 checkpoint 만 남습니다
+            # ponytail: 남은 checkpoint 는 노트 삭제 때만 지워집니다. 쌓이면 닫힌 회의를 훑는 정리를 더합니다
+            logger.exception("회의 끝 연결 thread 삭제 실패: note_id=%s", note_id)
             return type(error).__name__
         return None
 

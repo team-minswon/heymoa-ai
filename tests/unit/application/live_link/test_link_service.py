@@ -145,13 +145,28 @@ class _UndeletableThreads(_Threads):
         raise RuntimeError("checkpoint DB")
 
 
-async def test_thread_를_지우지_못하면_마무리를_남기지_않는다() -> None:
-    """마무리를 남기면 다음 tick 이 그 회의를 고르지 않아 thread 가 영영 남습니다."""
+async def test_thread_를_지우지_못해도_마무리는_남긴다() -> None:
+    """마무리를 안 남기면 다음 tick 이 그 회의를 다시 골라 끝 안건 호출과 쓰기를 되풀이합니다. checkpoint 만 남습니다."""
     note = DueNoteDto(
         new_tsid(), 9, 100, agenda_settled_batches=9, relation_settled_batches=9, ended=True
     )
     queue = await _tick(note, _UndeletableThreads())
-    assert queue.closed == []
+    assert queue.closed == [note.note_id]
+
+
+class _Unclosable(_Queue):
+    async def mark_closed(self, note_id: Tsid) -> None:
+        raise RuntimeError("DB")
+
+
+async def test_마무리를_남기지_못하면_thread_를_지우지_않는다() -> None:
+    """지운 뒤 다시 고르면 밀린 실행 없이 새로 돌아, 마무리가 이어지지 않고 처음부터 다시 돕니다."""
+    note = DueNoteDto(
+        new_tsid(), 9, 100, agenda_settled_batches=9, relation_settled_batches=9, ended=True
+    )
+    threads = _Threads()
+    await LiveLinkService(_Unclosable(note), threads, POLICY).tick()
+    assert threads.deleted == []
 
 
 class _Unreleasable(_Queue):
