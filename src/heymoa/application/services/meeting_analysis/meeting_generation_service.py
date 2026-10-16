@@ -41,6 +41,7 @@ from heymoa.application.services.meeting_analysis.relations.generation import (
     screen_item_enrichment,
     screen_project_comparison,
 )
+from heymoa.domain.value_objects.meeting_link import LinkFate
 
 __all__ = [
     "AgendaRoute",
@@ -255,10 +256,14 @@ class MeetingGenerationService:
         outcome: Outcome[RelationResultDto],
         meeting_links: tuple[MeetingLinkDto, ...],
     ) -> Outcome[RelationResultDto]:
-        """프로젝트 대비에 회의 간 연결을 더합니다. 대비가 실패한 RELATIONS 는 연결도 내지 않습니다."""
+        """생성한 강한 관계와 이어짐을 각각의 전송 칸에 둡니다."""
         if isinstance(outcome, RegionFailureDto):
             return outcome
-        result = replace(outcome.result, meeting_links=meeting_links)
+        result = replace(
+            outcome.result,
+            conflicts=tuple(link for link in meeting_links if link.fate.is_strong()),
+            meeting_links=tuple(link for link in meeting_links if link.fate is LinkFate.SUCCEEDS),
+        )
         return RegionSuccessDto(outcome.version, result)
 
     async def _links[L](
