@@ -222,7 +222,7 @@ class MeetingGenerationService:
         async def work(job: MeetingAnalysisJobDto) -> tuple[MeetingLinkDto, ...]:
             return await linker.link_meetings(job.inputs, job.run_id)
 
-        return await self._links(job, deadline, work, "meeting_links")
+        return await self._links(job, AnalysisRegion.RELATIONS, deadline, work, "meeting_links")
 
     async def link_agendas(
         self,
@@ -230,7 +230,7 @@ class MeetingGenerationService:
         deadline: float | None,
         settled: SettledAgendas | RegionFailureDto | None,
     ) -> tuple[AgendaLinkDto, ...]:
-        """이번 안건 → 앞선 노트 안건의 이어짐입니다. 안건을 못 정했으면 내지 않습니다."""
+        """같은·이전 회의의 앞 안건으로 이어짐을 만듭니다. 안건을 못 정했으면 내지 않습니다."""
         linker = self._models.linker
         if linker is None or not isinstance(settled, SettledAgendas):
             return ()
@@ -239,30 +239,39 @@ class MeetingGenerationService:
         async def work(job: MeetingAnalysisJobDto) -> tuple[AgendaLinkDto, ...]:
             return await linker.link_agendas(job.inputs, agendas, job.run_id)
 
-        return await self._links(job, deadline, work, "agenda_links")
+        return await self._links(job, AnalysisRegion.SUMMARY, deadline, work, "agenda_links")
+
+    @staticmethod
+    def with_summary_links(
+        outcome: Outcome[SummaryResultDto],
+        agenda_links: tuple[AgendaLinkDto, ...],
+    ) -> Outcome[SummaryResultDto]:
+        if isinstance(outcome, RegionFailureDto):
+            return outcome
+        return RegionSuccessDto(outcome.version, replace(outcome.result, agenda_links=agenda_links))
 
     @staticmethod
     def with_links(
         outcome: Outcome[RelationResultDto],
         meeting_links: tuple[MeetingLinkDto, ...],
-        agenda_links: tuple[AgendaLinkDto, ...],
     ) -> Outcome[RelationResultDto]:
         """프로젝트 대비에 회의 간 연결을 더합니다. 대비가 실패한 RELATIONS 는 연결도 내지 않습니다."""
         if isinstance(outcome, RegionFailureDto):
             return outcome
-        result = replace(outcome.result, meeting_links=meeting_links, agenda_links=agenda_links)
+        result = replace(outcome.result, meeting_links=meeting_links)
         return RegionSuccessDto(outcome.version, result)
 
     async def _links[L](
         self,
         job: MeetingAnalysisJobDto,
+        region: AnalysisRegion,
         deadline: float | None,
         work: Callable[[MeetingAnalysisJobDto], Awaitable[tuple[L, ...]]],
         stage: str,
     ) -> tuple[L, ...]:
         """연결 하나를 한 판 기한 안에서 돌립니다. 실패와 기한 초과는 연결 없음입니다. 취소는 전파합니다."""
         try:
-            outcome = await self._before(job, AnalysisRegion.RELATIONS, deadline, work)
+            outcome = await self._before(job, region, deadline, work)
         except Exception as error:  # noqa: BLE001 — 연결이 실패해도 프로젝트 대비는 냅니다.
             logger.warning(
                 "회의 간 연결 실패: run_id=%s stage=%s exception_type=%s rule=%s",
