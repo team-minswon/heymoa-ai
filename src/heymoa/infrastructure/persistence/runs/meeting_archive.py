@@ -132,6 +132,11 @@ def _input_body(inputs: MeetingInputDto) -> dict[str, Any]:
         del body["read"]["speaker_source_segment_ids"]
     if not inputs.prior_notes:
         del body["prior_notes"]
+    else:
+        for note in body["prior_notes"]:
+            for agenda in note["agendas"]:
+                if agenda["previous"] is None:
+                    del agenda["previous"]
     return body
 
 

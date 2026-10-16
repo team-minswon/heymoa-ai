@@ -18,6 +18,7 @@ from heymoa.application.dto.meeting_analysis.input import (
 )
 from heymoa.application.dto.meeting_analysis.meeting_links import (
     PriorAgendaDto,
+    PriorAgendaLinkDto,
     PriorEvidenceDto,
     PriorNoteDto,
     PriorProposalDto,
@@ -179,6 +180,14 @@ class _PriorStatementBody(Wire):
     """회의 간 연결은 문장만 읽습니다."""
 
 
+class _PriorAgendaLinkBody(Wire):
+    note_id: MeetingTsid
+    agenda_id: MeetingTsid
+
+    def to_value(self) -> PriorAgendaLinkDto:
+        return PriorAgendaLinkDto(parse_tsid(self.note_id), parse_tsid(self.agenda_id))
+
+
 class _PriorAgendaBody(Wire):
     agenda_id: MeetingTsid
     title: StrictStr
@@ -187,6 +196,7 @@ class _PriorAgendaBody(Wire):
     description: list[_PriorStatementBody]
     conclusions: list[_PriorStatementBody]
     open_items: list[_PriorStatementBody]
+    previous: _PriorAgendaLinkBody | None = None
 
     def to_value(self) -> PriorAgendaDto:
         return PriorAgendaDto(
@@ -197,6 +207,7 @@ class _PriorAgendaBody(Wire):
             tuple(item.text for item in self.description),
             tuple(item.text for item in self.conclusions),
             tuple(item.text for item in self.open_items),
+            self.previous.to_value() if self.previous is not None else None,
         )
 
 
