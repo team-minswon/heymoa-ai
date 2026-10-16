@@ -97,7 +97,10 @@ class LinkVerifyOutput(BaseModel):
         return tuple(
             LinkAnswerDraftDto(
                 _number(item.h),
-                {c: LinkAnswer(getattr(item, c.value)) for c in LinkCondition},
+                {
+                    LinkCondition(name): LinkAnswer(value)
+                    for name, value in item.model_dump(exclude={"h", "reason"}).items()
+                },
                 item.reason,
             )
             for item in self.answers
