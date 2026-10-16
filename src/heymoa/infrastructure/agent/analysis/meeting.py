@@ -32,6 +32,11 @@ from heymoa.application.dto.meeting_analysis.project_relation import (
     ProjectRelationDraftsDto,
     ProjectRelationInputDto,
 )
+from heymoa.application.dto.meeting_analysis.prose import (
+    AgendaProseDraftDto,
+    MeetingOverviewDraftDto,
+    MeetingOverviewInputDto,
+)
 from heymoa.application.dto.meeting_analysis.result import AnalysisRegion
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.policies.meeting_analysis import (
@@ -58,6 +63,7 @@ from heymoa.infrastructure.agent.analysis.meeting_links import (
 )
 from heymoa.infrastructure.agent.analysis.outputs.assignment import AssignmentOutput
 from heymoa.infrastructure.agent.analysis.outputs.project_relation import ProjectRelationOutput
+from heymoa.infrastructure.agent.analysis.outputs.prose import MeetingOverviewOutput, prose_output
 from heymoa.infrastructure.llm.failures import FailureKind, translate
 from heymoa.infrastructure.llm.prompts import PromptSource, call_linked
 from heymoa.infrastructure.llm.registry import ModelRegistry
@@ -72,6 +78,10 @@ from heymoa.infrastructure.observability import (
 from heymoa.infrastructure.rendering.meeting_assignments import render_assignment_input
 from heymoa.infrastructure.rendering.meeting_project_relations import (
     render_project_relation_input,
+)
+from heymoa.infrastructure.rendering.meeting_summary import (
+    render_agenda_prose,
+    render_meeting_overview,
 )
 
 INPUT_SLOT = "input"
@@ -157,6 +167,30 @@ class LangChainMeetingGenerator:
             "agenda_link",
         )
         return linked.to_drafts()
+
+    async def read_prose(self, inputs: AgendaReadingInputDto, run_id: Tsid) -> AgendaProseDraftDto:
+        output = await self._generate(
+            render_agenda_prose(inputs),
+            self._policy.agenda_prose,
+            prose_output(len(inputs.proposals)),
+            AnalysisRegion.SUMMARY,
+            run_id,
+            "agenda_prose",
+        )
+        return output.to_draft()
+
+    async def write_overview(
+        self, inputs: MeetingOverviewInputDto, run_id: Tsid
+    ) -> MeetingOverviewDraftDto:
+        output = await self._generate(
+            render_meeting_overview(inputs),
+            self._policy.meeting_overview,
+            MeetingOverviewOutput,
+            AnalysisRegion.SUMMARY,
+            run_id,
+            "meeting_overview",
+        )
+        return output.to_draft()
 
     async def read_agenda(
         self, inputs: AgendaReadingInputDto, run_id: Tsid

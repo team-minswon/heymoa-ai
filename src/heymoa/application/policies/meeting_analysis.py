@@ -144,6 +144,8 @@ class MeetingAnalysisPolicy(BaseModel):
     assignments: MeetingCall
     project_relations: MeetingCall
     agenda_reading: MeetingCall
+    agenda_prose: MeetingCall
+    meeting_overview: MeetingCall
     decision_synthesis: MeetingCall
     agenda_reconciliation: MeetingCall
     agenda_summary: AgendaSummaryPolicy
@@ -181,6 +183,8 @@ class MeetingAnalysisPolicy(BaseModel):
         )
         agendas = (
             self.agenda_reading,
+            self.agenda_prose,
+            self.meeting_overview,
             self.decision_synthesis,
             self.agenda_reconciliation,
         )

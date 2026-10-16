@@ -2,11 +2,14 @@
 
 from dataclasses import dataclass
 
+from heymoa.domain.value_objects.proposal import ProposalKind
+
 __all__ = [
     "AgendaProseDraftDto",
     "MeetingOverviewDraftDto",
     "MeetingOverviewInputDto",
     "OverviewAgendaDto",
+    "OverviewProposalDto",
 ]
 
 
@@ -19,13 +22,19 @@ class AgendaProseDraftDto:
 
 
 @dataclass(frozen=True, slots=True)
+class OverviewProposalDto:
+    kind: ProposalKind
+    content: str
+
+
+@dataclass(frozen=True, slots=True)
 class OverviewAgendaDto:
     ordinal: int
     title: str
     summary: str | None
-    decisions: tuple[str, ...]
+    decisions: tuple[OverviewProposalDto, ...]
     """이 안건의 결정·할 일 본문입니다."""
-    open_items: tuple[str, ...]
+    open_items: tuple[OverviewProposalDto, ...]
     """아직 답이 없거나 닫히지 않은 질문·이슈 본문입니다."""
 
 

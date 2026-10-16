@@ -1,6 +1,8 @@
 from typing import Any
+from unittest.mock import Mock
 
 import pytest
+from tests.unit.infrastructure.agent.meeting_analysis.test_meeting_model import Model, build
 
 from heymoa.application.dto.meeting_analysis.agenda import AgendaReadingInputDto
 from heymoa.application.dto.meeting_analysis.input import MeetingInputDto
@@ -9,8 +11,15 @@ from heymoa.application.dto.meeting_analysis.prose import (
     MeetingOverviewDraftDto,
     MeetingOverviewInputDto,
     OverviewAgendaDto,
+    OverviewProposalDto,
 )
+from heymoa.application.identifiers.tsid import Tsid
+from heymoa.domain.value_objects.proposal import ProposalKind
+from heymoa.infrastructure.agent.analysis.meeting import LangChainMeetingGenerator
 from heymoa.infrastructure.agent.analysis.outputs.prose import MeetingOverviewOutput, prose_output
+from heymoa.infrastructure.llm.prompts import StaticPrompts
+from heymoa.infrastructure.llm.registry import ModelRegistry
+from heymoa.infrastructure.policies.loading import load_policies
 from heymoa.infrastructure.rendering.meeting_summary import (
     render_agenda_prose,
     render_meeting_overview,
@@ -78,12 +87,60 @@ def test_정리는_안건_요약과_안건별_결정_질문을_읽습니다() ->
     inputs = MeetingOverviewInputDto(
         (
             OverviewAgendaDto(
-                2, "조회 성능", "캐시를 도입합니다.", ("다음 주 배포",), ("용량 상한",)
+                2,
+                "조회 성능",
+                "캐시를 도입합니다.",
+                (OverviewProposalDto(ProposalKind.ACTION_ITEM, "다음 주 배포"),),
+                (OverviewProposalDto(ProposalKind.QUESTION, "용량 상한"),),
             ),
         )
     )
 
     assert render_meeting_overview(inputs) == (
         "[안건]\nT2 조회 성능\n캐시를 도입합니다.\n"
-        "[결정·할 일]\nT2 다음 주 배포\n[열린 질문·이슈]\nT2 용량 상한"
+        "[결정·할 일]\nT2 (ACTION_ITEM) 다음 주 배포\n[열린 질문·이슈]\nT2 (QUESTION) 용량 상한"
     )
+
+
+async def test_새_안건_해석_호출에_출력_거르기를_연결합니다(meeting: MeetingInputDto) -> None:
+    model = Model(
+        {
+            "title": "P1 캐시",
+            "agenda_summary": "캐시를 도입합니다. Let me think.",
+            "proposals": ["P1"],
+        }
+    )
+    result = await build(model).read_prose(
+        AgendaReadingInputDto(meeting, meeting.current_items), Tsid(9)
+    )
+
+    assert result == AgendaProseDraftDto("캐시", "캐시를 도입합니다.", (1,))
+
+
+async def test_새_회의_정리_호출에_출력_거르기를_연결합니다() -> None:
+    model = Model({"headline": "T1 캐시", "summary": "캐시를 도입합니다. Let me think."})
+    inputs = MeetingOverviewInputDto((OverviewAgendaDto(1, "캐시", "캐시 도입", (), ()),))
+    result = await build(model).write_overview(inputs, Tsid(9))
+
+    assert result == MeetingOverviewDraftDto("캐시", "캐시를 도입합니다.")
+
+
+@pytest.mark.parametrize("call", ["agenda", "overview"])
+async def test_새_요약_두_호출은_실제_모델_경계에_none을_전달합니다(
+    meeting: MeetingInputDto, call: str
+) -> None:
+    policy = load_policies()
+    registry = Mock(spec=ModelRegistry)
+    registry.chat_model.return_value = Model(
+        {"title": "캐시", "agenda_summary": "캐시를 도입합니다.", "proposals": ["P1"]},
+        replies={"MeetingOverviewOutput": {"headline": "캐시", "summary": "캐시를 도입합니다."}},
+    )
+    generator = LangChainMeetingGenerator(
+        policy.meeting_analysis, registry, StaticPrompts(policy.prompt_fallbacks)
+    )
+    if call == "agenda":
+        await generator.read_prose(AgendaReadingInputDto(meeting, meeting.current_items), Tsid(9))
+    else:
+        await generator.write_overview(MeetingOverviewInputDto(()), Tsid(9))
+
+    assert registry.chat_model.call_args.args[0].effort == "none"

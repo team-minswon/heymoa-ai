@@ -99,6 +99,17 @@ agenda_reading:
   effort: low
   prompt: meeting/agenda-reading
   timeout_seconds: 60
+# 새 요약 형식은 옛 활성 지시문과 이름을 나눕니다. 두 호출 모두 T1 v16b의 none을 사용합니다.
+agenda_prose:
+  model: openai/gpt-6-luna
+  effort: none
+  prompt: meeting/agenda-prose
+  timeout_seconds: 60
+meeting_overview:
+  model: openai/gpt-6-luna
+  effort: none
+  prompt: meeting/meeting-overview
+  timeout_seconds: 60
 decision_synthesis:
   model: openai/gpt-6-luna
   effort: low
