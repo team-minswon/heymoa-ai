@@ -105,6 +105,7 @@ flowchart LR
 ### 6. 명제 검색과 관계 병렬 판정
 
 - 커밋 경계: 쌍 질문의 DTO·모델 경계, 후보 검색·조건표 연결, 같은/이전/승격 그래프 전환, 옛 모델 경로 정리로 나누어 검증한다.
+- 검색 정책 답변을 기다리는 동안 이전 회의의 기존 후보 검색은 유지하고, 그 후보의 엄격한 검증·이어짐 보존부터 연결한다. RRF 문턱이나 같은 회의 후보 수는 답변 전에 바꾸지 않는다.
 - 바꾸는 것: 기존 rank_fusion과 임베딩 port를 재사용해 지난 명제를 글자·의미·최근성 RRF 상위 12로 고른다. 같은 회의는 T3 쌍 질문을 medium으로 병렬 판정하며 뒤 명제마다 최근 앞 명제 하나를 남긴다. 이전 회의와 승격 항목은 후보→검증 두 단계로 판정한다. 같은 회의·이전 회의·승격 끝점을 보존하고 강한 관계/이어짐으로 나눈다.
 - 완료된 할 일은 server가 주는 승인 항목의 task_status로 제외한다. 원본 명제의 OPEN/CLOSED는 업무 완료 상태가 아니므로 완료라고 추측하지 않는다. 원문에서 완료 보고인 후보도 채택 판정 정의에 따라 제외한다. 벡터가 없는 항목은 의미 축에서만 빼고 센다.
 - 검증: `uv run pytest -q tests/unit/application/meeting_analysis/test_meeting_links.py tests/unit/application/meeting_analysis/test_project_candidates.py tests/unit/infrastructure/agent/meeting_analysis/test_link_graph.py`; 같은 회의 최신 선택·종류 짝·이어짐 전송·명시 대체/전체 해결·후보 밖 번호·임베딩 실패·정상 빈 후보와 전부 호출 실패의 차이를 확인한다.
