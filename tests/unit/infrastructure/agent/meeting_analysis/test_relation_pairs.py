@@ -9,6 +9,9 @@ from heymoa.application.dto.meeting_analysis.input import ProposalReferenceDto
 from heymoa.application.dto.meeting_analysis.meeting_links import (
     LinkCandidateProposalDto,
     LinkEvidenceDto,
+    LinkHypothesisDto,
+    LinkVerifyInputDto,
+    PastItemDto,
 )
 from heymoa.application.dto.meeting_analysis.relation_pairs import (
     RelationPairDto,
@@ -104,7 +107,8 @@ def test_승격_항목에_노트_참조를_섞지_않습니다() -> None:
         )
 
 
-async def test_쌍_판정은_실제_호출에_medium과_새_출력_스키마를_사용합니다() -> None:
+@pytest.mark.parametrize("call", ["judge", "verify"])
+async def test_쌍_판정은_실제_호출에_medium과_새_출력_스키마를_사용합니다(call: str) -> None:
     policies = load_policies()
     registry = Mock(spec=ModelRegistry)
     model = Model({"answers": [answer()]})
@@ -128,10 +132,24 @@ async def test_쌍_판정은_실제_호출에_medium과_새_출력_스키마를_
         "앞 본문",
         (),
     )
-    result = await generator.judge_pairs(
-        RelationPairsDto(Tsid(10), (RelationPairDto(source, target),)),
-        Tsid(9),
-    )
+    if call == "judge":
+        result = await generator.judge_pairs(
+            RelationPairsDto(Tsid(10), (RelationPairDto(source, target),)),
+            Tsid(9),
+        )
+    else:
+        past = PastItemDto(
+            Tsid(8),
+            datetime(2026, 10, 1, tzinfo=UTC),
+            ProposalReferenceDto(Tsid(2), 1),
+            ProposalKind.ISSUE,
+            "앞 본문",
+            (),
+        )
+        result = await generator.verify_links(
+            LinkVerifyInputDto((LinkHypothesisDto(source, past, LinkFate.RESOLVES),)),
+            Tsid(9),
+        )
 
     assert (
         registry.chat_model.call_args.args[0].effort,

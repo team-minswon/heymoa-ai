@@ -13,7 +13,6 @@ from pydantic import BaseModel
 from heymoa.infrastructure.agent.analysis.meeting_links import (
     agenda_link_output,
     link_candidate_output,
-    link_verify_output,
 )
 from heymoa.infrastructure.agent.analysis.outputs.assignment import AssignmentOutput
 from heymoa.infrastructure.agent.analysis.outputs.project_relation import (
@@ -50,7 +49,6 @@ def _ref_siblings(node: Any, path: str = "") -> list[str]:
         prose_output(3),
         MeetingOverviewOutput,
         link_candidate_output(3, 4),
-        link_verify_output(3),
         agenda_link_output(2, 3),
         relation_pair_output(2),
         relate_output(["P1", "P3"], ["P1", "P2", "P3"]),
