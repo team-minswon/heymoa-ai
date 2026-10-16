@@ -290,14 +290,12 @@ def test_실패가_없으면_error_type은_none이다() -> None:
     assert meter.counters["heymoa.live_context.note"].calls[0][1]["error_type"] == "none"
 
 
-def test_shortlist를_축별로_세고_제외_건수를_따로_남긴다(caplog: Any) -> None:
+def test_shortlist를_축별로_로그에_남긴다(caplog: Any) -> None:
     """**총 개수만 보면 한 축이 죽은 것이 안 드러납니다.**
 
-    임베딩이 안 채워진 회의는 의미 축이 0 인 채로 조용히 두 축으로 돕니다. 제외 건수는
-    피드가 뒤처졌다는 신호라 축 개수와 갈라 둡니다.
+    임베딩이 안 채워진 회의는 의미 축이 0 인 채로 조용히 두 축으로 돕니다.
     """
-    meter = RecordingMeter()
-    observer = LiveDispatchObserver(cast(Meter, meter))
+    observer = LiveDispatchObserver(cast(Meter, RecordingMeter()))
     report = DispatchTickReport(
         (
             DispatchNoteReport(
@@ -312,10 +310,7 @@ def test_shortlist를_축별로_세고_제외_건수를_따로_남긴다(caplog:
     with caplog.at_level(logging.INFO):
         observer.report_tick(report)
 
-    assert meter.counters["heymoa.live_context.shortlist"].calls == [
-        (1, {"channel": "IDENTIFIER"}),
-        (2, {"channel": "SURFACE"}),
-    ]
+    assert "shortlist_channels=IDENTIFIER:1,SURFACE:2" in caplog.text
 
 
 def test_신선도_제외_건수를_지표로_낸다() -> None:
@@ -375,7 +370,7 @@ def test_lock_경합만_있는_tick은_INFO로_안_올라간다(caplog: Any) -> 
     assert _levels(caplog) == []
 
 
-def test_거른_새_명제와_판정_관계_색인_실패가_로그와_지표에_남는다(caplog: Any) -> None:
+def test_거른_새_명제와_판정_색인_실패가_로그에_남는다(caplog: Any) -> None:
     """거름과 판정·색인 실패는 시도 결과와 갈라 보여야 과잉 생성과 장애를 가를 수 있습니다."""
     meter = RecordingMeter()
     observer = LiveDispatchObserver(cast(Meter, meter))
@@ -397,10 +392,6 @@ def test_거른_새_명제와_판정_관계_색인_실패가_로그와_지표에
 
     assert "screened_answers=2 screened_judge=1" in caplog.text
     assert "judge_error_type=ReadTimeout" in caplog.text
-    assert meter.counters["heymoa.live_context.screened"].calls == [
-        (2, {"reason": "answer"}),
-        (1, {"reason": "judge"}),
-    ]
 
 
 def test_lock을_놓쳐도_다른_것이_있으면_INFO로_올라간다(caplog: Any) -> None:

@@ -37,9 +37,16 @@ USAGE = {
 class _Metrics:
     def __init__(self) -> None:
         self.reader = InMemoryMetricReader()
+        self.spans = InMemorySpanExporter()
+        tracing = TracerProvider()
+        tracing.add_span_processor(SimpleSpanProcessor(self.spans))
         self.observer = ModelCallObserver(
-            MeterProvider(metric_readers=[self.reader]).get_meter("t")
+            MeterProvider(metric_readers=[self.reader]).get_meter("t"), tracing.get_tracer("t")
         )
+
+    def span_version(self) -> Any:
+        attributes = self.spans.get_finished_spans()[0].attributes or {}
+        return attributes["heymoa.prompt_version"]
 
     def series(self, name: str) -> dict[tuple[tuple[str, Any], ...], int]:
         data = self.reader.get_metrics_data()
@@ -67,14 +74,23 @@ class _Failing(BaseChatModel):
         raise RuntimeError("게이트웨이 오류")
 
 
-async def test_호출이_끝나면_프롬프트_이름과_버전_라벨로_센다() -> None:
+async def test_호출이_끝나면_프롬프트_이름_라벨로_센다() -> None:
     metrics = _Metrics()
     await _model(ModelCallRecorder(metrics.observer)).ainvoke(
         "질문", config=with_prompt_metadata(None, PROMPT)
     )
     labels = dict(next(iter(metrics.series("heymoa.model.call"))))
-    assert (labels["prompt"], labels["prompt_version"]) == (
-        "chat/note",
+    assert labels["prompt"] == "chat/note"
+
+
+async def test_버전은_지표가_아니라_span_에_남는다() -> None:
+    metrics = _Metrics()
+    await _model(ModelCallRecorder(metrics.observer)).ainvoke(
+        "질문", config=with_prompt_metadata(None, PROMPT)
+    )
+    labels = dict(next(iter(metrics.series("heymoa.model.call"))))
+    assert ("prompt_version" not in labels, metrics.span_version()) == (
+        True,
         PROMPT.version.removeprefix("sha256:")[:12],
     )
 
@@ -94,7 +110,7 @@ async def test_프롬프트_없이_부른_호출은_none_이다() -> None:
     metrics = _Metrics()
     await _model(ModelCallRecorder(metrics.observer)).ainvoke("질문")
     labels = dict(next(iter(metrics.series("heymoa.model.call"))))
-    assert (labels["prompt"], labels["prompt_version"]) == ("none", "none")
+    assert (labels["prompt"], metrics.span_version()) == ("none", "none")
 
 
 async def test_코드가_만든_지시는_버전을_달지_않는다() -> None:
@@ -102,8 +118,7 @@ async def test_코드가_만든_지시는_버전을_달지_않는다() -> None:
     await _model(ModelCallRecorder(metrics.observer)).ainvoke(
         "질문", config=with_prompt_metadata(None, ResolvedPrompt("", "매번 다른 지시"))
     )
-    labels = dict(next(iter(metrics.series("heymoa.model.call"))))
-    assert labels["prompt_version"] == "none"
+    assert metrics.span_version() == "none"
 
 
 async def test_실패한_호출은_error_로_센다() -> None:

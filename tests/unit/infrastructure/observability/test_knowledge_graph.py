@@ -103,7 +103,7 @@ async def test_실패와_취소를_오류_코드로_보고하고_그대로_올�
     ]
 
 
-async def test_지표에_종료_사유와_조회_횟수_깊이가_남습니다() -> None:
+async def test_지표에_종료_사유가_라벨로_남습니다() -> None:
     reader = InMemoryMetricReader()
     provider = MeterProvider(metric_readers=[reader])
     try:
@@ -112,7 +112,7 @@ async def test_지표에_종료_사유와_조회_횟수_깊이가_남습니다()
             TraversalObserver(provider.get_meter("test")),
             monotonic=count(0, 0.125).__next__,
         )
-        result = await measured.traverse(READER, REQUEST)
+        await measured.traverse(READER, REQUEST)
         data = reader.get_metrics_data()
         values = {
             metric.name: (
@@ -133,11 +133,4 @@ async def test_지표에_종료_사유와_조회_횟수_깊이가_남습니다()
         "partial": "false",
         "error_type": "none",
     }
-    assert values == {
-        "heymoa.knowledge_graph.traverse": (attributes, 1),
-        "heymoa.knowledge_graph.duration": (attributes, 125.0),
-        "heymoa.knowledge_graph.reads": (attributes, result.reads),
-        "heymoa.knowledge_graph.depth": (attributes, result.depth),
-        "heymoa.knowledge_graph.frontier": (attributes, result.widest_frontier),
-        "heymoa.knowledge_graph.chunks": (attributes, result.chunks),
-    }
+    assert values == {"heymoa.knowledge_graph.traverse": (attributes, 1)}

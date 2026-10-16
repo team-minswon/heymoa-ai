@@ -273,8 +273,9 @@ lane 이 서는 자리: 인증 → `BLOCKED_AUTH`(재기동으로만 해제), �
 처리 지연 p95 와 15 초 초과 비율 · 버림 비율(규칙·판정) · 분류 프롬프트 토큰 p95·최대 · 판정 질문 수와
 잘린 수 · `candidate_index` 와 서버 명제 수의 차이. 자리는 `observability/live_dispatch.py`.
 
-정밀 판정은 `observability/live_classifier.py` 가 그린다 — 판정 수(`live_context.precision.verdict`{verdict=kept·changed·dropped}) ·
-실패(`live_context.precision.failure`{error_type}) · 호출 지표(`live_context.model.*`{call=precision}). 로그는 `실시간 정밀 판정:` 한 줄이다.
+정밀 판정은 `observability/live_classifier.py` 가 그린다 — 실패(`live_context.precision.failure`{error_type}) ·
+건너뜀(`live_context.precision.skipped`{reason}) · 호출 지표(`live_context.model.*`{call=precision}). 판정 수(kept·changed·dropped)는
+`실시간 정밀 판정:` 로그 한 줄에만 있다.
 
 연결은 따로 그린다(`observability/live_link.py`) — thread 별 실행(`live_link.runs`{thread}) · 회의 끝 마무리(`live_link.closed`) ·
 실패(`live_link.failure`{stage,error_type}) · 주기 지연(`live_link.duration`). 관계 호출은 `heymoa.model.call` 에 프롬프트 `live/relate` 로 셈해진다.
