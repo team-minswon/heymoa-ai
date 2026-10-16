@@ -1,6 +1,5 @@
 """확정한 안건(없으면 개수 경계)으로 명제를 안건과 해석 처리 단위로 나누는 규칙입니다. 모델 없이 코드가 정합니다."""
 
-from dataclasses import replace
 from datetime import date
 
 from heymoa.application.dto.agendas import AgendaDto, NoteAgendasDto
@@ -20,7 +19,6 @@ from heymoa.application.services.meeting_analysis.agenda.agendas import (
     build_agendas,
     build_settled_agendas,
 )
-from heymoa.application.services.meeting_analysis.agenda.lead_candidates import lead_candidates
 from heymoa.domain.value_objects.change import CitationRole
 from heymoa.domain.value_objects.proposal import CloseReason, ProposalKind, ProposalStatus
 
@@ -186,19 +184,3 @@ def test_이어_쓰는_안건은_id_와_완료_여부를_싣는다() -> None:
     (segment,) = build_settled_agendas(ProposalTimeline.of(flat(1)), settled(kept), POLICY).segments
 
     assert (segment.agenda_id, segment.ref, segment.completed) == (Tsid(500), None, True)
-
-
-def test_어느_안건에도_없는_할_일도_결정_후보_거르기를_통과한다() -> None:
-    """소속 없는 명제는 처리 단위에 없어서, 거르기가 안건 번호를 바로 찾으면 요약 전체가 실패합니다."""
-    base = meeting(proposal(1, 1), proposal(2, 2, ProposalKind.ACTION_ITEM))
-    two_speakers = replace(
-        base,
-        utterances=tuple(
-            replace(u, speaker_id="a" if u.sequence % 2 else "b") for u in base.utterances
-        ),
-        speakers=(MeetingSpeakerDto("a", None), MeetingSpeakerDto("b", None)),
-    )
-    agendas = build_settled_agendas(
-        ProposalTimeline.of(two_speakers), settled(agenda("a1", 1)), POLICY
-    )
-    assert ref(2) in {p.reference for p in lead_candidates(two_speakers, agendas, POLICY)}

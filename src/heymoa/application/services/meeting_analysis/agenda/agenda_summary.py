@@ -20,6 +20,7 @@ from heymoa.application.services.meeting_analysis.agenda.agenda_readings import 
     SummaryReferenceError,
     display_text,
 )
+from heymoa.domain.value_objects.meeting_summary import CONCLUSION_KINDS
 from heymoa.domain.value_objects.proposal import ProposalKind, ProposalStatus
 
 __all__ = ["build_fallback_section", "build_overview_input", "build_section", "build_summary"]
@@ -97,7 +98,7 @@ def _build_overview_agenda(
     decisions = tuple(
         OverviewProposalDto(item.kind, item.content)
         for item in members
-        if item.kind in (ProposalKind.DECISION, ProposalKind.ACTION_ITEM)
+        if item.kind in CONCLUSION_KINDS
     )
     open_items = tuple(
         OverviewProposalDto(item.kind, item.content)
