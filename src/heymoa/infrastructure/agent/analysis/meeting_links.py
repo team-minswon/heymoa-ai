@@ -111,19 +111,23 @@ class AgendaLinkPairOutput(BaseModel):
     model_config = STRICT
     b: StrictStr
     a: StrictStr
-    grade: Literal["LINKED", "NONE"]
+    grade: Literal["바로 앞 단계", "이른 단계", "무관"]
     reason: StrictStr
+    against: StrictStr
 
 
 class AgendaLinkOutput(BaseModel):
-    """앞 회의 안건 후보마다 이어짐 여부입니다."""
+    """이번 안건마다 후보가 바로 앞·이른 단계·무관인지 판정한 결과입니다."""
 
     model_config = STRICT
     pairs: list[AgendaLinkPairOutput]
 
     def to_drafts(self) -> tuple[AgendaLinkDraftDto, ...]:
         return tuple(
-            AgendaLinkDraftDto(_number(p.b), _number(p.a), p.grade == "LINKED") for p in self.pairs
+            AgendaLinkDraftDto(
+                _number(p.b), _number(p.a), p.grade == "바로 앞 단계", p.grade == "이른 단계"
+            )
+            for p in self.pairs
         )
 
 
@@ -183,15 +187,13 @@ def render_link_verify(inputs: LinkVerifyInputDto) -> str:
 
 def render_agenda_link(inputs: AgendaLinkInputDto) -> str:
     """앞선 안건은 한 번씩 적고, 이번 안건마다 볼 후보 번호를 붙입니다."""
-    pool = "\n\n".join(
-        f"A{n} (앞 회의)\n{_sketch(sketch)}" for n, sketch in enumerate(inputs.pool, start=1)
-    )
+    pool = "\n\n".join(f"A{n}\n{_sketch(sketch)}" for n, sketch in enumerate(inputs.pool, start=1))
     heres = "\n\n".join(
-        f"B{n} (뒤 회의)\n{_sketch(here.sketch)}\n  후보: "
-        + ", ".join(f"A{i + 1}" for i in here.candidates)
+        f"B{n}\n{_sketch(here.sketch)}\n  후보: " + ", ".join(f"A{i + 1}" for i in here.candidates)
         for n, here in enumerate(inputs.heres, start=1)
     )
-    return f"[앞 회의 섹션]\n{pool}\n\n[뒤 회의 섹션]\n{heres}"
+    chains = "\n".join(" → ".join(f"A{index + 1}" for index in chain) for chain in inputs.chains)
+    return f"[후보 안건]\n{pool}\n\n[이번 안건]\n{heres}\n\n[이미 이어진 사슬]\n{chains}"
 
 
 def _past_head(item: PastItemDto) -> str:
@@ -203,7 +205,14 @@ def _evidence(line: LinkEvidenceDto) -> str:
 
 
 def _sketch(agenda: AgendaSketchDto) -> str:
-    return f"제목: {agenda.title}\n" + "\n".join(f"  - {line}" for line in agenda.lines)
+    lines = [f"회의 {agenda.meeting_order}차 · {agenda.ordinal}번째 안건"]
+    if agenda.started_at is not None:
+        lines.append(f"날짜: {agenda.started_at.date().isoformat()}")
+    lines.append(f"제목: {agenda.title}")
+    lines.extend(f"  - {line}" for line in agenda.lines)
+    lines.extend(f"  결론: {line}" for line in agenda.conclusions)
+    lines.extend(f"  남은 질문: {line}" for line in agenda.open_items)
+    return "\n".join(lines)
 
 
 def _number(label: str) -> int:
