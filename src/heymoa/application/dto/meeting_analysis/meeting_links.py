@@ -198,6 +198,11 @@ class AgendaSketchDto:
 
     title: str
     lines: tuple[str, ...]
+    conclusions: tuple[str, ...] = ()
+    open_items: tuple[str, ...] = ()
+    meeting_order: int = 0
+    ordinal: int = 0
+    started_at: datetime | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -214,6 +219,8 @@ class AgendaLinkInputDto:
 
     heres: tuple[AgendaLinkHereDto, ...]
     pool: tuple[AgendaSketchDto, ...]
+    chains: tuple[tuple[int, ...], ...] = ()
+    """후보 풀의 0 기반 위치로 적은 알려진 사슬입니다. 오래된 단계부터 놓습니다."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -223,3 +230,9 @@ class AgendaLinkDraftDto:
     candidate: int
     """입력 앞선 안건 목록의 0 기반 위치입니다."""
     linked: bool
+    earlier: bool = False
+    """같은 줄기지만 바로 앞보다 이른 단계입니다. 둘 다 거짓이면 무관입니다."""
+
+    def __post_init__(self) -> None:
+        if self.linked and self.earlier:
+            raise ValueError("한 후보를 바로 앞 단계와 이른 단계로 동시에 둘 수 없습니다")

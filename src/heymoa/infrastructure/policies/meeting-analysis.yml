@@ -73,7 +73,7 @@ meeting_links:
   agenda:
     model: openai/gpt-6-luna
     effort: medium
-    prompt: meeting/agenda-link
+    prompt: meeting/agenda-chain
     # 앞선 안건이 많으면 출력이 길어 60초에서 재시도가 잦았습니다(10-12 재생 측정). 게이트웨이 요청 상한 120 안쪽입니다.
     timeout_seconds: 110
   target_kinds: [DECISION, ACTION_ITEM, QUESTION, ISSUE, STATUS_REPORT]
@@ -87,9 +87,8 @@ meeting_links:
   evidence_chars: 220
   agenda_members: 8
   agenda_candidates: 10
-  # 측정은 안건마다 1호출이었고, 호출 수를 줄이려 묶었습니다(10-12 사용자 결정). 827 재생에서 묶음의 정밀·재현을 다시 잽니다.
-  # 8 이면 쌍마다 이유를 쓰는 출력이 호출당 약 3.9천 토큰이라 시간 초과 재시도가 났습니다(10-12 재생). 4 로 다른 호출 수준에 맞춥니다.
-  agenda_batch: 4
+  # T2 b3t 채택 구성입니다. 회의 안·밖을 같은 크기로 묶어 병렬 판정합니다.
+  agenda_batch: 3
 
 # T1 v16b 채택안의 안건 해석·회의 정리 두 호출입니다. 출력 거르기를 거친 뒤 none을 사용합니다.
 # 시도 하나의 상한은 단위 시간보다 짧아야 재시도가 설 자리가 있습니다(APP-780).
