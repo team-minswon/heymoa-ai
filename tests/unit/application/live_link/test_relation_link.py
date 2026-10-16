@@ -60,3 +60,35 @@ def test_결정의_사실은_근거_순서다() -> None:
         [DECISION], [late, early], {DECISION.id: (late.id, early.id)}, POLICY
     )
     assert request.candidates[DECISION.id] == (early.id, late.id)
+
+
+SECOND = _p(K.DECISION, 30)
+SHARED = build_relate_request(
+    [DECISION, SECOND], [INSIGHT], {DECISION.id: (INSIGHT.id,), SECOND.id: (INSIGHT.id,)}, POLICY
+)
+
+
+def test_같은_사실이_두_결정의_후보면_두_줄에_다_싣는다() -> None:
+    assert dict(SHARED.candidates) == {DECISION.id: (INSIGHT.id,), SECOND.id: (INSIGHT.id,)}
+
+
+def test_두_결정이_나눠_가진_사실은_명제_목록에_한_번만_싣는다() -> None:
+    """겹쳐 실으면 같은 명제가 번호 둘을 받습니다."""
+    assert [p.id for p in SHARED.proposals] == [INSIGHT.id, DECISION.id, SECOND.id]
+
+
+def test_다른_결정의_후보_사실을_고르면_그_칸만_버린다() -> None:
+    request = build_relate_request(
+        [DECISION, SECOND],
+        [INSIGHT, OTHER],
+        {DECISION.id: (INSIGHT.id,), SECOND.id: (OTHER.id,)},
+        POLICY,
+    )
+    answer = RelateAnswerDto((RelateCellDto(DECISION.id, OTHER.id, Stance.FOR),))
+    assert to_reason_edges(request, answer) == ()
+
+
+def test_사실끼리만_후보로_오면_실을_결정이_없다() -> None:
+    assert (
+        build_relate_request([INSIGHT], [OTHER], {INSIGHT.id: (OTHER.id,)}, POLICY).candidates == {}
+    )

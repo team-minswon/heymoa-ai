@@ -212,6 +212,12 @@ async def test_후보가_없으면_관계를_묻지_않고_새_명제를_본_것
     assert (link.new, linker.requests) == ((REASON.id,), [])
 
 
+async def test_사실끼리만_있으면_관계를_묻지_않는다() -> None:
+    linker = _Linker(FOR)
+    await _steps(proposals=(REASON, OTHER_REASON), linker=linker).link(DUE)
+    assert linker.requests == []
+
+
 async def test_못_읽은_답이면_간선_없이_새_명제를_본_것으로_남긴다() -> None:
     """본 것으로 남기지 않으면 같은 명제를 다음 구간마다 다시 묻습니다."""
     link = await _steps(linker=_Linker(None)).link(DUE)

@@ -128,3 +128,18 @@ async def test_결정의_칸이_빠지면_다시_부른다() -> None:
     model = _Model({"r": []}, LINKED)
     answer = await _linker(model).link_relations(REQUEST, "run")
     assert (model.calls, answer is not None) == (2, True)
+
+
+async def test_결정_칸이_겹치면_다시_부른다() -> None:
+    """같은 결정에 두 칸이 오면 어느 칸이 답인지 가릴 수 없습니다."""
+    cell = {"n": "P2", "c": "공급사 교체", "p": [{"i": "P1", "w": "장점"}]}
+    model = _Model({"r": [cell, cell]}, LINKED)
+    await _linker(model).link_relations(REQUEST, "run")
+    assert model.calls == 2
+
+
+async def test_사실의_쪽이_정한_말_밖이면_못_읽은_답으로_다시_부른다() -> None:
+    """정한 말 밖의 쪽을 이유로 셀지 말지 코드가 정할 수 없습니다."""
+    model = _Model({"r": [{"n": "P2", "c": "교체", "p": [{"i": "P1", "w": "유리"}]}]}, LINKED)
+    await _linker(model).link_relations(REQUEST, "run")
+    assert model.calls == 2

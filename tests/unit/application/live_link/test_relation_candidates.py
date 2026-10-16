@@ -88,3 +88,9 @@ def test_결정보다_뒤에_나온_사실은_후보가_아니다() -> None:
     """결정 뒤 사실을 거슬러 이은 간선은 병렬 트랙 실험에서 관대 정밀이 58% 였습니다."""
     decision, after = _p(K.DECISION, 100), _p(K.INSIGHT, 101)
     assert pick_candidates([decision, after], [], {}, NONE, POLICY) == {}
+
+
+def test_결정과_근거_줄이_같은_사실은_후보다() -> None:
+    """한 발화에서 사실과 결정이 함께 나온 경우입니다."""
+    decision, same = _p(K.DECISION, 100), _p(K.INSIGHT, 100)
+    assert pick_candidates([decision, same], [], {}, NONE, POLICY)[decision.id] == (same.id,)
