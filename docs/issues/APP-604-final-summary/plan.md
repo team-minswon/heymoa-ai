@@ -66,8 +66,17 @@ flowchart LR
 
 ### 2. 결과와 입력의 호환 wire
 
-- 바꾸는 것: 안쪽 결과에 선택 정리·SUMMARY 안건 연결·강한 관계를 추가하되 기존 생성자의 기본값을 보존한다. 세 종류 대상을 정확한 안쪽 참조로 표현한다. server 스키마/보관 변환에 `abstract`, `conflicts`, 확장 `meetingLinks`, 같은 회의 `agendaLinks`, 입력 `previous`를 연결한다. 아직 생성 경로는 전환하지 않는다.
-- 새 입력 선택 필드가 없으면 옛 digest·snapshot을 유지한다. 옛 보관 결과는 현재 관계 조건을 거치지 않는다. 결과 version과 schemaVersion은 임의로 바꾸지 않는다.
+입력 호환과 결과 전송은 각각 독립 검증 가능한 커밋으로 나눈다. 아직 생성 경로는 전환하지 않는다.
+
+#### 2.1. 이전 안건 참조 입력
+
+- 바꾸는 것: `PriorAgendaDto`·입력 파서에 `previous`를 추가한다. 선택 필드가 없으면 옛 digest·snapshot을 유지한다. schemaVersion은 바꾸지 않는다.
+- 검증: `uv run pytest -q tests/unit/presentation/meeting_analysis tests/unit/application/meeting_analysis/test_prior_agenda_archive.py tests/unit/application/meeting_analysis/test_speaker_source.py`; `uv run mypy`. 옛 digest는 변경 전 코드로 계산한 고정값과 대조한다.
+- 되돌리기: 입력 값·변환을 함께 revert한다.
+
+#### 2.2. 결과 전송과 보관 호환
+
+- 바꾸는 것: 안쪽 결과에 선택 정리·SUMMARY 안건 연결·강한 관계를 추가하되 기존 생성자의 기본값을 보존한다. 세 종류 대상을 정확한 안쪽 참조로 표현한다. server 스키마/보관 변환에 `abstract`, `conflicts`, 확장 `meetingLinks`, 같은 회의 `agendaLinks`를 연결한다. 옛 보관 결과는 현재 관계 조건을 거치지 않으며 결과 version은 바꾸지 않는다.
 - 검증: `uv run pytest -q tests/unit/infrastructure/server tests/unit/presentation/meeting_analysis tests/unit/infrastructure/persistence/test_meeting_archive.py`; `DOCS_CONTRACT_REF=origin/docs/app-604/final-summary REQUIRE_CONTRACT_TESTS=1 uv run pytest -q tests/unit/presentation/test_contract.py`. 새로운 스키마 이름은 ALIASES와 전체 대조 목록에도 등록한다.
 - 되돌리기: 다음 생성 전환 전에는 additive 값·변환만 revert한다. 새 결과 보관 뒤에는 새/옛 읽기를 유지한 코드로 rollback한다.
 
