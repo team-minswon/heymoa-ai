@@ -91,15 +91,18 @@ class MeetingItemEnrichmentBody(ServerBody):
     assignments: list[_AssignmentBody]
 
 
-class _MeetingLinkTargetBody(ServerBody):
+class _MeetingProposalTargetBody(ServerBody):
     model_config = ConfigDict(extra="forbid")
     note_id: TsidWire
     proposal_id: TsidWire
     revision: Annotated[int, Field(strict=True, gt=0)]
 
 
+type _MeetingLinkTargetBody = _MeetingProposalTargetBody | ApprovedReferenceBody
+
+
 class _MeetingLinkBody(ServerBody):
-    """이번 노트 명제 → 앞선 노트 명제(APP-827)."""
+    """옛 보관분의 관계도 현재 enum으로 다시 판정하지 않고 옮깁니다."""
 
     model_config = ConfigDict(extra="forbid")
     source: RelationReferenceBody
@@ -107,6 +110,10 @@ class _MeetingLinkBody(ServerBody):
     kind: Annotated[str, Field(strict=True, pattern=r"^[A-Z][A-Z0-9_]*$")]
     evidence_sequences: list[int]
     reason: str = Field(min_length=1)
+
+
+class _MeetingConflictBody(_MeetingLinkBody):
+    kind: Literal["CONFLICTS_WITH", "SUPERSEDES", "CANCELS", "RESOLVES"]
 
 
 class _AgendaLinkSourceBody(ServerBody):
@@ -120,7 +127,8 @@ class _AgendaLinkSourceBody(ServerBody):
 class _AgendaLinkTargetBody(ServerBody):
     model_config = ConfigDict(extra="forbid")
     note_id: TsidWire
-    agenda_id: TsidWire
+    agenda_id: TsidWire | None = None
+    ref: str | None = Field(default=None, max_length=100)
 
 
 class _AgendaLinkBody(ServerBody):
@@ -135,6 +143,7 @@ class MeetingRelationsBody(ServerBody):
     task_changes: list[_TaskChangeBody]
     meeting_links: list[_MeetingLinkBody] = []
     agenda_links: list[_AgendaLinkBody] = []
+    conflicts: list[_MeetingConflictBody] = Field(default_factory=list, exclude_if=lambda v: not v)
 
 
 class _SummarySentenceBody(ServerBody):
@@ -166,3 +175,5 @@ class MeetingSummaryBody(ServerBody):
     headline: str | None
     decisions: list[_SummarySentenceBody]
     sections: list[_SummarySectionBody]
+    abstract: str | None = Field(default=None, min_length=1, exclude_if=lambda v: v is None)
+    agenda_links: list[_AgendaLinkBody] = Field(default_factory=list, exclude_if=lambda v: not v)

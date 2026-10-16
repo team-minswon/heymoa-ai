@@ -44,6 +44,7 @@ class RelationResultDto:
     """이번 명제 → 앞선 노트 명제의 연결입니다(APP-827). 화면 표시용이고 상태를 바꾸지 않습니다."""
     agenda_links: tuple[AgendaLinkDto, ...] = ()
     """이번 안건 → 앞선 노트 안건의 이어짐입니다(APP-827)."""
+    conflicts: tuple[MeetingLinkDto, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)

@@ -1,6 +1,7 @@
 from dataclasses import dataclass
 
 from heymoa.application.dto.meeting_analysis.input import ProposalReferenceDto
+from heymoa.application.dto.meeting_analysis.meeting_links import AgendaLinkDto
 from heymoa.application.identifiers.tsid import Tsid
 
 __all__ = ["AgendaSectionDto", "SummaryResultDto", "SummarySentenceDto"]
@@ -63,8 +64,12 @@ class SummaryResultDto:
     sections: tuple[AgendaSectionDto, ...]
     as_of_sequence: int | None = None
     """고른 안건이 반영한 마지막 발화 sequence 입니다. 회의 뒤 확정이면 종료 경계, 회의 중 확정으로 물러섰으면 그 확정의 값입니다."""
+    abstract: str | None = None
+    agenda_links: tuple[AgendaLinkDto, ...] = ()
 
     def __post_init__(self) -> None:
+        if self.abstract is not None and not self.abstract.strip():
+            raise ValueError("회의 정리는 빈 문자열 대신 없음으로 둡니다")
         if [s.ordinal for s in self.sections] != list(range(1, len(self.sections) + 1)):
             raise ValueError("안건 순번은 1 부터 빈틈없이 이어져야 합니다")
         members = [ref for s in self.sections for ref in s.members]

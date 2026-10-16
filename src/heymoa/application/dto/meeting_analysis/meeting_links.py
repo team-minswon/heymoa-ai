@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from datetime import datetime
 
 from heymoa.application.dto.meeting_analysis.input import MeetingSpeakerDto, ProposalReferenceDto
+from heymoa.application.dto.project_analysis.input import ApprovedReferenceDto
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.domain.value_objects.meeting_link import LinkAnswer, LinkCondition, LinkFate
 from heymoa.domain.value_objects.proposal import ProposalKind, ProposalStatus
@@ -87,36 +88,41 @@ class PriorNoteDto:
 
 @dataclass(frozen=True, slots=True)
 class MeetingLinkDto:
-    """이번 노트 명제 → 앞선 노트 명제. 화면에 내는 관계(바꿈·닫음)만 만들 수 있습니다."""
+    """이번 명제에서 같은·이전 회의 명제 또는 승격 항목으로 향하는 관계입니다."""
 
     source: ProposalReferenceDto
-    target_note_id: Tsid
-    target: ProposalReferenceDto
+    target_note_id: Tsid | None
+    target: ProposalReferenceDto | ApprovedReferenceDto
     fate: LinkFate
     evidence_sequences: tuple[int, ...]
     """이번 노트 발화 sequence 입니다."""
     reason: str
 
     def __post_init__(self) -> None:
-        if not self.fate.is_shown():
-            raise ValueError("화면에 내지 않는 관계는 연결로 만들지 않습니다")
+        if not self.fate.is_shown() and self.fate is not LinkFate.SUCCEEDS:
+            raise ValueError("강한 관계와 이어짐만 연결로 만들 수 있습니다")
+        if (self.target_note_id is None) != isinstance(self.target, ApprovedReferenceDto):
+            raise ValueError("회의 명제에는 노트 참조가 필요하고 승격 항목에는 두지 않습니다")
 
 
 @dataclass(frozen=True, slots=True)
 class AgendaLinkDto:
-    """이번 노트 안건 → 앞선 노트 안건(이어짐 한 갈래).
+    """이번 안건이 이어받는 같은·이전 회의의 바로 앞 안건입니다.
 
     이번 안건은 확정된 id 나, 아직 id 가 없는 같은 요청의 새 안건 ref 중 정확히 하나로 가리킵니다.
     """
 
     target_note_id: Tsid
-    target_agenda_id: Tsid
+    target_agenda_id: Tsid | None
     source_agenda_id: Tsid | None = None
     source_ref: str | None = None
+    target_ref: str | None = None
 
     def __post_init__(self) -> None:
         if (self.source_agenda_id is None) == (self.source_ref is None):
             raise ValueError("이번 안건은 id 와 ref 중 하나로만 가리킵니다")
+        if (self.target_agenda_id is None) == (self.target_ref is None):
+            raise ValueError("앞선 안건은 id 와 ref 중 하나로만 가리킵니다")
 
 
 @dataclass(frozen=True, slots=True)
