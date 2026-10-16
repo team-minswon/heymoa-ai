@@ -37,3 +37,12 @@ def test_안건_호출_한_번이_단위_시간을_다_쓰면_거절한다(call:
 
     with pytest.raises(ValidationError, match="안건 요약 호출"):
         MeetingAnalysisPolicy.model_validate(values)
+
+
+@pytest.mark.parametrize("call", ["candidate", "verify", "agenda", "pairs"])
+def test_연결_호출_한_번이_한_판_기한을_다_쓰면_거절합니다(call: str) -> None:
+    values = load_policies().meeting_analysis.model_dump()
+    values["meeting_links"][call]["timeout_seconds"] = values["run_timeout_seconds"]
+
+    with pytest.raises(ValidationError, match="영역 호출"):
+        MeetingAnalysisPolicy.model_validate(values)

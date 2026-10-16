@@ -30,6 +30,7 @@ from heymoa.application.dto.meeting_analysis.prose import (
     MeetingOverviewDraftDto,
     MeetingOverviewInputDto,
 )
+from heymoa.application.dto.meeting_analysis.relation_pairs import RelationPairsDto
 from heymoa.application.dto.meeting_analysis.result import AnalysisRegion
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.policies.meeting_analysis import (
@@ -49,6 +50,7 @@ from heymoa.infrastructure.agent.analysis.meeting_links import (
 from heymoa.infrastructure.agent.analysis.outputs.assignment import AssignmentOutput
 from heymoa.infrastructure.agent.analysis.outputs.project_relation import ProjectRelationOutput
 from heymoa.infrastructure.agent.analysis.outputs.prose import MeetingOverviewOutput, prose_output
+from heymoa.infrastructure.agent.analysis.outputs.relation_pairs import relation_pair_output
 from heymoa.infrastructure.llm.failures import FailureKind, translate
 from heymoa.infrastructure.llm.prompts import PromptSource, call_linked
 from heymoa.infrastructure.llm.registry import ModelRegistry
@@ -64,6 +66,7 @@ from heymoa.infrastructure.rendering.meeting_assignments import render_assignmen
 from heymoa.infrastructure.rendering.meeting_project_relations import (
     render_project_relation_input,
 )
+from heymoa.infrastructure.rendering.meeting_relation_pairs import render_relation_pairs
 from heymoa.infrastructure.rendering.meeting_summary import (
     render_agenda_prose,
     render_meeting_overview,
@@ -152,6 +155,19 @@ class LangChainMeetingGenerator:
             "agenda_link",
         )
         return linked.to_drafts()
+
+    async def judge_pairs(
+        self, inputs: RelationPairsDto, run_id: Tsid
+    ) -> tuple[LinkAnswerDraftDto, ...]:
+        output = await self._generate(
+            render_relation_pairs(inputs),
+            self._policy.meeting_links.pairs,
+            relation_pair_output(len(inputs.pairs)),
+            AnalysisRegion.RELATIONS,
+            run_id,
+            "relation_pairs",
+        )
+        return output.to_drafts()
 
     async def read_prose(self, inputs: AgendaReadingInputDto, run_id: Tsid) -> AgendaProseDraftDto:
         output = await self._generate(
