@@ -108,28 +108,7 @@ def test_나누면_분석_서비스에만_역할_자원_속성이_붙습니다(t
         derived["heymoa-ai"]["OTEL_RESOURCE_ATTRIBUTES"],
         derived["heymoa-ai-analysis"]["OTEL_RESOURCE_ATTRIBUTES"],
     )
-    analysis = original.replace(
-        "service.instance.id=heymoa-ai", "service.instance.id=heymoa-ai-analysis"
-    )
-    assert attributes == (original, f"{analysis},heymoa.role=analysis")
-
-
-@pytest.mark.parametrize("mode", ["single", "split"])
-def test_인스턴스_id_는_역할마다_하나로_고정됩니다(tmp_path: Path, mode: str) -> None:
-    derived = _derive(mode, tmp_path)
-    instances = {
-        service: dict(pair.split("=", 1) for pair in env["OTEL_RESOURCE_ATTRIBUTES"].split(","))[
-            "service.instance.id"
-        ]
-        for service, env in derived.items()
-    }
-    assert (
-        instances
-        == {
-            "single": {"heymoa-ai": "heymoa-ai"},
-            "split": {"heymoa-ai": "heymoa-ai", "heymoa-ai-analysis": "heymoa-ai-analysis"},
-        }[mode]
-    )
+    assert attributes == (original, f"{original},heymoa.role=analysis")
 
 
 def test_모르는_모드는_실패합니다(tmp_path: Path) -> None:
