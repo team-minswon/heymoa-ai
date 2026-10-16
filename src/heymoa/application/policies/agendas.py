@@ -59,12 +59,15 @@ class AgendaSettlePolicy(BaseModel):
     empty_attempts: int = Field(gt=0)
     """안건·소속이 빈 답을 실패로 보고 다시 부르는 횟수의 상한입니다."""
     lease_seconds: float = Field(gt=0)
-    """회의 하나를 맡는 담당 잡기의 만료입니다. 회의 중 두 호출 중 긴 쪽을 빈 답 재시도까지 다 부른 시간보다 길어야 합니다."""
+    """회의 하나를 맡는 담당 잡기의 만료입니다. 연결 호출 중 가장 긴 쪽을 빈 답 재시도까지 다 부른 시간보다 길어야 합니다."""
     poll_seconds: float = Field(gt=0)
     live: MeetingCall
     """회의 중 안건 확정 호출입니다. 직전 결과와 대표 명제만 봅니다. 관계 호출과 병렬로 돌아 추론을 쓰지 않습니다."""
     relation: MeetingCall
     """회의 중 관계 호출입니다. 새 명제와 그 후보만 봅니다."""
+    closing: MeetingCall
+    """회의 끝 마무리의 안건 호출입니다. 증분 대신 전사 전체와 열린 명제 전부를 봅니다. 호출 수는 회의 중과 같고
+    입력만 다릅니다(안건 트랙 실험: 증분 85% 대 끝에서 전사 전체 한 번 90%)."""
     relation_candidates: RelationCandidatePolicy
     final: MeetingCall
     """회의 뒤 확정 호출입니다. 회의 중 호출과 지시문은 같아도 시한·추론 강도를 따로 둡니다."""
@@ -80,9 +83,9 @@ class AgendaSettlePolicy(BaseModel):
     @model_validator(mode="after")
     def _require_lease_beyond_settle(self) -> "AgendaSettlePolicy":
         """담당이 확정 도중에 풀리면 다른 태스크가 같은 회의를 다시 확정합니다."""
-        slowest = max(self.live.timeout_seconds, self.relation.timeout_seconds)
+        slowest = max(c.timeout_seconds for c in (self.live, self.relation, self.closing))
         if self.lease_seconds <= (slowest + _CALL_SLACK_SECONDS) * self.empty_attempts:
-            raise ValueError("회의 중 연결 담당이 두 호출 중 긴 쪽의 최악보다 길어야 합니다")
+            raise ValueError("회의 중 연결 담당이 연결 호출 중 가장 긴 쪽의 최악보다 길어야 합니다")
         return self
 
     @model_validator(mode="after")

@@ -34,6 +34,8 @@ class AgendaLinkSteps:
 
     async def settle(self, note: DueNoteDto) -> SettleStepDto:
         """확정합니다. 다시 할 실패는 올리고, 그 밖의 실패는 소비한 오류 종류와 빈 결과입니다."""
+        if note.ended:
+            return await self._settle_closing(note)
         try:
             return SettleStepDto(await self._settlement.settle(note))
         except Exception as error:
@@ -41,6 +43,22 @@ class AgendaLinkSteps:
                 raise
             logger.warning(
                 "회의 중 안건 확정 실패: note_id=%s error_type=%s",
+                note.note_id,
+                type(error).__name__,
+            )
+            return SettleStepDto(None, type(error).__name__)
+
+    async def _settle_closing(self, note: DueNoteDto) -> SettleStepDto:
+        """회의 끝 마무리입니다. 실패는 다시 하지 않고 소비합니다.
+
+        긴 회의의 전사 전체가 시한을 넘기면 다시 해도 매번 넘깁니다. 소비하면 회의 뒤 확정이 회의 중 마지막
+        확정에서 남은 명제를 붙입니다(지금 동작).
+        """
+        try:
+            return SettleStepDto(await self._settlement.settle_closing(note))
+        except Exception as error:  # noqa: BLE001 — 끝 마무리 실패는 회의 뒤 확정이 받칩니다
+            logger.warning(
+                "회의 끝 안건 확정 실패: note_id=%s error_type=%s",
                 note.note_id,
                 type(error).__name__,
             )

@@ -48,6 +48,7 @@ class LangGraphLinkThreads(LinkThreads):
             "note_id": str(note.note_id),
             "batches": note.processed_batches,
             "watermark": note.watermark_sequence,
+            "ended": note.ended,
             "held": False,
             "lost_claim": False,
             "applied": False,

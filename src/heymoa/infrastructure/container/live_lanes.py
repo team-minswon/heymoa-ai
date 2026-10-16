@@ -139,6 +139,7 @@ def live_link(
         remote,
         texts,
         LangChainAgendaSettler(agendas.live, agendas, models, prompts),
+        LangChainAgendaSettler(agendas.closing, agendas, models, prompts),
         registry.get(AgendaIndexDao),
         agendas,
     )

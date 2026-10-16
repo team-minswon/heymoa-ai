@@ -29,6 +29,8 @@ class AgendaLinkState(TypedDict, total=False):
     """이번 구간 끝의 처리된 묶음 수입니다. 커서가 여기로 옮겨 갑니다."""
     watermark: int
     """이번 구간 끝의 발화 sequence 입니다."""
+    ended: bool
+    """회의 끝 마무리 실행입니다. 확정 입력이 전사 전체로 바뀝니다."""
     answer: dict[str, Any] | None
     """적용 전 확정입니다. 커서가 전진하면 비웁니다."""
     held: bool
@@ -60,7 +62,9 @@ def owner_of(config: RunnableConfig) -> Tsid:
 
 def _settle_node(steps: AgendaLinkSteps) -> Any:
     async def node(state: AgendaLinkState) -> AgendaLinkState:
-        note = DueNoteDto(_note_id(state), state["batches"], state["watermark"])
+        note = DueNoteDto(
+            _note_id(state), state["batches"], state["watermark"], ended=state.get("ended", False)
+        )
         step = await steps.settle(note)
         answer = None if step.agendas is None else _to_state(step.agendas)
         return {"answer": answer, "consumed": step.consumed}

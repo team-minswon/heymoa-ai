@@ -169,13 +169,13 @@ async def test_담당을_놓지_못해도_tick_은_끝난다() -> None:
     )
 
 
-async def test_끝난_회의에_남은_묶음이_없으면_호출_없이_마무리만_한다() -> None:
+async def test_끝난_회의는_남은_묶음이_없어도_안건만_전사_전체로_다시_확정한다() -> None:
     note = DueNoteDto(
         new_tsid(), 9, 100, agenda_settled_batches=9, relation_settled_batches=9, ended=True
     )
     threads = _Threads()
     queue = await _tick(note, threads)
-    assert (threads.ran, queue.closed) == ([], [note.note_id])
+    assert (threads.ran, queue.closed) == (["agenda"], [note.note_id])
 
 
 async def test_관계_스위치가_꺼지면_끝난_회의에서도_관계_thread_를_돌리지_않는다() -> None:
@@ -230,7 +230,7 @@ async def test_끝난_회의는_끝점_변화만_남아도_관계를_마무리�
     )
     threads = _Threads()
     await _tick(note, threads)
-    assert threads.ran == ["relation"]
+    assert "relation" in threads.ran
 
 
 class _StuckAtApply(_Threads):

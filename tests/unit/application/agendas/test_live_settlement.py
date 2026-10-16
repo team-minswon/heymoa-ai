@@ -104,12 +104,14 @@ def _flow(
     settler: _Settler,
     index: _Index | None = None,
     policy: AgendaSettlePolicy | None = None,
+    closing: _Settler | None = None,
 ) -> LiveAgendaSettlement:
     return LiveAgendaSettlement(
         agendas,
         _runs(),
         TranscriptTexts(_Source()),
         settler,
+        closing or _Settler(None),
         index or _Index(),
         policy or load_policies().agendas,
     )
@@ -164,3 +166,33 @@ async def test_명제가_문턱에_닿으면_직전_안건에서_이어_확정�
     await _flow(_Agendas(), settler, policy=_fresh_until(2)).settle_note(DUE)
 
     assert settler.requests[0].prior_titles == (("예산", False),)
+
+
+async def test_끝_마무리는_전사_전체를_싣는다() -> None:
+    closing = _Settler(ANSWER)
+
+    await _flow(_Agendas(), _Settler(None), closing=closing).settle_closing(DUE)
+
+    assert closing.requests[0].transcript == ((1, "발화 1"), (2, "발화 2"))
+
+
+async def test_끝_마무리는_명제를_전부_새로_싣는다() -> None:
+    closing = _Settler(ANSWER)
+
+    await _flow(_Agendas(), _Settler(None), closing=closing).settle_closing(DUE)
+
+    assert [p.id for p in closing.requests[0].proposals] == [P1, P2]
+
+
+async def test_끝_마무리는_직전_안건_id_를_잇는다() -> None:
+    settled = await _flow(_Agendas(), _Settler(None), closing=_Settler(ANSWER)).settle_closing(DUE)
+
+    assert settled is not None and settled.agendas[0].agenda_id == BUDGET
+
+
+async def test_끝_마무리는_회의_중_호출을_부르지_않는다() -> None:
+    live = _Settler(ANSWER)
+
+    await _flow(_Agendas(), live, closing=_Settler(ANSWER)).settle_closing(DUE)
+
+    assert live.requests == []

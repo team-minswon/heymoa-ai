@@ -91,6 +91,8 @@ class SettleRequestDto:
     proposals: tuple[SettleProposalDto, ...]
     prior_titles: tuple[tuple[str, bool], ...]
     prior_members: tuple[tuple[Tsid, int], ...]
+    transcript: tuple[tuple[int, str], ...] = ()
+    """(sequence, 본문) 전사입니다. 회의 끝 마무리만 싣고, 실으면 명제의 근거 발화 대신 줄 번호만 봅니다."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -129,8 +131,9 @@ class DueNoteDto:
     """관계 thread 가 아직 반응하지 않은 끝점 변화 수입니다. 끝난 회의는 이것만 남아도 관계를 마무리합니다."""
 
     def is_agenda_due(self, every: int) -> bool:
-        """안건 thread 를 돌릴 차례인가입니다. 끝난 회의는 남은 묶음이 있으면 차례입니다."""
-        return self._is_due(self.agenda_settled_batches, every)
+        """안건 thread 를 돌릴 차례인가입니다. 끝난 회의는 늘 차례입니다 — 끝 마무리는 남은 묶음이 없어도 전사
+        전체로 한 번 다시 확정합니다."""
+        return self.ended or self._is_due(self.agenda_settled_batches, every)
 
     def is_relation_due(self, every: int) -> bool:
         if self.ended and self.pending_endpoint_changes:
