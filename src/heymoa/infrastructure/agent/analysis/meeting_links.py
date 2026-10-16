@@ -13,19 +13,17 @@ from heymoa.application.dto.meeting_analysis.meeting_links import (
     AgendaLinkDraftDto,
     AgendaLinkInputDto,
     AgendaSketchDto,
-    LinkAnswerDraftDto,
     LinkCandidateInputDto,
     LinkEvidenceDto,
     LinkHypothesisDraftDto,
     LinkVerifyInputDto,
     PastItemDto,
 )
-from heymoa.domain.value_objects.meeting_link import LinkAnswer, LinkCondition, LinkFate
+from heymoa.domain.value_objects.meeting_link import LinkFate
 
 __all__ = [
     "agenda_link_output",
     "link_candidate_output",
-    "link_verify_output",
     "render_agenda_link",
     "render_link_candidates",
     "render_link_verify",
@@ -46,7 +44,6 @@ _FATE_NAMES: dict[LinkFate, str] = {
 }
 _FATES = {name: fate for fate, name in _FATE_NAMES.items()}
 _Fate = Literal["대체", "취소", "완료", "해결", "승계", "의존", "보강", "재언급", "새항목"]
-_Answer = Literal["예", "아니오", "모름"]
 
 
 class LinkCandidateItemOutput(BaseModel):
@@ -72,38 +69,6 @@ class LinkCandidateOutput(BaseModel):
                 item.reason,
             )
             for item in self.items
-        )
-
-
-class LinkVerifyItemOutput(BaseModel):
-    model_config = STRICT
-    h: StrictStr
-    same_target: _Answer
-    specific_target: _Answer
-    team_decided: _Answer
-    closed: _Answer
-    same_event: _Answer
-    state_changed: _Answer
-    reason: StrictStr
-
-
-class LinkVerifyOutput(BaseModel):
-    """가설마다 조건 질문의 답입니다. 관계를 다시 고르지 않습니다."""
-
-    model_config = STRICT
-    answers: list[LinkVerifyItemOutput]
-
-    def to_drafts(self) -> tuple[LinkAnswerDraftDto, ...]:
-        return tuple(
-            LinkAnswerDraftDto(
-                _number(item.h),
-                {
-                    LinkCondition(name): LinkAnswer(value)
-                    for name, value in item.model_dump(exclude={"h", "reason"}).items()
-                },
-                item.reason,
-            )
-            for item in self.answers
         )
 
 
@@ -143,13 +108,6 @@ def link_candidate_output(proposals: int, past: int) -> type[LinkCandidateOutput
     )
 
 
-def link_verify_output(hypotheses: int) -> type[LinkVerifyOutput]:
-    item = create_model(
-        "LinkVerifyItemOutput", __base__=LinkVerifyItemOutput, h=(_labels("H", hypotheses), ...)
-    )
-    return create_model("LinkVerifyOutput", __base__=LinkVerifyOutput, answers=(list[item], ...))
-
-
 def agenda_link_output(heres: int, candidates: int) -> type[AgendaLinkOutput]:
     pair = create_model(
         "AgendaLinkPairOutput",
@@ -161,11 +119,11 @@ def agenda_link_output(heres: int, candidates: int) -> type[AgendaLinkOutput]:
 
 
 def render_link_candidates(inputs: LinkCandidateInputDto) -> str:
-    lines = ["[지난 회의 항목]"]
+    lines = ["[이전 회의 명제 · 현재보다 먼저 열린 회의 전체]"]
     lines += [
         f"C{n} {_past_head(item)} {item.content}" for n, item in enumerate(inputs.past, start=1)
     ]
-    lines.append("\n[이번 회의 명제]")
+    lines.append("\n[현재 회의 명제]")
     for n, proposal in enumerate(inputs.proposals, start=1):
         lines.append(f"P{n} ({proposal.kind.value}) {proposal.content}")
         lines += [f"  근거 {_evidence(e)}" for e in proposal.evidence]
@@ -178,9 +136,9 @@ def render_link_verify(inputs: LinkVerifyInputDto) -> str:
     for n, hypothesis in enumerate(inputs.hypotheses, start=1):
         proposal, past = hypothesis.proposal, hypothesis.past
         lines.append(f"H{n} 가설 관계: {_FATE_NAMES[hypothesis.fate]}")
-        lines.append(f"  이번 명제 ({proposal.kind.value}) {proposal.content}")
+        lines.append(f"  현재 회의 명제 ({proposal.kind.value}) {proposal.content}")
         lines += [f"    근거 {_evidence(e)}" for e in proposal.evidence]
-        lines.append(f"  지난 항목 {_past_head(past)} {past.content}")
+        lines.append(f"  이전 회의 명제 {_past_head(past)} {past.content}")
         lines += [f"    근거 {_evidence(e)}" for e in past.evidence]
     return "\n".join(lines)
 

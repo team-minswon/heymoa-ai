@@ -42,7 +42,6 @@ from heymoa.application.services.failure_sites import failure_where
 from heymoa.infrastructure.agent.analysis.meeting_links import (
     agenda_link_output,
     link_candidate_output,
-    link_verify_output,
     render_agenda_link,
     render_link_candidates,
     render_link_verify,
@@ -136,7 +135,7 @@ class LangChainMeetingGenerator:
         verified = await self._generate(
             render_link_verify(inputs),
             self._policy.meeting_links.verify,
-            link_verify_output(len(inputs.hypotheses)),
+            relation_pair_output(len(inputs.hypotheses)),
             AnalysisRegion.RELATIONS,
             run_id,
             "link_verify",

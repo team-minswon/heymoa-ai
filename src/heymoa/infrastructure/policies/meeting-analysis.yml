@@ -73,7 +73,7 @@ meeting_links:
   verify:
     model: openai/gpt-6-luna
     effort: medium
-    prompt: meeting/link-verify
+    prompt: meeting/relation-verify
     timeout_seconds: 90
   agenda:
     model: openai/gpt-6-luna
