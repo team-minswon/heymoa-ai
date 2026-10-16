@@ -38,14 +38,12 @@ logger = logging.getLogger(__name__)
 
 
 class EmbeddingUse:
-    """호출 수·텍스트 수·토큰·소요를 남깁니다."""
+    """호출 수와 토큰은 지표로, 텍스트 수와 소요는 로그로 남깁니다."""
 
     def __init__(self, meter: Meter | None = None) -> None:
         selected = meter or metrics.get_meter(__name__)
         self._calls = selected.create_counter("heymoa.embedding.call")
-        self._texts = selected.create_counter("heymoa.embedding.text")
         self._tokens = selected.create_counter("heymoa.embedding.token")
-        self._duration = selected.create_histogram("heymoa.embedding.duration", unit="ms")
 
     def record(
         self, *, kind: str, model: str, texts: int, tokens: int, elapsed_ms: int, outcome: str
@@ -62,9 +60,7 @@ class EmbeddingUse:
             )
             attributes = {"kind": kind, "model": model, "outcome": outcome}
             self._calls.add(1, attributes)
-            self._texts.add(texts, attributes)
             self._tokens.add(tokens, attributes)
-            self._duration.record(elapsed_ms, attributes)
         except Exception as error:  # noqa: BLE001
             logger.debug(
                 "임베딩 지표를 남기지 못했습니다: error_type=%s %s",

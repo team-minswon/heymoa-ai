@@ -22,10 +22,7 @@ class LiveClassifierObserver:
         selected = meter or metrics.get_meter(__name__)
         self._calls = selected.create_counter("heymoa.live_context.model.call")
         self._duration = selected.create_histogram("heymoa.live_context.model.duration", unit="ms")
-        self._cycles = selected.create_counter("heymoa.live_context.cycle")
-        self._deltas = selected.create_counter("heymoa.live_context.delta")
         self._drops = selected.create_counter("heymoa.live_context.drop")
-        self._verdicts = selected.create_counter("heymoa.live_context.precision.verdict")
         self._judge_failures = selected.create_counter("heymoa.live_context.precision.failure")
         self._judge_skips = selected.create_counter("heymoa.live_context.precision.skipped")
 
@@ -47,13 +44,6 @@ class LiveClassifierObserver:
                 return
             if outcome.error is not None:
                 self._judge_failures.add(1, {"error_type": outcome.error})
-                return
-            for verdict, count in (
-                ("kept", outcome.kept),
-                ("changed", outcome.changed),
-                ("dropped", outcome.dropped),
-            ):
-                self._verdicts.add(count, {"verdict": verdict})
         except Exception as error:  # noqa: BLE001
             logger.debug(
                 "실시간 정밀 판정 지표를 남기지 못했습니다: error_type=%s", type(error).__name__
@@ -63,8 +53,8 @@ class LiveClassifierObserver:
         """cycle 하나가 무엇을 냈는지입니다.
 
         **모델 호출 지표만으로는 이 lane 을 못 읽습니다.** 호출이 성공해도 낸 것이 0 이거나
-        전부 버려질 수 있고, 그 둘은 값이 다릅니다. 포화 플래그가 켜진 cycle 은 상한이
-        판단을 자른 것이라 따로 셉니다.
+        전부 버려질 수 있고, 그 둘은 값이 다릅니다. 버린 수는 사유별로 지표에 세고, 낸 수와
+        포화 플래그는 로그 한 줄에 남깁니다.
 
         본문은 안 싣습니다 — 개수와 사유 이름뿐입니다.
         """
@@ -88,16 +78,6 @@ class LiveClassifierObserver:
                 result.trimmed_references,
                 _reasons(reasons) or "none",
             )
-            self._cycles.add(
-                1,
-                {
-                    "silent": not result.changes,
-                    "partial_invalid": result.partial_invalid,
-                    "raw_saturated": result.raw_delta_saturated,
-                    "unit_saturated": result.semantic_unit_saturated,
-                },
-            )
-            self._deltas.add(len(result.changes), {"shortlist_version": result.shortlist_version})
             for reason, count in reasons.items():
                 self._drops.add(count, {"reason": reason.value})
         except Exception as error:  # noqa: BLE001

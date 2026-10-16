@@ -1,5 +1,8 @@
-"""프로젝트 대비 모으기 관측입니다. 보고 값을 지표로 그리고, 실패면 쌍의 수를 분포에 섞지 않습니다."""
+"""프로젝트 대비 모으기 관측입니다. 결과는 지표로 세고 쌍의 수는 로그에만 남깁니다."""
 
+import logging
+
+import pytest
 from opentelemetry.sdk.metrics import MeterProvider
 from opentelemetry.sdk.metrics.export import Histogram, InMemoryMetricReader, NumberDataPoint, Sum
 
@@ -28,27 +31,24 @@ def _drawn(report: TargetCollectionReportDto) -> dict[str, tuple[dict[str, objec
         provider.shutdown()
 
 
-def test_성공한_모으기의_명제_쌍_출발_수를_지표로_그립니다() -> None:
+def test_성공한_모으기는_결과만_지표로_셉니다() -> None:
     report = TargetCollectionReportDto(
         3, elapsed_ms=250.0, measured=12, eligible=5, sources=2, candidates=4, targets=6
     )
     attributes = {"outcome": "success", "error_type": "none"}
-    assert _drawn(report) == {
-        "heymoa.project_candidates.collect": (attributes, 1),
-        "heymoa.project_candidates.duration": (attributes, 250.0),
-        "heymoa.project_candidates.proposals": (attributes, 3),
-        "heymoa.project_candidates.measured": (attributes, 12),
-        "heymoa.project_candidates.eligible": (attributes, 5),
-        "heymoa.project_candidates.sources": (attributes, 2),
-        "heymoa.project_candidates.candidates": (attributes, 4),
-        "heymoa.project_candidates.targets": (attributes, 6),
-    }
+    assert _drawn(report) == {"heymoa.project_candidates.collect": (attributes, 1)}
 
 
-def test_실패한_모으기는_오류_유형과_시간만_그립니다() -> None:
+def test_실패한_모으기는_오류_유형을_라벨로_셉니다() -> None:
     report = TargetCollectionReportDto(3, 40.0, outcome="failure", error_type="UNAVAILABLE")
     attributes = {"outcome": "failure", "error_type": "UNAVAILABLE"}
-    assert _drawn(report) == {
-        "heymoa.project_candidates.collect": (attributes, 1),
-        "heymoa.project_candidates.duration": (attributes, 40.0),
-    }
+    assert _drawn(report) == {"heymoa.project_candidates.collect": (attributes, 1)}
+
+
+def test_쌍의_수는_로그_한_줄에_남깁니다(caplog: pytest.LogCaptureFixture) -> None:
+    report = TargetCollectionReportDto(
+        3, elapsed_ms=250.0, measured=12, eligible=5, sources=2, candidates=4, targets=6
+    )
+    with caplog.at_level(logging.INFO):
+        _drawn(report)
+    assert "proposals=3 measured=12 eligible=5 sources=2 candidates=4 targets=6" in caplog.text

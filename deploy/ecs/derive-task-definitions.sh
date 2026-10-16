@@ -18,6 +18,9 @@ set_env='def set_env($pairs):
     (map(select(.name as $n | $pairs | has($n) | not))
      + ($pairs | to_entries | map({name: .key, value: .value})));'
 
+# service.instance.id 는 역할마다 하나로 고정합니다(APP-1138). 비워 두면 프로세스마다 새 UUID 가 붙어
+# 배포할 때마다 모든 시계열이 새로 생깁니다. 역할마다 태스크가 하나라 겹치지 않고, 배포 중 두 태스크가
+# 잠깐 함께 돌 때만 카운터가 섞입니다. 태스크를 늘리면 태스크 id 로 바꿔야 합니다.
 mkdir -p "${out}"
 case "${mode}" in
   single)
@@ -28,7 +31,7 @@ case "${mode}" in
           \"ANALYSIS_CONSUMER_ENABLED\": \"false\"
         })" "${source_json}" > "${out}/heymoa-ai.json"
     jq "${set_env} .family = \"heymoa-ai-analysis\"
-        | (.containerDefinitions[0].environment[] | select(.name == \"OTEL_RESOURCE_ATTRIBUTES\") | .value) |= . + \",heymoa.role=analysis\"
+        | (.containerDefinitions[0].environment[] | select(.name == \"OTEL_RESOURCE_ATTRIBUTES\") | .value) |= (sub(\"service.instance.id=heymoa-ai\"; \"service.instance.id=heymoa-ai-analysis\") + \",heymoa.role=analysis\")
         | set_env({
           \"ANALYSIS_CONSUMER_ENABLED\": \"true\",
           \"LIVE_CONTEXT_ENABLED\": \"false\",

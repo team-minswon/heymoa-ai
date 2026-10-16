@@ -31,8 +31,6 @@ class LiveDispatchObserver:
         self._stage_duration = self._meter.create_histogram(
             "heymoa.live_context.stage.duration", unit="ms"
         )
-        self._shortlist = self._meter.create_counter("heymoa.live_context.shortlist")
-        self._screened = self._meter.create_counter("heymoa.live_context.screened")
         self._judge_truncated = self._meter.create_counter("heymoa.live_context.judge_truncated")
         """물음 상한에 잘려 판정 없이 통과한 새 명제 수입니다. cycle 의 1할을 넘으면 상한을 다시 잡습니다
         (`docs/decisions/2026-09-28-live-stream-consumption.md`)."""
@@ -135,11 +133,7 @@ class LiveDispatchObserver:
                 )
 
     def _observe_screening(self, note: DispatchNoteReport) -> None:
-        """거른 새 명제를 사유별로 셉니다. 과잉 생성을 얼마나 막는지가 여기서 보입니다."""
-        if note.screened_answers:
-            self._screened.add(note.screened_answers, {"reason": "answer"})
-        if note.screened_judge:
-            self._screened.add(note.screened_judge, {"reason": "judge"})
+        """판정 없이 통과한 새 명제를 셉니다. 거른 수는 결과 로그 한 줄에 있습니다."""
         if note.judge_truncated:
             self._judge_truncated.add(note.judge_truncated)
 
@@ -177,12 +171,10 @@ class LiveDispatchObserver:
         return logging.INFO
 
     def _observe_shortlist(self, shortlist: ShortlistReport | None) -> None:
-        """**축별로 셉니다.** 총 개수만 보면 한 축이 죽은 것이 안 드러납니다."""
+        """색인이 모르는 후보 수를 셉니다. 축별 개수는 결과 로그 한 줄에 있습니다."""
         if shortlist is None:
             return
         self._unindexed.add(shortlist.unindexed)
-        for channel, count in shortlist.channels:
-            self._shortlist.add(count, {"channel": channel})
 
     def report_failure(self, error: BaseException) -> None:
         """**지표는 매번, 로그는 처음과 회복 때만.**
