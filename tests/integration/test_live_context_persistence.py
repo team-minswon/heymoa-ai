@@ -1,32 +1,18 @@
 """실시간 시도 로그와 진행 상태의 DB 불변식입니다."""
 
-from collections.abc import Iterator, Sequence
+from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
-from typing import cast
 
-import anyio
 import pytest
-from sqlalchemy import Engine, select, text
+from sqlalchemy import Engine, text
 from sqlalchemy.exc import IntegrityError
 
-from heymoa.application.dto.live import LiveSnapshotDto, ProposalDto, UtteranceDto
-from heymoa.application.dto.live.change import ChangeDto
 from heymoa.application.dto.live.dispatch import AttemptDto, LiveProgressDto
-from heymoa.application.dto.relations import RelationCountsDto
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid
-from heymoa.application.interfaces.live.runs import LiveRuns
-from heymoa.application.interfaces.relations import RelationFlow, UnjudgedNoteDto
-from heymoa.application.services.relations.live_relation_service import LiveRelationService
-from heymoa.domain.value_objects.change import Operation
 from heymoa.domain.value_objects.live_dispatch import AttemptStatus, LaneStatus
-from heymoa.domain.value_objects.proposal import ProposalKind
-from heymoa.infrastructure.persistence.database.columns import fixed
 from heymoa.infrastructure.persistence.database.transaction_runner import TransactionRunner
 from heymoa.infrastructure.persistence.live.live_index_dao import LiveIndexDao
 from heymoa.infrastructure.persistence.live.live_progress_dao import LiveProgressDao
-from heymoa.infrastructure.persistence.live.records import LiveProgressRecord
-from heymoa.infrastructure.persistence.live.relation_claim_dao import RelationClaimDao
-from heymoa.infrastructure.persistence.live.relation_queue_dao import RelationQueueDao
 from heymoa.infrastructure.persistence.live.statements import ensure_progress_statement
 from tests.doubles.database import database_for
 
@@ -64,12 +50,6 @@ def indexing(database: TransactionRunner) -> LiveIndexDao:
 
 
 @pytest.fixture
-def arrivals(database: TransactionRunner) -> Iterator[RelationQueueDao]:
-    yield RelationQueueDao(database)
-    with database.engine.begin() as connection:
-        connection.execute(text("DELETE FROM candidate_index"))
-
-
 def _seed_progress(engine: Engine) -> None:
     """관계 흐름에 드는 회의는 분류 lane 이 진행 행을 먼저 세웁니다."""
     with engine.begin() as connection:
@@ -427,264 +407,6 @@ async def test_표시보다_늦게_처리되면_다시_든다(
     assert [note.note_id for note in await indexing.find_unindexed_notes(8)] == [NOTE]
 
 
-async def test_관계_판정받은_명제를_덧붙이고_집합으로_읽는다(
-    database: TransactionRunner, arrivals: RelationQueueDao
-) -> None:
-    _seed_progress(database.engine)
-    await arrivals.save_judged(NOTE, ["01JEEEEEEEEEE"])
-
-    await arrivals.save_judged(NOTE, ["01JEEEEEEEEEE", "01JFFFFFFFFFF"])
-
-    assert await arrivals.find_judged_by_note_id(NOTE) == frozenset(
-        {"01JEEEEEEEEEE", "01JFFFFFFFFFF"}
-    )
-
-
-def _seed_note(
-    engine: Engine,
-    note: Tsid = NOTE,
-    *,
-    boundary_sequence: int | None = None,
-    lane_status: str = "ACTIVE",
-    mark: int = 1,
-    marked_at: str = "2026-10-06T00:00:00Z",
-) -> None:
-    """진행 행 하나와, 그 회의 색인에 열린 명제 둘·닫힌 명제 하나를 둡니다."""
-    prefix = str(note)[:10]
-    with engine.begin() as connection:
-        connection.execute(
-            text(
-                "INSERT INTO live_context_progress (note_id, watermark_sequence, boundary_sequence, "
-                "lane_status, lane_failure, relation_mark, relation_marked_at) "
-                "VALUES (:note, 3, :boundary, :lane, :failure, :mark, :marked_at)"
-            ),
-            {
-                "note": str(note),
-                "boundary": boundary_sequence,
-                "lane": lane_status,
-                "failure": None if lane_status == "ACTIVE" else "멈춤",
-                "mark": mark,
-                "marked_at": marked_at,
-            },
-        )
-        connection.execute(
-            text(
-                "INSERT INTO candidate_index (candidate_id, note_id, created_sequence, content, "
-                "embedding_status, revision, kind, status, metadata) "
-                "VALUES (:id, :note, 1, '본문', 'PENDING', 1, 'DECISION', :status, '{}')"
-            ),
-            [
-                {"id": f"{prefix}EEE", "note": str(note), "status": "OPEN"},
-                {"id": f"{prefix}FFF", "note": str(note), "status": "OPEN"},
-                {"id": f"{prefix}GGG", "note": str(note), "status": "CLOSED"},
-            ],
-        )
-
-
-_OPEN = ("01JAAAAAAAEEE", "01JAAAAAAAFFF")
-
-
-async def test_판정_대기_회의의_판정_안_받은_열린_명제를_찾는다(
-    database: TransactionRunner, arrivals: RelationQueueDao
-) -> None:
-    """닫힌 명제와 판정받은 명제는 빼고, 스냅숏을 읽을 자리(워터마크)·표시 번호와 함께 냅니다."""
-    _seed_note(database.engine)
-    await arrivals.save_judged(NOTE, [_OPEN[0]])
-
-    found = await arrivals.find_unjudged_notes(8)
-
-    assert found == (UnjudgedNoteDto(NOTE, 3, frozenset({_OPEN[1]}), 1),)
-
-
-async def test_끝난_회의도_표시돼_있으면_끝난_회의로_찾는다(
-    database: TransactionRunner, arrivals: RelationQueueDao
-) -> None:
-    """회의 끝의 남은 도착분을 끝까지 판정합니다(APP-922)."""
-    _seed_note(database.engine, boundary_sequence=3)
-    assert [note.ended for note in await arrivals.find_unjudged_notes(8)] == [True]
-
-
-async def test_표시가_지워진_회의는_판정_안_받은_명제가_있어도_찾지_않는다(
-    database: TransactionRunner, arrivals: RelationQueueDao
-) -> None:
-    """배포 때 표시하지 않은 지난 회의를 소급해 판정하지 않습니다."""
-    _seed_note(database.engine, mark=0)
-    assert await arrivals.find_unjudged_notes(8) == ()
-
-
-async def test_lane_이_멈춘_회의는_찾지_않는다(
-    database: TransactionRunner, arrivals: RelationQueueDao
-) -> None:
-    """서버가 노트를 모르거나 막힌 lane 은 스냅숏을 못 읽어 매 tick 실패만 되풀이합니다."""
-    _seed_note(database.engine, lane_status="STOPPED_NOT_FOUND")
-    assert await arrivals.find_unjudged_notes(8) == ()
-
-
-async def test_다_판정한_대기_회의는_빈_명제로_찾는다(
-    database: TransactionRunner, arrivals: RelationQueueDao
-) -> None:
-    """부르는 쪽이 판정 없이 표시만 지우게 합니다."""
-    _seed_note(database.engine)
-    await arrivals.save_judged(NOTE, list(_OPEN))
-    assert [note.propositions for note in await arrivals.find_unjudged_notes(8)] == [frozenset()]
-
-
-async def test_오래_기다린_회의부터_찾는다(
-    database: TransactionRunner, arrivals: RelationQueueDao
-) -> None:
-    """식별자 순이면 시각순 TSID 라 오래된 회의 하나가 뒤 회의를 매번 막습니다."""
-    later = parse_tsid("01JBBBBBBBBBB")
-    _seed_note(database.engine, marked_at="2026-10-06T00:00:10Z")
-    _seed_note(database.engine, later, marked_at="2026-10-06T00:00:00Z")
-    assert [note.note_id for note in await arrivals.find_unjudged_notes(8)] == [later, NOTE]
-
-
-async def test_순서를_미룬_회의는_뒤로_간다(
-    database: TransactionRunner, arrivals: RelationQueueDao
-) -> None:
-    """물러나는 회의가 폴링 몫의 앞자리를 차지하지 않습니다."""
-    later = parse_tsid("01JBBBBBBBBBB")
-    _seed_note(database.engine, marked_at="2026-10-06T00:00:00Z")
-    _seed_note(database.engine, later, marked_at="2026-10-06T00:00:10Z")
-
-    await arrivals.defer_mark(NOTE)
-
-    assert [note.note_id for note in await arrivals.find_unjudged_notes(8)] == [later, NOTE]
-
-
-async def test_다_판정했으면_표시를_지운다(
-    database: TransactionRunner, arrivals: RelationQueueDao
-) -> None:
-    _seed_note(database.engine)
-    await arrivals.save_judged(NOTE, list(_OPEN))
-
-    await arrivals.mark_drained(NOTE, 1)
-
-    assert await arrivals.find_unjudged_notes(8) == ()
-
-
-async def test_판정_안_받은_명제가_남았으면_표시를_안_지운다(
-    database: TransactionRunner, arrivals: RelationQueueDao
-) -> None:
-    _seed_note(database.engine)
-    await arrivals.mark_drained(NOTE, 1)
-    assert len(await arrivals.find_unjudged_notes(8)) == 1
-
-
-async def test_읽은_뒤_다시_표시됐으면_표시를_안_지운다(
-    database: TransactionRunner, arrivals: RelationQueueDao
-) -> None:
-    """지우는 사이 들어온 새 명제를 잃지 않습니다."""
-    _seed_note(database.engine, mark=2)
-    await arrivals.save_judged(NOTE, list(_OPEN))
-
-    await arrivals.mark_drained(NOTE, 1)
-
-    assert len(await arrivals.find_unjudged_notes(8)) == 1
-
-
-async def test_대기_회의_조회는_부분_색인을_탄다(database: TransactionRunner) -> None:
-    """끝난 회의가 쌓여도 대기 회의만 훑습니다. 표가 작아도 순차 읽기를 끄면 색인을 쓸 수 있는지 봅니다."""
-    progress = LiveProgressRecord
-    statement = (
-        select(progress.note_id)
-        .where(
-            fixed(progress.lane_status, LaneStatus.ACTIVE),
-            progress.relation_mark > progress.relation_drained_mark,
-        )
-        .order_by(progress.relation_marked_at, progress.note_id)
-        .limit(8)
-    )
-    compiled = statement.compile(database.engine, compile_kwargs={"literal_binds": True})
-    with database.engine.begin() as connection:
-        connection.execute(text("SET LOCAL enable_seqscan = off"))
-        plan = "\n".join(row[0] for row in connection.execute(text(f"EXPLAIN {compiled}")))
-
-    assert "ix_live_context_progress_relation_pending" in plan
-
-
-_DECISION = ProposalDto(Tsid(1), 1, ProposalKind.DECISION, "결제 모듈을 옮깁니다", False, 1, 1)
-
-
-def _relation_snapshot() -> LiveSnapshotDto:
-    return LiveSnapshotDto(
-        note_id=NOTE,
-        meeting_ended=False,
-        max_sequence=1,
-        boundary_sequence=None,
-        from_sequence=1,
-        to_sequence=1,
-        context_from_sequence=None,
-        window=(),
-        batch=(UtteranceDto(RUN_1, 1, "민수가 옮기기로 했습니다", None),),
-        proposals=(_DECISION,),
-    )
-
-
-class _RecordingFlow(RelationFlow):
-    def __init__(self) -> None:
-        self.changes: list[ChangeDto] = []
-
-    async def run_relations(
-        self, snapshot: LiveSnapshotDto, changes: Sequence[ChangeDto]
-    ) -> RelationCountsDto | None:
-        self.changes += changes
-        return None
-
-
-class _GatedFlow(RelationFlow):
-    """풀어 주기 전까지 끝나지 않습니다. 불린 횟수를 셉니다."""
-
-    def __init__(self) -> None:
-        self.entered = anyio.Event()
-        self.release = anyio.Event()
-        self.calls = 0
-
-    async def run_relations(
-        self, snapshot: LiveSnapshotDto, changes: Sequence[ChangeDto]
-    ) -> RelationCountsDto | None:
-        self.calls += 1
-        self.entered.set()
-        await self.release.wait()
-        return None
-
-
-def _relation_service(database: TransactionRunner, flow: RelationFlow) -> LiveRelationService:
-    return LiveRelationService(
-        flow,
-        cast(LiveRuns, None),
-        RelationQueueDao(database),
-        RelationClaimDao(database),
-        notes_per_tick=8,
-        lease_seconds=60,
-        backoff_seconds=5,
-        backoff_max_seconds=300,
-        retry_window_seconds=3600,
-        failure_limit=3,
-    )
-
-
-async def test_두_태스크가_같은_회의의_관계_흐름을_띄우면_판정은_한쪽만_한다(
-    database: TransactionRunner,
-) -> None:
-    """태스크마다 프로세스가 달라 메모리의 실행 표시로는 못 막습니다. 판정 전에 DB 담당로 막습니다."""
-    _seed_progress(database.engine)
-    flow = _GatedFlow()
-    first, second = _relation_service(database, flow), _relation_service(database, flow)
-    snapshot = _relation_snapshot()
-
-    async with first.open_slots():
-        await first.start_relations(snapshot, ())
-        with anyio.fail_after(5):
-            await flow.entered.wait()
-        # 둘째가 담당 없이 들어가면 풀어 주기 전까지 끝나지 않아 여기서 시간 초과로 실패합니다.
-        with anyio.move_on_after(1):
-            await second.start_relations(snapshot, ())
-        flow.release.set()
-
-    assert flow.calls == 1
-
-
 async def test_회의에_열린_시도가_있으면_새_시도를_열지_않는다(
     repository: RepositoryFixture,
 ) -> None:
@@ -711,26 +433,6 @@ async def test_열린_시도는_연_시각과_함께_읽힌다(repository: Repos
     state = await store.find_state_by_note_id(NOTE)
 
     assert state.attempt is not None and state.attempt.started_at is not None
-
-
-async def test_담당에_막힌_신호의_끝점_변화는_다음_tick_에_다시_돈다(
-    database: TransactionRunner,
-) -> None:
-    """폴링은 판정 안 받은 명제만 집어 끝점 변화를 다시 찾지 못합니다. 막힌 신호가 버리면 그 변화는 사라집니다."""
-    _seed_progress(database.engine)
-    holding, recording = _GatedFlow(), _RecordingFlow()
-    first, second = _relation_service(database, holding), _relation_service(database, recording)
-    correct = ChangeDto(1, Operation.CORRECT, _DECISION, None, None, ())
-
-    async with first.open_slots():
-        await first.start_relations(_relation_snapshot(), ())
-        with anyio.fail_after(5):
-            await holding.entered.wait()
-        await second.start_relations(_relation_snapshot(), (correct,))
-        holding.release.set()
-    await second.tick()
-
-    assert recording.changes == [correct]
 
 
 async def test_시도를_연달아_세워도_열린_시도_색인과_맞춰_봅니다(

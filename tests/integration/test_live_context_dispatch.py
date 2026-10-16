@@ -45,13 +45,12 @@ async def test_빈_discovery_tick을_반복하고_취소하면_task가_끝난다
 
     database = database_for(migrated)
     server = httpx.AsyncClient(base_url="http://server", transport=httpx.MockTransport(handler))
-    worker, _ = live_dispatch(
+    worker = live_dispatch(
         SETTINGS,
         load_policies(),
         server,
         cast(ContextClassifier, object()),
         TiktokenCodec(),
-        cast(Any, None),
         registry=registry_for(database, cast(Any, None)),
         judge_client=None,
     )

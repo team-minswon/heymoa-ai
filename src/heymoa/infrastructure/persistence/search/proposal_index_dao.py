@@ -47,7 +47,6 @@ from heymoa.infrastructure.persistence.database.transaction import (
     current_session,
 )
 from heymoa.infrastructure.persistence.database.transaction_runner import TransactionRunner
-from heymoa.infrastructure.persistence.live.statements import relation_mark_statement
 from heymoa.infrastructure.persistence.search.embeddings import (
     DIMENSIONS,
     Embeddings,
@@ -205,8 +204,6 @@ class ProposalIndexDao(BaseDao, ProposalIndexWriter, ProposalIndexReader):
         if not changed:
             return
         session.execute(_upsert_statement(), [_proposal_values(note_id, p) for p in changed])
-        if any(not p.closed for p in changed):
-            session.execute(relation_mark_statement(note_id))
         fresh = [p for p in changed if str(p.id) not in known]
         if fresh:
             session.execute(

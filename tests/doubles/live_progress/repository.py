@@ -8,11 +8,6 @@ from heymoa.application.dto.live.dispatch import AttemptDto, LiveNoteStateDto, L
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.live.indexing import LiveIndexRepository, UnindexedNoteDto
 from heymoa.application.interfaces.live.progress import LiveProgressRepository
-from heymoa.application.interfaces.relations import (
-    RelationClaimRepository,
-    RelationQueueRepository,
-    UnjudgedNoteDto,
-)
 from heymoa.domain.value_objects.live_dispatch import (
     AttemptStatus,
     LaneStatus,
@@ -24,9 +19,7 @@ from heymoa.domain.value_objects.live_dispatch import (
 _LONG_AGO = datetime(2000, 1, 1, tzinfo=UTC)
 
 
-class FakeLiveProgresses(
-    LiveProgressRepository, LiveIndexRepository, RelationQueueRepository, RelationClaimRepository
-):
+class FakeLiveProgresses(LiveProgressRepository, LiveIndexRepository):
     def __init__(
         self,
         progress: dict[Tsid, LiveProgressDto] | None = None,
@@ -42,16 +35,6 @@ class FakeLiveProgresses(
         self.relays = 0
         self.processed_at: dict[Tsid, datetime] = {}
         self.indexed_at: dict[Tsid, datetime] = {}
-        self.relation_judged: dict[Tsid, set[str]] = {}
-        self.relation_leases: dict[Tsid, Tsid] = {}
-        """회의 → 관계 담당을 쥔 쪽입니다. 대역은 만료를 보지 않습니다."""
-        self.indexed_open: dict[Tsid, set[str]] = {}
-        """색인이 열렸다고 아는 명제입니다. 저장소에서는 `candidate_index` 가 이 자리입니다."""
-        self.relation_marks: dict[Tsid, int] = {}
-        """판정 대기 번호입니다. 적지 않은 회의는 한 번 표시된 것으로 봅니다."""
-        self.relation_drained: dict[Tsid, int] = {}
-        self.deferred: list[Tsid] = []
-        """판정 대기 순서를 뒤로 미룬 회의입니다."""
         for note_id, attempt in (attempts or {}).items():
             if note_id != attempt.note_id or attempt.status is not AttemptStatus.STARTED:
                 raise ValueError("attempt fixture 는 그 note 의 STARTED 시도여야 합니다")
@@ -274,49 +257,6 @@ class FakeLiveProgresses(
                     self.log[index] = replace(item, next_attempt_at=None)
         if advance_watermark:
             self._advance(attempt)
-
-    async def find_judged_by_note_id(self, note_id: Tsid) -> frozenset[str]:
-        return frozenset(self.relation_judged.get(note_id, ()))
-
-    async def find_unjudged_notes(self, limit: int) -> tuple[UnjudgedNoteDto, ...]:
-        found = []
-        for note_id, progress in self.progress.items():
-            mark = self.relation_marks.get(note_id, 1)
-            if (
-                progress.lane_status is LaneStatus.ACTIVE
-                and progress.watermark_sequence
-                and mark > self.relation_drained.get(note_id, 0)
-            ):
-                found.append(
-                    UnjudgedNoteDto(
-                        note_id,
-                        progress.watermark_sequence,
-                        frozenset(self._unjudged(note_id)),
-                        mark,
-                        progress.boundary_sequence is not None,
-                    )
-                )
-        return tuple(found[:limit])
-
-    async def defer_mark(self, note_id: Tsid) -> None:
-        self.deferred.append(note_id)
-
-    async def mark_drained(self, note_id: Tsid, mark: int) -> None:
-        if self.relation_marks.get(note_id, 1) == mark and not self._unjudged(note_id):
-            self.relation_drained[note_id] = mark
-
-    def _unjudged(self, note_id: Tsid) -> set[str]:
-        return self.indexed_open.get(note_id, set()) - self.relation_judged.get(note_id, set())
-
-    async def save_judged(self, note_id: Tsid, propositions: Sequence[str]) -> None:
-        self.relation_judged.setdefault(note_id, set()).update(propositions)
-
-    async def claim(self, note_id: Tsid, owner: Tsid, seconds: float) -> bool:
-        return self.relation_leases.setdefault(note_id, owner) == owner
-
-    async def unclaim(self, note_id: Tsid, owner: Tsid) -> None:
-        if self.relation_leases.get(note_id) == owner:
-            del self.relation_leases[note_id]
 
     def _next_waiting_at(self, note_id: Tsid) -> datetime | None:
         due = [

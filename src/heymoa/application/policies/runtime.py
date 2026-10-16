@@ -208,38 +208,6 @@ class LiveLanePolicy(BaseModel):
     """서버가 끝을 알리지 않은 채 전사가 이만큼 멈춘 회의는 lane 을 `STOPPED_IDLE` 로 내립니다. 내리지 않으면
     1 초 폴링의 밀린 회의와 목록 요청에 영영 남습니다. 목록이 새 전사나 끝을 실으면 되살아납니다."""
 
-    relation_timeout_seconds: float = Field(gt=0)
-    """관계 판정 호출 하나의 상한입니다. 넘으면 그 도착만 관계 없음으로 닫습니다. 분류 cycle 은
-    관계를 기다리지 않으므로 이 값이 분류 지연에 들지 않습니다."""
-
-    relation_ledger_seconds: float = Field(gt=0)
-    """관계 흐름에서 판정 밖 한 단계(도착 모으기·이력 쓰기)의 상한입니다. 답하지 않는 이력 서버가
-    그 회의의 관계 흐름을 끝없이 붙잡지 않게 합니다. 이력 서버가 느린 배포에서 늘립니다."""
-
-    relation_max_concurrency: int = Field(gt=0)
-    """관계 흐름 한 번이 동시에 부르는 판정 호출 수입니다. 도착이 많은 회의의 관계 지연과 게이트웨이
-    동시 호출 사이에서 고릅니다."""
-
-    relation_poll_seconds: float = Field(gt=0)
-    """판정 안 받은 명제가 남은 회의를 찾는 주기입니다. 신호를 놓친 회의가 이만큼 늦게 이어집니다."""
-
-    relation_notes_per_tick: int = Field(gt=0)
-    """폴링 한 번이 띄우는 관계 흐름 수입니다. 남은 회의는 다음 주기가 봅니다."""
-
-    relation_backoff_seconds: float = Field(gt=0)
-    relation_backoff_max_seconds: float = Field(gt=0)
-    """실패한 회의가 물러나는 시간입니다. `relation_backoff_seconds` 부터 실패마다 두 배로 이 상한까지 늘어
-    원장 장애 동안 판정 호출과 원장 요청을 이 간격보다 자주 되풀이하지 않습니다."""
-
-    relation_retry_window_seconds: float = Field(gt=0)
-    """일시 장애로 실패하는 회의를 첫 실패부터 이만큼 다시 돌리고, 그 뒤에는 남은 도착을 버립니다.
-    원장 장애가 이보다 길면 그 사이 회의의 관계가 빠집니다. 끝나지 않는 장애의 안전판이라 길게 둡니다.
-    일시 장애가 아닌 오류는 `delivery_limit` 번만 다시 돌립니다."""
-
-    relation_lease_seconds: float = Field(gt=0)
-    """관계 흐름이 회의를 쥐는 담당 길이입니다. 흐름은 끝나면 놓으므로 이 값은 태스크가 죽었을 때
-    그 회의의 관계가 멈추는 시간입니다. 흐름 한 번보다 짧으면 도는 중에 남이 넘겨받아 이력 충돌이 납니다."""
-
     judge_timeout_seconds: float = Field(gt=0)
     """판정(Jev) 호출 하나의 상한입니다. 넘으면 전부 통과·관계 없음이고 lane 은 계속 돕니다."""
 

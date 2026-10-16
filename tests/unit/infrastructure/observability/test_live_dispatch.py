@@ -97,6 +97,7 @@ def test_note_식별정보는_로그에만_남기고_metric은_저_cardinality�
         "error_type": "none",
         "unit_record_error_type": "none",
         "cycle_record_error_type": "none",
+        "endpoint_record_error_type": "none",
         "index_error_type": "none",
         "judge_error_type": "none",
     }

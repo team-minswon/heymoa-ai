@@ -13,7 +13,7 @@
 
 import logging
 from collections import Counter
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
 from datetime import datetime
 from functools import partial
@@ -21,6 +21,7 @@ from functools import partial
 import anyio
 
 from heymoa.application.dto.json_value import JsonValue
+from heymoa.application.dto.live.change import ChangeDto
 from heymoa.application.dto.live.dispatch import ApplyResultDto, AttemptDto, LiveProgressDto
 from heymoa.application.dto.live.result import ClassificationResultDto
 from heymoa.application.dto.live.snapshot import LiveSnapshotDto
@@ -39,6 +40,7 @@ from heymoa.application.interfaces.live.payloads import ApplyRequestWriter
 from heymoa.application.interfaces.live.progress import LiveProgressRepository
 from heymoa.application.interfaces.live.runs import LiveRuns
 from heymoa.application.interfaces.proposal_index import ProposalIndexWriter
+from heymoa.application.interfaces.relations import RelationProgress
 from heymoa.application.interfaces.transcript_units import BatchUnitDto, TranscriptUnitRepository
 from heymoa.application.policies.judgement import JudgementPolicy
 from heymoa.application.policies.runtime import LiveLanePolicy
@@ -58,7 +60,7 @@ from heymoa.application.services.live_dispatch.validation import (
     ExpectedSnapshot,
     validate_snapshot,
 )
-from heymoa.application.services.relations.live_relation_service import LiveRelationService
+from heymoa.application.services.relations.endpoints import endpoint_changes
 from heymoa.application.services.run_claims import let_go
 from heymoa.domain.value_objects.live_dispatch import ApplyStatus, AttemptStatus
 
@@ -99,7 +101,7 @@ class AttemptExecutor:
         clock: Callable[[], datetime],
         monotonic: Callable[[], float],
         lane: LiveLanePolicy,
-        relations: LiveRelationService | None,
+        endpoints: RelationProgress | None,
         context_lines: int,
     ) -> None:
         """Args:
@@ -116,7 +118,7 @@ class AttemptExecutor:
         self._judgement = judgement
         self._monotonic = monotonic
         self._lane = lane
-        self._relations = relations
+        self._endpoints = endpoints
         self._context_lines = context_lines
         self._log = AttemptLog(repository, lane, clock)
 
@@ -214,6 +216,26 @@ class AttemptExecutor:
             judge_error=screened.judge_error,
         )
 
+    async def _save_endpoint_changes(
+        self, note_id: Tsid, changes: Sequence[ChangeDto]
+    ) -> str | None:
+        """끝점 변화를 적어 둡니다. 실패하면 오류 종류이고 지표에 남습니다.
+
+        시도는 이미 server 에 적용돼 닫혔으므로 같은 변경을 다시 적을 원본이 없습니다. 적용 전에 적으면 적용되지
+        않은 변경에 반응하게 되므로 이 자리에 둡니다. 빠진 반응은 회의 뒤 분석이 다시 봅니다.
+        """
+        observed = endpoint_changes(changes)
+        if self._endpoints is None or not observed:
+            return None
+        try:
+            await self._endpoints.save_endpoint_changes(note_id, observed)
+        except Exception as error:  # noqa: BLE001 — 관계 반응을 못 적어도 분류 cycle 은 계속 돕니다
+            logger.warning(
+                "끝점 변화 기록 실패: note_id=%s error_type=%s", note_id, type(error).__name__
+            )
+            return type(error).__name__
+        return None
+
     async def _settle(
         self,
         attempt: AttemptDto,
@@ -222,21 +244,26 @@ class AttemptExecutor:
         result: ApplyResultDto,
         timings: DispatchTimings,
     ) -> DispatchExecutionReport:
-        """적용된 배치를 단위로 남기고 시도를 닫은 뒤 관계 흐름에 신호를 줍니다.
+        """적용된 배치를 단위로 남기고, 기존 명제를 바꾼 변경을 끝점 변화로 적은 뒤 시도를 닫습니다.
 
-        관계는 시도 밖에서 따로 돕니다. 관계 판정 시간이 이 회의의 다음 분류 cycle 을 막지 않습니다.
+        관계는 연결 워커가 따로 돌며 다음 구간에 그 변화에 반응합니다. 추출은 연결을 부르지도 기다리지도 않습니다.
+        **끝점 변화를 시도를 닫기 전에 적습니다.** 닫으면 처리 묶음 수가 늘어 연결 워커가 회의 끝 마무리를 할 수
+        있는데, 그 뒤에 적힌 변화는 닫힌 회의라 다시 보지 않습니다.
         """
         unit_record_failure = None
+        endpoint_record_failure = None
         if result.status.is_applied:
             with timings.measure("unit_record_ms", self._monotonic):
                 unit_record_failure = await self._record_batch(snapshot, attempt)
+            endpoint_record_failure = await self._save_endpoint_changes(
+                snapshot.note_id, classified.result.changes
+            )
         status = await self._log.applied(attempt, result, classified.record)
-        if result.status.is_applied and self._relations is not None:
-            await self._relations.start_relations(snapshot, classified.result.changes)
         return DispatchExecutionReport(
             status,
             error_type=_rejection(result),
             unit_record_error_type=unit_record_failure,
+            endpoint_record_error_type=endpoint_record_failure,
             cycle_record_error_type=classified.record_failure,
             index_error_type=classified.index_failure,
             screened_answers=classified.answers,

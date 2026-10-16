@@ -4,6 +4,7 @@ from typing import Protocol
 
 from heymoa.application.dto.agendas import (
     DueNoteDto,
+    LinkRunDto,
     NoteAgendasDto,
     SettleAnswerDto,
     SettleRequestDto,
@@ -14,9 +15,11 @@ from heymoa.domain.value_objects.search import NoteScopeVo
 __all__ = [
     "AgendaIndex",
     "AgendaReader",
-    "AgendaSettleQueue",
     "AgendaSettler",
     "FoundAgendaDto",
+    "LinkQueue",
+    "LinkStepError",
+    "LinkThreads",
     "NoteAgendas",
     "NoteAgendasError",
     "NoteAgendasRejectedError",
@@ -82,16 +85,25 @@ class AgendaReader(ABC):
         """범위 안의 안건을 가까운 순으로 돌려줍니다. 못 찾으면 `SearchUnavailableError` 입니다."""
 
 
-class AgendaSettleQueue(ABC):
-    """회의 중 확정을 기다리는 회의와 그 담당입니다. 저장 실패는 `StorageError` 로 올립니다."""
+class LinkQueue(ABC):
+    """회의 중 연결(안건·관계)을 기다리는 회의와 그 담당입니다. 저장 실패는 `StorageError` 로 올립니다."""
 
     @abstractmethod
-    async def find_due_notes(self, every_batches: int, limit: int) -> tuple[DueNoteDto, ...]:
-        """진행 중인 회의 중 마지막 확정 뒤로 처리한 묶음이 `every_batches` 이상 쌓인 것입니다."""
+    async def find_due_notes(
+        self, agenda_every: int, relation_every: int | None, limit: int
+    ) -> tuple[DueNoteDto, ...]:
+        """열린 명제가 모두 임베딩된 회의 중 연결할 차례인 것입니다. 임베딩 뒤에 연결해야 두 호출이 의미 축을 씁니다.
+
+        진행 중이면 안건이나 관계 커서 뒤로 처리한 묶음이 그 주기 이상 쌓인 회의, end 가 찍혔으면 마지막 묶음까지
+        처리·색인됐고 아직 마무리하지 않은 회의입니다. `relation_every` 가 None 이면 관계는 보지 않습니다."""
 
     @abstractmethod
     async def claim(self, note_id: Tsid, owner: Tsid, seconds: float) -> bool:
         """담당이 비었거나 지났으면 `owner` 가 잡고 참을 냅니다."""
+
+    @abstractmethod
+    async def extend_claim(self, note_id: Tsid, owner: Tsid, seconds: float) -> bool:
+        """`owner` 가 아직 담당이면 기한을 지금부터 `seconds` 로 늘리고 참을 냅니다."""
 
     @abstractmethod
     async def unclaim(self, note_id: Tsid, owner: Tsid) -> None: ...
@@ -99,6 +111,36 @@ class AgendaSettleQueue(ABC):
     @abstractmethod
     async def mark_settled_batches(self, note_id: Tsid, batches: int) -> None:
         """이 회의의 확정이 `batches` 묶음까지 반영했다고 남깁니다. 빈 답으로 끝난 확정도 남겨 매 tick 다시 부르지 않습니다."""
+
+    @abstractmethod
+    async def mark_closed(self, note_id: Tsid) -> None:
+        """회의 끝 마무리를 마쳤다고 남깁니다. 다시 고르지 않습니다."""
+
+
+class LinkThreads(ABC):
+    """회의마다 안건·관계를 잇는 thread 입니다. 밀린 실행이 있으면 새 구간보다 그것을 먼저 이어 돌립니다."""
+
+    @abstractmethod
+    async def run_agendas(self, note: DueNoteDto, owner: Tsid) -> LinkRunDto:
+        """안건 thread 를 한 번 돌립니다. 다시 하면 달라질 실패는 올리고, 그 실행은 밀린 채 남습니다."""
+
+    @abstractmethod
+    async def run_relations(self, note: DueNoteDto, owner: Tsid) -> LinkRunDto:
+        """관계 thread 를 한 번 돌립니다. 실패 처리는 안건 thread 와 같습니다."""
+
+    @abstractmethod
+    async def delete_threads(self, note_id: Tsid) -> None:
+        """회의의 두 thread 를 지웁니다. 회의 끝 마무리 뒤나 노트가 지워졌을 때입니다."""
+
+
+class LinkStepError(Exception):
+    """연결 thread 의 한 걸음이 다시 할 실패로 끝났습니다. thread 는 그 걸음에서 밀린 채 남습니다."""
+
+    def __init__(self, step: str, error: Exception) -> None:
+        super().__init__(f"{step}: {type(error).__name__}")
+        self.step = step
+        """실패한 걸음(그래프 노드) 이름입니다. 호출과 적용을 가릅니다."""
+        self.error_type = type(error).__name__
 
 
 class NoteAgendasError(Exception):

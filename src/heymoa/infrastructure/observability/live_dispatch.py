@@ -81,7 +81,8 @@ class LiveDispatchObserver:
                 "실시간 dispatch 결과: note_id=%s run_key=%s from_sequence=%s "
                 "to_sequence=%s gate=%s attempt_status=%s lane_status=%s note_deleted=%s "
                 "lock_missed=%s delivery=%s error_type=%s unit_record_error_type=%s "
-                "cycle_record_error_type=%s index_error_type=%s judge_error_type=%s "
+                "cycle_record_error_type=%s endpoint_record_error_type=%s index_error_type=%s "
+                "judge_error_type=%s "
                 "screened_answers=%s screened_judge=%s judge_truncated=%s batch_wait_ms=%s "
                 "segments_fetch_ms=%s snapshot_ms=%s model_ms=%s judge_ms=%s "
                 "payload_prepare_ms=%s apply_ms=%s unit_record_ms=%s index_ms=%s recovery_ms=%s "
@@ -100,6 +101,7 @@ class LiveDispatchObserver:
                 error_type or "none",
                 _observed(note.unit_record_error_type) or "none",
                 _observed(note.cycle_record_error_type) or "none",
+                _observed(note.endpoint_record_error_type) or "none",
                 _observed(note.index_error_type) or "none",
                 _observed(note.judge_error_type) or "none",
                 note.screened_answers,
@@ -234,6 +236,7 @@ def _idle(note: DispatchNoteReport) -> bool:
         and note.error_type is None
         and note.unit_record_error_type is None
         and note.cycle_record_error_type is None
+        and note.endpoint_record_error_type is None
         and note.index_error_type is None
         and note.judge_error_type is None
         and note.screened_answers == 0
@@ -256,6 +259,7 @@ def _note_attributes(note: DispatchNoteReport, error_type: str | None) -> dict[s
         # 분류 실패로 합치면 둘 중 어느 쪽이 도는지 대시보드가 못 가릅니다.
         "unit_record_error_type": _observed(note.unit_record_error_type) or "none",
         "cycle_record_error_type": _observed(note.cycle_record_error_type) or "none",
+        "endpoint_record_error_type": _observed(note.endpoint_record_error_type) or "none",
         "index_error_type": _observed(note.index_error_type) or "none",
         "judge_error_type": _observed(note.judge_error_type) or "none",
     }

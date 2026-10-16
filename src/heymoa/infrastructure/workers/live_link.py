@@ -3,27 +3,27 @@ import time
 from collections.abc import Awaitable, Callable
 from typing import Protocol
 
-from heymoa.application.services.agendas.live_settle_service import (
-    AgendaTickReport,
-    LiveAgendaSettleService,
-)
+from heymoa.application.services.live_link.link_service import LinkTickReport, LiveLinkService
 
-__all__ = ["LiveAgendaWorker"]
+__all__ = ["LiveLinkWorker"]
 
 
-class AgendaObserver(Protocol):
-    def report_tick(self, report: AgendaTickReport) -> None: ...
+class LinkObserver(Protocol):
+    def report_tick(self, report: LinkTickReport) -> None: ...
 
     def report_failure(self, error: BaseException, elapsed_ms: float) -> None: ...
 
 
-class LiveAgendaWorker:
-    """회의 중 안건 확정을 할 때가 된 회의를 주기로 집습니다. 분류 cycle 밖에서 돌아 분류를 막지 않습니다."""
+class LiveLinkWorker:
+    """회의 중 연결(안건 ∥ 관계)을 할 차례인 회의를 주기로 집습니다. 분류 cycle 밖에서 돌아 분류를 막지 않습니다.
+
+    `sleep` 은 색인이 끝난 회의의 마지막 명제를 넣으면 깨는 대기입니다. 회의 끝 마무리가 폴링 간격을 기다리지 않습니다.
+    """
 
     def __init__(
         self,
-        service: LiveAgendaSettleService,
-        observer: AgendaObserver,
+        service: LiveLinkService,
+        observer: LinkObserver,
         *,
         interval_seconds: float,
         sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
