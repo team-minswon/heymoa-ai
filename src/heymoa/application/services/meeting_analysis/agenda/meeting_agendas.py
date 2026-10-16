@@ -96,7 +96,7 @@ def _pick_agendas(
     chosen = settled or (prior if prior.as_of_sequence is not None else None)
     if chosen is None:
         return build_agendas(timeline, policy)
-    return build_settled_agendas(timeline, chosen, policy)
+    return build_settled_agendas(timeline, chosen)
 
 
 def _as_of(settled: NoteAgendasDto | None, prior: NoteAgendasDto, end: int) -> int:
