@@ -16,18 +16,18 @@ from heymoa.application.dto.meeting_analysis.settled_agendas import Agendas
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.meeting_analysis import MeetingLinkJudge, TextEmbedder
 from heymoa.application.policies.meeting_analysis import MeetingLinksPolicy
-from heymoa.application.services.meeting_analysis.relations.agenda_chains import (
+from heymoa.application.services.meeting_analysis.agenda.agenda_chains import (
     AgendaJudgment,
     chain_links,
 )
-from heymoa.application.services.meeting_analysis.relations.agenda_links import (
+from heymoa.application.services.meeting_analysis.agenda.agenda_links import (
     AgendaLinkCall,
     agenda_judgments,
     agenda_link_calls,
     sketch_text,
     within_calls,
 )
-from heymoa.application.services.meeting_analysis.relations.agenda_points import (
+from heymoa.application.services.meeting_analysis.agenda.agenda_points import (
     AgendaPoint,
     current_points,
     prior_points,

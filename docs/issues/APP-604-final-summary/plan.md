@@ -30,7 +30,7 @@ LangGraph API는 [공식 Graph API](https://docs.langchain.com/oss/python/langgr
 | domain/value_objects/meeting_link.py | 후보의 강한 라벨별 최소 질문 | 엄격한 조건 우선순위·유효 종류 짝·취소 예외·이어짐과 종료 효과 없음 |
 | application/services/meeting_analysis/agenda/agenda_readings.py·agenda_summary.py | 설명·결론·남은 것과 종합 | 안건 핵심·정리 입력 조립·번호 검증·대체 사유 |
 | infrastructure/agent/analysis/agenda.py·agenda_graph.py·meeting.py | 해석·결정 종합·조각 대조 | 안건별 해석과 헤드라인/정리, 출력 거르기 재사용 |
-| application/services/meeting_analysis/relations/agenda_links.py | 이전 안건 임베딩 후보·최근 후보 하나 | 같은 회의 앞선 안건과 사슬 끝 후보, 코드 결론·남은 질문·사슬 줄이기 |
+| application/services/meeting_analysis/agenda/agenda_links.py·agenda_points.py·agenda_chains.py | 이전 안건 임베딩 후보·최근 후보 하나 | 같은 회의 앞선 안건과 사슬 끝 후보, 코드 결론·남은 질문·사슬 줄이기 |
 | application/services/meeting_analysis/relations/meeting_links.py, relations/proposal_candidates.py (신규) | 3-gram 상위 후보·강한 관계만 유지 | 기존 rank_fusion 재사용 RRF, 같은 회의 후보·승격 후보·엄격 검증, 이어짐도 유지 |
 | infrastructure/agent/analysis/meeting_links.py·link_graph.py | 후보/검증·과거 안건 Send | 같은 회의 쌍 판정·안건 목록 판정·명제 후보/검증 병렬화, 성공/실패 단위 결과 |
 | infrastructure/agent/analysis/meeting_graph.py, application/services/meeting_analysis/meeting_generation_service.py | 모든 영역이 안건 확정 뒤 시작 | A의 요약/안건 연결 병렬·B의 관계/담당 독립·영역별 callback |

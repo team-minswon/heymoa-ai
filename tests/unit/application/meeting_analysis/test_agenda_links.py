@@ -7,12 +7,12 @@ from heymoa.application.dto.meeting_analysis.meeting_links import (
     AgendaSketchDto,
 )
 from heymoa.application.identifiers.tsid import Tsid
-from heymoa.application.services.meeting_analysis.relations.agenda_links import (
+from heymoa.application.services.meeting_analysis.agenda.agenda_links import (
     agenda_judgments,
     agenda_link_calls,
     within_calls,
 )
-from heymoa.application.services.meeting_analysis.relations.agenda_points import AgendaPoint
+from heymoa.application.services.meeting_analysis.agenda.agenda_points import AgendaPoint
 from heymoa.infrastructure.policies.loading import load_policies
 
 POLICY = load_policies().meeting_analysis.meeting_links

@@ -4,7 +4,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
 from heymoa.application.dto.meeting_analysis.meeting_links import AgendaLinkDto
-from heymoa.application.services.meeting_analysis.relations.agenda_points import (
+from heymoa.application.services.meeting_analysis.agenda.agenda_points import (
     AgendaKey,
     AgendaPoint,
     known_parents,

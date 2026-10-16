@@ -12,12 +12,12 @@ from heymoa.application.dto.meeting_analysis.meeting_links import (
 )
 from heymoa.application.dto.meeting_analysis.settled_agendas import AgendaSegment
 from heymoa.application.identifiers.tsid import Tsid
-from heymoa.application.services.meeting_analysis.relations.agenda_chains import (
+from heymoa.application.services.meeting_analysis.agenda.agenda_chains import (
     AgendaJudgment,
     ancestors,
     chain_links,
 )
-from heymoa.application.services.meeting_analysis.relations.agenda_points import (
+from heymoa.application.services.meeting_analysis.agenda.agenda_points import (
     AgendaPoint,
     current_points,
     known_parents,

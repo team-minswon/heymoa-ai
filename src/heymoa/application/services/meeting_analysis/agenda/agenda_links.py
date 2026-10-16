@@ -11,11 +11,11 @@ from heymoa.application.dto.meeting_analysis.meeting_links import (
     AgendaSketchDto,
 )
 from heymoa.application.policies.meeting_analysis import MeetingLinksPolicy
-from heymoa.application.services.meeting_analysis.relations.agenda_chains import (
+from heymoa.application.services.meeting_analysis.agenda.agenda_chains import (
     AgendaJudgment,
     ancestors,
 )
-from heymoa.application.services.meeting_analysis.relations.agenda_points import (
+from heymoa.application.services.meeting_analysis.agenda.agenda_points import (
     AgendaKey,
     AgendaPoint,
     known_parents,
