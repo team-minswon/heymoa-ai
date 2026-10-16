@@ -1,8 +1,6 @@
-"""회의 간 연결 세 호출(후보·검증·안건 이어짐)의 입력 렌더와 구조화 출력입니다.
+"""관계·안건 후보의 모델 입력 번호와 구조화 출력을 정의합니다.
 
-입력 모양은 실험 채택 구성이 모델에 보인 것과 같습니다 — 바꾸면 측정이 무효가 됩니다. 이번 명제는 `P1`, 앞선 항목은
-`C1`, 가설은 `H1`, 앞선 안건 후보는 `A1` 로 부르고, 스키마는 그 호출의 입력 번호만 enum 으로 받습니다. 관계 이름은
-지시문의 한국어를 그대로 받고 안쪽 값(`LinkFate`)으로 옮기는 것은 이 파일이 합니다.
+원본 참조는 application이 복원하고, 이 경계는 호출마다 유효한 번호만 출력 스키마에 둡니다.
 """
 
 from typing import Any, Literal
@@ -33,17 +31,14 @@ STRICT = ConfigDict(extra="forbid")
 _NONE = "없음"
 _FATE_NAMES: dict[LinkFate, str] = {
     LinkFate.SUPERSEDES: "대체",
+    LinkFate.CONFLICTS_WITH: "충돌",
     LinkFate.CANCELS: "취소",
-    LinkFate.COMPLETES: "완료",
     LinkFate.RESOLVES: "해결",
-    LinkFate.SUCCEEDS: "승계",
-    LinkFate.DEPENDS_ON: "의존",
-    LinkFate.REINFORCES: "보강",
-    LinkFate.RESTATES: "재언급",
+    LinkFate.SUCCEEDS: "이어짐",
     LinkFate.NEW: "새항목",
 }
 _FATES = {name: fate for fate, name in _FATE_NAMES.items()}
-_Fate = Literal["대체", "취소", "완료", "해결", "승계", "의존", "보강", "재언급", "새항목"]
+_Fate = Literal["대체", "충돌", "취소", "해결", "이어짐", "새항목"]
 
 
 class LinkCandidateItemOutput(BaseModel):

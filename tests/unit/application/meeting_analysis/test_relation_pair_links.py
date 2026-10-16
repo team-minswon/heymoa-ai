@@ -20,7 +20,7 @@ from heymoa.application.dto.meeting_analysis.relation_pairs import (
 )
 from heymoa.application.dto.project_analysis.input import ApprovedReferenceDto
 from heymoa.application.identifiers.tsid import Tsid
-from heymoa.application.services.meeting_analysis.relations.meeting_links import (
+from heymoa.application.services.meeting_analysis.relations.relation_links import (
     latest_same_meeting_links,
     pair_links_from,
 )
