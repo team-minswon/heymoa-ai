@@ -18,6 +18,7 @@ from heymoa.application.identifiers.tsid import Tsid, new_tsid
 from heymoa.application.interfaces.agendas import LinkQueue, NoteAgendasError
 from heymoa.application.interfaces.live.errors import LiveRetryableError
 from heymoa.application.interfaces.relations import (
+    RelationLedgerAuthError,
     RelationLedgerError,
     RelationLedgerRejectedError,
     RelationProgress,
@@ -376,6 +377,13 @@ class _RejectingLedger(FakeRelationLedger):
         self, note_id: Tsid, cycle_key: Tsid, events: Sequence[RelationEventVo]
     ) -> tuple[str | None, ...]:
         return tuple("UNKNOWN_REVISION" for _ in events)
+
+
+async def test_원장_인증_실패는_다시_하지_않고_소비한다() -> None:
+    """401 은 다시 해도 같습니다. 다시 하면 회의 끝 마무리가 닫히지 않고 담당 만료마다 같은 요청을 보냅니다."""
+    ledger = _BrokenLedger(RelationLedgerAuthError("401"))
+    step = await _steps(ledger=ledger).apply(DUE, RelationLinkDto((), (EDGE,), ()), KEY)
+    assert (step.applied, step.consumed) == (False, "RelationLedgerAuthError")
 
 
 async def test_원장이_사건을_모두_거절하면_적용이_아니라_소비로_보고한다() -> None:

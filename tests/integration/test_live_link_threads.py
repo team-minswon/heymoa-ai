@@ -140,6 +140,19 @@ async def test_끝_마무리의_확정이_끊긴_실행을_이어_돌려도_끝_
     assert steps.notes[1].ended is True
 
 
+async def test_끊긴_실행이_이미_끝_마무리였으면_이어_돈_뒤_다시_부르지_않는다(
+    engine: Engine,
+) -> None:
+    """끝 마무리를 두 번 부르면 두 번째 답이 첫 결과를 덮거나, 두 번째 실패가 끝난 마무리를 다시 막습니다."""
+    steps = _Steps()
+    steps.fail_settle = 1
+    threads, note = _threads(engine, steps), DueNoteDto(new_tsid(), 8, 120, ended=True)
+    with pytest.raises(LinkStepError):
+        await threads.run_agendas(note, new_tsid())
+    await threads.run_agendas(note, new_tsid())
+    assert len(steps.notes) == 2
+
+
 async def test_회의_중에_밀린_실행이_있는_채로_회의가_끝나면_이어_돈_뒤_끝_마무리까지_한다(
     engine: Engine,
 ) -> None:

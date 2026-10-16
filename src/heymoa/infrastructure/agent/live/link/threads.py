@@ -43,7 +43,9 @@ class LangGraphLinkThreads(LinkThreads):
             "run_name": f"live-link-{name}",
             "metadata": {"note_id": str(note.note_id)},
         }
-        pending = bool((await graph.aget_state(config)).next)
+        snapshot = await graph.aget_state(config)
+        pending = bool(snapshot.next)
+        resumed_closing = bool(snapshot.values.get("ended"))
         fresh = {
             "note_id": str(note.note_id),
             "batches": note.processed_batches,
@@ -56,7 +58,7 @@ class LangGraphLinkThreads(LinkThreads):
         }
         try:
             state = await graph.ainvoke(None if pending else fresh, config, durability="sync")
-            if pending and note.ended:
+            if pending and note.ended and not resumed_closing:
                 # 이어 돈 실행은 옛 구간만 봅니다. 끝난 회의는 이 tick 뒤 thread 를 지우므로 남은 구간까지 돕니다
                 state = await graph.ainvoke(fresh, config, durability="sync")
         except Exception as error:

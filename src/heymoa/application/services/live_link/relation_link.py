@@ -21,6 +21,7 @@ from heymoa.application.interfaces.live.runs import LiveRuns
 from heymoa.application.interfaces.proposal_index import ProposalIndexReader, RelatedQueryDto
 from heymoa.application.interfaces.relations import (
     RelationEventRepository,
+    RelationLedgerAuthError,
     RelationLedgerError,
     RelationLedgerRejectedError,
     RelationLinker,
@@ -263,7 +264,14 @@ class RelationLinkSteps:
             note.note_id, from_sequence=watermark, to_sequence=watermark
         )
         read = await self._ledger.find_history_by_note_id(note.note_id)
-        history, _ = split_foldable_events(read.events)
+        history, unfoldable = split_foldable_events(read.events)
+        if read.dropped or unfoldable:
+            logger.warning(
+                "관계 이력 일부 버림: note_id=%s unreadable=%s unfoldable=%s",
+                note.note_id,
+                read.dropped,
+                len(unfoldable),
+            )
         # 철회된 끝점은 적용 뒤 스냅숏에 없어, 적어 둔 적용 전 종류·판으로 반응합니다
         kinds = {c.proposition: c.kind for c in link.changes}
         revisions = {c.proposition: c.revision for c in link.changes}
@@ -297,7 +305,10 @@ class RelationLinkSteps:
 
 
 def is_retryable(error: Exception) -> bool:
-    """다시 하면 달라질 실패입니다. 원장의 거절은 같은 요청에 같은 답이라 아닙니다."""
-    if isinstance(error, RelationLedgerRejectedError):
+    """다시 하면 달라질 실패입니다. 원장의 거절과 인증 실패는 같은 요청에 같은 답이라 아닙니다.
+
+    인증 실패는 같은 토큰을 쓰는 실시간 lane 이 `BLOCKED_AUTH` 로 서고, 연결 대기는 그 회의를 집지 않습니다.
+    """
+    if isinstance(error, (RelationLedgerRejectedError, RelationLedgerAuthError)):
         return False
     return is_agenda_retryable(error) or isinstance(error, RelationLedgerError)
