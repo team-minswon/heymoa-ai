@@ -1,7 +1,7 @@
 """안건 요약 호출 하나의 출력을 명제로 되돌리고 사용자에게 보일 말로 다듬습니다. 모델 호출은 없습니다.
 
 모델 출력의 틀린 항목(범위 밖 번호, 글이나 근거가 남지 않은 문장)은 그 항목만 버리고 수를 셉니다. 남는
-것이 없을 때만 그 단위를 실패시키고 — 범위 밖 번호가 있었으면 `_ReferenceRangeError`, 아니면 `ValueError` —
+것이 없을 때만 그 단위를 실패시키고 — 범위 밖 번호가 있었으면 `SummaryReferenceError`, 아니면 `ValueError` —
 `to_unit_failure` 가 사유를 가립니다. 실패한 해석은 명제를 발화 순으로 늘어놓은 대체 결과로 채웁니다.
 """
 
@@ -35,6 +35,7 @@ __all__ = [
     "to_lead_synthesis",
     "to_reading",
     "to_unit_failure",
+    "SummaryReferenceError",
 ]
 
 _MAX_AGENDA_LINE = 1000
@@ -47,7 +48,7 @@ _INTERNAL_TERMS = {"묶음": "안건", "명제": "논의"}
 """받침이 같은 말로 바꿔 뒤따르는 조사가 그대로 맞게 합니다."""
 
 
-class _ReferenceRangeError(ValueError):
+class SummaryReferenceError(ValueError):
     """모델 출력이 그 호출 입력에 없는 명제 번호를 가리킵니다."""
 
 
@@ -143,7 +144,7 @@ def to_unit_failure(error: Exception) -> UnitFailure:
         return UnitFailure.TIMEOUT
     if isinstance(error, MeetingInputTooLargeError):
         return UnitFailure.INPUT_TOO_LARGE
-    if isinstance(error, _ReferenceRangeError):
+    if isinstance(error, SummaryReferenceError):
         return UnitFailure.REFERENCE_OUT_OF_RANGE
     if isinstance(error, ValueError):
         return UnitFailure.INVALID_OUTPUT
@@ -172,7 +173,7 @@ def _nothing_left(
 ) -> ValueError:
     """남는 문장이 없을 때의 거절입니다. 범위 밖 번호가 있었으면 참조 범위 위반으로 가립니다."""
     if any(not 1 <= n <= len(refs) for d in drafts for n in d.proposals):
-        return _ReferenceRangeError("모델 출력이 입력에 없는 명제 번호만 가리킵니다")
+        return SummaryReferenceError("모델 출력이 입력에 없는 명제 번호만 가리킵니다")
     return ValueError("모델 출력에 글과 근거를 갖춘 문장이 없습니다")
 
 

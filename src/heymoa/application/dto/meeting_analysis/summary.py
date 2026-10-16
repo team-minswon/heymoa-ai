@@ -37,7 +37,7 @@ class AgendaSectionDto:
     conclusions: tuple[SummarySentenceDto, ...]
     open_items: tuple[SummarySentenceDto, ...]
     summary: str | None = None
-    """안건 한 줄 요약입니다. 결정 종합이 실패했거나 그 안건의 줄을 내지 않았으면 None 입니다."""
+    """안건의 핵심 요약입니다. 생성에 실패했거나 회의에서 다루지 않은 안건이면 None 입니다."""
 
     def __post_init__(self) -> None:
         if self.ordinal < 1 or not self.title.strip():
@@ -54,10 +54,7 @@ class AgendaSectionDto:
 
 @dataclass(frozen=True, slots=True)
 class SummaryResultDto:
-    """회의 전체의 한 줄 요약과 결정, 안건마다의 요약입니다. 「안건 없음」 회의도 종합의 한 줄 요약과 결정은 있습니다.
-
-    어느 안건에도 속하지 않는 명제가 있을 수 있습니다. 결정 문장은 안건 밖 명제도 가리킬 수 있습니다.
-    """
+    """회의 헤드라인·정리와 안건별 요약입니다. 옛 결정 목록은 보관 호환을 위해 읽습니다."""
 
     headline: str | None
     decisions: tuple[SummarySentenceDto, ...]
