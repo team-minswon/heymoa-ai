@@ -8,14 +8,7 @@ from langchain_core.runnables import RunnableConfig
 from langchain_core.runnables.config import ensure_config, merge_configs
 from pydantic import BaseModel
 
-from heymoa.application.dto.meeting_analysis.agenda import (
-    AgendaReadingDraftDto,
-    AgendaReadingInputDto,
-    DecisionSynthesisDraftDto,
-    DecisionSynthesisInputDto,
-    ReconciliationDraftDto,
-    ReconciliationInputDto,
-)
+from heymoa.application.dto.meeting_analysis.agenda import AgendaReadingInputDto
 from heymoa.application.dto.meeting_analysis.assignment import (
     AssignmentDraftsDto,
     AssignmentInputDto,
@@ -45,14 +38,6 @@ from heymoa.application.policies.meeting_analysis import (
     require_input_budget,
 )
 from heymoa.application.services.failure_sites import failure_where
-from heymoa.infrastructure.agent.analysis.agenda import (
-    reading_output,
-    reconciliation_output,
-    render_reading,
-    render_reconciliation,
-    render_synthesis,
-    synthesis_output,
-)
 from heymoa.infrastructure.agent.analysis.meeting_links import (
     agenda_link_output,
     link_candidate_output,
@@ -191,46 +176,6 @@ class LangChainMeetingGenerator:
             "overview",
         )
         return output.to_draft()
-
-    async def read_agenda(
-        self, inputs: AgendaReadingInputDto, run_id: Tsid
-    ) -> AgendaReadingDraftDto:
-        reading = await self._generate(
-            render_reading(inputs),
-            self._policy.agenda_reading,
-            reading_output(len(inputs.proposals)),
-            AnalysisRegion.SUMMARY,
-            run_id,
-            "agenda_reading",
-        )
-        return reading.to_draft()
-
-    async def synthesize_decisions(
-        self, inputs: DecisionSynthesisInputDto, run_id: Tsid
-    ) -> DecisionSynthesisDraftDto:
-        cap = self._policy.agenda_summary.max_lead_decisions
-        synthesis = await self._generate(
-            render_synthesis(inputs, cap),
-            self._policy.decision_synthesis,
-            synthesis_output(len(inputs.proposals), cap, len(inputs.topics)),
-            AnalysisRegion.SUMMARY,
-            run_id,
-            "decision_synthesis",
-        )
-        return synthesis.to_draft()
-
-    async def reconcile_conclusions(
-        self, inputs: ReconciliationInputDto, run_id: Tsid
-    ) -> ReconciliationDraftDto:
-        reconciliation = await self._generate(
-            render_reconciliation(inputs),
-            self._policy.agenda_reconciliation,
-            reconciliation_output(len(inputs.conclusions)),
-            AnalysisRegion.SUMMARY,
-            run_id,
-            "agenda_reconciliation",
-        )
-        return reconciliation.to_draft()
 
     async def _generate[T: BaseModel](
         self,

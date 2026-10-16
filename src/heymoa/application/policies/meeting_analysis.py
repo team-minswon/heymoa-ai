@@ -143,11 +143,8 @@ class MeetingAnalysisPolicy(BaseModel):
     이 값과 한 판 기한의 관계는 뜻이 없습니다. 준비 대기는 소유자를 세우기 전이라 들지 않습니다."""
     assignments: MeetingCall
     project_relations: MeetingCall
-    agenda_reading: MeetingCall
     agenda_prose: MeetingCall
     meeting_overview: MeetingCall
-    decision_synthesis: MeetingCall
-    agenda_reconciliation: MeetingCall
     agenda_summary: AgendaSummaryPolicy
     project_candidates: ProjectCandidatePolicy
     meeting_links: MeetingLinksPolicy
@@ -182,11 +179,8 @@ class MeetingAnalysisPolicy(BaseModel):
             links.agenda,
         )
         agendas = (
-            self.agenda_reading,
             self.agenda_prose,
             self.meeting_overview,
-            self.decision_synthesis,
-            self.agenda_reconciliation,
         )
         if any(call.timeout_seconds >= self.run_timeout_seconds for call in regions):
             raise ValueError("영역 호출 한 번의 시간이 한 판 기한보다 짧아야 합니다")

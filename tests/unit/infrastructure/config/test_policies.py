@@ -43,11 +43,8 @@ def _used_prompts() -> set[str]:
         | {
             load_policies().meeting_analysis.assignments.prompt,
             load_policies().meeting_analysis.project_relations.prompt,
-            load_policies().meeting_analysis.agenda_reading.prompt,
             load_policies().meeting_analysis.agenda_prose.prompt,
             load_policies().meeting_analysis.meeting_overview.prompt,
-            load_policies().meeting_analysis.decision_synthesis.prompt,
-            load_policies().meeting_analysis.agenda_reconciliation.prompt,
             load_policies().meeting_analysis.meeting_links.candidate.prompt,
             load_policies().meeting_analysis.meeting_links.verify.prompt,
             load_policies().meeting_analysis.meeting_links.agenda.prompt,
