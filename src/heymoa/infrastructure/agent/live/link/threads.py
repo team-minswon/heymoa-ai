@@ -56,6 +56,9 @@ class LangGraphLinkThreads(LinkThreads):
         }
         try:
             state = await graph.ainvoke(None if pending else fresh, config, durability="sync")
+            if pending and note.ended:
+                # 이어 돈 실행은 옛 구간만 봅니다. 끝난 회의는 이 tick 뒤 thread 를 지우므로 남은 구간까지 돕니다
+                state = await graph.ainvoke(fresh, config, durability="sync")
         except Exception as error:
             # 밀린 걸음을 실어 올려 관측이 호출 실패와 적용 실패를 가릅니다
             stuck = (await graph.aget_state(config)).next
