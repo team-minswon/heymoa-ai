@@ -10,11 +10,6 @@ from typing import Any
 import pytest
 from pydantic import BaseModel
 
-from heymoa.infrastructure.agent.analysis.agenda import (
-    reading_output,
-    reconciliation_output,
-    synthesis_output,
-)
 from heymoa.infrastructure.agent.analysis.meeting_links import (
     agenda_link_output,
     link_candidate_output,
@@ -24,6 +19,7 @@ from heymoa.infrastructure.agent.analysis.outputs.assignment import AssignmentOu
 from heymoa.infrastructure.agent.analysis.outputs.project_relation import (
     ProjectRelationOutput,
 )
+from heymoa.infrastructure.agent.analysis.outputs.prose import MeetingOverviewOutput, prose_output
 from heymoa.infrastructure.agent.chatbot.explorers.report import ReportOutput
 from heymoa.infrastructure.agent.live.link.relate_call import relate_output
 from heymoa.infrastructure.agent.live.model_io.output import RawOutput
@@ -50,9 +46,8 @@ def _ref_siblings(node: Any, path: str = "") -> list[str]:
         RawOutput,
         ReportOutput,
         Plan,
-        reading_output(3),
-        synthesis_output(3, 2, 2),
-        reconciliation_output(3),
+        prose_output(3),
+        MeetingOverviewOutput,
         link_candidate_output(3, 4),
         link_verify_output(3),
         agenda_link_output(2, 3),

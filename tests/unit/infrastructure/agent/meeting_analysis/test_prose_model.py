@@ -2,6 +2,8 @@ from typing import Any
 from unittest.mock import Mock
 
 import pytest
+from langchain_core.callbacks import BaseCallbackHandler
+from langchain_core.runnables import RunnableLambda
 from tests.unit.infrastructure.agent.meeting_analysis.test_meeting_model import Model, build
 
 from heymoa.application.dto.meeting_analysis.agenda import AgendaReadingInputDto
@@ -144,3 +146,24 @@ async def test_새_요약_두_호출은_실제_모델_경계에_none을_전달�
         await generator.write_overview(MeetingOverviewInputDto(()), Tsid(9))
 
     assert registry.chat_model.call_args.args[0].effort == "none"
+
+
+class NestedCalls(BaseCallbackHandler):
+    def __init__(self) -> None:
+        self.names: list[str | None] = []
+
+    def on_chain_start(self, serialized: Any, inputs: Any, **kwargs: Any) -> None:
+        if kwargs.get("parent_run_id") is not None:
+            self.names.append(kwargs.get("name"))
+
+
+async def test_새_요약_호출은_노드의_trace_아래로_이어집니다(meeting: MeetingInputDto) -> None:
+    generator = build(Model({"title": "캐시", "agenda_summary": "캐시 도입", "proposals": ["P1"]}))
+    calls = NestedCalls()
+
+    async def node(_: object) -> None:
+        await generator.read_prose(AgendaReadingInputDto(meeting, meeting.current_items), Tsid(9))
+
+    await RunnableLambda(node).ainvoke(None, {"callbacks": [calls]})
+
+    assert "generate-meeting-agenda_prose" in calls.names
