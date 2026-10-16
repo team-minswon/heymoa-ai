@@ -92,3 +92,11 @@ def test_사실끼리만_후보로_오면_실을_결정이_없다() -> None:
     assert (
         build_relate_request([INSIGHT], [OTHER], {INSIGHT.id: (OTHER.id,)}, POLICY).candidates == {}
     )
+
+
+def test_결정으로_다시_묶어도_후보_상한을_넘지_않고_가까운_사실을_남긴다() -> None:
+    """새 명제마다 상한을 지켜도 결정 기준으로 합치면 한 줄에 넘치게 모입니다."""
+    facts = [_p(K.INSIGHT, at) for at in range(1, 6)]
+    policy = POLICY.model_copy(update={"max_candidates": 2})
+    request = build_relate_request(facts, [DECISION], {f.id: (DECISION.id,) for f in facts}, policy)
+    assert request.candidates[DECISION.id] == (facts[3].id, facts[4].id)

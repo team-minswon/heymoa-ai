@@ -83,8 +83,11 @@ def build_relate_request(
     def at(proposal: Tsid) -> int:
         return by_id[proposal].last_sequence
 
+    # 결정마다 후보 상한을 다시 겁니다. 넘치면 결정에 가장 가까운(늦은) 사실을 남깁니다
+    cap = policy.max_candidates
     ordered = {
-        d: tuple(sorted(fs, key=at)) for d, fs in sorted(rows.items(), key=lambda r: at(r[0]))
+        d: tuple(sorted(fs, key=at)[-cap:])
+        for d, fs in sorted(rows.items(), key=lambda r: at(r[0]))
     }
     shown = set(ordered) | {f for fs in ordered.values() for f in fs}
     return RelateRequestDto(

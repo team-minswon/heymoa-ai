@@ -92,6 +92,7 @@ def test_보관한_안건은_순번과_members_없이_소속_명제_id_로_나�
 
     assert section == {
         "agendaId": str(Tsid(40)),
+        "ref": str(Tsid(40)),
         "title": "안건",
         "completed": True,
         "proposalIds": [str(Tsid(2)), str(Tsid(3))],
@@ -150,3 +151,9 @@ def test_보관한_안건_한_줄_요약이_wire_로_나갑니다() -> None:
         _wire().model_dump(mode="json", by_alias=True)["sections"][1]["summary"]
         == "예산 상한을 정한다"
     )
+
+
+def test_이어_쓰는_안건은_id_를_임시_참조로도_실어_늦은_쓰기에_지워져도_이어진다() -> None:
+    section = _wire().sections[0]
+
+    assert (section.agenda_id, section.ref) == (str(Tsid(40)), str(Tsid(40)))

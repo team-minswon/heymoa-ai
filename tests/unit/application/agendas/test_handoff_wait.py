@@ -69,3 +69,22 @@ async def test_기다리는_시간이_0_이면_한_번만_읽는다() -> None:
         monotonic=clock.monotonic,
     )
     assert await settlement.wait_prior(new_tsid(), END) == stale
+
+
+class _NoWait(MeetingAgendaSettlement):
+    """기다리면 실패합니다. 명제가 없는 회의는 실시간 끝 마무리도 쓰지 않으므로 기다릴 것이 없습니다."""
+
+    async def wait_prior(self, note_id: Tsid, as_of_sequence: int) -> NoteAgendasDto:
+        raise AssertionError("명제가 없는데 실시간 끝 마무리를 기다렸습니다")
+
+
+async def test_명제가_없는_회의는_끝_마무리를_기다리지_않는다() -> None:
+    from heymoa.application.services.meeting_analysis.agenda.meeting_agendas import (
+        settle_meeting_agendas,
+    )
+    from tests.unit.application.meeting_analysis.test_meeting_agendas import POLICY as SUMMARY
+    from tests.unit.application.meeting_analysis.test_meeting_agendas import meeting
+
+    settlement = _NoWait(_Agendas(NoteAgendasDto(None, ())), cast(AgendaSettler, None), POLICY)
+    settled = await settle_meeting_agendas(settlement, meeting(), new_tsid(), 60, SUMMARY)
+    assert settled.segmentation is None

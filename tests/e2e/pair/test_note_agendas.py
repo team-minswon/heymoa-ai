@@ -70,13 +70,33 @@ def test_다른_회의의_명제를_넣으면_거절입니다(proposal: str) -> 
     assert out == {"error": "NoteAgendasRejectedError"}
 
 
-def test_회의가_끝난_노트에_쓰면_회의_종료입니다(proposal: str, server_sql: Sql) -> None:
+def test_끝난_노트도_회의_뒤_분석이_안건을_쓰기_전에는_받습니다(
+    proposal: str, server_sql: Sql
+) -> None:
+    """실시간의 끝 마무리가 끝난 노트에 쓰는 자리입니다(APP-1116)."""
     server_sql(f"UPDATE notes SET meeting_status='ENDED', updated_at=now() WHERE id='{NOTE}'")
     try:
         out = _call(NOTE, proposal, 4)
     finally:
         server_sql(
             f"UPDATE notes SET meeting_status='IN_PROGRESS', updated_at=now() WHERE id='{NOTE}'"
+        )
+    assert out["as_of"] == 4
+
+
+def test_회의_뒤_분석이_안건을_쓴_노트에_쓰면_회의_종료입니다(
+    proposal: str, server_sql: Sql
+) -> None:
+    server_sql(
+        "UPDATE notes SET meeting_status='ENDED', agenda_analysis_request_id='0000000000001',"
+        f" updated_at=now() WHERE id='{NOTE}'"
+    )
+    try:
+        out = _call(NOTE, proposal, 5)
+    finally:
+        server_sql(
+            "UPDATE notes SET meeting_status='IN_PROGRESS', agenda_analysis_request_id=NULL,"
+            f" updated_at=now() WHERE id='{NOTE}'"
         )
     assert out == {"error": "NoteMeetingEndedError"}
 
