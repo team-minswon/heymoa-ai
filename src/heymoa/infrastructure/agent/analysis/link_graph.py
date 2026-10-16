@@ -1,13 +1,5 @@
-"""회의 간 연결 그래프 둘. 명제 연결은 후보 → 검증, 안건 이어짐은 임베딩 → 판정이고 단계마다 호출을 함께 돌립니다.
+"""명제 연결의 후보·검증 그래프와 안건 사슬 그래프를 조립합니다."""
 
-    명제   START ─ Send × 후보 호출 → propose → gather ─ Send × 검증 묶음 → verify → END
-    안건   START → shortlist ─ Send × 판정 묶음 → judge → END
-
-무엇을 부르고 답을 어떻게 거를지는 application(`meeting_links`·`agenda_links`)이 정합니다. 호출 하나가 실패하면 그
-호출의 연결만 빠지고 나머지는 계속 돕니다. 동시 실행 상한은 run config 의 `max_concurrency` 입니다.
-"""
-
-import logging
 import operator
 from collections.abc import Awaitable, Callable
 from typing import Annotated, Any, TypedDict
@@ -29,14 +21,6 @@ from heymoa.application.dto.meeting_analysis.settled_agendas import Agendas
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.meeting_analysis import MeetingLinkJudge, TextEmbedder
 from heymoa.application.policies.meeting_analysis import MeetingLinksPolicy
-from heymoa.application.services.meeting_analysis.relations.agenda_links import (
-    AgendaLinkCall,
-    agenda_link_calls,
-    agenda_links_from,
-    here_agendas,
-    prior_agendas,
-    sketch_text,
-)
 from heymoa.application.services.meeting_analysis.relations.meeting_links import (
     candidate_calls,
     hypotheses_from,
@@ -44,10 +28,9 @@ from heymoa.application.services.meeting_analysis.relations.meeting_links import
     past_items,
     verify_batches,
 )
+from heymoa.infrastructure.agent.analysis.agenda_link_graph import AgendaLinkGraph
 
 __all__ = ["LangGraphMeetingLinker"]
-
-logger = logging.getLogger(__name__)
 
 type _ReportFailure = Callable[[str], None]
 
@@ -69,19 +52,6 @@ class _VerifyTask(TypedDict):
     batch: LinkVerifyInputDto
 
 
-class _AgendaState(TypedDict, total=False):
-    run_id: Tsid
-    inputs: MeetingInputDto
-    agendas: Agendas
-    calls: tuple[AgendaLinkCall, ...]
-    links: Annotated[list[AgendaLinkDto], operator.add]
-
-
-class _JudgeTask(TypedDict):
-    run_id: Tsid
-    call: AgendaLinkCall
-
-
 class LangGraphMeetingLinker:
     def __init__(
         self,
@@ -95,7 +65,7 @@ class LangGraphMeetingLinker:
         self._max_concurrency = max_concurrency
         quietly = _quietly(report_failure)
         self._links = _build_link_graph(judge, policy, quietly)
-        self._agendas = _build_agenda_graph(judge, embedder, policy, quietly)
+        self._agendas = AgendaLinkGraph(judge, embedder, policy, max_concurrency, quietly)
 
     async def link_meetings(
         self, inputs: MeetingInputDto, run_id: Tsid
@@ -111,13 +81,7 @@ class LangGraphMeetingLinker:
     async def link_agendas(
         self, inputs: MeetingInputDto, agendas: Agendas, run_id: Tsid
     ) -> tuple[AgendaLinkDto, ...]:
-        if not inputs.prior_notes or not agendas.segments:
-            return ()
-        state = await self._agendas.ainvoke(
-            {"run_id": run_id, "inputs": inputs, "agendas": agendas},
-            self._config(run_id, "link-agendas"),
-        )
-        return tuple(state.get("links", []))
+        return await self._agendas.ainvoke(inputs, agendas, run_id)
 
     def _config(self, run_id: Tsid, name: str) -> RunnableConfig:
         return {
@@ -138,18 +102,6 @@ def _build_link_graph(
     graph.add_edge("propose", "gather")
     graph.add_conditional_edges("gather", _verify_fan_out(policy), ["verify", END])
     graph.add_edge("verify", END)
-    return graph.compile()
-
-
-def _build_agenda_graph(
-    judge: MeetingLinkJudge, embedder: TextEmbedder, policy: MeetingLinksPolicy, quietly: "_Quietly"
-) -> Any:
-    graph = StateGraph(_AgendaState)
-    graph.add_node("shortlist", _shortlist_node(embedder, policy, quietly))
-    graph.add_node("judge", _judge_node(judge, quietly), input_schema=_JudgeTask)
-    graph.add_edge(START, "shortlist")
-    graph.add_conditional_edges("shortlist", _judge_fan_out, ["judge", END])
-    graph.add_edge("judge", END)
     return graph.compile()
 
 
@@ -189,40 +141,6 @@ def _verify_node(judge: MeetingLinkJudge, quietly: "_Quietly") -> Any:
     return node
 
 
-def _shortlist_node(embedder: TextEmbedder, policy: MeetingLinksPolicy, quietly: "_Quietly") -> Any:
-    """이번 안건과 앞선 안건을 임베딩해 판정 묶음을 만듭니다. 임베딩이 실패하면 안건 이어짐 없이 끝납니다."""
-
-    async def node(state: _AgendaState) -> _AgendaState:
-        heres = here_agendas(state["agendas"].segments, state["inputs"], policy)
-        priors = prior_agendas(state["inputs"].prior_notes, policy)
-        if not heres or not priors:
-            return {"calls": ()}
-        texts = [sketch_text(a.sketch) for a in heres] + [sketch_text(a.sketch) for a in priors]
-        vectors = await quietly(lambda: embedder.embed_texts(texts), "agenda_embedding")
-        if vectors is None:
-            return {"calls": ()}
-        split = len(heres)
-        return {"calls": agenda_link_calls(heres, priors, vectors[:split], vectors[split:], policy)}
-
-    return node
-
-
-def _judge_fan_out(state: _AgendaState) -> list[Send] | str:
-    sends = [Send("judge", _JudgeTask(run_id=state["run_id"], call=c)) for c in state["calls"]]
-    return sends or END
-
-
-def _judge_node(judge: MeetingLinkJudge, quietly: "_Quietly") -> Any:
-    async def node(task: _JudgeTask) -> _AgendaState:
-        call = task["call"]
-        drafts = await quietly(
-            lambda: judge.link_agendas(call.inputs, task["run_id"]), "agenda_link"
-        )
-        return {"links": list(agenda_links_from(call, drafts or ()))}
-
-    return node
-
-
 type _Quietly = Callable[[Callable[[], Awaitable[Any]], str], Awaitable[Any]]
 
 
@@ -232,10 +150,7 @@ def _quietly(report_failure: _ReportFailure) -> _Quietly:
     async def run(call: Callable[[], Awaitable[Any]], stage: str) -> Any:
         try:
             return await call()
-        except Exception as error:  # noqa: BLE001 — 호출 하나가 실패해도 나머지 연결은 냅니다.
-            logger.warning(
-                "회의 간 연결 호출 실패: stage=%s exception_type=%s", stage, type(error).__name__
-            )
+        except Exception:  # noqa: BLE001 — 호출 하나가 실패해도 나머지 연결은 냅니다.
             report_failure(stage)
             return None
 
