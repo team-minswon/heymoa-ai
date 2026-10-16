@@ -44,10 +44,12 @@ class MeetingAgendaSettlement:
         """실시간의 끝 마무리가 회의 끝까지 반영하기를 정책 시간만큼 기다린 출발점입니다.
 
         반영되면 `settle_agendas` 가 호출 없이 그 행을 씁니다. 시간 안에 안 오면 그때의 행을 돌려줍니다.
+        회의 중 확정이 한 번도 없었던 회의(실시간을 타지 않은 회의)는 끝 마무리도 오지 않아 기다리지 않습니다.
         """
         deadline = self._monotonic() + self._policy.handoff_wait_seconds
         prior = await self.load_prior(note_id)
-        while not _covers(prior, as_of_sequence) and self._monotonic() < deadline:
+        live = prior.as_of_sequence is not None
+        while live and not _covers(prior, as_of_sequence) and self._monotonic() < deadline:
             await self._sleep(min(self._policy.poll_seconds, deadline - self._monotonic()))
             prior = await self.load_prior(note_id)
         return prior

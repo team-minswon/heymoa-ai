@@ -88,3 +88,17 @@ async def test_명제가_없는_회의는_끝_마무리를_기다리지_않는�
     settlement = _NoWait(_Agendas(NoteAgendasDto(None, ())), cast(AgendaSettler, None), POLICY)
     settled = await settle_meeting_agendas(settlement, meeting(), new_tsid(), 60, SUMMARY)
     assert settled.segmentation is None
+
+
+async def test_회의_중_확정이_없었던_회의는_기다리지_않는다() -> None:
+    """실시간을 타지 않은 회의는 끝 마무리도 오지 않습니다. 기다리면 회의 뒤 분석이 매번 늦어집니다."""
+    empty = NoteAgendasDto(None, ())
+    clock = _Clock()
+    settlement = MeetingAgendaSettlement(
+        _ReadOnce(empty),
+        cast(AgendaSettler, None),
+        POLICY,
+        sleep=clock.sleep,
+        monotonic=clock.monotonic,
+    )
+    assert await settlement.wait_prior(new_tsid(), END) == empty
