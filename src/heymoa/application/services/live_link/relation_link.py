@@ -1,7 +1,7 @@
 """회의 중 관계 thread 의 걸음들과, 관계 호출의 입력·답을 「결정의 이유」 간선으로 되돌리는 규칙입니다.
 
-간선은 코드가 정합니다. 모델은 새 명제마다 후보 하나와 그 쪽(유리·불리·무관)만 고르고, 유리이고 후보 안이며
-종류 규칙에 맞을 때만 이유 → 결정 방향으로 남깁니다. 어긋난 칸은 그 칸만 버립니다.
+간선은 코드가 정합니다. 모델은 결정마다 이유 후보 사실을 고르고 각각이 그 선택에 어느 쪽인지만 적습니다.
+유리이고 후보 안이며 종류 규칙에 맞을 때만 이유 → 결정 방향으로 남깁니다. 어긋난 칸은 그 칸만 버립니다.
 """
 
 import logging
@@ -62,42 +62,59 @@ def build_relate_request(
     new: Sequence[SettleProposalDto],
     older: Sequence[SettleProposalDto],
     candidates: Mapping[Tsid, tuple[Tsid, ...]],
+    policy: RelationCandidatePolicy,
 ) -> RelateRequestDto:
-    """후보가 있는 새 명제와 그 후보만 근거 순서로 싣습니다."""
-    shown = set(candidates) | {c for cs in candidates.values() for c in cs}
-    proposals = tuple(
-        sorted((p for p in (*older, *new) if p.id in shown), key=lambda p: p.last_sequence)
-    )
+    """새 명제 기준 후보를 결정 기준으로 다시 묶어, 같은 쌍을 한 번만 싣습니다. 결정·사실 모두 근거 순서입니다.
+
+    새 결정이든, 새 사실의 후보로 걸린 옛 결정이든 결정마다 한 줄입니다.
+    """
+    by_id = {p.id: p for p in (*older, *new)}
+    rows: dict[Tsid, list[Tsid]] = {}
+    for item, partners in candidates.items():
+        for partner in partners:
+            edge = _oriented(item, partner, by_id, policy)
+            if edge is None:
+                continue
+            fact, decision = edge
+            row = rows.setdefault(decision, [])
+            if fact not in row:
+                row.append(fact)
+
+    def at(proposal: Tsid) -> int:
+        return by_id[proposal].last_sequence
+
+    ordered = {
+        d: tuple(sorted(fs, key=at)) for d, fs in sorted(rows.items(), key=lambda r: at(r[0]))
+    }
+    shown = set(ordered) | {f for fs in ordered.values() for f in fs}
     return RelateRequestDto(
-        proposals=proposals,
-        new=tuple(p.id for p in new if p.id in candidates),
-        candidates=dict(candidates),
+        proposals=tuple(sorted((by_id[p] for p in shown), key=lambda p: p.last_sequence)),
+        candidates=ordered,
     )
 
 
-def to_reason_edges(
-    request: RelateRequestDto, answer: RelateAnswerDto, policy: RelationCandidatePolicy
-) -> tuple[ReasonEdge, ...]:
-    kinds = {p.id: p.kind for p in request.proposals}
+def to_reason_edges(request: RelateRequestDto, answer: RelateAnswerDto) -> tuple[ReasonEdge, ...]:
+    """유리하다고 답한 후보 안의 쌍만 이유 → 결정으로 남깁니다."""
     edges: list[ReasonEdge] = []
     for cell in answer.cells:
-        partner = cell.partner
-        if partner is None or cell.stance is not Stance.FOR:
+        if cell.stance is not Stance.FOR:
             continue
-        if partner not in request.candidates.get(cell.new, ()):
+        if cell.fact not in request.candidates.get(cell.decision, ()):
             continue
-        edge = _oriented(cell.new, partner, kinds, policy)
-        if edge is not None and edge not in edges:
+        edge = (cell.fact, cell.decision)
+        if edge not in edges:
             edges.append(edge)
     return tuple(edges)
 
 
 def _oriented(
-    a: Tsid, b: Tsid, kinds: Mapping[Tsid, object], policy: RelationCandidatePolicy
+    a: Tsid, b: Tsid, by_id: Mapping[Tsid, SettleProposalDto], policy: RelationCandidatePolicy
 ) -> ReasonEdge | None:
-    if kinds.get(a) in policy.sources and kinds.get(b) in policy.targets:
+    """(이유, 결정) 방향입니다. 종류 규칙에 안 맞으면 None 입니다."""
+    kind_a, kind_b = by_id[a].kind, by_id[b].kind
+    if kind_a in policy.sources and kind_b in policy.targets:
         return (a, b)
-    if kinds.get(b) in policy.sources and kinds.get(a) in policy.targets:
+    if kind_b in policy.sources and kind_a in policy.targets:
         return (b, a)
     return None
 
@@ -229,11 +246,13 @@ class RelationLinkSteps:
         picked = pick_candidates(new, older, similarities, prior, candidates_policy)
         if not picked:
             return ()
-        request = build_relate_request(new, older, picked)
+        request = build_relate_request(new, older, picked, candidates_policy)
+        if not request.candidates:
+            return ()
         answer = await self._linker.link_relations(request, str(note.note_id))
         if answer is None:
             return ()
-        return to_reason_edges(request, answer, candidates_policy)
+        return to_reason_edges(request, answer)
 
     async def _events(self, note: DueNoteDto, link: RelationLinkDto) -> list[RelationEventVo]:
         watermark = note.watermark_sequence

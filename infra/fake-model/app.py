@@ -365,18 +365,18 @@ def _precision_output(payload: dict[str, Any]) -> dict[str, Any]:
 
 
 RELATE_SCHEMA = "RelateOutput"
-"""회의 중 관계 호출의 선언 이름입니다(`relate_call.py`). 새 명제마다 첫 후보를 「결정의 이유」로 답합니다."""
+"""회의 중 관계 호출의 선언 이름입니다(`relate_call.py`). 결정마다 첫 후보 사실을 「결정의 이유」로 답합니다."""
 
 
 def _relate_output(payload: dict[str, Any]) -> dict[str, Any]:
-    """`RELATION_CANDIDATES` 의 `새 번호: 후보 번호, …` 줄마다 첫 후보를 유리(`+`)로 고릅니다."""
+    """`RELATION_CANDIDATES` 의 `결정 번호: 사실 번호, …` 줄마다 첫 사실을 장점으로 고릅니다."""
     listed = _last_text(payload).split("RELATION_CANDIDATES:", 1)[-1]
     cells = []
     for line in listed.strip().splitlines():
-        new, _, candidates = line.partition(":")
-        first = candidates.split(",")[0].strip()
-        if new.strip() and first:
-            cells.append({"n": new.strip(), "p": first, "e": "+"})
+        decision, _, facts = line.partition(":")
+        first = facts.split(",")[0].strip()
+        if decision.strip() and first:
+            cells.append({"n": decision.strip(), "c": "선택", "p": [{"i": first, "w": "장점"}]})
     return {"r": cells}
 
 

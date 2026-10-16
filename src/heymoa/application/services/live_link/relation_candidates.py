@@ -97,6 +97,16 @@ def _standardized(values: Sequence[float]) -> list[float]:
 
 def _linkable(a: SettleProposalDto, b: SettleProposalDto, policy: RelationCandidatePolicy) -> bool:
     """두 명제 사이에 어느 방향으로든 「결정의 이유」가 설 수 있나입니다."""
-    return (a.kind in policy.sources and b.kind in policy.targets) or (
-        b.kind in policy.sources and a.kind in policy.targets
+    return _reason_of(a, b, policy) or _reason_of(b, a, policy)
+
+
+def _reason_of(
+    fact: SettleProposalDto, decision: SettleProposalDto, policy: RelationCandidatePolicy
+) -> bool:
+    """사실이 결정의 이유 후보인가입니다. 결정보다 먼저 나온 사실만 — 결정 뒤 사실을 거슬러 이은 간선은
+    병렬 트랙 실험에서 관대 정밀이 58% 였습니다."""
+    return (
+        fact.kind in policy.sources
+        and decision.kind in policy.targets
+        and fact.last_sequence <= decision.last_sequence
     )

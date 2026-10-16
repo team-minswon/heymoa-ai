@@ -31,7 +31,7 @@ def _agenda(*members: SettleProposalDto) -> NoteAgendasDto:
 
 
 def test_같은_창의_새_명제는_종류가_이어지면_후보다() -> None:
-    decision, insight = _p(K.DECISION, 100), _p(K.INSIGHT, 101)
+    decision, insight = _p(K.DECISION, 100), _p(K.INSIGHT, 99)
     assert pick_candidates([decision, insight], [], {}, NONE, POLICY)[decision.id] == (insight.id,)
 
 
@@ -70,15 +70,21 @@ def test_가중치_검색은_상위_몇_개만_싣는다() -> None:
 def test_후보는_정책_상한까지만_싣는다() -> None:
     """같은 창에 이을 수 있는 명제가 넘치는 구간에서 입력을 묶습니다."""
     decision = _p(K.DECISION, 500)
-    window = [_p(K.INSIGHT, 500 + n) for n in range(1, 6)]
+    window = [_p(K.INSIGHT, 500 - n) for n in range(1, 6)]
     policy = POLICY.model_copy(update={"max_candidates": 3})
     assert len(pick_candidates([decision, *window], [], {}, NONE, policy)[decision.id]) == 3
 
 
 def test_같은_창_가산은_뒤에_있는_먼_명제에_붙지_않는다() -> None:
-    """임베딩이 늦은 새 명제보다 근거가 한참 뒤인 명제가 가까운 명제를 밀어내지 않습니다."""
-    decision = _p(K.DECISION, 10)
-    near, later = _p(K.STATUS_REPORT, 40), _p(K.STATUS_REPORT, 1000)
-    sims: dict[Tsid, dict[Tsid, float]] = {decision.id: {near.id: 0.5, later.id: 0.5}}
+    """임베딩이 늦은 새 사실보다 근거가 한참 뒤인 결정이 가까운 결정을 밀어내지 않습니다."""
+    fact = _p(K.STATUS_REPORT, 10)
+    near, later = _p(K.DECISION, 40), _p(K.DECISION, 1000)
+    sims: dict[Tsid, dict[Tsid, float]] = {fact.id: {near.id: 0.5, later.id: 0.5}}
     policy = POLICY.model_copy(update={"retrieved": 1, "distance_weight": 0.0})
-    assert pick_candidates([decision], [later, near], sims, NONE, policy)[decision.id] == (near.id,)
+    assert pick_candidates([fact], [later, near], sims, NONE, policy)[fact.id] == (near.id,)
+
+
+def test_결정보다_뒤에_나온_사실은_후보가_아니다() -> None:
+    """결정 뒤 사실을 거슬러 이은 간선은 병렬 트랙 실험에서 관대 정밀이 58% 였습니다."""
+    decision, after = _p(K.DECISION, 100), _p(K.INSIGHT, 101)
+    assert pick_candidates([decision, after], [], {}, NONE, POLICY) == {}

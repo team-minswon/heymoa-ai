@@ -70,21 +70,23 @@ class Stance(StrEnum):
 
 @dataclass(frozen=True, slots=True)
 class RelateRequestDto:
-    """회의 중 관계 호출 하나의 입력입니다. 새 명제와 그 후보만 싣습니다."""
+    """회의 중 관계 호출 하나의 입력입니다. 결정마다 그 이유 후보 사실을 한 줄로 싣습니다.
+
+    새 명제 기준으로 물으면 두 새 명제의 쌍을 두 번 묻습니다(병렬 트랙 실험에서 25%).
+    """
 
     proposals: tuple[SettleProposalDto, ...]
-    """새 명제와 후보 전부입니다. 이 순서가 모델이 보는 번호입니다."""
-    new: tuple[Tsid, ...]
+    """결정과 후보 전부입니다. 이 순서가 모델이 보는 번호입니다."""
     candidates: Mapping[Tsid, tuple[Tsid, ...]]
-    """새 명제마다 관계를 볼 후보입니다. 후보 밖과는 잇지 않습니다."""
+    """결정마다 이유 후보 사실입니다. 결정·사실 모두 근거 순서이고, 후보 밖과는 잇지 않습니다."""
 
 
 @dataclass(frozen=True, slots=True)
 class RelateCellDto:
-    """새 명제 하나에 대한 모델의 답입니다. 고른 후보가 없으면 `partner` 가 비어 있습니다."""
+    """결정 하나에 모델이 고른 사실 하나와, 그 사실이 결정의 선택에 어느 쪽인가입니다."""
 
-    new: Tsid
-    partner: Tsid | None
+    decision: Tsid
+    fact: Tsid
     stance: Stance
 
 
