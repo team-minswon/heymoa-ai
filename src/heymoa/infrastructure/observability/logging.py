@@ -97,6 +97,8 @@ def configure(level: str, log_dir: str | None = None) -> None:
     root = logging.getLogger()
     root.setLevel(level)
     _route_uvicorn_to_root()
+    # 요청마다 남는 httpx INFO 줄을 막습니다. 1초 폴링이 시간당 수천 줄을 쌓습니다.
+    logging.getLogger("httpx").setLevel(logging.WARNING)
 
     otel_ids = _OtelIdsFilter()
     for handler in root.handlers:

@@ -173,3 +173,9 @@ def test_설정한_레벨이_루트_로거에_먹는다() -> None:
     configure("WARNING")
 
     assert logging.getLogger().level == logging.WARNING
+
+
+def test_httpx_요청_로그는_INFO로_안_남긴다() -> None:
+    configure("INFO")
+
+    assert not logging.getLogger("httpx").isEnabledFor(logging.INFO)
