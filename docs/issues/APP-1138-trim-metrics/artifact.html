@@ -1,0 +1,49 @@
+<title>ai 지표 시계열 축소</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* 한 단 문서. 위에 원인 한 줄, 가운데 전후 표, 아래 남는 것 */
+:root{--bg:#f6f7f9;--fg:#1b2230;--muted:#5d6779;--line:#d9dee7;--accent:#2f6fd6;--cut:#b4432f;--keep:#2c7a52;--card:#fff;
+--display:"IBM Plex Sans KR",system-ui,sans-serif;--mono:"IBM Plex Mono",ui-monospace,monospace}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#12161d;--fg:#e4e8ef;--muted:#9aa4b5;--line:#2a313d;--accent:#7aa6f0;--cut:#e58a76;--keep:#6cc497;--card:#1a1f28;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#12161d;--fg:#e4e8ef;--muted:#9aa4b5;--line:#2a313d;--accent:#7aa6f0;--cut:#e58a76;--keep:#6cc497;--card:#1a1f28;color-scheme:dark}
+body{background:var(--bg);color:var(--fg);font-family:var(--display);line-height:1.65;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:32px}
+main{max-width:760px;margin:0 auto;display:grid;gap:28px}
+h1{font-size:1.7rem;margin:0;text-wrap:balance}h2{font-size:1.1rem;margin:0 0 8px}
+p{margin:0;max-width:65ch}.muted{color:var(--muted)}
+code{font-family:var(--mono);font-size:.86em}
+.wrap{overflow-x:auto;background:var(--card);border:1px solid var(--line);border-radius:8px}
+table{border-collapse:collapse;width:100%;font-size:.92rem}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{color:var(--muted);font-weight:600;font-size:.8rem;letter-spacing:.04em}
+td.n{font-family:var(--mono);font-variant-numeric:tabular-nums;white-space:nowrap}
+.cut{color:var(--cut)}.keep{color:var(--keep)}
+ul{margin:0;padding-left:1.2em;display:grid;gap:4px}
+</style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono&family=IBM+Plex+Sans+KR:wght@400;600&display=swap">
+<main>
+<header><p class="muted">APP-1138 · heymoa-ai · PR #273</p><h1>ai 지표 시계열 줄이기</h1></header>
+
+<section><h2>왜</h2>
+<p>Grafana Cloud 과금 시계열이 10,173개로 무료 한도 10,000을 넘었습니다. ai 프로세스가 뜰 때마다 <code>instance</code> 값이 새 UUID라, 배포할 때마다 모든 지표가 새 시계열로 다시 생겼습니다. 이틀 동안 ai instance가 6개 쌓였습니다.</p></section>
+
+<section><h2>무엇이 바뀌었나</h2>
+<div class="wrap"><table>
+<tr><th>대상</th><th>전</th><th>후</th><th>시계열(지금 기준)</th></tr>
+<tr><td>instance</td><td>프로세스마다 새 UUID</td><td><code>heymoa-ai</code> · <code>heymoa-ai-analysis</code> 고정</td><td class="n">배포마다 새로 생기지 않음</td></tr>
+<tr><td>DB 대기·점유 시간</td><td>메서드 × 결과</td><td>결과만 (오류 카운터는 메서드 유지)</td><td class="n"><span class="cut">93</span> → <span class="keep">~6</span> (각각)</td></tr>
+<tr><td>모델 호출·토큰·비용</td><td>프롬프트 × 버전 × 모델</td><td>프롬프트 × 모델, 버전은 span</td><td class="n">버전마다 늘던 몫 제거</td></tr>
+<tr><td>프롬프트 출처</td><td>프롬프트 × 출처</td><td>출처만, 이름은 경고 로그</td><td class="n"><span class="cut">21</span> → <span class="keep">3</span></td></tr>
+<tr><td>로그와 겹치는 분포 지표</td><td>있음</td><td>삭제</td><td class="n">지표 19개 제거</td></tr>
+</table></div>
+<p class="muted" style="margin-top:8px">지운 지표: 프로젝트 후보 모으기 7, 지식 탐색 5, 실시간 후보 목록·선별·사이클·변화·정밀 판정 5, 임베딩 텍스트 수·소요 2. 값은 같은 자리의 로그 한 줄에 그대로 남습니다.</p></section>
+
+<section><h2>그대로 둔 것</h2>
+<ul><li>운영 대시보드가 쓰는 지표 (실시간 tick·실패·모델 지연·버림·노트·단계 소요, 임베딩 호출·토큰)</li>
+<li>문서가 근거로 삼는 지표 (<code>db.hold</code>, <code>prompt.resolve{source}</code>, 분석 실행 리스, 회의 분석, 실시간 연결)</li>
+<li>실패·충돌 카운터, server 지표 전부</li></ul></section>
+
+<section><h2>알아둘 것</h2>
+<ul><li>배포 중 새 태스크와 옛 태스크가 잠깐 겹치면 그 사이 카운터가 섞여 비율 그래프가 튈 수 있습니다.</li>
+<li>역할별 태스크를 둘 이상으로 늘리면 instance를 태스크 id로 바꿔야 합니다.</li>
+<li>확인: 배포 뒤 이틀간 <code>count(count by (instance)(target_info{job="heymoa/heymoa-ai"}))</code> 가 2.</li></ul></section>
+</main>
