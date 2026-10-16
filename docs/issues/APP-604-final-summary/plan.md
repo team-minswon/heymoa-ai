@@ -124,6 +124,14 @@ flowchart LR
 - 검증: `uv run pytest -q tests/unit/infrastructure/agent/meeting_analysis tests/unit/infrastructure/observability/test_meeting_analysis.py tests/unit/scripts/test_activate_prompts.py`; `uv run pytest -m "benchmark and not eval" tests/unit/benchmarks/meeting`. 단위 모델 오류·재시도 예산 소진·취소·누적 결과 중복·프롬프트 버전과 오류 지표를 확인한다.
 - 되돌리기: 직전 프롬프트 활성화와 코드 배포를 한 쌍으로 되돌린다. 사용자 승인 결과는 그대로 둔다.
 
+## 구현 체크포인트
+
+- 1~5단계는 커밋별 diff 직접 검토를 마쳤다. SUMMARY 병렬 조립까지 관련 720개 테스트가 통과했다.
+- 6단계는 쌍 DTO·구조화 출력·medium 호출과 엄격한 조건표 복원·최신 앞 명제 선택까지 준비했다. 검색·실행 그래프는 아직 옛 경로다.
+- 사용자 답변 대기: 같은 회의의 종류·시간 조건을 통과한 앞 명제를 전체 회의에서 글자 상위 4개로 고를지, 전부 판정할지. 요청 B에서 안건을 다시 읽지 않는 방향은 확정 사항이다.
+- 사용자 답변 대기: 이전 회의 RRF의 후보 문턱. 실험 e5의 의미 문턱 0.8을 운영 임베딩으로 옮기지 않고 기존 운영 값인 글자 0.1·의미 0.3을 사용할지 확인 중이다. 답변 전에는 새 후보 정책을 적용하지 않는다.
+- tester·전체 검사·계약 대조·server 짝 검사·운영 임베딩과 제품 품질/지연 측정은 아직 완료하지 않았다.
+
 ## 마지막 관문
 
 세션이 모든 단계 diff를 직접 검토한 뒤 `.agents/README.md`와 tester 역할·구현 skill의 tests.md를 읽고 독립 tester를 호출한다. 미커밋 변경과 실제 대상 SHA를 대조한다. tester는 실패·경계 테스트 및 검증 표를 내고 유료 eval을 실행하지 않는다.
