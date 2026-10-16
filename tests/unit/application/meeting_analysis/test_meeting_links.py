@@ -2,6 +2,8 @@
 
 from datetime import UTC, datetime
 
+import pytest
+
 from heymoa.application.dto.meeting_analysis.input import ProposalReferenceDto
 from heymoa.application.dto.meeting_analysis.meeting_links import (
     LinkAnswerDraftDto,
@@ -9,8 +11,10 @@ from heymoa.application.dto.meeting_analysis.meeting_links import (
     LinkCandidateProposalDto,
     LinkHypothesisDraftDto,
     LinkVerifyInputDto,
+    MeetingLinkDto,
     PastItemDto,
 )
+from heymoa.application.dto.meeting_analysis.result import RelationResultDto
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.services.meeting_analysis.relations.meeting_links import (
     hypotheses_from,
@@ -83,3 +87,27 @@ def test_필요한_조건_하나라도_모름이면_연결을_내지_않습니�
         LinkCondition.CLOSED: LinkAnswer.UNKNOWN
     }
     assert _verified(answers) == 0
+
+
+def _relation(fate: LinkFate) -> MeetingLinkDto:
+    return MeetingLinkDto(
+        ProposalReferenceDto(Tsid(1), 1),
+        Tsid(90),
+        ProposalReferenceDto(Tsid(10), 1),
+        fate,
+        (1,),
+        "판정 근거",
+    )
+
+
+def test_약한_이어짐은_강한_관계_목록에_두지_않습니다() -> None:
+    with pytest.raises(ValueError, match="강한 관계"):
+        RelationResultDto(conflicts=(_relation(LinkFate.SUCCEEDS),))
+
+
+def test_같은_쌍을_충돌과_이어짐으로_중복_전송하지_않습니다() -> None:
+    with pytest.raises(ValueError, match="중복 전송"):
+        RelationResultDto(
+            conflicts=(_relation(LinkFate.CONFLICTS_WITH),),
+            meeting_links=(_relation(LinkFate.SUCCEEDS),),
+        )

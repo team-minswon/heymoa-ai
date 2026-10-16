@@ -99,7 +99,7 @@ class MeetingLinkDto:
     reason: str
 
     def __post_init__(self) -> None:
-        if not self.fate.is_shown() and self.fate is not LinkFate.SUCCEEDS:
+        if not self.fate.is_strong() and self.fate not in (LinkFate.SUCCEEDS, LinkFate.COMPLETES):
             raise ValueError("강한 관계와 이어짐만 연결로 만들 수 있습니다")
         if (self.target_note_id is None) != isinstance(self.target, ApprovedReferenceDto):
             raise ValueError("회의 명제에는 노트 참조가 필요하고 승격 항목에는 두지 않습니다")
