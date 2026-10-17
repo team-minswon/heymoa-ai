@@ -1,7 +1,7 @@
 """명제 관계의 후보 묶음과 검증 답을 연결합니다."""
 
 import math
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 
 from heymoa.application.dto.meeting_analysis.input import (
     MeetingInputDto,
@@ -25,21 +25,22 @@ from heymoa.application.dto.meeting_analysis.relation_pairs import (
 )
 from heymoa.application.dto.project_analysis.input import ApprovedItemDto
 from heymoa.application.policies.meeting_analysis import MeetingLinksPolicy
+from heymoa.application.services.meeting_analysis.relations.proposal_candidates import (
+    rank_prior_candidates,
+)
 from heymoa.application.services.meeting_analysis.relations.relation_links import link_from_answers
 from heymoa.domain.value_objects.meeting_link import LinkFate
 from heymoa.domain.value_objects.task import TaskStatus
 
 __all__ = [
     "candidate_calls",
+    "candidate_sources",
     "hypotheses_from",
     "links_from",
     "past_items",
     "verify_batches",
     "approved_relation_targets",
 ]
-
-_GRAM = 3
-"""후보 순위는 글자 3-gram Jaccard 입니다. 실험 채택 구성의 검색과 같아야 측정이 유효합니다."""
 
 
 def past_items(
@@ -90,13 +91,15 @@ def approved_relation_targets(
 
 
 def candidate_calls(
-    inputs: MeetingInputDto, past: Sequence[PastItemDto], policy: MeetingLinksPolicy
+    inputs: MeetingInputDto,
+    past: Sequence[PastItemDto],
+    policy: MeetingLinksPolicy,
+    vectors: Mapping[str, tuple[float, ...]] | None = None,
 ) -> tuple[LinkCandidateInputDto, ...]:
-    """이번 명제마다 표면이 겹치는 앞선 항목을 고르고, 후보가 있는 명제를 호출 상한 안의 묶음으로 나눕니다."""
+    """앞선 명제의 RRF 후보를 고르고 후보가 있는 출발 명제를 호출 상한 안의 묶음으로 나눕니다."""
     ranked = [
-        (proposal, _rank(proposal.content, past, policy.candidates_per_proposal))
-        for proposal in inputs.current_items
-        if proposal.kind in policy.target_kinds and proposal.task_status is not TaskStatus.COMPLETED
+        (proposal, rank_prior_candidates(proposal, past, vectors or {}, policy))
+        for proposal in candidate_sources(inputs, policy)
     ]
     ranked = [(proposal, found) for proposal, found in ranked if found]
     if not ranked:
@@ -105,6 +108,16 @@ def candidate_calls(
     return tuple(
         _candidate_call(inputs, ranked[start : start + size], past, policy)
         for start in range(0, len(ranked), size)
+    )
+
+
+def candidate_sources(
+    inputs: MeetingInputDto, policy: MeetingLinksPolicy
+) -> tuple[MeetingProposalDto, ...]:
+    return tuple(
+        item
+        for item in inputs.current_items
+        if item.kind in policy.target_kinds and item.task_status is not TaskStatus.COMPLETED
     )
 
 
@@ -221,23 +234,3 @@ def _evidence(
         )
         for u in lines[: policy.evidence_lines]
     )
-
-
-def _rank(content: str, pool: Sequence[PastItemDto], k: int) -> tuple[PastItemDto, ...]:
-    """글자 3-gram Jaccard 로 겹치는 앞선 항목 상위 `k` 개입니다. 겹침이 0 이면 빼고, 같은 점수면 최근 회의가 앞입니다."""
-    grams = _grams(content)
-    scored = [(_jaccard(grams, _grams(item.content)), item) for item in pool]
-    kept = [pair for pair in scored if pair[0] > 0]
-    kept.sort(key=lambda pair: (pair[1].started_at, str(pair[1].reference.id)), reverse=True)
-    kept.sort(key=lambda pair: -pair[0])
-    return tuple(item for _, item in kept[:k])
-
-
-def _grams(text: str) -> frozenset[str]:
-    folded = " ".join(text.lower().split())
-    return frozenset(folded[i : i + _GRAM] for i in range(max(len(folded) - _GRAM + 1, 0)))
-
-
-def _jaccard(left: frozenset[str], right: frozenset[str]) -> float:
-    union = left | right
-    return len(left & right) / len(union) if union else 0.0

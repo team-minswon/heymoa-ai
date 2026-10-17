@@ -102,7 +102,10 @@ class MeetingLinksPolicy(BaseModel):
     past_kinds: tuple[ProposalKind, ...]
     """앞선 회의에서 도착점이 될 명제 종류입니다."""
     candidates_per_proposal: int = Field(gt=0)
-    """명제마다 표면 일치 순위로 모델에 보이는 앞선 항목 수입니다."""
+    """명제마다 RRF 순위로 모델에 보이는 앞선 항목 수입니다."""
+    trigram_threshold: float = Field(gt=0, le=1)
+    semantic_threshold: float = Field(ge=-1, le=1)
+    """두 축 중 하나라도 문턱을 넘은 항목만 순위에 올립니다. 운영 임베딩의 기준입니다."""
     max_candidate_calls: int = Field(gt=0)
     min_candidate_chunk: int = Field(gt=0)
     """후보 호출 하나에 싣는 명제 수의 하한입니다. 명제가 많으면 호출 상한에 맞춰 늘어납니다."""

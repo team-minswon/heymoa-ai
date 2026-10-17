@@ -1,5 +1,6 @@
 """명제 연결의 후보·검증 그래프와 안건 사슬 그래프를 조립합니다."""
 
+import math
 import operator
 from collections.abc import Awaitable, Callable
 from typing import Annotated, Any, TypedDict
@@ -23,6 +24,7 @@ from heymoa.application.interfaces.meeting_analysis import MeetingLinkJudge, Tex
 from heymoa.application.policies.meeting_analysis import MeetingLinksPolicy
 from heymoa.application.services.meeting_analysis.relations.meeting_links import (
     candidate_calls,
+    candidate_sources,
     hypotheses_from,
     links_from,
     past_items,
@@ -37,6 +39,7 @@ type _ReportFailure = Callable[[str], None]
 
 class _LinkState(TypedDict, total=False):
     run_id: Tsid
+    inputs: MeetingInputDto
     calls: tuple[LinkCandidateInputDto, ...]
     hypotheses: Annotated[list[LinkHypothesisDto], operator.add]
     links: Annotated[list[MeetingLinkDto], operator.add]
@@ -64,17 +67,14 @@ class LangGraphMeetingLinker:
         self._policy = policy
         self._max_concurrency = max_concurrency
         quietly = _quietly(report_failure)
-        self._links = _build_link_graph(judge, policy, quietly)
+        self._links = _build_link_graph(judge, embedder, policy, quietly, report_failure)
         self._agendas = AgendaLinkGraph(judge, embedder, policy, max_concurrency, quietly)
 
     async def link_meetings(
         self, inputs: MeetingInputDto, run_id: Tsid
     ) -> tuple[MeetingLinkDto, ...]:
-        calls = candidate_calls(inputs, past_items(inputs.prior_notes, self._policy), self._policy)
-        if not calls:
-            return ()
         state = await self._links.ainvoke(
-            {"run_id": run_id, "calls": calls}, self._config(run_id, "link-meetings")
+            {"run_id": run_id, "inputs": inputs}, self._config(run_id, "link-meetings")
         )
         return tuple(state.get("links", []))
 
@@ -92,13 +92,19 @@ class LangGraphMeetingLinker:
 
 
 def _build_link_graph(
-    judge: MeetingLinkJudge, policy: MeetingLinksPolicy, quietly: "_Quietly"
+    judge: MeetingLinkJudge,
+    embedder: TextEmbedder,
+    policy: MeetingLinksPolicy,
+    quietly: "_Quietly",
+    report_failure: _ReportFailure,
 ) -> Any:
     graph = StateGraph(_LinkState)
+    graph.add_node("shortlist", _shortlist_node(embedder, policy, quietly, report_failure))
     graph.add_node("propose", _propose_node(judge, quietly), input_schema=_ProposeTask)
     graph.add_node("gather", _pass)
     graph.add_node("verify", _verify_node(judge, quietly), input_schema=_VerifyTask)
-    graph.add_conditional_edges(START, _propose_fan_out, ["propose"])
+    graph.add_edge(START, "shortlist")
+    graph.add_conditional_edges("shortlist", _propose_fan_out, ["propose", END])
     graph.add_edge("propose", "gather")
     graph.add_conditional_edges("gather", _verify_fan_out(policy), ["verify", END])
     graph.add_edge("verify", END)
@@ -110,8 +116,49 @@ def _pass(state: _LinkState) -> _LinkState:
     return {}
 
 
-def _propose_fan_out(state: _LinkState) -> list[Send]:
-    return [Send("propose", _ProposeTask(run_id=state["run_id"], call=c)) for c in state["calls"]]
+def _propose_fan_out(state: _LinkState) -> list[Send] | str:
+    return [
+        Send("propose", _ProposeTask(run_id=state["run_id"], call=c)) for c in state["calls"]
+    ] or END
+
+
+def _shortlist_node(
+    embedder: TextEmbedder,
+    policy: MeetingLinksPolicy,
+    quietly: "_Quietly",
+    report_failure: _ReportFailure,
+) -> Any:
+    async def node(state: _LinkState) -> _LinkState:
+        inputs = state["inputs"]
+        past = past_items(inputs.prior_notes, policy)
+        sources = candidate_sources(inputs, policy)
+        if not past or not sources:
+            return {"calls": ()}
+        texts = tuple(
+            dict.fromkeys([item.content for item in sources] + [item.content for item in past])
+        )
+        embedded = await quietly(lambda: embedder.embed_texts(texts), "link_embedding")
+        vectors = _embedding_map(texts, embedded, report_failure) if embedded is not None else {}
+        return {"calls": candidate_calls(inputs, past, policy, vectors)}
+
+    return node
+
+
+def _embedding_map(
+    texts: tuple[str, ...],
+    vectors: tuple[tuple[float, ...], ...],
+    report_failure: _ReportFailure,
+) -> dict[str, tuple[float, ...]]:
+    valid = {}
+    for index, text in enumerate(texts):
+        vector = vectors[index] if index < len(vectors) else ()
+        if vector and all(math.isfinite(value) for value in vector) and math.hypot(*vector):
+            valid[text] = vector
+        else:
+            report_failure("link_embedding_invalid")
+    if len(vectors) > len(texts) or len({len(vector) for vector in valid.values()}) > 1:
+        report_failure("link_embedding_invalid")
+    return valid
 
 
 def _propose_node(judge: MeetingLinkJudge, quietly: "_Quietly") -> Any:

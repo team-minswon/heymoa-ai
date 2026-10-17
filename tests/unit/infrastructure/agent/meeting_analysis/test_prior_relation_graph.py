@@ -25,11 +25,13 @@ from heymoa.infrastructure.agent.analysis.link_graph import LangGraphMeetingLink
         (ProposalKind.ACTION_ITEM, {"cancels": "예"}, LinkFate.CANCELS),
     ],
 )
+@pytest.mark.parametrize("embed_fails", [False, True])
 async def test_실제_후보와_검증_그래프가_엄격한_관계와_이어짐을_복원합니다(
     structured_meeting: MeetingInputDto,
     kind: ProposalKind,
     updates: dict[str, str],
     expected: LinkFate,
+    embed_fails: bool,
 ) -> None:
     source = next(p for p in structured_meeting.current_items if p.kind is ProposalKind.DECISION)
     inputs = _with_prior(replace(structured_meeting, proposals=(replace(source, resolves=None),)))
@@ -65,10 +67,37 @@ async def test_실제_후보와_검증_그래프가_엄격한_관계와_이어�
             }
         },
     )
-    linker = LangGraphMeetingLinker(build(model), Embedder(), POLICY, 4)
+    stages: list[str] = []
+    linker = LangGraphMeetingLinker(
+        build(model), Embedder(fails=embed_fails), POLICY, 4, stages.append
+    )
     links = await linker.link_meetings(inputs, Tsid(1))
 
     assert (
         tuple((link.source, link.target, link.fate) for link in links),
         model.invocations,
-    ) == (((source.reference, prior.proposals[0].reference, expected),), 2)
+        stages,
+    ) == (
+        ((source.reference, prior.proposals[0].reference, expected),),
+        2,
+        ["link_embedding"] if embed_fails else [],
+    )
+
+
+async def test_실제_그래프가_글자_불일치_의미_후보를_모델에_보냅니다(
+    structured_meeting: MeetingInputDto,
+) -> None:
+    source = next(p for p in structured_meeting.current_items if p.kind is ProposalKind.DECISION)
+    inputs = _with_prior(
+        replace(structured_meeting, proposals=(replace(source, content="alpha", resolves=None),))
+    )
+    (prior,) = inputs.prior_notes
+    inputs = replace(
+        inputs,
+        prior_notes=(replace(prior, proposals=(replace(prior.proposals[0], content="bravo"),)),),
+    )
+    model = Model({"items": []})
+    linker = LangGraphMeetingLinker(build(model), Embedder(), POLICY, 4)
+    links = await linker.link_meetings(inputs, Tsid(1))
+
+    assert (links, model.invocations) == ((), 1)

@@ -83,7 +83,10 @@ meeting_links:
     timeout_seconds: 110
   target_kinds: [DECISION, ACTION_ITEM]
   past_kinds: [DECISION, ACTION_ITEM, QUESTION, ISSUE]
-  candidates_per_proposal: 5
+  # T4의 상위 12개와 사용자가 확정한 기존 운영 검색 문턱입니다.
+  candidates_per_proposal: 12
+  trigram_threshold: 0.1
+  semantic_threshold: 0.3
   max_candidate_calls: 10
   min_candidate_chunk: 12
   max_verify_calls: 5
