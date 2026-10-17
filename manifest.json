@@ -1,8 +1,8 @@
 {
   "issue": "APP-604",
-  "phase": "experiments-complete-review-pair-pending",
+  "phase": "implementation-verified-dependencies-pending",
   "budget_status": "user-approved",
-  "product_sha": "227486e71eed49de8484a9cf12c33a5b82166342",
+  "product_sha": "9a57ae4aacd03c095cf7dad61d23bc83dcd19d70",
   "definition_sha256": "79d3cd736a85dcf70b0b0f22cf94561def2fdd055bdc6c2ab9d3814aa24ea092",
   "source_sha256": {
     "/home/min/heymoa-experiments/cross-meeting-links/series/CD-X.json": "a6bb0323e4d7eb5132c02306cafce3b389d1077af727571ee172dd91a43451f2",
@@ -518,8 +518,9 @@
   },
   "tool_version_note": "완료 회차의 도구 지문은 각 manifest를 보존합니다. 이후 실패 비용 계측의 스트림 닫기 순서를 보완했습니다. 새 정상 비교 회차는 호출 실패가 없어 이 분기를 실행하지 않았습니다.",
   "remaining_work": [
-    "final full PR review",
-    "APP1151 supported server image and actual pair before merge/deploy/Done"
+    "merge docs contract3570618 before server deployment",
+    "APP1151 supported server image and actual pair storage/readback",
+    "verify final landing HEAD after dependencies before merge/deploy/Done"
   ],
   "next_model_stage": null,
   "within_confirmed_comparison_plan": {
@@ -747,5 +748,24 @@
       "agenda-selection-decision.json": "3338e829af594585b221ec435152374b0cde3ef9722dd1228d03c1a1a28758c9",
       "summary-after-reader-injection.json": "81e392354c462cb9b328d417bc4fd73e792f78ebe6332016c326f7d28137fbe2"
     }
+  },
+  "final_review": {
+    "target": "271517db8e77d5856907ff60d47f7bab7cfda128",
+    "scope": "whole PR against a2f75416",
+    "exit_code": 0,
+    "is_error": false,
+    "seconds": 492.08349505701335,
+    "blocking_findings": 0,
+    "p3": 4,
+    "receipt_sha256": "c37119e0d601aaf8f0ab9bba7bf8c413418fd3927f0d169099fa24881bfc486b",
+    "findings_sha256": "0e65397f402c1a1dd5dcaa4d3036ea4889d346f740520ed71289739e7245c2f4",
+    "comment": "https://github.com/team-minswon/heymoa-ai/pull/274#issuecomment-6232278959",
+    "record_only_head": "9a57ae4aacd03c095cf7dad61d23bc83dcd19d70",
+    "record_only_files": [
+      "docs/issues/APP-604-final-summary/artifact.html",
+      "docs/issues/APP-604-final-summary/plan.md",
+      "docs/issues/APP-604-final-summary/review.md"
+    ],
+    "product_changed_after_review": false
   }
 }
