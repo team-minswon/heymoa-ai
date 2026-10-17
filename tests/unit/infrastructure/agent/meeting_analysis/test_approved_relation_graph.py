@@ -86,10 +86,10 @@ async def test_승격_후보도_같은_두_단계로_판정하고_승격_참조�
         },
     )
     linker = LangGraphMeetingLinker(build(model), Embedder(), POLICY, 4)
-    links = await linker.link_projects(project, Tsid(90))
+    result = await linker.analyze_projects(project, Tsid(90))
 
     assert (
-        [(link.target_note_id, link.target, link.fate) for link in links],
+        [(link.target_note_id, link.target, link.fate) for link in result.links],
         model.invocations,
     ) == (
         [(None, project.targets[0].reference, expected)],
@@ -103,11 +103,11 @@ async def test_완료된_승격_할_일은_모델을_부르기_전에_뺍니다(
         project, targets=(replace(project.targets[0], task_status=TaskStatus.COMPLETED),)
     )
     model = Model({"items": []})
-    links = await LangGraphMeetingLinker(build(model), Embedder(), POLICY, 4).link_projects(
+    result = await LangGraphMeetingLinker(build(model), Embedder(), POLICY, 4).analyze_projects(
         project, Tsid(90)
     )
 
-    assert (links, model.invocations) == ((), 0)
+    assert (result.links, model.invocations) == ((), 0)
 
 
 async def test_조회에_함께_온_이웃은_그_명제의_후보_참조가_아니면_판정하지_않습니다(
@@ -116,8 +116,8 @@ async def test_조회에_함께_온_이웃은_그_명제의_후보_참조가_아
     project = _project(meeting, ProposalKind.DECISION)
     project = replace(project, sources=(replace(project.sources[0], candidates=()),))
     model = Model({"items": []})
-    links = await LangGraphMeetingLinker(build(model), Embedder(), POLICY, 4).link_projects(
+    result = await LangGraphMeetingLinker(build(model), Embedder(), POLICY, 4).analyze_projects(
         project, Tsid(90)
     )
 
-    assert (links, model.invocations) == ((), 0)
+    assert (result.links, model.invocations) == ((), 0)
