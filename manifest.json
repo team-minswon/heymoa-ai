@@ -3,8 +3,8 @@
   "phase": "confirmed-relation-comparison",
   "paid_runs": 27,
   "budget_status": "user-approved",
-  "product_sha": "ada76d7944d9d6dccd60fdb503d3b7962cd30448",
-  "definition_sha256": "24eda43b8fc667a2421eb5001f68768eeaf3bfc5740f18bb0eeaeccbce79b9ba",
+  "product_sha": "cf6246dc90dae3af0224695413b610f3c0172038",
+  "definition_sha256": "733bfc28a6c7c2bba305d3c7b3806fce0c0e3c04d420991702960c07d28be9ec",
   "source_sha256": {
     "/home/min/heymoa-experiments/cross-meeting-links/series/CD-X.json": "a6bb0323e4d7eb5132c02306cafce3b389d1077af727571ee172dd91a43451f2",
     "/home/min/heymoa-experiments/cross-meeting-links/series/ami_ES2002.json": "9431e2486dc15ea468fac4e813e4761b71c2dd9764750d07a5f2cf482a2a1780",
@@ -228,11 +228,10 @@
     "within-k8-b6-low-explicit-tune-r1",
     "within-k8-b6-medium-clarified-tune-r1",
     "within-k8-b6-medium-explicit-tune-r1",
-    "prior-k12-s01-e03-medium-confirmed-tune-r1"
-  ],
-  "paid_in_progress": [
+    "prior-k12-s01-e03-medium-confirmed-tune-r1",
     "prior-k12-s01-e03-medium-candidate-kinds-tune-r1"
   ],
+  "paid_in_progress": [],
   "prompt_variants_sha256": {
     "prompts-initial.yml": "431ad3e969ee87419e98b41055314445aff1c5a3b371b32142aaf17c193e9a52",
     "prompts-explicit-replacement.yml": "252766244aac581c1b6f87fb4927dc0927427c5aaf0f1cbcfa1c1c44d5b305ba"
@@ -242,7 +241,11 @@
   "paid_failed": [
     "agenda-b1-medium-tune-r1",
     "agenda-b3-low-tune-r1",
-    "within-confirm-c1-selected"
+    "within-confirm-c1-selected",
+    {
+      "name": "within-confirmed-b1",
+      "reason": "native stream cancellation at90s; 2 receipts recovered later; original run remains failed"
+    }
   ],
   "confirmation_plan": {
     "frozen_at": "2026-10-17T04:22:16.247008+00:00",
@@ -343,6 +346,32 @@
       "continuation_experiment": "app-604-transfer-continuation-3",
       "continuation_cap_usd": "4.41472360",
       "native_ledger_unpriced_rows_preserved": true
+    },
+    {
+      "parent_experiment": "app-604-transfer-continuation-3",
+      "parent_cap_usd": "4.41472360",
+      "parent_priced_estimated_usd": "1.60269355",
+      "recovered_calls": [
+        {
+          "sequence": 32,
+          "generation_id": "gen-1792223672-b3KOfYQOulARwnGzLf8S",
+          "actual_usd": "0",
+          "estimated_upper_debit": "0.00038600",
+          "verified": true
+        },
+        {
+          "sequence": 38,
+          "generation_id": "gen-1792223684-rI61SJySS1NhucHo1gvg",
+          "actual_usd": "0",
+          "estimated_upper_debit": "0.00052480",
+          "verified": true
+        }
+      ],
+      "recovered_usage_upper_usd": "0.00091080",
+      "continuation_experiment": "app-604-transfer-continuation-4",
+      "continuation_cap_usd": "2.81111925",
+      "native_ledger_unpriced_rows_preserved": true,
+      "approved_cumulative_usd": "10"
     }
   ],
   "receipt_reconciliations": [
@@ -365,12 +394,12 @@
   "receipt_accounting_mutation": "스트림 닫기 제거·마지막 영수증 전역 공유 시 각각 exit1; 복구 뒤 8경우 exit0. 원래 실패·취소와 미확인 차단을 확인합니다. 외부 호출0.",
   "budget_current": {
     "approved_cumulative_usd": "10",
-    "ledger_known_estimated_usd": "6.00753052",
-    "historical_unpriced_upper_debit_usd": "0.39553250",
-    "remaining_conservative_usd": "3.59693698",
-    "known_actual_including_two_receipts_usd": "3.008446060",
+    "ledger_known_estimated_usd": "6.79243745",
+    "historical_unpriced_upper_debit_usd": "0.39644330",
+    "remaining_conservative_usd": "2.81111925",
+    "known_actual_including_four_receipts_usd": "3.400899525",
     "actual_unresolved_calls": 1,
-    "native_unpriced_rows_preserved": 3
+    "native_unpriced_rows_preserved": 5
   },
   "agenda_selection": {
     "changed": false,
@@ -390,19 +419,21 @@
   },
   "tool_version_note": "완료 회차의 도구 지문은 각 manifest를 보존합니다. 이후 실패 비용 계측의 스트림 닫기 순서를 보완했습니다. 새 정상 비교 회차는 호출 실패가 없어 이 분기를 실행하지 않았습니다.",
   "remaining_work": [
-    "관계 모델 비교·최종 정책 선정",
-    "최종 정책 검사·독립 리뷰",
-    "APP-1151 실제 이미지의 저장·조회 pair 검증",
-    "PR 마감·계약 및 server 선배포"
+    "repair independent-review findings and tester",
+    "complete prior low and unused-set live vectors",
+    "restart invalid same-meeting comparison under confirmed rules",
+    "repeat full SUMMARY after queue fix",
+    "final checks/review; APP1151 pair image still required"
   ],
   "next_model_stage": {
     "lane": "prior",
-    "condition": "prior-k12-s01-e03-medium-candidate-kinds-tune-r1",
-    "scope": "split.json prior.tune27; 기준과 같은 후보12/.1/.3/medium",
-    "change": "후보 지시문의 기존 종류 행렬·구체적 대체·실행 제외를 명시합니다. 관계 선택 규칙과 정답은 그대로입니다.",
-    "hypothesis": "결정에 해결 가설을 붙여 검증 전에 제외되는 답을 줄입니다. 다른 유효 대상 선택과 정답 대상 누락은 별도로 기록합니다.",
-    "variant_sha256": "b2e3973d6d9fd1d861d866094e6c44f2d45a828ec811db7f3f18d00ff5bbc872",
-    "budget": "동일 누적10USD; continuation-3 cap4.41472360"
+    "condition": "prior-k12-s01-e03-low-candidate-kinds-tune-r1",
+    "baseline": "prior-k12-s01-e03-medium-candidate-kinds-tune-r1",
+    "scope": "same frozen27, cached vectors, candidate-kinds.yml",
+    "change": "candidate and verify effort only; within medium unchanged",
+    "acceptance": "strong_exact>=4 weak_tp>=2 strong_fp<=0 weak_fp<=2",
+    "cap_usd": "2.81111925",
+    "budget": "same original cumulative10USD; no reset"
   },
   "within_confirmed_comparison_plan": {
     "runner_sha256": "328b7013da43ad1cfb07d5b32f9fa67267ff95066ee14d1c21655c7479328647",
@@ -415,5 +446,17 @@
     "scope": "already observed20; current prompt+selector; same16 calls/2meetings",
     "early_rejection": "first paired agreed quality count decline stops candidate repetitions",
     "budget": "same cumulative10USD, namespace3cap4.41472360"
+  },
+  "independent_pre_review": {
+    "target": "c3ccb8395",
+    "scope": "whole base a2f75416; pre-review only, no PR",
+    "receipt": "pre-review-c3ccb839/completion.json",
+    "result": "exit0 is_errorFalse; 1P1 and2P2 accepted",
+    "repairs": [
+      "b994f916 title ownership",
+      "46907a33 unit timeout after shared admission",
+      "cf6246dc retire obsolete producer"
+    ],
+    "next": "independent tester and final review still required"
   }
 }
