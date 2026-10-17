@@ -1,7 +1,7 @@
 # 회의 뒤 요약과 관계 판정 이관 순서
 
 - 이슈: [APP-604](https://linear.app/minswon/issue/APP-604)
-- spec: docs `origin/docs/app-604/final-summary:projects/PRO-48-명제-관계-온톨로지-재정립/spec/APP-604/spec.md` @ `c1fd413`
+- spec: docs `origin/docs/app-604/final-summary:projects/PRO-48-명제-관계-온톨로지-재정립/spec/APP-604/spec.md` @ `be2ac3d`
 - 프로젝트 브랜치: `pro-48/명제-관계-온톨로지-재정립` ← `dev`
 - APP 브랜치: `feat/app-604/final-summary` ← `origin/pro-48/명제-관계-온톨로지-재정립`
 - 병합: APP → PRO squash, 독립 tester·검사·짝 검증 뒤 PRO → dev rebase PR. 구현 단계마다 세션이 diff를 직접 검토하고 다음 단계로 간다.
@@ -11,8 +11,8 @@
 
 | 관점 | 물은 것 | 답 |
 |---|---|---|
-| 계약 | 발행한 약속과 어긋나나 | AI 계약 `c1fd413`에서 abstract·SUMMARY agendaLinks·conflicts·약한 meetingLinks·priorNotes previous를 확인했다. 옛 칸은 deprecated로 유지한다. server의 수기 계약은 바꾸지 않고 APP-1151이 생성·미러한다 |
-| 실측 | 실제로 잰 구성인가 | 인계 문서의 T1 v16b·T2 b3t·T3 nC·T4 f와 지시문·조건표를 열었다. T2의 요약 문구 삭제, 엄격한 질문 보강, 운영 임베딩은 이관 뒤 다시 비교한다. 로컬 e5 결과를 운영 검색 통과로 보지 않는다 |
+| 계약 | 발행한 약속과 어긋나나 | AI 계약 `be2ac3d`에서 abstract·SUMMARY agendaLinks·conflicts·약한 meetingLinks·priorNotes previous와 현재/이전 명제의 선택 taskStatus를 확인했다. 옛 칸은 deprecated로 유지한다. server의 수기 계약은 바꾸지 않고 APP-1151이 생성·미러한다 |
+| 실측 | 실제로 잰 구성인가 | 인계 문서의 T1 v16b·T2 b3t·T3 nC·T4 f와 계측·지시문·조건표를 열었다. 기존 품질·검색·속도 계측을 채택 근거로 사용한다. 전체 실험을 반복하지 않고 T2 요약 문구 삭제·엄격한 질문 보강·안건 범위 제거 같은 변경 부분을 구분해 확인한다. 인계 문서에 남은 운영 임베딩 후보 순위 비교는 별도로 수행한다 |
 | 경계 | 호출자·저장·대역을 봤나 | meeting/agenda/link_graph, MeetingGenerationService, meeting_results와 meeting_result_archive, meeting_archive, 입력 파서, benchmarks/meeting 및 tests의 소비자를 조사했다. server는 요청 A에 priorNotes가 없고 관계 retry가 화자 없이 돈다. web의 SHOWN_LINK_KINDS와 같은 노트 연결 제외, overviewText의 headline 우선도 후속 이슈 변경 대상이다 |
 | 되돌리기 | 복구 비용은 무엇인가 | DB 파괴 변경 없이 옛 결과 재전송을 보존한다. server 선배포가 옛 칸·배정을 받는 동안 AI rollback이 가능하다. 이미 저장·승인한 관계를 삭제하거나 재분류하지 않는다 |
 | 사람에게 물은 것 | 미확정이 남았나 | 취소 결정→할 일 허용, 약한 이어짐도 서버 전송을 사용자가 확정했다. 그래프 통합 제외·병렬화 극대화·구현 전 rules 확인도 반영했다. 제품 동작의 열린 결정은 없다 |
@@ -105,9 +105,10 @@ flowchart LR
 ### 6. 명제 검색과 관계 병렬 판정
 
 - 커밋 경계: 쌍 질문의 DTO·모델 경계, 후보 검색·조건표 연결, 같은/이전/승격 그래프 전환, 옛 모델 경로 정리로 나누어 검증한다.
-- 검색 정책 답변을 기다리는 동안 이전 회의의 기존 후보 검색은 유지하고, 그 후보의 엄격한 검증·이어짐 보존부터 연결한다. RRF 문턱이나 같은 회의 후보 수는 답변 전에 바꾸지 않는다.
+- 확정한 검색 정책: 같은 회의는 안건 범위 없이 유효 종류·앞선 시각을 통과한 명제 가운데 글자 상위 4개를 고르고 12쌍씩 판정한다. 회의 사이 RRF는 상위 12개, 문턱은 기존 운영 값 글자 0.1·의미 0.3이다. e5의 의미 문턱 0.8은 옮기지 않는다. 모두 application 정책과 YAML에서 설정한다.
 - 바꾸는 것: 기존 rank_fusion과 임베딩 port를 재사용해 지난 명제를 글자·의미·최근성 RRF 상위 12로 고른다. 같은 회의는 T3 쌍 질문을 medium으로 병렬 판정하며 뒤 명제마다 최근 앞 명제 하나를 남긴다. 이전 회의와 승격 항목은 후보→검증 두 단계로 판정한다. 같은 회의·이전 회의·승격 끝점을 보존하고 강한 관계/이어짐으로 나눈다.
-- 완료된 할 일은 server가 주는 승인 항목의 task_status로 제외한다. 원본 명제의 OPEN/CLOSED는 업무 완료 상태가 아니므로 완료라고 추측하지 않는다. 원문에서 완료 보고인 후보도 채택 판정 정의에 따라 제외한다. 벡터가 없는 항목은 의미 축에서만 빼고 센다.
+- 먼저 `input.py`·`meeting_links.py` DTO와 `meeting_input.py` 파서에 선택 task_status를 추가한다. `meeting_archive.py`는 현재/이전 명제의 None 필드를 빼서 옛 digest·snapshot을 보존한다. 이전 안건 digest 고정값과 새 상태별 parser·snapshot·digest를 검증하는 별도 커밋으로 나눈다.
+- 완료된 할 일은 server가 주는 현재/이전 명제의 task_status와 승인 항목의 현재 task_status로 양쪽에서 제외한다. 누락·null은 미상이며 원본 명제의 OPEN/CLOSED로 완료를 추측하지 않는다. 원문에서 완료 보고인 후보도 채택 판정 정의에 따라 제외한다. 벡터가 없는 항목은 의미 축에서만 빼고 센다.
 - 검증: `uv run pytest -q tests/unit/application/meeting_analysis/test_meeting_links.py tests/unit/application/meeting_analysis/test_project_candidates.py tests/unit/infrastructure/agent/meeting_analysis/test_link_graph.py`; 같은 회의 최신 선택·종류 짝·이어짐 전송·명시 대체/전체 해결·후보 밖 번호·임베딩 실패·정상 빈 후보와 전부 호출 실패의 차이를 확인한다.
 - 되돌리기: 선배포 server가 옛 관계 결과도 받으므로 옛 경로로 revert 가능하다. 승인한 관계를 바꾸지 않는다.
 
@@ -130,10 +131,8 @@ flowchart LR
 - 1~5단계는 커밋별 diff 직접 검토를 마쳤다. SUMMARY 병렬 조립까지 관련 720개 테스트가 통과했다.
 - 6단계는 쌍 DTO·구조화 출력·medium 호출과 엄격한 조건표 복원·최신 앞 명제 선택까지 준비했다. 기존 이전 회의 후보→검증 그래프에는 새 질문·조건표·이어짐 보존을 연결했다. 생성한 강한 관계는 conflicts, SUCCEEDS는 meetingLinks로 보관·전송한다. RRF 검색과 같은 회의·승격 쌍 실행 그래프 전환은 남았다.
 - 안건 표현·후보·사슬은 기존 application의 agenda 영역으로 옮겼고, 명제 조건 답의 복원·축약은 relations/relation_links.py로 분리했다. 기존 승격 후보 수집은 서버의 최신 판을 합친 뒤 완료된 할 일을 제외해 옛 색인의 열린 항목으로 되살리지 않는다.
-- 사용자 답변 대기: 같은 회의의 종류·시간 조건을 통과한 앞 명제를 전체 회의에서 글자 상위 4개로 고를지, 전부 판정할지. 요청 B에서 안건을 다시 읽지 않는 방향은 확정 사항이다.
-- 사용자 답변 대기: 이전 회의 RRF의 후보 문턱. 실험 e5의 의미 문턱 0.8을 운영 임베딩으로 옮기지 않고 기존 운영 값인 글자 0.1·의미 0.3을 사용할지 확인 중이다. 답변 전에는 새 후보 정책을 적용하지 않는다.
-- 사용자 답변 대기: 현재·이전 명제에는 업무 상태가 없으며 승격 후보 수집 결과에는 원본 명제 참조가 없다. 명제 입력에 선택 taskStatus를 싣는 방식과 AI가 승격 항목의 원본 근거를 추가 조회하는 방식 중 선택해야 양쪽 명제의 완료 제외를 구현할 수 있다. 서버의 실제 payload factory·PriorNote.Proposal과 AI 후보 DTO를 대조했고 APP-1151의 열린 질문에도 반영했다.
-- tester·전체 검사·계약 대조·server 짝 검사·운영 임베딩과 제품 품질/지연 측정은 아직 완료하지 않았다.
+- 사용자가 세 가지 추천안을 모두 확정했다. 같은 회의의 전체 범위 글자 상위 4개·12쌍 묶음, RRF의 기존 운영 문턱·상위 12개, server의 선택 taskStatus 입력을 적용한다. APP-1151에 현재·이전 명제의 실제 업무 상태를 일괄 조회하는 변경을 반영했다.
+- tester·전체 검사·계약 대조·server 짝 검사·운영 임베딩 후보 순위 비교는 아직 완료하지 않았다. 기존 T1~T4 계측을 미실행으로 취급하거나 전체 품질·지연 실험 재수행을 요구하지 않는다.
 
 ## 마지막 관문
 
@@ -141,7 +140,7 @@ flowchart LR
 
 그 뒤 레지스트리 검증 전문 `uv run ruff check . && uv run mypy && uv run lint-imports --cache-dir .cache/import-linter && uv run pytest`와 `uv run ruff format --check .`를 실행한다. 계약 대조는 `DOCS_CONTRACT_REF=origin/docs/app-604/final-summary REQUIRE_CONTRACT_TESTS=1`로 건너뛰지 않고 실행한다. `uv run pytest -m "pair and not eval"`는 APP-1151 구현이 반영된 `heymoa-app:local` 이미지로 저장·조회까지 확인한다. 이미지·상대 구현이 없어 못 돌면 미실행으로 남기고 마감하지 않는다.
 
-실험 입력·정답·manifest를 먼저 확인하고 승인된 비용 범위 안에서 운영 임베딩의 후보 담김과 요약/관계 품질·callback/노드별 시간을 기록한다. 주입/실제 데이터와 기존 실험/제품 이관 측정을 구별한다. 새 과금 승인이 필요하면 실행 전에 묻는다. 검사·짝 검증과 diff 직접 검토 뒤에만 아티팩트·PR·독립 리뷰·마감 단계로 간다. 배포는 계약→APP-1151 server→AI→APP-1152 web→옛 칸 제거 순서를 지킨다.
+기존 T1~T4의 실험 입력·정답·manifest·결과를 채택 근거로 보존한다. 전체 품질·지연 실험 재수행은 완료 조건이 아니다. 이관 코드의 출력·실패 격리·병렬 실행과 이관 중 바뀐 입력·지시문을 확인하고, 인계 문서에서 미룬 운영 임베딩 후보 순위 비교만 별도로 기록한다. 새 과금 승인이 필요하면 실행 전에 묻는다. 검사·짝 검증과 diff 직접 검토 뒤에만 아티팩트·PR·독립 리뷰·마감 단계로 간다. 배포는 계약→APP-1151 server→AI→APP-1152 web→옛 칸 제거 순서를 지킨다.
 
 ## 안 하는 것
 
