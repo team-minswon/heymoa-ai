@@ -71,7 +71,7 @@ async def embeddings(request: Request) -> dict[str, Any]:
         "object": "list",
         "model": payload.get("model", "fake"),
         "data": [
-            {"object": "embedding", "index": index, "embedding": [0.0] * 1536}
+            {"object": "embedding", "index": index, "embedding": [1.0, *([0.0] * 1535)]}
             for index in range(count)
         ],
         "usage": {"prompt_tokens": 0, "total_tokens": 0},
