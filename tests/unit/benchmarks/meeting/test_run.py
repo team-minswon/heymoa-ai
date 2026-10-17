@@ -57,7 +57,7 @@ async def test_회의_뒤_분석은_관계_다듬기와_평가를_부르지_않�
     assert {"LinksOutput", "EvaluationOutput"} & set(gateway.formats) == set()
 
 
-async def test_안건_요약을_켜면_요약을_한_번에_만들지_않고_안건마다_해석한다() -> None:
+async def test_안건_해석을_모은_뒤_회의_정리를_한_번_만듭니다() -> None:
     gateway = MeetingGateway()
     await analyze_meeting(
         CASE,
@@ -66,7 +66,7 @@ async def test_안건_요약을_켜면_요약을_한_번에_만들지_않고_안
         models=_models(gateway),
         prompts=PROMPTS,
     )
-    assert {"SummaryOutput", "ReadingOutput"} & set(gateway.formats) == {"ReadingOutput"}
+    assert gateway.formats == ["SettleOutput", "AgendaProseOutput", "MeetingOverviewOutput"]
 
 
 async def test_요청한_영역만_결과로_낸다() -> None:
