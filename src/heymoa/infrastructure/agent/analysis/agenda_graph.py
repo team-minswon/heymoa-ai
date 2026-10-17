@@ -168,14 +168,8 @@ def _agendas_node(
 
 
 def _settled_state(settled: SettledAgendas) -> _State:
-    segments = tuple(
-        replace(segment, title=clean_summary_text(segment.title) or None)
-        if segment.title is not None
-        else segment
-        for segment in settled.agendas.segments
-    )
     return {
-        "agendas": replace(settled.agendas, segments=segments),
+        "agendas": settled.agendas,
         "segmentation": settled.segmentation,
         "as_of": settled.as_of,
     }
@@ -223,6 +217,8 @@ def _read_node(generator: AgendaSummaryGenerator, seconds: float) -> Any:
 
 def _fallback_section(agendas: Agendas, ordinal: int) -> AgendaSectionDto:
     section = build_fallback_section(agendas, ordinal)
+    if agendas.segments[ordinal - 1].title:
+        return section
     return replace(section, title=clean_summary_text(section.title) or f"안건 {ordinal}")
 
 

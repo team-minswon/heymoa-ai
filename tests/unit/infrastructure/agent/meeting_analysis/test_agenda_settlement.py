@@ -92,6 +92,19 @@ async def test_확정이_정한_제목을_해석_제목이_덮지_않습니다()
     assert titles(summary) == ["안건 제목"]
 
 
+@pytest.mark.parametrize("title", ["[긴급] 명제 묶음 검토", "Sprint Planning", "D1 출시"])
+@pytest.mark.parametrize("fails", [False, True])
+async def test_저장된_안건_제목은_모델_출력으로_다시_거르지_않습니다(
+    title: str, fails: bool
+) -> None:
+    prior = Prior(NoteAgendasDto(40, (kept(1, title, 1, 2, 3),)))
+    generator = Generator(reading=RuntimeError("해석 실패")) if fails else Generator()
+
+    summary = await summarize(decisions(3), generator, prior=prior)
+
+    assert [(s.agenda_id, s.title) for s in summary.result.sections] == [(Tsid(501), title)]
+
+
 async def test_소속이_없어진_회의_중_안건은_요약에서_빠집니다() -> None:
     settler = Settler((("예산", ()), ("일정", None)))
 
