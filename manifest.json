@@ -1,10 +1,10 @@
 {
   "issue": "APP-604",
   "phase": "running",
-  "paid_runs": 4,
+  "paid_runs": 7,
   "budget_status": "user-approved",
   "product_sha": "d1940f6ea",
-  "definition_sha256": "b47a1401834bf898a9f628607d84340e454d14dbff7e0bd6a7ca6253963d2387",
+  "definition_sha256": "d8527cdf6b0a0037defdfd6fc6d99ac100601d0d16f85a22675e224af6729701",
   "source_sha256": {
     "/home/min/heymoa-experiments/cross-meeting-links/series/CD-X.json": "a6bb0323e4d7eb5132c02306cafce3b389d1077af727571ee172dd91a43451f2",
     "/home/min/heymoa-experiments/cross-meeting-links/series/ami_ES2002.json": "9431e2486dc15ea468fac4e813e4761b71c2dd9764750d07a5f2cf482a2a1780",
@@ -47,18 +47,20 @@
   },
   "runner_sha256": {
     "audit_t4.py": "0ffcccf785e44b4873da37611bbb80578a9783221bdf3b62a01cc4cbe34eec20",
-    "gateway_runtime.py": "bba56e2309fa320932de29dad27f0a066fd20bc3f340fc0faeb46819f64c83b5",
+    "gateway_runtime.py": "68748f156dc7da9bf973b034c9d5fe95bd7823080b9f29b715ffdb6c582af0d8",
     "native_inputs.py": "bf3ba72de726d1e1c06819730cf73dec7681eb96890d1d9c030a5203395aaf90",
     "prior_retrieval.py": "f65187969da87837a3ca9f363b120787ac1b4ac73bf0fbf748c3b8a94f91a889",
-    "run_within.py": "47512bc05555f2d1b4e8894133faf9e70447049c21e2d61dac5fe696a43082f3",
+    "run_within.py": "88f2e2f65ec0458d5955ef287c348bebbe33a8f5d1fd78b58e678a89f3c3b790",
     "within_retrieval.py": "c7ebd7e72115570904e56a5c35f74b5e74d0a85635272f90670244548369f9dc",
-    "run_prior.py": "c17ce570335a434b8cabb59f42ee1e3c4bcd85ff14da593cd7f27ec36357446c",
+    "run_prior.py": "54a2b5853f81bc670274cd6d262e78739995ea8ca3e30f3cee795fd81dff280f",
     "run_agenda.py": "8b412097df0d9921cd7c28d971828ad6cfdd0495540e08100d7d2f264e7e70dd",
-    "smoke_native.py": "0a1faff54efbcbdf825a18570d18cfce4a318395f6e9e5e569084c840587d82c",
+    "smoke_native.py": "f9df0dcfb20710d6d86035293da6c938e0b6c4b28125398d182dded0cdf35b71",
     "cost_reservations.py": "23e2c11ce667930b40524922ca4f5c85871e8e0d92548535c5bc79c4434f39ed",
     "check_cost_reservations.py": "93e1e73c5d2e684a7cf8b2e221b506eeabe67dfa19e0297e108d1a56bdfa5e44",
     "run_summary.py": "420217828428c3362ff6f57770875e6f9e8f0e2c9474ace535ff1b11142c0925",
-    "score_native.py": "2cf3520e140c26360b2312399e30dc88aed8ffe039f3045c87543407abc364fc"
+    "score_native.py": "2723c65f028fb99f3367d7ff60c45cac70275c3809ef95ad6809215fb969e247",
+    "within_pair_trace.py": "4bffa5b2b343cd76f999e6c55a3175c0748abfe1a6904a7b0b3f7646da4d1c39",
+    "probe_replacement.py": "ca4332c817437178dfada9598bba7281c5c39535accfaaf9bd0e575ca0615c87"
   },
   "free_results": {
     "audit-t4.json": "4687140e127d7e4887bc6f2ae121194185bae73940f95142aea1345f741f8f78",
@@ -166,9 +168,18 @@
   "paid_completed": [
     "operating-embedding-approved-01",
     "within-k4-b12-medium-r1-fixed",
-    "within-k8-b12-medium-tune-r1"
+    "within-k8-b12-medium-tune-r1",
+    "within-k8-b12-medium-clarified-tune-r1",
+    "within-k8-b12-low-clarified-tune-r1",
+    "within-k8-b24-medium-clarified-tune-r1"
   ],
   "paid_in_progress": [
-    "within-k8-b12-medium-clarified-tune-r1"
-  ]
+    "within-k8-b6-medium-clarified-tune-r1"
+  ],
+  "prompt_variants_sha256": {
+    "prompts-initial.yml": "431ad3e969ee87419e98b41055314445aff1c5a3b371b32142aaf17c193e9a52",
+    "prompts-explicit-replacement.yml": "252766244aac581c1b6f87fb4927dc0927427c5aaf0f1cbcfa1c1c44d5b305ba"
+  },
+  "diagnostic_plan": "조정용 세 취소 쌍만 실제 회의 식별자와 근거로 별도 진단합니다. 지침 효과가 있으면 전체 조정 묶음에서 비교하며 진단 자체는 전체 품질·지연 근거가 아닙니다.",
+  "pair_stage_audit": "보존 HTTP 요청·완료 응답을 제품 쌍 변환기와 최근 하나 선택으로 복원해 실제 최종 결과와 일치함을 단언합니다. 후보 누락·판정 누락·최신 선택으로 빠진 쌍을 구분합니다."
 }
