@@ -18,12 +18,14 @@ from heymoa.application.dto.meeting_analysis.meeting_links import (
     LinkVerifyInputDto,
     MeetingLinkDto,
 )
+from heymoa.application.dto.meeting_analysis.project_relation import ProjectRelationInputDto
 from heymoa.application.dto.meeting_analysis.result import AnalysisRegion
 from heymoa.application.dto.meeting_analysis.settled_agendas import Agendas
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.meeting_analysis import MeetingLinkJudge, TextEmbedder
 from heymoa.application.policies.meeting_analysis import MeetingLinksPolicy
 from heymoa.application.services.meeting_analysis.relations.meeting_links import (
+    approved_candidate_calls,
     candidate_calls,
     candidate_sources,
     hypotheses_from,
@@ -98,6 +100,17 @@ class LangGraphMeetingLinker:
         )
         return tuple(state.get("links", []))
 
+    async def link_projects(
+        self, inputs: ProjectRelationInputDto, run_id: Tsid
+    ) -> tuple[MeetingLinkDto, ...]:
+        calls = approved_candidate_calls(inputs, self._policy)
+        if not calls:
+            return ()
+        state = await self._links.ainvoke(
+            {"run_id": run_id, "calls": calls}, self._config(run_id, "link-approved-items")
+        )
+        return tuple(state.get("links", []))
+
     async def link_agendas(
         self, inputs: MeetingInputDto, agendas: Agendas, run_id: Tsid
     ) -> tuple[AgendaLinkDto, ...]:
@@ -149,6 +162,8 @@ def _shortlist_node(
     report_failure: _ReportFailure,
 ) -> Any:
     async def node(state: _LinkState) -> _LinkState:
+        if "calls" in state:
+            return {}
         inputs = state["inputs"]
         past = past_items(inputs.prior_notes, policy)
         sources = candidate_sources(inputs, policy)
