@@ -174,15 +174,15 @@ async def _run(
         meeting = series.meetings[index]
         inputs = _inputs(series, index)
         started = time.monotonic()
-        links, agenda = await asyncio.gather(
-            linker.link_meetings(inputs, Tsid(index)),
+        analysis, agenda = await asyncio.gather(
+            linker.analyze_meetings(inputs, Tsid(index)),
             linker.link_agendas(inputs, _agendas(meeting, inputs), Tsid(index)),
         )
         seconds = round(time.monotonic() - started, 1)
     past = {p.id: (m, p) for m in series.meetings[:index] for p in m.inputs.proposals}
     here = {p.id: p for p in meeting.inputs.proposals}
     rows = []
-    for link in links:
+    for link in analysis.links:
         source = here[str(link.source.id)]
         target_meeting, target = past[str(link.target.id)]
         rows.append(

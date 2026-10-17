@@ -108,9 +108,9 @@ async def test_첫_회의도_안건_확정_없이_뒤_명제마다_최근_앞_�
         }
     )
     linker = LangGraphMeetingLinker(build(model), Embedder(), POLICY, 4)
-    links = await linker.link_meetings(inputs, Tsid(90))
+    result = await linker.analyze_meetings(inputs, Tsid(90))
 
-    assert [(link.source.id, link.target.id, link.fate) for link in links] == [
+    assert [(link.source.id, link.target.id, link.fate) for link in result.links] == [
         (Tsid(2), Tsid(1), LinkFate.SUPERSEDES),
         (Tsid(3), Tsid(2), LinkFate.SUPERSEDES),
     ]
@@ -128,9 +128,9 @@ async def test_회의_안_쌍_판정은_이전_회의_임베딩을_기다리지_
 
     linker = LangGraphMeetingLinker(judge, BlockingEmbedder(), POLICY, 4)
     with anyio.fail_after(2):
-        links = await linker.link_meetings(_with_prior(_meeting(meeting)), Tsid(90))
+        result = await linker.analyze_meetings(_with_prior(_meeting(meeting)), Tsid(90))
 
-    assert len(links) == 2
+    assert len(result.links) == 2
 
 
 async def test_쌍_묶음들이_앞선_묶음의_완료를_기다리지_않고_시작합니다(
@@ -152,9 +152,9 @@ async def test_쌍_묶음들이_앞선_묶음의_완료를_기다리지_않고_�
         ParallelJudge(), Embedder(), POLICY.model_copy(update={"pair_batch": 1}), 4
     )
     with anyio.fail_after(2):
-        links = await linker.link_meetings(_meeting(meeting), Tsid(90))
+        result = await linker.analyze_meetings(_meeting(meeting), Tsid(90))
 
-    assert len(links) == 2
+    assert len(result.links) == 2
 
 
 async def test_한_쌍_묶음의_실패가_다른_묶음의_관계를_없애지_않습니다(
@@ -172,9 +172,9 @@ async def test_한_쌍_묶음의_실패가_다른_묶음의_관계를_없애지_
     linker = LangGraphMeetingLinker(
         PartialJudge(), Embedder(), POLICY.model_copy(update={"pair_batch": 1}), 4, stages.append
     )
-    links = await linker.link_meetings(_meeting(meeting), Tsid(90))
+    result = await linker.analyze_meetings(_meeting(meeting), Tsid(90))
 
-    assert ([(link.source.id, link.target.id) for link in links], stages) == (
+    assert ([(link.source.id, link.target.id) for link in result.links], stages) == (
         [(Tsid(3), Tsid(2))],
         ["relation_pairs"],
     )
@@ -193,11 +193,11 @@ async def test_실제_완료_업무를_쌍_양쪽에서_빼고_다른_관계를_
             last,
         ),
     )
-    links = await LangGraphMeetingLinker(Judge(), Embedder(), POLICY, 4).link_meetings(
+    result = await LangGraphMeetingLinker(Judge(), Embedder(), POLICY, 4).analyze_meetings(
         inputs, Tsid(90)
     )
 
-    assert [(link.source.id, link.target.id) for link in links] == [(Tsid(3), Tsid(1))]
+    assert [(link.source.id, link.target.id) for link in result.links] == [(Tsid(3), Tsid(1))]
 
 
 async def test_쌍_판정_취소는_빈_관계나_묶인_예외로_바꾸지_않습니다(
@@ -215,7 +215,7 @@ async def test_쌍_판정_취소는_빈_관계나_묶인_예외로_바꾸지_않
 
     stages: list[str] = []
     linker = LangGraphMeetingLinker(BlockingJudge(), Embedder(), POLICY, 4, stages.append)
-    task = asyncio.create_task(linker.link_meetings(_meeting(meeting), Tsid(90)))
+    task = asyncio.create_task(linker.analyze_meetings(_meeting(meeting), Tsid(90)))
     with anyio.fail_after(2):
         await judge.started.wait()
         task.cancel()

@@ -83,11 +83,6 @@ class LangGraphMeetingLinker:
         self._pairs = RelationPairGraph(judge, policy, max_concurrency, quietly)
         self._agendas = AgendaLinkGraph(judge, embedder, policy, max_concurrency, quietly)
 
-    async def link_meetings(
-        self, inputs: MeetingInputDto, run_id: Tsid
-    ) -> tuple[MeetingLinkDto, ...]:
-        return (await self.analyze_meetings(inputs, run_id)).links
-
     async def analyze_meetings(
         self, inputs: MeetingInputDto, run_id: Tsid
     ) -> RelationCallResultDto:
@@ -115,11 +110,6 @@ class LangGraphMeetingLinker:
             {"run_id": run_id, "inputs": inputs}, self._config(run_id, "link-meetings")
         )
         return _call_result(state)
-
-    async def link_projects(
-        self, inputs: ProjectRelationInputDto, run_id: Tsid
-    ) -> tuple[MeetingLinkDto, ...]:
-        return (await self.analyze_projects(inputs, run_id)).links
 
     async def analyze_projects(
         self, inputs: ProjectRelationInputDto, run_id: Tsid

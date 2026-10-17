@@ -98,8 +98,8 @@ async def test_후보_호출이_실패하면_연결_없이_끝나고_실패를_�
     structured_meeting: MeetingInputDto,
 ) -> None:
     stages: list[str] = []
-    links = await _linker(stages).link_meetings(_with_prior(structured_meeting), Tsid(1))
-    assert (links, set(stages)) == ((), {"link_candidate", "relation_pairs"})
+    result = await _linker(stages).analyze_meetings(_with_prior(structured_meeting), Tsid(1))
+    assert (result.links, set(stages)) == ((), {"link_candidate", "relation_pairs"})
 
 
 async def test_임베딩이_실패하면_안건_이어짐_없이_끝나고_실패를_셉니다(
