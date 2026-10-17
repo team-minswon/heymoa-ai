@@ -5,7 +5,7 @@ FastAPI + LangGraph, **내부 전용**. 브라우저는 절대 여기 직접 닿
 
 책임은 셋이다:
 
-1. 회의 분석. SQS 큐에서 요청 ID를 받아 본문을 heymoa-server `GET /internal/v1/meeting-analyses/{requestId}`로 되묻고, 영역(요청 A SUMMARY·RELATIONS, 요청 B ITEM_ENRICHMENT)을 정해지는 대로 heymoa-server로 callback(RUNNING 누적 → TERMINAL)
+1. 회의 분석. SQS 큐에서 요청 ID를 받아 본문을 heymoa-server `GET /internal/v1/meeting-analyses/{requestId}`로 되묻고, 지정 영역을 heymoa-server로 callback(RUNNING 누적 → TERMINAL). APP-604의 새 배정은 요청 A SUMMARY, 화자 분리 뒤 요청 B RELATIONS·ITEM_ENRICHMENT다. server 선배포 전환 동안 옛 영역 조합도 계속 받는다
 2. 프로젝트 분석(개념 요약). 별도 SQS 큐에서 요청 ID를 받아 heymoa-server `GET /internal/v1/project-analyses/{requestId}`로 본문을 되묻고, 개념 요약이 끝나면 callback. 회의와 일꾼을 따로 둔다(큐마다 2)
 3. `POST /internal/v1/agent-chats/{chatId}/messages`. 202로 끊고 LangGraph 루프의 프레임을 Valkey Stream `heymoa:turn:{turnId}` 에 쓴다
 
