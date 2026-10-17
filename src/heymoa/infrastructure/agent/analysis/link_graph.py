@@ -5,6 +5,7 @@ import operator
 from collections.abc import Awaitable, Callable
 from typing import Annotated, Any, TypedDict
 
+import anyio
 from langchain_core.runnables import RunnableConfig
 from langgraph.graph import END, START, StateGraph
 from langgraph.types import Send
@@ -30,7 +31,9 @@ from heymoa.application.services.meeting_analysis.relations.meeting_links import
     past_items,
     verify_batches,
 )
+from heymoa.application.services.task_groups import unwrap_error
 from heymoa.infrastructure.agent.analysis.agenda_link_graph import AgendaLinkGraph
+from heymoa.infrastructure.agent.analysis.relation_pair_graph import RelationPairGraph
 
 __all__ = ["LangGraphMeetingLinker"]
 
@@ -68,9 +71,26 @@ class LangGraphMeetingLinker:
         self._max_concurrency = max_concurrency
         quietly = _quietly(report_failure)
         self._links = _build_link_graph(judge, embedder, policy, quietly, report_failure)
+        self._pairs = RelationPairGraph(judge, policy, max_concurrency, quietly)
         self._agendas = AgendaLinkGraph(judge, embedder, policy, max_concurrency, quietly)
 
     async def link_meetings(
+        self, inputs: MeetingInputDto, run_id: Tsid
+    ) -> tuple[MeetingLinkDto, ...]:
+        results: dict[str, tuple[MeetingLinkDto, ...]] = {}
+
+        async def run(name: str, work: Callable[[], Awaitable[tuple[MeetingLinkDto, ...]]]) -> None:
+            results[name] = await work()
+
+        try:
+            async with anyio.create_task_group() as group:
+                group.start_soon(run, "within", lambda: self._pairs.ainvoke(inputs, run_id))
+                group.start_soon(run, "prior", lambda: self._link_prior(inputs, run_id))
+        except BaseExceptionGroup as grouped:
+            raise unwrap_error(grouped) from None
+        return results["within"] + results["prior"]
+
+    async def _link_prior(
         self, inputs: MeetingInputDto, run_id: Tsid
     ) -> tuple[MeetingLinkDto, ...]:
         state = await self._links.ainvoke(
