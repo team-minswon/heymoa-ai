@@ -1,6 +1,8 @@
 """실제 SDK가 스트림 실패를 넘기는 모양으로 유한 재시도를 확인합니다."""
 
 import json
+import logging
+import re
 
 import httpx
 import openai
@@ -108,3 +110,26 @@ async def test_권한_거부와_명시적_요청_오류는_다시_보내지_않�
     with pytest.raises(openai.APIError):
         await _call(gateway, meeting)
     assert gateway.calls == 1
+
+
+async def test_파싱_실패_후_복구해도_실패한_응답의_토큰을_합산합니다(
+    meeting: MeetingInputDto, caplog: pytest.LogCaptureFixture
+) -> None:
+    class InvalidThenValid(Gateway):
+        def _reply(self, schema: str) -> object:
+            return {"assignments": None} if self.calls == 1 else {"assignments": []}
+
+    with caplog.at_level(logging.INFO, logger="heymoa.infrastructure.observability.metrics"):
+        await _call(InvalidThenValid("unused", failures=0), meeting)
+    message = next(
+        record.getMessage()
+        for record in caplog.records
+        if "feature=meeting_assignments " in record.getMessage()
+    )
+    fields = dict(re.findall(r"(\w+)=([^ ]+)", message))
+
+    assert (
+        fields["prefill_tokens"],
+        fields["cache_read_tokens"],
+        fields["output_tokens"],
+    ) == ("200", "80", "40")
