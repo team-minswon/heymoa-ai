@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>APP-604 · 회의 뒤 분석 이관</title>
+<style>
+:root{color-scheme:light;--ink:#182b36;--muted:#526672;--line:#d5e0e3;--paper:#f3f6f5;--blue:#126683;--green:#16725a;--amber:#875b14}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.7 system-ui,sans-serif}main{max-width:1160px;margin:0 auto;padding:40px 24px 64px}h1{font-size:32px;line-height:1.3;margin:8px 0 16px}h2{font-size:22px;margin:0 0 16px}p{margin:8px 0 16px}.eyebrow{color:var(--blue);font-weight:700}.muted{color:var(--muted)}.panel{background:white;border:1px solid var(--line);border-radius:12px;padding:24px;margin-top:24px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:20px}.badge{display:inline-block;background:#fff0ce;color:var(--amber);padding:3px 12px;border-radius:18px;font-size:14px;font-weight:650}table{border-collapse:collapse;width:100%;font-size:15px}th,td{text-align:left;vertical-align:top;border-bottom:1px solid var(--line);padding:12px 10px}th{color:var(--muted);font-weight:600}code{font-size:.9em;background:#edf2f3;padding:2px 5px;border-radius:4px}a{color:var(--blue)}li{margin:6px 0}details{border-top:1px solid var(--line);padding-top:14px;margin-top:18px}summary{cursor:pointer;font-weight:600}svg{width:100%;height:auto;display:block}.node{fill:#eff6f8;stroke:#96bcc9;stroke-width:1.5}.output{fill:#eaf5ef;stroke:#96c5ad;stroke-width:1.5}.boundary{fill:#f7f9fa;stroke:#d5e0e3;stroke-dasharray:5 4}.arrow{fill:none;stroke:#526672;stroke-width:1.5;marker-end:url(#arrow)}svg text{fill:#182b36;font:15px system-ui,sans-serif;text-anchor:middle}.small{font-size:13px}@media(max-width:760px){main{padding:24px 16px}.grid{grid-template-columns:1fr}.panel{padding:18px}.diagram{overflow-x:auto}.diagram svg{min-width:850px}h1{font-size:26px}}
+</style>
+<main>
+<div class="eyebrow">APP-604 / HeyMoa AI</div>
+<h1>회의 뒤 요약과 관계 판정의 병렬 처리</h1>
+<p>회의 종료 직후에는 핵심 요약을, 화자 분리 뒤에는 관계와 담당·기한을 처리합니다. 독립 호출은 함께 실행하고 실제 입력 의존이 있는 단계만 기다립니다.</p>
+<span class="badge" id="completion-status">전체 검사 통과 · 관계 비교 실험 진행 중 · 실서버 검증 대기</span>
+
+<section class="panel diagram" aria-labelledby="flow-title">
+<h2 id="flow-title">요청부터 영역별 결과까지</h2>
+<svg viewBox="0 0 1100 465" role="img" aria-labelledby="diagram-title diagram-description">
+<title id="diagram-title">SUMMARY·RELATIONS·ITEM_ENRICHMENT의 독립 실행</title>
+<desc id="diagram-description">요청 A는 안건을 확정한 뒤 안건 해석과 안건 연결을 병렬 실행합니다. 모든 해석을 모아 헤드라인과 정리를 만들고 연결 결과와 합쳐 SUMMARY를 냅니다. 요청 B는 같은 회의·이전 회의·승격 항목의 관계 판정과 담당·기한을 독립 실행합니다. 각 영역은 끝나는 대로 보관하고 서버에 callback합니다.</desc>
+<defs><marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8" fill="#526672"/></marker></defs>
+<rect class="boundary" x="10" y="65" width="510" height="300" rx="12"/>
+<rect class="boundary" x="545" y="65" width="270" height="300" rx="12"/>
+<rect class="boundary" x="840" y="65" width="250" height="300" rx="12"/>
+<rect class="node" x="145" y="5" width="240" height="42" rx="8"/><text x="265" y="32">요청 A · 화자 없음</text>
+<rect class="node" x="650" y="5" width="330" height="42" rx="8"/><text x="815" y="32">요청 B · 화자 분리 뒤</text>
+<path class="arrow" d="M265 47V83"/><path class="arrow" d="M815 47V58H680V110"/><path class="arrow" d="M815 58H965V110"/>
+<rect class="node" x="155" y="85" width="220" height="42" rx="8"/><text x="265" y="112">안건 확정 · 한 번</text>
+<path class="arrow" d="M265 127V147H135V170"/><path class="arrow" d="M265 147H395V170"/>
+<rect class="node" x="30" y="170" width="210" height="48" rx="8"/><text x="135" y="199">안건별 병렬 해석</text>
+<rect class="node" x="290" y="170" width="210" height="48" rx="8"/><text x="395" y="199">회의 안·밖 안건 연결</text>
+<path class="arrow" d="M135 218V243"/>
+<rect class="node" x="30" y="245" width="210" height="42" rx="8"/><text x="135" y="272">해석 모으기 → 전체 정리</text>
+<path class="arrow" d="M135 287V302H265V320"/><path class="arrow" d="M395 218V302H265"/>
+<rect class="output" x="155" y="322" width="220" height="32" rx="8"/><text x="265" y="344">SUMMARY</text>
+<rect class="node" x="560" y="112" width="240" height="145" rx="8"/>
+<text x="680" y="142">관계 분기 병렬 판정</text>
+<text x="680" y="177">같은 회의 · 이전 회의</text>
+<text x="680" y="207">프로젝트 승격 항목</text>
+<text class="small" x="680" y="238">후보 → 조건 검증 / 쌍 판정</text>
+<path class="arrow" d="M680 257V320"/>
+<rect class="output" x="565" y="322" width="230" height="32" rx="8"/><text x="680" y="344">RELATIONS</text>
+<rect class="node" x="860" y="112" width="210" height="145" rx="8"/>
+<text x="965" y="175">담당 · 기한</text><text class="small" x="965" y="207">요약·관계를 기다리지 않음</text>
+<path class="arrow" d="M965 257V320"/>
+<rect class="output" x="850" y="322" width="230" height="32" rx="8"/><text x="965" y="344">ITEM_ENRICHMENT</text>
+<path class="arrow" d="M265 354V400"/><path class="arrow" d="M680 354V400"/><path class="arrow" d="M965 354V400"/>
+<rect class="output" x="75" y="402" width="950" height="42" rx="8"/><text x="550" y="429">각 영역이 완료되는 대로 결과 보관 · 누적/종결 callback</text>
+</svg>
+<p class="muted">본문·정리는 연결 판정을 기다리지 않습니다. SUMMARY 결과 조립은 두 분기를 모두 기다립니다. 실제 모델 호출은 공유 상한 16 안에서 실행합니다.</p>
+</section>
+
+<div class="grid">
+<section class="panel"><h2>결과와 관계</h2><ul>
+<li>헤드라인·회의 정리·안건 제목과 요약을 만듭니다. 세부 결정·할 일은 명제 카드가 맡습니다.</li>
+<li>강한 관계는 <code>conflicts</code>, 약한 이어짐도 <code>meetingLinks / SUCCEEDS</code>로 보관·전송합니다.</li>
+<li>같은 회의에서는 뒤 명제별 강한 관계 중 최근 하나를 우선합니다. 없으면 최근 이어짐 하나를 남깁니다.</li>
+<li>대안 없는 철회는 취소입니다. 구체적인 대체 방안이 있어야 바뀜으로 판정합니다.</li>
+</ul></section>
+<section class="panel"><h2>호환과 실패 처리</h2><ul>
+<li>새 생성의 옛 칸은 빈 목록으로 보내고, 옛 보관 결과는 원래대로 재전송합니다.</li>
+<li>명시적으로 완료된 할 일은 관계 양쪽에서 제외합니다. 누락된 업무 상태를 완료로 추측하지 않습니다.</li>
+<li>단위 실패와 정상 빈 판정을 구별하며 성공한 다른 묶음의 결과를 보존합니다. 취소는 전파합니다.</li>
+<li>저장된 안건 제목과 ID는 보존하며 새 모델 제목은 출력 경계에서 거릅니다. 단위 기한은 호출 자리를 얻은 뒤 시작하고 전체 기한에는 대기도 포함합니다.</li>
+<li><code>effort none</code> 출력의 번호·표식·깨진 꼬리·한글 없는 영어 문장을 거릅니다. 빈 결과를 원문으로 복구하지 않습니다.</li>
+</ul></section>
+</div>
+
+<section class="panel"><h2>검증 기록</h2>
+<table><thead><tr><th>범위</th><th>확인한 것</th><th>제한</th></tr></thead><tbody>
+<tr><td>안건 연결 비교</td><td>11회의에서 3개/low·6개/medium·1개/medium을 비교해 3개/medium을 유지했습니다. 미사용 15회의도 실제 실행했습니다.</td><td>합의 정답만 채점하며 판정자 불일치와 미주석을 별도 기록했습니다.</td></tr>
+<tr><td>전체 SUMMARY</td><td>대표 출처 3건·28호출이 대체·누락 없이 완료됐습니다.</td><td>내용 품질 정답 채점과 실서버 왕복을 대신하지 않습니다.</td></tr>
+<tr><td>관계 선택 독립 tester</td><td>병렬 완료 순서와 강한 묶음 실패 뒤 정상 이어짐 보존을 확인했습니다. 임시 결함을 넣으면 검사가 실패했습니다.</td><td>모델의 실제 의미 판정은 별도 비교 실험으로 확인합니다.</td></tr>
+<tr id="relation-measurement"><td>관계 모델 비교</td><td>확정한 강약 우선순위와 철회 정의로 실제 제품 경로를 비교하고 있습니다.</td><td>과거 응답의 무료 재계산을 새 지연·비용으로 세지 않습니다.</td></tr>
+<tr id="final-checks"><td>최종 검사·독립 검토</td><td>4566be1e에서 4,749 passed·1 xfailed이며 Ruff·포맷·타입·의존 검사도 통과했습니다.</td><td>독립 사전 검토의 제목·대기 시간·퇴역 소비자 지적을 수정했습니다. 정식 PR 전체 리뷰는 남아 있습니다.</td></tr>
+<tr><td>APP-1151 실서버 pair</td><td>미실행입니다. 새 계약을 구현한 서버 이미지가 필요합니다.</td><td>기존 로컬 이미지는 abstract·SUMMARY agendaLinks를 지원하지 않습니다.</td></tr>
+</tbody></table>
+<details><summary>배포와 되돌리기</summary><p>계약 → APP-1151 server의 새/옛 동시 수용 → AI → APP-1152 web → server 옛 칸 제거 순서입니다. APP-1151 배포 전에는 이 AI 변경을 배포하지 않습니다. 먼저 배포된 server가 옛 칸을 계속 받는 동안 AI를 되돌릴 수 있으며, 기존 저장 결과나 사람 승인은 삭제·재분류하지 않습니다.</p></details>
+</section>
+<p class="muted">설계: <a href="https://github.com/team-minswon/docs/blob/c00c458/projects/PRO-48-%EB%AA%85%EC%A0%9C-%EA%B4%80%EA%B3%84-%EC%98%A8%ED%86%A8%EB%A1%9C%EC%A7%80-%EC%9E%AC%EC%A0%95%EB%A6%BD/spec/APP-604/spec.md">spec c00c458</a> · <a href="plan.md">구현 계획</a> · <a href="https://linear.app/minswon/issue/APP-604">APP-604</a></p>
+</main>
+</html>
