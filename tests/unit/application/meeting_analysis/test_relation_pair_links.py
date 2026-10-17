@@ -148,3 +148,32 @@ def test_자기_뒤_명제와_입력에_없는_revision은_앞_명제로_고르�
     )
 
     assert latest_same_meeting_links(inputs, links) == ()
+
+
+@pytest.mark.parametrize("reverse", [False, True])
+@pytest.mark.parametrize(
+    ("old_fate", "recent_fate", "choose_old"),
+    [
+        (LinkFate.CANCELS, LinkFate.SUCCEEDS, True),
+        (LinkFate.SUCCEEDS, LinkFate.CONFLICTS_WITH, False),
+        (LinkFate.CANCELS, LinkFate.CONFLICTS_WITH, False),
+    ],
+)
+def test_강한_관계를_우선하고_같은_강도에서는_최근_하나만_남깁니다(
+    meeting: MeetingInputDto,
+    reverse: bool,
+    old_fate: LinkFate,
+    recent_fate: LinkFate,
+    choose_old: bool,
+) -> None:
+    inputs = ordered(meeting)
+    last, recent, old = inputs.proposals
+    links = tuple(
+        MeetingLinkDto(last.reference, inputs.note_id, target.reference, fate, (3,), "근거입니다.")
+        for target, fate in zip((old, recent), (old_fate, recent_fate), strict=True)
+    )
+    found = latest_same_meeting_links(inputs, tuple(reversed(links)) if reverse else links)
+
+    assert [(link.target, link.fate) for link in found] == [
+        (old.reference, old_fate) if choose_old else (recent.reference, recent_fate)
+    ]

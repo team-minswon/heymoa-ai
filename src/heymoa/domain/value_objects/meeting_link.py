@@ -14,6 +14,7 @@ class LinkCondition(StrEnum):
     CLOSED = "closed"
     INCOMPATIBLE = "incompatible"
     REPLACES = "replaces"
+    """앞 결정을 구체적인 다른 방안으로 대체하기로 정했다는 명시적 근거입니다."""
     CANCELS = "cancels"
     CONTINUES = "continues"
     """실행·구체화·중복을 제외하고 같은 대상을 계속 논의하는 근거입니다."""
