@@ -139,7 +139,6 @@ class MeetingAnalysisPolicy(BaseModel):
     실행이 선점되지 않습니다. 갱신이 켜지면 `analysis_queue.lease_renewal` 의 TTL 을 주기마다 늘리므로
     이 값과 한 판 기한의 관계는 뜻이 없습니다. 준비 대기는 소유자를 세우기 전이라 들지 않습니다."""
     assignments: MeetingCall
-    project_relations: MeetingCall
     agenda_prose: MeetingCall
     meeting_overview: MeetingCall
     agenda_summary: AgendaSummaryPolicy
@@ -170,7 +169,6 @@ class MeetingAnalysisPolicy(BaseModel):
         links = self.meeting_links
         regions = (
             self.assignments,
-            self.project_relations,
             links.candidate,
             links.verify,
             links.agenda,

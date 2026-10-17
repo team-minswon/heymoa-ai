@@ -117,7 +117,6 @@ class Policies:
             self.live.context,
             self.live.precision_judge,
             self.meeting_analysis.assignments,
-            self.meeting_analysis.project_relations,
             self.agendas.live,
             self.agendas.relation,
             self.agendas.closing,

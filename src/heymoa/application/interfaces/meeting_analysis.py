@@ -21,10 +21,7 @@ from heymoa.application.dto.meeting_analysis.meeting_links import (
     LinkVerifyInputDto,
 )
 from heymoa.application.dto.meeting_analysis.progress import AnalysisProgressDto
-from heymoa.application.dto.meeting_analysis.project_relation import (
-    ProjectRelationDraftsDto,
-    ProjectRelationInputDto,
-)
+from heymoa.application.dto.meeting_analysis.project_relation import ProjectRelationInputDto
 from heymoa.application.dto.meeting_analysis.relation_pairs import (
     RelationCallResultDto,
     RelationPairsDto,
@@ -52,7 +49,6 @@ __all__ = [
     "MeetingReadiness",
     "MeetingRegionGeneration",
     "MeetingResultNotifier",
-    "ProjectRelationGenerator",
     "ProjectRelationTargets",
     "TargetCollectionObserver",
     "TextEmbedder",
@@ -80,15 +76,6 @@ class MeetingProgressReader(Protocol):
 class MeetingReadiness(Protocol):
     async def find_failure(self, inputs: MeetingInputDto) -> RegionFailureDto | None:
         """준비 실패를 반환합니다. None은 준비 완료이며 취소는 전파합니다."""
-        ...
-
-
-class ProjectRelationGenerator(Protocol):
-    async def generate_project_relations(
-        self, inputs: ProjectRelationInputDto, run_id: Tsid
-    ) -> ProjectRelationDraftsDto:
-        """이번 회의 명제와 도착 항목의 관계·할 일 변경을 라벨·번호 그대로의 초안으로 받습니다.
-        해석·선별은 호출자가 합니다. 파싱·호출 실패와 취소는 전파합니다."""
         ...
 
 
