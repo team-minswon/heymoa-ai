@@ -138,7 +138,7 @@ async def test_정리_실패는_안건_제목과_null_정리로_남습니다() -
     outcome = await summarize(decisions(3), Generator(overview=RuntimeError("정리 실패")))
 
     assert (
-        outcome.synthesis,
+        outcome.overview,
         outcome.result.headline,
         outcome.result.abstract,
         outcome.result.decisions,

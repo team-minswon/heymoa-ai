@@ -39,9 +39,6 @@ class MeetingAnalysisObserver:
             "heymoa.meeting_analysis.region.duration", unit="s"
         )
         self._agenda_units = meter.create_counter("heymoa.meeting_analysis.agenda_unit")
-        self._agenda_changed = meter.create_counter(
-            "heymoa.meeting_analysis.agenda_changed_conclusion"
-        )
         self._releases = meter.create_counter("heymoa.meeting_analysis.release")
         # 드문 사건이라 계열을 0 으로 먼저 둡니다. 첫 사건 때 생기면 increase() 가 그 표본을 놓칩니다.
         for outcome in get_args(ReleaseOutcome.__value__):
@@ -96,16 +93,12 @@ class MeetingAnalysisObserver:
         """안건 요약에서 대체 결과로 채워진 단위를 단계와 사유로, 버린 모델 출력 항목을 단계로 셉니다.
 
         단계마다 단위 수(`agenda_unit`)도 세어 대체 비율을 `agenda_fallback` ÷ `agenda_unit` 로 읽습니다.
-        대조 단계의 단위는 조각 결론을 대조한 안건이고, 대조가 결론에서 뺀 앞 결론 수는
-        `agenda_changed_conclusion` 입니다.
-
-        대체돼도 SUMMARY 영역은 성공이라 영역 지표에는 안 보입니다. 결론이 갈린 안건 수는 로그에만 둡니다.
+        대체돼도 SUMMARY 영역은 성공이라 영역 지표에는 안 보입니다.
         """
         stages = (
             ("segmentation", (summary.segmentation,)),
             ("reading", summary.readings),
-            ("synthesis", (summary.synthesis,)),
-            ("reconciliation", summary.reconciliations),
+            ("overview", (summary.overview,)),
         )
         fallbacks: list[tuple[str, UnitFailure]] = [
             (stage, failure)
@@ -116,31 +109,18 @@ class MeetingAnalysisObserver:
         for stage, units in (
             ("segmentation", 1),
             ("reading", len(summary.readings)),
-            ("synthesis", 1),
-            ("reconciliation", len(summary.reconciliations)),
+            ("overview", 1),
         ):
             self._agenda_units.add(units, {"stage": stage})
         for stage, failure in fallbacks:
             self._agenda_fallbacks.add(1, {"stage": stage, "code": failure.value})
-        drops = {
-            "reading": summary.dropped.reading,
-            "synthesis": summary.dropped.synthesis,
-            "reconciliation": summary.dropped.reconciliation,
-        }
-        for stage, count in drops.items():
-            if count:
-                self._agenda_dropped.add(count, {"stage": stage})
-        if summary.changed_conclusions:
-            self._agenda_changed.add(summary.changed_conclusions)
-        if fallbacks or summary.split_conclusions or any(drops.values()):
+        if summary.dropped_readings:
+            self._agenda_dropped.add(summary.dropped_readings, {"stage": "reading"})
+        if fallbacks or summary.dropped_readings:
             logger.info(
-                "회의 안건 요약 대체: run_id=%s fallbacks=%s readings=%d split_conclusions=%d "
-                "reconciled=%d changed_conclusions=%d dropped=%s",
+                "회의 안건 요약 대체: run_id=%s fallbacks=%s readings=%d dropped_readings=%d",
                 run_id,
                 ",".join(f"{stage}:{failure.value}" for stage, failure in fallbacks) or "none",
                 len(summary.readings),
-                summary.split_conclusions,
-                len(summary.reconciliations),
-                summary.changed_conclusions,
-                ",".join(f"{stage}:{count}" for stage, count in drops.items() if count) or "none",
+                summary.dropped_readings,
             )

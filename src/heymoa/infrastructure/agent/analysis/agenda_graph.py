@@ -15,7 +15,6 @@ from langgraph.types import Send
 from heymoa.application.dto.meeting_analysis.agenda import (
     AgendaReadingInputDto,
     AgendaSummaryDto,
-    DroppedItemsDto,
     UnitFailure,
 )
 from heymoa.application.dto.meeting_analysis.input import MeetingInputDto
@@ -268,7 +267,6 @@ def _assemble(state: _State) -> _State:
             state["segmentation"],
             tuple(failure for _, _, failure, _ in readings),
             state["overview_failure"],
-            0,
-            DroppedItemsDto(reading=sum(dropped for _, _, _, dropped in readings)),
+            sum(dropped for _, _, _, dropped in readings),
         )
     }

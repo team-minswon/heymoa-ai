@@ -63,11 +63,8 @@ def agenda_value(summary: AgendaSummaryDto) -> Row:
     return {
         "segmentation": summary.segmentation,
         "readings": list(summary.readings),
-        "synthesis": summary.synthesis,
-        "split_conclusions": summary.split_conclusions,
-        "reconciliations": list(summary.reconciliations),
-        "changed_conclusions": summary.changed_conclusions,
-        "dropped": asdict(summary.dropped),
+        "overview": summary.overview,
+        "dropped_readings": summary.dropped_readings,
     }
 
 

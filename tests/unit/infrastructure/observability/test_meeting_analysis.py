@@ -3,7 +3,6 @@ from opentelemetry.sdk.metrics.export import InMemoryMetricReader, Sum
 
 from heymoa.application.dto.meeting_analysis.agenda import (
     AgendaSummaryDto,
-    DroppedItemsDto,
     UnitFailure,
 )
 from heymoa.application.dto.meeting_analysis.result import (
@@ -132,44 +131,28 @@ def test_안건_요약에서_버린_항목을_단계별로_셉니다() -> None:
         None,
         (None,),
         None,
-        0,
-        DroppedItemsDto(reading=3, synthesis=1),
+        3,
     )
     assert _agenda_counts(summary, "heymoa.meeting_analysis.agenda_dropped") == {
         (("stage", "reading"),): 3,
-        (("stage", "synthesis"),): 1,
     }
 
 
-def _reconciled(*failures: UnitFailure | None, changed: int = 0) -> AgendaSummaryDto:
-    return AgendaSummaryDto(
+def test_회의_정리_실패는_정리_단계의_대체로_셉니다() -> None:
+    summary = AgendaSummaryDto(
         SummaryResultDto(None, (), ()),
         None,
         (None, None, None),
-        None,
-        len(failures),
-        reconciliations=failures,
-        changed_conclusions=changed,
+        UnitFailure.TIMEOUT,
     )
-
-
-def test_조각_결론을_대조한_안건_수를_대조_단계의_단위로_셉니다() -> None:
-    summary = _reconciled(None, UnitFailure.TIMEOUT)
-    counts = _agenda_counts(summary, "heymoa.meeting_analysis.agenda_unit")
-    assert counts[(("stage", "reconciliation"),)] == 2
-
-
-def test_대조가_실패한_안건은_대조_단계의_대체로_셉니다() -> None:
-    assert _agenda_counts(_reconciled(None, UnitFailure.TIMEOUT)) == {
-        (("code", "GENERATION_TIMEOUT"), ("stage", "reconciliation")): 1,
+    assert _agenda_counts(summary) == {
+        (("code", "GENERATION_TIMEOUT"), ("stage", "overview")): 1,
     }
-
-
-def test_대조가_바꾼_결론_수를_셉니다() -> None:
-    counts = _agenda_counts(
-        _reconciled(None, changed=2), "heymoa.meeting_analysis.agenda_changed_conclusion"
-    )
-    assert counts == {(): 2}
+    assert _agenda_counts(summary, "heymoa.meeting_analysis.agenda_unit") == {
+        (("stage", "segmentation"),): 1,
+        (("stage", "reading"),): 3,
+        (("stage", "overview"),): 1,
+    }
 
 
 def _conflicts(*reports: tuple[str, str | None]) -> dict[tuple[str, str], int]:
