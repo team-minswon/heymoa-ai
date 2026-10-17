@@ -204,7 +204,8 @@ SUMMARY 전용 제목 변환과 실패 재시도를 고친 뒤 `227486e7`의 실
 | 전체 기본 pytest, APP-604 계약 기준 | 4754 passed, 1 xfailed, 1633 deselected, exit 0 | `cd3d441b`에서 `DOCS_CONTRACT_REF=origin/docs/app-604/final-summary REQUIRE_CONTRACT_TESTS=1 uv run pytest`, 274.25초. SUMMARY 전용 제목 변환·공용 경로 보존·재시도 측정 수정까지 포함한다 |
 | 계약 대조 | 8 passed, exit 0 | 기본 origin/main에서는 새 abstract의 minLength 차이 1건이 실패한다. 계약 브랜치를 main에 반영하기 전까지 해소된 것으로 쓰지 않는다 |
 | 전체 Ruff·포맷·타입·의존 | 모두 exit 0 | `cd3d441b`, 1368개 포맷 확인, mypy 1333개 파일, import 계약 12 kept/0 broken |
-| 실서버 pair·최종 독립 리뷰 | 미완료 | 초안 PR은 [#274](https://github.com/team-minswon/heymoa-ai/pull/274)다. 비교 결과로 제품 정책을 고정하고 수정 후 전체 SUMMARY 실측을 마쳤다. 최종 전체 리뷰를 진행한다. APP-1151 구현 이미지가 없어 실서버 pair는 미실행이며 병합·배포하지 않는다 |
+| 최종 독립 리뷰 | 전체 범위 P1·P2 0건 | `271517db`, 새 Claude CLI·읽기 전용·고정 archive,492.08초·exit0·is_error=false. 이전 P2 해소와 후속 P3 네 건은 [review.md](review.md)에 기록한다 |
+| 계약 main·실서버 pair | 미완료 | 초안 PR은 [#274](https://github.com/team-minswon/heymoa-ai/pull/274)다. 계약3570618은 docs main 반영 전이며 APP-1151 구현 이미지가 없어 실서버 pair는 미실행이다. 병합·배포하지 않는다 |
 
 ## 마지막 관문
 
