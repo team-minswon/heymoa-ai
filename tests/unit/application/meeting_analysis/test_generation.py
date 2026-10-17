@@ -27,6 +27,7 @@ from heymoa.application.dto.meeting_analysis.project_relation import (
     ProjectRelationDraftsDto,
     ProjectRelationInputDto,
 )
+from heymoa.application.dto.meeting_analysis.relation_pairs import RelationCallResultDto
 from heymoa.application.dto.meeting_analysis.result import (
     EVALUATION_RETIRED,
     AnalysisRegion,
@@ -679,6 +680,18 @@ class Linker:
 
     def __init__(self) -> None:
         self.agendas: list[Agendas] = []
+
+    async def analyze_projects(
+        self, inputs: ProjectRelationInputDto, run_id: Tsid
+    ) -> RelationCallResultDto:
+        links = await self.link_projects(inputs, run_id)
+        return RelationCallResultDto(links, int(bool(links)), 0, int(bool(links)))
+
+    async def analyze_meetings(
+        self, inputs: MeetingInputDto, run_id: Tsid
+    ) -> RelationCallResultDto:
+        links = await self.link_meetings(inputs, run_id)
+        return RelationCallResultDto(links, int(bool(links)), 0, int(bool(links)))
 
     async def link_projects(
         self, inputs: ProjectRelationInputDto, run_id: Tsid

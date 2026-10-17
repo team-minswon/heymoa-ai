@@ -19,14 +19,16 @@ from heymoa.application.dto.meeting_analysis.meeting_links import (
     LinkCandidateInputDto,
     LinkHypothesisDraftDto,
     LinkVerifyInputDto,
-    MeetingLinkDto,
 )
 from heymoa.application.dto.meeting_analysis.progress import AnalysisProgressDto
 from heymoa.application.dto.meeting_analysis.project_relation import (
     ProjectRelationDraftsDto,
     ProjectRelationInputDto,
 )
-from heymoa.application.dto.meeting_analysis.relation_pairs import RelationPairsDto
+from heymoa.application.dto.meeting_analysis.relation_pairs import (
+    RelationCallResultDto,
+    RelationPairsDto,
+)
 from heymoa.application.dto.meeting_analysis.report import TargetCollectionReportDto
 from heymoa.application.dto.meeting_analysis.result import (
     AnalysisRegion,
@@ -119,16 +121,16 @@ class MeetingLinkJudge(Protocol):
 
 
 class MeetingLinker(Protocol):
-    async def link_projects(
+    async def analyze_projects(
         self, inputs: ProjectRelationInputDto, run_id: Tsid
-    ) -> tuple[MeetingLinkDto, ...]:
-        """현재 승격 후보와의 강한 관계·이어짐입니다. 단위 실패는 격리하고 취소는 전파합니다."""
+    ) -> RelationCallResultDto:
+        """승격 후보의 관계와 호출 결과입니다. 정상 빈 판정·검증 실패를 구분하고 취소는 전파합니다."""
         ...
 
-    async def link_meetings(
+    async def analyze_meetings(
         self, inputs: MeetingInputDto, run_id: Tsid
-    ) -> tuple[MeetingLinkDto, ...]:
-        """이번 명제 → 앞선 노트 명제의 연결입니다. 호출 하나가 실패하면 그 호출의 연결만 빠지고, 취소는 전파합니다."""
+    ) -> RelationCallResultDto:
+        """같은·이전 회의의 관계와 호출 결과입니다. 단위 실패는 격리하고 취소는 전파합니다."""
         ...
 
     async def link_agendas(

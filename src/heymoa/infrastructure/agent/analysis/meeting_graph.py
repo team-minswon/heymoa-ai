@@ -21,12 +21,12 @@ from langgraph.config import get_stream_writer
 from langgraph.graph import END, START, StateGraph
 
 from heymoa.application.dto.meeting_analysis.job import MeetingAnalysisJobDto
-from heymoa.application.dto.meeting_analysis.meeting_links import AgendaLinkDto, MeetingLinkDto
+from heymoa.application.dto.meeting_analysis.meeting_links import AgendaLinkDto
+from heymoa.application.dto.meeting_analysis.relation_pairs import RelationCallResultDto
 from heymoa.application.dto.meeting_analysis.result import (
     AnalysisRegion,
     RegionFailureDto,
     RegionResult,
-    RelationResultDto,
 )
 from heymoa.application.dto.meeting_analysis.settled_agendas import SettledAgendas
 from heymoa.application.dto.meeting_analysis.summary import SummaryResultDto
@@ -47,9 +47,9 @@ class _State(TypedDict, total=False):
     deadline: float | None
     started: float
     settled: SettledAgendas | RegionFailureDto
-    project: Outcome[RelationResultDto]
+    project: Outcome[RelationCallResultDto]
     summary: Outcome[SummaryResultDto]
-    meeting_links: tuple[MeetingLinkDto, ...]
+    meeting_links: RelationCallResultDto | RegionFailureDto
     agenda_links: tuple[AgendaLinkDto, ...]
 
 
@@ -218,7 +218,7 @@ def _relations_node(
         if AnalysisRegion.RELATIONS not in state["job"].requested:
             return {}
         done: _State = await branches.ainvoke(state, config)
-        outcome = generation.with_links(done["project"], done.get("meeting_links", ()))
+        outcome = generation.with_links(done["project"], done["meeting_links"])
         observe(AnalysisRegion.RELATIONS, state["started"], outcome)
         get_stream_writer()((AnalysisRegion.RELATIONS, outcome))
         return {}
