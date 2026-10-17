@@ -4,10 +4,10 @@ import pytest
 
 from heymoa.application.dto.meeting_analysis.input import ProposalReferenceDto
 from heymoa.application.dto.meeting_analysis.meeting_links import MeetingLinkDto
+from heymoa.application.dto.meeting_analysis.relation_pairs import RelationCallResultDto
 from heymoa.application.dto.meeting_analysis.result import (
     AnalysisRegion,
     RegionSuccessDto,
-    RelationResultDto,
 )
 from heymoa.application.dto.project_analysis.input import ApprovedReferenceDto
 from heymoa.application.identifiers.tsid import Tsid
@@ -53,8 +53,8 @@ def test_생성한_강한_관계와_이어짐을_보관한_뒤_서버의_서로_
         agendas=Mock(spec=AgendaRoute),
     )
     outcome = service.with_links(
-        RegionSuccessDto(Tsid(20), RelationResultDto()),
-        (link,),
+        RegionSuccessDto(Tsid(20), RelationCallResultDto()),
+        RelationCallResultDto((link,), 1, 0, 1),
     )
     wire = parse_archived_result(archive_region(AnalysisRegion.RELATIONS, outcome)).model_dump(
         mode="json"
