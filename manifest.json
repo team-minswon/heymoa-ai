@@ -3,8 +3,8 @@
   "phase": "confirmed-relation-comparison",
   "paid_runs": 27,
   "budget_status": "user-approved",
-  "product_sha": "cf6246dc90dae3af0224695413b610f3c0172038",
-  "definition_sha256": "733bfc28a6c7c2bba305d3c7b3806fce0c0e3c04d420991702960c07d28be9ec",
+  "product_sha": "cad9ab46acacbe1b885c49f43a061c65add35555",
+  "definition_sha256": "23176d6baaf2d18db84ab00c63faa26d01d44e8037526f8e675d4e744ca280c3",
   "source_sha256": {
     "/home/min/heymoa-experiments/cross-meeting-links/series/CD-X.json": "a6bb0323e4d7eb5132c02306cafce3b389d1077af727571ee172dd91a43451f2",
     "/home/min/heymoa-experiments/cross-meeting-links/series/ami_ES2002.json": "9431e2486dc15ea468fac4e813e4761b71c2dd9764750d07a5f2cf482a2a1780",
@@ -458,5 +458,17 @@
       "cf6246dc retire obsolete producer"
     ],
     "next": "independent tester and final review still required"
-  }
+  },
+  "within_confirmed_restart": {
+    "runner_sha256": "2af570dc74e2a2b6073fd62713d1c2c474c0e7553e8dfa72350ff3b841e762ce",
+    "names": [
+      "within-confirmed-r2-b1",
+      "within-confirmed-r2-c1",
+      "within-confirmed-r2-c2",
+      "within-confirmed-r2-b2"
+    ],
+    "prior_failed_preserved": true,
+    "changes": "names and continuation cap only; product semantics/concurrency unchanged"
+  },
+  "summary_after_repairs": "summary-native-representatives-r2"
 }

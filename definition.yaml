@@ -1,7 +1,7 @@
 name: app-604-transfer
 kind: comparison
 issue: APP-604
-product_commit: cf6246dc90dae3af0224695413b610f3c0172038
+product_commit: cad9ab46acacbe1b885c49f43a061c65add35555
 artifact_root: /home/min/heymoa-experiments/final-summary/transfer
 paid: true
 max_usd: 2.81111925
@@ -104,3 +104,17 @@ next_prior_effort_comparison:
   change: 후보·검증 effort만 low로 낮추며 후보12/.1/.3과 같은 회의 분기의 medium은 유지합니다.
   scope: 기존 prior tune27회의·동일 운영 캐시 벡터
   acceptance: 강한 정답4와 약한 정답2가 줄거나 합의된 강한오탐0·약한오탐2가 늘면 low를 버립니다.
+
+within_confirmed_restart:
+  invalid_attempt: within-confirmed-b1
+  runner: run_confirmed_within_r2.py
+  runner_sha256: 2af570dc74e2a2b6073fd62713d1c2c474c0e7553e8dfa72350ff3b841e762ce
+  order: [within-confirmed-r2-b1, within-confirmed-r2-c1, within-confirmed-r2-c2, within-confirmed-r2-b2]
+  change: 도구의 이어받기 상한과 회차 이름만 갱신하며 B-C-C-B 규칙·입력·제품 제한은 같습니다.
+  budget: 같은 승인 누적10USD, continuation-4의2.81111925 이내
+
+summary_after_repairs:
+  condition: summary-native-representatives-r2
+  change: 저장 제목 소유권·새 제목 출력 경계·공유 자리 뒤 단위 기한 수정
+  selection: 앞선 대표3회의와 같은 입력
+  failure: 대체·누락·단위 실패는 성공으로 채택하지 않습니다.
