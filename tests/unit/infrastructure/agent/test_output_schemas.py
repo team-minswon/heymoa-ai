@@ -20,9 +20,6 @@ from heymoa.infrastructure.agent.analysis.meeting_links import (
     link_candidate_output,
 )
 from heymoa.infrastructure.agent.analysis.outputs.assignment import AssignmentOutput
-from heymoa.infrastructure.agent.analysis.outputs.project_relation import (
-    ProjectRelationOutput,
-)
 from heymoa.infrastructure.agent.analysis.outputs.prose import MeetingOverviewOutput, prose_output
 from heymoa.infrastructure.agent.analysis.outputs.relation_pairs import relation_pair_output
 from heymoa.infrastructure.agent.chatbot.explorers.report import ReportOutput
@@ -47,7 +44,6 @@ def _ref_siblings(node: Any, path: str = "") -> list[str]:
     "schema",
     [
         AssignmentOutput,
-        ProjectRelationOutput,
         RawOutput,
         ReportOutput,
         Plan,
