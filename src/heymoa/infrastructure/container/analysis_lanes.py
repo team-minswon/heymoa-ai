@@ -4,6 +4,7 @@ from collections.abc import Callable, Mapping
 from functools import partial
 from typing import Any
 
+import anyio
 import httpx
 
 from heymoa.application.dto.meeting_analysis.job import MeetingAnalysisRequestDto
@@ -126,10 +127,12 @@ def build_meeting_analysis(
 ) -> MeetingExecutionService:
     observer = MeetingAnalysisObserver()
     runs = AnalysisRunObserver("meeting")
+    call_limit = anyio.CapacityLimiter(policies.meeting_analysis.agenda_summary.max_concurrency)
     generator = LangChainMeetingGenerator(
         policies.meeting_analysis,
         models,
         prompts,
+        call_limit=call_limit,
     )
     agendas = AgendaRoute(
         LangGraphAgendaSummarizer(
@@ -137,7 +140,13 @@ def build_meeting_analysis(
             policies.meeting_analysis.agenda_summary,
             MeetingAgendaSettlement(
                 HttpNoteAgendas(server),
-                LangChainAgendaSettler(policies.agendas.final, policies.agendas, models, prompts),
+                LangChainAgendaSettler(
+                    policies.agendas.final,
+                    policies.agendas,
+                    models,
+                    prompts,
+                    call_limit=call_limit,
+                ),
                 policies.agendas,
             ),
             policies.agendas.final_budget_seconds,
