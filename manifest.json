@@ -1,10 +1,9 @@
 {
   "issue": "APP-604",
-  "phase": "confirmed-relation-comparison",
-  "paid_runs": 27,
+  "phase": "experiments-complete-review-pair-pending",
   "budget_status": "user-approved",
-  "product_sha": "11b5b44c0d2febdb18863ef066737e42401dc628",
-  "definition_sha256": "ce7e35c7f3778d672e8acfe879f945eb1ec4658fbbb2b335c5e461746272991d",
+  "product_sha": "227486e71eed49de8484a9cf12c33a5b82166342",
+  "definition_sha256": "79d3cd736a85dcf70b0b0f22cf94561def2fdd055bdc6c2ab9d3814aa24ea092",
   "source_sha256": {
     "/home/min/heymoa-experiments/cross-meeting-links/series/CD-X.json": "a6bb0323e4d7eb5132c02306cafce3b389d1077af727571ee172dd91a43451f2",
     "/home/min/heymoa-experiments/cross-meeting-links/series/ami_ES2002.json": "9431e2486dc15ea468fac4e813e4761b71c2dd9764750d07a5f2cf482a2a1780",
@@ -52,7 +51,7 @@
     "prior_retrieval.py": "f65187969da87837a3ca9f363b120787ac1b4ac73bf0fbf748c3b8a94f91a889",
     "run_within.py": "8207b6a9d3c5ff88042042e1fe1c5e5efd5b3e3ca08852ff37793cec552e9379",
     "within_retrieval.py": "c7ebd7e72115570904e56a5c35f74b5e74d0a85635272f90670244548369f9dc",
-    "run_prior.py": "702c74b9573f6272de645bac4bd65d12666009cd6ba6530e15206fcdc6882c2c",
+    "run_prior.py": "2b6202737348298a5e89da9b2aa5b240897b5e8ee612bd986aeb345fd1c20488",
     "run_agenda.py": "c9234d90da0a04d7a538c8644434247c8890eee5da8b7496bef95f38e00dc9f2",
     "smoke_native.py": "9ab4f882c93d2cb6242cac180668b3a417f4daa8618053ddbce015320d3774b4",
     "cost_reservations.py": "63b3359b480623f2d4cb10128b18a172b6b82d90e05ef0b8c1e777ca3edbc44b",
@@ -67,8 +66,8 @@
     "check_http_capture.py": "1a7c0780bf64ae56e24e425ad67df5edec1252c4d966be5e0284d02cd18913e1",
     "check_budget_continuation.py": "c751dd897bc49ae3ce74c7291f60d0b763a2144455e8f490bc4a688d63df8af0",
     "gold_corrections.py": "c30b68346758b2d8795c34afb142e57d55710da60b96c8a938cfa86252b849a5",
-    "generation_receipts.py": "575152b826ee16d4126ac348bac00399db59bc5ff4369e4d3e3b545dc9b1d780",
-    "check_generation_receipts.py": "d1d40d7857634a0079a65d26bdf9fc39ec91cfb7b5d13b10098aa5d013955e44",
+    "generation_receipts.py": "121383f761c68bde54e52b3c6ef23e0503761ac957eb5875cb42e5f2837bafe3",
+    "check_generation_receipts.py": "160e5bcac58fb4f7e09dfcc456d3acbda90759ca78dfb2732061bbc8b3b187ef",
     "compare_strong_priority.py": "4493ae3878bbff79742afd37fc8ffffe1315ff5b02502fc1bad0cdf3c31811b0"
   },
   "free_results": {
@@ -87,7 +86,7 @@
     "generation-receipts-check.json": "a4d456da9cdea25a99b0f5ca67f6e265bdce49efe1782e2cbfe9dce4c90db516",
     "budget-continuation-3.json": "8432e547a257505bee031de392b78e9d205c1d0b93290055cadfe3539e1ff196",
     "receipt-accounting-mutations.json": "64ccaa93f967bfa2f93cebf940bac939ec903ae4863c411203a4722113a79316",
-    "budget-current.json": "095f273895743edbefa477e2a7b805ad643360b5af7ea5bea7290b574a87277f",
+    "budget-current.json": "972e2a8c5abaaee5877a0c96b1ee060a12533536069d380f4155c2a36286773d",
     "agenda-selection-decision.json": "3338e829af594585b221ec435152374b0cde3ef9722dd1228d03c1a1a28758c9",
     "agenda-b3-low-tune-r2-score.json": "00592564be9e87c38b0c83d2560e938d15a983742ce78c177aaf08b4d2218bb2",
     "agenda-b6-medium-tune-r1-score.json": "1a54792782584849e27d82cc4f7d97698d3a34b1372b1b8bc7de0f042c370f54",
@@ -95,7 +94,10 @@
     "agenda-b3-medium-holdout-r1-score.json": "376853ef12c96e0fd058cacaa3eb7150ac1a17640f2deab3ba1fc129fc3da478",
     "strong-priority-reselection.json": "50095c23726fc3769fd58ee2c9f9027c5647b3842f47faf214d3972f84891a29",
     "strong-priority-mutation.json": "753d09380f105a84c534fc30f402bd754491d6e6823536ce350a1e5c215ff944",
-    "within-reselection-check.json": "d11e273f225146ffa4402eec4529440a3008077d04378e5e39b25eb4294b8c8b"
+    "within-reselection-check.json": "d11e273f225146ffa4402eec4529440a3008077d04378e5e39b25eb4294b8c8b",
+    "experiment-selection-final.json": "a9e528b6f7a7b15fd5a9dcfa536928e42ca19fa75c72fd21162d5d0c3e0135d7",
+    "summary-after-reader-injection.json": "81e392354c462cb9b328d417bc4fd73e792f78ebe6332016c326f7d28137fbe2",
+    "prior-quality-confirmed-comparison.json": "9407567c103854020d74c94dba481f58482c22cb27058ac3a1bc3cd505f947e2"
   },
   "preflight": {
     "prior_bundles": 12,
@@ -173,11 +175,7 @@
     "src/heymoa/infrastructure/policies/meeting-analysis.yml": "0b9f5082754dc3b8e9ef923eb39f17a4ca61e3ce4aadca5a3adc4e04c0bdb252",
     "src/heymoa/infrastructure/policies/prompts.yml": "20fa9ccb75a4d39694c9314de1dbe94e62b82d71e24b627e52350b338a9ff033"
   },
-  "budget_snapshot_sha256": {
-    "gpt-6-luna-endpoints-2026-10-17.json": "7e80d70184c638fa8e5a762682b9dd6d137043e6de96f91fef042f00cf365b0b",
-    "text-embedding-3-small-endpoints-2026-10-17.json": "458d0012832e400ae1b9c1ea98e8f676ae7aabf3f554da3e1f0774c4ae5f3854",
-    "pricing-2026-10-17.yaml": "33c6093b9901adc99825a0b8668a2dceb0d86a96e047cc1de0785c0241889a23"
-  },
+  "budget_snapshot_sha256": "972e2a8c5abaaee5877a0c96b1ee060a12533536069d380f4155c2a36286773d",
   "integration_gate": {
     "image_sha": "f73c51d4894b8da56e1bdb14823a09cbc82e97d97c5aa69088d35a878503429f",
     "summary_has_abstract": false,
@@ -231,14 +229,14 @@
     "prior-k12-s01-e03-medium-confirmed-tune-r1",
     "prior-k12-s01-e03-medium-candidate-kinds-tune-r1",
     "summary-native-representatives-r2",
-    "within-confirmed-r2-b1"
-  ],
-  "paid_in_progress": [
+    "within-confirmed-r2-b1",
     "prior-quality-confirmed-b1",
     "prior-quality-confirmed-c1",
-    "prior-quality-confirmed-c2-if-first-pair-accepted",
-    "prior-quality-confirmed-b2-if-first-pair-accepted"
+    "prior-quality-confirmed-c2",
+    "prior-quality-confirmed-b2",
+    "summary-native-representatives-r3"
   ],
+  "paid_in_progress": [],
   "prompt_variants_sha256": {
     "prompts-initial.yml": "431ad3e969ee87419e98b41055314445aff1c5a3b371b32142aaf17c193e9a52",
     "prompts-explicit-replacement.yml": "252766244aac581c1b6f87fb4927dc0927427c5aaf0f1cbcfa1c1c44d5b305ba"
@@ -473,12 +471,12 @@
   "receipt_accounting_mutation": "스트림 닫기 제거·마지막 영수증 전역 공유 시 각각 exit1; 복구 뒤 8경우 exit0. 원래 실패·취소와 미확인 차단을 확인합니다. 외부 호출0.",
   "budget_current": {
     "approved_cumulative_usd": "10",
-    "ledger_known_estimated_usd": "7.14069852",
+    "ledger_known_estimated_usd": "8.30120124",
     "historical_unpriced_upper_debit_usd": "0.39719610",
-    "remaining_conservative_usd": "2.46210538",
+    "remaining_conservative_usd": "1.30160266",
     "actual_unresolved_calls": 1,
     "native_unpriced_rows_preserved": 7,
-    "known_actual_including_six_receipts_usd": "3.575030060"
+    "known_actual_including_six_receipts_usd": "4.156005310"
   },
   "agenda_selection": {
     "changed": false,
@@ -488,35 +486,42 @@
     "limits": "같은 11회의에서 비교한 뒤 선택을 고정했습니다. 별도 15회의는 기준 한 번의 검증이며 통계적 비열등성 보장은 아닙니다."
   },
   "summary_native": {
-    "condition": "summary-native-representatives-r2",
+    "condition": "summary-native-representatives-r3",
     "meetings": 3,
-    "calls": 24,
-    "actual_usd": "0.022032605",
+    "calls": 31,
+    "actual_usd": "0.027440570",
     "failures": 0,
     "fallbacks_or_drops": 0,
     "seconds": [
-      22.78365137698711,
-      56.2181650060229,
-      65.69233497598907
+      32.37612710800022,
+      58.926518721011234,
+      59.576230075996136
     ],
-    "code_sha": "f9048ebc9427f484913b31abbca29d0214701909",
-    "scope": "actual SUMMARY graph after title/queue repairs; content-gold/DB/server excluded"
+    "sections": [
+      3,
+      4,
+      7
+    ],
+    "agenda_links": [
+      1,
+      4,
+      2
+    ],
+    "code_sha": "227486e71eed49de8484a9cf12c33a5b82166342",
+    "scope": "actual SUMMARY graph after final-only reader injection; content gold/DB/server excluded",
+    "raw_sha256": {
+      "manifest.json": "a8807fdda8a84c8b4fe23519e74ef94dc91c3524a4ce374e587a921edbf81b0d",
+      "runtime.json": "78e19446bb8f0b9f40ab7c9b9eab18abac8e95ba66bb2805c7215bda0bc5655e",
+      "calls.jsonl": "78fe26a69419006c48009eafe73e055c829d74d1d9e87b6761a416b78709e7ce",
+      "meetings.jsonl": "46f5f2de3dbce8e301f0bdf9c878751ff13150c001a3cf063030118a9b7abf0c"
+    }
   },
   "tool_version_note": "완료 회차의 도구 지문은 각 manifest를 보존합니다. 이후 실패 비용 계측의 스트림 닫기 순서를 보완했습니다. 새 정상 비교 회차는 호출 실패가 없어 이 분기를 실행하지 않았습니다.",
   "remaining_work": [
-    "repair independent-review findings and tester",
-    "complete prior low and unused-set live vectors",
-    "restart invalid same-meeting comparison under confirmed rules",
-    "repeat full SUMMARY after queue fix",
-    "final checks/review; APP1151 pair image still required"
+    "final full PR review",
+    "APP1151 supported server image and actual pair before merge/deploy/Done"
   ],
-  "next_model_stage": {
-    "lane": "prior",
-    "runner": "run_confirmed_prior.py",
-    "candidate_effort": "medium",
-    "within": "unchanged4/12medium",
-    "cap_usd": "2.46210538"
-  },
+  "next_model_stage": null,
   "within_confirmed_comparison_plan": {
     "runner_sha256": "328b7013da43ad1cfb07d5b32f9fa67267ff95066ee14d1c21655c7479328647",
     "conditions": [
@@ -619,7 +624,128 @@
   },
   "summary_after_reader_injection": {
     "condition": "summary-native-representatives-r3",
-    "status": "registered, not executed",
-    "runner_sha256": "b2ea3340c248e8e663fdf799a407396689d518436e88b06712ecbdbc5560b909"
+    "meetings": 3,
+    "calls": 31,
+    "actual_usd": "0.027440570",
+    "failures": 0,
+    "fallbacks_or_drops": 0,
+    "seconds": [
+      32.37612710800022,
+      58.926518721011234,
+      59.576230075996136
+    ],
+    "sections": [
+      3,
+      4,
+      7
+    ],
+    "agenda_links": [
+      1,
+      4,
+      2
+    ],
+    "code_sha": "227486e71eed49de8484a9cf12c33a5b82166342",
+    "scope": "actual SUMMARY graph after final-only reader injection; content gold/DB/server excluded",
+    "raw_sha256": {
+      "manifest.json": "a8807fdda8a84c8b4fe23519e74ef94dc91c3524a4ce374e587a921edbf81b0d",
+      "runtime.json": "78e19446bb8f0b9f40ab7c9b9eab18abac8e95ba66bb2805c7215bda0bc5655e",
+      "calls.jsonl": "78fe26a69419006c48009eafe73e055c829d74d1d9e87b6761a416b78709e7ce",
+      "meetings.jsonl": "46f5f2de3dbce8e301f0bdf9c878751ff13150c001a3cf063030118a9b7abf0c"
+    }
+  },
+  "paid_completed_count": 33,
+  "paid_failed_count": 8,
+  "final_selection": {
+    "agenda": {
+      "batch": 3,
+      "effort": "medium",
+      "changed": false
+    },
+    "within": {
+      "candidates": 4,
+      "batch": 12,
+      "effort": "medium",
+      "changed": false,
+      "limit": "candidate comparison invalid in-flight budget reservation, not proof of worse quality"
+    },
+    "prior": {
+      "candidates": 12,
+      "surface": 0.1,
+      "semantic": 0.3,
+      "effort": "medium",
+      "prompt": "original product",
+      "candidate_adopted": false,
+      "strong_exact_tp": [
+        2,
+        2,
+        1,
+        2
+      ],
+      "strong_fp": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "weak_fp": [
+        2,
+        2,
+        2,
+        3
+      ],
+      "order": [
+        "B1",
+        "C1",
+        "C2",
+        "B2"
+      ],
+      "scope": "9 meetings quality-only8 calls/2meetings, actual embeddings, not product latency evidence"
+    },
+    "summary": {
+      "condition": "summary-native-representatives-r3",
+      "meetings": 3,
+      "calls": 31,
+      "actual_usd": "0.027440570",
+      "failures": 0,
+      "fallbacks_or_drops": 0,
+      "seconds": [
+        32.37612710800022,
+        58.926518721011234,
+        59.576230075996136
+      ],
+      "sections": [
+        3,
+        4,
+        7
+      ],
+      "agenda_links": [
+        1,
+        4,
+        2
+      ],
+      "code_sha": "227486e71eed49de8484a9cf12c33a5b82166342",
+      "scope": "actual SUMMARY graph after final-only reader injection; content gold/DB/server excluded",
+      "raw_sha256": {
+        "manifest.json": "a8807fdda8a84c8b4fe23519e74ef94dc91c3524a4ce374e587a921edbf81b0d",
+        "runtime.json": "78e19446bb8f0b9f40ab7c9b9eab18abac8e95ba66bb2805c7215bda0bc5655e",
+        "calls.jsonl": "78fe26a69419006c48009eafe73e055c829d74d1d9e87b6761a416b78709e7ce",
+        "meetings.jsonl": "46f5f2de3dbce8e301f0bdf9c878751ff13150c001a3cf063030118a9b7abf0c"
+      }
+    },
+    "budget": {
+      "approved_cumulative_usd": "10",
+      "ledger_known_estimated_usd": "8.30120124",
+      "historical_unpriced_upper_debit_usd": "0.39719610",
+      "remaining_conservative_usd": "1.30160266",
+      "actual_unresolved_calls": 1,
+      "native_unpriced_rows_preserved": 7,
+      "known_actual_including_six_receipts_usd": "4.156005310"
+    },
+    "source_records": {
+      "prior-quality-confirmed-comparison.json": "9407567c103854020d74c94dba481f58482c22cb27058ac3a1bc3cd505f947e2",
+      "within-confirmed-selection.json": "1193f1693baa130b1bde814e7893bad79fe7a339d98712230812bbd8c9927c4c",
+      "agenda-selection-decision.json": "3338e829af594585b221ec435152374b0cde3ef9722dd1228d03c1a1a28758c9",
+      "summary-after-reader-injection.json": "81e392354c462cb9b328d417bc4fd73e792f78ebe6332016c326f7d28137fbe2"
+    }
   }
 }
