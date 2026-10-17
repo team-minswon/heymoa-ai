@@ -7,10 +7,6 @@ from heymoa.application.dto.meeting_analysis.agenda import AgendaSummaryDto
 from heymoa.application.dto.meeting_analysis.assignment import AssignmentDraftsDto
 from heymoa.application.dto.meeting_analysis.job import MeetingAnalysisJobDto
 from heymoa.application.dto.meeting_analysis.meeting_links import AgendaLinkDto, MeetingLinkDto
-from heymoa.application.dto.meeting_analysis.project_relation import (
-    ProjectRelationDraftsDto,
-    ProjectRelationInputDto,
-)
 from heymoa.application.dto.meeting_analysis.result import (
     EVALUATION_RETIRED,
     AnalysisRegion,
@@ -37,9 +33,7 @@ from heymoa.application.policies.meeting_analysis import (
 from heymoa.application.services.failure_sites import first_stack, raise_site, schema_fields
 from heymoa.application.services.meeting_analysis.relations.generation import (
     generate_assignment_drafts,
-    generate_project_drafts,
     screen_item_enrichment,
-    screen_project_comparison,
 )
 from heymoa.domain.value_objects.meeting_link import LinkFate
 
@@ -54,7 +48,6 @@ __all__ = [
 logger = logging.getLogger(__name__)
 
 type Outcome[T] = RegionSuccessDto[T] | RegionFailureDto
-type _ProjectDrafts = tuple[ProjectRelationInputDto, ProjectRelationDraftsDto]
 
 _RUN_TIMEOUT = RegionFailureDto("GENERATION_TIMEOUT", "회의 분석 전체 제한 시간을 넘었습니다.")
 
@@ -69,7 +62,7 @@ class ModelRoute:
     assignment_window: int
     """할 일 인용 발화 앞뒤로 함께 싣는 발화 수입니다."""
     linker: MeetingLinker | None = None
-    """회의 간 연결입니다. 없으면 연결 없이 프로젝트 대비만 냅니다."""
+    """회의 명제·승격 항목의 관계와 안건 이어짐입니다. 없으면 새 연결을 만들지 않습니다."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -251,20 +244,22 @@ class MeetingGenerationService:
             return outcome
         return RegionSuccessDto(outcome.version, replace(outcome.result, agenda_links=agenda_links))
 
-    @staticmethod
     def with_links(
+        self,
         outcome: Outcome[RelationResultDto],
         meeting_links: tuple[MeetingLinkDto, ...],
     ) -> Outcome[RelationResultDto]:
         """생성한 강한 관계와 이어짐을 각각의 전송 칸에 둡니다."""
         if isinstance(outcome, RegionFailureDto):
-            return outcome
-        result = replace(
-            outcome.result,
-            conflicts=tuple(link for link in meeting_links if link.fate.is_strong()),
-            meeting_links=tuple(link for link in meeting_links if link.fate is LinkFate.SUCCEEDS),
+            if not meeting_links:
+                return outcome
+            return RegionSuccessDto(
+                self._result_version_factory(),
+                _with_relation_links(RelationResultDto(), meeting_links),
+            )
+        return RegionSuccessDto(
+            outcome.version, _with_relation_links(outcome.result, meeting_links)
         )
-        return RegionSuccessDto(outcome.version, result)
 
     async def _links[L](
         self,
@@ -310,18 +305,17 @@ class MeetingGenerationService:
             return _RUN_TIMEOUT
 
     async def _generate_relations(self, job: MeetingAnalysisJobDto) -> Outcome[RelationResultDto]:
-        """항목 수집·대비 호출이 실패하면 빈 대비로 줄입니다(`generate_project_drafts`)."""
+        """서버의 현재 승격 후보를 명제와 같은 조건표로 판정합니다."""
         models = self._models
 
-        async def generate() -> _ProjectDrafts | None:
-            if _is_empty(job):
-                return None
-            return await generate_project_drafts(models.project_relations, models.projects, job)
+        async def generate() -> tuple[MeetingLinkDto, ...]:
+            if _is_empty(job) or models.linker is None:
+                return ()
+            project = await models.projects.collect_targets(job.reader, job.inputs)
+            return await models.linker.link_projects(project, job.run_id)
 
-        def validate(drafts: _ProjectDrafts | None) -> RelationResultDto:
-            return (
-                RelationResultDto() if drafts is None else screen_project_comparison(job, *drafts)
-            )
+        def validate(links: tuple[MeetingLinkDto, ...]) -> RelationResultDto:
+            return _with_relation_links(RelationResultDto(), links)
 
         return await self._attempt(job, AnalysisRegion.RELATIONS, generate, validate)
 
@@ -428,3 +422,14 @@ def retired_outcomes(job: MeetingAnalysisJobDto) -> dict[AnalysisRegion, RegionF
 
 def _is_empty(job: MeetingAnalysisJobDto) -> bool:
     return not job.inputs.utterances and not job.inputs.proposals
+
+
+def _with_relation_links(
+    result: RelationResultDto, links: tuple[MeetingLinkDto, ...]
+) -> RelationResultDto:
+    return replace(
+        result,
+        conflicts=result.conflicts + tuple(link for link in links if link.fate.is_strong()),
+        meeting_links=result.meeting_links
+        + tuple(link for link in links if link.fate is LinkFate.SUCCEEDS),
+    )

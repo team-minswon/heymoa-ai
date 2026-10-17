@@ -24,10 +24,8 @@ from heymoa.application.dto.meeting_analysis.meeting_links import (
 )
 from heymoa.application.dto.meeting_analysis.progress import AnalysisAttemptDto, AnalysisProgressDto
 from heymoa.application.dto.meeting_analysis.project_relation import (
-    ProjectRelationDraftDto,
     ProjectRelationDraftsDto,
     ProjectRelationInputDto,
-    ProjectRelationSourceDto,
 )
 from heymoa.application.dto.meeting_analysis.result import (
     EVALUATION_RETIRED,
@@ -46,7 +44,11 @@ from heymoa.application.dto.project_knowledge import (
     KnowledgeReadFailure,
 )
 from heymoa.application.identifiers.tsid import Tsid
-from heymoa.application.interfaces.meeting_analysis import MeetingReadiness, ProjectRelationTargets
+from heymoa.application.interfaces.meeting_analysis import (
+    MeetingLinker,
+    MeetingReadiness,
+    ProjectRelationTargets,
+)
 from heymoa.application.policies.callback import CallbackTarget
 from heymoa.application.policies.meeting_analysis import (
     MeetingInputTooLargeError,
@@ -61,8 +63,6 @@ from heymoa.application.services.meeting_analysis.meeting_readiness_service impo
     MeetingReadinessService,
 )
 from heymoa.domain.value_objects.live_dispatch import ApplyStatus, AttemptStatus
-from heymoa.domain.value_objects.meeting_relation import RelationJudgment
-from heymoa.domain.value_objects.project_relation import ProjectRelationKind
 from heymoa.domain.value_objects.proposal import ProposalKind
 from heymoa.infrastructure.agent.analysis.meeting_graph import LangGraphMeetingGeneration
 from heymoa.infrastructure.policies.loading import load_policies
@@ -117,6 +117,7 @@ def _generation(
     *,
     readiness: MeetingReadiness | None = None,
     projects: ProjectRelationTargets | None = None,
+    linker: MeetingLinker | None = None,
     run_timeout_seconds: float | None = None,
     agendas: AgendaRoute | None = None,
 ) -> LangGraphMeetingGeneration:
@@ -124,7 +125,7 @@ def _generation(
         MeetingGenerationService(
             readiness or MeetingReadinessService(Progress(), NO_WAIT),
             result_version_factory=_versions(),
-            models=ModelRoute(generator, generator, projects or EmptyProjects(), 3),
+            models=ModelRoute(generator, generator, projects or EmptyProjects(), 3, linker),
             agendas=agendas or _route(AgendaSummaries()),
             run_timeout_seconds=run_timeout_seconds,
         )
@@ -205,7 +206,7 @@ async def test_한_영역을_먼저_내고_호출자가_보관하는_동안_다�
 async def test_바깥_취소는_도는_영역까지_취소하고_전파합니다(job: MeetingAnalysisJobDto) -> None:
     projects = HangingProjects()
     consume = asyncio.ensure_future(
-        _drain(_generation(Generator(), projects=projects).generate(job))
+        _drain(_generation(Generator(), projects=projects, linker=Linker()).generate(job))
     )
     await asyncio.sleep(0.05)
     consume.cancel()
@@ -373,7 +374,7 @@ async def test_담당_기한_생성_실패는_할_일마다_미정으로_줄입�
     )
 
 
-async def test_프로젝트_지식_실패는_빈_대비로_줄이고_요약을_유지합니다(
+async def test_승격_후보_조회_실패는_관계_실패로_남기고_요약을_유지합니다(
     job: MeetingAnalysisJobDto, caplog: pytest.LogCaptureFixture
 ) -> None:
     class Conflicting:
@@ -383,21 +384,23 @@ async def test_프로젝트_지식_실패는_빈_대비로_줄이고_요약을_�
             raise KnowledgeReadError(KnowledgeReadFailure.CONFLICT)
 
     results = dict(
-        [item async for item in _generation(Generator(), projects=Conflicting()).generate(job)]
+        [
+            item
+            async for item in _generation(
+                Generator(), projects=Conflicting(), linker=Linker()
+            ).generate(job)
+        ]
     )
     relations = results[AnalysisRegion.RELATIONS]
 
     assert (
-        isinstance(relations, RegionSuccessDto)
-        and isinstance(relations.result, RelationResultDto)
-        and relations.result.project_relations == ()
-        and relations.result.task_changes == ()
+        isinstance(relations, RegionFailureDto)
         and isinstance(results[AnalysisRegion.SUMMARY], RegionSuccessDto)
-        and "stage=project_targets exception_type=KnowledgeReadError" in caplog.text
+        and "exception_type=KnowledgeReadError" in caplog.text
     )
 
 
-async def test_프로젝트_대비_생성_실패는_빈_대비로_줄이고_요약을_유지합니다(
+async def test_승격_판정_실패는_관계_실패로_남기고_요약을_유지합니다(
     job: MeetingAnalysisJobDto, caplog: pytest.LogCaptureFixture
 ) -> None:
     target = ApprovedItemDto(
@@ -417,79 +420,28 @@ async def test_프로젝트_대비_생성_실패는_빈_대비로_줄이고_요�
         ) -> ProjectRelationInputDto:
             return ProjectRelationInputDto(inputs, (), (target,), ())
 
-    class FailingProjectRelations(Generator):
-        async def generate_project_relations(
+    class FailingProjectRelations(Linker):
+        async def link_projects(
             self, inputs: ProjectRelationInputDto, run_id: Tsid
-        ) -> ProjectRelationDraftsDto:
+        ) -> tuple[MeetingLinkDto, ...]:
             raise TimeoutError("private-project-response")
 
     results = dict(
         [
             item
-            async for item in _generation(FailingProjectRelations(), projects=OneTarget()).generate(
-                job
-            )
+            async for item in _generation(
+                Generator(), projects=OneTarget(), linker=FailingProjectRelations()
+            ).generate(job)
         ]
     )
     relations = results[AnalysisRegion.RELATIONS]
 
     assert (
-        isinstance(relations, RegionSuccessDto)
-        and isinstance(relations.result, RelationResultDto)
-        and relations.result.project_relations == ()
+        isinstance(relations, RegionFailureDto)
         and isinstance(results[AnalysisRegion.SUMMARY], RegionSuccessDto)
-        and "stage=project_relations exception_type=TimeoutError" in caplog.text
+        and "error_type=GENERATION_TIMEOUT" in caplog.text
         and "private-project-response" not in caplog.text
     )
-
-
-async def test_프로젝트_대비_판정이_관계_결과에_실립니다(job: MeetingAnalysisJobDto) -> None:
-    """fixture 의 D1 은 열린 결정이고 발화 1 을 인용합니다."""
-    target = ApprovedItemDto(
-        ApprovedReferenceDto(Tsid(50), 1),
-        ProposalKind.DECISION,
-        "이전 결정",
-        True,
-        None,
-        None,
-        None,
-        (),
-    )
-
-    class OneTarget:
-        async def collect_targets(
-            self, reader: KnowledgeReaderDto, inputs: MeetingInputDto
-        ) -> ProjectRelationInputDto:
-            sources = tuple(
-                ProjectRelationSourceDto(item.reference, ()) for item in inputs.current_items
-            )
-            return ProjectRelationInputDto(inputs, sources, (target,), ())
-
-    class Relating(Generator):
-        async def generate_project_relations(
-            self, inputs: ProjectRelationInputDto, run_id: Tsid
-        ) -> ProjectRelationDraftsDto:
-            draft = ProjectRelationDraftDto(
-                ProjectRelationKind.REPLACES,
-                "D1",
-                1,
-                RelationJudgment.PROPOSED,
-                "뒤집음",
-                None,
-                (1,),
-            )
-            return ProjectRelationDraftsDto((draft,), ())
-
-    results = dict(
-        [item async for item in _generation(Relating(), projects=OneTarget()).generate(job)]
-    )
-    relations = results[AnalysisRegion.RELATIONS]
-    assert isinstance(relations, RegionSuccessDto) and isinstance(
-        relations.result, RelationResultDto
-    )
-    assert [(item.target, item.ends_target) for item in relations.result.project_relations] == [
-        (target.reference, True)
-    ]
 
 
 async def test_사전_판정_거절은_사유를_남깁니다(
@@ -550,7 +502,9 @@ async def test_한_판_기한을_넘기면_도는_영역을_시간_초과로_닫
     job: MeetingAnalysisJobDto,
 ) -> None:
     projects = HangingProjects()
-    generation = _generation(Generator(), projects=projects, run_timeout_seconds=0.05)
+    generation = _generation(
+        Generator(), projects=projects, linker=Linker(), run_timeout_seconds=0.05
+    )
     async with asyncio.timeout(2):
         results = dict([item async for item in generation.generate(job)])
 
@@ -663,7 +617,7 @@ async def test_요약이_먼저_끝나면_관계를_기다리지_않고_요약�
             return ProjectRelationInputDto(inputs, (), (), ())
 
     projects = WaitingProjects()
-    stream = _generation(Generator(), projects=projects).generate(job)
+    stream = _generation(Generator(), projects=projects, linker=Linker()).generate(job)
     async with asyncio.timeout(2):
         first, _ = await anext(stream)
         projects.release.set()
@@ -725,6 +679,11 @@ class Linker:
 
     def __init__(self) -> None:
         self.agendas: list[Agendas] = []
+
+    async def link_projects(
+        self, inputs: ProjectRelationInputDto, run_id: Tsid
+    ) -> tuple[MeetingLinkDto, ...]:
+        return ()
 
     async def link_meetings(
         self, inputs: MeetingInputDto, run_id: Tsid
