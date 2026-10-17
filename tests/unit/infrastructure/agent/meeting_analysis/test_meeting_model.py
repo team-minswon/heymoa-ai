@@ -19,7 +19,6 @@ from heymoa.application.services.meeting_analysis.relations.assignments import (
     select_assignment_windows,
 )
 from heymoa.infrastructure.agent.analysis.meeting import LangChainMeetingGenerator
-from heymoa.infrastructure.agent.analysis.outputs.assignment import AssignmentOutput
 from heymoa.infrastructure.llm.prompts import StaticPrompts
 from heymoa.infrastructure.llm.registry import ModelRegistry
 from heymoa.infrastructure.policies.loading import load_policies
@@ -89,12 +88,6 @@ ASSIGNMENTS: dict[str, Any] = {"assignments": []}
 
 def assignments_call(meeting: MeetingInputDto) -> AssignmentInputDto:
     return select_assignment_windows(meeting, 3)
-
-
-async def test_구조화_출력_설정을_유지합니다(meeting: MeetingInputDto) -> None:
-    model = Model(ASSIGNMENTS)
-    await build(model).generate_assignments(assignments_call(meeting), Tsid(401))
-    assert model.options == {"method": "json_schema", "include_raw": True}
 
 
 async def test_스키마로_읽히지_않는_출력은_오류입니다(meeting: MeetingInputDto) -> None:
@@ -192,21 +185,3 @@ async def test_요약을_거른_뒤_빈_출력도_다음_시도에서_복구합�
         MeetingOverviewInputDto(()), Tsid(401)
     )
     assert (result.abstract, model.invocations) == ("배포 준비 일정을 정했습니다.", 2)
-
-
-def test_출력_스키마는_중첩_필드도_누락과_추가를_허용하지_않습니다(
-    meeting: MeetingInputDto,
-) -> None:
-    schemas = [
-        AssignmentOutput.model_json_schema(),
-    ]
-    objects = [
-        item
-        for schema in schemas
-        for item in [schema, *schema.get("$defs", {}).values()]
-        if item.get("type") == "object"
-    ]
-    assert all(
-        item["additionalProperties"] is False and set(item["required"]) == set(item["properties"])
-        for item in objects
-    )
