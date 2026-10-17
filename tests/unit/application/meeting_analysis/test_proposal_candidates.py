@@ -8,7 +8,7 @@ from heymoa.application.dto.meeting_analysis.input import (
     MeetingProposalDto,
     ProposalReferenceDto,
 )
-from heymoa.application.dto.meeting_analysis.meeting_links import PastItemDto
+from heymoa.application.dto.meeting_analysis.relation_pairs import RelationTargetDto
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.services.meeting_analysis.relations.proposal_candidates import (
     rank_prior_candidates,
@@ -26,14 +26,14 @@ def _source(meeting: MeetingInputDto) -> MeetingProposalDto:
     )
 
 
-def _target(n: int, content: str, kind: ProposalKind = ProposalKind.DECISION) -> PastItemDto:
-    return PastItemDto(
+def _target(n: int, content: str, kind: ProposalKind = ProposalKind.DECISION) -> RelationTargetDto:
+    return RelationTargetDto(
         Tsid(90),
-        datetime(2026, 10, n, tzinfo=UTC),
         ProposalReferenceDto(Tsid(900 + n), 1),
         kind,
         content,
         (),
+        datetime(2026, 10, n, tzinfo=UTC),
     )
 
 

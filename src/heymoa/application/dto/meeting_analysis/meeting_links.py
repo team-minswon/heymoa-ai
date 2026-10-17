@@ -9,6 +9,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import datetime
+from typing import TYPE_CHECKING
 
 from heymoa.application.dto.meeting_analysis.input import MeetingSpeakerDto, ProposalReferenceDto
 from heymoa.application.dto.project_analysis.input import ApprovedReferenceDto
@@ -16,6 +17,9 @@ from heymoa.application.identifiers.tsid import Tsid
 from heymoa.domain.value_objects.meeting_link import LinkAnswer, LinkCondition, LinkFate
 from heymoa.domain.value_objects.proposal import ProposalKind, ProposalStatus
 from heymoa.domain.value_objects.task import TaskStatus
+
+if TYPE_CHECKING:
+    from heymoa.application.dto.meeting_analysis.relation_pairs import RelationTargetDto
 
 __all__ = [
     "AgendaLinkDraftDto",
@@ -31,7 +35,6 @@ __all__ = [
     "LinkHypothesisDto",
     "LinkVerifyInputDto",
     "MeetingLinkDto",
-    "PastItemDto",
     "PriorAgendaDto",
     "PriorAgendaLinkDto",
     "PriorEvidenceDto",
@@ -141,18 +144,6 @@ class LinkEvidenceDto:
 
 
 @dataclass(frozen=True, slots=True)
-class PastItemDto:
-    """앞선 노트의 명제 하나입니다. 후보·검증 입력과 연결의 도착점이 이것을 씁니다."""
-
-    note_id: Tsid
-    started_at: datetime
-    reference: ProposalReferenceDto
-    kind: ProposalKind
-    content: str
-    evidence: tuple[LinkEvidenceDto, ...]
-
-
-@dataclass(frozen=True, slots=True)
 class LinkCandidateProposalDto:
     reference: ProposalReferenceDto
     kind: ProposalKind
@@ -165,7 +156,7 @@ class LinkCandidateProposalDto:
 @dataclass(frozen=True, slots=True)
 class LinkCandidateInputDto:
     proposals: tuple[LinkCandidateProposalDto, ...]
-    past: tuple[PastItemDto, ...]
+    past: tuple[RelationTargetDto, ...]
 
 
 @dataclass(frozen=True, slots=True)
@@ -181,7 +172,7 @@ class LinkHypothesisDraftDto:
 @dataclass(frozen=True, slots=True)
 class LinkHypothesisDto:
     proposal: LinkCandidateProposalDto
-    past: PastItemDto
+    past: RelationTargetDto
     fate: LinkFate
 
 

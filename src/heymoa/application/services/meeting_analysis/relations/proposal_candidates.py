@@ -5,7 +5,7 @@ import re
 from collections.abc import Mapping, Sequence
 
 from heymoa.application.dto.meeting_analysis.input import MeetingProposalDto
-from heymoa.application.dto.meeting_analysis.meeting_links import PastItemDto
+from heymoa.application.dto.meeting_analysis.relation_pairs import RelationTargetDto
 from heymoa.application.policies.meeting_analysis import MeetingLinksPolicy
 from heymoa.application.services.rank_fusion import fused_score, ranks_of
 from heymoa.domain.value_objects.meeting_link import LinkFate
@@ -16,10 +16,10 @@ __all__ = ["accepts_relation_pair", "rank_prior_candidates"]
 
 def rank_prior_candidates(
     proposal: MeetingProposalDto,
-    pool: Sequence[PastItemDto],
+    pool: Sequence[RelationTargetDto],
     vectors: Mapping[str, tuple[float, ...]],
     policy: MeetingLinksPolicy,
-) -> tuple[PastItemDto, ...]:
+) -> tuple[RelationTargetDto, ...]:
     surface, semantic = _scores(proposal, pool, vectors)
     kept = {
         i
@@ -27,14 +27,15 @@ def rank_prior_candidates(
         if surface[i] >= policy.trigram_threshold
         or semantic.get(i, -math.inf) >= policy.semantic_threshold
     }
+    recency = {i: started.timestamp() for i in kept if (started := pool[i].started_at) is not None}
     recent = sorted(
-        kept, key=lambda i: (pool[i].started_at, str(pool[i].reference.id)), reverse=True
+        kept, key=lambda i: (recency.get(i, -math.inf), str(pool[i].reference.id)), reverse=True
     )
     order = {i: n for n, i in enumerate(recent)}
     ranks = [
         ranks_of({i: surface[i] for i in kept}, order),
         ranks_of({i: score for i, score in semantic.items() if i in kept}, order),
-        {i: n for n, i in enumerate(recent, start=1)},
+        ranks_of(recency, order),
     ]
     ranked = sorted(kept, key=lambda i: (-fused_score(ranks, i), order[i]))
     return tuple(pool[i] for i in ranked[: policy.candidates_per_proposal])
@@ -42,7 +43,7 @@ def rank_prior_candidates(
 
 def _scores(
     proposal: MeetingProposalDto,
-    pool: Sequence[PastItemDto],
+    pool: Sequence[RelationTargetDto],
     vectors: Mapping[str, tuple[float, ...]],
 ) -> tuple[dict[int, float], dict[int, float]]:
     query = _trigrams(proposal.content)
