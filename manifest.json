@@ -4,7 +4,7 @@
   "paid_runs": 27,
   "budget_status": "user-approved",
   "product_sha": "ada76d7944d9d6dccd60fdb503d3b7962cd30448",
-  "definition_sha256": "3f32a073d94d2fa5967b2474d6e7c454afb7a7dce609262f3ee0c65491f0bf28",
+  "definition_sha256": "24eda43b8fc667a2421eb5001f68768eeaf3bfc5740f18bb0eeaeccbce79b9ba",
   "source_sha256": {
     "/home/min/heymoa-experiments/cross-meeting-links/series/CD-X.json": "a6bb0323e4d7eb5132c02306cafce3b389d1077af727571ee172dd91a43451f2",
     "/home/min/heymoa-experiments/cross-meeting-links/series/ami_ES2002.json": "9431e2486dc15ea468fac4e813e4761b71c2dd9764750d07a5f2cf482a2a1780",
@@ -230,7 +230,9 @@
     "within-k8-b6-medium-explicit-tune-r1",
     "prior-k12-s01-e03-medium-confirmed-tune-r1"
   ],
-  "paid_in_progress": "prior-k12-s01-e03-medium-candidate-kinds-tune-r1",
+  "paid_in_progress": [
+    "prior-k12-s01-e03-medium-candidate-kinds-tune-r1"
+  ],
   "prompt_variants_sha256": {
     "prompts-initial.yml": "431ad3e969ee87419e98b41055314445aff1c5a3b371b32142aaf17c193e9a52",
     "prompts-explicit-replacement.yml": "252766244aac581c1b6f87fb4927dc0927427c5aaf0f1cbcfa1c1c44d5b305ba"
@@ -401,5 +403,17 @@
     "hypothesis": "결정에 해결 가설을 붙여 검증 전에 제외되는 답을 줄입니다. 다른 유효 대상 선택과 정답 대상 누락은 별도로 기록합니다.",
     "variant_sha256": "b2e3973d6d9fd1d861d866094e6c44f2d45a828ec811db7f3f18d00ff5bbc872",
     "budget": "동일 누적10USD; continuation-3 cap4.41472360"
+  },
+  "within_confirmed_comparison_plan": {
+    "runner_sha256": "328b7013da43ad1cfb07d5b32f9fa67267ff95066ee14d1c21655c7479328647",
+    "conditions": [
+      "within-confirmed-b1",
+      "within-confirmed-c1",
+      "within-confirmed-c2",
+      "within-confirmed-b2"
+    ],
+    "scope": "already observed20; current prompt+selector; same16 calls/2meetings",
+    "early_rejection": "first paired agreed quality count decline stops candidate repetitions",
+    "budget": "same cumulative10USD, namespace3cap4.41472360"
   }
 }
