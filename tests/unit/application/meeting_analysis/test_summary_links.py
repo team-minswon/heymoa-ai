@@ -69,6 +69,35 @@ async def test_요약만_요청해도_안건_이어짐을_보냅니다(job: Meet
     ) == (True, 1)
 
 
+async def test_관계는_함께_요청한_요약의_안건_확정을_기다리지_않습니다(
+    job: MeetingAnalysisJobDto,
+) -> None:
+    relation_started = anyio.Event()
+
+    class Summary(StoredAgendas):
+        async def settle_agendas(self, inputs: MeetingInputDto, run_id: Tsid) -> SettledAgendas:
+            await relation_started.wait()
+            return await super().settle_agendas(inputs, run_id)
+
+    class Links(Linker):
+        async def link_meetings(
+            self, inputs: MeetingInputDto, run_id: Tsid
+        ) -> tuple[MeetingLinkDto, ...]:
+            relation_started.set()
+            return ()
+
+    with anyio.fail_after(2):
+        results = dict([item async for item in _linked(Summary(), Links()).generate(job)])
+
+    assert (
+        set(results),
+        all(isinstance(result, RegionSuccessDto) for result in results.values()),
+    ) == (
+        {AnalysisRegion.SUMMARY, AnalysisRegion.RELATIONS},
+        True,
+    )
+
+
 async def test_요약_글과_안건_연결은_서로의_완료를_기다리지_않습니다(
     job: MeetingAnalysisJobDto,
 ) -> None:

@@ -1,13 +1,12 @@
 """회의 뒤 분석 그래프. 영역을 서로 기다리지 않고 함께 돌리고 끝나는 대로 냅니다.
 
-    START → settle ─┬─ summary [ prose ∥ agenda_links ] ──┬→ END
-                    ├─ relations [ project ∥ meeting_links ] ┤
-                    └─ item_enrichment ──────────────────┘
+    START ─┬─ summary [ settle → prose ∥ agenda_links ] ──┬→ END
+           ├─ relations [ project ∥ meeting_links ] ─────┤
+           └─ item_enrichment ──────────────────────────┘
 
 회의 뒤 안건 확정(`settle`)은 요약과 회의 간 안건 이어짐이 함께 씁니다. 이어짐이 가리키는 새 안건 ref 가 같은
-요청 SUMMARY 의 sections ref 와 같아야 해서 확정은 한 번만 합니다. 그래프는 단계마다 모든 노드를 기다리므로 영역
-셋을 확정 뒤 한 단계에 두고, 각 영역의 갈래는 그 노드 안의 하위 그래프에서 함께 돕니다. 영역 노드 하나가 다른
-영역을 기다리는 간선을 더하면 먼저 끝난 영역이 늦게 나갑니다.
+요청 SUMMARY 의 sections ref 와 같아야 해서 SUMMARY 하위 그래프 안에서 한 번만 확정합니다. 영역은 START에서
+독립 실행하며 관계와 담당은 안건 확정을 기다리지 않습니다. 각 영역은 자기 하위 그래프만 모아 내보냅니다.
 
 더 만들지 않는 EVALUATION 은 그래프 밖에서 모델 없이 닫습니다.
 """
@@ -108,16 +107,14 @@ def _build_graph(
 ) -> Any:
     observe = _observing(observer)
     graph = StateGraph(_State)
-    graph.add_node("settle", _settle_node(generation))
     graph.add_node("summary", _summary_node(_build_summary_graph(generation), observe))
     graph.add_node("relations", _relations_node(_build_relations_graph(generation), observe))
     graph.add_node(
         "item_enrichment",
         _region_node(AnalysisRegion.ITEM_ENRICHMENT, generation.generate_item_enrichment, observe),
     )
-    graph.add_edge(START, "settle")
     for region in ("summary", "relations", "item_enrichment"):
-        graph.add_edge("settle", region)
+        graph.add_edge(START, region)
         graph.add_edge(region, END)
     return graph.compile()
 
@@ -136,10 +133,12 @@ def _build_relations_graph(generation: MeetingGenerationService) -> Any:
 def _build_summary_graph(generation: MeetingGenerationService) -> Any:
     """요약 글과 안건 연결을 독립 실행해 SUMMARY로 모읍니다."""
     graph = StateGraph(_State)
+    graph.add_node("settle", _settle_node(generation))
     graph.add_node("prose", _prose_node(generation))
     graph.add_node("agenda_links", _agenda_links_node(generation))
+    graph.add_edge(START, "settle")
     for branch in ("prose", "agenda_links"):
-        graph.add_edge(START, branch)
+        graph.add_edge("settle", branch)
         graph.add_edge(branch, END)
     return graph.compile()
 
