@@ -34,6 +34,7 @@ from heymoa.application.services.project_analysis.project_index_sync_service imp
     ProjectIndexSyncService,
 )
 from heymoa.application.services.transcript_indexing_service import TranscriptIndexingService
+from heymoa.infrastructure.agent.agendas.model_io import to_summary_answer
 from heymoa.infrastructure.agent.agendas.settler import LangChainAgendaSettler
 from heymoa.infrastructure.agent.analysis.agenda_graph import (
     LangGraphAgendaSummarizer,
@@ -146,6 +147,7 @@ def build_meeting_analysis(
                     models,
                     prompts,
                     call_limit=call_limit,
+                    answer_reader=to_summary_answer,
                 ),
                 policies.agendas,
             ),

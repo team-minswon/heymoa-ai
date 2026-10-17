@@ -1,3 +1,4 @@
+from collections.abc import Callable
 from dataclasses import replace
 from typing import Any
 from unittest.mock import Mock
@@ -6,11 +7,15 @@ import pytest
 from langchain_core.messages import AIMessage
 from langchain_core.runnables import RunnableLambda
 
-from heymoa.application.dto.agendas import SettleProposalDto, SettleRequestDto
+from heymoa.application.dto.agendas import SettleAnswerDto, SettleProposalDto, SettleRequestDto
 from heymoa.application.identifiers.tsid import new_tsid
 from heymoa.application.interfaces.live.errors import LiveModelRetryableError
 from heymoa.domain.value_objects.proposal import ProposalKind
-from heymoa.infrastructure.agent.agendas.model_io import render_settle_request
+from heymoa.infrastructure.agent.agendas.model_io import (
+    SettleOutput,
+    render_settle_request,
+    to_summary_answer,
+)
 from heymoa.infrastructure.agent.agendas.settler import LangChainAgendaSettler
 from heymoa.infrastructure.llm.prompts import StaticPrompts
 from heymoa.infrastructure.llm.registry import ModelRegistry
@@ -47,7 +52,12 @@ class Model:
         return RunnableLambda(invoke)
 
 
-def _settler(model: Model) -> LangChainAgendaSettler:
+def _settler(
+    model: Model,
+    answer_reader: Callable[
+        [SettleOutput, SettleRequestDto], SettleAnswerDto
+    ] = SettleOutput.to_answer,
+) -> LangChainAgendaSettler:
     policies = load_policies()
     registry = Mock(spec=ModelRegistry)
     registry.chat_model.return_value = model
@@ -56,6 +66,7 @@ def _settler(model: Model) -> LangChainAgendaSettler:
         policies.agendas,
         registry,
         StaticPrompts(policies.prompt_fallbacks),
+        answer_reader=answer_reader,
     )
 
 
@@ -87,7 +98,7 @@ async def test_모델이_되풀이한_저장_제목은_번호가_바뀌어도_�
         "agendas": [{"id": 2, "title": title, "status": "OPEN"}],
         "members": [{"p": "P1", "agenda": 2}],
     }
-    answer = await _settler(Model(output)).settle_agendas(request, "run")
+    answer = await _settler(Model(output), to_summary_answer).settle_agendas(request, "run")
     assert answer is not None and answer.agendas[0].title == title
 
 
@@ -96,8 +107,9 @@ async def test_거른_뒤_빈_모델_제목은_안건_없음으로_세지_않는
         "agendas": [{"id": 1, "title": "[MODEL] D1 Release preparation", "status": "OPEN"}],
         "members": [{"p": "P1", "agenda": 1}],
     }
-    with pytest.raises(ValueError, match="거른 뒤"):
-        await _settler(Model(output)).settle_agendas(REQUEST, "run")
+    model = Model(output, output, output)
+    answer = await _settler(model, to_summary_answer).settle_agendas(REQUEST, "run")
+    assert (answer, model.calls) == (None, 3)
 
 
 async def test_repeated_agenda_number_keeps_first_title() -> None:
@@ -109,7 +121,7 @@ async def test_repeated_agenda_number_keeps_first_title() -> None:
         ],
         "members": [{"p": "P1", "agenda": 1}],
     }
-    answer = await _settler(Model(twice)).settle_agendas(REQUEST, "run")
+    answer = await _settler(Model(twice), to_summary_answer).settle_agendas(REQUEST, "run")
     assert answer is not None and [a.title for a in answer.agendas] == ["예산"]
 
 

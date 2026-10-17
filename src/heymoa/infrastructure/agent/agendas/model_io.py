@@ -1,5 +1,6 @@
 """안건 확정 호출의 모델 입력 렌더와 출력 스키마입니다. 명제는 `P1…`, 안건은 정수 번호로 부릅니다."""
 
+from dataclasses import replace
 from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, StrictStr, create_model
@@ -12,7 +13,7 @@ from heymoa.application.dto.agendas import (
 )
 from heymoa.infrastructure.agent.analysis.outputs.summary_text import clean_summary_text
 
-__all__ = ["SettleOutput", "render_settle_request", "settle_output"]
+__all__ = ["SettleOutput", "render_settle_request", "settle_output", "to_summary_answer"]
 
 _STRICT = ConfigDict(extra="forbid")
 
@@ -42,13 +43,12 @@ class SettleOutput(BaseModel):
 
         같은 번호를 두 번 내면 처음 것만 씁니다. 다시 부르지 않고 그 안건만 깎입니다.
         """
-        prior = {" ".join(title.split()): title for title, _ in request.prior_titles}
         first = {a.id: a for a in reversed(self.agendas) if a.title.strip()}
         numbers = set(first)
         by_label = {f"P{n}": p.id for n, p in enumerate(request.proposals, start=1)}
         return SettleAnswerDto(
             agendas=tuple(
-                SettledAgendaDto(a.id, _agenda_title(a.title, prior), a.status == "DONE")
+                SettledAgendaDto(a.id, " ".join(a.title.split()), a.status == "DONE")
                 for a in self.agendas
                 if first.get(a.id) is a
             ),
@@ -58,6 +58,20 @@ class SettleOutput(BaseModel):
                 if m.p in by_label
             ),
         )
+
+
+def to_summary_answer(output: SettleOutput, request: SettleRequestDto) -> SettleAnswerDto:
+    """회의 뒤 SUMMARY의 새 제목만 거르고 저장 제목은 보존합니다.
+
+    Raises:
+        ValueError: 새 제목을 거른 뒤 내용이 남지 않았습니다.
+    """
+    answer = output.to_answer(request)
+    prior = {" ".join(title.split()): title for title, _ in request.prior_titles}
+    return replace(
+        answer,
+        agendas=tuple(replace(a, title=_agenda_title(a.title, prior)) for a in answer.agendas),
+    )
 
 
 def _agenda_title(title: str, prior: dict[str, str]) -> str:
