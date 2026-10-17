@@ -1,10 +1,11 @@
 import asyncio
 import logging
-from collections.abc import Sequence
+from collections.abc import Awaitable, Callable
 from contextlib import AbstractAsyncContextManager, nullcontext
 from typing import Any
 
-from langchain_core.messages import AnyMessage, HumanMessage
+from langchain_core.exceptions import OutputParserException
+from langchain_core.messages import HumanMessage
 from langchain_core.runnables import RunnableConfig
 from langchain_core.runnables.config import ensure_config, merge_configs
 from pydantic import BaseModel
@@ -81,6 +82,8 @@ logger = logging.getLogger(__name__)
 
 
 class LangChainMeetingGenerator:
+    """각 호출의 출력 변환도 같은 재시도·사용량 집계를 거쳐야 해서 한 어댑터에 둡니다."""
+
     def __init__(
         self,
         policy: MeetingAnalysisPolicy,
@@ -97,106 +100,106 @@ class LangChainMeetingGenerator:
     async def generate_assignments(
         self, inputs: AssignmentInputDto, run_id: Tsid
     ) -> AssignmentDraftsDto:
-        assignments = await self._generate(
+        return await self._generate(
             render_assignment_input(inputs),
             self._policy.assignments,
             AssignmentOutput,
             AnalysisRegion.ITEM_ENRICHMENT,
             run_id,
             "assignments",
+            lambda output: output.to_drafts(),
         )
-        return assignments.to_drafts()
 
     async def generate_project_relations(
         self, inputs: ProjectRelationInputDto, run_id: Tsid
     ) -> ProjectRelationDraftsDto:
-        relations = await self._generate(
+        return await self._generate(
             render_project_relation_input(inputs),
             self._policy.project_relations,
             ProjectRelationOutput,
             AnalysisRegion.RELATIONS,
             run_id,
             "project_relations",
+            lambda output: output.to_drafts(),
         )
-        return relations.to_drafts()
 
     async def propose_links(
         self, inputs: LinkCandidateInputDto, run_id: Tsid
     ) -> tuple[LinkHypothesisDraftDto, ...]:
-        proposed = await self._generate(
+        return await self._generate(
             render_link_candidates(inputs),
             self._policy.meeting_links.candidate,
             link_candidate_output(len(inputs.proposals), len(inputs.past)),
             AnalysisRegion.RELATIONS,
             run_id,
             "link_candidate",
+            lambda output: output.to_drafts(),
         )
-        return proposed.to_drafts()
 
     async def verify_links(
         self, inputs: LinkVerifyInputDto, run_id: Tsid
     ) -> tuple[LinkAnswerDraftDto, ...]:
-        verified = await self._generate(
+        return await self._generate(
             render_link_verify(inputs),
             self._policy.meeting_links.verify,
             relation_pair_output(len(inputs.hypotheses)),
             AnalysisRegion.RELATIONS,
             run_id,
             "link_verify",
+            lambda output: output.to_drafts(),
         )
-        return verified.to_drafts()
 
     async def link_agendas(
         self, inputs: AgendaLinkInputDto, run_id: Tsid
     ) -> tuple[AgendaLinkDraftDto, ...]:
-        linked = await self._generate(
+        return await self._generate(
             render_agenda_link(inputs),
             self._policy.meeting_links.agenda,
             agenda_link_output(len(inputs.heres), len(inputs.pool)),
             AnalysisRegion.SUMMARY,
             run_id,
             "agenda_link",
+            lambda output: output.to_drafts(),
         )
-        return linked.to_drafts()
 
     async def judge_pairs(
         self, inputs: RelationPairsDto, run_id: Tsid
     ) -> tuple[LinkAnswerDraftDto, ...]:
-        output = await self._generate(
+        return await self._generate(
             render_relation_pairs(inputs),
             self._policy.meeting_links.pairs,
             relation_pair_output(len(inputs.pairs)),
             AnalysisRegion.RELATIONS,
             run_id,
             "relation_pairs",
+            lambda output: output.to_drafts(),
         )
-        return output.to_drafts()
 
     async def read_prose(self, inputs: AgendaReadingInputDto, run_id: Tsid) -> AgendaProseDraftDto:
-        output = await self._generate(
+        return await self._generate(
             render_agenda_prose(inputs),
             self._policy.agenda_prose,
             prose_output(len(inputs.proposals)),
             AnalysisRegion.SUMMARY,
             run_id,
             "agenda_prose",
+            lambda output: output.to_draft(),
         )
-        return output.to_draft()
 
     async def write_overview(
         self, inputs: MeetingOverviewInputDto, run_id: Tsid
     ) -> MeetingOverviewDraftDto:
-        output = await self._generate(
+        return await self._generate(
             render_meeting_overview(inputs),
             self._policy.meeting_overview,
             MeetingOverviewOutput,
             AnalysisRegion.SUMMARY,
             run_id,
             "overview",
+            lambda output: output.to_draft(),
         )
-        return output.to_draft()
 
-    async def _generate[T: BaseModel](
+    async def _generate[T: BaseModel, R](
         self,
         rendered: str,
         spec: MeetingCall,
@@ -204,19 +207,22 @@ class LangChainMeetingGenerator:
         region: AnalysisRegion,
         run_id: Tsid,
         call: str,
-        history: Sequence[AnyMessage] = (),
-    ) -> T:
+        convert: Callable[[T], R],
+    ) -> R:
         """`call` 은 호출 하나의 이름입니다. 한 영역 안의 호출 여럿을 지표·trace 가 이것으로 가릅니다."""
         with measure(f"meeting_{call}", str(run_id)) as metrics:
             try:
                 require_input_budget(rendered, self._policy)
                 with metrics.stage(MODEL):
-                    response = await self._invoke(
-                        rendered, spec, schema, region, call, run_id, history
+                    result = await self._invoke(
+                        rendered,
+                        spec,
+                        schema,
+                        region,
+                        call,
+                        run_id,
+                        _output_reader(schema, convert, metrics.record_usage),
                     )
-                raw = response.get("raw") if isinstance(response, dict) else None
-                metrics.record_usage(getattr(raw, "usage_metadata", None), getattr(raw, "id", None))
-                result = _parse(response, schema)
             except asyncio.CancelledError:
                 metrics.outcome = ABORTED
                 raise
@@ -235,7 +241,7 @@ class LangChainMeetingGenerator:
             metrics.mark_output()
             return result
 
-    async def _invoke(
+    async def _invoke[R](
         self,
         rendered: str,
         spec: MeetingCall,
@@ -243,17 +249,11 @@ class LangChainMeetingGenerator:
         region: AnalysisRegion,
         call: str,
         run_id: Tsid,
-        history: Sequence[AnyMessage],
-    ) -> Any:
+        read_output: Callable[[Any], R],
+    ) -> R:
         # SDK가 숨겨서 반복하지 않게 하고, YAML에 드러난 예산만 사용합니다.
         model = self._models.chat_model(spec, max_retries=0)
-        config: RunnableConfig = merge_configs(
-            ensure_config(),
-            {
-                "run_name": f"generate-meeting-{call}",
-                "metadata": {"run_key": str(run_id), "region": region.value},
-            },
-        )
+        config = _call_config(run_id, region, call)
         prompt = await self._prompts.resolve(spec.prompt)
         config["metadata"] = {**config["metadata"], "prompt_version": prompt.version}
         runnable = model.with_structured_output(
@@ -262,11 +262,25 @@ class LangChainMeetingGenerator:
             include_raw=True,
         )
         messages = assemble(prompt.text, {INPUT_SLOT: rendered}, trailing=HumanMessage)
+
+        async def invoke() -> R:
+            async with self._call_limit, asyncio.timeout(spec.timeout_seconds):
+                response = await call_linked(runnable, prompt, *messages, (), config)
+            return read_output(response)
+
+        return await self._retry(invoke, run_id, region, call)
+
+    async def _retry[R](
+        self,
+        invoke: Callable[[], Awaitable[R]],
+        run_id: Tsid,
+        region: AnalysisRegion,
+        call: str,
+    ) -> R:
         retry = self._policy.retry
         for attempt in range(1, retry.max_attempts + 1):
             try:
-                async with self._call_limit, asyncio.timeout(spec.timeout_seconds):
-                    return await call_linked(runnable, prompt, *messages, history, config)
+                return await invoke()
             except asyncio.CancelledError:
                 raise
             except Exception as error:
@@ -297,8 +311,35 @@ _RETRYABLE_FAILURES = frozenset(
         FailureKind.PROVIDER_BUSY,
         FailureKind.TIMEOUT,
         FailureKind.CONNECTION,
+        FailureKind.OUTPUT_INVALID,
     }
 )
+
+
+def _call_config(run_id: Tsid, region: AnalysisRegion, call: str) -> RunnableConfig:
+    return merge_configs(
+        ensure_config(),
+        {
+            "run_name": f"generate-meeting-{call}",
+            "metadata": {"run_key": str(run_id), "region": region.value},
+        },
+    )
+
+
+def _output_reader[T: BaseModel, R](
+    schema: type[T],
+    convert: Callable[[T], R],
+    report_usage: Callable[[Any, str | None], None],
+) -> Callable[[Any], R]:
+    def read(response: Any) -> R:
+        raw = response.get("raw") if isinstance(response, dict) else None
+        report_usage(getattr(raw, "usage_metadata", None), getattr(raw, "id", None))
+        try:
+            return convert(_parse(response, schema))
+        except ValueError as error:
+            raise OutputParserException("회의 모델 출력을 검증하지 못했습니다.") from error
+
+    return read
 
 
 def _parse[T: BaseModel](response: Any, schema: type[T]) -> T:
