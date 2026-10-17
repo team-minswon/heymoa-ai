@@ -106,7 +106,9 @@ def _approved_item(target: dict[str, Any]) -> ApprovedItemDto:
 
 def _items(number: int, case: dict[str, Any]) -> tuple[ApprovedItemDto, ...]:
     distractors = tuple(
-        _approved_item({"id": 90_000 + number * 100 + index, "kind": "DECISION", "content": content})
+        _approved_item(
+            {"id": 90_000 + number * 100 + index, "kind": "DECISION", "content": content}
+        )
         for index, content in enumerate(CASES["distractors"])
     )
     return (*(_approved_item(target) for target in case["targets"]), *distractors)
