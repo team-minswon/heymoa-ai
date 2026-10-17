@@ -9,7 +9,10 @@ from langgraph.types import Send
 
 from heymoa.application.dto.meeting_analysis.input import MeetingInputDto
 from heymoa.application.dto.meeting_analysis.meeting_links import MeetingLinkDto
-from heymoa.application.dto.meeting_analysis.relation_pairs import RelationPairsDto
+from heymoa.application.dto.meeting_analysis.relation_pairs import (
+    RelationCallResultDto,
+    RelationPairsDto,
+)
 from heymoa.application.dto.meeting_analysis.result import AnalysisRegion
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.meeting_analysis import MeetingLinkJudge
@@ -31,6 +34,8 @@ class _State(TypedDict, total=False):
     run_id: Tsid
     batches: tuple[RelationPairsDto, ...]
     links: Annotated[list[MeetingLinkDto], operator.add]
+    completed: Annotated[int, operator.add]
+    failed: Annotated[int, operator.add]
 
 
 class _Task(TypedDict):
@@ -54,10 +59,10 @@ class RelationPairGraph:
         graph.add_edge("judge", END)
         self._graph = graph.compile()
 
-    async def ainvoke(self, inputs: MeetingInputDto, run_id: Tsid) -> tuple[MeetingLinkDto, ...]:
+    async def ainvoke(self, inputs: MeetingInputDto, run_id: Tsid) -> RelationCallResultDto:
         batches = within_pair_batches(inputs, self._policy)
         if not batches:
-            return ()
+            return RelationCallResultDto()
         state = await self._graph.ainvoke(
             {"run_id": run_id, "batches": batches},
             {
@@ -66,7 +71,12 @@ class RelationPairGraph:
                 "max_concurrency": self._max_concurrency,
             },
         )
-        return latest_same_meeting_links(inputs, state.get("links", []))
+        return RelationCallResultDto(
+            latest_same_meeting_links(inputs, state.get("links", [])),
+            state.get("completed", 0),
+            state.get("failed", 0),
+            state.get("completed", 0),
+        )
 
 
 def _fan_out(state: _State) -> list[Send] | str:
@@ -79,6 +89,10 @@ def _judge_node(judge: MeetingLinkJudge, quietly: _Quietly) -> Any:
     async def node(task: _Task) -> _State:
         batch = task["batch"]
         answers = await quietly(lambda: judge.judge_pairs(batch, task["run_id"]), "relation_pairs")
-        return {"links": list(pair_links_from(batch, answers or ()))}
+        return {
+            "links": list(pair_links_from(batch, answers or ())),
+            "completed": int(answers is not None),
+            "failed": int(answers is None),
+        }
 
     return node
