@@ -1,7 +1,7 @@
 # 회의 뒤 요약과 관계 판정 이관 순서
 
 - 이슈: [APP-604](https://linear.app/minswon/issue/APP-604)
-- spec: docs `origin/docs/app-604/final-summary:projects/PRO-48-명제-관계-온톨로지-재정립/spec/APP-604/spec.md` @ `c587834`
+- spec: docs `origin/docs/app-604/final-summary:projects/PRO-48-명제-관계-온톨로지-재정립/spec/APP-604/spec.md` @ `c00c458`
 - 프로젝트 브랜치: `pro-48/명제-관계-온톨로지-재정립` ← `dev`
 - APP 브랜치: `feat/app-604/final-summary` ← `origin/pro-48/명제-관계-온톨로지-재정립`
 - 병합: APP → PRO squash, 독립 tester·검사·짝 검증 뒤 PRO → dev rebase PR. 구현 단계마다 세션이 diff를 직접 검토하고 다음 단계로 간다.
@@ -15,7 +15,7 @@
 | 실측 | 실제로 잰 구성인가 | 인계 문서의 T1 v16b·T2 b3t·T3 nC·T4 f와 입력·정답·manifest·결과를 열었다. 사용자의 후속 지시에 따라 바뀐 구성은 제품 코드로 비교 실험하고 가장 나은 설정을 적용한다. T4 기존 채점의 공통 3-gram 후보 집계와 충돌 누락을 확인했으므로 실제 후보 trace·강한 네 관계·현재 유효 종류로 다시 센다. 옛 결과와 정답 규약·분모가 다르면 구분한다 |
 | 경계 | 호출자·저장·대역을 봤나 | meeting/agenda/link_graph, MeetingGenerationService, meeting_results와 meeting_result_archive, meeting_archive, 입력 파서, benchmarks/meeting 및 tests의 소비자를 조사했다. server는 요청 A에 priorNotes가 없고 관계 retry가 화자 없이 돈다. web의 SHOWN_LINK_KINDS와 같은 노트 연결 제외, overviewText의 headline 우선도 후속 이슈 변경 대상이다 |
 | 되돌리기 | 복구 비용은 무엇인가 | DB 파괴 변경 없이 옛 결과 재전송을 보존한다. server 선배포가 옛 칸·배정을 받는 동안 AI rollback이 가능하다. 이미 저장·승인한 관계를 삭제하거나 재분류하지 않는다 |
-| 사람에게 물은 것 | 미확정이 남았나 | 최초 확정 결정은 유지한다. 후속 실험에서 같은 회의의 강약 선택과 대안 없는 철회의 종류가 겹쳐 사용자 답변을 기다린다. 두 질문의 제품 변경은 보류하고 독립적인 안건 실험은 계속한다 |
+| 사람에게 물은 것 | 미확정이 남았나 | 최초 확정 결정은 유지한다. 후속 추천안인 같은 회의의 강한 관계 우선·대안 없는 철회는 CANCELS도 사용자가 진행을 지시해 확정했다. 구체적인 대체 방안이 있어야 SUPERSEDES로 판정한다 |
 
 실험 코드는 합치지 않는다. 번호 복원·선별·호출 정책은 application, 관계 조건은 domain, 모델 형식·출력 거르기·LangGraph는 infrastructure에 둔다. 첫 단계는 현재 저강도 호출에 거르기를 연결하고 두 번째 단계 이후에 계약·생성 경로를 바꾼다.
 
@@ -106,11 +106,17 @@ flowchart LR
 
 - 커밋 경계: 쌍 질문의 DTO·모델 경계, 후보 검색·조건표 연결, 같은/이전/승격 그래프 전환, 옛 모델 경로 정리로 나누어 검증한다.
 - 확정한 검색 정책: 같은 회의는 안건 범위 없이 유효 종류·앞선 시각을 통과한 명제 가운데 글자 상위 4개를 고르고 12쌍씩 판정한다. 회의 사이 RRF는 상위 12개, 문턱은 기존 운영 값 글자 0.1·의미 0.3이다. e5의 의미 문턱 0.8은 옮기지 않는다. 모두 application 정책과 YAML에서 설정한다.
-- 바꾸는 것: 기존 rank_fusion과 임베딩 port를 재사용해 지난 명제를 글자·의미·최근성 RRF 상위 12로 고른다. 같은 회의는 T3 쌍 질문을 medium으로 병렬 판정하며 뒤 명제마다 최근 앞 명제 하나를 남긴다. 이전 회의와 승격 항목은 후보→검증 두 단계로 판정한다. 같은 회의·이전 회의·승격 끝점을 보존하고 강한 관계/이어짐으로 나눈다.
+- 바꾸는 것: 기존 rank_fusion과 임베딩 port를 재사용해 지난 명제를 글자·의미·최근성 RRF 상위 12로 고른다. 같은 회의는 T3 쌍 질문을 medium으로 병렬 판정하며 뒤 명제마다 강한 관계 중 최근 앞 하나를 남기고 강한 관계가 없으면 최근 이어짐 하나를 남긴다. 이전 회의와 승격 항목은 후보→검증 두 단계로 판정한다. 같은 회의·이전 회의·승격 끝점을 보존하고 강한 관계/이어짐으로 나눈다.
 - 먼저 `input.py`·`meeting_links.py` DTO와 `meeting_input.py` 파서에 선택 task_status를 추가한다. `meeting_archive.py`는 현재/이전 명제의 None 필드를 빼서 옛 digest·snapshot을 보존한다. 이전 안건 digest 고정값과 새 상태별 parser·snapshot·digest를 검증하는 별도 커밋으로 나눈다.
 - 완료된 할 일은 server가 주는 현재/이전 명제의 task_status와 승인 항목의 현재 task_status로 양쪽에서 제외한다. 누락·null은 미상이며 원본 명제의 OPEN/CLOSED로 완료를 추측하지 않는다. 원문에서 완료 보고인 후보도 채택 판정 정의에 따라 제외한다. 벡터가 없는 항목은 의미 축에서만 빼고 센다.
 - 검증: `uv run pytest -q tests/unit/application/meeting_analysis/test_meeting_links.py tests/unit/application/meeting_analysis/test_project_candidates.py tests/unit/infrastructure/agent/meeting_analysis/test_link_graph.py`; 같은 회의 최신 선택·종류 짝·이어짐 전송·명시 대체/전체 해결·후보 밖 번호·임베딩 실패·정상 빈 후보와 전부 호출 실패의 차이를 확인한다.
 - 되돌리기: 선배포 server가 옛 관계 결과도 받으므로 옛 경로로 revert 가능하다. 승인한 관계를 바꾸지 않는다.
+
+### 6.1. 후속 확정 관계 선택과 철회 분류
+
+- 바꾸는 것: application `relations/relation_links.py`의 최근 하나 선택에서 강한 관계 여부를 시각보다 먼저 비교한다. 도메인 조건표의 쌍별 종류 우선순위는 유지한다. `prompts.yml`의 검증·쌍 질문은 구체적인 대체 방안이 있어야 replaces에 예라고 답하도록 명확히 한다. 대안 없는 철회는 cancels에 예다. 새 상수·잠금·wire 필드는 없다.
+- 검증: `uv run pytest -q tests/unit/application/meeting_analysis/test_relation_pair_links.py tests/unit/domain tests/unit/infrastructure/agent/meeting_analysis`; 전체 Ruff·mypy·의존 검사. 이전의 강한 관계와 최근 이어짐이 경쟁하는 입력 및 역순 완료를 확인하고, 강한 우선 비교를 제거하면 새 단언이 실패해야 한다. 완료된 과거 실험의 원시 결과는 보존하고 새 선택의 재계산은 모델 재실행·실측 지연과 구분한다.
+- 되돌리기: 선별·프롬프트 커밋을 함께 revert한다. 새 정책을 적용해 저장한 기존 관계는 재분류하지 않는다.
 
 ### 7. 요청별 병렬 조립과 callback
 
@@ -130,7 +136,7 @@ flowchart LR
 - 최초 선택한 후보 8개·묶음 6개 안은 확인 회차에서 지정한 강한 대상이 기준보다 줄어 비채택한다. 후속은 후보 4개를 유지한 작은 묶음을 비교하며, 이후 대조 집합은 이미 확인한 검증 집합임을 명시한다. 원문 재검토의 정확한 종류 미확정 두 쌍은 최초 주석·채점을 보존하고 동일한 정정을 모든 구성에 병기한다.
 - 안건 연결은 같은 11회의·합의 80안건에서 3개/low·6개/medium·1개/medium을 비교했다. 앞의 두 조건은 정답이 줄고 마지막 조건은 오탐이 늘어 기존 3개/medium을 유지한다. 선택을 고정한 뒤 미사용 15회의도 실행했다. 원시 수치와 선택 근거는 외부 실험 폴더의 `agenda-selection-decision.json`·각 조건 `*-score.json`을 정본으로 둔다. 이 비교 회차는 모두 실제 HTTP이며 실패·사용량 미확인 0건이다. 앞선 중단 2회차는 비교에서 제외하고 원시 기록·비용 영수증을 유지한다. 통계적 비열등성이나 전체 후보의 최적임을 주장하지 않는다.
 - 전체 SUMMARY도 출처별 대표 회의 3건을 실제 안건 확정→본문/정리·안건 연결 그래프로 실행했다. 세 건 모두 대체·해석 누락 없이 완료했다. 이는 내용 품질의 정답 채점이나 DB·실서버 왕복을 대신하지 않는다. 원시 결과는 `runs/summary-native-representatives-r1`에 보존한다.
-- 답변 대기: ① 같은 회의에서 최신 이어짐이 이전 강한 관계를 밀어내는 경우, 강한 관계 중 최근 하나를 우선할지 ② 대안 없이 철회한 결정을 CANCELS로 볼지, 명시적 배제에 따른 SUPERSEDES로 볼지. 추천은 각각 강한 관계 우선·대안 없는 철회는 CANCELS다. 추천을 확정으로 쓰지 않으며 미배포 지시문의 철회 해석도 답변 뒤 정리한다.
+- 후속 확정: 같은 회의는 강한 관계 우선·그 안에서 최근 하나이며, 대안 없는 철회는 CANCELS다. 이 결정을 6.1에 반영한 뒤 실제 관계 비교를 이어간다. 전체 검증 집합 중 이미 읽은 부분은 새 미사용 표본으로 부르지 않는다.
 - 검증: 무료 입력 변환·참조·후보 집계 preflight, 승인한 누적 상한 안의 제품 실행, 원시 결과 재집계, 선택 정책을 반영한 관련 단위 검사. 최종 반복 측정은 8단계의 재시도·실패 경계를 반영한 코드로 수행한다. 과금 상한이 확정되기 전에는 유료 호출하지 않는다. 제품 의미나 호환·배포 순서 변경이 필요하면 사용자에게 묻는다.
 - 되돌리기: 선택 정책 커밋만 revert한다. 동결 입력·원장·원시 결과는 보존한다.
 
@@ -179,7 +185,7 @@ flowchart LR
 | 전체 기본 pytest, APP-604 계약 기준 | 4713 passed, 1 xfailed, 1633 deselected, exit 0 | `8ab960f5`에서 `DOCS_CONTRACT_REF=origin/docs/app-604/final-summary REQUIRE_CONTRACT_TESTS=1 uv run pytest`, 267.66초. 퇴역 코드 검사 37개 제거. 이후 프롬프트 보완이 있어 최종 정책 확정 뒤 전문을 다시 실행한다 |
 | 계약 대조 | 8 passed, exit 0 | 기본 origin/main에서는 새 abstract의 minLength 차이 1건이 실패한다. 계약 브랜치를 main에 반영하기 전까지 해소된 것으로 쓰지 않는다 |
 | 전체 Ruff·포맷·타입·의존 | 모두 exit 0 | 1363개 포맷 확인, mypy 1328개 파일, import 계약 12 kept/0 broken(756개 파일·4737개 의존) |
-| 실서버 pair·비교 실험·최종 정책·독립 리뷰 | 미완료 | 비용 상한은 승인됐다. APP-1151 이미지·두 제품 결정 답변·남은 실험 결과가 필요하다. PR 마감도 남아 있다 |
+| 실서버 pair·비교 실험·최종 정책·독립 리뷰 | 미완료 | 비용 상한과 두 제품 결정은 확정됐다. APP-1151 이미지·남은 실험 결과가 필요하다. PR 마감도 남아 있다 |
 
 ## 마지막 관문
 
