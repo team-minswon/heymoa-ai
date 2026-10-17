@@ -43,16 +43,13 @@ class SettleOutput(BaseModel):
         같은 번호를 두 번 내면 처음 것만 씁니다. 다시 부르지 않고 그 안건만 깎입니다.
         """
         prior = {" ".join(title.split()): title for title, _ in request.prior_titles}
-        agendas = [
-            a.model_copy(update={"title": _agenda_title(a.title, prior)}) for a in self.agendas
-        ]
-        first = {a.id: a for a in reversed(agendas) if a.title.strip()}
+        first = {a.id: a for a in reversed(self.agendas) if a.title.strip()}
         numbers = set(first)
         by_label = {f"P{n}": p.id for n, p in enumerate(request.proposals, start=1)}
         return SettleAnswerDto(
             agendas=tuple(
-                SettledAgendaDto(a.id, a.title, a.status == "DONE")
-                for a in agendas
+                SettledAgendaDto(a.id, _agenda_title(a.title, prior), a.status == "DONE")
+                for a in self.agendas
                 if first.get(a.id) is a
             ),
             members=tuple(
