@@ -4,7 +4,7 @@
   "paid_runs": 27,
   "budget_status": "user-approved",
   "product_sha": "4566be1eb0955bd2ce0ba8cc749891b6a11b0b53",
-  "definition_sha256": "c835597dd1835229657dcf057eabde1f1937668f6f5077ae14d5ff3a44d8d848",
+  "definition_sha256": "b83e88ff2206bfc5d8906f8c092172e658a21ce28240044151ea0dd62590221d",
   "source_sha256": {
     "/home/min/heymoa-experiments/cross-meeting-links/series/CD-X.json": "a6bb0323e4d7eb5132c02306cafce3b389d1077af727571ee172dd91a43451f2",
     "/home/min/heymoa-experiments/cross-meeting-links/series/ami_ES2002.json": "9431e2486dc15ea468fac4e813e4761b71c2dd9764750d07a5f2cf482a2a1780",
@@ -231,7 +231,9 @@
     "prior-k12-s01-e03-medium-confirmed-tune-r1",
     "prior-k12-s01-e03-medium-candidate-kinds-tune-r1"
   ],
-  "paid_in_progress": [],
+  "paid_in_progress": [
+    "prior-k12-s01-e03-low-candidate-kinds-tune-r2"
+  ],
   "prompt_variants_sha256": {
     "prompts-initial.yml": "431ad3e969ee87419e98b41055314445aff1c5a3b371b32142aaf17c193e9a52",
     "prompts-explicit-replacement.yml": "252766244aac581c1b6f87fb4927dc0927427c5aaf0f1cbcfa1c1c44d5b305ba"
@@ -509,5 +511,14 @@
     ],
     "free_acceptance_smoke": "same counts accepted; each of5 count regressions rejected; externalcalls0",
     "scope": "unused for model-condition selection, actual embedding RPC, same16/2"
+  },
+  "receipt_readiness_retries": {
+    "source_sha256": {
+      "generation_receipts.py": "121383f761c68bde54e52b3c6ef23e0503761ac957eb5875cb42e5f2837bafe3",
+      "check_generation_receipts.py": "160e5bcac58fb4f7e09dfcc456d3acbda90759ca78dfb2732061bbc8b3b187ef"
+    },
+    "snapshot": "tool-snapshots/generation-receipts-20261017T082601.946815Z",
+    "checks": "26local scenarios twice exit0,6mutations exit1 and restored,external_connections0",
+    "scope": "accounting only; no product/native ledger/refusal edits"
   }
 }
