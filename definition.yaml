@@ -1,10 +1,10 @@
 name: app-604-transfer
 kind: comparison
 issue: APP-604
-product_commit: 5707adb72541ab3d841149ae314ec1d14057fb31
+product_commit: 4566be1eb0955bd2ce0ba8cc749891b6a11b0b53
 artifact_root: /home/min/heymoa-experiments/final-summary/transfer
 paid: true
-max_usd: 2.81111925
+max_usd: 2.60948635
 budget_status: user-approved
 purpose: 이관 중 바뀐 구성을 제품 경로로 비교하고 품질을 유지하는 가장 빠른 구성을 선택합니다.
 fixed:
@@ -70,13 +70,13 @@ measurement:
   parallelism: 제품의 공유 모델 호출 상한 16과 회의 동시 처리 2를 사용하며 HTTP에도 공통 상한 16을 둡니다.
   timing: 준비·입력 해석·회의 대기 시간과 실제 영역 시간을 구분합니다. 캐시 벡터 조건은 임베딩 RPC를 제외한 시간으로 표시하고 최종 확인은 실제 임베딩 RPC를 포함합니다.
 
-ledger_experiment: app-604-transfer-continuation-4
+ledger_experiment: app-604-transfer-continuation-5
 approved_root:
-  name: app-604-transfer-continuation-3
-  max_usd: 4.41472360
-  prior_estimated_usd: 1.60269355
-  unpriced_reserved_estimated_usd: 0.00091080
-  basis: 같은 승인10USD에서 앞 비용과 영수증으로 확인한 취소2건의 최고 단가 추정을 차감합니다.
+  name: app-604-transfer-continuation-4
+  max_usd: 2.81111925
+  prior_estimated_usd: 0.20125650
+  unpriced_reserved_estimated_usd: 0.00037640
+  basis: 같은 승인10USD에서 앞 비용과 검증 영수증의 최고 단가 상한을 차감합니다.
 
 confirmed_followups:
   same_meeting_selection: 강한 관계 중 최근 하나, 강한 관계가 없을 때만 최근 SUCCEEDS 하나
@@ -99,7 +99,7 @@ within_confirmed_comparison:
   acceptance: 첫 쌍을 통과한 경우에만 두 번째 쌍을 실행하며 회차별 원시 개수와 합산을 모두 남깁니다.
 
 next_prior_effort_comparison:
-  condition: prior-k12-s01-e03-low-candidate-kinds-tune-r1
+  condition: prior-k12-s01-e03-low-candidate-kinds-tune-r2
   baseline: prior-k12-s01-e03-medium-candidate-kinds-tune-r1
   change: 후보·검증 effort만 low로 낮추며 후보12/.1/.3과 같은 회의 분기의 medium은 유지합니다.
   scope: 기존 prior tune27회의·동일 운영 캐시 벡터
@@ -108,10 +108,10 @@ next_prior_effort_comparison:
 within_confirmed_restart:
   invalid_attempt: within-confirmed-b1
   runner: run_confirmed_within_r2.py
-  runner_sha256: 2af570dc74e2a2b6073fd62713d1c2c474c0e7553e8dfa72350ff3b841e762ce
+  runner_sha256: 2098245dbf99307c19d4709d6cf71ab21dc6c81c7687d8ed83791e4a3bc61bb0
   order: [within-confirmed-r2-b1, within-confirmed-r2-c1, within-confirmed-r2-c2, within-confirmed-r2-b2]
   change: 도구의 이어받기 상한과 회차 이름만 갱신하며 B-C-C-B 규칙·입력·제품 제한은 같습니다.
-  budget: 같은 승인 누적10USD, continuation-4의2.81111925 이내
+  budget: 같은 승인 누적10USD, continuation-5의2.60948635 이내
 
 summary_after_repairs:
   condition: summary-native-representatives-r2
@@ -121,7 +121,7 @@ summary_after_repairs:
 
 prior_live_confirmation:
   runner: run_confirmed_prior.py
-  runner_sha256: b0c7a2af895090c30f8eeedb332c8b6cd7cb48a9fbd87e5e11c94b763d70df59
+  runner_sha256: 4f25aa885d0a55b62aab9cd04997272634831dab3aca75be1dbbc6f2e3b4d1ad
   order: [prior-confirmed-b1, prior-confirmed-c1, prior-confirmed-c2, prior-confirmed-b2]
   baseline: 원래 후보 지시문·medium·12/.1/.3
   candidate: 보완한 후보 지시문·조정27회의에서 품질을 유지한 가장 낮은 effort
@@ -129,3 +129,8 @@ prior_live_confirmation:
   scope: 모델 조건 선택에 쓰지 않은9회의, 실제 임베딩 RPC 포함
   limits: 전체 옛 정답의 검색 담김은 분할 전 진단에 사용했고 이 집합에는 약한 정답이 없습니다.
   rejection: 각 B/C 쌍에서 합의된 강한·약한 정답 수가 줄거나 강한·약한 오탐이 늘면 보완안을 채택하지 않습니다. 첫 쌍이 열세면 뒤 반복을 생략합니다.
+
+failed_prior_effort_attempt:
+  condition: prior-k12-s01-e03-low-candidate-kinds-tune-r1
+  status: 시간 초과1건 뒤 비용 미상 차단으로 무효, 원시 기록과 영수증 보존
+  restart: 같은 조건 r2, 미상 원장 삭제나 승인 상한 재설정 없음
