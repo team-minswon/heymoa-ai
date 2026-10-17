@@ -3,8 +3,8 @@
   "phase": "preregistered",
   "paid_runs": 0,
   "budget_status": "awaiting-user-cap",
-  "product_sha": "160998a9ab101b2f3a729d052f0aec958658b026",
-  "definition_sha256": "bdfe2677a776fa0ecbfa89ca4f15d804eb250127f51d6096543603d7d571b301",
+  "product_sha": "3ea6277974dbf681f7dfbeaded3cd051d05c754e",
+  "definition_sha256": "2c3fb900ddbeda161c5bfc3d759c443a7bb5a4a814d3bebb766b7ab227fef28d",
   "source_sha256": {
     "/home/min/heymoa-experiments/cross-meeting-links/series/CD-X.json": "a6bb0323e4d7eb5132c02306cafce3b389d1077af727571ee172dd91a43451f2",
     "/home/min/heymoa-experiments/cross-meeting-links/series/ami_ES2002.json": "9431e2486dc15ea468fac4e813e4761b71c2dd9764750d07a5f2cf482a2a1780",
@@ -30,15 +30,30 @@
     "/home/min/heymoa-experiments/final-summary/t3/runs/20261017-031033-nC/injected.jsonl": "2349eddfa528b3f1f132b6392a778dbc9bd245a5b704f26ef03fe3586551968c",
     "/home/min/heymoa-experiments/final-summary/t4/gold/wide/claude.jsonl": "aa8451e6226dc0d6085c0a7142d385b73d856b2b36201b137b213a80217f37f8",
     "/home/min/heymoa-experiments/final-summary/t4/gold/wide/codex.jsonl": "080272e1230e3877376a56778c4435ef6b4bd55b5a506be29462f471d4b9d7b8",
-    "/home/min/heymoa-experiments/final-summary/t4/gold/wide/targets.jsonl": "42b6d14e6953c2cd87f789a4ad65347dc299ee5d5692f10bb90734dd5e6a82a5"
+    "/home/min/heymoa-experiments/final-summary/t4/gold/wide/targets.jsonl": "42b6d14e6953c2cd87f789a4ad65347dc299ee5d5692f10bb90734dd5e6a82a5",
+    "/home/min/heymoa-experiments/agenda-links/inputs/31a3b21d8bc7347619c9fa6aa12a731253c31a66881bb2061d5027dbdc66a4ec/series/CD-XI.json": "b82f9ec7357c0cde1a907253f8609f894bbc0098ce0fedcd2d4fe783728c990e",
+    "/home/min/heymoa-experiments/agenda-links/inputs/31a3b21d8bc7347619c9fa6aa12a731253c31a66881bb2061d5027dbdc66a4ec/series/ami_ES2002.json": "9431e2486dc15ea468fac4e813e4761b71c2dd9764750d07a5f2cf482a2a1780",
+    "/home/min/heymoa-experiments/agenda-links/inputs/31a3b21d8bc7347619c9fa6aa12a731253c31a66881bb2061d5027dbdc66a4ec/series/ami_ES2005.json": "098b36f0af5c4549a0bdc660ed43e7ee9d5edf8bb43f1cdbab3291e468bc8cb1",
+    "/home/min/heymoa-experiments/agenda-links/inputs/31a3b21d8bc7347619c9fa6aa12a731253c31a66881bb2061d5027dbdc66a4ec/series/ami_IS1001.json": "14f39744963f6cef945e6dff28174abf529929da142dcfba011e51d6392513ea",
+    "/home/min/heymoa-experiments/final-summary/t2/runs/s10/CD-XI.b3t.r0.json": "a686a987f02ea87e4a11910e412ab51a4d06398849664971f80736eb26f29982",
+    "/home/min/heymoa-experiments/final-summary/t2/runs/s10/ami_ES2002.b3t.r0.json": "e8f5313d21c5a4000396bac244191a4933cf41e082ec3fb1ba1d80635d8ba2c1",
+    "/home/min/heymoa-experiments/final-summary/t2/runs/s10/ami_ES2005.b3t.r0.json": "17ebf1cc26839d5366bb8d0150b7119215245a7f0a58e6d9af71d27432c904ba",
+    "/home/min/heymoa-experiments/final-summary/t2/runs/s10/ami_IS1001.b3t.r0.json": "aa99b0ec5b9f6eb7123bfb439eab19d2eaa991c4647fb21ff9200b1ad9428749",
+    "/home/min/heymoa-experiments/final-summary/t2/runs/s10/ops_0R1Q3V9N6P4NH@0,2.b3t.r0.json": "47df0fc33ac20ce8faca418f6028b93da3ebbd37985519a4e8fdb645c9ff3fe1",
+    "/home/min/heymoa-experiments/final-summary/t2/runs/s10/ops_0R1Q3V9N6P4NH@5.b3t.r0.json": "396c6903f265032ade53483892b58d73dbe2c5c2e3eb1a9f66c86900707b4312",
+    "/home/min/heymoa-experiments/final-summary/t2/runs/s10/ops_0R3ZPQF8Z2WNN@0,1,7.b3t.r0.json": "9d9c65cfc5a848b5b6dfb554a3bd130ca353beebae81ae04ba758a457e583a0a",
+    "/home/min/heymoa-experiments/final-summary/t2/runs/s10/ops_0R3ZPQF8Z2WNN@4.b3t.r0.json": "29242a47cf142f91859a290683707c70f39c8a552604d39d18f2c00f41abf2f5",
+    "/home/min/heymoa-experiments/final-summary/t2/runs/s10/ops_0R3ZPQF8Z2WNN@5.b3t.r0.json": "5ff969bc0e394f394a6eb2aefbfa6fd6fde6c0cb7a37ef5bcba0c752b5534842"
   },
   "runner_sha256": {
     "audit_t4.py": "0ffcccf785e44b4873da37611bbb80578a9783221bdf3b62a01cc4cbe34eec20",
-    "gateway_runtime.py": "68cc95402737e045abfe3df6fdd3d5da224d550d9a09dafcf0b56ec7a1dd03e3",
-    "native_inputs.py": "0a96f4874b24681239ee633de39889bf345640603cde1f857486977da0f3e41e",
+    "gateway_runtime.py": "808e9cb2cf55d85462c3dcc49f7c148f18dae0ebdcb87c86507cdcf9a28de3e1",
+    "native_inputs.py": "bf3ba72de726d1e1c06819730cf73dec7681eb96890d1d9c030a5203395aaf90",
     "prior_retrieval.py": "f65187969da87837a3ca9f363b120787ac1b4ac73bf0fbf748c3b8a94f91a889",
-    "run_within.py": "60380ed94b0caf3ace7f3ea33f2a2e696b4af76e8fffd7d146e3316d390195bc",
-    "within_retrieval.py": "c7ebd7e72115570904e56a5c35f74b5e74d0a85635272f90670244548369f9dc"
+    "run_within.py": "9a3f7401e2837ba58b701e7f44cf5c2272ba4536131fb46b4abba33c2554ba8b",
+    "within_retrieval.py": "c7ebd7e72115570904e56a5c35f74b5e74d0a85635272f90670244548369f9dc",
+    "run_prior.py": "ab5eac2538626858d548ad7a1b7b8efc322dec645c8715aab0efd47a18799745",
+    "run_agenda.py": "cfa7527fb30f3d910c92c56d7e789f8c7cdcf3fdaa20e18056ca5506a44e3bdb"
   },
   "free_results": {
     "audit-t4.json": "4687140e127d7e4887bc6f2ae121194185bae73940f95142aea1345f741f8f78",
@@ -53,11 +68,19 @@
     "k4_retrieved": 29,
     "k8_retrieved": 30,
     "budget_guard": "승인 상한 누락 시 HTTP 클라이언트 생성 전에 exit 1",
-    "replay_miss": "응답 누락을 성공 빈 결과로 세지 않고 exit 1"
+    "replay_miss": "응답 누락을 성공 빈 결과로 세지 않고 exit 1",
+    "agenda_bundles": 9,
+    "agenda_meetings": 26,
+    "agendas": 189,
+    "prior_meetings": 36,
+    "shared_chat_concurrency": 16,
+    "meeting_concurrency": 2,
+    "approval_guard_http_clients_constructed": 0
   },
   "limitations": [
     "기존 T4 정답과 현재 엄격한 관계 정의의 차이를 재검토해야 합니다.",
     "검색 담김만으로 최종 정책을 선택하지 않습니다.",
-    "유료 모델 판정·운영 임베딩·반복 확인은 아직 실행하지 않았습니다."
+    "유료 모델 판정·운영 임베딩·반복 확인은 아직 실행하지 않았습니다.",
+    "T2는 동결 9묶음의 전체 26회의를 읽습니다. 이전 보고서의 회의 수와 분모를 별도로 대조합니다."
   ]
 }
