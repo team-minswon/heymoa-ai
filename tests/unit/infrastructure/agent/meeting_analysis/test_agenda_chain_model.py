@@ -15,7 +15,9 @@ from heymoa.infrastructure.agent.analysis.meeting_links import (
 
 
 def test_세_단계_판정을_옮깁니다() -> None:
-    output = agenda_link_output(1, 3).model_validate(
+    sketch = AgendaSketchDto("캐시", ("명제",))
+    inputs = AgendaLinkInputDto((AgendaLinkHereDto(sketch, (0, 1, 2)),), (sketch, sketch, sketch))
+    output = agenda_link_output(inputs).model_validate(
         {
             "pairs": [
                 {"b": "B1", "a": f"A{n}", "grade": grade, "reason": "근거", "against": "반대"}
