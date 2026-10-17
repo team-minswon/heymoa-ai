@@ -52,9 +52,9 @@ def link_from_answers(pair: RelationPairDto, answer: LinkAnswerDraftDto) -> Meet
 def latest_same_meeting_links(
     inputs: MeetingInputDto, links: Sequence[MeetingLinkDto]
 ) -> tuple[MeetingLinkDto, ...]:
-    """뒤 명제마다 유효한 앞 명제 가운데 마지막에 다룬 하나만 남깁니다."""
+    """뒤 명제마다 강한 관계를 우선하고 같은 강도에서는 마지막에 다룬 하나를 남깁니다."""
     timeline = ProposalTimeline.of(inputs)
-    best: dict[ProposalReferenceDto, tuple[tuple[float, float, Tsid], MeetingLinkDto]] = {}
+    best: dict[ProposalReferenceDto, tuple[tuple[bool, float, float, Tsid], MeetingLinkDto]] = {}
     for link in links:
         target = link.target
         if link.target_note_id != inputs.note_id or not isinstance(target, ProposalReferenceDto):
@@ -64,7 +64,8 @@ def latest_same_meeting_links(
         moment = timeline.last_key((target,))
         if moment >= timeline.last_key((link.source,)):
             continue
+        rank = (link.fate.is_strong(), *moment)
         kept = best.get(link.source)
-        if kept is None or moment > kept[0]:
-            best[link.source] = moment, link
+        if kept is None or rank > kept[0]:
+            best[link.source] = rank, link
     return tuple(best[item.reference][1] for item in timeline.ordered if item.reference in best)
