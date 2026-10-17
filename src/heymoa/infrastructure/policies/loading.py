@@ -91,10 +91,10 @@ class Policies:
     prompt_fallbacks: Mapping[str, str]
 
     def __post_init__(self) -> None:
-        """회의 뒤 확정 · 해석 · 결론 대조(종합은 대조와 동시)가 차례로 실행 기한 안에 들어가야 요약 전체가 취소되지 않습니다."""
+        """회의 뒤 확정·안건 해석·회의 정리가 차례로 실행 기한 안에 들어가야 합니다."""
         meeting = self.meeting_analysis
         summary = meeting.agenda_summary
-        # 확정 뒤 해석 → 대조, 종합은 해석과 함께 돌거나 해석 뒤 대조와 함께 돌아 단계를 더하지 않습니다
+        # 안건 해석을 병렬로 모은 다음 회의 정리 한 번을 실행합니다.
         agendas = self.agendas
         stages = (
             agendas.handoff_wait_seconds
