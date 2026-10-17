@@ -15,8 +15,8 @@ from heymoa.application.dto.meeting_analysis.meeting_links import (
     LinkEvidenceDto,
     LinkHypothesisDraftDto,
     LinkVerifyInputDto,
-    PastItemDto,
 )
+from heymoa.application.dto.meeting_analysis.relation_pairs import RelationTargetDto
 from heymoa.domain.value_objects.meeting_link import LinkFate
 
 __all__ = [
@@ -149,8 +149,9 @@ def render_agenda_link(inputs: AgendaLinkInputDto) -> str:
     return f"[후보 안건]\n{pool}\n\n[이번 안건]\n{heres}\n\n[이미 이어진 사슬]\n{chains}"
 
 
-def _past_head(item: PastItemDto) -> str:
-    return f"({item.kind.value}, {item.started_at.date().isoformat()})"
+def _past_head(item: RelationTargetDto) -> str:
+    date = f", {item.started_at.date().isoformat()}" if item.started_at is not None else ""
+    return f"({item.kind.value}{date})"
 
 
 def _evidence(line: LinkEvidenceDto) -> str:

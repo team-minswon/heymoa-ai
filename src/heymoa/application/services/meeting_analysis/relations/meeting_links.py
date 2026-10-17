@@ -16,7 +16,6 @@ from heymoa.application.dto.meeting_analysis.meeting_links import (
     LinkHypothesisDto,
     LinkVerifyInputDto,
     MeetingLinkDto,
-    PastItemDto,
     PriorNoteDto,
 )
 from heymoa.application.dto.meeting_analysis.relation_pairs import (
@@ -46,7 +45,7 @@ __all__ = [
 
 def past_items(
     notes: Sequence[PriorNoteDto], policy: MeetingLinksPolicy
-) -> tuple[PastItemDto, ...]:
+) -> tuple[RelationTargetDto, ...]:
     """앞선 노트의 명제 가운데 도착점이 될 종류입니다. 근거는 앞 줄부터 정책 수만큼, 글자 상한으로 자릅니다."""
     items = []
     for note in notes:
@@ -66,13 +65,13 @@ def past_items(
                 for e in proposal.evidence[: policy.evidence_lines]
             )
             items.append(
-                PastItemDto(
+                RelationTargetDto(
                     note.note_id,
-                    note.started_at,
                     proposal.reference,
                     proposal.kind,
                     proposal.content,
                     evidence,
+                    note.started_at,
                 )
             )
     return tuple(items)
@@ -93,7 +92,7 @@ def approved_relation_targets(
 
 def candidate_calls(
     inputs: MeetingInputDto,
-    past: Sequence[PastItemDto],
+    past: Sequence[RelationTargetDto],
     policy: MeetingLinksPolicy,
     vectors: Mapping[str, tuple[float, ...]] | None = None,
 ) -> tuple[LinkCandidateInputDto, ...]:
@@ -180,29 +179,17 @@ def links_from(
 
 
 def _pair(hypothesis: LinkHypothesisDto) -> RelationPairDto:
-    past = hypothesis.past
-    return RelationPairDto(
-        hypothesis.proposal,
-        RelationTargetDto(
-            past.note_id,
-            past.reference,
-            past.kind,
-            past.content,
-            past.evidence,
-            past.started_at,
-        ),
-        hypothesis.fate,
-    )
+    return RelationPairDto(hypothesis.proposal, hypothesis.past, hypothesis.fate)
 
 
 def _candidate_call(
     inputs: MeetingInputDto,
-    chunk: Sequence[tuple[MeetingProposalDto, tuple[PastItemDto, ...]]],
-    past: Sequence[PastItemDto],
+    chunk: Sequence[tuple[MeetingProposalDto, tuple[RelationTargetDto, ...]]],
+    past: Sequence[RelationTargetDto],
     policy: MeetingLinksPolicy,
 ) -> LinkCandidateInputDto:
     """묶음이 보는 앞선 항목만 처음 나온 순서로 모아 번호를 매깁니다."""
-    pool: dict[int, PastItemDto] = {}
+    pool: dict[int, RelationTargetDto] = {}
     for _, found in chunk:
         for item in found:
             pool.setdefault(id(item), item)

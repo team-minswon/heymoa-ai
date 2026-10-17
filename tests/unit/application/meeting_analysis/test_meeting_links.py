@@ -12,8 +12,8 @@ from heymoa.application.dto.meeting_analysis.meeting_links import (
     LinkHypothesisDraftDto,
     LinkVerifyInputDto,
     MeetingLinkDto,
-    PastItemDto,
 )
+from heymoa.application.dto.meeting_analysis.relation_pairs import RelationTargetDto
 from heymoa.application.dto.meeting_analysis.result import RelationResultDto
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.services.meeting_analysis.relations.meeting_links import (
@@ -24,14 +24,14 @@ from heymoa.domain.value_objects.meeting_link import LinkAnswer, LinkCondition, 
 from heymoa.domain.value_objects.proposal import ProposalKind
 
 
-def _past(n: int, kind: ProposalKind = ProposalKind.ISSUE) -> PastItemDto:
-    return PastItemDto(
+def _past(n: int, kind: ProposalKind = ProposalKind.ISSUE) -> RelationTargetDto:
+    return RelationTargetDto(
         Tsid(90),
-        datetime(2026, 10, 1, tzinfo=UTC),
         ProposalReferenceDto(Tsid(n), 1),
         kind,
         "지난",
         (),
+        datetime(2026, 10, 1, tzinfo=UTC),
     )
 
 

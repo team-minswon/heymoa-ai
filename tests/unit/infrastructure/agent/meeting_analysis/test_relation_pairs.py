@@ -11,7 +11,6 @@ from heymoa.application.dto.meeting_analysis.meeting_links import (
     LinkEvidenceDto,
     LinkHypothesisDto,
     LinkVerifyInputDto,
-    PastItemDto,
 )
 from heymoa.application.dto.meeting_analysis.relation_pairs import (
     RelationPairDto,
@@ -138,13 +137,13 @@ async def test_쌍_판정은_실제_호출에_medium과_새_출력_스키마를_
             Tsid(9),
         )
     else:
-        past = PastItemDto(
+        past = RelationTargetDto(
             Tsid(8),
-            datetime(2026, 10, 1, tzinfo=UTC),
             ProposalReferenceDto(Tsid(2), 1),
             ProposalKind.ISSUE,
             "앞 본문",
             (),
+            datetime(2026, 10, 1, tzinfo=UTC),
         )
         result = await generator.verify_links(
             LinkVerifyInputDto((LinkHypothesisDto(source, past, LinkFate.RESOLVES),)),
