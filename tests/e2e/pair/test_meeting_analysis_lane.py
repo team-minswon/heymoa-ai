@@ -64,21 +64,34 @@ def test_분석_요청은_큐를_거쳐_나갔습니다(analysed: str, server_sq
     )
 
 
-def test_요청_A_의_요약_대비와_요청_B_의_담당이_모두_성공합니다(
+def test_요청_A_의_요약과_요청_B_의_관계_담당이_모두_성공합니다(
     analysed: str, server_sql: Sql
 ) -> None:
     """**요약·담당이 `INVALID_OUTPUT` 이면 선별이 입력 표 밖 참조를 받은 것입니다.**"""
     assert _settled_regions(server_sql, analysed, ALL_REGIONS) == ALL_REGIONS
 
 
-def test_요약은_안건_경로의_결정_종합이_낸_제목으로_나갑니다(
+def test_요약과_관계_담당은_서로_다른_요청에_배정됩니다(analysed: str, server_sql: Sql) -> None:
+    assert (
+        server_sql(
+            "SELECT string_agg(names, '|' ORDER BY names) FROM (SELECT "
+            "(SELECT string_agg(r->>'region', ',' ORDER BY r->>'region') "
+            "FROM jsonb_array_elements(q.callback_body::jsonb->'regions') r) names "
+            f"FROM meeting_analysis_requests q WHERE q.note_id='{analysed}' "
+            "AND q.callback_body IS NOT NULL) requests"
+        )
+        == "ITEM_ENRICHMENT,RELATIONS|SUMMARY"
+    )
+
+
+def test_요약은_안건_해석_뒤_회의_정리가_낸_제목으로_나갑니다(
     analysed: str, server_sql: Sql
 ) -> None:
-    """종합이 대체 결과로 떨어지거나 현행 경로로 돌면 영역은 성공인데 이 제목이 없습니다."""
+    """회의 정리가 대체 결과로 떨어지면 영역은 성공이어도 이 제목이 없습니다."""
     assert (
         server_sql(
             "SELECT count(*) FROM meeting_analysis_requests "
-            f"WHERE note_id='{analysed}' AND callback_body LIKE '%짝 확인용 종합 제목%'"
+            f"WHERE note_id='{analysed}' AND callback_body LIKE '%짝 확인용 회의 제목%'"
         )
         == "1"
     )
@@ -89,7 +102,19 @@ def test_안건_한_줄이_server_가_받은_요약에_실립니다(analysed: st
     assert (
         server_sql(
             "SELECT count(*) FROM meeting_analysis_requests "
-            f"WHERE note_id='{analysed}' AND callback_body LIKE '%짝 확인용 안건 한 줄%'"
+            f"WHERE note_id='{analysed}' AND callback_body LIKE '%짝 확인용 안건 핵심%'"
+        )
+        == "1"
+    )
+
+
+def test_회의_정리가_server_가_받은_요약에_실립니다(analysed: str, server_sql: Sql) -> None:
+    assert (
+        server_sql(
+            "SELECT count(*) FROM meeting_analysis_requests q, "
+            "jsonb_array_elements(q.callback_body::jsonb->'regions') r "
+            f"WHERE q.note_id='{analysed}' AND r->>'region' = 'SUMMARY' "
+            "AND r->'result'->>'abstract' = '짝 확인용 회의 정리입니다.'"
         )
         == "1"
     )
@@ -120,26 +145,44 @@ def test_다음_회의의_분석이_검토_가능에_섭니다(next_meeting: str
     assert _flow(server_api, next_meeting) == "REVIEWABLE"
 
 
-def test_다음_회의가_확정된_항목과의_프로젝트_관계를_냅니다(
+def test_다음_회의가_승격_항목과의_강한_관계를_conflicts에_냅니다(
     next_meeting: str, server_sql: Sql
 ) -> None:
-    """확정한 결정·할 일을 후보로 찾아 관계를 냈는지 봅니다(Q4). 0 이면 색인이나 후보가 비었습니다."""
+    """현재·이전 회의 명제의 충돌로 대신 통과하지 않도록 APPROVED 끝점까지 봅니다."""
     assert (
         server_sql(
-            "SELECT sum(jsonb_array_length(r->'result'->'projectRelations')) > 0 "
-            "FROM meeting_analysis_requests q, jsonb_array_elements(q.callback_body::jsonb->'regions') r "
-            f"WHERE q.note_id='{next_meeting}' AND r->>'region' = 'RELATIONS'"
+            "SELECT count(*) > 0 FROM meeting_analysis_requests q, "
+            "jsonb_array_elements(q.callback_body::jsonb->'regions') r, "
+            "jsonb_array_elements(r->'result'->'conflicts') c "
+            f"WHERE q.note_id='{next_meeting}' AND r->>'region' = 'RELATIONS' "
+            "AND c->'target'->>'type' = 'APPROVED' "
+            "AND c->>'kind' IN ('CONFLICTS_WITH','SUPERSEDES','CANCELS','RESOLVES')"
         )
         == "t"
     )
 
 
-def test_다음_회의가_확정된_할_일의_담당_기한_변경을_냅니다(
+def test_다음_회의가_승격_항목과의_이어짐을_meetingLinks로_보냅니다(
     next_meeting: str, server_sql: Sql
 ) -> None:
     assert (
         server_sql(
-            "SELECT sum(jsonb_array_length(r->'result'->'taskChanges')) > 0 "
+            "SELECT count(*) > 0 FROM meeting_analysis_requests q, "
+            "jsonb_array_elements(q.callback_body::jsonb->'regions') r, "
+            "jsonb_array_elements(r->'result'->'meetingLinks') l "
+            f"WHERE q.note_id='{next_meeting}' AND r->>'region' = 'RELATIONS' "
+            "AND l->'target'->>'type' = 'APPROVED' AND l->>'kind' = 'SUCCEEDS'"
+        )
+        == "t"
+    )
+
+
+def test_새_관계의_옛_칸은_빈_목록입니다(next_meeting: str, server_sql: Sql) -> None:
+    assert (
+        server_sql(
+            "SELECT bool_and(r->'result'->'projectRelations' = '[]'::jsonb "
+            "AND r->'result'->'taskChanges' = '[]'::jsonb "
+            "AND r->'result'->'agendaLinks' = '[]'::jsonb) "
             "FROM meeting_analysis_requests q, jsonb_array_elements(q.callback_body::jsonb->'regions') r "
             f"WHERE q.note_id='{next_meeting}' AND r->>'region' = 'RELATIONS'"
         )
@@ -148,12 +191,12 @@ def test_다음_회의가_확정된_할_일의_담당_기한_변경을_냅니다
 
 
 def test_다음_회의가_앞선_회의와의_안건_이어짐을_냅니다(next_meeting: str, server_sql: Sql) -> None:
-    """앞선 노트(`priorNotes`)를 받아 안건 이어짐을 RELATIONS 에 싣고 server 가 받았는지 봅니다(APP-827)."""
+    """앞선 노트(`priorNotes`)를 받아 안건 이어짐을 SUMMARY에 싣고 server가 받았는지 봅니다."""
     assert (
         server_sql(
             "SELECT sum(jsonb_array_length(r->'result'->'agendaLinks')) > 0 "
             "FROM meeting_analysis_requests q, jsonb_array_elements(q.callback_body::jsonb->'regions') r "
-            f"WHERE q.note_id='{next_meeting}' AND r->>'region' = 'RELATIONS'"
+            f"WHERE q.note_id='{next_meeting}' AND r->>'region' = 'SUMMARY'"
         )
         == "t"
     )
@@ -187,11 +230,9 @@ def test_화자_분리가_실패한_회의도_자동_요청으로_검토_가능�
     assert _flow(server_api, failed_diarization) == "REVIEWABLE"
 
 
-def test_화자_정보가_없는_회의는_담당을_요청하지_않고_요약과_대비만_냅니다(
-    speakerless: str, server_sql: Sql
-) -> None:
+def test_화자_정보가_없는_회의는_요청_A의_요약만_냅니다(speakerless: str, server_sql: Sql) -> None:
     """담당·기한(ITEM_ENRICHMENT)은 화자 분리가 성공한 뒤의 요청 B 에만 있습니다. 화자가 없으면 요청 B 가 없습니다."""
-    assert _regions(server_sql, speakerless) == "RELATIONS=SUCCEEDED,SUMMARY=SUCCEEDED"
+    assert _regions(server_sql, speakerless) == "SUMMARY=SUCCEEDED"
 
 
 PARTIAL = "0K9GVJT2Y4"

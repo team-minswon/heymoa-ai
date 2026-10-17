@@ -21,6 +21,7 @@ from typing import Any
 
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse, StreamingResponse
+from final_summary import final_summary_output
 
 app = FastAPI()
 seen: list[dict[str, Any]] = []
@@ -332,6 +333,9 @@ def _output(payload: dict[str, Any]) -> dict[str, Any]:
     """
     declared = _declared_schema(payload)
     name = declared.get("name")
+    final = final_summary_output(name or "", declared.get("schema") or {}, _last_text(payload))
+    if final is not None:
+        return final
     if name == LIVE_SCHEMA:
         return _live_output(payload)
     if name == PRECISION_SCHEMA:
