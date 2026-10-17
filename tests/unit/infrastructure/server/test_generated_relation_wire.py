@@ -1,3 +1,5 @@
+from unittest.mock import Mock
+
 import pytest
 
 from heymoa.application.dto.meeting_analysis.input import ProposalReferenceDto
@@ -9,8 +11,11 @@ from heymoa.application.dto.meeting_analysis.result import (
 )
 from heymoa.application.dto.project_analysis.input import ApprovedReferenceDto
 from heymoa.application.identifiers.tsid import Tsid
+from heymoa.application.interfaces.meeting_analysis import MeetingReadiness
 from heymoa.application.services.meeting_analysis.meeting_generation_service import (
+    AgendaRoute,
     MeetingGenerationService,
+    ModelRoute,
 )
 from heymoa.domain.value_objects.meeting_link import LinkFate
 from heymoa.infrastructure.persistence.runs.meeting_archive import archive_region
@@ -41,7 +46,13 @@ def test_생성한_강한_관계와_이어짐을_보관한_뒤_서버의_서로_
     link = MeetingLinkDto(
         ProposalReferenceDto(Tsid(1), 1), note_id, target, fate, (3,), "판정 근거"
     )
-    outcome = MeetingGenerationService.with_links(
+    service = MeetingGenerationService(
+        Mock(spec=MeetingReadiness),
+        result_version_factory=lambda: Tsid(20),
+        models=Mock(spec=ModelRoute),
+        agendas=Mock(spec=AgendaRoute),
+    )
+    outcome = service.with_links(
         RegionSuccessDto(Tsid(20), RelationResultDto()),
         (link,),
     )

@@ -119,6 +119,12 @@ class MeetingLinkJudge(Protocol):
 
 
 class MeetingLinker(Protocol):
+    async def link_projects(
+        self, inputs: ProjectRelationInputDto, run_id: Tsid
+    ) -> tuple[MeetingLinkDto, ...]:
+        """현재 승격 후보와의 강한 관계·이어짐입니다. 단위 실패는 격리하고 취소는 전파합니다."""
+        ...
+
     async def link_meetings(
         self, inputs: MeetingInputDto, run_id: Tsid
     ) -> tuple[MeetingLinkDto, ...]:

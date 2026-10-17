@@ -108,7 +108,9 @@ def _build_graph(
     observe = _observing(observer)
     graph = StateGraph(_State)
     graph.add_node("summary", _summary_node(_build_summary_graph(generation), observe))
-    graph.add_node("relations", _relations_node(_build_relations_graph(generation), observe))
+    graph.add_node(
+        "relations", _relations_node(generation, _build_relations_graph(generation), observe)
+    )
     graph.add_node(
         "item_enrichment",
         _region_node(AnalysisRegion.ITEM_ENRICHMENT, generation.generate_item_enrichment, observe),
@@ -207,16 +209,16 @@ def _project_node(generation: MeetingGenerationService) -> Any:
     return node
 
 
-def _relations_node(branches: Any, observe: "_Observe") -> Any:
+def _relations_node(
+    generation: MeetingGenerationService, branches: Any, observe: "_Observe"
+) -> Any:
     """프로젝트 대비와 명제 연결을 모아 RELATIONS를 냅니다."""
 
     async def node(state: _State, config: RunnableConfig) -> _State:
         if AnalysisRegion.RELATIONS not in state["job"].requested:
             return {}
         done: _State = await branches.ainvoke(state, config)
-        outcome = MeetingGenerationService.with_links(
-            done["project"], done.get("meeting_links", ())
-        )
+        outcome = generation.with_links(done["project"], done.get("meeting_links", ()))
         observe(AnalysisRegion.RELATIONS, state["started"], outcome)
         get_stream_writer()((AnalysisRegion.RELATIONS, outcome))
         return {}
