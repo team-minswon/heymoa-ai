@@ -311,6 +311,7 @@ _RETRYABLE_FAILURES = frozenset(
         FailureKind.PROVIDER_BUSY,
         FailureKind.TIMEOUT,
         FailureKind.CONNECTION,
+        FailureKind.INVALID_PROMPT,
         FailureKind.OUTPUT_INVALID,
     }
 )
@@ -335,6 +336,9 @@ def _output_reader[T: BaseModel, R](
         raw = response.get("raw") if isinstance(response, dict) else None
         report_usage(getattr(raw, "usage_metadata", None), getattr(raw, "id", None))
         try:
+            metadata = getattr(raw, "response_metadata", {})
+            if metadata.get("model_provider") == "openai" and metadata.get("status") != "completed":
+                raise ValueError("회의 모델 응답이 끝까지 도착하지 않았습니다")
             return convert(_parse(response, schema))
         except ValueError as error:
             raise OutputParserException("회의 모델 출력을 검증하지 못했습니다.") from error

@@ -106,6 +106,31 @@ def test_못_알아본_실패는_재시도하지_않는다() -> None:
     assert (failure.kind, failure.retryable) == (FailureKind.UNKNOWN, False)
 
 
+@pytest.mark.parametrize(
+    ("error", "kind"),
+    [
+        (ValueError("No generations found in stream."), FailureKind.OUTPUT_INVALID),
+        (ValueError("prefix No generations found in stream."), FailureKind.UNKNOWN),
+        (ValueError("잘못된 호출"), FailureKind.UNKNOWN),
+    ],
+)
+def test_본문_없는_스트림의_SDK_오류만_구조화_출력_실패로_번역합니다(
+    error: ValueError, kind: FailureKind
+) -> None:
+    assert translate(error).kind is kind
+
+
+@pytest.mark.parametrize("kind", ["invalid_request", "context_length_exceeded", "unmapped"])
+def test_명시한_오류_종류가_축약된_invalid_prompt보다_우선합니다(kind: str) -> None:
+    body: dict[str, object] = {"code": "invalid_prompt", "metadata": {"error_type": kind}}
+    assert translate(_api_error(body)).kind is FailureKind.UNKNOWN
+
+
+def test_invalid_prompt의_즉시_재시도는_회의_생성_정책에서만_선택합니다() -> None:
+    failure = translate(_api_error({"code": "invalid_prompt"}))
+    assert (failure.kind, failure.retryable) == (FailureKind.INVALID_PROMPT, False)
+
+
 @pytest.mark.parametrize("status", [408, 409, 429, 500])
 def test_일시적_상태_코드는_재시도_갈래다(status: int) -> None:
     assert translate(_status_error(status, {"code": status})).retryable is True
