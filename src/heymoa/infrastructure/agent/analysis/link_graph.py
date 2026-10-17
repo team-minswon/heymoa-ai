@@ -1,4 +1,7 @@
-"""명제 연결의 후보·검증 그래프와 안건 사슬 그래프를 조립합니다."""
+"""명제 연결과 안건 사슬 그래프를 조립합니다.
+
+이전 회의와 승격 항목이 같은 후보·검증 그래프를 공유하므로 한 곳에서 조립합니다.
+"""
 
 import math
 import operator
@@ -19,6 +22,7 @@ from heymoa.application.dto.meeting_analysis.meeting_links import (
     MeetingLinkDto,
 )
 from heymoa.application.dto.meeting_analysis.project_relation import ProjectRelationInputDto
+from heymoa.application.dto.meeting_analysis.relation_pairs import RelationCallResultDto
 from heymoa.application.dto.meeting_analysis.result import AnalysisRegion
 from heymoa.application.dto.meeting_analysis.settled_agendas import Agendas
 from heymoa.application.identifiers.tsid import Tsid
@@ -48,6 +52,9 @@ class _LinkState(TypedDict, total=False):
     calls: tuple[LinkCandidateInputDto, ...]
     hypotheses: Annotated[list[LinkHypothesisDto], operator.add]
     links: Annotated[list[MeetingLinkDto], operator.add]
+    completed: Annotated[int, operator.add]
+    failed: Annotated[int, operator.add]
+    checked: Annotated[int, operator.add]
 
 
 class _ProposeTask(TypedDict):
@@ -79,9 +86,14 @@ class LangGraphMeetingLinker:
     async def link_meetings(
         self, inputs: MeetingInputDto, run_id: Tsid
     ) -> tuple[MeetingLinkDto, ...]:
-        results: dict[str, tuple[MeetingLinkDto, ...]] = {}
+        return (await self.analyze_meetings(inputs, run_id)).links
 
-        async def run(name: str, work: Callable[[], Awaitable[tuple[MeetingLinkDto, ...]]]) -> None:
+    async def analyze_meetings(
+        self, inputs: MeetingInputDto, run_id: Tsid
+    ) -> RelationCallResultDto:
+        results: dict[str, RelationCallResultDto] = {}
+
+        async def run(name: str, work: Callable[[], Awaitable[RelationCallResultDto]]) -> None:
             results[name] = await work()
 
         try:
@@ -90,26 +102,35 @@ class LangGraphMeetingLinker:
                 group.start_soon(run, "prior", lambda: self._link_prior(inputs, run_id))
         except BaseExceptionGroup as grouped:
             raise unwrap_error(grouped) from None
-        return results["within"] + results["prior"]
+        within, prior = results["within"], results["prior"]
+        return RelationCallResultDto(
+            within.links + prior.links,
+            within.completed + prior.completed,
+            within.failed + prior.failed,
+            within.checked + prior.checked,
+        )
 
-    async def _link_prior(
-        self, inputs: MeetingInputDto, run_id: Tsid
-    ) -> tuple[MeetingLinkDto, ...]:
+    async def _link_prior(self, inputs: MeetingInputDto, run_id: Tsid) -> RelationCallResultDto:
         state = await self._links.ainvoke(
             {"run_id": run_id, "inputs": inputs}, self._config(run_id, "link-meetings")
         )
-        return tuple(state.get("links", []))
+        return _call_result(state)
 
     async def link_projects(
         self, inputs: ProjectRelationInputDto, run_id: Tsid
     ) -> tuple[MeetingLinkDto, ...]:
+        return (await self.analyze_projects(inputs, run_id)).links
+
+    async def analyze_projects(
+        self, inputs: ProjectRelationInputDto, run_id: Tsid
+    ) -> RelationCallResultDto:
         calls = approved_candidate_calls(inputs, self._policy)
         if not calls:
-            return ()
+            return RelationCallResultDto()
         state = await self._links.ainvoke(
             {"run_id": run_id, "calls": calls}, self._config(run_id, "link-approved-items")
         )
-        return tuple(state.get("links", []))
+        return _call_result(state)
 
     async def link_agendas(
         self, inputs: MeetingInputDto, agendas: Agendas, run_id: Tsid
@@ -174,7 +195,11 @@ def _shortlist_node(
         )
         embedded = await quietly(lambda: embedder.embed_texts(texts), "link_embedding")
         vectors = _embedding_map(texts, embedded, report_failure) if embedded is not None else {}
-        return {"calls": candidate_calls(inputs, past, policy, vectors)}
+        complete = len(vectors) == len(texts) and len({len(v) for v in vectors.values()}) == 1
+        return {
+            "calls": candidate_calls(inputs, past, policy, vectors),
+            "failed": int(not complete),
+        }
 
     return node
 
@@ -200,7 +225,13 @@ def _propose_node(judge: MeetingLinkJudge, quietly: "_Quietly") -> Any:
     async def node(task: _ProposeTask) -> _LinkState:
         call = task["call"]
         drafts = await quietly(lambda: judge.propose_links(call, task["run_id"]), "link_candidate")
-        return {"hypotheses": list(hypotheses_from(call, drafts or ()))}
+        hypotheses = hypotheses_from(call, drafts or ())
+        return {
+            "hypotheses": list(hypotheses),
+            "completed": int(drafts is not None),
+            "failed": int(drafts is None),
+            "checked": int(drafts is not None and not hypotheses),
+        }
 
     return node
 
@@ -218,12 +249,26 @@ def _verify_node(judge: MeetingLinkJudge, quietly: "_Quietly") -> Any:
     async def node(task: _VerifyTask) -> _LinkState:
         batch = task["batch"]
         answers = await quietly(lambda: judge.verify_links(batch, task["run_id"]), "link_verify")
-        return {"links": list(links_from(batch, answers or ()))}
+        return {
+            "links": list(links_from(batch, answers or ())),
+            "completed": int(answers is not None),
+            "failed": int(answers is None),
+            "checked": int(answers is not None),
+        }
 
     return node
 
 
 type _Quietly = Callable[[Callable[[], Awaitable[Any]], str], Awaitable[Any]]
+
+
+def _call_result(state: _LinkState) -> RelationCallResultDto:
+    return RelationCallResultDto(
+        tuple(state.get("links", [])),
+        state.get("completed", 0),
+        state.get("failed", 0),
+        state.get("checked", 0),
+    )
 
 
 def _quietly(report_failure: _ReportFailure) -> _Quietly:
