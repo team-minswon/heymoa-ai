@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager, suppress
 from dataclasses import replace
@@ -20,6 +21,7 @@ from heymoa.application.dto.agendas import NoteAgendasDto
 from heymoa.application.dto.meeting_analysis.agenda import UnitFailure
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.services.agendas.meeting_settlement import MeetingAgendaSettlement
+from heymoa.infrastructure.agent.agendas.model_io import to_summary_answer
 from heymoa.infrastructure.agent.agendas.settler import LangChainAgendaSettler
 from heymoa.infrastructure.agent.analysis.agenda_graph import LangGraphAgendaSummarizer
 from heymoa.infrastructure.agent.analysis.meeting import LangChainMeetingGenerator
@@ -82,7 +84,12 @@ async def sdk_summary(
             policies.meeting_analysis, models, prompts, call_limit=capacity
         )
         settler = LangChainAgendaSettler(
-            agendas.final, agendas, models, prompts, call_limit=capacity
+            agendas.final,
+            agendas,
+            models,
+            prompts,
+            call_limit=capacity,
+            answer_reader=to_summary_answer,
         )
         settlement = MeetingAgendaSettlement(
             Prior(prior or NoteAgendasDto(None, ())), settler, agendas
@@ -188,7 +195,10 @@ async def test_새로_생성한_확정_제목은_저장된_제목과_달리_모�
     assert summary.result.sections[0].title == "배포 준비"
 
 
-async def test_새_영어_제목을_전부_거른_확정은_안건_없음_성공으로_숨기지_않습니다() -> None:
+# 실패 호출의 계측과 그 뒤의 대체 결과를 같은 실행에서 대조합니다.
+async def test_새_영어_제목을_전부_거른_확정은_안건_없음_성공으로_숨기지_않습니다(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
     class EnglishTitleGateway(MeetingGateway):
         def _reply(self, schema: str) -> object:
             reply = super()._reply(schema)
@@ -199,10 +209,33 @@ async def test_새_영어_제목을_전부_거른_확정은_안건_없음_성공
                 }
             return reply
 
-    async with sdk_summary(ModelCallCapacity(1), EnglishTitleGateway()) as (graph, _):
-        summary = await graph.summarize_agendas(decisions(3), Tsid(9))
+    gateway = EnglishTitleGateway()
+    with caplog.at_level(logging.INFO):
+        async with sdk_summary(ModelCallCapacity(1), gateway) as (graph, _):
+            summary = await graph.summarize_agendas(decisions(3), Tsid(9))
+    measured = [
+        dict(part.split("=", 1) for part in record.getMessage().split() if "=" in part)
+        for record in caplog.records
+        if "feature=agenda_settle " in record.getMessage()
+    ]
 
-    assert (summary.segmentation, len(summary.result.sections)) == (UnitFailure.INVALID_OUTPUT, 1)
+    assert (
+        summary.segmentation,
+        len(summary.result.sections),
+        gateway.formats,
+        [(row["outcome"], row["output_tokens"]) for row in measured],
+    ) == (
+        UnitFailure.INVALID_OUTPUT,
+        1,
+        [
+            "SettleOutput",
+            "SettleOutput",
+            "SettleOutput",
+            "AgendaProseOutput",
+            "MeetingOverviewOutput",
+        ],
+        [("error", "20"), ("error", "20"), ("error", "20")],
+    )
 
 
 async def test_재확정에서_번호가_바뀌어도_저장된_영어_제목과_id를_보존합니다() -> None:
@@ -227,3 +260,25 @@ async def test_재확정에서_번호가_바뀌어도_저장된_영어_제목과
         [(section.agenda_id, section.title) for section in summary.result.sections],
         gateway.calls,
     ) == (None, [(Tsid(501), title)], 3)
+
+
+async def test_최종_확정_제목의_거르기_실패_뒤_정상_답으로_복구합니다() -> None:
+    class RecoveringGateway(MeetingGateway):
+        def _reply(self, schema: str) -> object:
+            reply = super()._reply(schema)
+            if schema == "SettleOutput" and self.calls == 1 and isinstance(reply, dict):
+                return {
+                    **reply,
+                    "agendas": [{"id": 1, "title": "Sprint Planning", "status": "OPEN"}],
+                }
+            return reply
+
+    gateway = RecoveringGateway()
+    async with sdk_summary(ModelCallCapacity(1), gateway) as (graph, _):
+        summary = await graph.summarize_agendas(decisions(3), Tsid(9))
+
+    assert (summary.segmentation, summary.result.sections[0].title, gateway.formats) == (
+        None,
+        "배포 준비",
+        ["SettleOutput", "SettleOutput", "AgendaProseOutput", "MeetingOverviewOutput"],
+    )
