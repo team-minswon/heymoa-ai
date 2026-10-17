@@ -32,8 +32,7 @@ def test_새_정리와_안건_핵심도_판정에서_빠지지_않습니다() ->
     ]
     statements = summary_statements(given, CASE)
     assert [
-        (source.source_id, [line.text for line in source.lines])
-        for source in statements[0].sources
+        (source.source_id, [line.text for line in source.lines]) for source in statements[0].sources
     ] == [
         ("headline", ["배포 일정"]),
         ("abstract", ["회의 정리입니다."]),
