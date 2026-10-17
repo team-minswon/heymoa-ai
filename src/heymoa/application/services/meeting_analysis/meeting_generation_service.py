@@ -215,9 +215,9 @@ class MeetingGenerationService:
     async def link_meetings(
         self, job: MeetingAnalysisJobDto, deadline: float | None
     ) -> tuple[MeetingLinkDto, ...]:
-        """이번 명제 → 앞선 노트 명제의 연결입니다. 실패하면 연결 없이 RELATIONS 를 냅니다."""
+        """같은·이전 회의 명제의 관계입니다. 실패하면 그 범위의 연결을 제외합니다."""
         linker = self._models.linker
-        if linker is None or not job.inputs.prior_notes:
+        if linker is None:
             return ()
 
         async def work(job: MeetingAnalysisJobDto) -> tuple[MeetingLinkDto, ...]:

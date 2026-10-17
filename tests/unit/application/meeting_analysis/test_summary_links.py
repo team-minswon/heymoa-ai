@@ -13,7 +13,7 @@ from tests.unit.application.meeting_analysis.test_generation import (
 from heymoa.application.dto.meeting_analysis.agenda import AgendaSummaryDto
 from heymoa.application.dto.meeting_analysis.input import MeetingInputDto
 from heymoa.application.dto.meeting_analysis.job import MeetingAnalysisJobDto
-from heymoa.application.dto.meeting_analysis.meeting_links import AgendaLinkDto
+from heymoa.application.dto.meeting_analysis.meeting_links import AgendaLinkDto, MeetingLinkDto
 from heymoa.application.dto.meeting_analysis.result import (
     AnalysisRegion,
     RegionSuccessDto,
@@ -22,6 +22,37 @@ from heymoa.application.dto.meeting_analysis.result import (
 from heymoa.application.dto.meeting_analysis.settled_agendas import Agendas, SettledAgendas
 from heymoa.application.dto.meeting_analysis.summary import SummaryResultDto
 from heymoa.application.identifiers.tsid import Tsid
+from heymoa.domain.value_objects.meeting_link import LinkFate
+from heymoa.domain.value_objects.proposal import ProposalKind
+
+
+async def test_첫_회의의_명제_관계도_생성해서_conflicts로_보냅니다(
+    job: MeetingAnalysisJobDto,
+) -> None:
+    inputs = replace(job.inputs, prior_notes=())
+    source = next(p.reference for p in inputs.current_items if p.kind is ProposalKind.DECISION)
+    target = next(p.reference for p in inputs.current_items if p.kind is ProposalKind.QUESTION)
+    link = MeetingLinkDto(
+        source, inputs.note_id, target, LinkFate.RESOLVES, (1,), "전체에 답했습니다."
+    )
+
+    class Links(Linker):
+        async def link_meetings(
+            self, inputs: MeetingInputDto, run_id: Tsid
+        ) -> tuple[MeetingLinkDto, ...]:
+            return (link,)
+
+    only_relations = replace(job, inputs=inputs, requested=frozenset({AnalysisRegion.RELATIONS}))
+    results = dict(
+        [item async for item in _linked(StoredAgendas(), Links()).generate(only_relations)]
+    )
+    result = results[AnalysisRegion.RELATIONS]
+
+    assert (
+        isinstance(result, RegionSuccessDto)
+        and isinstance(result.result, RelationResultDto)
+        and result.result.conflicts == (link,)
+    )
 
 
 async def test_요약만_요청해도_안건_이어짐을_보냅니다(job: MeetingAnalysisJobDto) -> None:
