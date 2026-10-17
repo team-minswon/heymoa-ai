@@ -1,20 +1,18 @@
 """이번 회의 명제를 프로젝트의 현재 지식 노드·할 일과 견주는 판정에 오가는 값입니다.
 
-판정 하나의 입력·초안·결과라 함께 바뀌어 한 파일에 둡니다.
+승인 후보 입력과 옛 보관 결과를 읽는 값을 함께 둡니다.
 """
 
 from dataclasses import dataclass, field
 from datetime import date
 
 from heymoa.application.dto.assignee import MeetingAssignee
-from heymoa.application.dto.meeting_analysis.assignment import AssigneeDraftDto
 from heymoa.application.dto.meeting_analysis.input import MeetingInputDto, ProposalReferenceDto
 from heymoa.application.dto.project_analysis.input import (
     ApprovedItemDto,
     ApprovedReferenceDto,
     ApprovedRelationDto,
 )
-from heymoa.application.identifiers.ordinals import OrdinalTable
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.domain.value_objects.meeting_relation import RelationJudgment
 from heymoa.domain.value_objects.project_relation import ProjectRelationKind
@@ -24,12 +22,9 @@ from heymoa.domain.value_objects.task import TaskStatus
 __all__ = [
     "FieldChangeDto",
     "MeetingProjectRelationDto",
-    "ProjectRelationDraftDto",
-    "ProjectRelationDraftsDto",
     "ProjectRelationInputDto",
     "ProjectRelationSourceDto",
     "TaskChangeDto",
-    "TaskChangeDraftDto",
 ]
 
 
@@ -46,9 +41,9 @@ class ProjectRelationInputDto:
     meeting: MeetingInputDto
     sources: tuple[ProjectRelationSourceDto, ...]
     targets: tuple[ApprovedItemDto, ...]
-    """후보와 저장된 관계로 넓힌 이웃입니다. 모델이 보는 번호 순서입니다."""
+    """조회한 승인 항목입니다. 모델에는 각 출발의 candidates 안에 있는 현재 항목만 보냅니다."""
     relations: tuple[ApprovedRelationDto, ...]
-    """도착 항목끼리 이미 저장된 관계입니다. 판정의 맥락으로만 보입니다."""
+    """후보 조회가 함께 읽은 도착 항목 사이의 관계입니다."""
 
     def __post_init__(self) -> None:
         references = {item.reference for item in self.targets}
@@ -59,49 +54,12 @@ class ProjectRelationInputDto:
         if not candidates | ends <= references:
             raise ValueError("후보·저장된 관계가 도착 항목 밖을 가리킵니다")
 
-    def target_numbers(self) -> OrdinalTable[ApprovedReferenceDto]:
-        """모델이 보는 프로젝트 항목 번호표입니다. 렌더와 되돌리기가 같은 표를 봅니다."""
-        return OrdinalTable(item.reference for item in self.targets)
-
 
 @dataclass(frozen=True, slots=True)
 class FieldChangeDto[T]:
     """적힌 필드만 바꿉니다. 필드 자리가 None 이면 미변경이고, `value` 가 None 이면 해제입니다."""
 
     value: T
-
-
-@dataclass(frozen=True, slots=True)
-class ProjectRelationDraftDto:
-    """모델이 낸 관계 하나를 라벨·번호 그대로 옮긴 것입니다. 해석과 선별은 application 이 합니다."""
-
-    kind: ProjectRelationKind
-    source: str
-    target: int
-    judgment: RelationJudgment
-    reason: str
-    conditions: str | None
-    citations: tuple[int, ...]
-
-
-@dataclass(frozen=True, slots=True)
-class TaskChangeDraftDto:
-    """모델이 기존 할 일 하나에 낸 담당·기한 변경을 라벨·번호 그대로 옮긴 것입니다."""
-
-    source: str
-    target: int
-    assignee: FieldChangeDto[AssigneeDraftDto | None] | None
-    due: FieldChangeDto[str | None] | None
-    reason: str
-    citations: tuple[int, ...]
-
-
-@dataclass(frozen=True, slots=True)
-class ProjectRelationDraftsDto:
-    relations: tuple[ProjectRelationDraftDto, ...]
-    task_changes: tuple[TaskChangeDraftDto, ...]
-    rejected: int = 0
-    """출력 스키마를 어겨 옮기지 못한 관계·할 일 변경 수입니다."""
 
 
 @dataclass(frozen=True, slots=True)
