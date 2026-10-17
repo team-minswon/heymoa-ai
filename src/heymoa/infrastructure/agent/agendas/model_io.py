@@ -10,6 +10,7 @@ from heymoa.application.dto.agendas import (
     SettleProposalDto,
     SettleRequestDto,
 )
+from heymoa.infrastructure.agent.analysis.outputs.summary_text import clean_summary_text
 
 __all__ = ["SettleOutput", "render_settle_request", "settle_output"]
 
@@ -41,13 +42,17 @@ class SettleOutput(BaseModel):
 
         같은 번호를 두 번 내면 처음 것만 씁니다. 다시 부르지 않고 그 안건만 깎입니다.
         """
-        first = {a.id: a for a in reversed(self.agendas) if a.title.strip()}
-        numbers = {a.id for a in self.agendas}
+        prior = {" ".join(title.split()): title for title, _ in request.prior_titles}
+        agendas = [
+            a.model_copy(update={"title": _agenda_title(a.title, prior)}) for a in self.agendas
+        ]
+        first = {a.id: a for a in reversed(agendas) if a.title.strip()}
+        numbers = set(first)
         by_label = {f"P{n}": p.id for n, p in enumerate(request.proposals, start=1)}
         return SettleAnswerDto(
             agendas=tuple(
-                SettledAgendaDto(a.id, " ".join(a.title.split()), a.status == "DONE")
-                for a in self.agendas
+                SettledAgendaDto(a.id, a.title, a.status == "DONE")
+                for a in agendas
                 if first.get(a.id) is a
             ),
             members=tuple(
@@ -56,6 +61,16 @@ class SettleOutput(BaseModel):
                 if m.p in by_label
             ),
         )
+
+
+def _agenda_title(title: str, prior: dict[str, str]) -> str:
+    # 저장된 제목을 되풀이한 답은 보존하고, 모델이 새로 쓴 제목만 거릅니다.
+    if saved := prior.get(" ".join(title.split())):
+        return saved
+    shown = clean_summary_text(title)
+    if title.strip() and not shown:
+        raise ValueError("안건 제목을 거른 뒤 내용이 남지 않았습니다")
+    return shown
 
 
 def settle_output(count: int) -> type[SettleOutput]:

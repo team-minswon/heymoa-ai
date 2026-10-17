@@ -80,6 +80,26 @@ async def test_title_whitespace_is_collapsed() -> None:
     assert answer is not None and answer.agendas[0].title == "예산 조정"
 
 
+@pytest.mark.parametrize("title", ["[긴급] 배포 준비", "Release preparation", "D1 배포"])
+async def test_모델이_되풀이한_저장_제목은_번호가_바뀌어도_보존한다(title: str) -> None:
+    request = replace(REQUEST, prior_titles=((title, False),))
+    output = {
+        "agendas": [{"id": 2, "title": title, "status": "OPEN"}],
+        "members": [{"p": "P1", "agenda": 2}],
+    }
+    answer = await _settler(Model(output)).settle_agendas(request, "run")
+    assert answer is not None and answer.agendas[0].title == title
+
+
+async def test_거른_뒤_빈_모델_제목은_안건_없음으로_세지_않는다() -> None:
+    output = {
+        "agendas": [{"id": 1, "title": "[MODEL] D1 Release preparation", "status": "OPEN"}],
+        "members": [{"p": "P1", "agenda": 1}],
+    }
+    with pytest.raises(ValueError, match="거른 뒤"):
+        await _settler(Model(output)).settle_agendas(REQUEST, "run")
+
+
 async def test_repeated_agenda_number_keeps_first_title() -> None:
     """같은 번호를 두 번 내면 마지막 제목이 조용히 덮지 않습니다."""
     twice = {
