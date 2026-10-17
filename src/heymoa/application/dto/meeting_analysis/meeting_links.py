@@ -15,6 +15,7 @@ from heymoa.application.dto.project_analysis.input import ApprovedReferenceDto
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.domain.value_objects.meeting_link import LinkAnswer, LinkCondition, LinkFate
 from heymoa.domain.value_objects.proposal import ProposalKind, ProposalStatus
+from heymoa.domain.value_objects.task import TaskStatus
 
 __all__ = [
     "AgendaLinkDraftDto",
@@ -54,6 +55,11 @@ class PriorProposalDto:
     content: str
     status: ProposalStatus
     evidence: tuple[PriorEvidenceDto, ...]
+    task_status: TaskStatus | None = None
+
+    def __post_init__(self) -> None:
+        if self.task_status is not None and self.kind is not ProposalKind.ACTION_ITEM:
+            raise ValueError("업무 상태는 할 일에만 둡니다")
 
 
 @dataclass(frozen=True, slots=True)
