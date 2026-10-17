@@ -4,14 +4,14 @@
 - spec: docs `origin/docs/app-604/final-summary:projects/PRO-48-명제-관계-온톨로지-재정립/spec/APP-604/spec.md` @ `c00c458`
 - 프로젝트 브랜치: `pro-48/명제-관계-온톨로지-재정립` ← `dev`
 - APP 브랜치: `feat/app-604/final-summary` ← `origin/pro-48/명제-관계-온톨로지-재정립`
-- 병합: APP → PRO squash, 독립 tester·검사·짝 검증 뒤 PRO → dev rebase PR. 구현 단계마다 세션이 diff를 직접 검토하고 다음 단계로 간다.
+- 병합: APP → PRO PR을 열어 독립 리뷰한 뒤 squash한다. PRO → dev PR은 프로젝트 통합 단계에서 다룬다. 구현 단계마다 세션이 diff를 직접 검토하고 다음 단계로 간다. APP-1151 실서버 짝 검증은 병합 전에 통과해야 한다.
 - 검증: `uv run ruff check . && uv run mypy && uv run lint-imports --cache-dir .cache/import-linter && uv run pytest`
 
 ## spec 검토 결과
 
 | 관점 | 물은 것 | 답 |
 |---|---|---|
-| 계약 | 발행한 약속과 어긋나나 | AI 계약 `be2ac3d`에서 abstract·SUMMARY agendaLinks·conflicts·약한 meetingLinks·priorNotes previous와 현재/이전 명제의 선택 taskStatus를 확인했다. 옛 칸은 deprecated로 유지한다. server의 수기 계약은 바꾸지 않고 APP-1151이 생성·미러한다 |
+| 계약 | 발행한 약속과 어긋나나 | AI 계약 `3570618`에서 abstract·SUMMARY agendaLinks·conflicts·약한 meetingLinks·priorNotes previous와 현재/이전 명제의 선택 taskStatus 및 확정 관계 선택을 확인했다. 옛 칸은 deprecated로 유지한다. server의 수기 계약은 바꾸지 않고 APP-1151이 생성·미러한다 |
 | 실측 | 실제로 잰 구성인가 | 인계 문서의 T1 v16b·T2 b3t·T3 nC·T4 f와 입력·정답·manifest·결과를 열었다. 사용자의 후속 지시에 따라 바뀐 구성은 제품 코드로 비교 실험하고 가장 나은 설정을 적용한다. T4 기존 채점의 공통 3-gram 후보 집계와 충돌 누락을 확인했으므로 실제 후보 trace·강한 네 관계·현재 유효 종류로 다시 센다. 옛 결과와 정답 규약·분모가 다르면 구분한다 |
 | 경계 | 호출자·저장·대역을 봤나 | meeting/agenda/link_graph, MeetingGenerationService, meeting_results와 meeting_result_archive, meeting_archive, 입력 파서, benchmarks/meeting 및 tests의 소비자를 조사했다. server는 요청 A에 priorNotes가 없고 관계 retry가 화자 없이 돈다. web의 SHOWN_LINK_KINDS와 같은 노트 연결 제외, overviewText의 headline 우선도 후속 이슈 변경 대상이다 |
 | 되돌리기 | 복구 비용은 무엇인가 | DB 파괴 변경 없이 옛 결과 재전송을 보존한다. server 선배포가 옛 칸·배정을 받는 동안 AI rollback이 가능하다. 이미 저장·승인한 관계를 삭제하거나 재분류하지 않는다 |
@@ -183,6 +183,7 @@ flowchart LR
 - 사용자가 누적 $10 상한으로 실험·개선을 승인했다. 실험 회차는 한 프로세스에서 순차 실행하며 불필요하게 추가했던 파일 잠금은 제거했다. 진행 중인 모델 호출의 최대 추정 비용 예약과 공유 호출 제한만 유지한다. 모델 요청의 출력 한도는 바꾸지 않는다.
 - 운영 임베딩은 686개 본문·3호출·실비 $0.0004322로 기록했다. 같은 회의의 최초 정상 기준 실행은 50회의·133호출·실비 $0.18944615·실패 0건이다. 조건 선택용 30회의에서 후보 4개는 재검토한 강한 쌍 10/13, 후보 8개는 11/13이며, 명확한 종류 일치는 각각 4/10·5/10이다. 기준의 단순 취소 3쌍이 SUPERSEDES로 나와 지침 보완 실험을 진행한다. 원문 41쌍의 재검토는 주 세션의 판정이며 독립 두 계열 재주석으로 부르지 않는다. 최종 확인용 묶음의 점수는 조건 선택에 사용하지 않는다.
 - 로컬 server 이미지 `sha256:f73c51d4894b8da56e1bdb14823a09cbc82e97d97c5aa69088d35a878503429f`의 JAR을 꺼내 확인했다. `MeetingSummaryResultRequest`에 `getAbstract`·`getAgendaLinks`가 없어 APP-1151 변경을 포함한 짝 이미지가 아니다. 서버를 기동하지 않았고 임시 컨테이너는 삭제했다. Linear의 APP-1151도 Todo다.
+- 독립 사전 검토의 제목 소유권·공유 상한 대기·퇴역 재생 소비자 지적을 수정했다. 후속 tester가 새 확정 제목의 필터 누락도 재현해 모델 출력 경계에서 수정했다. 저장 제목의 되풀이와 새 제목을 구별하며, 필터 뒤 빈 제목은 단위 실패로 남긴다. `07587730`의 실제 SDK·task 소유권 검사 13개를 포함해 관련 514개가 통과했다. 대기·중첩·task 간 소유권·취소 반환·모델 없는 경로·저장 제목·전체 기한·모델 제목 경계의 임시 결함 8회가 각각 실패했고 제품 소스 복구를 대조했다. 정식 PR 전체 리뷰와 최종 전문 검증은 아직 별도다.
 
 | 범위 | 실제 결과 | 검출 근거·제한 |
 |---|---|---|
@@ -201,7 +202,7 @@ flowchart LR
 
 그 뒤 레지스트리 검증 전문 `uv run ruff check . && uv run mypy && uv run lint-imports --cache-dir .cache/import-linter && uv run pytest`와 `uv run ruff format --check .`를 실행한다. 계약 대조는 `DOCS_CONTRACT_REF=origin/docs/app-604/final-summary REQUIRE_CONTRACT_TESTS=1`로 건너뛰지 않고 실행한다. `uv run pytest -m "pair and not eval"`는 APP-1151 구현이 반영된 `heymoa-app:local` 이미지로 저장·조회까지 확인한다. 이미지·상대 구현이 없어 못 돌면 미실행으로 남기고 마감하지 않는다.
 
-기존 T1~T4의 실험 입력·정답·manifest·결과를 비교 근거로 보존한다. 7.1의 변경 구성 비교 실험을 완료하고 선택한 정책의 품질·지연·실비·한계를 기록한다. 이관 코드의 출력·실패 격리·병렬 실행도 확인한다. 과금 실행은 승인한 누적 상한을 넘겨 진행하지 않는다. 검사·짝 검증과 diff 직접 검토 뒤에만 아티팩트·PR·독립 리뷰·마감 단계로 간다. 배포는 계약→APP-1151 server→AI→APP-1152 web→옛 칸 제거 순서를 지킨다.
+기존 T1~T4의 실험 입력·정답·manifest·결과를 비교 근거로 보존한다. 7.1의 변경 구성 비교 실험을 완료하고 선택한 정책의 품질·지연·실비·한계를 기록한다. 이관 코드의 출력·실패 격리·병렬 실행도 확인한다. 과금 실행은 승인한 누적 상한을 넘겨 진행하지 않는다. 검사 넷과 diff 직접 검토 뒤 아티팩트를 커밋하고 APP → PRO PR을 연 뒤 독립 리뷰한다. APP-1151 이미지가 아직 없으면 그 사실을 draft PR에 명시하고 검토를 진행하되, 실서버 짝 검증 전에는 병합·배포·이슈 마감을 하지 않는다. 배포는 계약→APP-1151 server→AI→APP-1152 web→옛 칸 제거 순서를 지킨다.
 
 ## 안 하는 것
 
