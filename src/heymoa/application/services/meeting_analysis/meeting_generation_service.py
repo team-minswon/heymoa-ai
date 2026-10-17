@@ -23,7 +23,6 @@ from heymoa.application.interfaces.meeting_analysis import (
     AssignmentGenerator,
     MeetingLinker,
     MeetingReadiness,
-    ProjectRelationGenerator,
     ProjectRelationTargets,
 )
 from heymoa.application.policies.meeting_analysis import (
@@ -57,7 +56,6 @@ class ModelRoute:
     """RELATIONS 와 ITEM_ENRICHMENT 가 부르는 모델 호출과 프로젝트 항목 수집입니다."""
 
     assignments: AssignmentGenerator
-    project_relations: ProjectRelationGenerator
     projects: ProjectRelationTargets
     assignment_window: int
     """할 일 인용 발화 앞뒤로 함께 싣는 발화 수입니다."""
@@ -105,7 +103,6 @@ class MeetingGenerationService:
         policy: MeetingAnalysisPolicy,
         *,
         assignments: AssignmentGenerator,
-        project_relations: ProjectRelationGenerator,
         projects: ProjectRelationTargets,
         agendas: AgendaRoute,
         linker: MeetingLinker | None = None,
@@ -114,9 +111,7 @@ class MeetingGenerationService:
         return cls(
             readiness,
             result_version_factory=new_tsid,
-            models=ModelRoute(
-                assignments, project_relations, projects, policy.assignment_window, linker
-            ),
+            models=ModelRoute(assignments, projects, policy.assignment_window, linker),
             run_timeout_seconds=policy.run_timeout_seconds,
             agendas=agendas,
         )

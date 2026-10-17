@@ -14,29 +14,22 @@ from heymoa.application.dto.meeting_analysis.project_relation import (
 )
 from heymoa.application.dto.meeting_analysis.result import (
     ItemEnrichmentResultDto,
-    RelationResultDto,
 )
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.meeting_analysis import (
     AssignmentGenerator,
     ProjectRelationGenerator,
-    ProjectRelationTargets,
 )
 from heymoa.application.services.failure_sites import failure_where
 from heymoa.application.services.meeting_analysis.relations.assignments import (
     screen_assignments,
     select_assignment_windows,
 )
-from heymoa.application.services.meeting_analysis.relations.project_relations import (
-    screen_project_relations,
-)
 
 __all__ = [
     "generate_assignment_drafts",
-    "generate_project_drafts",
     "generate_project_relation_drafts",
     "screen_item_enrichment",
-    "screen_project_comparison",
 ]
 
 logger = logging.getLogger(__name__)
@@ -54,24 +47,6 @@ async def generate_assignment_drafts(
     except Exception as error:
         _report_optional_failure(job, "assignments", error)
         return AssignmentDraftsDto(())
-
-
-async def generate_project_drafts(
-    generator: ProjectRelationGenerator,
-    projects: ProjectRelationTargets,
-    job: MeetingAnalysisJobDto,
-) -> tuple[ProjectRelationInputDto, ProjectRelationDraftsDto]:
-    """프로젝트 항목을 모아 대비합니다. 모으기·대비 실패는 빈 초안입니다."""
-    project = ProjectRelationInputDto(job.inputs, (), (), ())
-    stage = "project_targets"
-    try:
-        project = await projects.collect_targets(job.reader, job.inputs)
-        stage = "project_relations"
-        drafts = await generate_project_relation_drafts(generator, project, job.run_id)
-        return project, drafts
-    except Exception as error:
-        _report_optional_failure(job, stage, error)
-        return project, ProjectRelationDraftsDto((), ())
 
 
 def _report_optional_failure(job: MeetingAnalysisJobDto, stage: str, error: Exception) -> None:
@@ -106,20 +81,3 @@ def screen_item_enrichment(
             [f"T{item.action_item or '?'}: {item.reason}" for item in assignments.dropped],
         )
     return ItemEnrichmentResultDto(assignments.assignments)
-
-
-def screen_project_comparison(
-    job: MeetingAnalysisJobDto,
-    project: ProjectRelationInputDto,
-    drafts: ProjectRelationDraftsDto,
-) -> RelationResultDto:
-    """프로젝트 대비 초안을 입력의 참조로 해석합니다. 버린 판정은 사유와 함께 로그로 남깁니다."""
-    screening = screen_project_relations(project, drafts)
-    if screening.dropped:
-        logger.warning(
-            "회의 프로젝트 대비 선별: run_id=%s dropped=%d reasons=%s",
-            job.run_id,
-            len(screening.dropped),
-            screening.count_drops(),
-        )
-    return RelationResultDto(screening.relations, screening.task_changes)

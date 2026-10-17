@@ -118,7 +118,6 @@ async def analyze_meeting(
             _AlwaysReady(),
             policy,
             assignments=generator,
-            project_relations=generator,
             projects=_NoProjectTargets(),
             agendas=agendas,
         )

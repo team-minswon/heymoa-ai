@@ -125,7 +125,7 @@ def _generation(
         MeetingGenerationService(
             readiness or MeetingReadinessService(Progress(), NO_WAIT),
             result_version_factory=_versions(),
-            models=ModelRoute(generator, generator, projects or EmptyProjects(), 3, linker),
+            models=ModelRoute(generator, projects or EmptyProjects(), 3, linker),
             agendas=agendas or _route(AgendaSummaries()),
             run_timeout_seconds=run_timeout_seconds,
         )
@@ -718,7 +718,7 @@ def _linked(agendas: StoredAgendas, linker: Linker) -> LangGraphMeetingGeneratio
         MeetingGenerationService(
             MeetingReadinessService(Progress(), NO_WAIT),
             result_version_factory=_versions(),
-            models=ModelRoute(Generator(), Generator(), EmptyProjects(), 3, linker),
+            models=ModelRoute(Generator(), EmptyProjects(), 3, linker),
             agendas=_route(agendas),
         )
     )

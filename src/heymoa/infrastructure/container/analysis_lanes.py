@@ -163,7 +163,6 @@ def build_meeting_analysis(
                 ),
                 policies.meeting_analysis,
                 assignments=generator,
-                project_relations=generator,
                 projects=projects,
                 agendas=agendas,
                 linker=LangGraphMeetingLinker(
