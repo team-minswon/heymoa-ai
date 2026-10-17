@@ -3,9 +3,9 @@ kind: comparison
 issue: APP-604
 product_commit: a3958c88e510c9eb2120c54b90203d3eaa95dccc
 artifact_root: /home/min/heymoa-experiments/final-summary/transfer
-paid: false
-max_usd: null
-budget_status: awaiting-user-cap
+paid: true
+max_usd: 10
+budget_status: user-approved
 purpose: 이관 중 바뀐 구성을 제품 경로로 비교하고 품질을 유지하는 가장 빠른 구성을 선택합니다.
 fixed:
   model: openai/gpt-6-luna
@@ -60,7 +60,7 @@ selection:
 measurement:
   required: [input_sha256, code_sha, runner_sha256, prompt_sha256, schema_sha256, effective_policy, candidate_ids, stage_failures, output_links, call_latency, region_latency, usage, actual_usd]
   failure: 정상 빈 판정과 실패를 구별하며 실패를 0원 또는 무관으로 집계하지 않습니다.
-  budget: 승인한 같은 실험 이름의 누적 원장과 진행 중인 호출의 최대 추정 비용 예약을 함께 봅니다. 부족하면 HTTP 전에 거절하고 같은 실험의 과금 프로세스 중복 실행도 막습니다. 제품 출력 한도는 바꾸지 않습니다.
+  budget: 승인한 같은 실험 이름의 누적 원장과 진행 중인 호출의 최대 추정 비용 예약을 함께 봅니다. 부족하면 HTTP 전에 거절합니다. 회차는 한 프로세스에서 순차 실행하며 파일 잠금은 쓰지 않습니다. 제품 출력 한도는 바꾸지 않습니다.
   data: 기존 전체 원천 JSON을 고정해서 읽으며 samples로 물러서지 않습니다.
   baseline: 정답 규약·범위·입력 지문이 다르면 옛 수치와 직접 우열을 판정하지 않습니다.
   parallelism: 제품의 공유 모델 호출 상한 16과 회의 동시 처리 2를 사용하며 HTTP에도 공통 상한 16을 둡니다.

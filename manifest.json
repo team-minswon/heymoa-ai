@@ -2,9 +2,9 @@
   "issue": "APP-604",
   "phase": "preregistered",
   "paid_runs": 0,
-  "budget_status": "awaiting-user-cap",
+  "budget_status": "user-approved",
   "product_sha": "a3958c88e510c9eb2120c54b90203d3eaa95dccc",
-  "definition_sha256": "24d89bad4a409cc5d17ab01b97f8ac85d70af413646f1c512eede4e2270880cb",
+  "definition_sha256": "a78473a2db938bd5e8f7d2cff0f2df1796c8ce8da804aaa03ce8440be9ce4701",
   "source_sha256": {
     "/home/min/heymoa-experiments/cross-meeting-links/series/CD-X.json": "a6bb0323e4d7eb5132c02306cafce3b389d1077af727571ee172dd91a43451f2",
     "/home/min/heymoa-experiments/cross-meeting-links/series/ami_ES2002.json": "9431e2486dc15ea468fac4e813e4761b71c2dd9764750d07a5f2cf482a2a1780",
@@ -47,7 +47,7 @@
   },
   "runner_sha256": {
     "audit_t4.py": "0ffcccf785e44b4873da37611bbb80578a9783221bdf3b62a01cc4cbe34eec20",
-    "gateway_runtime.py": "40299402585e4907a976ba62318dd8a78c6f5cb3ca1bd887ddcca8febe6cc258",
+    "gateway_runtime.py": "bba56e2309fa320932de29dad27f0a066fd20bc3f340fc0faeb46819f64c83b5",
     "native_inputs.py": "bf3ba72de726d1e1c06819730cf73dec7681eb96890d1d9c030a5203395aaf90",
     "prior_retrieval.py": "f65187969da87837a3ca9f363b120787ac1b4ac73bf0fbf748c3b8a94f91a889",
     "run_within.py": "d99a9319a24e5af94aee96a6e5e3320ca3c4a583733879857b3f6a436403fd98",
@@ -55,16 +55,14 @@
     "run_prior.py": "09193fd9ed654219515a43206bf0f3657b4b7b76389c12e5282c5e04df81c3d7",
     "run_agenda.py": "0e69dddb3f5aa3ab28f91a570448d588f1d196af57794d6d7534a40c90524a08",
     "smoke_native.py": "83fe6ff5d78ba394e4168b6f50295039c5d837ddb67738ea0aa455296fb7c4ea",
-    "cost_reservations.py": "bdd651cb79d3cda1f0059e88c53361e78947ab8ecf5cabeb9e0d0816ee09e179",
-    "check_cost_reservations.py": "93e1e73c5d2e684a7cf8b2e221b506eeabe67dfa19e0297e108d1a56bdfa5e44",
-    "check_process_lock.py": "dbfae50f6d5ab16403fc1f0ef3ceed417cd643831b99ad0ae0521cb479db2105"
+    "cost_reservations.py": "23e2c11ce667930b40524922ca4f5c85871e8e0d92548535c5bc79c4434f39ed",
+    "check_cost_reservations.py": "93e1e73c5d2e684a7cf8b2e221b506eeabe67dfa19e0297e108d1a56bdfa5e44"
   },
   "free_results": {
     "audit-t4.json": "4687140e127d7e4887bc6f2ae121194185bae73940f95142aea1345f741f8f78",
     "within-retrieval.json": "c17d5ae3581b757caf467e5e15a18949daec35d3fef115f81a641cbee6bf7aee",
     "local-smoke.json": "42bf6dd8ed161a810abcf60637f16980758c6cf0aaf0718866e575abac3c48ed",
-    "cost-reservation-check.json": "bf30f6b51ae346c854e4298149ed1e90a8d84a676407d9e0802b72508aeee8b1",
-    "cost-process-lock-check.json": "59b49e5621fa17b6a0496f20b1f541c7565375a3b72ca1882f2ec17201625db8"
+    "cost-reservation-check.json": "bf30f6b51ae346c854e4298149ed1e90a8d84a676407d9e0802b72508aeee8b1"
   },
   "preflight": {
     "prior_bundles": 12,
@@ -120,11 +118,6 @@
       "local_http_calls": 1,
       "returned_after_success_and_failure": true
     },
-    "duplicate_paid_process": {
-      "simultaneous_process_refused": true,
-      "allowed_after_close": true,
-      "external_calls": 0
-    },
     "cost_reservation_mutation": "예약 차감 제거 시 exit 1, finally 복구 뒤 exit 0, 외부 호출 0"
   },
   "limitations": [
@@ -148,5 +141,12 @@
     "summary_has_agenda_links": false,
     "APP-1151": "Todo",
     "pair_run": "not run"
-  }
+  },
+  "approval": {
+    "max_usd": 10,
+    "user_message": "허가할테니 실험 하면서 개선",
+    "basis": "직전 제안한 누적 $10 상한 승인"
+  },
+  "file_lock": "removed; conditions execute sequentially in one process",
+  "pricing_scope": "serialized chat request below 272000 bytes; larger requests rejected before HTTP; actual usage and costs retained"
 }
