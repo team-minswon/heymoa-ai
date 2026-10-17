@@ -105,7 +105,7 @@ async def test_repeated_agenda_number_keeps_first_title() -> None:
     twice = {
         "agendas": [
             {"id": 1, "title": "예산", "status": "OPEN"},
-            {"id": 1, "title": "일정", "status": "OPEN"},
+            {"id": 1, "title": "[MODEL] D1 Release preparation", "status": "OPEN"},
         ],
         "members": [{"p": "P1", "agenda": 1}],
     }
