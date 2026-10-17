@@ -63,7 +63,7 @@ async def test_확정과_다른_그래프의_모델_호출이_같은_상한을_�
 ) -> None:
     model = BlockingModel()
     generator, settler = _calls(model)
-    tasks = [
+    tasks: list[asyncio.Task[Any]] = [
         asyncio.create_task(generator.generate_assignments(assignments_call(meeting), Tsid(i)))
         for i in range(6)
     ]
