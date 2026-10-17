@@ -18,6 +18,7 @@ from heymoa.application.dto.meeting_analysis.meeting_links import (
     MeetingLinkDto,
     PriorNoteDto,
 )
+from heymoa.application.dto.meeting_analysis.project_relation import ProjectRelationInputDto
 from heymoa.application.dto.meeting_analysis.relation_pairs import (
     RelationPairDto,
     RelationTargetDto,
@@ -25,6 +26,7 @@ from heymoa.application.dto.meeting_analysis.relation_pairs import (
 from heymoa.application.dto.project_analysis.input import ApprovedItemDto
 from heymoa.application.policies.meeting_analysis import MeetingLinksPolicy
 from heymoa.application.services.meeting_analysis.relations.proposal_candidates import (
+    accepts_relation_pair,
     rank_prior_candidates,
 )
 from heymoa.application.services.meeting_analysis.relations.relation_links import link_from_answers
@@ -40,6 +42,7 @@ __all__ = [
     "past_items",
     "verify_batches",
     "approved_relation_targets",
+    "approved_candidate_calls",
 ]
 
 
@@ -101,12 +104,42 @@ def candidate_calls(
         (proposal, rank_prior_candidates(proposal, past, vectors or {}, policy))
         for proposal in candidate_sources(inputs, policy)
     ]
+    return _candidate_batches(inputs, ranked, policy)
+
+
+def approved_candidate_calls(
+    project: ProjectRelationInputDto, policy: MeetingLinksPolicy
+) -> tuple[LinkCandidateInputDto, ...]:
+    """승격 후보 조회가 고른 참조만 같은 후보→검증 경로로 옮깁니다."""
+    targets = {item.reference: item for item in approved_relation_targets(project.targets, policy)}
+    proposals = {item.reference: item for item in candidate_sources(project.meeting, policy)}
+    ranked = [
+        (
+            proposal,
+            tuple(
+                targets[reference]
+                for reference in source.candidates
+                if reference in targets
+                and accepts_relation_pair(proposal.kind, targets[reference].kind)
+            ),
+        )
+        for source in project.sources
+        if (proposal := proposals.get(source.proposal)) is not None
+    ]
+    return _candidate_batches(project.meeting, ranked, policy)
+
+
+def _candidate_batches(
+    inputs: MeetingInputDto,
+    ranked: Sequence[tuple[MeetingProposalDto, tuple[RelationTargetDto, ...]]],
+    policy: MeetingLinksPolicy,
+) -> tuple[LinkCandidateInputDto, ...]:
     ranked = [(proposal, found) for proposal, found in ranked if found]
     if not ranked:
         return ()
     size = max(policy.min_candidate_chunk, math.ceil(len(ranked) / policy.max_candidate_calls))
     return tuple(
-        _candidate_call(inputs, ranked[start : start + size], past, policy)
+        _candidate_call(inputs, ranked[start : start + size], policy)
         for start in range(0, len(ranked), size)
     )
 
@@ -185,7 +218,6 @@ def _pair(hypothesis: LinkHypothesisDto) -> RelationPairDto:
 def _candidate_call(
     inputs: MeetingInputDto,
     chunk: Sequence[tuple[MeetingProposalDto, tuple[RelationTargetDto, ...]]],
-    past: Sequence[RelationTargetDto],
     policy: MeetingLinksPolicy,
 ) -> LinkCandidateInputDto:
     """묶음이 보는 앞선 항목만 처음 나온 순서로 모아 번호를 매깁니다."""

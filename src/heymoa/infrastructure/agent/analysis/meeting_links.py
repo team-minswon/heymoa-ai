@@ -114,7 +114,11 @@ def agenda_link_output(heres: int, candidates: int) -> type[AgendaLinkOutput]:
 
 
 def render_link_candidates(inputs: LinkCandidateInputDto) -> str:
-    lines = ["[이전 회의 명제 · 현재보다 먼저 열린 회의 전체]"]
+    lines = [
+        "[프로젝트 승격 항목 · 현재 승인판]"
+        if any(item.note_id is None for item in inputs.past)
+        else "[이전 회의 명제 · 현재보다 먼저 열린 회의 전체]"
+    ]
     lines += [
         f"C{n} {_past_head(item)} {item.content}" for n, item in enumerate(inputs.past, start=1)
     ]
@@ -133,7 +137,8 @@ def render_link_verify(inputs: LinkVerifyInputDto) -> str:
         lines.append(f"H{n} 가설 관계: {_FATE_NAMES[hypothesis.fate]}")
         lines.append(f"  현재 회의 명제 ({proposal.kind.value}) {proposal.content}")
         lines += [f"    근거 {_evidence(e)}" for e in proposal.evidence]
-        lines.append(f"  이전 회의 명제 {_past_head(past)} {past.content}")
+        target = "프로젝트 승격 항목" if past.note_id is None else "이전 회의 명제"
+        lines.append(f"  {target} {_past_head(past)} {past.content}")
         lines += [f"    근거 {_evidence(e)}" for e in past.evidence]
     return "\n".join(lines)
 
