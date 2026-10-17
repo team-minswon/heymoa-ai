@@ -1,6 +1,7 @@
 import asyncio
 import logging
 from collections.abc import Sequence
+from contextlib import AbstractAsyncContextManager, nullcontext
 from typing import Any
 
 from langchain_core.messages import AnyMessage, HumanMessage
@@ -85,10 +86,13 @@ class LangChainMeetingGenerator:
         policy: MeetingAnalysisPolicy,
         models: ModelRegistry,
         prompts: PromptSource,
+        *,
+        call_limit: AbstractAsyncContextManager[object] | None = None,
     ) -> None:
         self._policy = policy
         self._models = models
         self._prompts = prompts
+        self._call_limit = call_limit if call_limit is not None else nullcontext()
 
     async def generate_assignments(
         self, inputs: AssignmentInputDto, run_id: Tsid
@@ -261,7 +265,7 @@ class LangChainMeetingGenerator:
         retry = self._policy.retry
         for attempt in range(1, retry.max_attempts + 1):
             try:
-                async with asyncio.timeout(spec.timeout_seconds):
+                async with self._call_limit, asyncio.timeout(spec.timeout_seconds):
                     return await call_linked(runnable, prompt, *messages, history, config)
             except asyncio.CancelledError:
                 raise

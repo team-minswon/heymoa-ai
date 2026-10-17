@@ -1,5 +1,6 @@
 import asyncio
 import logging
+from contextlib import AbstractAsyncContextManager, nullcontext
 from typing import Any
 
 from langchain_core.messages import HumanMessage
@@ -46,11 +47,14 @@ class LangChainAgendaSettler:
         policy: AgendaSettlePolicy,
         models: ModelRegistry,
         prompts: PromptSource,
+        *,
+        call_limit: AbstractAsyncContextManager[object] | None = None,
     ) -> None:
         self._spec = spec
         self._policy = policy
         self._models = models
         self._prompts = prompts
+        self._call_limit = call_limit if call_limit is not None else nullcontext()
 
     async def settle_agendas(
         self, request: SettleRequestDto, run_key: str
@@ -112,7 +116,7 @@ class LangChainAgendaSettler:
             include_raw=True,
         )
         messages = assemble(prompt.text, {_INPUT_SLOT: rendered}, trailing=HumanMessage)
-        async with asyncio.timeout(self._spec.timeout_seconds):
+        async with self._call_limit, asyncio.timeout(self._spec.timeout_seconds):
             return await call_linked(runnable, prompt, *messages, (), config)
 
 

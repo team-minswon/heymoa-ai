@@ -11,6 +11,8 @@ DB 의 진행 기록을 읽는 일이라 늘 준비됨이고, 프로젝트 대�
 
 from collections.abc import Callable
 
+import anyio
+
 from benchmarks.meeting.cases import MeetingCase
 from heymoa.application.dto.agendas import NoteAgendasDto
 from heymoa.application.dto.meeting_analysis.agenda import AgendaSummaryDto
@@ -85,10 +87,12 @@ async def analyze_meeting(
 ) -> tuple[tuple[AnalysisRegion, RegionOutcome], ...]:
     """요청한 영역을 제품처럼 함께 돌려 영역 순서로 한 번씩 받습니다. 영역 실패는 예외가 아니라 결과로 돌아옵니다."""
     policy = policies.meeting_analysis
+    call_limit = anyio.CapacityLimiter(policy.agenda_summary.max_concurrency)
     generator = LangChainMeetingGenerator(
         policy,
         models,
         prompts,
+        call_limit=call_limit,
     )
     agendas = AgendaRoute(
         LangGraphAgendaSummarizer(
@@ -96,7 +100,13 @@ async def analyze_meeting(
             policy.agenda_summary,
             MeetingAgendaSettlement(
                 _NoPriorAgendas(),
-                LangChainAgendaSettler(policies.agendas.live, policies.agendas, models, prompts),
+                LangChainAgendaSettler(
+                    policies.agendas.live,
+                    policies.agendas,
+                    models,
+                    prompts,
+                    call_limit=call_limit,
+                ),
                 policies.agendas,
             ),
             policies.agendas.final_budget_seconds,
