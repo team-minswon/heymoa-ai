@@ -1,10 +1,10 @@
 name: app-604-transfer
 kind: comparison
 issue: APP-604
-product_commit: d1940f6ea
+product_commit: e239c1a54598b517f1b3278e901f119e26d7a4e1
 artifact_root: /home/min/heymoa-experiments/final-summary/transfer
 paid: true
-max_usd: 10
+max_usd: 6.36083927
 budget_status: user-approved
 purpose: 이관 중 바뀐 구성을 제품 경로로 비교하고 품질을 유지하는 가장 빠른 구성을 선택합니다.
 fixed:
@@ -68,3 +68,11 @@ measurement:
   baseline: 정답 규약·범위·입력 지문이 다르면 옛 수치와 직접 우열을 판정하지 않습니다.
   parallelism: 제품의 공유 모델 호출 상한 16과 회의 동시 처리 2를 사용하며 HTTP에도 공통 상한 16을 둡니다.
   timing: 준비·입력 해석·회의 대기 시간과 실제 영역 시간을 구분합니다. 캐시 벡터 조건은 임베딩 RPC를 제외한 시간으로 표시하고 최종 확인은 실제 임베딩 RPC를 포함합니다.
+
+ledger_experiment: app-604-transfer-continuation-1
+approved_root:
+  name: app-604-transfer
+  max_usd: 10
+  prior_estimated_usd: 3.24866073
+  unpriced_reserved_estimated_usd: 0.3905
+  basis: 비용 미상 원장은 보존하고 최대 추정 비용을 차감한 잔액만 이어갑니다.

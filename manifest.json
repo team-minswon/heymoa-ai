@@ -1,10 +1,10 @@
 {
   "issue": "APP-604",
-  "phase": "running",
-  "paid_runs": 7,
+  "phase": "confirming-after-unpriced",
+  "paid_runs": 13,
   "budget_status": "user-approved",
-  "product_sha": "d1940f6ea",
-  "definition_sha256": "d8527cdf6b0a0037defdfd6fc6d99ac100601d0d16f85a22675e224af6729701",
+  "product_sha": "e239c1a54598b517f1b3278e901f119e26d7a4e1",
+  "definition_sha256": "3ae50019a919c02d0d631f5301eb43586147733075170f6e368a3dc937aa17b1",
   "source_sha256": {
     "/home/min/heymoa-experiments/cross-meeting-links/series/CD-X.json": "a6bb0323e4d7eb5132c02306cafce3b389d1077af727571ee172dd91a43451f2",
     "/home/min/heymoa-experiments/cross-meeting-links/series/ami_ES2002.json": "9431e2486dc15ea468fac4e813e4761b71c2dd9764750d07a5f2cf482a2a1780",
@@ -47,26 +47,35 @@
   },
   "runner_sha256": {
     "audit_t4.py": "0ffcccf785e44b4873da37611bbb80578a9783221bdf3b62a01cc4cbe34eec20",
-    "gateway_runtime.py": "68748f156dc7da9bf973b034c9d5fe95bd7823080b9f29b715ffdb6c582af0d8",
+    "gateway_runtime.py": "e9d9a0f47f45091c21a7f0f5ad80a7565a9da5b4e3a643bf399b6fe24aeb3dc8",
     "native_inputs.py": "bf3ba72de726d1e1c06819730cf73dec7681eb96890d1d9c030a5203395aaf90",
     "prior_retrieval.py": "f65187969da87837a3ca9f363b120787ac1b4ac73bf0fbf748c3b8a94f91a889",
     "run_within.py": "88f2e2f65ec0458d5955ef287c348bebbe33a8f5d1fd78b58e678a89f3c3b790",
     "within_retrieval.py": "c7ebd7e72115570904e56a5c35f74b5e74d0a85635272f90670244548369f9dc",
     "run_prior.py": "54a2b5853f81bc670274cd6d262e78739995ea8ca3e30f3cee795fd81dff280f",
     "run_agenda.py": "8b412097df0d9921cd7c28d971828ad6cfdd0495540e08100d7d2f264e7e70dd",
-    "smoke_native.py": "f9df0dcfb20710d6d86035293da6c938e0b6c4b28125398d182dded0cdf35b71",
-    "cost_reservations.py": "23e2c11ce667930b40524922ca4f5c85871e8e0d92548535c5bc79c4434f39ed",
-    "check_cost_reservations.py": "93e1e73c5d2e684a7cf8b2e221b506eeabe67dfa19e0297e108d1a56bdfa5e44",
+    "smoke_native.py": "9ab4f882c93d2cb6242cac180668b3a417f4daa8618053ddbce015320d3774b4",
+    "cost_reservations.py": "0d3b7c8a53496571eaa6e3843d1311cdfef53bca3aebe9d6ae0ebdec1692f21a",
+    "check_cost_reservations.py": "a28df169796fb845e3ea5f73b04cee92fb2ad2be8d458fe251c40d57276c7951",
     "run_summary.py": "420217828428c3362ff6f57770875e6f9e8f0e2c9474ace535ff1b11142c0925",
-    "score_native.py": "2723c65f028fb99f3367d7ff60c45cac70275c3809ef95ad6809215fb969e247",
+    "score_native.py": "2460cb544d56c21643df29912730f818bdbfe8794d402218adedf9ffd42b9605",
     "within_pair_trace.py": "4bffa5b2b343cd76f999e6c55a3175c0748abfe1a6904a7b0b3f7646da4d1c39",
-    "probe_replacement.py": "ca4332c817437178dfada9598bba7281c5c39535accfaaf9bd0e575ca0615c87"
+    "probe_replacement.py": "ca4332c817437178dfada9598bba7281c5c39535accfaaf9bd0e575ca0615c87",
+    "confirm_within.py": "794d3ff70b182db94fe6c0db6392113e3875be1d4a837c7c8159a21d38ca6939",
+    "prior_review.py": "3949266f84ea6e42fee770499dee99da716d9f90349a072d546298a41593d161",
+    "http_capture.py": "1623baba9e139ec27d9f55864fb8cdc021325919ffa6c467e5f88c191053b33c",
+    "check_http_capture.py": "1a7c0780bf64ae56e24e425ad67df5edec1252c4d966be5e0284d02cd18913e1",
+    "check_budget_continuation.py": "9ea209e6e060cbeee949905e91d8204b6d6a1e56454ae56b5015f08a98435be3"
   },
   "free_results": {
     "audit-t4.json": "4687140e127d7e4887bc6f2ae121194185bae73940f95142aea1345f741f8f78",
     "within-retrieval.json": "c17d5ae3581b757caf467e5e15a18949daec35d3fef115f81a641cbee6bf7aee",
     "local-smoke.json": "6a9953198710bcd0d9f64979f819913e6617c7956a60846bea92b764b8aa89fe",
-    "cost-reservation-check.json": "bf30f6b51ae346c854e4298149ed1e90a8d84a676407d9e0802b72508aeee8b1"
+    "cost-reservation-check.json": "ad4e3dee36b2498503f95283e1b709bf19df62cc10ad982fcc1fcca4d3f4bb4a",
+    "cost-reservation-check-full-context.json": "bf30f6b51ae346c854e4298149ed1e90a8d84a676407d9e0802b72508aeee8b1",
+    "http-capture-check.json": "cd0ca343e992ad9909882143a959611d9c1bfa61ddf55e2111f76b66e074a581",
+    "budget-continuation-check.json": "42068815c8cafee1a428cf624961c648949ce9d643e5c94c05d344fb8a86a521",
+    "budget-continuation-1.json": "752499f2f17650fcf6ba423506e67ea4df9724210a76b04d1e3c6d9636d4a185"
   },
   "preflight": {
     "prior_bundles": 12,
@@ -132,10 +141,11 @@
     "cost_reservation_mutation": "예약 차감 제거 시 exit 1, finally 복구 뒤 exit 0, 외부 호출 0"
   },
   "limitations": [
-    "기존 T4 정답과 현재 엄격한 관계 정의의 차이를 재검토해야 합니다.",
     "검색 담김만으로 최종 정책을 선택하지 않습니다.",
     "T2는 동결 9묶음의 전체 26회의를 읽습니다. 이전 보고서의 회의 수와 분모를 별도로 대조합니다.",
-    "운영 임베딩과 초기 같은 회의 조건은 완료했습니다. 지시문 비교·나머지 영역·반복 및 미사용 묶음 확인은 진행 중입니다."
+    "운영 임베딩과 초기 같은 회의 조건은 완료했습니다. 지시문 비교·나머지 영역·반복 및 미사용 묶음 확인은 진행 중입니다.",
+    "현재 정의의 재검토는 주 세션 판정이며 새 독립 두 계열 주석이 아닙니다.",
+    "확인 회차C1은90초 취소·사용량미상1건으로 무효이며 나머지 두 회차는 실행하지 않았습니다. 선택안을 아직 제품에 반영하지 않았습니다."
   ],
   "product_policy_sha256": {
     "src/heymoa/infrastructure/policies/meeting-analysis.yml": "0b9f5082754dc3b8e9ef923eb39f17a4ca61e3ce4aadca5a3adc4e04c0bdb252",
@@ -159,27 +169,96 @@
     "basis": "직전 제안한 누적 $10 상한 승인"
   },
   "file_lock": "removed; conditions execute sequentially in one process",
-  "pricing_scope": "serialized chat request below 272000 bytes; larger requests rejected before HTTP; actual usage and costs retained",
+  "pricing_scope": "serialized chat request below272000bytes; input reservation capped at the same already bounded input scope, model completion maximum unchanged; actual billed costs and missing values retained",
   "annotation_sha256": {
     "split.json": "40921e92b9404d9674578dff18b75ce40998164fb5ed078104a888bc6cd46233",
-    "within-reviewed-gold.json": "8ce8e1cce8d5036b4aaf2f50440a4070fd4b2cf493102477cf0c91dfb2691a03"
+    "within-reviewed-gold.json": "8ce8e1cce8d5036b4aaf2f50440a4070fd4b2cf493102477cf0c91dfb2691a03",
+    "prior-reviewed-gold.json": "27d1911a1bc59aa686aa495025375a7579bd399141754f5cc28944e9eb4eab9a",
+    "within-confirmation-decision.json": "0f7e208380be2523d13e481f2f014492921f739b96fc293d566ec30dfac6e921",
+    "within-confirmation-restart.json": "fb380e2778722aa8fbc3935325f5d84f5a143db7b45893574e49c8bcdc6817a0"
   },
   "annotation_note": "전체 41쌍의 현재 정의 재검토는 주 세션 판정이며 독립 두 계열 재주석이 아닙니다. 원래 주입 의도와 병기하고 미확정 종류는 만들지 않습니다.",
   "paid_completed": [
     "operating-embedding-approved-01",
+    "cancellation-probe-clarified-r1",
+    "cancellation-probe-explicit-r1",
+    "within-confirm-b1-initial",
     "within-k4-b12-medium-r1-fixed",
-    "within-k8-b12-medium-tune-r1",
-    "within-k8-b12-medium-clarified-tune-r1",
     "within-k8-b12-low-clarified-tune-r1",
-    "within-k8-b24-medium-clarified-tune-r1"
+    "within-k8-b12-medium-clarified-tune-r1",
+    "within-k8-b12-medium-tune-r1",
+    "within-k8-b24-medium-clarified-tune-r1",
+    "within-k8-b6-low-explicit-tune-r1",
+    "within-k8-b6-medium-clarified-tune-r1",
+    "within-k8-b6-medium-explicit-tune-r1"
   ],
-  "paid_in_progress": [
-    "within-k8-b6-medium-clarified-tune-r1"
-  ],
+  "paid_in_progress": [],
   "prompt_variants_sha256": {
     "prompts-initial.yml": "431ad3e969ee87419e98b41055314445aff1c5a3b371b32142aaf17c193e9a52",
     "prompts-explicit-replacement.yml": "252766244aac581c1b6f87fb4927dc0927427c5aaf0f1cbcfa1c1c44d5b305ba"
   },
   "diagnostic_plan": "조정용 세 취소 쌍만 실제 회의 식별자와 근거로 별도 진단합니다. 지침 효과가 있으면 전체 조정 묶음에서 비교하며 진단 자체는 전체 품질·지연 근거가 아닙니다.",
-  "pair_stage_audit": "보존 HTTP 요청·완료 응답을 제품 쌍 변환기와 최근 하나 선택으로 복원해 실제 최종 결과와 일치함을 단언합니다. 후보 누락·판정 누락·최신 선택으로 빠진 쌍을 구분합니다."
+  "pair_stage_audit": "보존 HTTP 요청·완료 응답을 제품 쌍 변환기와 최근 하나 선택으로 복원해 실제 최종 결과와 일치함을 단언합니다. 후보 누락·판정 누락·최신 선택으로 빠진 쌍을 구분합니다.",
+  "paid_failed": [
+    "within-confirm-c1-selected"
+  ],
+  "confirmation_plan": {
+    "frozen_at": "2026-10-17T04:22:16.247008+00:00",
+    "stage": "within-heldout-confirmation",
+    "baseline": {
+      "candidates": 4,
+      "batch": 12,
+      "effort": "medium",
+      "prompts": "prompts-initial.yml"
+    },
+    "candidate": {
+      "candidates": 8,
+      "batch": 6,
+      "effort": "medium",
+      "prompts": "prompts-explicit-replacement.yml"
+    },
+    "order": [
+      "baseline1",
+      "candidate1",
+      "candidate2",
+      "baseline2"
+    ],
+    "scope": "split.json within.holdout의 4묶음·20회의. 이 결정을 쓰기 전 품질 점수는 열지 않았습니다.",
+    "quality": "명확한 강한 종류는 종류까지 맞아야 정답입니다. 종류 미확정 쌍은 강한 쌍 담김을 별도로 셉니다. 기준보다 확정 강한 정답이 줄거나 알려진 오탐이 늘면 채택하지 않습니다. 적은 표본으로 통계적 비열등성을 주장하지 않습니다.",
+    "selection_basis": "조정용 30회의: 최초 기준은 쌍 강한12/13·확정 종류6/10·잘못된 이어짐2, 선택안은13/13·10/10·1입니다. 최종 지정 대상 강한10→12, 확정 종류4→9이며 p50 19.63→16.68초, p95 27.68→25.47초입니다.",
+    "alternatives": "low(6개)는 확정 종류9/10으로 하나 적어 제외합니다. 큰 묶음24개는 강한 쌍12/13·p5033.51초로 제외합니다. 중간안인 기존 지침의6개 묶음은 잘못된 이어짐0이었지만 종류8/10이었음을 함께 보고합니다.",
+    "annotation_limit": "41쌍의 현재 정의 재검토는 주 세션 판정이며 독립 두 계열 재주석이 아닙니다. 원래 주입 의도를 함께 보고합니다.",
+    "prompt_sha256": {
+      "prompts-initial.yml": "431ad3e969ee87419e98b41055314445aff1c5a3b371b32142aaf17c193e9a52",
+      "prompts-explicit-replacement.yml": "252766244aac581c1b6f87fb4927dc0927427c5aaf0f1cbcfa1c1c44d5b305ba"
+    },
+    "split_sha256": "40921e92b9404d9674578dff18b75ce40998164fb5ed078104a888bc6cd46233"
+  },
+  "budget_continuation": {
+    "approved_root": "app-604-transfer",
+    "approved_max_usd": "10",
+    "prior_estimated_usd": "3.24866073",
+    "unpriced_calls": 1,
+    "unpriced_reserved_estimated_usd": "0.3905",
+    "unpriced_actual_usd": null,
+    "unpriced_request": {
+      "condition": "within-confirm-c1-selected",
+      "sequence": 50,
+      "sha256": "f1ff410973349b2f186d3758e425de6ea765b704ca7c54ec8941f1b6831e97ce"
+    },
+    "continuation_experiment": "app-604-transfer-continuation-1",
+    "continuation_cap_usd": "6.36083927",
+    "ledger_original_preserved": true,
+    "reason": "요청이 나간 뒤 90초 취소로 사용량 미상입니다. 실비를0으로 두지 않고 기존 한 호출 최대 추정 비용을 전부 차감합니다.",
+    "actual_usd_complete": false
+  },
+  "budget_invariant": "앞 구간 추정 합계3.24866073 + 미상 최대예약0.3905 + 이어갈 구간상한6.36083927 = 최초 승인10 USD. 원장은 보존하며 새 이름의 상한을10으로 되돌리면 HTTP 클라이언트 전에 거절합니다.",
+  "partial_response_capture": "향후 기록에서는 기본 HTTP 응답의 선택 헤더와 부분 바이트를 받은 순서대로 보존합니다. 요청·모델 출력·제품 시간 제한은 바꾸지 않습니다.",
+  "prior_annotation_limit": "전체 옛 정답의 검색 담김은 분할 전 사전진단에 사용했습니다. prior holdout은 모델 판정 조건 선택에 미사용이며 전체 검색 정책까지 완전히 숨긴 표본으로 주장하지 않습니다.",
+  "prior_annotation_counts": {
+    "strong": 9,
+    "no_link": 45,
+    "weak": 7,
+    "unresolved": 8
+  }
 }
