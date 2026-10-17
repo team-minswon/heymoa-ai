@@ -148,6 +148,14 @@ flowchart LR
 - 검증: `uv run pytest -q tests/unit/infrastructure/agent/meeting_analysis tests/unit/infrastructure/observability/test_meeting_analysis.py tests/unit/scripts/test_activate_prompts.py`; `uv run pytest -m "benchmark and not eval" tests/unit/benchmarks/meeting`. 단위 모델 오류·재시도 예산 소진·취소·누적 결과 중복·프롬프트 버전과 오류 지표를 확인한다.
 - 되돌리기: 직전 프롬프트 활성화와 코드 배포를 한 쌍으로 되돌린다. 사용자 승인 결과는 그대로 둔다.
 
+### 8.1. 독립 사전 검토의 소유권·대기 시간·퇴역 소비자 수정
+
+- 확정 안건 제목은 server 소유 입력으로 보존한다. `agenda_graph.py`에서 확정 제목 전체에 적용하던 모델 출력 필터를 제거한다. 모델이 만든 제목·요약과 첫 명제에서 고르는 대체 제목은 계속 거른다. 정상 해석·실패 대체·명제 없는 안건 모두에서 기존 제목과 id가 그대로 나가야 한다.
+- 공유 모델 호출 상한은 프로세스 전체 16을 유지한다. 안건 확정·해석·정리의 단위 기한은 자리를 얻은 뒤 시작한다. 단위와 실제 모델 호출이 같은 task에서 중첩 예약해도 한 자리만 사용하도록 infrastructure의 호출 자원으로 조립한다. 대기 중·실행 중 취소는 전파하고 자리는 항상 반환한다. 전체 실행 기한은 대기 시간도 포함해 계속 적용한다. 파일 잠금·새 wire 필드는 추가하지 않는다.
+- 옛 관계 뜻과 판정자를 연결한 `benchmarks/meeting_links/replay.py`는 호출자가 없는 퇴역 실행기이므로 제거한다. 옛 입력·정답·보고서와 결과 독자는 보존한다. 현재 제품의 benchmark와 등록한 비교 실행기를 사용하며 새 관계를 옛 정답으로 채점하지 않는다.
+- 검증: 저장된 `[긴급]`·영어·번호 형태 제목의 보존, 슬롯 대기가 단위 기한보다 길어도 정상 결과 생성, 중첩 예약 한 자리와 두 task의 공유 상한·취소 반환을 무료 대역으로 확인한다. 독립 tester·관련 benchmark·전문 검사를 다시 수행한다. 시간 경계가 달라진 전체 SUMMARY는 실제 제품 경로로 다시 측정한다.
+- 되돌리기: 소유권 보존과 시간 경계 수정은 각각 독립 커밋으로 둔다. 시간 경계 수정은 호출 자원과 주입을 함께 되돌린다.
+
 ## 구현 체크포인트
 
 - 1~5단계는 커밋별 diff 직접 검토를 마쳤다. SUMMARY 병렬 조립까지 관련 720개 테스트가 통과했다.
