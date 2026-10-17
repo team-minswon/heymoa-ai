@@ -45,7 +45,10 @@ def analysis_subjects(row: dict[str, Any], session: TranscriptSession) -> tuple[
 
 
 def summary_subjects(row: Row, case: MeetingCase) -> tuple[Subject, ...]:
-    """요약 문장마다 하나입니다. 한 줄 요약은 명제를 가리키지 않고, 결정·안건 문장은 명제를 가리킵니다."""
+    """현재 정리·안건 요약과 옛 참조 문장을 전사·명제 맥락에 비춰 판정합니다.
+
+    새 결과와 보관된 옛 결과의 단위 순서를 한 자리에서 대조하도록 함께 둡니다.
+    """
     result = region_result(row, AnalysisRegion.SUMMARY)
     if result is None:
         return ()
@@ -57,8 +60,19 @@ def summary_subjects(row: Row, case: MeetingCase) -> tuple[Subject, ...]:
     )
     context = f"{numbering.context}\n\n## 안건\n{sections}"
     headline = result.get("headline")
+    abstract = result.get("abstract")
     return (
         *((Subject("headline", context, headline),) if headline else ()),
+        *((Subject("abstract", context, abstract),) if abstract else ()),
+        *(
+            Subject(
+                f"agenda-{section['ordinal']}",
+                context,
+                f"[안건 {section['ordinal']} · {section['title']}] {section['summary']}",
+            )
+            for section in result["sections"]
+            if section.get("summary")
+        ),
         *(
             Subject(
                 f"decision-{index}",
