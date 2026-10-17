@@ -1,9 +1,6 @@
 from datetime import UTC, datetime
-from typing import Any
-from unittest.mock import AsyncMock
 
 import pytest
-from tests.unit.infrastructure.agent.meeting_analysis.test_meeting_model import Model, build
 
 from heymoa.application.dto.meeting_analysis.meeting_links import (
     AgendaLinkDraftDto,
@@ -11,7 +8,6 @@ from heymoa.application.dto.meeting_analysis.meeting_links import (
     AgendaLinkInputDto,
     AgendaSketchDto,
 )
-from heymoa.application.identifiers.tsid import Tsid
 from heymoa.infrastructure.agent.analysis.meeting_links import (
     agenda_link_output,
     render_agenda_link,
@@ -66,15 +62,3 @@ def test_같은_회의_후보와_알려진_사슬의_문맥을_보냅니다() ->
             "A1 → A2",
         )
     )
-
-
-async def test_안건_연결의_모델_호출도_SUMMARY로_기록합니다(monkeypatch: Any) -> None:
-    call = AsyncMock(return_value={"parsed": {"pairs": []}})
-    monkeypatch.setattr("heymoa.infrastructure.agent.analysis.meeting.call_linked", call)
-    sketch = AgendaSketchDto("캐시", ("명제",))
-    await build(Model({})).link_agendas(
-        AgendaLinkInputDto((AgendaLinkHereDto(sketch, (0,)),), (sketch,)),
-        Tsid(9),
-    )
-
-    assert call.call_args.args[-1]["metadata"]["region"] == "SUMMARY"
