@@ -10,6 +10,11 @@ from typing import Any
 import pytest
 from pydantic import BaseModel
 
+from heymoa.application.dto.meeting_analysis.meeting_links import (
+    AgendaLinkHereDto,
+    AgendaLinkInputDto,
+    AgendaSketchDto,
+)
 from heymoa.infrastructure.agent.analysis.meeting_links import (
     agenda_link_output,
     link_candidate_output,
@@ -49,7 +54,12 @@ def _ref_siblings(node: Any, path: str = "") -> list[str]:
         prose_output(3),
         MeetingOverviewOutput,
         link_candidate_output(3, 4),
-        agenda_link_output(2, 3),
+        agenda_link_output(
+            AgendaLinkInputDto(
+                (AgendaLinkHereDto(AgendaSketchDto("이번", ()), (0, 1, 2)),) * 2,
+                (AgendaSketchDto("이전", ()),) * 3,
+            )
+        ),
         relation_pair_output(2),
         relate_output(["P1", "P3"], ["P1", "P2", "P3"]),
     ],

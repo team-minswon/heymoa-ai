@@ -155,7 +155,7 @@ class LangChainMeetingGenerator:
         return await self._generate(
             render_agenda_link(inputs),
             self._policy.meeting_links.agenda,
-            agenda_link_output(len(inputs.heres), len(inputs.pool)),
+            agenda_link_output(inputs),
             AnalysisRegion.SUMMARY,
             run_id,
             "agenda_link",

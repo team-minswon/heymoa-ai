@@ -3,9 +3,9 @@
 원본 참조는 application이 복원하고, 이 경계는 호출마다 유효한 번호만 출력 스키마에 둡니다.
 """
 
-from typing import Any, Literal
+from typing import Any, Literal, cast
 
-from pydantic import BaseModel, ConfigDict, StrictStr, create_model
+from pydantic import BaseModel, ConfigDict, Field, StrictStr, create_model, model_validator
 
 from heymoa.application.dto.meeting_analysis.meeting_links import (
     AgendaLinkDraftDto,
@@ -92,6 +92,11 @@ class AgendaLinkOutput(BaseModel):
 
 
 def link_candidate_output(proposals: int, past: int) -> type[LinkCandidateOutput]:
+    def require_proposals(output: LinkCandidateOutput) -> LinkCandidateOutput:
+        if {item.p for item in output.items} != set(_names("P", proposals)):
+            raise ValueError("관계 후보는 모든 명제에 답해야 합니다")
+        return output
+
     item = create_model(
         "LinkCandidateItemOutput",
         __base__=LinkCandidateItemOutput,
@@ -99,18 +104,36 @@ def link_candidate_output(proposals: int, past: int) -> type[LinkCandidateOutput
         c=(Literal.__getitem__((*_names("C", past), _NONE)), ...),
     )
     return create_model(
-        "LinkCandidateOutput", __base__=LinkCandidateOutput, items=(list[item], ...)
+        "LinkCandidateOutput",
+        __base__=LinkCandidateOutput,
+        __validators__={
+            "require_proposals": cast(Any, model_validator(mode="after")(require_proposals))
+        },
+        items=(list[item], Field(min_length=proposals)),
     )
 
 
-def agenda_link_output(heres: int, candidates: int) -> type[AgendaLinkOutput]:
+def agenda_link_output(inputs: AgendaLinkInputDto) -> type[AgendaLinkOutput]:
+    expected = {(b, a) for b, here in enumerate(inputs.heres) for a in here.candidates}
+
+    def require_pairs(output: AgendaLinkOutput) -> AgendaLinkOutput:
+        found = {(_number(pair.b), _number(pair.a)) for pair in output.pairs}
+        if not expected <= found:
+            raise ValueError("안건 연결은 이번 안건의 모든 후보에 답해야 합니다")
+        return output
+
     pair = create_model(
         "AgendaLinkPairOutput",
         __base__=AgendaLinkPairOutput,
-        b=(_labels("B", heres), ...),
-        a=(_labels("A", candidates), ...),
+        b=(_labels("B", len(inputs.heres)), ...),
+        a=(_labels("A", len(inputs.pool)), ...),
     )
-    return create_model("AgendaLinkOutput", __base__=AgendaLinkOutput, pairs=(list[pair], ...))
+    return create_model(
+        "AgendaLinkOutput",
+        __base__=AgendaLinkOutput,
+        __validators__={"require_pairs": cast(Any, model_validator(mode="after")(require_pairs))},
+        pairs=(list[pair], Field(min_length=len(expected))),
+    )
 
 
 def render_link_candidates(inputs: LinkCandidateInputDto) -> str:

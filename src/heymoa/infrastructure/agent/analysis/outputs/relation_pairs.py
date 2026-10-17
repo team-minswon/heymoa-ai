@@ -1,8 +1,8 @@
 """엄격한 관계 조건과 약한 이어짐 근거를 묻는 쌍 판정 출력입니다."""
 
-from typing import Any, Literal
+from typing import Any, Literal, cast
 
-from pydantic import BaseModel, ConfigDict, StrictStr, create_model
+from pydantic import BaseModel, ConfigDict, Field, StrictStr, create_model, model_validator
 
 from heymoa.application.dto.meeting_analysis.meeting_links import LinkAnswerDraftDto
 from heymoa.domain.value_objects.meeting_link import LinkAnswer, LinkCondition
@@ -46,6 +46,20 @@ class _PairOutput(BaseModel):
 def relation_pair_output(count: int) -> type[_PairOutput]:
     if count < 1:
         raise ValueError("관계 판정에는 쌍이 하나 이상 필요합니다")
-    labels: Any = Literal.__getitem__(tuple(f"H{index}" for index in range(1, count + 1)))
+    names = tuple(f"H{index}" for index in range(1, count + 1))
+    labels: Any = Literal.__getitem__(names)
     answer = create_model("RelationPairAnswer", __base__=_PairAnswer, h=(labels, ...))
-    return create_model("RelationPairOutput", __base__=_PairOutput, answers=(list[answer], ...))
+
+    def require_answers(output: _PairOutput) -> _PairOutput:
+        if {answer.h for answer in output.answers} != set(names):
+            raise ValueError("관계 판정은 모든 쌍에 답해야 합니다")
+        return output
+
+    return create_model(
+        "RelationPairOutput",
+        __base__=_PairOutput,
+        __validators__={
+            "require_answers": cast(Any, model_validator(mode="after")(require_answers))
+        },
+        answers=(list[answer], Field(min_length=count)),
+    )

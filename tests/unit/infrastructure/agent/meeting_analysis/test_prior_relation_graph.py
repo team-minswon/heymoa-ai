@@ -96,7 +96,9 @@ async def test_실제_그래프가_글자_불일치_의미_후보를_모델에_�
         inputs,
         prior_notes=(replace(prior, proposals=(replace(prior.proposals[0], content="bravo"),)),),
     )
-    model = Model({"items": []})
+    model = Model(
+        {"items": [{"p": "P1", "c": "없음", "fate": "새항목", "reason": "관련이 없습니다."}]}
+    )
     linker = LangGraphMeetingLinker(build(model), Embedder(), POLICY, 4)
     result = await linker.analyze_meetings(inputs, Tsid(1))
 
