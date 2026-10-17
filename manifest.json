@@ -4,7 +4,7 @@
   "paid_runs": 27,
   "budget_status": "user-approved",
   "product_sha": "4566be1eb0955bd2ce0ba8cc749891b6a11b0b53",
-  "definition_sha256": "b99a287c0f12af698e814b31d43d6729068aacb03c16870f687b62b159b9df4e",
+  "definition_sha256": "224655197f8b7fac969c1e9e1aba79461400f43c6510d5acd445de24ec9f01a7",
   "source_sha256": {
     "/home/min/heymoa-experiments/cross-meeting-links/series/CD-X.json": "a6bb0323e4d7eb5132c02306cafce3b389d1077af727571ee172dd91a43451f2",
     "/home/min/heymoa-experiments/cross-meeting-links/series/ami_ES2002.json": "9431e2486dc15ea468fac4e813e4761b71c2dd9764750d07a5f2cf482a2a1780",
@@ -229,7 +229,9 @@
     "within-k8-b6-medium-clarified-tune-r1",
     "within-k8-b6-medium-explicit-tune-r1",
     "prior-k12-s01-e03-medium-confirmed-tune-r1",
-    "prior-k12-s01-e03-medium-candidate-kinds-tune-r1"
+    "prior-k12-s01-e03-medium-candidate-kinds-tune-r1",
+    "summary-native-representatives-r2",
+    "within-confirmed-r2-b1"
   ],
   "paid_in_progress": [],
   "prompt_variants_sha256": {
@@ -267,6 +269,14 @@
           "verified": true
         }
       ]
+    },
+    {
+      "condition": "within-confirmed-r2-c1",
+      "reason": "in-flight reservation cap, no failed actual HTTP; invalid comparison"
+    },
+    {
+      "condition": "prior-confirmed-b1",
+      "reason": "max in-flight reservation, no actual failed HTTP; invalid full-concurrency confirmation"
     }
   ],
   "confirmation_plan": {
@@ -473,13 +483,19 @@
     "limits": "같은 11회의에서 비교한 뒤 선택을 고정했습니다. 별도 15회의는 기준 한 번의 검증이며 통계적 비열등성 보장은 아닙니다."
   },
   "summary_native": {
-    "condition": "summary-native-representatives-r1",
+    "condition": "summary-native-representatives-r2",
     "meetings": 3,
-    "calls": 28,
-    "actual_usd": "0.02456332",
+    "calls": 24,
+    "actual_usd": "0.022032605",
     "failures": 0,
     "fallbacks_or_drops": 0,
-    "scope": "대표 출처의 전체 SUMMARY 그래프. 내용 품질 채점·DB·서버 왕복 제외"
+    "seconds": [
+      22.78365137698711,
+      56.2181650060229,
+      65.69233497598907
+    ],
+    "code_sha": "f9048ebc9427f484913b31abbca29d0214701909",
+    "scope": "actual SUMMARY graph after title/queue repairs; content-gold/DB/server excluded"
   },
   "tool_version_note": "완료 회차의 도구 지문은 각 manifest를 보존합니다. 이후 실패 비용 계측의 스트림 닫기 순서를 보완했습니다. 새 정상 비교 회차는 호출 실패가 없어 이 분기를 실행하지 않았습니다.",
   "remaining_work": [
@@ -490,8 +506,10 @@
     "final checks/review; APP1151 pair image still required"
   ],
   "next_model_stage": {
-    "lane": "summary",
-    "condition": "summary-native-representatives-r2",
+    "lane": "prior",
+    "runner": "run_confirmed_prior.py",
+    "candidate_effort": "medium",
+    "within": "unchanged4/12medium",
     "cap_usd": "2.46210538"
   },
   "within_confirmed_comparison_plan": {
@@ -558,5 +576,39 @@
       13.691738383,
       14.117767524
     ]
+  },
+  "summary_native_before_repairs": {
+    "condition": "summary-native-representatives-r1",
+    "meetings": 3,
+    "calls": 28,
+    "actual_usd": "0.02456332",
+    "failures": 0,
+    "fallbacks_or_drops": 0,
+    "scope": "대표 출처의 전체 SUMMARY 그래프. 내용 품질 채점·DB·서버 왕복 제외"
+  },
+  "within_final_selection": {
+    "selected": {
+      "candidates": 4,
+      "batch": 12,
+      "effort": "medium"
+    },
+    "basis": "fresh20 baseline valid; candidate8/6 stopped by max in-flight cost reservation; no full quality/latency comparison",
+    "baseline": "within-confirmed-r2-b1",
+    "invalid_candidate": "within-confirmed-r2-c1",
+    "candidate_real_failed_http": 0,
+    "candidate_runtime_remaining_estimated_usd": "2.03408221",
+    "candidate_peak_reserved_estimated_usd": "2.08544250",
+    "rule": "retain baseline if no valid better candidate; do not lower concurrency or max output to obtain timing"
+  },
+  "prior_quality_confirmation": {
+    "source_sha256": {
+      "run_prior.py": "2b6202737348298a5e89da9b2aa5b240897b5e8ee612bd986aeb345fd1c20488",
+      "run_prior_quality_confirmation.py": "356e9b12255fb94ae170522d906b6863ce83976e475873b4a8a299563f91668a"
+    },
+    "product_calls": 16,
+    "record_calls": 8,
+    "meetings": 2,
+    "latency_adoption": false,
+    "scope": "quality-only confirmation; native inputs/models/prompts/gold unchanged"
   }
 }
