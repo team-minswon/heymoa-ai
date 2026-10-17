@@ -43,6 +43,7 @@ from heymoa.application.services.project_analysis.project_index_sync_service imp
     ProjectIndexSyncService,
 )
 from heymoa.domain.value_objects.proposal import ProposalKind
+from heymoa.domain.value_objects.task import TaskStatus
 from heymoa.infrastructure.server.knowledge_graph import HttpKnowledgeGraph
 
 
@@ -157,6 +158,17 @@ def _candidates(
 
 def _pinned(meeting: MeetingInputDto) -> MeetingInputDto:
     return replace(meeting, project_id=PROJECT, approval_version=VERSION)
+
+
+async def test_완료된_현재_할_일만_있으면_승격_후보도_조회하지_않습니다(
+    meeting: MeetingInputDto,
+) -> None:
+    task = next(p for p in meeting.current_items if p.kind is ProposalKind.ACTION_ITEM)
+    inputs = replace(_pinned(meeting), proposals=(replace(task, task_status=TaskStatus.COMPLETED),))
+    index = _Index(version=VERSION)
+    await _candidates(index, FakeKnowledgeGraph((), ())).collect_targets(READER, inputs)
+
+    assert index.queries == []
 
 
 async def test_철회한_명제는_후보_질의에_싣지_않습니다(meeting: MeetingInputDto) -> None:
