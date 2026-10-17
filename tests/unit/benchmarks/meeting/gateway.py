@@ -6,6 +6,21 @@ __all__ = ["MeetingGateway"]
 
 _REPLIES: dict[str, object] = {
     "AssignmentOutput": {"assignments": []},
+    "RelationPairOutput": {
+        "answers": [
+            {
+                "h": "H1",
+                "same_target": "아니오",
+                "team_decided": "아니오",
+                "incompatible": "아니오",
+                "replaces": "아니오",
+                "cancels": "아니오",
+                "closed": "아니오",
+                "continues": "아니오",
+                "reason": "서로 다른 업무입니다.",
+            }
+        ]
+    },
     "SettleOutput": {
         "agendas": [{"id": 1, "title": "배포 준비", "status": "OPEN"}],
         "members": [
