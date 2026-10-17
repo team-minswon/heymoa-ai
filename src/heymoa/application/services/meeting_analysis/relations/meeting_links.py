@@ -50,7 +50,10 @@ def past_items(
     for note in notes:
         names = {s.id: s.name for s in note.speakers}
         for proposal in note.proposals:
-            if proposal.kind not in policy.past_kinds:
+            if (
+                proposal.kind not in policy.past_kinds
+                or proposal.task_status is TaskStatus.COMPLETED
+            ):
                 continue
             evidence = tuple(
                 LinkEvidenceDto(
@@ -93,7 +96,7 @@ def candidate_calls(
     ranked = [
         (proposal, _rank(proposal.content, past, policy.candidates_per_proposal))
         for proposal in inputs.current_items
-        if proposal.kind in policy.target_kinds
+        if proposal.kind in policy.target_kinds and proposal.task_status is not TaskStatus.COMPLETED
     ]
     ranked = [(proposal, found) for proposal, found in ranked if found]
     if not ranked:
