@@ -2,7 +2,6 @@ import asyncio
 from typing import Any
 from unittest.mock import Mock
 
-import anyio
 from langchain_core.runnables import RunnableLambda
 from tests.unit.infrastructure.agent.agendas.test_settler import REQUEST, SETTLED
 from tests.unit.infrastructure.agent.meeting_analysis.test_meeting_model import (
@@ -15,6 +14,7 @@ from heymoa.application.dto.meeting_analysis.input import MeetingInputDto
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.infrastructure.agent.agendas.settler import LangChainAgendaSettler
 from heymoa.infrastructure.agent.analysis.meeting import LangChainMeetingGenerator
+from heymoa.infrastructure.llm.capacity import ModelCallCapacity
 from heymoa.infrastructure.llm.prompts import StaticPrompts
 from heymoa.infrastructure.llm.registry import ModelRegistry
 from heymoa.infrastructure.policies.loading import load_policies
@@ -49,7 +49,7 @@ def _calls(model: Model) -> tuple[LangChainMeetingGenerator, LangChainAgendaSett
     registry = Mock(spec=ModelRegistry)
     registry.chat_model.return_value = model
     prompts = StaticPrompts(policies.prompt_fallbacks)
-    limit = anyio.CapacityLimiter(2)
+    limit = ModelCallCapacity(2)
     return (
         LangChainMeetingGenerator(policies.meeting_analysis, registry, prompts, call_limit=limit),
         LangChainAgendaSettler(

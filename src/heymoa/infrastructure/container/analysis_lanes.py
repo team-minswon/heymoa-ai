@@ -4,7 +4,6 @@ from collections.abc import Callable, Mapping
 from functools import partial
 from typing import Any
 
-import anyio
 import httpx
 
 from heymoa.application.dto.meeting_analysis.job import MeetingAnalysisRequestDto
@@ -45,6 +44,7 @@ from heymoa.infrastructure.agent.analysis.meeting_graph import LangGraphMeetingG
 from heymoa.infrastructure.container.adapters import build_async_sqs_client
 from heymoa.infrastructure.container.config import Settings
 from heymoa.infrastructure.injection import Registry
+from heymoa.infrastructure.llm.capacity import ModelCallCapacity
 from heymoa.infrastructure.llm.embeddings import GatewayTextEmbedder
 from heymoa.infrastructure.llm.measure import TiktokenMeasure
 from heymoa.infrastructure.llm.prompts import (
@@ -127,7 +127,7 @@ def build_meeting_analysis(
 ) -> MeetingExecutionService:
     observer = MeetingAnalysisObserver()
     runs = AnalysisRunObserver("meeting")
-    call_limit = anyio.CapacityLimiter(policies.meeting_analysis.agenda_summary.max_concurrency)
+    call_limit = ModelCallCapacity(policies.meeting_analysis.agenda_summary.max_concurrency)
     generator = LangChainMeetingGenerator(
         policies.meeting_analysis,
         models,
@@ -150,6 +150,7 @@ def build_meeting_analysis(
                 policies.agendas,
             ),
             policies.agendas.final_budget_seconds,
+            call_limit=call_limit,
         ),
         observer.report_agenda_summary,
     )

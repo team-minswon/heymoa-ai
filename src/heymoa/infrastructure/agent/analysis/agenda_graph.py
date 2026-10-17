@@ -5,6 +5,7 @@
 
 import asyncio
 import operator
+from contextlib import AbstractAsyncContextManager
 from dataclasses import replace
 from typing import Annotated, Any, Protocol, TypedDict
 
@@ -88,14 +89,19 @@ class LangGraphAgendaSummarizer:
         policy: AgendaSummaryPolicy,
         settlement: MeetingAgendaSettlement,
         settle_seconds: float,
+        *,
+        call_limit: AbstractAsyncContextManager[object] | None = None,
     ) -> None:
         self._max_concurrency = policy.max_concurrency
         self._settle = (settlement, settle_seconds, policy)
-        self._graph = _build_graph(generator, policy, settlement, settle_seconds)
+        self._call_limit = call_limit
+        self._graph = _build_graph(generator, policy, settlement, settle_seconds, call_limit)
 
     async def settle_agendas(self, inputs: MeetingInputDto, run_id: Tsid) -> SettledAgendas:
         settlement, seconds, policy = self._settle
-        return await settle_meeting_agendas(settlement, inputs, run_id, seconds, policy)
+        return await settle_meeting_agendas(
+            settlement, inputs, run_id, seconds, policy, self._call_limit
+        )
 
     async def load_agendas(self, inputs: MeetingInputDto) -> SettledAgendas:
         settlement, _, policy = self._settle
@@ -135,13 +141,16 @@ def _build_graph(
     policy: AgendaSummaryPolicy,
     settlement: MeetingAgendaSettlement,
     settle_seconds: float,
+    call_limit: AbstractAsyncContextManager[object] | None,
 ) -> Any:
     graph = StateGraph(_State)
-    graph.add_node("agendas", _agendas_node(settlement, settle_seconds, policy))
+    graph.add_node("agendas", _agendas_node(settlement, settle_seconds, policy, call_limit))
     graph.add_node(
-        "read", _read_node(generator, policy.unit_timeout_seconds), input_schema=_ReadTask
+        "read",
+        _read_node(generator, policy.unit_timeout_seconds, call_limit),
+        input_schema=_ReadTask,
     )
-    graph.add_node("overview", _overview_node(generator, policy.unit_timeout_seconds))
+    graph.add_node("overview", _overview_node(generator, policy.unit_timeout_seconds, call_limit))
     graph.add_node("assemble", _assemble)
     graph.add_edge(START, "agendas")
     graph.add_conditional_edges("agendas", _fan_out, ["read", "overview"])
@@ -155,12 +164,13 @@ def _agendas_node(
     settlement: MeetingAgendaSettlement,
     seconds: float,
     policy: AgendaSummaryPolicy,
+    call_limit: AbstractAsyncContextManager[object] | None,
 ) -> Any:
     async def node(state: _State) -> _State:
         if "agendas" in state:
             return {}
         settled = await settle_meeting_agendas(
-            settlement, state["inputs"], state["run_id"], seconds, policy
+            settlement, state["inputs"], state["run_id"], seconds, policy, call_limit
         )
         return _settled_state(settled)
 
@@ -192,7 +202,11 @@ def _fan_out(state: _State) -> list[Send] | str:
     return sends or "overview"
 
 
-def _read_node(generator: AgendaSummaryGenerator, seconds: float) -> Any:
+def _read_node(
+    generator: AgendaSummaryGenerator,
+    seconds: float,
+    call_limit: AbstractAsyncContextManager[object] | None,
+) -> Any:
     async def node(task: _ReadTask) -> _State:
         agendas, ordinal = task["agendas"], task["ordinal"]
         segment = agendas.segments[ordinal - 1]
@@ -206,7 +220,7 @@ def _read_node(generator: AgendaSummaryGenerator, seconds: float) -> Any:
             )
             return build_section(agendas, ordinal, draft)
 
-        result, failure = await attempt_unit(read, seconds)
+        result, failure = await attempt_unit(read, seconds, call_limit)
         section, dropped = (
             result if result is not None else (_fallback_section(agendas, ordinal), 0)
         )
@@ -230,7 +244,11 @@ def _sections(state: _State) -> tuple[AgendaSectionDto, ...]:
     )
 
 
-def _overview_node(generator: AgendaSummaryGenerator, seconds: float) -> Any:
+def _overview_node(
+    generator: AgendaSummaryGenerator,
+    seconds: float,
+    call_limit: AbstractAsyncContextManager[object] | None,
+) -> Any:
     async def node(state: _State) -> _State:
         sections = _sections(state)
         inputs = build_overview_input(state["inputs"], sections)
@@ -244,7 +262,7 @@ def _overview_node(generator: AgendaSummaryGenerator, seconds: float) -> Any:
             draft = await generator.write_overview(inputs, state["run_id"])
             return build_summary(sections, draft, state["as_of"])
 
-        result, failure = await attempt_unit(generate, seconds)
+        result, failure = await attempt_unit(generate, seconds, call_limit)
         return {
             "result": result
             if result is not None

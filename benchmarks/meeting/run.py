@@ -11,8 +11,6 @@ DB 의 진행 기록을 읽는 일이라 늘 준비됨이고, 프로젝트 대�
 
 from collections.abc import Callable, Sequence
 
-import anyio
-
 from benchmarks.meeting.cases import MeetingCase
 from heymoa.application.dto.agendas import NoteAgendasDto
 from heymoa.application.dto.meeting_analysis.agenda import AgendaSummaryDto
@@ -41,6 +39,7 @@ from heymoa.infrastructure.agent.analysis.agenda_graph import (
 from heymoa.infrastructure.agent.analysis.link_graph import LangGraphMeetingLinker
 from heymoa.infrastructure.agent.analysis.meeting import LangChainMeetingGenerator
 from heymoa.infrastructure.agent.analysis.meeting_graph import LangGraphMeetingGeneration
+from heymoa.infrastructure.llm.capacity import ModelCallCapacity
 from heymoa.infrastructure.llm.prompts import PromptSource
 from heymoa.infrastructure.llm.registry import ModelRegistry
 from heymoa.infrastructure.policies.loading import Policies
@@ -97,7 +96,7 @@ async def analyze_meeting(
     if case.inputs.prior_notes and embedder is None:
         raise ValueError("이전 회의가 있는 실험에는 실제 임베딩 경계를 주입해 주세요")
     policy = policies.meeting_analysis
-    call_limit = anyio.CapacityLimiter(policy.agenda_summary.max_concurrency)
+    call_limit = ModelCallCapacity(policy.agenda_summary.max_concurrency)
     generator = LangChainMeetingGenerator(
         policy,
         models,
@@ -120,6 +119,7 @@ async def analyze_meeting(
                 policies.agendas,
             ),
             policies.agendas.final_budget_seconds,
+            call_limit=call_limit,
         ),
         report,
     )
