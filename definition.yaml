@@ -1,0 +1,58 @@
+name: app-604-transfer
+kind: comparison
+issue: APP-604
+product_commit: cd8fa3dbd
+artifact_root: /home/min/heymoa-experiments/final-summary/transfer
+paid: false
+max_usd: null
+budget_status: awaiting-user-cap
+purpose: 이관 중 바뀐 구성을 제품 경로로 비교하고 품질을 유지하는 가장 빠른 구성을 선택합니다.
+fixed:
+  model: openai/gpt-6-luna
+  embedding: openai/text-embedding-3-small
+  effort_ceiling: medium
+  relation_semantics: 엄격한 강한 네 관계와 종료 효과 없는 SUCCEEDS
+  source_scope: DECISION 또는 ACTION_ITEM이며 명시적으로 완료된 할 일은 제외
+  compatibility: 옛 입력·보관·결과 칸 유지
+  deployment: 계약 → APP-1151 server → AI → APP-1152 web
+changes:
+  agenda: 생성 요약 없는 입력·코드 결론/질문·제품 번호표와 구조화 출력
+  within: 안건 제한 없는 전체 회의 후보·엄격한 일곱 답·SUCCEEDS
+  prior: 운영 임베딩·운영 문턱·유효 종류·엄격한 답·제품 출력과 렌더
+stages:
+  - name: free-audit
+    work: 실제 후보 trace·정답 범위·강한 네 관계·누락/실패 집계 대조
+  - name: retrieval
+    work: 운영 임베딩을 한 번 기록하고 같은 벡터로 제품 후보 정책 비교
+    top_k: [8, 12, 20]
+    thresholds:
+      - {surface: 0.1, semantic: 0.3}
+      - {surface: 0.1, semantic: 0.4}
+      - {surface: 0.05, semantic: 0.3}
+  - name: within
+    candidates: [4, 8]
+    pair_batch: [12, 24]
+    effort: [low, medium]
+    work: 후보 회수율로 먼저 줄인 뒤 한 축씩 비교합니다. 전체 조합을 돌리지 않습니다.
+  - name: agenda
+    agenda_batch: [3, 6]
+    effort: [low, medium]
+    work: 현재 제품 구성을 기준으로 한 축씩 비교합니다.
+  - name: prior-model
+    effort: [low, medium]
+    work: 검색 단계에서 남긴 후보 정책만 후보→검증 제품 그래프로 비교합니다.
+  - name: confirm
+    repeats: 2
+    work: 가장 나은 후보와 기준을 순서 교대로 반복하고 조정에 쓰지 않은 묶음에서 확인합니다.
+selection:
+  quality: 공통 유효 정답에서 기준보다 강한 관계 정답 수가 줄거나 합의된 오탐이 늘면 채택하지 않습니다.
+  weak: SUCCEEDS 유효성과 누락을 강한 관계와 별도로 셉니다.
+  latency: 품질을 유지하는 가장 낮은 추론 강도를 선택하고 영역 p95·p50 지연, 그다음 실비로 비교합니다.
+  uncertainty: 반복별 원시 개수와 회의별 차이를 남기고 적은 표본으로 비열등성을 통계적으로 보장했다고 쓰지 않습니다.
+  fallback: 더 나은 후보를 확인하지 못하면 현재 구현의 기준 정책을 유지합니다.
+measurement:
+  required: [input_sha256, code_sha, runner_sha256, prompt_sha256, schema_sha256, effective_policy, candidate_ids, stage_failures, output_links, call_latency, region_latency, usage, actual_usd]
+  failure: 정상 빈 판정과 실패를 구별하며 실패를 0원 또는 무관으로 집계하지 않습니다.
+  budget: 승인된 같은 실험 이름으로 기계 공용 원장에 누적하고 상한·사용량 결측 때 후속 호출을 막습니다.
+  data: 기존 전체 원천 JSON을 고정해서 읽으며 samples로 물러서지 않습니다.
+  baseline: 정답 규약·범위·입력 지문이 다르면 옛 수치와 직접 우열을 판정하지 않습니다.
