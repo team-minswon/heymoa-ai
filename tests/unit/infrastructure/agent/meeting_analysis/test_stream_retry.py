@@ -1,0 +1,110 @@
+"""실제 SDK가 스트림 실패를 넘기는 모양으로 유한 재시도를 확인합니다."""
+
+import json
+
+import httpx
+import openai
+import pytest
+from langchain_core.exceptions import OutputParserException
+from tests.unit.benchmarks.gateway import StructuredGateway
+from tests.unit.infrastructure.agent.meeting_analysis.test_meeting_model import assignments_call
+
+from heymoa.application.dto.meeting_analysis.assignment import AssignmentDraftsDto
+from heymoa.application.dto.meeting_analysis.input import MeetingInputDto
+from heymoa.application.identifiers.tsid import Tsid
+from heymoa.infrastructure.agent.analysis.meeting import LangChainMeetingGenerator
+from heymoa.infrastructure.llm.prompts import StaticPrompts
+from heymoa.infrastructure.llm.registry import ModelRegistry
+from heymoa.infrastructure.policies.loading import load_policies
+
+
+class Gateway(StructuredGateway):
+    def __init__(self, broken: str, failures: int = 1) -> None:
+        super().__init__({"assignments": []})
+        self.broken = broken
+        self.failures = failures
+
+    async def handle_async_request(self, request: httpx.Request) -> httpx.Response:
+        response = await super().handle_async_request(request)
+        if self.calls > self.failures:
+            return response
+        if self.broken == "truncated":
+            return _stream(response.content.split(b"event: response.completed")[0])
+        if self.broken == "empty":
+            return _stream(b"")
+        if self.broken == "incomplete":
+            return _stream(
+                response.content.replace(b"response.completed", b"response.incomplete").replace(
+                    b'"status": "completed"', b'"status": "incomplete"'
+                )
+            )
+        if self.broken == "failed":
+            event = {
+                "type": "response.failed",
+                "response": {
+                    "id": "resp-failed",
+                    "status": "failed",
+                    "error": {"code": "invalid_prompt", "message": "probe"},
+                },
+            }
+        else:
+            error: dict[str, object] = {"code": "invalid_prompt", "message": "probe"}
+            if self.broken == "permission":
+                error["code"] = 401
+            if self.broken == "invalid_request":
+                error["metadata"] = {"error_type": "invalid_request"}
+            event = {"type": "error", "error": error}
+        return _stream(f"event: {event['type']}\ndata: {json.dumps(event)}\n\n".encode())
+
+
+def _stream(content: bytes) -> httpx.Response:
+    return httpx.Response(200, headers={"content-type": "text/event-stream"}, content=content)
+
+
+async def _call(gateway: Gateway, meeting: MeetingInputDto) -> AssignmentDraftsDto:
+    policies = load_policies()
+    retry = policies.meeting_analysis.retry.model_copy(
+        update={"initial_backoff_seconds": 0, "max_backoff_seconds": 0}
+    )
+    async with httpx.AsyncClient(transport=gateway) as client:
+        models = ModelRegistry(
+            "test",
+            "http://gateway.test/v1",
+            timeout_seconds=5,
+            providers=("openai",),
+            http_client=client,
+        )
+        generator = LangChainMeetingGenerator(
+            policies.meeting_analysis.model_copy(update={"retry": retry}),
+            models,
+            StaticPrompts(policies.prompt_fallbacks),
+        )
+        return await generator.generate_assignments(assignments_call(meeting), Tsid(401))
+
+
+@pytest.mark.parametrize("broken", ["invalid_prompt", "failed", "empty", "truncated", "incomplete"])
+async def test_실제_스트림의_일시적_실패는_다음_정상_응답으로_복구합니다(
+    meeting: MeetingInputDto, broken: str
+) -> None:
+    gateway = Gateway(broken)
+    result = await _call(gateway, meeting)
+    assert (result, gateway.calls) == (AssignmentDraftsDto(()), 2)
+
+
+async def test_잘린_스트림의_JSON이_유효해도_완료_응답_없이는_성공하지_않습니다(
+    meeting: MeetingInputDto,
+) -> None:
+    gateway = Gateway("truncated", failures=10)
+    with pytest.raises(OutputParserException):
+        await _call(gateway, meeting)
+    assert gateway.calls == load_policies().meeting_analysis.retry.max_attempts
+
+
+@pytest.mark.parametrize("broken", ["permission", "invalid_request"])
+async def test_권한_거부와_명시적_요청_오류는_다시_보내지_않습니다(
+    meeting: MeetingInputDto, broken: str
+) -> None:
+    gateway = Gateway(broken)
+    with pytest.raises(openai.APIError):
+        await _call(gateway, meeting)
+    assert gateway.calls == 1

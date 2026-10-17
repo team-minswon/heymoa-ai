@@ -33,7 +33,7 @@ run_timeout_seconds: 300
 # 한 판 기한 300 초에 보관 쓰기 여유 60 초를 더했습니다. 운영은 갱신이 항상 켜져(APP-873) heymoa.yml 의
 # analysis_queue.lease_renewal 이 대신 쓰입니다.
 lease_seconds: 360
-# 모델 호출 자체가 시간 초과·연결 실패·provider 혼잡으로 끝날 때만 적용합니다.
+# 시간 초과·연결 실패·provider 혼잡·일시적 invalid_prompt·출력 검증 실패에 적용합니다.
 # SDK retry는 0으로 유지하고 이 예산만 사용하므로 실제 시도 횟수가 숨지 않습니다.
 #
 # 아래 영역별 `timeout_seconds` 를 2026-09-18 에 55 에서 90 으로 올렸습니다 (APP-643).
