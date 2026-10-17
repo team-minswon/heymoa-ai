@@ -1,7 +1,7 @@
 # 회의 뒤 요약과 관계 판정 이관 순서
 
 - 이슈: [APP-604](https://linear.app/minswon/issue/APP-604)
-- spec: docs `origin/docs/app-604/final-summary:projects/PRO-48-명제-관계-온톨로지-재정립/spec/APP-604/spec.md` @ `be2ac3d`
+- spec: docs `origin/docs/app-604/final-summary:projects/PRO-48-명제-관계-온톨로지-재정립/spec/APP-604/spec.md` @ `c587834`
 - 프로젝트 브랜치: `pro-48/명제-관계-온톨로지-재정립` ← `dev`
 - APP 브랜치: `feat/app-604/final-summary` ← `origin/pro-48/명제-관계-온톨로지-재정립`
 - 병합: APP → PRO squash, 독립 tester·검사·짝 검증 뒤 PRO → dev rebase PR. 구현 단계마다 세션이 diff를 직접 검토하고 다음 단계로 간다.
@@ -12,7 +12,7 @@
 | 관점 | 물은 것 | 답 |
 |---|---|---|
 | 계약 | 발행한 약속과 어긋나나 | AI 계약 `be2ac3d`에서 abstract·SUMMARY agendaLinks·conflicts·약한 meetingLinks·priorNotes previous와 현재/이전 명제의 선택 taskStatus를 확인했다. 옛 칸은 deprecated로 유지한다. server의 수기 계약은 바꾸지 않고 APP-1151이 생성·미러한다 |
-| 실측 | 실제로 잰 구성인가 | 인계 문서의 T1 v16b·T2 b3t·T3 nC·T4 f와 계측·지시문·조건표를 열었다. 기존 품질·검색·속도 계측을 채택 근거로 사용한다. 전체 실험을 반복하지 않고 T2 요약 문구 삭제·엄격한 질문 보강·안건 범위 제거 같은 변경 부분을 구분해 확인한다. 인계 문서에 남은 운영 임베딩 후보 순위 비교는 별도로 수행한다 |
+| 실측 | 실제로 잰 구성인가 | 인계 문서의 T1 v16b·T2 b3t·T3 nC·T4 f와 입력·정답·manifest·결과를 열었다. 사용자의 후속 지시에 따라 바뀐 구성은 제품 코드로 비교 실험하고 가장 나은 설정을 적용한다. T4 기존 채점의 공통 3-gram 후보 집계와 충돌 누락을 확인했으므로 실제 후보 trace·강한 네 관계·현재 유효 종류로 다시 센다. 옛 결과와 정답 규약·분모가 다르면 구분한다 |
 | 경계 | 호출자·저장·대역을 봤나 | meeting/agenda/link_graph, MeetingGenerationService, meeting_results와 meeting_result_archive, meeting_archive, 입력 파서, benchmarks/meeting 및 tests의 소비자를 조사했다. server는 요청 A에 priorNotes가 없고 관계 retry가 화자 없이 돈다. web의 SHOWN_LINK_KINDS와 같은 노트 연결 제외, overviewText의 headline 우선도 후속 이슈 변경 대상이다 |
 | 되돌리기 | 복구 비용은 무엇인가 | DB 파괴 변경 없이 옛 결과 재전송을 보존한다. server 선배포가 옛 칸·배정을 받는 동안 AI rollback이 가능하다. 이미 저장·승인한 관계를 삭제하거나 재분류하지 않는다 |
 | 사람에게 물은 것 | 미확정이 남았나 | 취소 결정→할 일 허용, 약한 이어짐도 서버 전송을 사용자가 확정했다. 그래프 통합 제외·병렬화 극대화·구현 전 rules 확인도 반영했다. 제품 동작의 열린 결정은 없다 |
@@ -119,6 +119,15 @@ flowchart LR
 - 검증: `uv run pytest -q tests/unit/application/meeting_analysis tests/unit/infrastructure/agent/meeting_analysis tests/unit/infrastructure/server`; `uv run pytest -q tests/integration/test_meeting_execution.py tests/integration/test_meeting_analysis_runs.py tests/integration/test_meeting_analysis_progress.py`. 막힌 호출 대역으로 B의 담당이 먼저 callback되고 A의 overview가 연결을 기다리지 않음을 확인한다.
 - 되돌리기: 호환 server를 유지한 채 이전 AI 배포로 rollback한다. 새 보관분 읽기는 유지한다.
 
+### 7.1. 변경 구성의 비교 실험과 정책 선택
+
+- 실험 정의·manifest·보고서는 `exp/app-604-transfer`에, 동결 입력·실행 도구·원시 결과는 `~/heymoa-experiments/final-summary/transfer`에 둔다. 제품 코드 SHA와 실행 도구·입력·프롬프트·스키마 지문을 남긴다. 실험 브랜치의 연구 코드를 제품으로 옮기지 않는다.
+- 기존 실제 후보 trace와 정답부터 대조한다. T3의 전체 회의 후보 수, T4의 운영 임베딩 후보 수·문턱은 모델을 부르기 전 정답 담김으로 줄인다. 이후 후보→검증과 쌍 판정·안건 연결의 현재 제품 경로를 한 축씩 비교한다. 바깥 모델 호출 경계에 같은 상한을 적용한다.
+- 원본 정답에서 현재 제품 종류·시각 범위 밖인 쌍, 불일치·미상·실패를 별도로 센다. 강한 네 관계와 SUCCEEDS, 후보 누락과 판정 누락을 나눠 기록한다. 더 나은 후보는 기준과 순서를 교대로 두 번 반복하고 조정에 쓰지 않은 묶음에서 확인한다.
+- 채택: 공통 유효 정답에서 강한 정답 수가 줄거나 합의된 오탐이 늘어난 후보는 제외한다. 남은 후보 가운데 가장 낮은 추론 강도, 영역 지연, 실비 순으로 고른다. 추론 상한은 medium이며 적은 표본으로 통계적 비열등성을 보장했다고 쓰지 않는다. 더 나은 후보가 없으면 현재 기준 정책을 유지한다.
+- 검증: 무료 입력 변환·참조·후보 집계 preflight, 승인한 누적 상한 안의 제품 실행, 원시 결과 재집계, 선택 정책을 반영한 관련 단위 검사. 과금 상한이 확정되기 전에는 유료 호출하지 않는다. 제품 의미나 호환·배포 순서 변경이 필요하면 사용자에게 묻는다.
+- 되돌리기: 선택 정책 커밋만 revert한다. 동결 입력·원장·원시 결과는 보존한다.
+
 ### 8. 재시도·계측과 소비자 정리
 
 - 바꾸는 것: `_generate/_invoke`의 실제 파싱 경계까지 유한 재시도 안에 넣고 일시적 invalid_prompt·stream 중단·출력 검증·취소를 구분한다. 재시도 횟수·간격·메모리 수명·포기 뒤 단위/영역 실패·실행 소유권을 기존 정책과 원장에 연결한다. SDK 중복 retry와 노드 단위 retry를 겹치지 않는다. 전부 실패와 성공한 빈 판정의 차이를 observer에 남긴다.
@@ -135,7 +144,7 @@ flowchart LR
 - 선택 업무 상태의 입력·보관 호환과 현재/이전/승격 후보의 완료 제외를 확인했다. 입력·보관 관련 76개, 계약 대조 8개가 통과했으며 새 parser·완료 제외·의미 후보·같은 회의 관계 검증은 수정 전 코드에서 실제 실패했다. 같은 회의 병렬 판정 뒤 관련 667개와 전체 타입 검사가 통과했다. 비교 대상 DTO를 통일한 뒤 관계·요약 관련 472개가 통과했다.
 - 승격 항목의 같은 후보→검증 그래프와 승인 참조 보존을 준비했다. 관련 674개와 전체 타입 검사가 통과했다. 이 그래프를 서비스의 옛 프로젝트 대비 호출에 연결하고 옛 모델 경로를 제거하는 작업은 남았다.
 - 첫 회의도 같은 회의 관계를 호출하도록 서비스의 priorNotes 조건을 제거했다. 바깥 그래프의 안건 확정은 SUMMARY 하위 그래프로 옮겨 관계·담당과 독립 실행한다. 관련 단위·통합 81개가 통과했고, 첫 회의 관계 누락과 안건 확정 대기는 수정 전 코드에서 실제 실패했다. 공유 모델 호출 상한·재시도/실패 집계·소비자 정리와 최종 관문은 남았다.
-- tester·전체 검사·계약 대조·server 짝 검사·운영 임베딩 후보 순위 비교는 아직 완료하지 않았다. 기존 T1~T4 계측을 미실행으로 취급하거나 전체 품질·지연 실험 재수행을 요구하지 않는다.
+- tester·전체 검사·계약 대조·server 짝 검사·변경 구성의 비교 실험과 정책 선택은 아직 완료하지 않았다. 기존 T1~T4는 비교 근거로 보존하고 현재 코드와 달라진 조건을 새로 계측한다.
 
 ## 마지막 관문
 
@@ -143,7 +152,7 @@ flowchart LR
 
 그 뒤 레지스트리 검증 전문 `uv run ruff check . && uv run mypy && uv run lint-imports --cache-dir .cache/import-linter && uv run pytest`와 `uv run ruff format --check .`를 실행한다. 계약 대조는 `DOCS_CONTRACT_REF=origin/docs/app-604/final-summary REQUIRE_CONTRACT_TESTS=1`로 건너뛰지 않고 실행한다. `uv run pytest -m "pair and not eval"`는 APP-1151 구현이 반영된 `heymoa-app:local` 이미지로 저장·조회까지 확인한다. 이미지·상대 구현이 없어 못 돌면 미실행으로 남기고 마감하지 않는다.
 
-기존 T1~T4의 실험 입력·정답·manifest·결과를 채택 근거로 보존한다. 전체 품질·지연 실험 재수행은 완료 조건이 아니다. 이관 코드의 출력·실패 격리·병렬 실행과 이관 중 바뀐 입력·지시문을 확인하고, 인계 문서에서 미룬 운영 임베딩 후보 순위 비교만 별도로 기록한다. 새 과금 승인이 필요하면 실행 전에 묻는다. 검사·짝 검증과 diff 직접 검토 뒤에만 아티팩트·PR·독립 리뷰·마감 단계로 간다. 배포는 계약→APP-1151 server→AI→APP-1152 web→옛 칸 제거 순서를 지킨다.
+기존 T1~T4의 실험 입력·정답·manifest·결과를 비교 근거로 보존한다. 7.1의 변경 구성 비교 실험을 완료하고 선택한 정책의 품질·지연·실비·한계를 기록한다. 이관 코드의 출력·실패 격리·병렬 실행도 확인한다. 과금 실행은 승인한 누적 상한을 넘겨 진행하지 않는다. 검사·짝 검증과 diff 직접 검토 뒤에만 아티팩트·PR·독립 리뷰·마감 단계로 간다. 배포는 계약→APP-1151 server→AI→APP-1152 web→옛 칸 제거 순서를 지킨다.
 
 ## 안 하는 것
 
