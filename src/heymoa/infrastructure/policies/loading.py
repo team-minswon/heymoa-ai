@@ -91,10 +91,9 @@ class Policies:
     prompt_fallbacks: Mapping[str, str]
 
     def __post_init__(self) -> None:
-        """회의 뒤 확정·안건 해석·회의 정리가 차례로 실행 기한 안에 들어가야 합니다."""
+        """호출 대기가 없는 한 번의 확정·해석·정리 예산을 전체 실행 기한과 대조합니다."""
         meeting = self.meeting_analysis
         summary = meeting.agenda_summary
-        # 안건 해석을 병렬로 모은 다음 회의 정리 한 번을 실행합니다.
         agendas = self.agendas
         stages = (
             agendas.handoff_wait_seconds

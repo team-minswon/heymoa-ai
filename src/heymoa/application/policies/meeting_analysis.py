@@ -47,9 +47,9 @@ class AgendaSummaryPolicy(BaseModel):
     fallback_agenda_proposals: int = Field(gt=0)
     """안건 확정이 없어 명제 개수로 묶을 때의 기준 크기입니다."""
     unit_timeout_seconds: float = Field(gt=0)
-    """안건 해석·회의 정리 호출 하나의 시간 상한입니다. 넘으면 그 단위만 대체 결과로 채웁니다."""
+    """호출 자리를 얻은 뒤 안건 해석·회의 정리 단위의 시간 상한입니다. 넘으면 그 단위만 대체합니다."""
     max_concurrency: int = Field(gt=0)
-    """동시에 해석하는 안건 수입니다. 중첩 경로의 전체 모델 호출 예산은 호출 경계에서도 제한합니다."""
+    """회의 분석의 공유 모델 호출 상한이며 각 그래프의 병렬 실행도 이 수를 넘지 않습니다."""
 
 
 class ProjectCandidatePolicy(BaseModel):
