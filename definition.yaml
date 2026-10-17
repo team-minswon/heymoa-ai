@@ -1,7 +1,7 @@
 name: app-604-transfer
 kind: comparison
 issue: APP-604
-product_commit: a3958c88e510c9eb2120c54b90203d3eaa95dccc
+product_commit: d1940f6ea
 artifact_root: /home/min/heymoa-experiments/final-summary/transfer
 paid: true
 max_usd: 10
@@ -36,6 +36,8 @@ stages:
       - {surface: 0.1, semantic: 0.3}
       - {surface: 0.1, semantic: 0.4}
       - {surface: 0.05, semantic: 0.3}
+  - name: prompt-clarification
+    work: 원문 재검토에서 드러난 단순 취소·대체 및 실행·구체화 혼동을 같은 K8·12·medium으로 먼저 비교합니다. 질문·관계·우선순위는 유지합니다.
   - name: within
     candidates: [4, 8]
     pair_batch: [12, 24]
