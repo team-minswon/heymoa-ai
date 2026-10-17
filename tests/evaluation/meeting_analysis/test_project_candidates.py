@@ -34,6 +34,8 @@ from heymoa.application.services.project_analysis.project_index_sync_service imp
     ProjectIndexSyncService,
 )
 from heymoa.domain.value_objects.knowledge_graph import TraversalOutcome
+from heymoa.domain.value_objects.proposal import ProposalKind
+from heymoa.domain.value_objects.task import TaskStatus
 from heymoa.infrastructure.container import Settings
 from heymoa.infrastructure.container.adapters import build_embeddings_source
 from heymoa.infrastructure.observability.project_candidates import ProjectCandidatesObserver
@@ -41,9 +43,11 @@ from heymoa.infrastructure.persistence.search import ProjectKnowledgeDao
 from heymoa.infrastructure.policies.loading import load_policies
 from tests.doubles.database import database_for
 from tests.evaluation.execution import require_api_key
-from tests.evaluation.meeting_analysis.test_project_relations import CASES, approved_item
 
 TESTS_ROOT = Path(__file__).resolve().parents[2]
+CASES: dict[str, Any] = json.loads(
+    (Path(__file__).parent / "cases" / "project_relations.json").read_text(encoding="utf-8")
+)
 RECORD_PATH = TESTS_ROOT.parent / ".cache/eval/meeting_project_candidates.json"
 READER = KnowledgeReaderDto(Tsid(1), Tsid(2))
 APPROVAL_VERSION = 1
@@ -86,12 +90,26 @@ class _NoRelations:
         )
 
 
+def _approved_item(target: dict[str, Any]) -> ApprovedItemDto:
+    kind = ProposalKind(target["kind"])
+    return ApprovedItemDto(
+        ApprovedReferenceDto(Tsid(target["id"]), 1),
+        kind,
+        target["content"],
+        True,
+        TaskStatus.OPEN if kind is ProposalKind.ACTION_ITEM else None,
+        None,
+        None,
+        (),
+    )
+
+
 def _items(number: int, case: dict[str, Any]) -> tuple[ApprovedItemDto, ...]:
     distractors = tuple(
-        approved_item({"id": 90_000 + number * 100 + index, "kind": "DECISION", "content": content})
+        _approved_item({"id": 90_000 + number * 100 + index, "kind": "DECISION", "content": content})
         for index, content in enumerate(CASES["distractors"])
     )
-    return (*(approved_item(target) for target in case["targets"]), *distractors)
+    return (*(_approved_item(target) for target in case["targets"]), *distractors)
 
 
 async def _collect(database_url: str) -> tuple[_Hit, ...]:
