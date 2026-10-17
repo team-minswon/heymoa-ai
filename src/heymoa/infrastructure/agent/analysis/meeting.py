@@ -23,10 +23,6 @@ from heymoa.application.dto.meeting_analysis.meeting_links import (
     LinkHypothesisDraftDto,
     LinkVerifyInputDto,
 )
-from heymoa.application.dto.meeting_analysis.project_relation import (
-    ProjectRelationDraftsDto,
-    ProjectRelationInputDto,
-)
 from heymoa.application.dto.meeting_analysis.prose import (
     AgendaProseDraftDto,
     MeetingOverviewDraftDto,
@@ -49,7 +45,6 @@ from heymoa.infrastructure.agent.analysis.meeting_links import (
     render_link_verify,
 )
 from heymoa.infrastructure.agent.analysis.outputs.assignment import AssignmentOutput
-from heymoa.infrastructure.agent.analysis.outputs.project_relation import ProjectRelationOutput
 from heymoa.infrastructure.agent.analysis.outputs.prose import MeetingOverviewOutput, prose_output
 from heymoa.infrastructure.agent.analysis.outputs.relation_pairs import relation_pair_output
 from heymoa.infrastructure.llm.failures import FailureKind, translate
@@ -64,9 +59,6 @@ from heymoa.infrastructure.observability import (
     measure,
 )
 from heymoa.infrastructure.rendering.meeting_assignments import render_assignment_input
-from heymoa.infrastructure.rendering.meeting_project_relations import (
-    render_project_relation_input,
-)
 from heymoa.infrastructure.rendering.meeting_relation_pairs import render_relation_pairs
 from heymoa.infrastructure.rendering.meeting_summary import (
     render_agenda_prose,
@@ -107,19 +99,6 @@ class LangChainMeetingGenerator:
             AnalysisRegion.ITEM_ENRICHMENT,
             run_id,
             "assignments",
-            lambda output: output.to_drafts(),
-        )
-
-    async def generate_project_relations(
-        self, inputs: ProjectRelationInputDto, run_id: Tsid
-    ) -> ProjectRelationDraftsDto:
-        return await self._generate(
-            render_project_relation_input(inputs),
-            self._policy.project_relations,
-            ProjectRelationOutput,
-            AnalysisRegion.RELATIONS,
-            run_id,
-            "project_relations",
             lambda output: output.to_drafts(),
         )
 

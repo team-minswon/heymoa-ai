@@ -1,4 +1,4 @@
-"""ITEM_ENRICHMENT(담당·기한)와 RELATIONS(프로젝트 대비) 영역의 모델 호출과 그 초안의 선별입니다.
+"""ITEM_ENRICHMENT(담당·기한) 영역의 모델 호출과 그 초안의 선별입니다.
 
 영역을 한 번 시도하고 실패를 영역 실패로 옮기는 일은 `MeetingGenerationService` 이 합니다. 여기는 영역 하나
 안에서 무엇을 부르고 어떻게 거르는지만 둡니다.
@@ -8,18 +8,10 @@ import logging
 
 from heymoa.application.dto.meeting_analysis.assignment import AssignmentDraftsDto
 from heymoa.application.dto.meeting_analysis.job import MeetingAnalysisJobDto
-from heymoa.application.dto.meeting_analysis.project_relation import (
-    ProjectRelationDraftsDto,
-    ProjectRelationInputDto,
-)
 from heymoa.application.dto.meeting_analysis.result import (
     ItemEnrichmentResultDto,
 )
-from heymoa.application.identifiers.tsid import Tsid
-from heymoa.application.interfaces.meeting_analysis import (
-    AssignmentGenerator,
-    ProjectRelationGenerator,
-)
+from heymoa.application.interfaces.meeting_analysis import AssignmentGenerator
 from heymoa.application.services.failure_sites import failure_where
 from heymoa.application.services.meeting_analysis.relations.assignments import (
     screen_assignments,
@@ -28,7 +20,6 @@ from heymoa.application.services.meeting_analysis.relations.assignments import (
 
 __all__ = [
     "generate_assignment_drafts",
-    "generate_project_relation_drafts",
     "screen_item_enrichment",
 ]
 
@@ -57,15 +48,6 @@ def _report_optional_failure(job: MeetingAnalysisJobDto, stage: str, error: Exce
         type(error).__name__,
         failure_where(error),
     )
-
-
-async def generate_project_relation_drafts(
-    generator: ProjectRelationGenerator, project: ProjectRelationInputDto, run_id: Tsid
-) -> ProjectRelationDraftsDto:
-    """프로젝트 대비 호출입니다. 도착 항목이 없으면 모델을 부르지 않고 빈 초안입니다."""
-    if not project.targets:
-        return ProjectRelationDraftsDto((), ())
-    return await generator.generate_project_relations(project, run_id)
 
 
 def screen_item_enrichment(
