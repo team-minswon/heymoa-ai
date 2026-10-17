@@ -4,7 +4,7 @@ issue: APP-604
 product_commit: e239c1a54598b517f1b3278e901f119e26d7a4e1
 artifact_root: /home/min/heymoa-experiments/final-summary/transfer
 paid: true
-max_usd: 6.36083927
+max_usd: 4.78594239
 budget_status: user-approved
 purpose: 이관 중 바뀐 구성을 제품 경로로 비교하고 품질을 유지하는 가장 빠른 구성을 선택합니다.
 fixed:
@@ -45,7 +45,8 @@ stages:
     effort: [low, medium]
     work: 후보 회수율로 먼저 줄인 뒤 한 축씩 비교합니다. 전체 조합을 돌리지 않습니다.
   - name: agenda
-    agenda_batch: [3, 6]
+    agenda_batch: [1, 3, 6]
+    amendment: 기본3개의 실제 p50이39.70초여서 작은1개 묶음을 추가합니다. 같은16호출·2회의 제한에서 비교하며 요약 글은 입력에 넣지 않습니다.
     effort: [low, medium]
     work: 현재 제품 구성을 기준으로 한 축씩 비교합니다.
   - name: prior-model
@@ -69,10 +70,10 @@ measurement:
   parallelism: 제품의 공유 모델 호출 상한 16과 회의 동시 처리 2를 사용하며 HTTP에도 공통 상한 16을 둡니다.
   timing: 준비·입력 해석·회의 대기 시간과 실제 영역 시간을 구분합니다. 캐시 벡터 조건은 임베딩 RPC를 제외한 시간으로 표시하고 최종 확인은 실제 임베딩 RPC를 포함합니다.
 
-ledger_experiment: app-604-transfer-continuation-1
+ledger_experiment: app-604-transfer-continuation-2
 approved_root:
-  name: app-604-transfer
-  max_usd: 10
-  prior_estimated_usd: 3.24866073
-  unpriced_reserved_estimated_usd: 0.3905
-  basis: 비용 미상 원장은 보존하고 최대 추정 비용을 차감한 잔액만 이어갑니다.
+  name: app-604-transfer-continuation-1
+  max_usd: 6.36083927
+  prior_estimated_usd: 1.57226963
+  unpriced_reserved_estimated_usd: 0.00262725
+  basis: 영수증 사용량의 최고 단가 상한을 차감한 잔액이며 최초 승인10USD 안의 연속 구간입니다.
