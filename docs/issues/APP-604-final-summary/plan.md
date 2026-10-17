@@ -132,6 +132,7 @@ flowchart LR
 
 - 바꾸는 것: `_generate/_invoke`의 실제 파싱 경계까지 유한 재시도 안에 넣고 일시적 invalid_prompt·stream 중단·출력 검증·취소를 구분한다. 재시도 횟수·간격·메모리 수명·포기 뒤 단위/영역 실패·실행 소유권을 기존 정책과 원장에 연결한다. SDK 중복 retry와 노드 단위 retry를 겹치지 않는다. 전부 실패와 성공한 빈 판정의 차이를 observer에 남긴다.
 - 기존 measure·LLM 호출 기록을 사용하고 노드 로그를 새로 넣지 않는다. benchmarks/meeting 소비자·대역·루브릭, agent-graphs와 색인을 실제 결과로 갱신한다. prompts.yml의 새 본문은 배포 등록/활성화 경로를 사용해 DB의 옛 활성 프롬프트가 새 스키마로 호출되지 않게 한다.
+- 프로젝트 관계 benchmark도 고정 승인 후보를 운영의 후보→조건 검증 그래프로 실행한다. 새 `links`와 단위 실패를 기록하고 옛 결과 독자는 유지한다. 옛 관계·할 일 변경 정답은 새 정의로 임의 변환하지 않고 미적용으로 남긴다.
 - 검증: `uv run pytest -q tests/unit/infrastructure/agent/meeting_analysis tests/unit/infrastructure/observability/test_meeting_analysis.py tests/unit/scripts/test_activate_prompts.py`; `uv run pytest -m "benchmark and not eval" tests/unit/benchmarks/meeting`. 단위 모델 오류·재시도 예산 소진·취소·누적 결과 중복·프롬프트 버전과 오류 지표를 확인한다.
 - 되돌리기: 직전 프롬프트 활성화와 코드 배포를 한 쌍으로 되돌린다. 사용자 승인 결과는 그대로 둔다.
 
@@ -153,6 +154,8 @@ flowchart LR
 - 새 짝 모델은 Settle·Prose·Overview·후보·조건 질문·안건 쌍을 실제 번호로 답한다. SDK→회의 그래프 검사 3개가 통과했고 옛 대역에서는 2개가 실패했다. 실서버 pair의 옛 칸·배정을 새 계약으로 이관해 18개가 수집된다. 수집과 모델 대역 검사는 APP-1151 실서버의 실행 성공이 아니다. APP-1151은 확인 시점에도 Todo이며 그 구현이 반영된 이미지의 저장·조회 검증은 남아 있다.
 
 ### 검증 기록
+
+- 프로젝트 관계 benchmark를 현재 승인 후보→조건 검증 그래프로 전환했다. 카세트 녹음·재생은 같고, 녹음 누락은 실패로 남는다. 옛 정답은 새 `links`에 미적용이며 옛 의미 판정기로 보내지 않는다. 관련 benchmark 73 passed, Ruff와 대상 mypy exit 0이다. 퇴역 호출을 되읽던 테스트 3개는 제거하고 실제 SDK·그래프·카세트 경로로 확인했다.
 
 | 범위 | 실제 결과 | 검출 근거·제한 |
 |---|---|---|
