@@ -150,14 +150,14 @@ async def test_정리_실패는_안건_제목과_null_정리로_남습니다() -
     )
 
 
-async def test_대체_제목도_출력_거르기를_거칩니다() -> None:
+async def test_확정_제목은_해석_실패에도_그대로_보존합니다() -> None:
     outcome = await summarize(
         decisions(3),
         Generator(reading=RuntimeError("실패")),
         settler=Settler((("[AGENDA] 캐시 도입 {broken", None),)),
     )
 
-    assert outcome.result.sections[0].title == "캐시 도입"
+    assert outcome.result.sections[0].title == "[AGENDA] 캐시 도입 {broken"
 
 
 async def test_첫_명제에서_고른_대체_제목도_출력_거르기를_거칩니다() -> None:
