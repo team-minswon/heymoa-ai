@@ -4,7 +4,7 @@
   "paid_runs": 27,
   "budget_status": "user-approved",
   "product_sha": "4566be1eb0955bd2ce0ba8cc749891b6a11b0b53",
-  "definition_sha256": "b83e88ff2206bfc5d8906f8c092172e658a21ce28240044151ea0dd62590221d",
+  "definition_sha256": "b99a287c0f12af698e814b31d43d6729068aacb03c16870f687b62b159b9df4e",
   "source_sha256": {
     "/home/min/heymoa-experiments/cross-meeting-links/series/CD-X.json": "a6bb0323e4d7eb5132c02306cafce3b389d1077af727571ee172dd91a43451f2",
     "/home/min/heymoa-experiments/cross-meeting-links/series/ami_ES2002.json": "9431e2486dc15ea468fac4e813e4761b71c2dd9764750d07a5f2cf482a2a1780",
@@ -231,9 +231,7 @@
     "prior-k12-s01-e03-medium-confirmed-tune-r1",
     "prior-k12-s01-e03-medium-candidate-kinds-tune-r1"
   ],
-  "paid_in_progress": [
-    "prior-k12-s01-e03-low-candidate-kinds-tune-r2"
-  ],
+  "paid_in_progress": [],
   "prompt_variants_sha256": {
     "prompts-initial.yml": "431ad3e969ee87419e98b41055314445aff1c5a3b371b32142aaf17c193e9a52",
     "prompts-explicit-replacement.yml": "252766244aac581c1b6f87fb4927dc0927427c5aaf0f1cbcfa1c1c44d5b305ba"
@@ -254,6 +252,21 @@
       "actual_http_usage_unpriced": 1,
       "sequence": 55,
       "recovered_actual": "0"
+    },
+    {
+      "condition": "prior-k12-s01-e03-low-candidate-kinds-tune-r2",
+      "reason": "common medium pairs90sec cancelled then native unpriced refusal; invalid, not graded",
+      "reconciled": [
+        {
+          "condition": "prior-k12-s01-e03-low-candidate-kinds-tune-r2",
+          "sequence": 55,
+          "generation_id": "gen-1792225955-wOaFpR03fzs9995kBcSD",
+          "actual_usd": "0",
+          "estimated_upper_debit": "0.00037640",
+          "receipt_sha256": "c097789198bb936e090880249797a9fd3be75fbdaa5074ad4d3d08a4fc04387c",
+          "verified": true
+        }
+      ]
     }
   ],
   "confirmation_plan": {
@@ -402,6 +415,27 @@
       "continuation_cap_usd": "2.60948635",
       "native_ledger_unpriced_rows_preserved": true,
       "approved_cumulative_usd": "10"
+    },
+    {
+      "parent_experiment": "app-604-transfer-continuation-5",
+      "parent_cap_usd": "2.60948635",
+      "parent_priced_estimated_usd": "0.14700457",
+      "recovered_calls": [
+        {
+          "condition": "prior-k12-s01-e03-low-candidate-kinds-tune-r2",
+          "sequence": 55,
+          "generation_id": "gen-1792225955-wOaFpR03fzs9995kBcSD",
+          "actual_usd": "0",
+          "estimated_upper_debit": "0.00037640",
+          "receipt_sha256": "c097789198bb936e090880249797a9fd3be75fbdaa5074ad4d3d08a4fc04387c",
+          "verified": true
+        }
+      ],
+      "recovered_usage_upper_usd": "0.00037640",
+      "continuation_experiment": "app-604-transfer-continuation-6",
+      "continuation_cap_usd": "2.46210538",
+      "native_ledger_unpriced_rows_preserved": true,
+      "approved_cumulative_usd": "10"
     }
   ],
   "receipt_reconciliations": [
@@ -424,12 +458,12 @@
   "receipt_accounting_mutation": "스트림 닫기 제거·마지막 영수증 전역 공유 시 각각 exit1; 복구 뒤 8경우 exit0. 원래 실패·취소와 미확인 차단을 확인합니다. 외부 호출0.",
   "budget_current": {
     "approved_cumulative_usd": "10",
-    "ledger_known_estimated_usd": "6.99369395",
-    "historical_unpriced_upper_debit_usd": "0.39681970",
-    "remaining_conservative_usd": "2.60948635",
+    "ledger_known_estimated_usd": "7.14069852",
+    "historical_unpriced_upper_debit_usd": "0.39719610",
+    "remaining_conservative_usd": "2.46210538",
     "actual_unresolved_calls": 1,
-    "native_unpriced_rows_preserved": 6,
-    "known_actual_including_five_receipts_usd": "3.501527775"
+    "native_unpriced_rows_preserved": 7,
+    "known_actual_including_six_receipts_usd": "3.575030060"
   },
   "agenda_selection": {
     "changed": false,
@@ -456,14 +490,9 @@
     "final checks/review; APP1151 pair image still required"
   ],
   "next_model_stage": {
-    "lane": "prior",
-    "condition": "prior-k12-s01-e03-low-candidate-kinds-tune-r2",
-    "baseline": "prior-k12-s01-e03-medium-candidate-kinds-tune-r1",
-    "scope": "same frozen27, cached vectors, candidate-kinds.yml",
-    "change": "candidate and verify effort only; within medium unchanged",
-    "acceptance": "strong_exact>=4 weak_tp>=2 strong_fp<=0 weak_fp<=2",
-    "cap_usd": "2.60948635",
-    "budget": "same original cumulative10USD; no reset"
+    "lane": "summary",
+    "condition": "summary-native-representatives-r2",
+    "cap_usd": "2.46210538"
   },
   "within_confirmed_comparison_plan": {
     "runner_sha256": "328b7013da43ad1cfb07d5b32f9fa67267ff95066ee14d1c21655c7479328647",
@@ -490,7 +519,7 @@
     "next": "independent tester and final review still required"
   },
   "within_confirmed_restart": {
-    "runner_sha256": "2098245dbf99307c19d4709d6cf71ab21dc6c81c7687d8ed83791e4a3bc61bb0",
+    "runner_sha256": "1d971c33a37c1be7da1606507cb66fc123580844b9e4e8aace4eacf680cdee28",
     "names": [
       "within-confirmed-r2-b1",
       "within-confirmed-r2-c1",
@@ -502,7 +531,7 @@
   },
   "summary_after_repairs": "summary-native-representatives-r2",
   "prior_live_confirmation": {
-    "runner_sha256": "4f25aa885d0a55b62aab9cd04997272634831dab3aca75be1dbbc6f2e3b4d1ad",
+    "runner_sha256": "79a44a51c0c52d48cc387a5f3c348c0fab444ec24fff00d5dedd57f81f46c318",
     "order": [
       "prior-confirmed-b1",
       "prior-confirmed-c1",
@@ -520,5 +549,14 @@
     "snapshot": "tool-snapshots/generation-receipts-20261017T082601.946815Z",
     "checks": "26local scenarios twice exit0,6mutations exit1 and restored,external_connections0",
     "scope": "accounting only; no product/native ledger/refusal edits"
+  },
+  "prior_effort_decision": {
+    "selected": "medium",
+    "low": "two invalid conditions, no quality conclusion",
+    "request_sha256": "d2e255959bfdfde6264012d4f17f4723e0523a5fde9c5a59c1bf5b09cea5759a",
+    "prior_medium_success_seconds": [
+      13.691738383,
+      14.117767524
+    ]
   }
 }
