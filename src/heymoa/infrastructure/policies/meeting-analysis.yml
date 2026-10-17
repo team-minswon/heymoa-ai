@@ -87,6 +87,9 @@ meeting_links:
   candidates_per_proposal: 12
   trigram_threshold: 0.1
   semantic_threshold: 0.3
+  # T3 nC의 후보 수와 쌍 묶음입니다. 안건 범위는 사용자 결정에 따라 회의 전체로 넓힙니다.
+  within_candidates: 4
+  pair_batch: 12
   max_candidate_calls: 10
   min_candidate_chunk: 12
   max_verify_calls: 5

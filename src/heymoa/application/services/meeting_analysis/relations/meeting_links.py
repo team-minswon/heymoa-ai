@@ -35,6 +35,7 @@ from heymoa.domain.value_objects.task import TaskStatus
 __all__ = [
     "candidate_calls",
     "candidate_sources",
+    "proposal_evidence",
     "hypotheses_from",
     "links_from",
     "past_items",
@@ -211,7 +212,7 @@ def _candidate_call(
             proposal.reference,
             proposal.kind,
             proposal.content,
-            _evidence(inputs, proposal, policy),
+            proposal_evidence(inputs, proposal, policy),
             tuple(position[id(item)] for item in found),
         )
         for proposal, found in chunk
@@ -219,7 +220,7 @@ def _candidate_call(
     return LinkCandidateInputDto(proposals, tuple(pool.values()))
 
 
-def _evidence(
+def proposal_evidence(
     inputs: MeetingInputDto, proposal: MeetingProposalDto, policy: MeetingLinksPolicy
 ) -> tuple[LinkEvidenceDto, ...]:
     """이번 명제가 인용한 발화를 sequence 순으로 정책 수만큼 싣습니다. 화자는 이름을 알 때만 붙습니다."""

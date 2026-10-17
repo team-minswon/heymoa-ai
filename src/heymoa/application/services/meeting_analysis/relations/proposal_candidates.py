@@ -11,7 +11,7 @@ from heymoa.application.services.rank_fusion import fused_score, ranks_of
 from heymoa.domain.value_objects.meeting_link import LinkFate
 from heymoa.domain.value_objects.proposal import ProposalKind
 
-__all__ = ["rank_prior_candidates"]
+__all__ = ["accepts_relation_pair", "rank_prior_candidates"]
 
 
 def rank_prior_candidates(
@@ -48,7 +48,7 @@ def _scores(
     query = _trigrams(proposal.content)
     surface, semantic = {}, {}
     for i, target in enumerate(pool):
-        if not _accepts_pair(proposal.kind, target.kind):
+        if not accepts_relation_pair(proposal.kind, target.kind):
             continue
         grams = _trigrams(target.content)
         union = query | grams
@@ -59,7 +59,7 @@ def _scores(
     return surface, semantic
 
 
-def _accepts_pair(source: ProposalKind, target: ProposalKind) -> bool:
+def accepts_relation_pair(source: ProposalKind, target: ProposalKind) -> bool:
     return any(
         fate.accepts_pair(source, target)
         for fate in LinkFate
