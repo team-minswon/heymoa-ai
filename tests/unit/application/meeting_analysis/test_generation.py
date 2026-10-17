@@ -23,10 +23,7 @@ from heymoa.application.dto.meeting_analysis.meeting_links import (
     PriorNoteDto,
 )
 from heymoa.application.dto.meeting_analysis.progress import AnalysisAttemptDto, AnalysisProgressDto
-from heymoa.application.dto.meeting_analysis.project_relation import (
-    ProjectRelationDraftsDto,
-    ProjectRelationInputDto,
-)
+from heymoa.application.dto.meeting_analysis.project_relation import ProjectRelationInputDto
 from heymoa.application.dto.meeting_analysis.relation_pairs import RelationCallResultDto
 from heymoa.application.dto.meeting_analysis.result import (
     EVALUATION_RETIRED,
@@ -81,7 +78,7 @@ class Progress:
 
 
 class Generator:
-    """RELATIONS 의 모델 호출(담당·기한, 프로젝트 대비) 가짜입니다. 부른 호출을 `calls` 에 남깁니다."""
+    """담당·기한 호출 대역입니다. 부른 호출을 `calls` 에 남깁니다."""
 
     def __init__(self) -> None:
         self.calls: list[str] = []
@@ -92,12 +89,6 @@ class Generator:
         """판정을 내지 않습니다. 선별이 현재 할 일마다 미정으로 채웁니다."""
         self.calls.append("assignments")
         return AssignmentDraftsDto(())
-
-    async def generate_project_relations(
-        self, inputs: ProjectRelationInputDto, run_id: Tsid
-    ) -> ProjectRelationDraftsDto:
-        self.calls.append("project_relations")
-        return ProjectRelationDraftsDto((), ())
 
 
 @pytest.fixture
@@ -334,19 +325,6 @@ async def test_생성_실패_로그도_난_위치를_남깁니다(
     [record] = [r for r in caplog.records if "GENERATION_FAILED" in r.getMessage()]
     assert re.search(r"rule=\w+\.\w+:\d+", record.getMessage())
     assert "private-user-text" not in caplog.text
-
-
-async def test_도착_항목이_없으면_프로젝트_대비_모델을_부르지_않습니다(
-    job: MeetingAnalysisJobDto,
-) -> None:
-    class Refusing(Generator):
-        async def generate_project_relations(
-            self, inputs: ProjectRelationInputDto, run_id: Tsid
-        ) -> ProjectRelationDraftsDto:
-            raise AssertionError("도착 항목 없이 프로젝트 대비 모델을 불렀습니다")
-
-    results = dict([item async for item in _generation(Refusing()).generate(job)])
-    assert not isinstance(results[AnalysisRegion.RELATIONS], RegionFailureDto)
 
 
 async def test_담당_기한_생성_실패는_할_일마다_미정으로_줄입니다(
