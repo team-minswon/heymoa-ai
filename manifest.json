@@ -1,10 +1,10 @@
 {
   "issue": "APP-604",
-  "phase": "independent-agenda-comparison-awaiting-decisions",
-  "paid_runs": 22,
+  "phase": "awaiting-two-product-decisions-and-server",
+  "paid_runs": 27,
   "budget_status": "user-approved",
-  "product_sha": "552302ec3687e236c298b454d6f52ae13ddb16f2",
-  "definition_sha256": "a8ee270ce5b2750a084d9edfa96c98ef08f639f9102035916da1f63f0457337c",
+  "product_sha": "30c722d2fa72f68bf5d6075c23396b87e86cb405",
+  "definition_sha256": "ee776f19b9e7b7b8c1c31082575392bf0f2abae99aa07942e17731d2f141349d",
   "source_sha256": {
     "/home/min/heymoa-experiments/cross-meeting-links/series/CD-X.json": "a6bb0323e4d7eb5132c02306cafce3b389d1077af727571ee172dd91a43451f2",
     "/home/min/heymoa-experiments/cross-meeting-links/series/ami_ES2002.json": "9431e2486dc15ea468fac4e813e4761b71c2dd9764750d07a5f2cf482a2a1780",
@@ -63,12 +63,12 @@
     "probe_replacement.py": "ca4332c817437178dfada9598bba7281c5c39535accfaaf9bd0e575ca0615c87",
     "confirm_within.py": "794d3ff70b182db94fe6c0db6392113e3875be1d4a837c7c8159a21d38ca6939",
     "prior_review.py": "3949266f84ea6e42fee770499dee99da716d9f90349a072d546298a41593d161",
-    "http_capture.py": "3b8c6bfd821e8299a794fdbd1cceeb454607de82da986bb6df5ad122ecffa14b",
+    "http_capture.py": "241041ae41eecfd258b8204ab3a196c89d8364762e2ca1c3ffaeda7dfab34f02",
     "check_http_capture.py": "1a7c0780bf64ae56e24e425ad67df5edec1252c4d966be5e0284d02cd18913e1",
-    "check_budget_continuation.py": "28cb00c64ba272a84267c972638a7505577efcd8b0f1b09c8ce72f22918eb4dc",
+    "check_budget_continuation.py": "c751dd897bc49ae3ce74c7291f60d0b763a2144455e8f490bc4a688d63df8af0",
     "gold_corrections.py": "c30b68346758b2d8795c34afb142e57d55710da60b96c8a938cfa86252b849a5",
-    "generation_receipts.py": "13ebfcf479e8b0dbc99551ea6faf4bf493491ec5c3418562fc34f0a741316066",
-    "check_generation_receipts.py": "84b9542f070d6d725da2ee96278f126ee28cfb0554861d2829a23726c04718e0"
+    "generation_receipts.py": "575152b826ee16d4126ac348bac00399db59bc5ff4369e4d3e3b545dc9b1d780",
+    "check_generation_receipts.py": "d1d40d7857634a0079a65d26bdf9fc39ec91cfb7b5d13b10098aa5d013955e44"
   },
   "free_results": {
     "audit-t4.json": "4687140e127d7e4887bc6f2ae121194185bae73940f95142aea1345f741f8f78",
@@ -84,7 +84,14 @@
     "agenda-gold-audit.json": "6249fdf9fc18ba43862348c3b08afc373d5c4f8c8f952b0c744ddd57f9141281",
     "prior-retrieval-reviewed-tune.json": "d2d6632cb48920f635a7a578dc5f018e297077ba71baf2ba6d5bdf93f3d6a7ca",
     "generation-receipts-check.json": "a4d456da9cdea25a99b0f5ca67f6e265bdce49efe1782e2cbfe9dce4c90db516",
-    "budget-continuation-3.json": "8432e547a257505bee031de392b78e9d205c1d0b93290055cadfe3539e1ff196"
+    "budget-continuation-3.json": "8432e547a257505bee031de392b78e9d205c1d0b93290055cadfe3539e1ff196",
+    "receipt-accounting-mutations.json": "64ccaa93f967bfa2f93cebf940bac939ec903ae4863c411203a4722113a79316",
+    "budget-current.json": "095f273895743edbefa477e2a7b805ad643360b5af7ea5bea7290b574a87277f",
+    "agenda-selection-decision.json": "3338e829af594585b221ec435152374b0cde3ef9722dd1228d03c1a1a28758c9",
+    "agenda-b3-low-tune-r2-score.json": "00592564be9e87c38b0c83d2560e938d15a983742ce78c177aaf08b4d2218bb2",
+    "agenda-b6-medium-tune-r1-score.json": "1a54792782584849e27d82cc4f7d97698d3a34b1372b1b8bc7de0f042c370f54",
+    "agenda-b1-medium-tune-r2-score.json": "6580c5f13172ba1623c956e524cd9c769b9355cd3f543f22daacbe7b696c9a1f",
+    "agenda-b3-medium-holdout-r1-score.json": "376853ef12c96e0fd058cacaa3eb7150ac1a17640f2deab3ba1fc129fc3da478"
   },
   "preflight": {
     "prior_bundles": 12,
@@ -192,10 +199,15 @@
   },
   "annotation_note": "전체 41쌍의 현재 정의 재검토는 주 세션 판정이며 독립 두 계열 재주석이 아닙니다. 원래 주입 의도와 병기하고 미확정 종류는 만들지 않습니다.",
   "paid_completed": [
+    "agenda-b1-medium-tune-r2",
+    "agenda-b3-low-tune-r2",
+    "agenda-b3-medium-holdout-r1",
     "agenda-b3-medium-tune-r1",
+    "agenda-b6-medium-tune-r1",
     "cancellation-probe-clarified-r1",
     "cancellation-probe-explicit-r1",
     "operating-embedding-approved-01",
+    "summary-native-representatives-r1",
     "within-confirm-b1-initial",
     "within-confirm-r2-b1-initial",
     "within-confirm-r2-b2-initial",
@@ -339,6 +351,39 @@
       "receipt_sha256": "34104f9dc3b99ec3c1e21730d4504e08f00a2beae6f2f3367b01cee80de8bd22"
     }
   ],
-  "receipt_accounting": "스트림 실패 때2초 이내에 확인된 제공자 사용량만 원장에 기록합니다. 원래 실패·취소는 유지하고 미확인 영수증은 기존 차단을 유지합니다. 파일 잠금은 없습니다.",
-  "receipt_accounting_mutation": "사용량 반영 제거시 실제 미확인 원장 단언 exit1; 복구 뒤8경우 exit0; 외부호출0"
+  "receipt_accounting": "끊긴 HTTP 스트림을 닫은 뒤 2초 이내에 확인된 제공자 사용량만 원장에 기록합니다. 원래 실패·취소는 유지하며 미확인은 차단합니다. 잠금은 없습니다.",
+  "receipt_accounting_mutation": "스트림 닫기 제거·마지막 영수증 전역 공유 시 각각 exit1; 복구 뒤 8경우 exit0. 원래 실패·취소와 미확인 차단을 확인합니다. 외부 호출0.",
+  "budget_current": {
+    "approved_cumulative_usd": "10",
+    "ledger_known_estimated_usd": "6.00753052",
+    "historical_unpriced_upper_debit_usd": "0.39553250",
+    "remaining_conservative_usd": "3.59693698",
+    "known_actual_including_two_receipts_usd": "3.008446060",
+    "actual_unresolved_calls": 1,
+    "native_unpriced_rows_preserved": 3
+  },
+  "agenda_selection": {
+    "changed": false,
+    "batch": 3,
+    "effort": "medium",
+    "decision": "agenda-selection-decision.json",
+    "limits": "같은 11회의에서 비교한 뒤 선택을 고정했습니다. 별도 15회의는 기준 한 번의 검증이며 통계적 비열등성 보장은 아닙니다."
+  },
+  "summary_native": {
+    "condition": "summary-native-representatives-r1",
+    "meetings": 3,
+    "calls": 28,
+    "actual_usd": "0.02456332",
+    "failures": 0,
+    "fallbacks_or_drops": 0,
+    "scope": "대표 출처의 전체 SUMMARY 그래프. 내용 품질 채점·DB·서버 왕복 제외"
+  },
+  "tool_version_note": "완료 회차의 도구 지문은 각 manifest를 보존합니다. 이후 실패 비용 계측의 스트림 닫기 순서를 보완했습니다. 새 정상 비교 회차는 호출 실패가 없어 이 분기를 실행하지 않았습니다.",
+  "remaining_work": [
+    "관계 강약 우선순위·대안 없는 철회 분류 답변",
+    "관계 모델 비교·최종 정책 선정",
+    "최종 정책 검사·독립 리뷰",
+    "APP-1151 실제 이미지의 저장·조회 pair 검증",
+    "PR 마감·계약 및 server 선배포"
+  ]
 }
