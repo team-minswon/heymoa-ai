@@ -1,7 +1,7 @@
 name: app-604-transfer
 kind: comparison
 issue: APP-604
-product_commit: 4566be1eb0955bd2ce0ba8cc749891b6a11b0b53
+product_commit: 11b5b44c0d2febdb18863ef066737e42401dc628
 artifact_root: /home/min/heymoa-experiments/final-summary/transfer
 paid: true
 max_usd: 2.46210538

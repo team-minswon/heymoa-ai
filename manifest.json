@@ -3,8 +3,8 @@
   "phase": "confirmed-relation-comparison",
   "paid_runs": 27,
   "budget_status": "user-approved",
-  "product_sha": "4566be1eb0955bd2ce0ba8cc749891b6a11b0b53",
-  "definition_sha256": "224655197f8b7fac969c1e9e1aba79461400f43c6510d5acd445de24ec9f01a7",
+  "product_sha": "11b5b44c0d2febdb18863ef066737e42401dc628",
+  "definition_sha256": "25dd7f099c1028106c056b710177b5c488c58306d710d5fe30cdcfe324ccaf57",
   "source_sha256": {
     "/home/min/heymoa-experiments/cross-meeting-links/series/CD-X.json": "a6bb0323e4d7eb5132c02306cafce3b389d1077af727571ee172dd91a43451f2",
     "/home/min/heymoa-experiments/cross-meeting-links/series/ami_ES2002.json": "9431e2486dc15ea468fac4e813e4761b71c2dd9764750d07a5f2cf482a2a1780",
@@ -233,7 +233,12 @@
     "summary-native-representatives-r2",
     "within-confirmed-r2-b1"
   ],
-  "paid_in_progress": [],
+  "paid_in_progress": [
+    "prior-quality-confirmed-b1",
+    "prior-quality-confirmed-c1",
+    "prior-quality-confirmed-c2-if-first-pair-accepted",
+    "prior-quality-confirmed-b2-if-first-pair-accepted"
+  ],
   "prompt_variants_sha256": {
     "prompts-initial.yml": "431ad3e969ee87419e98b41055314445aff1c5a3b371b32142aaf17c193e9a52",
     "prompts-explicit-replacement.yml": "252766244aac581c1b6f87fb4927dc0927427c5aaf0f1cbcfa1c1c44d5b305ba"
@@ -609,6 +614,7 @@
     "record_calls": 8,
     "meetings": 2,
     "latency_adoption": false,
-    "scope": "quality-only confirmation; native inputs/models/prompts/gold unchanged"
+    "scope": "quality-only confirmation; native inputs/models/prompts/gold unchanged",
+    "free_guard": "8calls without quality-only rejected before Runtime;5quality regressions rejected;externalcalls0"
   }
 }
