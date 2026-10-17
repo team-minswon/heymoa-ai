@@ -3,8 +3,8 @@
   "phase": "preregistered",
   "paid_runs": 0,
   "budget_status": "awaiting-user-cap",
-  "product_sha": "3ea6277974dbf681f7dfbeaded3cd051d05c754e",
-  "definition_sha256": "2c3fb900ddbeda161c5bfc3d759c443a7bb5a4a814d3bebb766b7ab227fef28d",
+  "product_sha": "a3958c88e510c9eb2120c54b90203d3eaa95dccc",
+  "definition_sha256": "24d89bad4a409cc5d17ab01b97f8ac85d70af413646f1c512eede4e2270880cb",
   "source_sha256": {
     "/home/min/heymoa-experiments/cross-meeting-links/series/CD-X.json": "a6bb0323e4d7eb5132c02306cafce3b389d1077af727571ee172dd91a43451f2",
     "/home/min/heymoa-experiments/cross-meeting-links/series/ami_ES2002.json": "9431e2486dc15ea468fac4e813e4761b71c2dd9764750d07a5f2cf482a2a1780",
@@ -47,17 +47,24 @@
   },
   "runner_sha256": {
     "audit_t4.py": "0ffcccf785e44b4873da37611bbb80578a9783221bdf3b62a01cc4cbe34eec20",
-    "gateway_runtime.py": "808e9cb2cf55d85462c3dcc49f7c148f18dae0ebdcb87c86507cdcf9a28de3e1",
+    "gateway_runtime.py": "40299402585e4907a976ba62318dd8a78c6f5cb3ca1bd887ddcca8febe6cc258",
     "native_inputs.py": "bf3ba72de726d1e1c06819730cf73dec7681eb96890d1d9c030a5203395aaf90",
     "prior_retrieval.py": "f65187969da87837a3ca9f363b120787ac1b4ac73bf0fbf748c3b8a94f91a889",
-    "run_within.py": "9a3f7401e2837ba58b701e7f44cf5c2272ba4536131fb46b4abba33c2554ba8b",
+    "run_within.py": "d99a9319a24e5af94aee96a6e5e3320ca3c4a583733879857b3f6a436403fd98",
     "within_retrieval.py": "c7ebd7e72115570904e56a5c35f74b5e74d0a85635272f90670244548369f9dc",
-    "run_prior.py": "ab5eac2538626858d548ad7a1b7b8efc322dec645c8715aab0efd47a18799745",
-    "run_agenda.py": "cfa7527fb30f3d910c92c56d7e789f8c7cdcf3fdaa20e18056ca5506a44e3bdb"
+    "run_prior.py": "09193fd9ed654219515a43206bf0f3657b4b7b76389c12e5282c5e04df81c3d7",
+    "run_agenda.py": "0e69dddb3f5aa3ab28f91a570448d588f1d196af57794d6d7534a40c90524a08",
+    "smoke_native.py": "83fe6ff5d78ba394e4168b6f50295039c5d837ddb67738ea0aa455296fb7c4ea",
+    "cost_reservations.py": "bdd651cb79d3cda1f0059e88c53361e78947ab8ecf5cabeb9e0d0816ee09e179",
+    "check_cost_reservations.py": "93e1e73c5d2e684a7cf8b2e221b506eeabe67dfa19e0297e108d1a56bdfa5e44",
+    "check_process_lock.py": "dbfae50f6d5ab16403fc1f0ef3ceed417cd643831b99ad0ae0521cb479db2105"
   },
   "free_results": {
     "audit-t4.json": "4687140e127d7e4887bc6f2ae121194185bae73940f95142aea1345f741f8f78",
-    "within-retrieval.json": "c17d5ae3581b757caf467e5e15a18949daec35d3fef115f81a641cbee6bf7aee"
+    "within-retrieval.json": "c17d5ae3581b757caf467e5e15a18949daec35d3fef115f81a641cbee6bf7aee",
+    "local-smoke.json": "42bf6dd8ed161a810abcf60637f16980758c6cf0aaf0718866e575abac3c48ed",
+    "cost-reservation-check.json": "bf30f6b51ae346c854e4298149ed1e90a8d84a676407d9e0802b72508aeee8b1",
+    "cost-process-lock-check.json": "59b49e5621fa17b6a0496f20b1f541c7565375a3b72ca1882f2ec17201625db8"
   },
   "preflight": {
     "prior_bundles": 12,
@@ -75,12 +82,71 @@
     "prior_meetings": 36,
     "shared_chat_concurrency": 16,
     "meeting_concurrency": 2,
-    "approval_guard_http_clients_constructed": 0
+    "approval_guard_http_clients_constructed": 0,
+    "local_native_runners": {
+      "local_fake_only": true,
+      "external_calls": 0,
+      "quality_or_latency_evidence": false,
+      "retired_call_in_policy": false,
+      "runs": [
+        {
+          "runner": "within",
+          "meetings": 1,
+          "local_http_calls": 1,
+          "links": 1,
+          "failures": 0
+        },
+        {
+          "runner": "prior",
+          "meetings": 1,
+          "local_http_calls": 18,
+          "links": 61,
+          "failures": 0
+        },
+        {
+          "runner": "agenda",
+          "meetings": 2,
+          "local_http_calls": 3,
+          "links": 2,
+          "failures": 0
+        }
+      ]
+    },
+    "concurrent_cost_reservation": {
+      "external_calls": 0,
+      "cap_usd": "0.5",
+      "maximum_reserved_usd": "0.39050000",
+      "simultaneous_second_request_refused_before_http": true,
+      "local_http_calls": 1,
+      "returned_after_success_and_failure": true
+    },
+    "duplicate_paid_process": {
+      "simultaneous_process_refused": true,
+      "allowed_after_close": true,
+      "external_calls": 0
+    },
+    "cost_reservation_mutation": "예약 차감 제거 시 exit 1, finally 복구 뒤 exit 0, 외부 호출 0"
   },
   "limitations": [
     "기존 T4 정답과 현재 엄격한 관계 정의의 차이를 재검토해야 합니다.",
     "검색 담김만으로 최종 정책을 선택하지 않습니다.",
     "유료 모델 판정·운영 임베딩·반복 확인은 아직 실행하지 않았습니다.",
     "T2는 동결 9묶음의 전체 26회의를 읽습니다. 이전 보고서의 회의 수와 분모를 별도로 대조합니다."
-  ]
+  ],
+  "product_policy_sha256": {
+    "src/heymoa/infrastructure/policies/meeting-analysis.yml": "0b9f5082754dc3b8e9ef923eb39f17a4ca61e3ce4aadca5a3adc4e04c0bdb252",
+    "src/heymoa/infrastructure/policies/prompts.yml": "df0bbb4630add5034c512e5eb7e00b368a76cad6cb70182e2671dc18767d21fe"
+  },
+  "budget_snapshot_sha256": {
+    "gpt-6-luna-endpoints-2026-10-17.json": "7e80d70184c638fa8e5a762682b9dd6d137043e6de96f91fef042f00cf365b0b",
+    "text-embedding-3-small-endpoints-2026-10-17.json": "458d0012832e400ae1b9c1ea98e8f676ae7aabf3f554da3e1f0774c4ae5f3854",
+    "pricing-2026-10-17.yaml": "33c6093b9901adc99825a0b8668a2dceb0d86a96e047cc1de0785c0241889a23"
+  },
+  "integration_gate": {
+    "image_sha": "f73c51d4894b8da56e1bdb14823a09cbc82e97d97c5aa69088d35a878503429f",
+    "summary_has_abstract": false,
+    "summary_has_agenda_links": false,
+    "APP-1151": "Todo",
+    "pair_run": "not run"
+  }
 }
