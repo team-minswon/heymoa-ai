@@ -1,10 +1,10 @@
 {
   "issue": "APP-604",
-  "phase": "awaiting-two-product-decisions-and-server",
+  "phase": "confirmed-relation-comparison",
   "paid_runs": 27,
   "budget_status": "user-approved",
-  "product_sha": "30c722d2fa72f68bf5d6075c23396b87e86cb405",
-  "definition_sha256": "ee776f19b9e7b7b8c1c31082575392bf0f2abae99aa07942e17731d2f141349d",
+  "product_sha": "ada76d7944d9d6dccd60fdb503d3b7962cd30448",
+  "definition_sha256": "28b21eee487371dfe4db45f724754316d8980f945dc7b1de0b21bcfb3e5d3d8d",
   "source_sha256": {
     "/home/min/heymoa-experiments/cross-meeting-links/series/CD-X.json": "a6bb0323e4d7eb5132c02306cafce3b389d1077af727571ee172dd91a43451f2",
     "/home/min/heymoa-experiments/cross-meeting-links/series/ami_ES2002.json": "9431e2486dc15ea468fac4e813e4761b71c2dd9764750d07a5f2cf482a2a1780",
@@ -59,7 +59,7 @@
     "check_cost_reservations.py": "f8da51426123964cc255b8bb6f7206d455fa74c2c83efbed454695b0a8ff1e82",
     "run_summary.py": "b2ea3340c248e8e663fdf799a407396689d518436e88b06712ecbdbc5560b909",
     "score_native.py": "0aac69a815e6af59828235cf0e61770be962fb1a341628400f044bfb31acb6dc",
-    "within_pair_trace.py": "4bffa5b2b343cd76f999e6c55a3175c0748abfe1a6904a7b0b3f7646da4d1c39",
+    "within_pair_trace.py": "0c7af5058d11987e62b81b722bd8de8a7aac3c978b9a8464070869114b7989fa",
     "probe_replacement.py": "ca4332c817437178dfada9598bba7281c5c39535accfaaf9bd0e575ca0615c87",
     "confirm_within.py": "794d3ff70b182db94fe6c0db6392113e3875be1d4a837c7c8159a21d38ca6939",
     "prior_review.py": "3949266f84ea6e42fee770499dee99da716d9f90349a072d546298a41593d161",
@@ -68,7 +68,8 @@
     "check_budget_continuation.py": "c751dd897bc49ae3ce74c7291f60d0b763a2144455e8f490bc4a688d63df8af0",
     "gold_corrections.py": "c30b68346758b2d8795c34afb142e57d55710da60b96c8a938cfa86252b849a5",
     "generation_receipts.py": "575152b826ee16d4126ac348bac00399db59bc5ff4369e4d3e3b545dc9b1d780",
-    "check_generation_receipts.py": "d1d40d7857634a0079a65d26bdf9fc39ec91cfb7b5d13b10098aa5d013955e44"
+    "check_generation_receipts.py": "d1d40d7857634a0079a65d26bdf9fc39ec91cfb7b5d13b10098aa5d013955e44",
+    "compare_strong_priority.py": "4493ae3878bbff79742afd37fc8ffffe1315ff5b02502fc1bad0cdf3c31811b0"
   },
   "free_results": {
     "audit-t4.json": "4687140e127d7e4887bc6f2ae121194185bae73940f95142aea1345f741f8f78",
@@ -91,7 +92,10 @@
     "agenda-b3-low-tune-r2-score.json": "00592564be9e87c38b0c83d2560e938d15a983742ce78c177aaf08b4d2218bb2",
     "agenda-b6-medium-tune-r1-score.json": "1a54792782584849e27d82cc4f7d97698d3a34b1372b1b8bc7de0f042c370f54",
     "agenda-b1-medium-tune-r2-score.json": "6580c5f13172ba1623c956e524cd9c769b9355cd3f543f22daacbe7b696c9a1f",
-    "agenda-b3-medium-holdout-r1-score.json": "376853ef12c96e0fd058cacaa3eb7150ac1a17640f2deab3ba1fc129fc3da478"
+    "agenda-b3-medium-holdout-r1-score.json": "376853ef12c96e0fd058cacaa3eb7150ac1a17640f2deab3ba1fc129fc3da478",
+    "strong-priority-reselection.json": "50095c23726fc3769fd58ee2c9f9027c5647b3842f47faf214d3972f84891a29",
+    "strong-priority-mutation.json": "753d09380f105a84c534fc30f402bd754491d6e6823536ce350a1e5c215ff944",
+    "within-reselection-check.json": "d11e273f225146ffa4402eec4529440a3008077d04378e5e39b25eb4294b8c8b"
   },
   "preflight": {
     "prior_bundles": 12,
@@ -195,7 +199,8 @@
     "within-confirmation-decision.json": "0f7e208380be2523d13e481f2f014492921f739b96fc293d566ec30dfac6e921",
     "within-confirmation-restart.json": "fb380e2778722aa8fbc3935325f5d84f5a143db7b45893574e49c8bcdc6817a0",
     "within-gold-corrections.json": "00beeaf1a5fe34d6a018b80917fee81093a2934d939b6b80aebbfc1dc5d85819",
-    "pending-product-decisions.json": "6f5fddba77544d906c9474710c0e3e91c47cf218f04e4681f9f862f0ab7897e0"
+    "pending-product-decisions.json": "6f5fddba77544d906c9474710c0e3e91c47cf218f04e4681f9f862f0ab7897e0",
+    "confirmed-product-decisions.json": "dcd68b3c3f39a0200357cae2d12381ab4d696d40cd652b225f61548e598b8d38"
   },
   "annotation_note": "전체 41쌍의 현재 정의 재검토는 주 세션 판정이며 독립 두 계열 재주석이 아닙니다. 원래 주입 의도와 병기하고 미확정 종류는 만들지 않습니다.",
   "paid_completed": [
@@ -279,19 +284,21 @@
   },
   "pending_product_decisions": {
     "within_fate_priority": {
-      "status": "awaiting_user",
+      "status": "confirmed",
       "question": "같은 회의에서 강한 관계와 이어짐 사이의 마지막 하나 선택",
       "recommended": "강한 관계 중 최근 하나, 강한 없을 때만 최근 이어짐 하나",
-      "current": "강약 구분 없이 가장 최근 하나"
+      "current": "강약 구분 없이 가장 최근 하나",
+      "confirmation": "추천안 설명 뒤 사용자의 ㄱㄱㄱ 진행 지시"
     },
     "withdrawal_vs_replacement": {
-      "status": "awaiting_user",
+      "status": "confirmed",
       "question": "대체 방안 없는 명시 철회의 종류",
       "recommended": "CANCELS; 구체적인 대체 방안이 있을 때 SUPERSEDES",
-      "source": "spec의 명시적 배제 또는 대체 표현과 취소가 겹쳐 확인이 필요합니다."
+      "source": "spec의 명시적 배제 또는 대체 표현과 취소가 겹쳐 확인이 필요합니다.",
+      "confirmation": "추천안 설명 뒤 사용자의 ㄱㄱㄱ 진행 지시"
     }
   },
-  "within_policy_status": "후보8개·6개 묶음은 마지막 하나 선택에서 강한 지정 대상을 덜 남겨 기각했습니다. 후속4개·6개 및4개·12개 새 지침도 조정 묶음에서 강한 쌍 판정이 하나 줄었습니다. 강약 선택과 단순 철회 정의 답변 전에 최종 정책을 정하지 않습니다.",
+  "within_policy_status": "강한 우선 확정 뒤 과거 응답의 새 선택을 무료 재계산했습니다. 후보8/묶음6/medium은 후보4/묶음12보다 지정 강한 대상과 종류를 더 남겼습니다. 새 프롬프트의 실제 모델 재실험으로 확인하며 과거 기록·지연·비용은 덮어쓰지 않습니다.",
   "gold_correction_note": "최초 주석과 채점을 유지하고 정정 채점을 병기합니다. ES2002의 실제 종류는할일→할일이며 정확한 종류만 미확정입니다. ES2009의 개인 제안도 팀의 대체 확정으로 단정하지 않습니다.",
   "budget_continuations": [
     {
@@ -380,10 +387,16 @@
   },
   "tool_version_note": "완료 회차의 도구 지문은 각 manifest를 보존합니다. 이후 실패 비용 계측의 스트림 닫기 순서를 보완했습니다. 새 정상 비교 회차는 호출 실패가 없어 이 분기를 실행하지 않았습니다.",
   "remaining_work": [
-    "관계 강약 우선순위·대안 없는 철회 분류 답변",
     "관계 모델 비교·최종 정책 선정",
     "최종 정책 검사·독립 리뷰",
     "APP-1151 실제 이미지의 저장·조회 pair 검증",
     "PR 마감·계약 및 server 선배포"
-  ]
+  ],
+  "next_model_stage": {
+    "lane": "prior",
+    "condition": "prior-k12-s01-e03-medium-confirmed-tune-r1",
+    "scope": "split.json prior.tune27회의; 운영 후보12/문턱.1/.3, medium; 같은 회의 분기도 현재 제품처럼 함께 실행",
+    "vectors": "cached operating vectors; embedding RPC excluded from this tuning latency",
+    "budget": "기존 누적10USD 승인과 같은 ledger_experiment continuation-3; max4.41472360에서 앞 비용을 계속 차감합니다."
+  }
 }
