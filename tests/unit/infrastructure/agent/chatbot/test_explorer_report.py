@@ -87,7 +87,30 @@ def test_못_찾은_하위_질문을_싣는다() -> None:
 def test_이번_범위의_경로_소진_판단을_보고한다(exhausted: bool, judgment: str) -> None:
     text = render_report("회의 탐색", _parse(_finding(), exhausted=exhausted))
 
-    assert f"추가 경로 소진 판단: {judgment} (이번 탐색 범위의 판단" in text
+    assert (
+        f"추가 경로 소진 판단: {judgment} "
+        "(이번 탐색 범위의 판단이며, 전체 자료의 부재나 추가 조회 의무를 뜻하지 않습니다)"
+    ) in text
+
+
+@pytest.mark.parametrize(("exhausted", "judgment"), [(True, "예"), (False, "아니요")])
+def test_근거가_모두_버려져도_종료_판단과_미확인_질문을_남긴다(
+    exhausted: bool, judgment: str
+) -> None:
+    text = render_report(
+        "회의 탐색", _parse(_finding(refs=["N9"]), missing=["담당자"], exhausted=exhausted)
+    )
+
+    assert text.splitlines() == [
+        "# 회의 탐색 결과",
+        "찾아본 범위: N1 전사",
+        f"추가 경로 소진 판단: {judgment} "
+        "(이번 탐색 범위의 판단이며, 전체 자료의 부재나 추가 조회 의무를 뜻하지 않습니다)",
+        "- (근거가 붙은 발견이 없습니다)",
+        "못 찾은 것:",
+        "- 담당자",
+        "(근거 번호가 없거나 틀려 버린 발견 1개)",
+    ]
 
 
 def test_버린_발견이_있으면_그_수를_밝힌다() -> None:
