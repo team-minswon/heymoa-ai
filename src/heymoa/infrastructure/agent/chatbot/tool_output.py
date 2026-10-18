@@ -37,7 +37,11 @@ logger = logging.getLogger(__name__)
 type ToolOutput = ToolMessage | Command[object]
 type ExecuteTool = Callable[[ToolCallRequest], Awaitable[ToolOutput]]
 
-UNAVAILABLE = "바깥 실패로 이 호출의 결과를 받지 못했습니다. 한 번 더 부르거나, 그 결과 없이 답하되 확인하지 못한 것을 밝힙니다."
+UNAVAILABLE = (
+    "바깥 실패로 이 호출의 결과를 받지 못했습니다. 같은 정보를 얻으려고 이 호출을 반복하거나 "
+    "검색어만 바꾸지 않습니다. 이미 받은 근거로 확인한 내용과 실패한 범위를 보고합니다. "
+    "다른 정상 도구로 읽을 구체적인 미확인 대상이 있을 때만 그 범위에서 계속합니다."
+)
 
 BOUNDARY_MARK = "heymoa_boundary"
 """heymoa 가 태그를 정한 도구 답이라는 표시입니다. `additional_kwargs` 에 답니다.
