@@ -155,3 +155,20 @@ def test_이전_안건은_입력_순서와_무관하게_회의_시각과_안건_
         known_parents(points),
         points[0].sketch.conclusions,
     ) == ([(1, 1), (2, 1)], {points[1].key: points[0].key}, ())
+
+
+def test_자기_자신과_같은_순서와_미래_후보는_이른_단계_선택을_덮지_않습니다() -> None:
+    past, here, future = point(1, 1), point(2, 1), point(3, 1)
+    simultaneous = replace(here, agenda_id=Tsid(299))
+    links = chain_links(
+        (here,),
+        (
+            vote(here, past, "earlier"),
+            vote(here, here),
+            vote(here, simultaneous),
+            vote(here, future),
+        ),
+    )
+    assert [(link.source_agenda_id, link.target_agenda_id) for link in links] == [
+        (here.agenda_id, past.agenda_id)
+    ]
