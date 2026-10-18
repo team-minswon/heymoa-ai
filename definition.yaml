@@ -1,12 +1,13 @@
 paid: true
-max_usd: 2.46210538
-ledger_experiment: app-604-transfer-continuation-6
+max_usd: 0.88202528
+ledger_experiment: app-604-transfer-continuation-7
 approved_root:
-  name: app-604-transfer-continuation-5
-  max_usd: 2.60948635
-  prior_estimated_usd: 0.14700457
-  unpriced_reserved_estimated_usd: 0.0003764
-  basis: 같은 승인10USD에서 앞 비용과 검증 영수증의 최고 단가 상한을 차감합니다.
+  name: app-604-transfer-continuation-6
+  max_usd: 2.46210538
+  prior_estimated_usd: 1.5742685
+  unpriced_reserved_estimated_usd: 0.0058116
+  basis: 기존 누적10USD에서 앞 구간의 모든 추정 비용과 취소2호출의 제공자 최종 영수증 추정 상한을 차감합니다. 원장 미상행은 지우지
+    않습니다.
 name: app-604-agenda-boundary-links
 issue: APP-604
 source_commit: 61433bc5c7e74406c344623d741112fb6bcc454b
@@ -15,28 +16,30 @@ scope: existing frozen agenda/proposal inputs; AgendaLinkOutput only; no proposa
   generation
 series:
 - ami_IS1001
+- ops_0R1Q3V9N6P4NH@0,2
 - ops_0R1Q3V9N6P4NH@5
+- ops_0R3ZPQF8Z2WNN@0,1,7
+- ops_0R3ZPQF8Z2WNN@5
+- CD-XI
+- ami_ES2002
 - ami_ES2005
 - ops_0R3ZPQF8Z2WNN@4
 conditions:
 - current
 - topic-time
-repeats: 2
-order:
-- current-r1
-- topic-time-r1
-- topic-time-r2
-- current-r2
+repeats: 1
+order: one meeting at a time; current then topic-time, verify record and component/anchor
+  checks before next meeting; recurrence context from each condition previous steps
 model: product meeting_links.agenda; same medium, batch3
 candidate_pool: all chronologically preceding agenda nodes within each frozen series;
   same inputs for both conditions; outside retrieval/embedding excluded to isolate
   judgment
 code: product render/schema/model adapter/agenda_judgments/chain_links unchanged;
   no production deployment
-parallelism: HTTP and model calls2; original ledger/in-flight max-cost reservations;
-  not product16 latency evidence
+parallelism: no concurrent meetings; intra-meeting calls up to4, conservatively reduced
+  from remaining ledger allowance; original in-flight cost reservations retained
 prompt:
-  path: /tmp/app-604-agenda-boundary-links/topic-time-prompt.yml
+  path: /tmp/app-604-agenda-boundary-links/v1-prompt.yml
   sha256: 2f17bf50b50c8dabc2c3296d2178a3473e90214c11c53839cbd3103dd1fd3045
 anchors:
   path: /tmp/app-604-agenda-boundary-links/anchors.json
@@ -56,25 +59,159 @@ limits:
 - fixed all-earlier pool is a measured deviation from production outside top10 retrieval
 - new user-confirmed topic/time target; old immediate-step gold not valid accuracy
   denominator
-budget: same original approved cumulative10USD; remaining conservative0.92774088USD,
-  no reset
-preflight:
+budget: same original approved cumulative10USD; conservative remaining0.88202528USD
+  after stopped pilot and final canceled-call reserves; no reset
+execution: stepwise26meetings189frozenagendas; onlyAgendaLinkOutput; individual checkpoint
+  and versioned prompt
+adaptive: after explicit validation failures, preregister revised prompt before later
+  meetings and rerun earlier canary cases; no all-cases quality claim without full
+  completion
+preliminary:
+  status: incomplete after user execution steering; not adopted quality comparison
+  http_success: 10
+  cancelled_calls: 2
+  reconciliation_sha256: 5d4ffba2d798932361eae11da21cc14bc2eb5d9b1775913992d1340c874553e2
+  reserved_cost_upper_usd: '0.00581160'
+  evidence: /tmp/app-604-agenda-boundary-links/preliminary-concurrency2
+  preflight:
+    valid: true
+    series: 4
+    meetings: 10
+    agendas: 88
+    calls_per_condition: 30
+    expected_calls: 120
+    anchors: 42
+    input_sha256: c11aff900df0a40481b7a7f3ff1be35697db7f5d0f595c29a2e8c826adf6d5a5
+    anchor_sha256: 066b0829042f2f426a2ef8f4169290d2bc5ea9ccff2c59b65f30f048a5217bd5
+    baseline_prompt_sha256: 42841b596159420af616f02c8ead58d4a614455a7e60f594810ebc25e04312cb
+    candidate_prompt_sha256: 2f17bf50b50c8dabc2c3296d2178a3473e90214c11c53839cbd3103dd1fd3045
+    agenda_spec:
+      model: openai/gpt-6-luna
+      providers: []
+      effort: medium
+      prompt: meeting/agenda-chain
+      timeout_seconds: 110.0
+    source: 61433bc5c7e74406c344623d741112fb6bcc454b
+stepwise_preflight:
   valid: true
-  series: 4
-  meetings: 10
-  agendas: 88
-  calls_per_condition: 30
-  expected_calls: 120
+  steps:
+  - step: 0
+    series: ami_IS1001
+    meeting_order: 1
+    agendas: 2
+  - step: 1
+    series: ami_IS1001
+    meeting_order: 2
+    agendas: 7
+  - step: 2
+    series: ami_IS1001
+    meeting_order: 3
+    agendas: 5
+  - step: 3
+    series: ami_IS1001
+    meeting_order: 4
+    agendas: 1
+  - step: 4
+    series: ops_0R1Q3V9N6P4NH@0,2
+    meeting_order: 1
+    agendas: 4
+  - step: 5
+    series: ops_0R1Q3V9N6P4NH@0,2
+    meeting_order: 2
+    agendas: 15
+  - step: 6
+    series: ops_0R1Q3V9N6P4NH@5
+    meeting_order: 1
+    agendas: 38
+  - step: 7
+    series: ops_0R3ZPQF8Z2WNN@0,1,7
+    meeting_order: 1
+    agendas: 12
+  - step: 8
+    series: ops_0R3ZPQF8Z2WNN@0,1,7
+    meeting_order: 2
+    agendas: 7
+  - step: 9
+    series: ops_0R3ZPQF8Z2WNN@0,1,7
+    meeting_order: 3
+    agendas: 5
+  - step: 10
+    series: ops_0R3ZPQF8Z2WNN@5
+    meeting_order: 1
+    agendas: 30
+  - step: 11
+    series: CD-XI
+    meeting_order: 1
+    agendas: 1
+  - step: 12
+    series: CD-XI
+    meeting_order: 2
+    agendas: 2
+  - step: 13
+    series: CD-XI
+    meeting_order: 3
+    agendas: 1
+  - step: 14
+    series: CD-XI
+    meeting_order: 4
+    agendas: 4
+  - step: 15
+    series: CD-XI
+    meeting_order: 5
+    agendas: 1
+  - step: 16
+    series: CD-XI
+    meeting_order: 6
+    agendas: 4
+  - step: 17
+    series: ami_ES2002
+    meeting_order: 1
+    agendas: 2
+  - step: 18
+    series: ami_ES2002
+    meeting_order: 2
+    agendas: 5
+  - step: 19
+    series: ami_ES2002
+    meeting_order: 3
+    agendas: 3
+  - step: 20
+    series: ami_ES2002
+    meeting_order: 4
+    agendas: 5
+  - step: 21
+    series: ami_ES2005
+    meeting_order: 1
+    agendas: 1
+  - step: 22
+    series: ami_ES2005
+    meeting_order: 2
+    agendas: 5
+  - step: 23
+    series: ami_ES2005
+    meeting_order: 3
+    agendas: 3
+  - step: 24
+    series: ami_ES2005
+    meeting_order: 4
+    agendas: 2
+  - step: 25
+    series: ops_0R3ZPQF8Z2WNN@4
+    meeting_order: 1
+    agendas: 24
+  meetings: 26
+  agendas: 189
   anchors: 42
-  input_sha256: c11aff900df0a40481b7a7f3ff1be35697db7f5d0f595c29a2e8c826adf6d5a5
-  anchor_sha256: 066b0829042f2f426a2ef8f4169290d2bc5ea9ccff2c59b65f30f048a5217bd5
-  baseline_prompt_sha256: 42841b596159420af616f02c8ead58d4a614455a7e60f594810ebc25e04312cb
-  candidate_prompt_sha256: 2f17bf50b50c8dabc2c3296d2178a3473e90214c11c53839cbd3103dd1fd3045
-  agenda_spec:
-    model: openai/gpt-6-luna
-    providers: []
-    effort: medium
-    prompt: meeting/agenda-chain
-    timeout_seconds: 110.0
-  source: 61433bc5c7e74406c344623d741112fb6bcc454b
-runner_sha256: cf6adc3e28cd43d1727b02371f4ada6624451f8857539fceaaa539dd814bf8f2
+  input_sha256:
+    ? /home/min/heymoa-experiments/agenda-links/inputs/31a3b21d8bc7347619c9fa6aa12a731253c31a66881bb2061d5027dbdc66a4ec/series/CD-XI.json
+    : b82f9ec7357c0cde1a907253f8609f894bbc0098ce0fedcd2d4fe783728c990e
+    ? /home/min/heymoa-experiments/agenda-links/inputs/31a3b21d8bc7347619c9fa6aa12a731253c31a66881bb2061d5027dbdc66a4ec/series/ami_ES2002.json
+    : 9431e2486dc15ea468fac4e813e4761b71c2dd9764750d07a5f2cf482a2a1780
+    ? /home/min/heymoa-experiments/agenda-links/inputs/31a3b21d8bc7347619c9fa6aa12a731253c31a66881bb2061d5027dbdc66a4ec/series/ami_ES2005.json
+    : 098b36f0af5c4549a0bdc660ed43e7ee9d5edf8bb43f1cdbab3291e468bc8cb1
+    ? /home/min/heymoa-experiments/agenda-links/inputs/31a3b21d8bc7347619c9fa6aa12a731253c31a66881bb2061d5027dbdc66a4ec/series/ami_IS1001.json
+    : 14f39744963f6cef945e6dff28174abf529929da142dcfba011e51d6392513ea
+    /home/min/heymoa-experiments/cross-meeting-links/series-ops/ops_0R1Q3V9N6P4NH.json: 83ca4af756675de69a9f67cdbf087e05971df533c9312a1ed85f35a68f7cad75
+    /home/min/heymoa-experiments/cross-meeting-links/series-ops/ops_0R3ZPQF8Z2WNN.json: 231e4c69b7f5cfcf3c63022bf7c3ff837795ba5ebab1e2048bc288917dad6fe1
+  runner_sha256: 1d0c12e223c1846dc7d9464543f7d00066a84792a797ec83405133ff168dd991
+  same_original_budget: true
