@@ -21,7 +21,11 @@ def clean_summary_text(text: str) -> str:
     shown = _strip_broken_tail(shown)
     shown = "".join(char for char in shown if _is_text_character(char))
     sentences = (part.strip() for part in _SENTENCES.split(shown))
-    shown = " ".join(part for part in sentences if not _is_english_sentence(part))
+    shown = " ".join(
+        part
+        for part in sentences
+        if any(char.isalnum() for char in part) and not _is_english_sentence(part)
+    )
     return re.sub(r"\s+([.,!?。！？])", r"\1", " ".join(shown.split()))
 
 
