@@ -19,10 +19,10 @@ series:
 - ops_0R1Q3V9N6P4NH@0,2
 - ops_0R1Q3V9N6P4NH@5
 - ops_0R3ZPQF8Z2WNN@0,1,7
-- ops_0R3ZPQF8Z2WNN@5
 - CD-XI
 - ami_ES2002
 - ami_ES2005
+- ops_0R3ZPQF8Z2WNN@5
 - ops_0R3ZPQF8Z2WNN@4
 conditions:
 - current
@@ -62,8 +62,9 @@ limits:
   denominator
 budget: same original approved cumulative10USD; conservative remaining0.88202528USD
   after stopped pilot and final canceled-call reserves; no reset
-execution: stepwise26meetings189frozenagendas; onlyAgendaLinkOutput; individual checkpoint
-  and versioned prompt
+execution: stepwise26meetings189frozenagendas; steps00-09 unchanged; larger single30-agenda
+  meeting deferred after the remaining short series to maximize distinct meeting coverage
+  within unchanged budget; no case removed
 adaptive: On explicit validation failures or user requirement clarification, register
   version before next meeting; preserve all versions/results and rerun earlier canaries;
   report adaptive trajectory separately from fixed-prompt evaluation
@@ -93,7 +94,66 @@ preliminary:
       prompt: meeting/agenda-chain
       timeout_seconds: 110.0
     source: 61433bc5c7e74406c344623d741112fb6bcc454b
-stepwise_preflight:
+prompt_versions:
+- version: v1
+  path: /tmp/app-604-agenda-boundary-links/v1-prompt.yml
+  sha256: 2f17bf50b50c8dabc2c3296d2178a3473e90214c11c53839cbd3103dd1fd3045
+- version: v2
+  sha256: 35581a8d6e212e81e425254b80aa3acde7f8bcaae5aa2daf71f22ac73b2ebe8c
+  based_on: v1
+  observed_failure: step01 candidate batch1 emitted one out-of-list pair; product
+    filtered it, final link replay matches
+  change: exact per-B candidate membership, no extras or duplicates
+  before_next_step: 2
+- version: v3
+  sha256: b1ea4618457b23dddd764a95ccee5ba5fad79e61dc949c853cb0ead9e345bfba
+  based_on: v2
+  basis: 사용자의 비즈니스 요구사항에 최대한 맞추라는 재강조. 주제별 시간 그래프, 같은 서비스만으로 합치지 않음, 결론·상태가 바뀌어도 재논의
+    허용
+  change: require concrete overlapping issue; same project/service alone insufficient;
+    continuity does not assert resolution/replacement/approval
+  before_next_step: 6
+  validation: next operation meetings with fixed positive/negative anchors; prior
+    passing meeting canaries before final adoption
+- version: v4
+  sha256: 3714825777db4703f25da3bdd9bb578b34278101c73ea97d54210fb8de32e7bd
+  based_on: v3
+  observed_failure: step05 v2 M2-2 and M2-7 each had one related pair graded earlier
+    but no immediate predecessor, leaving real continuation disconnected
+  change: separate topical membership from time selection; related set nonempty requires
+    exactly one latest direct; explicit output consistency check
+  before_next_step: 6
+  canary_step: 5
+  v3_status: business clarification registered but not executed; v4 includes it
+- version: v5
+  sha256: b51a2839aeee05ca2aa07802236367a832dc07b9d5549d53207a5ef7377411e4
+  based_on: v4
+  observed_failure: step06 completed candidate batch3 B3=portfolio mentoring M1-12
+    picked A6=home/shop M1-6 only because two incidental home-routing status lines
+    overlap; main portfolio/mentoring purpose differs
+  change: business context and main discussion focus from title+members+conclusions/questions
+    before topical/time selection; incidental example/status overlap is insufficient
+  timing: registered while v4 step06 remains running; no v4 result overwritten
+  validation: full same38-agenda candidate rerun and earlier canaries before adoption
+verification:
+  runner_sha256: ae9308f889dc2281fddc2c798c2dbee4fbfb694659c0c23a9a317906e2a3f1af
+  method: reconstruct rendered requests and full model pair outputs; product selector
+    replay vs recorded edges; strict past refs and one predecessor; root checks reasons/components
+    before state advance
+  raw_pair_anomalies: retain and count out-of-list or duplicated model pairs even
+    when product filters them
+runner_versions:
+- version: step-runner-v2
+  before_next_step: 6
+  previous_sha256: 1d0c12e223c1846dc7d9464543f7d00066a84792a797ec83405133ff168dd991
+  sha256: 7e9afccd06d815fa20e3d6723ac6bb65b321323515b8208ac03806aea45e236c
+  change: two conditions for one meeting run concurrently with the same shared HTTP/cost
+    gate; meetings still sequential and manually verified
+  reason: small meetings otherwise use fewer than available4 calls; no new model stage
+    or cost allowance
+  latency_limit: execution schedule changes from step06; no latency improvement claim
+    across schedules
+previous_stepwise_preflight:
   valid: true
   steps:
   - step: 0
@@ -216,52 +276,126 @@ stepwise_preflight:
     /home/min/heymoa-experiments/cross-meeting-links/series-ops/ops_0R3ZPQF8Z2WNN.json: 231e4c69b7f5cfcf3c63022bf7c3ff837795ba5ebab1e2048bc288917dad6fe1
   runner_sha256: 1d0c12e223c1846dc7d9464543f7d00066a84792a797ec83405133ff168dd991
   same_original_budget: true
-prompt_versions:
-- version: v1
-  path: /tmp/app-604-agenda-boundary-links/v1-prompt.yml
-  sha256: 2f17bf50b50c8dabc2c3296d2178a3473e90214c11c53839cbd3103dd1fd3045
-- version: v2
-  sha256: 35581a8d6e212e81e425254b80aa3acde7f8bcaae5aa2daf71f22ac73b2ebe8c
-  based_on: v1
-  observed_failure: step01 candidate batch1 emitted one out-of-list pair; product
-    filtered it, final link replay matches
-  change: exact per-B candidate membership, no extras or duplicates
-  before_next_step: 2
-- version: v3
-  sha256: b1ea4618457b23dddd764a95ccee5ba5fad79e61dc949c853cb0ead9e345bfba
-  based_on: v2
-  basis: 사용자의 비즈니스 요구사항에 최대한 맞추라는 재강조. 주제별 시간 그래프, 같은 서비스만으로 합치지 않음, 결론·상태가 바뀌어도 재논의
-    허용
-  change: require concrete overlapping issue; same project/service alone insufficient;
-    continuity does not assert resolution/replacement/approval
-  before_next_step: 6
-  validation: next operation meetings with fixed positive/negative anchors; prior
-    passing meeting canaries before final adoption
-- version: v4
-  sha256: 3714825777db4703f25da3bdd9bb578b34278101c73ea97d54210fb8de32e7bd
-  based_on: v3
-  observed_failure: step05 v2 M2-2 and M2-7 each had one related pair graded earlier
-    but no immediate predecessor, leaving real continuation disconnected
-  change: separate topical membership from time selection; related set nonempty requires
-    exactly one latest direct; explicit output consistency check
-  before_next_step: 6
-  canary_step: 5
-  v3_status: business clarification registered but not executed; v4 includes it
-verification:
-  runner_sha256: ae9308f889dc2281fddc2c798c2dbee4fbfb694659c0c23a9a317906e2a3f1af
-  method: reconstruct rendered requests and full model pair outputs; product selector
-    replay vs recorded edges; strict past refs and one predecessor; root checks reasons/components
-    before state advance
-  raw_pair_anomalies: retain and count out-of-list or duplicated model pairs even
-    when product filters them
-runner_versions:
-- version: step-runner-v2
-  before_next_step: 6
-  previous_sha256: 1d0c12e223c1846dc7d9464543f7d00066a84792a797ec83405133ff168dd991
-  sha256: 7e9afccd06d815fa20e3d6723ac6bb65b321323515b8208ac03806aea45e236c
-  change: two conditions for one meeting run concurrently with the same shared HTTP/cost
-    gate; meetings still sequential and manually verified
-  reason: small meetings otherwise use fewer than available4 calls; no new model stage
-    or cost allowance
-  latency_limit: execution schedule changes from step06; no latency improvement claim
-    across schedules
+stepwise_preflight:
+  valid: true
+  steps:
+  - step: 0
+    series: ami_IS1001
+    meeting_order: 1
+    agendas: 2
+  - step: 1
+    series: ami_IS1001
+    meeting_order: 2
+    agendas: 7
+  - step: 2
+    series: ami_IS1001
+    meeting_order: 3
+    agendas: 5
+  - step: 3
+    series: ami_IS1001
+    meeting_order: 4
+    agendas: 1
+  - step: 4
+    series: ops_0R1Q3V9N6P4NH@0,2
+    meeting_order: 1
+    agendas: 4
+  - step: 5
+    series: ops_0R1Q3V9N6P4NH@0,2
+    meeting_order: 2
+    agendas: 15
+  - step: 6
+    series: ops_0R1Q3V9N6P4NH@5
+    meeting_order: 1
+    agendas: 38
+  - step: 7
+    series: ops_0R3ZPQF8Z2WNN@0,1,7
+    meeting_order: 1
+    agendas: 12
+  - step: 8
+    series: ops_0R3ZPQF8Z2WNN@0,1,7
+    meeting_order: 2
+    agendas: 7
+  - step: 9
+    series: ops_0R3ZPQF8Z2WNN@0,1,7
+    meeting_order: 3
+    agendas: 5
+  - step: 10
+    series: CD-XI
+    meeting_order: 1
+    agendas: 1
+  - step: 11
+    series: CD-XI
+    meeting_order: 2
+    agendas: 2
+  - step: 12
+    series: CD-XI
+    meeting_order: 3
+    agendas: 1
+  - step: 13
+    series: CD-XI
+    meeting_order: 4
+    agendas: 4
+  - step: 14
+    series: CD-XI
+    meeting_order: 5
+    agendas: 1
+  - step: 15
+    series: CD-XI
+    meeting_order: 6
+    agendas: 4
+  - step: 16
+    series: ami_ES2002
+    meeting_order: 1
+    agendas: 2
+  - step: 17
+    series: ami_ES2002
+    meeting_order: 2
+    agendas: 5
+  - step: 18
+    series: ami_ES2002
+    meeting_order: 3
+    agendas: 3
+  - step: 19
+    series: ami_ES2002
+    meeting_order: 4
+    agendas: 5
+  - step: 20
+    series: ami_ES2005
+    meeting_order: 1
+    agendas: 1
+  - step: 21
+    series: ami_ES2005
+    meeting_order: 2
+    agendas: 5
+  - step: 22
+    series: ami_ES2005
+    meeting_order: 3
+    agendas: 3
+  - step: 23
+    series: ami_ES2005
+    meeting_order: 4
+    agendas: 2
+  - step: 24
+    series: ops_0R3ZPQF8Z2WNN@5
+    meeting_order: 1
+    agendas: 30
+  - step: 25
+    series: ops_0R3ZPQF8Z2WNN@4
+    meeting_order: 1
+    agendas: 24
+  meetings: 26
+  agendas: 189
+  anchors: 42
+  input_sha256:
+    ? /home/min/heymoa-experiments/agenda-links/inputs/31a3b21d8bc7347619c9fa6aa12a731253c31a66881bb2061d5027dbdc66a4ec/series/CD-XI.json
+    : b82f9ec7357c0cde1a907253f8609f894bbc0098ce0fedcd2d4fe783728c990e
+    ? /home/min/heymoa-experiments/agenda-links/inputs/31a3b21d8bc7347619c9fa6aa12a731253c31a66881bb2061d5027dbdc66a4ec/series/ami_ES2002.json
+    : 9431e2486dc15ea468fac4e813e4761b71c2dd9764750d07a5f2cf482a2a1780
+    ? /home/min/heymoa-experiments/agenda-links/inputs/31a3b21d8bc7347619c9fa6aa12a731253c31a66881bb2061d5027dbdc66a4ec/series/ami_ES2005.json
+    : 098b36f0af5c4549a0bdc660ed43e7ee9d5edf8bb43f1cdbab3291e468bc8cb1
+    ? /home/min/heymoa-experiments/agenda-links/inputs/31a3b21d8bc7347619c9fa6aa12a731253c31a66881bb2061d5027dbdc66a4ec/series/ami_IS1001.json
+    : 14f39744963f6cef945e6dff28174abf529929da142dcfba011e51d6392513ea
+    /home/min/heymoa-experiments/cross-meeting-links/series-ops/ops_0R1Q3V9N6P4NH.json: 83ca4af756675de69a9f67cdbf087e05971df533c9312a1ed85f35a68f7cad75
+    /home/min/heymoa-experiments/cross-meeting-links/series-ops/ops_0R3ZPQF8Z2WNN.json: 231e4c69b7f5cfcf3c63022bf7c3ff837795ba5ebab1e2048bc288917dad6fe1
+  runner_sha256: 7e9afccd06d815fa20e3d6723ac6bb65b321323515b8208ac03806aea45e236c
+  same_original_budget: true
