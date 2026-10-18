@@ -1,7 +1,7 @@
 # 회의 뒤 요약과 관계 판정 이관 순서
 
 - 이슈: [APP-604](https://linear.app/minswon/issue/APP-604)
-- spec: docs `origin/docs/app-604/final-summary:projects/PRO-48-명제-관계-온톨로지-재정립/spec/APP-604/spec.md` @ `c00c458`
+- spec: docs `origin/docs/app-604/final-summary:projects/PRO-48-명제-관계-온톨로지-재정립/spec/APP-604/spec.md` @ `56f353e`
 - 프로젝트 브랜치: `pro-48/명제-관계-온톨로지-재정립` ← `dev`
 - APP 브랜치: `feat/app-604/final-summary` ← `origin/pro-48/명제-관계-온톨로지-재정립`
 - 병합: APP → PRO PR을 열어 독립 리뷰한 뒤 squash한다. PRO → dev PR은 프로젝트 통합 단계에서 다룬다. 구현 단계마다 세션이 diff를 직접 검토하고 다음 단계로 간다. APP-1151 실서버 짝 검증은 병합 전에 통과해야 한다.
@@ -101,6 +101,23 @@ flowchart LR
 - SUMMARY에 결과를 연결하되 요약 글 생성은 하위 요약 그래프로 독립 실행한다. 연결 실패는 그 묶음만 빠지고 실패 수를 보존한다. 같은 회의 ref는 SUMMARY 섹션과 같은 확정 결과에서 만든다.
 - 검증: `uv run pytest -q tests/unit/application/meeting_analysis/test_agenda_links.py tests/unit/infrastructure/agent/meeting_analysis/test_link_graph.py tests/unit/infrastructure/agent/meeting_analysis/test_agenda_graph.py`; A→B→C·안/밖 중복·동점·순환 입력·없는 조상·첫 회의·실패 묶음·역순 완료를 확인한다.
 - 되돌리기: SUMMARY 선택 연결을 비우고 이 경로를 revert해도 글 요약은 동작한다.
+
+### 5.1. 같은 논의의 재검토와 최신 시간순 연결
+
+사용자는 기존 안건만으로 회의를 한 건씩 분석해 연결을 검증하고, 같은 주제의 재논의도 시간축에서 이어 보도록 확정했다. `exp/app-604-agenda-boundary-links`의 사전등록과 보관 응답을 근거로 한다. 회의 밖 전체 과거 후보를 넣은 실험은 제품의 검색 범위와 다르므로 검색 재현율이나 전체 품질의 증거로 사용하지 않는다.
+
+```mermaid
+flowchart LR
+    E[고정 안건 연결만 실험 · 회의별 직접 확인] --> P[중심 논점과 재논의 프롬프트]
+    P --> S[관련 후보 중 최신 하나 선택]
+    S --> T[독립 tester · 응답 재생 · 검사 넷 · pair · 교차 리뷰]
+```
+
+- 첫 커밋: infrastructure `prompts.yml`의 `meeting/agenda-chain`만 측정한 후보로 교체한다. 제목·소속 명제·결론·질문에서 구체적 중심 논점을 판단하고, 부수적 공통 단어만으로 묶지 않는다. 같은 사안의 재검토·상태 보고도 허용한다. 다른 생성 단계·모델·effort·검색·배치·공유 호출 예산은 유지한다. 프롬프트 로딩·안건 SDK 검사와 실제 저장 응답의 후보 목록 대조로 검증한다.
+- 둘째 커밋: application `agenda/agenda_chains.py`의 `chain_links`는 linked 또는 earlier인 엄격한 과거 후보 중 `AgendaPoint.order`가 가장 늦은 하나를 고른다. 조상 제거로 관련 후보를 전부 잃는 경로와 더는 쓰지 않는 priors 인자를 제거하고 infrastructure `agenda_link_graph.py` 호출자를 맞춘다. `ancestors`는 검색 후보 확장에 계속 사용한다. 새 자료형·상수·잠금·계약 필드는 없다.
+- 검증: `test_agenda_chains.py`, `test_agenda_links.py`, `test_link_graph.py`와 SDK 경계 검사를 실행한다. 이른 단계만 있는 응답, 옛 direct/새 earlier 경쟁, A→B→C 뒤 E의 C 선택, 최신 무관 후보 제외, 회의 안 ref, 역방향 거절을 확인한다. 저장된 실제 응답을 제품 선택기로 다시 읽어 실험 결과와 대조한다. 유료 중간 단계 생성은 하지 않는다. 실패 묶음·취소·빈 후보의 기존 처리는 유지한다.
+- 마지막 관문: 독립 tester·검사 넷·고정 APP-1151 이미지의 새 pair·최신 diff 교차 리뷰를 수행한다. 이전 이미지의 pair 성공을 새 코드 검증으로 대신하지 않는다. 결과·실비·실패 회차와 적응적으로 바뀐 프롬프트/선택기를 구분해 S3와 기존 PR에 기록한다. 진단 정답 표본을 전체 정확도로 확대하지 않는다.
+- 되돌리기: 두 구현 커밋을 revert하면 옛 판정과 선택으로 돌아간다. 이미 서버에 저장된 연결은 자동 재분류하지 않고 재분석으로 정정한다.
 
 ### 6. 명제 검색과 관계 병렬 판정
 
