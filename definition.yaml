@@ -1,0 +1,80 @@
+paid: true
+max_usd: 2.46210538
+ledger_experiment: app-604-transfer-continuation-6
+approved_root:
+  name: app-604-transfer-continuation-5
+  max_usd: 2.60948635
+  prior_estimated_usd: 0.14700457
+  unpriced_reserved_estimated_usd: 0.0003764
+  basis: 같은 승인10USD에서 앞 비용과 검증 영수증의 최고 단가 상한을 차감합니다.
+name: app-604-agenda-boundary-links
+issue: APP-604
+source_commit: 61433bc5c7e74406c344623d741112fb6bcc454b
+purpose: '재논의와 겹치는 주제의 시간축 온톨로지: 기존 판정과 주제+시간 정의 비교'
+scope: existing frozen agenda/proposal inputs; AgendaLinkOutput only; no proposal/settling/prose/overview/embedding
+  generation
+series:
+- ami_IS1001
+- ops_0R1Q3V9N6P4NH@5
+- ami_ES2005
+- ops_0R3ZPQF8Z2WNN@4
+conditions:
+- current
+- topic-time
+repeats: 2
+order:
+- current-r1
+- topic-time-r1
+- topic-time-r2
+- current-r2
+model: product meeting_links.agenda; same medium, batch3
+candidate_pool: all chronologically preceding agenda nodes within each frozen series;
+  same inputs for both conditions; outside retrieval/embedding excluded to isolate
+  judgment
+code: product render/schema/model adapter/agenda_judgments/chain_links unchanged;
+  no production deployment
+parallelism: HTTP and model calls2; original ledger/in-flight max-cost reservations;
+  not product16 latency evidence
+prompt:
+  path: /tmp/app-604-agenda-boundary-links/topic-time-prompt.yml
+  sha256: 2f17bf50b50c8dabc2c3296d2178a3473e90214c11c53839cbd3103dd1fd3045
+anchors:
+  path: /tmp/app-604-agenda-boundary-links/anchors.json
+  sha256: 066b0829042f2f426a2ef8f4169290d2bc5ea9ccff2c59b65f30f048a5217bd5
+  positive: 31
+  negative: 11
+acceptance:
+- all declared cases finish; no failures/missing price/invalid refs/cycles/reversed
+  edge
+- positive co-component anchors improve or hold without additional negative co-component
+  errors
+- A→B→C then related E selects C; recurrence/status report allowed
+- read actual component membership and model reasons; no connection-rate target
+limits:
+- manual anchor diagnosis; disputed mixed-topic source agendas not independently gold-labeled
+- known source inputs, not unseen holdout; no statistical generalization
+- fixed all-earlier pool is a measured deviation from production outside top10 retrieval
+- new user-confirmed topic/time target; old immediate-step gold not valid accuracy
+  denominator
+budget: same original approved cumulative10USD; remaining conservative0.92774088USD,
+  no reset
+preflight:
+  valid: true
+  series: 4
+  meetings: 10
+  agendas: 88
+  calls_per_condition: 30
+  expected_calls: 120
+  anchors: 42
+  input_sha256: c11aff900df0a40481b7a7f3ff1be35697db7f5d0f595c29a2e8c826adf6d5a5
+  anchor_sha256: 066b0829042f2f426a2ef8f4169290d2bc5ea9ccff2c59b65f30f048a5217bd5
+  baseline_prompt_sha256: 42841b596159420af616f02c8ead58d4a614455a7e60f594810ebc25e04312cb
+  candidate_prompt_sha256: 2f17bf50b50c8dabc2c3296d2178a3473e90214c11c53839cbd3103dd1fd3045
+  agenda_spec:
+    model: openai/gpt-6-luna
+    providers: []
+    effort: medium
+    prompt: meeting/agenda-chain
+    timeout_seconds: 110.0
+  source: 61433bc5c7e74406c344623d741112fb6bcc454b
+runner_sha256: cf6adc3e28cd43d1727b02371f4ada6624451f8857539fceaaa539dd814bf8f2
