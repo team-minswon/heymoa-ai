@@ -2,16 +2,17 @@
 
 from dataclasses import replace
 
+import pytest
 from langchain.tools import ToolRuntime
 
 from heymoa.application.dto.notes import NoteProposalsDto, ProposalRevisionDto
 from heymoa.application.interfaces.proposal_search import FoundProposalDto
 from heymoa.application.services.chat.chat_references import ProposalHandle
+from heymoa.domain.exceptions import SearchUnavailableError
 from heymoa.domain.value_objects.proposal import ProposalKind, ProposalStatus
 from heymoa.domain.value_objects.search import NoteScopeVo
 from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.tools.proposals import (
-    NOTHING_FOUND,
     SEARCH_UNAVAILABLE,
     build_proposals_search,
 )
@@ -165,9 +166,34 @@ async def test_질의마다_찾는다() -> None:
     assert [query for _, query in index.asked] == ["민수 할 일", "민수 담당"]
 
 
-async def test_못_찾으면_전사_검색으로_찾으라고_한다() -> None:
-    assert (await _search(_Index(), {"queries": ["민수"]})).notice == NOTHING_FOUND
+async def test_정상_검색_0건은_확인한_영건으로_돌려준다() -> None:
+    result = await _search(_Index(), {"queries": ["민수"]})
+
+    assert (result.failed, result.found) == (False, 0)
 
 
 async def test_색인이_없으면_쓸_수_없다고_답한다() -> None:
     assert (await _search(None, {"queries": ["민수"]})).text == SEARCH_UNAVAILABLE
+
+
+class _PartlyBroken(_Index):
+    async def find_similar(
+        self, scope: NoteScopeVo, query: str, limit: int
+    ) -> list[FoundProposalDto]:
+        if query == "장애":
+            raise SearchUnavailableError("색인 실패")
+        return await super().find_similar(scope, query, limit)
+
+
+@pytest.mark.parametrize("found", [False, True])
+async def test_부분_실패도_정상_명제_결과와_함께_알린다(found: bool) -> None:
+    items = (FoundProposalDto(NOTE, PROPOSAL),) if found else ()
+    normal = await _search(_Index(*items), {"queries": ["민수"]})
+    partial = await _search(_PartlyBroken(*items), {"queries": ["장애", "민수"]})
+
+    assert (
+        partial.failed,
+        partial.text,
+        partial.found,
+        partial.notice != normal.notice,
+    ) == (False, normal.text, normal.found, True)
