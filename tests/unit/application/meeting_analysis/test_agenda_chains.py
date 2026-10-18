@@ -44,7 +44,7 @@ def vote(here: AgendaPoint, candidate: AgendaPoint, grade: str = "direct") -> Ag
 
 def test_같은_회의의_결과까지_합쳐_중간_단계를_남깁니다() -> None:
     a, b, c = point(1, 1), point(2, 1), point(2, 2)
-    links = chain_links((b, c), (a,), (vote(c, a), vote(c, b), vote(b, a)))
+    links = chain_links((b, c), (vote(c, a), vote(c, b), vote(b, a)))
 
     assert [(link.source_agenda_id, link.target_agenda_id) for link in links] == [
         (b.agenda_id, a.agenda_id),
@@ -55,20 +55,25 @@ def test_같은_회의의_결과까지_합쳐_중간_단계를_남깁니다() ->
 def test_새_안건_ref도_같은_회의_도착점으로_보냅니다() -> None:
     a = replace(point(1, 1), agenda_id=None, ref="a")
     b = replace(point(1, 2), agenda_id=None, ref="b")
-    (link,) = chain_links((a, b), (), (vote(b, a),))
+    (link,) = chain_links((a, b), (vote(b, a),))
 
     assert (link.source_ref, link.target_ref, link.target_note_id) == ("b", "a", a.note_id)
 
 
-@pytest.mark.parametrize("grade,expected", [("direct", 102), ("earlier", None), ("none", 101)])
-def test_자손의_판정에_따라_조상을_건너뛰지_않습니다(grade: str, expected: int | None) -> None:
+@pytest.mark.parametrize("grade,expected", [("direct", 102), ("earlier", 102), ("none", 101)])
+def test_관련_판정_중_가장_최근_안건을_고릅니다(grade: str, expected: int) -> None:
     a = point(1, 1)
     b, c = point(1, 2, a), point(2, 1)
-    links = chain_links((c,), (a, b), (vote(c, a), vote(c, b, grade)))
+    links = chain_links((c,), (vote(c, a), vote(c, b, grade)))
 
-    assert [link.target_agenda_id for link in links] == (
-        [] if expected is None else [Tsid(expected)]
-    )
+    assert [link.target_agenda_id for link in links] == [Tsid(expected)]
+
+
+def test_관련_후보가_모두_이른_단계여도_최근_하나를_남깁니다() -> None:
+    a, b, c = point(1, 1), point(1, 2), point(2, 1)
+    links = chain_links((c,), (vote(c, a, "earlier"), vote(c, b, "earlier")))
+
+    assert [link.target_agenda_id for link in links] == [b.agenda_id]
 
 
 def test_순환과_없는_조상은_입력_범위에서_끊습니다() -> None:
@@ -88,7 +93,7 @@ def test_조상_탐색은_순환에서도_종료합니다() -> None:
 
 def test_같은_회의_동점은_나중_안건을_고릅니다() -> None:
     a, b, c = point(1, 1), point(1, 2), point(2, 1)
-    links = chain_links((c,), (a, b), (vote(c, b), vote(c, a)))
+    links = chain_links((c,), (vote(c, b), vote(c, a)))
 
     assert [link.target_agenda_id for link in links] == [b.agenda_id]
 
@@ -96,7 +101,7 @@ def test_같은_회의_동점은_나중_안건을_고릅니다() -> None:
 def test_뒤_안건을_앞_안건에_붙이는_판정은_버립니다() -> None:
     a, b = point(1, 1), point(1, 2)
 
-    assert chain_links((a,), (), (vote(a, b),)) == ()
+    assert chain_links((a,), (vote(a, b),)) == ()
 
 
 def test_안건_표현은_생성_요약없이_명제와_코드_결론을_읽습니다(meeting: MeetingInputDto) -> None:
