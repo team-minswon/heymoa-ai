@@ -91,3 +91,11 @@ isolated_dataset_titles_v5:
   scheduling: 기존 B-C-C-B가 끝난 뒤 v5 회차순차 실행; 추가 전체SUMMARY/명제생성 금지
   acceptance: 원래 업무문제/목표 보존, 잡담 잔여안건 및 지시문틀 복사 없음, 실습조작마다 과분할 재발 없음; 수동 내용대조
   scope: 앞기준 재사용의 품질진단; 통계적/지연 최적성 주장 없음
+isolated_dataset_titles_v6:
+  reason: 후보5가 RAG종료 한반복을10조작안건으로 과분할해 비채택(다음반복5); 서비스/제품 구별 추가문구를 되돌림
+  change: 후보4의 제목 지시는그대로, 안건밖 잔여요약의 강제묶음금지/null만 보완
+  inputs: 동일 고정 명제/발화 및 기존 짧은두사례; 중간 생성 호출 없음
+  order: 짧은두사례2반복을 먼저 읽어 과분할/업무주제훼손이 없을때만 실제데이터3건2반복
+  scheduling: 회차순차, 회차안 사례별 병렬2; 제품정책16불변, 지연비교근거 아님
+  runs: [candidate-v6-1, candidate-v6-2, isolated-v6-1, isolated-v6-2]
+  acceptance: 지시문틀/잔여잡담묶음없음, 업무대상과목표보존, 실습조작과분할재발없음; 명제소속을직접읽음
