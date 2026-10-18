@@ -82,3 +82,12 @@ P3 네 건은 후속으로 남깁니다. 공용 settler의 파싱·빈 답 실�
 - P3 rules-lint의 pair 이미지 환경 변수·fake-model import 경로 지적은 실제 제품 회귀가 없는 실행 장치라 수정하지 않는다. 관련 코드·사용처를 직접 대조했다. 회차5의 기존 P3는 유지한다.
 - 일반4776 passed·기존 xfailed1과 정적 검사, 새 이미지 pair100/100·8회의 root readback은 `1058af8d`/제품`bb7fb10a`의 별도 실행 증거다. 검토 대상까지 제품/테스트 변경0을 대조했다. 이후 이 검토 기록만 갱신하며 원시 입력·응답·결과는 `/tmp/app-604-agenda-boundary-links/review/`에 보존한다.
 - 연결 실험은25회의165안건 완료·마지막24안건 예산 중단이다. 전체26회의 완료 조건 미충족과 복합 안건 진단 누락을 plan §8.4와 S3 manifest에 명시했으며 이를 제품 기능 검사나 전체 의미 품질 통과로 바꾸지 않는다. 병합·배포·이슈 마감은 별도다.
+
+## 마감 준비 회차7 전체 — 65413b35
+
+- 작성 Codex, 검토 Claude CLI·읽기 전용이다. 별도 `feat/app-604/finalize-dev`의 최신 dev `7f55dfddc..65413b35` 전체155파일 diff와 기존 검증 소스2e2c0ed5 대비 upstream16파일 통합 diff를 함께 전달했다. PR274의 원래 HEAD2e2c0ed5와 검증 트리는 보존했으며 이 회차는 그 PR HEAD를 새로 검토한 것이 아니다.
+- PRO APP-924와 dev APP-924는 tree가 같아 rebase에서 중복을 건너뛰었다. 나머지137커밋의 range-diff는 모두 `=`이고, 기존 검증 소스와 새 소스의 차이는 APP-1128·APP-1138 로그/지표 변경의 stable patch-id와 같다.9파일을 수동으로 골라 덮지 않았다.
+- 새 전체 검사4782 passed·기존 관계 계약 xfailed1, Ruff·포맷·mypy·import-linter exit0을 확인한 뒤 리뷰를 실행했다. 계약은 c066982의 명시적 ref이며 docs main의 abstract 속성 부재는 YAML semantic 대조로 별도 기록했다.
+- 리뷰85.51초·exit0·is_error=false, **합의: 잔여 P1·P2 0건**이다. 새 프롬프트/메타데이터와 upstream 지표 라벨·span·로그 필터의 상호작용, 요약/관계/실패 격리·파싱·과거 보관본 경계를 대조했다. reviewer는 source capsule만 읽었고 검사 XML·pair·S3 원문은 열지 않았다.
+- 기존 P3 프로젝트 판정 부분 실패 노출·direct/earlier 출력 분류와 코드 선택 중복을 유지한다. rules-lint의 pair 환경 변수·import 경로 지적은 실행 장치이며 제품 회귀가 아니다. 주 세션이 with_links와 모델 호출 관측 원본·사용처를 다시 대조했다. 새 제품 패치는 없다.
+- 원시 입력·전체 diff·snapshot·최종 응답은 `/tmp/app-1151-pair/ai-finalize-dev/review/`, 새 검사와 로컬 이미지567파일 대조는 같은 상위 폴더에 보존한다. 기존 fixture pair100을 이 새 소스의 pair나 실제 모델 검증으로 세지 않는다. 실제 모델 pair·배포는 별도 비용/환경 답변과 고정 서버 인계 이후이며 아직 실행하지 않았다.

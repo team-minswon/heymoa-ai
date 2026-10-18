@@ -320,6 +320,10 @@ SUMMARY 전용 제목 변환과 실패 재시도를 고친 뒤 `227486e7`의 실
 
 ## 마지막 관문
 
+마감 준비의 최신 dev 기준은 별도 `feat/app-604/finalize-dev @ 65413b35`다. 기존2e2c0ed5 검증 트리와 PR274를 보존했다. PRO/dev APP-924의 동일 tree를 확인해 중복 rebase를 건너뛰고 나머지137커밋을 모두 같은 patch로 옮겼다. 기존 소스 대비 차이는 dev의 로그/지표 두 변경뿐이다. 새 전체4782 passed·기존 계약 xfailed1과 정적 검사 전문이 통과했고 [회차7 전체 검토](review.md)의 P1·P2는0이다. 새 AMD64 로컬 pair 이미지의567파일은 소스와 같으며 운영 ARM64 이미지와 구별한다. 근거는 `/tmp/app-1151-pair/ai-finalize-dev/`에 보존한다.
+
+사용자가 이후 실제 모델 pair와 배포까지 요청했다. 실행 소유권은 `/tmp/app-finalization/pair-agreement.md`와 `paid-pair-deploy-plan.md`에서 AI compose/runner·서버 독립 저장/조회·Web 실제 화면/PDF로 합의했다. 비용 상한·배포 환경 답변과 새 서버 고정 이미지/시작 신호가 아직 없으므로 유료 호출·스택·병합·배포·이슈 종료는 실행하지 않는다. fixture/실제 모델 결과와 비용, 배포 smoke 비용을 구분한다. 기존 연결 실험은 사용자 확정25회의 검증 범위와 미검증 한계를 유지한다.
+
 세션이 모든 단계 diff를 직접 검토한 뒤 `.agents/README.md`와 tester 역할·구현 skill의 tests.md를 읽고 독립 tester를 호출한다. 미커밋 변경과 실제 대상 SHA를 대조한다. tester는 실패·경계 테스트 및 검증 표를 내고 유료 eval을 실행하지 않는다.
 
 그 뒤 레지스트리 검증 전문 `uv run ruff check . && uv run mypy && uv run lint-imports --cache-dir .cache/import-linter && uv run pytest`와 `uv run ruff format --check .`를 실행한다. 계약 대조는 `DOCS_CONTRACT_REF=origin/docs/app-604/final-summary REQUIRE_CONTRACT_TESTS=1`로 건너뛰지 않고 실행한다. `uv run pytest -m "pair and not eval"`는 `PAIR_SERVER_IMAGE`로 선택한 APP-1151 고정 이미지로 저장·조회까지 확인한다. 이미지·상대 구현이 없어 못 돌면 미실행으로 남기고 마감하지 않는다.
