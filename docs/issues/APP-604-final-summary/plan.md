@@ -173,13 +173,29 @@ flowchart LR
 - 새 여섯 프롬프트는 옛 호출과 다른 키를 사용한다. 기존 배포의 activate_prompts 태스크가 마이그레이션 뒤·서비스 교체 전에 yml을 한 트랜잭션으로 등록·활성화한다. 실제 운영 활성화·배포는 하지 않았다. 정책·활성화 실패 경로 관련 188개가 통과했다.
 - `exp/app-604-transfer` @ `7a53902d`에 현재 제품 `3ea62779`의 답 포함 검증까지 반영한 비교 실험을 사전등록했다. 무료 선별에서 같은 회의 주입 양성 30개 중 후보 4개는 29개, 8개는 30개를 담았으며 더 큰 후보 수의 추가 회수는 없었다. 이는 검색 담김이고 모델 품질·지연 결론이 아니다. 운영 임베딩 대상은 고정 12묶음의 36회·서로 다른 본문 686개다. T2는 동결 9묶음의 전체 26회의·189안건을 읽고 과거 회의의 b3t r0 사슬만 공통 입력으로 고정했다. 과금 상한을 질문한 상태이며 유료 호출은 0건이다. 상한 미확정 record는 HTTP 클라이언트를 만들기 전에 거절함을 다시 확인했다.
 - 독립 tester가 빈 배열·일부 P/H 답 누락·한 번호 반복, 안건 후보 쌍 누락이 정상 무관으로 숨는 결함을 실제 SDK·그래프로 재현했다. `a868cec4`에서 전체 기대 답 포함을 검사하되 완전한 답의 중복은 기존 선별에 맡겼다. 명시적 무관·새항목 대조군은 유지한다. tester는 설정/대역 인자를 되읽는 검사 3개·41줄을 삭제하고 회귀 검사 12개·206줄을 추가했다(`d510c1c`, `2495e5b`, `8c06d1b`).
-- 새 짝 모델은 Settle·Prose·Overview·후보·조건 질문·안건 쌍을 실제 번호로 답한다. SDK→회의 그래프 검사 3개가 통과했고 옛 대역에서는 2개가 실패했다. 실서버 pair의 옛 칸·배정을 새 계약으로 이관해 18개가 수집된다. 수집과 모델 대역 검사는 APP-1151 실서버의 실행 성공이 아니다. APP-1151은 확인 시점에도 Todo이며 그 구현이 반영된 이미지의 저장·조회 검증은 남아 있다.
+- 새 짝 모델은 Settle·Prose·Overview·후보·조건 질문·안건 쌍을 실제 번호로 답한다. SDK→회의 그래프 검사 3개가 통과했고 옛 대역에서는 2개가 실패했다. 실서버 pair의 옛 칸·배정을 새 계약으로 이관해 18개가 수집된다. 수집과 모델 대역 검사는 APP-1151 실서버의 실행 성공이 아니다. 당시 APP-1151은 Todo였고 구현 이미지의 검증은 남아 있었다. 최신 실제 실행은 아래 §8.2에 기록한다.
 
 ### 8.2. APP-1151 고정 이미지와 실제 pair
 
 2026-10-18 서버 `5caa1905`와 이미지 `heymoa-app:app1151-5caa1905`가 준비됐다. AI 담당자가 독립 compose project·runner를 단독 실행하고 서버 담당자는 이미지 고정과 서버 오류 분석을 맡는다. 공유 증거는 `/tmp/app-1151-pair/`에 두며 키·env 원문은 남기지 않는다.
 
-pair compose와 이미지 존재 검사는 같은 선택 이미지 설정을 사용하고, 서버의 `ANALYSIS_FINAL_SUMMARY_INPUTS`를 pair에서 활성화한다. 실제 앱·SQS·HTTP·DB·callback을 쓰되 LLM은 로컬 fixture다. 요청 A SUMMARY와 요청 B RELATIONS·ITEM_ENRICHMENT, callback 원문과 public summary의 lead·안건 요약, project meeting-links의 APPROVED 끝점·판과 저장 안건 ID를 함께 대조한다. 빈 제목 채움·완료 업무 제외·previous 사슬은 실제 fixture가 해당 입력을 만들었는지 먼저 확인하고 검증 범위를 기록한다. 원래 pair 회귀도 실행하며 실패·skip를 통과로 세지 않는다.
+pair compose와 이미지 존재 검사는 같은 선택 이미지 설정을 사용하고, 서버의 `ANALYSIS_FINAL_SUMMARY_INPUTS`를 pair에서 활성화한다. 실제 앱·HTTP·DB·callback과 로컬 SQS 에뮬레이터를 쓰되 LLM은 로컬 fixture다. 요청 A SUMMARY와 요청 B RELATIONS·ITEM_ENRICHMENT, callback 원문과 public summary의 lead·안건 요약, project meeting-links의 APPROVED 끝점·판과 저장 안건 ID를 함께 대조한다. 빈 제목 채움·완료 업무 제외·previous 사슬은 실제 fixture가 해당 입력을 만들었는지 먼저 확인하고 검증 범위를 기록한다. 원래 pair 회귀도 실행하며 실패·skip를 통과로 세지 않는다.
+
+검증 대상은 AI 테스트 `7076d967`, AI 이미지 `heymoa-ai:app604-e6835e00`(`88b68ab0`), 서버 `5caa1905`와 이미지 ID `b1a4f458`이다. 이미지 빌드 뒤 AI 제품 소스·정책·마이그레이션은 같고 pair 설정·테스트만 바뀌었다. fake-model은 네이티브 `up --build`로 매번 다시 빌드하므로 태그를 불변 이미지 고정으로 부르지 않는다. 회차별 실제 이미지 ID와 소스 해시는 공유 manifest/result에 남긴다.
+
+| 실행 | 결과 | 근거 |
+|---|---|---|
+| 기존 회의 baseline | 18/18 통과 | `baseline-evidence/` 원문 보존 |
+| previous 단독·보강 회의 모듈 | 각각 1/1·30/30 통과 | `previous-isolated/`, `meeting-expanded/`; 새 DB에서 독립 실행 |
+| 재처리 A 단독 | 1/1 통과 | `reprocess-isolated/`; 새 DB |
+| 전체 pair 재실행 | 100/100 통과, 실패·오류·skip0 | `full-pair-r2/`, native254.96초, exit0 |
+| 보강 단언의 응답 변조 | 24/24와 재처리3/3 검출 | 정상 대조군 통과 뒤 실제 HTTP/SQL 응답 복사본 한 필드 변경으로 AssertionError; DB·제품 소스 변경 없음 |
+
+전체 pair 첫 실행은99/100이었다. `test_live_reprocess.py`가 화자 분리 잡 없는 A에 옛 SUMMARY+RELATIONS를 기대했다. 서버 담당자와 실제 요청1건의 `[SUMMARY]`, TERMINAL/SUMMARY 성공, 공개 REVIEWABLE·후속영역 SKIPPED, 고정 dispatch 소스를 대조해 테스트 이관 누락으로 확인했다. `7076d967`에서 요청 원문·callback·public flow를 함께 단언하고 fresh DB 단독/전체를 다시 실행했다. 서버·AI 제품 코드는 바꾸지 않았다.
+
+서버 담당자의 최종 독립 조회와 주 세션의 별도 실행이 모두 통과했다. 최종 읽기 대조는 회의8건의 lead/headline·안건 제목/요약 원문 일치와 주요 두 회의의 안건 ID 원문 일치, 공개 conflicts8·meetingLinks6·agendaLinks8, APPROVED itemId/revision/kind/reason/evidence와 실제 저장 안건 양끝을 확인했다. 이전 업무 입력의 실제 OPEN과 비어 있지 않은 previous32건, 빈 제목 채움·기존 제목 보존도 확인했다. 영구 pair는 요청 B 양쪽 영역 성공 전후의 승인 업무8열(id/revision/status/내용/담당3/기한)을 비교한다. 공유 증거는 `/tmp/app-1151-pair/`이며 원문에는 요청 입력·callback만 남기고 자격 증명을 포함하지 않는다.
+
+미검증 범위는 실제 LLM 품질·운영 성능, 같은 회의 임시 ref 관계, COMPLETED/CANCELLED 업무, 옛 packet의 실제 서버 왕복이다. 일반 전체 검사는 처음 채팅 취소·잠금 대기5실패(4749통과·1xfailed)가 있었고 원인은 미확정이다. 관련 모듈은 수정 없이10통과, pair 기동과 겹치지 않은 전체 재실행은4754통과·1xfailed(exit0,276.19초)다. 첫 실패는 지우지 않고 `ai-gate-investigation.md`에 보존한다. 계약3570618은 fetch한 docs `origin/main@a16a4e0c`에 아직 포함되지 않았다.
 
 ### 비교 실험의 최종 선택
 
@@ -211,13 +227,13 @@ SUMMARY 전용 제목 변환과 실패 재시도를 고친 뒤 `227486e7`의 실
 | 계약 대조 | 8 passed, exit 0 | 기본 origin/main에서는 새 abstract의 minLength 차이 1건이 실패한다. 계약 브랜치를 main에 반영하기 전까지 해소된 것으로 쓰지 않는다 |
 | 전체 Ruff·포맷·타입·의존 | 모두 exit 0 | `cd3d441b`, 1368개 포맷 확인, mypy 1333개 파일, import 계약 12 kept/0 broken |
 | 최종 독립 리뷰 | 전체 범위 P1·P2 0건 | `271517db`, 새 Claude CLI·읽기 전용·고정 archive,492.08초·exit0·is_error=false. 이전 P2 해소와 후속 P3 네 건은 [review.md](review.md)에 기록한다 |
-| 계약 main·실서버 pair | 미완료 | 초안 PR은 [#274](https://github.com/team-minswon/heymoa-ai/pull/274)다. 계약3570618은 docs main 반영 전이며 APP-1151 구현 이미지가 없어 실서버 pair는 미실행이다. 병합·배포하지 않는다 |
+| 계약 main·실서버 pair | 실제 pair100/100 통과·계약 main 대기 | 최신 실행·재시도·미검증 범위는 §8.2에 기록한다. [#274](https://github.com/team-minswon/heymoa-ai/pull/274)는 Draft이며 계약 main 반영과 최신 HEAD 전체 검토를 병합 전 대조한다 |
 
 ## 마지막 관문
 
 세션이 모든 단계 diff를 직접 검토한 뒤 `.agents/README.md`와 tester 역할·구현 skill의 tests.md를 읽고 독립 tester를 호출한다. 미커밋 변경과 실제 대상 SHA를 대조한다. tester는 실패·경계 테스트 및 검증 표를 내고 유료 eval을 실행하지 않는다.
 
-그 뒤 레지스트리 검증 전문 `uv run ruff check . && uv run mypy && uv run lint-imports --cache-dir .cache/import-linter && uv run pytest`와 `uv run ruff format --check .`를 실행한다. 계약 대조는 `DOCS_CONTRACT_REF=origin/docs/app-604/final-summary REQUIRE_CONTRACT_TESTS=1`로 건너뛰지 않고 실행한다. `uv run pytest -m "pair and not eval"`는 APP-1151 구현이 반영된 `heymoa-app:local` 이미지로 저장·조회까지 확인한다. 이미지·상대 구현이 없어 못 돌면 미실행으로 남기고 마감하지 않는다.
+그 뒤 레지스트리 검증 전문 `uv run ruff check . && uv run mypy && uv run lint-imports --cache-dir .cache/import-linter && uv run pytest`와 `uv run ruff format --check .`를 실행한다. 계약 대조는 `DOCS_CONTRACT_REF=origin/docs/app-604/final-summary REQUIRE_CONTRACT_TESTS=1`로 건너뛰지 않고 실행한다. `uv run pytest -m "pair and not eval"`는 `PAIR_SERVER_IMAGE`로 선택한 APP-1151 고정 이미지로 저장·조회까지 확인한다. 이미지·상대 구현이 없어 못 돌면 미실행으로 남기고 마감하지 않는다.
 
 기존 T1~T4의 실험 입력·정답·manifest·결과를 비교 근거로 보존한다. 7.1의 변경 구성 비교 실험을 완료하고 선택한 정책의 품질·지연·실비·한계를 기록한다. 이관 코드의 출력·실패 격리·병렬 실행도 확인한다. 과금 실행은 승인한 누적 상한을 넘겨 진행하지 않는다. 검사 넷과 diff 직접 검토 뒤 아티팩트를 커밋하고 APP → PRO PR을 연 뒤 독립 리뷰한다. APP-1151 이미지가 아직 없으면 그 사실을 draft PR에 명시하고 검토를 진행하되, 실서버 짝 검증 전에는 병합·배포·이슈 마감을 하지 않는다. 배포는 계약→APP-1151 server→AI→APP-1152 web→옛 칸 제거 순서를 지킨다.
 
