@@ -82,3 +82,12 @@ isolated_dataset_titles:
   scope: 제품 안건 확정 어댑터만 호출; 제목의 구체성/업무 의미/소속/불필요한 단계 분할 수동 대조; 지연 최적성 주장 없음
   storage: 기존 실험 결과 S3 버킷에 해당 단계의 입력/요청/출력/비용/선정 근거만 업로드; 자격 증명/전체 SUMMARY 중간 산출 제외
   budget: 동일 승인10USD continuation-6 원장, 보수적 잔액1.18152989USD 안에서 진행
+isolated_dataset_titles_v5:
+  reason: 후보4의 실제 업무 회의 한 반복에서 회의 운영/개인 대화를 별도 안건으로 묶고 서비스 대상이 불분명한 제목을 확인
+  change: 남은 안건밖 요약은null, 강제묶음 금지; 여러서비스/제품이면 제목에서 어느 대상인지 구별
+  inputs: 동일 고정 명제/발화3건 + 기존 짧은 RAG/일반업무2건
+  sites: 동일 closing/none 및 final/medium만 호출
+  runs: [isolated-v5-1, isolated-v5-2, candidate-v5-1, candidate-v5-2]
+  scheduling: 기존 B-C-C-B가 끝난 뒤 v5 회차순차 실행; 추가 전체SUMMARY/명제생성 금지
+  acceptance: 원래 업무문제/목표 보존, 잡담 잔여안건 및 지시문틀 복사 없음, 실습조작마다 과분할 재발 없음; 수동 내용대조
+  scope: 앞기준 재사용의 품질진단; 통계적/지연 최적성 주장 없음
