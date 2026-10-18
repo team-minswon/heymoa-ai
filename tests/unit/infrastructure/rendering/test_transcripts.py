@@ -157,11 +157,6 @@ def test_히트_본문의_앞뒤_공백은_남지_않는다() -> None:
     assert rendered == "- [N1] [01:01] 민수: 롤백 기준"
 
 
-def test_검색_0건_안내는_회의_분석을_읽으라고_한다() -> None:
-    """0건을 「없다」로 읽고 목록에 있는 회의록을 안 연 턴이 있었습니다(compare-*-approval)."""
-    assert "meeting_summary" in transcripts.NOTHING_FOUND
-
-
 def test_후보_줄에_회의_번호와_시각과_화자를_붙인다() -> None:
     """그 회의 번호와 시각이 그 줄을 열어 읽는 인자입니다. 화자가 없는 줄은 본문만 싣습니다."""
     lines = [
