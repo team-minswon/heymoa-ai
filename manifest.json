@@ -1,6 +1,6 @@
 {
   "status": "completed",
-  "definition_sha256": "333267f2836f3231593258f9424ec92d8a456124284d86c22722e789076b156e",
+  "definition_sha256": "5c8eeadbf7ed60bd0c5ec86eb2730ad4318a77c7ca5fd9ca9c66bac9db380d77",
   "inputs_sha256": "93f246c620084ba73bbdffefc9e953bc538befeb0e85af77e25a0ad4b145af9c",
   "baseline": "a9fe7a6a4f20800d8926bad2e56f95317859b911",
   "selected_product_commit": "be676e3b",
@@ -11,7 +11,7 @@
   "actual_usd": "0.012939600",
   "unpriced_calls": 0,
   "failed_records": 0,
-  "remaining_estimated_usd": "1.27572346",
+  "remaining_estimated_usd": "1.18152989",
   "evidence_root": "/tmp/app-604-agenda-title-quality",
   "runs": [
     {
@@ -829,5 +829,101 @@
       }
     }
   ],
-  "selected_source_matches_product": true
+  "selected_source_matches_product": true,
+  "summary_followup": [
+    {
+      "condition": "summary-title-current",
+      "meetings": 3,
+      "failed_meetings": 1,
+      "transport_attempts": 54,
+      "http_successes": 30,
+      "errors": 24,
+      "actual_usd": "0.023826090",
+      "seconds": [
+        35.450742914981674,
+        47.661566939001204,
+        45.15781286498532
+      ],
+      "sections": [
+        2,
+        6,
+        12
+      ],
+      "agenda_links": [
+        0,
+        3,
+        0
+      ],
+      "remaining_estimated_usd": "1.22824882",
+      "stopped_by": "진행 중인 호출의 예약을 뺀 잔액 0.06773287 USD가 다음 호출 최대 추정 비용 0.12957100 USD보다 작습니다",
+      "scope": "actual product SUMMARY graph; second condition measurement HTTP4, product call capacity16; content gold/DB/server excluded"
+    },
+    {
+      "condition": "summary-title-current-http4",
+      "meetings": 3,
+      "failed_meetings": 0,
+      "transport_attempts": 33,
+      "http_successes": 33,
+      "errors": 0,
+      "actual_usd": "0.023446835",
+      "seconds": [
+        31.84549100699951,
+        57.279663771012565,
+        73.42456281499472
+      ],
+      "sections": [
+        2,
+        5,
+        9
+      ],
+      "agenda_links": [
+        0,
+        3,
+        0
+      ],
+      "remaining_estimated_usd": "1.18152989",
+      "stopped_by": null,
+      "scope": "actual product SUMMARY graph; second condition measurement HTTP4, product call capacity16; content gold/DB/server excluded"
+    }
+  ],
+  "filter_replay": {
+    "valid": true,
+    "meetings": 3,
+    "same_request_multiset": true,
+    "matched_calls": 33,
+    "changes": [
+      {
+        "meeting": "ES2002d",
+        "path": "result.abstract",
+        "change": "trailing space + standalone slash removed"
+      }
+    ],
+    "source_commit": "37d39f165aa2bed00671363786604224663dfa61",
+    "new_provider_calls": 0,
+    "mode": "replay",
+    "result_sha256": "914aa40ba5be0d81c7d8fa3f72e90960dd93240ee86c1b3fe74ad7cbf895abfb"
+  },
+  "paid_total_actual_usd": "0.060212525",
+  "paid_successful_http_calls": 103,
+  "summary_scope": "HTTP16 long case was invalid because maximum-cost reservations exhausted; HTTP4 quality-only second run3/3; same33 captured requests replayed with new filter, one abstract trailing slash removed, all other output unchanged; no original RAG transcript replay or statistical claim",
+  "summary_raw_sha256": {
+    "summary-title-current": {
+      "manifest.json": "d1f3482301dc0961e2f62d795f589cef8ca958f38fcbf73c40b64ceae6305491",
+      "meetings.jsonl": "9bb9cb228fee77ffaffa0137e50b114978ebcfcef9a044a99bae47d27f942c07",
+      "calls.jsonl": "9f7bedd126ee62ee97cfd4f2af1a375c65dd02ead92c1701dd6537bb95383c30",
+      "runtime.json": "2801665270ee48382a9e45e69804d19ab3e16020d2e4cf62e5cb5124cc9f7185"
+    },
+    "summary-title-current-http4": {
+      "manifest.json": "d1f3482301dc0961e2f62d795f589cef8ca958f38fcbf73c40b64ceae6305491",
+      "meetings.jsonl": "f7a80cabd3ed844c85763abb4ec78e634d0fdb69df0d2d25a14c24743e3627ee",
+      "calls.jsonl": "73de26940995b8040f64f053f3397d1dd80fbde85edd62f178068ca18ca2205c",
+      "runtime.json": "7e9da488fbfce9a012e4f84a655001498925fac08781264ffc628f0c4a902cb7"
+    },
+    "summary-title-filter-replay": {
+      "manifest.json": "45a52217eff1cb982491e705aac28f3964645a44a0a18aa22b69025cb11b8291",
+      "meetings.jsonl": "914aa40ba5be0d81c7d8fa3f72e90960dd93240ee86c1b3fe74ad7cbf895abfb",
+      "calls.jsonl": "51cf5e505daad43540b8960749c6ec1a55a46aa0534df4ec1e6b9e6b4045fbcb",
+      "runtime.json": "e93ed430cd9e7782e779fbead0039b29a0cf72d47d11bb8735f7fd23acf5518f"
+    }
+  }
 }
