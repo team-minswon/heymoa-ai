@@ -1,8 +1,833 @@
 {
-  "status": "preregistered",
-  "definition_sha256": "847dc958cf4302b51ebb4d44e096eb53b43191794570100637cd898a12a66ee2",
+  "status": "completed",
+  "definition_sha256": "333267f2836f3231593258f9424ec92d8a456124284d86c22722e789076b156e",
   "inputs_sha256": "93f246c620084ba73bbdffefc9e953bc538befeb0e85af77e25a0ad4b145af9c",
   "baseline": "a9fe7a6a4f20800d8926bad2e56f95317859b911",
-  "candidate": "152463bf",
-  "paid_started": false
+  "selected_product_commit": "be676e3b",
+  "selected": "candidate-v4",
+  "selection_reason": "종료 기준6/6과 초기 후보10/10·10/7·10/9의 과분할을 대조해 마지막5/5를 선택. final은 기준1/1 대비2/2로 구체적인 두 주제, 일반 업무는 전 조건2/2 보존. 개수 자체를 정답으로 보지 않고 소속 명제와 실제 제목을 수동 확인.",
+  "scope": "two reconstructed cases x two real product settling sites x two repeats; no original transcript, DB, server, statistical or latency claim",
+  "http_calls": 40,
+  "actual_usd": "0.012939600",
+  "unpriced_calls": 0,
+  "failed_records": 0,
+  "remaining_estimated_usd": "1.27572346",
+  "evidence_root": "/tmp/app-604-agenda-title-quality",
+  "runs": [
+    {
+      "name": "baseline-1",
+      "manifest": {
+        "condition": "baseline",
+        "repeat": 1,
+        "source_root": "/tmp/app-604-agenda-title-quality/baseline/src",
+        "source_sha256": {
+          "heymoa/infrastructure/agent/agendas/model_io.py": "1fdfb57719651a75b1a1aff9546c5b3871fbb6dd8eaace8004bd46d483a3aac2",
+          "heymoa/infrastructure/policies/prompts.yml": "14d2be3dda3aa695a3b4cd172d426cb6c930270533a09f759af2c6d2c163ac68"
+        },
+        "input_sha256": "93f246c620084ba73bbdffefc9e953bc538befeb0e85af77e25a0ad4b145af9c",
+        "policy": {
+          "every_batches": 4,
+          "relation_every_batches": 4,
+          "fresh_until_proposals": 60,
+          "representatives": 3,
+          "empty_attempts": 3,
+          "lease_seconds": 240.0,
+          "poll_seconds": 5.0,
+          "live": {
+            "model": "openai/gpt-6-luna",
+            "providers": [],
+            "effort": "none",
+            "prompt": "agenda/settle",
+            "timeout_seconds": 60.0
+          },
+          "relation": {
+            "model": "openai/gpt-6-luna",
+            "providers": [],
+            "effort": "none",
+            "prompt": "live/relate",
+            "timeout_seconds": 60.0
+          },
+          "closing": {
+            "model": "openai/gpt-6-luna",
+            "providers": [],
+            "effort": "none",
+            "prompt": "live/agenda_close",
+            "timeout_seconds": 60.0
+          },
+          "relation_candidates": {
+            "sources": [
+              "STATUS_REPORT",
+              "ISSUE",
+              "INSIGHT"
+            ],
+            "targets": [
+              "DECISION"
+            ],
+            "near_sequences": 60,
+            "agenda_groups": 1,
+            "retrieved": 2,
+            "max_candidates": 30,
+            "semantic_weight": 0.5,
+            "distance_weight": 0.25,
+            "near_bonus": 0.25,
+            "kind_bonus": {
+              "INSIGHT": 0.5
+            }
+          },
+          "final": {
+            "model": "openai/gpt-6-luna",
+            "providers": [],
+            "effort": "medium",
+            "prompt": "agenda/settle",
+            "timeout_seconds": 60.0
+          },
+          "handoff_wait_seconds": 45.0,
+          "final_budget_seconds": 60.0
+        },
+        "scope": "reconstructed examples; actual product settler and model; no DB/server/full transcript replay"
+      },
+      "actual_usd": "0.001470450",
+      "http_calls": 4,
+      "records_sha256": "595b8b2d0ab093fa1412b90adbf5a8d4b5a9b40966709074619ad893db73a40f",
+      "calls_sha256": "786dd2cc65c950443e0cb8f241e9d9513c58432702d318830ada12ea0360bc3a",
+      "rag_agenda_counts": {
+        "closing": 6,
+        "final": 1
+      }
+    },
+    {
+      "name": "baseline-2",
+      "manifest": {
+        "condition": "baseline",
+        "repeat": 2,
+        "source_root": "/tmp/app-604-agenda-title-quality/baseline/src",
+        "source_sha256": {
+          "heymoa/infrastructure/agent/agendas/model_io.py": "1fdfb57719651a75b1a1aff9546c5b3871fbb6dd8eaace8004bd46d483a3aac2",
+          "heymoa/infrastructure/policies/prompts.yml": "14d2be3dda3aa695a3b4cd172d426cb6c930270533a09f759af2c6d2c163ac68"
+        },
+        "input_sha256": "93f246c620084ba73bbdffefc9e953bc538befeb0e85af77e25a0ad4b145af9c",
+        "policy": {
+          "every_batches": 4,
+          "relation_every_batches": 4,
+          "fresh_until_proposals": 60,
+          "representatives": 3,
+          "empty_attempts": 3,
+          "lease_seconds": 240.0,
+          "poll_seconds": 5.0,
+          "live": {
+            "model": "openai/gpt-6-luna",
+            "providers": [],
+            "effort": "none",
+            "prompt": "agenda/settle",
+            "timeout_seconds": 60.0
+          },
+          "relation": {
+            "model": "openai/gpt-6-luna",
+            "providers": [],
+            "effort": "none",
+            "prompt": "live/relate",
+            "timeout_seconds": 60.0
+          },
+          "closing": {
+            "model": "openai/gpt-6-luna",
+            "providers": [],
+            "effort": "none",
+            "prompt": "live/agenda_close",
+            "timeout_seconds": 60.0
+          },
+          "relation_candidates": {
+            "sources": [
+              "ISSUE",
+              "INSIGHT",
+              "STATUS_REPORT"
+            ],
+            "targets": [
+              "DECISION"
+            ],
+            "near_sequences": 60,
+            "agenda_groups": 1,
+            "retrieved": 2,
+            "max_candidates": 30,
+            "semantic_weight": 0.5,
+            "distance_weight": 0.25,
+            "near_bonus": 0.25,
+            "kind_bonus": {
+              "INSIGHT": 0.5
+            }
+          },
+          "final": {
+            "model": "openai/gpt-6-luna",
+            "providers": [],
+            "effort": "medium",
+            "prompt": "agenda/settle",
+            "timeout_seconds": 60.0
+          },
+          "handoff_wait_seconds": 45.0,
+          "final_budget_seconds": 60.0
+        },
+        "scope": "reconstructed examples; actual product settler and model; no DB/server/full transcript replay"
+      },
+      "actual_usd": "0.00059232",
+      "http_calls": 4,
+      "records_sha256": "dbec6841f0cf2587de9de7127c9f7fa0ab7fb2b80bebed25329f64ee2ce7e7e5",
+      "calls_sha256": "d6dd18863347ef081a5778296e500c20d96759d0a40929dadd1c1372f180db6b",
+      "rag_agenda_counts": {
+        "closing": 6,
+        "final": 1
+      }
+    },
+    {
+      "name": "candidate-1",
+      "manifest": {
+        "condition": "candidate",
+        "repeat": 1,
+        "source_root": "/home/min/Projects/HeyMoa/heymoa-ai/.worktrees/app-604-agenda-title-quality/src",
+        "source_sha256": {
+          "heymoa/infrastructure/agent/agendas/model_io.py": "4ef30e3c592e9a394adacd324d3278aa412372a23a7e8a0b2eb05126bc0c6aea",
+          "heymoa/infrastructure/policies/prompts.yml": "84f8c794beae34f0282f30a79e7ff1e5fe9abf5ff634dbd4143e472e15550619"
+        },
+        "input_sha256": "93f246c620084ba73bbdffefc9e953bc538befeb0e85af77e25a0ad4b145af9c",
+        "policy": {
+          "every_batches": 4,
+          "relation_every_batches": 4,
+          "fresh_until_proposals": 60,
+          "representatives": 3,
+          "empty_attempts": 3,
+          "lease_seconds": 240.0,
+          "poll_seconds": 5.0,
+          "live": {
+            "model": "openai/gpt-6-luna",
+            "providers": [],
+            "effort": "none",
+            "prompt": "agenda/settle",
+            "timeout_seconds": 60.0
+          },
+          "relation": {
+            "model": "openai/gpt-6-luna",
+            "providers": [],
+            "effort": "none",
+            "prompt": "live/relate",
+            "timeout_seconds": 60.0
+          },
+          "closing": {
+            "model": "openai/gpt-6-luna",
+            "providers": [],
+            "effort": "none",
+            "prompt": "live/agenda_close",
+            "timeout_seconds": 60.0
+          },
+          "relation_candidates": {
+            "sources": [
+              "STATUS_REPORT",
+              "ISSUE",
+              "INSIGHT"
+            ],
+            "targets": [
+              "DECISION"
+            ],
+            "near_sequences": 60,
+            "agenda_groups": 1,
+            "retrieved": 2,
+            "max_candidates": 30,
+            "semantic_weight": 0.5,
+            "distance_weight": 0.25,
+            "near_bonus": 0.25,
+            "kind_bonus": {
+              "INSIGHT": 0.5
+            }
+          },
+          "final": {
+            "model": "openai/gpt-6-luna",
+            "providers": [],
+            "effort": "medium",
+            "prompt": "agenda/settle",
+            "timeout_seconds": 60.0
+          },
+          "handoff_wait_seconds": 45.0,
+          "final_budget_seconds": 60.0
+        },
+        "scope": "reconstructed examples; actual product settler and model; no DB/server/full transcript replay"
+      },
+      "actual_usd": "0.001625950",
+      "http_calls": 4,
+      "records_sha256": "f0c3cf566d04865df22019a7d1acab17dcc943d1981bb6c44504be69f91cba3a",
+      "calls_sha256": "321de141f800ae3fbe540174f7c502479e66ca718482f3674fb44ee0dd27e966",
+      "rag_agenda_counts": {
+        "closing": 10,
+        "final": 3
+      }
+    },
+    {
+      "name": "candidate-2",
+      "manifest": {
+        "condition": "candidate",
+        "repeat": 2,
+        "source_root": "/home/min/Projects/HeyMoa/heymoa-ai/.worktrees/app-604-agenda-title-quality/src",
+        "source_sha256": {
+          "heymoa/infrastructure/agent/agendas/model_io.py": "4ef30e3c592e9a394adacd324d3278aa412372a23a7e8a0b2eb05126bc0c6aea",
+          "heymoa/infrastructure/policies/prompts.yml": "84f8c794beae34f0282f30a79e7ff1e5fe9abf5ff634dbd4143e472e15550619"
+        },
+        "input_sha256": "93f246c620084ba73bbdffefc9e953bc538befeb0e85af77e25a0ad4b145af9c",
+        "policy": {
+          "every_batches": 4,
+          "relation_every_batches": 4,
+          "fresh_until_proposals": 60,
+          "representatives": 3,
+          "empty_attempts": 3,
+          "lease_seconds": 240.0,
+          "poll_seconds": 5.0,
+          "live": {
+            "model": "openai/gpt-6-luna",
+            "providers": [],
+            "effort": "none",
+            "prompt": "agenda/settle",
+            "timeout_seconds": 60.0
+          },
+          "relation": {
+            "model": "openai/gpt-6-luna",
+            "providers": [],
+            "effort": "none",
+            "prompt": "live/relate",
+            "timeout_seconds": 60.0
+          },
+          "closing": {
+            "model": "openai/gpt-6-luna",
+            "providers": [],
+            "effort": "none",
+            "prompt": "live/agenda_close",
+            "timeout_seconds": 60.0
+          },
+          "relation_candidates": {
+            "sources": [
+              "INSIGHT",
+              "STATUS_REPORT",
+              "ISSUE"
+            ],
+            "targets": [
+              "DECISION"
+            ],
+            "near_sequences": 60,
+            "agenda_groups": 1,
+            "retrieved": 2,
+            "max_candidates": 30,
+            "semantic_weight": 0.5,
+            "distance_weight": 0.25,
+            "near_bonus": 0.25,
+            "kind_bonus": {
+              "INSIGHT": 0.5
+            }
+          },
+          "final": {
+            "model": "openai/gpt-6-luna",
+            "providers": [],
+            "effort": "medium",
+            "prompt": "agenda/settle",
+            "timeout_seconds": 60.0
+          },
+          "handoff_wait_seconds": 45.0,
+          "final_budget_seconds": 60.0
+        },
+        "scope": "reconstructed examples; actual product settler and model; no DB/server/full transcript replay"
+      },
+      "actual_usd": "0.00103870",
+      "http_calls": 4,
+      "records_sha256": "99b77a10b4c328b7d49e583ed97e40f41ae1bda206bcca9194bda91f260b9f55",
+      "calls_sha256": "e7ec838a5b9d2f85a91da3bcb344c05795b04884e66e7579bf772b060bd5044d",
+      "rag_agenda_counts": {
+        "closing": 10,
+        "final": 2
+      }
+    },
+    {
+      "name": "candidate-v2-1",
+      "manifest": {
+        "condition": "candidate-v2",
+        "repeat": 1,
+        "source_root": "/home/min/Projects/HeyMoa/heymoa-ai/.worktrees/app-604-agenda-title-quality/src",
+        "source_sha256": {
+          "heymoa/infrastructure/agent/agendas/model_io.py": "4ef30e3c592e9a394adacd324d3278aa412372a23a7e8a0b2eb05126bc0c6aea",
+          "heymoa/infrastructure/policies/prompts.yml": "dd8ed29c09a7d65ffdd8d7a5405cd079570a0dec91fa4969b0787a4b5264d12a"
+        },
+        "input_sha256": "93f246c620084ba73bbdffefc9e953bc538befeb0e85af77e25a0ad4b145af9c",
+        "policy": {
+          "every_batches": 4,
+          "relation_every_batches": 4,
+          "fresh_until_proposals": 60,
+          "representatives": 3,
+          "empty_attempts": 3,
+          "lease_seconds": 240.0,
+          "poll_seconds": 5.0,
+          "live": {
+            "model": "openai/gpt-6-luna",
+            "providers": [],
+            "effort": "none",
+            "prompt": "agenda/settle",
+            "timeout_seconds": 60.0
+          },
+          "relation": {
+            "model": "openai/gpt-6-luna",
+            "providers": [],
+            "effort": "none",
+            "prompt": "live/relate",
+            "timeout_seconds": 60.0
+          },
+          "closing": {
+            "model": "openai/gpt-6-luna",
+            "providers": [],
+            "effort": "none",
+            "prompt": "live/agenda_close",
+            "timeout_seconds": 60.0
+          },
+          "relation_candidates": {
+            "sources": [
+              "INSIGHT",
+              "ISSUE",
+              "STATUS_REPORT"
+            ],
+            "targets": [
+              "DECISION"
+            ],
+            "near_sequences": 60,
+            "agenda_groups": 1,
+            "retrieved": 2,
+            "max_candidates": 30,
+            "semantic_weight": 0.5,
+            "distance_weight": 0.25,
+            "near_bonus": 0.25,
+            "kind_bonus": {
+              "INSIGHT": 0.5
+            }
+          },
+          "final": {
+            "model": "openai/gpt-6-luna",
+            "providers": [],
+            "effort": "medium",
+            "prompt": "agenda/settle",
+            "timeout_seconds": 60.0
+          },
+          "handoff_wait_seconds": 45.0,
+          "final_budget_seconds": 60.0
+        },
+        "scope": "reconstructed examples; actual product settler and model; no DB/server/full transcript replay"
+      },
+      "actual_usd": "0.002104950",
+      "http_calls": 4,
+      "records_sha256": "f9f5544eb87ddda2d4756022f2a1061ac34a613c186f369eaa4a1b1c212f8d54",
+      "calls_sha256": "534dcbfef19f27d631fbe0d25ef0b6d92de587aa8efdb515876805c47fac96ae",
+      "rag_agenda_counts": {
+        "closing": 10,
+        "final": 4
+      }
+    },
+    {
+      "name": "candidate-v2-2",
+      "manifest": {
+        "condition": "candidate-v2",
+        "repeat": 2,
+        "source_root": "/home/min/Projects/HeyMoa/heymoa-ai/.worktrees/app-604-agenda-title-quality/src",
+        "source_sha256": {
+          "heymoa/infrastructure/agent/agendas/model_io.py": "4ef30e3c592e9a394adacd324d3278aa412372a23a7e8a0b2eb05126bc0c6aea",
+          "heymoa/infrastructure/policies/prompts.yml": "dd8ed29c09a7d65ffdd8d7a5405cd079570a0dec91fa4969b0787a4b5264d12a"
+        },
+        "input_sha256": "93f246c620084ba73bbdffefc9e953bc538befeb0e85af77e25a0ad4b145af9c",
+        "policy": {
+          "every_batches": 4,
+          "relation_every_batches": 4,
+          "fresh_until_proposals": 60,
+          "representatives": 3,
+          "empty_attempts": 3,
+          "lease_seconds": 240.0,
+          "poll_seconds": 5.0,
+          "live": {
+            "model": "openai/gpt-6-luna",
+            "providers": [],
+            "effort": "none",
+            "prompt": "agenda/settle",
+            "timeout_seconds": 60.0
+          },
+          "relation": {
+            "model": "openai/gpt-6-luna",
+            "providers": [],
+            "effort": "none",
+            "prompt": "live/relate",
+            "timeout_seconds": 60.0
+          },
+          "closing": {
+            "model": "openai/gpt-6-luna",
+            "providers": [],
+            "effort": "none",
+            "prompt": "live/agenda_close",
+            "timeout_seconds": 60.0
+          },
+          "relation_candidates": {
+            "sources": [
+              "ISSUE",
+              "INSIGHT",
+              "STATUS_REPORT"
+            ],
+            "targets": [
+              "DECISION"
+            ],
+            "near_sequences": 60,
+            "agenda_groups": 1,
+            "retrieved": 2,
+            "max_candidates": 30,
+            "semantic_weight": 0.5,
+            "distance_weight": 0.25,
+            "near_bonus": 0.25,
+            "kind_bonus": {
+              "INSIGHT": 0.5
+            }
+          },
+          "final": {
+            "model": "openai/gpt-6-luna",
+            "providers": [],
+            "effort": "medium",
+            "prompt": "agenda/settle",
+            "timeout_seconds": 60.0
+          },
+          "handoff_wait_seconds": 45.0,
+          "final_budget_seconds": 60.0
+        },
+        "scope": "reconstructed examples; actual product settler and model; no DB/server/full transcript replay"
+      },
+      "actual_usd": "0.00108828",
+      "http_calls": 4,
+      "records_sha256": "3d5b310c39aedf355b9163006e266435ecc6ba17573b4f0bc6b885d97e93ae73",
+      "calls_sha256": "66fdde04e08675eea53443005f36e23f150ae2cdd7fa392f943706cb76dcd3e8",
+      "rag_agenda_counts": {
+        "closing": 7,
+        "final": 2
+      }
+    },
+    {
+      "name": "candidate-v3-1",
+      "manifest": {
+        "condition": "candidate-v3",
+        "repeat": 1,
+        "runner_sha256": "5899d6b63da7e7b656f982e361e34cbeb47c8fc6351f46fb25a50cff14aa878b",
+        "source_root": "/home/min/Projects/HeyMoa/heymoa-ai/.worktrees/app-604-agenda-title-quality/src",
+        "source_sha256": {
+          "heymoa/infrastructure/agent/agendas/model_io.py": "dd7560084ef1132cf766b9b0ba5a4a2e9230155d025aaa99cecdcc933efdd4d8",
+          "heymoa/infrastructure/policies/prompts.yml": "a676bf54cf7b47f8df45c7c06a228907d433cbc5279b708b8cd5de668cc23700"
+        },
+        "input_sha256": "93f246c620084ba73bbdffefc9e953bc538befeb0e85af77e25a0ad4b145af9c",
+        "policy": {
+          "every_batches": 4,
+          "relation_every_batches": 4,
+          "fresh_until_proposals": 60,
+          "representatives": 3,
+          "empty_attempts": 3,
+          "lease_seconds": 240.0,
+          "poll_seconds": 5.0,
+          "live": {
+            "model": "openai/gpt-6-luna",
+            "providers": [],
+            "effort": "none",
+            "prompt": "agenda/settle",
+            "timeout_seconds": 60.0
+          },
+          "relation": {
+            "model": "openai/gpt-6-luna",
+            "providers": [],
+            "effort": "none",
+            "prompt": "live/relate",
+            "timeout_seconds": 60.0
+          },
+          "closing": {
+            "model": "openai/gpt-6-luna",
+            "providers": [],
+            "effort": "none",
+            "prompt": "live/agenda_close",
+            "timeout_seconds": 60.0
+          },
+          "relation_candidates": {
+            "sources": [
+              "STATUS_REPORT",
+              "ISSUE",
+              "INSIGHT"
+            ],
+            "targets": [
+              "DECISION"
+            ],
+            "near_sequences": 60,
+            "agenda_groups": 1,
+            "retrieved": 2,
+            "max_candidates": 30,
+            "semantic_weight": 0.5,
+            "distance_weight": 0.25,
+            "near_bonus": 0.25,
+            "kind_bonus": {
+              "INSIGHT": 0.5
+            }
+          },
+          "final": {
+            "model": "openai/gpt-6-luna",
+            "providers": [],
+            "effort": "medium",
+            "prompt": "agenda/settle",
+            "timeout_seconds": 60.0
+          },
+          "handoff_wait_seconds": 45.0,
+          "final_budget_seconds": 60.0
+        },
+        "scope": "reconstructed examples; actual product settler and model; no DB/server/full transcript replay"
+      },
+      "actual_usd": "0.001192980",
+      "http_calls": 4,
+      "records_sha256": "24b4697353d42ff0e109d99c01724d06dfd48ef5aff7b7d4240eb13b8cb9f98d",
+      "calls_sha256": "9c971c39b03c57cf415241405fa4c9437e0e6e4eeaf6ff8260a7af67f2080a58",
+      "rag_agenda_counts": {
+        "closing": 10,
+        "final": 2
+      }
+    },
+    {
+      "name": "candidate-v3-2",
+      "manifest": {
+        "condition": "candidate-v3",
+        "repeat": 2,
+        "runner_sha256": "5899d6b63da7e7b656f982e361e34cbeb47c8fc6351f46fb25a50cff14aa878b",
+        "source_root": "/home/min/Projects/HeyMoa/heymoa-ai/.worktrees/app-604-agenda-title-quality/src",
+        "source_sha256": {
+          "heymoa/infrastructure/agent/agendas/model_io.py": "dd7560084ef1132cf766b9b0ba5a4a2e9230155d025aaa99cecdcc933efdd4d8",
+          "heymoa/infrastructure/policies/prompts.yml": "a676bf54cf7b47f8df45c7c06a228907d433cbc5279b708b8cd5de668cc23700"
+        },
+        "input_sha256": "93f246c620084ba73bbdffefc9e953bc538befeb0e85af77e25a0ad4b145af9c",
+        "policy": {
+          "every_batches": 4,
+          "relation_every_batches": 4,
+          "fresh_until_proposals": 60,
+          "representatives": 3,
+          "empty_attempts": 3,
+          "lease_seconds": 240.0,
+          "poll_seconds": 5.0,
+          "live": {
+            "model": "openai/gpt-6-luna",
+            "providers": [],
+            "effort": "none",
+            "prompt": "agenda/settle",
+            "timeout_seconds": 60.0
+          },
+          "relation": {
+            "model": "openai/gpt-6-luna",
+            "providers": [],
+            "effort": "none",
+            "prompt": "live/relate",
+            "timeout_seconds": 60.0
+          },
+          "closing": {
+            "model": "openai/gpt-6-luna",
+            "providers": [],
+            "effort": "none",
+            "prompt": "live/agenda_close",
+            "timeout_seconds": 60.0
+          },
+          "relation_candidates": {
+            "sources": [
+              "ISSUE",
+              "STATUS_REPORT",
+              "INSIGHT"
+            ],
+            "targets": [
+              "DECISION"
+            ],
+            "near_sequences": 60,
+            "agenda_groups": 1,
+            "retrieved": 2,
+            "max_candidates": 30,
+            "semantic_weight": 0.5,
+            "distance_weight": 0.25,
+            "near_bonus": 0.25,
+            "kind_bonus": {
+              "INSIGHT": 0.5
+            }
+          },
+          "final": {
+            "model": "openai/gpt-6-luna",
+            "providers": [],
+            "effort": "medium",
+            "prompt": "agenda/settle",
+            "timeout_seconds": 60.0
+          },
+          "handoff_wait_seconds": 45.0,
+          "final_budget_seconds": 60.0
+        },
+        "scope": "reconstructed examples; actual product settler and model; no DB/server/full transcript replay"
+      },
+      "actual_usd": "0.00094786",
+      "http_calls": 4,
+      "records_sha256": "618b95813a586bb6c2ef21cd654b7d79ff3bf3fbb276c8dc32e4e4582d92dfd8",
+      "calls_sha256": "15245b3c84ad7734c8897f6a471af068eb77d2d0014347ff25460d520ee511d1",
+      "rag_agenda_counts": {
+        "closing": 9,
+        "final": 1
+      }
+    },
+    {
+      "name": "candidate-v4-1",
+      "manifest": {
+        "condition": "candidate-v4",
+        "repeat": 1,
+        "runner_sha256": "78d8f80f45f9d32a13ee69eba118cd06b007efba515a084dba7ece226e955c30",
+        "source_root": "/home/min/Projects/HeyMoa/heymoa-ai/.worktrees/app-604-agenda-title-quality/src",
+        "source_sha256": {
+          "heymoa/infrastructure/agent/agendas/model_io.py": "dd7560084ef1132cf766b9b0ba5a4a2e9230155d025aaa99cecdcc933efdd4d8",
+          "heymoa/infrastructure/policies/prompts.yml": "58f96c4472bb942d7662c76ec2bdb652528fe3ff91e8860848a3ee62deecfc32"
+        },
+        "input_sha256": "93f246c620084ba73bbdffefc9e953bc538befeb0e85af77e25a0ad4b145af9c",
+        "policy": {
+          "every_batches": 4,
+          "relation_every_batches": 4,
+          "fresh_until_proposals": 60,
+          "representatives": 3,
+          "empty_attempts": 3,
+          "lease_seconds": 240.0,
+          "poll_seconds": 5.0,
+          "live": {
+            "model": "openai/gpt-6-luna",
+            "providers": [],
+            "effort": "none",
+            "prompt": "agenda/settle",
+            "timeout_seconds": 60.0
+          },
+          "relation": {
+            "model": "openai/gpt-6-luna",
+            "providers": [],
+            "effort": "none",
+            "prompt": "live/relate",
+            "timeout_seconds": 60.0
+          },
+          "closing": {
+            "model": "openai/gpt-6-luna",
+            "providers": [],
+            "effort": "none",
+            "prompt": "live/agenda_close",
+            "timeout_seconds": 60.0
+          },
+          "relation_candidates": {
+            "sources": [
+              "INSIGHT",
+              "ISSUE",
+              "STATUS_REPORT"
+            ],
+            "targets": [
+              "DECISION"
+            ],
+            "near_sequences": 60,
+            "agenda_groups": 1,
+            "retrieved": 2,
+            "max_candidates": 30,
+            "semantic_weight": 0.5,
+            "distance_weight": 0.25,
+            "near_bonus": 0.25,
+            "kind_bonus": {
+              "INSIGHT": 0.5
+            }
+          },
+          "final": {
+            "model": "openai/gpt-6-luna",
+            "providers": [],
+            "effort": "medium",
+            "prompt": "agenda/settle",
+            "timeout_seconds": 60.0
+          },
+          "handoff_wait_seconds": 45.0,
+          "final_budget_seconds": 60.0
+        },
+        "scope": "reconstructed examples; actual product settler and model; no DB/server/full transcript replay"
+      },
+      "actual_usd": "0.001976450",
+      "http_calls": 4,
+      "records_sha256": "468946e43b02af85001bd0dac2b46967b9b2bfafcc185b19d5ec4ead0af16c5d",
+      "calls_sha256": "0ed324f157950f7e25d9c9e9476a93ef07e0bb8c001dfccffd2a4c3e490e1e46",
+      "rag_agenda_counts": {
+        "closing": 5,
+        "final": 2
+      }
+    },
+    {
+      "name": "candidate-v4-2",
+      "manifest": {
+        "condition": "candidate-v4",
+        "repeat": 2,
+        "runner_sha256": "78d8f80f45f9d32a13ee69eba118cd06b007efba515a084dba7ece226e955c30",
+        "source_root": "/home/min/Projects/HeyMoa/heymoa-ai/.worktrees/app-604-agenda-title-quality/src",
+        "source_sha256": {
+          "heymoa/infrastructure/agent/agendas/model_io.py": "dd7560084ef1132cf766b9b0ba5a4a2e9230155d025aaa99cecdcc933efdd4d8",
+          "heymoa/infrastructure/policies/prompts.yml": "58f96c4472bb942d7662c76ec2bdb652528fe3ff91e8860848a3ee62deecfc32"
+        },
+        "input_sha256": "93f246c620084ba73bbdffefc9e953bc538befeb0e85af77e25a0ad4b145af9c",
+        "policy": {
+          "every_batches": 4,
+          "relation_every_batches": 4,
+          "fresh_until_proposals": 60,
+          "representatives": 3,
+          "empty_attempts": 3,
+          "lease_seconds": 240.0,
+          "poll_seconds": 5.0,
+          "live": {
+            "model": "openai/gpt-6-luna",
+            "providers": [],
+            "effort": "none",
+            "prompt": "agenda/settle",
+            "timeout_seconds": 60.0
+          },
+          "relation": {
+            "model": "openai/gpt-6-luna",
+            "providers": [],
+            "effort": "none",
+            "prompt": "live/relate",
+            "timeout_seconds": 60.0
+          },
+          "closing": {
+            "model": "openai/gpt-6-luna",
+            "providers": [],
+            "effort": "none",
+            "prompt": "live/agenda_close",
+            "timeout_seconds": 60.0
+          },
+          "relation_candidates": {
+            "sources": [
+              "ISSUE",
+              "INSIGHT",
+              "STATUS_REPORT"
+            ],
+            "targets": [
+              "DECISION"
+            ],
+            "near_sequences": 60,
+            "agenda_groups": 1,
+            "retrieved": 2,
+            "max_candidates": 30,
+            "semantic_weight": 0.5,
+            "distance_weight": 0.25,
+            "near_bonus": 0.25,
+            "kind_bonus": {
+              "INSIGHT": 0.5
+            }
+          },
+          "final": {
+            "model": "openai/gpt-6-luna",
+            "providers": [],
+            "effort": "medium",
+            "prompt": "agenda/settle",
+            "timeout_seconds": 60.0
+          },
+          "handoff_wait_seconds": 45.0,
+          "final_budget_seconds": 60.0
+        },
+        "scope": "reconstructed examples; actual product settler and model; no DB/server/full transcript replay"
+      },
+      "actual_usd": "0.00090166",
+      "http_calls": 4,
+      "records_sha256": "f23178504cb0836af4a094b3077c6f7895a1a246cce26575663b3c15570350a4",
+      "calls_sha256": "3e4e00830829006e6cb63051977499439e4b67edadb6a60b76c4f47d1761ccab",
+      "rag_agenda_counts": {
+        "closing": 5,
+        "final": 2
+      }
+    }
+  ],
+  "selected_source_matches_product": true
 }
