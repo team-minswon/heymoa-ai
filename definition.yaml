@@ -215,3 +215,21 @@ stepwise_preflight:
     /home/min/heymoa-experiments/cross-meeting-links/series-ops/ops_0R3ZPQF8Z2WNN.json: 231e4c69b7f5cfcf3c63022bf7c3ff837795ba5ebab1e2048bc288917dad6fe1
   runner_sha256: 1d0c12e223c1846dc7d9464543f7d00066a84792a797ec83405133ff168dd991
   same_original_budget: true
+prompt_versions:
+- version: v1
+  path: /tmp/app-604-agenda-boundary-links/v1-prompt.yml
+  sha256: 2f17bf50b50c8dabc2c3296d2178a3473e90214c11c53839cbd3103dd1fd3045
+- version: v2
+  sha256: 35581a8d6e212e81e425254b80aa3acde7f8bcaae5aa2daf71f22ac73b2ebe8c
+  based_on: v1
+  observed_failure: step01 candidate batch1 emitted one out-of-list pair; product
+    filtered it, final link replay matches
+  change: exact per-B candidate membership, no extras or duplicates
+  before_next_step: 2
+verification:
+  runner_sha256: ae9308f889dc2281fddc2c798c2dbee4fbfb694659c0c23a9a317906e2a3f1af
+  method: reconstruct rendered requests and full model pair outputs; product selector
+    replay vs recorded edges; strict past refs and one predecessor; root checks reasons/components
+    before state advance
+  raw_pair_anomalies: retain and count out-of-list or duplicated model pairs even
+    when product filters them
