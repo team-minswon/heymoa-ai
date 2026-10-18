@@ -43,6 +43,13 @@ from heymoa.infrastructure.agent.analysis.outputs.summary_text import clean_summ
         ("Redis", "Redis"),
         ("API v2", "API v2"),
         ("  캐시를   도입합니다 . ", "캐시를 도입합니다."),
+        pytest.param("캐시를 도입합니다. /", "캐시를 도입합니다.", id="punctuation-tail"),
+        pytest.param(" / ", "", id="punctuation-only"),
+        pytest.param(
+            "설정은 /srv/models/rag_v2/config.yml에 저장합니다.",
+            "설정은 /srv/models/rag_v2/config.yml에 저장합니다.",
+            id="file-path",
+        ),
     ],
 )
 def test_요약_출력의_누출만_거르고_정상_내용은_보존합니다(text: str, expected: str) -> None:
