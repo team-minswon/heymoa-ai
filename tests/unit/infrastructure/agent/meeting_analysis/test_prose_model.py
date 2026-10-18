@@ -1,8 +1,11 @@
 from typing import Any
 
+import httpx
 import pytest
 from langchain_core.callbacks import BaseCallbackHandler
+from langchain_core.exceptions import OutputParserException
 from langchain_core.runnables import RunnableLambda
+from tests.unit.benchmarks.gateway import StructuredGateway
 from tests.unit.infrastructure.agent.meeting_analysis.test_meeting_model import Model, build
 
 from heymoa.application.dto.meeting_analysis.agenda import AgendaReadingInputDto
@@ -16,7 +19,11 @@ from heymoa.application.dto.meeting_analysis.prose import (
 )
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.domain.value_objects.proposal import ProposalKind
+from heymoa.infrastructure.agent.analysis.meeting import LangChainMeetingGenerator
 from heymoa.infrastructure.agent.analysis.outputs.prose import MeetingOverviewOutput, prose_output
+from heymoa.infrastructure.llm.prompts import StaticPrompts
+from heymoa.infrastructure.llm.registry import ModelRegistry
+from heymoa.infrastructure.policies.loading import load_policies
 from heymoa.infrastructure.rendering.meeting_summary import (
     render_agenda_prose,
     render_meeting_overview,
@@ -141,3 +148,82 @@ async def test_새_요약_호출은_노드의_trace_아래로_이어집니다(me
     await RunnableLambda(node).ainvoke(None, {"callbacks": [calls]})
 
     assert "generate-meeting-agenda_prose" in calls.names
+
+
+class ProseGateway(StructuredGateway):
+    """HTTP 호출마다 다음 본문을 내고 마지막 본문은 반복합니다."""
+
+    def __init__(self, *summaries: str) -> None:
+        super().__init__()
+        self.summaries = summaries
+
+    def _reply(self, schema: str) -> object:
+        summary = self.summaries[min(self.calls - 1, len(self.summaries) - 1)]
+        if schema == "MeetingOverviewOutput":
+            return {"headline": "캐시", "summary": summary}
+        return {"title": "캐시", "agenda_summary": summary, "proposals": ["P1"]}
+
+
+async def _prose_from_sdk(
+    gateway: ProseGateway, call: str, meeting: MeetingInputDto
+) -> AgendaProseDraftDto | MeetingOverviewDraftDto:
+    policies = load_policies()
+    retry = policies.meeting_analysis.retry.model_copy(
+        update={"max_attempts": 2, "initial_backoff_seconds": 0, "max_backoff_seconds": 0}
+    )
+    async with httpx.AsyncClient(transport=gateway) as client:
+        models = ModelRegistry(
+            "test",
+            "http://gateway.test/v1",
+            timeout_seconds=5,
+            providers=("openai",),
+            http_client=client,
+        )
+        generator = LangChainMeetingGenerator(
+            policies.meeting_analysis.model_copy(update={"retry": retry}),
+            models,
+            StaticPrompts(policies.prompt_fallbacks),
+        )
+        if call == "agenda":
+            return await generator.read_prose(
+                AgendaReadingInputDto(meeting, meeting.current_items), Tsid(404)
+            )
+        return await generator.write_overview(MeetingOverviewInputDto(()), Tsid(404))
+
+
+@pytest.mark.parametrize("call", ["agenda", "overview"])
+async def test_SDK_요약의_문장_뒤_홀로_남은_구두점은_제거합니다(
+    meeting: MeetingInputDto, call: str
+) -> None:
+    gateway = ProseGateway("캐시를 도입합니다. /")
+    result = await _prose_from_sdk(gateway, call, meeting)
+    expected = (
+        AgendaProseDraftDto("캐시", "캐시를 도입합니다.", (1,))
+        if call == "agenda"
+        else MeetingOverviewDraftDto("캐시", "캐시를 도입합니다.")
+    )
+    assert (result, gateway.calls) == (expected, 1)
+
+
+@pytest.mark.parametrize("call", ["agenda", "overview"])
+async def test_SDK_구두점뿐인_요약은_거절하고_다음_본문으로_복구합니다(
+    meeting: MeetingInputDto, call: str
+) -> None:
+    gateway = ProseGateway(" / ", "캐시를 도입합니다.")
+    result = await _prose_from_sdk(gateway, call, meeting)
+    expected = (
+        AgendaProseDraftDto("캐시", "캐시를 도입합니다.", (1,))
+        if call == "agenda"
+        else MeetingOverviewDraftDto("캐시", "캐시를 도입합니다.")
+    )
+    assert (result, gateway.calls) == (expected, 2)
+
+
+@pytest.mark.parametrize("call", ["agenda", "overview"])
+async def test_SDK_구두점뿐인_요약이_계속되면_예산_뒤_실패합니다(
+    meeting: MeetingInputDto, call: str
+) -> None:
+    gateway = ProseGateway(" / ")
+    with pytest.raises(OutputParserException):
+        await _prose_from_sdk(gateway, call, meeting)
+    assert gateway.calls == 2
