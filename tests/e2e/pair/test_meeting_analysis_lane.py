@@ -6,12 +6,13 @@
 되묻고 결과 callback 까지 오는지 봅니다(APP-786).
 """
 
+import json
 from collections.abc import Callable
 from typing import Any
 
 import pytest
 
-from tests.e2e.pair.conftest import wait_until
+from tests.e2e.pair.conftest import TASK_UTTERANCE, wait_until
 
 pytestmark = [pytest.mark.e2e, pytest.mark.pair]
 
@@ -44,7 +45,18 @@ def _flow(server_api: Api, note: str) -> str:
 
 
 @pytest.fixture(scope="module")
-def next_meeting(approved: int, analyse: Callable[[str], str]) -> str:
+def approved_task_states(
+    approved: int, analysed: str, server_sql: Sql
+) -> dict[str, dict[str, Any]]:
+    return _project_task_states(server_sql, analysed)
+
+
+@pytest.fixture(scope="module")
+def next_meeting(
+    approved: int,
+    analyse: Callable[[str], str],
+    approved_task_states: dict[str, dict[str, Any]],
+) -> str:
     return analyse(NEXT_MEETING)
 
 
@@ -258,3 +270,286 @@ def test_항목_일부를_버린_실시간_분석이_있어도_서버가_스스�
     )
     regions = _settled_regions(server_sql, partially_read, ALL_REGIONS)
     assert (partial, _flow(server_api, partially_read), regions) == ("t", "REVIEWABLE", ALL_REGIONS)
+
+
+# 같은 module의 다음 회의 fixture를 재사용해 재분석·승인이 중복 실행되지 않게 합니다.
+def _callback_packet(server_sql: Sql, note: str, region: str) -> dict[str, Any]:
+    query = (
+        "SELECT jsonb_build_object('requestId', q.id, 'inputs', q.request_body::jsonb->'inputs', "
+        "'result', r->'result') FROM meeting_analysis_requests q, "
+        "jsonb_array_elements(q.callback_body::jsonb->'regions') r "
+        f"WHERE q.note_id='{note}' AND r->>'region'='{region}' "
+        "AND r->>'status'='SUCCEEDED' ORDER BY q.created_at DESC LIMIT 1"
+    )
+    packet: dict[str, Any] = json.loads(wait_until(lambda: server_sql(query), bool))
+    return packet
+
+
+def _response_data(response: tuple[int, Any]) -> dict[str, Any]:
+    status, body = response
+    assert status == 200, body
+    data: dict[str, Any] = body["data"]
+    return data
+
+
+def _summary(server_api: Api, note: str) -> dict[str, Any]:
+    return _response_data(server_api("GET", f"/v1/notes/{note}/meeting-review/summary"))
+
+
+def _project_links(server_api: Api, server_sql: Sql, note: str) -> dict[str, Any]:
+    project = server_sql(f"SELECT project_id FROM notes WHERE id='{note}'")
+    return _response_data(server_api("GET", f"/v1/projects/{project}/meeting-links?noteId={note}"))
+
+
+def _stored_agendas(server_sql: Sql, note: str) -> list[dict[str, Any]]:
+    rows: list[dict[str, Any]] = json.loads(
+        server_sql(
+            "SELECT coalesce(jsonb_agg(to_jsonb(a) ORDER BY ordinal, id), '[]'::jsonb) "
+            f"FROM note_agendas a WHERE note_id='{note}'"
+        )
+    )
+    return rows
+
+
+def _agenda_id(endpoint: dict[str, Any], rows: list[dict[str, Any]], request_id: str) -> str:
+    matches = [
+        row["id"]
+        for row in rows
+        if row["id"] == endpoint.get("agendaId")
+        or (
+            endpoint.get("ref") is not None
+            and row["source_request_id"] == request_id
+            and row["source_ref"] == endpoint["ref"]
+        )
+    ]
+    assert len(matches) == 1, (endpoint, matches)
+    return str(matches[0])
+
+
+@pytest.mark.parametrize("note_fixture", ["analysed", "next_meeting"])
+def test_public_머리말과_제목이_수신한_요약_원문과_일치합니다(
+    note_fixture: str,
+    request: pytest.FixtureRequest,
+    server_sql: Sql,
+    server_api: Api,
+) -> None:
+    note: str = request.getfixturevalue(note_fixture)
+    raw = _callback_packet(server_sql, note, "SUMMARY")["result"]
+    public = _summary(server_api, note)
+    assert ([lead["text"] for lead in public["lead"]], public["headline"]["text"]) == (
+        [raw["abstract"]],
+        raw["headline"],
+    )
+
+
+@pytest.mark.parametrize("note_fixture", ["analysed", "next_meeting"])
+def test_public_안건의_저장_id와_요약이_callback_섹션과_일치합니다(
+    note_fixture: str,
+    request: pytest.FixtureRequest,
+    server_sql: Sql,
+    server_api: Api,
+) -> None:
+    note: str = request.getfixturevalue(note_fixture)
+    packet = _callback_packet(server_sql, note, "SUMMARY")
+    stored = _stored_agendas(server_sql, note)
+    expected = [
+        (_agenda_id(section, stored, packet["requestId"]), section["title"], section["summary"])
+        for section in packet["result"]["sections"]
+    ]
+    actual = [
+        (a["agendaId"], a["title"], a["summary"]) for a in _summary(server_api, note)["agendas"]
+    ]
+    assert (bool(expected), actual) == (True, expected)
+
+
+def _approved_link(link: dict[str, Any]) -> tuple[Any, ...]:
+    return (
+        link["source"]["proposalId"],
+        link["source"]["revision"],
+        link["target"]["type"],
+        link["target"]["itemId"],
+        link["target"]["revision"],
+        link["kind"],
+        link["reason"],
+        tuple(link["evidenceSequences"]),
+    )
+
+
+@pytest.mark.parametrize(
+    ("field", "kinds"),
+    [
+        ("conflicts", {"CONFLICTS_WITH", "SUPERSEDES", "CANCELS", "RESOLVES"}),
+        ("meetingLinks", {"SUCCEEDS"}),
+    ],
+)
+def test_public_승격_대상_관계가_원문의_끝점_판_사유_근거를_보존합니다(
+    next_meeting: str,
+    server_sql: Sql,
+    server_api: Api,
+    field: str,
+    kinds: set[str],
+) -> None:
+    raw = _callback_packet(server_sql, next_meeting, "RELATIONS")["result"][field]
+    expected = sorted(
+        _approved_link(link) for link in raw if link["target"].get("type") == "APPROVED"
+    )
+    public = _project_links(server_api, server_sql, next_meeting)[field]
+    actual = sorted(
+        _approved_link(link)
+        for link in public
+        if link["source"]["noteId"] == next_meeting and link["target"].get("type") == "APPROVED"
+    )
+    assert (bool(expected), {row[5] for row in expected} <= kinds, actual) == (True, True, expected)
+
+
+def test_public_안건_연결이_callback_ref를_저장된_양끝_id로_풉니다(
+    next_meeting: str,
+    server_sql: Sql,
+    server_api: Api,
+) -> None:
+    packet = _callback_packet(server_sql, next_meeting, "SUMMARY")
+    source = _stored_agendas(server_sql, next_meeting)
+    expected = [
+        (
+            next_meeting,
+            _agenda_id(link["source"], source, packet["requestId"]),
+            link["target"]["noteId"],
+            _agenda_id(
+                link["target"],
+                _stored_agendas(server_sql, link["target"]["noteId"]),
+                packet["requestId"],
+            ),
+        )
+        for link in packet["result"]["agendaLinks"]
+    ]
+    public = _project_links(server_api, server_sql, next_meeting)
+    actual = [
+        (
+            link["source"]["noteId"],
+            link["source"]["agendaId"],
+            link["target"]["noteId"],
+            link["target"]["agendaId"],
+        )
+        for link in public["agendaLinks"]
+        if link["source"]["noteId"] == next_meeting
+    ]
+    known = {(note["noteId"], a["agendaId"]) for note in public["notes"] for a in note["agendas"]}
+    assert (
+        bool(expected),
+        sorted(actual),
+        all((a, b) in known and (c, d) in known for a, b, c, d in actual),
+    ) == (
+        True,
+        sorted(expected),
+        True,
+    )
+
+
+def _project_task_states(server_sql: Sql, note: str) -> dict[str, dict[str, Any]]:
+    states: dict[str, dict[str, Any]] = json.loads(
+        server_sql(
+            "SELECT coalesce(jsonb_object_agg(id, to_jsonb(t)), '{}'::jsonb) FROM ("
+            "SELECT id, revision, task_status, content, assignee_type, assignee_id, "
+            "assignee_label, due_date FROM project_tasks "
+            f"WHERE project_id=(SELECT project_id FROM notes WHERE id='{note}') ORDER BY id) t"
+        )
+    )
+    return states
+
+
+def test_관계_수신만으로_기존_승인_업무_상태가_바뀌지_않습니다(
+    next_meeting: str,
+    approved_task_states: dict[str, dict[str, Any]],
+    server_sql: Sql,
+) -> None:
+    assert _settled_regions(server_sql, next_meeting, ALL_REGIONS) == ALL_REGIONS
+    after = _project_task_states(server_sql, next_meeting)
+    actual = {task: after.get(task) for task in approved_task_states}
+    assert (bool(approved_task_states), actual) == (True, approved_task_states)
+    assert any(task["task_status"] == "OPEN" for task in approved_task_states.values())
+
+
+def test_새_요청의_이전_할_일_상태가_승인된_실제_업무와_일치합니다(
+    next_meeting: str,
+    analysed: str,
+    server_sql: Sql,
+) -> None:
+    packet = _callback_packet(server_sql, next_meeting, "RELATIONS")
+    actual = {
+        p["reference"]["proposalId"]: p.get("taskStatus")
+        for note in packet["inputs"]["priorNotes"]
+        if note["noteId"] == analysed
+        for p in note["proposals"]
+        if p["kind"] == "ACTION_ITEM"
+    }
+    expected = json.loads(
+        server_sql(
+            "SELECT coalesce(jsonb_object_agg(i.proposal_id, t.task_status), '{}'::jsonb) "
+            "FROM meeting_reviews r JOIN meeting_review_items i ON i.review_id=r.id "
+            "JOIN project_tasks t ON t.id=i.task_id "
+            f"WHERE r.note_id='{analysed}' AND i.included AND i.kind='ACTION_ITEM'"
+        )
+    )
+    assert (bool(expected), actual, set(expected.values())) == (True, expected, {"OPEN"})
+
+
+@pytest.fixture(scope="module")
+def following_meeting(next_meeting: str, analyse: Callable[..., str], server_sql: Sql) -> str:
+    assert _settled_regions(server_sql, next_meeting, ALL_REGIONS) == ALL_REGIONS
+    return analyse("0K9GVJT3B4", diarization=None)
+
+
+def test_후속_요청의_previous가_공개된_실제_이전_안건_연결과_일치합니다(
+    following_meeting: str,
+    next_meeting: str,
+    server_sql: Sql,
+    server_api: Api,
+) -> None:
+    packet = _callback_packet(server_sql, following_meeting, "SUMMARY")
+    actual = [
+        (a["agendaId"], a["previous"]["noteId"], a["previous"]["agendaId"])
+        for note in packet["inputs"]["priorNotes"]
+        if note["noteId"] == next_meeting
+        for a in note["agendas"]
+        if a.get("previous")
+    ]
+    expected = [
+        (link["source"]["agendaId"], link["target"]["noteId"], link["target"]["agendaId"])
+        for link in _project_links(server_api, server_sql, next_meeting)["agendaLinks"]
+        if link["source"]["noteId"] == next_meeting
+    ]
+    assert (bool(expected), sorted(actual)) == (True, sorted(expected))
+
+
+def test_internal_overview가_수신한_abstract_전문을_보존합니다(
+    analysed: str,
+    server_sql: Sql,
+    server_internal_api: Callable[[str], tuple[int, Any]],
+) -> None:
+    raw = _callback_packet(server_sql, analysed, "SUMMARY")["result"]
+    data = _response_data(server_internal_api(f"/internal/v1/notes/{analysed}/context"))
+    assert data["analysis"]["overview"] == raw["abstract"]
+
+
+@pytest.fixture(scope="module")
+def untitled_meeting(seed: Callable[..., None], server_sql: Sql, server_api: Api) -> str:
+    prefix = "0K9GVJT3A4"
+    note = f"{prefix}N01"
+    seed(prefix, "init")
+    server_sql(f"UPDATE notes SET title='' WHERE id='{note}'")
+    seed(prefix, "say", TASK_UTTERANCE)
+    seed(prefix, "meeting")
+    seed(prefix, "diarize")
+    assert server_api("POST", f"/v1/notes/{note}/meeting-end")[0] == 200
+    _callback_packet(server_sql, note, "SUMMARY")
+    return note
+
+
+def test_빈_회의_제목을_callback_헤드라인으로_채워_public에_보존합니다(
+    untitled_meeting: str,
+    server_sql: Sql,
+    server_api: Api,
+) -> None:
+    raw = _callback_packet(server_sql, untitled_meeting, "SUMMARY")["result"]
+    public = _response_data(server_api("GET", f"/v1/notes/{untitled_meeting}"))
+    assert (bool(raw["headline"]), public["title"]) == (True, raw["headline"])
