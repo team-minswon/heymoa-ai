@@ -1,13 +1,13 @@
 paid: true
-max_usd: 0.88202528
-ledger_experiment: app-604-transfer-continuation-7
+max_usd: 0.53991451
+ledger_experiment: app-604-transfer-continuation-8
 approved_root:
-  name: app-604-transfer-continuation-6
-  max_usd: 2.46210538
-  prior_estimated_usd: 1.5742685
-  unpriced_reserved_estimated_usd: 0.0058116
-  basis: 기존 누적10USD에서 앞 구간의 모든 추정 비용과 취소2호출의 제공자 최종 영수증 추정 상한을 차감합니다. 원장 미상행은 지우지
-    않습니다.
+  name: app-604-transfer-continuation-7
+  max_usd: 0.88202528
+  prior_estimated_usd: 0.34093297
+  unpriced_reserved_estimated_usd: 0.0011778
+  basis: Same original10USD cap; preserve unknown row and deduct final provider receipt
+    upper cost even when actual zero
 name: app-604-agenda-boundary-links
 issue: APP-604
 source_commit: 61433bc5c7e74406c344623d741112fb6bcc454b
@@ -60,8 +60,8 @@ limits:
 - fixed all-earlier pool is a measured deviation from production outside top10 retrieval
 - new user-confirmed topic/time target; old immediate-step gold not valid accuracy
   denominator
-budget: same original approved cumulative10USD; conservative remaining0.88202528USD
-  after stopped pilot and final canceled-call reserves; no reset
+budget: same original cumulative10USD; continuation8 conservative0.53991451USD after
+  all prior prices and timeout receipt upper0.00117780; no reset
 execution: stepwise26meetings189frozenagendas; steps00-09 unchanged; larger single30-agenda
   meeting deferred after the remaining short series to maximize distinct meeting coverage
   within unchanged budget; no case removed
@@ -399,3 +399,13 @@ stepwise_preflight:
     /home/min/heymoa-experiments/cross-meeting-links/series-ops/ops_0R3ZPQF8Z2WNN.json: 231e4c69b7f5cfcf3c63022bf7c3ff837795ba5ebab1e2048bc288917dad6fe1
   runner_sha256: 7e9afccd06d815fa20e3d6723ac6bb65b321323515b8208ac03806aea45e236c
   same_original_budget: true
+resume:
+  failed_run: canaries/06-v5
+  cause: one110s timeout left an unpriced row; guard refused future transmissions;
+    other in-flight calls completed
+  reconciliation_sha256: 46fb4a5bf09e31f7eee449036c26273191fb30f591c680191bdd003d9069fd0f
+  completed_batches_reused: 7
+  missing_batches_rerun: 6
+  runner_sha256: 77a0fe8748cadc02fc1a37e8b2bc6bcb9bb4392c4b516ef457011d2597699502
+  resume_reader_sha256: 21a1b0046051c92afd9802ca49d2c6bd4c184b844529fe9c4254a35e85e4f31f
+  verifier_sha256: 2d277ecf6b49ca4d36999f690c71be6d81d3cdf9fe872032e0722a601311cd5a
