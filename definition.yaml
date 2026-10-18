@@ -237,6 +237,16 @@ prompt_versions:
   before_next_step: 6
   validation: next operation meetings with fixed positive/negative anchors; prior
     passing meeting canaries before final adoption
+- version: v4
+  sha256: 3714825777db4703f25da3bdd9bb578b34278101c73ea97d54210fb8de32e7bd
+  based_on: v3
+  observed_failure: step05 v2 M2-2 and M2-7 each had one related pair graded earlier
+    but no immediate predecessor, leaving real continuation disconnected
+  change: separate topical membership from time selection; related set nonempty requires
+    exactly one latest direct; explicit output consistency check
+  before_next_step: 6
+  canary_step: 5
+  v3_status: business clarification registered but not executed; v4 includes it
 verification:
   runner_sha256: ae9308f889dc2281fddc2c798c2dbee4fbfb694659c0c23a9a317906e2a3f1af
   method: reconstruct rendered requests and full model pair outputs; product selector
