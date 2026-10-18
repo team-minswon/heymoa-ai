@@ -70,3 +70,15 @@ summary_followup_r2:
   condition: summary-title-current-http4
   claim: 품질/실패 경계 smoke만 판단, 제품16개 동시 전송의 지연/성능 근거 아님
   budget: 같은10USD 누적 원장 유지
+isolated_dataset_titles:
+  directive: 사용자 추가 지시에 따라 문제 영역만 분리; 명제 생성/본문/overview/관계/임베딩 생성 없음
+  inputs: /tmp/app-604-agenda-title-quality/isolated-dataset-inputs.json
+  input_sha256: bd97e8afde2c76351df39906b2d0c67b08e3e7c12d62dd0e6c1800b54b55760f
+  origin: 기존 동결9묶음의 출처별 최대 명제 회의3건; 명제와 발화 그대로 로드, 내용 재생성 없음
+  sites: [closing/none, final/medium]
+  conditions: [baseline-a9fe7a6a, candidate-v4-37d39f16]
+  order: [baseline-1, candidate-1, candidate-2, baseline-2]
+  expected_http_calls: 24
+  scope: 제품 안건 확정 어댑터만 호출; 제목의 구체성/업무 의미/소속/불필요한 단계 분할 수동 대조; 지연 최적성 주장 없음
+  storage: 기존 실험 결과 S3 버킷에 해당 단계의 입력/요청/출력/비용/선정 근거만 업로드; 자격 증명/전체 SUMMARY 중간 산출 제외
+  budget: 동일 승인10USD continuation-6 원장, 보수적 잔액1.18152989USD 안에서 진행
