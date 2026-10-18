@@ -1,5 +1,6 @@
 """안건 확정 호출의 모델 입력 렌더와 출력 스키마입니다. 명제는 `P1…`, 안건은 정수 번호로 부릅니다."""
 
+from collections.abc import Iterable
 from dataclasses import replace
 from typing import Any, Literal
 
@@ -44,13 +45,14 @@ class SettleOutput(BaseModel):
         같은 번호를 두 번 내면 처음 것만 씁니다. 다시 부르지 않고 그 안건만 깎입니다.
         """
         first = {a.id: a for a in reversed(self.agendas) if a.title.strip()}
+        selected = tuple(a for a in self.agendas if first.get(a.id) is a)
+        _validate_new_titles((a.title for a in selected), request)
         numbers = set(first)
         by_label = {f"P{n}": p.id for n, p in enumerate(request.proposals, start=1)}
         return SettleAnswerDto(
             agendas=tuple(
                 SettledAgendaDto(a.id, " ".join(a.title.split()), a.status == "DONE")
-                for a in self.agendas
-                if first.get(a.id) is a
+                for a in selected
             ),
             members=tuple(
                 (by_label[m.p], m.agenda if m.agenda in numbers else None)
@@ -64,14 +66,29 @@ def to_summary_answer(output: SettleOutput, request: SettleRequestDto) -> Settle
     """회의 뒤 SUMMARY의 새 제목만 거르고 저장 제목은 보존합니다.
 
     Raises:
-        ValueError: 새 제목을 거른 뒤 내용이 남지 않았습니다.
+        ValueError: 새 제목을 거른 뒤 내용이 없거나 서로 다른 새 안건의 제목이 같습니다.
     """
     answer = output.to_answer(request)
     prior = {" ".join(title.split()): title for title, _ in request.prior_titles}
-    return replace(
+    answer = replace(
         answer,
         agendas=tuple(replace(a, title=_agenda_title(a.title, prior)) for a in answer.agendas),
     )
+    _validate_new_titles((a.title for a in answer.agendas), request)
+    return answer
+
+
+def _validate_new_titles(titles: Iterable[str], request: SettleRequestDto) -> None:
+    """저장 제목은 보존하고, 새로 이름 붙인 안건은 제목으로 구별돼야 합니다."""
+    prior = {" ".join(title.split()) for title, _ in request.prior_titles}
+    seen: set[str] = set()
+    for title in titles:
+        normalized = " ".join(title.split())
+        if normalized in prior:
+            continue
+        if normalized in seen:
+            raise ValueError("서로 다른 새 안건에 같은 제목을 붙였습니다")
+        seen.add(normalized)
 
 
 def _agenda_title(title: str, prior: dict[str, str]) -> str:
