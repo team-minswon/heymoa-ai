@@ -1229,6 +1229,27 @@
           "runtime.json": "3e0a51a48bb536411a4c8a2a1a93c2a1b5e1c04fcc8f57615fd1c2e2031207e8"
         }
       }
-    ]
+    ],
+    "s3_evidence": {
+      "status": "awaiting_sso_login",
+      "uploaded": false,
+      "access_error": "SessionExpiredError",
+      "archive_sha256": "aee65282a1193a06be01c9d6331295eb7eae8a8dfb33284a801a9ba33be7422c",
+      "archive_bytes": 3886525,
+      "payload_files": 318,
+      "request_files": 104,
+      "response_files": 104,
+      "manifest_sha256": "763a925364ad47a65dd4a07d611b23ff142857de65079e8e6372ea43dbd4d458",
+      "local_folder": "/tmp/app-604-agenda-title-quality/s3-title-evidence",
+      "retry_script": "/tmp/app-604-agenda-title-quality/upload-title-evidence.py",
+      "excluded": [
+        "authorization headers",
+        "wire",
+        "env",
+        "SSO logs",
+        "whole SUMMARY generated intermediates",
+        "pair outputs"
+      ]
+    }
   }
 }
