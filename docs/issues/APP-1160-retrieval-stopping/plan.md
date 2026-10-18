@@ -1,7 +1,8 @@
 # 답변 가능성 판단과 탐색 종료 — 구현 순서
 
 - 이슈: [APP-1160](https://linear.app/minswon/issue/APP-1160)
-- spec: docs `docs/app-1160/retrieval-stopping:projects/PRO-56-인앱-에이전트-도구와-컨텍스트/spec/APP-1160/spec.md` @ `09d5378`
+- spec: docs `docs/app-1160/retrieval-stopping:projects/PRO-56-인앱-에이전트-도구와-컨텍스트/spec/APP-1160/spec.md` @ `d5b5672`
+- server 계약: docs `docs/app-1159/agent-connected-queries @ ee5a8ca`의 생성 미러, 원본 server `4e89df87`. APP-1159 선배포 뒤 v2를 사용하며 404·권한 거절을 v1로 자동 우회하지 않는다.
 - 프로젝트 브랜치: 이번 범위에서는 사용하지 않는다. 기존 PRO-56 ref의 세 변경은 dev에 이미 반영됐으며 공유 이력을 갱신하지 않는다. 사용자에게 제시한 dev 기준 착수안의 진행 지시를 적용한다.
 - APP 브랜치: `feat/app-1160/retrieval-stopping` ← `origin/dev` @ `7f55dfdd`
 - 병합: APP → dev squash. 제품 회귀·실제 모델 비교·검사 넷과 교차 리뷰를 거친 뒤 별도 실행한다.
@@ -16,6 +17,7 @@
 | 경계 | 보고문 호출자와 prompt 소비 | `branches/explore.py`의 직접 결과와 계획 발견 수집 모두 `render_report`를 쓴다. loop의 기존 exhausted 종료, 참조 검증, 승인, 호출 반복 방지는 유지한다. |
 | 되돌리기 | 데이터·활성 prompt | 추가 저장이 없다. 보고문과 prompt 커밋을 각각 되돌릴 수 있다. 배포·DB prompt 활성화는 이번에 하지 않으며 파일 검사만으로 운영 반영을 선언하지 않는다. |
 | 열린 질문 | 실제 모델의 조기 종료·반복 감소 | 확정된 구현 방식의 미결정이 아니라 실험으로 확인할 성공 조건이다. 뒤쪽 정답·번복·새 경로·실패 반례와 반복을 함께 계측한다. |
+| v2 업무 조회 | 기존 `AgentApi.read`와 `heymoa/reads.py`의 모든 호출자 | 내부 읽기는 이미 요청자·턴을 보내고 JSON 결과를 그대로 전달한다. 할 일 도구는 아직 v1 경로이고 페이지 입력이 없다. 공용 어댑터·승인·가드는 바꾸지 않고 기존 도구를 확장한다. |
 
 spec 기준 `20101267`과 이 base 사이에서 아래 제품 변경 대상인 report·loop·prompts의 차이는 없다. 기존 실험 원형의 runtime patch와 도구 추가를 제품에 옮기지 않는다.
 
@@ -29,6 +31,9 @@ spec 기준 `20101267`과 이 base 사이에서 아래 제품 변경 대상인 r
 | `tests/unit/infrastructure/agent/chatbot/test_explorers.py` | 대본 기반 탐색·계획 통합 | 직접 결과와 계획 수집에 종료 판단·부분 근거가 전달되는 회귀 |
 | 기존 prompt·도구 연결 검사 | 슬롯과 실제 도구 연결 확인 | 기존 검사를 실행. prompt 단어 존재로 실제 모델 행동을 증명하지 않음 |
 | `src/heymoa/infrastructure/agent/chatbot/tool_output.py` | 외부 실패 안내가 같은 호출의 재시도를 권함 | 모델용 실패 안내를 보고·자료 범위·새 단서 지시와 맞춤. 실행·격리·기존 재시도 정책은 변경하지 않음 |
+| `src/heymoa/infrastructure/tools/heymoa/reads.py` | 할 일 검색은 v1이며 페이지 입력 없음 | 기존 TaskSearchArgs·PARAMS·ReadOp에서 v2 경로·limit·커서 입력과 결과 해석 안내를 제공. JSON의 전체 수·상태별 수·다음 위치를 그대로 보존 |
+| `tests/unit/infrastructure/tools/test_heymoa_reads.py` | 요청 경로·조건만 확인 | 다음 페이지의 조건/한도 유지, 날짜 없는 커서, 서버 응답의 전체 수·위치 보존과 한도 음성 사례 |
+| `benchmarks/chat/runtime/doubles.py` | v1 업무 읽기 대역 | v2의 계약 모양인 빈 페이지 응답을 추가. 기록된 실제 요청·응답은 변형하지 않음 |
 
 새 상수·클래스·port·정책·마이그레이션은 없다. 지문·조회 버전·락·조회 원장·공통 원문 전처리·턴 간 캐시는 추가하지 않는다. 읽기 실패·예산 종료는 기존 결과로 전달하고 새로운 재시도나 강제 종료 계층을 만들지 않는다.
 
@@ -73,10 +78,27 @@ flowchart LR
 - tester는 직접/계획 전달, 누락·파싱 실패·부분 근거, exhausted true/false와 새 경로 회귀를 독립 확인한다. 검사 넷과 교차 리뷰를 실행한다.
 - 실제 server 계약은 바뀌지 않는다. 영향받는 pair 검사도 실행 여부와 환경 실패를 별도로 기록한다. adapter 20건·v2 전체 성공으로 확대하지 않는다.
 
+### 4. 할 일 조건 조회의 v2 페이지 소비
+
+- 기존 `workspace_search_tasks`의 업무 필터를 유지하고 APP-1159 v2 경로로 보낸다. 요청 한도와 서버가 돌려준 할 일·기한 위치를 다음 요청에 전달한다. 한도는 server 설정의 최대값으로 재검증하며 AI에 같은 상한이나 초기 기본값을 복제하지 않는다.
+- 결과는 기존 JSON 전달을 재사용해 전체 수·상태별 수·hasMore·nextDue·nextTaskId를 보존한다. 새 응답 검증 서비스·페이지 원장·자동 전건 로더는 만들지 않는다. 전체 수 질문과 목록 전건 질문을 구분하고 다음 페이지는 같은 필터로 읽도록 도구 설명에 적는다.
+- 전파: 기존 원본 ID/번호 해석과 `AgentApi` 가드를 재사용한다. 현재 provider·workspace 탐색 양쪽의 같은 도구가 바뀐다. 직접 오케스트레이터 노출과 나머지 v2 도구는 이 단계의 완료로 세지 않는다.
+- 검증: `uv run pytest tests/unit/infrastructure/tools/test_heymoa_reads.py tests/unit/infrastructure/server/test_agent_api.py -m 'not eval and not integration and not e2e and not benchmark and not pair'`; 대역 수정 뒤 `uv run pytest tests/unit/benchmarks/chat/test_doubles.py -m 'benchmark and not eval'`; 최종 이미지로 pair의 업무 조회를 실제 서버와 왕복한다.
+- 되돌리기: 이 커밋을 revert한다. 새 원본 쓰기는 없으며 다른 v1 읽기와 쓰기 경로는 유지한다.
+
+### 이후 조회 모듈의 순서
+
+1. 알려진 안건·명제·승인 항목 ID와 근거 페이지, 전사 경계 페이지를 기존 어댑터·도구에서 연결한다.
+2. 승인 지식·원본 명제의 다중 홉과 여러 continuation·목표 조건·관계 종류/방향·부분 상태를 소비한다. 기존 GraphRetriever의 회의 분석 소비자는 별도로 보존한다.
+3. 단순 직접 조회의 오케스트레이터 노출, 턴 안 순차 실행과 성공 결과 재사용을 기존 실행 구조에서 적용한다.
+4. 전사 전건 요청의 고정 끝 순번과 통합·실패 범위를 연결한다. 일반 요약 경로와 구분한다.
+
+각 모듈 시작 전 실제 계약·DTO·호출자를 대조해 이 plan의 파일·검증 경계를 구체화한다. 모듈마다 구현 SHA를 실험 패인에 넘긴다. 기존 합본과 원천의 중복 제거·표적 coverage·반복 계측은 실험 패인 소유이며, 제품 쪽에서 새 계측 체계를 만들지 않는다.
+
 ## 마지막 관문
 
 단계2와 tester 변경을 합친 뒤 레지스트리 검증 전문을 한 번 실행하고 `uv run ruff format --check .`도 실행한다. 변경한 코드가 통과한 SHA를 리뷰한다. 실제 모델 비교가 예산·실행 조건으로 불가능하면 그 범위를 미검증으로 남기며 성공률을 만들지 않는다.
 
 ## 안 하는 것
 
-APP-1160의 후속 v2 소비·다중 홉·고차수 정렬·Jev/reranker, 새 도구 제공/제거, 강제 순차 실행·결과 재사용, 전사 전건 통합 요약·쓰기 완료 대조 구조는 이 spec 범위의 완료로 대체하지 않는다. server·AWS·운영 prompt 활성화·병합·배포는 하지 않는다.
+Jev/reranker나 새 그래프 DB·계측 체계는 추가하지 않는다. 한 조회 모듈의 완료를 APP-1160 전체 완료로 대체하지 않는다. server·AWS·운영 prompt 활성화·병합·배포는 하지 않는다.
