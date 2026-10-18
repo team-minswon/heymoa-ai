@@ -422,3 +422,14 @@ selector_registration:
     must express chronological selection directly in existing application policy
   runner_sha256: adebaffe815c4c58e83451060c522e5766a7288233481f8f5c1c8a613bb104e4
   verifier_sha256: 592516fa82b359097a0c4cbaa7f2e588bd348c4ee62582bfad15d3a47f751982
+result:
+  verified_meetings: 25
+  verified_agendas: 165
+  preregistered_meetings: 26
+  all_cases_complete: false
+  unverified_agendas: 24
+  budget_stop: baseline4calls then36pretransmission refusals; no state advance; original10USD
+    cap retained
+  selected_product: bb7fb10a46ad6b03fb7bb65c3e003e3574d15edf
+  source_report: docs/reports/agendas/20261018-app604-topic-time/report.md
+  s3_archive_sha256: 48ebba716f2a1c2d60c355e1cb05f2c5fed7957f8f28879872222d02ab9ac51c
