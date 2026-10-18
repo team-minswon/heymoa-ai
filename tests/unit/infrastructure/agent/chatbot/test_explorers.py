@@ -12,6 +12,7 @@ import httpx
 import pytest
 from langchain_core.messages import AIMessage, ToolMessage
 from langgraph.checkpoint.memory import InMemorySaver
+from langgraph.runtime import Runtime
 
 from heymoa.application.dto.credentials import ToolCredentialsDto
 from heymoa.application.dto.notes import MeetingStatus, NoteSnapshotDto, SpokenLineDto
@@ -29,15 +30,20 @@ from heymoa.domain.exceptions import SearchUnavailableError
 from heymoa.domain.value_objects.approval import ApprovalDecision
 from heymoa.domain.value_objects.note_state import NoteState
 from heymoa.domain.value_objects.search import NoteScopeVo, SearchHitVo
-from heymoa.infrastructure.agent.chatbot.branches.explore import NO_REPORT, to_brief
+from heymoa.infrastructure.agent.chatbot.branches.explore import (
+    NO_REPORT,
+    _build_todo_collect,
+    to_brief,
+)
 from heymoa.infrastructure.agent.chatbot.explorers.tools import NOT_BOUND, STILL_UNAVAILABLE
 from heymoa.infrastructure.agent.chatbot.runner import LangGraphAgentRunner
+from heymoa.infrastructure.agent.chatbot.state import HANDOFF, PROVIDER_MESSAGES, TODO_RESULTS
 from heymoa.infrastructure.llm.prompts import StaticPrompts
 from heymoa.infrastructure.policies.loading import load_policies
 from heymoa.infrastructure.tools import default_catalog
 from tests.doubles.chat_models import RoleRegistry, ScriptedModel
 from tests.doubles.ports import Sources
-from tests.factories.chat import turn
+from tests.factories.chat import context, turn
 from tests.factories.notes import DEFAULT_SUMMARY, brief, workspace
 from tests.factories.policies import tool_deps, transport
 
@@ -382,6 +388,42 @@ async def test_더_찾을_곳이_없다고_하면_못_찾은_것이_남아도_�
     await _turn(_runner({"chat/base": _orchestrator(), "explorers/meetings": explorer}))
 
     assert explorer.calls == 1
+
+
+async def test_종료한_탐색의_범위와_부분_근거가_오케스트레이터에_닿는다() -> None:
+    orchestrator = _orchestrator()
+    explorer = ScriptedModel(
+        replies=[_report(missing=["처음 정한 날짜"], exhausted=True, certainty="partial")]
+    )
+    await _turn(_runner({"chat/base": orchestrator, "explorers/meetings": explorer}))
+
+    text = str(_answers(orchestrator, 1)[0].content)
+    assert all(
+        part in text
+        for part in (
+            "추가 경로 소진 판단: 예",
+            "찾아본 범위: N1 전사",
+            "일부 확인",
+            "11월 17일입니다[N1]",
+            "못 찾은 것:\n- 처음 정한 날짜",
+        )
+    )
+
+
+def test_계획의_발견에도_종료_판단과_못_찾은_질문이_남는다() -> None:
+    runtime = context()
+    runtime.references.notes.label_of(NOTE)
+    state = {
+        PROVIDER_MESSAGES: [_report(missing=["담당자"], exhausted=True)],
+        HANDOFF: {"tool_call_id": "t1"},
+    }
+    result = _build_todo_collect("회의")(state, Runtime(context=runtime))
+    finding = result[TODO_RESULTS][0]["finding"]
+
+    assert all(
+        part in finding
+        for part in ("추가 경로 소진 판단: 예", "11월 17일입니다[N1]", "못 찾은 것:\n- 담당자")
+    )
 
 
 async def test_못_찾은_것이_빈칸뿐이면_돌려보내지_않는다() -> None:

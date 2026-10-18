@@ -173,6 +173,10 @@ def render_report(label: str, report: ParsedReport) -> str:
     lines = [f"# {label} 결과"]
     if report.searched:
         lines.append(f"찾아본 범위: {report.searched}")
+    lines.append(
+        f"추가 경로 소진 판단: {'예' if report.exhausted else '아니요'} "
+        "(이번 탐색 범위의 판단이며, 전체 자료의 부재나 추가 조회 의무를 뜻하지 않습니다)"
+    )
     lines += [_line(each) for each in report.findings] or ["- (근거가 붙은 발견이 없습니다)"]
     if report.missing:
         lines += ["못 찾은 것:", *(f"- {each}" for each in report.missing)]

@@ -2,6 +2,8 @@
 
 from typing import Any
 
+import pytest
+
 from heymoa.application.services.chat.chat_references import ChatReferences
 from heymoa.infrastructure.agent.chatbot.explorers.report import (
     REPORT_TOOL,
@@ -81,6 +83,13 @@ def test_못_찾은_하위_질문을_싣는다() -> None:
     assert "못 찾은 것:\n- 담당자" in text
 
 
+@pytest.mark.parametrize(("exhausted", "judgment"), [(True, "예"), (False, "아니요")])
+def test_이번_범위의_경로_소진_판단을_보고한다(exhausted: bool, judgment: str) -> None:
+    text = render_report("회의 탐색", _parse(_finding(), exhausted=exhausted))
+
+    assert f"추가 경로 소진 판단: {judgment} (이번 탐색 범위의 판단" in text
+
+
 def test_버린_발견이_있으면_그_수를_밝힌다() -> None:
     text = render_report("회의 탐색", _parse(_finding(refs=[])))
 
@@ -122,4 +131,4 @@ def test_발견_줄에_결론에_닿은_경로를_단다() -> None:
 
 
 def test_경로가_비면_경로를_달지_않는다() -> None:
-    assert "경로" not in render_report("회의 탐색", _parse(_finding()))
+    assert " · 경로:" not in render_report("회의 탐색", _parse(_finding()))
