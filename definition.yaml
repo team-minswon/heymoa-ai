@@ -10,7 +10,7 @@ approved_root:
 name: app-604-agenda-title-quality
 issue: APP-604
 baseline_commit: a9fe7a6a4f20800d8926bad2e56f95317859b911
-product_commit: 152463bf
+product_commit: e1d7d0df
 purpose: 구체적인 안건 제목과 교육·실습 주제 구분을 실제 제품 확정 호출로 비교합니다.
 cases:
   source: /tmp/app-604-agenda-title-quality/cases.json
@@ -35,3 +35,11 @@ limits:
 - 2개 재구성 사례의 품질 smoke이며 실제 사용자 회의 재현/통계적 개선 보장 아님
 - 프롬프트와 중복 검증을 합친 제품 변경 비교이며 단일 원인의 효과 추정 아님
 - 새 과금 한도를 만들지 않고 기존 누적10USD의 continuation-6 원장/상한 그대로 사용
+candidate_v2:
+  reason: C1 종료 확정이 두 반복 모두 실습10항목을10안건으로 쪼갬
+  change: 도구명보다 핵심 질문/작업 목표로 구분하고 조작 단계를 독립 안건으로 만들지 않음
+  runs:
+  - candidate-v2-1
+  - candidate-v2-2
+  baseline: r1 baseline-1/baseline-2 재사용; 새 균형 순서 성능 비교가 아님
+  selection: 개수 상한 없이 조작 단계의 과분할을 수동으로 확인하고 일반 업무 주제 보존을 대조
