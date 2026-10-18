@@ -10,7 +10,7 @@ approved_root:
 name: app-604-agenda-title-quality
 issue: APP-604
 baseline_commit: a9fe7a6a4f20800d8926bad2e56f95317859b911
-product_commit: 7c4bb4a5
+product_commit: be676e3b
 purpose: 구체적인 안건 제목과 교육·실습 주제 구분을 실제 제품 확정 호출로 비교합니다.
 cases:
   source: /tmp/app-604-agenda-title-quality/cases.json
@@ -51,3 +51,8 @@ candidate_v3:
   - candidate-v3-2
   baseline: r1 baseline1/2 사용, 단순 품질 smoke
   stored_title_boundary: 새 출력이 기존 저장 제목 개수보다 더 많은 중복을 만들면 거절; SDK로 별도 확인
+candidate_v4:
+  reason: C3 종료 확정도10개/9개로 과분할; 길어진 제목 지시가 묶음 판단에 영향을 주는 신호
+  change: 기존 종료 구분 절차 보존, 묶음 전체를 대표하는 명사구로 제목 지시 축약 및 제목 때문에 추가 분할 금지
+  runs: [candidate-v4-1, candidate-v4-2]
+  baseline: r1 baseline1/2 재사용; 품질 smoke만 판단
