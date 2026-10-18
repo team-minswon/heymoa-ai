@@ -45,8 +45,8 @@ logger = logging.getLogger(__name__)
 
 UNKNOWN_PROPOSAL = "그 번호의 명제가 이 대화에 없습니다. proposals_search 결과의 D 번호를 넘기세요."
 NOT_IN_WORKSPACE = "그 명제가 딸린 회의록은 이 워크스페이스에 없습니다."
-NOTES_UNAVAILABLE = "회의록 목록을 지금 읽지 못했습니다. 한 번 더 부르거나, 확인하지 못했다고 밝히고 다른 자료로 답합니다."
-PROPOSALS_UNAVAILABLE = "명제를 지금 읽지 못했습니다. 한 번 더 부르거나, 확인하지 못했다고 밝히고 전사 검색으로 찾습니다."
+NOTES_UNAVAILABLE = "회의록 목록을 지금 읽지 못했습니다. 같은 호출을 반복하지 않고, 목록을 확인하지 못했다고 보고합니다."
+PROPOSALS_UNAVAILABLE = "명제를 지금 읽지 못했습니다. 같은 호출을 반복하지 않고, 명제가 없다는 뜻이 아니라 읽기 실패라고 보고합니다."
 GONE = "그 명제를 회의에서 찾지 못했습니다. 지도가 낡았을 수 있으니 전사 검색으로 찾습니다."
 NO_QUERY = "찾을 말을 queries 에 하나 이상 넣어 다시 부릅니다."
 UNKNOWN_NOTES = (

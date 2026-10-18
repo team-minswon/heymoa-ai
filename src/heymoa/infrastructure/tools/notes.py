@@ -29,8 +29,8 @@ NOT_IN_WORKSPACE = "그 노트는 이 워크스페이스에 없습니다."
 UNKNOWN_NOTE = "그 번호의 회의록이 이 턴의 목록에 없습니다. 목록이나 검색 결과의 N 번호를 넘기세요."
 """번호표에 없는 번호입니다. 서버에 묻기 전에 여기서 끝나고 모델에게 어디서 고를지 알립니다."""
 
-NOTES_UNAVAILABLE = "회의록 목록을 지금 읽지 못했습니다. 한 번 더 부르거나, 확인하지 못했다고 밝히고 다른 자료로 답합니다."
-NOTE_UNAVAILABLE = "회의록을 지금 읽지 못했습니다. 한 번 더 부르거나, 확인하지 못했다고 밝히고 다른 자료로 답합니다."
+NOTES_UNAVAILABLE = "회의록 목록을 지금 읽지 못했습니다. 같은 호출을 반복하지 않고, 목록을 확인하지 못했다고 보고합니다."
+NOTE_UNAVAILABLE = "회의록을 지금 읽지 못했습니다. 같은 호출을 반복하지 않고, 요약이 없다는 뜻이 아니라 읽기 실패라고 보고합니다."
 
 
 def build_meeting_summary(limits: RenderingLimits) -> BaseTool:
@@ -46,7 +46,8 @@ def build_meeting_summary(limits: RenderingLimits) -> BaseTool:
         인자: note 는 지도·노트 목록·검색 결과에 적힌 회의록 번호입니다. 예: note="N3"
 
         결과 읽기: 전사는 싣지 않습니다. 진행 중이거나 분석 전인 회의는 「요약이 없습니다」로 오고,
-        그때는 transcripts_search 에 notes=["N3"] 을 주어 발언을 찾습니다. 요약 끝의
+        「요약만」 요청이면 없다고 답합니다. 그 외에는 필요한 내용이 있을 때만
+        transcripts_search 에 notes=["N3"] 을 주어 관련 발언을 찾습니다. 읽기 실패는 요약 부재가 아닙니다. 요약 끝의
         「(요약은 여기까지가 전부입니다)」는 다시 불러도 같다는 뜻입니다.
         """
         context = runtime.context

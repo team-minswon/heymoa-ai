@@ -83,6 +83,26 @@ def test_못_찾은_하위_질문을_싣는다() -> None:
     assert "못 찾은 것:\n- 담당자" in text
 
 
+def test_정상_조회에서_못_찾은_보고는_확인_범위를_한정한다() -> None:
+    text = render_report(
+        "회의 탐색", _parse(_finding(certainty="not_found", fact="제출일을 찾지 못했습니다"))
+    )
+
+    assert "[확인 범위에서 못 찾음·전사] 제출일을 찾지 못했습니다[N1]" in text
+
+
+def test_발견_없는_실패_보고는_실패_범위를_전달한다() -> None:
+    text = render_report(
+        "회의 탐색",
+        _parse(searched="N1 전사 검색 시도", missing=["제출일: 검색 서버 실패"], exhausted=True),
+    )
+
+    assert (
+        "- (근거가 붙은 발견이 없습니다)\n못 찾은 것:\n- 제출일: 검색 서버 실패" in text
+        and "확인 범위에서 못 찾음·전사" not in text
+    )
+
+
 @pytest.mark.parametrize(("exhausted", "judgment"), [(True, "예"), (False, "아니요")])
 def test_이번_범위의_경로_소진_판단을_보고한다(exhausted: bool, judgment: str) -> None:
     text = render_report("회의 탐색", _parse(_finding(), exhausted=exhausted))

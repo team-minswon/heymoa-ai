@@ -29,7 +29,7 @@ logger = logging.getLogger(__name__)
 
 NO_QUERY = "찾을 말을 queries 에 하나 이상 넣어 다시 부릅니다."
 UNAVAILABLE = "안건 검색을 지금 쓸 수 없습니다. meeting_summary 로 회의의 안건 정리를 읽습니다."
-NOTES_UNAVAILABLE = "회의록 목록을 지금 읽지 못했습니다. 한 번 더 부르거나 다른 자료로 답합니다."
+NOTES_UNAVAILABLE = "회의록 목록을 지금 읽지 못했습니다. 같은 호출을 반복하지 않고, 목록을 확인하지 못했다고 보고합니다."
 UNKNOWN_NOTES = "그 회의록 번호가 이 대화에 없습니다. 번호를 비우면 워크스페이스 전체에서 찾습니다."
 NOTHING_FOUND = "질의에 맞는 안건을 찾지 못했습니다. proposals_search 로 정리된 항목을 찾습니다."
 
