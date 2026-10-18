@@ -4,6 +4,7 @@ import json
 from typing import Any
 
 import httpx
+import pytest
 from langchain_core.messages import AIMessage
 from langgraph.graph import START, StateGraph
 from langgraph.prebuilt import ToolNode
@@ -23,12 +24,17 @@ PROJECT = "0PR0JECT00001"
 
 
 async def _read(
-    name: str, args: dict[str, Any], body: dict[str, Any] | None = None
+    name: str,
+    args: dict[str, Any],
+    body: dict[str, Any] | None = None,
+    response: httpx.Response | None = None,
 ) -> tuple[list[httpx.Request], ToolResult]:
     seen: list[httpx.Request] = []
 
     def handler(request: httpx.Request) -> httpx.Response:
         seen.append(request)
+        if response is not None:
+            return response
         data = body if body is not None else {"tasks": [{"taskId": "0TASK00000001"}]}
         return httpx.Response(200, json={"success": True, "data": data, "error": None})
 
@@ -108,6 +114,41 @@ async def test_할_일_기한_없는_커서는_날짜를_만들지_않는다() -
     seen, _ = await _read("workspace_search_tasks", {"after_task_id": "0TASK00000001", "limit": 2})
 
     assert dict(seen[0].url.params) == {"afterTaskId": "0TASK00000001", "limit": "2"}
+
+
+async def test_할_일_빈_페이지도_필터를_보존하고_확인한_영건으로_보고한다() -> None:
+    seen, result = await _read(
+        "workspace_search_tasks",
+        {"due_before": "2026-10-31", "due_missing": False, "overdue": False},
+        {
+            "tasks": [],
+            "totalCount": 0,
+            "counts": {"open": 0, "completed": 0, "cancelled": 0},
+            "hasMore": False,
+            "nextDue": None,
+            "nextTaskId": None,
+        },
+    )
+
+    assert (dict(seen[0].url.params), result.failed, result.found) == (
+        {"dueBefore": "2026-10-31", "dueMissing": "false", "overdue": "false"},
+        False,
+        0,
+    )
+
+
+@pytest.mark.parametrize(
+    ("status", "code"), [(400, "BAD_REQUEST"), (403, "AGENT_SCOPE_DENIED"), (503, "UNAVAILABLE")]
+)
+async def test_할_일_페이지_오류는_빈_목록_성공으로_바꾸지_않는다(status: int, code: str) -> None:
+    response = httpx.Response(
+        status, json={"success": False, "data": None, "error": {"code": code, "message": "거절"}}
+    )
+    _, result = await _read(
+        "workspace_search_tasks", {"after_due": "2026-10-31"}, response=response
+    )
+
+    assert (result.failed, result.found) == (True, None)
 
 
 async def test_할_일_전체_수와_다음_위치는_본문_잘림_앞에_남긴다() -> None:
