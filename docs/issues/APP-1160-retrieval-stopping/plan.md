@@ -34,6 +34,7 @@ spec 기준 `20101267`과 이 base 사이에서 아래 제품 변경 대상인 r
 | `src/heymoa/infrastructure/tools/heymoa/reads.py` | 할 일 검색은 v1이며 페이지 입력 없음 | 기존 TaskSearchArgs·PARAMS·ReadOp에서 v2 경로·limit·커서 입력과 결과 해석 안내를 제공. JSON의 전체 수·상태별 수·다음 위치를 그대로 보존 |
 | `tests/unit/infrastructure/tools/test_heymoa_reads.py` | 요청 경로·조건만 확인 | 다음 페이지의 조건/한도 유지, 날짜 없는 커서, 서버 응답의 전체 수·위치 보존과 한도 음성 사례 |
 | `benchmarks/chat/runtime/doubles.py` | v1 업무 읽기 대역 | v2의 계약 모양인 빈 페이지 응답을 추가. 기록된 실제 요청·응답은 변형하지 않음 |
+| `src/heymoa/application/policies/chat.py`와 `heymoa/reads.py` | 업무 읽기는 탐색/provider에만 바인딩 | 기존 업무 읽기 bundle 이름을 application 정책에 두고 오케스트레이터 직접 도구에 재사용. 도구·권한·provider 쓰기 목록은 추가하지 않음 |
 
 새 상수·클래스·port·정책·마이그레이션은 없다. 지문·조회 버전·락·조회 원장·공통 원문 전처리·턴 간 캐시는 추가하지 않는다. 읽기 실패·예산 종료는 기존 결과로 전달하고 새로운 재시도나 강제 종료 계층을 만들지 않는다.
 
@@ -85,6 +86,13 @@ flowchart LR
 - 전파: 기존 원본 ID/번호 해석과 `AgentApi` 가드를 재사용한다. 현재 provider·workspace 탐색 양쪽의 같은 도구가 바뀐다. 직접 오케스트레이터 노출과 나머지 v2 도구는 이 단계의 완료로 세지 않는다.
 - 검증: `uv run pytest tests/unit/infrastructure/tools/test_heymoa_reads.py tests/unit/infrastructure/server/test_agent_api.py -m 'not eval and not integration and not e2e and not benchmark and not pair'`; 대역 계약 검사는 기존 `DOCS_CONTRACT_REF=origin/docs/app-1159/agent-connected-queries REQUIRE_CONTRACT_TESTS=1`로 `uv run pytest tests/unit/benchmarks/chat/test_doubles.py -m 'benchmark and not eval'`을 실행한다. 미병합 v2가 없는 main 대조 실패를 숨기지 않고 APP-1159 ref와 구분한다. 최종 이미지로 pair의 업무 조회를 실제 서버와 왕복한다.
 - 되돌리기: 이 커밋을 revert한다. 새 원본 쓰기는 없으며 다른 v1 읽기와 쓰기 경로는 유지한다.
+
+### 5. 단순 업무 조회의 직접 실행
+
+- 기존 업무 읽기 bundle을 오케스트레이터에 직접 바인딩한다. 새 bundle·라우터·질문 분류기·옵션을 만들지 않고 단순 담당/기한/상태 조회와 알려진 대상 읽기는 직접 실행한다. 복합 대조·여러 단계 탐색에는 workspace_explore를 유지한다.
+- `application/policies/chat.py`가 직접 읽기 범위를 소유하고 도구 registry는 같은 bundle 이름을 가져간다. profile별 도구 차이는 만들지 않는다. `chat/base`의 무조건 workspace 위임 안내를 실제 직접/탐색 책임과 맞춘다.
+- 검증: 실제 그래프에서 업무 도구→server v2→최종 모델로 이어지고 handoff 없이 결과가 다음 모델 입력에 들어가는 회귀, 기존 탐색·계획·승인 회귀를 실행한다. 대본으로 실제 모델의 도구 선택을 입증하지 않고 이 SHA의 선택·호출 계측은 실험 패인에 맡긴다.
+- 되돌리기: 이 단계의 바인딩·지시문 커밋만 revert한다. 기존 도구와 탐색/provider는 그대로 있으므로 원본·쓰기 계약에 복구 작업이 없다.
 
 ### 이후 조회 모듈의 순서
 
