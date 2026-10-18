@@ -67,18 +67,34 @@
 </ul></section>
 </div>
 
+<section class="panel" aria-labelledby="topic-time-title">
+<h2 id="topic-time-title">주제별 논의의 시간 흐름</h2>
+<p>같은 구체적 사안의 재논의·재검토·상태 확인도 회의 안과 밖에서 이어집니다. 제목·소속 명제·결론·질문으로 중심 논점을 읽으며, 같은 도구명이나 부수적 진행 보고만으로 다른 업무를 묶지 않습니다.</p>
+<svg viewBox="0 0 850 150" role="img" aria-labelledby="topic-time-diagram-title">
+<title id="topic-time-diagram-title">A, B, C와 모두 관련된 E는 가장 최근의 C를 통해 이어집니다.</title>
+<rect class="node" x="20" y="20" width="140" height="50" rx="8"/><text x="90" y="52">A · 최초 논의</text>
+<rect class="node" x="230" y="20" width="140" height="50" rx="8"/><text x="300" y="52">B · 재검토</text>
+<rect class="node" x="440" y="20" width="140" height="50" rx="8"/><text x="510" y="52">C · 상태 확인</text>
+<rect class="output" x="650" y="20" width="180" height="50" rx="8"/><text x="740" y="52">E · 후속 재논의</text>
+<path class="arrow" d="M160 45H230"/><path class="arrow" d="M370 45H440"/><path class="arrow" d="M580 45H650"/>
+<text class="small" x="425" y="116">관련 후보 중 최신 선행 하나 · 시간 역방향과 순환 제외</text>
+</svg>
+<p class="muted">연결은 해결·대체·승인을 뜻하지 않습니다. 여러 주제가 섞인 안건에서도 선행 하나만 남기므로 모든 과거 주제가 같은 연결 성분으로 보존되는 것은 아닙니다. 연결률을 의미 정확도로 보지 않습니다.</p>
+</section>
+
 <section class="panel"><h2>검증 기록</h2>
 <table><thead><tr><th>범위</th><th>확인한 것</th><th>제한</th></tr></thead><tbody>
-<tr><td>안건 연결 비교</td><td>11회의에서 3개/low·6개/medium·1개/medium을 비교해 3개/medium을 유지했습니다. 미사용 15회의도 실제 실행했습니다.</td><td>합의 정답만 채점하며 판정자 불일치와 미주석을 별도 기록했습니다.</td></tr>
+<tr id="topic-time-measurement"><td>주제·시간 연결</td><td>기존 안건만25회의·165안건을 한 회의씩 검증했습니다. 같은 주제 진단14/21→19/21, 별개 주제 오합침0/6 유지, 모델 관련 집합의 최신 선택92/121→123/123입니다. 원문·프롬프트·비용·회차 확인을 S3에 보관하고 내부780파일 해시를 대조했습니다.</td><td>적응적 실험·수동 진단이며 전체 정확도가 아닙니다. 복합 안건2진단 누락이 남았습니다. 마지막24안건 회의는 기존 누적 예산의 최대 비용 예약으로 미완료여서 점수에 제외했습니다. 전체26회의 완료 조건은 미충족입니다. 제품 검색 성능 검증과 구별합니다. <a href="https://github.com/team-minswon/heymoa-ai/blob/dd38114214de70636a0ed0c5fac99981f545eaa7/manifest.json">실험 manifest</a></td></tr>
+<tr><td>이전 추론 정책 비교</td><td>11회의에서 3개/low·6개/medium·1개/medium을 비교해 3개/medium을 유지했습니다. 미사용 15회의도 실제 실행했습니다.</td><td>합의 정답만 채점하며 판정자 불일치와 미주석을 별도 기록했습니다.</td></tr>
 <tr><td>전체 SUMMARY</td><td>최종 제목 처리 수정 후 대표 출처 3건·31호출이 실패·대체·누락 없이 완료됐습니다. 회의별 32.38·58.93·59.58초, 실비 $0.02744입니다.</td><td>내용 품질 정답 채점과 실서버 왕복을 대신하지 않습니다. 안건 수가 달라 이전 회차 대비 속도 개선으로 단정하지 않습니다.</td></tr>
 <tr><td>안건 제목 단계 단독 비교</td><td>기존 명제·발화를 고정해 안건 묶음/제목 확정만 OpenRouter104회 호출했습니다. 실패0·실비 $0.139834105이며 명제 생성·본문·overview·관계·임베딩 호출은0입니다. 후보6은 공통 목표의 제목 지시를 유지하고 안건밖 강제묶음만 막습니다. RAG 종료5/5·회의 뒤2/2, 일반업무 두 주제 보존과 실제3회의의 목적·소속을 직접 대조했습니다.</td><td>업무 대상 강조 후보5는 RAG를10/5조작 안건으로 나눠 비채택했습니다. 원래 RAG 전사 재생이나 통계적 최적성 보장이 아닙니다. S3에는 해당 단계의 입력·요청/응답·출력·비용·선택 근거만 보관했습니다. 원격 압축 파일을 다시 받아 내부318파일·104요청/104응답과317파일의 해시를 대조했습니다. 객체4개와 색인1개의 버전·해시도 확인했습니다. 상세는 plan §8.3입니다.</td></tr>
 <tr><td>관계 선택 독립 tester</td><td>병렬 완료 순서와 강한 묶음 실패 뒤 정상 이어짐 보존을 확인했습니다. 임시 결함을 넣으면 검사가 실패했습니다.</td><td>모델의 실제 의미 판정은 별도 비교 실험으로 확인합니다.</td></tr>
 <tr id="relation-measurement"><td>관계 모델 비교</td><td>같은 회의는 4개/12개·medium, 이전 회의는 12개/.1/.3·medium을 유지했습니다. 후보 지침 보완은 별도 표본의 두 번째 반복에서 강한 정답이 2→1로 줄어 비채택했습니다.</td><td>같은 회의 대안은 동시 비용 예약으로 중단돼 비교가 무효입니다. 이전 회의 8호출 확인은 품질 전용이며 제품16호출의 성능 근거가 아닙니다.</td></tr>
-<tr id="final-checks"><td>일반 검사·독립 검토</td><td>8d7a2305의 일반 전체4771 passed·1 xfailed, Ruff·포맷·타입·의존 검사가 통과했습니다. 새 SDK·필터 회귀19개와 수정 전 실제 실패를 확인했습니다. 최종 후보6과의 코드 차이는 members 설명2줄이며 c23a41e7에서 관련13파일112개와 정적 검사4개가 모두 통과했습니다.</td><td>최신 전체 제품 diff a2f75416..d0fe772b의 새 Claude CLI 검토가 잔여 P1·P2 0건으로 합의했습니다. 영어 제목 필터는 spec/SDK와 대조해 유지했고 관련39검사도 통과했습니다. 첫 일반 검사5실패는 원인 미확정으로 보존했습니다.</td></tr>
-<tr><td>APP-1151 실서버 pair</td><td>서버5caa1905·AI 테스트8d7a2305, 이미지37d39f16의 fresh DB 전체100/100·실패/오류/skip0입니다.8회의 원문/공개조회와 실제3파일 해시를 대조했습니다.</td><td>실제 앱·HTTP·DB, 로컬SQS 에뮬레이터·LLM fixture입니다. 프로젝트 전체 conflicts8·meetingLinks6·agendaLinks8, 승인 업무8열 보존과 prior OPEN·previous32출현을 확인했습니다. 이번 읽기는 주 세션의 재검증이며 서버 담당자의 이전 독립 signoff와 구별합니다. 이후 후보6의 프롬프트 설명2줄은 별도 단독 모델/회귀 검증 대상입니다. 상세는 plan §8.2·8.3입니다.</td></tr>
+<tr id="final-checks"><td>일반 검사·독립 검토</td><td>1058af8d의 일반 전체4776 passed·기존 계약 xfailed1, Ruff·포맷·타입·의존 검사가 통과했습니다. 안건 연결의 독립 회귀4개와 관련39개가 통과했고, 최신 earlier 무시·미래 연결 허용·실패 격리 제거의 결함에서 각각4·1·1개 실패를 확인했습니다.</td><td>의미 품질은 실제 모델 실험에서 별도로 확인합니다. 교차 검토의 대상 SHA·전체 범위·남은 지적은 <a href="review.md">검토 기록</a>에 남깁니다. 이전 일반 검사5실패는 원인 미확정으로 보존했습니다.</td></tr>
+<tr><td>APP-1151 실서버 pair</td><td>서버5caa1905·AI 테스트1058af8d, 제품bb7fb10a의 새 이미지0a0c5ed7로 fresh DB 전체100/100·실패/오류/skip0입니다.8회의 원문/공개조회와 변경3파일의 실행 이미지 해시를 대조했습니다.</td><td>실제 앱·HTTP·DB, 로컬SQS 에뮬레이터·LLM fixture입니다. 프로젝트 전체 conflicts8·meetingLinks6·agendaLinks8, prior OPEN·previous32출현과 빈 제목 채움·기존 제목 보존을 확인했습니다. 이번 읽기는 주 세션의 재검증이며 서버 담당자의 이전 독립 signoff와 구별합니다. previous32는 고유 연결 수가 아닙니다. 상세는 plan §8.4입니다.</td></tr>
 </tbody></table>
 <details><summary>배포와 되돌리기</summary><p>계약 → APP-1151 server의 새/옛 동시 수용 → AI → APP-1152 web → server 옛 칸 제거 순서입니다. APP-1151 배포 전에는 이 AI 변경을 배포하지 않습니다. 먼저 배포된 server가 옛 칸을 계속 받는 동안 AI를 되돌릴 수 있으며, 기존 저장 결과나 사람 승인은 삭제·재분류하지 않습니다.</p></details>
 </section>
-<p class="muted">설계: <a href="https://github.com/team-minswon/docs/blob/c00c458/projects/PRO-48-%EB%AA%85%EC%A0%9C-%EA%B4%80%EA%B3%84-%EC%98%A8%ED%86%A8%EB%A1%9C%EC%A7%80-%EC%9E%AC%EC%A0%95%EB%A6%BD/spec/APP-604/spec.md">spec c00c458</a> · <a href="plan.md">구현 계획</a> · <a href="https://linear.app/minswon/issue/APP-604">APP-604</a></p>
+<p class="muted">설계: <a href="https://github.com/team-minswon/docs/blob/56f353e/projects/PRO-48-%EB%AA%85%EC%A0%9C-%EA%B4%80%EA%B3%84-%EC%98%A8%ED%86%A8%EB%A1%9C%EC%A7%80-%EC%9E%AC%EC%A0%95%EB%A6%BD/spec/APP-604/spec.md">spec 56f353e</a> · <a href="plan.md">구현 계획</a> · <a href="https://linear.app/minswon/issue/APP-604">APP-604</a></p>
 </main>
 </html>
