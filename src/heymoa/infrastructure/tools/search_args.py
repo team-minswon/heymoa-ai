@@ -36,7 +36,7 @@ def to_note_ids(
     return tuple(dict.fromkeys(each for each in ids if each is not None))
 
 
-async def gather_queries[T](searches: Sequence[Awaitable[list[T]]]) -> list[list[T]]:
+async def gather_queries[T](searches: Sequence[Awaitable[list[T]]]) -> tuple[list[list[T]], str]:
     """질의마다 찾은 결과입니다. 질의 하나가 실패해도 나머지 결과는 살리고, 다 실패했을 때만 올립니다.
 
     질의 여럿은 같은 것을 다른 표현으로 찾는 것이라, 하나의 실패로 찾은 것까지 버리면 안 됩니다.
@@ -49,4 +49,10 @@ async def gather_queries[T](searches: Sequence[Awaitable[list[T]]]) -> list[list
             raise failure
     if failures and not survived:
         raise failures[0]
-    return survived
+    notice = (
+        "일부 검색 질의가 실패했습니다. 성공한 질의의 결과만 실었으며, 실패한 질의는 확인하지 못했습니다. "
+        "0건이어도 모든 질의를 확인한 결과가 아닙니다. 실패한 호출을 반복하지 않고 이 범위를 보고합니다."
+        if failures
+        else ""
+    )
+    return survived, notice

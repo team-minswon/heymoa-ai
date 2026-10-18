@@ -47,17 +47,18 @@ UNKNOWN_PROPOSAL = "그 번호의 명제가 이 대화에 없습니다. proposal
 NOT_IN_WORKSPACE = "그 명제가 딸린 회의록은 이 워크스페이스에 없습니다."
 NOTES_UNAVAILABLE = "회의록 목록을 지금 읽지 못했습니다. 같은 호출을 반복하지 않고, 목록을 확인하지 못했다고 보고합니다."
 PROPOSALS_UNAVAILABLE = "명제를 지금 읽지 못했습니다. 같은 호출을 반복하지 않고, 명제가 없다는 뜻이 아니라 읽기 실패라고 보고합니다."
-GONE = "그 명제를 회의에서 찾지 못했습니다. 지도가 낡았을 수 있으니 전사 검색으로 찾습니다."
+GONE = "그 명제를 회의에서 찾지 못했습니다. 지도가 낡았을 수 있습니다. 이미 받은 인용 위치처럼 구체적인 단서가 있을 때만 추가 확인합니다."
 NO_QUERY = "찾을 말을 queries 에 하나 이상 넣어 다시 부릅니다."
 UNKNOWN_NOTES = (
     "notes 에 이 턴의 목록에 없는 번호가 있습니다. 지도나 노트 목록의 N 번호를 넘기세요."
 )
 SEARCH_UNAVAILABLE = (
-    "명제 검색을 지금 쓸 수 없습니다. meeting_summary 와 transcripts_search 로 찾습니다."
+    "명제 검색을 지금 쓸 수 없습니다. 명제 부재가 아닙니다. 구체적인 미확인 회의나 발언 위치가 "
+    "있고 그 자료가 질문에 필요할 때만 다른 도구로 읽습니다."
 )
 NOTHING_FOUND = (
-    "질의에 맞는 명제를 찾지 못했습니다. 실시간 정리가 안 돈 회의에는 명제가 없을 수 있으니 "
-    "transcripts_search 로 발언을 찾습니다."
+    "검색한 범위에서 명제를 찾지 못했습니다. 명제 정리가 안 된 회의일 수 있어 발언 부재를 뜻하지 않습니다. "
+    "구체적인 미확인 회의나 인용 위치가 질문에 필요할 때만 그 자료를 읽고, 단서가 없으면 여기까지 보고합니다."
 )
 STALE = "{count}개는 색인에만 있고 회의의 최신 명제에서 사라져 싣지 않았습니다."
 """색인은 실시간 lane 이 쌓고 정본은 server 피드라, 그 사이 사라진 명제가 있을 수 있습니다."""
@@ -80,7 +81,8 @@ def build_proposals_search(deps: ToolDeps, limits: RenderingLimits) -> BaseTool:
 
         결과 읽기: 회의 머리 `## [N2] 제목` 아래 `- [D7] 종류 · 상태 · 내용 첫 줄` 줄입니다. 줄마다 지금
         기준인 최신 판이고 「n번 바뀜」이 붙으면 번복된 것이니 proposal_open(item="D7") 으로 이력과
-        근거 발언을 읽습니다. 0건이면 명제가 없는 회의일 수 있으니 transcripts_search 로 찾습니다.
+        근거 발언이 답에 필요할 때만 읽습니다. 0건은 발언 부재를 뜻하지 않습니다. 구체적인 미확인
+        회의나 인용 위치가 있을 때만 추가 확인하고, 단서가 없으면 검색한 범위를 보고합니다.
         """
         asked = to_queries(queries)
         if not asked:
@@ -97,7 +99,7 @@ def build_proposals_search(deps: ToolDeps, limits: RenderingLimits) -> BaseTool:
         if chosen is None:
             return failed_with(UNKNOWN_NOTES)
         scope = NoteScopeVo(context.turn.workspace_id, chosen or allowed.note_ids)
-        per_query = await gather_queries(
+        per_query, partial = await gather_queries(
             [
                 context.read(deps.proposals.find_similar(scope, each, limits.search_hits))
                 for each in asked
@@ -105,14 +107,18 @@ def build_proposals_search(deps: ToolDeps, limits: RenderingLimits) -> BaseTool:
         )
         found = fuse_lists(per_query)[: limits.search_hits]
         if not found:
-            return succeeded_with("", found=0, notice=NOTHING_FOUND)
-        return await _render_found(context, allowed, found, limits.proposal_content_chars)
+            return succeeded_with("", found=0, notice=f"{partial} {NOTHING_FOUND}".strip())
+        return await _render_found(context, allowed, found, limits.proposal_content_chars, partial)
 
     return proposals_search
 
 
 async def _render_found(
-    context: AgentContext, allowed: WorkspaceNotesDto, found: list[FoundProposalDto], chars: int
+    context: AgentContext,
+    allowed: WorkspaceNotesDto,
+    found: list[FoundProposalDto],
+    chars: int,
+    partial: str,
 ) -> tuple[str, ToolResult]:
     """찾은 명제를 회의마다 피드의 최신 판으로 싣습니다. 피드를 못 읽은 회의는 그렇다고 밝힙니다."""
     by_note: dict[str, list[str]] = {}
@@ -134,7 +140,9 @@ async def _render_found(
     context.read_notes.update({note_id: titles.get(note_id, "") for note_id, _ in groups})
     text = proposals.found_proposals(groups, titles, context.references, chars)
     return succeeded_with(
-        text, found=sum(len(each) for _, each in groups), notice=_found_notice(unreadable, stale)
+        text,
+        found=sum(len(each) for _, each in groups),
+        notice=f"{partial} {_found_notice(unreadable, stale)}".strip(),
     )
 
 

@@ -228,3 +228,28 @@ async def test_질의_하나가_실패해도_다른_질의의_결과를_싣는�
     result, _ = await _search(search, ["앱 심사 마감", "제출일"])
 
     assert FIRST in result.text
+
+
+async def test_일부_질의_실패는_정상_0건과_구분해_알린다() -> None:
+    queries = ["앱 심사 마감", "제출일"]
+    normal, _ = await _search(_Search({}), queries)
+    partial, _ = await _search(_PartlyBroken({}, broken="앱 심사 마감"), queries)
+
+    assert (
+        partial.failed,
+        partial.found,
+        "일부 검색 질의가 실패했습니다" in partial.notice,
+        partial.notice != normal.notice,
+    ) == (False, 0, True, True)
+
+
+async def test_일부_질의에서_찾은_근거와_실패_안내를_함께_싣는다() -> None:
+    search = _PartlyBroken({"제출일": [_hit(FIRST)]}, broken="앱 심사 마감")
+    result, _ = await _search(search, ["앱 심사 마감", "제출일"])
+
+    assert (
+        result.failed,
+        result.found,
+        FIRST in result.text,
+        "일부 검색 질의가 실패했습니다" in result.notice,
+    ) == (False, 1, True, True)

@@ -66,7 +66,7 @@ NEAR_UNAVAILABLE = (
 )
 NOT_INDEXED = (
     "{labels} 회의는 전사 색인이 아직 없어 찾지 못했습니다. 그 회의에 그런 말이 없다는 뜻이 아닙니다. "
-    "확인하지 못했다고 밝히거나 meeting_summary 로 분석을 읽습니다."
+    "색인으로 확인하지 못했다고 보고합니다. 그 회의의 분석이 질문에 필요할 때만 meeting_summary로 읽습니다."
 )
 
 
@@ -103,7 +103,7 @@ def build_transcripts_search(deps: ToolDeps, limits: RenderingLimits) -> BaseToo
         chosen = to_note_ids(notes, allowed, context.references)
         if chosen is None:
             return failed_with(UNKNOWN_NOTES)
-        per_query = await gather_queries(
+        per_query, partial = await gather_queries(
             [
                 context.read(_search(deps.search, allowed, context, chosen, each, budget.hits))
                 for each in asked
@@ -114,9 +114,11 @@ def build_transcripts_search(deps: ToolDeps, limits: RenderingLimits) -> BaseToo
         record_channels(found)
         if not found:
             return succeeded_with(
-                "", found=0, notice=await _nothing_found(deps.search, chosen, context)
+                "",
+                found=0,
+                notice=f"{partial} {await _nothing_found(deps.search, chosen, context)}".strip(),
             )
-        return await _render(found, asked, allowed, context, budget)
+        return await _render(found, asked, allowed, context, budget, partial)
 
     return transcripts_search
 
@@ -161,6 +163,7 @@ async def _render(
     allowed: WorkspaceNotesDto,
     context: AgentContext,
     budget: LineBudgetDto,
+    partial: str,
 ) -> tuple[str, ToolResult]:
     """찾은 조각을 회의마다 묶어 그 회의 전사의 줄로 되짚습니다. 관련도가 높은 회의가 앞에 섭니다."""
     by_note: dict[str, list[RetrievedHitDto]] = {}
@@ -181,7 +184,7 @@ async def _render(
         context.read_notes[note_id] = briefs[note_id].title
         if lines:
             groups.append((briefs[note_id], lines))
-    notice = transcripts.LINES_FOUND
+    notice = f"{partial} {transcripts.LINES_FOUND}".strip()
     if omitted:
         notice = f"{notice} {transcripts.LINES_OMITTED.format(count=omitted)}"
     return succeeded_with(
