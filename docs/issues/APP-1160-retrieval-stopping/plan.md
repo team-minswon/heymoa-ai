@@ -94,6 +94,15 @@ flowchart LR
 - 검증: 실제 그래프에서 업무 도구→server v2→최종 모델로 이어지고 handoff 없이 결과가 다음 모델 입력에 들어가는 회귀, 기존 탐색·계획·승인 회귀를 실행한다. 대본으로 실제 모델의 도구 선택을 입증하지 않고 이 SHA의 선택·호출 계측은 실험 패인에 맡긴다.
 - 되돌리기: 이 단계의 바인딩·지시문 커밋만 revert한다. 기존 도구와 탐색/provider는 그대로 있으므로 원본·쓰기 계약에 복구 작업이 없다.
 
+### 6. 실제 실패·빈 검색 안내와 보고의 의미 일치
+
+- 재현은 실험 패인 `parallel-eval-02/implementation-findings.md`의 d05(context503 뒤 같은 요약·표현 변경 검색), d07(검색 실패를 findings.certainty=not_found로 보고), d17(코드를 얻은 뒤 요청하지 않은 관계·이력 조회)이다. 보고의 의미 오류와 최종 답·fixture 오류를 분리한다.
+- `tools/{notes,transcripts,proposals,agendas}.py`의 원본 일시 실패 안내와 `rendering/project_knowledge.py`의 UNAVAILABLE, `tools/project_knowledge.py`의 미완료 목록 안내에서 Agent 재시도를 권하지 않는다. 기존 오류 코드·실패 artifact·HTTP 재시도·권한/승인 판 복구는 유지한다. `rendering/transcripts.py`의 빈 검색 안내와 도구 설명은 동의어 재검색을 의무로 두지 않고 구체적인 미확인 단서가 있을 때만 계속하도록 맞춘다.
+- `explorers/report.py`는 기존 certainty의 설명과 findings/missing 작성 기준을 구체화한다. 읽기 실패는 not_found가 아니며, 실패한 하위 질문은 missing에 원인을 남기고 확인한 사실이 없으면 findings를 비운다. 새 enum·의미 판정기·검증 계층은 만들지 않는다.
+- `prompts.yml`의 회의·지식 탐색은 목록/후보에 필요한 사실이 있으면 그대로 보고하고, 묻지 않은 상세·원인·이력/관계 확인을 추가하지 않도록 단계4~5를 질문에 필요한 조건으로 좁힌다. 사용자의 명시적 전체/이력/근거 요청은 보존한다.
+- 검증: 기존 tools·rendering·chatbot 회귀와 report의 빈 발견/부분 근거 전달을 실행한다. 문구 존재 검사로 실제 모델 종료·certainty 선택을 입증하지 않는다. 후보 SHA와 변경 지점을 실험 패인에 전달해 기존 d05/d07/d17과 양성·전건 경계를 후속 비교한다. 추가 유료 실행은 이 개발 단계에서 시작하지 않는다.
+- 되돌리기: 이 안내·schema 설명 커밋만 revert한다. 도구 실행·출력 필드·판/권한 가드·저장은 바뀌지 않는다.
+
 ### 이후 조회 모듈의 순서
 
 1. 알려진 안건·명제·승인 항목 ID와 근거 페이지, 전사 경계 페이지를 기존 어댑터·도구에서 연결한다.
