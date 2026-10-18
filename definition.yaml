@@ -1,0 +1,37 @@
+paid: true
+max_usd: 2.46210538
+ledger_experiment: app-604-transfer-continuation-6
+approved_root:
+  name: app-604-transfer-continuation-5
+  max_usd: 2.60948635
+  prior_estimated_usd: 0.14700457
+  unpriced_reserved_estimated_usd: 0.0003764
+  basis: 같은 승인10USD에서 앞 비용과 검증 영수증의 최고 단가 상한을 차감합니다.
+name: app-604-agenda-title-quality
+issue: APP-604
+baseline_commit: a9fe7a6a4f20800d8926bad2e56f95317859b911
+product_commit: 152463bf
+purpose: 구체적인 안건 제목과 교육·실습 주제 구분을 실제 제품 확정 호출로 비교합니다.
+cases:
+  source: /tmp/app-604-agenda-title-quality/cases.json
+  sha256: 93f246c620084ba73bbdffefc9e953bc538befeb0e85af77e25a0ad4b145af9c
+  origin: user exported timeline reconstructed as short statements + independently
+    constructed software meeting; not original transcript or production replay
+sites:
+- closing/none
+- final/medium
+conditions:
+- baseline
+- candidate
+repeats: 2
+parallelism: 회차는 순차, 기존 제품 호출 상한16과 원장/최대비용예약 유지
+acceptance:
+- 형식 설명/자리표시자를 제목에 옮기지 않음
+- 각 제목의 구체적인 대상과 소속 명제 일치
+- 서로 다른 대상이 하나의 큰 실습 제목으로 뭉개지지 않음
+- 일반 업무 대비 입력의 구별되는 주제 유지
+- 실패/빈답/누락은 성공으로 세지 않음
+limits:
+- 2개 재구성 사례의 품질 smoke이며 실제 사용자 회의 재현/통계적 개선 보장 아님
+- 프롬프트와 중복 검증을 합친 제품 변경 비교이며 단일 원인의 효과 추정 아님
+- 새 과금 한도를 만들지 않고 기존 누적10USD의 continuation-6 원장/상한 그대로 사용

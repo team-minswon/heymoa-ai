@@ -1,0 +1,8 @@
+{
+  "status": "preregistered",
+  "definition_sha256": "847dc958cf4302b51ebb4d44e096eb53b43191794570100637cd898a12a66ee2",
+  "inputs_sha256": "93f246c620084ba73bbdffefc9e953bc538befeb0e85af77e25a0ad4b145af9c",
+  "baseline": "a9fe7a6a4f20800d8926bad2e56f95317859b911",
+  "candidate": "152463bf",
+  "paid_started": false
+}
