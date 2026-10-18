@@ -134,6 +134,7 @@ def _write_refused() -> httpx.Response:
 
 
 AGENT_READ_ROUTES = (
+    "/internal/v2/workspaces/{workspaceId}/query/tasks",
     "/internal/v1/workspaces/{workspaceId}/tasks/search",
     "/internal/v1/workspaces/{workspaceId}/members",
     "/internal/v1/workspaces/{workspaceId}/guests",
@@ -159,6 +160,15 @@ _NOTE_READ = re.compile(
 
 def _agent_read(case: ChatCase, path: str) -> Any:
     """에이전트 읽기 경로(APP-929)의 `data` 입니다. 케이스에 없는 것은 계약 모양의 빈 값입니다. 다른 경로면 `None`."""
+    if re.fullmatch(r"/internal/v2/workspaces/[^/]+/query/tasks", path):
+        return {
+            "tasks": [],
+            "totalCount": 0,
+            "counts": {"open": 0, "completed": 0, "cancelled": 0},
+            "hasMore": False,
+            "nextDue": None,
+            "nextTaskId": None,
+        }
     if found := _WORKSPACE_READ.match(path):
         route, project = found.groups()
         if route == "tasks/search" or project is not None:

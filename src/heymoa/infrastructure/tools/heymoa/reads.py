@@ -64,6 +64,16 @@ class _TaskSearchArgs(WriteArgs):
     due_before: str | None = Field(default=None, description="이 날짜 전 기한. 예: 2026-10-31")
     due_missing: bool | None = Field(default=None, description="true 면 기한이 없는 것만")
     overdue: bool | None = Field(default=None, description="true 면 기한이 지난 것만")
+    limit: int | None = Field(
+        default=None, ge=1, description="한 페이지에 받을 수. 생략하면 server 기본값"
+    )
+    after_task_id: str | None = Field(
+        default=None, pattern=TSID, description="다음 페이지의 nextTaskId. 처음 조회할 때는 생략"
+    )
+    after_due: str | None = Field(
+        default=None,
+        description="같은 페이지의 nextDue. null이면 생략하며 after_task_id와 함께 사용",
+    )
 
 
 @dataclass(frozen=True, slots=True)
@@ -81,10 +91,13 @@ class ReadOp:
 READS: tuple[ReadOp, ...] = (
     ReadOp(
         "workspace.search_tasks",
-        "/internal/v1/workspaces/{workspace_id}/tasks/search",
+        "/internal/v2/workspaces/{workspace_id}/query/tasks",
         _TaskSearchArgs,
         "워크스페이스의 할 일을 담당·기한·상태·프로젝트로 찾습니다. 「내 할 일」, 「담당 없는 할 일」, "
-        "「기한 지난 할 일」 같은 질문에 씁니다.",
+        "「기한 지난 할 일」 같은 질문에 씁니다. tasks는 한 페이지이고 totalCount는 현재 조건의 전체 수입니다. "
+        "counts는 status를 제외한 조건의 상태별 수입니다. 전체 목록을 요청했고 hasMore가 true면 같은 필터·limit에 "
+        "nextTaskId를 after_task_id로, nextDue가 있으면 after_due로 보내 이어 읽습니다. "
+        "개수만 물었으면 목록을 전부 읽지 않습니다.",
         "tasks",
         "할 일 찾기",
     ),
@@ -182,6 +195,8 @@ def build_read(op: ReadOp, deps: ToolDeps) -> BaseTool:
             return failed_with(FAILURES[error.failure], detail=error.detail)
         rows = data.get(op.rows) if op.rows and isinstance(data, Mapping) else None
         found = len(rows) if isinstance(rows, list) else None
+        if op.name == "workspace.search_tasks" and isinstance(rows, list):
+            data = {key: value for key, value in data.items() if key != op.rows} | {op.rows: rows}
         return succeeded_with(json.dumps(data, ensure_ascii=False), found=found)
 
     return StructuredTool.from_function(
@@ -199,6 +214,9 @@ _PARAMS = {
     "due_before": "dueBefore",
     "due_missing": "dueMissing",
     "overdue": "overdue",
+    "limit": "limit",
+    "after_task_id": "afterTaskId",
+    "after_due": "afterDue",
 }
 
 

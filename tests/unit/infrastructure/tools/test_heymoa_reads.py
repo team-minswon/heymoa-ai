@@ -1,5 +1,6 @@
 """heymoa 읽기 도구: 대화의 번호를 id 로 풀어 경로에 싣고, 조건을 server 쿼리 이름으로 옮깁니다."""
 
+import json
 from typing import Any
 
 import httpx
@@ -10,6 +11,7 @@ from langgraph.prebuilt import ToolNode
 from heymoa.infrastructure.agent.chatbot.state import PROVIDER_MESSAGES, ProviderState
 from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.server.agent_api import AgentApi
+from heymoa.infrastructure.tools import default_catalog
 from heymoa.infrastructure.tools.heymoa import tool_specs
 from heymoa.infrastructure.tools.heymoa.reads import UNKNOWN_REFERENCE
 from heymoa.infrastructure.tools.result import ToolResult
@@ -20,12 +22,14 @@ NOTE = "0N0TE00000001"
 PROJECT = "0PR0JECT00001"
 
 
-async def _read(name: str, args: dict[str, Any]) -> tuple[list[httpx.Request], ToolResult]:
+async def _read(
+    name: str, args: dict[str, Any], body: dict[str, Any] | None = None
+) -> tuple[list[httpx.Request], ToolResult]:
     seen: list[httpx.Request] = []
 
     def handler(request: httpx.Request) -> httpx.Response:
         seen.append(request)
-        data = {"tasks": [{"taskId": "0TASK00000001"}]}
+        data = body if body is not None else {"tasks": [{"taskId": "0TASK00000001"}]}
         return httpx.Response(200, json={"success": True, "data": data, "error": None})
 
     api = AgentApi(
@@ -67,7 +71,7 @@ async def test_할_일_찾기_조건을_server_쿼리로_옮기고_건수를_센
     )
 
     assert (seen[0].url.path, dict(seen[0].url.params), result.found) == (
-        f"/internal/v1/workspaces/{WORKSPACE_ID}/tasks/search",
+        f"/internal/v2/workspaces/{WORKSPACE_ID}/query/tasks",
         {
             "assignee": "none",
             "overdue": "true",
@@ -75,6 +79,57 @@ async def test_할_일_찾기_조건을_server_쿼리로_옮기고_건수를_센
         },
         1,
     )
+
+
+async def test_할_일_다음_페이지는_조건과_한도_기한_위치를_함께_보낸다() -> None:
+    seen, _ = await _read(
+        "workspace_search_tasks",
+        {
+            "project": "P1",
+            "status": "OPEN",
+            "assignee": "me",
+            "limit": 7,
+            "after_task_id": "0TASK00000001",
+            "after_due": "2026-10-31",
+        },
+    )
+
+    assert dict(seen[0].url.params) == {
+        "projectId": PROJECT,
+        "status": "OPEN",
+        "assignee": "me",
+        "limit": "7",
+        "afterTaskId": "0TASK00000001",
+        "afterDue": "2026-10-31",
+    }
+
+
+async def test_할_일_기한_없는_커서는_날짜를_만들지_않는다() -> None:
+    seen, _ = await _read("workspace_search_tasks", {"after_task_id": "0TASK00000001", "limit": 2})
+
+    assert dict(seen[0].url.params) == {"afterTaskId": "0TASK00000001", "limit": "2"}
+
+
+async def test_할_일_전체_수와_다음_위치는_본문_잘림_앞에_남긴다() -> None:
+    page = {
+        "tasks": [{"taskId": "0TASK00000001", "content": "본문" * RENDERING.tool_result_chars}],
+        "totalCount": 19,
+        "counts": {"open": 19, "completed": 0, "cancelled": 0},
+        "hasMore": True,
+        "nextDue": None,
+        "nextTaskId": "0TASK00000001",
+    }
+    _, result = await _read("workspace_search_tasks", {"limit": 1}, page)
+    shown = default_catalog(RENDERING).clamp_result("workspace_search_tasks", result.text)
+
+    assert (
+        json.loads(result.text) == page,
+        '"totalCount": 19' in shown,
+        '"hasMore": true' in shown,
+        '"nextDue": null' in shown,
+        '"nextTaskId": "0TASK00000001"' in shown,
+        len(shown) < len(result.text),
+    ) == (True, True, True, True, True, True)
 
 
 async def test_검토_요약을_읽는다() -> None:

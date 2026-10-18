@@ -83,7 +83,7 @@ flowchart LR
 - 기존 `workspace_search_tasks`의 업무 필터를 유지하고 APP-1159 v2 경로로 보낸다. 요청 한도와 서버가 돌려준 할 일·기한 위치를 다음 요청에 전달한다. 한도는 server 설정의 최대값으로 재검증하며 AI에 같은 상한이나 초기 기본값을 복제하지 않는다.
 - 결과는 기존 JSON 전달을 재사용해 전체 수·상태별 수·hasMore·nextDue·nextTaskId를 보존한다. 새 응답 검증 서비스·페이지 원장·자동 전건 로더는 만들지 않는다. 전체 수 질문과 목록 전건 질문을 구분하고 다음 페이지는 같은 필터로 읽도록 도구 설명에 적는다.
 - 전파: 기존 원본 ID/번호 해석과 `AgentApi` 가드를 재사용한다. 현재 provider·workspace 탐색 양쪽의 같은 도구가 바뀐다. 직접 오케스트레이터 노출과 나머지 v2 도구는 이 단계의 완료로 세지 않는다.
-- 검증: `uv run pytest tests/unit/infrastructure/tools/test_heymoa_reads.py tests/unit/infrastructure/server/test_agent_api.py -m 'not eval and not integration and not e2e and not benchmark and not pair'`; 대역 수정 뒤 `uv run pytest tests/unit/benchmarks/chat/test_doubles.py -m 'benchmark and not eval'`; 최종 이미지로 pair의 업무 조회를 실제 서버와 왕복한다.
+- 검증: `uv run pytest tests/unit/infrastructure/tools/test_heymoa_reads.py tests/unit/infrastructure/server/test_agent_api.py -m 'not eval and not integration and not e2e and not benchmark and not pair'`; 대역 계약 검사는 기존 `DOCS_CONTRACT_REF=origin/docs/app-1159/agent-connected-queries REQUIRE_CONTRACT_TESTS=1`로 `uv run pytest tests/unit/benchmarks/chat/test_doubles.py -m 'benchmark and not eval'`을 실행한다. 미병합 v2가 없는 main 대조 실패를 숨기지 않고 APP-1159 ref와 구분한다. 최종 이미지로 pair의 업무 조회를 실제 서버와 왕복한다.
 - 되돌리기: 이 커밋을 revert한다. 새 원본 쓰기는 없으며 다른 v1 읽기와 쓰기 경로는 유지한다.
 
 ### 이후 조회 모듈의 순서
