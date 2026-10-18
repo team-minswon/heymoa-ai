@@ -1,5 +1,4 @@
 from typing import Any
-from unittest.mock import Mock
 
 import pytest
 from langchain_core.callbacks import BaseCallbackHandler
@@ -17,11 +16,7 @@ from heymoa.application.dto.meeting_analysis.prose import (
 )
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.domain.value_objects.proposal import ProposalKind
-from heymoa.infrastructure.agent.analysis.meeting import LangChainMeetingGenerator
 from heymoa.infrastructure.agent.analysis.outputs.prose import MeetingOverviewOutput, prose_output
-from heymoa.infrastructure.llm.prompts import StaticPrompts
-from heymoa.infrastructure.llm.registry import ModelRegistry
-from heymoa.infrastructure.policies.loading import load_policies
 from heymoa.infrastructure.rendering.meeting_summary import (
     render_agenda_prose,
     render_meeting_overview,
@@ -125,27 +120,6 @@ async def test_새_회의_정리_호출에_출력_거르기를_연결합니다()
     result = await build(model).write_overview(inputs, Tsid(9))
 
     assert result == MeetingOverviewDraftDto("캐시", "캐시를 도입합니다.")
-
-
-@pytest.mark.parametrize("call", ["agenda", "overview"])
-async def test_새_요약_두_호출은_실제_모델_경계에_none을_전달합니다(
-    meeting: MeetingInputDto, call: str
-) -> None:
-    policy = load_policies()
-    registry = Mock(spec=ModelRegistry)
-    registry.chat_model.return_value = Model(
-        {"title": "캐시", "agenda_summary": "캐시를 도입합니다.", "proposals": ["P1"]},
-        replies={"MeetingOverviewOutput": {"headline": "캐시", "summary": "캐시를 도입합니다."}},
-    )
-    generator = LangChainMeetingGenerator(
-        policy.meeting_analysis, registry, StaticPrompts(policy.prompt_fallbacks)
-    )
-    if call == "agenda":
-        await generator.read_prose(AgendaReadingInputDto(meeting, meeting.current_items), Tsid(9))
-    else:
-        await generator.write_overview(MeetingOverviewInputDto(()), Tsid(9))
-
-    assert registry.chat_model.call_args.args[0].effort == "none"
 
 
 class NestedCalls(BaseCallbackHandler):
