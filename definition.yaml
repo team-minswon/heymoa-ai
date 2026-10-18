@@ -28,8 +28,9 @@ conditions:
 - current
 - topic-time
 repeats: 1
-order: one meeting at a time; current then topic-time, verify record and component/anchor
-  checks before next meeting; recurrence context from each condition previous steps
+order: one meeting at a time; step00-05 conditions sequential, step06+ conditions
+  concurrently under shared existing4-call and cost gate; root verifies before next
+  meeting
 model: product meeting_links.agenda; same medium, batch3
 candidate_pool: all chronologically preceding agenda nodes within each frozen series;
   same inputs for both conditions; outside retrieval/embedding excluded to isolate
@@ -243,3 +244,14 @@ verification:
     before state advance
   raw_pair_anomalies: retain and count out-of-list or duplicated model pairs even
     when product filters them
+runner_versions:
+- version: step-runner-v2
+  before_next_step: 6
+  previous_sha256: 1d0c12e223c1846dc7d9464543f7d00066a84792a797ec83405133ff168dd991
+  sha256: 7e9afccd06d815fa20e3d6723ac6bb65b321323515b8208ac03806aea45e236c
+  change: two conditions for one meeting run concurrently with the same shared HTTP/cost
+    gate; meetings still sequential and manually verified
+  reason: small meetings otherwise use fewer than available4 calls; no new model stage
+    or cost allowance
+  latency_limit: execution schedule changes from step06; no latency improvement claim
+    across schedules
