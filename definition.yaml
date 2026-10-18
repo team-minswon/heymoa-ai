@@ -64,3 +64,9 @@ summary_followup:
   selection: 기존 동결 입력에서 ops/AMI/그밖 각 출처의 최대 명제 회의3건; 앞31호출과 같은 선택
   scope: 실제 SUMMARY 그래프/모델; 준비확인/DB/server 및 내용 정답 채점 제외
   budget: 같은 continuation-6 원장/상한 유지; 신규승인한도 없음
+summary_followup_r2:
+  reason: 첫 대표회3중 긴 회의에서16개 동시 최대비용 예약이 잔액에 걸려 무효;2개 정상/1개 대체를 성공으로 세지 않음
+  change: 제품 정책/코드/입력 불변, 실험 HTTP 전송 상한만4; 제품 공유 상한16은 유지
+  condition: summary-title-current-http4
+  claim: 품질/실패 경계 smoke만 판단, 제품16개 동시 전송의 지연/성능 근거 아님
+  budget: 같은10USD 누적 원장 유지
