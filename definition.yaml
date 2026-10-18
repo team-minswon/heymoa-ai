@@ -409,3 +409,16 @@ resume:
   runner_sha256: 77a0fe8748cadc02fc1a37e8b2bc6bcb9bb4392c4b516ef457011d2597699502
   resume_reader_sha256: 21a1b0046051c92afd9802ca49d2c6bd4c184b844529fe9c4254a35e85e4f31f
   verifier_sha256: 2d277ecf6b49ca4d36999f690c71be6d81d3cdf9fe872032e0722a601311cd5a
+candidate_selector: latest-related
+selector_registration:
+  candidate_selector: latest-related
+  business_basis: '사용자가 확정한 같은 주제·재논의의 시간축: 제시된 관련 후보 가운데 가장 최근 하나'
+  before_next_step: 7
+  probe: selector-ablation-step06-v5.json
+  probe_sha256: aaf21d9c2a743b394fe425a2daa23042b89c01bd54b7850b609d0f1c2c4d321f
+  scope: same v5 model responses, zero new generations, original product selector
+    with non-unrelated grades eligible; future meetings use the resulting prior chains
+  implementation_note: experimental adapter normalization only; product implementation
+    must express chronological selection directly in existing application policy
+  runner_sha256: adebaffe815c4c58e83451060c522e5766a7288233481f8f5c1c8a613bb104e4
+  verifier_sha256: 592516fa82b359097a0c4cbaa7f2e588bd348c4ee62582bfad15d3a47f751982
