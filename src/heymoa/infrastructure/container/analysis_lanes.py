@@ -34,6 +34,7 @@ from heymoa.application.services.project_analysis.project_index_sync_service imp
     ProjectIndexSyncService,
 )
 from heymoa.application.services.transcript_indexing_service import TranscriptIndexingService
+from heymoa.infrastructure.agent.agendas.model_io import to_summary_answer
 from heymoa.infrastructure.agent.agendas.settler import LangChainAgendaSettler
 from heymoa.infrastructure.agent.analysis.agenda_graph import (
     LangGraphAgendaSummarizer,
@@ -44,6 +45,7 @@ from heymoa.infrastructure.agent.analysis.meeting_graph import LangGraphMeetingG
 from heymoa.infrastructure.container.adapters import build_async_sqs_client
 from heymoa.infrastructure.container.config import Settings
 from heymoa.infrastructure.injection import Registry
+from heymoa.infrastructure.llm.capacity import ModelCallCapacity
 from heymoa.infrastructure.llm.embeddings import GatewayTextEmbedder
 from heymoa.infrastructure.llm.measure import TiktokenMeasure
 from heymoa.infrastructure.llm.prompts import (
@@ -126,10 +128,12 @@ def build_meeting_analysis(
 ) -> MeetingExecutionService:
     observer = MeetingAnalysisObserver()
     runs = AnalysisRunObserver("meeting")
+    call_limit = ModelCallCapacity(policies.meeting_analysis.agenda_summary.max_concurrency)
     generator = LangChainMeetingGenerator(
         policies.meeting_analysis,
         models,
         prompts,
+        call_limit=call_limit,
     )
     agendas = AgendaRoute(
         LangGraphAgendaSummarizer(
@@ -137,10 +141,18 @@ def build_meeting_analysis(
             policies.meeting_analysis.agenda_summary,
             MeetingAgendaSettlement(
                 HttpNoteAgendas(server),
-                LangChainAgendaSettler(policies.agendas.final, policies.agendas, models, prompts),
+                LangChainAgendaSettler(
+                    policies.agendas.final,
+                    policies.agendas,
+                    models,
+                    prompts,
+                    call_limit=call_limit,
+                    answer_reader=to_summary_answer,
+                ),
                 policies.agendas,
             ),
             policies.agendas.final_budget_seconds,
+            call_limit=call_limit,
         ),
         observer.report_agenda_summary,
     )
@@ -154,7 +166,6 @@ def build_meeting_analysis(
                 ),
                 policies.meeting_analysis,
                 assignments=generator,
-                project_relations=generator,
                 projects=projects,
                 agendas=agendas,
                 linker=LangGraphMeetingLinker(

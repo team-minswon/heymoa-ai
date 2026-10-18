@@ -16,6 +16,7 @@ from heymoa.application.dto.meeting_analysis.meeting_links import (
     PriorNoteDto,
     PriorProposalDto,
 )
+from heymoa.application.dto.meeting_analysis.relation_pairs import RelationPairsDto
 from heymoa.application.dto.meeting_analysis.settled_agendas import (
     Agendas,
     AgendaSegment,
@@ -31,6 +32,11 @@ POLICY = load_policies().meeting_analysis.meeting_links
 
 class FailingJudge:
     """모든 판정 호출이 실패합니다."""
+
+    async def judge_pairs(
+        self, inputs: RelationPairsDto, run_id: Tsid
+    ) -> tuple[LinkAnswerDraftDto, ...]:
+        raise RuntimeError("쌍 판정 실패")
 
     async def propose_links(
         self, inputs: LinkCandidateInputDto, run_id: Tsid
@@ -79,7 +85,7 @@ def _agendas(inputs: MeetingInputDto) -> Agendas:
     timeline = ProposalTimeline.of(inputs)
     members = tuple(p.reference for p in timeline.ordered)
     segment = AgendaSegment("이번 안건", None, "a-1", False, members)
-    return Agendas((segment,), (), {p.reference: p for p in timeline.ordered}, timeline)
+    return Agendas((segment,), {p.reference: p for p in timeline.ordered}, timeline)
 
 
 def _linker(stages: list[str], *, embed_fails: bool = False) -> LangGraphMeetingLinker:
@@ -92,8 +98,8 @@ async def test_후보_호출이_실패하면_연결_없이_끝나고_실패를_�
     structured_meeting: MeetingInputDto,
 ) -> None:
     stages: list[str] = []
-    links = await _linker(stages).link_meetings(_with_prior(structured_meeting), Tsid(1))
-    assert (links, set(stages)) == ((), {"link_candidate"})
+    result = await _linker(stages).analyze_meetings(_with_prior(structured_meeting), Tsid(1))
+    assert (result.links, set(stages)) == ((), {"link_candidate", "relation_pairs"})
 
 
 async def test_임베딩이_실패하면_안건_이어짐_없이_끝나고_실패를_셉니다(

@@ -25,7 +25,7 @@ max_input_characters: 500000
 # 한 판 전체 기한입니다 (APP-735). 첫 영역부터 마지막 영역까지를 한 번에 잽니다. 준비 대기는 같은 상한으로 따로 끊습니다.
 # 영역을 차례로 돌고 영역마다 90 초 × 3 회를 허용하니 기한이 없으면 이론상 최악이 약 23 분이었습니다.
 # 운영 성공 run 실측은 20 초 ~ 1 분 45 초(영역별 예: 22.7 · 34.7 · 5.6 · 15.4 · 17.8 초)라
-# 300 초는 실측 최대의 약 2.9 배이고, 회의 뒤 안건 확정 · 해석 · 대조(종합은 대조와 동시) 예산(60 + 90 × 2 = 240 초)을 덮습니다. 넘으면 도는 모델 호출을 취소하고 남은 영역을
+# 전체 기한에는 공유 호출 자리를 기다리는 시간도 포함합니다. 단위 기한은 자리를 얻은 뒤 시작합니다. 넘으면 도는 모델 호출을 취소하고 남은 영역을
 # GENERATION_TIMEOUT 으로 닫아 끝난 영역과 함께 종결 콜백을 보냅니다.
 # 서버의 `analysis.request-timeout`(PT12M = 큐 대기 5분 + 이 기한 + 여유 2분)이 짝입니다(APP-730). 이 값을 바꾸면 그쪽도 같이 바꿉니다.
 run_timeout_seconds: 300
@@ -33,7 +33,7 @@ run_timeout_seconds: 300
 # 한 판 기한 300 초에 보관 쓰기 여유 60 초를 더했습니다. 운영은 갱신이 항상 켜져(APP-873) heymoa.yml 의
 # analysis_queue.lease_renewal 이 대신 쓰입니다.
 lease_seconds: 360
-# 모델 호출 자체가 시간 초과·연결 실패·provider 혼잡으로 끝날 때만 적용합니다.
+# 시간 초과·연결 실패·provider 혼잡·일시적 invalid_prompt·출력 검증 실패에 적용합니다.
 # SDK retry는 0으로 유지하고 이 예산만 사용하므로 실제 시도 횟수가 숨지 않습니다.
 #
 # 아래 영역별 `timeout_seconds` 를 2026-09-18 에 55 에서 90 으로 올렸습니다 (APP-643).
@@ -52,33 +52,40 @@ assignments:
   effort: low
   prompt: meeting/assignments
   timeout_seconds: 90
-project_relations:
-  model: openai/gpt-6-luna
-  effort: low
-  prompt: meeting/project-relations
-  timeout_seconds: 90
 # 회의 간 연결(APP-827). 값은 실험 채택 구성(CDLM: luna medium · 후보 → 검증 2단계, exp/cross-meeting-links-1010)입니다.
-# 회의당 판정 호출은 후보 상한 + 검증 상한(10 + 5)이고, 안건 이어짐은 이번 안건을 `agenda_batch` 씩 묶은 호출을 병렬로 붙입니다.
+# 이전 회의의 후보·검증 호출은 각각의 상한을 따릅니다. 같은 회의는 후보 쌍 묶음을 병렬 판정하고,
+# 안건 이어짐은 이번 안건을 `agenda_batch` 씩 묶은 호출을 병렬로 붙입니다.
 meeting_links:
+  pairs:
+    model: openai/gpt-6-luna
+    effort: medium
+    prompt: meeting/relation-pairs
+    timeout_seconds: 90
   candidate:
     model: openai/gpt-6-luna
     effort: medium
-    prompt: meeting/link-candidate
+    prompt: meeting/relation-candidate
     timeout_seconds: 90
   verify:
     model: openai/gpt-6-luna
     effort: medium
-    prompt: meeting/link-verify
+    prompt: meeting/relation-verify
     timeout_seconds: 90
   agenda:
     model: openai/gpt-6-luna
     effort: medium
-    prompt: meeting/agenda-link
+    prompt: meeting/agenda-chain
     # 앞선 안건이 많으면 출력이 길어 60초에서 재시도가 잦았습니다(10-12 재생 측정). 게이트웨이 요청 상한 120 안쪽입니다.
     timeout_seconds: 110
-  target_kinds: [DECISION, ACTION_ITEM, QUESTION, ISSUE, STATUS_REPORT]
+  target_kinds: [DECISION, ACTION_ITEM]
   past_kinds: [DECISION, ACTION_ITEM, QUESTION, ISSUE]
-  candidates_per_proposal: 5
+  # T4의 상위 12개와 사용자가 확정한 기존 운영 검색 문턱입니다.
+  candidates_per_proposal: 12
+  trigram_threshold: 0.1
+  semantic_threshold: 0.3
+  # T3 nC의 후보 수와 쌍 묶음입니다. 안건 범위는 사용자 결정에 따라 회의 전체로 넓힙니다.
+  within_candidates: 4
+  pair_batch: 12
   max_candidate_calls: 10
   min_candidate_chunk: 12
   max_verify_calls: 5
@@ -87,50 +94,31 @@ meeting_links:
   evidence_chars: 220
   agenda_members: 8
   agenda_candidates: 10
-  # 측정은 안건마다 1호출이었고, 호출 수를 줄이려 묶었습니다(10-12 사용자 결정). 827 재생에서 묶음의 정밀·재현을 다시 잽니다.
-  # 8 이면 쌍마다 이유를 쓰는 출력이 호출당 약 3.9천 토큰이라 시간 초과 재시도가 났습니다(10-12 재생). 4 로 다른 호출 수준에 맞춥니다.
-  agenda_batch: 4
+  # T2 b3t 채택 구성입니다. 회의 안·밖을 같은 크기로 묶어 병렬 판정합니다.
+  agenda_batch: 3
 
-# 안건 요약 경로의 호출 셋입니다(APP-603). 호출 하나가 재시도까지 `agenda_summary.unit_timeout_seconds`
-# 안에서 끝나야 합니다. 시도 하나의 상한은 단위 시간보다 짧아야 재시도가 설 자리가 있어 정책이 검사합니다
-# (APP-780). 넘으면 그 단위만 대체 결과로 채웁니다.
-agenda_reading:
+# T1 v16b 채택안의 안건 해석·회의 정리 두 호출입니다. 출력 거르기를 거친 뒤 none을 사용합니다.
+# 시도 하나의 상한은 단위 시간보다 짧아야 재시도가 설 자리가 있습니다(APP-780).
+agenda_prose:
   model: openai/gpt-6-luna
-  effort: low
-  prompt: meeting/agenda-reading
+  effort: none
+  prompt: meeting/agenda-prose
   timeout_seconds: 60
-decision_synthesis:
+meeting_overview:
   model: openai/gpt-6-luna
-  effort: low
-  prompt: meeting/decision-synthesis
+  effort: none
+  prompt: meeting/meeting-overview
   timeout_seconds: 60
-agenda_reconciliation:
-  model: openai/gpt-6-luna
-  effort: low
-  prompt: meeting/agenda-reconciliation
-  timeout_seconds: 60
-# 확정한 안건마다 병렬로 해석하는 요약 경로입니다 (APP-603). 값은 exp/meeting-modules-dev 의 채택 조합입니다.
 agenda_summary:
   # 안건 확정이 없어 개수로 자를 때 3 보다 짧은 자투리를 앞 안건에 붙입니다.
   min_agenda_proposals: 3
-  # 12 로 나눈 해석이 현행 대비 요약 손실 5%p 비열등이었습니다(AMI 60회의, 판정 계열 둘).
-  max_unit_proposals: 12
+  # 확정이 없을 때만 기존 개수 경계를 유지합니다. 확정 안건은 나누지 않습니다.
+  fallback_agenda_proposals: 12
   # 단위 하나가 회의 전체를 붙잡지 않게 합니다. 실험의 단위 실패는 0 이었고 운영 모델로 다시 잽니다.
   # 시도 하나(60 초)보다 길어야 재시도가 들어갑니다(APP-780). 시도 상한을 줄이면 지금 성공하던 느린 호출이 실패해 늘렸습니다.
   unit_timeout_seconds: 90
   # 16 에서 우리 회의 p95 162 초, 6 에서 304 초였습니다(Codex). 큰 회의의 안건 수를 덮는 값입니다.
   max_concurrency: 16
-  # 종합이 회의 한 문장을 쓰려면 안건 해석 결과를 봐야 해서 해석 뒤에, 대조와 동시에 돌립니다(APP-827, 12회의 측정: 화면 기준 흐름 누락 32% → 19%).
-  # 결정 목록 품질은 해석과 함께 돌린 것과 같았습니다(+0.2%p).
-  synthesize_with_reading: false
-  # 명제 356 개 회의에서 회의 결정이 25 개 나왔습니다. 나머지는 안건 결론에 남습니다.
-  max_lead_decisions: 7
-  # 한 사람이 이어 읽은 원고 속 결정을 회의 결정 후보에서 뺍니다. 할 일은 거르지 않습니다(35 회의 실측에서 짧은 팀 회의의 실제 할 일을 버렸습니다).
-  # 켬이 기본이고 문제는 거르기 규칙에서 고칩니다. 대체 비율이 늘거나 회의 결정 후보 수가 급변할 때만 끕니다.
-  screen_lead_candidates: true
-  # 나뉜 안건(우리 회의 32~39%)의 조각이 서로를 못 보고 같은 대상에 다른 결론을 냈습니다(G12, TS3006d).
-  # 나뉜 안건에만 대조 호출 하나를 더하고, 실패하면 조각 결론을 그대로 합칩니다 (APP-781).
-  reconcile_split_conclusions: true
 # 프로젝트 대비가 도착 항목을 모으는 한계선입니다. 잰 적이 없고 충돌 골든 셋으로 조입니다.
 # 문턱은 두 축 중 하나라도 넘은 항목만 후보 순위에 올리는 선입니다.
 project_candidates:

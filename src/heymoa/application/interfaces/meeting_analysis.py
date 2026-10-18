@@ -19,12 +19,12 @@ from heymoa.application.dto.meeting_analysis.meeting_links import (
     LinkCandidateInputDto,
     LinkHypothesisDraftDto,
     LinkVerifyInputDto,
-    MeetingLinkDto,
 )
 from heymoa.application.dto.meeting_analysis.progress import AnalysisProgressDto
-from heymoa.application.dto.meeting_analysis.project_relation import (
-    ProjectRelationDraftsDto,
-    ProjectRelationInputDto,
+from heymoa.application.dto.meeting_analysis.project_relation import ProjectRelationInputDto
+from heymoa.application.dto.meeting_analysis.relation_pairs import (
+    RelationCallResultDto,
+    RelationPairsDto,
 )
 from heymoa.application.dto.meeting_analysis.report import TargetCollectionReportDto
 from heymoa.application.dto.meeting_analysis.result import (
@@ -49,7 +49,6 @@ __all__ = [
     "MeetingReadiness",
     "MeetingRegionGeneration",
     "MeetingResultNotifier",
-    "ProjectRelationGenerator",
     "ProjectRelationTargets",
     "TargetCollectionObserver",
     "TextEmbedder",
@@ -80,16 +79,13 @@ class MeetingReadiness(Protocol):
         ...
 
 
-class ProjectRelationGenerator(Protocol):
-    async def generate_project_relations(
-        self, inputs: ProjectRelationInputDto, run_id: Tsid
-    ) -> ProjectRelationDraftsDto:
-        """이번 회의 명제와 도착 항목의 관계·할 일 변경을 라벨·번호 그대로의 초안으로 받습니다.
-        해석·선별은 호출자가 합니다. 파싱·호출 실패와 취소는 전파합니다."""
+class MeetingLinkJudge(Protocol):
+    async def judge_pairs(
+        self, inputs: RelationPairsDto, run_id: Tsid
+    ) -> tuple[LinkAnswerDraftDto, ...]:
+        """같은 회의의 쌍마다 조건 질문의 답을 받습니다. 파싱·호출 실패와 취소는 전파합니다."""
         ...
 
-
-class MeetingLinkJudge(Protocol):
     async def propose_links(
         self, inputs: LinkCandidateInputDto, run_id: Tsid
     ) -> tuple[LinkHypothesisDraftDto, ...]:
@@ -112,10 +108,16 @@ class MeetingLinkJudge(Protocol):
 
 
 class MeetingLinker(Protocol):
-    async def link_meetings(
+    async def analyze_projects(
+        self, inputs: ProjectRelationInputDto, run_id: Tsid
+    ) -> RelationCallResultDto:
+        """승격 후보의 관계와 호출 결과입니다. 정상 빈 판정·검증 실패를 구분하고 취소는 전파합니다."""
+        ...
+
+    async def analyze_meetings(
         self, inputs: MeetingInputDto, run_id: Tsid
-    ) -> tuple[MeetingLinkDto, ...]:
-        """이번 명제 → 앞선 노트 명제의 연결입니다. 호출 하나가 실패하면 그 호출의 연결만 빠지고, 취소는 전파합니다."""
+    ) -> RelationCallResultDto:
+        """같은·이전 회의의 관계와 호출 결과입니다. 단위 실패는 격리하고 취소는 전파합니다."""
         ...
 
     async def link_agendas(

@@ -130,9 +130,23 @@ def _input_body(inputs: MeetingInputDto) -> dict[str, Any]:
     # 출처가 없는 기존 요청은 새 필드 도입 전 digest와 snapshot을 그대로 유지합니다.
     if inputs.read.speaker_source_segment_ids is None:
         del body["read"]["speaker_source_segment_ids"]
+    _omit_unknown_task_status(body["proposals"])
     if not inputs.prior_notes:
         del body["prior_notes"]
+    else:
+        for note in body["prior_notes"]:
+            _omit_unknown_task_status(note["proposals"])
+            for agenda in note["agendas"]:
+                if agenda["previous"] is None:
+                    del agenda["previous"]
     return body
+
+
+def _omit_unknown_task_status(proposals: list[dict[str, Any]]) -> None:
+    # 업무 상태를 보내지 않던 옛 요청의 digest와 snapshot을 유지합니다.
+    for proposal in proposals:
+        if proposal["task_status"] is None:
+            del proposal["task_status"]
 
 
 _RETIRED_READ = {

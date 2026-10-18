@@ -25,7 +25,7 @@ import pytest
 ROOT = Path(__file__).resolve().parents[3]
 COMPOSE = ROOT / "infra"
 COMPOSE_FILE = "compose.pair.yml"
-SERVER_IMAGE = "heymoa-app:local"
+SERVER_IMAGE = os.environ.get("PAIR_SERVER_IMAGE", "heymoa-app:local")
 TOKEN = "local-internal-api-token"  # noqa: S105 — 짝 실행 전용 더미입니다
 NOTE = "0K9GVJT2C4N01"
 WORKSPACE = "0K9GVJT2C4W01"
@@ -291,7 +291,7 @@ req = urllib.request.Request(
     "http://server:8080__PATH__",
     data=None if body is None else json.dumps(body).encode(),
     method="__METHOD__",
-    headers={"Content-Type": "application/json", "Cookie": "access_token=__TOKEN__"},
+    headers={"Content-Type": "application/json", **__HEADERS__},
 )
 try:
     response = urllib.request.urlopen(req, timeout=30)
@@ -308,25 +308,43 @@ def server_api(pair: None) -> Callable[..., tuple[int, Any]]:
     """회의 시작자로 heymoa-server 의 공개 API 를 부릅니다. `ai` 컨테이너 안에서 서비스 이름으로 닿습니다."""
 
     def call(method: str, path: str, body: dict[str, object] | None = None) -> tuple[int, Any]:
-        script = (
-            SERVER_REQUEST.replace("__PATH__", path)
-            .replace("__METHOD__", method)
-            .replace("__BODY__", json.dumps(body))
-            .replace("__TOKEN__", _access_token(MEMBER))
+        return _server_request(
+            method, path, body, {"Cookie": f"access_token={_access_token(MEMBER)}"}
         )
-        done = subprocess.run(
-            ["docker", "compose", "-f", COMPOSE_FILE, "exec", "-T", "ai", "python", "-"],
-            cwd=COMPOSE,
-            input=script,
-            capture_output=True,
-            text=True,
-            check=True,
-        )
-        status, *rest = done.stdout.splitlines()
-        text = "\n".join(rest).strip()
-        return int(status), json.loads(text) if text else None
 
     return call
+
+
+@pytest.fixture(scope="session")
+def server_internal_api(pair: None) -> Callable[[str], tuple[int, Any]]:
+    """내부 계약 조회를 실제 server HTTP로 호출합니다. 자격 증명은 결과에 싣지 않습니다."""
+
+    def call(path: str) -> tuple[int, Any]:
+        return _server_request("GET", path, None, {"X-Internal-Token": TOKEN})
+
+    return call
+
+
+def _server_request(
+    method: str, path: str, body: dict[str, object] | None, headers: dict[str, str]
+) -> tuple[int, Any]:
+    script = (
+        SERVER_REQUEST.replace("__PATH__", path)
+        .replace("__METHOD__", method)
+        .replace("__BODY__", json.dumps(body))
+        .replace("__HEADERS__", json.dumps(headers))
+    )
+    done = subprocess.run(
+        ["docker", "compose", "-f", COMPOSE_FILE, "exec", "-T", "ai", "python", "-"],
+        cwd=COMPOSE,
+        input=script,
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    status, *rest = done.stdout.splitlines()
+    text = "\n".join(rest).strip()
+    return int(status), json.loads(text) if text else None
 
 
 def _access_token(user: str) -> str:

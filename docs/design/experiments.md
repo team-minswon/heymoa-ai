@@ -31,7 +31,7 @@
 | `live` | 전사 세션 하나를 6줄씩 자른 배치 | 제품 실시간 분류기 | 배치의 변경을 메모리 원장(`benchmarks/live/ledger.py`)에 쌓아 다음 스냅숏에 싣습니다(`live.feed_proposals`). **원장은 서버 적용 규칙의 근사**라 기록 `ledger.approximate` 와 보고서 한계에 적습니다. 워터마크·재시도·apply 왕복은 없습니다 |
 | `meeting_summary` | 명제·발화를 굳힌 회의 JSON 하나(`benchmarks/meeting/cases.py`) | 제품 회의 그래프(`LangGraphMeetingGeneration`)가 SUMMARY 영역을 운영처럼 돌림 | 준비 확인은 늘 준비됨입니다. 기록 `agenda` 에 단계별 대체 사유가 실립니다 — 대체도 영역으로는 성공이라 채점 전에 이것부터 셉니다. 회의 안 관계 자리(`meeting_relation`)는 APP-922 에서 퇴역했습니다(관계는 실시간 흐름이 서버 원장에 쌓습니다) |
 | `summary_loss` | 전사 세션 하나 | 실시간 분류의 누적 명제를 `MeetingInputDto`으로 옮긴 뒤 제품 관계+요약 경로 | 병합 전 `analysis` 결과를 기준선으로 가리키는 비교만 받습니다. 누적 원장은 `live`와 같은 근사입니다 |
-| `project_relation` | 회의 명제·프로젝트 스냅숏·명제별 후보를 고정한 JSON 하나(`benchmarks/project/cases.py`) | 제품 회의 생성기의 프로젝트 대비 호출과 `screen_project_relations` | 후보 수집(색인·그래프)은 재지 않습니다. 회의 입력 규칙은 회의 자리와 같은 로더를 씁니다 |
+| `project_relation` | 회의 명제·프로젝트 스냅숏·명제별 후보를 고정한 JSON 하나(`benchmarks/project/cases.py`) | 제품 `MeetingLinker.analyze_projects`의 승인 후보→조건 검증 그래프 | 후보 수집(색인·그래프)은 재지 않습니다. 강한 관계·이어짐과 실행 결과를 기록하며 옛 정답은 새 결과에 미적용입니다. 회의 입력 규칙은 회의 자리와 같은 로더를 씁니다 |
 | `project_summary` | 프로젝트 분석 요청 JSON 하나 | 제품 `ProjectGenerationService` | 모델을 안 부르고 끝나는 실패(불완전한 스냅숏 등)도 운영과 같은 실패 코드로 기록합니다 |
 
 검색만 따로 재는 자리는 없습니다. 검색 품질은 채팅의 실물 색인 모드로 잽니다.
