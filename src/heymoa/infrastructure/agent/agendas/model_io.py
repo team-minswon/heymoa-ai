@@ -1,5 +1,6 @@
 """안건 확정 호출의 모델 입력 렌더와 출력 스키마입니다. 명제는 `P1…`, 안건은 정수 번호로 부릅니다."""
 
+from collections import Counter
 from collections.abc import Iterable
 from dataclasses import replace
 from typing import Any, Literal
@@ -80,15 +81,13 @@ def to_summary_answer(output: SettleOutput, request: SettleRequestDto) -> Settle
 
 def _validate_new_titles(titles: Iterable[str], request: SettleRequestDto) -> None:
     """저장 제목은 보존하고, 새로 이름 붙인 안건은 제목으로 구별돼야 합니다."""
-    prior = {" ".join(title.split()) for title, _ in request.prior_titles}
-    seen: set[str] = set()
+    prior = Counter(" ".join(title.split()) for title, _ in request.prior_titles)
+    seen: Counter[str] = Counter()
     for title in titles:
         normalized = " ".join(title.split())
-        if normalized in prior:
-            continue
-        if normalized in seen:
+        seen[normalized] += 1
+        if seen[normalized] > max(1, prior[normalized]):
             raise ValueError("서로 다른 새 안건에 같은 제목을 붙였습니다")
-        seen.add(normalized)
 
 
 def _agenda_title(title: str, prior: dict[str, str]) -> str:
