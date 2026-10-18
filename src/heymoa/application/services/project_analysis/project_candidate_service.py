@@ -35,6 +35,7 @@ from heymoa.application.services.rank_fusion import fused_score, ranks_of
 from heymoa.application.services.task_groups import unwrap_error
 from heymoa.domain.value_objects.knowledge_graph import TraversalDirection
 from heymoa.domain.value_objects.project_relation import SOURCE_KINDS
+from heymoa.domain.value_objects.task import TaskStatus
 
 __all__ = ["ProjectCandidateService"]
 
@@ -66,7 +67,11 @@ class ProjectCandidateService:
         견줄 명제가 없으면 서버도 색인도 읽지 않습니다. 모으는 도중 다른 확정이 승인 버전을 올려도 다시
         모으지 않습니다 — 관계 확장은 버전을 고정하지 않고 그때의 현재를 읽습니다(APP-922).
         """
-        proposals = tuple(item for item in inputs.current_items if item.kind in SOURCE_KINDS)
+        proposals = tuple(
+            item
+            for item in inputs.current_items
+            if item.kind in SOURCE_KINDS and item.task_status is not TaskStatus.COMPLETED
+        )
         if not proposals:
             return ProjectRelationInputDto(inputs, (), (), ())
         started = self._monotonic()
@@ -160,6 +165,11 @@ class ProjectCandidateService:
         targets = {item.reference.id: item for item in indexed.result()}
         traversal = expanded.result()
         targets.update((item.reference.id, item) for item in traversal.items if item.current)
+        targets = {
+            key: item
+            for key, item in targets.items()
+            if item.task_status is not TaskStatus.COMPLETED
+        }
         shown = {item.reference for item in targets.values()}
         relations = tuple(
             relation

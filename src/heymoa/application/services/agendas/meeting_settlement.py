@@ -17,7 +17,7 @@ from heymoa.application.services.agendas.inputs import build_settle_request
 from heymoa.application.services.agendas.resolve import to_note_agendas
 from heymoa.domain.value_objects.proposal import ProposalKind
 
-__all__ = ["MeetingAgendaSettlement"]
+__all__ = ["MeetingAgendaSettlement", "covers_sequence"]
 
 
 class MeetingAgendaSettlement:
@@ -49,7 +49,7 @@ class MeetingAgendaSettlement:
         deadline = self._monotonic() + self._policy.handoff_wait_seconds
         prior = await self.load_prior(note_id)
         live = prior.as_of_sequence is not None
-        while live and not _covers(prior, as_of_sequence) and self._monotonic() < deadline:
+        while live and not covers_sequence(prior, as_of_sequence) and self._monotonic() < deadline:
             await self._sleep(min(self._policy.poll_seconds, deadline - self._monotonic()))
             prior = await self.load_prior(note_id)
         return prior
@@ -62,7 +62,7 @@ class MeetingAgendaSettlement:
         Returns:
             확정한 안건 묶음. 명제가 없거나 빈 답으로 끝나면 None 입니다.
         """
-        if _covers(prior, as_of_sequence):
+        if covers_sequence(prior, as_of_sequence):
             return prior
         proposals = _proposals(inputs)
         if not proposals:
@@ -102,5 +102,5 @@ def _speaker_names(inputs: MeetingInputDto) -> dict[str, str]:
     return {s.id: s.name or s.id for s in inputs.speakers}
 
 
-def _covers(prior: NoteAgendasDto, as_of_sequence: int) -> bool:
+def covers_sequence(prior: NoteAgendasDto, as_of_sequence: int) -> bool:
     return prior.as_of_sequence is not None and prior.as_of_sequence >= as_of_sequence

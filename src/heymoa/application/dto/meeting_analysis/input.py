@@ -11,6 +11,7 @@ from heymoa.domain.entities.transcript import Transcript, TranscriptSegmentVo
 from heymoa.domain.value_objects.change import CitationRole
 from heymoa.domain.value_objects.live_dispatch import ApplyStatus
 from heymoa.domain.value_objects.proposal import CloseReason, ProposalKind, ProposalStatus
+from heymoa.domain.value_objects.task import TaskStatus
 
 if TYPE_CHECKING:
     from heymoa.application.dto.meeting_analysis.meeting_links import PriorNoteDto
@@ -56,12 +57,16 @@ class MeetingProposalDto:
     close_reason: CloseReason | None
     citations: tuple[OriginalCitationDto, ...]
     resolves: ProposalReferenceDto | None = None
+    task_status: TaskStatus | None = None
+    """연결된 실제 업무의 상태입니다. 없으면 미상이며 명제의 종료 여부와 별개입니다."""
 
     def __post_init__(self) -> None:
         if not self.content.strip():
             raise ValueError("원본 명제 내용은 비어 있을 수 없습니다")
         if not self.status.accepts_close_reason(self.close_reason, self.kind):
             raise ValueError("명제 상태·종류와 종료 사유가 맞지 않습니다")
+        if self.task_status is not None and self.kind is not ProposalKind.ACTION_ITEM:
+            raise ValueError("업무 상태는 할 일에만 둡니다")
 
 
 @dataclass(frozen=True, slots=True)

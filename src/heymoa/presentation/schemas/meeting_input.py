@@ -18,6 +18,7 @@ from heymoa.application.dto.meeting_analysis.input import (
 )
 from heymoa.application.dto.meeting_analysis.meeting_links import (
     PriorAgendaDto,
+    PriorAgendaLinkDto,
     PriorEvidenceDto,
     PriorNoteDto,
     PriorProposalDto,
@@ -26,6 +27,7 @@ from heymoa.application.identifiers.tsid import CANONICAL_TSID, parse_tsid, vali
 from heymoa.domain.value_objects.change import CitationRole
 from heymoa.domain.value_objects.live_dispatch import ApplyStatus
 from heymoa.domain.value_objects.proposal import CloseReason, ProposalKind, ProposalStatus
+from heymoa.domain.value_objects.task import TaskStatus
 from heymoa.presentation.schemas.base import Wire
 
 __all__ = ["MeetingInputBody", "MeetingTsid"]
@@ -63,6 +65,7 @@ class _MeetingProposalBody(Wire):
     close_reason: CloseReason | None
     citations: list[_OriginalCitationBody]
     resolves: _ProposalReferenceBody | None = None
+    task_status: TaskStatus | None = None
 
     def to_value(self) -> MeetingProposalDto:
         return MeetingProposalDto(
@@ -73,6 +76,7 @@ class _MeetingProposalBody(Wire):
             self.close_reason,
             tuple(item.to_value() for item in self.citations),
             self.resolves.to_value() if self.resolves is not None else None,
+            self.task_status,
         )
 
 
@@ -162,6 +166,7 @@ class _PriorProposalBody(Wire):
     content: StrictStr
     status: ProposalStatus
     evidence: list[_PriorEvidenceBody]
+    task_status: TaskStatus | None = None
 
     def to_value(self) -> PriorProposalDto:
         return PriorProposalDto(
@@ -170,6 +175,7 @@ class _PriorProposalBody(Wire):
             self.content,
             self.status,
             tuple(item.to_value() for item in self.evidence),
+            self.task_status,
         )
 
 
@@ -177,6 +183,14 @@ class _PriorStatementBody(Wire):
     text: StrictStr
     proposal_ids: list[MeetingTsid]
     """회의 간 연결은 문장만 읽습니다."""
+
+
+class _PriorAgendaLinkBody(Wire):
+    note_id: MeetingTsid
+    agenda_id: MeetingTsid
+
+    def to_value(self) -> PriorAgendaLinkDto:
+        return PriorAgendaLinkDto(parse_tsid(self.note_id), parse_tsid(self.agenda_id))
 
 
 class _PriorAgendaBody(Wire):
@@ -187,6 +201,7 @@ class _PriorAgendaBody(Wire):
     description: list[_PriorStatementBody]
     conclusions: list[_PriorStatementBody]
     open_items: list[_PriorStatementBody]
+    previous: _PriorAgendaLinkBody | None = None
 
     def to_value(self) -> PriorAgendaDto:
         return PriorAgendaDto(
@@ -197,6 +212,7 @@ class _PriorAgendaBody(Wire):
             tuple(item.text for item in self.description),
             tuple(item.text for item in self.conclusions),
             tuple(item.text for item in self.open_items),
+            self.previous.to_value() if self.previous is not None else None,
         )
 
 

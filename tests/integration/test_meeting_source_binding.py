@@ -80,7 +80,7 @@ async def setup(database: TransactionRunner, factory: Any, payload: Any) -> Any:
                         _Progress(), ReadinessWaitPolicy(timeout_seconds=0, interval_seconds=1)
                     ),
                     result_version_factory=new_tsid,
-                    models=ModelRoute(generator, generator, EmptyProjects(), 3),
+                    models=ModelRoute(generator, EmptyProjects(), 3),
                     agendas=AgendaRoute(EmptyAgendas(), lambda _run, _summary: None),
                 )
             ),

@@ -145,6 +145,38 @@ def test_요약만_요청해도_접수합니다(payload: Any) -> None:
     )
 
 
+def test_지난_안건의_바로_앞_참조를_읽습니다(payload: Any) -> None:
+    from heymoa.application.dto.meeting_analysis.meeting_links import PriorAgendaLinkDto
+    from heymoa.application.identifiers.tsid import Tsid
+
+    payload["inputs"]["priorNotes"] = [
+        {
+            "noteId": "0000000000070",
+            "startedAt": "2026-09-10T00:00:00Z",
+            "speakers": [],
+            "proposals": [],
+            "agendas": [
+                {
+                    "agendaId": "0000000000071",
+                    "title": "앞선 안건",
+                    "completed": False,
+                    "proposalIds": [],
+                    "description": [],
+                    "conclusions": [],
+                    "openItems": [],
+                    "previous": {"noteId": "0000000000060", "agendaId": "0000000000061"},
+                }
+            ],
+        }
+    ]
+    wire = CreateMeetingAnalysisRequest.model_validate(payload)
+    inputs = wire.to_request(CallbackTarget(str(wire.callback_url), None)).inputs
+
+    assert inputs.prior_notes[0].agendas[0].previous == PriorAgendaLinkDto(
+        Tsid.from_string("0000000000060"), Tsid.from_string("0000000000061")
+    )
+
+
 def test_큐로_되물은_본문은_callback_출처까지_검사합니다(payload: Any) -> None:
     from heymoa.application.policies.callback import TrustedOrigins
     from heymoa.presentation.schemas.meeting_analysis import meeting_analysis_request

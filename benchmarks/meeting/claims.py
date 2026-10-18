@@ -154,11 +154,16 @@ def _summary_parts(result: _Json | None) -> list[tuple[str, list[tuple[str, tupl
     parts: list[tuple[str, list[tuple[str, tuple[str, ...]]]]] = []
     if headline := result.get("headline"):
         parts.append(("headline", [(headline, ())]))
+    if abstract := result.get("abstract"):
+        parts.append(("abstract", [(abstract, ())]))
     if decisions := result.get("decisions"):
         parts.append(("decisions", [_sentence_part(item) for item in decisions]))
     for section in result.get("sections", ()):
-        if sentences := section_sentences(section):
-            parts.append((f"section-{section['ordinal']}", [_sentence_part(s) for s in sentences]))
+        lines = [_sentence_part(s) for s in section_sentences(section)]
+        if summary := section.get("summary"):
+            lines.insert(0, (summary, ()))
+        if lines:
+            parts.append((f"section-{section['ordinal']}", lines))
     return parts
 
 

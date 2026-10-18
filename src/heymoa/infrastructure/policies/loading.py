@@ -91,10 +91,9 @@ class Policies:
     prompt_fallbacks: Mapping[str, str]
 
     def __post_init__(self) -> None:
-        """회의 뒤 확정 · 해석 · 결론 대조(종합은 대조와 동시)가 차례로 실행 기한 안에 들어가야 요약 전체가 취소되지 않습니다."""
+        """호출 대기가 없는 한 번의 확정·해석·정리 예산을 전체 실행 기한과 대조합니다."""
         meeting = self.meeting_analysis
         summary = meeting.agenda_summary
-        # 확정 뒤 해석 → 대조, 종합은 해석과 함께 돌거나 해석 뒤 대조와 함께 돌아 단계를 더하지 않습니다
         agendas = self.agendas
         stages = (
             agendas.handoff_wait_seconds
@@ -117,17 +116,16 @@ class Policies:
             self.live.context,
             self.live.precision_judge,
             self.meeting_analysis.assignments,
-            self.meeting_analysis.project_relations,
             self.agendas.live,
             self.agendas.relation,
             self.agendas.closing,
             self.agendas.final,
-            self.meeting_analysis.agenda_reading,
-            self.meeting_analysis.decision_synthesis,
-            self.meeting_analysis.agenda_reconciliation,
+            self.meeting_analysis.agenda_prose,
+            self.meeting_analysis.meeting_overview,
             self.meeting_analysis.meeting_links.candidate,
             self.meeting_analysis.meeting_links.verify,
             self.meeting_analysis.meeting_links.agenda,
+            self.meeting_analysis.meeting_links.pairs,
         )
 
 

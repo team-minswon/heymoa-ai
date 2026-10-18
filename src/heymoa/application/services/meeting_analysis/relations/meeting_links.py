@@ -1,13 +1,12 @@
-"""회의 간 연결 판정의 순서와 정책입니다. 모델 호출은 그래프가 하고, 여기서는 무엇을 부를지와 답을 어떻게 거를지만 정합니다.
-
-후보 단계가 이번 명제마다 앞선 항목과의 관계 가설을 세우고, 화면에 내지 않는 관계(이어짐·재언급·새 항목)는 그 자리에서
-버립니다. 검증 단계가 남은 가설의 조건에 답하면 조건이 모두 「예」인 것만 연결이 됩니다(`LinkFate.blocked_by`).
-"""
+"""명제 관계의 후보 묶음과 검증 답을 연결합니다."""
 
 import math
 from collections.abc import Mapping, Sequence
 
-from heymoa.application.dto.meeting_analysis.input import MeetingInputDto, MeetingProposalDto
+from heymoa.application.dto.meeting_analysis.input import (
+    MeetingInputDto,
+    MeetingProposalDto,
+)
 from heymoa.application.dto.meeting_analysis.meeting_links import (
     LinkAnswerDraftDto,
     LinkCandidateInputDto,
@@ -17,26 +16,48 @@ from heymoa.application.dto.meeting_analysis.meeting_links import (
     LinkHypothesisDto,
     LinkVerifyInputDto,
     MeetingLinkDto,
-    PastItemDto,
     PriorNoteDto,
 )
+from heymoa.application.dto.meeting_analysis.project_relation import ProjectRelationInputDto
+from heymoa.application.dto.meeting_analysis.relation_pairs import (
+    RelationPairDto,
+    RelationTargetDto,
+)
+from heymoa.application.dto.project_analysis.input import ApprovedItemDto
 from heymoa.application.policies.meeting_analysis import MeetingLinksPolicy
+from heymoa.application.services.meeting_analysis.relations.proposal_candidates import (
+    accepts_relation_pair,
+    rank_prior_candidates,
+)
+from heymoa.application.services.meeting_analysis.relations.relation_links import link_from_answers
+from heymoa.domain.value_objects.meeting_link import LinkFate
+from heymoa.domain.value_objects.task import TaskStatus
 
-__all__ = ["candidate_calls", "hypotheses_from", "links_from", "past_items", "verify_batches"]
-
-_GRAM = 3
-"""후보 순위는 글자 3-gram Jaccard 입니다. 실험 채택 구성의 검색과 같아야 측정이 유효합니다."""
+__all__ = [
+    "candidate_calls",
+    "candidate_sources",
+    "proposal_evidence",
+    "hypotheses_from",
+    "links_from",
+    "past_items",
+    "verify_batches",
+    "approved_relation_targets",
+    "approved_candidate_calls",
+]
 
 
 def past_items(
     notes: Sequence[PriorNoteDto], policy: MeetingLinksPolicy
-) -> tuple[PastItemDto, ...]:
+) -> tuple[RelationTargetDto, ...]:
     """앞선 노트의 명제 가운데 도착점이 될 종류입니다. 근거는 앞 줄부터 정책 수만큼, 글자 상한으로 자릅니다."""
     items = []
     for note in notes:
         names = {s.id: s.name for s in note.speakers}
         for proposal in note.proposals:
-            if proposal.kind not in policy.past_kinds:
+            if (
+                proposal.kind not in policy.past_kinds
+                or proposal.task_status is TaskStatus.COMPLETED
+            ):
                 continue
             evidence = tuple(
                 LinkEvidenceDto(
@@ -47,55 +68,115 @@ def past_items(
                 for e in proposal.evidence[: policy.evidence_lines]
             )
             items.append(
-                PastItemDto(
+                RelationTargetDto(
                     note.note_id,
-                    note.started_at,
                     proposal.reference,
                     proposal.kind,
                     proposal.content,
                     evidence,
+                    note.started_at,
                 )
             )
     return tuple(items)
 
 
+def approved_relation_targets(
+    items: Sequence[ApprovedItemDto], policy: MeetingLinksPolicy
+) -> tuple[RelationTargetDto, ...]:
+    """현재 승격 항목 가운데 완료된 할 일을 빼고 관계 비교 대상으로 옮깁니다."""
+    return tuple(
+        RelationTargetDto(None, item.reference, item.kind, item.content, ())
+        for item in items
+        if item.current
+        and item.kind in policy.past_kinds
+        and item.task_status is not TaskStatus.COMPLETED
+    )
+
+
 def candidate_calls(
-    inputs: MeetingInputDto, past: Sequence[PastItemDto], policy: MeetingLinksPolicy
+    inputs: MeetingInputDto,
+    past: Sequence[RelationTargetDto],
+    policy: MeetingLinksPolicy,
+    vectors: Mapping[str, tuple[float, ...]] | None = None,
 ) -> tuple[LinkCandidateInputDto, ...]:
-    """이번 명제마다 표면이 겹치는 앞선 항목을 고르고, 후보가 있는 명제를 호출 상한 안의 묶음으로 나눕니다."""
+    """앞선 명제의 RRF 후보를 고르고 후보가 있는 출발 명제를 호출 상한 안의 묶음으로 나눕니다."""
     ranked = [
-        (proposal, _rank(proposal.content, past, policy.candidates_per_proposal))
-        for proposal in inputs.current_items
-        if proposal.kind in policy.target_kinds
+        (proposal, rank_prior_candidates(proposal, past, vectors or {}, policy))
+        for proposal in candidate_sources(inputs, policy)
     ]
+    return _candidate_batches(inputs, ranked, policy)
+
+
+def approved_candidate_calls(
+    project: ProjectRelationInputDto, policy: MeetingLinksPolicy
+) -> tuple[LinkCandidateInputDto, ...]:
+    """승격 후보 조회가 고른 참조만 같은 후보→검증 경로로 옮깁니다."""
+    targets = {item.reference: item for item in approved_relation_targets(project.targets, policy)}
+    proposals = {item.reference: item for item in candidate_sources(project.meeting, policy)}
+    ranked = [
+        (
+            proposal,
+            tuple(
+                targets[reference]
+                for reference in source.candidates
+                if reference in targets
+                and accepts_relation_pair(proposal.kind, targets[reference].kind)
+            ),
+        )
+        for source in project.sources
+        if (proposal := proposals.get(source.proposal)) is not None
+    ]
+    return _candidate_batches(project.meeting, ranked, policy)
+
+
+def _candidate_batches(
+    inputs: MeetingInputDto,
+    ranked: Sequence[tuple[MeetingProposalDto, tuple[RelationTargetDto, ...]]],
+    policy: MeetingLinksPolicy,
+) -> tuple[LinkCandidateInputDto, ...]:
     ranked = [(proposal, found) for proposal, found in ranked if found]
     if not ranked:
         return ()
     size = max(policy.min_candidate_chunk, math.ceil(len(ranked) / policy.max_candidate_calls))
     return tuple(
-        _candidate_call(inputs, ranked[start : start + size], past, policy)
+        _candidate_call(inputs, ranked[start : start + size], policy)
         for start in range(0, len(ranked), size)
+    )
+
+
+def candidate_sources(
+    inputs: MeetingInputDto, policy: MeetingLinksPolicy
+) -> tuple[MeetingProposalDto, ...]:
+    return tuple(
+        item
+        for item in inputs.current_items
+        if item.kind in policy.target_kinds and item.task_status is not TaskStatus.COMPLETED
     )
 
 
 def hypotheses_from(
     call: LinkCandidateInputDto, drafts: Sequence[LinkHypothesisDraftDto]
 ) -> tuple[LinkHypothesisDto, ...]:
-    """후보 단계 답을 가설로 옮깁니다. 명제마다 첫 답 하나만 받고, 화면에 내지 않는 관계는 검증 전에 버립니다.
+    """명제마다 첫 유효 후보 답을 받아 허용한 종류 짝의 강한 관계와 이어짐을 검증으로 보냅니다.
 
     그 명제에 보인 후보가 아닌 앞선 항목을 고른 답은 버립니다. 출력 스키마는 묶음 전체 번호를 받습니다.
     """
     seen: set[int] = set()
     found = []
     for draft in drafts:
-        if draft.past is None or draft.proposal in seen:
+        if draft.proposal in seen or not 0 <= draft.proposal < len(call.proposals):
+            continue
+        if draft.past is None:
+            seen.add(draft.proposal)
             continue
         if draft.past not in call.proposals[draft.proposal].candidates:
             continue
         seen.add(draft.proposal)
         proposal, past = call.proposals[draft.proposal], call.past[draft.past]
-        fate = draft.fate.on_target(past.kind)
-        if fate.is_shown():
+        fate = draft.fate
+        if (fate.is_strong() or fate is LinkFate.SUCCEEDS) and fate.accepts_pair(
+            proposal.kind, past.kind
+        ):
             found.append(LinkHypothesisDto(proposal, past, fate))
     return tuple(found)
 
@@ -115,34 +196,32 @@ def verify_batches(
 def links_from(
     batch: LinkVerifyInputDto, answers: Sequence[LinkAnswerDraftDto]
 ) -> tuple[MeetingLinkDto, ...]:
-    """조건이 모두 「예」인 가설만 연결로 냅니다. 답이 빠진 가설은 「모름」으로 보고 버립니다."""
-    by_hypothesis: Mapping[int, LinkAnswerDraftDto] = {a.hypothesis: a for a in answers}
+    """가설의 관계 이름 대신 엄격한 조건표로 강한 관계와 이어짐을 복원합니다."""
+    by_hypothesis: dict[int, LinkAnswerDraftDto] = {}
+    for draft in answers:
+        by_hypothesis.setdefault(draft.hypothesis, draft)
     links = []
     for index, hypothesis in enumerate(batch.hypotheses):
         answer = by_hypothesis.get(index)
-        if answer is None or hypothesis.fate.blocked_by(answer.answers):
+        if answer is None:
             continue
-        links.append(
-            MeetingLinkDto(
-                hypothesis.proposal.reference,
-                hypothesis.past.note_id,
-                hypothesis.past.reference,
-                hypothesis.fate,
-                tuple(e.sequence for e in hypothesis.proposal.evidence),
-                answer.reason,
-            )
-        )
+        link = link_from_answers(_pair(hypothesis), answer)
+        if link is not None:
+            links.append(link)
     return tuple(links)
+
+
+def _pair(hypothesis: LinkHypothesisDto) -> RelationPairDto:
+    return RelationPairDto(hypothesis.proposal, hypothesis.past, hypothesis.fate)
 
 
 def _candidate_call(
     inputs: MeetingInputDto,
-    chunk: Sequence[tuple[MeetingProposalDto, tuple[PastItemDto, ...]]],
-    past: Sequence[PastItemDto],
+    chunk: Sequence[tuple[MeetingProposalDto, tuple[RelationTargetDto, ...]]],
     policy: MeetingLinksPolicy,
 ) -> LinkCandidateInputDto:
     """묶음이 보는 앞선 항목만 처음 나온 순서로 모아 번호를 매깁니다."""
-    pool: dict[int, PastItemDto] = {}
+    pool: dict[int, RelationTargetDto] = {}
     for _, found in chunk:
         for item in found:
             pool.setdefault(id(item), item)
@@ -152,7 +231,7 @@ def _candidate_call(
             proposal.reference,
             proposal.kind,
             proposal.content,
-            _evidence(inputs, proposal, policy),
+            proposal_evidence(inputs, proposal, policy),
             tuple(position[id(item)] for item in found),
         )
         for proposal, found in chunk
@@ -160,7 +239,7 @@ def _candidate_call(
     return LinkCandidateInputDto(proposals, tuple(pool.values()))
 
 
-def _evidence(
+def proposal_evidence(
     inputs: MeetingInputDto, proposal: MeetingProposalDto, policy: MeetingLinksPolicy
 ) -> tuple[LinkEvidenceDto, ...]:
     """이번 명제가 인용한 발화를 sequence 순으로 정책 수만큼 싣습니다. 화자는 이름을 알 때만 붙습니다."""
@@ -175,23 +254,3 @@ def _evidence(
         )
         for u in lines[: policy.evidence_lines]
     )
-
-
-def _rank(content: str, pool: Sequence[PastItemDto], k: int) -> tuple[PastItemDto, ...]:
-    """글자 3-gram Jaccard 로 겹치는 앞선 항목 상위 `k` 개입니다. 겹침이 0 이면 빼고, 같은 점수면 최근 회의가 앞입니다."""
-    grams = _grams(content)
-    scored = [(_jaccard(grams, _grams(item.content)), item) for item in pool]
-    kept = [pair for pair in scored if pair[0] > 0]
-    kept.sort(key=lambda pair: (pair[1].started_at, str(pair[1].reference.id)), reverse=True)
-    kept.sort(key=lambda pair: -pair[0])
-    return tuple(item for _, item in kept[:k])
-
-
-def _grams(text: str) -> frozenset[str]:
-    folded = " ".join(text.lower().split())
-    return frozenset(folded[i : i + _GRAM] for i in range(max(len(folded) - _GRAM + 1, 0)))
-
-
-def _jaccard(left: frozenset[str], right: frozenset[str]) -> float:
-    union = left | right
-    return len(left & right) / len(union) if union else 0.0
