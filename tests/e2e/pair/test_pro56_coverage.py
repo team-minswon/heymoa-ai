@@ -797,13 +797,10 @@ def test_S2_승인_대기_중_노트_상태가_바뀌어도_재개한_턴이_끝
     assert _events(after)[-1] == "message_end"
 
 
-def test_S3_할_일_질문은_workspace_탐색이_server_할_일_검색으로_답합니다(
+def test_S3_할_일_질문은_server_할_일_검색을_직접_읽습니다(
     note: str, plan: Callable[..., None], ask: Callable[..., Asked], fake_model: Model
 ) -> None:
-    plan(
-        call("workspace_explore", question="담당 없는 할 일", goal="담당 없는 할 일 목록"),
-        call("workspace_search_tasks", assignee="none"),
-    )
+    plan(call("workspace_search_tasks", assignee="none"))
     since = fake_model("/seen")["count"]
     asked = ask("담당 없는 할 일 알려 줘")
     seen = json.dumps(fake_model(f"/seen?since={since}"), ensure_ascii=False)
@@ -813,10 +810,7 @@ def test_S3_할_일_질문은_workspace_탐색이_server_할_일_검색으로_�
 def test_S4_정리_현황_질문은_server_정리_현황을_읽습니다(
     note: str, plan: Callable[..., None], ask: Callable[..., Asked]
 ) -> None:
-    plan(
-        call("workspace_explore", question="이름 없는 화자 수", goal="정리 남은 것"),
-        call("workspace_note_tidy_status", note=note),
-    )
+    plan(call("workspace_note_tidy_status", note=note))
     asked = ask("이 회의 정리 얼마나 남았어?", notes=(note,))
     cards = [
         (f["data"]["tool"], _result(asked.frames)["status"])
