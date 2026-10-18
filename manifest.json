@@ -1231,9 +1231,8 @@
       }
     ],
     "s3_evidence": {
-      "status": "awaiting_sso_login",
-      "uploaded": false,
-      "access_error": "SessionExpiredError",
+      "status": "uploaded_verified",
+      "uploaded": true,
       "archive_sha256": "aee65282a1193a06be01c9d6331295eb7eae8a8dfb33284a801a9ba33be7422c",
       "archive_bytes": 3886525,
       "payload_files": 318,
@@ -1249,7 +1248,55 @@
         "SSO logs",
         "whole SUMMARY generated intermediates",
         "pair outputs"
-      ]
+      ],
+      "uri": "s3://heymoa-prod-benchmarks-110080810555/lanes/agendas/runs/app-604-agenda-titles-20261018-v6/agenda-title-evidence.tar.gz",
+      "checked_at": "2026-10-18T07:16:48.794825+00:00",
+      "objects": [
+        {
+          "key": "lanes/agendas/runs/app-604-agenda-titles-20261018-v6/agenda-title-evidence.tar.gz",
+          "version_id": "A8a8sowTgP3We2h41dXcGglmfPTZf1P4",
+          "sha256": "aee65282a1193a06be01c9d6331295eb7eae8a8dfb33284a801a9ba33be7422c",
+          "matches": true
+        },
+        {
+          "key": "lanes/agendas/runs/app-604-agenda-titles-20261018-v6/manifest.json",
+          "version_id": "j44a.glHfKB8aggONsfUTg9a_SjNyord",
+          "sha256": "763a925364ad47a65dd4a07d611b23ff142857de65079e8e6372ea43dbd4d458",
+          "matches": true
+        },
+        {
+          "key": "lanes/agendas/runs/app-604-agenda-titles-20261018-v6/report.md",
+          "version_id": "hfa5u5pSa.4fj4t8kJ8I4yVoR7ltvJiK",
+          "sha256": "33bcf4c4266a9ef3865647d20f6cd0682e3802e08bfc293b657a59b76cde366e",
+          "matches": true
+        },
+        {
+          "key": "lanes/agendas/runs/app-604-agenda-titles-20261018-v6/sha256.json",
+          "version_id": "P8VzLqHnO_NLrDlJlgI82NvaF0tFmqCH",
+          "sha256": "1fd32ab9f9f9b925992ef84afcf13701bfa081d2f7f85da3f3e7c8ef747c6847",
+          "matches": true
+        }
+      ],
+      "index": {
+        "key": "lanes/agendas/index/20261018T071650Z-app-604-agenda-titles-20261018-v6.json",
+        "version_id": "y0ZD6sxQ.WMOPu4oR87w7MjXdZjUR3MO",
+        "sha256": "d8b2789e9e0c853a8c3b0347fb74ec1934ebcb7acead5118eb5be2dad798a2fb",
+        "matches": true
+      },
+      "remote_readback": {
+        "valid": true,
+        "uri": "s3://heymoa-prod-benchmarks-110080810555/lanes/agendas/runs/app-604-agenda-titles-20261018-v6/agenda-title-evidence.tar.gz",
+        "archive_version_id": "A8a8sowTgP3We2h41dXcGglmfPTZf1P4",
+        "archive_sha256": "aee65282a1193a06be01c9d6331295eb7eae8a8dfb33284a801a9ba33be7422c",
+        "remote_payload_files": 318,
+        "payload_hashes_verified": 317,
+        "request_schema_counts": {
+          "SettleOutput": 104
+        },
+        "response_files": 104,
+        "other_generation_calls": 0,
+        "stored_objects_verified": 5
+      }
     }
   }
 }
