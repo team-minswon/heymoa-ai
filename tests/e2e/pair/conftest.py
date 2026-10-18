@@ -25,7 +25,7 @@ import pytest
 ROOT = Path(__file__).resolve().parents[3]
 COMPOSE = ROOT / "infra"
 COMPOSE_FILE = "compose.pair.yml"
-SERVER_IMAGE = "heymoa-app:local"
+SERVER_IMAGE = os.environ.get("PAIR_SERVER_IMAGE", "heymoa-app:local")
 TOKEN = "local-internal-api-token"  # noqa: S105 — 짝 실행 전용 더미입니다
 NOTE = "0K9GVJT2C4N01"
 WORKSPACE = "0K9GVJT2C4W01"
