@@ -91,7 +91,7 @@ class AgendaLinkGraph:
                 group.start_soon(run, "outside", _State(run_id=run_id, heres=heres, priors=priors))
         except BaseExceptionGroup as grouped:
             raise unwrap_error(grouped) from None
-        return chain_links(heres, priors, results["within"] + results["outside"])
+        return chain_links(heres, results["within"] + results["outside"])
 
     def _config(self, run_id: Tsid, scope: str) -> RunnableConfig:
         return {
