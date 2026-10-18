@@ -63,9 +63,9 @@ budget: same original approved cumulative10USD; conservative remaining0.88202528
   after stopped pilot and final canceled-call reserves; no reset
 execution: stepwise26meetings189frozenagendas; onlyAgendaLinkOutput; individual checkpoint
   and versioned prompt
-adaptive: after explicit validation failures, preregister revised prompt before later
-  meetings and rerun earlier canary cases; no all-cases quality claim without full
-  completion
+adaptive: On explicit validation failures or user requirement clarification, register
+  version before next meeting; preserve all versions/results and rerun earlier canaries;
+  report adaptive trajectory separately from fixed-prompt evaluation
 preliminary:
   status: incomplete after user execution steering; not adopted quality comparison
   http_success: 10
@@ -226,6 +226,16 @@ prompt_versions:
     filtered it, final link replay matches
   change: exact per-B candidate membership, no extras or duplicates
   before_next_step: 2
+- version: v3
+  sha256: b1ea4618457b23dddd764a95ccee5ba5fad79e61dc949c853cb0ead9e345bfba
+  based_on: v2
+  basis: 사용자의 비즈니스 요구사항에 최대한 맞추라는 재강조. 주제별 시간 그래프, 같은 서비스만으로 합치지 않음, 결론·상태가 바뀌어도 재논의
+    허용
+  change: require concrete overlapping issue; same project/service alone insufficient;
+    continuity does not assert resolution/replacement/approval
+  before_next_step: 6
+  validation: next operation meetings with fixed positive/negative anchors; prior
+    passing meeting canaries before final adoption
 verification:
   runner_sha256: ae9308f889dc2281fddc2c798c2dbee4fbfb694659c0c23a9a317906e2a3f1af
   method: reconstruct rendered requests and full model pair outputs; product selector
