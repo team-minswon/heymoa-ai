@@ -193,9 +193,9 @@ pair compose와 이미지 존재 검사는 같은 선택 이미지 설정을 사
 
 전체 pair 첫 실행은99/100이었다. `test_live_reprocess.py`가 화자 분리 잡 없는 A에 옛 SUMMARY+RELATIONS를 기대했다. 서버 담당자와 실제 요청1건의 `[SUMMARY]`, TERMINAL/SUMMARY 성공, 공개 REVIEWABLE·후속영역 SKIPPED, 고정 dispatch 소스를 대조해 테스트 이관 누락으로 확인했다. `7076d967`에서 요청 원문·callback·public flow를 함께 단언하고 fresh DB 단독/전체를 다시 실행했다. 서버·AI 제품 코드는 바꾸지 않았다.
 
-서버 담당자의 최종 독립 조회와 주 세션의 별도 실행이 모두 통과했다. 최종 읽기 대조는 회의8건의 lead/headline·안건 제목/요약 원문 일치와 주요 두 회의의 안건 ID 원문 일치, 공개 conflicts8·meetingLinks6·agendaLinks8, APPROVED itemId/revision/kind/reason/evidence와 실제 저장 안건 양끝을 확인했다. 이전 업무 입력의 실제 OPEN과 비어 있지 않은 previous32건, 빈 제목 채움·기존 제목 보존도 확인했다. 영구 pair는 요청 B 양쪽 영역 성공 전후의 승인 업무8열(id/revision/status/내용/담당3/기한)을 비교한다. 공유 증거는 `/tmp/app-1151-pair/`이며 원문에는 요청 입력·callback만 남기고 자격 증명을 포함하지 않는다.
+서버 담당자의 최종 독립 조회와 주 세션의 별도 실행이 모두 통과했다. 최종 읽기 대조는 회의8건의 lead/headline·안건 제목/요약 원문 일치와 주요 두 회의의 안건 ID 원문 일치, 프로젝트 전체 공개 응답의 conflicts8·meetingLinks6·agendaLinks8, APPROVED itemId/revision/kind/reason/evidence와 실제 저장 안건 양끝을 확인했다. 이전 업무 입력의 실제 OPEN과 여러 요청 입력에 비어 있지 않은 previous가 등장한32회(고유 연결 수가 아님), 빈 제목 채움·기존 제목 보존도 확인했다. 영구 pair는 요청 B 양쪽 영역 성공 전후의 승인 업무8열(id/revision/status/내용/담당3/기한)을 비교한다. 공유 증거는 `/tmp/app-1151-pair/`이며 원문에는 요청 입력·callback만 남기고 자격 증명을 포함하지 않는다.
 
-미검증 범위는 실제 LLM 품질·운영 성능, 같은 회의 임시 ref 관계, COMPLETED/CANCELLED 업무, 옛 packet의 실제 서버 왕복이다. 일반 전체 검사는 처음 채팅 취소·잠금 대기5실패(4749통과·1xfailed)가 있었고 원인은 미확정이다. 관련 모듈은 수정 없이10통과, pair 기동과 겹치지 않은 전체 재실행은4754통과·1xfailed(exit0,276.19초)다. 첫 실패는 지우지 않고 `ai-gate-investigation.md`에 보존한다. 계약3570618은 fetch한 docs `origin/main@a16a4e0c`에 아직 포함되지 않았다.
+실제 pair의 강한 종류는 CONFLICTS_WITH, 약한 종류는 SUCCEEDS다. 나머지 강한 종류 각각을 실제 pair한 것은 아니다. 미검증 범위는 실제 LLM 품질·운영 성능, 같은 회의 임시 ref 관계, COMPLETED/CANCELLED 업무, 옛 packet의 실제 서버 왕복이다. 일반 전체 검사는 처음 채팅 취소·잠금 대기5실패(4749통과·1xfailed)가 있었고 원인은 미확정이다. 관련 모듈은 수정 없이10통과, pair 기동과 겹치지 않은 전체 재실행은4754통과·1xfailed(exit0,276.19초)다. 첫 실패는 지우지 않고 `ai-gate-investigation.md`에 보존한다. 계약3570618은 fetch한 docs `origin/main@a16a4e0c`에 아직 포함되지 않았다.
 
 ### 비교 실험의 최종 선택
 
