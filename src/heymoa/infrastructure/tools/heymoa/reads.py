@@ -15,6 +15,7 @@ from langchain.tools import ToolRuntime
 from langchain_core.tools import BaseTool, StructuredTool
 from pydantic import BaseModel, ConfigDict, Field
 
+from heymoa.application.policies.chat import WORKSPACE_READS_BUNDLE as READS_BUNDLE
 from heymoa.application.services.chat.chat_references import ChatReferences
 from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.server.agent_api import AgentApiError
@@ -25,8 +26,6 @@ from heymoa.infrastructure.tools.result import ToolResult, failed_with, succeede
 from heymoa.infrastructure.tools.spec import to_one_line
 
 __all__ = ["READS", "READS_BUNDLE", "ReadOp", "build_read", "summarize_read"]
-
-READS_BUNDLE = "heymoa.reads"
 
 _TSID = re.compile(TSID)
 

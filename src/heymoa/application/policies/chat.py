@@ -31,12 +31,16 @@ __all__ = [
     "RepairSpec",
     "ResolvedProfile",
     "WEB_BUNDLE",
+    "WORKSPACE_READS_BUNDLE",
     "TurnLimits",
     "WebSearchSpec",
 ]
 
 WEB_BUNDLE = "web.search"
 """웹 검색 도구 묶음입니다. 맡김을 켜든 끄든 오케스트레이터에 직결합니다."""
+
+WORKSPACE_READS_BUNDLE = "heymoa.reads"
+"""업무 조건과 알려진 대상을 읽습니다. 복합 대조는 workspace 탐색에도 맡길 수 있습니다."""
 
 
 class HistoryLimits(BaseModel):
@@ -416,14 +420,13 @@ class ResolvedProfile(BaseModel):
         return self.explorers if self.delegates() else {}
 
     def direct_tools(self) -> tuple[str, ...]:
-        """오케스트레이터에 직결하는 읽기 도구 묶음입니다. 웹 검색은 늘 있고, 맡기지 않는 구조면 탐색 agent 들의
-        도구가 앞에 섭니다."""
+        """업무 읽기와 웹 검색은 직결합니다. 맡기지 않는 구조면 나머지 탐색 도구도 함께 둡니다."""
         explored = (
             ()
             if self.delegates()
             else (tool for spec in self.explorers.values() for tool in spec.tools)
         )
-        return tuple(dict.fromkeys((*explored, WEB_BUNDLE)))
+        return tuple(dict.fromkeys((*explored, WORKSPACE_READS_BUNDLE, WEB_BUNDLE)))
 
     def connected_providers(self, integrations: Collection[str]) -> Mapping[str, ProviderSpec]:
         """연동된 provider와 내부 provider만 남깁니다. 연동 안 된 핸드오프는 모델에게 안 보입니다.
