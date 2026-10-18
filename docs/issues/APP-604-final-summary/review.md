@@ -72,4 +72,4 @@ P3 네 건은 후속으로 남깁니다. 공용 settler의 파싱·빈 답 실�
 | P3 같은 쌍 강한 관계 중복 | 현재 생산자는 쌍별 선별과 서로 다른 대상 note 경계로 겹치지 않아 재현하지 못했다. speculative로 남기고 방어 구조를 추가하지 않는다. |
 | P3 CANCELLED 제외 | 리뷰 브리프의 오기를 정정했다. spec·계약·코드는 COMPLETED만 제외하며 CANCELLED 제외를 추가하지 않는다. 제품 결함이 아니다. |
 
-전문·입력 diff·소스 지문·실행 결과는 `/tmp/app-604-agenda-title-quality/review-final/`과 `review-final-r2/`에 보존한다. 주 세션은 reviewer의 파일·입력·판정을 spec과 실제 코드/검사로 대조했다. 최신 일반4771·pair100과 후보6의112·추가39를 같은 SHA에서 돌렸다고 쓰지 않는다. S3 업로드는 실제 SessionExpiredError로 아직 미완료이며 증거 묶음만 준비됐다.
+전문·입력 diff·소스 지문·실행 결과는 `/tmp/app-604-agenda-title-quality/review-final/`과 `review-final-r2/`에 보존한다. 주 세션은 reviewer의 파일·입력·판정을 spec과 실제 코드/검사로 대조했다. 최신 일반4771·pair100과 후보6의112·추가39를 같은 SHA에서 돌렸다고 쓰지 않는다. 이 회차 당시 S3 업로드는 실제 SessionExpiredError로 미완료였다. 이후 사용자 재로그인으로 보관과 원격 해시 대조를 완료했으며 최종 증거는 plan §8.3과 실험 manifest에 기록한다.
