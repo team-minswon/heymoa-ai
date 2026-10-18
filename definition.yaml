@@ -56,3 +56,11 @@ candidate_v4:
   change: 기존 종료 구분 절차 보존, 묶음 전체를 대표하는 명사구로 제목 지시 축약 및 제목 때문에 추가 분할 금지
   runs: [candidate-v4-1, candidate-v4-2]
   baseline: r1 baseline1/2 재사용; 품질 smoke만 판단
+summary_followup:
+  purpose: 선택한 제목 변경의 실제 SUMMARY 그래프 통합 확인
+  product_commit: be676e3b
+  runner: /home/min/heymoa-experiments/final-summary/transfer/run_summary.py
+  condition: summary-title-current
+  selection: 기존 동결 입력에서 ops/AMI/그밖 각 출처의 최대 명제 회의3건; 앞31호출과 같은 선택
+  scope: 실제 SUMMARY 그래프/모델; 준비확인/DB/server 및 내용 정답 채점 제외
+  budget: 같은 continuation-6 원장/상한 유지; 신규승인한도 없음
