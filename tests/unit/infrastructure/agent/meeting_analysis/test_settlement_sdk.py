@@ -183,3 +183,18 @@ async def test_같은_번호의_뒤쪽_중복_제목은_새_안건_중복으로_
         ),
         1,
     )
+
+
+async def test_하나였던_저장_제목을_두_안건으로_늘린_답은_거절하고_복구합니다() -> None:
+    gateway = RepliesGateway(
+        _two_agendas("예산 편성", "예산 편성"), _two_agendas("예산 편성", "인력 충원")
+    )
+    request = replace(TWO_PROPOSALS, prior_titles=(("예산 편성", False),))
+    answer = await _sdk_settle(gateway, "final", request)
+    assert (answer, gateway.calls) == (
+        SettleAnswerDto(
+            (SettledAgendaDto(1, "예산 편성", False), SettledAgendaDto(2, "인력 충원", False)),
+            ((Tsid(123), 1), (Tsid(124), 2)),
+        ),
+        2,
+    )
