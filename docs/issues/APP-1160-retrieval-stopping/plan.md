@@ -28,6 +28,7 @@ spec 기준 `20101267`과 이 base 사이에서 아래 제품 변경 대상인 r
 | `tests/unit/infrastructure/agent/chatbot/test_explorer_report.py` | 발견·범위·missing·참조 렌더 검사 | true/false 판단 전달 회귀 |
 | `tests/unit/infrastructure/agent/chatbot/test_explorers.py` | 대본 기반 탐색·계획 통합 | 직접 결과와 계획 수집에 종료 판단·부분 근거가 전달되는 회귀 |
 | 기존 prompt·도구 연결 검사 | 슬롯과 실제 도구 연결 확인 | 기존 검사를 실행. prompt 단어 존재로 실제 모델 행동을 증명하지 않음 |
+| `src/heymoa/infrastructure/agent/chatbot/tool_output.py` | 외부 실패 안내가 같은 호출의 재시도를 권함 | 모델용 실패 안내를 보고·자료 범위·새 단서 지시와 맞춤. 실행·격리·기존 재시도 정책은 변경하지 않음 |
 
 새 상수·클래스·port·정책·마이그레이션은 없다. 지문·조회 버전·락·조회 원장·공통 원문 전처리·턴 간 캐시는 추가하지 않는다. 읽기 실패·예산 종료는 기존 결과로 전달하고 새로운 재시도나 강제 종료 계층을 만들지 않는다.
 
@@ -57,6 +58,13 @@ flowchart LR
 - provider는 받은 작업·실제 제공 도구와 실행 결과만 보고한다. 없는 개인 메일함 연결·수정 이력 기능을 안내하지 않는다.
 - 검증: `uv run pytest tests/unit/infrastructure/config/test_explorer_prompts.py tests/unit/infrastructure/agent/chatbot tests/integration/test_chat_explorers.py -m 'not eval and not e2e and not benchmark and not pair'`
 - 되돌리기: prompt 커밋만 revert한다. 제품 코드 배포와 활성 prompt 조합의 운영 확인은 별도다.
+
+### 2-1. 실제 실패 안내와 중복 안내의 정합성
+
+- 역할별 prompt 뒤에도 `UNAVAILABLE`와 `chat/duplicate`가 같은 실패의 재호출·표현 변경을 권하는 경우를 확인한다. 실패를 전체 부재로 바꾸지 않고, 새 단서 없는 같은 목적의 재시도를 권하지 않는 안내로 정리한다. 호출 실행·동일 호출 감지·예외 격리는 그대로 둔다.
+- 실제 근거는 외부 `parallel-eval-02/product-runs/existing4-final-01`의 검색 장애 사례다. 원시 모델 입력과 도구 사건으로 실패 안내 뒤 동일 인자 재시도와 표현 변경 재검색을 대조한다. 해당 실패 회차는 보존한다.
+- 검증: 단계2 명령에 `tests/unit/infrastructure/agent/chatbot/test_tool_output.py`와 `test_direct_parallel.py`가 포함됨을 확인하고 실행한다. 같은 실제 모델 반례와 양성·뒤쪽 정답 회귀도 다시 비교한다. 안내 변경만으로 개선을 선언하지 않는다.
+- 되돌리기: 안내 정정 커밋만 revert한다. 새로운 필드·상태·차단·저장·재시도 정책을 추가하지 않는다.
 
 ### 3. 동일 조건 비교와 독립 검증
 
