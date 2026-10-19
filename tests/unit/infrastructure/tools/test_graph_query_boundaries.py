@@ -155,7 +155,9 @@ async def test_부분_여부와_이어읽기_분기가_모순되면_완료나_�
         {"stopReason": "UNKNOWN"},
     ],
 )
-async def test_손상된_종료_metadata는_정상_그래프로_숨기지_않는다(domain: str, wrong: dict) -> None:
+async def test_손상된_종료_metadata는_정상_그래프로_숨기지_않는다(
+    domain: str, wrong: dict[str, Any]
+) -> None:
     seen, result = await _read(
         f"workspace_{domain}_relations", _args(domain), _page(domain) | wrong
     )
@@ -227,7 +229,9 @@ async def test_원본_이력의_여러_revision을_같은_D번호에서_덮어�
     )
 
 
-async def _execute(domain: str, args: dict, ctx: AgentContext, handler: Any) -> ToolResult:
+async def _execute(
+    domain: str, args: dict[str, Any], ctx: AgentContext, handler: Any
+) -> ToolResult:
     async with httpx.AsyncClient(
         base_url="http://server", transport=httpx.MockTransport(handler)
     ) as client:
@@ -236,7 +240,7 @@ async def _execute(domain: str, args: dict, ctx: AgentContext, handler: Any) -> 
         tools = [
             s.build(tool_deps(heymoa=api)) for s in tool_specs(RENDERING) if s.model_name == name
         ]
-        builder = StateGraph(ProviderState)
+        builder = StateGraph(ProviderState, context_schema=AgentContext)
         builder.add_node("tools", ToolNode(tools, messages_key=PROVIDER_MESSAGES))
         builder.add_edge(START, "tools")
         out = await builder.compile().ainvoke(

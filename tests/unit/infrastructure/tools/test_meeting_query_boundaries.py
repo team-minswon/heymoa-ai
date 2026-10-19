@@ -11,6 +11,7 @@ from langgraph.graph import START, StateGraph
 from langgraph.prebuilt import ToolNode
 
 from heymoa.infrastructure.agent.chatbot.state import PROVIDER_MESSAGES, ProviderState
+from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.server.agent_api import AgentApi
 from heymoa.infrastructure.tools.heymoa import tool_specs
 from heymoa.infrastructure.tools.result import ToolResult
@@ -67,7 +68,7 @@ async def test_그대로_재사용할_수_없는_시각_커서를_정상으로_�
     assert (len(seen), result.failed, result.found) == (1, True, None)
 
 
-async def _execute(name: str, args: dict, handler: Any) -> ToolResult:
+async def _execute(name: str, args: dict[str, Any], handler: Any) -> ToolResult:
     async with httpx.AsyncClient(
         base_url="http://server", transport=httpx.MockTransport(handler)
     ) as client:
@@ -77,7 +78,7 @@ async def _execute(name: str, args: dict, handler: Any) -> ToolResult:
             for spec in tool_specs(RENDERING)
             if spec.model_name == name
         ]
-        builder = StateGraph(ProviderState)
+        builder = StateGraph(ProviderState, context_schema=AgentContext)
         builder.add_node("tools", ToolNode(tools, messages_key=PROVIDER_MESSAGES))
         builder.add_edge(START, "tools")
         ctx = context()
@@ -138,7 +139,9 @@ async def test_빈_목록_검사창의_두_위치를_그대로_다음_조회와_
         {"meetings": [{"noteId": OTHER, "startedAt": AT}]},
     ],
 )
-async def test_목록의_누락이나_모순을_확인된_영건으로_숨기지_않는다(changes: dict) -> None:
+async def test_목록의_누락이나_모순을_확인된_영건으로_숨기지_않는다(
+    changes: dict[str, Any],
+) -> None:
     seen, result = await _read(
         "workspace_project_meetings", {"project": "P1"}, _meetings() | changes
     )

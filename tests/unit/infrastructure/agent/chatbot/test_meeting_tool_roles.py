@@ -1,6 +1,7 @@
 """회의 연결 읽기는 공유하고 원문 탐색은 해당 역할에만 붙입니다."""
 
 from dataclasses import replace
+from typing import Any
 
 import httpx
 import pytest
@@ -19,7 +20,7 @@ from tests.unit.infrastructure.agent.chatbot.test_explorers import (
 from tests.unit.infrastructure.tools.test_heymoa_reads import NOTE, PROJECT
 from tests.unit.infrastructure.tools.test_meeting_query_reads import AT, OTHER, _links
 
-RAW_ARGS = {
+RAW_ARGS: dict[str, dict[str, Any]] = {
     "workspace_note_agendas": {"note": "N1"},
     "workspace_note_agenda": {"note": "N1", "agenda_id": "0AGENDA000001"},
     "workspace_note_proposals": {"note": "N1"},

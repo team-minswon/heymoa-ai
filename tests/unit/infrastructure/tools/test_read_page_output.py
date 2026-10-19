@@ -1,6 +1,7 @@
 """가려진 본문을 다음 페이지로 건너뛰지 않도록 조회 출력을 확인합니다."""
 
 import json
+from typing import Any
 
 import pytest
 from langchain_core.messages import ToolMessage
@@ -15,10 +16,12 @@ from tests.unit.infrastructure.tools.test_knowledge_query_reads import _source
 
 
 def _shown(name: str, result: ToolResult) -> str:
-    return normalize_output(
+    message = normalize_output(
         default_catalog(RENDERING),
         ToolMessage(content=result.text, artifact=result, name=name, tool_call_id="page"),
-    ).content
+    )
+    assert isinstance(message.content, str)
+    return message.content
 
 
 @pytest.mark.parametrize("domain", ["knowledge", "proposal"])
@@ -85,7 +88,7 @@ async def test_큰_참조표보다_관계_이유를_먼저_보이고_원본과_�
 
 async def test_잘린_전사_페이지를_줄여_다시_읽을_때_끝_경계와_기존_위치를_유지한다() -> None:
     args = {"note": "N1", "after_sequence": 10, "through_sequence": 600, "limit": 50}
-    page = {
+    page: dict[str, Any] = {
         "segments": [
             {"sequence": 11, "text": "첫 발언"},
             {"sequence": 12, "text": "긴 발언" * RENDERING.tool_result_chars},
@@ -121,6 +124,7 @@ async def test_직접_항목이나_근거_하나가_길어도_선택판과_독�
     part: str,
 ) -> None:
     text = "긴 원문" * RENDERING.tool_result_chars
+    page: dict[str, Any]
     if part in {"proposal", "citation"}:
         name, args = "workspace_note_proposal", {"note": "N1", "proposal": "D1"}
         page = {
