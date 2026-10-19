@@ -69,9 +69,10 @@ def _map_line(
     latest = proposal.latest
     head = _first_line(latest.content, content_chars)
     references.proposal_titles[label] = f"{KIND_LABELS[latest.kind]} ‘{head}’"
-    changed = len(proposal.revisions) - 1
-    tail = f" · {changed}번 바뀜" if changed else ""
-    return f"- [{label}] {KIND_LABELS[latest.kind]} · {_status_label(latest)} · {head}{tail}"
+    return (
+        f"- [{label}] {KIND_LABELS[latest.kind]} · {_status_label(latest)} · {head}"
+        f" · {latest.revision}판"
+    )
 
 
 def history(head: str, proposal: NoteProposalDto, windows: Sequence[Window]) -> str:

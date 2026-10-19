@@ -91,6 +91,7 @@ class ProposalSearchDao(BaseDao, ProposalReader):
             select(
                 _PROPOSAL.note_id,
                 _PROPOSAL.candidate_id,
+                _PROPOSAL.revision,
                 func.similarity(_PROPOSAL.content, query).label("score"),
             )
             .where(_PROPOSAL.note_id.in_(note_ids))
@@ -98,7 +99,7 @@ class ProposalSearchDao(BaseDao, ProposalReader):
             .prefix_with("MATERIALIZED")
         )
         statement = (
-            select(scored.c.note_id, scored.c.candidate_id)
+            select(scored.c.note_id, scored.c.candidate_id, scored.c.revision)
             .where(scored.c.score >= self._threshold)
             .order_by(scored.c.score.desc(), scored.c.candidate_id)
             .limit(limit)
@@ -106,12 +107,12 @@ class ProposalSearchDao(BaseDao, ProposalReader):
         return _rows(statement)
 
 
-def _found() -> Select[tuple[str, str]]:
-    return select(_PROPOSAL.note_id, _PROPOSAL.candidate_id)
+def _found() -> Select[tuple[str, str, int]]:
+    return select(_PROPOSAL.note_id, _PROPOSAL.candidate_id, _PROPOSAL.revision)
 
 
-def _rows(statement: Select[tuple[str, str]]) -> list[FoundProposalDto]:
+def _rows(statement: Select[tuple[str, str, int]]) -> list[FoundProposalDto]:
     return [
-        FoundProposalDto(note_id=note_id, proposal_id=proposal_id)
-        for note_id, proposal_id in current_session().execute(statement)
+        FoundProposalDto(note_id=note_id, proposal_id=proposal_id, revision=revision)
+        for note_id, proposal_id, revision in current_session().execute(statement)
     ]

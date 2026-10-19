@@ -15,6 +15,7 @@ from heymoa.domain.value_objects.search import NoteScopeVo
 from heymoa.infrastructure.container.adapters import build_proposal_search, build_search
 from heymoa.infrastructure.persistence.database.transaction_runner import TransactionRunner
 from heymoa.infrastructure.persistence.search import TranscriptVectorDao
+from heymoa.infrastructure.persistence.search.proposal_search_dao import ProposalSearchDao
 from tests.doubles.assembly import FakeEmbeddings
 from tests.doubles.database import database_for, registry_for
 
@@ -29,8 +30,8 @@ _UNITS = (
     (EMBEDDED_ONLY_LATER, "롤백 리허설은 금요일에 합니다", 0, False),
 )
 _PROPOSALS = (
-    ("0K9GVJT2C4Q2A", NOTE_ID, "배포 롤백 절차를 문서로 남긴다"),
-    ("0K9GVJT2C4Q2B", NOTE_ID, "회의실을 다음 주로 옮긴다"),
+    ("0K9GVJT2C4Q2A", NOTE_ID, "배포 롤백 절차를 문서로 남긴다", 7),
+    ("0K9GVJT2C4Q2B", NOTE_ID, "회의실을 다음 주로 옮긴다", 4),
 )
 
 
@@ -53,15 +54,21 @@ def seeded(schema: str) -> Iterator[str]:
                     "e": str([0.1] * 1536) if embedded else None,
                 },
             )
-        for candidate_id, note_id, content in _PROPOSALS:
+        for candidate_id, note_id, content, revision in _PROPOSALS:
             conn.execute(
                 text(
                     "INSERT INTO candidate_index (candidate_id, note_id, created_sequence, content,"
                     " embedding, embedding_status, revision, kind, status, metadata)"
-                    " VALUES (:c, :n, 1, :t, CAST(:e AS vector), 'EMBEDDED', 1, 'DECISION', 'OPEN',"
+                    " VALUES (:c, :n, 1, :t, CAST(:e AS vector), 'EMBEDDED', :r, 'DECISION', 'OPEN',"
                     " '{}'::jsonb)"
                 ),
-                {"c": candidate_id, "n": note_id, "t": content, "e": str([0.1] * 1536)},
+                {
+                    "c": candidate_id,
+                    "n": note_id,
+                    "t": content,
+                    "r": revision,
+                    "e": str([0.1] * 1536),
+                },
             )
     engine.dispose()
     yield schema
@@ -104,7 +111,21 @@ async def test_명제를_뜻과_표면으로_찾는다(database: TransactionRunn
 
     found = await proposals.find_similar(SCOPE, "롤백 절차", 5)
 
-    assert found[0].proposal_id == "0K9GVJT2C4Q2A"
+    assert (found[0].proposal_id, found[0].revision) == ("0K9GVJT2C4Q2A", 7)
+
+
+@pytest.mark.parametrize("channel", ["meaning", "surface"])
+async def test_두_검색_축이_기존_색인의_실제_판을_함께_읽는다(
+    database: TransactionRunner, channel: str
+) -> None:
+    proposals = build_proposal_search(registry_for(database, FakeEmbeddings()))
+    assert isinstance(proposals, ProposalSearchDao)
+    found = (
+        await proposals._by_meaning(SCOPE, "롤백 절차", 5)
+        if channel == "meaning"
+        else await proposals._by_surface(SCOPE.note_ids, "배포 롤백 절차를 문서로 남긴다", 5)
+    )
+    assert (found[0].proposal_id, found[0].revision) == ("0K9GVJT2C4Q2A", 7)
 
 
 async def test_명제_검색도_범위_밖_회의는_안_본다(database: TransactionRunner) -> None:

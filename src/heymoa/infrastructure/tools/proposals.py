@@ -1,7 +1,7 @@
 """명제 도구 둘. 회의 중에 정리된 결정·할 일·이슈를 뜻으로 찾고(`proposals_search`), 하나를 골라 판 이력과
 인용 발화 앞뒤 전사를 읽습니다(`proposal_open`).
 
-찾는 것은 우리 명제 색인이고, 상태·판·내용은 server 의 명제 변경 피드가 정본이라 결과는 피드로 다시 읽어 싣습니다.
+찾는 것은 우리 명제 색인이고, 상태·판·내용은 server 정본에서 검색한 ID·판 후보만 읽어 싣습니다.
 연동 없이 쓰는 내부 도구라 `credential` 이 없습니다.
 """
 
@@ -15,12 +15,9 @@ from langchain_core.tools import BaseTool
 
 from heymoa.application.dto.notes import (
     NoteProposalDto,
-    NoteProposalsDto,
     SpokenLineDto,
-    WorkspaceNotesDto,
 )
 from heymoa.application.dto.turn_events import ToolTarget
-from heymoa.application.interfaces.proposal_search import FoundProposalDto
 from heymoa.application.policies.chat import RenderingLimits
 from heymoa.application.services.chat.chat_references import ChatReferences, ProposalHandle
 from heymoa.application.services.failure_sites import failure_where
@@ -30,6 +27,7 @@ from heymoa.domain.value_objects.search import NoteScopeVo
 from heymoa.infrastructure.rendering import proposals
 from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.tools.catalog import ToolDeps
+from heymoa.infrastructure.tools.proposal_results import render_found
 from heymoa.infrastructure.tools.result import (
     ToolResult,
     failed_with,
@@ -60,8 +58,6 @@ NOTHING_FOUND = (
     "검색한 범위에서 명제를 찾지 못했습니다. 명제 정리가 안 된 회의일 수 있어 발언 부재를 뜻하지 않습니다. "
     "구체적인 미확인 회의나 인용 위치가 질문에 필요할 때만 그 자료를 읽고, 단서가 없으면 여기까지 보고합니다."
 )
-STALE = "{count}개는 색인에만 있고 회의의 최신 명제에서 사라져 싣지 않았습니다."
-"""색인은 실시간 lane 이 쌓고 정본은 server 피드라, 그 사이 사라진 명제가 있을 수 있습니다."""
 
 
 def build_proposals_search(deps: ToolDeps, limits: RenderingLimits) -> BaseTool:
@@ -80,8 +76,8 @@ def build_proposals_search(deps: ToolDeps, limits: RenderingLimits) -> BaseTool:
         - notes: 이 회의들 안에서만 찾을 때의 회의록 번호. 비우면 워크스페이스 전체입니다. 예: ["N1", "N4"]
 
         결과 읽기: 회의 머리 `## [N2] 제목` 아래 `- [D7] 종류 · 상태 · 내용 첫 줄` 줄입니다. 줄마다 지금
-        기준인 최신 판이고 「n번 바뀜」이 붙으면 번복된 것이니 proposal_open(item="D7") 으로 이력과
-        근거 발언이 답에 필요할 때만 읽습니다. 0건은 발언 부재를 뜻하지 않습니다. 구체적인 미확인
+        기준인 판 번호를 함께 싣습니다. 검색은 판 이력 전체를 읽지 않습니다. 이력·변경 이유를 요청했을 때만
+        proposal_open(item="D7")으로 읽고, 현재 값에 답했으면 끝냅니다. 0건은 발언 부재나 전체 검색 소진이 아닙니다. 구체적인 미확인
         회의나 인용 위치가 있을 때만 추가 확인하고, 단서가 없으면 검색한 범위를 보고합니다.
         """
         asked = to_queries(queries)
@@ -107,57 +103,13 @@ def build_proposals_search(deps: ToolDeps, limits: RenderingLimits) -> BaseTool:
         found = fuse_lists(per_query)[: limits.search_hits]
         if not found:
             return succeeded_with("", found=0, notice=f"{partial} {NOTHING_FOUND}".strip())
-        return await _render_found(context, allowed, found, limits.proposal_content_chars, partial)
+        if deps.heymoa is None:
+            return failed_with(PROPOSALS_UNAVAILABLE)
+        return await render_found(
+            context, deps.heymoa, allowed, found, limits.proposal_content_chars, partial
+        )
 
     return proposals_search
-
-
-async def _render_found(
-    context: AgentContext,
-    allowed: WorkspaceNotesDto,
-    found: list[FoundProposalDto],
-    chars: int,
-    partial: str,
-) -> tuple[str, ToolResult]:
-    """찾은 명제를 회의마다 피드의 최신 판으로 싣습니다. 피드를 못 읽은 회의는 그렇다고 밝힙니다."""
-    by_note: dict[str, list[str]] = {}
-    for each in found:
-        by_note.setdefault(each.note_id, []).append(each.proposal_id)
-    feeds = await asyncio.gather(*(_read_feed(context, note_id) for note_id in by_note))
-    groups: list[tuple[str, list[NoteProposalDto]]] = []
-    unreadable: list[str] = []
-    stale = 0
-    for (note_id, ids), feed in zip(by_note.items(), feeds, strict=True):
-        if feed is None:
-            unreadable.append(context.references.notes.label_of(note_id))
-            continue
-        kept = [proposal for each in ids if (proposal := feed.find(each)) is not None]
-        stale += len(ids) - len(kept)
-        if kept:
-            groups.append((note_id, kept))
-    titles = {brief.note_id: brief.title for brief in allowed.notes}
-    context.read_notes.update({note_id: titles.get(note_id, "") for note_id, _ in groups})
-    text = proposals.found_proposals(groups, titles, context.references, chars)
-    return succeeded_with(
-        text,
-        found=sum(len(each) for _, each in groups),
-        notice=f"{partial} {_found_notice(unreadable, stale)}".strip(),
-    )
-
-
-def _found_notice(unreadable: list[str], stale: int) -> str:
-    parts = [STALE.format(count=stale)] if stale else []
-    if unreadable:
-        parts.append(f"{', '.join(unreadable)} 회의의 명제는 지금 읽지 못해 싣지 않았습니다.")
-    return " ".join(parts)
-
-
-async def _read_feed(context: AgentContext, note_id: str) -> NoteProposalsDto | None:
-    try:
-        return await context.sources.read_proposals(note_id)
-    except ContextUnavailableError as error:
-        _log("명제", error)
-        return None
 
 
 def build_proposal_open(deps: ToolDeps, around: int) -> BaseTool:
@@ -168,7 +120,7 @@ def build_proposal_open(deps: ToolDeps, around: int) -> BaseTool:
         """명제 하나를 읽어 판 이력(오래된 판부터)과 인용 발화 앞뒤 전사를 돌려줍니다.
 
         언제 부르나: 결정·할 일이 바뀌었는지(번복), 누가 언제 그렇게 말했는지, 지금 기준이 무엇인지
-        확인할 때입니다. 지도 줄에 「n번 바뀜」이 붙은 명제는 답하기 전에 읽습니다.
+        확인할 때입니다. 현재 값만 요청했고 검색 결과로 답이 채워졌으면 더 읽지 않습니다.
 
         인자: item 은 proposals_search 결과의 번호입니다. 예: item="D3"
 
