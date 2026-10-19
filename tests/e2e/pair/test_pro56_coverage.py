@@ -19,7 +19,7 @@ from typing import Any
 import pytest
 
 from heymoa.application.identifiers.tsid import new_tsid
-from tests.e2e.pair.conftest import COMPOSE, COMPOSE_FILE, MEMBER, _access_token
+from tests.e2e.pair.conftest import COMPOSE, COMPOSE_FILE, MEMBER, NOTE, _access_token
 
 pytestmark = [pytest.mark.e2e, pytest.mark.pair]
 
@@ -829,7 +829,7 @@ def test_S4_정리_현황_질문은_server_정리_현황을_읽습니다(
 def _web_turn(server_api: Api, turn_frames: Callable[[str], Frames], message: str) -> Frames:
     """server 로 새 대화에 메시지 하나를 보내고, 그 턴의 프레임을 ai 스트림에서 그대로 읽습니다.
 
-    웹 검색어 검사가 server 에서 멤버·손님 이름을 읽어서, server 가 모르는 턴으로는 검색어를 보내지 않습니다.
+    회의 참여자·멤버·손님 이름을 실제 server에서 확인하도록 회의를 붙입니다.
     """
     status, created = server_api(
         "POST", f"/v1/workspaces/{WORKSPACE}/agent-chats", {"title": "짝 점검"}
@@ -839,7 +839,7 @@ def _web_turn(server_api: Api, turn_frames: Callable[[str], Frames], message: st
     status, sent = server_api(
         "POST",
         f"/v1/agent-chats/{chat}/messages",
-        {"message": message, "noteIds": [], "projectIds": []},
+        {"message": message, "noteIds": [NOTE], "projectIds": []},
     )
     assert status == 202, sent
     return turn_frames(sent["data"]["turnId"])
