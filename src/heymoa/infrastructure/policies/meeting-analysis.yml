@@ -139,3 +139,10 @@ assignment_window: 3
 readiness_wait:
   timeout_seconds: 30
   interval_seconds: 1
+
+# 삭제 후 제한 그룹 실험에서 검증한 독립 호출입니다. 일반 분석은 실행하지 않습니다.
+deletion_reconnection:
+  model: openai/gpt-6-luna
+  effort: medium
+  prompt: meeting/deletion-reconnection
+  timeout_seconds: 90
