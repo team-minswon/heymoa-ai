@@ -3,22 +3,37 @@
 from datetime import datetime
 from typing import Annotated, Any, Literal, Self
 
-from pydantic import Field, StrictBool, StrictStr, model_validator
+from pydantic import AfterValidator, Field, StrictBool, StrictStr, model_validator
 
 from heymoa.infrastructure.server.schemas.base import ServerBody
 from heymoa.infrastructure.server.schemas.project_knowledge import KnowledgeTsid
 
 
+def _instant(value: str) -> str:
+    datetime.fromisoformat(value)
+    return value
+
+
+_InstantWire = Annotated[
+    str,
+    Field(
+        strict=True,
+        pattern=r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$",
+    ),
+    AfterValidator(_instant),
+]
+
+
 class _MeetingBody(ServerBody):
     note_id: KnowledgeTsid
     title: StrictStr
-    started_at: datetime
+    started_at: _InstantWire
 
 
 class MeetingQueryBody(ServerBody):
     meetings: list[_MeetingBody]
     has_more: StrictBool
-    next_started_at: datetime | None
+    next_started_at: _InstantWire | None
     next_note_id: KnowledgeTsid | None
 
     @model_validator(mode="after")
@@ -34,7 +49,7 @@ class MeetingLinksQueryBody(ServerBody):
     source_note_id: KnowledgeTsid
     request_id: KnowledgeTsid | None
     next_link_index: Annotated[int, Field(strict=True, ge=0)] | None
-    next_before_created_at: datetime | None
+    next_before_created_at: _InstantWire | None
     next_before_request_id: KnowledgeTsid | None
     meeting_links: list[dict[str, Any]]
     agenda_links: list[dict[str, Any]]
