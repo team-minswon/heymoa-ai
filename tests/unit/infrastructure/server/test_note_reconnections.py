@@ -186,3 +186,59 @@ async def test_완료되거나_삭제된_요청은_모델과_callback을_생략�
     requests, judge = _Requests(None), _Judge(_result())
     assert await NoteReconnectionService(requests, judge, 1)(_payload())
     assert (judge.calls, requests.sent) == (0, [])
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("failed_method", ["GET", "POST"])
+async def test_전송_실패는_큐가_재배달하도록_호출자에게_전파합니다(failed_method: str) -> None:
+    def transport(request: httpx.Request) -> httpx.Response:
+        if request.method == failed_method:
+            raise httpx.ConnectError("Server 연결 실패", request=request)
+        return httpx.Response(200, json=json.loads((FIXTURES / "input.json").read_text()))
+
+    async with httpx.AsyncClient(
+        base_url="https://server", transport=httpx.MockTransport(transport)
+    ) as client:
+        service = NoteReconnectionService(
+            HttpNoteReconnectionRequests(client), _Judge(_result()), 1
+        )
+        with pytest.raises(httpx.ConnectError, match="Server 연결 실패"):
+            await service(_payload())
+
+
+@pytest.mark.asyncio
+async def test_두_그룹_중_한_그룹의_revision이_틀리면_전체를_실패로_보냅니다() -> None:
+    inputs, answer = _input(), _result()
+    second = replace(inputs.groups[0], group_id="0000000000001")
+    inputs = replace(inputs, groups=(*inputs.groups, second))
+    link = answer.groups[0].meeting_links[0]
+    invalid = replace(link, source=replace(link.source, revision=link.source.revision + 1))
+    second_answer = replace(answer.groups[0], group_id=second.group_id, meeting_links=(invalid,))
+    judge = _Judge(replace(answer, groups=(*answer.groups, second_answer)))
+    requests = _Requests(inputs)
+
+    await NoteReconnectionService(requests, judge, 1)(_payload())
+
+    assert requests.sent == [
+        ReconnectionResult(
+            inputs.request_id, inputs.input_version, "FAILED", (), "RECONNECTION_FAILED"
+        )
+    ]
+
+
+@pytest.mark.asyncio
+async def test_요청_실행_기한이_지나면_정상_빈_결과_대신_실패를_보냅니다() -> None:
+    class WaitingJudge:
+        async def reconnect(self, inputs: NoteReconnection) -> ReconnectionResult:
+            return await asyncio.Future[ReconnectionResult]()
+
+    inputs = _input()
+    requests = _Requests(inputs)
+    async with asyncio.timeout(1):
+        await NoteReconnectionService(requests, WaitingJudge(), 0.01)(_payload())
+
+    assert requests.sent == [
+        ReconnectionResult(
+            inputs.request_id, inputs.input_version, "FAILED", (), "RECONNECTION_FAILED"
+        )
+    ]
