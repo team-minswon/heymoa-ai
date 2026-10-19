@@ -13,7 +13,7 @@ limits:
     intact_turns: 1      # 이 턴 수만큼만 도구 결과를 온전히 둔다. 지난 턴 것은 한 줄로 접는다
     max_chars: 24000     # 이력만의 예산. 전사 블록에는 아직 상한이 없다
   orchestrator_steps: 50 # 갈래를 몇 번 갔다 오나. provider의 max_steps와 다르다
-  max_concurrent_reads: 6 # 한 턴 안에서 함께 도는 서버·DB 읽기 수. 넘는 읽기는 기다린다
+  max_concurrent_reads: 1 # 한 턴 안의 서버·DB 읽기는 순서대로 실행합니다
   rendering:
     found_line_chars: 120  # 전사 검색이 조각마다 싣는 후보 줄 하나의 길이. 후보 20 개가 tool_result_chars 안에 실리는 크기
     hop_window_lines: 6      # transcript_hop 이 출발 시각 줄 앞뒤로 늘 읽는 줄 수
@@ -137,7 +137,7 @@ repair: { enabled: false, timeout_seconds: 20, max_answer_chars: 4000 }
 # 여러 회의·여러 자료·이어지는 단계가 걸린 질문은 오케스트레이터가 할 일 목록(plan_write)을 만들고, 코드가
 # 의존이 풀린 할 일을 탐색 agent 에 나눠 보냅니다. 셋 다 안전장치입니다 — 넘으면 실행하지 않고 안내합니다.
 # 맡김을 끄면(`delegation.enabled: false`) 계획 도구도 안 보입니다.
-plan: { max_todos: 8, max_replans: 3, max_parallel_workers: 4 }
+plan: { max_todos: 8, max_replans: 3, max_parallel_workers: 1 }
 
 # 모델 문장이 없는 두 시점(탐색 agent 가 보고를 쓰기 시작할 때, 맡긴 탐색이 모두 돌아왔을 때)에 코드가 내는
 # 진행 줄입니다. 위임 묶음마다 한 번씩입니다. 화면 말은 「스크립트」·「요약」이고 내부 말을 쓰지 않습니다.

@@ -19,10 +19,12 @@ from heymoa.infrastructure.agent.chatbot.tool_output import (
     UNAVAILABLE,
     ExecuteTool,
     ToolOutput,
+    build_sequential_tools,
     execute_isolated,
     normalize_output,
     refuse_call,
 )
+from heymoa.infrastructure.agent.nodes import Node
 from heymoa.infrastructure.observability import TOOL
 from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.tools import knowledge_graph, transcripts
@@ -47,7 +49,7 @@ type Reply = Callable[[], Awaitable[str]]
 
 def build_tools_node(
     tools: list[BaseTool], catalog: ToolCatalog, duplicate: Reply, max_hops: int
-) -> ToolNode:
+) -> Node:
     """`duplicate` 는 같은 조회를 다시 부른 호출에 답할 본문입니다. 프롬프트라 실행마다 지정한 버전을 따릅니다.
 
     `max_hops` 는 한 걸음 도구를 이 탐색에서 이어 탈 수 있는 횟수입니다. 넘은 걸음은 실행하지 않고 보고하라고 답합니다.
@@ -72,7 +74,10 @@ def build_tools_node(
             return refuse_call(call, UNAVAILABLE, status="error")
         return normalize_output(catalog, output)
 
-    return ToolNode(tools, messages_key=PROVIDER_MESSAGES, awrap_tool_call=execute_once)
+    return build_sequential_tools(
+        ToolNode(tools, messages_key=PROVIDER_MESSAGES, awrap_tool_call=execute_once),
+        PROVIDER_MESSAGES,
+    )
 
 
 def _narrowed(request: ToolCallRequest) -> ToolCallRequest:
