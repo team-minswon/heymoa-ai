@@ -42,6 +42,7 @@ def _used_prompts() -> set[str]:
         | {ClassificationPolicy().prompt, load_policies().live.precision_judge.prompt}
         | {
             load_policies().meeting_analysis.assignments.prompt,
+            load_policies().meeting_analysis.deletion_reconnection.prompt,
             load_policies().meeting_analysis.agenda_prose.prompt,
             load_policies().meeting_analysis.meeting_overview.prompt,
             load_policies().meeting_analysis.meeting_links.candidate.prompt,

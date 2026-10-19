@@ -243,6 +243,7 @@ async def running(
     drain_seconds: float = 90,
     intake: Any = None,
     queue_policy: AnalysisQueuePolicy = QUEUE_POLICY,
+    additional_handlers: Mapping[str, Any] | None = None,
 ) -> AsyncGenerator[Run]:
     clock = clock or Clock()
     run = Run(
@@ -252,6 +253,7 @@ async def running(
             handler,
             workers=workers,
             event_type=event_type,
+            additional_handlers=additional_handlers,
             label=label,
             observer=observer or QueueConsumerObserver(),
             queue_policy=queue_policy,
@@ -1443,3 +1445,35 @@ async def test_문턱이_닫힌_채_멈추면_상한을_기다리지_않고_돌�
         # 종료 상한(90초)을 기다리면 가짜 시계가 안 넘어가 이 짧은 실제 시간 안에 못 끝납니다.
         await asyncio.wait_for(asyncio.shield(run.task), timeout=1)
         assert run.task.done()
+
+
+async def test_동일_큐에서_일반_분석과_삭제_재연결을_각_처리기로_전달합니다() -> None:
+    event = "NOTE_DELETION_RECONNECTION_REQUESTED"
+    client = FakeSqs(_body("analysis"), _body("reconnect", event))
+    analysis, reconnect = Handler(), Handler()
+    analysis.gate("analysis").set()
+    reconnect.gate("reconnect").set()
+    async with running(client, analysis, additional_handlers={event: reconnect}) as run:
+        await _settle()
+        assert (analysis.entered, reconnect.entered, client.deleted) == (
+            ["analysis"],
+            ["reconnect"],
+            ["r0", "r1"],
+        )
+        await _stopped_run(run, client)
+
+
+async def test_삭제_재연결_실패는_메시지를_남기고_다음_일반_분석을_처리합니다() -> None:
+    event = "NOTE_DELETION_RECONNECTION_REQUESTED"
+    client = FakeSqs(_body("reconnect", event), _body("analysis"))
+    analysis, reconnect = Handler(), Handler(reconnect=ValueError("계약 오류"))
+    analysis.gate("analysis").set()
+    reconnect.gate("reconnect").set()
+    async with running(client, analysis, additional_handlers={event: reconnect}) as run:
+        await _settle()
+        assert (reconnect.entered, analysis.entered, client.deleted) == (
+            ["reconnect"],
+            ["analysis"],
+            ["r1"],
+        )
+        await _stopped_run(run, client)
