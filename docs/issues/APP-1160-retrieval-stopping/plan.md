@@ -272,6 +272,14 @@ flowchart LR
 - 검증: `uv run pytest tests/unit/infrastructure/agent/chatbot/test_explorer_report.py tests/unit/infrastructure/agent/chatbot/test_explorers.py tests/unit/infrastructure/config/test_explorer_prompts.py -m 'not eval and not integration and not e2e and not benchmark and not pair' -q`와 Ruff/format/mypy를 실행한다. 전달 회귀는 현재 보고 경로의 범위 보존만 입증하며 모델 의미 준수로 세지 않는다. 별도 실험 패인이 같은 첫 페이지 원천·gold로 실제 모델의 남은 페이지 명시, 다음 페이지 미조회, 정상 끝 페이지의 거짓 잔여 미생성을 비교한다. 무응답 mock·단어 존재 검사를 실제 품질 근거로 쓰지 않는다.
 - 이 단계의 prompt·schema 설명 커밋을 되돌리면 이전 절차로 복구된다. DB·저장 원본·활성 prompt 변경은 없다. 고차수 known-ID 경로 개선은 별도 무과금 비교를 먼저 확인한 뒤 구체화한다.
 
+### 26. 알려진 두 항목의 좁은 관계 질문 조회
+
+- `final-native-01/known-id-path-01`은 동일한 두 ID의 선정 이유 질문에서 기존 출발 기준 탐색의 실제 HTTP 응답을 재현하고, 대상의 들어오는 직접 관계가 같은 원래 source·target·reason·current를 반환함을 확인했다. 이 원천에서는 관계 페이지 전체를 읽지 않고 필요한 이유를 확인할 수 있다. 이는 실제 도구/HTTP 대역 결과이며 모델의 자율 선택·검색 Recall 개선은 아직 아니다.
+- `prompts.yml`의 `explorers/knowledge`와 직접 실행용 `chat/scoped`, `heymoa/graph_reads.py`의 승인 관계 설명에서, 출발·대상 ID가 모두 주어지고 특정 대상의 선정 이유만 묻는 좁은 질문이면 대상의 들어오는 직접 관계를 먼저 확인하도록 안내한다. `items`는 대상, `direction`은 INCOMING, `hops`는 직접 관계, `target_items`는 원래 출발로 두되 요청의 종류·현재/이력·승인 판 조건은 유지한다. 반환 관계의 원래 source→target과 이유가 질문에 맞을 때 종료한다.
+- 이 확인에서 일치하지 않았다고 다중 홉 경로도 없다고 답하지 않는다. 명시된 다중 홉·전체 관계·첫 페이지의 범위를 한 항목의 직접 관계로 대체하지 않는다. 역방향도 고차수일 수 있어 한 번에 항상 답이 온다고 약속하지 않으며 필요한 continuation과 읽은 범위는 기존 규칙을 따른다. 직접 상세는 해당 실험의 origins 원천이 미정의여서 비교 근거에서 제외한다. API·검색·DB·정렬·추가 판단 모델·자동 경로 전환 코드는 바꾸지 않는다.
+- 검증: `uv run pytest tests/unit/infrastructure/tools/test_graph_query_reads.py tests/unit/infrastructure/tools/test_graph_query_boundaries.py tests/unit/infrastructure/agent/chatbot/test_explorers.py tests/unit/infrastructure/config/test_explorer_prompts.py -m 'not eval and not integration and not e2e and not benchmark and not pair' -q`와 Ruff/format/mypy를 실행한다. 기존 요청 변환·원래 끝점·판·continuation의 전달만 입증하며 문구 존재를 행동 증거로 세지 않는다. 별도 실험 패인이 같은 known-ID 원천·gold에서 자율 도구/방향·정답/이유/HTTP/적재·비용을 비교하고, 명시 전체·다중 홉·첫 페이지 반례의 범위 보존을 함께 확인한다.
+- 이 단계의 prompt·도구 설명만 revert하면 기존 경로 선택으로 돌아간다. 자료·저장·활성 prompt에는 영향이 없다. 단순 질문에 reranker를 추가하거나 server의 target 조건을 DB 이웃 필터로 바꾸지 않는다.
+
 ### 이후 조회 모듈의 순서
 
 1. 알려진 안건·명제·승인 항목 ID와 근거 페이지, 전사 경계 페이지를 기존 어댑터·도구에서 연결한다.
