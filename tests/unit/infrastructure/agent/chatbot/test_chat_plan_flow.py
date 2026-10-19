@@ -6,9 +6,13 @@
 from dataclasses import replace
 from typing import Any
 
+import pytest
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 
 from heymoa.application.dto.turn_events import ThinkingDelta, ToolStarted, TurnFinished
+from heymoa.application.interfaces.transcript_search import RetrievedHitDto
+from heymoa.application.policies.retrieval import RetrievalChannel
+from heymoa.domain.value_objects.search import SearchHitVo
 from heymoa.infrastructure.agent.chatbot.branches.plan import NO_MORE_REPLANS, TOO_MANY
 from tests.doubles.chat_models import ScriptedModel
 from tests.factories.chat import turn
@@ -19,6 +23,7 @@ from tests.unit.infrastructure.agent.chatbot.test_explorers import (
     _call,
     _report,
     _runner,
+    _Search,
     _turn,
 )
 from tests.unit.infrastructure.agent.chatbot.test_explorers import _explorer as _searching
@@ -134,7 +139,7 @@ async def test_직접_선행_보고만_선언_순서로_받고_독립_작업은_
     await _turn(_runner(_models(_orchestrator(plan), explorer), _limited(max_parallel_workers=1)))
 
     compared = str(explorer.prompts[2][-1].content)
-    independent = str(explorer.prompts[3][-1].content)
+    independent = "\n".join(str(message.content) for message in explorer.prompts[3])
     assert (
         compared.index("둘째 발견") < compared.index("첫 발견"),
         "<notice>" not in compared,
@@ -142,6 +147,88 @@ async def test_직접_선행_보고만_선언_순서로_받고_독립_작업은_
         "첫 발견" not in independent,
         "둘째 발견" not in independent,
     ) == (True, True, True, True, True)
+
+
+async def test_전이_선행의_발견과_원_도구_본문은_다음_작업에_자동_공유하지_않는다() -> None:
+    class Search(_Search):
+        async def find_similar(self, scope: Any, query: str, limit: int) -> list[RetrievedHitDto]:
+            hit = SearchHitVo(NOTE, "첫 작업 도구에만 있는 원문", 60_000)
+            return [RetrievedHitDto(hit, frozenset({RetrievalChannel.VECTOR}))]
+
+    explorer = _searching(_report(fact="최초 발견"), _report(fact="중간 발견"), _report())
+    plan = _plan(_todo("t1", "첫 일"), _todo("t2", "중간 일", "t1"), _todo("t3", "끝 일", "t2"))
+    await _turn(_runner(_models(_orchestrator(plan), explorer), search=Search()))
+
+    initial = "\n".join(str(message.content) for message in explorer.prompts[1])
+    middle = "\n".join(str(message.content) for message in explorer.prompts[2])
+    last = "\n".join(str(message.content) for message in explorer.prompts[3])
+    assert (
+        _goals(explorer),
+        "최초 발견" in middle,
+        "중간 발견" in last,
+        "최초 발견" not in last,
+        "첫 작업 도구에만 있는 원문" in initial,
+        "첫 작업 도구에만 있는 원문" not in middle and "첫 작업 도구에만 있는 원문" not in last,
+    ) == (["첫 일", "중간 일", "끝 일"], True, True, True, True, True)
+
+
+async def test_실패한_선행의_후속은_막고_독립_작업은_계속한다() -> None:
+    explorer = ScriptedModel(replies=[AIMessage("보고하지 못했습니다."), _report()])
+    plan = _plan(
+        _todo("t1", "실패 일"),
+        _todo("t2", "직접 후속", "t1"),
+        _todo("t3", "전이 후속", "t2"),
+        _todo("t4", "독립 일"),
+    )
+    orchestrator = _orchestrator(plan)
+    await _turn(_runner(_models(orchestrator, explorer), _limited(max_parallel_workers=1)))
+
+    section = _plan_section(orchestrator, 1)
+    assert (_goals(explorer), "[t1 · 실패]" in section) == (["실패 일", "독립 일"], True)
+
+
+@pytest.mark.parametrize("known_refs", [True, False], ids=["partial", "dropped-finding"])
+async def test_부분_보고나_근거_탈락을_완전한_발견으로_바꾸지_않고_전달한다(
+    known_refs: bool,
+) -> None:
+    report = _report(
+        fact="날짜 일부만 확인했습니다",
+        certainty="partial",
+        refs=["N1"] if known_refs else ["N99"],
+        chain="N1 요약 → 제출일",
+        missing=["담당자 자료 접근 실패"],
+        exhausted=False,
+    )
+    explorer = ScriptedModel(
+        replies=[*[report] * POLICIES.chat.explorers["meetings"].max_reports, _report()]
+    )
+    plan = _plan(_todo("t1", "앞 일"), _todo("t2", "남은 비교", "t1"))
+    await _turn(_runner(_models(_orchestrator(plan), explorer)))
+
+    brief = next(
+        str(prompt[-1].content)
+        for prompt in reversed(explorer.prompts)
+        if isinstance(prompt[-1], HumanMessage)
+    )
+    expected = (
+        (
+            "[일부 확인·전사] 날짜 일부만 확인했습니다[N1]",
+            "경로: N1 요약 → 제출일",
+        )
+        if known_refs
+        else (
+            "근거가 붙은 발견이 없습니다",
+            "근거 번호가 없거나 틀려 버린 발견 1개",
+        )
+    )
+    assert (
+        _goals(explorer),
+        all(text in brief for text in expected),
+        "날짜 일부만 확인했습니다" in brief,
+        "찾아본 범위: N1 전사" in brief,
+        "담당자 자료 접근 실패" in brief,
+        "추가 경로 소진 판단: 아니요" in brief,
+    ) == (["앞 일", "남은 비교"], True, known_refs, True, True, True)
 
 
 async def test_다시_계획하면_끝난_할_일은_다시_돌지_않는다() -> None:
