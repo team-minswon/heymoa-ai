@@ -54,6 +54,7 @@ async def test_그대로_재사용할_수_없는_시각_커서를_정상으로_�
         _links()
         | {
             "requestId": None,
+            "phase": "RELATIONS",
             "nextLinkIndex": None,
             "nextBeforeCreatedAt": cursor,
             "nextBeforeRequestId": REQUEST,

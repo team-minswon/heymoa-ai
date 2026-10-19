@@ -252,6 +252,8 @@ _PARAMS = {
     "after_started_at": "afterStartedAt",
     "after_note_id": "afterNoteId",
     "request_id": "requestId",
+    "summary_request_id": "summaryRequestId",
+    "phase": "phase",
     "after_link_index": "afterLinkIndex",
     "before_created_at": "beforeCreatedAt",
     "before_request_id": "beforeRequestId",
