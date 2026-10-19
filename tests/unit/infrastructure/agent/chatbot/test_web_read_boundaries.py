@@ -2,7 +2,7 @@
 
 import asyncio
 from dataclasses import replace
-from typing import Literal
+from typing import Any, Literal
 
 import httpx
 import pytest
@@ -10,7 +10,7 @@ from langchain_core.messages import AIMessage, ToolMessage
 from langgraph.graph import START, StateGraph
 from langgraph.prebuilt import ToolNode
 
-from heymoa.application.dto.turn_events import TurnFinished
+from heymoa.application.dto.turn_events import ToolFinished, TurnFinished
 from heymoa.infrastructure.agent.chatbot.state import PROVIDER_MESSAGES, ProviderState
 from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.server.agent_api import AgentApi
@@ -18,6 +18,7 @@ from heymoa.infrastructure.tools.web import build_web_search
 from tests.factories.chat import context
 from tests.factories.policies import tool_deps
 from tests.unit.infrastructure.agent.chatbot.test_web_search_tool import (
+    NOTE,
     POLICIES,
     _orchestrator,
     _runner,
@@ -28,11 +29,13 @@ from tests.unit.infrastructure.agent.chatbot.test_web_search_tool import (
 
 
 def _response(request: httpx.Request) -> httpx.Response:
-    data = (
-        {"members": []}
-        if request.url.path.endswith("/members")
-        else {"guests": [], "hasMore": False}
-    )
+    data: dict[str, Any]
+    if request.url.path == f"/internal/v1/notes/{NOTE}":
+        data = {"participants": []}
+    elif request.url.path.endswith("/members"):
+        data = {"members": []}
+    else:
+        data = {"guests": [], "hasMore": False}
     return httpx.Response(200, json={"success": True, "data": data, "error": None})
 
 
@@ -98,9 +101,11 @@ async def test_멤버_HTTP가_취소되면_손님과_외부_웹을_시작하지_
     entered = asyncio.Event()
 
     async def handler(request: httpx.Request) -> httpx.Response:
-        seen.append(request.url.path.rsplit("/", 1)[-1])
-        entered.set()
-        await asyncio.Event().wait()
+        name = request.url.path.rsplit("/", 1)[-1]
+        seen.append(name)
+        if name == "members":
+            entered.set()
+            await asyncio.Event().wait()
         return _response(request)
 
     web = _Web()
@@ -116,7 +121,34 @@ async def test_멤버_HTTP가_취소되면_손님과_외부_웹을_시작하지_
             task.cancel()
             with pytest.raises(asyncio.CancelledError):
                 await task
-    assert (seen, web.asked) == (["members"], [])
+    assert (seen, web.asked) == ([NOTE, "members"], [])
+
+
+async def test_멤버_이름_응답이_잘못되면_손님과_외부_웹을_시작하지_않는다() -> None:
+    seen: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        name = request.url.path.rsplit("/", 1)[-1]
+        seen.append(name)
+        if name == "members":
+            return httpx.Response(
+                200, json={"success": True, "data": {"members": [{}]}, "error": None}
+            )
+        return _response(request)
+
+    web = _Web()
+    async with httpx.AsyncClient(
+        base_url="http://server", transport=httpx.MockTransport(handler)
+    ) as client:
+        events = await _turn(
+            _runner(_orchestrator(_web()), web, api=AgentApi(client, "token", None))
+        )
+
+    assert (
+        seen,
+        web.asked,
+        [event.status for event in events if isinstance(event, ToolFinished)],
+    ) == ([NOTE, "members"], [], ["error"])
 
 
 async def test_한_턴의_멤버_HTTP가_대기해도_다른_턴의_웹_검색은_끝난다() -> None:
