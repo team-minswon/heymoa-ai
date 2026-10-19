@@ -103,6 +103,10 @@ class RenderingLimits(BaseModel):
     """전사·명제 검색이 질의를 합친 뒤 돌려주는 조각 수입니다. 같은 대상에 대한 말이 여러 번 나와도
     다 실릴 만큼 잡습니다 — 하나만 실리면 번복된 옛 값을 지금 값으로 답합니다."""
 
+    proposal_candidate_pool: int = Field(gt=0)
+    """명제 검색의 RRF 후보 수입니다. 원본 조건에서 탈락한 후보를 보충할 범위이며,
+    본문을 반환하는 search_hits와 별도로 조절합니다."""
+
     knowledge_page_items: int = Field(gt=0, le=MAX_PAGE_SIZE)
     """승인 지식 목록·관계·근거를 도구가 한 번에 읽는 수입니다. 한 번 읽기 계약 상한을 넘게
     적으면 기동이 막힙니다."""

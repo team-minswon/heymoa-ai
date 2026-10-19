@@ -98,15 +98,23 @@ def build_proposals_search(deps: ToolDeps, limits: RenderingLimits) -> BaseTool:
         proposals = deps.proposals
         per_query, partial = await run_queries(
             asked,
-            lambda query: context.read(proposals.find_similar(scope, query, limits.search_hits)),
+            lambda query: context.read(
+                proposals.find_similar(scope, query, limits.proposal_candidate_pool)
+            ),
         )
-        found = fuse_lists(per_query)[: limits.search_hits]
+        found = fuse_lists(per_query)[: limits.proposal_candidate_pool]
         if not found:
             return succeeded_with("", found=0, notice=f"{partial} {NOTHING_FOUND}".strip())
         if deps.heymoa is None:
             return failed_with(PROPOSALS_UNAVAILABLE)
         return await render_found(
-            context, deps.heymoa, allowed, found, limits.proposal_content_chars, partial
+            context,
+            deps.heymoa,
+            allowed,
+            found,
+            limits.search_hits,
+            limits.proposal_content_chars,
+            partial,
         )
 
     return proposals_search

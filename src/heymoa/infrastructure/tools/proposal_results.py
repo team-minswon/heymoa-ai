@@ -18,15 +18,17 @@ async def render_found(
     api: AgentApi,
     allowed: WorkspaceNotesDto,
     found: list[FoundProposalDto],
+    limit: int,
     chars: int,
     partial: str,
 ) -> tuple[str, ToolResult]:
-    selected, notices, failed = await _select(context, api, found)
+    selected, notices, failed = await _select(context, api, found, limit)
     notice = " ".join(
         part
         for part in [
             partial,
             *notices,
+            f"정렬 후보 풀 {len(found)}개에서 현재 원본 {len(selected)}개를 반환했습니다.",
             "이번 검색 후보만 확인했으며 후보 묶음의 끝은 전체 검색의 끝이 아닙니다.",
         ]
         if part
@@ -45,32 +47,47 @@ async def render_found(
 
 
 async def _select(
-    context: AgentContext, api: AgentApi, found: list[FoundProposalDto]
+    context: AgentContext, api: AgentApi, found: list[FoundProposalDto], limit: int
 ) -> tuple[dict[FoundProposalDto, NoteProposalDto], list[str], bool]:
-    by_note: dict[str, list[FoundProposalDto]] = {}
-    for each in found:
-        by_note.setdefault(each.note_id, []).append(each)
+    """남은 응답 수와 실패 회의가 다음 후보 범위를 바꾸므로, 같은 반복에서 순위를 전진시킵니다."""
     selected: dict[FoundProposalDto, NoteProposalDto] = {}
     notices: list[str] = []
     failed = False
-    for note_id, candidates in by_note.items():
-        label = context.references.notes.label_of(note_id)
-        try:
-            page = await _read_candidates(context, api, note_id, candidates)
+    blocked: set[str] = set()
+    position = 0
+    single_note = len({each.note_id for each in found}) == 1
+    while position < len(found) and len(selected) < limit:
+        end = len(found) if single_note else position + limit - len(selected)
+        by_note: dict[str, list[FoundProposalDto]] = {}
+        for each in found[position:end]:
+            if each.note_id not in blocked:
+                by_note.setdefault(each.note_id, []).append(each)
+        position = end
+        for note_id, candidates in by_note.items():
+            label = context.references.notes.label_of(note_id)
+            try:
+                page = await _read_candidates(
+                    context, api, note_id, candidates, min(len(candidates), limit - len(selected))
+                )
+            except (AgentApiError, ValueError):
+                notices.append(f"{label} 회의의 원본 후보는 읽지 못해 확인하지 못했습니다.")
+                blocked.add(note_id)
+                failed = True
+                continue
             matches = {
                 FoundProposalDto(note_id, each.proposal_id, each.revision): NoteProposalDto(
                     each.proposal_id, (each.to_revision(),)
                 )
                 for each in page.proposals
             }
-        except (AgentApiError, ValueError):
-            notices.append(f"{label} 회의의 원본 후보는 읽지 못해 확인하지 못했습니다.")
-            failed = True
-            continue
-        selected.update({each: matches[each] for each in candidates if each in matches})
-        notices.append(
-            _page_notice(label, page, len(candidates) - sum(each in matches for each in candidates))
-        )
+            selected.update({each: matches[each] for each in candidates if each in matches})
+            notices.append(
+                _page_notice(
+                    label, page, len(candidates) - sum(each in matches for each in candidates)
+                )
+            )
+            if not page.batch_exhausted:
+                blocked.add(note_id)
     return selected, notices, failed
 
 
@@ -89,7 +106,11 @@ def _page_notice(label: str, page: ProposalCandidatesBody, dropped: int) -> str:
 
 
 async def _read_candidates(
-    context: AgentContext, api: AgentApi, note_id: str, candidates: list[FoundProposalDto]
+    context: AgentContext,
+    api: AgentApi,
+    note_id: str,
+    candidates: list[FoundProposalDto],
+    limit: int,
 ) -> ProposalCandidatesBody:
     data = await context.read(
         api.read(
@@ -99,13 +120,14 @@ async def _read_candidates(
             candidateIds=",".join(each.proposal_id for each in candidates),
             candidateRevisions=",".join(str(each.revision) for each in candidates),
             currentOnly=True,
-            limit=len(candidates),
+            limit=limit,
         )
     )
     page = ProposalCandidatesBody.model_validate(data)
     next_index = page.next_candidate_index
     if (
-        page.examined_through_candidate_index > len(candidates)
+        len(page.proposals) > limit
+        or page.examined_through_candidate_index > len(candidates)
         or (page.batch_exhausted and page.examined_through_candidate_index != len(candidates))
         or (next_index is not None and not 0 < next_index < page.examined_through_candidate_index)
     ):

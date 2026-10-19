@@ -59,9 +59,17 @@ async def test_원본_이천개_중_검색_후보_한도만_읽고_기존_판과
         seen.append(request)
         assert request.url.path == f"/internal/v2/notes/{NOTE}/query/proposal-candidates"
         chosen = request.url.params["candidateIds"].split(",")
+        limit = int(request.url.params["limit"])
         by_id = {row["proposalId"]: row for row in source}
-        loaded.extend(by_id[identifier] for identifier in chosen)
-        return _page(loaded, len(chosen))
+        loaded.extend(by_id[identifier] for identifier in chosen[:limit])
+        data = _page(loaded, len(chosen)).json()["data"]
+        if len(chosen) > limit:
+            data.update(
+                batchExhausted=False,
+                nextCandidateIndex=limit,
+                examinedThroughCandidateIndex=limit + 1,
+            )
+        return httpx.Response(200, json={"success": True, "data": data, "error": None})
 
     ctx = replace(context(), sources=_NoFeed(notes=workspace(brief(NOTE))))
     result = await _search(
@@ -77,8 +85,8 @@ async def test_원본_이천개_중_검색_후보_한도만_읽고_기존_판과
         20,
         1,
     )
-    assert seen[0].url.params["candidateIds"].split(",") == ids[:20]
-    assert seen[0].url.params["candidateRevisions"].split(",") == ["2"] * 20
+    assert seen[0].url.params["candidateIds"].split(",") == ids
+    assert seen[0].url.params["candidateRevisions"].split(",") == ["2"] * len(ids)
     assert (seen[0].url.params["currentOnly"], seen[0].url.params["limit"]) == (
         "true",
         "20",
