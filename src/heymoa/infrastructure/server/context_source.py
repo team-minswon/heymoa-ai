@@ -21,7 +21,9 @@ from heymoa.infrastructure.server.read_retry import get_with_retry
 from heymoa.infrastructure.server.schemas import NoteContextBody, WorkspaceNotesBody
 from heymoa.infrastructure.server.schemas.context import (
     FeedRevisionBody,
+    NoteTidyStatusBody,
     ProposalChangesBody,
+    QueryTranscriptPageBody,
     TranscriptSegmentsBody,
 )
 from heymoa.infrastructure.server.schemas.note_summary import NoteReviewSummaryBody
@@ -65,6 +67,36 @@ class HttpContextSource(ContextSource):
         if body.status == "FAILED":
             raise ContextUnavailableError(f"{path}: 요약 생성 실패")
         return body.to_summary() if body.status == "SUCCEEDED" else None
+
+    async def read_unnamed_speaker_count(self, note_id: str, turn: ChatTurn) -> int:
+        body = await self._get(
+            f"/internal/v1/notes/{note_id}/tidy-status",
+            NoteTidyStatusBody,
+            {"requestedBy": turn.requested_by_user_id, "turnId": turn.turn_id},
+        )
+        return body.unnamed_speaker_count
+
+    async def read_recent_lines(
+        self, note_id: str, turn: ChatTurn, limit: int
+    ) -> tuple[SpokenLineDto, ...]:
+        path = f"/internal/v2/notes/{note_id}/query/transcript"
+        params = {"requestedBy": turn.requested_by_user_id, "turnId": turn.turn_id}
+        first = await self._get(path, QueryTranscriptPageBody, params | {"limit": 1})
+        if not first.has_more:
+            return tuple(each.to_line() for each in first.segments)
+        tail = await self._get(
+            path,
+            QueryTranscriptPageBody,
+            params
+            | {
+                "limit": limit,
+                "throughSequence": first.through_sequence,
+                "afterSequence": max(0, first.through_sequence - limit),
+            },
+        )
+        if tail.through_sequence != first.through_sequence:
+            raise ContextUnavailableError(f"{path}: 전사 끝 순번이 요청과 다릅니다")
+        return tuple(each.to_line() for each in tail.segments)
 
     async def workspace_notes(self, workspace_id: str) -> WorkspaceNotesDto:
         body = await self._get(f"/internal/v1/workspaces/{workspace_id}/notes", WorkspaceNotesBody)

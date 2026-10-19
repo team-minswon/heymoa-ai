@@ -120,6 +120,14 @@ class _NoSources(ContextSource):
     async def read_summary(self, note_id: str, turn: ChatTurn) -> NoteSummaryDto | None:
         raise AssertionError("이 테스트는 요약을 읽지 않습니다")
 
+    async def read_unnamed_speaker_count(self, note_id: str, turn: ChatTurn) -> int:
+        raise AssertionError("이 테스트는 화자 현황을 읽지 않습니다")
+
+    async def read_recent_lines(
+        self, note_id: str, turn: ChatTurn, limit: int
+    ) -> tuple[SpokenLineDto, ...]:
+        raise AssertionError("이 테스트는 최근 발언을 읽지 않습니다")
+
 
 class _NoSearch(TranscriptReader):
     """검색 도구를 안 부르는 테스트라 빈 구현입니다."""

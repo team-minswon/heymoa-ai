@@ -175,6 +175,24 @@ class Sources(ContextSource):
             raise ContextUnavailableError(f"요약을 못 읽었습니다: {note_id}")
         return self._note.summary
 
+    async def read_unnamed_speaker_count(self, note_id: str, turn: ChatTurn) -> int:
+        self.asked.append(f"speakers:{note_id}")
+        if (
+            self.breaks
+            or self._note is None
+            or any(line.speaker_assigned is None for line in self._note.lines)
+        ):
+            raise ContextUnavailableError("화자 현황을 못 읽었습니다")
+        return len({line.speaker for line in self._note.lines if not line.speaker_assigned})
+
+    async def read_recent_lines(
+        self, note_id: str, turn: ChatTurn, limit: int
+    ) -> tuple[SpokenLineDto, ...]:
+        self.asked.append(f"recent:{note_id}")
+        if self.breaks or self._note is None or note_id in self._unreadable:
+            raise ContextUnavailableError("최근 발언을 못 읽었습니다")
+        return self._note.lines[-limit:]
+
     async def read_proposals(self, note_id: str) -> NoteProposalsDto:
         self.asked.append(f"proposals:{note_id}")
         if self.breaks or note_id in self._unreadable:

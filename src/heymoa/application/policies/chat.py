@@ -340,7 +340,7 @@ class RecentTranscriptSpec(BaseModel):
     model_config = ConfigDict(frozen=True)
 
     lines: int = Field(gt=0)
-    """마지막에서부터 싣는 줄 수입니다. 턴마다 바뀌는 블록이라 늘리면 매 턴 캐시 밖 토큰이 늡니다."""
+    """끝에서 이만큼의 순번 구간을 읽습니다. 공백을 채우려고 앞쪽 전사까지 조회하지 않습니다."""
 
     line_chars: int = Field(gt=0)
     """한 줄 본문의 상한입니다. 긴 발언은 앞부분만 싣고 전문은 탐색이 찾습니다."""

@@ -77,6 +77,14 @@ class TurnScopedContext(ContextSource):
             )
         return await asyncio.shield(self._summaries[note_id])
 
+    async def read_unnamed_speaker_count(self, note_id: str, turn: ChatTurn) -> int:
+        return await self._bounded(lambda: self._source.read_unnamed_speaker_count(note_id, turn))
+
+    async def read_recent_lines(
+        self, note_id: str, turn: ChatTurn, limit: int
+    ) -> tuple[SpokenLineDto, ...]:
+        return await self._bounded(lambda: self._source.read_recent_lines(note_id, turn, limit))
+
     async def read_proposals(self, note_id: str) -> NoteProposalsDto:
         """같은 회의의 피드는 한 턴에 한 번만 읽습니다. 명제를 여럿 읽어도 피드를 처음부터 다시 읽지 않습니다."""
         if note_id not in self._proposals:
