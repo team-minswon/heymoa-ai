@@ -111,3 +111,47 @@ async def test_안전망이_지운_것이_없으면_조용합니다(caplog: Any)
         await DeletedNoteSweepService(FakeDeletedNotes(), clock=lambda: NOW).tick()
 
     assert caplog.records == []
+
+
+@pytest.mark.parametrize("version", [0, 7])
+async def test_프로젝트와_삭제_승인_판을_정리_저장소에_전달합니다(version: int) -> None:
+    notes = FakeDeletedNotes()
+
+    await _handler(notes)(
+        {
+            "noteId": NOTE,
+            "deletedAt": "2026-09-29T01:00:00Z",
+            "projectId": "0K9GVJT2C4Q3A",
+            "projectApprovalVersion": version,
+        }
+    )
+
+    assert notes.purged == [
+        NoteDeletionDto(parse_tsid(NOTE), DELETED_AT, (), parse_tsid("0K9GVJT2C4Q3A"), version)
+    ]
+
+
+@pytest.mark.parametrize(
+    "project",
+    [
+        {"projectId": "0K9GVJT2C4Q3A"},
+        {"projectApprovalVersion": 7},
+        {"projectId": "0K9GVJT2C4Q3A", "projectApprovalVersion": None},
+        {"projectId": None, "projectApprovalVersion": 7},
+        {"projectId": "invalid", "projectApprovalVersion": 7},
+        {"projectId": 1, "projectApprovalVersion": 7},
+        *[
+            {"projectId": "0K9GVJT2C4Q3A", "projectApprovalVersion": version}
+            for version in (-1, True, False, 1.5, "7")
+        ],
+    ],
+)
+async def test_틀린_프로젝트_삭제_판은_정리하지_않고_재전송하도록_실패합니다(
+    project: dict[str, Any],
+) -> None:
+    notes = FakeDeletedNotes()
+
+    with pytest.raises(ValueError):
+        await _handler(notes)({"noteId": NOTE, "deletedAt": "2026-09-29T01:00:00Z", **project})
+
+    assert notes.purged == []
