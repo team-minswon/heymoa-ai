@@ -86,7 +86,11 @@ class ReportOutput(BaseModel):
         )
     )
     searched: str = Field(
-        description="어디까지 찾아봤는지 한 줄입니다. 예: N3 전사와 명제, 워크스페이스 전사 검색"
+        description=(
+            "어디까지 읽었는지와 응답에 실제 남은 페이지가 있으면 그 존재를 적습니다. "
+            "다음 페이지를 읽지 않았다는 말로 남은 페이지의 존재를 대신하지 않습니다. "
+            "한 페이지 제한 요청이면 그 범위만 확인하며, 뒤의 자료를 새 missing으로 만들지 않습니다."
+        )
     )
     missing: list[str] = Field(
         description=(
