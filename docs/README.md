@@ -28,6 +28,7 @@
 | 우리가 구현할 API·SSE 계약 | [`../docs/contracts/`](https://github.com/team-minswon/docs/tree/main/contracts) — 이 리포로 복사하지 않는다 |
 | 이슈를 어떻게 진행하나 | [`harness/`](../harness/current/README.md)의 rules와 skills |
 | APP-1160 조회·탐색 변경의 리뷰 범위와 수용/반려 | [issues/APP-1160-retrieval-stopping/review.md](issues/APP-1160-retrieval-stopping/review.md) |
+| APP-1160 질문별 조회·Agent 맥락·그래프와 검증 범위 | [issues/APP-1160-retrieval-stopping/artifact.html](issues/APP-1160-retrieval-stopping/artifact.html) |
 | 평가를 어떻게 돌리나 | [`tests/evaluation/README.md`](../tests/evaluation/README.md) |
 
 ## 폴더의 수명이 다르다

@@ -149,3 +149,17 @@ AI `origin/dev @ 414f1555`를 APP 개발 브랜치의 `02827eec`에 병합했다
 최초 새 pair2FAIL은 제품 실패가 아니라 추가한 검사의 evidence 포장 파싱 오류였다. 실제 callback에서 충돌 끝점이 승인 항목뿐이라는 가정도 틀려 시험만 정정했다. `pair-targeted.json/log/xml`과 `targeted-attempt1-evidence/`를 보존했으며 수정2PASS와 합산하지 않는다. 수정한 정식 실행의 원문8회는 `targeted-attempt2-evidence/`, 판정은 `targeted-adjudication.json`이다. 최종 단위/전체/정적/pair의 서로 다른 SHA를 같은 exact 실행으로 바꾸지 않는다.
 
 P3 한 건은 모델이 최초 호출부터 두 ID 없이 phase=LINKS를 보내면 원본 선택을 생략해 빈 소진 응답을 받는 입력 조합이다. 정적 시나리오이며 실제 모델/이번 대본에서 관측한 품질 결함은 아니다. 설명은 처음 조회의 phase 생략을 이미 안내하므로 추가 방어는 넣지 않고 관측 시 후속 후보로 남긴다. 서버 측도 XML·두 imageID·src 동등성·원시8회를 직접 대조했다(`APP-1159-stage36-integration-check.json`). 실제 모델 선택·재보고 missing 소실·이름 생성 오류·전체spec12·운영 활성화·병합배포는 여전히 별도 미완료 범위다.
+
+## PR #277 마감 전 검증과 전체 리뷰 준비
+
+구현 [PR #277](https://github.com/team-minswon/heymoa-ai/pull/277)은 `dev @ 414f1555` 대상 Draft다. 잔존 PRO-56 브랜치는 PR #261로 이미 병합됐고 이 이슈에 부모는 없다. 설계는 [docs #233](https://github.com/team-minswon/docs/pull/233), 선행 계약은 docs #224@156c1e09 → server #466@a62a68c1이다. 서버의 최종 후보는 b752 대비 plan 참조 한 줄만 달라 code/tests/runtime 입력이 같다. 실제 병합·서비스 배포·운영 prompt 활성화는 실행하지 않았다.
+
+마감 단계에서 검사 넷을 새로 실행했다. exact eca0573f에서 static4, 계약 명시16PASS, 전체pytest5201PASS/기존xfail1/경고12를 확인했다. 전체 첫 실행은 e896에서4750PASS/451setup ERROR였고,55432 포트 점유로 테스트 DB가 시작하지 못했다. 점유 주체는 이후 보이지 않아 원인을 더 특정하지 않았다. 제품·fixture를 고치지 않고 기존 환경변수로 동적 포트와 별도 compose project를 사용해 재실행했다. 원시 실패를 통과로 바꾸지 않는다.
+
+benchmark347PASS와 새 서버 pair103PASS는 마감 단계에서 exact e896로 재실행했다. eca는 artifact HTML만 추가해 src/tests/benchmarks와 의존성이 같다. pair의 AI image는c528, server image는b752이며 최종 후보와의 코드 동등성 범위를 기록한다. 서로 다른 image label/SHA의 실행으로 부풀리지 않는다. 전용 pair는 로그·runtime ID를 보존하고 정리exit0/잔여0이다. 원시는 `/tmp/app1160-final-pr/recheck-e896/`에 명령·SHA·종료 코드별로 남겼다. 아티팩트는 4폭 브라우저·키보드·탭·원문 펼침을 확인했으며, 별도 publish URL 대신 저장소 파일을 PR에 포함했다.
+
+실험 pane의 `baseline-dev414f-01/final-pr-evidence-audit.md`는 변경하지 않은 spec 성공 기준12개를 기존 raw48접점에 대조했다. 판정은 SC01 FAIL(missing 소실), SC06 NOT_RUN(복합 의존 자유 모델), SC07 PASS(코드·경계 회귀 한정), 나머지9개 PARTIAL이다. 최종414f→후보 자유 LLM, 도구 전건 사용 통계, 기존330사례 통합 runtime은 확인하지 않았다. 이름 오류·뒤쪽 정답의 비용 증가와 미계측을 다른 양성으로 덮지 않았다. 현재 PR 본문에12행을 각각 명시하며 병합 준비 완료로 표시하지 않는다.
+
+Claude CLI 분담 점검은 실제 PR base414f와 대상eca의 실행·맥락51파일/조회82파일을 나눠 시작했지만, 두 실행 모두429 `usage_limit_reached`로 종료했다(exit1/is_error=true/valid=false). 각각264.24초·267.51초이고 유효한 지적·합의 결과는 없다. 동일 한도에 대한 재시도1회도2.96초 만에 같은 오류로 끝났다. CLI가 안내한 복구 예정은10월21일22시(KST)다. 이 실패를 P1·P2=0으로 기록하지 않으며 최종 전체 PR 리뷰는 미완료다. CLI 계정 비용 표시는 OpenRouter 제품 실험 원장과 별개다.
+
+실행 정본은 `/tmp/app1160-final-pr/review-orchestration.json`, `review-retrieval.json`, `review-retry1-orchestration.json`과 각 response/result다. 같은 제공자 CLI로 자동 대체하지 않는 교차 리뷰 규칙에 따라 사용자에게 한도/계정 복구 또는 검토 경로 지정을 요청했다. 후속 전체 범위·정확한 대상 SHA·P1/P2 판정은 PR 검토 댓글에 연결하며, 이 준비 기록을 최종 합의로 세지 않는다.
