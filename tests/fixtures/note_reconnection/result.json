@@ -1,0 +1,43 @@
+{
+  "requestId": "0HZX2K7M9Q4A1",
+  "inputVersion": "d886265c593a68a22e5ab7bd0156435b893122980a0b526175e2e5ca92a1c051",
+  "status": "SUCCEEDED",
+  "groups": [
+    {
+      "groupId": "0HZX2K7M9Q4A3",
+      "meetingLinks": [
+        {
+          "source": {
+            "noteId": "0HZX2K7M9Q4A5",
+            "proposalId": "0HZX2K7M9Q4A7",
+            "revision": 2
+          },
+          "target": {
+            "noteId": "0HZX2K7M9Q4A4",
+            "proposalId": "0HZX2K7M9Q4A6",
+            "revision": 1
+          },
+          "kind": "SUPERSEDES",
+          "evidenceSequences": [
+            4
+          ],
+          "reason": "같은 주문 API의 전체 제한값을 변경했습니다."
+        }
+      ],
+      "conflicts": [],
+      "agendaLinks": [
+        {
+          "source": {
+            "noteId": "0HZX2K7M9Q4A5",
+            "agendaId": "0HZX2K7M9Q4A9"
+          },
+          "target": {
+            "noteId": "0HZX2K7M9Q4A4",
+            "agendaId": "0HZX2K7M9Q4A8"
+          }
+        }
+      ]
+    }
+  ],
+  "errorCode": null
+}

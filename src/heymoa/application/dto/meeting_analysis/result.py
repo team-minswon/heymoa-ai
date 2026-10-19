@@ -44,6 +44,15 @@ class RelationResultDto:
     """이번 명제 → 앞선 노트 명제의 연결입니다(APP-827). 화면 표시용이고 상태를 바꾸지 않습니다."""
     agenda_links: tuple[AgendaLinkDto, ...] = ()
     """이번 안건 → 앞선 노트 안건의 이어짐입니다(APP-827)."""
+    conflicts: tuple[MeetingLinkDto, ...] = ()
+
+    def __post_init__(self) -> None:
+        if any(not link.fate.is_strong() for link in self.conflicts):
+            raise ValueError("충돌 목록에는 강한 관계만 둘 수 있습니다")
+        strong = {(link.source, link.target_note_id, link.target) for link in self.conflicts}
+        weak = {(link.source, link.target_note_id, link.target) for link in self.meeting_links}
+        if strong & weak:
+            raise ValueError("같은 쌍을 강한 관계와 이어짐으로 중복 전송할 수 없습니다")
 
 
 @dataclass(frozen=True, slots=True)

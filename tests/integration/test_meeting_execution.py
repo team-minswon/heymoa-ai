@@ -334,9 +334,6 @@ async def test_준비_실패는_보관하고_재요청에_관측됩니다(
         async def generate_assignments(self, *args: Any) -> AssignmentDraftsDto:
             pytest.fail("준비 실패 뒤 모델을 호출했습니다")
 
-        async def generate_project_relations(self, *args: Any) -> Any:
-            pytest.fail("준비 실패 뒤 모델을 호출했습니다")
-
     runs = MeetingAnalysisRunDao(database)
     notifier = Notifier(runs)
     service = MeetingExecutionService(
@@ -345,7 +342,7 @@ async def test_준비_실패는_보관하고_재요청에_관측됩니다(
             MeetingGenerationService(
                 Readiness(),
                 result_version_factory=new_tsid,
-                models=ModelRoute(Model(), Model(), UnreachableProjects(), 3),
+                models=ModelRoute(Model(), UnreachableProjects(), 3),
                 agendas=AgendaRoute(EmptyAgendas(), lambda _run, _summary: None),
             )
         ),
@@ -471,9 +468,6 @@ async def test_한_판_기한을_넘기면_끝난_영역을_실어_종결_콜백
         async def generate_assignments(self, *args: Any) -> AssignmentDraftsDto:
             return AssignmentDraftsDto(())
 
-        async def generate_project_relations(self, *args: Any) -> Any:
-            raise AssertionError("도착 항목이 없어 부르지 않습니다")
-
     class HangingAgendas(EmptyAgendas):
         async def summarize_agendas(self, *args: Any) -> AgendaSummaryDto:
             await asyncio.sleep(3600)
@@ -487,7 +481,7 @@ async def test_한_판_기한을_넘기면_끝난_영역을_실어_종결_콜백
             MeetingGenerationService(
                 Ready(),
                 result_version_factory=new_tsid,
-                models=ModelRoute(NoAssignments(), NoAssignments(), EmptyProjects(), 3),
+                models=ModelRoute(NoAssignments(), EmptyProjects(), 3),
                 agendas=AgendaRoute(HangingAgendas(), lambda _run, _summary: None),
                 run_timeout_seconds=0.2,
             )

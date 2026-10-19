@@ -44,6 +44,7 @@ class FailureKind(StrEnum):
     PROVIDER_BUSY = "provider_busy"
     TIMEOUT = "timeout"
     CONNECTION = "connection"
+    INVALID_PROMPT = "invalid_prompt"
     OUTPUT_INVALID = "output_invalid"
     UNKNOWN = "unknown"
 
@@ -95,6 +96,8 @@ def _of(exc: BaseException) -> Iterator[GatewayFailure]:
         yield GatewayFailure(FailureKind.CONNECTION)
     elif isinstance(exc, OutputParserException):
         yield GatewayFailure(FailureKind.OUTPUT_INVALID)
+    elif isinstance(exc, ValueError) and exc.args == ("No generations found in stream.",):
+        yield GatewayFailure(FailureKind.OUTPUT_INVALID)
     if isinstance(exc, openai.APIError):
         status = exc.response.status_code if isinstance(exc, openai.APIStatusError) else None
         yield from _from_body(exc.body, status)
@@ -108,7 +111,7 @@ def _from_body(body: Any, status: int | None) -> Iterator[GatewayFailure]:
         return
     code = _int(body.get("code")) or status
     metadata = _metadata(body)
-    yield GatewayFailure(_by_status(code, metadata), code, _provider(metadata))
+    yield GatewayFailure(_by_code(body, metadata, code), code, _provider(metadata))
     for previous in metadata.get("previous_errors", []):
         yield from _from_body(previous, None)
 
@@ -116,6 +119,32 @@ def _from_body(body: Any, status: int | None) -> Iterator[GatewayFailure]:
 def _metadata(body: Mapping[str, Any]) -> Mapping[str, Any]:
     found = body.get("metadata")
     return found if isinstance(found, Mapping) else {}
+
+
+def _by_code(
+    body: Mapping[str, Any], metadata: Mapping[str, Any], status: int | None
+) -> FailureKind:
+    typed = body.get("error_type") or metadata.get("error_type")
+    if isinstance(typed, str):
+        return _TYPED_FAILURES.get(typed, FailureKind.UNKNOWN)
+    if body.get("code") == "invalid_prompt":
+        return FailureKind.INVALID_PROMPT
+    return _by_status(status, metadata)
+
+
+_TYPED_FAILURES = {
+    "invalid_prompt": FailureKind.INVALID_PROMPT,
+    "authentication": FailureKind.PERMISSION_DENIED,
+    "permission_denied": FailureKind.PERMISSION_DENIED,
+    "payment_required": FailureKind.CREDIT_EXHAUSTED,
+    "content_policy_violation": FailureKind.MODERATION_BLOCKED,
+    "refusal": FailureKind.MODERATION_BLOCKED,
+    "rate_limit_exceeded": FailureKind.PROVIDER_BUSY,
+    "provider_overloaded": FailureKind.PROVIDER_BUSY,
+    "provider_unavailable": FailureKind.MODEL_UNAVAILABLE,
+    "server": FailureKind.MODEL_UNAVAILABLE,
+    "timeout": FailureKind.TIMEOUT,
+}
 
 
 def _by_status(status: int | None, metadata: Mapping[str, Any]) -> FailureKind:

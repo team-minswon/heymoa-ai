@@ -47,11 +47,13 @@ from heymoa.infrastructure.persistence.database.transaction import (
     current_session,
 )
 from heymoa.infrastructure.persistence.database.transaction_runner import TransactionRunner
+from heymoa.infrastructure.persistence.deleted_note_record import DeletedNoteRecord
 from heymoa.infrastructure.persistence.search.embeddings import (
     DIMENSIONS,
     Embeddings,
     EmbeddingStatus,
 )
+from heymoa.infrastructure.persistence.search.note_lock import lock_note
 from heymoa.infrastructure.persistence.search.records import (
     ProposalIndexRecord,
     TranscriptUnitRecord,
@@ -191,6 +193,9 @@ class ProposalIndexDao(BaseDao, ProposalIndexWriter, ProposalIndexReader):
         if not proposals:
             return
         session = current_session()
+        lock_note(str(note_id))
+        if session.scalar(select(exists().where(DeletedNoteRecord.note_id == note_id))):
+            return
         known = dict(
             session.execute(
                 select(_PROPOSAL.candidate_id, _PROPOSAL.revision).where(

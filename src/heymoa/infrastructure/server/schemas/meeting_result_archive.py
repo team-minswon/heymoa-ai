@@ -56,6 +56,7 @@ def _relations(value: dict[str, Any]) -> MeetingRelationsBody:
             "taskChanges": [_task_change(item) for item in value.get("task_changes", [])],
             "meetingLinks": [_meeting_link(item) for item in value.get("meeting_links", [])],
             "agendaLinks": [_agenda_link(item) for item in value.get("agenda_links", [])],
+            "conflicts": [_meeting_link(item) for item in value.get("conflicts", [])],
         }
     )
 
@@ -64,11 +65,11 @@ def _meeting_link(item: dict[str, Any]) -> dict[str, Any]:
     target = item["target"]
     return {
         "source": _reference(item["source"]),
-        "target": {
-            "noteId": item["target_note_id"],
-            "proposalId": target["id"],
-            "revision": target["revision"],
-        },
+        "target": (
+            _approved_reference(target)
+            if item["target_note_id"] is None
+            else {"noteId": item["target_note_id"], **_reference(target)}
+        ),
         "kind": item["fate"],
         "evidenceSequences": item["evidence_sequences"],
         "reason": item["reason"],
@@ -83,7 +84,14 @@ def _agenda_link(item: dict[str, Any]) -> dict[str, Any]:
     )
     return {
         "source": source,
-        "target": {"noteId": item["target_note_id"], "agendaId": item["target_agenda_id"]},
+        "target": {
+            "noteId": item["target_note_id"],
+            **(
+                {"agendaId": item["target_agenda_id"]}
+                if item["target_agenda_id"] is not None
+                else {"ref": item["target_ref"]}
+            ),
+        },
     }
 
 
@@ -148,7 +156,10 @@ def _assignee(value: dict[str, Any] | None) -> dict[str, Any] | None:
 def _summary(value: dict[str, Any]) -> MeetingSummaryBody:
     # 요약 보관은 안쪽 형식이고 참조만 wire 모양으로 옮깁니다. 옛 모양은 보관을 읽을 때 실패로 바뀝니다.
     sections = [_section(section) for section in value.get("sections", [])]
-    return MeetingSummaryBody.model_validate(_with_wire_references({**value, "sections": sections}))
+    links = [_agenda_link(item) for item in value.get("agenda_links", [])]
+    return MeetingSummaryBody.model_validate(
+        _with_wire_references({**value, "sections": sections, "agenda_links": links})
+    )
 
 
 def _section(value: dict[str, Any]) -> dict[str, Any]:

@@ -56,7 +56,7 @@ services:
         condition: service_healthy
 
   server:
-    image: heymoa-app:local
+    image: ${PAIR_SERVER_IMAGE:-heymoa-app:local}
     environment:
       SPRING_PROFILES_ACTIVE: local
       SERVER_PORT: 8080
@@ -81,6 +81,7 @@ services:
       ANALYSIS_AI_CALLBACK_BASE_URL: http://server:8080
       # 판 2 두 단계 요청입니다(APP-921). 요청 A(요약·프로젝트 대비)는 회의 종료 즉시, 요청 B(담당·기한)는 화자 분리 뒤입니다
       ANALYSIS_TWO_PHASE: "true"
+      ANALYSIS_FINAL_SUMMARY_INPUTS: "true"
       # 회의 간 연결(APP-827)이 비교할 앞선 노트 수입니다. 운영 기본은 0 이고 짝 검사는 켠 쪽을 봅니다
       ANALYSIS_PRIOR_NOTES: ${ANALYSIS_PRIOR_NOTES:-30}
       # 턴 시작 때 찍은 노트 상태와 시작 시각(noteStates · requestedAt)을 ai 에 싣습니다(APP-927·928).
@@ -118,7 +119,7 @@ services:
       retries: 30
 
   ai-migrate:
-    image: heymoa-ai:local
+    image: ${PAIR_AI_IMAGE:-heymoa-ai:local}
     command: ["alembic", "upgrade", "head"]
     environment:
       DATABASE_URL: postgresql+psycopg://heymoa:heymoa@ai-db:5432/heymoa_ai
@@ -128,7 +129,7 @@ services:
 
   # 배포처럼 마이그레이션 뒤, ai 기동 전에 이 이미지의 prompts.yml 을 활성화합니다(APP-1082).
   ai-prompts:
-    image: heymoa-ai:local
+    image: ${PAIR_AI_IMAGE:-heymoa-ai:local}
     command: ["python", "-m", "scripts.activate_prompts", "--commit", "pair"]
     environment:
       DATABASE_URL: postgresql+psycopg://heymoa:heymoa@ai-db:5432/heymoa_ai
@@ -138,7 +139,7 @@ services:
 
   fake-model:
     build: ./fake-model
-    image: heymoa-fake-model:local
+    image: ${PAIR_MODEL_IMAGE:-heymoa-fake-model:local}
     environment:
       # 1이면 batch 첫 줄을 근거로 CREATE 하나를 냅니다. 후보가 생겨야 다음 cycle 의
       # shortlist 가 비지 않고, 그래야 channel 매핑까지 지나갑니다.
@@ -155,7 +156,7 @@ services:
       retries: 30
 
   ai:
-    image: heymoa-ai:local
+    image: ${PAIR_AI_IMAGE:-heymoa-ai:local}
     environment:
       DATABASE_URL: postgresql+psycopg://heymoa:heymoa@ai-db:5432/heymoa_ai
       SERVER_BASE_URL: http://server:8080

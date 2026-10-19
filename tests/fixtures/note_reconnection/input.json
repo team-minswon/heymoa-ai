@@ -1,0 +1,94 @@
+{
+  "requestId": "0HZX2K7M9Q4A1",
+  "projectId": "0HZX2K7M9Q4A2",
+  "inputVersion": "d886265c593a68a22e5ab7bd0156435b893122980a0b526175e2e5ca92a1c051",
+  "groups": [
+    {
+      "groupId": "0HZX2K7M9Q4A3",
+      "predecessors": [
+        {
+          "noteId": "0HZX2K7M9Q4A4",
+          "proposalIds": [
+            "0HZX2K7M9Q4A6"
+          ],
+          "agendaIds": [
+            "0HZX2K7M9Q4A8"
+          ]
+        }
+      ],
+      "successors": [
+        {
+          "noteId": "0HZX2K7M9Q4A5",
+          "proposalIds": [
+            "0HZX2K7M9Q4A7"
+          ],
+          "agendaIds": [
+            "0HZX2K7M9Q4A9"
+          ]
+        }
+      ]
+    }
+  ],
+  "meetings": [
+    {
+      "noteId": "0HZX2K7M9Q4A4",
+      "startedAt": "2026-10-01T01:00:00Z",
+      "originalRequestId": "0HZX2K7M9Q4AA",
+      "proposals": [
+        {
+          "proposalId": "0HZX2K7M9Q4A6",
+          "revision": 1,
+          "kind": "DECISION",
+          "content": "주문 API 제한은 분당 100회다.",
+          "status": "OPEN",
+          "evidence": [
+            {
+              "sequence": 1,
+              "text": "주문 API 제한을 분당 100회로 정합니다."
+            }
+          ]
+        }
+      ],
+      "agendas": [
+        {
+          "agendaId": "0HZX2K7M9Q4A8",
+          "ordinal": 0,
+          "title": "주문 API",
+          "proposalIds": [
+            "0HZX2K7M9Q4A6"
+          ]
+        }
+      ]
+    },
+    {
+      "noteId": "0HZX2K7M9Q4A5",
+      "startedAt": "2026-10-03T01:00:00Z",
+      "originalRequestId": "0HZX2K7M9Q4AB",
+      "proposals": [
+        {
+          "proposalId": "0HZX2K7M9Q4A7",
+          "revision": 2,
+          "kind": "DECISION",
+          "content": "주문 API 제한을 분당 200회로 변경한다.",
+          "status": "OPEN",
+          "evidence": [
+            {
+              "sequence": 4,
+              "text": "기존 분당 100회 제한을 200회로 변경합니다."
+            }
+          ]
+        }
+      ],
+      "agendas": [
+        {
+          "agendaId": "0HZX2K7M9Q4A9",
+          "ordinal": 0,
+          "title": "주문 API 변경",
+          "proposalIds": [
+            "0HZX2K7M9Q4A7"
+          ]
+        }
+      ]
+    }
+  ]
+}

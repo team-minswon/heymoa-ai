@@ -1,63 +1,123 @@
-"""안건 이어짐 답 거르기입니다. 이번 안건마다 이어짐으로 답한 후보 가운데 바로 앞 안건 하나만 냅니다.
+from dataclasses import replace
 
-가장 최근 회의의 안건이 먼저이고, 같은 회의 안에서는 후보 순서(임베딩이 가까운 순)가 먼저입니다.
-"""
-
-from datetime import UTC, datetime
+import pytest
 
 from heymoa.application.dto.meeting_analysis.meeting_links import (
     AgendaLinkDraftDto,
-    AgendaLinkHereDto,
-    AgendaLinkInputDto,
     AgendaSketchDto,
 )
 from heymoa.application.identifiers.tsid import Tsid
-from heymoa.application.services.meeting_analysis.relations.agenda_links import (
-    AgendaLinkCall,
-    HereAgenda,
-    PriorAgenda,
-    agenda_links_from,
+from heymoa.application.services.meeting_analysis.agenda.agenda_links import (
+    agenda_judgments,
+    agenda_link_calls,
+    within_calls,
 )
+from heymoa.application.services.meeting_analysis.agenda.agenda_points import AgendaPoint
+from heymoa.infrastructure.policies.loading import load_policies
 
-SKETCH = AgendaSketchDto("안건", ())
-OLD, RECENT = datetime(2026, 10, 1, tzinfo=UTC), datetime(2026, 10, 8, tzinfo=UTC)
-CALL = AgendaLinkCall(
-    AgendaLinkInputDto(
-        (AgendaLinkHereDto(SKETCH, (0, 1, 2)), AgendaLinkHereDto(SKETCH, (3,))), (SKETCH,) * 4
-    ),
-    (HereAgenda(None, "new-1", SKETCH), HereAgenda(Tsid(5), None, SKETCH)),
-    (
-        PriorAgenda(Tsid(90), OLD, Tsid(100), SKETCH),
-        PriorAgenda(Tsid(91), RECENT, Tsid(101), SKETCH),
-        PriorAgenda(Tsid(91), RECENT, Tsid(102), SKETCH),
-        PriorAgenda(Tsid(91), RECENT, Tsid(103), SKETCH),
-    ),
-)
-"""첫 안건의 후보는 가까운 순서로 A1(옛 회의)·A2·A3(최근 회의)이고, 둘째 안건의 후보는 A4 하나입니다."""
+POLICY = load_policies().meeting_analysis.meeting_links
 
 
-def _targets(*drafts: AgendaLinkDraftDto) -> list[Tsid]:
-    return [link.target_agenda_id for link in agenda_links_from(CALL, drafts)]
+def point(meeting: int, ordinal: int, previous: AgendaPoint | None = None) -> AgendaPoint:
+    return AgendaPoint(
+        Tsid(meeting),
+        Tsid(meeting * 100 + ordinal),
+        None,
+        AgendaSketchDto("안건", (), meeting_order=meeting, ordinal=ordinal),
+        previous.key if previous else None,
+    )
 
 
-def test_더_가까워도_옛_회의보다_최근_회의의_안건을_냅니다() -> None:
-    drafts = (AgendaLinkDraftDto(0, 0, True), AgendaLinkDraftDto(0, 2, True))
-    assert _targets(*drafts) == [Tsid(102)]
+def test_첫_회의도_앞선_모든_안건을_세_안건씩_묶어_판정합니다() -> None:
+    points = tuple(point(1, i) for i in range(1, 6))
+    calls = within_calls(points, POLICY)
+
+    assert [
+        (
+            [here.agenda_id for here in call.heres],
+            [[call.pool[i].agenda_id for i in here.candidates] for here in call.inputs.heres],
+        )
+        for call in calls
+    ] == [
+        (
+            [Tsid(102), Tsid(103)],
+            [[Tsid(101)], [Tsid(101), Tsid(102)]],
+        ),
+        (
+            [Tsid(104), Tsid(105)],
+            [[Tsid(101), Tsid(102), Tsid(103)], [Tsid(101), Tsid(102), Tsid(103), Tsid(104)]],
+        ),
+    ]
 
 
-def test_같은_회의_안에서는_임베딩이_가까운_안건을_냅니다() -> None:
-    drafts = (AgendaLinkDraftDto(0, 2, True), AgendaLinkDraftDto(0, 1, True))
-    assert _targets(*drafts) == [Tsid(101)]
+def test_의미_후보의_최신_사슬_끝과_조상_문맥을_함께_보냅니다() -> None:
+    a = point(1, 1)
+    b = point(2, 1, a)
+    c = point(3, 1, b)
+    here = point(4, 1)
+    (call,) = agenda_link_calls(
+        (here,),
+        (a, b, c),
+        ((1.0, 0.0),),
+        ((1.0, 0.0), (0.5, 0.0), (0.1, 0.0)),
+        POLICY.model_copy(update={"agenda_candidates": 1}),
+    )
+
+    assert (
+        [call.pool[i].key for i in call.inputs.heres[0].candidates],
+        [[call.pool[i].key for i in chain] for chain in call.inputs.chains],
+    ) == ([a.key, c.key], [[a.key, b.key, c.key]])
 
 
-def test_이어짐이_아닌_답은_내지_않습니다() -> None:
-    assert _targets(AgendaLinkDraftDto(0, 1, False), AgendaLinkDraftDto(0, 0, True)) == [Tsid(100)]
+def test_여러_후보의_사슬_끝은_중복하지_않습니다() -> None:
+    a = point(1, 1)
+    b = point(1, 2, a)
+    c = point(1, 3, b)
+    (call,) = agenda_link_calls(
+        (point(2, 1),), (a, b, c), ((1.0,),), ((0.9,), (0.8,), (0.1,)), POLICY
+    )
+
+    assert len(call.inputs.heres[0].candidates) == 3
 
 
-def test_그_안건의_후보가_아닌_앞선_안건은_버립니다() -> None:
-    assert _targets(AgendaLinkDraftDto(1, 0, True)) == []
+def test_후보와_이번_안건의_범위를_벗어난_답은_버립니다() -> None:
+    (call,) = within_calls(tuple(point(1, i) for i in range(1, 4)), POLICY)
+    drafts = (
+        AgendaLinkDraftDto(0, 1, True),
+        AgendaLinkDraftDto(-1, 0, True),
+        AgendaLinkDraftDto(99, 0, True),
+        AgendaLinkDraftDto(0, -1, True),
+        AgendaLinkDraftDto(0, 0, False, True),
+    )
+
+    assert [
+        (vote.here.agenda_id, vote.candidate.agenda_id, vote.earlier)
+        for vote in agenda_judgments(call, drafts)
+    ] == [(Tsid(102), Tsid(101), True)]
 
 
-def test_안건마다_하나씩_냅니다() -> None:
-    drafts = (AgendaLinkDraftDto(0, 0, True), AgendaLinkDraftDto(1, 3, True))
-    assert _targets(*drafts) == [Tsid(100), Tsid(103)]
+def test_같은_쌍의_중복_답은_첫_판정만_남깁니다() -> None:
+    (call,) = within_calls((point(1, 1), point(1, 2)), POLICY)
+    drafts = (AgendaLinkDraftDto(0, 0, False), AgendaLinkDraftDto(0, 0, True))
+
+    assert [vote.linked for vote in agenda_judgments(call, drafts)] == [False]
+
+
+@pytest.mark.parametrize("vectors", [(), ((1.0,), (1.0,)), ((float("nan"),),), ((),)])
+def test_비거나_잘못된_임베딩으로_성공_후보를_만들지_않습니다(
+    vectors: tuple[tuple[float, ...], ...],
+) -> None:
+    with pytest.raises(ValueError):
+        agenda_link_calls((point(2, 1),), (point(1, 1),), ((1.0,),), vectors, POLICY)
+
+
+def test_후보_임베딩의_차원이_다르면_실패합니다() -> None:
+    with pytest.raises(ValueError, match="차원"):
+        agenda_link_calls((point(2, 1),), (point(1, 1),), ((1.0,),), ((1.0, 0.0),), POLICY)
+
+
+def test_알려지지_않은_조상은_후보_문맥에_만들지_않습니다() -> None:
+    prior = replace(point(1, 1), previous=point(0, 1).key)
+    (call,) = agenda_link_calls((point(2, 1),), (prior,), ((1.0,),), ((1.0,),), POLICY)
+
+    assert call.inputs.chains == ()

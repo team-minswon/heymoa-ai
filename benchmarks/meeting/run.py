@@ -9,7 +9,7 @@ DB 의 진행 기록을 읽는 일이라 늘 준비됨이고, 프로젝트 대�
 (`meeting_analysis.agenda_summary.…`)로 바꿉니다.
 """
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 
 from benchmarks.meeting.cases import MeetingCase
 from heymoa.application.dto.agendas import NoteAgendasDto
@@ -25,18 +25,22 @@ from heymoa.application.dto.meeting_analysis.result import (
 )
 from heymoa.application.dto.project_knowledge import KnowledgeReaderDto
 from heymoa.application.identifiers.tsid import Tsid
+from heymoa.application.interfaces.meeting_analysis import TextEmbedder
 from heymoa.application.policies.callback import CallbackTarget
 from heymoa.application.services.agendas.meeting_settlement import MeetingAgendaSettlement
 from heymoa.application.services.meeting_analysis.meeting_generation_service import (
     AgendaRoute,
     MeetingGenerationService,
 )
+from heymoa.infrastructure.agent.agendas.model_io import to_summary_answer
 from heymoa.infrastructure.agent.agendas.settler import LangChainAgendaSettler
 from heymoa.infrastructure.agent.analysis.agenda_graph import (
     LangGraphAgendaSummarizer,
 )
+from heymoa.infrastructure.agent.analysis.link_graph import LangGraphMeetingLinker
 from heymoa.infrastructure.agent.analysis.meeting import LangChainMeetingGenerator
 from heymoa.infrastructure.agent.analysis.meeting_graph import LangGraphMeetingGeneration
+from heymoa.infrastructure.llm.capacity import ModelCallCapacity
 from heymoa.infrastructure.llm.prompts import PromptSource
 from heymoa.infrastructure.llm.registry import ModelRegistry
 from heymoa.infrastructure.policies.loading import Policies
@@ -74,6 +78,11 @@ class _NoPriorAgendas:
         return agendas
 
 
+class _NoPriorEmbeddings:
+    async def embed_texts(self, texts: Sequence[str]) -> tuple[tuple[float, ...], ...]:
+        raise AssertionError("이전 회의가 없는 케이스는 바깥 후보를 검색하지 않습니다")
+
+
 async def analyze_meeting(
     case: MeetingCase,
     regions: frozenset[AnalysisRegion],
@@ -81,14 +90,19 @@ async def analyze_meeting(
     policies: Policies,
     models: ModelRegistry,
     prompts: PromptSource,
+    embedder: TextEmbedder | None = None,
     report: AgendaReport = lambda _run_id, _summary: None,
 ) -> tuple[tuple[AnalysisRegion, RegionOutcome], ...]:
     """요청한 영역을 제품처럼 함께 돌려 영역 순서로 한 번씩 받습니다. 영역 실패는 예외가 아니라 결과로 돌아옵니다."""
+    if case.inputs.prior_notes and embedder is None:
+        raise ValueError("이전 회의가 있는 실험에는 실제 임베딩 경계를 주입해 주세요")
     policy = policies.meeting_analysis
+    call_limit = ModelCallCapacity(policy.agenda_summary.max_concurrency)
     generator = LangChainMeetingGenerator(
         policy,
         models,
         prompts,
+        call_limit=call_limit,
     )
     agendas = AgendaRoute(
         LangGraphAgendaSummarizer(
@@ -96,10 +110,18 @@ async def analyze_meeting(
             policy.agenda_summary,
             MeetingAgendaSettlement(
                 _NoPriorAgendas(),
-                LangChainAgendaSettler(policies.agendas.live, policies.agendas, models, prompts),
+                LangChainAgendaSettler(
+                    policies.agendas.final,
+                    policies.agendas,
+                    models,
+                    prompts,
+                    call_limit=call_limit,
+                    answer_reader=to_summary_answer,
+                ),
                 policies.agendas,
             ),
             policies.agendas.final_budget_seconds,
+            call_limit=call_limit,
         ),
         report,
     )
@@ -108,9 +130,14 @@ async def analyze_meeting(
             _AlwaysReady(),
             policy,
             assignments=generator,
-            project_relations=generator,
             projects=_NoProjectTargets(),
             agendas=agendas,
+            linker=LangGraphMeetingLinker(
+                generator,
+                embedder if embedder is not None else _NoPriorEmbeddings(),
+                policy.meeting_links,
+                policy.agenda_summary.max_concurrency,
+            ),
         )
     )
     job = MeetingAnalysisJobDto(

@@ -295,7 +295,7 @@ class UnreachableProjects:
         raise AssertionError("이 검사는 프로젝트 대비에 닿지 않아야 합니다")
 
 
-NO_AGENDAS = SettledAgendas(Agendas((), (), {}, ProposalTimeline((), {})), None, 0)
+NO_AGENDAS = SettledAgendas(Agendas((), {}, ProposalTimeline((), {})), None, 0)
 """안건이 하나도 없는 확정 결과입니다."""
 
 

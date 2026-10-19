@@ -21,6 +21,7 @@ from typing import Any
 
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse, StreamingResponse
+from final_summary import final_summary_output
 
 app = FastAPI()
 seen: list[dict[str, Any]] = []
@@ -70,7 +71,7 @@ async def embeddings(request: Request) -> dict[str, Any]:
         "object": "list",
         "model": payload.get("model", "fake"),
         "data": [
-            {"object": "embedding", "index": index, "embedding": [0.0] * 1536}
+            {"object": "embedding", "index": index, "embedding": [1.0, *([0.0] * 1535)]}
             for index in range(count)
         ],
         "usage": {"prompt_tokens": 0, "total_tokens": 0},
@@ -332,6 +333,9 @@ def _output(payload: dict[str, Any]) -> dict[str, Any]:
     """
     declared = _declared_schema(payload)
     name = declared.get("name")
+    final = final_summary_output(name or "", declared.get("schema") or {}, _last_text(payload))
+    if final is not None:
+        return final
     if name == LIVE_SCHEMA:
         return _live_output(payload)
     if name == PRECISION_SCHEMA:

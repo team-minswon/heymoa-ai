@@ -91,7 +91,7 @@ async def test_모양이_틀린_페이로드는_던져서_메시지를_남깁니
     assert notes.purged == []
 
 
-async def test_안전망은_24시간_안_표식을_다시_지우고_지운_노트만_INFO로_남깁니다(
+async def test_안전망은_24시간_안_표식을_다시_지우고_정리한_회의만_INFO로_남깁니다(
     caplog: Any,
 ) -> None:
     notes = FakeDeletedNotes()
@@ -102,7 +102,7 @@ async def test_안전망은_24시간_안_표식을_다시_지우고_지운_노�
 
     assert notes.since == NOW - timedelta(hours=24)
     [record] = caplog.records
-    assert "삭제된 노트의 되살아난 행을 지웠습니다" in record.getMessage()
+    assert "회의 삭제 후 남은 참조 데이터를 지웠습니다" in record.getMessage()
     assert f"note_id={NOTE} rows=3" in record.getMessage()
 
 
@@ -111,3 +111,47 @@ async def test_안전망이_지운_것이_없으면_조용합니다(caplog: Any)
         await DeletedNoteSweepService(FakeDeletedNotes(), clock=lambda: NOW).tick()
 
     assert caplog.records == []
+
+
+@pytest.mark.parametrize("version", [0, 7])
+async def test_프로젝트와_삭제_승인_판을_정리_저장소에_전달합니다(version: int) -> None:
+    notes = FakeDeletedNotes()
+
+    await _handler(notes)(
+        {
+            "noteId": NOTE,
+            "deletedAt": "2026-09-29T01:00:00Z",
+            "projectId": "0K9GVJT2C4Q3A",
+            "projectApprovalVersion": version,
+        }
+    )
+
+    assert notes.purged == [
+        NoteDeletionDto(parse_tsid(NOTE), DELETED_AT, (), parse_tsid("0K9GVJT2C4Q3A"), version)
+    ]
+
+
+@pytest.mark.parametrize(
+    "project",
+    [
+        {"projectId": "0K9GVJT2C4Q3A"},
+        {"projectApprovalVersion": 7},
+        {"projectId": "0K9GVJT2C4Q3A", "projectApprovalVersion": None},
+        {"projectId": None, "projectApprovalVersion": 7},
+        {"projectId": "invalid", "projectApprovalVersion": 7},
+        {"projectId": 1, "projectApprovalVersion": 7},
+        *[
+            {"projectId": "0K9GVJT2C4Q3A", "projectApprovalVersion": version}
+            for version in (-1, True, False, 1.5, "7")
+        ],
+    ],
+)
+async def test_틀린_프로젝트_삭제_판은_정리하지_않고_재전송하도록_실패합니다(
+    project: dict[str, Any],
+) -> None:
+    notes = FakeDeletedNotes()
+
+    with pytest.raises(ValueError):
+        await _handler(notes)({"noteId": NOTE, "deletedAt": "2026-09-29T01:00:00Z", **project})
+
+    assert notes.purged == []
