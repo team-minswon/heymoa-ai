@@ -120,6 +120,15 @@ flowchart LR
 - 이 단계가 끝나도 전체 회귀/pair를 매번 반복하지 않는다. 모듈 회귀·독립 tester 뒤 다음 v2 모듈을 구현하고 최종 후보에서 전체 검사와 pair를 수행한다. 실험 pane은 보존 source에서 계속 비교한다.
 - 되돌리기: 세 노드의 조립·graph 설정·기존 정책값을 함께 revert한다. 외부 API·승인 기록·데이터 저장은 바뀌지 않는다.
 
+### 8. 회의 안건·원본 명제·전사 페이지의 직접 읽기
+
+- 계약은 fetch한 docs origin/main(64b50a7c)과 합의된 APP1159 ee5a8ca를 구분한다. 새 경로는 후자의 `/internal/v2/notes/{noteId}/query/`만 사용한다. v1 fallback은 만들지 않는다.
+- 기존 `heymoa/reads.py`의 ReadOp/build_read를 재사용한다. 새 `heymoa/query_reads.py`는 안건 목록/단건, 원본 명제 목록/단건+근거·안건의 독립 페이지, 고정 throughSequence 전사 페이지의 인자와 선언만 둔다. 전체 피드 조회나 전사 자동 이어 읽기는 하지 않는다.
+- 도구 인자는 기존 note 번호/ID를 풀고 agenda/proposal ID를 경로에 넣는다. D 번호는 기존 ProposalHandle로 원본 note/proposal을 되돌린다. 서버가 보내는 모든 응답 필드를 보존하며 hasMore·다음 위치를 본문보다 먼저 싣는다. revision/afterCitationId와 afterProposalId/afterRevision, afterSequence/throughSequence의 필수 짝은 입력 경계에서 확인한다.
+- 기존 READS와 별도로 회의 읽기 bundle을 카탈로그에 선언한다. 직접 읽기·회의 탐색·workspace 탐색에서 사용하며 외부 provider 쓰기 허용 범위는 늘리지 않는다. 알려진 ID는 직접 읽고, 일반 요약은 저장 요약/안건 우선, 전체 전사는 명시 요청일 때만 이 도구로 읽도록 설명한다.
+- 검증: 실제 ToolNode→AgentApi→MockTransport에서 필터/limit/위치 쌍, D와 알려진 ID, 403/409/503의 실패 보존, 전사 경계 유지, 빈 중간 페이지와 근거·안건 독립 위치를 대조한다. 원문에 화자/user/guest/participant를 그대로 보존하며 과거 화자 고정을 약속하지 않는다. 이후 독립 tester와 최종 pair로 확인한다.
+- 되돌리기: 새 선언·공용 인자 연결·bundle 노출을 함께 revert한다. 기존 검색/회의 분석 소비자와 저장소는 바뀌지 않는다.
+
 ### 이후 조회 모듈의 순서
 
 1. 알려진 안건·명제·승인 항목 ID와 근거 페이지, 전사 경계 페이지를 기존 어댑터·도구에서 연결한다.
