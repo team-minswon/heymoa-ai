@@ -264,6 +264,14 @@ flowchart LR
 - 회의 자료는 기존 `context.sources.note`로 차례로 읽고, 멤버·손님은 기존 `context.read`를 각각 await한다. 새 공유 락·캐시·정규화·전처리·재시도·예산은 없다. 이름 확인을 못 하면 웹으로 보내지 않는 기존 경계와 취소 전파를 유지한다. 사용자에게 제공한593ffd 검토 patch는 덮어쓰지 않고 후속 diff로 구분한다.
 - 검증: `uv run pytest tests/unit/infrastructure/agent/chatbot/test_web_search_tool.py -q`와 실제 HTTP 대역의 순서/최대동시1·실패 뒤 후속미조회/웹미호출·취소·독립 요청 검사를 실행한다. 수정 전 동일 순서 단언 실패를 확인하고 기존 참여자/손님/승인·검색한도 회귀를 유지한다. 되돌리기는 이 파일과 관련 테스트만 revert하며 저장·API·정책·prompt는 바뀌지 않는다.
 
+### 25. 부분 페이지의 남은 범위 전달
+
+- `final-native-01/paid-first-01`의 한 페이지 요청에서 후보는 첫 관계와 이유를 정확히 읽고 추가 페이지도 열지 않았으나, 반환된 continuation의 존재를 보고·답에 명시하지 않았다. 사전 gold의 부분 확인 기준은 PARTIAL로 유지한다. spec의 제한 조회·보고 범위에 따라 읽은 범위와 실제 남은 페이지를 기존 `searched`로 전달한다. “다음 페이지를 읽지 않았다”와 “다음 페이지가 있다”를 구분한다.
+- `prompts.yml`의 회의·승인 지식·workspace 보고 절과 `chat/base`·`chat/scoped`의 답변 절에서, 응답에 실제 남은 위치가 있을 때만 그 존재와 읽은 범위를 밝힌다. 명시적으로 한 페이지로 제한한 요청에서는 다음 페이지를 읽거나 요청하지 않은 내용을 `missing`으로 만들지 않는다. 부분 페이지를 전체 부재로 바꾸지 않으며, `DEPTH`만으로 다음 페이지가 있다고 추정하지 않는다. 후보 묶음의 다음 위치와 전역 검색의 끝도 기존 의미대로 유지한다.
+- 기존 `ReportOutput.searched` 설명을 같은 의미로 정정한다. 보고 필드·파싱·실행 루프·도구·API·정책·수치·원문은 바꾸지 않는다. 새 검사·페이지 자동조회·후보 보충·장기 메모리·캐시·락은 추가하지 않는다.
+- 검증: `uv run pytest tests/unit/infrastructure/agent/chatbot/test_explorer_report.py tests/unit/infrastructure/agent/chatbot/test_explorers.py tests/unit/infrastructure/config/test_explorer_prompts.py -m 'not eval and not integration and not e2e and not benchmark and not pair' -q`와 Ruff/format/mypy를 실행한다. 전달 회귀는 현재 보고 경로의 범위 보존만 입증하며 모델 의미 준수로 세지 않는다. 별도 실험 패인이 같은 첫 페이지 원천·gold로 실제 모델의 남은 페이지 명시, 다음 페이지 미조회, 정상 끝 페이지의 거짓 잔여 미생성을 비교한다. 무응답 mock·단어 존재 검사를 실제 품질 근거로 쓰지 않는다.
+- 이 단계의 prompt·schema 설명 커밋을 되돌리면 이전 절차로 복구된다. DB·저장 원본·활성 prompt 변경은 없다. 고차수 known-ID 경로 개선은 별도 무과금 비교를 먼저 확인한 뒤 구체화한다.
+
 ### 이후 조회 모듈의 순서
 
 1. 알려진 안건·명제·승인 항목 ID와 근거 페이지, 전사 경계 페이지를 기존 어댑터·도구에서 연결한다.
