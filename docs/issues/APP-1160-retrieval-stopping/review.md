@@ -92,4 +92,10 @@ CLI exit0/is_error=false/result 유효/HEAD 불변, 197.99초, P1 0/P2 0으로 �
 
 P3는 root의 새 「승인된 할 일의 현재 값」 안내가 기존 「내 할 일」 직접 조회와 겹친다는 지적이었다. `5d9042fd`에서 특정 승인 항목(K·item.reference.itemId)과 명시한 과거 판으로 한 줄을 좁혀 수용했다. 관련88PASS와 static4를 확인했다(`/tmp/app1160-stage31-wording-verification/`). 한 파일의 문구 정정이라 추가 CLI 리뷰는 부르지 않았으며7회차가 검토한 SHA는 d4로 유지한다. 5d에서 전체pytest/benchmark/pair를 재실행하지 않았으므로 d4의 전체 검사를5d exact 결과로 세지 않는다.
 
-기존 bc→f02 신규origin 실제8회는 이유·출처 전페이지의 양성2건을 양군 모두 충족했고 초기 정확 기한·명시 과거판2건은 양군 모두 실패했다. 모델21→20·도구HTTP12→9를 정답 개선으로 세지 않는다. 새 단계31은 별도594607 기준과 고정 후보로 같은4질문·gold를 비교할 준비 단계다. 실제 의미 준수·전체spec12·운영 prompt 활성화·병합·배포는 미검증/미완료로 유지한다.
+기존 bc→f02 신규origin 실제8회는 이유·출처 전페이지의 양성2건을 양군 모두 충족했고 초기 정확 기한·명시 과거판2건은 양군 모두 실패했다. 모델21→20·도구HTTP12→9를 정답 개선으로 세지 않는다. 이후 `new-origin-master-01/comparison-stage31-02/paid-first-01/`에서594607→5d 실제8회를 완료했다. 후보는 출처 두 페이지와 같은 승인 업무의 명시 과거판을 올바르게 읽었다. 과거판 질문의 경로·질문 범위는 충족했지만 동결 gold의 추가 기한 요구는 PARTIAL로 보존했다. 현재/초기 비교에서는 첫 보고의 missing이 재보고에서 사라지고 root의 원본 후속 조회가 없었던 실패가 남았다. 도구 HTTP 감소와 원본 적재량 증가는 별도로 기록했으며 전체spec12·운영 prompt 활성화·병합·배포 완료로 확대하지 않는다.
+
+### 단계32 소규모 후속 — 서버 검색 호출 예산
+
+`7a20bf5b`는 `GatewayWebSearch`의 기존 요청에 `max_tool_calls`만 명시한다. 제품 한 파일의 요청 값 한 줄이라 소규모 변경 예외로 새 CLI 리뷰를 부르지 않았다. 7회차의 검토 범위를 이 커밋까지 확대하지 않는다. root의 관련50PASS·static4와 독립 tester의50PASS×2, 이전 메서드 복원 시 요청 단언1FAIL, pending HTTP 취소 전파를 확인했다. 근거는 `/tmp/app1160-stage32-verification/`와 `/tmp/app1160-stage32-tester-verification/`이다. 전체pytest/benchmark/pair를 이 SHA에서 다시 실행하지 않았으며 실제 OpenRouter 예산 집행·최신성·비용 절감은 미검증이다.
+
+별도 `report-boundary-01/paid-first-01/` 실제8회에서는 비교하려던 missing+false 재보고 경계가 발생하지 않았다. 정답 차이를 report-once 인과 효과로 세지 않고 제품의 보고 예산도 유지했다. 전사 전건 두 실행의486행 본문 노출과 끝 경계를 확인했지만 호출 수·입력량 개선으로 일반화하지 않았다. 이 결과는 기존 prefix 재생의 전달 보존 근거와 구분한다.
