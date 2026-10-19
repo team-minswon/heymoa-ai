@@ -37,7 +37,7 @@ def tool_specs(limits: RenderingLimits) -> tuple[ToolSpec, ...]:
 
 def _read_spec(op: ReadOp, limits: RenderingLimits) -> ToolSpec:
     def build(deps: ToolDeps) -> BaseTool:
-        return build_read(op, deps)
+        return build_read(op, deps, limits.tool_result_chars)
 
     return ToolSpec(
         name=op.name,

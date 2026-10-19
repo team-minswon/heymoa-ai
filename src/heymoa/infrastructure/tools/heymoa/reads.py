@@ -21,7 +21,11 @@ from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.server.agent_api import AgentApiError, AgentApiFailure
 from heymoa.infrastructure.tools.catalog import ToolDeps
 from heymoa.infrastructure.tools.heymoa.args import TSID, WriteArgs
-from heymoa.infrastructure.tools.heymoa.graph_refs import graph_labels, graph_selection
+from heymoa.infrastructure.tools.heymoa.graph_refs import (
+    graph_labels,
+    graph_metadata_fits,
+    graph_selection,
+)
 from heymoa.infrastructure.tools.heymoa.knowledge_refs import knowledge_labels, knowledge_selection
 from heymoa.infrastructure.tools.heymoa.writes import FAILURES
 from heymoa.infrastructure.tools.result import ToolResult, failed_with, succeeded_with
@@ -189,7 +193,7 @@ READS: tuple[ReadOp, ...] = (
 )
 
 
-def build_read(op: ReadOp, deps: ToolDeps) -> BaseTool:
+def build_read(op: ReadOp, deps: ToolDeps, max_chars: int) -> BaseTool:
     async def run(runtime: ToolRuntime[AgentContext], **given: Any) -> tuple[str, ToolResult]:
         if deps.heymoa is None:
             return failed_with(NO_SERVER)
@@ -210,6 +214,12 @@ def build_read(op: ReadOp, deps: ToolDeps) -> BaseTool:
             data = await context.read(deps.heymoa.read(op.path, context.turn, ids, **params))
             if op.path.endswith(("/knowledge-relations", "/proposal-relations")):
                 data = graph_labels(data, ids, context.references)
+                if not graph_metadata_fits(data, max_chars):
+                    return failed_with(
+                        "그래프의 이어읽기 위치와 부분 일치 목록이 출력 예산을 넘습니다. "
+                        "이 페이지를 확인한 결과로 사용하지 않습니다. 같은 시작·필터·페이지 위치에서 "
+                        "limit을 줄여 요청을 고치거나 미확인 범위로 보고합니다."
+                    )
             elif "/query/knowledge" in op.path:
                 data = knowledge_labels(
                     data, ids["project_id"], context.references, ids.get("item_id")

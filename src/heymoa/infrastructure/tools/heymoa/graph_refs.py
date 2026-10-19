@@ -1,5 +1,6 @@
 """그래프의 출발 번호와 판정 당시 끝점 참조를 연결합니다."""
 
+import json
 import re
 from collections.abc import Mapping
 from typing import Any
@@ -19,7 +20,16 @@ from heymoa.infrastructure.server.schemas.graph_queries import (
 from heymoa.infrastructure.tools.heymoa.args import TSID
 from heymoa.infrastructure.tools.spec import to_one_line
 
-__all__ = ["graph_selection", "graph_labels"]
+__all__ = ["graph_selection", "graph_labels", "graph_metadata_fits"]
+
+
+def graph_metadata_fits(data: Mapping[str, Any], max_chars: int) -> bool:
+    metadata = {
+        key: value
+        for key, value in data.items()
+        if key not in {"relations", "items", "proposals", "references"}
+    }
+    return len(json.dumps(metadata, ensure_ascii=False)) <= max_chars
 
 
 def graph_selection(
