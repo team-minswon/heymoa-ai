@@ -5,7 +5,7 @@
 """
 
 import asyncio
-from collections.abc import AsyncGenerator, Awaitable
+from collections.abc import AsyncGenerator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from typing import Any
 
@@ -58,20 +58,22 @@ class TurnScopedContext(ContextSource):
     async def note(self, note_id: str) -> NoteSnapshotDto:
         # shield는 기다리던 한쪽이 취소돼도 나머지의 조회를 살리려는 것입니다.
         if note_id not in self._notes:
-            self._notes[note_id] = asyncio.ensure_future(self._bounded(self._source.note(note_id)))
+            self._notes[note_id] = asyncio.ensure_future(
+                self._bounded(lambda: self._source.note(note_id))
+            )
         return await asyncio.shield(self._notes[note_id])
 
     async def workspace_notes(self, workspace_id: str) -> WorkspaceNotesDto:
         if workspace_id not in self._workspaces:
             self._workspaces[workspace_id] = asyncio.ensure_future(
-                self._bounded(self._source.workspace_notes(workspace_id))
+                self._bounded(lambda: self._source.workspace_notes(workspace_id))
             )
         return await asyncio.shield(self._workspaces[workspace_id])
 
     async def read_summary(self, note_id: str, turn: ChatTurn) -> NoteSummaryDto | None:
         if note_id not in self._summaries:
             self._summaries[note_id] = asyncio.ensure_future(
-                self._bounded(self._source.read_summary(note_id, turn))
+                self._bounded(lambda: self._source.read_summary(note_id, turn))
             )
         return await asyncio.shield(self._summaries[note_id])
 
@@ -79,16 +81,16 @@ class TurnScopedContext(ContextSource):
         """같은 회의의 피드는 한 턴에 한 번만 읽습니다. 명제를 여럿 읽어도 피드를 처음부터 다시 읽지 않습니다."""
         if note_id not in self._proposals:
             self._proposals[note_id] = asyncio.ensure_future(
-                self._bounded(self._source.read_proposals(note_id))
+                self._bounded(lambda: self._source.read_proposals(note_id))
             )
         return await asyncio.shield(self._proposals[note_id])
 
     async def read_lines(self, note_id: str, *, first: int, last: int) -> tuple[SpokenLineDto, ...]:
-        return await self._bounded(self._source.read_lines(note_id, first=first, last=last))
+        return await self._bounded(lambda: self._source.read_lines(note_id, first=first, last=last))
 
-    async def _bounded[T](self, pending: Awaitable[T]) -> T:
+    async def _bounded[T](self, read: Callable[[], Awaitable[T]]) -> T:
         async with self._reads:
-            return await pending
+            return await read()
 
     async def aclose(self) -> None:
         """턴이 끝나면 부릅니다. 안 부르면 취소된 턴의 조회가 혼자 남아 계속 돕니다."""
