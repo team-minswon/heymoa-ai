@@ -128,14 +128,17 @@ async def _participants(context: AgentContext, api: AgentApi | None) -> list[str
         members = await context.read(
             api.read("/internal/v1/workspaces/{workspace_id}/members", turn)
         )
+        member_names = _names(members, "members", "name")
+        if member_names is None:
+            logger.warning("웹 검색어를 확인할 멤버 응답 모양이 다르거나 잘렸습니다")
+            return None
         guests = await context.read(api.read("/internal/v1/workspaces/{workspace_id}/guests", turn))
     except AgentApiError as error:
         logger.warning("웹 검색어를 확인할 사람 이름을 못 읽었습니다: %s", failure_where(error))
         return None
-    member_names = _names(members, "members", "name")
     guest_names = _names(guests, "guests", "displayName")
-    if member_names is None or guest_names is None:
-        logger.warning("웹 검색어를 확인할 멤버·손님 응답 모양이 다르거나 잘렸습니다")
+    if guest_names is None:
+        logger.warning("웹 검색어를 확인할 손님 응답 모양이 다르거나 잘렸습니다")
         return None
     return sorted(names | member_names | guest_names)
 
