@@ -72,6 +72,26 @@ def _context(fake_model: FakeModel) -> str:
     return json.dumps(fake_model("/seen")["last"]["input"], ensure_ascii=False)
 
 
+def _project_turn(
+    server_api: Callable[..., tuple[int, Any]], turn_frames: Frames
+) -> list[dict[str, Any]]:
+    status, created = server_api(
+        "POST", f"/v1/workspaces/{WORKSPACE}/agent-chats", {"title": "지식 관계 왕복"}
+    )
+    assert status == 201, created
+    status, sent = server_api(
+        "POST",
+        f"/v1/agent-chats/{created['data']['chatId']}/messages",
+        {
+            "message": "이 프로젝트에서 정해진 것의 배경을 알려 주세요",
+            "noteIds": [],
+            "projectIds": [PROJECT],
+        },
+    )
+    assert status == 202, sent
+    return turn_frames(sent["data"]["turnId"])
+
+
 def test_프로젝트_범위_턴은_승인_항목을_조회_주체로_읽어_싣습니다(
     knowledge_seeded: None, ai_call: Call, turn_frames: Frames, fake_model: FakeModel
 ) -> None:
@@ -129,7 +149,7 @@ def graph_tool(fake_model: FakeModel) -> Iterator[None]:
 def test_관계_확장_조회가_서버의_승인_관계와_끝점을_돌려줍니다(
     knowledge_seeded: None,
     graph_tool: None,
-    ai_call: Call,
+    server_api: Callable[..., tuple[int, Any]],
     turn_frames: Frames,
     fake_model: FakeModel,
 ) -> None:
@@ -142,7 +162,7 @@ def test_관계_확장_조회가_서버의_승인_관계와_끝점을_돌려줍�
     모델이 이 턴에 본 입력 전체에서 확인합니다.
     """
     since = fake_model("/seen")["count"]
-    _, frames = _turn(ai_call, turn_frames, USER)
+    frames = _project_turn(server_api, turn_frames)
     output = json.dumps(fake_model(f"/seen?since={since}")["inputs"], ensure_ascii=False)
 
     events = [frame["event"] for frame in frames]
