@@ -37,7 +37,9 @@ SUMMARY: dict[str, Any] = {
 }
 
 
-def _source(data: dict[str, Any], seen: list[httpx.Request]) -> HttpContextSource:
+def _source(
+    data: dict[str, Any], seen: list[httpx.Request], *, status: int = 200
+) -> HttpContextSource:
     def handle(request: httpx.Request) -> httpx.Response:
         seen.append(request)
         if request.url.path.endswith("/meeting-review/summary"):
@@ -55,7 +57,7 @@ def _source(data: dict[str, Any], seen: list[httpx.Request]) -> HttpContextSourc
             }
         else:
             raise AssertionError(f"요약에 전체 context를 요청했습니다: {request.url.path}")
-        return httpx.Response(200, json={"success": True, "data": body, "error": None})
+        return httpx.Response(status, json={"success": True, "data": body, "error": None})
 
     return HttpContextSource(
         httpx.AsyncClient(base_url="http://server", transport=httpx.MockTransport(handle)),
@@ -110,14 +112,19 @@ async def test_지도와_요약_도구는_전사없이_같은_턴의_저장요�
 
 async def test_다음_턴은_요약을_다시_읽는다() -> None:
     seen: list[httpx.Request] = []
-    source = _source(SUMMARY, seen)
-    for _ in range(2):
+    data = SUMMARY.copy()
+    source = _source(data, seen)
+    observed = []
+    for headline in ("첫 요약", "수정된 요약"):
+        data["headline"] = {"text": headline}
         scoped = TurnScopedContext(source, turn_reads())
-        await scoped.read_summary(NOTE_ID, turn())
+        summary = await scoped.read_summary(NOTE_ID, turn())
+        assert summary is not None
+        observed.append(summary.overview.splitlines()[0])
         await scoped.read_summary(NOTE_ID, turn())
         await scoped.aclose()
 
-    assert len(seen) == 2
+    assert (len(seen), observed) == (2, ["첫 요약", "수정된 요약"])
 
 
 @pytest.mark.parametrize("status", ["FAILED", "INVALID"])
@@ -136,4 +143,39 @@ async def test_저장요약_부재는_전사를_대신_읽지_않고_없음으�
         None,
         1,
         f"/internal/v1/notes/{NOTE_ID}/meeting-review/summary",
+    )
+
+
+@pytest.mark.parametrize("status", [403, 503])
+async def test_요약_HTTP_실패는_전체_전사나_요약_없음으로_대체하지_않는다(status: int) -> None:
+    seen: list[httpx.Request] = []
+    with pytest.raises(ContextUnavailableError):
+        await _source(SUMMARY, seen, status=status).read_summary(NOTE_ID, turn())
+
+    assert [request.url.path for request in seen] == [
+        f"/internal/v1/notes/{NOTE_ID}/meeting-review/summary"
+    ]
+
+
+async def test_정본_문자열과_이전_문장형_안건_설명을_그대로_싣는다() -> None:
+    data = {
+        "status": "SUCCEEDED",
+        "headline": {"text": "  배포 <금요일> & 다음 주\t"},
+        "lead": [{"text": "첫 줄\n둘째 줄"}],
+        "agendas": [
+            {
+                "title": "안건 원문",
+                "summary": None,
+                "description": [],
+                "sentences": [{"text": "저장된 옛 설명"}],
+                "conclusions": [{"text": "확정 원문"}],
+                "openItems": [{"text": "미정 원문"}],
+            }
+        ],
+    }
+    summary = await _source(data, []).read_summary(NOTE_ID, turn())
+
+    assert summary is not None and summary.overview == (
+        "  배포 <금요일> & 다음 주\t\n첫 줄\n둘째 줄\n### 안건 원문\n"
+        "저장된 옛 설명\n결론: 확정 원문\n남은 일: 미정 원문"
     )
