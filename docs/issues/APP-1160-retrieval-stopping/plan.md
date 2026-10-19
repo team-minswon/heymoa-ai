@@ -244,6 +244,20 @@ flowchart LR
 - 검증: 앞20탈락/뒤양성, 앞쪽충족 시 뒤미조회, 부분탈락 뒤 남은 수만 보충, 회의가 섞인 전역 순위, 풀50/100과 응답 수 분리, 풀 전부 탈락의 유한 종료, 실패 회의 미반복과 다른 성공 보존, 일부 검사·취소·잘못된 위치를 기존 실제 도구/HTTP 대역에서 확인한다. `uv run pytest tests/unit/infrastructure/tools/test_proposals_search.py tests/unit/infrastructure/tools/test_proposal_candidate_reads.py tests/unit/infrastructure/tools/test_proposal_candidate_boundaries.py -q`와 새 보충 회귀·Ruff·mypy를 실행한다. 수정 전 실패와 후보 수·적재 본문·HTTP를 함께 남긴다. source50/100의 검색 Recall·실제 모델 품질은 별도 군으로 측정한다.
 - 되돌리기는 이 단계의 정책·호출자·조립·fixture 커밋을 함께 revert한다. DB·저장 원본·활성 prompt에는 영향이 없다. 검색 축 내부의 병렬 I/O는 별도 감사 대상으로 남기며 이 후보 보충의 순차 HTTP 검증으로 전체 SQL 순차성을 입증했다고 말하지 않는다.
 
+### 22. 검색 축 내부의 순차 실행
+
+- spec의 내부 조회·검색 질의 순차 실행을 `FusedTranscriptReader.find_similar/find_indexed_notes`와 `ProposalSearchDao.find_similar`까지 적용한다. 현재 실제 전사 reader의 양보하는 두 검색 축을 호출하면 최대 동시 실행2로 재현된다(`/tmp/app1160-sequential-lanes/before.json`). 외부 tool 순차 실행과 이 내부 스케줄링은 별개다.
+- 기존 `search/unavailable.py`의 `surviving`을 비동기 호출 factory를 순서대로 실행하는 helper로 바꾸고 세 호출자가 재사용한다. 성공한 빈 결과는 유지하며 `SearchUnavailableError`만 해당 축에서 제외한다. 전부 실패한 경우의 기존 오류, 예상 밖 예외와 취소 전파를 유지하며 뒤 축을 시작하지 않는다. coroutine을 미리 생성하지 않는다.
+- 검색 SQL·RRF·후보/본문 예산·임베딩·도구·정책·prompt는 유지한다. 독립 요청을 묶는 락·세마포어·캐시·새 버전은 없다. 되돌리기는 helper·세 호출자·관련 검사를 함께 revert한다.
+- 검증: `uv run pytest tests/unit/infrastructure/persistence/test_search_fusion.py tests/unit/infrastructure/test_error_mapping.py -q`와 검색 순서·성공 영건·일부/전체 실패·예상 밖 오류·취소·독립 요청 검사를 실행한다. 실제 명제 DAO 통합 검사로 기존 순위/판을 유지하는지도 확인하고 수정 전 순차 단언 실패를 남긴다. 이는 스케줄링 검증이며 실제 SQL 검사량이나 LLM 품질 개선으로 확대하지 않는다.
+
+### 23. 새 지식 조회의 벤치마크 기록과 구조 문서 정합성
+
+- 전체 교차 리뷰66c의 P2 두 건을 수정한다. `benchmarks/chat/run.py`의 기존 `_recorded_name`은 새 `workspace.project_knowledge/project_item`을 각각 기존 dataset의 목록/상세 이름에 대응시킨다. 구형 trace 재생 이름도 유지한다. 새 다중 홉의 도달 후 조건·복수 페이지는 구형 단일 홉과 동등하지 않으므로 같은 이름으로 접지 않는다. 기존 dataset/gold·원시 ToolStarted는 바꾸지 않는다.
+- 실제 trace→기존 채점 경로에서 새 상세 호출의 필수 tool 기대와 금지 tool 기대가 모두 작동하는지 검사한다. `uv run pytest tests/unit/benchmarks/chat/test_run.py tests/unit/benchmarks/chat/test_checks.py -m 'benchmark and not eval' -q`와 수정 전 실패를 남긴다. 실행·정답 통과 집계는 별도 실험의 원시 경로를 기준으로 하며 구형 hop 데이터셋의 실행 준비를 자동 승격하지 않는다.
+- `docs/design/agent-graphs.md`에서 현재 순차 실행 조립, 직접 의존 보고 전달/호출별 초기화, 도구 묶음, v2 목록·직접 항목·다중 홉과 전사 깊이 상한을 실제 코드에 맞춘다. 문서가 새 동작이나 완전성 보장을 추가하지 않는다. 이번 단계만 revert할 수 있고 제품 저장·API·정책·prompt에는 영향이 없다.
+- 리뷰의 후보 위치/서버 상한 추정은 fixed server4e89의 `toCandidatePage`, `GetAgentProposalCandidatesService`, `AgentQueryProperties`와 대조해 판단한다. 실제 발급 위치가 엄격히 증가하고 현재 후보50/실험100이 기존 상한 안임을 확인했으므로 추정만으로 새 보정·검증 계층을 만들지 않는다. 잔여 P3와 판단은 최종 review 기록에 남긴다.
+
 ### 이후 조회 모듈의 순서
 
 1. 알려진 안건·명제·승인 항목 ID와 근거 페이지, 전사 경계 페이지를 기존 어댑터·도구에서 연결한다.
