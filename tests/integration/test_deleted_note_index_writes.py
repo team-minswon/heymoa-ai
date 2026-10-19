@@ -3,10 +3,13 @@
 import asyncio
 from collections.abc import Iterator
 from dataclasses import dataclass
+from threading import Event
+from time import monotonic
+from typing import Any
 
 import anyio
 import pytest
-from sqlalchemy import create_engine, text
+from sqlalchemy import create_engine, event, text
 
 from heymoa.application.dto.agendas import AgendaDto, NoteAgendasDto
 from heymoa.application.dto.live.proposal import ProposalDto
@@ -50,7 +53,6 @@ class _Embeddings:
 @dataclass
 class _Storage:
     database: TransactionRunner
-    url: str
     embeddings: _Embeddings
 
     async def write(self, kind: str, note_id: Tsid) -> None:
@@ -106,7 +108,7 @@ def storage(schema: str) -> Iterator[_Storage]:
     clear()
     database = database_for(schema)
     try:
-        yield _Storage(database, schema, _Embeddings())
+        yield _Storage(database, _Embeddings())
     finally:
         clear()
         database.engine.dispose()
@@ -127,6 +129,67 @@ async def test_삭제_이벤트_후_지연_색인_쓰기와_재임베딩을_차�
 
     assert storage.counts(NOTE) == dict.fromkeys(_TABLES, 0)
     assert storage.counts(OTHER) == before
+
+
+async def _wait_for_note_lock(database: TransactionRunner) -> bool:
+    deadline = monotonic() + 3
+    while monotonic() < deadline:
+        with database.engine.connect() as connection:
+            waiting = connection.scalar(
+                text(
+                    "SELECT count(*) FROM pg_locks WHERE locktype='advisory' AND NOT granted "
+                    "AND database=(SELECT oid FROM pg_database WHERE datname=current_database()) "
+                    "AND objid=(hashtext(:note)::bigint & 4294967295)::oid"
+                ),
+                {"note": str(NOTE)},
+            )
+        if waiting:
+            return True
+        await anyio.sleep(0.01)
+    return False
+
+
+@pytest.mark.parametrize("kind", ["transcript", "agenda", "proposal", "batch"])
+@pytest.mark.parametrize("first", ["write", "delete"])
+async def test_삭제와_색인_저장의_실제_잠금_대기는_삭제_행을_남기지_않습니다(
+    storage: _Storage,
+    kind: str,
+    first: str,
+) -> None:
+    """같은 장벽의 진입·잠금 대기·해제를 함께 확인하므로 한 검사에 둡니다."""
+    table = {
+        "transcript": "transcript_units",
+        "agenda": "agenda_index",
+        "proposal": "candidate_index",
+        "batch": "transcript_units",
+    }[kind]
+    statement = f"INSERT INTO {table}" if first == "write" else "INSERT INTO deleted_notes"
+    paused, release = Event(), Event()
+
+    def pause(*args: Any) -> None:
+        if args[2].startswith(statement):
+            paused.set()
+            if not release.wait(10):
+                raise TimeoutError("삭제·색인 경합 검사 장벽을 풀지 않았습니다")
+
+    async def write() -> None:
+        await storage.write(kind, NOTE)
+
+    event.listen(storage.database.engine, "before_cursor_execute", pause)
+    try:
+        async with anyio.create_task_group() as tasks:
+            tasks.start_soon(write if first == "write" else storage.delete)
+            reached = await anyio.to_thread.run_sync(lambda: paused.wait(3))
+            tasks.start_soon(storage.delete if first == "write" else write)
+            try:
+                blocked = await _wait_for_note_lock(storage.database)
+            finally:
+                release.set()
+    finally:
+        release.set()
+        event.remove(storage.database.engine, "before_cursor_execute", pause)
+
+    assert (reached, blocked, storage.counts(NOTE)) == (True, True, dict.fromkeys(_TABLES, 0))
 
 
 @pytest.mark.parametrize("kind", ["transcript", "agenda"])

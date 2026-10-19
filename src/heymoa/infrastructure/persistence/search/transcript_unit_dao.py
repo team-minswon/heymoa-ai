@@ -31,7 +31,7 @@ _SEGMENT = TranscriptUnitSegmentRecord
 class TranscriptUnitDao(BaseDao, TranscriptUnitRepository):
     @transactional()
     def save_batch(self, unit: BatchUnitDto) -> bool:
-        """배치 하나를 남깁니다. 커터가 이미 전사를 덮었으면(CHUNK) 남기지 않고 거짓입니다.
+        """배치 하나를 남깁니다. 삭제된 회의나 커터가 이미 덮은 전사(CHUNK)는 거짓입니다.
 
         재적재(`PgTranscriptIndex.reindex`)와 같은 회의 잠금을 잡아 둘이 엇갈리지 않습니다.
         """

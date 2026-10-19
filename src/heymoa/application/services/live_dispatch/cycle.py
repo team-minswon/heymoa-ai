@@ -403,9 +403,9 @@ class AttemptExecutor:
                     )
                 )
             if not recorded:
-                # 분석 Job 이 그 회의를 이미 조각으로 갈아치웠습니다. 정상 경합이라 실패로 안 셉니다.
+                # 삭제되었거나 분석 색인이 이미 반영된 회의의 정상 건너뜀입니다.
                 logger.info(
-                    "분석 색인이 정본이라 배치 기록을 건너뜁니다: note_id=%s", attempt.note_id
+                    "더 이상 배치 기록이 필요하지 않아 건너뜁니다: note_id=%s", attempt.note_id
                 )
             return None
         except Exception as error:  # noqa: BLE001 — 기록의 TimeoutError 도 같이 접습니다
