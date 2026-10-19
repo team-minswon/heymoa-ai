@@ -4,17 +4,23 @@ import asyncio
 
 import pytest
 
-from heymoa.domain.exceptions import SearchUnavailableError
+from heymoa.domain.exceptions import ContextUnavailableError, SearchUnavailableError
 from heymoa.infrastructure.tools.search_args import run_queries
 
 
-async def _fail(error: BaseException) -> list[int]:
-    raise error
+async def test_모든_질의가_실패하면_차례로_확인한_뒤_첫_실패를_그대로_올린다() -> None:
+    called: list[str] = []
+    first = SearchUnavailableError("첫 색인 실패")
+    errors = {"출시일": first, "마감일": ContextUnavailableError("두 번째 실패")}
 
+    async def search(query: str) -> list[int]:
+        called.append(query)
+        raise errors[query]
 
-async def test_모든_질의가_실패하면_정상_0건으로_돌려주지_않는다() -> None:
-    with pytest.raises(SearchUnavailableError):
-        await run_queries(["출시일"], lambda _query: _fail(SearchUnavailableError("색인 실패")))
+    with pytest.raises(SearchUnavailableError) as raised:
+        await run_queries(["출시일", "마감일"], search)
+
+    assert (raised.value is first, called) == (True, ["출시일", "마감일"])
 
 
 @pytest.mark.parametrize("error", [RuntimeError("결함"), asyncio.CancelledError()])
@@ -59,3 +65,28 @@ async def test_질의가_차례로_끝나고_실패한_질의만_구분해_성�
         True,
         True,
     )
+
+
+async def test_검색을_기다리던_작업이_취소되면_다음_질의를_시작하지_않는다() -> None:
+    entered = asyncio.Event()
+    blocked = asyncio.Event()
+    called: list[str] = []
+
+    async def search(query: str) -> list[int]:
+        called.append(query)
+        entered.set()
+        await blocked.wait()
+        return []
+
+    async with asyncio.timeout(5):
+        task = asyncio.create_task(run_queries(["출시일", "미실행"], search))
+        try:
+            await entered.wait()
+            task.cancel()
+            with pytest.raises(asyncio.CancelledError):
+                await task
+        finally:
+            task.cancel()
+            await asyncio.gather(task, return_exceptions=True)
+
+    assert called == ["출시일"]
