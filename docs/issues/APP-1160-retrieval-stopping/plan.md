@@ -144,6 +144,15 @@ flowchart LR
 - 검증: 실제 시작/종료 순서, 1·3번째 실패와 2번째 결과 보존, 실패 질의 식별, 전부실패·결함·취소 전파와 후속 미실행. 기존 세 도구의 빈/양성 일부 실패 notice 회귀도 유지한다. 새 오류 DTO·재시도·저장·마스킹은 만들지 않는다.
 - 되돌리기: helper와 세 호출자를 함께 revert한다. 검색 순위/RRF/후보 수는 바뀌지 않는다.
 
+### 11. 초기 지도와 회의 요약의 전사 적재 분리
+
+- 초기 TurnMap과 meeting_summary가 `ContextSource.note`의 전체 전사를 내부 적재하는 경로를 분리한다. ContextSource에 `read_summary(note_id, turn)`만 추가하고, 기존 TurnScopedContext의 턴 수명 안에서 같은 요약을 한 번 읽는다. 새 전역 캐시·락·원장·sourceVersion은 없다.
+- HttpContextSource는 기존 `/internal/v1/notes/{noteId}/meeting-review/summary` 정본만 읽으며 requestedBy/turnId를 전달한다. 새 wire 모델은 SUMMARY 상태·headline/lead·안건 제목/저장요약/설명/결론/남은 일을 읽어 기존 NoteSummaryDto로 옮긴다. FAILED는 읽기 실패, NOT_AVAILABLE은 요약 없음으로 구분한다. 본문을 다시 생성하지 않는다.
+- TurnMap과 meeting_summary는 이미 읽은 workspace 목록의 제목/상태와 이 요약을 결합한다. `note()`로 fallback하지 않는다. 전사 길이를 알기 위해 전사를 읽던 안내는 정적 안내로 바꾸고 빈 액션/결정 절은 생략한다. 기존 전사 검색·원문 열기 소비자는 note/read_lines를 그대로 쓴다.
+- ContextSource 대역은 새 읽기를 명시적으로 구현한다. 임의의 기본 구현에서 note를 불러 전사를 다시 적재하지 않는다. 이후 보조 review_digest/recent_transcript의 독립 적재 경로도 별도 단계로 전환해야 일반 요약의 전체 Agent 적재0을 주장할 수 있다.
+- 검증: 실제 HTTP에 /context 요청을 허용하지 않고 요약/지도 조립, 상태별 구분·권한/turn 전달·동일 턴 요약 재사용·다음 턴 재조회·취소 정리, 기존 전사 검색 유지. 보조 블록이 남은 중간 후보는 전사0 전체 완료로 표시하지 않는다.
+- 되돌리기: port·adapter·호출자·대역을 함께 revert한다. DB 스키마/저장/운영 prompt는 변경하지 않는다.
+
 ### 이후 조회 모듈의 순서
 
 1. 알려진 안건·명제·승인 항목 ID와 근거 페이지, 전사 경계 페이지를 기존 어댑터·도구에서 연결한다.
