@@ -213,5 +213,6 @@ def test_맡김을_끄면_승인_지식_탐색의_도구만_프로젝트_전용�
 
     assert sorted(names) == [
         "project_knowledge_hop",
-        "project_knowledge_read",
+        "workspace_project_item",
+        "workspace_project_knowledge",
     ]

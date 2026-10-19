@@ -47,7 +47,7 @@ def render_hop(
 ) -> str:
     """한 걸음 이웃을 받은 순서(찾는 것과 가까운 순)로 싣고, 이웃마다 시작 항목과 잇는 관계를 바로 아래 둡니다.
 
-    항목 줄의 내용은 첫 줄을 `item_chars` 까지만 싣습니다. 전문은 `project_knowledge_read` 가 읽습니다.
+    항목 줄의 내용은 첫 줄을 `item_chars` 까지만 싣습니다. 전문은 `workspace_project_item` 가 읽습니다.
 
     Args:
         ranked: 실을 이웃입니다. 이미 정책 수로 줄인 것입니다.

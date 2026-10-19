@@ -270,11 +270,11 @@ async def test_프로젝트도_항목도_없으면_HTTP_전에_거절합니다()
     assert text.startswith("INVALID_REQUEST:") and not calls
 
 
-def test_승인_지식_도구는_읽기_탐색_둘이다() -> None:
-    """목록과 상세를 하나로 합쳤습니다. 다시 갈리면 모델이 고를 이름이 늘어납니다."""
+def test_승인_지식은_목록과_직접_읽기와_관계_탐색을_제공한다() -> None:
     names = default_catalog(RENDERING).model_names({"project.knowledge"}, ())
 
     assert names == {
-        "project_knowledge_read",
+        "workspace_project_knowledge",
+        "workspace_project_item",
         "project_knowledge_hop",
     }

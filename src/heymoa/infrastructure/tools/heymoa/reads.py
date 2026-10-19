@@ -21,6 +21,7 @@ from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.server.agent_api import AgentApiError
 from heymoa.infrastructure.tools.catalog import ToolDeps
 from heymoa.infrastructure.tools.heymoa.args import TSID, WriteArgs
+from heymoa.infrastructure.tools.heymoa.knowledge_refs import knowledge_labels, knowledge_selection
 from heymoa.infrastructure.tools.heymoa.writes import FAILURES
 from heymoa.infrastructure.tools.result import ToolResult, failed_with, succeeded_with
 from heymoa.infrastructure.tools.spec import to_one_line
@@ -31,7 +32,7 @@ _TSID = re.compile(TSID)
 
 NO_SERVER = "heymoa 읽기를 이 환경에서 쓸 수 없습니다."
 UNKNOWN_REFERENCE = (
-    "그 번호의 회의록·프로젝트·명제를 이 대화에서 찾지 못했거나 명제가 다른 회의에 속합니다. "
+    "그 번호의 회의록·프로젝트·항목을 찾지 못했거나 선택한 소속·판·페이지 위치가 맞지 않습니다. "
     "지도에 있는 번호나 해당 대상의 id를 씁니다."
 )
 
@@ -197,6 +198,8 @@ def build_read(op: ReadOp, deps: ToolDeps) -> BaseTool:
                 params[param] = ids.pop(field)
         try:
             data = await context.read(deps.heymoa.read(op.path, context.turn, ids, **params))
+            if "/query/knowledge" in op.path and isinstance(data, Mapping):
+                data = knowledge_labels(data, ids["project_id"], context.references)
         except AgentApiError as error:
             return failed_with(FAILURES[error.failure], detail=error.detail)
         rows = data.get(op.rows) if op.rows and isinstance(data, Mapping) else None
@@ -222,8 +225,15 @@ def _page_metadata_first(data: Mapping[str, Any]) -> dict[str, Any]:
             "proposal": {k: proposal[k] for k in ("proposalId", "revision") if k in proposal}
             | proposal
         }
+    positions = {
+        key: {k: v for k, v in page.items() if k != "items"}
+        for key in ("relations", "evidence", "origins")
+        if isinstance(page := data.get(key), dict)
+    }
     return (
-        {k: v for k, v in data.items() if not isinstance(v, dict | list)}
+        ({"pagePositions": positions} if positions else {})
+        | {k: v for k, v in data.items() if not isinstance(v, dict | list)}
+        | {k: data[k] for k in ("references",) if k in data}
         | {k: v for k, v in data.items() if isinstance(v, dict)}
         | {k: v for k, v in data.items() if isinstance(v, list)}
     )
@@ -250,6 +260,13 @@ _PARAMS = {
     "agenda_limit": "agendaLimit",
     "after_sequence": "afterSequence",
     "through_sequence": "throughSequence",
+    "approval_version": "approvalVersion",
+    "after_item_id": "afterItemId",
+    "after_relation_id": "afterRelationId",
+    "relation_limit": "relationLimit",
+    "after_evidence_id": "afterEvidenceId",
+    "after_source_item_id": "afterSourceItemId",
+    "source_limit": "sourceLimit",
 }
 
 
@@ -278,6 +295,8 @@ def _split(
         if proposal_id is None:
             return None, params
         ids["proposal_id"] = proposal_id
+    if not knowledge_selection(args, ids, params, context.references):
+        return None, params
     return ids, params
 
 

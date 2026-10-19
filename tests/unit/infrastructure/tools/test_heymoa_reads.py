@@ -9,7 +9,9 @@ from langchain_core.messages import AIMessage
 from langgraph.graph import START, StateGraph
 from langgraph.prebuilt import ToolNode
 
-from heymoa.application.services.chat.chat_references import ProposalHandle
+from heymoa.application.dto.project_analysis.input import ApprovedReferenceDto
+from heymoa.application.identifiers.tsid import parse_tsid
+from heymoa.application.services.chat.chat_references import KnowledgeHandle, ProposalHandle
 from heymoa.infrastructure.agent.chatbot.state import PROVIDER_MESSAGES, ProviderState
 from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.server.agent_api import AgentApi
@@ -48,6 +50,9 @@ async def _read(
     turn_context: AgentContext = context()
     turn_context.references.notes.label_of(NOTE)
     turn_context.references.projects.label_of(PROJECT)
+    turn_context.references.items.label_of(
+        KnowledgeHandle(PROJECT, 4, ApprovedReferenceDto(parse_tsid("0PR0P0SA10001"), 3))
+    )
     turn_context.references.proposals.label_of(ProposalHandle(NOTE, "0PR0P0SA10001"))
     tools = [s.build(tool_deps(heymoa=api)) for s in tool_specs(RENDERING) if s.model_name == name]
     builder = StateGraph(ProviderState)
