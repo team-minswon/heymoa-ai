@@ -4,7 +4,7 @@ from typing import Self
 
 from pydantic import Field, model_validator
 
-from heymoa.application.policies.chat import NOTE_READS_BUNDLE
+from heymoa.application.policies.chat import MEETING_READS_BUNDLE
 from heymoa.infrastructure.tools.heymoa.args import Id, WriteArgs
 from heymoa.infrastructure.tools.heymoa.reads import ReadOp
 
@@ -57,7 +57,7 @@ MEETINGS = (
         "회의 ID를 이미 알면 목록을 다시 읽지 않습니다.",
         "meetings",
         "프로젝트 회의 목록 보기",
-        NOTE_READS_BUNDLE,
+        MEETING_READS_BUNDLE,
     ),
     ReadOp(
         "workspace.meeting_outgoing_links",
@@ -73,6 +73,6 @@ MEETINGS = (
         "callbackQueries는 전체 SQL 수가 아닙니다. 필요한 답을 확보했으면 더 읽지 않습니다.",
         ("meetingLinks", "agendaLinks"),
         "회의 사이 명제와 안건 연결 보기",
-        NOTE_READS_BUNDLE,
+        MEETING_READS_BUNDLE,
     ),
 )

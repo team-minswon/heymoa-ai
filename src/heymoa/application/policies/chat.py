@@ -33,6 +33,7 @@ __all__ = [
     "WEB_BUNDLE",
     "WORKSPACE_READS_BUNDLE",
     "NOTE_READS_BUNDLE",
+    "MEETING_READS_BUNDLE",
     "TurnLimits",
     "WebSearchSpec",
 ]
@@ -44,7 +45,10 @@ WORKSPACE_READS_BUNDLE = "heymoa.reads"
 """업무 조건과 알려진 대상을 읽습니다. 복합 대조는 workspace 탐색에도 맡길 수 있습니다."""
 
 NOTE_READS_BUNDLE = "heymoa.note_reads"
-"""회의 목록·연결과 알려진 안건·명제·전사를 필요한 페이지만 읽습니다."""
+"""알려진 안건·명제·전사를 필요한 페이지만 읽습니다."""
+
+MEETING_READS_BUNDLE = "heymoa.meeting_reads"
+"""회의 목록과 출발 회의의 연결을 필요한 페이지만 읽습니다."""
 
 
 class HistoryLimits(BaseModel):
@@ -431,7 +435,15 @@ class ResolvedProfile(BaseModel):
             else (tool for spec in self.explorers.values() for tool in spec.tools)
         )
         return tuple(
-            dict.fromkeys((*explored, WORKSPACE_READS_BUNDLE, NOTE_READS_BUNDLE, WEB_BUNDLE))
+            dict.fromkeys(
+                (
+                    *explored,
+                    WORKSPACE_READS_BUNDLE,
+                    NOTE_READS_BUNDLE,
+                    MEETING_READS_BUNDLE,
+                    WEB_BUNDLE,
+                )
+            )
         )
 
     def connected_providers(self, integrations: Collection[str]) -> Mapping[str, ProviderSpec]:
