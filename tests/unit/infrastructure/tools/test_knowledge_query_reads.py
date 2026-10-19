@@ -121,6 +121,7 @@ async def test_목록은_승인_판과_종류를_유지하고_한_페이지만_�
         {"item": "K9"},
         {"item": "K1", "approval_version": 5},
         {"item": "K1", "revision": 4},
+        {"project": "0PR0JECT00002", "item": "K1"},
         {"item": ITEM, "after_evidence_id": "0EV1DENCE0001"},
         {"item": "../other"},
     ],
