@@ -258,6 +258,12 @@ flowchart LR
 - `docs/design/agent-graphs.md`에서 현재 순차 실행 조립, 직접 의존 보고 전달/호출별 초기화, 도구 묶음, v2 목록·직접 항목·다중 홉과 전사 깊이 상한을 실제 코드에 맞춘다. 문서가 새 동작이나 완전성 보장을 추가하지 않는다. 이번 단계만 revert할 수 있고 제품 저장·API·정책·prompt에는 영향이 없다.
 - 리뷰의 후보 위치/서버 상한 추정은 fixed server4e89의 `toCandidatePage`, `GetAgentProposalCandidatesService`, `AgentQueryProperties`와 대조해 판단한다. 실제 발급 위치가 엄격히 증가하고 현재 후보50/실험100이 기존 상한 안임을 확인했으므로 추정만으로 새 보정·검증 계층을 만들지 않는다. 잔여 P3와 판단은 최종 review 기록에 남긴다.
 
+### 24. 웹 검색 보조 읽기의 턴 순서 일치
+
+- 단계22 뒤 같은 턴 읽기를 전수 대조하니 `tools/web.py._participants`가 멤버·손님을 `AgentApi.read`로 gather하여 기존 턴 읽기 한도를 우회했다. 고정786의 실제 대본 그래프→웹 도구→AgentApi→HTTP 대역에서 최대 동시2를 재현했다(`/tmp/app1160-final-verification/web-participants-probe.json`). 실제 웹/LLM 호출이나 기존 이름 확인 정책의 품질 판정은 아니다.
+- 회의 자료는 기존 `context.sources.note`로 차례로 읽고, 멤버·손님은 기존 `context.read`를 각각 await한다. 새 공유 락·캐시·정규화·전처리·재시도·예산은 없다. 이름 확인을 못 하면 웹으로 보내지 않는 기존 경계와 취소 전파를 유지한다. 사용자에게 제공한593ffd 검토 patch는 덮어쓰지 않고 후속 diff로 구분한다.
+- 검증: `uv run pytest tests/unit/infrastructure/agent/chatbot/test_web_search_tool.py -q`와 실제 HTTP 대역의 순서/최대동시1·실패 뒤 후속미조회/웹미호출·취소·독립 요청 검사를 실행한다. 수정 전 동일 순서 단언 실패를 확인하고 기존 참여자/손님/승인·검색한도 회귀를 유지한다. 되돌리기는 이 파일과 관련 테스트만 revert하며 저장·API·정책·prompt는 바뀌지 않는다.
+
 ### 이후 조회 모듈의 순서
 
 1. 알려진 안건·명제·승인 항목 ID와 근거 페이지, 전사 경계 페이지를 기존 어댑터·도구에서 연결한다.
