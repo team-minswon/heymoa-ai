@@ -4,7 +4,6 @@ from heymoa.infrastructure.tools import (
     explorers,
     github,
     heymoa,
-    knowledge_graph,
     linear,
     notes,
     plan,
@@ -22,7 +21,6 @@ def default_catalog(limits: RenderingLimits) -> ToolCatalog:
     return ToolCatalog(
         (
             *notes.tool_specs(limits),
-            *knowledge_graph.tool_specs(limits),
             *transcripts.tool_specs(limits),
             *proposals.tool_specs(limits),
             *agendas.tool_specs(limits),

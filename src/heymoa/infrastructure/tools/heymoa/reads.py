@@ -21,6 +21,7 @@ from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.server.agent_api import AgentApiError, AgentApiFailure
 from heymoa.infrastructure.tools.catalog import ToolDeps
 from heymoa.infrastructure.tools.heymoa.args import TSID, WriteArgs
+from heymoa.infrastructure.tools.heymoa.graph_refs import graph_labels, graph_selection
 from heymoa.infrastructure.tools.heymoa.knowledge_refs import knowledge_labels, knowledge_selection
 from heymoa.infrastructure.tools.heymoa.writes import FAILURES
 from heymoa.infrastructure.tools.result import ToolResult, failed_with, succeeded_with
@@ -207,7 +208,9 @@ def build_read(op: ReadOp, deps: ToolDeps) -> BaseTool:
                 params[param] = ids.pop(field)
         try:
             data = await context.read(deps.heymoa.read(op.path, context.turn, ids, **params))
-            if "/query/knowledge" in op.path:
+            if op.path.endswith(("/knowledge-relations", "/proposal-relations")):
+                data = graph_labels(data, ids, context.references)
+            elif "/query/knowledge" in op.path:
                 data = knowledge_labels(
                     data, ids["project_id"], context.references, ids.get("item_id")
                 )
@@ -244,6 +247,11 @@ def _page_metadata_first(data: Mapping[str, Any]) -> dict[str, Any]:
     return (
         ({"pagePositions": positions} if positions else {})
         | {k: v for k, v in data.items() if not isinstance(v, dict | list)}
+        | {
+            k: data[k]
+            for k in ("continuations", "matchedItemIds", "matchedProposalIds")
+            if k in data
+        }
         | {k: data[k] for k in ("references",) if k in data}
         | {k: v for k, v in data.items() if isinstance(v, dict)}
         | {k: v for k, v in data.items() if isinstance(v, list)}
@@ -278,6 +286,16 @@ _PARAMS = {
     "after_evidence_id": "afterEvidenceId",
     "after_source_item_id": "afterSourceItemId",
     "source_limit": "sourceLimit",
+    "direction": "direction",
+    "kinds": "kinds",
+    "hops": "hops",
+    "target_kind": "targetKind",
+    "stop_on_target": "stopOnTarget",
+    "target_status": "targetStatus",
+    "target_assignee": "targetAssignee",
+    "target_due_before": "targetDueBefore",
+    "target_due_missing": "targetDueMissing",
+    "target_overdue": "targetOverdue",
 }
 
 
@@ -307,6 +325,8 @@ def _split(
             return None, params
         ids["proposal_id"] = proposal_id
     if not knowledge_selection(args, ids, params, context.references):
+        return None, params
+    if not graph_selection(args, ids, params, context.references):
         return None, params
     return ids, params
 

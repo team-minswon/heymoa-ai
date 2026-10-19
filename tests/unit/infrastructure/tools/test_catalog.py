@@ -172,7 +172,7 @@ def test_자료를_찾고_읽는_도구_호출은_모두_단계_줄로_선다() 
 
     catalog = default_catalog(RENDERING)
     reads = ("transcripts_search", "transcript_hop", "proposals_search", "proposal_open")
-    others = ("project_knowledge_hop", "meeting_summary", "plan_write", "linear_list_teams")
+    others = ("workspace_knowledge_relations", "meeting_summary", "plan_write", "linear_list_teams")
 
     assert all(catalog.shows_step(name) for name in (*reads, *others))
 

@@ -212,7 +212,7 @@ def test_맡김을_끄면_승인_지식_탐색의_도구만_프로젝트_전용�
     names = _project_only(profile, default_catalog(RENDERING), tool_deps())
 
     assert sorted(names) == [
-        "project_knowledge_hop",
+        "workspace_knowledge_relations",
         "workspace_project_item",
         "workspace_project_knowledge",
     ]

@@ -9,7 +9,7 @@ from heymoa.infrastructure.server.schemas.project_knowledge import KnowledgePage
 from heymoa.infrastructure.server.schemas.wire import INT64_MAX
 
 
-class _VersionBody(ServerBody):
+class KnowledgeVersionBody(ServerBody):
     approval_version: Annotated[int, Field(strict=True, ge=0, le=INT64_MAX)]
 
 
@@ -21,7 +21,7 @@ class _QueryPageBody(KnowledgePageBody[dict[str, Any]]):
         return self
 
 
-class KnowledgeQueryItemsBody(_VersionBody):
+class KnowledgeQueryItemsBody(KnowledgeVersionBody):
     items: list[dict[str, Any]]
     has_more: StrictBool
     next_item_id: KnowledgeTsid | None
@@ -33,7 +33,7 @@ class KnowledgeQueryItemsBody(_VersionBody):
         return self
 
 
-class KnowledgeQuerySourceBody(_VersionBody):
+class KnowledgeQuerySourceBody(KnowledgeVersionBody):
     item: dict[str, Any]
     relations: _QueryPageBody
     evidence: _QueryPageBody

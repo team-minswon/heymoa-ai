@@ -122,14 +122,14 @@ class RenderingLimits(BaseModel):
 
     index_item_chars: int = Field(gt=0)
     """지도에서 승인 항목·할 일 내용을 싣는 길이입니다. 제목 한 줄(80자 안팎)이면
-    무엇인지 가를 수 있고, 전문은 `project_knowledge_read`(item) 로 읽습니다."""
+    무엇인지 가를 수 있고, 전문은 `workspace_project_item`(project·item) 로 읽습니다."""
 
     relation_item_chars: int = Field(gt=0)
     """탐색 결과의 관계·사슬 문장에서 번호 옆에 붙이는 항목 내용의 길이입니다. 번호만 이으면 모델이
     그 줄을 답에 옮기고 번호가 걷혀 내용이 사라져서, 무엇인지 가를 만큼만 붙입니다."""
 
     hop_neighbors: int = Field(gt=0)
-    """한 걸음 도구(`project_knowledge_hop`·`transcript_hop`)가 찾는 것과 가까운 순서로 싣는 이웃 수입니다.
+    """전사 앞뒤 조회(`transcript_hop`)가 찾는 것과 가까운 순서로 싣는 이웃 수입니다.
     이웃을 다 실으면 한 걸음 결과가 회의·프로젝트 크기만큼 커져, 다음 걸음을 고를 판단이 묻힙니다."""
 
     proposal_content_chars: int = Field(gt=0)
@@ -216,7 +216,7 @@ class ExplorerSpec(NodeSpec):
     """보고를 몇 번까지 받나입니다. 못 찾은 하위 질문이 남은 보고는 이 안에서 다시 찾게 돌려보냅니다."""
 
     max_hop_depth: int = Field(gt=0, default=6)
-    """한 걸음 도구(`project_knowledge_hop`·`transcript_hop`)를 이 탐색에서 이어 탈 수 있는 횟수입니다.
+    """전사 앞뒤 조회(`transcript_hop`)를 이 탐색에서 이어 탈 수 있는 횟수입니다.
     걸음마다 서버·DB 를 읽으므로, 다음 걸음을 모델이 정하는 구조에서 읽기 수의 상한이 이것입니다."""
 
     requires_projects: bool = False

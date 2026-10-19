@@ -26,7 +26,7 @@ limits:
     knowledge_index_tasks: 50 # 위와 따로 싣는 할 일 수. 담당·기한·상태 포함. 넘치면 목록 도구로 이어 읽는다
     plan_hold_chars: 80      # 오케스트레이터 응답 앞머리를 붙잡는 길이. 안에 도구 호출이 오면 진행 줄, 넘으면 답으로 흘린다
     index_summary_chars: 200 # 지도에서 범위 회의록마다 싣는 요약 첫머리. 나머지는 meeting_summary
-    index_item_chars: 80     # 지도에서 승인 항목·할 일 내용을 싣는 길이. 전문은 project_knowledge_read 에 item
+    index_item_chars: 80     # 지도에서 승인 항목·할 일 내용을 싣는 길이. 전문은 workspace_project_item 에 project·item
     hop_neighbors: 8         # 한 걸음 도구가 찾는 것과 가까운 순서로 싣는 이웃 수. 다음 걸음은 모델이 이 안에서 고른다
     relation_item_chars: 30  # 탐색 결과의 관계·사슬 문장에서 번호 옆에 붙이는 항목 내용 길이. 번호만 이으면 답에서 내용이 사라진다
     proposal_content_chars: 80 # 명제 검색 결과 한 줄의 명제 내용 길이. 전문과 이력은 proposal_open
@@ -101,7 +101,7 @@ explorers:
     max_steps: 16       # 안전장치. 마지막 걸음에는 보고만 하게 해서 찾은 것은 남는다
     max_failures: 4     # 안전장치. 다시 불러도 안 바뀌는 실패(색인·검색 없음)는 세지 않는다
     max_reports: 3      # 못 찾은 하위 질문이 남은 보고를 다시 찾게 돌려보낸다
-    max_hop_depth: 6    # 안전장치. 한 걸음 도구를 이어 타는 횟수. 넘으면 보고하게 한다
+    max_hop_depth: 6    # 안전장치. 전사 앞뒤 조회를 이어 타는 횟수. 넘으면 보고하게 한다
   knowledge:
     model: openai/gpt-6-luna
     effort: medium

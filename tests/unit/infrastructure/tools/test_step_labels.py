@@ -20,6 +20,8 @@ from heymoa.infrastructure.tools.github import (
 from heymoa.infrastructure.tools.github import (
     summarize_search_issues as summarize_github_search,
 )
+from heymoa.infrastructure.tools.heymoa.knowledge_reads import KNOWLEDGE_READS
+from heymoa.infrastructure.tools.heymoa.reads import summarize_read as summarize_knowledge_read
 from heymoa.infrastructure.tools.linear.issues import (
     summarize_create_issue as summarize_linear_create,
 )
@@ -34,9 +36,6 @@ from heymoa.infrastructure.tools.linear.options import (
     summarize_list_teams,
 )
 from heymoa.infrastructure.tools.notes import summarize_read
-from heymoa.infrastructure.tools.project_knowledge import (
-    summarize_read as summarize_knowledge_read,
-)
 from heymoa.infrastructure.tools.transcripts import summarize_search
 
 ALL_LABELS = [
@@ -51,8 +50,7 @@ ALL_LABELS = [
     summarize_list_repos({}),
     summarize_github_search({"term": "버그"}),
     summarize_github_search({}),
-    summarize_knowledge_read({"project": "P1"}),
-    summarize_knowledge_read({"item": "K1"}),
+    *(summarize_knowledge_read(op)({}) for op in KNOWLEDGE_READS),
 ]
 
 
@@ -96,5 +94,4 @@ def test_승인_카드에_계약_이름이_안_샌다(label: str) -> None:
 
 
 def test_승인_지식_읽기는_목록과_상세를_다른_줄로_말한다() -> None:
-    """도구는 하나지만 화면의 줄은 하는 일대로입니다. 같은 줄이면 무엇을 읽는지 안 보입니다."""
-    assert summarize_knowledge_read({"project": "P1"}) != summarize_knowledge_read({"item": "K1"})
+    assert len({summarize_knowledge_read(op)({}) for op in KNOWLEDGE_READS}) == 2

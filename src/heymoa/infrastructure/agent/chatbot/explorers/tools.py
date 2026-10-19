@@ -27,7 +27,7 @@ from heymoa.infrastructure.agent.chatbot.tool_output import (
 from heymoa.infrastructure.agent.nodes import Node
 from heymoa.infrastructure.observability import TOOL
 from heymoa.infrastructure.runtime import AgentContext
-from heymoa.infrastructure.tools import knowledge_graph, transcripts
+from heymoa.infrastructure.tools import transcripts
 from heymoa.infrastructure.tools.catalog import ToolCatalog
 from heymoa.infrastructure.tools.result import ToolResult
 
@@ -39,7 +39,7 @@ NOT_BOUND = "이 탐색에서 쓸 수 없는 도구입니다. 바인딩된 도�
 STILL_UNAVAILABLE = "이 탐색에서 이미 지금 쓸 수 없다고 알린 도구라 다시 부르지 않았습니다. 다른 도구로 찾거나, 찾은 것을 report_findings 로 보고합니다."
 
 HOP_DEPTH = "최대 깊이에 닿았습니다. 지금까지 찾은 것으로 report_findings 로 보고합니다."
-HOP_TOOLS = frozenset({knowledge_graph.HOP, transcripts.HOP})
+HOP_TOOLS = frozenset({transcripts.HOP})
 """이어 타는 횟수를 세는 한 걸음 도구입니다."""
 NARROWED = frozenset({"transcripts_search", "proposals_search"})
 """맡은 회의가 정해진 탐색에서 그 회의들로 좁히는 검색입니다."""

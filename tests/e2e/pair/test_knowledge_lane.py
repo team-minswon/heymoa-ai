@@ -99,7 +99,7 @@ def test_멤버가_아닌_조회_주체는_서버가_거절하고_턴은_죽지_
 
 @pytest.fixture
 def graph_tool(fake_model: FakeModel) -> Iterator[None]:
-    """가짜 모델이 승인 지식 탐색을 맡기고, 탐색 agent 가 K1 에서 한 걸음(`project_knowledge_hop`)을 부르게 합니다. 끝나면 컨테이너 환경변수 값으로 돌립니다.
+    """가짜 모델이 승인 지식 탐색을 맡기고, 탐색 agent 가 K1 에서 관계 조회(`workspace_knowledge_relations`)을 부르게 합니다. 끝나면 컨테이너 환경변수 값으로 돌립니다.
 
     `TOOLCALL` 도 같이 켭니다 — 앞선 모듈이 다른 환경으로 짝을 다시 띄우면 컨테이너는 도구 호출이
     꺼진 채 남고(`TOOLCALL=0`), 그러면 이 검사가 도구를 한 번도 안 부르고 빨갛게 됩니다.
@@ -112,8 +112,8 @@ def graph_tool(fake_model: FakeModel) -> Iterator[None]:
                 [
                     {"name": "knowledge_explore", "args": {"question": "K1 의 실행", "goal": ""}},
                     {
-                        "name": "project_knowledge_hop",
-                        "args": {"items": ["K1"], "looking_for": "K1 의 실행"},
+                        "name": "workspace_knowledge_relations",
+                        "args": {"project": "P1", "items": ["K1"], "hops": 1},
                     },
                     {"name": "report_findings", "args": None},
                 ]
