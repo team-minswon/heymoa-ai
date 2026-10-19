@@ -146,18 +146,22 @@ flowchart TD
     ORCH -->|"tool_calls 없음 = 그게 답"| END(["END"])
     ORCH -->|"호출 전부가 탐색 위임<br/>호출마다 Send"| EM[["<b>explore_meetings</b>"]]
     ORCH -->|"〃"| EK[["<b>explore_knowledge</b>"]]
-    ORCH -->|"plan_write"| PL[["<b>planning</b><br/>할 일 목록 → 의존이 풀린 것을<br/>탐색에 함께 Send"]]
+    ORCH -->|"〃"| EW[["<b>explore_workspace</b>"]]
+    ORCH -->|"plan_write"| PL[["<b>planning</b><br/>할 일 목록 → 의존이 풀린 것을<br/>탐색에 순차 Send"]]
     ORCH -->|"임자가 linear 하나<br/>+ 인자 valid"| HL[["<b>handoff_linear</b>"]]
     ORCH -->|"임자가 github 하나<br/>+ 인자 valid"| HG[["<b>handoff_github</b>"]]
-    ORCH -.->|"맡기는 구조를 끈 profile 만<br/>임자가 direct 하나 · 섞였는데 direct 가 낌"| DT["<b>direct_tools</b><br/>ToolNode"]
+    ORCH -->|"임자가 heymoa 하나<br/>+ 인자 valid"| HH[["<b>handoff_heymoa</b>"]]
+    ORCH -->|"임자가 direct 하나<br/>· 섞였는데 direct 가 낌"| DT["<b>direct_tools</b><br/>도구를 순차 실행"]
     ORCH -->|"임자 없음 · 인자 오류<br/>· 섞임"| REF["<b>refusal</b>"]
 
     EM --> ORCH
     EK --> ORCH
+    EW --> ORCH
     PL --> ORCH
     DT --> ORCH
     HL --> ORCH
     HG --> ORCH
+    HH --> ORCH
     REF --> ORCH
 ```
 
@@ -166,15 +170,23 @@ flowchart TD
 `Branch`의 `claims_call`가 갖고 라우터는 "임자가 하나인가"만 묻는다. 갈래를 늘릴 때
 고치는 곳이 `builder` 의 갈래 목록 한 줄인 것이 이 구조의 값이다.
 
-라우팅 규칙은 넷이다.
+라우팅은 다음과 같다.
 
 | 마지막 AIMessage | 다음 |
 |---|---|
 | `tool_calls`가 없다 | `END` |
-| 호출 전부의 임자가 호출마다 보내는 갈래(`fan_out`, 탐색 agent)다 | 호출마다 `Send`. 함께 돌고 다 끝나면 오케스트레이터가 한 번 더 돈다 |
+| 호출 전부의 임자가 호출마다 보내는 갈래(`fan_out`, 탐색 agent)다 | 호출마다 `Send`. 현재 턴 실행 한도1 안에서 순서대로 돌고 다 끝나면 오케스트레이터가 한 번 더 돈다 |
 | 호출 전부의 임자가 **한 갈래** | 그 갈래 |
 | 섞였고 그중에 `answers_leftovers` 갈래(`direct_tools`)의 호출이 있다 | 그 갈래. 읽기는 실행하고 나머지에는 거절 본문으로 `error` |
 | 그 밖에 임자가 없거나 둘 이상 | `refusal` |
+
+`parallel_tool_calls=True`는 모델이 한 응답에 여러 호출을 선언하게 한다. 실행은
+`session._build_config`의 `max_concurrency: 1`과 `build_sequential_tools`로 턴 안에서 순차 처리한다.
+다른 사용자 턴까지 함께 묶는 전역 락은 없다.
+
+업무·회의 원본 읽기와 웹 검색은 위임을 켠 profile에서도 직접 도구로 보인다
+(`ResolvedProfile.direct_tools`). 위임을 끄면 탐색 도구도 직접 묶음에 추가된다. 선택 프로젝트와
+연동에 따른 실제 노출은 `Binding.visible`이 거르며, 내부 쓰기는 `handoff_heymoa`의 승인 경계를 따른다.
 
 **섞인 호출을 쪼개서 보내지 않는다.** 한 갈래가 답하지 않은 `tool_call`이 이력에 남으면
 다음 모델 호출이 `400`으로 죽는다. 이 제약 하나가 라우팅과 `collect`의 leftover 처리,
