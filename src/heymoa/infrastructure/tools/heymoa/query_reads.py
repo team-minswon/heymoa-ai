@@ -87,8 +87,10 @@ QUERIES = (
         "workspace.note_agendas",
         "/internal/v2/notes/{note_id}/query/agendas",
         _AgendaPageArgs,
-        "알려진 회의의 안건 제목·저장 요약을 한 페이지 읽습니다. 일반 회의 요약은 저장된 회의 요약과 "
-        "이 안건 요약부터 확인합니다. hasMore면 같은 조건에 nextAgendaId를 after_agenda_id로 이어 읽습니다. "
+        "알려진 회의의 안건 제목·저장 요약을 한 페이지 읽습니다. 안건별 요약을 요청했거나 저장된 회의 "
+        "요약에 필요한 내용이 없을 때 씁니다. 저장 요약만 읽으라는 요청에는 쓰지 않습니다. "
+        "요청한 답을 확보했으면 멈추고, 전체 안건을 요청했고 hasMore면 같은 조건에 "
+        "nextAgendaId를 after_agenda_id로 이어 읽습니다. "
         "proposal을 주면 그 명제가 속한 안건만 찾습니다.",
         "agendas",
         "회의 안건 보기",
