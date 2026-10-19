@@ -7,10 +7,10 @@
 <p>재연결 입력은 Server가 삭제 전에 포착한 선행·후속 그룹의 생존 사실입니다. 같은 그룹의 후속에서 엄격히 과거인 선행으로만 연결하며, fan-in/fan-out의 여러 간선을 배열로 보존합니다. 유효한 쌍이 없으면 모델을 호출하지 않습니다.</p>
 <p>프로젝트로 승계된 결정·할 일의 내용·상태·이력과 일반 회의 요약은 변경 대상에 포함하지 않습니다. 사용자 관계 조작도 이 재분석을 호출하지 않습니다.</p></section>
 <div class="grid"><section class="card"><h2>입력과 결과</h2><p><code>GET /internal/v1/note-deletion-reconnections/{requestId}</code></p><p><code>POST /internal/v1/callbacks/note-deletion-reconnections/{requestId}</code></p><p>모든 그룹을 정확히 한 번 판정합니다. 그룹 밖 항목·다른 revision·시간 역전·source에 없는 근거·중복 간선·누락을 거절합니다. 판정 실패는 전체 FAILED, 실행 취소는 그대로 전파합니다.</p></section><section class="card"><h2>재배달 경계</h2><p>GET의 알려진 요청 소멸404만 종결합니다. POST204와 알려진 소멸404·입력 충돌409는 종결하며, 알 수 없는404·400·5xx·전송 실패는 기존 SQS 재배달에 맡깁니다.</p><p>모델은 luna/medium, 한 호출90초·전체300초, SDK 재시도0입니다. 같은 SQS 전달의 모델 중복 호출 가능성은 남으며 정본 반영 멱등성은 Server가 보장합니다.</p></section></div>
-<section class="card" id="checks"><h2>실제로 확인한 범위</h2><table><tr><th>검사</th><th>결과</th><th>경계</th></tr><tr><td>전체 pytest</td><td>4,871 passed · 기존1 xfailed</td><td>f9278f9e에서 실행. 이후 P3의 문서·로그·테스트 보강은 아래 별도 검사로 확인했습니다.</td></tr><tr><td>삭제·색인 실제 PG</td><td>14 passed / 잠금 제거 변이8개 전부 검출</td><td>4 writer × 삭제/쓰기 선점의 양방향 잠금 대기, 지연 임베딩과 무관 회의 보존</td></tr><tr><td>배치 호출부 회귀</td><td>174 passed</td><td>삭제 또는 CHUNK의 정상 건너뜀 설명 보정 후</td></tr><tr><td>정적 검사</td><td>ruff·format·mypy1,349파일·의존계약12개 통과</td><td>검사0건을 성공으로 세지 않았습니다.</td></tr><tr><td>Codex 독립 리뷰</td><td>dd271a42 합의 · 잔여 P1/P2/P3 없음</td><td>독립 단위132개+정책8개, 후속관련7개 재현. 독립 tester 역할과는 별개입니다.</td></tr><tr><td>실제 SQS/HTTP/DB</td><td>GET200→POST204→공개조회200 · 회의2/안건2</td><td>실제 Server/DB/큐/AI worker factory·모델 adapter를 사용했습니다. 모델 응답만 고정 대역이며 유료호출0입니다.</td></tr><tr><td>중복·추가삭제·no-op</td><td>같은204/다른409/완료GET404/추가삭제뒤late409</td><td>미사용 후보 삭제시 수락 연결2/2 보존, 마지막 연결 source 삭제시0/0, 재연결 outbox 수1→1</td></tr><tr><td>승계 결정·할 일</td><td>처리 전·callback 후·추가삭제 후 행 byte동일</td><td>Server 담당자도 SHA256을 독립 대조했습니다.</td></tr></table>
+<section class="card" id="checks"><h2>실제로 확인한 범위</h2><table><tr><th>검사</th><th>결과</th><th>경계</th></tr><tr><td>전체 pytest</td><td>4,883 passed · 기존1 xfailed</td><td>b6926b2에서 최신 dev 위 전체 검사와 format 검사를 다시 실행했습니다.</td></tr><tr><td>삭제·색인 실제 PG</td><td>14 passed / 잠금 제거 변이8개 전부 검출</td><td>4 writer × 삭제/쓰기 선점의 양방향 잠금 대기, 지연 임베딩과 무관 회의 보존</td></tr><tr><td>독립 tester</td><td>단위160개×2 · 실제 PG43개×동일 DB2회</td><td>실패 경계4개 추가, 메모리 변이3종 검출. 전체 검사와 중복 합산하지 않습니다.</td></tr><tr><td>pair 전체</td><td>100 passed</td><td>Server app1251-0a5c77f · AI app1253-dd271a42. 모델은 대역이며 Server 후속 수정 이미지는 별도 확인합니다.</td></tr><tr><td>배치 호출부 회귀</td><td>174 passed</td><td>삭제 또는 CHUNK의 정상 건너뜀 설명 보정 후</td></tr><tr><td>정적 검사</td><td>ruff·format·mypy1,349파일·의존계약12개 통과</td><td>검사0건을 성공으로 세지 않았습니다.</td></tr><tr><td>Codex 독립 리뷰</td><td>dd271a42 합의 · 잔여 P1/P2/P3 없음</td><td>독립 단위132개+정책8개, 후속관련7개 재현. 독립 tester 역할과는 별개입니다.</td></tr><tr><td>실제 SQS/HTTP/DB</td><td>GET200→POST204→공개조회200 · 회의2/안건2</td><td>실제 Server/DB/큐/AI worker factory·모델 adapter를 사용했습니다. 모델 응답만 고정 대역이며 유료호출0입니다.</td></tr><tr><td>중복·추가삭제·no-op</td><td>같은204/다른409/완료GET404/추가삭제뒤late409</td><td>미사용 후보 삭제시 수락 연결2/2 보존, 마지막 연결 source 삭제시0/0, 재연결 outbox 수1→1</td></tr><tr><td>승계 결정·할 일</td><td>처리 전·callback 후·추가삭제 후 행 byte동일</td><td>Server 담당자도 SHA256을 독립 대조했습니다.</td></tr></table>
 <p class="note">이 결과는 전용 소비자의 실제 통신·저장 경계 검증입니다. 이번 공동 검사에서 실제 모델 의미 판정은 실행하지 않았습니다. 채택한 프롬프트는 Luna 그룹 실험의 원문과 byte동일입니다. 추가 Sol20입력 실험은 exact51/54이며 제목·명제 불일치 사례의 안건 연결 누락을 실패로 보존했습니다.</p></section>
 <section class="card" id="rules"><h2>rules·기존 코드 패턴 대조</h2><table><tr><th>규칙</th><th>이번 구현</th></tr><tr><td>안쪽은 프레임워크를 모릅니다.</td><td>application의 불변 DTO/port/service와 infrastructure의 HTTP·모델·wire 변환을 분리했습니다.</td></tr><tr><td>조립은 container입니다.</td><td>기존 분석 큐에 이벤트별 처리기를 주입합니다. 새 큐 소비자가 같은 메시지를 경쟁 수신하도록 만들지 않았습니다.</td></tr><tr><td>실패·취소를 숨기지 않습니다.</td><td>실패를 정상 빈 연결로 보내지 않으며 취소는 callback 없이 전파합니다.</td></tr><tr><td>계약 오류는 endpoint+code로 분류합니다.</td><td>Server 실제 fixture 두 개와 오류 예제로 검증했습니다. 알 수 없는404는 버리지 않습니다.</td></tr><tr><td>관측은 호출 경계에 둡니다.</td><td>기존 measure와 프롬프트 버전·사용량 집계를 사용하며 본문을 서비스 로그에 넣지 않습니다.</td></tr><tr><td>불필요한 구조를 늘리지 않습니다.</td><td>일반 분석 실행·스냅샷·단일 previous 선택기를 호출하지 않습니다. 관련 작은 값들은 같은 DTO/wire 모듈에 모았습니다.</td></tr></table><p>독립 리뷰에서 나온 미사용 테스트 필드·배치 건너뜀 설명·실제 잠금 경합 검사 제안은 모두 보강했습니다.</p></section>
-<section class="card"><h2>현재 작업 단계</h2><p>APP-1253은 In Progress입니다. 제품 코드는 로컬 커밋이며 아래 diff를 확인할 수 있습니다. 사용자 단계별 diff 확인 뒤 독립 tester 단계를 진행합니다. 병합·배포와 Server 이벤트 발행은 보류 상태입니다.</p><p>이번 검증용 pair stack은 종료했습니다. Server 이미지 <code>heymoa-app:app1251-0a5c77f</code>, AI 이미지 <code>heymoa-ai:app1253-f7eb303</code>를 사용했습니다. 최신 코드와 이미지의 차이는 뒤이은 설명/로그/테스트 보강뿐입니다. pair 전체 스위트 통과로 확대하지 않았습니다.</p></section>
+<section class="card"><h2>현재 작업 단계</h2><p>사용자 diff 확인과 독립 tester 및 최종 검사를 마쳤습니다. 사용자의 후속 마감 지시에 따라 정식 PR 리뷰를 거쳐 공동 docs, 구현 순서로 병합하고 이슈를 종료합니다. 운영 배포와 Server 이벤트 발행은 별도로 진행합니다. 최신 진행 상태는 PR과 Linear에서 확인합니다.</p><p>SQS/HTTP/DB 공동 고정 사례는 Server 이미지 <code>heymoa-app:app1251-0a5c77f</code>, AI 이미지 <code>heymoa-ai:app1253-f7eb303</code>를 사용했습니다. 별도의 pair 전체100개는 AI <code>app1253-dd271a42</code>에서 실행했습니다. 최신 테스트 보강은 제품 코드와 별개입니다. Server PR의 후속 수정 결과는 해당 PR에 기록합니다.</p></section>
 <section class="card" id="diff"><h2>코드를 펼쳐서 확인합니다.</h2><details open><summary>이번 전용 흐름 추가와 리뷰 보강 diff</summary><pre><span>diff --git a/src/heymoa/application/dto/note_reconnection.py b/src/heymoa/application/dto/note_reconnection.py</span>
 <span>new file mode 100644</span>
 <span>index 000000000..f202dd564</span>
@@ -1447,10 +1447,10 @@
 <span>             load_policies().meeting_analysis.meeting_links.candidate.prompt,</span>
 <span>diff --git a/tests/unit/infrastructure/server/test_note_reconnections.py b/tests/unit/infrastructure/server/test_note_reconnections.py</span>
 <span>new file mode 100644</span>
-<span>index 000000000..6d23a645e</span>
+<span>index 000000000..8e608a8bb</span>
 <span>--- /dev/null</span>
 <span>+++ b/tests/unit/infrastructure/server/test_note_reconnections.py</span>
-<span>@@ -0,0 +1,188 @@</span>
+<span>@@ -0,0 +1,244 @@</span>
 <span>+import asyncio</span>
 <span>+import json</span>
 <span>+from dataclasses import replace</span>
@@ -1639,6 +1639,62 @@
 <span>+    requests, judge = _Requests(None), _Judge(_result())</span>
 <span>+    assert await NoteReconnectionService(requests, judge, 1)(_payload())</span>
 <span>+    assert (judge.calls, requests.sent) == (0, [])</span>
+<span>+</span>
+<span>+</span>
+<span>+@pytest.mark.asyncio</span>
+<span>+@pytest.mark.parametrize(&quot;failed_method&quot;, [&quot;GET&quot;, &quot;POST&quot;])</span>
+<span>+async def test_전송_실패는_큐가_재배달하도록_호출자에게_전파합니다(failed_method: str) -&gt; None:</span>
+<span>+    def transport(request: httpx.Request) -&gt; httpx.Response:</span>
+<span>+        if request.method == failed_method:</span>
+<span>+            raise httpx.ConnectError(&quot;Server 연결 실패&quot;, request=request)</span>
+<span>+        return httpx.Response(200, json=json.loads((FIXTURES / &quot;input.json&quot;).read_text()))</span>
+<span>+</span>
+<span>+    async with httpx.AsyncClient(</span>
+<span>+        base_url=&quot;https://server&quot;, transport=httpx.MockTransport(transport)</span>
+<span>+    ) as client:</span>
+<span>+        service = NoteReconnectionService(</span>
+<span>+            HttpNoteReconnectionRequests(client), _Judge(_result()), 1</span>
+<span>+        )</span>
+<span>+        with pytest.raises(httpx.ConnectError, match=&quot;Server 연결 실패&quot;):</span>
+<span>+            await service(_payload())</span>
+<span>+</span>
+<span>+</span>
+<span>+@pytest.mark.asyncio</span>
+<span>+async def test_두_그룹_중_한_그룹의_revision이_틀리면_전체를_실패로_보냅니다() -&gt; None:</span>
+<span>+    inputs, answer = _input(), _result()</span>
+<span>+    second = replace(inputs.groups[0], group_id=&quot;0000000000001&quot;)</span>
+<span>+    inputs = replace(inputs, groups=(*inputs.groups, second))</span>
+<span>+    link = answer.groups[0].meeting_links[0]</span>
+<span>+    invalid = replace(link, source=replace(link.source, revision=link.source.revision + 1))</span>
+<span>+    second_answer = replace(answer.groups[0], group_id=second.group_id, meeting_links=(invalid,))</span>
+<span>+    judge = _Judge(replace(answer, groups=(*answer.groups, second_answer)))</span>
+<span>+    requests = _Requests(inputs)</span>
+<span>+</span>
+<span>+    await NoteReconnectionService(requests, judge, 1)(_payload())</span>
+<span>+</span>
+<span>+    assert requests.sent == [</span>
+<span>+        ReconnectionResult(</span>
+<span>+            inputs.request_id, inputs.input_version, &quot;FAILED&quot;, (), &quot;RECONNECTION_FAILED&quot;</span>
+<span>+        )</span>
+<span>+    ]</span>
+<span>+</span>
+<span>+</span>
+<span>+@pytest.mark.asyncio</span>
+<span>+async def test_요청_실행_기한이_지나면_정상_빈_결과_대신_실패를_보냅니다() -&gt; None:</span>
+<span>+    class WaitingJudge:</span>
+<span>+        async def reconnect(self, inputs: NoteReconnection) -&gt; ReconnectionResult:</span>
+<span>+            return await asyncio.Future[ReconnectionResult]()</span>
+<span>+</span>
+<span>+    inputs = _input()</span>
+<span>+    requests = _Requests(inputs)</span>
+<span>+    async with asyncio.timeout(1):</span>
+<span>+        await NoteReconnectionService(requests, WaitingJudge(), 0.01)(_payload())</span>
+<span>+</span>
+<span>+    assert requests.sent == [</span>
+<span>+        ReconnectionResult(</span>
+<span>+            inputs.request_id, inputs.input_version, &quot;FAILED&quot;, (), &quot;RECONNECTION_FAILED&quot;</span>
+<span>+        )</span>
+<span>+    ]</span>
 <span>diff --git a/tests/unit/infrastructure/test_analysis_queue_consumer.py b/tests/unit/infrastructure/test_analysis_queue_consumer.py</span>
 <span>index e79963561..c9056ea70 100644</span>
 <span>--- a/tests/unit/infrastructure/test_analysis_queue_consumer.py</span>
@@ -1694,57 +1750,7 @@
 <span>+            [&quot;analysis&quot;],</span>
 <span>+            [&quot;r1&quot;],</span>
 <span>+        )</span>
-<span>+        await _stopped_run(run, client)</span></pre></details><details><summary>dev 대비 APP-1253 전체 diff</summary><pre><span>diff --git a/docs/issues/APP-1253-note-deletion-cleanup/plan.md b/docs/issues/APP-1253-note-deletion-cleanup/plan.md</span>
-<span>new file mode 100644</span>
-<span>index 000000000..c7e577f1b</span>
-<span>--- /dev/null</span>
-<span>+++ b/docs/issues/APP-1253-note-deletion-cleanup/plan.md</span>
-<span>@@ -0,0 +1,44 @@</span>
-<span>+# APP-1253 회의 삭제 시 프로젝트 지식 색인과 진행 중 작업 파생물 정리</span>
-<span>+</span>
-<span>+- 이슈: [APP-1253](https://linear.app/minswon/issue/APP-1253)</span>
-<span>+- spec: docs `origin/docs/app-1255/deletion-reconnection-registration:projects/PRO-48-명제·관계-온톨로지와-AI-workflow-품질-고도화/spec/APP-1253/spec.md` @ `86a677542e7fd2bb612e34eb3a180bf58ab3863f`</span>
-<span>+- APP 브랜치: `feature/app-1253/note-deletion-cleanup` — 기존 삭제 구현을 인계받아 같은 브랜치에서 진행한다.</span>
-<span>+- 검증: `uv run ruff check . &amp;&amp; uv run mypy &amp;&amp; uv run lint-imports --cache-dir .cache/import-linter &amp;&amp; uv run pytest`</span>
-<span>+</span>
-<span>+삭제 정리와 제한된 그룹 재연결을 분리한다. Server 계약은 docs `origin/docs/app-1251/unrestricted-note-deletion` @ `c2dd8ab638209de3b9aae89e0a60d65cb3620b31`의 `contracts/server-ai.md`와 실제 Server input/result fixture로 고정한다. 그룹 실험 4/4와 Sol 독립 3회 검증은 의미 판정의 근거이며 제품 API·DB 성공을 대신하지 않는다.</span>
-<span>+</span>
-<span>+사용자가 회의 상태 제한 해제와 고아 데이터 없는 삭제를 요청했다. 서버 APP-1251이 삭제 커밋으로 오른 프로젝트 승인 판과 프로젝트 ID를 NOTE_DELETED에 추가한다. 기존 봉투도 계속 받는다.</span>
-<span>+</span>
-<span>+## 순서</span>
-<span>+</span>
-<span>+1. 선택적인 프로젝트 ID·승인 판을 삭제 DTO에 추가하고, 삭제 저장소에서 프로젝트 색인을 무효화한다. 기존 프로젝트 버전 행의 replacing_version을 삭제 판으로 올려 늦은 옛 판의 쓰기를 거절한다. 이미 삭제 이후 판을 읽는 갱신이 진행 중이면 해당 갱신의 페이지를 지우지 않는다. 서버의 삭제 변경 이력이 제거할 항목을 전달한다. 옛 갱신의 advance_version도 새 판을 덮지 못하게 한다.</span>
-<span>+2. 독립 tester가 실제 PG에서 기존 봉투·중복 삭제·다른 프로젝트 보존·늦은 색인 쓰기·새 판 갱신을 검증한다. 린트·타입·의존·pytest를 실행한다.</span>
-<span>+3. NOTE_DELETED가 지운 임베딩을 지연 색인 쓰기가 되살리지 못하게 한다. 삭제 표식 ORM을 의존 없는 기록 모듈로 분리하고 기존 DAO의 공개 import는 유지한다. 전사 재적재·실시간 배치·명제 upsert·안건 제목 저장은 삭제와 같은 회의 advisory lock을 잡은 뒤 표식을 확인한다. 삭제 표식이 있으면 쓰지 않는다. 기존 UPDATE 전용 임베딩 저장은 행을 새로 만들지 않는지 확인한다. 새 큐·표·상수·삭제 관리 상태는 추가하지 않는다. 이 단계는 `tests/integration/test_deleted_note_index_writes.py`에서 삭제 이벤트 처리 후 지연 쓰기·저장 중 삭제 경합·다른 회의 보존을 실제 PG로 검증하고 관련 기존 색인 회귀를 실행한다. 원문은 복원하지 않으며 되돌리기는 이 차단 보강만 제거한다.</span>
-<span>+</span>
-<span>+## 질의와 예산</span>
-<span>+</span>
-<span>+| 호출 | 질의 | 빈도·예산 |</span>
-<span>+|---|---|---|</span>
-<span>+| 삭제 알림 | 프로젝트 버전 PK에 조건부 upsert, 갱신한 프로젝트의 색인 삭제 | 회의 삭제당 1회, 항목 1,000개 기준 1초 이내를 시험 환경에서 확인 |</span>
-<span>+| 색인 완료 | 버전 PK에 승인 판 조건부 upsert | 기존 호출 횟수 유지, 외부 호출 없는 단일 질의 |</span>
-<span>+| 회의 색인 삽입·교체 | 기존 회의 advisory lock 후 deleted_notes PK 존재 확인 | 쓰기 트랜잭션마다 확인 1회, 모델 호출은 트랜잭션 밖에서 유지 |</span>
-<span>+</span>
-<span>+새 테이블·인덱스·상수는 없다. 기존 삭제 표식과 회의 파생물 재정리 경로를 유지한다. 개인 대화와 다른 프로젝트를 삭제하지 않는다.</span>
-<span>+</span>
-<span>+## 참조 입력 정리 보강</span>
-<span>+</span>
-<span>+삭제 회의를 prior_notes로 복사한 생존 회의 run도 전체 삭제한다. get_or_create는 소유 회의와 prior_notes의 삭제 표식을 함께 확인하고, 동일 advisory lock을 정렬된 한 질의로 취득하여 삭제와 스냅샷 저장의 경합을 막는다. 기존 재정리 sweep도 참조 run을 찾는다. 새 이벤트·테이블·색인은 추가하지 않는다. 삭제당 스냅샷 1,000개를 기준으로 1초 예산을 확인하며, 독립 tester가 기존/참조/무관 run 보존·삭제 순서·재저장을 검증한다.</span>
-<span>+</span>
-<span>+## 전용 재연결 단계</span>
-<span>+</span>
-<span>+4. 기존 분석 큐에 `NOTE_DELETION_RECONNECTION_REQUESTED` 처리기를 함께 등록한다. application DTO·port·서비스는 제한된 생존 그룹과 결과만 다룬다. `infrastructure/server/note_reconnections.py`는 전용 input GET과 result POST를 호출하고, `schemas/note_reconnections.py`가 camelCase와 내부 값을 변환한다. `infrastructure/agent/analysis/note_reconnection.py`는 고정 실험의 그룹 프롬프트로 한 요청을 판정한다. 일반 분석·스냅샷·단일 previous 선택기를 호출하지 않는다. 기존 container와 큐의 가시성 연장·worker 수를 그대로 쓴다. 새 큐·표·원장·분석 flag는 없다.</span>
-<span>+</span>
-<span>+   입력과 결과의 requestId/inputVersion, 그룹 전수 포함, 그룹 내 successor→predecessor, 엄격한 이전 시각, 확정 항목 ID·revision·source 근거 sequence를 검증한다. 안건이 포함하는 명제도 명제 범위에 포함한다. 유효한 후보 쌍이 없으면 모델을 호출하지 않고 명시적 빈 그룹 결과를 보낸다. 다중 간선을 배열로 보존하며 실패는 전체 FAILED로 보내고 일부만 적용하지 않는다. 취소와 HTTP 오류는 실패한 빈 성공으로 바꾸지 않는다.</span>
-<span>+</span>
-<span>+   모델은 기존 meeting-analysis 정책 파일에 별도 호출 자리만 추가한다: 실험과 같은 luna/medium, 호출 90초, SDK 재시도 0, 한 요청 실행은 기존 300초 상한. 모델 재시도는 추가하지 않고 실패를 Server에 전송한다. 전송 실패는 기존 SQS 재배달/DLQ 정책에 맡긴다. 독립 원장이 없으므로 중복 전달의 모델 호출 중복은 허용하고 결과 적용 멱등성은 Server가 보장한다.</span>
-<span>+</span>
-<span>+   GET404는 해당 endpoint의 MEETING_ANALYSIS_REQUEST_NOT_FOUND만 종결한다. POST204와 MEETING_ANALYSIS_CONFLICT 409, 요청 소멸 404는 종결하며, 알 수 없는 404·400·5xx·전송 실패는 메시지를 남긴다. 모든 AI 소비자 배포 준비 전 Server 발행은 보류한다.</span>
-<span>+</span>
-<span>+   검증은 실제 Server fixture 왕복, HTTP 오류 분류, 그룹 교차·누락·중복·revision·시간·근거 거절, fan-in/out 보존, 후보 없는 모델 무호출, 모델 실패·취소, 같은 큐의 두 이벤트 라우팅과 기존 일반 분석 회귀다. `uv run pytest tests/unit/...`의 새 전용 테스트와 관련 queue/container 테스트, ruff·mypy·lint-imports를 실행한다. 실제 Server와의 pair 검사는 별도 기록하며 대역 검사를 통합 성공으로 보고하지 않는다.</span>
-<span>+</span>
-<span>+5. 단계 diff 확인 뒤 독립 tester와 전체 검사·Codex pair 리뷰를 진행한다. Claude 비용 상한에 따라 사용자 지시대로 Codex를 쓴다. 임베딩 쓰기 테스트의 삭제 lock 경합을 실제 PG에서 보강하고 사용하지 않는 테스트 필드와 배치 건너뜀 설명만 정리한다. 프로젝트 승계 항목·요약·사용자 관계 조작은 변경하지 않는다. 병합·배포는 하지 않는다.</span>
-<span>diff --git a/src/heymoa/application/dto/note_reconnection.py b/src/heymoa/application/dto/note_reconnection.py</span>
+<span>+        await _stopped_run(run, client)</span></pre></details><details><summary>dev 대비 제품·테스트 전체 diff (문서는 PR에서 확인)</summary><pre><span>diff --git a/src/heymoa/application/dto/note_reconnection.py b/src/heymoa/application/dto/note_reconnection.py</span>
 <span>new file mode 100644</span>
 <span>index 000000000..f202dd564</span>
 <span>--- /dev/null</span>
@@ -4315,10 +4321,10 @@
 <span>             load_policies().meeting_analysis.meeting_links.candidate.prompt,</span>
 <span>diff --git a/tests/unit/infrastructure/server/test_note_reconnections.py b/tests/unit/infrastructure/server/test_note_reconnections.py</span>
 <span>new file mode 100644</span>
-<span>index 000000000..6d23a645e</span>
+<span>index 000000000..8e608a8bb</span>
 <span>--- /dev/null</span>
 <span>+++ b/tests/unit/infrastructure/server/test_note_reconnections.py</span>
-<span>@@ -0,0 +1,188 @@</span>
+<span>@@ -0,0 +1,244 @@</span>
 <span>+import asyncio</span>
 <span>+import json</span>
 <span>+from dataclasses import replace</span>
@@ -4507,6 +4513,62 @@
 <span>+    requests, judge = _Requests(None), _Judge(_result())</span>
 <span>+    assert await NoteReconnectionService(requests, judge, 1)(_payload())</span>
 <span>+    assert (judge.calls, requests.sent) == (0, [])</span>
+<span>+</span>
+<span>+</span>
+<span>+@pytest.mark.asyncio</span>
+<span>+@pytest.mark.parametrize(&quot;failed_method&quot;, [&quot;GET&quot;, &quot;POST&quot;])</span>
+<span>+async def test_전송_실패는_큐가_재배달하도록_호출자에게_전파합니다(failed_method: str) -&gt; None:</span>
+<span>+    def transport(request: httpx.Request) -&gt; httpx.Response:</span>
+<span>+        if request.method == failed_method:</span>
+<span>+            raise httpx.ConnectError(&quot;Server 연결 실패&quot;, request=request)</span>
+<span>+        return httpx.Response(200, json=json.loads((FIXTURES / &quot;input.json&quot;).read_text()))</span>
+<span>+</span>
+<span>+    async with httpx.AsyncClient(</span>
+<span>+        base_url=&quot;https://server&quot;, transport=httpx.MockTransport(transport)</span>
+<span>+    ) as client:</span>
+<span>+        service = NoteReconnectionService(</span>
+<span>+            HttpNoteReconnectionRequests(client), _Judge(_result()), 1</span>
+<span>+        )</span>
+<span>+        with pytest.raises(httpx.ConnectError, match=&quot;Server 연결 실패&quot;):</span>
+<span>+            await service(_payload())</span>
+<span>+</span>
+<span>+</span>
+<span>+@pytest.mark.asyncio</span>
+<span>+async def test_두_그룹_중_한_그룹의_revision이_틀리면_전체를_실패로_보냅니다() -&gt; None:</span>
+<span>+    inputs, answer = _input(), _result()</span>
+<span>+    second = replace(inputs.groups[0], group_id=&quot;0000000000001&quot;)</span>
+<span>+    inputs = replace(inputs, groups=(*inputs.groups, second))</span>
+<span>+    link = answer.groups[0].meeting_links[0]</span>
+<span>+    invalid = replace(link, source=replace(link.source, revision=link.source.revision + 1))</span>
+<span>+    second_answer = replace(answer.groups[0], group_id=second.group_id, meeting_links=(invalid,))</span>
+<span>+    judge = _Judge(replace(answer, groups=(*answer.groups, second_answer)))</span>
+<span>+    requests = _Requests(inputs)</span>
+<span>+</span>
+<span>+    await NoteReconnectionService(requests, judge, 1)(_payload())</span>
+<span>+</span>
+<span>+    assert requests.sent == [</span>
+<span>+        ReconnectionResult(</span>
+<span>+            inputs.request_id, inputs.input_version, &quot;FAILED&quot;, (), &quot;RECONNECTION_FAILED&quot;</span>
+<span>+        )</span>
+<span>+    ]</span>
+<span>+</span>
+<span>+</span>
+<span>+@pytest.mark.asyncio</span>
+<span>+async def test_요청_실행_기한이_지나면_정상_빈_결과_대신_실패를_보냅니다() -&gt; None:</span>
+<span>+    class WaitingJudge:</span>
+<span>+        async def reconnect(self, inputs: NoteReconnection) -&gt; ReconnectionResult:</span>
+<span>+            return await asyncio.Future[ReconnectionResult]()</span>
+<span>+</span>
+<span>+    inputs = _input()</span>
+<span>+    requests = _Requests(inputs)</span>
+<span>+    async with asyncio.timeout(1):</span>
+<span>+        await NoteReconnectionService(requests, WaitingJudge(), 0.01)(_payload())</span>
+<span>+</span>
+<span>+    assert requests.sent == [</span>
+<span>+        ReconnectionResult(</span>
+<span>+            inputs.request_id, inputs.input_version, &quot;FAILED&quot;, (), &quot;RECONNECTION_FAILED&quot;</span>
+<span>+        )</span>
+<span>+    ]</span>
 <span>diff --git a/tests/unit/infrastructure/test_analysis_queue_consumer.py b/tests/unit/infrastructure/test_analysis_queue_consumer.py</span>
 <span>index e79963561..c9056ea70 100644</span>
 <span>--- a/tests/unit/infrastructure/test_analysis_queue_consumer.py</span>

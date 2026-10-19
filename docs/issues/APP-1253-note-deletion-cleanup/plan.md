@@ -1,7 +1,7 @@
 # APP-1253 회의 삭제 시 프로젝트 지식 색인과 진행 중 작업 파생물 정리
 
 - 이슈: [APP-1253](https://linear.app/minswon/issue/APP-1253)
-- spec: docs `origin/docs/app-1255/deletion-reconnection-registration:projects/PRO-48-명제·관계-온톨로지와-AI-workflow-품질-고도화/spec/APP-1253/spec.md` @ `86a677542e7fd2bb612e34eb3a180bf58ab3863f`
+- spec: docs `origin/docs/app-1255/deletion-reconnection-registration:projects/PRO-48-명제·관계-온톨로지와-AI-workflow-품질-고도화/spec/APP-1253/spec.md` @ `6897324`. 마감 보정은 `docs/app-1253/deletion-finalization`에서 통합한다.
 - APP 브랜치: `feature/app-1253/note-deletion-cleanup` — 기존 삭제 구현을 인계받아 같은 브랜치에서 진행한다.
 - 검증: `uv run ruff check . && uv run mypy && uv run lint-imports --cache-dir .cache/import-linter && uv run pytest`
 
@@ -41,11 +41,14 @@
 
    검증은 실제 Server fixture 왕복, HTTP 오류 분류, 그룹 교차·누락·중복·revision·시간·근거 거절, fan-in/out 보존, 후보 없는 모델 무호출, 모델 실패·취소, 같은 큐의 두 이벤트 라우팅과 기존 일반 분석 회귀다. `uv run pytest tests/unit/...`의 새 전용 테스트와 관련 queue/container 테스트, ruff·mypy·lint-imports를 실행한다. 실제 Server와의 pair 검사는 별도 기록하며 대역 검사를 통합 성공으로 보고하지 않는다.
 
-5. 단계 diff 확인 뒤 독립 tester와 전체 검사·Codex pair 리뷰를 진행한다. Claude 비용 상한에 따라 사용자 지시대로 Codex를 쓴다. 임베딩 쓰기 테스트의 삭제 lock 경합을 실제 PG에서 보강하고 사용하지 않는 테스트 필드와 배치 건너뜀 설명만 정리한다. 프로젝트 승계 항목·요약·사용자 관계 조작은 변경하지 않는다. 병합·배포는 하지 않는다.
+5. 단계 diff 확인 뒤 독립 tester와 전체 검사·Codex pair 리뷰를 진행한다. Claude 비용 상한에 따라 사용자 지시대로 Codex를 쓴다. 임베딩 쓰기 테스트의 삭제 lock 경합을 실제 PG에서 보강하고 사용하지 않는 테스트 필드와 배치 건너뜀 설명만 정리한다. 프로젝트 승계 항목·요약·사용자 관계 조작은 변경하지 않는다. 사용자의 후속 마감 지시에 따라 docs와 구현 PR을 병합하고 이슈를 종료한다. 운영 배포는 제외한다. 기존 dev 기반 plan과 명시적인 PR 요청을 따라 APP→dev PR로 마감하며, 현재 전역 registry의 PRO 경유 설정으로 경로를 바꾸지 않는다.
 
 ## 구현 검토 checkpoint
 
 - 전용 API 경계 `5847a7b5`, 그룹 모델 `ed220741`, 큐 조립 `f7eb3035`, 정책 테스트 보강 `f9278f9e`, 삭제 잠금 경합 검증 `dd271a42`를 로컬 커밋했다. [구조·전체 diff 페이지](artifact.html)와 [Codex 리뷰](review.md)에서 확인한다.
 - 전체 pytest는 f9278f9e에서 4,871 passed/기존 1 xfailed. 이후 설명·로그·테스트 보강은 실제 PG14개와 호출부174개로 확인했다. 잠금을 메모리에서 제거한 변이는 새8개가 모두 검출했다. 합산을 전체 테스트 수로 주장하지 않는다.
 - 실제 Server 이미지 app1251-0a5c77f + AI 이미지 app1253-f7eb303의 SQS→GET200→대역 모델→POST204→공개 조회2/2, 중복·추가삭제·무후속 no-op와 승계 행 불변을 확인했다. 모델 실호출은0이며 pair 전체 스위트 완료와 구분한다.
-- 독립 Codex는 dd271a42의 제품 전체와 보강을 대조해 합의했고 기존 P3 세 건을 종결했다. 이는 독립 tester를 대체하지 않는다. 사용자 diff 확인 후 tester 단계로 넘어간다. 제품 코드 push·병합·배포·Server 발행은 보류한다.
+- 독립 Codex는 dd271a42의 제품 전체와 보강을 대조해 합의했고 기존 P3 세 건을 종결했다. 이는 PR 전 검토이며 정식 PR 리뷰와 구분한다.
+- 사용자 diff 확인 뒤 독립 tester가 `b6926b2`에 실패 경계4개를 추가했다. 단위160개×2, 실제 PG43개×동일 DB2회와 메모리 변이3종의 실패 검출을 확인했다. [독립 tester 보고서](tester.md)를 별도로 남긴다.
+- 최신 origin/dev `d44b14a7` 위 전체 검사에서 ruff·format·mypy·의존 검사 및 pytest4,883 passed/기존1 xfailed를 확인했다. Server `app1251-0a5c77f`와 AI `app1253-dd271a42` 이미지의 pair 전체100개가 통과했다. Server PR의 후속 수정 이미지는 별도 재검증하며 이 결과에 포함하지 않는다.
+- 공동 docs를 먼저 병합한 뒤 각 구현 PR을 dev에 병합한다. 모든 AI 소비자가 새 이벤트를 처리할 수 있기 전 Server 이벤트 발행과 운영 배포는 보류한다.
