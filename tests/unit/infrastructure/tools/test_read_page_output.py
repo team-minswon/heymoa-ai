@@ -22,18 +22,53 @@ def _shown(name: str, result: ToolResult) -> str:
 
 
 @pytest.mark.parametrize("domain", ["knowledge", "proposal"])
+@pytest.mark.parametrize("nodes_first", [False, True])
 async def test_큰_참조표보다_관계_이유를_먼저_보이고_원본과_이어읽기는_보존한다(
     domain: str,
+    nodes_first: bool,
 ) -> None:
     args, page = _high_degree_page(domain)
     rows = "items" if domain == "knowledge" else "proposals"
     matched = "matchedItemIds" if domain == "knowledge" else "matchedProposalIds"
     page["relations"] = page["relations"][:50]
     page[rows] = page[rows][:51]
-    page[matched] = []
-    page["continuations"] = page["continuations"][:1]
+    references = [
+        item["reference"]
+        if domain == "knowledge"
+        else {"proposalId": item["proposalId"], "revision": 1}
+        for item in page[rows]
+    ]
+    ids = [
+        reference["itemId" if domain == "knowledge" else "proposalId"] for reference in references
+    ]
+    for index, relation in enumerate(page["relations"]):
+        relation.update(source=references[0], target=references[index + 1])
+    page[matched] = ids[1:4]
+    id_key = "itemIds" if domain == "knowledge" else "proposalIds"
+    position_key = "afterRelationId" if domain == "knowledge" else "afterSequence"
+    page["continuations"] = [
+        {
+            id_key: ids[:1],
+            position_key: "0000000000450" if domain == "knowledge" else 450,
+            "remainingHops": 3,
+            "hopOffset": 0,
+        },
+        *[
+            {
+                id_key: ids[index : index + 20],
+                position_key: None if domain == "knowledge" else 0,
+                "remainingHops": 2,
+                "hopOffset": 1,
+            }
+            for index in range(1, 51, 20)
+        ],
+    ]
     page["relations"][0]["reason"] = "최초 승인자를 중복 배정할 수 없습니다."
+    if nodes_first:
+        page = {rows: page[rows], **{key: value for key, value in page.items() if key != rows}}
     args["limit"] = 50
+    args["items" if domain == "knowledge" else "proposals"] = ids[:1]
+    args["target_items" if domain == "knowledge" else "target_proposals"] = ids[1:4]
     name = f"workspace_{domain}_relations"
 
     requests, result = await _read(name, args, page)
@@ -45,6 +80,7 @@ async def test_큰_참조표보다_관계_이유를_먼저_보이고_원본과_�
     assert result.text.index('"relations"') < result.text.index('"references"')
     assert page["relations"][0]["reason"] in shown
     assert json.dumps(page["continuations"], ensure_ascii=False) in shown
+    assert json.dumps(page[matched], ensure_ascii=False) in shown
     assert result.notice in shown
     assert "보이지 않은 본문도 건너뜁니다" in result.notice
     assert "같은 시작·필터·기존 페이지 위치" in result.notice
@@ -83,21 +119,47 @@ async def test_잘린_전사_페이지를_줄여_다시_읽을_때_끝_경계와
     assert small_requests[0].url.params["throughSequence"] == "600"
 
 
-@pytest.mark.parametrize("part", ["item", "evidence"])
+@pytest.mark.parametrize("part", ["item", "evidence", "proposal", "citation"])
 async def test_직접_항목이나_근거_하나가_길어도_선택판과_독립_페이지_위치를_안내와_함께_남긴다(
     part: str,
 ) -> None:
-    page = _source()
-    if part == "item":
-        page["item"]["content"] = "긴 명제" * RENDERING.tool_result_chars
+    text = "긴 원문" * RENDERING.tool_result_chars
+    if part in {"proposal", "citation"}:
+        name, args = "workspace_note_proposal", {"note": "N1", "proposal": "D1"}
+        page = {
+            "citations": [{"text": text if part == "citation" else "근거"}],
+            "proposal": {
+                "content": text if part == "proposal" else "결정",
+                "revision": 7,
+                "proposalId": "0PR0P0SA10001",
+            },
+            "agendas": [],
+            "hasMoreEvidence": True,
+            "nextCitationId": "0C1TAT10N0001",
+            "hasMoreAgendas": True,
+            "nextAgendaId": "0AGENDA000001",
+        }
+        selected = '"revision": 7'
+        cursors = ["0C1TAT10N0001", "0AGENDA000001"]
     else:
-        page["evidence"]["items"][0]["text"] = "긴 원문" * RENDERING.tool_result_chars
-    name = "workspace_project_item"
-    requests, result = await _read(name, {"project": "P1", "item": "K1"}, page)
+        name, args = "workspace_project_item", {"project": "P1", "item": "K1"}
+        page = _source()
+        if part == "item":
+            page["item"]["content"] = text
+        else:
+            page["evidence"]["items"][0]["text"] = text
+        selected = '"K1"'
+        cursors = ["0RE1AT10N0001", "0EV1DENCE0001", "0S0RCE0000001"]
+    requests, result = await _read(name, args, page)
     shown = _shown(name, result)
+    assert {
+        key: value
+        for key, value in json.loads(result.text).items()
+        if key not in {"references", "pagePositions"}
+    } == page
     assert (len(requests), result.failed) == (1, False)
-    assert all(cursor in shown for cursor in ["0RE1AT10N0001", "0EV1DENCE0001", "0S0RCE0000001"])
-    assert '"K1"' in shown
+    assert all(cursor in shown for cursor in cursors)
+    assert selected in shown
     assert "보인 구간만 근거" in result.notice
     assert result.notice in shown
 
