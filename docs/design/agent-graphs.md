@@ -249,7 +249,7 @@ stateDiagram-v2
 | 탐색 agent | 도구 | 보이는 조건 |
 |---|---|---|
 | `meetings` | 저장 요약·전사/명제/안건 검색·명시적 원문 열기, `heymoa.note_reads`의 직접/관계 페이지, `heymoa.meeting_reads`의 회의 목록·outgoing 연결 | 늘 |
-| `knowledge` | `project.knowledge`의 승인 지식 목록·직접 항목·다중 홉·개념 요약 | 선택 프로젝트가 있을 때(`requires_projects`) |
+| `knowledge` | `project.knowledge`의 승인 지식 목록·직접 항목·다중 홉 | 선택 프로젝트가 있을 때(`requires_projects`) |
 | `workspace` | `heymoa.reads`의 업무·사람·상태 조회, `heymoa.meeting_reads`의 회의 목록·outgoing 연결 | 늘 |
 
 ## handoff 서브그래프
@@ -429,7 +429,7 @@ profile 은 사용자가 지금 있는 페이지(활성 범위)마다 하나이�
 직결하고(`direct_tools` 갈래) 지시문은 `delegation.direct_prompt`(`chat/scoped`)를 쓴다. 왜 맡기는지와 되돌리는
 조건은 [ADR](../decisions/2026-10-01-chat-delegates-to-explorers.md).
 
-`project.knowledge` 묶음은 승인 지식의 목록·직접 항목·관계·개념 요약을 나눈다. 목록의 페이지 위치와
+`project.knowledge` 묶음은 승인 지식의 목록·직접 항목·관계를 나눈다. 목록의 페이지 위치와
 직접 항목의 관계·근거·출처 페이지는 별개이며, 필요한 페이지의 위치만 같은 조건·승인 판에 유지한다.
 
 | 모델 도구 | 반환 자료와 이어읽기 |
@@ -437,7 +437,6 @@ profile 은 사용자가 지금 있는 페이지(활성 범위)마다 하나이�
 | `workspace_project_knowledge` | v2 승인 목록. `nextItemId`와 `approvalVersion`을 유지한다. 각 항목의 상세를 자동으로 전부 읽지 않는다. |
 | `workspace_project_item` | 알려진 승인 항목의 선택판과 관계·근거·출처. 세 페이지의 위치가 독립이다. |
 | `workspace_knowledge_relations` | server가 여러 홉을 확장한 부분 그래프. 방향·종류·현재성은 경로 조건이고 `target_*`은 도달 후 일치 조건이다. 필요한 모든 continuation의 frontier·위치·남은 깊이를 이어 읽고 상대 `hopOffset`을 누적한다. |
-| `project_knowledge_summary` | 생성된 프로젝트 개념 요약. 목록·관계 원본과 구분해 상태와 갱신 여부를 읽는다. |
 
 `workspace_proposal_relations`는 회의 원본 명제의 별도 관계 원장을 읽는다. 승인 지식과 현재/과거 판을
 합치지 않는다. `TARGET_FOUND`는 첫 목표 발견이며 `DEPTH`와 제한 중단도 전체 탐색 소진과 다르다.
@@ -487,10 +486,10 @@ profile 은 사용자가 지금 있는 페이지(활성 범위)마다 하나이�
 
 | 대상 | 무엇을 묻나 | 도구 | 쓰는 조회 |
 |---|---|---|---|
-| 회의 분석 | 결론·결정·할 일·누가 맡았나 | `meeting_summary(note)` | server note context 의 분석. 전사는 안 싣는다 |
-| 명제 | 회의 중 정리된 결정·할 일·쟁점, 상태, 번복 | `proposals_search(queries, notes?)` · `proposal_open(item)` | 우리 명제 색인(`candidate_index`, 의미+표면 RRF) → server 명제 피드로 최신 판, 인용 sequence → 전사 구간 |
+| 회의 분석 | 결론·결정·할 일·누가 맡았나 | `meeting_summary(note)` | server meeting-review/summary의 저장 요약. 전사 context는 읽지 않는다 |
+| 명제 | 회의 중 정리된 결정·할 일·쟁점, 상태, 번복 | `proposals_search(queries, notes?)` · `proposal_open(item)` | 우리 명제 색인(`candidate_index`, 의미+표면 RRF)의 ID·판 후보 → v2 원본 조건 검사. `proposal_open`으로 이력을 요청했을 때만 명제 피드와 인용 전사 구간 |
 | 전사 | 누가 무슨 말을 했나, 원문, 분석에 없는 세부 | `transcripts_search(queries, notes?)` · `transcript_hop(note, at, looking_for)` | 우리 전사 색인(`transcript_units`, 정책 `TRANSCRIPT_SEARCH` 의 벡터+트라이그램 RRF) → 조각마다 후보 줄 하나. 열기는 server note context 의 전사(검색이 읽어 둔 캐시) |
-| 승인 지식 | 승인된 결정·할 일·관계·개념 요약 | `project_knowledge_*` | server knowledge 조회 |
+| 승인 지식 | 승인된 결정·할 일·관계 | `workspace_project_knowledge` · `workspace_project_item` · `workspace_knowledge_relations` | server v2 승인 목록·직접 항목·부분 그래프 |
 
 검색 둘은 질의 1~3개를 받아 질의마다 찾고 RRF 로 합친다(`application/services/rank_fusion.fuse_lists`). 전사 검색은
 찾은 조각을 그 회의 전사의 줄로 되짚어(시작 시각과 본문 앞부분이 같은 줄) 그중 질의 낱말과 가장 많이 겹치는 줄
