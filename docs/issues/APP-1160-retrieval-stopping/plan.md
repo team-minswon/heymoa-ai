@@ -161,6 +161,14 @@ flowchart LR
 - 검증: 실제 HTTP에서 review는 요약+tidy만, recent는 최대2회/최대N+1줄만 적재하고 /context가 없어야 한다. 끝난 회의·회의 중·빈 전사·후반 경계·순번 공백·화자 미지정·하나의 실패에도 다른 회의 보존을 확인한다. 이후 실험 pane이 전체 Agent의 loaded/exposed/HTTP를 재측정한다.
 - 되돌리기: 새 port/adapter와 두 보조 블록·대역을 함께 revert한다. 명시적인 전사 검색/원문 열기는 별도 소비자이며 이 단계의 0전사 주장은 요약/지도/review 경로만 뜻한다.
 
+### 13. 승인 지식 목록·직접 근거의 v2 페이지 소비
+
+- `heymoa/knowledge_reads.py`의 선언 두 개를 기존 `project.knowledge` 묶음에 연결한다. 목록은 `workspace_project_knowledge`, 알려진 항목은 `workspace_project_item`으로 구분하고 이전 `project_knowledge_read`는 카탈로그에서 교체한다. 기존 한 홉 도구의 공유 helper는 단계14까지 보존한다.
+- 공통 `heymoa/reads.py`에서 K 번호를 같은 프로젝트·승인 버전·revision의 원본 ID로 해석한다. raw ID는 명시한 프로젝트와 함께 받는다. 목록의 다음 위치에는 기존 approvalVersion을 유지한다.
+- 응답의 원본 필드는 삭제하지 않는다. 별도 번호표만 붙이고, 관계·근거·출처의 `hasMore/nextAfterId`와 항목 선택판을 긴 본문 앞에 둔다. 근거의 segmentId를 이어 읽기 ID로 대용하지 않는다. 페이지는 한 번만 읽고 자동 재조회·새 캐시·락은 추가하지 않는다.
+- 호출자는 카탈로그·root/knowledge 탐색의 기존 bundle·지도/지시문이다. 분석용 ProjectKnowledge port/DTO/renderer의 데이터 처리는 바꾸지 않는다.
+- 검증은 실제 ToolNode→AgentApi→HTTP 대역에서 v2 경로·K/ID·승인 판·독립 위치·원본 화자/출처·403/409/503·긴 본문 잘림을 확인한다. 기존 카탈로그/회의 읽기 회귀와 mypy/Ruff를 실행하고 독립 tester에 인계한다. 실제 서버 pair/LLM은 별도 최종 관문이다. 새 정책 상수는 없다.
+
 ### 이후 조회 모듈의 순서
 
 1. 알려진 안건·명제·승인 항목 ID와 근거 페이지, 전사 경계 페이지를 기존 어댑터·도구에서 연결한다.
