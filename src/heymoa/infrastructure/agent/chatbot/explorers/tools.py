@@ -64,7 +64,7 @@ def build_tools_node(
         messages = request.state[PROVIDER_MESSAGES]
         if _was_unavailable(call, messages):
             return refuse_call(call, STILL_UNAVAILABLE)
-        if _is_repeated(call, messages):
+        if _is_repeated(request):
             return refuse_call(call, await duplicate())
         if call["name"] in HOP_TOOLS and _hops_before(call, messages) >= max_hops:
             return refuse_call(call, HOP_DEPTH)
@@ -89,16 +89,21 @@ def _narrowed(request: ToolCallRequest) -> ToolCallRequest:
     return request.override(tool_call={**call, "args": {**call["args"], "notes": list(notes)}})
 
 
-def _is_repeated(call: Mapping[str, Any], messages: Sequence[AnyMessage]) -> bool:
-    """이 응답 앞의 응답들이 같은 도구를 같은 인자로 이미 불렀나. 이 응답 안의 형제 호출은 안 봅니다."""
+def _is_repeated(request: ToolCallRequest) -> bool:
+    """현재 호출 앞의 조회를 같은 맡은 회의 범위에서 비교합니다."""
+    call = request.tool_call
+    messages = request.state[PROVIDER_MESSAGES]
     mark = fingerprint(call.get("name"), call.get("args"))
-    earlier = [
-        each
-        for message in messages[:-1]
-        if isinstance(message, AIMessage)
-        for each in message.tool_calls
-    ]
-    return any(fingerprint(each.get("name"), each.get("args")) == mark for each in earlier)
+    for message in messages:
+        if not isinstance(message, AIMessage):
+            continue
+        for each in message.tool_calls:
+            if message is messages[-1] and each.get("id") == call.get("id"):
+                return False
+            scoped = _narrowed(request.override(tool_call=each)).tool_call
+            if fingerprint(scoped.get("name"), scoped.get("args")) == mark:
+                return True
+    return False
 
 
 def _hops_before(call: Mapping[str, Any], messages: Sequence[AnyMessage]) -> int:
