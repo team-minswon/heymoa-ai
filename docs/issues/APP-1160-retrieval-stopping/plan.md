@@ -169,6 +169,15 @@ flowchart LR
 - 호출자는 카탈로그·root/knowledge 탐색의 기존 bundle·지도/지시문이다. 분석용 ProjectKnowledge port/DTO/renderer의 데이터 처리는 바꾸지 않는다.
 - 검증은 실제 ToolNode→AgentApi→HTTP 대역에서 v2 경로·K/ID·승인 판·독립 위치·원본 화자/출처·403/409/503·긴 본문 잘림을 확인한다. 기존 카탈로그/회의 읽기 회귀와 mypy/Ruff를 실행하고 독립 tester에 인계한다. 실제 서버 pair/LLM은 별도 최종 관문이다. 새 정책 상수는 없다.
 
+### 14. 승인 지식·원본 명제의 다중 홉 소비
+
+- `heymoa/graph_reads.py`에서 승인 관계와 회의 원본 관계 조회 두 개를 선언하고 기존 공통 AgentApi/ReadOp를 재사용한다. K/D 번호·원본 ID 배열을 같은 소속으로 해석하며 임의로 3개/8개만 남기지 않는다. 승인 번호는 동일 approvalVersion을 유지한다. 배열은 반복 query parameter로 전달한다.
+- 방향·관계 kinds·currentOnly는 경로 조건이고 target 종류/상태/담당/기한/ID는 도달 후 일치 조건이다. `stop_on_target=false`는 관련 전체 수집, true는 첫 목표 종료다. targetItemIds는 DB LIMIT 이전 이웃 필터나 의미 재정렬이 아니다.
+- 한 호출에 요청한 홉과 한 페이지만 읽는다. `truncated/stopReason/reachedDepth/relationQueries/matched.../continuations` 전부를 보존하고 긴 본문보다 앞에 싣는다. 이어 읽기는 각 continuation의 시작 ID·커서·remainingHops를 같은 조건으로 보내며 hopOffset은 보고 경로에 누적한다. 마지막 홉 부분 페이지도 remainingHops=1이다(서버4e89df87 정적 회신). 여러 continuation 가운데 하나를 소진했다고 전체 완료로 판단하지 않는다.
+- 기존 chat 전용 한 홉·구형 읽기 모듈과 전용 renderer를 제거한다. 분석용 GraphRetriever/ProjectKnowledge port와 순위 서비스는 유지한다. 새 서버 그래프 결과를 의미 순위로 오인하거나 새 reranker를 추가하지 않는다. 순위·후보 검증은 별도 단계다.
+- root/knowledge/meetings 지시문과 예시를 새 도구·페이지 절차로 맞춘다. 기존 explorer의 호출수 기반 한 걸음 제한은 전사 hop에만 유지한다. 그래프의 한 페이지를 한 깊이로 세면 고차수 이어 읽기가 조기에 차단되므로 새 그래프는 기존 턴 호출수/시간 예산과 server 홉 상한을 사용한다.
+- 검증: 다중 배열 wire·K/D 소속·버전 혼합·분기 continuation·마지막 홉·부분 목표 보존·종료 사유·긴 본문·403/409/503·취소를 HTTP 대역으로 확인한다. 원본 의미·누락 없음과 실제 SQL 비용은 실제 서버 pair/실험에서 별도 확인한다. 새 락·DB·cache·자동 재조회는 없다.
+
 ### 이후 조회 모듈의 순서
 
 1. 알려진 안건·명제·승인 항목 ID와 근거 페이지, 전사 경계 페이지를 기존 어댑터·도구에서 연결한다.
