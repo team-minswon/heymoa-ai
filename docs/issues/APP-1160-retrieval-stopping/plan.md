@@ -296,6 +296,14 @@ flowchart LR
 - 검증: `uv run pytest tests/unit/infrastructure/agent/chatbot/test_explorer_repeats.py tests/unit/infrastructure/agent/chatbot/test_explorers.py tests/unit/infrastructure/agent/chatbot/test_explorer_hops.py tests/unit/infrastructure/agent/chatbot/test_sequential_tools.py -m 'not eval and not integration and not e2e and not benchmark and not pair' -q`와 Ruff/format/mypy를 실행한다. 이전 `_is_repeated`를 레포 밖 프로세스에 복원해 중복3조건의 실제 검색 횟수 단언이 실패하는지 확인하고 독립 tester를 거친다. 대본이 중복을 직접 발생시킨 검사이므로 실제 모델의 반복 빈도 감소나 최종 답 품질로 세지 않는다. 전체 관문은 필요한 후속 구현을 묶어 실행한다.
 - 이 단계만 revert하면 이전 중복 판정으로 돌아간다. prompt·정책·API·DB·활성 모델과 기존bc/e88 실험군은 바꾸지 않는다.
 
+### 29. 프로젝트 업무 목록의 v2 조회 통일
+
+- `heymoa/reads.py`의 `workspace.project_tasks`는 v1 전체 목록을 읽으며 `explorers/workspace`도 프로젝트 전체 목록에 이 도구를 지시한다. 실제 도구·AgentApi·정규화에 합성80업무를 넣으면12642자 중4075자만 모델 입력에 남고 마지막 업무와 다음 위치는 없다. 기존 `workspace.search_tasks`에 project/limit을 주면 전체 수와 이어 읽기를 보존한다. 실제 workspace 탐색에서도 구형 도구가 바인딩되어 v1 요청을 보냄을 확인했다. 이는 client 출력·경로의 대본 재현이며 실제 server 조회량·LLM 선택 효과가 아니다.
+- 구형 ReadOp와 그곳에서만 쓰는 `_ProjectArgs`를 삭제하고 workspace 지시문을 프로젝트 조건도 `workspace_search_tasks`로 읽도록 고친다. 이미 있는 project·limit·cursor·전체 수를 사용하며 도구 별칭·자동 v1 우회·새 필터/API/DTO/정책을 추가하지 않는다. provider의 쓰기 준비·승인·내부 before 조회는 그대로 둔다. 코드와 활성 prompt의 배포 조합 확인은 기존 배포 경계를 따른다.
+- 변경 호출자는 공용 `heymoa.tool_specs`를 쓰는 root·workspace 탐색·provider 읽기다. 나머지 src/tests/benchmarks/docs에서 구형 이름 참조는 없음을 검색했다. `tests/unit/infrastructure/agent/chatbot/test_project_task_pages.py`에서 구형 호출은 실패 응답을 남기고 HTTP를 보내지 않는지, 직접/탐색의 기존 v2 도구는 같은 project·limit·다음 위치로 두 페이지를 읽고 전체 수·마지막 업무를 보존하는지 확인한다. 모델은 대본이므로 실제 질문의 자율 선택·전건 품질로 세지 않는다.
+- 검증: `uv run pytest tests/unit/infrastructure/agent/chatbot/test_project_task_pages.py tests/unit/infrastructure/agent/chatbot/test_workspace_direct.py tests/unit/infrastructure/tools/test_heymoa_reads.py tests/unit/infrastructure/tools/test_read_output_lanes.py -m 'not eval and not integration and not e2e and not benchmark and not pair' -q`와 Ruff/format/mypy, 독립 tester를 실행한다. 구형 ReadOp 복원 시 무제한 HTTP 차단 단언이 실패하는지 확인한다. 단계28/29를 합쳐 마지막 전체 검사·짝 검사·교차 리뷰를 수행한다.
+- 삭제 커밋만 revert하면 기존 도구와 안내로 돌아간다. DB·원본 자료·public 계약·운영 활성 prompt는 변경하지 않는다. 기존bc/e88 실험 archive와 도구 schema 비교는 그대로 고정하며 새 후보의 도구 감소를 별도 조건으로 기록한다.
+
 ### 이후 조회 모듈의 순서
 
 1. 알려진 안건·명제·승인 항목 ID와 근거 페이지, 전사 경계 페이지를 기존 어댑터·도구에서 연결한다.
