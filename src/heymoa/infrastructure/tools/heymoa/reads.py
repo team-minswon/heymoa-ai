@@ -202,10 +202,7 @@ def build_read(op: ReadOp, deps: ToolDeps) -> BaseTool:
         rows = data.get(op.rows) if op.rows and isinstance(data, Mapping) else None
         found = len(rows) if isinstance(rows, list) else None
         if "/query/" in op.path and isinstance(data, Mapping):
-            # 다음 위치가 긴 원문 뒤에서 잘리지 않게 앞에 싣습니다.
-            data = {k: v for k, v in data.items() if not isinstance(v, dict | list)} | {
-                k: v for k, v in data.items() if isinstance(v, dict | list)
-            }
+            data = _page_metadata_first(data)
         return succeeded_with(json.dumps(data, ensure_ascii=False), found=found)
 
     return StructuredTool.from_function(
@@ -214,6 +211,21 @@ def build_read(op: ReadOp, deps: ToolDeps) -> BaseTool:
         description=op.description,
         args_schema=op.args,
         response_format="content_and_artifact",
+    )
+
+
+def _page_metadata_first(data: Mapping[str, Any]) -> dict[str, Any]:
+    """다음 위치와 선택판이 긴 본문 뒤에서 잘리지 않게 앞에 싣습니다."""
+    proposal = data.get("proposal")
+    if isinstance(proposal, dict):
+        data = dict(data) | {
+            "proposal": {k: proposal[k] for k in ("proposalId", "revision") if k in proposal}
+            | proposal
+        }
+    return (
+        {k: v for k, v in data.items() if not isinstance(v, dict | list)}
+        | {k: v for k, v in data.items() if isinstance(v, dict)}
+        | {k: v for k, v in data.items() if isinstance(v, list)}
     )
 
 
