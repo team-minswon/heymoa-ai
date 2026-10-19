@@ -288,6 +288,14 @@ flowchart LR
 - 검증: `uv run pytest tests/unit/infrastructure/tools/test_transcript_passages.py tests/unit/infrastructure/tools/test_scope_boundary.py tests/unit/infrastructure/agent/chatbot/test_explorers.py -m 'not eval and not integration and not e2e and not benchmark and not pair' -q`와 Ruff/format/mypy, 독립 tester를 실행한다. 실제 모델이 실패를 부재/확정 원문으로 오인하는지는 별도 source-failure 실험으로 확인하며 도구 안내 검사를 의미 준수로 확대하지 않는다. 전체 통합검사는 이 단계와 필요한 후속 구현을 묶어 마지막에 실행한다.
 - 이 단계의 안내와 회귀 커밋만 revert하면 이전 검색 결과로 복구된다. DB·API·정책·활성 prompt·원본 자료는 변경하지 않는다. e88 실제 모델 비교는 별도 고정 archive를 그대로 사용한다.
 
+### 28. 탐색 Agent의 같은 응답·지정 회의 중복 조회 방지
+
+- `explorers/tools.py::_is_repeated`는 마지막 AI 응답을 제외하고 비교해 같은 응답 안의 동일 조회를 다시 실행한다. `_narrowed`가 현재 호출에만 지정 회의를 적용해 이전 호출의 원래 인자와 비교하므로, 회의를 맡긴 탐색에서는 같은 호출을 다음 응답에서 반복해도 통과한다. 고정ee38의 실제 runner·대본 모델·검색 port 기록에서 같은 응답/지정 회의 재호출/지정 회의로 같아지는 두 인자가 모두 실제 검색2회이고 서로 다른 질의도2회였다. 최초 범위 없는 검색의 scope-first 보충을1회로 잘못 가정한 측정 오류는 별도로 보존하고 명시 N1 조건에서 다시 확인했다.
+- `_is_repeated`가 현재 요청을 받고 이전 AI 호출부터 현재 call ID 직전까지만 확인하게 한다. 이전 호출도 기존 `_narrowed`를 통해 같은 맡은 회의 범위에서 비교한다. 현재 뒤의 형제 호출은 보지 않는다. 기존 fingerprint 형식·중복 안내·보고·읽기 상한을 재사용하고 별도 조회 기록·지문·캐시·공통 정규화·락을 만들지 않는다. raw 입력과 이력은 바꾸지 않으며 provider 쓰기·승인 경계와 다른 탐색 수명도 건드리지 않는다.
+- 유일 호출자는 같은 파일 `execute_once`다. `tests/unit/infrastructure/agent/chatbot/test_explorer_repeats.py`에서 실제 runner와 검색 도구를 연결해 같은 응답/지정 회의의 별도 응답/회피 인자 조합은 한 번만 읽고 두 tool_call 모두 답을 받는지 확인한다. 서로 다른 질의는 계속 실행되고 최초 근거가 다음 모델 입력에 남는지도 확인한다. 기존 실패 격리·취소·홉 상한 검사는 재사용한다.
+- 검증: `uv run pytest tests/unit/infrastructure/agent/chatbot/test_explorer_repeats.py tests/unit/infrastructure/agent/chatbot/test_explorers.py tests/unit/infrastructure/agent/chatbot/test_explorer_hops.py tests/unit/infrastructure/agent/chatbot/test_sequential_tools.py -m 'not eval and not integration and not e2e and not benchmark and not pair' -q`와 Ruff/format/mypy를 실행한다. 이전 `_is_repeated`를 레포 밖 프로세스에 복원해 중복3조건의 실제 검색 횟수 단언이 실패하는지 확인하고 독립 tester를 거친다. 대본이 중복을 직접 발생시킨 검사이므로 실제 모델의 반복 빈도 감소나 최종 답 품질로 세지 않는다. 전체 관문은 필요한 후속 구현을 묶어 실행한다.
+- 이 단계만 revert하면 이전 중복 판정으로 돌아간다. prompt·정책·API·DB·활성 모델과 기존bc/e88 실험군은 바꾸지 않는다.
+
 ### 이후 조회 모듈의 순서
 
 1. 알려진 안건·명제·승인 항목 ID와 근거 페이지, 전사 경계 페이지를 기존 어댑터·도구에서 연결한다.
