@@ -31,7 +31,7 @@ TRANSCRIPT_HEADER = "## 전사"
 
 def _note(snapshot: NoteSnapshotDto) -> str:
     """배포와 같은 요약 예산으로 렌더합니다."""
-    return notes.note_outline(snapshot, LIMIT)
+    return notes.saved_summary(snapshot.summary, LIMIT)
 
 
 def long_summary(decision_chars: int) -> NoteSummaryDto:
@@ -43,7 +43,12 @@ def long_summary(decision_chars: int) -> NoteSummaryDto:
 
 def test_진행_중_회의는_요약이_없다고_적는다() -> None:
     """`analysis`가 `null`인데 아무 말도 안 하면 모델이 "요약이 없다"를 스스로 못 압니다."""
-    text = _note(snapshot(status=MeetingStatus.IN_PROGRESS, summarized=False))
+    text = notes.scoped_index(
+        (snapshot(status=MeetingStatus.IN_PROGRESS, summarized=False),),
+        None,
+        ChatReferences(),
+        RENDERING.index_summary_chars,
+    )
 
     assert notes.NO_SUMMARY in text
 
@@ -188,7 +193,7 @@ def test_요약이_잘려도_절_순서가_그대로다() -> None:
     """자르는 자리가 뒤여야 앞 절이 남습니다."""
     text = _note(snapshot(summary=long_summary(20000)))
 
-    assert text.index(TITLE) < text.index("## 요약") < text.index("## 결정사항")
+    assert text.index("## 요약") < text.index("## 액션아이템") < text.index("## 결정사항")
 
 
 def test_요약_세_절이_비어_있으면_잘렸다는_표시가_안_붙는다() -> None:
@@ -197,7 +202,12 @@ def test_요약_세_절이_비어_있으면_잘렸다는_표시가_안_붙는다
 
 def test_끝난_회의에_요약이_없으면_진행_중이라고_하지_않는다() -> None:
     """요약이 없는 이유가 다르면 문장도 달라야 합니다. "진행 중" 은 끝난 회의에서 거짓말입니다."""
-    text = _note(snapshot(status=MeetingStatus.ENDED, summarized=False))
+    text = notes.scoped_index(
+        (snapshot(status=MeetingStatus.ENDED, summarized=False),),
+        None,
+        ChatReferences(),
+        RENDERING.index_summary_chars,
+    )
 
     assert (notes.SUMMARY_PENDING in text, notes.NO_SUMMARY in text) == (True, False)
 

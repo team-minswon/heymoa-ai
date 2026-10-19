@@ -24,7 +24,6 @@ __all__ = [
     "SCOPED_INDEX_NOTE",
     "SUMMARY_PENDING",
     "SUMMARY_CLIPPED",
-    "note_outline",
     "saved_summary",
     "TRANSCRIPT_WITHHELD",
     "index",
@@ -57,11 +56,6 @@ TRANSCRIPT_WITHHELD = (
     "이 회의의 저장된 요약입니다. 전사는 조회하지 않았습니다. "
     "누가 무엇을 말했는지는 transcripts_search 에 notes 로 이 회의 번호를 주어 찾습니다."
 )
-
-
-def note_outline(snapshot: NoteSnapshotDto, summary_chars: int) -> str:
-    """제목과 요약만입니다. 전사는 회의가 짧아도 싣지 않고 질의로 찾습니다."""
-    return f"# {snapshot.title}\n\n{_summary(snapshot, summary_chars)}"
 
 
 def saved_summary(summary: NoteSummaryDto | None, summary_chars: int) -> str:
@@ -147,12 +141,6 @@ def _index_line(each: NoteBriefDto, references: ChatReferences) -> str:
         f"{each.title} ({each.created_at[:10]}, "
         f"{each.status}, 요약 {'있음' if each.has_summary else '없음'})"
     )
-
-
-def _summary(snapshot: NoteSnapshotDto, summary_chars: int) -> str:
-    if snapshot.summary is None:
-        return SUMMARY_PENDING if snapshot.status is MeetingStatus.ENDED else NO_SUMMARY
-    return saved_summary(snapshot.summary, summary_chars)
 
 
 def _summary_text(summary: NoteSummaryDto) -> str:
