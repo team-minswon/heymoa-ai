@@ -301,10 +301,22 @@ async def test_회의_없는_대화에서도_멤버_이름이_든_검색어는_�
 
 
 async def test_멤버_손님을_못_읽으면_검색어를_안_보낸다() -> None:
-    web = _Web()
-    await _turn(_runner(_orchestrator(_web()), web, api=_api(fail=True)))
+    seen: list[str] = []
 
-    assert web.asked == []
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request.url.path.rsplit("/", 1)[-1])
+        return httpx.Response(503, json={})
+
+    web = _Web()
+    async with httpx.AsyncClient(
+        base_url="http://server", transport=httpx.MockTransport(handler)
+    ) as client:
+        events = await _turn(
+            _runner(_orchestrator(_web()), web, api=AgentApi(client, "token", None))
+        )
+
+    results = [event.status for event in events if isinstance(event, ToolFinished)]
+    assert (seen, web.asked, results) == (["members"], [], ["error"])
 
 
 @pytest.mark.parametrize(
