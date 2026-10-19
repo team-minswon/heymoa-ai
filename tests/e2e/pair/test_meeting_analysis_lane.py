@@ -13,6 +13,7 @@ from typing import Any
 import pytest
 
 from tests.e2e.pair.conftest import TASK_UTTERANCE, wait_until
+from tests.e2e.pair.test_knowledge_lane import _project_turn
 
 pytestmark = [pytest.mark.e2e, pytest.mark.pair]
 
@@ -553,3 +554,92 @@ def test_빈_회의_제목을_callback_헤드라인으로_채워_public에_보�
     raw = _callback_packet(server_sql, untitled_meeting, "SUMMARY")["result"]
     public = _response_data(server_api("GET", f"/v1/notes/{untitled_meeting}"))
     assert (bool(raw["headline"]), public["title"]) == (True, raw["headline"])
+
+
+def _outgoing_pages(
+    steps: list[dict[str, Any]],
+    server_api: Api,
+    turn_frames: Callable[[str], list[dict[str, Any]]],
+    fake_model: Callable[..., dict[str, Any]],
+) -> list[dict[str, Any]]:
+    since = fake_model("/seen")["count"]
+    fake_model("/configure", {"TOOLCALL": "1", "TOOLCALL_PLAN": json.dumps(steps)})
+    try:
+        frames = _project_turn(server_api, turn_frames)
+        batches = fake_model(f"/seen?since={since}")["inputs"]
+    finally:
+        fake_model("/configure", {})
+    items = [item for batch in batches if isinstance(batch, list) for item in batch]
+    calls = {
+        item["call_id"]
+        for item in items
+        if isinstance(item, dict)
+        and item.get("type") == "function_call"
+        and item.get("name") == "workspace_meeting_outgoing_links"
+    }
+    outputs = {
+        item["call_id"]: json.loads(item["output"])
+        for item in items
+        if isinstance(item, dict)
+        and item.get("type") == "function_call_output"
+        and item.get("call_id") in calls
+    }
+    assert (len(outputs), frames[-1]["event"]) == (len(steps), "message_end")
+    return list(outputs.values())
+
+
+@pytest.mark.parametrize("summary_only", [False, True], ids=["두원본", "요약원본만"])
+def test_회의_연결_도구가_실서버의_두_원본과_페이지를_보존합니다(
+    summary_only: bool,
+    next_meeting: str,
+    following_meeting: str,
+    server_sql: Sql,
+    server_api: Api,
+    turn_frames: Callable[[str], list[dict[str, Any]]],
+    fake_model: Callable[..., dict[str, Any]],
+) -> None:
+    """도구 선택은 대본이며, 분석 callback·조회 권한·다음 페이지·본문은 실제 서버 결과입니다."""
+    note = following_meeting if summary_only else next_meeting
+    summary = _callback_packet(server_sql, note, "SUMMARY")
+    relations = None if summary_only else _callback_packet(server_sql, note, "RELATIONS")
+    source = summary["result"]["agendaLinks"]
+    total = len(source) + (
+        len(relations["result"]["meetingLinks"]) + len(relations["result"]["conflicts"])
+        if relations
+        else 0
+    )
+    assert total > 0
+    position = {
+        "phase": "LINKS",
+        "request_id": relations["requestId"] if relations else None,
+        "summary_request_id": summary["requestId"],
+    }
+    args = {"project": "P1", "source_note": note, "limit": 1}
+    steps = [
+        {
+            "name": "workspace_meeting_outgoing_links",
+            "args": args | (position | {"after_link_index": index} if index else {}),
+        }
+        for index in range(total)
+    ]
+    pages = _outgoing_pages(steps, server_api, turn_frames, fake_model)
+    for index, page in enumerate(pages):
+        assert (page["phase"], page["requestId"], page["summaryRequestId"]) == (
+            "LINKS",
+            position["request_id"],
+            summary["requestId"],
+        )
+        rows = page["meetingLinks"] + page["agendaLinks"] + page["conflicts"]
+        assert [row["index"] for row in rows] == [index]
+        assert (page["hasMore"], page["nextLinkIndex"]) == (
+            index < total - 1,
+            index + 1 if index < total - 1 else None,
+        )
+    if relations:
+        conflicts = [row["link"] for page in pages for row in page["conflicts"]]
+        expected = relations["result"]["conflicts"]
+        assert len(conflicts) == len(expected) > 0
+        assert [link["target"]["type"] for link in conflicts] == ["APPROVED"] * len(expected)
+        assert [(link["reason"], link["evidenceSequences"]) for link in conflicts] == [
+            (link["reason"], link["evidenceSequences"]) for link in expected
+        ]
