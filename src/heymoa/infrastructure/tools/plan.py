@@ -46,7 +46,10 @@ class TodoArgs(BaseModel):
 
     id: str = Field(description="할 일 번호입니다. 예: t1")
     goal: str = Field(
-        description="탐색 agent 에게 주는 목표 한 줄입니다. 예: N1 에서 건우 님이 맡은 일과 기한"
+        description=(
+            "원 질문에서 이 탐색이 답할 항목과 범위만 적습니다. 질문에 없는 이유·기한·이력을 "
+            "추가하지 않습니다. 예: N1에서 건우 님이 맡은 일"
+        )
     )
     headline: str = Field(
         description=(
@@ -67,7 +70,7 @@ class TodoArgs(BaseModel):
 class Plan(BaseModel):
     """할 일 목록을 적습니다. 다시 부르면 목록을 통째로 바꿉니다(재계획).
 
-    서로 기다리지 않는 할 일은 함께 돌고, depends_on 이 있는 할 일은 앞 할 일이 끝난 뒤 돕니다.
+    준비된 할 일을 순서대로 실행하고, depends_on 이 있는 할 일은 앞 할 일이 끝난 뒤 돕니다.
     발견은 근거의 계획 절에 할 일마다 붙습니다.
     """
 
