@@ -15,6 +15,9 @@ class NoteDeletionDto:
     analysis_request_ids: tuple[str, ...] | None
     """`None` 이면 server 가 목록을 잘랐습니다. 보관된 입력 안의 note id 로 찾습니다(느린 길)."""
 
+    project_id: Tsid | None = None
+    project_approval_version: int | None = None
+
 
 class DeletedNoteRepository(Protocol):
     """저장 실패는 `StorageError`(`application/interfaces/storage.py`)로 올립니다."""

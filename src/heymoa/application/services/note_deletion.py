@@ -70,4 +70,16 @@ def _parse(payload: Mapping[str, Any]) -> NoteDeletionDto:
     if not isinstance(ids, list) or not all(isinstance(value, str) for value in ids):
         raise ValueError("NOTE_DELETED 의 analysisRequestIds 가 문자열 목록이 아닙니다")
     truncated = payload.get("analysisRequestIdsTruncated") is True
-    return NoteDeletionDto(note_id, deleted_at, None if truncated else tuple(ids))
+    project_id = payload.get("projectId")
+    version = payload.get("projectApprovalVersion")
+    if (project_id is None) != (version is None):
+        raise ValueError("NOTE_DELETED 의 프로젝트와 승인 판은 함께 있어야 합니다")
+    if version is not None and (type(version) is not int or version < 0):
+        raise ValueError("NOTE_DELETED 의 프로젝트 승인 판은 0 이상의 정수여야 합니다")
+    return NoteDeletionDto(
+        note_id,
+        deleted_at,
+        None if truncated else tuple(ids),
+        None if project_id is None else parse_tsid(project_id),
+        version,
+    )

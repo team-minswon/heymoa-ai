@@ -43,6 +43,10 @@ from heymoa.infrastructure.persistence.search.records import (
     ProposalIndexRecord,
     TranscriptUnitRecord,
 )
+from heymoa.infrastructure.persistence.search.records.project_knowledge_item import (
+    ProjectKnowledgeItemRecord,
+    ProjectKnowledgeVersionRecord,
+)
 
 __all__ = ["DeletedNoteRecord", "DeletedNoteDao"]
 
@@ -111,8 +115,10 @@ class DeletedNoteDao(BaseDao, DeletedNoteRepository):
             runs: ColumnElement[bool] = _SNAPSHOT_NOTE == str(deletion.note_id)
         else:
             runs = _RUN.request_id.in_(deletion.analysis_request_ids)
-        return _delete_note_rows(deletion.note_id) + _rowcount(
-            session.execute(delete(_RUN).where(runs), execution_options=_UNSYNCED)
+        return (
+            _invalidate_project(deletion)
+            + _delete_note_rows(deletion.note_id)
+            + _rowcount(session.execute(delete(_RUN).where(runs), execution_options=_UNSYNCED))
         )
 
     @transactional()
@@ -151,6 +157,39 @@ class DeletedNoteDao(BaseDao, DeletedNoteRepository):
         for note_id in session.scalars(recent):
             swept[str(note_id)] += _delete_link_threads([str(note_id)])
         return {parse_tsid(note_id): rows for note_id, rows in swept.items() if rows}
+
+
+def _invalidate_project(deletion: NoteDeletionDto) -> int:
+    """삭제보다 옛 판의 색인만 비우고, 늦게 돌아온 갱신도 그 판을 다시 쓰지 못하게 합니다."""
+    if deletion.project_id is None or deletion.project_approval_version is None:
+        return 0
+    version = ProjectKnowledgeVersionRecord
+    statement = insert(version).values(
+        project_id=str(deletion.project_id),
+        approval_version=None,
+        replacing_version=deletion.project_approval_version,
+    )
+    invalidated = current_session().scalar(
+        statement.on_conflict_do_update(
+            index_elements=[version.project_id],
+            set_={
+                "approval_version": None,
+                "replacing_version": statement.excluded.replacing_version,
+            },
+            where=version.replacing_version < statement.excluded.replacing_version,
+        ).returning(version.project_id)
+    )
+    if invalidated is None:
+        # 삭제 뒤 판을 읽은 갱신은 서버의 삭제 변경분을 받습니다. 이미 쓴 페이지를 지우지 않습니다.
+        return 0
+    return _rowcount(
+        current_session().execute(
+            delete(ProjectKnowledgeItemRecord).where(
+                ProjectKnowledgeItemRecord.project_id == str(deletion.project_id)
+            ),
+            execution_options=_UNSYNCED,
+        )
+    )
 
 
 def _recent(since: datetime) -> Select[tuple[Tsid]]:
