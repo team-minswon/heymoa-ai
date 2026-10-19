@@ -1,0 +1,253 @@
+"""회의 목록과 outgoing 연결의 두 재개 위치를 확인합니다."""
+
+import json
+from typing import Any
+
+import httpx
+import pytest
+from langchain_core.messages import ToolMessage
+
+from heymoa.infrastructure.agent.chatbot.tool_output import normalize_output
+from heymoa.infrastructure.tools import default_catalog
+from heymoa.infrastructure.tools.heymoa.meeting_reads import MEETINGS
+from tests.factories.policies import RENDERING
+from tests.unit.infrastructure.tools.test_heymoa_reads import NOTE, PROJECT, _read
+
+OTHER = "0N0TE00000002"
+REQUEST = "0REQEST000001"
+AT = "2026-10-18T01:02:03.123456Z"
+
+
+def _links(reason: str = "일정을 바꿨습니다") -> dict[str, Any]:
+    return {
+        "sourceNoteId": NOTE,
+        "requestId": REQUEST,
+        "nextLinkIndex": 2,
+        "nextBeforeCreatedAt": None,
+        "nextBeforeRequestId": None,
+        "meetingLinks": [
+            {
+                "index": 0,
+                "link": {
+                    "source": {
+                        "noteId": NOTE,
+                        "proposalId": "0PR0P0SA10001",
+                        "revision": 3,
+                        "proposalKind": "DECISION",
+                        "content": "새 일정",
+                    },
+                    "target": {
+                        "noteId": OTHER,
+                        "proposalId": "0PR0P0SA10002",
+                        "revision": 2,
+                        "proposalKind": "DECISION",
+                        "content": "이전 일정",
+                    },
+                    "kind": "SUPERSEDES",
+                    "reason": reason,
+                    "evidenceSequences": [4, 9],
+                },
+            }
+        ],
+        "agendaLinks": [
+            {
+                "index": 1,
+                "link": {
+                    "source": {"noteId": NOTE, "agendaId": "0AGENDA000001"},
+                    "target": {"noteId": OTHER, "agendaId": "0AGENDA000002"},
+                },
+            }
+        ],
+        "notes": [
+            {"noteId": NOTE, "title": "뒤 회의", "startedAt": AT},
+            {"noteId": OTHER, "title": "앞 회의", "startedAt": AT},
+        ],
+        "inspectedLinks": 2,
+        "callbackQueries": 1,
+        "hasMore": True,
+        "stopReason": "LIMIT",
+    }
+
+
+async def test_동일_시각_회의의_다음_위치를_시각과_ID로_함께_보낸다() -> None:
+    page = {
+        "meetings": [{"noteId": OTHER, "title": "앞 회의", "startedAt": AT}],
+        "nextStartedAt": AT,
+        "nextNoteId": OTHER,
+        "hasMore": True,
+    }
+    seen, result = await _read(
+        "workspace_project_meetings",
+        {"project": "P1", "after_started_at": AT, "after_note_id": NOTE, "limit": 7},
+        page,
+    )
+    assert (seen[0].url.path, dict(seen[0].url.params), json.loads(result.text), result.found) == (
+        f"/internal/v2/projects/{PROJECT}/query/meetings",
+        {"afterStartedAt": AT, "afterNoteId": NOTE, "limit": "7"},
+        {"references": {"N2": {"noteId": OTHER}}, **page},
+        1,
+    )
+
+
+async def test_outgoing_위치를_유지하고_명제와_안건_연결의_원본을_모두_남긴다() -> None:
+    seen, result = await _read(
+        "workspace_meeting_outgoing_links",
+        {
+            "project": "P1",
+            "source_note": "N1",
+            "request_id": REQUEST,
+            "after_link_index": 2,
+            "limit": 5,
+        },
+        _links(),
+    )
+    assert (seen[0].url.path, dict(seen[0].url.params), json.loads(result.text), result.found) == (
+        f"/internal/v2/projects/{PROJECT}/query/meetings/{NOTE}/links",
+        {"requestId": REQUEST, "afterLinkIndex": "2", "limit": "5"},
+        {"references": {"N1": {"noteId": NOTE}, "N2": {"noteId": OTHER}}, **_links()},
+        2,
+    )
+
+
+async def test_callback_예산의_빈_검사창은_다음_위치를_보존하고_추가_호출하지_않는다() -> None:
+    page = _links() | {
+        "requestId": None,
+        "nextLinkIndex": None,
+        "nextBeforeCreatedAt": AT,
+        "nextBeforeRequestId": REQUEST,
+        "meetingLinks": [],
+        "agendaLinks": [],
+        "notes": [],
+        "inspectedLinks": 0,
+        "stopReason": "QUERY_LIMIT",
+    }
+    seen, result = await _read(
+        "workspace_meeting_outgoing_links",
+        {
+            "project": "P1",
+            "source_note": "N1",
+            "before_created_at": AT,
+            "before_request_id": REQUEST,
+        },
+        page,
+    )
+    assert (
+        len(seen),
+        dict(seen[0].url.params),
+        json.loads(result.text),
+        result.found,
+        result.failed,
+    ) == (
+        1,
+        {"beforeCreatedAt": AT, "beforeRequestId": REQUEST},
+        {"references": {}, **page},
+        0,
+        False,
+    )
+
+
+async def test_노드_예산_중단은_같은_연결_위치_0을_보존한다() -> None:
+    page = _links() | {
+        "nextLinkIndex": 0,
+        "meetingLinks": [],
+        "agendaLinks": [],
+        "notes": [],
+        "inspectedLinks": 0,
+        "stopReason": "NODE_LIMIT",
+    }
+    _, result = await _read(
+        "workspace_meeting_outgoing_links", {"project": "P1", "source_note": "N1"}, page
+    )
+    assert (result.failed, json.loads(result.text)["nextLinkIndex"]) == (False, 0)
+
+
+async def test_긴_연결_본문_앞에_재개_위치와_종료_사유가_남는다() -> None:
+    _, result = await _read(
+        "workspace_meeting_outgoing_links",
+        {"project": "P1", "source_note": "N1"},
+        _links("긴 본문" * RENDERING.tool_result_chars),
+    )
+    message = normalize_output(
+        default_catalog(RENDERING),
+        ToolMessage(
+            content=result.text,
+            artifact=result,
+            name="workspace_meeting_outgoing_links",
+            tool_call_id="m1",
+        ),
+    )
+    assert all(
+        fragment in message.content
+        for fragment in [
+            '"nextLinkIndex": 2',
+            f'"requestId": "{REQUEST}"',
+            '"nextBeforeCreatedAt": null',
+            '"nextBeforeRequestId": null',
+            '"stopReason": "LIMIT"',
+            '"hasMore": true',
+            '"callbackQueries": 1',
+        ]
+    )
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {"nextLinkIndex": None},
+        {"stopReason": "EXHAUSTED"},
+        {"hasMore": False},
+        {"nextBeforeCreatedAt": AT},
+        {"requestId": None},
+        {"notes": [{"noteId": "wrong", "title": "회의", "startedAt": AT}]},
+    ],
+)
+async def test_잘못된_회의_연결_경계는_빈_성공으로_바꾸지_않는다(changes: dict[str, Any]) -> None:
+    seen, result = await _read(
+        "workspace_meeting_outgoing_links",
+        {"project": "P1", "source_note": "N1"},
+        _links() | changes,
+    )
+    assert (len(seen), result.failed) == (1, True)
+
+
+@pytest.mark.parametrize("status", [403, 409, 503])
+async def test_연결_조회_실패는_구형_프로젝트_전체_조회로_우회하지_않는다(status: int) -> None:
+    seen, result = await _read(
+        "workspace_meeting_outgoing_links",
+        {"project": "P1", "source_note": "N1"},
+        response=httpx.Response(
+            status,
+            json={"success": False, "error": {"code": "QUERY_FAILURE", "message": "읽기 실패"}},
+        ),
+    )
+    assert (len(seen), result.failed) == (1, True)
+
+
+@pytest.mark.parametrize(
+    "name,args",
+    [
+        ("workspace.project_meetings", {"project": "P1", "after_started_at": AT}),
+        (
+            "workspace.meeting_outgoing_links",
+            {"project": "P1", "source_note": "N1", "after_link_index": 2},
+        ),
+        (
+            "workspace.meeting_outgoing_links",
+            {"project": "P1", "source_note": "N1", "before_created_at": AT},
+        ),
+        (
+            "workspace.meeting_outgoing_links",
+            {
+                "project": "P1",
+                "source_note": "N1",
+                "request_id": REQUEST,
+                "before_created_at": AT,
+                "before_request_id": REQUEST,
+            },
+        ),
+    ],
+)
+def test_서로_다른_종류의_페이지_위치를_섞지_않는다(name: str, args: dict[str, Any]) -> None:
+    op = next(op for op in MEETINGS if op.name == name)
+    with pytest.raises(ValueError):
+        op.args.model_validate(args)

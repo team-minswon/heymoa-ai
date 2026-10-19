@@ -187,12 +187,14 @@ async def test_검토_요약을_읽는다() -> None:
     assert seen[0].url.path == f"/internal/v1/notes/{NOTE}/meeting-review/summary"
 
 
-async def test_회의_사이_연결은_프로젝트_경로에_회의록을_쿼리로_싣는다() -> None:
-    seen, _ = await _read("workspace_meeting_links", {"project": "P1", "note": "N1"})
+async def test_outgoing_연결은_출발_회의록을_경로에_싣는다() -> None:
+    seen, _ = await _read(
+        "workspace_meeting_outgoing_links", {"project": "P1", "source_note": "N1"}
+    )
 
     assert (seen[0].url.path, seen[0].url.params.get("noteId")) == (
-        f"/internal/v1/projects/{PROJECT}/meeting-links",
-        NOTE,
+        f"/internal/v2/projects/{PROJECT}/query/meetings/{NOTE}/links",
+        None,
     )
 
 

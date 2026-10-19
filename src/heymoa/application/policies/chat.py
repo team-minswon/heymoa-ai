@@ -44,7 +44,7 @@ WORKSPACE_READS_BUNDLE = "heymoa.reads"
 """업무 조건과 알려진 대상을 읽습니다. 복합 대조는 workspace 탐색에도 맡길 수 있습니다."""
 
 NOTE_READS_BUNDLE = "heymoa.note_reads"
-"""알려진 회의의 안건·명제·전사를 필요한 페이지만 읽습니다."""
+"""회의 목록·연결과 알려진 안건·명제·전사를 필요한 페이지만 읽습니다."""
 
 
 class HistoryLimits(BaseModel):

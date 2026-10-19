@@ -27,6 +27,7 @@ from heymoa.infrastructure.tools.heymoa.graph_refs import (
     graph_selection,
 )
 from heymoa.infrastructure.tools.heymoa.knowledge_refs import knowledge_labels, knowledge_selection
+from heymoa.infrastructure.tools.heymoa.meeting_refs import meeting_labels
 from heymoa.infrastructure.tools.heymoa.writes import FAILURES
 from heymoa.infrastructure.tools.result import ToolResult, failed_with, succeeded_with
 from heymoa.infrastructure.tools.spec import to_one_line
@@ -57,11 +58,6 @@ class _NoteArgs(WriteArgs):
 
 class _ProjectArgs(WriteArgs):
     project: str = Field(description='프로젝트 번호나 id. 예: "P1"')
-
-
-class _MeetingLinksArgs(WriteArgs):
-    project: str = Field(description='프로젝트 번호나 id. 예: "P1"')
-    note: str | None = Field(default=None, description="이 회의록에 닿은 연결만. 번호나 id")
 
 
 class _NoArgs(WriteArgs):
@@ -97,8 +93,8 @@ class ReadOp:
     path: str
     args: type[BaseModel]
     description: str
-    rows: str
-    """결과에서 셀 목록 칸입니다. 비우면 세지 않습니다."""
+    rows: str | tuple[str, ...]
+    """결과에서 셀 목록 칸입니다. 여러 칸은 합하고 비우면 세지 않습니다."""
     label: str
     """단계 줄 한 줄입니다."""
     bundle: str = READS_BUNDLE
@@ -174,15 +170,6 @@ READS: tuple[ReadOp, ...] = (
         "회의 검토 요약 보기",
     ),
     ReadOp(
-        "workspace.meeting_links",
-        "/internal/v1/projects/{project_id}/meeting-links",
-        _MeetingLinksArgs,
-        "프로젝트의 회의 사이 연결을 읽습니다. 뒤 회의의 결정·할 일이 앞 회의의 것을 바꾸거나 닫은 연결과 이어진 "
-        "안건입니다. 「지난 회의 결정이 바뀌었나」, 「이 안건이 언제부터 이어졌나」 같은 질문에 씁니다.",
-        "meetingLinks",
-        "회의 사이 연결 보기",
-    ),
-    ReadOp(
         "workspace.note",
         "/internal/v1/notes/{note_id}",
         _NoteArgs,
@@ -224,10 +211,11 @@ def build_read(op: ReadOp, deps: ToolDeps, max_chars: int) -> BaseTool:
                 data = knowledge_labels(
                     data, ids["project_id"], context.references, ids.get("item_id")
                 )
+            elif "/query/meetings" in op.path:
+                data = meeting_labels(data, context.references, ids.get("source_note_id"))
         except AgentApiError as error:
             return failed_with(_READ_FAILURES[error.failure], detail=error.detail)
-        rows = data.get(op.rows) if op.rows and isinstance(data, Mapping) else None
-        found = len(rows) if isinstance(rows, list) else None
+        found = _count_rows(data, op.rows)
         if "/query/" in op.path and isinstance(data, Mapping):
             data = _page_metadata_first(data)
         return succeeded_with(json.dumps(data, ensure_ascii=False), found=found)
@@ -239,6 +227,18 @@ def build_read(op: ReadOp, deps: ToolDeps, max_chars: int) -> BaseTool:
         args_schema=op.args,
         response_format="content_and_artifact",
     )
+
+
+def _count_rows(data: Any, keys: str | tuple[str, ...]) -> int | None:
+    if not keys or not isinstance(data, Mapping):
+        return None
+    count = 0
+    for key in (keys,) if isinstance(keys, str) else keys:
+        rows = data.get(key)
+        if not isinstance(rows, list):
+            return None
+        count += len(rows)
+    return count
 
 
 def _page_metadata_first(data: Mapping[str, Any]) -> dict[str, Any]:
@@ -306,6 +306,12 @@ _PARAMS = {
     "target_due_before": "targetDueBefore",
     "target_due_missing": "targetDueMissing",
     "target_overdue": "targetOverdue",
+    "after_started_at": "afterStartedAt",
+    "after_note_id": "afterNoteId",
+    "request_id": "requestId",
+    "after_link_index": "afterLinkIndex",
+    "before_created_at": "beforeCreatedAt",
+    "before_request_id": "beforeRequestId",
 }
 
 
@@ -317,6 +323,7 @@ def _split(
     ids: dict[str, Any] = {}
     for name, field, table in (
         ("note", "note_id", context.references.notes),
+        ("source_note", "source_note_id", context.references.notes),
         ("project", "project_id", context.references.projects),
     ):
         if name not in args:
@@ -357,7 +364,7 @@ def describe_read(op: ReadOp) -> Any:
     """단계 줄에 대상의 이름을 붙입니다(「할 일 찾기 · 멘토링」). 이름을 모르는 번호·id 는 뺍니다."""
 
     def card(args: Mapping[str, Any], references: ChatReferences) -> str:
-        given = to_one_line(args.get("note") or args.get("project"))
+        given = to_one_line(args.get("note") or args.get("source_note") or args.get("project"))
         name = references.names.get(given) if given else None
         return f"{op.label} · {name}" if name else op.label
 

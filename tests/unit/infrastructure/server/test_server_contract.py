@@ -11,7 +11,7 @@
 import re
 from typing import Any
 
-from heymoa.infrastructure.tools.heymoa.reads import READS
+from heymoa.infrastructure.tools.heymoa import READ_OPERATIONS
 from heymoa.infrastructure.tools.heymoa.writes import WRITES
 from tests.contracts import read_contract
 
@@ -36,7 +36,8 @@ CALLED_PATHS = (
 
 
 AGENT_CALLS = frozenset(
-    {("get", each.path) for each in READS} | {(each.method.lower(), each.path) for each in WRITES}
+    {("get", each.path) for each in READ_OPERATIONS}
+    | {(each.method.lower(), each.path) for each in WRITES}
 )
 """`AgentApi` 로 부르는 에이전트 경로와 메서드입니다. 카드 전 읽기·이름 읽기·웹 검색어 검사가 부르는 경로도
 읽기 도구와 같은 경로라 여기 들어 있습니다."""
