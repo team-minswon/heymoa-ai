@@ -178,6 +178,15 @@ flowchart LR
 - root/knowledge/meetings 지시문과 예시를 새 도구·페이지 절차로 맞춘다. 기존 explorer의 호출수 기반 한 걸음 제한은 전사 hop에만 유지한다. 그래프의 한 페이지를 한 깊이로 세면 고차수 이어 읽기가 조기에 차단되므로 새 그래프는 기존 턴 호출수/시간 예산과 server 홉 상한을 사용한다.
 - 검증: 다중 배열 wire·K/D 소속·버전 혼합·분기 continuation·마지막 홉·부분 목표 보존·종료 사유·긴 본문·403/409/503·취소를 HTTP 대역으로 확인한다. 원본 의미·누락 없음과 실제 SQL 비용은 실제 서버 pair/실험에서 별도 확인한다. 새 락·DB·cache·자동 재조회는 없다.
 
+### 15. 회의 목록과 출발 회의의 outgoing 연결 페이지
+
+- `heymoa/meeting_reads.py`의 두 ReadOp를 기존 workspace 읽기 bundle에 연결한다. 프로젝트의 회의 헤더는 `workspace_project_meetings`, 한 회의에서 나간 연결은 `workspace_meeting_outgoing_links`로 구분한다. 기존 `workspace_meeting_links`의 프로젝트 전체/양방향 응답과 같은 의미로 취급하지 않고 카탈로그에서 교체한다.
+- 회의 목록은 startedAt+noteId의 위치를 함께 유지한다. outgoing은 requestId+nextLinkIndex, callback 예산 중단은 nextBeforeCreatedAt+nextBeforeRequestId를 각각 보존한다. 두 종류 위치는 섞지 않으며 빈 검사창도 hasMore/stopReason으로 구분한다.
+- 기존 ReadOp의 note 번호를 source_note_id 경로에 연결하고 요청 필드를 명시적으로 mapping한다. 응답의 회의 헤더에 N 번호를 붙이고 source/target의 noteId·proposalId·revision·agendaId·근거 sequence를 그대로 보존한다. 반환된 노트 헤더가 안건 소속 전체라는 추론은 금지한다.
+- 같은 회의로 들어오는 연결을 물으면 해당 회의의 outgoing 하나로 없다고 답하지 않는다. 프로젝트 회의 목록에서 질문 기간/범위의 출발 회의를 정하고 필요한 outgoing만 순서대로 읽거나 미확인으로 남긴다. 새 incoming 검색/API는 만들지 않는다.
+- schemas/meeting_queries.py는 필수 메타데이터·페이지 위치와 선택용 헤더만 읽고 원본 연결 본문은 재작성하지 않는다. 누락·모순·권한/409/장애는 실패/부분으로 남기며 자동 전건 순회·새 DB/캐시/버전은 없다.
+- 검증: 회의 정렬 tie의 두 위치·outgoing과 incoming 의미 구분·callback 재개·같은 위치 재시도·빈창+다음위치·긴 본문·원본 명제/안건 참조·403/409/503·취소를 실제 도구→HTTP 대역으로 확인한다. 독립 tester와 실제 서버 pair는 구분한다. 새 상수/정책은 없다.
+
 ### 이후 조회 모듈의 순서
 
 1. 알려진 안건·명제·승인 항목 ID와 근거 페이지, 전사 경계 페이지를 기존 어댑터·도구에서 연결한다.
