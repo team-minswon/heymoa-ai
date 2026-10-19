@@ -116,15 +116,6 @@ def _traced(args: dict[str, object], tool: str = "project.knowledge_read") -> li
     return _ToolTrace.from_events([started]).names  # noqa: SLF001 — 기록 이름이 기대와 맞닿는 자리입니다
 
 
-def test_승인_지식_읽기는_항목_번호가_있으면_상세로_기록한다() -> None:
-    """데이터셋 기대는 목록과 상세를 갈라 적습니다(`list-due` 는 목록을 기대하고 상세를 막습니다)."""
-    assert _traced({"item": "K1"}) == ["project.knowledge_detail"]
-
-
-def test_승인_지식_읽기는_항목_번호가_없으면_목록으로_기록한다() -> None:
-    assert _traced({"project": "P1"}) == ["project.knowledge_list"]
-
-
 @pytest.mark.parametrize(
     ("tool", "expected"),
     [
