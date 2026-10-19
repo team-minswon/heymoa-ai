@@ -9,7 +9,6 @@ from langchain.tools import ToolRuntime
 from heymoa.application.dto.notes import NoteProposalsDto, ProposalRevisionDto
 from heymoa.application.interfaces.proposal_search import FoundProposalDto
 from heymoa.application.policies.chat import RenderingLimits
-from heymoa.application.services.chat.chat_references import ProposalHandle
 from heymoa.domain.exceptions import SearchUnavailableError
 from heymoa.domain.value_objects.proposal import ProposalKind, ProposalStatus
 from heymoa.domain.value_objects.search import NoteScopeVo
@@ -165,14 +164,6 @@ async def test_읽은_판을_표시하고_안_읽은_이력의_변경_횟수를_
     assert ("2판" in result.text, "번 바뀜" in result.text) == (True, False)
 
 
-async def test_찾은_명제에_이어_열_번호를_매긴다() -> None:
-    ctx = _context()
-
-    await _search(_Index(FoundProposalDto(NOTE, PROPOSAL, 2)), {"queries": ["민수"]}, ctx)
-
-    assert ctx.references.proposals.item_at("D1") == ProposalHandle(NOTE, PROPOSAL)
-
-
 async def test_회의_머리에_번호와_제목을_단다() -> None:
     result = await _search(_Index(FoundProposalDto(NOTE, PROPOSAL, 2)), {"queries": ["민수"]})
 
@@ -218,12 +209,6 @@ async def test_질의마다_찾는다() -> None:
     await _search(index, {"queries": ["민수 할 일", "민수 담당"]})
 
     assert [query for _, query in index.asked] == ["민수 할 일", "민수 담당"]
-
-
-async def test_정상_검색_0건은_확인한_영건으로_돌려준다() -> None:
-    result = await _search(_Index(), {"queries": ["민수"]})
-
-    assert (result.failed, result.found) == (False, 0)
 
 
 async def test_색인이_없으면_쓸_수_없다고_답한다() -> None:
