@@ -312,6 +312,14 @@ flowchart LR
 - 검증: `uv run pytest tests/unit/infrastructure/agent/chatbot/test_sequential_source_reads.py tests/unit/infrastructure/agent/chatbot/test_turn_map.py tests/unit/infrastructure/tools/test_proposals.py tests/unit/infrastructure/tools/test_transcript_passages.py tests/unit/infrastructure/tools/test_transcript_source_boundaries.py -m 'not eval and not integration and not e2e and not benchmark and not pair' -q`, Ruff/format/mypy와 독립 tester를 실행한다. 단계 완료 뒤 관련 전체 관문·pair·증분 교차 리뷰를 실행한다. 이 변경의 실제 LLM 비용·품질은 별도 비교 전 미검증이며 이미 동결한 f02·bc/e88 실험 archive를 바꾸지 않는다.
 - 세 파일과 관련 검사만 revert하면 이전 스케줄링으로 돌아간다. DB·API·정책·활성 prompt·원본 자료·참조표 저장 형식은 유지한다.
 
+### 31. 승인 업무·출처 검토 항목·원본 명제의 식별자와 인계 구분
+
+- 신규 origin 실제 모델8회에서 bc와f02 모두 승인 업무의 과거판 질문을 회의 명제로 보내 다른 ID를 조회했다. 현재/초기 비교에서도 origins.sourceItemId를 승인 항목 ID로 사용해404를 받고 정확한 기한을 확인하지 못했다. f02의 missing에는 초기 날짜가 남았지만 root는 알려진 출처 회의·검토 항목을 추가 확인하지 않았다. 원시는 `new-origin-master-01/comparison-f02-01/paid-first-01/`이며 입력·조건 오류가 없는 품질 실패다. 관계 이유·origins 전페이지의 양성은 유지해야 한다.
+- `tools/explorers.py`의 knowledge 설명과 `prompts.yml`의 chat/base·explorers/knowledge에서 승인 항목/업무의 선택판, 회의 검토 항목, 회의 원명제의 조회 대상을 구분한다. 승인 업무의 명시 과거판은 같은 승인 itemId와 요청 revision으로 읽고, 회의 명제 ID로 바꾸지 않는다. K 번호는 특정 판이므로 다른 명시판을 읽을 때는 응답에서 확인한 item.reference.itemId를 사용한다. 최초 승인값과 task의1판·origins.revision이 항상 같다고 가정하지 않는다.
+- `heymoa/knowledge_reads.py`의 item 설명과 직접 읽기 안내는 item.reference.itemId·origins.sourceItemId·origins.noteId·originalProposal을 각각의 대상에 연결한다. `heymoa/reads.py`의 검토본 설명과 root 지시문은 알려진 noteId/sourceItemId로 필요한 검토본 행을 대조하는 기존 직접 도구를 안내한다. 출처와 현재 검토본의 판이 다르면 과거 승인값을 확인했다고 말하지 않는다. knowledge가 역할 밖 자료를 더 읽어야 하면 기존 missing/searched에 필요한 값·알려진 원본 위치·확인/실패 범위를 보존해 root가 필요한 직접 읽기나 한정 위임을 고르게 한다. 원문에 없는 날짜·담당을 계산하거나 합성하지 않는다.
+- 도구·인자·정책·역할별 binding·보고 schema·참조표·API·실패/중복 경계는 유지한다. ID 재작성·추론 분류기·조회 우회·새 검증·메모리·락·캐시는 추가하지 않는다. 문구와 설명만 바꾸며 구체적인 실험 ID·인명·날짜를 지시문에 넣지 않는다. 네 파일의 설명과 prompt만 revert하면 이전 절차로 복구된다.
+- 검증: `uv run pytest tests/unit/infrastructure/tools/test_knowledge_query_reads.py tests/unit/infrastructure/tools/test_knowledge_query_boundaries.py tests/unit/infrastructure/agent/chatbot/test_explorers.py tests/unit/infrastructure/config/test_explorer_prompts.py -m 'not eval and not integration and not e2e and not benchmark and not pair' -q`, Ruff/format/mypy를 실행한다. 이미 있는 선택판·원본 위치·독립 페이지·binding 검사를 재사용하고 문구 존재 검사는 추가하지 않는다. 독립 tester는 schema 구조와 권한·판 경계를 약화하지 않았는지 확인한다. 의미적 행동은 실험 패인에서 고정594607 이전 조건과 새 후보의 같은4질문·gold로 비교하고, 실패한2질문의 올바른 대상/판·정답과 양성2질문의 과조회/전체성 보존을 확인한다. 새 프롬프트를 운영에 활성화하지 않으며 모델 비교 전에는 개선으로 판정하지 않는다.
+
 ### 이후 조회 모듈의 순서
 
 1. 알려진 안건·명제·승인 항목 ID와 근거 페이지, 전사 경계 페이지를 기존 어댑터·도구에서 연결한다.
