@@ -13,7 +13,7 @@ from langchain_core.messages import AIMessage, ToolMessage
 from langgraph.checkpoint.memory import InMemorySaver
 
 from heymoa.application.dto.credentials import ToolCredentialsDto
-from heymoa.application.dto.notes import MeetingStatus, NoteSnapshotDto, SpokenLineDto
+from heymoa.application.dto.notes import MeetingStatus, NoteSnapshotDto
 from heymoa.application.dto.turn_events import ToolFinished, ToolStarted, TurnEvent, TurnFinished
 from heymoa.application.interfaces.web_search import WebSearch, WebSearchResult, WebSource
 from heymoa.application.policies.chat import WEB_BUNDLE, ResolvedProfile
@@ -30,7 +30,7 @@ from tests.factories.chat import turn
 from tests.factories.notes import DEFAULT_SUMMARY, brief, workspace
 from tests.factories.policies import tool_deps
 
-NOTE = "0NOTEA0000001"
+NOTE = "0N0TEA0000001"
 SPEAKER = "서연"
 MEMBER = "도윤"
 GUEST = "하린"
@@ -49,21 +49,31 @@ class _Web(WebSearch):
         return WebSearchResult(sources=(SOURCE,), cost=0.001)
 
 
-def _api(*, fail: bool = False, guests: Any = None) -> AgentApi:
+def _api(
+    *, fail: bool = False, guests: Any = None, note: Any = None, seen: list[str] | None = None
+) -> AgentApi:
     """server 에이전트 읽기 대역입니다. 멤버·손님은 server 응답 모양 그대로입니다."""
 
     def handler(request: httpx.Request) -> httpx.Response:
+        if seen is not None:
+            seen.append(request.url.path)
         if fail:
             return httpx.Response(503, json={})
         if request.url.path.endswith("/members"):
             data: Any = {"members": [{"userId": "0VSER00000001", "name": MEMBER, "role": "MEMBER"}]}
-        elif guests is not None:
-            data = guests
+        elif request.url.path == f"/internal/v1/notes/{NOTE}":
+            data = note if note is not None else {"participants": [{"name": SPEAKER}]}
+        elif request.url.path.endswith("/guests"):
+            data = (
+                guests
+                if guests is not None
+                else {
+                    "guests": [{"guestId": "0GVEST0000001", "displayName": GUEST}],
+                    "hasMore": False,
+                }
+            )
         else:
-            data = {
-                "guests": [{"guestId": "0GVEST0000001", "displayName": GUEST}],
-                "hasMore": False,
-            }
+            raise AssertionError(f"정의하지 않은 경로입니다: {request.url.path}")
         return httpx.Response(200, json={"success": True, "data": data, "error": None})
 
     client = httpx.AsyncClient(base_url="http://server", transport=httpx.MockTransport(handler))
@@ -98,13 +108,13 @@ def _runner(
     catalog: ToolCatalog | None = None,
     saver: InMemorySaver | None = None,
     api: AgentApi | None = None,
+    sources: Sources | None = None,
 ) -> LangGraphAgentRunner:
     note = NoteSnapshotDto(
         NOTE,
         "출시 회의",
         MeetingStatus.ENDED,
-        (SpokenLineDto("배포합시다", 1_000, SPEAKER),),
-        DEFAULT_SUMMARY,
+        summary=DEFAULT_SUMMARY,
     )
     models = {"chat/base": orchestrator, "chat/scoped": orchestrator}
     if explorer is not None:
@@ -115,7 +125,7 @@ def _runner(
         StaticPrompts(policies.prompt_fallbacks),
         catalog or default_catalog(policies.chat.limits.rendering),
         tool_deps(web=web, web_policy=policies.chat.web_search, heymoa=api or _api()),
-        TurnScopedContexts(Sources(note=note, notes=workspace(brief(NOTE)))),
+        TurnScopedContexts(sources or Sources(note=note, notes=workspace(brief(NOTE)))),
         saver or InMemorySaver(),
     )
 
@@ -138,6 +148,26 @@ async def test_사용자_요청이면_웹을_한_번_찾는다() -> None:
     assert web.asked == ["LangGraph 최신 버전"]
 
 
+async def test_웹_참여자_확인은_전사_대신_회의_상세를_읽는다() -> None:
+    source = Sources(
+        note=NoteSnapshotDto(NOTE, "출시 회의", MeetingStatus.ENDED, summary=DEFAULT_SUMMARY),
+        notes=workspace(brief(NOTE)),
+    )
+    seen: list[str] = []
+    web = _Web()
+    await _turn(_runner(_orchestrator(_web()), web, api=_api(seen=seen), sources=source))
+
+    assert (seen, NOTE in source.asked, web.asked) == (
+        [
+            f"/internal/v1/notes/{NOTE}",
+            f"/internal/v1/workspaces/{turn().workspace_id}/members",
+            f"/internal/v1/workspaces/{turn().workspace_id}/guests",
+        ],
+        False,
+        ["LangGraph 최신 버전"],
+    )
+
+
 async def test_웹_검색_전_멤버_읽기가_끝난_뒤_손님을_읽는다() -> None:
     events: list[str] = []
 
@@ -146,7 +176,11 @@ async def test_웹_검색_전_멤버_읽기가_끝난_뒤_손님을_읽는다() 
         events.append(f"start-{name}")
         await asyncio.sleep(0)
         events.append(f"end-{name}")
-        data = {"members": []} if name == "members" else {"guests": [], "hasMore": False}
+        data = {
+            NOTE: {"participants": []},
+            "members": {"members": []},
+            "guests": {"guests": [], "hasMore": False},
+        }[name]
         return httpx.Response(200, json={"success": True, "data": data, "error": None})
 
     web = _Web()
@@ -157,7 +191,14 @@ async def test_웹_검색_전_멤버_읽기가_끝난_뒤_손님을_읽는다() 
         await _turn(_runner(_orchestrator(_web()), web, api=api))
 
     assert (events, web.asked) == (
-        ["start-members", "end-members", "start-guests", "end-guests"],
+        [
+            f"start-{NOTE}",
+            f"end-{NOTE}",
+            "start-members",
+            "end-members",
+            "start-guests",
+            "end-guests",
+        ],
         ["LangGraph 최신 버전"],
     )
 
@@ -300,12 +341,21 @@ async def test_회의_없는_대화에서도_멤버_이름이_든_검색어는_�
     assert web.asked == []
 
 
-async def test_멤버_손님을_못_읽으면_검색어를_안_보낸다() -> None:
+@pytest.mark.parametrize(
+    ("resource", "status"), [(NOTE, 503), (NOTE, 403), ("members", 503), ("guests", 503)]
+)
+async def test_참여자_확인에_실패하면_후속조회와_웹_검색을_안_보낸다(
+    resource: str, status: int
+) -> None:
     seen: list[str] = []
 
     def handler(request: httpx.Request) -> httpx.Response:
-        seen.append(request.url.path.rsplit("/", 1)[-1])
-        return httpx.Response(503, json={})
+        name = request.url.path.rsplit("/", 1)[-1]
+        seen.append(name)
+        if name == resource:
+            return httpx.Response(status, json={})
+        data: dict[str, Any] = {"participants": []} if name == NOTE else {"members": []}
+        return httpx.Response(200, json={"success": True, "data": data, "error": None})
 
     web = _Web()
     async with httpx.AsyncClient(
@@ -316,13 +366,39 @@ async def test_멤버_손님을_못_읽으면_검색어를_안_보낸다() -> No
         )
 
     results = [event.status for event in events if isinstance(event, ToolFinished)]
-    assert (seen, web.asked, results) == (["members"], [], ["error"])
+    sequence = [NOTE, "members", "guests"]
+    assert (seen, web.asked, results) == (sequence[: sequence.index(resource) + 1], [], ["error"])
+
+
+@pytest.mark.parametrize(
+    "note",
+    [
+        {},
+        {"participants": None},
+        {"participants": [], "hasMore": True},
+        {"participants": [{}]},
+        {"participants": [None]},
+        {"participants": [{"name": 42}]},
+    ],
+)
+async def test_회의_참여자_응답이_없거나_잘리면_웹에_검색어를_안_보낸다(note: Any) -> None:
+    web = _Web()
+    await _turn(_runner(_orchestrator(_web()), web, api=_api(note=note)))
+
+    assert web.asked == []
 
 
 @pytest.mark.parametrize(
     "guests",
-    [{}, {"guests": None}, {"guests": [], "hasMore": True}],
-    ids=["키없음", "목록아님", "잘림"],
+    [
+        {},
+        {"guests": None},
+        {"guests": [], "hasMore": True},
+        {"guests": [{}]},
+        {"guests": [None]},
+        {"guests": [{"displayName": 42}]},
+    ],
+    ids=["키없음", "목록아님", "잘림", "이름키없음", "항목아님", "이름아님"],
 )
 async def test_손님_응답_모양이_다르거나_잘리면_검색어를_안_보낸다(guests: Any) -> None:
     web = _Web()
