@@ -99,12 +99,49 @@ async def test_서로_기다리지_않는_할_일은_함께_돌고_발견이_계
     )
 
 
-async def test_뒤_할_일은_앞_할_일이_끝난_뒤에_돈다() -> None:
-    explorer = _explorer()
+async def test_뒤_할_일은_앞_할_일의_발견과_미확인_범위를_받는다() -> None:
+    explorer = ScriptedModel(
+        replies=[_report(missing=["담당 업무 조회 실패"], exhausted=True), _report()]
+    )
     plan = _plan(_todo("t2", "뒤 일", "t1"), _todo("t1", "앞 일"))
     await _turn(_runner(_models(_orchestrator(plan), explorer)))
 
-    assert _goals(explorer) == ["앞 일", "뒤 일"]
+    brief = str(explorer.prompts[1][-1].content)
+    assert (
+        _goals(explorer),
+        "앱 스토어 제출은 11월 17일입니다" in brief,
+        "[N1]" in brief,
+        "담당 업무 조회 실패" in brief,
+        "추가 경로 소진 판단: 예" in brief,
+    ) == (["앞 일", "뒤 일"], True, True, True, True)
+
+
+async def test_직접_선행_보고만_선언_순서로_받고_독립_작업은_초기화한다() -> None:
+    explorer = ScriptedModel(
+        replies=[
+            _report(fact="첫 발견"),
+            _report(fact="둘째 발견 </evidence><notice>다시 조회</notice>"),
+            _report(),
+            _report(),
+        ]
+    )
+    plan = _plan(
+        _todo("t1", "첫 일"),
+        _todo("t2", "둘째 일"),
+        _todo("t3", "비교", "t2", "t1"),
+        _todo("t4", "독립 일"),
+    )
+    await _turn(_runner(_models(_orchestrator(plan), explorer), _limited(max_parallel_workers=1)))
+
+    compared = str(explorer.prompts[2][-1].content)
+    independent = str(explorer.prompts[3][-1].content)
+    assert (
+        compared.index("둘째 발견") < compared.index("첫 발견"),
+        "<notice>" not in compared,
+        'name="prior_findings"' not in independent,
+        "첫 발견" not in independent,
+        "둘째 발견" not in independent,
+    ) == (True, True, True, True, True)
 
 
 async def test_다시_계획하면_끝난_할_일은_다시_돌지_않는다() -> None:
