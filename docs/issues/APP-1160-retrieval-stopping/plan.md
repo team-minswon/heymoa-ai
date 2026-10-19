@@ -234,6 +234,16 @@ flowchart LR
 - 호출자 범위는 `_send_ready → _handoff → explorer._prep`다. `Todo`·Handoff schema·provider·승인·checkpoint 저장·도구·정책은 바꾸지 않는다. 새 DB·메모리 프레임워크·검증 계층·락·캐시·자동 재조회는 없다. 이 변경을 되돌리면 선행 보고 전달만 제거되며 저장 자료에는 영향이 없다.
 - 검증: 실제 그래프와 대본 모델 입력에서 A→B의 근거·missing·종료 판단 전달, 여러 직접 의존의 순서, 독립 작업의 맥락 비공유, 실패 선행 작업의 후속 실행 차단, 자료 태그 경계를 확인한다. 수정 전 코드에서 전달 단언이 실패하는지도 확인한다. `uv run pytest tests/unit/infrastructure/agent/chatbot/test_chat_plan_flow.py tests/unit/infrastructure/agent/chatbot/test_explorers.py tests/unit/application/chatbot/test_chat_plan.py -q`와 Ruff·mypy를 실행하고 독립 tester로 실패 경계를 확인한다. 실제 LLM의 재조회 감소·의존 비교 품질은 별도 실험군으로 인계하며 대본 통과로 대체하지 않는다.
 
+### 21. RRF 후보 풀과 응답 수의 분리·탈락분 보충
+
+- 단계19는 질의마다 `search_hits`까지만 검색하고 RRF 뒤에도 같은 수로 잘라 원본에 보낸다. ed2e1e20의 실제 도구/HTTP 대역에서 앞20개는 현재 원본 조건에 맞지 않고 뒤40개는 유효한 자료를 주면 검색 결과가0개다(`/tmp/app1160-stage21-verification/before.json`). 이는 제한된 후보의 회수 누락이며 전체 자료 부재나 실제 모델의 오답으로 확대하지 않는다.
+- 기존 `RenderingLimits`에서 검색 예산을 읽는 패턴을 유지하고 `proposal_candidate_pool`을 `search_hits`와 분리한다. 명제 검색 질의마다 해당 한도로 ID·기존 판만 읽고 기존 RRF의 합산 순서를 같은 후보 풀 한도까지 유지한다. profiles.yml과 테스트 factory에 명시하며 기본50, 비교100은 실험값이다. 최적값이라고 확정하지 않고 새 reranker·질의 확장 모델·검색 재시도는 넣지 않는다. 전사·안건의 후보 수는 바꾸지 않는다.
+- `proposal_results.py`는 전역 순위 앞에서 남은 응답 수만큼 후보를 고르고, 회의별 원본 후보 조회를 순차 실행한다. 탈락하면 같은 정렬 후보 풀의 뒤쪽을 남은 수만큼 확인한다. 한 번 정상 확인한 후보는 재조회하지 않고 응답 수가 차면 종료한다. 풀보다 응답 수가 커도 확보한 후보 안에서만 읽는다. 이번 pool의 끝을 전체 검색 소진으로 보지 않는다.
+- 정상 탈락·읽기 실패·부분 검사 경계를 유지한다. 실패·부분 검사된 회의에는 뒤 후보를 넣어 같은 읽기를 반복하지 않으며, 다른 회의의 성공 결과는 보존한다. 일부만 검사된 후보 묶음의 기존 위치·notice를 유지하고 그 자료를 전체 확인했다고 말하지 않는다. 취소·예상 밖 예외는 기존 경계로 전파한다. 전체 피드·원문 전건 우회·새 cursor·캐시·락·버전·원장은 없다.
+- 영향 범위는 `application/policies/chat.py`, `policies/profiles.yml`, `tools/proposals.py`, `tools/proposal_results.py`, `tests/factories/policies.py`와 기존 명제 검색 검사다. `ProposalReader`·서버 DTO·검색 SQL·공개 도구 schema·prompt는 유지한다. `render_found` 호출자는 proposals_search 하나이며 pool과 응답 한도를 각각 넘긴다. benchmark는 기존 원천을 쓰고 새 근거·원천을 생성하지 않는다.
+- 검증: 앞20탈락/뒤양성, 앞쪽충족 시 뒤미조회, 부분탈락 뒤 남은 수만 보충, 회의가 섞인 전역 순위, 풀50/100과 응답 수 분리, 풀 전부 탈락의 유한 종료, 실패 회의 미반복과 다른 성공 보존, 일부 검사·취소·잘못된 위치를 기존 실제 도구/HTTP 대역에서 확인한다. `uv run pytest tests/unit/infrastructure/tools/test_proposals_search.py tests/unit/infrastructure/tools/test_proposal_candidate_reads.py tests/unit/infrastructure/tools/test_proposal_candidate_boundaries.py -q`와 새 보충 회귀·Ruff·mypy를 실행한다. 수정 전 실패와 후보 수·적재 본문·HTTP를 함께 남긴다. source50/100의 검색 Recall·실제 모델 품질은 별도 군으로 측정한다.
+- 되돌리기는 이 단계의 정책·호출자·조립·fixture 커밋을 함께 revert한다. DB·저장 원본·활성 prompt에는 영향이 없다. 검색 축 내부의 병렬 I/O는 별도 감사 대상으로 남기며 이 후보 보충의 순차 HTTP 검증으로 전체 SQL 순차성을 입증했다고 말하지 않는다.
+
 ### 이후 조회 모듈의 순서
 
 1. 알려진 안건·명제·승인 항목 ID와 근거 페이지, 전사 경계 페이지를 기존 어댑터·도구에서 연결한다.
