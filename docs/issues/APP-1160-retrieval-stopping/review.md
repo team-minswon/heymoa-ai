@@ -81,3 +81,15 @@ CLI exit0/is_error=false/result 유효/HEAD 불변, 125.04초, P1 0/P2 0으로 �
 - pair는 fake-model 계약 검사다. 실제 컨테이너 import와13개 소스/prompt hash가 f02와 일치하고 전용 컨테이너 정리 후 잔여0을 확인했다. 실제 LLM의 선택·중복 빈도·전건 답변 품질이나 전체spec12 충족으로 확대하지 않는다.
 
 남은 P3는 운영 DB의 활성 `explorers/workspace`가 삭제된 `workspace_project_tasks`를 안내할 가능성이다. `DbPrompts.resolve`는 활성 DB 본문을 yml보다 먼저 쓰므로 배포 전 기존 prompt 활성화 절차에서 확인해야 한다. 운영 DB를 조회하지 않아 실제 잔존은 미확인이며 새 우회·별칭·자동 갱신은 넣지 않았다. 운영 활성화·병합·배포와 bc/e88 후속 실제 모델 실험은 여전히 미완료다.
+
+## 7회차 — f02 이후 단계30·31, 대상 d4aba714
+
+CLI exit0/is_error=false/result 유효/HEAD 불변, 197.99초, P1 0/P2 0으로 합의했다. 원문 `/tmp/app1160-final-review/result-07.md`, 실행 `run-07.json`이다. 단계30·31 증분 전체와 관련 호출자·선택판 가드·역할 binding·고정 server4e89 원본4파일·계약 일부를 읽었다. base7f 전체 patch, 이전 리뷰 기록, 독립 tester 보고와 before/after 실행 원시는 재독하지 않았다. 이번을 새 전체 리뷰나 독립 실행기록 대조로 세지 않는다.
+
+- 단계30은 근거 구간·전사 원문·초기 승인 목록을 순차 await한다. 기존 물리 동시 읽기 한도1을 바꾼 것이 아니라 예상 밖 오류·취소 뒤 대기 중 후속 자료가 실행되는 것을 막았다. 예상된 자료 실패·부분 안내·정상 순서·참조 번호·다른 턴 독립성을 유지한다. root가 확인한 독립 tester 근거는 `/tmp/app1160-stage30-tester-verification/`의63PASS×2, 옛 gather 복원7FAIL/7PASS와 순서·전역 직렬화 변형의 실제 실패다. 리뷰어는 해당 실행 기록을 직접 읽지 않았다.
+- 단계31은 승인 업무의 동일 raw itemId+요청 revision, 검토 항목 sourceItemId, 원명제 originalProposal을 구분하고 역할 밖 미확인 값·알려진 위치를 기존 missing/searched로 넘긴다. 도구·인자 구조·가드·권한·binding은 유지했다. 독립93PASS×2와 전후 AST/인자 schema/binding·역할 밖 HTTP 없는 거절·보고 위치 전달 동등성은 root가 `/tmp/app1160-stage31-tester-verification/`에서 확인했다. 대본 전달 보존은 실제 모델의 자율 선택 개선이 아니다. 새 문구 pytest와 tester 변경은0이다.
+- exact d4aba714에서 static4, 전체pytest4858PASS/기존xfail1/경고12, benchmark347PASS, server4e89 pair86PASS가 통과했다. 실제 컨테이너 import와16개 소스/prompt hash가 일치했고 전용 pair 정리 후 잔여0이다. `/tmp/app1160-stage31-verification/`에 보존했다. pair는 fake-model 계약 검사이며 실제 LLM 품질로 확대하지 않는다.
+
+P3는 root의 새 「승인된 할 일의 현재 값」 안내가 기존 「내 할 일」 직접 조회와 겹친다는 지적이었다. `5d9042fd`에서 특정 승인 항목(K·item.reference.itemId)과 명시한 과거 판으로 한 줄을 좁혀 수용했다. 관련88PASS와 static4를 확인했다(`/tmp/app1160-stage31-wording-verification/`). 한 파일의 문구 정정이라 추가 CLI 리뷰는 부르지 않았으며7회차가 검토한 SHA는 d4로 유지한다. 5d에서 전체pytest/benchmark/pair를 재실행하지 않았으므로 d4의 전체 검사를5d exact 결과로 세지 않는다.
+
+기존 bc→f02 신규origin 실제8회는 이유·출처 전페이지의 양성2건을 양군 모두 충족했고 초기 정확 기한·명시 과거판2건은 양군 모두 실패했다. 모델21→20·도구HTTP12→9를 정답 개선으로 세지 않는다. 새 단계31은 별도594607 기준과 고정 후보로 같은4질문·gold를 비교할 준비 단계다. 실제 의미 준수·전체spec12·운영 prompt 활성화·병합·배포는 미검증/미완료로 유지한다.
