@@ -28,6 +28,7 @@ from heymoa.infrastructure.tools.heymoa.graph_refs import (
 )
 from heymoa.infrastructure.tools.heymoa.knowledge_refs import knowledge_labels, knowledge_selection
 from heymoa.infrastructure.tools.heymoa.meeting_refs import meeting_labels
+from heymoa.infrastructure.tools.heymoa.read_output import count_rows, render_page
 from heymoa.infrastructure.tools.heymoa.writes import FAILURES
 from heymoa.infrastructure.tools.result import ToolResult, failed_with, succeeded_with
 from heymoa.infrastructure.tools.spec import to_one_line
@@ -215,10 +216,9 @@ def build_read(op: ReadOp, deps: ToolDeps, max_chars: int) -> BaseTool:
                 data = meeting_labels(data, context.references, ids.get("source_note_id"))
         except AgentApiError as error:
             return failed_with(_READ_FAILURES[error.failure], detail=error.detail)
-        found = _count_rows(data, op.rows)
         if "/query/" in op.path and isinstance(data, Mapping):
-            data = _page_metadata_first(data)
-        return succeeded_with(json.dumps(data, ensure_ascii=False), found=found)
+            return render_page(data, op.rows, max_chars)
+        return succeeded_with(json.dumps(data, ensure_ascii=False), found=count_rows(data, op.rows))
 
     return StructuredTool.from_function(
         coroutine=run,
@@ -226,45 +226,6 @@ def build_read(op: ReadOp, deps: ToolDeps, max_chars: int) -> BaseTool:
         description=op.description,
         args_schema=op.args,
         response_format="content_and_artifact",
-    )
-
-
-def _count_rows(data: Any, keys: str | tuple[str, ...]) -> int | None:
-    if not keys or not isinstance(data, Mapping):
-        return None
-    count = 0
-    for key in (keys,) if isinstance(keys, str) else keys:
-        rows = data.get(key)
-        if not isinstance(rows, list):
-            return None
-        count += len(rows)
-    return count
-
-
-def _page_metadata_first(data: Mapping[str, Any]) -> dict[str, Any]:
-    """다음 위치와 선택판이 긴 본문 뒤에서 잘리지 않게 앞에 싣습니다."""
-    proposal = data.get("proposal")
-    if isinstance(proposal, dict):
-        data = dict(data) | {
-            "proposal": {k: proposal[k] for k in ("proposalId", "revision") if k in proposal}
-            | proposal
-        }
-    positions = {
-        key: {k: v for k, v in page.items() if k != "items"}
-        for key in ("relations", "evidence", "origins")
-        if isinstance(page := data.get(key), dict)
-    }
-    return (
-        ({"pagePositions": positions} if positions else {})
-        | {k: v for k, v in data.items() if not isinstance(v, dict | list)}
-        | {
-            k: data[k]
-            for k in ("continuations", "matchedItemIds", "matchedProposalIds")
-            if k in data
-        }
-        | {k: data[k] for k in ("references",) if k in data}
-        | {k: v for k, v in data.items() if isinstance(v, dict)}
-        | {k: v for k, v in data.items() if isinstance(v, list)}
     )
 
 
