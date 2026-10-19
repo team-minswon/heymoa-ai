@@ -70,3 +70,14 @@ CLI exit0, is_error=false, result 유효, 161.12초, 대상 SHA 불변. 원문 `
 - 이번에는 prompts/profiles의 diff hunk와13개 도구 이름을 다시 대조했지만 두 파일 전문·server Kotlin·spec 전문·나머지 테스트/삭제 도구 전문은 재독하지 않았다. 해당 미독 범위를 검증 완료로 세지 않는다.
 
 단계27의 실제 LLM 안내 해석은 미검증이다. e88 실제 모델 비교는 첫 control1회가 origins fixture 조건오류로 중단돼 후보 포함 후속11회 미시작이며 품질을 판정하지 않았다. 기존 first8의 PARTIAL·비용 악화와 전체spec12·운영 활성화·병합·배포 미완료는 유지한다.
+
+## 6회차 — 619 이후 단계28·29, 대상 f02ae0b7
+
+CLI exit0/is_error=false/result 유효/HEAD 불변, 125.04초, P1 0/P2 0으로 합의했다. 원문 `/tmp/app1160-final-review/result-06.md`, 실행 `run-06.json`이다. 619→f02의 diff 전문과 중복 판정·도구 실행·업무 읽기·활성 prompt의 관련 호출자를 읽었다. base7f→f02 전체 diff 전문, 619 이전 본문·server Kotlin·spec 전문은 이번에 재독하지 않았으며 이전 합의를 재사용한 범위다. 전체를 새로 읽은 리뷰로 세지 않는다.
+
+- 단계28은 같은 응답의 앞선 호출과 지정 회의 적용 후 같아지는 호출을 기존 중복 판정으로 차단한다. 별도 질의·별도 회의·새 handoff는 계속 실행하며 최초 근거와 각 tool 응답을 보존한다. 독립 tester의62PASS×2와 옛 판정·경계 변형의 실제 실패를 `/tmp/app1160-stage28-tester-verification/`에서 확인했다.
+- 단계29는 무제한 v1 프로젝트 업무 도구를 제거하고 기존 프로젝트 조건·가변 limit·전체 수·cursor를 갖는 v2 도구로 안내한다. 내부 쓰기 준비용 v1 조회는 유지했다. 독립 tester의44PASS×2는 구형 호출의 HTTP 없는 오류와 다음 페이지403/503에서 앞선 근거·부분 범위 보존을 확인했다. 단일 시도 HTTP 대역 검사이며 운영 재시도 횟수 증거가 아니다. 원시는 `/tmp/app1160-stage29-tester-verification/`이다.
+- exact f02에서 static4, 전체pytest4844PASS/기존xfail1, benchmark347PASS, server4e89 pair86PASS가 통과했다. 이전4831에 신규17이 더해지고 삭제 도구의 자동 매개변수 검사4가 빠져4844다. 테스트 소스를 삭제한 것은 아니다. `/tmp/app1160-stage29-verification/`에 종료 코드·대상 SHA·옛 도구 복원 시 수집4건을 보존했다.
+- pair는 fake-model 계약 검사다. 실제 컨테이너 import와13개 소스/prompt hash가 f02와 일치하고 전용 컨테이너 정리 후 잔여0을 확인했다. 실제 LLM의 선택·중복 빈도·전건 답변 품질이나 전체spec12 충족으로 확대하지 않는다.
+
+남은 P3는 운영 DB의 활성 `explorers/workspace`가 삭제된 `workspace_project_tasks`를 안내할 가능성이다. `DbPrompts.resolve`는 활성 DB 본문을 yml보다 먼저 쓰므로 배포 전 기존 prompt 활성화 절차에서 확인해야 한다. 운영 DB를 조회하지 않아 실제 잔존은 미확인이며 새 우회·별칭·자동 갱신은 넣지 않았다. 운영 활성화·병합·배포와 bc/e88 후속 실제 모델 실험은 여전히 미완료다.
