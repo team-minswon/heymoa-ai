@@ -8,6 +8,7 @@ from langchain.tools import ToolRuntime
 
 from heymoa.application.dto.notes import NoteProposalsDto, ProposalRevisionDto
 from heymoa.application.interfaces.proposal_search import FoundProposalDto
+from heymoa.application.policies.chat import RenderingLimits
 from heymoa.application.services.chat.chat_references import ProposalHandle
 from heymoa.domain.exceptions import SearchUnavailableError
 from heymoa.domain.value_objects.proposal import ProposalKind, ProposalStatus
@@ -84,6 +85,7 @@ async def _search(
     *,
     status: int = 200,
     transport: httpx.AsyncBaseTransport | None = None,
+    limits: RenderingLimits = RENDERING,
 ) -> ToolResult:
     ctx = ctx or _context()
     runtime: ToolRuntime[AgentContext] = ToolRuntime(
@@ -136,7 +138,7 @@ async def _search(
         base_url="http://server", transport=transport or httpx.MockTransport(handle)
     ) as client:
         tool = build_proposals_search(
-            tool_deps(proposals=index, heymoa=AgentApi(client, "token", None)), RENDERING
+            tool_deps(proposals=index, heymoa=AgentApi(client, "token", None)), limits
         )
         message = await tool.ainvoke(
             {
