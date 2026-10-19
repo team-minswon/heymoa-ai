@@ -91,7 +91,7 @@ async def test_모양이_틀린_페이로드는_던져서_메시지를_남깁니
     assert notes.purged == []
 
 
-async def test_안전망은_24시간_안_표식을_다시_지우고_지운_노트만_INFO로_남깁니다(
+async def test_안전망은_24시간_안_표식을_다시_지우고_정리한_회의만_INFO로_남깁니다(
     caplog: Any,
 ) -> None:
     notes = FakeDeletedNotes()
@@ -102,7 +102,7 @@ async def test_안전망은_24시간_안_표식을_다시_지우고_지운_노�
 
     assert notes.since == NOW - timedelta(hours=24)
     [record] = caplog.records
-    assert "삭제된 노트의 되살아난 행을 지웠습니다" in record.getMessage()
+    assert "회의 삭제 후 남은 참조 데이터를 지웠습니다" in record.getMessage()
     assert f"note_id={NOTE} rows=3" in record.getMessage()
 
 
