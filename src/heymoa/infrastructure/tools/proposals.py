@@ -68,7 +68,7 @@ def build_proposals_search(deps: ToolDeps, limits: RenderingLimits) -> BaseTool:
         """회의 중에 정리된 명제(결정·할 일·이슈·질문 등)를 뜻으로 찾아 최신 상태로 돌려줍니다.
 
         언제 부르나: 사람별 할 일, 주제별 결정, 아직 열린 쟁점처럼 정리된 항목을 모을 때입니다. 명제는 턴 앞에
-        실리지 않아 이 도구로 찾고 proposal_open 으로 읽습니다. 발언 원문은 transcripts_search 로 찾습니다.
+        실리지 않아 이 도구로 현재 값을 찾습니다. 발언 원문은 transcripts_search 로 찾습니다.
 
         인자:
         - queries: 찾을 말 1~3개. 원 질문과 뜻이 같은 다른 표현을 같이 넣습니다.
@@ -119,7 +119,7 @@ def build_proposal_open(deps: ToolDeps, around: int) -> BaseTool:
     ) -> tuple[str, ToolResult]:
         """명제 하나를 읽어 판 이력(오래된 판부터)과 인용 발화 앞뒤 전사를 돌려줍니다.
 
-        언제 부르나: 결정·할 일이 바뀌었는지(번복), 누가 언제 그렇게 말했는지, 지금 기준이 무엇인지
+        언제 부르나: 결정·할 일이 바뀐 과정·이유, 누가 언제 그렇게 말했는지
         확인할 때입니다. 현재 값만 요청했고 검색 결과로 답이 채워졌으면 더 읽지 않습니다.
 
         인자: item 은 proposals_search 결과의 번호입니다. 예: item="D3"

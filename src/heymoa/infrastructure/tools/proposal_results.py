@@ -102,4 +102,12 @@ async def _read_candidates(
             limit=len(candidates),
         )
     )
-    return ProposalCandidatesBody.model_validate(data)
+    page = ProposalCandidatesBody.model_validate(data)
+    next_index = page.next_candidate_index
+    if (
+        page.examined_through_candidate_index > len(candidates)
+        or (page.batch_exhausted and page.examined_through_candidate_index != len(candidates))
+        or (next_index is not None and not 0 < next_index < page.examined_through_candidate_index)
+    ):
+        raise ValueError("후보 검사 위치가 요청한 후보 범위와 다릅니다")
+    return page
