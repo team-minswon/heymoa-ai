@@ -2,7 +2,7 @@
 
 - 이슈: [APP-1160](https://linear.app/minswon/issue/APP-1160)
 - spec: docs `docs/app-1160/retrieval-stopping:projects/PRO-56-인앱-에이전트-도구와-컨텍스트/spec/APP-1160/spec.md` @ `d5b5672`
-- server 계약: docs `docs/app-1159/agent-connected-queries @ ee5a8ca`의 생성 미러, 원본 server `4e89df87`. APP-1159 선배포 뒤 v2를 사용하며 404·권한 거절을 v1로 자동 우회하지 않는다.
+- server 계약: 단계34까지 docs `docs/app-1159/agent-connected-queries @ ee5a8ca`의 생성 미러와 원본 server `4e89df87`을 사용한다. 단계36은 사용자 전달 준비본 server `b7524e19`, docs `docs/app-1159/merge-ready @ 1b996a43`의 생성 계약을 소비한다. 준비본은 미병합이며 검증 근거를 이전 서버와 구분한다. APP-1159 선배포 뒤 v2를 사용하며 404·권한 거절을 v1로 자동 우회하지 않는다.
 - 프로젝트 브랜치: 이번 범위에서는 사용하지 않는다. 기존 PRO-56 ref의 세 변경은 dev에 이미 반영됐으며 공유 이력을 갱신하지 않는다. 사용자에게 제시한 dev 기준 착수안의 진행 지시를 적용한다.
 - APP 브랜치: `feat/app-1160/retrieval-stopping` ← `origin/dev` @ `7f55dfdd`
 - 병합: APP → dev squash. 제품 회귀·실제 모델 비교·검사 넷과 교차 리뷰를 거친 뒤 별도 실행한다.
@@ -345,7 +345,23 @@ flowchart LR
 - `test_web_search_tool.py`의 대역에 계약의 note 참여자 응답을 연결하고 실제 runner→도구→HTTP에서 전사 context를 읽지 않으면서 멤버·손님·회의 참여자 이름을 막고, 정상 공개 질의·메타데이터 실패·잘못된 응답·순차 실행을 확인한다. 이전 `_participants` 복원 시 전사 미적재 단언이 실제 실패하는지도 대조한다. 기존 web 도구/gate/adapter와 관련 sources 검사를 실행하고 static4·독립 tester·실제 server4e89 pair로 전송 계약을 확인한다. 실제 LLM 최신성·검색 품질·비용 절감으로 확대하지 않는다.
 - 이 단계의 함수·대역·검사 변경만 되돌리면 이전 참여자 확인으로 복구된다. API·DB·정책·prompt·운영 배포 변경은 없다. 기존 실험은 frozen422를 유지한다.
 
-### 이후 조회 모듈의 순서
+### 35. APP 개발 브랜치에 최신 dev 반영
+
+- 사용자 요청의 병합 영향 대조에서 AI `origin/dev @ 414f1555`와 자동 병합 충돌이 없고, 정책·챗봇·회의 분석 관련 가상 병합 검사1312건이 통과했다. 공통 prompts 파일의 변경 키는 서로 겹치지 않는다. 원시는 `/tmp/app1160-dev-merge-check/`다. 실제 dev의 회의 분석은 요청 A의 SUMMARY와 화자 분리 뒤 요청 B의 RELATIONS·ITEM_ENRICHMENT를 분리하므로, 옛 테스트 기대값으로 새 서버 결과를 판정하지 않는다.
+- 같은 APP worktree에서 확인한 dev SHA를 merge commit으로 반영한다. 공유 dev·서버·원본 실험 archive는 바꾸지 않는다. 충돌이 생기면 원문과 양쪽 의도를 대조하고, 프롬프트 각 키와 테스트 대역의 양쪽 변경이 모두 남는지 확인한다. 새 분석 구조를 챗봇 변경으로 다시 구현하지 않는다.
+- 검증: `uv run pytest tests/unit/infrastructure/config/test_policies.py tests/unit/application/chatbot tests/unit/infrastructure/agent/chatbot tests/unit/infrastructure/server/test_context_source.py tests/unit/infrastructure/agent/meeting_analysis tests/unit/application/meeting_analysis -m 'not eval and not integration and not e2e and not benchmark and not pair' -q --tb=short`, Ruff/format·mypy·import-linter. 실제 pair는 새 서버 준비본과 함께 실행하며 기존4e89 결과를 옮겨 쓰지 않는다. 이 단계의 최종 제품 변경을 추가하기 전 관련 검사의 종료를 확인한다.
+- 되돌리기: merge commit의 첫 부모를 유지해 revert할 수 있다. 새 저장·스키마·운영 변경은 없다. 최종 APP→dev 병합은 별도 승인·검증 대상이다.
+
+### 36. 최신 회의 연결 계약의 단계·두 원본·충돌 소비
+
+- 기존 spec의 v2 조회 위치 보존 요구를 새 APP-1159 계약에 맞춘다. 서버가 소유한 필드·원본 선택 의미는 준비본의 `AgentMeetingLinksRequest/Response`, `GetAgentMeetingLinksService`, 생성 계약을 따른다. 새 탐색 정책이나 판단 계층을 정하는 변경은 아니다. 현재 AI는 정상 SUMMARY-only 응답과 SUMMARY 탐색 위치를 거절하며 `/tmp/app1160-dev-merge-check/ai-contract-reproduction.json`에 재현이 있다.
+- `tools/heymoa/meeting_reads.py`의 기존 인자와 설명, `reads.py`의 query 이름 변환, `server/schemas/meeting_queries.py`의 응답 위치 해석을 바꾼다. 선택한 두 요청 ID의 null과 phase를 보존한다. 원본 탐색의 예산 종료는 phase 자체로도 이어질 수 있으며, 연결 페이지의 위치와 혼합하지 않는다. 모든 응답을 RELATIONS 요청 하나에 연결하던 가정을 제거한다.
+- 같은 ReadOp의 결과 집계에 conflicts를 포함하고, 원본 명제의 정확한 판·승인 끝점·이유·근거는 받은 그대로 반환한다. raw outgoing에 삭제 후 재연결 overlay가 포함됐다고 설명하지 않는다. origins의 삭제 회의 null도 원본 그대로 보존한다. 새 DTO 계층·helper·상수·fallback·cursor 저장·락·원본 버전은 추가하지 않는다.
+- `test_meeting_query_reads.py`와 `test_meeting_query_boundaries.py`의 기존 대역·회귀를 생성 계약과 서버 직접 서비스 회귀에 맞춘다. SUMMARY-only와 선택한 RELATIONS+SUMMARY 탐색, 위치 없는 단계 전환, 양수/0 인덱스, 같은 위치 재시도, conflicts-only 건수·승인 끝점, 잘린 출력의 제어 정보, 잘못된 위치·403/409/503·취소를 실제 도구→HTTP 대역으로 확인한다. 생성 문서 예시는 mock이며 실제 DB HTTP 기록으로 세지 않는다.
+- 검증: `uv run pytest tests/unit/infrastructure/tools/test_meeting_query_reads.py tests/unit/infrastructure/tools/test_meeting_query_boundaries.py tests/unit/infrastructure/tools/test_heymoa_reads.py tests/unit/infrastructure/agent/chatbot/test_meeting_tool_roles.py -m 'not eval and not integration and not e2e and not benchmark and not pair' -q --tb=short`, static4·독립 tester. 수정 전 DTO/인자를 레포 밖에 복원하면 새 정상 페이지의 실패 단언을 검출해야 한다. 최종 전체pytest·benchmark·새 서버b752 pair와 실제 continuation 왕복은 각각의 실행 범위로 기록한다. pair의 기존 분석 요청 기대값을 임의로 완화하지 않고 단계35의 최신 dev 검사를 사용한다.
+- 되돌리기: 인자·응답 schema·params·설명·테스트를 함께 revert한다. 새 서버 소비 반영 이전의4e89 검증 결과는 원래 범위로 보존한다. 실제 모델 자율 선택·삭제 회의에 대한 답변 품질은 별도 실험 대상이다.
+
+### 이후 조회 모듈의 원칙
 
 1. 알려진 안건·명제·승인 항목 ID와 근거 페이지, 전사 경계 페이지를 기존 어댑터·도구에서 연결한다.
 2. 승인 지식·원본 명제의 다중 홉과 여러 continuation·목표 조건·관계 종류/방향·부분 상태를 소비한다. 기존 GraphRetriever의 회의 분석 소비자는 별도로 보존한다.
