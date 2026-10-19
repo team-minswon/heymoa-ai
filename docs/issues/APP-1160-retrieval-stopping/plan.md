@@ -153,6 +153,14 @@ flowchart LR
 - 검증: 실제 HTTP에 /context 요청을 허용하지 않고 요약/지도 조립, 상태별 구분·권한/turn 전달·동일 턴 요약 재사용·다음 턴 재조회·취소 정리, 기존 전사 검색 유지. 보조 블록이 남은 중간 후보는 전사0 전체 완료로 표시하지 않는다.
 - 되돌리기: port·adapter·호출자·대역을 함께 revert한다. DB 스키마/저장/운영 prompt는 변경하지 않는다.
 
+### 12. 보조 블록의 전사 전건 읽기 제거
+
+- review_digest는 이미 읽은 read_summary와 기존 tidy-status의 unnamedSpeakerCount로 만든다. 화자 수를 세려고 전사를 읽거나 표시 이름으로 지정 여부를 추정하지 않는다. 화자 현황 실패는 요약 부재와 구분해 보조 블록에 표시한다.
+- recent_transcript는 v2 transcript의 limit1로 throughSequence를 얻고, 그 경계의 마지막 N개 순번 구간만 한 페이지 읽는다. 전체 전사를 순회하지 않는다. 순번 공백 때문에 N개 발언을 채운다고 약속하지 않는다. 새 wire 모델은 실제 페이지 위치와 현재 화자 이름/라벨만 우리 발언 DTO로 옮긴다.
+- ContextSource와 HttpContextSource에 read_unnamed_speaker_count/read_recent_lines를 추가하고, TurnScopedContext는 기존 _bounded 호출함수로 실행한다. 보조 블록 조립도 순차로 기다린다. 미리 생성한 coroutine·새 캐시·락·저장·버전은 만들지 않는다.
+- 검증: 실제 HTTP에서 review는 요약+tidy만, recent는 최대2회/최대N+1줄만 적재하고 /context가 없어야 한다. 끝난 회의·회의 중·빈 전사·후반 경계·순번 공백·화자 미지정·하나의 실패에도 다른 회의 보존을 확인한다. 이후 실험 pane이 전체 Agent의 loaded/exposed/HTTP를 재측정한다.
+- 되돌리기: 새 port/adapter와 두 보조 블록·대역을 함께 revert한다. 명시적인 전사 검색/원문 열기는 별도 소비자이며 이 단계의 0전사 주장은 요약/지도/review 경로만 뜻한다.
+
 ### 이후 조회 모듈의 순서
 
 1. 알려진 안건·명제·승인 항목 ID와 근거 페이지, 전사 경계 페이지를 기존 어댑터·도구에서 연결한다.
