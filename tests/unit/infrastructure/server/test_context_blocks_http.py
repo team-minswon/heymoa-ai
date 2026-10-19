@@ -56,6 +56,7 @@ async def _blocks(
 
     def handle(request: httpx.Request) -> httpx.Response:
         nonlocal loaded
+        data: dict[str, Any]
         seen.append(request)
         path = request.url.path
         status = 200

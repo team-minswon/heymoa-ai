@@ -1,6 +1,7 @@
 """승인 지식 v2 페이지의 선택판·출처·독립 이어읽기를 확인합니다."""
 
 import json
+from typing import Any
 
 import httpx
 import pytest
@@ -15,7 +16,7 @@ ITEM = "0PR0P0SA10001"
 REFERENCE = {"type": "APPROVED", "itemId": ITEM, "revision": 3}
 
 
-def _source(content: str = "출시 확정") -> dict:
+def _source(content: str = "출시 확정") -> dict[str, Any]:
     return {
         "approvalVersion": 4,
         "item": {"reference": REFERENCE, "kind": "DECISION", "content": content, "current": True},
@@ -126,7 +127,7 @@ async def test_목록은_승인_판과_종류를_유지하고_한_페이지만_�
         {"item": "../other"},
     ],
 )
-async def test_모르는_번호나_다른_선택판은_조회하지_않는다(args: dict) -> None:
+async def test_모르는_번호나_다른_선택판은_조회하지_않는다(args: dict[str, Any]) -> None:
     seen, result = await _read("workspace_project_item", {"project": "P1", **args}, _source())
     assert (seen, result.failed) == ([], True)
 

@@ -44,7 +44,9 @@ async def test_손상된_승인_버전으로_K_번호를_반환하지_않는다(
 
 
 @pytest.mark.parametrize("position", [{}, {"nextAfterId": None}])
-async def test_다음_위치_없는_부분_출처를_정상_페이지로_반환하지_않는다(position: dict) -> None:
+async def test_다음_위치_없는_부분_출처를_정상_페이지로_반환하지_않는다(
+    position: dict[str, Any],
+) -> None:
     page = _source()
     page["origins"] = {"items": [], "hasMore": True, **position}
     _, result = await _read("workspace_project_item", {"project": "P1", "item": "K1"}, page)
@@ -79,7 +81,7 @@ def _graph(api: AgentApi) -> Any:
     return builder.compile()
 
 
-async def _call(graph: Any, ctx: AgentContext, name: str, args: dict) -> ToolResult:
+async def _call(graph: Any, ctx: AgentContext, name: str, args: dict[str, Any]) -> ToolResult:
     out = await graph.ainvoke(
         {PROVIDER_MESSAGES: [AIMessage("", tool_calls=[{"name": name, "id": "c1", "args": args}])]},
         context=ctx,
@@ -214,6 +216,7 @@ async def test_긴_앞쪽_출처_뒤의_세_페이지_위치도_정규화_후_�
         ),
     )
 
+    assert isinstance(shown.content, str)
     positions = json.JSONDecoder().raw_decode(
         shown.content.split('"pagePositions"', 1)[1].partition(":")[2].lstrip()
     )[0]
@@ -271,7 +274,7 @@ async def test_원본_HTTP_취소는_실패_페이지나_추가_조회로_바꾸
     ],
 )
 async def test_raw_ID의_어느_위치든_승인판과_revision이_없으면_추가_조회하지_않는다(
-    selection: dict,
+    selection: dict[str, Any],
 ) -> None:
     seen, result = await _read(
         "workspace_project_item", {"project": "P1", "item": ITEM, **selection}, _source()

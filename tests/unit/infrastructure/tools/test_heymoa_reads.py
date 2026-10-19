@@ -30,7 +30,7 @@ PROJECT = "0PR0JECT00001"
 async def _read(
     name: str,
     args: dict[str, Any],
-    body: dict[str, Any] | None = None,
+    body: Any = None,
     response: httpx.Response | None = None,
 ) -> tuple[list[httpx.Request], ToolResult]:
     seen: list[httpx.Request] = []

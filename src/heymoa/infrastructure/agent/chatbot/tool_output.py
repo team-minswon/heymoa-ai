@@ -7,7 +7,7 @@
 import logging
 from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import replace
-from typing import Any, cast
+from typing import Any, cast, overload
 
 from langchain_core.messages import ToolMessage
 from langchain_core.runnables import RunnableConfig
@@ -126,6 +126,14 @@ async def execute_isolated(
         )
     cast(AgentContext, request.runtime.context).metrics.count_tool_failure()
     return None
+
+
+@overload
+def normalize_output(catalog: ToolCatalog, output: ToolMessage) -> ToolMessage: ...
+
+
+@overload
+def normalize_output(catalog: ToolCatalog, output: Command[object]) -> Command[object]: ...
 
 
 def normalize_output(catalog: ToolCatalog, output: ToolOutput) -> ToolOutput:

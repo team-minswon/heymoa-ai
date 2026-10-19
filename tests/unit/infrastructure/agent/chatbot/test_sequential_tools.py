@@ -1,7 +1,7 @@
 """실제 도구 노드의 순서·취소·상태 갱신을 확인합니다."""
 
 import asyncio
-from typing import Any
+from typing import Any, TypedDict
 
 import pytest
 from langchain_core.messages import AIMessage, ToolMessage
@@ -14,8 +14,12 @@ from heymoa.infrastructure.agent.chatbot.state import AgentState
 from heymoa.infrastructure.agent.chatbot.tool_output import build_sequential_tools
 
 
+class _Context(TypedDict):
+    label: str
+
+
 def _graph(node: ToolNode) -> Any:
-    graph = StateGraph(AgentState, context_schema=str)
+    graph = StateGraph(AgentState, context_schema=_Context)
     graph.add_node("tools", build_sequential_tools(node, "messages"))
     graph.add_edge(START, "tools")
     graph.add_edge("tools", END)
@@ -39,16 +43,18 @@ async def test_도구가_끝난_뒤_다음_도구를_시작하고_원래_상태�
     events: list[str] = []
 
     @tool
-    async def read(runtime: ToolRuntime[str]) -> str:
+    async def read(runtime: ToolRuntime[_Context]) -> str:
         """실제 실행 구간을 남깁니다."""
-        assert runtime.context == "turn"
+        assert runtime.context == {"label": "turn"}
         assert len(runtime.state["messages"][-1].tool_calls) == 2
         events.append(f"start-{runtime.tool_call_id}")
         await asyncio.sleep(0)
         events.append(f"end-{runtime.tool_call_id}")
         return "본문"
 
-    result = await _graph(ToolNode([read])).ainvoke(_calls("read", "read"), context="turn")
+    result = await _graph(ToolNode([read])).ainvoke(
+        _calls("read", "read"), context={"label": "turn"}
+    )
 
     assert events == ["start-0", "end-0", "start-1", "end-1"]
     assert [m.tool_call_id for m in result["messages"] if isinstance(m, ToolMessage)] == ["0", "1"]
@@ -77,7 +83,7 @@ async def test_취소하면_진행중_도구를_취소하고_다음_도구는_�
 
 async def test_Command와_일반_결과를_함께_갱신한다() -> None:
     @tool
-    async def record(runtime: ToolRuntime) -> Command:
+    async def record(runtime: ToolRuntime) -> Command[object]:
         """도구 결과와 함께 상태를 갱신합니다."""
         return Command(
             update={
