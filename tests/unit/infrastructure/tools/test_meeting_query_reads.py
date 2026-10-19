@@ -93,22 +93,33 @@ async def test_동일_시각_회의의_다음_위치를_시각과_ID로_함께_�
     )
 
 
-async def test_outgoing_위치를_유지하고_명제와_안건_연결의_원본을_모두_남긴다() -> None:
+@pytest.mark.parametrize("summary_id", [None, SUMMARY_REQUEST], ids=["RELATIONS만", "두원본"])
+async def test_outgoing_위치를_유지하고_명제와_안건_연결의_원본을_모두_남긴다(
+    summary_id: str | None,
+) -> None:
+    page = _links() | {"summaryRequestId": summary_id, "nextLinkIndex": 4}
+    page["meetingLinks"][0]["index"] = 2
+    page["agendaLinks"][0]["index"] = 3
     seen, result = await _read(
         "workspace_meeting_outgoing_links",
         {
             "project": "P1",
             "source_note": "N1",
             "request_id": REQUEST,
+            "summary_request_id": summary_id,
+            "phase": "LINKS",
             "after_link_index": 2,
             "limit": 5,
         },
-        _links(),
+        page,
     )
+    query = {"requestId": REQUEST, "phase": "LINKS", "afterLinkIndex": "2", "limit": "5"}
+    if summary_id:
+        query["summaryRequestId"] = summary_id
     assert (seen[0].url.path, dict(seen[0].url.params), json.loads(result.text), result.found) == (
         f"/internal/v2/projects/{PROJECT}/query/meetings/{NOTE}/links",
-        {"requestId": REQUEST, "afterLinkIndex": "2", "limit": "5"},
-        {"references": {"N1": {"noteId": NOTE}, "N2": {"noteId": OTHER}}, **_links()},
+        query,
+        {"references": {"N1": {"noteId": NOTE}, "N2": {"noteId": OTHER}}, **page},
         2,
     )
 
@@ -170,7 +181,7 @@ async def test_긴_연결_본문_앞에_재개_위치와_종료_사유가_남는
     _, result = await _read(
         "workspace_meeting_outgoing_links",
         {"project": "P1", "source_note": "N1"},
-        _links("긴 본문" * RENDERING.tool_result_chars),
+        _links("긴 본문" * RENDERING.tool_result_chars) | {"summaryRequestId": SUMMARY_REQUEST},
     )
     message = normalize_output(
         default_catalog(RENDERING),
@@ -186,7 +197,7 @@ async def test_긴_연결_본문_앞에_재개_위치와_종료_사유가_남는
         for fragment in [
             '"nextLinkIndex": 2',
             f'"requestId": "{REQUEST}"',
-            '"summaryRequestId": null',
+            f'"summaryRequestId": "{SUMMARY_REQUEST}"',
             '"phase": "LINKS"',
             '"nextBeforeCreatedAt": null',
             '"nextBeforeRequestId": null',
@@ -197,22 +208,37 @@ async def test_긴_연결_본문_앞에_재개_위치와_종료_사유가_남는
     )
 
 
-async def test_SUMMARY만_있는_연결의_다음_위치와_null_원본을_유지한다() -> None:
+@pytest.mark.parametrize("next_index", [0, 2], ids=["노드예산0", "양수위치"])
+async def test_SUMMARY만_있는_연결의_다음_위치와_null_원본을_유지한다(next_index: int) -> None:
     page = _links() | {
         "requestId": None,
         "summaryRequestId": SUMMARY_REQUEST,
         "meetingLinks": [],
     }
+    if next_index == 0:
+        page |= {
+            "nextLinkIndex": 0,
+            "agendaLinks": [],
+            "notes": page["notes"][:1],
+            "inspectedLinks": 0,
+            "stopReason": "NODE_LIMIT",
+        }
     _, first = await _read(
         "workspace_meeting_outgoing_links", {"project": "P1", "source_note": "N1"}, page
     )
     raw = json.loads(first.text)
-    end = page | {
-        "hasMore": False,
-        "nextLinkIndex": None,
-        "agendaLinks": [],
-        "stopReason": "EXHAUSTED",
-    }
+    end = (
+        page
+        if next_index == 0
+        else page
+        | {
+            "hasMore": False,
+            "nextLinkIndex": None,
+            "agendaLinks": [],
+            "notes": page["notes"][:1],
+            "stopReason": "EXHAUSTED",
+        }
+    )
     args = {
         "project": "P1",
         "source_note": "N1",
@@ -231,19 +257,21 @@ async def test_SUMMARY만_있는_연결의_다음_위치와_null_원본을_유�
         dict(seen[0].url.params),
         str(seen[0].url),
         next_page.text,
+        json.loads(next_page.text)["hasMore"],
         retry.failed,
     ) == (
         False,
         None,
-        1,
+        0 if next_index == 0 else 1,
         {
             "summaryRequestId": SUMMARY_REQUEST,
             "phase": "LINKS",
-            "afterLinkIndex": "2",
+            "afterLinkIndex": str(next_index),
             "limit": "1",
         },
         str(retried[0].url),
         retry.text,
+        next_index == 0,
         False,
     )
 
@@ -333,6 +361,10 @@ async def test_conflicts만_있어도_한건이며_승인_끝점과_정확한_�
         {"hasMore": False},
         {"nextBeforeCreatedAt": AT},
         {"requestId": None},
+        {"phase": "UNKNOWN"},
+        {"phase": "SUMMARY"},
+        {"nextBeforeCreatedAt": AT, "nextBeforeRequestId": REQUEST},
+        {"phase": "SUMMARY", "hasMore": False, "nextLinkIndex": None},
         {"notes": [{"noteId": "wrong", "title": "회의", "startedAt": AT}]},
     ],
 )
