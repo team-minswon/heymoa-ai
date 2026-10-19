@@ -327,6 +327,16 @@ flowchart LR
 - 호출자는 `tools/web.py`의 `build_web_search`, 조립은 container의 기존 `GatewayWebSearch`다. `tests/unit/infrastructure/llm/test_web_search.py`의 기존 실제 HTTP 요청 단언에 서버 호출 예산을 추가하고 웹 도구·gate의 허용/거절·실패·출처/비용 회귀를 함께 실행한다. 기존 코드를 레포 밖에서 복원하면 새 요청 단언이 실패하는지 확인한다. mock 검사는 발송 계약만 입증하며 실제 OpenRouter의 예산 준수·최신성·검색 품질은 별도 실험 전 미검증으로 남긴다.
 - 검증: `uv run pytest tests/unit/infrastructure/llm/test_web_search.py tests/unit/infrastructure/agent/chatbot/test_web_search_tool.py tests/unit/application/chatbot/test_web_gate.py -m 'not eval and not integration and not e2e and not benchmark and not pair' -q`와 Ruff/format/mypy/import-linter를 실행한다. 이 단계만 revert하면 서버 기본 호출 예산으로 돌아가며 데이터·DB·API·운영 prompt에는 영향이 없다. 최신 공식 본문 fetch·새 모델 도입과 report-once 정책은 이 단계에 포함하지 않는다.
 
+### 33. 저장 요약의 공용 조회 경로 통일
+
+- `final-native-03/paid-first-01/` 실제 비교에서 후보는 저장 요약 부재와503 뒤 같은 저장 요약을 다시 요청했다. 초기 지도와 `meeting_summary`는 기존 `TurnScopedContext.read_summary`의 결과를 함께 쓰지만 root의 `workspace_meeting_review_summary`는 `AgentApi`로 별도 HTTP를 보낸다. 새 캐시를 만드는 대신 저장 요약 조회 도구를 기존 `meeting_summary`로 통일한다. 모델이 이름을 누락한 별도 실패를 이 변경으로 해결했다고 주장하지 않는다.
+- `heymoa/reads.py`에서 중복 ReadOp를 제거하고 `ResolvedProfile.direct_tools`·`profiles.yml`의 workspace 탐색·내부 provider의 기존 읽기 역할에 `meeting.summary` 묶음을 넣는다. meetings 탐색의 기존 묶음은 유지한다. `chat/base`와 `explorers/workspace`는 공용 도구 이름을 안내한다. 별칭·자동 우회·새 도구·cache·보고/정책 필드를 만들지 않는다. 운영의 활성 prompt와 삭제 도구가 어긋나지 않도록 기존 배포 전 확인이 필요하다.
+- `tools/notes.py`의 공용 도구는 N 번호와 canonical note ID를 기존 식별자 해석으로 받고 `sources.read_summary`를 호출한다. 서버4e89의 `InternalAnalysisAgentController.getMeetingReviewSummary`는 `@AgentRead(NOTE)`와 `requestedBy/turnId`를 사용하며 `AgentApiAccessHandler.requireLiveTurnOwner`·`GetMeetingReviewSummaryService`가 대화 워크스페이스·카드·노트 멤버 권한을 판정한다. AI의 별도 workspace 목록 선조회는 제거해 목록 장애가 known-ID 읽기를 막지 않게 한다. 이 서버 가드·내부 토큰·기존 오류/취소 전파와 턴 종료 시 폐기는 유지한다. 전사 검색처럼 서버 조회 전 AI 색인을 고르는 다른 도구의 범위 검사는 바꾸지 않는다.
+- `rendering/notes.py`는 저장 요약 DTO를 직접 렌더하는 함수를 기존 요약 절 렌더·글자 예산과 공유한다. 목록 없이 읽은 요약에 회의 상태나 제목을 지어내지 않고 기존 참조 이름과 일반적인 저장 요약 부재를 사용한다. 기존 잘림 안내의 「전부」 표현도 실제 일부 노출·동일 인자 재조회 범위로 정정한다. 원문 재작성·마스킹·자동 재조회·새 메모리·버전·락은 없다.
+- `test_note_summary.py`·`test_workspace_direct.py`에서 초기 지도→직결/탐색의 성공·NOT_AVAILABLE·실패 재사용과 다음 턴 재조회, N/raw ID를 실제 HTTP 대역으로 확인한다. 구형 도구 제거·역할 binding과 허용된 다른 읽기는 함께 확인한다. `test_scope_boundary.py`의 요약 전용 목록 선조회 기대는 서버 거절 전달·known-ID 읽기로 교체하며 전사 검색의 권한 검사는 유지한다. 잘린 요약은 보이지 않은 내용과 전체 확인 표현이 분리되는지 기존 renderer 검사에서 확인한다.
+- 검증: 관련 notes/summary/scope/직결/탐색/도구 카탈로그 검사와 static4, 독립 tester를 실행한다. 수정 전 바인딩/도구를 레포 밖에 복원해 새 경로·추가 HTTP 단언이 실패하는지 확인한다. 여러 모듈의 조립과 권한 판정 경계가 바뀌므로 전체 pytest·benchmark·실제 server4e89 pair 및 교차 리뷰를 마친다. mock·fake-model은 실제 모델의 자율 종료·요약 품질이 아니다. 실험 pane은 같은 저장 요약 원천·질문으로 후속 HTTP·실패/부재 표현을 비교하며 새 후보를 기존5d 실행에 소급하지 않는다.
+- 이 단계만 revert하면 중복 ReadOp·이전 바인딩·formatter로 돌아간다. DB·API·server·운영 prompt는 바꾸지 않으며 턴 간 캐시는 추가하지 않는다.
+
 ### 이후 조회 모듈의 순서
 
 1. 알려진 안건·명제·승인 항목 ID와 근거 페이지, 전사 경계 페이지를 기존 어댑터·도구에서 연결한다.
