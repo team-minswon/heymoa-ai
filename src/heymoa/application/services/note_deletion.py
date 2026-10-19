@@ -55,7 +55,7 @@ class DeletedNoteSweepService:
     async def tick(self) -> None:
         swept = await self._notes.delete_recently_marked(self._clock() - SWEEP_WINDOW)
         for note_id, rows in swept.items():
-            logger.info("삭제된 노트의 되살아난 행을 지웠습니다: note_id=%s rows=%d", note_id, rows)
+            logger.info("회의 삭제 후 남은 참조 데이터를 지웠습니다: note_id=%s rows=%d", note_id, rows)
 
 
 def _parse(payload: Mapping[str, Any]) -> NoteDeletionDto:

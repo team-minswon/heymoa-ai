@@ -34,7 +34,7 @@ class DeletedNoteRepository(Protocol):
         ...
 
     async def delete_recently_marked(self, since: datetime) -> Mapping[Tsid, int]:
-        """`since` 뒤에 지워진 노트의 되살아난 행을 다시 지웁니다. 지운 것이 있는 노트만 돌려줍니다.
+        """`since` 뒤 삭제의 잔여 행과 참조 보관본을 지우고 행 소유 회의별 건수를 돌려줍니다.
 
         분석 실행은 `since` 뒤에 접수된 것만 봅니다 — 되살아난 것은 삭제 뒤에 접수된 것입니다.
         """
