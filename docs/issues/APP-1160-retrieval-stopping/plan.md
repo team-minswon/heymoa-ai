@@ -341,7 +341,7 @@ flowchart LR
 ### 34. 웹 검색 전 참여자 확인의 전사 적재 제거
 
 - `tools/web.py::_participants`는 사람 이름 확인을 위해 `sources.note`를 불러 전사·분석 전체를 읽는다. 기존 `AgentApi`의 `GET /internal/v1/notes/{noteId}`는 전사 없이 참여자 이름을 반환한다. server4e89의 `GetNoteService`·`NoteParticipantHandler`·`NoteQueryDaoImpl`은 탈퇴 여부로 지난 참여 기록을 제외하지 않으며, 지정 화자 이름도 같은 참여 기록의 계정·손님으로 풀린다. 이 상세의 이름과 기존 workspace 멤버·손님으로 검색어의 참여자 검사를 유지한다.
-- `_participants`만 기존 note 상세 읽기와 `_names`에 연결한다. 읽기 순서·동일 턴 요청자/가드·실패 시 미전송·개인 이름 검사와 웹 여는 조건·예산은 유지한다. 새 조회·DTO·캐시·락·이름 재작성·검증 계층을 만들지 않으며, 웹 본문 fetch나 재보고 책임 변경은 포함하지 않는다.
+- `_participants`를 기존 note 상세 읽기와 `_names`에 연결한다. `_names`는 이름 행이 잘못됐으면 일부 이름만 빼지 않고 확인 불가로 반환하며, 해당 응답 직후 후속 조회를 멈춘다. 읽기 순서·동일 턴 요청자/가드·실패 시 미전송·개인 이름 검사와 웹 여는 조건·예산은 유지한다. 새 API·DTO·캐시·락·이름 재작성·검증 계층을 만들지 않으며, 웹 본문 fetch나 재보고 책임 변경은 포함하지 않는다.
 - `test_web_search_tool.py`의 대역에 계약의 note 참여자 응답을 연결하고 실제 runner→도구→HTTP에서 전사 context를 읽지 않으면서 멤버·손님·회의 참여자 이름을 막고, 정상 공개 질의·메타데이터 실패·잘못된 응답·순차 실행을 확인한다. 이전 `_participants` 복원 시 전사 미적재 단언이 실제 실패하는지도 대조한다. 기존 web 도구/gate/adapter와 관련 sources 검사를 실행하고 static4·독립 tester·실제 server4e89 pair로 전송 계약을 확인한다. 실제 LLM 최신성·검색 품질·비용 절감으로 확대하지 않는다.
 - 이 단계의 함수·대역·검사 변경만 되돌리면 이전 참여자 확인으로 복구된다. API·DB·정책·prompt·운영 배포 변경은 없다. 기존 실험은 frozen422를 유지한다.
 

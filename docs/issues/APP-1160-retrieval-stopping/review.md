@@ -114,3 +114,15 @@ P3 다섯 건 중 workspace 도구 표·provider 공용 조회 설명과 낡은 
 후속 `e94085cc`에서 미사용 `note_outline`/`_summary`와 export를 제거했다. 삭제한 두 함수와 export를 제외한 renderer AST는422와 동일하다. 기존 테스트는 실제 `saved_summary`로, 상태별 부재는 `scoped_index`로 옮겨 단언했다. root75PASS/static4, 독립94PASS×2와 옛 잘림 문구 복원1FAIL을 확인했다(`/tmp/app1160-stage33-cleanup-verification/`, `/tmp/app1160-stage33-cleanup-tester-verification/`). 제품 한 파일의 미사용 함수 삭제라 소규모 정리 예외로 CLI를 다시 부르지 않았다. 8회차가 검토한 SHA와 전체pytest/benchmark/pair의 exact SHA는422로 유지하며 e940에서 재실행했다고 쓰지 않는다.
 
 별도 `final-native-03/paid-first-01/`의 frozen7f→5d 실제10회는 충분 요약에서 후보 담당자 하나→한 분 오류1건과 부재 설명 PARTIAL을 남겼다. 503 자료 범위와 연결하지 않은 메일함의 허위 안내는 개선 관측이지만 모델11→7/HTTP10→14·실비 증가는 유지한다. 첫 종료검사 연결 오류·01 미재실행과64hash 보존을 포함해 실험 원시에 남겼다. 단계33 무과금 `summary-unification-01`은 같은3원천·질문으로 native6+adapter36을 확인했고 root/workspace/provider 추가HTTP 충분·부재1→0,503 3→0이었다. meetings는 원래0→0이며 실제 모델 자율 선택·정답 개선으로 세지 않는다. 전체spec12·운영 prompt 활성화·병합·배포는 미완료다.
+
+## 9·10회차 — 단계34 참여자 메타데이터 조회, 대상 96b074d9·55716837
+
+9회차는422→96b 증분을 읽고 P1 0/P2 1로 합의하지 않았다. 실행은 exit0/valid/is_error=false/HEAD 동일,293.02초다. P2는 기존 웹 pair가 회의 없는 턴이라 바뀐 note 참여자 경로를 실행하지 않았다는 검증 공백이었다. 557의 테스트 한 파일에서 기존 웹 helper에 회의를 붙여 수용했다. 10회차는96b→557 증분과 서버의 범위 해석·AI 전달·참여자 읽기 경로를 대조해 P1 0/P2 0으로 합의했다(exit0/valid/is_error=false/HEAD 동일,131.66초). 원문과 실행은 `/tmp/app1160-final-review/result-09.md`, `run-09.json`, `result-10.md`, `run-10.json`이다. 두 회차 모두 전체7f 범위의 새 리뷰가 아니다.
+
+- 제품36d6은 전사·분석 전건 대신 기존 note 상세의 참여자 이름을 읽는다. 독립 tester가 찾은 잘못된 members 응답 뒤 guests 추가 조회는24ff에서 기존 검사를 앞당겨 수정했고 테스트96b로 남겼다. 잘못된 이름 행은 조용히 빼지 않고 확인 불가로 처리한다. 새 API·권한 검사·캐시·락·원본 재작성은 없다.
+- 독립 관련67PASS×2는 첫36HEAD+제품/테스트 수정 중, 두번째24ff제품+테스트 수정 중의 실행이다. 최종 테스트 bytes는96b에 커밋했다. 옛 members 처리 복원 시 새 단언1FAIL, 옛 참여자 조회2FAIL, 옛 이름 파싱6FAIL과 외부8flowPASS는 별도 실행이며 합산하지 않는다. `/tmp/app1160-stage34-tester-verification/`에 초기 실패·수정·종료 코드를 보존했다.
+- exact96b에서 static4, 전체pytest4876PASS/기존xfail1/경고12, benchmark347PASS, 실제 server4e89 pair86PASS를 확인했다. 첫 전체 실행의 승인 첫 프레임 부재1FAIL/4875PASS는 원인 미확정이다. 같은 파일20PASS 뒤 전체 재실행이 통과했으며, 이를 실패가 없었던 것으로 바꾸지 않는다. 20PASS 별도 JSON에는 HEAD가 없어 단독 기록만으로 exact SHA를 증명하지 못한다. 초기36 full의 낡은 대역2FAIL과 pair의 tokenizer DNS 기동 실패도 보존했다. 원시는 `/tmp/app1160-stage34-verification/`이다.
+- 557은 테스트 한 파일만 바뀌어 제품 src는96b와 같다. 회의를 붙인 W2–W5 실제 pair4PASS와 같은 helper를 쓰는 F3 실제 pair1PASS를 별도로 확인했다. 실행 컨테이너5파일의 hash도 일치했다. `/tmp/app1160-stage34-verification/fixed-96b074d9/note-boundary/`의 기록이며, pair86을557 전체 실행으로 확대하지 않는다. 모두 fake-model 계약 검사다.
+- 9회차는 관련 rules7장·증분 전체·서버 참여자/화자 원본을 읽었지만 spec·plan 전체·정리 이전 원시·최신dev 대조는 읽지 않았다. 10회차는 해당 테스트·helper 호출자·실제 범위 전달·보완 pair 원시만 읽었다. 과거 renderer 정리 실행을 두 리뷰가 새로 검증한 것으로 세지 않는다.
+
+P3 중 plan의 잘못된 이름 행 처리 누락은 이 문서와 함께 정정했다. F3 미실행은 추가 실제1PASS로 해소했다. note 응답 모양 경고 로그·이름 helper 설명 확장·parametrize ids는 제안으로 남긴다. 재실행 원시의 누락 HEAD를 사후에 실행값처럼 채우지 않는다. 실제 LLM의 최신성·이름 생성 오류·자율 종료와 spec12 전체·운영 활성화·병합배포는 미검증/미완료다.
