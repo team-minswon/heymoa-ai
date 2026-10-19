@@ -72,6 +72,9 @@ GRAPHS = (
         "/internal/v2/projects/{project_id}/query/knowledge-relations",
         _KnowledgeGraphArgs,
         "승인 항목 사이의 관계와 경로를 여러 단계까지 한 페이지 읽습니다. 관계·변경 이유·이력을 물었을 때 씁니다. "
+        "출발·대상 ID가 모두 주어진 특정 대상의 선정 이유는 items=대상, direction=INCOMING, hops=1, "
+        "target_items=원래 출발로 직접 관계부터 확인할 수 있습니다. 원래 source→target과 이유가 맞으면 멈춥니다. "
+        "일치가 없어도 다중 홉 부재는 아니며, 명시된 다중 홉·전체 관계·첫 페이지 요청을 이 조회로 대체하지 않습니다. "
         "direction/kinds/current_only는 경로 조건이고 target_*은 도달 후 목표 판정입니다. 목표 조건을 중간 경로에 "
         "적용하지 않으며 의미 순위나 DB LIMIT 전 후보 거르기가 아닙니다. 전체 관련 목록은 stop_on_target=false로 "
         "읽습니다. truncated면 필요한 범위의 continuations를 모두 확인하거나 미확인으로 남깁니다. 각 continuation의 "
