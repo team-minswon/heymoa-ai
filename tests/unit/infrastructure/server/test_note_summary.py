@@ -13,12 +13,16 @@ from heymoa.application.services.chat.turn_context import TurnScopedContext
 from heymoa.domain.exceptions import ContextUnavailableError
 from heymoa.infrastructure.agent.chatbot.context.retrievers.turn_map import TurnMap
 from heymoa.infrastructure.agent.chatbot.state import AgentState
+from heymoa.infrastructure.policies.loading import load_policies
 from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.server import INTERNAL_TOKEN_HEADER
 from heymoa.infrastructure.server.context_source import HttpContextSource
-from heymoa.infrastructure.tools.notes import build_meeting_summary
+from heymoa.infrastructure.tools import default_catalog
+from heymoa.infrastructure.tools.result import ToolResult
 from tests.factories.chat import NOTE_ID, context, turn, turn_reads
-from tests.factories.policies import RENDERING
+from tests.factories.policies import RENDERING, tool_deps
+
+POLICIES = load_policies()
 
 SUMMARY: dict[str, Any] = {
     "status": "SUCCEEDED",
@@ -57,7 +61,8 @@ def _source(
             }
         else:
             raise AssertionError(f"요약에 전체 context를 요청했습니다: {request.url.path}")
-        return httpx.Response(status, json={"success": True, "data": body, "error": None})
+        code = status if request.url.path.endswith("/meeting-review/summary") else 200
+        return httpx.Response(code, json={"success": True, "data": body, "error": None})
 
     return HttpContextSource(
         httpx.AsyncClient(base_url="http://server", transport=httpx.MockTransport(handle)),
@@ -66,27 +71,43 @@ def _source(
     )
 
 
-async def test_지도와_요약_도구는_전사없이_같은_턴의_저장요약을_한번_읽는다() -> None:
+async def _read(
+    runtime: AgentContext, bundles: tuple[str, ...] = ("meeting.summary",), note: str = "N1"
+) -> ToolResult:
+    graph = StateGraph(AgentState, context_schema=AgentContext)
+    graph.add_node("read", ToolNode(default_catalog(RENDERING).build_tools(bundles, tool_deps())))
+    graph.add_edge(START, "read")
+    result = await graph.compile().ainvoke(
+        {
+            "messages": [
+                AIMessage(
+                    "", tool_calls=[{"name": "meeting_summary", "id": "c1", "args": {"note": note}}]
+                )
+            ]
+        },
+        context=runtime,
+    )
+    artifact = ToolResult.from_artifact(result["messages"][-1].artifact)
+    assert artifact is not None
+    return artifact
+
+
+@pytest.mark.parametrize("role", ["root", "meetings", "workspace", "heymoa"])
+async def test_지도와_요약_도구는_전사없이_같은_턴의_저장요약을_한번_읽는다(role: str) -> None:
     seen: list[httpx.Request] = []
     source = _source(SUMMARY, seen)
     scoped = TurnScopedContext(source, turn_reads())
     chat_turn = replace(turn(note_ids=(NOTE_ID,)), requested_by_user_id="user", turn_id="turn")
     runtime = replace(context(), turn=chat_turn, sources=scoped)
     sections = await TurnMap(RENDERING, None).build_sections(runtime)
-    graph = StateGraph(AgentState, context_schema=AgentContext)
-    graph.add_node("read", ToolNode([build_meeting_summary(RENDERING)]))
-    graph.add_edge(START, "read")
-    result = await graph.compile().ainvoke(
-        {
-            "messages": [
-                AIMessage(
-                    "", tool_calls=[{"name": "meeting_summary", "id": "c1", "args": {"note": "N1"}}]
-                )
-            ]
-        },
-        context=runtime,
-    )
-    text = result["messages"][-1].content
+    profile = POLICIES.chat.select_profile(chat_turn)
+    bundles = {
+        "root": profile.direct_tools(),
+        "meetings": profile.explorers["meetings"].tools,
+        "workspace": profile.explorers["workspace"].tools,
+        "heymoa": profile.providers["heymoa"].intents["notes"].tools,
+    }[role]
+    text = (await _read(runtime, bundles)).text
     await scoped.aclose()
 
     assert (
@@ -108,6 +129,53 @@ async def test_지도와_요약_도구는_전사없이_같은_턴의_저장요�
         True,
         True,
     )
+
+
+@pytest.mark.parametrize(
+    ("data", "status", "expected_failed", "expected_text"),
+    [
+        (SUMMARY | {"status": "NOT_AVAILABLE"}, 200, False, "저장된 요약이 아직 없습니다."),
+        (SUMMARY | {"status": "FAILED"}, 200, True, "읽기 실패"),
+        (SUMMARY, 503, True, "읽기 실패"),
+        (SUMMARY, 403, True, "읽기 실패"),
+    ],
+)
+async def test_초기_지도에서_확인한_요약_부재와_실패를_다시_HTTP로_묻지_않는다(
+    data: dict[str, Any], status: int, expected_failed: bool, expected_text: str
+) -> None:
+    seen: list[httpx.Request] = []
+    scoped = TurnScopedContext(_source(data, seen, status=status), turn_reads())
+    runtime = replace(context(), turn=turn(note_ids=(NOTE_ID,)), sources=scoped)
+    await TurnMap(RENDERING, None).build_sections(runtime)
+    message = await _read(runtime, POLICIES.chat.select_profile(runtime.turn).direct_tools())
+    await scoped.aclose()
+
+    assert (
+        [request.url.path for request in seen],
+        message.failed,
+        expected_text in message.text,
+    ) == (
+        [
+            f"/internal/v1/workspaces/{runtime.turn.workspace_id}/notes",
+            f"/internal/v1/notes/{NOTE_ID}/meeting-review/summary",
+        ],
+        expected_failed,
+        True,
+    )
+
+
+@pytest.mark.parametrize("note_id", ["0N0TE00000001", "0000000000001"])
+async def test_알고있는_회의_ID는_목록이나_전사_조회없이_요약을_직접_읽는다(note_id: str) -> None:
+    seen: list[httpx.Request] = []
+    runtime = replace(context(), sources=_source(SUMMARY, seen))
+    runtime.references.notes.label_of("0000000000002")
+    message = await _read(runtime, note=note_id)
+
+    assert (
+        [request.url.path for request in seen],
+        message.failed,
+        "금요일에 배포" in message.text,
+    ) == ([f"/internal/v1/notes/{note_id}/meeting-review/summary"], False, True)
 
 
 async def test_다음_턴은_요약을_다시_읽는다() -> None:

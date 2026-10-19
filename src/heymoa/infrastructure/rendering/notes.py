@@ -10,6 +10,7 @@ from heymoa.application.dto.notes import (
     MeetingStatus,
     NoteBriefDto,
     NoteSnapshotDto,
+    NoteSummaryDto,
     WorkspaceNotesDto,
 )
 from heymoa.application.services.chat.chat_references import ChatReferences
@@ -24,6 +25,7 @@ __all__ = [
     "SUMMARY_PENDING",
     "SUMMARY_CLIPPED",
     "note_outline",
+    "saved_summary",
     "TRANSCRIPT_WITHHELD",
     "index",
     "project_label",
@@ -46,8 +48,10 @@ LEAD_LINES = 2
 MIN_CLIPPED_TAIL = 100
 """행 중간에서 잘라 남길 조각의 최소 길이입니다. 이보다 짧으면 그 행을 통째로 뺍니다."""
 
-SUMMARY_CLIPPED = "\n\n(요약은 여기까지가 전부입니다)"
-"""다시 읽어도 같은 텍스트가 오니 재시도를 유도하지 않습니다."""
+SUMMARY_CLIPPED = (
+    "\n\n(요약이 출력 한도에서 잘려 일부만 보입니다. 같은 인자로 다시 읽어도 같은 구간입니다)"
+)
+"""노출되지 않은 뒷부분을 전체 확인으로 다루지 않습니다."""
 
 TRANSCRIPT_WITHHELD = (
     "이 회의의 저장된 요약입니다. 전사는 조회하지 않았습니다. "
@@ -58,6 +62,13 @@ TRANSCRIPT_WITHHELD = (
 def note_outline(snapshot: NoteSnapshotDto, summary_chars: int) -> str:
     """제목과 요약만입니다. 전사는 회의가 짧아도 싣지 않고 질의로 찾습니다."""
     return f"# {snapshot.title}\n\n{_summary(snapshot, summary_chars)}"
+
+
+def saved_summary(summary: NoteSummaryDto | None, summary_chars: int) -> str:
+    """회의 상태를 조회하지 않고 저장 요약과 실제 노출 범위를 옮깁니다."""
+    if summary is None:
+        return "저장된 요약이 아직 없습니다."
+    return _clip(_summary_text(summary), summary_chars)
 
 
 def scoped_index(
@@ -140,19 +151,17 @@ def _index_line(each: NoteBriefDto, references: ChatReferences) -> str:
 
 def _summary(snapshot: NoteSnapshotDto, summary_chars: int) -> str:
     if snapshot.summary is None:
-        return _summary_text(snapshot)
-    return _clip(_summary_text(snapshot), summary_chars)
-
-
-def _summary_text(snapshot: NoteSnapshotDto) -> str:
-    if snapshot.summary is None:
         return SUMMARY_PENDING if snapshot.status is MeetingStatus.ENDED else NO_SUMMARY
+    return saved_summary(snapshot.summary, summary_chars)
+
+
+def _summary_text(summary: NoteSummaryDto) -> str:
     return "\n\n".join(
         f"## {title}\n{text}"
         for title, text in (
-            ("요약", snapshot.summary.overview),
-            ("액션아이템", snapshot.summary.action_items),
-            ("결정사항", snapshot.summary.decisions),
+            ("요약", summary.overview),
+            ("액션아이템", summary.action_items),
+            ("결정사항", summary.decisions),
         )
         if text
     )

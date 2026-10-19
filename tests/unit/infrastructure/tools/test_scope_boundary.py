@@ -10,16 +10,17 @@
 from dataclasses import replace
 from typing import Any
 
+import httpx
+import pytest
 from langchain.tools import ToolRuntime
 
 from heymoa.application.interfaces.transcript_search import RetrievedHitDto
 from heymoa.application.policies.retrieval import RetrievalChannel
 from heymoa.domain.value_objects.search import NoteScopeVo, SearchHitVo
 from heymoa.infrastructure.runtime import AgentContext
+from heymoa.infrastructure.server.context_source import HttpContextSource
 from heymoa.infrastructure.tools.notes import (
-    NOT_IN_WORKSPACE,
     NOTE_UNAVAILABLE,
-    NOTES_UNAVAILABLE,
     UNKNOWN_NOTE,
     build_meeting_summary,
 )
@@ -108,7 +109,10 @@ async def _search(ctx: AgentContext, search: _Search, notes: list[str] | None = 
 async def test_범위_밖_회의록도_열린다() -> None:
     """★ **범위는 힌트입니다.** 모델이 범위 밖을 지목하면 엽니다 — 붙인 것은 먼저 볼 곳이지
     못 넘는 담장이 아닙니다."""
-    assert NOT_IN_WORKSPACE not in await _read(_context(note_ids=(IN_SCOPE,)), OUT_SCOPE)
+    ctx = _context(note_ids=(IN_SCOPE,))
+    await _read(ctx, OUT_SCOPE)
+
+    assert ctx.sources.asked == [f"summary:{OUT_SCOPE}"]  # type: ignore[attr-defined]
 
 
 async def test_범위_밖을_열면_근거_줄에_선다() -> None:
@@ -121,19 +125,28 @@ async def test_범위_밖을_열면_근거_줄에_선다() -> None:
     assert OUT_SCOPE in ctx.read_notes
 
 
-async def test_워크스페이스_밖은_그대로_거절한다() -> None:
-    """**이것은 범위가 아니라 권한입니다.** 힌트로 내려오지 않습니다 —
-    server 는 호출자의 워크스페이스를 몰라서 404 를 못 냅니다."""
-    assert NOT_IN_WORKSPACE in await _read(_context(note_ids=(IN_SCOPE,)), ELSEWHERE)
+@pytest.mark.parametrize("in_scope", [False, True])
+async def test_범위에_붙었는지와_무관하게_서버의_요약_권한_거절을_보존한다(in_scope: bool) -> None:
+    seen: list[httpx.Request] = []
 
+    def answer(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        return httpx.Response(
+            403, json={"success": False, "data": None, "error": {"code": "AGENT_SCOPE_DENIED"}}
+        )
 
-async def test_회의록_목록_실패는_도구_실패로_접고_본문을_묻지_않습니다() -> None:
-    ctx = replace(_context(note_ids=(IN_SCOPE,)), sources=Sources(breaks=True))
+    client = httpx.AsyncClient(base_url="http://server", transport=httpx.MockTransport(answer))
+    ctx = replace(
+        _context(note_ids=(IN_SCOPE, ELSEWHERE) if in_scope else (IN_SCOPE,)),
+        sources=HttpContextSource(client, "token", None),
+    )
+    result = await _read(ctx, ELSEWHERE)
 
-    result = await _read(ctx, IN_SCOPE)
-
-    assert result == NOTES_UNAVAILABLE
-    assert ctx.sources.asked == [turn().workspace_id]  # type: ignore[attr-defined]
+    assert (result, [request.url.path for request in seen], ctx.read_notes) == (
+        NOTE_UNAVAILABLE,
+        [f"/internal/v1/notes/{ELSEWHERE}/meeting-review/summary"],
+        {},
+    )
 
 
 async def test_회의록_본문_실패는_도구_밖으로_전파하지_않습니다() -> None:
@@ -143,15 +156,15 @@ async def test_회의록_본문_실패는_도구_밖으로_전파하지_않습�
     result = await _read(ctx, IN_SCOPE)
 
     assert result == NOTE_UNAVAILABLE
-    assert sources.asked == [turn().workspace_id, f"summary:{IN_SCOPE}"]
+    assert sources.asked == [f"summary:{IN_SCOPE}"]
 
 
 async def test_범위에_남의_워크스페이스_노트를_붙여도_검색이_안_본다() -> None:
     """★ **못 넘는 선은 워크스페이스 하나입니다.**
 
     `noteIds` 는 요청 본문 값이라 무엇이든 들어올 수 있습니다. 범위 밖은 힌트라 넘어가도
-    되지만 **워크스페이스 밖은 권한**이라 안 됩니다 — `notes.read` 는 `allowed.allows` 로
-    막는데, 검색의 **1차 패스**는 `turn.note_ids` 를 날것으로 씁니다.
+    되지만 **워크스페이스 밖은 권한**이라 안 됩니다. 검색은 server 조회 전에 AI 색인을
+    고르므로 검색의 **1차 패스**에서도 권한을 확인해야 합니다.
 
     그리고 `NoteScopeVo.workspace_id` 는 질의에 안 쓰입니다 —
     `transcript_units` 에 workspace 컬럼이 없어 `note_id in (...)` 하나로만 거릅니다.
@@ -167,15 +180,6 @@ async def test_범위에_남의_워크스페이스_노트를_붙여도_검색이
     # 1차든 2차든, 어느 왕복에도 워크스페이스 밖 id 가 실리면 안 된다.
     for scope in search.scopes:
         assert ELSEWHERE not in scope.note_ids
-
-
-async def test_범위에_붙어도_워크스페이스_밖이면_못_읽는다() -> None:
-    """**순서가 규칙입니다** — 워크스페이스 검사가 범위 검사보다 먼저입니다.
-
-    「범위에 붙었으니 통과」로 바꾸면 요청 본문 하나로 남의 회의록이 열립니다.
-    `test_워크스페이스_밖은_그대로_거절한다` 는 범위에 **안 붙은** 경우라 이 갈래를 안 지납니다.
-    """
-    assert NOT_IN_WORKSPACE in await _read(_context(note_ids=(IN_SCOPE, ELSEWHERE)), ELSEWHERE)
 
 
 async def test_붙인_범위를_먼저_본다() -> None:

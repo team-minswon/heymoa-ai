@@ -53,6 +53,17 @@ def test_오늘_크기의_요약은_안_잘린다() -> None:
     assert notes.SUMMARY_CLIPPED not in _note(snapshot(summary=long_summary(1616)))
 
 
+def test_잘린_요약을_전체_내용이라고_알리지_않는다() -> None:
+    text = _note(snapshot(summary=NoteSummaryDto(overview="가" * (LIMIT + 1) + "뒤쪽 담당")))
+
+    assert (
+        "뒤쪽 담당" in text,
+        text.endswith(
+            "(요약이 출력 한도에서 잘려 일부만 보입니다. 같은 인자로 다시 읽어도 같은 구간입니다)"
+        ),
+    ) == (False, True)
+
+
 _LINES = ["한 줄입니다"] * 100
 _KEPT = "\n".join(_LINES[:-1])
 

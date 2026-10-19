@@ -73,19 +73,19 @@ providers:
     max_failures: 2
     intents:
       notes:
-        tools: [heymoa.notes, heymoa.reads]
+        tools: [heymoa.notes, heymoa.reads, meeting.summary]
       participants:
-        tools: [heymoa.participants, heymoa.reads]
+        tools: [heymoa.participants, heymoa.reads, meeting.summary]
       review:
-        tools: [heymoa.review, heymoa.reads]
+        tools: [heymoa.review, heymoa.reads, meeting.summary]
       tasks:
-        tools: [heymoa.tasks, heymoa.reads]
+        tools: [heymoa.tasks, heymoa.reads, meeting.summary]
       speakers:
-        tools: [heymoa.speakers, heymoa.reads]
+        tools: [heymoa.speakers, heymoa.reads, meeting.summary]
       mail:
-        tools: [heymoa.mail, heymoa.reads]
+        tools: [heymoa.mail, heymoa.reads, meeting.summary]
       notifications:
-        tools: [heymoa.notifications, heymoa.reads]
+        tools: [heymoa.notifications, heymoa.reads, meeting.summary]
 
 # 탐색 agent 는 회의나 승인 지식에서 답을 찾는 하위 agent 입니다. 오케스트레이터가 질문과 찾을 것을 맡기면
 # 하위 질문마다 도구를 고르고, 결과를 읽고, 모자라면 다시 찾다가 근거 번호가 붙은 발견을 보고합니다.
@@ -119,7 +119,7 @@ explorers:
     model: openai/gpt-6-luna
     effort: medium
     prompt: explorers/workspace
-    tools: [heymoa.reads, heymoa.meeting_reads]
+    tools: [heymoa.reads, heymoa.meeting_reads, meeting.summary]
     max_steps: 10       # 안전장치
     max_failures: 4
     max_reports: 2

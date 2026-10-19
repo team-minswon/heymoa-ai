@@ -442,6 +442,7 @@ class ResolvedProfile(BaseModel):
             dict.fromkeys(
                 (
                     *explored,
+                    "meeting.summary",
                     WORKSPACE_READS_BUNDLE,
                     NOTE_READS_BUNDLE,
                     MEETING_READS_BUNDLE,

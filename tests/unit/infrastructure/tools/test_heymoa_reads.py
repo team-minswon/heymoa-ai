@@ -181,12 +181,6 @@ async def test_할_일_전체_수와_다음_위치는_본문_잘림_앞에_남�
     ) == (True, True, True, True, True, True)
 
 
-async def test_검토_요약을_읽는다() -> None:
-    seen, _ = await _read("workspace_meeting_review_summary", {"note": "N1"})
-
-    assert seen[0].url.path == f"/internal/v1/notes/{NOTE}/meeting-review/summary"
-
-
 async def test_outgoing_연결은_출발_회의록을_경로에_싣는다() -> None:
     seen, _ = await _read(
         "workspace_meeting_outgoing_links", {"project": "P1", "source_note": "N1"}
