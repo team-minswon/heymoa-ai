@@ -265,7 +265,7 @@ async def test_원문_읽기_실패는_색인_발견과_함께_알린다() -> No
         result.failed,
         result.found,
         FIRST in result.text,
-        "N1 회의의 원문을 읽지 못해 색인 조각만" in result.notice,
+        "N1 회의는 색인으로 찾았지만" in result.notice,
         "현재 원문과 화자는 확인하지 못했습니다" in result.notice,
     ) == (False, 1, True, True, True)
 
@@ -273,7 +273,7 @@ async def test_원문_읽기_실패는_색인_발견과_함께_알린다() -> No
 async def test_정상_원문을_읽었으면_거짓_실패를_알리지_않는다() -> None:
     result, _ = await _search(_Search({"제출일": [_hit(FIRST)]}), ["제출일"])
 
-    assert "원문을 읽지 못해" not in result.notice
+    assert "회의는 색인으로 찾았지만" not in result.notice
 
 
 async def test_원문_실패와_질의_실패_안내를_함께_보존한다() -> None:
@@ -288,7 +288,7 @@ async def test_원문_실패와_질의_실패_안내를_함께_보존한다() ->
     assert (
         FIRST in result.text,
         "앱 심사 마감" in result.notice,
-        "N1 회의의 원문을 읽지 못해" in result.notice,
+        "N1 회의는 색인으로 찾았지만" in result.notice,
     ) == (True, True, True)
 
 
@@ -315,6 +315,6 @@ async def test_한_회의의_원문_실패는_다른_회의의_화자와_본문�
     assert (
         f"서연: {FIRST}" in result.text,
         "검수는 금요일입니다" in result.text,
-        "N2 회의의 원문을 읽지 못해" in result.notice,
-        "N1 회의의 원문을 읽지 못해" in result.notice,
+        "N2 회의는 색인으로 찾았지만" in result.notice,
+        "N1 회의는 색인으로 찾았지만" in result.notice,
     ) == (True, True, True, False)

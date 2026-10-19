@@ -191,10 +191,7 @@ async def _render(
         if snapshot is None
     )
     if unread:
-        notice += (
-            f" {unread} 회의의 원문을 읽지 못해 색인 조각만 실었습니다. "
-            "이 회의의 현재 원문과 화자는 확인하지 못했습니다."
-        )
+        notice += f" {unread} 회의는 색인으로 찾았지만 현재 원문과 화자는 확인하지 못했습니다."
     if omitted:
         notice = f"{notice} {transcripts.LINES_OMITTED.format(count=omitted)}"
     return succeeded_with(

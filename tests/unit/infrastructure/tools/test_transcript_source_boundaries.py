@@ -62,7 +62,7 @@ async def test_읽힌_전사가_영행이면_색인_조각은_남기되_읽기_�
         result.found,
         FIRST in result.text,
         f"서연: {FIRST}" in result.text,
-        "원문을 읽지 못해" in result.notice,
+        "회의는 색인으로 찾았지만" in result.notice,
     ) == (False, 1, True, False, False)
 
 
@@ -107,10 +107,13 @@ async def test_잘린_두_회의의_실패_범위도_모델_안내에_함께_남
 
     assert (
         result.found,
-        "N3, N4 회의의 원문을 읽지 못해" in str(output.content),
-        "N2 회의의 원문을 읽지 못해" in str(output.content),
+        FIRST in result.text,
+        "검수는 금요일입니다" in result.text,
+        "N3, N4 회의는 색인으로 찾았지만" in str(output.content),
+        "N2 회의는 색인으로 찾았지만" in str(output.content),
+        "색인 조각만 실었습니다" in str(output.content),
         transcripts.LINES_OMITTED.format(count=2) in str(output.content),
-    ) == (3, True, False, True)
+    ) == (3, True, False, True, False, False, True)
 
 
 async def test_원문의_예상밖_예외는_색인_성공으로_숨기지_않는다() -> None:
