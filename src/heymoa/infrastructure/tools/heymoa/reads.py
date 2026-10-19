@@ -57,10 +57,6 @@ class _NoteArgs(WriteArgs):
     note: str = Field(description='회의록 번호나 id. 예: "N1"')
 
 
-class _ProjectArgs(WriteArgs):
-    project: str = Field(description='프로젝트 번호나 id. 예: "P1"')
-
-
 class _NoArgs(WriteArgs):
     pass
 
@@ -145,14 +141,6 @@ READS: tuple[ReadOp, ...] = (
         "워크스페이스의 프로젝트(이름·projectId)를 읽습니다.",
         "projects",
         "프로젝트 보기",
-    ),
-    ReadOp(
-        "workspace.project_tasks",
-        "/internal/v1/workspaces/{workspace_id}/projects/{project_id}/tasks",
-        _ProjectArgs,
-        "프로젝트 하나의 할 일 전부(내용·기한·담당·상태·taskId)를 읽습니다.",
-        "tasks",
-        "프로젝트 할 일 보기",
     ),
     ReadOp(
         "workspace.meeting_review",
