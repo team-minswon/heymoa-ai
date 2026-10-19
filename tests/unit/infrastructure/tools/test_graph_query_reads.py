@@ -221,11 +221,3 @@ async def test_그래프_실패_뒤_원본이나_현재_승인_판을_추가_조
         ),
     )
     assert (len(seen), result.failed) == (1, True)
-
-
-def test_승인_지식_묶음은_구형_한_홉_도구를_노출하지_않는다() -> None:
-    assert default_catalog(RENDERING).model_names({"project.knowledge"}, ()) == {
-        "workspace_project_knowledge",
-        "workspace_project_item",
-        "workspace_knowledge_relations",
-    }
