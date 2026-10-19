@@ -1,8 +1,8 @@
 """부분 그래프의 종료 상태와 모든 이어읽기 위치입니다."""
 
-from typing import Annotated, Any, Literal
+from typing import Annotated, Any, Literal, Self
 
-from pydantic import Field, StrictBool, StrictStr
+from pydantic import Field, StrictBool, StrictStr, model_validator
 
 from heymoa.infrastructure.server.schemas.base import ServerBody
 from heymoa.infrastructure.server.schemas.knowledge_queries import KnowledgeVersionBody
@@ -53,8 +53,20 @@ class KnowledgeGraphQueryBody(_GraphBody, KnowledgeVersionBody):
     matched_item_ids: list[KnowledgeTsid]
     continuations: list[_KnowledgeContinuationBody]
 
+    @model_validator(mode="after")
+    def _partial_position(self) -> Self:
+        if self.truncated != bool(self.continuations):
+            raise ValueError("부분 조회 여부와 이어읽기 위치가 맞지 않습니다")
+        return self
+
 
 class ProposalGraphQueryBody(_GraphBody):
     proposals: list[_ProposalItemBody]
     matched_proposal_ids: list[KnowledgeTsid]
     continuations: list[_ProposalContinuationBody]
+
+    @model_validator(mode="after")
+    def _partial_position(self) -> Self:
+        if self.truncated != bool(self.continuations):
+            raise ValueError("부분 조회 여부와 이어읽기 위치가 맞지 않습니다")
+        return self
