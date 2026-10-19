@@ -143,7 +143,7 @@ async def test_회의록_본문_실패는_도구_밖으로_전파하지_않습�
     result = await _read(ctx, IN_SCOPE)
 
     assert result == NOTE_UNAVAILABLE
-    assert sources.asked == [turn().workspace_id, IN_SCOPE]
+    assert sources.asked == [turn().workspace_id, f"summary:{IN_SCOPE}"]
 
 
 async def test_범위에_남의_워크스페이스_노트를_붙여도_검색이_안_본다() -> None:

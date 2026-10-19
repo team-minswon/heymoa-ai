@@ -12,10 +12,12 @@ from typing import Any
 from heymoa.application.dto.notes import (
     NoteProposalsDto,
     NoteSnapshotDto,
+    NoteSummaryDto,
     SpokenLineDto,
     WorkspaceNotesDto,
 )
 from heymoa.application.interfaces.context import ContextSource, TurnContext
+from heymoa.domain.entities.chat import ChatTurn
 
 __all__ = ["TurnScopedContext", "TurnScopedContexts"]
 
@@ -49,6 +51,7 @@ class TurnScopedContext(ContextSource):
         self._reads = reads
         """턴의 읽기 동시 상한입니다. 도구의 검색 읽기와 같은 자리를 나눠 씁니다."""
         self._notes: dict[str, asyncio.Task[NoteSnapshotDto]] = {}
+        self._summaries: dict[str, asyncio.Task[NoteSummaryDto | None]] = {}
         self._workspaces: dict[str, asyncio.Task[WorkspaceNotesDto]] = {}
         self._proposals: dict[str, asyncio.Task[NoteProposalsDto]] = {}
 
@@ -64,6 +67,13 @@ class TurnScopedContext(ContextSource):
                 self._bounded(self._source.workspace_notes(workspace_id))
             )
         return await asyncio.shield(self._workspaces[workspace_id])
+
+    async def read_summary(self, note_id: str, turn: ChatTurn) -> NoteSummaryDto | None:
+        if note_id not in self._summaries:
+            self._summaries[note_id] = asyncio.ensure_future(
+                self._bounded(self._source.read_summary(note_id, turn))
+            )
+        return await asyncio.shield(self._summaries[note_id])
 
     async def read_proposals(self, note_id: str) -> NoteProposalsDto:
         """같은 회의의 피드는 한 턴에 한 번만 읽습니다. 명제를 여럿 읽어도 피드를 처음부터 다시 읽지 않습니다."""
@@ -85,6 +95,7 @@ class TurnScopedContext(ContextSource):
         # 취소하고 비우기만 하니 무엇을 조회하던 것인지는 안 봅니다.
         pending: list[asyncio.Task[Any]] = [
             *self._notes.values(),
+            *self._summaries.values(),
             *self._workspaces.values(),
             *self._proposals.values(),
         ]
@@ -92,5 +103,6 @@ class TurnScopedContext(ContextSource):
             task.cancel()
         await asyncio.gather(*pending, return_exceptions=True)
         self._notes.clear()
+        self._summaries.clear()
         self._workspaces.clear()
         self._proposals.clear()

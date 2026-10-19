@@ -7,6 +7,7 @@ from typing import Any
 from langchain.tools import ToolRuntime, tool
 from langchain_core.tools import BaseTool
 
+from heymoa.application.dto.notes import NoteSnapshotDto
 from heymoa.application.dto.turn_events import ToolTarget
 from heymoa.application.policies.chat import RenderingLimits
 from heymoa.application.services.chat.chat_references import ChatReferences
@@ -70,16 +71,18 @@ def build_meeting_summary(limits: RenderingLimits) -> BaseTool:
         # 모델이 범위 밖 노트를 지목해도 엽니다. 못 넘는 선은 위의 워크스페이스 하나입니다.
         # 넓힌 것은 아래 `read_notes` 가 `message_end.refs` 로 알립니다.
         try:
-            snapshot = await context.sources.note(note_id)
+            summary = await context.sources.read_summary(note_id, context.turn)
         except ContextUnavailableError as error:
             logger.debug(
                 "회의록을 못 읽었습니다: code=%s %s", type(error).__name__, failure_where(error)
             )
             return failed_with(NOTE_UNAVAILABLE)
+        brief = next(each for each in allowed.notes if each.note_id == note_id)
+        snapshot = NoteSnapshotDto(note_id, brief.title, brief.status, summary=summary)
         context.read_notes[note_id] = snapshot.title
         return succeeded_with(
             notes.note_outline(snapshot, limits.summary_chars),
-            notice=notes.transcript_withheld(snapshot),
+            notice=notes.TRANSCRIPT_WITHHELD,
         )
 
     return meeting_summary

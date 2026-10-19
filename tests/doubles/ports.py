@@ -21,6 +21,7 @@ from heymoa.application.dto.meeting_analysis.summary import SummaryResultDto
 from heymoa.application.dto.notes import (
     NoteProposalsDto,
     NoteSnapshotDto,
+    NoteSummaryDto,
     SpokenLineDto,
     WorkspaceNotesDto,
 )
@@ -36,6 +37,7 @@ from heymoa.application.interfaces.proposal_index import (
 )
 from heymoa.application.interfaces.turn_stream import TurnStream
 from heymoa.application.services.transcript_indexing_service import TranscriptIndexingService
+from heymoa.domain.entities.chat import ChatTurn
 from heymoa.domain.exceptions import ContextUnavailableError
 from heymoa.domain.value_objects.transcript_unit import TranscriptUnitVo
 
@@ -166,6 +168,12 @@ class Sources(ContextSource):
         if self.breaks or self._notes is None:
             raise ContextUnavailableError(f"목록을 못 읽었습니다: {workspace_id}")
         return self._notes
+
+    async def read_summary(self, note_id: str, turn: ChatTurn) -> NoteSummaryDto | None:
+        self.asked.append(f"summary:{note_id}")
+        if self.breaks or self._note is None:
+            raise ContextUnavailableError(f"요약을 못 읽었습니다: {note_id}")
+        return self._note.summary
 
     async def read_proposals(self, note_id: str) -> NoteProposalsDto:
         self.asked.append(f"proposals:{note_id}")

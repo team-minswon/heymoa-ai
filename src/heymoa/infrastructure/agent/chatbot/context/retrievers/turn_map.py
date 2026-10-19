@@ -85,7 +85,7 @@ class TurnMap(Retriever):
             return self._scope((), None, references, turn.note_ids), notes.INDEX_UNAVAILABLE
         # 요청의 범위 id는 워크스페이스 밖일 수 있으므로 도구와 같은 권한선으로 거릅니다.
         inside = [note_id for note_id in turn.note_ids if found.allows(note_id)]
-        scoped, unavailable = await self._scoped_notes(context, inside)
+        scoped, unavailable = await self._scoped_notes(context, inside, found)
         scope = self._scope(scoped, found, references, unavailable)
         # 선택 프로젝트의 회의록을 앞에 두되 나머지도 싣습니다. 목록이 지도라 빠진 것은 없는 것으로 읽힙니다.
         return scope, notes.index(found.focused_on(turn.project_ids), references)
@@ -102,13 +102,14 @@ class TurnMap(Retriever):
         )
 
     async def _scoped_notes(
-        self, context: AgentContext, note_ids: list[str]
+        self, context: AgentContext, note_ids: list[str], found: WorkspaceNotesDto
     ) -> tuple[list[NoteSnapshotDto], list[str]]:
         scoped: list[NoteSnapshotDto] = []
         unavailable: list[str] = []
+        briefs = {each.note_id: each for each in found.notes}
         for note_id in note_ids:
             try:
-                snapshot = await context.sources.note(note_id)
+                summary = await context.sources.read_summary(note_id, context.turn)
             except ContextUnavailableError as error:
                 logger.debug(
                     "범위 회의록을 못 읽어 빼고 싣습니다: code=%s %s",
@@ -117,6 +118,8 @@ class TurnMap(Retriever):
                 )
                 unavailable.append(note_id)
                 continue
+            brief = briefs[note_id]
+            snapshot = NoteSnapshotDto(note_id, brief.title, brief.status, summary=summary)
             scoped.append(snapshot)
             context.read_notes[snapshot.note_id] = snapshot.title
         return scoped, unavailable

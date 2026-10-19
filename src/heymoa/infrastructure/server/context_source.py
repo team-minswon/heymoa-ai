@@ -7,12 +7,14 @@ from pydantic import BaseModel
 from heymoa.application.dto.notes import (
     NoteProposalsDto,
     NoteSnapshotDto,
+    NoteSummaryDto,
     SpokenLineDto,
     WorkspaceNotesDto,
 )
 from heymoa.application.interfaces.context import ContextSource
 from heymoa.application.policies.runtime import ServerReadRetryPolicy
 from heymoa.application.services.failure_sites import failure_where
+from heymoa.domain.entities.chat import ChatTurn
 from heymoa.domain.exceptions import ContextUnavailableError
 from heymoa.infrastructure.server import INTERNAL_TOKEN_HEADER
 from heymoa.infrastructure.server.read_retry import get_with_retry
@@ -22,6 +24,7 @@ from heymoa.infrastructure.server.schemas.context import (
     ProposalChangesBody,
     TranscriptSegmentsBody,
 )
+from heymoa.infrastructure.server.schemas.note_summary import NoteReviewSummaryBody
 
 __all__ = ["HttpContextSource"]
 
@@ -51,6 +54,17 @@ class HttpContextSource(ContextSource):
     async def note(self, note_id: str) -> NoteSnapshotDto:
         body = await self._get(f"/internal/v1/notes/{note_id}/context", NoteContextBody)
         return body.to_snapshot()
+
+    async def read_summary(self, note_id: str, turn: ChatTurn) -> NoteSummaryDto | None:
+        path = f"/internal/v1/notes/{note_id}/meeting-review/summary"
+        body = await self._get(
+            path,
+            NoteReviewSummaryBody,
+            {"requestedBy": turn.requested_by_user_id, "turnId": turn.turn_id},
+        )
+        if body.status == "FAILED":
+            raise ContextUnavailableError(f"{path}: 요약 생성 실패")
+        return body.to_summary() if body.status == "SUCCEEDED" else None
 
     async def workspace_notes(self, workspace_id: str) -> WorkspaceNotesDto:
         body = await self._get(f"/internal/v1/workspaces/{workspace_id}/notes", WorkspaceNotesBody)

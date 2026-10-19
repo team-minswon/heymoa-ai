@@ -10,7 +10,6 @@ from heymoa.application.dto.notes import (
     MeetingStatus,
     NoteBriefDto,
     NoteSnapshotDto,
-    SpokenLineDto,
     WorkspaceNotesDto,
 )
 from heymoa.application.services.chat.chat_references import ChatReferences
@@ -23,16 +22,14 @@ __all__ = [
     "NO_SUMMARY",
     "SCOPED_INDEX_NOTE",
     "SUMMARY_PENDING",
-    "NO_TRANSCRIPT",
     "SUMMARY_CLIPPED",
     "note_outline",
-    "transcript_withheld",
+    "TRANSCRIPT_WITHHELD",
     "index",
     "project_label",
     "scoped_index",
 ]
 
-NO_TRANSCRIPT = "(전사가 아직 없습니다)"
 NO_SUMMARY = "이 회의는 아직 진행 중이라 요약이 없습니다."
 SUMMARY_PENDING = "이 회의는 끝났지만 요약이 아직 없습니다."
 EMPTY_INDEX = "# 워크스페이스 노트 목록\n\n(아직 노트가 없습니다)"
@@ -53,7 +50,7 @@ SUMMARY_CLIPPED = "\n\n(요약은 여기까지가 전부입니다)"
 """다시 읽어도 같은 텍스트가 오니 재시도를 유도하지 않습니다."""
 
 TRANSCRIPT_WITHHELD = (
-    "이 회의의 분석(요약·액션아이템·결정사항)입니다. 전사({chars}자)는 싣지 않았습니다. "
+    "이 회의의 저장된 요약입니다. 전사는 조회하지 않았습니다. "
     "누가 무엇을 말했는지는 transcripts_search 에 notes 로 이 회의 번호를 주어 찾습니다."
 )
 
@@ -61,11 +58,6 @@ TRANSCRIPT_WITHHELD = (
 def note_outline(snapshot: NoteSnapshotDto, summary_chars: int) -> str:
     """제목과 요약만입니다. 전사는 회의가 짧아도 싣지 않고 질의로 찾습니다."""
     return f"# {snapshot.title}\n\n{_summary(snapshot, summary_chars)}"
-
-
-def transcript_withheld(snapshot: NoteSnapshotDto) -> str:
-    """전사를 안 실었다는 안내입니다. 길이를 밝혀 모델이 일부만 본 것을 압니다."""
-    return TRANSCRIPT_WITHHELD.format(chars=len(_transcript(snapshot)))
 
 
 def scoped_index(
@@ -155,10 +147,14 @@ def _summary(snapshot: NoteSnapshotDto, summary_chars: int) -> str:
 def _summary_text(snapshot: NoteSnapshotDto) -> str:
     if snapshot.summary is None:
         return SUMMARY_PENDING if snapshot.status is MeetingStatus.ENDED else NO_SUMMARY
-    return (
-        f"## 요약\n{snapshot.summary.overview}\n\n"
-        f"## 액션아이템\n{snapshot.summary.action_items}\n\n"
-        f"## 결정사항\n{snapshot.summary.decisions}"
+    return "\n\n".join(
+        f"## {title}\n{text}"
+        for title, text in (
+            ("요약", snapshot.summary.overview),
+            ("액션아이템", snapshot.summary.action_items),
+            ("결정사항", snapshot.summary.decisions),
+        )
+        if text
     )
 
 
@@ -185,11 +181,3 @@ def _clip(text: str, limit: int) -> str:
                 kept.append(head)
         break
     return "\n".join(kept) + SUMMARY_CLIPPED
-
-
-def _transcript(snapshot: NoteSnapshotDto) -> str:
-    return "\n".join(_line(line) for line in snapshot.lines) or NO_TRANSCRIPT
-
-
-def _line(line: SpokenLineDto) -> str:
-    return f"{line.speaker}: {line.text}" if line.speaker else line.text
