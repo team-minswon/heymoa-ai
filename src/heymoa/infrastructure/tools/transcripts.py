@@ -185,6 +185,16 @@ async def _render(
         if lines:
             groups.append((briefs[note_id], lines))
     notice = f"{partial} {transcripts.LINES_FOUND}".strip()
+    unread = ", ".join(
+        context.references.notes.label_of(note_id)
+        for note_id, snapshot in zip(by_note, snapshots, strict=True)
+        if snapshot is None
+    )
+    if unread:
+        notice += (
+            f" {unread} 회의의 원문을 읽지 못해 색인 조각만 실었습니다. "
+            "이 회의의 현재 원문과 화자는 확인하지 못했습니다."
+        )
     if omitted:
         notice = f"{notice} {transcripts.LINES_OMITTED.format(count=omitted)}"
     return succeeded_with(
