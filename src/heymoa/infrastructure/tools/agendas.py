@@ -20,7 +20,7 @@ from heymoa.infrastructure.tools.result import (
     succeeded_with,
     unavailable_with,
 )
-from heymoa.infrastructure.tools.search_args import gather_queries, to_note_ids, to_queries
+from heymoa.infrastructure.tools.search_args import run_queries, to_note_ids, to_queries
 from heymoa.infrastructure.tools.spec import ToolSpec
 
 __all__ = ["tool_specs"]
@@ -66,8 +66,9 @@ def build_agendas_search(deps: ToolDeps, limits: RenderingLimits) -> BaseTool:
             return failed_with(UNKNOWN_NOTES)
         scope = NoteScopeVo(context.turn.workspace_id, chosen or allowed.note_ids)
         agendas = deps.agendas
-        per_query, partial = await gather_queries(
-            [context.read(agendas.find_similar(scope, q, limits.search_hits)) for q in asked]
+        per_query, partial = await run_queries(
+            asked,
+            lambda query: context.read(agendas.find_similar(scope, query, limits.search_hits)),
         )
         found: list[FoundAgendaDto] = fuse_lists(per_query)[: limits.search_hits]
         if not found:

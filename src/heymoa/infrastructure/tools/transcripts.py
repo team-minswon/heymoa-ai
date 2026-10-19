@@ -35,7 +35,7 @@ from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.tools.catalog import ToolDeps
 from heymoa.infrastructure.tools.result import ToolResult, failed_with, succeeded_with
 from heymoa.infrastructure.tools.search_args import (
-    gather_queries,
+    run_queries,
     to_note_ids,
     to_queries,
 )
@@ -103,11 +103,11 @@ def build_transcripts_search(deps: ToolDeps, limits: RenderingLimits) -> BaseToo
         chosen = to_note_ids(notes, allowed, context.references)
         if chosen is None:
             return failed_with(UNKNOWN_NOTES)
-        per_query, partial = await gather_queries(
-            [
-                context.read(_search(deps.search, allowed, context, chosen, each, budget.hits))
-                for each in asked
-            ]
+        per_query, partial = await run_queries(
+            asked,
+            lambda query: context.read(
+                _search(deps.search, allowed, context, chosen, query, budget.hits)
+            ),
         )
         found = fuse_hits(per_query)[: budget.hits]
         # 어느 인출 레인이 올렸는지 개수만 남깁니다. 질의도 결과 본문도 안 싣습니다.
