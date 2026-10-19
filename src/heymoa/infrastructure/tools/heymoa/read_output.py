@@ -63,5 +63,6 @@ def _page_metadata_first(data: Mapping[str, Any]) -> dict[str, Any]:
         k: v for k, v in data.items() if isinstance(v, list)
     }
     if "continuations" in data:
-        return control | body | references
+        graph = {key: data[key] for key in ("relations", "items", "proposals") if key in data}
+        return control | graph | body | references
     return control | references | body
