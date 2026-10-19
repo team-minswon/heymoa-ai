@@ -578,7 +578,11 @@ def _outgoing_pages(
         and item.get("name") == "workspace_meeting_outgoing_links"
     }
     outputs = {
-        item["call_id"]: json.loads(item["output"])
+        item["call_id"]: json.loads(
+            item["output"]
+            .removeprefix('<evidence name="workspace_meeting_outgoing_links">\n')
+            .removesuffix("\n</evidence>")
+        )
         for item in items
         if isinstance(item, dict)
         and item.get("type") == "function_call_output"
@@ -620,7 +624,7 @@ def test_회의_연결_도구가_실서버의_두_원본과_페이지를_보존�
             "name": "workspace_meeting_outgoing_links",
             "args": args | (position | {"after_link_index": index} if index else {}),
         }
-        for index in range(total)
+        for index in range(total + 1)
     ]
     pages = _outgoing_pages(steps, server_api, turn_frames, fake_model)
     for index, page in enumerate(pages):
@@ -630,7 +634,7 @@ def test_회의_연결_도구가_실서버의_두_원본과_페이지를_보존�
             summary["requestId"],
         )
         rows = page["meetingLinks"] + page["agendaLinks"] + page["conflicts"]
-        assert [row["index"] for row in rows] == [index]
+        assert [row["index"] for row in rows] == ([index] if index < total else [])
         assert (page["hasMore"], page["nextLinkIndex"]) == (
             index < total - 1,
             index + 1 if index < total - 1 else None,
@@ -639,7 +643,11 @@ def test_회의_연결_도구가_실서버의_두_원본과_페이지를_보존�
         conflicts = [row["link"] for page in pages for row in page["conflicts"]]
         expected = relations["result"]["conflicts"]
         assert len(conflicts) == len(expected) > 0
-        assert [link["target"]["type"] for link in conflicts] == ["APPROVED"] * len(expected)
-        assert [(link["reason"], link["evidenceSequences"]) for link in conflicts] == [
-            (link["reason"], link["evidenceSequences"]) for link in expected
-        ]
+        for actual, raw in zip(conflicts, expected, strict=True):
+            assert {key: actual["target"][key] for key in raw["target"]} == raw["target"]
+            assert {key: actual["source"][key] for key in raw["source"]} == raw["source"]
+            assert (actual["kind"], actual["reason"], actual["evidenceSequences"]) == (
+                raw["kind"],
+                raw["reason"],
+                raw["evidenceSequences"],
+            )
