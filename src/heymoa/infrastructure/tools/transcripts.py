@@ -5,7 +5,6 @@
 한 걸음은 앞뒤 줄과 같은 회의에서 찾는 것과 가까운 상위 줄만 실어, 전사를 통째로 읽지 않고 다음 시각을 고르게 합니다.
 """
 
-import asyncio
 import logging
 from collections.abc import Mapping, Sequence
 from typing import Any
@@ -169,7 +168,7 @@ async def _render(
     by_note: dict[str, list[RetrievedHitDto]] = {}
     for each in found:
         by_note.setdefault(each.hit.note_id, []).append(each)
-    snapshots = await asyncio.gather(*(_read_note(context, note_id) for note_id in by_note))
+    snapshots = [await _read_note(context, note_id) for note_id in by_note]
     picked, omitted = pick_lines(
         [
             (snapshot.lines if snapshot is not None else (), [each.hit for each in hits])

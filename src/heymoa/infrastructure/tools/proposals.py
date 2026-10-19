@@ -5,7 +5,6 @@
 연동 없이 쓰는 내부 도구라 `credential` 이 없습니다.
 """
 
-import asyncio
 import logging
 from collections.abc import Mapping
 from typing import Any
@@ -168,11 +167,9 @@ def build_proposal_open(deps: ToolDeps, around: int) -> BaseTool:
 async def _read_windows(
     context: AgentContext, note_id: str, proposal: NoteProposalDto, around: int
 ) -> list[proposals.Window]:
-    """인용 구간을 한꺼번에 읽습니다. 못 읽은 구간은 그 구간만 빠지고 이력은 그대로 갑니다."""
+    """인용 구간을 차례로 읽습니다. 못 읽은 구간은 그 구간만 빠지고 이력은 그대로 갑니다."""
     ranges = proposal.cited_ranges(around)
-    read = await asyncio.gather(
-        *(_read_lines(context, note_id, first, last) for first, last in ranges)
-    )
+    read = [await _read_lines(context, note_id, first, last) for first, last in ranges]
     return list(zip(ranges, read, strict=True))
 
 

@@ -12,7 +12,6 @@
 감싸지 않으면 자료 속 문장이 지시와 같은 자리에 섭니다. 근거는 `docs/issues/APP-764-agent-execution/docs/prompt-v2-research.md` 3절.
 """
 
-import asyncio
 import logging
 from collections.abc import Sequence
 from functools import partial
@@ -127,7 +126,7 @@ class TurnMap(Retriever):
     async def _approved(self, knowledge: ProjectKnowledge, context: AgentContext) -> str:
         """선택 프로젝트마다 승인 항목 첫 페이지와 할 일을 싣습니다. 못 읽은 것은 없는 것과 다르게 싣습니다.
 
-        읽기는 한꺼번에 기다리고, 싣기는 프로젝트·절 순서대로 해서 번호(K)가 턴마다 같게 붙습니다.
+        읽기와 싣기 모두 프로젝트·절 순서대로 해서 번호(K)가 턴마다 같게 붙습니다.
         """
         projects = context.turn.project_ids
         found = await self._read_approved(knowledge, context)
@@ -157,16 +156,14 @@ class TurnMap(Retriever):
         self, knowledge: ProjectKnowledge, context: AgentContext
     ) -> list[KnowledgeItemsDto | KnowledgeReadFailure]:
         """프로젝트마다 승인 항목과 할 일을 차례로 번갈아 둔 읽기 결과입니다."""
-        return await asyncio.gather(
-            *(
-                self._read(knowledge, context, project, kind, limit)
-                for project in context.turn.project_ids
-                for kind, limit in (
-                    (None, self._limits.knowledge_index_items),
-                    (ProposalKind.ACTION_ITEM, self._limits.knowledge_index_tasks),
-                )
+        return [
+            await self._read(knowledge, context, project, kind, limit)
+            for project in context.turn.project_ids
+            for kind, limit in (
+                (None, self._limits.knowledge_index_items),
+                (ProposalKind.ACTION_ITEM, self._limits.knowledge_index_tasks),
             )
-        )
+        ]
 
     @staticmethod
     async def _read(
