@@ -257,6 +257,8 @@ async def container(
                 lambda body: parse_meeting(body, origins),
                 origins.target_for,
                 lag_monitor,
+                models,
+                prompts,
             )
             consumers.append((meeting, _spawn_consumer(meeting, "analysis-queue")))
         if consumers:
