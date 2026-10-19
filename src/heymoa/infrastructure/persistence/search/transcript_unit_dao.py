@@ -12,6 +12,7 @@ from heymoa.infrastructure.persistence.database.transaction import (
     READ_ONLY,
     current_session,
 )
+from heymoa.infrastructure.persistence.deleted_note_record import DeletedNoteRecord
 from heymoa.infrastructure.persistence.search.embeddings import EmbeddingStatus
 from heymoa.infrastructure.persistence.search.note_lock import lock_note
 from heymoa.infrastructure.persistence.search.records import (
@@ -37,6 +38,8 @@ class TranscriptUnitDao(BaseDao, TranscriptUnitRepository):
         session = current_session()
         note_id = str(unit.note_id)
         lock_note(note_id)
+        if session.scalar(select(exists().where(DeletedNoteRecord.note_id == note_id))):
+            return False
         chunked = exists().where(_UNIT.note_id == note_id, _UNIT.kind == UnitKind.CHUNK.value)
         if session.scalar(select(chunked)):
             return False
