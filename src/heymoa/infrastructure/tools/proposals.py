@@ -102,9 +102,7 @@ def build_proposals_search(deps: ToolDeps, limits: RenderingLimits) -> BaseTool:
         proposals = deps.proposals
         per_query, partial = await run_queries(
             asked,
-            lambda query: context.read(
-                proposals.find_similar(scope, query, limits.search_hits)
-            ),
+            lambda query: context.read(proposals.find_similar(scope, query, limits.search_hits)),
         )
         found = fuse_lists(per_query)[: limits.search_hits]
         if not found:
