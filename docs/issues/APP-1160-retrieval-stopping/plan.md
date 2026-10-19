@@ -304,6 +304,14 @@ flowchart LR
 - 검증: `uv run pytest tests/unit/infrastructure/agent/chatbot/test_project_task_pages.py tests/unit/infrastructure/agent/chatbot/test_workspace_direct.py tests/unit/infrastructure/tools/test_heymoa_reads.py tests/unit/infrastructure/tools/test_read_output_lanes.py -m 'not eval and not integration and not e2e and not benchmark and not pair' -q`와 Ruff/format/mypy, 독립 tester를 실행한다. 구형 ReadOp 복원 시 무제한 HTTP 차단 단언이 실패하는지 확인한다. 단계28/29를 합쳐 마지막 전체 검사·짝 검사·교차 리뷰를 수행한다.
 - 삭제 커밋만 revert하면 기존 도구와 안내로 돌아간다. DB·원본 자료·public 계약·운영 활성 prompt는 변경하지 않는다. 기존bc/e88 실험 archive와 도구 schema 비교는 그대로 고정하며 새 후보의 도구 감소를 별도 조건으로 기록한다.
 
+### 30. 근거·전사 원문·초기 승인 목록의 순차 대기
+
+- `_read_windows`, 전사 검색 `_render`, `TurnMap._read_approved`에 gather가 남아 후속 자료 조회를 미리 대기시킨다. 현재 턴의 동시 읽기 한도1을 적용한 실제 helper·TurnScopedContext 재현에서 첫 읽기의 RuntimeError 뒤에도 두 번째 구간/회의/승인 목록을 읽었다(`/tmp/app1160-stage30-verification/before.json`). 물리 동시 실행이2였다는 주장이 아니라 실패 뒤 불필요한 후속 조회가 실행되는 결함이다.
+- `tools/proposals.py`, `tools/transcripts.py`, `context/retrievers/turn_map.py`의 세 읽기 묶음을 기존 순서대로 await한다. 각 파일의 미사용 asyncio import와 병렬 설명도 제거한다. 기존 자료별 ContextUnavailableError·KnowledgeReadError 처리, 순위·번호·정렬·부분 실패 안내는 유지한다. 예상 밖 예외·취소가 나면 뒤 자료를 시작하지 않고 전파한다. 서로 다른 턴은 독립 실행하며 새 락·캐시·재시도·helper·원장·정규화는 만들지 않는다. prompt 로딩·턴 종료 시 pending 정리는 자료 조회 묶음이 아니므로 바꾸지 않는다.
+- 호출자는 proposal_open→_read_windows, transcripts_search→_render, TurnMap.build_sections→_approved→_read_approved다. `tests/unit/infrastructure/agent/chatbot/test_sequential_source_reads.py`에서 실제 도구/초기 지도 경로와 턴 조회 창구를 연결해 예상 밖 오류 뒤 미조회, 예상된 자료 실패 뒤 다른 근거·기존 안내 보존, 취소 전파를 확인한다. 기존 판 이력·전사 검색·지도 검사도 실행한다. 독립 tester는 다른 턴의 동시 진행과 정상 순서·번호·부분 결과 경계를 확인하며 이전 gather 복원 시 새 단언이 실제 실패하는지 검증한다.
+- 검증: `uv run pytest tests/unit/infrastructure/agent/chatbot/test_sequential_source_reads.py tests/unit/infrastructure/agent/chatbot/test_turn_map.py tests/unit/infrastructure/tools/test_proposals.py tests/unit/infrastructure/tools/test_transcript_passages.py tests/unit/infrastructure/tools/test_transcript_source_boundaries.py -m 'not eval and not integration and not e2e and not benchmark and not pair' -q`, Ruff/format/mypy와 독립 tester를 실행한다. 단계 완료 뒤 관련 전체 관문·pair·증분 교차 리뷰를 실행한다. 이 변경의 실제 LLM 비용·품질은 별도 비교 전 미검증이며 이미 동결한 f02·bc/e88 실험 archive를 바꾸지 않는다.
+- 세 파일과 관련 검사만 revert하면 이전 스케줄링으로 돌아간다. DB·API·정책·활성 prompt·원본 자료·참조표 저장 형식은 유지한다.
+
 ### 이후 조회 모듈의 순서
 
 1. 알려진 안건·명제·승인 항목 ID와 근거 페이지, 전사 경계 페이지를 기존 어댑터·도구에서 연결한다.
