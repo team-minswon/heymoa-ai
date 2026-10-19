@@ -126,3 +126,26 @@ P3 다섯 건 중 workspace 도구 표·provider 공용 조회 설명과 낡은 
 - 9회차는 관련 rules7장·증분 전체·서버 참여자/화자 원본을 읽었지만 spec·plan 전체·정리 이전 원시·최신dev 대조는 읽지 않았다. 10회차는 해당 테스트·helper 호출자·실제 범위 전달·보완 pair 원시만 읽었다. 과거 renderer 정리 실행을 두 리뷰가 새로 검증한 것으로 세지 않는다.
 
 P3 중 plan의 잘못된 이름 행 처리 누락은 이 문서와 함께 정정했다. F3 미실행은 추가 실제1PASS로 해소했다. note 응답 모양 경고 로그·이름 helper 설명 확장·parametrize ids는 제안으로 남긴다. 재실행 원시의 누락 HEAD를 사후에 실행값처럼 채우지 않는다. 실제 LLM의 최신성·이름 생성 오류·자율 종료와 spec12 전체·운영 활성화·병합배포는 미검증/미완료다.
+
+## 11회차 — 최신 dev 반영과 단계36 소비, 대상 6cc596b5
+
+AI `origin/dev @ 414f1555`를 APP 개발 브랜치의 `02827eec`에 병합했다. 공유 dev를 변경한 것은 아니다. 양쪽 prompt 변경 키가 겹치지 않고 보존됨을 대조했으며, 병합 직후 관련1312PASS/static4를 확인했다(`/tmp/app1160-stage35-verification/`). 기존96b와 새 서버b752의 pair83PASS/3FAIL은 dev의 분석 요청 분리 이전 기대값으로 생긴 호환성 진단으로 유지한다. 이번 실행으로 과거 실패를 지우지 않는다.
+
+제품 `c52838f4`는 기존 회의 연결 인자·wire map·응답 schema 3파일에서 phase·선택한 두 원본 ID·conflicts를 소비한다. SUMMARY의 선택 RELATIONS+before, 위치 없는 단계 전환, SUMMARY-only LINKS의 양수/0 위치를 허용한다. callback의 정확한 판·승인 끝점·원문과 실패 분류는 유지하며 새 API·계층·락·버전·캐시·재조회는 추가하지 않았다. 새 서버 선배포가 필요하며 구4e89의 응답을 새 wire와 동시 지원한다고 약속하지 않는다.
+
+11회차는 `02827eec..6cc596b5`의 제품·테스트 6파일과 호출자·서버b752 계약을 읽고 P1 0/P2 0으로 합의했다. CLI exit0/valid/is_error=false/HEAD 동일,161.64초다. 원문 `/tmp/app1160-final-review/result-11.md`, 실행 `run-11.json`이다. 전체 APP→dev 범위의 정식 PR 리뷰가 아니라 단계36 증분 사전 리뷰다. 리뷰어의 응답 조합 대조는 읽기 검토이며 새 런타임 검사로 세지 않는다. CLI 비용 표시는 제품 실험 OpenRouter 원장과 별개다.
+
+| 검사 | 실제 대상과 결과 | 근거 |
+|---|---|---|
+| 독립 tester | 13f2e28a, 제품c528 동일, 관련84PASS×2. 옛02827 source10FAIL/7PASS, query map 제거2FAIL. 초기 fixture 정정 전 기록도 보존 | `/tmp/app1160-stage36-tester-verification/` |
+| 전체 pytest·benchmark | exact24ba52d6에서5201PASS/기존xfail1/경고12, benchmark347PASS. 이후6cc 변경은 pair 검사 한 파일뿐이고 제품src는c528과 동일 | `/tmp/app1160-stage36-verification/full-pytest.json`, `benchmark-unit.json` |
+| 최종 정적4종 | exact6cc596b5 Ruff·format·mypy·import-linter 전부exit0 | 같은 폴더 `static-final.json` |
+| 새 경로 pair | tests6cc+제품c528+serverb752, 두 조건2PASS/실패·오류·skip0 | `pair-targeted-02.json/log/xml` |
+| 정식 pair | 같은 고정 조합에서103PASS/실패·오류·skip0,194.41초 | `pair-full-02.json/log/xml` |
+| 실행물·정리 | 실제 두 imageID/healthy·호스트 포트0·fake-model/SQS 로컬·제품6파일 hash 일치. 각 전용 project 정리exit0/잔여0 | `pair-full-runtime.json`, `cleanup.json`, `full-pair-evidence/` |
+
+새 pair는 공개 API로 생성한 프로젝트 카드 턴의 가드를 거쳐 실제 분석 callback을 조회한다. 두 원본의5링크를limit1로5페이지와 끝 빈 페이지까지 읽었고, SUMMARY-only 안건1개와 양수 끝 위치의 빈 페이지도 확인했다. 승인 항목과 원명제의 혼합 끝점·정확한 판·이유·근거를 callback 원문과 대조했다. 다음 인자는 SQL 원본으로 미리 작성한 대본이다. 모델이 직전 cursor를 읽어 자율 재개한 증거, SUMMARY-only의 여러 긍정 페이지, SUMMARY 탐색 예산·필터 후 빈 검사창의 live 일반성은 아니다. unit의 제어 조합·실패/취소 검사와 서버 서비스 검증은 별도 범위다.
+
+최초 새 pair2FAIL은 제품 실패가 아니라 추가한 검사의 evidence 포장 파싱 오류였다. 실제 callback에서 충돌 끝점이 승인 항목뿐이라는 가정도 틀려 시험만 정정했다. `pair-targeted.json/log/xml`과 `targeted-attempt1-evidence/`를 보존했으며 수정2PASS와 합산하지 않는다. 수정한 정식 실행의 원문8회는 `targeted-attempt2-evidence/`, 판정은 `targeted-adjudication.json`이다. 최종 단위/전체/정적/pair의 서로 다른 SHA를 같은 exact 실행으로 바꾸지 않는다.
+
+P3 한 건은 모델이 최초 호출부터 두 ID 없이 phase=LINKS를 보내면 원본 선택을 생략해 빈 소진 응답을 받는 입력 조합이다. 정적 시나리오이며 실제 모델/이번 대본에서 관측한 품질 결함은 아니다. 설명은 처음 조회의 phase 생략을 이미 안내하므로 추가 방어는 넣지 않고 관측 시 후속 후보로 남긴다. 서버 측도 XML·두 imageID·src 동등성·원시8회를 직접 대조했다(`APP-1159-stage36-integration-check.json`). 실제 모델 선택·재보고 missing 소실·이름 생성 오류·전체spec12·운영 활성화·병합배포는 여전히 별도 미완료 범위다.

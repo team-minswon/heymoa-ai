@@ -347,12 +347,16 @@ flowchart LR
 
 ### 35. APP 개발 브랜치에 최신 dev 반영
 
+완료 체크포인트: `02827eec`. 실제 병합·검증 범위는 [리뷰11 기록](review.md#11회차--최신-dev-반영과-단계36-소비-대상-6cc596b5)에 남겼다.
+
 - 사용자 요청의 병합 영향 대조에서 AI `origin/dev @ 414f1555`와 자동 병합 충돌이 없고, 정책·챗봇·회의 분석 관련 가상 병합 검사1312건이 통과했다. 공통 prompts 파일의 변경 키는 서로 겹치지 않는다. 원시는 `/tmp/app1160-dev-merge-check/`다. 실제 dev의 회의 분석은 요청 A의 SUMMARY와 화자 분리 뒤 요청 B의 RELATIONS·ITEM_ENRICHMENT를 분리하므로, 옛 테스트 기대값으로 새 서버 결과를 판정하지 않는다.
 - 같은 APP worktree에서 확인한 dev SHA를 merge commit으로 반영한다. 공유 dev·서버·원본 실험 archive는 바꾸지 않는다. 충돌이 생기면 원문과 양쪽 의도를 대조하고, 프롬프트 각 키와 테스트 대역의 양쪽 변경이 모두 남는지 확인한다. 새 분석 구조를 챗봇 변경으로 다시 구현하지 않는다.
 - 검증: `uv run pytest tests/unit/infrastructure/config/test_policies.py tests/unit/application/chatbot tests/unit/infrastructure/agent/chatbot tests/unit/infrastructure/server/test_context_source.py tests/unit/infrastructure/agent/meeting_analysis tests/unit/application/meeting_analysis -m 'not eval and not integration and not e2e and not benchmark and not pair' -q --tb=short`, Ruff/format·mypy·import-linter. 실제 pair는 새 서버 준비본과 함께 실행하며 기존4e89 결과를 옮겨 쓰지 않는다. 이 단계의 최종 제품 변경을 추가하기 전 관련 검사의 종료를 확인한다.
 - 되돌리기: merge commit의 첫 부모를 유지해 revert할 수 있다. 새 저장·스키마·운영 변경은 없다. 최종 APP→dev 병합은 별도 승인·검증 대상이다.
 
 ### 36. 최신 회의 연결 계약의 단계·두 원본·충돌 소비
+
+완료 체크포인트: 제품 `c52838f4`, 최종 테스트 `6cc596b5`. 증분 리뷰 합의와 새 서버 pair의 실제 범위·최초 시험 오류는 [리뷰11 기록](review.md#11회차--최신-dev-반영과-단계36-소비-대상-6cc596b5)을 따른다. 전체spec12·실제 모델·운영 완료를 뜻하지 않는다.
 
 - 기존 spec의 v2 조회 위치 보존 요구를 새 APP-1159 계약에 맞춘다. 서버가 소유한 필드·원본 선택 의미는 준비본의 `AgentMeetingLinksRequest/Response`, `GetAgentMeetingLinksService`, 생성 계약을 따른다. 새 탐색 정책이나 판단 계층을 정하는 변경은 아니다. 현재 AI는 정상 SUMMARY-only 응답과 SUMMARY 탐색 위치를 거절하며 `/tmp/app1160-dev-merge-check/ai-contract-reproduction.json`에 재현이 있다.
 - `tools/heymoa/meeting_reads.py`의 기존 인자와 설명, `reads.py`의 query 이름 변환, `server/schemas/meeting_queries.py`의 응답 위치 해석을 바꾼다. 선택한 두 요청 ID의 null과 phase를 보존한다. 원본 탐색의 예산 종료는 phase 자체로도 이어질 수 있으며, 연결 페이지의 위치와 혼합하지 않는다. 모든 응답을 RELATIONS 요청 하나에 연결하던 가정을 제거한다.
