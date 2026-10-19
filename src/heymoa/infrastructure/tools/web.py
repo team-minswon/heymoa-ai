@@ -4,7 +4,6 @@
 주석에서만 옵니다. 연동 없이 쓰는 내부 도구라 `credential` 이 없습니다.
 """
 
-import asyncio
 import logging
 from collections.abc import Mapping, Sequence
 from typing import Any
@@ -118,11 +117,11 @@ async def _participants(context: AgentContext, api: AgentApi | None) -> list[str
         return None
     turn = context.turn
     try:
-        notes, members, guests = await asyncio.gather(
-            asyncio.gather(*(context.sources.note(each) for each in turn.note_ids)),
-            api.read("/internal/v1/workspaces/{workspace_id}/members", turn),
-            api.read("/internal/v1/workspaces/{workspace_id}/guests", turn),
+        notes = [await context.sources.note(each) for each in turn.note_ids]
+        members = await context.read(
+            api.read("/internal/v1/workspaces/{workspace_id}/members", turn)
         )
+        guests = await context.read(api.read("/internal/v1/workspaces/{workspace_id}/guests", turn))
     except (ContextUnavailableError, AgentApiError) as error:
         logger.warning("웹 검색어를 확인할 사람 이름을 못 읽었습니다: %s", failure_where(error))
         return None

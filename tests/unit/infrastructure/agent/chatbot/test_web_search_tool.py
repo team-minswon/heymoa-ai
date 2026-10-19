@@ -3,6 +3,7 @@
 배포 정책과 지시문으로 그래프를 세우고 모델과 웹 검색만 대역으로 바꿉니다.
 """
 
+import asyncio
 from dataclasses import replace
 from typing import Any
 
@@ -135,6 +136,30 @@ async def test_사용자_요청이면_웹을_한_번_찾는다() -> None:
     await _turn(_runner(_orchestrator(_web()), web))
 
     assert web.asked == ["LangGraph 최신 버전"]
+
+
+async def test_웹_검색_전_멤버_읽기가_끝난_뒤_손님을_읽는다() -> None:
+    events: list[str] = []
+
+    async def handler(request: httpx.Request) -> httpx.Response:
+        name = request.url.path.rsplit("/", 1)[-1]
+        events.append(f"start-{name}")
+        await asyncio.sleep(0)
+        events.append(f"end-{name}")
+        data = {"members": []} if name == "members" else {"guests": [], "hasMore": False}
+        return httpx.Response(200, json={"success": True, "data": data, "error": None})
+
+    web = _Web()
+    async with httpx.AsyncClient(
+        base_url="http://server", transport=httpx.MockTransport(handler)
+    ) as client:
+        api = AgentApi(client, "token", None)
+        await _turn(_runner(_orchestrator(_web()), web, api=api))
+
+    assert (events, web.asked) == (
+        ["start-members", "end-members", "start-guests", "end-guests"],
+        ["LangGraph 최신 버전"],
+    )
 
 
 async def test_단계_카드는_검색어와_건수를_말한다() -> None:
