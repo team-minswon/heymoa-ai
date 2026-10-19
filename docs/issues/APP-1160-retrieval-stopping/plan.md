@@ -320,6 +320,13 @@ flowchart LR
 - 도구·인자·정책·역할별 binding·보고 schema·참조표·API·실패/중복 경계는 유지한다. ID 재작성·추론 분류기·조회 우회·새 검증·메모리·락·캐시는 추가하지 않는다. 문구와 설명만 바꾸며 구체적인 실험 ID·인명·날짜를 지시문에 넣지 않는다. 네 파일의 설명과 prompt만 revert하면 이전 절차로 복구된다.
 - 검증: `uv run pytest tests/unit/infrastructure/tools/test_knowledge_query_reads.py tests/unit/infrastructure/tools/test_knowledge_query_boundaries.py tests/unit/infrastructure/agent/chatbot/test_explorers.py tests/unit/infrastructure/config/test_explorer_prompts.py -m 'not eval and not integration and not e2e and not benchmark and not pair' -q`, Ruff/format/mypy를 실행한다. 이미 있는 선택판·원본 위치·독립 페이지·binding 검사를 재사용하고 문구 존재 검사는 추가하지 않는다. 독립 tester는 schema 구조와 권한·판 경계를 약화하지 않았는지 확인한다. 의미적 행동은 실험 패인에서 고정594607 이전 조건과 새 후보의 같은4질문·gold로 비교하고, 실패한2질문의 올바른 대상/판·정답과 양성2질문의 과조회/전체성 보존을 확인한다. 새 프롬프트를 운영에 활성화하지 않으며 모델 비교 전에는 개선으로 판정하지 않는다.
 
+### 32. 웹 검색 요청의 서버 도구 호출 예산 명시
+
+- `GatewayWebSearch.search`는 결과 수만 제한하고 서버 도구 호출 수를 생략한다. OpenRouter의 [서버 도구 계약](https://openrouter.ai/docs/guides/features/server-tools#tool-call-limits)은 결과 수와 별도로 요청 안의 반복 호출 예산을 갖는다. 따라서 바깥의 `searches_per_turn`만으로 안쪽 검색 반복도 제한했다고 볼 수 없다. 실제 과금 반복을 관측했다는 주장이 아니라 현재 요청과 외부 계약에서 확인한 예산 전달 누락이다.
+- `infrastructure/llm/web_search.py`의 기존 Responses 요청에 `max_tool_calls`를 명시해 `search(query)` 한 호출에서 검색 도구 한 단계만 실행하도록 한다. 현재 고정된 Parallel 검색 경로의 서버 재검색을 제한하며, 턴당 호출·결과 수·모델·엔진·prompt·출처 파싱·비용 집계·실패 처리·timeout은 유지한다. 새 정책 필드·클래스·재시도·검증 계층·락·캐시는 만들지 않는다. native 제공자 내부 조회 수나 SQL 수를 보장하는 값으로 확대하지 않는다.
+- 호출자는 `tools/web.py`의 `build_web_search`, 조립은 container의 기존 `GatewayWebSearch`다. `tests/unit/infrastructure/llm/test_web_search.py`의 기존 실제 HTTP 요청 단언에 서버 호출 예산을 추가하고 웹 도구·gate의 허용/거절·실패·출처/비용 회귀를 함께 실행한다. 기존 코드를 레포 밖에서 복원하면 새 요청 단언이 실패하는지 확인한다. mock 검사는 발송 계약만 입증하며 실제 OpenRouter의 예산 준수·최신성·검색 품질은 별도 실험 전 미검증으로 남긴다.
+- 검증: `uv run pytest tests/unit/infrastructure/llm/test_web_search.py tests/unit/infrastructure/agent/chatbot/test_web_search_tool.py tests/unit/application/chatbot/test_web_gate.py -m 'not eval and not integration and not e2e and not benchmark and not pair' -q`와 Ruff/format/mypy/import-linter를 실행한다. 이 단계만 revert하면 서버 기본 호출 예산으로 돌아가며 데이터·DB·API·운영 prompt에는 영향이 없다. 최신 공식 본문 fetch·새 모델 도입과 report-once 정책은 이 단계에 포함하지 않는다.
+
 ### 이후 조회 모듈의 순서
 
 1. 알려진 안건·명제·승인 항목 ID와 근거 페이지, 전사 경계 페이지를 기존 어댑터·도구에서 연결한다.
