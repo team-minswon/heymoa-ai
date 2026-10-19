@@ -41,7 +41,11 @@ async def _blocks(
     *,
     review: bool,
     tidy_status: int = 200,
+    summary_status: int = 200,
+    first_status: int = 200,
     tail_status: int = 200,
+    tail_through: int | None = None,
+    speaker_fields: dict[str, Any] | None = None,
     through: int = 12000,
     gap: bool = False,
 ) -> tuple[str, list[httpx.Request], int]:
@@ -72,16 +76,22 @@ async def _blocks(
                 "lead": [],
                 "agendas": [],
             }
+            status = summary_status
         elif path.endswith("/tidy-status"):
             data, status = {"unnamedSpeakerCount": 7}, tidy_status
         elif path.endswith("/query/transcript"):
             if "afterSequence" not in request.url.params:
                 data = _page([1] if through else [], through, bool(through))
+                status = first_status
             else:
                 sequences = (
                     [through - 2, through] if gap else list(range(through - size + 1, through + 1))
                 )
-                data, status = _page(sequences, through, False), tail_status
+                boundary = through if tail_through is None else tail_through
+                data, status = _page(sequences, boundary, False), tail_status
+            if speaker_fields is not None:
+                for segment in data["segments"]:
+                    segment.update(speaker_fields)
             loaded += len(data["segments"]) if status == 200 else 0
         else:
             raise AssertionError(f"보조 블록에서 전체 context를 요청했습니다: {path}")
@@ -116,7 +126,14 @@ async def test_검토_현황은_요약과_메타데이터만_읽고_전사를_�
         loaded,
         "저장된 회의 결론" in block,
         "이름 없는 화자: 7명" in block,
-    ) == (["notes", "summary", "tidy-status"], 0, True, True)
+        dict(seen[-1].url.params),
+    ) == (
+        ["notes", "summary", "tidy-status"],
+        0,
+        True,
+        True,
+        {"requestedBy": "user", "turnId": "turn"},
+    )
 
 
 async def test_최근_발언은_고정_끝_순번의_작은_페이지_두개만_적재한다() -> None:
@@ -181,8 +198,11 @@ async def test_화자_현황_실패는_요약을_보존하고_확인_불가로_�
     )
 
 
-async def test_최근_페이지_실패는_전체_전사_우회나_재시도를_하지_않는다() -> None:
-    block, seen, loaded = await _blocks(review=False, tail_status=503)
+@pytest.mark.parametrize("status", [403, 503])
+async def test_최근_페이지_실패는_전체_전사_우회나_다음_페이지_추가조회를_하지_않는다(
+    status: int,
+) -> None:
+    block, seen, loaded = await _blocks(review=False, tail_status=status)
 
     assert (block, len([r for r in seen if r.url.path.endswith("/query/transcript")]), loaded) == (
         "",
