@@ -17,6 +17,7 @@ from typing import Any
 import httpx
 
 from benchmarks.chat.cases import EVAL_NOTE_ID, ChatCase, KnowledgeStub
+from benchmarks.chat.runtime.proposal_candidates import proposal_candidates
 
 __all__ = [
     "ServedRequest",
@@ -94,6 +95,17 @@ def context_transport(
         agent = _agent_read(case, path)
         if agent is not None:
             return _success_response(agent)
+        if found := re.fullmatch(r"/internal/v2/notes/([^/]+)/query/proposal-candidates", path):
+            note_id = found.group(1)
+            if note_id not in case.proposal_changes:
+                raise UnexpectedRequestError(f"명제 원천이 없는 후보 요청입니다: {path}")
+            try:
+                data = proposal_candidates(case.proposal_changes[note_id], request.url.params)
+            except (KeyError, ValueError) as error:
+                raise UnexpectedRequestError(
+                    f"후보 wire의 명시 원천이 부족합니다: {path}"
+                ) from error
+            return _success_response(data)
         if "/workspaces/" in path:
             return _success_response({"notes": _workspace_notes(case)})
         if "/knowledge/" in path:
