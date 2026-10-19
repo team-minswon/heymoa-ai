@@ -111,4 +111,6 @@ CLI exit0/is_error=false/result 유효/HEAD 불변, 210.21초, P1 0/P2 0으로 �
 
 P3 다섯 건 중 workspace 도구 표·provider 공용 조회 설명과 낡은 테스트 권한 설명은 이 기록과 함께 정정했다. 제품에서 더 쓰지 않는 `note_outline`/`_summary`는 후속 정리 후보로 남긴다. 새 테스트가 공유 `_clip`을 검증하므로 현재 조회 경로의 잘림 검증이 없는 것은 아니다. 미등록 raw ID의 제목은 원본 응답에 제목이 없어 기존 일반 이름을 유지하며, 추가 목록 조회로 제목을 채우지 않는다. 실제 제목 표시의 UI 영향은 미검증이다. 한 번 쓰는 부재 문구의 상수화 제안은 동작·중복 문제가 없어 반영하지 않는다. 후속 문서·docstring 정정은 실행 로직을 바꾸지 않으며422의 제품 SHA 검증과 구분한다.
 
+후속 `e94085cc`에서 미사용 `note_outline`/`_summary`와 export를 제거했다. 삭제한 두 함수와 export를 제외한 renderer AST는422와 동일하다. 기존 테스트는 실제 `saved_summary`로, 상태별 부재는 `scoped_index`로 옮겨 단언했다. root75PASS/static4, 독립94PASS×2와 옛 잘림 문구 복원1FAIL을 확인했다(`/tmp/app1160-stage33-cleanup-verification/`, `/tmp/app1160-stage33-cleanup-tester-verification/`). 제품 한 파일의 미사용 함수 삭제라 소규모 정리 예외로 CLI를 다시 부르지 않았다. 8회차가 검토한 SHA와 전체pytest/benchmark/pair의 exact SHA는422로 유지하며 e940에서 재실행했다고 쓰지 않는다.
+
 별도 `final-native-03/paid-first-01/`의 frozen7f→5d 실제10회는 충분 요약에서 후보 담당자 하나→한 분 오류1건과 부재 설명 PARTIAL을 남겼다. 503 자료 범위와 연결하지 않은 메일함의 허위 안내는 개선 관측이지만 모델11→7/HTTP10→14·실비 증가는 유지한다. 첫 종료검사 연결 오류·01 미재실행과64hash 보존을 포함해 실험 원시에 남겼다. 단계33 무과금 `summary-unification-01`은 같은3원천·질문으로 native6+adapter36을 확인했고 root/workspace/provider 추가HTTP 충분·부재1→0,503 3→0이었다. meetings는 원래0→0이며 실제 모델 자율 선택·정답 개선으로 세지 않는다. 전체spec12·운영 prompt 활성화·병합·배포는 미완료다.
