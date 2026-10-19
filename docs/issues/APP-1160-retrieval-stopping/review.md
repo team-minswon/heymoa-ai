@@ -33,6 +33,21 @@ CLI exit0, is_error=false, result 유효, 402.02초, 대상 SHA 불변. 원문 `
 | P3 구형 dataset의 after=K1와 삭제 graph 기대 | 실행 준비 미달로 유지한다. final-native 최초8은 신규 closed master로 이 구형 두 사례를 포함하지 않는다. 옛 기대를 새 API 기대인 것처럼 자동 승격하지 않는다. |
 | P3 benchmark 후보 next 위치와 server lookahead 의미 차이 | 비차단으로 보존한다. 현 소비자는 부분 검사 회의를 blocked 처리하므로 해당 위치에서 재개하지 않는다. 실제 후보 continuation 소비를 추가할 때 대역도 고정 server 의미와 함께 맞춘다. |
 | P3 웹 검색의 화자 수집이 note context 전사를 읽음 | 해당 보조 읽기의 실제 비용으로 남긴다. 단계24는 실행 순서만 변경했으며 자료량 감소로 주장하지 않는다. 별도 원천과 의미 동등성 없이 개인정보 판정 입력을 줄이지 않는다. |
-| P3 v1 지도 마지막 ID와 v2 승인 목록 정렬 동등성 미확인 | 추정으로 보존한다. 실제 server의 정렬·currentOnly 기본값 대조 전까지 전체 무누락을 이 안내만으로 입증하지 않는다. |
+| P3 v1 지도 마지막 ID와 v2 승인 목록 정렬 동등성 미확인 | 고정 server4e89의 ListProjectKnowledgeService와 GetAgentKnowledgePageService가 같은 itemPage를 사용하고 currentOnly 기본true, itemId 오름차순임을 정적으로 확인했다. 카드 범위·기타 필터 차이까지 전체 무누락을 이 확인만으로 입증하지 않는다. |
 
 실제 LLM 최초8은 별도 `final-native-01/paid-first-01`에서 기준7f→제품bc를 비교했다. 후보 한 페이지 답의 남은 페이지 존재 명시 누락(PARTIAL), 뒤쪽 정답에서 HTTP·적재·비용 증가를 유지한다. 코드 검사나 이 리뷰로 실제 모델의 성공 기준12개 충족을 선언하지 않는다.
+
+## 3회차 — 전체 7f55dfdd..e88adea9
+
+CLI exit0, is_error=false, result 유효, 161.12초, 대상 SHA 불변. 원문 `/tmp/app1160-final-review/result-03.md`, 실행 `/tmp/app1160-final-review/run-03.json`. 먼저22f 이후의 수정과 호출자를 확인한 뒤 base7f 대비 src 전체 diff를 검토했다. 개념 요약 도구 P2 해소를 확인했고 남은 P1 0/P2 0으로 **합의**했다. 이 합의는 검토한 e88 코드의 로컬 교차 리뷰이며 병합·배포나 실제 모델 품질 판정이 아니다.
+
+- 단계25의 실제 남은 페이지 보고와 한 페이지 범위, 단계26의 알려진 두 항목 직접 관계 우선·다중 홉/전체/첫 페이지 대체 금지 지시가 입력·도구·보고 필드와 맞음을 확인했다. 증분에서 실행 함수·필드 구조·정책은 바뀌지 않았다.
+- 같은 e88에서 Ruff·format·mypy·의존검사, 전체pytest4822PASS/기존xfail1, benchmark347PASS, server4e89 pair86PASS를 확인했다. 실제 컨테이너 import와10개 소스/prompt hash가 고정본과 일치한다. 원시는 `/tmp/app1160-stage26-verification/`이다.
+- 독립 확인은 `/tmp/app1160-stage25-tester-verification/report.md`다. 고정41fc99×2와 e88 graph95×2를 분리하며 겹치는 검사를 합산하지 않는다. 초기 WT 혼재 실행은41fc 정확한 근거에서 제외했다. 주어진 searched의 전달은 이전/현재 모두 통과해 실제 모델의 문장 생성 효과로 세지 않는다. 새 의미 없는 문구 검사·테스트 추가는0이다.
+
+| 남은 P3 | 판정 |
+|---|---|
+| v1 지도→v2 목록 정렬 대조 기록 | 위2회차 행에 같은 DAO·기본current·정렬의 정적 확인을 반영했다. 다른 필터와 실제 전체 무누락은 별개다. |
+| 서로 다른 승인 판의 K 번호를 같은 관계 요청에 사용하면 거부될 수 있음 | 추정/기존 경계로 남긴다. 원래 출발 기준 요청에도 같은 검사가 적용되며 이번 경로 선택이 만든 회귀가 아니다. 실제 거부가 관측되면 현재 번호표·판 선택과 함께 재현한다. 판 불일치를 자동 보정하거나 부재로 숨기지 않는다. |
+
+리뷰어는 테스트 약60개 본문·삭제 도구 본문·server Kotlin 원본·spec 전문을 모두 읽지는 않았다고 명시했다. 대체 도구와 src 전체 diff·관련 spec 키워드를 확인한 범위로 유지한다. 실제 모델의 경로 선택, 정상 끝 페이지의 거짓 잔여 방지, 한 페이지 보고 개선은 %11의 후속 비교가 남아 있다. 코드·계약 통과로 전체spec12 성공을 선언하지 않는다.
