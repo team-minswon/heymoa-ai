@@ -18,7 +18,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from heymoa.application.policies.chat import WORKSPACE_READS_BUNDLE as READS_BUNDLE
 from heymoa.application.services.chat.chat_references import ChatReferences
 from heymoa.infrastructure.runtime import AgentContext
-from heymoa.infrastructure.server.agent_api import AgentApiError
+from heymoa.infrastructure.server.agent_api import AgentApiError, AgentApiFailure
 from heymoa.infrastructure.tools.catalog import ToolDeps
 from heymoa.infrastructure.tools.heymoa.args import TSID, WriteArgs
 from heymoa.infrastructure.tools.heymoa.knowledge_refs import knowledge_labels, knowledge_selection
@@ -35,6 +35,15 @@ UNKNOWN_REFERENCE = (
     "그 번호의 회의록·프로젝트·항목을 찾지 못했거나 선택한 소속·판·페이지 위치가 맞지 않습니다. "
     "지도에 있는 번호나 해당 대상의 id를 씁니다."
 )
+
+_READ_FAILURES = {
+    **FAILURES,
+    AgentApiFailure.UNAVAILABLE: "자료를 읽지 못했습니다. 부재로 판단하지 말고 확인한 범위와 실패한 범위를 구분합니다.",
+    AgentApiFailure.INVALID_RESPONSE: "server 응답을 읽지 못했습니다. 확인한 자료로 사용하지 말고 조회 실패라고 알립니다.",
+    AgentApiFailure.SCOPE_DENIED: "이 대화의 권한이나 선택 범위 밖이라 조회하지 못했습니다. 확인하지 못한 범위로 알립니다.",
+    AgentApiFailure.NOT_FOUND: "요청한 대상을 찾지 못했습니다. 다른 자료까지 없다고 판단하지 않습니다.",
+    AgentApiFailure.REFUSED: "요청한 판이나 상태로 조회할 수 없어 server가 거절했습니다. 다른 판을 섞지 말고 그 이유를 알립니다.",
+}
 
 
 class _NoteArgs(WriteArgs):
@@ -198,10 +207,12 @@ def build_read(op: ReadOp, deps: ToolDeps) -> BaseTool:
                 params[param] = ids.pop(field)
         try:
             data = await context.read(deps.heymoa.read(op.path, context.turn, ids, **params))
-            if "/query/knowledge" in op.path and isinstance(data, Mapping):
-                data = knowledge_labels(data, ids["project_id"], context.references)
+            if "/query/knowledge" in op.path:
+                data = knowledge_labels(
+                    data, ids["project_id"], context.references, ids.get("item_id")
+                )
         except AgentApiError as error:
-            return failed_with(FAILURES[error.failure], detail=error.detail)
+            return failed_with(_READ_FAILURES[error.failure], detail=error.detail)
         rows = data.get(op.rows) if op.rows and isinstance(data, Mapping) else None
         found = len(rows) if isinstance(rows, list) else None
         if "/query/" in op.path and isinstance(data, Mapping):

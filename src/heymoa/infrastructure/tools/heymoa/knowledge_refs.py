@@ -8,6 +8,10 @@ from pydantic import ValidationError
 
 from heymoa.application.services.chat.chat_references import ChatReferences, KnowledgeHandle
 from heymoa.infrastructure.server.agent_api import AgentApiError, AgentApiFailure
+from heymoa.infrastructure.server.schemas.knowledge_queries import (
+    KnowledgeQueryItemsBody,
+    KnowledgeQuerySourceBody,
+)
 from heymoa.infrastructure.server.schemas.project_knowledge import KnowledgeReferenceBody
 from heymoa.infrastructure.tools.heymoa.args import TSID
 from heymoa.infrastructure.tools.spec import to_one_line
@@ -43,14 +47,16 @@ def knowledge_selection(
 
 
 def knowledge_labels(
-    data: Mapping[str, Any], project_id: str, references: ChatReferences
+    data: Any, project_id: str, references: ChatReferences, item_id: str | None
 ) -> dict[str, Any]:
     labels = {}
     try:
+        schema = KnowledgeQuerySourceBody if item_id is not None else KnowledgeQueryItemsBody
+        version = schema.model_validate(data).approval_version
         rows = [data["item"]] if "item" in data else data["items"]
         for item in rows:
             reference = KnowledgeReferenceBody.model_validate(item["reference"]).to_value()
-            handle = KnowledgeHandle(project_id, data["approvalVersion"], reference)
+            handle = KnowledgeHandle(project_id, version, reference)
             label = references.items.label_of(handle)
             references.named(label, to_one_line(item.get("content")))
             labels[label] = item["reference"]
