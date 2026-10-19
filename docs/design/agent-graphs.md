@@ -262,7 +262,9 @@ stateDiagram-v2
 |---|---|---|
 | `meetings` | 저장 요약·전사/명제/안건 검색·명시적 원문 열기, `heymoa.note_reads`의 직접/관계 페이지, `heymoa.meeting_reads`의 회의 목록·outgoing 연결 | 늘 |
 | `knowledge` | `project.knowledge`의 승인 지식 목록·직접 항목·다중 홉 | 선택 프로젝트가 있을 때(`requires_projects`) |
-| `workspace` | `heymoa.reads`의 업무·사람·상태 조회, `heymoa.meeting_reads`의 회의 목록·outgoing 연결 | 늘 |
+| `workspace` | `heymoa.reads`의 업무·사람·상태 조회, `meeting.summary`의 저장 요약, `heymoa.meeting_reads`의 회의 목록·outgoing 연결 | 늘 |
+
+저장 요약은 root·회의/워크스페이스 탐색·내부 provider의 기존 7개 intent가 같은 `meeting.summary`를 사용한다. 초기 지도에서 읽은 성공·부재·실패는 기존 턴 조회 창구에서 재사용하며, 다음 턴에는 새로 읽는다. known ID는 목록 선조회 없이 기존 서버의 워크스페이스·카드·사용자·턴 가드로 판정한다.
 
 ## handoff 서브그래프
 

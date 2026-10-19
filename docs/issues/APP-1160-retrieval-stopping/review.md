@@ -99,3 +99,16 @@ P3는 root의 새 「승인된 할 일의 현재 값」 안내가 기존 「내 
 `7a20bf5b`는 `GatewayWebSearch`의 기존 요청에 `max_tool_calls`만 명시한다. 제품 한 파일의 요청 값 한 줄이라 소규모 변경 예외로 새 CLI 리뷰를 부르지 않았다. 7회차의 검토 범위를 이 커밋까지 확대하지 않는다. root의 관련50PASS·static4와 독립 tester의50PASS×2, 이전 메서드 복원 시 요청 단언1FAIL, pending HTTP 취소 전파를 확인했다. 근거는 `/tmp/app1160-stage32-verification/`와 `/tmp/app1160-stage32-tester-verification/`이다. 전체pytest/benchmark/pair를 이 SHA에서 다시 실행하지 않았으며 실제 OpenRouter 예산 집행·최신성·비용 절감은 미검증이다.
 
 별도 `report-boundary-01/paid-first-01/` 실제8회에서는 비교하려던 missing+false 재보고 경계가 발생하지 않았다. 정답 차이를 report-once 인과 효과로 세지 않고 제품의 보고 예산도 유지했다. 전사 전건 두 실행의486행 본문 노출과 끝 경계를 확인했지만 호출 수·입력량 개선으로 일반화하지 않았다. 이 결과는 기존 prefix 재생의 전달 보존 근거와 구분한다.
+
+## 8회차 — 5d 이후 단계32·33, 대상 422d93bb
+
+CLI exit0/is_error=false/result 유효/HEAD 불변, 210.21초, P1 0/P2 0으로 합의했다. 원문 `/tmp/app1160-final-review/result-08.md`, 실행 `run-08.json`이다. 증분 diff 전체, 요약 도구·renderer·턴 조회 창구·참조표·바인딩과 고정 server4e89 권한 원본5파일을 읽었다. 전체7f 범위·관련 rules5장의 별도 원문·일부 직결/provider 테스트·기존 before 로그 일부는 재독하지 않았다. 증분 합의를 전체 범위 재검토로 세지 않는다.
+
+- 초기 지도·root·workspace·기존 내부 provider는 기존 공용 `meeting_summary`와 턴 조회 결과를 공유한다. 새 캐시·락·버전·기록·서버 변경은 없다. None·503·403도 같은 턴에는 다시 HTTP로 묻지 않으며 다음 턴에는 새로 읽는다. canonical raw ID와 N 참조를 모두 받는다. AI의 목록 선조회만 제거하고 서버의 원래 권한 판정은 유지했다. 잘린 요약을 전부라고 표현하던 안내를 정정했다.
+- exact422에서 static4, 전체pytest4862PASS/기존xfail1/경고12, benchmark347PASS, 실제 server4e89 pair86PASS가 통과했다. 컨테이너 소스/prompt13개 hash가 일치하고 전용 pair/test 컨테이너 정리 뒤 잔여0이다. `/tmp/app1160-stage33-verification/`에 보존했다. 가짜 모델 pair를 실제 LLM의 의미 준수로 확대하지 않는다.
+- 독립 tester는 관련119PASS×2, provider7개 intent의 실제 runner→요약 도구→HTTP 재사용, 성공/None/503/403의 다음 턴 갱신, 실제 ToolNode 취소와 종료 시 HTTP 취소를 확인했다. 옛 도구 raw ID2FAIL·root binding1FAIL·잘림1FAIL과 옛 provider binding7intent 거절도 실제 단언 실패다. 취소 probe의 최초 비canonical ID 준비 오류와 정정 PASS를 별도로 보존했다. `/tmp/app1160-stage33-tester-verification/`에 표·명령·종료 코드가 있다. 중복 pytest 추가·테스트 삭제·tester 커밋은0이다.
+- 별도 실제 root catalog→ToolNode→HttpContextSource→server4e89/Postgres 대조7건에서 카드 없음/해당 note 카드/project 카드는200, 다른 note 카드/다른 workspace는403, 다른 소유자/종료 턴은404였다. 도구 실패와 근거 미등록도 보존했다. 합성 turn fixture만 잠시 심고 정리했으며 모델 호출은0이다. 멤버 탈퇴·모든 IDOR 반례를 검증했다고 확대하지 않는다.
+
+P3 다섯 건 중 workspace 도구 표·provider 공용 조회 설명과 낡은 테스트 권한 설명은 이 기록과 함께 정정했다. 제품에서 더 쓰지 않는 `note_outline`/`_summary`는 후속 정리 후보로 남긴다. 새 테스트가 공유 `_clip`을 검증하므로 현재 조회 경로의 잘림 검증이 없는 것은 아니다. 미등록 raw ID의 제목은 원본 응답에 제목이 없어 기존 일반 이름을 유지하며, 추가 목록 조회로 제목을 채우지 않는다. 실제 제목 표시의 UI 영향은 미검증이다. 한 번 쓰는 부재 문구의 상수화 제안은 동작·중복 문제가 없어 반영하지 않는다. 후속 문서·docstring 정정은 실행 로직을 바꾸지 않으며422의 제품 SHA 검증과 구분한다.
+
+별도 `final-native-03/paid-first-01/`의 frozen7f→5d 실제10회는 충분 요약에서 후보 담당자 하나→한 분 오류1건과 부재 설명 PARTIAL을 남겼다. 503 자료 범위와 연결하지 않은 메일함의 허위 안내는 개선 관측이지만 모델11→7/HTTP10→14·실비 증가는 유지한다. 첫 종료검사 연결 오류·01 미재실행과64hash 보존을 포함해 실험 원시에 남겼다. 단계33 무과금 `summary-unification-01`은 같은3원천·질문으로 native6+adapter36을 확인했고 root/workspace/provider 추가HTTP 충분·부재1→0,503 3→0이었다. meetings는 원래0→0이며 실제 모델 자율 선택·정답 개선으로 세지 않는다. 전체spec12·운영 prompt 활성화·병합·배포는 미완료다.
