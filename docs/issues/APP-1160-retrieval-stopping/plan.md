@@ -336,6 +336,7 @@ flowchart LR
 - `test_note_summary.py`·`test_workspace_direct.py`에서 초기 지도→직결/탐색의 성공·NOT_AVAILABLE·실패 재사용과 다음 턴 재조회, N/raw ID를 실제 HTTP 대역으로 확인한다. 구형 도구 제거·역할 binding과 허용된 다른 읽기는 함께 확인한다. `test_scope_boundary.py`의 요약 전용 목록 선조회 기대는 서버 거절 전달·known-ID 읽기로 교체하며 전사 검색의 권한 검사는 유지한다. 잘린 요약은 보이지 않은 내용과 전체 확인 표현이 분리되는지 기존 renderer 검사에서 확인한다.
 - 검증: 관련 notes/summary/scope/직결/탐색/도구 카탈로그 검사와 static4, 독립 tester를 실행한다. 수정 전 바인딩/도구를 레포 밖에 복원해 새 경로·추가 HTTP 단언이 실패하는지 확인한다. 여러 모듈의 조립과 권한 판정 경계가 바뀌므로 전체 pytest·benchmark·실제 server4e89 pair 및 교차 리뷰를 마친다. mock·fake-model은 실제 모델의 자율 종료·요약 품질이 아니다. 실험 pane은 같은 저장 요약 원천·질문으로 후속 HTTP·실패/부재 표현을 비교하며 새 후보를 기존5d 실행에 소급하지 않는다.
 - 이 단계만 revert하면 중복 ReadOp·이전 바인딩·formatter로 돌아간다. DB·API·server·운영 prompt는 바꾸지 않으며 턴 간 캐시는 추가하지 않는다.
+- 후속 정리: 제품 호출자가 없어진 `rendering/notes.py`의 `note_outline`과 `_summary`를 제거한다. renderer 테스트는 실제 공용 도구가 쓰는 `saved_summary`를 검사하고, 회의 상태별 요약 부재 안내는 여전히 사용하는 `scoped_index` 경로로 확인한다. 요약 본문·잘림·초기 지도·도구 실행은 바꾸지 않는다. 관련 renderer·summary·턴 지도·범위 검사와 static4, 독립 tester로 같은 동작을 확인한다. 재보고 루프의 책임 변경은 이 정리에 포함하지 않는다.
 
 ### 이후 조회 모듈의 순서
 
