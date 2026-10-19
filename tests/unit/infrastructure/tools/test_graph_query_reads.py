@@ -67,7 +67,14 @@ async def test_다중_출발과_관계_배열을_줄이지_않고_반복_query�
         "stop_on_target": False,
     }
     if approved:
-        args |= {"target_assignee": "me", "target_status": "OPEN", "target_items": ["K1", OTHER]}
+        args |= {
+            "target_assignee": "me",
+            "target_status": "OPEN",
+            "target_items": ["K1", OTHER],
+            "target_due_before": "2026-10-31",
+            "target_due_missing": False,
+            "target_overdue": False,
+        }
     else:
         args |= {"target_proposals": ["D1", OTHER]}
     seen, result = await _read(f"workspace_{domain}_relations", args, _page(domain))
@@ -77,6 +84,20 @@ async def test_다중_출발과_관계_배열을_줄이지_않고_반복_query�
         seen[0].url.path,
         query.get_list("itemIds" if approved else "proposalIds"),
         query.get_list("kinds"),
+        query["direction"],
+        query["targetKind"],
+        {
+            key: query.get(key)
+            for key in (
+                "targetAssignee",
+                "targetStatus",
+                "targetDueBefore",
+                "targetDueMissing",
+                "targetOverdue",
+            )
+        }
+        if approved
+        else {},
         query["hops"],
         query["limit"],
         query["stopOnTarget"],
@@ -89,6 +110,17 @@ async def test_다중_출발과_관계_배열을_줄이지_않고_반복_query�
         f"/internal/v2/{'projects' if approved else 'notes'}/{PROJECT if approved else NOTE}/query/{domain}-relations",
         [ITEM, *roots[1:]],
         ["CAUSES", "SUPPORTS"],
+        "INCOMING",
+        "ACTION_ITEM",
+        {
+            "targetAssignee": "me",
+            "targetStatus": "OPEN",
+            "targetDueBefore": "2026-10-31",
+            "targetDueMissing": "false",
+            "targetOverdue": "false",
+        }
+        if approved
+        else {},
         "3",
         "17",
         "false",
