@@ -208,6 +208,15 @@ flowchart LR
 - application/policies/chat.py에 `MEETING_READS_BUNDLE`을 두고 meeting_reads.py의 회의 목록·outgoing 2개만 옮긴다. profiles.yml의 meetings는 원문+회의 목록·연결, workspace는 업무+회의 목록·연결을 받는다. direct_tools는 두 묶음을 모두 유지하므로 루트의 알려진 ID 읽기 경로는 줄이지 않는다.
 - API·도구명·인자·자료/페이지 처리·실행 순서·예산은 유지한다. 새 노드/프레임워크/저장/락은 없다. 검증은 실제 모델 바인딩으로 workspace에 전사·명제 도구가 없고 회의 연결은 실행 가능한지, meetings·루트의 기존 원문/연결 호출이 유지되는지 확인한다. 전체 카탈로그 개수 검사는 추가하지 않는다.
 
+### 19. 명제 검색 후보의 판 전달과 제한 원본 읽기
+
+- `FoundProposalDto`에 기존 색인의 revision을 포함하고 `ProposalSearchDao`의 의미/표면 SELECT에서 함께 읽는다. 새 칼럼·버전 저장·마이그레이션은 없다. AI RRF 순위를 유지하며 원본 조건은 server가 검사한다.
+- `tools/proposals.py`의 검색 결과 조립을 `tools/proposal_results.py`로 분리한다. 기존 `ToolDeps.heymoa`/AgentApi로 note별 정렬된 ID·판 배열을 `/internal/v2/notes/{noteId}/query/proposal-candidates`에 순차 전달한다. 이 단계는 기존 search_hits(현재20) 안의 후보만 읽고 회의 변경 피드 전체를 읽지 않는다. RRF 후보50/100과 필터 후 보충은 다음 단계에서 별도 예산으로 확장한다.
+- `server/schemas/proposal_candidates.py`에서 원본 명제 판과 후보 묶음의 검사 위치·다음 위치·소진 여부를 읽는다. 본문은 기존 명제 DTO로 옮기며 실제 기존 판을 보낸다. 실패한 회의는 다른 성공 결과와 구분해 남기고 404/403/409/장애를 피드 전건 조회로 우회하지 않는다. 후보 묶음 소진을 전체 검색 소진으로 말하지 않는다.
+- 원 질문의 현재 값 검색은 현재 판만 싣는다. `rendering/proposals.py`는 실제 선택판을 표시하며 안 읽은 이력의 변경 횟수를 만들지 않는다. 판 이력·인용을 요구하는 proposal_open은 기존 명시적 경로로 유지한다. 도구 설명·회의/직결 지시문과 값 질문 예시를 이 차이에 맞춘다. 회의별 수집 결과도 원래 후보 순서로 내보낸다.
+- benchmark 대역은 기존 proposal_changes 원천이 명시된 회의만 같은 현재 판을 새 wire에 투영한다. 원천이 없는 회의/경로는 조건 오류로 남기고 정상 영건을 만들지 않는다. 구형 피드·실험 기록은 유지한다.
+- 검증: 실제 Postgres의 기존 revision 선택, 실제 도구→AgentApi→HTTP 대역에서20개 후보/수천개 비관련 판의 미적재·순위·오래된 판 탈락·혼합 회의 일부 실패·403/409/503·취소·빈 색인의 무조회, 발견 번호의 직접 읽기 연결을 확인한다. 명제 검색의 전체 피드 호출은 실패하도록 둔다. 기존 explicit history·부분검색·prompt/report·benchmark 원천투영 회귀와 독립 tester를 실행한다. pool50/100 보충·실제 LLM·실서버 pair는 이 단계 완료로 대체하지 않는다.
+
 ### 이후 조회 모듈의 순서
 
 1. 알려진 안건·명제·승인 항목 ID와 근거 페이지, 전사 경계 페이지를 기존 어댑터·도구에서 연결한다.
