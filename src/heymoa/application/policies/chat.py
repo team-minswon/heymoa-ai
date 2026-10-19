@@ -32,6 +32,7 @@ __all__ = [
     "ResolvedProfile",
     "WEB_BUNDLE",
     "WORKSPACE_READS_BUNDLE",
+    "NOTE_READS_BUNDLE",
     "TurnLimits",
     "WebSearchSpec",
 ]
@@ -41,6 +42,9 @@ WEB_BUNDLE = "web.search"
 
 WORKSPACE_READS_BUNDLE = "heymoa.reads"
 """업무 조건과 알려진 대상을 읽습니다. 복합 대조는 workspace 탐색에도 맡길 수 있습니다."""
+
+NOTE_READS_BUNDLE = "heymoa.note_reads"
+"""알려진 회의의 안건·명제·전사를 필요한 페이지만 읽습니다."""
 
 
 class HistoryLimits(BaseModel):
@@ -426,7 +430,9 @@ class ResolvedProfile(BaseModel):
             if self.delegates()
             else (tool for spec in self.explorers.values() for tool in spec.tools)
         )
-        return tuple(dict.fromkeys((*explored, WORKSPACE_READS_BUNDLE, WEB_BUNDLE)))
+        return tuple(
+            dict.fromkeys((*explored, WORKSPACE_READS_BUNDLE, NOTE_READS_BUNDLE, WEB_BUNDLE))
+        )
 
     def connected_providers(self, integrations: Collection[str]) -> Mapping[str, ProviderSpec]:
         """연동된 provider와 내부 provider만 남깁니다. 연동 안 된 핸드오프는 모델에게 안 보입니다.

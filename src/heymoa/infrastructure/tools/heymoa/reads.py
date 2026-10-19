@@ -31,7 +31,8 @@ _TSID = re.compile(TSID)
 
 NO_SERVER = "heymoa 읽기를 이 환경에서 쓸 수 없습니다."
 UNKNOWN_REFERENCE = (
-    "그 번호의 회의록·프로젝트를 이 대화에서 찾지 못했습니다. 지도에 있는 번호나 id 를 씁니다."
+    "그 번호의 회의록·프로젝트·명제를 이 대화에서 찾지 못했거나 명제가 다른 회의에 속합니다. "
+    "지도에 있는 번호나 해당 대상의 id를 씁니다."
 )
 
 
@@ -85,6 +86,7 @@ class ReadOp:
     """결과에서 셀 목록 칸입니다. 비우면 세지 않습니다."""
     label: str
     """단계 줄 한 줄입니다."""
+    bundle: str = READS_BUNDLE
 
 
 READS: tuple[ReadOp, ...] = (
@@ -185,7 +187,12 @@ def build_read(op: ReadOp, deps: ToolDeps) -> BaseTool:
         ids, params = _split(args, context)
         if ids is None:
             return failed_with(UNKNOWN_REFERENCE)
-        for field, param in (("project_id", "projectId"), ("note_id", "noteId")):
+        for field, param in (
+            ("project_id", "projectId"),
+            ("note_id", "noteId"),
+            ("proposal_id", "proposalId"),
+            ("agenda_id", "agendaId"),
+        ):
             if field in ids and f"{{{field}}}" not in op.path:
                 params[param] = ids.pop(field)
         try:
@@ -194,8 +201,11 @@ def build_read(op: ReadOp, deps: ToolDeps) -> BaseTool:
             return failed_with(FAILURES[error.failure], detail=error.detail)
         rows = data.get(op.rows) if op.rows and isinstance(data, Mapping) else None
         found = len(rows) if isinstance(rows, list) else None
-        if op.name == "workspace.search_tasks" and isinstance(rows, list):
-            data = {key: value for key, value in data.items() if key != op.rows} | {op.rows: rows}
+        if "/query/" in op.path and isinstance(data, Mapping):
+            # 다음 위치가 긴 원문 뒤에서 잘리지 않게 앞에 싣습니다.
+            data = {k: v for k, v in data.items() if not isinstance(v, dict | list)} | {
+                k: v for k, v in data.items() if isinstance(v, dict | list)
+            }
         return succeeded_with(json.dumps(data, ensure_ascii=False), found=found)
 
     return StructuredTool.from_function(
@@ -216,6 +226,18 @@ _PARAMS = {
     "limit": "limit",
     "after_task_id": "afterTaskId",
     "after_due": "afterDue",
+    "current_only": "currentOnly",
+    "kind": "kind",
+    "agenda_id": "agendaId",
+    "after_agenda_id": "afterAgendaId",
+    "after_proposal_id": "afterProposalId",
+    "after_revision": "afterRevision",
+    "revision": "revision",
+    "after_citation_id": "afterCitationId",
+    "evidence_limit": "evidenceLimit",
+    "agenda_limit": "agendaLimit",
+    "after_sequence": "afterSequence",
+    "through_sequence": "throughSequence",
 }
 
 
@@ -236,7 +258,22 @@ def _split(
         if resolved is None and not _TSID.match(given):
             return None, params
         ids[field] = resolved or given
+    if "agenda_id" in args:
+        ids["agenda_id"] = args["agenda_id"]
+        params.pop("agendaId", None)
+    if "proposal" in args:
+        proposal_id = _proposal_id(args["proposal"], ids.get("note_id"), context.references)
+        if proposal_id is None:
+            return None, params
+        ids["proposal_id"] = proposal_id
     return ids, params
+
+
+def _proposal_id(given: str, note_id: str | None, references: ChatReferences) -> str | None:
+    proposal = references.proposals.item_at(given)
+    if proposal is not None:
+        return proposal.proposal_id if note_id == proposal.note_id else None
+    return given if _TSID.fullmatch(given) else None
 
 
 def summarize_read(op: ReadOp) -> Any:

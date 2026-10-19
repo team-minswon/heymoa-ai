@@ -9,11 +9,13 @@ from langchain_core.messages import AIMessage
 from langgraph.graph import START, StateGraph
 from langgraph.prebuilt import ToolNode
 
+from heymoa.application.services.chat.chat_references import ProposalHandle
 from heymoa.infrastructure.agent.chatbot.state import PROVIDER_MESSAGES, ProviderState
 from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.server.agent_api import AgentApi
 from heymoa.infrastructure.tools import default_catalog
 from heymoa.infrastructure.tools.heymoa import tool_specs
+from heymoa.infrastructure.tools.heymoa.query_reads import QUERIES
 from heymoa.infrastructure.tools.heymoa.reads import UNKNOWN_REFERENCE
 from heymoa.infrastructure.tools.result import ToolResult
 from tests.factories.chat import WORKSPACE_ID, context
@@ -46,6 +48,7 @@ async def _read(
     turn_context: AgentContext = context()
     turn_context.references.notes.label_of(NOTE)
     turn_context.references.projects.label_of(PROJECT)
+    turn_context.references.proposals.label_of(ProposalHandle(NOTE, "0PR0P0SA10001"))
     tools = [s.build(tool_deps(heymoa=api)) for s in tool_specs(RENDERING) if s.model_name == name]
     builder = StateGraph(ProviderState)
     builder.add_node("tools", ToolNode(tools, messages_key=PROVIDER_MESSAGES))
@@ -185,4 +188,164 @@ async def test_회의_사이_연결은_프로젝트_경로에_회의록을_쿼�
     assert (seen[0].url.path, seen[0].url.params.get("noteId")) == (
         f"/internal/v1/projects/{PROJECT}/meeting-links",
         NOTE,
+    )
+
+
+@pytest.mark.parametrize(
+    ("name", "args", "suffix", "query"),
+    [
+        ("workspace_note_agenda", {"agenda_id": "0AGENDA000001"}, "agendas/0AGENDA000001", {}),
+        (
+            "workspace_note_agendas",
+            {"proposal": "0PR0P0SA10001", "after_agenda_id": "0AGENDA000001", "limit": 2},
+            "agendas",
+            {"proposalId": "0PR0P0SA10001", "afterAgendaId": "0AGENDA000001", "limit": "2"},
+        ),
+        (
+            "workspace_note_proposals",
+            {
+                "agenda_id": "0AGENDA000001",
+                "current_only": False,
+                "kind": "INSIGHT",
+                "status": "CLOSED",
+                "after_proposal_id": "0PR0P0SA10001",
+                "after_revision": 3,
+                "limit": 2,
+            },
+            "proposals",
+            {
+                "agendaId": "0AGENDA000001",
+                "currentOnly": "false",
+                "kind": "INSIGHT",
+                "status": "CLOSED",
+                "afterProposalId": "0PR0P0SA10001",
+                "afterRevision": "3",
+                "limit": "2",
+            },
+        ),
+        (
+            "workspace_note_proposal",
+            {
+                "proposal": "0PR0P0SA10001",
+                "revision": 3,
+                "after_citation_id": "0C1TAT10N0001",
+                "evidence_limit": 2,
+                "after_agenda_id": "0AGENDA000001",
+                "agenda_limit": 1,
+            },
+            "proposals/0PR0P0SA10001",
+            {
+                "revision": "3",
+                "afterCitationId": "0C1TAT10N0001",
+                "evidenceLimit": "2",
+                "afterAgendaId": "0AGENDA000001",
+                "agendaLimit": "1",
+            },
+        ),
+        (
+            "workspace_note_transcript",
+            {"after_sequence": 2, "through_sequence": 600, "limit": 3},
+            "transcript",
+            {"afterSequence": "2", "throughSequence": "600", "limit": "3"},
+        ),
+    ],
+)
+async def test_회의_원본은_ID로_한_페이지만_읽고_위치와_필터를_보존한다(
+    name: str, args: dict[str, Any], suffix: str, query: dict[str, str]
+) -> None:
+    seen, _ = await _read(name, {"note": "N1", **args}, {})
+
+    assert [(request.url.path, dict(request.url.params)) for request in seen] == [
+        (f"/internal/v2/notes/{NOTE}/query/{suffix}", query)
+    ]
+
+
+async def test_전사_빈_중간_페이지를_전체_소진으로_바꾸지_않는다() -> None:
+    page = {
+        "segments": [],
+        "hasMore": True,
+        "nextAfterSequence": 42,
+        "throughSequence": 600,
+        "meetingEnded": False,
+    }
+    _, result = await _read("workspace_note_transcript", {"note": "N1", "limit": 2}, page)
+
+    assert (json.loads(result.text), result.found, result.failed) == (page, 0, False)
+
+
+async def test_알려진_D번호는_피드_조회없이_원본_ID로_직접_읽는다() -> None:
+    seen, _ = await _read("workspace_note_proposal", {"note": "N1", "proposal": "D1"}, {})
+
+    assert [request.url.path for request in seen] == [
+        f"/internal/v2/notes/{NOTE}/query/proposals/0PR0P0SA10001"
+    ]
+
+
+async def test_다른_회의의_D번호를_알려진_회의와_섞어_조회하지_않는다() -> None:
+    seen, result = await _read(
+        "workspace_note_proposal", {"note": "0N0TE00000002", "proposal": "D1"}, {}
+    )
+
+    assert (seen, result.failed) == ([], True)
+
+
+async def test_인용의_화자와_서로_독립인_이어읽기_위치를_버리지_않는다() -> None:
+    page = {
+        "proposal": {"proposalId": "0PR0P0SA10001", "revision": 3},
+        "citations": [
+            {
+                "sequence": 42,
+                "speaker": {
+                    "label": "S1",
+                    "userId": "u1",
+                    "guestId": None,
+                    "participantId": "p1",
+                    "name": "민수",
+                },
+            }
+        ],
+        "agendas": [],
+        "hasMoreEvidence": True,
+        "nextCitationId": "0C1TAT10N0001",
+        "hasMoreAgendas": True,
+        "nextAgendaId": "0AGENDA000001",
+    }
+    _, result = await _read(
+        "workspace_note_proposal", {"note": "N1", "proposal": "0PR0P0SA10001"}, page
+    )
+
+    assert json.loads(result.text) == page
+
+
+@pytest.mark.parametrize(
+    ("name", "args"),
+    [
+        ("workspace_note_proposals", {"after_proposal_id": "0PR0P0SA10001"}),
+        ("workspace_note_proposals", {"after_revision": 2}),
+        (
+            "workspace_note_proposal",
+            {"proposal": "0PR0P0SA10001", "after_citation_id": "0C1TAT10N0001"},
+        ),
+        ("workspace_note_transcript", {"after_sequence": 10}),
+    ],
+)
+def test_판이나_끝_경계_없는_이어읽기_요청은_만들지_않는다(name: str, args: dict[str, Any]) -> None:
+    schema = next(op.args for op in QUERIES if op.name.replace(".", "_") == name)
+
+    with pytest.raises(ValueError):
+        schema.model_validate({"note": "N1", **args})
+
+
+@pytest.mark.parametrize("status", [403, 409, 503])
+async def test_회의_페이지_오류를_빈_성공이나_v1_대체로_바꾸지_않는다(status: int) -> None:
+    response = httpx.Response(status, json={"success": False, "data": None, "error": None})
+    seen, result = await _read(
+        "workspace_note_transcript", {"note": "N1", "through_sequence": 600}, response=response
+    )
+
+    assert (len(seen), seen[0].url.path, result.failed, result.found) == (
+        1,
+        f"/internal/v2/notes/{NOTE}/query/transcript",
+        True,
+        None,
     )

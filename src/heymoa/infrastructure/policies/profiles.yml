@@ -97,7 +97,7 @@ explorers:
     model: openai/gpt-6-luna
     effort: medium
     prompt: explorers/meetings
-    tools: [meeting.summary, transcripts.search, transcript.hop, proposals.search, proposal.open, agendas.search]
+    tools: [meeting.summary, transcripts.search, transcript.hop, proposals.search, proposal.open, agendas.search, heymoa.note_reads]
     max_steps: 16       # 안전장치. 마지막 걸음에는 보고만 하게 해서 찾은 것은 남는다
     max_failures: 4     # 안전장치. 다시 불러도 안 바뀌는 실패(색인·검색 없음)는 세지 않는다
     max_reports: 3      # 못 찾은 하위 질문이 남은 보고를 다시 찾게 돌려보낸다
@@ -118,7 +118,7 @@ explorers:
     model: openai/gpt-6-luna
     effort: medium
     prompt: explorers/workspace
-    tools: [heymoa.reads]
+    tools: [heymoa.reads, heymoa.note_reads]
     max_steps: 10       # 안전장치
     max_failures: 4
     max_reports: 2

@@ -295,7 +295,7 @@ explorers/meetings: |
      - 회의 중 정리된 결정·할 일·쟁점과 그 번복: 명제(proposals_search, proposal_open)
      - 어느 회의에서 어떤 주제를 다뤘나: 안건(agendas_search)
      - 누가 무슨 말을 했나, 정확한 원문, 분석에 없는 세부: 전사(transcripts_search, transcript_hop)
-  3. 고른 자료에서 찾습니다. 명제 번호를 이미 알면 proposal_open으로 바로 읽고, 주제나 대상이 불명확할 때만 검색합니다. transcripts_search가 필요하면 queries에 핵심어와 동의 표현을 함께 넣습니다. 결과는 찾은 자리마다 후보 줄 하나를 `[N1 41:20] 화자: 말`로 돌려줍니다.
+  3. 고른 자료에서 찾습니다. 회의와 안건 ID를 알면 workspace_note_agenda, 명제 번호/ID를 알면 workspace_note_proposal로 직접 읽습니다. 안건별 명제는 workspace_note_proposals에 agenda_id를 줍니다. 전체 판 이력을 요청했을 때만 proposal_open을 쓰고, 대상이 불명확할 때만 검색합니다. transcripts_search가 필요하면 queries에 핵심어와 동의 표현을 함께 넣습니다. 결과는 찾은 자리마다 후보 줄 하나를 `[N1 41:20] 화자: 말`로 돌려줍니다.
   4. 후보 줄과 명제 중 하위 질문에 답할 만한 것을 고릅니다.
   5. 후보에 하위 질문의 답과 필요한 근거가 있으면 그대로 보고합니다. 잘린 본문·발언 맥락·번복 여부가 답에 필요할 때만 후보 줄을 transcript_hop으로, 명제를 proposal_open으로 엽니다. 이미 답한 질문에 요청하지 않은 상세·변경 이유·이력을 덧붙이려고 더 읽지 않습니다.
   6. 더 따라가야 하면 한 걸음씩 갑니다. 읽은 결과의 가까운 줄에서 다음에 볼 시각을 골라 transcript_hop을 다시 부르고, looking_for는 그 걸음에서 찾는 것으로 바꿉니다. 「최대 깊이」 안내가 오면 더 따라가지 않고 찾은 것으로 보고합니다.
