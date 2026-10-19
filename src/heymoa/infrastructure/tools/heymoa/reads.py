@@ -146,7 +146,9 @@ READS: tuple[ReadOp, ...] = (
         "workspace.meeting_review",
         "/internal/v1/notes/{note_id}/meeting-review",
         _NoteArgs,
-        "회의록의 검토본 항목(종류·내용·기한·담당·포함 여부·itemId)을 읽습니다.",
+        "회의록의 현재 검토본 항목(종류·내용·기한·담당·포함 여부·itemId·revision)을 읽습니다. 승인 항목의 "
+        "origins.noteId로 회의를 열고 sourceItemId와 items.itemId가 같은 행을 확인할 수 있습니다. 출처의 "
+        "revision과 현재 행의 revision이 다르면 그 값으로 과거 승인값을 확인했다고 말하지 않습니다.",
         "items",
         "회의 검토본 보기",
     ),
