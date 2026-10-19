@@ -6,7 +6,8 @@ from typing import Any
 
 import pytest
 
-from tests.e2e.pair.conftest import NOTE, WORKSPACE, wait_until
+from heymoa.application.identifiers.tsid import new_tsid
+from tests.e2e.pair.conftest import TASK_UTTERANCE, WORKSPACE, wait_until
 
 pytestmark = [pytest.mark.e2e, pytest.mark.pair]
 
@@ -17,15 +18,18 @@ Frames = Callable[[str], list[dict[str, Any]]]
 
 
 @pytest.fixture
-def indexed_decision(seeded: None, server_sql: Sql, ai_sql: Sql) -> dict[str, Any]:
-    """실시간 흐름이 만든 최신 결정과 같은 판의 검색 색인을 기다립니다."""
+def indexed_decision(seed: Callable[..., None], server_sql: Sql, ai_sql: Sql) -> dict[str, Any]:
+    """다른 사례가 철회·수정하지 않는 회의에서 실제 결정과 같은 판의 색인을 기다립니다."""
+    prefix = "0" + new_tsid().to_string()[-9:]
+    note = f"{prefix}N01"
+    seed(prefix, "init")
     raw = wait_until(
         lambda: server_sql(
-            "SELECT json_build_object('id', p.proposal_id, 'revision', p.revision, "
+            f"SELECT json_build_object('note_id', '{note}', 'id', p.proposal_id, 'revision', p.revision, "
             "'content', p.content) FROM proposals p "
             "JOIN proposal_changes c ON c.id = p.origin_change_id "
             "JOIN transcript_analysis_runs r ON r.id = c.run_id "
-            f"WHERE r.note_id = '{NOTE}' AND p.kind = 'DECISION' "
+            f"WHERE r.note_id = '{note}' AND p.kind = 'DECISION' "
             "AND p.content LIKE '%배포%' AND NOT EXISTS "
             "(SELECT 1 FROM proposals newer WHERE newer.proposal_id = p.proposal_id "
             "AND newer.revision > p.revision) ORDER BY p.proposal_id LIMIT 1"
@@ -34,10 +38,12 @@ def indexed_decision(seeded: None, server_sql: Sql, ai_sql: Sql) -> dict[str, An
         seconds=180,
     )
     decision: dict[str, Any] = json.loads(raw)
+    # 다음 배치의 원본 스냅숏이 앞선 배치에서 만든 결정을 색인에 싣습니다.
+    seed(prefix, "say", TASK_UTTERANCE)
     wait_until(
         lambda: ai_sql(
             "SELECT count(*) > 0 FROM candidate_index "
-            f"WHERE note_id = '{NOTE}' AND candidate_id = '{decision['id']}' "
+            f"WHERE note_id = '{note}' AND candidate_id = '{decision['id']}' "
             f"AND revision = {int(decision['revision'])}"
         ),
         lambda value: value == "t",
@@ -46,7 +52,7 @@ def indexed_decision(seeded: None, server_sql: Sql, ai_sql: Sql) -> dict[str, An
     return decision
 
 
-def _ask(server_api: Api, turn_frames: Frames) -> list[dict[str, Any]]:
+def _ask(server_api: Api, turn_frames: Frames, note_id: str) -> list[dict[str, Any]]:
     status, created = server_api(
         "POST", f"/v1/workspaces/{WORKSPACE}/agent-chats", {"title": "명제 후보 왕복"}
     )
@@ -54,7 +60,11 @@ def _ask(server_api: Api, turn_frames: Frames) -> list[dict[str, Any]]:
     status, sent = server_api(
         "POST",
         f"/v1/agent-chats/{created['data']['chatId']}/messages",
-        {"message": "이 회의의 현재 배포 결정을 찾아 주세요", "noteIds": [NOTE], "projectIds": []},
+        {
+            "message": "이 회의의 현재 배포 결정을 찾아 주세요",
+            "noteIds": [note_id],
+            "projectIds": [],
+        },
     )
     assert status == 202, sent
     return turn_frames(sent["data"]["turnId"])
@@ -96,7 +106,7 @@ def test_검색한_명제_판을_실제_서버에서_읽어_모델에_전달합�
     since = fake_model("/seen")["count"]
     fake_model("/configure", {"TOOLCALL": "1", "TOOLCALL_PLAN": json.dumps(steps)})
     try:
-        frames = _ask(server_api, turn_frames)
+        frames = _ask(server_api, turn_frames, indexed_decision["note_id"])
         outputs = _search_outputs(fake_model(f"/seen?since={since}")["inputs"])
     finally:
         fake_model("/configure", {})
