@@ -4,8 +4,8 @@
 봅니다 — 임베딩이 밀린 회의라도 낱말이 겹치는 명제는 찾습니다. 한 축이 죽으면 나머지로 답합니다.
 """
 
-import asyncio
 from collections.abc import Sequence
+from functools import partial
 from typing import Annotated
 
 from sqlalchemy import Select, func, select
@@ -49,12 +49,12 @@ class ProposalSearchDao(BaseDao, ProposalReader):
     ) -> list[FoundProposalDto]:
         if not scope:
             return []
-        settled = await asyncio.gather(
-            self._by_meaning(scope, query, limit),
-            self._by_surface(scope.note_ids, query, limit),
-            return_exceptions=True,
+        found = await surviving(
+            (
+                partial(self._by_meaning, scope, query, limit),
+                partial(self._by_surface, scope.note_ids, query, limit),
+            )
         )
-        found = surviving(settled)
         if not found:
             raise SearchUnavailableError("두 축이 모두 실패했습니다")
         return fuse_lists(found)[:limit]

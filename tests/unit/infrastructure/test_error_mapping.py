@@ -55,10 +55,21 @@ async def test_원래_오류는_cause_로_남깁니다() -> None:
     assert caught.value.__cause__ is cause
 
 
-def test_못_찾은_축은_넘기고_답한_축만_남깁니다() -> None:
-    assert surviving([[1], SearchUnavailableError("끊김"), [2]]) == [[1], [2]]
+async def _answer() -> list[int]:
+    return [1]
 
 
-def test_축_하나의_버그는_다시_올립니다() -> None:
+async def _unavailable() -> list[int]:
+    raise SearchUnavailableError("끊김")
+
+
+async def test_못_찾은_축은_넘기고_답한_축만_남깁니다() -> None:
+    assert await surviving([_answer, _unavailable, _answer]) == [[1], [1]]
+
+
+async def test_축_하나의_버그는_다시_올립니다() -> None:
+    async def broken() -> list[int]:
+        raise TypeError("버그")
+
     with pytest.raises(TypeError):
-        surviving([[1], TypeError("버그")])
+        await surviving([_answer, broken])

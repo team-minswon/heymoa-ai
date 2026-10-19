@@ -5,6 +5,7 @@
 못 알아보면 한 노트가 두 줄로 나와서 예산을 두 배로 먹습니다.
 """
 
+import asyncio
 from collections.abc import Sequence
 
 import pytest
@@ -129,3 +130,34 @@ async def test_전부_죽으면_검색_실패로_올린다() -> None:
 
     with pytest.raises(SearchUnavailableError):
         await fused.find_similar(SCOPE, "질의", 5)
+
+
+@pytest.mark.parametrize("indexed", [False, True])
+async def test_검색_축은_앞_축이_끝난_뒤_다음_축을_읽는다(indexed: bool) -> None:
+    events: list[str] = []
+
+    class Yielding(_Lane):
+        async def find_similar(
+            self, scope: NoteScopeVo, query: str, limit: int
+        ) -> list[RetrievedHitDto]:
+            events.append(f"start-{self._channel}")
+            await asyncio.sleep(0)
+            events.append(f"end-{self._channel}")
+            return await super().find_similar(scope, query, limit)
+
+        async def find_indexed_notes(self, note_ids: Sequence[str]) -> frozenset[str]:
+            await self.find_similar(SCOPE, "색인 여부", 1)
+            return await super().find_indexed_notes(note_ids)
+
+    fused = _fused(Yielding(RetrievalChannel.VECTOR), Yielding(RetrievalChannel.TRIGRAM))
+    if indexed:
+        await fused.find_indexed_notes(SCOPE.note_ids)
+    else:
+        await fused.find_similar(SCOPE, "질의", 5)
+
+    assert events == [
+        f"start-{RetrievalChannel.VECTOR}",
+        f"end-{RetrievalChannel.VECTOR}",
+        f"start-{RetrievalChannel.TRIGRAM}",
+        f"end-{RetrievalChannel.TRIGRAM}",
+    ]
