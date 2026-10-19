@@ -283,7 +283,7 @@ flowchart LR
 ### 27. 전사 검색의 원문 읽기 실패 전달
 
 - `tools/transcripts.py::_render`는 회의별 원문을 읽고 후보 줄을 고른다. `_read_note`가 ContextUnavailableError를None으로 바꾸면 `pick_lines`는 기존 색인 조각을 보존하지만, 반환 안내에는 원문 읽기 실패가 빠진다. spec의 읽기 실패·부분 확인 구분에 따라 이 실패 범위를 알린다. e88 이전부터 있던 동작이며 단계25/26의 회귀로 세지 않는다.
-- 기존 `_render`에서 원문을 못 읽은 회의 번호를 모아 `ToolResult.notice`에 어느 회의는 색인 조각만 보존했고 현재 원문·화자는 확인하지 못했는지 표시한다. 다른 회의의 정상 원문과 기존 검색 일부 실패·출력 잘림 안내를 함께 유지한다. 검색 조각·순위·시간·내용은 바꾸지 않으며 원문 전건 재시도·다른 도구 자동 우회·공통 정규화·새 상태/필드/캐시/검증 계층은 추가하지 않는다. 취소·예상 밖 예외의 기존 전파도 유지한다.
+- 기존 `_render`에서 원문을 못 읽은 회의 번호를 모아 `ToolResult.notice`에 색인으로 발견했지만 현재 원문·화자는 확인하지 못했다고 표시한다. 조각이 실제 본문에 실렸는지는 주장하지 않는다. 다른 회의의 정상 원문과 기존 검색 일부 실패·출력 잘림 안내를 함께 유지한다. 검색 조각·순위·시간·내용은 바꾸지 않으며 원문 전건 재시도·다른 도구 자동 우회·공통 정규화·새 상태/필드/캐시/검증 계층은 추가하지 않는다. 취소·예상 밖 예외의 기존 전파도 유지한다.
 - 영향 범위는 `_render`의 유일 호출자인 transcripts_search와 기존 자료/보고 안내다. `tests/unit/infrastructure/tools/test_transcript_passages.py`에서 실제 StructuredTool을 호출해 색인 발견+원문 실패의 안내, 정상/실패 회의 혼합의 정상 결과 보존, 모두 정상일 때 거짓 실패 없음, 부분 질의 실패와 원문 실패의 동시 보존을 확인한다. 수정 전 `_render`에서 새 실패 범위 단언이 실제 실패하는지도 레포 밖 고정 소스로 대조한다.
 - 검증: `uv run pytest tests/unit/infrastructure/tools/test_transcript_passages.py tests/unit/infrastructure/tools/test_scope_boundary.py tests/unit/infrastructure/agent/chatbot/test_explorers.py -m 'not eval and not integration and not e2e and not benchmark and not pair' -q`와 Ruff/format/mypy, 독립 tester를 실행한다. 실제 모델이 실패를 부재/확정 원문으로 오인하는지는 별도 source-failure 실험으로 확인하며 도구 안내 검사를 의미 준수로 확대하지 않는다. 전체 통합검사는 이 단계와 필요한 후속 구현을 묶어 마지막에 실행한다.
 - 이 단계의 안내와 회귀 커밋만 revert하면 이전 검색 결과로 복구된다. DB·API·정책·활성 prompt·원본 자료는 변경하지 않는다. e88 실제 모델 비교는 별도 고정 archive를 그대로 사용한다.

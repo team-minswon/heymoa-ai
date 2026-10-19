@@ -51,3 +51,22 @@ CLI exit0, is_error=false, result 유효, 161.12초, 대상 SHA 불변. 원문 `
 | 서로 다른 승인 판의 K 번호를 같은 관계 요청에 사용하면 거부될 수 있음 | 추정/기존 경계로 남긴다. 원래 출발 기준 요청에도 같은 검사가 적용되며 이번 경로 선택이 만든 회귀가 아니다. 실제 거부가 관측되면 현재 번호표·판 선택과 함께 재현한다. 판 불일치를 자동 보정하거나 부재로 숨기지 않는다. |
 
 리뷰어는 테스트 약60개 본문·삭제 도구 본문·server Kotlin 원본·spec 전문을 모두 읽지는 않았다고 명시했다. 대체 도구와 src 전체 diff·관련 spec 키워드를 확인한 범위로 유지한다. 실제 모델의 경로 선택, 정상 끝 페이지의 거짓 잔여 방지, 한 페이지 보고 개선은 %11의 후속 비교가 남아 있다. 코드·계약 통과로 전체spec12 성공을 선언하지 않는다.
+
+## 4회차 — 전체 7f55dfdd..6ae319eb
+
+단계27의 원문 읽기 실패 안내를 추가해 새 전체 검토를 진행했다. CLI exit0/is_error=false/result 유효/HEAD 불변, 166.49초, P1 0/P2 0으로 합의했다. 원문 `/tmp/app1160-final-review/result-04.md`, 실행 `run-04.json`이다. 원문 실패 회의만 안내하고 정상 빈 전사·검색 영건·예상 밖 예외·취소·기존 부분 실패/잘림을 보존함을 확인했다.
+
+- 같은6ae에서 static4, 전체pytest4831PASS/기존xfail1, benchmark347PASS, server4e89 pair86PASS가 통과했다. 컨테이너 실제 import와11개 hash가 일치했고 검사 후 전용 pair 컨테이너를 정리했다. 원시는 `/tmp/app1160-stage27-verification/`이다. pair는 fake-model 계약 검사다.
+- 독립 tester는 실제 StructuredTool 관련96PASS×2와 옛 `_render` 4FAIL/4PASS, 영건 추가 조회·빈 전사 오판·예외/취소 은폐 변형의 실제 단언 실패를 확인했다. `/tmp/app1160-stage27-tester-verification/report.md`에 범위·명령·반증을 남겼다.
+- P3 수용: 실패 회의의 색인 조각이 모두 생략돼도 "실었습니다"라고 안내했다. `619facae`에서 추가 조건 없이 발견 사실과 현재 원문·화자 미확인만 말하도록 정정했다. 호출·분기·정책·API는 유지했다.
+
+## 5회차 — 전체 7f55dfdd..619facae
+
+4회차 뒤 P3 문구를 고쳐 최종 전체 범위를 다시 확인했다. CLI exit0/is_error=false/result 유효/HEAD 불변, 118.36초, P1 0/P2 0으로 합의했다. 원문 `/tmp/app1160-final-review/result-05.md`, 실행 `run-05.json`이다. 뒤늦게 발견한 P1/P2를 남긴 반복이 아니라 새 단계27과 문구 정정의 검토였다.
+
+- 619의 관련96PASS/Ruff/format/mypy3와 독립27PASS를 확인했다. 직전 안내 한 문장만 복원하면 복합 잘림 검사가 실제로 실패한다. `/tmp/app1160-stage27-wording-verification/`와 `/tmp/app1160-stage27-wording-tester/`에 보존했다. 정상 본문 보존은 정규화 전 ToolResult.text 기준이고, 작은 출력 상한에서 최종 모델 입력까지 본문이 노출됐다는 주장은 하지 않는다.
+- 619에서 전체pytest/benchmark/pair를 다시 실행하지 않았다. 6ae의 전체검사를619 exact SHA 결과로 세지 않는다. 이 증분의 제품 차이는 안내 대입문 하나이며 독립 tester가 이전 대입문 복원 시 전체 모듈 AST가6ae와 같음을 대조했다.
+- 이번 두 P3는 plan의 옛 안내 설명과4회차 기록 누락이다. 이 문서 변경에서 둘 다 정정했다. 이후 docs-only HEAD와 검토619의 제품·테스트 차이를 별도로 확인하며 병합 시 실제 대상 SHA를 다시 대조한다.
+- 이번에는 prompts/profiles의 diff hunk와13개 도구 이름을 다시 대조했지만 두 파일 전문·server Kotlin·spec 전문·나머지 테스트/삭제 도구 전문은 재독하지 않았다. 해당 미독 범위를 검증 완료로 세지 않는다.
+
+단계27의 실제 LLM 안내 해석은 미검증이다. e88 실제 모델 비교는 첫 control1회가 origins fixture 조건오류로 중단돼 후보 포함 후속11회 미시작이며 품질을 판정하지 않았다. 기존 first8의 PARTIAL·비용 악화와 전체spec12·운영 활성화·병합·배포 미완료는 유지한다.
