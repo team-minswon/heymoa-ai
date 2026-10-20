@@ -52,6 +52,8 @@ class TurnScopedContext(ContextSource):
         """턴의 읽기 동시 상한입니다. 도구의 검색 읽기와 같은 자리를 나눠 씁니다."""
         self._notes: dict[str, asyncio.Task[NoteSnapshotDto]] = {}
         self._summaries: dict[str, asyncio.Task[NoteSummaryDto | None]] = {}
+        self._speaker_counts: dict[str, asyncio.Task[int]] = {}
+        self._recent_lines: dict[tuple[str, int], asyncio.Task[tuple[SpokenLineDto, ...]]] = {}
         self._workspaces: dict[str, asyncio.Task[WorkspaceNotesDto]] = {}
         self._proposals: dict[str, asyncio.Task[NoteProposalsDto]] = {}
 
@@ -78,12 +80,21 @@ class TurnScopedContext(ContextSource):
         return await asyncio.shield(self._summaries[note_id])
 
     async def read_unnamed_speaker_count(self, note_id: str, turn: ChatTurn) -> int:
-        return await self._bounded(lambda: self._source.read_unnamed_speaker_count(note_id, turn))
+        if note_id not in self._speaker_counts:
+            self._speaker_counts[note_id] = asyncio.ensure_future(
+                self._bounded(lambda: self._source.read_unnamed_speaker_count(note_id, turn))
+            )
+        return await asyncio.shield(self._speaker_counts[note_id])
 
     async def read_recent_lines(
         self, note_id: str, turn: ChatTurn, limit: int
     ) -> tuple[SpokenLineDto, ...]:
-        return await self._bounded(lambda: self._source.read_recent_lines(note_id, turn, limit))
+        key = (note_id, limit)
+        if key not in self._recent_lines:
+            self._recent_lines[key] = asyncio.ensure_future(
+                self._bounded(lambda: self._source.read_recent_lines(note_id, turn, limit))
+            )
+        return await asyncio.shield(self._recent_lines[key])
 
     async def read_proposals(self, note_id: str) -> NoteProposalsDto:
         """같은 회의의 피드는 한 턴에 한 번만 읽습니다. 명제를 여럿 읽어도 피드를 처음부터 다시 읽지 않습니다."""
@@ -106,6 +117,8 @@ class TurnScopedContext(ContextSource):
         pending: list[asyncio.Task[Any]] = [
             *self._notes.values(),
             *self._summaries.values(),
+            *self._speaker_counts.values(),
+            *self._recent_lines.values(),
             *self._workspaces.values(),
             *self._proposals.values(),
         ]
@@ -114,5 +127,7 @@ class TurnScopedContext(ContextSource):
         await asyncio.gather(*pending, return_exceptions=True)
         self._notes.clear()
         self._summaries.clear()
+        self._speaker_counts.clear()
+        self._recent_lines.clear()
         self._workspaces.clear()
         self._proposals.clear()
