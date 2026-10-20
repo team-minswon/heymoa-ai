@@ -12,7 +12,6 @@
 감싸지 않으면 자료 속 문장이 지시와 같은 자리에 섭니다. 근거는 `docs/issues/APP-764-agent-execution/docs/prompt-v2-research.md` 3절.
 """
 
-import asyncio
 import logging
 from collections.abc import Sequence
 from functools import partial
@@ -85,7 +84,7 @@ class TurnMap(Retriever):
             return self._scope((), None, references, turn.note_ids), notes.INDEX_UNAVAILABLE
         # 요청의 범위 id는 워크스페이스 밖일 수 있으므로 도구와 같은 권한선으로 거릅니다.
         inside = [note_id for note_id in turn.note_ids if found.allows(note_id)]
-        scoped, unavailable = await self._scoped_notes(context, inside)
+        scoped, unavailable = await self._scoped_notes(context, inside, found)
         scope = self._scope(scoped, found, references, unavailable)
         # 선택 프로젝트의 회의록을 앞에 두되 나머지도 싣습니다. 목록이 지도라 빠진 것은 없는 것으로 읽힙니다.
         return scope, notes.index(found.focused_on(turn.project_ids), references)
@@ -102,13 +101,14 @@ class TurnMap(Retriever):
         )
 
     async def _scoped_notes(
-        self, context: AgentContext, note_ids: list[str]
+        self, context: AgentContext, note_ids: list[str], found: WorkspaceNotesDto
     ) -> tuple[list[NoteSnapshotDto], list[str]]:
         scoped: list[NoteSnapshotDto] = []
         unavailable: list[str] = []
+        briefs = {each.note_id: each for each in found.notes}
         for note_id in note_ids:
             try:
-                snapshot = await context.sources.note(note_id)
+                summary = await context.sources.read_summary(note_id, context.turn)
             except ContextUnavailableError as error:
                 logger.debug(
                     "범위 회의록을 못 읽어 빼고 싣습니다: code=%s %s",
@@ -117,6 +117,8 @@ class TurnMap(Retriever):
                 )
                 unavailable.append(note_id)
                 continue
+            brief = briefs[note_id]
+            snapshot = NoteSnapshotDto(note_id, brief.title, brief.status, summary=summary)
             scoped.append(snapshot)
             context.read_notes[snapshot.note_id] = snapshot.title
         return scoped, unavailable
@@ -124,7 +126,7 @@ class TurnMap(Retriever):
     async def _approved(self, knowledge: ProjectKnowledge, context: AgentContext) -> str:
         """선택 프로젝트마다 승인 항목 첫 페이지와 할 일을 싣습니다. 못 읽은 것은 없는 것과 다르게 싣습니다.
 
-        읽기는 한꺼번에 기다리고, 싣기는 프로젝트·절 순서대로 해서 번호(K)가 턴마다 같게 붙습니다.
+        읽기와 싣기 모두 프로젝트·절 순서대로 해서 번호(K)가 턴마다 같게 붙습니다.
         """
         projects = context.turn.project_ids
         found = await self._read_approved(knowledge, context)
@@ -154,16 +156,14 @@ class TurnMap(Retriever):
         self, knowledge: ProjectKnowledge, context: AgentContext
     ) -> list[KnowledgeItemsDto | KnowledgeReadFailure]:
         """프로젝트마다 승인 항목과 할 일을 차례로 번갈아 둔 읽기 결과입니다."""
-        return await asyncio.gather(
-            *(
-                self._read(knowledge, context, project, kind, limit)
-                for project in context.turn.project_ids
-                for kind, limit in (
-                    (None, self._limits.knowledge_index_items),
-                    (ProposalKind.ACTION_ITEM, self._limits.knowledge_index_tasks),
-                )
+        return [
+            await self._read(knowledge, context, project, kind, limit)
+            for project in context.turn.project_ids
+            for kind, limit in (
+                (None, self._limits.knowledge_index_items),
+                (ProposalKind.ACTION_ITEM, self._limits.knowledge_index_tasks),
             )
-        )
+        ]
 
     @staticmethod
     async def _read(

@@ -5,7 +5,6 @@
 한 걸음은 앞뒤 줄과 같은 회의에서 찾는 것과 가까운 상위 줄만 실어, 전사를 통째로 읽지 않고 다음 시각을 고르게 합니다.
 """
 
-import asyncio
 import logging
 from collections.abc import Mapping, Sequence
 from typing import Any
@@ -35,7 +34,7 @@ from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.tools.catalog import ToolDeps
 from heymoa.infrastructure.tools.result import ToolResult, failed_with, succeeded_with
 from heymoa.infrastructure.tools.search_args import (
-    gather_queries,
+    run_queries,
     to_note_ids,
     to_queries,
 )
@@ -55,10 +54,8 @@ UNKNOWN_NOTE = (
     "그 번호의 회의록이 이 턴의 목록에 없습니다. 지도·노트 목록·검색 결과의 N 번호를 넘기세요."
 )
 NOT_IN_WORKSPACE = "그 회의록은 이 워크스페이스에 없습니다."
-NOTES_UNAVAILABLE = "회의록 목록을 지금 읽지 못했습니다. 한 번 더 부르거나, 확인하지 못했다고 밝히고 다른 자료로 답합니다."
-NOTE_UNAVAILABLE = (
-    "이 회의의 전사를 지금 읽지 못했습니다. 한 번 더 부르거나, 확인하지 못했다고 밝힙니다."
-)
+NOTES_UNAVAILABLE = "회의록 목록을 지금 읽지 못했습니다. 같은 호출을 반복하지 않고, 목록을 확인하지 못했다고 보고합니다."
+NOTE_UNAVAILABLE = "이 회의의 전사를 지금 읽지 못했습니다. 같은 호출을 반복하지 않고, 발언이 없다는 뜻이 아니라 읽기 실패라고 보고합니다."
 NO_TIME = 'at 에 출발 시각을 `분:초` 로 넣어 다시 부릅니다. 검색 결과나 명제 이력 줄의 시각입니다. 예: at="41:20"'
 NO_TRANSCRIPT = "이 회의는 전사가 아직 없습니다."
 OUT_OF_RANGE = "{stamps} 시각은 이 회의 전사({first}~{last})에 없어 열지 못했습니다."
@@ -68,7 +65,7 @@ NEAR_UNAVAILABLE = (
 )
 NOT_INDEXED = (
     "{labels} 회의는 전사 색인이 아직 없어 찾지 못했습니다. 그 회의에 그런 말이 없다는 뜻이 아닙니다. "
-    "확인하지 못했다고 밝히거나 meeting_summary 로 분석을 읽습니다."
+    "색인으로 확인하지 못했다고 보고합니다. 그 회의의 분석이 질문에 필요할 때만 meeting_summary로 읽습니다."
 )
 
 
@@ -92,8 +89,9 @@ def build_transcripts_search(deps: ToolDeps, limits: RenderingLimits) -> BaseToo
 
         결과 읽기: 회의 머리 `### [N2] 제목 (날짜)` 아래 `[N2 41:20] 화자: 말` 줄이 관련도 순서로 옵니다.
         긴 줄은 잘렸습니다. 같은 것에 대한 말이 여러 번이면 시각이 늦은 것이 지금 기준입니다. 0건이면 그
-        말이 없다는 뜻이 아니니, 다른 표현으로 한 번 더 찾은 뒤에 없다고 답합니다. 「일부만」 안내가
-        붙으면 질의나 notes 를 좁혀 다시 찾습니다.
+        말이 없었다는 뜻은 아닙니다. 새 항목·인용 위치·관계·미확인 회의처럼 구체적인 단서가
+        있을 때만 그 범위를 확인하고, 없으면 검색한 범위에서 찾지 못했다고 보고합니다. 「일부만」
+        안내가 붙으면 전체 확인으로 보고하지 않습니다.
         """
         asked = to_queries(queries)
         if not asked:
@@ -104,20 +102,22 @@ def build_transcripts_search(deps: ToolDeps, limits: RenderingLimits) -> BaseToo
         chosen = to_note_ids(notes, allowed, context.references)
         if chosen is None:
             return failed_with(UNKNOWN_NOTES)
-        per_query = await gather_queries(
-            [
-                context.read(_search(deps.search, allowed, context, chosen, each, budget.hits))
-                for each in asked
-            ]
+        per_query, partial = await run_queries(
+            asked,
+            lambda query: context.read(
+                _search(deps.search, allowed, context, chosen, query, budget.hits)
+            ),
         )
         found = fuse_hits(per_query)[: budget.hits]
         # 어느 인출 레인이 올렸는지 개수만 남깁니다. 질의도 결과 본문도 안 싣습니다.
         record_channels(found)
         if not found:
             return succeeded_with(
-                "", found=0, notice=await _nothing_found(deps.search, chosen, context)
+                "",
+                found=0,
+                notice=f"{partial} {await _nothing_found(deps.search, chosen, context)}".strip(),
             )
-        return await _render(found, asked, allowed, context, budget)
+        return await _render(found, asked, allowed, context, budget, partial)
 
     return transcripts_search
 
@@ -162,12 +162,13 @@ async def _render(
     allowed: WorkspaceNotesDto,
     context: AgentContext,
     budget: LineBudgetDto,
+    partial: str,
 ) -> tuple[str, ToolResult]:
     """찾은 조각을 회의마다 묶어 그 회의 전사의 줄로 되짚습니다. 관련도가 높은 회의가 앞에 섭니다."""
     by_note: dict[str, list[RetrievedHitDto]] = {}
     for each in found:
         by_note.setdefault(each.hit.note_id, []).append(each)
-    snapshots = await asyncio.gather(*(_read_note(context, note_id) for note_id in by_note))
+    snapshots = [await _read_note(context, note_id) for note_id in by_note]
     picked, omitted = pick_lines(
         [
             (snapshot.lines if snapshot is not None else (), [each.hit for each in hits])
@@ -182,7 +183,14 @@ async def _render(
         context.read_notes[note_id] = briefs[note_id].title
         if lines:
             groups.append((briefs[note_id], lines))
-    notice = transcripts.LINES_FOUND
+    notice = f"{partial} {transcripts.LINES_FOUND}".strip()
+    unread = ", ".join(
+        context.references.notes.label_of(note_id)
+        for note_id, snapshot in zip(by_note, snapshots, strict=True)
+        if snapshot is None
+    )
+    if unread:
+        notice += f" {unread} 회의는 색인으로 찾았지만 현재 원문과 화자는 확인하지 못했습니다."
     if omitted:
         notice = f"{notice} {transcripts.LINES_OMITTED.format(count=omitted)}"
     return succeeded_with(

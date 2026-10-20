@@ -8,10 +8,11 @@ __all__ = ["FoundProposalDto", "ProposalReader"]
 
 @dataclass(frozen=True, slots=True)
 class FoundProposalDto:
-    """어느 회의의 어느 명제인지입니다. 상태·판·내용의 정본은 server 피드라 여기 싣지 않습니다."""
+    """검색 색인이 가리킨 명제의 판입니다. 현재 유효한지와 내용은 server에서 읽습니다."""
 
     note_id: str
     proposal_id: str
+    revision: int
 
 
 class ProposalReader(ABC):

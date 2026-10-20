@@ -72,6 +72,26 @@ def _context(fake_model: FakeModel) -> str:
     return json.dumps(fake_model("/seen")["last"]["input"], ensure_ascii=False)
 
 
+def _project_turn(
+    server_api: Callable[..., tuple[int, Any]], turn_frames: Frames
+) -> list[dict[str, Any]]:
+    status, created = server_api(
+        "POST", f"/v1/workspaces/{WORKSPACE}/agent-chats", {"title": "지식 관계 왕복"}
+    )
+    assert status == 201, created
+    status, sent = server_api(
+        "POST",
+        f"/v1/agent-chats/{created['data']['chatId']}/messages",
+        {
+            "message": "이 프로젝트에서 정해진 것의 배경을 알려 주세요",
+            "noteIds": [],
+            "projectIds": [PROJECT],
+        },
+    )
+    assert status == 202, sent
+    return turn_frames(sent["data"]["turnId"])
+
+
 def test_프로젝트_범위_턴은_승인_항목을_조회_주체로_읽어_싣습니다(
     knowledge_seeded: None, ai_call: Call, turn_frames: Frames, fake_model: FakeModel
 ) -> None:
@@ -99,7 +119,7 @@ def test_멤버가_아닌_조회_주체는_서버가_거절하고_턴은_죽지_
 
 @pytest.fixture
 def graph_tool(fake_model: FakeModel) -> Iterator[None]:
-    """가짜 모델이 승인 지식 탐색을 맡기고, 탐색 agent 가 K1 에서 한 걸음(`project_knowledge_hop`)을 부르게 합니다. 끝나면 컨테이너 환경변수 값으로 돌립니다.
+    """가짜 모델이 승인 지식 탐색을 맡기고, 탐색 agent 가 K1 에서 관계 조회(`workspace_knowledge_relations`)을 부르게 합니다. 끝나면 컨테이너 환경변수 값으로 돌립니다.
 
     `TOOLCALL` 도 같이 켭니다 — 앞선 모듈이 다른 환경으로 짝을 다시 띄우면 컨테이너는 도구 호출이
     꺼진 채 남고(`TOOLCALL=0`), 그러면 이 검사가 도구를 한 번도 안 부르고 빨갛게 됩니다.
@@ -112,8 +132,8 @@ def graph_tool(fake_model: FakeModel) -> Iterator[None]:
                 [
                     {"name": "knowledge_explore", "args": {"question": "K1 의 실행", "goal": ""}},
                     {
-                        "name": "project_knowledge_hop",
-                        "args": {"items": ["K1"], "looking_for": "K1 의 실행"},
+                        "name": "workspace_knowledge_relations",
+                        "args": {"project": "P1", "items": ["K1"], "hops": 1},
                     },
                     {"name": "report_findings", "args": None},
                 ]
@@ -129,7 +149,7 @@ def graph_tool(fake_model: FakeModel) -> Iterator[None]:
 def test_관계_확장_조회가_서버의_승인_관계와_끝점을_돌려줍니다(
     knowledge_seeded: None,
     graph_tool: None,
-    ai_call: Call,
+    server_api: Callable[..., tuple[int, Any]],
     turn_frames: Frames,
     fake_model: FakeModel,
 ) -> None:
@@ -142,7 +162,7 @@ def test_관계_확장_조회가_서버의_승인_관계와_끝점을_돌려줍�
     모델이 이 턴에 본 입력 전체에서 확인합니다.
     """
     since = fake_model("/seen")["count"]
-    _, frames = _turn(ai_call, turn_frames, USER)
+    frames = _project_turn(server_api, turn_frames)
     output = json.dumps(fake_model(f"/seen?since={since}")["inputs"], ensure_ascii=False)
 
     events = [frame["event"] for frame in frames]

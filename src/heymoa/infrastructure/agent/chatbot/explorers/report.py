@@ -37,7 +37,13 @@ class FindingOutput(BaseModel):
     model_config = _STRICT
 
     target: Literal["meeting", "proposal", "transcript", "knowledge", "workspace"]
-    certainty: Literal["confirmed", "partial", "not_found"]
+    certainty: Literal["confirmed", "partial", "not_found"] = Field(
+        description=(
+            "confirmed는 근거로 확인한 사실, partial은 사실의 일부만 확인한 경우입니다. "
+            "not_found는 정상적으로 읽은 범위에서 찾지 못한 경우에만 씁니다. "
+            "읽기 실패·접근 불가·색인 부재는 not_found가 아니며 missing에 남깁니다."
+        )
+    )
     fact: str = Field(
         description="찾은 사실 한 줄입니다. 근거에 적힌 날짜·이름·값을 그대로 씁니다."
     )
@@ -64,13 +70,13 @@ class ReportOutput(BaseModel):
     """탐색을 마치며 보고합니다. 이 호출이 탐색의 끝입니다.
 
     target 은 그 사실을 어디서 찾았나(meeting 회의 분석, proposal 명제, transcript 전사 발언,
-    knowledge 승인 지식, workspace 워크스페이스의 지금 상태)이고 certainty 는 confirmed(확인함)·partial(일부만 확인)·not_found(찾아봤지만 없음)입니다.
+    knowledge 승인 지식, workspace 워크스페이스의 지금 상태)이고 certainty 는 confirmed(확인함)·partial(일부만 확인)·not_found(정상적으로 읽은 범위에서 못 찾음)입니다.
     """
 
     model_config = _STRICT
 
     findings: list[FindingOutput] = Field(
-        description="찾은 사실들입니다. 하위 질문마다 하나 이상입니다."
+        description="실제 근거로 확인한 사실만 적습니다. 확인한 사실이 없으면 빈 목록입니다."
     )
     headline: str = Field(
         description=(
@@ -80,10 +86,20 @@ class ReportOutput(BaseModel):
         )
     )
     searched: str = Field(
-        description="어디까지 찾아봤는지 한 줄입니다. 예: N3 전사와 명제, 워크스페이스 전사 검색"
+        description=(
+            "어디까지 읽었는지와 응답에 실제 남은 페이지가 있으면 그 존재를 적습니다. "
+            "다음 페이지를 읽지 않았다는 말로 남은 페이지의 존재를 대신하지 않습니다. "
+            "한 페이지 제한 요청이면 그 범위만 확인하며, 뒤의 자료를 새 missing으로 만들지 않습니다."
+        )
     )
     missing: list[str] = Field(
-        description="근거를 찾지 못한 하위 질문입니다. 다 찾았으면 빈 목록입니다."
+        description=(
+            "사용자의 원 질문에서 요구했지만 확인하지 못한 답 항목과 이유입니다. "
+            "요청하지 않은 선정 근거·상세·이력이나 자료의 빈 칸은 적지 않습니다. "
+            "정상 조회에서 못 찾음, 읽기 실패, 접근 불가, "
+            "일부 확인을 구분합니다. 실패한 질문을 findings의 not_found로 옮기지 않습니다. "
+            "다 확인했으면 빈 목록입니다."
+        )
     )
     exhausted: bool = Field(
         description="못 찾은 하위 질문이 있어도 더 찾을 곳이 없다고 판단했으면 true 입니다."
@@ -104,7 +120,11 @@ _TARGETS = {
     "knowledge": "승인 지식",
     "workspace": "워크스페이스",
 }
-_CERTAINTY = {"confirmed": "확인됨", "partial": "일부 확인", "not_found": "찾았지만 없음"}
+_CERTAINTY = {
+    "confirmed": "확인됨",
+    "partial": "일부 확인",
+    "not_found": "확인 범위에서 못 찾음",
+}
 
 
 @dataclass(frozen=True, slots=True)
@@ -173,6 +193,10 @@ def render_report(label: str, report: ParsedReport) -> str:
     lines = [f"# {label} 결과"]
     if report.searched:
         lines.append(f"찾아본 범위: {report.searched}")
+    lines.append(
+        f"추가 경로 소진 판단: {'예' if report.exhausted else '아니요'} "
+        "(이번 탐색 범위의 판단이며, 전체 자료의 부재나 추가 조회 의무를 뜻하지 않습니다)"
+    )
     lines += [_line(each) for each in report.findings] or ["- (근거가 붙은 발견이 없습니다)"]
     if report.missing:
         lines += ["못 찾은 것:", *(f"- {each}" for each in report.missing)]

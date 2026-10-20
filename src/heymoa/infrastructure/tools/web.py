@@ -4,7 +4,6 @@
 주석에서만 옵니다. 연동 없이 쓰는 내부 도구라 `credential` 이 없습니다.
 """
 
-import asyncio
 import logging
 from collections.abc import Mapping, Sequence
 from typing import Any
@@ -16,7 +15,6 @@ from heymoa.application.interfaces.web_search import WebSearchUnavailableError, 
 from heymoa.application.policies.chat import WEB_BUNDLE, RenderingLimits
 from heymoa.application.services.chat.web_gate import WebRefusal, check_web_search
 from heymoa.application.services.failure_sites import failure_where
-from heymoa.domain.exceptions import ContextUnavailableError
 from heymoa.infrastructure.rendering.data_tags import neutralize
 from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.server.agent_api import AgentApi, AgentApiError
@@ -110,7 +108,7 @@ def build_web_search(deps: ToolDeps, limits: RenderingLimits) -> BaseTool:
 
 
 async def _participants(context: AgentContext, api: AgentApi | None) -> list[str] | None:
-    """검색어에 실으면 안 되는 사람 이름입니다. 이번 턴 범위 회의의 화자, 워크스페이스 멤버와 손님입니다.
+    """검색어에 실으면 안 되는 사람 이름입니다. 이번 턴 범위 회의의 참여자, 워크스페이스 멤버와 손님입니다.
 
     하나라도 못 읽으면 `None` 이고, 그때는 보내지 않습니다. 회의 없는 대화도 멤버·손님 이름은 막습니다.
     """
@@ -118,26 +116,31 @@ async def _participants(context: AgentContext, api: AgentApi | None) -> list[str
         return None
     turn = context.turn
     try:
-        notes, members, guests = await asyncio.gather(
-            asyncio.gather(*(context.sources.note(each) for each in turn.note_ids)),
-            api.read("/internal/v1/workspaces/{workspace_id}/members", turn),
-            api.read("/internal/v1/workspaces/{workspace_id}/guests", turn),
+        names: set[str] = set()
+        for note_id in turn.note_ids:
+            note = await context.read(
+                api.read("/internal/v1/notes/{note_id}", turn, {"note_id": note_id})
+            )
+            participants = _names(note, "participants", "name")
+            if participants is None:
+                return None
+            names.update(participants)
+        members = await context.read(
+            api.read("/internal/v1/workspaces/{workspace_id}/members", turn)
         )
-    except (ContextUnavailableError, AgentApiError) as error:
+        member_names = _names(members, "members", "name")
+        if member_names is None:
+            logger.warning("웹 검색어를 확인할 멤버 응답 모양이 다르거나 잘렸습니다")
+            return None
+        guests = await context.read(api.read("/internal/v1/workspaces/{workspace_id}/guests", turn))
+    except AgentApiError as error:
         logger.warning("웹 검색어를 확인할 사람 이름을 못 읽었습니다: %s", failure_where(error))
         return None
-    speakers = {
-        line.speaker
-        for note in notes
-        for line in note.lines
-        if line.speaker and line.speaker_assigned is not False
-    }
-    member_names = _names(members, "members", "name")
     guest_names = _names(guests, "guests", "displayName")
-    if member_names is None or guest_names is None:
-        logger.warning("웹 검색어를 확인할 멤버·손님 응답 모양이 다르거나 잘렸습니다")
+    if guest_names is None:
+        logger.warning("웹 검색어를 확인할 손님 응답 모양이 다르거나 잘렸습니다")
         return None
-    return sorted(speakers | member_names | guest_names)
+    return sorted(names | member_names | guest_names)
 
 
 def _names(data: Any, rows: str, field: str) -> set[str] | None:
@@ -150,11 +153,13 @@ def _names(data: Any, rows: str, field: str) -> set[str] | None:
     found = data.get(rows)
     if not isinstance(found, list):
         return None
-    return {
-        row[field]
-        for row in found
-        if isinstance(row, Mapping) and isinstance(row.get(field), str) and row[field].strip()
-    }
+    names: set[str] = set()
+    for row in found:
+        if not isinstance(row, Mapping) or not isinstance(row.get(field), str):
+            return None
+        if row[field].strip():
+            names.add(row[field])
+    return names
 
 
 def _render(sources: Sequence[WebSource], chars: int) -> str:

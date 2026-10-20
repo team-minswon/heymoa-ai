@@ -5,9 +5,11 @@ from contextlib import AbstractAsyncContextManager
 from heymoa.application.dto.notes import (
     NoteProposalsDto,
     NoteSnapshotDto,
+    NoteSummaryDto,
     SpokenLineDto,
     WorkspaceNotesDto,
 )
+from heymoa.domain.entities.chat import ChatTurn
 
 __all__ = ["ContextSource", "TurnContext"]
 
@@ -21,6 +23,20 @@ class ContextSource(ABC):
 
     @abstractmethod
     async def note(self, note_id: str) -> NoteSnapshotDto: ...
+
+    @abstractmethod
+    async def read_summary(self, note_id: str, turn: ChatTurn) -> NoteSummaryDto | None:
+        """저장된 요약만 읽습니다. 전사는 적재하지 않고 요약 부재와 읽기 실패를 구분합니다."""
+
+    @abstractmethod
+    async def read_unnamed_speaker_count(self, note_id: str, turn: ChatTurn) -> int:
+        """전사 대신 저장된 화자 현황에서 미지정 화자 수를 읽습니다."""
+
+    @abstractmethod
+    async def read_recent_lines(
+        self, note_id: str, turn: ChatTurn, limit: int
+    ) -> tuple[SpokenLineDto, ...]:
+        """현재 끝을 고정하고 마지막 limit개 순번 구간만 읽습니다. 순번 공백은 채우지 않습니다."""
 
     @abstractmethod
     async def workspace_notes(self, workspace_id: str) -> WorkspaceNotesDto:

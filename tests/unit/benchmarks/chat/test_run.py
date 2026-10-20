@@ -4,10 +4,11 @@
 """
 
 import logging
-from dataclasses import replace
+from dataclasses import asdict, replace
 from pathlib import Path
 
 import httpx
+import pytest
 
 from benchmarks.budget.ledger import Role
 from benchmarks.budget.meter import Meter
@@ -15,8 +16,11 @@ from benchmarks.cassette.registry import CassetteRegistry
 from benchmarks.cassette.store import FileCassette, Mode
 from benchmarks.cassette.transport import build_cassette_transport
 from benchmarks.chat.cases import load_cases
+from benchmarks.chat.checks import check_case
+from benchmarks.chat.expectations import build_expectation
 from benchmarks.chat.run import TurnRun, _case_turn, _ToolTrace, run_case
 from benchmarks.chat.runtime.metrics import METRIC_LOGGER
+from benchmarks.grading.rule_checks import Verdict
 from benchmarks.settings import DEFAULT_SETTINGS, load_settings
 from heymoa.application.dto.turn_events import ToolStarted
 from heymoa.infrastructure.llm.prompts import StaticPrompts
@@ -112,13 +116,27 @@ def _traced(args: dict[str, object], tool: str = "project.knowledge_read") -> li
     return _ToolTrace.from_events([started]).names  # noqa: SLF001 — 기록 이름이 기대와 맞닿는 자리입니다
 
 
-def test_승인_지식_읽기는_항목_번호가_있으면_상세로_기록한다() -> None:
-    """데이터셋 기대는 목록과 상세를 갈라 적습니다(`list-due` 는 목록을 기대하고 상세를 막습니다)."""
-    assert _traced({"item": "K1"}) == ["project.knowledge_detail"]
+@pytest.mark.parametrize(
+    ("tool", "expected"),
+    [
+        ("workspace.project_knowledge", "project.knowledge_list"),
+        ("workspace.project_item", "project.knowledge_detail"),
+    ],
+)
+@pytest.mark.parametrize("forbidden", [False, True])
+def test_새_승인_조회도_기존_필수와_금지_호출로_채점한다(
+    tool: str, expected: str, forbidden: bool
+) -> None:
+    trace = _ToolTrace.from_events(
+        [ToolStarted(tool_call_id="k1", tool=tool, args={"project": "P1", "item": "K1"})]
+    )
+    run = TurnRun("답", trace.names, [], None, [], trace.args)
+    expect = (
+        {"tool_counts": {expected: {"exact": 0}}} if forbidden else {"ordered_tools": [expected]}
+    )
+    verdict = check_case({"turns": [asdict(run)]}, build_expectation({"turn": 1, **expect}))
 
-
-def test_승인_지식_읽기는_항목_번호가_없으면_목록으로_기록한다() -> None:
-    assert _traced({"project": "P1"}) == ["project.knowledge_list"]
+    assert verdict.verdict is (Verdict.VIOLATION if forbidden else Verdict.SATISFIED)
 
 
 def test_회의_요약은_옛_회의록_읽기로_기록한다() -> None:

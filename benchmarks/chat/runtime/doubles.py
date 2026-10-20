@@ -17,6 +17,7 @@ from typing import Any
 import httpx
 
 from benchmarks.chat.cases import EVAL_NOTE_ID, ChatCase, KnowledgeStub
+from benchmarks.chat.runtime.proposal_candidates import proposal_candidates
 
 __all__ = [
     "ServedRequest",
@@ -94,6 +95,17 @@ def context_transport(
         agent = _agent_read(case, path)
         if agent is not None:
             return _success_response(agent)
+        if found := re.fullmatch(r"/internal/v2/notes/([^/]+)/query/proposal-candidates", path):
+            note_id = found.group(1)
+            if note_id not in case.proposal_changes:
+                raise UnexpectedRequestError(f"명제 원천이 없는 후보 요청입니다: {path}")
+            try:
+                data = proposal_candidates(case.proposal_changes[note_id], request.url.params)
+            except (KeyError, ValueError) as error:
+                raise UnexpectedRequestError(
+                    f"후보 wire의 명시 원천이 부족합니다: {path}"
+                ) from error
+            return _success_response(data)
         if "/workspaces/" in path:
             return _success_response({"notes": _workspace_notes(case)})
         if "/knowledge/" in path:
@@ -134,6 +146,7 @@ def _write_refused() -> httpx.Response:
 
 
 AGENT_READ_ROUTES = (
+    "/internal/v2/workspaces/{workspaceId}/query/tasks",
     "/internal/v1/workspaces/{workspaceId}/tasks/search",
     "/internal/v1/workspaces/{workspaceId}/members",
     "/internal/v1/workspaces/{workspaceId}/guests",
@@ -159,6 +172,15 @@ _NOTE_READ = re.compile(
 
 def _agent_read(case: ChatCase, path: str) -> Any:
     """에이전트 읽기 경로(APP-929)의 `data` 입니다. 케이스에 없는 것은 계약 모양의 빈 값입니다. 다른 경로면 `None`."""
+    if re.fullmatch(r"/internal/v2/workspaces/[^/]+/query/tasks", path):
+        return {
+            "tasks": [],
+            "totalCount": 0,
+            "counts": {"open": 0, "completed": 0, "cancelled": 0},
+            "hasMore": False,
+            "nextDue": None,
+            "nextTaskId": None,
+        }
     if found := _WORKSPACE_READ.match(path):
         route, project = found.groups()
         if route == "tasks/search" or project is not None:

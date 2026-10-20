@@ -224,6 +224,59 @@ def test_모르는_서버_경로는_실패로_드러낸다() -> None:
         _send_get(_case(), "/internal/v1/unknown")
 
 
+def test_명제_후보는_명시된_현재_판만_입력_순위로_돌려준다() -> None:
+    ids = ["0000000000001", "0000000000002"]
+    rows = [
+        {
+            "proposalId": identifier,
+            "revision": revision,
+            "kind": "DECISION",
+            "status": "OPEN",
+            "closeReason": None,
+            "content": f"원문{identifier}-{revision}",
+            "createdSequence": 42,
+        }
+        for identifier, revision in [(ids[0], 1), (ids[0], 2), (ids[1], 1)]
+    ]
+    case = _case(proposal_changes={EVAL_NOTE_ID: [{"cursor": "1", "revisions": rows}]})
+    path = f"/internal/v2/notes/{EVAL_NOTE_ID}/query/proposal-candidates"
+    params = {
+        "candidateIds": f"{ids[0]},{ids[1]},{ids[0]}",
+        "candidateRevisions": "1,1,2",
+        "limit": 1,
+    }
+    first = _send_get(case, path, params).json()["data"]
+    second = _send_get(
+        case, path, params | {"afterCandidateIndex": first["nextCandidateIndex"]}
+    ).json()["data"]
+    assert first == {
+        "proposals": [rows[2]],
+        "nextCandidateIndex": 2,
+        "examinedThroughCandidateIndex": 3,
+        "batchExhausted": False,
+    }
+    assert second == {
+        "proposals": [rows[1]],
+        "nextCandidateIndex": None,
+        "examinedThroughCandidateIndex": 3,
+        "batchExhausted": True,
+    }
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [None, [{"cursor": "1", "revisions": [{"proposalId": "0000000000001", "revision": 1}]}]],
+)
+def test_원천이_없는_후보_wire는_빈_성공이나_추정_메타데이터로_채우지_않는다(changes: Any) -> None:
+    case = _case(**({"proposal_changes": {EVAL_NOTE_ID: changes}} if changes is not None else {}))
+    with pytest.raises(UnexpectedRequestError):
+        _send_get(
+            case,
+            f"/internal/v2/notes/{EVAL_NOTE_ID}/query/proposal-candidates",
+            {"candidateIds": "0000000000001", "candidateRevisions": "1", "limit": 1},
+        )
+
+
 def test_회의록을_붙인_케이스는_그_회의록이_워크스페이스_목록에_선다() -> None:
     case = _case(profile="note", note={"title": "주간 회의"})
 

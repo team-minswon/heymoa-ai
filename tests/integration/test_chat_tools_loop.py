@@ -291,16 +291,13 @@ async def test_바인딩_안_된_도구는_실행되지_않는다(seeded: str, v
     assert TOOL_LIST in tool_output, f"안 붙인 도구가 실행됐습니다: {bound}"
 
 
-async def test_긴_전사를_읽어도_프롬프트가_무한히_안_커진다(seeded: str, valkey_url: str) -> None:
-    """**도구 결과는 checkpoint에 영속화됩니다.** 도구 루프를 쓰는 이상 피할 수 없어서,
-    대신 크기를 막습니다. 안 막으면 긴 회의 하나를 읽는 것만으로 그 chat의 모든 후속 턴
-    프롬프트가 영원히 커집니다."""
+async def test_일반_요약은_긴_전사를_조회하거나_싣지_않는다(seeded: str, valkey_url: str) -> None:
     long_line = "아주 긴 발화입니다 " * 2000
     server = _Server()
 
     def handler(request: httpx.Request) -> httpx.Response:
         response: httpx.Response = server(request)
-        if "/workspaces/" in request.url.path:
+        if not request.url.path.endswith("/context"):
             return response
         body = response.json()
         body["data"]["transcript"] = [{"text": long_line, "startMs": 0}]
@@ -319,7 +316,9 @@ async def test_긴_전사를_읽어도_프롬프트가_무한히_안_커진다(s
         if type(m).__name__ == "ToolMessage"
     )
     assert len(tool_output) < RENDERING.tool_result_chars + 500
-    assert "transcripts_search" in tool_output
+    assert long_line not in _seen(model)
+    assert [path for path in server.calls if path.endswith("/context")] == []
+    assert sum(path.endswith("/meeting-review/summary") for path in server.calls) == 1
 
 
 CITED = "결제 모듈 리팩터링은 다음 스프린트에 들어갑니다 [N1]."
@@ -393,7 +392,7 @@ async def test_지도는_범위_전사를_싣지_않고_도구로_읽는다(seed
         events = await _send(app, "이 회의에서 뭐 정했어요?", noteIds=[OUR_NOTE])
 
     first = "".join(str(m.content) for m in model.prompts[0])
-    assert (events[-1]["event"], OUR_TEXT in first, "[N1] 스프린트 회의" in first) == (
+    assert (events[-1]["event"], OUR_TEXT in first, "[N1] 회의 1" in first) == (
         "message_end",
         False,
         True,

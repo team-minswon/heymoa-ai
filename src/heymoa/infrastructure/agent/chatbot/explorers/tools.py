@@ -19,13 +19,15 @@ from heymoa.infrastructure.agent.chatbot.tool_output import (
     UNAVAILABLE,
     ExecuteTool,
     ToolOutput,
+    build_sequential_tools,
     execute_isolated,
     normalize_output,
     refuse_call,
 )
+from heymoa.infrastructure.agent.nodes import Node
 from heymoa.infrastructure.observability import TOOL
 from heymoa.infrastructure.runtime import AgentContext
-from heymoa.infrastructure.tools import knowledge_graph, transcripts
+from heymoa.infrastructure.tools import transcripts
 from heymoa.infrastructure.tools.catalog import ToolCatalog
 from heymoa.infrastructure.tools.result import ToolResult
 
@@ -37,7 +39,7 @@ NOT_BOUND = "이 탐색에서 쓸 수 없는 도구입니다. 바인딩된 도�
 STILL_UNAVAILABLE = "이 탐색에서 이미 지금 쓸 수 없다고 알린 도구라 다시 부르지 않았습니다. 다른 도구로 찾거나, 찾은 것을 report_findings 로 보고합니다."
 
 HOP_DEPTH = "최대 깊이에 닿았습니다. 지금까지 찾은 것으로 report_findings 로 보고합니다."
-HOP_TOOLS = frozenset({knowledge_graph.HOP, transcripts.HOP})
+HOP_TOOLS = frozenset({transcripts.HOP})
 """이어 타는 횟수를 세는 한 걸음 도구입니다."""
 NARROWED = frozenset({"transcripts_search", "proposals_search"})
 """맡은 회의가 정해진 탐색에서 그 회의들로 좁히는 검색입니다."""
@@ -47,7 +49,7 @@ type Reply = Callable[[], Awaitable[str]]
 
 def build_tools_node(
     tools: list[BaseTool], catalog: ToolCatalog, duplicate: Reply, max_hops: int
-) -> ToolNode:
+) -> Node:
     """`duplicate` 는 같은 조회를 다시 부른 호출에 답할 본문입니다. 프롬프트라 실행마다 지정한 버전을 따릅니다.
 
     `max_hops` 는 한 걸음 도구를 이 탐색에서 이어 탈 수 있는 횟수입니다. 넘은 걸음은 실행하지 않고 보고하라고 답합니다.
@@ -62,7 +64,7 @@ def build_tools_node(
         messages = request.state[PROVIDER_MESSAGES]
         if _was_unavailable(call, messages):
             return refuse_call(call, STILL_UNAVAILABLE)
-        if _is_repeated(call, messages):
+        if _is_repeated(request):
             return refuse_call(call, await duplicate())
         if call["name"] in HOP_TOOLS and _hops_before(call, messages) >= max_hops:
             return refuse_call(call, HOP_DEPTH)
@@ -72,7 +74,10 @@ def build_tools_node(
             return refuse_call(call, UNAVAILABLE, status="error")
         return normalize_output(catalog, output)
 
-    return ToolNode(tools, messages_key=PROVIDER_MESSAGES, awrap_tool_call=execute_once)
+    return build_sequential_tools(
+        ToolNode(tools, messages_key=PROVIDER_MESSAGES, awrap_tool_call=execute_once),
+        PROVIDER_MESSAGES,
+    )
 
 
 def _narrowed(request: ToolCallRequest) -> ToolCallRequest:
@@ -84,16 +89,21 @@ def _narrowed(request: ToolCallRequest) -> ToolCallRequest:
     return request.override(tool_call={**call, "args": {**call["args"], "notes": list(notes)}})
 
 
-def _is_repeated(call: Mapping[str, Any], messages: Sequence[AnyMessage]) -> bool:
-    """이 응답 앞의 응답들이 같은 도구를 같은 인자로 이미 불렀나. 이 응답 안의 형제 호출은 안 봅니다."""
+def _is_repeated(request: ToolCallRequest) -> bool:
+    """현재 호출 앞의 조회를 같은 맡은 회의 범위에서 비교합니다."""
+    call = request.tool_call
+    messages = request.state[PROVIDER_MESSAGES]
     mark = fingerprint(call.get("name"), call.get("args"))
-    earlier = [
-        each
-        for message in messages[:-1]
-        if isinstance(message, AIMessage)
-        for each in message.tool_calls
-    ]
-    return any(fingerprint(each.get("name"), each.get("args")) == mark for each in earlier)
+    for message in messages:
+        if not isinstance(message, AIMessage):
+            continue
+        for each in message.tool_calls:
+            if message is messages[-1] and each.get("id") == call.get("id"):
+                return False
+            scoped = _narrowed(request.override(tool_call=each)).tool_call
+            if fingerprint(scoped.get("name"), scoped.get("args")) == mark:
+                return True
+    return False
 
 
 def _hops_before(call: Mapping[str, Any], messages: Sequence[AnyMessage]) -> int:

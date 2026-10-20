@@ -15,38 +15,46 @@ from langchain.tools import ToolRuntime
 from langchain_core.tools import BaseTool, StructuredTool
 from pydantic import BaseModel, ConfigDict, Field
 
+from heymoa.application.policies.chat import WORKSPACE_READS_BUNDLE as READS_BUNDLE
 from heymoa.application.services.chat.chat_references import ChatReferences
 from heymoa.infrastructure.runtime import AgentContext
-from heymoa.infrastructure.server.agent_api import AgentApiError
+from heymoa.infrastructure.server.agent_api import AgentApiError, AgentApiFailure
 from heymoa.infrastructure.tools.catalog import ToolDeps
 from heymoa.infrastructure.tools.heymoa.args import TSID, WriteArgs
+from heymoa.infrastructure.tools.heymoa.graph_refs import (
+    graph_labels,
+    graph_metadata_fits,
+    graph_selection,
+)
+from heymoa.infrastructure.tools.heymoa.knowledge_refs import knowledge_labels, knowledge_selection
+from heymoa.infrastructure.tools.heymoa.meeting_refs import meeting_labels
+from heymoa.infrastructure.tools.heymoa.read_output import count_rows, render_page
 from heymoa.infrastructure.tools.heymoa.writes import FAILURES
 from heymoa.infrastructure.tools.result import ToolResult, failed_with, succeeded_with
 from heymoa.infrastructure.tools.spec import to_one_line
 
 __all__ = ["READS", "READS_BUNDLE", "ReadOp", "build_read", "summarize_read"]
 
-READS_BUNDLE = "heymoa.reads"
-
 _TSID = re.compile(TSID)
 
 NO_SERVER = "heymoa 읽기를 이 환경에서 쓸 수 없습니다."
 UNKNOWN_REFERENCE = (
-    "그 번호의 회의록·프로젝트를 이 대화에서 찾지 못했습니다. 지도에 있는 번호나 id 를 씁니다."
+    "그 번호의 회의록·프로젝트·항목을 찾지 못했거나 선택한 소속·판·페이지 위치가 맞지 않습니다. "
+    "지도에 있는 번호나 해당 대상의 id를 씁니다."
 )
+
+_READ_FAILURES = {
+    **FAILURES,
+    AgentApiFailure.UNAVAILABLE: "자료를 읽지 못했습니다. 부재로 판단하지 말고 확인한 범위와 실패한 범위를 구분합니다.",
+    AgentApiFailure.INVALID_RESPONSE: "server 응답을 읽지 못했습니다. 확인한 자료로 사용하지 말고 조회 실패라고 알립니다.",
+    AgentApiFailure.SCOPE_DENIED: "이 대화의 권한이나 선택 범위 밖이라 조회하지 못했습니다. 확인하지 못한 범위로 알립니다.",
+    AgentApiFailure.NOT_FOUND: "요청한 대상을 찾지 못했습니다. 다른 자료까지 없다고 판단하지 않습니다.",
+    AgentApiFailure.REFUSED: "요청한 판이나 상태로 조회할 수 없어 server가 거절했습니다. 다른 판을 섞지 말고 그 이유를 알립니다.",
+}
 
 
 class _NoteArgs(WriteArgs):
     note: str = Field(description='회의록 번호나 id. 예: "N1"')
-
-
-class _ProjectArgs(WriteArgs):
-    project: str = Field(description='프로젝트 번호나 id. 예: "P1"')
-
-
-class _MeetingLinksArgs(WriteArgs):
-    project: str = Field(description='프로젝트 번호나 id. 예: "P1"')
-    note: str | None = Field(default=None, description="이 회의록에 닿은 연결만. 번호나 id")
 
 
 class _NoArgs(WriteArgs):
@@ -64,6 +72,16 @@ class _TaskSearchArgs(WriteArgs):
     due_before: str | None = Field(default=None, description="이 날짜 전 기한. 예: 2026-10-31")
     due_missing: bool | None = Field(default=None, description="true 면 기한이 없는 것만")
     overdue: bool | None = Field(default=None, description="true 면 기한이 지난 것만")
+    limit: int | None = Field(
+        default=None, ge=1, description="한 페이지에 받을 수. 생략하면 server 기본값"
+    )
+    after_task_id: str | None = Field(
+        default=None, pattern=TSID, description="다음 페이지의 nextTaskId. 처음 조회할 때는 생략"
+    )
+    after_due: str | None = Field(
+        default=None,
+        description="같은 페이지의 nextDue. null이면 생략하며 after_task_id와 함께 사용",
+    )
 
 
 @dataclass(frozen=True, slots=True)
@@ -72,19 +90,23 @@ class ReadOp:
     path: str
     args: type[BaseModel]
     description: str
-    rows: str
-    """결과에서 셀 목록 칸입니다. 비우면 세지 않습니다."""
+    rows: str | tuple[str, ...]
+    """결과에서 셀 목록 칸입니다. 여러 칸은 합하고 비우면 세지 않습니다."""
     label: str
     """단계 줄 한 줄입니다."""
+    bundle: str = READS_BUNDLE
 
 
 READS: tuple[ReadOp, ...] = (
     ReadOp(
         "workspace.search_tasks",
-        "/internal/v1/workspaces/{workspace_id}/tasks/search",
+        "/internal/v2/workspaces/{workspace_id}/query/tasks",
         _TaskSearchArgs,
         "워크스페이스의 할 일을 담당·기한·상태·프로젝트로 찾습니다. 「내 할 일」, 「담당 없는 할 일」, "
-        "「기한 지난 할 일」 같은 질문에 씁니다.",
+        "「기한 지난 할 일」 같은 질문에 씁니다. tasks는 한 페이지이고 totalCount는 현재 조건의 전체 수입니다. "
+        "counts는 status를 제외한 조건의 상태별 수입니다. 전체 목록을 요청했고 hasMore가 true면 같은 필터·limit에 "
+        "nextTaskId를 after_task_id로, nextDue가 있으면 after_due로 보내 이어 읽습니다. "
+        "개수만 물었으면 목록을 전부 읽지 않습니다.",
         "tasks",
         "할 일 찾기",
     ),
@@ -121,37 +143,14 @@ READS: tuple[ReadOp, ...] = (
         "프로젝트 보기",
     ),
     ReadOp(
-        "workspace.project_tasks",
-        "/internal/v1/workspaces/{workspace_id}/projects/{project_id}/tasks",
-        _ProjectArgs,
-        "프로젝트 하나의 할 일 전부(내용·기한·담당·상태·taskId)를 읽습니다.",
-        "tasks",
-        "프로젝트 할 일 보기",
-    ),
-    ReadOp(
         "workspace.meeting_review",
         "/internal/v1/notes/{note_id}/meeting-review",
         _NoteArgs,
-        "회의록의 검토본 항목(종류·내용·기한·담당·포함 여부·itemId)을 읽습니다.",
+        "회의록의 현재 검토본 항목(종류·내용·기한·담당·포함 여부·itemId·revision)을 읽습니다. 승인 항목의 "
+        "origins.noteId로 회의를 열고 sourceItemId와 items.itemId가 같은 행을 확인할 수 있습니다. 출처의 "
+        "revision과 현재 행의 revision이 다르면 그 값으로 과거 승인값을 확인했다고 말하지 않습니다.",
         "items",
         "회의 검토본 보기",
-    ),
-    ReadOp(
-        "workspace.meeting_review_summary",
-        "/internal/v1/notes/{note_id}/meeting-review/summary",
-        _NoteArgs,
-        "회의록의 검토 요약(한 줄 요지·주제별 정리)을 읽습니다. 「이 회의 요약」 같은 질문에 씁니다.",
-        "",
-        "회의 검토 요약 보기",
-    ),
-    ReadOp(
-        "workspace.meeting_links",
-        "/internal/v1/projects/{project_id}/meeting-links",
-        _MeetingLinksArgs,
-        "프로젝트의 회의 사이 연결을 읽습니다. 뒤 회의의 결정·할 일이 앞 회의의 것을 바꾸거나 닫은 연결과 이어진 "
-        "안건입니다. 「지난 회의 결정이 바뀌었나」, 「이 안건이 언제부터 이어졌나」 같은 질문에 씁니다.",
-        "meetingLinks",
-        "회의 사이 연결 보기",
     ),
     ReadOp(
         "workspace.note",
@@ -164,7 +163,7 @@ READS: tuple[ReadOp, ...] = (
 )
 
 
-def build_read(op: ReadOp, deps: ToolDeps) -> BaseTool:
+def build_read(op: ReadOp, deps: ToolDeps, max_chars: int) -> BaseTool:
     async def run(runtime: ToolRuntime[AgentContext], **given: Any) -> tuple[str, ToolResult]:
         if deps.heymoa is None:
             return failed_with(NO_SERVER)
@@ -173,16 +172,38 @@ def build_read(op: ReadOp, deps: ToolDeps) -> BaseTool:
         ids, params = _split(args, context)
         if ids is None:
             return failed_with(UNKNOWN_REFERENCE)
-        for field, param in (("project_id", "projectId"), ("note_id", "noteId")):
+        for field, param in (
+            ("project_id", "projectId"),
+            ("note_id", "noteId"),
+            ("proposal_id", "proposalId"),
+            ("agenda_id", "agendaId"),
+        ):
             if field in ids and f"{{{field}}}" not in op.path:
                 params[param] = ids.pop(field)
         try:
             data = await context.read(deps.heymoa.read(op.path, context.turn, ids, **params))
+            if op.path.endswith(("/knowledge-relations", "/proposal-relations")):
+                data = graph_labels(data, ids, context.references)
+                if not graph_metadata_fits(data, max_chars):
+                    return failed_with(
+                        "그래프의 이어읽기 위치와 부분 일치 목록이 출력 예산을 넘습니다. "
+                        "이 페이지를 확인한 결과로 사용하지 않습니다. 같은 시작·필터·페이지 위치에서 "
+                        "limit을 줄여 요청을 고치거나 미확인 범위로 보고합니다."
+                    )
+            elif "/query/knowledge" in op.path:
+                data = knowledge_labels(
+                    data, ids["project_id"], context.references, ids.get("item_id")
+                )
+            elif "/query/meetings" in op.path:
+                data = meeting_labels(data, context.references, ids.get("source_note_id"))
         except AgentApiError as error:
-            return failed_with(FAILURES[error.failure], detail=error.detail)
-        rows = data.get(op.rows) if op.rows and isinstance(data, Mapping) else None
-        found = len(rows) if isinstance(rows, list) else None
-        return succeeded_with(json.dumps(data, ensure_ascii=False), found=found)
+            return failed_with(_READ_FAILURES[error.failure], detail=error.detail)
+        if "/query/" in op.path and (note_id := ids.get("note_id") or ids.get("source_note_id")):
+            label = context.references.notes.label_of(note_id)
+            context.read_notes[note_id] = context.references.screen_name(label)
+        if "/query/" in op.path and isinstance(data, Mapping):
+            return render_page(data, op.rows, max_chars)
+        return succeeded_with(json.dumps(data, ensure_ascii=False), found=count_rows(data, op.rows))
 
     return StructuredTool.from_function(
         coroutine=run,
@@ -199,6 +220,46 @@ _PARAMS = {
     "due_before": "dueBefore",
     "due_missing": "dueMissing",
     "overdue": "overdue",
+    "limit": "limit",
+    "after_task_id": "afterTaskId",
+    "after_due": "afterDue",
+    "current_only": "currentOnly",
+    "kind": "kind",
+    "agenda_id": "agendaId",
+    "after_agenda_id": "afterAgendaId",
+    "after_proposal_id": "afterProposalId",
+    "after_revision": "afterRevision",
+    "revision": "revision",
+    "after_citation_id": "afterCitationId",
+    "evidence_limit": "evidenceLimit",
+    "agenda_limit": "agendaLimit",
+    "after_sequence": "afterSequence",
+    "through_sequence": "throughSequence",
+    "approval_version": "approvalVersion",
+    "after_item_id": "afterItemId",
+    "after_relation_id": "afterRelationId",
+    "relation_limit": "relationLimit",
+    "after_evidence_id": "afterEvidenceId",
+    "after_source_item_id": "afterSourceItemId",
+    "source_limit": "sourceLimit",
+    "direction": "direction",
+    "kinds": "kinds",
+    "hops": "hops",
+    "target_kind": "targetKind",
+    "stop_on_target": "stopOnTarget",
+    "target_status": "targetStatus",
+    "target_assignee": "targetAssignee",
+    "target_due_before": "targetDueBefore",
+    "target_due_missing": "targetDueMissing",
+    "target_overdue": "targetOverdue",
+    "after_started_at": "afterStartedAt",
+    "after_note_id": "afterNoteId",
+    "request_id": "requestId",
+    "summary_request_id": "summaryRequestId",
+    "phase": "phase",
+    "after_link_index": "afterLinkIndex",
+    "before_created_at": "beforeCreatedAt",
+    "before_request_id": "beforeRequestId",
 }
 
 
@@ -210,6 +271,7 @@ def _split(
     ids: dict[str, Any] = {}
     for name, field, table in (
         ("note", "note_id", context.references.notes),
+        ("source_note", "source_note_id", context.references.notes),
         ("project", "project_id", context.references.projects),
     ):
         if name not in args:
@@ -219,7 +281,26 @@ def _split(
         if resolved is None and not _TSID.match(given):
             return None, params
         ids[field] = resolved or given
+    if "agenda_id" in args:
+        ids["agenda_id"] = args["agenda_id"]
+        params.pop("agendaId", None)
+    if "proposal" in args:
+        proposal_id = _proposal_id(args["proposal"], ids.get("note_id"), context.references)
+        if proposal_id is None:
+            return None, params
+        ids["proposal_id"] = proposal_id
+    if not knowledge_selection(args, ids, params, context.references):
+        return None, params
+    if not graph_selection(args, ids, params, context.references):
+        return None, params
     return ids, params
+
+
+def _proposal_id(given: str, note_id: str | None, references: ChatReferences) -> str | None:
+    proposal = references.proposals.item_at(given)
+    if proposal is not None:
+        return proposal.proposal_id if note_id == proposal.note_id else None
+    return given if _TSID.fullmatch(given) else None
 
 
 def summarize_read(op: ReadOp) -> Any:
@@ -231,7 +312,7 @@ def describe_read(op: ReadOp) -> Any:
     """단계 줄에 대상의 이름을 붙입니다(「할 일 찾기 · 멘토링」). 이름을 모르는 번호·id 는 뺍니다."""
 
     def card(args: Mapping[str, Any], references: ChatReferences) -> str:
-        given = to_one_line(args.get("note") or args.get("project"))
+        given = to_one_line(args.get("note") or args.get("source_note") or args.get("project"))
         name = references.names.get(given) if given else None
         return f"{op.label} · {name}" if name else op.label
 

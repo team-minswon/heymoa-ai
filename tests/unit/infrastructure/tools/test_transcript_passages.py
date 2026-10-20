@@ -12,7 +12,7 @@ from langchain.tools import ToolRuntime
 from heymoa.application.dto.notes import MeetingStatus, NoteSnapshotDto, SpokenLineDto
 from heymoa.application.interfaces.transcript_search import RetrievedHitDto
 from heymoa.application.policies.retrieval import RetrievalChannel
-from heymoa.domain.exceptions import SearchUnavailableError
+from heymoa.domain.exceptions import ContextUnavailableError, SearchUnavailableError
 from heymoa.domain.value_objects.search import NoteScopeVo, SearchHitVo
 from heymoa.infrastructure.rendering import transcripts
 from heymoa.infrastructure.runtime import AgentContext
@@ -228,3 +228,93 @@ async def test_질의_하나가_실패해도_다른_질의의_결과를_싣는�
     result, _ = await _search(search, ["앱 심사 마감", "제출일"])
 
     assert FIRST in result.text
+
+
+async def test_일부_질의_실패는_정상_0건과_구분해_알린다() -> None:
+    queries = ["앱 심사 마감", "제출일"]
+    normal, _ = await _search(_Search({}), queries)
+    partial, _ = await _search(_PartlyBroken({}, broken="앱 심사 마감"), queries)
+
+    assert (
+        partial.failed,
+        partial.found,
+        "일부 검색 질의가 실패했습니다" in partial.notice,
+        partial.notice != normal.notice,
+    ) == (False, 0, True, True)
+
+
+async def test_일부_질의에서_찾은_근거와_실패_안내를_함께_싣는다() -> None:
+    search = _PartlyBroken({"제출일": [_hit(FIRST)]}, broken="앱 심사 마감")
+    result, _ = await _search(search, ["앱 심사 마감", "제출일"])
+
+    assert (
+        result.failed,
+        result.found,
+        FIRST in result.text,
+        "일부 검색 질의가 실패했습니다" in result.notice,
+    ) == (False, 1, True, True)
+
+
+async def test_원문_읽기_실패는_색인_발견과_함께_알린다() -> None:
+    ctx = replace(_context(), sources=Sources(notes=workspace(brief(NOTE_ID))))
+    label = ctx.references.notes.label_of(NOTE_ID)
+    tool = build_transcripts_search(tool_deps(search=_Search({"제출일": [_hit(FIRST)]})), RENDERING)
+    result = await _call(tool, ctx, "transcripts_search", {"queries": ["제출일"], "notes": [label]})
+
+    assert (
+        result.failed,
+        result.found,
+        FIRST in result.text,
+        "N1 회의는 색인으로 찾았지만" in result.notice,
+        "현재 원문과 화자는 확인하지 못했습니다" in result.notice,
+    ) == (False, 1, True, True, True)
+
+
+async def test_정상_원문을_읽었으면_거짓_실패를_알리지_않는다() -> None:
+    result, _ = await _search(_Search({"제출일": [_hit(FIRST)]}), ["제출일"])
+
+    assert "회의는 색인으로 찾았지만" not in result.notice
+
+
+async def test_원문_실패와_질의_실패_안내를_함께_보존한다() -> None:
+    ctx = replace(_context(), sources=Sources(notes=workspace(brief(NOTE_ID))))
+    label = ctx.references.notes.label_of(NOTE_ID)
+    search = _PartlyBroken({"제출일": [_hit(FIRST)]}, broken="앱 심사 마감")
+    tool = build_transcripts_search(tool_deps(search=search), RENDERING)
+    result = await _call(
+        tool, ctx, "transcripts_search", {"queries": ["앱 심사 마감", "제출일"], "notes": [label]}
+    )
+
+    assert (
+        FIRST in result.text,
+        "앱 심사 마감" in result.notice,
+        "N1 회의는 색인으로 찾았지만" in result.notice,
+    ) == (True, True, True)
+
+
+async def test_한_회의의_원문_실패는_다른_회의의_화자와_본문을_버리지_않는다() -> None:
+    other = "0NOTEB0000002"
+
+    class OneUnreadable(Sources):
+        async def note(self, note_id: str) -> NoteSnapshotDto:
+            if note_id == other:
+                raise ContextUnavailableError("원문을 읽지 못했습니다")
+            return await super().note(note_id)
+
+    sources = OneUnreadable(note=MEETING, notes=workspace(brief(NOTE_ID), brief(other)))
+    ctx = replace(_context(), sources=sources)
+    labels = [ctx.references.notes.label_of(note_id) for note_id in (NOTE_ID, other)]
+    other_hit = RetrievedHitDto(
+        SearchHitVo(other, "검수는 금요일입니다", 0), frozenset({RetrievalChannel.TRIGRAM})
+    )
+    tool = build_transcripts_search(
+        tool_deps(search=_Search({"제출일": [_hit(FIRST), other_hit]})), RENDERING
+    )
+    result = await _call(tool, ctx, "transcripts_search", {"queries": ["제출일"], "notes": labels})
+
+    assert (
+        f"서연: {FIRST}" in result.text,
+        "검수는 금요일입니다" in result.text,
+        "N2 회의는 색인으로 찾았지만" in result.notice,
+        "N1 회의는 색인으로 찾았지만" in result.notice,
+    ) == (True, True, True, False)

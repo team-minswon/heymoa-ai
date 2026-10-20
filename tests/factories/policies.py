@@ -29,6 +29,7 @@ LIMITS = {
         "tool_result_chars": 4000,
         "explorer_result_chars": 12000,
         "search_hits": 10,
+        "proposal_candidate_pool": 50,
         "knowledge_page_items": 50,
         "knowledge_index_items": 30,
         "knowledge_index_tasks": 50,

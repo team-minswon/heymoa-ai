@@ -33,6 +33,7 @@ from heymoa.infrastructure.agent.chatbot.state import (
     PlanState,
 )
 from heymoa.infrastructure.agent.chatbot.tool_output import refuse_call
+from heymoa.infrastructure.rendering.data_tags import fence
 from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.tools.plan import WRITE_PLAN, Plan
 
@@ -137,16 +138,22 @@ def _send_ready(state: PlanState, spec: PlanSpec) -> str | list[Send]:
     if not todos:
         return END
     question = _question(state[MESSAGES])
+    by_id = {each["id"]: each for each in state[PLAN]}
     return [
-        Send(worker_node(each["worker"]), {HANDOFF: _handoff(each, question)}) for each in todos
+        Send(worker_node(each["worker"]), {HANDOFF: _handoff(each, question, by_id)})
+        for each in todos
     ]
 
 
-def _handoff(todo: Todo, question: str) -> Handoff:
+def _handoff(todo: Todo, question: str, by_id: Mapping[str, Todo]) -> Handoff:
+    brief = to_brief(question, todo["goal"], todo["notes"])
+    findings = "\n\n".join(f"## {key}\n{by_id[key]['finding']}" for key in todo["depends_on"])
+    if findings:
+        brief += "\n\n" + fence("prior_findings", findings)
     return {
         "provider": todo["worker"],
         "intent": "",
-        "task": to_brief(question, todo["goal"], todo["notes"]),
+        "task": brief,
         "tool_call_id": todo["id"],
         "notes": todo["notes"],
     }

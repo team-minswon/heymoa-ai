@@ -29,10 +29,12 @@ from heymoa.infrastructure.agent.chatbot.tool_output import (
     UNAVAILABLE,
     ExecuteTool,
     ToolOutput,
+    build_sequential_tools,
     execute_isolated,
     normalize_output,
     refuse_call,
 )
+from heymoa.infrastructure.agent.nodes import Node
 from heymoa.infrastructure.observability import TOOL
 from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.tools.catalog import ToolCatalog, ToolDeps
@@ -59,7 +61,7 @@ def build_tools_node(
     rejection: Callable[[], Awaitable[str]],
     guard: Guard,
     write_protect_seconds: float = WRITE_PROTECT_SECONDS,
-) -> ToolNode:
+) -> Node:
     """`rejection`은 거절 `ToolMessage`의 본문을 주는 쪽입니다.
 
     `write_protect_seconds` 는 취소가 와도 승인된 쓰기가 끝나기를 기다리는 상한입니다.
@@ -98,10 +100,13 @@ def build_tools_node(
             return refuse_call(call, UNAVAILABLE, status="error")
         return normalize_output(catalog, output)
 
-    return ToolNode(
-        catalog.build_all_tools(all_bundles, deps),
-        messages_key=PROVIDER_MESSAGES,
-        awrap_tool_call=execute_allowed,
+    return build_sequential_tools(
+        ToolNode(
+            catalog.build_all_tools(all_bundles, deps),
+            messages_key=PROVIDER_MESSAGES,
+            awrap_tool_call=execute_allowed,
+        ),
+        PROVIDER_MESSAGES,
     )
 
 

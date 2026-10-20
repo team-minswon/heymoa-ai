@@ -278,6 +278,14 @@ def notes_body(note_ids: Sequence[str]) -> dict[str, Any]:
     }
 
 
+def summary_body() -> dict[str, Any]:
+    return {
+        "success": True,
+        "data": {"status": "NOT_AVAILABLE", "headline": None, "lead": [], "agendas": []},
+        "error": None,
+    }
+
+
 class _Server:
     """heymoa-server 내부 조회 API 대역입니다.
 
@@ -293,6 +301,8 @@ class _Server:
         self.calls.append(request.url.path)
         if "/workspaces/" in request.url.path:
             return httpx.Response(200, json=notes_body(self.note_ids))
+        if request.url.path.endswith("/meeting-review/summary"):
+            return httpx.Response(200, json=summary_body())
         return httpx.Response(
             200,
             json={

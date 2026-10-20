@@ -8,6 +8,7 @@ from langchain.tools import ToolRuntime, tool
 from langchain_core.tools import BaseTool
 
 from heymoa.application.dto.turn_events import ToolTarget
+from heymoa.application.identifiers.tsid import validate_tsid_wire
 from heymoa.application.policies.chat import RenderingLimits
 from heymoa.application.services.chat.chat_references import ChatReferences
 from heymoa.application.services.failure_sites import failure_where
@@ -22,15 +23,10 @@ __all__ = ["tool_specs"]
 
 logger = logging.getLogger(__name__)
 
-NOT_IN_WORKSPACE = "그 노트는 이 워크스페이스에 없습니다."
-"""**권한입니다.** 범위와 달리 이것은 못 넘습니다 -- server 는 호출자의 워크스페이스를 몰라서
-404 를 못 내고, 그 경계를 우리가 겁니다."""
-
 UNKNOWN_NOTE = "그 번호의 회의록이 이 턴의 목록에 없습니다. 목록이나 검색 결과의 N 번호를 넘기세요."
 """번호표에 없는 번호입니다. 서버에 묻기 전에 여기서 끝나고 모델에게 어디서 고를지 알립니다."""
 
-NOTES_UNAVAILABLE = "회의록 목록을 지금 읽지 못했습니다. 한 번 더 부르거나, 확인하지 못했다고 밝히고 다른 자료로 답합니다."
-NOTE_UNAVAILABLE = "회의록을 지금 읽지 못했습니다. 한 번 더 부르거나, 확인하지 못했다고 밝히고 다른 자료로 답합니다."
+NOTE_UNAVAILABLE = "회의록을 지금 읽지 못했습니다. 같은 호출을 반복하지 않고, 요약이 없다는 뜻이 아니라 읽기 실패라고 보고합니다."
 
 
 def build_meeting_summary(limits: RenderingLimits) -> BaseTool:
@@ -43,42 +39,31 @@ def build_meeting_summary(limits: RenderingLimits) -> BaseTool:
         언제 부르나: 「이 회의 결론이 뭐예요」「누가 무엇을 맡았나요」처럼 회의 전체의 정리를 물을 때입니다.
         누가 정확히 무슨 말을 했는지는 이 도구가 아니라 transcripts_search 로 찾습니다.
 
-        인자: note 는 지도·노트 목록·검색 결과에 적힌 회의록 번호입니다. 예: note="N3"
+        인자: note 는 지도·목록·검색 결과의 회의록 번호나 알고 있는 회의 ID입니다. 예: note="N3"
 
         결과 읽기: 전사는 싣지 않습니다. 진행 중이거나 분석 전인 회의는 「요약이 없습니다」로 오고,
-        그때는 transcripts_search 에 notes=["N3"] 을 주어 발언을 찾습니다. 요약 끝의
-        「(요약은 여기까지가 전부입니다)」는 다시 불러도 같다는 뜻입니다.
+        「저장 요약만 읽어」처럼 자료가 제한되면 없다고 답하고 끝냅니다. 일반 요약에 필요한 내용이
+        없을 때만 workspace_note_agendas로 안건 요약을 읽고, 그 뒤에도 남은 질문의 대상에 한해
+        명제·관련 발언을 찾습니다. 읽기 실패는 요약 부재가 아닙니다. 출력 한도에서 잘렸으면
+        보인 부분만 확인한 것이며, 같은 인자로 다시 읽어도 같은 구간입니다.
         """
         context = runtime.context
-        note_id = context.references.notes.item_at(note)
+        note_id = _note_id(note, context.references)
         if note_id is None:
             return failed_with(UNKNOWN_NOTE)
-        # 경계는 우리가 겁니다. server는 호출자의 워크스페이스를 몰라서 404를 못 냅니다.
         try:
-            allowed = await context.sources.workspace_notes(context.turn.workspace_id)
-        except ContextUnavailableError as error:
-            logger.debug(
-                "회의록 목록을 못 읽었습니다: code=%s %s",
-                type(error).__name__,
-                failure_where(error),
-            )
-            return failed_with(NOTES_UNAVAILABLE)
-        if not allowed.allows(note_id):
-            return succeeded_with(NOT_IN_WORKSPACE)
-        # ★ **범위는 힌트입니다.** 붙인 회의록은 먼저 볼 곳이지 못 넘는 담장이 아니라,
-        # 모델이 범위 밖 노트를 지목해도 엽니다. 못 넘는 선은 위의 워크스페이스 하나입니다.
-        # 넓힌 것은 아래 `read_notes` 가 `message_end.refs` 로 알립니다.
-        try:
-            snapshot = await context.sources.note(note_id)
+            summary = await context.sources.read_summary(note_id, context.turn)
         except ContextUnavailableError as error:
             logger.debug(
                 "회의록을 못 읽었습니다: code=%s %s", type(error).__name__, failure_where(error)
             )
             return failed_with(NOTE_UNAVAILABLE)
-        context.read_notes[note_id] = snapshot.title
+        label = context.references.notes.label_of(note_id)
+        title = context.references.screen_name(label)
+        context.read_notes[note_id] = title
         return succeeded_with(
-            notes.note_outline(snapshot, limits.summary_chars),
-            notice=notes.transcript_withheld(snapshot),
+            f"# [{label}] {title}\n\n{notes.saved_summary(summary, limits.summary_chars)}",
+            notice=notes.TRANSCRIPT_WITHHELD,
         )
 
     return meeting_summary
@@ -92,8 +77,15 @@ def summarize_read(args: Mapping[str, Any]) -> str:
 
 def target_read(args: Mapping[str, Any], references: ChatReferences) -> ToolTarget | None:
     """번호를 id 로 되돌려 칩을 그립니다. 제목은 아직 모릅니다 -- 도구가 돌기 전이라 스냅숏이 없습니다."""
-    note_id = references.notes.item_at(args.get("note"))
+    note_id = _note_id(args.get("note"), references)
     return ToolTarget(kind="note", id=note_id) if note_id else None
+
+
+def _note_id(value: object, references: ChatReferences) -> str | None:
+    try:
+        return validate_tsid_wire(value.strip() if isinstance(value, str) else value)
+    except ValueError:
+        return references.notes.item_at(value)
 
 
 def tool_specs(limits: RenderingLimits) -> tuple[ToolSpec, ...]:

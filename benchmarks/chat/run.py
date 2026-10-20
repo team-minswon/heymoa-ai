@@ -359,7 +359,11 @@ class _ToolTrace:
         return cls(names, args, starts, results, next(iter(pending.values()), None))
 
 
-_DATASET_NAMES = {"meeting.summary": "notes.read"}
+_DATASET_NAMES = {
+    "meeting.summary": "notes.read",
+    "workspace.project_knowledge": "project.knowledge_list",
+    "workspace.project_item": "project.knowledge_detail",
+}
 """지금 도구 이름 → 데이터셋 기대 파일이 쓰는 옛 이름입니다. 기대 파일은 고치지 않고 기록할 때 맞춥니다.
 
 회의 하나를 읽던 `notes.read` 가 회의 분석(`meeting.summary`)과 회의 안 전사 검색으로 갈렸습니다.
@@ -369,8 +373,8 @@ _DATASET_NAMES = {"meeting.summary": "notes.read"}
 def _recorded_name(event: ToolStarted) -> str:
     """기록할 도구 이름입니다. 데이터셋 기대값(`tools`·`forbid`·`tool_args`)이 쓰는 이름으로 맞춥니다.
 
-    - 승인 지식 읽기는 데이터셋이 목록과 상세를 갈라 기대하므로 `item` 유무로 가릅니다. 한 이름으로
-      접으면 `list-due` 처럼 목록을 기대하고 상세를 막는 케이스가 모순이 됩니다.
+    - 새 승인 지식 목록·상세는 각각 기존 기대 이름에 대응합니다. 구형 trace의 합친 읽기만
+      `item` 유무로 가릅니다. 새 다중 홉은 구형 한 걸음 조회와 동등하지 않아 이름을 유지합니다.
     - 전사 검색을 `notes` 로 회의 안에 좁혀 부른 것은 옛 `notes.read(query)` 입니다. 범위 회의에서
       「워크스페이스 검색은 하지 말라」(`forbid: transcripts.search`)는 기대가 그 호출을 막지 않게 합니다.
     """

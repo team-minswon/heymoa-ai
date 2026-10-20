@@ -139,7 +139,7 @@ def test_양쪽_상세_페이지를_줄여도_각각_마지막_표시_ID에서_�
 
 
 def test_색인은_번호_kind_내용을_한_줄에_싣고_다음_페이지를_알린다() -> None:
-    """revision 과 승인 버전은 모델이 판단할 값이 아니라 표에 숨고, 모델은 번호만 옮깁니다."""
+    """항목은 번호로 읽고 목록 위치는 기존 승인 버전과 원본 ID로 이어 읽습니다."""
     value = KnowledgeItemsDto(7, KnowledgeEntriesDto((item(1),), True, Tsid(1)))
     references = ChatReferences()
 
@@ -147,7 +147,7 @@ def test_색인은_번호_kind_내용을_한_줄에_싣고_다음_페이지를_�
 
     assert (
         "- [K1] [DECISION] 승인한 내용" in text,
-        "project=P1, after=K1" in text,
+        "project=P1, after_item_id=0000000000001, approval_version=7" in text,
         references.items.item_at("K1"),
     ) == (True, True, KnowledgeHandle(PROJECT, 7, ApprovedReferenceDto(Tsid(1), 1)))
 
@@ -160,7 +160,8 @@ def test_색인이_잘렸으면_절_머리에서_일부라고_밝히고_이어_�
 
     assert lines[1] == (
         "(일부입니다 — 앞 2개만 읽었고 더 있습니다. 여기 없다고 없는 것이 아니니, "
-        "찾는 것이 없으면 project_knowledge_read 에 project=P1, after=K2 로 이어 읽습니다)"
+        "찾는 것이 없으면 workspace_project_knowledge 에 "
+        "project=P1, after_item_id=0000000000002, approval_version=7 로 이어 읽습니다)"
     )
 
 
@@ -257,7 +258,7 @@ def test_할_일_절이_넘치면_목록_도구로_이어_읽으라고_알리고
     failed = tasks_unavailable(PROJECT, KnowledgeReadFailure.UNAVAILABLE, references)
 
     assert (
-        "project_knowledge_read 에 project=P1, after=K1" in more,
+        "workspace_project_knowledge 에 project=P1, after_item_id=0000000000001" in more,
         "할 일이 없습니다" in empty,
         failed.splitlines(),
     ) == (

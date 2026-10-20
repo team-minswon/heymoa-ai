@@ -15,7 +15,7 @@ from langgraph.errors import GraphRecursionError
 from langgraph.runtime import Runtime
 
 from heymoa.application.dto.credentials import ToolCredentialsDto
-from heymoa.application.dto.notes import NoteProposalsDto, SpokenLineDto
+from heymoa.application.dto.notes import NoteProposalsDto, NoteSummaryDto, SpokenLineDto
 from heymoa.application.dto.turn_events import TextDelta, ThinkingDelta, TurnFinished
 from heymoa.application.interfaces.context import ContextSource
 from heymoa.application.policies.chat import (
@@ -76,6 +76,17 @@ class _NoSources(ContextSource):
 
     async def read_lines(self, note_id: str, *, first: int, last: int) -> tuple[SpokenLineDto, ...]:
         raise AssertionError("조회를 안 씁니다")
+
+    async def read_summary(self, note_id: str, turn: ChatTurn) -> NoteSummaryDto | None:
+        raise AssertionError("이 테스트는 요약을 읽지 않습니다")
+
+    async def read_unnamed_speaker_count(self, note_id: str, turn: ChatTurn) -> int:
+        raise AssertionError("이 테스트는 화자 현황을 읽지 않습니다")
+
+    async def read_recent_lines(
+        self, note_id: str, turn: ChatTurn, limit: int
+    ) -> tuple[SpokenLineDto, ...]:
+        raise AssertionError("이 테스트는 최근 발언을 읽지 않습니다")
 
 
 def _profile() -> ResolvedProfile:

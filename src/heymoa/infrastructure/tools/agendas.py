@@ -20,7 +20,7 @@ from heymoa.infrastructure.tools.result import (
     succeeded_with,
     unavailable_with,
 )
-from heymoa.infrastructure.tools.search_args import gather_queries, to_note_ids, to_queries
+from heymoa.infrastructure.tools.search_args import run_queries, to_note_ids, to_queries
 from heymoa.infrastructure.tools.spec import ToolSpec
 
 __all__ = ["tool_specs"]
@@ -28,10 +28,10 @@ __all__ = ["tool_specs"]
 logger = logging.getLogger(__name__)
 
 NO_QUERY = "찾을 말을 queries 에 하나 이상 넣어 다시 부릅니다."
-UNAVAILABLE = "안건 검색을 지금 쓸 수 없습니다. meeting_summary 로 회의의 안건 정리를 읽습니다."
-NOTES_UNAVAILABLE = "회의록 목록을 지금 읽지 못했습니다. 한 번 더 부르거나 다른 자료로 답합니다."
+UNAVAILABLE = "안건 검색을 지금 쓸 수 없습니다. 안건 부재가 아닙니다. 구체적인 회의가 알려져 있고 정리가 필요할 때만 meeting_summary로 읽습니다."
+NOTES_UNAVAILABLE = "회의록 목록을 지금 읽지 못했습니다. 같은 호출을 반복하지 않고, 목록을 확인하지 못했다고 보고합니다."
 UNKNOWN_NOTES = "그 회의록 번호가 이 대화에 없습니다. 번호를 비우면 워크스페이스 전체에서 찾습니다."
-NOTHING_FOUND = "질의에 맞는 안건을 찾지 못했습니다. proposals_search 로 정리된 항목을 찾습니다."
+NOTHING_FOUND = "검색한 범위에서 안건을 찾지 못했습니다. 새 항목·관계·미확인 회의가 있을 때만 그 범위를 확인하고, 단서가 없으면 여기까지 보고합니다."
 
 
 def build_agendas_search(deps: ToolDeps, limits: RenderingLimits) -> BaseTool:
@@ -66,14 +66,17 @@ def build_agendas_search(deps: ToolDeps, limits: RenderingLimits) -> BaseTool:
             return failed_with(UNKNOWN_NOTES)
         scope = NoteScopeVo(context.turn.workspace_id, chosen or allowed.note_ids)
         agendas = deps.agendas
-        per_query = await gather_queries(
-            [context.read(agendas.find_similar(scope, q, limits.search_hits)) for q in asked]
+        per_query, partial = await run_queries(
+            asked,
+            lambda query: context.read(agendas.find_similar(scope, query, limits.search_hits)),
         )
         found: list[FoundAgendaDto] = fuse_lists(per_query)[: limits.search_hits]
         if not found:
-            return succeeded_with("", found=0, notice=NOTHING_FOUND)
+            return succeeded_with("", found=0, notice=f"{partial} {NOTHING_FOUND}".strip())
         titles = {brief.note_id: brief.title for brief in allowed.notes}
-        return succeeded_with(_render_found(found, titles, context), found=len(found))
+        return succeeded_with(
+            _render_found(found, titles, context), found=len(found), notice=partial
+        )
 
     return agendas_search
 
