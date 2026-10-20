@@ -2,6 +2,8 @@
 
 from typing import Literal
 
+from pydantic import Field
+
 from heymoa.application.dto.notes import NoteSummaryDto
 from heymoa.infrastructure.server.schemas.base import ServerBody
 
@@ -16,7 +18,7 @@ class _AgendaBody(ServerBody):
     title: str
     summary: str | None
     description: list[_TextBody]
-    sentences: list[_TextBody]
+    sentences: list[_TextBody] = Field(default_factory=list)
     conclusions: list[_TextBody]
     open_items: list[_TextBody]
 

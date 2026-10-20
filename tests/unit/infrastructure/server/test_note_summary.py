@@ -225,7 +225,18 @@ async def test_요약_HTTP_실패는_전체_전사나_요약_없음으로_대체
     ]
 
 
-async def test_정본_문자열과_이전_문장형_안건_설명을_그대로_싣는다() -> None:
+@pytest.mark.parametrize(
+    ("description", "legacy_fields", "expected_description"),
+    [
+        ([], {"sentences": [{"text": "저장된 옛 설명"}]}, "저장된 옛 설명"),
+        ([{"text": "설명 전문 첫 줄\n둘째 줄"}], {}, "설명 전문 첫 줄\n둘째 줄"),
+    ],
+)
+async def test_정본_문자열과_신구_안건_설명을_그대로_싣는다(
+    description: list[dict[str, str]],
+    legacy_fields: dict[str, Any],
+    expected_description: str,
+) -> None:
     data = {
         "status": "SUCCEEDED",
         "headline": {"text": "  배포 <금요일> & 다음 주\t"},
@@ -234,8 +245,8 @@ async def test_정본_문자열과_이전_문장형_안건_설명을_그대로_�
             {
                 "title": "안건 원문",
                 "summary": None,
-                "description": [],
-                "sentences": [{"text": "저장된 옛 설명"}],
+                "description": description,
+                **legacy_fields,
                 "conclusions": [{"text": "확정 원문"}],
                 "openItems": [{"text": "미정 원문"}],
             }
@@ -245,5 +256,13 @@ async def test_정본_문자열과_이전_문장형_안건_설명을_그대로_�
 
     assert summary is not None and summary.overview == (
         "  배포 <금요일> & 다음 주\t\n첫 줄\n둘째 줄\n### 안건 원문\n"
-        "저장된 옛 설명\n결론: 확정 원문\n남은 일: 미정 원문"
+        f"{expected_description}\n결론: 확정 원문\n남은 일: 미정 원문"
     )
+
+
+@pytest.mark.parametrize("sentences", [None, "문자열", [{"text": None}]])
+async def test_잘못된_옛_문장_필드는_계약오류로_처리한다(sentences: Any) -> None:
+    data = SUMMARY | {"agendas": [SUMMARY["agendas"][0] | {"sentences": sentences}]}
+
+    with pytest.raises(ContextUnavailableError):
+        await _source(data, []).read_summary(NOTE_ID, turn())
