@@ -198,6 +198,9 @@ def build_read(op: ReadOp, deps: ToolDeps, max_chars: int) -> BaseTool:
                 data = meeting_labels(data, context.references, ids.get("source_note_id"))
         except AgentApiError as error:
             return failed_with(_READ_FAILURES[error.failure], detail=error.detail)
+        if note_id := ids.get("note_id"):
+            label = context.references.notes.label_of(note_id)
+            context.read_notes[note_id] = context.references.screen_name(label)
         if "/query/" in op.path and isinstance(data, Mapping):
             return render_page(data, op.rows, max_chars)
         return succeeded_with(json.dumps(data, ensure_ascii=False), found=count_rows(data, op.rows))
