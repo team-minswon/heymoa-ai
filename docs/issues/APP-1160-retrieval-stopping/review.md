@@ -163,3 +163,25 @@ benchmark347PASS와 새 서버 pair103PASS는 마감 단계에서 exact e896로 
 Claude CLI 분담 점검은 실제 PR base414f와 대상eca의 실행·맥락51파일/조회82파일을 나눠 시작했지만, 두 실행 모두429 `usage_limit_reached`로 종료했다(exit1/is_error=true/valid=false). 각각264.24초·267.51초이고 유효한 지적·합의 결과는 없다. 동일 한도에 대한 재시도1회도2.96초 만에 같은 오류로 끝났다. CLI가 안내한 복구 예정은10월21일22시(KST)다. 이 실패를 P1·P2=0으로 기록하지 않으며 최종 전체 PR 리뷰는 미완료다. CLI 계정 비용 표시는 OpenRouter 제품 실험 원장과 별개다.
 
 실행 정본은 `/tmp/app1160-final-pr/review-orchestration.json`, `review-retrieval.json`, `review-retry1-orchestration.json`과 각 response/result다. 같은 제공자 CLI로 자동 대체하지 않는 교차 리뷰 규칙에 따라 사용자에게 한도/계정 복구 또는 검토 경로 지정을 요청했다. 후속 전체 범위·정확한 대상 SHA·P1/P2 판정은 PR 검토 댓글에 연결하며, 이 준비 기록을 최종 합의로 세지 않는다.
+
+## 12회차 — 사용자 승인 Codex 전체 PR 검토와 P2 수정
+
+사용자가 Claude 한도 실패 뒤 Codex 대체를 명시했다. 서버 작업 pane이 독립 Codex CLI로 실제 PR base `414f1555..808232dc` 전체138파일과 호출 경로를 검토했다. exit0,441.24초, HEAD 동일·clean이며 P1 0/P2 2로 합의하지 않았다. [전문·수용 기록](https://github.com/team-minswon/heymoa-ai/pull/277#issuecomment-6283079189), `/tmp/app1160-codex-final-pr-review/result.md`와 `run.json`을 정본으로 남겼다. 이전 Claude 실패를 성공으로 바꾸지 않는다.
+
+- P2 두 건 모두 수용했다. `d011e99e`는 최근 전사와 화자 현황도 기존 턴 조회 창구의 Task·shield·종료 취소에 포함한다. 최근 전사는 `(note_id, limit)`으로 구분하고 실패도 같은 턴에 다시 읽지 않는다. 턴을 넘는 캐시·새 락·자료 버전·원장은 없다.
+- 최종 제품 `f927c1ca`는 성공한 v2 회의 query의 원문과 outgoing 연결 출발 회의를 기존 `read_notes`에 등록한다. 최종 `message_end.refs`로 이어지며 제목을 위한 추가 HTTP는 없다. 실패·역할 거절·v1 헤더 조회와 outgoing의 다른 끝점 헤더는 읽은 원문으로 등록하지 않는다.
+- 독립 tester의 테스트 전용 `03df6687`·`14d610f1`에서 제품 src는f927과 동일하다. 관련54PASS×2, 소유 파일 Ruff/format/mypy exit0이다. 외부 고정808에서13FAIL/7PASS, 보조 task 정리 제거2FAIL, limit 키 합침1FAIL, 중간e6의 v1 헤더 등록1FAIL, 중간10의 outgoing 출발 누락1FAIL/실패 음성1PASS를 확인했다. 원시는 `/tmp/app1160-final-p2-tester/`이며 현재 제품을 일시 되돌리지 않았다. 19사례 추가·삭제0이다.
+
+| 재검사 | 실제 대상과 결과 |
+|---|---|
+| 정적4종·명시 계약·benchmark | exact14d610f1에서 모두exit0, 계약16PASS·benchmark347PASS |
+| 전체 pytest | exact14d610f1,5220PASS/기존xfail1/경고12/1658deselected. 기존 포트0·별도 project를 사용했고 실제 DB 포트55004와 건강 상태를 별도 기록 |
+| 최종 pair | tests14d610f1·제품f927·serverb752,103PASS/실패·오류·skip0. AI image8799e502·server0a11cecf, host ports0·fake-model·로컬SQS·수정 소스/프롬프트 hash 대조 |
+
+재검사 정본은 `/tmp/app1160-final-p2/`의 각 JSON/log/XML이다. 중간10의pair103도 보존하지만 outgoing 보완 후 실행으로 이월하지 않는다. 실제 모델 실행·의미적 성공 기준 통과가 아니라 코드·Task 수명·근거 전달·실서버 계약 회귀다.
+
+사용자의 rules·과한 검증 재확인 지시에 따라 `writing-code`·`ai-slop`·`contracts`·`security`·`concurrency`를 대조했다. 모델 인자와 원시 서버 응답 경계의 계약 검사는 유지하고, 내부 값을 다시 원본에 검증하는 I/O나 새 인증·검증 계층은 추가하지 않았다. 이번 수정도 기존 조회 재사용과 성공 근거 등록만 복구한다. 최종 독립 전체 검토에서도 이 범위를 확인한다.
+
+숫자 canonical ID `0000000000001`이 기존 `_split`에서 N1로 먼저 해석되는 반례는 base414f에도 같은 순서가 있어 기존 결함으로 분리했다. 외부 원시만 보존하고 일반 회귀·새xfail·제품 수정으로 이번 범위를 넓히지 않았다. spec12의 기존 FAIL1/PARTIAL9/한정PASS1/NOT_RUN1, missing 소실·이름 오류·최종 자유 모델 미실행은 유지한다.
+
+이 기록은 P2 수정·게이트를 마친 최종 전체 재검토 전 checkpoint다. 마지막 회차는 이 문서를 포함한 clean HEAD를 실제 PR base와 대조하고 전문·실행 SHA·잔여 P1/P2·합의를 PR 댓글과 외부 run/result에 남긴다. 기록을 위해 검토 후 HEAD를 다시 바꾸지 않는다. 사용자가 이후 dev 병합과 server→AI 배포를 명시했으며, 최종 합의 전에는 실행하지 않는다.
