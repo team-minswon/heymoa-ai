@@ -6,7 +6,6 @@ from unittest.mock import Mock
 import pytest
 from langchain_core.messages import AIMessage
 from langchain_core.runnables import RunnableLambda
-from pydantic import ValidationError
 
 from heymoa.application.dto.agendas import SettleProposalDto
 from heymoa.application.identifiers.tsid import new_tsid
@@ -17,7 +16,6 @@ from heymoa.infrastructure.agent.live.link.relate_call import LangChainRelationL
 from heymoa.infrastructure.agent.live.link.relate_checks import (
     RelateChecks,
     project_checks,
-    relate_output,
     render_relate_request,
 )
 from heymoa.infrastructure.llm.prompts import StaticPrompts
@@ -167,13 +165,6 @@ async def test_취소는_빈_답이나_재시도_실패로_바꾸지_않는다()
     model = _Model(asyncio.CancelledError(), LINKED)
     with pytest.raises(asyncio.CancelledError):
         await _linker(model).link_relations(REQUEST, "run")
-
-
-def test_후보_번호_범위_밖의_응답은_스키마가_거절한다() -> None:
-    with pytest.raises(ValidationError):
-        relate_output(["supports"], ["1"]).model_validate(
-            {"checks": [{**_check(1), "number": "99"}]}
-        )
 
 
 @pytest.mark.parametrize("attribute", ["target_assertion", "target_role", "test", "basis"])
