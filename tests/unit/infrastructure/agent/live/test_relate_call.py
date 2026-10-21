@@ -23,6 +23,7 @@ from heymoa.infrastructure.llm.prompts import StaticPrompts
 from heymoa.infrastructure.llm.registry import ModelRegistry
 from heymoa.infrastructure.observability.model_references import UnknownReferenceObserver
 from heymoa.infrastructure.policies.loading import load_policies
+from tests.unit.infrastructure.observability.test_model_references import _observer, _points
 
 A = SettleProposalDto(new_tsid(), ProposalKind.INSIGHT, "단가가 낮다", (1,), "", "싸요")
 B = SettleProposalDto(new_tsid(), ProposalKind.DECISION, "공급사를 바꾼다", (2,), "", "바꿉시다")
@@ -258,3 +259,16 @@ async def test_후보밖_번호로_버린_답을_관계_호출_지점으로_센�
     )
     await linker.link_relations(REQUEST, "run")
     references.report_unknown.assert_called_once_with("live-relate")
+
+
+async def test_후보밖_번호가_시도를_다_쓰면_빈_답이고_버린_답마다_센다() -> None:
+    observer, reader = _observer()
+    unknown = {"checks": [*LINKED["checks"], _check("99")]}
+    model = _Model(unknown, unknown, unknown)
+    registry = Mock(spec=ModelRegistry)
+    registry.chat_model.return_value = model
+    linker = LangChainRelationLinker(
+        POLICIES.agendas.relation, 3, registry, StaticPrompts(POLICIES.prompt_fallbacks), observer
+    )
+    answer = await linker.link_relations(REQUEST, "run")
+    assert (answer, _points(reader)) == (None, {"live-relate": 3})

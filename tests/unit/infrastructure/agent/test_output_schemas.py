@@ -15,6 +15,7 @@ from heymoa.application.dto.meeting_analysis.meeting_links import (
     AgendaLinkInputDto,
     AgendaSketchDto,
 )
+from heymoa.infrastructure.agent.agendas.model_io import SettleOutput
 from heymoa.infrastructure.agent.analysis.meeting_links import (
     agenda_link_output,
     link_candidate_output,
@@ -70,3 +71,15 @@ def test_관계_판정_출력은_번호와_근거와_판정만_요구합니다()
         {"number", "basis", "verdict"},
         {"number", "basis", "verdict"},
     )
+
+
+@pytest.mark.parametrize(
+    ("schema", "definition", "field"),
+    [(SettleOutput, "MemberOutput", "p"), (RelateChecks, "RelateCheck", "number")],
+)
+def test_번호_필드는_enum_없는_문자열이라_입력_개수에_묶이지_않습니다(
+    schema: type[BaseModel], definition: str, field: str
+) -> None:
+    """번호를 enum 으로 고정하면 상한보다 긴 입력의 뒤쪽 번호를 모델이 아예 못 냅니다."""
+    prop = schema.model_json_schema()["$defs"][definition]["properties"][field]
+    assert (prop.get("type"), "enum" in prop) == ("string", False)

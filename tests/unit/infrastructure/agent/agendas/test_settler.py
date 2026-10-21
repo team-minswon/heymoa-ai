@@ -6,6 +6,7 @@ from unittest.mock import Mock
 import pytest
 from langchain_core.messages import AIMessage
 from langchain_core.runnables import RunnableLambda
+from tests.unit.infrastructure.observability.test_model_references import _observer, _points
 
 from heymoa.application.dto.agendas import SettleAnswerDto, SettleProposalDto, SettleRequestDto
 from heymoa.application.identifiers.tsid import new_tsid
@@ -190,3 +191,21 @@ async def test_입력에_없는_명제_번호가_섞인_답은_통째로_다시_
     answer = await _settler(model, references=references).settle_agendas(REQUEST, "run")
     assert (model.calls, answer is not None) == (2, True)
     references.report_unknown.assert_called_once_with("live-agenda")
+
+
+async def test_회의_뒤_최종의_캐시_키는_실행마다_갈린다() -> None:
+    """회의 뒤 최종은 실행 id 로 적중을 묶습니다. 범위가 빠지면 모든 회의가 한 키로 섞입니다."""
+    model = Model(SETTLED, SETTLED)
+    settler = _settler(model, call_site="agenda-final")
+    await settler.settle_agendas(REQUEST, "0HZX2K7M9Q4AF")
+    await settler.settle_agendas(REQUEST, "0HZX2K7M9Q4AH")
+    keys = [kwargs["prompt_cache_key"] for _, kwargs in model.requests]
+    assert keys[0] != keys[1]
+
+
+async def test_없는_명제_번호가_시도를_다_쓰면_빈_답이고_버린_답마다_센다() -> None:
+    unknown = {**SETTLED, "members": [{"p": "P9", "agenda": 1}]}
+    observer, reader = _observer()
+    model = Model(unknown, unknown, unknown)
+    answer = await _settler(model, references=observer).settle_agendas(REQUEST, "run")
+    assert (answer, _points(reader)) == (None, {"live-agenda": 3})

@@ -87,9 +87,9 @@ def test_키는_회의_프롬프트_강도로_갈린다() -> None:
 
 def test_키는_provider_상한_안에_들어간다() -> None:
     """넘으면 400 으로 cycle 이 죽습니다. 겹쳐도 최악은 캐시 미스입니다."""
-    long_note = _key(prompt_version="sha256:" + "c" * 200)
+    long = cache_key("agenda-final-" + "c" * 60, "gpt-5.6-luna/minimal", "sha256:aaaa", "r" * 60)
 
-    assert len(long_note) <= MAX_CACHE_KEY
+    assert len(long) <= MAX_CACHE_KEY
 
 
 def test_서로_다른_cycle_에서_user_입력만_달라진다() -> None:
