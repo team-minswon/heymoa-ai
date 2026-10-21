@@ -5,7 +5,7 @@
 - 프로젝트 브랜치: `pro-48/명제-관계-온톨로지-재정립`
 - APP 브랜치: `feat/app-1271/live-relation-types` ← `origin/pro-48/명제-관계-온톨로지-재정립`
 - 기준선 정렬: 기존 PRO 브랜치에서 현재 요약 계약 검사 두 건이 실패함을 재현해 `origin/dev`를 병합했다. 리뷰는 `origin/dev` 대비 이 이슈의 변경을 확인한다.
-- 병합: APP → PRO squash, PRO → dev rebase. 구현 diff의 사용자 확인 뒤 진행한다.
+- 병합 대상: 독립 이슈의 최종 PR은 최신 `dev`를 기준으로 검토한다. 기존 PRO 브랜치는 수정하지 않고 병합도 실행하지 않는다.
 - 검증: `uv run ruff check . && uv run mypy && uv run lint-imports --cache-dir .cache/import-linter && uv run pytest`
 
 ## spec 검토 결과
@@ -23,7 +23,7 @@
 | 파일 | 지금 무엇인가 | 무엇으로 바뀌나 |
 |---|---|---|
 | `application/dto/relations.py` | 결정·사실·찬반만 전달 | 종류·방향별 후보와 판정, 미판정 명제를 전달 |
-| `application/services/live_link/relation_candidates.py` | 결정 이유·시간순으로 제한 | 기존 검색 구조에서 관계 정책에 맞는 어느 방향이든 후보로 허용 |
+| `application/services/live_link/relation_candidates.py` | 결정 이유·시간순으로 제한 | 검색 상한 적용 전에 실제 관계의 끝점 규칙을 어느 방향으로든 검사 |
 | `application/services/live_link/relation_request.py` | 신규 | 제한 후보 구성과 검증된 typed 간선 변환 |
 | `application/services/live_link/relation_link.py` | FOR를 SUPPORTS로만 저장 | 실제 관계 종류로 제안하고 부분 미판정은 처리 완료에서 제외 |
 | `infrastructure/agent/live/link/relate_checks.py` | 신규 | 검사표 스키마·입력 렌더·칸별 결과 검증 |
@@ -43,7 +43,7 @@
 - 검증: `uv run pytest tests/unit/application/live_link tests/unit/infrastructure/agent/live/test_relate_call.py tests/unit/infrastructure/agent/test_output_schemas.py tests/unit/infrastructure/policies tests/unit/infrastructure/server/test_relation_ledger.py`와 마지막 관문의 전체 검사.
 - 되돌리기: 이 변경 커밋을 revert한다. 적용 중인 새 checkpoint는 먼저 비워야 하며 이미 저장한 관계는 원장에 남는다.
 
-구현 단계는 하나다. 사용자가 명시한 테스트까지 수행해 diff와 실제 결과를 함께 제시한다. 사용자 diff 확인 전 구현 커밋을 push하거나 병합하지 않는다.
+구현 단계는 하나다. 사용자가 구현·테스트·피어 리뷰를 마치고 병합 직전까지 진행하도록 요청했다. 검증한 브랜치를 PR에 올려 실제 diff와 결과를 제시하며 병합은 실행하지 않는다.
 
 ## 마지막 관문
 

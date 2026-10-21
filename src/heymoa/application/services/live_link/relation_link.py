@@ -180,7 +180,9 @@ class RelationLinkSteps:
         }
         prior = await self._agendas.load_agendas(note.note_id)
         candidates_policy = self._policy.relation_candidates
-        picked = pick_candidates(new, older, similarities, prior, candidates_policy)
+        picked = pick_candidates(
+            new, older, similarities, prior, candidates_policy, self._relations
+        )
         if not picked:
             return RelateAnswerDto(())
         request = build_relate_request(new, older, picked, self._relations)

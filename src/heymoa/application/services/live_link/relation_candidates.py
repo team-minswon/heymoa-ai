@@ -11,6 +11,7 @@ from collections.abc import Mapping, Sequence
 from heymoa.application.dto.agendas import NoteAgendasDto, SettleProposalDto
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.policies.agendas import RelationCandidatePolicy
+from heymoa.application.policies.relations import RelationPolicy
 
 __all__ = ["pick_candidates"]
 
@@ -18,12 +19,13 @@ type Similarities = Mapping[Tsid, Mapping[Tsid, float]]
 """새 명제 id → (다른 명제 id → 의미 유사도)."""
 
 
-def pick_candidates(
+def pick_candidates(  # noqa: PLR0913 — 검색 예산과 관계 끝점 정책을 각각 받습니다
     new: Sequence[SettleProposalDto],
     older: Sequence[SettleProposalDto],
     similarities: Similarities,
     agendas: NoteAgendasDto,
     policy: RelationCandidatePolicy,
+    relations: RelationPolicy,
 ) -> dict[Tsid, tuple[Tsid, ...]]:
     """새 명제 id → 후보 id 들입니다. 후보가 하나도 없는 새 명제는 빠집니다.
 
@@ -35,10 +37,11 @@ def pick_candidates(
     """
     picked: dict[Tsid, tuple[Tsid, ...]] = {}
     for item in new:
-        near = [o.id for o in new if o.id != item.id and _linkable(item, o, policy)]
-        grouped = _agenda_members(item, older, similarities, agendas, policy)
+        eligible = [o for o in older if _linkable(item, o, policy, relations)]
+        near = [o.id for o in new if o.id != item.id and _linkable(item, o, policy, relations)]
+        grouped = _agenda_members(item, eligible, similarities, agendas, policy)
         taken = set(near) | set(grouped)
-        pool = [o for o in older if o.id not in taken and _linkable(item, o, policy)]
+        pool = [o for o in eligible if o.id not in taken]
         searched = _search(item, pool, similarities.get(item.id, {}), policy)
         chosen = tuple(dict.fromkeys([*near, *grouped, *searched]))[: policy.max_candidates]
         if chosen:
@@ -61,7 +64,7 @@ def _agenda_members(
         groups,
         key=lambda g: -statistics.fmean(near_item.get(o.id, 0.0) for o in g),
     )[: policy.agenda_groups]
-    return [o.id for g in closest for o in g if _linkable(item, o, policy)]
+    return [o.id for g in closest for o in g]
 
 
 def _search(
@@ -95,8 +98,17 @@ def _standardized(values: Sequence[float]) -> list[float]:
     return [(v - mean) / spread if spread else 0.0 for v in values]
 
 
-def _linkable(a: SettleProposalDto, b: SettleProposalDto, policy: RelationCandidatePolicy) -> bool:
-    """출발·도착이 어느 방향이든 검색합니다. 실제 관계별 끝점 검사는 요청 조립에서 합니다."""
-    return (a.kind in policy.sources and b.kind in policy.targets) or (
+def _linkable(
+    a: SettleProposalDto,
+    b: SettleProposalDto,
+    policy: RelationCandidatePolicy,
+    relations: RelationPolicy,
+) -> bool:
+    """실제 관계가 가능한 종류 쌍만 검색 예산을 사용합니다. 시간순으로 방향을 제한하지 않습니다."""
+    searchable = (a.kind in policy.sources and b.kind in policy.targets) or (
         b.kind in policy.sources and a.kind in policy.targets
+    )
+    return searchable and any(
+        rule.accepts(a.kind, b.kind) or rule.accepts(b.kind, a.kind)
+        for rule in relations.relations.values()
     )

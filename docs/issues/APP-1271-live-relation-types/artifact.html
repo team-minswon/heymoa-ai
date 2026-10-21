@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>APP-1271 · 실시간 명제 관계 7종 복원</title>
+<style>
+body{margin:0;background:#f5f6f8;color:#202833;font:16px/1.7 system-ui,sans-serif}
+main{max-width:1000px;margin:auto;padding:40px 24px}h1{font-size:30px;line-height:1.4}h2{font-size:21px;margin-top:30px}
+section{background:white;padding:24px;border:1px solid #dce1e7;border-radius:12px;margin:20px 0}
+.flow{display:flex;flex-wrap:wrap;gap:12px;align-items:center}.flow span{background:#edf2fa;padding:10px;border-radius:8px}
+table{width:100%;border-collapse:collapse}th,td{padding:10px;text-align:left;border-bottom:1px solid #e1e5ec;vertical-align:top}
+code{font-size:14px;color:#244e79}a{color:#244e79}.note{border-left:4px solid #a46e12;padding-left:16px}
+@media(max-width:600px){main{padding:16px}section{padding:16px}table{font-size:14px}th,td{padding:6px}}
+</style>
+<main>
+<p>APP-1271 · heymoa-ai</p>
+<h1>실시간 명제 관계 7종 복원</h1>
+<p>회의에서 무엇을 정했는지와 함께 결정의 이유, 위험, 대응, 실행과 진행을 찾도록 명제 사이의 연결을 보존합니다.</p>
+<section>
+<h2>현재 문제와 변경</h2>
+<p>기존 처리는 결정의 이유만 후보로 잡고 FOR 판정만 SUPPORTS로 저장했습니다. 모델이 선택 자체의 위험을 내놓아도 저장 단계에서 사라졌습니다. 질문에 대한 답이나 작업의 진행도 후보에서 빠졌습니다.</p>
+<div class="flow" aria-label="변경 후 관계 처리 흐름">
+<span>기존 리트리버</span> → <span>실제 관계가 가능한 종류·방향 검사</span> →
+<span>제한된 후보의 검사표</span> → <span>종류·방향을 보존한 원장 제안</span>
+</div>
+<p>같은 창의 명제, 가까운 직전 안건의 소속, 가중치 검색을 사용합니다. 관계가 불가능한 종류 쌍은 검색 상한을 쓰지 않습니다. 명제나 안건을 다시 생성하지 않습니다.</p>
+</section>
+<section>
+<h2>보존하는 관계</h2>
+<table>
+<thead><tr><th>종류</th><th>답하려는 질문</th><th>방향과 경계</th></tr></thead>
+<tbody>
+<tr><td><code>SUPPORTS</code></td><td>왜 필요하고 왜 이 선택인가요?</td><td>근거 → 목표·선택·판단. 방법의 이점을 목표의 필요로 바꾸지 않습니다.</td></tr>
+<tr><td><code>CHALLENGES</code></td><td>그 선택의 위험·반례는 무엇인가요?</td><td>반대 근거 → 해당 선택·판단. 버린 대안의 단점과 구분합니다.</td></tr>
+<tr><td><code>EXPLAINS</code></td><td>이 현상이 왜 발생했나요?</td><td>원인 → 실제 현상·원인 질문. 해결책이나 시간상 선행만으로 잇지 않습니다.</td></tr>
+<tr><td><code>ADDRESSES</code></td><td>문제에 어떤 답·대응이 나왔나요?</td><td>답·대응 → 문제·질문. 일부 답을 허용하며 자동 해결하지 않습니다.</td></tr>
+<tr><td><code>IMPLEMENTS</code></td><td>결정을 어떤 작업으로 실행하나요?</td><td>수행 작업 → 결정. 같은 주제의 별도 작업은 제외합니다.</td></tr>
+<tr><td><code>DETAILS</code></td><td>구체적인 조건·값·방법은 무엇인가요?</td><td>구체 명제 → 같은 종류의 포괄 명제. 반복과 다른 측면을 제외합니다.</td></tr>
+<tr><td><code>UPDATES</code></td><td>바로 그 대상이 어디까지 진행됐나요?</td><td>현재 진행·결과·실패 → 해당 대상. 미래 계획만으로 갱신하거나 자동 완료하지 않습니다.</td></tr>
+</tbody>
+</table>
+</section>
+<section>
+<h2>누락과 실패 처리</h2>
+<p>명제 본문의 의미 범위를 먼저 고정하고 대상·측면·조건·시점·역할을 확인합니다. 인용 발화의 별도 주장을 빌려 명제 뜻을 바꾸지 않습니다. 후보마다 VALID·INVALID·INSUFFICIENT를 구분하고 유효한 관계만 정책의 상한으로 남깁니다.</p>
+<p>누락·충돌·빈 근거는 미판정으로 구분합니다. 정상 판정은 보존하고 해당 새 명제는 처리 완료로 넘기지 않아 다음 연결 주기에서 다시 볼 수 있게 합니다. 잘못된 JSON 전체를 정상 행만 골라 부분 채택하지 않습니다.</p>
+<p>기존 SUPPORTS checkpoint를 읽으며 원장 멱등성과 사람의 기각을 유지합니다. 질문이 한꺼번에 많아도 질문끼리 검색 상한을 채워 실제 답을 밀어내지 않는 회귀 사례를 포함합니다.</p>
+</section>
+<section>
+<h2>검증 범위와 병합 전 상태</h2>
+<p>7종의 후보 구성부터 원장 저장 요청까지 종류·방향이 유지되는지 확인합니다. 후보 밖 연결, 잘못된 방향, 중복, 부분 미판정 재처리, 취소, 일시 실패와 구형 checkpoint도 검사합니다. 실제 실행 결과와 고정 대상 SHA는 PR의 검증 기록을 따릅니다.</p>
+<p class="note">이번 검증은 코드 동작과 회귀 검사입니다. 실제 모델 품질을 다시 측정한 결과가 아니며, 기존 실험의 정확도·정밀도 목표를 새 코드가 달성했다고 주장하지 않습니다.</p>
+<p>Luna none을 유지합니다. server·web·DB와 운영 배포는 변경하지 않습니다. 새 checkpoint 형식을 옛 코드가 읽지 못하므로 실제 배포·되돌리기 때 적용 대기 구간을 먼저 비우는 절차가 필요합니다.</p>
+</section>
+<p><a href="https://linear.app/minswon/issue/APP-1271">Linear 이슈</a> · <a href="plan.md">구현 계획</a></p>
+</main>
+</html>
