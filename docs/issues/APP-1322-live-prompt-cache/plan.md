@@ -82,6 +82,13 @@
   - 실제 호출: 운영 경로(`ModelRegistry` → `GatewayChatOpenAI`, 스트리밍, 운영 라우팅)로 같은 노트에 입력을 늘려 세 번 부르면 2회째부터 캐시 읽기가 0보다 크다(안건·관계)
 - 되돌리기: 이 커밋만 revert 하면 된다
 
+### 6. 같은 배포에 싣는 지시문 둘 (사용자 결정 10-22)
+
+- `meeting/agenda-chain`: 입력 칸을 `[A]`·`[B]`로, 예시 사슬을 `[A1]→[A2]→[A3]`로 바꾼다. 영어 회의를 대비해 언어에 묶이지 않는 표기로 바꾸는 것이다. tune 11회의 2회차씩 쌍별 일치율이 94.5~95.0%로, 같은 지시문 재실행(95.1~95.3%)과 같았다 (`~/heymoa-experiments/agenda-bracket-20261022`)
+- `live/relate_inline`: 「명시적 연결」 v7로 바꾼다. `[s]`·`[t]` 표기를 쓰고, 해석을 거쳐야 보이는 연결은 만들지 않는다. v7 정답지 기준 정밀도는 50~53%에서 77~83%로 오르고 재현율은 62%에서 34%로 내려간다. 사용자가 정밀도 쪽을 골랐다 (`~/heymoa-experiments/relation-precise-20261022`)
+- 검증: 운영 경로로 실제 호출한 결과, 새 지시문에서도 2회째부터 캐시를 읽었다(안건 1,215토큰, 관계 2,966토큰)
+- 되돌리기: `prompts.yml`의 두 항목만 되돌려 다시 배포한다
+
 ## 마지막 관문
 
 4단계를 마친 뒤, PR을 열기 전에 검증 전문(`uv run ruff check . && uv run mypy && uv run lint-imports --cache-dir .cache/import-linter && uv run pytest`)을 한 번 통째로 돌린다. 이 레포는 PR을 쓰므로 CI가 한 번 더 돈다. 통과하면 tester와 피어 리뷰로 넘긴다.
