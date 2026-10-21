@@ -72,3 +72,10 @@ def test_안내_절은_첫_슬롯_앞에_끼운다() -> None:
 def test_슬롯이_없는_지시문에도_안내_절이_빠지지_않는다() -> None:
     """근거 자리가 없는 지시문이어도 안내 절은 지시 뒤에 붙어야 합니다."""
     assert insert_before_slots("지시", "# 지금 화면\n안내").endswith("# 지금 화면\n안내\n")
+
+
+def test_채운_본문의_메시지_종류는_부르는_쪽이_정한다() -> None:
+    """입력이 호출마다 바뀌는 자리는 사람 메시지로 보내야 지시문까지 캐시를 다시 씁니다."""
+    _, shared = assemble("지시\n{{input}}", {"input": "입력"}, filled_as=HumanMessage)
+
+    assert isinstance(shared[0], HumanMessage)

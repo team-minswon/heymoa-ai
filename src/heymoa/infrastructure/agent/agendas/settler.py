@@ -143,7 +143,9 @@ class LangChainAgendaSettler:
                 self._call_site, configured_model_version(self._spec), prompt.version, run_key
             ),
         )
-        messages = assemble(prompt.text, {_INPUT_SLOT: rendered}, trailing=HumanMessage)
+        messages = assemble(
+            prompt.text, {_INPUT_SLOT: rendered}, filled_as=HumanMessage, trailing=HumanMessage
+        )
         async with self._call_limit, asyncio.timeout(self._spec.timeout_seconds):
             return await call_linked(runnable, prompt, *messages, (), config)
 

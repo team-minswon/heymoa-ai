@@ -32,6 +32,7 @@ def assemble(
     text: str,
     sections: Sections,
     *,
+    filled_as: Callable[[str], BaseMessage] = SystemMessage,
     trailing: Callable[[str], BaseMessage] = SystemMessage,
 ) -> tuple[Stable, PerRun]:
     """본문과 섹션을 캐시 축에 맞춰 두 자리로 나눕니다.
@@ -39,6 +40,8 @@ def assemble(
     Args:
         text: 프롬프트 본문. 슬롯이 있을 수도 없을 수도 있습니다.
         sections: 이번 실행의 근거. 빈 본문은 슬롯을 비우고 뒤에도 안 붙습니다.
+        filled_as: 슬롯을 채운 뒤 본문의 메시지 종류. 자동 캐시는 마지막 사람 메시지 앞까지를
+            다시 쓰므로, 입력이 호출마다 바뀌는 자리는 `HumanMessage` 를 줍니다.
         trailing: 슬롯이 안 부른 섹션을 뒤에 붙일 때의 메시지 종류. 분석은 전사를 사람
             메시지로 넘겨 왔으므로 그쪽이 `HumanMessage` 를 줍니다.
     """
@@ -54,7 +57,7 @@ def assemble(
         return sections.get(match.group(1), "")
 
     filled = _BLANK_RUN.sub("\n\n", SLOT.sub(fill, tail)).strip()
-    messages: list[BaseMessage] = [SystemMessage(filled)] if filled else []
+    messages: list[BaseMessage] = [filled_as(filled)] if filled else []
     messages.extend(trailing(body) for name, body in sections.items() if name not in used and body)
     return stable(SystemMessage(head)), per_run(*messages)
 
