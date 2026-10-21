@@ -18,18 +18,22 @@ from heymoa.application.policies.meeting_analysis import MeetingCall
 from heymoa.infrastructure.agent.live.link.relate_checks import (
     RelateChecks,
     project_checks,
-    relate_output,
     render_relate_request,
 )
 from heymoa.infrastructure.llm.failures import FailureKind, translate
+from heymoa.infrastructure.llm.prompt_cache import cache_key
 from heymoa.infrastructure.llm.prompts import PromptSource, call_linked
 from heymoa.infrastructure.llm.registry import ModelRegistry
 from heymoa.infrastructure.llm.template import assemble
 from heymoa.infrastructure.observability import ABORTED, ERROR, MODEL, OK, measure
+from heymoa.infrastructure.observability.model_references import UnknownReferenceObserver
+from heymoa.infrastructure.policies.live import configured_model_version
 
-__all__ = ["LangChainRelationLinker", "relate_output", "render_relate_request"]
+__all__ = ["LangChainRelationLinker", "render_relate_request"]
 
 logger = logging.getLogger(__name__)
+
+_CACHE_CALL = "live-relate"
 
 _TRANSIENT = frozenset(
     {
@@ -43,7 +47,12 @@ _TRANSIENT = frozenset(
 
 class LangChainRelationLinker:
     def __init__(
-        self, spec: MeetingCall, attempts: int, models: ModelRegistry, prompts: PromptSource
+        self,
+        spec: MeetingCall,
+        attempts: int,
+        models: ModelRegistry,
+        prompts: PromptSource,
+        references: UnknownReferenceObserver | None = None,
     ) -> None:
         """
         Args:
@@ -53,19 +62,19 @@ class LangChainRelationLinker:
         self._attempts = attempts
         self._models = models
         self._prompts = prompts
+        self._references = references or UnknownReferenceObserver()
+        self._references.register_call(_CACHE_CALL)
 
     async def link_relations(
         self, request: RelateRequestDto, run_key: str
     ) -> RelateAnswerDto | None:
-        numbers = [str(n) for n in range(1, len(request.candidates) + 1)]
-        if not numbers:
+        if not request.candidates:
             return RelateAnswerDto(())
-        schema = relate_output(numbers)
         rendered = render_relate_request(request)
         transient: Exception | None = None
         for attempt in range(1, self._attempts + 1):
             try:
-                output = await self._call_model(rendered, schema, run_key)
+                output = await self._call_model(rendered, run_key)
             except asyncio.CancelledError:
                 raise
             except Exception as error:
@@ -75,7 +84,9 @@ class LangChainRelationLinker:
                 transient = error
                 continue
             transient = None
-            if output is not None:
+            if output is not None and output.has_unknown_numbers(request):
+                self._references.report_unknown(_CACHE_CALL)
+            elif output is not None:
                 answer = project_checks(request, output)
                 if answer is not None:
                     return answer
@@ -84,13 +95,11 @@ class LangChainRelationLinker:
             raise LiveModelRetryableError("관계 호출이 일시 장애로 끝났습니다") from transient
         return None
 
-    async def _call_model(
-        self, rendered: str, schema: type[RelateChecks], run_key: str
-    ) -> RelateChecks | None:
+    async def _call_model(self, rendered: str, run_key: str) -> RelateChecks | None:
         with measure("live_relate", run_key) as metrics:
             try:
                 with metrics.stage(MODEL):
-                    response = await self._invoke(rendered, schema, run_key)
+                    response = await self._invoke(rendered, run_key)
                 raw = response.get("raw") if isinstance(response, dict) else None
                 metrics.record_usage(getattr(raw, "usage_metadata", None), getattr(raw, "id", None))
             except asyncio.CancelledError:
@@ -104,14 +113,14 @@ class LangChainRelationLinker:
         parsed = response.get("parsed") if isinstance(response, dict) else None
         if isinstance(parsed, dict):
             try:
-                parsed = schema.model_validate(parsed)
+                parsed = RelateChecks.model_validate(parsed)
             except ValidationError:
                 return (
                     None  # 스키마를 강제하지 않는 공급자의 어긋난 답은 못 읽은 답으로 다시 부릅니다
                 )
         return parsed if isinstance(parsed, RelateChecks) else None
 
-    async def _invoke(self, rendered: str, schema: type[RelateChecks], run_key: str) -> Any:
+    async def _invoke(self, rendered: str, run_key: str) -> Any:
         model = self._models.chat_model(self._spec, max_retries=0)
         config: RunnableConfig = merge_configs(
             ensure_config(), {"run_name": "live-relate", "metadata": {"run_key": run_key}}
@@ -119,9 +128,12 @@ class LangChainRelationLinker:
         prompt = await self._prompts.resolve(self._spec.prompt)
         config["metadata"] = {**config["metadata"], "prompt_version": prompt.version}
         runnable = model.with_structured_output(
-            {"name": "RelateOutput", "schema": schema.model_json_schema()},
+            {"name": "RelateOutput", "schema": RelateChecks.model_json_schema()},
             method="json_schema",
             include_raw=True,
+            prompt_cache_key=cache_key(
+                _CACHE_CALL, configured_model_version(self._spec), prompt.version, run_key
+            ),
         )
         messages = assemble(prompt.text, {"input": rendered}, trailing=HumanMessage)
         async with asyncio.timeout(self._spec.timeout_seconds):

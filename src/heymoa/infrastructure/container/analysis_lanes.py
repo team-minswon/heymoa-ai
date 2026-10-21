@@ -60,6 +60,7 @@ from heymoa.infrastructure.observability.knowledge_graph import (
     TraversalObserver,
 )
 from heymoa.infrastructure.observability.meeting_analysis import MeetingAnalysisObserver
+from heymoa.infrastructure.observability.model_references import UnknownReferenceObserver
 from heymoa.infrastructure.observability.project_candidates import ProjectCandidatesObserver
 from heymoa.infrastructure.observability.project_knowledge import (
     KnowledgeReadObserver,
@@ -158,6 +159,8 @@ def build_meeting_analysis(
                     policies.agendas,
                     models,
                     prompts,
+                    call_site="agenda-final",
+                    references=UnknownReferenceObserver(),
                     call_limit=call_limit,
                     answer_reader=to_summary_answer,
                 ),

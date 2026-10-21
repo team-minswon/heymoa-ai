@@ -4,13 +4,13 @@ import json
 from collections import defaultdict
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, create_model
+from pydantic import BaseModel, ConfigDict
 
 from heymoa.application.dto.relations import RelateAnswerDto, RelateRequestDto
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.domain.value_objects.relation_lifecycle import RelationEdgeVo
 
-__all__ = ["RelateChecks", "project_checks", "relate_output", "render_relate_request"]
+__all__ = ["RelateChecks", "project_checks", "render_relate_request"]
 
 _CHECKS = {
     "supports": "s가 t의 실제 목표 필요·선택 이점·사실성 근거를 제공하나요?",
@@ -23,7 +23,7 @@ _CHECKS = {
 }
 
 
-class _Check(BaseModel):
+class RelateCheck(BaseModel):
     model_config = ConfigDict(extra="forbid")
     number: str
     basis: str
@@ -32,14 +32,12 @@ class _Check(BaseModel):
 
 class RelateChecks(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    checks: list[_Check]
+    checks: list[RelateCheck]
 
-
-def relate_output(numbers: list[str]) -> type[RelateChecks]:
-    check = create_model(
-        "RelateCheck", __base__=_Check, number=(Literal.__getitem__(tuple(numbers)), ...)
-    )
-    return create_model("RelateChecks", __base__=RelateChecks, checks=(list[check], ...))
+    def has_unknown_numbers(self, request: RelateRequestDto) -> bool:
+        """후보에 없는 번호가 섞였는지입니다. 섞인 답은 통째로 버리고 다시 부릅니다."""
+        numbers = {str(n) for n in range(1, len(request.candidates) + 1)}
+        return any(check.number not in numbers for check in self.checks)
 
 
 def render_relate_request(request: RelateRequestDto) -> str:
@@ -84,7 +82,7 @@ def render_relate_request(request: RelateRequestDto) -> str:
 
 def project_checks(request: RelateRequestDto, output: RelateChecks) -> RelateAnswerDto | None:
     """동일 판정은 합치고 누락·충돌・빈 근거는 미판정으로 남깁니다."""
-    cells: dict[str, list[_Check]] = defaultdict(list)
+    cells: dict[str, list[RelateCheck]] = defaultdict(list)
     for check in output.checks:
         cells[check.number].append(check)
     edges: list[RelationEdgeVo] = []
