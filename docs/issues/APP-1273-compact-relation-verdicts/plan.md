@@ -1,7 +1,7 @@
 # 후보별 본문과 짧은 관계 판정 반영 계획
 
 - 이슈: [APP-1273](https://linear.app/minswon/issue/APP-1273)
-- spec: docs docs/app-1273/inline-relation-verdicts:projects/PRO-48-명제-관계-온톨로지-재정립/spec/APP-1273/spec.md @ d5b153a0c2be4618e9dac83324c5d0936a0ee6be
+- spec: docs docs/app-1273/inline-relation-verdicts:projects/PRO-48-명제-관계-온톨로지-재정립/spec/APP-1273/spec.md @ 6574ae0322b0968441180ecaed144f6e2769cb93
 - 프로젝트 브랜치: 없음
 - APP 브랜치: fix/app-1273/inline-relation-verdicts ← origin/dev @ 0288b8db4
 - 반영: 사용자 후속 지시에 따라 pair test 성공·필수 검사·독립 검토 후 PR 없이 커밋 반영·운영 배포한다.
