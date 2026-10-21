@@ -1,7 +1,7 @@
 # 실시간 안건·관계 호출 프롬프트 캐시 복구 — 구현 순서
 
 - 이슈: [APP-1322](https://linear.app/minswon/issue/APP-1322)
-- spec: docs `docs/app-1322/live-prompt-cache:projects/PRO-48-명제-관계-온톨로지-재정립/spec/APP-1322/spec.md` @ `787b12a`
+- spec: docs `docs/app-1322/live-prompt-cache:projects/PRO-48-명제-관계-온톨로지-재정립/spec/APP-1322/spec.md` @ `783f234`
 - 프로젝트 브랜치: 없음 (사용자 결정: fix 단독 이슈라 프로젝트 브랜치를 거치지 않는다)
 - APP 브랜치: `fix/app-1322/live-prompt-cache` ← `dev`
 - 병합: APP → `dev` PR, squash. 마지막 관문과 피어 리뷰를 통과한 뒤
@@ -24,12 +24,12 @@
 | `src/heymoa/infrastructure/llm/prompt_cache.py` | (신규) | `cache_key`·`MAX_CACHE_KEY`를 `live/model_io/invoke.py`에서 옮겨 온다. 안건 settler(`agent/agendas`)가 live lane 내부를 import 하지 않도록 공용 `llm/`에 둔다. `cache_key`의 마지막 인자는 `Tsid` 대신 문자열 범위(노트 id 또는 실행 id)를 받고, `live-` 접두사는 `call` 인자로 옮긴다 |
 | `src/heymoa/infrastructure/agent/live/model_io/invoke.py` | `cache_key`·`MAX_CACHE_KEY`·`bind_structured_output`·`invoke_json` | `bind_structured_output`·`invoke_json`만 남는다. `bind_structured_output`은 `strict=True`를 고정으로 걸어 옮기지 않는다 — 안건·관계는 strict 없이 돌고 있어 옮겨 쓰면 동작이 바뀐다. 두 호출은 지금처럼 `with_structured_output`에 `prompt_cache_key=`만 더한다 |
 | `src/heymoa/infrastructure/agent/live/graph.py`, `live/precision.py` | `cache_key("context"…, note_id)` | `cache_key("live-context"…, note_id.to_string())`처럼 호출. 만들어지는 키 문자열은 지금과 같다 |
-| `src/heymoa/infrastructure/agent/agendas/model_io.py` | `settle_output(count)`가 `P1..Pn` enum을 만든다 | `p`가 문자열인 고정 `SettleOutput`. `settle_output`을 지우고 `SettleOutput`을 바로 쓴다. 버린 번호 수를 세는 함수 하나 추가 |
-| `src/heymoa/infrastructure/agent/agendas/settler.py` | `with_structured_output` 직접 호출, 키 없음 | 생성자에 호출 지점 이름과 버린 번호 카운터를 받는다. `with_structured_output(..., prompt_cache_key=cache_key(호출 지점, configured_model_version(spec), prompt.version, run_key))`. 답을 읽은 뒤 버린 번호 수를 카운터에 넘긴다 |
-| `src/heymoa/infrastructure/agent/live/link/relate_checks.py` | `relate_output(numbers)`가 `"1".."n"` enum을 만든다 | `relate_output(max_candidates)`: 정책 상한까지의 고정 enum. 실제 후보보다 큰 번호 수를 세는 함수 하나 추가 |
-| `src/heymoa/infrastructure/agent/live/link/relate_call.py` | 위와 같음 | 생성자에 후보 상한·카운터를 받고, 키는 `cache_key("live-relate", …, run_key)` |
-| `src/heymoa/infrastructure/observability/model_references.py` | (신규) | 카운터 `heymoa.model.unknown_reference`, 라벨 `call`. 생성할 때 받은 호출 지점마다 `add(0)`으로 계열을 먼저 만든다(`chat_turns.py`·`queue_consumer.py`와 같은 방식) |
-| `src/heymoa/infrastructure/container/live_lanes.py`, `analysis_lanes.py` | settler 둘·linker 하나, settler 하나 생성 | 호출 지점 이름(`live-agenda`·`live-agenda-close`·`agenda-final`·`live-relate`), 카운터 하나, `relation_candidates.max_candidates`를 넘긴다 |
+| `src/heymoa/infrastructure/agent/agendas/model_io.py` | `settle_output(count)`가 `P1..Pn` enum을 만든다 | `p`가 문자열인 고정 `SettleOutput`. `settle_output`을 지우고 `SettleOutput`을 바로 쓴다. enum이 하던 검사는 `SettleOutput.has_unknown_proposals`로 옮겨, 없는 번호가 섞인 답은 지금처럼 통째로 버리고 다시 부른다 |
+| `src/heymoa/infrastructure/agent/agendas/settler.py` | `with_structured_output` 직접 호출, 키 없음 | 생성자에 호출 지점 이름과 버린 번호 카운터를 받는다. `with_structured_output(..., prompt_cache_key=cache_key(호출 지점, configured_model_version(spec), prompt.version, run_key))`. 없는 번호로 버린 답을 카운터에 알린다 |
+| `src/heymoa/infrastructure/agent/live/link/relate_checks.py` | `relate_output(numbers)`가 `"1".."n"` enum을 만든다 | `number`가 문자열인 고정 `RelateChecks`. `relate_output`을 지운다. 후보 목록 개수에는 고정 상한이 없다(spec `05bf62f`에서 정정). enum이 하던 검사는 `RelateChecks.has_unknown_numbers`로 옮겨 답 전체 재호출을 유지한다 |
+| `src/heymoa/infrastructure/agent/live/link/relate_call.py` | 위와 같음 | 고정 `RelateChecks`를 쓰고, 키는 `cache_key("live-relate", …, run_key)`. 호출 지점이 하나라 이름은 모듈 상수. 카운터는 4단계에서 생성자로 받는다 |
+| `src/heymoa/infrastructure/observability/model_references.py` | (신규) | 카운터 `heymoa.model.unknown_reference`(없는 번호로 버린 답 수), 라벨 `call`. 생성할 때 받은 호출 지점마다 `add(0)`으로 계열을 먼저 만든다(`chat_turns.py`·`queue_consumer.py`와 같은 방식) |
+| `src/heymoa/infrastructure/container/live_lanes.py`, `analysis_lanes.py` | settler 둘·linker 하나, settler 하나 생성 | settler 호출 지점 이름(`live-agenda`·`live-agenda-close`·`agenda-final`)과 카운터 하나를 넘긴다 |
 | `benchmarks/meeting/run.py` | settler 생성 | 새 생성자 인자에 맞춘다. 실험 결과에 영향은 없다 |
 | 테스트 | 위 경계 칸의 파일들 | 새 생성자로 바꾸고, 아래 단계별 검증을 추가한다 |
 
@@ -49,26 +49,26 @@
 - 검증:
   - 명제 수가 다른 두 요청에서 만든 스키마 JSON이 같다
   - 실제 요청 본문(payload)에 `prompt_cache_key`가 실리고, 호출 지점마다 키가 다르다
-  - 입력에 없는 `P` 번호의 소속은 `to_answer`·`to_summary_answer`에서 버려진다
+  - 입력에 없는 `P` 번호가 섞인 답은 통째로 버리고 다시 부른다(지금 동작 유지)
   - `uv run pytest tests/unit/infrastructure/agent/agendas tests/unit/infrastructure/agent/meeting_analysis tests/unit/infrastructure/agent/test_output_schemas.py`
 - 되돌리기: 이 커밋만 revert 하면 된다. 회의 중·마무리·회의 뒤 최종이 함께 돌아간다
 
 ### 3. 관계 판정 스키마 고정과 캐시 키
 
-- 바꾸는 것: `relate_checks.py`의 `relate_output(max_candidates)`, `relate_call.py`의 키 바인딩과 생성자, `live_lanes.py`, `test_relate_call.py`
+- 바꾸는 것: `relate_checks.py`의 고정 `RelateChecks`, `relate_call.py`의 키, `test_relate_call.py`·`test_output_schemas.py`
 - 검증:
   - 후보 수가 다른 두 요청의 스키마가 같다
   - 키가 실린다
   - 실제 후보보다 큰 번호의 판정은 `project_checks`에서 무시된다
-  - `uv run pytest tests/unit/infrastructure/agent/live`
+  - `uv run pytest tests/unit/infrastructure/agent/live tests/unit/infrastructure/agent/test_output_schemas.py`
 - 되돌리기: 이 커밋만 revert 하면 된다
 
-### 4. 버린 번호 카운터와 0 등록
+### 4. 없는 번호 카운터와 0 등록
 
-- 바꾸는 것: `observability/model_references.py`, settler·linker에서 답을 읽은 뒤 버린 번호 수 보고, 컨테이너 배선
+- 바꾸는 것: `observability/model_references.py`, settler·linker가 없는 번호로 답을 버릴 때 보고, 컨테이너 배선
 - 검증:
   - 카운터를 만들자마자 호출 지점마다 값 0인 계열이 있다(in-memory metric reader)
-  - 없는 번호가 섞인 답에서 그 수만큼 오른다
+  - 없는 번호가 섞인 답을 버릴 때마다 1씩 오른다
   - `uv run pytest tests/unit/infrastructure/observability tests/unit/infrastructure/agent`
 - 되돌리기: 이 커밋만 revert 하면 된다. 지표만 사라진다
 

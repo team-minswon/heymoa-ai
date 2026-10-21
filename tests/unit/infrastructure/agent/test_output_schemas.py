@@ -23,7 +23,7 @@ from heymoa.infrastructure.agent.analysis.outputs.assignment import AssignmentOu
 from heymoa.infrastructure.agent.analysis.outputs.prose import MeetingOverviewOutput, prose_output
 from heymoa.infrastructure.agent.analysis.outputs.relation_pairs import relation_pair_output
 from heymoa.infrastructure.agent.chatbot.explorers.report import ReportOutput
-from heymoa.infrastructure.agent.live.link.relate_call import relate_output
+from heymoa.infrastructure.agent.live.link.relate_checks import RelateChecks
 from heymoa.infrastructure.agent.live.model_io.output import RawOutput
 from heymoa.infrastructure.tools.plan import Plan
 from tests.unit.application.meeting_analysis.conftest import meeting
@@ -57,7 +57,7 @@ def _ref_siblings(node: Any, path: str = "") -> list[str]:
             )
         ),
         relation_pair_output(2),
-        relate_output(["1", "2", "3"]),
+        RelateChecks,
     ],
 )
 def test_출력_스키마의_참조_옆에_키워드가_없습니다(schema: type[BaseModel]) -> None:
@@ -65,7 +65,7 @@ def test_출력_스키마의_참조_옆에_키워드가_없습니다(schema: typ
 
 
 def test_관계_판정_출력은_번호와_근거와_판정만_요구합니다() -> None:
-    check = relate_output(["1", "2"]).model_json_schema()["$defs"]["RelateCheck"]
+    check = RelateChecks.model_json_schema()["$defs"]["RelateCheck"]
     assert (set(check["properties"]), set(check["required"])) == (
         {"number", "basis", "verdict"},
         {"number", "basis", "verdict"},

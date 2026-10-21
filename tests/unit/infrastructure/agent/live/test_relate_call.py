@@ -1,5 +1,6 @@
 import asyncio
 import json
+from dataclasses import replace
 from typing import Any
 from unittest.mock import Mock
 
@@ -101,8 +102,11 @@ class _Model:
     def __init__(self, *outputs: dict[str, Any] | BaseException | None) -> None:
         self.outputs = list(outputs)
         self.calls = 0
+        self.requests: list[tuple[Any, dict[str, Any]]] = []
 
-    def with_structured_output(self, schema: Any, **_: Any) -> RunnableLambda[Any, Any]:
+    def with_structured_output(self, schema: Any, **kwargs: Any) -> RunnableLambda[Any, Any]:
+        self.requests.append((schema, kwargs))
+
         async def invoke(_: Any) -> dict[str, Any]:
             self.calls += 1
             output = self.outputs.pop(0)
@@ -226,3 +230,18 @@ def test_빈_근거는_같은_후보의_정상_중복이_있어도_미판정으�
         (REQUEST.candidates[1].edge,),
         frozenset({B.id}),
     )
+
+
+async def test_스키마는_후보_수와_무관하게_같다() -> None:
+    """스키마가 요청 맨 앞에 실려, 후보 수로 바뀌면 그 뒤 지시까지 캐시를 놓칩니다."""
+    one = replace(REQUEST, candidates=REQUEST.candidates[:1])
+    model = _Model(LINKED, {"checks": [_check("1")]})
+    await _linker(model).link_relations(REQUEST, "note")
+    await _linker(model).link_relations(one, "note")
+    assert model.requests[0][0] == model.requests[1][0]
+
+
+async def test_캐시_키가_요청에_실린다() -> None:
+    model = _Model(LINKED)
+    await _linker(model).link_relations(REQUEST, "note")
+    assert model.requests[0][1]["prompt_cache_key"].startswith("live-relate:")
