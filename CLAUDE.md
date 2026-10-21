@@ -6,8 +6,8 @@ FastAPI + LangGraph, **내부 전용**. 브라우저는 절대 여기 직접 닿
 책임은 셋이다:
 
 1. 회의 분석. SQS 큐에서 요청 ID를 받아 본문을 heymoa-server `GET /internal/v1/meeting-analyses/{requestId}`로 되묻고, 지정 영역을 heymoa-server로 callback(RUNNING 누적 → TERMINAL). APP-604의 새 배정은 요청 A SUMMARY, 화자 분리 뒤 요청 B RELATIONS·ITEM_ENRICHMENT다. server 선배포 전환 동안 옛 영역 조합도 계속 받는다
-2. 프로젝트 분석(개념 요약). 별도 SQS 큐에서 요청 ID를 받아 heymoa-server `GET /internal/v1/project-analyses/{requestId}`로 본문을 되묻고, 개념 요약이 끝나면 callback. 회의와 일꾼을 따로 둔다(큐마다 2)
-3. `POST /internal/v1/agent-chats/{chatId}/messages`. 202로 끊고 LangGraph 루프의 프레임을 Valkey Stream `heymoa:turn:{turnId}` 에 쓴다
+2. 노트 삭제 뒤 재연결. 회의 분석과 같은 큐에서 `NOTE_DELETION_RECONNECTION_REQUESTED`를 받아 `GET /internal/v1/note-deletion-reconnections/{requestId}`로 본문을 되묻고 callback한다. 프로젝트 분석(개념 요약) 큐는 APP-827이 걷어냈다
+3. `POST /internal/v1/agent-chats/{chatId}/messages`. 202로 끊고 LangGraph 루프의 프레임을 Valkey Stream `heymoa:turn:{turnId}` 에 쓴다. 쓰기 도구 승인은 `…/approvals/{approvalId}/resolve`가 같은 스트림에 이어 쓴다
 
 ## 규칙 6개
 
@@ -21,7 +21,7 @@ FastAPI + LangGraph, **내부 전용**. 브라우저는 절대 여기 직접 닿
    남의 리포에 이슈로 팔 뻔했다
    ```bash
    git -C ../docs fetch origin -q
-   git -C ../docs show origin/main:develop/MVP1/contracts/openapi3-ai.yml
+   git -C ../docs show origin/main:contracts/specs/openapi3-ai.yml
    ```
 3. **`toolCredentials`는 LangGraph `context=`(runtime context)로만 흐른다.** state는 물론
    **`configurable`에 문자열로 넣어도 checkpoint metadata에 영속화된다.**
