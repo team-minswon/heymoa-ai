@@ -34,8 +34,10 @@ class RelationLinker(Protocol):
     async def link_relations(
         self, request: RelateRequestDto, run_key: str
     ) -> RelateAnswerDto | None:
-        """새 명제마다 「결정의 이유」 후보 하나와 그 쪽을 고릅니다. 못 읽은 답이 정해진 횟수만큼
-        이어지면 None 입니다. 일시 장애도 같은 횟수 안에서 다시 부르고, 마지막까지 장애면 올립니다."""
+        """후보별 관계 종류와 방향을 판정합니다. 미판정 새 명제도 함께 돌려줍니다.
+
+        읽지 못한 답은 제한 횟수만큼 재시도한 뒤 None, 계속된 일시 장애는 예외입니다.
+        """
         ...
 
 

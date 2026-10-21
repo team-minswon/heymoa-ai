@@ -84,10 +84,9 @@ def test_같은_창_가산은_뒤에_있는_먼_명제에_붙지_않는다() -> 
     assert pick_candidates([fact], [later, near], sims, NONE, policy)[fact.id] == (near.id,)
 
 
-def test_결정보다_뒤에_나온_사실은_후보가_아니다() -> None:
-    """결정 뒤 사실을 거슬러 이은 간선은 병렬 트랙 실험에서 관대 정밀이 58% 였습니다."""
+def test_결정_뒤에_나온_위험이나_근거도_후보다() -> None:
     decision, after = _p(K.DECISION, 100), _p(K.INSIGHT, 101)
-    assert pick_candidates([decision, after], [], {}, NONE, POLICY) == {}
+    assert pick_candidates([decision, after], [], {}, NONE, POLICY)[decision.id] == (after.id,)
 
 
 def test_결정과_근거_줄이_같은_사실은_후보다() -> None:

@@ -19,7 +19,7 @@ from heymoa.application.dto.relations import EndpointChangeDto
 from heymoa.application.identifiers.tsid import Tsid, new_tsid, parse_tsid
 from heymoa.application.services.live_link.relation_link import RelationLinkDto, RelationLinkSteps
 from heymoa.domain.value_objects.proposal import ProposalKind
-from heymoa.domain.value_objects.relation_lifecycle import EndpointChange
+from heymoa.domain.value_objects.relation_lifecycle import EndpointChange, RelationEdgeVo
 from heymoa.infrastructure.agent.live.link.agenda_graph import owner_of
 
 __all__ = ["RelationLinkState", "build_relation_graph"]
@@ -111,7 +111,7 @@ def _note_id(state: RelationLinkState) -> Tsid:
 def _to_state(link: RelationLinkDto) -> dict[str, Any]:
     return {
         "new": [str(p) for p in link.new],
-        "edges": [[str(s), str(t)] for s, t in link.edges],
+        "edges": [[e.source, e.target, e.kind] for e in link.edges],
         "changes": [[c.proposition, str(c.change), str(c.kind), c.revision] for c in link.changes],
     }
 
@@ -121,9 +121,17 @@ def _from_state(raw: dict[str, Any] | None) -> RelationLinkDto:
         return RelationLinkDto((), (), ())
     return RelationLinkDto(
         tuple(parse_tsid(p) for p in raw["new"]),
-        tuple((parse_tsid(s), parse_tsid(t)) for s, t in raw["edges"]),
+        tuple(_edge_from_state(edge) for edge in raw["edges"]),
         tuple(
             EndpointChangeDto(p, EndpointChange(c), ProposalKind(k), int(r))
             for p, c, k, r in raw["changes"]
         ),
     )
+
+
+def _edge_from_state(raw: list[str]) -> RelationEdgeVo:
+    """이유 전용 형식의 적용 대기 구간도 이어 읽습니다."""
+    if len(raw) == 2:
+        return RelationEdgeVo(raw[0], raw[1], "SUPPORTS")
+    source, target, kind = raw
+    return RelationEdgeVo(source, target, kind)

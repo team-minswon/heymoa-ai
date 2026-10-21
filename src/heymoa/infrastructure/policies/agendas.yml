@@ -16,7 +16,7 @@ live:
 relation:
   model: openai/gpt-6-luna
   effort: none
-  prompt: live/relate
+  prompt: live/relate_typed
   timeout_seconds: 60
 # 회의 끝 마무리의 안건 호출. 같은 thread 의 마지막 한 번이라 모델·추론은 회의 중과 같고, 입력만 전사 전체입니다.
 closing:
@@ -26,8 +26,8 @@ closing:
   timeout_seconds: 60
 # 관계 후보: 같은 창 새 명제 + 가까운 직전 안건의 소속 + 가중치 합 검색. 값은 병렬 트랙 실험(21회의)의 채택값입니다.
 relation_candidates:
-  sources: [INSIGHT, STATUS_REPORT, ISSUE]
-  targets: [DECISION]
+  sources: [DECISION, ACTION_ITEM, INSIGHT, ISSUE, QUESTION, STATUS_REPORT]
+  targets: [DECISION, ACTION_ITEM, INSIGHT, ISSUE, QUESTION, STATUS_REPORT]
   near_sequences: 60
   agenda_groups: 1
   retrieved: 2

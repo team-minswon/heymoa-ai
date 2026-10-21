@@ -1,19 +1,12 @@
-"""회의 중 관계 thread 의 걸음들과, 관계 호출의 입력·답을 「결정의 이유」 간선으로 되돌리는 규칙입니다.
-
-간선은 코드가 정합니다. 모델은 결정마다 이유 후보 사실을 고르고 각각이 그 선택에 어느 쪽인지만 적습니다.
-유리이고 후보 안이며 종류 규칙에 맞을 때만 이유 → 결정 방향으로 남깁니다. 어긋난 칸은 그 칸만 버립니다.
-"""
+"""회의 중 관계 판정과 종류·방향을 보존한 원장 적용입니다."""
 
 import logging
-from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
 from heymoa.application.dto.agendas import ApplyStepDto, DueNoteDto, SettleProposalDto
 from heymoa.application.dto.relations import (
     EndpointChangeDto,
     RelateAnswerDto,
-    RelateRequestDto,
-    Stance,
 )
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.agendas import LinkQueue, NoteAgendas
@@ -27,11 +20,15 @@ from heymoa.application.interfaces.relations import (
     RelationLinker,
     RelationProgress,
 )
-from heymoa.application.policies.agendas import AgendaSettlePolicy, RelationCandidatePolicy
+from heymoa.application.policies.agendas import AgendaSettlePolicy
 from heymoa.application.policies.relations import RelationPolicy
 from heymoa.application.services.agendas.live_inputs import TranscriptTexts, load_live_proposals
 from heymoa.application.services.live_link.agenda_link import is_retryable as is_agenda_retryable
 from heymoa.application.services.live_link.relation_candidates import pick_candidates
+from heymoa.application.services.live_link.relation_request import (
+    build_relate_request,
+    to_relation_edges,
+)
 from heymoa.application.services.relations.lifecycle import (
     ObservedChange,
     RelationContext,
@@ -46,81 +43,9 @@ from heymoa.domain.value_objects.relation_lifecycle import (
     split_foldable_events,
 )
 
-__all__ = ["RelationLinkDto", "RelationLinkSteps", "build_relate_request", "to_reason_edges"]
+__all__ = ["RelationLinkDto", "RelationLinkSteps"]
 
 logger = logging.getLogger(__name__)
-
-_REASON_KIND = "SUPPORTS"
-"""「결정의 이유」의 계약 관계 종류입니다."""
-_REASON_EVIDENCE = "결정의 이유"
-"""제안 근거입니다. 사람이 기각한 관계는 같은 근거로 다시 제안하지 않습니다."""
-
-type ReasonEdge = tuple[Tsid, Tsid]
-"""(이유 명제 id, 결정 명제 id)."""
-
-
-def build_relate_request(
-    new: Sequence[SettleProposalDto],
-    older: Sequence[SettleProposalDto],
-    candidates: Mapping[Tsid, tuple[Tsid, ...]],
-    policy: RelationCandidatePolicy,
-) -> RelateRequestDto:
-    """새 명제 기준 후보를 결정 기준으로 다시 묶어, 같은 쌍을 한 번만 싣습니다. 결정·사실 모두 근거 순서입니다.
-
-    새 결정이든, 새 사실의 후보로 걸린 옛 결정이든 결정마다 한 줄입니다.
-    """
-    by_id = {p.id: p for p in (*older, *new)}
-    rows: dict[Tsid, list[Tsid]] = {}
-    for item, partners in candidates.items():
-        for partner in partners:
-            edge = _oriented(item, partner, by_id, policy)
-            if edge is None:
-                continue
-            fact, decision = edge
-            row = rows.setdefault(decision, [])
-            if fact not in row:
-                row.append(fact)
-
-    def at(proposal: Tsid) -> int:
-        return by_id[proposal].last_sequence
-
-    # 결정마다 후보 상한을 다시 겁니다. 넘치면 결정에 가장 가까운(늦은) 사실을 남깁니다
-    cap = policy.max_candidates
-    ordered = {
-        d: tuple(sorted(fs, key=at)[-cap:])
-        for d, fs in sorted(rows.items(), key=lambda r: at(r[0]))
-    }
-    shown = set(ordered) | {f for fs in ordered.values() for f in fs}
-    return RelateRequestDto(
-        proposals=tuple(sorted((by_id[p] for p in shown), key=lambda p: p.last_sequence)),
-        candidates=ordered,
-    )
-
-
-def to_reason_edges(request: RelateRequestDto, answer: RelateAnswerDto) -> tuple[ReasonEdge, ...]:
-    """유리하다고 답한 후보 안의 쌍만 이유 → 결정으로 남깁니다."""
-    edges: list[ReasonEdge] = []
-    for cell in answer.cells:
-        if cell.stance is not Stance.FOR:
-            continue
-        if cell.fact not in request.candidates.get(cell.decision, ()):
-            continue
-        edge = (cell.fact, cell.decision)
-        if edge not in edges:
-            edges.append(edge)
-    return tuple(edges)
-
-
-def _oriented(
-    a: Tsid, b: Tsid, by_id: Mapping[Tsid, SettleProposalDto], policy: RelationCandidatePolicy
-) -> ReasonEdge | None:
-    """(이유, 결정) 방향입니다. 종류 규칙에 안 맞으면 None 입니다."""
-    kind_a, kind_b = by_id[a].kind, by_id[b].kind
-    if kind_a in policy.sources and kind_b in policy.targets:
-        return (a, b)
-    if kind_b in policy.sources and kind_a in policy.targets:
-        return (b, a)
-    return None
 
 
 @dataclass(frozen=True, slots=True)
@@ -129,7 +54,7 @@ class RelationLinkDto:
 
     new: tuple[Tsid, ...]
     """이번 구간에 관계를 본 새 명제입니다. 커서가 전진하면 본 것으로 남깁니다."""
-    edges: tuple[ReasonEdge, ...]
+    edges: tuple[RelationEdgeVo, ...]
     changes: tuple[EndpointChangeDto, ...]
     """이번에 반응할 끝점 변화입니다. 커서가 전진하면 그만큼 지웁니다."""
     consumed: str | None = None
@@ -170,7 +95,7 @@ class RelationLinkSteps:
         if not new:
             return RelationLinkDto((), (), changes)
         try:
-            edges = await self._link_new(note, new, older)
+            answer = await self._link_new(note, new, older)
         except Exception as error:
             if is_retryable(error):
                 raise
@@ -180,7 +105,15 @@ class RelationLinkSteps:
                 type(error).__name__,
             )
             return RelationLinkDto(ids, (), changes, type(error).__name__)
-        return RelationLinkDto(ids, edges, changes)
+        if answer.unavailable:
+            logger.warning(
+                "회의 중 관계 부분 미판정: note_id=%s unavailable=%s",
+                note.note_id,
+                len(answer.unavailable),
+            )
+        completed = tuple(p for p in ids if p not in answer.unavailable)
+        consumed = "partial_relation_judgment" if answer.unavailable else None
+        return RelationLinkDto(completed, answer.edges, changes, consumed)
 
     async def hold_claim(self, note_id: Tsid, owner: Tsid) -> bool:
         return await self._queue.extend_claim(note_id, owner, self._policy.lease_seconds)
@@ -238,7 +171,7 @@ class RelationLinkSteps:
 
     async def _link_new(
         self, note: DueNoteDto, new: list[SettleProposalDto], older: list[SettleProposalDto]
-    ) -> tuple[ReasonEdge, ...]:
+    ) -> RelateAnswerDto:
         probes = [RelatedQueryDto(p.id, f"{p.content} {p.evidence_text}") for p in new]
         measured = await self._index.find_related_scores(note.note_id, probes)
         similarities = {
@@ -249,14 +182,14 @@ class RelationLinkSteps:
         candidates_policy = self._policy.relation_candidates
         picked = pick_candidates(new, older, similarities, prior, candidates_policy)
         if not picked:
-            return ()
-        request = build_relate_request(new, older, picked, candidates_policy)
+            return RelateAnswerDto(())
+        request = build_relate_request(new, older, picked, self._relations)
         if not request.candidates:
-            return ()
+            return RelateAnswerDto(())
         answer = await self._linker.link_relations(request, str(note.note_id))
         if answer is None:
-            return ()
-        return to_reason_edges(request, answer)
+            raise ValueError("관계 검사표를 읽지 못했습니다")
+        return RelateAnswerDto(to_relation_edges(request, answer), answer.unavailable)
 
     async def _events(self, note: DueNoteDto, link: RelationLinkDto) -> list[RelationEventVo]:
         watermark = note.watermark_sequence
@@ -287,12 +220,14 @@ class RelationLinkSteps:
             reacted = react_to_change(context.with_events(events), observed, self._relations)
             # 같은 끝점이 한 구간에 두 번 바뀌면 같은 반응이 나옵니다. 원장은 사건마다 받아 두 번 남습니다
             events += [e for e in reacted if e not in recorded and e not in events]
-        for source, target in link.edges:
-            edge = RelationEdgeVo(str(source), str(target), _REASON_KIND)
+        for edge in link.edges:
             if not self._accepts(edge, context):
                 continue
             events += propose_relation(
-                context.with_events(events), edge, _REASON_EVIDENCE, self._relations
+                context.with_events(events),
+                edge,
+                "결정의 이유" if edge.kind == "SUPPORTS" else self._relations.rule(edge.kind).label,
+                self._relations,
             )
         return events
 

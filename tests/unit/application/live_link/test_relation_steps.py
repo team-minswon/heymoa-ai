@@ -10,9 +10,7 @@ from heymoa.application.dto.live.segments import SegmentPageDto
 from heymoa.application.dto.relations import (
     EndpointChangeDto,
     RelateAnswerDto,
-    RelateCellDto,
     RelateRequestDto,
-    Stance,
 )
 from heymoa.application.identifiers.tsid import Tsid, new_tsid
 from heymoa.application.interfaces.agendas import LinkQueue, NoteAgendasError
@@ -53,7 +51,7 @@ REASON = ProposalDto(new_tsid(), 1, ProposalKind.INSIGHT, "단가가 낮다", Fa
 OTHER_DECISION = ProposalDto(new_tsid(), 1, ProposalKind.DECISION, "예산을 줄인다", False, 1, 1)
 OTHER_REASON = ProposalDto(new_tsid(), 1, ProposalKind.ISSUE, "견적이 늦다", False, 1, 1)
 OPEN = (DECISION, REASON, OTHER_DECISION, OTHER_REASON)
-EDGE = (REASON.id, DECISION.id)
+EDGE = RelationEdgeVo(str(REASON.id), str(DECISION.id), "SUPPORTS")
 SUPPORTS = RelationEdgeVo(str(REASON.id), str(DECISION.id), "SUPPORTS")
 OLD = RelationEdgeVo(str(OTHER_REASON.id), str(OTHER_DECISION.id), "SUPPORTS")
 
@@ -203,7 +201,7 @@ def _steps(  # noqa: PLR0913 — 걸음이 읽는 정본마다 대역 하나입�
     )
 
 
-FOR = RelateAnswerDto((RelateCellDto(DECISION.id, REASON.id, Stance.FOR),))
+FOR = RelateAnswerDto((SUPPORTS,))
 
 
 async def test_후보가_없으면_관계를_묻지_않고_새_명제를_본_것으로_남긴다() -> None:
@@ -213,10 +211,10 @@ async def test_후보가_없으면_관계를_묻지_않고_새_명제를_본_것
     assert (link.new, linker.requests) == ((REASON.id,), [])
 
 
-async def test_사실끼리만_있으면_관계를_묻지_않는다() -> None:
+async def test_사실과_문제_사이도_관계를_묻는다() -> None:
     linker = _Linker(FOR)
     await _steps(proposals=(REASON, OTHER_REASON), linker=linker).link(DUE)
-    assert linker.requests == []
+    assert linker.requests[0].candidates
 
 
 async def test_못_읽은_답이면_간선_없이_새_명제를_본_것으로_남긴다() -> None:
@@ -294,7 +292,7 @@ async def test_사람이_기각한_근거로는_다시_제안하지_않는다() 
 async def test_정책이_받지_않는_종류_쌍은_그_간선만_건너뛴다() -> None:
     """결정 → 이유 방향은 SUPPORTS 의 끝점 표에 없습니다. 이 간선 하나 때문에 나머지를 버리지 않습니다."""
     ledger = FakeRelationLedger()
-    backwards = (DECISION.id, REASON.id)
+    backwards = RelationEdgeVo(str(DECISION.id), str(REASON.id), "SUPPORTS")
     link = RelationLinkDto((DECISION.id,), (backwards, EDGE), ())
     await _steps(ledger=ledger).apply(DUE, link, KEY)
     assert [e.edge for e in ledger.events] == [SUPPORTS]
@@ -303,7 +301,7 @@ async def test_정책이_받지_않는_종류_쌍은_그_간선만_건너뛴다(
 async def test_지금_판에_없는_끝점의_간선은_그것만_건너뛴다() -> None:
     """그사이 닫힌 명제는 스냅숏에 없어 판을 모릅니다."""
     ledger = FakeRelationLedger()
-    gone = (new_tsid(), DECISION.id)
+    gone = RelationEdgeVo(str(new_tsid()), str(DECISION.id), "SUPPORTS")
     link = RelationLinkDto((DECISION.id,), (gone, EDGE), ())
     await _steps(ledger=ledger).apply(DUE, link, KEY)
     assert [e.edge for e in ledger.events] == [SUPPORTS]
@@ -414,3 +412,48 @@ async def test_같은_끝점이_한_구간에_두_번_바뀌어도_반응은_한
     steps = _steps(proposals=OPEN, ledger=ledger)
     await steps.apply(DUE, RelationLinkDto((), (), (corrected, corrected)), KEY)
     assert len(ledger.events[1:]) == 1
+
+
+@pytest.mark.parametrize(
+    ("kind", "source_kind", "target_kind"),
+    [
+        ("SUPPORTS", ProposalKind.INSIGHT, ProposalKind.DECISION),
+        ("CHALLENGES", ProposalKind.ISSUE, ProposalKind.DECISION),
+        ("EXPLAINS", ProposalKind.INSIGHT, ProposalKind.STATUS_REPORT),
+        ("ADDRESSES", ProposalKind.INSIGHT, ProposalKind.QUESTION),
+        ("IMPLEMENTS", ProposalKind.ACTION_ITEM, ProposalKind.DECISION),
+        ("DETAILS", ProposalKind.DECISION, ProposalKind.DECISION),
+        ("UPDATES", ProposalKind.STATUS_REPORT, ProposalKind.ACTION_ITEM),
+    ],
+)
+async def test_뒤에_도착한_명제의_일곱_관계가_검색부터_원장까지_보존된다(
+    kind: str, source_kind: ProposalKind, target_kind: ProposalKind
+) -> None:
+    source = ProposalDto(new_tsid(), 1, source_kind, "새 근거", False, 2, 2)
+    target = ProposalDto(new_tsid(), 1, target_kind, "기존 대상", False, 1, 1)
+    edge = RelationEdgeVo(str(source.id), str(target.id), kind)
+    progress = _Progress(linked=(target.id,))
+    progress.ready = {str(source.id), str(target.id)}
+    ledger = FakeRelationLedger()
+    linker = _Linker(RelateAnswerDto((edge,)))
+    steps = _steps(proposals=(source, target), linker=linker, progress=progress, ledger=ledger)
+    result = await steps.link(DUE)
+    await steps.apply(DUE, result, KEY)
+    assert [event.edge for event in ledger.events] == [edge]
+    assert edge in [c.edge for c in linker.requests[0].candidates]
+
+
+async def test_부분_미판정은_정상_간선을_보존하고_해당_명제의_완료를_미룬다() -> None:
+    progress = _Progress()
+    answer = RelateAnswerDto((SUPPORTS,), frozenset({DECISION.id}))
+    steps = _steps(linker=_Linker(answer), progress=progress)
+    link = await steps.link(DUE)
+    await steps.advance(NOTE, 8, link, KEY)
+    assert link.edges == (SUPPORTS,)
+    assert link.consumed == "partial_relation_judgment"
+    assert progress.linked == {str(REASON.id)}
+
+
+async def test_파싱_실패를_빈_정상_판정으로_숨기지_않는다() -> None:
+    link = await _steps(linker=_Linker(None)).link(DUE)
+    assert link.consumed == "ValueError"
