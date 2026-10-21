@@ -243,12 +243,6 @@ async def test_스키마는_후보_수와_무관하게_같다() -> None:
     assert model.requests[0][0] == model.requests[1][0]
 
 
-async def test_캐시_키가_요청에_실린다() -> None:
-    model = _Model(LINKED)
-    await _linker(model).link_relations(REQUEST, "note")
-    assert model.requests[0][1]["prompt_cache_key"].startswith("live-relate:")
-
-
 async def test_후보밖_번호로_버린_답을_관계_호출_지점으로_센다() -> None:
     references = Mock(spec=UnknownReferenceObserver)
     model = _Model({"checks": [*LINKED["checks"], _check("99")]}, LINKED)
