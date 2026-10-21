@@ -62,3 +62,11 @@ def _ref_siblings(node: Any, path: str = "") -> list[str]:
 )
 def test_출력_스키마의_참조_옆에_키워드가_없습니다(schema: type[BaseModel]) -> None:
     assert _ref_siblings(schema.model_json_schema()) == []
+
+
+def test_관계_판정_출력은_번호와_근거와_판정만_요구합니다() -> None:
+    check = relate_output(["1", "2"]).model_json_schema()["$defs"]["RelateCheck"]
+    assert (set(check["properties"]), set(check["required"])) == (
+        {"number", "basis", "verdict"},
+        {"number", "basis", "verdict"},
+    )
