@@ -43,8 +43,11 @@ class Model:
     def __init__(self, *outputs: dict[str, Any]) -> None:
         self.outputs = list(outputs)
         self.calls = 0
+        self.requests: list[tuple[Any, dict[str, Any]]] = []
 
-    def with_structured_output(self, schema: Any, **_: Any) -> RunnableLambda[Any, Any]:
+    def with_structured_output(self, schema: Any, **kwargs: Any) -> RunnableLambda[Any, Any]:
+        self.requests.append((schema, kwargs))
+
         async def invoke(_: Any) -> dict[str, Any]:
             self.calls += 1
             return {"raw": AIMessage(content=""), "parsed": self.outputs.pop(0)}
@@ -57,6 +60,7 @@ def _settler(
     answer_reader: Callable[
         [SettleOutput, SettleRequestDto], SettleAnswerDto
     ] = SettleOutput.to_answer,
+    call_site: str = "live-agenda",
 ) -> LangChainAgendaSettler:
     policies = load_policies()
     registry = Mock(spec=ModelRegistry)
@@ -66,6 +70,7 @@ def _settler(
         policies.agendas,
         registry,
         StaticPrompts(policies.prompt_fallbacks),
+        call_site=call_site,
         answer_reader=answer_reader,
     )
 
@@ -155,3 +160,28 @@ async def test_outage_on_every_attempt_is_raised_not_empty() -> None:
 
     with pytest.raises(LiveModelRetryableError):
         await _settler(Down()).settle_agendas(REQUEST, "run")
+
+
+async def test_스키마는_명제_수와_무관하게_같다() -> None:
+    """스키마가 요청 맨 앞에 실려, 명제 수로 바뀌면 그 뒤 지시까지 캐시를 놓칩니다."""
+    one = replace(REQUEST, proposals=REQUEST.proposals[:1], prior_members=())
+    model = Model(SETTLED, {**SETTLED, "members": [{"p": "P1", "agenda": 1}]})
+    settler = _settler(model)
+    await settler.settle_agendas(REQUEST, "run")
+    await settler.settle_agendas(one, "run")
+    assert model.requests[0][0] == model.requests[1][0]
+
+
+async def test_캐시_키는_호출_지점마다_갈린다() -> None:
+    live, close = Model(SETTLED), Model(SETTLED)
+    await _settler(live).settle_agendas(REQUEST, "note")
+    await _settler(close, call_site="live-agenda-close").settle_agendas(REQUEST, "note")
+    keys = [m.requests[0][1]["prompt_cache_key"] for m in (live, close)]
+    assert keys[0].startswith("live-agenda:") and keys[1].startswith("live-agenda-close:")
+
+
+async def test_입력에_없는_명제_번호가_섞인_답은_통째로_다시_부른다() -> None:
+    unknown = {**SETTLED, "members": [*SETTLED["members"], {"p": "P9", "agenda": 1}]}
+    model = Model(unknown, SETTLED)
+    answer = await _settler(model).settle_agendas(REQUEST, "run")
+    assert (model.calls, answer is not None) == (2, True)

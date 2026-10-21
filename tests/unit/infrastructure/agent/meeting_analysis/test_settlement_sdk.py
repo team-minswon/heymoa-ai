@@ -63,6 +63,7 @@ async def test_실시간_기본_확정은_새_영어와_표식_제목의_공백�
             policies.agendas,
             models,
             StaticPrompts(policies.prompt_fallbacks),
+            call_site=f"agenda-{phase}",
         )
         answer = await settler.settle_agendas(REQUEST, "live-test")
 
@@ -122,6 +123,7 @@ async def _sdk_settle(
             policies.agendas.model_copy(update={"empty_attempts": 2}),
             models,
             StaticPrompts(policies.prompt_fallbacks),
+            call_site=f"agenda-{phase}",
             answer_reader=reader,
         )
         return await settler.settle_agendas(request, "duplicate-title-test")

@@ -3,9 +3,9 @@
 from collections import Counter
 from collections.abc import Iterable
 from dataclasses import replace
-from typing import Any, Literal
+from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, StrictStr, create_model
+from pydantic import BaseModel, ConfigDict, StrictStr
 
 from heymoa.application.dto.agendas import (
     SettleAnswerDto,
@@ -15,7 +15,7 @@ from heymoa.application.dto.agendas import (
 )
 from heymoa.infrastructure.agent.analysis.outputs.summary_text import clean_summary_text
 
-__all__ = ["SettleOutput", "render_settle_request", "settle_output", "to_summary_answer"]
+__all__ = ["SettleOutput", "render_settle_request", "to_summary_answer"]
 
 _STRICT = ConfigDict(extra="forbid")
 
@@ -39,6 +39,11 @@ class SettleOutput(BaseModel):
     model_config = _STRICT
     agendas: list[AgendaOutput]
     members: list[MemberOutput]
+
+    def has_unknown_proposals(self, request: SettleRequestDto) -> bool:
+        """입력에 없는 명제 번호가 섞였는지입니다. 섞인 답은 통째로 버리고 다시 부릅니다."""
+        labels = {f"P{n}" for n in range(1, len(request.proposals) + 1)}
+        return any(member.p not in labels for member in self.members)
 
     def to_answer(self, request: SettleRequestDto) -> SettleAnswerDto:
         """번호를 명제 id 로 되돌립니다. 없는 안건 번호를 가리킨 소속은 소속 없음으로 둡니다.
@@ -98,13 +103,6 @@ def _agenda_title(title: str, prior: dict[str, str]) -> str:
     if title.strip() and not shown:
         raise ValueError("안건 제목을 거른 뒤 내용이 남지 않았습니다")
     return shown
-
-
-def settle_output(count: int) -> type[SettleOutput]:
-    """입력 명제 `count` 개의 번호만 고를 수 있는 출력 모델입니다."""
-    labels: Any = Literal.__getitem__(tuple(f"P{n}" for n in range(1, count + 1)))
-    member = create_model("MemberOutput", __base__=MemberOutput, p=(labels, ...))
-    return create_model("SettleOutput", __base__=SettleOutput, members=(list[member], ...))
 
 
 def render_settle_request(request: SettleRequestDto) -> str:

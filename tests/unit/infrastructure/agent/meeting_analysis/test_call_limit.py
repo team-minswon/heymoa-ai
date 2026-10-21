@@ -53,7 +53,12 @@ def _calls(model: Model) -> tuple[LangChainMeetingGenerator, LangChainAgendaSett
     return (
         LangChainMeetingGenerator(policies.meeting_analysis, registry, prompts, call_limit=limit),
         LangChainAgendaSettler(
-            policies.agendas.final, policies.agendas, registry, prompts, call_limit=limit
+            policies.agendas.final,
+            policies.agendas,
+            registry,
+            prompts,
+            call_site="agenda-final",
+            call_limit=limit,
         ),
     )
 

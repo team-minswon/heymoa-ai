@@ -88,6 +88,7 @@ async def sdk_summary(
             agendas,
             models,
             prompts,
+            call_site="agenda-final",
             call_limit=capacity,
             answer_reader=to_summary_answer,
         )
