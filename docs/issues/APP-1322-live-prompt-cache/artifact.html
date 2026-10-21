@@ -1,0 +1,99 @@
+<title>APP-1322 프롬프트 캐시 복구</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* 한 단 문서: 문제 → 고친 구조 → 바뀐 파일 → 배포 뒤 판정. 요청 앞부분(prefix)을 띠로 그린다 */
+:root {
+  --bg: #f6f7f5; --surface: #ffffff; --fg: #1d2420; --muted: #5d6a63; --line: #d9dfdb;
+  --hit: #2f7d5b; --miss: #b5482f; --schema: #6b5fb5; --code-bg: #eef1ee;
+  --font-body: "IBM Plex Sans KR", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #141917; --surface: #1c2320; --fg: #e3e9e5; --muted: #9aa8a0; --line: #2e3833;
+  --hit: #5fbf93; --miss: #e07a5f; --schema: #a79bf0; --code-bg: #232c28; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #141917; --surface: #1c2320; --fg: #e3e9e5; --muted: #9aa8a0; --line: #2e3833;
+  --hit: #5fbf93; --miss: #e07a5f; --schema: #a79bf0; --code-bg: #232c28; color-scheme: dark }
+body { background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 15px; line-height: 1.65; }
+main { max-width: 820px; margin: 0 auto; padding-block: 32px 56px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: grid; gap: 28px; }
+h1 { font-size: 1.6rem; line-height: 1.3; margin: 0; text-wrap: balance; }
+h2 { font-size: 1.1rem; margin: 0 0 8px; text-wrap: balance; }
+p { margin: 0 0 8px; max-width: 65ch; }
+.eyebrow { font-family: var(--font-mono); font-size: .78rem; letter-spacing: .06em; color: var(--muted); text-transform: uppercase; }
+code { font-family: var(--font-mono); font-size: .88em; background: var(--code-bg); padding: 1px 5px; border-radius: 4px; }
+section { min-width: 0; }
+.scroll { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: .92rem; }
+th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: var(--muted); font-weight: 600; font-size: .82rem; }
+td.num { font-family: var(--font-mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.bad { color: var(--miss); font-weight: 600; } .good { color: var(--hit); font-weight: 600; }
+.req { display: grid; gap: 10px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 14px; }
+.row { display: grid; grid-template-columns: 5.5rem 1fr; gap: 10px; align-items: center; }
+.row > span:first-child { font-size: .85rem; color: var(--muted); }
+.bar { display: flex; min-width: 0; font-family: var(--font-mono); font-size: .78rem; border-radius: 4px; overflow: hidden; }
+.bar > div { padding: 6px 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--surface); }
+.s-miss { background: var(--miss); flex: 0 0 26%; } .s-hit { background: var(--hit); flex: 0 0 26%; }
+.p-miss { background: color-mix(in srgb, var(--miss) 70%, var(--surface)); flex: 1; }
+.p-hit { background: color-mix(in srgb, var(--hit) 70%, var(--surface)); flex: 1; }
+.in { background: var(--muted); flex: 0 0 22%; }
+.note { font-size: .85rem; color: var(--muted); }
+ul { margin: 0; padding-left: 1.2em; } li { margin-bottom: 4px; }
+</style>
+<main>
+  <header>
+    <div class="eyebrow">APP-1322 · heymoa-ai · fix</div>
+    <h1>실시간 안건·관계 호출 프롬프트 캐시 복구</h1>
+    <p>회의 중 안건 확정과 관계 판정이 프롬프트 캐시를 못 타고, 쓰기 할증(1.25배) 때문에 캐시가 없을 때보다 입력 비용을 더 내고 있었습니다. 출력 스키마를 고정하고 <code>prompt_cache_key</code>를 붙였습니다.</p>
+  </header>
+
+  <section>
+    <h2>원인: 요청 맨 앞의 스키마가 호출마다 바뀌었다</h2>
+    <p>OpenAI 캐시는 요청 앞부분이 같은 만큼만 다시 씁니다. 두 호출은 입력 개수만큼의 번호 enum(<code>P1..Pn</code>, <code>"1".."n"</code>)을 스키마에 넣어, 맨 앞부터 매번 달라졌습니다.</p>
+    <div class="req" role="img" aria-label="요청 앞부분 비교: 전에는 스키마가 달라 지시문까지 캐시를 놓치고, 뒤에는 스키마와 지시문이 캐시된다">
+      <div class="row"><span>전</span><div class="bar"><div class="s-miss">스키마 P1..Pn</div><div class="p-miss">지시문 (캐시 못 탐)</div><div class="in">입력</div></div></div>
+      <div class="row"><span>뒤</span><div class="bar"><div class="s-hit">고정 스키마</div><div class="p-hit">지시문 (캐시 읽음)</div><div class="in">입력</div></div></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>고치기 전 실측 (Grafana, 7일)</h2>
+    <div class="scroll"><table>
+      <thead><tr><th>호출</th><th>캐시 적중률</th><th>입력 비용 (캐시 없을 때 = 1)</th></tr></thead>
+      <tbody>
+        <tr><td><code>live/context</code> 명제</td><td class="num good">80%</td><td class="num good">0.30</td></tr>
+        <tr><td><code>agenda/settle</code> 안건</td><td class="num bad">5%</td><td class="num bad">1.18</td></tr>
+        <tr><td><code>live/agenda_close</code> 안건 마무리</td><td class="num bad">3.5%</td><td class="num bad">1.21</td></tr>
+        <tr><td><code>live/relate_inline</code> 관계</td><td class="num bad">0%</td><td class="num bad">1.25</td></tr>
+      </tbody>
+    </table></div>
+    <p class="note">읽기는 입력 단가의 5%, 쓰기는 1.25배로 계산했습니다. 명제는 같은 문제를 이미 고정 스키마로 고쳐 둔 상태였습니다.</p>
+  </section>
+
+  <section>
+    <h2>바뀐 것</h2>
+    <div class="scroll"><table>
+      <thead><tr><th>자리</th><th>무엇이</th></tr></thead>
+      <tbody>
+        <tr><td><code>llm/prompt_cache.py</code></td><td><code>cache_key</code>를 live 전용에서 공용으로 옮김. live 키 문자열은 그대로</td></tr>
+        <tr><td><code>agendas/model_io.py</code>, <code>settler.py</code></td><td><code>settle_output</code> 삭제, 고정 <code>SettleOutput</code>. 호출 지점 <code>live-agenda</code> · <code>live-agenda-close</code> · <code>agenda-final</code>마다 다른 키</td></tr>
+        <tr><td><code>live/link/relate_checks.py</code>, <code>relate_call.py</code></td><td><code>relate_output</code> 삭제, 고정 <code>RelateChecks</code>. 키 <code>live-relate</code></td></tr>
+        <tr><td><code>observability/model_references.py</code></td><td><code>heymoa.model.unknown_reference</code>: 없는 번호로 버린 답 수. 기동 때 0으로 등록</td></tr>
+      </tbody>
+    </table></div>
+    <p><strong>동작은 그대로입니다.</strong> 없는 번호가 섞인 답은 예전 enum 검증처럼 통째로 버리고 다시 부릅니다. 검사 자리만 스키마에서 답 읽기(<code>has_unknown_proposals</code>, <code>has_unknown_numbers</code>)로 옮겼습니다. 다만 이제 모델이 그런 번호를 낼 수는 있어서, 잦아지면 재호출이 늘어납니다. 그래서 카운터로 셉니다.</p>
+  </section>
+
+  <section>
+    <h2>배포 뒤 24시간에 볼 것</h2>
+    <ul>
+      <li><code>heymoa · ai</code> 「실시간 lane — 호출별」에서 <code>agenda/settle</code>·<code>live/relate_inline</code> 적중률이 오르고 입력 비용이 1 아래로</li>
+      <li><code>live/context</code>·<code>live/precision</code> 적중률이 나빠지지 않음</li>
+      <li><code>heymoa_model_unknown_reference_total</code>이 호출 지점마다 호출당 0에 가까움</li>
+    </ul>
+    <p class="note">회의 뒤 최종 확정도 <code>agenda/settle</code> 이름을 같이 써서 그 칸에 섞여 보입니다.</p>
+  </section>
+</main>
