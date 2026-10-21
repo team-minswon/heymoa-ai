@@ -25,9 +25,9 @@ def relate_output(numbers: list[str]) -> type[RelateChecks]:
     return create_model(
         "RelateChecks",
         __base__=RelateChecks,
-        valid=(list[number], ...),
-        invalid=(list[number], ...),
-        insufficient=(list[number], ...),
+        valid=(list.__class_getitem__(number), ...),
+        invalid=(list.__class_getitem__(number), ...),
+        insufficient=(list.__class_getitem__(number), ...),
     )
 
 
