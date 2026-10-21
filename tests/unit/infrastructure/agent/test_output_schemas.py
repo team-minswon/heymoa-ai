@@ -57,7 +57,7 @@ def _ref_siblings(node: Any, path: str = "") -> list[str]:
             )
         ),
         relation_pair_output(2),
-        relate_output(["P1", "P3"], ["P1", "P2", "P3"]),
+        relate_output(["supports", "challenges"], ["1", "2", "3"]),
     ],
 )
 def test_출력_스키마의_참조_옆에_키워드가_없습니다(schema: type[BaseModel]) -> None:

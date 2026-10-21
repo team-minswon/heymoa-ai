@@ -2,23 +2,25 @@
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from enum import StrEnum
 
 from heymoa.application.dto.agendas import SettleProposalDto
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.policies.relations import RelationRule
 from heymoa.domain.value_objects.proposal import ProposalKind
-from heymoa.domain.value_objects.relation_lifecycle import EndpointChange, RelationEventVo
+from heymoa.domain.value_objects.relation_lifecycle import (
+    EndpointChange,
+    RelationEdgeVo,
+    RelationEventVo,
+)
 
 __all__ = [
     "EndpointChangeDto",
     "RelateAnswerDto",
-    "RelateCellDto",
+    "RelateCandidateDto",
     "RelateRequestDto",
     "RelationHistoryDto",
     "RelationQueryDto",
     "RelationQuestionDto",
-    "Stance",
 ]
 
 
@@ -60,39 +62,29 @@ class RelationHistoryDto:
     """우리 사건으로 읽지 못해 뺀 원장 사건 수입니다."""
 
 
-class Stance(StrEnum):
-    """이유 쪽 사실이 그 결정의 선택에 어느 쪽인가입니다. 유리할 때만 「결정의 이유」입니다."""
+@dataclass(frozen=True, slots=True)
+class RelateCandidateDto:
+    """새 명제의 검색 결과에서 정책의 종류와 방향을 붙인 후보입니다."""
 
-    FOR = "FOR"
-    AGAINST = "AGAINST"
-    NEUTRAL = "NEUTRAL"
+    anchor: Tsid
+    edge: RelationEdgeVo
+    rule: RelationRule
 
 
 @dataclass(frozen=True, slots=True)
 class RelateRequestDto:
-    """회의 중 관계 호출 하나의 입력입니다. 결정마다 그 이유 후보 사실을 한 줄로 싣습니다.
-
-    새 명제 기준으로 물으면 두 새 명제의 쌍을 두 번 묻습니다(병렬 트랙 실험에서 25%).
-    """
+    """검색으로 고른 명제와 방향이 명시된 관계 후보입니다."""
 
     proposals: tuple[SettleProposalDto, ...]
-    """결정과 후보 전부입니다. 이 순서가 모델이 보는 번호입니다."""
-    candidates: Mapping[Tsid, tuple[Tsid, ...]]
-    """결정마다 이유 후보 사실입니다. 결정·사실 모두 근거 순서이고, 후보 밖과는 잇지 않습니다."""
-
-
-@dataclass(frozen=True, slots=True)
-class RelateCellDto:
-    """결정 하나에 모델이 고른 사실 하나와, 그 사실이 결정의 선택에 어느 쪽인가입니다."""
-
-    decision: Tsid
-    fact: Tsid
-    stance: Stance
+    candidates: tuple[RelateCandidateDto, ...]
+    new: tuple[Tsid, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
 class RelateAnswerDto:
-    cells: tuple[RelateCellDto, ...]
+    edges: tuple[RelationEdgeVo, ...]
+    unavailable: frozenset[Tsid] = frozenset()
+    """누락·충돌 칸이 남아 처리 완료로 기록하면 안 되는 새 명제입니다."""
 
 
 @dataclass(frozen=True, slots=True)

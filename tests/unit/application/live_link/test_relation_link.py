@@ -1,13 +1,17 @@
+import pytest
+
 from heymoa.application.dto.agendas import SettleProposalDto
-from heymoa.application.dto.relations import RelateAnswerDto, RelateCellDto, Stance
+from heymoa.application.dto.relations import RelateAnswerDto
 from heymoa.application.identifiers.tsid import new_tsid
-from heymoa.application.services.live_link.relation_link import (
+from heymoa.application.services.live_link.relation_request import (
     build_relate_request,
-    to_reason_edges,
+    to_relation_edges,
 )
 from heymoa.domain.value_objects.proposal import ProposalKind
-from tests.unit.application.live_link.test_relation_candidates import POLICY
+from heymoa.domain.value_objects.relation_lifecycle import RelationEdgeVo
+from heymoa.infrastructure.policies.loading import load_policies
 
+POLICY = load_policies().relations
 K = ProposalKind
 
 
@@ -15,88 +19,105 @@ def _p(kind: ProposalKind, at: int) -> SettleProposalDto:
     return SettleProposalDto(new_tsid(), kind, "본문", (at,), "", "")
 
 
-DECISION, INSIGHT, OTHER = _p(K.DECISION, 20), _p(K.INSIGHT, 10), _p(K.ISSUE, 5)
-REQUEST = build_relate_request([DECISION], [INSIGHT, OTHER], {DECISION.id: (INSIGHT.id,)}, POLICY)
-
-
-def _edges(*cells: RelateCellDto) -> tuple[tuple[object, object], ...]:
-    return to_reason_edges(REQUEST, RelateAnswerDto(cells))
-
-
-def test_요청에는_결정과_그_후보만_근거_순서로_싣는다() -> None:
-    assert [p.id for p in REQUEST.proposals] == [INSIGHT.id, DECISION.id]
-
-
-def test_유리하면_이유에서_결정으로_잇는다() -> None:
-    assert _edges(RelateCellDto(DECISION.id, INSIGHT.id, Stance.FOR)) == (
-        (INSIGHT.id, DECISION.id),
-    )
-
-
-def test_선택의_단점이면_잇지_않는다() -> None:
-    assert _edges(RelateCellDto(DECISION.id, INSIGHT.id, Stance.AGAINST)) == ()
-
-
-def test_후보_밖을_고르면_그_칸만_버린다() -> None:
-    assert _edges(RelateCellDto(DECISION.id, OTHER.id, Stance.FOR)) == ()
-
-
-def test_새_사실의_후보로_걸린_옛_결정도_결정_기준_한_줄이다() -> None:
-    request = build_relate_request([INSIGHT], [DECISION], {INSIGHT.id: (DECISION.id,)}, POLICY)
-    assert dict(request.candidates) == {DECISION.id: (INSIGHT.id,)}
-
-
-def test_둘_다_새_명제라_서로를_후보로_가져도_쌍은_한_번만_싣는다() -> None:
-    """새 명제 기준으로 물으면 같은 쌍을 두 번 묻습니다."""
-    both = build_relate_request(
-        [DECISION, INSIGHT], [], {DECISION.id: (INSIGHT.id,), INSIGHT.id: (DECISION.id,)}, POLICY
-    )
-    assert dict(both.candidates) == {DECISION.id: (INSIGHT.id,)}
-
-
-def test_결정의_사실은_근거_순서다() -> None:
-    early, late = _p(K.INSIGHT, 3), _p(K.STATUS_REPORT, 15)
-    request = build_relate_request(
-        [DECISION], [late, early], {DECISION.id: (late.id, early.id)}, POLICY
-    )
-    assert request.candidates[DECISION.id] == (early.id, late.id)
-
-
-SECOND = _p(K.DECISION, 30)
-SHARED = build_relate_request(
-    [DECISION, SECOND], [INSIGHT], {DECISION.id: (INSIGHT.id,), SECOND.id: (INSIGHT.id,)}, POLICY
+@pytest.mark.parametrize(
+    ("kind", "source_kind", "target_kind"),
+    [
+        ("SUPPORTS", K.INSIGHT, K.DECISION),
+        ("CHALLENGES", K.ISSUE, K.DECISION),
+        ("EXPLAINS", K.INSIGHT, K.STATUS_REPORT),
+        ("ADDRESSES", K.INSIGHT, K.QUESTION),
+        ("IMPLEMENTS", K.ACTION_ITEM, K.DECISION),
+        ("DETAILS", K.DECISION, K.DECISION),
+        ("UPDATES", K.STATUS_REPORT, K.ACTION_ITEM),
+    ],
 )
+def test_일곱_종류의_후보를_같은_방향과_종류로_되돌린다(
+    kind: str, source_kind: ProposalKind, target_kind: ProposalKind
+) -> None:
+    source, target = _p(source_kind, 20), _p(target_kind, 10)
+    request = build_relate_request([source], [target], {source.id: (target.id,)}, POLICY)
+    edge = RelationEdgeVo(str(source.id), str(target.id), kind)
+    assert to_relation_edges(request, RelateAnswerDto((edge,))) == (edge,)
 
 
-def test_같은_사실이_두_결정의_후보면_두_줄에_다_싣는다() -> None:
-    assert dict(SHARED.candidates) == {DECISION.id: (INSIGHT.id,), SECOND.id: (INSIGHT.id,)}
+def test_검색_밖_명제는_입력에_싣지_않는다() -> None:
+    source, target, outside = _p(K.INSIGHT, 20), _p(K.DECISION, 10), _p(K.ISSUE, 1)
+    request = build_relate_request([source], [target, outside], {source.id: (target.id,)}, POLICY)
+    assert [p.id for p in request.proposals] == [target.id, source.id]
 
 
-def test_두_결정이_나눠_가진_사실은_명제_목록에_한_번만_싣는다() -> None:
-    """겹쳐 실으면 같은 명제가 번호 둘을 받습니다."""
-    assert [p.id for p in SHARED.proposals] == [INSIGHT.id, DECISION.id, SECOND.id]
-
-
-def test_다른_결정의_후보_사실을_고르면_그_칸만_버린다() -> None:
+def test_두_새_명제가_서로_검색돼도_같은_종류와_방향은_한_번만_묻는다() -> None:
+    source, target = _p(K.INSIGHT, 20), _p(K.DECISION, 10)
     request = build_relate_request(
-        [DECISION, SECOND],
-        [INSIGHT, OTHER],
-        {DECISION.id: (INSIGHT.id,), SECOND.id: (OTHER.id,)},
-        POLICY,
+        [source, target], [], {source.id: (target.id,), target.id: (source.id,)}, POLICY
     )
-    answer = RelateAnswerDto((RelateCellDto(DECISION.id, OTHER.id, Stance.FOR),))
-    assert to_reason_edges(request, answer) == ()
+    edges = [c.edge for c in request.candidates]
+    assert len(edges) == len(set(edges))
 
 
-def test_사실끼리만_후보로_오면_실을_결정이_없다() -> None:
+def test_다른_종류의_명제를_구체화로_잇지_않는다() -> None:
+    source, target = _p(K.INSIGHT, 20), _p(K.DECISION, 10)
+    request = build_relate_request([source], [target], {source.id: (target.id,)}, POLICY)
     assert (
-        build_relate_request([INSIGHT], [OTHER], {INSIGHT.id: (OTHER.id,)}, POLICY).candidates == {}
+        to_relation_edges(
+            request, RelateAnswerDto((RelationEdgeVo(str(source.id), str(target.id), "DETAILS"),))
+        )
+        == ()
     )
 
 
-def test_결정으로_다시_묶어도_후보_상한을_넘지_않고_가까운_사실을_남긴다() -> None:
-    """새 명제마다 상한을 지켜도 결정 기준으로 합치면 한 줄에 넘치게 모입니다."""
-    facts = [_p(K.INSIGHT, at) for at in range(1, 6)]
-    policy = POLICY.model_copy(update={"max_candidates": 2})
-    request = build_relate_request(facts, [DECISION], {f.id: (DECISION.id,) for f in facts}, policy)
-    assert request.candidates[DECISION.id] == (facts[3].id, facts[4].id)
+def test_후보_밖_끝점과_반대_방향은_저장하지_않는다() -> None:
+    source, target = _p(K.INSIGHT, 20), _p(K.DECISION, 10)
+    request = build_relate_request([source], [target], {source.id: (target.id,)}, POLICY)
+    answer = RelateAnswerDto(
+        (
+            RelationEdgeVo(str(new_tsid()), str(target.id), "SUPPORTS"),
+            RelationEdgeVo(str(target.id), str(source.id), "SUPPORTS"),
+        )
+    )
+    assert to_relation_edges(request, answer) == ()
+
+
+def test_자기_연결과_모르는_후보는_묻지_않는다() -> None:
+    source = _p(K.INSIGHT, 20)
+    request = build_relate_request([source], [], {source.id: (source.id, new_tsid())}, POLICY)
+    assert request.candidates == ()
+
+
+def test_종류마다_후보는_여섯_개이며_선택은_원래_순서의_둘까지다() -> None:
+    source = _p(K.INSIGHT, 20)
+    targets = [_p(K.DECISION, n) for n in range(8)]
+    request = build_relate_request(
+        [source], targets, {source.id: tuple(p.id for p in targets)}, POLICY
+    )
+    candidates = [c.edge for c in request.candidates if c.edge.kind == "SUPPORTS"]
+    assert len(candidates) == 6
+    assert to_relation_edges(request, RelateAnswerDto(tuple(reversed(candidates)))) == tuple(
+        candidates[:2]
+    )
+
+
+def test_선택_상한은_새_명제마다_따로_적용한다() -> None:
+    sources = [_p(K.INSIGHT, 20), _p(K.ISSUE, 21)]
+    targets = [_p(K.DECISION, n) for n in range(3)]
+    request = build_relate_request(
+        sources, targets, {s.id: tuple(p.id for p in targets) for s in sources}, POLICY
+    )
+    selected = tuple(c.edge for c in request.candidates if c.edge.kind == "SUPPORTS")
+    assert to_relation_edges(request, RelateAnswerDto(selected)) == tuple(
+        RelationEdgeVo(str(s.id), str(t.id), "SUPPORTS") for s in sources for t in targets[:2]
+    )
+
+
+def test_관계별_선택_상한은_서로_차감하지_않는다() -> None:
+    source = _p(K.INSIGHT, 20)
+    targets = [_p(K.DECISION, n) for n in range(3)]
+    request = build_relate_request(
+        [source], targets, {source.id: tuple(p.id for p in targets)}, POLICY
+    )
+    selected = tuple(c.edge for c in request.candidates)
+    assert to_relation_edges(request, RelateAnswerDto(selected)) == tuple(
+        RelationEdgeVo(str(source.id), str(t.id), kind)
+        for kind in ("SUPPORTS", "CHALLENGES")
+        for t in targets[:2]
+    )

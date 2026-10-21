@@ -19,9 +19,9 @@ class RelationCandidatePolicy(BaseModel):
     model_config = ConfigDict(frozen=True)
 
     sources: frozenset[ProposalKind]
-    """이유가 될 수 있는 종류입니다(「결정의 이유」의 출발)."""
+    """검색 후보의 출발이 될 수 있는 종류입니다."""
     targets: frozenset[ProposalKind]
-    """이유를 받는 종류입니다(「결정의 이유」의 도착)."""
+    """검색 후보의 도착이 될 수 있는 종류입니다. 실제 관계별 끝점은 RelationPolicy가 정합니다."""
     near_sequences: int = Field(ge=0)
     """근거 발화가 이만큼 안에 있으면 같은 창 가산을 줍니다."""
     agenda_groups: int = Field(ge=0)
