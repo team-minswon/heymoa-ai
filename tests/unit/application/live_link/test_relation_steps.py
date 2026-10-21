@@ -457,3 +457,24 @@ async def test_부분_미판정은_정상_간선을_보존하고_해당_명제�
 async def test_파싱_실패를_빈_정상_판정으로_숨기지_않는다() -> None:
     link = await _steps(linker=_Linker(None)).link(DUE)
     assert link.consumed == "ValueError"
+
+
+async def test_부분_미판정_명제를_다음_주기에_재처리해도_정상_간선은_중복하지_않는다() -> None:
+    progress, ledger = _Progress(), FakeRelationLedger()
+    linker = _Linker(RelateAnswerDto((SUPPORTS,), frozenset({DECISION.id})))
+    steps = _steps(linker=linker, progress=progress, ledger=ledger)
+    first = await steps.link(DUE)
+    await steps.apply(DUE, first, KEY)
+    await steps.advance(NOTE, 8, first, KEY)
+    challenge = RelationEdgeVo(str(REASON.id), str(DECISION.id), "CHALLENGES")
+    linker.answer = RelateAnswerDto((SUPPORTS, challenge))
+    second = await steps.link(DUE)
+    next_key = new_tsid()
+    await steps.apply(DUE, second, next_key)
+    await steps.advance(NOTE, 9, second, next_key)
+    assert (second.new, second.consumed, progress.linked, [e.edge for e in ledger.events]) == (
+        (DECISION.id,),
+        None,
+        {str(DECISION.id), str(REASON.id)},
+        [SUPPORTS, challenge],
+    )

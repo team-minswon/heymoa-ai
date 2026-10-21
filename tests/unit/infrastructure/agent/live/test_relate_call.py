@@ -1,3 +1,4 @@
+import asyncio
 import json
 from typing import Any
 from unittest.mock import Mock
@@ -93,7 +94,7 @@ def test_모든_칸이_미판정이면_빈_성공으로_바꾸지_않는다() ->
 class _Model:
     """구조화 출력 자리에서 정해 둔 답이나 예외를 차례로 냅니다."""
 
-    def __init__(self, *outputs: dict[str, Any] | Exception | None) -> None:
+    def __init__(self, *outputs: dict[str, Any] | BaseException | None) -> None:
         self.outputs = list(outputs)
         self.calls = 0
 
@@ -101,7 +102,7 @@ class _Model:
         async def invoke(_: Any) -> dict[str, Any]:
             self.calls += 1
             output = self.outputs.pop(0)
-            if isinstance(output, Exception):
+            if isinstance(output, BaseException):
                 raise output
             return {"raw": AIMessage(content=""), "parsed": output}
 
@@ -143,6 +144,29 @@ async def test_누락이나_구형_답은_다시_부른다(wrong: dict[str, Any]
     model = _Model(wrong, LINKED)
     answer = await _linker(model).link_relations(REQUEST, "run")
     assert (model.calls, answer is not None) == (2, True)
+
+
+async def test_일부_행의_형식이_틀린_응답은_정상_행도_부분_파싱하지_않는다() -> None:
+    malformed = {"checks": [_check(1), {**_check(2), "number": "99"}]}
+    rejected = {"checks": [_check(1, "INVALID"), _check(2, "INVALID")]}
+    model = _Model(malformed, rejected)
+    answer = await _linker(model).link_relations(REQUEST, "run")
+    assert (model.calls, answer is not None and answer.edges) == (2, ())
+
+
+async def test_부분_미판정은_재호출하지_않고_정상_간선을_돌려준다() -> None:
+    model = _Model({"checks": [_check(1)]}, LINKED)
+    answer = await _linker(model).link_relations(REQUEST, "run")
+    assert (
+        model.calls,
+        None if answer is None else (answer.edges, answer.unavailable),
+    ) == (1, ((REQUEST.candidates[0].edge,), frozenset({B.id})))
+
+
+async def test_취소는_빈_답이나_재시도_실패로_바꾸지_않는다() -> None:
+    model = _Model(asyncio.CancelledError(), LINKED)
+    with pytest.raises(asyncio.CancelledError):
+        await _linker(model).link_relations(REQUEST, "run")
 
 
 def test_후보_번호_범위_밖의_응답은_스키마가_거절한다() -> None:

@@ -95,3 +95,29 @@ def test_종류마다_후보는_여섯_개이며_선택은_원래_순서의_둘�
     assert to_relation_edges(request, RelateAnswerDto(tuple(reversed(candidates)))) == tuple(
         candidates[:2]
     )
+
+
+def test_선택_상한은_새_명제마다_따로_적용한다() -> None:
+    sources = [_p(K.INSIGHT, 20), _p(K.ISSUE, 21)]
+    targets = [_p(K.DECISION, n) for n in range(3)]
+    request = build_relate_request(
+        sources, targets, {s.id: tuple(p.id for p in targets) for s in sources}, POLICY
+    )
+    selected = tuple(c.edge for c in request.candidates if c.edge.kind == "SUPPORTS")
+    assert to_relation_edges(request, RelateAnswerDto(selected)) == tuple(
+        RelationEdgeVo(str(s.id), str(t.id), "SUPPORTS") for s in sources for t in targets[:2]
+    )
+
+
+def test_관계별_선택_상한은_서로_차감하지_않는다() -> None:
+    source = _p(K.INSIGHT, 20)
+    targets = [_p(K.DECISION, n) for n in range(3)]
+    request = build_relate_request(
+        [source], targets, {source.id: tuple(p.id for p in targets)}, POLICY
+    )
+    selected = tuple(c.edge for c in request.candidates)
+    assert to_relation_edges(request, RelateAnswerDto(selected)) == tuple(
+        RelationEdgeVo(str(source.id), str(t.id), kind)
+        for kind in ("SUPPORTS", "CHALLENGES")
+        for t in targets[:2]
+    )
