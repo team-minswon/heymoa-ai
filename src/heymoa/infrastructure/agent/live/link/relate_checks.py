@@ -13,29 +13,41 @@ from heymoa.domain.value_objects.relation_lifecycle import RelationEdgeVo
 __all__ = ["RelateChecks", "project_checks", "relate_output", "render_relate_request"]
 
 
+class _Check(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    number: str
+    basis: str
+    verdict: Literal["VALID", "INVALID", "INSUFFICIENT"]
+
+
 class RelateChecks(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    valid: list[str]
-    invalid: list[str]
-    insufficient: list[str]
+    checks: list[_Check]
 
 
 def relate_output(numbers: list[str]) -> type[RelateChecks]:
-    number = Literal.__getitem__(tuple(numbers))
-    return create_model(
-        "RelateChecks",
-        __base__=RelateChecks,
-        valid=(list.__class_getitem__(number), ...),
-        invalid=(list.__class_getitem__(number), ...),
-        insufficient=(list.__class_getitem__(number), ...),
+    check = create_model(
+        "RelateCheck", __base__=_Check, number=(Literal.__getitem__(tuple(numbers)), ...)
     )
+    return create_model("RelateChecks", __base__=RelateChecks, checks=(list[check], ...))
 
 
 def render_relate_request(request: RelateRequestDto) -> str:
     """후보에 등장한 명제와 종류별 출발·도착을 JSON으로 전달합니다."""
     labels = {str(p.id): f"P{n}" for n, p in enumerate(request.proposals, start=1)}
+    quotes = {
+        quote: f"Q{n}"
+        for n, quote in enumerate(
+            dict.fromkeys(p.evidence_text for p in request.proposals), start=1
+        )
+    }
     props = [
-        {"id": labels[str(p.id)], "kind": p.kind, "content": p.content, "quote": p.evidence_text}
+        {
+            "id": labels[str(p.id)],
+            "kind": p.kind,
+            "content": p.content,
+            "quote": quotes[p.evidence_text],
+        }
         for p in request.proposals
     ]
     questions: dict[str, list[dict[str, str]]] = defaultdict(list)
@@ -48,28 +60,34 @@ def render_relate_request(request: RelateRequestDto) -> str:
             }
         )
     return json.dumps(
-        {"props": props, "questions": questions}, ensure_ascii=False, separators=(",", ":")
+        {
+            "props": props,
+            "quotes": {ref: quote for quote, ref in quotes.items()},
+            "questions": questions,
+        },
+        ensure_ascii=False,
+        separators=(",", ":"),
     )
 
 
 def project_checks(request: RelateRequestDto, output: RelateChecks) -> RelateAnswerDto | None:
-    """동일 판정은 합치고 누락·충돌은 미판정으로 남깁니다."""
-    cells: dict[str, set[str]] = defaultdict(set)
-    for verdict, numbers in output.model_dump().items():
-        for number in numbers:
-            cells[number].add(verdict)
+    """동일 판정은 합치고 누락·충돌・빈 근거는 미판정으로 남깁니다."""
+    cells: dict[str, list[_Check]] = defaultdict(list)
+    for check in output.checks:
+        cells[check.number].append(check)
     edges: list[RelationEdgeVo] = []
     unavailable: set[Tsid] = set()
     missing = 0
     for number, candidate in enumerate(request.candidates, start=1):
-        verdicts = cells[str(number)]
-        if len(verdicts) != 1:
+        records = cells[str(number)]
+        verdicts = {record.verdict for record in records}
+        if len(verdicts) != 1 or any(not record.basis.strip() for record in records):
             missing += 1
             unavailable.add(candidate.anchor)
             unavailable.update(
                 p for p in request.new if str(p) in (candidate.edge.source, candidate.edge.target)
             )
-        elif verdicts == {"valid"}:
+        elif verdicts == {"VALID"}:
             edges.append(candidate.edge)
     if missing == len(request.candidates):
         return None

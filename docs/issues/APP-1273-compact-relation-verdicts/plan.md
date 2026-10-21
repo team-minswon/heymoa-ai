@@ -21,18 +21,18 @@
 
 | 파일 | 지금 무엇인가 | 무엇으로 바뀌나 |
 |---|---|---|
-| `src/heymoa/infrastructure/agent/live/link/relate_checks.py` | 설명 4개를 포함한 후보별 검사표 | 판정별 번호 배열과 기존 종류·방향 역변환 |
+| `src/heymoa/infrastructure/agent/live/link/relate_checks.py` | 설명 4개를 포함한 후보별 검사표 | 번호·한 문장 근거·판정 검사표와 기존 종류·방향 역변환 |
 | `src/heymoa/infrastructure/agent/live/link/relate_call.py` | 종류·번호별 동적 schema | 번호만 동적 제한하는 schema |
 | `src/heymoa/infrastructure/policies/prompts.yml` | 반복 예시와 검사표 지시 | 같은 판단 경계를 압축한 한국어 프롬프트 |
 | `src/heymoa/infrastructure/policies/agendas.yml` | 기존 프롬프트 키 | `live/relate_compact` |
-| `tests/unit/infrastructure/agent/live/test_relate_call.py` | 검사표 형식 검사 | 번호 배열·충돌·누락·재시도·취소 검사 |
+| `tests/unit/infrastructure/agent/live/test_relate_call.py` | 검사표 형식 검사 | 축약 검사표·충돌·누락·빈 근거·재시도·취소 검사 |
 | `tests/unit/infrastructure/agent/test_output_schemas.py` | 기존 schema 검사 | 새 schema 검사 |
 
 ## 순서
 
 ### 1. 관계 검사 입출력 압축
 
-- 바꾸는 것: 위 어댑터·정책·테스트를 하나의 되돌릴 수 있는 단위로 변경한다. 새 상수나 정책 수치는 추가하지 않는다.
+- 바꾸는 것: 동일 발화를 Q 번호로 공유하되 내용은 보존한다. 사용자의 추가 지시에 따라 번호-only안 대신 후보마다 짧은 검증 근거 한 줄을 남긴다. 위 어댑터·정책·테스트를 하나의 되돌릴 수 있는 단위로 변경한다. 새 상수나 정책 수치는 추가하지 않는다.
 - 검증: 두 대상 단위 테스트, 기존 관계 service 회귀 검사. 외부 실험 폴더에서 동일 고정 회의 후보의 이전/신규 Luna 예측을 Sol 참조로 채점한다. 정확도·정밀도·재현율·전부 불성립 기준선·출력/입력 토큰·지연을 함께 남긴다.
 - 되돌리기: 이 커밋 revert로 기존 모델 프로토콜을 복구한다.
 
