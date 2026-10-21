@@ -53,6 +53,7 @@ class GatewayWebSearch(WebSearch):
             "input": query,
             "reasoning": {"effort": spec.effort.value},
             "store": False,
+            "max_tool_calls": 1,  # 검색 한 번이 서버 내부의 재검색 루프로 늘어나지 않게 합니다.
             "tools": [
                 {
                     "type": "openrouter:web_search",

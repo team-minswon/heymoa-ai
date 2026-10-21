@@ -2,6 +2,8 @@
 
 from typing import Any
 
+import pytest
+
 from heymoa.application.services.chat.chat_references import ChatReferences
 from heymoa.infrastructure.agent.chatbot.explorers.report import (
     REPORT_TOOL,
@@ -81,6 +83,56 @@ def test_못_찾은_하위_질문을_싣는다() -> None:
     assert "못 찾은 것:\n- 담당자" in text
 
 
+def test_정상_조회에서_못_찾은_보고는_확인_범위를_한정한다() -> None:
+    text = render_report(
+        "회의 탐색", _parse(_finding(certainty="not_found", fact="제출일을 찾지 못했습니다"))
+    )
+
+    assert "[확인 범위에서 못 찾음·전사] 제출일을 찾지 못했습니다[N1]" in text
+
+
+def test_발견_없는_실패_보고는_실패_범위를_전달한다() -> None:
+    text = render_report(
+        "회의 탐색",
+        _parse(searched="N1 전사 검색 시도", missing=["제출일: 검색 서버 실패"], exhausted=True),
+    )
+
+    assert (
+        "- (근거가 붙은 발견이 없습니다)\n못 찾은 것:\n- 제출일: 검색 서버 실패" in text
+        and "확인 범위에서 못 찾음·전사" not in text
+    )
+
+
+@pytest.mark.parametrize(("exhausted", "judgment"), [(True, "예"), (False, "아니요")])
+def test_이번_범위의_경로_소진_판단을_보고한다(exhausted: bool, judgment: str) -> None:
+    text = render_report("회의 탐색", _parse(_finding(), exhausted=exhausted))
+
+    assert (
+        f"추가 경로 소진 판단: {judgment} "
+        "(이번 탐색 범위의 판단이며, 전체 자료의 부재나 추가 조회 의무를 뜻하지 않습니다)"
+    ) in text
+
+
+@pytest.mark.parametrize(("exhausted", "judgment"), [(True, "예"), (False, "아니요")])
+def test_근거가_모두_버려져도_종료_판단과_미확인_질문을_남긴다(
+    exhausted: bool, judgment: str
+) -> None:
+    text = render_report(
+        "회의 탐색", _parse(_finding(refs=["N9"]), missing=["담당자"], exhausted=exhausted)
+    )
+
+    assert text.splitlines() == [
+        "# 회의 탐색 결과",
+        "찾아본 범위: N1 전사",
+        f"추가 경로 소진 판단: {judgment} "
+        "(이번 탐색 범위의 판단이며, 전체 자료의 부재나 추가 조회 의무를 뜻하지 않습니다)",
+        "- (근거가 붙은 발견이 없습니다)",
+        "못 찾은 것:",
+        "- 담당자",
+        "(근거 번호가 없거나 틀려 버린 발견 1개)",
+    ]
+
+
 def test_버린_발견이_있으면_그_수를_밝힌다() -> None:
     text = render_report("회의 탐색", _parse(_finding(refs=[])))
 
@@ -122,4 +174,4 @@ def test_발견_줄에_결론에_닿은_경로를_단다() -> None:
 
 
 def test_경로가_비면_경로를_달지_않는다() -> None:
-    assert "경로" not in render_report("회의 탐색", _parse(_finding()))
+    assert " · 경로:" not in render_report("회의 탐색", _parse(_finding()))

@@ -1,4 +1,4 @@
-"""모델 호출 하나마다 호출 수·토큰·실비를 프롬프트 이름·버전으로 세고, 호출마다 span 하나를 남깁니다.
+"""모델 호출 하나마다 호출 수·토큰·실비를 프롬프트 이름·모델로 세고, 호출마다 span 하나를 남깁니다.
 
 라벨은 카운터에만 답니다. 지연 히스토그램에 달면 버킷 수만큼 시계열이 곱해집니다. 호출의 시작과 끝을
 받는 쪽은 `llm/call_recorder.py` 이고, 여기는 받은 값을 그리기만 합니다.
@@ -27,7 +27,11 @@ class ModelCallLabels:
     model: str
 
     def as_attributes(self) -> dict[str, str]:
-        return {"prompt": self.prompt, "prompt_version": self.prompt_version, "model": self.model}
+        """지표 라벨입니다. 버전은 배포마다 바뀌어 시계열을 늘리므로 span 에만 답니다."""
+        return {"prompt": self.prompt, "model": self.model}
+
+    def as_span_attributes(self) -> dict[str, str]:
+        return {**self.as_attributes(), "prompt_version": self.prompt_version}
 
 
 class ModelCallObserver:
@@ -41,7 +45,8 @@ class ModelCallObserver:
     def start_call(self, labels: ModelCallLabels) -> "ModelCall":
         """호출 하나를 엽니다. 떠 있는 span 이 있으면 그 아래, 없으면 뿌리로 남습니다."""
         span = self._tracer.start_span(
-            "model_call", attributes={f"heymoa.{k}": v for k, v in labels.as_attributes().items()}
+            "model_call",
+            attributes={f"heymoa.{k}": v for k, v in labels.as_span_attributes().items()},
         )
         return ModelCall(labels, span, self._calls, self._tokens, self._cost)
 

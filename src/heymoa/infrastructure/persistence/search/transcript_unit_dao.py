@@ -12,6 +12,7 @@ from heymoa.infrastructure.persistence.database.transaction import (
     READ_ONLY,
     current_session,
 )
+from heymoa.infrastructure.persistence.deleted_note_record import DeletedNoteRecord
 from heymoa.infrastructure.persistence.search.embeddings import EmbeddingStatus
 from heymoa.infrastructure.persistence.search.note_lock import lock_note
 from heymoa.infrastructure.persistence.search.records import (
@@ -30,13 +31,15 @@ _SEGMENT = TranscriptUnitSegmentRecord
 class TranscriptUnitDao(BaseDao, TranscriptUnitRepository):
     @transactional()
     def save_batch(self, unit: BatchUnitDto) -> bool:
-        """배치 하나를 남깁니다. 커터가 이미 전사를 덮었으면(CHUNK) 남기지 않고 거짓입니다.
+        """배치 하나를 남깁니다. 삭제된 회의나 커터가 이미 덮은 전사(CHUNK)는 거짓입니다.
 
         재적재(`PgTranscriptIndex.reindex`)와 같은 회의 잠금을 잡아 둘이 엇갈리지 않습니다.
         """
         session = current_session()
         note_id = str(unit.note_id)
         lock_note(note_id)
+        if session.scalar(select(exists().where(DeletedNoteRecord.note_id == note_id))):
+            return False
         chunked = exists().where(_UNIT.note_id == note_id, _UNIT.kind == UnitKind.CHUNK.value)
         if session.scalar(select(chunked)):
             return False

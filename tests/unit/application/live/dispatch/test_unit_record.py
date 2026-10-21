@@ -97,7 +97,7 @@ async def test_CHUNK에_밀린_기록을_사유로_남기고_실패로_안_셉�
     with caplog.at_level(logging.INFO):
         report = await _service(runs=_applied_runs(), units=units).tick()
 
-    assert "분석 색인이 정본이라" in caplog.text
+    assert "더 이상 배치 기록이 필요하지 않아" in caplog.text
     assert report.notes[0].unit_record_error_type is None
 
 

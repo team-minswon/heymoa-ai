@@ -24,7 +24,40 @@ __all__ = [
     "TranscriptSegmentsBody",
     "WorkspaceNoteBody",
     "WorkspaceNotesBody",
+    "QueryTranscriptPageBody",
+    "NoteTidyStatusBody",
 ]
+
+
+class NoteTidyStatusBody(ServerBody):
+    unnamed_speaker_count: int
+
+
+class _QuerySpeakerBody(ServerBody):
+    name: str | None
+    label: str | None
+
+
+class _QuerySpokenLineBody(ServerBody):
+    text: str
+    sequence: int
+    started_at_ms: int
+    speaker_label: str | None
+    speaker: _QuerySpeakerBody | None
+
+    def to_line(self) -> SpokenLineDto:
+        name = (self.speaker.name or self.speaker.label) if self.speaker is not None else None
+        return SpokenLineDto(
+            self.text, self.started_at_ms, name or self.speaker_label or "", self.sequence
+        )
+
+
+class QueryTranscriptPageBody(ServerBody):
+    segments: list[_QuerySpokenLineBody]
+    through_sequence: int
+    has_more: bool
+    next_after_sequence: int | None
+    meeting_ended: bool
 
 
 def _status(value: str) -> MeetingStatus:

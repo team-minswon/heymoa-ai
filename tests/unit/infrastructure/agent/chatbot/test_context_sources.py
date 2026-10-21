@@ -12,7 +12,6 @@ from heymoa.application.dto.notes import (
 )
 from heymoa.application.policies.chat import ContextSources
 from heymoa.application.services.chat.turn_context import TurnScopedContext
-from heymoa.domain.exceptions import ContextUnavailableError
 from heymoa.domain.value_objects.note_state import NoteState
 from heymoa.infrastructure.agent.chatbot.context.sources import context_blocks
 from heymoa.infrastructure.policies.loading import load_policies
@@ -89,17 +88,15 @@ async def test_상태가_없으면_블록이_없다() -> None:
     assert await _blocks((), _snapshot()) == ""
 
 
-async def test_보조_블록은_지도가_읽은_노트를_다시_당기지_않는다() -> None:
-    """같은 턴의 조회 창구가 노트를 한 번만 당깁니다. 블록 때문에 HTTP 가 늘면 첫 글자가 늦습니다."""
+async def test_최근_발언_블록은_전체_노트_창구를_부르지_않는다() -> None:
     sources = Sources(note=_snapshot(), notes=workspace(brief(NOTE_ID)))
     scoped = TurnScopedContext(sources, turn_reads())
     chat_turn = turn(note_ids=(NOTE_ID,), note_states=MEETING)
     runtime = replace(context(), turn=chat_turn, sources=scoped)
 
-    await scoped.note(NOTE_ID)
     await context_blocks(POLICY.select_profile(chat_turn), runtime)
 
-    assert sources.asked.count(NOTE_ID) == 1
+    assert sources.asked == [chat_turn.workspace_id, f"recent:{NOTE_ID}"]
 
 
 def test_server_가_보낸_화자_지정_여부를_읽는다() -> None:
@@ -144,22 +141,15 @@ async def test_검토_안내_절_예시는_블록이_내는_줄만_쓴다() -> N
     ), (names, _example_rows("chat/guide/review", "검토 현황"))
 
 
-class _OneUnreadable(Sources):
-    """노트 하나만 못 읽습니다. 나머지는 같은 스냅숏을 돌려줍니다."""
-
-    async def note(self, note_id: str) -> NoteSnapshotDto:
-        if note_id == "0NOTEBROKEN01":
-            raise ContextUnavailableError(note_id)
-        return await super().note(note_id)
-
-
 async def test_노트_하나를_못_읽어도_다른_회의의_블록은_싣는다() -> None:
     """보조 블록은 덧붙이는 자료입니다. 한 노트의 조회 실패가 턴이나 다른 노트의 블록을 막으면 안 됩니다."""
     states = (NoteState("0NOTEBROKEN01", "IN_PROGRESS", "DIARIZING"), *MEETING)
     chat_turn = turn(note_ids=("0NOTEBROKEN01", NOTE_ID), note_states=states)
     listed = workspace(brief("0NOTEBROKEN01"), brief(NOTE_ID))
     runtime = replace(
-        context(), turn=chat_turn, sources=_OneUnreadable(note=_snapshot(), notes=listed)
+        context(),
+        turn=chat_turn,
+        sources=Sources(note=_snapshot(), notes=listed, unreadable=("0NOTEBROKEN01",)),
     )
 
     blocks = await context_blocks(POLICY.select_profile(chat_turn), runtime)
@@ -167,9 +157,8 @@ async def test_노트_하나를_못_읽어도_다른_회의의_블록은_싣는�
     assert "19번째 말" in blocks
 
 
-async def test_발언이_없는_회의는_이름_없는_화자_수를_싣지_않는다() -> None:
-    """발언이 없으면 화자를 셀 수 없습니다. 「0명」은 지정이 끝났다는 뜻으로 읽힙니다."""
-    assert "이름 없는 화자" not in await _blocks(REVIEW, _snapshot(()))
+async def test_화자_수는_전사_적재_여부와_무관하게_서버_현황으로_싣는다() -> None:
+    assert "이름 없는 화자: 0명" in await _blocks(REVIEW, _snapshot(()))
 
 
 async def test_워크스페이스에_없는_노트는_보조_블록에_싣지_않는다() -> None:

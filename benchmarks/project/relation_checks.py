@@ -69,6 +69,10 @@ def check_relation_row(row: Row, case: RelationCase) -> tuple[RuleCheck, ...]:
     """기록 한 줄의 규칙 판정입니다. 자리가 터진 줄은 모든 규칙이 미적용입니다."""
     if not row.get("ok"):
         return skip_rules(_RULES, f"실행 실패: {row.get('error')}")
+    if "links" in row:
+        return skip_rules(
+            _RULES, "옛 프로젝트 관계 정답은 현재 강한 관계·이어짐 정의에 적용하지 않습니다"
+        )
     return check_rules(_RULES, _Recorded.of(row, case))
 
 
@@ -78,6 +82,8 @@ def relation_rejections(row: Row, case: RelationCase) -> tuple[tuple[str, ...], 
     허용 방향(지금 정의 버전일 때만)과 입력 밖 인용을 봅니다. 줄 전체 규칙(`definition_accepts`·`citations_in_input`)과
     같은 판정을 관계 하나씩 냅니다.
     """
+    if "links" in row:
+        return ()
     recorded = _Recorded.of(row, case)
     return tuple(
         tuple(

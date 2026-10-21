@@ -4,7 +4,7 @@ import logging
 from dataclasses import asdict, dataclass
 from typing import Annotated
 
-from sqlalchemy import delete, select, update
+from sqlalchemy import delete, exists, select, update
 from sqlalchemy.dialects.postgresql import insert
 
 from heymoa.application.dto.agendas import NoteAgendasDto
@@ -20,7 +20,9 @@ from heymoa.infrastructure.persistence.agendas.records import (
 from heymoa.infrastructure.persistence.database.base_dao import BaseDao, transactional
 from heymoa.infrastructure.persistence.database.transaction import READ_ONLY, current_session
 from heymoa.infrastructure.persistence.database.transaction_runner import TransactionRunner
+from heymoa.infrastructure.persistence.deleted_note_record import DeletedNoteRecord
 from heymoa.infrastructure.persistence.search.embeddings import Embeddings
+from heymoa.infrastructure.persistence.search.note_lock import lock_note
 
 __all__ = ["AgendaIndexDao"]
 
@@ -116,6 +118,9 @@ class AgendaIndexDao(BaseDao, AgendaIndex, AgendaReader):
         임베딩은 트랜잭션 밖이라, 먼저 시작한 회의 중 쓰기가 회의 뒤 쓰기보다 늦게 닿을 수 있습니다.
         """
         session = current_session()
+        lock_note(str(note_id))
+        if session.scalar(select(exists().where(DeletedNoteRecord.note_id == note_id))):
+            return
         session.execute(insert(_PROGRESS).values(note_id=note_id).on_conflict_do_nothing())
         newest = session.scalar(
             select(_PROGRESS.indexed_sequence).where(_PROGRESS.note_id == note_id).with_for_update()

@@ -27,6 +27,8 @@
 | 지금 안 만드는 것과 만들 때의 신호 | [roadmap.md](roadmap.md) |
 | 우리가 구현할 API·SSE 계약 | [`../docs/contracts/`](https://github.com/team-minswon/docs/tree/main/contracts) — 이 리포로 복사하지 않는다 |
 | 이슈를 어떻게 진행하나 | [`harness/`](../harness/current/README.md)의 rules와 skills |
+| APP-1160 조회·탐색 변경의 리뷰 범위와 수용/반려 | [issues/APP-1160-retrieval-stopping/review.md](issues/APP-1160-retrieval-stopping/review.md) |
+| APP-1160 질문별 조회·Agent 맥락·그래프와 검증 범위 | [issues/APP-1160-retrieval-stopping/artifact.html](issues/APP-1160-retrieval-stopping/artifact.html) |
 | 평가를 어떻게 돌리나 | [`tests/evaluation/README.md`](../tests/evaluation/README.md) |
 
 ## 폴더의 수명이 다르다
@@ -47,7 +49,7 @@ flowchart LR
 |---|---|
 | [architecture.md](design/architecture.md) | 3-서비스 구도, 우리가 여는 엔드포인트, 레이어와 모듈 배치, 설정 영역 |
 | [live-lane.md](design/live-lane.md) | 폴링 → 배치 → 분류 → 필터·판정 → apply 의 흐름, 시도 로그와 대기 칸 재처리, 정책 스위치와 지표 |
-| [agent-graphs.md](design/agent-graphs.md) | 어떤 흐름이 그래프인가, 회의 Summary 안건 그래프와 채팅 그래프의 위상·상태 전이, 어디서 멈추나, 지금 빈 곳 |
+| [agent-graphs.md](design/agent-graphs.md) | 회의 요약·안건 연결·명제 관계의 병렬 그래프와 채팅 그래프의 위상·상태 전이, 어디서 멈추나, 지금 빈 곳 |
 | [erd.md](design/erd.md) | `analysis_results` · `transcript_units` · `candidate_index` · checkpoint 테이블, 마이그레이션 아홉 |
 | [serving.md](design/serving.md) | uvicorn 단독을 고른 이유, 배포 종료 코드, 프롬프트를 배포가 같이 올리는 이유 |
 | [boundaries.md](design/boundaries.md) | 안쪽은 올리고 경계 셋(어댑터 · HTTP 매핑표 · 백그라운드 `on_error`)에서만 잡기, 새 작업 더하는 법 |

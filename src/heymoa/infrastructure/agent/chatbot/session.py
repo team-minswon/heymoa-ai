@@ -237,6 +237,7 @@ class GraphSession(AgentSession):
         return {
             "configurable": {"thread_id": self._context.turn.chat_id},
             "recursion_limit": self._max_steps,
+            "max_concurrency": 1,
         }
 
 

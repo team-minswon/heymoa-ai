@@ -13,7 +13,7 @@ limits:
     intact_turns: 1      # 이 턴 수만큼만 도구 결과를 온전히 둔다. 지난 턴 것은 한 줄로 접는다
     max_chars: 24000     # 이력만의 예산. 전사 블록에는 아직 상한이 없다
   orchestrator_steps: 50 # 갈래를 몇 번 갔다 오나. provider의 max_steps와 다르다
-  max_concurrent_reads: 6 # 한 턴 안에서 함께 도는 서버·DB 읽기 수. 넘는 읽기는 기다린다
+  max_concurrent_reads: 1 # 한 턴 안의 서버·DB 읽기는 순서대로 실행합니다
   rendering:
     found_line_chars: 120  # 전사 검색이 조각마다 싣는 후보 줄 하나의 길이. 후보 20 개가 tool_result_chars 안에 실리는 크기
     hop_window_lines: 6      # transcript_hop 이 출발 시각 줄 앞뒤로 늘 읽는 줄 수
@@ -21,12 +21,13 @@ limits:
     tool_result_chars: 4000 # 도구 결과 하나. checkpoint 에 남아 이후 턴에 계속 실린다
     explorer_result_chars: 12000 # 탐색 agent 의 도구 결과 하나. 보고 뒤 버려져 이후 턴에 안 쌓인다
     search_hits: 20        # 전사·명제 검색이 질의를 합친 뒤 돌려주는 수. 전사는 조각마다 후보 줄 하나라 20 개가 실린다
+    proposal_candidate_pool: 50 # 명제 RRF의 ID·판 후보 수입니다. 원본 본문은 search_hits까지만 읽습니다
     knowledge_page_items: 50 # 승인 지식 목록·관계·근거를 한 번에 읽는 수. 한 번 읽기 계약 상한(100) 안
     knowledge_index_items: 30 # 선택 프로젝트마다 턴 앞에 미리 싣는 승인 항목 수. 넘치면 목록 도구로 이어 읽는다
     knowledge_index_tasks: 50 # 위와 따로 싣는 할 일 수. 담당·기한·상태 포함. 넘치면 목록 도구로 이어 읽는다
     plan_hold_chars: 80      # 오케스트레이터 응답 앞머리를 붙잡는 길이. 안에 도구 호출이 오면 진행 줄, 넘으면 답으로 흘린다
     index_summary_chars: 200 # 지도에서 범위 회의록마다 싣는 요약 첫머리. 나머지는 meeting_summary
-    index_item_chars: 80     # 지도에서 승인 항목·할 일 내용을 싣는 길이. 전문은 project_knowledge_read 에 item
+    index_item_chars: 80     # 지도에서 승인 항목·할 일 내용을 싣는 길이. 전문은 workspace_project_item 에 project·item
     hop_neighbors: 8         # 한 걸음 도구가 찾는 것과 가까운 순서로 싣는 이웃 수. 다음 걸음은 모델이 이 안에서 고른다
     relation_item_chars: 30  # 탐색 결과의 관계·사슬 문장에서 번호 옆에 붙이는 항목 내용 길이. 번호만 이으면 답에서 내용이 사라진다
     proposal_content_chars: 80 # 명제 검색 결과 한 줄의 명제 내용 길이. 전문과 이력은 proposal_open
@@ -72,19 +73,19 @@ providers:
     max_failures: 2
     intents:
       notes:
-        tools: [heymoa.notes, heymoa.reads]
+        tools: [heymoa.notes, heymoa.reads, meeting.summary]
       participants:
-        tools: [heymoa.participants, heymoa.reads]
+        tools: [heymoa.participants, heymoa.reads, meeting.summary]
       review:
-        tools: [heymoa.review, heymoa.reads]
+        tools: [heymoa.review, heymoa.reads, meeting.summary]
       tasks:
-        tools: [heymoa.tasks, heymoa.reads]
+        tools: [heymoa.tasks, heymoa.reads, meeting.summary]
       speakers:
-        tools: [heymoa.speakers, heymoa.reads]
+        tools: [heymoa.speakers, heymoa.reads, meeting.summary]
       mail:
-        tools: [heymoa.mail, heymoa.reads]
+        tools: [heymoa.mail, heymoa.reads, meeting.summary]
       notifications:
-        tools: [heymoa.notifications, heymoa.reads]
+        tools: [heymoa.notifications, heymoa.reads, meeting.summary]
 
 # 탐색 agent 는 회의나 승인 지식에서 답을 찾는 하위 agent 입니다. 오케스트레이터가 질문과 찾을 것을 맡기면
 # 하위 질문마다 도구를 고르고, 결과를 읽고, 모자라면 다시 찾다가 근거 번호가 붙은 발견을 보고합니다.
@@ -97,11 +98,11 @@ explorers:
     model: openai/gpt-6-luna
     effort: medium
     prompt: explorers/meetings
-    tools: [meeting.summary, transcripts.search, transcript.hop, proposals.search, proposal.open, agendas.search]
+    tools: [meeting.summary, transcripts.search, transcript.hop, proposals.search, proposal.open, agendas.search, heymoa.note_reads, heymoa.meeting_reads]
     max_steps: 16       # 안전장치. 마지막 걸음에는 보고만 하게 해서 찾은 것은 남는다
     max_failures: 4     # 안전장치. 다시 불러도 안 바뀌는 실패(색인·검색 없음)는 세지 않는다
     max_reports: 3      # 못 찾은 하위 질문이 남은 보고를 다시 찾게 돌려보낸다
-    max_hop_depth: 6    # 안전장치. 한 걸음 도구를 이어 타는 횟수. 넘으면 보고하게 한다
+    max_hop_depth: 6    # 안전장치. 전사 앞뒤 조회를 이어 타는 횟수. 넘으면 보고하게 한다
   knowledge:
     model: openai/gpt-6-luna
     effort: medium
@@ -118,7 +119,7 @@ explorers:
     model: openai/gpt-6-luna
     effort: medium
     prompt: explorers/workspace
-    tools: [heymoa.reads]
+    tools: [heymoa.reads, heymoa.meeting_reads, meeting.summary]
     max_steps: 10       # 안전장치
     max_failures: 4
     max_reports: 2
@@ -137,7 +138,7 @@ repair: { enabled: false, timeout_seconds: 20, max_answer_chars: 4000 }
 # 여러 회의·여러 자료·이어지는 단계가 걸린 질문은 오케스트레이터가 할 일 목록(plan_write)을 만들고, 코드가
 # 의존이 풀린 할 일을 탐색 agent 에 나눠 보냅니다. 셋 다 안전장치입니다 — 넘으면 실행하지 않고 안내합니다.
 # 맡김을 끄면(`delegation.enabled: false`) 계획 도구도 안 보입니다.
-plan: { max_todos: 8, max_replans: 3, max_parallel_workers: 4 }
+plan: { max_todos: 8, max_replans: 3, max_parallel_workers: 1 }
 
 # 모델 문장이 없는 두 시점(탐색 agent 가 보고를 쓰기 시작할 때, 맡긴 탐색이 모두 돌아왔을 때)에 코드가 내는
 # 진행 줄입니다. 위임 묶음마다 한 번씩입니다. 화면 말은 「스크립트」·「요약」이고 내부 말을 쓰지 않습니다.

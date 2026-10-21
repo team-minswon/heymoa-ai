@@ -2,14 +2,15 @@
 
 from dataclasses import replace
 
+import pytest
 from langchain.tools import ToolRuntime
 
 from heymoa.application.interfaces.agendas import FoundAgendaDto
+from heymoa.domain.exceptions import SearchUnavailableError
 from heymoa.domain.value_objects.search import NoteScopeVo
 from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.tools.agendas import (
     NO_QUERY,
-    NOTHING_FOUND,
     UNAVAILABLE,
     UNKNOWN_NOTES,
     build_agendas_search,
@@ -91,7 +92,30 @@ async def test_찾은_안건을_회의_머리_아래에_싣는다() -> None:
     assert result.text == f"## [N1] {TITLE}\n- 예산 조정"
 
 
-async def test_못_찾으면_0건과_다른_도구_안내를_낸다() -> None:
+async def test_정상_검색_0건은_확인한_영건으로_돌려준다() -> None:
     result = await _search(_Index(), {"queries": ["예산"]})
 
-    assert (result.failed, result.found, result.notice) == (False, 0, NOTHING_FOUND)
+    assert (result.failed, result.found) == (False, 0)
+
+
+class _PartlyBroken(_Index):
+    async def find_similar(
+        self, scope: NoteScopeVo, query: str, limit: int
+    ) -> list[FoundAgendaDto]:
+        if query == "장애":
+            raise SearchUnavailableError("색인 실패")
+        return await super().find_similar(scope, query, limit)
+
+
+@pytest.mark.parametrize("found", [False, True])
+async def test_부분_실패도_정상_안건_결과와_함께_알린다(found: bool) -> None:
+    items = (FoundAgendaDto(NOTE, "A1", "예산 조정"),) if found else ()
+    normal = await _search(_Index(*items), {"queries": ["예산"]})
+    partial = await _search(_PartlyBroken(*items), {"queries": ["장애", "예산"]})
+
+    assert (
+        partial.failed,
+        partial.text,
+        partial.found,
+        partial.notice != normal.notice,
+    ) == (False, normal.text, normal.found, True)

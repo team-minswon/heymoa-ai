@@ -377,7 +377,7 @@ class AnalysisQueueConsumer(SqsConsumer):
     받은 메시지가 가시성 만료까지 숨습니다). 받기가 끝나면 새로 받지 않고, 그 사이 받은 메시지는 처리하지
     않고 곧바로 되돌립니다.
 
-    `event_type` 하나만 처리하고 다른 이벤트는 모르는 것으로 지웁니다. `label` 은 로그에 쓰는 이름입니다.
+    `event_type`과 `additional_handlers`에 등록한 이벤트를 처리합니다. `label` 은 로그에 쓰는 이름입니다.
     가시성·연장 주기·호출 시한은 `queue_policy` 가 정합니다(APP-872).
     """
 
@@ -389,6 +389,7 @@ class AnalysisQueueConsumer(SqsConsumer):
         *,
         workers: int,
         event_type: str,
+        additional_handlers: Mapping[str, Handler] | None = None,
         label: str,
         observer: QueueConsumerObserver,
         queue_policy: AnalysisQueuePolicy,
@@ -415,6 +416,9 @@ class AnalysisQueueConsumer(SqsConsumer):
         )
         self._open_client = client_factory
         self._analysis = handler
+        self._additional_handlers = dict(additional_handlers or {})
+        if event_type in self._additional_handlers:
+            raise ValueError("기본 분석 이벤트 처리기를 덮어쓸 수 없습니다")
         self._workers = workers
         self._event_type = event_type
         self._label = label
@@ -553,7 +557,10 @@ class AnalysisQueueConsumer(SqsConsumer):
         self._report_message("deleted", reason)
 
     async def _process(self, queue_url: str, message: Mapping[str, Any]) -> None:
-        handlers: dict[str, Handler] = {self._event_type: self._analysis}
+        handlers: dict[str, Handler] = {
+            **self._additional_handlers,
+            self._event_type: self._analysis,
+        }
         verdict: Verdict | None = None
         started = self._monotonic()
         try:

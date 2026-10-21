@@ -37,30 +37,19 @@ class MeetingRetryPolicy(BaseModel):
 class AgendaSummaryPolicy(BaseModel):
     """확정한 안건마다 병렬로 해석하는 요약 경로의 값입니다.
 
-    개수 경계·병합·분할은 이 값과 입력만으로 정해집니다. 동시 실행 수와 단위 시간은 운영 모델의
-    Summary 시간을 재며 고르는 값이라 정책에 둡니다.
+    확정이 없을 때의 개수 경계와 호출 예산을 갖습니다. 확정 안건은 크기에 관계없이 한 번 해석합니다.
     """
 
     model_config = ConfigDict(frozen=True)
 
     min_agenda_proposals: int = Field(gt=0)
     """안건 확정이 없어 개수로 자를 때 명제가 이보다 적은 자투리는 앞 안건에 붙입니다."""
-    max_unit_proposals: int = Field(gt=0)
-    """해석 호출 하나에 싣는 명제 수 상한입니다. 넘는 안건은 처리 단위로만 고르게 나누고 안건은 그대로입니다."""
+    fallback_agenda_proposals: int = Field(gt=0)
+    """안건 확정이 없어 명제 개수로 묶을 때의 기준 크기입니다."""
     unit_timeout_seconds: float = Field(gt=0)
-    """해석·종합 호출 하나의 시간 상한입니다. 넘으면 그 단위만 대체 결과로 채웁니다."""
+    """호출 자리를 얻은 뒤 안건 해석·회의 정리 단위의 시간 상한입니다. 넘으면 그 단위만 대체합니다."""
     max_concurrency: int = Field(gt=0)
-    """동시에 나가는 해석·종합 호출 수입니다. 큰 회의의 안건 수를 덮어야 나눠 기다리지 않습니다."""
-    synthesize_with_reading: bool
-    """결정 종합을 안건 해석과 동시에 돌립니다. 끄면 해석이 끝난 뒤에 돕니다."""
-    max_lead_decisions: int = Field(gt=0)
-    """회의 결정에 싣는 결정 수 상한입니다. 나머지는 안건 결론에 남습니다."""
-    screen_lead_candidates: bool
-    """결정 종합에 할 일 전부와 합의 신호(다른 사람이 받았거나 신호 있는 할 일이 뒤따름)가 있는 결정만 싣습니다.
-    실험으로 검증하지 않은 규칙이라 끈 것과 맞대어 잴 수 있게 둡니다."""
-    reconcile_split_conclusions: bool
-    """여러 처리 단위로 나뉜 안건의 조각 결론을 한 호출로 대조해, 같은 대상에 다른 결론이 있으면 뒤의 것만
-    결론으로 남깁니다. 호출이 하나 늘어 품질과 시간을 끈 것과 맞대어 잴 수 있게 둡니다."""
+    """회의 분석의 공유 모델 호출 상한이며 각 그래프의 병렬 실행도 이 수를 넘지 않습니다."""
 
 
 class ProjectCandidatePolicy(BaseModel):
@@ -107,12 +96,20 @@ class MeetingLinksPolicy(BaseModel):
     candidate: MeetingCall
     verify: MeetingCall
     agenda: MeetingCall
+    pairs: MeetingCall
     target_kinds: tuple[ProposalKind, ...]
     """이번 회의에서 앞선 회의와 이을 명제 종류입니다."""
     past_kinds: tuple[ProposalKind, ...]
     """앞선 회의에서 도착점이 될 명제 종류입니다."""
     candidates_per_proposal: int = Field(gt=0)
-    """명제마다 표면 일치 순위로 모델에 보이는 앞선 항목 수입니다."""
+    """명제마다 RRF 순위로 모델에 보이는 앞선 항목 수입니다."""
+    trigram_threshold: float = Field(gt=0, le=1)
+    semantic_threshold: float = Field(ge=-1, le=1)
+    """두 축 중 하나라도 문턱을 넘은 항목만 순위에 올립니다. 운영 임베딩의 기준입니다."""
+    within_candidates: int = Field(gt=0)
+    """같은 회의의 앞 명제 중 글자 순위로 고르는 수입니다."""
+    pair_batch: int = Field(gt=0)
+    """같은 회의의 직접 판정 호출 하나에 싣는 쌍의 상한입니다."""
     max_candidate_calls: int = Field(gt=0)
     min_candidate_chunk: int = Field(gt=0)
     """후보 호출 하나에 싣는 명제 수의 하한입니다. 명제가 많으면 호출 상한에 맞춰 늘어납니다."""
@@ -142,10 +139,9 @@ class MeetingAnalysisPolicy(BaseModel):
     실행이 선점되지 않습니다. 갱신이 켜지면 `analysis_queue.lease_renewal` 의 TTL 을 주기마다 늘리므로
     이 값과 한 판 기한의 관계는 뜻이 없습니다. 준비 대기는 소유자를 세우기 전이라 들지 않습니다."""
     assignments: MeetingCall
-    project_relations: MeetingCall
-    agenda_reading: MeetingCall
-    decision_synthesis: MeetingCall
-    agenda_reconciliation: MeetingCall
+    deletion_reconnection: MeetingCall
+    agenda_prose: MeetingCall
+    meeting_overview: MeetingCall
     agenda_summary: AgendaSummaryPolicy
     project_candidates: ProjectCandidatePolicy
     meeting_links: MeetingLinksPolicy
@@ -174,15 +170,15 @@ class MeetingAnalysisPolicy(BaseModel):
         links = self.meeting_links
         regions = (
             self.assignments,
-            self.project_relations,
+            self.deletion_reconnection,
             links.candidate,
             links.verify,
             links.agenda,
+            links.pairs,
         )
         agendas = (
-            self.agenda_reading,
-            self.decision_synthesis,
-            self.agenda_reconciliation,
+            self.agenda_prose,
+            self.meeting_overview,
         )
         if any(call.timeout_seconds >= self.run_timeout_seconds for call in regions):
             raise ValueError("영역 호출 한 번의 시간이 한 판 기한보다 짧아야 합니다")

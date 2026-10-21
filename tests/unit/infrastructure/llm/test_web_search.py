@@ -84,6 +84,7 @@ async def test_요청에_검색_서버_도구와_정책_값을_싣습니다() ->
 
     await _search(handler).search("검색어")
 
+    assert seen[0]["max_tool_calls"] == 1
     assert seen[0]["tools"] == [
         {
             "type": "openrouter:web_search",

@@ -91,7 +91,7 @@ class AgentApi:
         template: str,
         turn: ChatTurn,
         ids: Mapping[str, Any] | None = None,
-        **params: str | int | bool,
+        **params: str | int | bool | list[str],
     ) -> Any:
         """에이전트 읽기 경로 하나를 읽어 봉투의 `data` 를 돌려줍니다. 경로 자리는 `_path` 가 채웁니다."""
         path = _path(template, turn, ids or {})
@@ -162,7 +162,7 @@ def _path(template: str, turn: ChatTurn, ids: Mapping[str, Any]) -> str:
     return template.format(**values)
 
 
-def _wire(query: Mapping[str, str | int | bool]) -> dict[str, str | int]:
+def _wire(query: Mapping[str, str | int | bool | list[str]]) -> dict[str, str | int | list[str]]:
     return {
         key: str(value).lower() if isinstance(value, bool) else value
         for key, value in query.items()

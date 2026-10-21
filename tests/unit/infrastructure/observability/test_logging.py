@@ -173,3 +173,38 @@ def test_설정한_레벨이_루트_로거에_먹는다() -> None:
     configure("WARNING")
 
     assert logging.getLogger().level == logging.WARNING
+
+
+def _httpx_line(status: int, reason: str) -> None:
+    logging.getLogger("httpx").info(
+        'HTTP Request: %s %s "%s %d %s"',
+        "GET",
+        "http://heymoa-server:8080/internal/v1/notes/transcript-cursors",
+        "HTTP/1.1",
+        status,
+        reason,
+    )
+
+
+def test_httpx_정상_응답_줄은_안_남긴다(tmp_path: Path) -> None:
+    """실시간 discovery 가 매초 부르는 200 줄이 ai 로그의 95% 였습니다."""
+    configure("INFO", str(tmp_path / "logs"))
+    _httpx_line(200, "OK")
+
+    assert "HTTP Request" not in (tmp_path / "logs" / "app.log").read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize(("status", "reason"), [(404, "Not Found"), (503, "Service Unavailable")])
+def test_httpx_실패_응답_줄은_남긴다(status: int, reason: str, tmp_path: Path) -> None:
+    configure("INFO", str(tmp_path / "logs"))
+    _httpx_line(status, reason)
+
+    assert f"{status} {reason}" in (tmp_path / "logs" / "app.log").read_text(encoding="utf-8")
+
+
+def test_httpx_경고는_상태와_무관하게_남긴다(tmp_path: Path) -> None:
+    configure("INFO", str(tmp_path / "logs"))
+    configure("INFO", str(tmp_path / "logs"))
+    logging.getLogger("httpx").warning("연결이 불안정합니다")
+
+    assert "연결이 불안정합니다" in (tmp_path / "logs" / "app.log").read_text(encoding="utf-8")

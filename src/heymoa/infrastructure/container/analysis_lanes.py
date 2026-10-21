@@ -27,6 +27,7 @@ from heymoa.application.services.meeting_analysis.meeting_generation_service imp
 from heymoa.application.services.meeting_analysis.meeting_readiness_service import (
     MeetingReadinessService,
 )
+from heymoa.application.services.note_reconnection import NoteReconnectionService
 from heymoa.application.services.project_analysis.project_candidate_service import (
     ProjectCandidateService,
 )
@@ -34,6 +35,7 @@ from heymoa.application.services.project_analysis.project_index_sync_service imp
     ProjectIndexSyncService,
 )
 from heymoa.application.services.transcript_indexing_service import TranscriptIndexingService
+from heymoa.infrastructure.agent.agendas.model_io import to_summary_answer
 from heymoa.infrastructure.agent.agendas.settler import LangChainAgendaSettler
 from heymoa.infrastructure.agent.analysis.agenda_graph import (
     LangGraphAgendaSummarizer,
@@ -41,9 +43,11 @@ from heymoa.infrastructure.agent.analysis.agenda_graph import (
 from heymoa.infrastructure.agent.analysis.link_graph import LangGraphMeetingLinker
 from heymoa.infrastructure.agent.analysis.meeting import LangChainMeetingGenerator
 from heymoa.infrastructure.agent.analysis.meeting_graph import LangGraphMeetingGeneration
+from heymoa.infrastructure.agent.analysis.note_reconnection import LangChainNoteReconnector
 from heymoa.infrastructure.container.adapters import build_async_sqs_client
 from heymoa.infrastructure.container.config import Settings
 from heymoa.infrastructure.injection import Registry
+from heymoa.infrastructure.llm.capacity import ModelCallCapacity
 from heymoa.infrastructure.llm.embeddings import GatewayTextEmbedder
 from heymoa.infrastructure.llm.measure import TiktokenMeasure
 from heymoa.infrastructure.llm.prompts import (
@@ -79,6 +83,7 @@ from heymoa.infrastructure.server.agendas import HttpNoteAgendas
 from heymoa.infrastructure.server.knowledge_graph import HttpKnowledgeGraph
 from heymoa.infrastructure.server.meeting_notifier import HttpMeetingResultNotifier
 from heymoa.infrastructure.server.meeting_requests import HttpMeetingAnalysisRequests
+from heymoa.infrastructure.server.note_reconnections import HttpNoteReconnectionRequests
 from heymoa.infrastructure.server.project_knowledge import HttpProjectKnowledge
 from heymoa.infrastructure.workers.queue_consumer import AnalysisQueueConsumer, IntakeGate
 
@@ -98,6 +103,8 @@ def meeting_queue_consumer(
     parse: Callable[[Mapping[str, Any]], MeetingAnalysisRequestDto],
     callback_target: Callable[[str], CallbackTarget | None],
     intake: IntakeGate,
+    models: ModelRegistry,
+    prompts: PromptSource,
 ) -> AnalysisQueueConsumer:
     return AnalysisQueueConsumer(
         partial(build_async_sqs_client, policies.analysis_queue),
@@ -107,6 +114,13 @@ def meeting_queue_consumer(
         ),
         workers=settings.runtime.analysis_workers,
         event_type="MEETING_ANALYSIS_REQUESTED",
+        additional_handlers={
+            "NOTE_DELETION_RECONNECTION_REQUESTED": NoteReconnectionService(
+                HttpNoteReconnectionRequests(server),
+                LangChainNoteReconnector(policies.meeting_analysis, models, prompts),
+                policies.meeting_analysis.run_timeout_seconds,
+            ),
+        },
         label="회의 분석",
         observer=QueueConsumerObserver(),
         queue_policy=policies.analysis_queue,
@@ -126,10 +140,12 @@ def build_meeting_analysis(
 ) -> MeetingExecutionService:
     observer = MeetingAnalysisObserver()
     runs = AnalysisRunObserver("meeting")
+    call_limit = ModelCallCapacity(policies.meeting_analysis.agenda_summary.max_concurrency)
     generator = LangChainMeetingGenerator(
         policies.meeting_analysis,
         models,
         prompts,
+        call_limit=call_limit,
     )
     agendas = AgendaRoute(
         LangGraphAgendaSummarizer(
@@ -137,10 +153,18 @@ def build_meeting_analysis(
             policies.meeting_analysis.agenda_summary,
             MeetingAgendaSettlement(
                 HttpNoteAgendas(server),
-                LangChainAgendaSettler(policies.agendas.final, policies.agendas, models, prompts),
+                LangChainAgendaSettler(
+                    policies.agendas.final,
+                    policies.agendas,
+                    models,
+                    prompts,
+                    call_limit=call_limit,
+                    answer_reader=to_summary_answer,
+                ),
                 policies.agendas,
             ),
             policies.agendas.final_budget_seconds,
+            call_limit=call_limit,
         ),
         observer.report_agenda_summary,
     )
@@ -154,7 +178,6 @@ def build_meeting_analysis(
                 ),
                 policies.meeting_analysis,
                 assignments=generator,
-                project_relations=generator,
                 projects=projects,
                 agendas=agendas,
                 linker=LangGraphMeetingLinker(

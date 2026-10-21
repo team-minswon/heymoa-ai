@@ -6,6 +6,7 @@
 
 import asyncio
 from collections.abc import Awaitable, Callable
+from contextlib import AbstractAsyncContextManager, nullcontext
 
 from heymoa.application.dto.agendas import NoteAgendasDto
 from heymoa.application.dto.meeting_analysis.agenda import UnitFailure
@@ -17,7 +18,10 @@ from heymoa.application.dto.meeting_analysis.settled_agendas import (
 )
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.policies.meeting_analysis import AgendaSummaryPolicy
-from heymoa.application.services.agendas.meeting_settlement import MeetingAgendaSettlement
+from heymoa.application.services.agendas.meeting_settlement import (
+    MeetingAgendaSettlement,
+    covers_sequence,
+)
 from heymoa.application.services.meeting_analysis.agenda.agenda_readings import to_unit_failure
 from heymoa.application.services.meeting_analysis.agenda.agendas import (
     build_agendas,
@@ -33,6 +37,7 @@ async def settle_meeting_agendas(
     run_id: Tsid,
     seconds: float,
     policy: AgendaSummaryPolicy,
+    call_limit: AbstractAsyncContextManager[object] | None = None,
 ) -> SettledAgendas:
     """회의 뒤 확정으로 안건과 소속을 정합니다. 명제가 없는 회의는 확정을 부르지 않고 회의 중 마지막 확정을 씁니다.
 
@@ -53,8 +58,10 @@ async def settle_meeting_agendas(
         return settled
 
     settled, failure = (None, None)
-    if timeline.ordered:
-        settled, failure = await attempt_unit(run, seconds)
+    if covers_sequence(prior, end):
+        settled = prior
+    elif timeline.ordered:
+        settled, failure = await attempt_unit(run, seconds, call_limit)
     return SettledAgendas(
         _pick_agendas(timeline, settled, prior, policy), failure, _as_of(settled, prior, end)
     )
@@ -73,11 +80,14 @@ async def load_meeting_agendas(
 
 
 async def attempt_unit[T](
-    call: Callable[[], Awaitable[T]], seconds: float
+    call: Callable[[], Awaitable[T]],
+    seconds: float,
+    call_limit: AbstractAsyncContextManager[object] | None = None,
 ) -> tuple[T | None, UnitFailure | None]:
-    """호출 단위 하나를 시간 상한 안에서 돌립니다. 실패하면 값 대신 사유를 돌려줍니다."""
+    """호출 자리를 얻은 뒤 단위 기한을 시작합니다. 실패하면 값 대신 사유를 돌려줍니다."""
     try:
-        async with asyncio.timeout(seconds):
+        capacity = call_limit if call_limit is not None else nullcontext()
+        async with capacity, asyncio.timeout(seconds):
             return await call(), None
     except Exception as error:  # noqa: BLE001 — 단위 하나의 실패는 대체 결과로 멈추고 나머지는 계속 돕니다.
         return None, to_unit_failure(error)
@@ -96,7 +106,7 @@ def _pick_agendas(
     chosen = settled or (prior if prior.as_of_sequence is not None else None)
     if chosen is None:
         return build_agendas(timeline, policy)
-    return build_settled_agendas(timeline, chosen, policy)
+    return build_settled_agendas(timeline, chosen)
 
 
 def _as_of(settled: NoteAgendasDto | None, prior: NoteAgendasDto, end: int) -> int:

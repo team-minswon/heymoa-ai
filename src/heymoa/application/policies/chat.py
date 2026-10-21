@@ -31,12 +31,24 @@ __all__ = [
     "RepairSpec",
     "ResolvedProfile",
     "WEB_BUNDLE",
+    "WORKSPACE_READS_BUNDLE",
+    "NOTE_READS_BUNDLE",
+    "MEETING_READS_BUNDLE",
     "TurnLimits",
     "WebSearchSpec",
 ]
 
 WEB_BUNDLE = "web.search"
 """웹 검색 도구 묶음입니다. 맡김을 켜든 끄든 오케스트레이터에 직결합니다."""
+
+WORKSPACE_READS_BUNDLE = "heymoa.reads"
+"""업무 조건과 알려진 대상을 읽습니다. 복합 대조는 workspace 탐색에도 맡길 수 있습니다."""
+
+NOTE_READS_BUNDLE = "heymoa.note_reads"
+"""알려진 안건·명제·전사를 필요한 페이지만 읽습니다."""
+
+MEETING_READS_BUNDLE = "heymoa.meeting_reads"
+"""회의 목록과 출발 회의의 연결을 필요한 페이지만 읽습니다."""
 
 
 class HistoryLimits(BaseModel):
@@ -91,6 +103,10 @@ class RenderingLimits(BaseModel):
     """전사·명제 검색이 질의를 합친 뒤 돌려주는 조각 수입니다. 같은 대상에 대한 말이 여러 번 나와도
     다 실릴 만큼 잡습니다 — 하나만 실리면 번복된 옛 값을 지금 값으로 답합니다."""
 
+    proposal_candidate_pool: int = Field(gt=0)
+    """명제 검색의 RRF 후보 수입니다. 원본 조건에서 탈락한 후보를 보충할 범위이며,
+    본문을 반환하는 search_hits와 별도로 조절합니다."""
+
     knowledge_page_items: int = Field(gt=0, le=MAX_PAGE_SIZE)
     """승인 지식 목록·관계·근거를 도구가 한 번에 읽는 수입니다. 한 번 읽기 계약 상한을 넘게
     적으면 기동이 막힙니다."""
@@ -114,14 +130,14 @@ class RenderingLimits(BaseModel):
 
     index_item_chars: int = Field(gt=0)
     """지도에서 승인 항목·할 일 내용을 싣는 길이입니다. 제목 한 줄(80자 안팎)이면
-    무엇인지 가를 수 있고, 전문은 `project_knowledge_read`(item) 로 읽습니다."""
+    무엇인지 가를 수 있고, 전문은 `workspace_project_item`(project·item) 로 읽습니다."""
 
     relation_item_chars: int = Field(gt=0)
     """탐색 결과의 관계·사슬 문장에서 번호 옆에 붙이는 항목 내용의 길이입니다. 번호만 이으면 모델이
     그 줄을 답에 옮기고 번호가 걷혀 내용이 사라져서, 무엇인지 가를 만큼만 붙입니다."""
 
     hop_neighbors: int = Field(gt=0)
-    """한 걸음 도구(`project_knowledge_hop`·`transcript_hop`)가 찾는 것과 가까운 순서로 싣는 이웃 수입니다.
+    """전사 앞뒤 조회(`transcript_hop`)가 찾는 것과 가까운 순서로 싣는 이웃 수입니다.
     이웃을 다 실으면 한 걸음 결과가 회의·프로젝트 크기만큼 커져, 다음 걸음을 고를 판단이 묻힙니다."""
 
     proposal_content_chars: int = Field(gt=0)
@@ -208,7 +224,7 @@ class ExplorerSpec(NodeSpec):
     """보고를 몇 번까지 받나입니다. 못 찾은 하위 질문이 남은 보고는 이 안에서 다시 찾게 돌려보냅니다."""
 
     max_hop_depth: int = Field(gt=0, default=6)
-    """한 걸음 도구(`project_knowledge_hop`·`transcript_hop`)를 이 탐색에서 이어 탈 수 있는 횟수입니다.
+    """전사 앞뒤 조회(`transcript_hop`)를 이 탐색에서 이어 탈 수 있는 횟수입니다.
     걸음마다 서버·DB 를 읽으므로, 다음 걸음을 모델이 정하는 구조에서 읽기 수의 상한이 이것입니다."""
 
     requires_projects: bool = False
@@ -332,7 +348,7 @@ class RecentTranscriptSpec(BaseModel):
     model_config = ConfigDict(frozen=True)
 
     lines: int = Field(gt=0)
-    """마지막에서부터 싣는 줄 수입니다. 턴마다 바뀌는 블록이라 늘리면 매 턴 캐시 밖 토큰이 늡니다."""
+    """끝에서 이만큼의 순번 구간을 읽습니다. 공백을 채우려고 앞쪽 전사까지 조회하지 않습니다."""
 
     line_chars: int = Field(gt=0)
     """한 줄 본문의 상한입니다. 긴 발언은 앞부분만 싣고 전문은 탐색이 찾습니다."""
@@ -416,14 +432,24 @@ class ResolvedProfile(BaseModel):
         return self.explorers if self.delegates() else {}
 
     def direct_tools(self) -> tuple[str, ...]:
-        """오케스트레이터에 직결하는 읽기 도구 묶음입니다. 웹 검색은 늘 있고, 맡기지 않는 구조면 탐색 agent 들의
-        도구가 앞에 섭니다."""
+        """업무 읽기와 웹 검색은 직결합니다. 맡기지 않는 구조면 나머지 탐색 도구도 함께 둡니다."""
         explored = (
             ()
             if self.delegates()
             else (tool for spec in self.explorers.values() for tool in spec.tools)
         )
-        return tuple(dict.fromkeys((*explored, WEB_BUNDLE)))
+        return tuple(
+            dict.fromkeys(
+                (
+                    *explored,
+                    "meeting.summary",
+                    WORKSPACE_READS_BUNDLE,
+                    NOTE_READS_BUNDLE,
+                    MEETING_READS_BUNDLE,
+                    WEB_BUNDLE,
+                )
+            )
+        )
 
     def connected_providers(self, integrations: Collection[str]) -> Mapping[str, ProviderSpec]:
         """연동된 provider와 내부 provider만 남깁니다. 연동 안 된 핸드오프는 모델에게 안 보입니다.

@@ -7,15 +7,18 @@
 import logging
 from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import replace
-from typing import cast
+from typing import Any, cast, overload
 
 from langchain_core.messages import ToolMessage
+from langchain_core.runnables import RunnableConfig
 from langgraph.errors import GraphBubbleUp
+from langgraph.prebuilt import ToolNode
 from langgraph.prebuilt.tool_node import ToolCallRequest
 from langgraph.types import Command
 
 from heymoa.application.services.failure_sites import failure_where
 from heymoa.domain.exceptions import DomainError
+from heymoa.infrastructure.agent.nodes import Node
 from heymoa.infrastructure.rendering.data_tags import fence, notice
 from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.tools.catalog import ToolCatalog
@@ -26,6 +29,7 @@ __all__ = [
     "UNAVAILABLE",
     "ExecuteTool",
     "ToolOutput",
+    "build_sequential_tools",
     "execute_isolated",
     "is_bounded",
     "normalize_output",
@@ -37,13 +41,35 @@ logger = logging.getLogger(__name__)
 type ToolOutput = ToolMessage | Command[object]
 type ExecuteTool = Callable[[ToolCallRequest], Awaitable[ToolOutput]]
 
-UNAVAILABLE = "바깥 실패로 이 호출의 결과를 받지 못했습니다. 한 번 더 부르거나, 그 결과 없이 답하되 확인하지 못한 것을 밝힙니다."
+UNAVAILABLE = (
+    "바깥 실패로 이 호출의 결과를 받지 못했습니다. 같은 정보를 얻으려고 이 호출을 반복하거나 "
+    "검색어만 바꾸지 않습니다. 이미 받은 근거로 확인한 내용과 실패한 범위를 보고합니다. "
+    "다른 정상 도구로 읽을 구체적인 미확인 대상이 있을 때만 그 범위에서 계속합니다."
+)
 
 BOUNDARY_MARK = "heymoa_boundary"
 """heymoa 가 태그를 정한 도구 답이라는 표시입니다. `additional_kwargs` 에 답니다.
 
 본문이 아니라 메시지 필드라 전사나 바깥 응답이 흉내 내지 못합니다. 표시가 없는 답은
 이 경계 전에 checkpoint 에 남은 것이라 모델에 넘길 때 통째로 자료로 감쌉니다(`fold_history`)."""
+
+
+def build_sequential_tools(node: ToolNode, messages_key: str) -> Node:
+    """한 응답의 도구를 순서대로 실행하며 기존 승인·오류 처리를 유지합니다."""
+
+    async def run(state: dict[str, Any], config: RunnableConfig) -> Any:
+        updates: list[Any] = []
+        for call in state[messages_key][-1].tool_calls:
+            result = await node.ainvoke(
+                {"__type": "tool_call_with_context", "tool_call": call, "state": state},
+                config,
+            )
+            updates.extend(result if isinstance(result, list) else [result])
+        if any(isinstance(update, Command) for update in updates):
+            return updates
+        return {messages_key: [message for update in updates for message in update[messages_key]]}
+
+    return run
 
 
 def is_bounded(message: ToolMessage) -> bool:
@@ -100,6 +126,14 @@ async def execute_isolated(
         )
     cast(AgentContext, request.runtime.context).metrics.count_tool_failure()
     return None
+
+
+@overload
+def normalize_output(catalog: ToolCatalog, output: ToolMessage) -> ToolMessage: ...
+
+
+@overload
+def normalize_output(catalog: ToolCatalog, output: Command[object]) -> Command[object]: ...
 
 
 def normalize_output(catalog: ToolCatalog, output: ToolOutput) -> ToolOutput:

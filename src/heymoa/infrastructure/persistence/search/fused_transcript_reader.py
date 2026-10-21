@@ -1,5 +1,5 @@
-import asyncio
 from collections.abc import Sequence
+from functools import partial
 
 from heymoa.application.interfaces.transcript_search import RetrievedHitDto, TranscriptReader
 from heymoa.application.policies.retrieval import RetrievalChannel
@@ -28,11 +28,9 @@ class FusedTranscriptReader(TranscriptReader):
         depth = limit * len(self._lanes)
         # **한 레인이 죽어도 나머지로 답합니다.** 축을 늘린 것이 실패 확률을 늘리는 쪽으로
         # 작동하면 안 됩니다. 전부 죽었을 때만 검색 실패로 올립니다.
-        settled = await asyncio.gather(
-            *(lane.find_similar(scope, query, depth) for lane in self._lanes),
-            return_exceptions=True,
+        found = await surviving(
+            partial(lane.find_similar, scope, query, depth) for lane in self._lanes
         )
-        found = surviving(settled)
         if not found:
             raise SearchUnavailableError("모든 레인이 실패했습니다")
         scores: dict[tuple[str, int, str], float] = {}
@@ -53,10 +51,7 @@ class FusedTranscriptReader(TranscriptReader):
 
     async def find_indexed_notes(self, note_ids: Sequence[str]) -> frozenset[str]:
         """어느 레인으로든 찾을 수 있는 회의입니다. 검색처럼 한 레인이 죽어도 나머지로 답합니다."""
-        settled = await asyncio.gather(
-            *(lane.find_indexed_notes(note_ids) for lane in self._lanes), return_exceptions=True
-        )
-        found = surviving(settled)
+        found = await surviving(partial(lane.find_indexed_notes, note_ids) for lane in self._lanes)
         if not found:
             raise SearchUnavailableError("모든 레인이 실패했습니다")
         return frozenset().union(*found)

@@ -1,8 +1,8 @@
 """승인 지식 탐색의 관측입니다. 어느 상한에 잘려 멈췄는지가 지표 라벨입니다.
 
 `GraphRetriever` 는 결과 값만 돌려주고 관측은 이 어댑터가 그립니다. 종료 사유(`outcome`)와
-부분 결과 여부가 라벨이고, 조회 횟수·도달 깊이·frontier 크기·조각 수·소요 시간이 분포로 남습니다. 실패는 지식 조회
-관측과 같은 오류 코드로 셉니다.
+부분 결과 여부가 라벨이고, 조회 횟수·도달 깊이·frontier 크기·조각 수·소요 시간은 로그 한 줄에 남습니다.
+실패는 지식 조회 관측과 같은 오류 코드로 셉니다.
 """
 
 import asyncio
@@ -39,11 +39,6 @@ class TraversalObserver:
     def __init__(self, meter: Meter | None = None) -> None:
         selected = meter or metrics.get_meter(__name__)
         self._calls = selected.create_counter("heymoa.knowledge_graph.traverse")
-        self._duration = selected.create_histogram("heymoa.knowledge_graph.duration", unit="ms")
-        self._reads = selected.create_histogram("heymoa.knowledge_graph.reads")
-        self._depth = selected.create_histogram("heymoa.knowledge_graph.depth")
-        self._frontier = selected.create_histogram("heymoa.knowledge_graph.frontier")
-        self._chunks = selected.create_histogram("heymoa.knowledge_graph.chunks")
 
     def record(
         self,
@@ -52,7 +47,7 @@ class TraversalObserver:
         error_type: str | None,
         elapsed_ms: float,
     ) -> None:
-        # 실패·취소면 결과가 없습니다. 라벨은 "none", 분포는 안 남깁니다.
+        # 실패·취소면 결과가 없어 라벨이 "none" 입니다.
         attributes = {
             "outcome": outcome,
             "stop_reason": result.outcome.value if result is not None else "none",
@@ -60,12 +55,6 @@ class TraversalObserver:
             "error_type": error_type or "none",
         }
         self._calls.add(1, attributes)
-        self._duration.record(elapsed_ms, attributes)
-        if result is not None:
-            self._reads.record(result.reads, attributes)
-            self._depth.record(result.depth, attributes)
-            self._frontier.record(result.widest_frontier, attributes)
-            self._chunks.record(result.chunks, attributes)
         logger.info(
             "승인 지식 탐색: outcome=%s stop_reason=%s error_type=%s elapsed_ms=%.1f %s",
             outcome,

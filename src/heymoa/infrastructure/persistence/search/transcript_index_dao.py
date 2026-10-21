@@ -14,6 +14,7 @@ from heymoa.infrastructure.persistence.database.transaction import (
     current_session,
 )
 from heymoa.infrastructure.persistence.database.transaction_runner import TransactionRunner
+from heymoa.infrastructure.persistence.deleted_note_record import DeletedNoteRecord
 from heymoa.infrastructure.persistence.search.embeddings import Embeddings
 from heymoa.infrastructure.persistence.search.note_lock import lock_note
 from heymoa.infrastructure.persistence.search.records import (
@@ -118,6 +119,8 @@ class TranscriptIndexDao(BaseDao, TranscriptIndexWriter):
         session = current_session()
         # 재적재 둘이 겹치면 두 벌이 들어갑니다. 회의 잠금으로 한 줄을 세웁니다.
         lock_note(note_id)
+        if session.scalar(select(exists().where(DeletedNoteRecord.note_id == note_id))):
+            return
         # **`kind` 를 안 겁니다.** 커터가 도는 것은 실시간 단위가 전사를 다 못 덮었을
         # 때뿐이고(`covered_by_live`), 그때 CHUNK 가 전량을 덮습니다. BATCH 행을 남기면
         # 같은 말이 두 벌 검색됩니다 — 회의가 끝난 시점이라 그 행을 읽을 실시간

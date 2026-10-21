@@ -8,7 +8,7 @@
 막지 않는 이유는 답 없는 `tool_call`이 남으면 다음 모델 호출이 400으로 죽기 때문입니다.
 
 한 메시지에 호출이 여럿 실립니다. 실패도 반복 판정도 호출 하나에 가둡니다. 하나가
-터져서 형제 호출의 결과까지 사라지면 병렬로 묶은 이득이 통째로 손실이 됩니다.
+터져서 형제 호출의 결과까지 사라지지 않도록 하나씩 실행하고 답을 모읍니다.
 
 읽기와 핸드오프가 한 메시지에 섞이면 이 갈래가 통째로 받습니다(`answers_leftovers`).
 읽기는 실행하고, 바인딩하지 않은 호출에는 거절 갈래와 같은 본문으로 실패를 답합니다.
@@ -30,10 +30,12 @@ from heymoa.infrastructure.agent.chatbot.tool_output import (
     UNAVAILABLE,
     ExecuteTool,
     ToolOutput,
+    build_sequential_tools,
     execute_isolated,
     normalize_output,
     refuse_call,
 )
+from heymoa.infrastructure.agent.nodes import Node
 from heymoa.infrastructure.observability import TOOL
 from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.tools.catalog import ToolCatalog
@@ -74,7 +76,7 @@ def build_branch(
 
 def _build_tool_node(
     tools: list[BaseTool], catalog: ToolCatalog, duplicate: Reply, refused: Reply
-) -> ToolNode:
+) -> Node:
     bound = frozenset(each.name for each in tools)
 
     async def execute_once(request: ToolCallRequest, execute: ExecuteTool) -> ToolOutput:
@@ -86,10 +88,8 @@ def _build_tool_node(
                 context.metrics.count_refusal()
             return refuse_call(call, await refused(), status="error")
         mark = fingerprint(call.get("name"), call.get("args"))
-        if mark in context.executed_tools:
+        if mark in context.executed_tools or _earlier_call(request, mark):
             return refuse_call(call, await duplicate())
-        # 형제 호출이 같은 조회를 동시에 시작하지 못하게 실행 전에 예약합니다.
-        # 여기까지 `await`가 없어서 그 사이에 다른 호출이 끼어들 수 없습니다.
         context.executed_tools.add(mark)
         with context.metrics.stage(TOOL):
             output = await execute_isolated(request, execute, "직결")
@@ -102,7 +102,19 @@ def _build_tool_node(
             context.executed_tools.discard(mark)
         return result
 
-    return ToolNode(tools, messages_key=MESSAGES, awrap_tool_call=execute_once)
+    return build_sequential_tools(
+        ToolNode(tools, messages_key=MESSAGES, awrap_tool_call=execute_once), MESSAGES
+    )
+
+
+def _earlier_call(request: ToolCallRequest, mark: str) -> bool:
+    """같은 응답의 앞선 호출이면 실패 뒤에도 즉시 반복하지 않습니다."""
+    for call in request.state[MESSAGES][-1].tool_calls:
+        if call["id"] == request.tool_call["id"]:
+            return False
+        if fingerprint(call.get("name"), call.get("args")) == mark:
+            return True
+    return False
 
 
 def _first_unbound(request: ToolCallRequest, bound: frozenset[str]) -> str | None:

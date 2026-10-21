@@ -1,5 +1,7 @@
 import asyncio
 import logging
+from collections.abc import Callable
+from contextlib import AbstractAsyncContextManager, nullcontext
 from typing import Any
 
 from langchain_core.messages import HumanMessage
@@ -38,7 +40,7 @@ _TRANSIENT = frozenset(
 
 
 class LangChainAgendaSettler:
-    """안건 확정 호출 하나입니다. 회의 중과 회의 뒤가 호출 사양(`spec`)만 달리해 같은 것을 씁니다."""
+    """안건 확정 호출입니다. 회의 중과 회의 뒤의 호출 사양과 출력 변환을 주입받습니다."""
 
     def __init__(
         self,
@@ -46,11 +48,18 @@ class LangChainAgendaSettler:
         policy: AgendaSettlePolicy,
         models: ModelRegistry,
         prompts: PromptSource,
+        *,
+        call_limit: AbstractAsyncContextManager[object] | None = None,
+        answer_reader: Callable[[SettleOutput, SettleRequestDto], SettleAnswerDto] = (
+            SettleOutput.to_answer
+        ),
     ) -> None:
         self._spec = spec
         self._policy = policy
         self._models = models
         self._prompts = prompts
+        self._call_limit = call_limit if call_limit is not None else nullcontext()
+        self._answer_reader = answer_reader
 
     async def settle_agendas(
         self, request: SettleRequestDto, run_key: str
@@ -60,7 +69,7 @@ class LangChainAgendaSettler:
         transient: Exception | None = None
         for attempt in range(1, self._policy.empty_attempts + 1):
             try:
-                output = await self._call_model(rendered, schema, run_key)
+                answer = await self._call_model(rendered, schema, request, run_key)
             except asyncio.CancelledError:
                 raise
             except Exception as error:
@@ -71,8 +80,8 @@ class LangChainAgendaSettler:
                 continue
             transient = None
             # 안건이 비어도 소속이 오면 「아직 안건 없음」이라는 정상 답입니다
-            if output is not None and output.members:
-                return output.to_answer(request)
+            if answer is not None:
+                return answer
             logger.warning("안건 확정 빈 답: run_key=%s attempt=%s", run_key, attempt)
         # 마지막 시도까지 장애였으면 빈 답이 아니라 실패입니다
         if transient is not None:
@@ -80,8 +89,8 @@ class LangChainAgendaSettler:
         return None
 
     async def _call_model(
-        self, rendered: str, schema: type[SettleOutput], run_key: str
-    ) -> SettleOutput | None:
+        self, rendered: str, schema: type[SettleOutput], request: SettleRequestDto, run_key: str
+    ) -> SettleAnswerDto | None:
         with measure("agenda_settle", run_key) as metrics:
             try:
                 with metrics.stage(MODEL):
@@ -94,9 +103,22 @@ class LangChainAgendaSettler:
             except Exception:
                 metrics.outcome = ERROR
                 raise
-            metrics.outcome = OK
-            metrics.mark_output()
-        return _parse_output(response, schema)
+            answer = self._read_answer(response, schema, request)
+            metrics.outcome = OK if answer is not None else ERROR
+            if answer is not None:
+                metrics.mark_output()
+        return answer
+
+    def _read_answer(
+        self, response: Any, schema: type[SettleOutput], request: SettleRequestDto
+    ) -> SettleAnswerDto | None:
+        output = _parse_output(response, schema)
+        if output is None or not output.members:
+            return None
+        try:
+            return self._answer_reader(output, request)
+        except ValueError:
+            return None
 
     async def _invoke(self, rendered: str, schema: type[SettleOutput], run_key: str) -> Any:
         model = self._models.chat_model(self._spec, max_retries=0)
@@ -112,7 +134,7 @@ class LangChainAgendaSettler:
             include_raw=True,
         )
         messages = assemble(prompt.text, {_INPUT_SLOT: rendered}, trailing=HumanMessage)
-        async with asyncio.timeout(self._spec.timeout_seconds):
+        async with self._call_limit, asyncio.timeout(self._spec.timeout_seconds):
             return await call_linked(runnable, prompt, *messages, (), config)
 
 

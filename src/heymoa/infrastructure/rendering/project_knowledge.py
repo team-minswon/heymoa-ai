@@ -49,7 +49,7 @@ EMPTY_KNOWLEDGE = "(승인된 항목이 아직 없습니다)"
 EMPTY_TASKS = "(할 일이 없습니다)"
 HEADLINES_NOTE = (
     "(색인입니다. 승인 항목·할 일의 내용은 앞부분만 실었습니다. "
-    "전문과 근거는 project_knowledge_read 에 item 을 주어 읽습니다)"
+    "전문과 근거는 workspace_project_item 에 project와 item을 주어 읽습니다)"
 )
 
 _FAILURE_TEXT = {
@@ -62,7 +62,7 @@ _FAILURE_TEXT = {
     KnowledgeReadFailure.ITEM_TOO_LARGE: "결과가 너무 큽니다. limit 을 줄여 다시 읽습니다.",
     KnowledgeReadFailure.NOT_FOUND: "요청한 항목이나 프로젝트가 없습니다. 다시 부르지 않습니다.",
     KnowledgeReadFailure.PROJECT_NOT_SELECTED: "선택 프로젝트가 아닙니다. 「선택 프로젝트」 번호로만 읽을 수 있습니다.",
-    KnowledgeReadFailure.UNAVAILABLE: "서버가 응답하지 않아 읽지 못했습니다. 한 번 더 부르고, 그래도 안 되면 확인하지 못했다고 밝힙니다.",
+    KnowledgeReadFailure.UNAVAILABLE: "서버가 응답하지 않아 읽지 못했습니다. 같은 호출을 반복하지 않고, 지식이 없다는 뜻이 아니라 읽기 실패라고 보고합니다.",
 }
 
 
@@ -136,14 +136,13 @@ def _listing(
     if value.page.more and value.page.items:
         # 이어 읽을 자리는 보인 줄이 아니라 서버 페이지의 마지막입니다. 정렬·거름과 무관합니다.
         # 목록 끝에 두면 모델이 지나쳐 없다고 답해서 절 머리에 둡니다.
-        last = _label(
-            value.page.items[-1].reference, project_id, value.approval_version, references
-        )
         lines.insert(
             0,
             f"(일부입니다 — 앞 {len(value.page.items)}개만 읽었고 더 있습니다. "
-            "여기 없다고 없는 것이 아니니, 찾는 것이 없으면 project_knowledge_read 에 "
-            f"project={references.projects.label_of(project_id)}, after={last} 로 이어 읽습니다)",
+            "여기 없다고 없는 것이 아니니, 찾는 것이 없으면 workspace_project_knowledge 에 "
+            f"project={references.projects.label_of(project_id)}, "
+            f"after_item_id={value.page.items[-1].reference.id}, "
+            f"approval_version={value.approval_version} 로 이어 읽습니다)",
         )
     return f"{_heading(project_id, what, references)}\n" + "\n".join(lines)
 

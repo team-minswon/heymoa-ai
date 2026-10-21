@@ -21,7 +21,7 @@ from langchain_core.messages import AIMessage
 from sqlalchemy import create_engine, text
 
 from heymoa.infrastructure.rendering import notes
-from tests.integration.conftest import chat_app, new_turn_id, notes_body, turn_frames
+from tests.integration.conftest import chat_app, new_turn_id, notes_body, summary_body, turn_frames
 
 CHAT_ID = "0K9GVJT2C4Q2A"
 NOTE_ID = "0NOTE00000001"
@@ -57,6 +57,8 @@ class _Server:
         # 답하면 목록이 비어 범위가 워크스페이스 밖으로 걸리고 컨텍스트를 안 당깁니다.
         if request.url.path.endswith("/notes"):
             return httpx.Response(200, json=notes_body([NOTE_ID]))
+        if request.url.path.endswith("/meeting-review/summary"):
+            return httpx.Response(200, json=summary_body())
         return httpx.Response(200, json=NOTE_BODY)
 
 
@@ -173,15 +175,13 @@ async def test_2턴이_이어지고_턴마다_컨텍스트를_다시_당긴다(
         second = await _send(app, "두 번째 질문입니다")
 
     assert "".join(e["delta"] for e in second if e["event"] == "token") == "두 번째 답입니다"
-    # 턴마다 다시 당겨야 진행 중 회의의 최신 전사가 반영됩니다.
-    # **턴당 둘입니다** — 워크스페이스 노트 목록(범위를 그 안에서만 본다)과 그 노트 컨텍스트.
-    # 명제 피드는 턴 앞에 읽지 않습니다. 모델이 명제를 열 때만 읽습니다.
+    # 턴마다 목록과 저장 요약을 다시 읽고 전사·명제 피드는 미리 읽지 않습니다.
     paths = [request.url.path.split("/")[-1] for request in server.calls]
     assert paths == [
         "notes",
-        "context",
+        "summary",
         "notes",
-        "context",
+        "summary",
     ]
 
     # **이게 이 테스트의 본론입니다.** 두 번째 프롬프트에 첫 턴이 실려 있어야 이어진 것입니다.

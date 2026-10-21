@@ -25,6 +25,7 @@ from heymoa.infrastructure.persistence.deleted_note_dao import DeletedNoteRecord
 from heymoa.infrastructure.persistence.runs.analysis_run_dao import AnalysisRunDao
 from heymoa.infrastructure.persistence.runs.meeting_archive import archive_region, snapshot_job
 from heymoa.infrastructure.persistence.runs.records import MeetingRunRecord
+from heymoa.infrastructure.persistence.search.note_lock import lock_notes
 
 __all__ = ["MeetingAnalysisRunDao"]
 
@@ -39,7 +40,9 @@ class MeetingAnalysisRunDao(AnalysisRunDao[MeetingAnalysisRunDto], MeetingAnalys
     def get_or_create(self, job: MeetingAnalysisJobDto) -> MeetingAnalysisRunDto:
         session = current_session()
         # 삭제 전에 보낸 요청이 NOTE_DELETED 뒤에 오면 행이 영구히 남습니다 (APP-711).
-        if session.scalar(select(exists().where(DeletedNoteRecord.note_id == job.inputs.note_id))):
+        note_ids = {job.inputs.note_id, *(note.note_id for note in job.inputs.prior_notes)}
+        lock_notes([str(note_id) for note_id in note_ids])
+        if session.scalar(select(exists().where(DeletedNoteRecord.note_id.in_(note_ids)))):
             raise MeetingNoteDeletedError("지운 노트의 분석 요청입니다")
         snapshot = snapshot_job(job)
         session.execute(

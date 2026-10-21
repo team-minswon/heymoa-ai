@@ -315,6 +315,7 @@ def _advance_version(project_id: str, approval_version: int) -> Any:
                 _VERSION.approval_version, statement.excluded.approval_version
             )
         },
+        where=_VERSION.replacing_version <= statement.excluded.approval_version,
     )
 
 

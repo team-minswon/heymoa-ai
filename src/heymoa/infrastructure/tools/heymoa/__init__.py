@@ -11,10 +11,13 @@ from heymoa.infrastructure.tools.catalog import ToolDeps
 from heymoa.infrastructure.tools.heymoa.befores import PREPARES
 from heymoa.infrastructure.tools.heymoa.calls import ARGS_DIGEST, CARD_DIGEST, args_digest
 from heymoa.infrastructure.tools.heymoa.cards import BEFORE, NAMED, card_of, title_of
+from heymoa.infrastructure.tools.heymoa.graph_reads import GRAPHS
+from heymoa.infrastructure.tools.heymoa.knowledge_reads import KNOWLEDGE_READS
+from heymoa.infrastructure.tools.heymoa.meeting_reads import MEETINGS
 from heymoa.infrastructure.tools.heymoa.names import read_names
+from heymoa.infrastructure.tools.heymoa.query_reads import QUERIES
 from heymoa.infrastructure.tools.heymoa.reads import (
     READS,
-    READS_BUNDLE,
     ReadOp,
     build_read,
     describe_read,
@@ -23,23 +26,25 @@ from heymoa.infrastructure.tools.heymoa.reads import (
 from heymoa.infrastructure.tools.heymoa.writes import WRITES, WriteOp, build_write
 from heymoa.infrastructure.tools.spec import ToolSpec
 
-__all__ = ["tool_specs"]
+__all__ = ["READ_OPERATIONS", "tool_specs"]
+
+READ_OPERATIONS = (*READS, *QUERIES, *KNOWLEDGE_READS, *GRAPHS, *MEETINGS)
 
 
 def tool_specs(limits: RenderingLimits) -> tuple[ToolSpec, ...]:
     return (
-        *(_read_spec(op, limits) for op in READS),
+        *(_read_spec(op, limits) for op in READ_OPERATIONS),
         *(_write_spec(op, limits) for op in WRITES),
     )
 
 
 def _read_spec(op: ReadOp, limits: RenderingLimits) -> ToolSpec:
     def build(deps: ToolDeps) -> BaseTool:
-        return build_read(op, deps)
+        return build_read(op, deps, limits.tool_result_chars)
 
     return ToolSpec(
         name=op.name,
-        bundle=READS_BUNDLE,
+        bundle=op.bundle,
         kind="read",
         credential=None,
         build=build,
