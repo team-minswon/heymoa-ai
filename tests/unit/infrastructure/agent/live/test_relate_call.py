@@ -63,12 +63,20 @@ def test_같은_판정의_중복은_한_관계가_된다() -> None:
     assert result is not None and result.edges == (REQUEST.candidates[0].edge,)
 
 
-def test_충돌한_칸은_버리고_다른_종류의_정상_판정은_남긴다() -> None:
-    output = RelateChecks.model_validate(
-        {"valid": ["1", "2"], "invalid": ["1"], "insufficient": []}
-    )
+@pytest.mark.parametrize(
+    "conflict", [("valid", "invalid"), ("valid", "insufficient"), ("invalid", "insufficient")]
+)
+def test_충돌한_칸은_미처리로_남기고_다른_종류의_정상_판정은_보존한다(
+    conflict: tuple[str, str],
+) -> None:
+    verdicts = {key: ["1"] if key in conflict else [] for key in LINKED}
+    verdicts["valid"].append("2")
+    output = RelateChecks.model_validate(verdicts)
     result = project_checks(REQUEST, output)
-    assert result is not None and result.edges == (REQUEST.candidates[1].edge,)
+    assert result is not None and (result.edges, result.unavailable) == (
+        (REQUEST.candidates[1].edge,),
+        frozenset({B.id}),
+    )
 
 
 def test_정보부족은_정상_판정이지만_관계로_남기지_않는다() -> None:
@@ -118,8 +126,20 @@ async def test_일시_장애_뒤_답이_오면_그_답을_쓴다() -> None:
     assert answer is not None and answer.edges == (REQUEST.candidates[0].edge,)
 
 
-async def test_못_읽은_답이_이어지면_실패로_돌려준다() -> None:
-    assert await _linker(_Model(None, None, None)).link_relations(REQUEST, "run") is None
+@pytest.mark.parametrize(
+    "output",
+    [
+        None,
+        {"valid": [], "invalid": [], "insufficient": []},
+        {"valid": ["1", "2"], "invalid": ["1", "2"], "insufficient": []},
+    ],
+)
+async def test_못_읽거나_전부_미판정인_답은_시도를_다_쓴_뒤_실패로_돌려준다(
+    output: dict[str, Any] | None,
+) -> None:
+    model = _Model(output, output, output)
+    answer = await _linker(model).link_relations(REQUEST, "run")
+    assert (model.calls, answer) == (3, None)
 
 
 async def test_일시_장애가_아닌_실패는_다시_부르지_않는다() -> None:
@@ -136,12 +156,30 @@ async def test_누락이나_구형_답은_다시_부른다(wrong: dict[str, Any]
     assert (model.calls, answer is not None) == (2, True)
 
 
-async def test_일부_행의_형식이_틀린_응답은_정상_행도_부분_파싱하지_않는다() -> None:
-    malformed = {"valid": ["1", "99"], "invalid": ["2"], "insufficient": []}
+@pytest.mark.parametrize(
+    "wrong",
+    [
+        {"valid": ["1", "99"]},
+        {"invalid": ["2", "99"]},
+        {"insufficient": ["99"]},
+        {"explanation": "성립합니다"},
+    ],
+)
+async def test_후보밖_번호나_추가_키는_응답_전체를_거부한다(wrong: dict[str, Any]) -> None:
+    malformed = {**LINKED, **wrong}
     rejected = {"valid": [], "invalid": ["1", "2"], "insufficient": []}
     model = _Model(malformed, rejected)
     answer = await _linker(model).link_relations(REQUEST, "run")
     assert (model.calls, answer is not None and answer.edges) == (2, ())
+
+
+async def test_전부_정보부족이어도_재호출하지_않고_완료한_빈_판정을_돌려준다() -> None:
+    model = _Model({"valid": [], "invalid": [], "insufficient": ["1", "2"]}, LINKED)
+    answer = await _linker(model).link_relations(REQUEST, "run")
+    assert (
+        model.calls,
+        None if answer is None else (answer.edges, answer.unavailable),
+    ) == (1, ((), frozenset()))
 
 
 async def test_부분_미판정은_재호출하지_않고_정상_간선을_돌려준다() -> None:
