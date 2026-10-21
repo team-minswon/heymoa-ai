@@ -1,7 +1,7 @@
 # 실시간 관계 검사표 유지 계획
 
 - 이슈: [APP-1273](https://linear.app/minswon/issue/APP-1273)
-- spec: docs `docs/app-1273/compact-relation-verdicts:projects/PRO-48-명제-관계-온톨로지-재정립/spec/APP-1273/spec.md` @ `d126d61`
+- spec: docs `origin/main:projects/PRO-48-명제-관계-온톨로지-재정립/spec/APP-1273/spec.md` @ `8556d70`
 - APP 브랜치: `fix/app-1273/compact-relation-verdicts` ← `origin/dev` @ `ef22c8d`
 - 판정 근거: [evaluation.md](evaluation.md)
 
@@ -14,6 +14,7 @@
 - 바꾸는 것: 실험 브랜치에서만 바뀐 `relate_checks.py`, `relate_call.py`, `policies/prompts.yml`, `policies/agendas.yml`과 관련 테스트를 기준 커밋과 같은 내용으로 복원한다. 축약안 전용 `test_relate_projection.py`는 제거한다. 새 상수나 제품 코드를 추가하지 않는다.
 - 검증: 기준 커밋 대비 `src/`, `tests/`의 diff가 비어 있는지 검사하고 기존 관계 호출·출력 schema 단위 검사를 실행한다. 축약안에서 통과한 전체 5,280개 검사는 철회 후 결과로 인용하지 않는다.
 - 기록: 실험 원자료·실패·중단·비용 미확정을 S3에 보존한다. 사용자 반복 실행 제한에 따라 새 유료 실험을 시작하지 않는다. 추가 5달러는 Luna 실행에만 허용되었으며 작성·평가는 Sol로 수행했다.
+- 반영: 사용자 지시에 따라 평가·유지 결정·아티팩트를 AI dev에, 채택 판정 spec을 docs main에 병합한다. 제품 변경은 없으며 이슈를 자동 종료하는 `Closes`는 사용하지 않는다.
 - 배포: 현재 운영 이미지가 기준 커밋임을 확인한다. 동일 코드를 재배포하거나 품질이 떨어진 안을 병합하지 않는다.
 
 ## 남은 작업
