@@ -23,6 +23,7 @@ from heymoa.infrastructure.llm.prompts import PromptSource, call_linked
 from heymoa.infrastructure.llm.registry import ModelRegistry
 from heymoa.infrastructure.llm.template import assemble
 from heymoa.infrastructure.observability import ABORTED, ERROR, MODEL, OK, measure
+from heymoa.infrastructure.observability.model_references import UnknownReferenceObserver
 from heymoa.infrastructure.policies.live import configured_model_version
 
 __all__ = ["LangChainAgendaSettler"]
@@ -51,6 +52,7 @@ class LangChainAgendaSettler:
         prompts: PromptSource,
         *,
         call_site: str,
+        references: UnknownReferenceObserver | None = None,
         call_limit: AbstractAsyncContextManager[object] | None = None,
         answer_reader: Callable[[SettleOutput, SettleRequestDto], SettleAnswerDto] = (
             SettleOutput.to_answer
@@ -61,6 +63,8 @@ class LangChainAgendaSettler:
         self._models = models
         self._prompts = prompts
         self._call_site = call_site
+        self._references = references or UnknownReferenceObserver()
+        self._references.register_call(call_site)
         self._call_limit = call_limit if call_limit is not None else nullcontext()
         self._answer_reader = answer_reader
 
@@ -113,7 +117,10 @@ class LangChainAgendaSettler:
 
     def _read_answer(self, response: Any, request: SettleRequestDto) -> SettleAnswerDto | None:
         output = _parse_output(response)
-        if output is None or not output.members or output.has_unknown_proposals(request):
+        if output is None or not output.members:
+            return None
+        if output.has_unknown_proposals(request):
+            self._references.report_unknown(self._call_site)
             return None
         try:
             return self._answer_reader(output, request)

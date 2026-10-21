@@ -26,6 +26,7 @@ from heymoa.infrastructure.llm.prompts import PromptSource, call_linked
 from heymoa.infrastructure.llm.registry import ModelRegistry
 from heymoa.infrastructure.llm.template import assemble
 from heymoa.infrastructure.observability import ABORTED, ERROR, MODEL, OK, measure
+from heymoa.infrastructure.observability.model_references import UnknownReferenceObserver
 from heymoa.infrastructure.policies.live import configured_model_version
 
 __all__ = ["LangChainRelationLinker", "render_relate_request"]
@@ -46,7 +47,12 @@ _TRANSIENT = frozenset(
 
 class LangChainRelationLinker:
     def __init__(
-        self, spec: MeetingCall, attempts: int, models: ModelRegistry, prompts: PromptSource
+        self,
+        spec: MeetingCall,
+        attempts: int,
+        models: ModelRegistry,
+        prompts: PromptSource,
+        references: UnknownReferenceObserver | None = None,
     ) -> None:
         """
         Args:
@@ -56,6 +62,8 @@ class LangChainRelationLinker:
         self._attempts = attempts
         self._models = models
         self._prompts = prompts
+        self._references = references or UnknownReferenceObserver()
+        self._references.register_call(_CACHE_CALL)
 
     async def link_relations(
         self, request: RelateRequestDto, run_key: str
@@ -76,7 +84,9 @@ class LangChainRelationLinker:
                 transient = error
                 continue
             transient = None
-            if output is not None and not output.has_unknown_numbers(request):
+            if output is not None and output.has_unknown_numbers(request):
+                self._references.report_unknown(_CACHE_CALL)
+            elif output is not None:
                 answer = project_checks(request, output)
                 if answer is not None:
                     return answer

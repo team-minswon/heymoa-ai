@@ -15,7 +15,7 @@
 | 실측 | 근거로 댄 숫자가 실제로 잰 것인가 | 적중률·입력 비용은 Grafana `heymoa_model_tokens_total` 7일 값을 이 세션에서 직접 조회했다. 캐시 쓰기 1.25배와 키 전달은 2026-10-22 OpenRouter → openai `gpt-6-luna` 호출로 확인했다(첫 호출 쓰기 2,793, 두 번째 읽기 2,778) |
 | 경계 | 영향받는 호출자·마이그레이션·테스트 더블을 모두 확인했나 | 스키마 생성: `settle_output`은 `settler.py`만, `relate_output`은 `relate_call.py`만 부른다. settler 생성: `container/live_lanes.py:141-142`(회의 중·마무리), `container/analysis_lanes.py:156`(회의 뒤 최종), `benchmarks/meeting/run.py:113`, 테스트 `agendas/test_settler.py`·`meeting_analysis/test_call_limit.py`·`test_settlement_sdk.py`·`test_summary_capacity_sdk.py`. linker 생성: `live_lanes.py:151`, `live/test_relate_call.py`. `cache_key`·`bind_structured_output` 사용처: `live/graph.py:176`, `live/precision.py:66`, `live/model_io/invoke.py:103`, `live/test_invoke.py`. 스키마 단위 테스트 `agent/test_output_schemas.py`. 마이그레이션 없음 |
 | 되돌리기 | 복구 비용은 얼마인가 | 저장 데이터·계약이 바뀌지 않아 커밋 revert로 끝난다. 키 형식은 live 호출이 지금과 같은 문자열을 내도록 유지하므로 live 캐시 회계도 끊기지 않는다 |
-| 사람에게 물은 것 | spec 의 열린 질문에 답이 났나 | 품질 판정은 운영 관측(버린 번호 지표)으로 정했다(사용자, spec `787b12a`에 반영). 새 카운터는 기동 때 0으로 등록해 `increase()`가 첫 건부터 세게 한다(사용자) |
+| 사람에게 물은 것 | spec 의 열린 질문에 답이 났나 | 품질 판정은 운영 관측(없는 번호 지표)으로 정했다(사용자, spec `787b12a`에 반영). 새 카운터는 기동 때 0으로 등록해 `increase()`가 첫 건부터 세게 한다(사용자) |
 
 ## 건드리는 것
 
@@ -25,7 +25,7 @@
 | `src/heymoa/infrastructure/agent/live/model_io/invoke.py` | `cache_key`·`MAX_CACHE_KEY`·`bind_structured_output`·`invoke_json` | `bind_structured_output`·`invoke_json`만 남는다. `bind_structured_output`은 `strict=True`를 고정으로 걸어 옮기지 않는다 — 안건·관계는 strict 없이 돌고 있어 옮겨 쓰면 동작이 바뀐다. 두 호출은 지금처럼 `with_structured_output`에 `prompt_cache_key=`만 더한다 |
 | `src/heymoa/infrastructure/agent/live/graph.py`, `live/precision.py` | `cache_key("context"…, note_id)` | `cache_key("live-context"…, note_id.to_string())`처럼 호출. 만들어지는 키 문자열은 지금과 같다 |
 | `src/heymoa/infrastructure/agent/agendas/model_io.py` | `settle_output(count)`가 `P1..Pn` enum을 만든다 | `p`가 문자열인 고정 `SettleOutput`. `settle_output`을 지우고 `SettleOutput`을 바로 쓴다. enum이 하던 검사는 `SettleOutput.has_unknown_proposals`로 옮겨, 없는 번호가 섞인 답은 지금처럼 통째로 버리고 다시 부른다 |
-| `src/heymoa/infrastructure/agent/agendas/settler.py` | `with_structured_output` 직접 호출, 키 없음 | 생성자에 호출 지점 이름과 버린 번호 카운터를 받는다. `with_structured_output(..., prompt_cache_key=cache_key(호출 지점, configured_model_version(spec), prompt.version, run_key))`. 없는 번호로 버린 답을 카운터에 알린다 |
+| `src/heymoa/infrastructure/agent/agendas/settler.py` | `with_structured_output` 직접 호출, 키 없음 | 생성자에 호출 지점 이름과 없는 번호 카운터를 받는다. `with_structured_output(..., prompt_cache_key=cache_key(호출 지점, configured_model_version(spec), prompt.version, run_key))`. 없는 번호로 버린 답을 카운터에 알린다 |
 | `src/heymoa/infrastructure/agent/live/link/relate_checks.py` | `relate_output(numbers)`가 `"1".."n"` enum을 만든다 | `number`가 문자열인 고정 `RelateChecks`. `relate_output`을 지운다. 후보 목록 개수에는 고정 상한이 없다(spec `05bf62f`에서 정정). enum이 하던 검사는 `RelateChecks.has_unknown_numbers`로 옮겨 답 전체 재호출을 유지한다 |
 | `src/heymoa/infrastructure/agent/live/link/relate_call.py` | 위와 같음 | 고정 `RelateChecks`를 쓰고, 키는 `cache_key("live-relate", …, run_key)`. 호출 지점이 하나라 이름은 모듈 상수. 카운터는 4단계에서 생성자로 받는다 |
 | `src/heymoa/infrastructure/observability/model_references.py` | (신규) | 카운터 `heymoa.model.unknown_reference`(없는 번호로 버린 답 수), 라벨 `call`. 생성할 때 받은 호출 지점마다 `add(0)`으로 계열을 먼저 만든다(`chat_turns.py`·`queue_consumer.py`와 같은 방식) |
@@ -77,8 +77,8 @@
 4단계를 마친 뒤, PR을 열기 전에 검증 전문(`uv run ruff check . && uv run mypy && uv run lint-imports --cache-dir .cache/import-linter && uv run pytest`)을 한 번 통째로 돌린다. 이 레포는 PR을 쓰므로 CI가 한 번 더 돈다. 통과하면 tester와 피어 리뷰로 넘긴다.
 
 배포 뒤에는 대시보드에서 spec 성공 기준을 판정한다.
-- Grafana `heymoa · ai`에 버린 번호 패널을 더한다. 레포 밖이라 커밋하지 않는다
-- 24시간 뒤 「실시간 lane — 호출별」에서 `live/relate_inline`·`agenda/settle`의 적중률과 실제 입력 비용, 버린 번호를 본다
+- Grafana `heymoa · ai`에 없는 번호 패널을 더한다. 레포 밖이라 커밋하지 않는다
+- 24시간 뒤 「실시간 lane — 호출별」에서 `live/relate_inline`·`agenda/settle`의 적중률과 실제 입력 비용, 없는 번호로 버린 답 수를 본다
 
 ## 안 하는 것
 

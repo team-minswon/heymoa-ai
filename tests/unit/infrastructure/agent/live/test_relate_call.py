@@ -21,6 +21,7 @@ from heymoa.infrastructure.agent.live.link.relate_checks import (
 )
 from heymoa.infrastructure.llm.prompts import StaticPrompts
 from heymoa.infrastructure.llm.registry import ModelRegistry
+from heymoa.infrastructure.observability.model_references import UnknownReferenceObserver
 from heymoa.infrastructure.policies.loading import load_policies
 
 A = SettleProposalDto(new_tsid(), ProposalKind.INSIGHT, "단가가 낮다", (1,), "", "싸요")
@@ -245,3 +246,15 @@ async def test_캐시_키가_요청에_실린다() -> None:
     model = _Model(LINKED)
     await _linker(model).link_relations(REQUEST, "note")
     assert model.requests[0][1]["prompt_cache_key"].startswith("live-relate:")
+
+
+async def test_후보밖_번호로_버린_답을_관계_호출_지점으로_센다() -> None:
+    references = Mock(spec=UnknownReferenceObserver)
+    model = _Model({"checks": [*LINKED["checks"], _check("99")]}, LINKED)
+    registry = Mock(spec=ModelRegistry)
+    registry.chat_model.return_value = model
+    linker = LangChainRelationLinker(
+        POLICIES.agendas.relation, 3, registry, StaticPrompts(POLICIES.prompt_fallbacks), references
+    )
+    await linker.link_relations(REQUEST, "run")
+    references.report_unknown.assert_called_once_with("live-relate")

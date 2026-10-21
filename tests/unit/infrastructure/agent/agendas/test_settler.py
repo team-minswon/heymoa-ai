@@ -19,6 +19,7 @@ from heymoa.infrastructure.agent.agendas.model_io import (
 from heymoa.infrastructure.agent.agendas.settler import LangChainAgendaSettler
 from heymoa.infrastructure.llm.prompts import StaticPrompts
 from heymoa.infrastructure.llm.registry import ModelRegistry
+from heymoa.infrastructure.observability.model_references import UnknownReferenceObserver
 from heymoa.infrastructure.policies.loading import load_policies
 
 P1, P2 = new_tsid(), new_tsid()
@@ -61,6 +62,7 @@ def _settler(
         [SettleOutput, SettleRequestDto], SettleAnswerDto
     ] = SettleOutput.to_answer,
     call_site: str = "live-agenda",
+    references: UnknownReferenceObserver | None = None,
 ) -> LangChainAgendaSettler:
     policies = load_policies()
     registry = Mock(spec=ModelRegistry)
@@ -71,6 +73,7 @@ def _settler(
         registry,
         StaticPrompts(policies.prompt_fallbacks),
         call_site=call_site,
+        references=references,
         answer_reader=answer_reader,
     )
 
@@ -183,5 +186,7 @@ async def test_캐시_키는_호출_지점마다_갈린다() -> None:
 async def test_입력에_없는_명제_번호가_섞인_답은_통째로_다시_부른다() -> None:
     unknown = {**SETTLED, "members": [*SETTLED["members"], {"p": "P9", "agenda": 1}]}
     model = Model(unknown, SETTLED)
-    answer = await _settler(model).settle_agendas(REQUEST, "run")
+    references = Mock(spec=UnknownReferenceObserver)
+    answer = await _settler(model, references=references).settle_agendas(REQUEST, "run")
     assert (model.calls, answer is not None) == (2, True)
+    references.report_unknown.assert_called_once_with("live-agenda")

@@ -28,6 +28,7 @@ from heymoa.infrastructure.llm.tokenizer import TiktokenCodec
 from heymoa.infrastructure.observability.live_dispatch import LiveDispatchObserver
 from heymoa.infrastructure.observability.live_index import LiveIndexObserver
 from heymoa.infrastructure.observability.live_link import LiveLinkObserver
+from heymoa.infrastructure.observability.model_references import UnknownReferenceObserver
 from heymoa.infrastructure.persistence.agendas.agenda_index_dao import AgendaIndexDao
 from heymoa.infrastructure.persistence.agendas.settle_queue_dao import LinkQueueDao
 from heymoa.infrastructure.persistence.checkpoints.checkpoint_saver import PgCheckpointSaver
@@ -134,13 +135,21 @@ def live_link(
     texts = TranscriptTexts(remote)
     note_agendas = HttpNoteAgendas(server)
     queue = registry.get(LinkQueueDao)
+    references = UnknownReferenceObserver()
     settlement = LiveAgendaSettlement(
         note_agendas,
         remote,
         texts,
-        LangChainAgendaSettler(agendas.live, agendas, models, prompts, call_site="live-agenda"),
         LangChainAgendaSettler(
-            agendas.closing, agendas, models, prompts, call_site="live-agenda-close"
+            agendas.live, agendas, models, prompts, call_site="live-agenda", references=references
+        ),
+        LangChainAgendaSettler(
+            agendas.closing,
+            agendas,
+            models,
+            prompts,
+            call_site="live-agenda-close",
+            references=references,
         ),
         registry.get(AgendaIndexDao),
         agendas,
@@ -150,7 +159,9 @@ def live_link(
         texts,
         registry.get(ProposalIndexDao, revival_batches=policies.indexing.revival_batches),
         note_agendas,
-        LangChainRelationLinker(agendas.relation, agendas.empty_attempts, models, prompts),
+        LangChainRelationLinker(
+            agendas.relation, agendas.empty_attempts, models, prompts, references
+        ),
         registry.get(RelationProgressDao),
         HttpRelationLedger(server, policies.relations),
         queue,
