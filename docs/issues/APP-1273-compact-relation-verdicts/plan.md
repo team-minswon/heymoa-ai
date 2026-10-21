@@ -1,22 +1,46 @@
-# 실시간 관계 검사표 유지 계획
+# 후보별 본문과 짧은 관계 판정 반영 계획
 
 - 이슈: [APP-1273](https://linear.app/minswon/issue/APP-1273)
-- spec: docs `origin/main:projects/PRO-48-명제-관계-온톨로지-재정립/spec/APP-1273/spec.md` @ `8556d70`
-- APP 브랜치: `fix/app-1273/compact-relation-verdicts` ← `origin/dev` @ `ef22c8d`
-- 판정 근거: [evaluation.md](evaluation.md)
+- spec: docs docs/app-1273/inline-relation-verdicts:projects/PRO-48-명제-관계-온톨로지-재정립/spec/APP-1273/spec.md @ 348ccc0
+- 프로젝트 브랜치: 없음
+- APP 브랜치: fix/app-1273/inline-relation-verdicts ← origin/dev @ 0288b8db4
+- 병합: APP → dev squash. 이번 요청은 배포 전까지다.
+- 검증: uv run ruff check . && uv run ruff format --check . && uv run mypy && uv run lint-imports --cache-dir .cache/import-linter && uv run pytest
 
-## 채택 범위
+## spec 검토 결과
 
-사용자는 출력량보다 정확도·정밀도·재현율을 우선하도록 결정했다. 실제 Luna none API의 같은 정상 완료 표본에서 기존 검사표의 정확도·정밀도가 축약안보다 높았다. 7종 관계, 기존 retriever, `live/relate_typed`, 기존 출력·저장·재시도·60초 정책을 유지한다. 이는 비교한 안 중 선택이며 최적 품질 달성이나 시간 초과 해결을 뜻하지 않는다.
+| 관점 | 물은 것 | 답 |
+|---|---|---|
+| 계약 | 외부 약속과 어긋나나 | RelateAnswerDto·server 원장·checkpoint는 바꾸지 않고 모델 입출력만 교체한다. |
+| 실측 | 근거가 실제 측정인가 | api/paired-output-comparison.json의 inline 정상 완료 짝 표본과 127회 기존안 전체 재생 영수증을 대조했다. 전체 회의에서 변경안이 빠르다는 증거는 아직 없다. |
+| 경계 | 영향을 확인했나 | relate_checks·relate_call·정책 프롬프트·agendas와 출력 schema·관계 호출 테스트가 직접 의존한다. |
+| 되돌리기 | 복구 비용은 | 어댑터·프롬프트·정책을 한 커밋으로 되돌린다. 저장 형식 변환은 없다. |
+| 사람에게 물은 것 | 위험을 수용했나 | 사용자가 정밀도 하락을 수용하고 축약안 반영·변경안 pair test를 명시했다. 모델·관계·검색·기한은 유지한다. |
 
-## 한 단계: 배포하지 않은 축약 코드 철회
+## 건드리는 것
 
-- 바꾸는 것: 실험 브랜치에서만 바뀐 `relate_checks.py`, `relate_call.py`, `policies/prompts.yml`, `policies/agendas.yml`과 관련 테스트를 기준 커밋과 같은 내용으로 복원한다. 축약안 전용 `test_relate_projection.py`는 제거한다. 새 상수나 제품 코드를 추가하지 않는다.
-- 검증: 기준 커밋 대비 `src/`, `tests/`의 diff가 비어 있는지 검사하고 기존 관계 호출·출력 schema 단위 검사를 실행한다. 축약안에서 통과한 전체 5,280개 검사는 철회 후 결과로 인용하지 않는다.
-- 기록: 실험 원자료·실패·중단·비용 미확정을 S3에 보존한다. 사용자 반복 실행 제한에 따라 새 유료 실험을 시작하지 않는다. 추가 5달러는 Luna 실행에만 허용되었으며 작성·평가는 Sol로 수행했다.
-- 반영: 사용자 지시에 따라 평가·유지 결정·아티팩트를 AI dev에, 채택 판정 spec을 docs main에 병합한다. 제품 변경은 없으며 이슈를 자동 종료하는 `Closes`는 사용하지 않는다.
-- 배포: 현재 운영 이미지가 기준 커밋임을 확인한다. 동일 코드를 재배포하거나 품질이 떨어진 안을 병합하지 않는다.
+| 파일 | 지금 무엇인가 | 무엇으로 바뀌나 |
+|---|---|---|
+| src/heymoa/infrastructure/agent/live/link/relate_checks.py | 긴 검사표와 번호 참조 입력 | 번호·근거·판정, 본문을 직접 담은 후보 행과 인용 공유 |
+| src/heymoa/infrastructure/agent/live/link/relate_call.py | 종류·번호 schema | 전역 번호 schema |
+| src/heymoa/infrastructure/policies/prompts.yml | 기존 typed 프롬프트 | 실험 inline 프롬프트를 별도 키로 추가 |
+| src/heymoa/infrastructure/policies/agendas.yml | typed 선택 | inline 선택 |
+| tests/unit/infrastructure/agent/live/test_relate_call.py | 기존 모델 형식 검사 | 짧은 출력과 실패 경계 검사 |
+| tests/unit/infrastructure/agent/test_output_schemas.py | 기존 schema 검사 | 새 schema 검사 |
+| tests/unit/infrastructure/agent/live/test_relate_projection.py | 없음 | 7종·양방향·누락·인용 복원 검사 |
 
-## 남은 작업
+## 순서
 
-운영 60초 시간 초과와 낮은 재현율은 해결하지 않았다. APP-1273을 완료로 닫지 않는다. 새 방안을 채택하려면 같은 후보의 품질과 전체 실패를 함께 평가해야 한다. 이번에 철회한 코드를 완료된 핫픽스로 제시하지 않는다.
+### 1. 채택한 후보별 입력과 짧은 출력 연결
+
+- 바꾸는 것: 위 모델 어댑터·정책·프롬프트와 직접 의존 테스트를 한 단위로 변경한다. 실험과 같은 검사 문구를 어댑터에 두고 관계 종류나 후보를 추가·삭제하지 않는다.
+- 검증: 관계 호출·출력 schema·투영·기존 live_link 회귀 검사, 기존 실험의 고정 입력과 제품 입력·프롬프트·출력 대응을 무료로 대조한다.
+- 되돌리기: 이 커밋을 revert하면 이전 모델 형식으로 돌아간다.
+
+## 마지막 관문
+
+독립 tester와 검사 넷, 고정 SHA의 독립 Sol 리뷰를 진행한다. 사용자 지시에 따라 변경안을 실제 운영 원문 회의로 유료 pair test한다. 기존 파이프라인·기한을 유지하고 결과·실패·전체 출력·취소 비용을 기존 S3 실험에 연결한다. 오래된 상대 서버의 abstract 거절은 기존안 실패와 구분하고 현재 계약을 받는 서버를 사용한다. 배포는 하지 않는다.
+
+## 안 하는 것
+
+관계 삭제, retriever 교체, application·DB·server 계약 변경, 호출 분할, 기한 증대, 추론 강도 증대, 추가 변형 실험과 운영 배포.
