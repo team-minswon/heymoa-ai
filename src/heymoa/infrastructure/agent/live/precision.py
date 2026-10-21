@@ -23,7 +23,7 @@ from heymoa.application.services.live.precision import (
     select_precision_items,
 )
 from heymoa.domain.value_objects.change import CitationRole
-from heymoa.infrastructure.agent.live.model_io.invoke import cache_key, invoke_json
+from heymoa.infrastructure.agent.live.model_io.invoke import invoke_json
 from heymoa.infrastructure.agent.live.model_io.precision_output import (
     build_precision_schema,
     parse_precision_output,
@@ -35,6 +35,7 @@ from heymoa.infrastructure.agent.live.state import (
     SNAPSHOT,
     LiveContextState,
 )
+from heymoa.infrastructure.llm.prompt_cache import cache_key
 from heymoa.infrastructure.llm.prompts import PromptSource
 from heymoa.infrastructure.policies.live import configured_model_version
 
@@ -63,7 +64,9 @@ class ModelPrecisionJudge:
             prompt=prompt,
             rendered=_render_input(snapshot, items),
             schema=build_precision_schema(self.spec.max_items),
-            key=cache_key("precision", self.model_version, prompt.version, snapshot.note_id),
+            key=cache_key(
+                "live-precision", self.model_version, prompt.version, snapshot.note_id.to_string()
+            ),
             config=config,
         )
         return parse_precision_output(_parsed(response))

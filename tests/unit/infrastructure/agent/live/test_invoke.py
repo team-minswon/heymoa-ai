@@ -21,12 +21,9 @@ from langchain_core.runnables import Runnable
 from langchain_openai import ChatOpenAI
 
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid
-from heymoa.infrastructure.agent.live.model_io.invoke import (
-    MAX_CACHE_KEY,
-    bind_structured_output,
-    cache_key,
-)
+from heymoa.infrastructure.agent.live.model_io.invoke import bind_structured_output
 from heymoa.infrastructure.agent.live.model_io.output import build_output_schema
+from heymoa.infrastructure.llm.prompt_cache import MAX_CACHE_KEY, cache_key
 
 _NOTE = parse_tsid("0HZX2K7M9Q4AF")
 _KEY = "live-context:none:aaaa:NOTE"
@@ -34,12 +31,12 @@ _KEY = "live-context:none:aaaa:NOTE"
 
 def _key(
     *,
-    call: str = "context",
+    call: str = "live-context",
     model_version: str = "gpt-5.6-luna/low",
     prompt_version: str = "sha256:aaaa",
     note_id: Tsid = _NOTE,
 ) -> str:
-    return cache_key(call, model_version, prompt_version, note_id)
+    return cache_key(call, model_version, prompt_version, note_id.to_string())
 
 
 def _model() -> BaseChatModel:
@@ -117,3 +114,8 @@ def test_스키마가_흔들리면_그_뒤가_전부_캐시에서_무효다() ->
     wide = _payload(bind_structured_output(_model(), build_output_schema(41, 12, 7, 40), _KEY))
 
     assert narrow["text"] != wide["text"]
+
+
+def test_live_호출의_키는_옮긴_뒤에도_같은_문자열이다() -> None:
+    """키가 바뀌면 배포 직후 live 의 캐시 회계가 끊깁니다."""
+    assert _key() == "live-context:low:aaaa:0HZX2K7M9Q4AF"

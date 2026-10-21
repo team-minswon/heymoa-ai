@@ -35,7 +35,7 @@ from heymoa.application.services.live.retrieval import build_retrieval_query, re
 from heymoa.infrastructure.agent.live.inputs.context import build_model_input
 from heymoa.infrastructure.agent.live.inputs.render import render_model_input
 from heymoa.infrastructure.agent.live.inputs.vectors import QueryVectors
-from heymoa.infrastructure.agent.live.model_io.invoke import cache_key, invoke_json
+from heymoa.infrastructure.agent.live.model_io.invoke import invoke_json
 from heymoa.infrastructure.agent.live.model_io.output import (
     Parsed,
     RawOutput,
@@ -57,6 +57,7 @@ from heymoa.infrastructure.agent.live.state import (
     SNAPSHOT,
     LiveContextState,
 )
+from heymoa.infrastructure.llm.prompt_cache import cache_key
 from heymoa.infrastructure.llm.prompts import PromptSource
 from heymoa.infrastructure.policies.live import configured_model_version
 
@@ -173,7 +174,9 @@ def _invoke_model_node(
             rendered=render_model_input(state[INPUT]),
             # 인자가 정책 상수뿐입니다 — 그래서 이 스키마는 **모든 cycle 에서 같습니다.**
             schema=_output_schema(policy),
-            key=cache_key("context", version, prompt.version, state[SNAPSHOT].note_id),
+            key=cache_key(
+                "live-context", version, prompt.version, state[SNAPSHOT].note_id.to_string()
+            ),
             config=_trace(prompt.version, state[RUN_KEY], version, model_callbacks, config),
         )
         return {

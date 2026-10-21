@@ -21,11 +21,11 @@
 
 | 파일 | 지금 무엇인가 | 무엇으로 바뀌나 |
 |---|---|---|
-| `src/heymoa/infrastructure/llm/prompt_cache.py` | (신규) | `cache_key`·`bind_structured_output`·`MAX_CACHE_KEY`를 `live/model_io/invoke.py`에서 옮겨 온다. 안건 settler(`agent/agendas`)가 live lane 내부를 import 하지 않도록 공용 `llm/`에 둔다. `cache_key`의 마지막 인자는 `Tsid` 대신 문자열 범위(노트 id 또는 실행 id)를 받고, `live-` 접두사는 `call` 인자로 옮긴다 |
-| `src/heymoa/infrastructure/agent/live/model_io/invoke.py` | 위 셋 정의 + `invoke_json` | `invoke_json`만 남고 셋은 `llm/prompt_cache.py`에서 가져온다 |
+| `src/heymoa/infrastructure/llm/prompt_cache.py` | (신규) | `cache_key`·`MAX_CACHE_KEY`를 `live/model_io/invoke.py`에서 옮겨 온다. 안건 settler(`agent/agendas`)가 live lane 내부를 import 하지 않도록 공용 `llm/`에 둔다. `cache_key`의 마지막 인자는 `Tsid` 대신 문자열 범위(노트 id 또는 실행 id)를 받고, `live-` 접두사는 `call` 인자로 옮긴다 |
+| `src/heymoa/infrastructure/agent/live/model_io/invoke.py` | `cache_key`·`MAX_CACHE_KEY`·`bind_structured_output`·`invoke_json` | `bind_structured_output`·`invoke_json`만 남는다. `bind_structured_output`은 `strict=True`를 고정으로 걸어 옮기지 않는다 — 안건·관계는 strict 없이 돌고 있어 옮겨 쓰면 동작이 바뀐다. 두 호출은 지금처럼 `with_structured_output`에 `prompt_cache_key=`만 더한다 |
 | `src/heymoa/infrastructure/agent/live/graph.py`, `live/precision.py` | `cache_key("context"…, note_id)` | `cache_key("live-context"…, note_id.to_string())`처럼 호출. 만들어지는 키 문자열은 지금과 같다 |
 | `src/heymoa/infrastructure/agent/agendas/model_io.py` | `settle_output(count)`가 `P1..Pn` enum을 만든다 | `p`가 문자열인 고정 `SettleOutput`. `settle_output`을 지우고 `SettleOutput`을 바로 쓴다. 버린 번호 수를 세는 함수 하나 추가 |
-| `src/heymoa/infrastructure/agent/agendas/settler.py` | `with_structured_output` 직접 호출, 키 없음 | 생성자에 호출 지점 이름과 버린 번호 카운터를 받는다. `bind_structured_output` + `cache_key(호출 지점, configured_model_version(spec), prompt.version, run_key)`. 답을 읽은 뒤 버린 번호 수를 카운터에 넘긴다 |
+| `src/heymoa/infrastructure/agent/agendas/settler.py` | `with_structured_output` 직접 호출, 키 없음 | 생성자에 호출 지점 이름과 버린 번호 카운터를 받는다. `with_structured_output(..., prompt_cache_key=cache_key(호출 지점, configured_model_version(spec), prompt.version, run_key))`. 답을 읽은 뒤 버린 번호 수를 카운터에 넘긴다 |
 | `src/heymoa/infrastructure/agent/live/link/relate_checks.py` | `relate_output(numbers)`가 `"1".."n"` enum을 만든다 | `relate_output(max_candidates)`: 정책 상한까지의 고정 enum. 실제 후보보다 큰 번호 수를 세는 함수 하나 추가 |
 | `src/heymoa/infrastructure/agent/live/link/relate_call.py` | 위와 같음 | 생성자에 후보 상한·카운터를 받고, 키는 `cache_key("live-relate", …, run_key)` |
 | `src/heymoa/infrastructure/observability/model_references.py` | (신규) | 카운터 `heymoa.model.unknown_reference`, 라벨 `call`. 생성할 때 받은 호출 지점마다 `add(0)`으로 계열을 먼저 만든다(`chat_turns.py`·`queue_consumer.py`와 같은 방식) |
@@ -45,10 +45,10 @@
 
 ### 2. 안건 확정 스키마 고정과 캐시 키
 
-- 바꾸는 것: `agendas/model_io.py`의 고정 `SettleOutput`, `settler.py`의 키 바인딩, 생성자의 호출 지점 이름. 컨테이너·`benchmarks/meeting/run.py`·settler 테스트 넷의 생성자 호출. 카운터 인자는 4단계에서 더한다
+- 바꾸는 것: `agendas/model_io.py`의 고정 `SettleOutput`, `settler.py`의 `with_structured_output(..., prompt_cache_key=)`, 생성자의 호출 지점 이름. 컨테이너·`benchmarks/meeting/run.py`·settler 테스트 넷의 생성자 호출. 카운터 인자는 4단계에서 더한다
 - 검증:
   - 명제 수가 다른 두 요청에서 만든 스키마 JSON이 같다
-  - 실제 요청 본문(`bind_structured_output`의 payload)에 `prompt_cache_key`가 실리고, 호출 지점마다 키가 다르다
+  - 실제 요청 본문(payload)에 `prompt_cache_key`가 실리고, 호출 지점마다 키가 다르다
   - 입력에 없는 `P` 번호의 소속은 `to_answer`·`to_summary_answer`에서 버려진다
   - `uv run pytest tests/unit/infrastructure/agent/agendas tests/unit/infrastructure/agent/meeting_analysis tests/unit/infrastructure/agent/test_output_schemas.py`
 - 되돌리기: 이 커밋만 revert 하면 된다. 회의 중·마무리·회의 뒤 최종이 함께 돌아간다
