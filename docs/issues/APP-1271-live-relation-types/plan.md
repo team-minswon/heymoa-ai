@@ -4,6 +4,7 @@
 - spec: docs `origin/docs/app-1271/live-relation-types:projects/PRO-48-명제-관계-온톨로지-재정립/spec/APP-1271/spec.md` @ `2e73968`
 - 프로젝트 브랜치: `pro-48/명제-관계-온톨로지-재정립`
 - APP 브랜치: `feat/app-1271/live-relation-types` ← `origin/pro-48/명제-관계-온톨로지-재정립`
+- 기준선 정렬: 기존 PRO 브랜치에서 현재 요약 계약 검사 두 건이 실패함을 재현해 `origin/dev`를 병합했다. 리뷰는 `origin/dev` 대비 이 이슈의 변경을 확인한다.
 - 병합: APP → PRO squash, PRO → dev rebase. 구현 diff의 사용자 확인 뒤 진행한다.
 - 검증: `uv run ruff check . && uv run mypy && uv run lint-imports --cache-dir .cache/import-linter && uv run pytest`
 
