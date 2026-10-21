@@ -1,7 +1,7 @@
 # 실시간 안건·관계 호출 프롬프트 캐시 복구 — 구현 순서
 
 - 이슈: [APP-1322](https://linear.app/minswon/issue/APP-1322)
-- spec: docs `docs/app-1322/live-prompt-cache:projects/PRO-48-명제-관계-온톨로지-재정립/spec/APP-1322/spec.md` @ `783f234`
+- spec: docs `docs/app-1322/live-prompt-cache:projects/PRO-48-명제-관계-온톨로지-재정립/spec/APP-1322/spec.md` @ `4ba828c`
 - 프로젝트 브랜치: 없음 (사용자 결정: fix 단독 이슈라 프로젝트 브랜치를 거치지 않는다)
 - APP 브랜치: `fix/app-1322/live-prompt-cache` ← `dev`
 - 병합: APP → `dev` PR, squash. 마지막 관문과 피어 리뷰를 통과한 뒤
@@ -71,6 +71,16 @@
   - 없는 번호가 섞인 답을 버릴 때마다 1씩 오른다
   - `uv run pytest tests/unit/infrastructure/observability tests/unit/infrastructure/agent`
 - 되돌리기: 이 커밋만 revert 하면 된다. 지표만 사라진다
+
+### 5. 채운 입력을 사람 메시지로 (다시 연 이슈)
+
+#280(1~4단계, `1005cbcd`)을 배포하기 전에 실제 호출로 재 보니 두 호출 모두 캐시 읽기가 0이었다. 원인은 `assemble`이 슬롯을 채운 입력을 `SystemMessage`로 만드는 것이다(spec `4ba828c` 문제 3).
+
+- 바꾸는 것: `llm/template.py`의 `assemble`에 `filled_as` 인자(기본 `SystemMessage`), `settler.py`·`relate_call.py`가 `filled_as=HumanMessage`. 다른 호출은 기본값이라 그대로다
+- 검증:
+  - 요청 본문의 메시지 역할이 `["system", "user"]`(`test_prompt_cache_payload.py`), `assemble`의 `filled_as`(`test_template.py`). 수정을 되돌리면 실패하는 것을 확인했다
+  - 실제 호출: 운영 경로(`ModelRegistry` → `GatewayChatOpenAI`, 스트리밍, 운영 라우팅)로 같은 노트에 입력을 늘려 세 번 부르면 2회째부터 캐시 읽기가 0보다 크다(안건·관계)
+- 되돌리기: 이 커밋만 revert 하면 된다
 
 ## 마지막 관문
 

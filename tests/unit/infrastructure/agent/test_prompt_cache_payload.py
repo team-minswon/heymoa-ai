@@ -83,3 +83,29 @@ async def test_관계_판정의_캐시_키가_요청_본문에_실린다() -> No
     )
     await linker.link_relations(RELATE_REQUEST, "NOTE")
     assert bodies[0].get("prompt_cache_key", "").startswith("live-relate:")
+
+
+async def test_안건_확정은_채운_입력을_사람_메시지로_보낸다() -> None:
+    """자동 캐시는 마지막 사람 메시지 앞까지를 다시 씁니다. 입력이 system 이면 지시문까지 못 읽습니다."""
+    bodies: list[dict[str, Any]] = []
+    settler = LangChainAgendaSettler(
+        POLICIES.agendas.live,
+        POLICIES.agendas,
+        _registry(SETTLED, bodies),
+        StaticPrompts(POLICIES.prompt_fallbacks),
+        call_site="live-agenda",
+    )
+    await settler.settle_agendas(SETTLE_REQUEST, "NOTE")
+    assert [m["role"] for m in bodies[0]["input"]] == ["system", "user"]
+
+
+async def test_관계_판정은_채운_입력을_사람_메시지로_보낸다() -> None:
+    bodies: list[dict[str, Any]] = []
+    linker = LangChainRelationLinker(
+        POLICIES.agendas.relation,
+        3,
+        _registry(LINKED, bodies),
+        StaticPrompts(POLICIES.prompt_fallbacks),
+    )
+    await linker.link_relations(RELATE_REQUEST, "NOTE")
+    assert [m["role"] for m in bodies[0]["input"]] == ["system", "user"]

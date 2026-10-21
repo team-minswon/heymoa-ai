@@ -64,13 +64,13 @@ ul { margin: 0; padding-left: 1.2em; } li { margin-bottom: 4px; }
     <div class="scroll"><table>
       <thead><tr><th>호출</th><th>캐시 적중률</th><th>입력 비용 (캐시 없을 때 = 1)</th></tr></thead>
       <tbody>
-        <tr><td><code>live/context</code> 명제</td><td class="num good">80%</td><td class="num good">0.30</td></tr>
-        <tr><td><code>agenda/settle</code> 안건</td><td class="num bad">5%</td><td class="num bad">1.18</td></tr>
+        <tr><td><code>live/context</code> 명제</td><td class="num good">80%</td><td class="num good">0.34</td></tr>
+        <tr><td><code>agenda/settle</code> 안건</td><td class="num bad">5%</td><td class="num bad">1.19</td></tr>
         <tr><td><code>live/agenda_close</code> 안건 마무리</td><td class="num bad">3.5%</td><td class="num bad">1.21</td></tr>
         <tr><td><code>live/relate_inline</code> 관계</td><td class="num bad">0%</td><td class="num bad">1.25</td></tr>
       </tbody>
     </table></div>
-    <p class="note">읽기는 입력 단가의 5%, 쓰기는 1.25배로 계산했습니다. 명제는 같은 문제를 이미 고정 스키마로 고쳐 둔 상태였습니다.</p>
+    <p class="note">읽기는 입력 단가의 10%, 쓰기는 1.25배로 계산했습니다(게이트웨이 <code>gpt-6-luna</code> 가격). 명제는 같은 문제를 이미 고정 스키마로 고쳐 둔 상태였습니다.</p>
   </section>
 
   <section>

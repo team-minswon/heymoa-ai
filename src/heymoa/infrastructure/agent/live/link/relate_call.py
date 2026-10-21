@@ -135,6 +135,8 @@ class LangChainRelationLinker:
                 _CACHE_CALL, configured_model_version(self._spec), prompt.version, run_key
             ),
         )
-        messages = assemble(prompt.text, {"input": rendered}, trailing=HumanMessage)
+        messages = assemble(
+            prompt.text, {"input": rendered}, filled_as=HumanMessage, trailing=HumanMessage
+        )
         async with asyncio.timeout(self._spec.timeout_seconds):
             return await call_linked(runnable, prompt, *messages, (), config)
