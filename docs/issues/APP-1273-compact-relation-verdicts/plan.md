@@ -1,10 +1,10 @@
 # 후보별 본문과 짧은 관계 판정 반영 계획
 
 - 이슈: [APP-1273](https://linear.app/minswon/issue/APP-1273)
-- spec: docs docs/app-1273/inline-relation-verdicts:projects/PRO-48-명제-관계-온톨로지-재정립/spec/APP-1273/spec.md @ 348ccc0
+- spec: docs docs/app-1273/inline-relation-verdicts:projects/PRO-48-명제-관계-온톨로지-재정립/spec/APP-1273/spec.md @ d5b153a0c2be4618e9dac83324c5d0936a0ee6be
 - 프로젝트 브랜치: 없음
 - APP 브랜치: fix/app-1273/inline-relation-verdicts ← origin/dev @ 0288b8db4
-- 병합: APP → dev squash. 이번 요청은 배포 전까지다.
+- 반영: 사용자 후속 지시에 따라 pair test 성공·필수 검사·독립 검토 후 PR 없이 커밋 반영·운영 배포한다.
 - 검증: uv run ruff check . && uv run ruff format --check . && uv run mypy && uv run lint-imports --cache-dir .cache/import-linter && uv run pytest
 
 ## spec 검토 결과
@@ -15,7 +15,7 @@
 | 실측 | 근거가 실제 측정인가 | api/paired-output-comparison.json의 inline 정상 완료 짝 표본과 127회 기존안 전체 재생 영수증을 대조했다. 전체 회의에서 변경안이 빠르다는 증거는 아직 없다. |
 | 경계 | 영향을 확인했나 | relate_checks·relate_call·정책 프롬프트·agendas와 출력 schema·관계 호출 테스트가 직접 의존한다. |
 | 되돌리기 | 복구 비용은 | 어댑터·프롬프트·정책을 한 커밋으로 되돌린다. 저장 형식 변환은 없다. |
-| 사람에게 물은 것 | 위험을 수용했나 | 사용자가 정밀도 하락을 수용하고 축약안 반영·변경안 pair test를 명시했다. 모델·관계·검색·기한은 유지한다. |
+| 사람에게 물은 것 | 위험을 수용했나 | 사용자가 정밀도 하락을 수용하고 축약안 반영·변경안 pair test를 명시했다. 모델·관계·검색·시도 횟수는 유지하며 호출 제한과 이에 의존하는 점유 기한을 조정한다. |
 
 ## 건드리는 것
 
@@ -39,8 +39,8 @@
 
 ## 마지막 관문
 
-독립 tester와 검사 넷, 고정 SHA의 독립 Sol 리뷰를 진행한다. 사용자 지시에 따라 변경안을 실제 운영 원문 회의로 유료 pair test한다. 기존 파이프라인·기한을 유지하고 결과·실패·전체 출력·취소 비용을 기존 S3 실험에 연결한다. 오래된 상대 서버의 abstract 거절은 기존안 실패와 구분하고 현재 계약을 받는 서버를 사용한다. 배포는 하지 않는다.
+독립 tester와 검사 넷, 고정 SHA의 독립 Sol 리뷰를 진행한다. 사용자 지시에 따라 변경안을 실제 운영 원문 회의로 유료 pair test한다. 기존 파이프라인을 유지하고 관계 호출 제한·점유 기한만 조정해 결과·실패·전체 출력·취소 비용을 기존 S3 실험에 연결한다. 오래된 상대 서버의 abstract 거절은 기존안 실패와 구분하고 현재 계약을 받는 서버를 사용한다. pair test 성공·필수 검사·독립 검토가 확인되면 PR 없이 커밋을 반영하고 배포한 뒤 실제 이미지·설정을 확인한다.
 
 ## 안 하는 것
 
-관계 삭제, retriever 교체, application·DB·server 계약 변경, 호출 분할, 기한 증대, 추론 강도 증대, 추가 변형 실험과 운영 배포.
+관계 삭제, retriever 교체, application·DB·server 계약 변경, 호출 분할, 의존 순서 변경, 추론 강도 증대, 추가 변형 실험.
