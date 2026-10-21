@@ -28,19 +28,7 @@ POLICIES = load_policies()
 REQUEST = build_relate_request([B], [A], {B.id: (A.id,)}, POLICIES.relations)
 
 
-def _check(number: int, verdict: str = "VALID") -> dict[str, str]:
-    return {
-        "field": REQUEST.candidates[number - 1].rule.field,
-        "number": str(number),
-        "target_assertion": "공급사를 바꾼다",
-        "target_role": "특정 선택",
-        "test": "선택의 이점",
-        "basis": "실제 단가가 낮아 그 선택의 비용상 근거입니다.",
-        "verdict": verdict,
-    }
-
-
-LINKED = {"checks": [_check(1), _check(2, "INVALID")]}
+LINKED = {"valid": ["1"], "invalid": ["2"], "insufficient": []}
 
 
 def test_입력은_명제의_종류와_본문과_발화를_유지한다() -> None:
@@ -60,33 +48,37 @@ def test_후보의_출발과_도착을_명시하고_전역_번호를_사용한�
 
 
 def test_누락_칸만_미판정으로_남기고_정상_간선을_보존한다() -> None:
-    result = project_checks(REQUEST, RelateChecks.model_validate({"checks": [_check(1)]}))
+    result = project_checks(
+        REQUEST, RelateChecks.model_validate({"valid": ["1"], "invalid": [], "insufficient": []})
+    )
     assert result is not None
     assert (result.edges, result.unavailable) == ((REQUEST.candidates[0].edge,), frozenset({B.id}))
 
 
 def test_같은_판정의_중복은_한_관계가_된다() -> None:
-    output = RelateChecks.model_validate({"checks": [_check(1), _check(1), _check(2, "INVALID")]})
+    output = RelateChecks.model_validate(
+        {"valid": ["1", "1"], "invalid": ["2"], "insufficient": []}
+    )
     result = project_checks(REQUEST, output)
     assert result is not None and result.edges == (REQUEST.candidates[0].edge,)
 
 
 def test_충돌한_칸은_버리고_다른_종류의_정상_판정은_남긴다() -> None:
-    output = RelateChecks.model_validate({"checks": [_check(1), _check(1, "INVALID"), _check(2)]})
+    output = RelateChecks.model_validate(
+        {"valid": ["1", "2"], "invalid": ["1"], "insufficient": []}
+    )
     result = project_checks(REQUEST, output)
     assert result is not None and result.edges == (REQUEST.candidates[1].edge,)
 
 
 def test_정보부족은_정상_판정이지만_관계로_남기지_않는다() -> None:
-    output = RelateChecks.model_validate(
-        {"checks": [_check(1, "INSUFFICIENT"), _check(2, "INVALID")]}
-    )
+    output = RelateChecks.model_validate({"valid": [], "invalid": ["2"], "insufficient": ["1"]})
     result = project_checks(REQUEST, output)
     assert result is not None and (result.edges, result.unavailable) == ((), frozenset())
 
 
 def test_모든_칸이_미판정이면_빈_성공으로_바꾸지_않는다() -> None:
-    assert project_checks(REQUEST, RelateChecks(checks=[])) is None
+    assert project_checks(REQUEST, RelateChecks(valid=[], invalid=[], insufficient=[])) is None
 
 
 class _Model:
@@ -145,15 +137,15 @@ async def test_누락이나_구형_답은_다시_부른다(wrong: dict[str, Any]
 
 
 async def test_일부_행의_형식이_틀린_응답은_정상_행도_부분_파싱하지_않는다() -> None:
-    malformed = {"checks": [_check(1), {**_check(2), "number": "99"}]}
-    rejected = {"checks": [_check(1, "INVALID"), _check(2, "INVALID")]}
+    malformed = {"valid": ["1", "99"], "invalid": ["2"], "insufficient": []}
+    rejected = {"valid": [], "invalid": ["1", "2"], "insufficient": []}
     model = _Model(malformed, rejected)
     answer = await _linker(model).link_relations(REQUEST, "run")
     assert (model.calls, answer is not None and answer.edges) == (2, ())
 
 
 async def test_부분_미판정은_재호출하지_않고_정상_간선을_돌려준다() -> None:
-    model = _Model({"checks": [_check(1)]}, LINKED)
+    model = _Model({"valid": ["1"], "invalid": [], "insufficient": []}, LINKED)
     answer = await _linker(model).link_relations(REQUEST, "run")
     assert (
         model.calls,
@@ -167,26 +159,8 @@ async def test_취소는_빈_답이나_재시도_실패로_바꾸지_않는다()
         await _linker(model).link_relations(REQUEST, "run")
 
 
-@pytest.mark.parametrize("attribute", ["target_assertion", "target_role", "test", "basis"])
-def test_판단_근거가_빈_칸은_유효라고_적혀도_저장하지_않는다(attribute: str) -> None:
-    output = RelateChecks.model_validate(
-        {"checks": [{**_check(1), attribute: "  "}, _check(2, "INVALID")]}
-    )
-    result = project_checks(REQUEST, output)
-    assert result is not None and result.edges == () and B.id in result.unavailable
-
-
-def test_다른_종류의_번호를_바꿔_쓰면_해당_후보의_답으로_보지_않는다() -> None:
-    output = RelateChecks.model_validate(
-        {"checks": [{**_check(1), "field": "challenges"}, _check(2)]}
-    )
-    result = project_checks(REQUEST, output)
-    assert result is not None and result.edges == (REQUEST.candidates[1].edge,)
-    assert B.id in result.unavailable
-
-
 def test_중복_질문을_합쳐도_미판정_끝점인_새_명제_둘_다_미처리로_남긴다() -> None:
     request = build_relate_request([A, B], [], {A.id: (B.id,), B.id: (A.id,)}, POLICIES.relations)
-    output = RelateChecks.model_validate({"checks": [_check(1)]})
+    output = RelateChecks.model_validate({"valid": ["1"], "invalid": [], "insufficient": []})
     result = project_checks(request, output)
     assert result is not None and result.unavailable == frozenset({A.id, B.id})

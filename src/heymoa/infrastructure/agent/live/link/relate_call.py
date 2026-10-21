@@ -57,11 +57,10 @@ class LangChainRelationLinker:
     async def link_relations(
         self, request: RelateRequestDto, run_key: str
     ) -> RelateAnswerDto | None:
-        fields = list(dict.fromkeys(c.rule.field for c in request.candidates))
         numbers = [str(n) for n in range(1, len(request.candidates) + 1)]
         if not numbers:
             return RelateAnswerDto(())
-        schema = relate_output(fields, numbers)
+        schema = relate_output(numbers)
         rendered = render_relate_request(request)
         transient: Exception | None = None
         for attempt in range(1, self._attempts + 1):

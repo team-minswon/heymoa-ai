@@ -13,30 +13,22 @@ from heymoa.domain.value_objects.relation_lifecycle import RelationEdgeVo
 __all__ = ["RelateChecks", "project_checks", "relate_output", "render_relate_request"]
 
 
-class _Check(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    field: str
-    number: str
-    target_assertion: str
-    target_role: str
-    test: str
-    basis: str
-    verdict: Literal["VALID", "INVALID", "INSUFFICIENT"]
-
-
 class RelateChecks(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    checks: list[_Check]
+    valid: list[str]
+    invalid: list[str]
+    insufficient: list[str]
 
 
-def relate_output(fields: list[str], numbers: list[str]) -> type[RelateChecks]:
-    check = create_model(
-        "RelateCheck",
-        __base__=_Check,
-        field=(Literal.__getitem__(tuple(fields)), ...),
-        number=(Literal.__getitem__(tuple(numbers)), ...),
+def relate_output(numbers: list[str]) -> type[RelateChecks]:
+    number = Literal.__getitem__(tuple(numbers))
+    return create_model(
+        "RelateChecks",
+        __base__=RelateChecks,
+        valid=(list[number], ...),
+        invalid=(list[number], ...),
+        insufficient=(list[number], ...),
     )
-    return create_model("RelateChecks", __base__=RelateChecks, checks=(list[check], ...))
 
 
 def render_relate_request(request: RelateRequestDto) -> str:
@@ -55,34 +47,29 @@ def render_relate_request(request: RelateRequestDto) -> str:
                 "t": labels[candidate.edge.target],
             }
         )
-    return json.dumps({"props": props, "questions": questions}, ensure_ascii=False)
+    return json.dumps(
+        {"props": props, "questions": questions}, ensure_ascii=False, separators=(",", ":")
+    )
 
 
 def project_checks(request: RelateRequestDto, output: RelateChecks) -> RelateAnswerDto | None:
-    """동일 판정은 합치고 누락·충돌·빈 근거는 미판정으로 남깁니다."""
-    cells: dict[tuple[str, str], list[_Check]] = defaultdict(list)
-    for check in output.checks:
-        cells[(check.field, check.number)].append(check)
+    """동일 판정은 합치고 누락·충돌은 미판정으로 남깁니다."""
+    cells: dict[str, set[str]] = defaultdict(set)
+    for verdict, numbers in output.model_dump().items():
+        for number in numbers:
+            cells[number].add(verdict)
     edges: list[RelationEdgeVo] = []
     unavailable: set[Tsid] = set()
     missing = 0
     for number, candidate in enumerate(request.candidates, start=1):
-        records = cells[(candidate.rule.field, str(number))]
-        verdicts = {r.verdict for r in records}
-        grounded = all(
-            r.target_assertion.strip()
-            and r.target_role.strip()
-            and r.test.strip()
-            and r.basis.strip()
-            for r in records
-        )
-        if len(verdicts) != 1 or not grounded:
+        verdicts = cells[str(number)]
+        if len(verdicts) != 1:
             missing += 1
             unavailable.add(candidate.anchor)
             unavailable.update(
                 p for p in request.new if str(p) in (candidate.edge.source, candidate.edge.target)
             )
-        elif verdicts == {"VALID"}:
+        elif verdicts == {"valid"}:
             edges.append(candidate.edge)
     if missing == len(request.candidates):
         return None
