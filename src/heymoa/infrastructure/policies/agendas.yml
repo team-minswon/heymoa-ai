@@ -16,7 +16,7 @@ live:
 relation:
   model: openai/gpt-6-luna
   effort: none
-  prompt: live/relate_compact
+  prompt: live/relate_typed
   timeout_seconds: 60
 # 회의 끝 마무리의 안건 호출. 같은 thread 의 마지막 한 번이라 모델·추론은 회의 중과 같고, 입력만 전사 전체입니다.
 closing:
