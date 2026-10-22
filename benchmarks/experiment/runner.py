@@ -249,6 +249,11 @@ def _prepare_recording(
         variable=experiment.variable.value,
         dataset=experiment.dataset,
         language=experiment.language.value,
+        student=(
+            f"codex:{settings.codex_student.model}"
+            if experiment.student is Student.CODEX
+            else Student.GATEWAY.value
+        ),
         mode=experiment.mode.value,
         expected=len(experiment.conditions) * len(loaded.cases),
         code_rev=revision,

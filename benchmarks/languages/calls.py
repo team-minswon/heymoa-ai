@@ -2,7 +2,7 @@ from collections.abc import Callable
 
 from benchmarks.experiment.definition import Workflow
 from heymoa.infrastructure.agent.agendas.model_io import SettlePhrases
-from heymoa.infrastructure.policies.loading import Policies
+from heymoa.infrastructure.policies.loading import Policies, load_policies
 
 __all__ = ["called_phrases", "called_prompts"]
 
@@ -26,10 +26,10 @@ def _meeting_summary(policies: Policies) -> frozenset[str]:
     )
 
 
-def _chat(policies: Policies) -> frozenset[str]:
-    return frozenset(
-        name for name in policies.prompt_fallbacks if name.split("/")[0] in _CHAT_FAMILIES
-    )
+def _chat(_applied: Policies) -> frozenset[str]:
+    """채팅은 이름을 자리에서 고르지 않고 한국어 묶음에 있는 채팅 지시문 전부를 부를 수 있다고 봅니다."""
+    korean = load_policies().prompt_fallbacks
+    return frozenset(name for name in korean if name.split("/")[0] in _CHAT_FAMILIES)
 
 
 _CALLED: dict[Workflow, Callable[[Policies], frozenset[str]]] = {
@@ -39,14 +39,14 @@ _CALLED: dict[Workflow, Callable[[Policies], frozenset[str]]] = {
 }
 
 
-def called_prompts(workflow: Workflow, reference: Policies) -> frozenset[str] | None:
+def called_prompts(workflow: Workflow, applied: Policies) -> frozenset[str] | None:
     """실행기가 부르는 지시문 이름입니다. 한국어 밖에서 돌 수 없는 실행기는 None 입니다.
 
     Args:
-        reference: 이름을 읽을 정책입니다. 채팅은 묶음의 이름을 세므로 한국어 묶음을 줍니다.
+        applied: 조건의 덮어쓰기까지 적용한 정책입니다. 조건이 자리의 지시문 이름을 바꿀 수 있습니다.
     """
     called = _CALLED.get(workflow)
-    return None if called is None else called(reference)
+    return None if called is None else called(applied)
 
 
 def called_phrases(workflow: Workflow) -> frozenset[str]:

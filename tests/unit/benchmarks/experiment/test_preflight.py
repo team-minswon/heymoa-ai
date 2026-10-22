@@ -18,6 +18,7 @@ from scripts.migration.store import write_sessions
 from benchmarks.cassette.store import Mode
 from benchmarks.datasets.card import Format, load_card
 from benchmarks.datasets.loading import load_sessions
+from benchmarks.experiment import preflight
 from benchmarks.experiment.definition import Experiment
 from benchmarks.experiment.preflight import (
     NotReadyError,
@@ -26,7 +27,9 @@ from benchmarks.experiment.preflight import (
     problems_of,
     require_ready,
 )
-from heymoa.infrastructure.policies.loading import load_policies
+from benchmarks.grading.models.rubric import judge_resources
+from heymoa.domain.value_objects.language import Language
+from heymoa.infrastructure.policies.loading import Policies, load_policies
 from tests.paths import DATASETS, ROOT
 
 EXAMPLE = ROOT / "benchmarks" / "experiment" / "examples" / "live-prompt.yaml"
@@ -427,7 +430,64 @@ def test_영어_묶음에_없는_지시문은_한국어로_채우지_않고_막�
     assert any("live/context" in problem for problem in problems)
 
 
-def test_영어_묶음에_실행이_부르는_지시문이_있으면_막지_않는다(tmp_path: Path) -> None:
+def _english_judge(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, *, rubrics: bool) -> None:
+    """레포에 영어 판정 자원이 생겨도 깨지지 않게 판정 자원 자리를 임시 폴더로 돌립니다."""
+    korean = judge_resources(Language.KO)
+    english = tmp_path / "judge-en"
+    (english / "rubrics").mkdir(parents=True)
+    shutil.copy(korean / "judge.yaml", english / "judge.yaml")
+    if rubrics:
+        for name in ("live-batch", "scale"):
+            shutil.copy(korean / "rubrics" / f"{name}.yaml", english / "rubrics")
+    monkeypatch.setattr(preflight, "judge_resources", lambda _language: english)
+
+
+def _english_live() -> Policies:
+    korean = load_policies()
+    return replace(
+        korean,
+        prompt_fallbacks={
+            "live/context": korean.prompt_fallbacks["live/context"],
+            "live/precision": korean.prompt_fallbacks["live/precision"],
+        },
+    )
+
+
+def test_영어_실행은_채점할_루브릭이_없으면_막는다(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _english_judge(tmp_path, monkeypatch, rubrics=False)
+    experiment = _experiment(language="en")
+    workspace = _workspace(tmp_path, cassettes=_with_cassette(tmp_path))
+    problems = problems_of(experiment, workspace, _english_live(), minimum_samples=_MINIMUM)
+    assert any("루브릭 live-batch" in problem for problem in problems)
+
+
+def test_조건이_바꾼_지시문_이름도_영어_묶음에서_찾는다(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _english_judge(tmp_path, monkeypatch, rubrics=True)
+    renamed = {"live.context.prompt": "live/relate_inline"}
+    experiment = _experiment(language="en", conditions=[{"name": "a", "overrides": renamed}])
+    workspace = _workspace(tmp_path, cassettes=_with_cassette(tmp_path))
+    problems = problems_of(experiment, workspace, _english_live(), minimum_samples=_MINIMUM)
+    assert any("live/relate_inline" in problem for problem in problems)
+
+
+def test_구독_학생은_조건의_모델_덮어쓰기를_막는다(tmp_path: Path) -> None:
+    sol = {"live.context.model": "openai/gpt-6-sol"}
+    experiment = _experiment(
+        student="codex", mode="live", conditions=[{"name": "a", "overrides": sol}]
+    )
+    workspace = _workspace(tmp_path, cassettes=_with_cassette(tmp_path))
+    problems = problems_of(experiment, workspace, minimum_samples=_MINIMUM)
+    assert any("모델 덮어쓰기" in problem for problem in problems)
+
+
+def test_영어_묶음에_실행이_부르는_지시문이_있으면_막지_않는다(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _english_judge(tmp_path, monkeypatch, rubrics=True)
     korean = load_policies()
     english = replace(
         korean,

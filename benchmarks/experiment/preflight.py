@@ -27,6 +27,8 @@ from benchmarks.datasets.validate import index_path
 from benchmarks.experiment.adapters import ADAPTERS
 from benchmarks.experiment.definition import Experiment, Student, Workflow
 from benchmarks.experiment.overrides import OverrideError, apply_overrides, prompt_file_problems
+from benchmarks.grading.models.rubric import judge_resources
+from benchmarks.grading.seats import RUBRIC_OF
 from benchmarks.languages import called_phrases, called_prompts, load_language_pack
 from heymoa.domain.value_objects.language import Language
 from heymoa.infrastructure.policies.loading import Policies, load_policies
@@ -176,21 +178,34 @@ def _prompt_file_problems(
 
 
 def _language_problems(experiment: Experiment, base: Policies) -> tuple[str, ...]:
-    """한국어가 아닌 실행이 부를 지시문과 입력 문구가 그 언어 묶음에 다 있는지 봅니다.
+    """한국어가 아닌 실행이 부를 지시문·입력 문구와 채점 자원이 그 언어에 다 있는지 봅니다.
 
-    **빠진 이름을 한국어로 채우지 않습니다.** 두 언어가 섞인 실행은 그 언어의 기준선이 될 수 없습니다.
+    **빠진 것을 한국어로 채우지 않습니다.** 두 언어가 섞인 실행은 그 언어의 기준선이 될 수 없습니다.
     """
     if experiment.language is Language.KO:
         return ()
-    called = called_prompts(experiment.workflow, load_policies())
-    if called is None:
+    if called_prompts(experiment.workflow, base) is None:
         return (
             f"{experiment.workflow.value} 실행기는 {experiment.language.value} 로 돌 수 없습니다",
         )
-    missing = sorted(called - base.prompt_fallbacks.keys())
-    missing += sorted(called_phrases(experiment.workflow) - base.phrases.keys())
+    missing: set[str] = set()
+    for condition in experiment.conditions:
+        try:
+            applied = apply_overrides(base, condition.overrides)
+        except OverrideError:
+            continue  # `_override_problems` 가 이미 보고합니다
+        missing |= (
+            called_prompts(experiment.workflow, applied) or set()
+        ) - applied.prompt_fallbacks.keys()
+        missing |= called_phrases(experiment.workflow) - applied.phrases.keys()
+    rubrics = judge_resources(experiment.language) / "rubrics"
+    for name in (RUBRIC_OF[experiment.workflow], "scale"):
+        if not (rubrics / f"{name}.yaml").is_file():
+            missing.add(f"루브릭 {name}")
+    if not (judge_resources(experiment.language) / "judge.yaml").is_file():
+        missing.add("판정자 지시 문장")
     if missing:
-        return (f"{experiment.language.value} 묶음에 없습니다: {', '.join(missing)}",)
+        return (f"{experiment.language.value} 묶음에 없습니다: {', '.join(sorted(missing))}",)
     return ()
 
 
@@ -209,6 +224,10 @@ def _student_problems(experiment: Experiment) -> tuple[str, ...]:
         problems.append("구독 학생은 녹음을 지나지 않아 live 모드로만 돕니다")
     if experiment.needs_index:
         problems.append("구독 학생은 임베딩을 내지 않아 실물 색인을 쓰는 실험을 돌 수 없습니다")
+    if any(key.endswith(".model") for c in experiment.conditions for key in c.overrides):
+        problems.append(
+            "구독 학생은 설정의 한 모델로만 불러 조건의 모델 덮어쓰기가 반영되지 않습니다"
+        )
     return tuple(problems)
 
 
