@@ -114,6 +114,7 @@ class LiveSettings(BaseModel):
 
     batch_lines: int = Field(gt=0)
     feed_proposals: bool
+    concurrent_sessions: int = Field(gt=0)
 
 
 class GradingSettings(BaseModel):

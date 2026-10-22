@@ -1,5 +1,6 @@
 """실시간 분류 workflow의 케이스 로더와 실행기입니다."""
 
+import asyncio
 import json
 import time
 from collections.abc import AsyncGenerator
@@ -34,19 +35,32 @@ class LiveAdapter:
         async with subjects(
             sessions, models=run.models, policies=run.policies, proposals=fed
         ) as built:
-            for session_id, session in cases.cases:
-                row: Row = {
-                    "condition": run.condition,
-                    "case_id": session_id,
-                    "workflow": Workflow.LIVE.value,
-                }
-                started = time.perf_counter()
-                outcome = await classify_session(built, ledger, session, run)
-                yield (
-                    row
+            gate = asyncio.Semaphore(run.settings.live.concurrent_sessions)
+
+            async def one(session_id: str, session: TranscriptSession) -> Row:
+                async with gate:
+                    started = time.perf_counter()
+                    outcome = await classify_session(built, ledger, session, run)
+                    latency = (time.perf_counter() - started) * 1000
+                return (
+                    {
+                        "condition": run.condition,
+                        "case_id": session_id,
+                        "workflow": Workflow.LIVE.value,
+                    }
                     | outcome
-                    | {"productive_latency_ms": (time.perf_counter() - started) * 1000}
+                    | {"productive_latency_ms": latency}
                 )
+
+            # 회의끼리는 원장·선별 색인이 노트별로 갈려 겹쳐 돌려도 섞이지 않습니다. 끝난 순서대로 냅니다.
+            tasks = [asyncio.create_task(one(*case)) for case in cases.cases]
+            try:
+                for finished in asyncio.as_completed(tasks):
+                    yield await finished
+            finally:
+                for task in tasks:
+                    task.cancel()
+                await asyncio.gather(*tasks, return_exceptions=True)
 
 
 async def classify_session(
