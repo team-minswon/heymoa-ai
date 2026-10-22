@@ -191,7 +191,7 @@ async def test_글자_상한을_넘는_줄은_일부라고_알린다() -> None:
 
     result = await _call(tool, ctx, "transcripts_search", {"queries": ["제출"]})
 
-    assert transcripts.LINES_OMITTED.format(count=1) in result.notice
+    assert PHRASES[transcripts.LINES_OMITTED].format(count=1) in result.notice
 
 
 async def test_질의가_비면_찾지_않고_다시_부르라고_한다() -> None:
