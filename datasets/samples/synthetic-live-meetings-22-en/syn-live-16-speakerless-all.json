@@ -1,0 +1,57 @@
+{
+  "dataset": "synthetic-live-meetings-22",
+  "meeting_type": "team_meeting",
+  "participants": [],
+  "session_id": "syn-live-16-speakerless-all",
+  "speaker_state": "NONE",
+  "utterances": [
+    {
+      "finalized_after_ms": 4000,
+      "sequence": 1,
+      "speaker": null,
+      "text": "Let's look at the Checkout recovery log together."
+    },
+    {
+      "finalized_after_ms": 8000,
+      "sequence": 2,
+      "speaker": null,
+      "text": "I'll handle the gateway configuration comparison by 4 p.m. on September 16."
+    },
+    {
+      "finalized_after_ms": 12000,
+      "sequence": 3,
+      "speaker": null,
+      "text": "Junho's name was on last month's on-call roster. I don't know the name of the person who just spoke."
+    },
+    {
+      "finalized_after_ms": 16000,
+      "sequence": 4,
+      "speaker": null,
+      "text": "There are no speaker labels in the current recording."
+    },
+    {
+      "finalized_after_ms": 20000,
+      "sequence": 5,
+      "speaker": null,
+      "text": "I'll switch to the comparison screen for a moment."
+    },
+    {
+      "finalized_after_ms": 24000,
+      "sequence": 6,
+      "speaker": null,
+      "text": "The materials are open."
+    },
+    {
+      "finalized_after_ms": 28000,
+      "sequence": 7,
+      "speaker": null,
+      "text": "We've decided to keep Checkout on 3.7.1 during the investigation."
+    },
+    {
+      "finalized_after_ms": 32000,
+      "sequence": 8,
+      "speaker": null,
+      "text": "It hasn't been confirmed whether Yerin is the person responsible for the configuration comparison."
+    }
+  ]
+}

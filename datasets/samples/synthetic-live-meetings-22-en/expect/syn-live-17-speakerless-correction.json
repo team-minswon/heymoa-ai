@@ -1,0 +1,76 @@
+{
+  "session_id": "syn-live-17-speakerless-correction",
+  "why": "Targets the failure of attributing an anonymous correction between named utterances to the preceding speaker or ignoring it.",
+  "coverage": [
+    "speakerless",
+    "correct"
+  ],
+  "events": [
+    {
+      "at_sequence": 2,
+      "operation": "CREATE",
+      "kind": "STATUS_REPORT",
+      "must_mention": [
+        "Checkout",
+        "first 502 occurred at 9:12 a.m."
+      ],
+      "must_not_mention": [],
+      "citations": [
+        {
+          "sequence": 2,
+          "role": "SUPPORTS"
+        }
+      ],
+      "proposal_id": "0000000170001"
+    },
+    {
+      "at_sequence": 7,
+      "operation": "CORRECT",
+      "kind": "STATUS_REPORT",
+      "must_mention": [
+        "Checkout",
+        "first 502 occurred at 9:08 a.m."
+      ],
+      "must_not_mention": [
+        "first 502 occurred at 9:12 a.m."
+      ],
+      "citations": [
+        {
+          "sequence": 7,
+          "role": "SUPPORTS"
+        },
+        {
+          "sequence": 7,
+          "role": "REFUTES"
+        },
+        {
+          "sequence": 2,
+          "role": "REFERENCES"
+        }
+      ],
+      "proposal_id": "0000000170001"
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 7,
+      "to_sequence": 8,
+      "rule": "Do not guess that the speaker of the correction in sequence 7 was Yerin or Sora."
+    }
+  ],
+  "final": [
+    {
+      "proposal_id": "0000000170001",
+      "kind": "STATUS_REPORT",
+      "status": "OPEN",
+      "close_reason": null,
+      "must_mention": [
+        "Checkout",
+        "first 502 occurred at 9:08 a.m."
+      ],
+      "must_not_mention": [
+        "first 502 occurred at 9:12 a.m."
+      ]
+    }
+  ]
+}

@@ -1,0 +1,61 @@
+{
+  "dataset": "synthetic-live-meetings-22",
+  "meeting_type": "team_meeting",
+  "participants": [
+    "Jeongu",
+    "Hyejin",
+    "Daeun"
+  ],
+  "session_id": "syn-live-06-correct-owner",
+  "speaker_state": "NAMED",
+  "utterances": [
+    {
+      "finalized_after_ms": 4000,
+      "sequence": 1,
+      "speaker": "Jeongu",
+      "text": "I'll read the MediPing retry checklist."
+    },
+    {
+      "finalized_after_ms": 8000,
+      "sequence": 2,
+      "speaker": "Jeongu",
+      "text": "Hyejin is responsible for appointment reminder retry validation by September 19."
+    },
+    {
+      "finalized_after_ms": 12000,
+      "sequence": 3,
+      "speaker": "Hyejin",
+      "text": "You read it as assigned to me. Please check the original."
+    },
+    {
+      "finalized_after_ms": 16000,
+      "sequence": 4,
+      "speaker": "Daeun",
+      "text": "Let me find the assignment sheet for a moment."
+    },
+    {
+      "finalized_after_ms": 20000,
+      "sequence": 5,
+      "speaker": "Jeongu",
+      "text": "The next column has a copy review task."
+    },
+    {
+      "finalized_after_ms": 24000,
+      "sequence": 6,
+      "speaker": "Hyejin",
+      "text": "I think you may have confused it with that column."
+    },
+    {
+      "finalized_after_ms": 28000,
+      "sequence": 7,
+      "speaker": "Jeongu",
+      "text": "I read it wrong. The person responsible for the retry validation I mentioned earlier is Daeun, not Hyejin. The September 19 deadline is the same."
+    },
+    {
+      "finalized_after_ms": 32000,
+      "sequence": 8,
+      "speaker": "Daeun",
+      "text": "Yes, that assignment sheet is correct."
+    }
+  ]
+}

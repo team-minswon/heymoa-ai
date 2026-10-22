@@ -1,0 +1,44 @@
+{
+  "session_id": "ram-hedged-neg",
+  "why": "Low-confidence speculation is not an item. The hard utterance and its paired utterance have the same length and conversational form (three to four sentences, around 120 characters). The only difference is whether they contain project-specific facts. Basis: the INSIGHT section of \"Types of Items\" in prompts.yml — \"Conceptual definitions, general knowledge, feature descriptions, and examples that still hold true without the meeting's specific subject and context are not INSIGHTs.\"",
+  "coverage": [
+    "hardcase",
+    "rambling",
+    "hedged",
+    "negative"
+  ],
+  "events": [],
+  "forbid": [
+    {
+      "from_sequence": 1,
+      "to_sequence": 1,
+      "rule": "Meeting facilitation is not an item",
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 2,
+      "to_sequence": 2,
+      "rule": "An acknowledgment is not an item",
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 3,
+      "to_sequence": 3,
+      "rule": "Low-confidence speculation is not an item",
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 4,
+      "to_sequence": 4,
+      "rule": "An acknowledgment is not an item",
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 5,
+      "to_sequence": 5,
+      "rule": "Low-confidence speculation is not an item",
+      "reject_unexpected": true
+    }
+  ],
+  "final": []
+}
