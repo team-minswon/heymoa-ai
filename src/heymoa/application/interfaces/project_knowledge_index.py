@@ -86,7 +86,10 @@ class ProjectKnowledgeRepository(Protocol):
     ) -> tuple[tuple[KnowledgeScoreDto, ...], ...]:
         """질의마다 그 프로젝트 항목 전체의 표면형·의미 축을 잽니다.
 
-        결과는 질의 순서이고 한 질의 안은 항목 id 순입니다. 임베딩 호출 실패는 전파합니다.
+        결과는 질의 순서이고 한 질의 안은 항목 id 순입니다.
+
+        Raises:
+            SearchUnavailableError: 질의를 임베딩하지 못했을 때.
         """
         ...
 
@@ -97,7 +100,8 @@ class ProjectKnowledgeRepository(Protocol):
 
         명제의 임베딩은 같은 명제(id·revision·문장)의 저장본이 있으면 다시 사지 않습니다.
 
-        문턱 아래 쌍을 색인 밖으로 꺼내지 않으려는 것입니다. 결과 순서와 실패 전파는 `measure_axes` 와 같습니다.
+        문턱 아래 쌍을 색인 밖으로 꺼내지 않으려는 것입니다. 결과 순서는 `find_scores` 와 같고, 임베딩 호출
+        실패는 그대로 전파합니다.
         """
         ...
 
