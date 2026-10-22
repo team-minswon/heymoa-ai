@@ -420,9 +420,10 @@ def test_채팅_자리는_띄운다(tmp_path: Path) -> None:
 
 
 def test_영어_묶음에_없는_지시문은_한국어로_채우지_않고_막는다(tmp_path: Path) -> None:
+    english = replace(load_policies(), prompt_fallbacks={})
     experiment = _experiment(language="en")
     workspace = _workspace(tmp_path, cassettes=_with_cassette(tmp_path))
-    problems = problems_of(experiment, workspace, minimum_samples=_MINIMUM)
+    problems = problems_of(experiment, workspace, english, minimum_samples=_MINIMUM)
     assert any("live/context" in problem for problem in problems)
 
 
@@ -441,9 +442,10 @@ def test_영어_묶음에_실행이_부르는_지시문이_있으면_막지_않�
 
 
 def test_영어_회의_요약은_입력_문구가_없으면_막는다(tmp_path: Path) -> None:
+    english = replace(load_policies(), phrases={})
     experiment = _experiment(language="en", workflow="meeting_summary")
     workspace = _workspace(tmp_path, cassettes=_with_cassette(tmp_path))
-    problems = problems_of(experiment, workspace, minimum_samples=_MINIMUM)
+    problems = problems_of(experiment, workspace, english, minimum_samples=_MINIMUM)
     assert any("agenda/transcript" in problem for problem in problems)
 
 

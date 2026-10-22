@@ -265,5 +265,10 @@ def test_한_언어_안에서_같은_지시문_이름이_두_파일에_있으면
         load_policies(manifest)
 
 
-def test_파일이_없는_언어는_빈_묶음이다() -> None:
-    assert load_policies(language=Language.EN).prompt_fallbacks == {}
+def test_파일이_없는_언어는_빈_묶음이다(tmp_path: Path) -> None:
+    _beside(tmp_path)
+    (tmp_path / "agendas.yml").write_text((_PACKAGED / "agendas.yml").read_text("utf-8"), "utf-8")
+    shutil.rmtree(tmp_path / "prompts" / "en", ignore_errors=True)
+    manifest = tmp_path / "heymoa.yml"
+    manifest.write_text(_MANIFEST, encoding="utf-8")
+    assert load_policies(manifest, language=Language.EN).prompt_fallbacks == {}
