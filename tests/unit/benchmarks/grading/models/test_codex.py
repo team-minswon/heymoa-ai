@@ -122,3 +122,10 @@ async def test_영어_판정자의_gate_라벨을_내부_값으로_옮긴다() -
     answer |= {"outside_scope_undisclosed": "not applicable"}
     judge = CodexJudge(_Codex(json.dumps(answer)), "system", english, chat.gates)
     assert (await judge.grade(SUBJECT)).stale_as_current is GateAnswer.FALSE
+
+
+async def test_영어_판정자가_라벨_밖의_태그를_내면_판정_실패다() -> None:
+    english = load_judge_text(Language.EN)
+    answer = json.dumps({"grade": 3, "fix_tag": "speaker", "reason": "Wrong person."})
+    with pytest.raises(JudgeError):
+        await CodexJudge(_Codex(answer), "system", english).grade(SUBJECT)
