@@ -42,7 +42,7 @@ from heymoa.infrastructure.observability import CHAT, TurnMetrics
 from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.tools import default_catalog
 from tests.factories.chat import turn_reads
-from tests.factories.policies import RENDERING
+from tests.factories.policies import PHRASES, RENDERING
 
 PROMPT = "chat/scoped"  # 탐색 agent 가 없는 profile 이라 직결용 지시문입니다
 ANSWERS = "orchestrator"
@@ -123,7 +123,7 @@ async def _model_node(state: dict[str, Any], context: AgentContext) -> dict[str,
     node = build_model_node(
         lambda _: (profile, _Answering()),  # type: ignore[arg-type,return-value]
         StaticPrompts({PROMPT: "지시"}),
-        Binding(profile, []),
+        Binding(profile, [], phrases=PHRASES),
         _Reading(),
         profile.limits.history,
     )
@@ -262,7 +262,7 @@ async def test_모델_노드가_턴_본문에는_표식을_걷어_싣는다() ->
     node = build_model_node(
         lambda _: (profile, _Citing()),  # type: ignore[arg-type,return-value]
         StaticPrompts({PROMPT: "지시"}),
-        Binding(profile, []),
+        Binding(profile, [], phrases=PHRASES),
         _Reading(),
         profile.limits.history,
     )
@@ -374,7 +374,7 @@ async def test_도구를_부르는_응답의_글은_턴_본문에_한_문단으�
     node = build_model_node(
         lambda _: (profile, _Planning()),  # type: ignore[arg-type,return-value]
         StaticPrompts({PROMPT: "지시"}),
-        Binding(profile, []),
+        Binding(profile, [], phrases=PHRASES),
         _Reading(),
         profile.limits.history,
     )

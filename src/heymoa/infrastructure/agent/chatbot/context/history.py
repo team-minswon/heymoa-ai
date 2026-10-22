@@ -7,7 +7,7 @@ checkpoint는 안 건드립니다. 접는 것은 이 호출에 실을 사본입�
 되돌릴 수 없고 다음 턴에 더 접을 수도 없습니다.
 """
 
-from collections.abc import Iterator, Sequence
+from collections.abc import Iterator, Mapping, Sequence
 from typing import Any
 
 from langchain_core.messages import AnyMessage, HumanMessage, SystemMessage, ToolMessage
@@ -18,7 +18,7 @@ from heymoa.infrastructure.rendering.data_tags import fence, notice
 
 __all__ = ["ABORTED", "UNKNOWN_RESULT", "fold_history"]
 
-ABORTED = "(이 도구는 실행되지 않았습니다. 앞선 대화가 중간에 끊겼습니다)"
+ABORTED = "chat/history/aborted"
 """답 없는 `tool_call`에 채워 넣는 답입니다.
 
 이게 없으면 그 대화가 영구히 죽습니다. 모델이 도구 호출을 내놓은 직후 스트림이
@@ -29,24 +29,25 @@ ABORTED = "(이 도구는 실행되지 않았습니다. 앞선 대화가 중간�
 지우는 대신 채우는 이유는 무엇을 하려다 끊겼는지가 이력에 남아야 하기 때문입니다.
 """
 
-UNKNOWN_RESULT = (
-    "(이 작업이 중간에 끊겨서 실행됐는지 알 수 없습니다. 외부 서비스에 쓰기가 이미 반영됐을 수 있습니다."
-    " 같은 쓰기를 다시 하기 전에 조회 도구로 이미 있는지 확인하고, 사용자에게 확인되지 않았다고"
-    " 알려 주세요)"
-)
+UNKNOWN_RESULT = "chat/history/unknown_result"
 """승인된 쓰기가 들어 있을 수 있는 핸드오프가 끊겼을 때 `ABORTED` 대신 채우는 답입니다.
 
 핸드오프 안의 승인과 도구 실행은 하위 그래프의 state 에만 있어 여기서 쓰기가 나갔는지 가를 수
 없습니다. 「실행되지 않았다」고 하면 모델이 사용자의 재승인을 받아 같은 쓰기를 한 번 더 냅니다.
 """
 
-DEMOTED = "({tool} 결과는 오래돼서 접었습니다. 필요하면 다시 부르세요)"
-
-FOLDED = "(앞선 대화 {count}개는 길어서 접었습니다. 이어지는 내용만 남겼습니다)"
+DEMOTED = "chat/history/demoted"
+FOLDED = "chat/history/folded"
+_TOOL = "chat/history/tool"
+"""문구 이름입니다. 본문은 `policies/phrases/<언어>.yml` 에 있고, 접은 결과는 `{tool}`, 접은 수는 `{count}` 를 채웁니다."""
 
 
 def fold_history(
-    messages: Sequence[AnyMessage], *, intact_turns: int, max_chars: int
+    messages: Sequence[AnyMessage],
+    *,
+    intact_turns: int,
+    max_chars: int,
+    phrases: Mapping[str, str],
 ) -> list[AnyMessage]:
     """이 호출에 실을 이력입니다. 원본은 안 바뀝니다.
 
@@ -56,21 +57,27 @@ def fold_history(
     예산은 부르는 쪽이 줍니다. 기본값을 두면 `profiles.yml` 의 `limits.history` 와
     정본이 둘이 되어, 한쪽만 고친 배포가 조용히 옛 값으로 돕니다.
     """
-    answered = _with_missing_answers(_fence_unbounded(messages))
-    return _fold_to_budget(_demote_old_results(answered, intact_turns), max_chars)
+    answered = _with_missing_answers(_fence_unbounded(messages, phrases), phrases)
+    return _fold_to_budget(_demote_old_results(answered, intact_turns, phrases), max_chars, phrases)
 
 
-def _fence_unbounded(messages: Sequence[AnyMessage]) -> list[AnyMessage]:
+def _fence_unbounded(
+    messages: Sequence[AnyMessage], phrases: Mapping[str, str]
+) -> list[AnyMessage]:
     """경계 전에 저장된 도구 답을 통째로 자료로 감쌉니다. 원문의 `<notice>` 가 안내로 읽히지 않습니다."""
     return [
-        message.model_copy(update={"content": fence(message.name or "도구", str(message.content))})
+        message.model_copy(
+            update={"content": fence(message.name or phrases[_TOOL], str(message.content))}
+        )
         if isinstance(message, ToolMessage) and not is_bounded(message)
         else message
         for message in messages
     ]
 
 
-def _with_missing_answers(messages: Sequence[AnyMessage]) -> list[AnyMessage]:
+def _with_missing_answers(
+    messages: Sequence[AnyMessage], phrases: Mapping[str, str]
+) -> list[AnyMessage]:
     """답 없는 `tool_call`마다 답을 채웁니다. 이유는 `ABORTED`에 있고, 핸드오프는 `UNKNOWN_RESULT` 입니다.
 
     답을 자리로 짝짓습니다. 이력 전체에서 `tool_call_id`를 모아 두면, 같은 id가
@@ -95,11 +102,13 @@ def _with_missing_answers(messages: Sequence[AnyMessage]) -> list[AnyMessage]:
             block.append(following)
             index += 1
         answered.extend(block)
-        answered.extend(_missing_answers(calls, {item.tool_call_id for item in block}))
+        answered.extend(_missing_answers(calls, {item.tool_call_id for item in block}, phrases))
     return answered
 
 
-def _missing_answers(calls: Sequence[Any], responded: set[str]) -> Iterator[ToolMessage]:
+def _missing_answers(
+    calls: Sequence[Any], responded: set[str], phrases: Mapping[str, str]
+) -> Iterator[ToolMessage]:
     # 핸드오프 이름 규약의 임자(`handoff/tool.py`)가 오케스트레이터 패키지를 import 해서 늦게 가져옵니다.
     from heymoa.infrastructure.agent.chatbot.branches.handoff.tool import is_handoff
 
@@ -109,14 +118,16 @@ def _missing_answers(calls: Sequence[Any], responded: set[str]) -> Iterator[Tool
             name = call.get("name")
             unknown = isinstance(name, str) and is_handoff(name)
             yield ToolMessage(
-                content=notice(UNKNOWN_RESULT if unknown else ABORTED),
+                content=notice(phrases[UNKNOWN_RESULT if unknown else ABORTED]),
                 tool_call_id=call_id,
                 name=name,
                 status="error",
             )
 
 
-def _demote_old_results(messages: Sequence[AnyMessage], intact_turns: int) -> list[AnyMessage]:
+def _demote_old_results(
+    messages: Sequence[AnyMessage], intact_turns: int, phrases: Mapping[str, str]
+) -> list[AnyMessage]:
     """최근 `intact_turns`개 턴의 도구 결과만 온전히 남깁니다.
 
     경계를 개수가 아니라 턴으로 잡습니다. 도구 결과를 뒤에서 세면 이번 턴이 도구를
@@ -126,7 +137,9 @@ def _demote_old_results(messages: Sequence[AnyMessage], intact_turns: int) -> li
     """
     boundary = _turn_start(messages, intact_turns)
     return [
-        _demoted_line(message) if index < boundary and isinstance(message, ToolMessage) else message
+        _demoted_line(message, phrases)
+        if index < boundary and isinstance(message, ToolMessage)
+        else message
         for index, message in enumerate(messages)
     ]
 
@@ -142,17 +155,19 @@ def _turn_start(messages: Sequence[AnyMessage], intact_turns: int) -> int:
     return starts[-intact_turns]
 
 
-def _demoted_line(message: ToolMessage) -> ToolMessage:
+def _demoted_line(message: ToolMessage, phrases: Mapping[str, str]) -> ToolMessage:
     """같은 `tool_call_id`를 지킵니다. 지우면 대응 없는 `tool_call`이 남습니다."""
     return ToolMessage(
-        content=notice(DEMOTED.format(tool=message.name or "도구")),
+        content=notice(phrases[DEMOTED].format(tool=message.name or phrases[_TOOL])),
         tool_call_id=message.tool_call_id,
         name=message.name,
         status=message.status,
     )
 
 
-def _fold_to_budget(messages: list[AnyMessage], max_chars: int) -> list[AnyMessage]:
+def _fold_to_budget(
+    messages: list[AnyMessage], max_chars: int, phrases: Mapping[str, str]
+) -> list[AnyMessage]:
     """앞에서부터 접어서 문턱 아래로 내립니다.
 
     자르는 자리를 사용자 발화로 맞춥니다. 도구 결과 중간에서 자르면 대응 없는
@@ -163,7 +178,7 @@ def _fold_to_budget(messages: list[AnyMessage], max_chars: int) -> list[AnyMessa
     for cut in _cut_points(messages):
         tail = messages[cut:]
         if _text_size(tail) <= max_chars:
-            return [SystemMessage(FOLDED.format(count=cut)), *tail]
+            return [SystemMessage(phrases[FOLDED].format(count=cut)), *tail]
     return messages
 
 

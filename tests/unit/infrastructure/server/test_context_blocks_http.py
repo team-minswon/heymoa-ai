@@ -114,7 +114,7 @@ async def _blocks(
     )
     runtime = replace(context(), turn=chat_turn, sources=scoped)
     await TurnMap(RENDERING, None, PHRASES).build_sections(runtime)
-    block = await context_blocks(POLICY.select_profile(chat_turn), runtime)
+    block = await context_blocks(POLICY.select_profile(chat_turn), runtime, PHRASES)
     await scoped.aclose()
     return block, seen, loaded
 

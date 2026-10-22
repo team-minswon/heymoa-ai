@@ -88,9 +88,14 @@ class Binding:
         if not self._profile.providers:
             return ""
         connected = self._profile.connected_providers(context.credentials.values)
+        phrases = self._phrases
         lines = [
             f"- {_NAMES.get(provider, provider)}: "
-            + (f"연결됨 ({tool.tool_name(provider)})" if provider in connected else "연결 안 됨")
+            + (
+                phrases["chat/integrations/connected"].format(tool=tool.tool_name(provider))
+                if provider in connected
+                else phrases["chat/integrations/disconnected"]
+            )
             for provider in self._profile.providers
         ]
-        return fence(INTEGRATIONS, "# 외부 도구 연결\n" + "\n".join(lines))
+        return fence(INTEGRATIONS, f"{phrases['chat/integrations/title']}\n" + "\n".join(lines))

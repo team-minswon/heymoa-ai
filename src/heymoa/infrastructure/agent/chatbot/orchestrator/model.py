@@ -81,7 +81,7 @@ def build_model_node(
                 _turn_sections(retriever, binding, runtime.context),
             )
             # 지도가 노트를 먼저 읽게 둔 뒤 부릅니다. 같은 노트는 턴 캐시에서 옵니다.
-            extra = await context_blocks(profile, runtime.context)
+            extra = await context_blocks(profile, runtime.context, binding.phrases)
         with metrics.stage(ASSEMBLE):
             tools = binding.visible(runtime.context)
             # 한 번에 여러 도구를 부르게 둡니다. 노트 넷을 읽는 턴이 왕복 넷이 아니라
@@ -92,9 +92,17 @@ def build_model_node(
             # 없게 되고, 다음 턴에 더 접을 수도 없습니다.
             messages = before_question(
                 fold_history(
-                    state[MESSAGES], intact_turns=history.intact_turns, max_chars=history.max_chars
+                    state[MESSAGES],
+                    intact_turns=history.intact_turns,
+                    max_chars=history.max_chars,
+                    phrases=binding.phrases,
                 ),
-                _joined(situation_block(runtime.context.turn, runtime.context.references), extra),
+                _joined(
+                    situation_block(
+                        runtime.context.turn, runtime.context.references, binding.phrases
+                    ),
+                    extra,
+                ),
             )
         with metrics.stage(MODEL):
             # 프롬프트가 슬롯으로 근거 자리를 정합니다. 슬롯이 없으면 지시 뒤에 순서대로 붙습니다.

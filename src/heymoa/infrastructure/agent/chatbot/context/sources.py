@@ -15,16 +15,20 @@ from heymoa.infrastructure.runtime import AgentContext
 __all__ = ["context_blocks"]
 
 
-async def context_blocks(profile: ResolvedProfile, context: AgentContext) -> str:
+async def context_blocks(
+    profile: ResolvedProfile, context: AgentContext, phrases: Mapping[str, str]
+) -> str:
     """profile 이 고른 보조 블록을 이어 붙입니다. 고른 것이 없거나 실을 것이 없으면 빈 문자열입니다."""
     if not profile.spec.context or profile.sources is None:
         return ""
     sources = profile.sources
-    built = [await _BUILDERS[name](sources, context) for name in profile.spec.context]
+    built = [await _BUILDERS[name](sources, context, phrases) for name in profile.spec.context]
     return "\n\n".join(block for block in built if block)
 
 
-async def _recent_transcript(sources: ContextSources, context: AgentContext) -> str:
+async def _recent_transcript(
+    sources: ContextSources, context: AgentContext, phrases: Mapping[str, str]
+) -> str:
     """진행 중인 회의마다 마지막 순번 구간의 확정 발언입니다."""
     spec = sources.recent_transcript
     sections = []
@@ -36,15 +40,18 @@ async def _recent_transcript(sources: ContextSources, context: AgentContext) -> 
         if not recent:
             continue
         label = context.references.notes.label_of(note_id)
+        unknown = phrases["chat/sources/speaker_unknown"]
         lines = [
-            f"[{_clock(line.start_ms)}] {line.speaker or '화자 미상'}: {line.text[: spec.line_chars]}"
+            f"[{_clock(line.start_ms)}] {line.speaker or unknown}: {line.text[: spec.line_chars]}"
             for line in recent
         ]
-        sections.append("\n".join([f"[{label}] 최근 발언", *lines]))
+        sections.append("\n".join([f"[{label}] {phrases['chat/sources/recent']}", *lines]))
     return fence("recent", "\n\n".join(sections))
 
 
-async def _review_digest(sources: ContextSources, context: AgentContext) -> str:
+async def _review_digest(
+    sources: ContextSources, context: AgentContext, phrases: Mapping[str, str]
+) -> str:
     """검토 가능한 회의마다 분석 개요 첫머리와 이름 없는 화자 수입니다."""
     spec = sources.review_digest
     sections = []
@@ -52,18 +59,19 @@ async def _review_digest(sources: ContextSources, context: AgentContext) -> str:
         context, lambda each: each.analysis_flow_status == REVIEWABLE_STATUS
     ):
         label = context.references.notes.label_of(note_id)
-        rows = [f"[{label}] 검토 현황"]
+        rows = [f"[{label}] {phrases['chat/sources/review']}"]
         try:
             summary = await context.sources.read_summary(note_id, context.turn)
             if summary is not None and summary.overview:
-                rows.append(f"분석 개요: {summary.overview[: spec.overview_chars]}")
+                overview = summary.overview[: spec.overview_chars]
+                rows.append(phrases["chat/sources/overview"].format(overview=overview))
         except ContextUnavailableError:
-            rows.append("분석 개요: 지금 읽지 못했습니다")
+            rows.append(phrases["chat/sources/overview_unavailable"])
         try:
             unnamed = await context.sources.read_unnamed_speaker_count(note_id, context.turn)
-            rows.append(f"이름 없는 화자: {unnamed}명")
+            rows.append(phrases["chat/sources/unnamed"].format(count=unnamed))
         except ContextUnavailableError:
-            rows.append("화자 현황: 지금 읽지 못했습니다")
+            rows.append(phrases["chat/sources/speakers_unavailable"])
         sections.append("\n".join(rows))
     return fence("review", "\n\n".join(sections))
 
@@ -89,7 +97,9 @@ def _clock(start_ms: int) -> str:
     return f"{minutes:02d}:{seconds:02d}"
 
 
-_BUILDERS: Mapping[ContextBlock, Callable[[ContextSources, AgentContext], Awaitable[str]]] = {
+_BUILDERS: Mapping[
+    ContextBlock, Callable[[ContextSources, AgentContext, Mapping[str, str]], Awaitable[str]]
+] = {
     "recent_transcript": _recent_transcript,
     "review_digest": _review_digest,
 }

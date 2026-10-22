@@ -172,6 +172,7 @@ def _build_handoffs(
                 rejection,
                 guard_for(name),
             ),
+            deps.phrases,
         )
         for name, spec in profile.providers.items()
     ]
