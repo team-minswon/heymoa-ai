@@ -33,6 +33,8 @@ class TranslationRelease:
 
     version: str
     prompts: str
+    prompt: str = "translate"
+    """번역 지시문 파일 이름입니다. 카드의 다시 만드는 명령에 적습니다."""
 
 
 async def translate_dataset(
@@ -144,7 +146,8 @@ def _write_card(
         "name": target,
         "size": size,
         "fetch": f"본문은 datasets/samples/{target} 에 커밋돼 있습니다. "
-        f"`python -m benchmarks translate {source} {target}` 로 다시 만듭니다",
+        f"`python -m benchmarks translate {source} {target} --version {release.version} "
+        f"--prompt {release.prompt}` 로 다시 만듭니다",
         "description": (
             f"`{source}` 를 영어로 옮긴 번역 셋입니다. 원본의 설명은 원본 카드에 있습니다.\n"
             "- language: en\n"

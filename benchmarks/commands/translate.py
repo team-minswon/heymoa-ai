@@ -41,7 +41,9 @@ def _translate(
         (_PROMPTS / "meaning.md").read_text("utf-8"),
     )
     release = TranslationRelease(
-        args.version, f"translate {_short(prompts.translate)} · meaning {_short(prompts.meaning)}"
+        args.version,
+        f"translate {_short(prompts.translate)} · meaning {_short(prompts.meaning)}",
+        args.prompt,
     )
     families = SubscriptionFamilies(settings.unit_judges, _CACHE)
     try:
