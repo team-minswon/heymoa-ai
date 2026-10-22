@@ -21,7 +21,7 @@ flowchart LR
       C4[4 대체 발생·paired 요약 지표] --> C5
     end
     subgraph 데이터·실험
-      D6[6 번역 셋 79]
+      D6[6 번역 셋 55]
       D7[7 요약 정답 카드 gold-v1]
       D8[8 번역 기준선] --> D9[9 개선 ≤6회] --> D10[10 확정 en/summary.yml]
     end
@@ -94,9 +94,9 @@ flowchart LR
 
 - 하는 것: 회의 하나로 `run`(record) → `grade` → `report`. 대체 발생 0, 안건 제목이 `Agenda N` 이 아님, headline·abstract 가 비지 않음
 
-### 6. 번역 셋 79
+### 6. 번역 셋 55
 
-- 하는 것: `translate` 로 넷을 옮긴다(`synthetic-meeting-smoke-cases-6` → `-en`, 나머지는 끝에 `-en`). 자동 검사를 다 넘은 셋만 `samples/` 에 커밋하고 `storage upload-dataset` 으로 올린다. 사람 검토로 빠진 케이스가 있는 셋은 올리지 않고 남긴다
+- 하는 것: `translate` 로 셋을 옮긴다(smoke 6 · edge 27 · proposal 22, 끝에 `-en`). **상위 spec 4-2 가 요약 축에 넣은 `synthetic-long-meeting-cases-24` 는 채팅 케이스(`turns`·도구 기대, `chat-agent-pool-201` 의 원천)라 요약 실행기가 읽지 못한다.** 채팅 축(APP-1302)으로 옮기도록 spec 을 고친다. 자동 검사를 다 넘은 셋만 `samples/` 에 커밋하고 `storage upload-dataset` 으로 올린다. 사람 검토로 빠진 케이스가 있는 셋은 올리지 않고 남긴다
 - 산출: `-en` 카드 넷과 본문, 지문
 
 ### 7. 요약 정답 카드 gold-v1
