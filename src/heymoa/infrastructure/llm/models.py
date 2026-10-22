@@ -18,7 +18,21 @@ from heymoa.application.policies.nodes import Capability, NodeSpec
 from heymoa.infrastructure.llm.gateway_chat import GatewayChatOpenAI
 from heymoa.infrastructure.llm.progress import WatchedChatOpenAI
 
-__all__ = ["ClientOptions", "build", "provider_routing", "provider_slug", "provider_slugs"]
+__all__ = [
+    "NO_RETENTION",
+    "ClientOptions",
+    "build",
+    "provider_routing",
+    "provider_slug",
+    "provider_slugs",
+]
+
+NO_RETENTION: dict[str, Any] = {"zdr": True, "data_collection": "deny"}
+"""모든 게이트웨이 요청의 `provider` 에 싣는 무보관 조건입니다(APP-1372).
+
+무보관(ZDR) 엔드포인트로만 보내고 입출력을 학습에 쓰는 곳은 뺍니다. 계정 설정에 기대지 않고
+요청이 들고 갑니다. 맞는 엔드포인트가 없으면 게이트웨이가 404 를 내고 기존 실패 처리로 끝납니다.
+"""
 
 
 @dataclass(frozen=True)
@@ -137,8 +151,13 @@ def provider_routing(
     - **도구를 요구하는 자리.** `parallel_tool_calls` 를 신고하는 모델이 396개 중 5개뿐이라
       켜면 매칭이 0 이고 채팅이 매 턴 404 입니다
     - **요구가 아예 없는 자리(임베딩).** 보장할 기능이 없어 라우팅만 좁힙니다
+
+    무보관 조건(`NO_RETENTION`)은 자리와 상관없이 늘 싣습니다.
     """
-    routing: dict[str, Any] = {"only": [provider_slug(name) for name in providers]}
+    routing: dict[str, Any] = {
+        "only": [provider_slug(name) for name in providers],
+        **NO_RETENTION,
+    }
     if capabilities and Capability.TOOLS not in capabilities:
         routing["require_parameters"] = True
     return routing
