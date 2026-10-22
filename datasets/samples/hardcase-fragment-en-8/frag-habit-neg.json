@@ -1,0 +1,80 @@
+{
+  "dataset": "hardcase-fragment-ko",
+  "meeting_type": "synthetic_mentoring",
+  "participants": [
+    "Mentor",
+    "Narae",
+    "Daon",
+    "Seorin"
+  ],
+  "session_id": "frag-habit-neg",
+  "speaker_state": "NAMED",
+  "utterances": [
+    {
+      "sequence": 1,
+      "speaker": "Mentor",
+      "text": "Let's continue.",
+      "finalized_after_ms": 3000
+    },
+    {
+      "sequence": 2,
+      "speaker": "Mentor",
+      "text": "I usually look at code first in the morning and push meetings back,",
+      "finalized_after_ms": 6000
+    },
+    {
+      "sequence": 3,
+      "speaker": "Mentor",
+      "text": "because I find I can focus better that way.",
+      "finalized_after_ms": 9000
+    },
+    {
+      "sequence": 4,
+      "speaker": "Narae",
+      "text": "Yes.",
+      "finalized_after_ms": 12000
+    },
+    {
+      "sequence": 5,
+      "speaker": "Mentor",
+      "text": "It varies from person to person, but that's how it is for me. I don't do as well in the afternoon.",
+      "finalized_after_ms": 15000
+    },
+    {
+      "sequence": 6,
+      "speaker": "Mentor",
+      "text": "Everyone has their own rhythm.",
+      "finalized_after_ms": 18000
+    },
+    {
+      "sequence": 7,
+      "speaker": "Mentor",
+      "text": "There are so many tools these days that I don't know which one to use.",
+      "finalized_after_ms": 21000
+    },
+    {
+      "sequence": 8,
+      "speaker": "Mentor",
+      "text": "Just when I get used to one, another new one comes out,",
+      "finalized_after_ms": 24000
+    },
+    {
+      "sequence": 9,
+      "speaker": "Daon",
+      "text": "Ah, right, right.",
+      "finalized_after_ms": 27000
+    },
+    {
+      "sequence": 10,
+      "speaker": "Mentor",
+      "text": "So I just use what I'm used to. Switching costs a lot.",
+      "finalized_after_ms": 30000
+    },
+    {
+      "sequence": 11,
+      "speaker": "Mentor",
+      "text": "In the end, what you're familiar with is fastest.",
+      "finalized_after_ms": 33000
+    }
+  ]
+}

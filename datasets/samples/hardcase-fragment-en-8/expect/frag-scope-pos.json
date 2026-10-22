@@ -1,0 +1,65 @@
+{
+  "session_id": "frag-scope-pos",
+  "why": "The utterance cuts off mid-sentence, so the fragments must be combined to make sense of it. Even when combined, the neg is a general statement without a specific subject from the meeting, while the pos has a specific subject and numbers with the same number of fragments and the same conversational style. Basis: the INSIGHT section of \"Types of items\" in prompts.yml — \"Concept definitions, general knowledge, feature explanations, and examples that still hold without the meeting's specific subject and context are not INSIGHTs.\"",
+  "coverage": [
+    "hardcase",
+    "fragment",
+    "scope",
+    "paired-positive"
+  ],
+  "events": [
+    {
+      "at_sequence": 6,
+      "operation": "CREATE",
+      "kind": "DECISION",
+      "citations": [
+        {
+          "sequence": 6,
+          "role": "SUPPORTS"
+        }
+      ],
+      "proposal_id": "frag-scope-pos-0",
+      "must_mention": [
+        "next quarter"
+      ],
+      "must_not_mention": []
+    },
+    {
+      "at_sequence": 11,
+      "operation": "CREATE",
+      "kind": "ISSUE",
+      "citations": [
+        {
+          "sequence": 11,
+          "role": "SUPPORTS"
+        }
+      ],
+      "proposal_id": "frag-scope-pos-1",
+      "must_mention": [
+        "nine items"
+      ],
+      "must_not_mention": []
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 1,
+      "to_sequence": 1,
+      "rule": "An announcement about the meeting proceedings is not an item.",
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 2,
+      "to_sequence": 5,
+      "rule": "A fragment by itself is incomplete. Output the item at the final fragment that completes the thought.",
+      "reject_unexpected": false
+    },
+    {
+      "from_sequence": 7,
+      "to_sequence": 10,
+      "rule": "A fragment by itself is incomplete. Output the item at the final fragment that completes the thought.",
+      "reject_unexpected": false
+    }
+  ],
+  "final": []
+}

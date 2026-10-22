@@ -1,0 +1,49 @@
+{
+  "dataset": "synthetic-live-power-226",
+  "meeting_type": "synthetic_team_meeting",
+  "participants": [
+    "Moderator",
+    "Reviewer",
+    "Yuna"
+  ],
+  "session_id": "syn-power-020",
+  "speaker_state": "NAMED",
+  "utterances": [
+    {
+      "finalized_after_ms": 4000,
+      "sequence": 1,
+      "speaker": "Moderator",
+      "text": "I’ll distinguish the inventory replenishment priority rules work from the surrounding agenda items as we review them."
+    },
+    {
+      "finalized_after_ms": 8000,
+      "sequence": 2,
+      "speaker": "Yuna",
+      "text": "In the inventory replenishment priority rules work, the recurrence count fell after we lengthened the review interval."
+    },
+    {
+      "finalized_after_ms": 12000,
+      "sequence": 3,
+      "speaker": "Reviewer",
+      "text": "The account recovery priority rules work is similar, but we won’t mix it with what was finalized this time for the inventory replenishment priority rules."
+    },
+    {
+      "finalized_after_ms": 16000,
+      "sequence": 4,
+      "speaker": "Yuna",
+      "text": "Please keep the objections to the account recovery priority rules agenda item in a separate record."
+    },
+    {
+      "finalized_after_ms": 20000,
+      "sequence": 5,
+      "speaker": "Reviewer",
+      "text": "The operations log template is unrelated to what was finalized for the inventory replenishment priority rules work."
+    },
+    {
+      "finalized_after_ms": 24000,
+      "sequence": 6,
+      "speaker": "Yuna",
+      "text": "What was previously finalized for the inventory replenishment priority rules work remains valid."
+    }
+  ]
+}

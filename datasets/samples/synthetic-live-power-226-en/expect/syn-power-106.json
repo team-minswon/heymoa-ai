@@ -1,0 +1,79 @@
+{
+  "coverage": [
+    "power-paired-correctness",
+    "decision",
+    "update",
+    "speakerless-turn",
+    "multi-batch"
+  ],
+  "events": [
+    {
+      "at_sequence": 2,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 2
+        }
+      ],
+      "kind": "DECISION",
+      "must_mention": [
+        "security check error classification",
+        "sample retesting",
+        "October 11"
+      ],
+      "must_not_mention": [],
+      "operation": "CREATE",
+      "proposal_id": "0000000000106"
+    },
+    {
+      "at_sequence": 16,
+      "citations": [
+        {
+          "role": "CONDITIONS",
+          "sequence": 16
+        },
+        {
+          "role": "REFERENCES",
+          "sequence": 2
+        }
+      ],
+      "kind": "DECISION",
+      "must_mention": [
+        "security check error classification",
+        "sample retesting",
+        "October 11",
+        "security check error classification",
+        "add one round of cross-review only if a nighttime outage is confirmed"
+      ],
+      "must_not_mention": [],
+      "operation": "AMEND",
+      "proposal_id": "0000000000106"
+    }
+  ],
+  "final": [
+    {
+      "close_reason": null,
+      "kind": "DECISION",
+      "must_mention": [
+        "security check error classification",
+        "sample retesting",
+        "October 11",
+        "security check error classification",
+        "add one round of cross-review only if a nighttime outage is confirmed"
+      ],
+      "must_not_mention": [],
+      "proposal_id": "0000000000106",
+      "status": "OPEN"
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 1,
+      "reject_unexpected": true,
+      "rule": "Do not turn surrounding agenda items into propositions or transfer a subject, figure, or status to another proposition.",
+      "to_sequence": 16
+    }
+  ],
+  "session_id": "syn-power-106",
+  "why": "In the context of a speakerless turn, this tests the independent paired correctness of UPDATE and DECISION."
+}

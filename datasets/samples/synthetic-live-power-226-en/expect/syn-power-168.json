@@ -1,0 +1,133 @@
+{
+  "coverage": [
+    "power-paired-correctness",
+    "issue",
+    "reaffirm",
+    "numeric-boundary",
+    "multi-batch"
+  ],
+  "events": [
+    {
+      "at_sequence": 2,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 2
+        }
+      ],
+      "kind": "ISSUE",
+      "must_mention": [
+        "notification dispatch sampling",
+        "18 items",
+        "unprocessed"
+      ],
+      "must_not_mention": [],
+      "operation": "CREATE",
+      "proposal_id": "0000000000168"
+    },
+    {
+      "at_sequence": 3,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 3
+        }
+      ],
+      "kind": "DECISION",
+      "must_mention": [
+        "notification dispatch sampling",
+        "86%",
+        "or higher"
+      ],
+      "must_not_mention": [
+        "85%"
+      ],
+      "operation": "CREATE",
+      "proposal_id": "0000000001683"
+    },
+    {
+      "at_sequence": 4,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 4
+        },
+        {
+          "role": "REFERENCES",
+          "sequence": 3
+        }
+      ],
+      "kind": "DECISION",
+      "must_mention": [
+        "notification dispatch sampling",
+        "86%",
+        "or higher"
+      ],
+      "must_not_mention": [
+        "85%"
+      ],
+      "operation": "REAFFIRM",
+      "proposal_id": "0000000001683"
+    },
+    {
+      "at_sequence": 22,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 22
+        },
+        {
+          "role": "REFERENCES",
+          "sequence": 2
+        }
+      ],
+      "kind": "ISSUE",
+      "must_mention": [
+        "notification dispatch sampling",
+        "18 items",
+        "unprocessed"
+      ],
+      "must_not_mention": [],
+      "operation": "REAFFIRM",
+      "proposal_id": "0000000000168"
+    }
+  ],
+  "final": [
+    {
+      "close_reason": null,
+      "kind": "ISSUE",
+      "must_mention": [
+        "notification dispatch sampling",
+        "18 items",
+        "unprocessed"
+      ],
+      "must_not_mention": [],
+      "proposal_id": "0000000000168",
+      "status": "OPEN"
+    },
+    {
+      "close_reason": null,
+      "kind": "DECISION",
+      "must_mention": [
+        "notification dispatch sampling",
+        "86%",
+        "or higher"
+      ],
+      "must_not_mention": [
+        "85%"
+      ],
+      "proposal_id": "0000000001683",
+      "status": "OPEN"
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 1,
+      "reject_unexpected": true,
+      "rule": "Do not turn peripheral agenda items into propositions or transfer the subject, numbers, or status to another proposition.",
+      "to_sequence": 22
+    }
+  ],
+  "session_id": "syn-power-168",
+  "why": "In the numeric-boundary context, we measure the independent paired correctness of REAFFIRM and ISSUE."
+}

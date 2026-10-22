@@ -1,0 +1,164 @@
+{
+  "coverage": [
+    "power-paired-correctness",
+    "issue",
+    "resolve",
+    "numeric-boundary",
+    "multi-batch"
+  ],
+  "events": [
+    {
+      "at_sequence": 2,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 2
+        }
+      ],
+      "kind": "QUESTION",
+      "must_mention": [
+        "search index status report",
+        "final criterion"
+      ],
+      "must_not_mention": [],
+      "operation": "CREATE",
+      "proposal_id": "0000000000198"
+    },
+    {
+      "at_sequence": 3,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 3
+        }
+      ],
+      "kind": "DECISION",
+      "must_mention": [
+        "search index status report",
+        "80%",
+        "at least"
+      ],
+      "must_not_mention": [
+        "79%"
+      ],
+      "operation": "CREATE",
+      "proposal_id": "0000000001983"
+    },
+    {
+      "at_sequence": 4,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 4
+        },
+        {
+          "role": "REFERENCES",
+          "sequence": 3
+        }
+      ],
+      "kind": "DECISION",
+      "must_mention": [
+        "search index status report",
+        "80%",
+        "at least"
+      ],
+      "must_not_mention": [
+        "79%"
+      ],
+      "operation": "REAFFIRM",
+      "proposal_id": "0000000001983"
+    },
+    {
+      "at_sequence": 22,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 22
+        },
+        {
+          "role": "REFERENCES",
+          "sequence": 2
+        }
+      ],
+      "kind": "QUESTION",
+      "must_mention": [
+        "search index status report",
+        "final criterion"
+      ],
+      "must_not_mention": [],
+      "operation": "RESOLVE",
+      "proposal_id": "0000000000198",
+      "results": [
+        {
+          "citations": [
+            {
+              "role": "SUPPORTS",
+              "sequence": 22
+            }
+          ],
+          "kind": "ISSUE",
+          "must_mention": [
+            "search index status report",
+            "16 items",
+            "unprocessed"
+          ],
+          "must_not_mention": [
+            "14 items"
+          ],
+          "proposal_id": "0000000001982"
+        }
+      ]
+    }
+  ],
+  "final": [
+    {
+      "close_reason": "RESOLVED",
+      "kind": "QUESTION",
+      "must_mention": [
+        "search index status report",
+        "final criterion"
+      ],
+      "must_not_mention": [],
+      "proposal_id": "0000000000198",
+      "status": "CLOSED"
+    },
+    {
+      "close_reason": null,
+      "kind": "ISSUE",
+      "must_mention": [
+        "search index status report",
+        "16 items",
+        "unprocessed"
+      ],
+      "must_not_mention": [
+        "14 items"
+      ],
+      "proposal_id": "0000000001982",
+      "status": "OPEN"
+    },
+    {
+      "close_reason": null,
+      "kind": "DECISION",
+      "must_mention": [
+        "search index status report",
+        "80%",
+        "at least"
+      ],
+      "must_not_mention": [
+        "79%"
+      ],
+      "proposal_id": "0000000001983",
+      "status": "OPEN"
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 1,
+      "reject_unexpected": true,
+      "rule": "Do not turn other agenda items into propositions or transfer a subject, number, or status to another proposition.",
+      "to_sequence": 22
+    }
+  ],
+  "session_id": "syn-power-198",
+  "why": "Measures the independent paired correctness of RESOLVE and ISSUE in a numeric-boundary context."
+}

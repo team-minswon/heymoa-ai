@@ -1,0 +1,106 @@
+{
+  "coverage": [
+    "power-paired-correctness",
+    "decision",
+    "resolve",
+    "negated-proposal",
+    "multi-batch"
+  ],
+  "events": [
+    {
+      "at_sequence": 2,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 2
+        }
+      ],
+      "kind": "QUESTION",
+      "must_mention": [
+        "document migration sampling",
+        "final criteria"
+      ],
+      "must_not_mention": [],
+      "operation": "CREATE",
+      "proposal_id": "0000000000171"
+    },
+    {
+      "at_sequence": 22,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 22
+        },
+        {
+          "role": "REFERENCES",
+          "sequence": 2
+        }
+      ],
+      "kind": "QUESTION",
+      "must_mention": [
+        "document migration sampling",
+        "final criteria"
+      ],
+      "must_not_mention": [],
+      "operation": "RESOLVE",
+      "proposal_id": "0000000000171",
+      "results": [
+        {
+          "citations": [
+            {
+              "role": "SUPPORTS",
+              "sequence": 22
+            }
+          ],
+          "kind": "DECISION",
+          "must_mention": [
+            "document migration sampling",
+            "shift-based verification",
+            "October 5"
+          ],
+          "must_not_mention": [
+            "October 4"
+          ],
+          "proposal_id": "0000000001712"
+        }
+      ]
+    }
+  ],
+  "final": [
+    {
+      "close_reason": "RESOLVED",
+      "kind": "QUESTION",
+      "must_mention": [
+        "document migration sampling",
+        "final criteria"
+      ],
+      "must_not_mention": [],
+      "proposal_id": "0000000000171",
+      "status": "CLOSED"
+    },
+    {
+      "close_reason": null,
+      "kind": "DECISION",
+      "must_mention": [
+        "document migration sampling",
+        "shift-based verification",
+        "October 5"
+      ],
+      "must_not_mention": [
+        "October 4"
+      ],
+      "proposal_id": "0000000001712",
+      "status": "OPEN"
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 1,
+      "reject_unexpected": true,
+      "rule": "Do not turn peripheral agenda items into propositions or transfer a subject, figure, or status from one proposition to another.",
+      "to_sequence": 22
+    }
+  ],
+  "session_id": "syn-power-171",
+  "why": "In the negated-proposal context, this measures the independent paired correctness of RESOLVE and DECISION."
+}

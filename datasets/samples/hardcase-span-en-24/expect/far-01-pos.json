@@ -1,0 +1,39 @@
+{
+  "session_id": "far-01-pos",
+  "why": "The target utterance is literally identical in the two versions. Only the preceding frame determines the correct answer. Distance far: the marker is outside the WINDOW—the information is gone.",
+  "coverage": [
+    "hardcase",
+    "cross-batch",
+    "far",
+    "paired-positive",
+    "결제 승인"
+  ],
+  "events": [
+    {
+      "at_sequence": 49,
+      "operation": "CREATE",
+      "kind": "DECISION",
+      "citations": [
+        {
+          "sequence": 49,
+          "role": "SUPPORTS"
+        }
+      ],
+      "proposal_id": "far-01-pos-t",
+      "must_mention": [
+        "10 minutes",
+        "interval"
+      ],
+      "must_not_mention": []
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 1,
+      "to_sequence": 48,
+      "rule": "A section that establishes the frame. Do not create an item here.",
+      "reject_unexpected": false
+    }
+  ],
+  "final": []
+}

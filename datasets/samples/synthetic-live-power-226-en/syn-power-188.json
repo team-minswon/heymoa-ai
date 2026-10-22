@@ -1,0 +1,145 @@
+{
+  "dataset": "synthetic-live-power-226",
+  "meeting_type": "synthetic_team_meeting",
+  "participants": [
+    "Moderator",
+    "Reviewer",
+    "Yuna"
+  ],
+  "session_id": "syn-power-188",
+  "speaker_state": "NAMED",
+  "utterances": [
+    {
+      "finalized_after_ms": 4000,
+      "sequence": 1,
+      "speaker": "Moderator",
+      "text": "Let's distinguish the quality audit response time work from the peripheral agenda items as we review them."
+    },
+    {
+      "finalized_after_ms": 8000,
+      "sequence": 2,
+      "speaker": "Yuna",
+      "text": "We found 4 items that remain unresolved in the quality audit response time work."
+    },
+    {
+      "finalized_after_ms": 12000,
+      "sequence": 3,
+      "speaker": "Reviewer",
+      "text": "The approval rate for the quality audit response time work must be at least 88%, not 87%."
+    },
+    {
+      "finalized_after_ms": 16000,
+      "sequence": 4,
+      "speaker": "Yuna",
+      "text": "88% or higher passes; anything below that is put on hold."
+    },
+    {
+      "finalized_after_ms": 20000,
+      "sequence": 5,
+      "speaker": "Reviewer",
+      "text": "The operations log template is unrelated to what was confirmed for the quality audit response time work."
+    },
+    {
+      "finalized_after_ms": 24000,
+      "sequence": 6,
+      "speaker": "Moderator",
+      "text": "The external announcement wording is unrelated to what was confirmed for the quality audit response time work."
+    },
+    {
+      "finalized_after_ms": 28000,
+      "sequence": 7,
+      "speaker": "Reviewer",
+      "text": "The equipment return list is unrelated to what was confirmed for the quality audit response time work."
+    },
+    {
+      "finalized_after_ms": 32000,
+      "sequence": 8,
+      "speaker": "Moderator",
+      "text": "The vacation handover is unrelated to what was confirmed for the quality audit response time work."
+    },
+    {
+      "finalized_after_ms": 36000,
+      "sequence": 9,
+      "speaker": "Reviewer",
+      "text": "Last week's inquiry categorization is unrelated to what was confirmed for the quality audit response time work."
+    },
+    {
+      "finalized_after_ms": 40000,
+      "sequence": 10,
+      "speaker": "Moderator",
+      "text": "The separate training schedule is unrelated to what was confirmed for the quality audit response time work."
+    },
+    {
+      "finalized_after_ms": 44000,
+      "sequence": 11,
+      "speaker": "Reviewer",
+      "text": "The meeting room booking is unrelated to what was confirmed for the quality audit response time work."
+    },
+    {
+      "finalized_after_ms": 48000,
+      "sequence": 12,
+      "speaker": "Moderator",
+      "text": "The draft budget for next quarter is unrelated to what was confirmed for the quality audit response time work."
+    },
+    {
+      "finalized_after_ms": 52000,
+      "sequence": 13,
+      "speaker": "Reviewer",
+      "text": "The operations log template is unrelated to what was confirmed for the quality audit response time work."
+    },
+    {
+      "finalized_after_ms": 56000,
+      "sequence": 14,
+      "speaker": "Moderator",
+      "text": "The external announcement wording is unrelated to what was confirmed for the quality audit response time work."
+    },
+    {
+      "finalized_after_ms": 60000,
+      "sequence": 15,
+      "speaker": "Reviewer",
+      "text": "The equipment return list is unrelated to what was confirmed for the quality audit response time work."
+    },
+    {
+      "finalized_after_ms": 64000,
+      "sequence": 16,
+      "speaker": "Moderator",
+      "text": "The vacation handover is unrelated to what was confirmed for the quality audit response time work."
+    },
+    {
+      "finalized_after_ms": 68000,
+      "sequence": 17,
+      "speaker": "Reviewer",
+      "text": "Last week's inquiry categorization is unrelated to what was confirmed for the quality audit response time work."
+    },
+    {
+      "finalized_after_ms": 72000,
+      "sequence": 18,
+      "speaker": "Moderator",
+      "text": "The separate training schedule is unrelated to what was confirmed for the quality audit response time work."
+    },
+    {
+      "finalized_after_ms": 76000,
+      "sequence": 19,
+      "speaker": "Reviewer",
+      "text": "The meeting room booking is unrelated to what was confirmed for the quality audit response time work."
+    },
+    {
+      "finalized_after_ms": 80000,
+      "sequence": 20,
+      "speaker": "Moderator",
+      "text": "The draft budget for next quarter is unrelated to what was confirmed for the quality audit response time work."
+    },
+    {
+      "finalized_after_ms": 84000,
+      "sequence": 21,
+      "speaker": "Reviewer",
+      "text": "The operations log template is unrelated to what was confirmed for the quality audit response time work."
+    },
+    {
+      "finalized_after_ms": 88000,
+      "sequence": 22,
+      "speaker": "Yuna",
+      "text": "I retract what was confirmed earlier about the quality audit response time work."
+    }
+  ]
+}

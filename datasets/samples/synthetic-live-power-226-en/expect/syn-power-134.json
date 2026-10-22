@@ -1,0 +1,83 @@
+{
+  "coverage": [
+    "power-paired-correctness",
+    "status_report",
+    "update",
+    "late-correction",
+    "multi-batch"
+  ],
+  "events": [
+    {
+      "at_sequence": 2,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 2
+        }
+      ],
+      "kind": "STATUS_REPORT",
+      "must_mention": [
+        "search index approval workflow",
+        "65%",
+        "completion rate"
+      ],
+      "must_not_mention": [],
+      "operation": "CREATE",
+      "proposal_id": "0000000000134"
+    },
+    {
+      "at_sequence": 16,
+      "citations": [
+        {
+          "role": "CONDITIONS",
+          "sequence": 16
+        },
+        {
+          "role": "REFERENCES",
+          "sequence": 2
+        }
+      ],
+      "kind": "STATUS_REPORT",
+      "must_mention": [
+        "search index approval workflow",
+        "65%",
+        "completion rate",
+        "search index approval workflow",
+        "mark it as provisional only if the completion rate tally is delayed"
+      ],
+      "must_not_mention": [
+        "October 1"
+      ],
+      "operation": "AMEND",
+      "proposal_id": "0000000000134"
+    }
+  ],
+  "final": [
+    {
+      "close_reason": null,
+      "kind": "STATUS_REPORT",
+      "must_mention": [
+        "search index approval workflow",
+        "65%",
+        "completion rate",
+        "search index approval workflow",
+        "mark it as provisional only if the completion rate tally is delayed"
+      ],
+      "must_not_mention": [
+        "October 1"
+      ],
+      "proposal_id": "0000000000134",
+      "status": "OPEN"
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 1,
+      "reject_unexpected": true,
+      "rule": "Do not turn surrounding agenda items into propositions or transfer the subject, number, or status to another proposition.",
+      "to_sequence": 16
+    }
+  ],
+  "session_id": "syn-power-134",
+  "why": "Measures the independent paired correctness of UPDATE and STATUS_REPORT in a late-correction context."
+}

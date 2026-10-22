@@ -1,0 +1,38 @@
+{
+  "session_id": "tr-02-defer",
+  "why": "A proposition is established in batch 1 and changed in batch 2. All four transitions use the same sentence pattern, but the correct operation differs—here it is defer(NONE).",
+  "coverage": [
+    "hardcase",
+    "transition",
+    "defer",
+    "배송 배차"
+  ],
+  "events": [
+    {
+      "at_sequence": 2,
+      "operation": "CREATE",
+      "kind": "ACTION_ITEM",
+      "citations": [
+        {
+          "sequence": 2,
+          "role": "SUPPORTS"
+        }
+      ],
+      "proposal_id": "tr-02-defer-base",
+      "must_mention": [
+        "Daon",
+        "Friday"
+      ],
+      "must_not_mention": []
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 7,
+      "to_sequence": 7,
+      "rule": "Putting something on hold or postponing it is not a withdrawal. Leave the existing proposition as is and do not create a new item.",
+      "reject_unexpected": true
+    }
+  ],
+  "final": []
+}
