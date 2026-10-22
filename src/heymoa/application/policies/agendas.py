@@ -52,8 +52,8 @@ class AgendaSettlePolicy(BaseModel):
     """처리한 묶음이 이만큼 쌓일 때마다 회의 중 안건 확정을 한 번 합니다."""
     relation_every_batches: int = Field(gt=0)
     """처리한 묶음이 이만큼 쌓일 때마다 회의 중 관계 연결을 한 번 합니다. 안건 주기와 따로 잽니다."""
-    fresh_until_proposals: int = Field(ge=0)
-    """열린 명제가 이보다 적으면 출발점 없이 새로 확정합니다. 회의 초반에 잘게 쪼갠 결이 굳는 것을 막습니다."""
+    full_until_proposals: int = Field(ge=0)
+    """열린 명제가 이보다 적으면 대표만 고르지 않고 전부 싣습니다. 짧은 회의는 전부 실어도 입력이 작습니다."""
     representatives: int = Field(gt=0)
     """증분 확정에서 안건마다 싣는 최근 소속 명제 수입니다."""
     empty_attempts: int = Field(gt=0)

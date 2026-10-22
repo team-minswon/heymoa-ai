@@ -126,7 +126,7 @@ JSON만 받은 스트림도 성공으로 처리하지 않는다. 횟수·간격�
 회의마다 `agent/live/link/` 의 그래프 둘이 DB checkpoint 위에서 돈다. 안건(`agenda_graph.py`)은 확정 → 담당 확인 →
 쓰기(`PUT /internal/v1/notes/{noteId}/agendas`, 안건 제목 색인) → 커서 전진, 관계(`relation_graph.py`)는 후보·호출 →
 담당 확인 → 원장 덧붙이기 → 커서 전진이다. 확정 입력은 `build_settle_request` 하나가 고른다 — 명제가
-`fresh_until_proposals` 보다 적으면 새로, 많으면 직전 안건과 대표 명제로 증분. 고르기·병렬·회의 끝은
+`full_until_proposals` 보다 적으면 전부, 많으면 대표 명제만 싣고 늘 직전 안건과 소속을 출발점으로 준다. 고르기·병렬·회의 끝은
 [`live-lane.md`](live-lane.md) 「회의 중 연결」에 있다.
 
 회의 뒤 요약의 `agendas` 노드(`MeetingAgendaSettlement`)는 같은 규칙으로 회의 뒤 호출(`agendas.final`)을 마지막 한 번만 한다. 실시간 안건 행이 회의 끝까지 반영되기를 `handoff_wait_seconds` 만큼 기다린다. 지시문은 실시간과 같은 `live/agenda` 다. 회의

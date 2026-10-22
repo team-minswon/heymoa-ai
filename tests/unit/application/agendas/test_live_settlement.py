@@ -117,8 +117,8 @@ def _flow(
     )
 
 
-def _fresh_until(count: int) -> AgendaSettlePolicy:
-    return load_policies().agendas.model_copy(update={"fresh_until_proposals": count})
+def _full_until(count: int) -> AgendaSettlePolicy:
+    return load_policies().agendas.model_copy(update={"full_until_proposals": count})
 
 
 async def test_빈_답으로_끝나면_server_에_쓰지_않는다() -> None:
@@ -152,17 +152,17 @@ async def test_색인에는_server_가_id_를_매긴_안건을_넣는다() -> No
     assert index.saved == [SAVED]
 
 
-async def test_명제가_문턱보다_적으면_출발점_없이_새로_확정한다() -> None:
+async def test_명제가_문턱보다_적어도_직전_안건에서_이어_확정한다() -> None:
     settler = _Settler(ANSWER)
 
-    await _flow(_Agendas(), settler, policy=_fresh_until(3)).settle_note(DUE)
+    await _flow(_Agendas(), settler, policy=_full_until(3)).settle_note(DUE)
 
-    assert settler.requests[0].prior_titles == ()
+    assert settler.requests[0].prior_titles == (("예산", False),)
 
 
 async def test_명제가_문턱에_닿으면_직전_안건에서_이어_확정한다() -> None:
     settler = _Settler(ANSWER)
 
-    await _flow(_Agendas(), settler, policy=_fresh_until(2)).settle_note(DUE)
+    await _flow(_Agendas(), settler, policy=_full_until(2)).settle_note(DUE)
 
     assert settler.requests[0].prior_titles == (("예산", False),)

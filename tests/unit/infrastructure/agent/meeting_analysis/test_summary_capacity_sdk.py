@@ -59,12 +59,12 @@ async def sdk_summary(
     gateway: MeetingGateway,
     prior: NoteAgendasDto | None = None,
     *,
-    fresh_until: int | None = None,
+    full_until: int | None = None,
 ) -> AsyncIterator[tuple[LangGraphAgendaSummarizer, LangChainMeetingGenerator]]:
     policies = load_policies()
     agendas = policies.agendas.model_copy(update={"handoff_wait_seconds": 0})
-    if fresh_until is not None:
-        agendas = agendas.model_copy(update={"fresh_until_proposals": fresh_until})
+    if full_until is not None:
+        agendas = agendas.model_copy(update={"full_until_proposals": full_until})
     async with httpx.AsyncClient(transport=gateway) as client:
         models = ModelRegistry(
             "test",
@@ -253,7 +253,7 @@ async def test_재확정에서_번호가_바뀌어도_저장된_영어_제목과
     title = "  Sprint   Planning  "
     gateway = EchoTitleGateway()
     prior = NoteAgendasDto(0, (kept(1, title, 1),))
-    async with sdk_summary(ModelCallCapacity(1), gateway, prior, fresh_until=3) as (graph, _):
+    async with sdk_summary(ModelCallCapacity(1), gateway, prior, full_until=3) as (graph, _):
         summary = await graph.summarize_agendas(decisions(3), Tsid(9))
 
     assert (

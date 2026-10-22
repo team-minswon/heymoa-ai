@@ -2,7 +2,7 @@
 # 주기는 APP-924 결정(4묶음)이고, 관계도 병렬 트랙 실험에서 안건과 같은 4묶음으로 정했습니다(2묶음은 재현 차이 없이 입력 +20%).
 every_batches: 4
 relation_every_batches: 4
-fresh_until_proposals: 60
+full_until_proposals: 60
 representatives: 3
 empty_attempts: 3
 lease_seconds: 300

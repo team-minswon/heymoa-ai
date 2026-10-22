@@ -11,36 +11,22 @@ from heymoa.application.dto.agendas import (
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.policies.agendas import AgendaSettlePolicy
 
-__all__ = ["build_fresh_request", "build_incremental_request", "build_settle_request"]
+__all__ = ["build_incremental_request", "build_settle_request"]
 
 
 def build_settle_request(
     prior: NoteAgendasDto, proposals: Sequence[SettleProposalDto], policy: AgendaSettlePolicy
 ) -> tuple[SettleRequestDto, tuple[AgendaDto, ...]]:
-    """회의 중이든 회의 뒤든 같은 규칙으로 입력을 고릅니다. 명제가 적으면 새로, 많아지면 직전 결과에서 잇습니다.
+    """회의 중이든 회의 뒤든 같은 규칙으로 입력을 고릅니다. 늘 직전 결과에서 잇고, 명제가 적으면 전부 싣습니다.
+
+    명제가 적을 때 직전 안건 없이 새로 확정하면 호출마다 띠가 통째로 바뀝니다.
 
     Returns:
         요청과, 요청의 안건 번호 1… 이 가리키는 출발점 안건입니다.
     """
-    if len(proposals) < policy.fresh_until_proposals:
-        return build_fresh_request(proposals)
+    if len(proposals) < policy.full_until_proposals:
+        return build_incremental_request(prior, proposals, len(proposals))
     return build_incremental_request(prior, proposals, policy.representatives)
-
-
-def build_fresh_request(
-    proposals: Sequence[SettleProposalDto],
-) -> tuple[SettleRequestDto, tuple[AgendaDto, ...]]:
-    """명제 전부를 출발점 없이 넣습니다.
-
-    직전 소속을 출발점으로 주면 회의 초반에 잘게 쪼갠 결이 끝까지 남아서, 명제가 적을 때는 새로 확정합니다.
-    직전 안건 id 는 결과를 풀 때 소속 겹침으로 잇습니다.
-    """
-    request = SettleRequestDto(
-        proposals=tuple(sorted(proposals, key=lambda p: p.last_sequence)),
-        prior_titles=(),
-        prior_members=(),
-    )
-    return request, ()
 
 
 def build_incremental_request(

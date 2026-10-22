@@ -4,14 +4,16 @@ from heymoa.application.dto.agendas import (
     SettleAnswerDto,
     SettledAgendaDto,
     SettleProposalDto,
+    SettleRequestDto,
 )
 from heymoa.application.identifiers.tsid import Tsid, new_tsid
 from heymoa.application.services.agendas.inputs import (
-    build_fresh_request,
     build_incremental_request,
+    build_settle_request,
 )
 from heymoa.application.services.agendas.resolve import to_note_agendas
 from heymoa.domain.value_objects.proposal import ProposalKind
+from heymoa.infrastructure.policies.loading import load_policies
 
 P = [new_tsid() for _ in range(8)]
 A, B, PLAN = new_tsid(), new_tsid(), new_tsid()
@@ -44,20 +46,30 @@ def test_incremental_sends_recent_representatives_and_unassigned() -> None:
     assert [p.id for p in request.proposals] == [P[2], P[3], P[4], P[5]]
 
 
-def test_fresh_request_has_no_anchor() -> None:
-    request, numbering = build_fresh_request([_proposal(i) for i in range(6)])
-    assert (request.prior_titles, request.prior_members, numbering) == ((), (), ())
+def test_below_full_threshold_sends_every_proposal_with_prior_members() -> None:
+    policy = load_policies().agendas.model_copy(update={"full_until_proposals": 7})
+    request, numbering = build_settle_request(PRIOR, [_proposal(i) for i in range(6)], policy)
+    assert (len(request.prior_members), numbering) == (6, PRIOR.agendas)
+
+
+def test_no_prior_agendas_sends_every_proposal_without_anchor() -> None:
+    request, numbering = _unanchored(6)
+    assert (len(request.proposals), request.prior_titles, numbering) == (6, (), ())
+
+
+def _unanchored(count: int) -> tuple[SettleRequestDto, tuple[AgendaDto, ...]]:
+    return build_incremental_request(NoteAgendasDto(5, ()), [_proposal(i) for i in range(count)], 2)
 
 
 def test_renumbered_agenda_keeps_id_by_overlap() -> None:
-    request, numbering = build_fresh_request([_proposal(i) for i in range(5)])
+    request, numbering = _unanchored(5)
     answer = _answer([(7, "예산안")], [(i, 7) for i in range(4)] + [(4, None)])
     result = to_note_agendas(PRIOR, numbering, request, answer, P[:5], 9)
     assert [(a.agenda_id, a.title) for a in result.agendas if a.proposal_ids] == [(A, "예산안")]
 
 
 def test_agenda_left_without_members_is_dropped() -> None:
-    request, numbering = build_fresh_request([_proposal(i) for i in range(6)])
+    request, numbering = _unanchored(6)
     answer = _answer([(7, "예산")], [(i, 7) for i in range(6)])
     result = to_note_agendas(PRIOR, numbering, request, answer, P[:6], 9)
     assert [a.agenda_id for a in result.agendas] == [A]
@@ -71,7 +83,7 @@ def test_unsent_members_follow_their_merged_agenda() -> None:
 
 
 def test_unmatched_agenda_becomes_new_ref() -> None:
-    request, numbering = build_fresh_request([_proposal(6)])
+    request, numbering = build_incremental_request(NoteAgendasDto(5, ()), [_proposal(6)], 2)
     answer = _answer([(9, "새 안건")], [(6, 9)])
     result = to_note_agendas(PRIOR, numbering, request, answer, [P[6]], 9)
     assert [a.ref for a in result.agendas if a.proposal_ids] == ["new-9"]
