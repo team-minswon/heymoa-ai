@@ -1,0 +1,35 @@
+access: public
+collected_by: AMI 프로젝트 주석자가 전사하고 요약
+description: '`ami-meetings-171` 의 회의 12개에 두 계열이 뽑은 내용 단위 정답을 붙였습니다(APP-1300).
+
+  화자는 채널 문자이고 겹친 발화의 끝 시각이 밀려 있어, 내용 처리 성능으로만 읽습니다.
+
+  - language: en
+
+  - gold: gold-v1 (`gold/gold-v1/units.parquet`)
+
+  - gold_families: sol gpt-6-sol medium · sonnet sonnet
+
+  - gold_prompts: extract 67059c703af0 · cover 0b53449eb6d3
+
+  - gold_reason: 첫 버전. 회의 5개 실측 뒤 지시문 확정, 일치는 담김·일부 담김
+
+  - ceiling: sol 0.81 · sonnet 0.77
+
+  - split: holdout, 시리즈 단위, seed 0, holdout_share 0.3
+
+  - out_of_range_units: 0
+
+  '
+fetch: '`uv run python -m benchmarks storage fetch --dataset ami-en-live-gold-holdout-12
+  <지문>` 으로 받습니다. 지문은 `storage upload-dataset` 이 출력합니다'
+format: parquet
+license: CC BY 4.0
+name: ami-en-live-gold-holdout-12
+redistributable: true
+size: 12
+source: 'AMI Meeting Corpus AMI Manual Annotations 1.7 (2014-06-16). CC BY 4.0 이라
+  쓸 때 출처를 밝힙니다. 원천: http://corpus.amiproject.org/'
+tier: silver
+unit: meeting
+visibility: full
