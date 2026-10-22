@@ -15,7 +15,7 @@ from heymoa.infrastructure.persistence.search.fused_transcript_reader import Fus
 from heymoa.infrastructure.persistence.search.proposal_search_dao import ProposalSearchDao
 
 NOTE = "0NOTE00000001"
-SCOPE = NoteScopeVo("0WS00000001", (NOTE,))
+SCOPE = NoteScopeVo((NOTE,))
 PATHS = ["transcript", "indexed-notes", "proposal"]
 
 

@@ -136,9 +136,7 @@ async def _search(
     턴이 됩니다. 넓힌 것은 결과의 회의가 `read_notes` 에 서는 것으로 사용자에게 알립니다.
     """
     if chosen:
-        return await search.find_similar(
-            NoteScopeVo(context.turn.workspace_id, chosen), query, want
-        )
+        return await search.find_similar(NoteScopeVo(chosen), query, want)
     return await search_scope_first(search, allowed, context.turn, query, want)
 
 
@@ -278,7 +276,7 @@ async def _near_lines(
     query = " ".join(looking_for.split())
     if not query:
         return [], ""
-    scope = NoteScopeVo(context.turn.workspace_id, (snapshot.note_id,))
+    scope = NoteScopeVo((snapshot.note_id,))
     try:
         hits = await context.read(search.find_similar(scope, query, budget.hits + len(window)))
     except DomainError as error:
