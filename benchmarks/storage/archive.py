@@ -7,6 +7,7 @@
 """
 
 import json
+import shutil
 import tempfile
 from collections.abc import Callable, Iterable
 from dataclasses import asdict, dataclass
@@ -15,7 +16,8 @@ from enum import StrEnum
 from pathlib import Path
 
 from benchmarks.cassette.store import FileCassette
-from benchmarks.datasets.fingerprint import BodyCheck
+from benchmarks.datasets.card import load_card
+from benchmarks.datasets.fingerprint import BodyCheck, dataset_fingerprint, load_index_rows
 from benchmarks.experiment.manifest import ExperimentRecord, now
 from benchmarks.experiment.recording import ExperimentFolder
 from benchmarks.settings import BenchmarkEnv
@@ -30,6 +32,9 @@ ClientFactory = Callable[[BenchmarkEnv], AwsClients]
 """`.env` 값으로 AWS 클라이언트를 엽니다. 실제로는 `open_clients` 이고 테스트는 메모리 대역을 넘깁니다."""
 
 NO_BUCKET = "BENCHMARK_RESULTS_BUCKET 이 비어 원격 보관을 안 했습니다"
+
+_META = "meta"
+"""데이터셋 스냅숏 안에서 카드·색인 사본이 사는 자리입니다. store 본문은 이 이름을 쓰지 않습니다."""
 
 _INDEX_FIELDS = (
     "run",
@@ -162,10 +167,38 @@ class ResultArchive:
     def fetch_dataset(self, dataset: str, fingerprint: str, datasets: Path) -> Path:
         """지문으로 보관한 스냅숏을 `<datasets>/store/<데이터셋>/` 으로 받습니다. 실패는 `fetch_run` 과 같습니다."""
         self._layout.dataset_prefix(dataset, fingerprint)
-        return _fetch_into(
+        target = _fetch_into(
             datasets / "store" / dataset,
             lambda at: self._store().fetch_dataset(dataset, fingerprint, at),
         )
+        _place_meta(target / _META, datasets, dataset)
+        return target
+
+    def upload_dataset(self, dataset: str, datasets: Path) -> tuple[str, tuple[StoredObject, ...]]:
+        """실행 없이 데이터셋 하나를 지문 자리에 올립니다. 카드·색인 사본을 `meta/` 에 곁들입니다.
+
+        store 는 버킷에 없는 키만 올립니다. 정답 버전(`gold/<버전>/`)을 더하면 그 키만 새로 올라갑니다.
+        카드는 정답 버전을 적느라 지문이 같아도 바뀌므로 사본은 매번 다시 올립니다.
+
+        Returns:
+            지문과 올린 객체입니다. 받을 때 `fetch --dataset <이름> <지문>` 에 씁니다.
+
+        Raises:
+            CardNotFoundError, FileNotFoundError: 카드·색인·store 가 로컬에 없습니다.
+            StorageError: 버킷에 올리지 못했습니다.
+        """
+        card = load_card(dataset, root=datasets)
+        fingerprint = dataset_fingerprint(card, load_index_rows(card, root=datasets))
+        source = datasets / "store" / dataset
+        if not source.is_dir():
+            raise FileNotFoundError(f"올릴 store 가 없습니다: {source}")
+        store = self._store()
+        snapshot = store.upload_dataset(dataset, fingerprint, source) or ()
+        meta = {f"{_META}/card.yaml": datasets / "cards" / f"{dataset}.yaml"} | {
+            f"{_META}/index/{path.name}": path
+            for path in sorted((datasets / "index" / dataset).glob("*.jsonl"))
+        }
+        return fingerprint, (*snapshot, *store.overwrite_dataset_files(dataset, fingerprint, meta))
 
     def fetch_cassettes(self, folder: Path, cassettes: Path) -> tuple[str, ...]:
         """결과 폴더의 manifest 가 적은 카세트 중 로컬에 없는 것을 받습니다.
@@ -304,6 +337,21 @@ def _started_at(record: ExperimentRecord) -> datetime:
     if not record.started_at:
         raise StorageError("manifest 에 started_at 이 없어 lane 색인 이름을 정할 수 없습니다.")
     return datetime.fromisoformat(record.started_at)
+
+
+def _place_meta(meta: Path, datasets: Path, dataset: str) -> None:
+    """함께 받은 카드·색인 사본을 제자리로 옮깁니다. 로컬에 이미 있으면 레포의 것을 그대로 둡니다."""
+    if not meta.is_dir():
+        return
+    card = datasets / "cards" / f"{dataset}.yaml"
+    index = datasets / "index" / dataset
+    if (meta / "card.yaml").is_file() and not card.exists():
+        card.parent.mkdir(parents=True, exist_ok=True)
+        (meta / "card.yaml").replace(card)
+    if (meta / "index").is_dir() and not index.exists():
+        index.parent.mkdir(parents=True, exist_ok=True)
+        (meta / "index").replace(index)
+    shutil.rmtree(meta)
 
 
 def _fetch_into(target: Path, fetch: Callable[[Path], object]) -> Path:

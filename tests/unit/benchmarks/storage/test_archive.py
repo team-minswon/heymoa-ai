@@ -301,3 +301,65 @@ def test_데이터셋을_지문으로_받아_store_에_둔다(
     archive.fetch_dataset(DATASET, "fp1", datasets)
 
     assert (datasets / "store" / DATASET / "sessions.parquet").is_file()
+
+
+def _local_dataset(root: Path, name: str = "ami-meetings-171") -> Path:
+    """레포의 카드·색인을 옮기고 store 에 정답 버전 하나를 둡니다."""
+    repo = Path("datasets")
+    (root / "cards").mkdir(parents=True)
+    (root / "cards" / f"{name}.yaml").write_bytes((repo / "cards" / f"{name}.yaml").read_bytes())
+    (root / "index" / name).mkdir(parents=True)
+    for path in (repo / "index" / name).glob("*.jsonl"):
+        (root / "index" / name / path.name).write_bytes(path.read_bytes())
+    store = root / "store" / name
+    (store / "gold" / "gold-v1").mkdir(parents=True)
+    (store / "sessions.parquet").write_bytes(b"sessions")
+    (store / "gold" / "gold-v1" / "units.parquet").write_bytes(b"units")
+    return root
+
+
+def test_데이터셋을_올리고_빈_자리에서_받으면_store_카드_색인이_제자리에_선다(
+    s3: MemoryS3, tmp_path: Path
+) -> None:
+    archive = _archive(s3)
+    fingerprint, _ = archive.upload_dataset("ami-meetings-171", _local_dataset(tmp_path / "a"))
+    empty = tmp_path / "b"
+
+    archive.fetch_dataset("ami-meetings-171", fingerprint, empty)
+
+    assert sorted(p.relative_to(empty).as_posix() for p in empty.rglob("*") if p.is_file()) == [
+        "cards/ami-meetings-171.yaml",
+        "index/ami-meetings-171/meeting.jsonl",
+        "store/ami-meetings-171/gold/gold-v1/units.parquet",
+        "store/ami-meetings-171/sessions.parquet",
+    ]
+
+
+def test_받을_때_로컬_카드가_있으면_레포의_카드를_둔다(s3: MemoryS3, tmp_path: Path) -> None:
+    archive = _archive(s3)
+    fingerprint, _ = archive.upload_dataset("ami-meetings-171", _local_dataset(tmp_path / "a"))
+    local = tmp_path / "b"
+    (local / "cards").mkdir(parents=True)
+    (local / "cards" / "ami-meetings-171.yaml").write_text("레포 카드", encoding="utf-8")
+
+    archive.fetch_dataset("ami-meetings-171", fingerprint, local)
+
+    assert (local / "cards" / "ami-meetings-171.yaml").read_text(encoding="utf-8") == "레포 카드"
+
+
+def test_정답_버전을_더해_다시_올리면_새_키와_카드_사본만_올린다(
+    s3: MemoryS3, tmp_path: Path
+) -> None:
+    archive = _archive(s3)
+    root = _local_dataset(tmp_path / "a")
+    archive.upload_dataset("ami-meetings-171", root)
+    (root / "store" / "ami-meetings-171" / "gold" / "gold-v2").mkdir()
+    (root / "store" / "ami-meetings-171" / "gold" / "gold-v2" / "units.parquet").write_bytes(b"v2")
+
+    fingerprint, stored = archive.upload_dataset("ami-meetings-171", root)
+
+    assert sorted(o.key.split(f"{fingerprint}/", 1)[1] for o in stored) == [
+        "gold/gold-v2/units.parquet",
+        "meta/card.yaml",
+        "meta/index/meeting.jsonl",
+    ]
