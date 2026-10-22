@@ -9,6 +9,7 @@ from dataclasses import dataclass
 
 from heymoa.application.services.chat.chat_message_service import ChatMessageService
 from heymoa.application.services.chat.turn_run_service import TurnRunService
+from heymoa.application.services.internal_search_service import InternalSearchService
 from heymoa.application.services.prompt_version_service import PromptVersionService
 from heymoa.presentation.internal_auth import InternalAuth
 
@@ -26,6 +27,9 @@ class Services:
     """턴을 백그라운드로 돌리는 자리입니다. 종료 때 lifespan 이 여기를 기다립니다."""
 
     prompts: PromptVersionService
+
+    internal_search: InternalSearchService
+    """server 가 외부 에이전트 대신 부르는 검색입니다."""
 
     auth: InternalAuth = InternalAuth()
     """내부 경로 호출자 확인입니다. 기본값은 기존 경로를 막지 않고, 항상 막는 경로는 전부 거절합니다."""

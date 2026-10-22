@@ -7,7 +7,7 @@
 
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
-from typing import Any
+from typing import Any, cast
 
 import httpx
 import redis.asyncio as valkey
@@ -181,6 +181,7 @@ def _services(
         ),
         turns=turns,
         prompts=PromptVersionService(PromptVersionDao(database)),
+        internal_search=cast(Any, None),  # 도구 승인 통합 테스트라 검색 경로를 부르지 않습니다
     )
 
 

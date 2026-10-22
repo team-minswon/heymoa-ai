@@ -52,6 +52,7 @@ def build(settings: Settings | None = None) -> FastAPI:
                     heartbeat=assembled.turn_heartbeat,
                 ),
                 prompts=assembled.prompts,
+                internal_search=assembled.internal_search,
                 auth=InternalAuth(
                     resolved.server.internal_token.get_secret_value(),
                     resolved.runtime.internal_auth_enforced,

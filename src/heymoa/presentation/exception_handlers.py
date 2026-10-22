@@ -16,6 +16,7 @@ from starlette.status import (
     HTTP_400_BAD_REQUEST,
     HTTP_401_UNAUTHORIZED,
     HTTP_404_NOT_FOUND,
+    HTTP_424_FAILED_DEPENDENCY,
     HTTP_429_TOO_MANY_REQUESTS,
     HTTP_500_INTERNAL_SERVER_ERROR,
     HTTP_503_SERVICE_UNAVAILABLE,
@@ -24,18 +25,27 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from heymoa.application.policies.failures import CAPACITY, DRAINING, INTERNAL, NOT_FOUND, code_of
 from heymoa.application.services.failure_sites import failure_where
-from heymoa.domain.exceptions import CapacityError, DomainError
+from heymoa.domain.exceptions import (
+    CapacityError,
+    DomainError,
+    SearchLimitError,
+    SearchUnavailableError,
+)
 from heymoa.presentation.internal_auth import InternalTokenRejectedError
 from heymoa.presentation.schemas.errors import ErrorResponse
 
 __all__ = [
     "INVALID_REQUEST",
+    "SEARCH_UNAVAILABLE",
     "UNAUTHORIZED",
     "install",
 ]
 
 INVALID_REQUEST = "INVALID_REQUEST"
 """검증 실패 전용입니다. 도메인 실패의 코드 표는 `policies/failures.py`입니다."""
+
+SEARCH_UNAVAILABLE = "SEARCH_UNAVAILABLE"
+"""검색 경로에서만 냅니다. `policies/failures.py` 의 표는 채팅 프레임과 공용이라 거기 두지 않습니다."""
 
 UNAUTHORIZED = "UNAUTHORIZED"
 """내부 토큰이 없거나 틀렸습니다. 어느 쪽인지는 응답에 싣지 않습니다."""
@@ -156,7 +166,18 @@ class _ReplyUnexpected:
             await response(scope, receive, send)
 
 
+_SEARCH_REPLIES: tuple[tuple[type[DomainError], _Reply], ...] = (
+    (SearchUnavailableError, _Reply(HTTP_424_FAILED_DEPENDENCY, SEARCH_UNAVAILABLE)),
+    (SearchLimitError, _Reply(HTTP_400_BAD_REQUEST, INVALID_REQUEST)),
+)
+"""검색을 못 쓸 때 5xx 를 내지 않는 까닭은 `CAPACITY` 가 429 인 까닭과 같습니다(`_DOMAIN_STATUS`).
+임베딩이 잠깐 멈춘 동안의 검색 실패로 같은 태스크의 채팅·실시간·분석까지 빠지면 안 됩니다."""
+
+
 def _reply_for(exc: DomainError) -> _Reply:
+    for kind, reply in _SEARCH_REPLIES:
+        if isinstance(exc, kind):
+            return reply
     code = code_of(exc)
     return _Reply(_DOMAIN_STATUS.get(code, HTTP_500_INTERNAL_SERVER_ERROR), code)
 

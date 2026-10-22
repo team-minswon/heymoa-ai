@@ -25,6 +25,7 @@ def app_with(
     chat: Any = None,
     turns: TurnRunService | None = None,
     prompts: Any = None,
+    search: Any = None,
     auth: InternalAuth | None = None,
     lab_routes: bool = False,
 ) -> FastAPI:
@@ -37,6 +38,7 @@ def app_with(
         chat=chat,
         turns=turns or TurnRunService(Stream(), entry_of, turn_timeout_seconds=60.0),
         prompts=prompts,
+        internal_search=search,
         auth=auth or InternalAuth(),
     )
 

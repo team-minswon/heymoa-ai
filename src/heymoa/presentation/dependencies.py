@@ -11,6 +11,7 @@ from fastapi.security import APIKeyHeader
 
 from heymoa.application.services.chat.chat_message_service import ChatMessageService
 from heymoa.application.services.chat.turn_run_service import TurnRunService
+from heymoa.application.services.internal_search_service import InternalSearchService
 from heymoa.application.services.prompt_version_service import PromptVersionService
 from heymoa.presentation.internal_auth import (
     INTERNAL_TOKEN_HEADER,
@@ -22,6 +23,7 @@ from heymoa.presentation.services import Services
 __all__ = [
     "STATE_KEY",
     "ChatDep",
+    "InternalSearchDep",
     "PromptsDep",
     "TurnRunServiceDep",
     "check_internal_token",
@@ -57,6 +59,13 @@ async def get_prompts(services: ServicesDep) -> PromptVersionService:
 
 
 PromptsDep = Annotated[PromptVersionService, Depends(get_prompts)]
+
+
+async def get_internal_search(services: ServicesDep) -> InternalSearchService:
+    return services.internal_search
+
+
+InternalSearchDep = Annotated[InternalSearchService, Depends(get_internal_search)]
 
 
 _token_header = APIKeyHeader(
