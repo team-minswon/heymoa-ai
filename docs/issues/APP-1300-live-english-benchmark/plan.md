@@ -150,7 +150,9 @@ flowchart LR
 ### 14. 확정
 
 - 바꾸는 것: `prompts/en/live.yml`
-- 검증: 주입 없는 `language: en` 정의로 replay 해 13단계 후보와 같은 산출인지
+- 검증: 구독 학생은 녹음이 남지 않아 재생할 수 없다. 그래서 상위 spec 4 의 「운영 동등 실행」(OpenRouter, 유료)을
+  여기서 녹음으로 한 번 돈다 — 채택 후보를 주입한 정의로 `mode: record`, 이어서 주입 없는 `language: en` 정의로
+  같은 녹음을 `mode: replay` 해 산출이 같은지 본다. **유료라 금액을 정해 사용자 승인을 받은 뒤 띄운다**
 
 ## 마지막 관문
 
