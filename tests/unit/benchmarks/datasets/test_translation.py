@@ -1,0 +1,168 @@
+"""번역 셋 도구를 가짜 번역기·의미 대조로 돌려 봅니다. 구독 호출은 하지 않습니다."""
+
+import json
+from pathlib import Path
+from typing import Any
+
+from benchmarks.datasets.translation.case import (
+    TranslationPrompts,
+    TranslationStatus,
+    translate_case,
+)
+from benchmarks.datasets.translation.dataset import TranslationRelease, translate_dataset
+from benchmarks.datasets.translation.leaves import korean_leaves
+from benchmarks.grading.models.families import Family
+
+PROMPTS = TranslationPrompts("translate", "meaning")
+DOCUMENT = {
+    "case": {
+        "session_id": "s1",
+        "utterances": [
+            {"sequence": 1, "speaker": "진행자", "text": "금요일에 배포합니다."},
+            {"sequence": 2, "speaker": "지호", "text": "완료율은 64%입니다."},
+        ],
+    },
+    "expect": {
+        "coverage": ["결제 승인"],
+        "events": [{"kind": "DECISION", "must_mention": ["금요일"]}],
+    },
+}
+ENGLISH = {
+    "진행자": "Moderator",
+    "금요일에 배포합니다.": "We ship on Friday.",
+    "지호": "Jiho",
+    "완료율은 64%입니다.": "The completion rate is 64%.",
+    "금요일": "Friday",
+}
+
+
+class FakeFamilies:
+    """번역은 표대로, 의미 대조는 정해 둔 횟수만큼 지적합니다."""
+
+    def __init__(self, table: dict[str, str], meaning_failures: int = 0) -> None:
+        self.table = table
+        self.meaning_failures = meaning_failures
+        self.translations = 0
+
+    async def ask(self, family: Family, system: str, human: str, schema: dict[str, Any]) -> Any:
+        if system == "translate":
+            self.translations += 1
+            items = [line.split(" ", 2) for line in human.split("\n\n")[0].splitlines()[1:]]
+            return {"translations": [{"id": i, "text": self.table.get(t, t)} for i, _, t in items]}
+        if self.meaning_failures:
+            self.meaning_failures -= 1
+            return {"problems": [{"id": "T1", "kind": "name", "note": "the label changed"}]}
+        return {"problems": []}
+
+
+def test_번역할_칸은_한글이_든_문자열이고_분류_꼬리표는_뺀다() -> None:
+    assert [leaf.field for leaf in korean_leaves(DOCUMENT)] == [
+        "case.utterances.speaker",
+        "case.utterances.text",
+        "case.utterances.speaker",
+        "case.utterances.text",
+        "expect.events.must_mention",
+    ]
+
+
+async def test_번역은_한글_칸만_바꾸고_나머지는_원본_그대로다() -> None:
+    result = await translate_case(FakeFamilies(ENGLISH).ask, PROMPTS, DOCUMENT)
+
+    assert result.document == {
+        "case": {
+            "session_id": "s1",
+            "utterances": [
+                {"sequence": 1, "speaker": "Moderator", "text": "We ship on Friday."},
+                {"sequence": 2, "speaker": "Jiho", "text": "The completion rate is 64%."},
+            ],
+        },
+        "expect": {
+            "coverage": ["결제 승인"],
+            "events": [{"kind": "DECISION", "must_mention": ["Friday"]}],
+        },
+    }
+
+
+async def test_한글이_남은_번역은_다시_번역하고_끝내_남으면_실패다() -> None:
+    fake = FakeFamilies({})
+
+    result = await translate_case(fake.ask, PROMPTS, DOCUMENT)
+
+    assert (result.status, fake.translations) == (TranslationStatus.FAILED, 2)
+
+
+async def test_기대_문구가_영어_전사에_두_번_없으면_사람_검토로_넘긴다() -> None:
+    table = ENGLISH | {"금요일": "Fri."}
+    fake = FakeFamilies(table)
+
+    result = await translate_case(fake.ask, PROMPTS, DOCUMENT)
+
+    assert result.status is TranslationStatus.REVIEW
+
+
+async def test_의미_대조에_한_번_걸리면_다시_번역해_통과할_수_있다() -> None:
+    result = await translate_case(FakeFamilies(ENGLISH, meaning_failures=1).ask, PROMPTS, DOCUMENT)
+
+    assert result.status is TranslationStatus.DONE
+
+
+async def test_의미_대조에_두_번_걸리면_사람_검토로_넘긴다() -> None:
+    result = await translate_case(FakeFamilies(ENGLISH, meaning_failures=2).ask, PROMPTS, DOCUMENT)
+
+    assert result.status is TranslationStatus.REVIEW
+
+
+def _dataset(root: Path) -> Path:
+    samples = root / "samples" / "tiny-ko-1"
+    (samples / "expect").mkdir(parents=True)
+    (samples / "s1.json").write_text(json.dumps(DOCUMENT["case"], ensure_ascii=False), "utf-8")
+    (samples / "expect" / "s1.json").write_text(
+        json.dumps(DOCUMENT["expect"], ensure_ascii=False), "utf-8"
+    )
+    (root / "index" / "tiny-ko-1").mkdir(parents=True)
+    (root / "index" / "tiny-ko-1" / "session.jsonl").write_text(
+        json.dumps({"session_id": "s1", "content_sha": "old"}) + "\n", "utf-8"
+    )
+    (root / "cards").mkdir()
+    (root / "cards" / "tiny-ko-1.yaml").write_text(
+        "name: tiny-ko-1\nunit: session\nsize: 1\nvisibility: full\naccess: public\n"
+        "redistributable: true\nfetch: x\nformat: json\ntier: bronze\nlicense: x\nsource: x\n"
+        "collected_by: x\n",
+        "utf-8",
+    )
+    return root
+
+
+async def test_번역_셋을_새_이름으로_쓰고_원본은_고치지_않는다(tmp_path: Path) -> None:
+    root = _dataset(tmp_path)
+    before = (root / "samples" / "tiny-ko-1" / "s1.json").read_bytes()
+
+    await translate_dataset(
+        FakeFamilies(ENGLISH).ask,
+        PROMPTS,
+        root,
+        "tiny-ko-1",
+        "tiny-en-1",
+        TranslationRelease("tr-v1", ""),
+        lambda _name, _result: None,
+    )
+
+    assert (root / "samples" / "tiny-ko-1" / "s1.json").read_bytes() == before
+
+
+async def test_사람_검토로_넘긴_케이스는_셋에_넣지_않는다(tmp_path: Path) -> None:
+    root = _dataset(tmp_path)
+
+    await translate_dataset(
+        FakeFamilies(ENGLISH, meaning_failures=2).ask,
+        PROMPTS,
+        root,
+        "tiny-ko-1",
+        "tiny-en-1",
+        TranslationRelease("tr-v1", ""),
+        lambda _name, _result: None,
+    )
+
+    assert (root / "translation-review" / "tiny-en-1" / "s1.json").is_file() and not (
+        root / "cards" / "tiny-en-1.yaml"
+    ).exists()
