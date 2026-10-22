@@ -119,9 +119,16 @@ class LangChainAgendaSettler:
         output = _parse_output(response)
         if output is None or not output.members:
             return None
-        if output.has_unknown_proposals(request):
+        if unknown := output.unknown_proposals(request):
             self._references.report_unknown(self._call_site)
-            return None
+            logger.warning(
+                "안건 확정 없는 명제 번호: call=%s labels=%s",
+                self._call_site,
+                ",".join(unknown[:10]),
+            )
+            # 쓸 소속이 하나도 없을 때만 빈 답으로 보고 다시 부릅니다
+            if len(unknown) == len(output.members):
+                return None
         try:
             return self._answer_reader(output, request)
         except ValueError:

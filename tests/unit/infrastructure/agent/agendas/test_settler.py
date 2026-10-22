@@ -184,12 +184,19 @@ async def test_캐시_키는_호출_지점마다_갈린다() -> None:
     assert keys[0].startswith("live-agenda:") and keys[1].startswith("live-agenda-close:")
 
 
-async def test_입력에_없는_명제_번호가_섞인_답은_통째로_다시_부른다() -> None:
+async def test_입력에_없는_명제_번호는_그_소속만_깎고_다시_부르지_않는다() -> None:
+    """답을 통째로 버리면 긴 회의에서 한 주기에 세 번 부르고도 안건이 안 바뀝니다."""
     unknown = {**SETTLED, "members": [*SETTLED["members"], {"p": "P9", "agenda": 1}]}
-    model = Model(unknown, SETTLED)
+    model = Model(unknown)
+    expected = await _settler(Model(SETTLED)).settle_agendas(REQUEST, "run")
+    answer = await _settler(model).settle_agendas(REQUEST, "run")
+    assert (model.calls, answer) == (1, expected)
+
+
+async def test_입력에_없는_명제_번호가_섞인_답을_센다() -> None:
+    unknown = {**SETTLED, "members": [*SETTLED["members"], {"p": "P9", "agenda": 1}]}
     references = Mock(spec=UnknownReferenceObserver)
-    answer = await _settler(model, references=references).settle_agendas(REQUEST, "run")
-    assert (model.calls, answer is not None) == (2, True)
+    await _settler(Model(unknown), references=references).settle_agendas(REQUEST, "run")
     references.report_unknown.assert_called_once_with("live-agenda")
 
 
