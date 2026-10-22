@@ -4,6 +4,7 @@ import pytest
 
 from heymoa.application.dto.live import ClassificationResultDto
 from heymoa.infrastructure.agent.live.classifier import build_live_context_classifier
+from heymoa.infrastructure.agent.live.model_io.phrases import LivePhrases
 from heymoa.infrastructure.config.settings import LlmSettings
 from heymoa.infrastructure.llm.prompts import StaticPrompts
 from heymoa.infrastructure.llm.registry import ModelRegistry
@@ -44,6 +45,7 @@ async def test_public_live_context_smoke는_실제_openai로_공개_진단_datas
         policies.live.context,
         index,
         window_lines=policies.live.max_context_segments,
+        phrases=LivePhrases.from_phrases(policies.phrases),
         model_observer=model_observer,
     )
     judge = build_live_context_judge(api_key, settings.base_url)

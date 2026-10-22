@@ -16,7 +16,11 @@ from heymoa.infrastructure.agent.live.model_io.output import (
     build_output_schema,
     parse_output,
 )
+from heymoa.infrastructure.agent.live.model_io.phrases import LivePhrases
 from heymoa.infrastructure.llm.tokenizer import TiktokenCodec
+from heymoa.infrastructure.policies.loading import load_policies
+
+PHRASES = LivePhrases.from_phrases(load_policies().phrases)
 
 MAX_BATCH_LINES = 40
 MAX_SLOTS = 12
@@ -37,7 +41,7 @@ def _walk(node: Any) -> list[dict[str, Any]]:
 
 
 def _schema() -> dict[str, Any]:
-    return build_output_schema(MAX_BATCH_LINES, MAX_SLOTS, MAX_ITEMS, MAX_WINDOW_LINES)
+    return build_output_schema(MAX_BATCH_LINES, MAX_SLOTS, MAX_ITEMS, MAX_WINDOW_LINES, PHRASES)
 
 
 def _create(**extra: object) -> dict[str, Any]:
@@ -103,7 +107,7 @@ def test_인자가_정책_상수뿐이라_cycle_값이_들어갈_자리가_없�
         policy.max_window_lines,
     )
 
-    assert build_output_schema(*arguments) == build_output_schema(*arguments)
+    assert build_output_schema(*arguments, PHRASES) == build_output_schema(*arguments, PHRASES)
 
 
 def test_같은_인자면_같은_스키마를_재사용한다() -> None:
@@ -224,7 +228,7 @@ def test_안건과_질의는_새_명제로_만들지_않습니다() -> None:
     assert len(_parse(creates=[_create(kind="AGENDA")]).dropped) == 1
     assert len(_parse(creates=[_create(kind="QUESTION")]).dropped) == 1
 
-    schema = build_output_schema(40, 12, 7, 40)
+    schema = build_output_schema(40, 12, 7, 40, PHRASES)
     kinds = schema["schema"]["$defs"]["Create"]["properties"]["kind"]["enum"]
     assert kinds == ["DECISION", "ACTION_ITEM", "ISSUE", "STATUS_REPORT", "INSIGHT"]
 

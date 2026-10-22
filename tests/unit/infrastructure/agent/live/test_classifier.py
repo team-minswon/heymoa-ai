@@ -27,11 +27,14 @@ from heymoa.infrastructure.agent.live.classifier import (
     build_live_context_classifier,
 )
 from heymoa.infrastructure.agent.live.model_io.output import RawOutput
+from heymoa.infrastructure.agent.live.model_io.phrases import LivePhrases
 from heymoa.infrastructure.llm.prompts import StaticPrompts
 from heymoa.infrastructure.llm.registry import ModelRegistry
 from heymoa.infrastructure.observability.live_classifier import LiveClassifierObserver
 from heymoa.infrastructure.policies.loading import load_policies
 from tests.doubles.ports import SnapshotShortlistIndex
+
+PHRASES = LivePhrases.from_phrases(load_policies().phrases)
 
 DEPLOYED = load_policies().live.context
 SPEC = NodeSpec(model="test/model-v1", effort=Effort.NONE, prompt="live/context")
@@ -170,6 +173,7 @@ def _classifier(
         prompts,
         WordCodec(),
         selected_policy,
+        phrases=PHRASES,
         index=SnapshotShortlistIndex(_snapshot().proposals),
         model_observer=model_observer,
     )
@@ -416,6 +420,7 @@ def test_policy와_model_spec의_prompt가_다르면_조립을_거부한다() ->
             PROMPTS,
             WordCodec(),
             ClassificationPolicy(),
+            phrases=PHRASES,
             index=SnapshotShortlistIndex(),
         )
 
@@ -446,6 +451,7 @@ async def test_production_factory는_canonical_model과_tokenizer를_같이_조�
         StaticPrompts({DEPLOYED.prompt: "system prompt"}),
         DEPLOYED,
         SnapshotShortlistIndex(_snapshot().proposals),
+        phrases=PHRASES,
         window_lines=40,
     )
 
@@ -479,6 +485,7 @@ async def test_production_factory는_주입한_tokenizer를_graph와_공유한�
         StaticPrompts({DEPLOYED.prompt: "system prompt"}),
         DEPLOYED,
         SnapshotShortlistIndex(_snapshot().proposals),
+        phrases=PHRASES,
         window_lines=40,
         tokenizer=WordCodec(),
     )

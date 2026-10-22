@@ -24,6 +24,7 @@ from tests.factories.policies import LANE
 from tests.unit.application.live.dispatch.data import PAYLOAD, RUN, FakeApplyRequestWriter, _RunKeys
 from tests.unit.application.live.dispatch.fakes import _service
 from tests.unit.infrastructure.agent.live.test_classifier import (
+    PHRASES,
     SPEC,
     CapturingModel,
     RecordingModelObserver,
@@ -78,11 +79,12 @@ def _classifier(
         PROMPTS,
         WordCodec(),
         ClassificationPolicy(max_window_tokens=300),
+        phrases=PHRASES,
         index=SnapshotShortlistIndex(_snapshot().proposals),
         model_observer=cast(Any, observer),
         precision=None
         if judge_model is None
-        else ModelPrecisionJudge(cast(BaseChatModel, judge_model), spec, PROMPTS),
+        else ModelPrecisionJudge(cast(BaseChatModel, judge_model), spec, PROMPTS, PHRASES),
     )
 
 
