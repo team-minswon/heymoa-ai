@@ -37,7 +37,7 @@ from benchmarks.datasets.fingerprint import (
     sample_split,
 )
 from benchmarks.experiment.adapters import ADAPTERS, CASE_LOADERS
-from benchmarks.experiment.definition import Experiment, Workflow
+from benchmarks.experiment.definition import Experiment, Student, Workflow
 from benchmarks.experiment.manifest import (
     ExperimentRecord,
     call_site_settings,
@@ -54,6 +54,7 @@ from benchmarks.experiment.preflight import NotReadyError, Workspace, require_re
 from benchmarks.experiment.recording import ExperimentFolder, folder_name, next_sequence
 from benchmarks.experiment.workflows.port import CaseSet, RunContext, SearchIndex, WorkflowAdapter
 from benchmarks.languages import load_language_pack
+from benchmarks.meeting_links.codex import CodexRegistry
 from benchmarks.report.comparison.alignment import require_comparable
 from benchmarks.report.comparison.baseline import fetch_baseline
 from benchmarks.settings import BenchmarkSettings
@@ -138,6 +139,7 @@ async def run_experiment(
                     loaded,
                     settings,
                     workspace.index_database if experiment.needs_index else "",
+                    experiment.student,
                 ),
                 recording,
                 gateway,
@@ -168,12 +170,12 @@ def _require_baseline(
 
 
 def _budget_of(experiment: Experiment, workspace: Workspace) -> Budget | None:
-    """과금되는 실행의 조건입니다. 재생은 과금되지 않습니다.
+    """과금되는 실행의 조건입니다. 재생과 구독 학생은 과금되지 않습니다.
 
     Raises:
         NotReadyError: 게이트웨이로 나가는데 승인이나 상한이 없습니다.
     """
-    if experiment.mode is Mode.REPLAY:
+    if experiment.mode is Mode.REPLAY or experiment.student is Student.CODEX:
         return None
     if workspace.paid is None or experiment.max_usd is None:
         raise NotReadyError(("유료 실행의 승인이나 상한이 없습니다",))
@@ -194,6 +196,8 @@ class _Workload:
     settings: BenchmarkSettings
     index_database: str
     """비면 검색은 대역입니다."""
+
+    student: Student
 
 
 @dataclass(frozen=True, slots=True)
@@ -358,6 +362,11 @@ async def _run_condition(
             providers=policy.gateway.allowed_providers,
             client=client,
         )
+        student = (
+            CodexRegistry(workload.settings.codex_student.model, effort=None)
+            if workload.student is Student.CODEX
+            else models
+        )
         index = (
             SearchIndex(workload.index_database, models.embeddings(policy.gateway.embedding))
             if workload.index_database
@@ -367,7 +376,7 @@ async def _run_condition(
             condition.experiment,
             condition.name,
             policy,
-            models,
+            student,  # type: ignore[arg-type]
             workload.settings,
             index,
             note_state=condition.note_state,

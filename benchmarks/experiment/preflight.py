@@ -25,7 +25,7 @@ from benchmarks.datasets.fingerprint import (
 from benchmarks.datasets.loading import Origin, load_store_sessions, session_origin
 from benchmarks.datasets.validate import index_path
 from benchmarks.experiment.adapters import ADAPTERS
-from benchmarks.experiment.definition import Experiment, Workflow
+from benchmarks.experiment.definition import Experiment, Student, Workflow
 from benchmarks.experiment.overrides import OverrideError, apply_overrides, prompt_file_problems
 from benchmarks.languages import called_phrases, called_prompts, load_language_pack
 from heymoa.domain.value_objects.language import Language
@@ -104,6 +104,7 @@ def problems_of(
         *_override_problems(experiment, base),
         *_prompt_file_problems(experiment, workspace, base),
         *_language_problems(experiment, base),
+        *_student_problems(experiment),
         *_workflow_problems(experiment),
         *_dataset_problems(experiment, workspace),
         *_tree_problems(workspace),
@@ -191,6 +192,24 @@ def _language_problems(experiment: Experiment, base: Policies) -> tuple[str, ...
     if missing:
         return (f"{experiment.language.value} 묶음에 없습니다: {', '.join(missing)}",)
     return ()
+
+
+_CODEX_WORKFLOWS = frozenset({Workflow.LIVE, Workflow.MEETING_SUMMARY})
+"""구독 학생은 구조화 출력만 흉내 내서, 도구를 묶어 부르는 채팅은 돌 수 없습니다."""
+
+
+def _student_problems(experiment: Experiment) -> tuple[str, ...]:
+    """구독 학생으로 돌 수 있는 실행인지 봅니다."""
+    if experiment.student is not Student.CODEX:
+        return ()
+    problems = []
+    if experiment.workflow not in _CODEX_WORKFLOWS:
+        problems.append(f"{experiment.workflow.value} 실행기는 구독 학생으로 돌 수 없습니다")
+    if experiment.mode is not Mode.LIVE:
+        problems.append("구독 학생은 녹음을 지나지 않아 live 모드로만 돕니다")
+    if experiment.needs_index:
+        problems.append("구독 학생은 임베딩을 내지 않아 실물 색인을 쓰는 실험을 돌 수 없습니다")
+    return tuple(problems)
 
 
 def _workflow_problems(experiment: Experiment) -> tuple[str, ...]:
@@ -302,7 +321,7 @@ def _gateway_problems(
     **잔액은 여기서 안 봅니다.** 다 쓴 실험은 첫 요청에서 계측이 막고, 멈춘 이유가 기록에
     남습니다. 여기서 막으면 그 실험을 다시 띄웠다는 사실이 어디에도 안 남습니다.
     """
-    if experiment.mode is Mode.REPLAY:
+    if experiment.mode is Mode.REPLAY or experiment.student is Student.CODEX:
         return ()
     problems = []
     if experiment.max_usd is None:

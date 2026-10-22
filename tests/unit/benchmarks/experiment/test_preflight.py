@@ -445,3 +445,24 @@ def test_영어_회의_요약은_입력_문구가_없으면_막는다(tmp_path: 
     workspace = _workspace(tmp_path, cassettes=_with_cassette(tmp_path))
     problems = problems_of(experiment, workspace, minimum_samples=_MINIMUM)
     assert any("agenda/transcript" in problem for problem in problems)
+
+
+def test_구독_학생은_채팅을_돌_수_없다(tmp_path: Path) -> None:
+    experiment = _experiment(student="codex", mode="live", workflow="chat")
+    workspace = _workspace(tmp_path, cassettes=_with_cassette(tmp_path))
+    problems = problems_of(experiment, workspace, minimum_samples=_MINIMUM)
+    assert any("구독 학생으로 돌 수 없습니다" in problem for problem in problems)
+
+
+def test_구독_학생은_재생_모드로_돌지_않는다(tmp_path: Path) -> None:
+    experiment = _experiment(student="codex", mode="replay")
+    workspace = _workspace(tmp_path, cassettes=_with_cassette(tmp_path))
+    problems = problems_of(experiment, workspace, minimum_samples=_MINIMUM)
+    assert any("live 모드로만" in problem for problem in problems)
+
+
+def test_구독_학생은_과금_승인을_묻지_않는다(tmp_path: Path) -> None:
+    experiment = _experiment(student="codex", mode="live")
+    workspace = _workspace(tmp_path, cassettes=_with_cassette(tmp_path))
+    problems = problems_of(experiment, workspace, minimum_samples=_MINIMUM)
+    assert not any("--paid" in problem or "max_usd" in problem for problem in problems)

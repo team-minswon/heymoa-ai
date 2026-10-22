@@ -18,6 +18,8 @@ from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import AIMessage, BaseMessage
 from openai_codex import ApprovalMode, AsyncCodex, CodexConfig, Sandbox
 
+from heymoa.application.policies.nodes import NodeSpec
+
 __all__ = ["CodexRegistry"]
 
 # 앱 서버는 일회용 스레드를 닫아도 메모리를 돌려주지 않아 호출당 ~13MB 씩 쌓입니다(10-01 실측, 구독 해지로도 안 줄어듦).
@@ -25,17 +27,29 @@ __all__ = ["CodexRegistry"]
 _CALLS_PER_SERVER = 200
 
 
+_CODEX_EFFORT = {"minimal": "low"}
+"""Codex 의 gpt-6-luna 가 안 받는 값을 받는 값으로 옮깁니다. 운영은 게이트웨이가 같은 값을 받아 옮기고,
+그 결과가 `none`·`low` 중 무엇인지는 확인하지 못했습니다. 운영 동등 실행(OpenRouter)이 최종 판정입니다."""
+
+
 class CodexRegistry:
     """`ModelRegistry.chat_model` 자리를 대신합니다. 자리(spec)와 상관없이 같은 Codex 모델입니다."""
 
-    def __init__(self, model_name: str, effort: str = "low") -> None:
+    def __init__(self, model_name: str, effort: str | None = "low") -> None:
+        """Args:
+        effort: 모든 자리에 쓸 추론 강도입니다. None 이면 자리(spec)마다 그 자리의 강도를 씁니다.
+        """
         self._folder = tempfile.mkdtemp(prefix="codex-bench-")
         self._servers = _Servers(self._folder)
         self._model_name = model_name
         self._effort = effort
 
-    def chat_model(self, spec: object, **kwargs: object) -> BaseChatModel:
-        return _CodexModel(self._servers, self._folder, self._model_name, self._effort)  # type: ignore[return-value]
+    def chat_model(self, spec: NodeSpec | None, **kwargs: object) -> BaseChatModel:
+        effort = self._effort or (spec.effort.value if spec is not None else None)
+        if effort is None:
+            raise ValueError("추론 강도를 정하지 않은 구독 학생에는 자리(spec)를 줘야 합니다")
+        effort = _CODEX_EFFORT.get(effort, effort)
+        return _CodexModel(self._servers, self._folder, self._model_name, effort)  # type: ignore[return-value]
 
 
 class _Servers:

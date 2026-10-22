@@ -68,6 +68,14 @@ class JudgeSource(StrEnum):
     CODEX = "codex"
 
 
+class CodexStudentSettings(BaseModel):
+    """구독 학생이 쓰는 Codex 모델입니다. 추론 강도는 자리마다 운영 정책의 값을 씁니다."""
+
+    model_config = _STRICT
+
+    model: str = Field(min_length=1)
+
+
 class CodexJudgeSettings(BaseModel):
     """판정자 출처가 Codex 일 때 등급·주장 판정자 둘이 같이 쓰는 모델입니다."""
 
@@ -179,6 +187,7 @@ class BenchmarkSettings(BaseModel):
 
     judge_source: JudgeSource
     codex_judge: CodexJudgeSettings
+    codex_student: CodexStudentSettings
     verification: VerificationSettings
     live: LiveSettings
     grading: GradingSettings

@@ -24,6 +24,9 @@ claim_judge:
 
 judge_source: gateway # 판정자가 나가는 길(gateway·codex). codex 면 등급·주장 판정자 둘 다 아래 codex_judge 로 부르고 과금되지 않습니다
 
+codex_student:
+  model: gpt-6-luna # 운영 모델과 같습니다. 정의의 student: codex 일 때 씁니다
+
 codex_judge:
   model: gpt-6-sol # 제품(gpt-6-luna)과 같은 모델로 판정하지 않으려고 sol 입니다. 계열은 제품과 같은 OpenAI 라 다른 계열 판정과 일치한 것만 씁니다
   effort: low # codex 의 추론 강도입니다
