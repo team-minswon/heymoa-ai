@@ -175,7 +175,7 @@ class ResultArchive:
         return target
 
     def upload_dataset(self, dataset: str, datasets: Path) -> tuple[str, tuple[StoredObject, ...]]:
-        """실행 없이 데이터셋 하나를 지문 자리에 올립니다. 카드·색인 사본을 `meta/` 에 곁들입니다.
+        """실행 없이 데이터셋 하나를 지문 자리에 올립니다. 카드·색인(샘플 데이터셋이면 샘플도) 사본을 `meta/` 에 곁들입니다.
 
         store 는 버킷에 없는 키만 올립니다. 정답 버전(`gold/<버전>/`)을 더하면 그 키만 새로 올라갑니다.
         카드는 정답 버전을 적느라 지문이 같아도 바뀌므로 사본은 매번 다시 올립니다.
@@ -184,20 +184,30 @@ class ResultArchive:
             지문과 올린 객체입니다. 받을 때 `fetch --dataset <이름> <지문>` 에 씁니다.
 
         Raises:
-            CardNotFoundError, FileNotFoundError: 카드·색인·store 가 로컬에 없습니다.
+            CardNotFoundError, FileNotFoundError: 카드·색인, 또는 store 와 샘플이 둘 다 로컬에 없습니다.
             StorageError: 버킷에 올리지 못했습니다.
         """
         card = load_card(dataset, root=datasets)
         fingerprint = dataset_fingerprint(card, load_index_rows(card, root=datasets))
         source = datasets / "store" / dataset
-        if not source.is_dir():
-            raise FileNotFoundError(f"올릴 store 가 없습니다: {source}")
+        samples = datasets / "samples" / dataset
+        if not source.is_dir() and not samples.is_dir():
+            raise FileNotFoundError(f"올릴 store 도 샘플도 없습니다: {source}")
         store = self._store()
-        snapshot = store.upload_dataset(dataset, fingerprint, source) or ()
+        snapshot = (
+            (store.upload_dataset(dataset, fingerprint, source) or ()) if source.is_dir() else ()
+        )
         meta = {f"{_META}/card.yaml": datasets / "cards" / f"{dataset}.yaml"} | {
             f"{_META}/index/{path.name}": path
             for path in sorted((datasets / "index" / dataset).glob("*.jsonl"))
         }
+        if not source.is_dir():
+            # 샘플 데이터셋(번역 셋)은 레포에 커밋되고, 결과 버킷에는 그 사본을 같은 지문 자리에 둡니다.
+            meta |= {
+                f"{_META}/samples/{path.relative_to(samples).as_posix()}": path
+                for path in sorted(samples.rglob("*"))
+                if path.is_file()
+            }
         return fingerprint, (*snapshot, *store.overwrite_dataset_files(dataset, fingerprint, meta))
 
     def fetch_cassettes(self, folder: Path, cassettes: Path) -> tuple[str, ...]:
@@ -351,7 +361,13 @@ def _place_meta(meta: Path, datasets: Path, dataset: str) -> None:
     if (meta / "index").is_dir() and not index.exists():
         index.parent.mkdir(parents=True, exist_ok=True)
         (meta / "index").replace(index)
+    samples = datasets / "samples" / dataset
+    if (meta / "samples").is_dir() and not samples.exists():
+        samples.parent.mkdir(parents=True, exist_ok=True)
+        (meta / "samples").replace(samples)
     shutil.rmtree(meta)
+    if not any(meta.parent.iterdir()):
+        meta.parent.rmdir()  # 샘플 데이터셋은 store 자리에 남는 것이 없습니다
 
 
 def _fetch_into(target: Path, fetch: Callable[[Path], object]) -> Path:

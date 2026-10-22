@@ -377,3 +377,31 @@ def test_받을_때_로컬_색인이_있으면_레포의_색인을_둔다(s3: Me
     assert (local / "index" / "ami-meetings-171" / "meeting.jsonl").read_text(
         "utf-8"
     ) == "레포 색인"
+
+
+def test_샘플_데이터셋도_올리고_빈_자리에서_받으면_샘플이_제자리에_선다(
+    s3: MemoryS3, tmp_path: Path
+) -> None:
+    root = tmp_path / "a"
+    repo = Path("datasets")
+    name = "hardcase-rambling-ko-6"
+    (root / "cards").mkdir(parents=True)
+    (root / "cards" / f"{name}.yaml").write_bytes((repo / "cards" / f"{name}.yaml").read_bytes())
+    (root / "index" / name).mkdir(parents=True)
+    for path in (repo / "index" / name).glob("*.jsonl"):
+        (root / "index" / name / path.name).write_bytes(path.read_bytes())
+    (root / "samples" / name / "expect").mkdir(parents=True)
+    (root / "samples" / name / "case.json").write_text("{}", encoding="utf-8")
+    (root / "samples" / name / "expect" / "case.json").write_text("{}", encoding="utf-8")
+    archive = _archive(s3)
+    fingerprint, _ = archive.upload_dataset(name, root)
+    empty = tmp_path / "b"
+
+    archive.fetch_dataset(name, fingerprint, empty)
+
+    assert sorted(p.relative_to(empty).as_posix() for p in empty.rglob("*") if p.is_file()) == [
+        f"cards/{name}.yaml",
+        f"index/{name}/session.jsonl",
+        f"samples/{name}/case.json",
+        f"samples/{name}/expect/case.json",
+    ]
