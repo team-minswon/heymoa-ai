@@ -32,6 +32,12 @@ codex_judge:
   effort: low # codex 의 추론 강도입니다
   timeout_seconds: 180 # 호출 하나의 상한. codex exec 는 프로세스를 띄워 게이트웨이보다 느립니다
 
+unit_judges: # 내용 단위 정답을 뽑고 학생 원장과 대조하는 두 계열. 자기가 뽑은 단위를 자기가 채점하지 않습니다
+  sol_model: gpt-6-sol
+  sol_effort: medium # 정답 생성은 운영 지연과 무관해 상한(medium)까지 씁니다
+  sonnet_model: sonnet # Claude 구독의 모델 별칭입니다
+  concurrency: 3 # 계열마다 동시에 띄우는 호출 수. 구독 한도에 걸리면 줄입니다
+
 verification:
   anchor_tolerance: 1 # 가운데 앵커를 이만큼의 등급 차이까지 통과로 봅니다. 1·5 앵커는 늘 정확히 내야 합니다
   reaction_gap: 1.0 # 주입한 단위의 등급 평균이 잡음 바닥보다 이만큼 더 떨어져야 반응입니다
