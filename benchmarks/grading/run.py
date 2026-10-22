@@ -36,8 +36,10 @@ from benchmarks.grading.grades import ClaimLog, GradeLog, RuleCheckLog
 from benchmarks.grading.models.client import build_gateway_judge, open_judge_http
 from benchmarks.grading.models.codex import CodexJudge, CodexRun, CodexStructuredModel, run_codex
 from benchmarks.grading.models.judge import Grader, Judge, render_system
-from benchmarks.grading.models.rubric import Rubric, Scale, load_rubric, load_scale
+from benchmarks.grading.models.judge_text import JudgeText
+from benchmarks.grading.models.rubric import Rubric, Scale
 from benchmarks.grading.seats import load_claim_seat, load_rule_layer, record_rule_checks
+from benchmarks.languages import load_language_pack
 from benchmarks.report.comparison.baseline import fetch_baseline
 from benchmarks.settings import BenchmarkSettings, JudgeSource
 from benchmarks.storage.archive import ResultArchive
@@ -67,16 +69,23 @@ async def judging(
     """지정한 호출 전략과 설정의 판정자 출처로 등급 판정자를 세웁니다."""
     calls = calls_for(mode, gateway)
     async with _open_folder_judges(graded, meter, calls, touched) as client:
-        yield _grader(client, settings, load_rubric(graded.rubric), load_scale())
+        pack = load_language_pack(graded.experiment.language)
+        yield _grader(client, settings, pack.rubric(graded.rubric), pack.scale(), pack.judge_text)
 
 
 def _grader(
-    client: httpx.AsyncClient, settings: BenchmarkSettings, rubric: Rubric, scale: Scale
+    client: httpx.AsyncClient,
+    settings: BenchmarkSettings,
+    rubric: Rubric,
+    scale: Scale,
+    text: JudgeText,
 ) -> Grader:
-    """설정의 출처로 등급 판정자를 세웁니다."""
+    """설정의 출처로 등급 판정자를 세웁니다. 판정 자원의 언어는 실행 정의의 언어입니다."""
     if settings.judge_source is JudgeSource.CODEX:
-        return CodexJudge(_codex_run(settings), render_system(rubric, scale), rubric.gates)
-    return Judge(build_gateway_judge(client, settings.judge), rubric, scale)
+        return CodexJudge(
+            _codex_run(settings), render_system(rubric, scale, text), text, rubric.gates
+        )
+    return Judge(build_gateway_judge(client, settings.judge), rubric, scale, text)
 
 
 def _claim_model(client: httpx.AsyncClient, settings: BenchmarkSettings) -> BaseChatModel:
@@ -167,6 +176,7 @@ async def grade_folder(
 class _GradingInputs:
     rubric: Rubric
     scale: Scale
+    judge_text: JudgeText
     claim_prompts: ClaimPromptSnapshot
     claim_prompt_hashes: dict[str, str]
     """판정 프롬프트를 이 실행의 lane 에서 렌더되는 문장으로 센 해시입니다."""
@@ -175,7 +185,10 @@ class _GradingInputs:
 def _grading_inputs(graded: Graded) -> _GradingInputs:
     prompts = ClaimPromptSnapshot.load()
     hashes = prompt_hashes(lane_prompt_texts(prompts, graded.experiment.workflow))
-    return _GradingInputs(load_rubric(graded.rubric), load_scale(), prompts, hashes)
+    pack = load_language_pack(graded.experiment.language)
+    return _GradingInputs(
+        pack.rubric(graded.rubric), pack.scale(), pack.judge_text, prompts, hashes
+    )
 
 
 async def _judge_folder(
@@ -191,7 +204,7 @@ async def _judge_folder(
 ) -> tuple[tuple[int, int], ClaimCounts]:
     """등급과 주장 판정이 같은 계측·예산·HTTP 클라이언트를 나눠 씁니다."""
     async with _open_folder_judges(graded, meter, calls, touched) as client:
-        judge = _grader(client, settings, inputs.rubric, inputs.scale)
+        judge = _grader(client, settings, inputs.rubric, inputs.scale, inputs.judge_text)
         counts = await log_grades(graded, judge, GradeLog(graded.folder), meter)
         claims = await judge_claims(
             seat,

@@ -1,8 +1,10 @@
 import pytest
 from pydantic import ValidationError
 
-from benchmarks.grading.models.rubric import RUBRICS, Rubric, load_rubric
+from benchmarks.grading.models.rubric import Rubric, judge_resources, load_rubric
+from heymoa.domain.value_objects.language import Language
 
+RUBRICS = judge_resources(Language.KO) / "rubrics"
 NAMES = tuple(sorted(path.stem for path in RUBRICS.glob("*.yaml") if path.stem != "scale"))
 
 

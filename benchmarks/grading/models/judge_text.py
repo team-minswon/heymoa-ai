@@ -1,0 +1,94 @@
+"""등급 판정자에게 보이는 문장과 라벨입니다. 언어마다 `resources/<언어>/judge.yaml` 한 장입니다."""
+
+from collections.abc import Mapping
+from enum import StrEnum
+from typing import Any
+
+import yaml
+from pydantic import BaseModel, ConfigDict, create_model, field_validator
+
+from benchmarks.grading.models.rubric import GATES, FixTag, GateAnswer, Judgment, judge_resources
+from heymoa.domain.value_objects.language import Language
+
+__all__ = ["JudgeText", "load_judge_text"]
+
+
+class JudgeText(BaseModel):
+    """판정자 지시의 문장 틀과, 내부 값(`FixTag`·`GateAnswer`)마다 판정자가 쓰는 라벨입니다.
+
+    라벨이 내부 값과 같으면(한국어) 판정자 스키마도 `Judgment` 그대로라 녹음 키가 바뀌지 않습니다.
+    """
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    intro: str
+    grades_heading: str
+    baseline_heading: str
+    answer: str
+    quality_checks: str
+    gates: str
+    subject: str
+    label_separator: str
+    fix_tags: dict[str, str]
+    """`FixTag` 이름 → 라벨입니다."""
+
+    gate_answers: dict[str, str]
+    """`GateAnswer` 이름 → 라벨입니다."""
+
+    @field_validator("fix_tags")
+    @classmethod
+    def _every_tag(cls, labels: dict[str, str]) -> dict[str, str]:
+        return _every(FixTag, labels)
+
+    @field_validator("gate_answers")
+    @classmethod
+    def _every_answer(cls, labels: dict[str, str]) -> dict[str, str]:
+        return _every(GateAnswer, labels)
+
+    def tag_labels(self) -> list[str]:
+        return [self.fix_tags[tag.name] for tag in FixTag]
+
+    def answer_labels(self) -> list[str]:
+        return [self.gate_answers[answer.name] for answer in GateAnswer]
+
+    def wire_model(self) -> type[Judgment]:
+        """판정자에게 넘길 답 모양입니다. 라벨이 내부 값과 다를 때만 라벨을 받는 모양을 새로 만듭니다."""
+        if self._labels_are_values():
+            return Judgment
+        tags = StrEnum("FixTagLabel", {tag.name: self.fix_tags[tag.name] for tag in FixTag})  # type: ignore[misc]
+        answers = StrEnum(  # type: ignore[misc]
+            "GateAnswerLabel", {a.name: self.gate_answers[a.name] for a in GateAnswer}
+        )
+        fields: dict[str, Any] = {"fix_tag": (tags, ...)}
+        fields |= dict.fromkeys(GATES, (answers | None, None))
+        return create_model("Judgment", __base__=Judgment, **fields)
+
+    def to_judgment(self, raw: Mapping[str, Any]) -> Judgment:
+        """판정자가 라벨로 낸 답을 내부 값의 `Judgment` 로 옮깁니다."""
+        tags = {self.fix_tags[tag.name]: tag.value for tag in FixTag}
+        answers = {self.gate_answers[a.name]: a.value for a in GateAnswer}
+        moved = {
+            key: str(value) if isinstance(value, StrEnum) else value for key, value in raw.items()
+        }
+        if isinstance(tag := moved.get("fix_tag"), str):
+            moved["fix_tag"] = tags.get(tag, tag)
+        for gate in GATES:
+            if isinstance(answer := moved.get(gate), str):
+                moved[gate] = answers.get(answer, answer)
+        return Judgment.model_validate(moved)
+
+    def _labels_are_values(self) -> bool:
+        return all(self.fix_tags[t.name] == t.value for t in FixTag) and all(
+            self.gate_answers[a.name] == a.value for a in GateAnswer
+        )
+
+
+def _every(kind: type[StrEnum], labels: dict[str, str]) -> dict[str, str]:
+    if missing := sorted(set(kind.__members__) - labels.keys()):
+        raise ValueError(f"{kind.__name__} 라벨이 빠졌습니다: {missing}")
+    return labels
+
+
+def load_judge_text(language: Language) -> JudgeText:
+    raw = yaml.safe_load((judge_resources(language) / "judge.yaml").read_text("utf-8"))
+    return JudgeText.model_validate(raw)

@@ -11,7 +11,11 @@ from benchmarks.grading.claims.model_io.outputs import ClaimLabel, SupportLabel
 from benchmarks.grading.models.client import ask_judge
 from benchmarks.grading.models.codex import CodexJudge, CodexStructuredModel
 from benchmarks.grading.models.judge import JudgeError, Subject, render_system
-from benchmarks.grading.models.rubric import FixTag, load_rubric, load_scale
+from benchmarks.grading.models.judge_text import load_judge_text
+from benchmarks.grading.models.rubric import FixTag, GateAnswer, load_rubric, load_scale
+from heymoa.domain.value_objects.language import Language
+
+KO = load_judge_text(Language.KO)
 
 SUBJECT = Subject("e1", "## 관계 ADDRESSES\n성립: 문제에 답합니다.", "결정 → 이슈")
 
@@ -29,7 +33,7 @@ class _Codex:
 
 
 def _judge(codex: _Codex) -> CodexJudge:
-    return CodexJudge(codex, render_system(load_rubric("analysis-item"), load_scale()))
+    return CodexJudge(codex, render_system(load_rubric("analysis-item"), load_scale(), KO), KO)
 
 
 async def test_답을_등급으로_읽는다() -> None:
@@ -69,14 +73,14 @@ async def test_json_이_아닌_답은_판정_실패다() -> None:
 async def test_gate_칸은_스키마에서_필수다() -> None:
     chat = load_rubric("chat-turn")
     codex = _Codex(json.dumps({"grade": 5, "fix_tag": "없음", "reason": "맞습니다."}))
-    await CodexJudge(codex, render_system(chat, load_scale()), chat.gates).grade(SUBJECT)
+    await CodexJudge(codex, render_system(chat, load_scale(), KO), KO, chat.gates).grade(SUBJECT)
     assert set(chat.gates) <= set(codex.schemas[0]["required"])
 
 
 async def test_gate_칸은_해당_없음을_고를_수_있다() -> None:
     chat = load_rubric("chat-turn")
     codex = _Codex(json.dumps({"grade": 5, "fix_tag": "없음", "reason": "맞습니다."}))
-    await CodexJudge(codex, render_system(chat, load_scale()), chat.gates).grade(SUBJECT)
+    await CodexJudge(codex, render_system(chat, load_scale(), KO), KO, chat.gates).grade(SUBJECT)
     assert "해당 없음" in codex.schemas[0]["properties"]["stale_as_current"]["enum"]
 
 
@@ -109,3 +113,12 @@ async def test_구조화_출력_대역의_형식_틀린_답은_판정_실패다(
     codex = _Codex(json.dumps({"reason": "칸이 빠졌습니다"}))
     answer = await ask_judge(_structured(codex), ClaimLabel, [HumanMessage("주장")])
     assert answer.output is None and answer.error
+
+
+async def test_영어_판정자의_gate_라벨을_내부_값으로_옮긴다() -> None:
+    chat = load_rubric("chat-turn")
+    english = load_judge_text(Language.EN)
+    answer = {"grade": 5, "fix_tag": "none", "reason": "Fine.", "stale_as_current": "false"}
+    answer |= {"outside_scope_undisclosed": "not applicable"}
+    judge = CodexJudge(_Codex(json.dumps(answer)), "system", english, chat.gates)
+    assert (await judge.grade(SUBJECT)).stale_as_current is GateAnswer.FALSE

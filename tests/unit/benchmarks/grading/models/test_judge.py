@@ -3,6 +3,7 @@ import pytest
 
 from benchmarks.grading.models.client import build_judge_model
 from benchmarks.grading.models.judge import Judge, JudgeError, Subject, render_system
+from benchmarks.grading.models.judge_text import load_judge_text
 from benchmarks.grading.models.rubric import (
     FixTag,
     GateAnswer,
@@ -10,9 +11,11 @@ from benchmarks.grading.models.rubric import (
     load_rubric,
     load_scale,
 )
+from heymoa.domain.value_objects.language import Language
 from tests.unit.benchmarks.gateway import ToolCallGateway
 
 RUBRIC = load_rubric("analysis-item")
+KO = load_judge_text(Language.KO)
 SUBJECT = Subject("overview-0", "[1] 민수: 배포는 금요일에 합니다.", "[개요] 배포는 금요일에 한다")
 
 
@@ -25,7 +28,7 @@ def _judge(gateway: ToolCallGateway) -> Judge:
         max_retries=0,
         http_async_client=httpx.AsyncClient(transport=gateway),
     )
-    return Judge(model, RUBRIC, load_scale())
+    return Judge(model, RUBRIC, load_scale(), KO)
 
 
 async def test_판정을_도구_호출로_받는다() -> None:
@@ -47,7 +50,7 @@ async def test_판정할_산출이_지시와_함께_나간다() -> None:
 
 
 def test_지시에_자리_기준선이_실린다() -> None:
-    assert RUBRIC.grades[3] in render_system(RUBRIC, load_scale())
+    assert RUBRIC.grades[3] in render_system(RUBRIC, load_scale(), KO)
 
 
 async def test_범위_밖_등급은_판정자_오류다() -> None:
@@ -64,11 +67,11 @@ CHAT = load_rubric("chat-turn")
 
 
 def test_채팅_지시에_따로_판정할_칸이_실린다() -> None:
-    assert all(field in render_system(CHAT, load_scale()) for field in CHAT.gates)
+    assert all(field in render_system(CHAT, load_scale(), KO) for field in CHAT.gates)
 
 
 def test_gate_가_없는_루브릭은_따로_판정할_절이_없다() -> None:
-    assert "따로 판정할 것" not in render_system(RUBRIC, load_scale())
+    assert "따로 판정할 것" not in render_system(RUBRIC, load_scale(), KO)
 
 
 async def test_gate_답을_판정에_담는다() -> None:
@@ -98,4 +101,23 @@ async def test_gate_는_해당_없음을_답할_수_있다() -> None:
 
 
 def test_채팅_지시는_품질_칸을_요구하지_않는다() -> None:
-    assert "humanize-korean" not in render_system(CHAT, load_scale())
+    assert "humanize-korean" not in render_system(CHAT, load_scale(), KO)
+
+
+async def test_영어_판정자의_라벨을_내부_값으로_옮긴다() -> None:
+    gateway = ToolCallGateway({"grade": 3, "fix_tag": "owner", "reason": "The owner is wrong."})
+    model = build_judge_model(
+        "google/gemini-2.5-flash",
+        "sk-test",
+        "http://gateway.test/v1",
+        timeout_seconds=5.0,
+        max_retries=0,
+        http_async_client=httpx.AsyncClient(transport=gateway),
+    )
+    english = load_judge_text(Language.EN)
+    judgment = await Judge(model, RUBRIC, load_scale(), english).grade(SUBJECT)
+    assert judgment.fix_tag is FixTag.OWNER
+
+
+def test_한국어_판정자는_판정_모양을_그대로_넘긴다() -> None:
+    assert KO.wire_model() is Judgment
