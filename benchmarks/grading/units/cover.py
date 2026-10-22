@@ -7,7 +7,7 @@ from typing import Any
 
 from benchmarks.grading.models.families import Ask, Family
 
-__all__ = ["Cover", "CoverAnswer", "judge_cover", "record_line"]
+__all__ = ["Cover", "CoverAnswer", "judge_cover", "record_line", "unit_line"]
 
 
 class Cover(StrEnum):
@@ -26,6 +26,11 @@ class CoverAnswer:
 def record_line(kind: str, text: str, *, withdrawn: bool) -> str:
     """대조 판정에 싣는 기록 한 줄입니다. 정답 일치의 상대 목록과 학생 원장이 같은 모양입니다."""
     return f"({kind}){' [withdrawn]' if withdrawn else ''} {text}"
+
+
+def unit_line(text: str, *, withdrawn: bool) -> str:
+    """찾을 단위 한 줄입니다. 철회된 결정은 철회를 담은 기록으로만 맞습니다."""
+    return f"[withdrawn] {text}" if withdrawn else text
 
 
 async def judge_cover(

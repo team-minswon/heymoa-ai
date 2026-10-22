@@ -18,7 +18,7 @@
 - name: different owner
   record: ["(ACTION_ITEM) Ben will draft the button layout by Monday."]
   unit: Anna will draft the button layout by Monday.
-  expected: partial
+  expected: absent
 - name: opposite
   record: ["(DECISION) The remote will not include a speech recognition feature."]
   unit: The remote will include a speech recognition feature.
@@ -29,9 +29,17 @@
   expected: absent
 - name: withdrawn without mark
   record: ["(DECISION) The case will be made of titanium."]
-  unit: The decision to make the case out of titanium was withdrawn.
+  unit: "[withdrawn] The case will be made of titanium."
   expected: absent
 - name: withdrawn with mark
   record: ["(DECISION) [withdrawn] The case will be made of titanium."]
-  unit: The decision to make the case out of titanium was withdrawn.
+  unit: "[withdrawn] The case will be made of titanium."
   expected: covered
+- name: same amount, different measure
+  record: ["(INSIGHT) The production cost target is 12.50 euros."]
+  unit: The target selling price is 12.50 euros.
+  expected: absent
+- name: proposal versus decision
+  record: ["(INSIGHT) The team might add a whistle-activated finder."]
+  unit: The team decided to add a whistle-activated finder.
+  expected: absent

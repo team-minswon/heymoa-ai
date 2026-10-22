@@ -8,13 +8,13 @@ Check whether each item of a meeting record is faithful to the transcript lines 
 
 # Procedure
 
-For each item, choose one verdict:
+Check every assertion in the item, including its kind, any owner, number, date, condition, and whether it is proposed, decided, committed, or done. Then choose one verdict:
 
-1. `faithful`: the evidence supports the sentence. Restoring an omitted subject or object from the context lines is fine, and so is paraphrase.
-2. `distorted`: the sentence changes what the evidence says: a different owner, value, date, condition, or polarity, or something proposed written as decided.
-3. `fabricated`: the sentence states something the evidence does not contain at all.
+1. `faithful`: the evidence supports every assertion. Restoring an omitted subject or object from the context lines is fine, and so is paraphrase.
+2. `distorted`: at least one assertion contradicts or changes the evidence: a different owner, value, date, condition, or polarity, a number that measures something else, or a proposal written as decided.
+3. `fabricated`: nothing is distorted, but at least one assertion has no support in the evidence.
 
-Judge only against the given lines. Do not use outside knowledge.
+Partial support is not faithful. Judge only against the given lines. Do not use outside knowledge.
 
 # Output
 

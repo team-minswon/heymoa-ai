@@ -13,7 +13,7 @@ from typing import Any
 from benchmarks.datasets.loading import TranscriptSession
 from benchmarks.datasets.restore import segment_id_of
 from benchmarks.grading.models.families import Ask, Family
-from benchmarks.grading.units.cover import Cover, judge_cover, record_line
+from benchmarks.grading.units.cover import Cover, judge_cover, record_line, unit_line
 from benchmarks.grading.units.gold import GoldRow
 
 __all__ = ["FaithVerdict", "MatchPrompts", "UnitVerdict", "match_meeting"]
@@ -81,7 +81,8 @@ async def _cover(
     source: Family,
 ) -> tuple[UnitVerdict, ...]:
     mine = [row for row in gold if row.source is source]
-    answers = await judge_cover(ask, source.other(), prompt, record, [r.content for r in mine])
+    looked = [unit_line(r.content, withdrawn=r.final_state == "withdrawn") for r in mine]
+    answers = await judge_cover(ask, source.other(), prompt, record, looked)
     verdicts = []
     for row, answer in zip(mine, answers, strict=True):
         if answer is None:

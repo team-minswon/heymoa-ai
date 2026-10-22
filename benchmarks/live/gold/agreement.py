@@ -10,7 +10,13 @@ from dataclasses import dataclass
 
 from benchmarks.datasets.loading import TranscriptSession
 from benchmarks.grading.models.families import Ask, Family
-from benchmarks.grading.units.cover import Cover, CoverAnswer, judge_cover, record_line
+from benchmarks.grading.units.cover import (
+    Cover,
+    CoverAnswer,
+    judge_cover,
+    record_line,
+    unit_line,
+)
 from benchmarks.live.gold.units import Extraction, GoldUnit, extract_units
 
 __all__ = ["GoldPrompts", "MeetingGold", "build_meeting_gold"]
@@ -76,5 +82,12 @@ async def _cross_cover(
         for unit in extractions[judge].units
     ]
     return await judge_cover(
-        ask, judge, prompt, record, [unit.text for unit in extractions[maker].units]
+        ask,
+        judge,
+        prompt,
+        record,
+        [
+            unit_line(unit.text, withdrawn=unit.final_state == "withdrawn")
+            for unit in extractions[maker].units
+        ],
     )
