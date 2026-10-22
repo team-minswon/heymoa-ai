@@ -89,7 +89,7 @@ class ProjectKnowledgeRepository(Protocol):
         결과는 질의 순서이고 한 질의 안은 항목 id 순입니다.
 
         Raises:
-            SearchUnavailableError: 질의를 임베딩하지 못했을 때.
+            SearchUnavailableError: 질의를 임베딩하지 못했거나 색인을 읽지 못했을 때.
         """
         ...
 
