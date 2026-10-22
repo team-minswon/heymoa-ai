@@ -363,3 +363,17 @@ def test_정답_버전을_더해_다시_올리면_새_키와_카드_사본만_�
         "meta/card.yaml",
         "meta/index/meeting.jsonl",
     ]
+
+
+def test_받을_때_로컬_색인이_있으면_레포의_색인을_둔다(s3: MemoryS3, tmp_path: Path) -> None:
+    archive = _archive(s3)
+    fingerprint, _ = archive.upload_dataset("ami-meetings-171", _local_dataset(tmp_path / "a"))
+    local = tmp_path / "b"
+    (local / "index" / "ami-meetings-171").mkdir(parents=True)
+    (local / "index" / "ami-meetings-171" / "meeting.jsonl").write_text("레포 색인", "utf-8")
+
+    archive.fetch_dataset("ami-meetings-171", fingerprint, local)
+
+    assert (local / "index" / "ami-meetings-171" / "meeting.jsonl").read_text(
+        "utf-8"
+    ) == "레포 색인"

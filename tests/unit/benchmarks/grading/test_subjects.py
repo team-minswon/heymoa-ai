@@ -1,8 +1,9 @@
 from benchmarks.chat.cases import load_cases
 from benchmarks.chat.subjects import chat_subjects
 from benchmarks.datasets.card import load_card
-from benchmarks.datasets.loading import load_sessions
+from benchmarks.datasets.loading import TranscriptSession, load_sessions
 from benchmarks.datasets.restore import segment_id_of
+from benchmarks.datasets.translation.leaves import has_hangul
 from benchmarks.grading.models.judge_text import load_judge_text
 from benchmarks.live.subjects import live_subjects
 from benchmarks.meeting.subjects import analysis_subjects
@@ -93,3 +94,33 @@ def test_실시간은_분류된_배치마다_판정_단위가_하나다() -> Non
         )
         == 1
     )
+
+
+def test_영어_실시간_판정_입력에는_한글이_섞이지_않는다() -> None:
+    """화자 미상·앞 발화 없음·변경 없음·버린 출력 문구가 판정자의 언어를 따릅니다."""
+    session = TranscriptSession.model_validate(
+        {
+            "session_id": "ES2002a",
+            "dataset": "ami",
+            "meeting_type": "scenario",
+            "speaker_state": "NONE",
+            "participants": [],
+            "utterances": [
+                {"sequence": n, "speaker": None, "text": "We ship Friday.", "finalized_after_ms": n}
+                for n in (1, 2)
+            ],
+        }
+    )
+    change = {"operation": "CREATE", "kind": "DECISION", "content": "Ship Friday", "citations": []}
+    batches = [
+        {"from": 1, "to": 1, "changes": [], "drops": 1, "raw_delta_count": 0},
+        {"from": 2, "to": 2, "changes": [change], "drops": 0, "raw_delta_count": 1},
+    ]
+    subjects = live_subjects(
+        {"batches": batches},
+        session,
+        context_lines=8,
+        text=load_judge_text(Language.EN).live_subject,
+    )
+
+    assert not has_hangul("".join(s.context + s.output for s in subjects))

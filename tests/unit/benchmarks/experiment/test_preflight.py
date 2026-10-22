@@ -509,6 +509,15 @@ def test_영어_회의_요약은_입력_문구가_없으면_막는다(tmp_path: 
     assert any("agenda/transcript" in problem for problem in problems)
 
 
+def test_영어_실시간은_입력_문구가_없으면_막는다(tmp_path: Path) -> None:
+    """실시간 문구가 빠진 언어는 실행을 띄운 뒤 조립에서 멈추므로 미리 막습니다."""
+    english = replace(load_policies(), phrases={})
+    experiment = _experiment(language="en")
+    workspace = _workspace(tmp_path, cassettes=_with_cassette(tmp_path))
+    problems = problems_of(experiment, workspace, english, minimum_samples=_MINIMUM)
+    assert any("live/precision_window" in problem for problem in problems)
+
+
 def test_구독_학생은_채팅을_돌_수_없다(tmp_path: Path) -> None:
     experiment = _experiment(student="codex", mode="live", workflow="chat")
     workspace = _workspace(tmp_path, cassettes=_with_cassette(tmp_path))

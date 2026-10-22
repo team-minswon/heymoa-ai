@@ -13,7 +13,11 @@ from benchmarks.grading.models.families import Family
 from benchmarks.grading.units.cover import Cover
 from benchmarks.grading.units.gold import GoldRow, load_gold
 from benchmarks.grading.units.matching import MatchPrompts, match_meeting
+from benchmarks.live.gold.agreement import MeetingGold
+from benchmarks.live.gold.dataset import GoldRelease, Split, write_gold_datasets
+from benchmarks.live.gold.units import GoldUnit
 from benchmarks.report.measures.unit_metrics import unit_measures
+from tests.unit.benchmarks.live.test_gold import _datasets, _session
 
 PROMPTS = MatchPrompts("cover", "faith")
 SESSION = TranscriptSession.model_validate(
@@ -118,6 +122,67 @@ async def test_담긴_단위는_기댄_기록의_종류와_대조한다() -> Non
     assert (unit.verdict, unit.kind_match) == (Cover.COVERED, False)
 
 
+async def test_기록에_없는_줄을_기댄_담김은_종류를_판정하지_않는다() -> None:
+    """판정자가 원장 밖 줄 번호를 대도 다른 명제의 종류와 맞대지 않습니다."""
+
+    class OutOfRange(FakeFamilies):
+        async def ask(self, family: Family, system: str, human: str, schema: dict[str, Any]) -> Any:
+            got = await super().ask(family, system, human, schema)
+            if system == "cover":
+                return {"covers": [item | {"rows": ["R0"]} for item in got["covers"]]}
+            return got
+
+    fake = OutOfRange(dict.fromkeys(Family, "covered"), dict.fromkeys(Family, "faithful"))
+    gold = [_gold("s1", Family.SOL, "u", kind="DECISION")]
+    heads = [_head("x", kind="ACTION_ITEM"), _head("y", kind="DECISION")]
+
+    (unit,), _ = await match_meeting(fake.ask, PROMPTS, heads, SESSION, gold)
+
+    assert unit.kind_match is None
+
+
+def _written_gold(root: Path) -> str:
+    """두 계열 일치도가 sol 1/1 · sonnet 1/2 인 정답 데이터셋을 쓰고 이름을 돌려줍니다."""
+
+    def unit(source: Family) -> GoldUnit:
+        return GoldUnit(source, "u", "DECISION", "core", "standing", (1,))
+
+    gold = MeetingGold(
+        "EN2001a",
+        (unit(Family.SOL), unit(Family.SONNET), unit(Family.SONNET)),
+        (True, True, False),
+        0,
+        failed=False,
+    )
+    (name,) = write_gold_datasets(
+        _datasets(root),
+        "ami-meetings-171",
+        [gold],
+        {"EN2001a": _session("EN2001a")},
+        GoldRelease("gold-v1", "", "", ""),
+        Split(0, 0.0),
+    )
+    return name
+
+
+def test_정답_데이터셋이_카드에_적은_정답_버전을_대조_층이_읽는다(tmp_path: Path) -> None:
+    """카드의 버전 줄 모양이 어긋나면 대조 층이 정답이 없다고 보고 조용히 건너뜁니다."""
+    name = _written_gold(tmp_path)
+
+    loaded = load_gold(name, tmp_path)
+
+    assert loaded is not None and loaded[0] == "gold-v1"
+
+
+def test_천장_대비는_정답_카드에_쓴_두_계열_일치도의_평균으로_나눈다(tmp_path: Path) -> None:
+    name = _written_gold(tmp_path)
+    folder = _units_folder(tmp_path / "run", 0)
+
+    measures = unit_measures(folder, name, tmp_path)
+
+    assert {m.name: m.value for m in measures}["핵심 회수율(천장 대비)"] == pytest.approx(1.0)
+
+
 def test_카드에_정답_버전이_없으면_정답_대조를_건너뛴다(tmp_path: Path) -> None:
     (tmp_path / "cards").mkdir()
     card = Path("datasets/cards/general-live-ko-30.yaml")
@@ -127,6 +192,7 @@ def test_카드에_정답_버전이_없으면_정답_대조를_건너뛴다(tmp_
 
 
 def _units_folder(tmp_path: Path, missing: int) -> ExperimentFolder:
+    tmp_path.mkdir(parents=True, exist_ok=True)
     folder = ExperimentFolder(tmp_path)
     row = {
         "core_covered": 3,

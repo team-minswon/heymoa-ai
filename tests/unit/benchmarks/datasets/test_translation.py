@@ -112,6 +112,17 @@ async def test_의미_대조에_두_번_걸리면_사람_검토로_넘긴다() -
     assert result.status is TranslationStatus.REVIEW
 
 
+async def test_한국어_전사에_없던_기대_문구는_영어_전사에_없어도_지적하지_않는다() -> None:
+    """전사를 바꿔 말한 기대 문구는 번역 뒤에도 바꿔 말한 채로 둡니다."""
+    paraphrased = {**DOCUMENT, "expect": {"events": [{"must_mention": ["출시"]}]}}
+
+    result = await translate_case(
+        FakeFamilies(ENGLISH | {"출시": "launch"}).ask, PROMPTS, paraphrased
+    )
+
+    assert result.status is TranslationStatus.DONE
+
+
 def _dataset(root: Path) -> Path:
     samples = root / "samples" / "tiny-ko-1"
     (samples / "expect").mkdir(parents=True)

@@ -278,3 +278,9 @@ def test_판정이_빠진_회차는_그_회의에서_뺀다(tmp_path: Path) -> N
     runs = [_units(tmp_path, "r1", {"m1": (1, 4, 0)}), _units(tmp_path, "r2", {"m1": (4, 4, 2)})]
 
     assert case_unit_rates(runs, "core_covered", "core_total") == {"m1": 0.25}
+
+
+def test_핵심_단위가_없는_회차는_그_회의에서_뺀다(tmp_path: Path) -> None:
+    runs = [_units(tmp_path, "r1", {"m1": (1, 4, 0)}), _units(tmp_path, "r2", {"m1": (0, 0, 0)})]
+
+    assert case_unit_rates(runs, "core_covered", "core_total") == {"m1": 0.25}
