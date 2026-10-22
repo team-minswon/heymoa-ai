@@ -13,7 +13,7 @@
 """
 
 import logging
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from functools import partial
 
 from heymoa.application.dto.notes import NoteSnapshotDto, WorkspaceNotesDto
@@ -52,9 +52,15 @@ NO_PROJECT_SELECTED = "선택 프로젝트: 없음. 프로젝트 승인 지식�
 
 
 class TurnMap(Retriever):
-    def __init__(self, limits: RenderingLimits, knowledge: ProjectKnowledge | None) -> None:
+    def __init__(
+        self,
+        limits: RenderingLimits,
+        knowledge: ProjectKnowledge | None,
+        phrases: Mapping[str, str],
+    ) -> None:
         self._limits = limits
         self._knowledge = knowledge
+        self._phrases = phrases
 
     async def build_sections(self, context: AgentContext) -> Sections:
         turn = context.turn
@@ -81,13 +87,15 @@ class TurnMap(Retriever):
                 type(error).__name__,
                 failure_where(error),
             )
-            return self._scope((), None, references, turn.note_ids), notes.INDEX_UNAVAILABLE
+            return self._scope((), None, references, turn.note_ids), notes.index_unavailable(
+                self._phrases
+            )
         # 요청의 범위 id는 워크스페이스 밖일 수 있으므로 도구와 같은 권한선으로 거릅니다.
         inside = [note_id for note_id in turn.note_ids if found.allows(note_id)]
         scoped, unavailable = await self._scoped_notes(context, inside, found)
         scope = self._scope(scoped, found, references, unavailable)
         # 선택 프로젝트의 회의록을 앞에 두되 나머지도 싣습니다. 목록이 지도라 빠진 것은 없는 것으로 읽힙니다.
-        return scope, notes.index(found.focused_on(turn.project_ids), references)
+        return scope, notes.index(found.focused_on(turn.project_ids), references, self._phrases)
 
     def _scope(
         self,
@@ -97,7 +105,12 @@ class TurnMap(Retriever):
         unavailable: Sequence[str],
     ) -> str:
         return notes.scoped_index(
-            snapshots, found, references, self._limits.index_summary_chars, unavailable
+            snapshots,
+            found,
+            references,
+            self._limits.index_summary_chars,
+            self._phrases,
+            unavailable,
         )
 
     async def _scoped_notes(

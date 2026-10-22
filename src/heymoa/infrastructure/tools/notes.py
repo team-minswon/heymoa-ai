@@ -29,7 +29,7 @@ UNKNOWN_NOTE = "그 번호의 회의록이 이 턴의 목록에 없습니다. �
 NOTE_UNAVAILABLE = "회의록을 지금 읽지 못했습니다. 같은 호출을 반복하지 않고, 요약이 없다는 뜻이 아니라 읽기 실패라고 보고합니다."
 
 
-def build_meeting_summary(limits: RenderingLimits) -> BaseTool:
+def build_meeting_summary(limits: RenderingLimits, phrases: Mapping[str, str]) -> BaseTool:
     @tool("meeting_summary", response_format="content_and_artifact")
     async def meeting_summary(
         note: str, runtime: ToolRuntime[AgentContext]
@@ -62,8 +62,8 @@ def build_meeting_summary(limits: RenderingLimits) -> BaseTool:
         title = context.references.screen_name(label)
         context.read_notes[note_id] = title
         return succeeded_with(
-            f"# [{label}] {title}\n\n{notes.saved_summary(summary, limits.summary_chars)}",
-            notice=notes.TRANSCRIPT_WITHHELD,
+            f"# [{label}] {title}\n\n{notes.saved_summary(summary, limits.summary_chars, phrases)}",
+            notice=phrases[notes.TRANSCRIPT_WITHHELD],
         )
 
     return meeting_summary
@@ -92,7 +92,7 @@ def tool_specs(limits: RenderingLimits) -> tuple[ToolSpec, ...]:
     """예산을 얹은 선언입니다."""
 
     def build(deps: ToolDeps) -> BaseTool:
-        return build_meeting_summary(limits)
+        return build_meeting_summary(limits, deps.phrases)
 
     return (
         ToolSpec(

@@ -16,6 +16,8 @@ from heymoa.infrastructure.tools.plan import plan_tool
 
 __all__ = ["called_phrases", "called_prompts", "chat_tool_texts"]
 
+_CHAT_PHRASES = "chat/"
+
 _CHAT_FAMILIES = frozenset({"chat", "explorers", "providers", "web"})
 """채팅은 질문에 따라 안내·탐색·공급자 지시문을 골라 불러서, 이 머리의 지시문을 모두 부를 수 있다고 봅니다."""
 
@@ -78,7 +80,10 @@ def chat_tool_texts(chat: ChatPolicy) -> dict[str, str]:
 
 @cache
 def _chat_phrases() -> tuple[str, ...]:
-    return tuple(chat_tool_texts(load_policies().chat))
+    """도구 문구와, 한국어 문구 파일의 `chat/` 키(근거 렌더·맥락 문구)입니다."""
+    korean = load_policies()
+    rendered = (name for name in korean.phrases if name.startswith(_CHAT_PHRASES))
+    return (*chat_tool_texts(korean.chat), *rendered)
 
 
 _PHRASES: dict[Workflow, Callable[[], tuple[str, ...]]] = {

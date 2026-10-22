@@ -10,12 +10,11 @@ from heymoa.application.identifiers.tsid import Tsid
 from heymoa.domain.value_objects.proposal import ProposalKind
 from heymoa.domain.value_objects.task import TaskStatus
 from heymoa.infrastructure.agent.chatbot.context.retrievers import build_retriever
-from heymoa.infrastructure.rendering import notes
 from heymoa.infrastructure.runtime import AgentContext
 from tests.doubles.ports import Sources
 from tests.factories.chat import NOTE_ID, context, turn
 from tests.factories.notes import SPOKEN, TITLE, brief, snapshot, workspace
-from tests.factories.policies import RENDERING, TURN, tool_deps
+from tests.factories.policies import PHRASES, RENDERING, TURN, tool_deps
 
 PROJECT = "0HZX2K7M9Q4AE"
 LONG = "가" * (RENDERING.index_item_chars + 20)
@@ -94,7 +93,7 @@ async def test_지도는_요약_첫머리만_상한까지_싣는다() -> None:
 async def test_요약이_없으면_없다고_싣는다() -> None:
     scope = (await _sections(_context(summarized=False)))["scope"]
 
-    assert notes.SUMMARY_PENDING in scope
+    assert PHRASES["chat/notes/summary_pending"] in scope
 
 
 async def test_지도는_본문을_도구로_읽으라고_알린다() -> None:

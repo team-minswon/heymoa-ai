@@ -35,6 +35,7 @@ from heymoa.infrastructure.rendering.project_knowledge import (
     tasks_unavailable,
 )
 from tests.factories.notes import brief, workspace
+from tests.factories.policies import PHRASES
 
 PROJECT = "0HZX2K7M9Q4AE"
 
@@ -317,7 +318,7 @@ def test_승인_근거의_회의록도_노트_목록과_같은_번호를_받는�
     evidence = ApprovedEvidenceDto(Tsid(1), Tsid(2), Tsid(3), "배포는 목요일에 합니다")
     value = KnowledgeItemDto(3, item(9), None, KnowledgeEntriesDto((evidence,), False, None))
 
-    listed = notes.index(workspace(brief("0NOTE00000001"), brief(note_id)), references)
+    listed = notes.index(workspace(brief("0NOTE00000001"), brief(note_id)), references, PHRASES)
     body = json.loads(render_item(value, PROJECT, 10000, references))
 
     assert ("- [N2] " in listed, body["evidence"]["items"][0]["note"]) == (True, "N2")

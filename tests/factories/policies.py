@@ -102,6 +102,10 @@ def transport(handler: Any = None) -> Transport:
     return Transport(TOOLS.http_timeout_seconds, handler)
 
 
+PHRASES = load_policies().phrases
+"""배포와 같은 한국어 모델 입력 문구입니다."""
+
+
 def tool_deps(**fields: Any) -> ToolDeps:
     """도구가 무는 것입니다. 테스트가 안 쓰는 창구는 비워 둡니다."""
     return ToolDeps(
@@ -112,6 +116,7 @@ def tool_deps(**fields: Any) -> ToolDeps:
             "graph": None,
             "external_writes": False,
             "proposals": None,
+            "phrases": PHRASES,
             **fields,
         }
     )

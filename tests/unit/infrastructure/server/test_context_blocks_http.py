@@ -13,7 +13,7 @@ from heymoa.infrastructure.agent.chatbot.context.sources import context_blocks
 from heymoa.infrastructure.policies.loading import load_policies
 from heymoa.infrastructure.server.context_source import HttpContextSource
 from tests.factories.chat import NOTE_ID, context, turn, turn_reads
-from tests.factories.policies import RENDERING
+from tests.factories.policies import PHRASES, RENDERING
 
 POLICY = load_policies().chat
 
@@ -113,7 +113,7 @@ async def _blocks(
         turn(note_ids=(NOTE_ID,), note_states=(state,)), requested_by_user_id="user", turn_id="turn"
     )
     runtime = replace(context(), turn=chat_turn, sources=scoped)
-    await TurnMap(RENDERING, None).build_sections(runtime)
+    await TurnMap(RENDERING, None, PHRASES).build_sections(runtime)
     block = await context_blocks(POLICY.select_profile(chat_turn), runtime)
     await scoped.aclose()
     return block, seen, loaded

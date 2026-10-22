@@ -22,7 +22,7 @@ from heymoa.infrastructure.tools.transcripts import build_transcripts_search
 from tests.doubles.ports import Sources
 from tests.factories.chat import context
 from tests.factories.notes import DEFAULT_SUMMARY, TITLE, brief, workspace
-from tests.factories.policies import RENDERING, tool_deps
+from tests.factories.policies import PHRASES, RENDERING, tool_deps
 
 NOTE_ID = "0NOTEA0000001"
 FILLER = "다음 주 일정은 그대로 갑니다."
@@ -87,7 +87,9 @@ async def _call(tool: object, ctx: AgentContext, name: str, args: dict[str, obje
 async def _summary() -> ToolResult:
     ctx = _context()
     label = ctx.references.notes.label_of(NOTE_ID)
-    return await _call(build_meeting_summary(RENDERING), ctx, "meeting_summary", {"note": label})
+    return await _call(
+        build_meeting_summary(RENDERING, PHRASES), ctx, "meeting_summary", {"note": label}
+    )
 
 
 async def _search(

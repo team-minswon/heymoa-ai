@@ -17,8 +17,9 @@ import pytest
 
 from heymoa.infrastructure.llm.template import SLOT
 from heymoa.infrastructure.policies.loading import load_policies
-from heymoa.infrastructure.rendering import notes, project_knowledge
+from heymoa.infrastructure.rendering import project_knowledge
 from heymoa.infrastructure.rendering.data_tags import EVIDENCE_TAG, NOTICE_TAG
+from tests.factories.policies import PHRASES
 
 PROMPTS = load_policies().prompt_fallbacks
 
@@ -81,7 +82,9 @@ def test_근거_태그를_자료라고_알린다() -> None:
     assert f"<{EVIDENCE_TAG}>" in PROMPTS["chat/scoped"]
 
 
-@pytest.mark.parametrize("note", [notes.SCOPED_INDEX_NOTE, project_knowledge.HEADLINES_NOTE])
+@pytest.mark.parametrize(
+    "note", [PHRASES["chat/notes/scoped_index_note"], project_knowledge.HEADLINES_NOTE]
+)
 def test_색인_안내가_가리키는_도구를_프롬프트도_안다(note: str) -> None:
     """지도의 색인 안내가 부르라는 도구를 프롬프트가 모르면
     「일부만 실렸으면 더 읽는다」 규칙이 그 안내와 이어지지 않습니다."""
