@@ -8,6 +8,14 @@ quality_checks: " Also report whether there is a safety, schema, or content-pres
 gates: "\n\n## Separate judgments\nFor each field below, answer one of {answers}. For every field you answer true, quote the line in the reason.\n{asked}"
 subject: "## Context\n{context}\n\n## Output to judge\n{output}"
 label_separator: ", "
+live_subject:
+  before: "## Earlier utterances"
+  batch: "## This batch"
+  nothing: "none"
+  no_changes: "no changes"
+  dropped: "Outputs dropped for breaking the contract: {count}"
+  evidence: "evidence"
+  unknown_speaker: "unknown speaker"
 fix_tags:
   TARGET: target
   OWNER: owner

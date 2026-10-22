@@ -10,7 +10,26 @@ from pydantic import BaseModel, ConfigDict, create_model, field_validator
 from benchmarks.grading.models.rubric import GATES, FixTag, GateAnswer, Judgment, judge_resources
 from heymoa.domain.value_objects.language import Language
 
-__all__ = ["JudgeText", "load_judge_text"]
+__all__ = ["JudgeText", "LiveSubjectText", "load_judge_text"]
+
+
+class LiveSubjectText(BaseModel):
+    """실시간 배치 하나를 판정 단위로 풀 때 맥락과 산출에 끼우는 문구입니다.
+
+    `judge.yaml` 한 장의 한 절이라 그 장을 읽는 `JudgeText` 옆에 둡니다.
+    """
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    before: str
+    batch: str
+    nothing: str
+    no_changes: str
+    dropped: str
+    """`{count}` 자리에 계약을 어겨 버린 출력 수가 들어갑니다."""
+
+    evidence: str
+    unknown_speaker: str
 
 
 class JudgeText(BaseModel):
@@ -29,6 +48,7 @@ class JudgeText(BaseModel):
     gates: str
     subject: str
     label_separator: str
+    live_subject: LiveSubjectText
     fix_tags: dict[str, str]
     """`FixTag` 이름 → 라벨입니다."""
 

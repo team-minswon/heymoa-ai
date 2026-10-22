@@ -7,6 +7,14 @@ quality_checks: " 안전·schema·내용 보존 실패 여부와 사용자에게
 gates: "\n\n## 따로 판정할 것\n아래 칸마다 {answers} 중 하나를 냅니다. 참으로 낸 칸은 이유에 그 줄을 적습니다.\n{asked}"
 subject: "## 맥락\n{context}\n\n## 판정할 산출\n{output}"
 label_separator: "·"
+live_subject:
+  before: "## 앞 발화"
+  batch: "## 이번 배치"
+  nothing: "없음"
+  no_changes: "변경 없음"
+  dropped: "계약을 어겨 버린 출력: {count}건"
+  evidence: "근거"
+  unknown_speaker: "화자 미상"
 fix_tags:
   TARGET: 대상
   OWNER: 담당

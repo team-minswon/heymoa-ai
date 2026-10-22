@@ -1,0 +1,7 @@
+# 모든 자리가 같이 쓰는 등급의 뜻입니다. 한국어 `ko/rubrics/scale.yaml` 과 같은 뜻을 영어로 옮겼습니다.
+grades:
+  5: Use it as is. No edits
+  4: Fix only the wording. Facts, evidence, target, and owner are right
+  3: Fix one piece of content. Change exactly one of target, owner, kind, or evidence
+  2: Fix several pieces of content or find new evidence. Change two or more, or re-cite the evidence
+  1: Discard it. Delete it or rebuild it

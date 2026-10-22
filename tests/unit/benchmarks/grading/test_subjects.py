@@ -3,8 +3,10 @@ from benchmarks.chat.subjects import chat_subjects
 from benchmarks.datasets.card import load_card
 from benchmarks.datasets.loading import load_sessions
 from benchmarks.datasets.restore import segment_id_of
+from benchmarks.grading.models.judge_text import load_judge_text
 from benchmarks.live.subjects import live_subjects
 from benchmarks.meeting.subjects import analysis_subjects
+from heymoa.domain.value_objects.language import Language
 from tests.paths import DATASETS
 
 SESSION = load_sessions(load_card("synthetic-meetings-2", root=DATASETS), root=DATASETS).sessions[0]
@@ -80,4 +82,14 @@ def test_실시간은_분류된_배치마다_판정_단위가_하나다() -> Non
         {"from": 1, "to": 2, "changes": [], "drops": 0, "raw_delta_count": 0},
         {"from": 3, "to": 4, "error": "터짐"},
     ]
-    assert len(live_subjects({"batches": batches}, SESSION, context_lines=8)) == 1
+    assert (
+        len(
+            live_subjects(
+                {"batches": batches},
+                SESSION,
+                context_lines=8,
+                text=load_judge_text(Language.KO).live_subject,
+            )
+        )
+        == 1
+    )

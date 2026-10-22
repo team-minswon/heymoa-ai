@@ -12,6 +12,7 @@ from benchmarks.experiment.manifest import ExperimentRecord
 from benchmarks.experiment.recording import ExperimentFolder, Row
 from benchmarks.grading.claims.judging import ClaimCounts
 from benchmarks.grading.models.judge import Subject
+from benchmarks.grading.models.judge_text import load_judge_text
 from benchmarks.grading.seats import RUBRIC_OF, subjects_of
 from benchmarks.settings import GradingSettings
 
@@ -36,7 +37,8 @@ class Graded:
         return tuple(row for row in self.rows if row["ok"])
 
     def units(self, rows: Iterable[Row]) -> Iterator[tuple[Row, Subject]]:
-        unpack = subjects_of(self.experiment.workflow, self.grading)
+        text = load_judge_text(self.experiment.language)
+        unpack = subjects_of(self.experiment.workflow, self.grading, text)
         for row in rows:
             for subject in unpack(row, self.cases[row["case_id"]]):
                 yield row, subject
