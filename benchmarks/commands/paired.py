@@ -5,6 +5,7 @@ from collections.abc import Sequence
 from pathlib import Path
 
 from benchmarks.chat.answers import FALSE_ABSENCE, RECALL
+from benchmarks.experiment.recording import ExperimentFolder
 from benchmarks.grading.models.rubric import GATES
 from benchmarks.grading.rule_checks import Verdict
 from benchmarks.report.comparison.alignment import ReportError
@@ -16,6 +17,7 @@ from benchmarks.report.comparison.paired import (
     case_grades,
     case_round_trips,
     case_rule_rates,
+    case_unit_rates,
     compare_judges,
     sign_test,
     turn_mcnemar,
@@ -71,6 +73,8 @@ def judge_agreement(
 
 def _paired_lines(baseline: Sequence[Path], candidate: Sequence[Path]) -> list[str]:
     """정답 회수·거짓 부재가 주 지표라 앞에 두고, 등급은 보조로 뒤에 둡니다."""
+    if all(ExperimentFolder(folder).units.is_file() for folder in (*baseline, *candidate)):
+        return _live_lines(baseline, candidate)
     satisfied, violation = Verdict.SATISFIED.value, Verdict.VIOLATION.value
     recall = sign_test(
         case_rule_rates(baseline, RECALL, satisfied), case_rule_rates(candidate, RECALL, satisfied)
@@ -96,6 +100,27 @@ def _paired_lines(baseline: Sequence[Path], candidate: Sequence[Path]) -> list[s
         "| 폴더 | 턴 | 지표 턴 | 왕복/턴 | 거절/턴 | 서버 조회/턴 | 리트리버/턴 |",
         "|---|---|---|---|---|---|---|",
         *(_structure_line(folder, turn_structure(folder)) for folder in (*baseline, *candidate)),
+    ]
+
+
+def _live_lines(baseline: Sequence[Path], candidate: Sequence[Path]) -> list[str]:
+    """실시간 정답 대조의 두 주 지표와 보조 등급입니다. 케이스는 회의입니다."""
+    core = sign_test(
+        case_unit_rates(baseline, "core_covered", "core_total"),
+        case_unit_rates(candidate, "core_covered", "core_total"),
+    )
+    wrong = sign_test(
+        case_unit_rates(baseline, "wrong", "proposals"),
+        case_unit_rates(candidate, "wrong", "proposals"),
+        Better.LOWER,
+    )
+    grades = sign_test(case_grades(baseline), case_grades(candidate))
+    return [
+        "| 지표 | 조건 우세 | 기준선 우세 | 비김·뺌 | 양측 p |",
+        "|---|---|---|---|---|",
+        _sign_line("회의 핵심 회수율", core),
+        _sign_line("회의 틀린 명제 비율", wrong),
+        _sign_line("회의 등급(보조)", grades),
     ]
 
 

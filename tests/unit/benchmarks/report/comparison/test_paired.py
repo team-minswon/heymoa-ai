@@ -15,6 +15,7 @@ from benchmarks.report.comparison.paired import (
     case_grades,
     case_round_trips,
     case_rule_rates,
+    case_unit_rates,
     compare_judges,
     sign_test,
     turn_mcnemar,
@@ -248,3 +249,32 @@ def test_턴_구조는_회의_안으로_좁힌_검색도_리트리버_호출로_
         "metrics": None,
     }
     assert turn_structure(_records(tmp_path, "r1", [turn])).retriever_calls == 2
+
+
+def _units(root: Path, name: str, rows: dict[str, tuple[int, int, int]]) -> Path:
+    """회의마다 (핵심 담김, 핵심 수, 판정 빠짐) 을 적은 정답 대조 폴더입니다."""
+    folder = root / name
+    folder.mkdir()
+    ExperimentFolder(folder).units.write_text(
+        "".join(
+            json.dumps(
+                {"case_id": case, "core_covered": hit, "core_total": total, "missing": missing}
+            )
+            + "\n"
+            for case, (hit, total, missing) in rows.items()
+        ),
+        encoding="utf-8",
+    )
+    return folder
+
+
+def test_회의_핵심_회수율은_회차별_값의_중앙값이다(tmp_path: Path) -> None:
+    runs = [_units(tmp_path, f"r{n}", {"m1": (hit, 4, 0)}) for n, hit in enumerate((1, 2, 4))]
+
+    assert case_unit_rates(runs, "core_covered", "core_total") == {"m1": 0.5}
+
+
+def test_판정이_빠진_회차는_그_회의에서_뺀다(tmp_path: Path) -> None:
+    runs = [_units(tmp_path, "r1", {"m1": (1, 4, 0)}), _units(tmp_path, "r2", {"m1": (4, 4, 2)})]
+
+    assert case_unit_rates(runs, "core_covered", "core_total") == {"m1": 0.25}
