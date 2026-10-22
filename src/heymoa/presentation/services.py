@@ -10,7 +10,9 @@ from dataclasses import dataclass
 from heymoa.application.services.chat.chat_message_service import ChatMessageService
 from heymoa.application.services.chat.title import ChatTitleService
 from heymoa.application.services.chat.turn_run_service import TurnRunService
+from heymoa.application.services.internal_search_service import InternalSearchService
 from heymoa.application.services.prompt_version_service import PromptVersionService
+from heymoa.presentation.internal_auth import InternalAuth
 
 __all__ = ["Services"]
 
@@ -29,6 +31,11 @@ class Services:
 
     titles: ChatTitleService
     """첫 질문·답으로 채팅 제목을 짓습니다(APP-1430)."""
+    internal_search: InternalSearchService
+    """server 가 외부 에이전트 대신 부르는 검색입니다."""
+
+    auth: InternalAuth = InternalAuth()
+    """내부 경로 호출자 확인입니다. 기본값은 기존 경로를 막지 않고, 항상 막는 경로는 전부 거절합니다."""
 
     stop_intake: Callable[[], None] = lambda: None
     """큐에서 새 일을 더 받지 않게 합니다. 종료 때 턴을 기다리기 전에 부릅니다."""

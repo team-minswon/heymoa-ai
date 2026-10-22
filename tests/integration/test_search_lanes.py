@@ -22,7 +22,7 @@ from tests.doubles.database import database_for, registry_for
 NOTE_ID = "0NOTE00000001"
 EMBEDDED_ONLY_LATER = "0NOTE00000002"
 EMPTY_NOTE = "0NOTE00000003"
-SCOPE = NoteScopeVo("0WS00000001", (NOTE_ID,))
+SCOPE = NoteScopeVo((NOTE_ID,))
 
 _UNITS = (
     (NOTE_ID, "배포 파이프라인 롤백 절차를 다시 정합니다", 0, True),
@@ -93,7 +93,7 @@ async def test_운영_조립은_두_레인을_합친다(database: TransactionRun
 async def test_임베딩_전_회의도_표면_축으로_찾는다(database: TransactionRunner) -> None:
     search = build_search(registry_for(database, FakeEmbeddings()))
 
-    found = await search.find_similar(NoteScopeVo("0WS00000001", (EMBEDDED_ONLY_LATER,)), "롤백", 5)
+    found = await search.find_similar(NoteScopeVo((EMBEDDED_ONLY_LATER,)), "롤백", 5)
 
     assert [hit.hit.text for hit in found] == ["롤백 리허설은 금요일에 합니다"]
 
@@ -131,7 +131,7 @@ async def test_두_검색_축이_기존_색인의_실제_판을_함께_읽는다
 async def test_명제_검색도_범위_밖_회의는_안_본다(database: TransactionRunner) -> None:
     proposals = build_proposal_search(registry_for(database, FakeEmbeddings()))
 
-    found = await proposals.find_similar(NoteScopeVo("0WS00000001", (EMPTY_NOTE,)), "롤백", 5)
+    found = await proposals.find_similar(NoteScopeVo((EMPTY_NOTE,)), "롤백", 5)
 
     assert found == []
 

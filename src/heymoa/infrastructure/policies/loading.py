@@ -24,6 +24,7 @@ from heymoa.application.policies.knowledge_graph import KnowledgeGraphPolicy
 from heymoa.application.policies.meeting_analysis import MeetingAnalysisPolicy
 from heymoa.application.policies.nodes import ModelSpec
 from heymoa.application.policies.relations import RelationPolicy
+from heymoa.application.policies.retrieval import InternalSearchPolicy
 from heymoa.application.policies.runtime import (
     AnalysisQueuePolicy,
     ChatAdmissionPolicy,
@@ -66,6 +67,7 @@ class Manifest(BaseModel):
     chat_admission: ChatAdmissionPolicy = ChatAdmissionPolicy()
     chat_drain: ChatDrainPolicy
     analysis_queue: AnalysisQueuePolicy
+    internal_search: InternalSearchPolicy
     policies: PolicyFiles
 
 
@@ -82,6 +84,7 @@ class Policies:
     chat_admission: ChatAdmissionPolicy
     chat_drain: ChatDrainPolicy
     analysis_queue: AnalysisQueuePolicy
+    internal_search: InternalSearchPolicy
     chat: ChatPolicy
     live: LiveContextPolicy
     meeting_analysis: MeetingAnalysisPolicy
@@ -149,6 +152,7 @@ def load_policies(path: Path | None = None) -> Policies:
         chat_admission=manifest.chat_admission,
         chat_drain=manifest.chat_drain,
         analysis_queue=manifest.analysis_queue,
+        internal_search=manifest.internal_search,
         chat=_load(ChatPolicy, files.chat, beside),
         live=_load(LiveContextPolicy, files.live, beside),
         meeting_analysis=_load(MeetingAnalysisPolicy, files.meeting_analysis, beside),

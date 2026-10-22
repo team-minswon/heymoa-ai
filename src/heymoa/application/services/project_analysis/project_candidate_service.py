@@ -31,7 +31,7 @@ from heymoa.application.interfaces.project_knowledge_index import (
     ScoreFloorDto,
 )
 from heymoa.application.policies.meeting_analysis import ProjectCandidatePolicy
-from heymoa.application.services.rank_fusion import fused_score, ranks_of
+from heymoa.application.services.rank_fusion import fuse_axes
 from heymoa.application.services.task_groups import unwrap_error
 from heymoa.domain.value_objects.knowledge_graph import TraversalDirection
 from heymoa.domain.value_objects.project_relation import SOURCE_KINDS
@@ -186,15 +186,10 @@ class ProjectCandidateService:
         의미 축은 임베딩이 있는 항목끼리만 세우고, 동점은 항목 id 순입니다.
         """
         order = {item.reference: position for position, item in enumerate(eligible)}
-        ranks = [ranks_of({item.reference: item.surface for item in eligible}, order)]
+        surface = {item.reference: item.surface for item in eligible}
         embedded = {item.reference: item.semantic for item in eligible if item.semantic is not None}
-        if embedded:
-            ranks.append(ranks_of(embedded, order))
-        fused = sorted(
-            eligible,
-            key=lambda item: (-fused_score(ranks, item.reference), order[item.reference]),
-        )
-        return tuple(item.reference for item in fused[: self._policy.max_candidates])
+        fused = fuse_axes((surface, embedded), order)
+        return tuple(fused[: self._policy.max_candidates])
 
 
 def _closest_sources(
@@ -213,8 +208,7 @@ def _closest_sources(
         for at in present
         if (values := [value for value in map(_semantic, eligible[at]) if value is not None])
     }
-    ranks = [ranks_of(surface, order), ranks_of(semantic, order)]
-    ranked = sorted(present, key=lambda at: (-fused_score(ranks, at), at))
+    ranked = fuse_axes((surface, semantic), order)
     return tuple(sorted(ranked[:limit]))
 
 

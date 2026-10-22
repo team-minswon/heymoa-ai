@@ -1,7 +1,9 @@
 """프롬프트 버전. 조회는 어디서나, 후보 등록은 lab 에서만 열립니다. 활성화 경로는 없습니다 — 배포 태스크만 합니다."""
 
+from fastapi import Depends
+
 from heymoa.presentation.api.v1.router import internal_router
-from heymoa.presentation.dependencies import PromptsDep
+from heymoa.presentation.dependencies import PromptsDep, check_internal_token
 from heymoa.presentation.schemas.prompts import (
     PromptCatalogResponse,
     RegisteredPromptResponse,
@@ -10,8 +12,8 @@ from heymoa.presentation.schemas.prompts import (
 
 __all__ = ["lab_router", "router"]
 
-router = internal_router(tags=["Prompts"])
-lab_router = internal_router(tags=["Prompts"])
+router = internal_router(tags=["Prompts"], dependencies=[Depends(check_internal_token)])
+lab_router = internal_router(tags=["Prompts"], dependencies=[Depends(check_internal_token)])
 
 
 @router.get(

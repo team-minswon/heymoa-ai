@@ -16,7 +16,7 @@ from heymoa.domain.exceptions import SearchUnavailableError
 from heymoa.domain.value_objects.search import NoteScopeVo, SearchHitVo
 from heymoa.infrastructure.persistence.search import FusedTranscriptReader
 
-SCOPE = NoteScopeVo("0WS00000001", ("0NOTE00000001", "0NOTE00000002"))
+SCOPE = NoteScopeVo(("0NOTE00000001", "0NOTE00000002"))
 
 
 class _Lane(TranscriptReader):
@@ -95,7 +95,7 @@ async def test_범위가_비면_레인을_아예_안_부른다() -> None:
     lane = _Lane(RetrievalChannel.VECTOR, _hit(1000))
     fused = _fused(lane)
 
-    await fused.find_similar(NoteScopeVo.empty("0WS00000001"), "질의", 5)
+    await fused.find_similar(NoteScopeVo.empty(), "질의", 5)
 
     assert lane.asked_limit is None
 

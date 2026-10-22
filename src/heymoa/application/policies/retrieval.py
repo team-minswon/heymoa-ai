@@ -1,7 +1,10 @@
 from dataclasses import dataclass
 from enum import StrEnum
+from typing import Self
 
-__all__ = ["RetrievalChannel", "TranscriptSearchPolicy"]
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+__all__ = ["InternalSearchPolicy", "RetrievalChannel", "TranscriptSearchPolicy"]
 
 
 class RetrievalChannel(StrEnum):
@@ -31,3 +34,23 @@ class TranscriptSearchPolicy:
             raise ValueError("rrf_k는 양수여야 합니다")
         if not 0.0 < self.trigram_threshold <= 1.0:
             raise ValueError("trigram 문턱은 0과 1 사이여야 합니다")
+
+
+class InternalSearchPolicy(BaseModel):
+    """server 가 부르는 대상별 검색 경로가 한 번에 돌려주는 결과 수입니다.
+
+    외부 에이전트가 쓰는 양을 보고 배포마다 조정합니다. 상한을 넘는 요청은 줄이지 않고 거절합니다.
+    """
+
+    model_config = ConfigDict(frozen=True)
+
+    default_limit: int = Field(gt=0)
+    """요청이 `limit` 을 생략했을 때의 수입니다."""
+
+    max_limit: int = Field(gt=0)
+
+    @model_validator(mode="after")
+    def _require_default_within_max(self) -> Self:
+        if self.default_limit > self.max_limit:
+            raise ValueError("기본 결과 수가 상한보다 큽니다")
+        return self

@@ -112,20 +112,20 @@ async def test_이미_색인된_회의록은_다시_넣지_않는다() -> None:
 async def test_범위의_회의록을_색인_id_로_바꿔_묻는다() -> None:
     inner = _Echo()
     search = await _index(_Indexer(), inner).search_for(_case())
-    await search.find_similar(NoteScopeVo("0WS", (_NOTE,)), "환불", 3)
+    await search.find_similar(NoteScopeVo((_NOTE,)), "환불", 3)
     assert inner.scopes[0].note_ids == (stored_note_ids(_case(), _SHAPE)[_NOTE],)
 
 
 async def test_검색_결과의_회의록은_케이스의_id_로_돌아온다() -> None:
     search = await _index(_Indexer(), _Echo()).search_for(_case())
-    found = await search.find_similar(NoteScopeVo("0WS", (_NOTE,)), "환불", 3)
+    found = await search.find_similar(NoteScopeVo((_NOTE,)), "환불", 3)
     assert [each.hit.note_id for each in found] == [_NOTE]
 
 
 async def test_케이스에_없는_회의록은_색인_어디에도_안_닿는다() -> None:
     inner = _Echo()
     search = await _index(_Indexer(), inner).search_for(_case())
-    assert await search.find_similar(NoteScopeVo("0WS", ("0NOTE0000009",)), "환불", 3) == []
+    assert await search.find_similar(NoteScopeVo(("0NOTE0000009",)), "환불", 3) == []
 
 
 def test_검색_방식_이름에_운영_레인이_실린다() -> None:

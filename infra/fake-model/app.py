@@ -369,19 +369,22 @@ def _precision_output(payload: dict[str, Any]) -> dict[str, Any]:
 
 
 RELATE_SCHEMA = "RelateOutput"
-"""회의 중 관계 호출의 선언 이름입니다(`relate_call.py`). 결정마다 첫 후보 사실을 「결정의 이유」로 답합니다."""
+"""회의 중 관계 호출의 선언 이름입니다(`relate_call.py`). 후보마다 「성립」으로 답합니다."""
+
+_RELATE_INPUT = '{"quotes"'
+"""`render_relate_request` 가 내는 입력 JSON 의 첫머리입니다. 프롬프트 본문과 섞여 와도 여기서부터 읽습니다."""
 
 
 def _relate_output(payload: dict[str, Any]) -> dict[str, Any]:
-    """`RELATION_CANDIDATES` 의 `결정 번호: 사실 번호, …` 줄마다 첫 사실을 장점으로 고릅니다."""
-    listed = _last_text(payload).split("RELATION_CANDIDATES:", 1)[-1]
-    cells = []
-    for line in listed.strip().splitlines():
-        decision, _, facts = line.partition(":")
-        first = facts.split(",")[0].strip()
-        if decision.strip() and first:
-            cells.append({"n": decision.strip(), "c": "선택", "p": [{"i": first, "w": "장점"}]})
-    return {"r": cells}
+    """입력의 `candidates[].number` 마다 `VALID` 판정 하나를 냅니다. 관계가 원장까지 가는지를 보려는 답입니다."""
+    text = _last_text(payload)
+    rendered, _ = json.JSONDecoder().raw_decode(text, text.index(_RELATE_INPUT))
+    return {
+        "checks": [
+            {"number": candidate["number"], "basis": "짝 확인용 근거입니다.", "verdict": "VALID"}
+            for candidate in rendered["candidates"]
+        ]
+    }
 
 
 def _last_text(payload: dict[str, Any]) -> str:

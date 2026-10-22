@@ -86,6 +86,11 @@ server_reads:
   initial_backoff_seconds: 0.2
   max_backoff_seconds: 1.0
 
+# 검색 경로의 결과 수입니다(APP-1367). 값은 heymoa.yml 과 같습니다.
+internal_search:
+  default_limit: 10
+  max_limit: 30
+
 # 분석 큐(SQS) 호출입니다(APP-872). 값은 heymoa.yml 과 같습니다.
 analysis_queue:
   visibility_seconds: 120

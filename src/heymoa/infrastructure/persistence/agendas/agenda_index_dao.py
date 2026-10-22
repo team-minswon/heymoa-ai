@@ -12,6 +12,7 @@ from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.agendas import AgendaIndex, AgendaReader, FoundAgendaDto
 from heymoa.domain.exceptions import SearchUnavailableError
 from heymoa.domain.value_objects.search import NoteScopeVo
+from heymoa.infrastructure.error_mapping import error_mapped
 from heymoa.infrastructure.injection import Inject, component
 from heymoa.infrastructure.persistence.agendas.records import (
     AgendaIndexRecord,
@@ -23,6 +24,7 @@ from heymoa.infrastructure.persistence.database.transaction_runner import Transa
 from heymoa.infrastructure.persistence.deleted_note_record import DeletedNoteRecord
 from heymoa.infrastructure.persistence.search.embeddings import Embeddings
 from heymoa.infrastructure.persistence.search.note_lock import lock_note
+from heymoa.infrastructure.persistence.search.unavailable import UNAVAILABLE
 
 __all__ = ["AgendaIndexDao"]
 
@@ -72,6 +74,7 @@ class AgendaIndexDao(BaseDao, AgendaIndex, AgendaReader):
     def _model_of(self, embedded: bool) -> str | None:
         return self._embeddings.model if embedded else None
 
+    @error_mapped(UNAVAILABLE)
     async def find_similar(
         self, scope: NoteScopeVo, query: str, limit: int
     ) -> list[FoundAgendaDto]:
