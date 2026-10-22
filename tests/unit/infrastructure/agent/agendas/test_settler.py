@@ -216,3 +216,11 @@ async def test_없는_명제_번호가_시도를_다_쓰면_빈_답이고_버린
     model = Model(unknown, unknown, unknown)
     answer = await _settler(model, references=observer).settle_agendas(REQUEST, "run")
     assert (answer, _points(reader)) == (None, {"live-agenda": 3})
+
+
+async def test_없는_명제_번호_로그에는_번호_자리의_본문이_남지_않는다(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    leaked = {**SETTLED, "members": [*SETTLED["members"], {"p": "예산은 삼월까지", "agenda": 1}]}
+    await _settler(Model(leaked)).settle_agendas(REQUEST, "run")
+    assert "예산" not in caplog.text

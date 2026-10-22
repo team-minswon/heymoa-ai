@@ -1,5 +1,6 @@
 import asyncio
 import logging
+import re
 from collections.abc import Callable
 from contextlib import AbstractAsyncContextManager, nullcontext
 from typing import Any
@@ -31,6 +32,7 @@ __all__ = ["LangChainAgendaSettler"]
 logger = logging.getLogger(__name__)
 
 _INPUT_SLOT = "input"
+_LABEL = re.compile(r"P\d{1,6}")
 _TRANSIENT = frozenset(
     {
         FailureKind.MODEL_UNAVAILABLE,
@@ -122,10 +124,10 @@ class LangChainAgendaSettler:
         if unknown := output.unknown_proposals(request):
             self._references.report_unknown(self._call_site)
             logger.warning(
-                "안건 확정 없는 명제 번호: call=%s labels=%s",
+                "안건 확정 없는 명제 번호: call=%s count=%s labels=%s",
                 self._call_site,
-                # 모델이 쓴 자유 문자열이라 번호 모양만 보이게 자르고 이스케이프합니다
-                ",".join(repr(label[:12]) for label in unknown[:10]),
+                len(unknown),
+                ",".join(_label_shape(label) for label in unknown[:10]),
             )
             # 쓸 소속이 하나도 없을 때만 빈 답으로 보고 다시 부릅니다
             if len(unknown) == len(output.members):
@@ -167,3 +169,8 @@ def _parse_output(response: Any) -> SettleOutput | None:
         except ValidationError:
             return None
     return parsed if isinstance(parsed, SettleOutput) else None
+
+
+def _label_shape(label: str) -> str:
+    """번호 모양이면 그대로, 아니면 길이만 냅니다. 모델이 번호 자리에 회의 본문을 적기도 합니다."""
+    return label if _LABEL.fullmatch(label) else f"<{len(label)}자>"
