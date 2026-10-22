@@ -58,6 +58,11 @@ class Binding:
             for provider, spec in profile.providers.items()
         }
 
+    @property
+    def phrases(self) -> Mapping[str, str]:
+        """오케스트레이터가 읽는 문구입니다. 도구 설명과 같은 언어입니다."""
+        return self._phrases
+
     def visible(self, context: AgentContext) -> list[BaseTool | dict[str, Any]]:
         connected = self._profile.connected_providers(context.credentials.values)
         delegations = [

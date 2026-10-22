@@ -5,7 +5,7 @@
 """
 
 import asyncio
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from typing import Any
 
 from langchain_core.language_models import BaseChatModel
@@ -98,7 +98,7 @@ def build_model_node(
             )
         with metrics.stage(MODEL):
             # 프롬프트가 슬롯으로 근거 자리를 정합니다. 슬롯이 없으면 지시 뒤에 순서대로 붙습니다.
-            fixed, shared = assemble(prompt.text, {**sections, **_plan(state)})
+            fixed, shared = assemble(prompt.text, {**sections, **_plan(state, binding.phrases)})
             response = await call_linked(
                 bound, prompt, fixed, shared, messages, config=_traced(profile)
             )
@@ -178,9 +178,9 @@ async def _instruction(prompts: PromptSource, profile: ResolvedProfile) -> Resol
     return resolved._replace(text=insert_before_slots(resolved.text, guide.text))
 
 
-def _plan(state: AgentState) -> Sections:
+def _plan(state: AgentState, phrases: Mapping[str, str]) -> Sections:
     """이 턴의 계획 절입니다. 할 일마다 결과가 붙어 왕복마다 바뀌므로 담아 두지 않고 매번 그립니다."""
-    return {SECTION: fence(SECTION, plan_section(state.get(PLAN, [])))}
+    return {SECTION: fence(SECTION, plan_section(state.get(PLAN, []), phrases))}
 
 
 async def _turn_sections(retriever: Retriever, binding: Binding, context: AgentContext) -> Sections:
