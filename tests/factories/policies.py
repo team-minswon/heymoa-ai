@@ -56,7 +56,7 @@ PROVIDERS = {
 WEB_SEARCH = {
     "model": "openai/gpt-5",
     "prompt": "web/search",
-    "engine": "parallel",
+    "engine": "native",
     "mode": "fast",
     "max_results": 5,
     "searches_per_turn": 1,

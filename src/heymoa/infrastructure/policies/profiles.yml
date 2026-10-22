@@ -148,15 +148,15 @@ progress:
 
 # 웹 검색 도구(`web.search`) 안에서 한 번 묻는 자리입니다. 웹은 회의에서 다 찾지 못했거나 사용자가 요청한
 # 턴에만 열리고, 비용을 위해서도 최소로 씁니다. 턴당 검색 하나·결과 다섯이 비용의 상한입니다.
-# parallel/fast: 같은 8문항에서 Exa 와 정답이 같고 값이 약 4분의 1이라 시작값입니다(2026-10-09). 엔진과 도구 안
-# 모델은 웹 셋 측정으로 확정합니다. gpt-6-luna/low: 검색어로 한 번 찾고 출처를 돌려주는 일이라 강도가 필요
-# 없습니다. 한 번 실측에서 4.2초, 0.0014 USD 였습니다.
+# native: 모델 사업자(무보관 경로의 Azure)의 내장 검색입니다. 외부 엔진은 무보관 조건이 닿지 않아 쓰지 않습니다
+# (APP-1372, 2026-10-23). 한 번 실측에서 4.4초, 0.0105 USD 였습니다(parallel 은 0.0014). gpt-6-luna/low: 검색어로
+# 한 번 찾고 출처를 돌려주는 일이라 강도가 필요 없습니다.
 web_search:
   model: openai/gpt-6-luna
   effort: low
   prompt: web/search
-  engine: parallel
-  mode: fast
+  engine: native
+  mode: fast              # native 에는 쓰이지 않습니다
   max_results: 5
   searches_per_turn: 1
   query_chars: 100        # 일반 낱말 검색어에 넉넉한 길이. 회의 문장을 통째로 붙이면 넘는다

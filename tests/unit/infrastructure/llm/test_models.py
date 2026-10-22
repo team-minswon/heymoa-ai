@@ -184,6 +184,13 @@ def test_허용_목록이_요청_본문에_실린다() -> None:
     assert _sent_body()["provider"]["only"] == list(PROVIDERS)
 
 
+@pytest.mark.parametrize("spec", [SPEC, STRUCTURED_SPEC, TOOL_SPEC])
+def test_모든_자리가_무보관_조건을_싣는다(spec: NodeSpec) -> None:
+    """채팅·요약·실시간 모두 이 조립을 지납니다. 빠지면 남용 감시 로그를 남기는 경로로 갈 수 있습니다."""
+    provider = _sent_body_with(PROVIDERS, spec=spec)["provider"]
+    assert (provider["zdr"], provider["data_collection"]) == (True, "deny")
+
+
 def test_도구가_없는_자리는_require_parameters_를_켠다() -> None:
     """**기동 검증은 그런 엔드포인트가 있다는 것까지만 봅니다.**
 
