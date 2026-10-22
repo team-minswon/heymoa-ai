@@ -16,7 +16,7 @@ from heymoa.domain.exceptions import SearchUnavailableError
 from heymoa.domain.value_objects.search import NoteScopeVo
 from heymoa.infrastructure.persistence.search import TranscriptVectorDao
 
-SCOPE = NoteScopeVo("w1", ("n1",))
+SCOPE = NoteScopeVo(("n1",))
 
 
 class _Embeddings:
@@ -106,4 +106,4 @@ async def test_범위가_비면_아무것도_안_부른다() -> None:
     """빈 범위에 임베딩을 태우면 돈만 씁니다."""
     search = _search(_Embeddings(_provider_down("불리면 안 됩니다")))
 
-    assert await search.find_similar(NoteScopeVo("w1", ()), "결제", 5) == []
+    assert await search.find_similar(NoteScopeVo(()), "결제", 5) == []

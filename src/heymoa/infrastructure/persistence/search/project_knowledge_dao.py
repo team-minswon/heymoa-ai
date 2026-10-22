@@ -32,6 +32,8 @@ from heymoa.application.interfaces.project_knowledge_index import (
     ProjectKnowledgeRepository,
     ScoreFloorDto,
 )
+from heymoa.domain.exceptions import SearchUnavailableError
+from heymoa.infrastructure.error_mapping import error_mapped
 from heymoa.infrastructure.injection import Inject, component
 from heymoa.infrastructure.persistence.database.base_dao import BaseDao, transactional
 from heymoa.infrastructure.persistence.database.transaction import (
@@ -47,6 +49,7 @@ from heymoa.infrastructure.persistence.search.records.project_knowledge_item imp
     to_approved_item,
     to_index_row,
 )
+from heymoa.infrastructure.persistence.search.unavailable import UNAVAILABLE
 
 __all__ = ["ProjectKnowledgeDao"]
 
@@ -102,12 +105,16 @@ class ProjectKnowledgeDao(BaseDao, ProjectKnowledgeRepository):
         loaded = await self._load_items(project_id, references)
         return tuple(loaded[reference] for reference in references if reference in loaded)
 
+    @error_mapped(UNAVAILABLE)
     async def find_scores(
         self, project_id: Tsid, queries: tuple[str, ...]
     ) -> tuple[tuple[KnowledgeScoreDto, ...], ...]:
         if not queries or not await self._count_items(project_id):
             return tuple(() for _ in queries)
-        vectors = await self._embed(list(queries))
+        try:
+            vectors = await self._embed(list(queries))
+        except Exception as error:
+            raise SearchUnavailableError("지식 검색어를 임베딩하지 못했습니다") from error
         return await self._measure(project_id, queries, vectors, _EVERY_PAIR)
 
     async def find_eligible_scores(

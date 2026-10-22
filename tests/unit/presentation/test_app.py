@@ -20,6 +20,7 @@ async def test_꺼질_때_큐_받기를_먼저_멈추고_도는_턴을_기다립
         turns=Turns(),  # type: ignore[arg-type]
         prompts=unused,
         titles=unused,
+        internal_search=unused,
         stop_intake=lambda: order.append("stop_intake"),
     )
 

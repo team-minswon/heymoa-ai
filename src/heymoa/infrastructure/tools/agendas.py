@@ -64,7 +64,7 @@ def build_agendas_search(deps: ToolDeps, limits: RenderingLimits) -> BaseTool:
         chosen = to_note_ids(notes, allowed, context.references)
         if chosen is None:
             return failed_with(UNKNOWN_NOTES)
-        scope = NoteScopeVo(context.turn.workspace_id, chosen or allowed.note_ids)
+        scope = NoteScopeVo(chosen or allowed.note_ids)
         agendas = deps.agendas
         per_query, partial = await run_queries(
             asked,

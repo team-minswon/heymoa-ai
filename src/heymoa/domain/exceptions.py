@@ -10,6 +10,7 @@ __all__ = [
     "InvalidChangeError",
     "LlmIncompleteError",
     "LlmStalledError",
+    "SearchLimitError",
     "SearchUnavailableError",
     "ServiceRestartingError",
     "TitleUnavailableError",
@@ -34,6 +35,10 @@ class ContextUnavailableError(DomainError):
 
 class SearchUnavailableError(DomainError):
     """전사를 찾지 못했습니다. 색인이나 임베딩이 답하지 않습니다."""
+
+
+class SearchLimitError(DomainError):
+    """요청한 검색 결과 수가 정책 상한을 넘었습니다."""
 
 
 class ApprovalNotFoundError(DomainError):

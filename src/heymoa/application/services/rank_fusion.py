@@ -2,7 +2,7 @@
 
 from collections.abc import Hashable, Mapping, Sequence
 
-__all__ = ["fuse_lists", "fused_score", "ranks_of"]
+__all__ = ["fuse_axes", "fuse_lists", "fused_score", "ranks_of"]
 
 _RRF_K = 60
 """RRF 상수의 관례값입니다. 순위만 쓰므로 축의 스케일이 달라도 됩니다."""
@@ -41,3 +41,12 @@ def fuse_lists[K: Hashable](rankings: Sequence[Sequence[K]], *, k: int = _RRF_K)
     ranks = [{key: place for place, key in enumerate(ranking, start=1)} for ranking in rankings]
     scores = {key: fused_score(ranks, key, k=k) for key in order}
     return sorted(order, key=lambda key: (-scores[key], order[key]))
+
+
+def fuse_axes[K: Hashable](axes: Sequence[Mapping[K, float]], order: Mapping[K, int]) -> list[K]:
+    """`order` 의 키를 축마다 점수로 줄 세우고 RRF 로 합친 순서입니다. 동점은 `order` 로 풉니다.
+
+    빈 축은 순위에 끼지 않습니다. 축에 없는 키는 그 축에서 점수를 못 받습니다.
+    """
+    ranks = [ranks_of(axis, order) for axis in axes if axis]
+    return sorted(order, key=lambda key: (-fused_score(ranks, key), order[key]))

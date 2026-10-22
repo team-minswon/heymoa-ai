@@ -156,6 +156,11 @@ class RuntimeSettings(EnvSettings):
     여기 있는 것은 APP-514가 들여온 값이라서이고, 옮기는 것은 그쪽 범위입니다.
     """
 
+    internal_auth_enforced: bool = Field(default=False, alias="INTERNAL_AUTH_ENFORCED")
+    """기존 내부 경로(채팅·승인·프롬프트)에서 `X-Internal-Token` 을 요구합니다. server·lab 이 헤더를
+    싣는 것을 `heymoa.internal_auth.rejected` 지표로 확인한 뒤에 켭니다. 검색 경로는 이 값과 상관없이
+    항상 요구합니다."""
+
     external_writes_enabled: bool = Field(default=False, alias="EXTERNAL_WRITES_ENABLED")
     """랩과 로컬에서는 외부 서비스의 쓰기 도구를 기본으로 막습니다."""
 

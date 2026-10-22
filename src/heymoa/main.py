@@ -13,7 +13,9 @@ from heymoa.application.services.chat.turn_run_service import TurnRunService
 from heymoa.infrastructure import observability
 from heymoa.infrastructure.container import Settings, container
 from heymoa.infrastructure.observability.chat_turns import ChatTurnObserver
+from heymoa.infrastructure.observability.internal_auth import InternalAuthObserver
 from heymoa.presentation.app import create_app
+from heymoa.presentation.internal_auth import InternalAuth
 from heymoa.presentation.schemas.events import entry_of
 from heymoa.presentation.schemas.meeting_analysis import meeting_analysis_request
 from heymoa.presentation.services import Services
@@ -51,6 +53,12 @@ def build(settings: Settings | None = None) -> FastAPI:
                 ),
                 prompts=assembled.prompts,
                 titles=assembled.chat_titles,
+                internal_search=assembled.internal_search,
+                auth=InternalAuth(
+                    resolved.server.internal_token.get_secret_value(),
+                    resolved.runtime.internal_auth_enforced,
+                    InternalAuthObserver().report_rejected,
+                ),
                 stop_intake=assembled.stop_intake,
             )
 

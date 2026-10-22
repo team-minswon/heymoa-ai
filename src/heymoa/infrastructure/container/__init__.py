@@ -28,6 +28,7 @@ from heymoa.application.policies.runtime import ChatAdmissionPolicy, ChatDrainPo
 from heymoa.application.services.chat.chat_message_service import ChatMessageService
 from heymoa.application.services.chat.title import ChatTitleService
 from heymoa.application.services.failure_sites import failure_where
+from heymoa.application.services.internal_search_service import InternalSearchService
 from heymoa.application.services.meeting_analysis.meeting_execution_service import (
     MeetingExecutionService,
 )
@@ -132,6 +133,8 @@ class Container:
     turn_heartbeat: TurnHeartbeat
     prompts: PromptVersionService
     chat_titles: ChatTitleService
+    internal_search: InternalSearchService
+    """server 가 외부 에이전트 대신 부르는 검색입니다. 챗봇과 같은 검색 포트를 씁니다."""
 
     stop_intake: Callable[[], None] = lambda: None
     """분석 큐들에서 새 메시지를 더 받지 않게 합니다. 분석 큐가 꺼져 있으면 할 일이 없습니다."""
@@ -405,6 +408,9 @@ def assemble(
     models = models or build_models(settings, policies)
     search = build_search(registry)
     index = build_index(registry)
+    proposals = build_proposal_search(registry)
+    knowledge_index = build_knowledge_index(policies, registry)
+    agendas = registry.get(AgendaIndexDao)
     return Container(
         settings=settings,
         meeting_analysis=build_meeting_analysis(
@@ -424,15 +430,11 @@ def assemble(
             server,
             models,
             prompts,
-            (
-                search,
-                build_proposal_search(registry),
-                build_knowledge_index(policies, registry),
-            ),
+            (search, proposals, knowledge_index),
             checkpointer,
             registry.get(PgTurnFence),
             web,
-            agendas=registry.get(AgendaIndexDao),
+            agendas=agendas,
         ),
         context_classifier=build_live_context_classifier(
             models,
@@ -457,4 +459,7 @@ def assemble(
         turn_heartbeat=ValkeyTurnHeartbeat(stream, policies.turn_lock.heartbeat),
         prompts=PromptVersionService(registry.get(PromptVersionDao)),
         chat_titles=ChatTitleService(titles),
+        internal_search=InternalSearchService(
+            search, proposals, agendas, knowledge_index, policies.internal_search
+        ),
     )
