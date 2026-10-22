@@ -43,6 +43,29 @@ async def test_꺼져_있어도_통과하지_못했을_요청을_보고한다() 
     assert reports.seen == [("/internal/v1/prompts", "missing", False)]
 
 
+async def test_꺼져_있어도_틀린_토큰을_보고한다() -> None:
+    reports = _Reports()
+
+    await _get(
+        _app(enforced=False, reports=reports),
+        "/internal/v1/prompts",
+        {INTERNAL_TOKEN_HEADER: "wrong"},
+    )
+
+    assert reports.seen == [("/internal/v1/prompts", "mismatch", False)]
+
+
+async def test_보고하는_경로는_id_가_아니라_경로_템플릿이다() -> None:
+    """실제 경로를 실으면 채팅 id 마다 지표 계열이 하나씩 생깁니다."""
+    reports = _Reports()
+    app = app_with(auth=InternalAuth(TOKEN, False, reports))
+
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        await client.post("/internal/v1/agent-chats/0K9GVJT2C4C0A/messages", json={})
+
+    assert [route for route, _, _ in reports.seen] == ["/internal/v1/agent-chats/{chatId}/messages"]
+
+
 async def test_켜면_토큰_없는_요청을_401_로_막는다() -> None:
     response = await _get(_app(enforced=True), "/internal/v1/prompts")
 
@@ -68,7 +91,7 @@ async def test_켜면_틀린_토큰도_막는다() -> None:
 async def test_설정된_토큰이_비면_어떤_토큰도_통과하지_못한다() -> None:
     app = app_with(prompts=_Prompts(), auth=InternalAuth("", enforced=True))
 
-    response = await _get(app, "/internal/v1/prompts", {INTERNAL_TOKEN_HEADER: ""})
+    response = await _get(app, "/internal/v1/prompts", {INTERNAL_TOKEN_HEADER: "anything"})
 
     assert response.status_code == 401
 

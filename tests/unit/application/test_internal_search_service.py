@@ -107,3 +107,15 @@ async def test_의미_축이_NaN_인_지식은_표면형_축으로만_선다() -
     assert found[0] == KnowledgeHitDto(
         PROJECT_A, ApprovedReferenceDto(parse_tsid("0K9GVJT2C4K0C"), 1)
     )
+
+
+async def test_항목_id_가_같아도_프로젝트가_다르면_따로_싣는다() -> None:
+    """승인 지식 색인의 키는 프로젝트와 항목의 쌍입니다. 항목만으로 묶으면 한 프로젝트의 결과가 사라집니다."""
+    same = _score("0K9GVJT2C4K0A", 0.5, 0.5)
+    knowledge = _Knowledge({PROJECT_A: (same,), PROJECT_B: (same,)})
+
+    found = await _service(knowledge=knowledge).search_knowledge(
+        "결제", (PROJECT_A, PROJECT_B), None
+    )
+
+    assert {hit.project_id for hit in found} == {PROJECT_A, PROJECT_B}
