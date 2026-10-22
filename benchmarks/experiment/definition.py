@@ -14,6 +14,7 @@ import yaml
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from benchmarks.cassette.store import Mode
+from heymoa.domain.value_objects.language import Language
 
 __all__ = [
     "INITIAL_BANDS",
@@ -144,6 +145,9 @@ class Experiment(BaseModel):
     workflow: Workflow
     variable: Variable
     dataset: str = Field(min_length=1)
+    language: Language = Language.KO
+    """생성 지시문과 판정 자원의 언어입니다. 실험기에서 언어를 정하는 곳은 여기 하나입니다."""
+
     mode: Mode = Mode.REPLAY
     conditions: tuple[Condition, ...] = Field(min_length=1)
     baseline: BaselineReference | None = None

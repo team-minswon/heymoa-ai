@@ -27,6 +27,8 @@ from benchmarks.datasets.validate import index_path
 from benchmarks.experiment.adapters import ADAPTERS
 from benchmarks.experiment.definition import Experiment, Workflow
 from benchmarks.experiment.overrides import OverrideError, apply_overrides, prompt_file_problems
+from benchmarks.languages import called_prompts, load_language_pack
+from heymoa.domain.value_objects.language import Language
 from heymoa.infrastructure.policies.loading import Policies, load_policies
 
 __all__ = [
@@ -96,15 +98,17 @@ def problems_of(
             실행이 같은 답을 냅니다. 없으면 배포 정책입니다.
         minimum_samples: 판정 기준의 `n_min` 이 넘어야 할 설정의 표본 하한입니다.
     """
+    base = policies or load_language_pack(experiment.language).policies
     return (
         *_sample_problems(experiment, minimum_samples),
-        *_override_problems(experiment, policies),
-        *_prompt_file_problems(experiment, workspace, policies),
+        *_override_problems(experiment, base),
+        *_prompt_file_problems(experiment, workspace, base),
+        *_language_problems(experiment, base),
         *_workflow_problems(experiment),
         *_dataset_problems(experiment, workspace),
         *_tree_problems(workspace),
         *_cassette_problems(experiment, workspace),
-        *_gateway_problems(experiment, workspace, policies),
+        *_gateway_problems(experiment, workspace, base),
         *_index_problems(experiment, workspace),
     )
 
@@ -168,6 +172,23 @@ def _prompt_file_problems(
         for condition in experiment.conditions
         for problem in prompt_file_problems(condition, workspace.definitions, known)
     )
+
+
+def _language_problems(experiment: Experiment, base: Policies) -> tuple[str, ...]:
+    """한국어가 아닌 실행이 부를 지시문이 그 언어 묶음에 다 있는지 봅니다.
+
+    **빠진 이름을 한국어로 채우지 않습니다.** 두 언어가 섞인 실행은 그 언어의 기준선이 될 수 없습니다.
+    """
+    if experiment.language is Language.KO:
+        return ()
+    called = called_prompts(experiment.workflow, load_policies())
+    if called is None:
+        return (
+            f"{experiment.workflow.value} 실행기는 {experiment.language.value} 로 돌 수 없습니다",
+        )
+    if missing := sorted(called - base.prompt_fallbacks.keys()):
+        return (f"{experiment.language.value} 지시문 묶음에 없습니다: {', '.join(missing)}",)
+    return ()
 
 
 def _workflow_problems(experiment: Experiment) -> tuple[str, ...]:

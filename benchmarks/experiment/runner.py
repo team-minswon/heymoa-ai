@@ -53,12 +53,13 @@ from benchmarks.experiment.overrides import apply_overrides, with_prompt_files
 from benchmarks.experiment.preflight import NotReadyError, Workspace, require_ready
 from benchmarks.experiment.recording import ExperimentFolder, folder_name, next_sequence
 from benchmarks.experiment.workflows.port import CaseSet, RunContext, SearchIndex, WorkflowAdapter
+from benchmarks.languages import load_language_pack
 from benchmarks.report.comparison.alignment import require_comparable
 from benchmarks.report.comparison.baseline import fetch_baseline
 from benchmarks.settings import BenchmarkSettings
 from benchmarks.storage.archive import ResultArchive
 from heymoa.infrastructure.config.settings import LlmSettings
-from heymoa.infrastructure.policies.loading import Policies, load_policies
+from heymoa.infrastructure.policies.loading import Policies
 
 __all__ = ["Outcome", "run_experiment"]
 
@@ -92,7 +93,7 @@ async def run_experiment(
         StorageError: 기준선 결과를 버킷에서 받지 못했습니다.
     """
     # 결과 폴더를 연 뒤의 모든 상태를 같은 try/finally 범위에 두어 취소돼도 manifest를 닫습니다.
-    policy = policies or load_policies()
+    policy = policies or load_language_pack(experiment.language).policies
     require_ready(
         experiment, workspace, policy, minimum_samples=settings.experiment.minimum_samples
     )
@@ -243,6 +244,7 @@ def _prepare_recording(
         workflow=experiment.workflow.value,
         variable=experiment.variable.value,
         dataset=experiment.dataset,
+        language=experiment.language.value,
         mode=experiment.mode.value,
         expected=len(experiment.conditions) * len(loaded.cases),
         code_rev=revision,
@@ -272,7 +274,9 @@ def _prepare_recording(
         call_sites={name: call_site_settings(each) for name, each in applied.items()},
         search_double=_search_double(experiment),
         search_index=_search_index(experiment, loaded, applied, settings),
-        correspondence=correspondence_of(declared, applied, load_policies()),
+        correspondence=correspondence_of(
+            declared, applied, load_language_pack(experiment.language).policies
+        ),
         started_at=now(),
     )
     recording = _Recording(
