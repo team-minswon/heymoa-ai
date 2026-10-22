@@ -146,6 +146,7 @@ class TurnMap(Retriever):
         references = context.references
         covers = self._limits.knowledge_index_tasks >= self._limits.knowledge_index_items
         listed = partial(project_knowledge.headlines, chars=self._limits.index_item_chars)
+        phrases = self._phrases
         blocks = []
         for project, items, tasks in zip(projects, found[::2], found[1::2], strict=True):
             # 할 일 읽기가 항목 색인보다 크면, kind 로 걸렀든 옛 서버의 섞인 앞쪽이든 색인의 할 일을
@@ -153,17 +154,17 @@ class TurnMap(Retriever):
             tasks_read = isinstance(tasks, KnowledgeItemsDto) and covers
             blocks.append(
                 project_knowledge.index(
-                    project, listed(items), references, without_tasks=tasks_read
+                    project, listed(items), references, phrases, without_tasks=tasks_read
                 )
                 if isinstance(items, KnowledgeItemsDto)
-                else project_knowledge.index_unavailable(project, items, references)
+                else project_knowledge.index_unavailable(project, items, references, phrases)
             )
             blocks.append(
-                project_knowledge.tasks(project, listed(tasks), references)
+                project_knowledge.tasks(project, listed(tasks), references, phrases)
                 if isinstance(tasks, KnowledgeItemsDto)
-                else project_knowledge.tasks_unavailable(project, tasks, references)
+                else project_knowledge.tasks_unavailable(project, tasks, references, phrases)
             )
-        return f"{project_knowledge.HEADLINES_NOTE}\n\n" + "\n\n".join(blocks)
+        return f"{phrases[project_knowledge.HEADLINES_NOTE]}\n\n" + "\n\n".join(blocks)
 
     async def _read_approved(
         self, knowledge: ProjectKnowledge, context: AgentContext

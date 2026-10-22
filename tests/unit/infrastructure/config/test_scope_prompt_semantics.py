@@ -83,7 +83,7 @@ def test_근거_태그를_자료라고_알린다() -> None:
 
 
 @pytest.mark.parametrize(
-    "note", [PHRASES["chat/notes/scoped_index_note"], project_knowledge.HEADLINES_NOTE]
+    "note", [PHRASES["chat/notes/scoped_index_note"], PHRASES[project_knowledge.HEADLINES_NOTE]]
 )
 def test_색인_안내가_가리키는_도구를_프롬프트도_안다(note: str) -> None:
     """지도의 색인 안내가 부르라는 도구를 프롬프트가 모르면
