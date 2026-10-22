@@ -26,7 +26,13 @@ from benchmarks.datasets.loading import Origin, load_store_sessions, session_ori
 from benchmarks.datasets.validate import index_path
 from benchmarks.experiment.adapters import ADAPTERS
 from benchmarks.experiment.definition import Experiment, Student, Workflow
-from benchmarks.experiment.overrides import OverrideError, apply_overrides, prompt_file_problems
+from benchmarks.experiment.overrides import (
+    OverrideError,
+    apply_overrides,
+    known_prompt_names,
+    prompt_file_problems,
+    with_prompt_files,
+)
 from benchmarks.grading.models.rubric import judge_resources
 from benchmarks.grading.seats import RUBRIC_OF
 from benchmarks.languages import called_phrases, called_prompts, load_language_pack
@@ -105,7 +111,7 @@ def problems_of(
         *_sample_problems(experiment, minimum_samples),
         *_override_problems(experiment, base),
         *_prompt_file_problems(experiment, workspace, base),
-        *_language_problems(experiment, base),
+        *_language_problems(experiment, workspace, base),
         *_student_problems(experiment),
         *_workflow_problems(experiment),
         *_dataset_problems(experiment, workspace),
@@ -169,7 +175,7 @@ def _prompt_file_problems(
     """조건이 적은 프롬프트 파일을 읽을 수 있는지 봅니다. 띄운 뒤에 알면 조건 하나가 통째로 실패로 찹니다."""
     if not any(condition.prompts for condition in experiment.conditions):
         return ()
-    known = (policies or load_policies()).prompt_fallbacks.keys()
+    known = (policies or load_policies()).prompt_fallbacks.keys() | known_prompt_names()
     return tuple(
         problem
         for condition in experiment.conditions
@@ -177,7 +183,9 @@ def _prompt_file_problems(
     )
 
 
-def _language_problems(experiment: Experiment, base: Policies) -> tuple[str, ...]:
+def _language_problems(
+    experiment: Experiment, workspace: Workspace, base: Policies
+) -> tuple[str, ...]:
     """한국어가 아닌 실행이 부를 지시문·입력 문구와 채점 자원이 그 언어에 다 있는지 봅니다.
 
     **빠진 것을 한국어로 채우지 않습니다.** 두 언어가 섞인 실행은 그 언어의 기준선이 될 수 없습니다.
@@ -191,9 +199,10 @@ def _language_problems(experiment: Experiment, base: Policies) -> tuple[str, ...
     missing: set[str] = set()
     for condition in experiment.conditions:
         try:
-            applied = apply_overrides(base, condition.overrides)
-        except OverrideError:
-            continue  # `_override_problems` 가 이미 보고합니다
+            # 주입한 지시문 파일도 그 언어 묶음을 채웁니다. 번역 기준선이 이 길로 돕니다.
+            applied = apply_overrides(base, with_prompt_files(condition, workspace.definitions))
+        except (OverrideError, OSError):
+            continue  # `_override_problems`·`_prompt_file_problems` 가 이미 보고합니다
         missing |= (
             called_prompts(experiment.workflow, applied) or set()
         ) - applied.prompt_fallbacks.keys()

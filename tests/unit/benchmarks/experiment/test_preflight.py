@@ -537,3 +537,30 @@ def test_구독_학생은_과금_승인을_묻지_않는다(tmp_path: Path) -> N
     workspace = _workspace(tmp_path, cassettes=_with_cassette(tmp_path))
     problems = problems_of(experiment, workspace, minimum_samples=_MINIMUM)
     assert not any("--paid" in problem or "max_usd" in problem for problem in problems)
+
+
+def _english_live_problems(tmp_path: Path, prompts: dict[str, str]) -> tuple[str, ...]:
+    """영어 묶음에 아직 없는 실시간 지시문 둘을 정의 옆 파일로 주입한 영어 실험입니다."""
+    definitions = tmp_path / "definitions"
+    definitions.mkdir()
+    (definitions / "context.md").write_text("context in English", encoding="utf-8")
+    (definitions / "precision.md").write_text("precision in English", encoding="utf-8")
+    experiment = _experiment(language="en", conditions=[{"name": "translated", "prompts": prompts}])
+    workspace = replace(
+        _workspace(tmp_path, cassettes=_with_cassette(tmp_path)), definitions=definitions
+    )
+    return problems_of(experiment, workspace, minimum_samples=_MINIMUM)
+
+
+def test_영어_묶음에_없는_지시문도_주입하면_영어_실험이_뜬다(tmp_path: Path) -> None:
+    problems = _english_live_problems(
+        tmp_path, {"live/context": "context.md", "live/precision": "precision.md"}
+    )
+
+    assert problems == ()
+
+
+def test_영어_실험에서_지시문_하나만_주입하면_빠진_것을_막는다(tmp_path: Path) -> None:
+    problems = _english_live_problems(tmp_path, {"live/context": "context.md"})
+
+    assert any("live/precision" in problem for problem in problems)
