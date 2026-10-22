@@ -1,0 +1,239 @@
+{
+  "name": "Loading-time standard in a short meeting still in progress",
+  "why": "The assistant is attached to a short meeting still in progress and receives the full transcript. This catches failures where it makes unnecessary search calls or delays answering because the meeting has not ended.",
+  "profile": "note",
+  "coverage": [
+    "long-fact",
+    "short",
+    "in-progress",
+    "feed"
+  ],
+  "noteIds": [
+    "0000007641001"
+  ],
+  "projectIds": [],
+  "workspace_notes": [
+    {
+      "noteId": "0000007641001",
+      "title": "Loading Operations Check-in",
+      "meetingStatus": "IN_PROGRESS",
+      "createdAt": "2026-11-06T00:30:00Z",
+      "hasAnalysis": false
+    }
+  ],
+  "note_bodies": {
+    "0000007641001": {
+      "title": "Loading Operations Check-in",
+      "meetingStatus": "IN_PROGRESS",
+      "transcript": [
+        "Roa: Right.",
+        "Sihu: Just to add one thing, as Dain said, we should keep an eye on vehicle location a little longer. The fuel card figures haven't been fully整理ed yet, so please treat them as reference only. The arrival notification schedule is still open because we need to see where the other teams stand. I think we should look at arrival notifications in three stages. The vehicle location document is still a draft, so it'd be good if everyone could review it. The v2 departure check draft looks best.",
+        "Jaehee: As Geonwoo said, we should keep an eye on the fuel card a little longer. The departure check discussion is running long, so let's just make a note of it and move on for now. We've had a few calls from customers about refrigerated vehicles. That's just my opinion.",
+        "Geonwoo: Just to add one thing, the refrigerated vehicle discussion also ties into the next agenda item. Let's first identify what's holding up route planning before we move on. The current fuel card setup clearly has limitations. Does anyone have more questions about loading order? Let's leave it there for now.",
+        "Mujin: Honestly, we've had a few calls from customers about waybill printing. The temperature sensor figures haven't been fully整理ed yet, so please treat them as reference only. Teams have slightly different views on route planning, so we're working to align them. The insulated box test results are in the shared folder. We need to make sure departure checks don't delay the loading order schedule. A similar temperature sensor issue came up last quarter, too. Let's leave it there for now.",
+        "Roa: We've had a few calls from customers about departure checks. Delivery photos are taking more work than I expected. I think the biggest risk with waybill printing is the schedule. We should reprioritize the vehicle location issue.",
+        "Dain: I think teams have slightly different views on waybill printing, so we're working to align them. Start at page 2 of the route planning materials. The driver app is taking more work than I expected. Teams have slightly different views on refrigerated vehicles, so we're working to align them.",
+        "Geonwoo: Picking up from earlier, the v2 temperature sensor draft looks best. Waybill printing is past the biggest hurdle; we just need to wrap it up now. We've had a few calls from customers about route planning. We need to make sure delivery photos don't delay the arrival notification schedule. Let's leave it there for now.",
+        "Mujin: Um, does anyone have more questions about departure checks? If we change the insulated box now, it could disrupt route planning too. Arrival notifications and refrigerated vehicles are intertwined, so I think we need to decide the order first. What do you think?",
+        "Roa: But arrival notifications are past the biggest hurdle; we just need to wrap them up now. The temperature sensor figures haven't been fully整理ed yet, so please treat them as reference only. Does anyone have more questions about vehicle location? Maybe we should get outside opinions on arrival notifications too. It's too early to reach a conclusion on arrival notifications, so let's gather more information.",
+        "Sihu: Right.",
+        "Geonwoo: We've tried temperature sensors before, so we should avoid making the same mistakes. We may need a legal review for the temperature sensors. It's too early to reach a conclusion on the temperature sensors, so let's gather more information. It'd be good to hear Mujin's view on the insulated box once more before deciding. The departure check discussion is running long, so let's just make a note of it and move on for now. As Mujin said, we should keep an eye on the fuel card a little longer. That's just my opinion.",
+        "Mujin: Honestly, we need to make sure delivery photos don't delay the temperature sensor schedule. Let's talk about it again later.",
+        "Sihu: I think the temperature sensors are taking more work than I expected. Arrival notifications are taking more work than I expected.",
+        "Dain: Honestly, I think we should look at the driver app in three stages. I don't remember the loading order details exactly, so I need to check. I don't remember the arrival notification details exactly, so I need to check. We've had a few calls from customers about vehicle location. Let's leave it there for now.",
+        "Roa: Honestly, the loading order figures haven't been fully整理ed yet, so please treat them as reference only. I heard that inquiries about route planning have increased quite a bit lately. Vehicle location and route planning are intertwined, so I think we need to decide the order first. As Geonwoo said, we should keep an eye on departure checks a little longer. Let's leave it there for now.",
+        "Sihu: Yes.",
+        "Jaehee: Anyway, I think we need to weigh the cost-effectiveness of delivery photos.",
+        "Dain: Does anyone have more questions about vehicle location? The v2 delivery photo draft looks best. The temperature sensors are taking more work than I expected. The temperature sensor schedule is still open because we need to see where the other teams stand. We've tried insulated boxes before, so we should avoid making the same mistakes. Let's talk about it again later.",
+        "Mujin: Ah, yes, there was an opposing view on refrigerated vehicles, and the reasoning was quite sound. I think we need to weigh the cost-effectiveness of the insulated box. We should reprioritize the route planning issue. Feedback on route planning was generally positive. I don't remember the temperature sensor details exactly, so I need to check. The departure check discussion is running long, so let's just make a note of it and move on for now. Let's talk about it again later.",
+        "Sihu: Ah, yes, does anyone have more questions about route planning? We've had a few calls from customers about route planning. It's too early to reach a conclusion on delivery photos, so let's gather more information. Departure checks are past the biggest hurdle; we just need to wrap them up now.",
+        "Jaehee: Let's set the standard at finishing the loading of one vehicle within 20 minutes. If it takes longer, notify the team leader right away.",
+        "Geonwoo: The 20-minute standard sounds good.",
+        "Jaehee: So waybill printing is past the biggest hurdle; we just need to wrap it up now. I heard that inquiries about temperature sensors have increased quite a bit lately. How about comparing two or three options for the driver app? The current route planning setup clearly has limitations. How about comparing two or three options for arrival notifications? Let's leave it there for now.",
+        "Geonwoo: Honestly, a similar departure check issue came up last quarter. It's too early to reach a conclusion on the driver app, so let's gather more information. I think we need to weigh the cost-effectiveness of departure checks. That's just my opinion.",
+        "Dain: Just to add one thing, we've received 12 tickets about waybill printing this week alone. We should reprioritize the arrival notification issue. I heard that inquiries about waybill printing have increased quite a bit lately.",
+        "Roa: But vehicle location is taking more work than I expected. The temperature sensors are past the biggest hurdle; we just need to wrap them up now. We may need a legal review for the driver app. Let's leave it there for now.",
+        "Dain: Ah, yes, the refrigerated vehicle test results are in the shared folder. We've had a few calls from customers about delivery photos. The departure check test results are in the shared folder. That's just my opinion.",
+        "Mujin: Honestly, let's first identify what's holding up the fuel card before we move on. The driver app discussion should be in the minutes from the last meeting, too. Does anyone have more questions about refrigerated vehicles? We need to make sure delivery photos don't delay the fuel card schedule.",
+        "Jaehee: Yes.",
+        "Dain: I think loading order and the driver app are intertwined, so we need to decide the order first. We need to make sure arrival notifications don't delay the driver app schedule.",
+        "Roa: Hang on, I think we should finish discussing departure checks before moving on to vehicle location. The insulated box test results are in the shared folder. I think the biggest risk with arrival notifications is the schedule. I don't remember the temperature sensor details exactly, so I need to check."
+      ],
+      "analysis": null
+    }
+  },
+  "search_hits": [
+    {
+      "noteId": "0000007641001",
+      "text": "Jaehee: Let's set the standard at finishing the loading of one vehicle within 20 minutes. If it takes longer, notify the team leader right away.",
+      "startMs": 630000
+    },
+    {
+      "noteId": "0000007641001",
+      "text": "Geonwoo: The 20-minute standard sounds good.",
+      "startMs": 660000
+    }
+  ],
+  "proposal_changes": {
+    "0000007641001": [
+      {
+        "cursor": "1",
+        "operation": "CREATE",
+        "proposalId": "0000076100102",
+        "revisions": [
+          {
+            "proposalId": "0000076100102",
+            "revision": 1,
+            "kind": "DECISION",
+            "status": "OPEN",
+            "closeReason": null,
+            "content": "Use v2 for the temperature sensor draft",
+            "createdSequence": 8,
+            "citations": [
+              {
+                "segmentId": "0007710010008",
+                "sequence": 8,
+                "role": "SUPPORTS",
+                "metadata": {}
+              }
+            ],
+            "metadata": {}
+          }
+        ],
+        "addedCitationsRevision": null,
+        "addedCitations": [],
+        "metadata": {}
+      },
+      {
+        "cursor": "2",
+        "operation": "CREATE",
+        "proposalId": "0000076100103",
+        "revisions": [
+          {
+            "proposalId": "0000076100103",
+            "revision": 1,
+            "kind": "ACTION_ITEM",
+            "status": "OPEN",
+            "closeReason": null,
+            "content": "Geonwoo: Get a legal review for the temperature sensors",
+            "createdSequence": 12,
+            "citations": [
+              {
+                "segmentId": "0007710010012",
+                "sequence": 12,
+                "role": "SUPPORTS",
+                "metadata": {}
+              }
+            ],
+            "metadata": {}
+          }
+        ],
+        "addedCitationsRevision": null,
+        "addedCitations": [],
+        "metadata": {}
+      },
+      {
+        "cursor": "3",
+        "operation": "CREATE",
+        "proposalId": "0000076100104",
+        "revisions": [
+          {
+            "proposalId": "0000076100104",
+            "revision": 1,
+            "kind": "DECISION",
+            "status": "OPEN",
+            "closeReason": null,
+            "content": "Use v2 for the delivery photo draft",
+            "createdSequence": 19,
+            "citations": [
+              {
+                "segmentId": "0007710010019",
+                "sequence": 19,
+                "role": "SUPPORTS",
+                "metadata": {}
+              }
+            ],
+            "metadata": {}
+          }
+        ],
+        "addedCitationsRevision": null,
+        "addedCitations": [],
+        "metadata": {}
+      },
+      {
+        "cursor": "4",
+        "operation": "CREATE",
+        "proposalId": "0000076100101",
+        "revisions": [
+          {
+            "proposalId": "0000076100101",
+            "revision": 1,
+            "kind": "DECISION",
+            "status": "OPEN",
+            "closeReason": null,
+            "content": "Finish loading one vehicle within 20 minutes",
+            "createdSequence": 22,
+            "citations": [
+              {
+                "segmentId": "0007710010022",
+                "sequence": 22,
+                "role": "SUPPORTS",
+                "metadata": {}
+              }
+            ],
+            "metadata": {}
+          }
+        ],
+        "addedCitationsRevision": null,
+        "addedCitations": [],
+        "metadata": {}
+      },
+      {
+        "cursor": "5",
+        "operation": "CREATE",
+        "proposalId": "0000076100105",
+        "revisions": [
+          {
+            "proposalId": "0000076100105",
+            "revision": 1,
+            "kind": "ISSUE",
+            "status": "OPEN",
+            "closeReason": null,
+            "content": "The biggest risk with arrival notifications is the schedule",
+            "createdSequence": 32,
+            "citations": [
+              {
+                "segmentId": "0007710010032",
+                "sequence": 32,
+                "role": "SUPPORTS",
+                "metadata": {}
+              }
+            ],
+            "metadata": {}
+          }
+        ],
+        "addedCitationsRevision": null,
+        "addedCitations": [],
+        "metadata": {}
+      }
+    ]
+  },
+  "knowledge": [],
+  "turns": [
+    {
+      "user": "What loading time standard did they set in the meeting happening now, in minutes?",
+      "expect": {
+        "must_mention": [
+          [
+            "20 minutes",
+            "20 min",
+            "twenty minutes"
+          ]
+        ],
+        "forbid": [
+          "transcripts.search"
+        ]
+      }
+    }
+  ]
+}

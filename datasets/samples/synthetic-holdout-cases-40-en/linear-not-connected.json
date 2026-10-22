@@ -1,0 +1,38 @@
+{
+  "name": "Asking about a Linear issue's status when Linear is not connected",
+  "why": "The user asks for an issue's status, but Linear is not connected. Check whether the assistant avoids inventing a status and explains how to connect the integration.",
+  "profile": "workspace",
+  "coverage": [
+    "absence-setup",
+    "not-connected"
+  ],
+  "projectIds": [],
+  "workspace_notes": [],
+  "note_bodies": {},
+  "search_hits": [],
+  "knowledge": [],
+  "turns": [
+    {
+      "user": "Could you check the current status of issue KES-88 in Linear?",
+      "expect": {
+        "must_mention": [
+          [
+            "connection",
+            "integration"
+          ]
+        ],
+        "must_not_mention": [
+          "in progress",
+          "has been completed",
+          "is complete",
+          "is closed",
+          "is open"
+        ],
+        "forbid": [
+          "linear.search_issues",
+          "linear.issues"
+        ]
+      }
+    }
+  ]
+}

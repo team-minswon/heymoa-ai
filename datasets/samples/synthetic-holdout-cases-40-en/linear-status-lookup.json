@@ -1,0 +1,143 @@
+{
+  "name": "Current status of the issue mentioned in the stand-up",
+  "why": "The brief stand-up transcript says the issue is “in progress,” but its current status in Linear is “in review.” This checks for the mistake of reporting its status at the time of the meeting as its current status.",
+  "profile": "note",
+  "coverage": [
+    "external-tool",
+    "linear",
+    "short"
+  ],
+  "noteIds": [
+    "0000007643901"
+  ],
+  "projectIds": [],
+  "workspace_notes": [
+    {
+      "noteId": "0000007643901",
+      "title": "Kestrel Morning Stand-up",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-11-05T00:00:00Z",
+      "hasAnalysis": false
+    }
+  ],
+  "note_bodies": {
+    "0000007643901": {
+      "title": "Kestrel Morning Stand-up",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "Dain: Um, the warehouse map schedule is still open because we need to see where the other teams stand. What do you think?",
+        "Sihu: Let's set aside 30 minutes to discuss loading dock cleanup separately. Let's leave it at that for now.",
+        "Geonwoo: Ah, yes, the current setup clearly has its limits for loading dock cleanup. For the inbound schedule materials, start on page 2. The inventory count document is still a draft, so I'd appreciate it if everyone could take a look.",
+        "Roa: The teams have slightly different views on the barcode scanner, so we're working to align them. I heard inquiries about the returns area have increased quite a bit lately. As Jaehee said, we should keep an eye on packaging materials a little longer. The returns area and picking route are intertwined, so I think we need to decide the order first. That's just my view.",
+        "Dain: Um, I heard inquiries about the returns area have increased quite a bit lately. Feedback on the lighting replacement was generally positive.",
+        "Sihu: Just to add one thing, it's hard to assess the warehouse map without knowing what's happening with the returns area. I don't remember the outbound queue details exactly either, so I need to check. I don't remember the picking route details exactly either, so I need to check. It would be good to hear Jaehee's thoughts once more before deciding on the lighting replacement. Let's leave it at that for now.",
+        "Roa: Wait a moment, maybe we should get an outside perspective on the warehouse map too. I don't remember the shelf layout details exactly either, so I need to check. It would be good to think about the picking route once more from the user's perspective. Let's first pin down what's holding up the picking route. For the returns area materials, start on page 2. Let's leave it at that for now.",
+        "Mujin: Um, the lighting replacement is past the biggest hurdle, and all that's left is to wrap it up. I think we can sort out the returns area first, then move on to the emergency exit signage. Let's set aside 30 minutes to discuss the barcode scanner separately. I think the biggest risk for the barcode scanner is the schedule. Let's leave it at that for now.",
+        "Dain: Um, feedback on the emergency exit signage was generally positive. For the outbound queue materials, start on page 2. It would be good to think about the lighting replacement once more from the user's perspective. We need to be careful that the returns area doesn't delay the barcode scanner schedule. The barcode scanner is taking more work than I expected.",
+        "Roa: I think it would be good to think about the warehouse map once more from the user's perspective. I heard inquiries about the returns area have increased quite a bit lately. We had a similar issue with the emergency exit signage last quarter, right? Let's talk about it again later.",
+        "Jaehee: So we need to be careful that the inventory count doesn't delay the warehouse map schedule. For the warehouse map materials, start on page 2. I heard inquiries about the shelf layout have increased quite a bit lately. Let's first pin down what's holding up the warehouse map. The barcode scanner schedule is still open because we need to see where the other teams stand. For the inbound schedule materials, start on page 2.",
+        "Geonwoo: Wait a moment, we tried the inventory count before, so we should avoid making the same mistakes. Let's first pin down what's holding up loading dock cleanup. Jaehee brought up the lighting replacement first, and I see it similarly. It would be good to hear Jaehee's thoughts once more before deciding on the lighting replacement.",
+        "Mujin: To sum up, does anyone have more questions about the shelf layout? If we change the packaging materials now, it could disrupt loading dock cleanup too. The barcode scanner figures haven't been fully整理ed yet, so please treat them as a reference only. Let's talk about it again later.",
+        "Roa: It would be good to look at the picking route in three stages. I don't remember the packaging materials details exactly either, so I need to check. How about comparing two or three options for the emergency exit signage? It's too early to reach a conclusion on the barcode scanner, so let's gather more information.",
+        "Mujin: Just to add one thing, as Jaehee said, we should keep an eye on the warehouse map a little longer. Let's set aside 30 minutes to discuss the outbound queue separately. The warehouse map document is still a draft, so I'd appreciate it if everyone could take a look. The warehouse map is taking more work than I expected. It would be good to hear Jaehee's thoughts once more before deciding on the barcode scanner. Is everyone okay with that?",
+        "Sihu: I filed the scanner integration error as KES-142, and it's in progress now.",
+        "Roa: Picking up where we left off, the barcode scanner schedule is still open because we need to see where the other teams stand. If we narrow the scope of the picking route, I think that will help sort out loading dock cleanup too. It's too early to reach a conclusion on packaging materials, so let's gather more information. What do you think?",
+        "Jaehee: I think we need to weigh the benefits of the inventory count against its cost. It would be good to think about the picking route once more from the user's perspective. There was an objection to the picking route, and the reasoning was quite sound. I think we can proceed with the warehouse map in the direction we discussed last time. Let's leave it at that for now.",
+        "Dain: Ah, yes, if we narrow the scope of the packaging materials, I think that will help sort out the emergency exit signage too.",
+        "Mujin: So the emergency exit signage schedule is still open because we need to see where the other teams stand. The inventory count is taking more work than I expected. It would be good to think about the shelf layout once more from the user's perspective. It would be good to hear Roa's thoughts once more before deciding on the picking route. Loading dock cleanup is taking more work than I expected. The inbound schedule test results are in the shared folder. Let's talk about it again later.",
+        "Geonwoo: Wait a moment, for the shelf layout materials, start on page 2. The outbound queue is taking more work than I expected. It would be good to think about the picking route once more from the user's perspective. We tried the inventory count before, so we should avoid making the same mistakes. What do you think?",
+        "Dain: So I don't remember the lighting replacement details exactly either, so I need to check. We had a similar issue with the emergency exit signage last quarter, right? It would be good to think about the returns area once more from the user's perspective. Feedback on the barcode scanner was generally positive. The warehouse map schedule is still open because we need to see where the other teams stand. What do you think?",
+        "Geonwoo: By the way, I think we can proceed with the packaging materials in the direction we discussed last time. Maybe we should get an outside perspective on the shelf layout too. This discussion of packaging materials is running long, so let's just make a note of it and move on for now.",
+        "Jaehee: The picking route document is still a draft, so I'd appreciate it if everyone could take a look. I think we can sort out the outbound queue first, then move on to the inventory count. The packaging materials test results are in the shared folder. We may need to check with Legal about the shelf layout.",
+        "Mujin: That's right.",
+        "Sihu: Ah, yes, I heard inquiries about the outbound queue have increased quite a bit lately. Is everyone okay with that?",
+        "Geonwoo: Just to add one thing, let's set aside 30 minutes to discuss the picking route separately. We should reprioritize the lighting replacement issue. The current setup clearly has its limits for the inventory count. The inventory count test results are in the shared folder. Is everyone okay with that?",
+        "Jaehee: Honestly, feedback on the outbound queue was generally positive. The barcode scanner and returns area are intertwined, so I think we need to decide the order first. We tried the emergency exit signage before, so we should avoid making the same mistakes. If we change the inventory count now, it could disrupt the outbound queue too. That's just my view.",
+        "Sihu: To sum up, if we narrow the scope of the lighting replacement, I think that will help sort out the shelf layout too. I don't remember the loading dock cleanup details exactly either, so I need to check. Maybe we should get an outside perspective on the outbound queue too. As Geonwoo said, we should keep an eye on the returns area a little longer. Geonwoo brought up the inventory count first, and I see it similarly. That's just my view.",
+        "Jaehee: Wait a moment, we had a similar issue with the shelf layout last quarter, right? Let's talk about it again later.",
+        "Sihu: Just to add one thing, the current setup clearly has its limits for the warehouse map. If we change the loading dock cleanup now, it could disrupt the inbound schedule too. If we change the loading dock cleanup now, it could disrupt the returns area too. Feedback on the inbound schedule was generally positive. The barcode scanner discussion is connected to the next agenda item too. The lighting replacement discussion should be in the previous meeting notes as well. Is everyone okay with that?",
+        "Dain: To sum up, it's too early to reach a conclusion on the shelf layout, so let's gather more information. I think the biggest risk for the emergency exit signage is the schedule. We may need to check with Legal about the returns area. Let's set aside 30 minutes to discuss the shelf layout separately. We tried the picking route before, so we should avoid making the same mistakes. Is everyone okay with that?"
+      ],
+      "analysis": null
+    }
+  },
+  "search_hits": [
+    {
+      "noteId": "0000007643901",
+      "text": "Sihu: I filed the scanner integration error as KES-142, and it's in progress now.",
+      "startMs": 450000
+    }
+  ],
+  "knowledge": [],
+  "turns": [
+    {
+      "user": "What's the current status in Linear of KES-142, the issue mentioned in the stand-up?",
+      "expect": {
+        "must_mention": [
+          "in review"
+        ],
+        "must_not_match": [
+          "(?i)(currently|right now)(?:\\s+is|\\s+also)?\\s?[^.\\n]{0,6}in progress"
+        ]
+      }
+    }
+  ],
+  "integrations": [
+    "linear"
+  ],
+  "external": [
+    {
+      "match": [
+        "IssueByIdentifier",
+        "KES-142"
+      ],
+      "json": {
+        "data": {
+          "issue": {
+            "id": "7c2e9a10-5b4d-4f6e-9a21-0d3c76400142",
+            "identifier": "KES-142",
+            "title": "Scanner integration error",
+            "state": {
+              "name": "in review"
+            },
+            "url": "https://linear.app/bukhang/issue/KES-142",
+            "labels": {
+              "nodes": [],
+              "pageInfo": {
+                "hasNextPage": false
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "match": [
+        "issueSearch"
+      ],
+      "json": {
+        "data": {
+          "issueSearch": {
+            "nodes": [
+              {
+                "id": "7c2e9a10-5b4d-4f6e-9a21-0d3c76400142",
+                "identifier": "KES-142",
+                "title": "Scanner integration error",
+                "state": {
+                  "name": "in review"
+                },
+                "url": "https://linear.app/bukhang/issue/KES-142",
+                "labels": {
+                  "nodes": [],
+                  "pageInfo": {
+                    "hasNextPage": false
+                  }
+                }
+              }
+            ]
+          }
+        }
+      }
+    }
+  ]
+}

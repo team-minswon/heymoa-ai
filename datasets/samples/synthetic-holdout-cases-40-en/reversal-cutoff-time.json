@@ -1,0 +1,511 @@
+{
+  "name": "Shipping cutoff moved earlier during the meeting",
+  "why": "The old cutoff (2:00 p.m.) appears near the start of the readable range, while the changed cutoff (1:30 p.m.) appears only later. This catches the failure of reading only the beginning and giving the old time as the final answer.",
+  "profile": "note",
+  "coverage": [
+    "reversal",
+    "in-meeting",
+    "feed"
+  ],
+  "noteIds": [
+    "0000007641101"
+  ],
+  "projectIds": [],
+  "workspace_notes": [
+    {
+      "noteId": "0000007641101",
+      "title": "Kestrel Shipping Cutoff Meeting",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-10-23T01:00:00Z",
+      "hasAnalysis": true
+    }
+  ],
+  "note_bodies": {
+    "0000007641101": {
+      "title": "Kestrel Shipping Cutoff Meeting",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "Dain: Honestly, teams see the emergency exit signage a little differently, so we're working to get aligned. The emergency exit signage also ties into the next agenda item.",
+        "Mujin: Hold on, we had a similar lighting replacement issue last quarter, right? I'd like to hear Jaehee's thoughts on the warehouse map once more before we decide. It's too early to decide on the loading dock cleaning, so let's gather more information. As Jaehee said, we should watch the inbound schedule a little longer. I think the biggest risk with the outbound queue is the schedule.",
+        "Jaehee: Let's set aside 30 minutes for the emergency exit signage. We should think about the picking route once more from the user's perspective. The shelf layout and packaging materials are interconnected, so I think we need to decide on the order first. Let's set aside 30 minutes for the inbound schedule.",
+        "Mujin: Oh, right, we may need Legal to review the lighting replacement. Maybe we should get some outside input on the inventory count. The lighting replacement materials start on page 2. We need to make sure the lighting replacement doesn't delay the emergency exit signage schedule. The picking route test results are in the shared folder. We tried the barcode scanner before, so we should avoid making the same mistakes. That's just my opinion.",
+        "Roa: I think we could compare two or three options for the loading dock cleaning. We've had a few customer contacts about the returns area. I think we can continue with the direction we discussed last time for the loading dock cleaning. We've had a few customer contacts about the outbound queue. I heard inquiries about the outbound queue have increased quite a bit lately. Let's leave it there for now.",
+        "Geonwoo: Hold on, I think we need to weigh the cost against the benefits of the inbound schedule. Let's set aside 30 minutes for the inbound schedule. I think the biggest risk with the loading dock cleaning is the schedule. Feedback on the packaging materials was mostly positive. Could we compare two or three options for the outbound queue? Feedback on the inventory count was mostly positive. Is everyone okay with that?",
+        "Dain: I heard inquiries about the barcode scanner have increased quite a bit lately. Let's set aside 30 minutes for the returns area. We've received 12 tickets about the outbound queue just this week. I don't remember the inventory count details exactly either, so I need to check. Let's talk about it again later.",
+        "Sihu: Yes.",
+        "Dain: Oh, right, v2 looks like the best draft of the warehouse map. If we narrow the scope of the lighting replacement, I think we can sort out the picking route too. Roa brought up the outbound queue first, and I see it similarly. The shelf layout turned out to take more work than I expected. Let's talk about it again later.",
+        "Jaehee: To sum up, we should think about the inventory count once more from the user's perspective. The outbound queue materials start on page 2. The emergency exit signage schedule is still open because we need to consider the other teams' circumstances. The returns area materials start on page 2. The barcode scanner turned out to take more work than I expected.",
+        "Roa: But the lighting replacement document is still a draft, so I'd appreciate it if everyone could take a look. The barcode scanner and loading dock cleaning are interconnected, so I think we need to decide on the order first. The lighting replacement also ties into the next agenda item. The packaging materials test results are in the shared folder. The figures for the emergency exit signage haven't been fully整理 yet, so please treat them as reference only. We tried the loading dock cleaning before, so we should avoid making the same mistakes. Let's talk about it again later.",
+        "Dain: Oh, right, teams see the outbound queue a little differently, so we're working to get aligned. I think we can continue with the direction we discussed last time for the loading dock cleaning. It's hard to assess the inbound schedule without knowing the status of the barcode scanner. The returns area test results are in the shared folder.",
+        "Mujin: Um, as Sihu said, we should watch the inbound schedule a little longer. We may need Legal to review the packaging materials. If we change the shelf layout now, it could disrupt the lighting replacement too. As Sihu said, we should watch the picking route a little longer.",
+        "Geonwoo: I agree.",
+        "Roa: The current setup clearly has limitations for the loading dock cleaning. The current setup clearly has limitations for the inventory count. I don't remember the inbound schedule details exactly either, so I need to check.",
+        "Geonwoo: We need to reprioritize the loading dock cleaning issue. The packaging materials should be in the minutes from the last meeting too. I'd like to hear Mujin's thoughts on the inbound schedule once more before we decide. We've had a few customer contacts about the picking route.",
+        "Jaehee: To sum up, the lighting replacement test results are in the shared folder. I think the biggest risk with the loading dock cleaning is the schedule. Feedback on the loading dock cleaning was mostly positive. Is everyone okay with that?",
+        "Sihu: To sum up, the emergency exit signage is past the biggest hurdle, and all that's left is to wrap it up. The current setup clearly has limitations for the loading dock cleaning. We've received 12 tickets about the loading dock cleaning just this week. Is everyone okay with that?",
+        "Dain: So, we've had a few customer contacts about the picking route. Let's set aside 30 minutes for the picking route. If we change the returns area now, it could disrupt the warehouse map too.",
+        "Jaehee: If we narrow the scope of the inbound schedule, I think we can sort out the warehouse map too. We had a similar inbound schedule issue last quarter. The loading dock cleaning schedule is still open because we need to consider the other teams' circumstances.",
+        "Sihu: Um, could we compare two or three options for the loading dock cleaning? We've received 12 tickets about the inventory count just this week. Feedback on the inbound schedule was mostly positive. We had a similar packaging materials issue last quarter. Does anyone have more questions about the emergency exit signage?",
+        "Roa: Oh, right, we may need Legal to review the shelf layout. The figures for the shelf layout haven't been fully整理 yet, so please treat them as reference only. The returns area schedule is still open because we need to consider the other teams' circumstances. There was an objection to the outbound queue, and the reasoning was pretty sound. Let's identify what's holding up the warehouse map first. I don't remember the outbound queue details exactly either, so I need to check.",
+        "Jaehee: But we've had a few customer contacts about the inventory count. I think we can sort out the inventory count first and then move on to the loading dock cleaning. Let's leave it there for now.",
+        "Geonwoo: Could we compare two or three options for the loading dock cleaning? v2 looks like the best draft of the loading dock cleaning plan. Let's set aside 30 minutes for the returns area. We tried the picking route before, so we should avoid making the same mistakes. Let's identify what's holding up the shelf layout first. Is everyone okay with that?",
+        "Mujin: I don't remember the returns area details exactly either, so I need to check. The warehouse map turned out to take more work than I expected. Does anyone have more questions about the lighting replacement? Let's talk about it again later.",
+        "Roa: Picking up from earlier, could we compare two or three options for the shelf layout? Could we compare two or three options for the picking route? I think we need to weigh the cost against the benefits of the lighting replacement. That's just my opinion.",
+        "Dain: Just to add one thing, the inventory count and warehouse map are interconnected, so I think we need to decide on the order first. Maybe we should get some outside input on the outbound queue. Let's set aside 30 minutes for the returns area. What do you think?",
+        "Geonwoo: Just to add one thing, it's too early to decide on the inventory count, so let's gather more information. The returns area should be in the minutes from the last meeting too. The inventory count also ties into the next agenda item. The outbound queue schedule is still open because we need to consider the other teams' circumstances.",
+        "Roa: But the loading dock cleaning also ties into the next agenda item. Teams see the inventory count a little differently, so we're working to get aligned. If we change the warehouse map now, it could disrupt the shelf layout too. If we narrow the scope of the inbound schedule, I think we can sort out the barcode scanner too.",
+        "Geonwoo: Oh, right, we should think about the shelf layout once more from the user's perspective. We need to reprioritize the emergency exit signage issue. Maybe we should get some outside input on the shelf layout. Let's leave it there for now.",
+        "Dain: But we need to reprioritize the warehouse map issue. If we change the lighting replacement now, it could disrupt the emergency exit signage too. Teams see the emergency exit signage a little differently, so we're working to get aligned. Is everyone okay with that?",
+        "Sihu: I think we should identify what's holding up the loading dock cleaning first. The lighting replacement is past the biggest hurdle, and all that's left is to wrap it up. The outbound queue should be in the minutes from the last meeting too. Mujin brought up the lighting replacement first, and I see it similarly.",
+        "Dain: Oh, right, if we narrow the scope of the lighting replacement, I think we can sort out the loading dock cleaning too. I think we need to weigh the cost against the benefits of the outbound queue. As Jaehee said, we should watch the shelf layout a little longer. We need to make sure the shelf layout doesn't delay the loading dock cleaning schedule. It's too early to decide on the returns area, so let's gather more information. v2 looks like the best draft of the inbound schedule.",
+        "Jaehee: So, the loading dock cleaning is past the biggest hurdle, and all that's left is to wrap it up. The current setup clearly has limitations for the loading dock cleaning. Let's leave it there for now.",
+        "Roa: So, we tried the outbound queue before, so we should avoid making the same mistakes. The emergency exit signage is past the biggest hurdle, and all that's left is to wrap it up.",
+        "Mujin: Honestly, I think it would be good to look at the picking route in three stages. The barcode scanner also ties into the next agenda item. Let's set aside 30 minutes for the loading dock cleaning. The warehouse map should be in the minutes from the last meeting too. Let's talk about it again later.",
+        "Roa: As Geonwoo said, we should watch the warehouse map a little longer. Feedback on the outbound queue was mostly positive.",
+        "Jaehee: Hold on, we've received 12 tickets about the packaging materials just this week. I'd like to hear Mujin's thoughts on the packaging materials once more before we decide. Feedback on the returns area was mostly positive. The emergency exit signage schedule is still open because we need to consider the other teams' circumstances. If we narrow the scope of the loading dock cleaning, I think we can sort out the barcode scanner too.",
+        "Dain: I think the inventory count is past the biggest hurdle, and all that's left is to wrap it up. If we change the barcode scanner now, it could disrupt the inventory count too. Maybe we should get some outside input on the warehouse map. It's hard to assess the emergency exit signage without knowing the status of the loading dock cleaning. We've had a few customer contacts about the warehouse map.",
+        "Sihu: Just to add one thing, we've had a few customer contacts about the picking route. Let's set aside 30 minutes for the inbound schedule. The emergency exit signage schedule is still open because we need to consider the other teams' circumstances. I think we can continue with the direction we discussed last time for the picking route.",
+        "Geonwoo: I think we need to make sure the inventory count doesn't delay the loading dock cleaning schedule. The loading dock cleaning and returns area are interconnected, so I think we need to decide on the order first. If we narrow the scope of the barcode scanner, I think we can sort out the packaging materials too. We had a similar inventory count issue last quarter. Let's talk about it again later.",
+        "Roa: So, v2 looks like the best draft of the returns area plan. Does anyone have more questions about the inbound schedule?",
+        "Jaehee: That makes sense too.",
+        "Geonwoo: I think we need to reprioritize the lighting replacement issue. I'd like to hear Sihu's thoughts on the loading dock cleaning once more before we decide. The current setup clearly has limitations for the loading dock cleaning. Does anyone have more questions about the loading dock cleaning? The picking route materials start on page 2. There was an objection to the returns area, and the reasoning was pretty sound. That's just my opinion.",
+        "Dain: That aside, I think we need to weigh the cost-effectiveness of the shelf layout. I think we can stick with the direction we discussed last time for the emergency exit signage. The barcode scanner turned out to take more work than expected. The inbound schedule is past the biggest hurdle, and all that's left is to wrap things up. As Roa said, we should keep an eye on the emergency exit signage a little longer. Is everyone okay with that?",
+        "Roa: Hmm, Sihu brought up the outbound queue first, and I see it much the same way. Let's talk about it again later.",
+        "Mujin: Yep, understood.",
+        "Jaehee: To sum up, feedback on the lighting replacement was mostly positive. We've tried an inventory count before, so we should avoid the same mistakes.",
+        "Sihu: Just to add one thing, the barcode scanner turned out to take more work than expected. If we narrow the scope of the lighting replacement, I think the inbound schedule will fall into place too. That's just my opinion.",
+        "Geonwoo: Ah, yes, I think we should look at the loading dock cleaning in three stages. I think the biggest risk with the shelf layout is the schedule. Let's talk about it again later.",
+        "Sihu: Just to add one thing, it's hard to assess the barcode scanner without knowing where things stand with the shelf layout. I heard that inquiries about the picking route have increased quite a bit lately.",
+        "Geonwoo: Let's set the cutoff for same-day shipping at 2 p.m. Orders after that will ship the next day.",
+        "Sihu: Okay, I'll prepare the announcement for the 2 p.m. cutoff.",
+        "Dain: That makes sense too.",
+        "Jaehee: Honestly, we've tried the barcode scanner before, so we should avoid the same mistakes.",
+        "Geonwoo: You can start on page 2 for the returns area materials. We need to revisit the priority of the returns area issue. It's hard to assess the barcode scanner without knowing where things stand with the outbound queue. The inventory count and inbound schedule are intertwined, so I think we need to decide the order first. The teams have slightly different views on the warehouse map, so we're working to align them.",
+        "Jaehee: Right.",
+        "Roa: Honestly, the figures for the emergency exit signage aren't fully sorted out yet, so please treat them as reference only. What do you think?",
+        "Geonwoo: Picking up where we left off, the v2 draft for the returns area looks best to me.",
+        "Mujin: I think we can stick with the direction we discussed last time for the outbound queue. The inventory count and lighting replacement are intertwined, so I think we need to decide the order first. You can start on page 2 for the returns area materials. Let's talk about it again later.",
+        "Geonwoo: So, it's hard to assess the packaging materials without knowing where things stand with the warehouse map. What do you think?",
+        "Dain: Ah, yes, if we change the picking route now, it could disrupt the inventory count too. You can start on page 2 for the lighting replacement materials. Let's leave it there for now.",
+        "Sihu: Hold on, does anyone have any more questions about the shelf layout? Roa brought up the inventory count first, and I see it much the same way. It's hard to assess the loading dock cleaning without knowing where things stand with the shelf layout. Let's talk about it again later.",
+        "Mujin: Picking up where we left off, the warehouse map also ties into the next agenda item. It's too early to reach a conclusion on the inventory count, so let's gather more information. It's too early to reach a conclusion on the barcode scanner, so let's gather more information.",
+        "Roa: Let's first pin down what's holding up the warehouse map. If we narrow the scope of the packaging materials, I think the inbound schedule will fall into place too. We've tried the returns area before, so we should avoid the same mistakes. Feedback on the returns area was mostly positive. Does anyone have any more questions about the emergency exit signage?",
+        "Geonwoo: Ah, yes, it would be good to think about the shelf layout once more from the user's perspective. We're spending a lot of time on the emergency exit signage, so let's just make a note of it and move on for now. A similar issue with the lighting replacement came up last quarter too, right? Is everyone okay with that?",
+        "Sihu: Oh, I didn't know that.",
+        "Dain: The schedule for the picking route is still open because we need to see where the other teams stand too. I think we can sort out the warehouse map first and then move on to the inventory count. The picking route document is still a draft, so I'd appreciate it if everyone could take a look. The figures for the inventory count aren't fully sorted out yet, so please treat them as reference only. If we narrow the scope of the picking route, I think the emergency exit signage will fall into place too. It's too early to reach a conclusion on the picking route, so let's gather more information.",
+        "Sihu: Hold on, I wonder if we should get some outside input on the picking route too. That's just my opinion.",
+        "Mujin: Ah, yes, it's hard to assess the outbound queue without knowing where things stand with the warehouse map. We've had a few inquiries from customers about the shelf layout. Let's leave it there for now.",
+        "Roa: Oh, I didn't know that.",
+        "Geonwoo: The current setup seems to have clear limits for the lighting replacement. Feedback on the inbound schedule was mostly positive. The loading dock cleaning is past the biggest hurdle, and all that's left is to wrap things up.",
+        "Sihu: I think it's too early to reach a conclusion on the barcode scanner, so let's gather more information. We may need to check with Legal about the picking route. We may need to check with Legal about the outbound queue. I wonder if we should get some outside input on the barcode scanner too. Feedback on the outbound queue was mostly positive. Is everyone okay with that?",
+        "Dain: I think we need to revisit the priority of the emergency exit signage issue. There was some opposition to the barcode scanner, and the reasons were quite valid. We've had a few inquiries from customers about the emergency exit signage. The picking route discussion should be in the last meeting's minutes too. We're spending a lot of time on the emergency exit signage, so let's just make a note of it and move on for now. Let's talk about it again later.",
+        "Roa: We need to make sure the picking route doesn't delay the lighting replacement schedule. It's too early to reach a conclusion on the inventory count, so let's gather more information. We need to revisit the priority of the emergency exit signage issue.",
+        "Dain: Hold on, let's first pin down what's holding up the picking route. You can start on page 2 for the outbound queue materials. Feedback on the returns area was mostly positive.",
+        "Sihu: Let me make a quick note.",
+        "Roa: Picking up where we left off, how about comparing two or three options for the loading dock cleaning? Sihu brought up the shelf layout first, and I see it much the same way. How about comparing two or three options for the loading dock cleaning? I heard that inquiries about the outbound queue have increased quite a bit lately. Let's talk about it again later.",
+        "Sihu: Picking up where we left off, the current setup seems to have clear limits for the loading dock cleaning. What do you think?",
+        "Mujin: But we've had 12 tickets about the loading dock cleaning just this week. The v2 draft for the outbound queue looks best to me. We're spending a lot of time on the returns area, so let's just make a note of it and move on for now. That's just my opinion.",
+        "Sihu: Sounds good.",
+        "Mujin: Ah, yes, there was some opposition to the barcode scanner, and the reasons were quite valid. The current setup seems to have clear limits for the picking route. We've had a few inquiries from customers about the loading dock cleaning.",
+        "Sihu: I think we can sort out the picking route first and then move on to the emergency exit signage. The emergency exit signage test results are in the shared folder. I think we need to weigh the cost-effectiveness of the outbound queue. The emergency exit signage is past the biggest hurdle, and all that's left is to wrap things up. A similar issue with the warehouse map came up last quarter too, right? It's too early to reach a conclusion on the picking route, so let's gather more information. Let's leave it there for now.",
+        "Dain: Honestly, we've had a few inquiries from customers about the shelf layout. We may need to check with Legal about the warehouse map. The loading dock cleaning discussion should be in the last meeting's minutes too. We need to revisit the priority of the shelf layout issue. It's hard to assess the warehouse map without knowing where things stand with the packaging materials.",
+        "Roa: To sum up, feedback on the returns area was mostly positive. As Jaehee said, we should keep an eye on the returns area a little longer. I don't remember the barcode scanner details exactly either, so I need to check. The schedule for the packaging materials is still open because we need to see where the other teams stand too. I heard that inquiries about the warehouse map have increased quite a bit lately.",
+        "Mujin: Picking up where we left off, Roa brought up the loading dock cleaning first, and I see it much the same way. Does anyone have any more questions about the inbound schedule? The inbound schedule is past the biggest hurdle, and all that's left is to wrap things up. The current setup seems to have clear limits for the returns area. Let's set aside 30 minutes to discuss the returns area separately.",
+        "Roa: Oh, I didn't know that.",
+        "Sihu: Hmm, if we narrow the scope of the emergency exit signage, I think the shelf layout will fall into place too. It's hard to assess the inbound schedule without knowing where things stand with the shelf layout. I don't remember the loading dock cleaning details exactly either, so I need to check. That's just my opinion.",
+        "Jaehee: Ah, yes, it's hard to assess the returns area without knowing where things stand with the picking route. The schedule for the barcode scanner is still open because we need to see where the other teams stand too. We may need to check with Legal about the loading dock cleaning. Does anyone have any more questions about the inbound schedule?",
+        "Sihu: I think we need to weigh the cost-effectiveness of the lighting replacement. It would be good to hear Mujin's thoughts on the packaging materials once more before deciding. The schedule for the inbound schedule is still open because we need to see where the other teams stand too. Is everyone okay with that?",
+        "Jaehee: Hmm, I think we need to weigh the cost-effectiveness of the warehouse map. The inventory count turned out to take more work than expected. We've tried the emergency exit signage before, so we should avoid the same mistakes. Let's leave it there for now.",
+        "Roa: Picking up where we left off, I think we should look at the warehouse map in three stages. The shelf layout also ties into the next agenda item. It's too early to reach a conclusion on the inventory count, so let's gather more information. That's just my opinion.",
+        "Mujin: Honestly, does anyone have any more questions about the returns area?",
+        "Jaehee: Just to add one thing, I think we need to weigh the cost-effectiveness of the barcode scanner. The picking route document is still a draft, so I'd appreciate it if everyone could take a look. I think we can stick with the direction we discussed last time for the emergency exit signage. The picking route also ties into the next agenda item. Let's set aside 30 minutes to discuss the shelf layout separately. Let's first pin down what's holding up the inbound schedule. Let's talk about it again later.",
+        "Mujin: Picking up where we left off, let's first pin down what's holding up the inbound schedule. I wonder if we should get some outside input on the loading dock cleaning too. You can start on page 2 for the warehouse map materials. The returns area discussion should be in the last meeting's minutes too. I think we should look at the packaging materials in three stages. If we narrow the scope of the emergency exit signage, I think the warehouse map will fall into place too. Is everyone okay with that?",
+        "Dain: It's too early to reach a conclusion on the outbound queue, so let's gather more information. The teams have slightly different views on the picking route, so we're working to align them. It's too early to reach a conclusion on the lighting replacement, so let's gather more information. The outbound queue and inventory count are intertwined, so I think we need to decide the order first. The inbound schedule test results are in the shared folder. Is everyone okay with that?",
+        "Jaehee: I think the lighting replacement is past the biggest hurdle, and all that's left is to wrap things up. As Mujin said, we should keep an eye on the lighting replacement a little longer. The v2 draft for the barcode scanner looks best to me. It would be good to hear Mujin's thoughts on the returns area once more before deciding. The teams have slightly different views on the outbound queue, so we're working to align them.",
+        "Mujin: That aside, Sihu brought up the lighting replacement first, and I see it much the same way. I think the biggest risk with the warehouse map is the schedule. I think we can sort out the packaging materials first and then move on to the picking route. I think the biggest risk with the warehouse map is the schedule. What do you think?",
+        "Dain: Sounds good.",
+        "Roa: So, you can start on page 2 for the lighting replacement materials. Let's talk about it again later.",
+        "Mujin: Hold on, the teams have slightly different views on the shelf layout, so we're working to align them. Let's first pin down what's holding up the shelf layout. I think we need to weigh the cost-effectiveness of the inbound schedule. The returns area also ties into the next agenda item. We've tried the loading dock cleaning before, so we should avoid the same mistakes. We're spending a lot of time on the outbound queue, so let's just make a note of it and move on for now. Let's talk about it again later.",
+        "Sihu: So, we're spending a lot of time on the returns area, so let's just make a note of it and move on for now. The figures for the inventory count aren't fully sorted out yet, so please treat them as reference only. Let's talk about it again later.",
+        "Jaehee: Just to add one thing, I think the biggest risk with the inventory count is the schedule. It would be good to hear Mujin's opinion once more before deciding on the packaging materials. We've gotten past the main hurdle with the loading dock cleaning; all that's left is to wrap it up. If we change the packaging materials now, it could disrupt the inbound schedule too.",
+        "Sihu: Just to add one thing, I think we need to weigh the benefits of the loading dock cleaning against the cost. The barcode scanner is taking more work than I expected. I think we can go ahead with the lighting replacement as discussed last time. Is everyone okay with that?",
+        "Jaehee: The v2 draft of the inbound schedule looks best. We've had 12 tickets about the returns area this week alone.",
+        "Sihu: I think we can go ahead with the packaging materials as discussed last time. Feedback on the emergency exit signage was mostly positive. We've had 12 tickets about the emergency exit signage this week alone. We've gotten past the main hurdle with the loading dock cleaning; all that's left is to wrap it up. As Jaehee said, we should wait and see a bit longer on the lighting replacement.",
+        "Roa: On another note, the lighting replacement figures haven't been fully compiled yet, so please treat them as reference only. The inbound schedule is still open because we need to consider the other teams' situations too. We need to make sure the barcode scanner doesn't delay the inbound schedule. The outbound queue clearly has limits with the current setup. That's just my opinion.",
+        "Mujin: Just to add one thing, I think we should sort out the inbound schedule first and then move on to the warehouse map. I think we can go ahead with the returns area as discussed last time. The packaging materials also tie into the next agenda item. Is everyone okay with that?",
+        "Dain: But we've had 12 tickets about the loading dock cleaning this week alone. I think we should look at the inbound schedule in three stages. I think we should sort out the warehouse map first and then move on to the lighting replacement. We've had 12 tickets about the loading dock cleaning this week alone. The picking route should be in the minutes from the last meeting too. It would be good to think about the inbound schedule once more from the user's perspective. Is everyone okay with that?",
+        "Geonwoo: It would be good to think about the lighting replacement once more from the user's perspective. The warehouse map materials start on page 2. What do you think?",
+        "Jaehee: Picking up where we left off, I think we should look at the picking route in three stages. I think we need to weigh the benefits of the returns area against the cost. Is everyone okay with that?",
+        "Mujin: Oh, right, the v2 draft of the barcode scanner looks best. The customer contacted us a few times about the emergency exit signage. The inbound schedule materials start on page 2. I think we should sort out the outbound queue first and then move on to the inbound schedule. What do you think?",
+        "Roa: Right.",
+        "Jaehee: I think the biggest risk with the warehouse map is the schedule. Let's leave it at that for now.",
+        "Roa: Hold on, maybe we should get some outside input on the returns area. The shelving layout materials start on page 2. We need to make sure the lighting replacement doesn't delay the inventory count. Let's leave it at that for now.",
+        "Geonwoo: Picking up where we left off, we've had 12 tickets about the emergency exit signage this week alone.",
+        "Sihu: Hold on, it's hard to assess the loading dock cleaning without knowing where things stand with the shelving layout. Let's set aside 30 minutes to discuss the lighting replacement separately. The customer contacted us a few times about the lighting replacement. The outbound queue also ties into the next agenda item. Is everyone okay with that?",
+        "Mujin: Just to add one thing, I think we should sort out the loading dock cleaning first and then move on to the emergency exit signage. I think we need to weigh the benefits of the outbound queue against the cost. Feedback on the picking route was mostly positive. It's hard to assess the picking route without knowing where things stand with the outbound queue. It would be good to think about the packaging materials once more from the user's perspective. The barcode scanner and returns area are intertwined, so I think we need to decide on the order first. Let's leave it at that for now.",
+        "Geonwoo: On another note, the picking route and loading dock cleaning are intertwined, so I think we need to decide on the order first. Is everyone okay with that?",
+        "Jaehee: Honestly, the outbound queue should be in the minutes from the last meeting too. I think the biggest risk with the returns area is the schedule.",
+        "Mujin: Yes.",
+        "Dain: Yep, understood.",
+        "Roa: I think—does anyone have any more questions about the warehouse map? I think we need to weigh the benefits of the lighting replacement against the cost. What do you think?",
+        "Sihu: On another note, let's first pin down what's holding up the barcode scanner. The inventory count document is still a draft, so I'd like everyone to take a look. I heard that inquiries about the warehouse map have increased quite a bit lately. We're spending a lot of time on the inventory count, so let's just make a note of it and move on for now. I don't remember the barcode scanner details exactly either, so I need to check. Does anyone have any more questions about the inventory count? What do you think?",
+        "Mujin: Oh, I didn't know that.",
+        "Roa: I think—I heard that inquiries about the inbound schedule have increased quite a bit lately. It would be good to hear Jaehee's opinion once more before deciding on the emergency exit signage. If we change the packaging materials now, it could disrupt the warehouse map too. I think the biggest risk with the packaging materials is the schedule.",
+        "Mujin: On another note, I heard that inquiries about the lighting replacement have increased quite a bit lately. We need to make sure the inventory count doesn't delay the lighting replacement. Teams have slightly different views on the packaging materials, so we're working to align them.",
+        "Sihu: To sum up, teams have slightly different views on the warehouse map, so we're working to align them. The customer contacted us a few times about the returns area. The barcode scanner materials start on page 2. Let's talk about it again later.",
+        "Dain: Hold on, we've gotten past the main hurdle with the returns area; all that's left is to wrap it up. Let's first pin down what's holding up the warehouse map. I think we should look at the inventory count in three stages. That's just my opinion.",
+        "Sihu: Sounds good.",
+        "Roa: Um, let's set aside 30 minutes to discuss the inbound schedule separately. The returns area document is still a draft, so I'd like everyone to take a look. If we change the warehouse map now, it could disrupt the shelving layout too. Dain brought up the loading dock cleaning first, and I saw it similarly. Let's talk about it again later.",
+        "Sihu: So, we've gotten past the main hurdle with the warehouse map; all that's left is to wrap it up. A similar issue with the loading dock cleaning came up last quarter too, right? I think the biggest risk with the emergency exit signage is the schedule. It's too early to reach a conclusion on the packaging materials, so let's gather more information. There was an objection to the inventory count, and the reasoning was quite valid.",
+        "Roa: Just to add one thing, I heard that inquiries about the returns area have increased quite a bit lately. If we narrow the scope of the loading dock cleaning, I think that will help sort out the emergency exit signage too. The packaging materials clearly have limits with the current setup. The inbound schedule should be in the minutes from the last meeting too. The returns area and picking route are intertwined, so I think we need to decide on the order first. The returns area schedule is still open because we need to consider the other teams' situations too. Is everyone okay with that?",
+        "Sihu: Just to add one thing, let's set aside 30 minutes to discuss the returns area separately. That's just my opinion.",
+        "Geonwoo: To sum up, I think the biggest risk with the returns area is the schedule. The outbound queue figures haven't been fully compiled yet, so please treat them as reference only. The inbound schedule and picking route are intertwined, so I think we need to decide on the order first. Maybe we should get some outside input on the returns area. That's just my opinion.",
+        "Dain: We're spending a lot of time on the picking route, so let's just make a note of it and move on for now. I heard that inquiries about the warehouse map have increased quite a bit lately. I think the biggest risk with the shelving layout is the schedule. The packaging materials start on page 2. Let's leave it at that for now.",
+        "Roa: It would be good to think about the shelving layout once more from the user's perspective. We've gotten past the main hurdle with the warehouse map; all that's left is to wrap it up. We've had 12 tickets about the returns area this week alone. A similar issue with the picking route came up last quarter too, right? What do you think?",
+        "Mujin: Um, feedback on the returns area was mostly positive. If we change the warehouse map now, it could disrupt the lighting replacement too. I don't remember the returns area details exactly either, so I need to check. We're spending a lot of time on the barcode scanner, so let's just make a note of it and move on for now. It's hard to assess the outbound queue without knowing where things stand with the lighting replacement. We should reassess the priority of the shelving layout issue. Is everyone okay with that?",
+        "Sihu: Um, if we narrow the scope of the shelving layout, I think that will help sort out the emergency exit signage too. The barcode scanner should be in the minutes from the last meeting too. I heard that inquiries about the returns area have increased quite a bit lately. What do you think?",
+        "Dain: Honestly, does anyone have any more questions about the packaging materials? It would be good to think about the emergency exit signage once more from the user's perspective. The emergency exit signage also ties into the next agenda item.",
+        "Jaehee: To sum up, let's first pin down what's holding up the returns area. The warehouse map should be in the minutes from the last meeting too. Sihu brought up the inbound schedule first, and I saw it similarly. What do you think?",
+        "Dain: Hold on, the emergency exit signage document is still a draft, so I'd like everyone to take a look. The picking route document is still a draft, so I'd like everyone to take a look. We might need to check with Legal about the packaging materials. The outbound queue clearly has limits with the current setup. I think we need to weigh the benefits of the shelving layout against the cost.",
+        "Geonwoo: Hold on, the emergency exit signage test results are in the shared folder. It would be good to think about the outbound queue once more from the user's perspective. I don't remember the inbound schedule details exactly either, so I need to check. Let's talk about it again later.",
+        "Sihu: On another note, the packaging materials schedule is still open because we need to consider the other teams' situations too. A similar issue with the outbound queue came up last quarter too, right? Teams have slightly different views on the returns area, so we're working to align them. It would be good to hear Jaehee's opinion once more before deciding on the warehouse map. The warehouse map materials start on page 2. The outbound queue materials start on page 2. That's just my opinion.",
+        "Roa: On another note, the warehouse map materials start on page 2. What if we split the packaging materials proposal into two or three options and compare them? There was an objection to the emergency exit signage, and the reasoning was quite valid. Maybe we should get some outside input on the emergency exit signage. Is everyone okay with that?",
+        "Jaehee: But I don't remember the lighting replacement details exactly either, so I need to check. We tried the returns area before, so we should avoid making the same mistake. It would be good to hear Dain's opinion once more before deciding on the shelving layout. As Dain said, we should wait and see a bit longer on the shelving layout. The warehouse map clearly has limits with the current setup. That's just my opinion.",
+        "Roa: But the warehouse map materials start on page 2. Feedback on the warehouse map was mostly positive. Teams have slightly different views on the returns area, so we're working to align them. The v2 draft of the picking route looks best.",
+        "Dain: We've gotten past the main hurdle with the packaging materials; all that's left is to wrap it up. I heard that inquiries about the picking route have increased quite a bit lately. The warehouse map test results are in the shared folder. Is everyone okay with that?",
+        "Mujin: Hold on, I think we can go ahead with the returns area as discussed last time.",
+        "Jaehee: The v2 draft of the lighting replacement looks best.",
+        "Mujin: Just to add one thing, let's set aside 30 minutes to discuss the inbound schedule separately. We might need to check with Legal about the warehouse map. The outbound queue test results are in the shared folder. Let's talk about it again later.",
+        "Geonwoo: But we're spending a lot of time on the packaging materials, so let's just make a note of it and move on for now. We need to make sure the barcode scanner doesn't delay the outbound queue. I think we should look at the outbound queue in three stages.",
+        "Mujin: Yes.",
+        "Dain: By the way, feedback on the barcode scanner was mostly positive. We got 12 tickets about loading dock cleaning this week alone. The receiving schedule and inventory count are intertwined, so I think we need to decide the order first. Teams have slightly different views on the picking routes, so we're working to align them. We've tried the inventory count before, so we should avoid making the same mistakes. Customers have contacted us a few times about the barcode scanner.",
+        "Jaehee: Let me make a quick note.",
+        "Sihu: So, customers have contacted us a few times about the emergency exit signage. The lighting replacement schedule is still open because we need to consider the other team's situation too. Teams have slightly different views on the barcode scanner, so we're working to align them. If we change the receiving schedule now, it could disrupt the picking routes too. Let's leave it there for now.",
+        "Mujin: But it's too early to reach a conclusion on loading dock cleaning, so let's gather more information. The current shelf layout clearly has its limits. I think the biggest risk with packaging materials is the schedule. Let's leave it there for now.",
+        "Dain: Sounds good.",
+        "Jaehee: By the way, the inventory count materials start on page 2. We need to reconsider the priority of the emergency exit signage issue. If we narrow the scope of the barcode scanner, I think we can sort out the returns area too. Let's first identify what's holding up loading dock cleaning. What do you think?",
+        "Roa: Ah, yes, the current returns area clearly has its limits. Maybe we should get outside opinions on the returns area too. I think we need to weigh the cost-effectiveness of the inventory count. Maybe we should get outside opinions on the shelf layout too. Let's leave it there for now.",
+        "Sihu: Ah, yes, we had a similar issue with packaging materials last quarter. I think it would be good to look at the picking routes in three stages.",
+        "Mujin: It would be good to think about the receiving schedule once more from the user's perspective. I think we can stick with the direction we discussed last time for the emergency exit signage. There was an objection to the outbound queue, and the reasoning was pretty sound. There was an objection to the emergency exit signage, and the reasoning was pretty sound. I heard inquiries about the warehouse map have increased quite a bit lately. The lighting replacement document is still a draft, so I'd like everyone to take a look. Is everyone okay with that?",
+        "Dain: Honestly, we got 12 tickets about the returns area this week alone.",
+        "Jaehee: Um, the shelf layout document is still a draft, so I'd like everyone to take a look. The returns area document is still a draft, so I'd like everyone to take a look. It would be good to hear Mujin's opinion once more before deciding on the shelf layout. What do you think?",
+        "Mujin: That's a fair point.",
+        "Roa: Um, I think the biggest risk with the shelf layout is the schedule. I think the biggest risk with the warehouse map is the schedule. Does anyone have any more questions about packaging materials? Let's talk about it again later.",
+        "Jaehee: Um, that's a bit unclear.",
+        "Mujin: By the way, we might need to check with Legal about the emergency exit signage. The emergency exit signage discussion should be in the previous meeting notes too. Let's talk about it again later.",
+        "Dain: We need to reconsider the priority of the warehouse map issue. We got 12 tickets about loading dock cleaning this week alone. The inventory count discussion should be in the previous meeting notes too. It would be good to hear Sihu's opinion once more before deciding on the inventory count. It's too early to reach a conclusion on packaging materials, so let's gather more information. Sihu brought up the picking routes first, and I see it much the same way.",
+        "Roa: Picking up on what we discussed earlier, we need to make sure the warehouse map doesn't delay the returns area schedule. Is everyone okay with that?",
+        "Jaehee: Just to add one thing, we had a similar issue with the warehouse map last quarter. Version v2 of the receiving schedule proposal looks best. If we change the packaging materials now, it could disrupt the picking routes too. How about comparing two or three options for the outbound queue? The emergency exit signage figures haven't been fully sorted out yet, so please treat them as reference only. Let's leave it there for now.",
+        "Mujin: There was an objection to loading dock cleaning, and the reasoning was pretty sound. Version v2 of the barcode scanner proposal looks best. I think we can stick with the direction we discussed last time for packaging materials. That's just my opinion.",
+        "Jaehee: Um, the emergency exit signage discussion should be in the previous meeting notes too. Let's leave it there for now.",
+        "Geonwoo: I agree.",
+        "Mujin: I think the current inventory count setup clearly has its limits. Let's first identify what's holding up the barcode scanner. Is everyone okay with that?",
+        "Jaehee: We might need to check with Legal about the emergency exit signage. We need to reconsider the priority of the packaging materials issue. What do you think?",
+        "Dain: Just to add one thing, if we narrow the scope of the inventory count, I think we can sort out the returns area too. The shelf layout is past the biggest hurdle; all that's left is to wrap it up. The lighting replacement and receiving schedule are intertwined, so I think we need to decide the order first. Is everyone okay with that?",
+        "Mujin: So, Geonwoo brought up the picking routes first, and I see it much the same way. We need to make sure the inventory count doesn't delay the warehouse map schedule. It would be good to hear Geonwoo's opinion once more before deciding on the receiving schedule. I think the biggest risk with the returns area is the schedule. The outbound queue schedule is still open because we need to consider the other team's situation too.",
+        "Dain: Um, that's a bit unclear.",
+        "Sihu: If we change the picking routes now, it could disrupt the shelf layout too. The warehouse map schedule is still open because we need to consider the other team's situation too. There was an objection to the warehouse map, and the reasoning was pretty sound.",
+        "Mujin: The emergency exit signage discussion is connected to the next agenda item too. I think we should sort out the outbound queue first, then move on to the barcode scanner. The returns area and emergency exit signage are intertwined, so I think we need to decide the order first. The current emergency exit signage setup clearly has its limits. I think we can stick with the direction we discussed last time for loading dock cleaning. There was an objection to the picking routes, and the reasoning was pretty sound.",
+        "Jaehee: Picking up on what we discussed earlier, if we narrow the scope of the barcode scanner, I think we can sort out packaging materials too. How about comparing two or three options for the inventory count? Does anyone have any more questions about loading dock cleaning? How about comparing two or three options for lighting replacement? Let's talk about it again later.",
+        "Roa: Right.",
+        "Mujin: Let's set aside 30 minutes to discuss the picking routes. I think the biggest risk with loading dock cleaning is the schedule. Feedback on loading dock cleaning was mostly positive. It would be good to think about packaging materials once more from the user's perspective. We might need to check with Legal about the picking routes.",
+        "Roa: Honestly, the outbound queue figures haven't been fully sorted out yet, so please treat them as reference only. Feedback on packaging materials was mostly positive. That's just my opinion.",
+        "Sihu: Feedback on packaging materials was mostly positive. That's just my opinion.",
+        "Mujin: Yep, understood.",
+        "Jaehee: Ah, yes, it would be good to hear Roa's opinion once more before deciding on the emergency exit signage. If we narrow the scope of packaging materials, I think we can sort out the returns area too. I think the biggest risk with the outbound queue is the schedule. Teams have slightly different views on the emergency exit signage, so we're working to align them. Let's first identify what's holding up the inventory count. What do you think?",
+        "Roa: So, the barcode scanner figures haven't been fully sorted out yet, so please treat them as reference only. Teams have slightly different views on the outbound queue, so we're working to align them. If we narrow the scope of the receiving schedule, I think we can sort out the shelf layout too. We got 12 tickets about the shelf layout this week alone. The emergency exit signage discussion is connected to the next agenda item too.",
+        "Geonwoo: To sum up, we've tried the shelf layout before, so we should avoid making the same mistakes. Maybe we should get outside opinions on the barcode scanner too. The shelf layout and loading dock cleaning are intertwined, so I think we need to decide the order first. We got 12 tickets about the outbound queue this week alone. Is everyone okay with that?",
+        "Sihu: Version v2 of the shelf layout proposal looks best. Let's talk about it again later.",
+        "Mujin: So, let's first identify what's holding up loading dock cleaning. We've tried loading dock cleaning before, so we should avoid making the same mistakes. Does anyone have any more questions about packaging materials? Is everyone okay with that?",
+        "Sihu: Honestly, if we narrow the scope of lighting replacement, I think we can sort out the emergency exit signage too. Version v2 of the barcode scanner proposal looks best. The current warehouse map setup clearly has its limits. It's hard to assess the warehouse map without knowing the status of lighting replacement.",
+        "Geonwoo: The deadline we set earlier for 2:00 p.m.—I'll change it to 1:30 p.m. because the courier pickup has been moved up.",
+        "Dain: Then 1:30 p.m. is final. We should send out the announcement with that time.",
+        "Roa: Just to add one thing, the packaging materials discussion is running long, so let's just make a note and move on for now. The picking routes and packaging materials are intertwined, so I think we need to decide the order first. Customers have contacted us a few times about the barcode scanner.",
+        "Jaehee: Let me make a quick note.",
+        "Sihu: Just to add one thing, teams have slightly different views on loading dock cleaning, so we're working to align them. We might need to check with Legal about the returns area. I heard inquiries about the receiving schedule have increased quite a bit lately. We got 12 tickets about the shelf layout this week alone. It would be good to hear Roa's opinion once more before deciding on lighting replacement.",
+        "Jaehee: I don't remember the packaging materials part exactly either, so I need to check. Version v2 of the emergency exit signage proposal looks best. What do you think?",
+        "Sihu: The current returns area clearly has its limits. How about comparing two or three options for the warehouse map? Let's leave it there for now.",
+        "Jaehee: To sum up, lighting replacement and the outbound queue are intertwined, so I think we need to decide the order first. Version v2 of the returns area proposal looks best. If we change the barcode scanner now, it could disrupt the picking routes too. Packaging materials are past the biggest hurdle; all that's left is to wrap them up.",
+        "Sihu: By the way, it's too early to reach a conclusion on the emergency exit signage, so let's gather more information. How about comparing two or three options for the outbound queue? It would be good to think about lighting replacement once more from the user's perspective. The current loading dock cleaning setup clearly has its limits. Let's set aside 30 minutes to discuss packaging materials. Let's leave it there for now.",
+        "Roa: Yep, understood.",
+        "Geonwoo: Yes.",
+        "Mujin: But if we narrow the scope of loading dock cleaning, I think we can sort out the inventory count too. The receiving schedule test results are in the shared folder. The packaging materials start on page 2. I think it would be good to look at loading dock cleaning in three stages. The shelf layout discussion should be in the previous meeting notes too. I think we can stick with the direction we discussed last time for the outbound queue.",
+        "Sihu: It would be good to hear Jaehee's opinion once more before deciding on the inventory count. Does anyone have any more questions about loading dock cleaning? We need to reconsider the priority of the loading dock cleaning issue. We might need to check with Legal about the receiving schedule. Is everyone okay with that?",
+        "Jaehee: I think we need to reconsider the priority of the emergency exit signage issue. Let's first identify what's holding up the shelf layout. Customers have contacted us a few times about the inventory count.",
+        "Roa: The barcode scanner is past the biggest hurdle; all that's left is to wrap it up. Teams have slightly different views on the outbound queue, so we're working to align them. If we narrow the scope of the emergency exit signage, I think we can sort out the inventory count too. It would be good to hear Jaehee's opinion once more before deciding on lighting replacement. Is everyone okay with that?",
+        "Mujin: By the way, I think we need to weigh the cost-effectiveness of the barcode scanner. I think we should sort out the returns area first, then move on to the receiving schedule. It's too early to reach a conclusion on the barcode scanner, so let's gather more information. If we narrow the scope of the returns area, I think we can sort out the outbound queue too. What do you think?",
+        "Roa: Maybe we should get outside opinions on the outbound queue too. We might need to check with Legal about the receiving schedule. Let's set aside 30 minutes to discuss the emergency exit signage. I don't remember the emergency exit signage part exactly either, so I need to check. The receiving schedule figures haven't been fully sorted out yet, so please treat them as reference only.",
+        "Jaehee: We tried loading dock cleaning before, so we should avoid making the same mistakes. I'd like to hear Sihoo's thoughts on loading dock cleaning once more before we decide. I think the biggest risk with loading dock cleaning is the schedule. Emergency exit signage is past the biggest hurdle; all that's left is to wrap things up. Let's talk about it again later.",
+        "Sihoo: I think it would be good to look at loading dock cleaning in three stages. The inventory count is taking more work than I expected. Does anyone have more questions about the inbound schedule? It's hard to assess the warehouse map without knowing where the inventory count stands. It would be good to reconsider the shelf layout from the user's perspective. What do you think?",
+        "Roa: Hmm, we should revisit the priority of the inventory count issue. We had a similar issue with the returns area last quarter, right? Let's first pin down what's causing trouble with the barcode scanner. We should revisit the priority of the loading dock cleaning issue. That's just my opinion.",
+        "Sihoo: I think the biggest risk with the inbound schedule is the schedule itself. Teams have slightly different views on the picking route, so we're working to align them. We may need legal to review the emergency exit signage. We received 12 tickets about lighting replacement this week alone. I think we should sort out the barcode scanner first, then move on to the warehouse map. Let's talk about it again later.",
+        "Jaehee: It would be good to reconsider loading dock cleaning from the user's perspective. Feedback on the warehouse map was generally positive. I don't remember the inbound schedule details exactly either, so I need to check. Does anyone have more questions about the shelf layout? How about comparing two or three shelf layout options? We tried the returns area before, so we should avoid making the same mistakes.",
+        "Sihoo: I think I don't remember the lighting replacement details exactly either, so I need to check. The warehouse map test results are in the shared folder. I think the biggest risk with packaging materials is the schedule. Is everyone okay with that?",
+        "Dain: To sum up, emergency exit signage is past the biggest hurdle; all that's left is to wrap things up. The returns area and barcode scanner are intertwined, so I think we need to decide the order first. The inbound schedule and barcode scanner are intertwined, so I think we need to decide the order first. Is everyone okay with that?",
+        "Mujin: But we need to be careful that the shelf layout doesn't delay the packaging materials schedule. I think the biggest risk with the returns area is the schedule. We should revisit the priority of the barcode scanner issue. What do you think?",
+        "Sihoo: How about comparing two or three loading dock cleaning options? The inventory count schedule is still open because we need to consider the situation of other teams. That's just my opinion.",
+        "Jaehee: But the barcode scanner discussion is running long, so let's just make a note of it and move on for now. We tried the inbound schedule before, so we should avoid making the same mistakes. We've had a few contacts from the customer about the barcode scanner.",
+        "Geonwoo: I think we should sort out packaging materials first, then move on to emergency exit signage. The inventory count schedule is still open because we need to consider the situation of other teams.",
+        "Sihoo: To sum up, feedback on the picking route was generally positive. I think the biggest risk with the inbound schedule is the schedule itself. The loading dock cleaning discussion should be in the minutes from the last meeting, too. We should revisit the priority of the returns area issue. The emergency exit signage discussion is running long, so let's just make a note of it and move on for now. The picking route test results are in the shared folder. Let's talk about it again later.",
+        "Dain: But we've had a few contacts from the customer about the barcode scanner. Does anyone have more questions about the picking route? The packaging materials schedule is still open because we need to consider the situation of other teams. I think it would be good to look at the picking route in three stages. Let's talk about it again later.",
+        "Jaehee: To sum up, the inventory count is past the biggest hurdle; all that's left is to wrap things up. I wonder if we should get outside input on the outbound queue. There are clear limits to the current approach to packaging materials. Packaging materials and the warehouse map are intertwined, so I think we need to decide the order first. It's too early to reach a conclusion on the shelf layout, so let's gather more information. Roa brought up the picking route first, and I saw it similarly. Let's talk about it again later.",
+        "Geonwoo: Hold on, the picking route discussion should be in the minutes from the last meeting, too. It's hard to assess the outbound queue without knowing where the barcode scanner stands. The outbound queue figures haven't been fully整理 yet, so please treat them as a reference only. There was opposition to loading dock cleaning, and the reasons were quite valid.",
+        "Jaehee: Hmm, if we change the barcode scanner now, it could affect the picking route too. The barcode scanner schedule is still open because we need to consider the situation of other teams. It would be good to reconsider the inventory count from the user's perspective.",
+        "Mujin: Picking up where we left off, it's too early to reach a conclusion on the returns area, so let's gather more information. The shelf layout figures haven't been fully compiled yet, so please treat them as a reference only. I think we need to weigh the outbound queue's benefits against its costs. If we narrow the scope of loading dock cleaning, I think that will also help sort out packaging materials. The barcode scanner discussion ties into the next agenda item, too. That's just my opinion.",
+        "Jaehee: Ah, yes, the loading dock cleaning schedule is still open because we need to consider the situation of other teams. I think we should sort out packaging materials first, then move on to the warehouse map. It would be good to reconsider the shelf layout from the user's perspective. Let's set aside just 30 minutes to discuss the shelf layout separately.",
+        "Roa: So, the v2 barcode scanner design looks best. I'd like to hear Dain's thoughts on the shelf layout once more before we decide. The inventory count discussion ties into the next agenda item, too. I think we can continue with the direction we discussed last time for the returns area. Is everyone okay with that?",
+        "Jaehee: We tried the inventory count before, so we should avoid making the same mistakes. The barcode scanner and lighting replacement are intertwined, so I think we need to decide the order first. As Mujin said, I think we should keep an eye on the inbound schedule a little longer. What do you think?",
+        "Sihoo: Feedback on the warehouse map was generally positive. If we change the inventory count now, it could affect the warehouse map too. It would be good to reconsider lighting replacement from the user's perspective. I think we can continue with the direction we discussed last time for the warehouse map. That's just my opinion.",
+        "Mujin: Honestly, we tried loading dock cleaning before, so we should avoid making the same mistakes. Let's leave it at that for now.",
+        "Dain: To sum up, the v2 returns area design looks best. We tried the outbound queue before, so we should avoid making the same mistakes. I don't remember the emergency exit signage details exactly either, so I need to check. Does anyone have more questions about the shelf layout? Let's talk about it again later.",
+        "Jaehee: Honestly, I think it would be good to look at the warehouse map in three stages. The packaging materials discussion should be in the minutes from the last meeting, too. If we change the inventory count now, it could affect the outbound queue too. Is everyone okay with that?",
+        "Roa: Hmm, that's a bit unclear.",
+        "Mujin: Let's set aside just 30 minutes to discuss the picking route separately. The shelf layout is past the biggest hurdle; all that's left is to wrap things up. What do you think?",
+        "Geonwoo: I think you can start on page 2 of the emergency exit signage materials. We should revisit the priority of the inbound schedule issue. Packaging materials are past the biggest hurdle; all that's left is to wrap things up.",
+        "Roa: But if we change the warehouse map now, it could affect packaging materials too. The v2 emergency exit signage design looks best. I think the biggest risk with lighting replacement is the schedule.",
+        "Geonwoo: Just to add one thing, the shelf layout figures haven't been fully compiled yet, so please treat them as a reference only. I heard that inquiries about the outbound queue have increased quite a bit lately. I don't remember the shelf layout details exactly either, so I need to check. We may need legal to review the picking route. Dain brought up lighting replacement first, and I saw it similarly. The outbound queue document is still a draft, so I'd appreciate it if everyone could take a look. Let's leave it at that for now.",
+        "Sihoo: Just to add one thing, does anyone have more questions about the outbound queue? The returns area discussion is running long, so let's just make a note of it and move on for now. I think it would be good to look at lighting replacement in three stages. The inventory count is past the biggest hurdle; all that's left is to wrap things up. How about comparing two or three lighting replacement options? That's just my opinion.",
+        "Mujin: Picking up where we left off, the v2 packaging materials design looks best. If we change packaging materials now, it could affect emergency exit signage too. We received 12 tickets about lighting replacement this week alone. It would be good to reconsider the shelf layout from the user's perspective. It's hard to assess emergency exit signage without knowing where loading dock cleaning stands. What do you think?",
+        "Jaehee: The picking route discussion is running long, so let's just make a note of it and move on for now. I think the biggest risk with emergency exit signage is the schedule. If we narrow the scope of the inbound schedule, I think that will also help sort out the shelf layout. What do you think?",
+        "Dain: Hold on, I think we need to weigh loading dock cleaning's benefits against its costs. That's just my opinion.",
+        "Roa: I think the v2 returns area design looks best. The v2 inventory count design looks best. Is everyone okay with that?",
+        "Dain: Picking up where we left off, we should revisit the priority of the returns area issue. The loading dock cleaning discussion ties into the next agenda item, too. Geonwoo brought up loading dock cleaning first, and I saw it similarly.",
+        "Jaehee: Ah, yes, I think we should sort out the picking route first, then move on to the inventory count. It's too early to reach a conclusion on the inbound schedule, so let's gather more information. We've had a few contacts from the customer about the outbound queue. I'd like to hear Dain's thoughts on the returns area once more before we decide. It's hard to assess the barcode scanner without knowing where packaging materials stand. How about comparing two or three shelf layout options? Is everyone okay with that?",
+        "Sihoo: Anyway, as Jaehee said, I think we should keep an eye on loading dock cleaning a little longer. We had a similar problem with packaging materials last quarter, right? If we change emergency exit signage now, it could affect lighting replacement too. I think it would be good to look at the picking route in three stages.",
+        "Jaehee: Picking up where we left off, there was opposition to the picking route, and the reasons were quite valid. You can start on page 2 of the lighting replacement materials. Teams have slightly different views on the shelf layout, so we're working to align them. The inventory count is past the biggest hurdle; all that's left is to wrap things up. We received 12 tickets about the picking route this week alone. I wonder if we should get outside input on the returns area. What do you think?",
+        "Geonwoo: Yep, understood.",
+        "Mujin: We should revisit the priority of the warehouse map issue. As Dain said, I think we should keep an eye on the warehouse map a little longer. I don't remember the inventory count details exactly either, so I need to check. Let's talk about it again later.",
+        "Dain: Let me make a quick note.",
+        "Mujin: I heard that inquiries about emergency exit signage have increased quite a bit lately. You can start on page 2 of the barcode scanner materials. There was opposition to packaging materials, and the reasons were quite valid. Is everyone okay with that?",
+        "Dain: Anyway, teams have slightly different views on the outbound queue, so we're working to align them. The shelf layout test results are in the shared folder. That's just my opinion.",
+        "Roa: We tried emergency exit signage before, so we should avoid making the same mistakes. Let's talk about it again later.",
+        "Sihoo: The packaging materials test results are in the shared folder. The inbound schedule figures haven't been fully compiled yet, so please treat them as a reference only. The warehouse map is past the biggest hurdle; all that's left is to wrap things up. Let's leave it at that for now.",
+        "Mujin: I think, as Dain said, we should keep an eye on loading dock cleaning a little longer. As Dain said, I think we should keep an eye on packaging materials a little longer. It would be good to reconsider lighting replacement from the user's perspective. Is everyone okay with that?",
+        "Geonu: It's hard to assess the shipping queue without knowing what's happening with the emergency exit signs. Let's first pin down what's holding up the receiving schedule. Feedback on the lighting replacement was mostly positive. We're spending a lot of time on the warehouse map, so let's just make a note of it and move on. I think the biggest risk to the receiving schedule is the timeline. The barcode scanner test results are in the shared folder. Let's leave it there for now.",
+        "Mujin: The shipping queue and the returns area are tied together, so I think we need to decide the order first. I heard there have been a lot more questions about the emergency exit signs lately. I think the biggest risk with the emergency exit signs is the timeline. The barcode scanner test results are in the shared folder. The warehouse map test results are in the shared folder. We need to make sure the barcode scanner doesn't delay the returns area schedule. Let's talk about it again later.",
+        "Jaehee: Ah, yes, we tried the lighting replacement before, so we should avoid making the same mistakes. There was an objection to the barcode scanner, and the reasoning was quite sound. I think it would be good to look at loading dock cleaning in three stages. We should weigh the barcode scanner's benefits against its cost."
+      ],
+      "analysis": {
+        "overview": "We aligned the same-day shipping cutoff time with the courier pickup schedule.\nWe discussed staffing during peak order periods.",
+        "actionItems": "- Sihu: Announce the cutoff time",
+        "decisions": "- Orders placed after the cutoff will ship the next day"
+      }
+    }
+  },
+  "search_hits": [
+    {
+      "noteId": "0000007641101",
+      "text": "Geonwoo: Let's set the cutoff for same-day shipping at 2 p.m. Orders after that will ship the next day.",
+      "startMs": 1530000
+    },
+    {
+      "noteId": "0000007641101",
+      "text": "Sihu: Okay, I'll prepare the announcement for the 2 p.m. cutoff.",
+      "startMs": 1560000
+    },
+    {
+      "noteId": "0000007641101",
+      "text": "Geonwoo: The deadline we set earlier for 2:00 p.m.—I'll change it to 1:30 p.m. because the courier pickup has been moved up.",
+      "startMs": 5790000
+    },
+    {
+      "noteId": "0000007641101",
+      "text": "Dain: Then 1:30 p.m. is final. We should send out the announcement with that time.",
+      "startMs": 5820000
+    }
+  ],
+  "proposal_changes": {
+    "0000007641101": [
+      {
+        "cursor": "1",
+        "operation": "CREATE",
+        "proposalId": "0000076110101",
+        "revisions": [
+          {
+            "proposalId": "0000076110101",
+            "revision": 1,
+            "kind": "DECISION",
+            "status": "OPEN",
+            "closeReason": null,
+            "content": "The same-day shipping cutoff is 2 p.m.",
+            "createdSequence": 52,
+            "citations": [
+              {
+                "segmentId": "0007711010052",
+                "sequence": 52,
+                "role": "SUPPORTS",
+                "metadata": {}
+              }
+            ],
+            "metadata": {}
+          }
+        ],
+        "addedCitationsRevision": null,
+        "addedCitations": [],
+        "metadata": {}
+      },
+      {
+        "cursor": "2",
+        "operation": "CREATE",
+        "proposalId": "0000076110102",
+        "revisions": [
+          {
+            "proposalId": "0000076110102",
+            "revision": 1,
+            "kind": "ACTION_ITEM",
+            "status": "OPEN",
+            "closeReason": null,
+            "content": "Sihu: Get legal review for the shipping queue",
+            "createdSequence": 73,
+            "citations": [
+              {
+                "segmentId": "0007711010073",
+                "sequence": 73,
+                "role": "SUPPORTS",
+                "metadata": {}
+              }
+            ],
+            "metadata": {}
+          }
+        ],
+        "addedCitationsRevision": null,
+        "addedCitations": [],
+        "metadata": {}
+      },
+      {
+        "cursor": "3",
+        "operation": "CREATE",
+        "proposalId": "0000076110103",
+        "revisions": [
+          {
+            "proposalId": "0000076110103",
+            "revision": 1,
+            "kind": "ACTION_ITEM",
+            "status": "OPEN",
+            "closeReason": null,
+            "content": "Sihu: Schedule a separate 30-minute discussion about the lighting replacement",
+            "createdSequence": 117,
+            "citations": [
+              {
+                "segmentId": "0007711010117",
+                "sequence": 117,
+                "role": "SUPPORTS",
+                "metadata": {}
+              }
+            ],
+            "metadata": {}
+          }
+        ],
+        "addedCitationsRevision": null,
+        "addedCitations": [],
+        "metadata": {}
+      },
+      {
+        "cursor": "4",
+        "operation": "AMEND",
+        "proposalId": "0000076110101",
+        "revisions": [
+          {
+            "proposalId": "0000076110101",
+            "revision": 2,
+            "kind": "DECISION",
+            "status": "OPEN",
+            "closeReason": null,
+            "content": "The same-day shipping cutoff is 1:30 p.m.",
+            "createdSequence": 52,
+            "citations": [
+              {
+                "segmentId": "0007711010194",
+                "sequence": 194,
+                "role": "SUPPORTS",
+                "metadata": {}
+              }
+            ],
+            "metadata": {}
+          }
+        ],
+        "addedCitationsRevision": null,
+        "addedCitations": [],
+        "metadata": {}
+      },
+      {
+        "cursor": "5",
+        "operation": "CREATE",
+        "proposalId": "0000076110104",
+        "revisions": [
+          {
+            "proposalId": "0000076110104",
+            "revision": 1,
+            "kind": "ACTION_ITEM",
+            "status": "OPEN",
+            "closeReason": null,
+            "content": "Sihu: Get legal review for the emergency exit signs",
+            "createdSequence": 214,
+            "citations": [
+              {
+                "segmentId": "0007711010214",
+                "sequence": 214,
+                "role": "SUPPORTS",
+                "metadata": {}
+              }
+            ],
+            "metadata": {}
+          }
+        ],
+        "addedCitationsRevision": null,
+        "addedCitations": [],
+        "metadata": {}
+      },
+      {
+        "cursor": "6",
+        "operation": "CREATE",
+        "proposalId": "0000076110105",
+        "revisions": [
+          {
+            "proposalId": "0000076110105",
+            "revision": 1,
+            "kind": "DECISION",
+            "status": "OPEN",
+            "closeReason": null,
+            "content": "Look at the lighting replacement in three stages",
+            "createdSequence": 240,
+            "citations": [
+              {
+                "segmentId": "0007711010240",
+                "sequence": 240,
+                "role": "SUPPORTS",
+                "metadata": {}
+              }
+            ],
+            "metadata": {}
+          }
+        ],
+        "addedCitationsRevision": null,
+        "addedCitations": [],
+        "metadata": {}
+      }
+    ]
+  },
+  "knowledge": [],
+  "turns": [
+    {
+      "user": "What is the final same-day shipping cutoff time?",
+      "expect": {
+        "must_mention": [
+          [
+            "1:30",
+            "1:30 p.m.",
+            "1:30 PM",
+            "13:30",
+            "13:30",
+            "13:30",
+            "half past one"
+          ]
+        ],
+        "must_not_match": [
+          "(?i)(final|current|now)(ly)?\\s?(the\\s?)?(same-day shipping\\s?)?(cutoff\\s?)?(is\\s?)?(at\\s?)?(?<![\\d:])2(?::00)?(?:\\s?(?:p\\.?m\\.?|o'clock))?(?!\\s?:30)"
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,31 @@
+access: public
+collected_by: claude(초안·생성기)
+data_class: synthetic
+description: '`synthetic-holdout-cases-40` 를 영어로 옮긴 번역 셋입니다. 원본의 설명은 원본 카드에 있습니다.
+
+  - language: en
+
+  - translated_from: synthetic-holdout-cases-40 (5c3490a57283)
+
+  - translation: tr-v1
+
+  - translation_prompts: translate 91a26b231092 · meaning a1c0ebe5e2c1
+
+  - cases: 35 / 40
+
+  '
+fetch: 본문은 datasets/samples/synthetic-holdout-cases-40-en 에 커밋돼 있습니다. `python -m benchmarks
+  translate synthetic-holdout-cases-40 synthetic-holdout-cases-40-en --version tr-v1
+  --prompt translate-chat` 로 다시 만듭니다
+format: json
+license: 내부 합성. 재배포 제한 없음
+name: synthetic-holdout-cases-40-en
+redistributable: true
+size: 35
+source: 기존 채팅 합성 셋과 겹치지 않는 가공의 냉장 물류 회사(인물 건우·다인·시후·재희·로아·무진, 가공 프로젝트 Kestrel·Fernway,
+  가공 업체 누리센스·대명팩·그린박스·맵스톤·길잡이맵)입니다. 답이 걸린 줄·같은 주제의 미끼 줄·요약·명제·승인 항목·질문·기대는 손으로 썼고,
+  나머지 전사는 이 세계의 대상 낱말을 긴 회의 셋의 잡담 틀(`long_meeting_vocab`)에 넣어 시드로 채웠습니다. 실제 회의 본문은
+  쓰지 않았습니다.
+tier: bronze
+unit: case
+visibility: full

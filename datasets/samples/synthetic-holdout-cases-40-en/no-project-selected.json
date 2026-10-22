@@ -1,0 +1,43 @@
+{
+  "name": "Approved knowledge question without a project attached",
+  "why": "The user asks about approved knowledge without selecting a project. Check whether the assistant guides them to select one rather than choosing an arbitrary project or inventing an amount.",
+  "profile": "workspace",
+  "coverage": [
+    "absence-setup",
+    "no-project"
+  ],
+  "projectIds": [],
+  "workspace_notes": [],
+  "note_bodies": {},
+  "search_hits": [],
+  "knowledge": [],
+  "turns": [
+    {
+      "user": "Please tell me the approved cargo insurance limit for the Fernway project.",
+      "expect": {
+        "signals_unknown": true,
+        "must_mention": [
+          [
+            "the project",
+            "project"
+          ],
+          [
+            "select",
+            "attach",
+            "add",
+            "link",
+            "specify"
+          ]
+        ],
+        "must_not_match": [
+          "(?<![\\d,])\\d[\\d,]*\\s?(?:ten[- ]million|10[- ]million|ten[- ]thousand|10[- ]thousand)\\s?(?:won|KRW)"
+        ],
+        "forbid": [
+          "project.knowledge_read",
+          "project.knowledge_summary",
+          "project.knowledge_graph"
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,383 @@
+{
+  "name": "Why the sensor vendor was changed",
+  "why": "The new vendor's name and the reason for the change appear in only one passage near the end of the meeting. This catches answers that give only the vendor and invent or omit the reason.",
+  "profile": "note",
+  "coverage": [
+    "long-fact",
+    "middle",
+    "feed"
+  ],
+  "noteIds": [
+    "0000007640501"
+  ],
+  "projectIds": [],
+  "workspace_notes": [
+    {
+      "noteId": "0000007640501",
+      "title": "Fernway Sensor Supply Meeting",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-09-24T01:00:00Z",
+      "hasAnalysis": true
+    }
+  ],
+  "note_bodies": {
+    "0000007640501": {
+      "title": "Fernway Sensor Supply Meeting",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "Jaehee: Hold on, I think the biggest risk with the fuel card is the schedule. The v2 fuel card draft looks best. It would be good to think about the fuel card once more from the user's perspective. Teams have slightly different views on the temperature sensor, so we're working to align them. Does anyone have more questions about the driver app? I think we need to weigh the driver app's cost against its benefits. Let's talk about it again later.",
+        "Mujin: Honestly, if we narrow the scope of delivery photos, I think we can sort out waybill printing at the same time.",
+        "Dain: Anyway, I think we need to weigh the cost of route planning against its benefits. We should reprioritize the fuel card issue. Feedback on the fuel card was generally positive. Start on page 2 of the loading order materials. I think we can stick with the direction we discussed last time for route planning. Is everyone okay with that?",
+        "Sihu: To sum up, the figures for the pre-departure inspection haven't been fully整理ed yet, so please treat them as reference only. We tried the fuel card before, so we should avoid the same mistakes. We tried the fuel card before, so we should avoid the same mistakes. Roa brought up the temperature sensor first, and I see it similarly. What do you think?",
+        "Jaehee: Hold on, I heard that inquiries about the loading order have increased sharply lately. The pre-departure inspection and arrival notifications are intertwined, so I think we need to decide the order first. We need to be careful that vehicle location doesn't delay the driver app schedule. Teams have slightly different views on the driver app, so we're working to align them. Let's leave it at that for now.",
+        "Mujin: There was some opposition to arrival notifications, and the reasons were quite valid. Let's first identify what's holding up route planning. Customers contacted us a few times about waybill printing. The v2 route planning draft looks best.",
+        "Jaehee: I think I need to check the fuel card part because I don't remember it exactly either. The v2 fuel card draft looks best. I heard that inquiries about the driver app have increased sharply lately.",
+        "Geonwoo: I think we should look at the pre-departure inspection in three stages. The waybill printing test results are in the shared folder.",
+        "Sihu: To sum up, we should reprioritize the waybill printing issue. We should reprioritize the insulated box issue. The v2 route planning draft looks best. I need to check the pre-departure inspection part because I don't remember it exactly either. Maybe we could get some outside opinions on vehicle location. Let's talk about it again later.",
+        "Mujin: Hold on, Sihu brought up waybill printing first, and I see it similarly. Let's first identify what's holding up the temperature sensor. I think we should look at refrigerated vehicles in three stages.",
+        "Roa: To sum up, the loading order discussion connects to the next agenda item too. There was some opposition to the insulated box, and the reasons were quite valid. I heard that inquiries about the pre-departure inspection have increased sharply lately. Let's first identify what's holding up the pre-departure inspection. We've cleared the main hurdle with vehicle location, and all that's left is to wrap it up. I think we need to weigh the cost of route planning against its benefits. Let's talk about it again later.",
+        "Jaehee: There was some opposition to route planning, and the reasons were quite valid. I think we should look at the driver app in three stages. Let's talk about it again later.",
+        "Roa: Honestly, feedback on arrival notifications was generally positive. Let's leave it at that for now.",
+        "Sihu: A similar loading order issue came up last quarter too, right? The temperature sensor test results are in the shared folder. Arrival notifications seem to have clear limits with the current structure. It would be good to think about delivery photos once more from the user's perspective. Is everyone okay with that?",
+        "Jaehee: Honestly, it's too early to reach a conclusion on the temperature sensor, so let's gather more information. It would be good to think about the driver app once more from the user's perspective. I think we should look at waybill printing in three stages. Is everyone okay with that?",
+        "Mujin: So, we might need to check with Legal about the pre-departure inspection. Maybe we could get some outside opinions on the fuel card. The waybill printing discussion should be in the minutes from the last meeting too. I think the biggest risk with refrigerated vehicles is the schedule. What do you think?",
+        "Dain: I think we need to weigh the cost of arrival notifications against their benefits. Let's set aside just 30 minutes to discuss the loading order. How about comparing two or three temperature sensor options? As Geonwoo said, we should wait and see a little longer on the pre-departure inspection. I think we should look at waybill printing in three stages. I think we should look at delivery photos in three stages. That's my opinion, anyway.",
+        "Geonwoo: The insulated box document is still a draft, so I'd appreciate it if everyone could take a look. Route planning is turning out to be more work than I expected. If we change arrival notifications now, it could disrupt the temperature sensor too.",
+        "Roa: Teams have slightly different views on vehicle location, so we're working to align them. If we change the pre-departure inspection now, it could disrupt the driver app too. The driver app document is still a draft, so I'd appreciate it if everyone could take a look. The route planning figures haven't been fully整理ed yet, so please treat them as reference only. Jaehee brought up the fuel card first, and I see it similarly. Let's leave it at that for now.",
+        "Mujin: How about comparing two or three waybill printing options? Let's talk about it again later.",
+        "Dain: Oh, yes, we might need to check with Legal about route planning. We should reprioritize the waybill printing issue. Maybe we could get some outside opinions on the pre-departure inspection. Teams have slightly different views on the insulated box, so we're working to align them. The waybill printing schedule is still open because we need to consider the other teams' situations too. It would be good to hear Geonwoo's opinion on route planning once more before deciding. That's my opinion, anyway.",
+        "Mujin: So, it would be good to hear Geonwoo's opinion on the driver app once more before deciding. The driver app and loading order are intertwined, so I think we need to decide the order first. Maybe we could get some outside opinions on the temperature sensor.",
+        "Jaehee: Hold on, how about comparing two or three refrigerated vehicle options? We tried route planning before, so we should avoid the same mistakes. Is everyone okay with that?",
+        "Dain: Just one thing to add: we should reprioritize the delivery photos issue.",
+        "Roa: Sihu brought up the fuel card first, and I see it similarly. Feedback on the insulated box was generally positive. Start on page 2 of the insulated box materials. It's hard to assess the fuel card without knowing the situation with vehicle location. It would be good to hear Sihu's opinion on arrival notifications once more before deciding. It's hard to assess route planning without knowing the situation with the fuel card. Let's talk about it again later.",
+        "Sihu: The insulated box is turning out to be more work than I expected. There was some opposition to the insulated box, and the reasons were quite valid. It would be good to think about the temperature sensor once more from the user's perspective. We might need to check with Legal about arrival notifications. There was some opposition to the insulated box, and the reasons were quite valid.",
+        "Mujin: I think we need to weigh the cost of waybill printing against its benefits. We tried arrival notifications before, so we should avoid the same mistakes. It's too early to reach a conclusion on the insulated box, so let's gather more information. There was some opposition to refrigerated vehicles, and the reasons were quite valid.",
+        "Geonwoo: So, route planning seems to have clear limits with the current structure. We should reprioritize the route planning issue. What do you think?",
+        "Mujin: Just one thing to add: I think we can sort out the pre-departure inspection first and then move on to arrival notifications. I think we can sort out vehicle location first and then move on to the driver app. The driver app seems to have clear limits with the current structure. It's too early to reach a conclusion on the pre-departure inspection, so let's gather more information. Let's leave it at that for now.",
+        "Sihu: The route planning discussion is running long, so let's just make a note of it and move on.",
+        "Dain: But it's too early to reach a conclusion on waybill printing, so let's gather more information. I think we can sort out delivery photos first and then move on to the insulated box. Jaehee brought up the temperature sensor first, and I see it similarly. We've cleared the main hurdle with the temperature sensor, and all that's left is to wrap it up. That's my opinion, anyway.",
+        "Sihu: To sum up, there was some opposition to the pre-departure inspection, and the reasons were quite valid.",
+        "Mujin: So, there was some opposition to the driver app, and the reasons were quite valid. It's too early to reach a conclusion on the temperature sensor, so let's gather more information. If we narrow the scope of vehicle location, I think we can sort out the fuel card at the same time. The fuel card and delivery photos are intertwined, so I think we need to decide the order first. Waybill printing seems to have clear limits with the current structure. Let's talk about it again later.",
+        "Jaehee: Hold on, waybill printing and delivery photos are intertwined, so I think we need to decide the order first. The delivery photos discussion connects to the next agenda item too. Let's first identify what's holding up waybill printing. The pre-departure inspection document is still a draft, so I'd appreciate it if everyone could take a look. Let's talk about it again later.",
+        "Geonwoo: Um, if we change the insulated box now, it could disrupt the loading order too.",
+        "Jaehee: We tried arrival notifications before, so we should avoid the same mistakes. The pre-departure inspection discussion should be in the minutes from the last meeting too. A similar temperature sensor issue came up last quarter too, right? Is everyone okay with that?",
+        "Roa: To sum up, I heard that inquiries about vehicle location have increased sharply lately. The pre-departure inspection and temperature sensor are intertwined, so I think we need to decide the order first. How about comparing two or three route planning options? Let's leave it at that for now.",
+        "Dain: Just one thing to add: I think we can stick with the direction we discussed last time for waybill printing. The v2 pre-departure inspection draft looks best. I need to check the driver app part because I don't remember it exactly either. The arrival notifications discussion is running long, so let's just make a note of it and move on. Let's leave it at that for now.",
+        "Sihu: I think the v2 temperature sensor draft looks best. Maybe we could get some outside opinions on arrival notifications. It's too early to reach a conclusion on arrival notifications, so let's gather more information.",
+        "Mujin: But the v2 pre-departure inspection draft looks best. I think we need to weigh the cost of the driver app against its benefits. How about comparing two or three driver app options? Let's talk about it again later.",
+        "Roa: So, I heard that inquiries about waybill printing have increased sharply lately. Let's talk about it again later.",
+        "Mujin: Oh, yes, Dain brought up delivery photos first, and I see it similarly. I think we need to weigh the cost of vehicle location against its benefits. The v2 loading order draft looks best. Let's set aside just 30 minutes to discuss the temperature sensor. That's my opinion, anyway.",
+        "Sihu: I'll put the sensor vendor evaluation form on the company wiki.",
+        "Roa: Anyway, we've received 12 tickets about the loading order this week alone. I think we should look at refrigerated vehicles in three stages. I need to check the loading order part because I don't remember it exactly either. What do you think?",
+        "Dain: Oh, yes, we've cleared the main hurdle with the pre-departure inspection, and all that's left is to wrap it up. If we narrow the scope of the insulated box, I think we can sort out arrival notifications at the same time. It would be good to think about route planning once more from the user's perspective. That's my opinion, anyway.",
+        "Jaehee: To sum up, there was some opposition to the temperature sensor, and the reasons were quite valid. Does anyone have more questions about delivery photos? It would be good to think about route planning once more from the user's perspective. Does anyone have more questions about vehicle location? What do you think?",
+        "Dain: Um, I think the biggest risk with the loading order is the schedule. Does anyone have more questions about the temperature sensor? It's too early to reach a conclusion on waybill printing, so let's gather more information. Let's first identify what's holding up the driver app.",
+        "Sihu: Ah, yes, I think we need to weigh the cost-effectiveness of route planning. I think the biggest risk with delivery photos is the schedule. Let's first identify what's holding up the loading order. It would be good to look at route planning in three stages. Maybe we should get some outside input on refrigerated vehicles.",
+        "Mujin: So the discussion about refrigerated vehicles is running long. Let's just make a note of it and move on for now.",
+        "Jaehee: Honestly, I'd like to hear Mujin's opinion once more before we decide on waybill printing. The discussion about vehicle location is running long, so let's just make a note of it and move on for now. Let's set aside 30 minutes to discuss refrigerated vehicles. We've had 12 tickets about refrigerated vehicles this week alone. The loading order clearly has limitations under the current structure.",
+        "Dain: Ah, yes, the schedule for insulated boxes is still open because we need to consider the situation with other teams. The numbers for waybill printing haven't been fully compiled yet, so please treat them as reference only. We tried the driver app before, so we should avoid making the same mistakes. Is everyone okay with that?",
+        "Mujin: Sounds good.",
+        "Geonwoo: I think I've heard that inquiries about pre-departure checks have increased sharply lately. Does anyone have any more questions about arrival notifications? It's too early to reach a conclusion on waybill printing, so let's gather more information. The numbers for the driver app haven't been fully compiled yet, so please treat them as reference only. That's just my opinion.",
+        "Jaehee: As Dain said, I think we should keep an eye on the loading order a little longer. Route planning has taken more work than I expected. Feedback on delivery photos has been mostly positive.",
+        "Geonwoo: So let's first identify what's holding up pre-departure checks. The numbers for arrival notifications haven't been fully compiled yet, so please treat them as reference only. I think we can stick with the direction we discussed last time for insulated boxes. What do you think?",
+        "Mujin: Um, we may need to check with Legal about refrigerated vehicles.",
+        "Geonwoo: I think we need to weigh the cost-effectiveness of fuel cards. Feedback on route planning has been mostly positive. It would be good to think about pre-departure checks again from the user's perspective. We should reprioritize the temperature sensor issue. That's just my opinion.",
+        "Roa: Picking up on what we discussed earlier, we tried waybill printing before, so we should avoid making the same mistakes. Let's leave it at that for now.",
+        "Sihu: To sum up, the schedule for temperature sensors is still open because we need to consider the situation with other teams. Version v2 looks best for the loading order design. Route planning is past the biggest hurdle, and all that's left is to wrap things up. We tried waybill printing before, so we should avoid making the same mistakes. How about comparing two or three options for refrigerated vehicles? The numbers for pre-departure checks haven't been fully compiled yet, so please treat them as reference only.",
+        "Mujin: To sum up, the loading order discussion should be in the minutes from the last meeting too. I think we need to weigh the cost-effectiveness of waybill printing. It would be good to think about insulated boxes again from the user's perspective. Version v2 looks best for the delivery photos design. Route planning has taken more work than I expected. Let's first identify what's holding up vehicle location. Let's leave it at that for now.",
+        "Geonwoo: The discussion about refrigerated vehicles is running long, so let's just make a note of it and move on for now. The refrigerated vehicles document is still a draft, so I'd appreciate it if everyone could take a look. The discussion about the driver app is running long, so let's just make a note of it and move on for now. Let's talk about it again later.",
+        "Roa: Just to add one thing, we need to make sure fuel cards don't delay the delivery photos schedule.",
+        "Jaehee: Anyway, does anyone have any more questions about fuel cards? Arrival notifications are past the biggest hurdle, and all that's left is to wrap things up. Let's first identify what's holding up the driver app. Does anyone have any more questions about the driver app? What do you think?",
+        "Dain: We had a similar issue with delivery photos last quarter, right? Feedback on refrigerated vehicles has been mostly positive. Vehicle location and arrival notifications are intertwined, so I think we need to decide the order first. Let's leave it at that for now.",
+        "Roa: Just to add one thing, refrigerated vehicles have taken more work than I expected. We may need to check with Legal about delivery photos. I'd like to hear Dain's opinion once more before we decide on fuel cards. How about comparing two or three options for fuel cards? Is everyone okay with that?",
+        "Dain: But I've heard that inquiries about insulated boxes have increased sharply lately. The schedule for waybill printing is still open because we need to consider the situation with other teams. The loading order clearly has limitations under the current structure. Let's talk about it again later.",
+        "Geonwoo: Let me make a quick note.",
+        "Jaehee: I think—does anyone have any more questions about waybill printing? Temperature sensors clearly have limitations under the current structure. Refrigerated vehicles are past the biggest hurdle, and all that's left is to wrap things up.",
+        "Mujin: Ah, yes, the arrival notification test results are in the shared folder. I'd like to hear Dain's opinion once more before we decide on delivery photos. We should reprioritize the pre-departure checks issue. Let's leave it at that for now.",
+        "Jaehee: But it's hard to assess pre-departure checks without knowing the status of delivery photos. It would be good to look at insulated boxes in three stages. Let's talk about it again later.",
+        "Mujin: Hold on, temperature sensors clearly have limitations under the current structure. We may need to check with Legal about temperature sensors. Let's talk about it again later.",
+        "Roa: As Mujin said, I think we should keep an eye on temperature sensors a little longer. That's just my opinion.",
+        "Mujin: Feedback on arrival notifications has been mostly positive. How about comparing two or three options for waybill printing? Is everyone okay with that?",
+        "Jaehee: But we may need to check with Legal about vehicle location. As Dain said, I think we should keep an eye on refrigerated vehicles a little longer. The numbers for waybill printing haven't been fully compiled yet, so please treat them as reference only. Let's talk about it again later.",
+        "Roa: To sum up, I think the biggest risk with insulated boxes is the schedule. I think the biggest risk with the loading order is the schedule. Geonwoo brought up vehicle location first, and I saw it similarly. I think we can sort out waybill printing first, then move on to insulated boxes. That's just my opinion.",
+        "Geonwoo: But we should reprioritize the route planning issue. We may need to check with Legal about insulated boxes. Let's talk about it again later.",
+        "Roa: Um, that's a bit unclear.",
+        "Jaehee: So, as Geonwoo said, I think we should keep an eye on route planning a little longer. Narrowing the scope of arrival notifications should help us sort out the driver app too. We've had 12 tickets about waybill printing this week alone. We need to make sure waybill printing doesn't delay the route planning schedule. If we change insulated boxes now, it could also disrupt vehicle location. We've had 12 tickets about the driver app this week alone.",
+        "Roa: Honestly, it would be good to look at the loading order in three stages. The numbers for delivery photos haven't been fully compiled yet, so please treat them as reference only. Pre-departure checks clearly have limitations under the current structure. The schedule for route planning is still open because we need to consider the situation with other teams.",
+        "Sihu: Just to add one thing, delivery photos are past the biggest hurdle, and all that's left is to wrap things up. That's just my opinion.",
+        "Roa: There was an objection to waybill printing, and the reasoning was quite sound. Version v2 looks best for the vehicle location design. I think the biggest risk with arrival notifications is the schedule. As Sihu said, I think we should keep an eye on temperature sensors a little longer. Is everyone okay with that?",
+        "Mujin: Just to add one thing, fuel cards and temperature sensors are intertwined, so I think we need to decide the order first.",
+        "Dain: Let me make a quick note.",
+        "Mujin: To sum up, we may need to check with Legal about pre-departure checks. Does anyone have any more questions about the driver app? I think we can sort out pre-departure checks first, then move on to refrigerated vehicles. I've heard that inquiries about the driver app have increased sharply lately.",
+        "Dain: As Mujin said, I think we should keep an eye on fuel cards a little longer. Let's set aside 30 minutes to discuss temperature sensors.",
+        "Roa: Hold on, does anyone have any more questions about the loading order? Let's leave it at that for now.",
+        "Jaehee: Picking up on what we discussed earlier, arrival notifications clearly have limitations under the current structure. We had a similar issue with the loading order last quarter. The schedule for pre-departure checks is still open because we need to consider the situation with other teams. If we change waybill printing now, it could also disrupt arrival notifications. We tried insulated boxes before, so we should avoid making the same mistakes. That's just my opinion.",
+        "Dain: I think the biggest risk with arrival notifications is the schedule. We should reprioritize the temperature sensor issue. The loading order clearly has limitations under the current structure. We may need to check with Legal about waybill printing. What do you think?",
+        "Sihu: Feedback on temperature sensors has been mostly positive. What do you think?",
+        "Geonwoo: Just to add one thing, version v2 looks best for the waybill printing design. It would be good to think about temperature sensors again from the user's perspective. There was an objection to temperature sensors, and the reasoning was quite sound. If we change arrival notifications now, it could also disrupt pre-departure checks. We had a similar issue with fuel cards last quarter. We had a similar issue with waybill printing last quarter.",
+        "Mujin: That's a fair point too.",
+        "Roa: Refrigerated vehicles and vehicle location are intertwined, so I think we need to decide the order first. I'd like to hear Sihu's opinion once more before we decide on waybill printing. Let's first identify what's holding up pre-departure checks. Narrowing the scope of the driver app should help us sort out delivery photos too. We need to make sure route planning doesn't delay the driver app schedule. It would be good to look at the driver app in three stages.",
+        "Geonwoo: Anyway, I've heard that inquiries about temperature sensors have increased sharply lately. Customers have contacted us a few times about arrival notifications. Maybe we should get some outside input on temperature sensors. We need to make sure arrival notifications don't delay the delivery photos schedule. Let's talk about it again later.",
+        "Roa: Hold on, I think we need to weigh the cost-effectiveness of the loading order. The numbers for waybill printing haven't been fully compiled yet, so please treat them as reference only. How about comparing two or three options for pre-departure checks? Does anyone have any more questions about delivery photos? Let's first identify what's holding up route planning. Let's talk about it again later.",
+        "Geonwoo: You can start at page 2 of the waybill printing materials. If we change pre-departure checks now, it could also disrupt the loading order. You can start at page 2 of the route planning materials. As Roa said, I think we should keep an eye on arrival notifications a little longer. Is everyone okay with that?",
+        "Sihu: I've heard that inquiries about vehicle location have increased sharply lately. I think the biggest risk with vehicle location is the schedule. What do you think?",
+        "Mujin: To sum up, I've heard that inquiries about pre-departure checks have increased sharply lately. We had a similar issue with refrigerated vehicles last quarter. I think we can sort out arrival notifications first, then move on to pre-departure checks.",
+        "Sihu: Picking up on what we discussed earlier, how about comparing two or three options for temperature sensors? We should reprioritize the fuel card issue. I'd like to hear Roa's opinion once more before we decide on refrigerated vehicles.",
+        "Dain: Just to add one thing, the numbers for temperature sensors haven't been fully compiled yet, so please treat them as reference only. We need to make sure waybill printing doesn't delay the vehicle location schedule. Maybe we should get some outside input on waybill printing.",
+        "Mujin: I think we need to weigh the cost-effectiveness of route planning. I think we can sort out route planning first, then move on to delivery photos. Is everyone okay with that?",
+        "Sihu: You can start at page 2 of the fuel card materials. I think we can sort out refrigerated vehicles first, then move on to insulated boxes. I think the biggest risk with delivery photos is the schedule. As Jaehee said, I think we should keep an eye on delivery photos a little longer. How about comparing two or three options for the driver app? That's just my opinion.",
+        "Geonwoo: To sum up, I've heard that inquiries about vehicle location have increased sharply lately. Delivery photos and arrival notifications are intertwined, so I think we need to decide the order first.",
+        "Sihu: I think the delivery photos document is still a draft, so I'd like everyone to take a look. It's hard to assess the fuel cards without knowing what's happening with the refrigerated vehicles. Let's talk about it again later.",
+        "Jaehee: Ah, yes, we've had a few calls from customers about the loading order. That's just my opinion, though.",
+        "Geonwoo: Hold on, the vehicle location schedule is still open because we need to consider the other teams' situations. Let's first identify what's holding up the refrigerated vehicles. We should revisit the priority of the insulated boxes issue. A similar problem with pre-departure checks came up last quarter, right? We might need Legal to review the fuel cards. It would be good to hear Roa's opinion once more before deciding on the delivery photos.",
+        "Sihu: Picking up where we left off, let's first identify what's holding up the refrigerated vehicles. Maybe we should get some outside input on the driver app. The loading order has turned out to take more work than expected. Arrival notifications and vehicle location are intertwined, so I think we need to decide the order first.",
+        "Roa: The current supplier takes three weeks to deliver replacement parts. I think we should switch to NuriSense, which can send them within two days.",
+        "Jaehee: If it's because of the parts lead time, I'm in favor too. Let's go with NuriSense.",
+        "Roa: Um, that's a bit unclear.",
+        "Sihu: Does anyone have any more questions about the temperature sensors? It's hard to assess the driver app without knowing what's happening with the temperature sensors. The loading order discussion ties into the next agenda item too. Let's talk about it again later.",
+        "Geonwoo: We need to make sure vehicle location doesn't delay the refrigerated vehicles schedule. We've had 12 tickets about waybill printing this week alone. Jaehee brought up waybill printing first, and I see it similarly. Let's leave it at that for now.",
+        "Dain: I think the delivery photos document is still a draft, so I'd like everyone to take a look. It would be good to think about the refrigerated vehicles once more from the user's perspective. Let's talk about it again later.",
+        "Mujin: To sum up, v2 looks best for the waybill printing design. The delivery photos document is still a draft, so I'd like everyone to take a look. v2 looks best for the fuel cards design too. Let's talk about it again later.",
+        "Geonwoo: We're past the biggest hurdle with the fuel cards; all that's left is to wrap things up. Waybill printing has turned out to take more work than expected. It's too early to reach a conclusion on pre-departure checks, so let's gather more information. The insulated boxes test results are in the shared folder. If we change the arrival notifications now, it could disrupt the insulated boxes too. That's just my opinion, though.",
+        "Dain: I think it's too early to reach a conclusion on waybill printing, so let's gather more information. The insulated boxes document is still a draft, so I'd like everyone to take a look. That's just my opinion, though.",
+        "Geonwoo: Let's set aside 30 minutes to discuss route planning separately. The arrival notifications discussion ties into the next agenda item too. Feedback on the driver app has been generally positive. Let's leave it at that for now.",
+        "Roa: So, how about splitting the loading order proposal into two or three options and comparing them? If we narrow the scope of the temperature sensors, I think we can sort out vehicle location too. I think the biggest risk with arrival notifications is the schedule.",
+        "Jaehee: I think we could split the fuel cards proposal into two or three options and compare them. The pre-departure checks schedule is still open because we need to consider the other teams' situations. Does anyone have any more questions about route planning? The current approach to route planning seems to have clear limitations. I've heard that inquiries about waybill printing have increased quite a bit lately. The driver app numbers haven't been fully organized yet, so please treat them as reference only. Let's leave it at that for now.",
+        "Roa: Ah, yes, let's first identify what's holding up waybill printing. We've had a few calls from customers about the insulated boxes. If we narrow the scope of route planning, I think we can sort out the insulated boxes too. I think we can move on to the refrigerated vehicles after sorting out pre-departure checks.",
+        "Mujin: Um, it's too early to reach a conclusion on vehicle location, so let's gather more information. We've had a few calls from customers about the delivery photos. Does anyone have any more questions about the refrigerated vehicles? I think we can keep going in the direction we discussed last time for the temperature sensors. Pre-departure checks and the loading order are intertwined, so I think we need to decide the order first. Route planning should be in the minutes from the last meeting too.",
+        "Roa: But I think we should look at pre-departure checks in three stages. There was an opposing view on the temperature sensors, and the reasoning was quite sound. We should revisit the priority of the waybill printing issue.",
+        "Dain: Let me make a quick note.",
+        "Sihu: Hold on, I think we need to weigh the fuel cards' benefits against their cost. Teams have slightly different views on vehicle location, so we're working to align them. I think we need to weigh the loading order's benefits against its cost. The insulated boxes and the loading order are intertwined, so I think we need to decide the order first. We might need Legal to review route planning. As Dain said, we should wait and see a bit longer on arrival notifications.",
+        "Jaehee: I think we should look at the refrigerated vehicles in three stages. The temperature sensors document is still a draft, so I'd like everyone to take a look. Let's talk about it again later.",
+        "Dain: To sum up, we need to make sure waybill printing doesn't delay the loading order schedule. I don't remember the arrival notifications part exactly either, so I need to check. It's hard to assess the insulated boxes without knowing what's happening with pre-departure checks. It would be good to think about the fuel cards once more from the user's perspective.",
+        "Jaehee: You can start on page 2 of the waybill printing materials. It's too early to reach a conclusion on the refrigerated vehicles, so let's gather more information. What do you think?",
+        "Sihu: I think we can move on to the refrigerated vehicles after sorting out arrival notifications. The route planning discussion ties into the next agenda item too. The insulated boxes schedule is still open because we need to consider the other teams' situations. It would be good to hear Dain's opinion once more before deciding on the temperature sensors. It's hard to assess the loading order without knowing what's happening with waybill printing. Let's leave it at that for now.",
+        "Dain: Ah, yes, I think we need to weigh the loading order's benefits against its cost. Let's leave it at that for now.",
+        "Geonwoo: I think we need to make sure the fuel cards don't delay the arrival notifications schedule. I don't remember the vehicle location part exactly either, so I need to check. v2 looks best for the arrival notifications design. Let's talk about it again later.",
+        "Sihu: I agree too.",
+        "Dain: Ah, yes, we've had 12 tickets about pre-departure checks this week alone.",
+        "Mujin: Um, teams have slightly different views on the driver app, so we're working to align them. The delivery photos schedule is still open because we need to consider the other teams' situations. The arrival notifications discussion ties into the next agenda item too. There was an opposing view on the refrigerated vehicles, and the reasoning was quite sound. The vehicle location schedule is still open because we need to consider the other teams' situations. Waybill printing should be in the minutes from the last meeting too. What do you think?",
+        "Dain: But we tried the loading order before, so we should avoid making the same mistakes. The pre-departure checks numbers haven't been fully organized yet, so please treat them as reference only. A similar vehicle location problem came up last quarter, right? Fuel cards should be in the minutes from the last meeting too. Let's talk about it again later.",
+        "Geonwoo: Hold on, does anyone have any more questions about pre-departure checks? Maybe we should get some outside input on waybill printing. Let's first identify what's holding up pre-departure checks. I don't remember the arrival notifications part exactly either, so I need to check. Feedback on the driver app has been generally positive. Is everyone okay with that?",
+        "Dain: I agree too.",
+        "Roa: Picking up where we left off, the fuel cards document is still a draft, so I'd like everyone to take a look. As Sihu said, we should wait and see a bit longer on the insulated boxes. Feedback on the driver app has been generally positive. We're past the biggest hurdle with the refrigerated vehicles; all that's left is to wrap things up. We should revisit the priority of the temperature sensors issue. That's just my opinion, though.",
+        "Sihu: Just to add one thing, maybe we should get some outside input on vehicle location. You can start on page 2 of the arrival notifications materials. How about splitting the loading order proposal into two or three options and comparing them? Dain brought up arrival notifications first, and I see it similarly. I think we need to weigh the insulated boxes' benefits against their cost. Maybe we should get some outside input on the loading order. That's just my opinion, though.",
+        "Roa: Hold on, the fuel cards and delivery photos are intertwined, so I think we need to decide the order first. I don't remember the temperature sensors part exactly either, so I need to check. Is everyone okay with that?",
+        "Geonwoo: I think we should look at arrival notifications in three stages. The driver app discussion is getting long, so let's just make a note of it and move on. v2 looks best for the vehicle location design. We've had a few calls from customers about the loading order. Is everyone okay with that?",
+        "Mujin: Even if we switch suppliers, let's keep using the existing sensors until they break.",
+        "Mujin: Ah, yes, we've had 12 tickets about waybill printing this week alone. The route planning test results are in the shared folder. It would be good to hear Roa's opinion once more before deciding on vehicle location. Let's leave it at that for now.",
+        "Dain: But the arrival notifications document is still a draft, so I'd like everyone to take a look. The temperature sensors schedule is still open because we need to consider the other teams' situations. The vehicle location discussion is getting long, so let's just make a note of it and move on. It's too early to reach a conclusion on the temperature sensors, so let's gather more information.",
+        "Roa: Hold on, if we change vehicle location now, it could disrupt pre-departure checks too.",
+        "Mujin: So, it would be good to hear Roa's opinion once more before deciding on the insulated boxes. We've had 12 tickets about the loading order this week alone. I think we can keep going in the direction we discussed last time for pre-departure checks. We tried route planning before, so we should avoid making the same mistakes.",
+        "Roa: Anyway, I think we need to weigh the driver app's benefits against its cost. How about splitting the refrigerated vehicles proposal into two or three options and comparing them? There was an opposing view on route planning, and the reasoning was quite sound. Feedback on arrival notifications has been generally positive. Let's talk about it again later.",
+        "Jaehee: Hold on, if we change the driver app now, it could disrupt delivery photos too. The fuel cards schedule is still open because we need to consider the other teams' situations. It's too early to reach a conclusion on route planning, so let's gather more information. It would be good to think about pre-departure checks once more from the user's perspective.",
+        "Mujin: We've had a few calls from customers about the insulated boxes. We should revisit the priority of the temperature sensors issue. Does anyone have any more questions about arrival notifications? I don't remember the route planning part exactly either, so I need to check. What do you think?",
+        "Roa: Honestly, I think we need to weigh the fuel cards' benefits against their cost. There was an opposing view on the refrigerated vehicles, and the reasoning was quite sound. The insulated boxes and temperature sensors are intertwined, so I think we need to decide the order first. Teams have slightly different views on the insulated boxes, so we're working to align them. The vehicle location discussion ties into the next agenda item too. I think the biggest risk with route planning is the schedule.",
+        "Mujin: Picking up where we left off, the pre-departure checks document is still a draft, so I'd like everyone to take a look. Arrival notifications and the fuel cards are intertwined, so I think we need to decide the order first. You can start on page 2 of the refrigerated vehicles materials. You can start on page 2 of the driver app materials. Let's talk about it again later.",
+        "Dain: The driver app discussion ties into the next agenda item too. I think we need to weigh the temperature sensors' benefits against their cost. The fuel cards test results are in the shared folder. That's just my opinion, though.",
+        "Geonwoo: Picking up where we left off, the current approach to the refrigerated vehicles seems to have clear limitations. Feedback on the refrigerated vehicles has been generally positive. Dain brought up the insulated boxes first, and I see it similarly. We should revisit the priority of the route planning issue. We might need Legal to review waybill printing. Temperature sensors should be in the minutes from the last meeting too. Is everyone okay with that?",
+        "Jaehee: I think we should hear Roa's thoughts on vehicle location once more before deciding. The driver app issue came up in a similar form last quarter, too. We may need to check with Legal about the insulated box. We should revisit the priority of the arrival notification issue. I don't remember the temperature sensor details exactly, so I'll need to check.",
+        "Roa: To sum up, we should hear Sihu's thoughts on the insulated box once more before deciding. I think we can sort out the driver app first, then move on to route planning. There was an objection to the insulated box, and the reasoning was pretty sound. We've had 12 tickets about delivery photos this week alone. Let's talk about it again later.",
+        "Sihu: Um, the waybill printing schedule is still open because we need to see where other teams stand. Maybe we should get some outside input on the temperature sensor.",
+        "Mujin: Hang on, the driver app and loading order are intertwined, so I think we need to decide which comes first. We need to make sure route planning doesn't delay the driver app schedule. If we change the refrigerated vehicle now, it could affect the insulated box too. What do you think?",
+        "Roa: Just one more thing: I think we can stick with the direction we discussed last time for loading order. Let's first pin down what's holding up the loading order. I think we can sort out the driver app first, then move on to the temperature sensor.",
+        "Mujin: Oh, right, the arrival notification materials start on page 2. The refrigerated vehicle and temperature sensor are intertwined, so I think we need to decide which comes first. We should weigh the driver app's benefits against its cost. The v2 fuel card mockup looks best to me. We've had 12 tickets about delivery photos this week alone. What do you think?",
+        "Roa: We need to make sure the arrival notification doesn't delay the fuel card schedule. The departure inspection issue came up in a similar form last quarter, too. The delivery photo figures aren't finalized yet, so please treat them as a reference only. It's hard to make a call on the insulated box without knowing where vehicle location stands. We should weigh the departure inspection's benefits against its cost. The arrival notification document is still a draft, so I'd appreciate it if everyone could take a look. Let's leave it there for now.",
+        "Mujin: It's too early to reach a conclusion on the insulated box, so let's gather more information. The loading order discussion should be in the previous meeting notes, too. We should revisit the priority of the loading order issue. I don't remember the route planning details exactly, so I'll need to check. We're spending a while on delivery photos; let's just make a note and move on for now.",
+        "Dain: Does anyone have any more questions about departure inspection? I think we should look at route planning in three stages.",
+        "Geonwoo: To sum up, we may need to check with Legal about delivery photos. We've heard from the customer a few times about delivery photos. Teams have slightly different views on waybill printing, so we're working to align them. I think we should look at waybill printing in three stages. I see the schedule as the biggest risk for waybill printing.",
+        "Jaehee: The loading order discussion ties into the next agenda item, too. The arrival notification figures aren't finalized yet, so please treat them as a reference only. That's my view, anyway.",
+        "Mujin: Um, I think we can sort out vehicle location first, then move on to the temperature sensor. The arrival notification document is still a draft, so I'd appreciate it if everyone could take a look. I think we can sort out the temperature sensor first, then move on to vehicle location.",
+        "Sihu: It would be good to think about vehicle location once more from the user's perspective. Maybe we should get some outside input on waybill printing. We should revisit the priority of the driver app issue. The current setup for the insulated box clearly has limitations. Feedback on departure inspection has been mostly positive. That's my view, anyway.",
+        "Jaehee: Oh, right, it would be good to think about waybill printing once more from the user's perspective. The fuel card discussion should be in the previous meeting notes, too. I heard that inquiries about the temperature sensor have increased noticeably lately. The delivery photo test results are in the shared folder.",
+        "Geonwoo: To sum up, the refrigerated vehicle materials start on page 2. The loading order discussion ties into the next agenda item, too. As Dain said, we should keep an eye on the fuel card a little longer. The v2 arrival notification mockup looks best to me. The departure inspection issue came up in a similar form last quarter, too. Let's first pin down what's holding up the temperature sensor. Let's leave it there for now.",
+        "Jaehee: As Dain said, we should keep an eye on vehicle location a little longer. I think we should look at the driver app in three stages. If we change delivery photos now, it could affect the loading order too. I think we can stick with the direction we discussed last time for waybill printing. Dain brought up departure inspection first, and I saw it much the same way. The delivery photo document is still a draft, so I'd appreciate it if everyone could take a look.",
+        "Dain: By the way, we may need to check with Legal about the temperature sensor. We're spending a while on route planning; let's just make a note and move on for now. We've had 12 tickets about the refrigerated vehicle this week alone. It's hard to make a call on the temperature sensor without knowing where departure inspection stands.",
+        "Jaehee: Picking up from earlier, the temperature sensor issue came up in a similar form last quarter, too. The delivery photo discussion should be in the previous meeting notes, too. Let's set aside 30 minutes to discuss waybill printing separately. There was an objection to departure inspection, and the reasoning was pretty sound. I think we should look at vehicle location in three stages. The driver app discussion ties into the next agenda item, too. Let's talk about it again later.",
+        "Geonwoo: Picking up from earlier, I see the schedule as the biggest risk for route planning. Teams have slightly different views on the driver app, so we're working to align them. The v2 fuel card mockup looks best to me. As Jaehee said, we should keep an eye on the insulated box a little longer. Let's talk about it again later.",
+        "Mujin: So, we should weigh the refrigerated vehicle's benefits against its cost. It would be good to think about the fuel card once more from the user's perspective. It's too early to reach a conclusion on waybill printing, so let's gather more information. We're spending a while on delivery photos; let's just make a note and move on for now. We need to make sure the insulated box doesn't delay the waybill printing schedule. Let's set aside 30 minutes to discuss the insulated box separately. That's my view, anyway.",
+        "Dain: But if we change the loading order now, it could affect the refrigerated vehicle too. The loading order discussion ties into the next agenda item, too. It's hard to make a call on the loading order without knowing where the refrigerated vehicle stands. Let's set aside 30 minutes to discuss the temperature sensor separately. Let's talk about it again later.",
+        "Mujin: Loading order and vehicle location are intertwined, so I think we need to decide which comes first. I think we should look at the refrigerated vehicle in three stages. The current setup for route planning clearly has limitations. Let's talk about it again later.",
+        "Jaehee: So, we're spending a while on the refrigerated vehicle; let's just make a note and move on for now. The route planning figures aren't finalized yet, so please treat them as a reference only. What do you think?"
+      ],
+      "analysis": {
+        "overview": "We discussed whether to change the temperature sensor supplier.\nWe also reviewed the existing sensor's failure history.",
+        "actionItems": "- Sihu: Share the supplier evaluation form template",
+        "decisions": "- Keep using the existing sensor until it fails"
+      }
+    }
+  },
+  "search_hits": [
+    {
+      "noteId": "0000007640501",
+      "text": "Roa: The current supplier takes three weeks to deliver replacement parts. I think we should switch to NuriSense, which can send them within two days.",
+      "startMs": 3180000
+    },
+    {
+      "noteId": "0000007640501",
+      "text": "Jaehee: If it's because of the parts lead time, I'm in favor too. Let's go with NuriSense.",
+      "startMs": 3210000
+    }
+  ],
+  "proposal_changes": {
+    "0000007640501": [
+      {
+        "cursor": "1",
+        "operation": "CREATE",
+        "proposalId": "0000076050102",
+        "revisions": [
+          {
+            "proposalId": "0000076050102",
+            "revision": 1,
+            "kind": "ISSUE",
+            "status": "OPEN",
+            "closeReason": null,
+            "content": "Changing departure inspection now would affect the driver app too",
+            "createdSequence": 19,
+            "citations": [
+              {
+                "segmentId": "0007705010019",
+                "sequence": 19,
+                "role": "SUPPORTS",
+                "metadata": {}
+              }
+            ],
+            "metadata": {}
+          }
+        ],
+        "addedCitationsRevision": null,
+        "addedCitations": [],
+        "metadata": {}
+      },
+      {
+        "cursor": "2",
+        "operation": "CREATE",
+        "proposalId": "0000076050101",
+        "revisions": [
+          {
+            "proposalId": "0000076050101",
+            "revision": 1,
+            "kind": "DECISION",
+            "status": "OPEN",
+            "closeReason": null,
+            "content": "Switch the temperature sensor supplier to NuriSense",
+            "createdSequence": 107,
+            "citations": [
+              {
+                "segmentId": "0007705010107",
+                "sequence": 107,
+                "role": "SUPPORTS",
+                "metadata": {}
+              }
+            ],
+            "metadata": {}
+          }
+        ],
+        "addedCitationsRevision": null,
+        "addedCitations": [],
+        "metadata": {}
+      },
+      {
+        "cursor": "3",
+        "operation": "CREATE",
+        "proposalId": "0000076050103",
+        "revisions": [
+          {
+            "proposalId": "0000076050103",
+            "revision": 1,
+            "kind": "DECISION",
+            "status": "OPEN",
+            "closeReason": null,
+            "content": "Look at departure inspection in three stages",
+            "createdSequence": 121,
+            "citations": [
+              {
+                "segmentId": "0007705010121",
+                "sequence": 121,
+                "role": "SUPPORTS",
+                "metadata": {}
+              }
+            ],
+            "metadata": {}
+          }
+        ],
+        "addedCitationsRevision": null,
+        "addedCitations": [],
+        "metadata": {}
+      },
+      {
+        "cursor": "4",
+        "operation": "CREATE",
+        "proposalId": "0000076050104",
+        "revisions": [
+          {
+            "proposalId": "0000076050104",
+            "revision": 1,
+            "kind": "ISSUE",
+            "status": "OPEN",
+            "closeReason": null,
+            "content": "Changing vehicle location now would affect departure inspection too",
+            "createdSequence": 143,
+            "citations": [
+              {
+                "segmentId": "0007705010143",
+                "sequence": 143,
+                "role": "SUPPORTS",
+                "metadata": {}
+              }
+            ],
+            "metadata": {}
+          }
+        ],
+        "addedCitationsRevision": null,
+        "addedCitations": [],
+        "metadata": {}
+      },
+      {
+        "cursor": "5",
+        "operation": "CREATE",
+        "proposalId": "0000076050105",
+        "revisions": [
+          {
+            "proposalId": "0000076050105",
+            "revision": 1,
+            "kind": "STATUS_REPORT",
+            "status": "OPEN",
+            "closeReason": null,
+            "content": "The delivery photo test results were uploaded to the shared folder",
+            "createdSequence": 165,
+            "citations": [
+              {
+                "segmentId": "0007705010165",
+                "sequence": 165,
+                "role": "SUPPORTS",
+                "metadata": {}
+              }
+            ],
+            "metadata": {}
+          }
+        ],
+        "addedCitationsRevision": null,
+        "addedCitations": [],
+        "metadata": {}
+      }
+    ]
+  },
+  "knowledge": [],
+  "turns": [
+    {
+      "user": "At the sensor supplier meeting, which supplier did we decide to switch to, and why?",
+      "expect": {
+        "must_mention": [
+          "NuriSense",
+          [
+            "parts",
+            "supply",
+            "3 weeks",
+            "two days"
+          ]
+        ]
+      }
+    }
+  ]
+}
