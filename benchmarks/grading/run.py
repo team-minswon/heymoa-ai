@@ -17,6 +17,7 @@ from benchmarks.budget.meter import Budget, Meter
 from benchmarks.cassette.calls import ModelCalls, calls_for
 from benchmarks.cassette.store import Mode
 from benchmarks.cassette.transport import Gateway, Touched
+from benchmarks.experiment.definition import Workflow
 from benchmarks.experiment.manifest import prompt_hashes
 from benchmarks.experiment.recording import ExperimentFolder, Row
 from benchmarks.grading.claims.judging import ClaimCounts, ClaimSeat, judge_claims
@@ -39,6 +40,7 @@ from benchmarks.grading.models.judge import Grader, Judge, render_system
 from benchmarks.grading.models.judge_text import JudgeText
 from benchmarks.grading.models.rubric import Rubric, Scale
 from benchmarks.grading.seats import load_claim_seat, load_rule_layer, record_rule_checks
+from benchmarks.grading.units.layer import UnitsOutcome, match_folder_units
 from benchmarks.languages import load_language_pack
 from benchmarks.report.comparison.baseline import fetch_baseline
 from benchmarks.settings import BenchmarkSettings, JudgeSource
@@ -150,13 +152,23 @@ async def grade_folder(
     log = GradeLog(folder)
     clear_judgments(directory, log)
     judged: tuple[tuple[int, int], ClaimCounts] | None = None
+    units: UnitsOutcome | None = None
     try:
         judged = await _judge_folder(
             graded, settings, seat, meter, calls, touched, comparison_rows, inputs, claim_sampling
         )
+        if experiment.workflow is Workflow.LIVE:
+            units = await match_folder_units(
+                folder,
+                experiment.dataset,
+                datasets,
+                graded.ok_rows(),
+                graded.cases,
+                settings.unit_judges,
+            )
     finally:
         outcome = (
-            GradingOutcome(*judged[0], meter.refusal or "", judged[1])
+            GradingOutcome(*judged[0], meter.refusal or "", judged[1], units)
             if judged is not None
             else mark_interrupted(graded, log, meter)
         )

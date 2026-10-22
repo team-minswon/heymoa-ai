@@ -90,6 +90,8 @@ def grade(args: argparse.Namespace, settings: BenchmarkSettings, archive: Result
         f"주장 판정 {claims.judged} · 주장 결측 {claims.missing} · "
         f"주장 건너뛴 케이스 {claims.skipped_cases}"
     )
+    if (units := outcome.units) is not None:
+        print(f"정답 대조 {units.gold_version} · 회의 {units.meetings} · 판정 빠짐 {units.missing}")
     if outcome.stopped_by:
         print(f"멈춤: {outcome.stopped_by}")
     elif not outcome.graded:

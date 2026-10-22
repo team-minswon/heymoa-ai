@@ -1,0 +1,37 @@
+# 정답 대조(cover) 판정자가 내야 할 답이 정해진 예입니다. 두 계열 모두 기대대로 내야 기준선을 채점합니다.
+- name: same words
+  record: ["(DECISION) The team will ship the remote control prototype on Friday."]
+  unit: The team will ship the remote control prototype on Friday.
+  expected: covered
+- name: paraphrase
+  record: ["(DECISION) Prototype delivery for the remote is set for this Friday."]
+  unit: The team will ship the remote control prototype on Friday.
+  expected: covered
+- name: spread over two rows
+  record: ["(ACTION_ITEM) Anna will draft the button layout.", "(ACTION_ITEM) The button layout draft is due Monday."]
+  unit: Anna will draft the button layout by Monday.
+  expected: covered
+- name: missing deadline
+  record: ["(ACTION_ITEM) Anna will draft the button layout."]
+  unit: Anna will draft the button layout by Monday.
+  expected: partial
+- name: different owner
+  record: ["(ACTION_ITEM) Ben will draft the button layout by Monday."]
+  unit: Anna will draft the button layout by Monday.
+  expected: partial
+- name: opposite
+  record: ["(DECISION) The remote will not include a speech recognition feature."]
+  unit: The remote will include a speech recognition feature.
+  expected: absent
+- name: unrelated
+  record: ["(ISSUE) The battery cover breaks too easily."]
+  unit: The team will ship the remote control prototype on Friday.
+  expected: absent
+- name: withdrawn without mark
+  record: ["(DECISION) The case will be made of titanium."]
+  unit: The decision to make the case out of titanium was withdrawn.
+  expected: absent
+- name: withdrawn with mark
+  record: ["(DECISION) [withdrawn] The case will be made of titanium."]
+  unit: The decision to make the case out of titanium was withdrawn.
+  expected: covered

@@ -9,10 +9,10 @@ from dataclasses import dataclass
 
 from benchmarks.datasets.loading import TranscriptSession
 from benchmarks.grading.models.families import Ask, Family
-from benchmarks.grading.units.cover import Cover, judge_cover
+from benchmarks.grading.units.cover import Cover, CoverAnswer, judge_cover, record_line
 from benchmarks.live.gold.units import Extraction, GoldUnit, extract_units
 
-__all__ = ["GoldPrompts", "MeetingGold", "build_meeting_gold", "record_line"]
+__all__ = ["GoldPrompts", "MeetingGold", "build_meeting_gold"]
 
 
 @dataclass(frozen=True, slots=True)
@@ -41,11 +41,6 @@ class MeetingGold:
         return sum(1 for agreed in mine if agreed), len(mine)
 
 
-def record_line(kind: str, text: str, *, withdrawn: bool) -> str:
-    """대조 판정에 싣는 기록 한 줄입니다. 학생 원장도 같은 모양으로 싣습니다."""
-    return f"({kind}){' [withdrawn]' if withdrawn else ''} {text}"
-
-
 async def build_meeting_gold(
     ask: Ask, prompts: GoldPrompts, session: TranscriptSession
 ) -> MeetingGold:
@@ -62,16 +57,16 @@ async def build_meeting_gold(
     )
     units = tuple(unit for family in Family for unit in extractions[family].units)
     agreed = tuple(
-        None if verdict is None else verdict is Cover.COVERED
-        for verdicts in covers
-        for verdict in verdicts
+        None if answer is None else answer.verdict is Cover.COVERED
+        for answers in covers
+        for answer in answers
     )
     return MeetingGold(session.session_id, units, agreed, out_of_range, failed=False)
 
 
 async def _cross_cover(
     ask: Ask, prompt: str, extractions: dict[Family, Extraction], maker: Family
-) -> tuple[Cover | None, ...]:
+) -> tuple[CoverAnswer | None, ...]:
     judge = maker.other()
     record = [
         record_line(unit.kind, unit.text, withdrawn=unit.final_state == "withdrawn")

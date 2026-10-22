@@ -7,11 +7,15 @@ import argparse
 import asyncio
 import hashlib
 import time
+from typing import Any
+
+import yaml
 
 from benchmarks.datasets.card import load_card
 from benchmarks.datasets.loading import TranscriptSession, load_sessions
 from benchmarks.grading.models.families import Family, SubscriptionFamilies
 from benchmarks.grading.models.rubric import judge_resources
+from benchmarks.grading.units.cover import judge_cover
 from benchmarks.live.gold.agreement import GoldPrompts, MeetingGold, build_meeting_gold
 from benchmarks.live.gold.dataset import GoldRelease, Split, write_gold_datasets
 from benchmarks.settings import BenchmarkSettings
@@ -35,6 +39,10 @@ def add_gold(parser: argparse.ArgumentParser) -> None:
         "--holdout-share", type=float, required=True, help="보류 셋 시리즈 비율입니다"
     )
     live.set_defaults(handler=_live)
+    anchors = lanes.add_parser(
+        "anchors", help="정답 대조 판정자가 앵커마다 기대한 답을 내는지 두 계열로 확인합니다"
+    )
+    anchors.set_defaults(handler=_anchors)
 
 
 def _live(args: argparse.Namespace, settings: BenchmarkSettings, _archive: ResultArchive) -> int:
@@ -93,3 +101,33 @@ def _report(gold: MeetingGold, seconds: float) -> None:
 
 def _short(text: str) -> str:
     return hashlib.sha256(text.encode()).hexdigest()[:12]
+
+
+def _anchors(
+    _args: argparse.Namespace, settings: BenchmarkSettings, _archive: ResultArchive
+) -> int:
+    folder = judge_resources(Language.EN) / "units"
+    anchors = yaml.safe_load((folder / "anchors.yaml").read_text("utf-8"))
+    prompt = (folder / "cover.md").read_text("utf-8")
+    families = SubscriptionFamilies(settings.unit_judges, _CACHE)
+    misses = asyncio.run(_missed_anchors(families, prompt, anchors))
+    for name, family, got, expected in misses:
+        print(f"어긋남: {name} · {family.value} {got} (기대 {expected})")
+    print(f"앵커 {len(anchors)}개 · 두 계열 · 어긋남 {len(misses)}")
+    return 1 if misses else 0
+
+
+async def _missed_anchors(
+    families: SubscriptionFamilies, prompt: str, anchors: list[dict[str, Any]]
+) -> list[tuple[str, Family, str, str]]:
+    async def one(anchor: dict[str, Any], family: Family) -> tuple[str, Family, str, str] | None:
+        (answer,) = await judge_cover(
+            families.ask, family, prompt, anchor["record"], [anchor["unit"]]
+        )
+        got = "판정 빠짐" if answer is None else answer.verdict.value
+        return (
+            None if got == anchor["expected"] else (anchor["name"], family, got, anchor["expected"])
+        )
+
+    found = await asyncio.gather(*(one(a, f) for a in anchors for f in Family))
+    return [miss for miss in found if miss is not None]

@@ -1,12 +1,13 @@
 """내용 단위마다 기록에 담겼는지를 한 계열에게 묻습니다. 정답 일치와 학생 회수가 같이 씁니다."""
 
 from collections.abc import Sequence
+from dataclasses import dataclass
 from enum import StrEnum
 from typing import Any
 
 from benchmarks.grading.models.families import Ask, Family
 
-__all__ = ["Cover", "judge_cover"]
+__all__ = ["Cover", "CoverAnswer", "judge_cover", "record_line"]
 
 
 class Cover(StrEnum):
@@ -15,9 +16,21 @@ class Cover(StrEnum):
     ABSENT = "absent"
 
 
+@dataclass(frozen=True, slots=True)
+class CoverAnswer:
+    verdict: Cover
+    rows: tuple[int, ...]
+    """판정자가 기댄 기록 줄 번호(1부터)입니다."""
+
+
+def record_line(kind: str, text: str, *, withdrawn: bool) -> str:
+    """대조 판정에 싣는 기록 한 줄입니다. 정답 일치의 상대 목록과 학생 원장이 같은 모양입니다."""
+    return f"({kind}){' [withdrawn]' if withdrawn else ''} {text}"
+
+
 async def judge_cover(
     ask: Ask, judge: Family, prompt: str, record: Sequence[str], units: Sequence[str]
-) -> tuple[Cover | None, ...]:
+) -> tuple[CoverAnswer | None, ...]:
     """단위 순서대로 판정입니다. 판정자가 답하지 않았거나 빠뜨린 단위는 None 입니다.
 
     Args:
@@ -33,8 +46,13 @@ async def judge_cover(
         + "\n".join(f"U{n} {text}" for n, text in enumerate(units, 1))
     )
     got = await ask(judge, prompt, human, _schema(len(units), len(record)))
-    verdicts = {item["u"]: Cover(item["verdict"]) for item in (got or {}).get("covers", [])}
-    return tuple(verdicts.get(f"U{n}") for n in range(1, len(units) + 1))
+    answers = {
+        item["u"]: CoverAnswer(
+            Cover(item["verdict"]), tuple(int(row.removeprefix("R")) for row in item["rows"])
+        )
+        for item in (got or {}).get("covers", [])
+    }
+    return tuple(answers.get(f"U{n}") for n in range(1, len(units) + 1))
 
 
 def _schema(units: int, rows: int) -> dict[str, Any]:
