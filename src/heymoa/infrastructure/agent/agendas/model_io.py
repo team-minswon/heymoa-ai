@@ -40,13 +40,14 @@ class SettleOutput(BaseModel):
     agendas: list[AgendaOutput]
     members: list[MemberOutput]
 
-    def has_unknown_proposals(self, request: SettleRequestDto) -> bool:
-        """입력에 없는 명제 번호가 섞였는지입니다. 섞인 답은 통째로 버리고 다시 부릅니다."""
+    def unknown_proposals(self, request: SettleRequestDto) -> tuple[str, ...]:
+        """입력에 없는 명제 번호를 소속 순서대로 돌려줍니다. `to_answer` 가 그 소속만 깎습니다."""
         labels = {f"P{n}" for n in range(1, len(request.proposals) + 1)}
-        return any(member.p not in labels for member in self.members)
+        return tuple(member.p for member in self.members if member.p not in labels)
 
     def to_answer(self, request: SettleRequestDto) -> SettleAnswerDto:
-        """번호를 명제 id 로 되돌립니다. 없는 안건 번호를 가리킨 소속은 소속 없음으로 둡니다.
+        """번호를 명제 id 로 되돌립니다. 없는 명제 번호의 소속은 버리고, 없는 안건 번호를 가리킨
+        소속은 소속 없음으로 둡니다.
 
         같은 번호를 두 번 내면 처음 것만 씁니다. 다시 부르지 않고 그 안건만 깎입니다.
         """
