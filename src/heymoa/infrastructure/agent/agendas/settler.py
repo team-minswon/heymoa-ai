@@ -124,7 +124,8 @@ class LangChainAgendaSettler:
             logger.warning(
                 "안건 확정 없는 명제 번호: call=%s labels=%s",
                 self._call_site,
-                ",".join(unknown[:10]),
+                # 모델이 쓴 자유 문자열이라 번호 모양만 보이게 자르고 이스케이프합니다
+                ",".join(repr(label[:12]) for label in unknown[:10]),
             )
             # 쓸 소속이 하나도 없을 때만 빈 답으로 보고 다시 부릅니다
             if len(unknown) == len(output.members):
