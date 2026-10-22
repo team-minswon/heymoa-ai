@@ -60,7 +60,7 @@ class ExperimentRecord:
     expected: int
 
     language: str = "ko"
-    """생성 지시문과 판정 자원의 언어입니다. 채점이 이 값으로 같은 언어의 판정 자원을 고릅니다."""
+    """생성 지시문과 판정 자원의 언어입니다. 채점은 정의 스냅숏의 같은 값으로 판정 자원을 고릅니다."""
     code_rev: str = ""
     code_dirty: bool = False
     dataset_origin: str = ""

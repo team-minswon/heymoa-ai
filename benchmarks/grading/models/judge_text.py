@@ -84,8 +84,11 @@ class JudgeText(BaseModel):
 
 
 def _every(kind: type[StrEnum], labels: dict[str, str]) -> dict[str, str]:
+    """값마다 라벨이 하나씩 있고 서로 다른지 봅니다. 겹치면 판정이 조용히 다른 값으로 옮겨집니다."""
     if missing := sorted(set(kind.__members__) - labels.keys()):
         raise ValueError(f"{kind.__name__} 라벨이 빠졌습니다: {missing}")
+    if len(set(labels.values())) != len(labels):
+        raise ValueError(f"{kind.__name__} 라벨이 겹칩니다: {sorted(labels.values())}")
     return labels
 
 
