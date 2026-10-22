@@ -10,7 +10,6 @@
 import json
 from typing import Any, cast
 
-from heymoa.application.policies.classification import ClassificationPolicy
 from heymoa.infrastructure.agent.live.model_io.output import (
     RawOutput,
     build_output_schema,
@@ -94,20 +93,6 @@ def _root() -> dict[str, Any]:
 def test_analysis_가_두_배열_앞이다() -> None:
     """강도가 `none` 이라 여기가 유일한 사고 자리입니다. 뒤에 두면 사후 정당화가 됩니다."""
     assert list(_root()) == ["analysis", "creates", "updates"]
-
-
-def test_인자가_정책_상수뿐이라_cycle_값이_들어갈_자리가_없다() -> None:
-    """스키마가 메시지보다 앞이라, 여기가 흔들리면 그 뒤가 전부 캐시에서 무효가 됩니다."""
-    policy = ClassificationPolicy()
-
-    arguments = (
-        policy.max_batch_lines,
-        policy.max_shortlist_items,
-        policy.max_deltas,
-        policy.max_window_lines,
-    )
-
-    assert build_output_schema(*arguments, PHRASES) == build_output_schema(*arguments, PHRASES)
 
 
 def test_같은_인자면_같은_스키마를_재사용한다() -> None:
