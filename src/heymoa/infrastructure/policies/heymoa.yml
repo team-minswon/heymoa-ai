@@ -135,4 +135,4 @@ policies:
   relations: relations.yml
   agendas: agendas.yml
   live: live.yml
-  prompts: prompts.yml
+  prompts: prompts

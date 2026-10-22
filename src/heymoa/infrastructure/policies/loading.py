@@ -14,7 +14,7 @@ from importlib import resources
 from pathlib import Path
 
 import yaml
-from pydantic import BaseModel, ConfigDict, RootModel
+from pydantic import BaseModel, ConfigDict
 
 from heymoa.application.policies.agendas import AgendaSettlePolicy
 from heymoa.application.policies.chat import ChatPolicy
@@ -34,6 +34,7 @@ from heymoa.application.policies.runtime import (
     ToolsPolicy,
     TurnLockPolicy,
 )
+from heymoa.domain.value_objects.language import Language
 
 __all__ = ["MANIFEST_FILE", "Manifest", "Policies", "load_policies"]
 
@@ -130,12 +131,12 @@ class Policies:
         )
 
 
-class PromptFallbacks(RootModel[dict[str, str]]):
-    pass
+def load_policies(path: Path | None = None, language: Language = Language.KO) -> Policies:
+    """`path`를 주면 그 manifest 를, 안 주면 패키지에 담긴 것을 읽습니다.
 
-
-def load_policies(path: Path | None = None) -> Policies:
-    """`path`를 주면 그 manifest 를, 안 주면 패키지에 담긴 것을 읽습니다."""
+    Args:
+        language: `prompt_fallbacks` 에 채울 지시문 묶음의 언어입니다.
+    """
     beside = path.parent if path else None
     manifest = _parse(Manifest, _read(MANIFEST_FILE, beside) if path is None else _text(path))
     files = manifest.policies
@@ -155,8 +156,31 @@ def load_policies(path: Path | None = None) -> Policies:
         knowledge_graph=_load(KnowledgeGraphPolicy, files.knowledge_graph, beside),
         relations=_load(RelationPolicy, files.relations, beside),
         agendas=_load(AgendaSettlePolicy, files.agendas, beside),
-        prompt_fallbacks=_load(PromptFallbacks, files.prompts, beside).root,
+        prompt_fallbacks=_load_prompts(files.prompts, language, beside),
     )
+
+
+def _load_prompts(folder: str, language: Language, beside: Path | None) -> dict[str, str]:
+    """언어 폴더의 축 파일을 모두 합칩니다. 폴더가 없으면 빈 묶음입니다.
+
+    Raises:
+        ValueError: 한 언어 안에서 같은 이름이 두 파일에 있습니다.
+    """
+    root = resources.files(__package__) if beside is None else beside
+    lang = root.joinpath(folder).joinpath(language.value)
+    if not lang.is_dir():
+        return {}
+    prompts: dict[str, str] = {}
+    for file in sorted(
+        (f for f in lang.iterdir() if f.name.endswith(".yml")), key=lambda f: f.name
+    ):
+        loaded = yaml.safe_load(file.read_text(encoding="utf-8")) or {}
+        if duplicated := prompts.keys() & loaded.keys():
+            raise ValueError(
+                f"{language.value} 지시문 이름이 두 파일에 있습니다: {sorted(duplicated)}"
+            )
+        prompts.update(loaded)
+    return prompts
 
 
 def _load[P: BaseModel](policy: type[P], name: str, beside: Path | None) -> P:
