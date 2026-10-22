@@ -114,6 +114,7 @@ def build_proposals_search(deps: ToolDeps, limits: RenderingLimits) -> BaseTool:
             limits.search_hits,
             limits.proposal_content_chars,
             partial,
+            deps.phrases,
         )
 
     return proposals_search
@@ -158,8 +159,14 @@ def build_proposal_open(deps: ToolDeps, around: int) -> BaseTool:
         windows = await _read_windows(context, handle.note_id, proposal, around)
         title = next((each.title for each in allowed.notes if each.note_id == handle.note_id), "")
         context.read_notes[handle.note_id] = title
-        head = _head(item, handle, title, proposal, context.references)
-        return succeeded_with(proposals.history(head, proposal, windows))
+        head = _head(
+            item,
+            handle,
+            title,
+            proposals.kind_label(proposal.latest.kind, deps.phrases),
+            context.references,
+        )
+        return succeeded_with(proposals.history(head, proposal, windows, deps.phrases))
 
     return proposal_open
 
@@ -184,14 +191,9 @@ async def _read_lines(
 
 
 def _head(
-    item: str,
-    handle: ProposalHandle,
-    title: str,
-    proposal: NoteProposalDto,
-    references: ChatReferences,
+    item: str, handle: ProposalHandle, title: str, kind: str, references: ChatReferences
 ) -> str:
     note = references.notes.label_of(handle.note_id)
-    kind = proposals.KIND_LABELS[proposal.latest.kind]
     return f"### [{item.upper()}] {kind} — [{note}] {title}"
 
 
