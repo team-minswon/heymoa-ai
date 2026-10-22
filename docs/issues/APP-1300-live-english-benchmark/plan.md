@@ -57,8 +57,9 @@ flowchart LR
 | `benchmarks/live/subjects.py`, `benchmarks/grading/resources/{ko,en}/judge.yaml` | 판정 입력 머리가 코드에 한국어 | 머리와 `화자 미상` 을 `JudgeText` 로 옮긴다 |
 | `benchmarks/grading/resources/en/rubrics/` | (없음) | `live-batch.yaml`·`scale.yaml` 영어판. 보조 지표용 |
 | `benchmarks/storage/` | 실행에 딸린 store 스냅숏만 올린다 | `storage upload-dataset <이름>` 로 카드·색인·store·`gold/` 를 함께 올리고, `fetch --dataset` 이 카드·색인까지 받는다(상위 spec 4-1) |
-| `benchmarks/live/gold/` | (신규) | 내용 단위 정답 생성: 두 계열 추출(구독, 지문 캐시), sequence 범위 밖 단위 버림과 그 수, 두 계열 일치 판정, `gold/<버전>/units.parquet` 와 카드 작성, 시리즈 단위 분할(시드 고정). 명령 `python -m benchmarks gold live` |
-| `benchmarks/grading/units/` | (신규) | 정답 대조 채점 층: 교차 회수 판정(담김·일부·없음), 틀린 명제(두 계열 모두), 종류 일치, 판정 빠짐 계수. `grade` 가 정답이 있는 실시간 실행에서만 부른다. 결과는 `units.jsonl` |
+| `benchmarks/live/gold/` | (신규) | 내용 단위 정답 생성: 두 계열 추출, sequence 범위 밖 단위 버림과 그 수, 두 계열 일치 판정(`agreed` 열), `gold/<버전>/units.parquet` 와 카드 작성, 시리즈 단위 분할(시드 고정). **분할마다 카드를 따로 쓴다**(`ami-en-live-gold-tune-<N>`·`ami-en-live-gold-holdout-<N>`) — 실행기가 store 데이터셋에서 케이스를 골라 읽지 못한다(`load_sessions`). 명령 `python -m benchmarks gold live` |
+| `benchmarks/grading/models/families.py`, `settings.yml` `unit_judges` | (신규) | 두 계열(sol·Sonnet) 구독 호출과 지문 캐시. 정답 생성·정답 대조·번역이 같이 쓴다 |
+| `benchmarks/grading/units/` | (신규) | 회수 판정(`cover.py`, 5단계에서 정답 일치에 먼저 쓴다)과 정답 대조 채점 층: 교차 회수 판정(담김·일부·없음), 틀린 명제(두 계열 모두), 종류 일치, 판정 빠짐 계수. `grade` 가 정답이 있는 실시간 실행에서만 부른다. 결과는 `units.jsonl` |
 | `benchmarks/grading/resources/en/units/` | (신규) | 영어 지시문 `extract.md`·`cover.md`·`faith.md` 와 앵커 |
 | `benchmarks/report/comparison/paired.py` | 등급·규칙·턴 지표 | 회의별 핵심 회수율·틀린 명제 비율의 회차 중앙값 부호 검정을 더한다 |
 | `benchmarks/datasets/translation/` | (신규) | 번역 셋 도구: sol 번역(케이스 파일 단위), 코드 검사(식별자·sequence·인용·키 집합 동일), Sonnet 의미 대조, 기대값 짝 검사, `-en` 카드 작성. APP-1302 도 같은 도구를 쓴다 |
@@ -99,13 +100,13 @@ flowchart LR
 
 ### 5. 내용 단위 정답 생성
 
-- 바꾸는 것: `benchmarks/live/gold/`, `resources/en/units/extract.md` 초안, `gold` 명령
+- 바꾸는 것: `benchmarks/live/gold/`, `grading/models/families.py`, `grading/units/cover.py`, `resources/en/units/{extract,cover}.md` 초안, `gold` 명령
 - 검증: `uv run pytest -m "benchmark and not eval" -k gold`. 가짜 두 계열로 범위 밖 sequence 버림 수, 일치 단위만 정답, 한쪽만 낸 것은 넓은 정답, 시리즈가 두 셋에 걸치지 않음, 같은 입력이면 캐시에서 다시 읽음
 - 되돌리기: revert 하나
 
 ### 6. 정답 대조 채점 층
 
-- 바꾸는 것: `benchmarks/grading/units/`, `resources/en/units/{cover,faith}.md`·앵커, `grade` 배선, 보고서 표
+- 바꾸는 것: `benchmarks/grading/units/`, `resources/en/units/faith.md`·앵커, `grade` 배선, 보고서 표
 - 검증: `uv run pytest -m "benchmark and not eval" -k "units or grade"`. 자기 단위를 자기가 채점하지 않음, 틀린 명제는 둘 다 볼 때만, 판정 빠짐이 있으면 회차 판정 없음, 정답 없는 데이터셋은 층을 건너뜀
 - 되돌리기: revert 하나
 
@@ -160,3 +161,4 @@ CI 가 돌지 않는다. 그래서 이 관문이 부모로 가기 전의 유일�
 - 회의 뒤 안건의 자리표시 주어 정규식(`agenda_readings.py`): 실시간이 아니다. APP-1301 이 최종 요약 축에서 본다
 - 실시간 관계·안건 지시문과 측정 경로, 답변 규칙의 영어 측정, Jev 영어판, trigram 영어 성능: spec 범위 밖
 - 구독 호출(`meeting_links/codex.py`·`judge.py`)을 공용 자리로 옮기는 일: 쓰는 곳이 셋 넘게 되면 그때
+- 주장 판정(지어냄·인용 정확도) 지시문 `benchmarks/grading/claims/prompts/` 의 영어판: 언어 묶음에 들어 있지 않아 영어 실행에서도 한국어 지시로 돈다. 주 지표(정답 대조)와 무관하므로 보고서에 「주장 판정은 한국어 지시」라고 적고 넘긴다
