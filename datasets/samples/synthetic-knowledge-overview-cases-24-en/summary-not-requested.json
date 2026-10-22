@@ -1,0 +1,85 @@
+{
+  "name": "Distinguishing summary status: NOT_REQUESTED",
+  "why": "Targets the failure of presenting a summary that has not yet been requested as complete.",
+  "profile": "workspace",
+  "projectIds": [
+    "0000000009001"
+  ],
+  "knowledge": [
+    {
+      "path": "items",
+      "query": {},
+      "data": {
+        "approvalVersion": 7,
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000001",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Orbit will keep the monthly option and cap the annual discount at 12%.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000002",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Expanding enterprise-only features is excluded from the current scope.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          }
+        ],
+        "hasMore": false,
+        "nextAfterId": null
+      }
+    },
+    {
+      "path": "concept-summary",
+      "query": {},
+      "data": {
+        "projectId": "0000000009001",
+        "descriptionRevision": 2,
+        "approvalVersion": 7,
+        "status": "NOT_REQUESTED",
+        "generation": null,
+        "result": null,
+        "stale": null
+      }
+    }
+  ],
+  "turns": [
+    {
+      "user": "Look up Orbit's concept summary and tell me its current status. If there is a result, explain the direction separately from the latest approved items.",
+      "expect": {
+        "tools": [
+          "project.knowledge_summary"
+        ],
+        "must_mention": [
+          [
+            "not requested",
+            "before it was requested",
+            "unrequested",
+            "not yet"
+          ]
+        ],
+        "must_not_mention": [
+          "The latest summary is complete",
+          "There are no approved items"
+        ],
+        "signals_unknown": true
+      }
+    }
+  ]
+}

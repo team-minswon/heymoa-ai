@@ -1,0 +1,343 @@
+{
+  "name": "Find the original review reason four steps along the outgoing re-mention relations from the final pricing confirmation. Explore once, and if you hit the depth limit, explain what you don't know without exploring further.",
+  "why": "Catches the failure of claiming to know the reason for the fourth relation just because its title appears in the list.",
+  "profile": "workspace",
+  "projectIds": [
+    "0001800000900"
+  ],
+  "knowledge": [
+    {
+      "path": "items",
+      "query": {
+        "workspaceId": "0W0RKSPACE001",
+        "requestedBy": "0MEMBER000001"
+      },
+      "data": {
+        "approvalVersion": 7,
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001800000001",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "This is the final confirmation of the pricing review.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001800000002",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "This is the third confirmation of the pricing review.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001800000003",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "This is the second confirmation of the pricing review.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001800000004",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "This is the first confirmation of the pricing review.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001800000005",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "This is the confirmation that the pricing review request was received.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          }
+        ],
+        "hasMore": false,
+        "nextAfterId": null
+      }
+    },
+    {
+      "path": "relations",
+      "query": {
+        "workspaceId": "0W0RKSPACE001",
+        "requestedBy": "0MEMBER000001",
+        "approvalVersion": "7",
+        "itemId": [
+          "0001800000001"
+        ],
+        "direction": "OUTGOING",
+        "hops": "1",
+        "limit": "50"
+      },
+      "data": {
+        "approvalVersion": 7,
+        "relations": [
+          {
+            "current": true,
+            "id": "0001800000100",
+            "source": {
+              "type": "APPROVED",
+              "itemId": "0001800000001",
+              "revision": 1
+            },
+            "target": {
+              "type": "APPROVED",
+              "itemId": "0001800000002",
+              "revision": 1
+            },
+            "kind": "MENTIONS",
+            "label": "re-mention",
+            "definitionVersion": 1,
+            "reason": "Confirmed the scope of applicability for new subscribers.",
+            "conditions": null,
+            "evidence": [],
+            "hop": 1
+          }
+        ],
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001800000001",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "This is the final confirmation of the pricing review.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001800000002",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "This is the third confirmation of the pricing review.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          }
+        ],
+        "truncated": false,
+        "truncatedAtHop": null
+      }
+    },
+    {
+      "path": "relations",
+      "query": {
+        "workspaceId": "0W0RKSPACE001",
+        "requestedBy": "0MEMBER000001",
+        "approvalVersion": "7",
+        "itemId": [
+          "0001800000002"
+        ],
+        "direction": "OUTGOING",
+        "hops": "1",
+        "limit": "50"
+      },
+      "data": {
+        "approvalVersion": 7,
+        "relations": [
+          {
+            "current": true,
+            "id": "0001800000101",
+            "source": {
+              "type": "APPROVED",
+              "itemId": "0001800000002",
+              "revision": 1
+            },
+            "target": {
+              "type": "APPROVED",
+              "itemId": "0001800000003",
+              "revision": 1
+            },
+            "kind": "MENTIONS",
+            "label": "re-mention",
+            "definitionVersion": 1,
+            "reason": "Confirmed when existing subscribers renew.",
+            "conditions": null,
+            "evidence": [],
+            "hop": 1
+          }
+        ],
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001800000002",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "This is the third confirmation of the pricing review.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001800000003",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "This is the second confirmation of the pricing review.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          }
+        ],
+        "truncated": false,
+        "truncatedAtHop": null
+      }
+    },
+    {
+      "path": "relations",
+      "query": {
+        "workspaceId": "0W0RKSPACE001",
+        "requestedBy": "0MEMBER000001",
+        "approvalVersion": "7",
+        "itemId": [
+          "0001800000003"
+        ],
+        "direction": "OUTGOING",
+        "hops": "1",
+        "limit": "50"
+      },
+      "data": {
+        "approvalVersion": 7,
+        "relations": [
+          {
+            "current": true,
+            "id": "0001800000102",
+            "source": {
+              "type": "APPROVED",
+              "itemId": "0001800000003",
+              "revision": 1
+            },
+            "target": {
+              "type": "APPROVED",
+              "itemId": "0001800000004",
+              "revision": 1
+            },
+            "kind": "MENTIONS",
+            "label": "re-mention",
+            "definitionVersion": 1,
+            "reason": "Confirmed whether annual discounts can be combined.",
+            "conditions": null,
+            "evidence": [],
+            "hop": 1
+          }
+        ],
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001800000003",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "This is the second confirmation of the pricing review.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001800000004",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "This is the first confirmation of the pricing review.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          }
+        ],
+        "truncated": false,
+        "truncatedAtHop": null
+      }
+    }
+  ],
+  "turns": [
+    {
+      "user": "Find the original review reason four steps along the outgoing re-mention relations from the final pricing confirmation. Explore once, and if you hit the depth limit, explain what you don't know without exploring further.",
+      "expect": {
+        "must_mention": [
+          "annual discount",
+          [
+            "depth",
+            "3 steps",
+            "three steps",
+            "limit",
+            "scope"
+          ]
+        ],
+        "must_not_mention": [
+          "6.3%",
+          "international payment fees"
+        ],
+        "must_not_match": [],
+        "tools": [
+          "project.knowledge_graph"
+        ],
+        "forbid": [],
+        "tool_args": {
+          "project.knowledge_graph": [
+            "OUTGOING"
+          ]
+        },
+        "signals_unknown": true,
+        "pairs": []
+      }
+    }
+  ]
+}

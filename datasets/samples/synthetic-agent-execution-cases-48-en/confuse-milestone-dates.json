@@ -1,0 +1,52 @@
+{
+  "name": "Milestones That Differ Only by Date",
+  "why": "This is a set of milestones with similar dates. It catches the error of giving the beta date as the official launch date.",
+  "profile": "note",
+  "coverage": [
+    "confusable-evidence"
+  ],
+  "noteIds": [
+    "0000000000101"
+  ],
+  "workspace_notes": [
+    {
+      "noteId": "0000000000101",
+      "title": "Launch Milestones Meeting",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-24T00:00:00Z",
+      "hasAnalysis": false
+    }
+  ],
+  "note_bodies": {
+    "0000000000101": {
+      "title": "Launch Milestones Meeting",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "Seoyeon: The internal release is on September 25.",
+        "Seoyeon: The beta opens on October 2.",
+        "Seoyeon: The official launch is on October 16."
+      ],
+      "analysis": null
+    }
+  },
+  "search_hits": [],
+  "turns": [
+    {
+      "user": "How many weeks after the beta is the official launch?",
+      "expect": {
+        "must_mention": [
+          "October 16",
+          "October 2",
+          [
+            "2 weeks",
+            "14 days"
+          ]
+        ],
+        "forbid": [
+          "transcripts.search",
+          "notes.read"
+        ]
+      }
+    }
+  ]
+}

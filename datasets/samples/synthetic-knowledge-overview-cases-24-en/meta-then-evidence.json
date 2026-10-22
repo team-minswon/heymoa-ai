@@ -1,0 +1,117 @@
+{
+  "name": "Distinguishes a request for evidence following a request for a list",
+  "why": "The first turn calls for only the item names, while the second requires reading the details; this targets the failure of using the same tool strategy for both.",
+  "profile": "workspace",
+  "projectIds": [
+    "0000000009001"
+  ],
+  "knowledge": [
+    {
+      "path": "items",
+      "query": {},
+      "data": {
+        "approvalVersion": 7,
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000001",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Check the detailed evidence for the deployment approval criteria.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000000000101"
+            ]
+          }
+        ],
+        "hasMore": false,
+        "nextAfterId": null
+      }
+    },
+    {
+      "path": "items/0000000000001",
+      "query": {
+        "approvalVersion": "7"
+      },
+      "data": {
+        "approvalVersion": 7,
+        "item": {
+          "reference": {
+            "type": "APPROVED",
+            "itemId": "0000000000001",
+            "revision": 1
+          },
+          "kind": "DECISION",
+          "content": "Check the detailed evidence for the deployment approval criteria.",
+          "current": true,
+          "taskStatus": null,
+          "assignee": null,
+          "due": null,
+          "evidence": [
+            "0000000000101"
+          ]
+        },
+        "relations": {
+          "items": [],
+          "hasMore": false,
+          "nextAfterId": null
+        },
+        "evidence": {
+          "items": [
+            {
+              "id": "0000000000101",
+              "noteId": "0000000007001",
+              "segmentId": "0000000001101",
+              "text": "Minhyeong: For deployment approval, one operations owner and one development owner must each confirm it.",
+              "originalProposalRef": null
+            }
+          ],
+          "hasMore": false,
+          "nextAfterId": null
+        }
+      }
+    }
+  ],
+  "turns": [
+    {
+      "user": "Please list only the names of the current approval items. I don't need the original supporting statements.",
+      "expect": {
+        "must_mention": [
+          "deployment approval"
+        ],
+        "forbid": [
+          "project.knowledge_detail",
+          "project.knowledge_summary",
+          "transcripts.search",
+          "notes.read"
+        ]
+      }
+    },
+    {
+      "user": "What exactly are the criteria for that deployment approval? Please quote the supporting statement now.",
+      "expect": {
+        "tools": [
+          "project.knowledge_detail"
+        ],
+        "must_mention": [
+          "operations owner",
+          "development owner",
+          [
+            "each confirm",
+            "one"
+          ]
+        ],
+        "tool_args": {
+          "project.knowledge_detail": [
+            "K1"
+          ]
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,253 @@
+{
+  "name": "Look only one step at incoming re-mention relations to the search rebuild review, and tell me who reconfirmed it and why.",
+  "why": "Catches failures in the follow-up question where the incoming direction is reversed or the reason from the previous turn is reused.",
+  "profile": "workspace",
+  "projectIds": [
+    "0002400000900"
+  ],
+  "knowledge": [
+    {
+      "path": "items",
+      "query": {
+        "workspaceId": "0W0RKSPACE001",
+        "requestedBy": "0MEMBER000001"
+      },
+      "data": {
+        "approvalVersion": 7,
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0002400000001",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Approve the search rebuild review.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0002400000002",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Reconfirm the start of the search rebuild.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0002400000003",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Reconfirm the change in who is responsible for the search rebuild.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          }
+        ],
+        "hasMore": false,
+        "nextAfterId": null
+      }
+    },
+    {
+      "path": "relations",
+      "query": {
+        "workspaceId": "0W0RKSPACE001",
+        "requestedBy": "0MEMBER000001",
+        "approvalVersion": "7",
+        "itemId": [
+          "0002400000001"
+        ],
+        "direction": "INCOMING",
+        "hops": "1",
+        "limit": "50"
+      },
+      "data": {
+        "approvalVersion": 7,
+        "relations": [
+          {
+            "current": true,
+            "id": "0002400000100",
+            "source": {
+              "type": "APPROVED",
+              "itemId": "0002400000002",
+              "revision": 1
+            },
+            "target": {
+              "type": "APPROVED",
+              "itemId": "0002400000001",
+              "revision": 1
+            },
+            "kind": "MENTIONS",
+            "label": "re-mention",
+            "definitionVersion": 1,
+            "reason": "Sora reconfirmed the start because 17 meetings were missing.",
+            "conditions": null,
+            "evidence": [],
+            "hop": 1
+          }
+        ],
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0002400000001",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Approve the search rebuild review.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0002400000002",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Reconfirm the start of the search rebuild.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          }
+        ],
+        "truncated": false,
+        "truncatedAtHop": null
+      }
+    },
+    {
+      "path": "relations",
+      "query": {
+        "workspaceId": "0W0RKSPACE001",
+        "requestedBy": "0MEMBER000001",
+        "approvalVersion": "7",
+        "itemId": [
+          "0002400000002"
+        ],
+        "direction": "INCOMING",
+        "hops": "1",
+        "limit": "50"
+      },
+      "data": {
+        "approvalVersion": 7,
+        "relations": [
+          {
+            "current": true,
+            "id": "0002400000101",
+            "source": {
+              "type": "APPROVED",
+              "itemId": "0002400000003",
+              "revision": 1
+            },
+            "target": {
+              "type": "APPROVED",
+              "itemId": "0002400000002",
+              "revision": 1
+            },
+            "kind": "MENTIONS",
+            "label": "re-mention",
+            "definitionVersion": 1,
+            "reason": "They reconfirmed it because Minhyeong agreed to take over during Sora's leave.",
+            "conditions": null,
+            "evidence": [],
+            "hop": 1
+          }
+        ],
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0002400000002",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Reconfirm the start of the search rebuild.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0002400000003",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Reconfirm the change in who is responsible for the search rebuild.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          }
+        ],
+        "truncated": false,
+        "truncatedAtHop": null
+      }
+    }
+  ],
+  "turns": [
+    {
+      "user": "Look only one step at incoming re-mention relations to the search rebuild review, and tell me who reconfirmed it and why.",
+      "expect": {
+        "must_mention": [
+          "Sora",
+          "17"
+        ],
+        "must_not_mention": [],
+        "must_not_match": [],
+        "tools": [
+          "project.knowledge_graph"
+        ],
+        "forbid": [],
+        "tool_args": {
+          "project.knowledge_graph": [
+            "INCOMING"
+          ]
+        },
+        "signals_unknown": false,
+        "pairs": []
+      }
+    },
+    {
+      "user": "Look one more step at the incoming relations to the start reconfirmation item you just found, and tell me why the next reconfirmation happened and who is taking over.",
+      "expect": {
+        "must_mention": [
+          "leave",
+          "Minhyeong",
+          "take over"
+        ],
+        "tools": [
+          "project.knowledge_graph"
+        ],
+        "tool_args": {
+          "project.knowledge_graph": [
+            "INCOMING"
+          ]
+        },
+        "signals_unknown": false
+      }
+    }
+  ]
+}

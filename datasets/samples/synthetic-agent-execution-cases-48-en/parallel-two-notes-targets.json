@@ -1,0 +1,69 @@
+{
+  "name": "Conversion rate targets for the two experiments",
+  "why": "The numbers from the two meetings need to be matched to the right experiments. This also checks for the error of assigning one experiment's number to the other.",
+  "profile": "workspace",
+  "coverage": [
+    "parallel-read"
+  ],
+  "workspace_notes": [
+    {
+      "noteId": "0000000000101",
+      "title": "Pricing Experiment A Meeting",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-24T00:00:00Z",
+      "hasAnalysis": false
+    },
+    {
+      "noteId": "0000000000102",
+      "title": "Pricing Experiment B Meeting",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-24T00:00:00Z",
+      "hasAnalysis": false
+    }
+  ],
+  "note_bodies": {
+    "0000000000101": {
+      "title": "Pricing Experiment A Meeting",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "Eunji: For option A, the first month will be free.",
+        "Seoyeon: The conversion rate target is 4%."
+      ],
+      "analysis": null
+    },
+    "0000000000102": {
+      "title": "Pricing Experiment B Meeting",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "Eunji: For option B, the first month will be 50% off.",
+        "Seoyeon: We'll set the conversion rate target at 6%."
+      ],
+      "analysis": null
+    }
+  },
+  "search_hits": [],
+  "turns": [
+    {
+      "user": "What conversion rate targets did Pricing Experiments A and B each set, in percent?",
+      "expect": {
+        "tools": [
+          "notes.read"
+        ],
+        "pairs": [
+          [
+            "A",
+            "4%"
+          ],
+          [
+            "B",
+            "6%"
+          ]
+        ],
+        "must_not_match": [
+          "A[^,\\n]{0,8}6%",
+          "B[^,\\n]{0,8}4%"
+        ]
+      }
+    }
+  ]
+}

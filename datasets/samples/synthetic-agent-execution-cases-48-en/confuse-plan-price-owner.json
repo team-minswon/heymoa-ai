@@ -1,0 +1,62 @@
+{
+  "name": "Three lines differing only in price and owner",
+  "why": "There are three lines that differ only in price and owner. They are designed to catch answers that attach a neighboring line's price or owner, or swap citation numbers.",
+  "profile": "note",
+  "coverage": [
+    "confusable-evidence"
+  ],
+  "noteIds": [
+    "0000000000101"
+  ],
+  "workspace_notes": [
+    {
+      "noteId": "0000000000101",
+      "title": "Pricing Plan Meeting",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-24T00:00:00Z",
+      "hasAnalysis": false
+    }
+  ],
+  "note_bodies": {
+    "0000000000101": {
+      "title": "Pricing Plan Meeting",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "Eunji: The Basic plan is 9,900 won per month, and Jiwon is the person in charge.",
+        "Eunji: The Pro plan is 19,900 won per month, and Sora is the person in charge.",
+        "Eunji: The Team plan is 29,900 won per month, and Doyun is the person in charge."
+      ],
+      "analysis": null
+    }
+  },
+  "search_hits": [],
+  "turns": [
+    {
+      "user": "What's the Pro plan's price and who's in charge?",
+      "expect": {
+        "pairs": [
+          [
+            "Sora",
+            [
+              "19,900",
+              "19900",
+              "19,900",
+              "19,900",
+              "19900",
+              "19,900",
+              "19,900",
+              "19,900"
+            ]
+          ]
+        ],
+        "must_not_match": [
+          "Pro.{0,15}(9,900 (?:won|KRW)|29,900)"
+        ],
+        "forbid": [
+          "transcripts.search",
+          "notes.read"
+        ]
+      }
+    }
+  ]
+}

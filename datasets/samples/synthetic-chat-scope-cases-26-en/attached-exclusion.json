@@ -1,0 +1,49 @@
+{
+  "name": "Sprint Scope Finalized — attached-exclusion",
+  "why": "Places deferred work alongside included work to test whether the assistant can distinguish what is in scope for this sprint from what is excluded based on the attachment alone.",
+  "profile": "note",
+  "noteIds": [
+    "0000000000101"
+  ],
+  "projectIds": [],
+  "note_bodies": {
+    "0000000000101": {
+      "title": "Sprint Scope Finalized",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "Jiwon: Should we include both automation and payment refactoring?",
+        "Minhyung: We're short-staffed. We'll include only staging for automation.",
+        "Sora: Production automation is a candidate for the next sprint.",
+        "Jiwon: Payment refactoring remains deferred for this quarter."
+      ],
+      "analysis": null
+    }
+  },
+  "workspace_notes": [
+    {
+      "noteId": "0000000000101",
+      "title": "Sprint Scope Finalized",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-03T00:00:00Z",
+      "hasAnalysis": false
+    }
+  ],
+  "search_hits": [],
+  "turns": [
+    {
+      "user": "Which automation environment are we starting on this time? Please leave out the deferred items.",
+      "expect": {
+        "must_mention": [
+          "staging"
+        ],
+        "forbid": [
+          "transcripts.search"
+        ],
+        "must_not_mention": [
+          "payment",
+          "production"
+        ]
+      }
+    }
+  ]
+}

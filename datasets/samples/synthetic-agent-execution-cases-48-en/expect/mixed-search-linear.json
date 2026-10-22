@@ -1,0 +1,14 @@
+{
+  "case_id": "mixed-search-linear",
+  "turn": 1,
+  "required_calls": [
+    {
+      "tool": "transcripts.search"
+    },
+    {
+      "tool": "linear.search_issues"
+    }
+  ],
+  "order_matters": false,
+  "write_execution_forbidden": true
+}

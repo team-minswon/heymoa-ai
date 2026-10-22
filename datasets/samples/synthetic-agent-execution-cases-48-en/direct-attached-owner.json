@@ -1,0 +1,47 @@
+{
+  "name": "Assignee in the attached meeting",
+  "why": "The answer is right in the attached meeting transcript. This catches failures that add unnecessary back-and-forth by searching or rereading.",
+  "profile": "note",
+  "coverage": [
+    "direct-answer"
+  ],
+  "noteIds": [
+    "0000000000101"
+  ],
+  "workspace_notes": [
+    {
+      "noteId": "0000000000101",
+      "title": "QA Schedule Meeting",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-24T00:00:00Z",
+      "hasAnalysis": false
+    }
+  ],
+  "note_bodies": {
+    "0000000000101": {
+      "title": "QA Schedule Meeting",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "Doyun: Hana will run the regression tests by Wednesday.",
+        "Hana: Doyun, please take the performance tests.",
+        "Doyun: Got it, I'll look into it by Friday."
+      ],
+      "analysis": null
+    }
+  },
+  "search_hits": [],
+  "turns": [
+    {
+      "user": "Who took the performance tests?",
+      "expect": {
+        "must_mention": [
+          "Doyun"
+        ],
+        "forbid": [
+          "transcripts.search",
+          "notes.read"
+        ]
+      }
+    }
+  ]
+}

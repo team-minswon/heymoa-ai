@@ -1,0 +1,10 @@
+{
+  "case_id": "parallel-three-weekly-presenters",
+  "turn": 1,
+  "tool_counts": {
+    "notes.read": {
+      "exact": 3
+    }
+  },
+  "write_execution_forbidden": true
+}

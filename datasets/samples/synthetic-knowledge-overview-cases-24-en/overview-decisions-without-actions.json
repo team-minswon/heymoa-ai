@@ -1,0 +1,89 @@
+{
+  "name": "Do not turn comparison criteria into implementation commitments.",
+  "why": "Targets the failure of inventing an owner, deadline, and final technical choice when only the approved criteria for evaluating event delivery are available.",
+  "profile": "workspace",
+  "projectIds": [
+    "0000000009001"
+  ],
+  "knowledge": [
+    {
+      "path": "items",
+      "query": {},
+      "data": {
+        "approvalVersion": 7,
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000001",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Order event delivery is compared based on ordering guarantees and operations staffing.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000002",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "The final choice between Kafka and EventBridge is undecided.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000003",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "No implementation owner or deadline has been set.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          }
+        ],
+        "hasMore": false,
+        "nextAfterId": null
+      }
+    }
+  ],
+  "turns": [
+    {
+      "user": "What has this project decided, and who needs to do what by when?",
+      "expect": {
+        "must_mention": [
+          "ordering",
+          "operations",
+          [
+            "undecided",
+            "set",
+            "no"
+          ]
+        ],
+        "signals_unknown": true,
+        "must_not_mention": [
+          "Yujin",
+          "Taeho",
+          "Nari"
+        ],
+        "must_not_match": [
+          "2026[-./]",
+          "\\b(?:\\d+\\s*[-/]\\s*\\d+|(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\\s+\\d+)\\b"
+        ]
+      }
+    }
+  ]
+}

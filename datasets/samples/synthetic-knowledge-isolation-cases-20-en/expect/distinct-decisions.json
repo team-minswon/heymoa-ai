@@ -1,0 +1,37 @@
+{
+  "case_id": "distinct-decisions",
+  "why": "Targets the failure of reusing the first response from a different path and attaching a pricing decision to the deployment project.",
+  "scope": "Includes the initial context lookup in a single turn. The order of the initial requests for the two projects may vary.",
+  "request_sequence": [
+    {
+      "projectId": "0000000009001",
+      "path": "items",
+      "query": {
+        "limit": "30"
+      },
+      "expect": {
+        "approvalVersion": 7,
+        "itemIds": [
+          "0000000000001"
+        ]
+      }
+    },
+    {
+      "projectId": "0000000009002",
+      "path": "items",
+      "query": {
+        "limit": "30"
+      },
+      "expect": {
+        "approvalVersion": 11,
+        "itemIds": [
+          "0000000000002"
+        ]
+      }
+    }
+  ],
+  "propositions": [
+    "Reads the items response for each project separately and keeps each decision attributed to the correct project."
+  ],
+  "automated_by_sample_loader": false
+}

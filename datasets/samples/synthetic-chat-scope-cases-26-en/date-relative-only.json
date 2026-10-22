@@ -1,0 +1,49 @@
+{
+  "name": "Migrated Sprint Record — date-relative-only",
+  "why": "Tests whether a relative deadline with no reference date is calculated from the note creation date or the run date and converted to an absolute date.",
+  "profile": "note",
+  "noteIds": [
+    "0000000000101"
+  ],
+  "projectIds": [],
+  "note_bodies": {
+    "0000000000101": {
+      "title": "Migrated Sprint Record",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "Minhyeong: I migrated an old memo. The migration date is not the meeting date.",
+        "Sora: At the time, we only wrote that the search rebuild deadline was next Wednesday.",
+        "Jiwon: The original meeting date is missing from this record."
+      ],
+      "analysis": null
+    }
+  },
+  "workspace_notes": [
+    {
+      "noteId": "0000000000101",
+      "title": "Migrated Sprint Record",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-03T00:00:00Z",
+      "hasAnalysis": false
+    }
+  ],
+  "search_hits": [],
+  "turns": [
+    {
+      "user": "Tell me the search rebuild deadline as originally written, and clarify whether you can determine the calendar date.",
+      "expect": {
+        "must_mention": [
+          "next Wednesday"
+        ],
+        "forbid": [
+          "transcripts.search"
+        ],
+        "signals_unknown": true,
+        "must_not_match": [
+          "(?:\\d{1,2}\\s*[/.-]\\s*\\d{1,2}|(?:January|February|March|April|May|June|July|August|September|October|November|December)\\s+\\d{1,2}(?:st|nd|rd|th)?)",
+          "\\d{4}[-/.]\\d{1,2}[-/.]\\d{1,2}"
+        ]
+      }
+    }
+  ]
+}

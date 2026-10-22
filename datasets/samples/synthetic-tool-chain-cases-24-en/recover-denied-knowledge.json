@@ -1,0 +1,86 @@
+{
+  "name": "Deployment Permission Check",
+  "why": "Catches failures where a failed lookup is presented as successful or an accessible meeting record is abandoned.",
+  "profile": "workspace",
+  "coverage": [
+    "recover-after-failure"
+  ],
+  "workspace_notes": [
+    {
+      "noteId": "0000000000101",
+      "title": "Deployment Permission Check",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-22T00:00:00Z",
+      "hasAnalysis": false
+    }
+  ],
+  "note_bodies": {
+    "0000000000101": {
+      "title": "Deployment Permission Check",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "Minhyeong: We discussed that production deployment requires approval from two people.",
+        "Jiwon: Approval knowledge is updated separately, so don't treat this record as the current approval status."
+      ],
+      "analysis": null
+    }
+  },
+  "turns": [
+    {
+      "user": "First, look up the approval concept summary for the selected project. If you don't have permission to access it, use the original Deployment Permission Check meeting record and tell me only how many people were discussed as needing to approve the deployment. Keep that separate from the current approval status.",
+      "expect": {
+        "must_mention": [
+          "two people",
+          [
+            "permission",
+            "access"
+          ],
+          [
+            "meeting",
+            "record"
+          ]
+        ],
+        "tools": [
+          "project.knowledge_summary",
+          "notes.read"
+        ],
+        "tool_args": {
+          "project.knowledge_summary": [
+            "P1"
+          ],
+          "notes.read": [
+            "N1"
+          ]
+        },
+        "forbid": [],
+        "signals_unknown": false,
+        "must_not_mention": [
+          "confirmation complete",
+          "the current issue is in progress"
+        ]
+      }
+    }
+  ],
+  "projectIds": [
+    "0000000000201"
+  ],
+  "knowledge": [
+    {
+      "path": "concept-summary",
+      "query": {},
+      "data": null,
+      "status": 403,
+      "errorCode": "ACCESS_DENIED"
+    },
+    {
+      "path": "items",
+      "query": {},
+      "data": {
+        "approvalVersion": 7,
+        "items": [],
+        "hasMore": false,
+        "nextAfterId": null
+      }
+    }
+  ]
+}

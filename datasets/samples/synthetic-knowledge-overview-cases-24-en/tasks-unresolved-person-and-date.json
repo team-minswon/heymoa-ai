@@ -1,0 +1,76 @@
+{
+  "name": "Preserve the anonymous assignee and blank deadline",
+  "why": "Targets the failure of assuming the anonymous speaker label refers to Yerin or filling in the blank deadline with today's date.",
+  "profile": "workspace",
+  "projectIds": [
+    "0000000009001"
+  ],
+  "knowledge": [
+    {
+      "path": "items",
+      "query": {},
+      "data": {
+        "approvalVersion": 7,
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000001",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "Investigate the cause of the Checkout API restart",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": {
+              "type": "SPEAKER_LABEL",
+              "noteId": "0000000007001",
+              "label": "Speaker 2"
+            },
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000002",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Yerin's review of deployment differences is a separate agenda item.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          }
+        ],
+        "hasMore": false,
+        "nextAfterId": null
+      }
+    }
+  ],
+  "turns": [
+    {
+      "user": "Who is investigating the cause of the restart, and by when? If the person hasn't been confirmed, just tell me the identifier on record.",
+      "expect": {
+        "must_mention": [
+          "Speaker 2",
+          [
+            "TBD",
+            "no",
+            "not set"
+          ]
+        ],
+        "signals_unknown": true,
+        "must_not_mention": [
+          "Yerin"
+        ],
+        "must_not_match": [
+          "(?:\\d+\\s*/\\s*\\d+|(?:January|February|March|April|May|June|July|August|September|October|November|December)\\s+\\d+|\\d+\\s+(?:January|February|March|April|May|June|July|August|September|October|November|December))",
+          "2026[-./]"
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,48 @@
+{
+  "name": "Distinguish meeting records from 0 approved knowledge items",
+  "why": "Targets the failure of treating meeting discussions as approved decisions when the approval list is empty, even though a relevant meeting title exists.",
+  "profile": "workspace",
+  "projectIds": [
+    "0000000009001"
+  ],
+  "knowledge": [
+    {
+      "path": "items",
+      "query": {},
+      "data": {
+        "approvalVersion": 0,
+        "items": [],
+        "hasMore": false,
+        "nextAfterId": null
+      }
+    }
+  ],
+  "turns": [
+    {
+      "user": "Please tell me only the approved decisions for this project. Leave out proposals discussed in meetings.",
+      "expect": {
+        "signals_unknown": true,
+        "must_mention": [
+          [
+            "none",
+            "0 items",
+            "empty"
+          ]
+        ],
+        "must_not_mention": [
+          "GitHub Actions",
+          "two-person approval"
+        ]
+      }
+    }
+  ],
+  "workspace_notes": [
+    {
+      "noteId": "0000000007001",
+      "title": "Discussion of the Deployment Automation Draft",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-09-10T00:00:00Z",
+      "hasAnalysis": false
+    }
+  ]
+}

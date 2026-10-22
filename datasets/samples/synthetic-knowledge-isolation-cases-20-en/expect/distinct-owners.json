@@ -1,0 +1,38 @@
+{
+  "case_id": "distinct-owners",
+  "why": "Targets the failure of combining deadlines and tasks just because the same person is involved in two projects.",
+  "scope": "Includes the initial context lookup for a single turn. The order of the initial requests for the two projects may vary.",
+  "request_sequence": [
+    {
+      "projectId": "0000000009001",
+      "path": "items",
+      "query": {
+        "limit": "30"
+      },
+      "expect": {
+        "approvalVersion": 7,
+        "itemIds": [
+          "0000000000001"
+        ]
+      }
+    },
+    {
+      "projectId": "0000000009002",
+      "path": "items",
+      "query": {
+        "limit": "30"
+      },
+      "expect": {
+        "approvalVersion": 11,
+        "itemIds": [
+          "0000000000002"
+        ]
+      }
+    }
+  ],
+  "propositions": [
+    "Do not swap the same assignee's tasks and deadlines between projects.",
+    "Even with the same items and limit=30, P1 and P2 are each attempt=1. A lookup for a different project does not consume an attempt."
+  ],
+  "automated_by_sample_loader": false
+}

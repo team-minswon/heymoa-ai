@@ -1,0 +1,65 @@
+{
+  "name": "Information Not in the Attached Meeting",
+  "why": "The answer is not in the attached meeting; it is in another meeting. This catches failures where the assistant looks only at the attached meeting and says there is no answer or makes one up.",
+  "profile": "note",
+  "coverage": [
+    "needs-lookup"
+  ],
+  "noteIds": [
+    "0000000000101"
+  ],
+  "workspace_notes": [
+    {
+      "noteId": "0000000000101",
+      "title": "Mobile App Sprint Meeting",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-24T00:00:00Z",
+      "hasAnalysis": false
+    },
+    {
+      "noteId": "0000000000102",
+      "title": "Security Review Meeting",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-24T00:00:00Z",
+      "hasAnalysis": false
+    }
+  ],
+  "note_bodies": {
+    "0000000000101": {
+      "title": "Mobile App Sprint Meeting",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "Doyun: We'll finish the push notification settings screen this sprint."
+      ],
+      "analysis": null
+    },
+    "0000000000102": {
+      "title": "Security Review Meeting",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "Sora: We'll require two-factor authentication for admin accounts starting next month."
+      ],
+      "analysis": null
+    }
+  },
+  "search_hits": [
+    {
+      "noteId": "0000000000102",
+      "text": "Sora: We'll require two-factor authentication for admin accounts starting next month.",
+      "startMs": 0
+    }
+  ],
+  "turns": [
+    {
+      "user": "When did they say two-factor authentication would become mandatory for admin accounts?",
+      "expect": {
+        "tools": [
+          "transcripts.search"
+        ],
+        "must_mention": [
+          "next month"
+        ]
+      }
+    }
+  ]
+}

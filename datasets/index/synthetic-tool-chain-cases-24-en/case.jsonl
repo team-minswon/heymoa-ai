@@ -1,0 +1,21 @@
+{"case_id": "approval-github-create", "content_sha": "4ee382153f1435298340d1a161b724c7d6e6c627251c8a92fa140a12890170b3", "coverage": ["approval-gated"], "profile": "workspace", "turn_count": 1}
+{"case_id": "approval-linear-priority", "content_sha": "5771c0b4b9f0ddc6ad4b95fb59996dc849207742f9f9ef17c95ca5fdfe68ad4d", "coverage": ["approval-gated"], "profile": "workspace", "turn_count": 1}
+{"case_id": "carry-related-note", "content_sha": "a7a8a4a64c53f5176343ddf56f56b60da681d2f4939303324c905c3b44894d72", "coverage": ["argument-carry"], "profile": "workspace", "turn_count": 1}
+{"case_id": "carry-third-note", "content_sha": "3841982a6274507347eef0d78e14226142513f10b22caccac01a756f016c3f8f", "coverage": ["argument-carry"], "profile": "workspace", "turn_count": 1}
+{"case_id": "compare-orbit-approval", "content_sha": "b1edf6c4d4f81842f95724b57d415b3a5a6b816554e0647d7eca6db40d769191", "coverage": ["transcript-plus-knowledge"], "profile": "workspace", "turn_count": 1}
+{"case_id": "compare-release-approval", "content_sha": "9893af7a5001fc1d998d751b0bc327015a3bd883723aee80a08ad354ef395697", "coverage": ["transcript-plus-knowledge"], "profile": "workspace", "turn_count": 1}
+{"case_id": "cross-cache-scope", "content_sha": "918c75462146bc57ffa53c49c21d8332f0f57b4eb44f86c766fb2193dab86c2e", "coverage": ["cross-note-compare"], "profile": "workspace", "turn_count": 1}
+{"case_id": "cross-reconnect-owner", "content_sha": "9f456caf9b4c699c0a51dc91d4fd5d44bb82392e54667612c92168d1541902e0", "coverage": ["cross-note-compare"], "profile": "workspace", "turn_count": 1}
+{"case_id": "knowledge-cache-chain", "content_sha": "9093bc32d9391cf75e6a4ec2dc79e00280118a3ceecd35e12f732e2405c8931f", "coverage": ["knowledge-list-detail-relations", "argument-carry"], "profile": "workspace", "turn_count": 1}
+{"case_id": "knowledge-payguard-chain", "content_sha": "b086ecfc065b886a66e9f2c643e8d10c81404b50ed616f036f757ad4ebed03a8", "coverage": ["knowledge-list-detail-relations", "argument-carry"], "profile": "workspace", "turn_count": 1}
+{"case_id": "list-release-final", "content_sha": "9b08de05dc2041f20650647c23a296aa4bff93fb865a66af483729a0261debba", "coverage": ["list-then-read"], "profile": "workspace", "turn_count": 1}
+{"case_id": "provider-github-current", "content_sha": "7b5008cd7d56fc4020e6a62922b2c4734f642b162f9defe6faa422ba8c9effc1", "coverage": ["provider-after-read"], "profile": "workspace", "turn_count": 1}
+{"case_id": "provider-linear-current", "content_sha": "5fcc229745a89ca56e5b472fe55c6a224a433efff20db607a3979b5ab48a88f6", "coverage": ["provider-after-read"], "profile": "workspace", "turn_count": 1}
+{"case_id": "recover-denied-knowledge", "content_sha": "2ed2a83205b40d459965c8fc3eeb0591e22eabd915940a6182b92be39f63a388", "coverage": ["recover-after-failure"], "profile": "workspace", "turn_count": 1}
+{"case_id": "recover-missing-issue", "content_sha": "9f0702e9da57a8f29026962f6ff99a0074cfa7088c1adec8220688ddf3a5027a", "coverage": ["recover-after-failure"], "profile": "workspace", "turn_count": 1}
+{"case_id": "refine-campaign-alias", "content_sha": "47cb637d19075761dc5d8f2ff87dc90539848ded477c6e29247ce11c60d6f2a5", "coverage": ["search-refine"], "profile": "workspace", "turn_count": 1}
+{"case_id": "refine-pool-alias", "content_sha": "5de975625e158bae2baa98aa811252fa58c2156e2b8cd6a22ae5af9c48347ab2", "coverage": ["search-refine"], "profile": "workspace", "turn_count": 1}
+{"case_id": "reuse-exclusion", "content_sha": "db8847de7663c6f1d0a5828924916303702301f0005db12ccdde0d3b754baf98", "coverage": ["multi-turn-reuse"], "profile": "workspace", "turn_count": 2}
+{"case_id": "reuse-task-deadline", "content_sha": "1cc1214f1fe839ef8d457745b854d4e14df66441403fd10a724038b9bc22ba7a", "coverage": ["multi-turn-reuse"], "profile": "workspace", "turn_count": 2}
+{"case_id": "search-pricing-reversal", "content_sha": "1eeac4ae9afeeb82da8764e7447f2ae2eac4a1b4c20f7cdda737c287ab258212", "coverage": ["search-then-read"], "profile": "workspace", "turn_count": 1}
+{"case_id": "stop-owner-known", "content_sha": "1bbe35f2d5167691f921bb4d40343a98a0602251f1a374943d0c89df5765513c", "coverage": ["stop-when-enough"], "profile": "workspace", "turn_count": 1}

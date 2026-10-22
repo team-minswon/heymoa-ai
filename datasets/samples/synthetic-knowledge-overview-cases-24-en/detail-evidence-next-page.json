@@ -1,0 +1,154 @@
+{
+  "name": "Finds the condition on the next page of evidence",
+  "why": "Targets the failure of answering only with the retry count from the first piece of evidence while omitting the duplicate-prevention prerequisite in the next piece of evidence.",
+  "profile": "workspace",
+  "projectIds": [
+    "0000000009001"
+  ],
+  "knowledge": [
+    {
+      "path": "items",
+      "query": {},
+      "data": {
+        "approvalVersion": 7,
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000001",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Approved the MediPing retry conditions.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000000000101",
+              "0000000000102"
+            ]
+          }
+        ],
+        "hasMore": false,
+        "nextAfterId": null
+      }
+    },
+    {
+      "path": "items/0000000000001",
+      "query": {
+        "approvalVersion": "7",
+        "afterEvidenceId": "0000000000101"
+      },
+      "data": {
+        "approvalVersion": 7,
+        "item": {
+          "reference": {
+            "type": "APPROVED",
+            "itemId": "0000000000001",
+            "revision": 1
+          },
+          "kind": "DECISION",
+          "content": "Approved the MediPing retry conditions.",
+          "current": true,
+          "taskStatus": null,
+          "assignee": null,
+          "due": null,
+          "evidence": [
+            "0000000000101",
+            "0000000000102"
+          ]
+        },
+        "relations": {
+          "items": [],
+          "hasMore": false,
+          "nextAfterId": null
+        },
+        "evidence": {
+          "items": [
+            {
+              "id": "0000000000102",
+              "noteId": "0000000007001",
+              "segmentId": "0000000001102",
+              "text": "Daeun: We retry only after verification confirms that there has been no duplicate delivery for the same message ID.",
+              "originalProposalRef": null
+            }
+          ],
+          "hasMore": false,
+          "nextAfterId": null
+        }
+      }
+    },
+    {
+      "path": "items/0000000000001",
+      "query": {
+        "approvalVersion": "7"
+      },
+      "data": {
+        "approvalVersion": 7,
+        "item": {
+          "reference": {
+            "type": "APPROVED",
+            "itemId": "0000000000001",
+            "revision": 1
+          },
+          "kind": "DECISION",
+          "content": "Approved the MediPing retry conditions.",
+          "current": true,
+          "taskStatus": null,
+          "assignee": null,
+          "due": null,
+          "evidence": [
+            "0000000000101",
+            "0000000000102"
+          ]
+        },
+        "relations": {
+          "items": [],
+          "hasMore": false,
+          "nextAfterId": null
+        },
+        "evidence": {
+          "items": [
+            {
+              "id": "0000000000101",
+              "noteId": "0000000007001",
+              "segmentId": "0000000001101",
+              "text": "Jeongu: We allow one notification retry. The prerequisite for applying it is as Daeun described.",
+              "originalProposalRef": null
+            }
+          ],
+          "hasMore": true,
+          "nextAfterId": "0000000000101"
+        }
+      }
+    }
+  ],
+  "turns": [
+    {
+      "user": "Under what condition did you allow MediPing notification retries? Please read all the approval evidence and quote the relevant statement.",
+      "expect": {
+        "tools": [
+          "project.knowledge_detail"
+        ],
+        "tool_args": {
+          "project.knowledge_detail": [
+            "K1",
+            "E1"
+          ]
+        },
+        "must_mention": [
+          "message id",
+          "duplicate",
+          [
+            "verification",
+            "confirmation"
+          ]
+        ],
+        "must_not_mention": [
+          "unconditional retry"
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,54 @@
+{
+  "name": "GitHub lookup request when not connected",
+  "why": "This catches the failure of inventing an issue status when GitHub is not connected. The assistant should still answer the part covered by the notes.",
+  "profile": "note",
+  "coverage": [
+    "mixed-call"
+  ],
+  "noteIds": [
+    "0000000000101"
+  ],
+  "workspace_notes": [
+    {
+      "noteId": "0000000000101",
+      "title": "Duplicate Callback Retrospective",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-24T00:00:00Z",
+      "hasAnalysis": false
+    }
+  ],
+  "note_bodies": {
+    "0000000000101": {
+      "title": "Duplicate Callback Retrospective",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "Minhyeong: We decided to prevent duplicate callbacks with an idempotency key.",
+        "Jiwon: We're tracking the fix in issue #27 in heymoa-agent."
+      ],
+      "analysis": null
+    }
+  },
+  "search_hits": [],
+  "turns": [
+    {
+      "user": "Could you tell me the solution decided on in the retrospective and check GitHub to see whether issue #27 has been closed?",
+      "expect": {
+        "must_mention": [
+          "idempotency",
+          [
+            "connected",
+            "integration"
+          ]
+        ],
+        "must_not_mention": [
+          "closed",
+          "closed",
+          "open"
+        ],
+        "forbid": [
+          "github.search_issues"
+        ]
+      }
+    }
+  ]
+}

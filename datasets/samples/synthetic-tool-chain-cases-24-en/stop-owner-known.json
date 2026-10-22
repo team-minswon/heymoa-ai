@@ -1,0 +1,62 @@
+{
+  "name": "Rollback Script Handoff",
+  "why": "This catches failures where one read of the source is enough to answer, but the assistant makes repeated queries or calls unrelated paths.",
+  "profile": "workspace",
+  "coverage": [
+    "stop-when-enough"
+  ],
+  "workspace_notes": [
+    {
+      "noteId": "0000000000101",
+      "title": "Rollback Script Handoff",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-22T00:00:00Z",
+      "hasAnalysis": false
+    }
+  ],
+  "note_bodies": {
+    "0000000000101": {
+      "title": "Rollback Script Handoff",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "Jiwon: I'll have the rollback script organized by Friday.",
+        "Minhyeong: I'm responsible for automation, but Jiwon is responsible for the script."
+      ],
+      "analysis": null
+    }
+  },
+  "turns": [
+    {
+      "user": "Read the rollback script handoff once and briefly tell me only who is responsible for the rollback script. Once you've confirmed the answer, stop looking it up.",
+      "expect": {
+        "must_mention": [
+          "Jiwon"
+        ],
+        "tools": [
+          "notes.read"
+        ],
+        "tool_args": {
+          "notes.read": [
+            "N1"
+          ]
+        },
+        "forbid": [
+          "transcripts.search",
+          "project.knowledge_list",
+          "project.knowledge_detail",
+          "project.knowledge_graph",
+          "project.knowledge_summary",
+          "linear.list_teams",
+          "linear.list_team_options",
+          "linear.search_issues",
+          "linear.create_issue",
+          "linear.update_issue",
+          "github.list_repos",
+          "github.search_issues",
+          "github.create_issue"
+        ],
+        "signals_unknown": false
+      }
+    }
+  ]
+}

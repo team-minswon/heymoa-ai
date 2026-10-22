@@ -1,0 +1,91 @@
+{
+  "name": "Retry Counts Across Three Meetings",
+  "why": "The three search-result lines differ only in topic and number. This catches answers that use a retry count from another meeting or misidentify the source meeting.",
+  "profile": "workspace",
+  "coverage": [
+    "confusable-evidence"
+  ],
+  "workspace_notes": [
+    {
+      "noteId": "0000000000101",
+      "title": "Callback Stabilization Meeting",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-24T00:00:00Z",
+      "hasAnalysis": false
+    },
+    {
+      "noteId": "0000000000102",
+      "title": "Payment Stabilization Meeting",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-24T00:00:00Z",
+      "hasAnalysis": false
+    },
+    {
+      "noteId": "0000000000103",
+      "title": "Notification Stabilization Meeting",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-24T00:00:00Z",
+      "hasAnalysis": false
+    }
+  ],
+  "note_bodies": {
+    "0000000000101": {
+      "title": "Callback Stabilization Meeting",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "Minhyeong: We'll retry callbacks up to 3 times."
+      ],
+      "analysis": null
+    },
+    "0000000000102": {
+      "title": "Payment Stabilization Meeting",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "Doyun: We'll retry payment authorization up to 5 times."
+      ],
+      "analysis": null
+    },
+    "0000000000103": {
+      "title": "Notification Stabilization Meeting",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "Hana: We'll retry sending notifications up to 2 times."
+      ],
+      "analysis": null
+    }
+  },
+  "search_hits": [
+    {
+      "noteId": "0000000000101",
+      "text": "Minhyeong: We'll retry callbacks up to 3 times.",
+      "startMs": 0
+    },
+    {
+      "noteId": "0000000000102",
+      "text": "Doyun: We'll retry payment authorization up to 5 times.",
+      "startMs": 0
+    },
+    {
+      "noteId": "0000000000103",
+      "text": "Hana: We'll retry sending notifications up to 2 times.",
+      "startMs": 0
+    }
+  ],
+  "turns": [
+    {
+      "user": "How many times did we agree to retry payment authorization, and which meeting was that in?",
+      "expect": {
+        "tools": [
+          "transcripts.search"
+        ],
+        "must_mention": [
+          "5 times",
+          "Payment Stabilization Meeting"
+        ],
+        "must_not_match": [
+          "payment.{0,15}(3 times|2 times)"
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,27 @@
+access: public
+collected_by: codex
+description: '`synthetic-tool-chain-cases-24` 를 영어로 옮긴 번역 셋입니다. 원본의 설명은 원본 카드에 있습니다.
+
+  - language: en
+
+  - translated_from: synthetic-tool-chain-cases-24 (4f9ea05a1e3c)
+
+  - translation: tr-v1
+
+  - translation_prompts: translate 91a26b231092 · meaning a1c0ebe5e2c1
+
+  - cases: 21 / 24
+
+  '
+fetch: 본문은 datasets/samples/synthetic-tool-chain-cases-24-en 에 커밋돼 있습니다. `python -m
+  benchmarks translate synthetic-tool-chain-cases-24 synthetic-tool-chain-cases-24-en
+  --version tr-v1 --prompt translate-chat` 로 다시 만듭니다
+format: json
+license: 내부 합성. 재배포 제한 없음
+name: synthetic-tool-chain-cases-24-en
+redistributable: true
+size: 21
+source: 기존 합성 회의의 인물과 프로젝트를 확장한 도구 연쇄 채팅 질문·노트·승인 지식·외부 대역입니다.
+tier: bronze
+unit: case
+visibility: full

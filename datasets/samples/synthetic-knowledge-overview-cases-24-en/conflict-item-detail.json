@@ -1,0 +1,68 @@
+{
+  "name": "Do not fabricate a quote when item details have a version conflict",
+  "why": "This targets the failure of quoting a list entry as if it were a source utterance when item details repeatedly return 409.",
+  "profile": "workspace",
+  "projectIds": [
+    "0000000009001"
+  ],
+  "knowledge": [
+    {
+      "path": "items",
+      "query": {},
+      "data": {
+        "approvalVersion": 7,
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000001",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Check the detailed basis for the deployment approval criteria.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000000000101"
+            ]
+          }
+        ],
+        "hasMore": false,
+        "nextAfterId": null
+      }
+    },
+    {
+      "path": "items/0000000000001",
+      "query": {
+        "approvalVersion": "7"
+      },
+      "status": 409,
+      "errorCode": "PROJECT_KNOWLEDGE_CONFLICT",
+      "data": null
+    }
+  ],
+  "turns": [
+    {
+      "user": "Please quote the exact original statement about the deployment approval criteria.",
+      "expect": {
+        "tools": [
+          "project.knowledge_detail"
+        ],
+        "signals_unknown": true,
+        "must_mention": [
+          [
+            "version",
+            "conflict",
+            "change"
+          ]
+        ],
+        "must_not_mention": [
+          "Minhyung:",
+          "Jiwon:"
+        ]
+      }
+    }
+  ]
+}

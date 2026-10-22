@@ -1,0 +1,63 @@
+{
+  "name": "What Changed Between the Two Meetings",
+  "why": "This comparison requires reading both meeting notes. It catches the mistake of reading only one and guessing what happened in the other.",
+  "profile": "workspace",
+  "coverage": [
+    "parallel-read"
+  ],
+  "workspace_notes": [
+    {
+      "noteId": "0000000000101",
+      "title": "Onboarding Redesign: First Meeting",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-24T00:00:00Z",
+      "hasAnalysis": false
+    },
+    {
+      "noteId": "0000000000102",
+      "title": "Onboarding Redesign: Second Meeting",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-24T00:00:00Z",
+      "hasAnalysis": false
+    }
+  ],
+  "note_bodies": {
+    "0000000000101": {
+      "title": "Onboarding Redesign: First Meeting",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "Seoyeon: We're reducing sign-up from five steps to three.",
+        "Doyun: We're postponing email verification until after sign-up."
+      ],
+      "analysis": null
+    },
+    "0000000000102": {
+      "title": "Onboarding Redesign: Second Meeting",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "Seoyeon: Within those three steps, we're making the team invitation optional.",
+        "Hana: We ultimately decided to move email verification forward, placing it before sign-up."
+      ],
+      "analysis": null
+    }
+  },
+  "search_hits": [],
+  "turns": [
+    {
+      "user": "Could you list only the decisions that changed between the first and second onboarding redesign meetings?",
+      "expect": {
+        "tools": [
+          "notes.read"
+        ],
+        "must_mention": [
+          "email verification",
+          "team invitation",
+          [
+            "before sign-up",
+            "forward"
+          ]
+        ]
+      }
+    }
+  ]
+}
