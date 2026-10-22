@@ -313,6 +313,14 @@ def test_문두의_발화자_자리표시_주어는_벗긴다() -> None:
     ]
 
 
+def test_두_자리_화자_번호의_자리표시_주어도_벗긴다() -> None:
+    derived = _derive(
+        _input(), _output(kind=ProposalKind.ACTION_ITEM, content="Speaker 12 will send the deck.")
+    )
+
+    assert [c.content for c in derived.changes] == ["Will send the deck."]
+
+
 def test_영어_자리표시_주어를_벗기고_동사를_문장_머리로_올린다() -> None:
     derived = _derive(
         _input(), _output(kind=ProposalKind.ACTION_ITEM, content="Speaker A will send the deck.")

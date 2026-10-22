@@ -7,9 +7,13 @@ __all__ = ["is_question"]
 _KOREAN_QUESTION = re.compile(r"(\?|까요|나요|습니까|ㄹ까|을까|일까|인가요|인지|어때|어떨까)\s*$")
 """한국어 물음의 끝입니다. APP-600 필터 실험(`filter_probe.py`)과 같은 식입니다."""
 
-_AUXILIARY = r"(?:do|does|did|is|are|was|were|am|can|could|should|would|will|shall|may|might|must|have|has|had)"
+_AUXILIARY = (
+    r"(?:do|does|did|is|are|was|were|am|can|could|should|would|will|shall|may|might|must|have|has|had"
+    r"|can't|won't|shan't)"
+)
 _ENGLISH_QUESTION = re.compile(
     rf"^(?:(?:what|why|how|when|where|who|which)\s+{_AUXILIARY}\b"
+    r"|(?:what|how|where|who)'s\b"
     rf"|(?:how|what)\s+about\b"
     rf"|(?!do\s+(?:it|this|that)\b){_AUXILIARY}(?:n't)?\s+"
     r"(?:i|we|you|they|he|she|it|this|that|these|those|there|anyone|everyone|someone)\b)",

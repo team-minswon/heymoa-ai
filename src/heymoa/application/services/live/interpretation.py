@@ -25,7 +25,7 @@ logger = logging.getLogger(__name__)
 _KOREAN_PLACEHOLDER = re.compile(r"^(?:발화자|화자\s?[A-Za-z0-9]+)(?:는|은|가|이)\s+")
 # 영어는 「Speaker A will …」의 주어만 벗기고 남은 동사를 문장 머리로 올립니다. 「The speaker …」는
 # 기기(스피커)와 겹쳐 두고, 소유격(「Speaker A's」)은 뒤가 소문자 동사가 아니라 남습니다.
-_ENGLISH_PLACEHOLDER = re.compile(r"^Speaker\s?[A-Z0-9]\s+(?=[a-z])")
+_ENGLISH_PLACEHOLDER = re.compile(r"^Speaker\s?(?:[A-Z]|\d+)\s+(?=[a-z])")
 
 
 def cite_lines(

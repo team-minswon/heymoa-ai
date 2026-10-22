@@ -46,12 +46,15 @@ async def judge_cover(
         + "\n".join(f"U{n} {text}" for n, text in enumerate(units, 1))
     )
     got = await ask(judge, prompt, human, _schema(len(units), len(record)))
-    answers = {
-        item["u"]: CoverAnswer(
-            Cover(item["verdict"]), tuple(int(row.removeprefix("R")) for row in item["rows"])
+    answers: dict[str, CoverAnswer] = {}
+    for item in (got or {}).get("covers", []):
+        # 같은 단위를 두 번 판정하면 첫 판정을 씁니다. 정밀 판정(`parse_precision_output`)과 같은 규약입니다.
+        answers.setdefault(
+            item["u"],
+            CoverAnswer(
+                Cover(item["verdict"]), tuple(int(row.removeprefix("R")) for row in item["rows"])
+            ),
         )
-        for item in (got or {}).get("covers", [])
-    }
     return tuple(answers.get(f"U{n}") for n in range(1, len(units) + 1))
 
 

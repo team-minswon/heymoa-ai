@@ -177,3 +177,12 @@ async def test_사람_검토로_넘긴_케이스는_셋에_넣지_않는다(tmp_
     assert (root / "translation-review" / "tiny-en-1" / "s1.json").is_file() and not (
         root / "cards" / "tiny-en-1.yaml"
     ).exists()
+
+
+async def test_한글_칸이_없는_케이스는_번역기를_부르지_않고_그대로_둔다() -> None:
+    fake = FakeFamilies(ENGLISH)
+    document = {"case": {"session_id": "s1", "utterances": []}, "expect": None}
+
+    result = await translate_case(fake.ask, PROMPTS, document)
+
+    assert (result.status, fake.translations) == (TranslationStatus.DONE, 0)

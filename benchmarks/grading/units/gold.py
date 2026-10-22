@@ -7,7 +7,7 @@ from pathlib import Path
 from benchmarks.datasets.card import load_card
 from benchmarks.grading.models.families import Family
 
-__all__ = ["GoldRow", "load_gold"]
+__all__ = ["Gold", "GoldRow", "load_gold"]
 
 _VERSION = re.compile(r"^- gold: (\S+)", re.MULTILINE)
 
@@ -21,15 +21,21 @@ class GoldRow:
     content: str
     final_state: str
     agreed: bool | None
-    """다른 계열 목록에도 담긴 단위입니다. 주 지표는 이것만 셉니다."""
+    """다른 계열 목록에도 담기거나 일부 담긴 단위입니다. 주 지표는 이것만 셉니다."""
 
     @property
     def is_core(self) -> bool:
         return self.weight == "core"
 
 
-def load_gold(dataset: str, datasets: Path) -> tuple[str, dict[str, tuple[GoldRow, ...]]] | None:
-    """(정답 버전, 회의 → 단위) 입니다. 카드에 정답 버전이 없으면 None 이고, 정답 대조를 건너뜁니다.
+@dataclass(frozen=True, slots=True)
+class Gold:
+    version: str
+    by_meeting: dict[str, tuple[GoldRow, ...]]
+
+
+def load_gold(dataset: str, datasets: Path) -> Gold | None:
+    """정답 버전과 회의마다의 단위입니다. 카드에 정답 버전이 없으면 None 이고, 정답 대조를 건너뜁니다.
 
     Raises:
         FileNotFoundError: 카드는 버전을 적었는데 store 에 그 정답이 없습니다. 받지 않은 것입니다.
@@ -55,4 +61,4 @@ def load_gold(dataset: str, datasets: Path) -> tuple[str, dict[str, tuple[GoldRo
                 row["agreed"],
             )
         )
-    return found.group(1), {meeting: tuple(rows) for meeting, rows in by_meeting.items()}
+    return Gold(found.group(1), {meeting: tuple(rows) for meeting, rows in by_meeting.items()})

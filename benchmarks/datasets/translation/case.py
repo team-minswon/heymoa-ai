@@ -46,6 +46,8 @@ async def translate_case(
     ask: Ask, prompts: TranslationPrompts, document: dict[str, Any]
 ) -> CaseTranslation:
     leaves = korean_leaves(document)
+    if not leaves:
+        return CaseTranslation(TranslationStatus.DONE, document, ())
     feedback: list[str] = []
     translated: dict[str, Any] | None = None
     for _ in range(_ATTEMPTS):

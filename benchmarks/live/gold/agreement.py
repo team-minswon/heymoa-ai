@@ -1,7 +1,8 @@
 """회의 하나의 정답: 두 계열이 각자 뽑은 단위와, 서로의 목록에 담겼는지(일치)입니다.
 
 한 계열의 단위가 다른 계열의 목록에 담겼는지는 **목록을 낸 쪽이** 판정합니다. 자기가 뽑은 단위를 자기가
-담겼다고 판정하지 않게 하려는 것입니다. 담김(`covered`)만 일치로 세고, 그 비율이 이 자의 천장입니다.
+담겼다고 판정하지 않게 하려는 것입니다. 담김과 일부 담김을 일치로 세고, 그 비율이 이 자의 천장입니다.
+일부까지 세는 것은 엇갈림의 대부분이 담당 표기·단위 크기 차이였기 때문입니다(10-22 회의 5개 실측, 사용자 결정).
 """
 
 import asyncio
@@ -13,6 +14,8 @@ from benchmarks.grading.units.cover import Cover, CoverAnswer, judge_cover, reco
 from benchmarks.live.gold.units import Extraction, GoldUnit, extract_units
 
 __all__ = ["GoldPrompts", "MeetingGold", "build_meeting_gold"]
+
+_AGREED = frozenset({Cover.COVERED, Cover.PARTIAL})
 
 
 @dataclass(frozen=True, slots=True)
@@ -57,7 +60,7 @@ async def build_meeting_gold(
     )
     units = tuple(unit for family in Family for unit in extractions[family].units)
     agreed = tuple(
-        None if answer is None else answer.verdict is Cover.COVERED
+        None if answer is None else answer.verdict in _AGREED
         for answers in covers
         for answer in answers
     )

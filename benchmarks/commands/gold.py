@@ -47,7 +47,7 @@ def add_gold(parser: argparse.ArgumentParser) -> None:
 
 def _live(args: argparse.Namespace, settings: BenchmarkSettings, _archive: ResultArchive) -> int:
     root = settings.paths.datasets
-    wanted = [m for m in args.meetings.split(",") if m]
+    wanted = list(dict.fromkeys(m for m in args.meetings.split(",") if m))
     sessions = {
         s.session_id: s
         for s in load_sessions(load_card(args.source, root=root), root=root).sessions
@@ -80,7 +80,11 @@ async def _build_all(
 ) -> list[MeetingGold]:
     async def one(session: TranscriptSession) -> MeetingGold:
         started = time.monotonic()
-        gold = await build_meeting_gold(families.ask, prompts, session)
+        try:
+            gold = await build_meeting_gold(families.ask, prompts, session)
+        except Exception as error:  # noqa: BLE001 — 답의 모양이 틀린 회의는 실패로 빼고 다음 회의로 갑니다
+            print(f"{session.session_id}: {type(error).__name__}")
+            gold = MeetingGold(session.session_id, (), (), 0, failed=True)
         _report(gold, time.monotonic() - started)
         return gold
 

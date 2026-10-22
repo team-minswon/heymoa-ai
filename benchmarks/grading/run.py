@@ -36,15 +36,19 @@ from benchmarks.grading.execution.records import (
 from benchmarks.grading.grades import ClaimLog, GradeLog, RuleCheckLog
 from benchmarks.grading.models.client import build_gateway_judge, open_judge_http
 from benchmarks.grading.models.codex import CodexJudge, CodexRun, CodexStructuredModel, run_codex
+from benchmarks.grading.models.families import SubscriptionFamilies
 from benchmarks.grading.models.judge import Grader, Judge, render_system
 from benchmarks.grading.models.judge_text import JudgeText
 from benchmarks.grading.models.rubric import Rubric, Scale
 from benchmarks.grading.seats import load_claim_seat, load_rule_layer, record_rule_checks
+from benchmarks.grading.units.gold import load_gold
 from benchmarks.grading.units.layer import UnitsOutcome, match_folder_units
 from benchmarks.languages import load_language_pack
 from benchmarks.report.comparison.baseline import fetch_baseline
 from benchmarks.settings import BenchmarkSettings, JudgeSource
 from benchmarks.storage.archive import ResultArchive
+
+_UNITS_CACHE = "live-units-grade"
 
 __all__ = [
     "Graded",
@@ -144,6 +148,8 @@ async def grade_folder(
     seat = load_claim_seat(experiment.workflow, experiment.dataset, datasets)
     wants_pair = seat.pair is not None and claim_sampling.cases != 0
     comparison_rows = _comparison_rows(graded, archive) if wants_pair else {}
+    # 정답을 받지 않았으면 과금되는 판정 전에 멈춥니다.
+    gold = load_gold(experiment.dataset, datasets) if experiment.workflow is Workflow.LIVE else None
     layer = load_rule_layer(experiment.workflow, experiment.dataset, datasets)
     record_rule_checks(layer, graded.rows, graded.cases, RuleCheckLog(folder))
     billed = calls.require_budget(directory.judge_cassettes, budget)
@@ -157,14 +163,10 @@ async def grade_folder(
         judged = await _judge_folder(
             graded, settings, seat, meter, calls, touched, comparison_rows, inputs, claim_sampling
         )
-        if experiment.workflow is Workflow.LIVE:
+        if gold is not None:
+            families = SubscriptionFamilies(settings.unit_judges, _UNITS_CACHE)
             units = await match_folder_units(
-                folder,
-                experiment.dataset,
-                datasets,
-                graded.ok_rows(),
-                graded.cases,
-                settings.unit_judges,
+                folder, gold, graded.ok_rows(), graded.cases, families.ask
             )
     finally:
         outcome = (

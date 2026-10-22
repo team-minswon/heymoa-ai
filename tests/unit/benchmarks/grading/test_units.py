@@ -10,8 +10,9 @@ from benchmarks.datasets.loading import TranscriptSession
 from benchmarks.datasets.restore import segment_id_of
 from benchmarks.experiment.recording import ExperimentFolder
 from benchmarks.grading.models.families import Family
-from benchmarks.grading.units.cover import Cover
-from benchmarks.grading.units.gold import GoldRow, load_gold
+from benchmarks.grading.units.cover import Cover, judge_cover
+from benchmarks.grading.units.gold import Gold, GoldRow, load_gold
+from benchmarks.grading.units.layer import match_folder_units
 from benchmarks.grading.units.matching import MatchPrompts, match_meeting
 from benchmarks.live.gold.agreement import MeetingGold
 from benchmarks.live.gold.dataset import GoldRelease, Split, write_gold_datasets
@@ -171,7 +172,7 @@ def test_정답_데이터셋이_카드에_적은_정답_버전을_대조_층이_
 
     loaded = load_gold(name, tmp_path)
 
-    assert loaded is not None and loaded[0] == "gold-v1"
+    assert loaded is not None and loaded.version == "gold-v1"
 
 
 def test_천장_대비는_정답_카드에_쓴_두_계열_일치도의_평균으로_나눈다(tmp_path: Path) -> None:
@@ -220,3 +221,48 @@ def test_판정_빠짐이_있으면_회차의_값을_비운다(tmp_path: Path) -
     measures = unit_measures(_units_folder(tmp_path, 1), "general-live-ko-30", Path("datasets"))
 
     assert all(m.value is None for m in measures)
+
+
+async def test_같은_단위를_두_번_판정하면_첫_판정을_쓴다() -> None:
+    async def twice(family: Family, system: str, human: str, schema: dict[str, Any]) -> Any:
+        return {
+            "covers": [
+                {"u": "U1", "verdict": "absent", "rows": []},
+                {"u": "U1", "verdict": "covered", "rows": ["R1"]},
+            ]
+        }
+
+    (answer,) = await judge_cover(twice, Family.SOL, "cover", ["(DECISION) x"], ["x"])
+
+    assert answer is not None and answer.verdict is Cover.ABSENT
+
+
+async def test_판정자_답의_모양이_틀린_회의는_빠짐으로_남고_다른_회의는_대조한다(
+    tmp_path: Path,
+) -> None:
+    fake = FakeFamilies(dict.fromkeys(Family, "covered"), dict.fromkeys(Family, "faithful"))
+
+    async def broken(family: Family, system: str, human: str, schema: dict[str, Any]) -> Any:
+        """대조 층은 실제 지시문을 실으므로 지시문 대신 스키마로 과제를 가립니다."""
+        if "broken unit" in human:
+            return {"covers": [{"u": "U1"}]}
+        task = "cover" if "covers" in schema["properties"] else "faith"
+        return await fake.ask(family, task, human, schema)
+
+    gold = Gold(
+        "gold-v1",
+        {
+            "ES2002a": (_gold("s1", Family.SOL, "broken unit"),),
+            "ES2003a": (_gold("s2", Family.SOL, "fine unit"),),
+        },
+    )
+    rows = [
+        {"condition": "c", "case_id": case, "batches": [{"proposals": [_head("x")]}]}
+        for case in ("ES2002a", "ES2003a")
+    ]
+    cases = {"ES2002a": SESSION, "ES2003a": SESSION}
+
+    outcome = await match_folder_units(tmp_path, gold, rows, cases, broken)
+
+    print((tmp_path / "units.jsonl").read_text())
+    assert (outcome.meetings, outcome.missing) == (2, 1)

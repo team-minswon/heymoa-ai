@@ -209,3 +209,19 @@ def test_정답_단위는_버전_폴더에_계열과_일치를_담아_쓴다(tmp
         "final_state": "standing",
         "agreed": True,
     }
+
+
+async def test_상대_목록에_일부_담긴_단위도_일치로_센다() -> None:
+    fake = FakeFamilies({Family.SOL: [_unit("a", [1])], Family.SONNET: [_unit("c", [3])]}, {})
+    fake.covered = {Family.SONNET: set(), Family.SOL: set()}
+    original = fake.ask
+
+    async def partial(family: Family, system: str, human: str, schema: dict[str, Any]) -> Any:
+        got = await original(family, system, human, schema)
+        if system == "cover":
+            return {"covers": [c | {"verdict": "partial"} for c in got["covers"]]}
+        return got
+
+    gold = await build_meeting_gold(partial, PROMPTS, _session())
+
+    assert gold.agreed == (True, True)

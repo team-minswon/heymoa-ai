@@ -284,3 +284,13 @@ def test_핵심_단위가_없는_회차는_그_회의에서_뺀다(tmp_path: Pat
     runs = [_units(tmp_path, "r1", {"m1": (1, 4, 0)}), _units(tmp_path, "r2", {"m1": (0, 0, 0)})]
 
     assert case_unit_rates(runs, "core_covered", "core_total") == {"m1": 0.25}
+
+
+def test_정답_대조가_없는_폴더가_섞이면_옛_표로_넘어가지_않고_멈춘다(tmp_path: Path) -> None:
+    with_units = _units(tmp_path, "r1", {"m1": (1, 4, 0)})
+    without = tmp_path / "r2"
+    without.mkdir()
+
+    code = main(["paired", "--baseline", str(with_units), "--candidate", str(without)], env=_LOCAL)
+
+    assert code == 2

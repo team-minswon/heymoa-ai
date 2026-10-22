@@ -73,7 +73,12 @@ def judge_agreement(
 
 def _paired_lines(baseline: Sequence[Path], candidate: Sequence[Path]) -> list[str]:
     """정답 회수·거짓 부재가 주 지표라 앞에 두고, 등급은 보조로 뒤에 둡니다."""
-    if all(ExperimentFolder(folder).units.is_file() for folder in (*baseline, *candidate)):
+    folders = (*baseline, *candidate)
+    matched = [folder for folder in folders if ExperimentFolder(folder).units.is_file()]
+    if matched and len(matched) < len(folders):
+        missing = ", ".join(folder.name for folder in folders if folder not in matched)
+        raise ReportError(f"정답 대조가 없는 폴더가 섞였습니다. 다시 채점합니다: {missing}")
+    if matched:
         return _live_lines(baseline, candidate)
     satisfied, violation = Verdict.SATISFIED.value, Verdict.VIOLATION.value
     recall = sign_test(
