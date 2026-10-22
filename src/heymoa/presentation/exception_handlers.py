@@ -14,6 +14,7 @@ from fastapi.responses import JSONResponse
 from starlette.requests import Request
 from starlette.status import (
     HTTP_400_BAD_REQUEST,
+    HTTP_401_UNAUTHORIZED,
     HTTP_404_NOT_FOUND,
     HTTP_429_TOO_MANY_REQUESTS,
     HTTP_500_INTERNAL_SERVER_ERROR,
@@ -24,15 +25,20 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 from heymoa.application.policies.failures import CAPACITY, DRAINING, INTERNAL, NOT_FOUND, code_of
 from heymoa.application.services.failure_sites import failure_where
 from heymoa.domain.exceptions import CapacityError, DomainError
+from heymoa.presentation.internal_auth import InternalTokenRejectedError
 from heymoa.presentation.schemas.errors import ErrorResponse
 
 __all__ = [
     "INVALID_REQUEST",
+    "UNAUTHORIZED",
     "install",
 ]
 
 INVALID_REQUEST = "INVALID_REQUEST"
 """검증 실패 전용입니다. 도메인 실패의 코드 표는 `policies/failures.py`입니다."""
+
+UNAUTHORIZED = "UNAUTHORIZED"
+"""내부 토큰이 없거나 틀렸습니다. 어느 쪽인지는 응답에 싣지 않습니다."""
 
 logger = logging.getLogger(__name__)
 
@@ -82,6 +88,13 @@ async def _reject_invalid(request: Request, exc: Exception) -> JSONResponse:
     # 이 로그는 30일 남아서 `?token=…`이 한 번 새면 회수할 방법이 없습니다.
     logger.warning("요청 검증에 실패했습니다: %s %s %s", request.method, request.url.path, reason)
     return _error_response(INVALID_REQUEST, reason, HTTP_400_BAD_REQUEST)
+
+
+async def _reject_unauthorized(request: Request, exc: Exception) -> JSONResponse:
+    logger.warning(
+        "내부 토큰을 확인하지 못했습니다: %s %s %s", request.method, request.url.path, exc
+    )
+    return _error_response(UNAUTHORIZED, "내부 토큰이 필요합니다", HTTP_401_UNAUTHORIZED)
 
 
 async def _reply(request: Request, exc: Exception) -> JSONResponse:
@@ -155,6 +168,7 @@ def install(app: FastAPI) -> None:
     """
     app.add_exception_handler(RequestValidationError, _reject_invalid)
     app.add_exception_handler(DomainError, _reply)
+    app.add_exception_handler(InternalTokenRejectedError, _reject_unauthorized)
     app.add_middleware(_ReplyUnexpected)
     _hide_default_422(app)
 

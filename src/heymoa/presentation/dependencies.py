@@ -6,11 +6,17 @@
 
 from typing import Annotated
 
-from fastapi import Depends, Request
+from fastapi import Depends, Request, Security
+from fastapi.security import APIKeyHeader
 
 from heymoa.application.services.chat.chat_message_service import ChatMessageService
 from heymoa.application.services.chat.turn_run_service import TurnRunService
 from heymoa.application.services.prompt_version_service import PromptVersionService
+from heymoa.presentation.internal_auth import (
+    INTERNAL_TOKEN_HEADER,
+    InternalAuth,
+    InternalTokenRejectedError,
+)
 from heymoa.presentation.services import Services
 
 __all__ = [
@@ -18,7 +24,9 @@ __all__ = [
     "ChatDep",
     "PromptsDep",
     "TurnRunServiceDep",
+    "check_internal_token",
     "get_services",
+    "require_internal_token",
 ]
 
 STATE_KEY = "services"
@@ -49,3 +57,42 @@ async def get_prompts(services: ServicesDep) -> PromptVersionService:
 
 
 PromptsDep = Annotated[PromptVersionService, Depends(get_prompts)]
+
+
+_token_header = APIKeyHeader(
+    name=INTERNAL_TOKEN_HEADER, scheme_name="InternalToken", auto_error=False
+)
+"""문서에 보안 스키마로 나갑니다. 항상 막는 경로에만 붙입니다."""
+
+
+async def get_auth(services: ServicesDep) -> InternalAuth:
+    return services.auth
+
+
+AuthDep = Annotated[InternalAuth, Depends(get_auth)]
+
+
+async def require_internal_token(
+    request: Request, auth: AuthDep, provided: Annotated[str | None, Security(_token_header)]
+) -> None:
+    """토큰이 맞지 않으면 설정과 상관없이 막습니다. 새 경로가 처음부터 씁니다."""
+    reason = auth.find_rejection(provided)
+    if reason is not None:
+        auth.report_rejected(_route_of(request), reason, True)
+        raise InternalTokenRejectedError(reason)
+
+
+async def check_internal_token(request: Request, auth: AuthDep) -> None:
+    """설정을 켰을 때만 막고, 꺼져 있으면 보고만 합니다. 헤더 없이 부르던 기존 경로가 씁니다."""
+    reason = auth.find_rejection(request.headers.get(INTERNAL_TOKEN_HEADER))
+    if reason is None:
+        return
+    auth.report_rejected(_route_of(request), reason, auth.enforced)
+    if auth.enforced:
+        raise InternalTokenRejectedError(reason)
+
+
+def _route_of(request: Request) -> str:
+    """경로 템플릿입니다. 실제 경로를 쓰면 채팅 id 마다 지표 계열이 갈립니다."""
+    route = request.scope.get("route")
+    return str(getattr(route, "path", request.url.path))
