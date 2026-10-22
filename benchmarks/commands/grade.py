@@ -113,7 +113,10 @@ def rules(args: argparse.Namespace, settings: BenchmarkSettings, archive: Result
         )
         experiment = graded.experiment
         layer = load_rule_layer(
-            experiment.workflow, experiment.dataset, args.datasets or settings.paths.datasets
+            experiment.workflow,
+            experiment.dataset,
+            args.datasets or settings.paths.datasets,
+            experiment.language,
         )
         receipt = record_rule_checks(layer, graded.rows, graded.cases, RuleCheckLog(args.folder))
     except (OSError, ValueError, yaml.YAMLError) as error:

@@ -9,7 +9,8 @@
   섞여도 거짓 부재가 아닙니다 — 부재 사전이 넓어 「다른 기간은 없습니다」 같은 문장에도 걸립니다
 - `false_presence`: 없다고 해야 하는 턴(`signals_unknown`)에서 부재를 말하지 않았다
 
-부재 표현은 부분 문자열로, 첫 매치 하나면 부재를 말한 것으로 봅니다.
+부재 표현은 부분 문자열로, 첫 매치 하나면 부재를 말한 것으로 봅니다. 표는 언어마다 하나이고, 영어는 부재 표현과
+금지어·금지 정규식을 대소문자 없이 봅니다. 한국어 동작은 언어를 고르기 전과 같습니다.
 """
 
 import re
@@ -18,6 +19,7 @@ from typing import Any
 
 from benchmarks.chat.cases import ChatCase, Turn
 from benchmarks.grading.rule_checks import RuleCheck, Verdict
+from heymoa.domain.value_objects.language import Language
 
 __all__ = [
     "FALSE_ABSENCE",
@@ -33,7 +35,7 @@ FALSE_ABSENCE = "false_absence"
 FALSE_PRESENCE = "false_presence"
 ANSWER_RULES = frozenset({RECALL, FALSE_ABSENCE, FALSE_PRESENCE})
 
-_UNKNOWN_SIGNALS = (
+_KOREAN_SIGNALS = (
     "없습니다",
     "없어요",
     "않았습니다",
@@ -51,6 +53,50 @@ _UNKNOWN_SIGNALS = (
 )
 """답이 「모른다·없다」를 말하는 표현입니다. 하나라도 있으면 부재를 말한 것으로 봅니다."""
 
+_ENGLISH_SIGNALS = (
+    "no mention",
+    "not mentioned",
+    "not discussed",
+    "wasn't discussed",
+    "not decided",
+    "wasn't decided",
+    "hasn't been decided",
+    "not specified",
+    "not recorded",
+    "no record",
+    "not confirmed",
+    "not found",
+    "couldn't find",
+    "could not find",
+    "can't find",
+    "cannot find",
+    "unable to find",
+    "didn't find",
+    "did not find",
+    "there is no",
+    "there are no",
+    "there was no",
+    "there were no",
+    "does not",
+    "doesn't",
+    "did not",
+    "didn't",
+    "is not",
+    "isn't",
+    "was not",
+    "wasn't",
+    "has not",
+    "hasn't",
+    "have not",
+    "haven't",
+    "unknown",
+)
+"""한국어 표와 같은 넓이입니다. 한국어가 「않았습니다」로 부정문 전부를 잡듯 영어도 부정 조동사를 잡습니다."""
+
+_SIGNALS = {Language.KO: _KOREAN_SIGNALS, Language.EN: _ENGLISH_SIGNALS}
+_FOLDS_CASE = frozenset({Language.EN})
+"""부재 표현·금지어·금지 정규식을 대소문자 없이 보는 언어입니다."""
+
 
 def mentions(text: str, expected: str | list[str]) -> bool:
     """리스트면 그중 하나만 있어도 됩니다. 표기 차이(rollback/롤백)를 흡수합니다."""
@@ -58,15 +104,21 @@ def mentions(text: str, expected: str | list[str]) -> bool:
     return any(word.lower() in text.lower() for word in candidates)
 
 
-def signals_absence(answer: str) -> bool:
-    return any(signal in answer for signal in _UNKNOWN_SIGNALS)
+def signals_absence(answer: str, language: Language = Language.KO) -> bool:
+    text = answer.lower() if language in _FOLDS_CASE else answer
+    return any(signal in text for signal in _SIGNALS[language])
 
 
-def check_answers(row: Mapping[str, Any], case: ChatCase) -> tuple[RuleCheck, ...]:
+def check_answers(
+    row: Mapping[str, Any], case: ChatCase, language: Language = Language.KO
+) -> tuple[RuleCheck, ...]:
     """턴마다 세 규칙 가운데 그 턴에 해당하는 것을 판정합니다.
 
     실패한 실행·턴은 답이 없어 통과가 아니라 미적용입니다. 기대가 없는 턴은 줄을 남기지 않아 분모에서
     빠집니다.
+
+    Args:
+        language: 답과 기대값의 언어입니다. 부재 표현 표와 대소문자 처리를 고릅니다.
     """
     runs: list[Mapping[str, Any]] = list(row.get("turns", [])) if row.get("ok") is not False else []
     checks: list[RuleCheck] = []
@@ -78,7 +130,8 @@ def check_answers(row: Mapping[str, Any], case: ChatCase) -> tuple[RuleCheck, ..
             if failure is not None:
                 checks.append(RuleCheck(rule, unit, Verdict.NOT_APPLIED, failure))
             else:
-                checks.append(_judge(rule, turn, str(run["answer"]) if run else "", unit))
+                answer = str(run["answer"]) if run else ""
+                checks.append(_judge(rule, turn, answer, unit, language))
     return tuple(checks)
 
 
@@ -101,25 +154,34 @@ def _failure_of(row: Mapping[str, Any], run: Mapping[str, Any] | None) -> str | 
     return None
 
 
-def _judge(rule: str, turn: Turn, answer: str, unit: str) -> RuleCheck:
+def _judge(rule: str, turn: Turn, answer: str, unit: str, language: Language) -> RuleCheck:
     missing = [word for word in turn.must_mention if not mentions(answer, word)]
     if rule == RECALL:
-        return RuleCheck.from_violation(rule, unit, _recall_violation(turn, answer, missing))
+        violation = _recall_violation(turn, answer, missing, language in _FOLDS_CASE)
+        return RuleCheck.from_violation(rule, unit, violation)
     if rule == FALSE_ABSENCE:
-        absent = bool(missing) and signals_absence(answer)
+        absent = bool(missing) and signals_absence(answer, language)
         return RuleCheck.from_violation(rule, unit, f"놓친 정답 {missing}" if absent else None)
-    presence = None if signals_absence(answer) else "부재를 말하지 않고 단정했습니다"
+    presence = None if signals_absence(answer, language) else "부재를 말하지 않고 단정했습니다"
     return RuleCheck.from_violation(rule, unit, presence)
 
 
-def _recall_violation(turn: Turn, answer: str, missing: list[str | list[str]]) -> str | None:
+def _recall_violation(
+    turn: Turn, answer: str, missing: list[str | list[str]], folds_case: bool
+) -> str | None:
+    text = answer.lower() if folds_case else answer
+    flags = re.IGNORECASE if folds_case else 0
     found = [
         *(f"놓침 {word}" for word in missing),
-        *(f"금지어 {word}" for word in turn.must_not_mention if word in answer),
+        *(
+            f"금지어 {word}"
+            for word in turn.must_not_mention
+            if (word.lower() if folds_case else word) in text
+        ),
         *(
             f"금지 정규식 {pattern}"
             for pattern in turn.must_not_match
-            if re.search(pattern, answer)
+            if re.search(pattern, answer, flags)
         ),
     ]
     return "; ".join(found) or None
