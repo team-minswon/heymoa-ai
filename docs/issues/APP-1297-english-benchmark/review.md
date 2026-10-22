@@ -22,6 +22,6 @@ P2 넷을 모두 받아들여 `c2c9d525a` 에서 고쳤다. 지적마다 실패�
 
 ## 남은 판단
 
-- 구독 학생은 `minimal` 을 `low` 로 옮겨 부른다(gpt-6-luna 가 `minimal` 을 안 받는다). 운영 게이트웨이가 같은 값을 무엇으로 옮기는지는 확인하지 못했다. 하위 이슈의 운영 동등 실행(OpenRouter)이 최종 판정이다
+- 구독 학생은 `minimal` 을 `low` 로 옮겨 부른다(gpt-6-luna 가 `minimal` 을 안 받는다). 운영 게이트웨이(OpenRouter, provider OpenAI)에 같은 live/context 요청을 강도마다 5번 보내 추론 토큰을 쟀다: `none` 0, `minimal` 평균 610(498~679), `low` 평균 601(450~816). 운영도 `minimal` 을 `low` 와 같게 돌려 옮김이 맞다
 - 짝 검사: `test_prompt_versions` 는 통과했다. 나머지 실패(관계 원장·회의 분석 lane)는 이 변경이 없는 `pro-66` 에서도 같게 실패해 로컬 server 이미지(10-16)가 낡은 탓으로 본다. 최신 server 이미지로 `pro-66` → `dev` PR 전에 다시 돈다
 - 영어 `to_judgment` 는 한국어 라벨 값도 그대로 받는다. 판정자 스키마가 이미 영어 라벨로 묶어 실제로 오지 않는다(P3)

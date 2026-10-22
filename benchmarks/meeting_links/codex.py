@@ -28,8 +28,8 @@ _CALLS_PER_SERVER = 200
 
 
 _CODEX_EFFORT = {"minimal": "low"}
-"""Codex 의 gpt-6-luna 가 안 받는 값을 받는 값으로 옮깁니다. 운영은 게이트웨이가 같은 값을 받아 옮기고,
-그 결과가 `none`·`low` 중 무엇인지는 확인하지 못했습니다. 운영 동등 실행(OpenRouter)이 최종 판정입니다."""
+"""Codex 의 gpt-6-luna 가 안 받는 값을 받는 값으로 옮깁니다. 운영 게이트웨이(OpenRouter)도 `minimal` 을
+`low` 와 같은 추론량으로 돌립니다(10-22 실측: 추론 토큰 평균 610·601, `none` 은 0)."""
 
 
 class CodexRegistry:
