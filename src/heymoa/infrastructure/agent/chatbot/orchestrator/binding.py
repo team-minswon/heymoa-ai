@@ -12,6 +12,7 @@ from langchain_core.tools import BaseTool
 
 from heymoa.application.policies.chat import ExplorerSpec, ResolvedProfile
 from heymoa.infrastructure.agent.chatbot.branches.handoff import tool
+from heymoa.infrastructure.agent.chatbot.tool_texts import bindable
 from heymoa.infrastructure.rendering.data_tags import fence
 from heymoa.infrastructure.runtime import AgentContext
 
@@ -37,12 +38,16 @@ class Binding:
         delegations: Sequence[tuple[ExplorerSpec, BaseTool]] = (),
         plan: dict[str, Any] | None = None,
         project_only: frozenset[str] = frozenset(),
+        phrases: Mapping[str, str] | None = None,
     ) -> None:
         """`plan` 은 계획 도구입니다. 맡기는 구조일 때만 옵니다.
 
         `project_only` 는 맡기지 않는 구조에서 선택 프로젝트가 있어야 하는 직결 도구 이름입니다. 맡기는
         구조의 승인 지식 탐색처럼 프로젝트가 없는 턴에는 안 보입니다.
+
+        `phrases` 는 도구 설명을 바꿔 끼울 그 언어의 문구입니다. 비면 한국어 본문 그대로입니다.
         """
+        self._phrases = phrases or {}
         self._profile = profile
         self._direct = list(direct)
         self._project_only = project_only
@@ -65,12 +70,13 @@ class Binding:
             for tool in self._direct
             if tool.name not in self._project_only or context.turn.project_ids
         ]
-        return [
+        tools: list[BaseTool | dict[str, Any]] = [
             *direct,
             *delegations,
             *self._plan,
             *(self._handoffs[provider] for provider in connected),
         ]
+        return bindable(tools, self._phrases)
 
     def integrations(self, context: AgentContext) -> str:
         """provider 마다 연결 여부입니다. 연결된 것은 부를 핸드오프 이름을 같이 적습니다."""

@@ -113,6 +113,7 @@ def build_agent_graph(
             delegations,
             plan_tool() if loops else None,
             _project_only(profile, catalog, deps),
+            deps.phrases,
         ),
         build_retriever(profile.limits, deps),
         profile.limits.history,
@@ -196,6 +197,7 @@ def _build_explorer_loops(
             catalog.build_all_tools(spec.tools, deps),
             catalog,
             replies,
+            deps.phrases,
         )
         for name, spec in profile.delegated().items()
     }

@@ -575,3 +575,12 @@ def test_영어_실험에서_지시문_하나만_주입하면_빠진_것을_막�
     problems = _english_live_problems(tmp_path, {"live/context": "context.md"})
 
     assert any("live/precision" in problem for problem in problems)
+
+
+def test_영어_채팅은_도구_설명_문구가_없으면_막는다(tmp_path: Path) -> None:
+    """도구 설명이 빠진 언어는 한국어 설명으로 물러서지 않고 미리 막습니다."""
+    english = replace(load_policies(), phrases={})
+    experiment = _experiment(language="en", workflow="chat")
+    workspace = _workspace(tmp_path, cassettes=_with_cassette(tmp_path))
+    problems = problems_of(experiment, workspace, english, minimum_samples=_MINIMUM)
+    assert any("chat/tool/transcripts_search" in problem for problem in problems)
