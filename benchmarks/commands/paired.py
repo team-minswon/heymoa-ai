@@ -19,6 +19,7 @@ from benchmarks.report.comparison.paired import (
     case_rule_rates,
     case_unit_rates,
     compare_judges,
+    read_unit_rows,
     sign_test,
     turn_mcnemar,
     turn_rule_mcnemar,
@@ -79,6 +80,9 @@ def _paired_lines(baseline: Sequence[Path], candidate: Sequence[Path]) -> list[s
         missing = ", ".join(folder.name for folder in folders if folder not in matched)
         raise ReportError(f"정답 대조가 없는 폴더가 섞였습니다. 다시 채점합니다: {missing}")
     if matched:
+        versions = {row["gold_version"] for folder in folders for row in read_unit_rows(folder)}
+        if len(versions) > 1:
+            raise ReportError(f"정답 버전이 다른 실행끼리는 비교하지 않습니다: {sorted(versions)}")
         return _live_lines(baseline, candidate)
     satisfied, violation = Verdict.SATISFIED.value, Verdict.VIOLATION.value
     recall = sign_test(

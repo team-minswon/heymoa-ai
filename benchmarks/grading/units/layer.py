@@ -95,7 +95,8 @@ def _summary(
         "proposals": len(faiths),
         "kind_match": sum(1 for u in agreed if u.kind_match),
         "kind_judged": sum(1 for u in agreed if u.kind_match is not None),
-        "missing": sum(1 for u in units if u.verdict is None)
+        # 정답 생성의 교차 판정이 빠진 단위도 이 회차의 빠짐입니다. 분모에서 조용히 빠지면 값이 부풉니다.
+        "missing": sum(1 for u in units if u.verdict is None or u.gold.agreed is None)
         + sum(1 for f in faiths if f.is_missing),
     }
 

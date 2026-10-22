@@ -4,6 +4,8 @@ import json
 from pathlib import Path
 from typing import Any
 
+import pytest
+
 from benchmarks.datasets.translation.case import (
     TranslationPrompts,
     TranslationStatus,
@@ -186,3 +188,53 @@ async def test_한글_칸이_없는_케이스는_번역기를_부르지_않고_�
     result = await translate_case(fake.ask, PROMPTS, document)
 
     assert (result.status, fake.translations) == (TranslationStatus.DONE, 0)
+
+
+async def test_같은_이름의_번역_셋이_있으면_덮어쓰지_않는다(tmp_path: Path) -> None:
+    root = _dataset(tmp_path)
+    (root / "samples" / "tiny-en-1").mkdir()
+
+    with pytest.raises(FileExistsError):
+        await translate_dataset(
+            FakeFamilies(ENGLISH).ask,
+            PROMPTS,
+            root,
+            "tiny-ko-1",
+            "tiny-en-1",
+            TranslationRelease("tr-v1", ""),
+            lambda _name, _result: None,
+        )
+
+
+async def test_샘플이_없는_원천은_거절한다(tmp_path: Path) -> None:
+    root = _dataset(tmp_path)
+    for path in (root / "samples" / "tiny-ko-1").glob("*.json"):
+        path.unlink()
+
+    with pytest.raises(FileNotFoundError):
+        await translate_dataset(
+            FakeFamilies(ENGLISH).ask,
+            PROMPTS,
+            root,
+            "tiny-ko-1",
+            "tiny-en-1",
+            TranslationRelease("tr-v1", ""),
+            lambda _name, _result: None,
+        )
+
+
+async def test_본문이_깨진_케이스는_그_케이스만_실패한다(tmp_path: Path) -> None:
+    root = _dataset(tmp_path)
+    (root / "samples" / "tiny-ko-1" / "s2.json").write_text("{", "utf-8")
+
+    counts = await translate_dataset(
+        FakeFamilies(ENGLISH).ask,
+        PROMPTS,
+        root,
+        "tiny-ko-1",
+        "tiny-en-1",
+        TranslationRelease("tr-v1", ""),
+        lambda _name, _result: None,
+    )
+
+    assert (counts[TranslationStatus.DONE], counts[TranslationStatus.FAILED]) == (1, 1)

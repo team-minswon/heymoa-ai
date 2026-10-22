@@ -266,3 +266,43 @@ async def test_판정자_답의_모양이_틀린_회의는_빠짐으로_남고_�
 
     print((tmp_path / "units.jsonl").read_text())
     assert (outcome.meetings, outcome.missing) == (2, 1)
+
+
+def test_판정_실패_행이_있어도_보고서는_멈추지_않고_값을_비운다(tmp_path: Path) -> None:
+    folder = ExperimentFolder(tmp_path)
+    folder.units.write_text(json.dumps({"case_id": "m1", "error": "KeyError", "missing": 2}) + "\n")
+
+    measures = unit_measures(folder, "general-live-ko-30", Path("datasets"))
+
+    assert all(m.value is None for m in measures)
+
+
+async def test_정답_일치_판정이_빠진_단위는_대조의_빠짐으로_센다(tmp_path: Path) -> None:
+    fake = FakeFamilies(dict.fromkeys(Family, "covered"), dict.fromkeys(Family, "faithful"))
+    undecided = GoldRow("s1", Family.SOL, "core", "DECISION", "u", "standing", agreed=None)
+
+    async def ask(family: Family, system: str, human: str, schema: dict[str, Any]) -> Any:
+        task = "cover" if "covers" in schema["properties"] else "faith"
+        return await fake.ask(family, task, human, schema)
+
+    outcome = await match_folder_units(
+        tmp_path,
+        Gold("gold-v1", {"ES2002a": (undecided,)}),
+        [{"condition": "c", "case_id": "ES2002a", "batches": [{"proposals": [_head("x")]}]}],
+        {"ES2002a": SESSION},
+        ask,
+    )
+
+    assert outcome.missing == 1
+
+
+async def test_충실도_근거는_인용마다_앞_맥락만_싣고_사이_발화는_싣지_않는다() -> None:
+    seen: list[str] = []
+
+    async def ask(family: Family, system: str, human: str, schema: dict[str, Any]) -> Any:
+        seen.append(human)
+        return None
+
+    await match_meeting(ask, PROMPTS, [_head("x", sequences=(1, 5))], SESSION, [])
+
+    assert "2 line 2" not in seen[0]

@@ -38,17 +38,21 @@ def _translate(
         args.version, f"translate {_short(prompts.translate)} · meaning {_short(prompts.meaning)}"
     )
     families = SubscriptionFamilies(settings.unit_judges, _CACHE)
-    counts = asyncio.run(
-        translate_dataset(
-            families.ask,
-            prompts,
-            settings.paths.datasets,
-            args.source,
-            args.target,
-            release,
-            _report,
+    try:
+        counts = asyncio.run(
+            translate_dataset(
+                families.ask,
+                prompts,
+                settings.paths.datasets,
+                args.source,
+                args.target,
+                release,
+                _report,
+            )
         )
-    )
+    except (FileNotFoundError, FileExistsError) as error:
+        print(error)
+        return 2
     print(" · ".join(f"{status.value} {count}" for status, count in counts.items()))
     return 0 if counts[TranslationStatus.FAILED] == 0 else 1
 

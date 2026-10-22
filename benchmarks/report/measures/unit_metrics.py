@@ -26,8 +26,9 @@ def unit_measures(directory: ExperimentFolder, dataset: str, datasets: Path) -> 
     """정답 대조를 한 폴더만 셉니다. 정답이 없는 실행과 비교할 때 행이 한쪽에만 서지 않게 합니다."""
     if not directory.units.is_file():
         return ()
-    rows = [json.loads(line) for line in directory.units.read_text("utf-8").splitlines() if line]
-    missing = sum(row["missing"] for row in rows)
+    lines = [json.loads(line) for line in directory.units.read_text("utf-8").splitlines() if line]
+    missing = sum(row["missing"] for row in lines)
+    rows = [row for row in lines if "error" not in row]
     reason = f"판정 빠짐 {missing}건이라 이 회차를 판정하지 않습니다" if missing else ""
     core = ratio(_sum(rows, "core_covered"), _sum(rows, "core_total"))
     ceiling = _ceiling(dataset, datasets)

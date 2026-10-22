@@ -44,12 +44,27 @@ async def translate_dataset(
     release: TranslationRelease,
     report: Callable[[str, CaseTranslation], None],
 ) -> dict[TranslationStatus, int]:
-    """케이스마다 번역하고 상태별 수를 돌려줍니다. 셋에 든 케이스가 없으면 카드를 쓰지 않습니다."""
+    """케이스마다 번역하고 상태별 수를 돌려줍니다. 셋에 든 케이스가 없으면 카드를 쓰지 않습니다.
+
+    Raises:
+        CardNotFoundError, FileNotFoundError: 원천 카드나 샘플이 없습니다.
+        FileExistsError: 같은 이름의 번역 셋이 이미 있습니다. 탈락한 옛 케이스가 남지 않게 덮어쓰지 않습니다.
+    """
     folder = root / "samples" / source
+    load_card(source, root=root)
     names = sorted(path.stem for path in folder.glob("*.json"))
+    if not names:
+        raise FileNotFoundError(f"번역할 샘플이 없습니다: {folder}")
+    if (root / "samples" / target).exists() or (root / "cards" / f"{target}.yaml").exists():
+        raise FileExistsError(
+            f"번역 셋이 이미 있습니다: {target}. 새 번역 버전은 새 이름으로 씁니다"
+        )
 
     async def one(name: str) -> tuple[str, CaseTranslation]:
-        translated = await translate_case(ask, prompts, _document(folder, name))
+        try:
+            translated = await translate_case(ask, prompts, _document(folder, name))
+        except Exception as error:  # noqa: BLE001 — 케이스 하나의 실패는 그 케이스의 실패입니다
+            translated = CaseTranslation(TranslationStatus.FAILED, None, (type(error).__name__,))
         report(name, translated)
         return name, translated
 

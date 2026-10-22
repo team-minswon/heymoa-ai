@@ -140,7 +140,7 @@ def _evidence(
     )
     if not cited:
         return "(none)"
-    shown = range(cited[0] - _CONTEXT_LINES, cited[-1] + 1)
+    shown = sorted({n for c in cited for n in range(c - _CONTEXT_LINES, c + 1)})
     return "\n".join(f"{n} {said[n]}" for n in shown if n in said)
 
 

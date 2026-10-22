@@ -44,7 +44,11 @@ class SubscriptionFamilies:
         self._gates = {family: asyncio.Semaphore(settings.concurrency) for family in Family}
 
     async def ask(self, family: Family, system: str, human: str, schema: dict[str, Any]) -> Any:
-        model = self._settings.sol_model if family is Family.SOL else self._settings.sonnet_model
+        model = (
+            f"{self._settings.sol_model}/{self._settings.sol_effort}"
+            if family is Family.SOL
+            else self._settings.sonnet_model
+        )
         key = fingerprint(family.value, model, system, human, schema)
         if (cached := self._cache.get(key)) is not None:
             return cached
@@ -52,7 +56,7 @@ class SubscriptionFamilies:
             got = await (
                 self._ask_sol(system, human, schema)
                 if family is Family.SOL
-                else ask_sonnet(system, human, schema, model)
+                else ask_sonnet(system, human, schema, self._settings.sonnet_model)
             )
         if got:
             self._cache.put(key, got)
