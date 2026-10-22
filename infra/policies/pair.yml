@@ -110,3 +110,4 @@ policies:
   agendas: agendas.yml
   live: live.yml
   prompts: prompts
+  phrases: phrases

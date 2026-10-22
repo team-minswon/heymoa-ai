@@ -27,7 +27,7 @@ from benchmarks.datasets.validate import index_path
 from benchmarks.experiment.adapters import ADAPTERS
 from benchmarks.experiment.definition import Experiment, Workflow
 from benchmarks.experiment.overrides import OverrideError, apply_overrides, prompt_file_problems
-from benchmarks.languages import called_prompts, load_language_pack
+from benchmarks.languages import called_phrases, called_prompts, load_language_pack
 from heymoa.domain.value_objects.language import Language
 from heymoa.infrastructure.policies.loading import Policies, load_policies
 
@@ -175,7 +175,7 @@ def _prompt_file_problems(
 
 
 def _language_problems(experiment: Experiment, base: Policies) -> tuple[str, ...]:
-    """한국어가 아닌 실행이 부를 지시문이 그 언어 묶음에 다 있는지 봅니다.
+    """한국어가 아닌 실행이 부를 지시문과 입력 문구가 그 언어 묶음에 다 있는지 봅니다.
 
     **빠진 이름을 한국어로 채우지 않습니다.** 두 언어가 섞인 실행은 그 언어의 기준선이 될 수 없습니다.
     """
@@ -186,8 +186,10 @@ def _language_problems(experiment: Experiment, base: Policies) -> tuple[str, ...
         return (
             f"{experiment.workflow.value} 실행기는 {experiment.language.value} 로 돌 수 없습니다",
         )
-    if missing := sorted(called - base.prompt_fallbacks.keys()):
-        return (f"{experiment.language.value} 지시문 묶음에 없습니다: {', '.join(missing)}",)
+    missing = sorted(called - base.prompt_fallbacks.keys())
+    missing += sorted(called_phrases(experiment.workflow) - base.phrases.keys())
+    if missing:
+        return (f"{experiment.language.value} 묶음에 없습니다: {', '.join(missing)}",)
     return ()
 
 

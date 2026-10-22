@@ -1,8 +1,8 @@
 """안건 확정 호출의 모델 입력 렌더와 출력 스키마입니다. 명제는 `P1…`, 안건은 정수 번호로 부릅니다."""
 
 from collections import Counter
-from collections.abc import Iterable
-from dataclasses import replace
+from collections.abc import Iterable, Mapping
+from dataclasses import dataclass, replace
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, StrictStr
@@ -15,7 +15,7 @@ from heymoa.application.dto.agendas import (
 )
 from heymoa.infrastructure.agent.analysis.outputs.summary_text import clean_summary_text
 
-__all__ = ["SettleOutput", "render_settle_request", "to_summary_answer"]
+__all__ = ["SettleOutput", "SettlePhrases", "render_settle_request", "to_summary_answer"]
 
 _STRICT = ConfigDict(extra="forbid")
 
@@ -106,33 +106,59 @@ def _agenda_title(title: str, prior: dict[str, str]) -> str:
     return shown
 
 
-def render_settle_request(request: SettleRequestDto) -> str:
+@dataclass(frozen=True, slots=True)
+class SettlePhrases:
+    """확정 입력에 코드가 끼우는 문구입니다. 언어마다 `policies/phrases/<언어>.yml` 에서 읽습니다."""
+
+    transcript: str
+    proposals: str
+    evidence_lines: str
+    prior_agendas: str
+    prior_members: str
+    done: str
+    none: str
+
+    @staticmethod
+    def names() -> tuple[str, ...]:
+        """문구 파일에서 읽는 이름입니다. 필드 순서와 같습니다."""
+        return tuple(f"agenda/{field}" for field in SettlePhrases.__dataclass_fields__)
+
+    @classmethod
+    def from_phrases(cls, phrases: Mapping[str, str]) -> "SettlePhrases":
+        """Raises:
+        KeyError: 그 언어의 문구 파일에 확정 문구가 빠졌습니다. 조립할 때 멈춥니다.
+        """
+        return cls(*(phrases[name] for name in cls.names()))
+
+
+def render_settle_request(request: SettleRequestDto, phrases: SettlePhrases) -> str:
     """전사(회의 끝 마무리만) · 요약 목록 · 앞서 정한 안건과 소속 순으로 씁니다.
 
     개수를 머리에 두지 않습니다 — 명제가 늘 때마다 앞부분이 바뀌어 캐시가 깨집니다.
     """
     parts = [
-        _transcript(request),
-        _proposals(request),
-        _prior(request) if request.prior_titles else "",
+        _transcript(request, phrases),
+        _proposals(request, phrases),
+        _prior(request, phrases) if request.prior_titles else "",
     ]
     return "\n\n".join(part for part in parts if part)
 
 
-def _transcript(request: SettleRequestDto) -> str:
+def _transcript(request: SettleRequestDto, phrases: SettlePhrases) -> str:
     if not request.transcript:
         return ""
-    return "전사:\n" + "\n".join(f"{sequence} {text}" for sequence, text in request.transcript)
+    lines = "\n".join(f"{sequence} {text}" for sequence, text in request.transcript)
+    return f"{phrases.transcript}\n{lines}"
 
 
-def _proposals(request: SettleRequestDto) -> str:
+def _proposals(request: SettleRequestDto, phrases: SettlePhrases) -> str:
     rows = (
-        f"P{n} ({p.kind.value}) {p.content} — 근거 줄 "
+        f"P{n} ({p.kind.value}) {p.content} — {phrases.evidence_lines} "
         f"{', '.join(str(s) for s in sorted(p.evidence_sequences))}"
         f"{'' if request.transcript else _evidence(p)}"
         for n, p in enumerate(request.proposals, start=1)
     )
-    return "요약:\n" + "\n".join(rows)
+    return f"{phrases.proposals}\n" + "\n".join(rows)
 
 
 def _evidence(proposal: SettleProposalDto) -> str:
@@ -141,16 +167,16 @@ def _evidence(proposal: SettleProposalDto) -> str:
     return f" {speaker}{proposal.evidence_text}"
 
 
-def _prior(request: SettleRequestDto) -> str:
+def _prior(request: SettleRequestDto, phrases: SettlePhrases) -> str:
     label = {p.id: f"P{n}" for n, p in enumerate(request.proposals, start=1)}
     rows = [
-        f"{n}. {title}{' (완료)' if done else ''}"
+        f"{n}. {title}{f' {phrases.done}' if done else ''}"
         for n, (title, done) in enumerate(request.prior_titles, start=1)
     ]
     members = [f"{label[p]} → {n}" for p, n in request.prior_members if p in label]
     return (
-        "앞서 정한 안건:\n"
+        f"{phrases.prior_agendas}\n"
         + "\n".join(rows)
-        + "\n앞서 정한 소속:\n"
-        + ("\n".join(members) or "(없음)")
+        + f"\n{phrases.prior_members}\n"
+        + ("\n".join(members) or phrases.none)
     )

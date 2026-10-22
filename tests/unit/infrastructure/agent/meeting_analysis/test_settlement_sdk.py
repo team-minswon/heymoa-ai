@@ -15,7 +15,11 @@ from heymoa.application.dto.agendas import (
 )
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.domain.value_objects.proposal import ProposalKind
-from heymoa.infrastructure.agent.agendas.model_io import SettleOutput, to_summary_answer
+from heymoa.infrastructure.agent.agendas.model_io import (
+    SettleOutput,
+    SettlePhrases,
+    to_summary_answer,
+)
 from heymoa.infrastructure.agent.agendas.settler import LangChainAgendaSettler
 from heymoa.infrastructure.llm.prompts import StaticPrompts
 from heymoa.infrastructure.llm.registry import ModelRegistry
@@ -63,6 +67,7 @@ async def test_실시간_기본_확정은_새_영어와_표식_제목의_공백�
             policies.agendas,
             models,
             StaticPrompts(policies.prompt_fallbacks),
+            SettlePhrases.from_phrases(policies.phrases),
             call_site=f"agenda-{phase}",
         )
         answer = await settler.settle_agendas(REQUEST, "live-test")
@@ -123,6 +128,7 @@ async def _sdk_settle(
             policies.agendas.model_copy(update={"empty_attempts": 2}),
             models,
             StaticPrompts(policies.prompt_fallbacks),
+            SettlePhrases.from_phrases(policies.phrases),
             call_site=f"agenda-{phase}",
             answer_reader=reader,
         )

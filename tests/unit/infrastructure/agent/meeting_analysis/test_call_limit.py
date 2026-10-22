@@ -12,6 +12,7 @@ from tests.unit.infrastructure.agent.meeting_analysis.test_meeting_model import 
 
 from heymoa.application.dto.meeting_analysis.input import MeetingInputDto
 from heymoa.application.identifiers.tsid import Tsid
+from heymoa.infrastructure.agent.agendas.model_io import SettlePhrases
 from heymoa.infrastructure.agent.agendas.settler import LangChainAgendaSettler
 from heymoa.infrastructure.agent.analysis.meeting import LangChainMeetingGenerator
 from heymoa.infrastructure.llm.capacity import ModelCallCapacity
@@ -57,6 +58,7 @@ def _calls(model: Model) -> tuple[LangChainMeetingGenerator, LangChainAgendaSett
             policies.agendas,
             registry,
             prompts,
+            SettlePhrases.from_phrases(policies.phrases),
             call_site="agenda-final",
             call_limit=limit,
         ),

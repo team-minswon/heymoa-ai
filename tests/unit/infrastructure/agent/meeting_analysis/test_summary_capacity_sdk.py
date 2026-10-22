@@ -21,7 +21,7 @@ from heymoa.application.dto.agendas import NoteAgendasDto
 from heymoa.application.dto.meeting_analysis.agenda import UnitFailure
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.services.agendas.meeting_settlement import MeetingAgendaSettlement
-from heymoa.infrastructure.agent.agendas.model_io import to_summary_answer
+from heymoa.infrastructure.agent.agendas.model_io import SettlePhrases, to_summary_answer
 from heymoa.infrastructure.agent.agendas.settler import LangChainAgendaSettler
 from heymoa.infrastructure.agent.analysis.agenda_graph import LangGraphAgendaSummarizer
 from heymoa.infrastructure.agent.analysis.meeting import LangChainMeetingGenerator
@@ -88,6 +88,7 @@ async def sdk_summary(
             agendas,
             models,
             prompts,
+            SettlePhrases.from_phrases(policies.phrases),
             call_site="agenda-final",
             call_limit=capacity,
             answer_reader=to_summary_answer,

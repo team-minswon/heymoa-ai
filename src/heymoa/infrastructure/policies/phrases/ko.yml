@@ -1,0 +1,8 @@
+# 모델 입력에 코드가 끼우는 고정 문구입니다. 지시문(`prompts/`)과 달리 DB 버전으로 등록하지 않습니다.
+agenda/transcript: "전사:"
+agenda/proposals: "요약:"
+agenda/evidence_lines: "근거 줄"
+agenda/prior_agendas: "앞서 정한 안건:"
+agenda/prior_members: "앞서 정한 소속:"
+agenda/done: "(완료)"
+agenda/none: "(없음)"
