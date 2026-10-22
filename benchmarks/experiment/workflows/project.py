@@ -20,6 +20,7 @@ from heymoa.application.interfaces.meeting_analysis import MeetingLinker
 from heymoa.infrastructure.agent.analysis.link_graph import LangGraphMeetingLinker
 from heymoa.infrastructure.agent.analysis.meeting import LangChainMeetingGenerator
 from heymoa.infrastructure.llm.prompts import StaticPrompts
+from heymoa.infrastructure.rendering.meeting_summary import SummaryPhrases
 
 _PROJECT_RUN_ID = Tsid(9)
 """요청 본문에 실리지 않아 카세트 키를 바꾸지 않는 프로젝트 실행 id입니다."""
@@ -40,6 +41,7 @@ class ProjectRelationAdapter:
             policies.meeting_analysis,
             run.models,
             StaticPrompts(policies.prompt_fallbacks),
+            summary=SummaryPhrases.from_phrases(policies.phrases, policies.language),
             call_limit=anyio.CapacityLimiter(
                 policies.meeting_analysis.agenda_summary.max_concurrency
             ),

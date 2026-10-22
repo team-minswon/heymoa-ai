@@ -1,6 +1,7 @@
 """SDK의 안건 확정 출력은 새 제목을 구별하고 저장 제목과 첫 답을 보존합니다."""
 
 from dataclasses import replace
+from functools import partial
 from typing import Any
 
 import httpx
@@ -14,6 +15,7 @@ from heymoa.application.dto.agendas import (
     SettleRequestDto,
 )
 from heymoa.application.identifiers.tsid import Tsid
+from heymoa.domain.value_objects.language import Language
 from heymoa.domain.value_objects.proposal import ProposalKind
 from heymoa.infrastructure.agent.agendas.model_io import (
     SettleOutput,
@@ -122,7 +124,11 @@ async def _sdk_settle(
             providers=("openai",),
             http_client=client,
         )
-        reader = to_summary_answer if phase == "final" else SettleOutput.to_answer
+        reader = (
+            partial(to_summary_answer, language=Language.KO)
+            if phase == "final"
+            else SettleOutput.to_answer
+        )
         settler = LangChainAgendaSettler(
             getattr(policies.agendas, phase),
             policies.agendas.model_copy(update={"empty_attempts": 2}),

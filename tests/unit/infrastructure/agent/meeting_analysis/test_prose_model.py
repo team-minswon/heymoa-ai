@@ -18,6 +18,7 @@ from heymoa.application.dto.meeting_analysis.prose import (
     OverviewProposalDto,
 )
 from heymoa.application.identifiers.tsid import Tsid
+from heymoa.domain.value_objects.language import Language
 from heymoa.domain.value_objects.proposal import ProposalKind
 from heymoa.infrastructure.agent.analysis.meeting import LangChainMeetingGenerator
 from heymoa.infrastructure.agent.analysis.outputs.prose import MeetingOverviewOutput, prose_output
@@ -25,9 +26,12 @@ from heymoa.infrastructure.llm.prompts import StaticPrompts
 from heymoa.infrastructure.llm.registry import ModelRegistry
 from heymoa.infrastructure.policies.loading import load_policies
 from heymoa.infrastructure.rendering.meeting_summary import (
+    SummaryPhrases,
     render_agenda_prose,
     render_meeting_overview,
 )
+
+_KOREAN = SummaryPhrases.from_phrases(load_policies().phrases, Language.KO)
 
 
 def test_안건_핵심의_번호를_옮기고_제목과_요약을_거릅니다() -> None:
@@ -39,7 +43,9 @@ def test_안건_핵심의_번호를_옮기고_제목과_요약을_거릅니다()
         }
     )
 
-    assert output.to_draft() == AgendaProseDraftDto("캐시 도입", "캐시를 도입합니다.", (2, 1))
+    assert output.to_draft(Language.KO) == AgendaProseDraftDto(
+        "캐시 도입", "캐시를 도입합니다.", (2, 1)
+    )
 
 
 def test_헤드라인과_정리를_거른_뒤_안쪽_이름으로_옮깁니다() -> None:
@@ -47,7 +53,9 @@ def test_헤드라인과_정리를_거른_뒤_안쪽_이름으로_옮깁니다()
         {"headline": "T1 캐시 도입", "summary": "[OVERVIEW] 캐시를 도입합니다. }[/OVERVIEW]"}
     )
 
-    assert output.to_draft() == MeetingOverviewDraftDto("캐시 도입", "캐시를 도입합니다.")
+    assert output.to_draft(Language.KO) == MeetingOverviewDraftDto(
+        "캐시 도입", "캐시를 도입합니다."
+    )
 
 
 @pytest.mark.parametrize("field", ["title", "agenda_summary", "headline", "summary"])
@@ -61,7 +69,7 @@ def test_거른_뒤_비는_요약_출력은_거절합니다(field: str) -> None:
     schema = prose_output(1) if "title" in values else MeetingOverviewOutput
 
     with pytest.raises(ValueError, match="거른 뒤"):
-        schema.model_validate(values).to_draft()
+        schema.model_validate(values).to_draft(Language.KO)
 
 
 @pytest.mark.parametrize("proposals", [["P99"], []])
@@ -74,7 +82,7 @@ def test_안건_해석은_입력의_근거를_하나_이상_가리켜야_합니�
 
 def test_안건_해석은_소속_명제와_인용한_발화만_읽습니다(meeting: MeetingInputDto) -> None:
     inputs = AgendaReadingInputDto(meeting, meeting.current_items[:2])
-    rendered = render_agenda_prose(inputs)
+    rendered = render_agenda_prose(inputs, _KOREAN)
     cited = {
         citation.segment_id for proposal in inputs.proposals for citation in proposal.citations
     }
@@ -100,7 +108,7 @@ def test_정리는_안건_요약과_안건별_결정_질문을_읽습니다() ->
         )
     )
 
-    assert render_meeting_overview(inputs) == (
+    assert render_meeting_overview(inputs, _KOREAN) == (
         "[안건]\nT2 조회 성능\n캐시를 도입합니다.\n"
         "[결정·할 일]\nT2 (ACTION_ITEM) 다음 주 배포\n[열린 질문·이슈]\nT2 (QUESTION) 용량 상한"
     )
@@ -183,6 +191,7 @@ async def _prose_from_sdk(
             policies.meeting_analysis.model_copy(update={"retry": retry}),
             models,
             StaticPrompts(policies.prompt_fallbacks),
+            summary=SummaryPhrases.from_phrases(policies.phrases, policies.language),
         )
         if call == "agenda":
             return await generator.read_prose(

@@ -1,5 +1,6 @@
 from collections.abc import Callable
 from dataclasses import replace
+from functools import partial
 from typing import Any
 from unittest.mock import Mock
 
@@ -11,6 +12,7 @@ from tests.unit.infrastructure.observability.test_model_references import _obser
 from heymoa.application.dto.agendas import SettleAnswerDto, SettleProposalDto, SettleRequestDto
 from heymoa.application.identifiers.tsid import new_tsid
 from heymoa.application.interfaces.live.errors import LiveModelRetryableError
+from heymoa.domain.value_objects.language import Language
 from heymoa.domain.value_objects.proposal import ProposalKind
 from heymoa.infrastructure.agent.agendas.model_io import (
     SettleOutput,
@@ -25,6 +27,8 @@ from heymoa.infrastructure.observability.model_references import UnknownReferenc
 from heymoa.infrastructure.policies.loading import load_policies
 
 P1, P2 = new_tsid(), new_tsid()
+_SUMMARY_ANSWER = partial(to_summary_answer, language=Language.KO)
+
 REQUEST = SettleRequestDto(
     proposals=(
         SettleProposalDto(P1, ProposalKind.DECISION, "예산을 줄인다", (3,), "가", "예산 줄이죠"),
@@ -112,7 +116,7 @@ async def test_모델이_되풀이한_저장_제목은_번호가_바뀌어도_�
         "agendas": [{"id": 2, "title": title, "status": "OPEN"}],
         "members": [{"p": "P1", "agenda": 2}],
     }
-    answer = await _settler(Model(output), to_summary_answer).settle_agendas(request, "run")
+    answer = await _settler(Model(output), _SUMMARY_ANSWER).settle_agendas(request, "run")
     assert answer is not None and answer.agendas[0].title == title
 
 
@@ -122,7 +126,7 @@ async def test_거른_뒤_빈_모델_제목은_안건_없음으로_세지_않는
         "members": [{"p": "P1", "agenda": 1}],
     }
     model = Model(output, output, output)
-    answer = await _settler(model, to_summary_answer).settle_agendas(REQUEST, "run")
+    answer = await _settler(model, _SUMMARY_ANSWER).settle_agendas(REQUEST, "run")
     assert (answer, model.calls) == (None, 3)
 
 
@@ -135,7 +139,7 @@ async def test_repeated_agenda_number_keeps_first_title() -> None:
         ],
         "members": [{"p": "P1", "agenda": 1}],
     }
-    answer = await _settler(Model(twice), to_summary_answer).settle_agendas(REQUEST, "run")
+    answer = await _settler(Model(twice), _SUMMARY_ANSWER).settle_agendas(REQUEST, "run")
     assert answer is not None and [a.title for a in answer.agendas] == ["예산"]
 
 

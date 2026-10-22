@@ -13,6 +13,7 @@ from heymoa.application.dto.agendas import (
     SettleProposalDto,
     SettleRequestDto,
 )
+from heymoa.domain.value_objects.language import Language
 from heymoa.infrastructure.agent.analysis.outputs.summary_text import clean_summary_text
 
 __all__ = ["SettleOutput", "SettlePhrases", "render_settle_request", "to_summary_answer"]
@@ -69,8 +70,13 @@ class SettleOutput(BaseModel):
         )
 
 
-def to_summary_answer(output: SettleOutput, request: SettleRequestDto) -> SettleAnswerDto:
+def to_summary_answer(
+    output: SettleOutput, request: SettleRequestDto, *, language: Language
+) -> SettleAnswerDto:
     """회의 뒤 SUMMARY의 새 제목만 거르고 저장 제목은 보존합니다.
+
+    Args:
+        language: 회의 언어입니다. 새 제목에서 이 언어와 다른 문자 체계의 문장을 지웁니다.
 
     Raises:
         ValueError: 새 제목을 거른 뒤 내용이 없거나 서로 다른 새 안건의 제목이 같습니다.
@@ -79,7 +85,9 @@ def to_summary_answer(output: SettleOutput, request: SettleRequestDto) -> Settle
     prior = {" ".join(title.split()): title for title, _ in request.prior_titles}
     answer = replace(
         answer,
-        agendas=tuple(replace(a, title=_agenda_title(a.title, prior)) for a in answer.agendas),
+        agendas=tuple(
+            replace(a, title=_agenda_title(a.title, prior, language)) for a in answer.agendas
+        ),
     )
     _validate_new_titles((a.title for a in answer.agendas), request)
     return answer
@@ -96,11 +104,11 @@ def _validate_new_titles(titles: Iterable[str], request: SettleRequestDto) -> No
             raise ValueError("서로 다른 새 안건에 같은 제목을 붙였습니다")
 
 
-def _agenda_title(title: str, prior: dict[str, str]) -> str:
+def _agenda_title(title: str, prior: dict[str, str], language: Language) -> str:
     # 저장된 제목을 되풀이한 답은 보존하고, 모델이 새로 쓴 제목만 거릅니다.
     if saved := prior.get(" ".join(title.split())):
         return saved
-    shown = clean_summary_text(title)
+    shown = clean_summary_text(title, language)
     if title.strip() and not shown:
         raise ValueError("안건 제목을 거른 뒤 내용이 남지 않았습니다")
     return shown
