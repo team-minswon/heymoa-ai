@@ -55,11 +55,12 @@ flowchart LR
 | `benchmarks/datasets/translation/prompts/translate-chat.md` | (신규) | 채팅 케이스 칸 설명. 실시간 `translate.md` 는 지문이 카드에 남아 있어 고치지 않는다 |
 | `benchmarks/chat/runtime/search.py`, `workflows/port.py`·`chat.py`, `experiment/runner.py` | 한글 2·3글자 조각 하나 | 언어별 찾는 법 둘(`lexical-ngram-v1`·`lexical-word-v1`)을 `Language` 로 고르고 manifest `search_double` 에 그 이름을 남긴다. `RunContext` 에 언어 |
 | `benchmarks/chat/answers.py`, `grading/seats.py` | 한국어 부재 표현, 대소문자 구분 금지어 | 언어별 부재 표현 표, 영어 금지어는 대소문자 무시. `load_rule_layer` 가 언어를 받는다 |
-| `infrastructure/agent/chatbot/tool_texts.py` | (신규) | 모델에 묶을 도구(카탈로그 도구·위임·보고·계획·핸드오프)를 OpenAI 모양으로 바꾸고 `description` 을 키(`chat/tool/<이름>`·`chat/tool/<이름>/<스키마 경로>`)로 갈아 끼운다. 그 언어에 키가 하나도 없으면(한국어) 도구를 그대로 넘긴다. 키 목록을 내는 함수가 preflight 와 번역 대상 목록에 같이 쓰인다 |
+| `infrastructure/agent/chatbot/tool_texts.py` | (신규) | 모델에 묶을 도구를 OpenAI 모양으로 바꾸고 `description` 을 키(`chat/tool/<이름>`·`chat/tool/<이름>/<스키마 경로>`)로 갈아 끼운다. 그 언어에 키가 하나도 없으면(한국어) 도구를 그대로 넘긴다 |
+| `benchmarks/languages/calls.py` | 채팅 문구 이름 없음 | `chat_tool_texts` 가 채팅이 묶을 수 있는 도구 전부(카탈로그·보고·계획·핸드오프)의 키와 한국어 본문을 낸다. 번역 대상 목록이자 preflight 대조 이름이다. 도구 선언 모듈을 모두 import 해야 해서 `tool_texts.py` 에 두면 탐색 agent 와 순환한다 |
 | `ToolDeps`, 묶는 세 자리 | 도구를 그대로 `bind_tools` | 문구 묶음을 받아 위 함수를 지난 뒤 묶는다 |
 | `infrastructure/rendering/{notes,project_knowledge,proposals,plan,transcripts}.py` | 모듈 상수·f-string 에 한국어 | 모델이 읽는 문구를 `ChatPhrases`(실시간 `LivePhrases` 와 같은 모양)로 받는다. 한국어는 `phrases/ko.yml` 로 옮기고 렌더 결과는 바이트 동일 |
 | `agent/chatbot/context/{history,situation,sources}.py`, `retrievers/turn_map.py` | 한국어 머리·안내 | 같은 `ChatPhrases` |
-| `benchmarks/languages/calls.py` | 채팅 문구 이름 없음 | `called_phrases(CHAT)` 가 위 두 목록을 낸다. 영어 실행은 하나라도 빠지면 preflight exit 2 |
+| `benchmarks/languages/calls.py`(이어서) | | `called_phrases(CHAT)` 가 도구 문구와 `ko.yml` 의 `chat/` 키를 낸다. 영어 실행은 하나라도 빠지면 preflight exit 2 |
 | `datasets/{cards,index,samples}/*-en*` | (없음) | 번역 셋 원천 8 + 합본 링크 + 보류 40 |
 
 **배치 결정.** 도구 설명은 도구 선언 옆에 한국어로 남기고 묶는 자리에서 바꿔 끼운다. 도구 수백 개의 설명을
@@ -120,7 +121,8 @@ yml 로 옮기면 선언을 읽는 사람이 설명을 못 보고, 실행 쪽 py
 
 ### 10. 영어 지시문 번역과 끝까지 확인(0-5)
 
-- 지시문 키와 4~6단계 키를 sol 초안 → Claude 대조·윤문으로 `en.yml`·정의 폴더 `prompts/` 에 채운 뒤, 케이스 다섯으로 `run`(record) → `grade` → `rules` → `report` 를 돌리고 `requests` 에 한국어가 남지 않았는지 본다. 도구 결과 문구(실패 안내·잘림 안내 등)에 남은 한국어도 여기서 드러나며, 드러나면 같은 통로로 옮긴다
+- 지시문 키와 4~6단계 키를 sol 초안 → Claude 대조·윤문으로 `en.yml`·정의 폴더 `prompts/` 에 채운 뒤, 케이스 다섯으로 `run`(record) → `grade` → `rules` → `report` 를 돌리고 `requests` 에 한국어가 남지 않았는지 본다
+- **도구 결과 문구는 아직 한국어다.** spec 표가 「도구 설명」만 적어 4~6단계는 설명·렌더·맥락까지 옮겼다. 도구가 결과에 붙이는 실패·안내 문장(`tools/heymoa/{reads,writes}.py` 의 `FAILURES`, `tools/notes.py`·`transcripts.py`·`proposals.py` 의 실패 상수, `catalog.TRUNCATED` 등)은 모델이 읽는데 남아 있다. 이 단계의 `requests` 확인에서 드러나므로 같은 통로(`ToolDeps.phrases`)로 옮긴다
 
 ### 11. 기준선 → 개선 → 확정
 
