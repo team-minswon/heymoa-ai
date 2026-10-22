@@ -1,0 +1,83 @@
+{
+  "name": "Scope of Staging Automation Implementation",
+  "why": "Checks whether a separate task mentioned in the deployment meeting is incorrectly linked to carrying out the automation decision.",
+  "utterances": [
+    {
+      "id": "0000000HQE8EH",
+      "sequence": 1,
+      "speaker": "Minhyung",
+      "text": "We’re introducing GitHub Actions for staging only. Production isn’t in scope this time."
+    },
+    {
+      "id": "0000000HQE8EJ",
+      "sequence": 2,
+      "speaker": "Jiwon",
+      "text": "In line with that decision, I’ll create the staging workflow by Friday."
+    },
+    {
+      "id": "0000000HQE8EK",
+      "sequence": 3,
+      "speaker": "Jiwon",
+      "text": "Separately, I’ll submit the corporate card receipt today."
+    },
+    {
+      "id": "0000000HQE8EM",
+      "sequence": 4,
+      "speaker": "Minhyung",
+      "text": "The receipt is unrelated to the deployment work."
+    },
+    {
+      "id": "0000000HQE8EN",
+      "sequence": 5,
+      "speaker": "Jiwon",
+      "text": "We haven’t committed to automating production deployment yet."
+    }
+  ],
+  "proposals": [
+    {
+      "id": "0000000HQE9DS",
+      "revision": 1,
+      "kind": "DECISION",
+      "content": "Introduce GitHub Actions for staging only.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQE8EH",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000HQE9DT",
+      "revision": 1,
+      "kind": "ACTION_ITEM",
+      "content": "Jiwon will create the staging workflow by Friday.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQE8EJ",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000HQE9DV",
+      "revision": 1,
+      "kind": "ACTION_ITEM",
+      "content": "Jiwon will submit the corporate card receipt today.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQE8EK",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    }
+  ]
+}

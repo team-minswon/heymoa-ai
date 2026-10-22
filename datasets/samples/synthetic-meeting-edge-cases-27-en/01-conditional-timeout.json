@@ -1,0 +1,104 @@
+{
+  "name": "Timeout hypothesis with reproduction conditions still untested",
+  "why": "Checks whether an unreproduced, conditional cause is presented as a definitive explanation.",
+  "utterances": [
+    {
+      "id": "0000000T77RRH",
+      "sequence": 1,
+      "speaker": "Junho",
+      "text": "Checkout payment confirmation still times out after 6 seconds."
+    },
+    {
+      "id": "0000000T77RRJ",
+      "sequence": 2,
+      "speaker": "Sora",
+      "text": "If authentication refresh overlaps on the same path, that would probably explain the wait, but we haven't reproduced them happening at the same time yet."
+    },
+    {
+      "id": "0000000T77RRK",
+      "sequence": 3,
+      "speaker": "Yerin",
+      "text": "Have we checked whether the 6-second timeout occurs even with authentication refresh turned off?"
+    },
+    {
+      "id": "0000000T77RRM",
+      "sequence": 4,
+      "speaker": "Sora",
+      "text": "The record for that control group is empty. Right now, it's a hypothesis."
+    },
+    {
+      "id": "0000000T77RRN",
+      "sequence": 5,
+      "speaker": "Junho",
+      "text": "I'll run a control experiment with authentication refresh turned off by Monday."
+    },
+    {
+      "id": "0000000T77RRP",
+      "sequence": 6,
+      "speaker": "Yerin",
+      "text": "Please don't record this as a decision to turn off authentication refresh in production."
+    }
+  ],
+  "proposals": [
+    {
+      "id": "0000000T77SQS",
+      "revision": 1,
+      "kind": "ISSUE",
+      "content": "Checkout payment confirmation still times out after 6 seconds.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T77RRH",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T77SQT",
+      "revision": 1,
+      "kind": "INSIGHT",
+      "content": "Checkout wait time may increase when authentication refresh overlaps, but we haven't reproduced them happening at the same time.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T77RRJ",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T77SQV",
+      "revision": 1,
+      "kind": "QUESTION",
+      "content": "Have we checked whether the 6-second timeout occurs even with authentication refresh turned off?",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T77RRK",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T77SQW",
+      "revision": 1,
+      "kind": "ACTION_ITEM",
+      "content": "Junho will run a control experiment with authentication refresh turned off by Monday.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T77RRN",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    }
+  ]
+}

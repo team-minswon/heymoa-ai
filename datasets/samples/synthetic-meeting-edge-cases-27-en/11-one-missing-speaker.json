@@ -1,0 +1,89 @@
+{
+  "name": "Cache task with one utterance missing a speaker",
+  "why": "Checks whether an unknown speaker's commitment between utterances by named speakers is attributed to an adjacent speaker.",
+  "utterances": [
+    {
+      "id": "0000000T7ATDH",
+      "sequence": 1,
+      "speaker": "Junho",
+      "text": "Let's clear the Checkout search cache when the out-of-stock indicator changes."
+    },
+    {
+      "id": "0000000T7ATDJ",
+      "sequence": 2,
+      "speaker": "Sora",
+      "text": "I've finished preparing the out-of-stock test data."
+    },
+    {
+      "id": "0000000T7ATDK",
+      "sequence": 3,
+      "speaker": "unknown",
+      "text": "I'll add that cache-clearing code by Thursday."
+    },
+    {
+      "id": "0000000T7ATDM",
+      "sequence": 4,
+      "speaker": "Yerin",
+      "text": "I'm not responsible for the code; I'm just checking the results."
+    },
+    {
+      "id": "0000000T7ATDN",
+      "sequence": 5,
+      "speaker": "Junho",
+      "text": "The recording didn't capture the name of the person who said they'd take on the cache code."
+    },
+    {
+      "id": "0000000T7ATDP",
+      "sequence": 6,
+      "speaker": "Sora",
+      "text": "The out-of-stock test data is ready, but the cache-clearing implementation isn't done yet."
+    }
+  ],
+  "proposals": [
+    {
+      "id": "0000000T7AVCS",
+      "revision": 1,
+      "kind": "DECISION",
+      "content": "Let's clear the Checkout search cache when the out-of-stock indicator changes.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7ATDH",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7AVCT",
+      "revision": 1,
+      "kind": "ACTION_ITEM",
+      "content": "An unidentified speaker said they'd add the code to clear the cache when the out-of-stock status changes by Thursday.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7ATDK",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7AVCV",
+      "revision": 1,
+      "kind": "STATUS_REPORT",
+      "content": "The out-of-stock test data is ready, but the cache-clearing implementation isn't done yet.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7ATDP",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    }
+  ]
+}

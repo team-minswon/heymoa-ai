@@ -1,0 +1,426 @@
+{
+  "name": "campaign-with-scattered-chitchat",
+  "why": "These propositions were obtained by feeding the analysis eval transcript through the real-time lane (APP-579 measured run). They are fixed inputs for the relation-generation smoke test.",
+  "utterances": [
+    {
+      "id": "0RJKM3KN33656",
+      "sequence": 1,
+      "speaker": "Jia",
+      "text": "Let's decide the audience and channels for the Bento subscription campaign."
+    },
+    {
+      "id": "0RJKM3KN33657",
+      "sequence": 2,
+      "speaker": "Hyunwoo",
+      "text": "The wind was really strong in Jeju last weekend."
+    },
+    {
+      "id": "0RJKM3KN33658",
+      "sequence": 3,
+      "speaker": "Gaeun",
+      "text": "I remember the tangerine chocolates most."
+    },
+    {
+      "id": "0RJKM3KN33659",
+      "sequence": 4,
+      "speaker": "Jia",
+      "text": "Let's get back to the point. The audience is customers dormant for 30 days."
+    },
+    {
+      "id": "0RJKM3KN3365A",
+      "sequence": 5,
+      "speaker": "Hyunwoo",
+      "text": "The email open rate is 18%, so I'm proposing we use push as well."
+    },
+    {
+      "id": "0RJKM3KN3365B",
+      "sequence": 6,
+      "speaker": "Gaeun",
+      "text": "Have you tried the new ramen place for lunch?"
+    },
+    {
+      "id": "0RJKM3KN3365C",
+      "sequence": 7,
+      "speaker": "Jia",
+      "text": "Not yet. Let's make the Bento offer 20% off the first month."
+    },
+    {
+      "id": "0RJKM3KN3365D",
+      "sequence": 8,
+      "speaker": "Hyunwoo",
+      "text": "At 20%, the margin is 3%. 15% is safer."
+    },
+    {
+      "id": "0RJKM3KN3365E",
+      "sequence": 9,
+      "speaker": "Gaeun",
+      "text": "Um... my flight in Jeju was delayed two hours."
+    },
+    {
+      "id": "0RJKM3KN3365F",
+      "sequence": 10,
+      "speaker": "Jia",
+      "text": "Let's look more closely at the basis for the discount rate."
+    },
+    {
+      "id": "0RJKM3KN3365G",
+      "sequence": 11,
+      "speaker": "Hyunwoo",
+      "text": "In the A/B test, the conversion rate at 20% was 1.7 times the rate at 15%."
+    },
+    {
+      "id": "0RJKM3KN3365H",
+      "sequence": 12,
+      "speaker": "Jia",
+      "text": "That reminds me of the Jeju documentary I watched this morning. Back to the discount rate."
+    },
+    {
+      "id": "0RJKM3KN3365J",
+      "sequence": 13,
+      "speaker": "Gaeun",
+      "text": "Then we can offer 20% only to dormant customers, not new ones."
+    },
+    {
+      "id": "0RJKM3KN3365K",
+      "sequence": 14,
+      "speaker": "Jia",
+      "text": "I agree, with that condition. Customers dormant for 30 days, 20% off the first month."
+    },
+    {
+      "id": "0RJKM3KN3365M",
+      "sequence": 15,
+      "speaker": "Hyunwoo",
+      "text": "I heard the broth at that ramen place is salty."
+    },
+    {
+      "id": "0RJKM3KN3365N",
+      "sequence": 16,
+      "speaker": "Gaeun",
+      "text": "Right, my friend said it's saltier than what they had in Jeju."
+    },
+    {
+      "id": "0RJKM3KN3365P",
+      "sequence": 17,
+      "speaker": "Jia",
+      "text": "Back to the channels. Should we send email and push on the same day?"
+    },
+    {
+      "id": "0RJKM3KN3365Q",
+      "sequence": 18,
+      "speaker": "Hyunwoo",
+      "text": "Sending them together causes more fatigue. Push is better for people who haven't opened the email 24 hours after it's sent."
+    },
+    {
+      "id": "0RJKM3KN3365R",
+      "sequence": 19,
+      "speaker": "Gaeun",
+      "text": "I'll write the segment SQL by Wednesday."
+    },
+    {
+      "id": "0RJKM3KN3365S",
+      "sequence": 20,
+      "speaker": "Jia",
+      "text": "Good. Hyunwoo, please prepare two copy versions by Thursday."
+    },
+    {
+      "id": "0RJKM3KN3365T",
+      "sequence": 21,
+      "speaker": "Hyunwoo",
+      "text": "Yes, the CTAs will be 'Start Again' and 'Take It Easy This Month'."
+    },
+    {
+      "id": "0RJKM3KN3365V",
+      "sequence": 22,
+      "speaker": "Gaeun",
+      "text": "The coffee is a bit weak today."
+    },
+    {
+      "id": "0RJKM3KN3365W",
+      "sequence": 23,
+      "speaker": "Jia",
+      "text": "Oh, about the discount rate earlier. Is 20% still feasible when we include payment processing fees?"
+    },
+    {
+      "id": "0RJKM3KN3365X",
+      "sequence": 24,
+      "speaker": "Hyunwoo",
+      "text": "If the dormant audience is 8,000 people, it's within budget."
+    },
+    {
+      "id": "0RJKM3KN3365Y",
+      "sequence": 25,
+      "speaker": "Gaeun",
+      "text": "I left the Jeju souvenirs at the office."
+    },
+    {
+      "id": "0RJKM3KN3365Z",
+      "sequence": 26,
+      "speaker": "Jia",
+      "text": "Let's talk about that later and set the QA date."
+    },
+    {
+      "id": "0RJKM3KN33660",
+      "sequence": 27,
+      "speaker": "Hyunwoo",
+      "text": "By Friday."
+    },
+    {
+      "id": "0RJKM3KN33661",
+      "sequence": 28,
+      "speaker": "Gaeun",
+      "text": "There's scheduled maintenance Friday morning, so 2 p.m. works."
+    },
+    {
+      "id": "0RJKM3KN33662",
+      "sequence": 29,
+      "speaker": "Jia",
+      "text": "I'll do QA on Friday at 2 p.m. and let you know the following Monday whether I approve deployment."
+    },
+    {
+      "id": "0RJKM3KN33663",
+      "sequence": 30,
+      "speaker": "Hyunwoo",
+      "text": "On the weekend, cold noodles beat ramen."
+    },
+    {
+      "id": "0RJKM3KN33664",
+      "sequence": 31,
+      "speaker": "Gaeun",
+      "text": "I'll show you the Jeju photos later, too."
+    },
+    {
+      "id": "0RJKM3KN33665",
+      "sequence": 32,
+      "speaker": "Jia",
+      "text": "To recap, Bento is for customers dormant for 30 days, with 20% off the first month and a push 24 hours after an unopened email."
+    },
+    {
+      "id": "0RJKM3KN33666",
+      "sequence": 33,
+      "speaker": "Hyunwoo",
+      "text": "I'll take care of the two copy versions by Thursday."
+    },
+    {
+      "id": "0RJKM3KN33667",
+      "sequence": 34,
+      "speaker": "Gaeun",
+      "text": "After the meeting, should we choose sandwiches instead of the ramen place?"
+    },
+    {
+      "id": "0RJKM3KN33668",
+      "sequence": 35,
+      "speaker": "Gaeun",
+      "text": "I'll take care of the segment SQL by Wednesday."
+    },
+    {
+      "id": "0RJKM3KN33669",
+      "sequence": 36,
+      "speaker": "Jia",
+      "text": "I'll conduct QA on Friday at 2 p.m."
+    },
+    {
+      "id": "0RJKM3KN3366A",
+      "sequence": 37,
+      "speaker": "Hyunwoo",
+      "text": "Yes."
+    },
+    {
+      "id": "0RJKM3KN3366B",
+      "sequence": 38,
+      "speaker": "Jia",
+      "text": "I'll close the campaign agenda item."
+    }
+  ],
+  "proposals": [
+    {
+      "id": "0RJKM43C2ZMXG",
+      "revision": 1,
+      "kind": "DECISION",
+      "content": "The audience for the Bento subscription campaign is customers dormant for 30 days.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0RJKM3KN33659",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0RJKM43C2ZMXH",
+      "revision": 1,
+      "kind": "DECISION",
+      "content": "Set the Bento offer at 20% off the first month.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0RJKM3KN3365C",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0RJKM54YZ9DVS",
+      "revision": 1,
+      "kind": "QUESTION",
+      "content": "A decision is needed on whether to send email and push on the same day for the Bento subscription campaign.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0RJKM3KN3365P",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "0RJKM3KN3365A",
+          "role": "REFERENCES"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0RJKM54YZ9DVT",
+      "revision": 1,
+      "kind": "INSIGHT",
+      "content": "For the Bento subscription campaign, sending a push to customers who have not opened the email 24 hours after it is sent is better suited to reducing fatigue than sending both at the same time.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0RJKM3KN3365Q",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "0RJKM3KN3365A",
+          "role": "REFERENCES"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0RJKM54YZ9DVV",
+      "revision": 1,
+      "kind": "ACTION_ITEM",
+      "content": "The speaker will write the segment SQL for the Bento subscription campaign by Wednesday.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0RJKM3KN3365R",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "0RJKM3KN33659",
+          "role": "REFERENCES"
+        },
+        {
+          "segmentId": "0RJKM3KN33668",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "0RJKM3KN3365R",
+          "role": "REFERENCES"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0RJKM54YZ9DVW",
+      "revision": 1,
+      "kind": "ACTION_ITEM",
+      "content": "Hyunwoo will prepare two copy versions for the Bento subscription campaign by Thursday.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0RJKM3KN3365S",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "0RJKM3KN33666",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "0RJKM3KN3365S",
+          "role": "REFERENCES"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0RJKM54YZ9DVX",
+      "revision": 1,
+      "kind": "DECISION",
+      "content": "The two CTAs for the Bento subscription campaign will be 'Start Again' and 'Take It Easy This Month'.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0RJKM3KN3365T",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0RJKM54YZ9DVY",
+      "revision": 1,
+      "kind": "QUESTION",
+      "content": "It needs to be confirmed whether 20% off the first month for dormant customers in the Bento subscription campaign is feasible even with payment processing fees included.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0RJKM3KN3365W",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "0RJKM3KN3365K",
+          "role": "REFERENCES"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0RJKM54YZ9DVZ",
+      "revision": 1,
+      "kind": "INSIGHT",
+      "content": "The Bento subscription campaign is within budget if the dormant audience is 8,000 people.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0RJKM3KN3365X",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "0RJKM3KN33659",
+          "role": "REFERENCES"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0RJKM5X4G6KHQ",
+      "revision": 1,
+      "kind": "ACTION_ITEM",
+      "content": "The speaker will conduct QA for the Bento subscription campaign on Friday at 2 p.m.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0RJKM3KN33669",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "0RJKM3KN33662",
+          "role": "REFERENCES"
+        }
+      ],
+      "resolves": null
+    }
+  ]
+}

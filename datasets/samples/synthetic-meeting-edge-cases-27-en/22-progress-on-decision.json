@@ -1,0 +1,89 @@
+{
+  "name": "Partially Applied Retention Decision",
+  "why": "Checks whether a report that a policy decision has been partially applied is mistakenly linked to the progress of a new task on the same topic.",
+  "utterances": [
+    {
+      "id": "0000000T7E5V1",
+      "sequence": 1,
+      "speaker": "Minhyung",
+      "text": "We decided to retain deployment approval records for 90 days."
+    },
+    {
+      "id": "0000000T7E5V2",
+      "sequence": 2,
+      "speaker": "Jiwon",
+      "text": "That 90-day retention policy has only been applied to staging; production is still using the default setting."
+    },
+    {
+      "id": "0000000T7E5V3",
+      "sequence": 3,
+      "speaker": "Sora",
+      "text": "I'll build the approval record download button by Friday."
+    },
+    {
+      "id": "0000000T7E5V4",
+      "sequence": 4,
+      "speaker": "Minhyung",
+      "text": "The report that it was applied to staging isn't a progress report on the download button, right?"
+    },
+    {
+      "id": "0000000T7E5V5",
+      "sequence": 5,
+      "speaker": "Jiwon",
+      "text": "Right. I was only reporting where the retention policy has been applied."
+    },
+    {
+      "id": "0000000T7E5V6",
+      "sequence": 6,
+      "speaker": "Sora",
+      "text": "Work on the button hasn't started yet."
+    }
+  ],
+  "proposals": [
+    {
+      "id": "0000000T7E6T9",
+      "revision": 1,
+      "kind": "DECISION",
+      "content": "We decided to retain deployment approval records for 90 days.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7E5V1",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7E6TA",
+      "revision": 1,
+      "kind": "STATUS_REPORT",
+      "content": "That 90-day retention policy has only been applied to staging; production is still using the default setting.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7E5V2",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7E6TB",
+      "revision": 1,
+      "kind": "ACTION_ITEM",
+      "content": "Sora will build the approval record download button by Friday.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7E5V3",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    }
+  ]
+}

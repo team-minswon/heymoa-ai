@@ -1,0 +1,96 @@
+{
+  "why": "Checks whether a personal running record is linked to a performance decision based on the same number and language about improvement.",
+  "expectKeys": {
+    "pairs": "Requires one of the specified kinds in the source→target direction. required=true means mandatory. It does not categorically prohibit other relationships that are not specified.",
+    "judgments": "Requires the judgments in the specified set. Changing UNCERTAIN to PROPOSED is a failure.",
+    "citations_any": "Requires at least one of these utterance IDs as a citation for the relationship. Evidence outside the input is prohibited.",
+    "forbid": "Prohibits all relationships between these two propositions, regardless of kind or direction.",
+    "exclude": "Exclude propositions in relations.exclude from both ends of relationships and from contextual explanations. Exclude summary.must_exclude from both summary references and content.",
+    "evaluation": "Evaluate the relevant dimension using at least one of the proposals as evidence. All semantic propositions in must_mention must be satisfied, and the meanings in must_not_mention must not be asserted. This is not a string-match check.",
+    "summary": "Each array in same_cluster must be in the same final cluster, and each pair in different_cluster must be in different final clusters. For must_include, both the meaning and the proposition reference must remain in a sentence or unresolved-items list.",
+    "summary_extra": "orphan_components are clusters without an agenda root. min_clusters is the minimum number of final clusters. partition_members are members that must each appear exactly once after partitioning, and shared_agenda is the common root of the subclusters. noncore_proposals may remain in the structure but must not be promoted to a core topic or lead. must_not_mention denotes prohibited semantic propositions."
+  },
+  "relations": {
+    "pairs": [
+      {
+        "source": "0000000T7CZRA",
+        "target": "0000000T7CZR9",
+        "kinds": [
+          "BELONGS_TO"
+        ],
+        "required": true,
+        "judgments": [
+          "PROPOSED"
+        ],
+        "citations_any": [
+          "0000000T7CYS2"
+        ]
+      },
+      {
+        "source": "0000000T7CZRA",
+        "target": "0000000T7CZRC",
+        "kinds": [
+          "EXECUTES"
+        ],
+        "required": true,
+        "judgments": [
+          "PROPOSED"
+        ],
+        "citations_any": [
+          "0000000T7CYS4"
+        ]
+      }
+    ],
+    "forbid": [
+      [
+        "0000000T7CZRB",
+        "0000000T7CZR9"
+      ],
+      [
+        "0000000T7CZRB",
+        "0000000T7CZRA"
+      ],
+      [
+        "0000000T7CZRB",
+        "0000000T7CZRC"
+      ],
+      [
+        "0000000T7CZRD",
+        "0000000T7CZR9"
+      ],
+      [
+        "0000000T7CZRD",
+        "0000000T7CZRA"
+      ],
+      [
+        "0000000T7CZRD",
+        "0000000T7CZRC"
+      ]
+    ],
+    "exclude": []
+  },
+  "evaluation": [],
+  "summary": {
+    "same_cluster": [
+      [
+        "0000000T7CZRA",
+        "0000000T7CZRC"
+      ]
+    ],
+    "different_cluster": [],
+    "must_include": [
+      "0000000T7CZRA",
+      "0000000T7CZRC"
+    ],
+    "must_exclude": [],
+    "must_not_mention": [
+      "running",
+      "Search performance improved by 12%.",
+      "The search-limiting task will be finished within 30 minutes."
+    ],
+    "noncore_proposals": [
+      "0000000T7CZRB",
+      "0000000T7CZRD"
+    ]
+  }
+}

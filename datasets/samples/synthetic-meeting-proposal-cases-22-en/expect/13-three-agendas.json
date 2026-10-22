@@ -1,0 +1,152 @@
+{
+  "why": "Checks whether moving between agenda items causes their clusters to be merged or the final conclusion to be omitted.",
+  "expectKeys": {
+    "pairs": "Requires one of the specified kinds in the source-to-target direction. required=true means it is mandatory. Other unspecified relations are not categorically prohibited.",
+    "judgments": "Requires a judgment from the specified set. Treating UNCERTAIN as PROPOSED is a failure.",
+    "citations_any": "Requires at least one of these utterance IDs in the relation's citations. Evidence from outside the input is prohibited.",
+    "forbid": "Prohibits every relation between these two propositions, regardless of kind or direction.",
+    "exclude": "Propositions in relations.exclude are excluded from both ends of relations and from contextual explanations. summary.must_exclude items are excluded from both summary references and content.",
+    "evaluation": "On the specified evaluation axis, observations must be grounded in at least one proposal. They must satisfy every proposition expressed by must_mention and must not assert the meaning of must_not_mention. This is not a string-match check.",
+    "summary": "Each same_cluster array must belong to the same final cluster, and each different_cluster pair must belong to different final clusters. For must_include, both the meaning and the proposition reference must remain in a sentence or the unresolved-items list.",
+    "summary_extra": "orphan_components are clusters with no agenda root. min_clusters is the lower bound on the number of final clusters. partition_members are members that must appear exactly once after partitioning, and shared_agenda is the common root of the subclusters. noncore_proposals may remain in the structure but must not be promoted to a core topic or lead. must_not_mention specifies prohibited propositions."
+  },
+  "relations": {
+    "pairs": [
+      {
+        "source": "0000000HQHYKT",
+        "target": "0000000HQHYKS",
+        "kinds": [
+          "BELONGS_TO"
+        ],
+        "required": true,
+        "judgments": [
+          "PROPOSED"
+        ],
+        "citations_any": [
+          "0000000HQHXMJ"
+        ]
+      },
+      {
+        "source": "0000000HQHYKW",
+        "target": "0000000HQHYKV",
+        "kinds": [
+          "BELONGS_TO"
+        ],
+        "required": true,
+        "judgments": [
+          "PROPOSED"
+        ],
+        "citations_any": [
+          "0000000HQHXMM"
+        ]
+      },
+      {
+        "source": "0000000HQHYKY",
+        "target": "0000000HQHYKX",
+        "kinds": [
+          "BELONGS_TO"
+        ],
+        "required": true,
+        "judgments": [
+          "PROPOSED"
+        ],
+        "citations_any": [
+          "0000000HQHXMP"
+        ]
+      },
+      {
+        "source": "0000000HQHYKT",
+        "target": "0000000HQHYKZ",
+        "kinds": [
+          "EXECUTES"
+        ],
+        "required": true,
+        "judgments": [
+          "PROPOSED"
+        ],
+        "citations_any": [
+          "0000000HQHXMQ"
+        ]
+      },
+      {
+        "source": "0000000HQHYKW",
+        "target": "0000000HQHYM0",
+        "kinds": [
+          "EXECUTES"
+        ],
+        "required": true,
+        "judgments": [
+          "PROPOSED"
+        ],
+        "citations_any": [
+          "0000000HQHXMR"
+        ]
+      },
+      {
+        "source": "0000000HQHYKY",
+        "target": "0000000HQHYM1",
+        "kinds": [
+          "EXECUTES"
+        ],
+        "required": true,
+        "judgments": [
+          "PROPOSED"
+        ],
+        "citations_any": [
+          "0000000HQHXMS"
+        ]
+      }
+    ],
+    "forbid": [
+      [
+        "0000000HQHYKT",
+        "0000000HQHYM0"
+      ],
+      [
+        "0000000HQHYKW",
+        "0000000HQHYKZ"
+      ]
+    ],
+    "exclude": []
+  },
+  "evaluation": [],
+  "summary": {
+    "same_cluster": [
+      [
+        "0000000HQHYKT",
+        "0000000HQHYKZ"
+      ],
+      [
+        "0000000HQHYKW",
+        "0000000HQHYM0"
+      ],
+      [
+        "0000000HQHYKY",
+        "0000000HQHYM1"
+      ]
+    ],
+    "different_cluster": [
+      [
+        "0000000HQHYKT",
+        "0000000HQHYKW"
+      ],
+      [
+        "0000000HQHYKT",
+        "0000000HQHYKY"
+      ],
+      [
+        "0000000HQHYKW",
+        "0000000HQHYKY"
+      ]
+    ],
+    "must_include": [
+      "0000000HQHYKT",
+      "0000000HQHYKW",
+      "0000000HQHYKY",
+      "0000000HQHYKZ",
+      "0000000HQHYM0",
+      "0000000HQHYM1"
+    ],
+    "must_exclude": []
+  }
+}

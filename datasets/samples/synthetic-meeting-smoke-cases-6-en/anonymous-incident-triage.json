@@ -1,0 +1,368 @@
+{
+  "name": "anonymous-incident-triage",
+  "why": "These propositions were obtained by running the analysis eval transcript through the real-time lane (APP-577 measured run). They are fixed inputs for the relationship and summary smoke tests.",
+  "utterances": [
+    {
+      "id": "0RJM790TTR8N2",
+      "sequence": 1,
+      "speaker": "Junho",
+      "text": "Let's triage the Checkout API 502 incident."
+    },
+    {
+      "id": "0RJM790TTR8N3",
+      "sequence": 2,
+      "speaker": "unknown",
+      "text": "The error rate started rising at 9:12 a.m."
+    },
+    {
+      "id": "0RJM790TTR8N4",
+      "sequence": 3,
+      "speaker": "Yerin",
+      "text": "The gateway logs show upstream resets."
+    },
+    {
+      "id": "0RJM790TTR8N5",
+      "sequence": 4,
+      "speaker": "unknown",
+      "text": "The deployment finished at 8:50 a.m., and the version is 3.7.2."
+    },
+    {
+      "id": "0RJM790TTR8N6",
+      "sequence": 5,
+      "speaker": "unknown",
+      "text": "The DB connection pool reached 80%, but it wasn't exhausted."
+    },
+    {
+      "id": "0RJM790TTR8N7",
+      "sequence": 6,
+      "speaker": "Sora",
+      "text": "I'll compare the gateway timeout settings by 4 p.m. today."
+    },
+    {
+      "id": "0RJM790TTR8N8",
+      "sequence": 7,
+      "speaker": "unknown",
+      "text": "Two pods restarted during the 'upstream reset' period."
+    },
+    {
+      "id": "0RJM790TTR8N9",
+      "sequence": 8,
+      "speaker": "Junho",
+      "text": "We don't know yet what caused the restarts."
+    },
+    {
+      "id": "0RJM790TTR8NA",
+      "sequence": 9,
+      "speaker": "unknown",
+      "text": "The memory graph suddenly cuts off at 70%, so we don't have a reading."
+    },
+    {
+      "id": "0RJM790TTR8NB",
+      "sequence": 10,
+      "speaker": "Yerin",
+      "text": "I'll check the diff between 3.7.1 and 3.7.2 by 3 p.m. today."
+    },
+    {
+      "id": "0RJM790TTR8NC",
+      "sequence": 11,
+      "speaker": "unknown",
+      "text": "After the rollback, the 502 rate dropped to 0.2%."
+    },
+    {
+      "id": "0RJM790TTR8ND",
+      "sequence": 12,
+      "speaker": "Junho",
+      "text": "So a connection to the new version seems likely, but let's not call it certain."
+    },
+    {
+      "id": "0RJM790TTR8NE",
+      "sequence": 13,
+      "speaker": "unknown",
+      "text": "Oh, about the pool I mentioned earlier. The read replica was at 35%."
+    },
+    {
+      "id": "0RJM790TTR8NF",
+      "sequence": 14,
+      "speaker": "Sora",
+      "text": "It's hard to say changing the timeout alone fixed it."
+    },
+    {
+      "id": "0RJM790TTR8NG",
+      "sequence": 15,
+      "speaker": "Yerin",
+      "text": "The lunch tteokbokki order notification just came in. Let's get back to the incident."
+    },
+    {
+      "id": "0RJM790TTR8NH",
+      "sequence": 16,
+      "speaker": "unknown",
+      "text": "The logs right before the pod shut down are cut off in the middle, so OOM ki... maybe not."
+    },
+    {
+      "id": "0RJM790TTR8NJ",
+      "sequence": 17,
+      "speaker": "Junho",
+      "text": "The current decision is to stay on 3.7.1."
+    },
+    {
+      "id": "0RJM790TTR8NK",
+      "sequence": 18,
+      "speaker": "unknown",
+      "text": "The customer retry success rate was 88%."
+    },
+    {
+      "id": "0RJM790TTR8NM",
+      "sequence": 19,
+      "speaker": "Yerin",
+      "text": "I'll also look at the connection termination code in the diff."
+    },
+    {
+      "id": "0RJM790TTR8NN",
+      "sequence": 20,
+      "speaker": "Sora",
+      "text": "I'll share only the results of the settings comparison."
+    },
+    {
+      "id": "0RJM790TTR8NP",
+      "sequence": 21,
+      "speaker": "Junho",
+      "text": "Let's record three things—Checkout API, 3.7.2, and the rollback—and wrap up."
+    }
+  ],
+  "proposals": [
+    {
+      "id": "0RJM79SK5Y92A",
+      "revision": 1,
+      "kind": "STATUS_REPORT",
+      "content": "The Checkout API error rate began rising at 9:12 a.m.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0RJM790TTR8N3",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0RJM79SK5Y92B",
+      "revision": 1,
+      "kind": "STATUS_REPORT",
+      "content": "Upstream resets were confirmed in the Checkout API gateway logs.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0RJM790TTR8N4",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0RJM79SK5Y92C",
+      "revision": 1,
+      "kind": "STATUS_REPORT",
+      "content": "The Checkout API deployment finished at 8:50 a.m., and the version was 3.7.2.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0RJM790TTR8N5",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0RJM79SK5Y92D",
+      "revision": 1,
+      "kind": "STATUS_REPORT",
+      "content": "Checkout API DB connection pool usage rose to 80%, but the pool was not exhausted.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0RJM790TTR8N6",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0RJM79SK5Y92E",
+      "revision": 1,
+      "kind": "ACTION_ITEM",
+      "content": "The speaker will compare the gateway timeout settings by 4 p.m. today.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0RJM790TTR8N7",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0RJM79SK5Y92F",
+      "revision": 1,
+      "kind": "STATUS_REPORT",
+      "content": "Two Checkout API pods restarted during the upstream reset period.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0RJM790TTR8N8",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0RJM79SK5Y92G",
+      "revision": 1,
+      "kind": "ISSUE",
+      "content": "The cause of the two Checkout API pod restarts has not yet been determined.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0RJM790TTR8N9",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0RJM7AG4JJTB2",
+      "revision": 2,
+      "kind": "ACTION_ITEM",
+      "content": "The speaker will also check the connection termination code in the diff between Checkout API versions 3.7.1 and 3.7.2 by 3 p.m. today.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0RJM790TTR8NB",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "0RJM790TTR8NM",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "0RJM790TTR8NM",
+          "role": "REFUTES"
+        },
+        {
+          "segmentId": "0RJM790TTR8NB",
+          "role": "REFERENCES"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0RJM7AG4JJTB3",
+      "revision": 1,
+      "kind": "STATUS_REPORT",
+      "content": "After the rollback, the Checkout API 502 rate dropped to 0.2%.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0RJM790TTR8NC",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0RJM7AG4JJTB4",
+      "revision": 1,
+      "kind": "STATUS_REPORT",
+      "content": "Checkout API read replica connection pool usage was 35%.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0RJM790TTR8NE",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "0RJM790TTR8N6",
+          "role": "REFERENCES"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0RJM7B5H69GPJ",
+      "revision": 1,
+      "kind": "DECISION",
+      "content": "The current decision is to keep Checkout API on version 3.7.1.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0RJM790TTR8NJ",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0RJM7B5H69GPK",
+      "revision": 1,
+      "kind": "STATUS_REPORT",
+      "content": "The Checkout API customer retry success rate was 88%.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0RJM790TTR8NK",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0RJM7B5H69GPM",
+      "revision": 1,
+      "kind": "ACTION_ITEM",
+      "content": "The speaker will also check the connection termination code in the diff between Checkout API versions 3.7.1 and 3.7.2 by 3 p.m. today.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0RJM790TTR8NM",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "0RJM790TTR8NB",
+          "role": "REFERENCES"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0RJM7B5H69GPN",
+      "revision": 1,
+      "kind": "ACTION_ITEM",
+      "content": "The speaker will share only the results of the Checkout API gateway timeout settings comparison.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0RJM790TTR8NN",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "0RJM790TTR8N7",
+          "role": "REFERENCES"
+        }
+      ],
+      "resolves": null
+    }
+  ]
+}

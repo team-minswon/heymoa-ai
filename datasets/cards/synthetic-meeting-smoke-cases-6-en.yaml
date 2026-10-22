@@ -1,0 +1,27 @@
+access: public
+collected_by: 실시간 lane 산출을 굳힘
+description: '`synthetic-meeting-smoke-cases-6` 를 영어로 옮긴 번역 셋입니다. 원본의 설명은 원본 카드에 있습니다.
+
+  - language: en
+
+  - translated_from: synthetic-meeting-smoke-cases-6 (c0503530e459)
+
+  - translation: tr-v1
+
+  - translation_prompts: translate c490b6d11310 · meaning a1c0ebe5e2c1
+
+  - cases: 6 / 6
+
+  '
+fetch: 본문은 datasets/samples/synthetic-meeting-smoke-cases-6-en 에 커밋돼 있습니다. `python
+  -m benchmarks translate synthetic-meeting-smoke-cases-6 synthetic-meeting-smoke-cases-6-en`
+  로 다시 만듭니다
+format: json
+license: 내부 합성. 재배포 제한 없음
+name: synthetic-meeting-smoke-cases-6-en
+redistributable: true
+size: 6
+source: 합성 회의 여섯을 실시간 lane 에 흘려 나온 명제를 굳힌 회의 분석 smoke 픽스처입니다(tests/evaluation/meeting_analysis/test_relations_smoke.py).
+tier: bronze
+unit: case
+visibility: full
