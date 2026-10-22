@@ -238,3 +238,114 @@ async def test_본문이_깨진_케이스는_그_케이스만_실패한다(tmp_p
     )
 
     assert (counts[TranslationStatus.DONE], counts[TranslationStatus.FAILED]) == (1, 1)
+
+
+CHAT = {
+    "case": {
+        "name": "러너 예산",
+        "note_bodies": {
+            "N1": {"transcript": ["지원: 러너 예산은 미정입니다.", "민형: 두 대로 시작합니다."]}
+        },
+        "search_hits": [
+            {"noteId": "N1", "text": "지원: 러너 예산은 미정입니다.\n민형: 두 대로 시작합니다."}
+        ],
+        "turns": [
+            {
+                "user": "러너 예산을 알려 주세요.",
+                "expect": {"must_mention": [["미정", "정해지지"]], "must_not_match": [r"\d+\s*원"]},
+            }
+        ],
+    },
+    "expect": None,
+}
+CHAT_ENGLISH = {
+    "러너 예산": "Runner budget",
+    "지원: 러너 예산은 미정입니다.": "Jiwon: The runner budget is undecided.",
+    "민형: 두 대로 시작합니다.": "Minhyung: We start with two.",
+    "러너 예산을 알려 주세요.": "What is the runner budget?",
+    "미정": "undecided",
+    "정해지지": "not set",
+    r"\d+\s*원": r"\d+\s*(?:won|KRW)",
+}
+
+
+class CountingFamilies(FakeFamilies):
+    """번역기에 실린 줄을 모두 남깁니다."""
+
+    def __init__(self, table: dict[str, str]) -> None:
+        super().__init__(table)
+        self.items: list[str] = []
+
+    async def ask(self, family: Family, system: str, human: str, schema: dict[str, Any]) -> Any:
+        if system == "translate":
+            self.items += [line.split(" ", 2)[2] for line in human.splitlines()[1:] if line]
+        return await super().ask(family, system, human, schema)
+
+
+async def test_검색_결과와_전사의_같은_줄은_한_번만_옮겨_같은_번역을_받는다() -> None:
+    fake = CountingFamilies(CHAT_ENGLISH)
+
+    result = await translate_case(fake.ask, PROMPTS, CHAT)
+
+    assert result.document is not None and result.document["case"]["search_hits"][0]["text"] == (
+        "Jiwon: The runner budget is undecided.\nMinhyung: We start with two."
+    )
+    assert fake.items.count("지원: 러너 예산은 미정입니다.") == 1
+
+
+async def test_기대_문구_묶음은_하나만_영어_근거에_있으면_된다() -> None:
+    result = await translate_case(FakeFamilies(CHAT_ENGLISH).ask, PROMPTS, CHAT)
+
+    assert result.status is TranslationStatus.DONE
+
+
+async def test_읽히지_않는_금지_정규식은_다시_번역하고_끝내_깨지면_실패다() -> None:
+    fake = FakeFamilies(CHAT_ENGLISH | {r"\d+\s*원": r"\d+\s*(won"})
+
+    result = await translate_case(fake.ask, PROMPTS, CHAT)
+
+    assert (result.status, fake.translations) == (TranslationStatus.FAILED, 2)
+
+
+async def test_긴_케이스는_묶음으로_나눠_부르고_다시_부를_때는_걸린_묶음만_부른다(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr("benchmarks.datasets.translation.case._CHUNK_CHARS", 20)
+    fake = FakeFamilies(CHAT_ENGLISH | {"러너 예산을 알려 주세요.": "What is 러너 budget?"})
+
+    result = await translate_case(fake.ask, PROMPTS, CHAT)
+
+    # 묶음 다섯을 한 번씩, 한글이 남은 질문 묶음만 한 번 더 부릅니다.
+    assert (result.status, fake.translations) == (TranslationStatus.FAILED, 6)
+
+
+class FlakyFamilies(FakeFamilies):
+    """질문 줄을 처음 한 번만 한글이 남게 옮기고, 의미 대조에 실린 줄을 남깁니다."""
+
+    def __init__(self, table: dict[str, str]) -> None:
+        super().__init__(table)
+        self.flaked = False
+        self.checked: list[str] = []
+
+    async def ask(self, family: Family, system: str, human: str, schema: dict[str, Any]) -> Any:
+        if system == "meaning":
+            self.checked += [
+                line.split(" KO: ")[1].split(" || ")[0] for line in human.splitlines()[1:]
+            ]
+        got = await super().ask(family, system, human, schema)
+        if system == "translate" and "러너 예산을 알려 주세요." in human and not self.flaked:
+            self.flaked = True
+            return {"translations": [{**item, "text": "러너?"} for item in got["translations"]]}
+        return got
+
+
+async def test_한_묶음만_다시_옮겨도_다른_묶음의_의미_대조를_빠뜨리지_않는다(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr("benchmarks.datasets.translation.case._CHUNK_CHARS", 20)
+    fake = FlakyFamilies(CHAT_ENGLISH)
+
+    result = await translate_case(fake.ask, PROMPTS, CHAT)
+
+    assert result.status is TranslationStatus.DONE
+    assert "지원: 러너 예산은 미정입니다." in fake.checked

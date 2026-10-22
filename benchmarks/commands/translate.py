@@ -25,6 +25,11 @@ def add_translate(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("source", help="번역할 샘플 데이터셋 카드 이름입니다")
     parser.add_argument("target", help="번역 셋 이름입니다(`-ko` → `-en`, 없으면 끝에 `-en`)")
     parser.add_argument("--version", required=True, help="번역 버전입니다(tr-v1 …)")
+    parser.add_argument(
+        "--prompt",
+        default="translate",
+        help="번역 지시문 파일 이름입니다. 채팅 케이스는 translate-chat 입니다",
+    )
     parser.set_defaults(handler=_translate)
 
 
@@ -32,7 +37,8 @@ def _translate(
     args: argparse.Namespace, settings: BenchmarkSettings, _archive: ResultArchive
 ) -> int:
     prompts = TranslationPrompts(
-        (_PROMPTS / "translate.md").read_text("utf-8"), (_PROMPTS / "meaning.md").read_text("utf-8")
+        (_PROMPTS / f"{args.prompt}.md").read_text("utf-8"),
+        (_PROMPTS / "meaning.md").read_text("utf-8"),
     )
     release = TranslationRelease(
         args.version, f"translate {_short(prompts.translate)} · meaning {_short(prompts.meaning)}"
