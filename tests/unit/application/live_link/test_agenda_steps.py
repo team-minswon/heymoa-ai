@@ -27,9 +27,6 @@ class _Failing:
     async def settle(self, note: DueNoteDto) -> NoteAgendasDto | None:
         raise self.error
 
-    async def settle_closing(self, note: DueNoteDto) -> NoteAgendasDto | None:
-        raise self.error
-
     async def apply(self, note_id: object, agendas: NoteAgendasDto) -> NoteAgendasDto:
         raise self.error
 
@@ -66,8 +63,7 @@ async def test_쓰기의_일시_장애는_올린다() -> None:
         await _steps(NoteAgendasError("503")).apply(NOTE.note_id, AGENDAS)
 
 
-async def test_끝_마무리의_일시_장애는_다시_하지_않고_소비한다() -> None:
-    """긴 회의의 전사 전체가 시한을 넘기면 다시 해도 넘깁니다. 회의 뒤 확정이 받칩니다."""
+async def test_끝난_회의의_일시_장애도_회의_중처럼_올린다() -> None:
     ended = DueNoteDto(NOTE.note_id, 8, 120, ended=True)
-    step = await _steps(TimeoutError()).settle(ended)
-    assert (step.agendas, step.consumed) == (None, "TimeoutError")
+    with pytest.raises(NoteAgendasError):
+        await _steps(NoteAgendasError("503")).settle(ended)

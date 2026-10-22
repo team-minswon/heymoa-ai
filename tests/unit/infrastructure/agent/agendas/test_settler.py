@@ -144,14 +144,6 @@ def test_render_lists_prior_agendas_and_members() -> None:
     )
 
 
-def test_전사를_실으면_전사가_먼저이고_요약에는_근거_줄_번호만_붙는다() -> None:
-    """끝 마무리는 전사 전체를 읽으므로 근거 발화를 줄 옆에 겹쳐 싣지 않습니다."""
-    request = replace(REQUEST, transcript=((3, "가 발화"), (7, "나 발화")))
-    assert render_settle_request(request).startswith(
-        "전사:\n3 가 발화\n7 나 발화\n\n요약:\nP1 (DECISION) 예산을 줄인다 — 근거 줄 3\n"
-    )
-
-
 async def test_outage_on_every_attempt_is_raised_not_empty() -> None:
     """빈 답으로 돌려주면 부르는 쪽이 묶음 수를 남기고 성공으로 셉니다."""
 
@@ -177,11 +169,11 @@ async def test_스키마는_명제_수와_무관하게_같다() -> None:
 
 
 async def test_캐시_키는_호출_지점마다_갈린다() -> None:
-    live, close = Model(SETTLED), Model(SETTLED)
+    live, final = Model(SETTLED), Model(SETTLED)
     await _settler(live).settle_agendas(REQUEST, "note")
-    await _settler(close, call_site="live-agenda-close").settle_agendas(REQUEST, "note")
-    keys = [m.requests[0][1]["prompt_cache_key"] for m in (live, close)]
-    assert keys[0].startswith("live-agenda:") and keys[1].startswith("live-agenda-close:")
+    await _settler(final, call_site="agenda-final").settle_agendas(REQUEST, "note")
+    keys = [m.requests[0][1]["prompt_cache_key"] for m in (live, final)]
+    assert keys[0].startswith("live-agenda:") and keys[1].startswith("agenda-final:")
 
 
 async def test_입력에_없는_명제_번호는_그_소속만_깎고_다시_부르지_않는다() -> None:

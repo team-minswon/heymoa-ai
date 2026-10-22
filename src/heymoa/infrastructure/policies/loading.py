@@ -119,7 +119,6 @@ class Policies:
             self.meeting_analysis.deletion_reconnection,
             self.agendas.live,
             self.agendas.relation,
-            self.agendas.closing,
             self.agendas.final,
             self.meeting_analysis.agenda_prose,
             self.meeting_analysis.meeting_overview,

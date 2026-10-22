@@ -143,14 +143,6 @@ def live_link(
         LangChainAgendaSettler(
             agendas.live, agendas, models, prompts, call_site="live-agenda", references=references
         ),
-        LangChainAgendaSettler(
-            agendas.closing,
-            agendas,
-            models,
-            prompts,
-            call_site="live-agenda-close",
-            references=references,
-        ),
         registry.get(AgendaIndexDao),
         agendas,
     )

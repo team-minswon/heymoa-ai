@@ -32,7 +32,7 @@ REQUEST = SettleRequestDto(
 )
 
 
-@pytest.mark.parametrize("phase", ["live", "closing"])
+@pytest.mark.parametrize("phase", ["live"])
 @pytest.mark.parametrize(
     ("title", "expected"),
     [
@@ -133,7 +133,6 @@ async def _sdk_settle(
     ("phase", "titles"),
     [
         ("live", ("예산 편성", " 예산   편성 ")),
-        ("closing", ("예산 편성", "예산 편성")),
         ("final", ("예산 편성", "예산 편성")),
         ("final", ("[긴급] 예산 편성", "D1 예산 편성")),
     ],
@@ -152,7 +151,7 @@ async def test_다른_새_안건의_중복_제목을_거절하고_다음_정상_
     )
 
 
-@pytest.mark.parametrize("phase", ["live", "closing", "final"])
+@pytest.mark.parametrize("phase", ["live", "final"])
 async def test_중복_제목이_반복되면_재시도_예산_뒤_빈_실패를_돌려줍니다(phase: str) -> None:
     gateway = RepliesGateway(_two_agendas("예산 편성", "예산 편성"))
     answer = await _sdk_settle(gateway, phase)
