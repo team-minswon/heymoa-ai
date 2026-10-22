@@ -6,6 +6,7 @@ from httpx import ASGITransport, AsyncClient
 
 from heymoa.presentation.internal_auth import INTERNAL_TOKEN_HEADER, InternalAuth
 from tests.doubles.app import app_with
+from tests.unit.presentation.chatbot.test_routes import MESSAGES, _message
 from tests.unit.presentation.test_prompt_router import _Prompts
 
 TOKEN = "internal-token"  # noqa: S105 — 테스트용 자리표시자입니다
@@ -100,3 +101,12 @@ async def test_health_는_토큰_없이_열린다() -> None:
     response = await _get(_app(enforced=True), "/health")
 
     assert response.status_code == 200
+
+
+async def test_켜면_채팅_턴_시작도_토큰_없이_401_이다() -> None:
+    """검색 경로가 아닌 기존 경로 중 server 가 가장 자주 부르는 자리입니다. 본문 검증보다 먼저 막힙니다."""
+    app = app_with(auth=InternalAuth(TOKEN, enforced=True))
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        response = await client.post(MESSAGES, json=_message())
+
+    assert response.status_code == 401
