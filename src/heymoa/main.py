@@ -50,6 +50,7 @@ def build(settings: Settings | None = None) -> FastAPI:
                     heartbeat=assembled.turn_heartbeat,
                 ),
                 prompts=assembled.prompts,
+                titles=assembled.chat_titles,
                 stop_intake=assembled.stop_intake,
             )
 

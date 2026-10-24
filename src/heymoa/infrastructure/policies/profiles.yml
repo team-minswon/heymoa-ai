@@ -162,6 +162,16 @@ web_search:
   query_chars: 100        # 일반 낱말 검색어에 넉넉한 길이. 회의 문장을 통째로 붙이면 넘는다
   timeout_seconds: 20     # 넘으면 그 턴은 웹 없이 회의 근거로 답한다
 
+# 첫 질문·답으로 채팅 제목을 짓는 자리입니다(APP-1430). 도구 없이 한 줄을 받습니다.
+# gpt-6-luna/none: 설정에 있는 가장 싼 모델이고, 짧은 글을 쓰는 다른 자리(안건 정리)도 추론 없이 돕니다.
+# 시한을 넘기거나 결과가 비면 422 이고 server 는 임시 제목을 유지합니다.
+title:
+  model: openai/gpt-6-luna
+  effort: none
+  prompt: chat/title
+  timeout_seconds: 10
+  output_token_limit: 64
+
 # 활성 범위(사용자가 지금 있는 페이지)와 범위 노트의 상태로 profile 하나를 고릅니다. 범위는 턴의
 # noteIds·projectIds 유무이고, 상태는 server 가 턴 시작 때 찍은 noteStates 입니다(`chat_scope.scope_of`).
 # 순서대로 처음 맞는 profile 이 이기고, 마지막은 조건이 없습니다.

@@ -8,6 +8,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 from heymoa.application.services.chat.chat_message_service import ChatMessageService
+from heymoa.application.services.chat.title import ChatTitleService
 from heymoa.application.services.chat.turn_run_service import TurnRunService
 from heymoa.application.services.prompt_version_service import PromptVersionService
 
@@ -25,6 +26,9 @@ class Services:
     """턴을 백그라운드로 돌리는 자리입니다. 종료 때 lifespan 이 여기를 기다립니다."""
 
     prompts: PromptVersionService
+
+    titles: ChatTitleService
+    """첫 질문·답으로 채팅 제목을 짓습니다(APP-1430)."""
 
     stop_intake: Callable[[], None] = lambda: None
     """큐에서 새 일을 더 받지 않게 합니다. 종료 때 턴을 기다리기 전에 부릅니다."""

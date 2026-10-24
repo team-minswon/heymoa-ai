@@ -181,6 +181,7 @@ def _services(
         ),
         turns=turns,
         prompts=PromptVersionService(PromptVersionDao(database)),
+        titles=None,  # type: ignore[arg-type]  # 채팅 턴만 보는 조립입니다
     )
 
 

@@ -24,6 +24,7 @@ def app_with(
     chat: Any = None,
     turns: TurnRunService | None = None,
     prompts: Any = None,
+    titles: Any = None,
     lab_routes: bool = False,
 ) -> FastAPI:
     """라우트만 도는 앱입니다.
@@ -35,6 +36,7 @@ def app_with(
         chat=chat,
         turns=turns or TurnRunService(Stream(), entry_of, turn_timeout_seconds=60.0),
         prompts=prompts,
+        titles=titles,
     )
 
     @asynccontextmanager
