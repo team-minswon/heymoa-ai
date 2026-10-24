@@ -15,6 +15,7 @@ from heymoa.application.dto.credentials import ToolCredentialsDto
 from heymoa.application.dto.turn_events import (
     ApprovalRequested,
     TextDelta,
+    ThinkingDelta,
     ToolFinished,
     TurnEvent,
     TurnFinished,
@@ -172,12 +173,14 @@ async def test_거절하면_쓰지_않고_카드_결과는_사용자용_문장�
     assert (server.writes, [event.summary for event in finished]) == ([], [REJECTED_SHOWN])
 
 
-async def test_승인을_건너도_저장되는_답은_두_조각에_흘린_진행_문장과_답을_이은_것이다() -> None:
-    """하위 agent 의 진행 문장은 답에 흐릅니다(APP-1057). 승인 뒤 재개 조각이 그 문장을 잃으면
-    저장되는 답이 흘린 토큰과 달라집니다."""
+async def test_승인을_건너도_진행_문장은_진행_줄로만_서고_저장되는_답에_없다() -> None:
+    """하위 agent 의 진행 문장은 진행 줄로 흐릅니다(APP-1435). 승인 앞뒤 조각의 답 본문과 저장되는 답에는 없습니다."""
     events = await _approved(_Server([TASK_ROW]))
 
     said = "".join(event.delta for event in events if isinstance(event, TextDelta))
+    thought = "".join(event.text for event in events if isinstance(event, ThinkingDelta))
     finished = next(event for event in events if isinstance(event, TurnFinished))
-    assert "보고서 초안 기한을 고칠게요.\n\n" in said
-    assert finished.content == said.strip()
+    assert "보고서 초안 기한을 고칠게요.\n" in thought
+    assert "고칠게요" not in said
+    assert "고칠게요" not in finished.content
+    assert finished.content == said

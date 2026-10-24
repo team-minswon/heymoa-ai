@@ -313,8 +313,8 @@ def test_붙잡은_앞머리는_도구_없이_끝나면_답으로_흘린다() ->
     assert found == [TextDelta("둘입니다.")]
 
 
-def test_붙잡는_동안_도구_호출이_오면_그_글은_답에_한_문단으로_흘린다() -> None:
-    """도구 앞 계획 문장은 생각 접이식이 아니라 답에 한 문단으로 섭니다(APP-1057)."""
+def test_붙잡는_동안_도구_호출이_오면_그_글은_진행_줄로_흘린다() -> None:
+    """도구 앞 계획 문장은 답 본문이 아니라 진행 줄로 섭니다(APP-1435)."""
     events = _events()
     list(events.from_messages(ROOT, _chunk("출시일을 찾아보겠습니다.")))
     list(events.from_messages(ROOT, _chunk("", calls=True)))
@@ -325,7 +325,7 @@ def test_붙잡는_동안_도구_호출이_오면_그_글은_답에_한_문단�
 
     found = list(events.from_updates(ROOT, {ANSWERS: {MESSAGES: [message]}}))
 
-    assert found[0] == TextDelta("출시일을 찾아보겠습니다.\n\n")
+    assert found[0] == ThinkingDelta("출시일을 찾아보겠습니다.\n")
 
 
 def test_도구_호출을_본_응답의_뒤_글은_답으로_흘리지_않는다() -> None:
@@ -347,8 +347,8 @@ def test_답으로_흘린_뒤_도구를_부르면_샌_계획_문장으로_센다
     assert leaks == [1]
 
 
-def test_하위_agent_의_계획_문장은_호출이_확정될_때_답에_한_문단으로_흘린다() -> None:
-    """도구를 안 부른 하위 agent 의 글은 오케스트레이터에게 하는 보고라 흘리지 않습니다. 도구 앞 문장만 답에 섭니다."""
+def test_하위_agent_의_계획_문장은_호출이_확정될_때_진행_줄로_흘린다() -> None:
+    """도구를 안 부른 하위 agent 의 글은 오케스트레이터에게 하는 보고라 흘리지 않습니다. 도구 앞 문장만 진행 줄로 섭니다."""
     from langchain_core.messages import AIMessageChunk
 
     events = _events()
@@ -363,10 +363,10 @@ def test_하위_agent_의_계획_문장은_호출이_확정될_때_답에_한_�
 
     found = list(events.from_updates(ROOT, {NARRATES: {MESSAGES: [message]}}))
 
-    assert found[0] == TextDelta("찾아볼게요\n\n")
+    assert found[0] == ThinkingDelta("찾아볼게요\n")
 
 
-def test_같은_계획_문장은_답에_한_번만_선다() -> None:
+def test_같은_계획_문장은_진행_줄에_한_번만_선다() -> None:
     events = _events()
     message = AIMessage(
         content="찾아볼게요", tool_calls=[{"name": "linear_list_teams", "id": "c1", "args": {}}]
@@ -378,8 +378,8 @@ def test_같은_계획_문장은_답에_한_번만_선다() -> None:
     first = list(events.from_updates(ROOT, {NARRATES: {MESSAGES: [message]}}))
     second = list(events.from_updates(ROOT, {NARRATES: {MESSAGES: [again]}}))
 
-    assert [e for e in [*first, *second] if isinstance(e, TextDelta)] == [
-        TextDelta("찾아볼게요\n\n")
+    assert [e for e in [*first, *second] if isinstance(e, ThinkingDelta)] == [
+        ThinkingDelta("찾아볼게요\n")
     ]
 
 
@@ -598,7 +598,7 @@ def test_앞머리를_넘긴_순간_붙잡아_둔_조각까지_표식을_걷고_
     assert _answer_deltas(_events(), [head, "1]입니다."]) == head[:-2] + "입니다."
 
 
-def test_핸드오프를_부르는_응답의_계획_문장도_답에_흘린다() -> None:
+def test_핸드오프를_부르는_응답의_계획_문장도_진행_줄로_흘린다() -> None:
     """핸드오프는 단계 줄로 안 서지만, 오케스트레이터의 계획 문장은 사용자에게 하는 말이라 버리지 않습니다."""
     events = _events(skips=("handoff_linear",))
     list(events.from_messages(ROOT, _chunk("Linear에 이슈를 만들겠습니다.")))
@@ -610,10 +610,10 @@ def test_핸드오프를_부르는_응답의_계획_문장도_답에_흘린다()
 
     found = list(events.from_updates(ROOT, {ANSWERS: {MESSAGES: [message]}}))
 
-    assert found == [TextDelta("Linear에 이슈를 만들겠습니다.\n\n")]
+    assert found == [ThinkingDelta("Linear에 이슈를 만들겠습니다.\n")]
 
 
-def test_모아_두는_답이_도구를_같이_부르면_그_글은_답에_한_문단으로_흘린다() -> None:
+def test_모아_두는_답이_도구를_같이_부르면_그_글은_진행_줄로_흘린다() -> None:
     """고쳐 쓰기를 켠 조립에서도 계획 문장이 답 본문과 저장되는 답에 섞이면 안 됩니다."""
     message = AIMessage(
         "출시일을 찾아보겠습니다.",
@@ -622,7 +622,7 @@ def test_모아_두는_답이_도구를_같이_부르면_그_글은_답에_한_�
 
     found = list(_holding_events().from_updates(ROOT, {ANSWERS: {MESSAGES: [message]}}))
 
-    assert found[0] == TextDelta("출시일을 찾아보겠습니다.\n\n")
+    assert found[0] == ThinkingDelta("출시일을 찾아보겠습니다.\n")
 
 
 def _explorer_events() -> GraphEvents:
@@ -638,7 +638,7 @@ def _explorer_events() -> GraphEvents:
     )
 
 
-def test_위임만_부른_오케스트레이터의_문장도_답에_흘린다() -> None:
+def test_위임만_부른_오케스트레이터의_문장도_진행_줄로_흘린다() -> None:
     """위임은 단계 줄로 안 서지만 그 앞 「…찾아볼게요」는 사용자에게 하는 말입니다."""
     message = AIMessage(
         content="회의에서 찾아볼게요",
@@ -647,7 +647,7 @@ def test_위임만_부른_오케스트레이터의_문장도_답에_흘린다() 
 
     found = list(_explorer_events().from_updates(ROOT, {ANSWERS: {MESSAGES: [message]}}))
 
-    assert found == [TextDelta("회의에서 찾아볼게요\n\n")]
+    assert found == [ThinkingDelta("회의에서 찾아볼게요\n")]
 
 
 def test_보고만_부른_응답의_앞_문장은_버린다() -> None:
@@ -689,7 +689,7 @@ def test_번호가_든_계획_문장은_세고_번호를_회의_제목으로_바
 
     found = list(events.translate_event("updates", ROOT, {ANSWERS: {MESSAGES: [message]}}))
 
-    assert (found[0], counted[0]) == (TextDelta("출시 회의 전사를 볼게요\n\n"), (1, 1))
+    assert (found[0], counted[0]) == (ThinkingDelta("출시 회의 전사를 볼게요\n"), (1, 1))
 
 
 def test_체크포인트에서_dict_로_돌아온_위임_결과도_결론_줄을_낸다() -> None:
@@ -753,7 +753,7 @@ def test_번호표에_없는_같은_꼴은_그대로_둔다() -> None:
         _renaming_events([]).translate_event("updates", ROOT, {ANSWERS: {MESSAGES: [message]}})
     )
 
-    assert found[0] == TextDelta("N95 마스크를 찾아볼게요\n\n")
+    assert found[0] == ThinkingDelta("N95 마스크를 찾아볼게요\n")
 
 
 def test_조각으로_갈린_번호도_답에서_이름으로_바뀐다() -> None:
@@ -839,3 +839,37 @@ def test_바로_앞과_같은_진행_줄은_다시_내지_않는다() -> None:
     events.from_updates = lambda namespace, item: iter([line, line])  # type: ignore[method-assign]
 
     assert list(events.translate_event("updates", ROOT, {})) == [line]
+
+
+def test_계획_문장은_문장마다_진행_줄_하나로_순서대로_선다() -> None:
+    """web 은 마지막 진행 줄을 지금 하는 일로 보입니다. 문장 단위로 나눠야 마지막 줄이 한 문장입니다(APP-1435)."""
+    events = _events()
+    message = AIMessage(
+        content="출시 회의를 찾아볼게요. 그다음 할 일을 확인할게요!\n정리해 드릴게요",
+        tool_calls=[{"name": "linear_list_teams", "id": "c1", "args": {}}],
+    )
+
+    found = list(events.translate_event("updates", ROOT, {NARRATES: {MESSAGES: [message]}}))
+
+    assert [e for e in found if isinstance(e, ThinkingDelta)] == [
+        ThinkingDelta("출시 회의를 찾아볼게요.\n"),
+        ThinkingDelta("그다음 할 일을 확인할게요!\n"),
+        ThinkingDelta("정리해 드릴게요\n"),
+    ]
+    assert not [e for e in found if isinstance(e, TextDelta)]
+    assert events.streamed_answer == ""
+
+
+def test_진행_줄_뒤의_답은_앞에_줄바꿈_없이_흘린다() -> None:
+    """진행 문장이 본문에서 빠졌으므로 첫 답 조각 앞에 문단 구분이 붙지 않습니다. 저장되는 답과 같아야 합니다."""
+    events = _events()
+    plan = AIMessage(
+        content="찾아볼게요.", tool_calls=[{"name": "linear_list_teams", "id": "c1", "args": {}}]
+    )
+    list(events.from_updates(ROOT, {ANSWERS: {MESSAGES: [plan]}}))
+    list(events.from_messages(ROOT, _chunk("답입니다.")))
+    found = list(events.from_updates(ROOT, {ANSWERS: {MESSAGES: [AIMessage("답입니다.")]}}))
+
+    said = "".join(e.delta for e in found if isinstance(e, TextDelta))
+    assert events.streamed_answer == "답입니다."
+    assert ("찾아볼게요" not in said) and ("찾아볼게요" not in events.streamed_answer)

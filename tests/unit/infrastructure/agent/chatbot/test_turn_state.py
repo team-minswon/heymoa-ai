@@ -368,8 +368,8 @@ class _Planning:
         )
 
 
-async def test_도구를_부르는_응답의_글은_턴_본문에_한_문단으로_싣는다() -> None:
-    """계획 문장은 답에 한 문단으로 흐릅니다(APP-1057). 저장되는 답도 스트림과 같은 글이어야 합니다."""
+async def test_도구를_부르는_응답의_글은_턴_본문에_안_싣는다() -> None:
+    """계획 문장은 진행 줄로만 보입니다(APP-1435). 본문에 실으면 저장된 답에 진행 문장이 섞입니다."""
     profile = _profile()
     node = build_model_node(
         lambda _: (profile, _Planning()),  # type: ignore[arg-type,return-value]
@@ -381,7 +381,7 @@ async def test_도구를_부르는_응답의_글은_턴_본문에_한_문단으�
 
     result = await node({MESSAGES: [HumanMessage("질문")]}, Runtime(context=_context()))
 
-    assert result[TURN_CONTENT] == "회의록을 찾아보겠습니다.\n\n"
+    assert result[TURN_CONTENT] == ""
 
 
 def test_생각_문장은_첫_답_시각으로_세지_않는다() -> None:
