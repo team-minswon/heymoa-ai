@@ -24,7 +24,7 @@ ENGLISH_TITLE_WORDS = 6
 _HANGUL = re.compile(r"[가-힣ㄱ-ㅎㅏ-ㅣ]")
 _LATIN = re.compile(r"[A-Za-z]")
 _PREFIX = re.compile(r"^\s*(?:채팅\s*)?(?:제목|title)\s*[:：]\s*", re.IGNORECASE)
-_DROPPED = frozenset("\"'`“”‘’„«»「」『』*#")
+_DROPPED = frozenset("\"'`“”‘’„«»「」『』【】〈〉《》*#")
 _TRAILING = ".。,·…!?！？~ "
 _JOINERS = frozenset({"‍", "️", "︎", "⃣"})
 
@@ -61,9 +61,21 @@ def clean_title(raw: str, *, english: bool) -> str:
     if english:
         line = " ".join(line.split()[:ENGLISH_TITLE_WORDS])
     else:
-        line = line[:KOREAN_TITLE_CHARS]
+        line = _cut_korean(line)
     line = line.rstrip(_TRAILING).strip()
     return line if any(char.isalnum() for char in line) else ""
+
+
+def _cut_korean(line: str) -> str:
+    """상한을 넘으면 마지막 띄어쓰기에서 자릅니다. 「결정 사항 구」처럼 낱말 중간에서 끊기지 않게 합니다.
+
+    상한 안에 띄어쓰기가 없거나 너무 앞에 있으면(남는 말이 절반도 안 되면) 글자 수로 자릅니다.
+    """
+    if len(line) <= KOREAN_TITLE_CHARS:
+        return line
+    head = line[: KOREAN_TITLE_CHARS + 1]
+    space = head.rfind(" ")
+    return head[:space] if space >= KOREAN_TITLE_CHARS // 2 else line[:KOREAN_TITLE_CHARS]
 
 
 def _is_emoji(char: str) -> bool:

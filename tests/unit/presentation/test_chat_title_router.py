@@ -81,6 +81,22 @@ async def test_답이_비어도_질문만으로_짓는다() -> None:
     assert model.calls == [("회의록 어떻게 공유해?", "")]
 
 
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [
+        ("오늘 회의 결정 사항과 미정 사항 구분", "오늘 회의 결정 사항과 미정 사항"),
+        ("민수·서연 DB 스키마 의견 충돌 결론", "민수·서연 DB 스키마 의견 충돌"),
+        (
+            "띄어쓰기가전혀없는아주긴한국어제목입니다정말로",
+            "띄어쓰기가전혀없는아주긴한국어제목입니다",
+        ),
+        ("회의록 요약", "회의록 요약"),
+    ],
+)
+def test_한국어_제목은_20자_안의_마지막_띄어쓰기에서_자른다(raw: str, expected: str) -> None:
+    assert clean_title(raw, english=False) == expected
+
+
 def test_영어_질문은_6단어로_자른다() -> None:
     assert (
         clean_title("Title: Release schedule change and the follow up plan.", english=True)
