@@ -163,14 +163,16 @@ web_search:
   timeout_seconds: 20     # 넘으면 그 턴은 웹 없이 회의 근거로 답한다
 
 # 첫 질문·답으로 채팅 제목을 짓는 자리입니다(APP-1430). 도구 없이 한 줄을 받습니다.
-# gpt-6-luna/none: 설정에 있는 가장 싼 모델이고, 짧은 글을 쓰는 다른 자리(안건 정리)도 추론 없이 돕니다.
-# 시한을 넘기거나 결과가 비면 422 이고 server 는 임시 제목을 유지합니다.
+# 속도가 먼저입니다. 질문만 받고(server 가 답과 나란히 부릅니다) 추론 없이 한 줄을 받습니다.
+# gpt-5.6-luna/none: 허용 provider(openai·azure)의 무보관 엔드포인트가 있는 소형 모델 중 같은 질문 18개×3회에서
+# p50 1.0초·p95 1.7초로 gpt-6-luna(p50 1.0초·p95 2.2초)보다 꼬리가 짧고 제목 품질은 같거나 낫습니다(APP-1450 평가).
+# 출력 상한 24: 한국어 20자·영어 6단어 제목을 덮습니다. 시한을 넘기거나 결과가 비면 422 이고 server 는 임시 제목을 유지합니다.
 title:
-  model: openai/gpt-6-luna
+  model: openai/gpt-5.6-luna
   effort: none
   prompt: chat/title
   timeout_seconds: 10
-  output_token_limit: 64
+  output_token_limit: 24
 
 # 활성 범위(사용자가 지금 있는 페이지)와 범위 노트의 상태로 profile 하나를 고릅니다. 범위는 턴의
 # noteIds·projectIds 유무이고, 상태는 server 가 턴 시작 때 찍은 noteStates 입니다(`chat_scope.scope_of`).
