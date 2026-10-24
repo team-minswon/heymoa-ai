@@ -9,6 +9,7 @@ from typing import Annotated
 from fastapi import Depends, Request
 
 from heymoa.application.services.chat.chat_message_service import ChatMessageService
+from heymoa.application.services.chat.title import ChatTitleService
 from heymoa.application.services.chat.turn_run_service import TurnRunService
 from heymoa.application.services.prompt_version_service import PromptVersionService
 from heymoa.presentation.services import Services
@@ -16,6 +17,7 @@ from heymoa.presentation.services import Services
 __all__ = [
     "STATE_KEY",
     "ChatDep",
+    "ChatTitlesDep",
     "PromptsDep",
     "TurnRunServiceDep",
     "get_services",
@@ -49,3 +51,10 @@ async def get_prompts(services: ServicesDep) -> PromptVersionService:
 
 
 PromptsDep = Annotated[PromptVersionService, Depends(get_prompts)]
+
+
+async def get_titles(services: ServicesDep) -> ChatTitleService:
+    return services.titles
+
+
+ChatTitlesDep = Annotated[ChatTitleService, Depends(get_titles)]

@@ -12,6 +12,7 @@ __all__ = [
     "LlmStalledError",
     "SearchUnavailableError",
     "ServiceRestartingError",
+    "TitleUnavailableError",
 ]
 
 
@@ -69,3 +70,7 @@ class InvalidChangeError(DomainError):
     def __init__(self, reason: DropReason) -> None:
         super().__init__(reason.value)
         self.reason = reason
+
+
+class TitleUnavailableError(DomainError):
+    """채팅 제목을 짓지 못했습니다. 모델이 답하지 않았거나 다듬고 나니 남은 글자가 없습니다."""

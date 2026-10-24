@@ -30,6 +30,7 @@ __all__ = [
     "RenderingLimits",
     "RepairSpec",
     "ResolvedProfile",
+    "TitleSpec",
     "WEB_BUNDLE",
     "WORKSPACE_READS_BUNDLE",
     "NOTE_READS_BUNDLE",
@@ -280,6 +281,16 @@ class WebSearchSpec(NodeSpec):
         return super().required_capabilities() | {Capability.TOOLS}
 
 
+class TitleSpec(NodeSpec):
+    """첫 질문과 답으로 채팅 제목 하나를 짓는 자리입니다. 도구 없이 짧게 한 번 묻습니다."""
+
+    timeout_seconds: float = Field(gt=0)
+    """넘으면 422 이고 server 는 임시 제목을 그대로 둡니다."""
+
+    output_token_limit: int = Field(gt=0)
+    """제목 한 줄을 덮는 출력 상한입니다."""
+
+
 class OrchestratorSpec(NodeSpec):
     """라우터이면서 최종 답을 쓰는 자리입니다. 핸드오프도 도구라 도구 호출이 필요합니다."""
 
@@ -490,6 +501,8 @@ class ChatPolicy(BaseModel):
 
     web_search: WebSearchSpec
 
+    title: TitleSpec
+
     def select_profile(self, turn: ChatTurn) -> ResolvedProfile:
         """턴의 활성 범위와 노트 상태(`chat_scope.scope_of`)에 처음 맞는 profile 을 고릅니다.
 
@@ -517,6 +530,7 @@ class ChatPolicy(BaseModel):
             *self.explorers.values(),
             *self.providers.values(),
             self.web_search,
+            self.title,
         )
 
     @model_validator(mode="after")

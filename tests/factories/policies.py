@@ -64,6 +64,14 @@ WEB_SEARCH = {
     "timeout_seconds": 20,
 }
 
+TITLE = {
+    "model": "openai/gpt-5",
+    "effort": "none",
+    "prompt": "chat/title",
+    "timeout_seconds": 10,
+    "output_token_limit": 64,
+}
+
 
 def chat_policy(**profiles: dict[str, object]) -> ChatPolicy:
     """profile 을 안 주면 조건 없는 것 하나입니다. 범위로 고르는 것은 정책 테스트가 봅니다."""
@@ -73,6 +81,7 @@ def chat_policy(**profiles: dict[str, object]) -> ChatPolicy:
             "providers": PROVIDERS,
             "profiles": profiles or {"chat": profile()},
             "web_search": WEB_SEARCH,
+            "title": TITLE,
         }
     )
 
