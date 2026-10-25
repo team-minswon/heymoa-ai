@@ -3,7 +3,7 @@
 - 이슈: [APP-1301](https://linear.app/minswon/issue/APP-1301) — 부모 [APP-1297](https://linear.app/minswon/issue/APP-1297)
 - spec: docs `origin/docs/app-1297/english-benchmark:projects/PRO-66-웹-국제화/spec/APP-1297/APP-1301/spec.md` @ `04fb4dc` (spec 파일의 마지막 변경 `3d767fc`)
 - 프로젝트 브랜치: `pro-66/웹-국제화` ← `dev`
-- APP 브랜치: `feat/app-1301/summary-english-benchmark` ← `feat/app-1300/live-english-benchmark`
+- APP 브랜치: `feat/app-1301/summary-english-benchmark` ← `feat/app-1297/english-benchmark`(10-25 APP-1300 squash `baf93bbbf` 위로 다시 얹음)
 - 병합: 이 브랜치 → `feat/app-1297/english-benchmark` 는 squash(PR 없음, `merge-worktree.sh`). 부모가 하위 셋을 다 받은 뒤 `pro-66/웹-국제화` 로 squash, 그다음 `dev` 로 PR(rebase). 합치기 전에 최신 부모로 rebase 하고 검증을 다시 돈다
 - 검증: `uv run ruff check . && uv run mypy && uv run lint-imports --cache-dir .cache/import-linter && uv run pytest`
 
