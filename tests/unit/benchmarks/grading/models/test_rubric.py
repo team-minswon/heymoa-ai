@@ -44,3 +44,20 @@ def test_판정자가_답할_칸이_없는_gate_는_거절한다() -> None:
                 "gates": {"invented": "질문"},
             }
         )
+
+
+@pytest.mark.parametrize("name", ["live-batch", "meeting-summary"])
+def test_영어_루브릭은_한국어_루브릭과_칸이_같다(name: str) -> None:
+    korean, english = load_rubric(name), load_rubric(name, Language.EN)
+
+    assert (
+        english.workflow,
+        english.grades.keys(),
+        len(english.missing),
+        english.gates.keys(),
+    ) == (
+        korean.workflow,
+        korean.grades.keys(),
+        len(korean.missing),
+        korean.gates.keys(),
+    )
