@@ -1,4 +1,11 @@
 # 모델 입력에 코드가 끼우는 고정 문구입니다. 지시문(`prompts/`)과 달리 DB 버전으로 등록하지 않습니다.
+agenda/transcript: "Transcript:"
+agenda/proposals: "Summaries:"
+agenda/evidence_lines: "evidence lines"
+agenda/prior_agendas: "Agendas decided earlier:"
+agenda/prior_members: "Memberships decided earlier:"
+agenda/done: "(done)"
+agenda/none: "(none)"
 live/precision_window: "## Earlier context"
 live/precision_batch: "## Current utterances"
 live/precision_items: "## Proposals to judge"
@@ -7,3 +14,498 @@ live/schema_batch_line: "A line number from BATCH_LINES."
 live/schema_window_line: "A line number from WINDOW."
 live/schema_replace_content: "Set only for REPLACE."
 live/schema_analysis: "Fill this first. Write one line for each of the six judgment steps."
+chat/notes/no_summary: "This meeting is still in progress, so there is no summary yet."
+chat/notes/summary_pending: "This meeting has ended, but there is no summary yet."
+chat/notes/saved_summary_missing: "There is no saved summary yet."
+chat/notes/empty_overview: "(The summary overview is empty)"
+chat/notes/index_title: "# Workspace notes"
+chat/notes/index_empty: "(No notes yet)"
+chat/notes/index_unavailable: "(The list could not be read right now. Treat any meeting note that should be on the list as unverified when answering)"
+chat/notes/note_unavailable: "(This meeting note could not be read right now)"
+chat/notes/no_project: "(No project)"
+chat/notes/scope_title: "# Scope of this question"
+chat/notes/scoped_index_note: "(This is an index. Only the opening of each summary is included, and no transcript. Read the full analysis with meeting_summary, and find what was said with transcripts_search, passing that meeting in notes)"
+chat/notes/with_summary: "has summary"
+chat/notes/without_summary: "no summary"
+chat/notes/overview: "Summary"
+chat/notes/action_items: "Action items"
+chat/notes/decisions: "Decisions"
+chat/notes/summary_clipped: "(The summary was cut off at the output limit, so only part of it is shown. Reading again with the same arguments returns the same portion)"
+chat/notes/transcript_withheld: "This is the saved summary of this meeting. The transcript was not retrieved. To find who said what, call transcripts_search with this meeting's number in notes."
+chat/transcripts/nothing_found: "No passages were found in the searched scope. Zero results does not mean it was never said. Check that scope further only when there is a concrete lead, such as a new item, a citation location, a relation, or an unchecked meeting. Without a lead, do not rephrase and search again or read every other source; report the scope you checked."
+chat/transcripts/lines_found: "One line per passage that matched the query, ordered by relevance within each meeting. Long lines are truncated. To read the surrounding utterances and the full text, call transcript_hop with that line's meeting number and time and what you are looking for. When the same thing was said more than once, the later one is what holds now."
+chat/transcripts/lines_omitted: "{count} lines were left out because of the character limit. You have seen only part of the results, so narrow the query, or narrow the meetings with notes, and search again."
+chat/proposals/kind/AGENDA: "Agenda"
+chat/proposals/kind/DECISION: "Decision"
+chat/proposals/kind/ACTION_ITEM: "Action item"
+chat/proposals/kind/ISSUE: "Issue"
+chat/proposals/kind/QUESTION: "Question"
+chat/proposals/kind/STATUS_REPORT: "Status update"
+chat/proposals/kind/INSIGHT: "Insight"
+chat/proposals/open: "open"
+chat/proposals/closed/RETRACTED: "closed (retracted)"
+chat/proposals/closed/RESOLVED: "closed (resolved)"
+chat/proposals/revision: "revision {revision}"
+chat/proposals/history_title: "## Revision history (oldest first; the last revision is what holds now)"
+chat/proposals/windows_title: "## Transcript around the cited utterances"
+chat/proposals/window_unavailable: "(The transcript for this span could not be read right now)"
+chat/proposals/cites: " (cites {cited})"
+chat/proposals/cited: " (cited)"
+chat/plan/head: "# Plan\nEach to-do with its status and the findings its exploration reported. Raw tool results are not included. If no to-do is still pending, compare the findings and answer; if they fall short, add or revise to-dos with plan_write."
+chat/plan/status/pending: "pending"
+chat/plan/status/done: "done"
+chat/plan/status/failed: "failed"
+chat/plan/status/blocked: "blocked"
+chat/plan/after: "after {todos}"
+chat/knowledge/empty: "(No approved items yet)"
+chat/knowledge/empty_tasks: "(No tasks)"
+chat/knowledge/tasks_only: "(Only tasks. They are in the “Tasks” section)"
+chat/knowledge/headlines_note: "(This is an index. Only the opening of each approved item and task is included. Read the full text and evidence with workspace_project_item, passing project and item)"
+chat/knowledge/items: "Approved items"
+chat/knowledge/tasks: "Tasks"
+chat/knowledge/heading: "# {what} of selected project {project}"
+chat/knowledge/unreadable: "(Could not read: {failure})"
+chat/knowledge/partial: "(Partial — only the first {count} were read and there are more. Not being here does not mean it does not exist; if what you need is missing, continue with workspace_project_knowledge using project={project}, after_item_id={after}, approval_version={version})"
+chat/knowledge/assignee: "assignee {name}"
+chat/knowledge/due: "due {due}"
+chat/knowledge/speaker: "speaker {label}"
+chat/knowledge/task_status/OPEN: "in progress"
+chat/knowledge/task_status/COMPLETED: "completed"
+chat/knowledge/task_status/CANCELLED: "cancelled"
+chat/knowledge/failure/ACCESS_DENIED: "You do not have permission to read this project's approved knowledge. Do not call again."
+chat/knowledge/failure/CONFLICT: "The approval version has changed. Discard the earlier pages and read again from the start without after."
+chat/knowledge/failure/GRAPH_TOO_LARGE: "The traversal result is too large. Reduce depth or the starting items and read again."
+chat/knowledge/failure/INPUT_TOO_LARGE: "The request exceeded the server limit. Narrow the scope and read again."
+chat/knowledge/failure/INVALID_REQUEST: "The request arguments are invalid. Fix the reference numbers and paging arguments and call again."
+chat/knowledge/failure/INVALID_RESPONSE: "The server response did not match the contract and could not be read. Calling again gives the same result, so state that it could not be verified."
+chat/knowledge/failure/ITEM_TOO_LARGE: "The result is too large. Reduce limit and read again."
+chat/knowledge/failure/NOT_FOUND: "The requested item or project does not exist. Do not call again."
+chat/knowledge/failure/PROJECT_NOT_SELECTED: "This is not a selected project. Only projects listed under “Selected projects” can be read."
+chat/knowledge/failure/UNAVAILABLE: "The server did not respond, so this could not be read. Do not repeat the same call; report it as a read failure, not as missing knowledge."
+chat/history/aborted: "(This tool was not run. The earlier conversation was cut off partway)"
+chat/history/unknown_result: "(This task was cut off partway, so it is unknown whether it ran. A write to the external service may already have gone through. Before repeating the same write, check with a read tool whether it already exists, and tell the user it could not be confirmed)"
+chat/history/demoted: "(The {tool} result was folded because it is old. Call again if needed)"
+chat/history/folded: "(The {count} earlier messages were folded because they were long. Only what follows is kept)"
+chat/history/tool: "tool"
+chat/situation/meeting/NOT_STARTED: "meeting not started"
+chat/situation/meeting/IN_PROGRESS: "meeting in progress"
+chat/situation/meeting/PAUSED: "meeting paused"
+chat/situation/meeting/ENDED: "meeting ended"
+chat/situation/flow/NOT_APPLICABLE: "analyzed the earlier way"
+chat/situation/flow/DIARIZING: "not analyzed yet"
+chat/situation/flow/NOT_REQUESTED: "analysis not requested yet"
+chat/situation/flow/ANALYZING: "analyzing"
+chat/situation/flow/ANALYSIS_FAILED: "analysis failed"
+chat/situation/flow/REVIEWABLE: "ready for review"
+chat/situation/flow/CONFIRMED: "review confirmed"
+chat/situation/requested_by: "Requested by: {name}"
+chat/situation/requested_at: "Turn started at: {at}"
+chat/situation/note_states: "Status of meetings in scope:"
+chat/sources/speaker_unknown: "unknown speaker"
+chat/sources/recent: "recent utterances"
+chat/sources/review: "review status"
+chat/sources/overview: "Analysis overview: {overview}"
+chat/sources/overview_unavailable: "Analysis overview: could not be read right now"
+chat/sources/unnamed: "Unnamed speakers: {count}"
+chat/sources/speakers_unavailable: "Speaker status: could not be read right now"
+chat/map/projects: "Selected projects: {labels}"
+chat/map/no_project: "Selected projects: none. Approved project knowledge can only be read once a project is selected."
+chat/integrations/title: "# External tool connections"
+chat/integrations/connected: "connected ({tool})"
+chat/integrations/disconnected: "not connected"
+chat/handoff/target: "Target"
+chat/handoff/task: "Task"
+chat/handoff/expected: "Expected result"
+chat/handoff/background: "Background summary"
+# 도구 설명입니다. 키는 `tool_texts.py` 가 도구 스키마에서 만드는 경로이고 순서는 `benchmarks/languages/calls.py:chat_tool_texts` 의 열거 순서입니다.
+chat/tool/meeting_summary: |-
+  Reads the analysis of one meeting (summary, action items, decisions).
+
+  When to call: when the question asks for an overview of the whole meeting, such as “What did this meeting conclude?” or “Who took on what?”.
+  To find exactly who said what, use transcripts_search, not this tool.
+
+  Arguments: note is the meeting note number from the map, a list, or search results, or a known meeting ID. Example: note="N3"
+
+  Reading the result: the transcript is not included. A meeting that is in progress or not yet analyzed comes back saying there is no summary,
+  and if the sources are restricted, as in “read only the saved summary”, say there is none and stop. Only when the general summary
+  lacks what is needed, read the agenda summaries with workspace_note_agendas, and after that look up proposals and related
+  utterances only for what the question still leaves open. A read failure is not a missing summary. If the result was cut off at the output limit,
+  you have checked only the visible part, and reading again with the same arguments returns the same portion.
+chat/tool/transcripts_search: |-
+  Finds where something was said in meeting transcripts and returns, for each meeting, one candidate line per place found.
+
+  When to call: to find who said what, the exact wording, or details missing from the analysis.
+  For a whole meeting's conclusions use meeting_summary; for the latest state of decisions and tasks and their reversals use proposals_search.
+
+  Arguments:
+  - queries: 1–3 things to search for. Include the key words of the original question together with other phrasings of the same meaning to find them
+    in one call. Example: ["store submission date", "app review deadline", "when we agreed to upload"]
+  - notes: meeting note numbers, to search only within those meetings. If empty, the attached scope is searched first and, if that falls short,
+    the whole workspace. Example: ["N2"]
+
+  Reading the result: under a meeting header `### [N2] Title (date)` come `[N2 41:20] Speaker: utterance` lines in order of relevance.
+  Long lines are truncated. When the same thing was said more than once, the later one is what holds now. Zero results does not mean
+  it was never said. Check that scope further only when there is a concrete lead, such as a new item, a citation location, a relation, or an unchecked meeting;
+  otherwise report that nothing was found in the searched scope. If a notice says you have seen “only part”,
+  do not report it as a full check.
+chat/tool/transcript_hop: |-
+  Reads one step in a single meeting's transcript. Returns the lines around that time together with lines in the same meeting that are close to what you are looking for.
+
+  When to call: to see the context around a line picked from transcripts_search candidates or a proposal's history, the full text of a truncated line,
+  or who responded to or reversed that remark. Pick the next time to look at from the close lines in the result and call again.
+
+  Arguments:
+  - note: meeting note number. Example: note="N1"
+  - at: one starting time. For the candidate line `[N1 83:00]` it is `83:00`. Example: at="83:00"
+  - looking_for: one line saying what this step is looking for. Lines in the same meeting close to it are attached. Example: "why the submission date was changed"
+
+  Reading the result: under the meeting header come `[mm:ss] Speaker: utterance` lines around the starting time in time order, followed by
+  “Lines close to what you are looking for” in order of closeness. A time that is not in the transcript is reported in a notice.
+chat/tool/proposals_search: |-
+  Searches the proposals organized during meetings (decisions, tasks, issues, questions, and so on) by meaning and returns them in their latest state.
+
+  When to call: to gather organized items such as each person's tasks, decisions by topic, or issues still open. Proposals are not
+  included before the turn, so use this tool to find their current values. Find the original wording of utterances with transcripts_search.
+
+  Arguments:
+  - queries: 1–3 things to search for. Include other phrasings with the same meaning as the original question.
+    Example: ["tasks assigned to Alex", "Alex agreed to take"]
+  - notes: meeting note numbers, to search only within those meetings. If empty, the whole workspace. Example: ["N1", "N4"]
+
+  Reading the result: under a meeting header `## [N2] Title` come lines `- [D7] kind · status · first line of content`. Each line also carries
+  the number of the revision that holds now. Search does not read the full revision history. Only when history or the reason for a change was asked,
+  read it with proposal_open(item="D7"); once you have answered with the current value, stop. Zero results does not mean nothing was said or that the whole search is exhausted. Check further
+  only when there is a concrete unchecked meeting or citation location; without a lead, report the scope you searched.
+chat/tool/proposal_open: |-
+  Reads one proposal and returns its revision history (oldest first) and the transcript around the cited utterances.
+
+  When to call: to check how and why a decision or task changed, or who said it and when.
+  If only the current value was asked and the search result already answered it, do not read further.
+
+  Arguments: item is a number from the proposals_search results. Example: item="D3"
+
+  Reading the result: the last revision in the history is what holds now; the earlier revisions are history. Among the `#number [mm:ss] Speaker: utterance`
+  lines, those marked “(cited)” are the supporting utterances for that revision. “The transcript for this span could not be read right now” means
+  part of the evidence was not seen, so say so.
+chat/tool/agendas_search: |-
+  Searches the agenda items discussed in meetings by the meaning of their titles.
+
+  When to call: to find meetings by topic, such as “the meeting where we talked about the budget”. Read decisions and tasks within an agenda item
+  with proposals_search, and a meeting's per-agenda summary with meeting_summary.
+
+  Arguments:
+  - queries: 1–3 things to search for. Include other phrasings with the same meaning. Example: ["release schedule", "launch date"]
+  - notes: meeting note numbers, to search only within those meetings. If empty, the whole workspace.
+
+  Reading the result: under a meeting header `## [N2] Title` come `- agenda title` lines.
+chat/tool/meetings_explore: "Delegates to an explorer agent that finds answers in meetings. It searches meeting analyses (summaries, decisions, tasks), the proposals organized during meetings and their reversal history, and transcript utterances, and returns findings tagged with evidence numbers (N, D). Call it when the map alone cannot answer."
+chat/tool/meetings_explore/parameters.properties.question: "Copy the user's original question as is, without changes."
+chat/tool/meetings_explore/parameters.properties.goal: "Write only the items this exploration should answer from the original question, and the scope of meetings, period, and sources. If only a value was asked, do not add selection rationale, reasons, or history. Example: final app store submission date"
+chat/tool/meetings_explore/parameters.properties.notes: 'Meeting note numbers to restrict the search to these meetings. Example: ["N1"]. Leave empty to not restrict.'
+chat/tool/knowledge_explore: "Delegates to an explorer agent that finds answers in the selected project's approved knowledge. It searches the full text and evidence of approved decisions and tasks and the relations between items, and returns findings tagged with evidence numbers (K, P). Explicitly requested past revisions of an approved task are also read through this exploration, using the same approved item ID and the requested revision. Keep this distinct from looking up a meeting's original proposals."
+chat/tool/knowledge_explore/parameters.properties.question: "Copy the user's original question as is, without changes."
+chat/tool/knowledge_explore/parameters.properties.goal: "Write only the items this exploration should answer from the original question, and the scope of meetings, period, and sources. If only a value was asked, do not add selection rationale, reasons, or history. Example: final app store submission date"
+chat/tool/workspace_explore: "Delegates to an explorer agent that reads the current state of the heymoa workspace. It reads tasks (assignee, due date, status), members and guests, projects, and meeting review drafts, agendas, and cleanup status, and returns them as findings. Delegate only when several sources must be cross-checked or further exploration depends on earlier results. Read simple lookups such as my tasks or cleanup status directly."
+chat/tool/workspace_explore/parameters.properties.question: "Copy the user's original question as is, without changes."
+chat/tool/workspace_explore/parameters.properties.goal: "Write only the items this exploration should answer from the original question, and the scope of meetings, period, and sources. If only a value was asked, do not add selection rationale, reasons, or history. Example: final app store submission date"
+chat/tool/plan_write: |-
+  Writes the to-do list. Calling it again replaces the whole list (replanning).
+
+  Ready to-dos run in order, and a to-do with depends_on runs after the to-dos before it finish.
+  Findings are attached to each to-do in the plan section of the evidence.
+chat/tool/plan_write/parameters.properties.todos: "The to-do list. To-dos are numbered in list order."
+chat/tool/plan_write/parameters.properties.todos.items: |-
+  A single to-do. One exploration takes on this one to-do.
+
+  worker is the exploration to assign. meetings covers meeting analyses, proposals, and transcript utterances; knowledge covers the selected project's approved knowledge;
+  workspace covers the current state of the workspace, such as tasks, members, and review drafts.
+  status is pending for a newly written to-do; when replanning, write a to-do that has already finished with the status shown in the plan section (done, failed, blocked)
+  as is. A to-do written as done does not run again and keeps its findings.
+chat/tool/plan_write/parameters.properties.todos.items.properties.id: "To-do number. Example: t1"
+chat/tool/plan_write/parameters.properties.todos.items.properties.goal: "Write only the item and scope this exploration should answer from the original question. Do not add reasons, deadlines, or history that are not in the question. Example: what Ben took on in N1"
+chat/tool/plan_write/parameters.properties.todos.items.properties.headline: "One line shown on the user's screen. Refer to meetings by their title in the notes list and do not use numbers. Example: What Ben took on in the Monday planning meeting"
+chat/tool/plan_write/parameters.properties.todos.items.properties.notes: 'Meeting note numbers to narrow to. Example: ["N1"]. An empty list if not narrowed.'
+chat/tool/plan_write/parameters.properties.todos.items.properties.depends_on: 'Numbers of to-dos that must finish first. Example: ["t1"]. An empty list if none.'
+chat/tool/linear_list_teams: |-
+  Returns the list of Linear teams.
+
+  Before creating an issue, pick `team_id` with this tool. If there is one team, use it;
+  if there are several, ask the user by name. Do not show ids to the user.
+chat/tool/linear_list_team_options: |-
+  Returns a team's projects, assignee candidates, states, and labels in one call.
+
+  Pick `team_id` from the `linear_list_teams` result. Before creating or updating an issue,
+  pick `project_id`, `assignee_id`, `state_id`, and `label_ids` with this tool.
+  If there is one candidate, use it; if there are several, ask the user by name.
+  Do not show ids to the user.
+
+  Projects come with their state. Do not add new issues to a `completed` project.
+
+  If a section ends with `(The rest was omitted. …)`, that list was truncated. If the name you are looking for
+  is not visible, do not conclude it does not exist; ask the user.
+chat/tool/linear_search_issues: |-
+  Searches Linear issues.
+
+  If `term` looks like a team-key–number identifier such as `APP-249`, it finds exactly that one
+  issue. Otherwise it finds issues whose title contains `term`
+  (case-insensitive).
+
+  Before updating an issue, use this tool to check its `issue_id` (UUID) and current labels.
+  When changing labels, any current label you leave out is removed.
+
+  If a label line has `[Warning]` attached, the label list was truncated. In that case
+  do not put `label_ids` in `linear_update_issue`. Labels that are not visible would be
+  removed. If the request requires changing labels, ask the user to change them directly in Linear
+  and update only the other fields.
+chat/tool/linear_create_issue: |-
+  Creates a Linear issue. Requires user approval before running.
+
+  Pick `team_id` from `linear_list_teams`, and every other id from the
+  `linear_list_team_options` result. If there is one project, attach it;
+  if there are several, ask the user by name. It is fine to create it without a project.
+
+  `priority` is `0` none, `1` urgent, `2` high, `3` medium, `4` low.
+  `-1` (or omitting it) means "not set", exactly like `0`. Any other value is rejected.
+  `due_date` is in `2026-08-03` format.
+chat/tool/linear_update_issue: |-
+  Updates a Linear issue. Requires user approval before running.
+
+  `issue_id` is the `id` (UUID) from the `linear_search_issues` result. Pick the other ids
+  from the `linear_list_team_options` result.
+
+  Values you do not pass are left unchanged. `assignee_id`, `due_date`, and `project_id` are left unchanged
+  if not passed, and sending an empty string `""` clears that field. Requests to remove the assignee
+  or clear the due date or project take this form. `due_date` is in
+  `2026-08-03` format. `state_id` cannot be cleared. If not passed it stays
+  unchanged; sending a value changes the issue to that state.
+
+  `label_ids` is the full list. To add one label, include all current label ids
+  and add the new id. Sending only the new id removes the existing labels. An empty
+  list `[]` removes all labels.
+
+  If the label line from `linear_search_issues` had `[Warning]`, leave `label_ids` out
+  entirely. The list is truncated, so the full list cannot be built. Ask the user
+  to change the labels directly in Linear.
+
+  `priority` is `0` none, `1` urgent, `2` high, `3` medium, `4` low.
+  The default `-1` (or omitting it) leaves it unchanged, and sending `0` clears the priority.
+chat/tool/github_list_repos: |-
+  Returns the GitHub repositories you can access, most recently updated first.
+
+  Before creating an issue, pick `repo` (`owner/name`) from this list. Do not make up
+  names. If it is not in the list, ask the user for `owner/name`.
+chat/tool/github_search_issues: |-
+  Searches GitHub issues by title and body.
+
+  `repo` is `owner/name`; if empty, it searches everything accessible.
+  Check with this before creating, so the same issue is not created twice.
+chat/tool/github_create_issue: |-
+  Creates a GitHub issue. Requires user approval before running.
+
+  `repo` is `owner/name`, picked from the repository list. Before creating,
+  check with `github_search_issues` whether an issue with the same title already exists.
+chat/tool/workspace_search_tasks: "Searches the workspace's tasks by assignee, due date, status, and project. Use it for questions like “my tasks”, “unassigned tasks”, or “overdue tasks”. tasks is one page, and totalCount is the total count under the current filters. counts is the count per status under the filters other than status. If the full list was requested and hasMore is true, send nextTaskId as after_task_id with the same filters and limit, and nextDue as after_due if present, to continue reading. If only the count was asked, do not read the whole list."
+chat/tool/workspace_search_tasks/parameters.properties.project: "Only tasks in this project. A number or id"
+chat/tool/workspace_search_tasks/parameters.properties.assignee: '"none" (unassigned), "me" (the requester), or a member userId'
+chat/tool/workspace_search_tasks/parameters.properties.due_before: "Due before this date. Example: 2026-10-31"
+chat/tool/workspace_search_tasks/parameters.properties.due_missing: "If true, only tasks without a due date"
+chat/tool/workspace_search_tasks/parameters.properties.overdue: "If true, only overdue tasks"
+chat/tool/workspace_search_tasks/parameters.properties.limit: "Number per page. If omitted, the server default"
+chat/tool/workspace_search_tasks/parameters.properties.after_task_id: "nextTaskId for the next page. Omit on the first query"
+chat/tool/workspace_search_tasks/parameters.properties.after_due: "nextDue from the same page. Omit if null; use together with after_task_id"
+chat/tool/workspace_note_tidy_status: "Reads a meeting note's cleanup status (number of unnamed speakers, review items missing an assignee or due date, number of remaining items)."
+chat/tool/workspace_note_tidy_status/parameters.properties.note: 'Meeting note number or id. Example: "N1"'
+chat/tool/workspace_members: "Reads the workspace members (name, userId, role). Use it to find the userId when setting an assignee by a person's name."
+chat/tool/workspace_guests: "Reads the workspace's guests without accounts (name, guestId)."
+chat/tool/workspace_projects: "Reads the workspace's projects (name, projectId)."
+chat/tool/workspace_meeting_review: "Reads the items in a meeting note's current review draft (kind, content, due date, assignee, inclusion, itemId, revision). You can open the meeting from an approved item's origins.noteId and check the row whose items.itemId equals sourceItemId. If the origin's revision differs from the current row's revision, do not claim you verified the past approved value from it."
+chat/tool/workspace_meeting_review/parameters.properties.note: 'Meeting note number or id. Example: "N1"'
+chat/tool/workspace_note: "Reads one meeting note's title, meeting status, project, and participants (name, userId, guestId)."
+chat/tool/workspace_note/parameters.properties.note: 'Meeting note number or id. Example: "N1"'
+chat/tool/workspace_note_agendas: "Reads one page of a known meeting's agenda titles and saved summaries. Use it when per-agenda summaries were requested or the saved meeting summary lacks what is needed. Do not use it when asked to read only the saved summary. Stop once you have the requested answer; if all agenda items were requested and hasMore is set, continue with the same conditions, passing nextAgendaId as after_agenda_id. If proposal is given, it finds only the agenda items that proposal belongs to."
+chat/tool/workspace_note_agendas/parameters.properties.note: "A known meeting note number (N1) or ID"
+chat/tool/workspace_note_agendas/parameters.properties.limit: "Number for this page. At most the server limit"
+chat/tool/workspace_note_agendas/parameters.properties.proposal: "Only the agenda items this proposal belongs to. A D number or ID"
+chat/tool/workspace_note_agendas/parameters.properties.after_agenda_id: "The previous nextAgendaId"
+chat/tool/workspace_note_agenda: "Directly reads a known agenda ID's title, saved summary, and whether it is done. If you know the ID, do not query the list again."
+chat/tool/workspace_note_agenda/parameters.properties.note: "A known meeting note number (N1) or ID"
+chat/tool/workspace_note_agenda/parameters.properties.agenda_id: "A known agenda ID. Read directly without searching the list again"
+chat/tool/workspace_note_proposals: "Reads one page of a known meeting's or agenda item's original proposals, narrowed by kind, status, and current/past revision. Status updates, insights, decisions, and tasks are distinguished by kind. If hasMore is set, continue with the same conditions and limit, passing nextProposalId and nextRevision together as after_proposal_id and after_revision. Read a known proposal directly with workspace_note_proposal."
+chat/tool/workspace_note_proposals/parameters.properties.note: "A known meeting note number (N1) or ID"
+chat/tool/workspace_note_proposals/parameters.properties.limit: "Number for this page. At most the server limit"
+chat/tool/workspace_note_proposals/parameters.properties.current_only: "Default true. false also includes past revisions"
+chat/tool/workspace_note_proposals/parameters.properties.status: "Proposal status; not the same as a task's OPEN/COMPLETED"
+chat/tool/workspace_note_proposals/parameters.properties.agenda_id: "Only proposals currently belonging to this agenda item"
+chat/tool/workspace_note_proposals/parameters.properties.after_proposal_id: "The previous nextProposalId"
+chat/tool/workspace_note_proposals/parameters.properties.after_revision: "nextRevision from the same page"
+chat/tool/workspace_note_proposal: "Directly reads one revision of a known original proposal, with its original-text citations and a page of the agenda items it belongs to. It does not read the whole transcript or proposal feed. If hasMoreEvidence is set, continue with the same revision and nextCitationId; if hasMoreAgendas is set, continue with nextAgendaId. The speaker of a citation is not the same as the assignee or editor. Once you have the requested answer, do not read further history or relations."
+chat/tool/workspace_note_proposal/parameters.properties.note: "A known meeting note number (N1) or ID"
+chat/tool/workspace_note_proposal/parameters.properties.proposal: "D number or ID of a known proposal"
+chat/tool/workspace_note_proposal/parameters.properties.revision: "If omitted, the latest revision. Keep it when continuing"
+chat/tool/workspace_note_proposal/parameters.properties.after_citation_id: "The previous nextCitationId"
+chat/tool/workspace_note_proposal/parameters.properties.evidence_limit: "Number of citations for this page"
+chat/tool/workspace_note_proposal/parameters.properties.after_agenda_id: "The previous nextAgendaId. A position separate from the citations"
+chat/tool/workspace_note_proposal/parameters.properties.agenda_limit: "Number of agenda items for this page"
+chat/tool/workspace_note_transcript: "Reads one page of a known meeting's original transcript. For a general meeting summary, read the saved summary and agenda items first; use this when the user asks for the whole transcript or the range of original text to check is clear. Fix throughSequence from the first response, and if hasMore is set, continue with nextAfterSequence as after_sequence. If there was a failure partway, an unread part, or a truncated body, do not claim you checked the whole transcript. If meetingEnded=false, it is not the whole transcript of a finished meeting either."
+chat/tool/workspace_note_transcript/parameters.properties.note: "A known meeting note number (N1) or ID"
+chat/tool/workspace_note_transcript/parameters.properties.limit: "Number for this page. At most the server limit"
+chat/tool/workspace_note_transcript/parameters.properties.after_sequence: "The previous nextAfterSequence"
+chat/tool/workspace_note_transcript/parameters.properties.through_sequence: "Keep throughSequence from the first response"
+chat/tool/workspace_project_knowledge: "Reads one page of a project's approved knowledge list by kind and current/history conditions. If hasMore is set, keep the same conditions and approvalVersion and continue with nextItemId as after_item_id. For a full list, read only to the end of the list; do not read every item's details and evidence. Read a known item with workspace_project_item."
+chat/tool/workspace_project_knowledge/parameters.properties.project: "A known project number (P1) or ID"
+chat/tool/workspace_project_knowledge/parameters.properties.approval_version: "approvalVersion from the first response. Keep it when continuing"
+chat/tool/workspace_project_knowledge/parameters.properties.current_only: "Default true. false also includes history"
+chat/tool/workspace_project_knowledge/parameters.properties.limit: "Number for this page. At most the server limit"
+chat/tool/workspace_project_knowledge/parameters.properties.after_item_id: "The previous nextItemId"
+chat/tool/workspace_project_item: "Directly reads a known approved item's content, assignee, and status, along with its relations, transcript evidence, and origins. A K number uses the selected approvalVersion and revision. Explicitly requested past revisions of an approved task are read with the same item.reference.itemId and the requested revision. origins.sourceItemId is a meeting review item ID; do not use it in place of an approved item ID. The orchestrator checks the review draft of origins.noteId with workspace_meeting_review, and originalProposal is used to look up the original proposal in that meeting. Revisions in origins are separate from the task's revisions. Continuing from a raw ID keeps the response's approvalVersion and item.reference.revision. relations/evidence/origins are separate pages, each with its own hasMore and nextAfterId. Continue only the pages you need, and do not use segmentId as an evidence location. The speaker, the assignee, and the editor of an origin are different. After a failure or 409, do not automatically reread the latest revision or describe the checked scope as complete."
+chat/tool/workspace_project_item/parameters.properties.project: "A known project number (P1) or ID"
+chat/tool/workspace_project_item/parameters.properties.approval_version: "approvalVersion from the first response. Keep it when continuing"
+chat/tool/workspace_project_item/parameters.properties.item: "Approved item K number or item.reference.itemId. Distinct from origin review item and original proposal IDs"
+chat/tool/workspace_project_item/parameters.properties.revision: "Revision of the selected item. Request other explicit revisions of an approved task with the same raw itemId. Keep it when continuing"
+chat/tool/workspace_project_item/parameters.properties.after_relation_id: "relations.nextAfterId"
+chat/tool/workspace_project_item/parameters.properties.after_evidence_id: "evidence.nextAfterId. Not a segmentId"
+chat/tool/workspace_project_item/parameters.properties.after_source_item_id: "origins.nextAfterId"
+chat/tool/workspace_knowledge_relations: "Reads one page of relations and paths between approved items, up to several hops. Use it when relations, reasons for changes, or history are asked. For the selection reason of a specific target where both the starting and target IDs are given, you can check the direct relation first with items=target, direction=INCOMING, hops=1, target_items=original start. Stop if the original source→target and the reason match. Even without a match, this does not mean there is no multi-hop path, and this lookup does not replace an explicitly requested multi-hop, full-relations, or first-page read. direction/kinds/current_only are path conditions, and target_* is a goal check after arrival. Goal conditions are not applied to intermediate paths, and they are neither semantic ranking nor candidate filtering before the DB LIMIT. Read the full list of related items with stop_on_target=false. If truncated, check all continuations within the needed range or leave them as unchecked. Send each continuation's full itemIds, afterRelationId, and remainingHops as items, after_relation_id, and hops, with the same filters and approvalVersion. Add hopOffset onto the previous offset and add relation.hop to preserve the original path depth. A remaining last hop is also remainingHops=1; do not adjust 0 to 1. DEPTH means only the requested depth was exhausted, and TARGET_FOUND means the first goal was confirmed. relationQueries is not the total SQL count. Once you have the answer, do not query further."
+chat/tool/workspace_knowledge_relations/parameters.properties.kinds: "Relation kinds to traverse"
+chat/tool/workspace_knowledge_relations/parameters.properties.hops: "Depth for this request. At most the server-configured limit"
+chat/tool/workspace_knowledge_relations/parameters.properties.limit: "Number of relations for this page"
+chat/tool/workspace_knowledge_relations/parameters.properties.current_only: "Default true. false for history"
+chat/tool/workspace_knowledge_relations/parameters.properties.target_kind: "Result match condition after arrival. Not applied to intermediate paths"
+chat/tool/workspace_knowledge_relations/parameters.properties.stop_on_target: "The default true stops at the first goal. false for the full related list"
+chat/tool/workspace_knowledge_relations/parameters.properties.project: "Project number (P1) or ID"
+chat/tool/workspace_knowledge_relations/parameters.properties.items: "Array of starting K numbers or IDs. For a continuation, all of its itemIds"
+chat/tool/workspace_knowledge_relations/parameters.properties.approval_version: "Approval version of the K numbers, or keep approvalVersion from the first response"
+chat/tool/workspace_knowledge_relations/parameters.properties.after_relation_id: "continuation.afterRelationId. Omit if null"
+chat/tool/workspace_knowledge_relations/parameters.properties.target_items: "K numbers or IDs to match after arrival. Not a DB neighbor filter"
+chat/tool/workspace_knowledge_relations/parameters.properties.target_assignee: "me, none, or userId of the target task"
+chat/tool/workspace_proposal_relations: "Reads one page of relations, up to several hops, between original proposals such as meeting agenda items, status updates, insights, decisions, and tasks. Intermediate paths are kept even across different kinds, and target_* is a match condition after arrival. Read the full list of related items with stop_on_target=false. If truncated, continue every needed continuation's proposalIds, afterSequence, and remainingHops as proposals, after_sequence, and hops with the same conditions. Accumulate hopOffset and add relation.hop to preserve the path. Do not change remainingHops=0 to 1. Do not confuse the source/target revisions at judgment time with the current proposal revision. DEPTH/TARGET_FOUND/limit stops are not full exhaustion; for the original text and agenda membership, read the known proposal directly with workspace_note_proposal. If only a value was asked and you have the answer, do not query relations."
+chat/tool/workspace_proposal_relations/parameters.properties.kinds: "Relation kinds to traverse"
+chat/tool/workspace_proposal_relations/parameters.properties.hops: "Depth for this request. At most the server-configured limit"
+chat/tool/workspace_proposal_relations/parameters.properties.limit: "Number of relations for this page"
+chat/tool/workspace_proposal_relations/parameters.properties.current_only: "Default true. false for history"
+chat/tool/workspace_proposal_relations/parameters.properties.target_kind: "Result match condition after arrival. Not applied to intermediate paths"
+chat/tool/workspace_proposal_relations/parameters.properties.stop_on_target: "The default true stops at the first goal. false for the full related list"
+chat/tool/workspace_proposal_relations/parameters.properties.note: "Meeting note number (N1) or ID"
+chat/tool/workspace_proposal_relations/parameters.properties.proposals: "Array of starting D numbers or IDs. For a continuation, all of its proposalIds"
+chat/tool/workspace_proposal_relations/parameters.properties.target_proposals: "D numbers or IDs to match after arrival"
+chat/tool/workspace_proposal_relations/parameters.properties.after_sequence: "continuation.afterSequence. A relation ledger position, not a transcript sequence"
+chat/tool/workspace_project_meetings: "Reads one page of a project's meeting headers in startedAt+noteId order. Use it to determine a period or recent meetings, or to pick the starting meeting for link exploration. If hasMore is set, continue with nextStartedAt and nextNoteId together as after_started_at and after_note_id. A header does not mean the full agenda membership. If you already know the meeting ID, do not read the list again."
+chat/tool/workspace_project_meetings/parameters.properties.project: "Project number (P1) or ID"
+chat/tool/workspace_project_meetings/parameters.properties.after_started_at: "The previous nextStartedAt"
+chat/tool/workspace_project_meetings/parameters.properties.after_note_id: "nextNoteId from the same page"
+chat/tool/workspace_meeting_outgoing_links: "Reads one page of stored proposal and agenda links going out from a starting meeting. This is not all project links or every link coming into this meeting. If asked whether a later meeting changed an earlier decision, make the later meeting the start. Conversely, if asked which later meetings changed this meeting, determine the starting meetings in the question's scope from the project list and check the needed outgoing links in order, or leave them as unchecked. If hasMore is set, keep phase, requestId, and summaryRequestId from the same response, and omit IDs that are null. While exploring RELATIONS/SUMMARY, send nextBeforeCreatedAt+nextBeforeRequestId together if present, and if only the phase changes without a position, continue reading with that phase. In SUMMARY, keep the already chosen requestId together with the exploration position. In LINKS, continue with the two source IDs, phase=LINKS, and nextLinkIndex, and do not mix in the before position. Do not describe an empty page or LIMIT/QUERY_LIMIT/TIME_LIMIT/NODE_LIMIT as no links or full exhaustion. meetingLinks, agendaLinks, and conflicts share one position order. Endpoints are the exact original proposal revision or approved item specified by the callback. Do not read an original proposal and an approved itemId in place of each other. This raw outgoing view does not include the overlay of reconnections after deletion. Evidence sequences refer to the starting meeting's transcript. callbackQueries is not the total SQL count. Once you have the needed answer, do not read further."
+chat/tool/workspace_meeting_outgoing_links/parameters.properties.project: "Project number (P1) or ID"
+chat/tool/workspace_meeting_outgoing_links/parameters.properties.source_note: "N number or ID of the starting meeting note the links go out from"
+chat/tool/workspace_meeting_outgoing_links/parameters.properties.request_id: "requestId from the previous response"
+chat/tool/workspace_meeting_outgoing_links/parameters.properties.summary_request_id: "summaryRequestId from the same response"
+chat/tool/workspace_meeting_outgoing_links/parameters.properties.phase: "phase from the previous response. Omit only on the first query"
+chat/tool/workspace_meeting_outgoing_links/parameters.properties.after_link_index: "nextLinkIndex from the same response"
+chat/tool/workspace_meeting_outgoing_links/parameters.properties.before_created_at: "nextBeforeCreatedAt from a callback budget stop"
+chat/tool/workspace_meeting_outgoing_links/parameters.properties.before_request_id: "nextBeforeRequestId from the same response"
+chat/tool/heymoa_create_note: "Creates a new meeting note in a project. Requires user approval before running."
+chat/tool/heymoa_update_note: "Changes a meeting note's title. Requires user approval before running."
+chat/tool/heymoa_update_note/parameters.properties.title: "The new title"
+chat/tool/heymoa_replace_note_participants: "Replaces the meeting's participating members with the given list. Requires user approval before running."
+chat/tool/heymoa_replace_note_participants/parameters.properties.user_ids: "All participating members after the change (userId). Members left out are removed from the participants"
+chat/tool/heymoa_create_note_guest_participant: "Adds a guest participant without an account to the meeting. Requires user approval before running."
+chat/tool/heymoa_replace_note_guest_participants: "Replaces the meeting's guest participants with the given list. Requires user approval before running."
+chat/tool/heymoa_replace_note_guest_participants/parameters.properties.guest_ids: "All guest participants after the change (guestId)"
+chat/tool/heymoa_create_review_item: "Adds an item to the meeting's review draft. Requires user approval before running."
+chat/tool/heymoa_create_review_item/parameters.properties.due.anyOf.0: "Date. Example: 2026-10-17"
+chat/tool/heymoa_create_review_item/parameters.properties.assignee.anyOf.0: "The assignee. For a person, `type` and `id`; for a meeting speaker label, `type` and `label` (and `note_id`)."
+chat/tool/heymoa_create_review_item/parameters.properties.assignee.anyOf.0.properties.id: "userId for USER or guestId for GUEST"
+chat/tool/heymoa_create_review_item/parameters.properties.assignee.anyOf.0.properties.label: "Speaker label for SPEAKER_LABEL. Example: A"
+chat/tool/heymoa_create_review_item/parameters.properties.assignee.anyOf.0.properties.note_id: "ID of the meeting the speaker label belongs to (tasks only)"
+chat/tool/heymoa_update_review_item: "Changes one meeting review item's content, due date, assignee, or inclusion. Fill only the fields to change. Requires user approval before running."
+chat/tool/heymoa_update_review_item/parameters.properties.due.anyOf.0: "Date. Example: 2026-10-17"
+chat/tool/heymoa_update_review_item/parameters.properties.assignee.anyOf.0: "The assignee. For a person, `type` and `id`; for a meeting speaker label, `type` and `label` (and `note_id`)."
+chat/tool/heymoa_update_review_item/parameters.properties.assignee.anyOf.0.properties.id: "userId for USER or guestId for GUEST"
+chat/tool/heymoa_update_review_item/parameters.properties.assignee.anyOf.0.properties.label: "Speaker label for SPEAKER_LABEL. Example: A"
+chat/tool/heymoa_update_review_item/parameters.properties.assignee.anyOf.0.properties.note_id: "ID of the meeting the speaker label belongs to (tasks only)"
+chat/tool/heymoa_update_review_item/parameters.properties.included: "Whether to include it in the review draft (false removes it)"
+chat/tool/heymoa_batch_update_review_items: "Changes several review items of one meeting at once. One approval card covers them."
+chat/tool/heymoa_batch_update_review_items/parameters.properties.items.items.properties.due.anyOf.0: "Date. Example: 2026-10-17"
+chat/tool/heymoa_batch_update_review_items/parameters.properties.items.items.properties.assignee.anyOf.0: "The assignee. For a person, `type` and `id`; for a meeting speaker label, `type` and `label` (and `note_id`)."
+chat/tool/heymoa_batch_update_review_items/parameters.properties.items.items.properties.assignee.anyOf.0.properties.id: "userId for USER or guestId for GUEST"
+chat/tool/heymoa_batch_update_review_items/parameters.properties.items.items.properties.assignee.anyOf.0.properties.label: "Speaker label for SPEAKER_LABEL. Example: A"
+chat/tool/heymoa_batch_update_review_items/parameters.properties.items.items.properties.assignee.anyOf.0.properties.note_id: "ID of the meeting the speaker label belongs to (tasks only)"
+chat/tool/heymoa_batch_update_review_items/parameters.properties.items.items.properties.included: "Whether to include it in the review draft (false removes it)"
+chat/tool/heymoa_create_task: "Creates a task in a project. Requires user approval before running."
+chat/tool/heymoa_create_task/parameters.properties.due.anyOf.0: "Date. Example: 2026-10-17"
+chat/tool/heymoa_create_task/parameters.properties.assignee.anyOf.0: "The assignee of the task being created. When creating a task, the server accepts only people (USER, GUEST) — speaker labels are not allowed."
+chat/tool/heymoa_create_task/parameters.properties.assignee.anyOf.0.properties.id: "userId for USER or guestId for GUEST"
+chat/tool/heymoa_update_task: "Changes one task's content, due date, assignee, or status. Fill only the fields to change. Requires user approval before running."
+chat/tool/heymoa_update_task/parameters.properties.due.anyOf.0: "Date. Example: 2026-10-17"
+chat/tool/heymoa_update_task/parameters.properties.assignee.anyOf.0: "The assignee. For a person, `type` and `id`; for a meeting speaker label, `type` and `label` (and `note_id`)."
+chat/tool/heymoa_update_task/parameters.properties.assignee.anyOf.0.properties.id: "userId for USER or guestId for GUEST"
+chat/tool/heymoa_update_task/parameters.properties.assignee.anyOf.0.properties.label: "Speaker label for SPEAKER_LABEL. Example: A"
+chat/tool/heymoa_update_task/parameters.properties.assignee.anyOf.0.properties.note_id: "ID of the meeting the speaker label belongs to (tasks only)"
+chat/tool/heymoa_batch_create_tasks: "Creates several tasks at once. One approval card covers them."
+chat/tool/heymoa_batch_create_tasks/parameters.properties.items.items.properties.due.anyOf.0: "Date. Example: 2026-10-17"
+chat/tool/heymoa_batch_create_tasks/parameters.properties.items.items.properties.assignee.anyOf.0: "The assignee of the task being created. When creating a task, the server accepts only people (USER, GUEST) — speaker labels are not allowed."
+chat/tool/heymoa_batch_create_tasks/parameters.properties.items.items.properties.assignee.anyOf.0.properties.id: "userId for USER or guestId for GUEST"
+chat/tool/heymoa_batch_update_tasks: "Changes several tasks at once. One approval card covers them."
+chat/tool/heymoa_batch_update_tasks/parameters.properties.items.items.properties.due.anyOf.0: "Date. Example: 2026-10-17"
+chat/tool/heymoa_batch_update_tasks/parameters.properties.items.items.properties.assignee.anyOf.0: "The assignee. For a person, `type` and `id`; for a meeting speaker label, `type` and `label` (and `note_id`)."
+chat/tool/heymoa_batch_update_tasks/parameters.properties.items.items.properties.assignee.anyOf.0.properties.id: "userId for USER or guestId for GUEST"
+chat/tool/heymoa_batch_update_tasks/parameters.properties.items.items.properties.assignee.anyOf.0.properties.label: "Speaker label for SPEAKER_LABEL. Example: A"
+chat/tool/heymoa_batch_update_tasks/parameters.properties.items.items.properties.assignee.anyOf.0.properties.note_id: "ID of the meeting the speaker label belongs to (tasks only)"
+chat/tool/heymoa_assign_speakers: "Assigns several meeting speaker labels to people at once. Requires user approval before running."
+chat/tool/heymoa_assign_speaker_label: "Assigns one meeting speaker label to a person. Requires user approval before running."
+chat/tool/heymoa_assign_segment_speaker: "Changes the speaker of one transcript utterance. Requires user approval before running."
+chat/tool/heymoa_mark_notification_read: "Marks one notification as read. Requires user approval before running."
+chat/tool/heymoa_send_note_result_mail: "Sends the meeting result email. The body is sent as is, and a sent email cannot be recalled. Requires user approval before running."
+chat/tool/heymoa_send_note_result_mail/parameters.properties.audience: "NOTE_PARTICIPANTS is all participating members of the meeting; USERS is the members in user_ids"
+chat/tool/heymoa_send_note_result_mail/parameters.properties.user_ids: "Members who receive it when audience is USERS"
+chat/tool/heymoa_send_note_result_mail/parameters.properties.body: "The full email body"
+chat/tool/web_search: |-
+  Searches the web once for facts outside the meetings (external tools, versions, standards, public documents) and returns sources and excerpts.
+
+  When to call: only in two cases. When the user directly asked for a web or internet search in this question (reason="user_request"),
+  or when this turn's exploration report found nothing and said there is nowhere else to look (reason="not_in_meetings").
+  Do not use the web to find what was decided in meetings.
+
+  Arguments:
+  - query: one search query in general words. Do not include meeting text, people's names, internal company names, or conversation numbers (like N1).
+    Product names and versions are fine.
+    Example: "LangGraph latest version"
+  - reason: "user_request" or "not_in_meetings"
+
+  Reading the result: one line per source, `- [Title](URL) excerpt`. In the answer, put that line's [Title](URL) after the web fact,
+  and keep it separate from what was confirmed in meetings.
+chat/tool/report_findings: |-
+  Reports at the end of the exploration. This call ends the exploration.
+
+  target is where the fact was found (meeting: meeting analysis, proposal: proposal, transcript: transcript utterance,
+  knowledge: approved knowledge, workspace: current state of the workspace), and certainty is confirmed (verified), partial (only partly verified), or not_found (not found within the scope read normally).
+chat/tool/report_findings/parameters.properties.findings: "Write only facts verified with actual evidence. An empty list if no fact was verified."
+chat/tool/report_findings/parameters.properties.findings.items: "One fact found. Only facts with evidence numbers are accepted."
+chat/tool/report_findings/parameters.properties.findings.items.properties.certainty: "confirmed is a fact verified by evidence; partial is when only part of the fact was verified. Use not_found only when it was not found within the scope read normally. Read failures, lack of access, and missing indexes are not not_found; record them in missing."
+chat/tool/report_findings/parameters.properties.findings.items.properties.fact: "One line stating the fact found. Use the dates, names, and values exactly as written in the evidence."
+chat/tool/report_findings/parameters.properties.findings.items.properties.refs: 'Evidence numbers supporting this fact. Example: ["N3", "D1"]. Do not record facts without numbers. Leave it empty only for findings whose target is workspace and that have no number.'
+chat/tool/report_findings/parameters.properties.findings.items.properties.meeting: "Which meeting, with its number and title. Example: N3 Launch meeting. Otherwise an empty string."
+chat/tool/report_findings/parameters.properties.findings.items.properties.when: "Time or date of the utterance. Example: 10:12. An empty string if unknown."
+chat/tool/report_findings/parameters.properties.findings.items.properties.previous: "If it was reversed, the value before the change. Otherwise an empty string."
+chat/tool/report_findings/parameters.properties.findings.items.properties.chain: "One line on the path that led to this fact: what you searched for and what you opened to verify it. Example: D3 revision 2 → verified via the 41:20 utterance. An empty string if verified directly."
+chat/tool/report_findings/parameters.properties.headline: "A one-line conclusion of the facts found, shown on the user's screen. At most 70 characters, with no numbers, referring to meetings by title. Do not write judgments such as approve, hold, or what to do next. Example: Runner budget still undecided, no quote"
+chat/tool/report_findings/parameters.properties.searched: "Write how far you read, and if the response actually has remaining pages, note that they exist. Do not replace noting that remaining pages exist with a statement that you did not read the next page. If the request was limited to one page, check only that scope, and do not turn later material into new missing items."
+chat/tool/report_findings/parameters.properties.missing: "Answer items the user's original question required but that you could not verify, with the reason. Do not list unrequested selection rationale, details, or history, or empty fields in the sources. Distinguish not found in a normal lookup, read failure, lack of access, and partial verification. Do not move failed questions into findings as not_found. An empty list if everything was verified."
+chat/tool/report_findings/parameters.properties.exhausted: "true if you judged there is nowhere else to look, even if some sub-questions were not found."
+chat/tool/handoff_linear: "Hands a linear task (read, create, update) to a sub-agent. The sub-agent cannot see this conversation and reads only the fields, so spell out the content instead of reference labels (N3, K7). Writes run only after the user approves, and the result comes back as a summary."
+chat/tool/handoff_linear/parameters.properties.intent: "Allowed values: issues"
+chat/tool/handoff_linear/parameters.properties.target: "The target. Write the team, repository, or issue by name."
+chat/tool/handoff_linear/parameters.properties.task: "The task. Spell out what to create or change (title, body, assignee, due date)."
+chat/tool/handoff_linear/parameters.properties.expected: "The expected result. Write in one line what should come back."
+chat/tool/handoff_linear/parameters.properties.background: "Background summary. Carry over, in a few lines, only the meeting content the task needs."
+chat/tool/handoff_github: "Hands a github task (read, create, update) to a sub-agent. The sub-agent cannot see this conversation and reads only the fields, so spell out the content instead of reference labels (N3, K7). Writes run only after the user approves, and the result comes back as a summary."
+chat/tool/handoff_github/parameters.properties.intent: "Allowed values: issues"
+chat/tool/handoff_github/parameters.properties.target: "The target. Write the team, repository, or issue by name."
+chat/tool/handoff_github/parameters.properties.task: "The task. Spell out what to create or change (title, body, assignee, due date)."
+chat/tool/handoff_github/parameters.properties.expected: "The expected result. Write in one line what should come back."
+chat/tool/handoff_github/parameters.properties.background: "Background summary. Carry over, in a few lines, only the meeting content the task needs."
+chat/tool/handoff_heymoa: "Hands a heymoa task (read, create, update) to a sub-agent. The sub-agent cannot see this conversation and reads only the fields, so spell out the content instead of reference labels (N3, K7). Writes run only after the user approves, and the result comes back as a summary."
+chat/tool/handoff_heymoa/parameters.properties.intent: "Allowed values: notes, participants, review, tasks, speakers, mail, notifications"
+chat/tool/handoff_heymoa/parameters.properties.target: "The target. Write the team, repository, or issue by name."
+chat/tool/handoff_heymoa/parameters.properties.task: "The task. Spell out what to create or change (title, body, assignee, due date)."
+chat/tool/handoff_heymoa/parameters.properties.expected: "The expected result. Write in one line what should come back."
+chat/tool/handoff_heymoa/parameters.properties.background: "Background summary. Carry over, in a few lines, only the meeting content the task needs."
