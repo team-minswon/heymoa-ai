@@ -102,6 +102,7 @@ flowchart LR
 ### 7. 요약 정답 카드 gold-v1
 
 - **묻는 것(spec 이 정하지 않은 모양):** ① 일치 단위가 두 계열에 한 벌씩 있다(sol 쪽 498 · Sonnet 쪽 447, 서로 짝). 어느 쪽 문장을 명제로 쓰나 ② 단위의 sequence 가 최대 26개다. 운영 명제의 인용은 3개까지(`MAX_CITATIONS`)라 그대로 옮기면 운영에 없는 입력 모양이 된다 ③ `final_state: withdrawn` 단위(2개)의 명제 상태 ④ 인용 role(`SUPPORTS` 로 둘지)
+- **10-25 사용자 결정.** ① sol 쪽 일치 단위 문장(천장이 높은 계열, 한 계열만 써서 중복 없음) ② 인용은 3개로 자른다 — 첫·가운데·마지막 발화 ③ 철회 단위는 운영처럼 닫힌(철회) 명제 ④ role 은 `SUPPORTS`. 샘플은 회의 id 하나에 케이스 하나. 영어 입력 머리·대체 제목 `Agenda {n}`·번역 셋 화자 로마자화는 초안 그대로
 - 산출: `ami-en-meeting-gold-tune-28` · `ami-en-meeting-gold-holdout-12`, `storage upload-dataset`
 
 ### 8. 번역 기준선
