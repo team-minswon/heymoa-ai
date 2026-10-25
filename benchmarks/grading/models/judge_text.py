@@ -32,6 +32,22 @@ class LiveSubjectText(BaseModel):
     unknown_speaker: str
 
 
+class ChatSubjectText(BaseModel):
+    """채팅 턴 하나를 판정 단위로 풀 때 맥락 머리와 산출 머리에 끼우는 문구입니다."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    earlier: str
+    evidence: str
+    tools: str
+    question: str
+    answer: str
+    waiting: str
+    """승인 대기로 끝난 턴의 산출 끝에 붙는 머리입니다."""
+
+    nothing: str
+
+
 class JudgeText(BaseModel):
     """판정자 지시의 문장 틀과, 내부 값(`FixTag`·`GateAnswer`)마다 판정자가 쓰는 라벨입니다.
 
@@ -49,6 +65,7 @@ class JudgeText(BaseModel):
     subject: str
     label_separator: str
     live_subject: LiveSubjectText
+    chat_subject: ChatSubjectText
     fix_tags: dict[str, str]
     """`FixTag` 이름 → 라벨입니다."""
 

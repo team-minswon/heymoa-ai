@@ -16,6 +16,14 @@ live_subject:
   dropped: "Outputs dropped for breaking the contract: {count}"
   evidence: "evidence"
   unknown_speaker: "unknown speaker"
+chat_subject:
+  earlier: "## Earlier questions and answers"
+  evidence: "## Evidence the model received"
+  tools: "## Tools called and their arguments"
+  question: "Question"
+  answer: "Answer"
+  waiting: "Ended waiting for approval"
+  nothing: "none"
 fix_tags:
   TARGET: target
   OWNER: owner

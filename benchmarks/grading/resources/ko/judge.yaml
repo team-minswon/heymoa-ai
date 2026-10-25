@@ -15,6 +15,14 @@ live_subject:
   dropped: "계약을 어겨 버린 출력: {count}건"
   evidence: "근거"
   unknown_speaker: "화자 미상"
+chat_subject:
+  earlier: "## 앞 질문과 답"
+  evidence: "## 모델이 받은 근거"
+  tools: "## 부른 도구와 인자"
+  question: "질문"
+  answer: "답"
+  waiting: "승인 대기로 끝남"
+  nothing: "없음"
 fix_tags:
   TARGET: 대상
   OWNER: 담당

@@ -90,7 +90,7 @@ def subjects_of(workflow: Workflow, grading: GradingSettings, text: JudgeText) -
     """자리마다 기록 한 줄을 판정 단위로 푸는 법입니다. `text` 는 판정자가 읽는 언어의 문구입니다."""
     by_workflow: dict[Workflow, SubjectsOf] = {
         Workflow.ANALYSIS: analysis_subjects,
-        Workflow.CHAT: chat_subjects,
+        Workflow.CHAT: partial(chat_subjects, text=text.chat_subject),
         Workflow.LIVE: partial(
             live_subjects, context_lines=grading.live_context_lines, text=text.live_subject
         ),
