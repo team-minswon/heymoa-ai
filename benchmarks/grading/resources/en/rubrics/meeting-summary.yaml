@@ -1,5 +1,6 @@
 # `ko/rubrics/meeting-summary.yaml` 을 영어로 옮겼습니다. 영어 요약 벤치마크에서는 보조 지표이고,
 # 주 지표는 정보 손실·근거 없는 주장 비율·핵심 이해가 냅니다.
+# 현재 요약은 전사·명제·안건 맥락에 비춥니다. 옛 참조 문장은 적힌 참조도 함께 봅니다.
 workflow: meeting_summary
 unit: The headline, meeting abstract, or agenda summary, or a legacy reference sentence, together with the meeting transcript, proposals, and agendas
 grades:
