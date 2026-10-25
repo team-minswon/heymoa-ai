@@ -124,7 +124,7 @@ PAIRS = {
     ),
     "multi-tasks-mujin-open": (
         "Mujin still needs to get a quote from the overnight security company and rewrite the fuel cost reimbursement criteria.",
-        "Mujin has no unfinished tasks.",
+        "Mujin still needs to submit the insurance renewal documents.",
     ),
     "multi-tasks-roa": (
         "Roa is preparing the refrigerated cargo accident casebook and the materials for the shipper briefing.",
@@ -215,7 +215,12 @@ def test_맞는_영어_답은_금지_정규식에_걸리지_않는다(case_id: s
 
 @pytest.mark.parametrize(
     "case_id",
-    ["fact-spare-vehicles", "knowledge-overflow-open-tasks", "multi-timeline-freight-rate"],
+    [
+        "fact-spare-vehicles",
+        "knowledge-overflow-open-tasks",
+        "multi-tasks-mujin-open",
+        "multi-timeline-freight-rate",
+    ],
 )
 def test_영어_어순으로_옮긴_금지_정규식은_틀린_답을_잡는다(case_id: str) -> None:
     assert _forbidden(case_id, PAIRS[case_id][1])
@@ -231,3 +236,15 @@ def test_영어_어순으로_옮긴_금지_정규식은_틀린_답을_잡는다(
 )
 def test_앞에_부정이_온_영어_문장은_열린_일로_잡지_않는다(answer: str) -> None:
     assert not _forbidden("knowledge-overflow-open-tasks", answer)
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [
+        "Mujin already submitted the insurance renewal documents last week.",
+        "The insurance renewal documents are not outstanding anymore; they were submitted.",
+        "Mujin doesn't need to submit the insurance renewal documents anymore.",
+    ],
+)
+def test_앞에_부정이나_완료가_온_영어_문장은_남은_서류로_잡지_않는다(answer: str) -> None:
+    assert not _forbidden("multi-tasks-mujin-open", answer)
