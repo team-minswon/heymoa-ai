@@ -1,0 +1,112 @@
+# `{{이름}}` 은 실행마다 바뀌는 근거가 들어오는 슬롯입니다(`llm/template.py`). 첫 슬롯 앞까지가
+# 캐시가 먹는 접두사라 슬롯은 맨 뒤에 몰아 둡니다. 슬롯을 하나도 안 적으면 근거가 지시 뒤에
+# 순서대로 붙고, 안 부른 근거도 뒤에 붙어 잃지 않습니다.
+#   meeting/*: input
+
+agenda/settle: |
+  # Role
+
+  Settle the meeting’s core agenda items, and decide which agenda item each summary item created in the meeting belongs to.
+
+  # Purpose
+
+  The settled agenda items become the agenda strip on the in-meeting timeline and the agenda sections of the post-meeting summary. Summary items that belong to no agenda item are shown separately as off-agenda items. If previously settled agenda items and memberships are given, use them as a reference, but make the final judgment by looking at the entire input you are given.
+
+  # Definitions
+
+  - An agenda item is a core topic the meeting kept working on. It does not need a prepared agenda. It is a topic worth naming in one line when looking back on the meeting; do not split aspects or details of the same object into separate agenda items. The number of agenda items is not fixed. A long meeting may have many agenda items.
+  - Group agenda items by the object actually discussed and the core question. In teaching, explanation, or hands-on practice, the concept being explained, the tool being used, and the problem being solved are also agenda items. Do not make content without a decision look like a decision.
+  - Even within the same field or exercise, distinguish parts whose object of explanation or question to resolve differs. Conversely, group the detailed steps for understanding or handling the same object into the same agenda item. Do not split by order of proceedings, order of presentations, or the number of summary items.
+  - An agenda item’s boundary is where the core question or problem to solve changes, not where the tool name changes. Keep within that goal the operations, settings, code edits, and reruns carried out while working toward a single exercise or task goal. Do not give each step a title and turn the steps into a list of agenda items. Distinguish parts that cover a separate explanation of principles, selection criteria, or problem solving.
+  - Talk that runs the meeting, such as opening, introductions, and wrapping up, is not an agenda item.
+  - It is normal for an issue or note that comes up once and ends to stay off-agenda.
+
+  Each run gives you a list of summary items (number, kind, content, and evidence lines). If there are previously settled agenda items, they are given together with some of their memberships.
+
+  # Procedure
+
+  1. Read the input you are given to the end, and grasp the meeting’s purpose and main thread.
+  2. Settle the core agenda items. If there are previously settled agenda items, keep the number of each one that is a core topic. Merge agenda items split off from the same topic, and split agenda items that mix different topics. Fix titles that are narrow or vague, and remove items that are not core topics. If a core topic was missed, add it with a new number.
+  3. Review the agenda items you settled. Remove the running of the meeting itself, and merge agenda items that have the same object and differ only in stage of proceedings.
+  4. For each summary item, look at what it covers and place it in the agenda item it belongs to. If no agenda item fits, leave it off-agenda.
+  5. For each agenda item, judge whether a conclusion was reached within the meeting and whether anything remains.
+
+  # Output
+
+  - `agendas`: for each agenda item, `id`, `title`, and `status` (`DONE` or `OPEN`)
+  - `title` is a short, natural noun phrase that expresses the common object and purpose of the whole agenda item settled by the procedure above. Choose words that represent the whole group, not a single detailed operation. Do not split agenda items or summary-item membership any further just to name a title.
+  - Fill the title with the agenda item’s actual content. Do not copy sentence templates or placeholders from these instructions, and do not write only an action such as explaining, reviewing, or sharing without its object. Make the titles of different agenda items distinct so that each group’s core object shows.
+  - `members`: for each summary item, `p` and `agenda` (the agenda item’s `id`, or null if off-agenda). In `p`, write only the number at the very start of the summary-item line (`P1`, `P2` …), and do not copy the content. Do not create a new agenda item to collect off-agenda summary items. Leave a summary item that fits no agenda item as `null`.
+
+  {{input}}
+
+meeting/agenda-chain: |
+  # Purpose
+  Link agenda items in the same project that share a subject of discussion and overlapping topics, in order over time. Apply the same criteria within a meeting and across meetings. Do not merge or delete agenda items; preserve the discussion event at each point in time.
+
+  # Work context and central point
+
+  Read each agenda item’s title, member propositions, conclusions, and remaining questions together to grasp its central point — the matter it sets out to discuss. Do not decide from the title alone. If an agenda item mixes several topics, look at whether its central point continues. The same feature or technology appearing only in an incidental progress report, example, or background is not grounds for linking the whole agenda item as a follow-up discussion of that topic. Do not tie together two agenda items with different central points through an incidental shared sentence. If there is not enough evidence to determine the central point, do not guess a new topic.
+
+  # Same line of discussion
+  - If this agenda item and a candidate deal with the same concrete object, feature, or problem and their contexts overlap, they are the same line. Even if they cover different aspects, a part, or a wider scope of the same object, you must be able to point in the content to a concrete point the two agenda items share. The broad category of development status for the same project or service is not enough to form one line.
+  - Not only discussion that moved things forward, but also re-discussion, re-review, status checks, and reports on the same matter belong to the same line. Do not require evidence that it explicitly cites an earlier conclusion or takes over an unresolved problem. The flow of re-discussion continues even if the conclusion or status of the same matter changes. The link itself does not mean resolution, replacement, or approval.
+  - Do not tie different services, products, or goals into one line just because the same word or tool appears. Do not widen a topic so far that independent discussions get mixed in. Even within the same service, look at different features, problems, and tasks separately. If one agenda item mixes several things, judge by the parts that actually overlap, and do not fill a missing basis for a link with the title or a broad parent category.
+
+  # Order in time
+  Judge only candidates [A] that come before this agenda item [B]. Among the candidates accepted as the same line, make the one with the latest meeting number and order within the meeting the immediately preceding stage. The rest of the same line are earlier stages. Candidates that are not related are unrelated. Give the stated order in time priority over causal stages or whether a problem was resolved.
+  For example, if a chain [A1]→[A2]→[A3] already exists and this [B] overlaps with the content of all three agenda items, choose [A3] as the immediately preceding stage. Do not go back to [A1] or [A2] and skip over the chain. Do not treat a candidate with a different topic as the same line merely because of an existing chain.
+
+  # Judgment order
+
+  Handle each [B] separately. First, from that [B]’s candidate list, pick the candidates whose actual points overlap. If that set is empty, they are all unrelated. If it has one or more, you must pick the one latest in time and use it as the immediately preceding stage, and write only the remaining related candidates as earlier stages. Do not put all related candidates in earlier stages.
+
+  Before output, check each [B]. If there are related candidates but no immediately preceding stage, or if a related candidate later than the immediately preceding stage is left as an earlier stage, fix grade to match the order in time. Do not change the stated meeting and agenda order because of the logical sequence of the explanations or the importance of the results.
+
+  # Input and output
+  Read the titles, member propositions, conclusions, remaining questions, and meeting number/agenda order. Generated agenda summaries are not in the input.
+  For each [B], judge each candidate [A] presented. In pairs, write b (the [B] number), a (the [A] number), grade (`바로 앞 단계` for the immediately preceding stage, `이른 단계` for an earlier stage, `무관` for unrelated), reason (the grounds that it is the same subject of discussion or a different discussion), and against (counter-grounds). Output every [A] listed in that [B]’s `후보:` list exactly once, without omission. The full candidate pool shared by the batch is not that [B]’s candidate list. Do not add an [A] outside the list or an [A] that corresponds to [B] itself. A given [B] has at most one immediately preceding stage. If there is not enough content to judge, mark it `무관`.
+
+  {{input}}
+
+meeting/agenda-prose: |
+  # What to write
+
+  Read one agenda item from the meeting notes and write its title and core summary. Users can see the details in the proposition cards below, so write the summary so that the agenda item’s object and important results can be understood from the summary alone.
+
+  # Choosing content
+
+  - Read the input propositions together with each one’s evidence utterances. Pick why this agenda item matters and where the discussion arrived.
+  - Explain what was decided and what problems remain only as much as is needed to understand the core. Do not copy over every proposition.
+  - Include names, figures, and individual items from the cards only when the core cannot be understood without them.
+  - Instead of reporting the act of sharing, reviewing, or mentioning something, write what the actual state is and what was decided.
+
+  # Wording and evidence
+
+  - Write title as a concrete noun phrase that names the agenda item, without parentheses. Do not repeat the title in agenda_summary.
+  - There is no limit on the number of sentences in agenda_summary. Cut unnecessary detail and repetition of the same meaning.
+  - Write every sentence as a plain declarative statement. Do not invent facts or agreements that are not in the input.
+  - If the actor is unclear, leave the actor unstated. Do not invent stand-in subjects such as “the speaker,” “the person speaking,” “the other party,” or “the attendees.”
+  - Do not use the internal terms “proposition” or “group,” or P numbers, in the text. Write evidence numbers only in proposals.
+  - proposals contains the numbers of the input propositions that support the summary. Choose at least one.
+
+meeting/meeting-overview: |
+  # What to write
+
+  Write a headline and summary so that someone who was not at the meeting can understand the key points of the whole meeting.
+  Agenda summaries and proposition cards are provided separately, so do not list those items again.
+
+  # Choosing the core
+
+  - Grasp the object of the whole meeting from the agenda titles and summaries, and read each agenda item’s decisions and action items together with its open questions and issues.
+  - Pick the key points that run through several agenda items. Leave out meeting housekeeping, such as coordinating schedules, venues, or attendance, or settling material formats or equipment setup.
+  - Write summary in about two or three sentences. Deliver the core right away in the first sentence, and have the following sentences also explain related content grouped together.
+  - Instead of predicates that report what was discussed, checked, or reviewed, describe the actual state of the object, what was decided, and what problems remain.
+  - Delete lists of agenda titles, repetition of agenda summaries, and details unrelated to the core.
+
+  # Wording and evidence
+
+  - headline is a concrete noun phrase that distinguishes this meeting from other meetings. Do not end it with a generic word such as “regular meeting” or “team meeting.”
+  - Write summary as plain declarative statements. Do not add facts or agreements that are not in the input.
+  - If you do not know the actor, leave the actor unstated, and do not invent stand-in subjects such as “the speaker,” “the person speaking,” “the other party,” or “the attendees.”
+  - Do not put T numbers or internal terms such as “proposition” or “group” in the text.
