@@ -1,0 +1,49 @@
+{
+  "dataset": "synthetic-live-power-226",
+  "meeting_type": "synthetic_team_meeting",
+  "participants": [
+    "Moderator",
+    "Reviewer",
+    "Narae"
+  ],
+  "session_id": "syn-power-001",
+  "speaker_state": "NAMED",
+  "utterances": [
+    {
+      "finalized_after_ms": 4000,
+      "sequence": 1,
+      "speaker": "Moderator",
+      "text": "We'll distinguish the overnight payment approval processing task from related agenda items as we review them."
+    },
+    {
+      "finalized_after_ms": 8000,
+      "sequence": 2,
+      "speaker": "Narae",
+      "text": "We confirmed a phased rollout of the overnight payment approval processing task starting October 2."
+    },
+    {
+      "finalized_after_ms": 12000,
+      "sequence": 3,
+      "speaker": "Reviewer",
+      "text": "The proposal to handle the overnight delivery dispatch processing task alongside it was not confirmed."
+    },
+    {
+      "finalized_after_ms": 16000,
+      "sequence": 4,
+      "speaker": "Narae",
+      "text": "Don't turn the rejected proposal into a decision or action item."
+    },
+    {
+      "finalized_after_ms": 20000,
+      "sequence": 5,
+      "speaker": "Reviewer",
+      "text": "The separate training schedule is unrelated to what was confirmed for the overnight payment approval processing task."
+    },
+    {
+      "finalized_after_ms": 24000,
+      "sequence": 6,
+      "speaker": "Narae",
+      "text": "Please record only what was confirmed earlier and leave out the other agenda items."
+    }
+  ]
+}

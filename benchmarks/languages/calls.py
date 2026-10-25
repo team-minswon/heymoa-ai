@@ -2,6 +2,7 @@ from collections.abc import Callable
 
 from benchmarks.experiment.definition import Workflow
 from heymoa.infrastructure.agent.agendas.model_io import SettlePhrases
+from heymoa.infrastructure.agent.live.model_io.phrases import LivePhrases
 from heymoa.infrastructure.policies.loading import Policies, load_policies
 
 __all__ = ["called_phrases", "called_prompts"]
@@ -49,6 +50,12 @@ def called_prompts(workflow: Workflow, applied: Policies) -> frozenset[str] | No
     return None if called is None else called(applied)
 
 
+_PHRASES: dict[Workflow, tuple[str, ...]] = {
+    Workflow.LIVE: LivePhrases.names(),
+    Workflow.MEETING_SUMMARY: SettlePhrases.names(),
+}
+
+
 def called_phrases(workflow: Workflow) -> frozenset[str]:
     """실행기가 모델 입력에 끼우는 문구 이름입니다."""
-    return frozenset(SettlePhrases.names()) if workflow is Workflow.MEETING_SUMMARY else frozenset()
+    return frozenset(_PHRASES.get(workflow, ()))

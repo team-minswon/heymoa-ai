@@ -1,0 +1,106 @@
+{
+  "coverage": [
+    "power-paired-correctness",
+    "insight",
+    "resolve",
+    "nearby-conflict",
+    "multi-batch"
+  ],
+  "events": [
+    {
+      "at_sequence": 2,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 2
+        }
+      ],
+      "kind": "QUESTION",
+      "must_mention": [
+        "inventory replenishment error classification",
+        "final criteria"
+      ],
+      "must_not_mention": [],
+      "operation": "CREATE",
+      "proposal_id": "0000000000100"
+    },
+    {
+      "at_sequence": 11,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 11
+        },
+        {
+          "role": "REFERENCES",
+          "sequence": 2
+        }
+      ],
+      "kind": "QUESTION",
+      "must_mention": [
+        "inventory replenishment error classification",
+        "final criteria"
+      ],
+      "must_not_mention": [],
+      "operation": "RESOLVE",
+      "proposal_id": "0000000000100",
+      "results": [
+        {
+          "citations": [
+            {
+              "role": "SUPPORTS",
+              "sequence": 11
+            }
+          ],
+          "kind": "INSIGHT",
+          "must_mention": [
+            "inventory replenishment error classification",
+            "shift checks",
+            "recurrence count"
+          ],
+          "must_not_mention": [
+            "compared with the review interval"
+          ],
+          "proposal_id": "0000000001002"
+        }
+      ]
+    }
+  ],
+  "final": [
+    {
+      "close_reason": "RESOLVED",
+      "kind": "QUESTION",
+      "must_mention": [
+        "inventory replenishment error classification",
+        "final criteria"
+      ],
+      "must_not_mention": [],
+      "proposal_id": "0000000000100",
+      "status": "CLOSED"
+    },
+    {
+      "close_reason": null,
+      "kind": "INSIGHT",
+      "must_mention": [
+        "inventory replenishment error classification",
+        "shift checks",
+        "recurrence count"
+      ],
+      "must_not_mention": [
+        "compared with the review interval"
+      ],
+      "proposal_id": "0000000001002",
+      "status": "OPEN"
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 1,
+      "reject_unexpected": true,
+      "rule": "Do not turn surrounding agenda items into propositions or move an object, figure, or status into a different proposition.",
+      "to_sequence": 11
+    }
+  ],
+  "session_id": "syn-power-100",
+  "why": "In a nearby-conflict context, this measures the independent paired correctness of RESOLVE and INSIGHT."
+}

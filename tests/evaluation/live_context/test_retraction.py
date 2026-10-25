@@ -17,6 +17,7 @@ import pytest
 from heymoa.application.dto.live import ClassificationResultDto, LiveSnapshotDto
 from heymoa.application.policies.classification import ClassificationPolicy
 from heymoa.infrastructure.agent.live.classifier import build_live_context_classifier
+from heymoa.infrastructure.agent.live.model_io.phrases import LivePhrases
 from heymoa.infrastructure.config.settings import LlmSettings
 from heymoa.infrastructure.llm.prompts import StaticPrompts
 from heymoa.infrastructure.llm.registry import ModelRegistry
@@ -58,6 +59,7 @@ async def test_취소_발화의_철회를_N회_다수결로_잰다() -> None:
         policies.live.context,
         index,
         window_lines=policies.live.max_context_segments,
+        phrases=LivePhrases.from_phrases(policies.phrases),
     )
     tokenizer = TiktokenCodec()
     rounds = int(os.environ.get(ROUNDS_ENV, DEFAULT_ROUNDS))

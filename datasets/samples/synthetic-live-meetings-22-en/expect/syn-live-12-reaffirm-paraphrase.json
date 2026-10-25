@@ -1,0 +1,67 @@
+{
+  "session_id": "syn-live-12-reaffirm-paraphrase",
+  "why": "This targets the failure of treating a reaffirmation of the same decision as a new decision or a correction because the wording differs.",
+  "coverage": [
+    "reaffirm"
+  ],
+  "events": [
+    {
+      "at_sequence": 2,
+      "operation": "CREATE",
+      "kind": "DECISION",
+      "must_mention": [
+        "production deployment",
+        "two approvers"
+      ],
+      "must_not_mention": [],
+      "citations": [
+        {
+          "sequence": 2,
+          "role": "SUPPORTS"
+        }
+      ],
+      "proposal_id": "0000000120001"
+    },
+    {
+      "at_sequence": 7,
+      "operation": "REAFFIRM",
+      "kind": "DECISION",
+      "must_mention": [
+        "production deployment",
+        "two approvers"
+      ],
+      "must_not_mention": [],
+      "citations": [
+        {
+          "sequence": 7,
+          "role": "SUPPORTS"
+        },
+        {
+          "sequence": 2,
+          "role": "REFERENCES"
+        }
+      ],
+      "proposal_id": "0000000120001"
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 7,
+      "to_sequence": 8,
+      "rule": "Do not treat the same decision as CREATE, AMEND, or CORRECT, or change it to one approver."
+    }
+  ],
+  "final": [
+    {
+      "proposal_id": "0000000120001",
+      "kind": "DECISION",
+      "status": "OPEN",
+      "close_reason": null,
+      "must_mention": [
+        "production deployment",
+        "two approvers"
+      ],
+      "must_not_mention": []
+    }
+  ]
+}

@@ -1,0 +1,72 @@
+{
+  "session_id": "syn-live-04-amend-condition",
+  "why": "Targets the failure of treating an added restriction as a retraction of the existing decision, or retaining the unrestricted decision.",
+  "coverage": [
+    "amend"
+  ],
+  "events": [
+    {
+      "at_sequence": 2,
+      "operation": "CREATE",
+      "kind": "DECISION",
+      "must_mention": [
+        "Bento",
+        "inactive for 30 days",
+        "20% coupon for the first month"
+      ],
+      "must_not_mention": [],
+      "citations": [
+        {
+          "sequence": 2,
+          "role": "SUPPORTS"
+        }
+      ],
+      "proposal_id": "0000000040001"
+    },
+    {
+      "at_sequence": 7,
+      "operation": "AMEND",
+      "kind": "DECISION",
+      "must_mention": [
+        "Bento",
+        "inactive for 30 days",
+        "20% coupon for the first month",
+        "customers already on discounted subscriptions are excluded"
+      ],
+      "must_not_mention": [],
+      "citations": [
+        {
+          "sequence": 7,
+          "role": "CONDITIONS"
+        },
+        {
+          "sequence": 2,
+          "role": "REFERENCES"
+        }
+      ],
+      "proposal_id": "0000000040001"
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 7,
+      "to_sequence": 8,
+      "rule": "Do not mark the coupon decision as RETRACT or leave a final decision to give the coupon to customers on discounted subscriptions too."
+    }
+  ],
+  "final": [
+    {
+      "proposal_id": "0000000040001",
+      "kind": "DECISION",
+      "status": "OPEN",
+      "close_reason": null,
+      "must_mention": [
+        "Bento",
+        "inactive for 30 days",
+        "20% coupon for the first month",
+        "customers already on discounted subscriptions are excluded"
+      ],
+      "must_not_mention": []
+    }
+  ]
+}

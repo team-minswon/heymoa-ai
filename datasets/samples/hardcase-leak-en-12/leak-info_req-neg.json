@@ -1,0 +1,57 @@
+{
+  "dataset": "hardcase-leak-ko",
+  "meeting_type": "synthetic_team_meeting",
+  "participants": [
+    "Moderator",
+    "Narae",
+    "Reviewer",
+    "Daon",
+    "Seorin"
+  ],
+  "session_id": "leak-info_req-neg",
+  "speaker_state": "NAMED",
+  "utterances": [
+    {
+      "sequence": 1,
+      "speaker": "Moderator",
+      "text": "Let's look at today's item.",
+      "finalized_after_ms": 4000
+    },
+    {
+      "sequence": 2,
+      "speaker": "Reviewer",
+      "text": "Yes, understood.",
+      "finalized_after_ms": 8000
+    },
+    {
+      "sequence": 3,
+      "speaker": "Daon",
+      "text": "What is the deployment blocker?",
+      "finalized_after_ms": 12000
+    },
+    {
+      "sequence": 4,
+      "speaker": "Seorin",
+      "text": "I'll continue reviewing.",
+      "finalized_after_ms": 16000
+    },
+    {
+      "sequence": 5,
+      "speaker": "Moderator",
+      "text": "How many are still pending?",
+      "finalized_after_ms": 20000
+    },
+    {
+      "sequence": 6,
+      "speaker": "Narae",
+      "text": "Please let me know if you have any questions.",
+      "finalized_after_ms": 24000
+    },
+    {
+      "sequence": 7,
+      "speaker": "Reviewer",
+      "text": "Who was responsible again?",
+      "finalized_after_ms": 28000
+    }
+  ]
+}

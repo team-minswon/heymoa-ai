@@ -1,0 +1,79 @@
+{
+  "dataset": "synthetic-live-power-226",
+  "meeting_type": "synthetic_team_meeting",
+  "participants": [
+    "Moderator",
+    "Reviewer",
+    "Daon"
+  ],
+  "session_id": "syn-power-098",
+  "speaker_state": "NAMED",
+  "utterances": [
+    {
+      "finalized_after_ms": 4000,
+      "sequence": 1,
+      "speaker": "Moderator",
+      "text": "Let's distinguish the delivery dispatch error classification work from the other agenda items."
+    },
+    {
+      "finalized_after_ms": 8000,
+      "sequence": 2,
+      "speaker": "Daon",
+      "text": "What is the final criterion for the delivery dispatch error classification work?"
+    },
+    {
+      "finalized_after_ms": 12000,
+      "sequence": 3,
+      "speaker": "Reviewer",
+      "text": "The approval rate for delivery dispatch error classification must be at least 88%, not 87%."
+    },
+    {
+      "finalized_after_ms": 16000,
+      "sequence": 4,
+      "speaker": "Daon",
+      "text": "It passes at 88% or higher; below that, it is put on hold."
+    },
+    {
+      "finalized_after_ms": 20000,
+      "sequence": 5,
+      "speaker": "Reviewer",
+      "text": "Meeting room reservations are unrelated to the confirmed details of the delivery dispatch error classification work."
+    },
+    {
+      "finalized_after_ms": 24000,
+      "sequence": 6,
+      "speaker": "Moderator",
+      "text": "The draft budget for next quarter is unrelated to the confirmed details of the delivery dispatch error classification work."
+    },
+    {
+      "finalized_after_ms": 28000,
+      "sequence": 7,
+      "speaker": "Reviewer",
+      "text": "The operations log template is unrelated to the confirmed details of the delivery dispatch error classification work."
+    },
+    {
+      "finalized_after_ms": 32000,
+      "sequence": 8,
+      "speaker": "Moderator",
+      "text": "The wording of the external notice is unrelated to the confirmed details of the delivery dispatch error classification work."
+    },
+    {
+      "finalized_after_ms": 36000,
+      "sequence": 9,
+      "speaker": "Reviewer",
+      "text": "The equipment return list is unrelated to the confirmed details of the delivery dispatch error classification work."
+    },
+    {
+      "finalized_after_ms": 40000,
+      "sequence": 10,
+      "speaker": "Moderator",
+      "text": "The vacation handover is unrelated to the confirmed details of the delivery dispatch error classification work."
+    },
+    {
+      "finalized_after_ms": 44000,
+      "sequence": 11,
+      "speaker": "Daon",
+      "text": "Here's the confirmed answer. In the delivery dispatch error classification work, 18 items were found to be unprocessed."
+    }
+  ]
+}

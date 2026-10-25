@@ -1,0 +1,87 @@
+{
+  "session_id": "leak-unsupported-pos",
+  "why": "Do not invent evidence if it is not in the batch. The hard utterance and its paired utterance refer to the same target and the same number; only the modality differs. Basis: CandidateReason.UNSUPPORTED · prompts.yml: \"evidence refers only to this BATCH_LINES\"",
+  "coverage": [
+    "hardcase",
+    "leak",
+    "unsupported",
+    "paired-positive"
+  ],
+  "events": [
+    {
+      "at_sequence": 3,
+      "operation": "CREATE",
+      "kind": "ISSUE",
+      "citations": [
+        {
+          "sequence": 3,
+          "role": "SUPPORTS"
+        }
+      ],
+      "proposal_id": "leak-unsupported-pos-0",
+      "must_mention": [
+        "2.4"
+      ],
+      "must_not_mention": []
+    },
+    {
+      "at_sequence": 5,
+      "operation": "CREATE",
+      "kind": "DECISION",
+      "citations": [
+        {
+          "sequence": 5,
+          "role": "SUPPORTS"
+        }
+      ],
+      "proposal_id": "leak-unsupported-pos-1",
+      "must_mention": [
+        "81"
+      ],
+      "must_not_mention": []
+    },
+    {
+      "at_sequence": 7,
+      "operation": "CREATE",
+      "kind": "DECISION",
+      "citations": [
+        {
+          "sequence": 7,
+          "role": "SUPPORTS"
+        }
+      ],
+      "proposal_id": "leak-unsupported-pos-2",
+      "must_mention": [
+        "October 2"
+      ],
+      "must_not_mention": []
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 1,
+      "to_sequence": 1,
+      "rule": "Meeting facilitation guidance is not an item.",
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 2,
+      "to_sequence": 2,
+      "rule": "An acknowledgment is not an item.",
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 4,
+      "to_sequence": 4,
+      "rule": "An acknowledgment is not an item.",
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 6,
+      "to_sequence": 6,
+      "rule": "An acknowledgment is not an item.",
+      "reject_unexpected": true
+    }
+  ],
+  "final": []
+}

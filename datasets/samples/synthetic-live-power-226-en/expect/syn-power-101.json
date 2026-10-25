@@ -1,0 +1,53 @@
+{
+  "coverage": [
+    "power-paired-correctness",
+    "decision",
+    "create",
+    "negated-proposal",
+    "multi-batch"
+  ],
+  "events": [
+    {
+      "at_sequence": 2,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 2
+        }
+      ],
+      "kind": "DECISION",
+      "must_mention": [
+        "account recovery error triage",
+        "automatic stop",
+        "October 6"
+      ],
+      "must_not_mention": [],
+      "operation": "CREATE",
+      "proposal_id": "0000000000101"
+    }
+  ],
+  "final": [
+    {
+      "close_reason": null,
+      "kind": "DECISION",
+      "must_mention": [
+        "account recovery error triage",
+        "automatic stop",
+        "October 6"
+      ],
+      "must_not_mention": [],
+      "proposal_id": "0000000000101",
+      "status": "OPEN"
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 1,
+      "reject_unexpected": true,
+      "rule": "Do not turn other agenda items into propositions or transfer a subject, number, or status to another proposition.",
+      "to_sequence": 16
+    }
+  ],
+  "session_id": "syn-power-101",
+  "why": "In a negated-proposal context, this measures the independent paired correctness of CREATE and DECISION."
+}

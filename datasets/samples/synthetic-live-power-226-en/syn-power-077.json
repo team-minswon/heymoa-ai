@@ -1,0 +1,79 @@
+{
+  "dataset": "synthetic-live-power-226",
+  "meeting_type": "synthetic_team_meeting",
+  "participants": [
+    "Moderator",
+    "Reviewer",
+    "Bora"
+  ],
+  "session_id": "syn-power-077",
+  "speaker_state": "NAMED",
+  "utterances": [
+    {
+      "finalized_after_ms": 4000,
+      "sequence": 1,
+      "speaker": "Moderator",
+      "text": "I'll distinguish the work on incident response completion criteria from the other agenda items and check it."
+    },
+    {
+      "finalized_after_ms": 8000,
+      "sequence": 2,
+      "speaker": "Bora",
+      "text": "Bora is responsible. I'll prepare the incident response completion criteria checklist by October 6."
+    },
+    {
+      "finalized_after_ms": 12000,
+      "sequence": 3,
+      "speaker": "Bora",
+      "text": "Let's keep this as is. But this statement alone doesn't create a new condition."
+    },
+    {
+      "finalized_after_ms": 16000,
+      "sequence": 4,
+      "speaker": "Moderator",
+      "text": "Please link the conversational wording and the formal sentence to the same confirmed item."
+    },
+    {
+      "finalized_after_ms": 20000,
+      "sequence": 5,
+      "speaker": "Reviewer",
+      "text": "The external announcement draft is unrelated to what was confirmed for the work on incident response completion criteria."
+    },
+    {
+      "finalized_after_ms": 24000,
+      "sequence": 6,
+      "speaker": "Moderator",
+      "text": "The equipment return list is unrelated to what was confirmed for the work on incident response completion criteria."
+    },
+    {
+      "finalized_after_ms": 28000,
+      "sequence": 7,
+      "speaker": null,
+      "text": "The vacation handover is unrelated to what was confirmed for the work on incident response completion criteria."
+    },
+    {
+      "finalized_after_ms": 32000,
+      "sequence": 8,
+      "speaker": "Moderator",
+      "text": "Last week's inquiry classification is unrelated to what was confirmed for the work on incident response completion criteria."
+    },
+    {
+      "finalized_after_ms": 36000,
+      "sequence": 9,
+      "speaker": "Reviewer",
+      "text": "The separate training schedule is unrelated to what was confirmed for the work on incident response completion criteria."
+    },
+    {
+      "finalized_after_ms": 40000,
+      "sequence": 10,
+      "speaker": null,
+      "text": "The meeting room reservation is unrelated to what was confirmed for the work on incident response completion criteria."
+    },
+    {
+      "finalized_after_ms": 44000,
+      "sequence": 11,
+      "speaker": null,
+      "text": "Please record only what was confirmed earlier and leave out the other agenda items."
+    }
+  ]
+}

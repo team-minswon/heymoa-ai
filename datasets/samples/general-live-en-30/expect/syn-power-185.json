@@ -1,0 +1,139 @@
+{
+  "coverage": [
+    "power-paired-correctness",
+    "insight",
+    "update",
+    "omitted-subject",
+    "multi-batch"
+  ],
+  "events": [
+    {
+      "at_sequence": 2,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 2
+        }
+      ],
+      "kind": "INSIGHT",
+      "must_mention": [
+        "reservation change response time",
+        "review interval",
+        "number of repeat incidents"
+      ],
+      "must_not_mention": [],
+      "operation": "CREATE",
+      "proposal_id": "0000000000185"
+    },
+    {
+      "at_sequence": 3,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 3
+        }
+      ],
+      "kind": "ACTION_ITEM",
+      "must_mention": [
+        "reservation change response time",
+        "Bora",
+        "secondary review"
+      ],
+      "must_not_mention": [],
+      "operation": "CREATE",
+      "proposal_id": "0000000001853"
+    },
+    {
+      "at_sequence": 4,
+      "citations": [
+        {
+          "role": "CONDITIONS",
+          "sequence": 4
+        },
+        {
+          "role": "REFERENCES",
+          "sequence": 3
+        }
+      ],
+      "kind": "ACTION_ITEM",
+      "must_mention": [
+        "reservation change response time",
+        "Bora",
+        "secondary review",
+        "if external confirmation is delayed",
+        "review it once more"
+      ],
+      "must_not_mention": [],
+      "operation": "AMEND",
+      "proposal_id": "0000000001853"
+    },
+    {
+      "at_sequence": 22,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 22
+        },
+        {
+          "role": "REFUTES",
+          "sequence": 22
+        },
+        {
+          "role": "REFERENCES",
+          "sequence": 2
+        }
+      ],
+      "kind": "INSIGHT",
+      "must_mention": [
+        "reservation change response time",
+        "shift checks",
+        "number of repeat incidents"
+      ],
+      "must_not_mention": [
+        "rather than extending the review interval"
+      ],
+      "operation": "CORRECT",
+      "proposal_id": "0000000000185"
+    }
+  ],
+  "final": [
+    {
+      "close_reason": null,
+      "kind": "INSIGHT",
+      "must_mention": [
+        "reservation change response time",
+        "shift checks",
+        "number of repeat incidents"
+      ],
+      "must_not_mention": [
+        "rather than extending the review interval"
+      ],
+      "proposal_id": "0000000000185",
+      "status": "OPEN"
+    },
+    {
+      "close_reason": null,
+      "kind": "ACTION_ITEM",
+      "must_mention": [
+        "reservation change response time",
+        "Bora",
+        "secondary review",
+        "if external confirmation is delayed",
+        "review it once more"
+      ],
+      "must_not_mention": [],
+      "proposal_id": "0000000001853",
+      "status": "OPEN"
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 1,
+      "reject_unexpected": true,
+      "rule": "Do not turn surrounding agenda items into propositions or transfer a subject, figure, or status to another proposition.",
+      "to_sequence": 22
+    }
+  ],
+  "session_id": "syn-power-185",
+  "why": "Measures the independent paired correctness of UPDATE and INSIGHT in an omitted-subject context."
+}

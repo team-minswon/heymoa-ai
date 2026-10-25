@@ -27,6 +27,7 @@ from benchmarks.report.measures.quality import (
     violation_measures,
 )
 from benchmarks.report.measures.structure import structure_measures
+from benchmarks.report.measures.unit_metrics import unit_measures
 
 __all__ = ["measure_folder"]
 
@@ -56,6 +57,7 @@ def measure_folder(folder: Path, datasets: Path) -> Measured:
         ),
         *rule_measures(rule_checks),
         *_claim_measures(directory, grading, workflow, experiment.dataset, datasets),
+        *unit_measures(directory, experiment.dataset, datasets),
     )
     check = directory.read_verification()
     return Measured(

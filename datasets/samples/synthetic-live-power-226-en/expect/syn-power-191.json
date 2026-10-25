@@ -1,0 +1,75 @@
+{
+  "coverage": [
+    "power-paired-correctness",
+    "decision",
+    "reaffirm",
+    "negated-proposal",
+    "multi-batch"
+  ],
+  "events": [
+    {
+      "at_sequence": 2,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 2
+        }
+      ],
+      "kind": "DECISION",
+      "must_mention": [
+        "contract renewal response time",
+        "mutual review",
+        "October 24"
+      ],
+      "must_not_mention": [],
+      "operation": "CREATE",
+      "proposal_id": "0000000000191"
+    },
+    {
+      "at_sequence": 22,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 22
+        },
+        {
+          "role": "REFERENCES",
+          "sequence": 2
+        }
+      ],
+      "kind": "DECISION",
+      "must_mention": [
+        "contract renewal response time",
+        "mutual review",
+        "October 24"
+      ],
+      "must_not_mention": [],
+      "operation": "REAFFIRM",
+      "proposal_id": "0000000000191"
+    }
+  ],
+  "final": [
+    {
+      "close_reason": null,
+      "kind": "DECISION",
+      "must_mention": [
+        "contract renewal response time",
+        "mutual review",
+        "October 24"
+      ],
+      "must_not_mention": [],
+      "proposal_id": "0000000000191",
+      "status": "OPEN"
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 1,
+      "reject_unexpected": true,
+      "rule": "Do not turn peripheral agenda items into propositions or transfer a subject, number, or status to another proposition.",
+      "to_sequence": 22
+    }
+  ],
+  "session_id": "syn-power-191",
+  "why": "Measures the independent paired correctness of REAFFIRM and DECISION in the context of a negated proposal."
+}

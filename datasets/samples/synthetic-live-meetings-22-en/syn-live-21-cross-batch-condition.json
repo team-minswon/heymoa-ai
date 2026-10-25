@@ -1,0 +1,98 @@
+{
+  "dataset": "synthetic-live-meetings-22",
+  "meeting_type": "team_meeting",
+  "participants": [
+    "Minsu",
+    "Seoyeon",
+    "Doyun",
+    "Hana"
+  ],
+  "session_id": "syn-live-21-cross-batch-condition",
+  "speaker_state": "NAMED",
+  "utterances": [
+    {
+      "finalized_after_ms": 4000,
+      "sequence": 1,
+      "speaker": "Minsu",
+      "text": "Let's set the search rollback criterion."
+    },
+    {
+      "finalized_after_ms": 8000,
+      "sequence": 2,
+      "speaker": "Seoyeon",
+      "text": "In the comparison materials, the payment criterion is a 4% failure rate sustained for 5 minutes. Today's search criterion hasn't been decided yet."
+    },
+    {
+      "finalized_after_ms": 12000,
+      "sequence": 3,
+      "speaker": "Hana",
+      "text": "For search, let's look at response time instead of failure rate."
+    },
+    {
+      "finalized_after_ms": 16000,
+      "sequence": 4,
+      "speaker": "Doyun",
+      "text": "If we use the number alone, we could react to a momentary spike."
+    },
+    {
+      "finalized_after_ms": 20000,
+      "sequence": 5,
+      "speaker": "Minsu",
+      "text": "I want to set a duration as well."
+    },
+    {
+      "finalized_after_ms": 24000,
+      "sequence": 6,
+      "speaker": "Seoyeon",
+      "text": "I've enlarged the reference graph."
+    },
+    {
+      "finalized_after_ms": 28000,
+      "sequence": 7,
+      "speaker": "Hana",
+      "text": "The graph on the left is for payments."
+    },
+    {
+      "finalized_after_ms": 32000,
+      "sequence": 8,
+      "speaker": "Doyun",
+      "text": "The search graph is on the right."
+    },
+    {
+      "finalized_after_ms": 36000,
+      "sequence": 9,
+      "speaker": "Minsu",
+      "text": "I confirmed that the unit is seconds."
+    },
+    {
+      "finalized_after_ms": 40000,
+      "sequence": 10,
+      "speaker": "Seoyeon",
+      "text": "Yes, it's seconds."
+    },
+    {
+      "finalized_after_ms": 44000,
+      "sequence": 11,
+      "speaker": "Minsu",
+      "text": "I'll read out the decision on the search criterion."
+    },
+    {
+      "finalized_after_ms": 48000,
+      "sequence": 12,
+      "speaker": "Minsu",
+      "text": "For search, if P95 exceeds 1 second,"
+    },
+    {
+      "finalized_after_ms": 52000,
+      "sequence": 13,
+      "speaker": "Minsu",
+      "text": "and stays above that for 10 consecutive minutes, we've decided to roll back immediately."
+    },
+    {
+      "finalized_after_ms": 56000,
+      "sequence": 14,
+      "speaker": "Hana",
+      "text": "So we shouldn't carry over the payment 5-minute condition."
+    }
+  ]
+}

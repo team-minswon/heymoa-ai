@@ -1,0 +1,53 @@
+{
+  "coverage": [
+    "power-paired-correctness",
+    "decision",
+    "create",
+    "speakerless-turn",
+    "multi-batch"
+  ],
+  "events": [
+    {
+      "at_sequence": 2,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 2
+        }
+      ],
+      "kind": "DECISION",
+      "must_mention": [
+        "training operations rollout order",
+        "manual recovery",
+        "October 7"
+      ],
+      "must_not_mention": [],
+      "operation": "CREATE",
+      "proposal_id": "0000000000126"
+    }
+  ],
+  "final": [
+    {
+      "close_reason": null,
+      "kind": "DECISION",
+      "must_mention": [
+        "training operations rollout order",
+        "manual recovery",
+        "October 7"
+      ],
+      "must_not_mention": [],
+      "proposal_id": "0000000000126",
+      "status": "OPEN"
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 1,
+      "reject_unexpected": true,
+      "rule": "Do not turn peripheral agenda items into propositions or transfer a subject, number, or status to another proposition.",
+      "to_sequence": 16
+    }
+  ],
+  "session_id": "syn-power-126",
+  "why": "This tests the independent paired correctness of CREATE and DECISION in a speakerless-turn context."
+}

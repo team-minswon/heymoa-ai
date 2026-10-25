@@ -8,6 +8,7 @@
 import argparse
 from pathlib import Path
 
+from benchmarks.datasets.card import CardNotFoundError
 from benchmarks.settings import BenchmarkSettings
 from benchmarks.storage.archive import NO_BUCKET, Receipt, ResultArchive
 from benchmarks.storage.errors import InvalidKeyError, NothingStoredError, StorageError
@@ -31,6 +32,12 @@ def add_storage(parser: argparse.ArgumentParser) -> None:
     )
     upload.add_argument("folder", type=Path)
     upload.set_defaults(handler=_upload)
+    dataset = commands.add_parser(
+        "upload-dataset",
+        help="실행 없이 데이터셋 하나(store·정답 버전·카드·색인 사본)를 지문 자리에 올립니다",
+    )
+    dataset.add_argument("name")
+    dataset.set_defaults(handler=_upload_dataset)
     fetch = commands.add_parser(
         "fetch", help="보관한 실행·카세트·데이터셋 스냅숏을 설정의 로컬 자리로 받습니다"
     )
@@ -138,6 +145,25 @@ def _upload(args: argparse.Namespace, settings: BenchmarkSettings, archive: Resu
     except (OSError, ValueError, TypeError) as error:
         print(f"결과 폴더의 manifest 를 읽지 못했습니다: {args.folder}\n{error}")
         return _NOT_STARTED
+
+
+def _upload_dataset(
+    args: argparse.Namespace, settings: BenchmarkSettings, archive: ResultArchive
+) -> int:
+    if not archive.is_remote_enabled:
+        print(NO_BUCKET)
+        return _NOT_STARTED
+    try:
+        fingerprint, stored = archive.upload_dataset(args.name, settings.paths.datasets)
+    except (CardNotFoundError, FileNotFoundError, InvalidKeyError) as error:
+        print(error)
+        return _NOT_STARTED
+    except StorageError as error:
+        print(error)
+        return _STORAGE_FAILED
+    print(f"보관함: {args.name} 지문 {fingerprint} · 객체 {len(stored)}개")
+    print(f"받기: uv run python -m benchmarks storage fetch --dataset {args.name} {fingerprint}")
+    return 0
 
 
 def _fetch(args: argparse.Namespace, settings: BenchmarkSettings, archive: ResultArchive) -> int:

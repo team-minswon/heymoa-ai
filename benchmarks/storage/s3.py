@@ -77,6 +77,13 @@ class S3ResultStore:
         """
         return self._upload_folder(self._layout.dataset_prefix(dataset, fingerprint), folder)
 
+    def overwrite_dataset_files(
+        self, dataset: str, fingerprint: str, files: Mapping[str, Path]
+    ) -> tuple[StoredObject, ...]:
+        """지문 아래 상대 경로마다 파일을 다시 올립니다. 스냅숏에 곁들이는 카드·색인 사본이 이것입니다."""
+        prefix = self._layout.dataset_prefix(dataset, fingerprint)
+        return self._upload_files({object_key(prefix, name): path for name, path in files.items()})
+
     def write_index(
         self, lane: str, run: str, at: datetime, summary: Mapping[str, object]
     ) -> StoredObject:

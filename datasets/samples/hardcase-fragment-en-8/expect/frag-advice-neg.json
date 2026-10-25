@@ -1,0 +1,32 @@
+{
+  "session_id": "frag-advice-neg",
+  "why": "The utterances are fragments that break off mid-sentence, and their meaning only becomes clear when the fragments are combined. Even when combined, neg is a general observation with no specific subject from the meeting; pos has the same number of fragments and the same conversational style, but includes a specific subject and figures. Basis: prompts.yml, “Item Types,” INSIGHT section — “Concept definitions, general knowledge, feature descriptions, and examples that still hold without the meeting's specific subject and context are not INSIGHT.”",
+  "coverage": [
+    "hardcase",
+    "fragment",
+    "advice",
+    "negative"
+  ],
+  "events": [],
+  "forbid": [
+    {
+      "from_sequence": 1,
+      "to_sequence": 1,
+      "rule": "Guidance about proceeding with the meeting is not an item.",
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 2,
+      "to_sequence": 6,
+      "rule": "Even when the fragments are combined, they are not an item if there is no specific subject from the meeting. They are a general observation that still holds without the context.",
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 7,
+      "to_sequence": 11,
+      "rule": "Even when the fragments are combined, they are not an item if there is no specific subject from the meeting. They are a general observation that still holds without the context.",
+      "reject_unexpected": true
+    }
+  ],
+  "final": []
+}

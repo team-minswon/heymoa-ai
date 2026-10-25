@@ -1,0 +1,61 @@
+{
+  "dataset": "synthetic-live-meetings-22",
+  "meeting_type": "team_meeting",
+  "participants": [
+    "Eunji",
+    "Seongho",
+    "Mina"
+  ],
+  "session_id": "syn-live-08-retract-without-replacement",
+  "speaker_state": "NAMED",
+  "utterances": [
+    {
+      "finalized_after_ms": 4000,
+      "sequence": 1,
+      "speaker": "Eunji",
+      "text": "Let's sort out Orbit's new sales policy."
+    },
+    {
+      "finalized_after_ms": 8000,
+      "sequence": 2,
+      "speaker": "Eunji",
+      "text": "We've decided to make new sales annual-only starting next month."
+    },
+    {
+      "finalized_after_ms": 12000,
+      "sequence": 3,
+      "speaker": "Seongho",
+      "text": "The discount table is still under review."
+    },
+    {
+      "finalized_after_ms": 16000,
+      "sequence": 4,
+      "speaker": "Mina",
+      "text": "I'm looking for the original onboarding survey again."
+    },
+    {
+      "finalized_after_ms": 20000,
+      "sequence": 5,
+      "speaker": "Seongho",
+      "text": "The respondent list is on a separate tab."
+    },
+    {
+      "finalized_after_ms": 24000,
+      "sequence": 6,
+      "speaker": "Mina",
+      "text": "I found the original survey. Customers who need a monthly purchase option had been left out."
+    },
+    {
+      "finalized_after_ms": 28000,
+      "sequence": 7,
+      "speaker": "Eunji",
+      "text": "I retract the decision to make new sales annual-only starting next month. We won't decide on an alternative sales policy today."
+    },
+    {
+      "finalized_after_ms": 32000,
+      "sequence": 8,
+      "speaker": "Mina",
+      "text": "So we haven't decided to keep monthly sales either. I'll wait for the next discussion."
+    }
+  ]
+}

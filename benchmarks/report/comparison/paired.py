@@ -11,6 +11,7 @@
 한 폴더에 조건이 둘 이상이면 케이스가 겹쳐 맞댈 수 없어 거절합니다.
 """
 
+import json
 import math
 import statistics
 from collections import Counter, defaultdict
@@ -36,6 +37,8 @@ __all__ = [
     "case_grades",
     "case_round_trips",
     "case_rule_rates",
+    "case_unit_rates",
+    "read_unit_rows",
     "compare_judges",
     "sign_test",
     "turn_mcnemar",
@@ -142,6 +145,26 @@ def case_round_trips(folders: Sequence[Path]) -> dict[str, float]:
         per_run.append(trips)
     cases = {case for run in per_run for case in run}
     return {case: statistics.median(run[case] for run in per_run if case in run) for case in cases}
+
+
+def case_unit_rates(folders: Sequence[Path], part: str, whole: str) -> dict[str, float]:
+    """회의마다 회차별 정답 대조 비율(`part`/`whole`)의 중앙값입니다.
+
+    판정이 빠진 회차는 통째로, 분모가 0 인 회의는 그 회의만 뺍니다. 빠진 판정을 0 으로 세면 값이 꺾입니다.
+    """
+    per_run: list[dict[str, float]] = []
+    for folder in folders:
+        rows = read_unit_rows(folder)
+        if any(row["missing"] for row in rows):
+            continue  # 판정이 빠진 회차는 보고서처럼 통째로 판정하지 않습니다
+        per_run.append({row["case_id"]: row[part] / row[whole] for row in rows if row[whole]})
+    cases = {case for run in per_run for case in run}
+    return {case: statistics.median(run[case] for run in per_run if case in run) for case in cases}
+
+
+def read_unit_rows(folder: Path) -> list[dict[str, Any]]:
+    path = ExperimentFolder(folder).units
+    return [json.loads(line) for line in path.read_text("utf-8").splitlines() if line]
 
 
 def sign_test(

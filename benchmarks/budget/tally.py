@@ -14,7 +14,10 @@ class Tally:
 
     calls: int = 0
     unreadable_calls: int = 0
-    """사용량을 못 읽은 호출입니다. 이 호출의 토큰과 추정 값은 아래 합에 없고 결측입니다."""
+    """사용량을 못 읽은 호출입니다. 이 호출의 토큰은 아래 합에 없고 결측입니다.
+
+    추정 값은 같은 실행에서 같은 모델로 값을 매긴 가장 비싼 호출로 세어 `estimated_usd` 에 더합니다.
+    """
 
     input_tokens: int = 0
     cache_read_tokens: int = 0
@@ -41,10 +44,11 @@ class Tally:
         self.output_tokens += usage.output_tokens
         self.estimated_usd += usd
 
-    def add_unreadable(self) -> None:
-        """사용량을 못 읽은 호출 하나를 셉니다."""
+    def add_unreadable(self, usd: Decimal | None) -> None:
+        """사용량을 못 읽은 호출 하나를 셉니다. 보수로 매긴 값이 있으면 추정 합에 더합니다."""
         self.calls += 1
         self.unreadable_calls += 1
+        self.estimated_usd += usd or Decimal(0)
 
     def add_actual(self, usd: Decimal | None, *, estimated: Decimal | None = None) -> None:
         """호출 하나의 실비를 더합니다. 안 실렸으면 빠진 호출로 세고 그 호출의 추정을 따로 더합니다."""

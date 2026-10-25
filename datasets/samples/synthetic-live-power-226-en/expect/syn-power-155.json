@@ -1,0 +1,109 @@
+{
+  "coverage": [
+    "power-paired-correctness",
+    "insight",
+    "create",
+    "omitted-subject",
+    "multi-batch"
+  ],
+  "events": [
+    {
+      "at_sequence": 2,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 2
+        }
+      ],
+      "kind": "INSIGHT",
+      "must_mention": [
+        "document transfer retention period",
+        "review interval",
+        "recurrence count"
+      ],
+      "must_not_mention": [],
+      "operation": "CREATE",
+      "proposal_id": "0000000000155"
+    },
+    {
+      "at_sequence": 3,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 3
+        }
+      ],
+      "kind": "ACTION_ITEM",
+      "must_mention": [
+        "document transfer retention period",
+        "Haesol",
+        "secondary review"
+      ],
+      "must_not_mention": [],
+      "operation": "CREATE",
+      "proposal_id": "0000000001553"
+    },
+    {
+      "at_sequence": 4,
+      "citations": [
+        {
+          "role": "CONDITIONS",
+          "sequence": 4
+        },
+        {
+          "role": "REFERENCES",
+          "sequence": 3
+        }
+      ],
+      "kind": "ACTION_ITEM",
+      "must_mention": [
+        "document transfer retention period",
+        "Haesol",
+        "secondary review",
+        "if external confirmation is delayed",
+        "review it one more time"
+      ],
+      "must_not_mention": [],
+      "operation": "AMEND",
+      "proposal_id": "0000000001553"
+    }
+  ],
+  "final": [
+    {
+      "close_reason": null,
+      "kind": "INSIGHT",
+      "must_mention": [
+        "document transfer retention period",
+        "review interval",
+        "recurrence count"
+      ],
+      "must_not_mention": [],
+      "proposal_id": "0000000000155",
+      "status": "OPEN"
+    },
+    {
+      "close_reason": null,
+      "kind": "ACTION_ITEM",
+      "must_mention": [
+        "document transfer retention period",
+        "Haesol",
+        "secondary review",
+        "if external confirmation is delayed",
+        "review it one more time"
+      ],
+      "must_not_mention": [],
+      "proposal_id": "0000000001553",
+      "status": "OPEN"
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 1,
+      "reject_unexpected": true,
+      "rule": "Do not turn surrounding agenda items into propositions or transfer the target, numbers, or status to another proposition.",
+      "to_sequence": 22
+    }
+  ],
+  "session_id": "syn-power-155",
+  "why": "Measures the independent paired correctness of CREATE and INSIGHT in an omitted-subject context."
+}

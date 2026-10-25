@@ -1,0 +1,53 @@
+{
+  "coverage": [
+    "power-paired-correctness",
+    "issue",
+    "create",
+    "cross-batch-reference",
+    "multi-batch"
+  ],
+  "events": [
+    {
+      "at_sequence": 2,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 2
+        }
+      ],
+      "kind": "ISSUE",
+      "must_mention": [
+        "document migration status report",
+        "19 unprocessed items",
+        "unprocessed"
+      ],
+      "must_not_mention": [],
+      "operation": "CREATE",
+      "proposal_id": "0000000000203"
+    }
+  ],
+  "final": [
+    {
+      "close_reason": null,
+      "kind": "ISSUE",
+      "must_mention": [
+        "document migration status report",
+        "19 unprocessed items",
+        "unprocessed"
+      ],
+      "must_not_mention": [],
+      "proposal_id": "0000000000203",
+      "status": "OPEN"
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 1,
+      "reject_unexpected": true,
+      "rule": "Do not turn the surrounding agenda items into propositions or transfer the subject, count, or status to another proposition.",
+      "to_sequence": 62
+    }
+  ],
+  "session_id": "syn-power-203",
+  "why": "In the cross-batch-reference context, this measures the independent paired correctness of CREATE and ISSUE."
+}

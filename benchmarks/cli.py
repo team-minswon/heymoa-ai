@@ -11,12 +11,14 @@ from typing import Any
 
 import yaml
 
+from benchmarks.commands.gold import add_gold
 from benchmarks.commands.grade import add_grade, add_rules
 from benchmarks.commands.index import add_index
 from benchmarks.commands.paired import add_judge_agreement, add_paired
 from benchmarks.commands.publish import add_publish
 from benchmarks.commands.report import add_report
 from benchmarks.commands.run import add_run
+from benchmarks.commands.translate import add_translate
 from benchmarks.commands.verify import add_verify
 from benchmarks.settings import DEFAULT_SETTINGS, BenchmarkEnv, BenchmarkSettings, load_settings
 from benchmarks.storage.archive import ClientFactory, ResultArchive
@@ -100,6 +102,17 @@ def _register_commands(commands: Any) -> None:
         )
     )
     add_storage(commands.add_parser("storage", help="결과를 결과 버킷에 보관하고 받습니다"))
+    add_translate(
+        commands.add_parser(
+            "translate",
+            help="샘플 데이터셋을 영어 번역 셋으로 씁니다. 구독 경로라 과금되지 않습니다",
+        )
+    )
+    add_gold(
+        commands.add_parser(
+            "gold", help="두 계열의 내용 단위 정답 데이터셋을 씁니다. 구독 경로라 과금되지 않습니다"
+        )
+    )
     add_publish(
         commands.add_parser(
             "publish", help="결과 폴더를 모아 연구 보고서를 발행합니다. 모델을 부르지 않습니다"

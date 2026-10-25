@@ -1,0 +1,9 @@
+# 모델 입력에 코드가 끼우는 고정 문구입니다. 지시문(`prompts/`)과 달리 DB 버전으로 등록하지 않습니다.
+live/precision_window: "## Earlier context"
+live/precision_batch: "## Current utterances"
+live/precision_items: "## Proposals to judge"
+live/precision_evidence: "evidence"
+live/schema_batch_line: "A line number from BATCH_LINES."
+live/schema_window_line: "A line number from WINDOW."
+live/schema_replace_content: "Set only for REPLACE."
+live/schema_analysis: "Fill this first. Write one line for each of the six judgment steps."

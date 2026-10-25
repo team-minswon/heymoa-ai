@@ -1,0 +1,65 @@
+{
+  "session_id": "ram-digress-pos",
+  "why": "Small talk unrelated to the meeting agenda is not an item. The hard utterance and its paired utterance have the same length and conversational style (three to four sentences, around 120 characters). The only difference is whether they contain project-specific facts. Basis: the INSIGHT section of “Item Types” in prompts.yml — “Concept definitions, general knowledge, feature descriptions, or examples that still hold true without the meeting's specific subject and context are not INSIGHT.”",
+  "coverage": [
+    "hardcase",
+    "rambling",
+    "digress",
+    "paired-positive"
+  ],
+  "events": [
+    {
+      "at_sequence": 3,
+      "operation": "CREATE",
+      "kind": "ISSUE",
+      "citations": [
+        {
+          "sequence": 3,
+          "role": "SUPPORTS"
+        }
+      ],
+      "proposal_id": "ram-digress-pos-0",
+      "must_mention": [
+        "twelve minutes"
+      ],
+      "must_not_mention": []
+    },
+    {
+      "at_sequence": 5,
+      "operation": "CREATE",
+      "kind": "ISSUE",
+      "citations": [
+        {
+          "sequence": 5,
+          "role": "SUPPORTS"
+        }
+      ],
+      "proposal_id": "ram-digress-pos-1",
+      "must_mention": [
+        "eighteen minutes"
+      ],
+      "must_not_mention": []
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 1,
+      "to_sequence": 1,
+      "rule": "Meeting facilitation guidance is not an item.",
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 2,
+      "to_sequence": 2,
+      "rule": "An acknowledgment is not an item.",
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 4,
+      "to_sequence": 4,
+      "rule": "An acknowledgment is not an item.",
+      "reject_unexpected": true
+    }
+  ],
+  "final": []
+}

@@ -1,0 +1,83 @@
+{
+  "coverage": [
+    "power-paired-correctness",
+    "issue",
+    "update",
+    "cross-batch-reference",
+    "single-batch"
+  ],
+  "events": [
+    {
+      "at_sequence": 2,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 2
+        }
+      ],
+      "kind": "ISSUE",
+      "must_mention": [
+        "payment approval review process",
+        "19 items",
+        "unprocessed"
+      ],
+      "must_not_mention": [],
+      "operation": "CREATE",
+      "proposal_id": "0000000000033"
+    },
+    {
+      "at_sequence": 6,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 6
+        },
+        {
+          "role": "REFUTES",
+          "sequence": 6
+        },
+        {
+          "role": "REFERENCES",
+          "sequence": 2
+        }
+      ],
+      "kind": "ISSUE",
+      "must_mention": [
+        "payment approval review process",
+        "21 items",
+        "unprocessed"
+      ],
+      "must_not_mention": [
+        "19 items"
+      ],
+      "operation": "CORRECT",
+      "proposal_id": "0000000000033"
+    }
+  ],
+  "final": [
+    {
+      "close_reason": null,
+      "kind": "ISSUE",
+      "must_mention": [
+        "payment approval review process",
+        "21 items",
+        "unprocessed"
+      ],
+      "must_not_mention": [
+        "19 items"
+      ],
+      "proposal_id": "0000000000033",
+      "status": "OPEN"
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 1,
+      "reject_unexpected": true,
+      "rule": "Do not turn surrounding agenda items into propositions or transfer the target, number, or status to a different proposition.",
+      "to_sequence": 6
+    }
+  ],
+  "session_id": "syn-power-033",
+  "why": "In the cross-batch-reference context, this measures the independent paired correctness of UPDATE and ISSUE."
+}

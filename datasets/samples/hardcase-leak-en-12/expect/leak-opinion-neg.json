@@ -1,0 +1,68 @@
+{
+  "session_id": "leak-opinion-neg",
+  "why": "Do not turn opinions into facts. The hard utterance and its paired utterance refer to the same subject and the same number; only their modality differs. Basis: prompts.yml “Unverified assumptions and hypotheses” · proposition_definition INSIGHT exclusion boundary “Unsupported speculation”",
+  "coverage": [
+    "hardcase",
+    "leak",
+    "opinion",
+    "negative"
+  ],
+  "events": [],
+  "forbid": [
+    {
+      "from_sequence": 1,
+      "to_sequence": 1,
+      "rule": "Meeting facilitation guidance is not an item",
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 2,
+      "to_sequence": 2,
+      "rule": "Backchannel responses are not items",
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 3,
+      "to_sequence": 3,
+      "rule": "Do not turn opinions into facts",
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 4,
+      "to_sequence": 4,
+      "rule": "Backchannel responses are not items",
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 5,
+      "to_sequence": 5,
+      "rule": "Do not turn opinions into facts",
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 6,
+      "to_sequence": 6,
+      "rule": "Backchannel responses are not items",
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 7,
+      "to_sequence": 7,
+      "rule": "Do not turn opinions into facts",
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 8,
+      "to_sequence": 8,
+      "rule": "Backchannel responses are not items",
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 9,
+      "to_sequence": 9,
+      "rule": "Do not turn opinions into facts",
+      "reject_unexpected": true
+    }
+  ],
+  "final": []
+}

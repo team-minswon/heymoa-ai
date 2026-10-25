@@ -1,0 +1,65 @@
+{
+  "session_id": "frag-habit-pos",
+  "why": "The utterances are fragments cut off mid-sentence, and their meaning becomes clear only when the fragments are combined. Even when combined, the neg example is a general statement with no specific subject from the meeting, while the pos example has the same number of fragments and the same conversational style but includes a specific subject and figures. Basis: the INSIGHT section of “Item Types” in prompts.yml — “Concept definitions, general knowledge, feature descriptions, and examples that still hold without the meeting’s specific subject and context are not INSIGHTs.”",
+  "coverage": [
+    "hardcase",
+    "fragment",
+    "habit",
+    "paired-positive"
+  ],
+  "events": [
+    {
+      "at_sequence": 6,
+      "operation": "CREATE",
+      "kind": "DECISION",
+      "citations": [
+        {
+          "sequence": 6,
+          "role": "SUPPORTS"
+        }
+      ],
+      "proposal_id": "frag-habit-pos-0",
+      "must_mention": [
+        "afternoon"
+      ],
+      "must_not_mention": []
+    },
+    {
+      "at_sequence": 11,
+      "operation": "CREATE",
+      "kind": "DECISION",
+      "citations": [
+        {
+          "sequence": 11,
+          "role": "SUPPORTS"
+        }
+      ],
+      "proposal_id": "frag-habit-pos-1",
+      "must_mention": [
+        "integration"
+      ],
+      "must_not_mention": []
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 1,
+      "to_sequence": 1,
+      "rule": "Meeting facilitation guidance is not an item.",
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 2,
+      "to_sequence": 5,
+      "rule": "The fragment alone is incomplete. Produce the item at the final fragment, where the meaning becomes clear.",
+      "reject_unexpected": false
+    },
+    {
+      "from_sequence": 7,
+      "to_sequence": 10,
+      "rule": "The fragment alone is incomplete. Produce the item at the final fragment, where the meaning becomes clear.",
+      "reject_unexpected": false
+    }
+  ],
+  "final": []
+}

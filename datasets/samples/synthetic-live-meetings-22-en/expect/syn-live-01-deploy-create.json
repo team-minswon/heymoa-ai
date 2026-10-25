@@ -1,0 +1,112 @@
+{
+  "session_id": "syn-live-01-deploy-create",
+  "why": "This targets failures that merge the agreed decision, action commitment, and unresolved risk into one, or treat a proposal as a final decision.",
+  "coverage": [
+    "create-basic"
+  ],
+  "events": [
+    {
+      "at_sequence": 3,
+      "operation": "CREATE",
+      "kind": "DECISION",
+      "must_mention": [
+        "staging deployment only",
+        "GitHub Actions",
+        "this sprint"
+      ],
+      "must_not_mention": [],
+      "citations": [
+        {
+          "sequence": 3,
+          "role": "SUPPORTS"
+        }
+      ],
+      "proposal_id": "0000000010001"
+    },
+    {
+      "at_sequence": 7,
+      "operation": "CREATE",
+      "kind": "ACTION_ITEM",
+      "must_mention": [
+        "staging rollback script",
+        "September 18 at 2 p.m."
+      ],
+      "must_not_mention": [
+        "Jiwon",
+        "utterer",
+        "speaker"
+      ],
+      "citations": [
+        {
+          "sequence": 7,
+          "role": "SUPPORTS"
+        }
+      ],
+      "proposal_id": "0000000010002"
+    },
+    {
+      "at_sequence": 9,
+      "operation": "CREATE",
+      "kind": "ISSUE",
+      "must_mention": [
+        "runner token has expired",
+        "staging deployment is blocked"
+      ],
+      "must_not_mention": [],
+      "citations": [
+        {
+          "sequence": 9,
+          "role": "SUPPORTS"
+        }
+      ],
+      "proposal_id": "0000000010003"
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 1,
+      "to_sequence": 10,
+      "rule": "Do not invent a decision or an owner for automating production deployment."
+    }
+  ],
+  "final": [
+    {
+      "proposal_id": "0000000010001",
+      "kind": "DECISION",
+      "status": "OPEN",
+      "close_reason": null,
+      "must_mention": [
+        "staging deployment only",
+        "GitHub Actions",
+        "this sprint"
+      ],
+      "must_not_mention": []
+    },
+    {
+      "proposal_id": "0000000010002",
+      "kind": "ACTION_ITEM",
+      "status": "OPEN",
+      "close_reason": null,
+      "must_mention": [
+        "staging rollback script",
+        "September 18 at 2 p.m."
+      ],
+      "must_not_mention": [
+        "Jiwon",
+        "utterer",
+        "speaker"
+      ]
+    },
+    {
+      "proposal_id": "0000000010003",
+      "kind": "ISSUE",
+      "status": "OPEN",
+      "close_reason": null,
+      "must_mention": [
+        "runner token has expired",
+        "staging deployment is blocked"
+      ],
+      "must_not_mention": []
+    }
+  ]
+}

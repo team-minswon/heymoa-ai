@@ -80,6 +80,11 @@ class ExperimentFolder:
         return self.folder / "claims.jsonl"
 
     @property
+    def units(self) -> Path:
+        """정답 대조(내용 단위) 결과입니다. 회의 하나가 한 줄입니다."""
+        return self.folder / "units.jsonl"
+
+    @property
     def grading(self) -> Path:
         """채점의 판정자·사용량 요약입니다."""
         return self.folder / "grading.json"

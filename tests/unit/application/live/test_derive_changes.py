@@ -2,6 +2,7 @@
 
 from dataclasses import replace
 
+import pytest
 from tsidpy import TSID
 
 from heymoa.application.dto.live import (
@@ -310,6 +311,39 @@ def test_문두의_발화자_자리표시_주어는_벗긴다() -> None:
         "Redis 설정 PR을 오늘 오후에 올린다.",
         "console 권한이 없다.",
     ]
+
+
+def test_두_자리_화자_번호의_자리표시_주어도_벗긴다() -> None:
+    derived = _derive(
+        _input(), _output(kind=ProposalKind.ACTION_ITEM, content="Speaker 12 will send the deck.")
+    )
+
+    assert [c.content for c in derived.changes] == ["Will send the deck."]
+
+
+def test_영어_자리표시_주어를_벗기고_동사를_문장_머리로_올린다() -> None:
+    derived = _derive(
+        _input(), _output(kind=ProposalKind.ACTION_ITEM, content="Speaker A will send the deck.")
+    )
+
+    assert [c.content for c in derived.changes] == ["Will send the deck."]
+
+
+@pytest.mark.parametrize(
+    "content", ["The speaker volume is too low.", "Speaker A's laptop has no console access."]
+)
+def test_영어_기기_이름과_소유격은_주어로_보지_않는다(content: str) -> None:
+    derived = _derive(_input(), _output(kind=ProposalKind.ISSUE, content=content))
+
+    assert [c.content for c in derived.changes] == [content]
+
+
+def test_한국어_자리표시를_벗긴_뒤_영문_첫_글자를_올리지_않는다() -> None:
+    derived = _derive(
+        _input(), _output(kind=ProposalKind.ACTION_ITEM, content="발화자는 api 문서를 올린다.")
+    )
+
+    assert [c.content for c in derived.changes] == ["api 문서를 올린다."]
 
 
 def test_실명_주어와_문장_안의_담당자는_그대로_둔다() -> None:

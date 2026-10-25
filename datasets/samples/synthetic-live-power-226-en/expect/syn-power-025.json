@@ -1,0 +1,162 @@
+{
+  "coverage": [
+    "power-paired-correctness",
+    "insight",
+    "resolve",
+    "omitted-subject",
+    "single-batch"
+  ],
+  "events": [
+    {
+      "at_sequence": 2,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 2
+        }
+      ],
+      "kind": "QUESTION",
+      "must_mention": [
+        "reservation change priority rules",
+        "final criterion"
+      ],
+      "must_not_mention": [],
+      "operation": "CREATE",
+      "proposal_id": "0000000000025"
+    },
+    {
+      "at_sequence": 3,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 3
+        }
+      ],
+      "kind": "ACTION_ITEM",
+      "must_mention": [
+        "reservation change priority rules",
+        "Narae",
+        "secondary review"
+      ],
+      "must_not_mention": [],
+      "operation": "CREATE",
+      "proposal_id": "0000000000253"
+    },
+    {
+      "at_sequence": 4,
+      "citations": [
+        {
+          "role": "CONDITIONS",
+          "sequence": 4
+        },
+        {
+          "role": "REFERENCES",
+          "sequence": 3
+        }
+      ],
+      "kind": "ACTION_ITEM",
+      "must_mention": [
+        "reservation change priority rules",
+        "Narae",
+        "secondary review",
+        "if external confirmation is delayed",
+        "review it one more time"
+      ],
+      "must_not_mention": [],
+      "operation": "AMEND",
+      "proposal_id": "0000000000253"
+    },
+    {
+      "at_sequence": 6,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 6
+        },
+        {
+          "role": "REFERENCES",
+          "sequence": 2
+        }
+      ],
+      "kind": "QUESTION",
+      "must_mention": [
+        "reservation change priority rules",
+        "final criterion"
+      ],
+      "must_not_mention": [],
+      "operation": "RESOLVE",
+      "proposal_id": "0000000000025",
+      "results": [
+        {
+          "citations": [
+            {
+              "role": "SUPPORTS",
+              "sequence": 6
+            }
+          ],
+          "kind": "INSIGHT",
+          "must_mention": [
+            "reservation change priority rules",
+            "shift-change checks",
+            "recurrence count"
+          ],
+          "must_not_mention": [
+            "rather than changing the review interval"
+          ],
+          "proposal_id": "0000000000252"
+        }
+      ]
+    }
+  ],
+  "final": [
+    {
+      "close_reason": "RESOLVED",
+      "kind": "QUESTION",
+      "must_mention": [
+        "reservation change priority rules",
+        "final criterion"
+      ],
+      "must_not_mention": [],
+      "proposal_id": "0000000000025",
+      "status": "CLOSED"
+    },
+    {
+      "close_reason": null,
+      "kind": "INSIGHT",
+      "must_mention": [
+        "reservation change priority rules",
+        "shift-change checks",
+        "recurrence count"
+      ],
+      "must_not_mention": [
+        "rather than changing the review interval"
+      ],
+      "proposal_id": "0000000000252",
+      "status": "OPEN"
+    },
+    {
+      "close_reason": null,
+      "kind": "ACTION_ITEM",
+      "must_mention": [
+        "reservation change priority rules",
+        "Narae",
+        "secondary review",
+        "if external confirmation is delayed",
+        "review it one more time"
+      ],
+      "must_not_mention": [],
+      "proposal_id": "0000000000253",
+      "status": "OPEN"
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 1,
+      "reject_unexpected": true,
+      "rule": "Do not turn surrounding agenda items into propositions or transfer a subject, number, or status to another proposition.",
+      "to_sequence": 6
+    }
+  ],
+  "session_id": "syn-power-025",
+  "why": "Measures the independent paired correctness of RESOLVE and INSIGHT in an omitted-subject context."
+}

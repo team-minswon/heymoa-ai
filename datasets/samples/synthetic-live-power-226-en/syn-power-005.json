@@ -1,0 +1,49 @@
+{
+  "dataset": "synthetic-live-power-226",
+  "meeting_type": "synthetic_team_meeting",
+  "participants": [
+    "Moderator",
+    "Reviewer",
+    "Bora"
+  ],
+  "session_id": "syn-power-005",
+  "speaker_state": "NAMED",
+  "utterances": [
+    {
+      "finalized_after_ms": 4000,
+      "sequence": 1,
+      "speaker": "Moderator",
+      "text": "I'll distinguish the overnight account recovery processing task from the other agenda items as we review them."
+    },
+    {
+      "finalized_after_ms": 8000,
+      "sequence": 2,
+      "speaker": "Bora",
+      "text": "For the overnight account recovery processing task, the recurrence count fell when we lengthened the review interval."
+    },
+    {
+      "finalized_after_ms": 12000,
+      "sequence": 3,
+      "speaker": "Bora",
+      "text": "It is confirmed that Bora will handle the secondary review for overnight account recovery processing."
+    },
+    {
+      "finalized_after_ms": 16000,
+      "sequence": 4,
+      "speaker": null,
+      "text": "However, if external confirmation is delayed, please review it one more time."
+    },
+    {
+      "finalized_after_ms": 20000,
+      "sequence": 5,
+      "speaker": "Reviewer",
+      "text": "The external announcement wording is unrelated to what was confirmed for the overnight account recovery processing task."
+    },
+    {
+      "finalized_after_ms": 24000,
+      "sequence": 6,
+      "speaker": "Bora",
+      "text": "Please record only what was confirmed earlier and leave out the other agenda items."
+    }
+  ]
+}

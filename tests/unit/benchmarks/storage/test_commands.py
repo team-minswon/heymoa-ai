@@ -348,3 +348,23 @@ def test_fetch_는_실행도_데이터셋도_안_주면_exit_2(
     argv = ["--settings", str(_settings(tmp_path)), "storage", "fetch"]
 
     assert main(argv, env=ENV, connect=_connect(s3, sts)) == 2
+
+
+# storage upload-dataset
+
+
+def test_upload_dataset_는_store_가_없으면_exit_2(
+    tmp_path: Path, s3: MemoryS3, sts: MemorySts
+) -> None:
+    """카드·색인만 있고 store 가 없으면 사본만 올리고 성공으로 끝나면 안 됩니다."""
+    settings = _settings(tmp_path)
+    (tmp_path / "datasets" / "cards").mkdir(parents=True)
+    card = DATASETS / "cards" / "ami-meetings-171.yaml"
+    (tmp_path / "datasets" / "cards" / card.name).write_bytes(card.read_bytes())
+    index = tmp_path / "datasets" / "index" / "ami-meetings-171"
+    index.mkdir(parents=True)
+    for path in (DATASETS / "index" / "ami-meetings-171").glob("*.jsonl"):
+        (index / path.name).write_bytes(path.read_bytes())
+    argv = ["--settings", str(settings), "storage", "upload-dataset", "ami-meetings-171"]
+
+    assert main(argv, env=ENV, connect=_connect(s3, sts)) == 2

@@ -1,0 +1,60 @@
+{
+  "dataset": "synthetic-live-meetings-22",
+  "meeting_type": "team_meeting",
+  "participants": [
+    "Minhyeong",
+    "Jiwon"
+  ],
+  "session_id": "syn-live-03-amend-deliverable",
+  "speaker_state": "NAMED",
+  "utterances": [
+    {
+      "finalized_after_ms": 4000,
+      "sequence": 1,
+      "speaker": "Minhyeong",
+      "text": "Let's hear the scope of the rollback documentation work first."
+    },
+    {
+      "finalized_after_ms": 8000,
+      "sequence": 2,
+      "speaker": "Jiwon",
+      "text": "I'll write the staging rollback procedure by September 18."
+    },
+    {
+      "finalized_after_ms": 12000,
+      "sequence": 3,
+      "speaker": "Minhyeong",
+      "text": "The production procedure is outside the scope of this work."
+    },
+    {
+      "finalized_after_ms": 16000,
+      "sequence": 4,
+      "speaker": "Jiwon",
+      "text": "I only put the production screen up for reference."
+    },
+    {
+      "finalized_after_ms": 20000,
+      "sequence": 5,
+      "speaker": "Minhyeong",
+      "text": "Let's check whether an appendix is needed."
+    },
+    {
+      "finalized_after_ms": 24000,
+      "sequence": 6,
+      "speaker": "Jiwon",
+      "text": "The existing procedure template is ready."
+    },
+    {
+      "finalized_after_ms": 28000,
+      "sequence": 7,
+      "speaker": "Jiwon",
+      "text": "I'll also add a recovery verification checklist appendix to the staging rollback procedure I took on earlier. The original body and the September 18 deadline remain unchanged."
+    },
+    {
+      "finalized_after_ms": 32000,
+      "sequence": 8,
+      "speaker": "Minhyeong",
+      "text": "There's no request for a separate document."
+    }
+  ]
+}

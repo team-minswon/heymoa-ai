@@ -1,0 +1,109 @@
+{
+  "session_id": "leak-confirm_q-pos",
+  "why": "A declarative confirmation question is not an item. The hard utterance and its paired utterance refer to the same subject and the same number; only the modality differs. Basis: prompts.yml: “Simple requests for information or questions that already contain the answer do not create a new proposition.”",
+  "coverage": [
+    "hardcase",
+    "leak",
+    "confirm_q",
+    "paired-positive"
+  ],
+  "events": [
+    {
+      "at_sequence": 3,
+      "operation": "CREATE",
+      "kind": "DECISION",
+      "citations": [
+        {
+          "sequence": 3,
+          "role": "SUPPORTS"
+        }
+      ],
+      "proposal_id": "leak-confirm_q-pos-0",
+      "must_mention": [
+        "Friday"
+      ],
+      "must_not_mention": []
+    },
+    {
+      "at_sequence": 5,
+      "operation": "CREATE",
+      "kind": "ISSUE",
+      "citations": [
+        {
+          "sequence": 5,
+          "role": "SUPPORTS"
+        }
+      ],
+      "proposal_id": "leak-confirm_q-pos-1",
+      "must_mention": [
+        "fourteen"
+      ],
+      "must_not_mention": []
+    },
+    {
+      "at_sequence": 7,
+      "operation": "CREATE",
+      "kind": "ACTION_ITEM",
+      "citations": [
+        {
+          "sequence": 7,
+          "role": "SUPPORTS"
+        }
+      ],
+      "proposal_id": "leak-confirm_q-pos-2",
+      "must_mention": [
+        "Daon"
+      ],
+      "must_not_mention": []
+    },
+    {
+      "at_sequence": 9,
+      "operation": "CREATE",
+      "kind": "DECISION",
+      "citations": [
+        {
+          "sequence": 9,
+          "role": "SUPPORTS"
+        }
+      ],
+      "proposal_id": "leak-confirm_q-pos-3",
+      "must_mention": [
+        "48 hours"
+      ],
+      "must_not_mention": []
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 1,
+      "to_sequence": 1,
+      "rule": "Meeting facilitation is not an item",
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 2,
+      "to_sequence": 2,
+      "rule": "Acknowledgments are not items",
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 4,
+      "to_sequence": 4,
+      "rule": "Acknowledgments are not items",
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 6,
+      "to_sequence": 6,
+      "rule": "Acknowledgments are not items",
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 8,
+      "to_sequence": 8,
+      "rule": "Acknowledgments are not items",
+      "reject_unexpected": true
+    }
+  ],
+  "final": []
+}

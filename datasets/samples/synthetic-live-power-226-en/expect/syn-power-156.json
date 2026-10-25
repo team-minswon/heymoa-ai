@@ -1,0 +1,79 @@
+{
+  "coverage": [
+    "power-paired-correctness",
+    "decision",
+    "update",
+    "speakerless-turn",
+    "multi-batch"
+  ],
+  "events": [
+    {
+      "at_sequence": 2,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 2
+        }
+      ],
+      "kind": "DECISION",
+      "must_mention": [
+        "quality audit retention period",
+        "separate storage",
+        "October 13"
+      ],
+      "must_not_mention": [],
+      "operation": "CREATE",
+      "proposal_id": "0000000000156"
+    },
+    {
+      "at_sequence": 22,
+      "citations": [
+        {
+          "role": "CONDITIONS",
+          "sequence": 22
+        },
+        {
+          "role": "REFERENCES",
+          "sequence": 2
+        }
+      ],
+      "kind": "DECISION",
+      "must_mention": [
+        "quality audit retention period",
+        "separate storage",
+        "October 13",
+        "quality audit retention period",
+        "add one round of cross-review only if a nighttime incident is confirmed"
+      ],
+      "must_not_mention": [],
+      "operation": "AMEND",
+      "proposal_id": "0000000000156"
+    }
+  ],
+  "final": [
+    {
+      "close_reason": null,
+      "kind": "DECISION",
+      "must_mention": [
+        "quality audit retention period",
+        "separate storage",
+        "October 13",
+        "quality audit retention period",
+        "add one round of cross-review only if a nighttime incident is confirmed"
+      ],
+      "must_not_mention": [],
+      "proposal_id": "0000000000156",
+      "status": "OPEN"
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 1,
+      "reject_unexpected": true,
+      "rule": "Do not turn surrounding agenda items into propositions or transfer their subjects, numbers, or statuses to other propositions.",
+      "to_sequence": 22
+    }
+  ],
+  "session_id": "syn-power-156",
+  "why": "This tests the independent paired correctness of UPDATE and DECISION in a speakerless-turn context."
+}

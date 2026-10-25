@@ -23,6 +23,7 @@ from benchmarks.experiment.recording import Row
 from benchmarks.grading.claims.judging import ClaimSeat
 from benchmarks.grading.grades import RuleCheckLog, RuleCheckRecord
 from benchmarks.grading.models.judge import Subject
+from benchmarks.grading.models.judge_text import JudgeText
 from benchmarks.grading.rule_checks import RuleCheck, Verdict
 from benchmarks.live.checks import check_session
 from benchmarks.live.expectations import SessionExpectation
@@ -84,12 +85,14 @@ class RuleExecutionReceipt:
     records: tuple[RuleCheckRecord, ...]
 
 
-def subjects_of(workflow: Workflow, grading: GradingSettings) -> SubjectsOf:
-    """자리마다 기록 한 줄을 판정 단위로 푸는 법입니다."""
+def subjects_of(workflow: Workflow, grading: GradingSettings, text: JudgeText) -> SubjectsOf:
+    """자리마다 기록 한 줄을 판정 단위로 푸는 법입니다. `text` 는 판정자가 읽는 언어의 문구입니다."""
     by_workflow: dict[Workflow, SubjectsOf] = {
         Workflow.ANALYSIS: analysis_subjects,
         Workflow.CHAT: chat_subjects,
-        Workflow.LIVE: partial(live_subjects, context_lines=grading.live_context_lines),
+        Workflow.LIVE: partial(
+            live_subjects, context_lines=grading.live_context_lines, text=text.live_subject
+        ),
         Workflow.MEETING_SUMMARY: summary_subjects,
         Workflow.SUMMARY_LOSS: summary_units,
         Workflow.PROJECT_RELATION: project_relation_subjects,
