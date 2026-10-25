@@ -1,0 +1,3237 @@
+{
+  "name": "ES2011d",
+  "why": "`ami-en-live-gold-tune-28` 의 sol 일치 단위를 명제로 둔 AMI 회의입니다",
+  "utterances": [
+    {
+      "id": "3NBK71PSY18DW",
+      "sequence": 1,
+      "speaker": "A",
+      "text": "'Kay."
+    },
+    {
+      "id": "056KJ5630R8Z6",
+      "sequence": 2,
+      "speaker": "A",
+      "text": "Hmm."
+    },
+    {
+      "id": "2S4VQ9MD7F960",
+      "sequence": 3,
+      "speaker": "A",
+      "text": "Okay everybody. Welcome to the detailed design meeting. Um"
+    },
+    {
+      "id": "19EBPJ9AD99Z5",
+      "sequence": 4,
+      "speaker": "A",
+      "text": "Let's see. Our agenda. Last time we discussed the squishy fruitiness of our remote controls and how we might pursue that. Um and I think looks like we've come up with some ideas. Um and we also talked about materials we'd use and what kind of chip would be necessary. Um so for later in the meeting I've done a a spreadsheet of production costs so we'll take a look at that. Um and see if it's changed at all from when we last discussed it. Um so actually I think"
+    },
+    {
+      "id": "0DDFDPNPE7DJR",
+      "sequence": 5,
+      "speaker": "A",
+      "text": "Yeah um f you guys wanna give a prototype presentation of"
+    },
+    {
+      "id": "2KAAF68YKR6EE",
+      "sequence": 6,
+      "speaker": "B",
+      "text": "Okay well um. So our design looks something like this."
+    },
+    {
+      "id": "2QDKQV77QSWCY",
+      "sequence": 7,
+      "speaker": "B",
+      "text": "This being the wheel that you use to uh change channels or volume or whatever. This is a button, serves as the power button if you hold it down, and if you just tap on it I think it brings up the menu."
+    },
+    {
+      "id": "2QQ2QP3EKVPAQ",
+      "sequence": 8,
+      "speaker": "B",
+      "text": "And uh the base of the remote control, which has a squishy spongy rubbery feel, is interchangeable. So you can change the colour, according to your to suit your living room or whatever. And it comes yeah, I can change the vegetable. This one's broccoli. So this snaps off and you can put on whichever one you want. This is not to scale 'cause it would have the battery inside it."
+    },
+    {
+      "id": "32GN7QX3D5J5F",
+      "sequence": 9,
+      "speaker": "C",
+      "text": "You could change the vegetable, or fruit."
+    },
+    {
+      "id": "09W1QNJ5ANZPF",
+      "sequence": 10,
+      "speaker": "A",
+      "text": "Oh is that broccoli?"
+    },
+    {
+      "id": "0XR24KCW3QCG7",
+      "sequence": 11,
+      "speaker": "C",
+      "text": "Yeah."
+    },
+    {
+      "id": "3WAQ66N0JXESW",
+      "sequence": 12,
+      "speaker": "B",
+      "text": "This is a mango. The it's trendy fruit, it's not just ordinary fruits. You don't have orange, you have mango. Um I guess strawberry's not as trendy, but"
+    },
+    {
+      "id": "2AVTKXHQKEABW",
+      "sequence": 13,
+      "speaker": "A",
+      "text": "'S a very bright strawberry."
+    },
+    {
+      "id": "3FSQ2733MSTPE",
+      "sequence": 14,
+      "speaker": "B",
+      "text": "So we'll come up with a variety of trendy and exciting fruit designs for the remote control."
+    },
+    {
+      "id": "0081ZNMV1AT7F",
+      "sequence": 15,
+      "speaker": "C",
+      "text": "It's been a l"
+    },
+    {
+      "id": "1NBN4JEJ852Z8",
+      "sequence": 16,
+      "speaker": "B",
+      "text": "And then people will be encouraged to buy three or five of them, because they'll need to switch 'em out."
+    },
+    {
+      "id": "3VEKS34HV23MG",
+      "sequence": 17,
+      "speaker": "C",
+      "text": "It's been a little bit difficult to um make sure that it's hand-holdable, and that the user can use it, you know, it's not too big. Uh but we think that this you know, this size will be okay and we will have to fit the battery case in there somehow. And I guess the only other thing that we really didn't talk about was or design yet actually, would be the um thing the locator. How how so"
+    },
+    {
+      "id": "0Y874WVJCMDG4",
+      "sequence": 18,
+      "speaker": "B",
+      "text": "Mm-hmm."
+    },
+    {
+      "id": "1S474PBHCVQPM",
+      "sequence": 19,
+      "speaker": "A",
+      "text": "Oh yeah."
+    },
+    {
+      "id": "2BDBBTN9FSG9W",
+      "sequence": 20,
+      "speaker": "B",
+      "text": "Well the locator is just chip that's inside there."
+    },
+    {
+      "id": "2MXEQKD5RXWH0",
+      "sequence": 21,
+      "speaker": "C",
+      "text": "Okay so that's just"
+    },
+    {
+      "id": "24PM1XQC7KEPR",
+      "sequence": 22,
+      "speaker": "B",
+      "text": "And the beeper's also inside there too somewhere."
+    },
+    {
+      "id": "2RD8BAM9B4VVN",
+      "sequence": 23,
+      "speaker": "C",
+      "text": "So you have to have a button on your on your you have to attach the button to the"
+    },
+    {
+      "id": "12QJCMVCPQQNG",
+      "sequence": 24,
+      "speaker": "B",
+      "text": "Yeah we didn't design that."
+    },
+    {
+      "id": "2XS0FHB0V6BSC",
+      "sequence": 25,
+      "speaker": "C",
+      "text": "Yeah we have that that has yes yet to be designed."
+    },
+    {
+      "id": "1ZR86QT9XY588",
+      "sequence": 26,
+      "speaker": "B",
+      "text": "But it would be coordinating with that of course."
+    },
+    {
+      "id": "3XKHBF866KM16",
+      "sequence": 27,
+      "speaker": "C",
+      "text": "Yeah that c hey that that could you know match the handset."
+    },
+    {
+      "id": "0WW5J009XW092",
+      "sequence": 28,
+      "speaker": "A",
+      "text": "Yeah."
+    },
+    {
+      "id": "1AAN186JNCPMA",
+      "sequence": 29,
+      "speaker": "B",
+      "text": "Mm-hmm."
+    },
+    {
+      "id": "2JJE2W5PRPPBB",
+      "sequence": 30,
+      "speaker": "C",
+      "text": "You could have a broccoli, or you could have a mango."
+    },
+    {
+      "id": "20JG4PBRZ6XZB",
+      "sequence": 31,
+      "speaker": "C",
+      "text": "So. Tada."
+    },
+    {
+      "id": "21HZFNZZ0ND3E",
+      "sequence": 32,
+      "speaker": "A",
+      "text": "Oh."
+    },
+    {
+      "id": "2B6KE8YKG4132",
+      "sequence": 33,
+      "speaker": "A",
+      "text": "Um if you wanna look in your project documents folder, there's an Excel spreadsheet."
+    },
+    {
+      "id": "0C0QBETAHHMHT",
+      "sequence": 34,
+      "speaker": "A",
+      "text": "Um the only one that's in there, production costs. And if you open it up. Um I've just stuck the numbers in, it was a real challenge there. But if I missed anything that we've gone over, or if you see something that has changed I mean, we decided on batteries, and the regular chip would be necessary for the more advanced iPod-like button. Um"
+    },
+    {
+      "id": "1H62FMYT0F07D",
+      "sequence": 35,
+      "speaker": "A",
+      "text": "I said uncurved or flat. I think that's what you have there, is that right? For the for the plastic part would be"
+    },
+    {
+      "id": "39C01SN1CFRG0",
+      "sequence": 36,
+      "speaker": "B",
+      "text": "My impression was that flat meant like like one of those square remotes."
+    },
+    {
+      "id": "2D2WEWHZRK64E",
+      "sequence": 37,
+      "speaker": "B",
+      "text": "But it's really not very clear, because you got single curve and double curve and d I dunno what that means. One side is curved and then the other side is curved."
+    },
+    {
+      "id": "10HQK6BZP5RM5",
+      "sequence": 38,
+      "speaker": "A",
+      "text": "Oh. Okay."
+    },
+    {
+      "id": "3W93J3820S9TH",
+      "sequence": 39,
+      "speaker": "A",
+      "text": "Right."
+    },
+    {
+      "id": "1AXW7ABF8VPED",
+      "sequence": 40,
+      "speaker": "A",
+      "text": "Well yeah. If we're talking about the area just oh I d"
+    },
+    {
+      "id": "2TC29BYGA9TFH",
+      "sequence": 41,
+      "speaker": "A",
+      "text": "I dunno. I guess we'd have to contact the company that makes them and see. Um so what else? There's plastic for that area around the button. Um and then rubber would be the squishy like thing right? Um and lots of special colours actually. Uh scroll wheel. Do you see anything that I've missed?"
+    },
+    {
+      "id": "3MY7B2SRHQ2E9",
+      "sequence": 42,
+      "speaker": "B",
+      "text": "Mm-hmm."
+    },
+    {
+      "id": "3G2JV6TNB4VN1",
+      "sequence": 43,
+      "speaker": "B",
+      "text": "No I think that's alright."
+    },
+    {
+      "id": "01YVNDRXPZBSH",
+      "sequence": 44,
+      "speaker": "A",
+      "text": "Okay so that would make our total of eleven point nine, which is even less than twelve point five, which means we'd be making even more of a profit. And if we sold a lot of squishy things. Boo yeah."
+    },
+    {
+      "id": "3JJPTXG5QT32M",
+      "sequence": 45,
+      "speaker": "C",
+      "text": "Mm."
+    },
+    {
+      "id": "3JKXD71FCTD07",
+      "sequence": 46,
+      "speaker": "A",
+      "text": "Okay."
+    },
+    {
+      "id": "2XR2HF766XDFC",
+      "sequence": 47,
+      "speaker": "A",
+      "text": "S"
+    },
+    {
+      "id": "361RN4P1X16Q4",
+      "sequence": 48,
+      "speaker": "A",
+      "text": "So"
+    },
+    {
+      "id": "3Y1P54VXSB37R",
+      "sequence": 49,
+      "speaker": "A",
+      "text": "Mm."
+    },
+    {
+      "id": "1K03GJAE7HATY",
+      "sequence": 50,
+      "speaker": "A",
+      "text": "Did y what did you work on? The"
+    },
+    {
+      "id": "2WMKD4DRJBQPW",
+      "sequence": 51,
+      "speaker": "D",
+      "text": "Um evaluation criteria. I've got a presentation."
+    },
+    {
+      "id": "30D8MDYSTRYM3",
+      "sequence": 52,
+      "speaker": "A",
+      "text": "Okay. Do you wanna"
+    },
+    {
+      "id": "2YKFYSJ091GJ6",
+      "sequence": 53,
+      "speaker": "A",
+      "text": "Okay. I think that's"
+    },
+    {
+      "id": "3K2FS453QQ8C6",
+      "sequence": 54,
+      "speaker": "D",
+      "text": "So I need where's the cable?"
+    },
+    {
+      "id": "39Q8JY5SYZZ2Y",
+      "sequence": 55,
+      "speaker": "D",
+      "text": "Right what happens is we have to um decide whether this this whole"
+    },
+    {
+      "id": "38XZZSDRHX340",
+      "sequence": 56,
+      "speaker": "D",
+      "text": "this whole project we've been working on actually um meets the standards we were set at the start."
+    },
+    {
+      "id": "1NB7171FYAXGA",
+      "sequence": 57,
+      "speaker": "D",
+      "text": "Um."
+    },
+    {
+      "id": "2ZHRGBH4RH7M0",
+      "sequence": 58,
+      "speaker": "D",
+      "text": "Right."
+    },
+    {
+      "id": "3QW59QB8FKNMW",
+      "sequence": 59,
+      "speaker": "D",
+      "text": "This doesn't okay. Um the method is we well I've analysed the user requirements and integrated them to the trends found in marketing reports and in our company strategy marketing. And um the findings were that we need it to look in a certain way, feel in a certain way, and this is everything's listed down."
+    },
+    {
+      "id": "1GN2NQRETBEE3",
+      "sequence": 60,
+      "speaker": "D",
+      "text": "Um, look in a certain way, feel in a certain way, it has to be technologically innovative and it has to be easy to use. These are all things we looked at at the start, um and criteria that have to be met. We have to use a table, I'll show you that later, together to decide whether it meets the standards. And we we have therefore in total um"
+    },
+    {
+      "id": "2W052425SCB35",
+      "sequence": 61,
+      "speaker": "D",
+      "text": "We have five we have eleven points according to which this should be evaluated. And um the cri well basically the findings are the same as the evaluation criteria. I would like to show you the table we have to use. Um."
+    },
+    {
+      "id": "1B6QRE25MMZJY",
+      "sequence": 62,
+      "speaker": "D",
+      "text": "No. This is the table. Can you see this here?"
+    },
+    {
+      "id": "1HY31YES4V3XG",
+      "sequence": 63,
+      "speaker": "B",
+      "text": "Mm-hmm."
+    },
+    {
+      "id": "044NNWCWY22QZ",
+      "sequence": 64,
+      "speaker": "D",
+      "text": "Um so the que the questions I've given you c could you write that down? True is one and and false is seven. And we'll just go through each point together, hopefully. Um."
+    },
+    {
+      "id": "1Z7TH5M5X004G",
+      "sequence": 65,
+      "speaker": "D",
+      "text": "I think if each of us gives an opinion then they can be mixed somehow. I dunno how it works exactly, I haven't been told."
+    },
+    {
+      "id": "1B0R5MC28MEN6",
+      "sequence": 66,
+      "speaker": "C",
+      "text": "Yeah. Is it possible that we can bring this up on our own"
+    },
+    {
+      "id": "3KA3RHV2Y842C",
+      "sequence": 67,
+      "speaker": "D",
+      "text": "Yeah it's in the um"
+    },
+    {
+      "id": "1MNBRKYMSJ076",
+      "sequence": 68,
+      "speaker": "D",
+      "text": "it's in the project documents."
+    },
+    {
+      "id": "1555KYQ2C4KKB",
+      "sequence": 69,
+      "speaker": "C",
+      "text": "Is it meeting three minutes? No it's not minutes."
+    },
+    {
+      "id": "3GXDP578G613J",
+      "sequence": 70,
+      "speaker": "D",
+      "text": "It's called evaluation criteria."
+    },
+    {
+      "id": "04G4FCDHCDC29",
+      "sequence": 71,
+      "speaker": "C",
+      "text": "Okay."
+    },
+    {
+      "id": "2QYTQGJ8RMDT3",
+      "sequence": 72,
+      "speaker": "D",
+      "text": "And it's"
+    },
+    {
+      "id": "0ZCRA1K05KZRM",
+      "sequence": 73,
+      "speaker": "D",
+      "text": "under evaluation."
+    },
+    {
+      "id": "2V3H554EE9615",
+      "sequence": 74,
+      "speaker": "A",
+      "text": "Huh, the PowerPoint one?"
+    },
+    {
+      "id": "12BJY4WEXHXVE",
+      "sequence": 75,
+      "speaker": "B",
+      "text": "Hmm?"
+    },
+    {
+      "id": "1W0PYJRWDQ87D",
+      "sequence": 76,
+      "speaker": "D",
+      "text": "Yeah."
+    },
+    {
+      "id": "3XF7H7ZWAPEDJ",
+      "sequence": 77,
+      "speaker": "C",
+      "text": "Okay. Cool."
+    },
+    {
+      "id": "0HQB97YV994RG",
+      "sequence": 78,
+      "speaker": "D",
+      "text": "You've found it all?"
+    },
+    {
+      "id": "1B82ATNGCMKAX",
+      "sequence": 79,
+      "speaker": "A",
+      "text": "Yeah."
+    },
+    {
+      "id": "3B8P37XV5Q5DY",
+      "sequence": 80,
+      "speaker": "D",
+      "text": "So it was um"
+    },
+    {
+      "id": "21CJRP708C2D6",
+      "sequence": 81,
+      "speaker": "D",
+      "text": "Yeah true's one."
+    },
+    {
+      "id": "0D1QBE3DSH4SA",
+      "sequence": 82,
+      "speaker": "C",
+      "text": "True's one and false is seven."
+    },
+    {
+      "id": "29VKPVNRJ1A79",
+      "sequence": 83,
+      "speaker": "D",
+      "text": "Do you want us to discuss this together or do you want us to do it singly?"
+    },
+    {
+      "id": "1S0WBC1E1HCEM",
+      "sequence": 84,
+      "speaker": "A",
+      "text": "Um we can do it separately and then discuss it if if that's what people wanna do."
+    },
+    {
+      "id": "2AM8B7WABHS9F",
+      "sequence": 85,
+      "speaker": "D",
+      "text": "Yeah okay."
+    },
+    {
+      "id": "0DY6VH75R9PPK",
+      "sequence": 86,
+      "speaker": "C",
+      "text": "So it's actually a scale."
+    },
+    {
+      "id": "1QAVQCEV8ZENH",
+      "sequence": 87,
+      "speaker": "A",
+      "text": "Wait, one is true and so these are the questions we're answering. And one is"
+    },
+    {
+      "id": "30Z74NMRQASJ8",
+      "sequence": 88,
+      "speaker": "D",
+      "text": "Um,"
+    },
+    {
+      "id": "1293RQHBM3WQ4",
+      "sequence": 89,
+      "speaker": "D",
+      "text": "yes it's if it's fancy you put one, if it's really unfancy it's seven."
+    },
+    {
+      "id": "0PKFGJ3C626RP",
+      "sequence": 90,
+      "speaker": "A",
+      "text": "One, right okay."
+    },
+    {
+      "id": "3HHXRMS4GYKK4",
+      "sequence": 91,
+      "speaker": "A",
+      "text": "If it's somewhere in between you put four. Okay."
+    },
+    {
+      "id": "2HM8KSAM822WB",
+      "sequence": 92,
+      "speaker": "D",
+      "text": "Yeah, something."
+    },
+    {
+      "id": "1JN42DFFXQEM6",
+      "sequence": 93,
+      "speaker": "C",
+      "text": "Okay."
+    },
+    {
+      "id": "0N6N4V18XWR6B",
+      "sequence": 94,
+      "speaker": "C",
+      "text": "Does it feel fancy? No."
+    },
+    {
+      "id": "0P8W2CSA9NT8B",
+      "sequence": 95,
+      "speaker": "B",
+      "text": "Feels like play-dough."
+    },
+    {
+      "id": "1E65N8SZ4EVNQ",
+      "sequence": 96,
+      "speaker": "D",
+      "text": "They shouldn't really be questions. Should be more like"
+    },
+    {
+      "id": "1PZP8VNSTPPZP",
+      "sequence": 97,
+      "speaker": "D",
+      "text": "Are the batteries easy to insert?"
+    },
+    {
+      "id": "13K2842K61XDJ",
+      "sequence": 98,
+      "speaker": "B",
+      "text": "I'm gonna say yes."
+    },
+    {
+      "id": "2GY2ZD15RXGPD",
+      "sequence": 99,
+      "speaker": "D",
+      "text": "Yes? Very very true. Okay."
+    },
+    {
+      "id": "07BR8YXCZ3CST",
+      "sequence": 100,
+      "speaker": "B",
+      "text": "I imagine they're somewhere on the front. We have a little case that you slip 'em in."
+    },
+    {
+      "id": "3ZKBVZCKQER3E",
+      "sequence": 101,
+      "speaker": "D",
+      "text": "Okay."
+    },
+    {
+      "id": "1KSP2ACP3C1Q4",
+      "sequence": 102,
+      "speaker": "A",
+      "text": "Are we just about ready?"
+    },
+    {
+      "id": "2MKB212V913D5",
+      "sequence": 103,
+      "speaker": "D",
+      "text": "Apparently I'm supposed to use the whiteboard. Do we um is it necessary?"
+    },
+    {
+      "id": "2NQCY5QKYGD7S",
+      "sequence": 104,
+      "speaker": "A",
+      "text": "I don't think so. It's yeah the the marker thing kinda stopped working last time we"
+    },
+    {
+      "id": "2GM3RMEX0HA11",
+      "sequence": 105,
+      "speaker": "D",
+      "text": "We'll just do um"
+    },
+    {
+      "id": "0KV8D58W53WZH",
+      "sequence": 106,
+      "speaker": "C",
+      "text": "Yeah. Okay."
+    },
+    {
+      "id": "19BPTFRVDMSS3",
+      "sequence": 107,
+      "speaker": "D",
+      "text": "Yeah. Okay."
+    },
+    {
+      "id": "1FG82P715TAKY",
+      "sequence": 108,
+      "speaker": "A",
+      "text": "Our animals will forever be there."
+    },
+    {
+      "id": "38ZVDAFPS7RYD",
+      "sequence": 109,
+      "speaker": "A",
+      "text": "Un unless you feel you need it t to okay okay. We'll"
+    },
+    {
+      "id": "00N0EWEQ13N4C",
+      "sequence": 110,
+      "speaker": "D",
+      "text": "I don't feel any right um"
+    },
+    {
+      "id": "0AWE6X13QWGWE",
+      "sequence": 111,
+      "speaker": "D",
+      "text": "Right so one point one? We'll just go in a circle."
+    },
+    {
+      "id": "0TNMEP25K67QH",
+      "sequence": 112,
+      "speaker": "C",
+      "text": "One."
+    },
+    {
+      "id": "0TBTV8T7V7RHS",
+      "sequence": 113,
+      "speaker": "B",
+      "text": "'Kay"
+    },
+    {
+      "id": "0SZD0T8K3H1XT",
+      "sequence": 114,
+      "speaker": "D",
+      "text": "Right. Ooh I don't know. Right. One?"
+    },
+    {
+      "id": "3ADP6M3MXZP75",
+      "sequence": 115,
+      "speaker": "B",
+      "text": "Five."
+    },
+    {
+      "id": "02W2YX2AJMKZK",
+      "sequence": 116,
+      "speaker": "B",
+      "text": "Five."
+    },
+    {
+      "id": "0MPBGZG1EHBHG",
+      "sequence": 117,
+      "speaker": "A",
+      "text": "Five."
+    },
+    {
+      "id": "0NK9567YFNY75",
+      "sequence": 118,
+      "speaker": "D",
+      "text": "Five. Two. Okay so do we just add it up and divide it by four? Is that what the company does?"
+    },
+    {
+      "id": "008TW174621Q3",
+      "sequence": 119,
+      "speaker": "A",
+      "text": "I I think we should"
+    },
+    {
+      "id": "19JT4HV8YH44C",
+      "sequence": 120,
+      "speaker": "B",
+      "text": "It's four if you wanna do that."
+    },
+    {
+      "id": "2ECF2GC83NZK4",
+      "sequence": 121,
+      "speaker": "A",
+      "text": "Yeah. Yeah."
+    },
+    {
+      "id": "3T6CC4EP8WMZA",
+      "sequence": 122,
+      "speaker": "D",
+      "text": "Yeah?"
+    },
+    {
+      "id": "3MN9DNSJBV2V3",
+      "sequence": 123,
+      "speaker": "B",
+      "text": "It adds to sixteen, so that's four."
+    },
+    {
+      "id": "0MKE2QK06TQ8H",
+      "sequence": 124,
+      "speaker": "D",
+      "text": "Oh no. It adds to thirteen. One five five two."
+    },
+    {
+      "id": "19AV215Q6J6B5",
+      "sequence": 125,
+      "speaker": "B",
+      "text": "Oh I thought she said five."
+    },
+    {
+      "id": "22V0M0BZXQ11M",
+      "sequence": 126,
+      "speaker": "C",
+      "text": "Hmm."
+    },
+    {
+      "id": "3B2NYD2CSMB3E",
+      "sequence": 127,
+      "speaker": "D",
+      "text": "One five five two is thirteen, over four for now. I think that's um next?"
+    },
+    {
+      "id": "2R6KKN6BDRY4S",
+      "sequence": 128,
+      "speaker": "C",
+      "text": "Um three."
+    },
+    {
+      "id": "1D3KR32PBDFS5",
+      "sequence": 129,
+      "speaker": "B",
+      "text": "Six."
+    },
+    {
+      "id": "1QQ92MCVS132Z",
+      "sequence": 130,
+      "speaker": "A",
+      "text": "Six. I wasn't cheating I swear."
+    },
+    {
+      "id": "336TR98XPDE5Q",
+      "sequence": 131,
+      "speaker": "D",
+      "text": "Really? Two. Uh-oh."
+    },
+    {
+      "id": "12TJ0X3RVGZVG",
+      "sequence": 132,
+      "speaker": "C",
+      "text": "Yeah."
+    },
+    {
+      "id": "34A6SC3VJXZJK",
+      "sequence": 133,
+      "speaker": "D",
+      "text": "Right. One point three is"
+    },
+    {
+      "id": "1C87760R8N1Q7",
+      "sequence": 134,
+      "speaker": "C",
+      "text": "So it's a one was true and seven was false?"
+    },
+    {
+      "id": "3BXPP7RRMG55X",
+      "sequence": 135,
+      "speaker": "C",
+      "text": "Okay, so you guys really didn't like it?"
+    },
+    {
+      "id": "1422E898MZKJN",
+      "sequence": 136,
+      "speaker": "A",
+      "text": "Uh."
+    },
+    {
+      "id": "3XWHZW41R2SZ4",
+      "sequence": 137,
+      "speaker": "B",
+      "text": "Huh?"
+    },
+    {
+      "id": "0ZVD2D7XWZCGQ",
+      "sequence": 138,
+      "speaker": "D",
+      "text": "Yeah."
+    },
+    {
+      "id": "0EGSBAN57GS3M",
+      "sequence": 139,
+      "speaker": "D",
+      "text": "I really"
+    },
+    {
+      "id": "3NQQNFKTB1RY9",
+      "sequence": 140,
+      "speaker": "A",
+      "text": "Oh I thought it was the other way round. So we do have about the same thing, we just have it the other way"
+    },
+    {
+      "id": "1FC6A198DNTMC",
+      "sequence": 141,
+      "speaker": "B",
+      "text": "Wait a minute. I thought it was the other way round too."
+    },
+    {
+      "id": "3WGY6T1RV4XYG",
+      "sequence": 142,
+      "speaker": "D",
+      "text": "Well uh"
+    },
+    {
+      "id": "0WBP702T8NZE5",
+      "sequence": 143,
+      "speaker": "B",
+      "text": "Sh"
+    },
+    {
+      "id": "3YAVHCE7MGDP7",
+      "sequence": 144,
+      "speaker": "B",
+      "text": "Yeah I I was thinking one means no points, you know, all the way up to the top."
+    },
+    {
+      "id": "0KQ5Y5R5MEBY9",
+      "sequence": 145,
+      "speaker": "D",
+      "text": "Yeah yeah. It was one is true and false is seven. I should've kept the table up."
+    },
+    {
+      "id": "1JQKWK7WYY5W4",
+      "sequence": 146,
+      "speaker": "A",
+      "text": "Oh gosh. Okay. Well"
+    },
+    {
+      "id": "0XCFBFH9C03ZP",
+      "sequence": 147,
+      "speaker": "B",
+      "text": "I'll just I'll just reverse them all. It's no problem."
+    },
+    {
+      "id": "2KWRHPYXQNR3N",
+      "sequence": 148,
+      "speaker": "A",
+      "text": "Yeah."
+    },
+    {
+      "id": "23YGX1DEWVM5Z",
+      "sequence": 149,
+      "speaker": "D",
+      "text": "Right, well I'm glad this came out."
+    },
+    {
+      "id": "2AWK77E5DFK7A",
+      "sequence": 150,
+      "speaker": "A",
+      "text": "Yeah."
+    },
+    {
+      "id": "3Y9AJ00HFNRSE",
+      "sequence": 151,
+      "speaker": "C",
+      "text": "I was like, why did you guys design it that way if you hated it? Yeah."
+    },
+    {
+      "id": "3FMZZVRV9B9XQ",
+      "sequence": 152,
+      "speaker": "B",
+      "text": "I thought you guys hated it."
+    },
+    {
+      "id": "3ZN99B1XTM6YM",
+      "sequence": 153,
+      "speaker": "D",
+      "text": "Yeah. No. Oh that's quite funny."
+    },
+    {
+      "id": "1CM37GGNYPQY5",
+      "sequence": 154,
+      "speaker": "B",
+      "text": "Okay."
+    },
+    {
+      "id": "2TQ93NJ4RY42M",
+      "sequence": 155,
+      "speaker": "D",
+      "text": "Okay."
+    },
+    {
+      "id": "0PR8HVF8SWB3A",
+      "sequence": 156,
+      "speaker": "A",
+      "text": "Yeah."
+    },
+    {
+      "id": "14ZY8JGMABZFM",
+      "sequence": 157,
+      "speaker": "D",
+      "text": "Okay. So, starting again, one point one?"
+    },
+    {
+      "id": "2BCH4MKGMVE9B",
+      "sequence": 158,
+      "speaker": "C",
+      "text": "One."
+    },
+    {
+      "id": "0V6RFPNN2SCRB",
+      "sequence": 159,
+      "speaker": "B",
+      "text": "Say two."
+    },
+    {
+      "id": "31PAE82K01FG4",
+      "sequence": 160,
+      "speaker": "A",
+      "text": "Three."
+    },
+    {
+      "id": "3W96S067EMG96",
+      "sequence": 161,
+      "speaker": "D",
+      "text": "Two. Okay, one point two?"
+    },
+    {
+      "id": "34YSEJZW5VEPE",
+      "sequence": 162,
+      "speaker": "C",
+      "text": "Uh three."
+    },
+    {
+      "id": "1SZVV1PR2H6DG",
+      "sequence": 163,
+      "speaker": "B",
+      "text": "Two."
+    },
+    {
+      "id": "0WK4VX7STNKSQ",
+      "sequence": 164,
+      "speaker": "A",
+      "text": "Two."
+    },
+    {
+      "id": "2C9YQNYQK8P31",
+      "sequence": 165,
+      "speaker": "D",
+      "text": "Two. Okay. Um, one point three?"
+    },
+    {
+      "id": "20VPE4A1M80X9",
+      "sequence": 166,
+      "speaker": "C",
+      "text": "One."
+    },
+    {
+      "id": "3GRA984SJS86B",
+      "sequence": 167,
+      "speaker": "A",
+      "text": "One."
+    },
+    {
+      "id": "2PK9P2HVWZ0DZ",
+      "sequence": 168,
+      "speaker": "B",
+      "text": "One."
+    },
+    {
+      "id": "293XHW2454NW5",
+      "sequence": 169,
+      "speaker": "D",
+      "text": "Ha. Two point one?"
+    },
+    {
+      "id": "0RZGWSD59FRC0",
+      "sequence": 170,
+      "speaker": "C",
+      "text": "Uh two."
+    },
+    {
+      "id": "2G6WQPSX0708H",
+      "sequence": 171,
+      "speaker": "A",
+      "text": "Two."
+    },
+    {
+      "id": "3HQEZHKZ802MS",
+      "sequence": 172,
+      "speaker": "B",
+      "text": "Uh two."
+    },
+    {
+      "id": "0T0C4EDBYVTVR",
+      "sequence": 173,
+      "speaker": "A",
+      "text": "Two point I think I missed two. Wait, is that two point one?"
+    },
+    {
+      "id": "23KXC9TF8HD8B",
+      "sequence": 174,
+      "speaker": "B",
+      "text": "Yeah I put it down as one point four for some reason."
+    },
+    {
+      "id": "05AW301NMRB94",
+      "sequence": 175,
+      "speaker": "D",
+      "text": "Yeah. Oh dear, okay. Sorry."
+    },
+    {
+      "id": "1QKNK0K9D0E98",
+      "sequence": 176,
+      "speaker": "A",
+      "text": "One point four, one point five. Okay right that's I have two of them."
+    },
+    {
+      "id": "1BQGF9X5GEWD7",
+      "sequence": 177,
+      "speaker": "B",
+      "text": "Mine has all kinds of problems."
+    },
+    {
+      "id": "1EH1510NNS2AR",
+      "sequence": 178,
+      "speaker": "D",
+      "text": "Two and one. Sorry about that. T two point two, which is one point five."
+    },
+    {
+      "id": "0FH1EKE3F8375",
+      "sequence": 179,
+      "speaker": "A",
+      "text": "One."
+    },
+    {
+      "id": "1XA3WD36597Y5",
+      "sequence": 180,
+      "speaker": "B",
+      "text": "Uh three."
+    },
+    {
+      "id": "050QBA104RXME",
+      "sequence": 181,
+      "speaker": "B",
+      "text": "Wait why did I put three?"
+    },
+    {
+      "id": "2Q5JZ28ZKPH67",
+      "sequence": 182,
+      "speaker": "C",
+      "text": "Uh one."
+    },
+    {
+      "id": "29XA7SA56GP1H",
+      "sequence": 183,
+      "speaker": "B",
+      "text": "I meant one on mine too."
+    },
+    {
+      "id": "2KTA8X3ZBM4N5",
+      "sequence": 184,
+      "speaker": "D",
+      "text": "Okay."
+    },
+    {
+      "id": "1ERA015PTFXZ8",
+      "sequence": 185,
+      "speaker": "D",
+      "text": "Three point one. Is that correct on my slide? Yeah?"
+    },
+    {
+      "id": "3WSWJN5175XV1",
+      "sequence": 186,
+      "speaker": "A",
+      "text": "Yeah. Yeah."
+    },
+    {
+      "id": "0Q7J02YR46HQK",
+      "sequence": 187,
+      "speaker": "C",
+      "text": "Yeah. Uh one."
+    },
+    {
+      "id": "1QHEQ2V9B18B7",
+      "sequence": 188,
+      "speaker": "B",
+      "text": "Three point one. I have four."
+    },
+    {
+      "id": "0F6V9HKAFXQES",
+      "sequence": 189,
+      "speaker": "D",
+      "text": "One, four, three, three, three point two?"
+    },
+    {
+      "id": "1Y64JRDCZE86K",
+      "sequence": 190,
+      "speaker": "A",
+      "text": "Three."
+    },
+    {
+      "id": "3WB7Z8DQ7NYJY",
+      "sequence": 191,
+      "speaker": "B",
+      "text": "Three."
+    },
+    {
+      "id": "0ZSZ9KCJFKY9N",
+      "sequence": 192,
+      "speaker": "A",
+      "text": "Three."
+    },
+    {
+      "id": "27007EYZW1BJG",
+      "sequence": 193,
+      "speaker": "C",
+      "text": "Uh. One."
+    },
+    {
+      "id": "39R69F2PYWYF3",
+      "sequence": 194,
+      "speaker": "D",
+      "text": "Three point three."
+    },
+    {
+      "id": "3EAH8XYS7WK8Q",
+      "sequence": 195,
+      "speaker": "C",
+      "text": "One."
+    },
+    {
+      "id": "2N1DM6QV7AFTP",
+      "sequence": 196,
+      "speaker": "B",
+      "text": "One."
+    },
+    {
+      "id": "244ATS9HSJDZG",
+      "sequence": 197,
+      "speaker": "A",
+      "text": "Two."
+    },
+    {
+      "id": "31E749F3KJV9H",
+      "sequence": 198,
+      "speaker": "D",
+      "text": "Four point one?"
+    },
+    {
+      "id": "3F53HHGD5YTTM",
+      "sequence": 199,
+      "speaker": "C",
+      "text": "One."
+    },
+    {
+      "id": "26EECPP86Z130",
+      "sequence": 200,
+      "speaker": "B",
+      "text": "Two."
+    },
+    {
+      "id": "3B8JQ7NE4FPHW",
+      "sequence": 201,
+      "speaker": "A",
+      "text": "Five."
+    },
+    {
+      "id": "0NVYQP66R71BW",
+      "sequence": 202,
+      "speaker": "D",
+      "text": "Two. Four point two."
+    },
+    {
+      "id": "1ZDSQEB9VKEGJ",
+      "sequence": 203,
+      "speaker": "C",
+      "text": "Two."
+    },
+    {
+      "id": "1B75C7NW01703",
+      "sequence": 204,
+      "speaker": "B",
+      "text": "Three."
+    },
+    {
+      "id": "0AVS0HYKEAP67",
+      "sequence": 205,
+      "speaker": "A",
+      "text": "Four."
+    },
+    {
+      "id": "35BVDE029DVGZ",
+      "sequence": 206,
+      "speaker": "D",
+      "text": "Two and four point three."
+    },
+    {
+      "id": "0V3SPBF88N4XP",
+      "sequence": 207,
+      "speaker": "B",
+      "text": "Two."
+    },
+    {
+      "id": "0VB2G98XAPP3W",
+      "sequence": 208,
+      "speaker": "D",
+      "text": "One, two."
+    },
+    {
+      "id": "22WBB5XFKQZ1E",
+      "sequence": 209,
+      "speaker": "C",
+      "text": "One."
+    },
+    {
+      "id": "3NJ00WBQCEF1J",
+      "sequence": 210,
+      "speaker": "A",
+      "text": "Two."
+    },
+    {
+      "id": "2XH6XRV3GKZH8",
+      "sequence": 211,
+      "speaker": "D",
+      "text": "Right so I put one on that. Okay I'll um I'll just do the calculations now if you want to continue. Or is it tedious? I'm I'm sorry this was so tedious for everyone."
+    },
+    {
+      "id": "1AZG0X8QTA757",
+      "sequence": 212,
+      "speaker": "A",
+      "text": "Okay. Um"
+    },
+    {
+      "id": "3QME09EVBXPET",
+      "sequence": 213,
+      "speaker": "A",
+      "text": "No no that's um I think we should look at the ones that like where s where people said four, where um it looks like we might wanna discuss changing an aspect of the remote."
+    },
+    {
+      "id": "25MMQHMYB81JD",
+      "sequence": 214,
+      "speaker": "D",
+      "text": "I didn't know how else to do it."
+    },
+    {
+      "id": "2KKGM3YMR41SR",
+      "sequence": 215,
+      "speaker": "D",
+      "text": "Okay. Well the worst ones were three point one."
+    },
+    {
+      "id": "00YQ0Z0ZK50RM",
+      "sequence": 216,
+      "speaker": "B",
+      "text": "Mm-hmm."
+    },
+    {
+      "id": "1YP5K3F738WPS",
+      "sequence": 217,
+      "speaker": "D",
+      "text": "Do does every ones have the slide? Three point one."
+    },
+    {
+      "id": "3CBK467KS8W79",
+      "sequence": 218,
+      "speaker": "A",
+      "text": "The that was material."
+    },
+    {
+      "id": "2BVS7Z6Z3F01T",
+      "sequence": 219,
+      "speaker": "D",
+      "text": "Slide show."
+    },
+    {
+      "id": "01V09GGAZN2CZ",
+      "sequence": 220,
+      "speaker": "D",
+      "text": "Material technologically innovative, okay. Um, do you want to change it? What are the suggestions? I don't know, anyone?"
+    },
+    {
+      "id": "38JCMJ1C7FFRF",
+      "sequence": 221,
+      "speaker": "A",
+      "text": "Mm."
+    },
+    {
+      "id": "39SVC68WW14A4",
+      "sequence": 222,
+      "speaker": "C",
+      "text": "Which one is that again sorry? Three point one?"
+    },
+    {
+      "id": "1YRJY5E910Z7X",
+      "sequence": 223,
+      "speaker": "A",
+      "text": "Um"
+    },
+    {
+      "id": "344YDNA6W9AW9",
+      "sequence": 224,
+      "speaker": "A",
+      "text": "Mm-hmm."
+    },
+    {
+      "id": "2NEKGGXVVR9K2",
+      "sequence": 225,
+      "speaker": "D",
+      "text": "Yeah that it's three point one was not that good. Four point one."
+    },
+    {
+      "id": "39VJPH3N8P4SM",
+      "sequence": 226,
+      "speaker": "A",
+      "text": "Does the shape"
+    },
+    {
+      "id": "0VQYS6YS9V3XW",
+      "sequence": 227,
+      "speaker": "D",
+      "text": "The shape. Four point two?"
+    },
+    {
+      "id": "24H3335T2FJ1V",
+      "sequence": 228,
+      "speaker": "C",
+      "text": "I think"
+    },
+    {
+      "id": "031A9AWZFEDCQ",
+      "sequence": 229,
+      "speaker": "A",
+      "text": "See I'm having I'm having trouble imagining"
+    },
+    {
+      "id": "1W1WDBA6Z2QBA",
+      "sequence": 230,
+      "speaker": "A",
+      "text": "the is it uh gonna be the size, like the the controller? It or bigger?"
+    },
+    {
+      "id": "08M1XK106FM86",
+      "sequence": 231,
+      "speaker": "B",
+      "text": "I think the wheel would probably be mm."
+    },
+    {
+      "id": "0F4ZCAHXN6Z40",
+      "sequence": 232,
+      "speaker": "A",
+      "text": "Because"
+    },
+    {
+      "id": "3PR4SY5V9WGAZ",
+      "sequence": 233,
+      "speaker": "C",
+      "text": "What if we just smash all the vegetables down flat? And like then it you could hold it in your hand better."
+    },
+    {
+      "id": "0F2H921A8DZ71",
+      "sequence": 234,
+      "speaker": "B",
+      "text": "I think the base would definitely be larger, 'cause some of these are not as easy to hold. They're kinda smallish."
+    },
+    {
+      "id": "3GS62NRKEGDBN",
+      "sequence": 235,
+      "speaker": "A",
+      "text": "Yeah."
+    },
+    {
+      "id": "1M88HB3CEF5RW",
+      "sequence": 236,
+      "speaker": "A",
+      "text": "No but I imagine even if it was bigger, like if it's round and it's big then you you can't get that's why remote controls are long because you have that thumb kind of so c they could all be bananas and cucumbers. Um but I don't s I I personally don't think this is comfortable to to sit there, like it's an awkward position."
+    },
+    {
+      "id": "2BYWHR7H7QDCD",
+      "sequence": 237,
+      "speaker": "C",
+      "text": "Yeah. The flat one. Yeah."
+    },
+    {
+      "id": "21KNRTXF313G9",
+      "sequence": 238,
+      "speaker": "B",
+      "text": "Yeah."
+    },
+    {
+      "id": "337XEZ0CPY7SC",
+      "sequence": 239,
+      "speaker": "C",
+      "text": "Yeah."
+    },
+    {
+      "id": "2DF63CD14B1AZ",
+      "sequence": 240,
+      "speaker": "C",
+      "text": "I didn't yeah. But like if if you just squash them flat like and you made it flat"
+    },
+    {
+      "id": "1ZK75A015QW8X",
+      "sequence": 241,
+      "speaker": "B",
+      "text": "Well if they're that s uh stress ball stuff they would be pretty squishable."
+    },
+    {
+      "id": "3Y0K999EX8WN1",
+      "sequence": 242,
+      "speaker": "C",
+      "text": "But it's still too big I think, in your hand. Yeah."
+    },
+    {
+      "id": "0G68Z0340PE60",
+      "sequence": 243,
+      "speaker": "B",
+      "text": "Mm."
+    },
+    {
+      "id": "1DYFR2359Y2J0",
+      "sequence": 244,
+      "speaker": "A",
+      "text": "Yeah."
+    },
+    {
+      "id": "0SQXXS5ZHGPHJ",
+      "sequence": 245,
+      "speaker": "A",
+      "text": "And would it even resemble fruit that way? I mean"
+    },
+    {
+      "id": "1S7FZGBB1NX9S",
+      "sequence": 246,
+      "speaker": "C",
+      "text": "Yeah like certain ones you'd have to limit the fruit selection, like you could probably do a strawberry still. I think the broccoli would be out."
+    },
+    {
+      "id": "3XF53N1C85TQ9",
+      "sequence": 247,
+      "speaker": "A",
+      "text": "Yeah."
+    },
+    {
+      "id": "2MJPKWEJ2XETK",
+      "sequence": 248,
+      "speaker": "A",
+      "text": "Yeah."
+    },
+    {
+      "id": "1T9PW7DJHHM2S",
+      "sequence": 249,
+      "speaker": "C",
+      "text": "You could do, although the broccoli is quite comfortable, I have to say, like sorta like a joystick."
+    },
+    {
+      "id": "1DPX6G2F1P1HD",
+      "sequence": 250,
+      "speaker": "A",
+      "text": "Yeah that I I when you were holding that before, it actually looked yeah."
+    },
+    {
+      "id": "052ZB6GVNFPQ6",
+      "sequence": 251,
+      "speaker": "D",
+      "text": "Yeah. That looked really good."
+    },
+    {
+      "id": "2TVEZ051NVV7N",
+      "sequence": 252,
+      "speaker": "C",
+      "text": "I don't know. So"
+    },
+    {
+      "id": "2PP5XSD45WVRV",
+      "sequence": 253,
+      "speaker": "D",
+      "text": "Are there any fruits that look like broccoli, no?"
+    },
+    {
+      "id": "1382AMWH1WY76",
+      "sequence": 254,
+      "speaker": "C",
+      "text": "Uh."
+    },
+    {
+      "id": "2JXH6MF7HTMC8",
+      "sequence": 255,
+      "speaker": "B",
+      "text": "Not that I can think of. Rhubarb."
+    },
+    {
+      "id": "07KZ8CYRS9XMY",
+      "sequence": 256,
+      "speaker": "D",
+      "text": "I think that broccoli is my favourite actually. Uh despite the"
+    },
+    {
+      "id": "1MQKFNVGEJBH3",
+      "sequence": 257,
+      "speaker": "C",
+      "text": "Rhubarb. These obscure fruits."
+    },
+    {
+      "id": "2EKWDE03HHGNH",
+      "sequence": 258,
+      "speaker": "A",
+      "text": "Yeah."
+    },
+    {
+      "id": "188RZ67G4ESH3",
+      "sequence": 259,
+      "speaker": "C",
+      "text": "I think we needn't"
+    },
+    {
+      "id": "10C94QHBDY64Z",
+      "sequence": 260,
+      "speaker": "A",
+      "text": "What if um the it was just patterns on like we we chose the shape or the sh shape could be whatever we wanted and then it would just be like a design on the rubber."
+    },
+    {
+      "id": "1BAWCAD7V9X7Y",
+      "sequence": 261,
+      "speaker": "C",
+      "text": "Huh? Oh okay."
+    },
+    {
+      "id": "2DGJJ3SH0MN7Y",
+      "sequence": 262,
+      "speaker": "A",
+      "text": "You know like like just a printed yeah or coloured yeah."
+    },
+    {
+      "id": "1TXYTE0FYZRWE",
+      "sequence": 263,
+      "speaker": "B",
+      "text": "So it's just colour, and not necessarily the shape of a strawberry."
+    },
+    {
+      "id": "34QQ57GAH23V4",
+      "sequence": 264,
+      "speaker": "C",
+      "text": "Yeah. That could work."
+    },
+    {
+      "id": "10BQT740AHN8N",
+      "sequence": 265,
+      "speaker": "D",
+      "text": "Yeah."
+    },
+    {
+      "id": "2AC5PFQ22K3HZ",
+      "sequence": 266,
+      "speaker": "A",
+      "text": "Or I mean we could even have fruit like around I mean"
+    },
+    {
+      "id": "3AZZBT7H8A8SA",
+      "sequence": 267,
+      "speaker": "C",
+      "text": "Yeah."
+    },
+    {
+      "id": "2XRXVEW57F1ZA",
+      "sequence": 268,
+      "speaker": "C",
+      "text": "Yeah. I dunno."
+    },
+    {
+      "id": "1436EBVXHS5PS",
+      "sequence": 269,
+      "speaker": "D",
+      "text": "Yeah and just have the colour match or something."
+    },
+    {
+      "id": "0T25D3N64T6RG",
+      "sequence": 270,
+      "speaker": "A",
+      "text": "But if we if we need yeah. And if we wanna incorporate the fruit thing somehow, there might be I mean if it if it in if it uh conflicts with the comfort of actually holdi holding the"
+    },
+    {
+      "id": "3JAPMSY4C5S3D",
+      "sequence": 271,
+      "speaker": "C",
+      "text": "Yeah. 'Cause yeah no-one wants to hold a remote that's uncomfortable obviously."
+    },
+    {
+      "id": "3DH2771CB9JAK",
+      "sequence": 272,
+      "speaker": "A",
+      "text": "Mm."
+    },
+    {
+      "id": "1G71ZAM7B9H6Y",
+      "sequence": 273,
+      "speaker": "D",
+      "text": "Mm."
+    },
+    {
+      "id": "3YFRGWA25NAAR",
+      "sequence": 274,
+      "speaker": "C",
+      "text": "Or like I dunno, some of 'em you can kind of think see as like"
+    },
+    {
+      "id": "3DXZMY1XJFKK7",
+      "sequence": 275,
+      "speaker": "C",
+      "text": "like you could if it was only this you know, if it was shaped like that, and it just had that. But you see the problem is you have to attach that, and this has to be detachable."
+    },
+    {
+      "id": "2NDB331X538V2",
+      "sequence": 276,
+      "speaker": "A",
+      "text": "Yeah."
+    },
+    {
+      "id": "1MHZ6VDSXG7J9",
+      "sequence": 277,
+      "speaker": "A",
+      "text": "Yeah."
+    },
+    {
+      "id": "0MYNP1N8VNEQN",
+      "sequence": 278,
+      "speaker": "C",
+      "text": "So like maybe that's just too big because"
+    },
+    {
+      "id": "2NXD88JHYN06Z",
+      "sequence": 279,
+      "speaker": "A",
+      "text": "Well see th the reason the broccoli works is you can kinda hold it like that, which is a nice kind of yeah."
+    },
+    {
+      "id": "1S8M9QM2ZZ6G5",
+      "sequence": 280,
+      "speaker": "C",
+      "text": "Yeah it's sorta like a joystick."
+    },
+    {
+      "id": "0ASS47AH3R7A7",
+      "sequence": 281,
+      "speaker": "D",
+      "text": "Yeah."
+    },
+    {
+      "id": "3RTRR0E7T5D3H",
+      "sequence": 282,
+      "speaker": "A",
+      "text": "But"
+    },
+    {
+      "id": "33S0Y2NJT7AZ2",
+      "sequence": 283,
+      "speaker": "C",
+      "text": "I dunno. I guess"
+    },
+    {
+      "id": "3C5D1AGDSPTKV",
+      "sequence": 284,
+      "speaker": "A",
+      "text": "I mean is there some way we could make it this kind of shape? 'Cause like kind of"
+    },
+    {
+      "id": "1WMA8RZ6HMG3Y",
+      "sequence": 285,
+      "speaker": "B",
+      "text": "We could make it that shape but just have different colours, and call 'em the different fruits. We went with shape because we were having fun with the play-dough."
+    },
+    {
+      "id": "3NP88BF0MR5NK",
+      "sequence": 286,
+      "speaker": "A",
+      "text": "Yeah, yeah. Or like even"
+    },
+    {
+      "id": "3FP09DAWNZCC4",
+      "sequence": 287,
+      "speaker": "C",
+      "text": "Yeah."
+    },
+    {
+      "id": "3CAJ179AT5BXJ",
+      "sequence": 288,
+      "speaker": "D",
+      "text": "Yeah."
+    },
+    {
+      "id": "3G9X6G9T4033H",
+      "sequence": 289,
+      "speaker": "C",
+      "text": "Dif"
+    },
+    {
+      "id": "1GHM1WAXCFYPG",
+      "sequence": 290,
+      "speaker": "A",
+      "text": "Or even like"
+    },
+    {
+      "id": "1KBETKKM79R6F",
+      "sequence": 291,
+      "speaker": "A",
+      "text": "Yeah like you said, like a joystick like that. You know?"
+    },
+    {
+      "id": "1PKJZSHNS8WVJ",
+      "sequence": 292,
+      "speaker": "C",
+      "text": "Yeah. Yeah. Like uh we could do I'm trying to think of other sha like fruits that are oddly shaped."
+    },
+    {
+      "id": "1BPNAWAW2X4HW",
+      "sequence": 293,
+      "speaker": "A",
+      "text": "'Cause that, I think"
+    },
+    {
+      "id": "05ATW59AKB7B7",
+      "sequence": 294,
+      "speaker": "A",
+      "text": "I mean that fits the whole round iPod idea. And you still have the comfort of holding it like that."
+    },
+    {
+      "id": "36XXNH7Q6KCM4",
+      "sequence": 295,
+      "speaker": "C",
+      "text": "Yeah."
+    },
+    {
+      "id": "3Q2WQ0W21X51M",
+      "sequence": 296,
+      "speaker": "B",
+      "text": "Mm-hmm."
+    },
+    {
+      "id": "0R19SK5FMAVYB",
+      "sequence": 297,
+      "speaker": "D",
+      "text": "Yeah."
+    },
+    {
+      "id": "1S39CTQ458V2G",
+      "sequence": 298,
+      "speaker": "C",
+      "text": "Mm."
+    },
+    {
+      "id": "3WEAP78T7JA7B",
+      "sequence": 299,
+      "speaker": "A",
+      "text": "And you could like if it's like this, you could put fruit designs and stuff on that part."
+    },
+    {
+      "id": "0AQEAGAE8T9WN",
+      "sequence": 300,
+      "speaker": "C",
+      "text": "Yeah. Yeah."
+    },
+    {
+      "id": "3A2AS20N0E10T",
+      "sequence": 301,
+      "speaker": "C",
+      "text": "Alright."
+    },
+    {
+      "id": "2Q4GGZJ6PG7A9",
+      "sequence": 302,
+      "speaker": "A",
+      "text": "But I mean it do we have any other ideas about that?"
+    },
+    {
+      "id": "07YFNQBPS028P",
+      "sequence": 303,
+      "speaker": "D",
+      "text": "Um"
+    },
+    {
+      "id": "0MCPFRB8YDGX1",
+      "sequence": 304,
+      "speaker": "C",
+      "text": "We could tr I don't know."
+    },
+    {
+      "id": "3PV2DAXMGE35B",
+      "sequence": 305,
+      "speaker": "D",
+      "text": "Think the critical ones came out to be yeah that one.."
+    },
+    {
+      "id": "3Y466RYEA61ZG",
+      "sequence": 306,
+      "speaker": "D",
+      "text": "Batteries easy to insert for some reason, which can be easily I think that's not a problem any more."
+    },
+    {
+      "id": "1EN54BMXC6XX0",
+      "sequence": 307,
+      "speaker": "A",
+      "text": "The batteries are going in the back?"
+    },
+    {
+      "id": "392KTW64R6BGJ",
+      "sequence": 308,
+      "speaker": "B",
+      "text": "That everyone gave that a one or a two."
+    },
+    {
+      "id": "3G4WKA1H9X1GC",
+      "sequence": 309,
+      "speaker": "B",
+      "text": "Yeah they'd probably be either on the front or the side of the remote."
+    },
+    {
+      "id": "3V2SHTEE7Q149",
+      "sequence": 310,
+      "speaker": "D",
+      "text": "No."
+    },
+    {
+      "id": "3FS8HR733MGSF",
+      "sequence": 311,
+      "speaker": "A",
+      "text": "The reason I I ga I didn't give it a one I think I gave it a three because I thought you'd have to like unc clip no you could"
+    },
+    {
+      "id": "0467TDHAH6MXX",
+      "sequence": 312,
+      "speaker": "B",
+      "text": "No I imagine there'd be sort of a hatch door, yeah um like on a normal remote."
+    },
+    {
+      "id": "2JC2BERCGMRAY",
+      "sequence": 313,
+      "speaker": "A",
+      "text": "Just like any other one. Okay. Yeah."
+    },
+    {
+      "id": "0WWCJ95F34WVM",
+      "sequence": 314,
+      "speaker": "A",
+      "text": "Right."
+    },
+    {
+      "id": "0RNY4JAHM5BYF",
+      "sequence": 315,
+      "speaker": "B",
+      "text": "So it would probably either in the f no it can't be in the front 'cause the I_R_'s right there, but it'd be on one of the sides probably."
+    },
+    {
+      "id": "2C180CD0627D8",
+      "sequence": 316,
+      "speaker": "A",
+      "text": "Okay."
+    },
+    {
+      "id": "1G96CMZ64N516",
+      "sequence": 317,
+      "speaker": "D",
+      "text": "I think everyone's under three anyway."
+    },
+    {
+      "id": "0S2HQSYA7BFE3",
+      "sequence": 318,
+      "speaker": "A",
+      "text": "Mm."
+    },
+    {
+      "id": "0PV59MV0JTVNS",
+      "sequence": 319,
+      "speaker": "D",
+      "text": "So I think it's yeah those are the only two points."
+    },
+    {
+      "id": "1J3E7JSZVJZNG",
+      "sequence": 320,
+      "speaker": "C",
+      "text": "Cool. Well"
+    },
+    {
+      "id": "2P6HJAXN6PYC9",
+      "sequence": 321,
+      "speaker": "C",
+      "text": "Yeah the broccoli I guess wins."
+    },
+    {
+      "id": "3CN4T8EWHYP11",
+      "sequence": 322,
+      "speaker": "B",
+      "text": "Yeah I'd agree with changing the shape. Um, I was just having fun making strawberries and stuff."
+    },
+    {
+      "id": "10CNS1CV8P6E2",
+      "sequence": 323,
+      "speaker": "D",
+      "text": "Yeah."
+    },
+    {
+      "id": "0R47FCMC3EZEZ",
+      "sequence": 324,
+      "speaker": "A",
+      "text": "Okay."
+    },
+    {
+      "id": "2FFA4XQ7F67PE",
+      "sequence": 325,
+      "speaker": "C",
+      "text": "We were a bit off task. Um so uh I can't think of any"
+    },
+    {
+      "id": "3K22S2Z0AAV9A",
+      "sequence": 326,
+      "speaker": "C",
+      "text": "So we'll have to like"
+    },
+    {
+      "id": "1D41MYZV2898Q",
+      "sequence": 327,
+      "speaker": "C",
+      "text": "Mm."
+    },
+    {
+      "id": "3TM33KP5NZVKE",
+      "sequence": 328,
+      "speaker": "C",
+      "text": "Yeah I dunno."
+    },
+    {
+      "id": "3AVRR4BHDR1KK",
+      "sequence": 329,
+      "speaker": "C",
+      "text": "You could make the touch pad in th in different shapes, but then that kind of re-designs the whole project like, but you could do like"
+    },
+    {
+      "id": "2QZ7H5ZVVV8D6",
+      "sequence": 330,
+      "speaker": "B",
+      "text": "It might also sort of annoy people if we get used to having the buttons in one shape."
+    },
+    {
+      "id": "0CY2TMDA82VSR",
+      "sequence": 331,
+      "speaker": "C",
+      "text": "Yeah that's true. Yeah."
+    },
+    {
+      "id": "17PPDR7N97FT6",
+      "sequence": 332,
+      "speaker": "A",
+      "text": "Yeah."
+    },
+    {
+      "id": "3R6Y285NZQVBF",
+      "sequence": 333,
+      "speaker": "A",
+      "text": "And it would probably cost more to produce, 'cause they're irregular."
+    },
+    {
+      "id": "39KB8G4S122FX",
+      "sequence": 334,
+      "speaker": "C",
+      "text": "Yeah that's true."
+    },
+    {
+      "id": "3GCVJQ1Q3ZQ51",
+      "sequence": 335,
+      "speaker": "C",
+      "text": "Mm."
+    },
+    {
+      "id": "0BTCR6369BXT6",
+      "sequence": 336,
+      "speaker": "B",
+      "text": "I bet having different colours is a lot cheaper than having different shapes too."
+    },
+    {
+      "id": "108CSXSPQJ1HQ",
+      "sequence": 337,
+      "speaker": "A",
+      "text": "Yeah."
+    },
+    {
+      "id": "0SW5DGBRXBPER",
+      "sequence": 338,
+      "speaker": "A",
+      "text": "Which is why printing might be like just printing the fruit on fruit."
+    },
+    {
+      "id": "02JTNTC3VP9GC",
+      "sequence": 339,
+      "speaker": "C",
+      "text": "Hmm."
+    },
+    {
+      "id": "26NP1805FC2Y0",
+      "sequence": 340,
+      "speaker": "A",
+      "text": "Mm."
+    },
+    {
+      "id": "30J8C2B37JFV9",
+      "sequence": 341,
+      "speaker": "A",
+      "text": "Not really"
+    },
+    {
+      "id": "0MJ41YEPSFSN6",
+      "sequence": 342,
+      "speaker": "A",
+      "text": "Well we've done finance evaluation criteria, production evaluation. Um so project evaluation."
+    },
+    {
+      "id": "0R2KWP61XWHWZ",
+      "sequence": 343,
+      "speaker": "D",
+      "text": "Do you want this and we can all"
+    },
+    {
+      "id": "31PKACWFCJK3G",
+      "sequence": 344,
+      "speaker": "D",
+      "text": "No."
+    },
+    {
+      "id": "2Q75GXDGZZ03V",
+      "sequence": 345,
+      "speaker": "A",
+      "text": "I guess we're supposed to discuss um the prod the process of the project and how satisfied oh, oh it's alright. Uh. Yeah. Um"
+    },
+    {
+      "id": "39VQEJ9MYV4DH",
+      "sequence": 346,
+      "speaker": "D",
+      "text": "It's alright yeah?"
+    },
+    {
+      "id": "33E8DEEKY8C4A",
+      "sequence": 347,
+      "speaker": "A",
+      "text": "Did you feel there was a lot of room for creativity in the sort of"
+    },
+    {
+      "id": "0FRZKA30Z10XA",
+      "sequence": 348,
+      "speaker": "B",
+      "text": "Sure."
+    },
+    {
+      "id": "17E487YXQF9CN",
+      "sequence": 349,
+      "speaker": "A",
+      "text": "Yeah."
+    },
+    {
+      "id": "142X4DQX35SRR",
+      "sequence": 350,
+      "speaker": "C",
+      "text": "I did."
+    },
+    {
+      "id": "3XY75X3FP4C1A",
+      "sequence": 351,
+      "speaker": "D",
+      "text": "Yeah."
+    },
+    {
+      "id": "32PGE42W3WDX2",
+      "sequence": 352,
+      "speaker": "A",
+      "text": "I mean fruit and squishiness. How c more creative can you get?"
+    },
+    {
+      "id": "18M16EMWF1NZA",
+      "sequence": 353,
+      "speaker": "B",
+      "text": "Sponginess."
+    },
+    {
+      "id": "260Z995MWSVQF",
+      "sequence": 354,
+      "speaker": "C",
+      "text": "The prototype making was very creatively stimulating and I think we've come up with a product that's fun and meets all the criteria."
+    },
+    {
+      "id": "1M4NPNC5F12FA",
+      "sequence": 355,
+      "speaker": "A",
+      "text": "And how was our leadership and teamwork?"
+    },
+    {
+      "id": "2EBJB95KKAWD3",
+      "sequence": 356,
+      "speaker": "B",
+      "text": "I think it was good. We knew what we were doing. It was a very democratic process and everyone got to contribute."
+    },
+    {
+      "id": "31E0GWXP5KGHS",
+      "sequence": 357,
+      "speaker": "A",
+      "text": "Well I thought my leadership was crap personally. Excuse me, am I allowed to say that? Yeah. Um."
+    },
+    {
+      "id": "0JMGH0T9VQ81G",
+      "sequence": 358,
+      "speaker": "B",
+      "text": "Well you told us when to start and when to end, and that's all that matters."
+    },
+    {
+      "id": "3KDWVCTQM97VV",
+      "sequence": 359,
+      "speaker": "C",
+      "text": "I think you were fine. You did a good job leading."
+    },
+    {
+      "id": "1ADFRW6RSC0GT",
+      "sequence": 360,
+      "speaker": "A",
+      "text": "Yeah, well I'm never gonna do a management position, I know that now. Um yeah, I thought we all worked very well together."
+    },
+    {
+      "id": "1T0A88X8H6KA5",
+      "sequence": 361,
+      "speaker": "D",
+      "text": "Yeah we didn't we uh it all c sort of blended quite well."
+    },
+    {
+      "id": "2TMFWQ5R76CNC",
+      "sequence": 362,
+      "speaker": "A",
+      "text": "Yeah."
+    },
+    {
+      "id": "0BV0X5MY5VX2R",
+      "sequence": 363,
+      "speaker": "C",
+      "text": "Yeah I think it more than anything we didn't really have our set roles so much, as we just would be like I don't know, all had ideas about it but yeah."
+    },
+    {
+      "id": "05T060FR5WV0Q",
+      "sequence": 364,
+      "speaker": "A",
+      "text": "Yeah. Very democratic."
+    },
+    {
+      "id": "28RZB5N2V6H3C",
+      "sequence": 365,
+      "speaker": "A",
+      "text": "No spats, that was good. Um and the means for like the materials we used, how convenient were they?"
+    },
+    {
+      "id": "3DP5D66YR73Z7",
+      "sequence": 366,
+      "speaker": "C",
+      "text": "No."
+    },
+    {
+      "id": "24QW01E6TP7W1",
+      "sequence": 367,
+      "speaker": "A",
+      "text": "Like the the pens, the whiteboard, I mean we used"
+    },
+    {
+      "id": "1WG1Y8YHVV35D",
+      "sequence": 368,
+      "speaker": "B",
+      "text": "Well I'm not a big fan of any Microsoft, PowerPoint or any of this stuff. No no I never touch Macs either. I just use the Unix or the off market, sort of WordPerfect and all these other things."
+    },
+    {
+      "id": "3FW3XM8RMMSZM",
+      "sequence": 369,
+      "speaker": "A",
+      "text": "Are you a Mac person?"
+    },
+    {
+      "id": "1G4HWVXPQ8RWB",
+      "sequence": 370,
+      "speaker": "A",
+      "text": "Huh."
+    },
+    {
+      "id": "2JZ2WKWK705ME",
+      "sequence": 371,
+      "speaker": "C",
+      "text": "Hmm."
+    },
+    {
+      "id": "3N5B0A6G7DQ2Z",
+      "sequence": 372,
+      "speaker": "D",
+      "text": "Which isn't very user-friendly though."
+    },
+    {
+      "id": "1SPB70E8AHC3N",
+      "sequence": 373,
+      "speaker": "B",
+      "text": "Yeah. Well the problem is if you don't like my new computer never has WordPerfect so I have to go track someone down who has an old disk and then I have to reinstall it. So I have all these documents I can't use now."
+    },
+    {
+      "id": "0B5ED7P7YNR6N",
+      "sequence": 374,
+      "speaker": "B",
+      "text": "But yeah I mean I guess it's okay."
+    },
+    {
+      "id": "01BWNJA7EMT47",
+      "sequence": 375,
+      "speaker": "C",
+      "text": "I felt like my I dunno if it was just my role, but l but uh I di I thought that my the information that was available to me was kind of just like or maybe it was just the idea that we had. But there's kinda it was kinda like okay, I don't really think I dunno what I'm doing here. So I didn't really think it was helpful. So I kind of just made up my own stuff and I didn't really like the PowerPoint presentations, so I kind of wrote a lot of notes instead. But yeah I d I don't really like PowerPoint personally, think it's kinda stupid."
+    },
+    {
+      "id": "2XNCRBFARRZ7M",
+      "sequence": 376,
+      "speaker": "A",
+      "text": "Mm."
+    },
+    {
+      "id": "26KK1NNW2GG1B",
+      "sequence": 377,
+      "speaker": "A",
+      "text": "Yeah."
+    },
+    {
+      "id": "303RBKHK1P50H",
+      "sequence": 378,
+      "speaker": "A",
+      "text": "Yeah."
+    },
+    {
+      "id": "2A51N6PBG00HQ",
+      "sequence": 379,
+      "speaker": "B",
+      "text": "Yeah. I never use it."
+    },
+    {
+      "id": "03XHRN95GHTX4",
+      "sequence": 380,
+      "speaker": "C",
+      "text": "Yeah but uh"
+    },
+    {
+      "id": "2183QGHP912FD",
+      "sequence": 381,
+      "speaker": "A",
+      "text": "I can't say I found everything particularly helpful. Like I"
+    },
+    {
+      "id": "1WGNT2T6A1G3S",
+      "sequence": 382,
+      "speaker": "C",
+      "text": "Yeah. It didn't really yeah."
+    },
+    {
+      "id": "0VMVDQJ8G72N8",
+      "sequence": 383,
+      "speaker": "B",
+      "text": "Yeah. My first bit of information was like this child's drawn picture of how a remote works."
+    },
+    {
+      "id": "2K7YZ2D87GV3T",
+      "sequence": 384,
+      "speaker": "A",
+      "text": "It"
+    },
+    {
+      "id": "0753RZEC8SPWQ",
+      "sequence": 385,
+      "speaker": "D",
+      "text": "I though it was brilliant no?"
+    },
+    {
+      "id": "0FJ61GXABC8EQ",
+      "sequence": 386,
+      "speaker": "A",
+      "text": "Really?"
+    },
+    {
+      "id": "0VF5KWY704ZBD",
+      "sequence": 387,
+      "speaker": "D",
+      "text": "No mine was really helpful as in my stuff was quite helpful I think. I think it depends on the role no?"
+    },
+    {
+      "id": "2XV2TCR3D85HP",
+      "sequence": 388,
+      "speaker": "C",
+      "text": "So like a f"
+    },
+    {
+      "id": "37RQJ0VMMVVJ7",
+      "sequence": 389,
+      "speaker": "A",
+      "text": "I mean m my problem yeah, yeah. 'Cause my problem was, you guys had access to like they'd put send you to sites and stuff right? See I couldn't do that, so I didn't really know what you guys were doing. And when you were talking about it I was just like you know that's wh that's why I seemed so ignorant when when you were j explaining things, 'cause I"
+    },
+    {
+      "id": "2EMYRK99ST6WV",
+      "sequence": 390,
+      "speaker": "B",
+      "text": "Yeah it probably does."
+    },
+    {
+      "id": "2NW6NRAW0BWE6",
+      "sequence": 391,
+      "speaker": "C",
+      "text": "Yeah I think so."
+    },
+    {
+      "id": "2W5F0YRMVV3N9",
+      "sequence": 392,
+      "speaker": "B",
+      "text": "Yeah."
+    },
+    {
+      "id": "1BA7TMQT2XHY6",
+      "sequence": 393,
+      "speaker": "B",
+      "text": "Yeah well mine was mostly made up except when they told me like you know titanium costs more than wood to make a remote control. As if you'd wanted to."
+    },
+    {
+      "id": "3Q3CY1VF2R68G",
+      "sequence": 394,
+      "speaker": "A",
+      "text": "Yeah."
+    },
+    {
+      "id": "3VJP6581GN1EK",
+      "sequence": 395,
+      "speaker": "D",
+      "text": "Yeah. But it must have been quite difficult for them to build a whole um"
+    },
+    {
+      "id": "24KEY95E0SENX",
+      "sequence": 396,
+      "speaker": "A",
+      "text": "Yeah."
+    },
+    {
+      "id": "2314JA3HJ7TYM",
+      "sequence": 397,
+      "speaker": "A",
+      "text": "System. Yeah."
+    },
+    {
+      "id": "0ZYQQTERP8BJD",
+      "sequence": 398,
+      "speaker": "D",
+      "text": "a whole system, 'cause of course they can't give you uh uh anything comparable to the internet for the"
+    },
+    {
+      "id": "1S85TVQE7Z3YJ",
+      "sequence": 399,
+      "speaker": "C",
+      "text": "Yeah I mean, it"
+    },
+    {
+      "id": "227G2RQCD9VRZ",
+      "sequence": 400,
+      "speaker": "A",
+      "text": "Yeah."
+    },
+    {
+      "id": "2KXY1HDEQZVRC",
+      "sequence": 401,
+      "speaker": "B",
+      "text": "Well I think it's interesting how it all went together, like I had the stuff about how me how rubber's cheap, and you have how people want it to be spongy, and"
+    },
+    {
+      "id": "0DYGHEM0E46VX",
+      "sequence": 402,
+      "speaker": "D",
+      "text": "Yeah, yeah."
+    },
+    {
+      "id": "3YK2DJGB12WJR",
+      "sequence": 403,
+      "speaker": "A",
+      "text": "Yeah, huh."
+    },
+    {
+      "id": "0XXQYBSAHH0RQ",
+      "sequence": 404,
+      "speaker": "B",
+      "text": "It seems planned you know."
+    },
+    {
+      "id": "3BPYTDR21YCYJ",
+      "sequence": 405,
+      "speaker": "A",
+      "text": "Yeah."
+    },
+    {
+      "id": "3W11DH40QFPSS",
+      "sequence": 406,
+      "speaker": "C",
+      "text": "Yeah I kinda thought that um I felt like I would go and like try to use my information, or like I'd make this stupid little presentation and then like I just would end up talking about something completely unrelated because I dunno I felt like I was off-task all the time. But um"
+    },
+    {
+      "id": "2365QS18BHMCD",
+      "sequence": 407,
+      "speaker": "A",
+      "text": "Yeah."
+    },
+    {
+      "id": "07M1QYDMJYPDK",
+      "sequence": 408,
+      "speaker": "A",
+      "text": "Well I mean we really got into talking about like personal practicalit like it wasn't necessarily what was like we would never have thought of fruit or sponginess you know? So it's"
+    },
+    {
+      "id": "256FMWMZMY4N3",
+      "sequence": 409,
+      "speaker": "B",
+      "text": "Yeah. If I hadn't been told that fruit was"
+    },
+    {
+      "id": "1QN23AFFW1CWD",
+      "sequence": 410,
+      "speaker": "D",
+      "text": "No."
+    },
+    {
+      "id": "2GXHWK0MG5HA7",
+      "sequence": 411,
+      "speaker": "C",
+      "text": "Yeah."
+    },
+    {
+      "id": "2W50HT8VCMCFH",
+      "sequence": 412,
+      "speaker": "D",
+      "text": "But I think that it it might be to see whether people actually all come up with the same thing."
+    },
+    {
+      "id": "0YYMBZNE08P8A",
+      "sequence": 413,
+      "speaker": "A",
+      "text": "Oh right. given certain information or"
+    },
+    {
+      "id": "0YSE35KWD1E9Z",
+      "sequence": 414,
+      "speaker": "D",
+      "text": "Yeah, like if everyone's given the same input I don't have a clue, anyway. Um what's next? Looks like oh no that's not um"
+    },
+    {
+      "id": "3NM9FV0TKPS9T",
+      "sequence": 415,
+      "speaker": "A",
+      "text": "Just yeah."
+    },
+    {
+      "id": "0V3K6G7YPHMG8",
+      "sequence": 416,
+      "speaker": "A",
+      "text": "Mm, mm."
+    },
+    {
+      "id": "2DJQ8P7J59GRH",
+      "sequence": 417,
+      "speaker": "D",
+      "text": "It's quite"
+    },
+    {
+      "id": "3RP130H5C2HS6",
+      "sequence": 418,
+      "speaker": "A",
+      "text": "What do you guys think of the pens? It asks about that."
+    },
+    {
+      "id": "00F71HRS61W7R",
+      "sequence": 419,
+      "speaker": "B",
+      "text": "They're pretty cool. They're kinda hard to write with though."
+    },
+    {
+      "id": "3DGBSJS21Y7XK",
+      "sequence": 420,
+      "speaker": "A",
+      "text": "Mm."
+    },
+    {
+      "id": "3XM4V42S84M69",
+      "sequence": 421,
+      "speaker": "C",
+      "text": "I wanna s"
+    },
+    {
+      "id": "0WCYFETT6K51B",
+      "sequence": 422,
+      "speaker": "A",
+      "text": "Yeah and I I've f forgotten once or twice to check the box."
+    },
+    {
+      "id": "2MEJRGWD8D15T",
+      "sequence": 423,
+      "speaker": "D",
+      "text": "Yeah."
+    },
+    {
+      "id": "12VCCQ8RH5B57",
+      "sequence": 424,
+      "speaker": "C",
+      "text": "I I'd like to see what what it looks like on the"
+    },
+    {
+      "id": "2RBTAWWDWTY63",
+      "sequence": 425,
+      "speaker": "B",
+      "text": "They're nicer than the pen that I'm using, because like your stuff actually shows up here, rather than having to look at the screen and write."
+    },
+    {
+      "id": "3HATCN2V46VVD",
+      "sequence": 426,
+      "speaker": "A",
+      "text": "Mm."
+    },
+    {
+      "id": "39ZV0XZQKN1XE",
+      "sequence": 427,
+      "speaker": "B",
+      "text": "But even so, I dunno."
+    },
+    {
+      "id": "0MEQRP1SYPVDC",
+      "sequence": 428,
+      "speaker": "A",
+      "text": "And new ideas found? Yeah."
+    },
+    {
+      "id": "141Q78AQSN1T5",
+      "sequence": 429,
+      "speaker": "D",
+      "text": "Yeah it's all very new, no?"
+    },
+    {
+      "id": "22AVEVRR6N2CG",
+      "sequence": 430,
+      "speaker": "D",
+      "text": "It's all very new."
+    },
+    {
+      "id": "115QFEB9GHTT2",
+      "sequence": 431,
+      "speaker": "C",
+      "text": "Yeah I think I'd like to um"
+    },
+    {
+      "id": "396PEFKP3D0CJ",
+      "sequence": 432,
+      "speaker": "C",
+      "text": "I dunno."
+    },
+    {
+      "id": "01G086TJB8MEC",
+      "sequence": 433,
+      "speaker": "C",
+      "text": "Like it was the I think the microphones are okay when you're sitting down, but like they're kinda clumsy I guess when you're like when you're s going up to the whiteboard like."
+    },
+    {
+      "id": "0M6JZFTNTZHAY",
+      "sequence": 434,
+      "speaker": "D",
+      "text": "Sorry."
+    },
+    {
+      "id": "1X12JZSWFKR4A",
+      "sequence": 435,
+      "speaker": "B",
+      "text": "Oh yeah."
+    },
+    {
+      "id": "0MWK2XBP1GQYT",
+      "sequence": 436,
+      "speaker": "B",
+      "text": "Well they drop off if you like move too much."
+    },
+    {
+      "id": "0X31B12SHR1TB",
+      "sequence": 437,
+      "speaker": "C",
+      "text": "Yeah I dunno. But they're they're okay."
+    },
+    {
+      "id": "2R3H39A5SBZZG",
+      "sequence": 438,
+      "speaker": "B",
+      "text": "But I don't think we're supposed to be testing these microphones. Maybe we are. I don't know."
+    },
+    {
+      "id": "3T6P9XGF4KQM4",
+      "sequence": 439,
+      "speaker": "C",
+      "text": "Uh I think, and I think that uh"
+    },
+    {
+      "id": "1QZ74AN4QNW5R",
+      "sequence": 440,
+      "speaker": "A",
+      "text": "Mm."
+    },
+    {
+      "id": "0B9W7X1QFYQY7",
+      "sequence": 441,
+      "speaker": "C",
+      "text": "all this technology like I guess some people must be interested in using it but I can't imagine finding it any more useful than like looking at someone's notes, or like I dunno."
+    },
+    {
+      "id": "2HNFK7D0Y0SCJ",
+      "sequence": 442,
+      "speaker": "A",
+      "text": "Yeah."
+    },
+    {
+      "id": "3M80D7ZZH3HVX",
+      "sequence": 443,
+      "speaker": "B",
+      "text": "Well the thing is, like I actually worked in a company, and I had a role and I had to go to meetings. And like the last thing I would have wanted would be to have to watch a video 'cause I missed a meeting. Like usually I missed meetings deliberately. There's just there's really not that much information that actually goes through a real meeting, like when you're actually at a real meeting in a real company. It's mostly like rehashing old stuff. And you're sort of going over general stuff that anybody who's sort of on task should already know. It's like the there's just really not a lot of information that goes through."
+    },
+    {
+      "id": "290SZA9MNJ69T",
+      "sequence": 444,
+      "speaker": "A",
+      "text": "Yeah."
+    },
+    {
+      "id": "0SSSK8NC2WSF8",
+      "sequence": 445,
+      "speaker": "C",
+      "text": "Hm."
+    },
+    {
+      "id": "3KC87J9E8NMAS",
+      "sequence": 446,
+      "speaker": "A",
+      "text": "Yeah."
+    },
+    {
+      "id": "2B6MDRKTJMET9",
+      "sequence": 447,
+      "speaker": "A",
+      "text": "Seems kind of like an excessive reiteration. Yeah."
+    },
+    {
+      "id": "2RVGEADB9GRYJ",
+      "sequence": 448,
+      "speaker": "B",
+      "text": "It seems like way overkill. Like if I missed a meeting I could probably get it summed up in like one sentence. I wouldn't need to have to watch like a t two hour video with the sound and the transcript and"
+    },
+    {
+      "id": "3AEY138G2PZF8",
+      "sequence": 449,
+      "speaker": "A",
+      "text": "Yeah."
+    },
+    {
+      "id": "3Y296ET70VATP",
+      "sequence": 450,
+      "speaker": "A",
+      "text": "Yeah."
+    },
+    {
+      "id": "0667KW3Y10D6V",
+      "sequence": 451,
+      "speaker": "C",
+      "text": "I guess it would be"
+    },
+    {
+      "id": "3RTBQ8GYTF9AS",
+      "sequence": 452,
+      "speaker": "C",
+      "text": "it's gotta be worth it to I 'cause I'm just mostly curious about like what kind of person or like company would would really find it useful, 'cause"
+    },
+    {
+      "id": "2RW8RGP4N794Z",
+      "sequence": 453,
+      "speaker": "C",
+      "text": "can't really imagine, dunno."
+    },
+    {
+      "id": "25Q07H3BGG0H0",
+      "sequence": 454,
+      "speaker": "C",
+      "text": "How about a p a?"
+    },
+    {
+      "id": "2GMJM61D6S0DX",
+      "sequence": 455,
+      "speaker": "C",
+      "text": "Um I dunno."
+    },
+    {
+      "id": "307N2C79WEGQ7",
+      "sequence": 456,
+      "speaker": "A",
+      "text": "Well does anyone wanna talk about fruit more while we still have time? Any other ideas for"
+    },
+    {
+      "id": "09WWRP4MDH3EV",
+      "sequence": 457,
+      "speaker": "D",
+      "text": "What what's the end? Are we are we supposed to um you supposed to write a report? Or we ending? Is that the end?"
+    },
+    {
+      "id": "2QZ5C67FXTA21",
+      "sequence": 458,
+      "speaker": "A",
+      "text": "Um we still have time if there's any other input. I mean the I think we did really well personally, which is why we've"
+    },
+    {
+      "id": "2PPWYT80GYZKS",
+      "sequence": 459,
+      "speaker": "A",
+      "text": "you know, gone through this so quickly. 'Cause I mean we've all we all kind of agreed our product is satisfactory, it fits the budget, and it's trendy. So."
+    },
+    {
+      "id": "3Z45SXFABGSS8",
+      "sequence": 460,
+      "speaker": "C",
+      "text": "Yeah."
+    },
+    {
+      "id": "1Y81EQ13AN216",
+      "sequence": 461,
+      "speaker": "A",
+      "text": "Um."
+    },
+    {
+      "id": "1W90WZ0DGBW7G",
+      "sequence": 462,
+      "speaker": "D",
+      "text": "End of meeting. You have to tell her, she"
+    },
+    {
+      "id": "0W5P0XJB0TRSH",
+      "sequence": 463,
+      "speaker": "A",
+      "text": "So I think that's all for today."
+    },
+    {
+      "id": "1SPKEX8DR2X8K",
+      "sequence": 464,
+      "speaker": "D",
+      "text": "Okay we have to fill in all this stuff. Stuff stuff stuff."
+    },
+    {
+      "id": "1DX0VZ61442SR",
+      "sequence": 465,
+      "speaker": "C",
+      "text": "M meeting adjourned."
+    },
+    {
+      "id": "07R0T9M8YZAR2",
+      "sequence": 466,
+      "speaker": "A",
+      "text": "Meeting adjourned."
+    },
+    {
+      "id": "3TTC37AF14P8B",
+      "sequence": 467,
+      "speaker": "D",
+      "text": "Yeah."
+    },
+    {
+      "id": "1XBPWKFZ5HKDW",
+      "sequence": 468,
+      "speaker": "B",
+      "text": "I think I've learned not to bring play-dough to meetings."
+    },
+    {
+      "id": "203YCPFGR6HDH",
+      "sequence": 469,
+      "speaker": "A",
+      "text": "Yeah."
+    },
+    {
+      "id": "11FS205N6EKY5",
+      "sequence": 470,
+      "speaker": "C",
+      "text": "I think it would be a good idea, I like it."
+    },
+    {
+      "id": "3Y0MC3TC8X8EX",
+      "sequence": 471,
+      "speaker": "B",
+      "text": "It's hard enough to get people actually paying attention. Especially if you have food."
+    },
+    {
+      "id": "21HAQ5GHKAH8S",
+      "sequence": 472,
+      "speaker": "A",
+      "text": "So I guess we're supposed to write final reports. 'Cause"
+    },
+    {
+      "id": "1BCAD37RHJ5HR",
+      "sequence": 473,
+      "speaker": "B",
+      "text": "All of us?"
+    },
+    {
+      "id": "0XMYQ5S9YJ8D8",
+      "sequence": 474,
+      "speaker": "A",
+      "text": "I don't know. Hmm."
+    },
+    {
+      "id": "2EYVC25MCKC63",
+      "sequence": 475,
+      "speaker": "D",
+      "text": "Well there's al eight, nine. Ooh."
+    },
+    {
+      "id": "10WJ4J3CW15NF",
+      "sequence": 476,
+      "speaker": "D",
+      "text": "Oh ooh."
+    },
+    {
+      "id": "0S5VE14SK33ZT",
+      "sequence": 477,
+      "speaker": "A",
+      "text": "Hmm. Or is that just me?"
+    }
+  ],
+  "proposals": [
+    {
+      "id": "0P2QPFJ99XB07",
+      "revision": 1,
+      "kind": "STATUS_REPORT",
+      "content": "The remote prototype uses a wheel to change channels or volume and a button that opens the menu when tapped and powers the remote when held.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "2KAAF68YKR6EE",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "2QDKQV77QSWCY",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "1GYC3E24W14GF",
+      "revision": 1,
+      "kind": "STATUS_REPORT",
+      "content": "The prototype has an interchangeable, squishy rubber exterior intended to carry fruit or vegetable themes.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "2QQ2QP3EKVPAQ",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "3WAQ66N0JXESW",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "3FSQ2733MSTPE",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "034W4AQ96Q5NS",
+      "revision": 1,
+      "kind": "STATUS_REPORT",
+      "content": "The locator chip and beeper are intended to sit inside the remote.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "2BDBBTN9FSG9W",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "24PM1XQC7KEPR",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "328M6SKE3TFMJ",
+      "revision": 1,
+      "kind": "ISSUE",
+      "content": "The separate button for activating the locator has not yet been designed.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "2RD8BAM9B4VVN",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "12QJCMVCPQQNG",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "2XS0FHB0V6BSC",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "3A7W74KVE56HS",
+      "revision": 1,
+      "kind": "INSIGHT",
+      "content": "The design uses batteries, and its advanced iPod-like control requires a regular chip.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0C0QBETAHHMHT",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "09QZYWBQ9VVP3",
+      "revision": 1,
+      "kind": "ISSUE",
+      "content": "The available plastic-production categories, such as flat, single-curve and double-curve, are unclear for this design.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "1H62FMYT0F07D",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "2D2WEWHZRK64E",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "2TC29BYGA9TFH",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "1HEEJZ6H1NZ6K",
+      "revision": 1,
+      "kind": "STATUS_REPORT",
+      "content": "The estimated production cost totals 11.9, in an unspecified currency, below the earlier 12.5 estimate.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "2B6KE8YKG4132",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "01YVNDRXPZBSH",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0XVGQFT2DWBJX",
+      "revision": 1,
+      "kind": "INSIGHT",
+      "content": "The evaluation uses 11 criteria covering appearance, feel, technological innovation and ease of use, based on user requirements, marketing trends and company strategy.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "3QW59QB8FKNMW",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "1GN2NQRETBEE3",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "2W052425SCB35",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0YPRABAM0NPXE",
+      "revision": 1,
+      "kind": "INSIGHT",
+      "content": "The evaluation scale runs from 1 for fully true to 7 for false.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "044NNWCWY22QZ",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "1293RQHBM3WQ4",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "0KQ5Y5R5MEBY9",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "1CZ8NSG4RHVWH",
+      "revision": 1,
+      "kind": "ISSUE",
+      "content": "The evaluation identified the material's technological innovativeness as a weak point.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "3QME09EVBXPET",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "3CBK467KS8W79",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "01V09GGAZN2CZ",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0F9061T0Z0MK1",
+      "revision": 1,
+      "kind": "INSIGHT",
+      "content": "Comfort was treated as more important than making the exterior literally match a fruit's shape.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "1TXYTE0FYZRWE",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "3JAPMSY4C5S3D",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "05ATW59AKB7B7",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0GKC6HWFFDEZD",
+      "revision": 1,
+      "kind": "DECISION",
+      "content": "The group agreed to change the exterior shape, with the comfortable broccoli-like joystick shape preferred.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "1T9PW7DJHHM2S",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "3C5D1AGDSPTKV",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "3CN4T8EWHYP11",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "3405MWA7Z0XP3",
+      "revision": 1,
+      "kind": "ISSUE",
+      "content": "Concern about battery access was resolved in discussion by using a conventional hatch, likely on the side because the infrared component occupies the front.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "3PV2DAXMGE35B",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "0467TDHAH6MXX",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "0PV59MV0JTVNS",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "24H6DY04GKDTJ",
+      "revision": 1,
+      "kind": "INSIGHT",
+      "content": "Different control shapes could disrupt familiar button placement and cost more to produce; colour or printed fruit designs were considered cheaper alternatives to different exterior shapes.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "3AVRR4BHDR1KK",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "3R6Y285NZQVBF",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "0SW5DGBRXBPER",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "09F7RCVBJJARB",
+      "revision": 1,
+      "kind": "STATUS_REPORT",
+      "content": "The group judged the prototype-making process creative and the teamwork democratic, with everyone able to contribute.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "33E8DEEKY8C4A",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "1M4NPNC5F12FA",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "05T060FR5WV0Q",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "2BCF3HV53G2Z0",
+      "revision": 1,
+      "kind": "ISSUE",
+      "content": "The microphones could drop off when participants moved around.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "115QFEB9GHTT2",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "01G086TJB8MEC",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "0MWK2XBP1GQYT",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "2W0W4TJ1903ZA",
+      "revision": 1,
+      "kind": "STATUS_REPORT",
+      "content": "By the end, the group considered the product satisfactory, within budget and trendy.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "2QZ5C67FXTA21",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "2PPWYT80GYZKS",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    }
+  ]
+}
