@@ -28,7 +28,7 @@ from benchmarks.report.measures.quality import (
     understanding_measures,
     violation_measures,
 )
-from benchmarks.report.measures.structure import structure_measures
+from benchmarks.report.measures.structure import fallback_measures, structure_measures
 from benchmarks.report.measures.unit_metrics import unit_measures
 
 __all__ = ["measure_folder"]
@@ -48,6 +48,7 @@ def measure_folder(folder: Path, datasets: Path) -> Measured:
     rule_checks = RuleCheckLog(folder).read()
     measures = (
         *structure_measures(record, grading),
+        *(fallback_measures(directory) if workflow is Workflow.MEETING_SUMMARY else ()),
         *(answer_measures(rule_checks) if workflow is Workflow.CHAT else ()),
         *quality_measures(grades, workflow),
         *uncomputed_measures(workflow, datasets, experiment.dataset),
