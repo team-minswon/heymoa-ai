@@ -197,7 +197,7 @@ class _GradingInputs:
 
 
 def _grading_inputs(graded: Graded) -> _GradingInputs:
-    prompts = ClaimPromptSnapshot.load()
+    prompts = ClaimPromptSnapshot.load(graded.experiment.language)
     hashes = prompt_hashes(lane_prompt_texts(prompts, graded.experiment.workflow))
     pack = load_language_pack(graded.experiment.language)
     return _GradingInputs(
