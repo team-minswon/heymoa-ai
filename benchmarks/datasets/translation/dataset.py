@@ -5,6 +5,7 @@
 
 import asyncio
 import json
+import re
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
@@ -22,7 +23,7 @@ from benchmarks.datasets.translation.case import (
 )
 from benchmarks.grading.models.families import Ask
 
-__all__ = ["TranslationRelease", "translate_dataset"]
+__all__ = ["TranslationRelease", "admit_reviewed", "translate_dataset"]
 
 _EXPECT = "expect"
 
@@ -87,6 +88,27 @@ async def translate_dataset(
     for result in results.values():
         counts[result.status] += 1
     return counts
+
+
+def admit_reviewed(root: Path, source: str, target: str, review: Path) -> int:
+    """사람이 검토해 고친 케이스를 셋에 들이고 색인과 카드를 다시 씁니다. 들인 뒤의 셋 크기를 돌려줍니다.
+
+    `review` 의 파일은 `translation-review/` 와 같은 모양(`problems`·`translation`)입니다.
+    """
+    documents = {
+        path.stem: json.loads(path.read_text("utf-8"))["translation"]
+        for path in sorted(review.glob("*.json"))
+    }
+    samples = root / "samples" / target
+    _write_samples(samples, documents)
+    names = sorted(path.stem for path in samples.glob("*.json"))
+    _write_index(root, source, target, names)
+    path = root / "cards" / f"{target}.yaml"
+    raw = yaml.safe_load(path.read_text(encoding="utf-8"))
+    raw["size"] = len(names)
+    raw["description"] = re.sub(r"- cases: \d+ /", f"- cases: {len(names)} /", raw["description"])
+    path.write_text(yaml.safe_dump(raw, allow_unicode=True, sort_keys=True), encoding="utf-8")
+    return len(names)
 
 
 def _document(folder: Path, name: str) -> dict[str, Any]:

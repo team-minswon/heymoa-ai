@@ -5,13 +5,19 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+import yaml
 
+from benchmarks.datasets.fingerprint import content_sha_of
 from benchmarks.datasets.translation.case import (
     TranslationPrompts,
     TranslationStatus,
     translate_case,
 )
-from benchmarks.datasets.translation.dataset import TranslationRelease, translate_dataset
+from benchmarks.datasets.translation.dataset import (
+    TranslationRelease,
+    admit_reviewed,
+    translate_dataset,
+)
 from benchmarks.datasets.translation.leaves import korean_leaves
 from benchmarks.grading.models.families import Family
 
@@ -179,6 +185,45 @@ async def test_사람_검토로_넘긴_케이스는_셋에_넣지_않는다(tmp_
     assert (root / "translation-review" / "tiny-en-1" / "s1.json").is_file() and not (
         root / "cards" / "tiny-en-1.yaml"
     ).exists()
+
+
+async def test_검토해_고친_케이스를_들이면_색인과_카드_크기가_따라온다(tmp_path: Path) -> None:
+    root = _dataset(tmp_path)
+    await translate_dataset(
+        FakeFamilies(ENGLISH, meaning_failures=2).ask,
+        PROMPTS,
+        root,
+        "tiny-ko-1",
+        "tiny-en-1",
+        TranslationRelease("tr-v1", ""),
+        lambda _name, _result: None,
+    )
+    (root / "samples" / "tiny-en-1").mkdir(parents=True)
+    (root / "samples" / "tiny-en-1" / "s0.json").write_text("{}", "utf-8")
+    (root / "index" / "tiny-en-1").mkdir(parents=True)
+    (root / "cards" / "tiny-en-1.yaml").write_text(
+        (root / "cards" / "tiny-ko-1.yaml").read_text("utf-8").replace("tiny-ko-1", "tiny-en-1")
+        + "description: '- cases: 0 / 1'\n",
+        "utf-8",
+    )
+    (root / "index" / "tiny-ko-1" / "session.jsonl").write_text(
+        "".join(json.dumps({"session_id": s, "content_sha": "old"}) + "\n" for s in ("s0", "s1")),
+        "utf-8",
+    )
+
+    size = admit_reviewed(root, "tiny-ko-1", "tiny-en-1", root / "translation-review" / "tiny-en-1")
+
+    rows = [
+        json.loads(line)
+        for line in (root / "index" / "tiny-en-1" / "session.jsonl").read_text("utf-8").splitlines()
+    ]
+    card = yaml.safe_load((root / "cards" / "tiny-en-1.yaml").read_text("utf-8"))
+    assert (size, card["size"], card["description"], rows[1]["content_sha"]) == (
+        2,
+        2,
+        "- cases: 2 / 1",
+        content_sha_of(root / "samples" / "tiny-en-1" / "s1.json"),
+    )
 
 
 async def test_한글_칸이_없는_케이스는_번역기를_부르지_않고_그대로_둔다() -> None:
