@@ -12,7 +12,7 @@ description: '`synthetic-agent-execution-cases-48` 를 영어로 옮긴 번역 �
 
   - translation_prompts: translate 91a26b231092 · meaning a1c0ebe5e2c1
 
-  - cases: 47 / 48
+  - cases: 48 / 48
 
   '
 fetch: 본문은 datasets/samples/synthetic-agent-execution-cases-48-en 에 커밋돼 있습니다. `python
@@ -22,7 +22,7 @@ format: json
 license: 내부 합성. 재배포 제한 없음
 name: synthetic-agent-execution-cases-48-en
 redistributable: true
-size: 47
+size: 48
 source: 기존 채팅 합성 세계관(인물 민형·지원·소라·서연·도윤·하나·은지, 프로젝트 Orbit·Payguard, heymoa 저장소와 APP
   이슈)을 넓혀 손으로 쓴 노트·검색 hit·승인 지식·provider 대역과 턴별 기대입니다. 실제 회의 본문은 쓰지 않았습니다.
 tier: bronze

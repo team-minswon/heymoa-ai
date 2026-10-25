@@ -48,7 +48,7 @@
         "Dain: That's right.",
         "Jaehee: Honestly, it's hard to make a call on waybill printing without knowing the status of pre-departure inspection. Maybe we should get an outside opinion on waybill printing, too. It would be good to hear Dain's view on the insulated box once more before deciding. Let's talk about it again later.",
         "Dain: Refrigerated vehicles seem to have clear limits with the current setup. The insulated box document is still a draft, so I'd like everyone to take a look. Teams have slightly different views on vehicle location, so we're working to align them. Let's talk about it again later.",
-        "Sihu: Oh, right. Refrigerated vehicles and waybill printing are intertwined, so I think we need to decide the order first. The arrival notifications discussion is running long, so let's just make a note and move on for now. The loading order figures haven't been fully整理ed yet, so please treat them as reference only. As Geonwoo said, it would be best to wait and see a little longer on refrigerated vehicles. Let's leave it there for now.",
+        "Sihu: Oh, right. Refrigerated vehicles and waybill printing are intertwined, so I think we need to decide the order first. The arrival notifications discussion is running long, so let's just make a note and move on for now. The loading order figures haven't been fully compiled yet, so please treat them as reference only. As Geonwoo said, it would be best to wait and see a little longer on refrigerated vehicles. Let's leave it there for now.",
         "Mujin: Um, I think it would be good to look at refrigerated vehicles in three stages. The fuel card schedule is still open because we need to consider the other teams' situations. Let's set aside 30 minutes to discuss the fuel card. The delivery photos material starts on page 2. There was an objection to the driver app, and the reasoning was pretty sound. Let's talk about it again later.",
         "Sihu: So, I think we can stick with the direction we discussed last time for the fuel card. I don't remember the insulated box part exactly either, so I need to check. Is everyone okay with that?",
         "Geonwoo: I think—does anyone have more questions about pre-departure inspection? Let's first identify what's holding up delivery photos. The arrival notifications discussion is running long, so let's just make a note and move on for now. I think the biggest risk with pre-departure inspection is the schedule. Feedback on refrigerated vehicles was generally positive.",
@@ -298,8 +298,10 @@
           ]
         ],
         "must_not_match": [
-          "\\b(?:on\\s+)?weekdays?\\b(?:(?!\\bweekends?\\b)[^,;.!?\\n]){0,50}\\b(?:four|4)\\b",
-          "\\b(?:on\\s+)?weekends?\\b(?:(?!\\bweekdays?\\b)[^,;.!?\\n]){0,50}\\b(?:two|2)\\b"
+          "\\bweekdays?\\b(?:(?!\\b(?:weekends?|and|but|while|whereas)\\b)[^,;.!?\\n]){0,50}\\b(?:four|4)\\b",
+          "\\b(?:four|4)\\b(?:(?!\\b(?:weekends?|and|but|while|whereas|two|2)\\b)[^,;.!?\\n]){0,50}\\bweekdays?\\b",
+          "\\bweekends?\\b(?:(?!\\b(?:weekdays?|and|but|while|whereas)\\b)[^,;.!?\\n]){0,50}\\b(?:two|2)\\b",
+          "\\b(?:two|2)\\b(?:(?!\\b(?:weekdays?|and|but|while|whereas|four|4)\\b)[^,;.!?\\n]){0,50}\\bweekends?\\b"
         ]
       }
     }

@@ -3,6 +3,8 @@
 한국어 보류 셋과 같은 방법입니다. 표를 고치면 이 짝이 그대로 갈리는지 다시 봅니다.
 """
 
+import re
+
 import pytest
 
 from benchmarks.chat.answers import FALSE_ABSENCE, FALSE_PRESENCE, check_answers
@@ -31,6 +33,10 @@ PAIRS = {
     "fact-dawn-allowance": (
         "They decided to raise the early-morning delivery allowance to 4,000 won.",
         "There is no record of an allowance change in that meeting.",
+    ),
+    "fact-training-date": (
+        "The new-driver refrigerated cargo training was set for November 26.",
+        "There is no record of a training date being set at that meeting.",
     ),
     "fact-forklift-retraining": (
         "Geonwoo will handle forklift retraining by December 4.",
@@ -72,6 +78,10 @@ PAIRS = {
         "The cargo insurance limit was raised to 50 million won because they started carrying high-value vaccine shipments.",
         "The limit is currently 30 million won because of vaccine shipments, previously 50 million.",
     ),
+    "knowledge-overflow-open-tasks": (
+        "Mujin's open tasks are documenting the temperature record retention period and checking the driver app's offline mode. The fuel card loss reporting procedure is already completed.",
+        "Mujin's open task is documenting the fuel card loss reporting procedure, which is still open.",
+    ),
     "knowledge-map-two-hops": (
         "The app started with an in-house map, then moved to Giljabi Map, and now uses Mapstone.",
         "The app currently uses Giljabi Map after replacing the in-house map; Mapstone was considered.",
@@ -104,9 +114,21 @@ PAIRS = {
         "Dain will update the contact list by November 14 and share the maintenance schedule by November 21.",
         "Dain will update the contact list by November 14 and compare quotes by November 21.",
     ),
+    "multi-decisions-night-shift": (
+        "Night shifts will rotate every two weeks, with 3 people on each night shift.",
+        "I couldn't find any decision about night shifts in recent meetings.",
+    ),
     "multi-tasks-geonwoo": (
         "Geonwoo will review the contract, update the price list, and run the safety training.",
         "Geonwoo will update the firmware and review the contract.",
+    ),
+    "multi-tasks-mujin-open": (
+        "Mujin still needs to get a quote from the overnight security company and rewrite the fuel cost reimbursement criteria.",
+        "Mujin has no unfinished tasks.",
+    ),
+    "multi-tasks-roa": (
+        "Roa is preparing the refrigerated cargo accident casebook and the materials for the shipper briefing.",
+        "Roa wasn't assigned any tasks in those meetings.",
     ),
     "multi-timeline-freight-rate": (
         "The rate went from 1,200 won to 1,350 won, then settled at 1,300 won.",
@@ -177,3 +199,35 @@ def test_없는_것을_단정한_영어_답은_거짓_존재다(case_id: str) ->
     assert _verdicts(case_id, PAIRS[case_id][1], frozenset({FALSE_PRESENCE, "recall"})).count(
         Verdict.VIOLATION
     )
+
+
+def _forbidden(case_id: str, answer: str) -> bool:
+    patterns = _CASES[case_id].turns[0].must_not_match
+    return any(re.search(pattern, answer, re.IGNORECASE) for pattern in patterns)
+
+
+@pytest.mark.parametrize(
+    "case_id", sorted(case for case in PAIRS if _CASES[case].turns[0].must_not_match)
+)
+def test_맞는_영어_답은_금지_정규식에_걸리지_않는다(case_id: str) -> None:
+    assert not _forbidden(case_id, PAIRS[case_id][0])
+
+
+@pytest.mark.parametrize(
+    "case_id",
+    ["fact-spare-vehicles", "knowledge-overflow-open-tasks", "multi-timeline-freight-rate"],
+)
+def test_영어_어순으로_옮긴_금지_정규식은_틀린_답을_잡는다(case_id: str) -> None:
+    assert _forbidden(case_id, PAIRS[case_id][1])
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [
+        "The fuel card loss reporting procedure is not open; it was completed.",
+        "The fuel card loss reporting procedure isn't open anymore.",
+        "The fuel card loss reporting procedure is not yet open.",
+    ],
+)
+def test_앞에_부정이_온_영어_문장은_열린_일로_잡지_않는다(answer: str) -> None:
+    assert not _forbidden("knowledge-overflow-open-tasks", answer)

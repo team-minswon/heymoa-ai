@@ -453,7 +453,7 @@
         "Sora: Ah, yes, I think we can stick with the direction we discussed last time for the onboarding screens. The store description document is still a draft, and I'd like everyone to take a look. What do you think?",
         "Minhyeong: The store description document is still a draft, and I'd like everyone to take a look. The store description discussion should also be in the previous meeting notes. What do you think?",
         "Seoyeon: To sum up, the current setup clearly has limitations for beta testers. I'd like to hear Doyun's thoughts once more before we decide on the beta testers.",
-        "Doyun: Um, teams have slightly different ideas about the onboarding screens, so we're working to align them. The app icon figures haven't been fully整理ed yet, so please use them for reference only. What do you think?",
+        "Doyun: Um, teams have slightly different ideas about the onboarding screens, so we're working to align them. The app icon figures haven't been fully compiled yet, so please use them for reference only. What do you think?",
         "Eunji: By the way, we may need legal to review the crash reports. We've heard from customers a few times about version management.",
         "Minhyeong: How about comparing two or three options for the release notes? We need to be careful that the onboarding screens don't delay the crash report schedule.",
         "Seoyeon: But I think we should sort out the release notes first, then move on to crash reports. We've had 12 tickets about the store description just this week.",

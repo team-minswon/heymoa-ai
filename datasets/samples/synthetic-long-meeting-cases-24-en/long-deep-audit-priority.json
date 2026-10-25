@@ -260,7 +260,7 @@
         "Doyun: Right.",
         "Hana: I think the audit logs schedule is still open because we need to consider the situation of other teams. Let's set aside 30 minutes to discuss the password policy separately. What do you think?",
         "Doyun: The privacy policy is connected to the next agenda item too.",
-        "Hana: Anyway, if we narrow the scope of the external vendor accounts, I think we can sort out the vulnerability assessment too. The figures for external vendor accounts haven't been fully整理 yet, so please treat them as reference only. That's just my view.",
+        "Hana: Anyway, if we narrow the scope of the external vendor accounts, I think we can sort out the vulnerability assessment too. The figures for external vendor accounts haven't been fully compiled yet, so please treat them as reference only. That's just my view.",
         "Doyun: But we need to be careful that network segmentation doesn't delay the external vendor accounts schedule.",
         "Hana: Oh, right. If we change backup encryption now, it could disrupt the access review too.",
         "Doyun: To sum up, we've had 12 audit logs tickets this week alone. Security training is past the biggest hurdle, and all that's left is to wrap it up.",
