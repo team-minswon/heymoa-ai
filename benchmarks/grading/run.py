@@ -145,7 +145,7 @@ async def grade_folder(
     graded = load_graded(folder, datasets, settings.grading)
     inputs = _grading_inputs(graded)
     experiment = graded.experiment
-    seat = load_claim_seat(experiment.workflow, experiment.dataset, datasets)
+    seat = load_claim_seat(experiment.workflow, experiment.dataset, datasets, inputs.judge_text)
     wants_pair = seat.pair is not None and claim_sampling.cases != 0
     comparison_rows = _comparison_rows(graded, archive) if wants_pair else {}
     # 정답을 받지 않았으면 과금되는 판정 전에 멈춥니다.

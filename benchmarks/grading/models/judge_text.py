@@ -9,8 +9,9 @@ from pydantic import BaseModel, ConfigDict, create_model, field_validator
 
 from benchmarks.grading.models.rubric import GATES, FixTag, GateAnswer, Judgment, judge_resources
 from heymoa.domain.value_objects.language import Language
+from heymoa.domain.value_objects.proposal import ProposalKind
 
-__all__ = ["JudgeText", "LiveSubjectText", "load_judge_text"]
+__all__ = ["JudgeText", "LiveSubjectText", "MeetingSubjectText", "load_judge_text"]
 
 
 class LiveSubjectText(BaseModel):
@@ -32,6 +33,44 @@ class LiveSubjectText(BaseModel):
     unknown_speaker: str
 
 
+class MeetingSubjectText(BaseModel):
+    """회의 요약 하나를 판정 단위로 풀 때 맥락 머리와 산출 머리에 끼우는 문구입니다.
+
+    `{이름}` 자리는 판정 단위를 푸는 쪽이 채웁니다. 닫힘 사유(`CloseReason`)는 값 그대로 싣습니다.
+    """
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    proposals: str
+    transcript: str
+    agendas: str
+    agenda: str
+    """`{ordinal}`·`{title}` 자리에 안건 순번과 제목이 들어갑니다."""
+
+    decision: str
+    referenced: str
+    """`{proposals}` 자리에 참조한 명제 번호들이 들어갑니다."""
+
+    outside_proposal: str
+    """`{id}` 자리에 입력에 없는 명제 id 가 들어갑니다."""
+
+    closed: str
+    """`{reason}` 자리에 닫힘 사유가 들어갑니다."""
+
+    nothing: str
+    unknown_speaker: str
+    proposal_kinds: dict[str, str]
+    """`ProposalKind` 이름 → 판정자에게 보이는 종류 이름입니다."""
+
+    @field_validator("proposal_kinds")
+    @classmethod
+    def _every_kind(cls, labels: dict[str, str]) -> dict[str, str]:
+        return _every(ProposalKind, labels)
+
+    def kind(self, kind: ProposalKind) -> str:
+        return self.proposal_kinds[kind.name]
+
+
 class JudgeText(BaseModel):
     """판정자 지시의 문장 틀과, 내부 값(`FixTag`·`GateAnswer`)마다 판정자가 쓰는 라벨입니다.
 
@@ -49,6 +88,7 @@ class JudgeText(BaseModel):
     subject: str
     label_separator: str
     live_subject: LiveSubjectText
+    meeting_subject: MeetingSubjectText
     fix_tags: dict[str, str]
     """`FixTag` 이름 → 라벨입니다."""
 
