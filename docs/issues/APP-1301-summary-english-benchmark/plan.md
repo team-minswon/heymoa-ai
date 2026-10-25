@@ -55,7 +55,7 @@ flowchart LR
 | `benchmarks/meeting/gold.py` | (신규, 2단계) | 실시간 정답 카드 → 요약 정답 카드. 7단계 결정 뒤 |
 | `benchmarks/grading/resources/en/` | 요약 판정 자원이 없다 | `rubrics/meeting-summary.yaml`, 주장 판정 영어 지시문, 핵심 이해 판정(3단계) |
 | `benchmarks/meeting/subjects.py`, `meeting/claims.py` | 판정 입력 머리·`화자 미상`·`회의 끝` 이 한국어 | `JudgeText` 로 옮긴다(3단계) |
-| `benchmarks/report/comparison/paired.py` | 실시간 지표까지 | 정보 손실·근거 없는 문장 비율(4단계) |
+| `benchmarks/report/comparison/paired.py` | 실시간 지표까지 | 정보 손실·근거 없는 주장 비율(4단계) |
 | `src/heymoa/infrastructure/policies/prompts/en/summary.yml` | (없음) | 10단계에서 네 키 |
 
 **배치 결정.** `SummaryPhrases` 는 문구와 회의 언어를 함께 든다. 둘 다 언어마다 정해지는 요약 경로의 자원이고,
@@ -86,7 +86,7 @@ flowchart LR
 
 ### 4. 대체 발생과 paired 요약 지표
 
-- 바꾸는 것: 기록의 `agenda`(segmentation·readings·overview·dropped_readings)에서 대체를 채점 전에 세는 층, `paired.py` 에 정보 손실·근거 없는 문장 비율
+- 바꾸는 것: 기록의 `agenda`(segmentation·readings·overview·dropped_readings)에서 대체를 채점 전에 세는 층, `paired.py` 에 정보 손실·근거 없는 주장 비율
 - 검증: `uv run pytest -n 4 -m "benchmark and not eval" -k "fallback or paired"`
 - 되돌리기: revert 하나
 
