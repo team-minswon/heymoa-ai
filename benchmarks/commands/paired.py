@@ -5,6 +5,7 @@ from collections.abc import Sequence
 from pathlib import Path
 
 from benchmarks.chat.answers import FALSE_ABSENCE, RECALL
+from benchmarks.experiment.definition import Workflow, load_experiment
 from benchmarks.experiment.recording import ExperimentFolder
 from benchmarks.grading.models.rubric import GATES
 from benchmarks.grading.rule_checks import Verdict
@@ -14,6 +15,7 @@ from benchmarks.report.comparison.paired import (
     McNemar,
     SignTest,
     TurnStructure,
+    case_claim_rates,
     case_grades,
     case_round_trips,
     case_rule_rates,
@@ -25,6 +27,7 @@ from benchmarks.report.comparison.paired import (
     turn_rule_mcnemar,
     turn_structure,
 )
+from benchmarks.report.measures.claim_metrics import summary_loss_rate, unsupported_claim_rate
 from benchmarks.settings import BenchmarkSettings
 from benchmarks.storage.archive import ResultArchive
 
@@ -75,6 +78,12 @@ def judge_agreement(
 def _paired_lines(baseline: Sequence[Path], candidate: Sequence[Path]) -> list[str]:
     """정답 회수·거짓 부재가 주 지표라 앞에 두고, 등급은 보조로 뒤에 둡니다."""
     folders = (*baseline, *candidate)
+    summaries = [folder for folder in folders if _is_meeting_summary(folder)]
+    if summaries and len(summaries) < len(folders):
+        others = ", ".join(folder.name for folder in folders if folder not in summaries)
+        raise ReportError(f"회의 요약이 아닌 폴더가 섞였습니다: {others}")
+    if summaries:
+        return _summary_lines(baseline, candidate)
     matched = [folder for folder in folders if ExperimentFolder(folder).units.is_file()]
     if matched and len(matched) < len(folders):
         missing = ", ".join(folder.name for folder in folders if folder not in matched)
@@ -131,6 +140,39 @@ def _live_lines(baseline: Sequence[Path], candidate: Sequence[Path]) -> list[str
         _sign_line("회의 틀린 명제 비율", wrong),
         _sign_line("회의 등급(보조)", grades),
     ]
+
+
+def _summary_lines(baseline: Sequence[Path], candidate: Sequence[Path]) -> list[str]:
+    """회의 요약의 두 주 지표(정보 손실·근거 없는 주장)와 보조 등급입니다. 케이스는 회의이고 둘 다 낮을수록 좋습니다."""
+    unjudged = [f.name for f in (*baseline, *candidate) if not ExperimentFolder(f).claims.is_file()]
+    if unjudged:
+        raise ReportError(
+            f"주장 판정이 없는 폴더가 섞였습니다. 다시 채점합니다: {', '.join(unjudged)}"
+        )
+    loss = sign_test(
+        case_claim_rates(baseline, summary_loss_rate),
+        case_claim_rates(candidate, summary_loss_rate),
+        Better.LOWER,
+    )
+    unsupported = sign_test(
+        case_claim_rates(baseline, unsupported_claim_rate),
+        case_claim_rates(candidate, unsupported_claim_rate),
+        Better.LOWER,
+    )
+    grades = sign_test(case_grades(baseline), case_grades(candidate))
+    return [
+        "| 지표 | 조건 우세 | 기준선 우세 | 비김·뺌 | 양측 p |",
+        "|---|---|---|---|---|",
+        _sign_line("회의 정보 손실률", loss),
+        _sign_line("회의 근거 없는 주장 비율", unsupported),
+        _sign_line("회의 등급(보조)", grades),
+    ]
+
+
+def _is_meeting_summary(folder: Path) -> bool:
+    """정의 스냅숏이 없는 폴더(손으로 모은 기록)는 회의 요약으로 보지 않습니다."""
+    definition = ExperimentFolder(folder).definition
+    return definition.is_file() and load_experiment(definition).workflow is Workflow.MEETING_SUMMARY
 
 
 def _sign_line(name: str, result: SignTest) -> str:
