@@ -540,7 +540,13 @@ def test_구독_학생은_과금_승인을_묻지_않는다(tmp_path: Path) -> N
 
 
 def _english_live_problems(tmp_path: Path, prompts: dict[str, str]) -> tuple[str, ...]:
-    """영어 묶음에 아직 없는 실시간 지시문 둘을 정의 옆 파일로 주입한 영어 실험입니다."""
+    """실시간 지시문 둘이 빠진 영어 묶음에 정의 옆 파일로 주입한 영어 실험입니다."""
+    english = load_policies(language=Language.EN)
+    without_live = {
+        name: text
+        for name, text in english.prompt_fallbacks.items()
+        if name not in {"live/context", "live/precision"}
+    }
     definitions = tmp_path / "definitions"
     definitions.mkdir()
     (definitions / "context.md").write_text("context in English", encoding="utf-8")
@@ -549,7 +555,12 @@ def _english_live_problems(tmp_path: Path, prompts: dict[str, str]) -> tuple[str
     workspace = replace(
         _workspace(tmp_path, cassettes=_with_cassette(tmp_path)), definitions=definitions
     )
-    return problems_of(experiment, workspace, minimum_samples=_MINIMUM)
+    return problems_of(
+        experiment,
+        workspace,
+        replace(english, prompt_fallbacks=without_live),
+        minimum_samples=_MINIMUM,
+    )
 
 
 def test_영어_묶음에_없는_지시문도_주입하면_영어_실험이_뜬다(tmp_path: Path) -> None:
