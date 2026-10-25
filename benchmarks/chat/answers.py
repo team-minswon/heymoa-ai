@@ -102,6 +102,11 @@ _FOLDS_CASE = frozenset({Language.EN})
 """부재 표현·금지어·금지 정규식을 대소문자 없이 보는 언어입니다."""
 
 
+def _folded(answer: str) -> str:
+    """대소문자를 접고 굽은 아포스트로피(’)를 곧은 것으로 맞춥니다. 모델은 couldn’t 처럼 굽은 쪽을 자주 씁니다."""
+    return answer.lower().replace("’", "'")
+
+
 def mentions(text: str, expected: str | list[str]) -> bool:
     """리스트면 그중 하나만 있어도 됩니다. 표기 차이(rollback/롤백)를 흡수합니다."""
     candidates = [expected] if isinstance(expected, str) else expected
@@ -109,7 +114,7 @@ def mentions(text: str, expected: str | list[str]) -> bool:
 
 
 def signals_absence(answer: str, language: Language = Language.KO) -> bool:
-    text = answer.lower() if language in _FOLDS_CASE else answer
+    text = _folded(answer) if language in _FOLDS_CASE else answer
     return any(signal in text for signal in _SIGNALS[language])
 
 
@@ -173,7 +178,7 @@ def _judge(rule: str, turn: Turn, answer: str, unit: str, language: Language) ->
 def _recall_violation(
     turn: Turn, answer: str, missing: list[str | list[str]], folds_case: bool
 ) -> str | None:
-    text = answer.lower() if folds_case else answer
+    text = _folded(answer) if folds_case else answer
     flags = re.IGNORECASE if folds_case else 0
     found = [
         *(f"놓침 {word}" for word in missing),

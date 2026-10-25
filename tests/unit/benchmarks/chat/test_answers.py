@@ -2,7 +2,7 @@
 
 from typing import Any
 
-from benchmarks.chat.answers import check_answers
+from benchmarks.chat.answers import check_answers, signals_absence
 from benchmarks.chat.cases import ChatCase, build_case
 from benchmarks.grading.rule_checks import RuleCheck, Verdict
 from heymoa.domain.value_objects.language import Language
@@ -147,3 +147,7 @@ def test_한국어_금지어는_지금처럼_대소문자를_가린다() -> None
 def test_영어_부재_표현은_한국어_실행에_쓰지_않는다() -> None:
     checks = check_answers(_row("It wasn't discussed."), _case({"signals_unknown": True}))
     assert _verdict(checks, "false_presence") is Verdict.VIOLATION
+
+
+def test_굽은_아포스트로피로_쓴_영어_부재_표현도_부재로_본다() -> None:
+    assert signals_absence("I couldn’t confirm a monthly runner budget.", Language.EN)
