@@ -13,8 +13,10 @@ from pathlib import Path
 import yaml
 
 from benchmarks.grading.claims.model_io.inputs import RelationFamily, RelationKind
+from benchmarks.grading.models.rubric import judge_resources
 from benchmarks.grading.subjects import PROPOSAL_KIND_LABELS
 from benchmarks.meeting.vocabulary import meeting_rule
+from heymoa.domain.value_objects.language import Language
 from heymoa.domain.value_objects.meeting_relation import MeetingRelationKind
 from heymoa.domain.value_objects.proposal import ProposalKind
 
@@ -56,16 +58,25 @@ class RelationKindText:
     """도메인 허용 표에서 읽은 끝점과 판정자 소유 설명을 이은 문장입니다."""
 
 
+_TRANSLATED = frozenset({ClaimTask.DECOMPOSITION, ClaimTask.LABEL, ClaimTask.COVERAGE})
+"""다른 언어로 옮긴 과제입니다. 회의 요약 축의 주 지표(정보 손실·근거 없는 주장)가 이 셋으로 돕니다.
+
+관계·짝비교는 한국어판만 있어 어느 언어로 채점하든 한국어 지시로 돕니다.
+"""
+
+
 @dataclass(frozen=True, slots=True)
 class ClaimPromptSnapshot:
     """한 번 읽은 prompt bytes에서 만든 이번 채점의 불변 입력입니다."""
 
     texts: dict[str, str]
+    language: Language = Language.KO
+    """옮긴 과제의 지시문과 렌더가 끼우는 머리말의 언어입니다."""
 
     @classmethod
-    def load(cls) -> "ClaimPromptSnapshot":
+    def load(cls, language: Language = Language.KO) -> "ClaimPromptSnapshot":
         prompts = {
-            task.value: (_PROMPTS / f"{task.value}.md").read_bytes().decode("utf-8")
+            task.value: _prompt_path(task, language).read_bytes().decode("utf-8")
             for task in ClaimTask
         }
         descriptions: dict[str, dict[str, str]] = yaml.safe_load(_KIND_DESCRIPTIONS.read_bytes())
@@ -80,7 +91,7 @@ class ClaimPromptSnapshot:
             )
             for family in RelationFamily
         }
-        return cls(prompts | kinds)
+        return cls(prompts | kinds, language)
 
     def prompt(self, task: ClaimTask) -> str:
         return self.texts[task.value]
@@ -92,6 +103,13 @@ class ClaimPromptSnapshot:
 
 def load_prompt(task: ClaimTask) -> str:
     return (_PROMPTS / f"{task.value}.md").read_text(encoding="utf-8")
+
+
+def _prompt_path(task: ClaimTask, language: Language) -> Path:
+    """한국어판은 계약 초안과 글자까지 같은 `prompts/` 이고, 옮긴 판은 그 언어의 판정 자원 폴더입니다."""
+    if language is Language.KO or task not in _TRANSLATED:
+        return _PROMPTS / f"{task.value}.md"
+    return judge_resources(language) / "claims" / f"{task.value}.md"
 
 
 def load_kind_descriptions(family: RelationFamily) -> dict[str, str]:

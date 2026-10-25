@@ -9,7 +9,9 @@ from benchmarks.experiment.recording import ExperimentFolder, Row
 __all__ = ["recorded_folder"]
 
 
-def recorded_folder(tmp_path: Path, workflow: str, dataset: str, rows: list[Row]) -> Path:
+def recorded_folder(
+    tmp_path: Path, workflow: str, dataset: str, rows: list[Row], language: str = "ko"
+) -> Path:
     """조건 `baseline` 하나로 `rows` 를 기록한 폴더입니다. 줄마다 조건과 자리를 채웁니다."""
     experiment = Experiment.model_validate(
         {
@@ -19,6 +21,7 @@ def recorded_folder(tmp_path: Path, workflow: str, dataset: str, rows: list[Row]
             "variable": "prompt",
             "dataset": dataset,
             "conditions": [{"name": "baseline"}],
+            "language": language,
         }
     )
     folder = tmp_path / "e001"
