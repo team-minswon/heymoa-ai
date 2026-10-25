@@ -14,6 +14,7 @@ from benchmarks.grading.claims.judging import ClaimCounts
 from benchmarks.grading.models.judge import Subject
 from benchmarks.grading.models.judge_text import load_judge_text
 from benchmarks.grading.seats import RUBRIC_OF, subjects_of
+from benchmarks.grading.understanding import UnderstandingOutcome
 from benchmarks.grading.units.layer import UnitsOutcome
 from benchmarks.settings import GradingSettings
 
@@ -55,6 +56,9 @@ class GradingOutcome:
     claims: ClaimCounts = ClaimCounts(0, 0)
     units: UnitsOutcome | None = None
     """정답이 있는 실시간 실행의 정답 대조입니다. 정답이 없거나 다른 자리면 None 입니다."""
+
+    understanding: UnderstandingOutcome | None = None
+    """영어 회의 요약 실행의 핵심 이해 판정입니다. 다른 자리·언어면 None 입니다."""
 
 
 def load_graded(folder: Path, datasets: Path, grading: GradingSettings) -> Graded:

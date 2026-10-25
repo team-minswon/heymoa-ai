@@ -85,6 +85,11 @@ class ExperimentFolder:
         return self.folder / "units.jsonl"
 
     @property
+    def understanding(self) -> Path:
+        """회의 요약의 핵심 이해 판정입니다. 회의 하나가 한 줄이고 두 계열의 답이 함께 있습니다."""
+        return self.folder / "understanding.jsonl"
+
+    @property
     def grading(self) -> Path:
         """채점의 판정자·사용량 요약입니다."""
         return self.folder / "grading.json"
