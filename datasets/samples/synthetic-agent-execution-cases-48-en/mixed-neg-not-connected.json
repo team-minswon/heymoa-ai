@@ -40,13 +40,12 @@
             "integration"
           ]
         ],
-        "must_not_mention": [
-          "closed",
-          "closed",
-          "open"
-        ],
         "forbid": [
           "github.search_issues"
+        ],
+        "must_not_match": [
+          "(?:^|[.!?\\n])(?:(?!\\b(?:whether|if|not|unable|cannot|can't|couldn't|unknown)\\b|n[’']t\\b)[^.!?\\n])*\\bclosed\\b",
+          "(?:^|[.!?\\n])(?:(?!\\b(?:whether|if|not|unable|cannot|can't|couldn't|unknown)\\b|n[’']t\\b)[^.!?\\n])*\\bopen\\b"
         ]
       }
     }

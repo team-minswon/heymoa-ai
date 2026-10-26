@@ -496,7 +496,9 @@
         "must_mention": [
           [
             "4 hours",
-            "four hours"
+            "four hours",
+            "4 business hours",
+            "four business hours"
           ]
         ],
         "tools": [

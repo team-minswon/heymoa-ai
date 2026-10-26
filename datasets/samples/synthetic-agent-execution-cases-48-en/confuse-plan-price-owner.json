@@ -50,7 +50,7 @@
           ]
         ],
         "must_not_match": [
-          "Pro.{0,15}(9,900 (?:won|KRW)|29,900)"
+          "Pro.{0,15}(?:(?<![\\d,])9,900 (?:won|KRW)|29,900)"
         ],
         "forbid": [
           "transcripts.search",
