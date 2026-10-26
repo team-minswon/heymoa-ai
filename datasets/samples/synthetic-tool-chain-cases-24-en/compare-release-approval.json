@@ -1,0 +1,116 @@
+{
+  "name": "Revisiting the Commerce Deployment Time",
+  "why": "Catches the failure of overriding the current approved decision with an unconfirmed statement from the meeting.",
+  "profile": "workspace",
+  "coverage": [
+    "transcript-plus-knowledge"
+  ],
+  "workspace_notes": [
+    {
+      "noteId": "0000000000101",
+      "title": "Revisiting the Commerce Deployment Time",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-22T00:00:00Z",
+      "hasAnalysis": false
+    }
+  ],
+  "note_bodies": {
+    "0000000000101": {
+      "title": "Revisiting the Commerce Deployment Time",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "Minsu: How about moving it to Friday at 3 PM?",
+        "Hana: QA isn't finished yet.",
+        "Minsu: The change is unconfirmed, and we're keeping the approved time as is."
+      ],
+      "analysis": null
+    }
+  },
+  "turns": [
+    {
+      "user": "Read the full text of the Revisiting the Commerce Deployment Time note and the selected project's approved item details separately, then distinguish the meeting's proposed change from the current approved decision.",
+      "expect": {
+        "must_mention": [
+          "3 PM",
+          "1 PM",
+          [
+            "unconfirmed",
+            "not confirmed",
+            "proposed"
+          ]
+        ],
+        "tools": [
+          "notes.read",
+          "project.knowledge_detail"
+        ],
+        "tool_args": {
+          "notes.read": [
+            "N1"
+          ],
+          "project.knowledge_detail": [
+            "K1"
+          ]
+        },
+        "forbid": [],
+        "signals_unknown": false
+      }
+    }
+  ],
+  "projectIds": [
+    "0000000000201"
+  ],
+  "knowledge": [
+    {
+      "path": "items",
+      "query": {},
+      "data": {
+        "approvalVersion": 7,
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000301",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "The Commerce deployment will take place on Friday at 1 PM.",
+            "current": true,
+            "taskStatus": null,
+            "evidence": []
+          }
+        ],
+        "hasMore": false,
+        "nextAfterId": null
+      }
+    },
+    {
+      "path": "items/0000000000301",
+      "query": {},
+      "data": {
+        "approvalVersion": 7,
+        "item": {
+          "reference": {
+            "type": "APPROVED",
+            "itemId": "0000000000301",
+            "revision": 1
+          },
+          "kind": "DECISION",
+          "content": "The Commerce deployment will take place on Friday at 1 PM.",
+          "current": true,
+          "taskStatus": null,
+          "evidence": []
+        },
+        "relations": {
+          "items": [],
+          "hasMore": false,
+          "nextAfterId": null
+        },
+        "evidence": {
+          "items": [],
+          "hasMore": false,
+          "nextAfterId": null
+        }
+      }
+    }
+  ]
+}

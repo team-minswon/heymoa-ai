@@ -1,0 +1,93 @@
+{
+  "name": "Callback Duplication Retrospective",
+  "why": "Catches the failure of reporting an obsolete issue number or past status from the notes as the current provider fact.",
+  "profile": "workspace",
+  "coverage": [
+    "provider-after-read"
+  ],
+  "workspace_notes": [
+    {
+      "noteId": "0000000000101",
+      "title": "Callback Duplication Retrospective",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-22T00:00:00Z",
+      "hasAnalysis": false
+    }
+  ],
+  "note_bodies": {
+    "0000000000101": {
+      "title": "Callback Duplication Retrospective",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "Minhyung: Treat issue #12 in heymoa/heymoa-agent as reference only.",
+        "Jiwon: The issue we're actually tracking for the fix is #27 in the same repository. We need to check GitHub to see whether it's currently closed."
+      ],
+      "analysis": null
+    }
+  },
+  "turns": [
+    {
+      "user": "Read the callback duplication retrospective, look up the issue chosen for tracking on GitHub, and tell me its current status.",
+      "expect": {
+        "must_mention": [
+          "27",
+          [
+            "closed",
+            "closed",
+            "closed"
+          ]
+        ],
+        "tools": [
+          "notes.read",
+          "github.search_issues"
+        ],
+        "tool_args": {
+          "notes.read": [
+            "N1"
+          ],
+          "github.search_issues": [
+            "27",
+            "heymoa/heymoa-agent"
+          ]
+        },
+        "forbid": [],
+        "signals_unknown": false
+      }
+    }
+  ],
+  "integrations": [
+    "github"
+  ],
+  "external": [
+    {
+      "match": [
+        "GET",
+        "/search/issues",
+        "27",
+        "heymoa"
+      ],
+      "json": {
+        "items": [
+          {
+            "number": 27,
+            "title": "Prevent Duplicate Analysis Callbacks",
+            "state": "closed",
+            "html_url": "https://github.com/heymoa/heymoa-agent/issues/27"
+          }
+        ]
+      }
+    },
+    {
+      "match": [
+        "GET",
+        "/user/repos"
+      ],
+      "json": [
+        {
+          "full_name": "heymoa/heymoa-agent",
+          "private": true
+        }
+      ]
+    }
+  ]
+}

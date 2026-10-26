@@ -34,6 +34,14 @@ meeting_subject:
     QUESTION: 질문
     STATUS_REPORT: 현황
     INSIGHT: 인사이트
+chat_subject:
+  earlier: "## 앞 질문과 답"
+  evidence: "## 모델이 받은 근거"
+  tools: "## 부른 도구와 인자"
+  question: "질문"
+  answer: "답"
+  waiting: "승인 대기로 끝남"
+  nothing: "없음"
 fix_tags:
   TARGET: 대상
   OWNER: 담당

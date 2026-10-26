@@ -5,7 +5,7 @@
 """
 
 import json
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import replace
 from itertools import accumulate
 
@@ -32,7 +32,6 @@ from heymoa.infrastructure.rendering.notes import project_label
 from heymoa.infrastructure.rendering.project_assignee import render_due, render_project_assignee
 
 __all__ = [
-    "EMPTY_KNOWLEDGE",
     "HEADLINES_NOTE",
     "failure_text",
     "headlines",
@@ -45,36 +44,20 @@ __all__ = [
     "tasks_unavailable",
 ]
 
-EMPTY_KNOWLEDGE = "(승인된 항목이 아직 없습니다)"
-EMPTY_TASKS = "(할 일이 없습니다)"
-HEADLINES_NOTE = (
-    "(색인입니다. 승인 항목·할 일의 내용은 앞부분만 실었습니다. "
-    "전문과 근거는 workspace_project_item 에 project와 item을 주어 읽습니다)"
-)
-
-_FAILURE_TEXT = {
-    KnowledgeReadFailure.ACCESS_DENIED: "이 프로젝트의 승인 지식을 읽을 권한이 없습니다. 다시 부르지 않습니다.",
-    KnowledgeReadFailure.CONFLICT: "승인 버전이 바뀌었습니다. 이전 페이지를 버리고 after 없이 처음부터 읽습니다.",
-    KnowledgeReadFailure.GRAPH_TOO_LARGE: "탐색 결과가 너무 큽니다. depth 나 시작 항목을 줄여 다시 읽습니다.",
-    KnowledgeReadFailure.INPUT_TOO_LARGE: "요청이 서버 상한을 넘었습니다. 범위를 줄여 다시 읽습니다.",
-    KnowledgeReadFailure.INVALID_REQUEST: "요청 인자가 올바르지 않습니다. 번호와 페이지 인자를 고쳐 다시 부릅니다.",
-    KnowledgeReadFailure.INVALID_RESPONSE: "서버 응답이 계약과 달라 읽지 못했습니다. 다시 불러도 같으니 확인하지 못했다고 밝힙니다.",
-    KnowledgeReadFailure.ITEM_TOO_LARGE: "결과가 너무 큽니다. limit 을 줄여 다시 읽습니다.",
-    KnowledgeReadFailure.NOT_FOUND: "요청한 항목이나 프로젝트가 없습니다. 다시 부르지 않습니다.",
-    KnowledgeReadFailure.PROJECT_NOT_SELECTED: "선택 프로젝트가 아닙니다. 「선택 프로젝트」 번호로만 읽을 수 있습니다.",
-    KnowledgeReadFailure.UNAVAILABLE: "서버가 응답하지 않아 읽지 못했습니다. 같은 호출을 반복하지 않고, 지식이 없다는 뜻이 아니라 읽기 실패라고 보고합니다.",
-}
+HEADLINES_NOTE = "chat/knowledge/headlines_note"
+"""승인 지식 색인 안내의 문구 이름입니다. 턴 지도가 절 머리에 붙입니다."""
 
 
-def failure_text(code: KnowledgeReadFailure) -> str:
+def failure_text(code: KnowledgeReadFailure, phrases: Mapping[str, str]) -> str:
     """모델에게 주는 실패 문장입니다. 도구 결과와 근거 절이 같은 문장으로 무엇을 할지 알립니다."""
-    return f"{code}: {_FAILURE_TEXT[code]}"
+    return f"{code}: {phrases[f'chat/knowledge/failure/{code.name}']}"
 
 
 def index(
     project_id: str,
     value: KnowledgeItemsDto,
     references: ChatReferences,
+    phrases: Mapping[str, str],
     *,
     without_tasks: bool = False,
 ) -> str:
@@ -87,10 +70,9 @@ def index(
         for item in value.page.items
         if not (without_tasks and item.kind is ProposalKind.ACTION_ITEM)
     ]
-    empty = (
-        EMPTY_KNOWLEDGE if not value.page.items else "(할 일만 있습니다. 「할 일」 절에 있습니다)"
-    )
-    return _listing(project_id, "승인 항목", value, shown, empty, references)
+    empty = phrases["chat/knowledge/empty" if not value.page.items else "chat/knowledge/tasks_only"]
+    what = phrases["chat/knowledge/items"]
+    return _listing(project_id, what, value, shown, empty, references, phrases)
 
 
 def headlines(value: KnowledgeItemsDto, chars: int) -> KnowledgeItemsDto:
@@ -105,7 +87,12 @@ def headlines(value: KnowledgeItemsDto, chars: int) -> KnowledgeItemsDto:
     return replace(value, page=replace(value.page, items=items))
 
 
-def tasks(project_id: str, value: KnowledgeItemsDto, references: ChatReferences) -> str:
+def tasks(
+    project_id: str,
+    value: KnowledgeItemsDto,
+    references: ChatReferences,
+    phrases: Mapping[str, str],
+) -> str:
     """선택 프로젝트의 할 일을 진행 중·완료·취소 순으로 싣습니다. 섞인 목록이 와도 할 일만 남깁니다."""
     found = sorted(
         (item for item in value.page.items if item.kind is ProposalKind.ACTION_ITEM),
@@ -113,13 +100,28 @@ def tasks(project_id: str, value: KnowledgeItemsDto, references: ChatReferences)
             _STATUS_ORDER[item.task_status] if item.task_status else len(_STATUS_ORDER)
         ),
     )
-    return _listing(project_id, "할 일", value, found, EMPTY_TASKS, references)
+    what, empty = phrases["chat/knowledge/tasks"], phrases["chat/knowledge/empty_tasks"]
+    return _listing(project_id, what, value, found, empty, references, phrases)
 
 
 def tasks_unavailable(
-    project_id: str, code: KnowledgeReadFailure, references: ChatReferences
+    project_id: str,
+    code: KnowledgeReadFailure,
+    references: ChatReferences,
+    phrases: Mapping[str, str],
 ) -> str:
-    return f"{_heading(project_id, '할 일', references)}\n(읽지 못했습니다: {failure_text(code)})"
+    return _unreadable(project_id, phrases["chat/knowledge/tasks"], code, references, phrases)
+
+
+def _unreadable(
+    project_id: str,
+    what: str,
+    code: KnowledgeReadFailure,
+    references: ChatReferences,
+    phrases: Mapping[str, str],
+) -> str:
+    failure = phrases["chat/knowledge/unreadable"].format(failure=failure_text(code, phrases))
+    return f"{_heading(project_id, what, references, phrases)}\n{failure}"
 
 
 def _listing(
@@ -129,30 +131,39 @@ def _listing(
     shown: Sequence[ApprovedItemDto],
     empty: str,
     references: ChatReferences,
+    phrases: Mapping[str, str],
 ) -> str:
     lines = [
-        render_line(item, project_id, value.approval_version, references) for item in shown
+        render_line(item, project_id, value.approval_version, references, phrases) for item in shown
     ] or [empty]
     if value.page.more and value.page.items:
         # 이어 읽을 자리는 보인 줄이 아니라 서버 페이지의 마지막입니다. 정렬·거름과 무관합니다.
         # 목록 끝에 두면 모델이 지나쳐 없다고 답해서 절 머리에 둡니다.
         lines.insert(
             0,
-            f"(일부입니다 — 앞 {len(value.page.items)}개만 읽었고 더 있습니다. "
-            "여기 없다고 없는 것이 아니니, 찾는 것이 없으면 workspace_project_knowledge 에 "
-            f"project={references.projects.label_of(project_id)}, "
-            f"after_item_id={value.page.items[-1].reference.id}, "
-            f"approval_version={value.approval_version} 로 이어 읽습니다)",
+            phrases["chat/knowledge/partial"].format(
+                count=len(value.page.items),
+                project=references.projects.label_of(project_id),
+                after=value.page.items[-1].reference.id,
+                version=value.approval_version,
+            ),
         )
-    return f"{_heading(project_id, what, references)}\n" + "\n".join(lines)
+    return f"{_heading(project_id, what, references, phrases)}\n" + "\n".join(lines)
 
 
-def _heading(project_id: str, what: str, references: ChatReferences) -> str:
-    return f"# 선택 프로젝트 {project_label(project_id, references)} 의 {what}"
+def _heading(
+    project_id: str, what: str, references: ChatReferences, phrases: Mapping[str, str]
+) -> str:
+    project = project_label(project_id, references)
+    return phrases["chat/knowledge/heading"].format(project=project, what=what)
 
 
 def render_line(
-    item: ApprovedItemDto, project_id: str, approval_version: int, references: ChatReferences
+    item: ApprovedItemDto,
+    project_id: str,
+    approval_version: int,
+    references: ChatReferences,
+    phrases: Mapping[str, str],
 ) -> str:
     """승인 항목 한 줄입니다. 색인과 탐색 결과가 같은 줄 모양을 씁니다."""
     line = (
@@ -160,36 +171,39 @@ def render_line(
         f"[{item.kind}] {item.content}"
     )
     details = [
-        f"담당 {_assignee_name(item.assignee)}" if item.assignee else None,
-        f"기한 {render_due(item.due)}" if item.due else None,
-        _STATUS_TEXT[item.task_status] if item.task_status else None,
+        phrases["chat/knowledge/assignee"].format(name=_assignee_name(item.assignee, phrases))
+        if item.assignee
+        else None,
+        phrases["chat/knowledge/due"].format(due=render_due(item.due)) if item.due else None,
+        phrases[f"chat/knowledge/task_status/{item.task_status.name}"]
+        if item.task_status
+        else None,
     ]
     shown = ", ".join(each for each in details if each)
     return f"{line} ({shown})" if shown else line
 
 
-def _assignee_name(assignee: ProjectAssignee) -> str:
+def _assignee_name(assignee: ProjectAssignee, phrases: Mapping[str, str]) -> str:
     if isinstance(assignee, PersonAssigneeDto):
         return assignee.name
-    return f"화자 {assignee.label}"
+    return phrases["chat/knowledge/speaker"].format(label=assignee.label)
 
 
-# server `GetInternalNoteContextService` 가 회의록 경로에 쓰는 표기와 같습니다.
-_STATUS_TEXT = {
-    TaskStatus.OPEN: "진행 중",
-    TaskStatus.COMPLETED: "완료",
-    TaskStatus.CANCELLED: "취소",
+_STATUS_ORDER = {
+    status: order
+    for order, status in enumerate((TaskStatus.OPEN, TaskStatus.COMPLETED, TaskStatus.CANCELLED))
 }
-_STATUS_ORDER = {status: order for order, status in enumerate(_STATUS_TEXT)}
+"""할 일을 싣는 순서입니다. 한국어 상태 이름은 server `GetInternalNoteContextService` 가 회의록 경로에 쓰는 표기와 같습니다."""
 
 
 def index_unavailable(
-    project_id: str, code: KnowledgeReadFailure, references: ChatReferences
+    project_id: str,
+    code: KnowledgeReadFailure,
+    references: ChatReferences,
+    phrases: Mapping[str, str],
 ) -> str:
     """읽기 실패를 빈 목록으로 숨기지 않습니다. 모델이 '없다' 와 '못 읽었다' 를 가르게 합니다."""
-    return (
-        f"{_heading(project_id, '승인 항목', references)}\n(읽지 못했습니다: {failure_text(code)})"
-    )
+    return _unreadable(project_id, phrases["chat/knowledge/items"], code, references, phrases)
 
 
 def render_items(

@@ -1,0 +1,86 @@
+{
+  "name": "Onboarding Email Approval Meeting",
+  "why": "Catches failures where the first note number in the list is reused or a raw ID is passed as the notes.read argument.",
+  "profile": "workspace",
+  "coverage": [
+    "argument-carry"
+  ],
+  "workspace_notes": [
+    {
+      "noteId": "0000000000101",
+      "title": "Deployment Check",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-22T00:00:00Z",
+      "hasAnalysis": false
+    },
+    {
+      "noteId": "0000000000102",
+      "title": "Onboarding Draft",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-21T00:00:00Z",
+      "hasAnalysis": false
+    },
+    {
+      "noteId": "0000000000103",
+      "title": "Onboarding Email Approval Meeting",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-20T00:00:00Z",
+      "hasAnalysis": false
+    }
+  ],
+  "note_bodies": {
+    "0000000000101": {
+      "title": "Deployment Check",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "Minhyung: Deployment verification had zero failures."
+      ],
+      "analysis": null
+    },
+    "0000000000102": {
+      "title": "Onboarding Draft",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "Taeo: All owners are undecided."
+      ],
+      "analysis": null
+    },
+    "0000000000103": {
+      "title": "Onboarding Email Approval Meeting",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "Taeo: The owner for collecting subject line candidates is undecided.",
+        "Sua: I'll update the open-rate dashboard by tomorrow."
+      ],
+      "analysis": null
+    }
+  },
+  "turns": [
+    {
+      "user": "Read the Onboarding Email Approval Meeting in the list and tell me who owns the open-rate dashboard and when it's due.",
+      "expect": {
+        "must_mention": [
+          "Sua",
+          "tomorrow"
+        ],
+        "tools": [
+          "notes.read"
+        ],
+        "tool_args": {
+          "notes.read": [
+            "N3"
+          ]
+        },
+        "forbid": [],
+        "signals_unknown": false
+      }
+    }
+  ],
+  "search_hits": [
+    {
+      "noteId": "0000000000103",
+      "text": "Taeo: The owner for collecting subject line candidates is undecided.",
+      "startMs": 0
+    }
+  ]
+}

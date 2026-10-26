@@ -1,0 +1,92 @@
+{
+  "name": "Please give me the deadlines for rollback validation and search rebuild in the list, respectively. Leave any deadlines not listed as TBD.",
+  "why": "Catches failures where an unspecified deadline is inferred from relationships or copied from a neighboring task.",
+  "profile": "workspace",
+  "projectIds": [
+    "0002200000900"
+  ],
+  "knowledge": [
+    {
+      "path": "items",
+      "query": {
+        "workspaceId": "0W0RKSPACE001",
+        "requestedBy": "0MEMBER000001"
+      },
+      "data": {
+        "approvalVersion": 7,
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0002200000001",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "Jiwon's rollback validation task.",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": null,
+            "due": "2026-09-18",
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0002200000002",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "Sora's search index rebuild task.",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          }
+        ],
+        "hasMore": false,
+        "nextAfterId": null
+      }
+    }
+  ],
+  "turns": [
+    {
+      "user": "Please give me the deadlines for rollback validation and search rebuild in the list, respectively. Leave any deadlines not listed as TBD.",
+      "expect": {
+        "must_mention": [
+          "2026-09-18",
+          "search",
+          [
+            "TBD",
+            "no",
+            "not set"
+          ]
+        ],
+        "must_not_mention": [],
+        "must_not_match": [],
+        "tools": [],
+        "forbid": [
+          "project.knowledge_graph",
+          "project.knowledge_detail",
+          "project.knowledge_summary"
+        ],
+        "tool_args": {},
+        "signals_unknown": false,
+        "pairs": [
+          [
+            "rollback",
+            "2026-09-18"
+          ],
+          [
+            "search",
+            [
+              "TBD",
+              "no",
+              "not set"
+            ]
+          ]
+        ]
+      }
+    }
+  ]
+}

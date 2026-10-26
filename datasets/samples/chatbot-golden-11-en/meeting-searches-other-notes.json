@@ -1,0 +1,63 @@
+{
+  "name": "Answers across two meetings included in the scope",
+  "why": "This conversation has two meeting notes attached to its scope. If the transcripts are short, the code includes them in full and the model answers without tools; if they are long, search looks within the scope first. The answer must be based on what was actually said in the other meeting, not on a meeting outside the scope.",
+  "profile": "note",
+  "kind": "personal",
+  "note": {
+    "title": "First Week of August Sprint Meeting",
+    "meetingStatus": "ENDED",
+    "transcript": [
+      "Minhyung: This sprint, we're focusing on streaming stability.",
+      "Jiwon: For payments, we'll proceed as agreed in the previous design review."
+    ],
+    "analysis": null
+  },
+  "workspace_notes": [
+    {
+      "noteId": "0NOTEA0000001",
+      "title": "First Week of August Sprint Meeting",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-01T00:00:00Z",
+      "hasAnalysis": false
+    },
+    {
+      "noteId": "0NOTEB0000002",
+      "title": "Payment Module Design Review",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-07-20T00:00:00Z",
+      "hasAnalysis": false
+    }
+  ],
+  "note_bodies": {
+    "0NOTEB0000002": {
+      "title": "Payment Module Design Review",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "Sora: The key to refactoring the payment module is redrawing the transaction boundaries."
+      ],
+      "analysis": null
+    }
+  },
+  "search_hits": [
+    {
+      "noteId": "0NOTEB0000002",
+      "text": "We concluded that the key to refactoring the payment module is redrawing the transaction boundaries.",
+      "startMs": 600000
+    }
+  ],
+  "turns": [
+    {
+      "user": "What did we decide to do about the payment refactoring in the previous design review?",
+      "expect": {
+        "must_mention": [
+          "transaction boundaries"
+        ],
+        "signals_unknown": false
+      }
+    }
+  ],
+  "noteIds": [
+    "0NOTEA0000001",
+    "0NOTEB0000002"
+  ]
+}

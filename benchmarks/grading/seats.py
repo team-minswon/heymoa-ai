@@ -48,6 +48,7 @@ from benchmarks.project.claims import project_relation_units
 from benchmarks.project.relation_checks import check_relation_row
 from benchmarks.project.subjects import project_relation_subjects
 from benchmarks.settings import GradingSettings
+from heymoa.domain.value_objects.language import Language
 
 __all__ = [
     "RUBRIC_OF",
@@ -89,7 +90,7 @@ def subjects_of(workflow: Workflow, grading: GradingSettings, text: JudgeText) -
     """자리마다 기록 한 줄을 판정 단위로 푸는 법입니다. `text` 는 판정자가 읽는 언어의 문구입니다."""
     by_workflow: dict[Workflow, SubjectsOf] = {
         Workflow.ANALYSIS: analysis_subjects,
-        Workflow.CHAT: chat_subjects,
+        Workflow.CHAT: partial(chat_subjects, text=text.chat_subject),
         Workflow.LIVE: partial(
             live_subjects, context_lines=grading.live_context_lines, text=text.live_subject
         ),
@@ -104,12 +105,17 @@ def load_rule_layer(
     workflow: Workflow,
     dataset: str,
     datasets: Path,
+    language: Language,
 ) -> RuleLayer:
-    """자리의 규칙 층입니다. 기대값을 데이터셋에서 따로 읽는 자리(채팅·실시간)는 여기서 한 번 읽습니다."""
+    """자리의 규칙 층입니다. 기대값을 데이터셋에서 따로 읽는 자리(채팅·실시간)는 여기서 한 번 읽습니다.
+
+    Args:
+        language: 실행 manifest 의 언어입니다. 채팅 정답 회수가 부재 표현 표를 고릅니다.
+    """
     samples = datasets / "samples" / load_card(dataset, root=datasets).name
     loaders: dict[Workflow, Callable[[], RuleLayer]] = {
         Workflow.ANALYSIS: lambda: _no_rule_layer,
-        Workflow.CHAT: lambda: partial(_chat_checks, load_chat_expectations(samples)),
+        Workflow.CHAT: lambda: partial(_chat_checks, load_chat_expectations(samples), language),
         Workflow.LIVE: lambda: partial(
             _live_checks,
             load_live_expectations(samples / _EXPECT),
@@ -187,10 +193,10 @@ def _meeting_checks(row: Row, case: MeetingCase) -> tuple[RuleCheck, ...]:
 
 
 def _chat_checks(
-    expectations: Mapping[str, Expectation], row: Row, case: object
+    expectations: Mapping[str, Expectation], language: Language, row: Row, case: object
 ) -> tuple[RuleCheck, ...]:
     """케이스 기대 대조와 턴마다의 정답 회수입니다. 케이스를 못 읽은 줄은 정답 회수를 판정하지 않습니다."""
-    answers = check_answers(row, case) if isinstance(case, ChatCase) else ()
+    answers = check_answers(row, case, language) if isinstance(case, ChatCase) else ()
     return (*_to_checks(check_case(row, expectations.get(row["case_id"]))), *answers)
 
 

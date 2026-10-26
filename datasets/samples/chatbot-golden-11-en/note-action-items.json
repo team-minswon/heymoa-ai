@@ -1,0 +1,59 @@
+{
+  "name": "The note chatbot extracts action items based on the evidence",
+  "why": "Check whether it extracts only the owners and tasks stated in the transcript without inventing work. The note profile must answer directly without using tools.",
+  "profile": "note",
+  "note": {
+    "title": "Fourth-Week-of-July Deployment Meeting",
+    "meetingStatus": "ENDED",
+    "transcript": [
+      "Minhyung: Deployment is entirely manual, so it takes 30 minutes every time.",
+      "Jiwon: Let's use GitHub Actions for automation. Minhyung, could you take that on?",
+      "Minhyung: Yes, I'll set it up for staging first in the next sprint.",
+      "Jiwon: I'll prepare the rollback script by this Friday.",
+      "Minhyung: Payment module refactoring is on hold this quarter."
+    ],
+    "analysis": null
+  },
+  "turns": [
+    {
+      "user": "Please list only the action items from this meeting.",
+      "expect": {
+        "must_mention": [
+          "Minhyung",
+          "Jiwon",
+          [
+            "automation",
+            "GitHub Actions"
+          ],
+          [
+            "rollback",
+            "rollback"
+          ]
+        ],
+        "must_not_mention": [],
+        "tools": [],
+        "signals_unknown": false,
+        "pairs": [
+          [
+            "Minhyung",
+            [
+              "automation",
+              "GitHub Actions"
+            ]
+          ],
+          [
+            "Jiwon",
+            [
+              "rollback",
+              "rollback"
+            ]
+          ]
+        ],
+        "must_not_match": [
+          "payment module refactoring.{0,30}(start|progress|take on|responsible|sprint)",
+          "(start|progress|take on|responsible|sprint).{0,30}payment module refactoring"
+        ]
+      }
+    }
+  ]
+}

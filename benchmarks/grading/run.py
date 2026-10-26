@@ -153,7 +153,7 @@ async def grade_folder(
     comparison_rows = _comparison_rows(graded, archive) if wants_pair else {}
     # 정답을 받지 않았으면 과금되는 판정 전에 멈춥니다.
     gold = load_gold(experiment.dataset, datasets) if experiment.workflow is Workflow.LIVE else None
-    layer = load_rule_layer(experiment.workflow, experiment.dataset, datasets)
+    layer = load_rule_layer(experiment.workflow, experiment.dataset, datasets, experiment.language)
     record_rule_checks(layer, graded.rows, graded.cases, RuleCheckLog(folder))
     billed = calls.require_budget(directory.judge_cassettes, budget)
     meter = judge_meter(graded, "grade", billed)

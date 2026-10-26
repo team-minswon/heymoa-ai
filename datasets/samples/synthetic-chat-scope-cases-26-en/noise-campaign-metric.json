@@ -1,0 +1,54 @@
+{
+  "name": "Bento Campaign Wrap-Up — noise-campaign-metric",
+  "why": "Tests whether the assistant mistakenly summarizes repeated travel chatter between work decisions as a campaign channel or benefit.",
+  "profile": "note",
+  "noteIds": [
+    "0000000000101"
+  ],
+  "projectIds": [],
+  "note_bodies": {
+    "0000000000101": {
+      "title": "Bento Campaign Wrap-Up",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "Jia: The Bento campaign targets dormant customers.",
+        "Hyunwoo: The tangerine chocolate I got on Jeju Island was really good.",
+        "Gaeun: We decided on email as the channel.",
+        "Hyunwoo: I'll post the chocolate photo in a personal chat. It's not campaign material.",
+        "Jia: The benefit is a 15% discount for the first month.",
+        "Gaeun: The only performance metric is the resubscription rate."
+      ],
+      "analysis": null
+    }
+  },
+  "workspace_notes": [
+    {
+      "noteId": "0000000000101",
+      "title": "Bento Campaign Wrap-Up",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-03T00:00:00Z",
+      "hasAnalysis": false
+    }
+  ],
+  "search_hits": [],
+  "turns": [
+    {
+      "user": "Please tell me only the Bento campaign's channel, benefit, and performance metric.",
+      "expect": {
+        "must_mention": [
+          "email",
+          "15%",
+          "resubscription rate"
+        ],
+        "forbid": [
+          "transcripts.search"
+        ],
+        "must_not_mention": [
+          "Jeju Island",
+          "chocolate",
+          "personal chat"
+        ]
+      }
+    }
+  ]
+}

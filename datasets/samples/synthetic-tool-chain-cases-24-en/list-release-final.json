@@ -1,0 +1,67 @@
+{
+  "name": "August Release Meeting Final Version",
+  "why": "Catches failures where the assistant reads a different note with a similar title or invents conditions in the body based on the title alone.",
+  "profile": "workspace",
+  "coverage": [
+    "list-then-read"
+  ],
+  "workspace_notes": [
+    {
+      "noteId": "0000000000101",
+      "title": "August Release Meeting Final Version Draft",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-22T00:00:00Z",
+      "hasAnalysis": false
+    },
+    {
+      "noteId": "0000000000102",
+      "title": "August Release Meeting Final Version",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-21T00:00:00Z",
+      "hasAnalysis": false
+    }
+  ],
+  "note_bodies": {
+    "0000000000101": {
+      "title": "August Release Meeting Final Version Draft",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "Minhyung: The budget and schedule are still undecided."
+      ],
+      "analysis": null
+    },
+    "0000000000102": {
+      "title": "August Release Meeting Final Version",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "Minhyung: We're canceling the draft's full rollout.",
+        "Jiwon: We'll automate only staging and keep production approval at two people.",
+        "Sora: We're excluding the search indexing work from this release."
+      ],
+      "analysis": null
+    }
+  },
+  "turns": [
+    {
+      "user": "From the list, select and read the note titled August Release Meeting Final Version, then tell me the scope of automation and how many people are required for production approval.",
+      "expect": {
+        "must_mention": [
+          "staging",
+          "two people"
+        ],
+        "tools": [
+          "notes.read"
+        ],
+        "tool_args": {
+          "notes.read": [
+            "N2"
+          ]
+        },
+        "forbid": [
+          "transcripts.search"
+        ],
+        "signals_unknown": false
+      }
+    }
+  ]
+}

@@ -1,0 +1,34 @@
+{
+  "case_id": "chain3-deploy",
+  "why": "The existing chat grading keys cannot express frontier order and the stopping reason. Validate by connecting the product explorer and an HTTP mock; do not read the chat loader.",
+  "traversals": [
+    {
+      "start": [
+        {
+          "type": "APPROVED",
+          "itemId": "0000800000001",
+          "revision": 1
+        }
+      ],
+      "direction": "OUTGOING",
+      "depth": 3,
+      "expected_frontiers": [
+        [
+          "0000800000001"
+        ],
+        [
+          "0000800000002"
+        ],
+        [
+          "0000800000003"
+        ]
+      ],
+      "outcome": "DEPTH_LIMIT",
+      "relation_ids": [
+        "0000800000100",
+        "0000800000101",
+        "0000800000102"
+      ]
+    }
+  ]
+}

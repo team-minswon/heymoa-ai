@@ -27,7 +27,7 @@ from benchmarks.cassette.registry import CassetteRegistry
 from benchmarks.cassette.store import FileCassette, Mode
 from benchmarks.cassette.transport import Gateway, Touched, build_cassette_transport
 from benchmarks.chat.runtime.indexed_search import IndexShape, index_fingerprint, search_label
-from benchmarks.chat.runtime.search import SEARCH_DOUBLE
+from benchmarks.chat.runtime.search import SEARCH_DOUBLES
 from benchmarks.correspondence import correspondence_of
 from benchmarks.datasets.card import load_card
 from benchmarks.datasets.fingerprint import (
@@ -59,6 +59,7 @@ from benchmarks.report.comparison.alignment import require_comparable
 from benchmarks.report.comparison.baseline import fetch_baseline
 from benchmarks.settings import BenchmarkSettings
 from benchmarks.storage.archive import ResultArchive
+from heymoa.domain.value_objects.language import Language
 from heymoa.infrastructure.config.settings import LlmSettings
 from heymoa.infrastructure.policies.loading import Policies
 
@@ -140,6 +141,7 @@ async def run_experiment(
                     settings,
                     workspace.index_database if experiment.needs_index else "",
                     experiment.student,
+                    experiment.language,
                 ),
                 recording,
                 gateway,
@@ -198,6 +200,7 @@ class _Workload:
     """비면 검색은 대역입니다."""
 
     student: Student
+    language: Language
 
 
 @dataclass(frozen=True, slots=True)
@@ -301,7 +304,7 @@ def _prepare_recording(
 def _search_double(experiment: Experiment) -> str:
     if experiment.workflow is not Workflow.CHAT:
         return ""
-    return search_label() if experiment.needs_index else SEARCH_DOUBLE
+    return search_label() if experiment.needs_index else SEARCH_DOUBLES[experiment.language]
 
 
 def _search_index(
@@ -385,6 +388,7 @@ async def _run_condition(
             workload.settings,
             index,
             note_state=condition.note_state,
+            language=workload.language,
         )
         async with aclosing(workload.adapter.rows(workload.loaded, run)) as rows:
             async for row in rows:

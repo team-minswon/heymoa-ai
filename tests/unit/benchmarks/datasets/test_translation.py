@@ -5,13 +5,19 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+import yaml
 
+from benchmarks.datasets.fingerprint import content_sha_of
 from benchmarks.datasets.translation.case import (
     TranslationPrompts,
     TranslationStatus,
     translate_case,
 )
-from benchmarks.datasets.translation.dataset import TranslationRelease, translate_dataset
+from benchmarks.datasets.translation.dataset import (
+    TranslationRelease,
+    admit_reviewed,
+    translate_dataset,
+)
 from benchmarks.datasets.translation.leaves import korean_leaves
 from benchmarks.grading.models.families import Family
 
@@ -181,6 +187,45 @@ async def test_사람_검토로_넘긴_케이스는_셋에_넣지_않는다(tmp_
     ).exists()
 
 
+async def test_검토해_고친_케이스를_들이면_색인과_카드_크기가_따라온다(tmp_path: Path) -> None:
+    root = _dataset(tmp_path)
+    await translate_dataset(
+        FakeFamilies(ENGLISH, meaning_failures=2).ask,
+        PROMPTS,
+        root,
+        "tiny-ko-1",
+        "tiny-en-1",
+        TranslationRelease("tr-v1", ""),
+        lambda _name, _result: None,
+    )
+    (root / "samples" / "tiny-en-1").mkdir(parents=True)
+    (root / "samples" / "tiny-en-1" / "s0.json").write_text("{}", "utf-8")
+    (root / "index" / "tiny-en-1").mkdir(parents=True)
+    (root / "cards" / "tiny-en-1.yaml").write_text(
+        (root / "cards" / "tiny-ko-1.yaml").read_text("utf-8").replace("tiny-ko-1", "tiny-en-1")
+        + "description: '- cases: 0 / 1'\n",
+        "utf-8",
+    )
+    (root / "index" / "tiny-ko-1" / "session.jsonl").write_text(
+        "".join(json.dumps({"session_id": s, "content_sha": "old"}) + "\n" for s in ("s0", "s1")),
+        "utf-8",
+    )
+
+    size = admit_reviewed(root, "tiny-ko-1", "tiny-en-1", root / "translation-review" / "tiny-en-1")
+
+    rows = [
+        json.loads(line)
+        for line in (root / "index" / "tiny-en-1" / "session.jsonl").read_text("utf-8").splitlines()
+    ]
+    card = yaml.safe_load((root / "cards" / "tiny-en-1.yaml").read_text("utf-8"))
+    assert (size, card["size"], card["description"], rows[1]["content_sha"]) == (
+        2,
+        2,
+        "- cases: 2 / 1",
+        content_sha_of(root / "samples" / "tiny-en-1" / "s1.json"),
+    )
+
+
 async def test_한글_칸이_없는_케이스는_번역기를_부르지_않고_그대로_둔다() -> None:
     fake = FakeFamilies(ENGLISH)
     document = {"case": {"session_id": "s1", "utterances": []}, "expect": None}
@@ -238,3 +283,114 @@ async def test_본문이_깨진_케이스는_그_케이스만_실패한다(tmp_p
     )
 
     assert (counts[TranslationStatus.DONE], counts[TranslationStatus.FAILED]) == (1, 1)
+
+
+CHAT = {
+    "case": {
+        "name": "러너 예산",
+        "note_bodies": {
+            "N1": {"transcript": ["지원: 러너 예산은 미정입니다.", "민형: 두 대로 시작합니다."]}
+        },
+        "search_hits": [
+            {"noteId": "N1", "text": "지원: 러너 예산은 미정입니다.\n민형: 두 대로 시작합니다."}
+        ],
+        "turns": [
+            {
+                "user": "러너 예산을 알려 주세요.",
+                "expect": {"must_mention": [["미정", "정해지지"]], "must_not_match": [r"\d+\s*원"]},
+            }
+        ],
+    },
+    "expect": None,
+}
+CHAT_ENGLISH = {
+    "러너 예산": "Runner budget",
+    "지원: 러너 예산은 미정입니다.": "Jiwon: The runner budget is undecided.",
+    "민형: 두 대로 시작합니다.": "Minhyung: We start with two.",
+    "러너 예산을 알려 주세요.": "What is the runner budget?",
+    "미정": "undecided",
+    "정해지지": "not set",
+    r"\d+\s*원": r"\d+\s*(?:won|KRW)",
+}
+
+
+class CountingFamilies(FakeFamilies):
+    """번역기에 실린 줄을 모두 남깁니다."""
+
+    def __init__(self, table: dict[str, str]) -> None:
+        super().__init__(table)
+        self.items: list[str] = []
+
+    async def ask(self, family: Family, system: str, human: str, schema: dict[str, Any]) -> Any:
+        if system == "translate":
+            self.items += [line.split(" ", 2)[2] for line in human.splitlines()[1:] if line]
+        return await super().ask(family, system, human, schema)
+
+
+async def test_검색_결과와_전사의_같은_줄은_한_번만_옮겨_같은_번역을_받는다() -> None:
+    fake = CountingFamilies(CHAT_ENGLISH)
+
+    result = await translate_case(fake.ask, PROMPTS, CHAT)
+
+    assert result.document is not None and result.document["case"]["search_hits"][0]["text"] == (
+        "Jiwon: The runner budget is undecided.\nMinhyung: We start with two."
+    )
+    assert fake.items.count("지원: 러너 예산은 미정입니다.") == 1
+
+
+async def test_기대_문구_묶음은_하나만_영어_근거에_있으면_된다() -> None:
+    result = await translate_case(FakeFamilies(CHAT_ENGLISH).ask, PROMPTS, CHAT)
+
+    assert result.status is TranslationStatus.DONE
+
+
+async def test_읽히지_않는_금지_정규식은_다시_번역하고_끝내_깨지면_실패다() -> None:
+    fake = FakeFamilies(CHAT_ENGLISH | {r"\d+\s*원": r"\d+\s*(won"})
+
+    result = await translate_case(fake.ask, PROMPTS, CHAT)
+
+    assert (result.status, fake.translations) == (TranslationStatus.FAILED, 2)
+
+
+async def test_긴_케이스는_묶음으로_나눠_부르고_다시_부를_때는_걸린_묶음만_부른다(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr("benchmarks.datasets.translation.case._CHUNK_CHARS", 20)
+    fake = FakeFamilies(CHAT_ENGLISH | {"러너 예산을 알려 주세요.": "What is 러너 budget?"})
+
+    result = await translate_case(fake.ask, PROMPTS, CHAT)
+
+    # 묶음 다섯을 한 번씩, 한글이 남은 질문 묶음만 한 번 더 부릅니다.
+    assert (result.status, fake.translations) == (TranslationStatus.FAILED, 6)
+
+
+class FlakyFamilies(FakeFamilies):
+    """질문 줄을 처음 한 번만 한글이 남게 옮기고, 의미 대조에 실린 줄을 남깁니다."""
+
+    def __init__(self, table: dict[str, str]) -> None:
+        super().__init__(table)
+        self.flaked = False
+        self.checked: list[str] = []
+
+    async def ask(self, family: Family, system: str, human: str, schema: dict[str, Any]) -> Any:
+        if system == "meaning":
+            self.checked += [
+                line.split(" KO: ")[1].split(" || ")[0] for line in human.splitlines()[1:]
+            ]
+        got = await super().ask(family, system, human, schema)
+        if system == "translate" and "러너 예산을 알려 주세요." in human and not self.flaked:
+            self.flaked = True
+            return {"translations": [{**item, "text": "러너?"} for item in got["translations"]]}
+        return got
+
+
+async def test_한_묶음만_다시_옮겨도_다른_묶음의_의미_대조를_빠뜨리지_않는다(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr("benchmarks.datasets.translation.case._CHUNK_CHARS", 20)
+    fake = FlakyFamilies(CHAT_ENGLISH)
+
+    result = await translate_case(fake.ask, PROMPTS, CHAT)
+
+    assert result.status is TranslationStatus.DONE
+    assert "지원: 러너 예산은 미정입니다." in fake.checked

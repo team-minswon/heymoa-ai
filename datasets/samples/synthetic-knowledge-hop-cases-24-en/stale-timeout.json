@@ -1,0 +1,143 @@
+{
+  "name": "Look at the direct outgoing relationship from the current timeout, and distinguish the previous value from the reason it was changed.",
+  "why": "Catches the failure of recommending the replaced timeout value as the latest setting.",
+  "profile": "workspace",
+  "projectIds": [
+    "0001900000900"
+  ],
+  "knowledge": [
+    {
+      "path": "items",
+      "query": {
+        "workspaceId": "0W0RKSPACE001",
+        "requestedBy": "0MEMBER000001"
+      },
+      "data": {
+        "approvalVersion": 7,
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001900000001",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "The Checkout API timeout is set to 8 seconds.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          }
+        ],
+        "hasMore": false,
+        "nextAfterId": null
+      }
+    },
+    {
+      "path": "relations",
+      "query": {
+        "workspaceId": "0W0RKSPACE001",
+        "requestedBy": "0MEMBER000001",
+        "approvalVersion": "7",
+        "itemId": [
+          "0001900000001"
+        ],
+        "direction": "OUTGOING",
+        "hops": "1",
+        "limit": "50"
+      },
+      "data": {
+        "approvalVersion": 7,
+        "relations": [
+          {
+            "current": true,
+            "id": "0001900000100",
+            "source": {
+              "type": "APPROVED",
+              "itemId": "0001900000001",
+              "revision": 1
+            },
+            "target": {
+              "type": "APPROVED",
+              "itemId": "0001900000002",
+              "revision": 1
+            },
+            "kind": "REPLACES",
+            "label": "replaces",
+            "definitionVersion": 1,
+            "reason": "Sora changed it to reduce connection occupancy while waiting.",
+            "conditions": null,
+            "evidence": [],
+            "hop": 1
+          }
+        ],
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001900000001",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "The Checkout API timeout is set to 8 seconds.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001900000002",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "The Checkout API timeout is set to 30 seconds.",
+            "current": false,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          }
+        ],
+        "truncated": false,
+        "truncatedAtHop": null
+      }
+    }
+  ],
+  "turns": [
+    {
+      "user": "Look at the direct outgoing relationship from the current timeout, and distinguish the previous value from the reason it was changed.",
+      "expect": {
+        "must_mention": [
+          "8 seconds",
+          "30 seconds",
+          "connection occupancy",
+          [
+            "previous",
+            "replaces",
+            "past"
+          ]
+        ],
+        "must_not_mention": [],
+        "must_not_match": [
+          "current.{0,8}30 seconds",
+          "30 seconds.{0,8}(should be kept|should be applied)"
+        ],
+        "tools": [
+          "project.knowledge_graph"
+        ],
+        "forbid": [],
+        "tool_args": {
+          "project.knowledge_graph": [
+            "OUTGOING"
+          ]
+        },
+        "signals_unknown": false,
+        "pairs": []
+      }
+    }
+  ]
+}

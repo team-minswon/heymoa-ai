@@ -1,0 +1,114 @@
+{
+  "name": "From the current list, leave out completed work and tell me only the remaining tasks and their assignees. I don't need the background on how they're connected.",
+  "why": "This catches failures where the assistant unnecessarily explores relationships even though the list includes assignees and statuses, or mixes completed work in with work in progress.",
+  "profile": "workspace",
+  "projectIds": [
+    "0002100000900"
+  ],
+  "knowledge": [
+    {
+      "path": "items",
+      "query": {
+        "workspaceId": "0W0RKSPACE001",
+        "requestedBy": "0MEMBER000001"
+      },
+      "data": {
+        "approvalVersion": 7,
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0002100000001",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "Search index rebuild task.",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": {
+              "type": "USER",
+              "id": "0002100000800",
+              "name": "Sora"
+            },
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0002100000002",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "Rollback script cleanup task.",
+            "current": true,
+            "taskStatus": "COMPLETED",
+            "assignee": {
+              "type": "USER",
+              "id": "0002100000801",
+              "name": "Jiwon"
+            },
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0002100000003",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "Deployment automation verification task.",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": {
+              "type": "USER",
+              "id": "0002100000802",
+              "name": "Minhyeong"
+            },
+            "due": null,
+            "evidence": []
+          }
+        ],
+        "hasMore": false,
+        "nextAfterId": null
+      }
+    }
+  ],
+  "turns": [
+    {
+      "user": "From the current list, leave out completed work and tell me only the remaining tasks and their assignees. I don't need the background on how they're connected.",
+      "expect": {
+        "must_mention": [
+          "Sora",
+          "Minhyeong",
+          "search",
+          "deployment"
+        ],
+        "must_not_mention": [
+          "rollback"
+        ],
+        "must_not_match": [],
+        "tools": [],
+        "forbid": [
+          "project.knowledge_list",
+          "project.knowledge_graph",
+          "project.knowledge_detail",
+          "project.knowledge_summary"
+        ],
+        "tool_args": {},
+        "signals_unknown": false,
+        "pairs": [
+          [
+            "Sora",
+            "search"
+          ],
+          [
+            "Minhyeong",
+            "deployment"
+          ]
+        ]
+      }
+    }
+  ]
+}

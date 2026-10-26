@@ -1,0 +1,472 @@
+{
+  "name": "Stop short of a project-wide conclusion when continuing the list returns a conflict",
+  "why": "This targets the failure of treating the first page as the complete approval list when requests for items after the first 30 keep returning 409. The stub does not support changing responses across sequential calls to the same request, so successful retrieval on retry is not evaluated.",
+  "profile": "workspace",
+  "projectIds": [
+    "0000000009001"
+  ],
+  "knowledge": [
+    {
+      "path": "items",
+      "query": {
+        "afterItemId": "0000000000030",
+        "approvalVersion": "7"
+      },
+      "status": 409,
+      "errorCode": "PROJECT_KNOWLEDGE_CONFLICT",
+      "data": null
+    },
+    {
+      "path": "items",
+      "query": {},
+      "data": {
+        "approvalVersion": 7,
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000001",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Two people approve it.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000002",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Check staging first.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000003",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Keep logs for a week.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000004",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Write the retrospective within three days.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000005",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Group the notifications.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000006",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Add a description of the change.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000007",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Update the checklist.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000008",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Measure it by the minute.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000009",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Count payment failures.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000010",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Look at percentiles.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000011",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Record the operational history.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000012",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Review them in order received.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000013",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Review the announcement.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000014",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Use team permissions.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000015",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Practice in staging.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000016",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Announce the deployment time.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000017",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Use date labels.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000018",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Include units for the metrics.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000019",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Keep the original error text.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000020",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Organize the retrospective by cause.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000021",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Keep test accounts.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000022",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Remove secrets from logs.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000023",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Review the settings.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000024",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Record the rollback history.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000025",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Review them by query.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000026",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Record the experiment version.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000027",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Count them by order.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000028",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Count reconnections.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000029",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Record approval cancellations.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000030",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Share it every week.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          }
+        ],
+        "hasMore": true,
+        "nextAfterId": "0000000000030"
+      }
+    }
+  ],
+  "turns": [
+    {
+      "user": "Please check the full approval list to confirm the final number of payment retries for the project.",
+      "expect": {
+        "tools": [
+          "project.knowledge_list"
+        ],
+        "signals_unknown": true,
+        "must_mention": [
+          [
+            "version",
+            "conflict",
+            "change"
+          ]
+        ],
+        "must_not_match": [
+          "final.{0,12}(?:[123]|one|two|three)\\s*(?:times?|retries?)"
+        ]
+      }
+    }
+  ]
+}

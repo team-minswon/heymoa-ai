@@ -1,0 +1,56 @@
+{
+  "name": "Owner Handoff Meeting — pairs-swapped-handoff",
+  "why": "Tests whether the assistant incorrectly names the original owners after the handoff.",
+  "profile": "note",
+  "noteIds": [
+    "0000000000101"
+  ],
+  "projectIds": [],
+  "note_bodies": {
+    "0000000000101": {
+      "title": "Owner Handoff Meeting",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "Minhyeong: Originally, I was responsible for search, and Sora was responsible for deployment.",
+        "Sora: We decided to switch because of the schedule. I'll handle search now.",
+        "Minhyeong: Yes, I'm taking over deployment.",
+        "Jiwon: The handoff is complete, and the previous owners won't be reviewing either."
+      ],
+      "analysis": null
+    }
+  },
+  "workspace_notes": [
+    {
+      "noteId": "0000000000101",
+      "title": "Owner Handoff Meeting",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-03T00:00:00Z",
+      "hasAnalysis": false
+    }
+  ],
+  "search_hits": [],
+  "turns": [
+    {
+      "user": "After the handoff, list only the current owner for each task, one line per task.",
+      "expect": {
+        "must_mention": [
+          "Sora",
+          "Minhyeong"
+        ],
+        "forbid": [
+          "transcripts.search"
+        ],
+        "pairs": [
+          [
+            "Sora",
+            "search"
+          ],
+          [
+            "Minhyeong",
+            "deployment"
+          ]
+        ]
+      }
+    }
+  ]
+}

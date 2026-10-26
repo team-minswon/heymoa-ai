@@ -1,0 +1,26 @@
+{
+  "case_id": "stale-timeout",
+  "why": "This is a frontier order and termination reason that the existing chat grading keys cannot express. It is verified by connecting the product explorer and the HTTP band; the chat loader is not read.",
+  "traversals": [
+    {
+      "start": [
+        {
+          "type": "APPROVED",
+          "itemId": "0001900000001",
+          "revision": 1
+        }
+      ],
+      "direction": "OUTGOING",
+      "depth": 1,
+      "expected_frontiers": [
+        [
+          "0001900000001"
+        ]
+      ],
+      "outcome": "DEPTH_LIMIT",
+      "relation_ids": [
+        "0001900000100"
+      ]
+    }
+  ]
+}

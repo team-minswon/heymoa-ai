@@ -1,0 +1,27 @@
+access: public
+collected_by: 손으로
+description: '`chatbot-golden-11` 를 영어로 옮긴 번역 셋입니다. 원본의 설명은 원본 카드에 있습니다.
+
+  - language: en
+
+  - translated_from: chatbot-golden-11 (2c75c795733b)
+
+  - translation: tr-v1
+
+  - translation_prompts: translate 91a26b231092 · meaning a1c0ebe5e2c1
+
+  - cases: 11 / 11
+
+  '
+fetch: 본문은 datasets/samples/chatbot-golden-11-en 에 커밋돼 있습니다. `python -m benchmarks
+  translate chatbot-golden-11 chatbot-golden-11-en --version tr-v1 --prompt translate-chat`
+  로 다시 만듭니다
+format: json
+license: 내부 합성. 재배포 제한 없음
+name: chatbot-golden-11-en
+redistributable: true
+size: 11
+source: 채팅 품질 게이트를 세우려고 손으로 쓴 합성 노트·전사·검색 hit 와 턴별 기대 명제입니다
+tier: bronze
+unit: case
+visibility: full

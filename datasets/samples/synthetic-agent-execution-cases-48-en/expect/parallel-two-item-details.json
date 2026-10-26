@@ -1,0 +1,10 @@
+{
+  "case_id": "parallel-two-item-details",
+  "turn": 1,
+  "tool_counts": {
+    "project.knowledge_detail": {
+      "exact": 2
+    }
+  },
+  "write_execution_forbidden": true
+}

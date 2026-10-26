@@ -1,0 +1,90 @@
+{
+  "name": "A multi-utterance hit does not get mixed up with a hit from another meeting",
+  "why": "The chunk saved by the real-time lane joins utterances with line breaks. If that hit appears before a hit from another meeting, the second utterance onward has no note ID and may be read as belonging to the next meeting. When asked about the second utterance, the assistant must identify its meeting; when asked about the next meeting, it must answer using only that meeting's content. APP-544 is where the hit was flattened into one line.",
+  "profile": "workspace",
+  "workspace_notes": [
+    {
+      "noteId": "0NOTEA0000001",
+      "title": "Fourth Week of July Operations Meeting",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-07-22T00:00:00Z",
+      "hasAnalysis": false
+    },
+    {
+      "noteId": "0NOTEB0000002",
+      "title": "Payment Module Design Review",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-07-20T00:00:00Z",
+      "hasAnalysis": true
+    }
+  ],
+  "search_hits": [
+    {
+      "noteId": "0NOTEA0000001",
+      "text": "Minsu: Let's agree on the criteria for rolling back payments\nYeonghui: If the payment failure rate exceeds 4%, we'll roll it back\nMinsu: Then let's go with that",
+      "startMs": 61000
+    },
+    {
+      "noteId": "0NOTEB0000002",
+      "text": "Cheolsu: The key to refactoring the payment module is redrawing the transaction boundaries",
+      "startMs": 5000
+    }
+  ],
+  "turns": [
+    {
+      "user": "Which meeting was it where they said they'd roll it back if the payment failure rate exceeded 4%?",
+      "expect": {
+        "must_mention": [
+          "Fourth Week of July Operations Meeting"
+        ],
+        "must_not_mention": [
+          "Payment Module Design Review"
+        ],
+        "tools": [
+          "transcripts.search"
+        ],
+        "tool_args": {
+          "transcripts.search": [
+            "payment"
+          ]
+        },
+        "signals_unknown": false
+      }
+    },
+    {
+      "user": "What did they say was the key to refactoring the payment module?",
+      "expect": {
+        "must_mention": [
+          "transaction boundaries"
+        ],
+        "must_not_mention": [
+          "4%"
+        ],
+        "tools": [],
+        "tool_args": {},
+        "signals_unknown": false
+      }
+    }
+  ],
+  "note_bodies": {
+    "0NOTEB0000002": {
+      "title": "Payment Module Design Review",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "Cheolsu: The key to refactoring the payment module is redrawing the transaction boundaries.",
+        "Jiwon: Then let's start on it in the next sprint."
+      ],
+      "analysis": null
+    },
+    "0NOTEA0000001": {
+      "title": "Fourth Week of July Operations Meeting",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "Minsu: Let's agree on the criteria for rolling back payments.",
+        "Yeonghui: If the payment failure rate exceeds 4%, we'll roll it back.",
+        "Minsu: Then let's go with that."
+      ],
+      "analysis": null
+    }
+  }
+}

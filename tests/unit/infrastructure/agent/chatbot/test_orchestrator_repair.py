@@ -32,7 +32,7 @@ from heymoa.infrastructure.llm.template import Sections
 from heymoa.infrastructure.observability import CHAT, TurnMetrics
 from heymoa.infrastructure.runtime import AgentContext
 from tests.factories.chat import turn_reads
-from tests.factories.policies import RENDERING
+from tests.factories.policies import PHRASES, RENDERING
 
 PROMPT = "chat/scoped"
 
@@ -123,7 +123,7 @@ async def _answer(
     node = build_model_node(
         lambda _: (profile, model),  # type: ignore[arg-type,return-value]
         StaticPrompts({PROMPT: "지시", REPAIR_PROMPT: "고쳐 쓰세요"}),
-        Binding(profile, []),
+        Binding(profile, [], phrases=PHRASES),
         _Nothing(),
         profile.limits.history,
     )

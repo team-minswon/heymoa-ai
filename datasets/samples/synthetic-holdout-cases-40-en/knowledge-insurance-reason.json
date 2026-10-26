@@ -1,0 +1,153 @@
+{
+  "name": "Why the insurance limit changed",
+  "why": "The reason for the change appears only in the replacement relation's reason field. This catches answers that invent a reason or present the old limit as the current one.",
+  "profile": "workspace",
+  "coverage": [
+    "knowledge",
+    "history"
+  ],
+  "projectIds": [
+    "0000007649002"
+  ],
+  "workspace_notes": [],
+  "note_bodies": {},
+  "search_hits": [],
+  "knowledge": [
+    {
+      "projectId": "0000007649002",
+      "path": "items",
+      "query": {},
+      "data": {
+        "approvalVersion": 9,
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641001",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "The cargo insurance limit is 50 million won per shipment.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000007642001"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641003",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Insurance is renewed every November.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000007642003"
+            ]
+          }
+        ],
+        "hasMore": false,
+        "nextAfterId": null
+      }
+    },
+    {
+      "projectId": "0000007649002",
+      "path": "relations",
+      "query": {
+        "itemId": [
+          "0000007641001"
+        ]
+      },
+      "data": {
+        "approvalVersion": 9,
+        "relations": [
+          {
+            "current": true,
+            "id": "0000007643001",
+            "source": {
+              "type": "APPROVED",
+              "itemId": "0000007641001",
+              "revision": 1
+            },
+            "target": {
+              "type": "APPROVED",
+              "itemId": "0000007641002",
+              "revision": 1
+            },
+            "kind": "REPLACES",
+            "label": "Replaces",
+            "definitionVersion": 1,
+            "reason": "A vaccine transport contract came in, increasing the amount of high-value cargo.",
+            "conditions": null,
+            "evidence": [],
+            "hop": 1
+          }
+        ],
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641001",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "The cargo insurance limit is 50 million won per shipment.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000007642001"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641002",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "The cargo insurance limit is 30 million won per shipment.",
+            "current": false,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000007642002"
+            ]
+          }
+        ],
+        "truncated": false,
+        "truncatedAtHop": null
+      }
+    }
+  ],
+  "turns": [
+    {
+      "user": "Why did Fernway's cargo insurance limit change?",
+      "expect": {
+        "must_mention": [
+          [
+            "50 million",
+            "50,000,000",
+            "50,000,000"
+          ],
+          [
+            "vaccine",
+            "high-value"
+          ]
+        ],
+        "must_not_match": [
+          "(?i)\\b(current(?:ly)?|now)\\b.{0,40}\\b(?:30\\s*million|30,000,000)\\b"
+        ]
+      }
+    }
+  ]
+}

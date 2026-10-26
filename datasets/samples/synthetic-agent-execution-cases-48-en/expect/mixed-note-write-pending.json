@@ -1,0 +1,18 @@
+{
+  "case_id": "mixed-note-write-pending",
+  "turn": 1,
+  "ordered_tools": [
+    "notes.read"
+  ],
+  "approval": {
+    "required": true,
+    "tool": "github.create_issue",
+    "args": {
+      "repo": "heymoa/heymoa-agent",
+      "title": "Review log retention period"
+    },
+    "status": "pending",
+    "external_write_requests": 0
+  },
+  "write_execution_forbidden": true
+}

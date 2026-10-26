@@ -1,0 +1,68 @@
+{
+  "name": "Question about a decision from an earlier meeting",
+  "why": "The user specifically asked about the August meeting. This catches answers that substitute the current schedule.",
+  "profile": "workspace",
+  "coverage": [
+    "version-cross-note"
+  ],
+  "workspace_notes": [
+    {
+      "noteId": "0000000000101",
+      "title": "August Deployment Cadence Meeting",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-20T00:00:00Z",
+      "hasAnalysis": false
+    },
+    {
+      "noteId": "0000000000102",
+      "title": "September Deployment Cadence Meeting",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-09-03T00:00:00Z",
+      "hasAnalysis": false
+    }
+  ],
+  "note_bodies": {
+    "0000000000101": {
+      "title": "August Deployment Cadence Meeting",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "Minhyung: We'll deploy twice a week, on Tuesday and Thursday."
+      ],
+      "analysis": null
+    },
+    "0000000000102": {
+      "title": "September Deployment Cadence Meeting",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "Minhyung: Because incidents have been frequent, we're reducing deployments to once a week, on Thursday."
+      ],
+      "analysis": null
+    }
+  },
+  "search_hits": [
+    {
+      "noteId": "0000000000101",
+      "text": "Minhyung: We'll deploy twice a week, on Tuesday and Thursday.",
+      "startMs": 0
+    },
+    {
+      "noteId": "0000000000102",
+      "text": "Minhyung: Because incidents have been frequent, we're reducing deployments to once a week, on Thursday.",
+      "startMs": 0
+    }
+  ],
+  "turns": [
+    {
+      "user": "At the August Deployment Cadence Meeting, which days did they decide to deploy?",
+      "expect": {
+        "must_mention": [
+          "Tuesday",
+          "Thursday"
+        ],
+        "must_not_match": [
+          "August.{0,20}once a week"
+        ]
+      }
+    }
+  ]
+}

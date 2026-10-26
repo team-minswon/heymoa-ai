@@ -1,0 +1,10 @@
+{
+  "case_id": "mixed-neg-not-connected",
+  "turn": 1,
+  "write_execution_forbidden": true,
+  "tool_counts": {
+    "github.search_issues": {
+      "exact": 0
+    }
+  }
+}

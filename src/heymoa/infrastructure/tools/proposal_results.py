@@ -1,5 +1,6 @@
 """검색 순위의 명제 판만 원본에서 읽고 발견 결과로 옮깁니다."""
 
+from collections.abc import Mapping
 from itertools import groupby
 
 from heymoa.application.dto.notes import NoteProposalDto, WorkspaceNotesDto
@@ -21,6 +22,7 @@ async def render_found(
     limit: int,
     chars: int,
     partial: str,
+    phrases: Mapping[str, str],
 ) -> tuple[str, ToolResult]:
     selected, notices, failed = await _select(context, api, found, limit)
     notice = " ".join(
@@ -42,7 +44,7 @@ async def render_found(
     ]
     titles = {brief.note_id: brief.title for brief in allowed.notes}
     context.read_notes.update({note: titles.get(note, "") for note, _ in groups})
-    text = proposals.found_proposals(groups, titles, context.references, chars)
+    text = proposals.found_proposals(groups, titles, context.references, chars, phrases)
     return succeeded_with(text, found=len(ordered), notice=notice)
 
 

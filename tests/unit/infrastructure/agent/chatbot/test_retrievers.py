@@ -31,7 +31,7 @@ from heymoa.infrastructure.tools.catalog import ToolDeps
 from tests.doubles.ports import Sources
 from tests.factories.chat import NOTE_ID, WORKSPACE_ID, context, turn
 from tests.factories.notes import PROJECT_ID, TITLE, brief, snapshot, workspace
-from tests.factories.policies import RENDERING, TURN, tool_deps
+from tests.factories.policies import PHRASES, RENDERING, TURN, tool_deps
 
 
 def _deps(knowledge: Any = None, search: Any = None) -> ToolDeps:
@@ -89,7 +89,10 @@ async def test_워크스페이스_목록_실패는_본문을_묻지_않고_자�
     )
 
     assert sources.asked == [WORKSPACE_ID]
-    assert notes.INDEX_UNAVAILABLE in block and notes.NOTE_UNAVAILABLE in block
+    assert (
+        notes.index_unavailable(PHRASES) in block
+        and PHRASES["chat/notes/note_unavailable"] in block
+    )
 
 
 async def test_선택_회의록_하나의_실패는_목록과_다른_자료를_지우지_않습니다() -> None:
@@ -99,7 +102,7 @@ async def test_선택_회의록_하나의_실패는_목록과_다른_자료를_�
     block = await _block(build_retriever(TURN, _deps()), ctx)
 
     assert sources.asked == [WORKSPACE_ID, f"summary:{NOTE_ID}"]
-    assert notes.NOTE_UNAVAILABLE in block and "워크스페이스 노트 목록" in block
+    assert PHRASES["chat/notes/note_unavailable"] in block and "워크스페이스 노트 목록" in block
     assert NOTE_ID not in ctx.read_notes
 
 
@@ -122,7 +125,7 @@ async def test_선택_회의록_하나가_실패해도_다른_선택_회의록�
     block = await _block(build_retriever(TURN, _deps()), ctx)
 
     assert (
-        notes.NOTE_UNAVAILABLE in block,
+        PHRASES["chat/notes/note_unavailable"] in block,
         "읽힌 회의" in block,
         ctx.read_notes,
     ) == (True, True, {available: "읽힌 회의"})

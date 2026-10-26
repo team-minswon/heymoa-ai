@@ -1,0 +1,30 @@
+access: public
+collected_by: claude(초안·생성기) · codex(피어 리뷰)
+data_class: synthetic
+description: '`synthetic-long-meeting-cases-24` 를 영어로 옮긴 번역 셋입니다. 원본의 설명은 원본 카드에 있습니다.
+
+  - language: en
+
+  - translated_from: synthetic-long-meeting-cases-24 (0dc3c5c49643)
+
+  - translation: tr-v1
+
+  - translation_prompts: translate 91a26b231092 · meaning a1c0ebe5e2c1
+
+  - cases: 24 / 24
+
+  '
+fetch: 본문은 datasets/samples/synthetic-long-meeting-cases-24-en 에 커밋돼 있습니다. `python
+  -m benchmarks translate synthetic-long-meeting-cases-24 synthetic-long-meeting-cases-24-en
+  --version tr-v1 --prompt translate-chat` 로 다시 만듭니다
+format: json
+license: 내부 합성. 재배포 제한 없음
+name: synthetic-long-meeting-cases-24-en
+redistributable: true
+size: 24
+source: 기존 채팅 합성 세계관(인물 민형·지원·소라·서연·도윤·하나·은지, 가공 프로젝트 Orbit·Payguard)을 이어 썼습니다. 답이
+  걸린 줄·요약·승인 항목·질문·기대는 손으로 썼고, 나머지 전사와 긴 요약은 주제별 낱말과 문장 틀을 시드로 섞어 채웠습니다. 실제 회의 본문은
+  쓰지 않았습니다.
+tier: bronze
+unit: case
+visibility: full

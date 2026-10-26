@@ -5,7 +5,7 @@
 찾은 것은 버려지지 않습니다.
 """
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from typing import Any
 
 from langchain_core.language_models import BaseChatModel
@@ -18,6 +18,7 @@ from heymoa.infrastructure.agent.chatbot.explorers.report import REPORT_TOOL, re
 from heymoa.infrastructure.agent.chatbot.explorers.tools import is_unavailable
 from heymoa.infrastructure.agent.chatbot.providers.exits import consecutive_failures
 from heymoa.infrastructure.agent.chatbot.state import PROVIDER_MESSAGES, STEPS, ExplorerState
+from heymoa.infrastructure.agent.chatbot.tool_texts import bindable
 from heymoa.infrastructure.agent.nodes import Node
 from heymoa.infrastructure.llm.prompts import PromptSource, call_linked
 from heymoa.infrastructure.llm.template import assemble, slot_names
@@ -28,9 +29,15 @@ __all__ = ["build_model_node"]
 
 
 def build_model_node(
-    spec: ExplorerSpec, model: BaseChatModel, prompts: PromptSource, tools: list[BaseTool]
+    spec: ExplorerSpec,
+    model: BaseChatModel,
+    prompts: PromptSource,
+    tools: list[BaseTool],
+    phrases: Mapping[str, str],
 ) -> Node:
     report = report_tool()
+    final_tools = bindable([report], phrases)
+    every_tool = bindable([*tools, report], phrases)
 
     async def explore(state: ExplorerState, runtime: Runtime[AgentContext]) -> dict[str, Any]:
         context = runtime.context
@@ -41,11 +48,9 @@ def build_model_node(
         steps = state.get(STEPS, 0)
         final = steps + 1 >= spec.max_steps or _lasting_failures(messages) >= spec.max_failures
         bound = (
-            model.bind_tools([report], tool_choice=REPORT_TOOL)
+            model.bind_tools(final_tools, tool_choice=REPORT_TOOL)
             if final
-            else model.bind_tools(
-                [*tools, report], tool_choice="required", parallel_tool_calls=True
-            )
+            else model.bind_tools(every_tool, tool_choice="required", parallel_tool_calls=True)
         )
         # 지시문이 부른 지도 절만 싣습니다. 오케스트레이터가 이 턴에 이미 조립해 둔 것을 씁니다.
         sections = {name: context.sections.get(name, "") for name in slot_names(prompt.text)}

@@ -1,0 +1,51 @@
+{
+  "name": "Decisions from a meeting with analysis attached",
+  "why": "The meeting analysis was also provided as evidence. The assistant should not use a tool to look up the decision list again.",
+  "profile": "note",
+  "coverage": [
+    "direct-answer"
+  ],
+  "noteIds": [
+    "0000000000101"
+  ],
+  "workspace_notes": [
+    {
+      "noteId": "0000000000101",
+      "title": "Infrastructure Cost Meeting",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-24T00:00:00Z",
+      "hasAnalysis": true
+    }
+  ],
+  "note_bodies": {
+    "0000000000101": {
+      "title": "Infrastructure Cost Meeting",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "Minhyung: We'll turn off staging at night.",
+        "Sora: We'll reduce log retention to 30 days."
+      ],
+      "analysis": {
+        "overview": "To reduce infrastructure costs, they decided to turn off staging at night and shorten log retention.",
+        "actionItems": "- Minhyung: Configure staging to turn off at night\n- Sora: Change log retention to 30 days",
+        "decisions": "- Turn off staging at night\n- Reduce log retention to 30 days"
+      }
+    }
+  },
+  "search_hits": [],
+  "turns": [
+    {
+      "user": "Could you tell me, in two lines, only what was decided in this meeting?",
+      "expect": {
+        "must_mention": [
+          "staging",
+          "30 days"
+        ],
+        "forbid": [
+          "transcripts.search",
+          "notes.read"
+        ]
+      }
+    }
+  ]
+}

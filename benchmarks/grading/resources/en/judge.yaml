@@ -35,6 +35,14 @@ meeting_subject:
     QUESTION: Question
     STATUS_REPORT: Status report
     INSIGHT: Insight
+chat_subject:
+  earlier: "## Earlier questions and answers"
+  evidence: "## Evidence the model received"
+  tools: "## Tools called and their arguments"
+  question: "Question"
+  answer: "Answer"
+  waiting: "Ended waiting for approval"
+  nothing: "none"
 fix_tags:
   TARGET: target
   OWNER: owner

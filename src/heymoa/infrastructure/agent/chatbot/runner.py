@@ -227,6 +227,7 @@ def build_chat_runner(
             heymoa=AgentApi(server, token, policies.server_reads),
             web=web,
             web_policy=policies.chat.web_search,
+            phrases=policies.phrases,
         ),
         TurnScopedContexts(HttpContextSource(server, token, policies.server_reads)),
         checkpointer,

@@ -1,0 +1,47 @@
+{
+  "name": "Resolve pronouns across turns using the previous turn",
+  "why": "This passes only if the checkpointer is attached. Resolve 'that task' in turn 2 to the action item in the turn 1 answer and name the owner.",
+  "profile": "note",
+  "note": {
+    "title": "Sprint Planning Meeting",
+    "meetingStatus": "ENDED",
+    "transcript": [
+      "Jiwon: Let's have Sora handle the search index rebuild.",
+      "Sora: Yes, I'll do it by next Wednesday.",
+      "Jiwon: Minhyung will handle the deployment pipeline cleanup.",
+      "Minhyung: Got it."
+    ],
+    "analysis": null
+  },
+  "turns": [
+    {
+      "user": "What tasks were agreed on in this meeting?",
+      "expect": {
+        "must_mention": [
+          [
+            "search index",
+            "index rebuild"
+          ],
+          [
+            "deployment",
+            "pipeline"
+          ]
+        ],
+        "must_not_mention": [],
+        "tools": [],
+        "signals_unknown": false
+      }
+    },
+    {
+      "user": "Of those, who took the search-related task?",
+      "expect": {
+        "must_mention": [
+          "Sora"
+        ],
+        "must_not_mention": [],
+        "tools": [],
+        "signals_unknown": false
+      }
+    }
+  ]
+}

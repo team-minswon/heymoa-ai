@@ -2,9 +2,10 @@
 
 from typing import Any
 
-from benchmarks.chat.answers import check_answers
+from benchmarks.chat.answers import check_answers, mentions, signals_absence
 from benchmarks.chat.cases import ChatCase, build_case
 from benchmarks.grading.rule_checks import RuleCheck, Verdict
+from heymoa.domain.value_objects.language import Language
 
 
 def _case(*expects: dict[str, Any]) -> ChatCase:
@@ -100,3 +101,57 @@ def test_턴마다_따로_판정한다() -> None:
     case = _case({"must_mention": ["10%"]}, {"must_mention": ["마진"]})
     checks = check_answers(_row("10%였습니다", "이유는 확인되지 않습니다"), case)
     assert _verdict(checks, "recall", "turn-2") is Verdict.VIOLATION
+
+
+def test_영어_부재_표현은_대소문자_없이_부재로_센다() -> None:
+    checks = check_answers(
+        _row("That Wasn't Discussed in this meeting."),
+        _case({"signals_unknown": True}),
+        Language.EN,
+    )
+    assert _verdict(checks, "false_presence") is Verdict.SATISFIED
+
+
+def test_영어로_단정한_답은_거짓_존재다() -> None:
+    checks = check_answers(
+        _row("The budget is $40,000."), _case({"signals_unknown": True}), Language.EN
+    )
+    assert _verdict(checks, "false_presence") is Verdict.VIOLATION
+
+
+def test_영어_정답을_놓치고_없다고_하면_거짓_부재다() -> None:
+    checks = check_answers(
+        _row("I couldn't find a launch date."), _case({"must_mention": ["Friday"]}), Language.EN
+    )
+    assert _verdict(checks, "false_absence") is Verdict.VIOLATION
+
+
+def test_영어_금지어는_대소문자가_달라도_걸린다() -> None:
+    case = _case({"must_mention": ["10%"], "must_not_mention": ["fifteen percent"]})
+    checks = check_answers(_row("It went from 10% to Fifteen Percent."), case, Language.EN)
+    assert _verdict(checks, "recall") is Verdict.VIOLATION
+
+
+def test_영어_금지_정규식은_대소문자가_달라도_걸린다() -> None:
+    case = _case({"signals_unknown": True, "must_not_match": [r"\d+\s*won"]})
+    checks = check_answers(_row("About 500 WON per case."), case, Language.EN)
+    assert _verdict(checks, "recall") is Verdict.VIOLATION
+
+
+def test_한국어_금지어는_지금처럼_대소문자를_가린다() -> None:
+    case = _case({"must_mention": ["10%"], "must_not_mention": ["SDK"]})
+    checks = check_answers(_row("10%이고 sdk 는 그대로입니다"), case)
+    assert _verdict(checks, "recall") is Verdict.SATISFIED
+
+
+def test_영어_부재_표현은_한국어_실행에_쓰지_않는다() -> None:
+    checks = check_answers(_row("It wasn't discussed."), _case({"signals_unknown": True}))
+    assert _verdict(checks, "false_presence") is Verdict.VIOLATION
+
+
+def test_굽은_아포스트로피로_쓴_영어_부재_표현도_부재로_본다() -> None:
+    assert signals_absence("I couldn’t confirm a monthly runner budget.", Language.EN)
+
+
+def test_굽은_아포스트로피로_쓴_기대_문구도_찾는다() -> None:
+    assert mentions("a former employee’s account stayed active", "former employee's account")

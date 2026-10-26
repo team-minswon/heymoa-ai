@@ -35,6 +35,7 @@ from heymoa.infrastructure.rendering.project_knowledge import (
     tasks_unavailable,
 )
 from tests.factories.notes import brief, workspace
+from tests.factories.policies import PHRASES
 
 PROJECT = "0HZX2K7M9Q4AE"
 
@@ -143,7 +144,7 @@ def test_색인은_번호_kind_내용을_한_줄에_싣고_다음_페이지를_�
     value = KnowledgeItemsDto(7, KnowledgeEntriesDto((item(1),), True, Tsid(1)))
     references = ChatReferences()
 
-    text = index(PROJECT, value, references)
+    text = index(PROJECT, value, references, PHRASES)
 
     assert (
         "- [K1] [DECISION] 승인한 내용" in text,
@@ -156,7 +157,7 @@ def test_색인이_잘렸으면_절_머리에서_일부라고_밝히고_이어_�
     """목록 끝의 한 줄은 모델이 지나쳐 「없다」고 답했습니다(long-knowledge-refund-limit)."""
     value = KnowledgeItemsDto(7, KnowledgeEntriesDto((item(1), item(2)), True, Tsid(2)))
 
-    lines = index(PROJECT, value, ChatReferences()).splitlines()
+    lines = index(PROJECT, value, ChatReferences(), PHRASES).splitlines()
 
     assert lines[1] == (
         "(일부입니다 — 앞 2개만 읽었고 더 있습니다. 여기 없다고 없는 것이 아니니, "
@@ -189,7 +190,7 @@ def test_할_일_줄은_담당_기한_상태를_회의록_경로와_같은_모�
         7, KnowledgeEntriesDto((task(3, assignee=person, due=date(2026, 9, 23)),), False, None)
     )
 
-    text = index(PROJECT, value, ChatReferences())
+    text = index(PROJECT, value, ChatReferences(), PHRASES)
 
     assert "- [K1] [ACTION_ITEM] 할 일 3 (담당 이상호 멘토님, 기한 2026-09-23, 진행 중)" in text
 
@@ -205,7 +206,7 @@ def test_한_사람으로_안_풀린_담당은_화자_라벨로_쓰고_없는_�
         ),
     )
 
-    lines = index(PROJECT, value, ChatReferences()).splitlines()[1:]
+    lines = index(PROJECT, value, ChatReferences(), PHRASES).splitlines()[1:]
 
     assert lines == [
         "- [K1] [ACTION_ITEM] 할 일 1 (담당 화자 A, 완료)",
@@ -231,7 +232,7 @@ def test_할_일_절은_섞인_목록에서_할_일만_진행_중_완료_취소_
     )
     references = ChatReferences()
 
-    text = tasks(PROJECT, value, references)
+    text = tasks(PROJECT, value, references, PHRASES)
 
     assert (
         text.splitlines(),
@@ -250,12 +251,18 @@ def test_할_일_절은_섞인_목록에서_할_일만_진행_중_완료_취소_
 def test_할_일_절이_넘치면_목록_도구로_이어_읽으라고_알리고_없으면_없다고_한다() -> None:
     references = ChatReferences()
     more = tasks(
-        PROJECT, KnowledgeItemsDto(7, KnowledgeEntriesDto((task(1),), True, Tsid(1))), references
+        PROJECT,
+        KnowledgeItemsDto(7, KnowledgeEntriesDto((task(1),), True, Tsid(1))),
+        references,
+        PHRASES,
     )
     empty = tasks(
-        PROJECT, KnowledgeItemsDto(7, KnowledgeEntriesDto((item(2),), False, None)), references
+        PROJECT,
+        KnowledgeItemsDto(7, KnowledgeEntriesDto((item(2),), False, None)),
+        references,
+        PHRASES,
     )
-    failed = tasks_unavailable(PROJECT, KnowledgeReadFailure.UNAVAILABLE, references)
+    failed = tasks_unavailable(PROJECT, KnowledgeReadFailure.UNAVAILABLE, references, PHRASES)
 
     assert (
         "workspace_project_knowledge 에 project=P1, after_item_id=0000000000001" in more,
@@ -266,7 +273,7 @@ def test_할_일_절이_넘치면_목록_도구로_이어_읽으라고_알리고
         True,
         [
             "# 선택 프로젝트 [P1] 의 할 일",
-            f"(읽지 못했습니다: {failure_text(KnowledgeReadFailure.UNAVAILABLE)})",
+            f"(읽지 못했습니다: {failure_text(KnowledgeReadFailure.UNAVAILABLE, PHRASES)})",
         ],
     )
 
@@ -274,11 +281,12 @@ def test_할_일_절이_넘치면_목록_도구로_이어_읽으라고_알리고
 def test_할_일을_뺀_색인은_할_일만_있을_때_없다고_하지_않는다() -> None:
     value = KnowledgeItemsDto(7, KnowledgeEntriesDto((task(1), item(2)), False, None))
 
-    kept = index(PROJECT, value, ChatReferences(), without_tasks=True)
+    kept = index(PROJECT, value, ChatReferences(), PHRASES, without_tasks=True)
     only = index(
         PROJECT,
         KnowledgeItemsDto(7, KnowledgeEntriesDto((task(1),), False, None)),
         ChatReferences(),
+        PHRASES,
         without_tasks=True,
     )
 
@@ -291,8 +299,10 @@ def test_할_일을_뺀_색인은_할_일만_있을_때_없다고_하지_않는�
 
 def test_빈_승인본은_없다고_말하고_실패는_못_읽었다고_말한다() -> None:
     references = ChatReferences()
-    empty = index(PROJECT, KnowledgeItemsDto(7, KnowledgeEntriesDto((), False, None)), references)
-    failed = index_unavailable(PROJECT, KnowledgeReadFailure.ACCESS_DENIED, references)
+    empty = index(
+        PROJECT, KnowledgeItemsDto(7, KnowledgeEntriesDto((), False, None)), references, PHRASES
+    )
+    failed = index_unavailable(PROJECT, KnowledgeReadFailure.ACCESS_DENIED, references, PHRASES)
 
     assert ("아직 없습니다" in empty, "읽지 못했습니다: ACCESS_DENIED" in failed) == (True, True)
 
@@ -317,7 +327,7 @@ def test_승인_근거의_회의록도_노트_목록과_같은_번호를_받는�
     evidence = ApprovedEvidenceDto(Tsid(1), Tsid(2), Tsid(3), "배포는 목요일에 합니다")
     value = KnowledgeItemDto(3, item(9), None, KnowledgeEntriesDto((evidence,), False, None))
 
-    listed = notes.index(workspace(brief("0NOTE00000001"), brief(note_id)), references)
+    listed = notes.index(workspace(brief("0NOTE00000001"), brief(note_id)), references, PHRASES)
     body = json.loads(render_item(value, PROJECT, 10000, references))
 
     assert ("- [N2] " in listed, body["evidence"]["items"][0]["note"]) == (True, "N2")

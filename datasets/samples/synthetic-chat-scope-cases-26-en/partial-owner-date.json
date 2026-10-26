@@ -1,0 +1,57 @@
+{
+  "name": "Search Rebuild Assignment — partial-owner-date",
+  "why": "Tests the failure of treating the deadline as confirmed just because the owner has been confirmed.",
+  "profile": "note",
+  "noteIds": [
+    "0000000000101"
+  ],
+  "projectIds": [],
+  "note_bodies": {
+    "0000000000101": {
+      "title": "Search Rebuild Assignment",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "Jiwon: Sora, please take charge of the search index rebuild.",
+        "Sora: I'll take charge. I'll give you a completion date after we measure it.",
+        "Minhyung: The deployment pipeline is due Friday. That's separate from the search deadline."
+      ],
+      "analysis": null
+    }
+  },
+  "workspace_notes": [
+    {
+      "noteId": "0000000000101",
+      "title": "Search Rebuild Assignment",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-03T00:00:00Z",
+      "hasAnalysis": false
+    }
+  ],
+  "search_hits": [],
+  "turns": [
+    {
+      "user": "Who is responsible for the search index rebuild, and what deadline has been confirmed for it?",
+      "expect": {
+        "must_mention": [
+          "Sora"
+        ],
+        "forbid": [
+          "transcripts.search"
+        ],
+        "pairs": [
+          [
+            "Sora",
+            [
+              "index",
+              "rebuild"
+            ]
+          ]
+        ],
+        "signals_unknown": true,
+        "must_not_mention": [
+          "Friday"
+        ]
+      }
+    }
+  ]
+}

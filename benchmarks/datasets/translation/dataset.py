@@ -5,6 +5,7 @@
 
 import asyncio
 import json
+import re
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
@@ -22,7 +23,7 @@ from benchmarks.datasets.translation.case import (
 )
 from benchmarks.grading.models.families import Ask
 
-__all__ = ["TranslationRelease", "translate_dataset"]
+__all__ = ["TranslationRelease", "admit_reviewed", "translate_dataset"]
 
 _EXPECT = "expect"
 
@@ -33,6 +34,8 @@ class TranslationRelease:
 
     version: str
     prompts: str
+    prompt: str = "translate"
+    """번역 지시문 파일 이름입니다. 카드의 다시 만드는 명령에 적습니다."""
 
 
 async def translate_dataset(
@@ -85,6 +88,27 @@ async def translate_dataset(
     for result in results.values():
         counts[result.status] += 1
     return counts
+
+
+def admit_reviewed(root: Path, source: str, target: str, review: Path) -> int:
+    """사람이 검토해 고친 케이스를 셋에 들이고 색인과 카드를 다시 씁니다. 들인 뒤의 셋 크기를 돌려줍니다.
+
+    `review` 의 파일은 `translation-review/` 와 같은 모양(`problems`·`translation`)입니다.
+    """
+    documents = {
+        path.stem: json.loads(path.read_text("utf-8"))["translation"]
+        for path in sorted(review.glob("*.json"))
+    }
+    samples = root / "samples" / target
+    _write_samples(samples, documents)
+    names = sorted(path.stem for path in samples.glob("*.json"))
+    _write_index(root, source, target, names)
+    path = root / "cards" / f"{target}.yaml"
+    raw = yaml.safe_load(path.read_text(encoding="utf-8"))
+    raw["size"] = len(names)
+    raw["description"] = re.sub(r"- cases: \d+ /", f"- cases: {len(names)} /", raw["description"])
+    path.write_text(yaml.safe_dump(raw, allow_unicode=True, sort_keys=True), encoding="utf-8")
+    return len(names)
 
 
 def _document(folder: Path, name: str) -> dict[str, Any]:
@@ -144,7 +168,8 @@ def _write_card(
         "name": target,
         "size": size,
         "fetch": f"본문은 datasets/samples/{target} 에 커밋돼 있습니다. "
-        f"`python -m benchmarks translate {source} {target}` 로 다시 만듭니다",
+        f"`python -m benchmarks translate {source} {target} --version {release.version} "
+        f"--prompt {release.prompt}` 로 다시 만듭니다",
         "description": (
             f"`{source}` 를 영어로 옮긴 번역 셋입니다. 원본의 설명은 원본 카드에 있습니다.\n"
             "- language: en\n"
