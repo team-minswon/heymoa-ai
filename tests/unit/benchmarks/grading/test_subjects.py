@@ -133,3 +133,34 @@ def test_영어_채팅_판정_단위는_한글_머리를_싣지_않는다() -> N
         0
     ]
     assert not has_hangul(subject.context)
+
+
+def test_채팅_판정_단위는_앞에_흘린_진행_줄을_빼고_답만_싣는다() -> None:
+    turns = [
+        {
+            "answer": "회의록을 찾아볼게요.\n\n배포는 금요일입니다.",
+            "cited_answer": "배포는 금요일입니다.[N1]",
+            "contexts": [],
+            "tools": [],
+            "tool_args": {},
+        }
+    ]
+    output = chat_subjects({"turns": turns}, CASE, text=CHAT_KO)[0].output
+
+    assert output.endswith("답: 배포는 금요일입니다.")
+
+
+def test_진행_줄이_없는_채팅_답은_흘린_답_그대로_싣는다() -> None:
+    answer = "배포는 금요일입니다.\n"
+    turns = [
+        {
+            "answer": answer,
+            "cited_answer": "배포는 금요일입니다.[N1]",
+            "contexts": [],
+            "tools": [],
+            "tool_args": {},
+        }
+    ]
+    output = chat_subjects({"turns": turns}, CASE, text=CHAT_KO)[0].output
+
+    assert output == f"질문: {CASE.turns[0].user}\n답: {answer}"

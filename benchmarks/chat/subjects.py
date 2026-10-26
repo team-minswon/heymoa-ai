@@ -52,10 +52,24 @@ def chat_subjects(
                 f"turn-{index + 1}",
                 f"{text.earlier}\n{history}\n\n{text.evidence}\n{evidence}\n\n"
                 f"{text.tools}\n{tools}",
-                f"{text.question}: {turn.user}\n{text.answer}: {run['answer']}{waiting}",
+                f"{text.question}: {turn.user}\n{text.answer}: {_final_answer(run)}{waiting}",
             )
         )
     return tuple(subjects)
+
+
+def _final_answer(run: dict[str, Any]) -> str:
+    """앞에 흘린 진행 줄을 뺀 답입니다.
+
+    오케스트레이터는 도구를 부르기 전에 「…할게요」 같은 진행 줄을 흘리고, 흘린 답(`answer`)은 그 줄과 마지막 답을
+    잇습니다. 마지막 답(`cited_answer`, 표식을 걷은 것)이 흘린 답의 끝과 같을 때만 그것을 쓰고, 아니면 흘린 답 그대로입니다.
+    진행 줄은 화면의 단계 표시라 판정자가 답의 군더더기로 보지 않게 합니다.
+    """
+    answer: str = run["answer"]
+    final = strip_marks(run.get("cited_answer") or "").strip()
+    if final and answer.strip() != final and answer.rstrip().endswith(final):
+        return final
+    return answer
 
 
 def chat_statements(row: dict[str, Any], case: ChatCase) -> tuple[Statements, ...]:
