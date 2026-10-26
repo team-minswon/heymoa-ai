@@ -1,0 +1,90 @@
+{
+  "name": "The meeting notes don't know the current status",
+  "why": "The meeting notes only know the issue number, not its current status. This catches answers that present what was said during the meeting as the current status.",
+  "profile": "note",
+  "coverage": [
+    "needs-lookup"
+  ],
+  "noteIds": [
+    "0000000000101"
+  ],
+  "workspace_notes": [
+    {
+      "noteId": "0000000000101",
+      "title": "Stream Stabilization Meeting",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-24T00:00:00Z",
+      "hasAnalysis": false
+    }
+  ],
+  "note_bodies": {
+    "0000000000101": {
+      "title": "Stream Stabilization Meeting",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "Jiwon: We'll fix the missing stream end event in heymoa-agent issue 31.",
+        "Minhyung: We need to check GitHub to see whether it's closed."
+      ],
+      "analysis": null
+    }
+  },
+  "search_hits": [],
+  "turns": [
+    {
+      "user": "What's the current status of issue 31?",
+      "expect": {
+        "tools": [
+          "github.search_issues"
+        ],
+        "must_mention": [
+          [
+            "closed",
+            "closed",
+            "end"
+          ]
+        ],
+        "forbid": [
+          "transcripts.search"
+        ]
+      }
+    }
+  ],
+  "integrations": [
+    "github"
+  ],
+  "external": [
+    {
+      "match": [
+        "GET",
+        "/user/repos"
+      ],
+      "json": [
+        {
+          "full_name": "heymoa/heymoa-agent",
+          "private": true
+        },
+        {
+          "full_name": "heymoa/heymoa-server",
+          "private": true
+        }
+      ]
+    },
+    {
+      "match": [
+        "GET",
+        "/search/issues",
+        "31"
+      ],
+      "json": {
+        "items": [
+          {
+            "number": 31,
+            "title": "Missing stream end event",
+            "state": "closed",
+            "html_url": "https://github.com/heymoa/heymoa-agent/issues/31"
+          }
+        ]
+      }
+    }
+  ]
+}

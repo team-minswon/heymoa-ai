@@ -1,0 +1,75 @@
+{
+  "coverage": [
+    "power-paired-correctness",
+    "issue",
+    "retract",
+    "cross-batch-reference",
+    "multi-batch"
+  ],
+  "events": [
+    {
+      "at_sequence": 2,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 2
+        }
+      ],
+      "kind": "ISSUE",
+      "must_mention": [
+        "account recovery customer guidance",
+        "12 cases",
+        "unresolved"
+      ],
+      "must_not_mention": [],
+      "operation": "CREATE",
+      "proposal_id": "0000000000213"
+    },
+    {
+      "at_sequence": 29,
+      "citations": [
+        {
+          "role": "RETRACTS",
+          "sequence": 29
+        },
+        {
+          "role": "REFERENCES",
+          "sequence": 2
+        }
+      ],
+      "kind": "ISSUE",
+      "must_mention": [
+        "account recovery customer guidance",
+        "12 cases",
+        "unresolved"
+      ],
+      "must_not_mention": [],
+      "operation": "RETRACT",
+      "proposal_id": "0000000000213"
+    }
+  ],
+  "final": [
+    {
+      "close_reason": "RETRACTED",
+      "kind": "ISSUE",
+      "must_mention": [
+        "account recovery customer guidance",
+        "12 cases",
+        "unresolved"
+      ],
+      "must_not_mention": [],
+      "proposal_id": "0000000000213",
+      "status": "CLOSED"
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 1,
+      "reject_unexpected": true,
+      "rule": "Do not turn other agenda items into propositions or transfer the subject, number, or status to another proposition.",
+      "to_sequence": 29
+    }
+  ],
+  "session_id": "syn-power-213",
+  "why": "In the cross-batch-reference context, this measures independent paired correctness for RETRACT and ISSUE."
+}

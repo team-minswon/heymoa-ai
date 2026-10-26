@@ -3,7 +3,8 @@
 from typing import Any
 
 from benchmarks.chat.cases import EVAL_NOTE_ID, ChatCase, build_case
-from benchmarks.chat.runtime.search import FakeSearch
+from benchmarks.chat.runtime.search import SEARCH_DOUBLES, FakeSearch
+from heymoa.domain.value_objects.language import Language
 from heymoa.domain.value_objects.search import NoteScopeVo
 
 _NOTE = "0NOTE0000001"
@@ -76,3 +77,31 @@ async def test_회의록을_붙인_케이스는_그_회의록_전사를_찾는�
 
 async def test_받은_길이보다_짧은_검색어로는_답하지_않는다() -> None:
     assert await _texts(_search(_case(), min_term_chars=3), "환불") == []
+
+
+_ENGLISH = [
+    "Minhyung: Let's start with the settlement cycle.",
+    "Hana: We set the refund limit at 500,000 won per case.",
+    "Jiwon: The planet launch party is on Friday.",
+]
+
+
+def _english(lines: list[str] = _ENGLISH) -> FakeSearch:
+    case = _case(note_bodies={_NOTE: {"title": "Payments", "transcript": lines}})
+    return FakeSearch.from_case(case, min_term_chars=2, line_interval_ms=1000, language=Language.EN)
+
+
+async def test_영어는_낱말_단위라_남의_낱말_속_조각에_맞지_않는다() -> None:
+    assert await _texts(_english(), "plan") == []
+
+
+async def test_영어는_굴절형도_같은_낱말로_찾는다() -> None:
+    assert await _texts(_english(), "refunds limits", limit=1) == [_ENGLISH[1]]
+
+
+async def test_영어_기능어만_든_질의는_아무_줄도_돌려주지_않는다() -> None:
+    assert await _texts(_english(), "what is the") == []
+
+
+async def test_검색_대역_이름은_언어마다_다르다() -> None:
+    assert SEARCH_DOUBLES == {Language.KO: "lexical-ngram-v1", Language.EN: "lexical-word-v1"}

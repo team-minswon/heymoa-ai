@@ -1,0 +1,111 @@
+<title>APP-1300 실시간 영어 벤치마크</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* 레이아웃: 한 단 문서, 맨 위에 결론, 그 아래 무엇을 만들었나 → 무엇을 쟀나 → 무엇이 남았나 */
+:root {
+  --bg: #f7f8f6; --surface: #ffffff; --fg: #1d2420; --muted: #5b6660; --line: #d9dfdb;
+  --accent: #2f6f5e; --accent-soft: #e3efe9; --warn: #9a5b14; --warn-soft: #f6ecdc; --bad: #9b2f2f;
+  --display: "IBM Plex Sans KR", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+  --body: "IBM Plex Sans KR", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #141917; --surface: #1c2320; --fg: #e3e9e5; --muted: #9aa6a0; --line: #2e3833;
+  --accent: #7cc4ad; --accent-soft: #1f3a32; --warn: #e2a95b; --warn-soft: #3a2e1d; --bad: #e08a8a; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #141917; --surface: #1c2320; --fg: #e3e9e5; --muted: #9aa6a0; --line: #2e3833;
+  --accent: #7cc4ad; --accent-soft: #1f3a32; --warn: #e2a95b; --warn-soft: #3a2e1d; --bad: #e08a8a; color-scheme: dark }
+body { background: var(--bg); color: var(--fg); font: 15px/1.7 var(--body); }
+.wrap { max-width: 860px; margin: 0 auto; padding-block: 40px 64px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: grid; gap: 36px; }
+header { display: grid; gap: 10px; }
+.eyebrow { font: 500 12px/1 var(--mono); letter-spacing: .08em; color: var(--muted); text-transform: uppercase; }
+h1 { font: 700 30px/1.25 var(--display); margin: 0; text-wrap: balance; }
+h2 { font: 600 19px/1.35 var(--display); margin: 0 0 12px; text-wrap: balance; }
+p { margin: 0; max-width: 66ch; }
+section { display: grid; gap: 12px; }
+.verdict { background: var(--accent-soft); border-left: 3px solid var(--accent); padding: 16px 18px; border-radius: 4px; }
+.verdict p + p { margin-top: 8px; }
+.tablebox { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; font-variant-numeric: tabular-nums; }
+th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-weight: 600; color: var(--muted); font-size: 13px; }
+td.num { text-align: right; font-family: var(--mono); }
+code { font: 13px var(--mono); background: var(--surface); border: 1px solid var(--line); padding: 1px 5px; border-radius: 3px; }
+.pill { display: inline-block; font: 500 12px/1.6 var(--mono); padding: 0 8px; border-radius: 999px; }
+.pill.no { background: var(--warn-soft); color: var(--warn); }
+.pill.yes { background: var(--accent-soft); color: var(--accent); }
+ul { margin: 0; padding-left: 20px; display: grid; gap: 6px; max-width: 70ch; }
+.mermaid { background: var(--surface); border: 1px solid var(--line); border-radius: 4px; padding: 12px; overflow-x: auto; }
+footer { color: var(--muted); font-size: 13px; }
+</style>
+
+<div class="wrap">
+  <header>
+    <div class="eyebrow">APP-1300 · PRO-66 웹 국제화 · 부모 APP-1297</div>
+    <h1>실시간 영어 벤치마크와 첫 영어 지시문</h1>
+    <p>영어 회의의 실시간 명제 추출을 잴 정답과 셋을 만들고, 한국어 지시문을 옮긴 영어 지시문을 기준선으로 재서 <code>prompts/en/live.yml</code>에 확정했습니다.</p>
+  </header>
+
+  <div class="verdict">
+    <p><strong>결론.</strong> 한국어 <code>live/context</code>·<code>live/precision</code>을 문장 단위로 옮긴 지시문을 그대로 첫 영어 지시문으로 확정합니다. 한국어 섞임 0, 틀린 명제 2% 안팎으로 돕니다.</p>
+    <p>원인 하나씩 고친 후보 셋은 모두 회차 흔들림을 넘지 못했습니다. 같은 지시문의 기준선 두 회차가 핵심 회수로 2.7%p 벌어져, 후보마다 두 회차 평균으로 판정했습니다.</p>
+  </div>
+
+  <section>
+    <h2>무엇이 바뀌었나</h2>
+<pre class="mermaid">
+flowchart LR
+  A["AMI 영어 회의 40"] --> B["두 계열 정답 단위<br/>gold-v1"]
+  C["한국어 실시간 케이스 360"] --> D["번역 셋 tr-v1"]
+  B --> E["실행 → 채점<br/>정답 대조 · 규칙 층"]
+  D --> E
+  F["prompts/en/live.yml<br/>live/context · live/precision"] --> E
+  E --> G["기준선 · 후보 비교 보고서"]
+</pre>
+    <ul>
+      <li><strong>언어 경계 코드</strong>: 정밀 판정 머리·스키마 설명을 언어별 문구 파일로, 영어 물음·자리표시 주어 정규식, 영어 루브릭</li>
+      <li><strong>정답</strong>: <code>gold live</code> 명령. gpt-6-sol과 Sonnet이 각자 뽑은 내용 단위 중 일치한 것만 정답으로, 튜닝 28 · 보류 12 회의</li>
+      <li><strong>채점</strong>: 회의마다 정답 대조(<code>units.jsonl</code>), 핵심·전체 회수, 틀린 명제 비율, 짝 비교</li>
+      <li><strong>번역</strong>: <code>translate</code> 명령과 번역 셋 10개, 규칙 층이 읽는 합본 <code>live-pool-en-310</code>과 한국어 짝 <code>live-pool-ko-310</code></li>
+      <li><strong>실험기</strong>: 회의 4개 동시 실행, 샘플 데이터셋 업로드, 사용량 없이 온 응답을 같은 모델의 가장 비싼 호출 값으로 세고 이어가는 상한 장치</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>무엇을 쟀나</h2>
+    <div class="tablebox"><table>
+      <thead><tr><th>AMI 튜닝 28</th><th>1회차</th><th>2회차</th><th>평균</th></tr></thead>
+      <tbody>
+        <tr><td>핵심 회수(담김)</td><td class="num">0.511</td><td class="num">0.484</td><td class="num">0.498</td></tr>
+        <tr><td>틀린 명제 비율</td><td class="num">1.67%</td><td class="num">2.43%</td><td class="num">2.05%</td></tr>
+        <tr><td>회의당 명제</td><td class="num">61.9</td><td class="num">58.7</td><td class="num">60.3</td></tr>
+      </tbody>
+    </table></div>
+    <p>같은 310건을 한국어 원본과 영어 번역으로 돌려 판정자 없는 규칙을 맞대면, 꼭 나와야 할 명제·변경(EVENT) 만족이 0.45 → 0.36, 나오면 안 될 구간(FORBID) 만족이 0.27 → 0.34입니다. 영어는 명제를 덜 냅니다.</p>
+    <div class="tablebox"><table>
+      <thead><tr><th>후보</th><th>원인</th><th>핵심 담김</th><th>틀린 명제</th><th>판정</th></tr></thead>
+      <tbody>
+        <tr><td>c1</td><td>요청·자기 확인 같은 간접 할 일을 놓침</td><td class="num">+0.1%p</td><td class="num">+0.9%p</td><td><span class="pill no">기각</span></td></tr>
+        <tr><td>c2</td><td>결정의 근거만 남고 결정 문장이 빠짐</td><td class="num">+1.5%p</td><td class="num">+1.15%p</td><td><span class="pill no">기각</span></td></tr>
+        <tr><td>c3</td><td>「not yet」 검사가 사실로 말한 미결까지 거름</td><td class="num">−1.1%p</td><td class="num">+0.5%p</td><td><span class="pill no">기각</span></td></tr>
+      </tbody>
+    </table></div>
+    <p>채택 선: 두 회차 평균이 기준선보다 핵심 담김 +3%p 이상, 틀린 명제 +1%p 이내, 두 회차 같은 방향. 상세는 <code>docs/reports/live/20261025T024500Z-en-live-baseline-loop/report.md</code>.</p>
+  </section>
+
+  <section>
+    <h2>남은 것</h2>
+    <ul>
+      <li>실시간 관계(<code>live/relate_inline</code>)와 안건(<code>live/agenda_close</code>, 실시간 <code>agenda/settle</code>)은 실행기에 측정 경로가 없어 이 이슈 밖입니다. 영어 초안은 레포 밖에 있습니다</li>
+      <li>할 일은 정답이 담당을 역할로 적고 운영 입력에 화자가 없어 「담김」 지표에서 구조적으로 불리합니다</li>
+      <li>실험끼리 나눠 쓰는 녹음 저장소는 같은 요청을 마지막 녹음으로 덮어써, 앞 실행의 재생이 갈라질 수 있습니다(재생 확인 23/28 동일)</li>
+      <li>보류 셋은 채택 후보가 없어 돌리지 않았습니다. 실험 비용은 실비 약 $13.5입니다</li>
+    </ul>
+  </section>
+
+  <footer>브랜치 <code>feat/app-1300/live-english-benchmark</code> → <code>feat/app-1297/english-benchmark</code> · 2026-10-25</footer>
+</div>

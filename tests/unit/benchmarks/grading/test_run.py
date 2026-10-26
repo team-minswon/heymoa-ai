@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import shutil
 from collections.abc import Mapping
 from dataclasses import asdict
 from decimal import Decimal
@@ -25,9 +26,11 @@ from benchmarks.experiment.definition import Experiment
 from benchmarks.experiment.manifest import ExperimentRecord
 from benchmarks.experiment.recording import ExperimentFolder
 from benchmarks.grading.grades import GradeLog
+from benchmarks.grading.models import rubric
 from benchmarks.grading.run import GradingOutcome, grade_experiment, grade_folder, load_graded
 from benchmarks.report.comparison.alignment import ReportError
 from benchmarks.settings import DEFAULT_SETTINGS, JudgeSource, load_settings
+from heymoa.domain.value_objects.language import Language
 from tests.paths import DATASETS
 from tests.unit.benchmarks.gateway import ToolCallGateway
 
@@ -389,3 +392,39 @@ async def test_codex_출처면_게이트웨이를_부르지_않는다(
         gateway=lambda: gateway,
     )
     assert gateway.requests == []
+
+
+def _english_folder(tmp_path: Path) -> Path:
+    folder = _folder(tmp_path)
+    definition = folder / "definition.yaml"
+    raw = yaml.safe_load(definition.read_text(encoding="utf-8"))
+    definition.write_text(yaml.safe_dump(raw | {"language": "en"}), encoding="utf-8")
+    return folder
+
+
+async def test_영어_실행은_영어_루브릭이_없으면_판정자를_부르지_않는다(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """한국어 루브릭으로 물러서면 영어 산출을 한국어 기준선으로 판정한 기록이 남습니다."""
+    resources = tmp_path / "resources"
+    shutil.copytree(rubric.judge_resources(Language.KO).parent, resources)
+    (resources / "en" / "rubrics" / "chat-turn.yaml").unlink()
+    monkeypatch.setattr(rubric, "_RESOURCES", resources)
+    folder = _english_folder(tmp_path)
+    gateway = ToolCallGateway({"grade": 5, "fix_tag": "none", "reason": "Fine."})
+    with pytest.raises(FileNotFoundError):
+        await grade_experiment(
+            folder, DATASETS, settings=SETTINGS, budget=_budget(tmp_path), gateway=lambda: gateway
+        )
+    assert gateway.calls == 0
+
+
+def test_언어를_적지_않은_옛_실행_폴더는_한국어로_채점한다(tmp_path: Path) -> None:
+    folder = _folder(tmp_path)
+    definition = folder / "definition.yaml"
+    raw = yaml.safe_load(definition.read_text(encoding="utf-8"))
+    definition.write_text(yaml.safe_dump({k: v for k, v in raw.items() if k != "language"}))
+    manifest = folder / "manifest.json"
+    saved = json.loads(manifest.read_text(encoding="utf-8"))
+    manifest.write_text(json.dumps({k: v for k, v in saved.items() if k != "language"}))
+    assert load_graded(folder, DATASETS, SETTINGS.grading).experiment.language == "ko"

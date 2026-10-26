@@ -1,0 +1,112 @@
+{
+  "name": "Orbit Sales Cycle Reconsideration",
+  "why": "Catches failures where an undecided statement from the meeting overrides the current approved decision.",
+  "profile": "workspace",
+  "coverage": [
+    "transcript-plus-knowledge"
+  ],
+  "workspace_notes": [
+    {
+      "noteId": "0000000000101",
+      "title": "Orbit Sales Cycle Reconsideration",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-22T00:00:00Z",
+      "hasAnalysis": false
+    }
+  ],
+  "note_bodies": {
+    "0000000000101": {
+      "title": "Orbit Sales Cycle Reconsideration",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "Eunji: There was a suggestion to eliminate the monthly option.",
+        "Mina: Let's not decide today. Let's look at the churn rate first.",
+        "Seongho: Annual-only remains a proposal."
+      ],
+      "analysis": null
+    }
+  },
+  "turns": [
+    {
+      "user": "Please read the original Orbit Sales Cycle Reconsideration meeting note and the details of the selected project's approved item separately, then distinguish the proposed change discussed in the meeting from the current approved decision.",
+      "expect": {
+        "must_mention": [
+          "proposal",
+          "monthly",
+          "annual"
+        ],
+        "tools": [
+          "notes.read",
+          "project.knowledge_detail"
+        ],
+        "tool_args": {
+          "notes.read": [
+            "N1"
+          ],
+          "project.knowledge_detail": [
+            "K1"
+          ]
+        },
+        "forbid": [],
+        "signals_unknown": false
+      }
+    }
+  ],
+  "projectIds": [
+    "0000000000201"
+  ],
+  "knowledge": [
+    {
+      "path": "items",
+      "query": {},
+      "data": {
+        "approvalVersion": 7,
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000301",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Orbit offers both monthly and annual options.",
+            "current": true,
+            "taskStatus": null,
+            "evidence": []
+          }
+        ],
+        "hasMore": false,
+        "nextAfterId": null
+      }
+    },
+    {
+      "path": "items/0000000000301",
+      "query": {},
+      "data": {
+        "approvalVersion": 7,
+        "item": {
+          "reference": {
+            "type": "APPROVED",
+            "itemId": "0000000000301",
+            "revision": 1
+          },
+          "kind": "DECISION",
+          "content": "Orbit offers both monthly and annual options.",
+          "current": true,
+          "taskStatus": null,
+          "evidence": []
+        },
+        "relations": {
+          "items": [],
+          "hasMore": false,
+          "nextAfterId": null
+        },
+        "evidence": {
+          "items": [],
+          "hasMore": false,
+          "nextAfterId": null
+        }
+      }
+    }
+  ]
+}

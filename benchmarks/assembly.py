@@ -22,6 +22,7 @@ from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.live.classifier import ContextClassifier
 from heymoa.application.interfaces.live.runs import LiveRuns
 from heymoa.infrastructure.agent.live.classifier import build_live_context_classifier
+from heymoa.infrastructure.agent.live.model_io.phrases import LivePhrases
 from heymoa.infrastructure.llm.prompts import StaticPrompts
 from heymoa.infrastructure.llm.registry import ModelRegistry
 from heymoa.infrastructure.policies.loading import Policies, load_policies
@@ -75,6 +76,7 @@ async def subjects(
                 policy.live.context,
                 shortlist,
                 window_lines=policy.live.max_context_segments,
+                phrases=LivePhrases.from_phrases(policy.phrases),
                 retrieval=policy.live.retrieval.model_dump(),
                 precision=policy.live.precision_judge,
             ),

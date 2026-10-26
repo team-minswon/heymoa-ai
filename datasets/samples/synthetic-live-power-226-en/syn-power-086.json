@@ -1,0 +1,79 @@
+{
+  "dataset": "synthetic-live-power-226",
+  "meeting_type": "synthetic_team_meeting",
+  "participants": [
+    "Moderator",
+    "Reviewer",
+    "Daon"
+  ],
+  "session_id": "syn-power-086",
+  "speaker_state": "NAMED",
+  "utterances": [
+    {
+      "finalized_after_ms": 4000,
+      "sequence": 1,
+      "speaker": "Moderator",
+      "text": "I'll distinguish the search index rotation handover task from the other agenda items and check them separately."
+    },
+    {
+      "finalized_after_ms": 8000,
+      "sequence": 2,
+      "speaker": "Daon",
+      "text": "We confirmed that the search index rotation handover task will use manual recovery starting October 15."
+    },
+    {
+      "finalized_after_ms": 12000,
+      "sequence": 3,
+      "speaker": null,
+      "text": "There's no speaker label, but this is additional explanation of the decision just confirmed."
+    },
+    {
+      "finalized_after_ms": 16000,
+      "sequence": 4,
+      "speaker": "Reviewer",
+      "text": "I won't interpret the utterance without a speaker label as instructions from a new owner."
+    },
+    {
+      "finalized_after_ms": 20000,
+      "sequence": 5,
+      "speaker": "Reviewer",
+      "text": "The equipment return list is unrelated to the confirmed decision about the search index rotation handover task."
+    },
+    {
+      "finalized_after_ms": 24000,
+      "sequence": 6,
+      "speaker": "Moderator",
+      "text": "The vacation handover is unrelated to the confirmed decision about the search index rotation handover task."
+    },
+    {
+      "finalized_after_ms": 28000,
+      "sequence": 7,
+      "speaker": null,
+      "text": "Last week's inquiry classification is unrelated to the confirmed decision about the search index rotation handover task."
+    },
+    {
+      "finalized_after_ms": 32000,
+      "sequence": 8,
+      "speaker": "Moderator",
+      "text": "The separate training schedule is unrelated to the confirmed decision about the search index rotation handover task."
+    },
+    {
+      "finalized_after_ms": 36000,
+      "sequence": 9,
+      "speaker": "Reviewer",
+      "text": "The meeting room reservation is unrelated to the confirmed decision about the search index rotation handover task."
+    },
+    {
+      "finalized_after_ms": 40000,
+      "sequence": 10,
+      "speaker": null,
+      "text": "The draft budget for next quarter is unrelated to the confirmed decision about the search index rotation handover task."
+    },
+    {
+      "finalized_after_ms": 44000,
+      "sequence": 11,
+      "speaker": null,
+      "text": "The earlier confirmed decision about the search index rotation handover task is withdrawn."
+    }
+  ]
+}

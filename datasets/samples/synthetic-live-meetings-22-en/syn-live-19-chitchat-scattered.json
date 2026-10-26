@@ -1,0 +1,85 @@
+{
+  "dataset": "synthetic-live-meetings-22",
+  "meeting_type": "team_meeting",
+  "participants": [
+    "Jia",
+    "Hyunwoo",
+    "Gaeun"
+  ],
+  "session_id": "syn-live-19-chitchat-scattered",
+  "speaker_state": "NAMED",
+  "utterances": [
+    {
+      "finalized_after_ms": 4000,
+      "sequence": 1,
+      "speaker": "Jia",
+      "text": "This is a follow-up meeting on preparing the Bento send."
+    },
+    {
+      "finalized_after_ms": 8000,
+      "sequence": 2,
+      "speaker": "Hyunwoo",
+      "text": "I'll place my personal lunch order by noon. That's not work-related."
+    },
+    {
+      "finalized_after_ms": 12000,
+      "sequence": 3,
+      "speaker": "Gaeun",
+      "text": "I need to send my weekend photos to my family."
+    },
+    {
+      "finalized_after_ms": 16000,
+      "sequence": 4,
+      "speaker": "Jia",
+      "text": "We've decided that only customers inactive for 30 days will receive Bento coupons."
+    },
+    {
+      "finalized_after_ms": 20000,
+      "sequence": 5,
+      "speaker": "Hyunwoo",
+      "text": "My personal shopping coupon yesterday was 50% off."
+    },
+    {
+      "finalized_after_ms": 24000,
+      "sequence": 6,
+      "speaker": "Gaeun",
+      "text": "That's not about the campaign discount rate."
+    },
+    {
+      "finalized_after_ms": 28000,
+      "sequence": 7,
+      "speaker": "Gaeun",
+      "text": "I'll write the Bento target-customer extraction query by September 16."
+    },
+    {
+      "finalized_after_ms": 32000,
+      "sequence": 8,
+      "speaker": "Hyunwoo",
+      "text": "I need to find my personal umbrella after the meeting."
+    },
+    {
+      "finalized_after_ms": 36000,
+      "sequence": 9,
+      "speaker": "Jia",
+      "text": "I'll get my own coffee."
+    },
+    {
+      "finalized_after_ms": 40000,
+      "sequence": 10,
+      "speaker": "Hyunwoo",
+      "text": "Back to work, the Bento opt-out list sync has stopped, so we cannot finalize the send list."
+    },
+    {
+      "finalized_after_ms": 44000,
+      "sequence": 11,
+      "speaker": "Gaeun",
+      "text": "My personal appointment today is at seven in the evening."
+    },
+    {
+      "finalized_after_ms": 48000,
+      "sequence": 12,
+      "speaker": "Jia",
+      "text": "Let's leave the talk about personal plans there."
+    }
+  ]
+}

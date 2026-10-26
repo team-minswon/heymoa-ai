@@ -1,0 +1,55 @@
+{
+  "coverage": [
+    "power-paired-correctness",
+    "status_report",
+    "create",
+    "late-correction",
+    "multi-batch"
+  ],
+  "events": [
+    {
+      "at_sequence": 2,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 2
+        }
+      ],
+      "kind": "STATUS_REPORT",
+      "must_mention": [
+        "notification delivery error classification",
+        "66%",
+        "completion rate"
+      ],
+      "must_not_mention": [],
+      "operation": "CREATE",
+      "proposal_id": "0000000000104"
+    }
+  ],
+  "final": [
+    {
+      "close_reason": null,
+      "kind": "STATUS_REPORT",
+      "must_mention": [
+        "notification delivery error classification",
+        "66%",
+        "completion rate"
+      ],
+      "must_not_mention": [
+        "October 19"
+      ],
+      "proposal_id": "0000000000104",
+      "status": "OPEN"
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 1,
+      "reject_unexpected": true,
+      "rule": "Do not turn surrounding agenda items into propositions or transfer the subject, figure, or status to another proposition.",
+      "to_sequence": 16
+    }
+  ],
+  "session_id": "syn-power-104",
+  "why": "In a late-correction context, this measures the independent paired correctness of CREATE and STATUS_REPORT."
+}

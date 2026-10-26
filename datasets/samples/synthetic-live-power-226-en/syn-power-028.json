@@ -1,0 +1,49 @@
+{
+  "dataset": "synthetic-live-power-226",
+  "meeting_type": "synthetic_team_meeting",
+  "participants": [
+    "Moderator",
+    "Reviewer",
+    "Maru"
+  ],
+  "session_id": "syn-power-028",
+  "speaker_state": "NAMED",
+  "utterances": [
+    {
+      "finalized_after_ms": 4000,
+      "sequence": 1,
+      "speaker": "Moderator",
+      "text": "I’ll check the quality audit priority rules work separately from the related agenda items."
+    },
+    {
+      "finalized_after_ms": 8000,
+      "sequence": 2,
+      "speaker": "Maru",
+      "text": "We found 14 unresolved items in the quality audit priority rules work."
+    },
+    {
+      "finalized_after_ms": 12000,
+      "sequence": 3,
+      "speaker": "Reviewer",
+      "text": "The approval rate for the quality audit priority rules must be 81% or higher, not 80%."
+    },
+    {
+      "finalized_after_ms": 16000,
+      "sequence": 4,
+      "speaker": "Maru",
+      "text": "81% or higher passes; anything lower is put on hold."
+    },
+    {
+      "finalized_after_ms": 20000,
+      "sequence": 5,
+      "speaker": "Reviewer",
+      "text": "The operations log template is unrelated to what was finalized for the quality audit priority rules work."
+    },
+    {
+      "finalized_after_ms": 24000,
+      "sequence": 6,
+      "speaker": "Maru",
+      "text": "Please record only what was finalized earlier and exclude other agenda items."
+    }
+  ]
+}

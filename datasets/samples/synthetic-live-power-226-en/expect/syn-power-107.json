@@ -1,0 +1,86 @@
+{
+  "coverage": [
+    "power-paired-correctness",
+    "action_item",
+    "update",
+    "mixed-register",
+    "multi-batch"
+  ],
+  "events": [
+    {
+      "at_sequence": 2,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 2
+        }
+      ],
+      "kind": "ACTION_ITEM",
+      "must_mention": [
+        "Haesol",
+        "document migration error classification",
+        "checklist",
+        "October 12"
+      ],
+      "must_not_mention": [],
+      "operation": "CREATE",
+      "proposal_id": "0000000000107"
+    },
+    {
+      "at_sequence": 16,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 16
+        },
+        {
+          "role": "REFUTES",
+          "sequence": 16
+        },
+        {
+          "role": "REFERENCES",
+          "sequence": 2
+        }
+      ],
+      "kind": "ACTION_ITEM",
+      "must_mention": [
+        "Haesol",
+        "document migration error classification",
+        "checklist",
+        "October 13"
+      ],
+      "must_not_mention": [
+        "October 12"
+      ],
+      "operation": "CORRECT",
+      "proposal_id": "0000000000107"
+    }
+  ],
+  "final": [
+    {
+      "close_reason": null,
+      "kind": "ACTION_ITEM",
+      "must_mention": [
+        "Haesol",
+        "document migration error classification",
+        "checklist",
+        "October 13"
+      ],
+      "must_not_mention": [
+        "October 12"
+      ],
+      "proposal_id": "0000000000107",
+      "status": "OPEN"
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 1,
+      "reject_unexpected": true,
+      "rule": "Do not turn surrounding agenda items into propositions or transfer the subject, figures, or status to another proposition.",
+      "to_sequence": 16
+    }
+  ],
+  "session_id": "syn-power-107",
+  "why": "Measures independent paired correctness for UPDATE and ACTION_ITEM in a mixed-register context."
+}

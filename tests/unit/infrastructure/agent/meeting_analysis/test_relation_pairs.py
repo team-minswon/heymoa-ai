@@ -27,6 +27,7 @@ from heymoa.infrastructure.llm.prompts import StaticPrompts
 from heymoa.infrastructure.llm.registry import ModelRegistry
 from heymoa.infrastructure.policies.loading import load_policies
 from heymoa.infrastructure.rendering.meeting_relation_pairs import render_relation_pairs
+from heymoa.infrastructure.rendering.meeting_summary import SummaryPhrases
 
 
 def answer(**changes: Any) -> dict[str, Any]:
@@ -116,6 +117,7 @@ async def test_쌍_판정은_실제_호출에_medium과_새_출력_스키마를_
         policies.meeting_analysis,
         registry,
         StaticPrompts(policies.prompt_fallbacks),
+        summary=SummaryPhrases.from_phrases(policies.phrases, policies.language),
     )
     source = LinkCandidateProposalDto(
         ProposalReferenceDto(Tsid(1), 1),

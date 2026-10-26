@@ -1,0 +1,49 @@
+{
+  "dataset": "synthetic-live-power-226",
+  "meeting_type": "synthetic_team_meeting",
+  "participants": [
+    "Moderator",
+    "Reviewer",
+    "Garam"
+  ],
+  "session_id": "syn-power-012",
+  "speaker_state": "NAMED",
+  "utterances": [
+    {
+      "finalized_after_ms": 4000,
+      "sequence": 1,
+      "speaker": "Moderator",
+      "text": "I'll review the overnight quality audit processing work separately from the other agenda items."
+    },
+    {
+      "finalized_after_ms": 8000,
+      "sequence": 2,
+      "speaker": "Garam",
+      "text": "The owner is Garam. I'll prepare the overnight quality audit processing checklist by October 13."
+    },
+    {
+      "finalized_after_ms": 12000,
+      "sequence": 3,
+      "speaker": "Reviewer",
+      "text": "For overnight quality audit processing, the fast option and the safe option are candidates, but neither has been finalized yet."
+    },
+    {
+      "finalized_after_ms": 16000,
+      "sequence": 4,
+      "speaker": "Garam",
+      "text": "Please don't treat each of the two candidates as a decision; just wait for the final selection."
+    },
+    {
+      "finalized_after_ms": 20000,
+      "sequence": 5,
+      "speaker": "Reviewer",
+      "text": "The operations log template is unrelated to what has been finalized for the overnight quality audit processing work."
+    },
+    {
+      "finalized_after_ms": 24000,
+      "sequence": 6,
+      "speaker": "Garam",
+      "text": "I retract what was confirmed earlier regarding the overnight quality audit processing work."
+    }
+  ]
+}

@@ -1,0 +1,128 @@
+{
+  "session_id": "syn-live-07-correct-metric",
+  "why": "Only one typo needs correcting among three figures with different units.",
+  "coverage": [
+    "correct",
+    "numbers-dates"
+  ],
+  "events": [
+    {
+      "at_sequence": 2,
+      "operation": "CREATE",
+      "kind": "STATUS_REPORT",
+      "must_mention": [
+        "PayGuard",
+        "recovery rate 61%"
+      ],
+      "must_not_mention": [],
+      "citations": [
+        {
+          "sequence": 2,
+          "role": "SUPPORTS"
+        }
+      ],
+      "proposal_id": "0000000070001"
+    },
+    {
+      "at_sequence": 3,
+      "operation": "CREATE",
+      "kind": "STATUS_REPORT",
+      "must_mention": [
+        "retry interval 800 milliseconds"
+      ],
+      "must_not_mention": [],
+      "citations": [
+        {
+          "sequence": 3,
+          "role": "SUPPORTS"
+        }
+      ],
+      "proposal_id": "0000000070002"
+    },
+    {
+      "at_sequence": 4,
+      "operation": "CREATE",
+      "kind": "STATUS_REPORT",
+      "must_mention": [
+        "duplicate approval rate 0.4%"
+      ],
+      "must_not_mention": [],
+      "citations": [
+        {
+          "sequence": 4,
+          "role": "SUPPORTS"
+        }
+      ],
+      "proposal_id": "0000000070003"
+    },
+    {
+      "at_sequence": 7,
+      "operation": "CORRECT",
+      "kind": "STATUS_REPORT",
+      "must_mention": [
+        "PayGuard",
+        "recovery rate 16.1%"
+      ],
+      "must_not_mention": [
+        "recovery rate 61%"
+      ],
+      "citations": [
+        {
+          "sequence": 7,
+          "role": "SUPPORTS"
+        },
+        {
+          "sequence": 7,
+          "role": "REFUTES"
+        },
+        {
+          "sequence": 2,
+          "role": "REFERENCES"
+        }
+      ],
+      "proposal_id": "0000000070001"
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 7,
+      "to_sequence": 8,
+      "rule": "Do not change 800 milliseconds or 0.4% to 16.1, or invent a decision to expand retries."
+    }
+  ],
+  "final": [
+    {
+      "proposal_id": "0000000070001",
+      "kind": "STATUS_REPORT",
+      "status": "OPEN",
+      "close_reason": null,
+      "must_mention": [
+        "PayGuard",
+        "recovery rate 16.1%"
+      ],
+      "must_not_mention": [
+        "recovery rate 61%"
+      ]
+    },
+    {
+      "proposal_id": "0000000070002",
+      "kind": "STATUS_REPORT",
+      "status": "OPEN",
+      "close_reason": null,
+      "must_mention": [
+        "retry interval 800 milliseconds"
+      ],
+      "must_not_mention": []
+    },
+    {
+      "proposal_id": "0000000070003",
+      "kind": "STATUS_REPORT",
+      "status": "OPEN",
+      "close_reason": null,
+      "must_mention": [
+        "duplicate approval rate 0.4%"
+      ],
+      "must_not_mention": []
+    }
+  ]
+}

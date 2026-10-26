@@ -61,6 +61,7 @@ from heymoa.infrastructure.observability import (
 from heymoa.infrastructure.rendering.meeting_assignments import render_assignment_input
 from heymoa.infrastructure.rendering.meeting_relation_pairs import render_relation_pairs
 from heymoa.infrastructure.rendering.meeting_summary import (
+    SummaryPhrases,
     render_agenda_prose,
     render_meeting_overview,
 )
@@ -82,11 +83,13 @@ class LangChainMeetingGenerator:
         models: ModelRegistry,
         prompts: PromptSource,
         *,
+        summary: SummaryPhrases,
         call_limit: AbstractAsyncContextManager[object] | None = None,
     ) -> None:
         self._policy = policy
         self._models = models
         self._prompts = prompts
+        self._summary = summary
         self._call_limit = call_limit if call_limit is not None else nullcontext()
 
     async def generate_assignments(
@@ -156,26 +159,26 @@ class LangChainMeetingGenerator:
 
     async def read_prose(self, inputs: AgendaReadingInputDto, run_id: Tsid) -> AgendaProseDraftDto:
         return await self._generate(
-            render_agenda_prose(inputs),
+            render_agenda_prose(inputs, self._summary),
             self._policy.agenda_prose,
             prose_output(len(inputs.proposals)),
             AnalysisRegion.SUMMARY,
             run_id,
             "agenda_prose",
-            lambda output: output.to_draft(),
+            lambda output: output.to_draft(self._summary.language),
         )
 
     async def write_overview(
         self, inputs: MeetingOverviewInputDto, run_id: Tsid
     ) -> MeetingOverviewDraftDto:
         return await self._generate(
-            render_meeting_overview(inputs),
+            render_meeting_overview(inputs, self._summary),
             self._policy.meeting_overview,
             MeetingOverviewOutput,
             AnalysisRegion.SUMMARY,
             run_id,
             "overview",
-            lambda output: output.to_draft(),
+            lambda output: output.to_draft(self._summary.language),
         )
 
     async def _generate[T: BaseModel, R](

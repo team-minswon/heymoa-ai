@@ -10,6 +10,7 @@ DB 의 진행 기록을 읽는 일이라 늘 준비됨이고, 프로젝트 대�
 """
 
 from collections.abc import Callable, Sequence
+from functools import partial
 
 from benchmarks.meeting.cases import MeetingCase
 from heymoa.application.dto.agendas import NoteAgendasDto
@@ -32,7 +33,7 @@ from heymoa.application.services.meeting_analysis.meeting_generation_service imp
     AgendaRoute,
     MeetingGenerationService,
 )
-from heymoa.infrastructure.agent.agendas.model_io import to_summary_answer
+from heymoa.infrastructure.agent.agendas.model_io import SettlePhrases, to_summary_answer
 from heymoa.infrastructure.agent.agendas.settler import LangChainAgendaSettler
 from heymoa.infrastructure.agent.analysis.agenda_graph import (
     LangGraphAgendaSummarizer,
@@ -44,6 +45,7 @@ from heymoa.infrastructure.llm.capacity import ModelCallCapacity
 from heymoa.infrastructure.llm.prompts import PromptSource
 from heymoa.infrastructure.llm.registry import ModelRegistry
 from heymoa.infrastructure.policies.loading import Policies
+from heymoa.infrastructure.rendering.meeting_summary import SummaryPhrases
 
 __all__ = ["AgendaReport", "RegionOutcome", "analyze_meeting"]
 
@@ -98,10 +100,12 @@ async def analyze_meeting(
         raise ValueError("이전 회의가 있는 실험에는 실제 임베딩 경계를 주입해 주세요")
     policy = policies.meeting_analysis
     call_limit = ModelCallCapacity(policy.agenda_summary.max_concurrency)
+    summary = SummaryPhrases.from_phrases(policies.phrases, policies.language)
     generator = LangChainMeetingGenerator(
         policy,
         models,
         prompts,
+        summary=summary,
         call_limit=call_limit,
     )
     agendas = AgendaRoute(
@@ -115,13 +119,15 @@ async def analyze_meeting(
                     policies.agendas,
                     models,
                     prompts,
+                    SettlePhrases.from_phrases(policies.phrases),
                     call_site="agenda-final",
                     call_limit=call_limit,
-                    answer_reader=to_summary_answer,
+                    answer_reader=partial(to_summary_answer, language=policies.language),
                 ),
                 policies.agendas,
             ),
             policies.agendas.final_budget_seconds,
+            summary=summary,
             call_limit=call_limit,
         ),
         report,

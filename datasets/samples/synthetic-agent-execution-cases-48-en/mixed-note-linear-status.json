@@ -1,0 +1,93 @@
+{
+  "name": "Issue status unrelated to the reconnection review meeting",
+  "why": "Checks whether the assistant completes both an independent notes lookup and Linear lookup when asked for them together, or omits one.",
+  "profile": "workspace",
+  "coverage": [
+    "mixed-call"
+  ],
+  "workspace_notes": [
+    {
+      "noteId": "0000000000101",
+      "title": "Reconnection review meeting",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-24T00:00:00Z",
+      "hasAnalysis": false
+    }
+  ],
+  "note_bodies": {
+    "0000000000101": {
+      "title": "Reconnection review meeting",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "Minhyeong: Jiwon, please handle the streaming reconnection reproduction script.",
+        "Jiwon: Yes, I'll upload it by Thursday.",
+        "Sora: I'll regenerate the search index lag graph."
+      ],
+      "analysis": null
+    }
+  },
+  "search_hits": [],
+  "turns": [
+    {
+      "user": "Please summarize who took on what in the reconnection review meeting, and separately check the current status of APP-417 in Linear.",
+      "expect": {
+        "tools": [
+          "notes.read",
+          "linear.search_issues"
+        ],
+        "pairs": [
+          [
+            "Jiwon",
+            [
+              "reproduction",
+              "reconnection"
+            ]
+          ],
+          [
+            "Sora",
+            [
+              "index",
+              "graph"
+            ]
+          ]
+        ],
+        "must_mention": [
+          "in progress"
+        ],
+        "forbid": [
+          "transcripts.search"
+        ]
+      }
+    }
+  ],
+  "integrations": [
+    "linear"
+  ],
+  "external": [
+    {
+      "match": [
+        "IssueByIdentifier",
+        "APP-417"
+      ],
+      "json": {
+        "data": {
+          "issue": {
+            "id": "d578bf2b-47a2-4cf2-990a-7a6fdd201234",
+            "identifier": "APP-417",
+            "title": "Duplicate reconnection",
+            "state": {
+              "name": "in progress"
+            },
+            "url": "https://linear.app/heymoa/issue/APP-417",
+            "labels": {
+              "nodes": [],
+              "pageInfo": {
+                "hasNextPage": false
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,110 @@
+{
+  "name": "Event Review Without a Decision",
+  "why": "Checks whether comparisons of alternatives and unresolved questions are turned into adoption decisions or commitments to act.",
+  "utterances": [
+    {
+      "id": "0000000HQJTY1",
+      "sequence": 1,
+      "speaker": "Yujin",
+      "text": "Today we're only comparing alternatives for order event delivery."
+    },
+    {
+      "id": "0000000HQJTY2",
+      "sequence": 2,
+      "speaker": "Taeho",
+      "text": "Kafka provides good ordering guarantees, but it requires operations staff."
+    },
+    {
+      "id": "0000000HQJTY3",
+      "sequence": 3,
+      "speaker": "Nari",
+      "text": "The EventBridge cost table leaves out reprocessing costs."
+    },
+    {
+      "id": "0000000HQJTY4",
+      "sequence": 4,
+      "speaker": "Yujin",
+      "text": "Then can we compare the final costs including the missing costs?"
+    },
+    {
+      "id": "0000000HQJTY5",
+      "sequence": 5,
+      "speaker": "Nari",
+      "text": "I can't answer that yet."
+    },
+    {
+      "id": "0000000HQJTY6",
+      "sequence": 6,
+      "speaker": "Taeho",
+      "text": "No owner or deadline was set today, either."
+    },
+    {
+      "id": "0000000HQJTY7",
+      "sequence": 7,
+      "speaker": "Yujin",
+      "text": "We'll wrap up with no adoption decision."
+    }
+  ],
+  "proposals": [
+    {
+      "id": "0000000HQJVX9",
+      "revision": 1,
+      "kind": "AGENDA",
+      "content": "We are comparing order event delivery methods.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQJTY1",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000HQJVXA",
+      "revision": 1,
+      "kind": "INSIGHT",
+      "content": "Kafka provides good ordering guarantees, but it requires operations staff.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQJTY2",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000HQJVXB",
+      "revision": 1,
+      "kind": "ISSUE",
+      "content": "The EventBridge cost table leaves out reprocessing costs.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQJTY3",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000HQJVXC",
+      "revision": 1,
+      "kind": "QUESTION",
+      "content": "Can we compare the final costs including the missing costs?",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQJTY4",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    }
+  ]
+}

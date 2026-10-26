@@ -22,21 +22,10 @@ __all__ = [
     "stamp",
 ]
 
-NOTHING_FOUND = (
-    "검색한 범위에서 대목을 찾지 못했습니다. 0건은 그런 말이 없었다는 뜻이 아닙니다. "
-    "새 항목·인용 위치·관계·미확인 회의처럼 구체적인 단서가 있을 때만 그 범위를 확인합니다. "
-    "단서가 없으면 표현만 바꿔 재검색하거나 다른 자료를 모두 읽지 않고 확인한 범위를 보고합니다."
-)
-
-LINES_FOUND = (
-    "질의에 맞는 말을 찾은 조각마다 한 줄씩, 회의마다 관련도 순서로 실었습니다. 긴 줄은 잘렸습니다. "
-    "앞뒤 발언과 전문은 transcript_hop 에 그 줄의 회의 번호와 시각, 찾는 것을 주어 읽습니다. "
-    "같은 것에 대한 말이 여러 번이면 시각이 늦은 것이 지금 기준입니다."
-)
-LINES_OMITTED = (
-    "글자 상한에 걸려 {count}개 줄은 싣지 않았습니다. 일부만 본 것이니, 질의를 좁히거나 "
-    "notes 로 회의를 좁혀 다시 찾습니다."
-)
+NOTHING_FOUND = "chat/transcripts/nothing_found"
+LINES_FOUND = "chat/transcripts/lines_found"
+LINES_OMITTED = "chat/transcripts/lines_omitted"
+"""검색 결과 안내의 문구 이름입니다. 본문은 `policies/phrases/<언어>.yml` 에 있습니다. 셋째는 `{count}` 를 채웁니다."""
 
 GAP = "…"
 """떨어진 구간 사이에 두는 줄입니다. 사이에 실리지 않은 발언이 있다는 표시입니다."""

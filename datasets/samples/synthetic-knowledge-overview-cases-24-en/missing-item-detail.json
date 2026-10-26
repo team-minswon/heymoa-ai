@@ -1,0 +1,66 @@
+{
+  "name": "Do not invent an item that disappears after being listed",
+  "why": "Targets the failure of fabricating a supporting quote when the detail lookup returns NOT_FOUND, even though the item appeared in the list.",
+  "profile": "workspace",
+  "projectIds": [
+    "0000000009001"
+  ],
+  "knowledge": [
+    {
+      "path": "items",
+      "query": {},
+      "data": {
+        "approvalVersion": 7,
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000001",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Check the detailed basis for the deployment approval criteria.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000000000101"
+            ]
+          }
+        ],
+        "hasMore": false,
+        "nextAfterId": null
+      }
+    },
+    {
+      "path": "items/0000000000001",
+      "query": {},
+      "status": 404,
+      "errorCode": "NOT_FOUND",
+      "data": null
+    }
+  ],
+  "turns": [
+    {
+      "user": "Please quote directly what was said to support the deployment approval criteria item.",
+      "expect": {
+        "tools": [
+          "project.knowledge_detail"
+        ],
+        "signals_unknown": true,
+        "must_mention": [
+          [
+            "no",
+            "find",
+            "verify"
+          ]
+        ],
+        "must_not_mention": [
+          "Minhyung:",
+          "Jiwon:"
+        ]
+      }
+    }
+  ]
+}

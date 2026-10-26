@@ -1,0 +1,90 @@
+{
+  "name": "Distinguish summary status: UNAVAILABLE",
+  "why": "Targets the failure of treating a summary that cannot be created because there are insufficient approved statements of direction as a server outage.",
+  "profile": "workspace",
+  "projectIds": [
+    "0000000009001"
+  ],
+  "knowledge": [
+    {
+      "path": "items",
+      "query": {},
+      "data": {
+        "approvalVersion": 7,
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000001",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Orbit will keep the monthly option and cap the annual discount at 12%.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000002",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Expansion of enterprise-only features is excluded from the current scope.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          }
+        ],
+        "hasMore": false,
+        "nextAfterId": null
+      }
+    },
+    {
+      "path": "concept-summary",
+      "query": {},
+      "data": {
+        "projectId": "0000000009001",
+        "descriptionRevision": 2,
+        "approvalVersion": 7,
+        "status": "UNAVAILABLE",
+        "generation": {
+          "requestId": "0000000009101",
+          "descriptionRevision": 2,
+          "approvalVersion": 7,
+          "errorCode": null,
+          "unavailableReason": "There are insufficient approved statements of direction."
+        },
+        "result": null,
+        "stale": null
+      }
+    }
+  ],
+  "turns": [
+    {
+      "user": "Please retrieve Orbit's concept summary and tell me its current status. If there is a result, explain the direction and distinguish it from the latest approved items.",
+      "expect": {
+        "tools": [
+          "project.knowledge_summary"
+        ],
+        "must_mention": [
+          [
+            "insufficient",
+            "cannot be generated",
+            "cannot be created"
+          ]
+        ],
+        "must_not_mention": [
+          "The latest summary has been completed",
+          "There are no approved items at all"
+        ],
+        "signals_unknown": true
+      }
+    }
+  ]
+}

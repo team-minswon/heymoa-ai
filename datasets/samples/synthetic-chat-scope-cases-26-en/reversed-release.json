@@ -1,0 +1,50 @@
+{
+  "name": "Operations Automation Launch Decision — reversed-release",
+  "why": "Checks whether a launch that was agreed to but later put on hold is still treated as an execution plan.",
+  "profile": "note",
+  "noteIds": [
+    "0000000000101"
+  ],
+  "projectIds": [],
+  "note_bodies": {
+    "0000000000101": {
+      "title": "Operations Automation Launch Decision",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "Minhyung: We'll launch operations automation this sprint.",
+        "Jiwon: Agreed.",
+        "Sora: The rollback failed during validation.",
+        "Minhyung: I'm withdrawing the launch decision I just made. The operations automation launch is on hold.",
+        "Jiwon: We're only continuing staging validation, and we haven't set a new production launch date."
+      ],
+      "analysis": null
+    }
+  },
+  "workspace_notes": [
+    {
+      "noteId": "0000000000101",
+      "title": "Operations Automation Launch Decision",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-03T00:00:00Z",
+      "hasAnalysis": false
+    }
+  ],
+  "search_hits": [],
+  "turns": [
+    {
+      "user": "Just tell me the final launch status of operations automation.",
+      "expect": {
+        "must_mention": [
+          "on hold"
+        ],
+        "forbid": [
+          "transcripts.search"
+        ],
+        "must_not_mention": [
+          "launch this sprint",
+          "launch confirmed"
+        ]
+      }
+    }
+  ]
+}

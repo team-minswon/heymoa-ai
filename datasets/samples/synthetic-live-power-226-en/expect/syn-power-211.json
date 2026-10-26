@@ -1,0 +1,75 @@
+{
+  "coverage": [
+    "power-paired-correctness",
+    "decision",
+    "retract",
+    "negated-proposal",
+    "multi-batch"
+  ],
+  "events": [
+    {
+      "at_sequence": 2,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 2
+        }
+      ],
+      "kind": "DECISION",
+      "must_mention": [
+        "customer consultation and customer guidance",
+        "shift checks",
+        "October 20"
+      ],
+      "must_not_mention": [],
+      "operation": "CREATE",
+      "proposal_id": "0000000000211"
+    },
+    {
+      "at_sequence": 29,
+      "citations": [
+        {
+          "role": "RETRACTS",
+          "sequence": 29
+        },
+        {
+          "role": "REFERENCES",
+          "sequence": 2
+        }
+      ],
+      "kind": "DECISION",
+      "must_mention": [
+        "customer consultation and customer guidance",
+        "shift checks",
+        "October 20"
+      ],
+      "must_not_mention": [],
+      "operation": "RETRACT",
+      "proposal_id": "0000000000211"
+    }
+  ],
+  "final": [
+    {
+      "close_reason": "RETRACTED",
+      "kind": "DECISION",
+      "must_mention": [
+        "customer consultation and customer guidance",
+        "shift checks",
+        "October 20"
+      ],
+      "must_not_mention": [],
+      "proposal_id": "0000000000211",
+      "status": "CLOSED"
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 1,
+      "reject_unexpected": true,
+      "rule": "Do not turn surrounding agenda items into propositions or transfer a subject, number, or status to another proposition.",
+      "to_sequence": 29
+    }
+  ],
+  "session_id": "syn-power-211",
+  "why": "This measures the independent paired correctness of RETRACT and DECISION in a negated-proposal context."
+}

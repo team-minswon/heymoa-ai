@@ -1,0 +1,10 @@
+{
+  "case_id": "recover-missing-issue",
+  "consumer": "For manual trace validation. The current ChatCase loader and default grader do not read this file.",
+  "turn": 1,
+  "ordered_tools": [
+    "linear.search_issues",
+    "notes.read"
+  ],
+  "first_result_failed": true
+}

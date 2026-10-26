@@ -1,0 +1,30 @@
+{
+  "case_id": "cycle-pair",
+  "why": "The frontier order and termination reason cannot be expressed with the existing chat grading keys. They are verified by connecting the Product Explorer to an HTTP stub; the chat loader is not read.",
+  "traversals": [
+    {
+      "start": [
+        {
+          "type": "APPROVED",
+          "itemId": "0001100000001",
+          "revision": 1
+        }
+      ],
+      "direction": "OUTGOING",
+      "depth": 3,
+      "expected_frontiers": [
+        [
+          "0001100000001"
+        ],
+        [
+          "0001100000002"
+        ]
+      ],
+      "outcome": "COMPLETE",
+      "relation_ids": [
+        "0001100000100",
+        "0001100000101"
+      ]
+    }
+  ]
+}

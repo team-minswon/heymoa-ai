@@ -1,0 +1,68 @@
+{
+  "name": "Search Cache Finalization Meeting",
+  "why": "Catches failures where the assistant reads only one of the two notes and mixes up the owner or scope before and after the change.",
+  "profile": "workspace",
+  "coverage": [
+    "cross-note-compare"
+  ],
+  "workspace_notes": [
+    {
+      "noteId": "0000000000101",
+      "title": "Search Cache Draft Meeting",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-22T00:00:00Z",
+      "hasAnalysis": false
+    },
+    {
+      "noteId": "0000000000102",
+      "title": "Search Cache Finalization Meeting",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-21T00:00:00Z",
+      "hasAnalysis": false
+    }
+  ],
+  "note_bodies": {
+    "0000000000101": {
+      "title": "Search Cache Draft Meeting",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "Seoyeon: The draft proposes caching the entire product response for 60 seconds.",
+        "Doyun: It would be a problem if price updates were delayed."
+      ],
+      "analysis": null
+    },
+    "0000000000102": {
+      "title": "Search Cache Finalization Meeting",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "Seoyeon: We've decided to cache only the product ID list for 120 seconds.",
+        "Hana: We read the price from the source every time."
+      ],
+      "analysis": null
+    }
+  },
+  "turns": [
+    {
+      "user": "Please read both the Search Cache Draft Meeting and the Search Cache Finalization Meeting, then compare how the cache target and TTL changed.",
+      "expect": {
+        "must_mention": [
+          "60 seconds",
+          "120 seconds",
+          "price",
+          "product ID"
+        ],
+        "tools": [
+          "notes.read"
+        ],
+        "tool_args": {
+          "notes.read": [
+            "N1"
+          ]
+        },
+        "forbid": [],
+        "signals_unknown": false,
+        "pairs": []
+      }
+    }
+  ]
+}

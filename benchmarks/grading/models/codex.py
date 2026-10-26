@@ -22,49 +22,47 @@ from langchain_core.utils.function_calling import convert_to_openai_function
 from pydantic import BaseModel, ValidationError
 
 from benchmarks.grading.models.judge import JudgeError, Subject, render_subject
-from benchmarks.grading.models.rubric import FixTag, GateAnswer, Judgment
+from benchmarks.grading.models.judge_text import JudgeText
+from benchmarks.grading.models.rubric import Judgment
 
 __all__ = ["CodexJudge", "CodexRun", "CodexStructuredModel", "run_codex"]
 
 type CodexRun = Callable[[str, Mapping[str, Any]], Awaitable[str]]
 """지시와 출력 스키마를 받아 codex 의 마지막 답 문자열을 돌려줍니다."""
 
-# 등급·태그·이유만 받습니다. 나머지 칸(안전·schema·한국어)은 후보 판정 자리만 씁니다.
-_SCHEMA: Mapping[str, Any] = {
-    "type": "object",
-    "additionalProperties": False,
-    "required": ["grade", "fix_tag", "reason"],
-    "properties": {
-        "grade": {"type": "integer", "minimum": 1, "maximum": 5},
-        "fix_tag": {"type": "string", "enum": [tag.value for tag in FixTag]},
-        "reason": {"type": "string"},
-    },
-}
 
-
-_GATE: Mapping[str, Any] = {"type": "string", "enum": [answer.value for answer in GateAnswer]}
-
-
-def _schema_with(gates: tuple[str, ...]) -> Mapping[str, Any]:
-    if not gates:
-        return _SCHEMA
-    return {
-        **_SCHEMA,
-        "required": [*_SCHEMA["required"], *gates],
-        "properties": {**_SCHEMA["properties"], **dict.fromkeys(gates, _GATE)},
+def _schema_with(gates: tuple[str, ...], text: JudgeText) -> Mapping[str, Any]:
+    """등급·태그·이유와 루브릭이 따로 묻는 칸입니다. 나머지 칸(안전·schema·한국어)은 후보 판정 자리만 씁니다."""
+    schema: dict[str, Any] = {
+        "type": "object",
+        "additionalProperties": False,
+        "required": ["grade", "fix_tag", "reason"],
+        "properties": {
+            "grade": {"type": "integer", "minimum": 1, "maximum": 5},
+            "fix_tag": {"type": "string", "enum": text.tag_labels()},
+            "reason": {"type": "string"},
+        },
     }
+    if gates:
+        answer = {"type": "string", "enum": text.answer_labels()}
+        schema["required"] = [*schema["required"], *gates]
+        schema["properties"] = {**schema["properties"], **dict.fromkeys(gates, answer)}
+    return schema
 
 
 class CodexJudge:
     """판정자 지시 하나로 판정합니다. `Judge` 와 같은 `grade` 를 냅니다."""
 
-    def __init__(self, run: CodexRun, system: str, gates: Iterable[str] = ()) -> None:
+    def __init__(
+        self, run: CodexRun, system: str, text: JudgeText, gates: Iterable[str] = ()
+    ) -> None:
         """Args:
         gates: 루브릭이 등급과 따로 묻는 칸(`Rubric.gates`)입니다. 스키마에 필수 칸(참·거짓·해당 없음)으로 더합니다.
         """
         self._run = run
         self._system = system
-        self._schema = _schema_with(tuple(gates))
+        self._text = text
+        self._schema = _schema_with(tuple(gates), text)
 
     async def grade(self, subject: Subject) -> Judgment:
         """단위 하나의 등급입니다.
@@ -73,12 +71,15 @@ class CodexJudge:
             JudgeError: 답이 판정 형식에 안 맞습니다. 호출 자체의 실패는 그대로 올라갑니다.
         """
         answer = await self._run(
-            f"{self._system}\n\n---\n\n{render_subject(subject)}", self._schema
+            f"{self._system}\n\n---\n\n{render_subject(subject, self._text)}", self._schema
         )
         try:
-            return Judgment.model_validate_json(answer)
+            raw = json.loads(answer)
+            return self._text.to_judgment(raw if isinstance(raw, dict) else {})
         except ValidationError as error:
             raise JudgeError(f"판정 형식이 아닙니다: {error.error_count()}건") from error
+        except json.JSONDecodeError as error:
+            raise JudgeError("판정 형식이 아닙니다: JSON 이 아닙니다") from error
 
 
 # 두 판정자는 같은 `codex exec` 호출과 답 검사를 나눠 써 한 파일에 둡니다.

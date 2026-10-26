@@ -1,0 +1,279 @@
+{
+  "name": "Trace the three outgoing replacement steps from the staging-first decision and explain the reason for each reversal.",
+  "why": "Catches failures that mistake the initial constraint for the latest reason across three reversals of the deployment decision.",
+  "profile": "workspace",
+  "projectIds": [
+    "0000800000900"
+  ],
+  "knowledge": [
+    {
+      "path": "items",
+      "query": {
+        "workspaceId": "0W0RKSPACE001",
+        "requestedBy": "0MEMBER000001"
+      },
+      "data": {
+        "approvalVersion": 7,
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000800000001",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Prioritize staging automation.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          }
+        ],
+        "hasMore": false,
+        "nextAfterId": null
+      }
+    },
+    {
+      "path": "relations",
+      "query": {
+        "workspaceId": "0W0RKSPACE001",
+        "requestedBy": "0MEMBER000001",
+        "approvalVersion": "7",
+        "itemId": [
+          "0000800000001"
+        ],
+        "direction": "OUTGOING",
+        "hops": "1",
+        "limit": "50"
+      },
+      "data": {
+        "approvalVersion": 7,
+        "relations": [
+          {
+            "current": true,
+            "id": "0000800000100",
+            "source": {
+              "type": "APPROVED",
+              "itemId": "0000800000001",
+              "revision": 1
+            },
+            "target": {
+              "type": "APPROVED",
+              "itemId": "0000800000002",
+              "revision": 1
+            },
+            "kind": "REPLACES",
+            "label": "replaces",
+            "definitionVersion": 1,
+            "reason": "Jiwon changed the priority because there was no operations approver.",
+            "conditions": null,
+            "evidence": [],
+            "hop": 1
+          }
+        ],
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000800000001",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Prioritize staging automation.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000800000002",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Prioritize production automation.",
+            "current": false,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          }
+        ],
+        "truncated": false,
+        "truncatedAtHop": null
+      }
+    },
+    {
+      "path": "relations",
+      "query": {
+        "workspaceId": "0W0RKSPACE001",
+        "requestedBy": "0MEMBER000001",
+        "approvalVersion": "7",
+        "itemId": [
+          "0000800000002"
+        ],
+        "direction": "OUTGOING",
+        "hops": "1",
+        "limit": "50"
+      },
+      "data": {
+        "approvalVersion": 7,
+        "relations": [
+          {
+            "current": true,
+            "id": "0000800000101",
+            "source": {
+              "type": "APPROVED",
+              "itemId": "0000800000002",
+              "revision": 1
+            },
+            "target": {
+              "type": "APPROVED",
+              "itemId": "0000800000003",
+              "revision": 1
+            },
+            "kind": "REPLACES",
+            "label": "replaces",
+            "definitionVersion": 1,
+            "reason": "Minhyung adjusted the plan to fit the limit of two concurrent runner jobs.",
+            "conditions": null,
+            "evidence": [],
+            "hop": 1
+          }
+        ],
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000800000002",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Prioritize production automation.",
+            "current": false,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000800000003",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Automate all environments simultaneously.",
+            "current": false,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          }
+        ],
+        "truncated": false,
+        "truncatedAtHop": null
+      }
+    },
+    {
+      "path": "relations",
+      "query": {
+        "workspaceId": "0W0RKSPACE001",
+        "requestedBy": "0MEMBER000001",
+        "approvalVersion": "7",
+        "itemId": [
+          "0000800000003"
+        ],
+        "direction": "OUTGOING",
+        "hops": "1",
+        "limit": "50"
+      },
+      "data": {
+        "approvalVersion": 7,
+        "relations": [
+          {
+            "current": true,
+            "id": "0000800000102",
+            "source": {
+              "type": "APPROVED",
+              "itemId": "0000800000003",
+              "revision": 1
+            },
+            "target": {
+              "type": "APPROVED",
+              "itemId": "0000800000004",
+              "revision": 1
+            },
+            "kind": "REPLACES",
+            "label": "replaces",
+            "definitionVersion": 1,
+            "reason": "A queue of 11 manual deployments had built up, changing the plan to defer automation.",
+            "conditions": null,
+            "evidence": [],
+            "hop": 1
+          }
+        ],
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000800000003",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Automate all environments simultaneously.",
+            "current": false,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000800000004",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Defer deployment automation until next quarter.",
+            "current": false,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          }
+        ],
+        "truncated": false,
+        "truncatedAtHop": null
+      }
+    }
+  ],
+  "turns": [
+    {
+      "user": "Trace the three outgoing replacement steps from the staging-first decision and explain the reason for each reversal.",
+      "expect": {
+        "must_mention": [
+          "no operations approver",
+          "two",
+          "11"
+        ],
+        "must_not_mention": [],
+        "must_not_match": [],
+        "tools": [
+          "project.knowledge_graph"
+        ],
+        "forbid": [],
+        "tool_args": {
+          "project.knowledge_graph": [
+            "OUTGOING"
+          ]
+        },
+        "signals_unknown": false,
+        "pairs": []
+      }
+    }
+  ]
+}

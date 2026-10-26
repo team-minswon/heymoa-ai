@@ -1,0 +1,200 @@
+{
+  "name": "From the deployment wrap-up report, tell me only the completed tasks one outgoing relationship hop away, with their reasons.",
+  "why": "Catches the failure of counting completed and canceled branches as the same completed work.",
+  "profile": "workspace",
+  "projectIds": [
+    "0001000000900"
+  ],
+  "knowledge": [
+    {
+      "path": "items",
+      "query": {
+        "workspaceId": "0W0RKSPACE001",
+        "requestedBy": "0MEMBER000001"
+      },
+      "data": {
+        "approvalVersion": 7,
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001000000001",
+              "revision": 1
+            },
+            "kind": "STATUS_REPORT",
+            "content": "Jiwon reported the deployment wrap-up results.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001000000002",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "Task to clean up the rollback script.",
+            "current": true,
+            "taskStatus": "COMPLETED",
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001000000003",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "Task to write the manual deployment guide.",
+            "current": true,
+            "taskStatus": "CANCELLED",
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          }
+        ],
+        "hasMore": false,
+        "nextAfterId": null
+      }
+    },
+    {
+      "path": "relations",
+      "query": {
+        "workspaceId": "0W0RKSPACE001",
+        "requestedBy": "0MEMBER000001",
+        "approvalVersion": "7",
+        "itemId": [
+          "0001000000001"
+        ],
+        "direction": "OUTGOING",
+        "hops": "1",
+        "limit": "50"
+      },
+      "data": {
+        "approvalVersion": 7,
+        "relations": [
+          {
+            "current": true,
+            "id": "0001000000100",
+            "source": {
+              "type": "APPROVED",
+              "itemId": "0001000000001",
+              "revision": 1
+            },
+            "target": {
+              "type": "APPROVED",
+              "itemId": "0001000000002",
+              "revision": 1
+            },
+            "kind": "COMPLETES",
+            "label": "Completed",
+            "definitionVersion": 1,
+            "reason": "The recovery test passed four times, so the rollback task was completed.",
+            "conditions": null,
+            "evidence": [],
+            "hop": 1
+          },
+          {
+            "current": true,
+            "id": "0001000000101",
+            "source": {
+              "type": "APPROVED",
+              "itemId": "0001000000001",
+              "revision": 1
+            },
+            "target": {
+              "type": "APPROVED",
+              "itemId": "0001000000003",
+              "revision": 1
+            },
+            "kind": "CANCELS",
+            "label": "Canceled",
+            "definitionVersion": 1,
+            "reason": "The manual guide was canceled because the switch to automation made it unnecessary.",
+            "conditions": null,
+            "evidence": [],
+            "hop": 1
+          }
+        ],
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001000000001",
+              "revision": 1
+            },
+            "kind": "STATUS_REPORT",
+            "content": "Jiwon reported the deployment wrap-up results.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001000000002",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "Task to clean up the rollback script.",
+            "current": true,
+            "taskStatus": "COMPLETED",
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001000000003",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "Task to write the manual deployment guide.",
+            "current": true,
+            "taskStatus": "CANCELLED",
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          }
+        ],
+        "truncated": false,
+        "truncatedAtHop": null
+      }
+    }
+  ],
+  "turns": [
+    {
+      "user": "From the deployment wrap-up report, tell me only the completed tasks one outgoing relationship hop away, with their reasons.",
+      "expect": {
+        "must_mention": [
+          "rollback",
+          "four times",
+          "Completed"
+        ],
+        "must_not_mention": [
+          "guide"
+        ],
+        "must_not_match": [],
+        "tools": [
+          "project.knowledge_graph"
+        ],
+        "forbid": [],
+        "tool_args": {
+          "project.knowledge_graph": [
+            "OUTGOING"
+          ]
+        },
+        "signals_unknown": false,
+        "pairs": []
+      }
+    }
+  ]
+}

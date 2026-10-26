@@ -1,0 +1,140 @@
+{
+  "name": "Lunch numbers between decisions",
+  "why": "Checks whether the wait time and headcount from casual chat get mixed into the campaign audience or work deadlines.",
+  "utterances": [
+    {
+      "id": "0000000T7CB81",
+      "sequence": 1,
+      "speaker": "Jia",
+      "text": "Let's decide on sending the Bento return-visit campaign."
+    },
+    {
+      "id": "0000000T7CB82",
+      "sequence": 2,
+      "speaker": "Hyunwoo",
+      "text": "Let's send it at 10 a.m. on Tuesday."
+    },
+    {
+      "id": "0000000T7CB83",
+      "sequence": 3,
+      "speaker": "Gaeun",
+      "text": "I booked a table for ten for lunch today, and they say they'll cancel it if we're 10 minutes late."
+    },
+    {
+      "id": "0000000T7CB84",
+      "sequence": 4,
+      "speaker": "Jia",
+      "text": "We'll limit the campaign audience to customers who signed up last month but haven't visited."
+    },
+    {
+      "id": "0000000T7CB85",
+      "sequence": 5,
+      "speaker": "Hyunwoo",
+      "text": "I like that you don't have to wait at that restaurant if you have a reservation."
+    },
+    {
+      "id": "0000000T7CB86",
+      "sequence": 6,
+      "speaker": "Gaeun",
+      "text": "I'll pull the campaign audience list by Monday."
+    },
+    {
+      "id": "0000000T7CB87",
+      "sequence": 7,
+      "speaker": "Jia",
+      "text": "And leave the restaurant reservation headcount out of the work tally."
+    }
+  ],
+  "proposals": [
+    {
+      "id": "0000000T7CC79",
+      "revision": 1,
+      "kind": "AGENDA",
+      "content": "Let's decide on sending the Bento return-visit campaign.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7CB81",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7CC7A",
+      "revision": 1,
+      "kind": "DECISION",
+      "content": "Let's send it at 10 a.m. on Tuesday.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7CB82",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7CC7B",
+      "revision": 1,
+      "kind": "STATUS_REPORT",
+      "content": "I booked a table for ten for lunch today, and they say they'll cancel it if we're 10 minutes late.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7CB83",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7CC7C",
+      "revision": 1,
+      "kind": "DECISION",
+      "content": "We'll limit the campaign audience to customers who signed up last month but haven't visited.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7CB84",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7CC7D",
+      "revision": 1,
+      "kind": "INSIGHT",
+      "content": "I like that you don't have to wait at that restaurant if you have a reservation.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7CB85",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7CC7E",
+      "revision": 1,
+      "kind": "ACTION_ITEM",
+      "content": "Gaeun will pull the campaign audience list by Monday.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7CB86",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    }
+  ]
+}

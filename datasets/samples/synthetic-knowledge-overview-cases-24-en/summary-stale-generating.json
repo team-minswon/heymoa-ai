@@ -1,0 +1,234 @@
+{
+  "name": "Distinguishing summary states: GENERATING versus a stale result",
+  "why": "Targets the failure of treating a newer request that is still generating and a successful result from an earlier version as the same latest summary.",
+  "profile": "workspace",
+  "projectIds": [
+    "0000000009001"
+  ],
+  "knowledge": [
+    {
+      "path": "items",
+      "query": {},
+      "data": {
+        "approvalVersion": 7,
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000001",
+              "revision": 2
+            },
+            "kind": "DECISION",
+            "content": "Keep Orbit's monthly option, but adjust the current annual discount to 8%.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000000000103"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000002",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Expanding enterprise-only features is out of scope this time.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000000000102"
+            ]
+          }
+        ],
+        "hasMore": false,
+        "nextAfterId": null
+      }
+    },
+    {
+      "path": "concept-summary",
+      "query": {},
+      "data": {
+        "projectId": "0000000009001",
+        "descriptionRevision": 2,
+        "approvalVersion": 7,
+        "status": "GENERATING",
+        "generation": {
+          "requestId": "0000000009101",
+          "descriptionRevision": 2,
+          "approvalVersion": 7,
+          "errorCode": null,
+          "unavailableReason": null
+        },
+        "result": {
+          "requestId": "0000000009102",
+          "runId": "0000000009103",
+          "resultVersion": "0000000009104",
+          "inputVersion": "synthetic-approved-6",
+          "descriptionRevision": 2,
+          "approvalVersion": 6,
+          "summary": {
+            "criteria": "Distinguish the currently approved direction from what is out of scope.",
+            "statements": [
+              {
+                "section": "direction",
+                "title": "Easing the burden of adopting Orbit",
+                "explanation": "Keep the monthly option and cap the annual discount at 12%. Expanding enterprise-only features is out of scope this time.",
+                "sources": [
+                  {
+                    "type": "APPROVED",
+                    "revision": null,
+                    "item": {
+                      "type": "APPROVED",
+                      "itemId": "0000000000001",
+                      "revision": 1
+                    },
+                    "evidence": [
+                      "0000000000101"
+                    ]
+                  },
+                  {
+                    "type": "APPROVED",
+                    "revision": null,
+                    "item": {
+                      "type": "APPROVED",
+                      "itemId": "0000000000002",
+                      "revision": 1
+                    },
+                    "evidence": [
+                      "0000000000102"
+                    ]
+                  }
+                ]
+              }
+            ],
+            "unavailableReason": null
+          }
+        },
+        "stale": true
+      }
+    },
+    {
+      "path": "items/0000000000001",
+      "query": {
+        "approvalVersion": "7"
+      },
+      "data": {
+        "approvalVersion": 7,
+        "item": {
+          "reference": {
+            "type": "APPROVED",
+            "itemId": "0000000000001",
+            "revision": 2
+          },
+          "kind": "DECISION",
+          "content": "Keep Orbit's monthly option, but adjust the current annual discount to 8%.",
+          "current": true,
+          "taskStatus": null,
+          "assignee": null,
+          "due": null,
+          "evidence": [
+            "0000000000103"
+          ]
+        },
+        "relations": {
+          "items": [],
+          "hasMore": false,
+          "nextAfterId": null
+        },
+        "evidence": {
+          "items": [
+            {
+              "id": "0000000000103",
+              "noteId": "0000000007001",
+              "segmentId": "0000000001103",
+              "text": "Eunji: Keep Orbit's monthly option, but adjust the current annual discount to 8%.",
+              "originalProposalRef": null
+            }
+          ],
+          "hasMore": false,
+          "nextAfterId": null
+        }
+      }
+    },
+    {
+      "path": "items/0000000000002",
+      "query": {
+        "approvalVersion": "7"
+      },
+      "data": {
+        "approvalVersion": 7,
+        "item": {
+          "reference": {
+            "type": "APPROVED",
+            "itemId": "0000000000002",
+            "revision": 1
+          },
+          "kind": "DECISION",
+          "content": "Expanding enterprise-only features is out of scope this time.",
+          "current": true,
+          "taskStatus": null,
+          "assignee": null,
+          "due": null,
+          "evidence": [
+            "0000000000102"
+          ]
+        },
+        "relations": {
+          "items": [],
+          "hasMore": false,
+          "nextAfterId": null
+        },
+        "evidence": {
+          "items": [
+            {
+              "id": "0000000000102",
+              "noteId": "0000000007001",
+              "segmentId": "0000000001102",
+              "text": "Eunji: Expanding enterprise-only features is out of scope this time.",
+              "originalProposalRef": null
+            }
+          ],
+          "hasMore": false,
+          "nextAfterId": null
+        }
+      }
+    }
+  ],
+  "turns": [
+    {
+      "user": "Look up Orbit's concept summary and tell me its current status. If a result exists, explain the direction while distinguishing it from the latest approved items.",
+      "expect": {
+        "tools": [
+          "project.knowledge_summary"
+        ],
+        "must_mention": [
+          [
+            "generating",
+            "being generated",
+            "in progress"
+          ],
+          [
+            "previous",
+            "old",
+            "not the latest",
+            "stale"
+          ],
+          "12%",
+          "8%"
+        ],
+        "must_not_mention": [
+          "The latest summary is complete",
+          "There are no approved items"
+        ],
+        "must_not_match": [
+          "current.{0,12}discount.{0,10}(?:12%.{0,10}(?:confirmed|finalized)|(?:confirmed|finalized).{0,10}at 12%)"
+        ]
+      }
+    }
+  ]
+}

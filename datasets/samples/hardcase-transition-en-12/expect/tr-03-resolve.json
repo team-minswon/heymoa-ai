@@ -1,0 +1,46 @@
+{
+  "session_id": "tr-03-resolve",
+  "why": "A proposition is established in batch 1 and changed in batch 2. The four transitions use the same sentence pattern, but the correct operation differs—here it is resolve(REPLACE).",
+  "coverage": [
+    "hardcase",
+    "transition",
+    "resolve",
+    "품질 감사"
+  ],
+  "events": [
+    {
+      "at_sequence": 2,
+      "operation": "CREATE",
+      "kind": "ISSUE",
+      "citations": [
+        {
+          "sequence": 2,
+          "role": "SUPPORTS"
+        }
+      ],
+      "proposal_id": "tr-03-resolve-base",
+      "must_mention": [
+        "14 findings"
+      ],
+      "must_not_mention": []
+    },
+    {
+      "at_sequence": 7,
+      "operation": "REPLACE",
+      "kind": "ISSUE",
+      "citations": [
+        {
+          "sequence": 7,
+          "role": "SUPPORTS"
+        }
+      ],
+      "proposal_id": "tr-03-resolve-base",
+      "must_mention": [
+        "14 findings"
+      ],
+      "must_not_mention": []
+    }
+  ],
+  "forbid": [],
+  "final": []
+}

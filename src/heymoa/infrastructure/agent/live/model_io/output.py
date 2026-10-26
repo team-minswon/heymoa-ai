@@ -51,6 +51,7 @@ from pydantic import (
 )
 
 from heymoa.domain.value_objects.change import MAX_CITATIONS
+from heymoa.infrastructure.agent.live.model_io.phrases import LivePhrases
 
 STRICT = ConfigDict(extra="forbid", strict=True)
 
@@ -145,7 +146,11 @@ def _array_schema(ref: str, max_items: int) -> JsonSchema:
 
 @lru_cache(maxsize=8)
 def _schema(
-    max_batch_lines: int, max_slots: int, max_items: int, max_window_lines: int
+    max_batch_lines: int,
+    max_slots: int,
+    max_items: int,
+    max_window_lines: int,
+    phrases: LivePhrases,
 ) -> JsonSchema:
     lines = list(range(1, max_batch_lines + 1))
     slots = list(range(1, max_slots + 1))
@@ -154,11 +159,17 @@ def _schema(
         {
             "role": {"type": "string", "enum": _ROLES},
             # 두 번호 공간이 헷갈릴 수 있는 자리라 남깁니다. 번호를 고르는 순간 읽힙니다.
-            "line": {"type": "integer", "enum": lines, "description": "BATCH_LINES의 번호입니다."},
+            "line": {"type": "integer", "enum": lines, "description": phrases.schema_batch_line},
         }
     )
     reference = _object_schema(
-        {"line": {"type": "integer", "enum": window_lines, "description": "WINDOW의 번호입니다."}}
+        {
+            "line": {
+                "type": "integer",
+                "enum": window_lines,
+                "description": phrases.schema_window_line,
+            }
+        }
     )
     create = _object_schema(
         {
@@ -178,7 +189,10 @@ def _schema(
             "mode": {"type": "string", "enum": _MODES},
             # 이 하나는 남깁니다. 필드가 nullable 인데 언제 null 인지는 이름으로 알 수 없고,
             # 값을 내는 바로 그 자리에서 알아야 합니다.
-            "content": {"type": ["string", "null"], "description": "REPLACE에만 값이 있습니다."},
+            "content": {
+                "type": ["string", "null"],
+                "description": phrases.schema_replace_content,
+            },
             "evidence": _array_schema("#/$defs/Evidence", MAX_CITATIONS) | {"minItems": 1},
             "references": _array_schema("#/$defs/Reference", MAX_CITATIONS),
         }
@@ -191,7 +205,7 @@ def _schema(
                 "type": "string",
                 # 강도가 `none` 이라 여기가 유일한 사고 자리입니다. 프롬프트의 판정 순서가
                 # 단계마다 무엇을 쓸지 지시하므로 여기서는 되풀이하지 않습니다.
-                "description": "먼저 채웁니다. 판정 순서 여섯 단계를 한 줄씩 씁니다.",
+                "description": phrases.schema_analysis,
             },
             "creates": _array_schema("#/$defs/Create", max_items),
             "updates": _array_schema("#/$defs/Update", max_items),
@@ -207,10 +221,14 @@ def _schema(
 
 
 def build_output_schema(
-    max_batch_lines: int, max_slots: int, max_items: int, max_window_lines: int
+    max_batch_lines: int,
+    max_slots: int,
+    max_items: int,
+    max_window_lines: int,
+    phrases: LivePhrases,
 ) -> JsonSchema:
-    """인자가 정책 상수뿐입니다 — 그래서 이 스키마는 **모든 cycle 에서 같습니다.**"""
-    return deepcopy(_schema(max_batch_lines, max_slots, max_items, max_window_lines))
+    """인자가 정책 상수와 조립 때 정한 문구뿐입니다 — 그래서 이 스키마는 **모든 cycle 에서 같습니다.**"""
+    return deepcopy(_schema(max_batch_lines, max_slots, max_items, max_window_lines, phrases))
 
 
 class CreateOutput(BaseModel):

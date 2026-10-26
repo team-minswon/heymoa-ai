@@ -21,6 +21,7 @@ from langchain_core.messages import AIMessage
 from sqlalchemy import create_engine, text
 
 from heymoa.infrastructure.rendering import notes
+from tests.factories.policies import PHRASES
 from tests.integration.conftest import chat_app, new_turn_id, notes_body, summary_body, turn_frames
 
 CHAT_ID = "0K9GVJT2C4Q2A"
@@ -220,7 +221,7 @@ async def test_컨텍스트_조회_실패에도_자료_실패를_싣고_message_
         events[0]["event"],
         events[-1]["event"],
         events[-1]["content"],
-        notes.INDEX_UNAVAILABLE in prompt,
+        notes.index_unavailable(PHRASES) in prompt,
         [request.url.path for request in server.calls],
     ) == (
         "message_start",

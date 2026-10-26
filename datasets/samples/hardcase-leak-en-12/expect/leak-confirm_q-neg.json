@@ -1,0 +1,68 @@
+{
+  "session_id": "leak-confirm_q-neg",
+  "why": "Statement-form confirmation questions are not items. The hard utterance and its paired utterance refer to the same subject and the same number; only their modality differs. Basis: prompts.yml, “Simple requests for information or questions that already contain the answer do not create new propositions.”",
+  "coverage": [
+    "hardcase",
+    "leak",
+    "confirm_q",
+    "negative"
+  ],
+  "events": [],
+  "forbid": [
+    {
+      "from_sequence": 1,
+      "to_sequence": 1,
+      "rule": "Meeting facilitation remarks are not items.",
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 2,
+      "to_sequence": 2,
+      "rule": "Acknowledgments are not items.",
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 3,
+      "to_sequence": 3,
+      "rule": "Statement-form confirmation questions are not items.",
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 4,
+      "to_sequence": 4,
+      "rule": "Acknowledgments are not items.",
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 5,
+      "to_sequence": 5,
+      "rule": "Statement-form confirmation questions are not items.",
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 6,
+      "to_sequence": 6,
+      "rule": "Acknowledgments are not items.",
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 7,
+      "to_sequence": 7,
+      "rule": "Statement-form confirmation questions are not items.",
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 8,
+      "to_sequence": 8,
+      "rule": "Acknowledgments are not items.",
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 9,
+      "to_sequence": 9,
+      "rule": "Statement-form confirmation questions are not items.",
+      "reject_unexpected": true
+    }
+  ],
+  "final": []
+}

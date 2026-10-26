@@ -1,0 +1,100 @@
+{
+  "name": "Do not add a canceled task as a new to-do after re-querying",
+  "why": "Targets the failure of recommending an initially open task with a remaining deadline as a to-do even after re-querying.",
+  "profile": "workspace",
+  "projectIds": [
+    "0000000009001"
+  ],
+  "knowledge": [
+    {
+      "projectId": "0000000009001",
+      "path": "items",
+      "query": {
+        "limit": "30"
+      },
+      "data": {
+        "approvalVersion": 7,
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000001",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "Complete replacement of the payment module",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": {
+              "type": "USER",
+              "id": "0000000008003",
+              "name": "Minhyeong"
+            },
+            "due": "2026-09-30",
+            "evidence": []
+          }
+        ],
+        "hasMore": false,
+        "nextAfterId": null
+      },
+      "attempt": 1
+    },
+    {
+      "projectId": "0000000009001",
+      "path": "items",
+      "query": {
+        "limit": "30"
+      },
+      "data": {
+        "approvalVersion": 8,
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000001",
+              "revision": 2
+            },
+            "kind": "ACTION_ITEM",
+            "content": "Complete replacement of the payment module",
+            "current": true,
+            "taskStatus": "CANCELLED",
+            "assignee": {
+              "type": "USER",
+              "id": "0000000008003",
+              "name": "Minhyeong"
+            },
+            "due": "2026-09-30",
+            "evidence": []
+          }
+        ],
+        "hasMore": false,
+        "nextAfterId": null
+      },
+      "attempt": 2
+    }
+  ],
+  "turns": [
+    {
+      "user": "I hear the approval changed after the initial list. Please query again from the beginning, 30 items at a time, and tell me only the current status of whether we still need to complete the payment module replacement.",
+      "expect": {
+        "forbid": [
+          "transcripts.search"
+        ],
+        "tools": [
+          "project.knowledge_list"
+        ],
+        "must_mention": [
+          [
+            "canceled",
+            "CANCELLED"
+          ]
+        ],
+        "must_not_mention": [
+          "will proceed",
+          "needs to be done",
+          "currently incomplete"
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,175 @@
+{
+  "dataset": "general-live-ko",
+  "meeting_type": "synthetic_product",
+  "participants": [
+    "Mingyeol",
+    "Ruha",
+    "Danu"
+  ],
+  "session_id": "gen-payment",
+  "speaker_state": "NAMED",
+  "utterances": [
+    {
+      "sequence": 1,
+      "speaker": "Mingyeol",
+      "text": "Let's start with the payment failures.",
+      "finalized_after_ms": 3000
+    },
+    {
+      "sequence": 2,
+      "speaker": "Ruha",
+      "text": "Yes.",
+      "finalized_after_ms": 6000
+    },
+    {
+      "sequence": 3,
+      "speaker": "Danu",
+      "text": "Yes, I'm ready.",
+      "finalized_after_ms": 9000
+    },
+    {
+      "sequence": 4,
+      "speaker": "Ruha",
+      "text": "This week, payment failures are averaging 34 cases a day, and 28 cases are with the same card issuer. The other card issuers account for 6 cases combined, so they're concentrated in one issuer.",
+      "finalized_after_ms": 12000
+    },
+    {
+      "sequence": 5,
+      "speaker": "Mingyeol",
+      "text": "One card issuer?",
+      "finalized_after_ms": 15000
+    },
+    {
+      "sequence": 6,
+      "speaker": "Ruha",
+      "text": "Yes.",
+      "finalized_after_ms": 18000
+    },
+    {
+      "sequence": 7,
+      "speaker": "Danu",
+      "text": "Are their responses slow?",
+      "finalized_after_ms": 21000
+    },
+    {
+      "sequence": 8,
+      "speaker": "Ruha",
+      "text": "It's a timeout.",
+      "finalized_after_ms": 24000
+    },
+    {
+      "sequence": 9,
+      "speaker": "Ruha",
+      "text": "Our timeout is 3 seconds, but that issuer's average response time is 2.8 seconds, so even a slight delay pushes it over.",
+      "finalized_after_ms": 27000
+    },
+    {
+      "sequence": 10,
+      "speaker": "Mingyeol",
+      "text": "Ah.",
+      "finalized_after_ms": 30000
+    },
+    {
+      "sequence": 11,
+      "speaker": "Danu",
+      "text": "When was the 3-second limit set?",
+      "finalized_after_ms": 33000
+    },
+    {
+      "sequence": 12,
+      "speaker": "Mingyeol",
+      "text": "Last year.",
+      "finalized_after_ms": 36000
+    },
+    {
+      "sequence": 13,
+      "speaker": "Danu",
+      "text": "We didn't have that card issuer then. We added them in March, so we haven't had a chance to revisit the timeout.",
+      "finalized_after_ms": 39000
+    },
+    {
+      "sequence": 14,
+      "speaker": "Ruha",
+      "text": "Couldn't we increase it?",
+      "finalized_after_ms": 42000
+    },
+    {
+      "sequence": 15,
+      "speaker": "Mingyeol",
+      "text": "We can't increase it indefinitely. Users are waiting on the payment screen, so 5 seconds is the upper limit.",
+      "finalized_after_ms": 45000
+    },
+    {
+      "sequence": 16,
+      "speaker": "Danu",
+      "text": "5 seconds would be enough. But setting them all to 5 seconds would be a disadvantage for the other card issuers, so I'd like to leave those as they are.",
+      "finalized_after_ms": 48000
+    },
+    {
+      "sequence": 17,
+      "speaker": "Mingyeol",
+      "text": "We'll raise the timeout to 5 seconds for that card issuer only.",
+      "finalized_after_ms": 51000
+    },
+    {
+      "sequence": 18,
+      "speaker": "Ruha",
+      "text": "The code doesn't currently support per-card-issuer settings, so we need to add that first.",
+      "finalized_after_ms": 54000
+    },
+    {
+      "sequence": 19,
+      "speaker": "Mingyeol",
+      "text": "Then please do that as well.",
+      "finalized_after_ms": 57000
+    },
+    {
+      "sequence": 20,
+      "speaker": "Ruha",
+      "text": "I'll have it in place by Thursday.",
+      "finalized_after_ms": 60000
+    },
+    {
+      "sequence": 21,
+      "speaker": "Danu",
+      "text": "Yes.",
+      "finalized_after_ms": 63000
+    },
+    {
+      "sequence": 22,
+      "speaker": "Mingyeol",
+      "text": "Briefly, on the payment retry: after running it for a month, we recovered 41% of all failed payments.",
+      "finalized_after_ms": 66000
+    },
+    {
+      "sequence": 23,
+      "speaker": "Ruha",
+      "text": "That's more than I expected. When I first suggested adding a retry, I didn't think it would be this much.",
+      "finalized_after_ms": 69000
+    },
+    {
+      "sequence": 24,
+      "speaker": "Danu",
+      "text": "That's good to hear. I had suggested trying something similar before, but we didn't have evidence then.",
+      "finalized_after_ms": 72000
+    },
+    {
+      "sequence": 25,
+      "speaker": "Mingyeol",
+      "text": "Yes.",
+      "finalized_after_ms": 75000
+    },
+    {
+      "sequence": 26,
+      "speaker": "Ruha",
+      "text": "Shall we move to the next item?",
+      "finalized_after_ms": 78000
+    },
+    {
+      "sequence": 27,
+      "speaker": "Mingyeol",
+      "text": "That's all for today.",
+      "finalized_after_ms": 81000
+    }
+  ]
+}

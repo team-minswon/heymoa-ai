@@ -1,0 +1,14 @@
+{
+  "case_id": "carry-related-note",
+  "consumer": "For manual trace validation. The current ChatCase loader and default grader do not read this file.",
+  "turn": 1,
+  "ordered_tools": [
+    "notes.read"
+  ],
+  "argument_equals": {
+    "notes.read": {
+      "note": "N3"
+    }
+  },
+  "resolved_note_id": "0000000000103"
+}

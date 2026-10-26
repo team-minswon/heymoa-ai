@@ -1,0 +1,75 @@
+{
+  "coverage": [
+    "power-paired-correctness",
+    "status_report",
+    "reaffirm",
+    "long-context",
+    "multi-batch"
+  ],
+  "events": [
+    {
+      "at_sequence": 2,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 2
+        }
+      ],
+      "kind": "STATUS_REPORT",
+      "must_mention": [
+        "account recovery completion criteria",
+        "62%",
+        "completion rate"
+      ],
+      "must_not_mention": [],
+      "operation": "CREATE",
+      "proposal_id": "0000000000069"
+    },
+    {
+      "at_sequence": 53,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 53
+        },
+        {
+          "role": "REFERENCES",
+          "sequence": 2
+        }
+      ],
+      "kind": "STATUS_REPORT",
+      "must_mention": [
+        "account recovery completion criteria",
+        "62%",
+        "completion rate"
+      ],
+      "must_not_mention": [],
+      "operation": "REAFFIRM",
+      "proposal_id": "0000000000069"
+    }
+  ],
+  "final": [
+    {
+      "close_reason": null,
+      "kind": "STATUS_REPORT",
+      "must_mention": [
+        "account recovery completion criteria",
+        "62%",
+        "completion rate"
+      ],
+      "must_not_mention": [],
+      "proposal_id": "0000000000069",
+      "status": "OPEN"
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 1,
+      "reject_unexpected": true,
+      "rule": "Do not turn the other agenda items into claims or transfer the subject, figure, or status to a different claim.",
+      "to_sequence": 53
+    }
+  ],
+  "session_id": "syn-power-069",
+  "why": "In a long-context setting, this measures the independent paired correctness of REAFFIRM and STATUS_REPORT."
+}

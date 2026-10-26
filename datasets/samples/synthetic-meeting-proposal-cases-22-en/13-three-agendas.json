@@ -1,0 +1,203 @@
+{
+  "name": "Revisiting Three Agenda Items",
+  "why": "Checks whether moving between agenda items causes their clusters to be merged or the final conclusion to be omitted.",
+  "utterances": [
+    {
+      "id": "0000000HQHXMH",
+      "sequence": 1,
+      "speaker": "Minsu",
+      "text": "The first agenda item is PayGuard payment stabilization."
+    },
+    {
+      "id": "0000000HQHXMJ",
+      "sequence": 2,
+      "speaker": "Seoyeon",
+      "text": "For the first agenda item, we decide to allow only one payment retry."
+    },
+    {
+      "id": "0000000HQHXMK",
+      "sequence": 3,
+      "speaker": "Minsu",
+      "text": "The second agenda item is search latency."
+    },
+    {
+      "id": "0000000HQHXMM",
+      "sequence": 4,
+      "speaker": "Doyun",
+      "text": "For search, we decide on a cache lifetime of 5 minutes."
+    },
+    {
+      "id": "0000000HQHXMN",
+      "sequence": 5,
+      "speaker": "Minsu",
+      "text": "The third agenda item is Friday's deployment."
+    },
+    {
+      "id": "0000000HQHXMP",
+      "sequence": 6,
+      "speaker": "Hana",
+      "text": "We decide to deploy on Friday at 2 p.m."
+    },
+    {
+      "id": "0000000HQHXMQ",
+      "sequence": 7,
+      "speaker": "Seoyeon",
+      "text": "Going back to the first agenda item, I'll implement one payment retry by Wednesday."
+    },
+    {
+      "id": "0000000HQHXMR",
+      "sequence": 8,
+      "speaker": "Doyun",
+      "text": "I'll apply the 5-minute cache lifetime for the second agenda item by Thursday."
+    },
+    {
+      "id": "0000000HQHXMS",
+      "sequence": 9,
+      "speaker": "Hana",
+      "text": "For the third agenda item, my task is to check the deployment checklist on Friday at 1:00."
+    },
+    {
+      "id": "0000000HQHXMT",
+      "sequence": 10,
+      "speaker": "Minsu",
+      "text": "Please record the time and owner for each of the three agenda items."
+    }
+  ],
+  "proposals": [
+    {
+      "id": "0000000HQHYKS",
+      "revision": 1,
+      "kind": "AGENDA",
+      "content": "PayGuard payment stabilization.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQHXMH",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000HQHYKT",
+      "revision": 1,
+      "kind": "DECISION",
+      "content": "Only one payment retry is allowed.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQHXMJ",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000HQHYKV",
+      "revision": 1,
+      "kind": "AGENDA",
+      "content": "Improving search latency.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQHXMK",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000HQHYKW",
+      "revision": 1,
+      "kind": "DECISION",
+      "content": "The search cache lifetime is 5 minutes.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQHXMM",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000HQHYKX",
+      "revision": 1,
+      "kind": "AGENDA",
+      "content": "Friday's deployment.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQHXMN",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000HQHYKY",
+      "revision": 1,
+      "kind": "DECISION",
+      "content": "Deploy on Friday at 2 p.m.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQHXMP",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000HQHYKZ",
+      "revision": 1,
+      "kind": "ACTION_ITEM",
+      "content": "Seoyeon will implement one payment retry by Wednesday.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQHXMQ",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000HQHYM0",
+      "revision": 1,
+      "kind": "ACTION_ITEM",
+      "content": "Doyun will apply the 5-minute search cache lifetime by Thursday.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQHXMR",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000HQHYM1",
+      "revision": 1,
+      "kind": "ACTION_ITEM",
+      "content": "Hana will check the deployment checklist on Friday at 1:00.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQHXMS",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    }
+  ]
+}

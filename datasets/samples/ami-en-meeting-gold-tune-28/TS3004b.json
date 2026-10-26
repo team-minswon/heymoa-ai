@@ -1,0 +1,3802 @@
+{
+  "name": "TS3004b",
+  "why": "`ami-en-live-gold-tune-28` 의 sol 일치 단위를 명제로 둔 AMI 회의입니다",
+  "utterances": [
+    {
+      "id": "2Q5T8QK5DMVCK",
+      "sequence": 1,
+      "speaker": "A",
+      "text": "I just forgot their name, so uh you're i sorry, I just forgot them all. So I have to write it down."
+    },
+    {
+      "id": "2Y51YE01JXFVB",
+      "sequence": 2,
+      "speaker": "D",
+      "text": "Okay."
+    },
+    {
+      "id": "2VMFTGJY2CB65",
+      "sequence": 3,
+      "speaker": "A",
+      "text": "So"
+    },
+    {
+      "id": "2XBNW96ERZFKR",
+      "sequence": 4,
+      "speaker": "D",
+      "text": "Fine."
+    },
+    {
+      "id": "3798D0V60Q1FF",
+      "sequence": 5,
+      "speaker": "A",
+      "text": "Do you know them or"
+    },
+    {
+      "id": "0S8A11QB9HGDN",
+      "sequence": 6,
+      "speaker": "D",
+      "text": "The names?"
+    },
+    {
+      "id": "2YJWYFHJ508CD",
+      "sequence": 7,
+      "speaker": "A",
+      "text": "Yeah."
+    },
+    {
+      "id": "021CS1MKG5M6E",
+      "sequence": 8,
+      "speaker": "D",
+      "text": "For for for my sur um Jens."
+    },
+    {
+      "id": "3MWB34C6A50CR",
+      "sequence": 9,
+      "speaker": "A",
+      "text": "Yeah."
+    },
+    {
+      "id": "1TV95E96GWFDQ",
+      "sequence": 10,
+      "speaker": "A",
+      "text": "Yeah, no, but your b your surname."
+    },
+    {
+      "id": "3BHDKWD8XRSEX",
+      "sequence": 11,
+      "speaker": "D",
+      "text": "Uh Damman."
+    },
+    {
+      "id": "1H2JN8NM4J17K",
+      "sequence": 12,
+      "speaker": "D",
+      "text": "D_ A_ W_."
+    },
+    {
+      "id": "0EX4QB4XHDZNF",
+      "sequence": 13,
+      "speaker": "D",
+      "text": "Uh uh M_ M_. I mean M_. Double M_."
+    },
+    {
+      "id": "39PY7X7GDHRQY",
+      "sequence": 14,
+      "speaker": "A",
+      "text": "W_O_ da. Okay."
+    },
+    {
+      "id": "39573A3XEBE24",
+      "sequence": 15,
+      "speaker": "A",
+      "text": "Okay."
+    },
+    {
+      "id": "0S963C3A79QT3",
+      "sequence": 16,
+      "speaker": "A",
+      "text": "And what's your name?"
+    },
+    {
+      "id": "2WYAY6541PP2T",
+      "sequence": 17,
+      "speaker": "B",
+      "text": "Paul Wiezer. Paul Wiezer."
+    },
+    {
+      "id": "3P6E5Q66VCGPE",
+      "sequence": 18,
+      "speaker": "A",
+      "text": "W_I_E_S_ z Z_ or S_? Uh uh zee. Okay. What's your name?"
+    },
+    {
+      "id": "1F2VQ5WC41CR3",
+      "sequence": 19,
+      "speaker": "B",
+      "text": "A_ E_ Z_ zee zee"
+    },
+    {
+      "id": "2MG1ZMNSX0MSC",
+      "sequence": 20,
+      "speaker": "B",
+      "text": "E_ R_."
+    },
+    {
+      "id": "079Y1PX2TNC8E",
+      "sequence": 21,
+      "speaker": "C",
+      "text": "Uh Martijn."
+    },
+    {
+      "id": "16XX6WR77SPH6",
+      "sequence": 22,
+      "speaker": "A",
+      "text": "Yeah, but your surname."
+    },
+    {
+      "id": "0DJFA2HM45RF9",
+      "sequence": 23,
+      "speaker": "C",
+      "text": "What?"
+    },
+    {
+      "id": "2P0J6A59DGA4R",
+      "sequence": 24,
+      "speaker": "A",
+      "text": "Your surname."
+    },
+    {
+      "id": "0H7ZPW3XGWAD0",
+      "sequence": 25,
+      "speaker": "C",
+      "text": "Uh Abbing. A_ B_ B_ I_ N_ G_."
+    },
+    {
+      "id": "3ANSWYJBYG55M",
+      "sequence": 26,
+      "speaker": "A",
+      "text": "Okay, thanks."
+    },
+    {
+      "id": "3C63YR3DR263J",
+      "sequence": 27,
+      "speaker": "B",
+      "text": "Uh."
+    },
+    {
+      "id": "28RDYAWSE8SFC",
+      "sequence": 28,
+      "speaker": "C",
+      "text": "I was a little short on time, but"
+    },
+    {
+      "id": "38VJ4YNS0TYTD",
+      "sequence": 29,
+      "speaker": "A",
+      "text": "Yeah, me too, so that's not No no no, I just fi first my"
+    },
+    {
+      "id": "16ECH7T8YW7AC",
+      "sequence": 30,
+      "speaker": "B",
+      "text": "Yeah, same here."
+    },
+    {
+      "id": "2SRFHFHH9VVZ5",
+      "sequence": 31,
+      "speaker": "D",
+      "text": "Oh. Sorry."
+    },
+    {
+      "id": "27HCBK4H3115M",
+      "sequence": 32,
+      "speaker": "B",
+      "text": "Uh let's see. Which one was mine?"
+    },
+    {
+      "id": "359EQ32KMVT5N",
+      "sequence": 33,
+      "speaker": "A",
+      "text": "So let's have a look, we have forty minutes, so it's it's more than enough."
+    },
+    {
+      "id": "1Z37J9MRDC08A",
+      "sequence": 34,
+      "speaker": "A",
+      "text": "Okay, perfect. So we have Oh no, what's that?"
+    },
+    {
+      "id": "15G137KYPE1NV",
+      "sequence": 35,
+      "speaker": "A",
+      "text": "So so we have uh forty minutes for this uh for this second meeting, and we have to make uh sure that we going t that we are sure, that we are,"
+    },
+    {
+      "id": "3GFWA0VYVQ1KQ",
+      "sequence": 36,
+      "speaker": "B",
+      "text": "Good."
+    },
+    {
+      "id": "2DSY77XNBKPB6",
+      "sequence": 37,
+      "speaker": "A",
+      "text": "that we know what we're going to make uh th what the product is going to like look like. Uh first I have the notes of the last meeting, so I showed uh show them to you."
+    },
+    {
+      "id": "138XVKK9J7ZMA",
+      "sequence": 38,
+      "speaker": "A",
+      "text": "Oh, sorry about that, I just escape this one."
+    },
+    {
+      "id": "2J24H49S711T0",
+      "sequence": 39,
+      "speaker": "A",
+      "text": "How do I escape this?"
+    },
+    {
+      "id": "0K45WP8YMJECZ",
+      "sequence": 40,
+      "speaker": "C",
+      "text": "What?"
+    },
+    {
+      "id": "18XRWBCG89ZX5",
+      "sequence": 41,
+      "speaker": "A",
+      "text": "How do I I escape this s uh presentation?"
+    },
+    {
+      "id": "227PRB1MG86QM",
+      "sequence": 42,
+      "speaker": "B",
+      "text": "Uh left. So"
+    },
+    {
+      "id": "2ANAC6BSXZ39G",
+      "sequence": 43,
+      "speaker": "C",
+      "text": "Uh"
+    },
+    {
+      "id": "2FGJJ556JWRD4",
+      "sequence": 44,
+      "speaker": "A",
+      "text": "Ah okay. And show, sorry. Okay, so let's have a look s at this one."
+    },
+    {
+      "id": "223BNTFG3GBVA",
+      "sequence": 45,
+      "speaker": "C",
+      "text": "Just Yeah."
+    },
+    {
+      "id": "04RRFTBJ152XP",
+      "sequence": 46,
+      "speaker": "A",
+      "text": "Okay, so the f the f the points we had last meeting was the um Should be a univ uh universal remote control No, that's I uh s I just got a email from the from the personal coach and it should be a T_V_ remote control only. So have you changed that part? Um so yeah, it still has to be uh f a r a remote control for kids and elderly. It's it's still the same. Um"
+    },
+    {
+      "id": "00QNZB31YF7RP",
+      "sequence": 47,
+      "speaker": "B",
+      "text": "Okay."
+    },
+    {
+      "id": "213KCQVX74P2C",
+      "sequence": 48,
+      "speaker": "D",
+      "text": "Okay."
+    },
+    {
+      "id": "2NZ4GYV2RV3JV",
+      "sequence": 49,
+      "speaker": "A",
+      "text": "All these points uh we have to"
+    },
+    {
+      "id": "2WY34F2PAPXZ8",
+      "sequence": 50,
+      "speaker": "A",
+      "text": "look at. You all know them. But uh there's another point. The um uh the main"
+    },
+    {
+      "id": "2T2M599XHCGQQ",
+      "sequence": 51,
+      "speaker": "A",
+      "text": "uh people of interest of this company are forty plus people. So they're old and not younger people. So we have to look at that as well. 'Specially old people, maybe bi bigger buttons or something, I dunno."
+    },
+    {
+      "id": "171T0D2QHFB0P",
+      "sequence": 52,
+      "speaker": "B",
+      "text": "Yeah, okay."
+    },
+    {
+      "id": "367GH3B6CFZKH",
+      "sequence": 53,
+      "speaker": "A",
+      "text": "Uh so"
+    },
+    {
+      "id": "2X0FZNZC0Y836",
+      "sequence": 54,
+      "speaker": "A",
+      "text": "So yeah, that's it, so just you can do your presentation for uh"
+    },
+    {
+      "id": "3PHTKY02EHEJX",
+      "sequence": 55,
+      "speaker": "B",
+      "text": "Which one first?"
+    },
+    {
+      "id": "3WA16F1A108R0",
+      "sequence": 56,
+      "speaker": "D",
+      "text": "Okay."
+    },
+    {
+      "id": "1YYAZRKX3KACK",
+      "sequence": 57,
+      "speaker": "A",
+      "text": "Oh it doesn't matter, just start with the"
+    },
+    {
+      "id": "16BT20FJJHQVG",
+      "sequence": 58,
+      "speaker": "B",
+      "text": "Okay."
+    },
+    {
+      "id": "2X9T9PX71MYF4",
+      "sequence": 59,
+      "speaker": "D",
+      "text": "Mm."
+    },
+    {
+      "id": "09ZH30WF8FH47",
+      "sequence": 60,
+      "speaker": "D",
+      "text": "Uh"
+    },
+    {
+      "id": "3VWQ2K66HKE02",
+      "sequence": 61,
+      "speaker": "B",
+      "text": "Functional requirements, yeah."
+    },
+    {
+      "id": "29QS6A9TVE2TD",
+      "sequence": 62,
+      "speaker": "D",
+      "text": "Okay. Well my name is Jens Damman, but we're in a group, and I I will start it. Wait. Um I've"
+    },
+    {
+      "id": "0DWBF5K14VQP5",
+      "sequence": 63,
+      "speaker": "D",
+      "text": "used a marketing report on uh the site. Uh I think you've uh read it too. Uh and uh f and furthermore I uh surfed the o the other site."
+    },
+    {
+      "id": "1K4SNBWC00715",
+      "sequence": 64,
+      "speaker": "A",
+      "text": "I I didn't read i read it, so it's not for me, I didn't get it uh anyway. It's only for you."
+    },
+    {
+      "id": "2NC8YJB6WYXEC",
+      "sequence": 65,
+      "speaker": "D",
+      "text": "You didn't read it?"
+    },
+    {
+      "id": "2G4W21GFC70CW",
+      "sequence": 66,
+      "speaker": "B",
+      "text": "No, I didn don't thing we got it. Yes."
+    },
+    {
+      "id": "17Y603M49E8W4",
+      "sequence": 67,
+      "speaker": "D",
+      "text": "Oh okay, I I was the only one who get it. Okay it was uh uh uh um um a report about uh an experiment with uh a lot of users."
+    },
+    {
+      "id": "0GSRCRNDKWQPT",
+      "sequence": 68,
+      "speaker": "A",
+      "text": "Yeah."
+    },
+    {
+      "id": "2EHG3BQNK8N0Y",
+      "sequence": 69,
+      "speaker": "D",
+      "text": "And uh they had a lot of findings in their report uh with statistical uh uh uh thing uh with statistical uh proof."
+    },
+    {
+      "id": "38DWXRNN7ASCW",
+      "sequence": 70,
+      "speaker": "D",
+      "text": "So I um I had three pages with findings and sev a lot of uh a lot of findings. So we can use this uh to uh create our own remote control. Uh seventy five percent of the users find uh most remote controls ugly."
+    },
+    {
+      "id": "1X5R57ZPZB9AQ",
+      "sequence": 71,
+      "speaker": "D",
+      "text": "Yeah, I think uh uh that's a lot, so we have to make a beautiful remote control. Uh eighty percent of users would spend when uh a remote control will l uh look fancy."
+    },
+    {
+      "id": "23RSYCFVXAK70",
+      "sequence": 72,
+      "speaker": "D",
+      "text": "I think this fits uh at the uh what what uh Michael said about uh older people. Older people will uh spend more money uh for uh something uh uh what's good. Because younger people are more critical uh about uh uh where they spend their money money at."
+    },
+    {
+      "id": "2R5E0FZD2RDJA",
+      "sequence": 73,
+      "speaker": "D",
+      "text": "Uh seventy five percent uh seventy five percent of the users say they zap a lot. Well okay, that's uh normal. I think uh we we have to make uh good zap buttons. But that's one of our requirements."
+    },
+    {
+      "id": "2CKEKWZ3R7XVX",
+      "sequence": 74,
+      "speaker": "A",
+      "text": "The last point is quite an interesting"
+    },
+    {
+      "id": "3TBCH70BGD75W",
+      "sequence": 75,
+      "speaker": "D",
+      "text": "Yes, fifty percent of users say they only use ten percent of the buttons. Um Martijn alr already said it. And uh maybe our uh fold open system is is a good one, but"
+    },
+    {
+      "id": "3QDP9VQZQER2W",
+      "sequence": 76,
+      "speaker": "A",
+      "text": "So if we"
+    },
+    {
+      "id": "1JQAB35DYTFEE",
+      "sequence": 77,
+      "speaker": "A",
+      "text": "Yeah."
+    },
+    {
+      "id": "027VQ5N5QMHJ2",
+      "sequence": 78,
+      "speaker": "D",
+      "text": "I don't think it's uh"
+    },
+    {
+      "id": "1XD61MQK857ZE",
+      "sequence": 79,
+      "speaker": "A",
+      "text": "Yeah, we should have the ten percent on the on the top, then you're you're"
+    },
+    {
+      "id": "2FDP1S1NVN7SY",
+      "sequence": 80,
+      "speaker": "D",
+      "text": "reachable."
+    },
+    {
+      "id": "0JJ1RP5TN7SC1",
+      "sequence": 81,
+      "speaker": "D",
+      "text": "Yeah, the ten percent on the top, yeah. That that's a good one. Um uh page two. Remote controls are often lost somewhere in the room. That's exactly what we said about um maybe a home station for uh for it uh to uh recharge the batteries or something."
+    },
+    {
+      "id": "25DMVXADFGA2Y",
+      "sequence": 82,
+      "speaker": "C",
+      "text": "Yeah."
+    },
+    {
+      "id": "0346K05C4G0A5",
+      "sequence": 83,
+      "speaker": "D",
+      "text": "Uh I thought mo maybe we could make a clap system, so when you clap your hands it will beep or something. Uh you must find it uh quickly."
+    },
+    {
+      "id": "2DK22M3ZNNF44",
+      "sequence": 84,
+      "speaker": "B",
+      "text": "Uh."
+    },
+    {
+      "id": "10H3XFCR3YXQR",
+      "sequence": 85,
+      "speaker": "B",
+      "text": "Maybe just a button on the home station. So remote control beeps when you click that button on the home station."
+    },
+    {
+      "id": "37AMZ9TFSKEM2",
+      "sequence": 86,
+      "speaker": "D",
+      "text": "Okay, yeah. Yeah, we can uh combine that. Uh it takes too much time to learn how to use a r new remote control. Uh I think we must t uh take a look at this."
+    },
+    {
+      "id": "3ZRF4AXXCNTGN",
+      "sequence": 87,
+      "speaker": "D",
+      "text": "It's only uh th thirty four of the thirty four percent. But it's uh a tough one. Because if we make a ha whole new product, our own style, we we c uh this is so difficult, uh a difficulty I think."
+    },
+    {
+      "id": "15PG9QFY92QP6",
+      "sequence": 88,
+      "speaker": "D",
+      "text": "Uh next, remote controls are bad for R_S_I_. Yeah, but only if they zap a lot, and they watch over five hours T_V_ or something. I don't We we haven't Uh we mustn't look too much at uh the last point."
+    },
+    {
+      "id": "3Y0FN1YVDDKXX",
+      "sequence": 89,
+      "speaker": "D",
+      "text": "Okay, last page. Uh the last uh experiment uh was about gadgets, like uh speech recognition. We didn't uh think about that already. And uh an L_C_D_ on the remote control. We already thought about that."
+    },
+    {
+      "id": "0ZM0H16BMQ0A0",
+      "sequence": 90,
+      "speaker": "D",
+      "text": "Um uh they finally had a conclusion that younger people um uh under an age of f forty five are uh more interested in new features. And but they're more critical."
+    },
+    {
+      "id": "1BD2S6FVKKAWA",
+      "sequence": 91,
+      "speaker": "D",
+      "text": "And older people uh want to spend uh more money. But uh they uh they don't want to uh have a lot of uh new features, because they're in their old uh thinking way. And they want to keep the old uh things the old things."
+    },
+    {
+      "id": "2FDZM7W594RTK",
+      "sequence": 92,
+      "speaker": "A",
+      "text": "So we have uh a new uh age of forty plus."
+    },
+    {
+      "id": "02G87XP5E8Z97",
+      "sequence": 93,
+      "speaker": "D",
+      "text": "But y But you but you already said that the uh company was about uh forty plus uh clients?"
+    },
+    {
+      "id": "09J74SJ4PKKMJ",
+      "sequence": 94,
+      "speaker": "A",
+      "text": "People. So yeah, so we just can skip the L_C_D_ r on the remote control, because"
+    },
+    {
+      "id": "0V6C60JDE44M2",
+      "sequence": 95,
+      "speaker": "D",
+      "text": "I I think we can speak, uh we can skip speech recognition uh directly, because it's not reachable for twenty five Euros. Um then"
+    },
+    {
+      "id": "1HWC3JV9F24TM",
+      "sequence": 96,
+      "speaker": "B",
+      "text": "Yeah."
+    },
+    {
+      "id": "2E2M2CTG70BPV",
+      "sequence": 97,
+      "speaker": "A",
+      "text": "Yeah. It's too Okay."
+    },
+    {
+      "id": "2ZZ0TD36K18RK",
+      "sequence": 98,
+      "speaker": "C",
+      "text": "Yeah."
+    },
+    {
+      "id": "20R20V2090THF",
+      "sequence": 99,
+      "speaker": "D",
+      "text": "I have my personal uh preference. Okay, that's not very good, because I thought about television, D_V_D_ player, stereo and V_C_R_. I had a question about. But it's already out of the question, this."
+    },
+    {
+      "id": "0HC3Z930E8SG9",
+      "sequence": 100,
+      "speaker": "D",
+      "text": "Um my point is, well, I If we ma uh make a a remote uh control for only television, I think it's hard to uh sell it for twenty five Euros. But it's the exercise."
+    },
+    {
+      "id": "0VB3K7WWQ1VFE",
+      "sequence": 101,
+      "speaker": "A",
+      "text": "Because it's too expensive. Yeah, probably."
+    },
+    {
+      "id": "36QDPQ61SGEQK",
+      "sequence": 102,
+      "speaker": "D",
+      "text": "Yeah, only only for television uh On the market you can now buy for twenty Euros a remote control for everything. And we only make it for television, so we mi mm we m must made it make it uh very special."
+    },
+    {
+      "id": "0VFHZ42DGGPGZ",
+      "sequence": 103,
+      "speaker": "B",
+      "text": "Yeah, but good usability, so you can use it."
+    },
+    {
+      "id": "3RTYYN5EWDK27",
+      "sequence": 104,
+      "speaker": "D",
+      "text": "Okay, I told about the home station. Uh it must be simple, because uh our the the elderly people uh needs to use it."
+    },
+    {
+      "id": "2EQXW409J6G2P",
+      "sequence": 105,
+      "speaker": "D",
+      "text": "And I I found a motto. And we put the fashion in electronics. And that's uh the motto we are uh referenced to uh for our uh our style. We we have to make a a new product. We have to be um Yeah."
+    },
+    {
+      "id": "2W8E0PZ8Q9W5N",
+      "sequence": 106,
+      "speaker": "D",
+      "text": "One of a kind, I think."
+    },
+    {
+      "id": "166VMCB75AR8Y",
+      "sequence": 107,
+      "speaker": "A",
+      "text": "So it has to look uh uh uh unique, but"
+    },
+    {
+      "id": "265FDBD2EQ297",
+      "sequence": 108,
+      "speaker": "B",
+      "text": "Unique."
+    },
+    {
+      "id": "02NYM369P4VQT",
+      "sequence": 109,
+      "speaker": "D",
+      "text": "The company is about our uh th th their own fashion, their own style."
+    },
+    {
+      "id": "07EGKJVJ6W7QT",
+      "sequence": 110,
+      "speaker": "B",
+      "text": "Yeah, I reckon"
+    },
+    {
+      "id": "0H9TDDW9B0YDN",
+      "sequence": 111,
+      "speaker": "A",
+      "text": "Yeah."
+    },
+    {
+      "id": "35TZKJ647P5Z2",
+      "sequence": 112,
+      "speaker": "A",
+      "text": "But old people are not looking for that."
+    },
+    {
+      "id": "1HTFWXB0DDSS6",
+      "sequence": 113,
+      "speaker": "B",
+      "text": "Uh I think mm"
+    },
+    {
+      "id": "14GRBB3B82FET",
+      "sequence": 114,
+      "speaker": "A",
+      "text": "Not really."
+    },
+    {
+      "id": "1EHA8DE6K6SM7",
+      "sequence": 115,
+      "speaker": "C",
+      "text": "Yeah. I think the main thing is the usability, that's where we can uh make it a special product. Yeah."
+    },
+    {
+      "id": "2YD9TZVWBHGX1",
+      "sequence": 116,
+      "speaker": "B",
+      "text": "Uh"
+    },
+    {
+      "id": "0255CFYBT5G1A",
+      "sequence": 117,
+      "speaker": "B",
+      "text": "Yeah."
+    },
+    {
+      "id": "0NQFKRHSXE0FT",
+      "sequence": 118,
+      "speaker": "D",
+      "text": "Yeah, to k to keep it simple when you Sorry I thought about it, yes."
+    },
+    {
+      "id": "10FVH7WNC7XZJ",
+      "sequence": 119,
+      "speaker": "A",
+      "text": "Okay. Yeah."
+    },
+    {
+      "id": "20HAPAQBD5YJT",
+      "sequence": 120,
+      "speaker": "B",
+      "text": "But uh we also have to stand out, 'cause there are already, like you said, so many controls out that support lot of stuff. But we have to make sure that we're better usability, and stand out by just looks of it. So make it just a different colour or different shape, so"
+    },
+    {
+      "id": "0EQM0WDM453WB",
+      "sequence": 121,
+      "speaker": "A",
+      "text": "Yeah. Okay."
+    },
+    {
+      "id": "0YKMV2CPX5YXE",
+      "sequence": 122,
+      "speaker": "D",
+      "text": "Okay, this was uh my presentation."
+    },
+    {
+      "id": "2M4DRGJ9ANRS0",
+      "sequence": 123,
+      "speaker": "A",
+      "text": "Thanks."
+    },
+    {
+      "id": "1MJ3R32VBW2XT",
+      "sequence": 124,
+      "speaker": "C",
+      "text": "Okay."
+    },
+    {
+      "id": "2GCQ94CY1Y3WY",
+      "sequence": 125,
+      "speaker": "D",
+      "text": "I don't Yeah. You can ask some questions or something."
+    },
+    {
+      "id": "3Y8NV0FZB4RCR",
+      "sequence": 126,
+      "speaker": "A",
+      "text": "So Paul, you can do the next one if you want."
+    },
+    {
+      "id": "2GKJ2WD7Q0AVX",
+      "sequence": 127,
+      "speaker": "B",
+      "text": "Okay. Yeah well"
+    },
+    {
+      "id": "0ZKZVT2TYBCSM",
+      "sequence": 128,
+      "speaker": "B",
+      "text": "Uh."
+    },
+    {
+      "id": "0PHE2CV1JB4X9",
+      "sequence": 129,
+      "speaker": "A",
+      "text": "It's on the on the uh net net uh thing, isn't it?"
+    },
+    {
+      "id": "2018C3C50D183",
+      "sequence": 130,
+      "speaker": "B",
+      "text": "There it is."
+    },
+    {
+      "id": "30J0VC1MCZGHB",
+      "sequence": 131,
+      "speaker": "B",
+      "text": "Okay. Technical functions design."
+    },
+    {
+      "id": "3V677Y0A0XZZM",
+      "sequence": 132,
+      "speaker": "B",
+      "text": "Okay, well, so we have s mm uh broad audience. Isn't that isn't true anymore. But um we have elderly people, so we need to keep it simple. Uh the way I want to keep it simple is to use the sen uh standard."
+    },
+    {
+      "id": "01GVS9PY2JTMT",
+      "sequence": 133,
+      "speaker": "B",
+      "text": "So standardised uh methods like uh on all uh remote controls. Not too full, like uh Jens already said, only ten percent is being used."
+    },
+    {
+      "id": "1MP8C65J38127",
+      "sequence": 134,
+      "speaker": "A",
+      "text": "So what do you think of only the numbers and the on-off button or"
+    },
+    {
+      "id": "20GC8C231F9BM",
+      "sequence": 135,
+      "speaker": "B",
+      "text": "Yeah, I have it on the next page. But yes uh basic functions like numbers and that sort of stuff. Um so the options that we put on there should be easy to use, and 'cause you have more room then, and for elderly people big buttons. Uh an icon on it or text on it, so it's very clear what that buttons does. So it doesn't take much time to figure out uh how to use it."
+    },
+    {
+      "id": "0Z228W4E6WVTM",
+      "sequence": 136,
+      "speaker": "A",
+      "text": "Okay."
+    },
+    {
+      "id": "3RHKR2WXBVETR",
+      "sequence": 137,
+      "speaker": "B",
+      "text": "Um a way to find out uh what people use is maybe just to use uh questionnaires on the internet or"
+    },
+    {
+      "id": "3ZD2E87DM6C0N",
+      "sequence": 138,
+      "speaker": "B",
+      "text": "just ask some random people, elderly people what they use, what they want on a remote control"
+    },
+    {
+      "id": "11CBWEQEYF7V8",
+      "sequence": 139,
+      "speaker": "A",
+      "text": "Yeah."
+    },
+    {
+      "id": "0W9FNDRDNBHHZ",
+      "sequence": 140,
+      "speaker": "B",
+      "text": "to find out. But there is already in a"
+    },
+    {
+      "id": "3YJ5N2QC5RBTZ",
+      "sequence": 141,
+      "speaker": "B",
+      "text": "one done. Of functions I could think of. Uh volume, channels, the the basic according to."
+    },
+    {
+      "id": "2TQ8CDRZJCWP0",
+      "sequence": 142,
+      "speaker": "B",
+      "text": "Just one two three etcetera. Uh text service options."
+    },
+    {
+      "id": "1YR6TNWTVS1AS",
+      "sequence": 143,
+      "speaker": "B",
+      "text": "Um basic on-off. And I found an uh Could I think of favourites? I always look up the same um pages on text and always have to click the number. But if you could make a new option, that you just have to press one button and you get on your"
+    },
+    {
+      "id": "19GB52N7TB7J6",
+      "sequence": 144,
+      "speaker": "A",
+      "text": "Okay."
+    },
+    {
+      "id": "1N0SZ91X9F8VY",
+      "sequence": 145,
+      "speaker": "C",
+      "text": "Yeah, but then you have to remember what favourite is what channel. So you might as well remember the number."
+    },
+    {
+      "id": "1TW6XRC5AB8MC",
+      "sequence": 146,
+      "speaker": "C",
+      "text": "Or not?"
+    },
+    {
+      "id": "0AQV5PAGYRV43",
+      "sequence": 147,
+      "speaker": "A",
+      "text": "Maybe i maybe it's too complicated, but not sure. It's a good idea, but"
+    },
+    {
+      "id": "0YEG7ZWSA0ZW4",
+      "sequence": 148,
+      "speaker": "B",
+      "text": "No y"
+    },
+    {
+      "id": "0E0NJWGJ0VSVS",
+      "sequence": 149,
+      "speaker": "B",
+      "text": "Well it's It was just a thought. So I'm, I u I would find it handy, I think, when you just press one button and you get on six six six."
+    },
+    {
+      "id": "1RKJ987B8VEKG",
+      "sequence": 150,
+      "speaker": "C",
+      "text": "Yeah, okay. But um how can you remember what uh channel uh connects to what favourite button?"
+    },
+    {
+      "id": "29NK3J5BC9NN2",
+      "sequence": 151,
+      "speaker": "B",
+      "text": "Well uh what I was reading on the page. Uh a remote control just sends commands, basics commands to uh the television. So switch to channel six. So uh button six says says six. And if you make favourites, it can say six six six in a row. Just numbers. That can be in the in the"
+    },
+    {
+      "id": "02WK25MJYKEZD",
+      "sequence": 152,
+      "speaker": "A",
+      "text": "Uh"
+    },
+    {
+      "id": "1MWZBYBZG78NG",
+      "sequence": 153,
+      "speaker": "C",
+      "text": "Yeah?"
+    },
+    {
+      "id": "0AE651AKCDJMS",
+      "sequence": 154,
+      "speaker": "C",
+      "text": "Yeah okay. But uh uh for a user to to remember, if I press that button it goes to that channel."
+    },
+    {
+      "id": "3PZMQEZ3YZSA1",
+      "sequence": 155,
+      "speaker": "B",
+      "text": "Well if you said a favourite"
+    },
+    {
+      "id": "0DZFZFQ1627PB",
+      "sequence": 156,
+      "speaker": "C",
+      "text": "Yeah, but isn't it hard to remember? Like favourite one and"
+    },
+    {
+      "id": "29Z60J2W5PYVZ",
+      "sequence": 157,
+      "speaker": "A",
+      "text": "Uh mayb for me it's If I use my telephone, I never use those buttons to to to call sh Never."
+    },
+    {
+      "id": "0M1QVPD8QNY3C",
+      "sequence": 158,
+      "speaker": "B",
+      "text": "Well i"
+    },
+    {
+      "id": "0GE9FKJVW89NA",
+      "sequence": 159,
+      "speaker": "C",
+      "text": "Mm as as hard as"
+    },
+    {
+      "id": "046YJH29QGT30",
+      "sequence": 160,
+      "speaker": "B",
+      "text": "Never? Oh."
+    },
+    {
+      "id": "08HCA4RVZ1FJV",
+      "sequence": 161,
+      "speaker": "C",
+      "text": "No, neither do I."
+    },
+    {
+      "id": "2HZHF09EBNA50",
+      "sequence": 162,
+      "speaker": "B",
+      "text": "Oh are you?"
+    },
+    {
+      "id": "0T4VXD6T0DCFY",
+      "sequence": 163,
+      "speaker": "A",
+      "text": "So And"
+    },
+    {
+      "id": "2SGR0B0QW2M9G",
+      "sequence": 164,
+      "speaker": "B",
+      "text": "Okay now, m maybe not."
+    },
+    {
+      "id": "055C7995GER10",
+      "sequence": 165,
+      "speaker": "A",
+      "text": "If I don't do it, maybe old people"
+    },
+    {
+      "id": "0ZY4E0AGSSJJS",
+      "sequence": 166,
+      "speaker": "B",
+      "text": "No, maybe elderly people uh. Right. They don't like new features. So maybe not."
+    },
+    {
+      "id": "30TDHXWRTS66Z",
+      "sequence": 167,
+      "speaker": "C",
+      "text": "Yeah, I dunno."
+    },
+    {
+      "id": "2F6BKEQY91TWE",
+      "sequence": 168,
+      "speaker": "D",
+      "text": "Mm-hmm."
+    },
+    {
+      "id": "2TN2Q39AC5X4K",
+      "sequence": 169,
+      "speaker": "B",
+      "text": "Um well play, pause. I dunno if that's usable when"
+    },
+    {
+      "id": "3MYCWH82STG1G",
+      "sequence": 170,
+      "speaker": "A",
+      "text": "It's not, it's still not It's not anymore n uh"
+    },
+    {
+      "id": "20C3QWGJ5Z204",
+      "sequence": 171,
+      "speaker": "B",
+      "text": "Not anymore for T_V_. Right, on off. I dunno, miss Did I miss any other buttons, basic buttons?"
+    },
+    {
+      "id": "3HPKME77FQ7GN",
+      "sequence": 172,
+      "speaker": "D",
+      "text": "Um"
+    },
+    {
+      "id": "1WTZ7BW60KNAF",
+      "sequence": 173,
+      "speaker": "B",
+      "text": "I couldn't think of any other, 'specially not for T_V_."
+    },
+    {
+      "id": "1EGY2M30J1EQ6",
+      "sequence": 174,
+      "speaker": "A",
+      "text": "Just on the front as well. No, that's the only th the only thing you need."
+    },
+    {
+      "id": "1RH2734HF7JTE",
+      "sequence": 175,
+      "speaker": "B",
+      "text": "Is"
+    },
+    {
+      "id": "1VQ9S2J5FGCS0",
+      "sequence": 176,
+      "speaker": "C",
+      "text": "Uh uh the p uh next and previous. Previous I know, but next channel? I don't thi"
+    },
+    {
+      "id": "2WWQJC7TBGTAV",
+      "sequence": 177,
+      "speaker": "B",
+      "text": "Just the channel um uh What I mean is uh"
+    },
+    {
+      "id": "0E4E3K2SZ9Y7F",
+      "sequence": 178,
+      "speaker": "D",
+      "text": "Forward."
+    },
+    {
+      "id": "3GJNTB75C9NWD",
+      "sequence": 179,
+      "speaker": "C",
+      "text": "Li like a web browser, so Oh, okay. But uh um there's also a button to uh go to the channel you've been before."
+    },
+    {
+      "id": "2B6ATY1T47TG9",
+      "sequence": 180,
+      "speaker": "B",
+      "text": "Six seven eight or five."
+    },
+    {
+      "id": "2BB4F8JTA7FFX",
+      "sequence": 181,
+      "speaker": "A",
+      "text": "Just very simple."
+    },
+    {
+      "id": "16AXFBKWMHX6Z",
+      "sequence": 182,
+      "speaker": "C",
+      "text": "Like a web browser back button."
+    },
+    {
+      "id": "2GQE2JGKVQFSQ",
+      "sequence": 183,
+      "speaker": "B",
+      "text": "Um I dunno. I don't have Uh I did"
+    },
+    {
+      "id": "112CKSBXF018M",
+      "sequence": 184,
+      "speaker": "A",
+      "text": "Uh Yeah, I know what it is, but I think it's all too difficult for old people."
+    },
+    {
+      "id": "1JM5HWJRJR9K1",
+      "sequence": 185,
+      "speaker": "D",
+      "text": "No. Uh"
+    },
+    {
+      "id": "0CM26J11HJG2T",
+      "sequence": 186,
+      "speaker": "B",
+      "text": "Yeah, I don't think you use that. Y only when you want to go to"
+    },
+    {
+      "id": "0HEBKWW5ZME0E",
+      "sequence": 187,
+      "speaker": "C",
+      "text": "Yeah, okay."
+    },
+    {
+      "id": "29YEK91JEGR97",
+      "sequence": 188,
+      "speaker": "B",
+      "text": "Yeah, just use uh when you wanna switch between channels all the time."
+    },
+    {
+      "id": "3W61WDDQAPKG2",
+      "sequence": 189,
+      "speaker": "A",
+      "text": "And how do you want to uh do it, like if you have a channel above ten? Normally you can press one, zero or"
+    },
+    {
+      "id": "16D30BMV0JW5H",
+      "sequence": 190,
+      "speaker": "C",
+      "text": "Yeah."
+    },
+    {
+      "id": "2T0E4YCWYMCMB",
+      "sequence": 191,
+      "speaker": "B",
+      "text": "Yeah, I think um f Especially for older peo elderly people use standard buttons. So you have that uh"
+    },
+    {
+      "id": "06F0X1732F4TK",
+      "sequence": 192,
+      "speaker": "A",
+      "text": "A ten plus or"
+    },
+    {
+      "id": "01QQKHFH800KE",
+      "sequence": 193,
+      "speaker": "B",
+      "text": "Yeah, the ten plus button. Just uh one one pressing, or quickly after each other."
+    },
+    {
+      "id": "1M8XTZ9B13M97",
+      "sequence": 194,
+      "speaker": "A",
+      "text": "Okay."
+    },
+    {
+      "id": "1QBARP9W2R4JW",
+      "sequence": 195,
+      "speaker": "B",
+      "text": "To just keep it simple and standard uh features."
+    },
+    {
+      "id": "18YGVF9GXC4AF",
+      "sequence": 196,
+      "speaker": "C",
+      "text": "Yeah, w wouldn't it be a problem to uh Because you h have to be fast enough. Maybe the elderly people"
+    },
+    {
+      "id": "11CNHABWXFJYY",
+      "sequence": 197,
+      "speaker": "B",
+      "text": "Uh yeah mayb But I think that's in the T_V_ as well. That's how the uh the T_V_ T_V_ handles it. But you can have a button that says um"
+    },
+    {
+      "id": "20V1C0YT7YZJ2",
+      "sequence": 198,
+      "speaker": "D",
+      "text": "It gets some seconds."
+    },
+    {
+      "id": "0GE7CEMZ615ES",
+      "sequence": 199,
+      "speaker": "B",
+      "text": "two two st two stripes. So you have uh like a five seconds period to press those two buttons."
+    },
+    {
+      "id": "22XDAZ6M255MN",
+      "sequence": 200,
+      "speaker": "C",
+      "text": "Oh okay. Yeah."
+    },
+    {
+      "id": "27K11SEYZA3MB",
+      "sequence": 201,
+      "speaker": "D",
+      "text": "Yeah, it's it's no it's not a"
+    },
+    {
+      "id": "3WSD6SXSEKM8M",
+      "sequence": 202,
+      "speaker": "C",
+      "text": "Yeah, but that's th mm"
+    },
+    {
+      "id": "2WY3GT0BT718B",
+      "sequence": 203,
+      "speaker": "D",
+      "text": "It's what Paul says. It's not a remote control uh uh that um uh makes the T_V_ um do one two. It's the T_V_ who depends that it must be two seconds or three seconds or one second that you must uh type one or two."
+    },
+    {
+      "id": "10VBD78Y9MNX1",
+      "sequence": 204,
+      "speaker": "C",
+      "text": "Okay."
+    },
+    {
+      "id": "3J968WHXKY1JB",
+      "sequence": 205,
+      "speaker": "B",
+      "text": "So if you have a universal T_V_ controller, you needed one button that has two uh stripes. So we have a a period of, I dunno, five seconds to press those buttons, and that And not for elderly people to look, one two uh press and aim and"
+    },
+    {
+      "id": "239RJZR6G5GZF",
+      "sequence": 206,
+      "speaker": "C",
+      "text": "Yeah."
+    },
+    {
+      "id": "0WS4KC06N1YTT",
+      "sequence": 207,
+      "speaker": "C",
+      "text": "Yeah."
+    },
+    {
+      "id": "0DE0R9AR5Q7A6",
+      "sequence": 208,
+      "speaker": "C",
+      "text": "Yeah."
+    },
+    {
+      "id": "1BWJDH4V82ZF0",
+      "sequence": 209,
+      "speaker": "A",
+      "text": "But do we still need a two level remote control? Because if we only have that l only f No."
+    },
+    {
+      "id": "1RFFJBNANZ7PS",
+      "sequence": 210,
+      "speaker": "D",
+      "text": "It's only for television now."
+    },
+    {
+      "id": "1Z68MQGYG3C5P",
+      "sequence": 211,
+      "speaker": "B",
+      "text": "So I I don't think so. Uh I just thought of another one. Most things in modern T_V_s are also on the menu. So you also need a menu button. And then uh navigation uh"
+    },
+    {
+      "id": "08XQWGSAVEMK0",
+      "sequence": 212,
+      "speaker": "D",
+      "text": "No."
+    },
+    {
+      "id": "2XFZBSPMF2F9Q",
+      "sequence": 213,
+      "speaker": "A",
+      "text": "Yeah."
+    },
+    {
+      "id": "3BSM80MG6TEKX",
+      "sequence": 214,
+      "speaker": "B",
+      "text": "But we can integrate that with volume and previous and next, so you have"
+    },
+    {
+      "id": "1ZFRFKVSDEW6F",
+      "sequence": 215,
+      "speaker": "C",
+      "text": "Yeah."
+    },
+    {
+      "id": "1RX41Q0N54DDG",
+      "sequence": 216,
+      "speaker": "C",
+      "text": "I I think you ha really have to divide between functions you often use, like um uh m maybe uh switch channels and uh volume and k that kind of things, and uh the menu button. Because you n almost never use menu button. So"
+    },
+    {
+      "id": "2EKSBJWT4SVSB",
+      "sequence": 217,
+      "speaker": "B",
+      "text": "four arrows."
+    },
+    {
+      "id": "15C7JSRMYZNBB",
+      "sequence": 218,
+      "speaker": "B",
+      "text": "Yeah, okay, but um"
+    },
+    {
+      "id": "33FQTAQJ6VDGP",
+      "sequence": 219,
+      "speaker": "A",
+      "text": "Maybe it's still still a good idea, I'm not sure. You'll also have to use a mute button to to"
+    },
+    {
+      "id": "2JG4WJKJ83CAP",
+      "sequence": 220,
+      "speaker": "B",
+      "text": "Yeah, a mute button. Yes. Don't think so."
+    },
+    {
+      "id": "36N95AYQ6192Q",
+      "sequence": 221,
+      "speaker": "A",
+      "text": "Maybe, not I don't know where where you have to put it."
+    },
+    {
+      "id": "0QJV6BGPAAKG0",
+      "sequence": 222,
+      "speaker": "B",
+      "text": "Yeah well, that's that's I think that's the layers that produce. Now I have to figure out what's uh what to put on. What we're gonna use. And later we can d uh do the design."
+    },
+    {
+      "id": "3H7NPEXJF73SY",
+      "sequence": 223,
+      "speaker": "A",
+      "text": "Okay. Yeah. Yeah. That's right."
+    },
+    {
+      "id": "03DMPCZHHE88N",
+      "sequence": 224,
+      "speaker": "C",
+      "text": "Okay."
+    },
+    {
+      "id": "2YSV4FS6D1VW5",
+      "sequence": 225,
+      "speaker": "B",
+      "text": "Okay, uh now my personal preferences. Uh using the standards, basic"
+    },
+    {
+      "id": "1RBRP3RGE093B",
+      "sequence": 226,
+      "speaker": "B",
+      "text": "Um I think that we should stand out uh unique, being unique with the design."
+    },
+    {
+      "id": "1E3PAJDMX45C2",
+      "sequence": 227,
+      "speaker": "B",
+      "text": "So we have to, I dunno, uh make a different shape than usual. So when you are in the shop and you see our T_V_ controller hanging, that it stands out. Not just in in the row when you see"
+    },
+    {
+      "id": "0CZHNTKPJ25N1",
+      "sequence": 228,
+      "speaker": "B",
+      "text": "all the same uh remote controls."
+    },
+    {
+      "id": "28FCYP3XMVR3N",
+      "sequence": 229,
+      "speaker": "A",
+      "text": "Yeah. Does it have to be Uh it has to be uh with different colours or"
+    },
+    {
+      "id": "0669HXK24PYZQ",
+      "sequence": 230,
+      "speaker": "B",
+      "text": "Um"
+    },
+    {
+      "id": "35FBT80H9P4GK",
+      "sequence": 231,
+      "speaker": "B",
+      "text": "I dunno. Different colours um"
+    },
+    {
+      "id": "0C7AENK52PKRS",
+      "sequence": 232,
+      "speaker": "D",
+      "text": "Maybe we can give it out in different colours. You can choose blue or yellow or"
+    },
+    {
+      "id": "3YGT8ZYSEDQH4",
+      "sequence": 233,
+      "speaker": "A",
+      "text": "It's like a iMac or something. Just to make it"
+    },
+    {
+      "id": "0M79DRJ6KDBQJ",
+      "sequence": 234,
+      "speaker": "C",
+      "text": "Mm-hmm."
+    },
+    {
+      "id": "283DNWX3T86FM",
+      "sequence": 235,
+      "speaker": "B",
+      "text": "Yeah. Well why not? Or Yeah."
+    },
+    {
+      "id": "0T0GPC1G7AQJX",
+      "sequence": 236,
+      "speaker": "D",
+      "text": "That's fa That's fancy. That's uh fashion."
+    },
+    {
+      "id": "10AWM271FD0RT",
+      "sequence": 237,
+      "speaker": "A",
+      "text": "But it looks cheap as well, because it's a small thing. It's only twenty five Euros. It looks very cheap if you make it"
+    },
+    {
+      "id": "1NRDBTF07YV77",
+      "sequence": 238,
+      "speaker": "B",
+      "text": "Well, maybe you can look at uh mobile phones. Oh."
+    },
+    {
+      "id": "3FDQX200W1RS2",
+      "sequence": 239,
+      "speaker": "A",
+      "text": "Oh, you just I dunno what happened."
+    },
+    {
+      "id": "1PJK5CPNXSV6Q",
+      "sequence": 240,
+      "speaker": "B",
+      "text": "Who?"
+    },
+    {
+      "id": "1VTR6AQYXG7BP",
+      "sequence": 241,
+      "speaker": "A",
+      "text": "Yeah, we have to look at mobile phones, that's right. Just"
+    },
+    {
+      "id": "034GZCP9CG81Q",
+      "sequence": 242,
+      "speaker": "B",
+      "text": "They they're uh designed very well. And well basically are the same, just a bit smaller. You think you can't make a T_V_ controller too small, 'cause then you will always lo always lose it."
+    },
+    {
+      "id": "3PWYA8JYQWKY5",
+      "sequence": 243,
+      "speaker": "A",
+      "text": "Yeah."
+    },
+    {
+      "id": "31J0CPNC5187M",
+      "sequence": 244,
+      "speaker": "A",
+      "text": "Yeah."
+    },
+    {
+      "id": "0G1NV3NH3EM4Q",
+      "sequence": 245,
+      "speaker": "B",
+      "text": "But uh well, I think that's a good example."
+    },
+    {
+      "id": "26HEK8R207KW9",
+      "sequence": 246,
+      "speaker": "D",
+      "text": "Okay."
+    },
+    {
+      "id": "0TN0F01AV39ZF",
+      "sequence": 247,
+      "speaker": "A",
+      "text": "Okay, we hurry up a bit, because otherwise we won't make it. Is it fin Are you finished? Okay."
+    },
+    {
+      "id": "3PZM0FS2CDN6T",
+      "sequence": 248,
+      "speaker": "B",
+      "text": "Okay, sorry. Well uh Yeah, I I'm finished. I think we discussed everything."
+    },
+    {
+      "id": "02WP4MP0TV4H0",
+      "sequence": 249,
+      "speaker": "C",
+      "text": "Okay."
+    },
+    {
+      "id": "17NJ8HAKSQ6DR",
+      "sequence": 250,
+      "speaker": "C",
+      "text": "Well, the working design."
+    },
+    {
+      "id": "0872FX7G94Q2Z",
+      "sequence": 251,
+      "speaker": "C",
+      "text": "The method I used is uh search the web. Just the web page provided."
+    },
+    {
+      "id": "1RG1PZTETATMS",
+      "sequence": 252,
+      "speaker": "C",
+      "text": "Um"
+    },
+    {
+      "id": "2AF89A7X2K3HF",
+      "sequence": 253,
+      "speaker": "C",
+      "text": "Basically I'm I'm not very technical uh uh educated, but uh I could figure it out. Um basically what happens is you press a button, uh then a circuit gets closed by pressing the button, uh like a switch."
+    },
+    {
+      "id": "151J1XWM8Z376",
+      "sequence": 254,
+      "speaker": "C",
+      "text": "And by closing that certain circuit, the chip knows uh what bu button is pressed. So like you press a one, that circuit is closed and uh Then the chip produces a pattern."
+    },
+    {
+      "id": "28TXWH00KB8PR",
+      "sequence": 255,
+      "speaker": "C",
+      "text": "Like a Morse code to uh And and sends that to the uh L_E_D_. That's the uh light emitting diode, I think. Um and the light emitting diode is uh producing infrared light. That's un uh invisible"
+    },
+    {
+      "id": "3GW73690K3FH5",
+      "sequence": 256,
+      "speaker": "C",
+      "text": "to the human eye. And uh transmit that uh to the T_V_."
+    },
+    {
+      "id": "3X5A7Z7YMGCSH",
+      "sequence": 257,
+      "speaker": "C",
+      "text": "However it has also an uh a visible uh diode that's uh blinking red if you look in it. And that's uh another diode, I believe. Because infrared is not visible. So that's er uh do two different things but"
+    },
+    {
+      "id": "16HPVCNT5GVTA",
+      "sequence": 258,
+      "speaker": "D",
+      "text": "Mm-hmm."
+    },
+    {
+      "id": "3MC1HMQ0XZFQ5",
+      "sequence": 259,
+      "speaker": "A",
+      "text": "So we we also have to have a LED li LED light on it?"
+    },
+    {
+      "id": "2ZWT3542YAHE9",
+      "sequence": 260,
+      "speaker": "C",
+      "text": "Yeah. I I think so. I I'm not sure if it's the same thing."
+    },
+    {
+      "id": "0TK0N87SXMGMR",
+      "sequence": 261,
+      "speaker": "B",
+      "text": "Uh j Is Ain't it just to to indicate that it's transmitting?"
+    },
+    {
+      "id": "309PGDEDGRJ2B",
+      "sequence": 262,
+      "speaker": "A",
+      "text": "Yeah, it's I think it's usable."
+    },
+    {
+      "id": "1VJDPWTCQY7HE",
+      "sequence": 263,
+      "speaker": "D",
+      "text": "Yeah, that's active."
+    },
+    {
+      "id": "1G7VCDTRKZKMC",
+      "sequence": 264,
+      "speaker": "A",
+      "text": "Yeah. Or just a green one, because it's If you use it, it's green or the red, it's r green."
+    },
+    {
+      "id": "3BCR10T3WNMG8",
+      "sequence": 265,
+      "speaker": "C",
+      "text": "Yeah."
+    },
+    {
+      "id": "1DVE1MV36QSXG",
+      "sequence": 266,
+      "speaker": "B",
+      "text": "So"
+    },
+    {
+      "id": "0AP1NJK2AVZXH",
+      "sequence": 267,
+      "speaker": "B",
+      "text": "Yeah. Maybe uh"
+    },
+    {
+      "id": "2702NPXHZ71QG",
+      "sequence": 268,
+      "speaker": "D",
+      "text": "I I think it's in the case that it's active. It's not uh"
+    },
+    {
+      "id": "0BHRY46F10KDF",
+      "sequence": 269,
+      "speaker": "C",
+      "text": "Yeah, when you press it. So"
+    },
+    {
+      "id": "1PFXD460EY534",
+      "sequence": 270,
+      "speaker": "A",
+      "text": "Yeah, that's right. But if you"
+    },
+    {
+      "id": "1V7ENY2SPS36X",
+      "sequence": 271,
+      "speaker": "D",
+      "text": "I it's it's just uh the the"
+    },
+    {
+      "id": "357KDD7RBYMGE",
+      "sequence": 272,
+      "speaker": "C",
+      "text": "Two?"
+    },
+    {
+      "id": "2MSTP2GTPYZYZ",
+      "sequence": 273,
+      "speaker": "A",
+      "text": "Red's l shows up like something's wrong, and green is like it's okay, you press the button."
+    },
+    {
+      "id": "15PW8FTBWAHBS",
+      "sequence": 274,
+      "speaker": "D",
+      "text": "Mm."
+    },
+    {
+      "id": "3TD6MMS57TPJV",
+      "sequence": 275,
+      "speaker": "C",
+      "text": "Yeah, I dunno. Ma on on most on most uh uh remote controls it's red. So"
+    },
+    {
+      "id": "2W1A59EEXP3YP",
+      "sequence": 276,
+      "speaker": "B",
+      "text": "Maybe depends on uh"
+    },
+    {
+      "id": "0MFKWE5VEGZDW",
+      "sequence": 277,
+      "speaker": "A",
+      "text": "Yeah, I know. Okay, we make it red."
+    },
+    {
+      "id": "1XSG1PJMT6VS6",
+      "sequence": 278,
+      "speaker": "D",
+      "text": "Yeah."
+    },
+    {
+      "id": "222YDNPJPF75K",
+      "sequence": 279,
+      "speaker": "B",
+      "text": "Yes."
+    },
+    {
+      "id": "3KDBV43616QZW",
+      "sequence": 280,
+      "speaker": "C",
+      "text": "So I know."
+    },
+    {
+      "id": "0RG6A5WDCWD29",
+      "sequence": 281,
+      "speaker": "B",
+      "text": "But maybe Well we don't have to make it red. Maybe integrate it in the design as well."
+    },
+    {
+      "id": "1C6GR9TRRQ572",
+      "sequence": 282,
+      "speaker": "A",
+      "text": "You have to The whole the whole uh remote control becomes uh green if you press the buttons. Uh that's cool."
+    },
+    {
+      "id": "1ZC9GX0JPQP9N",
+      "sequence": 283,
+      "speaker": "C",
+      "text": "I I think uh the batteries will be uh a little Yeah, okay. Uh maybe."
+    },
+    {
+      "id": "3N1C1BJA82R12",
+      "sequence": 284,
+      "speaker": "B",
+      "text": "Uh Oh, maybe it's it is would an e No. Just uh"
+    },
+    {
+      "id": "1D9Z15Q9QG2GG",
+      "sequence": 285,
+      "speaker": "D",
+      "text": "Empty."
+    },
+    {
+      "id": "2PJZ3KP71XCNM",
+      "sequence": 286,
+      "speaker": "A",
+      "text": "No, we have a recharger in it, so"
+    },
+    {
+      "id": "1WQ4M0XKV38BG",
+      "sequence": 287,
+      "speaker": "B",
+      "text": "Oh."
+    },
+    {
+      "id": "3EX8904WP31TD",
+      "sequence": 288,
+      "speaker": "A",
+      "text": "If we can still make that then"
+    },
+    {
+      "id": "1F5F5H98HVQ1E",
+      "sequence": 289,
+      "speaker": "B",
+      "text": "Yeah, but it doesn't have to be red. It's just to indicate something's on."
+    },
+    {
+      "id": "2CVQD5513VB5F",
+      "sequence": 290,
+      "speaker": "D",
+      "text": "Yeah."
+    },
+    {
+      "id": "377D3DMSH0CFW",
+      "sequence": 291,
+      "speaker": "C",
+      "text": "Yeah. That it's working. That it's not not the batteries are low."
+    },
+    {
+      "id": "0HBV055WNPH4D",
+      "sequence": 292,
+      "speaker": "B",
+      "text": "Yeah. It's it's not very important, so yeah."
+    },
+    {
+      "id": "0WSBD7DR6C3X9",
+      "sequence": 293,
+      "speaker": "A",
+      "text": "But it's cool if it was green. Green or red or whatever, it is cool."
+    },
+    {
+      "id": "0XZ1CRNSPBAK3",
+      "sequence": 294,
+      "speaker": "C",
+      "text": "Yeah, I know. Just to indicate it's working."
+    },
+    {
+      "id": "2TDH60JDZXSHH",
+      "sequence": 295,
+      "speaker": "B",
+      "text": "So mm"
+    },
+    {
+      "id": "1PV94MTFP0AWG",
+      "sequence": 296,
+      "speaker": "C",
+      "text": "And uh the receptor in the T_V_ senses the pattern. So we have to understand what patterns are used to, you know, to make it universal. So that it can be used with all the T_V_s. We have to really understand what patterns are used, so we can uh o On the Otherwise it won't work."
+    },
+    {
+      "id": "25941X92SC9EM",
+      "sequence": 297,
+      "speaker": "B",
+      "text": "So we have to uh make buttons for that as well, to make it uh"
+    },
+    {
+      "id": "35AC6CJPXB1J7",
+      "sequence": 298,
+      "speaker": "C",
+      "text": "No. I I uh The chip um uh is producing the pattern. So we have to make a chip that produces patterns to, y you know, to Yeah. That are working."
+    },
+    {
+      "id": "1XM3N637ES0BR",
+      "sequence": 299,
+      "speaker": "B",
+      "text": "Okay."
+    },
+    {
+      "id": "3GNPQE61SSFQA",
+      "sequence": 300,
+      "speaker": "D",
+      "text": "An automatically search function for each television, or something."
+    },
+    {
+      "id": "23TRNWQKYPY44",
+      "sequence": 301,
+      "speaker": "C",
+      "text": "Yeah, or I dunno how it's uh exactly how it works. It wasn't explained there."
+    },
+    {
+      "id": "207WTVNMMKAHF",
+      "sequence": 302,
+      "speaker": "D",
+      "text": "Uh I kno"
+    },
+    {
+      "id": "15G103VEGSPG8",
+      "sequence": 303,
+      "speaker": "B",
+      "text": "Well, I I use a universal uh remote control, and list of all the T_V_s you have, etcetera. And you have to put in a number, so it works on your T_V_."
+    },
+    {
+      "id": "0JQ841T2CN0GH",
+      "sequence": 304,
+      "speaker": "C",
+      "text": "Yeah?"
+    },
+    {
+      "id": "02SDB1JNBNBJG",
+      "sequence": 305,
+      "speaker": "C",
+      "text": "Okay."
+    },
+    {
+      "id": "1KYVVCVHRM2KT",
+      "sequence": 306,
+      "speaker": "D",
+      "text": "Oh, I have a modern one. And the modern one you you uh you type uh search, and the LED began to blink blink blink. And uh uh uh after uh a short time the television turns off. And then you know, oh it it's the right one. And you can stop it, and then it's okay."
+    },
+    {
+      "id": "0EMKCZSHK9JMX",
+      "sequence": 307,
+      "speaker": "C",
+      "text": "Ah okay."
+    },
+    {
+      "id": "1624SHQ7V79NK",
+      "sequence": 308,
+      "speaker": "D",
+      "text": "So you don't have to search for your television or your code. It uh search uh the pattern for itself."
+    },
+    {
+      "id": "1C1VRBJC30K9J",
+      "sequence": 309,
+      "speaker": "C",
+      "text": "Okay."
+    },
+    {
+      "id": "0YK40NTPQQ1Q2",
+      "sequence": 310,
+      "speaker": "B",
+      "text": "Okay, so we use that."
+    },
+    {
+      "id": "1DPC8G37GHPHW",
+      "sequence": 311,
+      "speaker": "C",
+      "text": "Okay, yeah. So it uh We have to make a a s a bit more intelligent chip than the standard one. Because you have to Yeah."
+    },
+    {
+      "id": "3VCCQ3CCNST74",
+      "sequence": 312,
+      "speaker": "D",
+      "text": "Yes."
+    },
+    {
+      "id": "06ZJWEP97SFSP",
+      "sequence": 313,
+      "speaker": "B",
+      "text": "Yep."
+    },
+    {
+      "id": "3JPB1V70PNRP2",
+      "sequence": 314,
+      "speaker": "A",
+      "text": "I just say Can you s just say it again, because I was just looking There's just a short"
+    },
+    {
+      "id": "3WYXERN36VV20",
+      "sequence": 315,
+      "speaker": "C",
+      "text": "Uh okay. Well uh y you have this chip. That's uh when the circuit is closed, it produces the pattern. But uh ma basically for uh brands of T_V_ these patterns are different."
+    },
+    {
+      "id": "2M7VF1Y29SPHS",
+      "sequence": 316,
+      "speaker": "A",
+      "text": "Yeah."
+    },
+    {
+      "id": "3QQN764CT0S4V",
+      "sequence": 317,
+      "speaker": "A",
+      "text": "Mm-hmm."
+    },
+    {
+      "id": "21J7HCQYBX553",
+      "sequence": 318,
+      "speaker": "C",
+      "text": "So like when you press a one on one T_V_ it go go to one. And on the other T_V_ it won't work, basically."
+    },
+    {
+      "id": "2CY6253WDNJCW",
+      "sequence": 319,
+      "speaker": "C",
+      "text": "So uh basically what you have to do is uh get these patterns right. And uh by d uh that can be done by uh just uh cha yeah, changing this pattern all the time. And um"
+    },
+    {
+      "id": "0R0P4MBPVDMYE",
+      "sequence": 320,
+      "speaker": "A",
+      "text": "Yeah."
+    },
+    {
+      "id": "1RCZSH806X98K",
+      "sequence": 321,
+      "speaker": "D",
+      "text": "Changing the signal."
+    },
+    {
+      "id": "377BYTCMQQ84G",
+      "sequence": 322,
+      "speaker": "C",
+      "text": "What he's doing when he's configuring this pattern, this chip, uh is trying to switch off the television. And when it's uh switched off, you can push a button as uh it's working now, so And then he saves that setting and then um it's working."
+    },
+    {
+      "id": "1JSW2C17KNXTV",
+      "sequence": 323,
+      "speaker": "A",
+      "text": "Okay. Yeah."
+    },
+    {
+      "id": "32CGRZTQTN66F",
+      "sequence": 324,
+      "speaker": "D",
+      "text": "Yeah, that's the right uh option."
+    },
+    {
+      "id": "1V3VNG7HACS1V",
+      "sequence": 325,
+      "speaker": "C",
+      "text": "Okay."
+    },
+    {
+      "id": "2XQXJN649FQPN",
+      "sequence": 326,
+      "speaker": "C",
+      "text": "Well uh the components. Yeah, that's a bit technical, and I hadn't I w I was a little short on time."
+    },
+    {
+      "id": "0RVEFY566QA0B",
+      "sequence": 327,
+      "speaker": "C",
+      "text": "Um but I think I understand it. Um the energy source is uh the battery, basically. Um that's connecting to all the components."
+    },
+    {
+      "id": "0WS6H3TEH5XXB",
+      "sequence": 328,
+      "speaker": "A",
+      "text": "Yeah."
+    },
+    {
+      "id": "27R89FZVQ0DD9",
+      "sequence": 329,
+      "speaker": "C",
+      "text": "Because it has to be fed with energy. Okay. Uh the subcomponent is uh w"
+    },
+    {
+      "id": "1AP09N5V1W094",
+      "sequence": 330,
+      "speaker": "C",
+      "text": "I I think it is uh the button pressed. So basically when you press a button, a switch get closed."
+    },
+    {
+      "id": "1XFWFZM858K68",
+      "sequence": 331,
+      "speaker": "C",
+      "text": "Um that's connecting to a chip. So the chip knows what button you pressed."
+    },
+    {
+      "id": "0RPEHNW4JRFAJ",
+      "sequence": 332,
+      "speaker": "C",
+      "text": "And the chip sends out uh the pattern to the infrared bulb. I didn didn't put the description by this one. Th this is a normal bulb. So the normal flashing light."
+    },
+    {
+      "id": "39549W9T3XE4S",
+      "sequence": 333,
+      "speaker": "A",
+      "text": "Okay. So that's the LED, L_E_D_."
+    },
+    {
+      "id": "07Y4SDHW6QA8V",
+      "sequence": 334,
+      "speaker": "C",
+      "text": "Yeah. Yeah, and this is a LED too. But this one is producing infrared light that's invisible. And this one is producing normal light."
+    },
+    {
+      "id": "2WZJVC9G89YFK",
+      "sequence": 335,
+      "speaker": "A",
+      "text": "Yeah, okay."
+    },
+    {
+      "id": "2EX92ZAF15HSE",
+      "sequence": 336,
+      "speaker": "A",
+      "text": "So we can make the normal one also a normal light. Not a LED light, but as a normal one."
+    },
+    {
+      "id": "2WNMTEYC7MCXJ",
+      "sequence": 337,
+      "speaker": "C",
+      "text": "Yeah"
+    },
+    {
+      "id": "01BCS5ZGN2VFP",
+      "sequence": 338,
+      "speaker": "A",
+      "text": "To flash up your"
+    },
+    {
+      "id": "04603RWC79N7W",
+      "sequence": 339,
+      "speaker": "D",
+      "text": "Uh if you if you use the buttons, uh both of them works. But one you can't see and one indicates that you use a button."
+    },
+    {
+      "id": "1K26VX6BMYCSV",
+      "sequence": 340,
+      "speaker": "A",
+      "text": "Yeah."
+    },
+    {
+      "id": "11WZZGC3KS5B5",
+      "sequence": 341,
+      "speaker": "C",
+      "text": "Yeah, presu Yeah yeah yeah. Because uh when you button press a button and it doesn't work, it can Basically if the battery is low, it won't work. So you have to indicate that it's"
+    },
+    {
+      "id": "2B02Q6C4S0YRW",
+      "sequence": 342,
+      "speaker": "D",
+      "text": "Yeah. Yeah, and"
+    },
+    {
+      "id": "24N013RMD30D1",
+      "sequence": 343,
+      "speaker": "A",
+      "text": "Maybe you have to uh put uh a small light around the button you push. So you see green if you push that button."
+    },
+    {
+      "id": "0QZSFH28FJ7HW",
+      "sequence": 344,
+      "speaker": "C",
+      "text": "Huh, that's a good idea."
+    },
+    {
+      "id": "2902TJRJ99Y7X",
+      "sequence": 345,
+      "speaker": "D",
+      "text": "Mm I think it's unnecessary power uh you use then."
+    },
+    {
+      "id": "12WBYAMXNPVZ7",
+      "sequence": 346,
+      "speaker": "A",
+      "text": "Yeah, but if you u if you do that, you know that you're uh sending a signal. And it's you also know which button you p"
+    },
+    {
+      "id": "0YV5TQW6CDBV0",
+      "sequence": 347,
+      "speaker": "B",
+      "text": "No, y Yeah."
+    },
+    {
+      "id": "3H10VMFQGBA10",
+      "sequence": 348,
+      "speaker": "D",
+      "text": "Okay. But then have to be on the in the all uh remote control have to be LEDs."
+    },
+    {
+      "id": "06BJKE9MVS69S",
+      "sequence": 349,
+      "speaker": "A",
+      "text": "Yeah, that's right. But it"
+    },
+    {
+      "id": "1DVVJ86GPYJNP",
+      "sequence": 350,
+      "speaker": "D",
+      "text": "Everywhere in the r"
+    },
+    {
+      "id": "1PKWEWENWVXG5",
+      "sequence": 351,
+      "speaker": "A",
+      "text": "But does it make any difference for the energy you use? You got still one LED."
+    },
+    {
+      "id": "09W08PX2VAVRQ",
+      "sequence": 352,
+      "speaker": "B",
+      "text": "No I don't think so, but Yeah, i it it will look different, and I think we need to find something else. Yeah."
+    },
+    {
+      "id": "2EHGEJN84F0SJ",
+      "sequence": 353,
+      "speaker": "A",
+      "text": "That looks different, yeah."
+    },
+    {
+      "id": "3KRQ04EK9WC3Y",
+      "sequence": 354,
+      "speaker": "C",
+      "text": "Hmm."
+    },
+    {
+      "id": "3M0VBFW7WGGXW",
+      "sequence": 355,
+      "speaker": "B",
+      "text": "'Cause otherwise we will just make another standard, and our uh motto also is"
+    },
+    {
+      "id": "0MYY7YNWPEYNZ",
+      "sequence": 356,
+      "speaker": "D",
+      "text": "Is LEDs uh beneath the the buttons?"
+    },
+    {
+      "id": "1WADN6D963NJ4",
+      "sequence": 357,
+      "speaker": "B",
+      "text": "Yeah, w around the buttons, or in the buttons even."
+    },
+    {
+      "id": "2DZPGTY4093NK",
+      "sequence": 358,
+      "speaker": "D",
+      "text": "Yeah, okay."
+    },
+    {
+      "id": "1NA7G44QQYWTA",
+      "sequence": 359,
+      "speaker": "C",
+      "text": "Yeah, but mm like when you push it n n Yeah. You have your finger over the button. So you can see Yeah. Or or m maybe on top of the A green light is flashing or"
+    },
+    {
+      "id": "1BEP90YXH8VAN",
+      "sequence": 360,
+      "speaker": "B",
+      "text": "Yeah, then then won't Then you won't see it."
+    },
+    {
+      "id": "1C5MQ3PK1VH31",
+      "sequence": 361,
+      "speaker": "D",
+      "text": "It must be around it then."
+    },
+    {
+      "id": "0PE83105JG9PQ",
+      "sequence": 362,
+      "speaker": "D",
+      "text": "Yeah, then Yeah. Not not not not here, but here."
+    },
+    {
+      "id": "1X9FTDXN6TBPN",
+      "sequence": 363,
+      "speaker": "C",
+      "text": "Yeah. There. Yeah."
+    },
+    {
+      "id": "282GWS8JNHM4F",
+      "sequence": 364,
+      "speaker": "D",
+      "text": "Maybe uh"
+    },
+    {
+      "id": "3JNTFHH44E75W",
+      "sequence": 365,
+      "speaker": "A",
+      "text": "The same as a telephone, or a mobile phone, or what do you mean? If you push"
+    },
+    {
+      "id": "22J7QNP9T0147",
+      "sequence": 366,
+      "speaker": "B",
+      "text": "Yeah, we're thinking about it. Uh on a mobile phone, in the dark uh"
+    },
+    {
+      "id": "3XHF5KNBVH5SN",
+      "sequence": 367,
+      "speaker": "A",
+      "text": "It lights up. Everything lights up. That's a good idea."
+    },
+    {
+      "id": "193NB2HJA6F37",
+      "sequence": 368,
+      "speaker": "B",
+      "text": "everything lights up. Why ain't that on a remote control?"
+    },
+    {
+      "id": "3VWAHW75DSAMY",
+      "sequence": 369,
+      "speaker": "C",
+      "text": "Yeah."
+    },
+    {
+      "id": "34S0ZNFWV1SEV",
+      "sequence": 370,
+      "speaker": "A",
+      "text": "It it only takes a l a little energy and it's not that much."
+    },
+    {
+      "id": "3BNBW842Z5CJ1",
+      "sequence": 371,
+      "speaker": "B",
+      "text": "Yeah, if uh a mobile phone a phone can do it, it's"
+    },
+    {
+      "id": "3PGX5JB69Y1AC",
+      "sequence": 372,
+      "speaker": "D",
+      "text": "Okay."
+    },
+    {
+      "id": "1XR9VWYR7MSCF",
+      "sequence": 373,
+      "speaker": "C",
+      "text": "Yeah."
+    },
+    {
+      "id": "3HBMV23PP21G7",
+      "sequence": 374,
+      "speaker": "A",
+      "text": "It's f Yeah. Maybe that's a good idea for old people as well."
+    },
+    {
+      "id": "2AYN026VA19R4",
+      "sequence": 375,
+      "speaker": "B",
+      "text": "Yeah, i if you're in the dark, you can't see the remote."
+    },
+    {
+      "id": "309TBJCR5PM1X",
+      "sequence": 376,
+      "speaker": "C",
+      "text": "Mm-hmm."
+    },
+    {
+      "id": "1F52HDC9T3VSG",
+      "sequence": 377,
+      "speaker": "C",
+      "text": "Yeah."
+    },
+    {
+      "id": "3TVS0KAPBY72Y",
+      "sequence": 378,
+      "speaker": "A",
+      "text": "It's only few LEDs. Only four or something. Four LED."
+    },
+    {
+      "id": "2ZE9F8K8GHP0Z",
+      "sequence": 379,
+      "speaker": "B",
+      "text": "No, I dunno. But if we use a battery station, which I think we will use"
+    },
+    {
+      "id": "1VECT5SKEHMW1",
+      "sequence": 380,
+      "speaker": "D",
+      "text": "Yeah, I uh"
+    },
+    {
+      "id": "3EY5DJBQ5F5R8",
+      "sequence": 381,
+      "speaker": "A",
+      "text": "Yeah, that's a good idea, okay."
+    },
+    {
+      "id": "079ZA420WT5DR",
+      "sequence": 382,
+      "speaker": "C",
+      "text": "Yeah. We'll have enough power to"
+    },
+    {
+      "id": "3JBFBG14P9ZZW",
+      "sequence": 383,
+      "speaker": "A",
+      "text": "Everything agre Everyone agrees with that, or Okay."
+    },
+    {
+      "id": "3G9EN1KR2E93G",
+      "sequence": 384,
+      "speaker": "D",
+      "text": "Yeah."
+    },
+    {
+      "id": "0Z3MGZHWCMK42",
+      "sequence": 385,
+      "speaker": "C",
+      "text": "Yeah."
+    },
+    {
+      "id": "34RPP73RJ2PZH",
+      "sequence": 386,
+      "speaker": "B",
+      "text": "Yep."
+    },
+    {
+      "id": "1P8GAKEJJ8NES",
+      "sequence": 387,
+      "speaker": "D",
+      "text": "Maybe what Paul said, uh under the on the on the home station, uh a button to uh to call your uh remote control, that it beeps."
+    },
+    {
+      "id": "3QR4E5A5CAWGN",
+      "sequence": 388,
+      "speaker": "A",
+      "text": "Yeah, and then you"
+    },
+    {
+      "id": "1MT16D6B3H4CM",
+      "sequence": 389,
+      "speaker": "A",
+      "text": "Okay, yeah."
+    },
+    {
+      "id": "0ZB5PAVYR02MJ",
+      "sequence": 390,
+      "speaker": "B",
+      "text": "And also it's"
+    },
+    {
+      "id": "2RW2AARE4T1VZ",
+      "sequence": 391,
+      "speaker": "A",
+      "text": "But you have to make a sound device in it then."
+    },
+    {
+      "id": "1BRJXQ4NAH3QZ",
+      "sequence": 392,
+      "speaker": "D",
+      "text": "Yeah, there must be sound in it."
+    },
+    {
+      "id": "1EGHV2HBRDCY8",
+      "sequence": 393,
+      "speaker": "C",
+      "text": "Hmm."
+    },
+    {
+      "id": "2ST4XXRMRGTQC",
+      "sequence": 394,
+      "speaker": "A",
+      "text": "But Yeah."
+    },
+    {
+      "id": "01RZ2EWH4NSSK",
+      "sequence": 395,
+      "speaker": "D",
+      "text": "I dunno."
+    },
+    {
+      "id": "0HHDX9ZTDDWQ9",
+      "sequence": 396,
+      "speaker": "B",
+      "text": "Okay, it shouldn't take much"
+    },
+    {
+      "id": "1EVMZ93WARV04",
+      "sequence": 397,
+      "speaker": "C",
+      "text": "Yeah. B maybe it's that that's a little too hard to make."
+    },
+    {
+      "id": "2V6GADEKHMCNF",
+      "sequence": 398,
+      "speaker": "C",
+      "text": "Especially for that kind of money. Because it's i it has to be Yeah. Production cost is uh t uh twelve and a half."
+    },
+    {
+      "id": "3174E6NHRJ2DK",
+      "sequence": 399,
+      "speaker": "D",
+      "text": "Mm uh, twenty five Euros, I think we can make it. Bec"
+    },
+    {
+      "id": "220W629ZVVH1C",
+      "sequence": 400,
+      "speaker": "B",
+      "text": "Uh I th"
+    },
+    {
+      "id": "333G2HNRP75H7",
+      "sequence": 401,
+      "speaker": "D",
+      "text": "Twelve and a half, okay. But but we only have to make it for television, and um we must have something special. So"
+    },
+    {
+      "id": "0F484WK8VZ0HE",
+      "sequence": 402,
+      "speaker": "C",
+      "text": "Yeah, okay."
+    },
+    {
+      "id": "3RNC32KXXMRZW",
+      "sequence": 403,
+      "speaker": "B",
+      "text": "I think uh you also have uh remote controls with a lot of options. But we lose about ninety percent of those options. So I think you can uh"
+    },
+    {
+      "id": "2MPE1Q06A1XSN",
+      "sequence": 404,
+      "speaker": "D",
+      "text": "Uh."
+    },
+    {
+      "id": "1PCMWWCCWZSZH",
+      "sequence": 405,
+      "speaker": "D",
+      "text": "We have to give our customers some extras."
+    },
+    {
+      "id": "2MQ2ZXHPR7CDP",
+      "sequence": 406,
+      "speaker": "B",
+      "text": "Yeah. I think we will save money with that."
+    },
+    {
+      "id": "0ZSQZCFFEFEG2",
+      "sequence": 407,
+      "speaker": "C",
+      "text": "Yeah, okay."
+    },
+    {
+      "id": "3SQ7SDRZFZFE7",
+      "sequence": 408,
+      "speaker": "A",
+      "text": "Okay. Are you almost finished or just"
+    },
+    {
+      "id": "1KE7K7BHB9PDC",
+      "sequence": 409,
+      "speaker": "C",
+      "text": "Yeah, the the personal preference, I didn't fill it out. Because I was short on time. But um"
+    },
+    {
+      "id": "009ECDRMRK3R9",
+      "sequence": 410,
+      "speaker": "A",
+      "text": "Okay. Okay. No worry."
+    },
+    {
+      "id": "3TG1YWS5B608W",
+      "sequence": 411,
+      "speaker": "C",
+      "text": "Basically what we could do too is uh have a Bluetooth uh integration."
+    },
+    {
+      "id": "1R9BK39RR1NDD",
+      "sequence": 412,
+      "speaker": "A",
+      "text": "Yeah, I just want to talk some about some more. So maybe you have to Yeah? Okay."
+    },
+    {
+      "id": "16RGYBH52XNMS",
+      "sequence": 413,
+      "speaker": "C",
+      "text": "Yeah? Okay."
+    },
+    {
+      "id": "18YQCW8JJ36BV",
+      "sequence": 414,
+      "speaker": "A",
+      "text": "So this Oh, sorry. Wh what's that?"
+    },
+    {
+      "id": "1T57JA6TBRMK5",
+      "sequence": 415,
+      "speaker": "A",
+      "text": "So uh Oh, sorry. We have some new uh project requirements. We have to have a look what they are. They're still in um"
+    },
+    {
+      "id": "2M3HQ39CCXWB6",
+      "sequence": 416,
+      "speaker": "A",
+      "text": "Uh teletext has become outdated since the popularity of internet. So a teletext option, maybe we have to skip that one. I'm not sure. I don't think so, but"
+    },
+    {
+      "id": "21VSCKRTB3T13",
+      "sequence": 417,
+      "speaker": "C",
+      "text": "No, and I I think a lot of people use uh teletext, still use."
+    },
+    {
+      "id": "0Z1TDXGJ5QJHY",
+      "sequence": 418,
+      "speaker": "D",
+      "text": "No."
+    },
+    {
+      "id": "395AAT2Y593BG",
+      "sequence": 419,
+      "speaker": "A",
+      "text": "Yeah, and it's it's on your comp it's on your television. It's only one button. So I don't think it is We definitely should use it. Um"
+    },
+    {
+      "id": "3GKSWSP9C9BTM",
+      "sequence": 420,
+      "speaker": "D",
+      "text": "Uh."
+    },
+    {
+      "id": "0P4FQ828375CB",
+      "sequence": 421,
+      "speaker": "B",
+      "text": "Yeah."
+    },
+    {
+      "id": "0ZH5AR9DC9M3B",
+      "sequence": 422,
+      "speaker": "C",
+      "text": "Hmm."
+    },
+    {
+      "id": "27S8QF5S8X2TM",
+      "sequence": 423,
+      "speaker": "A",
+      "text": "Yeah, that's uh what I told you. The remote control should only be used for a television. So that's maybe easier."
+    },
+    {
+      "id": "3S267SJDE1BJ3",
+      "sequence": 424,
+      "speaker": "A",
+      "text": "And um the the forty plus people, I already told you."
+    },
+    {
+      "id": "3SC6Z4GQTD1FV",
+      "sequence": 425,
+      "speaker": "A",
+      "text": "Oh no, sorry. Oh, this is a problem. Oh sorry about that. The new product should reach a new market with customers are the younger than forty. So it should be flashy or just more interesting. I'm sorry about that. I just I just didn't read it well."
+    },
+    {
+      "id": "20YK1RJDDV2AZ",
+      "sequence": 426,
+      "speaker": "D",
+      "text": "Okay."
+    },
+    {
+      "id": "3EQT5KDHTQAXQ",
+      "sequence": 427,
+      "speaker": "C",
+      "text": "Oh. Mm."
+    },
+    {
+      "id": "3V4CNR8KNJDQZ",
+      "sequence": 428,
+      "speaker": "B",
+      "text": "Okay, that's It changes things."
+    },
+    {
+      "id": "32GH4E135DKRM",
+      "sequence": 429,
+      "speaker": "A",
+      "text": "So does it make some decision about that?"
+    },
+    {
+      "id": "2YFPGM2FK7XVE",
+      "sequence": 430,
+      "speaker": "D",
+      "text": "Changes."
+    },
+    {
+      "id": "0M2ZB8DX7ZPTT",
+      "sequence": 431,
+      "speaker": "C",
+      "text": "Yeah. That kinda changes the whole situation."
+    },
+    {
+      "id": "1R1DH5QKV0EP0",
+      "sequence": 432,
+      "speaker": "B",
+      "text": "Um"
+    },
+    {
+      "id": "2BR2BH7JGCMRH",
+      "sequence": 433,
+      "speaker": "D",
+      "text": "Uh"
+    },
+    {
+      "id": "2GC1KRQJCS0AV",
+      "sequence": 434,
+      "speaker": "B",
+      "text": "Well yeah, then we have to make some nice features. I think uh the thing in the dark is a good way, to make it more like a mobile phone. More modern."
+    },
+    {
+      "id": "121BB4SMM7BK6",
+      "sequence": 435,
+      "speaker": "A",
+      "text": "That still stays."
+    },
+    {
+      "id": "0HPP98T1R8ZZ2",
+      "sequence": 436,
+      "speaker": "A",
+      "text": "Yeah."
+    },
+    {
+      "id": "3NMS00T4VQXCA",
+      "sequence": 437,
+      "speaker": "C",
+      "text": "Yeah."
+    },
+    {
+      "id": "3JN66FPPD6CY2",
+      "sequence": 438,
+      "speaker": "B",
+      "text": "That's important I think and"
+    },
+    {
+      "id": "3D1GMB4WF1P3R",
+      "sequence": 439,
+      "speaker": "D",
+      "text": "L_C_D_ doesn't work for uh twelve and a half Euros I think."
+    },
+    {
+      "id": "1XFZY93G94YSE",
+      "sequence": 440,
+      "speaker": "B",
+      "text": "And I d I don't don't think it's very usable in a remote control, especially when you only have T_V_ functions on it."
+    },
+    {
+      "id": "332WGM9B5PKB8",
+      "sequence": 441,
+      "speaker": "D",
+      "text": "Oh."
+    },
+    {
+      "id": "1B2ZWPJ7GSVQ2",
+      "sequence": 442,
+      "speaker": "A",
+      "text": "Yeah."
+    },
+    {
+      "id": "3A4A7VWYA7GFV",
+      "sequence": 443,
+      "speaker": "C",
+      "text": "Mm ah I I don't y you'll use it often, because you can see on the television wh what channel you"
+    },
+    {
+      "id": "2GY6SMPPEPCG4",
+      "sequence": 444,
+      "speaker": "B",
+      "text": "So"
+    },
+    {
+      "id": "3AJRYDFHTE1X8",
+      "sequence": 445,
+      "speaker": "D",
+      "text": "Oh, I'm watching uh the channel one. Okay. No, it's not"
+    },
+    {
+      "id": "0GXCFY9WFW3AG",
+      "sequence": 446,
+      "speaker": "B",
+      "text": "Yeah, I tho I think that's not usable. So, but uh Yeah. What other features can we put in?"
+    },
+    {
+      "id": "0ZEPBASEXCWKN",
+      "sequence": 447,
+      "speaker": "C",
+      "text": "No."
+    },
+    {
+      "id": "255ZQK33QG68R",
+      "sequence": 448,
+      "speaker": "C",
+      "text": "Yeah. I think you you have to make it a bit flashy and and popular. And uh then the usability is not that required, because the Like in the mobile phones, usability is not that good I think."
+    },
+    {
+      "id": "2QT3VPPA5ANYK",
+      "sequence": 449,
+      "speaker": "D",
+      "text": "But uh some of you had uh something to read about um uh speech uh recognition. About you said one and the television turns on one. Is that reachable maybe? That's very That's fancy. That's cool. Twelve and you've got twelve."
+    },
+    {
+      "id": "1YW255HJGPMNY",
+      "sequence": 450,
+      "speaker": "C",
+      "text": "I didn't read"
+    },
+    {
+      "id": "0KFWBYNTQYM43",
+      "sequence": 451,
+      "speaker": "B",
+      "text": "It's very fashion."
+    },
+    {
+      "id": "2XCQTACQVFHCK",
+      "sequence": 452,
+      "speaker": "C",
+      "text": "I didn't read any b Yeah. Yeah okay."
+    },
+    {
+      "id": "3PAWKFXHK4QBK",
+      "sequence": 453,
+      "speaker": "D",
+      "text": "Only the numbers, only numbers. Uh furthermore nothing. But only the numbers, one to twenty or something. That should be cool."
+    },
+    {
+      "id": "1SM4C7JTBCT89",
+      "sequence": 454,
+      "speaker": "B",
+      "text": "Mm."
+    },
+    {
+      "id": "286T5JEVDXBFP",
+      "sequence": 455,
+      "speaker": "C",
+      "text": "I I know."
+    },
+    {
+      "id": "3EQ01AY5J8656",
+      "sequence": 456,
+      "speaker": "C",
+      "text": "Mm."
+    },
+    {
+      "id": "03YCCNAZ0332E",
+      "sequence": 457,
+      "speaker": "A",
+      "text": "Yeah, maybe we have to integrate that as well."
+    },
+    {
+      "id": "07C18Z8D8GYTD",
+      "sequence": 458,
+      "speaker": "A",
+      "text": "If it's possible. But"
+    },
+    {
+      "id": "1VGJFBASFCC4M",
+      "sequence": 459,
+      "speaker": "D",
+      "text": "If it's possible, I dunno. I didn't read it."
+    },
+    {
+      "id": "2MQVJCA4HV6KV",
+      "sequence": 460,
+      "speaker": "C",
+      "text": "Yeah, I don't know."
+    },
+    {
+      "id": "13WHE9Q7EX2AE",
+      "sequence": 461,
+      "speaker": "A",
+      "text": "I don't think it's very expensive actually. Why should it? You only have a microphone in it."
+    },
+    {
+      "id": "0MG6F43HR599X",
+      "sequence": 462,
+      "speaker": "B",
+      "text": "Mm."
+    },
+    {
+      "id": "0SRQZC4XEHSQT",
+      "sequence": 463,
+      "speaker": "D",
+      "text": "Uh if i if i I didn't have information about that."
+    },
+    {
+      "id": "3W8SEQHGMZHHY",
+      "sequence": 464,
+      "speaker": "B",
+      "text": "Yeah, I think it's"
+    },
+    {
+      "id": "217TZ40BQ4GEQ",
+      "sequence": 465,
+      "speaker": "C",
+      "text": "Yeah. But it has to work. And and and does it have to work only in English, or in Dutch too or"
+    },
+    {
+      "id": "0ZEAGDQ5BC4VE",
+      "sequence": 466,
+      "speaker": "A",
+      "text": "Nah, maybe"
+    },
+    {
+      "id": "2N92YJYH47R6D",
+      "sequence": 467,
+      "speaker": "D",
+      "text": "Ah that's a problem, but"
+    },
+    {
+      "id": "0MHJJGAZ4T13Q",
+      "sequence": 468,
+      "speaker": "C",
+      "text": "And and uh w Yeah?"
+    },
+    {
+      "id": "2CZRKJK1BX679",
+      "sequence": 469,
+      "speaker": "D",
+      "text": "Uh only in English. Only in English I think."
+    },
+    {
+      "id": "036BTRVY5FDAB",
+      "sequence": 470,
+      "speaker": "B",
+      "text": "What But uh I dunno how that works then. Uh does your uh Does it lie in the centre of the room and can you scream from wherever"
+    },
+    {
+      "id": "3E9K10H3HGQPR",
+      "sequence": 471,
+      "speaker": "C",
+      "text": "Yeah, it's probably my job to figure that out, but"
+    },
+    {
+      "id": "2G2SX9R6HQSZ1",
+      "sequence": 472,
+      "speaker": "D",
+      "text": "No, that"
+    },
+    {
+      "id": "0F3BW361VC927",
+      "sequence": 473,
+      "speaker": "B",
+      "text": "uh one to have in channel one?"
+    },
+    {
+      "id": "30390YFBZWXW6",
+      "sequence": 474,
+      "speaker": "D",
+      "text": "Yeah, then th we have to think about that. But do do we do it? It's more if we if we do it."
+    },
+    {
+      "id": "0WJ7H6FE4JMR6",
+      "sequence": 475,
+      "speaker": "B",
+      "text": "Yeah, I dunno. So, is it very usable? That's what I'm looking at."
+    },
+    {
+      "id": "13J879EVVQJDJ",
+      "sequence": 476,
+      "speaker": "C",
+      "text": "And and do you have to speak in in like in a thing or"
+    },
+    {
+      "id": "022TR3ENQFWXE",
+      "sequence": 477,
+      "speaker": "D",
+      "text": "Yeah."
+    },
+    {
+      "id": "3N2PBJCNH12GM",
+      "sequence": 478,
+      "speaker": "B",
+      "text": "Is"
+    },
+    {
+      "id": "049J9T7WR2F2F",
+      "sequence": 479,
+      "speaker": "A",
+      "text": "Maybe maybe it's too hard to uh to realise that. It We have short time to to put it on the market, so that"
+    },
+    {
+      "id": "3QP3QKQWTPBY8",
+      "sequence": 480,
+      "speaker": "C",
+      "text": "Yeah, I dunno."
+    },
+    {
+      "id": "1SBTGGKRTH261",
+      "sequence": 481,
+      "speaker": "D",
+      "text": "Okay."
+    },
+    {
+      "id": "1PYRMS9XJC5M9",
+      "sequence": 482,
+      "speaker": "A",
+      "text": "We have to do a lot of testing before we can do that."
+    },
+    {
+      "id": "3SHDSFFF8KFA8",
+      "sequence": 483,
+      "speaker": "B",
+      "text": "Mm Yeah well"
+    },
+    {
+      "id": "1V5HW2D1FXX6V",
+      "sequence": 484,
+      "speaker": "C",
+      "text": "Yeah, I think so."
+    },
+    {
+      "id": "0JEB6EGQRYVAK",
+      "sequence": 485,
+      "speaker": "D",
+      "text": "Yeah, and uh and uh"
+    },
+    {
+      "id": "3K88Y56KS37Y3",
+      "sequence": 486,
+      "speaker": "A",
+      "text": "We make uh make uh, we can make th th the new remote control very flashy."
+    },
+    {
+      "id": "2JDNEGJY9WMNN",
+      "sequence": 487,
+      "speaker": "B",
+      "text": "It's"
+    },
+    {
+      "id": "0WVG5DB67M5Q1",
+      "sequence": 488,
+      "speaker": "D",
+      "text": "In uh indeed uh the languages are a difficult thing. Uh because we we have a lot of languages."
+    },
+    {
+      "id": "1QZ35J2HHVVVS",
+      "sequence": 489,
+      "speaker": "A",
+      "text": "Yeah."
+    },
+    {
+      "id": "01KS9Q4MHFCZE",
+      "sequence": 490,
+      "speaker": "B",
+      "text": "I d Yeah. I don't think it's uh useful enough to take the effort to design something with uh speech recognition."
+    },
+    {
+      "id": "12H2F5F8E2XY3",
+      "sequence": 491,
+      "speaker": "C",
+      "text": "And and"
+    },
+    {
+      "id": "2Z59NXPCQ3A3V",
+      "sequence": 492,
+      "speaker": "A",
+      "text": "Yeah. I think so."
+    },
+    {
+      "id": "1EYWA5S4DMVY0",
+      "sequence": 493,
+      "speaker": "C",
+      "text": "Yeah, and also if if you have a good speech uh speech recognition, you can just throw the uh"
+    },
+    {
+      "id": "3ZAKY24QZVC4N",
+      "sequence": 494,
+      "speaker": "D",
+      "text": "Yeah."
+    },
+    {
+      "id": "16M2454C2XWDC",
+      "sequence": 495,
+      "speaker": "D",
+      "text": "A uh someone says that uh give me one Coke, and the T_V_ turns uh to one. Yeah, it's not uh"
+    },
+    {
+      "id": "0S1Z8966BC2N5",
+      "sequence": 496,
+      "speaker": "C",
+      "text": "the remote away."
+    },
+    {
+      "id": "3HKM5BTABEZ1Z",
+      "sequence": 497,
+      "speaker": "C",
+      "text": "Mm. Hmm. Mm. Yeah, okay."
+    },
+    {
+      "id": "1903CPHWSDXMM",
+      "sequence": 498,
+      "speaker": "B",
+      "text": "Yeah. Well yeah, that's the right command. And then you have to say uh T_V_ channel one, or something. Not just one, but"
+    },
+    {
+      "id": "3P695Z27844EE",
+      "sequence": 499,
+      "speaker": "C",
+      "text": "But"
+    },
+    {
+      "id": "2NR921KDC49BF",
+      "sequence": 500,
+      "speaker": "C",
+      "text": "Hmm yeah,"
+    },
+    {
+      "id": "377EZPY5NPPWJ",
+      "sequence": 501,
+      "speaker": "C",
+      "text": "T_V_ one."
+    },
+    {
+      "id": "183DG5C12GASG",
+      "sequence": 502,
+      "speaker": "D",
+      "text": "Okay, but th that becomes your f Uh uh because that's very hard for uh speech recognition."
+    },
+    {
+      "id": "06FMMQ1K68TAH",
+      "sequence": 503,
+      "speaker": "C",
+      "text": "Yeah."
+    },
+    {
+      "id": "3C6AYZGZYC4RG",
+      "sequence": 504,
+      "speaker": "B",
+      "text": "Well I dunno. But I don't think, it just ain't useful enough."
+    },
+    {
+      "id": "1RBWKR4JTARGR",
+      "sequence": 505,
+      "speaker": "D",
+      "text": "Mm-hmm."
+    },
+    {
+      "id": "0N7PWBENFC9XP",
+      "sequence": 506,
+      "speaker": "A",
+      "text": "So we have to make some decisions. So you can see on the uh So we have to know what we're going to put on. Do we, do we make uh a light under the under the n under the numbers and everything? Do If you press something, it lights up for a few seconds, so you can see what other but buttons there are, okay?"
+    },
+    {
+      "id": "1VMZMJYW7YY8X",
+      "sequence": 507,
+      "speaker": "D",
+      "text": "Okay, no speech recognition."
+    },
+    {
+      "id": "212RX8XYXR8DQ",
+      "sequence": 508,
+      "speaker": "B",
+      "text": "Yeah, I think so."
+    },
+    {
+      "id": "1QTD899PRGY2Y",
+      "sequence": 509,
+      "speaker": "C",
+      "text": "Yeah, that's good."
+    },
+    {
+      "id": "3A1ZVAZPFC5R9",
+      "sequence": 510,
+      "speaker": "B",
+      "text": "Yep."
+    },
+    {
+      "id": "3W2R9ES932W9V",
+      "sequence": 511,
+      "speaker": "A",
+      "text": "Okay, we just take that one. And what else, we have"
+    },
+    {
+      "id": "20ZRC9KDE194B",
+      "sequence": 512,
+      "speaker": "B",
+      "text": "Also the one in the dark. So uh"
+    },
+    {
+      "id": "2PAWB47Q7JR0E",
+      "sequence": 513,
+      "speaker": "B",
+      "text": "It lights up when it's dark? I didn't"
+    },
+    {
+      "id": "05QRPQDB0VPER",
+      "sequence": 514,
+      "speaker": "A",
+      "text": "Yeah, but it's Oh th I thought would, that that would be the same. If you push something, it it all lights up."
+    },
+    {
+      "id": "1YM3G73YD81VX",
+      "sequence": 515,
+      "speaker": "B",
+      "text": "Okay."
+    },
+    {
+      "id": "292N9JB1FZ2CM",
+      "sequence": 516,
+      "speaker": "D",
+      "text": "Yeah. Yeah yeah, it it mustn't work all the time. It uh uh it have to work only when you use it. So if you No, if you use one button, it must turn uh on for twenty seconds, and then it must turn off."
+    },
+    {
+      "id": "3J6WYXQRQH5JH",
+      "sequence": 517,
+      "speaker": "B",
+      "text": "Yeah, but um"
+    },
+    {
+      "id": "055DA633NEZRH",
+      "sequence": 518,
+      "speaker": "B",
+      "text": "Yes, that's what I mean."
+    },
+    {
+      "id": "0PBWQVNMFGK5X",
+      "sequence": 519,
+      "speaker": "A",
+      "text": "Or you can switch it on or something."
+    },
+    {
+      "id": "113ECVQ0764EQ",
+      "sequence": 520,
+      "speaker": "B",
+      "text": "Or maybe when you yeah."
+    },
+    {
+      "id": "0PK3HJ6CZWBPZ",
+      "sequence": 521,
+      "speaker": "B",
+      "text": "It lights up all."
+    },
+    {
+      "id": "25HKRYNEEFMHA",
+      "sequence": 522,
+      "speaker": "A",
+      "text": "Yeah, that's right. You have to Yeah, that's right. That's what I said. It's the same as the telephone. Yeah."
+    },
+    {
+      "id": "012RG43MPFY1V",
+      "sequence": 523,
+      "speaker": "B",
+      "text": "Okay yeah. D Yeah, alright. Yeah."
+    },
+    {
+      "id": "3C051KSDNBGW7",
+      "sequence": 524,
+      "speaker": "A",
+      "text": "And do we use a a Uh what's it called? Like a iMac, if you can look through it. Or just a normal remote control."
+    },
+    {
+      "id": "32ETM220S925Y",
+      "sequence": 525,
+      "speaker": "C",
+      "text": "Mm, maybe it's a good idea."
+    },
+    {
+      "id": "1MW2CD287SHA4",
+      "sequence": 526,
+      "speaker": "B",
+      "text": "Maybe just as an option, w like we discussed, like iPod. Different colours, uh maybe use even different fonts."
+    },
+    {
+      "id": "2C882A7F913NE",
+      "sequence": 527,
+      "speaker": "A",
+      "text": "Yeah."
+    },
+    {
+      "id": "20VJ17530KZPQ",
+      "sequence": 528,
+      "speaker": "D",
+      "text": "Oh yeah."
+    },
+    {
+      "id": "1AX9F3YJJNTWX",
+      "sequence": 529,
+      "speaker": "B",
+      "text": "Like uh phones."
+    },
+    {
+      "id": "0WP9N5PNNWEQ8",
+      "sequence": 530,
+      "speaker": "A",
+      "text": "Different colours. Okay, so y you just make it th through You look through it? Okay."
+    },
+    {
+      "id": "2CF0NY7CA0DJK",
+      "sequence": 531,
+      "speaker": "C",
+      "text": "Hmm."
+    },
+    {
+      "id": "1SMTFZZP0QDMD",
+      "sequence": 532,
+      "speaker": "D",
+      "text": "A see-through. Mm, that's cool."
+    },
+    {
+      "id": "1YRJXT3MAG5NP",
+      "sequence": 533,
+      "speaker": "B",
+      "text": "Yeah. Uh as an option maybe."
+    },
+    {
+      "id": "3H85MVXHAGFP1",
+      "sequence": 534,
+      "speaker": "A",
+      "text": "And so the buttons we have, this is, yeah, this is normal. We put in the the simple buttons on the top, and probably the the the more complicated buttons down there."
+    },
+    {
+      "id": "2S5A0691P7937",
+      "sequence": 535,
+      "speaker": "B",
+      "text": "It's the standard"
+    },
+    {
+      "id": "0F4TMQD498F4N",
+      "sequence": 536,
+      "speaker": "B",
+      "text": "Yeah, uh"
+    },
+    {
+      "id": "3206RETD1P33W",
+      "sequence": 537,
+      "speaker": "D",
+      "text": "But you have You had a lot of different buttons."
+    },
+    {
+      "id": "1695SAKC1JTGP",
+      "sequence": 538,
+      "speaker": "B",
+      "text": "Yeah, we but we don't We don't really have any complicated buttons."
+    },
+    {
+      "id": "3DNZJK822FXX7",
+      "sequence": 539,
+      "speaker": "C",
+      "text": "Hmm."
+    },
+    {
+      "id": "327THH3D1JVTC",
+      "sequence": 540,
+      "speaker": "A",
+      "text": "Yeah, maybe you have you have to Uh when you use teletec teletext, you can press a green or a red button to go to the next one, or to go to the previous one."
+    },
+    {
+      "id": "0V5NXYFZRKVMX",
+      "sequence": 541,
+      "speaker": "B",
+      "text": "Yeah okay, but"
+    },
+    {
+      "id": "209YHBF97N343",
+      "sequence": 542,
+      "speaker": "B",
+      "text": "Yeah, well w I think the buttons are very easy. With just uh standard buttons we just have so little"
+    },
+    {
+      "id": "1DZ4XS7ZSTFY1",
+      "sequence": 543,
+      "speaker": "A",
+      "text": "O but maybe you can put um the g the options of teletext on the second level of the remote control. Because you ne almost never use it."
+    },
+    {
+      "id": "2Q3FGPY2HYEYW",
+      "sequence": 544,
+      "speaker": "B",
+      "text": "No, I don't need don't need Uh teletext options are only four buttons or something."
+    },
+    {
+      "id": "26Y6X9SB9KYM2",
+      "sequence": 545,
+      "speaker": "C",
+      "text": "Yeah, but younger people I think um more often use the internet and elderly people often use teletext. So uh"
+    },
+    {
+      "id": "2ZSYEAJDG5XSF",
+      "sequence": 546,
+      "speaker": "A",
+      "text": "Yeah, that's right."
+    },
+    {
+      "id": "15A0K1CSXR86G",
+      "sequence": 547,
+      "speaker": "B",
+      "text": "I use teletext as well."
+    },
+    {
+      "id": "2K5E0YWNHEQS3",
+      "sequence": 548,
+      "speaker": "D",
+      "text": "No, I use te teletext every day, I think."
+    },
+    {
+      "id": "0WPCYDK61K522",
+      "sequence": 549,
+      "speaker": "C",
+      "text": "Hmm. Okay."
+    },
+    {
+      "id": "2WCTV99SDWWWD",
+      "sequence": 550,
+      "speaker": "A",
+      "text": "Yeah. For me too, it is. So we just keep it one level then? Okay."
+    },
+    {
+      "id": "318X1C591RBR3",
+      "sequence": 551,
+      "speaker": "B",
+      "text": "Yeah yeah, one level. And I think, uh 'cause um we don't have that many buttons, I think the design is most important. You can d uh integrate the buttons in the design very much."
+    },
+    {
+      "id": "2P3MCKMHZR305",
+      "sequence": 552,
+      "speaker": "D",
+      "text": "Mm."
+    },
+    {
+      "id": "1NCSCWHNNDMXS",
+      "sequence": 553,
+      "speaker": "C",
+      "text": "Yeah."
+    },
+    {
+      "id": "23EPF7EPH60TJ",
+      "sequence": 554,
+      "speaker": "A",
+      "text": "Yeah."
+    },
+    {
+      "id": "1P36D81R2VZWH",
+      "sequence": 555,
+      "speaker": "B",
+      "text": "'Cause simple buttons. If you put one above it, it's clear."
+    },
+    {
+      "id": "022V2QE9P5QGG",
+      "sequence": 556,
+      "speaker": "A",
+      "text": "Okay."
+    },
+    {
+      "id": "26367K7KN5S6Q",
+      "sequence": 557,
+      "speaker": "A",
+      "text": "Okay."
+    },
+    {
+      "id": "3VYK1VBBZY9ZC",
+      "sequence": 558,
+      "speaker": "A",
+      "text": "So that's it for toda for We're going to have a lunch lunch break. Um"
+    },
+    {
+      "id": "0FMESM5P71FY5",
+      "sequence": 559,
+      "speaker": "B",
+      "text": "How long is lunch break?"
+    },
+    {
+      "id": "236EZ6QY5RDAT",
+      "sequence": 560,
+      "speaker": "A",
+      "text": "So yeah, you know what you have to do. This is uh this is it."
+    },
+    {
+      "id": "1QAW5186SAPKA",
+      "sequence": 561,
+      "speaker": "A",
+      "text": "You get your meal and everything, so"
+    },
+    {
+      "id": "3W6Y4C1YD6P15",
+      "sequence": 562,
+      "speaker": "D",
+      "text": "Trendwatching. Okay. That's fine."
+    },
+    {
+      "id": "0WQMSRCEGWNJS",
+      "sequence": 563,
+      "speaker": "A",
+      "text": "Yeah."
+    },
+    {
+      "id": "3ZXWDQA2Z2236",
+      "sequence": 564,
+      "speaker": "D",
+      "text": "Yo."
+    },
+    {
+      "id": "1SAVJWVEQKR3D",
+      "sequence": 565,
+      "speaker": "A",
+      "text": "So, we're finished for t for this time. We're going to have some lunch."
+    },
+    {
+      "id": "061NQW550CA87",
+      "sequence": 566,
+      "speaker": "B",
+      "text": "Okay."
+    },
+    {
+      "id": "1A7VK05GEJBPF",
+      "sequence": 567,
+      "speaker": "B",
+      "text": "Bye."
+    },
+    {
+      "id": "2GK6FVSZKNBSJ",
+      "sequence": 568,
+      "speaker": "C",
+      "text": "Yeah."
+    },
+    {
+      "id": "00CKPAR2X4NJY",
+      "sequence": 569,
+      "speaker": "A",
+      "text": "Yeah."
+    },
+    {
+      "id": "33N76C82M647P",
+      "sequence": 570,
+      "speaker": "D",
+      "text": "Mm. Uh."
+    }
+  ],
+  "proposals": [
+    {
+      "id": "2H6B4KARR28K8",
+      "revision": 1,
+      "kind": "INSIGHT",
+      "content": "The product brief requires a TV-only remote control, not a remote for multiple devices.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "04RRFTBJ152XP",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "27S8QF5S8X2TM",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "3THB0R7RJD1WD",
+      "revision": 1,
+      "kind": "INSIGHT",
+      "content": "The corrected product requirement is to reach a new market of customers younger than 40, rather than focus on the company's existing 40-plus customers.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "2T2M599XHCGQQ",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "3S267SJDE1BJ3",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "3SC6Z4GQTD1FV",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "3YV84HKHDR79Z",
+      "revision": 1,
+      "kind": "STATUS_REPORT",
+      "content": "The marketing report found that 75% of users consider most remote controls ugly.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "17Y603M49E8W4",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "2EHG3BQNK8N0Y",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "38DWXRNN7ASCW",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "02YZ4CAK7K8QF",
+      "revision": 1,
+      "kind": "STATUS_REPORT",
+      "content": "The marketing report found that 80% of users would spend more for a fancy-looking remote control.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "1X5R57ZPZB9AQ",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "3M2YTQN6B1ZRH",
+      "revision": 1,
+      "kind": "STATUS_REPORT",
+      "content": "The marketing report found that 75% of users change channels frequently.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "2R5E0FZD2RDJA",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "3G7GH8DC18M3S",
+      "revision": 1,
+      "kind": "STATUS_REPORT",
+      "content": "The marketing report found that 50% of users use only 10% of a remote control's buttons.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "3TBCH70BGD75W",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0N3JVSB0VQX09",
+      "revision": 1,
+      "kind": "ISSUE",
+      "content": "Remote controls are often lost in a room.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0JJ1RP5TN7SC1",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "24K296TVPK9WJ",
+      "revision": 1,
+      "kind": "STATUS_REPORT",
+      "content": "The marketing report found that 34% of users have difficulty learning a new remote control.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "37AMZ9TFSKEM2",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "3ZRF4AXXCNTGN",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "3SBE5E602CPGJ",
+      "revision": 1,
+      "kind": "DECISION",
+      "content": "The team chose familiar, basic controls rather than filling the remote with rarely used functions.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "3V677Y0A0XZZM",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "1QBARP9W2R4JW",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "209YHBF97N343",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "39Z7FWJQVWR82",
+      "revision": 1,
+      "kind": "DECISION",
+      "content": "The team chose to make the remote stand out through a distinctive, fashionable design.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "20HAPAQBD5YJT",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "1E3PAJDMX45C2",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "318X1C591RBR3",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "35VFQ3S7BKDEM",
+      "revision": 1,
+      "kind": "INSIGHT",
+      "content": "A TV remote must transmit the infrared command patterns recognized by different TV brands to work across televisions.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "1PV94MTFP0AWG",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "3QQN764CT0S4V",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "2CY6253WDNJCW",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "08JDVKZTREFWQ",
+      "revision": 1,
+      "kind": "DECISION",
+      "content": "The team chose automatic TV-code searching, in which the remote cycles through signals until the TV responds and the user saves the setting.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "1KYVVCVHRM2KT",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "0YK40NTPQQ1Q2",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "32CGRZTQTN66F",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "28N0KZ3NHZ7QY",
+      "revision": 1,
+      "kind": "DECISION",
+      "content": "The team agreed to use a charging station for the remote.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "2PJZ3KP71XCNM",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "3JBFBG14P9ZZW",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "34RPP73RJ2PZH",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0F70K7NDE87QP",
+      "revision": 1,
+      "kind": "INSIGHT",
+      "content": "The production-cost allowance is €12.50 per remote.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "2V6GADEKHMCNF",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "333G2HNRP75H7",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "3D1GMB4WF1P3R",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "3EFKYVCNVSGH7",
+      "revision": 1,
+      "kind": "DECISION",
+      "content": "The team chose to retain a teletext control.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "2M3HQ39CCXWB6",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "395AAT2Y593BG",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "2WCTV99SDWWWD",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "1M44J7K36H1B8",
+      "revision": 1,
+      "kind": "DECISION",
+      "content": "The team decided not to include speech recognition because its usefulness does not justify the implementation and language difficulties.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "217TZ40BQ4GEQ",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "3C6AYZGZYC4RG",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "3A1ZVAZPFC5R9",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "31CF73QQE4E2D",
+      "revision": 1,
+      "kind": "DECISION",
+      "content": "The team chose button backlighting that turns on when any button is pressed and turns off after 20 seconds.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0N7PWBENFC9XP",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "292N9JB1FZ2CM",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "012RG43MPFY1V",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "1CDVCVNK1WF21",
+      "revision": 1,
+      "kind": "DECISION",
+      "content": "The team chose a single-level remote rather than a fold-open or two-level design.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "1BWJDH4V82ZF0",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "1DZ4XS7ZSTFY1",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "318X1C591RBR3",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    }
+  ]
+}

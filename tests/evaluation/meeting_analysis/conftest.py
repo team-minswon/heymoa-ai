@@ -7,6 +7,7 @@ from heymoa.infrastructure.config.settings import LlmSettings
 from heymoa.infrastructure.llm.prompts import StaticPrompts
 from heymoa.infrastructure.llm.registry import ModelRegistry
 from heymoa.infrastructure.policies.loading import load_policies
+from heymoa.infrastructure.rendering.meeting_summary import SummaryPhrases
 from tests.evaluation.execution import require_api_key
 
 
@@ -26,4 +27,5 @@ def meeting_generator() -> LangChainMeetingGenerator:
         policies.meeting_analysis,
         models,
         StaticPrompts(policies.prompt_fallbacks),
+        summary=SummaryPhrases.from_phrases(policies.phrases, policies.language),
     )

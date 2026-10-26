@@ -1,0 +1,85 @@
+{
+  "dataset": "synthetic-live-meetings-22",
+  "meeting_type": "team_meeting",
+  "participants": [
+    "Jia",
+    "Hyunwoo",
+    "Gaeun"
+  ],
+  "session_id": "syn-live-22-dispute-to-agreement",
+  "speaker_state": "NAMED",
+  "utterances": [
+    {
+      "finalized_after_ms": 4000,
+      "sequence": 1,
+      "speaker": "Jia",
+      "text": "We'll choose a delivery channel for Bento, but won't finalize it yet."
+    },
+    {
+      "finalized_after_ms": 8000,
+      "sequence": 2,
+      "speaker": "Hyunwoo",
+      "text": "I propose sending both an email and a push notification to all customers at the same time."
+    },
+    {
+      "finalized_after_ms": 12000,
+      "sequence": 3,
+      "speaker": "Gaeun",
+      "text": "I'm against sending them at the same time. It would be better to send only an email."
+    },
+    {
+      "finalized_after_ms": 16000,
+      "sequence": 4,
+      "speaker": "Jia",
+      "text": "Neither option has been decided yet."
+    },
+    {
+      "finalized_after_ms": 20000,
+      "sequence": 5,
+      "speaker": "Hyunwoo",
+      "text": "If we send only an email, we'll miss customers who don't open it."
+    },
+    {
+      "finalized_after_ms": 24000,
+      "sequence": 6,
+      "speaker": "Gaeun",
+      "text": "I could consider a push notification later, but only for customers who haven't opened the email."
+    },
+    {
+      "finalized_after_ms": 28000,
+      "sequence": 7,
+      "speaker": "Jia",
+      "text": "How about a compromise: send one push notification 24 hours after the email is sent, only to customers who haven't opened it?"
+    },
+    {
+      "finalized_after_ms": 32000,
+      "sequence": 8,
+      "speaker": "Hyunwoo",
+      "text": "I agree with that compromise."
+    },
+    {
+      "finalized_after_ms": 36000,
+      "sequence": 9,
+      "speaker": "Gaeun",
+      "text": "I agree too, on the conditions that it's only for customers who haven't opened the email after 24 hours and that they get just one push notification."
+    },
+    {
+      "finalized_after_ms": 40000,
+      "sequence": 10,
+      "speaker": "Jia",
+      "text": "It's final, with all three of us in agreement. Bento will send one push notification 24 hours after the email is sent, only to customers who haven't opened it."
+    },
+    {
+      "finalized_after_ms": 44000,
+      "sequence": 11,
+      "speaker": "Hyunwoo",
+      "text": "So the proposal to send both to all customers at the same time wasn't adopted."
+    },
+    {
+      "finalized_after_ms": 48000,
+      "sequence": 12,
+      "speaker": "Gaeun",
+      "text": "The proposal to send only an email isn't the final plan either."
+    }
+  ]
+}

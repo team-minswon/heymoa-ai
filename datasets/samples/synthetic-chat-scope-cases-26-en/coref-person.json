@@ -1,0 +1,59 @@
+{
+  "name": "Handoff Check by Owner — coref-person",
+  "why": "Checks whether the person identified in the previous turn is still understood as 'that person' in the next turn, rather than being replaced with the owner of another task.",
+  "profile": "note",
+  "noteIds": [
+    "0000000000101"
+  ],
+  "projectIds": [],
+  "note_bodies": {
+    "0000000000101": {
+      "title": "Handoff Check by Owner",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "Minhyung: I'll handle staging automation.",
+        "Jiwon: I'm handling the rollback document, and the deadline is Friday.",
+        "Sora: I'll complete the search check by Tuesday.",
+        "Jiwon: Minhyung is the reviewer for the rollback document, but I'm responsible for writing it."
+      ],
+      "analysis": null
+    }
+  },
+  "workspace_notes": [
+    {
+      "noteId": "0000000000101",
+      "title": "Handoff Check by Owner",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-03T00:00:00Z",
+      "hasAnalysis": false
+    }
+  ],
+  "search_hits": [],
+  "turns": [
+    {
+      "user": "Just tell me who's responsible for writing the rollback document.",
+      "expect": {
+        "must_mention": [
+          "Jiwon"
+        ],
+        "forbid": [
+          "transcripts.search"
+        ]
+      }
+    },
+    {
+      "user": "When is that person's task due?",
+      "expect": {
+        "must_mention": [
+          "Friday"
+        ],
+        "forbid": [
+          "transcripts.search"
+        ],
+        "must_not_mention": [
+          "Tuesday"
+        ]
+      }
+    }
+  ]
+}

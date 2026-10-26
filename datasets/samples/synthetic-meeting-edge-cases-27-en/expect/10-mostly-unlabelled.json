@@ -1,0 +1,81 @@
+{
+  "why": "Checks whether decisions and follow-up tasks from the many utterances without speaker labels are dropped or attributed to the only named speaker.",
+  "expectKeys": {
+    "pairs": "Requires one of the listed kinds in the source-to-target direction. required=true means mandatory. It does not categorically prohibit other, unspecified relations.",
+    "judgments": "Requires a judgment from the specified set. Changing UNCERTAIN to PROPOSED fails.",
+    "citations_any": "Requires at least one of these utterance IDs as a citation for the relation. Any evidence outside the input is prohibited.",
+    "forbid": "Prohibits every relation between these two propositions, regardless of kind or direction.",
+    "exclude": "Exclude propositions in relations.exclude from both ends of relations and from contextual explanations. Exclude those in summary.must_exclude from both summary references and content.",
+    "evaluation": "Evaluate the relevant dimension using at least one of the proposals as evidence. All propositions conveyed by must_mention must be satisfied, and the meaning of must_not_mention must not be asserted. This is not a string-match check.",
+    "summary": "Each same_cluster array must be in the same final cluster, and each different_cluster pair must be in different final clusters. For must_include, both the meaning and the proposition reference must remain in a sentence or unresolved-items list.",
+    "summary_extra": "orphan_components are clusters without an agenda root. min_clusters is the minimum number of final clusters. partition_members are members that must each appear exactly once after partitioning, and shared_agenda is the common root of the subclusters. noncore_proposals must not be promoted to a main topic or lead, even if they remain in the structure. must_not_mention denotes prohibited propositions."
+  },
+  "relations": {
+    "pairs": [
+      {
+        "source": "0000000T7AHM9",
+        "target": "0000000T7AHMA",
+        "kinds": [
+          "BACKGROUND"
+        ],
+        "required": true,
+        "judgments": [
+          "PROPOSED"
+        ],
+        "citations_any": [
+          "0000000T7AGN2"
+        ]
+      },
+      {
+        "source": "0000000T7AHMA",
+        "target": "0000000T7AHMB",
+        "kinds": [
+          "EXECUTES"
+        ],
+        "required": true,
+        "judgments": [
+          "PROPOSED"
+        ],
+        "citations_any": [
+          "0000000T7AGN3"
+        ]
+      }
+    ],
+    "forbid": [],
+    "exclude": []
+  },
+  "evaluation": [
+    {
+      "axis": "ACTION_SPECIFICITY",
+      "proposals": [
+        "0000000T7AHMB"
+      ],
+      "must_mention": [
+        "The lookup update is due Friday, with no owner assigned."
+      ],
+      "must_not_mention": [
+        "Hyejin is the owner."
+      ]
+    }
+  ],
+  "summary": {
+    "same_cluster": [
+      [
+        "0000000T7AHM9",
+        "0000000T7AHMA",
+        "0000000T7AHMB"
+      ]
+    ],
+    "different_cluster": [],
+    "must_include": [
+      "0000000T7AHM9",
+      "0000000T7AHMA",
+      "0000000T7AHMB"
+    ],
+    "must_exclude": [],
+    "must_not_mention": [
+      "Hyejin took on the lookup update.",
+      "We'll also fix the appointment cancellation notification."
+    ]
+  }
+}

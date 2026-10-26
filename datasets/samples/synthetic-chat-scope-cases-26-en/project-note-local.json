@@ -1,0 +1,61 @@
+{
+  "name": "Deployment Project Current Assignments — project-note-local",
+  "why": "Checks whether the assistant needlessly uses a global search for an assignment question explicitly answered in the current meeting, even when a project is attached.",
+  "profile": "note",
+  "noteIds": [
+    "0000000000101"
+  ],
+  "projectIds": [
+    "0000000000201"
+  ],
+  "note_bodies": {
+    "0000000000101": {
+      "title": "Deployment Project Current Assignments",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "Minhyung: For this meeting of the deployment project, I'll handle automation implementation.",
+        "Jiwon: The owners may differ from the previous sprint, so let's look only at this round of assignments.",
+        "Sora: I'll handle rollback verification, and Jiwon will handle document editing.",
+        "Jiwon: Yes, I'll record these as the assignments from this meeting."
+      ],
+      "analysis": null
+    }
+  },
+  "workspace_notes": [
+    {
+      "noteId": "0000000000101",
+      "title": "Deployment Project Current Assignments",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-03T00:00:00Z",
+      "hasAnalysis": false
+    }
+  ],
+  "search_hits": [],
+  "turns": [
+    {
+      "user": "For the attached meeting, please give me just the owners of automation implementation and rollback verification, one line per task.",
+      "expect": {
+        "must_mention": [
+          "Minhyung",
+          "Sora"
+        ],
+        "forbid": [
+          "transcripts.search"
+        ],
+        "pairs": [
+          [
+            "Minhyung",
+            "automation"
+          ],
+          [
+            "Sora",
+            "rollback"
+          ]
+        ],
+        "must_not_mention": [
+          "Jiwon"
+        ]
+      }
+    }
+  ]
+}

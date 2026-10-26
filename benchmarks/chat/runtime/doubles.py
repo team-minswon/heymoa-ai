@@ -18,6 +18,7 @@ import httpx
 
 from benchmarks.chat.cases import EVAL_NOTE_ID, ChatCase, KnowledgeStub
 from benchmarks.chat.runtime.proposal_candidates import proposal_candidates
+from benchmarks.chat.runtime.queries import query_response
 
 __all__ = [
     "ServedRequest",
@@ -88,6 +89,11 @@ def context_transport(
     # 같은 승인 지식 조회가 몇 번째인지 셉니다. 재조회마다 응답이 달라야 하는 케이스가 이 수로 고릅니다.
     requested: Counter[tuple[str, str, str]] = Counter()
 
+    def attempt(project: str, route: str, params: httpx.QueryParams) -> int:
+        key = (project, route, str(sorted(params.multi_items())))
+        requested[key] += 1
+        return requested[key]
+
     def handler(request: httpx.Request) -> httpx.Response:
         path = request.url.path.rstrip("/")
         if "approvalId" in request.url.params:
@@ -106,6 +112,9 @@ def context_transport(
                     f"후보 wire의 명시 원천이 부족합니다: {path}"
                 ) from error
             return _success_response(data)
+        queried = query_response(case, path, request.url.params, attempt, line_interval_ms)
+        if queried is not None:
+            return queried
         if "/workspaces/" in path:
             return _success_response({"notes": _workspace_notes(case)})
         if "/knowledge/" in path:
@@ -209,10 +218,11 @@ def _agent_read(case: ChatCase, path: str) -> Any:
         "meeting-review": {"reviewId": "", "noteId": note_id, "reviewVersion": 0, "items": []},
         "meeting-review/summary": {
             "noteId": note_id,
-            "status": "NONE",
+            "status": "NOT_AVAILABLE",
             "resultVersion": None,
-            "headline": {"text": "", "topics": []},
+            "headline": {"text": "요약 없음", "topics": []},
             "lead": [],
+            "agendas": [],
             "topics": [],
         },
         "tidy-status": {

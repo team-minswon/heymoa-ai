@@ -3,6 +3,7 @@
 정책 파일 각각의 규칙(순환 거절·역할 겹침 거절)은 그쪽 테스트가 봅니다.
 """
 
+import shutil
 from pathlib import Path
 
 import pytest
@@ -11,6 +12,7 @@ from pydantic import ValidationError
 
 from heymoa.application.policies.nodes import Capability
 from heymoa.application.policies.runtime import WRITE_PROTECT_SECONDS
+from heymoa.domain.value_objects.language import Language
 from heymoa.infrastructure.policies import loading
 from heymoa.infrastructure.policies.loading import load_policies
 from tests.paths import ROOT
@@ -33,9 +35,10 @@ def test_manifest_경로를_주면_그_파일을_읽는다(tmp_path: Path) -> No
         "knowledge-graph.yml",
         "relations.yml",
         "agendas.yml",
-        "prompts.yml",
     ):
         (tmp_path / name).write_text((_PACKAGED / name).read_text("utf-8"), encoding="utf-8")
+    shutil.copytree(_PACKAGED / "prompts", tmp_path / "prompts")
+    shutil.copytree(_PACKAGED / "phrases", tmp_path / "phrases")
     manifest = tmp_path / "other.yml"
     manifest.write_text(
         _MANIFEST.replace("request_timeout_seconds: 120", "request_timeout_seconds: 7"),
@@ -107,9 +110,10 @@ def test_짝_검사용_manifest_가_같은_모양을_지킨다(tmp_path: Path) -
         "knowledge-graph.yml",
         "relations.yml",
         "agendas.yml",
-        "prompts.yml",
     ):
         (tmp_path / name).write_text((_PACKAGED / name).read_text("utf-8"), encoding="utf-8")
+    shutil.copytree(_PACKAGED / "prompts", tmp_path / "prompts")
+    shutil.copytree(_PACKAGED / "phrases", tmp_path / "phrases")
     manifest = tmp_path / "pair.yml"
     manifest.write_text((ROOT / "infra" / "policies" / "pair.yml").read_text("utf-8"), "utf-8")
 
@@ -124,9 +128,10 @@ def _beside(tmp_path: Path) -> None:
         "meeting-analysis.yml",
         "knowledge-graph.yml",
         "relations.yml",
-        "prompts.yml",
     ):
         (tmp_path / name).write_text((_PACKAGED / name).read_text("utf-8"), encoding="utf-8")
+    shutil.copytree(_PACKAGED / "prompts", tmp_path / "prompts")
+    shutil.copytree(_PACKAGED / "phrases", tmp_path / "phrases")
 
 
 def test_없는_manifest_경로는_기동을_막는다(tmp_path: Path) -> None:
@@ -247,3 +252,23 @@ def test_종료_예산이_ecs_stop_timeout_안에_든다() -> None:
     assert (
         drain.seconds + WRITE_PROTECT_SECONDS + drain.settle_seconds + close_margin <= stop_timeout
     )
+
+
+def test_한_언어_안에서_같은_지시문_이름이_두_파일에_있으면_읽지_않는다(tmp_path: Path) -> None:
+    _beside(tmp_path)
+    (tmp_path / "agendas.yml").write_text((_PACKAGED / "agendas.yml").read_text("utf-8"), "utf-8")
+    (tmp_path / "prompts" / "ko" / "extra.yml").write_text("live/context: |\n  둘째\n", "utf-8")
+    manifest = tmp_path / "heymoa.yml"
+    manifest.write_text(_MANIFEST, encoding="utf-8")
+
+    with pytest.raises(ValueError, match="live/context"):
+        load_policies(manifest)
+
+
+def test_파일이_없는_언어는_빈_묶음이다(tmp_path: Path) -> None:
+    _beside(tmp_path)
+    (tmp_path / "agendas.yml").write_text((_PACKAGED / "agendas.yml").read_text("utf-8"), "utf-8")
+    shutil.rmtree(tmp_path / "prompts" / "en", ignore_errors=True)
+    manifest = tmp_path / "heymoa.yml"
+    manifest.write_text(_MANIFEST, encoding="utf-8")
+    assert load_policies(manifest, language=Language.EN).prompt_fallbacks == {}

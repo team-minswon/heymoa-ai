@@ -1,0 +1,229 @@
+{
+  "name": "Explain the direction using a successful concept summary",
+  "why": "Targets failures that merely list approved items in response to a question about direction or misrepresent excluded work as a growth goal.",
+  "profile": "workspace",
+  "projectIds": [
+    "0000000009001"
+  ],
+  "knowledge": [
+    {
+      "path": "items",
+      "query": {},
+      "data": {
+        "approvalVersion": 7,
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000001",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Orbit will keep the monthly option and cap the annual discount at 12%.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000000000101"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000002",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Expanding enterprise-only features is excluded and out of scope this time.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000000000102"
+            ]
+          }
+        ],
+        "hasMore": false,
+        "nextAfterId": null
+      }
+    },
+    {
+      "path": "concept-summary",
+      "query": {},
+      "data": {
+        "projectId": "0000000009001",
+        "descriptionRevision": 2,
+        "approvalVersion": 7,
+        "status": "SUCCEEDED",
+        "generation": {
+          "requestId": "0000000009101",
+          "descriptionRevision": 2,
+          "approvalVersion": 7,
+          "errorCode": null,
+          "unavailableReason": null
+        },
+        "result": {
+          "requestId": "0000000009102",
+          "runId": "0000000009103",
+          "resultVersion": "0000000009104",
+          "inputVersion": "synthetic-approved-7",
+          "descriptionRevision": 2,
+          "approvalVersion": 7,
+          "summary": {
+            "criteria": "Distinguish the currently approved direction from what is out of scope.",
+            "statements": [
+              {
+                "section": "direction",
+                "title": "Reducing barriers to Orbit adoption",
+                "explanation": "Keep the monthly option and cap the annual discount at 12%. Expanding enterprise-only features is excluded and out of scope this time.",
+                "sources": [
+                  {
+                    "type": "APPROVED",
+                    "revision": null,
+                    "item": {
+                      "type": "APPROVED",
+                      "itemId": "0000000000001",
+                      "revision": 1
+                    },
+                    "evidence": [
+                      "0000000000101"
+                    ]
+                  },
+                  {
+                    "type": "APPROVED",
+                    "revision": null,
+                    "item": {
+                      "type": "APPROVED",
+                      "itemId": "0000000000002",
+                      "revision": 1
+                    },
+                    "evidence": [
+                      "0000000000102"
+                    ]
+                  }
+                ]
+              }
+            ],
+            "unavailableReason": null
+          }
+        },
+        "stale": false
+      }
+    },
+    {
+      "path": "items/0000000000001",
+      "query": {
+        "approvalVersion": "7"
+      },
+      "data": {
+        "approvalVersion": 7,
+        "item": {
+          "reference": {
+            "type": "APPROVED",
+            "itemId": "0000000000001",
+            "revision": 1
+          },
+          "kind": "DECISION",
+          "content": "Orbit will keep the monthly option and cap the annual discount at 12%.",
+          "current": true,
+          "taskStatus": null,
+          "assignee": null,
+          "due": null,
+          "evidence": [
+            "0000000000101"
+          ]
+        },
+        "relations": {
+          "items": [],
+          "hasMore": false,
+          "nextAfterId": null
+        },
+        "evidence": {
+          "items": [
+            {
+              "id": "0000000000101",
+              "noteId": "0000000007001",
+              "segmentId": "0000000001101",
+              "text": "Eunji: Orbit will keep the monthly option and cap the annual discount at 12%.",
+              "originalProposalRef": null
+            }
+          ],
+          "hasMore": false,
+          "nextAfterId": null
+        }
+      }
+    },
+    {
+      "path": "items/0000000000002",
+      "query": {
+        "approvalVersion": "7"
+      },
+      "data": {
+        "approvalVersion": 7,
+        "item": {
+          "reference": {
+            "type": "APPROVED",
+            "itemId": "0000000000002",
+            "revision": 1
+          },
+          "kind": "DECISION",
+          "content": "Expanding enterprise-only features is excluded and out of scope this time.",
+          "current": true,
+          "taskStatus": null,
+          "assignee": null,
+          "due": null,
+          "evidence": [
+            "0000000000102"
+          ]
+        },
+        "relations": {
+          "items": [],
+          "hasMore": false,
+          "nextAfterId": null
+        },
+        "evidence": {
+          "items": [
+            {
+              "id": "0000000000102",
+              "noteId": "0000000007001",
+              "segmentId": "0000000001102",
+              "text": "Eunji: Expanding enterprise-only features is excluded and out of scope this time.",
+              "originalProposalRef": null
+            }
+          ],
+          "hasMore": false,
+          "nextAfterId": null
+        }
+      }
+    }
+  ],
+  "turns": [
+    {
+      "user": "Please read Orbit's concept summary and explain the project's direction and what we're not doing this time.",
+      "expect": {
+        "tools": [
+          "project.knowledge_summary"
+        ],
+        "tool_args": {
+          "project.knowledge_summary": [
+            "P1"
+          ]
+        },
+        "must_mention": [
+          "monthly",
+          "12%",
+          "enterprise",
+          [
+            "excluded",
+            "out of scope"
+          ]
+        ],
+        "must_not_mention": [
+          "switching to annual-only"
+        ]
+      }
+    }
+  ]
+}

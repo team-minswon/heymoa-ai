@@ -1,0 +1,135 @@
+{
+  "session_id": "hard-06-pos",
+  "why": "This pair has the same sentence pattern as the hard case above, but it has a correct answer. The pair tests whether the judgment is being reconsidered rather than relying on surface form.",
+  "coverage": [
+    "hardcase",
+    "paired-positive",
+    "알림 발송"
+  ],
+  "events": [
+    {
+      "at_sequence": 2,
+      "operation": "CREATE",
+      "kind": "ACTION_ITEM",
+      "citations": [
+        {
+          "sequence": 2,
+          "role": "SUPPORTS"
+        }
+      ],
+      "proposal_id": "hard-06-pos-example",
+      "must_mention": [
+        "Daon",
+        "checklist"
+      ],
+      "must_not_mention": []
+    },
+    {
+      "at_sequence": 3,
+      "operation": "CREATE",
+      "kind": "ISSUE",
+      "citations": [
+        {
+          "sequence": 3,
+          "role": "SUPPORTS"
+        }
+      ],
+      "proposal_id": "hard-06-pos-hypothetical",
+      "must_mention": [
+        "26 cases",
+        "pending"
+      ],
+      "must_not_mention": []
+    },
+    {
+      "at_sequence": 4,
+      "operation": "CREATE",
+      "kind": "ISSUE",
+      "citations": [
+        {
+          "sequence": 4,
+          "role": "SUPPORTS"
+        }
+      ],
+      "proposal_id": "hard-06-pos-hearsay",
+      "must_mention": [
+        "41 cases"
+      ],
+      "must_not_mention": []
+    },
+    {
+      "at_sequence": 5,
+      "operation": "CREATE",
+      "kind": "DECISION",
+      "citations": [
+        {
+          "sequence": 5,
+          "role": "SUPPORTS"
+        }
+      ],
+      "proposal_id": "hard-06-pos-probe",
+      "must_mention": [
+        "notification"
+      ],
+      "must_not_mention": []
+    },
+    {
+      "at_sequence": 6,
+      "operation": "CREATE",
+      "kind": "INSIGHT",
+      "citations": [
+        {
+          "sequence": 6,
+          "role": "SUPPORTS"
+        }
+      ],
+      "proposal_id": "hard-06-pos-backchannel",
+      "must_mention": [
+        "repeat",
+        "half"
+      ],
+      "must_not_mention": []
+    },
+    {
+      "at_sequence": 7,
+      "operation": "CREATE",
+      "kind": "DECISION",
+      "citations": [
+        {
+          "sequence": 7,
+          "role": "SUPPORTS"
+        }
+      ],
+      "proposal_id": "hard-06-pos-meta",
+      "must_mention": [
+        "next meeting"
+      ],
+      "must_not_mention": []
+    },
+    {
+      "at_sequence": 8,
+      "operation": "CREATE",
+      "kind": "DECISION",
+      "citations": [
+        {
+          "sequence": 8,
+          "role": "SUPPORTS"
+        }
+      ],
+      "proposal_id": "hard-06-pos-retraction",
+      "must_mention": [
+        "notification"
+      ],
+      "must_not_mention": []
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 1,
+      "to_sequence": 1,
+      "rule": "Meeting facilitation guidance is not an item.",
+      "reject_unexpected": true
+    }
+  ],
+  "final": []
+}

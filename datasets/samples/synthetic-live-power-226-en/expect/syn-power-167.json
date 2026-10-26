@@ -1,0 +1,78 @@
+{
+  "coverage": [
+    "power-paired-correctness",
+    "action_item",
+    "reaffirm",
+    "mixed-register",
+    "multi-batch"
+  ],
+  "events": [
+    {
+      "at_sequence": 2,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 2
+        }
+      ],
+      "kind": "ACTION_ITEM",
+      "must_mention": [
+        "Haesol",
+        "settlement review sampling",
+        "checklist",
+        "October 24"
+      ],
+      "must_not_mention": [],
+      "operation": "CREATE",
+      "proposal_id": "0000000000167"
+    },
+    {
+      "at_sequence": 22,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 22
+        },
+        {
+          "role": "REFERENCES",
+          "sequence": 2
+        }
+      ],
+      "kind": "ACTION_ITEM",
+      "must_mention": [
+        "Haesol",
+        "settlement review sampling",
+        "checklist",
+        "October 24"
+      ],
+      "must_not_mention": [],
+      "operation": "REAFFIRM",
+      "proposal_id": "0000000000167"
+    }
+  ],
+  "final": [
+    {
+      "close_reason": null,
+      "kind": "ACTION_ITEM",
+      "must_mention": [
+        "Haesol",
+        "settlement review sampling",
+        "checklist",
+        "October 24"
+      ],
+      "must_not_mention": [],
+      "proposal_id": "0000000000167",
+      "status": "OPEN"
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 1,
+      "reject_unexpected": true,
+      "rule": "Do not turn surrounding agenda items into propositions or transfer the subject, figures, or status to another proposition.",
+      "to_sequence": 22
+    }
+  ],
+  "session_id": "syn-power-167",
+  "why": "Measures the independent paired correctness of REAFFIRM and ACTION_ITEM in a mixed-register context."
+}

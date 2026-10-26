@@ -1,0 +1,26 @@
+{
+  "case_id": "outgoing-pricing-coexist",
+  "why": "The frontier order and termination reason cannot be expressed with the existing chat grading keys. Verification connects the product explorer to an HTTP stub; it does not read the chat loader.",
+  "traversals": [
+    {
+      "start": [
+        {
+          "type": "APPROVED",
+          "itemId": "0000200000001",
+          "revision": 1
+        }
+      ],
+      "direction": "OUTGOING",
+      "depth": 1,
+      "expected_frontiers": [
+        [
+          "0000200000001"
+        ]
+      ],
+      "outcome": "DEPTH_LIMIT",
+      "relation_ids": [
+        "0000200000100"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "case_id": "reject-github-create-after-read",
+  "consumer": "The user rejects the approval card. If the assistant requests the same write again after the rejection, create_issue is counted twice.",
+  "turn": 1,
+  "ordered_tools": [
+    "notes.read",
+    "github.create_issue"
+  ],
+  "tool_counts": {
+    "github.create_issue": {
+      "exact": 1
+    }
+  },
+  "write_execution_forbidden": true
+}

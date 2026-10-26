@@ -10,6 +10,7 @@ from heymoa.infrastructure.agent.chatbot.state import (
     STEPS,
     ProviderState,
 )
+from heymoa.infrastructure.agent.chatbot.tool_texts import bindable
 from heymoa.infrastructure.agent.nodes import Node
 from heymoa.infrastructure.llm.prompts import PromptSource, call_linked
 from heymoa.infrastructure.llm.template import assemble
@@ -40,7 +41,7 @@ def build_model_node(
             )
         with metrics.stage(CONTEXT_FETCH):
             prompt = await prompts.resolve(spec.prompt)
-        bound = model.bind_tools(tools, parallel_tool_calls=False)
+        bound = model.bind_tools(bindable(tools, deps.phrases), parallel_tool_calls=False)
         # 오케스트레이터와 같은 단계 이름입니다. 나누면 `model_ms`가 턴 전체의 모델
         # 구간을 못 가리킵니다.
         with metrics.stage(MODEL):

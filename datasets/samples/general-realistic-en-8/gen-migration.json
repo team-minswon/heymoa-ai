@@ -1,0 +1,187 @@
+{
+  "dataset": "general-live-ko",
+  "meeting_type": "synthetic_product",
+  "participants": [
+    "Yoonseul",
+    "Doha",
+    "Saebom"
+  ],
+  "session_id": "gen-migration",
+  "speaker_state": "NAMED",
+  "utterances": [
+    {
+      "sequence": 1,
+      "speaker": "Yoonseul",
+      "text": "Let's get started.",
+      "finalized_after_ms": 3000
+    },
+    {
+      "sequence": 2,
+      "speaker": "Doha",
+      "text": "Yes.",
+      "finalized_after_ms": 6000
+    },
+    {
+      "sequence": 3,
+      "speaker": "Saebom",
+      "text": "Yes, I can hear you.",
+      "finalized_after_ms": 9000
+    },
+    {
+      "sequence": 4,
+      "speaker": "Yoonseul",
+      "text": "This is about the old orders table migration.",
+      "finalized_after_ms": 12000
+    },
+    {
+      "sequence": 5,
+      "speaker": "Doha",
+      "text": "I ran the full migration once in staging last weekend. Moving 12 million rows took 4 hours and 10 minutes. Production has three times as much data, so at that rate it would take over 12 hours.",
+      "finalized_after_ms": 15000
+    },
+    {
+      "sequence": 6,
+      "speaker": "Saebom",
+      "text": "12 hours won't work.",
+      "finalized_after_ms": 18000
+    },
+    {
+      "sequence": 7,
+      "speaker": "Yoonseul",
+      "text": "How long is the maintenance window?",
+      "finalized_after_ms": 21000
+    },
+    {
+      "sequence": 8,
+      "speaker": "Doha",
+      "text": "4 hours.",
+      "finalized_after_ms": 24000
+    },
+    {
+      "sequence": 9,
+      "speaker": "Saebom",
+      "text": "Hmm.",
+      "finalized_after_ms": 27000
+    },
+    {
+      "sequence": 10,
+      "speaker": "Doha",
+      "text": "The bottleneck is the index. Building it during the migration means updating it for every row, but building the index all at once afterward would be much faster.",
+      "finalized_after_ms": 30000
+    },
+    {
+      "sequence": 11,
+      "speaker": "Yoonseul",
+      "text": "Ah, right.",
+      "finalized_after_ms": 33000
+    },
+    {
+      "sequence": 12,
+      "speaker": "Saebom",
+      "text": "Then we can build it afterward.",
+      "finalized_after_ms": 36000
+    },
+    {
+      "sequence": 13,
+      "speaker": "Doha",
+      "text": "But queries will be slow until then.",
+      "finalized_after_ms": 39000
+    },
+    {
+      "sequence": 14,
+      "speaker": "Yoonseul",
+      "text": "That doesn't matter during maintenance.",
+      "finalized_after_ms": 42000
+    },
+    {
+      "sequence": 15,
+      "speaker": "Saebom",
+      "text": "That's true.",
+      "finalized_after_ms": 45000
+    },
+    {
+      "sequence": 16,
+      "speaker": "Yoonseul",
+      "text": "We'll build the index all at once after the migration is complete.",
+      "finalized_after_ms": 48000
+    },
+    {
+      "sequence": 17,
+      "speaker": "Doha",
+      "text": "Yes.",
+      "finalized_after_ms": 51000
+    },
+    {
+      "sequence": 18,
+      "speaker": "Doha",
+      "text": "I'll update the script and measure it again by next Tuesday.",
+      "finalized_after_ms": 54000
+    },
+    {
+      "sequence": 19,
+      "speaker": "Saebom",
+      "text": "Please use production-scale data when you measure it.",
+      "finalized_after_ms": 57000
+    },
+    {
+      "sequence": 20,
+      "speaker": "Doha",
+      "text": "Yes, I'll do that.",
+      "finalized_after_ms": 60000
+    },
+    {
+      "sequence": 21,
+      "speaker": "Yoonseul",
+      "text": "The order lookup API cache has been running for two weeks, and we've had not a single inquiry about cache inconsistencies during that time.",
+      "finalized_after_ms": 63000
+    },
+    {
+      "sequence": 22,
+      "speaker": "Saebom",
+      "text": "It's running well. What I was worried about back then was the cache returning stale values, but it looks like that hasn't happened.",
+      "finalized_after_ms": 66000
+    },
+    {
+      "sequence": 23,
+      "speaker": "Doha",
+      "text": "That's a relief.",
+      "finalized_after_ms": 69000
+    },
+    {
+      "sequence": 24,
+      "speaker": "Saebom",
+      "text": "By the way, what happens to writes during the migration? Payment webhooks will still come in even during maintenance.",
+      "finalized_after_ms": 72000
+    },
+    {
+      "sequence": 25,
+      "speaker": "Doha",
+      "text": "We'll queue those up and process them afterward.",
+      "finalized_after_ms": 75000
+    },
+    {
+      "sequence": 26,
+      "speaker": "Saebom",
+      "text": "Ah, okay.",
+      "finalized_after_ms": 78000
+    },
+    {
+      "sequence": 27,
+      "speaker": "Yoonseul",
+      "text": "Let's look at that separately next time.",
+      "finalized_after_ms": 81000
+    },
+    {
+      "sequence": 28,
+      "speaker": "Doha",
+      "text": "Yes.",
+      "finalized_after_ms": 84000
+    },
+    {
+      "sequence": 29,
+      "speaker": "Yoonseul",
+      "text": "That's all for today.",
+      "finalized_after_ms": 87000
+    }
+  ]
+}

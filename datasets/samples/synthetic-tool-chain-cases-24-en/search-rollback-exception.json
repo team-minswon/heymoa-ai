@@ -1,0 +1,78 @@
+{
+  "name": "Week 4 of July Operations Meeting",
+  "why": "Catches the failure of presenting the immediate-rollback draft from a search snippet as the final decision.",
+  "profile": "workspace",
+  "coverage": [
+    "search-then-read"
+  ],
+  "workspace_notes": [
+    {
+      "noteId": "0000000000101",
+      "title": "Deployment Check",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-22T00:00:00Z",
+      "hasAnalysis": false
+    },
+    {
+      "noteId": "0000000000102",
+      "title": "Week 4 of July Operations Meeting",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-21T00:00:00Z",
+      "hasAnalysis": false
+    }
+  ],
+  "note_bodies": {
+    "0000000000101": {
+      "title": "Deployment Check",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "Jiwon: Deployment requires approval from two people."
+      ],
+      "analysis": null
+    },
+    "0000000000102": {
+      "title": "Week 4 of July Operations Meeting",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "Minsu: The draft says to roll back immediately if the payment failure rate reaches 4%.",
+        "Younghee: Please exclude test payments from the denominator.",
+        "Minsu: Sounds good. We'll count only real payments and roll back if the failure rate exceeds 4% for 5 consecutive minutes.",
+        "Younghee: We'll execute the rollback after Jiwon checks the alert."
+      ],
+      "analysis": null
+    }
+  },
+  "turns": [
+    {
+      "user": "Search for the meeting where payment rollback was discussed, then check the full transcript for which payments count toward the final threshold and how long the threshold must be exceeded.",
+      "expect": {
+        "must_mention": [
+          "real payments",
+          "5 consecutive minutes",
+          "4%"
+        ],
+        "tools": [
+          "transcripts.search",
+          "notes.read"
+        ],
+        "tool_args": {
+          "transcripts.search": [
+            "payment"
+          ],
+          "notes.read": [
+            "N2"
+          ]
+        },
+        "forbid": [],
+        "signals_unknown": false
+      }
+    }
+  ],
+  "search_hits": [
+    {
+      "noteId": "0000000000102",
+      "text": "Minsu: The draft says to roll back immediately if the payment failure rate reaches 4%.",
+      "startMs": 0
+    }
+  ]
+}

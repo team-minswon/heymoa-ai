@@ -1,0 +1,83 @@
+{
+  "coverage": [
+    "power-paired-correctness",
+    "decision",
+    "update",
+    "negated-proposal",
+    "single-batch"
+  ],
+  "events": [
+    {
+      "at_sequence": 2,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 2
+        }
+      ],
+      "kind": "DECISION",
+      "must_mention": [
+        "contract renewal priority rule",
+        "mutual review",
+        "October 8"
+      ],
+      "must_not_mention": [],
+      "operation": "CREATE",
+      "proposal_id": "0000000000031"
+    },
+    {
+      "at_sequence": 6,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 6
+        },
+        {
+          "role": "REFUTES",
+          "sequence": 6
+        },
+        {
+          "role": "REFERENCES",
+          "sequence": 2
+        }
+      ],
+      "kind": "DECISION",
+      "must_mention": [
+        "contract renewal priority rule",
+        "mutual review",
+        "October 9"
+      ],
+      "must_not_mention": [
+        "October 8"
+      ],
+      "operation": "CORRECT",
+      "proposal_id": "0000000000031"
+    }
+  ],
+  "final": [
+    {
+      "close_reason": null,
+      "kind": "DECISION",
+      "must_mention": [
+        "contract renewal priority rule",
+        "mutual review",
+        "October 9"
+      ],
+      "must_not_mention": [
+        "October 8"
+      ],
+      "proposal_id": "0000000000031",
+      "status": "OPEN"
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 1,
+      "reject_unexpected": true,
+      "rule": "Do not turn surrounding agenda items into propositions or transfer a subject, number, or status to another proposition.",
+      "to_sequence": 6
+    }
+  ],
+  "session_id": "syn-power-031",
+  "why": "Measures the independent paired correctness of UPDATE and DECISION in a negated-proposal context."
+}

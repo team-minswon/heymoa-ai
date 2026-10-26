@@ -22,6 +22,7 @@ from heymoa.infrastructure.agent.analysis.meeting import LangChainMeetingGenerat
 from heymoa.infrastructure.llm.prompts import StaticPrompts
 from heymoa.infrastructure.llm.registry import ModelRegistry
 from heymoa.infrastructure.policies.loading import load_policies
+from heymoa.infrastructure.rendering.meeting_summary import SummaryPhrases
 
 
 class Model:
@@ -80,6 +81,7 @@ def build(model: Model, **updates: Any) -> LangChainMeetingGenerator:
         policies.meeting_analysis.model_copy(update=updates),
         registry,
         StaticPrompts(policies.prompt_fallbacks),
+        summary=SummaryPhrases.from_phrases(policies.phrases, policies.language),
     )
 
 

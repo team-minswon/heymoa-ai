@@ -14,6 +14,7 @@ from heymoa.application.services.live_dispatch.live_index_service import LiveInd
 from heymoa.application.services.live_link.agenda_link import AgendaLinkSteps
 from heymoa.application.services.live_link.link_service import LiveLinkService
 from heymoa.application.services.live_link.relation_link import RelationLinkSteps
+from heymoa.infrastructure.agent.agendas.model_io import SettlePhrases
 from heymoa.infrastructure.agent.agendas.settler import LangChainAgendaSettler
 from heymoa.infrastructure.agent.live.link.agenda_graph import build_agenda_graph
 from heymoa.infrastructure.agent.live.link.relate_call import LangChainRelationLinker
@@ -136,18 +137,26 @@ def live_link(
     note_agendas = HttpNoteAgendas(server)
     queue = registry.get(LinkQueueDao)
     references = UnknownReferenceObserver()
+    phrases = SettlePhrases.from_phrases(policies.phrases)
     settlement = LiveAgendaSettlement(
         note_agendas,
         remote,
         texts,
         LangChainAgendaSettler(
-            agendas.live, agendas, models, prompts, call_site="live-agenda", references=references
+            agendas.live,
+            agendas,
+            models,
+            prompts,
+            phrases,
+            call_site="live-agenda",
+            references=references,
         ),
         LangChainAgendaSettler(
             agendas.closing,
             agendas,
             models,
             prompts,
+            phrases,
             call_site="live-agenda-close",
             references=references,
         ),

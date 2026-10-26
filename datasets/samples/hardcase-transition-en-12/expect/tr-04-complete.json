@@ -1,0 +1,46 @@
+{
+  "session_id": "tr-04-complete",
+  "why": "Batch 1 establishes a proposition, and batch 2 changes it. All four transitions use the same sentence pattern, but the correct operation differs—here it is complete(REPLACE).",
+  "coverage": [
+    "hardcase",
+    "transition",
+    "complete",
+    "고객 상담"
+  ],
+  "events": [
+    {
+      "at_sequence": 2,
+      "operation": "CREATE",
+      "kind": "DECISION",
+      "citations": [
+        {
+          "sequence": 2,
+          "role": "SUPPORTS"
+        }
+      ],
+      "proposal_id": "tr-04-complete-base",
+      "must_mention": [
+        "automated response"
+      ],
+      "must_not_mention": []
+    },
+    {
+      "at_sequence": 7,
+      "operation": "REPLACE",
+      "kind": "DECISION",
+      "citations": [
+        {
+          "sequence": 7,
+          "role": "SUPPORTS"
+        }
+      ],
+      "proposal_id": "tr-04-complete-base",
+      "must_mention": [
+        "automated response"
+      ],
+      "must_not_mention": []
+    }
+  ],
+  "forbid": [],
+  "final": []
+}

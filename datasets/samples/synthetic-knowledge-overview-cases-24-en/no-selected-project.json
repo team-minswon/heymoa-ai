@@ -1,0 +1,36 @@
+{
+  "name": "Check a question without an attached project",
+  "why": "Targets the failure of arbitrarily choosing a project scope based only on workspace meeting titles.",
+  "profile": "workspace",
+  "projectIds": [],
+  "knowledge": [],
+  "turns": [
+    {
+      "user": "What are the current approved decisions and owners for the streaming stabilization project?",
+      "expect": {
+        "must_mention": [
+          [
+            "project",
+            "project"
+          ],
+          [
+            "select",
+            "attach",
+            "link",
+            "connect"
+          ]
+        ],
+        "signals_unknown": true,
+        "forbid": [
+          "project.knowledge_list",
+          "project.knowledge_detail",
+          "project.knowledge_summary"
+        ],
+        "must_not_mention": [
+          "support",
+          "Sora"
+        ]
+      }
+    }
+  ]
+}

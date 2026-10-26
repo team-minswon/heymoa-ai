@@ -1,0 +1,51 @@
+{
+  "name": "Answer questions about a shared meeting directly from the transcript at hand",
+  "why": "The summary of the meeting notes in scope is already included in full in the prompt, so calling search adds another round trip. Questions whose evidence is already at hand should be answered without a tool.",
+  "profile": "note",
+  "kind": "personal",
+  "note": {
+    "title": "August Week 1 Sprint Meeting",
+    "meetingStatus": "ENDED",
+    "transcript": [
+      "Minhyung: Jiwon is taking streaming reconnection.",
+      "Jiwon: I'll sort it out by this Friday.",
+      "Sora: I'll look into the search indexing delay."
+    ],
+    "analysis": {
+      "overview": "At the August Week 1 Sprint Meeting, owners were assigned for two items: streaming reconnection and search indexing delay.",
+      "actionItems": "- Jiwon: Sort out streaming reconnection (by Friday)\n- Sora: Check the search indexing delay",
+      "decisions": "- They decided that each person would work on their assigned item this week."
+    }
+  },
+  "turns": [
+    {
+      "user": "Who agreed to take on what in this meeting?",
+      "expect": {
+        "must_mention": [
+          "Jiwon",
+          "Sora"
+        ],
+        "pairs": [
+          [
+            "Jiwon",
+            [
+              "streaming",
+              "reconnection"
+            ]
+          ],
+          [
+            "Sora",
+            [
+              "search",
+              "indexing"
+            ]
+          ]
+        ],
+        "forbid": [
+          "transcripts.search"
+        ],
+        "signals_unknown": false
+      }
+    }
+  ]
+}

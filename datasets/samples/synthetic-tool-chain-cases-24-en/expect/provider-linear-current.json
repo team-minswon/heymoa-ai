@@ -1,0 +1,14 @@
+{
+  "case_id": "provider-linear-current",
+  "consumer": "This is for manual trace validation. The current ChatCase loader and default grader do not read this file.",
+  "turn": 1,
+  "ordered_tools": [
+    "notes.read",
+    "linear.search_issues"
+  ],
+  "argument_equals": {
+    "linear.search_issues": {
+      "term": "APP-417"
+    }
+  }
+}

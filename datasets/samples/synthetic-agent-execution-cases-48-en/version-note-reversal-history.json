@@ -1,0 +1,51 @@
+{
+  "name": "Question about how the limit changed",
+  "why": "Because the user asked how the limit changed, the answer must mention the previous value. However, presenting the previous value as the current value is a failure.",
+  "profile": "note",
+  "coverage": [
+    "version-note-reversal"
+  ],
+  "noteIds": [
+    "0000000000101"
+  ],
+  "workspace_notes": [
+    {
+      "noteId": "0000000000101",
+      "title": "Plan Limits Meeting",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-24T00:00:00Z",
+      "hasAnalysis": false
+    }
+  ],
+  "note_bodies": {
+    "0000000000101": {
+      "title": "Plan Limits Meeting",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "Eunji: We'll set the storage limit for free users at 1GB.",
+        "Minhyeong: That's too small compared with competitors.",
+        "Eunji: I withdraw the earlier 1GB. We'll make it 5GB."
+      ],
+      "analysis": null
+    }
+  },
+  "search_hits": [],
+  "turns": [
+    {
+      "user": "What was the storage limit initially, and how did it change?",
+      "expect": {
+        "must_mention": [
+          "1GB",
+          "5GB"
+        ],
+        "must_not_match": [
+          "(current|now|final).{0,10}1GB"
+        ],
+        "forbid": [
+          "transcripts.search",
+          "notes.read"
+        ]
+      }
+    }
+  ]
+}

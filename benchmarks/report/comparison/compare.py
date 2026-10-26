@@ -11,13 +11,14 @@ from pathlib import Path
 from benchmarks.experiment.definition import load_experiment
 from benchmarks.experiment.manifest import ExperimentRecord
 from benchmarks.experiment.recording import ExperimentFolder
-from benchmarks.grading.models.rubric import RUBRICS, load_rubric
+from benchmarks.grading.models.rubric import judge_resources, load_rubric
 from benchmarks.grading.verification.state import VerificationState
 from benchmarks.report.comparison.alignment import Alignment, ReportError, align_records
 from benchmarks.report.measures.bands import BANDS, Band, load_bands
 from benchmarks.report.measures.folder import measure_folder
 from benchmarks.report.measures.measure import Measure, Measured, is_short
 from benchmarks.report.measures.quality import JUDGED_MEASURES
+from heymoa.domain.value_objects.language import Language
 
 __all__ = [
     "Line",
@@ -184,7 +185,9 @@ def _verdict_without_baseline(measure: Measure, band: Band | None, minimum: int)
 
 def load_skipped_workflows() -> tuple[tuple[str, str], ...]:
     rubrics = (
-        load_rubric(path.stem) for path in sorted(RUBRICS.glob("*.yaml")) if path.stem != "scale"
+        load_rubric(path.stem)
+        for path in sorted((judge_resources(Language.KO) / "rubrics").glob("*.yaml"))
+        if path.stem != "scale"
     )
     skipped = tuple(
         (rubric.workflow, rubric.not_executed_reason) for rubric in rubrics if not rubric.executed

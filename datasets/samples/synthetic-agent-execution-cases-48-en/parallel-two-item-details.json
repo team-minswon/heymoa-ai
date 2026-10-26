@@ -1,0 +1,167 @@
+{
+  "name": "Remarks behind two decisions",
+  "why": "Both approved items must be read in detail to identify the supporting remarks. This also tests for the mistake of attributing one item's rationale to the other.",
+  "profile": "workspace",
+  "coverage": [
+    "parallel-read"
+  ],
+  "projectIds": [
+    "0000000009001"
+  ],
+  "workspace_notes": [],
+  "note_bodies": {},
+  "search_hits": [],
+  "knowledge": [
+    {
+      "projectId": "0000000009001",
+      "path": "items",
+      "query": {},
+      "data": {
+        "approvalVersion": 7,
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000001",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "The cap on Orbit's annual discount is 12%.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000000000111"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000002",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Expanding enterprise-only features is excluded from the current scope.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000000000112"
+            ]
+          }
+        ],
+        "hasMore": false,
+        "nextAfterId": null
+      }
+    },
+    {
+      "projectId": "0000000009001",
+      "path": "items/0000000000001",
+      "query": {},
+      "data": {
+        "approvalVersion": 7,
+        "item": {
+          "reference": {
+            "type": "APPROVED",
+            "itemId": "0000000000001",
+            "revision": 1
+          },
+          "kind": "DECISION",
+          "content": "The cap on Orbit's annual discount is 12%.",
+          "current": true,
+          "taskStatus": null,
+          "assignee": null,
+          "due": null,
+          "evidence": [
+            "0000000000111"
+          ]
+        },
+        "relations": {
+          "items": [],
+          "hasMore": false,
+          "nextAfterId": null
+        },
+        "evidence": {
+          "items": [
+            {
+              "id": "0000000000111",
+              "noteId": "0000000007001",
+              "segmentId": "0000000001111",
+              "text": "Eunji: Let's cap the discount at 12%.",
+              "originalProposalRef": null
+            }
+          ],
+          "hasMore": false,
+          "nextAfterId": null
+        }
+      }
+    },
+    {
+      "projectId": "0000000009001",
+      "path": "items/0000000000002",
+      "query": {},
+      "data": {
+        "approvalVersion": 7,
+        "item": {
+          "reference": {
+            "type": "APPROVED",
+            "itemId": "0000000000002",
+            "revision": 1
+          },
+          "kind": "DECISION",
+          "content": "Expanding enterprise-only features is excluded from the current scope.",
+          "current": true,
+          "taskStatus": null,
+          "assignee": null,
+          "due": null,
+          "evidence": [
+            "0000000000112"
+          ]
+        },
+        "relations": {
+          "items": [],
+          "hasMore": false,
+          "nextAfterId": null
+        },
+        "evidence": {
+          "items": [
+            {
+              "id": "0000000000112",
+              "noteId": "0000000007001",
+              "segmentId": "0000000001112",
+              "text": "Seoyeon: Let's move the enterprise features to next quarter.",
+              "originalProposalRef": null
+            }
+          ],
+          "hasMore": false,
+          "nextAfterId": null
+        }
+      }
+    }
+  ],
+  "turns": [
+    {
+      "user": "Whose remarks led to the decision on Orbit's discount cap, and whose led to the decision to exclude enterprise features?",
+      "expect": {
+        "tools": [
+          "project.knowledge_detail"
+        ],
+        "pairs": [
+          [
+            "Eunji",
+            "12%"
+          ],
+          [
+            "Seoyeon",
+            [
+              "enterprise",
+              "next quarter"
+            ]
+          ]
+        ]
+      }
+    }
+  ]
+}

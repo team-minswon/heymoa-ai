@@ -10,19 +10,21 @@ from pathlib import Path
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from heymoa.domain.value_objects.language import Language
+
 __all__ = [
     "GATES",
-    "RUBRICS",
     "FixTag",
     "GateAnswer",
     "Judgment",
     "Rubric",
     "Scale",
+    "judge_resources",
     "load_rubric",
     "load_scale",
 ]
 
-RUBRICS = Path(__file__).parents[1] / "rubrics"
+_RESOURCES = Path(__file__).parents[1] / "resources"
 
 _GRADES = frozenset({1, 2, 3, 4, 5})
 
@@ -118,10 +120,17 @@ class Judgment(BaseModel):
     """Candidate 판정은 이 다섯 값을 모두 요구합니다. 예전 cassette는 읽되 판정 근거로 쓰지 않습니다."""
 
 
-def load_scale() -> Scale:
-    return Scale.model_validate(yaml.safe_load((RUBRICS / "scale.yaml").read_text("utf-8")))
+def judge_resources(language: Language) -> Path:
+    """그 언어의 판정 자원 폴더입니다. 루브릭과 판정자 지시 문장(`judge.yaml`)이 여기 있습니다."""
+    return _RESOURCES / language.value
 
 
-def load_rubric(name: str) -> Rubric:
-    """`rubrics/<name>.yaml` 을 읽습니다."""
-    return Rubric.model_validate(yaml.safe_load((RUBRICS / f"{name}.yaml").read_text("utf-8")))
+def load_scale(language: Language = Language.KO) -> Scale:
+    path = judge_resources(language) / "rubrics" / "scale.yaml"
+    return Scale.model_validate(yaml.safe_load(path.read_text("utf-8")))
+
+
+def load_rubric(name: str, language: Language = Language.KO) -> Rubric:
+    """`resources/<언어>/rubrics/<name>.yaml` 을 읽습니다."""
+    path = judge_resources(language) / "rubrics" / f"{name}.yaml"
+    return Rubric.model_validate(yaml.safe_load(path.read_text("utf-8")))

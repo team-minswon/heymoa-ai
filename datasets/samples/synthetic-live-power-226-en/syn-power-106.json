@@ -1,0 +1,109 @@
+{
+  "dataset": "synthetic-live-power-226",
+  "meeting_type": "synthetic_team_meeting",
+  "participants": [
+    "Moderator",
+    "Reviewer",
+    "Haram"
+  ],
+  "session_id": "syn-power-106",
+  "speaker_state": "NAMED",
+  "utterances": [
+    {
+      "finalized_after_ms": 4000,
+      "sequence": 1,
+      "speaker": "Moderator",
+      "text": "Let's distinguish the security check error classification work from the surrounding agenda items."
+    },
+    {
+      "finalized_after_ms": 8000,
+      "sequence": 2,
+      "speaker": "Haram",
+      "text": "We decided that the security check error classification work will use sample retesting starting October 11."
+    },
+    {
+      "finalized_after_ms": 12000,
+      "sequence": 3,
+      "speaker": null,
+      "text": "There's no speaker label, but this is a clarification of the decision just stated."
+    },
+    {
+      "finalized_after_ms": 16000,
+      "sequence": 4,
+      "speaker": "Reviewer",
+      "text": "We won't interpret an unattributed remark as an instruction from a new person in charge."
+    },
+    {
+      "finalized_after_ms": 20000,
+      "sequence": 5,
+      "speaker": "Reviewer",
+      "text": "The meeting room booking is unrelated to the decision about the security check error classification work."
+    },
+    {
+      "finalized_after_ms": 24000,
+      "sequence": 6,
+      "speaker": "Moderator",
+      "text": "The next-quarter budget draft is unrelated to the decision about the security check error classification work."
+    },
+    {
+      "finalized_after_ms": 28000,
+      "sequence": 7,
+      "speaker": null,
+      "text": "The operations log template is unrelated to the decision about the security check error classification work."
+    },
+    {
+      "finalized_after_ms": 32000,
+      "sequence": 8,
+      "speaker": "Moderator",
+      "text": "The external announcement wording is unrelated to the decision about the security check error classification work."
+    },
+    {
+      "finalized_after_ms": 36000,
+      "sequence": 9,
+      "speaker": "Reviewer",
+      "text": "The equipment return list is unrelated to the decision about the security check error classification work."
+    },
+    {
+      "finalized_after_ms": 40000,
+      "sequence": 10,
+      "speaker": null,
+      "text": "The vacation handover is unrelated to the decision about the security check error classification work."
+    },
+    {
+      "finalized_after_ms": 44000,
+      "sequence": 11,
+      "speaker": "Reviewer",
+      "text": "The classification of last week's inquiries is unrelated to the decision about the security check error classification work."
+    },
+    {
+      "finalized_after_ms": 48000,
+      "sequence": 12,
+      "speaker": "Moderator",
+      "text": "The separate training schedule is unrelated to the decision about the security check error classification work."
+    },
+    {
+      "finalized_after_ms": 52000,
+      "sequence": 13,
+      "speaker": null,
+      "text": "The meeting room booking is unrelated to the decision about the security check error classification work."
+    },
+    {
+      "finalized_after_ms": 56000,
+      "sequence": 14,
+      "speaker": "Moderator",
+      "text": "The next-quarter budget draft is unrelated to the decision about the security check error classification work."
+    },
+    {
+      "finalized_after_ms": 60000,
+      "sequence": 15,
+      "speaker": "Reviewer",
+      "text": "The operations log template is unrelated to the decision about the security check error classification work."
+    },
+    {
+      "finalized_after_ms": 64000,
+      "sequence": 16,
+      "speaker": null,
+      "text": "I'm adding a condition to the existing decision. We decided that the security check error classification work will use sample retesting starting October 11. The existing decision remains in place, and we will add one round of cross-review only if a nighttime outage is confirmed."
+    }
+  ]
+}

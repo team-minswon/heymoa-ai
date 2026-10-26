@@ -25,7 +25,7 @@ from heymoa.infrastructure.tools.transcripts import UNKNOWN_NOTES, build_transcr
 from tests.doubles.ports import Sources
 from tests.factories.chat import context, turn
 from tests.factories.notes import PROJECT_ID, brief, snapshot, workspace
-from tests.factories.policies import RENDERING, tool_deps
+from tests.factories.policies import PHRASES, RENDERING, tool_deps
 
 IN_SCOPE = "0NOTEA0000001"
 OUT_SCOPE = "0NOTEB0000002"
@@ -88,7 +88,7 @@ def _runtime(ctx: AgentContext) -> ToolRuntime[AgentContext]:
 
 
 async def _read(ctx: AgentContext, note_id: str) -> str:
-    tool = build_meeting_summary(RENDERING)
+    tool = build_meeting_summary(RENDERING, PHRASES)
     runtime = _runtime(ctx)
     # 모델은 번호로 부릅니다. 목록에 실렸을 때 받는 번호를 여기서 미리 줍니다.
     label = ctx.references.notes.label_of(note_id)
@@ -237,7 +237,7 @@ async def test_범위_밖에서_찾은_회의록도_근거로_남는다() -> Non
 async def test_목록에_없는_번호는_서버에_묻지_않고_거절한다() -> None:
     """번호표 밖의 번호는 모델의 실수입니다. 어디서 고를지를 알리고 끝냅니다."""
     ctx = _context(note_ids=(IN_SCOPE,))
-    tool = build_meeting_summary(RENDERING)
+    tool = build_meeting_summary(RENDERING, PHRASES)
 
     text = str(await tool.ainvoke({"note": "N9", "runtime": _runtime(ctx)}))
 

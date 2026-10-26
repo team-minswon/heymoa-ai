@@ -32,7 +32,7 @@ from heymoa.infrastructure.llm.template import Sections
 from heymoa.infrastructure.observability import CHAT, TurnMetrics
 from heymoa.infrastructure.runtime import AgentContext
 from tests.factories.chat import turn_reads
-from tests.factories.policies import RENDERING
+from tests.factories.policies import PHRASES, RENDERING
 
 PROMPT = "chat/scoped"  # 탐색 agent 가 없는 profile 이라 직결용 지시문입니다
 
@@ -116,7 +116,7 @@ async def _answered(calls: int, runtime: Runtime[AgentContext]) -> dict[str, Any
     node = build_model_node(
         lambda _: (profile, model),  # type: ignore[arg-type,return-value]
         StaticPrompts({PROMPT: "지시"}),
-        Binding(profile, [_notes_read]),
+        Binding(profile, [_notes_read], phrases=PHRASES),
         _NoContext(),
         profile.limits.history,
     )
@@ -160,7 +160,7 @@ def _integrations(*connected: str) -> str:
     from tests.factories.policies import chat_policy
 
     resolved = chat_policy().select_profile(turn())
-    return Binding(resolved, []).integrations(context(*connected))
+    return Binding(resolved, [], phrases=PHRASES).integrations(context(*connected))
 
 
 def test_연결_안_된_도구도_연결_상태_절에는_선다() -> None:

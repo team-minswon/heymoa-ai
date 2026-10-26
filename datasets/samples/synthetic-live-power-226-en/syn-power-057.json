@@ -1,0 +1,79 @@
+{
+  "dataset": "synthetic-live-power-226",
+  "meeting_type": "synthetic_team_meeting",
+  "participants": [
+    "Moderator",
+    "Reviewer",
+    "Jiho"
+  ],
+  "session_id": "syn-power-057",
+  "speaker_state": "NAMED",
+  "utterances": [
+    {
+      "finalized_after_ms": 4000,
+      "sequence": 1,
+      "speaker": "Moderator",
+      "text": "Let's distinguish the reservation change retry policy work from the surrounding agenda items."
+    },
+    {
+      "finalized_after_ms": 8000,
+      "sequence": 2,
+      "speaker": "Jiho",
+      "text": "The owner is Jiho. I will prepare the reservation change retry policy checklist by October 10."
+    },
+    {
+      "finalized_after_ms": 12000,
+      "sequence": 3,
+      "speaker": "Jiho",
+      "text": "Let's keep this as is. But that alone doesn't create a new condition."
+    },
+    {
+      "finalized_after_ms": 16000,
+      "sequence": 4,
+      "speaker": "Moderator",
+      "text": "Please link the colloquial wording and the formal statement to the same confirmed item."
+    },
+    {
+      "finalized_after_ms": 20000,
+      "sequence": 5,
+      "speaker": "Reviewer",
+      "text": "The separate training schedule is unrelated to what was confirmed for the reservation change retry policy work."
+    },
+    {
+      "finalized_after_ms": 24000,
+      "sequence": 6,
+      "speaker": "Moderator",
+      "text": "The meeting room reservation is unrelated to what was confirmed for the reservation change retry policy work."
+    },
+    {
+      "finalized_after_ms": 28000,
+      "sequence": 7,
+      "speaker": "Reviewer",
+      "text": "Next quarter's draft budget is unrelated to what was confirmed for the reservation change retry policy work."
+    },
+    {
+      "finalized_after_ms": 32000,
+      "sequence": 8,
+      "speaker": "Moderator",
+      "text": "The operations log template is unrelated to what was confirmed for the reservation change retry policy work."
+    },
+    {
+      "finalized_after_ms": 36000,
+      "sequence": 9,
+      "speaker": "Reviewer",
+      "text": "The external announcement wording is unrelated to what was confirmed for the reservation change retry policy work."
+    },
+    {
+      "finalized_after_ms": 40000,
+      "sequence": 10,
+      "speaker": "Moderator",
+      "text": "The equipment return list is unrelated to what was confirmed for the reservation change retry policy work."
+    },
+    {
+      "finalized_after_ms": 44000,
+      "sequence": 11,
+      "speaker": "Jiho",
+      "text": "I'm replacing the value mentioned earlier with a new value. The owner is Jiho. I will prepare the reservation change retry policy checklist by October 11."
+    }
+  ]
+}

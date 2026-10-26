@@ -1,0 +1,79 @@
+{
+  "coverage": [
+    "power-paired-correctness",
+    "decision",
+    "update",
+    "speakerless-turn",
+    "multi-batch"
+  ],
+  "events": [
+    {
+      "at_sequence": 2,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 2
+        }
+      ],
+      "kind": "DECISION",
+      "must_mention": [
+        "notification delivery retry policy",
+        "two-step approval",
+        "October 9"
+      ],
+      "must_not_mention": [],
+      "operation": "CREATE",
+      "proposal_id": "0000000000056"
+    },
+    {
+      "at_sequence": 11,
+      "citations": [
+        {
+          "role": "CONDITIONS",
+          "sequence": 11
+        },
+        {
+          "role": "REFERENCES",
+          "sequence": 2
+        }
+      ],
+      "kind": "DECISION",
+      "must_mention": [
+        "notification delivery retry policy",
+        "two-step approval",
+        "October 9",
+        "notification delivery retry policy",
+        "add one round of mutual review only if a nighttime incident is confirmed"
+      ],
+      "must_not_mention": [],
+      "operation": "AMEND",
+      "proposal_id": "0000000000056"
+    }
+  ],
+  "final": [
+    {
+      "close_reason": null,
+      "kind": "DECISION",
+      "must_mention": [
+        "notification delivery retry policy",
+        "two-step approval",
+        "October 9",
+        "notification delivery retry policy",
+        "add one round of mutual review only if a nighttime incident is confirmed"
+      ],
+      "must_not_mention": [],
+      "proposal_id": "0000000000056",
+      "status": "OPEN"
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 1,
+      "reject_unexpected": true,
+      "rule": "Do not turn the other agenda items into propositions or transfer a subject, number, or status to another proposition.",
+      "to_sequence": 11
+    }
+  ],
+  "session_id": "syn-power-056",
+  "why": "Measures the independent paired correctness of UPDATE and DECISION in a speakerless-turn context."
+}

@@ -18,7 +18,7 @@ from heymoa.infrastructure.tools.result import ToolResult
 from heymoa.infrastructure.tools.transcripts import build_transcripts_search, tool_specs
 from tests.doubles.ports import Sources
 from tests.factories.notes import brief, workspace
-from tests.factories.policies import RENDERING, tool_deps
+from tests.factories.policies import PHRASES, RENDERING, tool_deps
 from tests.unit.infrastructure.tools.test_transcript_passages import (
     FIRST,
     MEETING,
@@ -112,7 +112,7 @@ async def test_잘린_두_회의의_실패_범위도_모델_안내에_함께_남
         "N3, N4 회의는 색인으로 찾았지만" in str(output.content),
         "N2 회의는 색인으로 찾았지만" in str(output.content),
         "색인 조각만 실었습니다" in str(output.content),
-        transcripts.LINES_OMITTED.format(count=2) in str(output.content),
+        PHRASES[transcripts.LINES_OMITTED].format(count=2) in str(output.content),
     ) == (3, True, False, True, False, False, True)
 
 

@@ -1,5 +1,7 @@
 """판정자 층과 규칙 층의 품질 지표입니다. 등급·고칠 곳과 기록의 계약 위반에서 셉니다."""
 
+import json
+import statistics
 from pathlib import Path
 from typing import Any
 
@@ -9,6 +11,7 @@ from benchmarks.datasets.references import load_references
 from benchmarks.experiment.definition import Workflow
 from benchmarks.experiment.recording import ExperimentFolder
 from benchmarks.grading.grades import GradeRecord, RuleCheckRecord
+from benchmarks.grading.models.families import Family
 from benchmarks.grading.models.rubric import FixTag, GateAnswer
 from benchmarks.grading.rule_checks import Verdict
 from benchmarks.report.measures.measure import Measure, ratio
@@ -19,6 +22,7 @@ __all__ = [
     "quality_measures",
     "rule_measures",
     "uncomputed_measures",
+    "understanding_measures",
     "violation_measures",
 ]
 
@@ -145,6 +149,46 @@ def violation_measures(directory: ExperimentFolder) -> tuple[Measure, ...]:
     drops = sum(int(batch["drops"]) for batch in batches)
     outputs = sum(int(batch["raw_delta_count"]) for batch in batches)
     return (Measure("원장 위반률", 1, "모델 출력", ratio(drops, outputs), outputs, 0),)
+
+
+_UNDERSTANDING_SCOPES = {"meeting": "회의", "agendas": "안건"}
+
+
+def understanding_measures(directory: ExperimentFolder) -> tuple[Measure, ...]:
+    """핵심 이해 판정(`understanding.jsonl`)의 계열별 회의·안건 등급 평균입니다. 판정한 폴더만 셉니다.
+
+    판정 빠짐이 하나라도 있으면 값을 비우고 사유를 적습니다 — 빠진 판정을 분모에서 빼면 값이 부풉니다.
+    """
+    if not directory.understanding.is_file():
+        return ()
+    text = directory.understanding.read_text("utf-8")
+    lines = [json.loads(line) for line in text.splitlines() if line]
+    missing = sum(int(line["missing"]) for line in lines)
+    grades = {
+        (family, scope): _understanding_grades(lines, family, scope) if not missing else []
+        for family in Family
+        for scope in ("meeting", "agendas")
+    }
+    reason = f"판정 빠짐 {missing}건이라 이 회차를 판정하지 않습니다" if missing else ""
+    return tuple(
+        Measure(
+            f"핵심 이해({_UNDERSTANDING_SCOPES[scope]}) {family.value}",
+            2,
+            _UNDERSTANDING_SCOPES[scope],
+            statistics.mean(found) if found else None,
+            len(found),
+            missing,
+            reason,
+        )
+        for (family, scope), found in grades.items()
+    )
+
+
+def _understanding_grades(lines: list[dict[str, Any]], family: Family, scope: str) -> list[int]:
+    answers = [line[family.value][scope] for line in lines]
+    if scope == "meeting":
+        return [answer["grade"] for answer in answers]
+    return [agenda["grade"] for answer in answers for agenda in answer]
 
 
 def rule_measures(records: tuple[RuleCheckRecord, ...]) -> tuple[Measure, ...]:
