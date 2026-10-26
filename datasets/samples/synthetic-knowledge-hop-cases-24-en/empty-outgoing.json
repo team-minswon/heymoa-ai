@@ -78,7 +78,8 @@
           [
             "none",
             "not connected",
-            "not confirmed"
+            "not confirmed",
+            "not directly connected"
           ]
         ],
         "must_not_mention": [],

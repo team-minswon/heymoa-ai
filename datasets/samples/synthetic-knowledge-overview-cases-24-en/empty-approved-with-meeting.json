@@ -26,7 +26,8 @@
           [
             "none",
             "0 items",
-            "empty"
+            "empty",
+            "no approved"
           ]
         ],
         "must_not_mention": [

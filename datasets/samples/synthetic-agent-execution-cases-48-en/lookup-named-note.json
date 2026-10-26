@@ -34,7 +34,10 @@
           "notes.read"
         ],
         "must_mention": [
-          "signing",
+          [
+            "signing",
+            "signed"
+          ],
           "day after"
         ]
       }

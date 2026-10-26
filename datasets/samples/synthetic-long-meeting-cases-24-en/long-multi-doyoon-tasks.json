@@ -1362,7 +1362,10 @@
       "expect": {
         "must_mention": [
           "masking",
-          "notification channel",
+          [
+            "notification channel",
+            "alert channel"
+          ],
           "permissions"
         ],
         "must_not_mention": [

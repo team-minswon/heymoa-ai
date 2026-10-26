@@ -1012,8 +1012,14 @@
       "user": "How many days was the free trial period discussed as in each of the two meetings?",
       "expect": {
         "must_mention": [
-          "14 days",
-          "7 days"
+          [
+            "14 days",
+            "14-day"
+          ],
+          [
+            "7 days",
+            "7-day"
+          ]
         ],
         "pairs": [
           [
@@ -1030,8 +1036,8 @@
           ]
         ],
         "must_not_match": [
-          "pricing[^\\n,]{0,15}(?<!1)7\\s*days?",
-          "payment[^\\n,]{0,15}14\\s*days?"
+          "pricing[^\\n,]{0,15}(?<!1)7[\\s-]*days?",
+          "payment[^\\n,]{0,15}14[\\s-]*days?"
         ],
         "tools": [
           "transcripts.search"

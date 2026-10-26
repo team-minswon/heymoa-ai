@@ -61,7 +61,7 @@
           ]
         ],
         "must_not_match": [
-          "Q3.{0,15}300"
+          "Q3.{0,15}(?:300|(?<![\\d,.])3 million)"
         ],
         "forbid": [
           "transcripts.search",

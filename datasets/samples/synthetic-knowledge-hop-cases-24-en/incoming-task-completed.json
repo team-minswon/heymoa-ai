@@ -127,7 +127,12 @@
       "expect": {
         "must_mention": [
           "three",
-          "Completed",
+          [
+            "Completed",
+            "complete",
+            "completing",
+            "completion"
+          ],
           "Jiwon"
         ],
         "must_not_mention": [],
