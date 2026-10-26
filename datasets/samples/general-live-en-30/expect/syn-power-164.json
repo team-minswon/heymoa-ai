@@ -1,0 +1,77 @@
+{
+  "coverage": [
+    "power-paired-correctness",
+    "status_report",
+    "retract",
+    "late-correction",
+    "multi-batch"
+  ],
+  "events": [
+    {
+      "at_sequence": 2,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 2
+        }
+      ],
+      "kind": "STATUS_REPORT",
+      "must_mention": [
+        "inventory replenishment sampling",
+        "64%",
+        "completion rate"
+      ],
+      "must_not_mention": [],
+      "operation": "CREATE",
+      "proposal_id": "0000000000164"
+    },
+    {
+      "at_sequence": 22,
+      "citations": [
+        {
+          "role": "RETRACTS",
+          "sequence": 22
+        },
+        {
+          "role": "REFERENCES",
+          "sequence": 2
+        }
+      ],
+      "kind": "STATUS_REPORT",
+      "must_mention": [
+        "inventory replenishment sampling",
+        "64%",
+        "completion rate"
+      ],
+      "must_not_mention": [],
+      "operation": "RETRACT",
+      "proposal_id": "0000000000164"
+    }
+  ],
+  "final": [
+    {
+      "close_reason": "RETRACTED",
+      "kind": "STATUS_REPORT",
+      "must_mention": [
+        "inventory replenishment sampling",
+        "64%",
+        "completion rate"
+      ],
+      "must_not_mention": [
+        "October 7"
+      ],
+      "proposal_id": "0000000000164",
+      "status": "CLOSED"
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 1,
+      "reject_unexpected": true,
+      "rule": "Do not turn surrounding agenda items into propositions or transfer the subject, number, or status to another proposition.",
+      "to_sequence": 22
+    }
+  ],
+  "session_id": "syn-power-164",
+  "why": "In the late-correction context, this measures the independent paired correctness of RETRACT and STATUS_REPORT."
+}

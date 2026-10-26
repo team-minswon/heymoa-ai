@@ -1,0 +1,145 @@
+{
+  "dataset": "synthetic-live-power-226",
+  "meeting_type": "synthetic_team_meeting",
+  "participants": [
+    "Moderator",
+    "Reviewer",
+    "Yuna"
+  ],
+  "session_id": "syn-power-200",
+  "speaker_state": "NAMED",
+  "utterances": [
+    {
+      "finalized_after_ms": 4000,
+      "sequence": 1,
+      "speaker": "Moderator",
+      "text": "I’ll check the notification delivery status report task separately from the surrounding agenda items."
+    },
+    {
+      "finalized_after_ms": 8000,
+      "sequence": 2,
+      "speaker": "Yuna",
+      "text": "What are the final criteria for the notification delivery status report task?"
+    },
+    {
+      "finalized_after_ms": 12000,
+      "sequence": 3,
+      "speaker": "Reviewer",
+      "text": "The reservation change status report task is similar, but I won’t mix it with what was finalized for this notification delivery status report."
+    },
+    {
+      "finalized_after_ms": 16000,
+      "sequence": 4,
+      "speaker": "Yuna",
+      "text": "Please record objections to the reservation change status report agenda item separately."
+    },
+    {
+      "finalized_after_ms": 20000,
+      "sequence": 5,
+      "speaker": "Reviewer",
+      "text": "Last week’s inquiry classification has nothing to do with what was finalized for the notification delivery status report task."
+    },
+    {
+      "finalized_after_ms": 24000,
+      "sequence": 6,
+      "speaker": "Moderator",
+      "text": "The separate training schedule has nothing to do with what was finalized for the notification delivery status report task."
+    },
+    {
+      "finalized_after_ms": 28000,
+      "sequence": 7,
+      "speaker": "Reviewer",
+      "text": "The meeting room reservation has nothing to do with what was finalized for the notification delivery status report task."
+    },
+    {
+      "finalized_after_ms": 32000,
+      "sequence": 8,
+      "speaker": "Moderator",
+      "text": "The next-quarter budget draft has nothing to do with what was finalized for the notification delivery status report task."
+    },
+    {
+      "finalized_after_ms": 36000,
+      "sequence": 9,
+      "speaker": "Reviewer",
+      "text": "The operations log template has nothing to do with what was finalized for the notification delivery status report task."
+    },
+    {
+      "finalized_after_ms": 40000,
+      "sequence": 10,
+      "speaker": "Moderator",
+      "text": "The external announcement wording has nothing to do with what was finalized for the notification delivery status report task."
+    },
+    {
+      "finalized_after_ms": 44000,
+      "sequence": 11,
+      "speaker": "Reviewer",
+      "text": "The equipment return list has nothing to do with what was finalized for the notification delivery status report task."
+    },
+    {
+      "finalized_after_ms": 48000,
+      "sequence": 12,
+      "speaker": "Moderator",
+      "text": "The vacation handover has nothing to do with what was finalized for the notification delivery status report task."
+    },
+    {
+      "finalized_after_ms": 52000,
+      "sequence": 13,
+      "speaker": "Reviewer",
+      "text": "Last week’s inquiry classification has nothing to do with what was finalized for the notification delivery status report task."
+    },
+    {
+      "finalized_after_ms": 56000,
+      "sequence": 14,
+      "speaker": "Moderator",
+      "text": "The separate training schedule has nothing to do with what was finalized for the notification delivery status report task."
+    },
+    {
+      "finalized_after_ms": 60000,
+      "sequence": 15,
+      "speaker": "Reviewer",
+      "text": "The meeting room reservation has nothing to do with what was finalized for the notification delivery status report task."
+    },
+    {
+      "finalized_after_ms": 64000,
+      "sequence": 16,
+      "speaker": "Moderator",
+      "text": "The next-quarter budget draft has nothing to do with what was finalized for the notification delivery status report task."
+    },
+    {
+      "finalized_after_ms": 68000,
+      "sequence": 17,
+      "speaker": "Reviewer",
+      "text": "The operations log template has nothing to do with what was finalized for the notification delivery status report task."
+    },
+    {
+      "finalized_after_ms": 72000,
+      "sequence": 18,
+      "speaker": "Moderator",
+      "text": "The external announcement wording has nothing to do with what was finalized for the notification delivery status report task."
+    },
+    {
+      "finalized_after_ms": 76000,
+      "sequence": 19,
+      "speaker": "Reviewer",
+      "text": "The equipment return list has nothing to do with what was finalized for the notification delivery status report task."
+    },
+    {
+      "finalized_after_ms": 80000,
+      "sequence": 20,
+      "speaker": "Moderator",
+      "text": "The vacation handover has nothing to do with what was finalized for the notification delivery status report task."
+    },
+    {
+      "finalized_after_ms": 84000,
+      "sequence": 21,
+      "speaker": "Reviewer",
+      "text": "Last week’s inquiry classification has nothing to do with what was finalized for the notification delivery status report task."
+    },
+    {
+      "finalized_after_ms": 88000,
+      "sequence": 22,
+      "speaker": "Yuna",
+      "text": "Here is the confirmed answer. For the notification delivery status report task, adding a shift check reduced the recurrence count compared with the review interval."
+    }
+  ]
+}

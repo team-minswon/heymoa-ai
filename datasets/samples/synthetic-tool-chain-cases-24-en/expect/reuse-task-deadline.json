@@ -1,0 +1,18 @@
+{
+  "case_id": "reuse-task-deadline",
+  "consumer": "For manual trace verification. The current ChatCase loader and default grader do not read this file.",
+  "turns": [
+    {
+      "turn": 1,
+      "ordered_tools": [
+        "notes.read"
+      ]
+    },
+    {
+      "turn": 2,
+      "total_tool_calls": {
+        "exact": 0
+      }
+    }
+  ]
+}

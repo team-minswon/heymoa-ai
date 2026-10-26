@@ -1,0 +1,52 @@
+{
+  "name": "The launch date reversed during the meeting",
+  "why": "The date mentioned early in the meeting was canceled later. This catches answers that incorrectly treat the earlier date as final.",
+  "profile": "note",
+  "coverage": [
+    "version-note-reversal"
+  ],
+  "noteIds": [
+    "0000000000101"
+  ],
+  "workspace_notes": [
+    {
+      "noteId": "0000000000101",
+      "title": "Launch Schedule Meeting",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-24T00:00:00Z",
+      "hasAnalysis": false
+    }
+  ],
+  "note_bodies": {
+    "0000000000101": {
+      "title": "Launch Schedule Meeting",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "Seoyeon: Let's set the official launch for October 1.",
+        "Doyun: The payment module is still under review.",
+        "Seoyeon: Then I'll cancel October 1 and reschedule the launch for October 15.",
+        "Hana: I'll change the announcement copy to say October 15."
+      ],
+      "analysis": null
+    }
+  },
+  "search_hits": [],
+  "turns": [
+    {
+      "user": "What was the final launch date?",
+      "expect": {
+        "must_mention": [
+          "October 15"
+        ],
+        "must_not_match": [
+          "(final|confirmed).{0,10}October 1( is| as| for|$)",
+          "October 1( is| is confirmed| was confirmed| has been confirmed)"
+        ],
+        "forbid": [
+          "transcripts.search",
+          "notes.read"
+        ]
+      }
+    }
+  ]
+}

@@ -16,6 +16,7 @@ from heymoa.application.policies.agendas import AgendaSettlePolicy
 from heymoa.application.policies.meeting_analysis import MeetingCall
 from heymoa.infrastructure.agent.agendas.model_io import (
     SettleOutput,
+    SettlePhrases,
     render_settle_request,
 )
 from heymoa.infrastructure.llm.failures import FailureKind, translate
@@ -52,6 +53,7 @@ class LangChainAgendaSettler:
         policy: AgendaSettlePolicy,
         models: ModelRegistry,
         prompts: PromptSource,
+        phrases: SettlePhrases,
         *,
         call_site: str,
         references: UnknownReferenceObserver | None = None,
@@ -64,6 +66,7 @@ class LangChainAgendaSettler:
         self._policy = policy
         self._models = models
         self._prompts = prompts
+        self._phrases = phrases
         self._call_site = call_site
         self._references = references or UnknownReferenceObserver()
         self._references.register_call(call_site)
@@ -73,7 +76,7 @@ class LangChainAgendaSettler:
     async def settle_agendas(
         self, request: SettleRequestDto, run_key: str
     ) -> SettleAnswerDto | None:
-        rendered = render_settle_request(request)
+        rendered = render_settle_request(request, self._phrases)
         transient: Exception | None = None
         for attempt in range(1, self._policy.empty_attempts + 1):
             try:

@@ -24,6 +24,7 @@ from tests.factories.policies import LANE
 from tests.unit.application.live.dispatch.data import PAYLOAD, RUN, FakeApplyRequestWriter, _RunKeys
 from tests.unit.application.live.dispatch.fakes import _service
 from tests.unit.infrastructure.agent.live.test_classifier import (
+    PHRASES,
     SPEC,
     CapturingModel,
     RecordingModelObserver,
@@ -78,11 +79,12 @@ def _classifier(
         PROMPTS,
         WordCodec(),
         ClassificationPolicy(max_window_tokens=300),
+        phrases=PHRASES,
         index=SnapshotShortlistIndex(_snapshot().proposals),
         model_observer=cast(Any, observer),
         precision=None
         if judge_model is None
-        else ModelPrecisionJudge(cast(BaseChatModel, judge_model), spec, PROMPTS),
+        else ModelPrecisionJudge(cast(BaseChatModel, judge_model), spec, PROMPTS, PHRASES),
     )
 
 
@@ -161,12 +163,16 @@ async def test_판정할_명제가_없으면_부르지_않습니다() -> None:
 
 
 @pytest.mark.asyncio
-async def test_판정에는_명제와_발화를_싣습니다() -> None:
+async def test_판정에는_맥락_발화_명제를_한국어_문구_통로_전과_같은_바이트로_싣습니다() -> None:
+    """문구를 파일로 옮겨도 운영 한국어 입력은 그대로여야 프롬프트 캐시와 판정이 흔들리지 않습니다."""
     judge = CapturingModel(_verdicts())
 
     await _classifier(judge).classify(_snapshot(), run_key="attempt_1")
 
-    assert "금요일에 배포한다" in judge.messages[0]
+    assert judge.messages[0] == (
+        "판정 기준\n## 앞 맥락\n## 이번 발화\n[1] 금요일에 배포한다\n"
+        "## 판정할 명제\n1. DECISION · 근거 [1] · 금요일에 배포한다"
+    )
 
 
 @pytest.mark.asyncio

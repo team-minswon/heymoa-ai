@@ -11,6 +11,7 @@ from unittest.mock import Mock
 import httpx
 from langchain_openai import ChatOpenAI
 
+from heymoa.infrastructure.agent.agendas.model_io import SettlePhrases
 from heymoa.infrastructure.agent.agendas.settler import LangChainAgendaSettler
 from heymoa.infrastructure.agent.live.link.relate_call import LangChainRelationLinker
 from heymoa.infrastructure.llm.prompts import StaticPrompts
@@ -67,6 +68,7 @@ async def test_안건_확정의_캐시_키가_요청_본문에_실린다() -> No
         POLICIES.agendas,
         _registry(SETTLED, bodies),
         StaticPrompts(POLICIES.prompt_fallbacks),
+        SettlePhrases.from_phrases(POLICIES.phrases),
         call_site="live-agenda",
     )
     await settler.settle_agendas(SETTLE_REQUEST, "NOTE")
@@ -93,6 +95,7 @@ async def test_안건_확정은_채운_입력을_사람_메시지로_보낸다()
         POLICIES.agendas,
         _registry(SETTLED, bodies),
         StaticPrompts(POLICIES.prompt_fallbacks),
+        SettlePhrases.from_phrases(POLICIES.phrases),
         call_site="live-agenda",
     )
     await settler.settle_agendas(SETTLE_REQUEST, "NOTE")

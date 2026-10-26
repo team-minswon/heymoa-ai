@@ -1,0 +1,95 @@
+{
+  "name": "Investigation task from an unknown speaker",
+  "why": "Checks whether evidence from an unknown speaker is discarded or an investigation commitment is attributed to a nearby speaker.",
+  "utterances": [
+    {
+      "id": "0000000HQK4PH",
+      "sequence": 1,
+      "speaker": "unknown",
+      "text": "Checkout 502 errors have increased since 9, and we don't know the cause."
+    },
+    {
+      "id": "0000000HQK4PJ",
+      "sequence": 2,
+      "speaker": "unknown",
+      "text": "We need to compare the gateway logs for this error. There's no owner yet."
+    },
+    {
+      "id": "0000000HQK4PK",
+      "sequence": 3,
+      "speaker": "Yerin",
+      "text": "Don't write that I took it on. All I reported is that the version is 3.7.2."
+    },
+    {
+      "id": "0000000HQK4PM",
+      "sequence": 4,
+      "speaker": "unknown",
+      "text": "Saying 'today' is a hope, not an agreed deadline."
+    },
+    {
+      "id": "0000000HQK4PN",
+      "sequence": 5,
+      "speaker": "unknown",
+      "text": "We also don't know who will investigate the DB."
+    },
+    {
+      "id": "0000000HQK4PP",
+      "sequence": 6,
+      "speaker": "Junho",
+      "text": "Please note that the cause hasn't been confirmed."
+    },
+    {
+      "id": "0000000HQK4PQ",
+      "sequence": 7,
+      "speaker": "unknown",
+      "text": "I guess we'll need to assign an owner at the next check-in."
+    }
+  ],
+  "proposals": [
+    {
+      "id": "0000000HQK5NS",
+      "revision": 1,
+      "kind": "ISSUE",
+      "content": "Checkout 502 errors have increased since 9, and the cause is unconfirmed.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQK4PH",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000HQK5NT",
+      "revision": 1,
+      "kind": "ACTION_ITEM",
+      "content": "We need to compare the gateway logs to investigate the 502 errors.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQK4PJ",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000HQK5NV",
+      "revision": 1,
+      "kind": "STATUS_REPORT",
+      "content": "The Checkout version is 3.7.2.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQK4PK",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    }
+  ]
+}

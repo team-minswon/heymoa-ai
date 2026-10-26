@@ -1,0 +1,27 @@
+{
+  "session_id": "far-01-neg",
+  "why": "The two target utterances are literally identical. Only the earlier framing determines the correct answer. Distance far: the marker is outside the WINDOW — the information is gone.",
+  "coverage": [
+    "hardcase",
+    "cross-batch",
+    "far",
+    "negative",
+    "결제 승인"
+  ],
+  "events": [],
+  "forbid": [
+    {
+      "from_sequence": 1,
+      "to_sequence": 48,
+      "rule": "The section that establishes the frame. Do not create an item here.",
+      "reject_unexpected": false
+    },
+    {
+      "from_sequence": 49,
+      "to_sequence": 49,
+      "rule": "The example established the frame earlier. This utterance is within that example, so it is not an item.",
+      "reject_unexpected": true
+    }
+  ],
+  "final": []
+}

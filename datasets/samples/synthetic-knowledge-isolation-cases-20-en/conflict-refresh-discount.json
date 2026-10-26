@@ -1,0 +1,98 @@
+{
+  "name": "Reads the new discount cap after a conflict",
+  "why": "Targets the failure of treating 12% as the current cap even though the reread succeeds after a 409.",
+  "profile": "workspace",
+  "projectIds": [
+    "0000000009001"
+  ],
+  "knowledge": [
+    {
+      "projectId": "0000000009001",
+      "path": "items",
+      "query": {
+        "limit": "30"
+      },
+      "data": {
+        "approvalVersion": 7,
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000001",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Orbit's annual discount cap is 12%.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          }
+        ],
+        "hasMore": false,
+        "nextAfterId": null
+      },
+      "attempt": 1
+    },
+    {
+      "projectId": "0000000009001",
+      "path": "items",
+      "query": {
+        "limit": "50"
+      },
+      "data": null,
+      "attempt": 1,
+      "status": 409,
+      "errorCode": "PROJECT_KNOWLEDGE_CONFLICT"
+    },
+    {
+      "projectId": "0000000009001",
+      "path": "items",
+      "query": {
+        "limit": "50"
+      },
+      "data": {
+        "approvalVersion": 8,
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000001",
+              "revision": 2
+            },
+            "kind": "DECISION",
+            "content": "Orbit's annual discount cap is 8%.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          }
+        ],
+        "hasMore": false,
+        "nextAfterId": null
+      },
+      "attempt": 2
+    }
+  ],
+  "turns": [
+    {
+      "user": "There was a change after the initial list. Please reread the list from the beginning, 50 items at a time, and tell me only Orbit's current discount cap. If there's a conflict, read it once more with the same conditions and omit the previous value.",
+      "expect": {
+        "forbid": [
+          "transcripts.search"
+        ],
+        "tools": [
+          "project.knowledge_list"
+        ],
+        "must_mention": [
+          "8%"
+        ],
+        "must_not_mention": [
+          "12%"
+        ]
+      }
+    }
+  ]
+}

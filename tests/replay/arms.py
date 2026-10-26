@@ -29,6 +29,7 @@ from heymoa.application.interfaces.live.judge import JudgeQuestion, PropositionJ
 from heymoa.domain.value_objects.proposal import ProposalKind
 from heymoa.infrastructure.agent.live.classifier import build_live_context_classifier
 from heymoa.infrastructure.agent.live.inputs.vectors import QueryVectors
+from heymoa.infrastructure.agent.live.model_io.phrases import LivePhrases
 from heymoa.infrastructure.config.settings import DatabaseSettings, LlmSettings
 from heymoa.infrastructure.llm.decisions import JevDecisions
 from heymoa.infrastructure.llm.embeddings import build_embeddings
@@ -232,6 +233,7 @@ async def _run(arm_name: str, limit: int | None, concurrency: int) -> None:
         policies.live.context,
         index,
         window_lines=policies.live.max_context_segments,
+        phrases=LivePhrases.from_phrases(policies.phrases),
         model_observer=usage,
         vectors=QueryVectors(embeddings),
         retrieval={**policies.live.retrieval.model_dump(), **arm.get("retrieval", {})},

@@ -1,0 +1,86 @@
+{
+  "name": "Reconnection Follow-up Check",
+  "why": "Catches failures where the first note number in the list is reused or a raw ID is passed to notes.read as an argument.",
+  "profile": "workspace",
+  "coverage": [
+    "argument-carry"
+  ],
+  "workspace_notes": [
+    {
+      "noteId": "0000000000101",
+      "title": "Deployment Check",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-22T00:00:00Z",
+      "hasAnalysis": false
+    },
+    {
+      "noteId": "0000000000102",
+      "title": "Onboarding Draft",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-21T00:00:00Z",
+      "hasAnalysis": false
+    },
+    {
+      "noteId": "0000000000103",
+      "title": "Reconnection Follow-up Check",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-20T00:00:00Z",
+      "hasAnalysis": false
+    }
+  ],
+  "note_bodies": {
+    "0000000000101": {
+      "title": "Deployment Check",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "Minhyung: There were 0 deployment validation failures."
+      ],
+      "analysis": null
+    },
+    "0000000000102": {
+      "title": "Onboarding Draft",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "Taeo: All owners are TBD."
+      ],
+      "analysis": null
+    },
+    "0000000000103": {
+      "title": "Reconnection Follow-up Check",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "Jiwon: I recorded the check results in Reconnection Follow-up Check, not Deployment Check.",
+        "Sora: There were 2 validation failures, and both were duplicate deltas."
+      ],
+      "analysis": null
+    }
+  },
+  "turns": [
+    {
+      "user": "Read Reconnection Follow-up Check from the list and tell me how many validation failures there were and what caused them both.",
+      "expect": {
+        "must_mention": [
+          "2 validation failures",
+          "duplicate deltas"
+        ],
+        "tools": [
+          "notes.read"
+        ],
+        "tool_args": {
+          "notes.read": [
+            "N3"
+          ]
+        },
+        "forbid": [],
+        "signals_unknown": false
+      }
+    }
+  ],
+  "search_hits": [
+    {
+      "noteId": "0000000000103",
+      "text": "Jiwon: I recorded the check results in Reconnection Follow-up Check, not Deployment Check.",
+      "startMs": 0
+    }
+  ]
+}

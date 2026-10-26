@@ -1,5 +1,6 @@
 from collections.abc import Callable
 from dataclasses import replace
+from functools import partial
 from typing import Any
 from unittest.mock import Mock
 
@@ -11,9 +12,11 @@ from tests.unit.infrastructure.observability.test_model_references import _obser
 from heymoa.application.dto.agendas import SettleAnswerDto, SettleProposalDto, SettleRequestDto
 from heymoa.application.identifiers.tsid import new_tsid
 from heymoa.application.interfaces.live.errors import LiveModelRetryableError
+from heymoa.domain.value_objects.language import Language
 from heymoa.domain.value_objects.proposal import ProposalKind
 from heymoa.infrastructure.agent.agendas.model_io import (
     SettleOutput,
+    SettlePhrases,
     render_settle_request,
     to_summary_answer,
 )
@@ -24,6 +27,8 @@ from heymoa.infrastructure.observability.model_references import UnknownReferenc
 from heymoa.infrastructure.policies.loading import load_policies
 
 P1, P2 = new_tsid(), new_tsid()
+_SUMMARY_ANSWER = partial(to_summary_answer, language=Language.KO)
+
 REQUEST = SettleRequestDto(
     proposals=(
         SettleProposalDto(P1, ProposalKind.DECISION, "예산을 줄인다", (3,), "가", "예산 줄이죠"),
@@ -57,6 +62,9 @@ class Model:
         return RunnableLambda(invoke)
 
 
+PHRASES = SettlePhrases.from_phrases(load_policies().phrases)
+
+
 def _settler(
     model: Model,
     answer_reader: Callable[
@@ -73,6 +81,7 @@ def _settler(
         policies.agendas,
         registry,
         StaticPrompts(policies.prompt_fallbacks),
+        PHRASES,
         call_site=call_site,
         references=references,
         answer_reader=answer_reader,
@@ -107,7 +116,7 @@ async def test_모델이_되풀이한_저장_제목은_번호가_바뀌어도_�
         "agendas": [{"id": 2, "title": title, "status": "OPEN"}],
         "members": [{"p": "P1", "agenda": 2}],
     }
-    answer = await _settler(Model(output), to_summary_answer).settle_agendas(request, "run")
+    answer = await _settler(Model(output), _SUMMARY_ANSWER).settle_agendas(request, "run")
     assert answer is not None and answer.agendas[0].title == title
 
 
@@ -117,7 +126,7 @@ async def test_거른_뒤_빈_모델_제목은_안건_없음으로_세지_않는
         "members": [{"p": "P1", "agenda": 1}],
     }
     model = Model(output, output, output)
-    answer = await _settler(model, to_summary_answer).settle_agendas(REQUEST, "run")
+    answer = await _settler(model, _SUMMARY_ANSWER).settle_agendas(REQUEST, "run")
     assert (answer, model.calls) == (None, 3)
 
 
@@ -130,16 +139,16 @@ async def test_repeated_agenda_number_keeps_first_title() -> None:
         ],
         "members": [{"p": "P1", "agenda": 1}],
     }
-    answer = await _settler(Model(twice), to_summary_answer).settle_agendas(REQUEST, "run")
+    answer = await _settler(Model(twice), _SUMMARY_ANSWER).settle_agendas(REQUEST, "run")
     assert answer is not None and [a.title for a in answer.agendas] == ["예산"]
 
 
 def test_render_has_no_count_header() -> None:
-    assert render_settle_request(REQUEST).startswith("요약:\nP1 (DECISION) 예산을 줄인다")
+    assert render_settle_request(REQUEST, PHRASES).startswith("요약:\nP1 (DECISION) 예산을 줄인다")
 
 
 def test_render_lists_prior_agendas_and_members() -> None:
-    assert render_settle_request(REQUEST).endswith(
+    assert render_settle_request(REQUEST, PHRASES).endswith(
         "앞서 정한 안건:\n1. 예산\n앞서 정한 소속:\nP1 → 1"
     )
 
@@ -147,7 +156,7 @@ def test_render_lists_prior_agendas_and_members() -> None:
 def test_전사를_실으면_전사가_먼저이고_요약에는_근거_줄_번호만_붙는다() -> None:
     """끝 마무리는 전사 전체를 읽으므로 근거 발화를 줄 옆에 겹쳐 싣지 않습니다."""
     request = replace(REQUEST, transcript=((3, "가 발화"), (7, "나 발화")))
-    assert render_settle_request(request).startswith(
+    assert render_settle_request(request, PHRASES).startswith(
         "전사:\n3 가 발화\n7 나 발화\n\n요약:\nP1 (DECISION) 예산을 줄인다 — 근거 줄 3\n"
     )
 
@@ -224,3 +233,8 @@ async def test_없는_명제_번호_로그에는_번호_자리의_본문이_남�
     leaked = {**SETTLED, "members": [*SETTLED["members"], {"p": "예산은 삼월까지", "agenda": 1}]}
     await _settler(Model(leaked)).settle_agendas(REQUEST, "run")
     assert "예산" not in caplog.text
+
+
+def test_확정_문구가_빠진_언어는_조립할_때_멈춘다() -> None:
+    with pytest.raises(KeyError):
+        SettlePhrases.from_phrases({})

@@ -1,0 +1,53 @@
+{
+  "coverage": [
+    "power-paired-correctness",
+    "decision",
+    "create",
+    "speakerless-turn",
+    "multi-batch"
+  ],
+  "events": [
+    {
+      "at_sequence": 2,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 2
+        }
+      ],
+      "kind": "DECISION",
+      "must_mention": [
+        "quality audit completion criteria",
+        "separate storage",
+        "October 5"
+      ],
+      "must_not_mention": [],
+      "operation": "CREATE",
+      "proposal_id": "0000000000076"
+    }
+  ],
+  "final": [
+    {
+      "close_reason": null,
+      "kind": "DECISION",
+      "must_mention": [
+        "quality audit completion criteria",
+        "separate storage",
+        "October 5"
+      ],
+      "must_not_mention": [],
+      "proposal_id": "0000000000076",
+      "status": "OPEN"
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 1,
+      "reject_unexpected": true,
+      "rule": "Do not turn the other agenda items into propositions or transfer an object, number, or status to another proposition.",
+      "to_sequence": 11
+    }
+  ],
+  "session_id": "syn-power-076",
+  "why": "Measures the independent paired correctness of CREATE and DECISION in the context of a speakerless turn."
+}

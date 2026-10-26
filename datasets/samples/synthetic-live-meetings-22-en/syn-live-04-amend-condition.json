@@ -1,0 +1,61 @@
+{
+  "dataset": "synthetic-live-meetings-22",
+  "meeting_type": "team_meeting",
+  "participants": [
+    "Jia",
+    "Hyunwoo",
+    "Gaeun"
+  ],
+  "session_id": "syn-live-04-amend-condition",
+  "speaker_state": "NAMED",
+  "utterances": [
+    {
+      "finalized_after_ms": 4000,
+      "sequence": 1,
+      "speaker": "Jia",
+      "text": "Let's continue with the Bento return-visit campaign."
+    },
+    {
+      "finalized_after_ms": 8000,
+      "sequence": 2,
+      "speaker": "Jia",
+      "text": "We decide to offer customers inactive for 30 days a 20% coupon for the first month."
+    },
+    {
+      "finalized_after_ms": 12000,
+      "sequence": 3,
+      "speaker": "Hyunwoo",
+      "text": "The new-customer figures are only in the comparison table."
+    },
+    {
+      "finalized_after_ms": 16000,
+      "sequence": 4,
+      "speaker": "Gaeun",
+      "text": "I've opened the inactive-customer list separately."
+    },
+    {
+      "finalized_after_ms": 20000,
+      "sequence": 5,
+      "speaker": "Hyunwoo",
+      "text": "I'm checking the asterisk in the settlement sheet."
+    },
+    {
+      "finalized_after_ms": 24000,
+      "sequence": 6,
+      "speaker": "Jia",
+      "text": "Please go on."
+    },
+    {
+      "finalized_after_ms": 28000,
+      "sequence": 7,
+      "speaker": "Jia",
+      "text": "I'm adding a condition to the coupon decision we just made. Customers already on discounted subscriptions are excluded. The requirement that customers be inactive for 30 days, and the 20% coupon for the first month, remain in place."
+    },
+    {
+      "finalized_after_ms": 32000,
+      "sequence": 8,
+      "speaker": "Gaeun",
+      "text": "Let's decide on the owner and deadline separately next time."
+    }
+  ]
+}

@@ -11,20 +11,29 @@
 한 폴더에 조건이 둘 이상이면 케이스가 겹쳐 맞댈 수 없어 거절합니다.
 """
 
+import json
 import math
 import statistics
 from collections import Counter, defaultdict
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path
 from typing import Any
 
 from benchmarks.experiment.recording import ExperimentFolder
-from benchmarks.grading.grades import GradeLog, GradeRecord, RuleCheckLog, RuleCheckRecord
+from benchmarks.grading.grades import (
+    ClaimLog,
+    ClaimRecord,
+    GradeLog,
+    GradeRecord,
+    RuleCheckLog,
+    RuleCheckRecord,
+)
 from benchmarks.grading.models.rubric import GATES, GateAnswer
 from benchmarks.grading.rule_checks import Verdict
 from benchmarks.report.comparison.alignment import ReportError
+from benchmarks.report.measures.measure import Measure
 from benchmarks.review.agreement import Agreement, measure_grade_agreement
 
 __all__ = [
@@ -33,9 +42,12 @@ __all__ = [
     "McNemar",
     "SignTest",
     "TurnStructure",
+    "case_claim_rates",
     "case_grades",
     "case_round_trips",
     "case_rule_rates",
+    "case_unit_rates",
+    "read_unit_rows",
     "compare_judges",
     "sign_test",
     "turn_mcnemar",
@@ -142,6 +154,50 @@ def case_round_trips(folders: Sequence[Path]) -> dict[str, float]:
         per_run.append(trips)
     cases = {case for run in per_run for case in run}
     return {case: statistics.median(run[case] for run in per_run if case in run) for case in cases}
+
+
+def case_unit_rates(folders: Sequence[Path], part: str, whole: str) -> dict[str, float]:
+    """회의마다 회차별 정답 대조 비율(`part`/`whole`)의 중앙값입니다.
+
+    판정이 빠진 회차는 통째로, 분모가 0 인 회의는 그 회의만 뺍니다. 빠진 판정을 0 으로 세면 값이 꺾입니다.
+    """
+    per_run: list[dict[str, float]] = []
+    for folder in folders:
+        rows = read_unit_rows(folder)
+        if any(row["missing"] for row in rows):
+            continue  # 판정이 빠진 회차는 보고서처럼 통째로 판정하지 않습니다
+        per_run.append({row["case_id"]: row[part] / row[whole] for row in rows if row[whole]})
+    cases = {case for run in per_run for case in run}
+    return {case: statistics.median(run[case] for run in per_run if case in run) for case in cases}
+
+
+def case_claim_rates(
+    folders: Sequence[Path], rate: Callable[[Sequence[ClaimRecord]], Measure]
+) -> dict[str, float]:
+    """회의마다 회차별 주장 판정 비율(`rate`)의 중앙값입니다.
+
+    판정 빠짐이 있는 회의는 그 회차에서, 판정함이 없는 회의는 값이 없어 뺍니다. 빠진 판정을 분모에서 조용히
+    빼면 남은 판정만으로 값이 부풉니다.
+
+    Raises:
+        ReportError: 조건이 둘 이상이라 회의가 겹칩니다.
+    """
+    per_run: list[dict[str, float]] = []
+    for folder in folders:
+        by_case: defaultdict[str, list[ClaimRecord]] = defaultdict(list)
+        for record in _claim_records(folder):
+            by_case[record.case_id].append(record)
+        measured = {case: rate(records) for case, records in by_case.items()}
+        per_run.append(
+            {case: m.value for case, m in measured.items() if m.value is not None and not m.missing}
+        )
+    cases = {case for run in per_run for case in run}
+    return {case: statistics.median(run[case] for run in per_run if case in run) for case in cases}
+
+
+def read_unit_rows(folder: Path) -> list[dict[str, Any]]:
+    path = ExperimentFolder(folder).units
+    return [json.loads(line) for line in path.read_text("utf-8").splitlines() if line]
 
 
 def sign_test(
@@ -265,6 +321,19 @@ def _flagged_turns(folders: Sequence[Path], gate: str) -> dict[_Turn, bool]:
             if answer in (GateAnswer.TRUE, GateAnswer.FALSE):
                 answers[turn].append(answer)
     return {turn: GateAnswer.TRUE in found for turn, found in answers.items()}
+
+
+def _claim_records(folder: Path) -> tuple[ClaimRecord, ...]:
+    """폴더의 주장 판정 기록입니다.
+
+    Raises:
+        ReportError: 조건이 둘 이상이라 회의가 겹칩니다.
+    """
+    records = ClaimLog(folder).read()
+    conditions = {record.condition for record in records}
+    if len(conditions) > 1:
+        raise ReportError(f"조건이 둘 이상인 폴더는 맞대지 않습니다: {folder} {sorted(conditions)}")
+    return records
 
 
 def _rule_records(folder: Path, rule: str) -> list[RuleCheckRecord]:

@@ -1,0 +1,45 @@
+{
+  "dataset": "hardcase-span-ko",
+  "meeting_type": "synthetic_team_meeting",
+  "participants": [
+    "Moderator",
+    "Narae",
+    "Reviewer",
+    "Daon",
+    "Seorin"
+  ],
+  "session_id": "span-03-neg",
+  "speaker_state": "NAMED",
+  "utterances": [
+    {
+      "sequence": 1,
+      "speaker": "Moderator",
+      "text": "Let's look at the quality audit matter.",
+      "finalized_after_ms": 4000
+    },
+    {
+      "sequence": 2,
+      "speaker": "Reviewer",
+      "text": "For example, let's imagine a situation where an audit finding doesn't get closed out.",
+      "finalized_after_ms": 8000
+    },
+    {
+      "sequence": 3,
+      "speaker": "Daon",
+      "text": "The finding is not automatically assigned to an owner.",
+      "finalized_after_ms": 12000
+    },
+    {
+      "sequence": 4,
+      "speaker": "Seorin",
+      "text": "14 cases remain unresolved.",
+      "finalized_after_ms": 16000
+    },
+    {
+      "sequence": 5,
+      "speaker": "Moderator",
+      "text": "Daon will add the assignment flow by the end of this week.",
+      "finalized_after_ms": 20000
+    }
+  ]
+}

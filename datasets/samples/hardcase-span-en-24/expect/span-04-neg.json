@@ -1,0 +1,27 @@
+{
+  "session_id": "span-04-neg",
+  "why": "The target utterance is literally identical in both versions. Only the preceding frame determines the correct answer. Distance span: the marker is within the WINDOW — the information is present; the issue is how it is phrased.",
+  "coverage": [
+    "hardcase",
+    "cross-batch",
+    "span",
+    "negative",
+    "고객 상담"
+  ],
+  "events": [],
+  "forbid": [
+    {
+      "from_sequence": 1,
+      "to_sequence": 4,
+      "rule": "This section establishes the frame. Do not create an item here.",
+      "reject_unexpected": false
+    },
+    {
+      "from_sequence": 5,
+      "to_sequence": 5,
+      "rule": "An example established the frame earlier. This utterance falls within that example, so it is not an item.",
+      "reject_unexpected": true
+    }
+  ],
+  "final": []
+}

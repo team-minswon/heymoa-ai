@@ -45,7 +45,7 @@ models:
     cached_input_per_million: '0.1'
     output_per_million: '2'
     cache_write_per_million: '1'
-  openai/gpt-6-luna:
+  openai/gpt-5.6-luna:
     input_per_million: '1'
     cached_input_per_million: '0.1'
     output_per_million: '2'

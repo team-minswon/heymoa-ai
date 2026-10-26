@@ -1,0 +1,28 @@
+{
+  "case_id": "fanout-discount",
+  "why": "Frontier order and termination reasons that the existing chat grading keys cannot express. These are verified by connecting the product explorer and an HTTP test double; the chat loader does not read them.",
+  "traversals": [
+    {
+      "start": [
+        {
+          "type": "APPROVED",
+          "itemId": "0000900000001",
+          "revision": 1
+        }
+      ],
+      "direction": "OUTGOING",
+      "depth": 1,
+      "expected_frontiers": [
+        [
+          "0000900000001"
+        ]
+      ],
+      "outcome": "DEPTH_LIMIT",
+      "relation_ids": [
+        "0000900000100",
+        "0000900000101",
+        "0000900000102"
+      ]
+    }
+  ]
+}

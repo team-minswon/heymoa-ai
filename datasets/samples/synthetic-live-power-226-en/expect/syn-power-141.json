@@ -1,0 +1,75 @@
+{
+  "coverage": [
+    "power-paired-correctness",
+    "decision",
+    "reaffirm",
+    "negated-proposal",
+    "multi-batch"
+  ],
+  "events": [
+    {
+      "at_sequence": 2,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 2
+        }
+      ],
+      "kind": "DECISION",
+      "must_mention": [
+        "incident response approval workflow",
+        "automatic stop",
+        "October 22"
+      ],
+      "must_not_mention": [],
+      "operation": "CREATE",
+      "proposal_id": "0000000000141"
+    },
+    {
+      "at_sequence": 16,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 16
+        },
+        {
+          "role": "REFERENCES",
+          "sequence": 2
+        }
+      ],
+      "kind": "DECISION",
+      "must_mention": [
+        "incident response approval workflow",
+        "automatic stop",
+        "October 22"
+      ],
+      "must_not_mention": [],
+      "operation": "REAFFIRM",
+      "proposal_id": "0000000000141"
+    }
+  ],
+  "final": [
+    {
+      "close_reason": null,
+      "kind": "DECISION",
+      "must_mention": [
+        "incident response approval workflow",
+        "automatic stop",
+        "October 22"
+      ],
+      "must_not_mention": [],
+      "proposal_id": "0000000000141",
+      "status": "OPEN"
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 1,
+      "reject_unexpected": true,
+      "rule": "Do not turn surrounding agenda items into propositions or transfer a subject, number, or status to another proposition.",
+      "to_sequence": 16
+    }
+  ],
+  "session_id": "syn-power-141",
+  "why": "In the negated-proposal context, this measures the independent paired correctness of REAFFIRM and DECISION."
+}

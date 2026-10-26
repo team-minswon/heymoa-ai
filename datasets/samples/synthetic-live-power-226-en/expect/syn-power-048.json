@@ -1,0 +1,164 @@
+{
+  "coverage": [
+    "power-paired-correctness",
+    "issue",
+    "resolve",
+    "numeric-boundary",
+    "single-batch"
+  ],
+  "events": [
+    {
+      "at_sequence": 2,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 2
+        }
+      ],
+      "kind": "QUESTION",
+      "must_mention": [
+        "experimental analysis review procedure",
+        "final criterion"
+      ],
+      "must_not_mention": [],
+      "operation": "CREATE",
+      "proposal_id": "0000000000048"
+    },
+    {
+      "at_sequence": 3,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 3
+        }
+      ],
+      "kind": "DECISION",
+      "must_mention": [
+        "experimental analysis review procedure",
+        "83%",
+        "or higher"
+      ],
+      "must_not_mention": [
+        "82%"
+      ],
+      "operation": "CREATE",
+      "proposal_id": "0000000000483"
+    },
+    {
+      "at_sequence": 4,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 4
+        },
+        {
+          "role": "REFERENCES",
+          "sequence": 3
+        }
+      ],
+      "kind": "DECISION",
+      "must_mention": [
+        "experimental analysis review procedure",
+        "83%",
+        "or higher"
+      ],
+      "must_not_mention": [
+        "82%"
+      ],
+      "operation": "REAFFIRM",
+      "proposal_id": "0000000000483"
+    },
+    {
+      "at_sequence": 6,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 6
+        },
+        {
+          "role": "REFERENCES",
+          "sequence": 2
+        }
+      ],
+      "kind": "QUESTION",
+      "must_mention": [
+        "experimental analysis review procedure",
+        "final criterion"
+      ],
+      "must_not_mention": [],
+      "operation": "RESOLVE",
+      "proposal_id": "0000000000048",
+      "results": [
+        {
+          "citations": [
+            {
+              "role": "SUPPORTS",
+              "sequence": 6
+            }
+          ],
+          "kind": "ISSUE",
+          "must_mention": [
+            "experimental analysis review procedure",
+            "19 cases",
+            "unprocessed"
+          ],
+          "must_not_mention": [
+            "17 cases"
+          ],
+          "proposal_id": "0000000000482"
+        }
+      ]
+    }
+  ],
+  "final": [
+    {
+      "close_reason": "RESOLVED",
+      "kind": "QUESTION",
+      "must_mention": [
+        "experimental analysis review procedure",
+        "final criterion"
+      ],
+      "must_not_mention": [],
+      "proposal_id": "0000000000048",
+      "status": "CLOSED"
+    },
+    {
+      "close_reason": null,
+      "kind": "ISSUE",
+      "must_mention": [
+        "experimental analysis review procedure",
+        "19 cases",
+        "unprocessed"
+      ],
+      "must_not_mention": [
+        "17 cases"
+      ],
+      "proposal_id": "0000000000482",
+      "status": "OPEN"
+    },
+    {
+      "close_reason": null,
+      "kind": "DECISION",
+      "must_mention": [
+        "experimental analysis review procedure",
+        "83%",
+        "or higher"
+      ],
+      "must_not_mention": [
+        "82%"
+      ],
+      "proposal_id": "0000000000483",
+      "status": "OPEN"
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 1,
+      "reject_unexpected": true,
+      "rule": "Do not turn surrounding agenda items into propositions or transfer the subject, figures, or status to another proposition.",
+      "to_sequence": 6
+    }
+  ],
+  "session_id": "syn-power-048",
+  "why": "In the numeric-boundary context, this measures the independent paired correctness of RESOLVE and ISSUE."
+}

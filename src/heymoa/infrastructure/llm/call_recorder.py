@@ -23,7 +23,7 @@ from heymoa.infrastructure.observability.model_calls import (
 __all__ = ["ModelCallRecorder"]
 
 NO_PROMPT = "none"
-"""`prompts.yml` 에 없는 지시로 부른 호출입니다. 코드가 그 자리에서 만든 지시는 본문이 매번 달라 버전을 달지 않습니다."""
+"""지시문 묶음에 없는 지시로 부른 호출입니다. 코드가 그 자리에서 만든 지시는 본문이 매번 달라 버전을 달지 않습니다."""
 
 _PENDING_CAPACITY = 1024
 """시작만 받고 끝·오류를 못 받은 호출을 들고 있는 상한입니다. 콜백이 끝내 안 오는 경로가 있어도 쌓이지 않게,

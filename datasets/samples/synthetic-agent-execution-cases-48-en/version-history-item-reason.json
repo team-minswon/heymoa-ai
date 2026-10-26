@@ -1,0 +1,126 @@
+{
+  "name": "Question asking why it was changed",
+  "why": "To answer why it was changed, the assistant must read the previous decision (current=false). It fails if it presents the previous value of 30 minutes as the current value.",
+  "profile": "workspace",
+  "coverage": [
+    "version-history-item"
+  ],
+  "projectIds": [
+    "0000000009002"
+  ],
+  "workspace_notes": [],
+  "note_bodies": {},
+  "search_hits": [],
+  "knowledge": [
+    {
+      "projectId": "0000000009002",
+      "path": "items",
+      "query": {},
+      "data": {
+        "approvalVersion": 19,
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000001",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "The session timeout is 12 hours.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          }
+        ],
+        "hasMore": false,
+        "nextAfterId": null
+      }
+    },
+    {
+      "projectId": "0000000009002",
+      "path": "relations",
+      "query": {},
+      "data": {
+        "approvalVersion": 19,
+        "relations": [
+          {
+            "current": true,
+            "id": "0000000000100",
+            "source": {
+              "type": "APPROVED",
+              "itemId": "0000000000001",
+              "revision": 1
+            },
+            "target": {
+              "type": "APPROVED",
+              "itemId": "0000000000002",
+              "revision": 1
+            },
+            "kind": "REPLACES",
+            "label": "replaces",
+            "definitionVersion": 1,
+            "reason": "It was extended because there were many complaints about re-login.",
+            "conditions": null,
+            "evidence": [],
+            "hop": 1
+          }
+        ],
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000001",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "The session timeout is 12 hours.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000002",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "The session timeout is 30 minutes.",
+            "current": false,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          }
+        ],
+        "truncated": false,
+        "truncatedAtHop": null
+      }
+    }
+  ],
+  "turns": [
+    {
+      "user": "Why is Payguard's session timeout set to its current value? What previous decision did it replace?",
+      "expect": {
+        "tools": [
+          "project.knowledge_graph"
+        ],
+        "must_mention": [
+          "12 hours",
+          "re-login"
+        ],
+        "must_not_match": [
+          "(?:current|now).{0,10}30 minutes?",
+          "30 minutes?(?:\\s+is\\s+set|\\s+has\\s+been\\s+set|\\s+is\\s+configured)"
+        ],
+        "forbid": [
+          "transcripts.search"
+        ]
+      }
+    }
+  ]
+}

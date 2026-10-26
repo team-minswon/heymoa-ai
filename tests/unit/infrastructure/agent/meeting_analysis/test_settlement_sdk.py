@@ -1,6 +1,7 @@
 """SDK의 안건 확정 출력은 새 제목을 구별하고 저장 제목과 첫 답을 보존합니다."""
 
 from dataclasses import replace
+from functools import partial
 from typing import Any
 
 import httpx
@@ -14,8 +15,13 @@ from heymoa.application.dto.agendas import (
     SettleRequestDto,
 )
 from heymoa.application.identifiers.tsid import Tsid
+from heymoa.domain.value_objects.language import Language
 from heymoa.domain.value_objects.proposal import ProposalKind
-from heymoa.infrastructure.agent.agendas.model_io import SettleOutput, to_summary_answer
+from heymoa.infrastructure.agent.agendas.model_io import (
+    SettleOutput,
+    SettlePhrases,
+    to_summary_answer,
+)
 from heymoa.infrastructure.agent.agendas.settler import LangChainAgendaSettler
 from heymoa.infrastructure.llm.prompts import StaticPrompts
 from heymoa.infrastructure.llm.registry import ModelRegistry
@@ -63,6 +69,7 @@ async def test_실시간_기본_확정은_새_영어와_표식_제목의_공백�
             policies.agendas,
             models,
             StaticPrompts(policies.prompt_fallbacks),
+            SettlePhrases.from_phrases(policies.phrases),
             call_site=f"agenda-{phase}",
         )
         answer = await settler.settle_agendas(REQUEST, "live-test")
@@ -117,12 +124,17 @@ async def _sdk_settle(
             providers=("openai",),
             http_client=client,
         )
-        reader = to_summary_answer if phase == "final" else SettleOutput.to_answer
+        reader = (
+            partial(to_summary_answer, language=Language.KO)
+            if phase == "final"
+            else SettleOutput.to_answer
+        )
         settler = LangChainAgendaSettler(
             getattr(policies.agendas, phase),
             policies.agendas.model_copy(update={"empty_attempts": 2}),
             models,
             StaticPrompts(policies.prompt_fallbacks),
+            SettlePhrases.from_phrases(policies.phrases),
             call_site=f"agenda-{phase}",
             answer_reader=reader,
         )

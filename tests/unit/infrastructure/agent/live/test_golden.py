@@ -22,8 +22,12 @@ from heymoa.domain.value_objects.change import DropReason
 from heymoa.domain.value_objects.proposal import ProposalKind
 from heymoa.infrastructure.agent.live.classifier import LiveContextClassifier
 from heymoa.infrastructure.agent.live.model_io.output import RawOutput
+from heymoa.infrastructure.agent.live.model_io.phrases import LivePhrases
 from heymoa.infrastructure.llm.prompts import StaticPrompts
+from heymoa.infrastructure.policies.loading import load_policies
 from tests.doubles.ports import SnapshotShortlistIndex
+
+PHRASES = LivePhrases.from_phrases(load_policies().phrases)
 
 FIXTURE = Path("tests/fixtures/live_context/cases.yml")
 POLICY = ClassificationPolicy()
@@ -134,6 +138,7 @@ async def _classify(
         StaticPrompts({POLICY.prompt: "golden prompt"}),
         GoldenTokenizer(),
         POLICY,
+        phrases=PHRASES,
         index=SnapshotShortlistIndex(_snapshot(case["snapshot"]).proposals),
     )
     return await classifier.classify(_snapshot(case["snapshot"]), run_key="0K9GVJT2C4Q2E")

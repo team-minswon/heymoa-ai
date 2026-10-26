@@ -47,6 +47,8 @@ class Meter:
             budget.ledger.spent_by(experiment) if budget is not None else Decimal(0)
         )
         self.tallies = {role: Tally() for role in Role}
+        # 모델마다 이 실행에서 값을 매긴 가장 비싼 호출입니다. 사용량을 못 읽은 호출을 이 값으로 셉니다.
+        self._dearest: dict[str, Decimal] = {}
         # 요청을 막은 이유입니다. SDK 가 transport 의 예외를 연결 실패로 감싸 원인이 사라져서,
         # 실행이 멈춘 이유를 기록에 남기려면 여기서 들고 있어야 합니다.
         self.refusal: str | None = None
@@ -76,8 +78,8 @@ class Meter:
 
         Raises:
             UnknownModelError: 단가표에 없는 모델입니다. 값을 못 매기는 요청은 안 보냅니다.
-            BudgetExhaustedError: 그 실험 이름의 잔액이 없거나, 앞 응답의 사용량을 못 읽어 잔액을
-                셀 수 없습니다.
+            BudgetExhaustedError: 그 실험 이름의 잔액이 없거나, 같은 모델로 값을 매긴 호출이 없는데
+                앞 응답의 사용량을 못 읽어 잔액을 셀 수 없습니다.
         """
         if self._budget is None:
             return
@@ -109,14 +111,16 @@ class Meter:
         tally = self.tallies[role]
         usd: Decimal | None = None
         if usage is None or usage.unreadable:
-            tally.add_unreadable()
+            usd = self._dearest.get(model) if self._budget is not None else None
+            tally.add_unreadable(usd)
             usage = None
-            if self._budget is not None:
-                # 값을 못 매긴 호출은 잔액을 안 줄여서, 이어서 보내면 상한이 막지 못합니다.
+            if self._budget is not None and usd is None:
+                # 값을 매길 근거가 없는 호출은 잔액을 안 줄여서, 이어서 보내면 상한이 막지 못합니다.
                 self.refusal = f"{self._experiment} 의 응답 사용량을 못 읽어 잔액을 셀 수 없습니다"
         else:
             usd = self._budget.pricing.cost_of(model, usage) if self._budget else Decimal(0)
             tally.add(usage, usd)
+            self._dearest[model] = max(usd, self._dearest.get(model, usd))
         tally.add_actual(actual_usd, estimated=usd)
         if self._budget is not None:
             self._budget.ledger.append(self._entry(role, model, usage, usd, actual_usd))

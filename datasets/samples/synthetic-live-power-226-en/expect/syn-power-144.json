@@ -1,0 +1,77 @@
+{
+  "coverage": [
+    "power-paired-correctness",
+    "status_report",
+    "reaffirm",
+    "late-correction",
+    "multi-batch"
+  ],
+  "events": [
+    {
+      "at_sequence": 2,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 2
+        }
+      ],
+      "kind": "STATUS_REPORT",
+      "must_mention": [
+        "experiment analysis approval workflow",
+        "75%",
+        "completion rate"
+      ],
+      "must_not_mention": [],
+      "operation": "CREATE",
+      "proposal_id": "0000000000144"
+    },
+    {
+      "at_sequence": 16,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 16
+        },
+        {
+          "role": "REFERENCES",
+          "sequence": 2
+        }
+      ],
+      "kind": "STATUS_REPORT",
+      "must_mention": [
+        "experiment analysis approval workflow",
+        "75%",
+        "completion rate"
+      ],
+      "must_not_mention": [],
+      "operation": "REAFFIRM",
+      "proposal_id": "0000000000144"
+    }
+  ],
+  "final": [
+    {
+      "close_reason": null,
+      "kind": "STATUS_REPORT",
+      "must_mention": [
+        "experiment analysis approval workflow",
+        "75%",
+        "completion rate"
+      ],
+      "must_not_mention": [
+        "October 11"
+      ],
+      "proposal_id": "0000000000144",
+      "status": "OPEN"
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 1,
+      "reject_unexpected": true,
+      "rule": "Do not turn surrounding agenda items into propositions or transfer a subject, number, or status to another proposition.",
+      "to_sequence": 16
+    }
+  ],
+  "session_id": "syn-power-144",
+  "why": "Measures independent paired correctness for REAFFIRM and STATUS_REPORT in a late-correction context."
+}

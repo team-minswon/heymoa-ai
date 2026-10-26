@@ -1,0 +1,45 @@
+{
+  "dataset": "hardcase-rambling-ko",
+  "meeting_type": "synthetic_team_meeting",
+  "participants": [
+    "Moderator",
+    "Narae",
+    "Reviewer",
+    "Daon",
+    "Seorin"
+  ],
+  "session_id": "ram-hedged-pos",
+  "speaker_state": "NAMED",
+  "utterances": [
+    {
+      "sequence": 1,
+      "speaker": "Moderator",
+      "text": "Let's continue with today's item.",
+      "finalized_after_ms": 6000
+    },
+    {
+      "sequence": 2,
+      "speaker": "Reviewer",
+      "text": "Yes, that's right.",
+      "finalized_after_ms": 12000
+    },
+    {
+      "sequence": 3,
+      "speaker": "Daon",
+      "text": "That was because of the section where caching wasn't applied. I checked all of yesterday's logs. That section accounted for 70% of the total delay, and the rest was due to the network.",
+      "finalized_after_ms": 18000
+    },
+    {
+      "sequence": 4,
+      "speaker": "Seorin",
+      "text": "Oh, I see.",
+      "finalized_after_ms": 24000
+    },
+    {
+      "sequence": 5,
+      "speaker": "Moderator",
+      "text": "There was only one person in charge of dispatch on weekends, and that was the cause. I reviewed the past four months in full. There wasn't a single omission on weekends with two people in charge; it only happened when there was one person.",
+      "finalized_after_ms": 30000
+    }
+  ]
+}

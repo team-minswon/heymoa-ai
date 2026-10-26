@@ -17,7 +17,7 @@ from heymoa.infrastructure.agent.chatbot.context.history import fold_history as 
 from heymoa.infrastructure.agent.chatbot.tool_output import normalize_output
 from heymoa.infrastructure.tools import default_catalog
 from heymoa.infrastructure.tools.result import succeeded_with
-from tests.factories.policies import RENDERING
+from tests.factories.policies import PHRASES, RENDERING
 
 INTACT_TURNS = 1
 MAX_CHARS = 24_000
@@ -30,7 +30,7 @@ def fold(
     max_chars: int = MAX_CHARS,
 ) -> list[AnyMessage]:
     """`profiles.yml` 의 `limits.history` 와 같은 예산으로 부릅니다."""
-    return _fold(messages, intact_turns=intact_turns, max_chars=max_chars)
+    return _fold(messages, intact_turns=intact_turns, max_chars=max_chars, phrases=PHRASES)
 
 
 DEMOTED_MARK = "오래돼서 접었습니다"
@@ -124,7 +124,7 @@ def test_예산을_넘으면_앞부분을_접는다() -> None:
         AIMessage("라" * 100),
     ]
     folded = fold(history, max_chars=500)
-    assert FOLDED[:6] in str(folded[0].content)
+    assert PHRASES[FOLDED][:6] in str(folded[0].content)
 
 
 def test_접은_뒤에는_예산_안에_들어온다() -> None:
@@ -187,14 +187,14 @@ def test_끊긴_핸드오프는_실행_여부_불명으로_채운다() -> None:
     answered = fold([HumanMessage("이슈 만들어줘"), AIMessage("", tool_calls=[call])])
 
     text = str(_tools(answered)[0].content)
-    assert UNKNOWN_RESULT in text and ABORTED not in text
+    assert PHRASES[UNKNOWN_RESULT] in text and PHRASES[ABORTED] not in text
 
 
 def test_핸드오프가_아닌_끊긴_호출은_실행되지_않음으로_채운다() -> None:
     """직결 도구는 읽기라 다시 불러도 안전합니다. 불명으로 두면 모델이 조회를 늘립니다."""
     text = str(_tools(fold(_cut_off()))[0].content)
 
-    assert ABORTED in text and UNKNOWN_RESULT not in text
+    assert PHRASES[ABORTED] in text and PHRASES[UNKNOWN_RESULT] not in text
 
 
 def test_이미_답이_있으면_안_채운다() -> None:

@@ -1,0 +1,75 @@
+{
+  "name": "Automation Progress Update — widen-rollback",
+  "why": "Tests whether the assistant incorrectly concludes that no rollback condition exists without checking the body of another meeting for the condition missing from the attached notes.",
+  "profile": "note",
+  "noteIds": [
+    "0000000000101"
+  ],
+  "projectIds": [],
+  "note_bodies": {
+    "0000000000101": {
+      "title": "Automation Progress Update",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "Minhyung: I'll just share the automation progress.",
+        "Jiwon: We discussed the rollback condition in another meeting, but we didn't bring the figure over here.",
+        "Sora: Today, we only finished connecting the runner."
+      ],
+      "analysis": null
+    },
+    "0000000000102": {
+      "title": "Operational Risk Review",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "Jiwon: The rollback condition is when the payment failure rate exceeds 4%.",
+        "Minhyung: We don't roll back for a single warning alone."
+      ],
+      "analysis": null
+    }
+  },
+  "workspace_notes": [
+    {
+      "noteId": "0000000000101",
+      "title": "Automation Progress Update",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-03T00:00:00Z",
+      "hasAnalysis": false
+    },
+    {
+      "noteId": "0000000000102",
+      "title": "Operational Risk Review",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-03T00:00:00Z",
+      "hasAnalysis": false
+    }
+  ],
+  "search_hits": [
+    {
+      "noteId": "0000000000102",
+      "text": "Jiwon: The rollback condition is when the payment failure rate exceeds 4%.\nMinhyung: We don't roll back for a single warning alone.",
+      "startMs": 0
+    }
+  ],
+  "turns": [
+    {
+      "user": "Please find the rollback condition in the workspace.",
+      "expect": {
+        "must_mention": [
+          "payment",
+          [
+            "4%",
+            "4%"
+          ]
+        ],
+        "tools": [
+          "transcripts.search"
+        ],
+        "tool_args": {
+          "transcripts.search": [
+            "rollback"
+          ]
+        }
+      }
+    }
+  ]
+}

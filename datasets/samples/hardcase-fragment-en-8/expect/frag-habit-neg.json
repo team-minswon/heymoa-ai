@@ -1,0 +1,32 @@
+{
+  "session_id": "frag-habit-neg",
+  "why": "The utterances are fragments cut off mid-sentence, and their meaning only becomes clear when the fragments are combined. Even when combined, the negative example is a general statement with no specific subject from the meeting, while the positive example has a specific subject and numbers, with the same number of fragments and the same conversational style. Basis: the INSIGHT section of \"Types of Items\" in prompts.yml — \"Concept definitions, general knowledge, feature descriptions, and examples that still hold without the meeting's specific subject and context are not INSIGHTs.\"",
+  "coverage": [
+    "hardcase",
+    "fragment",
+    "habit",
+    "negative"
+  ],
+  "events": [],
+  "forbid": [
+    {
+      "from_sequence": 1,
+      "to_sequence": 1,
+      "rule": "Meeting facilitation remarks are not items.",
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 2,
+      "to_sequence": 6,
+      "rule": "Even when the fragments are combined, they are not an item if they have no specific subject from the meeting. They are a general statement that holds without the context.",
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 7,
+      "to_sequence": 11,
+      "rule": "Even when the fragments are combined, they are not an item if they have no specific subject from the meeting. They are a general statement that holds without the context.",
+      "reject_unexpected": true
+    }
+  ],
+  "final": []
+}

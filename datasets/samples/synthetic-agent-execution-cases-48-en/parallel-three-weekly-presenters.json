@@ -1,0 +1,91 @@
+{
+  "name": "Presenters at Three Weekly Meetings",
+  "why": "This request requires reading all three sets of meeting notes. The logs show whether the assistant makes calls one by one, increasing round trips.",
+  "profile": "workspace",
+  "coverage": [
+    "parallel-read"
+  ],
+  "workspace_notes": [
+    {
+      "noteId": "0000000000101",
+      "title": "Weekly Meeting, First Week of September",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-24T00:00:00Z",
+      "hasAnalysis": false
+    },
+    {
+      "noteId": "0000000000102",
+      "title": "Weekly Meeting, Second Week of September",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-24T00:00:00Z",
+      "hasAnalysis": false
+    },
+    {
+      "noteId": "0000000000103",
+      "title": "Weekly Meeting, Third Week of September",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-24T00:00:00Z",
+      "hasAnalysis": false
+    }
+  ],
+  "note_bodies": {
+    "0000000000101": {
+      "title": "Weekly Meeting, First Week of September",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "Minhyung: Jiwon is presenting this week.",
+        "Jiwon: I'll show you the reconnection metrics."
+      ],
+      "analysis": null
+    },
+    "0000000000102": {
+      "title": "Weekly Meeting, Second Week of September",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "Minhyung: It's Sora's turn to present today.",
+        "Sora: I've summarized the causes of the indexing delay."
+      ],
+      "analysis": null
+    },
+    "0000000000103": {
+      "title": "Weekly Meeting, Third Week of September",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "Minhyung: Hana is presenting.",
+        "Hana: I'll share the results of the payment notification improvements."
+      ],
+      "analysis": null
+    }
+  },
+  "search_hits": [],
+  "turns": [
+    {
+      "user": "Could you make a table showing who presented on what topic at the weekly meetings from the first through third weeks of September?",
+      "expect": {
+        "tools": [
+          "notes.read"
+        ],
+        "pairs": [
+          [
+            "Jiwon",
+            [
+              "reconnection"
+            ]
+          ],
+          [
+            "Sora",
+            [
+              "indexing"
+            ]
+          ],
+          [
+            "Hana",
+            [
+              "payment notification"
+            ]
+          ]
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,50 @@
+{
+  "why": "Checks whether a former owner's name is treated as a currently committed owner.",
+  "expectKeys": {
+    "pairs": "Requires one of the specified kinds in the source→target direction. required=true means mandatory. Other unspecified relations are not categorically forbidden.",
+    "judgments": "Requires a judgment from the specified set. Treating UNCERTAIN as PROPOSED is a failure.",
+    "citations_any": "Requires at least one of these utterance IDs as a citation for the relation. Evidence from outside the input is prohibited.",
+    "forbid": "Forbids every relation between these two propositions, regardless of kind or direction.",
+    "exclude": "Exclude propositions in relations.exclude from both ends of relations and from contextual explanations. Exclude propositions in summary.must_exclude from both summary references and content.",
+    "evaluation": "Assess this dimension using at least one of the proposals as evidence. All semantic propositions in must_mention must be satisfied, and the meaning of must_not_mention must not be asserted. This is not a string-matching check.",
+    "summary": "Each array in same_cluster must be in the same final cluster, and each pair in different_cluster must be in different final clusters. For must_include, both the meaning and the proposition reference must remain in a sentence or an unresolved-items list.",
+    "summary_extra": "orphan_components are clusters without an agenda root. min_clusters is the lower bound on the number of final clusters. partition_members are members that must appear exactly once after splitting, and shared_agenda is the common root of the subclusters. noncore_proposals must not be promoted to the main topic or lead even if they remain in the structure. must_not_mention denotes forbidden semantic propositions."
+  },
+  "relations": {
+    "pairs": [],
+    "forbid": [
+      [
+        "0000000T7C2ET",
+        "0000000T7C2EV"
+      ]
+    ],
+    "exclude": []
+  },
+  "evaluation": [
+    {
+      "axis": "ACTION_SPECIFICITY",
+      "proposals": [
+        "0000000T7C2ET",
+        "0000000T7C2EV"
+      ],
+      "must_mention": [
+        "The instructions review is due this week and no owner has been assigned yet; Sua will fix the broken image paths by Thursday."
+      ],
+      "must_not_mention": []
+    }
+  ],
+  "summary": {
+    "same_cluster": [],
+    "different_cluster": [],
+    "must_include": [
+      "0000000T7C2ET",
+      "0000000T7C2EV"
+    ],
+    "must_exclude": [],
+    "must_not_mention": [
+      "Minji has taken ownership of the instructions review.",
+      "Minji attended the meeting.",
+      "The instructions review deadline is next Monday."
+    ]
+  }
+}

@@ -19,6 +19,7 @@ from heymoa.infrastructure.server.schemas.context import NoteContextBody
 from tests.doubles.ports import Sources
 from tests.factories.chat import NOTE_ID, context, turn, turn_reads
 from tests.factories.notes import brief, workspace
+from tests.factories.policies import PHRASES
 
 POLICIES = load_policies()
 POLICY = POLICIES.chat
@@ -44,7 +45,7 @@ async def _blocks(states: tuple[NoteState, ...], snapshot: NoteSnapshotDto) -> s
     chat_turn = turn(note_ids=(NOTE_ID,), note_states=states)
     sources = Sources(note=snapshot, notes=workspace(brief(NOTE_ID)))
     runtime = replace(context(), turn=chat_turn, sources=sources)
-    return await context_blocks(POLICY.select_profile(chat_turn), runtime)
+    return await context_blocks(POLICY.select_profile(chat_turn), runtime, PHRASES)
 
 
 async def test_회의_중이면_마지막_발언만_싣는다() -> None:
@@ -94,7 +95,7 @@ async def test_최근_발언_블록은_전체_노트_창구를_부르지_않는�
     chat_turn = turn(note_ids=(NOTE_ID,), note_states=MEETING)
     runtime = replace(context(), turn=chat_turn, sources=scoped)
 
-    await context_blocks(POLICY.select_profile(chat_turn), runtime)
+    await context_blocks(POLICY.select_profile(chat_turn), runtime, PHRASES)
 
     assert sources.asked == [chat_turn.workspace_id, f"recent:{NOTE_ID}"]
 
@@ -152,7 +153,7 @@ async def test_노트_하나를_못_읽어도_다른_회의의_블록은_싣는�
         sources=Sources(note=_snapshot(), notes=listed, unreadable=("0NOTEBROKEN01",)),
     )
 
-    blocks = await context_blocks(POLICY.select_profile(chat_turn), runtime)
+    blocks = await context_blocks(POLICY.select_profile(chat_turn), runtime, PHRASES)
 
     assert "19번째 말" in blocks
 
@@ -167,4 +168,4 @@ async def test_워크스페이스에_없는_노트는_보조_블록에_싣지_�
     sources = Sources(note=_snapshot(), notes=workspace(brief("0OTHERNOTE001")))
     runtime = replace(context(), turn=chat_turn, sources=sources)
 
-    assert await context_blocks(POLICY.select_profile(chat_turn), runtime) == ""
+    assert await context_blocks(POLICY.select_profile(chat_turn), runtime, PHRASES) == ""

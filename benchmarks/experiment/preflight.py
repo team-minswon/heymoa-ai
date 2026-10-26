@@ -25,8 +25,18 @@ from benchmarks.datasets.fingerprint import (
 from benchmarks.datasets.loading import Origin, load_store_sessions, session_origin
 from benchmarks.datasets.validate import index_path
 from benchmarks.experiment.adapters import ADAPTERS
-from benchmarks.experiment.definition import Experiment, Workflow
-from benchmarks.experiment.overrides import OverrideError, apply_overrides, prompt_file_problems
+from benchmarks.experiment.definition import Experiment, Student, Workflow
+from benchmarks.experiment.overrides import (
+    OverrideError,
+    apply_overrides,
+    known_prompt_names,
+    prompt_file_problems,
+    with_prompt_files,
+)
+from benchmarks.grading.models.rubric import judge_resources
+from benchmarks.grading.seats import RUBRIC_OF
+from benchmarks.languages import called_phrases, called_prompts, load_language_pack
+from heymoa.domain.value_objects.language import Language
 from heymoa.infrastructure.policies.loading import Policies, load_policies
 
 __all__ = [
@@ -96,15 +106,18 @@ def problems_of(
             실행이 같은 답을 냅니다. 없으면 배포 정책입니다.
         minimum_samples: 판정 기준의 `n_min` 이 넘어야 할 설정의 표본 하한입니다.
     """
+    base = policies or load_language_pack(experiment.language).policies
     return (
         *_sample_problems(experiment, minimum_samples),
-        *_override_problems(experiment, policies),
-        *_prompt_file_problems(experiment, workspace, policies),
+        *_override_problems(experiment, base),
+        *_prompt_file_problems(experiment, workspace, base),
+        *_language_problems(experiment, workspace, base),
+        *_student_problems(experiment),
         *_workflow_problems(experiment),
         *_dataset_problems(experiment, workspace),
         *_tree_problems(workspace),
         *_cassette_problems(experiment, workspace),
-        *_gateway_problems(experiment, workspace, policies),
+        *_gateway_problems(experiment, workspace, base),
         *_index_problems(experiment, workspace),
     )
 
@@ -162,12 +175,69 @@ def _prompt_file_problems(
     """조건이 적은 프롬프트 파일을 읽을 수 있는지 봅니다. 띄운 뒤에 알면 조건 하나가 통째로 실패로 찹니다."""
     if not any(condition.prompts for condition in experiment.conditions):
         return ()
-    known = (policies or load_policies()).prompt_fallbacks.keys()
+    known = (policies or load_policies()).prompt_fallbacks.keys() | known_prompt_names()
     return tuple(
         problem
         for condition in experiment.conditions
         for problem in prompt_file_problems(condition, workspace.definitions, known)
     )
+
+
+def _language_problems(
+    experiment: Experiment, workspace: Workspace, base: Policies
+) -> tuple[str, ...]:
+    """한국어가 아닌 실행이 부를 지시문·입력 문구와 채점 자원이 그 언어에 다 있는지 봅니다.
+
+    **빠진 것을 한국어로 채우지 않습니다.** 두 언어가 섞인 실행은 그 언어의 기준선이 될 수 없습니다.
+    """
+    if experiment.language is Language.KO:
+        return ()
+    if called_prompts(experiment.workflow, base) is None:
+        return (
+            f"{experiment.workflow.value} 실행기는 {experiment.language.value} 로 돌 수 없습니다",
+        )
+    missing: set[str] = set()
+    for condition in experiment.conditions:
+        try:
+            # 주입한 지시문 파일도 그 언어 묶음을 채웁니다. 번역 기준선이 이 길로 돕니다.
+            applied = apply_overrides(base, with_prompt_files(condition, workspace.definitions))
+        except (OverrideError, OSError):
+            continue  # `_override_problems`·`_prompt_file_problems` 가 이미 보고합니다
+        missing |= (
+            called_prompts(experiment.workflow, applied) or set()
+        ) - applied.prompt_fallbacks.keys()
+        missing |= called_phrases(experiment.workflow) - applied.phrases.keys()
+    rubrics = judge_resources(experiment.language) / "rubrics"
+    for name in (RUBRIC_OF[experiment.workflow], "scale"):
+        if not (rubrics / f"{name}.yaml").is_file():
+            missing.add(f"루브릭 {name}")
+    if not (judge_resources(experiment.language) / "judge.yaml").is_file():
+        missing.add("판정자 지시 문장")
+    if missing:
+        return (f"{experiment.language.value} 묶음에 없습니다: {', '.join(sorted(missing))}",)
+    return ()
+
+
+_CODEX_WORKFLOWS = frozenset({Workflow.LIVE, Workflow.MEETING_SUMMARY})
+"""구독 학생은 구조화 출력만 흉내 내서, 도구를 묶어 부르는 채팅은 돌 수 없습니다."""
+
+
+def _student_problems(experiment: Experiment) -> tuple[str, ...]:
+    """구독 학생으로 돌 수 있는 실행인지 봅니다."""
+    if experiment.student is not Student.CODEX:
+        return ()
+    problems = []
+    if experiment.workflow not in _CODEX_WORKFLOWS:
+        problems.append(f"{experiment.workflow.value} 실행기는 구독 학생으로 돌 수 없습니다")
+    if experiment.mode is not Mode.LIVE:
+        problems.append("구독 학생은 녹음을 지나지 않아 live 모드로만 돕니다")
+    if experiment.needs_index:
+        problems.append("구독 학생은 임베딩을 내지 않아 실물 색인을 쓰는 실험을 돌 수 없습니다")
+    if any(key.endswith(".model") for c in experiment.conditions for key in c.overrides):
+        problems.append(
+            "구독 학생은 설정의 한 모델로만 불러 조건의 모델 덮어쓰기가 반영되지 않습니다"
+        )
+    return tuple(problems)
 
 
 def _workflow_problems(experiment: Experiment) -> tuple[str, ...]:
@@ -279,7 +349,7 @@ def _gateway_problems(
     **잔액은 여기서 안 봅니다.** 다 쓴 실험은 첫 요청에서 계측이 막고, 멈춘 이유가 기록에
     남습니다. 여기서 막으면 그 실험을 다시 띄웠다는 사실이 어디에도 안 남습니다.
     """
-    if experiment.mode is Mode.REPLAY:
+    if experiment.mode is Mode.REPLAY or experiment.student is Student.CODEX:
         return ()
     problems = []
     if experiment.max_usd is None:

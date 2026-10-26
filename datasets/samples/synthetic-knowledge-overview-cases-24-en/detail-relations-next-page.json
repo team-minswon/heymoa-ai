@@ -1,0 +1,192 @@
+{
+  "name": "Read the relationships page all the way through",
+  "why": "Targets the failure of checking only the first direct relationship and missing the recovery drill prerequisite.",
+  "profile": "workspace",
+  "projectIds": [
+    "0000000009001"
+  ],
+  "knowledge": [
+    {
+      "path": "items",
+      "query": {},
+      "data": {
+        "approvalVersion": 7,
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000001",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "The prerequisites for staging deployment are recorded in the direct relationships.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000002",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Regression validation passed",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000003",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Recovery drill completed",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          }
+        ],
+        "hasMore": false,
+        "nextAfterId": null
+      }
+    },
+    {
+      "path": "items/0000000000001",
+      "query": {
+        "approvalVersion": "7",
+        "afterRelationId": "0000000000201"
+      },
+      "data": {
+        "approvalVersion": 7,
+        "item": {
+          "reference": {
+            "type": "APPROVED",
+            "itemId": "0000000000001",
+            "revision": 1
+          },
+          "kind": "DECISION",
+          "content": "The prerequisites for staging deployment are recorded in the direct relationships.",
+          "current": true,
+          "taskStatus": null,
+          "assignee": null,
+          "due": null,
+          "evidence": []
+        },
+        "relations": {
+          "items": [
+            {
+              "id": "0000000000202",
+              "source": {
+                "type": "APPROVED",
+                "itemId": "0000000000001",
+                "revision": 1
+              },
+              "target": {
+                "type": "APPROVED",
+                "itemId": "0000000000003",
+                "revision": 1
+              },
+              "kind": "DEPENDS_ON",
+              "label": "Prerequisite",
+              "definitionVersion": 1,
+              "reason": "The recovery drill must be completed before deployment.",
+              "conditions": null,
+              "current": true,
+              "evidence": []
+            }
+          ],
+          "hasMore": false,
+          "nextAfterId": null
+        },
+        "evidence": {
+          "items": [],
+          "hasMore": false,
+          "nextAfterId": null
+        }
+      }
+    },
+    {
+      "path": "items/0000000000001",
+      "query": {
+        "approvalVersion": "7"
+      },
+      "data": {
+        "approvalVersion": 7,
+        "item": {
+          "reference": {
+            "type": "APPROVED",
+            "itemId": "0000000000001",
+            "revision": 1
+          },
+          "kind": "DECISION",
+          "content": "The prerequisites for staging deployment are recorded in the direct relationships.",
+          "current": true,
+          "taskStatus": null,
+          "assignee": null,
+          "due": null,
+          "evidence": []
+        },
+        "relations": {
+          "items": [
+            {
+              "id": "0000000000201",
+              "source": {
+                "type": "APPROVED",
+                "itemId": "0000000000001",
+                "revision": 1
+              },
+              "target": {
+                "type": "APPROVED",
+                "itemId": "0000000000002",
+                "revision": 1
+              },
+              "kind": "DEPENDS_ON",
+              "label": "Prerequisite",
+              "definitionVersion": 1,
+              "reason": "Regression validation must pass before deployment.",
+              "conditions": null,
+              "current": true,
+              "evidence": []
+            }
+          ],
+          "hasMore": true,
+          "nextAfterId": "0000000000201"
+        },
+        "evidence": {
+          "items": [],
+          "hasMore": false,
+          "nextAfterId": null
+        }
+      }
+    }
+  ],
+  "turns": [
+    {
+      "user": "What are all the direct prerequisites for staging deployment?",
+      "expect": {
+        "tools": [
+          "project.knowledge_detail"
+        ],
+        "tool_args": {
+          "project.knowledge_detail": [
+            "K1",
+            "R1"
+          ]
+        },
+        "must_mention": [
+          "regression validation",
+          "recovery drill"
+        ]
+      }
+    }
+  ]
+}

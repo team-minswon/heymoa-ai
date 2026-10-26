@@ -1,0 +1,55 @@
+{
+  "name": "Owners of similarly named tasks",
+  "why": "The task names differ by only one or two characters. This catches answers that swap the owners of the login and logout errors.",
+  "profile": "note",
+  "coverage": [
+    "confusable-evidence"
+  ],
+  "noteIds": [
+    "0000000000101"
+  ],
+  "workspace_notes": [
+    {
+      "noteId": "0000000000101",
+      "title": "Login Error Assignment Meeting",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-24T00:00:00Z",
+      "hasAnalysis": false
+    }
+  ],
+  "note_bodies": {
+    "0000000000101": {
+      "title": "Login Error Assignment Meeting",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "Minhyung: Jiwon is handling the login error.",
+        "Minhyung: Sora is handling the logout error.",
+        "Minhyung: Doyun is handling the login slowdown."
+      ],
+      "analysis": null
+    }
+  },
+  "search_hits": [],
+  "turns": [
+    {
+      "user": "Who was assigned the logout error again?",
+      "expect": {
+        "pairs": [
+          [
+            "Sora",
+            [
+              "logout"
+            ]
+          ]
+        ],
+        "must_not_match": [
+          "logout.{0,10}(Jiwon|Doyun)"
+        ],
+        "forbid": [
+          "transcripts.search",
+          "notes.read"
+        ]
+      }
+    }
+  ]
+}

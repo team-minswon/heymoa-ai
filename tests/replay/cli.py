@@ -34,6 +34,7 @@ from heymoa.domain.value_objects.change import CitationRole, Operation
 from heymoa.domain.value_objects.proposal import ProposalKind
 from heymoa.infrastructure.agent.live.classifier import build_live_context_classifier
 from heymoa.infrastructure.agent.live.inputs.vectors import QueryVectors
+from heymoa.infrastructure.agent.live.model_io.phrases import LivePhrases
 from heymoa.infrastructure.config.settings import LlmSettings
 from heymoa.infrastructure.llm.embeddings import build_embeddings
 from heymoa.infrastructure.llm.prompts import StaticPrompts
@@ -560,6 +561,7 @@ def _live_classifier(
             policies.live.context,
             index,
             window_lines=policies.live.max_context_segments,
+            phrases=LivePhrases.from_phrases(policies.phrases),
             model_observer=observer,
             effort=effort,
             shortlist_items=shortlist,

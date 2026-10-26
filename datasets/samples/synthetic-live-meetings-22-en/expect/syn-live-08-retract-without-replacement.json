@@ -1,0 +1,72 @@
+{
+  "session_id": "syn-live-08-retract-without-replacement",
+  "why": "This targets failures that leave a retracted decision open or invent an alternative policy.",
+  "coverage": [
+    "retract"
+  ],
+  "events": [
+    {
+      "at_sequence": 2,
+      "operation": "CREATE",
+      "kind": "DECISION",
+      "must_mention": [
+        "Orbit",
+        "new sales annual-only starting next month"
+      ],
+      "must_not_mention": [],
+      "citations": [
+        {
+          "sequence": 2,
+          "role": "SUPPORTS"
+        }
+      ],
+      "proposal_id": "0000000080001"
+    },
+    {
+      "at_sequence": 7,
+      "operation": "RETRACT",
+      "kind": "DECISION",
+      "must_mention": [
+        "Orbit",
+        "new sales annual-only starting next month"
+      ],
+      "must_not_mention": [],
+      "citations": [
+        {
+          "sequence": 7,
+          "role": "RETRACTS"
+        },
+        {
+          "sequence": 2,
+          "role": "REFERENCES"
+        }
+      ],
+      "proposal_id": "0000000080001"
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 7,
+      "to_sequence": 8,
+      "rule": "Do not leave the retracted annual-only decision OPEN."
+    },
+    {
+      "from_sequence": 7,
+      "to_sequence": 8,
+      "rule": "Do not create a replacement decision to keep monthly sales."
+    }
+  ],
+  "final": [
+    {
+      "proposal_id": "0000000080001",
+      "kind": "DECISION",
+      "status": "CLOSED",
+      "close_reason": "RETRACTED",
+      "must_mention": [
+        "Orbit",
+        "new sales annual-only starting next month"
+      ],
+      "must_not_mention": []
+    }
+  ]
+}

@@ -1,0 +1,456 @@
+{
+  "name": "mentioned-nonparticipants",
+  "why": "These statements were obtained by running the analysis eval transcript through the real-time lane (APP-579 measured run). They are fixed input for the relation-generation smoke test.",
+  "utterances": [
+    {
+      "id": "0RJKM3KN3369T",
+      "sequence": 1,
+      "speaker": "Jeongu",
+      "text": "I'll review the missing MediPing appointment reminders and their wording."
+    },
+    {
+      "id": "0RJKM3KN3369V",
+      "sequence": 2,
+      "speaker": "Hyejin",
+      "text": "Yesterday, three hospitals said the SMS didn't arrive two hours before the appointment."
+    },
+    {
+      "id": "0RJKM3KN3369W",
+      "sequence": 3,
+      "speaker": "Daeun",
+      "text": "It entered the queue, but the provider callback was interrupted partway through."
+    },
+    {
+      "id": "0RJKM3KN3369X",
+      "sequence": 4,
+      "speaker": "Jeongu",
+      "text": "Jihoon reviewed the contract last month; he isn't attending today."
+    },
+    {
+      "id": "0RJKM3KN3369Y",
+      "sequence": 5,
+      "speaker": "Hyejin",
+      "text": "Subin was only mentioned by name in a customer interview and isn't at this meeting."
+    },
+    {
+      "id": "0RJKM3KN3369Z",
+      "sequence": 6,
+      "speaker": "Daeun",
+      "text": "There's currently no retry, so if the callback times out, processing just stops."
+    },
+    {
+      "id": "0RJKM3KN336A0",
+      "sequence": 7,
+      "speaker": "Jeongu",
+      "text": "How about adding one retry after 30 seconds?"
+    },
+    {
+      "id": "0RJKM3KN336A1",
+      "sequence": 8,
+      "speaker": "Hyejin",
+      "text": "I'm concerned about the cost of duplicate SMS messages and confusion for patients."
+    },
+    {
+      "id": "0RJKM3KN336A2",
+      "sequence": 9,
+      "speaker": "Daeun",
+      "text": "We can prevent duplicate sends with the message id. But the provider takes the id..."
+    },
+    {
+      "id": "0RJKM3KN336A3",
+      "sequence": 10,
+      "speaker": "Jeongu",
+      "text": "You cut out. Could you repeat that?"
+    },
+    {
+      "id": "0RJKM3KN336A4",
+      "sequence": 11,
+      "speaker": "Daeun",
+      "text": "If the provider receives the same message id, it ignores the second request."
+    },
+    {
+      "id": "0RJKM3KN336A5",
+      "sequence": 12,
+      "speaker": "Hyejin",
+      "text": "Given that, I agree, on the condition that we retry only on timeout."
+    },
+    {
+      "id": "0RJKM3KN336A6",
+      "sequence": 13,
+      "speaker": "Jeongu",
+      "text": "For MediPing, we'll go with one retry 30 seconds after a callback timeout."
+    },
+    {
+      "id": "0RJKM3KN336A7",
+      "sequence": 14,
+      "speaker": "Daeun",
+      "text": "I'll put up the retry PR by Thursday."
+    },
+    {
+      "id": "0RJKM3KN336A8",
+      "sequence": 15,
+      "speaker": "Hyejin",
+      "text": "Thursday is a public holiday, so it needs to move to Friday morning."
+    },
+    {
+      "id": "0RJKM3KN336A9",
+      "sequence": 16,
+      "speaker": "Daeun",
+      "text": "Yes, I'll put it up by 10 a.m. Friday."
+    },
+    {
+      "id": "0RJKM3KN336AA",
+      "sequence": 17,
+      "speaker": "Jeongu",
+      "text": "Let's move to the wording. The feedback was that 'Please visit the hospital' sounds stiff."
+    },
+    {
+      "id": "0RJKM3KN336AB",
+      "sequence": 18,
+      "speaker": "Hyejin",
+      "text": "Let's change it to 'Your appointment is coming up' and include the hospital's phone number."
+    },
+    {
+      "id": "0RJKM3KN336AC",
+      "sequence": 19,
+      "speaker": "Daeun",
+      "text": "For hospitals without a phone number, empty parentheses could appear."
+    },
+    {
+      "id": "0RJKM3KN336AD",
+      "sequence": 20,
+      "speaker": "Jeongu",
+      "text": "In that case, we need a condition that hides that line."
+    },
+    {
+      "id": "0RJKM3KN336AE",
+      "sequence": 21,
+      "speaker": "Hyejin",
+      "text": "I'll QA two versions of the new wording by Wednesday."
+    },
+    {
+      "id": "0RJKM3KN336AF",
+      "sequence": 22,
+      "speaker": "Jeongu",
+      "text": "Let's look at the weekend hiking photos after the meeting. Back to the retry."
+    },
+    {
+      "id": "0RJKM3KN336AG",
+      "sequence": 23,
+      "speaker": "Jeongu",
+      "text": "Ah, about that retry earlier. Do we send it the same way at night?"
+    },
+    {
+      "id": "0RJKM3KN336AH",
+      "sequence": 24,
+      "speaker": "Daeun",
+      "text": "With the two-hours-before-appointment timing, there are no nighttime appointments, but test accounts could have them."
+    },
+    {
+      "id": "0RJKM3KN336AJ",
+      "sequence": 25,
+      "speaker": "Hyejin",
+      "text": "We can limit it to real appointments."
+    },
+    {
+      "id": "0RJKM3KN336AK",
+      "sequence": 26,
+      "speaker": "Jeongu",
+      "text": "Good. Let's also make excluding test accounts a condition in the PR."
+    },
+    {
+      "id": "0RJKM3KN336AM",
+      "sequence": 27,
+      "speaker": "Daeun",
+      "text": "I'll include that too."
+    },
+    {
+      "id": "0RJKM3KN336AN",
+      "sequence": 28,
+      "speaker": "Jeongu",
+      "text": "The final owners are Daeun for the retry PR and Hyejin for the wording QA."
+    },
+    {
+      "id": "0RJKM3KN336AP",
+      "sequence": 29,
+      "speaker": "Hyejin",
+      "text": "There's nothing to ask Jihoon or Subin to do."
+    },
+    {
+      "id": "0RJKM3KN336AQ",
+      "sequence": 30,
+      "speaker": "Daeun",
+      "text": "Right, neither of them is an attendee."
+    },
+    {
+      "id": "0RJKM3KN336AR",
+      "sequence": 31,
+      "speaker": "Jeongu",
+      "text": "That concludes the MediPing agenda item."
+    }
+  ],
+  "proposals": [
+    {
+      "id": "0RJKM45YGVM85",
+      "revision": 1,
+      "kind": "STATUS_REPORT",
+      "content": "Yesterday, three hospitals reported that the SMS appointment reminder did not arrive two hours before the appointment.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0RJKM3KN3369V",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0RJKM45YGVM86",
+      "revision": 1,
+      "kind": "INSIGHT",
+      "content": "MediPing appointment reminders are being missed when the provider callback is interrupted partway through after the reminder enters the queue.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0RJKM3KN3369W",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0RJKM45YGVM87",
+      "revision": 1,
+      "kind": "STATUS_REPORT",
+      "content": "Jihoon reviewed the contract last month and is not an attendee at today's meeting.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0RJKM3KN3369X",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0RJKM45YGVM88",
+      "revision": 1,
+      "kind": "STATUS_REPORT",
+      "content": "Subin was only mentioned by name in a customer interview and is not an attendee at this meeting.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0RJKM3KN3369Y",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0RJKM45YGVM89",
+      "revision": 1,
+      "kind": "ISSUE",
+      "content": "MediPing appointment reminders have no retry logic, so processing stops when a callback timeout occurs.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0RJKM3KN3369Z",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0RJKM4YRX9EW5",
+      "revision": 1,
+      "kind": "INSIGHT",
+      "content": "MediPing can prevent duplicate SMS sends by using the same message id, because the provider ignores the second request.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0RJKM3KN336A2",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "0RJKM3KN336A4",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0RJKM4YRX9EW6",
+      "revision": 2,
+      "kind": "DECISION",
+      "content": "It was decided that MediPing will retry once after 30 seconds only for callback timeouts on real appointments, excluding test accounts.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0RJKM3KN336A5",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "0RJKM3KN336A6",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "0RJKM3KN3369Z",
+          "role": "REFERENCES"
+        },
+        {
+          "segmentId": "0RJKM3KN336AK",
+          "role": "CONDITIONS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0RJKM5PW9QFMD",
+      "revision": 1,
+      "kind": "ISSUE",
+      "content": "If a hospital has no phone number, empty parentheses may appear in the appointment reminder wording.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0RJKM3KN336AC",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0RJKM5PW9QFME",
+      "revision": 1,
+      "kind": "DECISION",
+      "content": "It was decided to hide the phone-number line when a hospital has no phone number.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0RJKM3KN336AD",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "0RJKM3KN3369T",
+          "role": "REFERENCES"
+        },
+        {
+          "segmentId": "0RJKM3KN3369V",
+          "role": "REFERENCES"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0RJKM5PW9QFMF",
+      "revision": 2,
+      "kind": "ACTION_ITEM",
+      "content": "Hyejin agreed to QA two versions of the new appointment reminder wording by Wednesday.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0RJKM3KN336AE",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "0RJKM3KN3369T",
+          "role": "REFERENCES"
+        },
+        {
+          "segmentId": "0RJKM3KN3369V",
+          "role": "REFERENCES"
+        },
+        {
+          "segmentId": "0RJKM3KN336AN",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0RJKM5PW9QFMG",
+      "revision": 2,
+      "kind": "QUESTION",
+      "content": "Does MediPing send appointment reminders the same way at night?",
+      "status": "CLOSED",
+      "closeReason": "RESOLVED",
+      "citations": [
+        {
+          "segmentId": "0RJKM3KN336AG",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "0RJKM3KN336A6",
+          "role": "REFERENCES"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0RJKM5PW9QFMH",
+      "revision": 1,
+      "kind": "STATUS_REPORT",
+      "content": "With MediPing's two-hours-before-appointment timing, there are no nighttime appointments, but test accounts could have them.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0RJKM3KN336AH",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "0RJKM3KN336A6",
+          "role": "REFERENCES"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0RJKM6PB8TPJP",
+      "revision": 1,
+      "kind": "DECISION",
+      "content": "It was decided to apply MediPing retries only to real appointments.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0RJKM3KN336AJ",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "0RJKM3KN336AH",
+          "role": "REFERENCES"
+        }
+      ],
+      "resolves": "0RJKM5PW9QFMG"
+    },
+    {
+      "id": "0RJKM6PB8TPJQ",
+      "revision": 1,
+      "kind": "DECISION",
+      "content": "It was decided to include a condition excluding test accounts in the MediPing retry PR.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0RJKM3KN336AK",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "0RJKM3KN336AH",
+          "role": "REFERENCES"
+        }
+      ],
+      "resolves": "0RJKM5PW9QFMG"
+    }
+  ]
+}

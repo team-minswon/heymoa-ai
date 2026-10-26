@@ -1,0 +1,29 @@
+access: public
+collected_by: codex
+data_class: synthetic
+description: '`synthetic-live-meetings-22` 를 영어로 옮긴 번역 셋입니다(APP-1300). 원본의 설명은 원본
+  카드에 있습니다.
+
+  - language: en
+
+  - translated_from: synthetic-live-meetings-22 (51e9ed1a432c)
+
+  - translation: tr-v1
+
+  - translation_prompts: translate c490b6d11310 · meaning a1c0ebe5e2c1
+
+  - cases: 22 / 22
+
+  '
+fetch: 본문은 datasets/samples/synthetic-live-meetings-22-en 에 커밋돼 있습니다. `python -m benchmarks
+  translate synthetic-live-meetings-22 synthetic-live-meetings-22-en` 로 다시 만듭니다
+format: json
+license: 내부 합성. 재배포 제한 없음
+name: synthetic-live-meetings-22-en
+redistributable: true
+size: 22
+source: 기존 합성 회의의 인물·프로젝트를 이어 쓴 신규 한국어 실시간 분류 전사와 작성자 기대 명제입니다. 실제 회의와 제품 프롬프트는 사용하지
+  않았습니다
+tier: bronze
+unit: session
+visibility: full

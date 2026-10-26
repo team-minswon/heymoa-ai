@@ -35,7 +35,7 @@ from heymoa.application.services.project_analysis.project_index_sync_service imp
     ProjectIndexSyncService,
 )
 from heymoa.application.services.transcript_indexing_service import TranscriptIndexingService
-from heymoa.infrastructure.agent.agendas.model_io import to_summary_answer
+from heymoa.infrastructure.agent.agendas.model_io import SettlePhrases, to_summary_answer
 from heymoa.infrastructure.agent.agendas.settler import LangChainAgendaSettler
 from heymoa.infrastructure.agent.analysis.agenda_graph import (
     LangGraphAgendaSummarizer,
@@ -80,6 +80,7 @@ from heymoa.infrastructure.persistence.search import (
 )
 from heymoa.infrastructure.persistence.search.embeddings import Embeddings
 from heymoa.infrastructure.policies.loading import Policies
+from heymoa.infrastructure.rendering.meeting_summary import SummaryPhrases
 from heymoa.infrastructure.server.agendas import HttpNoteAgendas
 from heymoa.infrastructure.server.knowledge_graph import HttpKnowledgeGraph
 from heymoa.infrastructure.server.meeting_notifier import HttpMeetingResultNotifier
@@ -142,10 +143,12 @@ def build_meeting_analysis(
     observer = MeetingAnalysisObserver()
     runs = AnalysisRunObserver("meeting")
     call_limit = ModelCallCapacity(policies.meeting_analysis.agenda_summary.max_concurrency)
+    summary = SummaryPhrases.from_phrases(policies.phrases, policies.language)
     generator = LangChainMeetingGenerator(
         policies.meeting_analysis,
         models,
         prompts,
+        summary=summary,
         call_limit=call_limit,
     )
     agendas = AgendaRoute(
@@ -159,14 +162,16 @@ def build_meeting_analysis(
                     policies.agendas,
                     models,
                     prompts,
+                    SettlePhrases.from_phrases(policies.phrases),
                     call_site="agenda-final",
                     references=UnknownReferenceObserver(),
                     call_limit=call_limit,
-                    answer_reader=to_summary_answer,
+                    answer_reader=partial(to_summary_answer, language=policies.language),
                 ),
                 policies.agendas,
             ),
             policies.agendas.final_budget_seconds,
+            summary=summary,
             call_limit=call_limit,
         ),
         observer.report_agenda_summary,

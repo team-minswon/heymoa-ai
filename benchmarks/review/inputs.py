@@ -6,6 +6,7 @@ from typing import Any
 from benchmarks.chat.cases import ChatCase
 from benchmarks.datasets.loading import TranscriptSession
 from benchmarks.experiment.recording import Row
+from benchmarks.grading.models.judge_text import LiveSubjectText
 from benchmarks.live.subjects import live_subjects
 from benchmarks.meeting.subjects import analysis_subjects
 from benchmarks.review.annotation import AnnotationInput
@@ -33,7 +34,7 @@ def analysis_annotation_inputs(row: Row, session: TranscriptSession) -> tuple[An
 
 
 def live_annotation_inputs(
-    row: Row, session: TranscriptSession, *, context_lines: int
+    row: Row, session: TranscriptSession, *, context_lines: int, text: LiveSubjectText
 ) -> tuple[AnnotationInput, ...]:
     """성공한 실시간 배치마다 확정 제외 주석 입력 하나를 만듭니다."""
     return tuple(
@@ -49,7 +50,7 @@ def live_annotation_inputs(
             ),
             limit=_LIVE_LIMIT,
         )
-        for subject in live_subjects(row, session, context_lines=context_lines)
+        for subject in live_subjects(row, session, context_lines=context_lines, text=text)
     )
 
 

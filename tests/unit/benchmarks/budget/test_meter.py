@@ -148,6 +148,29 @@ def test_과금_실행에서_사용량을_못_읽으면_다음_요청을_막는�
         meter.require_call(MODEL)
 
 
+def test_같은_모델로_값을_매긴_호출이_있으면_못_읽은_호출도_보낸다(tmp_path: Path) -> None:
+    """게이트웨이가 가끔 사용량 없이 답해도 실행 전체가 멈추지 않습니다."""
+    meter = _meter(tmp_path, cap="5")
+    meter.record(Role.PRODUCT, MODEL, ONE_DOLLAR)
+    meter.record(Role.PRODUCT, MODEL, None)
+    meter.require_call(MODEL)
+
+
+def test_못_읽은_호출은_가장_비싼_호출_값으로_잔액에서_뺀다(tmp_path: Path) -> None:
+    meter = _meter(tmp_path, cap="5")
+    meter.record(Role.PRODUCT, MODEL, GatewayUsage(input_tokens=500_000))
+    meter.record(Role.PRODUCT, MODEL, ONE_DOLLAR)
+    meter.record(Role.JUDGE, MODEL, GatewayUsage(unreadable=True))
+    assert meter.remaining_usd == Decimal("2.5")
+
+
+def test_보수로_매긴_호출은_원장에_값으로_남아_다시_돌려도_막지_않는다(tmp_path: Path) -> None:
+    meter = _meter(tmp_path, cap="5")
+    meter.record(Role.PRODUCT, MODEL, ONE_DOLLAR)
+    meter.record(Role.PRODUCT, MODEL, None)
+    _meter(tmp_path, cap="5").require_call(MODEL)
+
+
 def test_넘긴_액수는_원장_합에서_상한을_뺀_값이다(tmp_path: Path) -> None:
     meter = _meter(tmp_path)
     meter.record(Role.PRODUCT, MODEL, ONE_DOLLAR)

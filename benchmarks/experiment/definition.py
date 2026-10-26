@@ -14,6 +14,7 @@ import yaml
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from benchmarks.cassette.store import Mode
+from heymoa.domain.value_objects.language import Language
 
 __all__ = [
     "INITIAL_BANDS",
@@ -58,6 +59,16 @@ class Workflow(StrEnum):
     """실시간 누적 명제로 만든 회의 요약을 병합 전 전체 전사 요약과 비교합니다."""
     PROJECT_RELATION = "project_relation"
     """회의 명제 → 프로젝트 승인 항목 관계와 할 일 변경입니다."""
+
+
+class Student(StrEnum):
+    """실험 대상 모델을 어느 길로 부르나입니다."""
+
+    GATEWAY = "gateway"
+    """게이트웨이로 부릅니다. 운영과 같은 길이고 과금됩니다."""
+
+    CODEX = "codex"
+    """Codex 구독으로 부릅니다. 과금되지 않지만 녹음을 지나지 않아 다시 재생할 수 없습니다."""
 
 
 class Variable(StrEnum):
@@ -144,7 +155,13 @@ class Experiment(BaseModel):
     workflow: Workflow
     variable: Variable
     dataset: str = Field(min_length=1)
+    language: Language = Language.KO
+    """생성 지시문과 판정 자원의 언어입니다. 실험기에서 언어를 정하는 곳은 여기 하나입니다."""
+
     mode: Mode = Mode.REPLAY
+    student: Student = Student.GATEWAY
+    """지시문을 여러 번 고쳐 보는 반복은 구독(`codex`)으로 돌리고, 운영과 같은 조건은 확정 직전에 한 번 잽니다."""
+
     conditions: tuple[Condition, ...] = Field(min_length=1)
     baseline: BaselineReference | None = None
     """비교할 기준선 결과입니다. 있으면 조건 하나만 돌리고 기준선 조건을 다시 부르지 않습니다."""

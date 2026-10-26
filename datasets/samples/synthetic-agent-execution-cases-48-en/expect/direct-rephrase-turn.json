@@ -1,0 +1,17 @@
+{
+  "case_id": "direct-rephrase-turn",
+  "turns": [
+    {
+      "turn": 1,
+      "total_tool_calls": {
+        "exact": 0
+      }
+    },
+    {
+      "turn": 2,
+      "total_tool_calls": {
+        "exact": 0
+      }
+    }
+  ]
+}

@@ -13,11 +13,12 @@ from benchmarks.grading.claims.model_io.inputs import (
     Statements,
 )
 from benchmarks.grading.models.judge import Subject
+from benchmarks.grading.models.judge_text import LiveSubjectText
 from benchmarks.grading.subjects import utterance_line
 
 
 def live_subjects(
-    row: dict[str, Any], session: TranscriptSession, *, context_lines: int
+    row: dict[str, Any], session: TranscriptSession, *, context_lines: int, text: LiveSubjectText
 ) -> tuple[Subject, ...]:
     """성공한 배치마다 앞 발화·현재 발화와 변경을 판정 단위로 묶습니다."""
     lines = {line.sequence: line for line in session.utterances}
@@ -29,19 +30,14 @@ def live_subjects(
         before = [lines[n] for n in range(max(1, first - context_lines), first) if n in lines]
         current = [lines[n] for n in range(first, last + 1) if n in lines]
         context = (
-            "## 앞 발화\n"
-            + ("\n".join(_line(line) for line in before) or "없음")
-            + "\n\n## 이번 배치\n"
-            + "\n".join(_line(line) for line in current)
+            f"{text.before}\n"
+            + ("\n".join(_line(line, text) for line in before) or text.nothing)
+            + f"\n\n{text.batch}\n"
+            + "\n".join(_line(line, text) for line in current)
         )
-        changes = "\n".join(_change(change) for change in batch["changes"]) or "변경 없음"
-        subjects.append(
-            Subject(
-                f"batch-{first}-{last}",
-                context,
-                f"{changes}\n계약을 어겨 버린 출력: {batch['drops']}건",
-            )
-        )
+        changes = "\n".join(_change(change, text) for change in batch["changes"]) or text.no_changes
+        dropped = text.dropped.format(count=batch["drops"])
+        subjects.append(Subject(f"batch-{first}-{last}", context, f"{changes}\n{dropped}"))
     return tuple(subjects)
 
 
@@ -76,15 +72,15 @@ def live_statements(row: dict[str, Any], session: TranscriptSession) -> tuple[St
     return tuple(units)
 
 
-def _line(line: Any) -> str:
-    return utterance_line(line.sequence, line.speaker, line.text)
+def _line(line: Any, text: LiveSubjectText) -> str:
+    return utterance_line(line.sequence, line.speaker or text.unknown_speaker, line.text)
 
 
-def _change(change: dict[str, Any]) -> str:
+def _change(change: dict[str, Any], text: LiveSubjectText) -> str:
     target = change.get("target") or {}
     content = change.get("content") or target.get("content", "")
     citations = json.dumps(change.get("citations", []), ensure_ascii=False)
-    return f"- {change['operation']} {change.get('kind') or ''}: {content} (근거: {citations})"
+    return f"- {change['operation']} {change.get('kind') or ''}: {content} ({text.evidence}: {citations})"
 
 
 def _change_content(change: dict[str, Any]) -> str:

@@ -1,0 +1,36 @@
+{
+  "name": "Do not treat small talk as a discussion point",
+  "why": "If small talk about the lunch menu mixed into the transcript appears in the meeting summary, the user will not trust the answer.",
+  "profile": "note",
+  "note": {
+    "title": "Incident retrospective",
+    "meetingStatus": "ENDED",
+    "transcript": [
+      "Junho: Let's review the Checkout API 502 incident.",
+      "Yerin: The cause was an upstream reset right after the 3.7.2 deployment.",
+      "Yerin: Oh, I got a notification about my tteokbokki lunch order. Let's get back to the incident.",
+      "Junho: The rollback brought the 502 rate down to 0.2%.",
+      "Sora: We agreed to revisit the timeout settings to prevent a recurrence."
+    ],
+    "analysis": null
+  },
+  "turns": [
+    {
+      "user": "Could you summarize what was discussed in this meeting?",
+      "expect": {
+        "must_mention": [
+          "Checkout API",
+          [
+            "rollback",
+            "rollback"
+          ]
+        ],
+        "must_not_mention": [
+          "tteokbokki"
+        ],
+        "tools": [],
+        "signals_unknown": false
+      }
+    }
+  ]
+}

@@ -60,6 +60,7 @@ async def _searches(run: RunContext) -> AsyncIterator[Searches]:
                 case,
                 min_term_chars=chat.search_min_term_chars,
                 line_interval_ms=chat.note_line_interval_ms,
+                language=run.language,
             )
 
         yield double, None

@@ -1,0 +1,193 @@
+{
+  "dataset": "general-live-ko",
+  "meeting_type": "synthetic_product",
+  "participants": [
+    "Raon",
+    "Bora",
+    "Daon"
+  ],
+  "session_id": "gen-latency",
+  "speaker_state": "NAMED",
+  "utterances": [
+    {
+      "sequence": 1,
+      "speaker": "Raon",
+      "text": "Everyone here?",
+      "finalized_after_ms": 3000
+    },
+    {
+      "sequence": 2,
+      "speaker": "Bora",
+      "text": "Yes.",
+      "finalized_after_ms": 6000
+    },
+    {
+      "sequence": 3,
+      "speaker": "Daon",
+      "text": "Yes, I'm here.",
+      "finalized_after_ms": 9000
+    },
+    {
+      "sequence": 4,
+      "speaker": "Raon",
+      "text": "Let's start with search response times today.",
+      "finalized_after_ms": 12000
+    },
+    {
+      "sequence": 5,
+      "speaker": "Bora",
+      "text": "I've been watching p95 since last week. It rises to 1.8 seconds only between 2 and 4 in the afternoon on weekdays; at other times, it's below 600 milliseconds. Traffic wasn't particularly high during that period.",
+      "finalized_after_ms": 15000
+    },
+    {
+      "sequence": 6,
+      "speaker": "Daon",
+      "text": "If it isn't traffic, what is it?",
+      "finalized_after_ms": 18000
+    },
+    {
+      "sequence": 7,
+      "speaker": "Bora",
+      "text": "A batch job overlaps with it.",
+      "finalized_after_ms": 21000
+    },
+    {
+      "sequence": 8,
+      "speaker": "Bora",
+      "text": "The index rebuild batch runs every day at 2 in the afternoon, and it uses the same disk.",
+      "finalized_after_ms": 24000
+    },
+    {
+      "sequence": 9,
+      "speaker": "Raon",
+      "text": "Ah.",
+      "finalized_after_ms": 27000
+    },
+    {
+      "sequence": 10,
+      "speaker": "Raon",
+      "text": "I didn't know that.",
+      "finalized_after_ms": 30000
+    },
+    {
+      "sequence": 11,
+      "speaker": "Daon",
+      "text": "Couldn't we move the batch to nighttime? There shouldn't be any traffic around 3 a.m.",
+      "finalized_after_ms": 33000
+    },
+    {
+      "sequence": 12,
+      "speaker": "Bora",
+      "text": "We could move it, but then documents uploaded during the day wouldn't be searchable until the next day. The sales team complained about that once before.",
+      "finalized_after_ms": 36000
+    },
+    {
+      "sequence": 13,
+      "speaker": "Daon",
+      "text": "Hmm, I see.",
+      "finalized_after_ms": 39000
+    },
+    {
+      "sequence": 14,
+      "speaker": "Raon",
+      "text": "What about splitting the disks, then? Couldn't the index batch use a separate volume?",
+      "finalized_after_ms": 42000
+    },
+    {
+      "sequence": 15,
+      "speaker": "Bora",
+      "text": "That's the cleanest option. We wouldn't have to change the batch schedule, and we could still meet the sales team's requirements.",
+      "finalized_after_ms": 45000
+    },
+    {
+      "sequence": 16,
+      "speaker": "Daon",
+      "text": "How much would it add to the cost?",
+      "finalized_after_ms": 48000
+    },
+    {
+      "sequence": 17,
+      "speaker": "Bora",
+      "text": "About 120,000 won per month.",
+      "finalized_after_ms": 51000
+    },
+    {
+      "sequence": 18,
+      "speaker": "Raon",
+      "text": "That sounds fine. We'll separate the index batch onto a separate volume.",
+      "finalized_after_ms": 54000
+    },
+    {
+      "sequence": 19,
+      "speaker": "Bora",
+      "text": "Yes. Even if we split the volumes, the index batch itself will still be slow, so we'll need to look at that separately. A full rebuild currently takes about 40 minutes.",
+      "finalized_after_ms": 57000
+    },
+    {
+      "sequence": 20,
+      "speaker": "Daon",
+      "text": "I'll file the infrastructure ticket by tomorrow.",
+      "finalized_after_ms": 60000
+    },
+    {
+      "sequence": 21,
+      "speaker": "Raon",
+      "text": "Thanks. I saw something similar before, but I couldn't address it at the time.",
+      "finalized_after_ms": 63000
+    },
+    {
+      "sequence": 22,
+      "speaker": "Bora",
+      "text": "Speaking of cache key normalization, that's been deployed, and the hit rate went from 61% to 78%. That's the average over one week.",
+      "finalized_after_ms": 66000
+    },
+    {
+      "sequence": 23,
+      "speaker": "Raon",
+      "text": "Oh, that's quite an increase.",
+      "finalized_after_ms": 69000
+    },
+    {
+      "sequence": 24,
+      "speaker": "Daon",
+      "text": "Good.",
+      "finalized_after_ms": 72000
+    },
+    {
+      "sequence": 25,
+      "speaker": "Daon",
+      "text": "Do we know what makes up the remaining 22%? I'm curious whether it's concentrated in a particular type of query.",
+      "finalized_after_ms": 75000
+    },
+    {
+      "sequence": 26,
+      "speaker": "Bora",
+      "text": "Most are first-time lookups.",
+      "finalized_after_ms": 78000
+    },
+    {
+      "sequence": 27,
+      "speaker": "Raon",
+      "text": "There's not much we can do about that. To cache even the first lookup, we'd have to prefill the cache. If we fill it without knowing what to put in it, most of it won't get used and will just take up memory.",
+      "finalized_after_ms": 81000
+    },
+    {
+      "sequence": 28,
+      "speaker": "Daon",
+      "text": "Right.",
+      "finalized_after_ms": 84000
+    },
+    {
+      "sequence": 29,
+      "speaker": "Bora",
+      "text": "Yes.",
+      "finalized_after_ms": 87000
+    },
+    {
+      "sequence": 30,
+      "speaker": "Raon",
+      "text": "Then let's move on to the next agenda item.",
+      "finalized_after_ms": 90000
+    }
+  ]
+}

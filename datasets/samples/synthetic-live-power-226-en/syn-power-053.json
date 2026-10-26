@@ -1,0 +1,79 @@
+{
+  "dataset": "synthetic-live-power-226",
+  "meeting_type": "synthetic_team_meeting",
+  "participants": [
+    "Moderator",
+    "Reviewer",
+    "Bora"
+  ],
+  "session_id": "syn-power-053",
+  "speaker_state": "NAMED",
+  "utterances": [
+    {
+      "finalized_after_ms": 4000,
+      "sequence": 1,
+      "speaker": "Moderator",
+      "text": "I'll distinguish the account recovery retry policy work from the surrounding agenda items and review them."
+    },
+    {
+      "finalized_after_ms": 8000,
+      "sequence": 2,
+      "speaker": "Bora",
+      "text": "We found 5 items outstanding in the account recovery retry policy work."
+    },
+    {
+      "finalized_after_ms": 12000,
+      "sequence": 3,
+      "speaker": "Moderator",
+      "text": "I'll refer back to the wording finalized in the earlier batch as the basis for the change in the later batch."
+    },
+    {
+      "finalized_after_ms": 16000,
+      "sequence": 4,
+      "speaker": "Bora",
+      "text": "Please keep the originally finalized target, even if intervening remarks come in."
+    },
+    {
+      "finalized_after_ms": 20000,
+      "sequence": 5,
+      "speaker": "Reviewer",
+      "text": "The external announcement copy is unrelated to the finalized content of the account recovery retry policy work."
+    },
+    {
+      "finalized_after_ms": 24000,
+      "sequence": 6,
+      "speaker": "Moderator",
+      "text": "The equipment return list is unrelated to the finalized content of the account recovery retry policy work."
+    },
+    {
+      "finalized_after_ms": 28000,
+      "sequence": 7,
+      "speaker": "Reviewer",
+      "text": "The vacation handover is unrelated to the finalized content of the account recovery retry policy work."
+    },
+    {
+      "finalized_after_ms": 32000,
+      "sequence": 8,
+      "speaker": "Moderator",
+      "text": "Last week's inquiry categorization is unrelated to the finalized content of the account recovery retry policy work."
+    },
+    {
+      "finalized_after_ms": 36000,
+      "sequence": 9,
+      "speaker": "Reviewer",
+      "text": "The separate training schedule is unrelated to the finalized content of the account recovery retry policy work."
+    },
+    {
+      "finalized_after_ms": 40000,
+      "sequence": 10,
+      "speaker": "Moderator",
+      "text": "The meeting room booking is unrelated to the finalized content of the account recovery retry policy work."
+    },
+    {
+      "finalized_after_ms": 44000,
+      "sequence": 11,
+      "speaker": "Bora",
+      "text": "Please record only what was finalized earlier and leave out the other agenda items."
+    }
+  ]
+}

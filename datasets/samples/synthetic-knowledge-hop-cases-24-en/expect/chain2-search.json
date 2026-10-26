@@ -1,0 +1,30 @@
+{
+  "case_id": "chain2-search",
+  "why": "This covers the frontier order and termination reason, which the existing chat grading keys cannot express. It is validated by connecting the product explorer and HTTP mock; the chat loader does not read it.",
+  "traversals": [
+    {
+      "start": [
+        {
+          "type": "APPROVED",
+          "itemId": "0000600000001",
+          "revision": 1
+        }
+      ],
+      "direction": "OUTGOING",
+      "depth": 2,
+      "expected_frontiers": [
+        [
+          "0000600000001"
+        ],
+        [
+          "0000600000002"
+        ]
+      ],
+      "outcome": "DEPTH_LIMIT",
+      "relation_ids": [
+        "0000600000100",
+        "0000600000101"
+      ]
+    }
+  ]
+}

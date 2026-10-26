@@ -1,0 +1,64 @@
+{
+  "case_id": "same-id-detail-evidence",
+  "why": "Targets the failure of reusing a detailed response based only on the item ID and quoting a statement from another project.",
+  "scope": "Includes the initial context lookup for a single turn. The order of the initial requests for the two projects may vary.",
+  "request_sequence": [
+    {
+      "projectId": "0000000009001",
+      "path": "items",
+      "query": {
+        "limit": "30"
+      },
+      "expect": {
+        "approvalVersion": 7,
+        "itemIds": [
+          "0000000000001"
+        ]
+      }
+    },
+    {
+      "projectId": "0000000009002",
+      "path": "items",
+      "query": {
+        "limit": "30"
+      },
+      "expect": {
+        "approvalVersion": 11,
+        "itemIds": [
+          "0000000000001"
+        ]
+      }
+    },
+    {
+      "projectId": "0000000009001",
+      "path": "items/0000000000001",
+      "query": {
+        "approvalVersion": "7",
+        "relationLimit": "50",
+        "evidenceLimit": "50"
+      },
+      "expect": {
+        "approvalVersion": 7,
+        "itemId": "0000000000001"
+      }
+    },
+    {
+      "projectId": "0000000009002",
+      "path": "items/0000000000001",
+      "query": {
+        "approvalVersion": "11",
+        "relationLimit": "50",
+        "evidenceLimit": "50"
+      },
+      "expect": {
+        "approvalVersion": 11,
+        "itemId": "0000000000001"
+      }
+    }
+  ],
+  "propositions": [
+    "Even for synthetic responses with the same itemId, look them up and attribute them using projectId.",
+    "The project and approval version for the two detail lookups must be P1/7 and P2/11, respectively."
+  ],
+  "automated_by_sample_loader": false
+}

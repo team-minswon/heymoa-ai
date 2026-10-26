@@ -115,9 +115,9 @@ def build_transcripts_search(deps: ToolDeps, limits: RenderingLimits) -> BaseToo
             return succeeded_with(
                 "",
                 found=0,
-                notice=f"{partial} {await _nothing_found(deps.search, chosen, context)}".strip(),
+                notice=f"{partial} {await _nothing_found(deps, chosen, context)}".strip(),
             )
-        return await _render(found, asked, allowed, context, budget, partial)
+        return await _render(found, asked, allowed, context, budget, partial, deps.phrases)
 
     return transcripts_search
 
@@ -140,16 +140,14 @@ async def _search(
     return await search_scope_first(search, allowed, context.turn, query, want)
 
 
-async def _nothing_found(
-    search: TranscriptReader, chosen: tuple[str, ...], context: AgentContext
-) -> str:
+async def _nothing_found(deps: ToolDeps, chosen: tuple[str, ...], context: AgentContext) -> str:
     """좁힌 회의 중 색인이 아직 없는 것이 있으면 그 사실을, 아니면 못 찾았다는 안내를 돌려줍니다."""
     if not chosen:
-        return transcripts.NOTHING_FOUND
-    indexed = await context.read(search.find_indexed_notes(chosen))
+        return deps.phrases[transcripts.NOTHING_FOUND]
+    indexed = await context.read(deps.search.find_indexed_notes(chosen))
     unindexed = [each for each in chosen if each not in indexed]
     if not unindexed:
-        return transcripts.NOTHING_FOUND
+        return deps.phrases[transcripts.NOTHING_FOUND]
     labels = ", ".join(context.references.notes.label_of(each) for each in unindexed)
     return NOT_INDEXED.format(labels=labels)
 
@@ -161,6 +159,7 @@ async def _render(
     context: AgentContext,
     budget: LineBudgetDto,
     partial: str,
+    phrases: Mapping[str, str],
 ) -> tuple[str, ToolResult]:
     """찾은 조각을 회의마다 묶어 그 회의 전사의 줄로 되짚습니다. 관련도가 높은 회의가 앞에 섭니다."""
     by_note: dict[str, list[RetrievedHitDto]] = {}
@@ -181,7 +180,7 @@ async def _render(
         context.read_notes[note_id] = briefs[note_id].title
         if lines:
             groups.append((briefs[note_id], lines))
-    notice = f"{partial} {transcripts.LINES_FOUND}".strip()
+    notice = f"{partial} {phrases[transcripts.LINES_FOUND]}".strip()
     unread = ", ".join(
         context.references.notes.label_of(note_id)
         for note_id, snapshot in zip(by_note, snapshots, strict=True)
@@ -190,7 +189,7 @@ async def _render(
     if unread:
         notice += f" {unread} 회의는 색인으로 찾았지만 현재 원문과 화자는 확인하지 못했습니다."
     if omitted:
-        notice = f"{notice} {transcripts.LINES_OMITTED.format(count=omitted)}"
+        notice = f"{notice} {phrases[transcripts.LINES_OMITTED].format(count=omitted)}"
     return succeeded_with(
         transcripts.found_lines(groups, context.references), found=len(found), notice=notice
     )

@@ -1,0 +1,104 @@
+{
+  "name": "Off-agenda incident component",
+  "why": "Tests whether an issue-and-response group unrelated to any agenda item is forced under a nearby agenda item.",
+  "utterances": [
+    {
+      "id": "0000000HQJ7D1",
+      "sequence": 1,
+      "speaker": "Jia",
+      "text": "Today’s agenda item is the Bento campaign channel."
+    },
+    {
+      "id": "0000000HQJ7D2",
+      "sequence": 2,
+      "speaker": "Hyunwoo",
+      "text": "We agree to use email only for this agenda item."
+    },
+    {
+      "id": "0000000HQJ7D3",
+      "sequence": 3,
+      "speaker": "Jiwon",
+      "text": "Before we finish, a separate matter: internal wiki logins are dropping."
+    },
+    {
+      "id": "0000000HQJ7D4",
+      "sequence": 4,
+      "speaker": "Minhyeong",
+      "text": "I’ll investigate the authentication logs for that login issue today."
+    },
+    {
+      "id": "0000000HQJ7D5",
+      "sequence": 5,
+      "speaker": "Jia",
+      "text": "Please record it as a separate incident unrelated to the campaign."
+    },
+    {
+      "id": "0000000HQJ7D6",
+      "sequence": 6,
+      "speaker": "Jiwon",
+      "text": "The wiki outage does not affect customer emails."
+    }
+  ],
+  "proposals": [
+    {
+      "id": "0000000HQJ8C9",
+      "revision": 1,
+      "kind": "AGENDA",
+      "content": "It’s the Bento campaign channel.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQJ7D1",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000HQJ8CA",
+      "revision": 1,
+      "kind": "DECISION",
+      "content": "The Bento campaign uses the email channel.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQJ7D2",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000HQJ8CB",
+      "revision": 1,
+      "kind": "ISSUE",
+      "content": "Internal wiki logins are dropping.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQJ7D3",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000HQJ8CC",
+      "revision": 1,
+      "kind": "ACTION_ITEM",
+      "content": "Minhyeong will investigate the internal wiki authentication logs today.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQJ7D4",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    }
+  ]
+}

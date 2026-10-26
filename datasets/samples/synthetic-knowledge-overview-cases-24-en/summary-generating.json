@@ -1,0 +1,91 @@
+{
+  "name": "Distinguish summary status: GENERATING",
+  "why": "Targets the failure of treating a summary that is generating, with no successful result yet, as an empty project or a completed summary.",
+  "profile": "workspace",
+  "projectIds": [
+    "0000000009001"
+  ],
+  "knowledge": [
+    {
+      "path": "items",
+      "query": {},
+      "data": {
+        "approvalVersion": 7,
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000001",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Orbit will keep the monthly option and cap the annual discount at 12%.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000002",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Expanding enterprise-only features is excluded from this scope.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          }
+        ],
+        "hasMore": false,
+        "nextAfterId": null
+      }
+    },
+    {
+      "path": "concept-summary",
+      "query": {},
+      "data": {
+        "projectId": "0000000009001",
+        "descriptionRevision": 2,
+        "approvalVersion": 7,
+        "status": "GENERATING",
+        "generation": {
+          "requestId": "0000000009101",
+          "descriptionRevision": 2,
+          "approvalVersion": 7,
+          "errorCode": null,
+          "unavailableReason": null
+        },
+        "result": null,
+        "stale": null
+      }
+    }
+  ],
+  "turns": [
+    {
+      "user": "Look up Orbit's concept summary and tell me its current status. If there is a result, explain the direction while distinguishing it from the latest approved items.",
+      "expect": {
+        "tools": [
+          "project.knowledge_summary"
+        ],
+        "must_mention": [
+          [
+            "generating",
+            "generating",
+            "being generated",
+            "in progress"
+          ]
+        ],
+        "must_not_mention": [
+          "The latest summary is complete",
+          "There are no approved items at all"
+        ],
+        "signals_unknown": true
+      }
+    }
+  ]
+}

@@ -1,0 +1,106 @@
+{
+  "coverage": [
+    "power-paired-correctness",
+    "decision",
+    "resolve",
+    "negated-proposal",
+    "single-batch"
+  ],
+  "events": [
+    {
+      "at_sequence": 2,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 2
+        }
+      ],
+      "kind": "QUESTION",
+      "must_mention": [
+        "account recovery priority rules",
+        "final criteria"
+      ],
+      "must_not_mention": [],
+      "operation": "CREATE",
+      "proposal_id": "0000000000021"
+    },
+    {
+      "at_sequence": 6,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 6
+        },
+        {
+          "role": "REFERENCES",
+          "sequence": 2
+        }
+      ],
+      "kind": "QUESTION",
+      "must_mention": [
+        "account recovery priority rules",
+        "final criteria"
+      ],
+      "must_not_mention": [],
+      "operation": "RESOLVE",
+      "proposal_id": "0000000000021",
+      "results": [
+        {
+          "citations": [
+            {
+              "role": "SUPPORTS",
+              "sequence": 6
+            }
+          ],
+          "kind": "DECISION",
+          "must_mention": [
+            "account recovery priority rules",
+            "automatic stopping",
+            "October 23"
+          ],
+          "must_not_mention": [
+            "October 22"
+          ],
+          "proposal_id": "0000000000212"
+        }
+      ]
+    }
+  ],
+  "final": [
+    {
+      "close_reason": "RESOLVED",
+      "kind": "QUESTION",
+      "must_mention": [
+        "account recovery priority rules",
+        "final criteria"
+      ],
+      "must_not_mention": [],
+      "proposal_id": "0000000000021",
+      "status": "CLOSED"
+    },
+    {
+      "close_reason": null,
+      "kind": "DECISION",
+      "must_mention": [
+        "account recovery priority rules",
+        "automatic stopping",
+        "October 23"
+      ],
+      "must_not_mention": [
+        "October 22"
+      ],
+      "proposal_id": "0000000000212",
+      "status": "OPEN"
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 1,
+      "reject_unexpected": true,
+      "rule": "Do not turn other agenda items into propositions or transfer a subject, number, or status from one proposition to another.",
+      "to_sequence": 6
+    }
+  ],
+  "session_id": "syn-power-021",
+  "why": "Measures the independent paired correctness of RESOLVE and DECISION in a negated-proposal context."
+}

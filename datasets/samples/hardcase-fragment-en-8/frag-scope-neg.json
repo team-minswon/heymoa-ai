@@ -1,0 +1,80 @@
+{
+  "dataset": "hardcase-fragment-ko",
+  "meeting_type": "synthetic_mentoring",
+  "participants": [
+    "Mentor",
+    "Narae",
+    "Daon",
+    "Seorin"
+  ],
+  "session_id": "frag-scope-neg",
+  "speaker_state": "NAMED",
+  "utterances": [
+    {
+      "sequence": 1,
+      "speaker": "Mentor",
+      "text": "Let's continue.",
+      "finalized_after_ms": 3000
+    },
+    {
+      "sequence": 2,
+      "speaker": "Mentor",
+      "text": "Projects always tend to grow in scope, you know.",
+      "finalized_after_ms": 6000
+    },
+    {
+      "sequence": 3,
+      "speaker": "Mentor",
+      "text": "You start small, and then,",
+      "finalized_after_ms": 9000
+    },
+    {
+      "sequence": 4,
+      "speaker": "Narae",
+      "text": "Right.",
+      "finalized_after_ms": 12000
+    },
+    {
+      "sequence": 5,
+      "speaker": "Mentor",
+      "text": "before you know it, everyone's adding something. Then the schedule slips.",
+      "finalized_after_ms": 15000
+    },
+    {
+      "sequence": 6,
+      "speaker": "Mentor",
+      "text": "I think it's like that everywhere.",
+      "finalized_after_ms": 18000
+    },
+    {
+      "sequence": 7,
+      "speaker": "Mentor",
+      "text": "I've noticed that the same problems often come up again, no matter how many retrospectives you do.",
+      "finalized_after_ms": 21000
+    },
+    {
+      "sequence": 8,
+      "speaker": "Mentor",
+      "text": "Because people just write things down and don't look at them,",
+      "finalized_after_ms": 24000
+    },
+    {
+      "sequence": 9,
+      "speaker": "Daon",
+      "text": "Ah, right, right.",
+      "finalized_after_ms": 27000
+    },
+    {
+      "sequence": 10,
+      "speaker": "Mentor",
+      "text": "the same things end up coming up again in the next retrospective. It seems pretty common.",
+      "finalized_after_ms": 30000
+    },
+    {
+      "sequence": 11,
+      "speaker": "Mentor",
+      "text": "So retrospectives can easily become a formality.",
+      "finalized_after_ms": 33000
+    }
+  ]
+}

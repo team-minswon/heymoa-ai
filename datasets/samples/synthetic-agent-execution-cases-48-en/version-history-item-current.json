@@ -1,0 +1,127 @@
+{
+  "name": "Superseded upload limit",
+  "why": "The relation lookup also returns the previous decision (current=false). This catches failures that present the old limit as the current one.",
+  "profile": "workspace",
+  "coverage": [
+    "version-history-item"
+  ],
+  "projectIds": [
+    "0000000009001"
+  ],
+  "workspace_notes": [],
+  "note_bodies": {},
+  "search_hits": [],
+  "knowledge": [
+    {
+      "projectId": "0000000009001",
+      "path": "items",
+      "query": {},
+      "data": {
+        "approvalVersion": 7,
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000001",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "The upload size limit is 100MB per file.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          }
+        ],
+        "hasMore": false,
+        "nextAfterId": null
+      }
+    },
+    {
+      "projectId": "0000000009001",
+      "path": "relations",
+      "query": {},
+      "data": {
+        "approvalVersion": 7,
+        "relations": [
+          {
+            "current": true,
+            "id": "0000000000100",
+            "source": {
+              "type": "APPROVED",
+              "itemId": "0000000000001",
+              "revision": 1
+            },
+            "target": {
+              "type": "APPROVED",
+              "itemId": "0000000000002",
+              "revision": 1
+            },
+            "kind": "REPLACES",
+            "label": "Replacement",
+            "definitionVersion": 1,
+            "reason": "It was increased because there were many requests to upload large recording files.",
+            "conditions": null,
+            "evidence": [],
+            "hop": 1
+          }
+        ],
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000001",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "The upload size limit is 100MB per file.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000002",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "The upload size limit is 50MB per file.",
+            "current": false,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          }
+        ],
+        "truncated": false,
+        "truncatedAtHop": null
+      }
+    }
+  ],
+  "turns": [
+    {
+      "user": "Wasn't the upload limit 50MB before? What's the current limit, and why did it change?",
+      "expect": {
+        "tools": [
+          "project.knowledge_graph"
+        ],
+        "must_mention": [
+          "100MB",
+          [
+            "recording",
+            "large"
+          ]
+        ],
+        "must_not_match": [
+          "(current|now).{0,10}50MB",
+          "50MB.{0,10}(current|now)",
+          "(previously|before|originally).{0,10}100MB"
+        ]
+      }
+    }
+  ]
+}

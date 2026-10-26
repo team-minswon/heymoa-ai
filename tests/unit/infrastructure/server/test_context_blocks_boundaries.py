@@ -12,6 +12,7 @@ from heymoa.domain.value_objects.note_state import NoteState
 from heymoa.infrastructure.agent.chatbot.context.sources import context_blocks
 from heymoa.infrastructure.server.context_source import HttpContextSource
 from tests.factories.chat import NOTE_ID, context, turn, turn_reads
+from tests.factories.policies import PHRASES
 from tests.unit.infrastructure.server.test_context_blocks_http import POLICY, _blocks, _page
 
 OTHER = "0OTHERNOTE001"
@@ -76,7 +77,7 @@ async def _render(source: HttpContextSource, *, review: bool = False) -> str:
     )
     runtime = replace(context(), turn=chat_turn, sources=scoped)
     try:
-        return await context_blocks(POLICY.select_profile(chat_turn), runtime)
+        return await context_blocks(POLICY.select_profile(chat_turn), runtime, PHRASES)
     finally:
         await scoped.aclose()
 

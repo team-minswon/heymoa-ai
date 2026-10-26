@@ -29,7 +29,24 @@ def _create(*lines: UtteranceDto, role: CitationRole = CitationRole.SUPPORTS) ->
 
 @pytest.mark.parametrize(
     ("text", "expected"),
-    [("금요일에 배포할까요?", True), ("그거 괜찮나요", True), ("금요일에 배포합니다", False)],
+    [
+        ("금요일에 배포할까요?", True),
+        ("그거 괜찮나요", True),
+        ("금요일에 배포합니다", False),
+        ("Should we ship on Friday", True),
+        ("Can you send the deck?", True),
+        ("What do we do about the budget", True),
+        ("How about Thursday", True),
+        ("Isn't that too expensive", True),
+        ("Can't we ship on Friday", True),
+        ("Won't you join us", True),
+        ("What's the plan for the launch", True),
+        ("Can't wait for Friday", False),
+        ("What we decided is to ship Friday", False),
+        ("Do it by Friday", False),
+        ("We should ship on Friday", False),
+        ("When we launch, marketing takes over", False),
+    ],
 )
 def test_물음의_끝을_가립니다(text: str, expected: bool) -> None:
     assert is_question(text) is expected

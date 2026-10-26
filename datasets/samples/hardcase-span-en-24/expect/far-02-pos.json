@@ -1,0 +1,39 @@
+{
+  "session_id": "far-02-pos",
+  "why": "The target utterance is **literally identical in both versions.** Only the preceding framing determines the correct answer. Distance: far—the marker is outside the WINDOW, so the information was lost.",
+  "coverage": [
+    "hardcase",
+    "cross-batch",
+    "far",
+    "paired-positive",
+    "배송 배차"
+  ],
+  "events": [
+    {
+      "at_sequence": 49,
+      "operation": "CREATE",
+      "kind": "DECISION",
+      "citations": [
+        {
+          "sequence": 49,
+          "role": "SUPPORTS"
+        }
+      ],
+      "proposal_id": "far-02-pos-t",
+      "must_mention": [
+        "control team",
+        "manually"
+      ],
+      "must_not_mention": []
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 1,
+      "to_sequence": 48,
+      "rule": "The section that establishes the framing. Do not create an item here.",
+      "reject_unexpected": false
+    }
+  ],
+  "final": []
+}

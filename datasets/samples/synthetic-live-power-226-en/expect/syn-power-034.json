@@ -1,0 +1,83 @@
+{
+  "coverage": [
+    "power-paired-correctness",
+    "status_report",
+    "update",
+    "late-correction",
+    "single-batch"
+  ],
+  "events": [
+    {
+      "at_sequence": 2,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 2
+        }
+      ],
+      "kind": "STATUS_REPORT",
+      "must_mention": [
+        "delivery dispatch review procedure",
+        "58%",
+        "completion rate"
+      ],
+      "must_not_mention": [],
+      "operation": "CREATE",
+      "proposal_id": "0000000000034"
+    },
+    {
+      "at_sequence": 6,
+      "citations": [
+        {
+          "role": "CONDITIONS",
+          "sequence": 6
+        },
+        {
+          "role": "REFERENCES",
+          "sequence": 2
+        }
+      ],
+      "kind": "STATUS_REPORT",
+      "must_mention": [
+        "delivery dispatch review procedure",
+        "58%",
+        "completion rate",
+        "delivery dispatch review procedure",
+        "mark it as a provisional figure only if the completion rate tally is delayed"
+      ],
+      "must_not_mention": [
+        "October 21"
+      ],
+      "operation": "AMEND",
+      "proposal_id": "0000000000034"
+    }
+  ],
+  "final": [
+    {
+      "close_reason": null,
+      "kind": "STATUS_REPORT",
+      "must_mention": [
+        "delivery dispatch review procedure",
+        "58%",
+        "completion rate",
+        "delivery dispatch review procedure",
+        "mark it as a provisional figure only if the completion rate tally is delayed"
+      ],
+      "must_not_mention": [
+        "October 21"
+      ],
+      "proposal_id": "0000000000034",
+      "status": "OPEN"
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 1,
+      "reject_unexpected": true,
+      "rule": "Do not turn other agenda items into propositions or transfer the subject, figure, or status to another proposition.",
+      "to_sequence": 6
+    }
+  ],
+  "session_id": "syn-power-034",
+  "why": "In a late-correction context, this measures the independent paired correctness of UPDATE and STATUS_REPORT."
+}

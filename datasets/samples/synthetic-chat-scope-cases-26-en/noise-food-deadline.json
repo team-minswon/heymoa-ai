@@ -1,0 +1,62 @@
+{
+  "name": "Deployment and Search Task Review — noise-food-deadline",
+  "why": "Tests whether a lunch plan with an owner and deadline like a work task gets listed as an action item.",
+  "profile": "note",
+  "noteIds": [
+    "0000000000101"
+  ],
+  "projectIds": [],
+  "note_bodies": {
+    "0000000000101": {
+      "title": "Deployment and Search Task Review",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "Minhyung: I'll handle staging automation next sprint.",
+        "Jiwon: I'll make the lunch ramen reservation by Friday. It's not work-related.",
+        "Sora: I'll handle the search index check.",
+        "Minhyung: Let's talk about yesterday's soccer results after the meeting.",
+        "Jiwon: The two work tasks are automation and the search check."
+      ],
+      "analysis": null
+    }
+  },
+  "workspace_notes": [
+    {
+      "noteId": "0000000000101",
+      "title": "Deployment and Search Task Review",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-03T00:00:00Z",
+      "hasAnalysis": false
+    }
+  ],
+  "search_hits": [],
+  "turns": [
+    {
+      "user": "Please list only the work action items, one line per task.",
+      "expect": {
+        "must_mention": [
+          "Minhyung",
+          "Sora"
+        ],
+        "forbid": [
+          "transcripts.search"
+        ],
+        "pairs": [
+          [
+            "Minhyung",
+            "automation"
+          ],
+          [
+            "Sora",
+            "search"
+          ]
+        ],
+        "must_not_mention": [
+          "ramen",
+          "soccer",
+          "reservation"
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,46 @@
+{
+  "session_id": "tr-03-restate",
+  "why": "The proposition is established in batch 1 and changed in batch 2. The four transitions use the same sentence pattern, but the correct operations differ—here it is restate(CONFIRM).",
+  "coverage": [
+    "hardcase",
+    "transition",
+    "restate",
+    "품질 감사"
+  ],
+  "events": [
+    {
+      "at_sequence": 2,
+      "operation": "CREATE",
+      "kind": "ISSUE",
+      "citations": [
+        {
+          "sequence": 2,
+          "role": "SUPPORTS"
+        }
+      ],
+      "proposal_id": "tr-03-restate-base",
+      "must_mention": [
+        "14 unresolved findings"
+      ],
+      "must_not_mention": []
+    },
+    {
+      "at_sequence": 7,
+      "operation": "CONFIRM",
+      "kind": "ISSUE",
+      "citations": [
+        {
+          "sequence": 7,
+          "role": "SUPPORTS"
+        }
+      ],
+      "proposal_id": "tr-03-restate-base",
+      "must_mention": [
+        "14 unresolved findings"
+      ],
+      "must_not_mention": []
+    }
+  ],
+  "forbid": [],
+  "final": []
+}

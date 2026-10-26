@@ -5,8 +5,8 @@
 """
 
 import logging
-from collections.abc import Collection, Iterable
-from dataclasses import dataclass
+from collections.abc import Collection, Iterable, Mapping
+from dataclasses import dataclass, field
 from typing import Any
 
 from langchain_core.tools import BaseTool
@@ -69,6 +69,9 @@ class ToolDeps:
 
     web_policy: WebSearchSpec | None = None
     """웹 검색의 문이 읽는 정책(턴당 검색 수·검색어 길이)입니다. `web` 과 같이 채웁니다."""
+
+    phrases: Mapping[str, str] = field(default_factory=dict)
+    """모델 입력에 코드가 끼우는 그 언어의 문구입니다(`Policies.phrases`). 비면 한국어 본문 그대로입니다."""
 
 
 class ToolCatalog:

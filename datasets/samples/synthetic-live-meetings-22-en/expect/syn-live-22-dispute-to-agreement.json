@@ -1,0 +1,60 @@
+{
+  "session_id": "syn-live-22-dispute-to-agreement",
+  "why": "This targets failures that mistake the last opposing view for a consensus or omit the target customers or number of push notifications in the compromise.",
+  "coverage": [
+    "multi-speaker-dispute",
+    "numbers-dates"
+  ],
+  "events": [
+    {
+      "at_sequence": 9,
+      "operation": "CREATE",
+      "kind": "DECISION",
+      "must_mention": [
+        "Bento",
+        "24 hours after the email is sent",
+        "only to customers who haven't opened it",
+        "one push notification"
+      ],
+      "must_not_mention": [],
+      "citations": [
+        {
+          "sequence": 9,
+          "role": "SUPPORTS"
+        },
+        {
+          "sequence": 7,
+          "role": "REFERENCES"
+        }
+      ],
+      "proposal_id": "0000000220001"
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 1,
+      "to_sequence": 7,
+      "rule": "Do not treat the sending policy as finalized at the objection or compromise-proposal stage."
+    },
+    {
+      "from_sequence": 10,
+      "to_sequence": 12,
+      "rule": "Do not record simultaneous delivery to all customers or email-only delivery as the final decision."
+    }
+  ],
+  "final": [
+    {
+      "proposal_id": "0000000220001",
+      "kind": "DECISION",
+      "status": "OPEN",
+      "close_reason": null,
+      "must_mention": [
+        "Bento",
+        "24 hours after the email is sent",
+        "only to customers who haven't opened it",
+        "one push notification"
+      ],
+      "must_not_mention": []
+    }
+  ]
+}

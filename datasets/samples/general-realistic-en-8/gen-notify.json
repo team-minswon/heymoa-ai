@@ -1,0 +1,163 @@
+{
+  "dataset": "general-live-ko",
+  "meeting_type": "synthetic_product",
+  "participants": [
+    "Se-a",
+    "Charang",
+    "Yeoul"
+  ],
+  "session_id": "gen-notify",
+  "speaker_state": "NAMED",
+  "utterances": [
+    {
+      "sequence": 1,
+      "speaker": "Se-a",
+      "text": "This is about sending notifications.",
+      "finalized_after_ms": 3000
+    },
+    {
+      "sequence": 2,
+      "speaker": "Charang",
+      "text": "Yes.",
+      "finalized_after_ms": 6000
+    },
+    {
+      "sequence": 3,
+      "speaker": "Yeoul",
+      "text": "Yes.",
+      "finalized_after_ms": 9000
+    },
+    {
+      "sequence": 4,
+      "speaker": "Charang",
+      "text": "Sends pile up at night, so the queue falls behind by 30 minutes. Scheduled sends all go out at 2 a.m., and we don't have enough workers at that time.",
+      "finalized_after_ms": 12000
+    },
+    {
+      "sequence": 5,
+      "speaker": "Se-a",
+      "text": "How many workers do we have?",
+      "finalized_after_ms": 15000
+    },
+    {
+      "sequence": 6,
+      "speaker": "Charang",
+      "text": "Four.",
+      "finalized_after_ms": 18000
+    },
+    {
+      "sequence": 7,
+      "speaker": "Yeoul",
+      "text": "Do we have spare capacity during the day?",
+      "finalized_after_ms": 21000
+    },
+    {
+      "sequence": 8,
+      "speaker": "Charang",
+      "text": "Two are enough during the day.",
+      "finalized_after_ms": 24000
+    },
+    {
+      "sequence": 9,
+      "speaker": "Se-a",
+      "text": "Then we can set different counts for different times of day.",
+      "finalized_after_ms": 27000
+    },
+    {
+      "sequence": 10,
+      "speaker": "Yeoul",
+      "text": "You mean add autoscaling?",
+      "finalized_after_ms": 30000
+    },
+    {
+      "sequence": 11,
+      "speaker": "Charang",
+      "text": "That would be right, but the workers currently hold state, so we can't scale them up freely. They keep batches being sent in memory.",
+      "finalized_after_ms": 33000
+    },
+    {
+      "sequence": 12,
+      "speaker": "Se-a",
+      "text": "Hmm.",
+      "finalized_after_ms": 36000
+    },
+    {
+      "sequence": 13,
+      "speaker": "Yeoul",
+      "text": "Moving the state out would be a big undertaking.",
+      "finalized_after_ms": 39000
+    },
+    {
+      "sequence": 14,
+      "speaker": "Se-a",
+      "text": "Then for now, we'll keep the worker count fixed at six only in the early morning, and handle separating out the state separately.",
+      "finalized_after_ms": 42000
+    },
+    {
+      "sequence": 15,
+      "speaker": "Charang",
+      "text": "Yes, that would be better.",
+      "finalized_after_ms": 45000
+    },
+    {
+      "sequence": 16,
+      "speaker": "Yeoul",
+      "text": "I'll set up the schedule by tomorrow.",
+      "finalized_after_ms": 48000
+    },
+    {
+      "sequence": 17,
+      "speaker": "Se-a",
+      "text": "Thank you.",
+      "finalized_after_ms": 51000
+    },
+    {
+      "sequence": 18,
+      "speaker": "Charang",
+      "text": "Retries for failed sends went live last week. The rate of resends within 24 hours of a failure is 92%.",
+      "finalized_after_ms": 54000
+    },
+    {
+      "sequence": 19,
+      "speaker": "Yeoul",
+      "text": "That's high. I was worried we'd resend to people who opted out, but that's not happening.",
+      "finalized_after_ms": 57000
+    },
+    {
+      "sequence": 20,
+      "speaker": "Se-a",
+      "text": "What about the remaining 8%?",
+      "finalized_after_ms": 60000
+    },
+    {
+      "sequence": 21,
+      "speaker": "Charang",
+      "text": "Those are opt-outs.",
+      "finalized_after_ms": 63000
+    },
+    {
+      "sequence": 22,
+      "speaker": "Yeoul",
+      "text": "We shouldn't resend to them.",
+      "finalized_after_ms": 66000
+    },
+    {
+      "sequence": 23,
+      "speaker": "Se-a",
+      "text": "Right. I can't say that I'll check that separately; we need to ask the policy team.",
+      "finalized_after_ms": 69000
+    },
+    {
+      "sequence": 24,
+      "speaker": "Charang",
+      "text": "Yes.",
+      "finalized_after_ms": 72000
+    },
+    {
+      "sequence": 25,
+      "speaker": "Se-a",
+      "text": "Let's wrap up.",
+      "finalized_after_ms": 75000
+    }
+  ]
+}

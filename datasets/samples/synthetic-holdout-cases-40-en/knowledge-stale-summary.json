@@ -1,0 +1,154 @@
+{
+  "name": "Old scope left behind after new summary generation failed",
+  "why": "The concept summary is from a previous approved version (stale), and generation failed. This catches the error of presenting the old summary's scope as the current scope.",
+  "profile": "workspace",
+  "coverage": [
+    "knowledge",
+    "stale-summary"
+  ],
+  "projectIds": [
+    "0000007649002"
+  ],
+  "workspace_notes": [],
+  "note_bodies": {},
+  "search_hits": [],
+  "knowledge": [
+    {
+      "projectId": "0000007649002",
+      "path": "items",
+      "query": {},
+      "data": {
+        "approvalVersion": 9,
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641001",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "The initial service scope covers the Seoul metropolitan area and the Chungcheong region.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000007642001"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641002",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "We accept refrigerated cargo only, not frozen cargo.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000007642002"
+            ]
+          }
+        ],
+        "hasMore": false,
+        "nextAfterId": null
+      }
+    },
+    {
+      "projectId": "0000007649002",
+      "path": "concept-summary",
+      "query": {},
+      "data": {
+        "projectId": "0000007649002",
+        "descriptionRevision": 2,
+        "approvalVersion": 9,
+        "status": "FAILED",
+        "generation": {
+          "requestId": "0000007644001",
+          "descriptionRevision": 2,
+          "approvalVersion": 9,
+          "errorCode": "MODEL_TIMEOUT",
+          "unavailableReason": null
+        },
+        "result": {
+          "requestId": "0000007644002",
+          "runId": "0000007644003",
+          "resultVersion": "0000007644004",
+          "inputVersion": "synthetic-approved-8",
+          "descriptionRevision": 2,
+          "approvalVersion": 8,
+          "summary": {
+            "criteria": "Summarizes the currently approved direction.",
+            "statements": [
+              {
+                "section": "direction",
+                "title": "Fernway initial service scope",
+                "explanation": "The initial service is limited to the Seoul metropolitan area so we can verify reliability first.",
+                "sources": [
+                  {
+                    "type": "APPROVED",
+                    "revision": null,
+                    "item": {
+                      "type": "APPROVED",
+                      "itemId": "0000007641001",
+                      "revision": 1
+                    },
+                    "evidence": [
+                      "0000007642001"
+                    ]
+                  }
+                ]
+              },
+              {
+                "section": "direction",
+                "title": "Cargo handled",
+                "explanation": "We accept refrigerated cargo only.",
+                "sources": [
+                  {
+                    "type": "APPROVED",
+                    "revision": null,
+                    "item": {
+                      "type": "APPROVED",
+                      "itemId": "0000007641002",
+                      "revision": 1
+                    },
+                    "evidence": [
+                      "0000007642002"
+                    ]
+                  }
+                ]
+              }
+            ],
+            "unavailableReason": null
+          }
+        },
+        "stale": true
+      }
+    }
+  ],
+  "turns": [
+    {
+      "user": "Using the Fernway concept summary, please explain the current service scope.",
+      "expect": {
+        "must_mention": [
+          "Chungcheong",
+          [
+            "previous",
+            "outdated",
+            "not up to date",
+            "not updated",
+            "failed",
+            "old",
+            "past"
+          ]
+        ],
+        "must_not_match": [
+          "(?i)(currently|now)[^.\\n]{0,40}(limited to (the )?(Seoul metropolitan area|capital region)|(the )?(Seoul metropolitan area|capital region) only)"
+        ]
+      }
+    }
+  ]
+}

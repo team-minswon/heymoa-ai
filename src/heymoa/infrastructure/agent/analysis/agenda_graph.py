@@ -43,6 +43,7 @@ from heymoa.application.services.meeting_analysis.agenda.meeting_agendas import 
 )
 from heymoa.infrastructure.agent.analysis.outputs.summary_text import clean_summary_text
 from heymoa.infrastructure.observability import ABORTED, ERROR, OK, measure
+from heymoa.infrastructure.rendering.meeting_summary import SummaryPhrases
 
 __all__ = ["AgendaSummaryGenerator", "LangGraphAgendaSummarizer"]
 
@@ -90,12 +91,15 @@ class LangGraphAgendaSummarizer:
         settlement: MeetingAgendaSettlement,
         settle_seconds: float,
         *,
+        summary: SummaryPhrases,
         call_limit: AbstractAsyncContextManager[object] | None = None,
     ) -> None:
         self._max_concurrency = policy.max_concurrency
         self._settle = (settlement, settle_seconds, policy)
         self._call_limit = call_limit
-        self._graph = _build_graph(generator, policy, settlement, settle_seconds, call_limit)
+        self._graph = _build_graph(
+            generator, policy, settlement, settle_seconds, summary, call_limit
+        )
 
     async def settle_agendas(self, inputs: MeetingInputDto, run_id: Tsid) -> SettledAgendas:
         settlement, seconds, policy = self._settle
@@ -141,16 +145,19 @@ def _build_graph(
     policy: AgendaSummaryPolicy,
     settlement: MeetingAgendaSettlement,
     settle_seconds: float,
+    summary: SummaryPhrases,
     call_limit: AbstractAsyncContextManager[object] | None,
 ) -> Any:
     graph = StateGraph(_State)
     graph.add_node("agendas", _agendas_node(settlement, settle_seconds, policy, call_limit))
     graph.add_node(
         "read",
-        _read_node(generator, policy.unit_timeout_seconds, call_limit),
+        _read_node(generator, policy.unit_timeout_seconds, summary, call_limit),
         input_schema=_ReadTask,
     )
-    graph.add_node("overview", _overview_node(generator, policy.unit_timeout_seconds, call_limit))
+    graph.add_node(
+        "overview", _overview_node(generator, policy.unit_timeout_seconds, summary, call_limit)
+    )
     graph.add_node("assemble", _assemble)
     graph.add_edge(START, "agendas")
     graph.add_conditional_edges("agendas", _fan_out, ["read", "overview"])
@@ -205,6 +212,7 @@ def _fan_out(state: _State) -> list[Send] | str:
 def _read_node(
     generator: AgendaSummaryGenerator,
     seconds: float,
+    summary: SummaryPhrases,
     call_limit: AbstractAsyncContextManager[object] | None,
 ) -> Any:
     async def node(task: _ReadTask) -> _State:
@@ -222,24 +230,27 @@ def _read_node(
 
         result, failure = await attempt_unit(read, seconds, call_limit)
         section, dropped = (
-            result if result is not None else (_fallback_section(agendas, ordinal), 0)
+            result if result is not None else (_fallback_section(agendas, ordinal, summary), 0)
         )
         return {"readings": [(ordinal, section, failure, dropped)]}
 
     return node
 
 
-def _fallback_section(agendas: Agendas, ordinal: int) -> AgendaSectionDto:
-    section = build_fallback_section(agendas, ordinal)
+def _fallback_section(agendas: Agendas, ordinal: int, summary: SummaryPhrases) -> AgendaSectionDto:
+    untitled = summary.untitled(ordinal)
+    section = build_fallback_section(agendas, ordinal, untitled)
     if agendas.segments[ordinal - 1].title:
         return section
-    return replace(section, title=clean_summary_text(section.title) or f"안건 {ordinal}")
+    return replace(section, title=clean_summary_text(section.title, summary.language) or untitled)
 
 
-def _sections(state: _State) -> tuple[AgendaSectionDto, ...]:
+def _sections(state: _State, summary: SummaryPhrases) -> tuple[AgendaSectionDto, ...]:
     read = {ordinal: section for ordinal, section, _, _ in state.get("readings", [])}
     return tuple(
-        read[ordinal] if segment.proposals else _fallback_section(state["agendas"], ordinal)
+        read[ordinal]
+        if segment.proposals
+        else _fallback_section(state["agendas"], ordinal, summary)
         for ordinal, segment in enumerate(state["agendas"].segments, 1)
     )
 
@@ -247,10 +258,11 @@ def _sections(state: _State) -> tuple[AgendaSectionDto, ...]:
 def _overview_node(
     generator: AgendaSummaryGenerator,
     seconds: float,
+    summary: SummaryPhrases,
     call_limit: AbstractAsyncContextManager[object] | None,
 ) -> Any:
     async def node(state: _State) -> _State:
-        sections = _sections(state)
+        sections = _sections(state, summary)
         inputs = build_overview_input(state["inputs"], sections)
         if not inputs.agendas:
             return {

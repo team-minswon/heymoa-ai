@@ -1,0 +1,96 @@
+{
+  "session_id": "syn-live-13-reaffirm-after-correction",
+  "why": "This targets the failure where a reconfirmation after a correction revives the original figure instead of using the latest version.",
+  "coverage": [
+    "reaffirm",
+    "correct",
+    "numbers-dates"
+  ],
+  "events": [
+    {
+      "at_sequence": 2,
+      "operation": "CREATE",
+      "kind": "DECISION",
+      "must_mention": [
+        "Pro monthly fee is 30,000 won"
+      ],
+      "must_not_mention": [],
+      "citations": [
+        {
+          "sequence": 2,
+          "role": "SUPPORTS"
+        }
+      ],
+      "proposal_id": "0000000130001"
+    },
+    {
+      "at_sequence": 7,
+      "operation": "CORRECT",
+      "kind": "DECISION",
+      "must_mention": [
+        "Pro monthly fee is 25,000 won"
+      ],
+      "must_not_mention": [
+        "30,000 won"
+      ],
+      "citations": [
+        {
+          "sequence": 7,
+          "role": "SUPPORTS"
+        },
+        {
+          "sequence": 7,
+          "role": "REFUTES"
+        },
+        {
+          "sequence": 2,
+          "role": "REFERENCES"
+        }
+      ],
+      "proposal_id": "0000000130001"
+    },
+    {
+      "at_sequence": 13,
+      "operation": "REAFFIRM",
+      "kind": "DECISION",
+      "must_mention": [
+        "Pro monthly fee is 25,000 won"
+      ],
+      "must_not_mention": [
+        "30,000 won"
+      ],
+      "citations": [
+        {
+          "sequence": 13,
+          "role": "SUPPORTS"
+        },
+        {
+          "sequence": 7,
+          "role": "REFERENCES"
+        }
+      ],
+      "proposal_id": "0000000130001"
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 13,
+      "to_sequence": 14,
+      "rule": "Do not reconfirm the 30,000-won version or create a separate decision for 25,000 won."
+    }
+  ],
+  "final": [
+    {
+      "proposal_id": "0000000130001",
+      "kind": "DECISION",
+      "status": "OPEN",
+      "close_reason": null,
+      "must_mention": [
+        "Pro monthly fee is 25,000 won"
+      ],
+      "must_not_mention": [
+        "30,000 won"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,146 @@
+{
+  "name": "Wording work that looks like two agenda items",
+  "why": "Tests whether a proposition is assigned to both agenda items solely because they share the phrase “customer-facing wording.”",
+  "utterances": [
+    {
+      "id": "0000000T7A6WH",
+      "sequence": 1,
+      "speaker": "Eunji",
+      "text": "This is the Orbit price list labeling agenda item."
+    },
+    {
+      "id": "0000000T7A6WJ",
+      "sequence": 2,
+      "speaker": "Eunji",
+      "text": "We’ll show VAT-inclusive amounts on the price list."
+    },
+    {
+      "id": "0000000T7A6WK",
+      "sequence": 3,
+      "speaker": "Mina",
+      "text": "The second agenda item is an example for the refund notice."
+    },
+    {
+      "id": "0000000T7A6WM",
+      "sequence": 4,
+      "speaker": "Mina",
+      "text": "We’ll add an early termination calculation example to the refund notice."
+    },
+    {
+      "id": "0000000T7A6WN",
+      "sequence": 5,
+      "speaker": "Seongho",
+      "text": "I’ll revise the customer-facing wording by Wednesday. By “wording,” I mean the one-line VAT note on the price list."
+    },
+    {
+      "id": "0000000T7A6WP",
+      "sequence": 6,
+      "speaker": "Eunji",
+      "text": "I thought that work included the refund example too. Doesn’t it?"
+    },
+    {
+      "id": "0000000T7A6WQ",
+      "sequence": 7,
+      "speaker": "Seongho",
+      "text": "No, the refund example is separate. I haven’t taken on that work."
+    },
+    {
+      "id": "0000000T7A6WR",
+      "sequence": 8,
+      "speaker": "Mina",
+      "text": "It’s still undecided who will write the refund calculation example."
+    }
+  ],
+  "proposals": [
+    {
+      "id": "0000000T7A7VS",
+      "revision": 1,
+      "kind": "AGENDA",
+      "content": "This is the Orbit price list labeling agenda item.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7A6WH",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7A7VT",
+      "revision": 1,
+      "kind": "DECISION",
+      "content": "We’ll show VAT-inclusive amounts on the price list.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7A6WJ",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7A7VV",
+      "revision": 1,
+      "kind": "AGENDA",
+      "content": "The second agenda item is an example for the refund notice.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7A6WK",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7A7VW",
+      "revision": 1,
+      "kind": "DECISION",
+      "content": "We’ll add an early termination calculation example to the refund notice.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7A6WM",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7A7VX",
+      "revision": 1,
+      "kind": "ACTION_ITEM",
+      "content": "Seongho will revise the one-line VAT note on the price list by Wednesday.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7A6WN",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7A7VY",
+      "revision": 1,
+      "kind": "QUESTION",
+      "content": "It’s still undecided who will write the refund calculation example.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7A6WR",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    }
+  ]
+}

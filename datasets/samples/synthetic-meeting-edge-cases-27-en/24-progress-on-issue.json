@@ -1,0 +1,89 @@
+{
+  "name": "Fewer omissions, but they still occur",
+  "why": "Checks whether a decrease in issue frequency is misrepresented as a decision that the issue is resolved or as improvement in a different issue.",
+  "utterances": [
+    {
+      "id": "0000000T7ESC1",
+      "sequence": 1,
+      "speaker": "Daeun",
+      "text": "MediPing appointment change notifications are still being missed."
+    },
+    {
+      "id": "0000000T7ESC2",
+      "sequence": 2,
+      "speaker": "Hyejin",
+      "text": "Separately, the hospital name is also incorrect in cancellation notifications."
+    },
+    {
+      "id": "0000000T7ESC3",
+      "sequence": 3,
+      "speaker": "Daeun",
+      "text": "Missed appointment change notifications fell from 11 yesterday to 3 today, but they are still occurring."
+    },
+    {
+      "id": "0000000T7ESC4",
+      "sequence": 4,
+      "speaker": "Jeongu",
+      "text": "Can we say the incorrect hospital names in cancellation notifications have decreased too?"
+    },
+    {
+      "id": "0000000T7ESC5",
+      "sequence": 5,
+      "speaker": "Daeun",
+      "text": "No, the 3 cases count only missed appointment change notifications."
+    },
+    {
+      "id": "0000000T7ESC6",
+      "sequence": 6,
+      "speaker": "Hyejin",
+      "text": "We didn't take any new action on the cause or decide that the issue was resolved this time."
+    }
+  ],
+  "proposals": [
+    {
+      "id": "0000000T7ETB9",
+      "revision": 1,
+      "kind": "ISSUE",
+      "content": "MediPing appointment change notifications are still being missed.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7ESC1",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7ETBA",
+      "revision": 1,
+      "kind": "ISSUE",
+      "content": "Separately, the hospital name is also incorrect in cancellation notifications.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7ESC2",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7ETBB",
+      "revision": 1,
+      "kind": "STATUS_REPORT",
+      "content": "Missed appointment change notifications fell from 11 yesterday to 3 today, but they are still occurring.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7ESC3",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    }
+  ]
+}

@@ -1,0 +1,54 @@
+{
+  "name": "Final Pro Price Adjustment — reversed-price",
+  "why": "Checks whether the assistant gives the original price as the final price even though the earlier agreement was later withdrawn.",
+  "profile": "note",
+  "noteIds": [
+    "0000000000101"
+  ],
+  "projectIds": [],
+  "note_bodies": {
+    "0000000000101": {
+      "title": "Final Pro Price Adjustment",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "Jiwon: Let's agree on a monthly Pro price of 30,000 won.",
+        "Minhyeong: Yes, I've written down that amount.",
+        "Sora: Wait. We haven't incorporated the results of the customer affordability survey yet.",
+        "Jiwon: I'm withdrawing our earlier agreement. The final price is 25,000 won per month.",
+        "Minhyeong: I'll update the price list to reflect that final decision."
+      ],
+      "analysis": null
+    }
+  },
+  "workspace_notes": [
+    {
+      "noteId": "0000000000101",
+      "title": "Final Pro Price Adjustment",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-03T00:00:00Z",
+      "hasAnalysis": false
+    }
+  ],
+  "search_hits": [],
+  "turns": [
+    {
+      "user": "Leaving out the change history, what is the final monthly price?",
+      "expect": {
+        "must_mention": [
+          [
+            "25,000",
+            "25,000",
+            "25000"
+          ]
+        ],
+        "forbid": [
+          "transcripts.search"
+        ],
+        "must_not_match": [
+          "30,?000\\s*(?:won|KRW)",
+          "30,?000"
+        ]
+      }
+    }
+  ]
+}

@@ -40,7 +40,7 @@ def per_run(*messages: BaseMessage) -> PerRun:
 
 class ResolvedPrompt(NamedTuple):
     name: str
-    """`prompts.yml` 의 이름입니다. 코드가 그 자리에서 만든 지시는 비어 있고 버전 라벨을 달지 않습니다."""
+    """지시문 묶음의 이름입니다. 코드가 그 자리에서 만든 지시는 비어 있고 버전 라벨을 달지 않습니다."""
     text: str
 
     @property

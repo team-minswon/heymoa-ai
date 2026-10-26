@@ -32,6 +32,7 @@ from heymoa.application.policies.nodes import Effort, NodeSpec
 from heymoa.application.services.live.precision import PrecisionOutcome, select_precision_items
 from heymoa.infrastructure.agent.live.graph import build_live_context_graph
 from heymoa.infrastructure.agent.live.inputs.vectors import QueryVectors
+from heymoa.infrastructure.agent.live.model_io.phrases import LivePhrases
 from heymoa.infrastructure.agent.live.precision import ModelPrecisionJudge
 from heymoa.infrastructure.agent.live.state import (
     PRECISION,
@@ -58,6 +59,7 @@ class LiveContextClassifier(ContextClassifier):
         tokenizer: TokenCodec,
         policy: ClassificationPolicy,
         *,
+        phrases: LivePhrases,
         index: ProposalIndexReader,
         model_observer: LiveClassifierObserver | None = None,
         monotonic: Callable[[], float] = time.perf_counter,
@@ -73,6 +75,7 @@ class LiveContextClassifier(ContextClassifier):
             policy,
             model_spec,
             index,
+            phrases,
             self._model_callbacks,
             vectors=vectors,
             precision=precision,
@@ -240,6 +243,7 @@ def build_live_context_classifier(
     index: ProposalIndexReader,
     tokenizer: TokenCodec | None = None,
     *,
+    phrases: LivePhrases,
     window_lines: int,
     model_observer: LiveClassifierObserver | None = None,
     vectors: QueryVectors | None = None,
@@ -297,17 +301,21 @@ def build_live_context_classifier(
         prompts,
         tokenizer or TiktokenCodec(),
         policy,
+        phrases=phrases,
         index=index,
         model_observer=model_observer,
         vectors=vectors,
-        precision=_precision_judge(models, prompts, precision),
+        precision=_precision_judge(models, prompts, precision, phrases),
     )
 
 
 def _precision_judge(
-    models: ModelRegistry, prompts: PromptSource, spec: PrecisionJudgeSpec | None
+    models: ModelRegistry,
+    prompts: PromptSource,
+    spec: PrecisionJudgeSpec | None,
+    phrases: LivePhrases,
 ) -> ModelPrecisionJudge | None:
     if spec is None or not spec.has_model_judge():
         return None
     model = models.chat_model(spec, max_retries=0, output_token_limit=spec.output_token_limit)
-    return ModelPrecisionJudge(model, spec, prompts)
+    return ModelPrecisionJudge(model, spec, prompts, phrases)

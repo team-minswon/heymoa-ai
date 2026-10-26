@@ -1,0 +1,71 @@
+{
+  "name": "Bento Campaign Budget Finalization",
+  "why": "Catches failures where the assistant reads another note with a similar title or invents conditions from the title alone without reading the body.",
+  "profile": "workspace",
+  "coverage": [
+    "list-then-read"
+  ],
+  "workspace_notes": [
+    {
+      "noteId": "0000000000101",
+      "title": "Bento Campaign Budget Finalization Draft",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-22T00:00:00Z",
+      "hasAnalysis": false
+    },
+    {
+      "noteId": "0000000000102",
+      "title": "Bento Campaign Budget Finalization",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-21T00:00:00Z",
+      "hasAnalysis": false
+    }
+  ],
+  "note_bodies": {
+    "0000000000101": {
+      "title": "Bento Campaign Budget Finalization Draft",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "Minhyeong: The budget and schedule are still undecided."
+      ],
+      "analysis": null
+    },
+    "0000000000102": {
+      "title": "Bento Campaign Budget Finalization",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "Jia: Please don't mix this up with the hiring budget.",
+        "Hyunwoo: The Bento spending limit is 5 million won.",
+        "Gaeun: The 800,000 won contingency is included within the limit."
+      ],
+      "analysis": null
+    }
+  },
+  "turns": [
+    {
+      "user": "Please read Bento Campaign Budget Finalization from the list and tell me the spending limit and whether the contingency is included.",
+      "expect": {
+        "must_mention": [
+          "5 million",
+          "80",
+          [
+            "included",
+            "within the limit"
+          ]
+        ],
+        "tools": [
+          "notes.read"
+        ],
+        "tool_args": {
+          "notes.read": [
+            "N2"
+          ]
+        },
+        "forbid": [
+          "transcripts.search"
+        ],
+        "signals_unknown": false
+      }
+    }
+  ]
+}

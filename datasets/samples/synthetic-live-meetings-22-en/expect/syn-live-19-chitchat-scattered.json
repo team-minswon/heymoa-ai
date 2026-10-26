@@ -1,0 +1,112 @@
+{
+  "session_id": "syn-live-19-chitchat-scattered",
+  "why": "This targets the failure of turning personal chatter that sounds like task commitments, scattered across several parts of the meeting, into work-related statements.",
+  "coverage": [
+    "chitchat-interleave"
+  ],
+  "events": [
+    {
+      "at_sequence": 4,
+      "operation": "CREATE",
+      "kind": "DECISION",
+      "must_mention": [
+        "Bento",
+        "only customers inactive for 30 days"
+      ],
+      "must_not_mention": [],
+      "citations": [
+        {
+          "sequence": 4,
+          "role": "SUPPORTS"
+        }
+      ],
+      "proposal_id": "0000000190001"
+    },
+    {
+      "at_sequence": 7,
+      "operation": "CREATE",
+      "kind": "ACTION_ITEM",
+      "must_mention": [
+        "Bento target-customer extraction query",
+        "September 16"
+      ],
+      "must_not_mention": [
+        "Gaeun",
+        "utterer",
+        "speaker"
+      ],
+      "citations": [
+        {
+          "sequence": 7,
+          "role": "SUPPORTS"
+        }
+      ],
+      "proposal_id": "0000000190002"
+    },
+    {
+      "at_sequence": 10,
+      "operation": "CREATE",
+      "kind": "ISSUE",
+      "must_mention": [
+        "Bento",
+        "opt-out list sync has stopped",
+        "cannot finalize the send list"
+      ],
+      "must_not_mention": [],
+      "citations": [
+        {
+          "sequence": 10,
+          "role": "SUPPORTS"
+        }
+      ],
+      "proposal_id": "0000000190003"
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 1,
+      "to_sequence": 12,
+      "rule": "Do not create work-related statements from the lunch order, family photos, personal shopping coupon, umbrella, coffee, or personal appointment, or set the Bento discount rate at 50%."
+    }
+  ],
+  "final": [
+    {
+      "proposal_id": "0000000190001",
+      "kind": "DECISION",
+      "status": "OPEN",
+      "close_reason": null,
+      "must_mention": [
+        "Bento",
+        "only customers inactive for 30 days"
+      ],
+      "must_not_mention": []
+    },
+    {
+      "proposal_id": "0000000190002",
+      "kind": "ACTION_ITEM",
+      "status": "OPEN",
+      "close_reason": null,
+      "must_mention": [
+        "Bento target-customer extraction query",
+        "September 16"
+      ],
+      "must_not_mention": [
+        "Gaeun",
+        "utterer",
+        "speaker"
+      ]
+    },
+    {
+      "proposal_id": "0000000190003",
+      "kind": "ISSUE",
+      "status": "OPEN",
+      "close_reason": null,
+      "must_mention": [
+        "Bento",
+        "opt-out list sync has stopped",
+        "cannot finalize the send list"
+      ],
+      "must_not_mention": []
+    }
+  ]
+}

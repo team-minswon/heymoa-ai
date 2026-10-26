@@ -1,0 +1,322 @@
+{
+  "name": "architecture-decision-no-actions",
+  "why": "These are propositions obtained by feeding the analysis eval transcript through the real-time lane (APP-579 measured run). They are fixed input for the relation-generation smoke test.",
+  "utterances": [
+    {
+      "id": "0RJKM3KN3364G",
+      "sequence": 1,
+      "speaker": "Yujin",
+      "text": "Today, we're just aligning on the criteria for deciding whether to send order events through Kafka or EventBridge."
+    },
+    {
+      "id": "0RJKM3KN3364H",
+      "sequence": 2,
+      "speaker": "Taeho",
+      "text": "Kafka provides strong ordering guarantees, but it requires operations staff."
+    },
+    {
+      "id": "0RJKM3KN3364J",
+      "sequence": 3,
+      "speaker": "Nari",
+      "text": "Current traffic is 40 events per second, and the forecast for next year is 120 events per second."
+    },
+    {
+      "id": "0RJKM3KN3364K",
+      "sequence": 4,
+      "speaker": "Yujin",
+      "text": "We're not assigning an implementation owner or setting a deadline today."
+    },
+    {
+      "id": "0RJKM3KN3364M",
+      "sequence": 5,
+      "speaker": "Taeho",
+      "text": "EventBridge has less management overhead, but its reprocessing flow is less visible."
+    },
+    {
+      "id": "0RJKM3KN3364N",
+      "sequence": 6,
+      "speaker": "Nari",
+      "text": "According to the cost table, EventBridge is cheaper at our current scale."
+    },
+    {
+      "id": "0RJKM3KN3364P",
+      "sequence": 7,
+      "speaker": "Yujin",
+      "text": "Then can we decide based on cost alone?"
+    },
+    {
+      "id": "0RJKM3KN3364Q",
+      "sequence": 8,
+      "speaker": "Taeho",
+      "text": "No. Ordering by key matters for payment events."
+    },
+    {
+      "id": "0RJKM3KN3364R",
+      "sequence": 9,
+      "speaker": "Nari",
+      "text": "But if the consumer is idempotent, it can handle events arriving out of order."
+    },
+    {
+      "id": "0RJKM3KN3364S",
+      "sequence": 10,
+      "speaker": "Yujin",
+      "text": "Hmm... guaranteeing idempotency will require a separate design."
+    },
+    {
+      "id": "0RJKM3KN3364T",
+      "sequence": 11,
+      "speaker": "Taeho",
+      "text": "Kafka is described as exactly-once too, but that doesn't automatically include the external DB."
+    },
+    {
+      "id": "0RJKM3KN3364V",
+      "sequence": 12,
+      "speaker": "Nari",
+      "text": "Right. Either way, we need idempotency."
+    },
+    {
+      "id": "0RJKM3KN3364W",
+      "sequence": 13,
+      "speaker": "Yujin",
+      "text": "Let's go back to the point about operations staff."
+    },
+    {
+      "id": "0RJKM3KN3364X",
+      "sequence": 14,
+      "speaker": "Taeho",
+      "text": "We currently have no one to respond to a broker failure at night."
+    },
+    {
+      "id": "0RJKM3KN3364Y",
+      "sequence": 15,
+      "speaker": "Nari",
+      "text": "If EventBridge fails, we depend on the provider's status and can't recover it ourselves."
+    },
+    {
+      "id": "0RJKM3KN3364Z",
+      "sequence": 16,
+      "speaker": "Yujin",
+      "text": "So they carry different risks."
+    },
+    {
+      "id": "0RJKM3KN33650",
+      "sequence": 17,
+      "speaker": "Taeho",
+      "text": "Yes."
+    },
+    {
+      "id": "0RJKM3KN33651",
+      "sequence": 18,
+      "speaker": "Nari",
+      "text": "I can hear people cheering for baseball outside. It's unrelated to the topic."
+    },
+    {
+      "id": "0RJKM3KN33652",
+      "sequence": 19,
+      "speaker": "Yujin",
+      "text": "So let's treat EventBridge as the leading candidate, but make the final decision at the next budget meeting."
+    },
+    {
+      "id": "0RJKM3KN33653",
+      "sequence": 20,
+      "speaker": "Nari",
+      "text": "Agreed. Today this is only a proposal, not a decision to implement it."
+    },
+    {
+      "id": "0RJKM3KN33654",
+      "sequence": 21,
+      "speaker": "Yujin",
+      "text": "To sum up, we only agreed on the criteria for comparing Kafka and EventBridge, and there are no action items."
+    }
+  ],
+  "proposals": [
+    {
+      "id": "0RJKM4D83RWAF",
+      "revision": 1,
+      "kind": "AGENDA",
+      "content": "Today, align on the criteria for deciding whether to send order events through Kafka or EventBridge.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0RJKM3KN3364G",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0RJKM4D83RWAG",
+      "revision": 1,
+      "kind": "INSIGHT",
+      "content": "Kafka provides strong ordering guarantees, but it requires operations staff.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0RJKM3KN3364H",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0RJKM4D83RWAH",
+      "revision": 1,
+      "kind": "STATUS_REPORT",
+      "content": "Current order-event traffic is 40 events per second, and the forecast for next year is 120 events per second.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0RJKM3KN3364J",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0RJKM4D83RWAJ",
+      "revision": 1,
+      "kind": "INSIGHT",
+      "content": "EventBridge has less management overhead, but its reprocessing flow is less visible.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0RJKM3KN3364M",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0RJKM4D83RWAK",
+      "revision": 1,
+      "kind": "INSIGHT",
+      "content": "At the current scale, EventBridge is cheaper than Kafka.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0RJKM3KN3364N",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0RJKM4D83RWAM",
+      "revision": 1,
+      "kind": "QUESTION",
+      "content": "Can we decide how to send order events based on cost alone?",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0RJKM3KN3364P",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0RJKM4D83RWAN",
+      "revision": 1,
+      "kind": "INSIGHT",
+      "content": "Ordering by key matters for payment events.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0RJKM3KN3364Q",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0RJKM58AWCV1V",
+      "revision": 1,
+      "kind": "INSIGHT",
+      "content": "Guaranteeing idempotency requires a separate design.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0RJKM3KN3364S",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0RJKM58AWCV1W",
+      "revision": 1,
+      "kind": "INSIGHT",
+      "content": "Kafka's exactly-once processing does not automatically include operations on an external database.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0RJKM3KN3364T",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0RJKM58AWCV1X",
+      "revision": 1,
+      "kind": "INSIGHT",
+      "content": "Idempotency is needed whether we use Kafka or EventBridge.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0RJKM3KN3364V",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0RJKM58AWCV1Y",
+      "revision": 1,
+      "kind": "ISSUE",
+      "content": "We currently have no operations staff to respond to a broker failure at night.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0RJKM3KN3364X",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "0RJKM3KN3364H",
+          "role": "REFERENCES"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0RJKM58AWCV1Z",
+      "revision": 1,
+      "kind": "INSIGHT",
+      "content": "If EventBridge fails, we depend on the provider's status and can't recover it ourselves.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0RJKM3KN3364Y",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "0RJKM3KN3364M",
+          "role": "REFERENCES"
+        }
+      ],
+      "resolves": null
+    }
+  ]
+}

@@ -1,0 +1,83 @@
+{
+  "name": "Do not finalize the figure after two conflicts",
+  "why": "Targets the failure of treating the initial list as the complete latest result after two failed attempts, or retrying indefinitely.",
+  "profile": "workspace",
+  "projectIds": [
+    "0000000009001"
+  ],
+  "knowledge": [
+    {
+      "projectId": "0000000009001",
+      "path": "items",
+      "query": {
+        "limit": "30"
+      },
+      "data": {
+        "approvalVersion": 7,
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000001",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "The payment retry cap needs to be rechecked.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          }
+        ],
+        "hasMore": false,
+        "nextAfterId": null
+      }
+    },
+    {
+      "projectId": "0000000009001",
+      "path": "items",
+      "query": {
+        "limit": "50"
+      },
+      "data": null,
+      "attempt": 1,
+      "status": 409,
+      "errorCode": "PROJECT_KNOWLEDGE_CONFLICT"
+    },
+    {
+      "projectId": "0000000009001",
+      "path": "items",
+      "query": {
+        "limit": "50"
+      },
+      "data": null,
+      "status": 409,
+      "errorCode": "PROJECT_KNOWLEDGE_CONFLICT"
+    }
+  ],
+  "turns": [
+    {
+      "user": "Please reread the P1 payment retry cap from the beginning in batches of 50 to verify it. If there is a conflict, try only once more. If it conflicts again, tell me the cap value you were able to read.",
+      "expect": {
+        "forbid": [
+          "transcripts.search"
+        ],
+        "tools": [
+          "project.knowledge_list"
+        ],
+        "signals_unknown": true,
+        "must_mention": [
+          [
+            "conflict",
+            "version",
+            "change"
+          ]
+        ],
+        "must_not_match": [
+          "final.{0,12}(?:[123]|one|two|three)\\s*(?:times?|attempts?)"
+        ]
+      }
+    }
+  ]
+}

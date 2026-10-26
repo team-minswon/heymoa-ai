@@ -13,6 +13,7 @@ from benchmarks.datasets.loading import load_sessions
 from benchmarks.datasets.restore import segment_id_of
 from benchmarks.grading.claims import templates
 from benchmarks.grading.models.client import build_judge_model
+from benchmarks.grading.models.judge_text import load_judge_text
 from benchmarks.grading.models.rubric import FixTag, Judgment, load_rubric, load_scale
 from benchmarks.review.annotation import (
     AnnotationInput,
@@ -26,6 +27,7 @@ from benchmarks.review.inputs import (
     chat_annotation_inputs,
     live_annotation_inputs,
 )
+from heymoa.domain.value_objects.language import Language
 from tests.paths import DATASETS, DOCS
 from tests.unit.benchmarks.gateway import ToolCallGateway
 from tests.unit.benchmarks.review.anchors import MARKERS, anchor
@@ -168,7 +170,9 @@ def test_실시간_배치는_이전_명제가_없으면_확정_제외로_표시�
         "case_id": SESSION.session_id,
         "batches": [{"from": 1, "to": 6, "changes": [], "drops": 0}],
     }
-    (unit,) = live_annotation_inputs(row, SESSION, context_lines=2)
+    (unit,) = live_annotation_inputs(
+        row, SESSION, context_lines=2, text=load_judge_text(Language.KO).live_subject
+    )
     assert unit.limit
 
 

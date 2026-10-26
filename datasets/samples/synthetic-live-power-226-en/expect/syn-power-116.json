@@ -1,0 +1,75 @@
+{
+  "coverage": [
+    "power-paired-correctness",
+    "decision",
+    "reaffirm",
+    "speakerless-turn",
+    "multi-batch"
+  ],
+  "events": [
+    {
+      "at_sequence": 2,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 2
+        }
+      ],
+      "kind": "DECISION",
+      "must_mention": [
+        "inventory replenishment distribution order",
+        "separate storage",
+        "October 21"
+      ],
+      "must_not_mention": [],
+      "operation": "CREATE",
+      "proposal_id": "0000000000116"
+    },
+    {
+      "at_sequence": 54,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 54
+        },
+        {
+          "role": "REFERENCES",
+          "sequence": 2
+        }
+      ],
+      "kind": "DECISION",
+      "must_mention": [
+        "inventory replenishment distribution order",
+        "separate storage",
+        "October 21"
+      ],
+      "must_not_mention": [],
+      "operation": "REAFFIRM",
+      "proposal_id": "0000000000116"
+    }
+  ],
+  "final": [
+    {
+      "close_reason": null,
+      "kind": "DECISION",
+      "must_mention": [
+        "inventory replenishment distribution order",
+        "separate storage",
+        "October 21"
+      ],
+      "must_not_mention": [],
+      "proposal_id": "0000000000116",
+      "status": "OPEN"
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 1,
+      "reject_unexpected": true,
+      "rule": "Do not turn surrounding agenda items into propositions or transfer a subject, figure, or status to another proposition.",
+      "to_sequence": 54
+    }
+  ],
+  "session_id": "syn-power-116",
+  "why": "Measures the independent paired correctness of REAFFIRM and DECISION in a speakerless-turn context."
+}

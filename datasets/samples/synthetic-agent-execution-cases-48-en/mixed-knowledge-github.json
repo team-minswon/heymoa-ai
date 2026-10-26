@@ -1,0 +1,147 @@
+{
+  "name": "Rationale for the discount decision and repository issues",
+  "why": "Checks whether the answer distinguishes the two sources when a single request combines a detailed lookup of approved knowledge with a GitHub search.",
+  "profile": "workspace",
+  "coverage": [
+    "mixed-call"
+  ],
+  "projectIds": [
+    "0000000009001"
+  ],
+  "workspace_notes": [],
+  "note_bodies": {},
+  "search_hits": [],
+  "knowledge": [
+    {
+      "projectId": "0000000009001",
+      "path": "items",
+      "query": {},
+      "data": {
+        "approvalVersion": 7,
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000001",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "The annual discount cap for Orbit is 12%.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000000000111"
+            ]
+          }
+        ],
+        "hasMore": false,
+        "nextAfterId": null
+      }
+    },
+    {
+      "projectId": "0000000009001",
+      "path": "items/0000000000001",
+      "query": {},
+      "data": {
+        "approvalVersion": 7,
+        "item": {
+          "reference": {
+            "type": "APPROVED",
+            "itemId": "0000000000001",
+            "revision": 1
+          },
+          "kind": "DECISION",
+          "content": "The annual discount cap for Orbit is 12%.",
+          "current": true,
+          "taskStatus": null,
+          "assignee": null,
+          "due": null,
+          "evidence": [
+            "0000000000111"
+          ]
+        },
+        "relations": {
+          "items": [],
+          "hasMore": false,
+          "nextAfterId": null
+        },
+        "evidence": {
+          "items": [
+            {
+              "id": "0000000000111",
+              "noteId": "0000000007001",
+              "segmentId": "0000000001111",
+              "text": "Eunji: Let's not let the annual discount exceed 12%.",
+              "originalProposalRef": null
+            }
+          ],
+          "hasMore": false,
+          "nextAfterId": null
+        }
+      }
+    }
+  ],
+  "turns": [
+    {
+      "user": "Show me which statement the discount cap decision was based on. While you're at it, check whether heymoa-server has any discount-related issues.",
+      "expect": {
+        "tools": [
+          "project.knowledge_detail",
+          "github.search_issues"
+        ],
+        "must_mention": [
+          "12%",
+          "58",
+          [
+            "open",
+            "open",
+            "in progress"
+          ]
+        ],
+        "forbid": [
+          "transcripts.search"
+        ]
+      }
+    }
+  ],
+  "integrations": [
+    "github"
+  ],
+  "external": [
+    {
+      "match": [
+        "GET",
+        "/user/repos"
+      ],
+      "json": [
+        {
+          "full_name": "heymoa/heymoa-agent",
+          "private": true
+        },
+        {
+          "full_name": "heymoa/heymoa-server",
+          "private": true
+        }
+      ]
+    },
+    {
+      "match": [
+        "GET",
+        "/search/issues",
+        "%ED%95%A0%EC%9D%B8"
+      ],
+      "json": {
+        "items": [
+          {
+            "number": 58,
+            "title": "Annual discount calculation rounding error",
+            "state": "open",
+            "html_url": "https://github.com/heymoa/heymoa-server/issues/58"
+          }
+        ]
+      }
+    }
+  ]
+}

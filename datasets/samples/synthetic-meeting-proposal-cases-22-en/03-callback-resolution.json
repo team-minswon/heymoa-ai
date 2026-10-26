@@ -1,0 +1,83 @@
+{
+  "name": "Decision to resolve missed notifications",
+  "why": "Checks whether one side of a valid back-and-forth relationship between the background and the solution is deleted as a duplicate.",
+  "utterances": [
+    {
+      "id": "0000000HQEVZH",
+      "sequence": 1,
+      "speaker": "Jeongu",
+      "text": "MediPing notifications are missed when there is a temporary callback timeout."
+    },
+    {
+      "id": "0000000HQEVZJ",
+      "sequence": 2,
+      "speaker": "Jeongu",
+      "text": "To prevent those missed notifications, we've decided to retry once 30 seconds after a timeout."
+    },
+    {
+      "id": "0000000HQEVZK",
+      "sequence": 3,
+      "speaker": "Daeun",
+      "text": "Opt-out notifications aren't eligible for retry."
+    },
+    {
+      "id": "0000000HQEVZM",
+      "sequence": 4,
+      "speaker": "Hyejin",
+      "text": "I agree with the condition that only temporary failures are eligible."
+    },
+    {
+      "id": "0000000HQEVZN",
+      "sequence": 5,
+      "speaker": "Daeun",
+      "text": "And we'll keep the deduplication key."
+    }
+  ],
+  "proposals": [
+    {
+      "id": "0000000HQEWYS",
+      "revision": 1,
+      "kind": "ISSUE",
+      "content": "MediPing notifications are missed due to a temporary callback timeout.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQEVZH",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000HQEWYT",
+      "revision": 1,
+      "kind": "DECISION",
+      "content": "To prevent missed notifications caused by timeouts, retry once after 30 seconds.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQEVZJ",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000HQEWYV",
+      "revision": 1,
+      "kind": "STATUS_REPORT",
+      "content": "Opt-out notifications are excluded from retries.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQEVZK",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    }
+  ]
+}

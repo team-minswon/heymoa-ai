@@ -23,6 +23,7 @@ from benchmarks.experiment.recording import Row
 from benchmarks.grading.claims.judging import ClaimSeat
 from benchmarks.grading.grades import RuleCheckLog, RuleCheckRecord
 from benchmarks.grading.models.judge import Subject
+from benchmarks.grading.models.judge_text import JudgeText
 from benchmarks.grading.rule_checks import RuleCheck, Verdict
 from benchmarks.live.checks import check_session
 from benchmarks.live.expectations import SessionExpectation
@@ -47,6 +48,7 @@ from benchmarks.project.claims import project_relation_units
 from benchmarks.project.relation_checks import check_relation_row
 from benchmarks.project.subjects import project_relation_subjects
 from benchmarks.settings import GradingSettings
+from heymoa.domain.value_objects.language import Language
 
 __all__ = [
     "RUBRIC_OF",
@@ -84,14 +86,16 @@ class RuleExecutionReceipt:
     records: tuple[RuleCheckRecord, ...]
 
 
-def subjects_of(workflow: Workflow, grading: GradingSettings) -> SubjectsOf:
-    """자리마다 기록 한 줄을 판정 단위로 푸는 법입니다."""
+def subjects_of(workflow: Workflow, grading: GradingSettings, text: JudgeText) -> SubjectsOf:
+    """자리마다 기록 한 줄을 판정 단위로 푸는 법입니다. `text` 는 판정자가 읽는 언어의 문구입니다."""
     by_workflow: dict[Workflow, SubjectsOf] = {
         Workflow.ANALYSIS: analysis_subjects,
-        Workflow.CHAT: chat_subjects,
-        Workflow.LIVE: partial(live_subjects, context_lines=grading.live_context_lines),
-        Workflow.MEETING_SUMMARY: summary_subjects,
-        Workflow.SUMMARY_LOSS: summary_units,
+        Workflow.CHAT: partial(chat_subjects, text=text.chat_subject),
+        Workflow.LIVE: partial(
+            live_subjects, context_lines=grading.live_context_lines, text=text.live_subject
+        ),
+        Workflow.MEETING_SUMMARY: partial(summary_subjects, text=text.meeting_subject),
+        Workflow.SUMMARY_LOSS: partial(summary_units, text=text.meeting_subject),
         Workflow.PROJECT_RELATION: project_relation_subjects,
     }
     return by_workflow[workflow]
@@ -101,12 +105,17 @@ def load_rule_layer(
     workflow: Workflow,
     dataset: str,
     datasets: Path,
+    language: Language,
 ) -> RuleLayer:
-    """자리의 규칙 층입니다. 기대값을 데이터셋에서 따로 읽는 자리(채팅·실시간)는 여기서 한 번 읽습니다."""
+    """자리의 규칙 층입니다. 기대값을 데이터셋에서 따로 읽는 자리(채팅·실시간)는 여기서 한 번 읽습니다.
+
+    Args:
+        language: 실행 manifest 의 언어입니다. 채팅 정답 회수가 부재 표현 표를 고릅니다.
+    """
     samples = datasets / "samples" / load_card(dataset, root=datasets).name
     loaders: dict[Workflow, Callable[[], RuleLayer]] = {
         Workflow.ANALYSIS: lambda: _no_rule_layer,
-        Workflow.CHAT: lambda: partial(_chat_checks, load_chat_expectations(samples)),
+        Workflow.CHAT: lambda: partial(_chat_checks, load_chat_expectations(samples), language),
         Workflow.LIVE: lambda: partial(
             _live_checks,
             load_live_expectations(samples / _EXPECT),
@@ -143,18 +152,23 @@ def record_rule_checks(
     return RuleExecutionReceipt(tuple(recorded))
 
 
-def load_claim_seat(workflow: Workflow, dataset: str, datasets: Path) -> ClaimSeat:
+def load_claim_seat(workflow: Workflow, dataset: str, datasets: Path, text: JudgeText) -> ClaimSeat:
     """자리의 주장 판정 단위입니다. 비운 자리는 주장 판정을 하지 않습니다.
+
+    `text` 는 판정자가 읽는 언어의 문구입니다. 회의 요약 근거의 화자 미상 머리를 여기서 고릅니다.
 
     옛 분석 자리는 실행기가 돌리지 않고, 프로젝트 개념 요약은 과제 2 의 근거 범위 문장이 승인 지식을 정의하지 않아
     비워 둡니다. 회의 요약의 기준 요약은 데이터셋 색인의 참조 절에서 읽습니다.
     """
+    unknown = text.meeting_subject.unknown_speaker
     seats: dict[Workflow, Callable[[], ClaimSeat]] = {
         Workflow.CHAT: lambda: ClaimSeat(statements=chat_statements),
         Workflow.LIVE: lambda: ClaimSeat(statements=live_statements),
         Workflow.MEETING_SUMMARY: lambda: ClaimSeat(
-            statements=summary_statements,
-            loss=partial(summary_loss, _load_references(dataset, datasets)),
+            statements=partial(summary_statements, unknown_speaker=unknown),
+            loss=partial(
+                summary_loss, _load_references(dataset, datasets), unknown_speaker=unknown
+            ),
         ),
         Workflow.SUMMARY_LOSS: lambda: ClaimSeat(
             statements=summary_claims,
@@ -179,10 +193,10 @@ def _meeting_checks(row: Row, case: MeetingCase) -> tuple[RuleCheck, ...]:
 
 
 def _chat_checks(
-    expectations: Mapping[str, Expectation], row: Row, case: object
+    expectations: Mapping[str, Expectation], language: Language, row: Row, case: object
 ) -> tuple[RuleCheck, ...]:
     """케이스 기대 대조와 턴마다의 정답 회수입니다. 케이스를 못 읽은 줄은 정답 회수를 판정하지 않습니다."""
-    answers = check_answers(row, case) if isinstance(case, ChatCase) else ()
+    answers = check_answers(row, case, language) if isinstance(case, ChatCase) else ()
     return (*_to_checks(check_case(row, expectations.get(row["case_id"]))), *answers)
 
 

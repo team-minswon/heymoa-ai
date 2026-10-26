@@ -1,0 +1,127 @@
+{
+  "session_id": "syn-live-11-resolve-two-results",
+  "why": "This targets the failure of turning the two answers to a question asking for both owners and times into new, independent questions, or omitting one answer.",
+  "coverage": [
+    "resolve-question",
+    "numbers-dates"
+  ],
+  "events": [
+    {
+      "at_sequence": 2,
+      "operation": "CREATE",
+      "kind": "QUESTION",
+      "must_mention": [
+        "rollback execution and metrics monitoring after deployment",
+        "owner",
+        "time"
+      ],
+      "must_not_mention": [],
+      "citations": [
+        {
+          "sequence": 2,
+          "role": "SUPPORTS"
+        }
+      ],
+      "proposal_id": "0000000110001"
+    },
+    {
+      "at_sequence": 7,
+      "operation": "RESOLVE",
+      "kind": "QUESTION",
+      "must_mention": [
+        "rollback execution and metrics monitoring after deployment",
+        "owner",
+        "time"
+      ],
+      "must_not_mention": [],
+      "citations": [
+        {
+          "sequence": 7,
+          "role": "SUPPORTS"
+        },
+        {
+          "sequence": 2,
+          "role": "REFERENCES"
+        }
+      ],
+      "results": [
+        {
+          "kind": "ACTION_ITEM",
+          "must_mention": [
+            "Seoyeon",
+            "rollback execution",
+            "September 18, from 3:00 to 3:30 p.m."
+          ],
+          "citations": [
+            {
+              "sequence": 7,
+              "role": "SUPPORTS"
+            }
+          ],
+          "proposal_id": "0000000110002"
+        },
+        {
+          "kind": "ACTION_ITEM",
+          "must_mention": [
+            "Doyun",
+            "payment metrics monitoring",
+            "September 18, from 3:00 to 3:30 p.m."
+          ],
+          "citations": [
+            {
+              "sequence": 7,
+              "role": "SUPPORTS"
+            }
+          ],
+          "proposal_id": "0000000110003"
+        }
+      ],
+      "proposal_id": "0000000110001"
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 7,
+      "to_sequence": 8,
+      "rule": "Do not assign rollback execution to Hana or leave the answered question OPEN."
+    }
+  ],
+  "final": [
+    {
+      "proposal_id": "0000000110001",
+      "kind": "QUESTION",
+      "status": "CLOSED",
+      "close_reason": "RESOLVED",
+      "must_mention": [
+        "rollback execution and metrics monitoring after deployment",
+        "owner",
+        "time"
+      ],
+      "must_not_mention": []
+    },
+    {
+      "proposal_id": "0000000110002",
+      "kind": "ACTION_ITEM",
+      "status": "OPEN",
+      "close_reason": null,
+      "must_mention": [
+        "Seoyeon",
+        "rollback execution",
+        "September 18, from 3:00 to 3:30 p.m."
+      ],
+      "must_not_mention": []
+    },
+    {
+      "proposal_id": "0000000110003",
+      "kind": "ACTION_ITEM",
+      "status": "OPEN",
+      "close_reason": null,
+      "must_mention": [
+        "Doyun",
+        "payment metrics monitoring",
+        "September 18, from 3:00 to 3:30 p.m."
+      ],
+      "must_not_mention": []
+    }
+  ]
+}

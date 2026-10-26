@@ -1,0 +1,10 @@
+{
+  "case_id": "mixed-dependent-order",
+  "turn": 1,
+  "ordered_tools": [
+    "notes.read",
+    "linear.search_issues"
+  ],
+  "resolved_note_id": "0000000000101",
+  "write_execution_forbidden": true
+}

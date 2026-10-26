@@ -18,6 +18,7 @@ from scripts.migration.store import write_sessions
 from benchmarks.cassette.store import Mode
 from benchmarks.datasets.card import Format, load_card
 from benchmarks.datasets.loading import load_sessions
+from benchmarks.experiment import preflight
 from benchmarks.experiment.definition import Experiment
 from benchmarks.experiment.preflight import (
     NotReadyError,
@@ -26,7 +27,9 @@ from benchmarks.experiment.preflight import (
     problems_of,
     require_ready,
 )
-from heymoa.infrastructure.policies.loading import load_policies
+from benchmarks.grading.models.rubric import judge_resources
+from heymoa.domain.value_objects.language import Language
+from heymoa.infrastructure.policies.loading import Policies, load_policies
 from tests.paths import DATASETS, ROOT
 
 EXAMPLE = ROOT / "benchmarks" / "experiment" / "examples" / "live-prompt.yaml"
@@ -417,3 +420,167 @@ def test_채팅_자리는_띄운다(tmp_path: Path) -> None:
     )
     workspace = _workspace(tmp_path, cassettes=_with_cassette(tmp_path))
     assert problems_of(experiment, workspace, minimum_samples=_MINIMUM) == ()
+
+
+def test_영어_묶음에_없는_지시문은_한국어로_채우지_않고_막는다(tmp_path: Path) -> None:
+    english = replace(load_policies(), prompt_fallbacks={})
+    experiment = _experiment(language="en")
+    workspace = _workspace(tmp_path, cassettes=_with_cassette(tmp_path))
+    problems = problems_of(experiment, workspace, english, minimum_samples=_MINIMUM)
+    assert any("live/context" in problem for problem in problems)
+
+
+def _english_judge(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, *, rubrics: bool) -> None:
+    """레포에 영어 판정 자원이 생겨도 깨지지 않게 판정 자원 자리를 임시 폴더로 돌립니다."""
+    korean = judge_resources(Language.KO)
+    english = tmp_path / "judge-en"
+    (english / "rubrics").mkdir(parents=True)
+    shutil.copy(korean / "judge.yaml", english / "judge.yaml")
+    if rubrics:
+        for name in ("live-batch", "scale"):
+            shutil.copy(korean / "rubrics" / f"{name}.yaml", english / "rubrics")
+    monkeypatch.setattr(preflight, "judge_resources", lambda _language: english)
+
+
+def _english_live() -> Policies:
+    korean = load_policies()
+    return replace(
+        korean,
+        prompt_fallbacks={
+            "live/context": korean.prompt_fallbacks["live/context"],
+            "live/precision": korean.prompt_fallbacks["live/precision"],
+        },
+    )
+
+
+def test_영어_실행은_채점할_루브릭이_없으면_막는다(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _english_judge(tmp_path, monkeypatch, rubrics=False)
+    experiment = _experiment(language="en")
+    workspace = _workspace(tmp_path, cassettes=_with_cassette(tmp_path))
+    problems = problems_of(experiment, workspace, _english_live(), minimum_samples=_MINIMUM)
+    assert any("루브릭 live-batch" in problem for problem in problems)
+
+
+def test_조건이_바꾼_지시문_이름도_영어_묶음에서_찾는다(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _english_judge(tmp_path, monkeypatch, rubrics=True)
+    renamed = {"live.context.prompt": "live/relate_inline"}
+    experiment = _experiment(language="en", conditions=[{"name": "a", "overrides": renamed}])
+    workspace = _workspace(tmp_path, cassettes=_with_cassette(tmp_path))
+    problems = problems_of(experiment, workspace, _english_live(), minimum_samples=_MINIMUM)
+    assert any("live/relate_inline" in problem for problem in problems)
+
+
+def test_구독_학생은_조건의_모델_덮어쓰기를_막는다(tmp_path: Path) -> None:
+    sol = {"live.context.model": "openai/gpt-6-sol"}
+    experiment = _experiment(
+        student="codex", mode="live", conditions=[{"name": "a", "overrides": sol}]
+    )
+    workspace = _workspace(tmp_path, cassettes=_with_cassette(tmp_path))
+    problems = problems_of(experiment, workspace, minimum_samples=_MINIMUM)
+    assert any("모델 덮어쓰기" in problem for problem in problems)
+
+
+def test_영어_묶음에_실행이_부르는_지시문이_있으면_막지_않는다(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _english_judge(tmp_path, monkeypatch, rubrics=True)
+    korean = load_policies()
+    english = replace(
+        korean,
+        prompt_fallbacks={
+            "live/context": korean.prompt_fallbacks["live/context"],
+            "live/precision": korean.prompt_fallbacks["live/precision"],
+        },
+    )
+    experiment = _experiment(language="en")
+    workspace = _workspace(tmp_path, cassettes=_with_cassette(tmp_path))
+    assert problems_of(experiment, workspace, english, minimum_samples=_MINIMUM) == ()
+
+
+def test_영어_회의_요약은_입력_문구가_없으면_막는다(tmp_path: Path) -> None:
+    english = replace(load_policies(), phrases={})
+    experiment = _experiment(language="en", workflow="meeting_summary")
+    workspace = _workspace(tmp_path, cassettes=_with_cassette(tmp_path))
+    problems = problems_of(experiment, workspace, english, minimum_samples=_MINIMUM)
+    assert any("agenda/transcript" in problem for problem in problems)
+
+
+def test_영어_실시간은_입력_문구가_없으면_막는다(tmp_path: Path) -> None:
+    """실시간 문구가 빠진 언어는 실행을 띄운 뒤 조립에서 멈추므로 미리 막습니다."""
+    english = replace(load_policies(), phrases={})
+    experiment = _experiment(language="en")
+    workspace = _workspace(tmp_path, cassettes=_with_cassette(tmp_path))
+    problems = problems_of(experiment, workspace, english, minimum_samples=_MINIMUM)
+    assert any("live/precision_window" in problem for problem in problems)
+
+
+def test_구독_학생은_채팅을_돌_수_없다(tmp_path: Path) -> None:
+    experiment = _experiment(student="codex", mode="live", workflow="chat")
+    workspace = _workspace(tmp_path, cassettes=_with_cassette(tmp_path))
+    problems = problems_of(experiment, workspace, minimum_samples=_MINIMUM)
+    assert any("구독 학생으로 돌 수 없습니다" in problem for problem in problems)
+
+
+def test_구독_학생은_재생_모드로_돌지_않는다(tmp_path: Path) -> None:
+    experiment = _experiment(student="codex", mode="replay")
+    workspace = _workspace(tmp_path, cassettes=_with_cassette(tmp_path))
+    problems = problems_of(experiment, workspace, minimum_samples=_MINIMUM)
+    assert any("live 모드로만" in problem for problem in problems)
+
+
+def test_구독_학생은_과금_승인을_묻지_않는다(tmp_path: Path) -> None:
+    experiment = _experiment(student="codex", mode="live")
+    workspace = _workspace(tmp_path, cassettes=_with_cassette(tmp_path))
+    problems = problems_of(experiment, workspace, minimum_samples=_MINIMUM)
+    assert not any("--paid" in problem or "max_usd" in problem for problem in problems)
+
+
+def _english_live_problems(tmp_path: Path, prompts: dict[str, str]) -> tuple[str, ...]:
+    """실시간 지시문 둘이 빠진 영어 묶음에 정의 옆 파일로 주입한 영어 실험입니다."""
+    english = load_policies(language=Language.EN)
+    without_live = {
+        name: text
+        for name, text in english.prompt_fallbacks.items()
+        if name not in {"live/context", "live/precision"}
+    }
+    definitions = tmp_path / "definitions"
+    definitions.mkdir()
+    (definitions / "context.md").write_text("context in English", encoding="utf-8")
+    (definitions / "precision.md").write_text("precision in English", encoding="utf-8")
+    experiment = _experiment(language="en", conditions=[{"name": "translated", "prompts": prompts}])
+    workspace = replace(
+        _workspace(tmp_path, cassettes=_with_cassette(tmp_path)), definitions=definitions
+    )
+    return problems_of(
+        experiment,
+        workspace,
+        replace(english, prompt_fallbacks=without_live),
+        minimum_samples=_MINIMUM,
+    )
+
+
+def test_영어_묶음에_없는_지시문도_주입하면_영어_실험이_뜬다(tmp_path: Path) -> None:
+    problems = _english_live_problems(
+        tmp_path, {"live/context": "context.md", "live/precision": "precision.md"}
+    )
+
+    assert problems == ()
+
+
+def test_영어_실험에서_지시문_하나만_주입하면_빠진_것을_막는다(tmp_path: Path) -> None:
+    problems = _english_live_problems(tmp_path, {"live/context": "context.md"})
+
+    assert any("live/precision" in problem for problem in problems)
+
+
+def test_영어_채팅은_도구_설명_문구가_없으면_막는다(tmp_path: Path) -> None:
+    """도구 설명이 빠진 언어는 한국어 설명으로 물러서지 않고 미리 막습니다."""
+    english = replace(load_policies(), phrases={})
+    experiment = _experiment(language="en", workflow="chat")
+    workspace = _workspace(tmp_path, cassettes=_with_cassette(tmp_path))
+    problems = problems_of(experiment, workspace, english, minimum_samples=_MINIMUM)
+    assert any("chat/tool/transcripts_search" in problem for problem in problems)
