@@ -1,0 +1,49 @@
+{
+  "dataset": "synthetic-live-power-226",
+  "meeting_type": "synthetic_team_meeting",
+  "participants": [
+    "Moderator",
+    "Reviewer",
+    "Maru"
+  ],
+  "session_id": "syn-power-040",
+  "speaker_state": "NAMED",
+  "utterances": [
+    {
+      "finalized_after_ms": 4000,
+      "sequence": 1,
+      "speaker": "Moderator",
+      "text": "I'll review the notification delivery review process work separately from the surrounding agenda items."
+    },
+    {
+      "finalized_after_ms": 8000,
+      "sequence": 2,
+      "speaker": "Maru",
+      "text": "In the notification delivery review process work, the recurrence count fell when the review interval was lengthened."
+    },
+    {
+      "finalized_after_ms": 12000,
+      "sequence": 3,
+      "speaker": "Reviewer",
+      "text": "The reservation change review process work is similar, but I won't mix it with what was finalized for the notification delivery review process this time."
+    },
+    {
+      "finalized_after_ms": 16000,
+      "sequence": 4,
+      "speaker": "Maru",
+      "text": "Please keep the opposing view on the reservation change review process agenda item in a separate record."
+    },
+    {
+      "finalized_after_ms": 20000,
+      "sequence": 5,
+      "speaker": "Reviewer",
+      "text": "Last week's inquiry classification is unrelated to what was finalized for the notification delivery review process work."
+    },
+    {
+      "finalized_after_ms": 24000,
+      "sequence": 6,
+      "speaker": "Maru",
+      "text": "I retract what we confirmed earlier about the notification delivery review process work."
+    }
+  ]
+}

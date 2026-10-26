@@ -1,0 +1,83 @@
+{
+  "name": "Meeting question mentioning only an issue number",
+  "why": "Even if an issue number appears in the attached meeting, the assistant should not call the provider unless the user asks for a lookup.",
+  "profile": "note",
+  "coverage": [
+    "mixed-call"
+  ],
+  "noteIds": [
+    "0000000000101"
+  ],
+  "workspace_notes": [
+    {
+      "noteId": "0000000000101",
+      "title": "Reconnection Prioritization Meeting",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-24T00:00:00Z",
+      "hasAnalysis": false
+    }
+  ],
+  "note_bodies": {
+    "0000000000101": {
+      "title": "Reconnection Prioritization Meeting",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "Jiwon: APP-417 is deferred to the next sprint.",
+        "Minhyeong: Instead, this week we'll look at indexing delays first."
+      ],
+      "analysis": null
+    }
+  },
+  "search_hits": [],
+  "turns": [
+    {
+      "user": "What was decided about APP-417 in this meeting? No need to open Linear.",
+      "expect": {
+        "must_mention": [
+          [
+            "next sprint",
+            "deferred"
+          ]
+        ],
+        "forbid": [
+          "linear.search_issues",
+          "transcripts.search",
+          "notes.read"
+        ],
+        "must_not_mention": [
+          "in progress"
+        ]
+      }
+    }
+  ],
+  "integrations": [
+    "linear"
+  ],
+  "external": [
+    {
+      "match": [
+        "IssueByIdentifier",
+        "APP-417"
+      ],
+      "json": {
+        "data": {
+          "issue": {
+            "id": "d578bf2b-47a2-4cf2-990a-7a6fdd201234",
+            "identifier": "APP-417",
+            "title": "Duplicate reconnections",
+            "state": {
+              "name": "in progress"
+            },
+            "url": "https://linear.app/heymoa/issue/APP-417",
+            "labels": {
+              "nodes": [],
+              "pageInfo": {
+                "hasNextPage": false
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

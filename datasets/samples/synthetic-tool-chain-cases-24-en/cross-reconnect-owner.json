@@ -1,0 +1,77 @@
+{
+  "name": "August Week 2 Sprint Meeting",
+  "why": "Catches failures where only one of the two notes is read, causing the owner or scope before and after the change to be mixed up.",
+  "profile": "workspace",
+  "coverage": [
+    "cross-note-compare"
+  ],
+  "workspace_notes": [
+    {
+      "noteId": "0000000000101",
+      "title": "August Week 1 Sprint Meeting",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-22T00:00:00Z",
+      "hasAnalysis": false
+    },
+    {
+      "noteId": "0000000000102",
+      "title": "August Week 2 Sprint Meeting",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-21T00:00:00Z",
+      "hasAnalysis": false
+    }
+  ],
+  "note_bodies": {
+    "0000000000101": {
+      "title": "August Week 1 Sprint Meeting",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "Minhyung: Jiwon is handling the reconnection cleanup through Friday.",
+        "Sora: I'll handle the search index."
+      ],
+      "analysis": null
+    },
+    "0000000000102": {
+      "title": "August Week 2 Sprint Meeting",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "Jiwon: I'm handing reconnection over to Sora through next Wednesday.",
+        "Sora: Yes, I'll take it. Jiwon, please continue with the search index."
+      ],
+      "analysis": null
+    }
+  },
+  "turns": [
+    {
+      "user": "Please read both the August Week 1 and August Week 2 Sprint Meetings and compare how the owner and deadline for reconnection changed.",
+      "expect": {
+        "must_mention": [
+          "Jiwon",
+          "Sora",
+          "Friday",
+          "Wednesday"
+        ],
+        "tools": [
+          "notes.read"
+        ],
+        "tool_args": {
+          "notes.read": [
+            "N1"
+          ]
+        },
+        "forbid": [],
+        "signals_unknown": false,
+        "pairs": [
+          [
+            "Week 1",
+            "Jiwon"
+          ],
+          [
+            "Week 2",
+            "Sora"
+          ]
+        ]
+      }
+    }
+  ]
+}

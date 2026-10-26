@@ -1,0 +1,89 @@
+{
+  "name": "Hospital notification review with mostly unlabeled speakers",
+  "why": "Checks whether decisions and follow-up tasks from the many utterances without speaker labels are dropped or attributed to the only named speaker.",
+  "utterances": [
+    {
+      "id": "0000000T7AGN1",
+      "sequence": 1,
+      "speaker": "unknown",
+      "text": "The appointment change notification still shows the old time."
+    },
+    {
+      "id": "0000000T7AGN2",
+      "sequence": 2,
+      "speaker": "unknown",
+      "text": "Let's create the change notification by rechecking the latest appointment time."
+    },
+    {
+      "id": "0000000T7AGN3",
+      "sequence": 3,
+      "speaker": "unknown",
+      "text": "That lookup update is due Friday, with no owner assigned. We haven't decided who will handle it yet."
+    },
+    {
+      "id": "0000000T7AGN4",
+      "sequence": 4,
+      "speaker": "Hyejin",
+      "text": "I only passed along the screenshot I got from the hospital."
+    },
+    {
+      "id": "0000000T7AGN5",
+      "sequence": 5,
+      "speaker": "unknown",
+      "text": "The appointment cancellation notification is out of scope this time."
+    },
+    {
+      "id": "0000000T7AGN6",
+      "sequence": 6,
+      "speaker": "unknown",
+      "text": "So we've set only the deadline and will confirm the owner later."
+    }
+  ],
+  "proposals": [
+    {
+      "id": "0000000T7AHM9",
+      "revision": 1,
+      "kind": "ISSUE",
+      "content": "The appointment change notification still shows the old time.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7AGN1",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7AHMA",
+      "revision": 1,
+      "kind": "DECISION",
+      "content": "Let's create the change notification by rechecking the latest appointment time.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7AGN2",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7AHMB",
+      "revision": 1,
+      "kind": "ACTION_ITEM",
+      "content": "The update to recheck the latest appointment time is due Friday, with no owner assigned.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7AGN3",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    }
+  ]
+}

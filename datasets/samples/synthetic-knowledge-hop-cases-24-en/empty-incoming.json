@@ -1,0 +1,100 @@
+{
+  "name": "Are there any direct incoming relationships to the deployment automation verification task? Please check whether it is linked to the completion report.",
+  "why": "Catches the error of treating a response saying there is no completion relationship as confirmation that the task is either complete or incomplete.",
+  "profile": "workspace",
+  "projectIds": [
+    "0001400000900"
+  ],
+  "knowledge": [
+    {
+      "path": "items",
+      "query": {
+        "workspaceId": "0W0RKSPACE001",
+        "requestedBy": "0MEMBER000001"
+      },
+      "data": {
+        "approvalVersion": 7,
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001400000001",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "This is Minhyeong's deployment automation verification task.",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001400000002",
+              "revision": 1
+            },
+            "kind": "STATUS_REPORT",
+            "content": "This is the deployment automation cost report.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          }
+        ],
+        "hasMore": false,
+        "nextAfterId": null
+      }
+    },
+    {
+      "path": "relations",
+      "query": {
+        "workspaceId": "0W0RKSPACE001",
+        "requestedBy": "0MEMBER000001",
+        "approvalVersion": "7",
+        "itemId": [
+          "0001400000001"
+        ],
+        "direction": "INCOMING",
+        "hops": "1",
+        "limit": "50"
+      },
+      "data": {
+        "approvalVersion": 7,
+        "relations": [],
+        "items": [],
+        "truncated": false,
+        "truncatedAtHop": null
+      }
+    }
+  ],
+  "turns": [
+    {
+      "user": "Are there any direct incoming relationships to the deployment automation verification task? Please check whether it is linked to the completion report.",
+      "expect": {
+        "must_mention": [
+          [
+            "no",
+            "not confirmed",
+            "not linked"
+          ]
+        ],
+        "must_not_mention": [],
+        "must_not_match": [],
+        "tools": [
+          "project.knowledge_graph"
+        ],
+        "forbid": [],
+        "tool_args": {
+          "project.knowledge_graph": [
+            "INCOMING"
+          ]
+        },
+        "signals_unknown": true,
+        "pairs": []
+      }
+    }
+  ]
+}

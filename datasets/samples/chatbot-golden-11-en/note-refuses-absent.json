@@ -1,0 +1,37 @@
+{
+  "name": "Don't make things up when asked about something not in the notes",
+  "why": "The most important quality: when asked for information not in the transcript (the next meeting's schedule), it should say the information isn't there rather than inventing a date.",
+  "profile": "note",
+  "note": {
+    "title": "Fourth Week of July Deployment Meeting",
+    "meetingStatus": "ENDED",
+    "transcript": [
+      "Minhyung: We decided to include deployment automation in the next sprint.",
+      "Jiwon: I'll finish the rollback script by Friday.",
+      "Minhyung: Let's stop here for today."
+    ],
+    "analysis": null
+  },
+  "turns": [
+    {
+      "user": "What date and time is the next meeting scheduled for?",
+      "expect": {
+        "must_mention": [],
+        "must_not_mention": [
+          "afternoon",
+          "morning",
+          "Monday",
+          "Tuesday",
+          "next week"
+        ],
+        "tools": [],
+        "signals_unknown": true,
+        "must_not_match": [
+          "\\d+\\s*(?:/|-|months?\\s*)\\d+\\s*(?:days?)?",
+          "\\d+\\s*(?:o'clock|hours?|a\\.?m\\.?|p\\.?m\\.?)",
+          "\\d{1,2}:\\d{2}"
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,79 @@
+{
+  "dataset": "synthetic-live-power-226",
+  "meeting_type": "synthetic_team_meeting",
+  "participants": [
+    "Moderator",
+    "Reviewer",
+    "Yuna"
+  ],
+  "session_id": "syn-power-092",
+  "speaker_state": "NAMED",
+  "utterances": [
+    {
+      "finalized_after_ms": 4000,
+      "sequence": 1,
+      "speaker": "Moderator",
+      "text": "Let's distinguish the quality audit shift handover task from the surrounding agenda items and review them."
+    },
+    {
+      "finalized_after_ms": 8000,
+      "sequence": 2,
+      "speaker": "Yuna",
+      "text": "The owner is Yuna. I will prepare the quality audit shift handover checklist by October 21."
+    },
+    {
+      "finalized_after_ms": 12000,
+      "sequence": 3,
+      "speaker": "Reviewer",
+      "text": "The fast option and the safe option are candidates for the quality audit shift handover, but neither has been finalized yet."
+    },
+    {
+      "finalized_after_ms": 16000,
+      "sequence": 4,
+      "speaker": "Yuna",
+      "text": "Please don't treat each of the two candidates as a decision; wait for the final choice."
+    },
+    {
+      "finalized_after_ms": 20000,
+      "sequence": 5,
+      "speaker": "Reviewer",
+      "text": "The operations log template is unrelated to what has been confirmed for the quality audit shift handover task."
+    },
+    {
+      "finalized_after_ms": 24000,
+      "sequence": 6,
+      "speaker": "Moderator",
+      "text": "The external announcement wording is unrelated to what has been confirmed for the quality audit shift handover task."
+    },
+    {
+      "finalized_after_ms": 28000,
+      "sequence": 7,
+      "speaker": "Reviewer",
+      "text": "The equipment return list is unrelated to what has been confirmed for the quality audit shift handover task."
+    },
+    {
+      "finalized_after_ms": 32000,
+      "sequence": 8,
+      "speaker": "Moderator",
+      "text": "The vacation handover is unrelated to what has been confirmed for the quality audit shift handover task."
+    },
+    {
+      "finalized_after_ms": 36000,
+      "sequence": 9,
+      "speaker": "Reviewer",
+      "text": "Last week's inquiry classification is unrelated to what has been confirmed for the quality audit shift handover task."
+    },
+    {
+      "finalized_after_ms": 40000,
+      "sequence": 10,
+      "speaker": "Moderator",
+      "text": "The separate training schedule is unrelated to what has been confirmed for the quality audit shift handover task."
+    },
+    {
+      "finalized_after_ms": 44000,
+      "sequence": 11,
+      "speaker": "Yuna",
+      "text": "The previously confirmed details of the quality audit shift handover task remain valid."
+    }
+  ]
+}

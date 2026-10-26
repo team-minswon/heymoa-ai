@@ -56,11 +56,15 @@ def build_explorer_loop(
     tools: list[BaseTool],
     catalog: ToolCatalog,
     replies: tuple[Reply, Reply],
+    phrases: Mapping[str, str] | None = None,
 ) -> ExplorerLoop:
-    """`replies` 는 (같은 조회를 다시 부른 호출에 답할 본문, 못 찾은 것이 남은 보고에 답할 본문)입니다."""
+    """`replies` 는 (같은 조회를 다시 부른 호출에 답할 본문, 못 찾은 것이 남은 보고에 답할 본문)입니다.
+
+    `phrases` 는 도구 설명을 바꿔 끼울 그 언어의 문구입니다. 비면 한국어 본문 그대로입니다.
+    """
     duplicate, retry = replies
     graph = StateGraph(ExplorerState, context_schema=AgentContext)
-    graph.add_node(MODEL, build_model_node(spec, model, prompts, tools))
+    graph.add_node(MODEL, build_model_node(spec, model, prompts, tools, phrases or {}))
     graph.add_node(TOOLS, build_tools_node(tools, catalog, duplicate, spec.max_hop_depth))
     graph.add_node(RETRY, _build_retry_node(retry))
     graph.add_edge(START, MODEL)

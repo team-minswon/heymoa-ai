@@ -1,0 +1,2730 @@
+{
+  "name": "ES2010b",
+  "why": "`ami-en-live-gold-holdout-12` 의 sol 일치 단위를 명제로 둔 AMI 회의입니다",
+  "utterances": [
+    {
+      "id": "0F6GN1S18BBQG",
+      "sequence": 1,
+      "speaker": "A",
+      "text": "Okay. Um welcome to our second meeting. This is the functional design meeting. And I hope you all had a good individual working time. Okay, let's get started. Okay, here's the agenda for the meeting. After the opening um I am going to"
+    },
+    {
+      "id": "3YXQATBZ2M4KP",
+      "sequence": 2,
+      "speaker": "A",
+      "text": "fulfil the role of secretary, take the meeting minutes. And we're gonna have three presentations, one from each of you. Then we're gonna discuss some new project requirements. Um gonna come to a decision on the functions of the remote control. And then we're gonna close up the meeting. And we're gonna do this all in about forty minutes."
+    },
+    {
+      "id": "0W15AH4946BW2",
+      "sequence": 3,
+      "speaker": "A",
+      "text": "Okay. First I want to discuss the goals of this meeting. First we need to determine the user requirements and the question that we can ask ourselves is what needs and desires are to be fulfilled by this remote control. And then we're going to determine the technical functions, what is the effect of the apparatus, what actually is it supposed to do, what do people pick up the remote and use it for."
+    },
+    {
+      "id": "0VZMMRN3CBCTY",
+      "sequence": 4,
+      "speaker": "A",
+      "text": "And then lastly we're going to determine its working design, how exactly will it perform its functions, that's the whole technical side of"
+    },
+    {
+      "id": "1MKQCVEJY399S",
+      "sequence": 5,
+      "speaker": "A",
+      "text": "'Kay I'll just give you a minute, 'cause it looks like you're making some notes."
+    },
+    {
+      "id": "0FB3RVD4HHGW5",
+      "sequence": 6,
+      "speaker": "A",
+      "text": "'Kay."
+    },
+    {
+      "id": "0MWVMHNSC7MV9",
+      "sequence": 7,
+      "speaker": "A",
+      "text": "Oh, well let's go ahead and, back, previous. So what I wanna do right now is hear from all three of you, on your research that you just did. Who would like to start us off?"
+    },
+    {
+      "id": "3WMJPKT7D1J2W",
+      "sequence": 8,
+      "speaker": "A",
+      "text": "'Kay."
+    },
+    {
+      "id": "1F740Y69EA0K8",
+      "sequence": 9,
+      "speaker": "C",
+      "text": "I don't mind going first."
+    },
+    {
+      "id": "1GVP9CCCH6FTQ",
+      "sequence": 10,
+      "speaker": "A",
+      "text": "Okay. Um do you have a PowerPoint or no?"
+    },
+    {
+      "id": "2QYK8C8JQR2PZ",
+      "sequence": 11,
+      "speaker": "C",
+      "text": "Yeah, it's in the should be in the m Project."
+    },
+    {
+      "id": "2G9YFVTZBD402",
+      "sequence": 12,
+      "speaker": "A",
+      "text": "Okay."
+    },
+    {
+      "id": "0NAH1D1M54ZSC",
+      "sequence": 13,
+      "speaker": "D",
+      "text": "Do you want us to do our PowerPoints now or"
+    },
+    {
+      "id": "2WKXDVW4QTFAR",
+      "sequence": 14,
+      "speaker": "C",
+      "text": "You know you could you could do it yourself actually."
+    },
+    {
+      "id": "0X4FAC0VPR6BP",
+      "sequence": 15,
+      "speaker": "A",
+      "text": "Oh."
+    },
+    {
+      "id": "00XNPARBT0AKE",
+      "sequence": 16,
+      "speaker": "B",
+      "text": "Did you send it?"
+    },
+    {
+      "id": "0X8Z82KJPHZN1",
+      "sequence": 17,
+      "speaker": "A",
+      "text": "Save it in the project documents. Okay."
+    },
+    {
+      "id": "2A8FVKRKAYTDQ",
+      "sequence": 18,
+      "speaker": "C",
+      "text": "Put it in Project Documents, yeah."
+    },
+    {
+      "id": "3CXBNZSFA9S8F",
+      "sequence": 19,
+      "speaker": "A",
+      "text": "Mm-mm-mm."
+    },
+    {
+      "id": "3SRV4V58WV0M5",
+      "sequence": 20,
+      "speaker": "A",
+      "text": "This one? Okay."
+    },
+    {
+      "id": "2T0B9K9MG02RY",
+      "sequence": 21,
+      "speaker": "C",
+      "text": "Sure."
+    },
+    {
+      "id": "2TGM3XH9DG8MW",
+      "sequence": 22,
+      "speaker": "C",
+      "text": "Yeah."
+    },
+    {
+      "id": "1H1FE2711P7CW",
+      "sequence": 23,
+      "speaker": "B",
+      "text": "Okay. Great."
+    },
+    {
+      "id": "3AFJ97233HFG4",
+      "sequence": 24,
+      "speaker": "C",
+      "text": "Okay."
+    },
+    {
+      "id": "0Q24ARZV5W5KG",
+      "sequence": 25,
+      "speaker": "C",
+      "text": "Um well, the function of a remote control, as what uh we've been informed, is basically to send messages to the television set, for example, switch it on, switch it off, go to this channel, go to channel nine, turn the volume up, etcetera."
+    },
+    {
+      "id": "2AG857EDZCKZT",
+      "sequence": 26,
+      "speaker": "C",
+      "text": "Um some of the considerations is just um for example the what it needs to include it's the numbers, you know, zero to nine, so you can move to a channel, the power button on slash off,"
+    },
+    {
+      "id": "2HYQJRXA7Y6N2",
+      "sequence": 27,
+      "speaker": "C",
+      "text": "the channel going up and down,"
+    },
+    {
+      "id": "05J9VHE2CDCMB",
+      "sequence": 28,
+      "speaker": "C",
+      "text": "volume going up and down, and then mute,"
+    },
+    {
+      "id": "0HCR14250C866",
+      "sequence": 29,
+      "speaker": "C",
+      "text": "a mute function. And then functions for V_H_S_, D_V_D_, for example, play, rewind, fast-forward, stop, pause, enter. And enter would be for like, you know, the menus. And then other menus for D_V_ as well as T_V_, whether that means like um we can go and decide the brightness of the screen, things like that, all the more complicated functions of menus."
+    },
+    {
+      "id": "3RCATQAPRJBED",
+      "sequence": 30,
+      "speaker": "C",
+      "text": "And we can decide if that's what we want,, um if we want to include that on the remote, if that's something that would stay on the T_V_ itself, for example."
+    },
+    {
+      "id": "18NB126DZ8V96",
+      "sequence": 31,
+      "speaker": "A",
+      "text": "Okay."
+    },
+    {
+      "id": "1H62FNP90KQBD",
+      "sequence": 32,
+      "speaker": "A",
+      "text": "Okay."
+    },
+    {
+      "id": "14RZZZZTA7VPY",
+      "sequence": 33,
+      "speaker": "C",
+      "text": "These are two examples. Um and you can see on the left, it's got a lot more buttons, and I don't know if you can read it, but it says, step, go to, freeze, um slow, repeat, program, mute, and so those are some of the buttons and so it gives you an idea of s one example. And then on the right, it's a lot more simpler, it's got volume, it's got the play the like circle set, which is play, rewind, but it's also what is fast-forward is also like next on a menu. So you have functions that are d uh duplicating."
+    },
+    {
+      "id": "3WGGE8ZJ97FSM",
+      "sequence": 34,
+      "speaker": "A",
+      "text": "Right."
+    },
+    {
+      "id": "30P1ACMAHYNVC",
+      "sequence": 35,
+      "speaker": "C",
+      "text": "And you have a mute button and then the numbers and the eject, and the power button. So that gives you two different kinds, a more complex and more simple version."
+    },
+    {
+      "id": "2B06GWXJZXJ5H",
+      "sequence": 36,
+      "speaker": "C",
+      "text": "Okay."
+    },
+    {
+      "id": "1MFK12DZSPRS7",
+      "sequence": 37,
+      "speaker": "A",
+      "text": "Ready."
+    },
+    {
+      "id": "2PMN6MB2FQKVR",
+      "sequence": 38,
+      "speaker": "C",
+      "text": "And then lastly, it's just the questions that we want to consider like what functions do we want it to include, and how simple, complex it should be? And what functions it needs to complete. Uh, what are needed to complete insulation process, 'cause, you know, that's something that also has to be considered and it's gonna be hopefully a one-time thing, when you set it up it should be set to go, but we have to include the functions that can allow it to set up i in the first place."
+    },
+    {
+      "id": "00EBSWFS69HZV",
+      "sequence": 39,
+      "speaker": "C",
+      "text": "So that's it."
+    },
+    {
+      "id": "2XB3TRYADP3YB",
+      "sequence": 40,
+      "speaker": "A",
+      "text": "Alright. Very good presentation. Thank you. You speak with such authority on the matter. Okay. Who would like to um follow that one up?"
+    },
+    {
+      "id": "04WWM6NAZ5KKW",
+      "sequence": 41,
+      "speaker": "C",
+      "text": "Mm. Left."
+    },
+    {
+      "id": "3KVTJSPB87F6E",
+      "sequence": 42,
+      "speaker": "A",
+      "text": "Now, that we've discussed Okay. Do you want me to run it or you wanna Okay."
+    },
+    {
+      "id": "00H1YNY5SZG34",
+      "sequence": 43,
+      "speaker": "D",
+      "text": "I can go."
+    },
+    {
+      "id": "0G7F8HV98WS5T",
+      "sequence": 44,
+      "speaker": "D",
+      "text": "Yeah, you should run it."
+    },
+    {
+      "id": "3CC0GR0DMWZBP",
+      "sequence": 45,
+      "speaker": "A",
+      "text": "Functional requirements. 'Kay."
+    },
+    {
+      "id": "0JG0FT6ZBDKY5",
+      "sequence": 46,
+      "speaker": "D",
+      "text": "Mm yes."
+    },
+    {
+      "id": "1BPR9WYKRHYGH",
+      "sequence": 47,
+      "speaker": "A",
+      "text": "Alright. Now we have Courtney with the functional requirements."
+    },
+    {
+      "id": "1A8RGHFPR0904",
+      "sequence": 48,
+      "speaker": "D",
+      "text": "Yes, okay so we tested a hundred subjects in our lab, and we just we watched them and we also made them fill out a questionnaire, and we found that the users are not typically happy with current remote controls. Seventy five percent think they're ugly. Eighty percent want they've are willing to spend more, which is good news for us um if we make it look fancier, and basically w we just need something that really I mean there's some other points up there, but they it needs to be snazzy and it but yet simple. So that's really what we need to do. And we need we need it to be simple, yet it needs to be high-tech looking. So"
+    },
+    {
+      "id": "1MRM60ZC1BJ4C",
+      "sequence": 49,
+      "speaker": "C",
+      "text": "Wait."
+    },
+    {
+      "id": "2PFGFXG697VEW",
+      "sequence": 50,
+      "speaker": "C",
+      "text": "And that meaning what?"
+    },
+    {
+      "id": "09B0AC2WW79K1",
+      "sequence": 51,
+      "speaker": "D",
+      "text": "Like"
+    },
+    {
+      "id": "21DN2X9284JZ1",
+      "sequence": 52,
+      "speaker": "D",
+      "text": "They like I guess use the buttons a lot. Yeah."
+    },
+    {
+      "id": "0HX51RWKVZ5WT",
+      "sequence": 53,
+      "speaker": "C",
+      "text": "Okay."
+    },
+    {
+      "id": "2EYTBNQP5F8P8",
+      "sequence": 54,
+      "speaker": "D",
+      "text": "I don't know. It's from my uh research."
+    },
+    {
+      "id": "00WW4PW3EK8RE",
+      "sequence": 55,
+      "speaker": "C",
+      "text": "Right."
+    },
+    {
+      "id": "0CFV5NVX8258C",
+      "sequence": 56,
+      "speaker": "A",
+      "text": "Okay, what do you m Oh, I'm sorry. What do you mean by um the current remote controls do not match well with the operating behaviour of the user, like they have to press the buttons."
+    },
+    {
+      "id": "3WH438X4KWC8G",
+      "sequence": 57,
+      "speaker": "D",
+      "text": "My team wasn't very clear. That's okay."
+    },
+    {
+      "id": "2XWYKV8NTW668",
+      "sequence": 58,
+      "speaker": "C",
+      "text": "Only use ten percent of the buttons."
+    },
+    {
+      "id": "2RBQRTX8W708Q",
+      "sequence": 59,
+      "speaker": "D",
+      "text": "I I think it's like the engineering versus user, whereas like the engineering she showed that the engineering ones are more complex and users don't really need all of the buttons that are contained on there, because they only use ten percent of the buttons really."
+    },
+    {
+      "id": "1ART4X5PGS2RR",
+      "sequence": 60,
+      "speaker": "A",
+      "text": "Okay."
+    },
+    {
+      "id": "32YJRVS69QTPT",
+      "sequence": 61,
+      "speaker": "A",
+      "text": "Oh, right."
+    },
+    {
+      "id": "12B6DN6A3KW8N",
+      "sequence": 62,
+      "speaker": "A",
+      "text": "The buttons."
+    },
+    {
+      "id": "13JRQWJ5S4QPN",
+      "sequence": 63,
+      "speaker": "A",
+      "text": "Okay."
+    },
+    {
+      "id": "3K93SW3MHVYVZ",
+      "sequence": 64,
+      "speaker": "A",
+      "text": "Yeah. Okay."
+    },
+    {
+      "id": "0GZ1S96WS3625",
+      "sequence": 65,
+      "speaker": "B",
+      "text": "We only use ten per cent of our brains."
+    },
+    {
+      "id": "1TFKVJK3VJ18V",
+      "sequence": 66,
+      "speaker": "D",
+      "text": "Good point. It's a necessary evil."
+    },
+    {
+      "id": "1CJZ1EBXNX72D",
+      "sequence": 67,
+      "speaker": "A",
+      "text": "It works. Ready for the next slide?"
+    },
+    {
+      "id": "23Q6NMBBNC9PV",
+      "sequence": 68,
+      "speaker": "B",
+      "text": "yeah."
+    },
+    {
+      "id": "1MTYJB4S2EJD2",
+      "sequence": 69,
+      "speaker": "D",
+      "text": "Mm-hmm. And so people say that they typically lose it, as you yourself know, because you probably lose your remote control all the time, much like any small appliance like a cellphone, and they we need something simple, because most people, well thirty four percent say that it's just too much time to learn how to use a new one, and we don't want to go we don't want to vary too far from the normal standard remote, but I mean they do need to be able to identify it, and R_S_I_, I'm not very sure what that is."
+    },
+    {
+      "id": "3KG3ZFEPFCKWJ",
+      "sequence": 70,
+      "speaker": "A",
+      "text": "Hmm."
+    },
+    {
+      "id": "2TE0J5XP6G5PQ",
+      "sequence": 71,
+      "speaker": "C",
+      "text": "Lost."
+    },
+    {
+      "id": "35R05B2Q123D7",
+      "sequence": 72,
+      "speaker": "C",
+      "text": "S"
+    },
+    {
+      "id": "3YJZ9M8Y8BXWT",
+      "sequence": 73,
+      "speaker": "A",
+      "text": "It's okay. It's very important."
+    },
+    {
+      "id": "2C5D24TMPD3YK",
+      "sequence": 74,
+      "speaker": "D",
+      "text": "Yes, it is important for the remote control world."
+    },
+    {
+      "id": "2JGRKMD6P7BQ3",
+      "sequence": 75,
+      "speaker": "C",
+      "text": "Wait, is that like your"
+    },
+    {
+      "id": "12H14J57006JA",
+      "sequence": 76,
+      "speaker": "D",
+      "text": "Sh"
+    },
+    {
+      "id": "3X541FMR84JV5",
+      "sequence": 77,
+      "speaker": "C",
+      "text": "ergonomics like your hand movements or something?"
+    },
+    {
+      "id": "3GKJVKJBAYJJE",
+      "sequence": 78,
+      "speaker": "A",
+      "text": "Could be, yeah."
+    },
+    {
+      "id": "1THCVY001E8P9",
+      "sequence": 79,
+      "speaker": "D",
+      "text": "Uh possibly."
+    },
+    {
+      "id": "0TY8R2VJ46ZEP",
+      "sequence": 80,
+      "speaker": "B",
+      "text": "Do we really need t to provide more information on what R_S_I_ is?"
+    },
+    {
+      "id": "3TCYSTJ96Y5CC",
+      "sequence": 81,
+      "speaker": "C",
+      "text": "Like"
+    },
+    {
+      "id": "0KTJ4BSAXRDD4",
+      "sequence": 82,
+      "speaker": "D",
+      "text": "Uh yeah, that's what my web site said, I"
+    },
+    {
+      "id": "2AC430S3BVMRP",
+      "sequence": 83,
+      "speaker": "A",
+      "text": "Oh."
+    },
+    {
+      "id": "3YQZ78PH13ZK0",
+      "sequence": 84,
+      "speaker": "C",
+      "text": "Channel, volume, power."
+    },
+    {
+      "id": "2MA9MG8EHJKW1",
+      "sequence": 85,
+      "speaker": "D",
+      "text": "don't know."
+    },
+    {
+      "id": "2N881Q9Z77H3K",
+      "sequence": 86,
+      "speaker": "A",
+      "text": "I think that's a pretty good guess though."
+    },
+    {
+      "id": "0JYR9ZTB4JWZ2",
+      "sequence": 87,
+      "speaker": "D",
+      "text": "Yeah, I would assume so. I think we're supposed to know it as remote control experts. But also s so the channel, the volume and the power buttons are the most important on our company website you can find like the specific statistics concerning to how much each button is used, but those are the definitely the top ones."
+    },
+    {
+      "id": "0ZE9804EGDBRA",
+      "sequence": 88,
+      "speaker": "C",
+      "text": "It's like if you're holding it"
+    },
+    {
+      "id": "30NE3Y9WG1QHN",
+      "sequence": 89,
+      "speaker": "A",
+      "text": "Yeah. It's okay."
+    },
+    {
+      "id": "1R0H9H4Q23SQC",
+      "sequence": 90,
+      "speaker": "A",
+      "text": "Okay. Next slide?"
+    },
+    {
+      "id": "3NSB6SCBVDH9M",
+      "sequence": 91,
+      "speaker": "D",
+      "text": "Yes."
+    },
+    {
+      "id": "29AYP1YRD30WK",
+      "sequence": 92,
+      "speaker": "D",
+      "text": "And so personally I think that we need a modern eye-catching design, but it it really needs to be simple. So saying from y your slide, your presentation, the engineering versus the user-specified remotes, I think that we should go with something that's more user-friendly. Where the engineering ones, the boxes, tend to make it look more complicated than it really is. Um the functionality of the product really needs to be considered as to like what type of buttons do we really need on it."
+    },
+    {
+      "id": "04EQVFWMBTGBR",
+      "sequence": 93,
+      "speaker": "A",
+      "text": "User-friendly."
+    },
+    {
+      "id": "172BFWE47T0JP",
+      "sequence": 94,
+      "speaker": "D",
+      "text": "And it needs to be open to a wide range of consumers, so even though we need a small number of buttons, we also need to take in like are most people going to be using it for a D_V_D_ player, a TiVo, what what exactly are we using it for, as well as the age range. So we need a hip, but not a corny marketing scheme for promoting our product. And also we found our team found that speech recognition is it's like an up-and-coming thing they really consumers are really interested in it, and since our findings found that people are willing to pay more money for a remote for it to be more high-class we could consider it."
+    },
+    {
+      "id": "08E3AHD5HMQ7P",
+      "sequence": 95,
+      "speaker": "A",
+      "text": "And so just to just to clarify by speech recognition you mean they would say, channel five, and the thing would go to channel five?"
+    },
+    {
+      "id": "12JZ6BT9ENKZJ",
+      "sequence": 96,
+      "speaker": "D",
+      "text": "I guess so, yeah."
+    },
+    {
+      "id": "3SMP788HMV29Y",
+      "sequence": 97,
+      "speaker": "A",
+      "text": "Okay."
+    },
+    {
+      "id": "28QVKK4ZW6DGE",
+      "sequence": 98,
+      "speaker": "C",
+      "text": "to just say, where are you, and thing beeps, you know."
+    },
+    {
+      "id": "08VF6T3K2475G",
+      "sequence": 99,
+      "speaker": "A",
+      "text": "Oh, that'd be lovely."
+    },
+    {
+      "id": "0S3JBR5ND07NT",
+      "sequence": 100,
+      "speaker": "D",
+      "text": "Yeah, I guess we can interpret it like, we can just try out different types of speech recognition within our remote programme."
+    },
+    {
+      "id": "25C7Q263QDTFH",
+      "sequence": 101,
+      "speaker": "C",
+      "text": "Yeah."
+    },
+    {
+      "id": "079TV1C7RTTKN",
+      "sequence": 102,
+      "speaker": "A",
+      "text": "Didn't they um didn't our rival companies manufacture a remote that you would press the button on the T_V_ and it would the remote would beep so if you have lost it"
+    },
+    {
+      "id": "15KAT8PQ33AYV",
+      "sequence": 103,
+      "speaker": "C",
+      "text": "It's kinda like what the remote phone used to do."
+    },
+    {
+      "id": "35BGMKT160NNW",
+      "sequence": 104,
+      "speaker": "A",
+      "text": "Mm. Oh, yeah, that's true. We could definitely include that if we wanted to."
+    },
+    {
+      "id": "07WZNEGKTAFNE",
+      "sequence": 105,
+      "speaker": "C",
+      "text": "You know like go to the base. Yeah."
+    },
+    {
+      "id": "12TVVRT9NBRT9",
+      "sequence": 106,
+      "speaker": "A",
+      "text": "If it's within our price. Okay. Are we ready for our last presentation, Amber?"
+    },
+    {
+      "id": "131EW3F53564X",
+      "sequence": 107,
+      "speaker": "B",
+      "text": "Yeah, I'm just trying to move it."
+    },
+    {
+      "id": "1SQXJE64143EC",
+      "sequence": 108,
+      "speaker": "A",
+      "text": "Okay."
+    },
+    {
+      "id": "2T7N1T3GANG8B",
+      "sequence": 109,
+      "speaker": "B",
+      "text": "'Kay. I think it should be there, working design."
+    },
+    {
+      "id": "01G4XD3GAQKWS",
+      "sequence": 110,
+      "speaker": "C",
+      "text": "Working design."
+    },
+    {
+      "id": "3Q20M0GZHH4ES",
+      "sequence": 111,
+      "speaker": "A",
+      "text": "There we go."
+    },
+    {
+      "id": "04N42S95Y8E4R",
+      "sequence": 112,
+      "speaker": "A",
+      "text": "'Kay."
+    },
+    {
+      "id": "3DXJV3JGTQW77",
+      "sequence": 113,
+      "speaker": "B",
+      "text": "'Kay. Uh I didn't get a chance to complete this one, 'cause some of the tools that I was given were frustrating. Uh okay, so method method of our design, I think I just start listing th some of the things that we actually need to put into this. We need a power source, we're gonna need a smart chip if we're gonna make it multi-functional. Um extra functions will probably need an additional chip. Either that or the smart chip will have to be extremely smart."
+    },
+    {
+      "id": "2GWPEPM9CWV51",
+      "sequence": 114,
+      "speaker": "A",
+      "text": "Oh my bad."
+    },
+    {
+      "id": "3X8KTK5991AKQ",
+      "sequence": 115,
+      "speaker": "D",
+      "text": "Oh that's fine."
+    },
+    {
+      "id": "0177396KK3ME0",
+      "sequence": 116,
+      "speaker": "C",
+      "text": "Help me."
+    },
+    {
+      "id": "3J4Z9NQX1J8GJ",
+      "sequence": 117,
+      "speaker": "D",
+      "text": "What exactly is a smart chip?"
+    },
+    {
+      "id": "317YXRCE4YZTY",
+      "sequence": 118,
+      "speaker": "B",
+      "text": "Usually a smart chip is just a chip that's been programmed and designed so that it can complete a fair range of functions."
+    },
+    {
+      "id": "1WWYFXNEZZDR2",
+      "sequence": 119,
+      "speaker": "C",
+      "text": "Well, how much extra would the additional chip be? Is that gonna push us over our production costs?"
+    },
+    {
+      "id": "2DKVMSSJQQKVE",
+      "sequence": 120,
+      "speaker": "B",
+      "text": "I wouldn't think so, 'cause we could probably get it from like, in bulk, from a a newer company. And they tend to sell their chips pretty cheap."
+    },
+    {
+      "id": "0NQ4MM9Y0Q0WM",
+      "sequence": 121,
+      "speaker": "C",
+      "text": "Mm-hmm."
+    },
+    {
+      "id": "3ME5YFK4PRC56",
+      "sequence": 122,
+      "speaker": "A",
+      "text": "Okay."
+    },
+    {
+      "id": "2H288J8CKP9HR",
+      "sequence": 123,
+      "speaker": "A",
+      "text": "Ready?"
+    },
+    {
+      "id": "39Y06WMSV6ZA5",
+      "sequence": 124,
+      "speaker": "B",
+      "text": "Um yep, nothing here."
+    },
+    {
+      "id": "1K2HB91Z5ZT3V",
+      "sequence": 125,
+      "speaker": "A",
+      "text": "That's okay."
+    },
+    {
+      "id": "1Z794NR89C6ZD",
+      "sequence": 126,
+      "speaker": "B",
+      "text": "Um power source, I figured, batteries, 'cause they're easily available. Typically a remote has either two double A_s or four triple A_s, sometimes three. Uh it really kinda depends on the size of the actual remote itself. Um a large on-off button, demographically we're moving towards an older generation of people, so a large on-off button would probably be good. Selection button for various entertainment devices, so you want something that will permit you to select the D_V_D_ player or the T_V_ or the stereo system."
+    },
+    {
+      "id": "250GXNJ1QD3HE",
+      "sequence": 127,
+      "speaker": "A",
+      "text": "Hmm."
+    },
+    {
+      "id": "2G3V91EX7RVNR",
+      "sequence": 128,
+      "speaker": "B",
+      "text": "Um smart chip that perverts uh that permits, sorry, universal application again,"
+    },
+    {
+      "id": "352X4BERFY1YE",
+      "sequence": 129,
+      "speaker": "B",
+      "text": "something that'll allow us to skip over between devices, and that's kinda it. Uh this is my fifty second design."
+    },
+    {
+      "id": "1KXJ1WR61BM9P",
+      "sequence": 130,
+      "speaker": "B",
+      "text": "Power source over here. We're gonna have a switch obviously between the power source and the rest of it, and you're gonna need the switch. Um extra bulb could just be for flashiness, um subcomponent which would be like a way of diverting the power to different parts of the the device. Um the chip and of course the infra-red bulb, so it can communicate with the various devices that it needs to talk to."
+    },
+    {
+      "id": "2PVXX1YV7QB6N",
+      "sequence": 131,
+      "speaker": "D",
+      "text": "So what exactly we are looking at, is this like the front of the remote?"
+    },
+    {
+      "id": "1QMTVFVDN1YM6",
+      "sequence": 132,
+      "speaker": "B",
+      "text": "This is just like a rough schematic. So this is the internal workings."
+    },
+    {
+      "id": "12VCF3PD6CP15",
+      "sequence": 133,
+      "speaker": "A",
+      "text": "So this would be the front? So the red would be the front of the remote though, right? Okay."
+    },
+    {
+      "id": "0T89X719AF4TQ",
+      "sequence": 134,
+      "speaker": "D",
+      "text": "Oh okay."
+    },
+    {
+      "id": "1XKY875HBQB1T",
+      "sequence": 135,
+      "speaker": "B",
+      "text": "Yeah."
+    },
+    {
+      "id": "0XS5H2PR6ZDM3",
+      "sequence": 136,
+      "speaker": "C",
+      "text": "Yeah, that's gonna be what's communicating with the T_V_, but the other bulb, I think, is good to just to indicate, I'm doing something, it's sort of like a reassurance."
+    },
+    {
+      "id": "1HDDN98BE7Q8Y",
+      "sequence": 137,
+      "speaker": "A",
+      "text": "The l the light up kind of Yeah."
+    },
+    {
+      "id": "1JB6BP9NVBDPP",
+      "sequence": 138,
+      "speaker": "D",
+      "text": "Like that we know the battery's working."
+    },
+    {
+      "id": "1KNFASSXX83N7",
+      "sequence": 139,
+      "speaker": "B",
+      "text": "Yeah, so you don't have to stare at that infra-red, 'cause you know when the battery starts dying in your remote currently, you have to actually stare at that bulb and go, okay, when I push this button, is it working? We can skip that whole thing. Yep."
+    },
+    {
+      "id": "331PPNPJWEDAE",
+      "sequence": 140,
+      "speaker": "A",
+      "text": "Hmm."
+    },
+    {
+      "id": "1YQ8H9GRZ6ZQS",
+      "sequence": 141,
+      "speaker": "D",
+      "text": "Okay."
+    },
+    {
+      "id": "0EW5Y15XABD59",
+      "sequence": 142,
+      "speaker": "A",
+      "text": "It'd probably be lighting up the key too, right?"
+    },
+    {
+      "id": "3B79APQFC2ADX",
+      "sequence": 143,
+      "speaker": "D",
+      "text": "Yeah."
+    },
+    {
+      "id": "1KKAGEYCRA4W8",
+      "sequence": 144,
+      "speaker": "C",
+      "text": "Yeah."
+    },
+    {
+      "id": "33NPN6M00NWJG",
+      "sequence": 145,
+      "speaker": "A",
+      "text": "'Kay."
+    },
+    {
+      "id": "27VNB9WH3XEXP",
+      "sequence": 146,
+      "speaker": "B",
+      "text": "So you can put it in the dark."
+    },
+    {
+      "id": "34JF4CHSC5PYH",
+      "sequence": 147,
+      "speaker": "A",
+      "text": "The buttons."
+    },
+    {
+      "id": "3963AQG4WD7F9",
+      "sequence": 148,
+      "speaker": "D",
+      "text": "Yeah, and that's good. We should make it glow in the dark."
+    },
+    {
+      "id": "1G67K8CV6C5JR",
+      "sequence": 149,
+      "speaker": "A",
+      "text": "Okay."
+    },
+    {
+      "id": "2YJHBX5T06K01",
+      "sequence": 150,
+      "speaker": "A",
+      "text": "Yeah, definitely. 'Kay nex R Ready?"
+    },
+    {
+      "id": "1A924BWFPVY3Q",
+      "sequence": 151,
+      "speaker": "B",
+      "text": "Yeah, that's it."
+    },
+    {
+      "id": "1RZYGC5DQH9H0",
+      "sequence": 152,
+      "speaker": "A",
+      "text": "'Kay, any p 'Kay?"
+    },
+    {
+      "id": "30ZXFY24JEHEB",
+      "sequence": 153,
+      "speaker": "D",
+      "text": "Mm 'kay."
+    },
+    {
+      "id": "3QMM1XTJY6W96",
+      "sequence": 154,
+      "speaker": "A",
+      "text": "Anything you wanna add for personal preferences though, you f you said already that we needed a large on-off button, you think. Anything else?"
+    },
+    {
+      "id": "22620PRQQ5TXD",
+      "sequence": 155,
+      "speaker": "B",
+      "text": "I think that that's a good idea, because you know that's one of the most important buttons."
+    },
+    {
+      "id": "1SV9PY4M7VZWN",
+      "sequence": 156,
+      "speaker": "C",
+      "text": "Just"
+    },
+    {
+      "id": "1N1CPA298PDQ0",
+      "sequence": 157,
+      "speaker": "A",
+      "text": "Okay."
+    },
+    {
+      "id": "0NBPSZP384FGQ",
+      "sequence": 158,
+      "speaker": "C",
+      "text": "Well, should it be larger buttons in general, you know like uh the examples that I had, they were swi quite small. So should we try and go for something that has l larger buttons?"
+    },
+    {
+      "id": "2TYV9V03TXEBA",
+      "sequence": 159,
+      "speaker": "D",
+      "text": "I think we should. Like I think that would be in a as in like in for the design, sorry, um. I think we should definitely go with buttons that don't look like a normal remote, 'cause most remotes have small square buttons, I think we should do something like maybe bigger and round like bubbles."
+    },
+    {
+      "id": "1PN18TZG46FG1",
+      "sequence": 160,
+      "speaker": "A",
+      "text": "Mm."
+    },
+    {
+      "id": "3HBD3HG6AKYRE",
+      "sequence": 161,
+      "speaker": "C",
+      "text": "Ovals."
+    },
+    {
+      "id": "2303HTFPXGK4H",
+      "sequence": 162,
+      "speaker": "C",
+      "text": "Yeah, yeah."
+    },
+    {
+      "id": "25H49X4F4ZSJT",
+      "sequence": 163,
+      "speaker": "A",
+      "text": "Okay. Okay, let's talk about all of our"
+    },
+    {
+      "id": "1NVGE4S32TTHJ",
+      "sequence": 164,
+      "speaker": "A",
+      "text": "We'll come to decision later about all the components that we need to include, let's um wrap up this one, and I'm gonna go back to my PowerPoint, 'cause we need to discuss the new project requirements which you might've already seen flashed up on the screen a bit earlier. Wait, come back."
+    },
+    {
+      "id": "2AGXQ3G2KDHQR",
+      "sequence": 165,
+      "speaker": "A",
+      "text": "Alright. Sorry, let's go through this. Alright. Here we go. New product requirements. First it's only going to be a T_V_ remote. We're trying not to over-complicate things. So no D_V_D_, no TiVo, no stereo. It's not gonna be multi-functional."
+    },
+    {
+      "id": "1T4KX0GH26149",
+      "sequence": 166,
+      "speaker": "B",
+      "text": "Okay."
+    },
+    {
+      "id": "1YV8FK3QPQ481",
+      "sequence": 167,
+      "speaker": "A",
+      "text": "Hey. And we th need to promote our company more, so we need to somehow include our colour and our company slogan on the remote."
+    },
+    {
+      "id": "0J53HE1K30TM9",
+      "sequence": 168,
+      "speaker": "A",
+      "text": "We're trying to get our name out there in the world. Okay. And you know what teletext is?"
+    },
+    {
+      "id": "3AJJDY6EPQTTR",
+      "sequence": 169,
+      "speaker": "C",
+      "text": "Yeah."
+    },
+    {
+      "id": "0171JSPZ16TDD",
+      "sequence": 170,
+      "speaker": "A",
+      "text": "in States we don't have it, but um it's like they just have this channel where just has news and weather, kind of sports, it's very um bland looking, it's just text on the screen, not even Yeah, just black with just text."
+    },
+    {
+      "id": "2Q2F22FEXS5KZ",
+      "sequence": 171,
+      "speaker": "C",
+      "text": "I know."
+    },
+    {
+      "id": "17B26ZFYJG5FG",
+      "sequence": 172,
+      "speaker": "D",
+      "text": "What is it?"
+    },
+    {
+      "id": "1D6Z4HMCWCGGG",
+      "sequence": 173,
+      "speaker": "C",
+      "text": "Yeah, it's like black, black and white kind of"
+    },
+    {
+      "id": "0Y5VHAV9SY6FX",
+      "sequence": 174,
+      "speaker": "D",
+      "text": "Like running along the bottom?"
+    },
+    {
+      "id": "1RHXE9JYZ8JDH",
+      "sequence": 175,
+      "speaker": "A",
+      "text": "Yeah."
+    },
+    {
+      "id": "3F266A26H0408",
+      "sequence": 176,
+      "speaker": "B",
+      "text": "You can also get the kind of the T_V_ guide so"
+    },
+    {
+      "id": "02D170142WG4T",
+      "sequence": 177,
+      "speaker": "C",
+      "text": "It'll give you the sports."
+    },
+    {
+      "id": "12H38R4NMFQ73",
+      "sequence": 178,
+      "speaker": "D",
+      "text": "Wait, is it like the Weather Channel where it's got like the ticker running on the bottom or something?"
+    },
+    {
+      "id": "2DJNGPSTBGZGF",
+      "sequence": 179,
+      "speaker": "A",
+      "text": "Kind of."
+    },
+    {
+      "id": "2P4KJHM5Q86QZ",
+      "sequence": 180,
+      "speaker": "C",
+      "text": "Except the entire screen."
+    },
+    {
+      "id": "229V31B6W1PVK",
+      "sequence": 181,
+      "speaker": "B",
+      "text": "It's the entire screen is just running information at random. Seemingly."
+    },
+    {
+      "id": "3WR8X4VYET6VV",
+      "sequence": 182,
+      "speaker": "A",
+      "text": "Yeah it's the whole screen."
+    },
+    {
+      "id": "0AB9WK1CZ2434",
+      "sequence": 183,
+      "speaker": "C",
+      "text": "You can pick sports, you can pick the news, you entertainment, you know it's like"
+    },
+    {
+      "id": "1738XQJET5W7N",
+      "sequence": 184,
+      "speaker": "A",
+      "text": "So anyway"
+    },
+    {
+      "id": "34KYY1WG975D2",
+      "sequence": 185,
+      "speaker": "D",
+      "text": "So it's like a separate channel from like what you're watching?"
+    },
+    {
+      "id": "024JCT7Q6V5WY",
+      "sequence": 186,
+      "speaker": "A",
+      "text": "Right. Right. But it's becoming out-dated now, because of the Internet. Nobody needs to go to the teletext channel to check the news, and we have twenty four hour news channels now too, so Those are our new product requirements. Alright. Mm-hmm."
+    },
+    {
+      "id": "0M7009WTDDMYH",
+      "sequence": 187,
+      "speaker": "C",
+      "text": "Yeah."
+    },
+    {
+      "id": "0F7M158MKWDJG",
+      "sequence": 188,
+      "speaker": "B",
+      "text": "Okay. So, do we have to include the company colour within that?"
+    },
+    {
+      "id": "324YE0NN677YB",
+      "sequence": 189,
+      "speaker": "D",
+      "text": "Okay."
+    },
+    {
+      "id": "13VCV8K6W5A9E",
+      "sequence": 190,
+      "speaker": "A",
+      "text": "Yes. It's part of the logo."
+    },
+    {
+      "id": "0VS4JCZ4DHM2D",
+      "sequence": 191,
+      "speaker": "A",
+      "text": "Okay."
+    },
+    {
+      "id": "0PM4RAEZJW104",
+      "sequence": 192,
+      "speaker": "C",
+      "text": "Company colour being yellow."
+    },
+    {
+      "id": "39K0ZQ9W63RKK",
+      "sequence": 193,
+      "speaker": "A",
+      "text": "What we're going to do right now is come to some decisions, definitive that we can all agree on, about um the target group and the functions and just definite things that we need to do and then we'll close up the meeting. So. Alright."
+    },
+    {
+      "id": "310TNYCNXF0K4",
+      "sequence": 194,
+      "speaker": "A",
+      "text": "Whatever."
+    },
+    {
+      "id": "1H122SCRST3KY",
+      "sequence": 195,
+      "speaker": "A",
+      "text": "Okay."
+    },
+    {
+      "id": "1N7Q9179N8GG5",
+      "sequence": 196,
+      "speaker": "A",
+      "text": "So our target group is You mentioned um older people? Would it just be universal for everyone, you think? Because I think even if something has large buttons, as long as they are not childishly large, like even technically"
+    },
+    {
+      "id": "32TETWHYMM6JK",
+      "sequence": 197,
+      "speaker": "C",
+      "text": "Mm-hmm."
+    },
+    {
+      "id": "1GXAPPMKVN8TF",
+      "sequence": 198,
+      "speaker": "C",
+      "text": "It's gonna make it nicer."
+    },
+    {
+      "id": "0F8DFB5ZMS9S6",
+      "sequence": 199,
+      "speaker": "C",
+      "text": "Yeah."
+    },
+    {
+      "id": "2DES36WA676VP",
+      "sequence": 200,
+      "speaker": "A",
+      "text": "non-technically challenged people are gonna use it. I mean they want something user-friendly, so"
+    },
+    {
+      "id": "3TJXAWR54Z9YQ",
+      "sequence": 201,
+      "speaker": "B",
+      "text": "Mm well, even if we kept the regular standard size of remote, if we reduced the buttons down to the ones that people are saying that they use the most often and a couple extra, 'cause they're saying they only use ten per cent of them, then we should be able to accommodate fairly decent sized buttons."
+    },
+    {
+      "id": "2EYQPDRTTHGMX",
+      "sequence": 202,
+      "speaker": "A",
+      "text": "Yeah."
+    },
+    {
+      "id": "22XGYTJEK3TPG",
+      "sequence": 203,
+      "speaker": "A",
+      "text": "Yeah."
+    },
+    {
+      "id": "16W3K7W7BADMZ",
+      "sequence": 204,
+      "speaker": "A",
+      "text": "Okay, so we want um for our target group would we say, I mean, young and old, all age ranges, all um, not kids obviously, right?"
+    },
+    {
+      "id": "3CDCTK6Y3PQWF",
+      "sequence": 205,
+      "speaker": "A",
+      "text": "Or kids?"
+    },
+    {
+      "id": "1HYK7E6WBSMF9",
+      "sequence": 206,
+      "speaker": "D",
+      "text": "No, kids need to know how to use a remote, I would think. They gotta change between Disney Channel, Cartoon Network."
+    },
+    {
+      "id": "3RJJDTS7P1220",
+      "sequence": 207,
+      "speaker": "B",
+      "text": "Most of them will intuitively pick it up though."
+    },
+    {
+      "id": "3PYVWHR2CFFNN",
+      "sequence": 208,
+      "speaker": "A",
+      "text": "Okay, so we're going to go anywhere from kids to adult in the age range Um what about"
+    },
+    {
+      "id": "155RCSTGFSAQC",
+      "sequence": 209,
+      "speaker": "D",
+      "text": "Yeah, I think we need it all."
+    },
+    {
+      "id": "1TC5T6ZCE1ZPN",
+      "sequence": 210,
+      "speaker": "A",
+      "text": "technic technical um specifications, like how how technically literate are these people who are going to be using our remote?"
+    },
+    {
+      "id": "13GCGTP6NN1XH",
+      "sequence": 211,
+      "speaker": "D",
+      "text": "Um I would say we should say dumber than the average person."
+    },
+    {
+      "id": "0R5DMS8R0XS64",
+      "sequence": 212,
+      "speaker": "A",
+      "text": "Okay."
+    },
+    {
+      "id": "0VV27QC7Z05Y8",
+      "sequence": 213,
+      "speaker": "C",
+      "text": "We should go for the lowest denominator."
+    },
+    {
+      "id": "2YEEXV6C065GG",
+      "sequence": 214,
+      "speaker": "D",
+      "text": "Yeah."
+    },
+    {
+      "id": "0AG8P65TS4ZQP",
+      "sequence": 215,
+      "speaker": "A",
+      "text": "Right, okay."
+    },
+    {
+      "id": "2G2WRVQHK6W5H",
+      "sequence": 216,
+      "speaker": "C",
+      "text": "High school educated."
+    },
+    {
+      "id": "0RPQSKGAN5G3K",
+      "sequence": 217,
+      "speaker": "A",
+      "text": "So so they need no technical experience to operate"
+    },
+    {
+      "id": "0FGN989T7T6JN",
+      "sequence": 218,
+      "speaker": "B",
+      "text": "how 'bout little to no, because there is no way that you are gonna be able to make it no."
+    },
+    {
+      "id": "1WSSEWZRS2S78",
+      "sequence": 219,
+      "speaker": "A",
+      "text": "Okay. And we also need to determine the specific functions of this, just to get it all out on paper. So we said it needs to send messages to the T_V_, needs to change the channel, turn on and off, just basic simple stuff like this. So if you have something just say it and we'll add it to my meeting minutes."
+    },
+    {
+      "id": "14SWTFQJ6GS6V",
+      "sequence": 220,
+      "speaker": "C",
+      "text": "Well it's channel, on-off button, volume, mute."
+    },
+    {
+      "id": "26B27FZAA6K98",
+      "sequence": 221,
+      "speaker": "A",
+      "text": "Mm-hmm, volume."
+    },
+    {
+      "id": "0WZK4PMNGERY7",
+      "sequence": 222,
+      "speaker": "D",
+      "text": "And channel. Yeah. Those are the most important ones."
+    },
+    {
+      "id": "0ZC0F2QH1QNZR",
+      "sequence": 223,
+      "speaker": "A",
+      "text": "Right. And we wanna keep um I'll make a note here that we wanna keep the number of buttons down. Correct, because people only use ten percent. 'Kay."
+    },
+    {
+      "id": "1Q5R6MCCYH7PY",
+      "sequence": 224,
+      "speaker": "D",
+      "text": "Yeah."
+    },
+    {
+      "id": "23GS97E122CEF",
+      "sequence": 225,
+      "speaker": "A",
+      "text": "Hey, what else?"
+    },
+    {
+      "id": "0T0FKWCH6D76D",
+      "sequence": 226,
+      "speaker": "C",
+      "text": "Um."
+    },
+    {
+      "id": "0QRHBVJB4MVP4",
+      "sequence": 227,
+      "speaker": "A",
+      "text": "Um."
+    },
+    {
+      "id": "1TPYZ4YG02Y8H",
+      "sequence": 228,
+      "speaker": "B",
+      "text": "Do we want this thing to be able to be found easily?"
+    },
+    {
+      "id": "182WZ57BKJQ0H",
+      "sequence": 229,
+      "speaker": "A",
+      "text": "I think so. What do you"
+    },
+    {
+      "id": "3HD2VXHEPZGFH",
+      "sequence": 230,
+      "speaker": "D",
+      "text": "Sure, yeah."
+    },
+    {
+      "id": "1QMZFXBHNM5P2",
+      "sequence": 231,
+      "speaker": "A",
+      "text": "A finding kind of device or Yeah, ho homing device."
+    },
+    {
+      "id": "0VFYRQJV9T3YP",
+      "sequence": 232,
+      "speaker": "B",
+      "text": "And"
+    },
+    {
+      "id": "373RP219EFM31",
+      "sequence": 233,
+      "speaker": "D",
+      "text": "I need we we need a like homing device."
+    },
+    {
+      "id": "13Z2QVMZ140TR",
+      "sequence": 234,
+      "speaker": "B",
+      "text": "like if this is gonna get lost underneath the coach, how are we going to accommodate the quick ability to find it?"
+    },
+    {
+      "id": "14AVSWM8B0437",
+      "sequence": 235,
+      "speaker": "C",
+      "text": "Oh right yeah okay."
+    },
+    {
+      "id": "3CS516X2EFFGB",
+      "sequence": 236,
+      "speaker": "A",
+      "text": "Mm 'kay."
+    },
+    {
+      "id": "0T4KK0SRRPRBF",
+      "sequence": 237,
+      "speaker": "C",
+      "text": "Tracking."
+    },
+    {
+      "id": "36MBERM1BQZZ5",
+      "sequence": 238,
+      "speaker": "A",
+      "text": "Okay."
+    },
+    {
+      "id": "0G0RW20045Y3M",
+      "sequence": 239,
+      "speaker": "D",
+      "text": "Because people really are looking for a remote that's more high-tech."
+    },
+    {
+      "id": "3715JHE2HMWH3",
+      "sequence": 240,
+      "speaker": "B",
+      "text": "What if we gave it a charger? And on the charger, just like a phone, like you get a portable phone and it's got a charger, and if you d leave your phone somewhere, you push the button to find it, and it finds th the phone beeps for you."
+    },
+    {
+      "id": "1NYKAT8BJW43P",
+      "sequence": 241,
+      "speaker": "A",
+      "text": "Right."
+    },
+    {
+      "id": "2ZRYR11X5AC60",
+      "sequence": 242,
+      "speaker": "C",
+      "text": "But you got a base."
+    },
+    {
+      "id": "3AF3G241X9WM2",
+      "sequence": 243,
+      "speaker": "D",
+      "text": "Do you think people'll really go for that though?"
+    },
+    {
+      "id": "24VHGC7NBJASA",
+      "sequence": 244,
+      "speaker": "D",
+      "text": "Because"
+    },
+    {
+      "id": "1N4V29PH9CNTN",
+      "sequence": 245,
+      "speaker": "B",
+      "text": "It's useful for the remote phone."
+    },
+    {
+      "id": "158SQ3Q6Y8JQZ",
+      "sequence": 246,
+      "speaker": "A",
+      "text": "Hmm. Would that add to our costs at all, I wonder?"
+    },
+    {
+      "id": "2S829MN5935MW",
+      "sequence": 247,
+      "speaker": "D",
+      "text": "Yeah."
+    },
+    {
+      "id": "1SB4BDRX181V3",
+      "sequence": 248,
+      "speaker": "D",
+      "text": "I would think so, because you'd have to develop a base."
+    },
+    {
+      "id": "39QCRGHYKA35Z",
+      "sequence": 249,
+      "speaker": "A",
+      "text": "Right."
+    },
+    {
+      "id": "2R3E041MBW757",
+      "sequence": 250,
+      "speaker": "C",
+      "text": "Well, if you have the base, you could start putting in a charger and then you have a different kind of battery."
+    },
+    {
+      "id": "3G8D3MR3QW0VV",
+      "sequence": 251,
+      "speaker": "B",
+      "text": "Yeah."
+    },
+    {
+      "id": "12Z6NP9SG5RK8",
+      "sequence": 252,
+      "speaker": "D",
+      "text": "Hmm."
+    },
+    {
+      "id": "3NMWK6WERQHV7",
+      "sequence": 253,
+      "speaker": "B",
+      "text": "Rechargeable batteries are cheaper usually."
+    },
+    {
+      "id": "2T9MW56HFE16M",
+      "sequence": 254,
+      "speaker": "C",
+      "text": "Yeah."
+    },
+    {
+      "id": "0Y3NND9TCK2PK",
+      "sequence": 255,
+      "speaker": "A",
+      "text": "Okay. I I think we can make a decision about that later. Uh we'll still put that as a point that we need to discuss. So that would include battery source"
+    },
+    {
+      "id": "2254JXZGTXJKE",
+      "sequence": 256,
+      "speaker": "A",
+      "text": "Power source rather. Is it going to have a charger, or is it going to be run strictly off batteries? And we also need to deal with the issue you mentioned of speech recognition, if we want that."
+    },
+    {
+      "id": "3KKKJ5Q3C4AEV",
+      "sequence": 257,
+      "speaker": "D",
+      "text": "Right."
+    },
+    {
+      "id": "0YPN3FGEVMA0Q",
+      "sequence": 258,
+      "speaker": "D",
+      "text": "Do w"
+    },
+    {
+      "id": "00VQ40KXQSNFJ",
+      "sequence": 259,
+      "speaker": "C",
+      "text": "Well, then we could If we have the speech recognition then we can start aiming at a like another kind of more handicapped disabled uh demo demographic."
+    },
+    {
+      "id": "1H9H4WBYA1WE6",
+      "sequence": 260,
+      "speaker": "A",
+      "text": "Mm."
+    },
+    {
+      "id": "1X2417BH0Y0Z4",
+      "sequence": 261,
+      "speaker": "D",
+      "text": "Well, th there's the people who desire speech recognition, there's the different demog demographics have different desires, I don't know if you guys ge"
+    },
+    {
+      "id": "3WYCYTKHHE6YF",
+      "sequence": 262,
+      "speaker": "A",
+      "text": "You could um we could hook it up. Oh."
+    },
+    {
+      "id": "3MJF3V5XT0CW1",
+      "sequence": 263,
+      "speaker": "D",
+      "text": "It wouldn't copy onto the the thing 'cause it's black, but all the different age groups have different desires for speech recognition. So basically older people don't really care."
+    },
+    {
+      "id": "3PCTB1V7G4ZXW",
+      "sequence": 264,
+      "speaker": "D",
+      "text": "It's really the people twenty five to thirty five. I feel those are the people that really watch a lot of T_V_ though. They're the ones that get addicted to soap operas and"
+    },
+    {
+      "id": "1GK3KM62KNJSH",
+      "sequence": 265,
+      "speaker": "A",
+      "text": "Mm-hmm."
+    },
+    {
+      "id": "1E199C4W512KM",
+      "sequence": 266,
+      "speaker": "D",
+      "text": "just sitcoms and stuff."
+    },
+    {
+      "id": "0B7G9ZY80BR79",
+      "sequence": 267,
+      "speaker": "C",
+      "text": "Well"
+    },
+    {
+      "id": "2KWBW0F2NP15Q",
+      "sequence": 268,
+      "speaker": "A",
+      "text": "And if and if we introduced it when they're this age, they're going to probably always buy a remote that has"
+    },
+    {
+      "id": "1W1B75X7AVWAN",
+      "sequence": 269,
+      "speaker": "D",
+      "text": "Right."
+    },
+    {
+      "id": "29EQ9MYTT7RN4",
+      "sequence": 270,
+      "speaker": "C",
+      "text": "Well, then then do you put the voice recognition do you put the r like receiver on the actual television, in the base, or in the actual remote, 'cause then you've already got remote in your hand, why you just gonna speak to the remote, whereas if you just speak in general and you don't have to have the remote in your hand and like talk at it."
+    },
+    {
+      "id": "2C13AJQ6YGQJG",
+      "sequence": 271,
+      "speaker": "D",
+      "text": "So"
+    },
+    {
+      "id": "0Z8MEMP11BDKX",
+      "sequence": 272,
+      "speaker": "A",
+      "text": "Right."
+    },
+    {
+      "id": "0MC6BAK5DEHM8",
+      "sequence": 273,
+      "speaker": "A",
+      "text": "Yeah. and the speech recognition could be part of the lost and found device, too. If we said, find remote, locate remote, or something."
+    },
+    {
+      "id": "0XZBH4746Z9P5",
+      "sequence": 274,
+      "speaker": "D",
+      "text": "Right."
+    },
+    {
+      "id": "3G37G6K3DGE01",
+      "sequence": 275,
+      "speaker": "A",
+      "text": "A certain phrase"
+    },
+    {
+      "id": "0HTA69E3YS923",
+      "sequence": 276,
+      "speaker": "A",
+      "text": "then it could beep. I dunno. Just throwing it out there."
+    },
+    {
+      "id": "3Q3NPJJK19071",
+      "sequence": 277,
+      "speaker": "D",
+      "text": "Yeah."
+    },
+    {
+      "id": "17ABXZ33WEQCD",
+      "sequence": 278,
+      "speaker": "A",
+      "text": "Well"
+    },
+    {
+      "id": "1PACP3B9BD8SF",
+      "sequence": 279,
+      "speaker": "C",
+      "text": "Still fifteen minutes."
+    },
+    {
+      "id": "0X7Q6B5MK3XG9",
+      "sequence": 280,
+      "speaker": "C",
+      "text": "Um."
+    },
+    {
+      "id": "3F9GZ161MTP9X",
+      "sequence": 281,
+      "speaker": "A",
+      "text": "Okay, anything else we wanna discuss?"
+    },
+    {
+      "id": "3S044VVS73PPD",
+      "sequence": 282,
+      "speaker": "C",
+      "text": "Well, do we wanna include the numbers like zero through nine? Can we conceive of leaving them out?"
+    },
+    {
+      "id": "2PBZBH6B73NZF",
+      "sequence": 283,
+      "speaker": "A",
+      "text": "Um."
+    },
+    {
+      "id": "3J8XYMBW0WT0F",
+      "sequence": 284,
+      "speaker": "D",
+      "text": "Wait, on the remote itself?"
+    },
+    {
+      "id": "1K14R938R2AN3",
+      "sequence": 285,
+      "speaker": "C",
+      "text": "Yeah, like you have one, two, three, four, five, six, seven, eight, nine, zero."
+    },
+    {
+      "id": "3DX9HF8VAEWMK",
+      "sequence": 286,
+      "speaker": "A",
+      "text": "How how, yeah, how would you leave those out?"
+    },
+    {
+      "id": "34771RHVRCET9",
+      "sequence": 287,
+      "speaker": "D",
+      "text": "Well, we definitely need those."
+    },
+    {
+      "id": "1W7WVDJJZSS8X",
+      "sequence": 288,
+      "speaker": "B",
+      "text": "Yeah."
+    },
+    {
+      "id": "2H047Y32WAPM8",
+      "sequence": 289,
+      "speaker": "C",
+      "text": "Well, I don't know, I mean, if you can like well I don't know, if there's just a way of leaving them out?"
+    },
+    {
+      "id": "267D5M44XAHYZ",
+      "sequence": 290,
+      "speaker": "A",
+      "text": "Unless you could say the channel."
+    },
+    {
+      "id": "2KPJAW1BFVZY9",
+      "sequence": 291,
+      "speaker": "B",
+      "text": "I think people would find that too foreign."
+    },
+    {
+      "id": "0REHXJF2MYK1S",
+      "sequence": 292,
+      "speaker": "D",
+      "text": "Yeah. You definitely need"
+    },
+    {
+      "id": "3WJ2JRX2CXWJD",
+      "sequence": 293,
+      "speaker": "A",
+      "text": "Yeah, that's true. And also remember that in this day in age we need, you know, like a hundred button, too. I used to have a remote that did not even go up past like fifty. So I couldn't whenever I got cable, I had to get a new T_V_."
+    },
+    {
+      "id": "1H1TPS77FB98N",
+      "sequence": 294,
+      "speaker": "B",
+      "text": "It's when we get satellite."
+    },
+    {
+      "id": "2XRQHJMG2DYB4",
+      "sequence": 295,
+      "speaker": "A",
+      "text": "Mm. get your own remote, or digital cable. 'Kay. Um."
+    },
+    {
+      "id": "1C7MRKBE70Q2Y",
+      "sequence": 296,
+      "speaker": "B",
+      "text": "Yeah."
+    },
+    {
+      "id": "3D0PYT7AQH8NB",
+      "sequence": 297,
+      "speaker": "A",
+      "text": "I guess, we're gonna discuss the project financing later, making sure that we can fit all of the stuff that we want to on our budget. Um."
+    },
+    {
+      "id": "2YGAQDC623AY6",
+      "sequence": 298,
+      "speaker": "B",
+      "text": "Yeah, 'cause I don't have any material pricing information available to me at the moment, so"
+    },
+    {
+      "id": "1TBQFW5ACWDWG",
+      "sequence": 299,
+      "speaker": "A",
+      "text": "'Kay. And don't forget we need to include the colour"
+    },
+    {
+      "id": "3347WBRHAR670",
+      "sequence": 300,
+      "speaker": "A",
+      "text": "of our company and the logo."
+    },
+    {
+      "id": "1Q4D1RK8G30X5",
+      "sequence": 301,
+      "speaker": "D",
+      "text": "Wait."
+    },
+    {
+      "id": "0RR92QMJ77JC5",
+      "sequence": 302,
+      "speaker": "C",
+      "text": "The colour being yellow?"
+    },
+    {
+      "id": "0ZTR8W46ZS76G",
+      "sequence": 303,
+      "speaker": "A",
+      "text": "I'm guessing. And the R_R_."
+    },
+    {
+      "id": "2VGVNBGB7E0V5",
+      "sequence": 304,
+      "speaker": "C",
+      "text": "And how do we"
+    },
+    {
+      "id": "39X4276W4ES50",
+      "sequence": 305,
+      "speaker": "D",
+      "text": "I feel like a ye I feel like a yellow one would be too garish."
+    },
+    {
+      "id": "0854YN5FF4RW3",
+      "sequence": 306,
+      "speaker": "B",
+      "text": "R_ the double R_."
+    },
+    {
+      "id": "28EQP4GNHBS6H",
+      "sequence": 307,
+      "speaker": "A",
+      "text": "We could just have the logo in yellow, or maybe a yellow light for the keys."
+    },
+    {
+      "id": "3RTAAV5FJC1H5",
+      "sequence": 308,
+      "speaker": "C",
+      "text": "Can't make it entirely"
+    },
+    {
+      "id": "0KBSPTXM3E0D2",
+      "sequence": 309,
+      "speaker": "B",
+      "text": "Or is the l"
+    },
+    {
+      "id": "2DNEQ55Y7ENE8",
+      "sequence": 310,
+      "speaker": "D",
+      "text": "Or put like stripes, oh yeah, yellow lights."
+    },
+    {
+      "id": "007FAZTGSRHHW",
+      "sequence": 311,
+      "speaker": "B",
+      "text": "Yeah, yellow could be and it could doesn't have to be huge."
+    },
+    {
+      "id": "3FTWS85ZXYEY7",
+      "sequence": 312,
+      "speaker": "D",
+      "text": "Yeah."
+    },
+    {
+      "id": "2HW06TSF09ZRP",
+      "sequence": 313,
+      "speaker": "C",
+      "text": "Well if you have like a Hang on. If you have this sort of strip kind of down at the bottom the base of it, just like yellow with the R_R_."
+    },
+    {
+      "id": "2VQ8HF8XXNJ23",
+      "sequence": 314,
+      "speaker": "A",
+      "text": "Right."
+    },
+    {
+      "id": "1VKQB097HFET5",
+      "sequence": 315,
+      "speaker": "A",
+      "text": "So we've simplified, we don't need all those um play, fast-forward, rewind,"
+    },
+    {
+      "id": "08H6R6ZNESN7A",
+      "sequence": 316,
+      "speaker": "C",
+      "text": "Right, yeah."
+    },
+    {
+      "id": "375WZTTJP8E2S",
+      "sequence": 317,
+      "speaker": "D",
+      "text": "Yeah."
+    },
+    {
+      "id": "27XEQQMP645QT",
+      "sequence": 318,
+      "speaker": "A",
+      "text": "or no menu buttons. So we've pretty much pared it down to on-off, volume, mute, channel up and down, um the numbers"
+    },
+    {
+      "id": "2S6849SFSEYC5",
+      "sequence": 319,
+      "speaker": "A",
+      "text": "Yeah."
+    },
+    {
+      "id": "1MXD8WZF4ANF8",
+      "sequence": 320,
+      "speaker": "D",
+      "text": "Yeah."
+    },
+    {
+      "id": "3M7P11AH5BZ8H",
+      "sequence": 321,
+      "speaker": "A",
+      "text": "Um can we go back to I'm gonna look really quickly back at those"
+    },
+    {
+      "id": "1FDJG74RRGV20",
+      "sequence": 322,
+      "speaker": "C",
+      "text": "Two examples. Yeah."
+    },
+    {
+      "id": "1FEY8Y9FFREVK",
+      "sequence": 323,
+      "speaker": "A",
+      "text": "examples and see if there is anything. Which one is yours, technical functions or functional requirement? Okay."
+    },
+    {
+      "id": "0G3NPR1RF717G",
+      "sequence": 324,
+      "speaker": "C",
+      "text": "Oh, it's a Yeah."
+    },
+    {
+      "id": "0HQW9EQ6F4XTA",
+      "sequence": 325,
+      "speaker": "D",
+      "text": "Yeah, audi audio settings and screen settings, we need those like audio settings mono, stereo, pitch, screen settings like brightness, colour, or do we just want that accessed accessed from the television itself?"
+    },
+    {
+      "id": "2RZ7FEE2M3HB1",
+      "sequence": 326,
+      "speaker": "A",
+      "text": "The T_V_. I think that that's fine just for the T_V_. I mean how often does the average user need to do that kind of stuff?"
+    },
+    {
+      "id": "3AY8ASR5NZATK",
+      "sequence": 327,
+      "speaker": "C",
+      "text": "Well, the other option is sort of like down at the bottom, like farther away, you just have this sort of box inset where it's like the buttons that you don't use as much, but occasionally you will use."
+    },
+    {
+      "id": "1D8W23NHGDH3N",
+      "sequence": 328,
+      "speaker": "A",
+      "text": "Hmm."
+    },
+    {
+      "id": "1SHSP2P2J50GN",
+      "sequence": 329,
+      "speaker": "D",
+      "text": "Yeah, 'cause we need to we definitely need to have buttons for like sub-titles and things like that. It's 'cause the foreign film market is expanding and stuff, and like on television like I know f k living in Los Angeles it's tons of Spanish network television if it has English sub-titles it's definitely helpful."
+    },
+    {
+      "id": "009CFQG11224P",
+      "sequence": 330,
+      "speaker": "C",
+      "text": "and so it's like"
+    },
+    {
+      "id": "08JPDPT432YJ7",
+      "sequence": 331,
+      "speaker": "A",
+      "text": "Couldn't we do that all through one button, something, a menu button, that pops up with a menu on the T_V_ that says, you know, audio, video, whatever, language, you know?"
+    },
+    {
+      "id": "2RGQV4QF7BZV8",
+      "sequence": 332,
+      "speaker": "C",
+      "text": "I don't well, I don't know."
+    },
+    {
+      "id": "3QRJKP8FDHT51",
+      "sequence": 333,
+      "speaker": "C",
+      "text": "Right."
+    },
+    {
+      "id": "0XBFR4PFE2VJK",
+      "sequence": 334,
+      "speaker": "D",
+      "text": "So we need up, down, and side-to-side buttons."
+    },
+    {
+      "id": "09BNR5NWYGT7R",
+      "sequence": 335,
+      "speaker": "C",
+      "text": "Well, that could be No you could just double up with like the channel or the volume buttons."
+    },
+    {
+      "id": "2VJYS25GVV7W6",
+      "sequence": 336,
+      "speaker": "A",
+      "text": "For the menus."
+    },
+    {
+      "id": "3K92985YGHDTQ",
+      "sequence": 337,
+      "speaker": "B",
+      "text": "Mm-hmm."
+    },
+    {
+      "id": "1YTDTXGARPZDJ",
+      "sequence": 338,
+      "speaker": "A",
+      "text": "That's true."
+    },
+    {
+      "id": "3MM5GDWGKP4DG",
+      "sequence": 339,
+      "speaker": "D",
+      "text": "Yeah, okay."
+    },
+    {
+      "id": "11M0BV5K6VABT",
+      "sequence": 340,
+      "speaker": "C",
+      "text": "Channel is just up and down."
+    },
+    {
+      "id": "2WKEJ4HV1T9AA",
+      "sequence": 341,
+      "speaker": "D",
+      "text": "Okay, yeah."
+    },
+    {
+      "id": "3970V7EW82K63",
+      "sequence": 342,
+      "speaker": "C",
+      "text": "And then add a"
+    },
+    {
+      "id": "05D21FKD265FZ",
+      "sequence": 343,
+      "speaker": "A",
+      "text": "Something that looks mayb you know."
+    },
+    {
+      "id": "3F1W2EWY2031F",
+      "sequence": 344,
+      "speaker": "D",
+      "text": "Such as, yeah, the one the one over there on the left the engineering centred one."
+    },
+    {
+      "id": "2CCWBM1TAR1BW",
+      "sequence": 345,
+      "speaker": "A",
+      "text": "Y right, right right right. That one?"
+    },
+    {
+      "id": "3ZNVXD2GDKJC8",
+      "sequence": 346,
+      "speaker": "C",
+      "text": "Yeah."
+    },
+    {
+      "id": "0CF1100WVS675",
+      "sequence": 347,
+      "speaker": "C",
+      "text": "So we just have it like add a menu button then for the various things needed, including v voice recognition if we have any like settings for voice recognition now"
+    },
+    {
+      "id": "18SE691Y8NVFZ",
+      "sequence": 348,
+      "speaker": "A",
+      "text": "Right. In the middle perhaps."
+    },
+    {
+      "id": "3X9HW0NRDYGAH",
+      "sequence": 349,
+      "speaker": "C",
+      "text": "included in the menu."
+    },
+    {
+      "id": "0HE81NH6K0YF8",
+      "sequence": 350,
+      "speaker": "A",
+      "text": "Yep."
+    },
+    {
+      "id": "1XQE79WQVZHD4",
+      "sequence": 351,
+      "speaker": "D",
+      "text": "Ooh, I just got an idea for a design."
+    },
+    {
+      "id": "0S1PWR0XB4NDV",
+      "sequence": 352,
+      "speaker": "A",
+      "text": "good."
+    },
+    {
+      "id": "0B6FT2R5R7GGK",
+      "sequence": 353,
+      "speaker": "A",
+      "text": "Anybody have anything else they'd like to bring up in this meeting?"
+    },
+    {
+      "id": "20G23P6QQCWX8",
+      "sequence": 354,
+      "speaker": "B",
+      "text": "I had something, but I forgot."
+    },
+    {
+      "id": "1J5XT4PA86FAA",
+      "sequence": 355,
+      "speaker": "A",
+      "text": "Okay. get out of here. Let's go back to the meeting closure then and see what we need to do next. Mm."
+    },
+    {
+      "id": "0WSJP23NVY6CP",
+      "sequence": 356,
+      "speaker": "A",
+      "text": "Alright. After this meeting we're gonna be sent a questionnaire and summary again which we need to reply to that e-mail. And then we're gonna have lunch break. And after lunch thirty minutes of individual work time. Um I'm gonna put the minutes I put the minutes for the first meeting already in the project documents folder, if you'd like to review them. And I'm gonna type up the minutes for this one as well. Um here's what we're each going to do. The I_D_ is going to work on the components concept, um U_I_D_ the user interface concept, and you're going to do some trend watching."
+    },
+    {
+      "id": "1BDPCZX1XN0YP",
+      "sequence": 357,
+      "speaker": "A",
+      "text": "'Kay. Specific instructions will be sent to you by your personal coach. And if anybody has anything they would like to add? No? Okay, well, this meeting is officially over."
+    },
+    {
+      "id": "13PX6SAS4EKHK",
+      "sequence": 358,
+      "speaker": "A",
+      "text": "Thank you all."
+    }
+  ],
+  "proposals": [
+    {
+      "id": "1N93FX1EET4QB",
+      "revision": 1,
+      "kind": "INSIGHT",
+      "content": "The remote control's basic function is to send commands to the television.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0Q24ARZV5W5KG",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "15C3T4ZHGNXCN",
+      "revision": 1,
+      "kind": "STATUS_REPORT",
+      "content": "In a lab study of 100 users, 75% said current remote controls are ugly.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "1A8RGHFPR0904",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0MQA23WR6ZDT4",
+      "revision": 1,
+      "kind": "STATUS_REPORT",
+      "content": "In the lab study, 80% of users said they would spend more for a better-looking remote control.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "1A8RGHFPR0904",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "31PDEFJPBPBPP",
+      "revision": 1,
+      "kind": "INSIGHT",
+      "content": "Users typically use only about 10% of a remote control's buttons.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "2XWYKV8NTW668",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "2RBQRTX8W708Q",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "0ZC0F2QH1QNZR",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "2RVFMS9EWEXNQ",
+      "revision": 1,
+      "kind": "STATUS_REPORT",
+      "content": "In the user research, 34% said learning to use a new remote control takes too much time.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "1MTYJB4S2EJD2",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "3MVNS0JKF55AK",
+      "revision": 1,
+      "kind": "INSIGHT",
+      "content": "Channel, volume, and power are the most-used remote-control functions.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "3YQZ78PH13ZK0",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "0JYR9ZTB4JWZ2",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "23RM3F4PJCTSW",
+      "revision": 1,
+      "kind": "ISSUE",
+      "content": "The working-design presentation was incomplete because the available tools were frustrating to use.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "3DXJV3JGTQW77",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "1DS3K925E1HR0",
+      "revision": 1,
+      "kind": "INSIGHT",
+      "content": "The new product requirement limits the remote to television control, excluding DVD players, TiVo, and stereos.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "2AGXQ3G2KDHQR",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "3HTQ685NW3KW0",
+      "revision": 1,
+      "kind": "INSIGHT",
+      "content": "The new product requirements call for the company's slogan to appear on the remote.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "1YV8FK3QPQ481",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "3MGRTQ537VGS0",
+      "revision": 1,
+      "kind": "INSIGHT",
+      "content": "The new product requirements call for the company's yellow branding to appear on the remote.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "1YV8FK3QPQ481",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "13VCV8K6W5A9E",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "0PM4RAEZJW104",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "39JCP6D6JCRM4",
+      "revision": 1,
+      "kind": "INSIGHT",
+      "content": "Teletext is becoming outdated because viewers can get news through the internet and 24-hour news channels.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "024JCT7Q6V5WY",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "22R7STWP9REB3",
+      "revision": 1,
+      "kind": "DECISION",
+      "content": "The remote will target all ages, including children and adults.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "16W3K7W7BADMZ",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "3PYVWHR2CFFNN",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "155RCSTGFSAQC",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "2TN9RM23R16ZB",
+      "revision": 1,
+      "kind": "DECISION",
+      "content": "The remote should be operable with little to no technical experience.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "1TC5T6ZCE1ZPN",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "0RPQSKGAN5G3K",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "0FGN989T7T6JN",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "1FKJ98VWVY3K7",
+      "revision": 1,
+      "kind": "DECISION",
+      "content": "The remote will have a power on/off control.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "1WSSEWZRS2S78",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "14SWTFQJ6GS6V",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "27XEQQMP645QT",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "1TFCQP0YS2E1G",
+      "revision": 1,
+      "kind": "DECISION",
+      "content": "The remote will have channel up/down controls.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "1WSSEWZRS2S78",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "0WZK4PMNGERY7",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "27XEQQMP645QT",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "2EP7740AC5RBJ",
+      "revision": 1,
+      "kind": "DECISION",
+      "content": "The remote will have volume controls.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "14SWTFQJ6GS6V",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "26B27FZAA6K98",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "27XEQQMP645QT",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "1SXYVZRNW919E",
+      "revision": 1,
+      "kind": "DECISION",
+      "content": "The remote will have a mute control.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "14SWTFQJ6GS6V",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "27XEQQMP645QT",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "24HHX0S3718P4",
+      "revision": 1,
+      "kind": "DECISION",
+      "content": "The remote will use a small number of buttons, focused on frequently used functions.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "3TJXAWR54Z9YQ",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "1VKQB097HFET5",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "27XEQQMP645QT",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "03A2JDMASFQMG",
+      "revision": 1,
+      "kind": "DECISION",
+      "content": "The remote should be easy to find when it is lost.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "1TPYZ4YG02Y8H",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "3HD2VXHEPZGFH",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "373RP219EFM31",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0CRH4Z39TF3X6",
+      "revision": 1,
+      "kind": "ACTION_ITEM",
+      "content": "The team will revisit whether a locating base and charger or conventional batteries should power the remote.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "3715JHE2HMWH3",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "0Y3NND9TCK2PK",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "2254JXZGTXJKE",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "08HZE7TRVFS3J",
+      "revision": 1,
+      "kind": "ISSUE",
+      "content": "The team still needs to decide whether to include speech recognition.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "2254JXZGTXJKE",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "29EQ9MYTT7RN4",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "0MC6BAK5DEHM8",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "16DSDGAKE3CR7",
+      "revision": 1,
+      "kind": "DECISION",
+      "content": "The remote will retain the zero-to-nine number buttons for direct channel selection.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "3S044VVS73PPD",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "34771RHVRCET9",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "27XEQQMP645QT",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "3RW5CFXPQ632J",
+      "revision": 1,
+      "kind": "ISSUE",
+      "content": "Material pricing information was not yet available for assessing production costs.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "3D0PYT7AQH8NB",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "2YGAQDC623AY6",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "3PAYE7CXVY7XP",
+      "revision": 1,
+      "kind": "ACTION_ITEM",
+      "content": "The team will discuss project financing later to check whether the desired features fit the budget.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "3D0PYT7AQH8NB",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "1MHP1YYHCPYKM",
+      "revision": 1,
+      "kind": "DECISION",
+      "content": "The remote will have a menu button for less-used settings such as audio, video, and language options.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0HQW9EQ6F4XTA",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "0CF1100WVS675",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "0HE81NH6K0YF8",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "1QES11ABZ8WDY",
+      "revision": 1,
+      "kind": "DECISION",
+      "content": "Channel and volume controls will double as menu-navigation controls.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0XBFR4PFE2VJK",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "2VJYS25GVV7W6",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "3MM5GDWGKP4DG",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "1AQJCHVBQG11F",
+      "revision": 1,
+      "kind": "ACTION_ITEM",
+      "content": "The participants will reply to the questionnaire and summary email sent after the meeting.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0WSJP23NVY6CP",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0BY2MT7BFZE6V",
+      "revision": 1,
+      "kind": "ACTION_ITEM",
+      "content": "The ID will work on the components concept during the post-lunch individual work period.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0WSJP23NVY6CP",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "3JXKCDC4W8BXE",
+      "revision": 1,
+      "kind": "ACTION_ITEM",
+      "content": "The UID will work on the user-interface concept during the post-lunch individual work period.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0WSJP23NVY6CP",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0F9945AHEE7Z8",
+      "revision": 1,
+      "kind": "ACTION_ITEM",
+      "content": "Trend watching will be done during the post-lunch individual work period.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0WSJP23NVY6CP",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    }
+  ]
+}

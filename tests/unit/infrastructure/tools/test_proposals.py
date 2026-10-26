@@ -18,7 +18,7 @@ from heymoa.infrastructure.tools.result import ToolResult
 from tests.doubles.ports import Sources
 from tests.factories.chat import context
 from tests.factories.notes import brief, workspace
-from tests.factories.policies import RENDERING, tool_deps
+from tests.factories.policies import PHRASES, RENDERING, tool_deps
 
 NOTE = "0NOTE00000001"
 OUTSIDE = "0NOTE00000009"
@@ -186,4 +186,4 @@ def test_닫힌_판은_닫힌_이유를_이력에_싣는다() -> None:
         2, ProposalKind.DECISION, ProposalStatus.CLOSED, CloseReason.RETRACTED, "철회", ()
     )
 
-    assert revision_line(closed) == "- 2판 · 닫힘(철회) · 철회"
+    assert revision_line(closed, PHRASES) == "- 2판 · 닫힘(철회) · 철회"

@@ -1,0 +1,104 @@
+{
+  "name": "Deciding error message wording based on observations",
+  "why": "Checks whether the evidence linking the observation to the decision is preserved while unrelated screen observations are left out.",
+  "utterances": [
+    {
+      "id": "0000000T7F34H",
+      "sequence": 1,
+      "speaker": "Hyejin",
+      "text": "In the MediPing hospital interviews, they said error messages containing only a code made it hard to know what to do next."
+    },
+    {
+      "id": "0000000T7F34J",
+      "sequence": 2,
+      "speaker": "Daeun",
+      "text": "Separately, they often use hospital list search on the admin screen."
+    },
+    {
+      "id": "0000000T7F34K",
+      "sequence": 3,
+      "speaker": "Jeongu",
+      "text": "Based on the interviews saying people did not know what to do next, we'll also show how to retry in the error messages."
+    },
+    {
+      "id": "0000000T7F34M",
+      "sequence": 4,
+      "speaker": "Hyejin",
+      "text": "The observation about list search is a separate improvement candidate, not part of the error message decision."
+    },
+    {
+      "id": "0000000T7F34N",
+      "sequence": 5,
+      "speaker": "Daeun",
+      "text": "I'll draft retry guidance for each error by Friday."
+    },
+    {
+      "id": "0000000T7F34P",
+      "sequence": 6,
+      "speaker": "Jeongu",
+      "text": "We haven't decided to redesign the search screen."
+    }
+  ],
+  "proposals": [
+    {
+      "id": "0000000T7F43S",
+      "revision": 1,
+      "kind": "INSIGHT",
+      "content": "In the MediPing hospital interviews, they said error messages containing only a code made it hard to know what to do next.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7F34H",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7F43T",
+      "revision": 1,
+      "kind": "INSIGHT",
+      "content": "Separately, they often use hospital list search on the admin screen.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7F34J",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7F43V",
+      "revision": 1,
+      "kind": "DECISION",
+      "content": "Based on the interviews saying people did not know what to do next, we'll also show how to retry in the error messages.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7F34K",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7F43W",
+      "revision": 1,
+      "kind": "ACTION_ITEM",
+      "content": "Daeun will draft retry guidance for each error by Friday.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7F34N",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    }
+  ]
+}

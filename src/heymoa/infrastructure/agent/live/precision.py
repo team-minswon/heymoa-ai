@@ -24,6 +24,7 @@ from heymoa.application.services.live.precision import (
 )
 from heymoa.domain.value_objects.change import CitationRole
 from heymoa.infrastructure.agent.live.model_io.invoke import invoke_json
+from heymoa.infrastructure.agent.live.model_io.phrases import LivePhrases
 from heymoa.infrastructure.agent.live.model_io.precision_output import (
     build_precision_schema,
     parse_precision_output,
@@ -47,12 +48,17 @@ type ModelCallbacks = Callable[[str, str, str], list[BaseCallbackHandler]]
 
 class ModelPrecisionJudge:
     def __init__(
-        self, model: BaseChatModel, spec: PrecisionJudgeSpec, prompts: PromptSource
+        self,
+        model: BaseChatModel,
+        spec: PrecisionJudgeSpec,
+        prompts: PromptSource,
+        phrases: LivePhrases,
     ) -> None:
         self.spec = spec
         self.model_version = configured_model_version(spec)
         self._model = model
         self._prompts = prompts
+        self._phrases = phrases
 
     async def judge_items(
         self, snapshot: LiveSnapshotDto, items: Sequence[ChangeDto], config: RunnableConfig
@@ -62,7 +68,7 @@ class ModelPrecisionJudge:
         response = await invoke_json(
             self._model,
             prompt=prompt,
-            rendered=_render_input(snapshot, items),
+            rendered=_render_input(snapshot, items, self._phrases),
             schema=build_precision_schema(self.spec.max_items),
             key=cache_key(
                 "live-precision", self.model_version, prompt.version, snapshot.note_id.to_string()
@@ -105,16 +111,18 @@ def build_precision_node(judge: ModelPrecisionJudge, model_callbacks: ModelCallb
     return node
 
 
-def _render_input(snapshot: LiveSnapshotDto, items: Sequence[ChangeDto]) -> str:
+def _render_input(
+    snapshot: LiveSnapshotDto, items: Sequence[ChangeDto], phrases: LivePhrases
+) -> str:
     """앞 맥락과 이번 발화, 그리고 판정할 명제를 번호와 근거 발화 번호로 씁니다."""
     return "\n".join(
         [
-            "## 앞 맥락",
+            phrases.precision_window,
             *(_line(line) for line in snapshot.window),
-            "## 이번 발화",
+            phrases.precision_batch,
             *(_line(line) for line in snapshot.batch),
-            "## 판정할 명제",
-            *(_item(number, change) for number, change in enumerate(items, 1)),
+            phrases.precision_items,
+            *(_item(number, change, phrases) for number, change in enumerate(items, 1)),
         ]
     )
 
@@ -123,12 +131,12 @@ def _line(line: UtteranceDto) -> str:
     return f"[{line.sequence}] {line.text}"
 
 
-def _item(number: int, change: ChangeDto) -> str:
+def _item(number: int, change: ChangeDto, phrases: LivePhrases) -> str:
     evidence = ", ".join(
         str(c.utterance.sequence) for c in change.citations if c.role is not CitationRole.REFERENCES
     )
     kind = change.kind.value if change.kind is not None else "?"
-    return f"{number}. {kind} · 근거 [{evidence}] · {change.content or ''}"
+    return f"{number}. {kind} · {phrases.precision_evidence} [{evidence}] · {change.content or ''}"
 
 
 def _parsed(response: Any) -> object:

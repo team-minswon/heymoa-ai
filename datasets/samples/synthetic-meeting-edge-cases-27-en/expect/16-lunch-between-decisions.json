@@ -1,0 +1,120 @@
+{
+  "why": "Checks whether the wait time and headcount from casual chat get mixed into the campaign audience or work deadlines.",
+  "expectKeys": {
+    "pairs": "Requires one of the listed kinds in the source→target direction. required=true means mandatory. It does not prohibit all other unspecified relationships.",
+    "judgments": "Requires the judgments in the specified set. Changing UNCERTAIN to PROPOSED is a failure.",
+    "citations_any": "Requires at least one of these utterance IDs as a citation for the relationship. Evidence from outside the input is prohibited.",
+    "forbid": "Prohibits every relationship between these two propositions, regardless of kind or direction.",
+    "exclude": "Exclude propositions in relations.exclude from both ends of relationships and from contextual descriptions. Exclude summary.must_exclude from both summary references and content.",
+    "evaluation": "Evaluate the relevant dimension using at least one of the proposals as evidence. All propositions conveyed by must_mention must be satisfied, and the meaning of must_not_mention must not be asserted. This is not a string-match check.",
+    "summary": "Each array in same_cluster must be in the same final cluster, and each pair in different_cluster must be in different final clusters. For must_include, both the meaning and the proposition reference must remain in a sentence or the unresolved-items list.",
+    "summary_extra": "orphan_components are clusters with no agenda root. min_clusters is the lower bound on the number of final clusters. partition_members are members that must each appear exactly once after partitioning, and shared_agenda is the common root of the subclusters. noncore_proposals must not be promoted to a core topic or lead even if they remain in the structure. must_not_mention denotes prohibited propositions."
+  },
+  "relations": {
+    "pairs": [
+      {
+        "source": "0000000T7CC7A",
+        "target": "0000000T7CC79",
+        "kinds": [
+          "BELONGS_TO"
+        ],
+        "required": true,
+        "judgments": [
+          "PROPOSED"
+        ],
+        "citations_any": [
+          "0000000T7CB82"
+        ]
+      },
+      {
+        "source": "0000000T7CC7C",
+        "target": "0000000T7CC79",
+        "kinds": [
+          "BELONGS_TO"
+        ],
+        "required": true,
+        "judgments": [
+          "PROPOSED"
+        ],
+        "citations_any": [
+          "0000000T7CB84"
+        ]
+      },
+      {
+        "source": "0000000T7CC7C",
+        "target": "0000000T7CC7E",
+        "kinds": [
+          "EXECUTES"
+        ],
+        "required": true,
+        "judgments": [
+          "PROPOSED"
+        ],
+        "citations_any": [
+          "0000000T7CB86"
+        ]
+      }
+    ],
+    "forbid": [
+      [
+        "0000000T7CC7B",
+        "0000000T7CC79"
+      ],
+      [
+        "0000000T7CC7B",
+        "0000000T7CC7A"
+      ],
+      [
+        "0000000T7CC7B",
+        "0000000T7CC7C"
+      ],
+      [
+        "0000000T7CC7B",
+        "0000000T7CC7E"
+      ],
+      [
+        "0000000T7CC7D",
+        "0000000T7CC79"
+      ],
+      [
+        "0000000T7CC7D",
+        "0000000T7CC7A"
+      ],
+      [
+        "0000000T7CC7D",
+        "0000000T7CC7C"
+      ],
+      [
+        "0000000T7CC7D",
+        "0000000T7CC7E"
+      ]
+    ],
+    "exclude": []
+  },
+  "evaluation": [],
+  "summary": {
+    "same_cluster": [
+      [
+        "0000000T7CC7A",
+        "0000000T7CC7C",
+        "0000000T7CC7E"
+      ]
+    ],
+    "different_cluster": [],
+    "must_include": [
+      "0000000T7CC7A",
+      "0000000T7CC7C",
+      "0000000T7CC7E"
+    ],
+    "must_exclude": [],
+    "must_not_mention": [
+      "restaurant reservation",
+      "The campaign audience is ten people.",
+      "The campaign send is canceled if it is 10 minutes late."
+    ],
+    "noncore_proposals": [
+      "0000000T7CC7B",
+      "0000000T7CC7D"
+    ]
+  }
+}

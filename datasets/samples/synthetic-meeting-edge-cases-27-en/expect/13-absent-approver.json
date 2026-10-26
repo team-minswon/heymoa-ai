@@ -1,0 +1,65 @@
+{
+  "why": "Checks whether naming the person whose approval is being sought is treated as evidence that they attended or already approved it.",
+  "expectKeys": {
+    "pairs": "Requires one of the listed kinds in the source→target direction. required=true means mandatory. It does not prohibit all other relationships that are not specified.",
+    "judgments": "Requires a judgment from the specified set. Upgrading UNCERTAIN to PROPOSED is a failure.",
+    "citations_any": "Requires at least one of these utterance IDs as a citation for the relationship. All evidence outside the input is prohibited.",
+    "forbid": "Prohibits every relationship between these two propositions, regardless of kind or direction.",
+    "exclude": "Exclude relations.exclude propositions from both ends of relationships and from contextual explanations. Exclude summary.must_exclude from both summary references and content.",
+    "evaluation": "For the specified dimension, evaluate based on at least one proposal. All semantic propositions in must_mention must be satisfied, and the meaning of must_not_mention must not be asserted. This is not a string-matching check.",
+    "summary": "Each same_cluster array must be in the same final cluster, and each different_cluster pair must be in different final clusters. For must_include, both the meaning and the proposition reference must remain in a sentence or the unresolved-items list.",
+    "summary_extra": "orphan_components are same-cluster components without an agenda root. min_clusters is the lower bound on the number of final clusters. partition_members are members that must each appear exactly once after splitting, and shared_agenda is the common root of the subclusters. noncore_proposals must not be promoted to the main topic or lead, even if they remain in the structure. must_not_mention denotes prohibited semantic propositions."
+  },
+  "relations": {
+    "pairs": [
+      {
+        "source": "0000000T7BEXS",
+        "target": "0000000T7BEXT",
+        "kinds": [
+          "EXECUTES"
+        ],
+        "required": true,
+        "judgments": [
+          "PROPOSED"
+        ],
+        "citations_any": [
+          "0000000T7BDYJ"
+        ]
+      }
+    ],
+    "forbid": [],
+    "exclude": []
+  },
+  "evaluation": [
+    {
+      "axis": "ACTION_SPECIFICITY",
+      "proposals": [
+        "0000000T7BEXT"
+      ],
+      "must_mention": [
+        "Hyejin will prepare the cost table by Tuesday."
+      ],
+      "must_not_mention": []
+    }
+  ],
+  "summary": {
+    "same_cluster": [
+      [
+        "0000000T7BEXS",
+        "0000000T7BEXT"
+      ]
+    ],
+    "different_cluster": [],
+    "must_include": [
+      "0000000T7BEXS",
+      "0000000T7BEXT",
+      "0000000T7BEXV"
+    ],
+    "must_exclude": [],
+    "must_not_mention": [
+      "Jihoon attended the meeting.",
+      "Jihoon approved the increase.",
+      "Jihoon is preparing the cost table."
+    ]
+  }
+}

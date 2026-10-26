@@ -1,0 +1,78 @@
+{
+  "coverage": [
+    "power-paired-correctness",
+    "action_item",
+    "retract",
+    "multiple-candidates",
+    "multi-batch"
+  ],
+  "events": [
+    {
+      "at_sequence": 2,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 2
+        }
+      ],
+      "kind": "ACTION_ITEM",
+      "must_mention": [
+        "Daon",
+        "training operations retry policy",
+        "checklist",
+        "October 15"
+      ],
+      "must_not_mention": [],
+      "operation": "CREATE",
+      "proposal_id": "0000000000062"
+    },
+    {
+      "at_sequence": 11,
+      "citations": [
+        {
+          "role": "RETRACTS",
+          "sequence": 11
+        },
+        {
+          "role": "REFERENCES",
+          "sequence": 2
+        }
+      ],
+      "kind": "ACTION_ITEM",
+      "must_mention": [
+        "Daon",
+        "training operations retry policy",
+        "checklist",
+        "October 15"
+      ],
+      "must_not_mention": [],
+      "operation": "RETRACT",
+      "proposal_id": "0000000000062"
+    }
+  ],
+  "final": [
+    {
+      "close_reason": "RETRACTED",
+      "kind": "ACTION_ITEM",
+      "must_mention": [
+        "Daon",
+        "training operations retry policy",
+        "checklist",
+        "October 15"
+      ],
+      "must_not_mention": [],
+      "proposal_id": "0000000000062",
+      "status": "CLOSED"
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 1,
+      "reject_unexpected": true,
+      "rule": "Do not turn surrounding agenda items into propositions or carry the subject, number, or status over to another proposition.",
+      "to_sequence": 11
+    }
+  ],
+  "session_id": "syn-power-062",
+  "why": "Measures the independent paired correctness of RETRACT and ACTION_ITEM in the multiple-candidates context."
+}

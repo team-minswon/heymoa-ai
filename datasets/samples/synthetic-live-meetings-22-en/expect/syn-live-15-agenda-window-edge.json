@@ -1,0 +1,49 @@
+{
+  "session_id": "syn-live-15-agenda-window-edge",
+  "why": "Accept the declaration in item 15, but do not treat item 16's proposal for the next meeting's agenda as a current agenda item.",
+  "coverage": [
+    "agenda-window"
+  ],
+  "events": [
+    {
+      "at_sequence": 15,
+      "operation": "CREATE",
+      "kind": "AGENDA",
+      "must_mention": [
+        "ordering guarantee criteria for order events"
+      ],
+      "must_not_mention": [],
+      "citations": [
+        {
+          "sequence": 15,
+          "role": "SUPPORTS"
+        }
+      ],
+      "proposal_id": "0000000150001"
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 1,
+      "to_sequence": 14,
+      "rule": "Do not turn remarks about checking the connection and adjusting the screen into claims."
+    },
+    {
+      "from_sequence": 16,
+      "to_sequence": 18,
+      "rule": "Do not add to the current meeting's AGENDA or create a decision to adopt Kafka or EventBridge."
+    }
+  ],
+  "final": [
+    {
+      "proposal_id": "0000000150001",
+      "kind": "AGENDA",
+      "status": "OPEN",
+      "close_reason": null,
+      "must_mention": [
+        "ordering guarantee criteria for order events"
+      ],
+      "must_not_mention": []
+    }
+  ]
+}

@@ -1,0 +1,45 @@
+{
+  "dataset": "hardcase-rambling-ko",
+  "meeting_type": "synthetic_team_meeting",
+  "participants": [
+    "Moderator",
+    "Narae",
+    "Reviewer",
+    "Daon",
+    "Seorin"
+  ],
+  "session_id": "ram-digress-neg",
+  "speaker_state": "NAMED",
+  "utterances": [
+    {
+      "sequence": 1,
+      "speaker": "Moderator",
+      "text": "Let's continue with today's matter.",
+      "finalized_after_ms": 6000
+    },
+    {
+      "sequence": 2,
+      "speaker": "Reviewer",
+      "text": "Yes, that's right.",
+      "finalized_after_ms": 12000
+    },
+    {
+      "sequence": 3,
+      "speaker": "Daon",
+      "text": "Oh, and I signed up for that conference you mentioned last time, too. I heard they're offering it online this time as well. I couldn't go last year because there were no spots left, but I think this year should be fine. It'd be nice if you came along.",
+      "finalized_after_ms": 18000
+    },
+    {
+      "sequence": 4,
+      "speaker": "Seorin",
+      "text": "Oh, I see.",
+      "finalized_after_ms": 24000
+    },
+    {
+      "sequence": 5,
+      "speaker": "Moderator",
+      "text": "It's suddenly gotten cold lately, so I think everyone should be careful not to catch a cold. Two people on our team are sick, too. Maybe it's the change of seasons, but it seems especially bad this year. Let's take care of ourselves while we work.",
+      "finalized_after_ms": 30000
+    }
+  ]
+}

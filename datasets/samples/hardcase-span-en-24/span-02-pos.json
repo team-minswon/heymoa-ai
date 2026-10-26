@@ -1,0 +1,45 @@
+{
+  "dataset": "hardcase-span-ko",
+  "meeting_type": "synthetic_team_meeting",
+  "participants": [
+    "Moderator",
+    "Narae",
+    "Reviewer",
+    "Daon",
+    "Seorin"
+  ],
+  "session_id": "span-02-pos",
+  "speaker_state": "NAMED",
+  "utterances": [
+    {
+      "sequence": 1,
+      "speaker": "Moderator",
+      "text": "Let's look at delivery dispatch.",
+      "finalized_after_ms": 4000
+    },
+    {
+      "sequence": 2,
+      "speaker": "Reviewer",
+      "text": "I'll go over the cases where drivers weren't assigned last weekend.",
+      "finalized_after_ms": 8000
+    },
+    {
+      "sequence": 3,
+      "speaker": "Daon",
+      "text": "The dispatch rule only reads the weekday work schedule.",
+      "finalized_after_ms": 12000
+    },
+    {
+      "sequence": 4,
+      "speaker": "Seorin",
+      "text": "The weekend candidate list is empty.",
+      "finalized_after_ms": 16000
+    },
+    {
+      "sequence": 5,
+      "speaker": "Moderator",
+      "text": "The control team assigns them manually.",
+      "finalized_after_ms": 20000
+    }
+  ]
+}

@@ -1,0 +1,45 @@
+{
+  "dataset": "hardcase-rambling-ko",
+  "meeting_type": "synthetic_team_meeting",
+  "participants": [
+    "Moderator",
+    "Narae",
+    "Reviewer",
+    "Daon",
+    "Seorin"
+  ],
+  "session_id": "ram-hedged-neg",
+  "speaker_state": "NAMED",
+  "utterances": [
+    {
+      "sequence": 1,
+      "speaker": "Moderator",
+      "text": "Let's continue with today's item.",
+      "finalized_after_ms": 6000
+    },
+    {
+      "sequence": 2,
+      "speaker": "Reviewer",
+      "text": "Yes, that's right.",
+      "finalized_after_ms": 12000
+    },
+    {
+      "sequence": 3,
+      "speaker": "Daon",
+      "text": "It might be a cache issue, but I'm not sure. I haven't looked through all the logs. It feels like that could be it, but maybe not; I think we'd have to check to know.",
+      "finalized_after_ms": 18000
+    },
+    {
+      "sequence": 4,
+      "speaker": "Seorin",
+      "text": "Oh, I see.",
+      "finalized_after_ms": 24000
+    },
+    {
+      "sequence": 5,
+      "speaker": "Moderator",
+      "text": "Being short-staffed over the weekend might be a cause, but I think other things could be involved too. I haven't looked into it closely yet. It's just a hunch, and I think we need to check.",
+      "finalized_after_ms": 30000
+    }
+  ]
+}

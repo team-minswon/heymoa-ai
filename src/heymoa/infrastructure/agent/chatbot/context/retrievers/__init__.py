@@ -10,4 +10,4 @@ __all__ = ["Retriever", "build_retriever"]
 
 def build_retriever(limits: TurnLimits, deps: ToolDeps) -> Retriever:
     """받는 값은 턴 예산과 도구가 물고 있는 조회 창구입니다."""
-    return TurnMap(limits.rendering, deps.knowledge)
+    return TurnMap(limits.rendering, deps.knowledge, deps.phrases)

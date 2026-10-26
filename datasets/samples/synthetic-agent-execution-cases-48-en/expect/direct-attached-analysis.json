@@ -1,0 +1,7 @@
+{
+  "case_id": "direct-attached-analysis",
+  "turn": 1,
+  "total_tool_calls": {
+    "exact": 0
+  }
+}

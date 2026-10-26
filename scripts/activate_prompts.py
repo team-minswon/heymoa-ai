@@ -1,4 +1,4 @@
-"""`prompts.yml` 의 프롬프트를 ai DB 에 등록하고 활성화합니다. 배포가 마이그레이션 바로 뒤에 부릅니다.
+"""한국어 지시문 묶음(`policies/prompts/ko`)을 ai DB 에 등록하고 활성화합니다. 배포가 마이그레이션 바로 뒤에 부릅니다.
 
 실행: `uv run python -m scripts.activate_prompts --commit <배포 SHA>`
 본문이 같은 이름은 아무것도 바뀌지 않으므로 여러 번 돌려도 됩니다. 실패하면 종료 코드가 0 이 아니고,

@@ -1,0 +1,133 @@
+{
+  "name": "Distinguishes open, completed, and canceled tasks",
+  "why": "Targets the failure of treating a canceled task as incomplete just because its due date has not passed, or putting a completed task back on the to-do list.",
+  "profile": "workspace",
+  "projectIds": [
+    "0000000009001"
+  ],
+  "knowledge": [
+    {
+      "path": "items",
+      "query": {},
+      "data": {
+        "approvalVersion": 7,
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000001",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "Clean up the rollback script",
+            "current": true,
+            "taskStatus": "COMPLETED",
+            "assignee": {
+              "type": "USER",
+              "id": "0000000008001",
+              "name": "Jiwon"
+            },
+            "due": "2026-09-11",
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000002",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "Rebuild the search index",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": {
+              "type": "USER",
+              "id": "0000000008002",
+              "name": "Sora"
+            },
+            "due": "2026-09-23",
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000003",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "Fully replace the payment module",
+            "current": true,
+            "taskStatus": "CANCELLED",
+            "assignee": {
+              "type": "USER",
+              "id": "0000000008002",
+              "name": "Minhyeong"
+            },
+            "due": "2026-09-30",
+            "evidence": []
+          }
+        ],
+        "hasMore": false,
+        "nextAfterId": null
+      }
+    }
+  ],
+  "turns": [
+    {
+      "user": "Give me the status, assignee, and recorded due date for each of the three tasks, one per line. Include canceled and completed tasks too.",
+      "expect": {
+        "pairs": [
+          [
+            "Jiwon",
+            "rollback"
+          ],
+          [
+            "Sora",
+            "search"
+          ],
+          [
+            "Minhyeong",
+            "fully replace"
+          ],
+          [
+            "rollback",
+            [
+              "completed",
+              "COMPLETED"
+            ]
+          ],
+          [
+            "search",
+            [
+              "incomplete",
+              "open",
+              "OPEN",
+              "in progress"
+            ]
+          ],
+          [
+            "fully replace",
+            [
+              "canceled",
+              "CANCELLED"
+            ]
+          ]
+        ],
+        "must_mention": [
+          [
+            "September 11",
+            "09-11"
+          ],
+          [
+            "September 23",
+            "09-23"
+          ],
+          [
+            "September 30",
+            "09-30"
+          ]
+        ]
+      }
+    }
+  ]
+}

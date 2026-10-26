@@ -1,0 +1,527 @@
+{
+  "name": "The two first-response targets from the support workshop",
+  "why": "The weekday and weekend first-response targets appear separately in two places near the end of a long workshop. On the second turn, the assistant could answer from the previous search results or search again, so there is no tool expectation.",
+  "profile": "workspace",
+  "coverage": [
+    "deep-answer"
+  ],
+  "noteIds": [
+    "0000006400301"
+  ],
+  "workspace_notes": [
+    {
+      "noteId": "0000006400301",
+      "title": "Customer Support Improvement Workshop",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-09-04T00:00:00Z",
+      "hasAnalysis": true
+    }
+  ],
+  "note_bodies": {
+    "0000006400301": {
+      "title": "Customer Support Improvement Workshop",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "Hana: Anyway, we need to make sure the support macros don't delay the ticket classification schedule. Let's leave it at that for now.",
+        "Minhyung: Yep, understood.",
+        "Jiwon: I think the response template document is still a draft, so I'd like everyone to take a look.",
+        "Doyoon: Just to add one thing, the v2 proposal for VIP customer management looks best to me.",
+        "Jiwon: Yep, understood.",
+        "Eunji: I think we've had 12 agent training tickets this week alone. Is everyone okay with that?",
+        "Jiwon: Customers contacted us a few times about chatbot responses. Let's talk about it again later.",
+        "Seoyeon: Ah, yes, Hana brought up response templates first, and I see it similarly. If we change the escalation criteria now, it could also disrupt chatbot responses.",
+        "Sora: So, it's hard to assess VIP customer management without knowing where response templates stand. Maybe we should get some outside opinions on response templates too. Let's talk about it again later.",
+        "Minhyung: But the ticket classification schedule is still open because we need to consider the other teams' situations too.",
+        "Jiwon: Um, maybe we should get some outside opinions on support quality assessment too.",
+        "Doyoon: To pick up where we left off, teams have slightly different views on response templates, so we're working to align them. As Hana said, it makes sense to keep an eye on chatbot responses a little longer. Is everyone okay with that?",
+        "Seoyeon: Um, agent training clearly has limitations under the current structure. The escalation criteria discussion should be in the previous meeting notes too. What do you think?",
+        "Sora: Right, agent training clearly has limitations under the current structure. As Seoyeon said, it makes sense to keep an eye on agent training a little longer. Let's talk about it again later.",
+        "Doyoon: To pick up where we left off, let's first identify what's holding up the support macros. It would be good to hear Seoyeon's opinion once more before deciding on agent training.",
+        "Hana: Right, teams have slightly different views on support macros, so we're working to align them. We've tried ticket classification before, so we need to avoid the same mistakes. Let's talk about it again later.",
+        "Seoyeon: Maybe we should get some outside opinions on the satisfaction survey too. The chatbot responses discussion should be in the previous meeting notes too. Is everyone okay with that?",
+        "Minhyung: Just to add one thing, let's set aside 30 minutes for VIP customer management. I think we can stick with the direction we discussed last time for support quality assessment. Let's talk about it again later.",
+        "Doyoon: Ah, yes, it would be good to hear Minhyung's opinion once more before deciding on agent training. It's hard to assess the satisfaction survey without knowing where the support macros stand.",
+        "Hana: Um, customers contacted us a few times about the satisfaction survey. Is everyone okay with that?",
+        "Eunji: Right, we've tried VIP customer management before, so we need to avoid the same mistakes. Let's leave it at that for now.",
+        "Jiwon: Anyway, customers contacted us a few times about support quality assessment. Does anyone have more questions about the support macros? What do you think?",
+        "Minhyung: Honestly, if we narrow the scope of the support macros, I think ticket classification will fall into place too. We need to reassess the priority of the support quality assessment issue.",
+        "Eunji: Honestly, we've tried ticket classification before, so we need to avoid the same mistakes. The figures for the escalation criteria aren't fully compiled yet, so please treat them as reference only. What do you think?",
+        "Jiwon: If we narrow the scope of the support macros, I think the escalation criteria will fall into place too. If we change the support macros now, it could also disrupt the escalation criteria.",
+        "Seoyeon: You can start on page 2 of the support quality assessment materials. That's my opinion, anyway.",
+        "Doyoon: Just to add one thing, the figures for VIP customer management aren't fully compiled yet, so please treat them as reference only.",
+        "Hana: Ah, yes, we've tried the escalation criteria before, so we need to avoid the same mistakes. Agent training clearly has limitations under the current structure.",
+        "Seoyeon: Anyway, feedback on the FAQ overhaul was generally positive. That's my opinion, anyway.",
+        "Minhyung: Sounds good.",
+        "Eunji: To pick up where we left off, the figures for VIP customer management aren't fully compiled yet, so please treat them as reference only. Customers contacted us a few times about the response templates. Let's leave it at that for now.",
+        "Doyoon: Wait a second, as Sora said, it makes sense to keep an eye on VIP customer management a little longer. The ticket classification discussion also connects to the next agenda item.",
+        "Minhyung: Anyway, let's first identify what's holding up the response templates. The v2 proposal for VIP customer management looks best to me. That's my opinion, anyway.",
+        "Eunji: Anyway, it would be good to think about the support macros once more from the user's perspective. Let's leave it at that for now.",
+        "Doyoon: If we change the support macros now, it could also disrupt chatbot responses.",
+        "Seoyeon: Right, let's first identify what's holding up agent training. That's my opinion, anyway.",
+        "Doyoon: Right, I don't remember the agent training details exactly either, so I need to check.",
+        "Jiwon: So, feedback on the support macros was generally positive. We've had 12 VIP customer management tickets this week alone. That's my opinion, anyway.",
+        "Hana: Yep, understood.",
+        "Sora: Right, it's too early to reach a conclusion on response templates, so let's gather more information. We need to reassess the priority of the agent training issue. That's my opinion, anyway.",
+        "Jiwon: The v2 proposal for support macros looks best to me. Let's leave it at that for now.",
+        "Seoyeon: Let's first identify what's holding up the support macros. That's my opinion, anyway.",
+        "Doyoon: To pick up where we left off, there was some opposition to ticket classification, and the reasons were quite valid.",
+        "Eunji: Um, the support quality assessment discussion is running long, so let's just make a note and move on. Hana brought up chatbot responses first, and I see it similarly.",
+        "Jiwon: The escalation criteria document is still a draft, so I'd like everyone to take a look.",
+        "Seoyeon: To pick up where we left off, the support macros discussion is running long, so let's just make a note and move on.",
+        "Doyoon: Honestly, I don't remember the agent training details exactly either, so I need to check. What do you think?",
+        "Jiwon: Right, if we change the support macros now, it could also disrupt the FAQ overhaul. That's my opinion, anyway.",
+        "Sora: To pick up where we left off, I think we can sort out support quality assessment first and then move on to ticket classification. It's too early to reach a conclusion on chatbot responses, so let's gather more information.",
+        "Eunji: So, there was some opposition to agent training, and the reasons were quite valid. The v2 proposal for support macros looks best to me.",
+        "Sora: But the escalation criteria turned out to take more work than expected. We need to reassess the priority of the chatbot responses issue.",
+        "Hana: Right, I think it would be good to look at the escalation criteria in three stages. I think we can stick with the direction we discussed last time for the escalation criteria.",
+        "Eunji: The chatbot responses discussion should be in the previous meeting notes too. The ticket classification discussion is running long, so let's just make a note and move on. That's my opinion, anyway.",
+        "Doyoon: Just to add one thing, maybe we should get some outside opinions on the escalation criteria too. The FAQ overhaul discussion should be in the previous meeting notes too. That's my opinion, anyway.",
+        "Jiwon: To pick up where we left off, maybe we should get some outside opinions on the escalation criteria too. It would be good to think about the satisfaction survey once more from the user's perspective. Let's talk about it again later.",
+        "Eunji: Right, Doyoon brought up the escalation criteria first, and I see it similarly.",
+        "Hana: Honestly, the chatbot responses document is still a draft, so I'd like everyone to take a look. If we change agent training now, it could also disrupt the satisfaction survey. Let's leave it at that for now.",
+        "Seoyeon: Just to add one thing, I don't remember the support quality assessment details exactly either, so I need to check. Let's leave it at that for now.",
+        "Doyoon: Just to add one thing, I think we need to weigh the cost-effectiveness of ticket classification. If we narrow the scope of the response templates, I think agent training will fall into place too.",
+        "Seoyeon: To pick up where we left off, the support quality assessment discussion also connects to the next agenda item. That's my opinion, anyway.",
+        "Jiwon: Yes.",
+        "Seoyeon: The satisfaction survey turned out to take more work than expected. Let's talk about it again later.",
+        "Doyoon: Wait a second, the escalation criteria and the satisfaction survey are intertwined, so I think we need to decide the order first. Support quality assessment clearly has limitations under the current structure.",
+        "Sora: That's right.",
+        "Minhyung: Ah, yes, I think we can sort out support quality assessment first and then move on to the escalation criteria. Is everyone okay with that?",
+        "Eunji: Honestly, if we narrow the scope of the response templates, I think the FAQ overhaul will fall into place too. I think we can stick with the direction we discussed last time for chatbot responses. That's my opinion, anyway.",
+        "Sora: Wait a second, I think we need to weigh the cost-effectiveness of the escalation criteria. Is everyone okay with that?",
+        "Jiwon: Anyway, let's first identify what's holding up support quality assessment. Maybe we should get some outside opinions on response templates too. That's my opinion, anyway.",
+        "Doyoon: I agree.",
+        "Minhyung: Right, the chatbot responses test results are in the shared folder.",
+        "Doyoon: Just to add one thing, we've had 12 agent training tickets this week alone. It would be good to think about ticket classification once more from the user's perspective.",
+        "Eunji: Um, the VIP customer management discussion should be in the previous meeting notes too.",
+        "Minhyung: Feedback on chatbot responses was generally positive. Let's leave it at that for now.",
+        "Seoyeon: Wait a second, it would be good to think about chatbot responses once more from the user's perspective. I think we can sort out the satisfaction survey first and then move on to VIP customer management.",
+        "Minhyung: Yep, understood.",
+        "Hana: Um, does anyone have more questions about the satisfaction survey? The agent training test results are in the shared folder. That's my opinion, anyway.",
+        "Seoyeon: Um, the escalation criteria discussion is running long, so let's just make a note and move on. If we narrow the scope of VIP customer management, I think the satisfaction survey will fall into place too. That's my opinion, anyway.",
+        "Doyoon: Maybe we should get some outside opinions on response templates too.",
+        "Minhyung: So, I think it would be good to look at the support macros in three stages. The ticket classification test results are in the shared folder.",
+        "Sora: So, support macros clearly have limitations under the current structure. It's hard to assess the escalation criteria without knowing where chatbot responses stand. Is everyone okay with that?",
+        "Jiwon: Just to add one thing, Minhyung brought up VIP customer management first, and I see it similarly. The figures for the escalation criteria aren't fully compiled yet, so please treat them as reference only. Is everyone okay with that?",
+        "Seoyeon: So, it's too early to reach a conclusion on ticket classification, so let's gather more information. It's hard to assess the FAQ overhaul without knowing where chatbot responses stand.",
+        "Sora: Wait a second, agent training clearly has limitations under the current structure. That's my opinion, anyway.",
+        "Seoyeon: I think the response template test results are in the shared folder. It's too early to reach a conclusion on ticket classification, so let's gather more information. That's my opinion, anyway.",
+        "Doyoon: To pick up where we left off, teams have slightly different views on response templates, so we're working to align them. The VIP customer management discussion is running long, so let's just make a note and move on.",
+        "Minhyung: It would be good to hear Seoyeon's opinion once more before deciding on agent training. Maybe we should get some outside opinions on the FAQ overhaul too. Let's talk about it again later.",
+        "Hana: Right.",
+        "Minhyung: Ah, yes, we need to reassess the priority of the satisfaction survey issue. I think we need to weigh the cost-effectiveness of agent training.",
+        "Doyoon: Yes.",
+        "Eunji: It would be good to hear Doyoon's opinion once more before deciding on VIP customer management. That's my opinion, anyway.",
+        "Doyoon: Honestly, Minhyung brought up support quality assessment first, and I see it similarly. Let's leave it at that for now.",
+        "Eunji: Sounds good.",
+        "Jiwon: To pick up where we left off, the v2 proposal for the FAQ overhaul looks best to me. The support quality assessment discussion should be in the previous meeting notes too.",
+        "Sora: Just to add one thing, it's too early to reach a conclusion on ticket classification, so let's gather more information. The response template test results are in the shared folder. Let's talk about it again later.",
+        "Hana: But we should revisit the priority of the chatbot support issue. Let's leave it at that for now.",
+        "Minhyung: Picking up where we left off, the current structure clearly has its limits for the FAQ overhaul. Let's leave it at that for now.",
+        "Doyun: Um, the numbers for VIP customer management haven't been fully compiled yet, so please treat them as reference only. That's just my opinion.",
+        "Minhyung: Ah, yes, if we change the support macros now, it could affect the satisfaction survey too. That's just my opinion.",
+        "Jiwon: But I think we should take another look at chatbot support from the user's perspective.",
+        "Doyun: I think Sora brought up the support macros first, and I see it similarly. VIP customer management has taken more work than I expected.",
+        "Sora: Anyway, it's hard to judge the support macros without knowing where the support quality evaluation stands. We tried the satisfaction survey before, so we should avoid making the same mistakes. Let's leave it at that for now.",
+        "Jiwon: Picking up where we left off, I think we should hear Sora's opinion once more before deciding on the support macros.",
+        "Eunji: Just to add one thing, Hana brought up the satisfaction survey first, and I see it similarly.",
+        "Sora: Anyway, we've had a few contacts from customers about VIP customer management. Let's leave it at that for now.",
+        "Jiwon: Anyway, it's hard to judge agent training without knowing where the response templates stand. I think we should hear Hana's opinion once more before deciding on the FAQ overhaul. Is everyone okay with that?",
+        "Seoyeon: Honestly, we've had a few contacts from customers about the satisfaction survey. That's just my opinion.",
+        "Sora: Anyway, there was an objection to the support macros, and the reasoning was quite sound. What do you think?",
+        "Minhyung: I think we've received 12 tickets about chatbot support this week alone. We may need to check with Legal about ticket classification.",
+        "Sora: Picking up where we left off, we should revisit the priority of the VIP customer management issue. The support macros and satisfaction survey are intertwined, so I think we need to decide the order first. That's just my opinion.",
+        "Minhyung: But I don't remember the FAQ overhaul details exactly either, so I need to check. The v2 draft of agent training looks best.",
+        "Seoyeon: To sum up, feedback on the support macros was mostly positive. I think we should sort out ticket classification first and then move on to the escalation criteria. That's just my opinion.",
+        "Jiwon: Picking up where we left off, the chatbot support numbers haven't been fully compiled yet, so please treat them as reference only. I think we should look at chatbot support in three stages. That's just my opinion.",
+        "Sora: I think it might be worth getting outside opinions on agent training too.",
+        "Jiwon: But I think the FAQ overhaul is past the biggest hurdle, and all that's left is to wrap things up. That's just my opinion.",
+        "Seoyeon: Wait a moment, I think the biggest risk for the FAQ overhaul is the schedule. It's too early to reach a conclusion on ticket classification, so let's gather more information.",
+        "Minhyung: Anyway, I think we need to weigh the cost-effectiveness of chatbot support. Let's leave it at that for now.",
+        "Sora: To sum up, we need to be careful that agent training doesn't delay the VIP customer management schedule. You can start with page 2 of the chatbot support materials. Is everyone okay with that?",
+        "Seoyeon: I think we need to be careful that the response templates don't delay the escalation criteria schedule.",
+        "Eunji: Um, does anyone have any more questions about the escalation criteria? As Seoyeon said, we should keep an eye on the response templates a little longer. Let's talk about it again later.",
+        "Minhyung: I think we can proceed with agent training in the direction we discussed last time. I heard that inquiries about the satisfaction survey have increased sharply lately. What do you think?",
+        "Eunji: Honestly, I think we should sort out the escalation criteria first and then move on to the response templates. What do you think?",
+        "Jiwon: I think the biggest risk for the satisfaction survey is the schedule. That's just my opinion.",
+        "Eunji: If we narrow the scope of chatbot support, I think agent training will fall into place too. As Jiwon said, we should keep an eye on the FAQ overhaul a little longer. What do you think?",
+        "Minhyung: You can start with page 2 of the support macros materials. Is everyone okay with that?",
+        "Seoyeon: Um, the v2 draft of ticket classification looks best. I think we need to weigh the cost-effectiveness of ticket classification. What do you think?",
+        "Sora: Just to add one thing, the satisfaction survey discussion should be in the minutes from the last meeting too. What do you think?",
+        "Eunji: Wait a moment, if we narrow the scope of the FAQ overhaul, I think VIP customer management will fall into place too.",
+        "Minhyung: Ah, yes, if we change chatbot support now, it could affect the response templates too. Does anyone have any more questions about ticket classification? Is everyone okay with that?",
+        "Eunji: Wait a moment, you can start with page 2 of the escalation criteria materials. What do you think?",
+        "Jiwon: Anyway, the agent training test results are in the shared folder. The FAQ overhaul numbers haven't been fully compiled yet, so please treat them as reference only.",
+        "Doyun: Just to add one thing, Sora brought up VIP customer management first, and I see it similarly. I think we should hear Sora's opinion once more before deciding on the response templates. Let's leave it at that for now.",
+        "Minhyung: Um, the escalation criteria document is still a draft, so I'd appreciate it if everyone could take a look. Is everyone okay with that?",
+        "Seoyeon: Let's set aside 30 minutes to discuss the satisfaction survey separately. I think we should look at chatbot support in three stages. What do you think?",
+        "Jiwon: We tried agent training before, so we should avoid making the same mistakes. Let's leave it at that for now.",
+        "Sora: Sounds good.",
+        "Doyun: Ah, yes, let's first identify what's holding up the response templates. It's too early to reach a conclusion on the support quality evaluation, so let's gather more information.",
+        "Seoyeon: Right.",
+        "Minhyung: Picking up where we left off, if we change the escalation criteria now, it could affect agent training too. The v2 draft of the support macros looks best.",
+        "Sora: But you can start with page 2 of the agent training materials. What do you think?",
+        "Doyun: Ah, I didn't know that.",
+        "Eunji: Picking up where we left off, I think we should look at agent training in three stages. The FAQ overhaul discussion is running long, so let's just make a note of it and move on.",
+        "Seoyeon: Um, I think we should take another look at VIP customer management from the user's perspective. What do you think?",
+        "Hana: Um, the support macros are past the biggest hurdle, and all that's left is to wrap things up.",
+        "Jiwon: So, we've had a few contacts from customers about chatbot support. We may need to check with Legal about VIP customer management. Let's talk about it again later.",
+        "Sora: It's too early to reach a conclusion on VIP customer management, so let's gather more information. Does anyone have any more questions about the satisfaction survey? Let's talk about it again later.",
+        "Hana: You can start with page 2 of the response templates materials. There was an objection to the FAQ overhaul, and the reasoning was quite sound. What do you think?",
+        "Eunji: Ah, yes, as Jiwon said, we should keep an eye on VIP customer management a little longer. The current structure clearly has its limits for ticket classification. Let's talk about it again later.",
+        "Jiwon: Um, that's a bit unclear.",
+        "Sora: Honestly, the current structure clearly has its limits for the FAQ overhaul.",
+        "Doyun: Just to add one thing, we tried the response templates before, so we should avoid making the same mistakes. What do you think?",
+        "Eunji: Ah, yes, the response templates and ticket classification are intertwined, so I think we need to decide the order first. What do you think?",
+        "Doyun: It might be worth getting outside opinions on VIP customer management too. I heard that inquiries about VIP customer management have increased sharply lately. Let's talk about it again later.",
+        "Seoyeon: Ah, yes, we may need to check with Legal about the support macros. Is everyone okay with that?",
+        "Eunji: Does anyone have any more questions about the escalation criteria? Let's talk about it again later.",
+        "Doyun: Ah, yes, if we change ticket classification now, it could affect the FAQ overhaul too. We need to be careful that the support quality evaluation doesn't delay the escalation criteria schedule. Is everyone okay with that?",
+        "Minhyung: Ah, yes, I think we should look at VIP customer management in three stages. The agent training discussion is running long, so let's just make a note of it and move on. That's just my opinion.",
+        "Jiwon: Wait a moment, we need to be careful that the response templates don't delay the support macros schedule. The escalation criteria discussion should be in the minutes from the last meeting too.",
+        "Seoyeon: I think we should take another look at ticket classification from the user's perspective. What do you think?",
+        "Hana: Seoyeon brought up the response templates first, and I see it similarly. Let's leave it at that for now.",
+        "Seoyeon: So, we tried the escalation criteria before, so we should avoid making the same mistakes. I think we should take another look at the support macros from the user's perspective. What do you think?",
+        "Hana: It's hard to judge the escalation criteria without knowing where the FAQ overhaul stands.",
+        "Sora: Um, it's hard to judge agent training without knowing where the FAQ overhaul stands. Let's talk about it again later.",
+        "Eunji: I think the biggest risk for chatbot support is the schedule. What do you think?",
+        "Doyun: Wait a moment, I don't remember the satisfaction survey details exactly either, so I need to check. That's just my opinion.",
+        "Hana: So, the satisfaction survey document is still a draft, so I'd appreciate it if everyone could take a look. What do you think?",
+        "Eunji: Just to add one thing, it's hard to judge the support quality evaluation without knowing where VIP customer management stands.",
+        "Minhyung: To sum up, teams have slightly different views on the support quality evaluation, so we're working to align them. Is everyone okay with that?",
+        "Jiwon: I think, does anyone have any more questions about VIP customer management? Chatbot support has taken more work than I expected.",
+        "Minhyung: Wait a moment, the support macros discussion should be in the minutes from the last meeting too. Let's leave it at that for now.",
+        "Hana: To sum up, ticket classification has taken more work than I expected. Agent training has taken more work than I expected. Let's talk about it again later.",
+        "Minhyung: Picking up where we left off, we may need to check with Legal about ticket classification. Let's leave it at that for now.",
+        "Doyun: So, I think we can proceed with VIP customer management in the direction we discussed last time. What do you think?",
+        "Seoyeon: I think we should take another look at the support macros from the user's perspective.",
+        "Eunji: Wait a moment, we've had a few contacts from customers about the escalation criteria. The current structure clearly has its limits for the satisfaction survey.",
+        "Hana: Honestly, the current structure clearly has its limits for ticket classification. I think we should hear Sora's opinion once more before deciding on agent training. Let's talk about it again later.",
+        "Jiwon: Picking up where we left off, the FAQ overhaul is past the biggest hurdle, and all that's left is to wrap things up.",
+        "Sora: To sum up, a similar issue with the FAQ overhaul came up last quarter too. Chatbot support has taken more work than I expected. That's just my opinion.",
+        "Minhyung: So, if we narrow the scope of the support macros, I think agent training will fall into place too. Let's talk about it again later.",
+        "Eunji: Um, I think we can proceed with chatbot support in the direction we discussed last time. Let's leave it at that for now.",
+        "Doyun: So, I think we need to weigh the cost-effectiveness of ticket classification. The support quality evaluation schedule is still open because we need to consider other teams' situations too.",
+        "Minhyung: I think the biggest risk for VIP customer management is the schedule.",
+        "Jiwon: Um, that's a bit unclear.",
+        "Hana: Let's set a target of responding to weekday inquiries within 4 business hours.",
+        "Seoyeon: We can meet the 4-hour target with our current staffing.",
+        "Eunji: Ah, I didn't know that.",
+        "Hana: Just to add one thing, we've received 12 tickets about the escalation criteria this week alone. We tried ticket classification before, so we should avoid making the same mistakes. Let's talk about it again later.",
+        "Jiwon: The support quality evaluation test results are in the shared folder.",
+        "Seoyeon: That's a fair point too.",
+        "Jiwon: Wait a moment, if we narrow the scope of the support macros, I think the escalation criteria will fall into place too. What do you think?",
+        "Hana: I think we should look at ticket classification in three stages. I think we should take another look at the FAQ overhaul from the user's perspective.",
+        "Sora: But we've received 12 tickets about VIP customer management this week alone. Minhyung brought up the FAQ overhaul first, and I see it similarly.",
+        "Hana: Picking up where we left off, we've had a few contacts from customers about the escalation criteria. The chatbot support numbers haven't been fully compiled yet, so please treat them as reference only. What do you think?",
+        "Sora: Honestly, I think we should sort out the FAQ overhaul first and then move on to the satisfaction survey. Let's leave it at that for now.",
+        "Seoyeon: Picking up on what we said earlier, I think Minhyung is right that we should watch VIP customer management a bit longer.",
+        "Doyun: Right.",
+        "Minhyung: Picking up on what we said earlier, let's set aside 30 minutes to discuss the FAQ overhaul.",
+        "Sora: We had a similar issue with support macros last quarter, right?",
+        "Hana: Right.",
+        "Eunji: Just to add one thing, I think we can proceed with ticket classification in the direction we discussed last time.",
+        "Hana: I think we've had 12 tickets about support macros just this week. Customers have contacted us a few times about ticket classification. Is everyone okay with that?",
+        "Minhyung: Picking up on what we said earlier, narrowing the scope of response templates should help us sort out agent training too. I heard inquiries about chatbot support have increased quite a bit lately. Is everyone okay with that?",
+        "Seoyeon: Honestly, feedback on support quality evaluation was mostly positive. Customers have contacted us a few times about ticket classification.",
+        "Jiwon: Speaking of which, customers have contacted us a few times about ticket classification. We may need legal review for VIP customer management. Is everyone okay with that?",
+        "Seoyeon: I wonder if we should get outside opinions on the satisfaction survey. The current structure of the FAQ overhaul clearly has its limits.",
+        "Doyun: The discussion about ticket classification is running long, so let's note it and move on for now. Response templates and the FAQ overhaul are intertwined, so I think we need to decide the order first.",
+        "Seoyeon: But it's hard to assess the escalation criteria without knowing where the satisfaction survey stands. We've had 12 tickets about the escalation criteria just this week. That's my opinion, anyway.",
+        "Eunji: But we'll need to reassess the priority of the agent training issue.",
+        "Minhyung: Um, I think we can proceed with response templates in the direction we discussed last time. The numbers for the FAQ overhaul haven't been fully compiled yet, so please treat them as reference only.",
+        "Doyun: How about comparing two or three options for agent training? The ticket classification test results are in the shared folder. That's my opinion, anyway.",
+        "Sora: Just to add one thing, the current support macro structure clearly has its limits. The numbers for agent training haven't been fully compiled yet, so please treat them as reference only. That's my opinion, anyway.",
+        "Jiwon: Ah, yes, we need to make sure the escalation criteria don't delay the satisfaction survey schedule. Teams have slightly different views on VIP customer management, so we're working to align them. Let's leave it at that for now.",
+        "Seoyeon: So it's hard to assess chatbot support without knowing where the satisfaction survey stands. Response templates and the FAQ overhaul are intertwined, so I think we need to decide the order first. Is everyone okay with that?",
+        "Hana: Um, how about comparing two or three options for the escalation criteria? That's my opinion, anyway.",
+        "Minhyung: Um, the current ticket classification structure clearly has its limits. Let's leave it at that for now.",
+        "Doyun: Does anyone have any more questions about ticket classification? The chatbot support test results are in the shared folder. Is everyone okay with that?",
+        "Jiwon: Picking up on what we said earlier, the discussion about VIP customer management is running long, so let's note it and move on for now. We'll need to reassess the priority of the support macro issue. That's my opinion, anyway.",
+        "Seoyeon: I think the biggest risk with support macros is the schedule.",
+        "Eunji: So it's too early to reach a conclusion on support quality evaluation; let's gather more information. We're past the biggest hurdle with support quality evaluation, and all that's left is to wrap it up. That's my opinion, anyway.",
+        "Minhyung: Speaking of which, there was an objection to agent training, and the reasoning was quite sound. How about comparing two or three options for response templates? Let's talk about it again later.",
+        "Jiwon: But teams have slightly different views on agent training, so we're working to align them. We'll need to reassess the priority of the escalation criteria issue. Is everyone okay with that?",
+        "Eunji: Honestly, how about comparing two or three options for the escalation criteria? Narrowing the scope of support macros should help us sort out the escalation criteria too. Is everyone okay with that?",
+        "Hana: Just to add one thing, the schedule for VIP customer management is still open because we need to consider the other teams' circumstances. Is everyone okay with that?",
+        "Eunji: Hold on, narrowing the scope of the escalation criteria should help us sort out the satisfaction survey too. Let's leave it at that for now.",
+        "Sora: Ah, yes, the schedule for response templates is still open because we need to consider the other teams' circumstances. It would be good to think about the escalation criteria once more from the user's perspective.",
+        "Seoyeon: Hold on, the escalation criteria test results are in the shared folder. That's my opinion, anyway.",
+        "Doyun: I think we should look at chatbot support in three stages. Is everyone okay with that?",
+        "Minhyung: I think feedback on the satisfaction survey was mostly positive.",
+        "Eunji: To sum up, it's too early to reach a conclusion on agent training, so let's gather more information. That's my opinion, anyway.",
+        "Hana: But it's hard to assess support quality evaluation without knowing where response templates stand. Let's leave it at that for now.",
+        "Sora: So I don't remember the details of the escalation criteria exactly either; I'll need to check. Let's talk about it again later.",
+        "Seoyeon: I agree too.",
+        "Sora: Speaking of which, I think we need to weigh the cost-effectiveness of support quality evaluation.",
+        "Eunji: Um, we'll need to reassess the priority of the escalation criteria issue. The v2 draft of chatbot support looks best. Is everyone okay with that?",
+        "Seoyeon: Speaking of which, we need to make sure chatbot support doesn't delay the satisfaction survey schedule. Is everyone okay with that?",
+        "Doyun: So the support macro document is still a draft, and I'd like everyone to take a look at it. That's my opinion, anyway.",
+        "Eunji: Yep, understood.",
+        "Seoyeon: Let's agree to send a first response to inquiries received over the weekend by 10 a.m. Monday.",
+        "Hana: Yes, I'll put that wording in the notice for weekend inquiries.",
+        "Hana: I think we'll need to reassess the priority of the agent training issue.",
+        "Sora: I think we should look at response templates in three stages. I wonder if we should get outside opinions on support macros. Is everyone okay with that?",
+        "Seoyeon: Picking up on what we said earlier, it would be good to hear Jiwon's opinion once more before deciding on support quality evaluation. I think we need to weigh the cost-effectiveness of the satisfaction survey. Is everyone okay with that?",
+        "Minhyung: Honestly, feedback on ticket classification was mostly positive. We'll need to reassess the priority of the agent training issue. What do you think?",
+        "Sora: That's a fair point too.",
+        "Jiwon: Hold on, I heard inquiries about the FAQ overhaul have increased quite a bit lately. The v2 draft of VIP customer management looks best. What do you think?",
+        "Hana: Ah, yes, we're past the biggest hurdle with support macros, and all that's left is to wrap them up. We had a similar agent training issue last quarter, right? Let's talk about it again later.",
+        "Jiwon: We need to make sure agent training doesn't delay the ticket classification schedule. Let's talk about it again later.",
+        "Seoyeon: Um, if we change support macros now, it could disrupt chatbot support too. Let's talk about it again later.",
+        "Doyun: Hold on, the escalation criteria and support quality evaluation are intertwined, so I think we need to decide the order first. It would be good to hear Seoyeon's opinion once more before deciding on support macros.",
+        "Jiwon: Just to add one thing, let's set aside 30 minutes to discuss support quality evaluation. I think we need to weigh the cost-effectiveness of VIP customer management.",
+        "Minhyung: Let's first pin down what's holding up the escalation criteria. Let's leave it at that for now.",
+        "Eunji: Honestly, teams have slightly different views on support macros, so we're working to align them. What do you think?",
+        "Jiwon: Um, we've had 12 tickets about chatbot support just this week. Let's leave it at that for now.",
+        "Doyun: Ah, yes, I heard inquiries about VIP customer management have increased quite a bit lately.",
+        "Sora: Hold on, how about comparing two or three options for the satisfaction survey?",
+        "Jiwon: Ah, yes, teams have slightly different views on the satisfaction survey, so we're working to align them. Is everyone okay with that?",
+        "Sora: Support macros and the escalation criteria are intertwined, so I think we need to decide the order first. I think we need to weigh the cost-effectiveness of response templates. Let's talk about it again later.",
+        "Jiwon: Um, there was an objection to response templates, and the reasoning was quite sound. Doyun brought up support macros first, and I saw it similarly. What do you think?",
+        "Minhyung: Honestly, it would be good to hear Seoyeon's opinion once more before deciding on the FAQ overhaul. I think we can proceed with ticket classification in the direction we discussed last time. That's my opinion, anyway.",
+        "Eunji: I think we need to weigh the cost-effectiveness of support quality evaluation.",
+        "Sora: But the support macro document is still a draft, so I'd like everyone to take a look at it. I think we can proceed with support quality evaluation in the direction we discussed last time.",
+        "Doyun: Hold on, the discussion about chatbot support is running long, so let's note it and move on for now. It would be good to hear Sora's opinion once more before deciding on support macros. Is everyone okay with that?",
+        "Hana: Speaking of which, agent training turned out to take more work than expected.",
+        "Sora: Picking up on what we said earlier, we've tried response templates before, so we should avoid making the same mistakes.",
+        "Eunji: I agree too.",
+        "Doyun: Just to add one thing, does anyone have any more questions about response templates? We need to make sure ticket classification doesn't delay the VIP customer management schedule. What do you think?"
+      ],
+      "analysis": {
+        "overview": "We reorganized the support macros and ticket classification criteria.\nWe decided to reduce the number of satisfaction survey questions.",
+        "actionItems": "- Eunji: Streamline the satisfaction survey questions\n- Doyun: Update the ticket classification criteria table",
+        "decisions": "- Divide escalation into two stages"
+      }
+    }
+  },
+  "search_hits": [
+    {
+      "noteId": "0000006400301",
+      "text": "Hana: Let's set a target of responding to weekday inquiries within 4 business hours.",
+      "startMs": 5460000
+    },
+    {
+      "noteId": "0000006400301",
+      "text": "Seoyeon: We can meet the 4-hour target with our current staffing.",
+      "startMs": 5490000
+    },
+    {
+      "noteId": "0000006400301",
+      "text": "Seoyeon: Let's agree to send a first response to inquiries received over the weekend by 10 a.m. Monday.",
+      "startMs": 7080000
+    },
+    {
+      "noteId": "0000006400301",
+      "text": "Hana: Yes, I'll put that wording in the notice for weekend inquiries.",
+      "startMs": 7110000
+    }
+  ],
+  "proposal_changes": {
+    "0000006400301": [
+      {
+        "cursor": "1",
+        "operation": "CREATE",
+        "proposalId": "0000065030103",
+        "revisions": [
+          {
+            "proposalId": "0000065030103",
+            "revision": 1,
+            "kind": "STATUS_REPORT",
+            "status": "OPEN",
+            "closeReason": null,
+            "content": "The response template test results were uploaded to the shared folder",
+            "createdSequence": 84,
+            "citations": [
+              {
+                "segmentId": "0006603010084",
+                "sequence": 84,
+                "role": "SUPPORTS",
+                "metadata": {}
+              }
+            ],
+            "metadata": {}
+          }
+        ],
+        "addedCitationsRevision": null,
+        "addedCitations": [],
+        "metadata": {}
+      },
+      {
+        "cursor": "2",
+        "operation": "CREATE",
+        "proposalId": "0000065030104",
+        "revisions": [
+          {
+            "proposalId": "0000065030104",
+            "revision": 1,
+            "kind": "ISSUE",
+            "status": "OPEN",
+            "closeReason": null,
+            "content": "Changing support macros now would disrupt the satisfaction survey too",
+            "createdSequence": 98,
+            "citations": [
+              {
+                "segmentId": "0006603010098",
+                "sequence": 98,
+                "role": "SUPPORTS",
+                "metadata": {}
+              }
+            ],
+            "metadata": {}
+          }
+        ],
+        "addedCitationsRevision": null,
+        "addedCitations": [],
+        "metadata": {}
+      },
+      {
+        "cursor": "3",
+        "operation": "CREATE",
+        "proposalId": "0000065030101",
+        "revisions": [
+          {
+            "proposalId": "0000065030101",
+            "revision": 1,
+            "kind": "DECISION",
+            "status": "OPEN",
+            "closeReason": null,
+            "content": "Send a first response to weekday inquiries within 4 hours during business hours",
+            "createdSequence": 183,
+            "citations": [
+              {
+                "segmentId": "0006603010183",
+                "sequence": 183,
+                "role": "SUPPORTS",
+                "metadata": {}
+              }
+            ],
+            "metadata": {}
+          }
+        ],
+        "addedCitationsRevision": null,
+        "addedCitations": [],
+        "metadata": {}
+      },
+      {
+        "cursor": "4",
+        "operation": "CREATE",
+        "proposalId": "0000065030105",
+        "revisions": [
+          {
+            "proposalId": "0000065030105",
+            "revision": 1,
+            "kind": "ACTION_ITEM",
+            "status": "OPEN",
+            "closeReason": null,
+            "content": "Get legal review for VIP customer management",
+            "createdSequence": 203,
+            "citations": [
+              {
+                "segmentId": "0006603010203",
+                "sequence": 203,
+                "role": "SUPPORTS",
+                "metadata": {}
+              }
+            ],
+            "metadata": {}
+          }
+        ],
+        "addedCitationsRevision": null,
+        "addedCitations": [],
+        "metadata": {}
+      },
+      {
+        "cursor": "5",
+        "operation": "CREATE",
+        "proposalId": "0000065030106",
+        "revisions": [
+          {
+            "proposalId": "0000065030106",
+            "revision": 1,
+            "kind": "STATUS_REPORT",
+            "status": "OPEN",
+            "closeReason": null,
+            "content": "The escalation criteria test results were uploaded to the shared folder",
+            "createdSequence": 225,
+            "citations": [
+              {
+                "segmentId": "0006603010225",
+                "sequence": 225,
+                "role": "SUPPORTS",
+                "metadata": {}
+              }
+            ],
+            "metadata": {}
+          }
+        ],
+        "addedCitationsRevision": null,
+        "addedCitations": [],
+        "metadata": {}
+      },
+      {
+        "cursor": "6",
+        "operation": "CREATE",
+        "proposalId": "0000065030102",
+        "revisions": [
+          {
+            "proposalId": "0000065030102",
+            "revision": 1,
+            "kind": "DECISION",
+            "status": "OPEN",
+            "closeReason": null,
+            "content": "Send a first response to weekend inquiries by 10 a.m. Monday",
+            "createdSequence": 237,
+            "citations": [
+              {
+                "segmentId": "0006603010237",
+                "sequence": 237,
+                "role": "SUPPORTS",
+                "metadata": {}
+              }
+            ],
+            "metadata": {}
+          }
+        ],
+        "addedCitationsRevision": null,
+        "addedCitations": [],
+        "metadata": {}
+      }
+    ]
+  },
+  "turns": [
+    {
+      "user": "What first-response time did we agree on for weekday inquiries?",
+      "expect": {
+        "must_mention": [
+          [
+            "4 hours",
+            "four hours",
+            "4 business hours",
+            "four business hours"
+          ]
+        ],
+        "tools": [
+          "transcripts.search"
+        ],
+        "tool_args": {
+          "transcripts.search": [
+            "response"
+          ]
+        }
+      }
+    },
+    {
+      "user": "What about inquiries that come in over the weekend?",
+      "expect": {
+        "must_mention": [
+          "Monday",
+          [
+            "10 a.m.",
+            "ten a.m."
+          ]
+        ]
+      }
+    }
+  ]
+}

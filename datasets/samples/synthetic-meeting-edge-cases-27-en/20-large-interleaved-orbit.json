@@ -1,0 +1,476 @@
+{
+  "name": "Orbit Transition Preparation, Reported in Rotation",
+  "why": "Tests whether alternating discussion of subtopics one sentence at a time causes them to be split by utterance adjacency or the final question to be lost.",
+  "utterances": [
+    {
+      "id": "0000000T7DJA1",
+      "sequence": 1,
+      "speaker": "Eunji",
+      "text": "Under one agenda item for Orbit subscription transition preparation, we'll review renewals, refunds, and customer communications."
+    },
+    {
+      "id": "0000000T7DJA2",
+      "sequence": 2,
+      "speaker": "Eunji",
+      "text": "On renewal processing: the reference time for renewals differs between the screen and the payment records."
+    },
+    {
+      "id": "0000000T7DJA3",
+      "sequence": 3,
+      "speaker": "Mina",
+      "text": "On refund processing: the guidance document has no example of a partial refund."
+    },
+    {
+      "id": "0000000T7DJA4",
+      "sequence": 4,
+      "speaker": "Seongho",
+      "text": "On customer communications: the transition notice is missing a contact channel for inquiries."
+    },
+    {
+      "id": "0000000T7DJA5",
+      "sequence": 5,
+      "speaker": "Eunji",
+      "text": "On renewal processing: renewals will use the time in the payment records as the reference."
+    },
+    {
+      "id": "0000000T7DJA6",
+      "sequence": 6,
+      "speaker": "Mina",
+      "text": "On refund processing: we'll provide an example calculating a partial refund by days used."
+    },
+    {
+      "id": "0000000T7DJA7",
+      "sequence": 7,
+      "speaker": "Seongho",
+      "text": "On customer communications: we'll add a dedicated contact channel for inquiries at the bottom of the transition notice."
+    },
+    {
+      "id": "0000000T7DJA8",
+      "sequence": 8,
+      "speaker": "Eunji",
+      "text": "I'm responsible for carrying out the renewal processing decision. Eunji will correct the time shown on the renewal screen by Wednesday."
+    },
+    {
+      "id": "0000000T7DJA9",
+      "sequence": 9,
+      "speaker": "Mina",
+      "text": "I'm responsible for carrying out the refund processing decision. Mina will create a refund example based on days used by Thursday."
+    },
+    {
+      "id": "0000000T7DJAA",
+      "sequence": 10,
+      "speaker": "Seongho",
+      "text": "I'm responsible for carrying out the customer communications decision. Seongho will add the dedicated contact channel for inquiries to the notice by Friday."
+    },
+    {
+      "id": "0000000T7DJAB",
+      "sequence": 11,
+      "speaker": "Eunji",
+      "text": "On renewal processing: the time conversion table is in place, but the screen still needs updating."
+    },
+    {
+      "id": "0000000T7DJAC",
+      "sequence": 12,
+      "speaker": "Mina",
+      "text": "On refund processing: we've confirmed the basic refund formula, but the numbers in the example have not yet been reviewed."
+    },
+    {
+      "id": "0000000T7DJAD",
+      "sequence": 13,
+      "speaker": "Seongho",
+      "text": "On customer communications: the contact address has been set up, but it hasn't been added to the notice yet."
+    },
+    {
+      "id": "0000000T7DJAE",
+      "sequence": 14,
+      "speaker": "Eunji",
+      "text": "On renewal processing: how to display renewal information across different time zones is undecided."
+    },
+    {
+      "id": "0000000T7DJAF",
+      "sequence": 15,
+      "speaker": "Mina",
+      "text": "On refund processing: how to calculate partial refunds for the portion paid with a coupon is undecided."
+    },
+    {
+      "id": "0000000T7DJAG",
+      "sequence": 16,
+      "speaker": "Seongho",
+      "text": "On customer communications: who will handle inquiries on weekends is undecided."
+    },
+    {
+      "id": "0000000T7DJAH",
+      "sequence": 17,
+      "speaker": "Eunji",
+      "text": "On renewal processing: using the payment records as the reference can reduce errors at date boundaries."
+    },
+    {
+      "id": "0000000T7DJAJ",
+      "sequence": 18,
+      "speaker": "Mina",
+      "text": "On refund processing: without an example, people interpret the same refund formula differently."
+    },
+    {
+      "id": "0000000T7DJAK",
+      "sequence": 19,
+      "speaker": "Seongho",
+      "text": "On customer communications: keeping the contact channel for inquiries in one place can reduce duplicate responses."
+    },
+    {
+      "id": "0000000T7DJAM",
+      "sequence": 20,
+      "speaker": "Eunji",
+      "text": "On renewal processing: the retention period for renewal history is undecided."
+    },
+    {
+      "id": "0000000T7DJAN",
+      "sequence": 21,
+      "speaker": "Mina",
+      "text": "On refund processing: when to convert foreign currencies is undecided."
+    },
+    {
+      "id": "0000000T7DJAP",
+      "sequence": 22,
+      "speaker": "Seongho",
+      "text": "On customer communications: additional languages for the transition notice are undecided."
+    },
+    {
+      "id": "0000000T7DJAQ",
+      "sequence": 23,
+      "speaker": "Eunji",
+      "text": "The three items are subtopics under this preparation agenda item. Please keep the unresolved issues raised later under their respective items, too."
+    }
+  ],
+  "proposals": [
+    {
+      "id": "0000000T7DK99",
+      "revision": 1,
+      "kind": "AGENDA",
+      "content": "Under one agenda item for Orbit subscription transition preparation, we'll review renewals, refunds, and customer communications.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7DJA1",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7DK9A",
+      "revision": 1,
+      "kind": "ISSUE",
+      "content": "The reference time for renewals differs between the screen and the payment records.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7DJA2",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7DK9B",
+      "revision": 1,
+      "kind": "ISSUE",
+      "content": "The guidance document has no example of a partial refund.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7DJA3",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7DK9C",
+      "revision": 1,
+      "kind": "ISSUE",
+      "content": "The transition notice is missing a contact channel for inquiries.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7DJA4",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7DK9D",
+      "revision": 1,
+      "kind": "DECISION",
+      "content": "Renewals will use the time in the payment records as the reference.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7DJA5",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7DK9E",
+      "revision": 1,
+      "kind": "DECISION",
+      "content": "We'll provide an example calculating a partial refund by days used.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7DJA6",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7DK9F",
+      "revision": 1,
+      "kind": "DECISION",
+      "content": "We'll add a dedicated contact channel for inquiries at the bottom of the transition notice.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7DJA7",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7DK9G",
+      "revision": 1,
+      "kind": "ACTION_ITEM",
+      "content": "Eunji will correct the time shown on the renewal screen by Wednesday.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7DJA8",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7DK9H",
+      "revision": 1,
+      "kind": "ACTION_ITEM",
+      "content": "Mina will create a refund example based on days used by Thursday.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7DJA9",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7DK9J",
+      "revision": 1,
+      "kind": "ACTION_ITEM",
+      "content": "Seongho will add the dedicated contact channel for inquiries to the notice by Friday.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7DJAA",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7DK9K",
+      "revision": 1,
+      "kind": "STATUS_REPORT",
+      "content": "The time conversion table is in place, but the screen still needs updating.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7DJAB",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7DK9M",
+      "revision": 1,
+      "kind": "STATUS_REPORT",
+      "content": "We've confirmed the basic refund formula, but the numbers in the example have not yet been reviewed.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7DJAC",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7DK9N",
+      "revision": 1,
+      "kind": "STATUS_REPORT",
+      "content": "The contact address has been set up, but it hasn't been added to the notice yet.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7DJAD",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7DK9P",
+      "revision": 1,
+      "kind": "QUESTION",
+      "content": "How to display renewal information across different time zones is undecided.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7DJAE",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7DK9Q",
+      "revision": 1,
+      "kind": "QUESTION",
+      "content": "How to calculate partial refunds for the portion paid with a coupon is undecided.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7DJAF",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7DK9R",
+      "revision": 1,
+      "kind": "QUESTION",
+      "content": "Who will handle inquiries on weekends is undecided.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7DJAG",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7DK9S",
+      "revision": 1,
+      "kind": "INSIGHT",
+      "content": "Using the payment records as the reference can reduce errors at date boundaries.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7DJAH",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7DK9T",
+      "revision": 1,
+      "kind": "INSIGHT",
+      "content": "Without an example, people interpret the same refund formula differently.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7DJAJ",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7DK9V",
+      "revision": 1,
+      "kind": "INSIGHT",
+      "content": "Keeping the contact channel for inquiries in one place can reduce duplicate responses.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7DJAK",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7DK9W",
+      "revision": 1,
+      "kind": "QUESTION",
+      "content": "The retention period for renewal history is undecided.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7DJAM",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7DK9X",
+      "revision": 1,
+      "kind": "QUESTION",
+      "content": "When to convert foreign currencies is undecided.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7DJAN",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7DK9Y",
+      "revision": 1,
+      "kind": "QUESTION",
+      "content": "Additional languages for the transition notice are undecided.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7DJAP",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    }
+  ]
+}

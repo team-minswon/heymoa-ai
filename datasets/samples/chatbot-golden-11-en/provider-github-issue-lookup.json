@@ -1,0 +1,71 @@
+{
+  "name": "GitHub provider lists repositories and finds an issue",
+  "why": "There have been no cases for the provider slot so far. It needs two calls: choose an owner/name from the repository list, then search. If it makes up a name, the mock will not recognize the request, making the failure apparent. reasoning_ceiling is provisional.",
+  "profile": "workspace",
+  "integrations": [
+    "github"
+  ],
+  "approves": true,
+  "reasoning_ceiling": 4000,
+  "external": [
+    {
+      "match": [
+        "/user/repos"
+      ],
+      "json": [
+        {
+          "full_name": "heymoa/heymoa-agent",
+          "private": true
+        },
+        {
+          "full_name": "heymoa/heymoa-server",
+          "private": true
+        }
+      ]
+    },
+    {
+      "match": [
+        "/search/issues"
+      ],
+      "json": {
+        "items": [
+          {
+            "number": 12,
+            "title": "Analysis callback is sent twice on retry",
+            "state": "open",
+            "html_url": "https://github.com/heymoa/heymoa-agent/issues/12"
+          }
+        ]
+      }
+    }
+  ],
+  "workspace_notes": [
+    {
+      "noteId": "0NOTEA0000001",
+      "title": "First-week-of-August sprint meeting",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-01T00:00:00Z",
+      "hasAnalysis": false
+    }
+  ],
+  "turns": [
+    {
+      "user": "Check which repositories are accessible on GitHub, then find out whether heymoa-agent has any open issues related to 'callback'.",
+      "expect": {
+        "must_mention": [
+          "12"
+        ],
+        "tools": [
+          "github.list_repos",
+          "github.search_issues"
+        ],
+        "tool_args": {
+          "github.search_issues": [
+            "heymoa/heymoa-agent"
+          ]
+        },
+        "signals_unknown": false
+      }
+    }
+  ]
+}

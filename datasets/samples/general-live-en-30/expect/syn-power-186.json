@@ -1,0 +1,75 @@
+{
+  "coverage": [
+    "power-paired-correctness",
+    "decision",
+    "retract",
+    "speakerless-turn",
+    "multi-batch"
+  ],
+  "events": [
+    {
+      "at_sequence": 2,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 2
+        }
+      ],
+      "kind": "DECISION",
+      "must_mention": [
+        "security audit response time",
+        "sample retesting",
+        "October 19"
+      ],
+      "must_not_mention": [],
+      "operation": "CREATE",
+      "proposal_id": "0000000000186"
+    },
+    {
+      "at_sequence": 22,
+      "citations": [
+        {
+          "role": "RETRACTS",
+          "sequence": 22
+        },
+        {
+          "role": "REFERENCES",
+          "sequence": 2
+        }
+      ],
+      "kind": "DECISION",
+      "must_mention": [
+        "security audit response time",
+        "sample retesting",
+        "October 19"
+      ],
+      "must_not_mention": [],
+      "operation": "RETRACT",
+      "proposal_id": "0000000000186"
+    }
+  ],
+  "final": [
+    {
+      "close_reason": "RETRACTED",
+      "kind": "DECISION",
+      "must_mention": [
+        "security audit response time",
+        "sample retesting",
+        "October 19"
+      ],
+      "must_not_mention": [],
+      "proposal_id": "0000000000186",
+      "status": "CLOSED"
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 1,
+      "reject_unexpected": true,
+      "rule": "Do not turn surrounding agenda items into propositions or transfer their subjects, numbers, or statuses to other propositions.",
+      "to_sequence": 22
+    }
+  ],
+  "session_id": "syn-power-186",
+  "why": "This measures independent paired correctness for RETRACT and DECISION in a speakerless-turn context."
+}

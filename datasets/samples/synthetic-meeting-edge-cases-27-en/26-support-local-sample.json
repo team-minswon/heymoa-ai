@@ -1,0 +1,104 @@
+{
+  "name": "Evidence Kept Within the Sample's Scope",
+  "why": "Checks whether observations from a small sample are used to support an actual choice without being generalized into facts about all customers.",
+  "utterances": [
+    {
+      "id": "0000000T7FCX1",
+      "sequence": 1,
+      "speaker": "Mina",
+      "text": "The four new customers interviewed for Orbit said it was easier to understand when they saw usage examples before the pricing explanation."
+    },
+    {
+      "id": "0000000T7FCX2",
+      "sequence": 2,
+      "speaker": "Seongho",
+      "text": "Two existing customers said they preferred receiving renewal reminders by email."
+    },
+    {
+      "id": "0000000T7FCX3",
+      "sequence": 3,
+      "speaker": "Eunji",
+      "text": "Based on the observations from the four new customers, we'll put usage examples before the pricing explanation only in the new customer onboarding materials."
+    },
+    {
+      "id": "0000000T7FCX4",
+      "sequence": 4,
+      "speaker": "Mina",
+      "text": "We did not use these observations to decide the order of the existing customer onboarding materials."
+    },
+    {
+      "id": "0000000T7FCX5",
+      "sequence": 5,
+      "speaker": "Seongho",
+      "text": "I'll update the order of the new customer onboarding materials by Wednesday."
+    },
+    {
+      "id": "0000000T7FCX6",
+      "sequence": 6,
+      "speaker": "Eunji",
+      "text": "We didn't change the order of the new customer onboarding materials based on the observation about email renewal reminders."
+    }
+  ],
+  "proposals": [
+    {
+      "id": "0000000T7FDW9",
+      "revision": 1,
+      "kind": "INSIGHT",
+      "content": "The four new customers interviewed for Orbit said it was easier to understand when they saw usage examples before the pricing explanation.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7FCX1",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7FDWA",
+      "revision": 1,
+      "kind": "INSIGHT",
+      "content": "Two existing customers said they preferred receiving renewal reminders by email.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7FCX2",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7FDWB",
+      "revision": 1,
+      "kind": "DECISION",
+      "content": "Based on the observations from the four new customers, we'll put usage examples before the pricing explanation only in the new customer onboarding materials.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7FCX3",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7FDWC",
+      "revision": 1,
+      "kind": "ACTION_ITEM",
+      "content": "Seongho will change the order of the new customer onboarding materials by Wednesday.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7FCX5",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    }
+  ]
+}

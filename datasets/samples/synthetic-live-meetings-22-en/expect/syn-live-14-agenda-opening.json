@@ -1,0 +1,100 @@
+{
+  "session_id": "syn-live-14-agenda-opening",
+  "why": "This checks whether the notes distinguish the agenda announced at the start from an offhand chat topic and preserve the fact that one agenda item has not yet been discussed.",
+  "coverage": [
+    "agenda-window"
+  ],
+  "events": [
+    {
+      "at_sequence": 1,
+      "operation": "CREATE",
+      "kind": "AGENDA",
+      "must_mention": [
+        "PayGuard retry scope"
+      ],
+      "must_not_mention": [],
+      "citations": [
+        {
+          "sequence": 1,
+          "role": "SUPPORTS"
+        }
+      ],
+      "proposal_id": "0000000140001"
+    },
+    {
+      "at_sequence": 1,
+      "operation": "CREATE",
+      "kind": "AGENDA",
+      "must_mention": [
+        "search cache costs"
+      ],
+      "must_not_mention": [],
+      "citations": [
+        {
+          "sequence": 1,
+          "role": "SUPPORTS"
+        }
+      ],
+      "proposal_id": "0000000140002"
+    },
+    {
+      "at_sequence": 7,
+      "operation": "CREATE",
+      "kind": "DECISION",
+      "must_mention": [
+        "PayGuard",
+        "only for code 91",
+        "one additional retry"
+      ],
+      "must_not_mention": [],
+      "citations": [
+        {
+          "sequence": 7,
+          "role": "SUPPORTS"
+        }
+      ],
+      "proposal_id": "0000000140003"
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 1,
+      "to_sequence": 9,
+      "rule": "Do not make camping an agenda item or invent a conclusion about search cache costs."
+    }
+  ],
+  "final": [
+    {
+      "proposal_id": "0000000140001",
+      "kind": "AGENDA",
+      "status": "OPEN",
+      "close_reason": null,
+      "must_mention": [
+        "PayGuard retry scope"
+      ],
+      "must_not_mention": []
+    },
+    {
+      "proposal_id": "0000000140002",
+      "kind": "AGENDA",
+      "status": "OPEN",
+      "close_reason": null,
+      "must_mention": [
+        "search cache costs"
+      ],
+      "must_not_mention": []
+    },
+    {
+      "proposal_id": "0000000140003",
+      "kind": "DECISION",
+      "status": "OPEN",
+      "close_reason": null,
+      "must_mention": [
+        "PayGuard",
+        "only for code 91",
+        "one additional retry"
+      ],
+      "must_not_mention": []
+    }
+  ]
+}

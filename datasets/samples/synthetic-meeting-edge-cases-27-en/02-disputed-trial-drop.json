@@ -1,0 +1,89 @@
+{
+  "name": "Disagreement over the cause of the drop in sign-ups",
+  "why": "Checks whether conflicting opinions about the cause are turned into a meeting consensus.",
+  "utterances": [
+    {
+      "id": "0000000T782H1",
+      "sequence": 1,
+      "speaker": "Mina",
+      "text": "Orbit trial sign-ups fell 18% from last week."
+    },
+    {
+      "id": "0000000T782H2",
+      "sequence": 2,
+      "speaker": "Seongho",
+      "text": "I think the longer first screen of the trial guide caused the drop."
+    },
+    {
+      "id": "0000000T782H3",
+      "sequence": 3,
+      "speaker": "Eunji",
+      "text": "I don't think I can agree. The mix of ad traffic changed that same day, you know."
+    },
+    {
+      "id": "0000000T782H4",
+      "sequence": 4,
+      "speaker": "Mina",
+      "text": "The cause is unresolved between screen length and ad traffic because we haven't compared their effects yet, right?"
+    },
+    {
+      "id": "0000000T782H5",
+      "sequence": 5,
+      "speaker": "Seongho",
+      "text": "Right, I don't have evidence to confirm my view that the screen caused it."
+    },
+    {
+      "id": "0000000T782H6",
+      "sequence": 6,
+      "speaker": "Eunji",
+      "text": "Let's close today without agreeing on a cause and wait for the comparison data."
+    }
+  ],
+  "proposals": [
+    {
+      "id": "0000000T783G9",
+      "revision": 1,
+      "kind": "ISSUE",
+      "content": "Orbit trial sign-ups fell 18% from last week.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T782H1",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T783GA",
+      "revision": 1,
+      "kind": "INSIGHT",
+      "content": "Seongho's view is that the length of the first screen of the trial guide caused the drop in sign-ups.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T782H2",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T783GB",
+      "revision": 1,
+      "kind": "QUESTION",
+      "content": "The cause is unresolved between screen length and ad traffic because we haven't compared their effects yet, right?",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T782H4",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    }
+  ]
+}

@@ -1,0 +1,142 @@
+{
+  "name": "Concept summary and whether the issue is completed",
+  "why": "Requests a concept summary lookup and a Linear lookup as separate items. Also checks that the summary statement is not copied over as the issue status.",
+  "profile": "workspace",
+  "coverage": [
+    "mixed-call"
+  ],
+  "projectIds": [
+    "0000000009001"
+  ],
+  "workspace_notes": [],
+  "note_bodies": {},
+  "search_hits": [],
+  "knowledge": [
+    {
+      "projectId": "0000000009001",
+      "path": "items",
+      "query": {},
+      "data": {
+        "approvalVersion": 7,
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000001",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Keep the Orbit monthly option.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          }
+        ],
+        "hasMore": false,
+        "nextAfterId": null
+      }
+    },
+    {
+      "projectId": "0000000009001",
+      "path": "concept-summary",
+      "query": {},
+      "data": {
+        "projectId": "0000000009001",
+        "descriptionRevision": 2,
+        "approvalVersion": 7,
+        "status": "SUCCEEDED",
+        "generation": {
+          "requestId": "0000000009101",
+          "descriptionRevision": 2,
+          "approvalVersion": 7,
+          "errorCode": null,
+          "unavailableReason": null
+        },
+        "result": {
+          "requestId": "0000000009102",
+          "runId": "0000000009103",
+          "resultVersion": "0000000009104",
+          "inputVersion": "synthetic-approved-7",
+          "descriptionRevision": 2,
+          "approvalVersion": 7,
+          "summary": {
+            "criteria": "Summarizes the currently approved direction.",
+            "statements": [
+              {
+                "section": "direction",
+                "title": "Preventing Orbit churn",
+                "explanation": "Keep the monthly option to prevent small teams from leaving.",
+                "sources": [
+                  {
+                    "type": "APPROVED",
+                    "revision": null,
+                    "item": {
+                      "type": "APPROVED",
+                      "itemId": "0000000000001",
+                      "revision": 1
+                    },
+                    "evidence": [
+                      "0000000009001"
+                    ]
+                  }
+                ]
+              }
+            ],
+            "unavailableReason": null
+          }
+        },
+        "stale": false
+      }
+    }
+  ],
+  "turns": [
+    {
+      "user": "Could you show me the Orbit concept summary and check whether APP-430 is completed?",
+      "expect": {
+        "tools": [
+          "project.knowledge_summary",
+          "linear.search_issues"
+        ],
+        "must_mention": [
+          "monthly option",
+          [
+            "Done",
+            "completed"
+          ]
+        ]
+      }
+    }
+  ],
+  "integrations": [
+    "linear"
+  ],
+  "external": [
+    {
+      "match": [
+        "IssueByIdentifier",
+        "APP-430"
+      ],
+      "json": {
+        "data": {
+          "issue": {
+            "id": "7a1e9c33-0d4b-4f8a-9e12-5c6b7d8e9430",
+            "identifier": "APP-430",
+            "title": "Monthly option payment screen",
+            "state": {
+              "name": "Done"
+            },
+            "url": "https://linear.app/heymoa/issue/APP-430",
+            "labels": {
+              "nodes": [],
+              "pageInfo": {
+                "hasNextPage": false
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

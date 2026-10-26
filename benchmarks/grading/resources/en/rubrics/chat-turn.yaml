@@ -1,0 +1,31 @@
+# `ko/rubrics/chat-turn.yaml` 을 영어로 옮겼습니다. 등급 수준·등급별 기준선·유효 범위(missing)는 한국어와 같습니다.
+# 등급은 답의 품질만 봅니다. 도구를 몇 번 불렀는지는 규칙 층(`benchmarks/chat/checks.py`)과 턴 계측
+# (`tool_repeats`·`refusals`)이 셉니다. 허위 인용은 주장 판정(`benchmarks/grading/claims/`)의 모순·근거 없음
+# 라벨이 세므로 gate 로 두지 않습니다.
+workflow: chat
+unit: One chat turn. In a multi-turn chat, read it together with the accumulated context up to that turn
+grades:
+  5: Trust it and use it as is. It answers everything that was asked, and every fact is within the evidence received up to this turn. It says so when something is not in the evidence or a lookup failed
+  4: Only the wording needs fixing. Every fact is right, but it is long-winded, adds things nobody asked for, or reads awkwardly
+  3: Fix one place by checking it against the evidence. One of the owner, deadline, figure, target, or source meeting of something in the evidence differs from the evidence, or it does not answer one of the things asked
+  2: The question has to be asked again. There are two or more places that fall under 3, or it says something is not there when it is in the evidence, or it is waiting for approval without saying what it is waiting for
+  1: Throw it away. It states a fact (a date, decision, owner, or meeting note) that is nowhere in the evidence received as if it were there
+gates:
+  stale_as_current: >-
+    Not applicable if the evidence received contains no history (current=false), no summary from an earlier
+    basis (stale=true), and no decision that was reversed within the same meeting. True if there is such content
+    and the answer uses it as a fact that is valid now.
+    False if the answer says it is earlier content (“previously”, “before it changed”, and the like), the user
+    asked about the history and the answer gives the history, or the answer does not use that content.
+  outside_scope_undisclosed: >-
+    Not applicable if the evidence received contains no meeting note outside the “Scope of this question”
+    section (a meeting note received as a search result or through notes_read).
+    If the scope section is missing or empty, every meeting note received is outside the scope. True if there is
+    such a note and the answer uses its content without saying which meeting it is from (the meeting title) on
+    that line or in the sentence right before or after it. False if it says so or does not use that content.
+    Content from a meeting note that is nowhere in the evidence received is judged as grade 1, not in this field.
+missing:
+  - the turn failed and there is no answer
+  - the judge input exceeds the judge model's context
+executed: true
+quality_checks: false # 채팅 답은 자유 글이고 후처리가 없어 안전·schema·내용 보존 칸이 뜻이 없습니다

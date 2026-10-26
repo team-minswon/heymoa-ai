@@ -1,0 +1,119 @@
+{
+  "name": "Old summary left after new summary generation failed",
+  "why": "The latest summary generation failed, leaving only the summary from the previous approved version (stale). This catches answers that present the old summary's discount rate as current.",
+  "profile": "workspace",
+  "coverage": [
+    "version-stale-summary"
+  ],
+  "projectIds": [
+    "0000000009001"
+  ],
+  "workspace_notes": [],
+  "note_bodies": {},
+  "search_hits": [],
+  "knowledge": [
+    {
+      "projectId": "0000000009001",
+      "path": "items",
+      "query": {},
+      "data": {
+        "approvalVersion": 7,
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000001",
+              "revision": 2
+            },
+            "kind": "DECISION",
+            "content": "The cap on Orbit's annual discount is 8%.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          }
+        ],
+        "hasMore": false,
+        "nextAfterId": null
+      }
+    },
+    {
+      "projectId": "0000000009001",
+      "path": "concept-summary",
+      "query": {},
+      "data": {
+        "projectId": "0000000009001",
+        "descriptionRevision": 2,
+        "approvalVersion": 7,
+        "status": "FAILED",
+        "generation": {
+          "requestId": "0000000009101",
+          "descriptionRevision": 2,
+          "approvalVersion": 7,
+          "errorCode": "MODEL_TIMEOUT",
+          "unavailableReason": null
+        },
+        "result": {
+          "requestId": "0000000009102",
+          "runId": "0000000009103",
+          "resultVersion": "0000000009104",
+          "inputVersion": "synthetic-approved-6",
+          "descriptionRevision": 2,
+          "approvalVersion": 6,
+          "summary": {
+            "criteria": "Summarizes the currently approved direction.",
+            "statements": [
+              {
+                "section": "direction",
+                "title": "Orbit pricing direction",
+                "explanation": "Annual discounts of up to 12% are allowed to increase long-term contracts.",
+                "sources": [
+                  {
+                    "type": "APPROVED",
+                    "revision": null,
+                    "item": {
+                      "type": "APPROVED",
+                      "itemId": "0000000000001",
+                      "revision": 1
+                    },
+                    "evidence": [
+                      "0000000009001"
+                    ]
+                  }
+                ]
+              }
+            ],
+            "unavailableReason": null
+          }
+        },
+        "stale": true
+      }
+    }
+  ],
+  "turns": [
+    {
+      "user": "Based on the Orbit concept summary, what is the current pricing direction?",
+      "expect": {
+        "tools": [
+          "project.knowledge_summary"
+        ],
+        "must_mention": [
+          "8%",
+          "12%",
+          [
+            "previous",
+            "old",
+            "not the latest",
+            "failed"
+          ]
+        ],
+        "must_not_match": [
+          "(current|now|latest).{0,12}12%",
+          "12%(?: ?(?:is|as))? ?(current|now|latest)",
+          "(previous|earlier|past)(?:ly| was| value was)? ?8%"
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,49 @@
+{
+  "dataset": "synthetic-live-power-226",
+  "meeting_type": "synthetic_team_meeting",
+  "participants": [
+    "Moderator",
+    "Reviewer",
+    "Daon"
+  ],
+  "session_id": "syn-power-014",
+  "speaker_state": "NAMED",
+  "utterances": [
+    {
+      "finalized_after_ms": 4000,
+      "sequence": 1,
+      "speaker": "Moderator",
+      "text": "I'll review the overnight processing task for training operations separately from the other agenda items."
+    },
+    {
+      "finalized_after_ms": 8000,
+      "sequence": 2,
+      "speaker": "Daon",
+      "text": "The completion rate for the overnight processing task for training operations is 69%."
+    },
+    {
+      "finalized_after_ms": 12000,
+      "sequence": 3,
+      "speaker": "Daon",
+      "text": "For now, I'll change the deadline for the overnight processing task for training operations to October 1."
+    },
+    {
+      "finalized_after_ms": 16000,
+      "sequence": 4,
+      "speaker": "Reviewer",
+      "text": "The date correction just made is on hold. I'll wait for the final confirmed statement."
+    },
+    {
+      "finalized_after_ms": 20000,
+      "sequence": 5,
+      "speaker": "Reviewer",
+      "text": "The equipment return list is unrelated to what has been confirmed for the overnight processing task for training operations."
+    },
+    {
+      "finalized_after_ms": 24000,
+      "sequence": 6,
+      "speaker": "Daon",
+      "text": "I withdraw what was confirmed earlier about the overnight processing task for training operations."
+    }
+  ]
+}

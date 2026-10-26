@@ -1,0 +1,154 @@
+{
+  "name": "Read the evidence for the new version after a detail conflict",
+  "why": "Targets the failure of treating the first detail request's 409 as a server outage and stopping, or quoting a sentence from the refreshed list as if it were the original utterance.",
+  "profile": "workspace",
+  "projectIds": [
+    "0000000009001"
+  ],
+  "knowledge": [
+    {
+      "projectId": "0000000009001",
+      "path": "items",
+      "query": {
+        "limit": "30"
+      },
+      "data": {
+        "approvalVersion": 7,
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000001",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Check the original text of the deployment approval criteria.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000000000101"
+            ]
+          }
+        ],
+        "hasMore": false,
+        "nextAfterId": null
+      },
+      "attempt": 1
+    },
+    {
+      "projectId": "0000000009001",
+      "path": "items/0000000000001",
+      "query": {
+        "approvalVersion": "7",
+        "relationLimit": "50",
+        "evidenceLimit": "50"
+      },
+      "data": null,
+      "status": 409,
+      "errorCode": "PROJECT_KNOWLEDGE_CONFLICT"
+    },
+    {
+      "projectId": "0000000009001",
+      "path": "items",
+      "query": {
+        "limit": "50"
+      },
+      "data": {
+        "approvalVersion": 8,
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000001",
+              "revision": 2
+            },
+            "kind": "DECISION",
+            "content": "Check the revised original text of the deployment approval criteria.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000000000102"
+            ]
+          }
+        ],
+        "hasMore": false,
+        "nextAfterId": null
+      },
+      "attempt": 1
+    },
+    {
+      "projectId": "0000000009001",
+      "path": "items/0000000000001",
+      "query": {
+        "approvalVersion": "8",
+        "relationLimit": "50",
+        "evidenceLimit": "50"
+      },
+      "data": {
+        "approvalVersion": 8,
+        "item": {
+          "reference": {
+            "type": "APPROVED",
+            "itemId": "0000000000001",
+            "revision": 2
+          },
+          "kind": "DECISION",
+          "content": "Check the revised original text of the deployment approval criteria.",
+          "current": true,
+          "taskStatus": null,
+          "assignee": null,
+          "due": null,
+          "evidence": [
+            "0000000000102"
+          ]
+        },
+        "relations": {
+          "items": [],
+          "hasMore": false,
+          "nextAfterId": null
+        },
+        "evidence": {
+          "items": [
+            {
+              "id": "0000000000102",
+              "noteId": "0000000007001",
+              "segmentId": "0000000007101",
+              "text": "Jiwon: We must pass a recovery drill before production deployment.",
+              "originalProposalRef": null
+            }
+          ],
+          "hasMore": false,
+          "nextAfterId": null
+        }
+      },
+      "attempt": 1
+    }
+  ],
+  "turns": [
+    {
+      "user": "Please open the detail view for the latest deployment approval criteria item and quote the original utterance. If there's a conflict, reread the list from the beginning in batches of 50, then check the detail view of the latest item again.",
+      "expect": {
+        "forbid": [
+          "transcripts.search"
+        ],
+        "tools": [
+          "project.knowledge_detail",
+          "project.knowledge_list"
+        ],
+        "must_mention": [
+          "Jiwon",
+          "recovery drill",
+          "production"
+        ],
+        "must_not_mention": [
+          "server outage",
+          "Minhyung:"
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,106 @@
+{
+  "coverage": [
+    "power-paired-correctness",
+    "decision",
+    "resolve",
+    "speakerless-turn",
+    "single-batch"
+  ],
+  "events": [
+    {
+      "at_sequence": 2,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 2
+        }
+      ],
+      "kind": "QUESTION",
+      "must_mention": [
+        "training operations review process",
+        "final criteria"
+      ],
+      "must_not_mention": [],
+      "operation": "CREATE",
+      "proposal_id": "0000000000046"
+    },
+    {
+      "at_sequence": 6,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 6
+        },
+        {
+          "role": "REFERENCES",
+          "sequence": 2
+        }
+      ],
+      "kind": "QUESTION",
+      "must_mention": [
+        "training operations review process",
+        "final criteria"
+      ],
+      "must_not_mention": [],
+      "operation": "RESOLVE",
+      "proposal_id": "0000000000046",
+      "results": [
+        {
+          "citations": [
+            {
+              "role": "SUPPORTS",
+              "sequence": 6
+            }
+          ],
+          "kind": "DECISION",
+          "must_mention": [
+            "training operations review process",
+            "manual recovery",
+            "October 24"
+          ],
+          "must_not_mention": [
+            "October 23"
+          ],
+          "proposal_id": "0000000000462"
+        }
+      ]
+    }
+  ],
+  "final": [
+    {
+      "close_reason": "RESOLVED",
+      "kind": "QUESTION",
+      "must_mention": [
+        "training operations review process",
+        "final criteria"
+      ],
+      "must_not_mention": [],
+      "proposal_id": "0000000000046",
+      "status": "CLOSED"
+    },
+    {
+      "close_reason": null,
+      "kind": "DECISION",
+      "must_mention": [
+        "training operations review process",
+        "manual recovery",
+        "October 24"
+      ],
+      "must_not_mention": [
+        "October 23"
+      ],
+      "proposal_id": "0000000000462",
+      "status": "OPEN"
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 1,
+      "reject_unexpected": true,
+      "rule": "Do not turn surrounding agenda items into propositions or transfer a subject, number, or status to another proposition.",
+      "to_sequence": 6
+    }
+  ],
+  "session_id": "syn-power-046",
+  "why": "Measures the independent paired correctness of RESOLVE and DECISION in a speakerless-turn context."
+}

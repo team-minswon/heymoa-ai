@@ -1,4 +1,4 @@
-"""프롬프트 버전과 활성화 이력입니다. 정본은 `prompts.yml` 이고 DB 는 그 버전과 lab 후보를 쌓습니다."""
+"""프롬프트 버전과 활성화 이력입니다. 정본은 `policies/prompts/` 이고 DB 는 그 버전과 lab 후보를 쌓습니다."""
 
 from collections.abc import Mapping, Sequence
 from contextvars import ContextVar

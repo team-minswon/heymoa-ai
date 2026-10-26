@@ -1,0 +1,74 @@
+{
+  "name": "Unassigned Task and Confirmed Task",
+  "why": "Checks whether the owner and deadline of one task are copied over to a nearby ambiguous task during evaluation.",
+  "utterances": [
+    {
+      "id": "0000000HQMBRH",
+      "sequence": 1,
+      "speaker": "Taeo",
+      "text": "We need to collect candidate subject lines for the onboarding email."
+    },
+    {
+      "id": "0000000HQMBRJ",
+      "sequence": 2,
+      "speaker": "Sua",
+      "text": "As a separate task, I'll organize the email delivery failure logs by Tuesday."
+    },
+    {
+      "id": "0000000HQMBRK",
+      "sequence": 3,
+      "speaker": "Taeo",
+      "text": "The owner and deadline for collecting subject line candidates are undecided. Let's decide both at the next meeting."
+    },
+    {
+      "id": "0000000HQMBRM",
+      "sequence": 4,
+      "speaker": "Sua",
+      "text": "Right, that doesn't mean I've taken on collecting the subject lines."
+    },
+    {
+      "id": "0000000HQMBRN",
+      "sequence": 5,
+      "speaker": "Taeo",
+      "text": "I'll record only the log cleanup as Sua's, due Tuesday."
+    },
+    {
+      "id": "0000000HQMBRP",
+      "sequence": 6,
+      "speaker": "Sua",
+      "text": "Please don't combine the two tasks and list both as mine."
+    }
+  ],
+  "proposals": [
+    {
+      "id": "0000000HQMCQS",
+      "revision": 1,
+      "kind": "ACTION_ITEM",
+      "content": "We need to collect candidate subject lines for the onboarding email.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQMBRH",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000HQMCQT",
+      "revision": 1,
+      "kind": "ACTION_ITEM",
+      "content": "Sua will organize the email delivery failure logs by Tuesday.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQMBRJ",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    }
+  ]
+}

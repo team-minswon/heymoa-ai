@@ -1,0 +1,89 @@
+{
+  "name": "Withdraw only the bulk deployment decision",
+  "why": "Checks whether the withdrawn deployment decision is still linked as the parent of an ongoing action item.",
+  "utterances": [
+    {
+      "id": "0000000T78P21",
+      "sequence": 1,
+      "speaker": "Minhyung",
+      "text": "Starting with the next deployment, let's deploy everything at once without waiting for approval."
+    },
+    {
+      "id": "0000000T78P22",
+      "sequence": 2,
+      "speaker": "Jiwon",
+      "text": "I'll review the usability of the approval screen by Tuesday."
+    },
+    {
+      "id": "0000000T78P23",
+      "sequence": 3,
+      "speaker": "Minhyung",
+      "text": "We missed the security review. I withdraw the decision to deploy everything at once without approval."
+    },
+    {
+      "id": "0000000T78P24",
+      "sequence": 4,
+      "speaker": "Minhyung",
+      "text": "The final decision is to keep two-person deployment approval."
+    },
+    {
+      "id": "0000000T78P25",
+      "sequence": 5,
+      "speaker": "Jiwon",
+      "text": "I'll continue with the screen usability review, since it isn't work to eliminate the approval process."
+    },
+    {
+      "id": "0000000T78P26",
+      "sequence": 6,
+      "speaker": "Minhyung",
+      "text": "There is no request to develop automatic approval."
+    }
+  ],
+  "proposals": [
+    {
+      "id": "0000000T78Q19",
+      "revision": 2,
+      "kind": "DECISION",
+      "content": "Starting with the next deployment, let's deploy everything at once without waiting for approval.",
+      "status": "CLOSED",
+      "closeReason": "RETRACTED",
+      "citations": [
+        {
+          "segmentId": "0000000T78P21",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T78Q1A",
+      "revision": 1,
+      "kind": "ACTION_ITEM",
+      "content": "Jiwon will review the usability of the approval screen by Tuesday.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T78P22",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T78Q1B",
+      "revision": 1,
+      "kind": "DECISION",
+      "content": "The final decision is to keep two-person deployment approval.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T78P24",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    }
+  ]
+}

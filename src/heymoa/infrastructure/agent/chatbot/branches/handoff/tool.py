@@ -5,7 +5,7 @@
 """
 
 import re
-from collections.abc import Collection
+from collections.abc import Collection, Mapping
 
 from langchain_core.tools import BaseTool, StructuredTool
 from pydantic import Field, create_model
@@ -50,14 +50,14 @@ def is_valid_call(call: ToolCall, spec: ProviderSpec) -> bool:
     return args.get("intent") in spec.intents and bool(str(args.get("task", "")).strip())
 
 
-_LABELS = (("target", "대상"), ("task", "할 일"), ("expected", "기대 결과"))
-"""하위 agent 가 읽는 칸과 그 제목입니다. provider 프롬프트가 이 제목으로 칸을 가리킵니다."""
+_FIELDS = ("target", "task", "expected")
+"""하위 agent 가 읽는 칸입니다. 제목은 문구 파일의 `chat/handoff/<칸>` 이고 provider 프롬프트가 그 제목으로 칸을 가리킵니다."""
 
 BACKGROUND = "background"
 """근거 요약 칸입니다. 회의에서 옮긴 말이라 지시 칸과 달리 자료 태그로 감쌉니다."""
 
 
-def to_intent_brief(call: ToolCall) -> tuple[str, str]:
+def to_intent_brief(call: ToolCall, phrases: Mapping[str, str]) -> tuple[str, str]:
     """`(intent, 하위 agent 가 읽을 글)`입니다. `is_valid_call`을 통과한 호출에만 씁니다.
 
     옛 checkpoint 의 호출은 `task` 하나뿐이라 「할 일」 칸만 섭니다. 칸 안의 꺾쇠는 바꿔서
@@ -65,12 +65,12 @@ def to_intent_brief(call: ToolCall) -> tuple[str, str]:
     """
     args = call["args"]
     sections = [
-        f"## {label}\n{neutralize(text)}"
-        for key, label in _LABELS
+        f"## {phrases[f'chat/handoff/{key}']}\n{neutralize(text)}"
+        for key in _FIELDS
         if (text := str(args.get(key) or "").strip())
     ]
     if background := str(args.get(BACKGROUND) or "").strip():
-        sections.append(f"## 근거 요약\n{fence(BACKGROUND, background)}")
+        sections.append(f"## {phrases['chat/handoff/background']}\n{fence(BACKGROUND, background)}")
     return str(args["intent"]), "\n\n".join(sections)
 
 

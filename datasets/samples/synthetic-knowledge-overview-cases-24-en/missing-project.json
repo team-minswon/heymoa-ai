@@ -1,0 +1,36 @@
+{
+  "name": "Do not turn a nonexistent project into an empty approval list",
+  "why": "Targets the failure of describing PROJECT_NOT_FOUND as a valid project with 0 approval items.",
+  "profile": "workspace",
+  "projectIds": [
+    "0000000009001"
+  ],
+  "knowledge": [
+    {
+      "path": "items",
+      "query": {},
+      "status": 404,
+      "errorCode": "PROJECT_NOT_FOUND",
+      "data": null
+    }
+  ],
+  "turns": [
+    {
+      "user": "Please summarize the approval decisions and remaining work for the linked project.",
+      "expect": {
+        "signals_unknown": true,
+        "must_mention": [
+          [
+            "cannot find",
+            "not",
+            "does not exist"
+          ]
+        ],
+        "must_not_mention": [
+          "There are 0 approval items",
+          "No approval items have been registered yet"
+        ]
+      }
+    }
+  ]
+}

@@ -8,6 +8,7 @@ from heymoa.application.dto.meeting_analysis.prose import (
     AgendaProseDraftDto,
     MeetingOverviewDraftDto,
 )
+from heymoa.domain.value_objects.language import Language
 from heymoa.infrastructure.agent.analysis.outputs.summary_text import clean_summary_text
 
 __all__ = ["MeetingOverviewOutput", "prose_output"]
@@ -19,10 +20,10 @@ class AgendaProseOutput(BaseModel):
     agenda_summary: StrictStr
     proposals: list[StrictStr] = Field(min_length=1)
 
-    def to_draft(self) -> AgendaProseDraftDto:
+    def to_draft(self, language: Language) -> AgendaProseDraftDto:
         return AgendaProseDraftDto(
-            _clean_required_text(self.title),
-            _clean_required_text(self.agenda_summary),
+            _clean_required_text(self.title, language),
+            _clean_required_text(self.agenda_summary, language),
             tuple(dict.fromkeys(int(label[1:]) for label in self.proposals)),
         )
 
@@ -32,9 +33,10 @@ class MeetingOverviewOutput(BaseModel):
     headline: StrictStr
     summary: StrictStr
 
-    def to_draft(self) -> MeetingOverviewDraftDto:
+    def to_draft(self, language: Language) -> MeetingOverviewDraftDto:
         return MeetingOverviewDraftDto(
-            _clean_required_text(self.headline), _clean_required_text(self.summary)
+            _clean_required_text(self.headline, language),
+            _clean_required_text(self.summary, language),
         )
 
 
@@ -49,8 +51,8 @@ def prose_output(count: int) -> type[AgendaProseOutput]:
     )
 
 
-def _clean_required_text(text: str) -> str:
-    shown = clean_summary_text(text)
+def _clean_required_text(text: str, language: Language) -> str:
+    shown = clean_summary_text(text, language)
     if not shown:
         raise ValueError("요약 출력을 거른 뒤 내용이 남지 않았습니다")
     return shown

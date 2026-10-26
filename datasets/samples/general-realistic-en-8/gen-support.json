@@ -1,0 +1,169 @@
+{
+  "dataset": "general-live-ko",
+  "meeting_type": "synthetic_product",
+  "participants": [
+    "Haram",
+    "Siu",
+    "Gaon"
+  ],
+  "session_id": "gen-support",
+  "speaker_state": "NAMED",
+  "utterances": [
+    {
+      "sequence": 1,
+      "speaker": "Haram",
+      "text": "Let's get started.",
+      "finalized_after_ms": 3000
+    },
+    {
+      "sequence": 2,
+      "speaker": "Siu",
+      "text": "Yes.",
+      "finalized_after_ms": 6000
+    },
+    {
+      "sequence": 3,
+      "speaker": "Gaon",
+      "text": "Yes.",
+      "finalized_after_ms": 9000
+    },
+    {
+      "sequence": 4,
+      "speaker": "Haram",
+      "text": "Inquiries are up 40% this month compared with last month. When we categorized them, half were about password resets. The most common of those were inquiries about expired reset links.",
+      "finalized_after_ms": 12000
+    },
+    {
+      "sequence": 5,
+      "speaker": "Siu",
+      "text": "How long are the links valid? I thought it was 30 minutes. Is that not right?",
+      "finalized_after_ms": 15000
+    },
+    {
+      "sequence": 6,
+      "speaker": "Haram",
+      "text": "10 minutes.",
+      "finalized_after_ms": 18000
+    },
+    {
+      "sequence": 7,
+      "speaker": "Gaon",
+      "text": "10 minutes is short.",
+      "finalized_after_ms": 21000
+    },
+    {
+      "sequence": 8,
+      "speaker": "Siu",
+      "text": "Sometimes the email arrives late, so the link is already expired by the time the user receives it. I've seen an email delay of more than 5 minutes before.",
+      "finalized_after_ms": 24000
+    },
+    {
+      "sequence": 9,
+      "speaker": "Haram",
+      "text": "Hmm.",
+      "finalized_after_ms": 27000
+    },
+    {
+      "sequence": 10,
+      "speaker": "Gaon",
+      "text": "Then couldn't we extend it?",
+      "finalized_after_ms": 30000
+    },
+    {
+      "sequence": 11,
+      "speaker": "Siu",
+      "text": "We need to hear from the security team. The validity period isn't something we decide on our own.",
+      "finalized_after_ms": 33000
+    },
+    {
+      "sequence": 12,
+      "speaker": "Haram",
+      "text": "I'll ask them. Another option, instead of extending the validity period, is to let users resend the link right from the screen when it has expired, so I'll ask about both.",
+      "finalized_after_ms": 36000
+    },
+    {
+      "sequence": 13,
+      "speaker": "Gaon",
+      "text": "Yes.",
+      "finalized_after_ms": 39000
+    },
+    {
+      "sequence": 14,
+      "speaker": "Haram",
+      "text": "The automatic classification of inquiries is 82% accurate, and every misclassified inquiry was reviewed by a person. We didn't miss any over the course of a week.",
+      "finalized_after_ms": 42000
+    },
+    {
+      "sequence": 15,
+      "speaker": "Siu",
+      "text": "That's good. Before we added automatic classification, a person spent an average of 40 seconds just classifying each inquiry. Now they only have to check it, so it takes under 10 seconds.",
+      "finalized_after_ms": 45000
+    },
+    {
+      "sequence": 16,
+      "speaker": "Gaon",
+      "text": "82% is good enough to use.",
+      "finalized_after_ms": 48000
+    },
+    {
+      "sequence": 17,
+      "speaker": "Haram",
+      "text": "Yes.",
+      "finalized_after_ms": 51000
+    },
+    {
+      "sequence": 18,
+      "speaker": "Siu",
+      "text": "Which kinds of misclassification were most common? If they're concentrated in a particular category, we could just fix that one.",
+      "finalized_after_ms": 54000
+    },
+    {
+      "sequence": 19,
+      "speaker": "Haram",
+      "text": "Payments and refunds get mixed up. Both start by talking about cards, so you can't tell them apart from the beginning alone.",
+      "finalized_after_ms": 57000
+    },
+    {
+      "sequence": 20,
+      "speaker": "Gaon",
+      "text": "Ah, that makes sense. The terms users use overlap. If someone says their card won't go through, it could be a payment issue, or they could mean they want a payment that's already gone through canceled.",
+      "finalized_after_ms": 60000
+    },
+    {
+      "sequence": 21,
+      "speaker": "Siu",
+      "text": "Even people sometimes confuse those two, so it might be better to combine them into one category and split them within it. Right now they're separated at the initial classification, which makes it cumbersome to change the category afterward.",
+      "finalized_after_ms": 63000
+    },
+    {
+      "sequence": 22,
+      "speaker": "Haram",
+      "text": "That's an option too.",
+      "finalized_after_ms": 66000
+    },
+    {
+      "sequence": 23,
+      "speaker": "Gaon",
+      "text": "Let's look at it together next time. I'd like to review a bit more data before deciding whether to combine them or leave them as they are.",
+      "finalized_after_ms": 69000
+    },
+    {
+      "sequence": 24,
+      "speaker": "Haram",
+      "text": "Yes, let's do that.",
+      "finalized_after_ms": 72000
+    },
+    {
+      "sequence": 25,
+      "speaker": "Siu",
+      "text": "Yes. I can collect examples of misclassification this week and put them in a table, but I can't say yet when I can get it to you.",
+      "finalized_after_ms": 75000
+    },
+    {
+      "sequence": 26,
+      "speaker": "Haram",
+      "text": "That's all for today.",
+      "finalized_after_ms": 78000
+    }
+  ]
+}

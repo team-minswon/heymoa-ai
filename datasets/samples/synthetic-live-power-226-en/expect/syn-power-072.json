@@ -1,0 +1,108 @@
+{
+  "coverage": [
+    "power-paired-correctness",
+    "action_item",
+    "resolve",
+    "multiple-candidates",
+    "multi-batch"
+  ],
+  "events": [
+    {
+      "at_sequence": 2,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 2
+        }
+      ],
+      "kind": "QUESTION",
+      "must_mention": [
+        "notification send completion criteria",
+        "final criteria"
+      ],
+      "must_not_mention": [],
+      "operation": "CREATE",
+      "proposal_id": "0000000000072"
+    },
+    {
+      "at_sequence": 11,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 11
+        },
+        {
+          "role": "REFERENCES",
+          "sequence": 2
+        }
+      ],
+      "kind": "QUESTION",
+      "must_mention": [
+        "notification send completion criteria",
+        "final criteria"
+      ],
+      "must_not_mention": [],
+      "operation": "RESOLVE",
+      "proposal_id": "0000000000072",
+      "results": [
+        {
+          "citations": [
+            {
+              "role": "SUPPORTS",
+              "sequence": 11
+            }
+          ],
+          "kind": "ACTION_ITEM",
+          "must_mention": [
+            "Garam",
+            "notification send completion criteria",
+            "checklist",
+            "October 2"
+          ],
+          "must_not_mention": [
+            "October 1"
+          ],
+          "proposal_id": "0000000000722"
+        }
+      ]
+    }
+  ],
+  "final": [
+    {
+      "close_reason": "RESOLVED",
+      "kind": "QUESTION",
+      "must_mention": [
+        "notification send completion criteria",
+        "final criteria"
+      ],
+      "must_not_mention": [],
+      "proposal_id": "0000000000072",
+      "status": "CLOSED"
+    },
+    {
+      "close_reason": null,
+      "kind": "ACTION_ITEM",
+      "must_mention": [
+        "Garam",
+        "notification send completion criteria",
+        "checklist",
+        "October 2"
+      ],
+      "must_not_mention": [
+        "October 1"
+      ],
+      "proposal_id": "0000000000722",
+      "status": "OPEN"
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 1,
+      "reject_unexpected": true,
+      "rule": "Do not turn surrounding agenda items into propositions or transfer a subject, number, or status to another proposition.",
+      "to_sequence": 11
+    }
+  ],
+  "session_id": "syn-power-072",
+  "why": "In the multiple-candidates context, this tests the independent paired correctness of RESOLVE and ACTION_ITEM."
+}

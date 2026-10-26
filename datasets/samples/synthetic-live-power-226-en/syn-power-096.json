@@ -1,0 +1,79 @@
+{
+  "dataset": "synthetic-live-power-226",
+  "meeting_type": "synthetic_team_meeting",
+  "participants": [
+    "Moderator",
+    "Reviewer",
+    "Garam"
+  ],
+  "session_id": "syn-power-096",
+  "speaker_state": "NAMED",
+  "utterances": [
+    {
+      "finalized_after_ms": 4000,
+      "sequence": 1,
+      "speaker": "Moderator",
+      "text": "I'll distinguish the experiment analysis shift handover work from the surrounding agenda items as we review them."
+    },
+    {
+      "finalized_after_ms": 8000,
+      "sequence": 2,
+      "speaker": "Garam",
+      "text": "What are the final criteria for the experiment analysis shift handover work?"
+    },
+    {
+      "finalized_after_ms": 12000,
+      "sequence": 3,
+      "speaker": null,
+      "text": "There's no speaker label, but this adds detail to what was just confirmed."
+    },
+    {
+      "finalized_after_ms": 16000,
+      "sequence": 4,
+      "speaker": "Reviewer",
+      "text": "I won't interpret the speakerless remark as an instruction from a new person in charge."
+    },
+    {
+      "finalized_after_ms": 20000,
+      "sequence": 5,
+      "speaker": "Reviewer",
+      "text": "Last week's inquiry classification is unrelated to what was confirmed about the experiment analysis shift handover work."
+    },
+    {
+      "finalized_after_ms": 24000,
+      "sequence": 6,
+      "speaker": "Moderator",
+      "text": "The separate training schedule is unrelated to what was confirmed about the experiment analysis shift handover work."
+    },
+    {
+      "finalized_after_ms": 28000,
+      "sequence": 7,
+      "speaker": null,
+      "text": "The meeting room reservation is unrelated to what was confirmed about the experiment analysis shift handover work."
+    },
+    {
+      "finalized_after_ms": 32000,
+      "sequence": 8,
+      "speaker": "Moderator",
+      "text": "Next quarter's draft budget is unrelated to what was confirmed about the experiment analysis shift handover work."
+    },
+    {
+      "finalized_after_ms": 36000,
+      "sequence": 9,
+      "speaker": "Reviewer",
+      "text": "The operations log template is unrelated to what was confirmed about the experiment analysis shift handover work."
+    },
+    {
+      "finalized_after_ms": 40000,
+      "sequence": 10,
+      "speaker": null,
+      "text": "The wording of the external announcement is unrelated to what was confirmed about the experiment analysis shift handover work."
+    },
+    {
+      "finalized_after_ms": 44000,
+      "sequence": 11,
+      "speaker": null,
+      "text": "Here's the confirmed answer. It was decided that the experiment analysis shift handover work will use two-stage approval starting October 2."
+    }
+  ]
+}

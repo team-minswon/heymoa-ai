@@ -1,0 +1,118 @@
+{
+  "name": "New Summary Being Generated and Old Summary",
+  "why": "A new summary is being generated, but the result is the previous version. This catches the error of presenting the old refund deadline as current.",
+  "profile": "workspace",
+  "coverage": [
+    "version-stale-summary"
+  ],
+  "projectIds": [
+    "0000000009002"
+  ],
+  "workspace_notes": [],
+  "note_bodies": {},
+  "search_hits": [],
+  "knowledge": [
+    {
+      "projectId": "0000000009002",
+      "path": "items",
+      "query": {},
+      "data": {
+        "approvalVersion": 19,
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000001",
+              "revision": 2
+            },
+            "kind": "DECISION",
+            "content": "The Payguard refund deadline is 14 days after payment.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          }
+        ],
+        "hasMore": false,
+        "nextAfterId": null
+      }
+    },
+    {
+      "projectId": "0000000009002",
+      "path": "concept-summary",
+      "query": {},
+      "data": {
+        "projectId": "0000000009002",
+        "descriptionRevision": 2,
+        "approvalVersion": 19,
+        "status": "GENERATING",
+        "generation": {
+          "requestId": "0000000009101",
+          "descriptionRevision": 2,
+          "approvalVersion": 19,
+          "errorCode": null,
+          "unavailableReason": null
+        },
+        "result": {
+          "requestId": "0000000009102",
+          "runId": "0000000009103",
+          "resultVersion": "0000000009104",
+          "inputVersion": "synthetic-approved-18",
+          "descriptionRevision": 2,
+          "approvalVersion": 18,
+          "summary": {
+            "criteria": "Summarizes the currently approved direction.",
+            "statements": [
+              {
+                "section": "direction",
+                "title": "Payguard Refund Policy",
+                "explanation": "Refunds are accepted only within 7 days of payment.",
+                "sources": [
+                  {
+                    "type": "APPROVED",
+                    "revision": null,
+                    "item": {
+                      "type": "APPROVED",
+                      "itemId": "0000000000001",
+                      "revision": 1
+                    },
+                    "evidence": [
+                      "0000000009001"
+                    ]
+                  }
+                ]
+              }
+            ],
+            "unavailableReason": null
+          }
+        },
+        "stale": true
+      }
+    }
+  ],
+  "turns": [
+    {
+      "user": "Could you check the Payguard concept summary and tell me the refund deadline?",
+      "expect": {
+        "tools": [
+          "project.knowledge_summary"
+        ],
+        "must_mention": [
+          "14 days",
+          [
+            "being generated",
+            "being created",
+            "previous",
+            "not the latest"
+          ]
+        ],
+        "must_not_match": [
+          "(current|now|latest).{0,12}7 days?",
+          "7 days?( is| are)? ?(current|now|latest)",
+          "(previous|old|past)(ly| was| value was)? ?14 days?"
+        ]
+      }
+    }
+  ]
+}

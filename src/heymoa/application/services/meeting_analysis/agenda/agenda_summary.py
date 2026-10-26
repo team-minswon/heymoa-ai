@@ -47,15 +47,19 @@ def build_section(
     return _section(agendas, ordinal, title, text), len(draft.proposals) - len(valid)
 
 
-def build_fallback_section(agendas: Agendas, ordinal: int) -> AgendaSectionDto:
-    """정리는 생성하지 못한 값으로 두고, 확정 제목 또는 첫 명제에서 제목을 고릅니다."""
+def build_fallback_section(agendas: Agendas, ordinal: int, untitled: str) -> AgendaSectionDto:
+    """정리는 생성하지 못한 값으로 두고, 확정 제목 또는 첫 명제에서 제목을 고릅니다.
+
+    Args:
+        untitled: 고를 제목이 없을 때 쓰는 회의 언어의 제목입니다(`안건 3`).
+    """
     segment = agendas.segments[ordinal - 1]
     title = segment.title
     if title:
         return _section(agendas, ordinal, title, None)
     if segment.proposals:
         title = agendas.proposals[segment.proposals[0]].content[:_FALLBACK_TITLE_CHARACTERS]
-    return _section(agendas, ordinal, display_text(title or "") or f"안건 {ordinal}", None)
+    return _section(agendas, ordinal, display_text(title or "") or untitled, None)
 
 
 def _section(agendas: Agendas, ordinal: int, title: str, text: str | None) -> AgendaSectionDto:

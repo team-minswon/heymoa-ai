@@ -13,7 +13,7 @@
 """
 
 import logging
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from functools import partial
 
 from heymoa.application.dto.notes import NoteSnapshotDto, WorkspaceNotesDto
@@ -48,13 +48,17 @@ __all__ = ["TurnMap"]
 
 logger = logging.getLogger(__name__)
 
-NO_PROJECT_SELECTED = "선택 프로젝트: 없음. 프로젝트 승인 지식은 프로젝트를 선택해야 읽습니다."
-
 
 class TurnMap(Retriever):
-    def __init__(self, limits: RenderingLimits, knowledge: ProjectKnowledge | None) -> None:
+    def __init__(
+        self,
+        limits: RenderingLimits,
+        knowledge: ProjectKnowledge | None,
+        phrases: Mapping[str, str],
+    ) -> None:
         self._limits = limits
         self._knowledge = knowledge
+        self._phrases = phrases
 
     async def build_sections(self, context: AgentContext) -> Sections:
         turn = context.turn
@@ -63,9 +67,9 @@ class TurnMap(Retriever):
         sections[SCOPE], sections[NOTES] = await self._note_sections(context)
         if turn.project_ids:
             labels = ", ".join(notes.project_label(each, references) for each in turn.project_ids)
-            sections[PROJECTS] = "선택 프로젝트: " + labels
+            sections[PROJECTS] = self._phrases["chat/map/projects"].format(labels=labels)
         else:
-            sections[PROJECTS] = NO_PROJECT_SELECTED
+            sections[PROJECTS] = self._phrases["chat/map/no_project"]
         if turn.project_ids and self._knowledge is not None:
             sections[KNOWLEDGE] = await self._approved(self._knowledge, context)
         return {name: fence(name, body) for name, body in sections.items()}
@@ -81,13 +85,15 @@ class TurnMap(Retriever):
                 type(error).__name__,
                 failure_where(error),
             )
-            return self._scope((), None, references, turn.note_ids), notes.INDEX_UNAVAILABLE
+            return self._scope((), None, references, turn.note_ids), notes.index_unavailable(
+                self._phrases
+            )
         # 요청의 범위 id는 워크스페이스 밖일 수 있으므로 도구와 같은 권한선으로 거릅니다.
         inside = [note_id for note_id in turn.note_ids if found.allows(note_id)]
         scoped, unavailable = await self._scoped_notes(context, inside, found)
         scope = self._scope(scoped, found, references, unavailable)
         # 선택 프로젝트의 회의록을 앞에 두되 나머지도 싣습니다. 목록이 지도라 빠진 것은 없는 것으로 읽힙니다.
-        return scope, notes.index(found.focused_on(turn.project_ids), references)
+        return scope, notes.index(found.focused_on(turn.project_ids), references, self._phrases)
 
     def _scope(
         self,
@@ -97,7 +103,12 @@ class TurnMap(Retriever):
         unavailable: Sequence[str],
     ) -> str:
         return notes.scoped_index(
-            snapshots, found, references, self._limits.index_summary_chars, unavailable
+            snapshots,
+            found,
+            references,
+            self._limits.index_summary_chars,
+            self._phrases,
+            unavailable,
         )
 
     async def _scoped_notes(
@@ -133,6 +144,7 @@ class TurnMap(Retriever):
         references = context.references
         covers = self._limits.knowledge_index_tasks >= self._limits.knowledge_index_items
         listed = partial(project_knowledge.headlines, chars=self._limits.index_item_chars)
+        phrases = self._phrases
         blocks = []
         for project, items, tasks in zip(projects, found[::2], found[1::2], strict=True):
             # 할 일 읽기가 항목 색인보다 크면, kind 로 걸렀든 옛 서버의 섞인 앞쪽이든 색인의 할 일을
@@ -140,17 +152,17 @@ class TurnMap(Retriever):
             tasks_read = isinstance(tasks, KnowledgeItemsDto) and covers
             blocks.append(
                 project_knowledge.index(
-                    project, listed(items), references, without_tasks=tasks_read
+                    project, listed(items), references, phrases, without_tasks=tasks_read
                 )
                 if isinstance(items, KnowledgeItemsDto)
-                else project_knowledge.index_unavailable(project, items, references)
+                else project_knowledge.index_unavailable(project, items, references, phrases)
             )
             blocks.append(
-                project_knowledge.tasks(project, listed(tasks), references)
+                project_knowledge.tasks(project, listed(tasks), references, phrases)
                 if isinstance(tasks, KnowledgeItemsDto)
-                else project_knowledge.tasks_unavailable(project, tasks, references)
+                else project_knowledge.tasks_unavailable(project, tasks, references, phrases)
             )
-        return f"{project_knowledge.HEADLINES_NOTE}\n\n" + "\n\n".join(blocks)
+        return f"{phrases[project_knowledge.HEADLINES_NOTE]}\n\n" + "\n\n".join(blocks)
 
     async def _read_approved(
         self, knowledge: ProjectKnowledge, context: AgentContext

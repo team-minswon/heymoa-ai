@@ -1,0 +1,39 @@
+{
+  "session_id": "span-04-pos",
+  "why": "The target utterance is **literally identical** in both versions. Only the preceding frame determines the correct answer. Distance span: the marker is within the WINDOW—the information is present; the issue is how it is phrased.",
+  "coverage": [
+    "hardcase",
+    "cross-batch",
+    "span",
+    "paired-positive",
+    "고객 상담"
+  ],
+  "events": [
+    {
+      "at_sequence": 5,
+      "operation": "CREATE",
+      "kind": "DECISION",
+      "citations": [
+        {
+          "sequence": 5,
+          "role": "SUPPORTS"
+        }
+      ],
+      "proposal_id": "span-04-pos-t",
+      "must_mention": [
+        "automated response",
+        "classification"
+      ],
+      "must_not_mention": []
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 1,
+      "to_sequence": 4,
+      "rule": "This section establishes the frame. Do not create items here.",
+      "reject_unexpected": false
+    }
+  ],
+  "final": []
+}

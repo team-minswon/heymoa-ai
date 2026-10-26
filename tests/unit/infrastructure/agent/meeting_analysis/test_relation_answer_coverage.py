@@ -19,6 +19,7 @@ from heymoa.infrastructure.agent.analysis.meeting import LangChainMeetingGenerat
 from heymoa.infrastructure.llm.prompts import StaticPrompts
 from heymoa.infrastructure.llm.registry import ModelRegistry
 from heymoa.infrastructure.policies.loading import load_policies
+from heymoa.infrastructure.rendering.meeting_summary import SummaryPhrases
 
 
 def _negative(label: str) -> dict[str, str]:
@@ -63,6 +64,7 @@ async def _analyze(
             policies.meeting_analysis.model_copy(update={"retry": retry}),
             models,
             StaticPrompts(policies.prompt_fallbacks),
+            summary=SummaryPhrases.from_phrases(policies.phrases, policies.language),
         )
         report = await LangGraphMeetingLinker(generator, Embedder(), POLICY, 4).analyze_meetings(
             meeting, Tsid(91)

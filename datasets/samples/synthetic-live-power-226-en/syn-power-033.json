@@ -1,0 +1,49 @@
+{
+  "dataset": "synthetic-live-power-226",
+  "meeting_type": "synthetic_team_meeting",
+  "participants": [
+    "Moderator",
+    "Reviewer",
+    "Jiho"
+  ],
+  "session_id": "syn-power-033",
+  "speaker_state": "NAMED",
+  "utterances": [
+    {
+      "finalized_after_ms": 4000,
+      "sequence": 1,
+      "speaker": "Moderator",
+      "text": "Let's distinguish the work on the payment approval review process from the surrounding agenda items and check them separately."
+    },
+    {
+      "finalized_after_ms": 8000,
+      "sequence": 2,
+      "speaker": "Jiho",
+      "text": "In the work on the payment approval review process, 19 items were identified as unprocessed."
+    },
+    {
+      "finalized_after_ms": 12000,
+      "sequence": 3,
+      "speaker": "Moderator",
+      "text": "I'll refer back to the sentence finalized in the earlier batch as the basis for the change in the later batch."
+    },
+    {
+      "finalized_after_ms": 16000,
+      "sequence": 4,
+      "speaker": "Jiho",
+      "text": "Please keep the originally finalized target even if other remarks come in between."
+    },
+    {
+      "finalized_after_ms": 20000,
+      "sequence": 5,
+      "speaker": "Reviewer",
+      "text": "The separate training schedule is unrelated to the finalized content of the work on the payment approval review process."
+    },
+    {
+      "finalized_after_ms": 24000,
+      "sequence": 6,
+      "speaker": null,
+      "text": "I'm replacing the value mentioned earlier with a new value. In the work on the payment approval review process, 21 items were identified as unprocessed."
+    }
+  ]
+}

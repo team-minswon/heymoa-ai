@@ -42,6 +42,7 @@ from heymoa.infrastructure.agent.live.model_io.output import (
     build_output_schema,
     parse_output,
 )
+from heymoa.infrastructure.agent.live.model_io.phrases import LivePhrases
 from heymoa.infrastructure.agent.live.precision import (
     ModelCallbacks,
     ModelPrecisionJudge,
@@ -83,6 +84,7 @@ def build_live_context_graph(
     policy: ClassificationPolicy,
     model_spec: NodeSpec,
     index: ProposalIndexReader,
+    phrases: LivePhrases,
     model_callbacks: ModelCallbacks = lambda _run, _call, _version: [],
     vectors: QueryVectors | None = None,
     precision: ModelPrecisionJudge | None = None,
@@ -94,7 +96,7 @@ def build_live_context_graph(
     graph.add_node("retrieve", _retrieve_node(tokenizer, policy, index, vectors))
     graph.add_node(
         "invoke-model",
-        _invoke_model_node(model, model_spec, prompts, policy, model_callbacks),
+        _invoke_model_node(model, model_spec, prompts, policy, phrases, model_callbacks),
     )
     graph.add_node(
         "validate-resolve",
@@ -163,6 +165,7 @@ def _invoke_model_node(
     spec: NodeSpec,
     prompts: PromptSource,
     policy: ClassificationPolicy,
+    phrases: LivePhrases,
     model_callbacks: ModelCallbacks,
 ) -> Any:
     async def node(state: LiveContextState, config: RunnableConfig) -> LiveContextState:
@@ -173,7 +176,7 @@ def _invoke_model_node(
             prompt=prompt,
             rendered=render_model_input(state[INPUT]),
             # 인자가 정책 상수뿐입니다 — 그래서 이 스키마는 **모든 cycle 에서 같습니다.**
-            schema=_output_schema(policy),
+            schema=_output_schema(policy, phrases),
             key=cache_key(
                 "live-context", version, prompt.version, state[SNAPSHOT].note_id.to_string()
             ),
@@ -206,14 +209,14 @@ def _validate_resolve_node(
     return node
 
 
-def _output_schema(policy: ClassificationPolicy) -> dict[str, object]:
+def _output_schema(policy: ClassificationPolicy, phrases: LivePhrases) -> dict[str, object]:
     bounds = (
         policy.max_batch_lines,
         policy.max_shortlist_items,
         policy.max_deltas,
         policy.max_window_lines,
     )
-    return build_output_schema(*bounds)
+    return build_output_schema(*bounds, phrases)
 
 
 def _parse_response(response: Any) -> Parsed:

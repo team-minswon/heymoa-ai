@@ -1,0 +1,82 @@
+{
+  "coverage": [
+    "power-paired-correctness",
+    "action_item",
+    "update",
+    "multiple-candidates",
+    "multi-batch"
+  ],
+  "events": [
+    {
+      "at_sequence": 2,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 2
+        }
+      ],
+      "kind": "ACTION_ITEM",
+      "must_mention": [
+        "Garam",
+        "inventory replenishment approval flow",
+        "checklist",
+        "October 13"
+      ],
+      "must_not_mention": [],
+      "operation": "CREATE",
+      "proposal_id": "0000000000132"
+    },
+    {
+      "at_sequence": 16,
+      "citations": [
+        {
+          "role": "CONDITIONS",
+          "sequence": 16
+        },
+        {
+          "role": "REFERENCES",
+          "sequence": 2
+        }
+      ],
+      "kind": "ACTION_ITEM",
+      "must_mention": [
+        "Garam",
+        "inventory replenishment approval flow",
+        "checklist",
+        "October 13",
+        "inventory replenishment approval flow",
+        "Garam will add a review step to the checklist only if external confirmation is delayed"
+      ],
+      "must_not_mention": [],
+      "operation": "AMEND",
+      "proposal_id": "0000000000132"
+    }
+  ],
+  "final": [
+    {
+      "close_reason": null,
+      "kind": "ACTION_ITEM",
+      "must_mention": [
+        "Garam",
+        "inventory replenishment approval flow",
+        "checklist",
+        "October 13",
+        "inventory replenishment approval flow",
+        "Garam will add a review step to the checklist only if external confirmation is delayed"
+      ],
+      "must_not_mention": [],
+      "proposal_id": "0000000000132",
+      "status": "OPEN"
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 1,
+      "reject_unexpected": true,
+      "rule": "Do not turn surrounding agenda items into propositions or transfer their subjects, figures, or statuses to other propositions.",
+      "to_sequence": 16
+    }
+  ],
+  "session_id": "syn-power-132",
+  "why": "Measures the independent paired correctness of UPDATE and ACTION_ITEM in a multiple-candidates context."
+}

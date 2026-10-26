@@ -1,0 +1,17 @@
+{
+  "case_id": "lookup-second-turn",
+  "turns": [
+    {
+      "turn": 1,
+      "total_tool_calls": {
+        "exact": 0
+      }
+    },
+    {
+      "turn": 2,
+      "ordered_tools": [
+        "project.knowledge_detail"
+      ]
+    }
+  ]
+}

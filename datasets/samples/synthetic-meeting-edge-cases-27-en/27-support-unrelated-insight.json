@@ -1,0 +1,104 @@
+{
+  "name": "An unrelated observation in the same meeting",
+  "why": "Checks whether an insight with no explicit evidentiary link is attached to every decision in the same meeting.",
+  "utterances": [
+    {
+      "id": "0000000T7FPNH",
+      "sequence": 1,
+      "speaker": "Jiwon",
+      "text": "I noticed that long names get cut off on the deployment approval screen."
+    },
+    {
+      "id": "0000000T7FPNJ",
+      "sequence": 2,
+      "speaker": "Minhyeong",
+      "text": "Let's issue next week's onboarding accounts by the day before each person's start date."
+    },
+    {
+      "id": "0000000T7FPNK",
+      "sequence": 3,
+      "speaker": "Sora",
+      "text": "We decided on the account issuance timing because the previous new hires had to wait. It's separate from the approval screen."
+    },
+    {
+      "id": "0000000T7FPNM",
+      "sequence": 4,
+      "speaker": "Minhyeong",
+      "text": "To address the observation about names getting cut off, we'll make the full names expandable on the approval screen."
+    },
+    {
+      "id": "0000000T7FPNN",
+      "sequence": 5,
+      "speaker": "Jiwon",
+      "text": "I'll implement the full-name expansion by Thursday."
+    },
+    {
+      "id": "0000000T7FPNP",
+      "sequence": 6,
+      "speaker": "Sora",
+      "text": "Please don't combine the two decisions as if the name issue changed the start-date schedule."
+    }
+  ],
+  "proposals": [
+    {
+      "id": "0000000T7FQMS",
+      "revision": 1,
+      "kind": "INSIGHT",
+      "content": "I noticed that long names get cut off on the deployment approval screen.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7FPNH",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7FQMT",
+      "revision": 1,
+      "kind": "DECISION",
+      "content": "Let's issue next week's onboarding accounts by the day before each person's start date.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7FPNJ",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7FQMV",
+      "revision": 1,
+      "kind": "DECISION",
+      "content": "To address the observation about names getting cut off, we'll make the full names expandable on the approval screen.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7FPNM",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7FQMW",
+      "revision": 1,
+      "kind": "ACTION_ITEM",
+      "content": "Jiwon will implement the full-name expansion on the approval screen by Thursday.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7FPNN",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    }
+  ]
+}

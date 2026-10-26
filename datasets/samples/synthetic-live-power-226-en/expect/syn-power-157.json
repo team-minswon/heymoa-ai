@@ -1,0 +1,86 @@
+{
+  "coverage": [
+    "power-paired-correctness",
+    "action_item",
+    "update",
+    "mixed-register",
+    "multi-batch"
+  ],
+  "events": [
+    {
+      "at_sequence": 2,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 2
+        }
+      ],
+      "kind": "ACTION_ITEM",
+      "must_mention": [
+        "Narae",
+        "incident response retention period",
+        "checklist",
+        "October 14"
+      ],
+      "must_not_mention": [],
+      "operation": "CREATE",
+      "proposal_id": "0000000000157"
+    },
+    {
+      "at_sequence": 22,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 22
+        },
+        {
+          "role": "REFUTES",
+          "sequence": 22
+        },
+        {
+          "role": "REFERENCES",
+          "sequence": 2
+        }
+      ],
+      "kind": "ACTION_ITEM",
+      "must_mention": [
+        "Narae",
+        "incident response retention period",
+        "checklist",
+        "October 15"
+      ],
+      "must_not_mention": [
+        "October 14"
+      ],
+      "operation": "CORRECT",
+      "proposal_id": "0000000000157"
+    }
+  ],
+  "final": [
+    {
+      "close_reason": null,
+      "kind": "ACTION_ITEM",
+      "must_mention": [
+        "Narae",
+        "incident response retention period",
+        "checklist",
+        "October 15"
+      ],
+      "must_not_mention": [
+        "October 14"
+      ],
+      "proposal_id": "0000000000157",
+      "status": "OPEN"
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 1,
+      "reject_unexpected": true,
+      "rule": "Do not turn surrounding agenda items into propositions or transfer an object, figure, or status to another proposition.",
+      "to_sequence": 22
+    }
+  ],
+  "session_id": "syn-power-157",
+  "why": "In a mixed-register context, this measures the independent paired correctness of UPDATE and ACTION_ITEM."
+}

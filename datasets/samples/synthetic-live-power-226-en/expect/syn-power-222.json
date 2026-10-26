@@ -1,0 +1,108 @@
+{
+  "coverage": [
+    "power-paired-correctness",
+    "action_item",
+    "resolve",
+    "multiple-candidates",
+    "multi-batch"
+  ],
+  "events": [
+    {
+      "at_sequence": 2,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 2
+        }
+      ],
+      "kind": "QUESTION",
+      "must_mention": [
+        "training operations customer notice",
+        "final criteria"
+      ],
+      "must_not_mention": [],
+      "operation": "CREATE",
+      "proposal_id": "0000000000222"
+    },
+    {
+      "at_sequence": 29,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 29
+        },
+        {
+          "role": "REFERENCES",
+          "sequence": 2
+        }
+      ],
+      "kind": "QUESTION",
+      "must_mention": [
+        "training operations customer notice",
+        "final criteria"
+      ],
+      "must_not_mention": [],
+      "operation": "RESOLVE",
+      "proposal_id": "0000000000222",
+      "results": [
+        {
+          "citations": [
+            {
+              "role": "SUPPORTS",
+              "sequence": 29
+            }
+          ],
+          "kind": "ACTION_ITEM",
+          "must_mention": [
+            "Seojin",
+            "training operations customer notice",
+            "checklist",
+            "October 8"
+          ],
+          "must_not_mention": [
+            "October 7"
+          ],
+          "proposal_id": "0000000002222"
+        }
+      ]
+    }
+  ],
+  "final": [
+    {
+      "close_reason": "RESOLVED",
+      "kind": "QUESTION",
+      "must_mention": [
+        "training operations customer notice",
+        "final criteria"
+      ],
+      "must_not_mention": [],
+      "proposal_id": "0000000000222",
+      "status": "CLOSED"
+    },
+    {
+      "close_reason": null,
+      "kind": "ACTION_ITEM",
+      "must_mention": [
+        "Seojin",
+        "training operations customer notice",
+        "checklist",
+        "October 8"
+      ],
+      "must_not_mention": [
+        "October 7"
+      ],
+      "proposal_id": "0000000002222",
+      "status": "OPEN"
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 1,
+      "reject_unexpected": true,
+      "rule": "Do not turn surrounding agenda items into propositions or transfer the subject, numbers, or status to another proposition.",
+      "to_sequence": 29
+    }
+  ],
+  "session_id": "syn-power-222",
+  "why": "In a multiple-candidates context, this measures the independent paired correctness of RESOLVE and ACTION_ITEM."
+}

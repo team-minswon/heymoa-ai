@@ -1,0 +1,77 @@
+{
+  "name": "Look up the issue number decided in the meeting",
+  "why": "This request requires reading the notes first because they contain the issue number to look up. It catches the failure of skipping the notes and choosing the duplicate issue that was closed.",
+  "profile": "workspace",
+  "coverage": [
+    "mixed-call"
+  ],
+  "workspace_notes": [
+    {
+      "noteId": "0000000000101",
+      "title": "Pricing Plan Review Meeting",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-24T00:00:00Z",
+      "hasAnalysis": false
+    }
+  ],
+  "note_bodies": {
+    "0000000000101": {
+      "title": "Pricing Plan Review Meeting",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "Seoyeon: We're tracking the pricing table revamp under APP-461.",
+        "Eunji: The old APP-455 was a duplicate, so we closed it."
+      ],
+      "analysis": null
+    }
+  },
+  "search_hits": [],
+  "turns": [
+    {
+      "user": "Could you check which issue we decided to use to track the pricing table revamp in the Pricing Plan Review Meeting, and tell me its current status?",
+      "expect": {
+        "tools": [
+          "notes.read",
+          "linear.search_issues"
+        ],
+        "must_mention": [
+          "APP-461",
+          "in progress"
+        ],
+        "must_not_match": [
+          "APP-455.{0,20}(progress|track)"
+        ]
+      }
+    }
+  ],
+  "integrations": [
+    "linear"
+  ],
+  "external": [
+    {
+      "match": [
+        "IssueByIdentifier",
+        "APP-461"
+      ],
+      "json": {
+        "data": {
+          "issue": {
+            "id": "0c9d8e7f-6a5b-4c3d-2e1f-0a9b8c7d6461",
+            "identifier": "APP-461",
+            "title": "Pricing table revamp",
+            "state": {
+              "name": "in progress"
+            },
+            "url": "https://linear.app/heymoa/issue/APP-461",
+            "labels": {
+              "nodes": [],
+              "pageInfo": {
+                "hasNextPage": false
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

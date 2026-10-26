@@ -20,7 +20,7 @@ from heymoa.infrastructure.server.context_source import HttpContextSource
 from heymoa.infrastructure.tools import default_catalog
 from heymoa.infrastructure.tools.result import ToolResult
 from tests.factories.chat import NOTE_ID, context, turn, turn_reads
-from tests.factories.policies import RENDERING, tool_deps
+from tests.factories.policies import PHRASES, RENDERING, tool_deps
 
 POLICIES = load_policies()
 
@@ -99,7 +99,7 @@ async def test_지도와_요약_도구는_전사없이_같은_턴의_저장요�
     scoped = TurnScopedContext(source, turn_reads())
     chat_turn = replace(turn(note_ids=(NOTE_ID,)), requested_by_user_id="user", turn_id="turn")
     runtime = replace(context(), turn=chat_turn, sources=scoped)
-    sections = await TurnMap(RENDERING, None).build_sections(runtime)
+    sections = await TurnMap(RENDERING, None, PHRASES).build_sections(runtime)
     profile = POLICIES.chat.select_profile(chat_turn)
     bundles = {
         "root": profile.direct_tools(),
@@ -146,7 +146,7 @@ async def test_초기_지도에서_확인한_요약_부재와_실패를_다시_H
     seen: list[httpx.Request] = []
     scoped = TurnScopedContext(_source(data, seen, status=status), turn_reads())
     runtime = replace(context(), turn=turn(note_ids=(NOTE_ID,)), sources=scoped)
-    await TurnMap(RENDERING, None).build_sections(runtime)
+    await TurnMap(RENDERING, None, PHRASES).build_sections(runtime)
     message = await _read(runtime, POLICIES.chat.select_profile(runtime.turn).direct_tools())
     await scoped.aclose()
 

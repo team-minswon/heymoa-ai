@@ -6,6 +6,7 @@ from typing import Protocol
 
 from benchmarks.experiment.recording import Row
 from benchmarks.settings import BenchmarkSettings
+from heymoa.domain.value_objects.language import Language
 from heymoa.infrastructure.llm.registry import ModelRegistry
 from heymoa.infrastructure.persistence.search import Embeddings
 from heymoa.infrastructure.policies.loading import Policies
@@ -40,6 +41,8 @@ class RunContext:
     """비면 검색은 대역입니다."""
     note_state: str | None = None
     """채팅 케이스의 범위 회의에 붙일 노트 상태입니다(`meeting`·`review`). 비면 상태 없이 돕니다."""
+    language: Language = Language.KO
+    """케이스 본문의 언어입니다. 검색 대역이 낱말을 대는 법을 고릅니다."""
 
 
 class WorkflowAdapter[T](Protocol):

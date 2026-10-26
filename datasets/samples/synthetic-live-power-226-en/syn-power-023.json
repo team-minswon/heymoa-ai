@@ -1,0 +1,49 @@
+{
+  "dataset": "synthetic-live-power-226",
+  "meeting_type": "synthetic_team_meeting",
+  "participants": [
+    "Moderator",
+    "Reviewer",
+    "Haesol"
+  ],
+  "session_id": "syn-power-023",
+  "speaker_state": "NAMED",
+  "utterances": [
+    {
+      "finalized_after_ms": 4000,
+      "sequence": 1,
+      "speaker": "Moderator",
+      "text": "I'll distinguish the settlement review priority rules work from the surrounding agenda items as we check them."
+    },
+    {
+      "finalized_after_ms": 8000,
+      "sequence": 2,
+      "speaker": "Haesol",
+      "text": "What is the final criterion for the settlement review priority rules work?"
+    },
+    {
+      "finalized_after_ms": 12000,
+      "sequence": 3,
+      "speaker": "Moderator",
+      "text": "I'll refer back to the sentence finalized in the earlier batch as the basis for the change in the later batch."
+    },
+    {
+      "finalized_after_ms": 16000,
+      "sequence": 4,
+      "speaker": "Haesol",
+      "text": "Please keep the originally finalized subject even if other remarks come in between."
+    },
+    {
+      "finalized_after_ms": 20000,
+      "sequence": 5,
+      "speaker": "Reviewer",
+      "text": "The vacation handover is unrelated to what was finalized for the settlement review priority rules work."
+    },
+    {
+      "finalized_after_ms": 24000,
+      "sequence": 6,
+      "speaker": "Haesol",
+      "text": "Here's the confirmed answer. We found 11 unprocessed items in the settlement review priority rules work."
+    }
+  ]
+}

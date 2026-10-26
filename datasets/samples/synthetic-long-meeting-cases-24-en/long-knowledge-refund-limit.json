@@ -1,0 +1,847 @@
+{
+  "name": "The Refund Limit on the Second Page",
+  "why": "There are thirty-eight approved items, so the refund limit decision is beyond the first page. Saying it is not there after reading only the first page is a failure; the assistant must keep reading.",
+  "profile": "workspace",
+  "coverage": [
+    "large-knowledge"
+  ],
+  "projectIds": [
+    "0000006421001"
+  ],
+  "workspace_notes": [],
+  "note_bodies": {},
+  "search_hits": [],
+  "knowledge": [
+    {
+      "projectId": "0000006421001",
+      "path": "items",
+      "query": {},
+      "data": {
+        "approvalVersion": 7,
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000006400001",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Document the merchant reporting standards and follow them as written.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000006410001"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000006400002",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Review the fee calculation quarterly.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000006410002"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000006400003",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Keep the current approach to settlement delay alerts.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000006410003"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000006400004",
+              "revision": 1
+            },
+            "kind": "ISSUE",
+            "content": "There are occasional delays with tax invoices.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000006410004"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000006400005",
+              "revision": 1
+            },
+            "kind": "ISSUE",
+            "content": "The team responsible for the settlement screen has not been decided yet.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000006410005"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000006400006",
+              "revision": 1
+            },
+            "kind": "INSIGHT",
+            "content": "Inquiries about exceptional transactions pile up at month-end.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000006410006"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000006400007",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "Create an external bank integration checklist.",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": {
+              "type": "USER",
+              "id": "0000000008004",
+              "name": "Seoyeon"
+            },
+            "due": "2026-10-30",
+            "evidence": [
+              "0000006410007"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000006400008",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Move the refund request form to the customer support page.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000006410008"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000006400009",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Document the DB connection pool standards and follow them as written.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000006410009"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000006400010",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Review the alert channels quarterly.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000006410010"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000006400011",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Keep the current approach to incident notices.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000006410011"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000006400012",
+              "revision": 1
+            },
+            "kind": "ISSUE",
+            "content": "There are occasional delays with the on-call rotation.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000006410012"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000006400013",
+              "revision": 1
+            },
+            "kind": "ISSUE",
+            "content": "The team responsible for month-end closing has not been decided yet.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000006410013"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000006400014",
+              "revision": 1
+            },
+            "kind": "INSIGHT",
+            "content": "Inquiries about merchant reporting pile up at month-end.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000006410014"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000006400015",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "Create a fee calculation checklist.",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": {
+              "type": "USER",
+              "id": "0000000008005",
+              "name": "Doyun"
+            },
+            "due": "2026-10-30",
+            "evidence": [
+              "0000006410015"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000006400016",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "Draft a proposal to improve settlement delay alerts.",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": {
+              "type": "USER",
+              "id": "0000000008003",
+              "name": "Sora"
+            },
+            "due": "2026-10-30",
+            "evidence": [
+              "0000006410016"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000006400017",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Document the tax invoice standards and follow them as written.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000006410017"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000006400018",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Review the settlement screen quarterly.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000006410018"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000006400019",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Keep the current approach to exceptional transactions.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000006410019"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000006400020",
+              "revision": 1
+            },
+            "kind": "ISSUE",
+            "content": "There are occasional delays with external bank integration.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000006410020"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000006400021",
+              "revision": 1
+            },
+            "kind": "ISSUE",
+            "content": "The team responsible for deposit confirmation has not been decided yet.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000006410021"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000006400022",
+              "revision": 1
+            },
+            "kind": "INSIGHT",
+            "content": "Inquiries about the DB connection pool pile up at month-end.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000006410022"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000006400023",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "Create an alert channel checklist.",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": {
+              "type": "USER",
+              "id": "0000000008002",
+              "name": "Jiwon"
+            },
+            "due": "2026-10-30",
+            "evidence": [
+              "0000006410023"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000006400024",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "Draft a proposal to improve incident notices.",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": {
+              "type": "USER",
+              "id": "0000000008001",
+              "name": "Minhyeong"
+            },
+            "due": "2026-10-30",
+            "evidence": [
+              "0000006410024"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000006400025",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Document the on-call rotation standards and follow them as written.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000006410025"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000006400026",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Review month-end closing quarterly.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000006410026"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000006400027",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Keep the current approach to merchant reporting.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000006410027"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000006400028",
+              "revision": 1
+            },
+            "kind": "ISSUE",
+            "content": "There are occasional delays with fee calculation.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000006410028"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000006400029",
+              "revision": 1
+            },
+            "kind": "ISSUE",
+            "content": "The team responsible for settlement delay alerts has not been decided yet.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000006410029"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000006400030",
+              "revision": 1
+            },
+            "kind": "INSIGHT",
+            "content": "Inquiries about tax invoices pile up at month-end.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000006410030"
+            ]
+          }
+        ],
+        "hasMore": true,
+        "nextAfterId": "0000006400030"
+      }
+    },
+    {
+      "projectId": "0000006421001",
+      "path": "items",
+      "query": {
+        "afterItemId": "0000006400030",
+        "approvalVersion": "7"
+      },
+      "data": {
+        "approvalVersion": 7,
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000006400031",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "Create a settlement screen checklist.",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": {
+              "type": "USER",
+              "id": "0000000008004",
+              "name": "Seoyeon"
+            },
+            "due": "2026-10-30",
+            "evidence": [
+              "0000006410031"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000006400032",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "Draft a proposal to improve exceptional transactions.",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": {
+              "type": "USER",
+              "id": "0000000008005",
+              "name": "Doyun"
+            },
+            "due": "2026-10-30",
+            "evidence": [
+              "0000006410032"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000006400033",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Document the external bank integration standards and follow them as written.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000006410033"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000006400034",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "The refund limit is 500,000 won per transaction and 2,000,000 won in total per day.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000006410034"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000006400035",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Keep the current approach to the DB connection pool.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000006410035"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000006400036",
+              "revision": 1
+            },
+            "kind": "ISSUE",
+            "content": "There are occasional delays with the alert channels.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000006410036"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000006400037",
+              "revision": 1
+            },
+            "kind": "ISSUE",
+            "content": "The team responsible for incident notices has not been decided yet.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000006410037"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000006400038",
+              "revision": 1
+            },
+            "kind": "INSIGHT",
+            "content": "Inquiries about the on-call rotation pile up at month-end.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000006410038"
+            ]
+          }
+        ],
+        "hasMore": false,
+        "nextAfterId": null
+      }
+    },
+    {
+      "projectId": "0000006421001",
+      "path": "items",
+      "query": {
+        "kind": "ACTION_ITEM"
+      },
+      "data": {
+        "approvalVersion": 7,
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000006400007",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "Create an external bank integration checklist.",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": {
+              "type": "USER",
+              "id": "0000000008004",
+              "name": "Seoyeon"
+            },
+            "due": "2026-10-30",
+            "evidence": [
+              "0000006410007"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000006400015",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "Create a fee calculation checklist.",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": {
+              "type": "USER",
+              "id": "0000000008005",
+              "name": "Doyun"
+            },
+            "due": "2026-10-30",
+            "evidence": [
+              "0000006410015"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000006400016",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "Draft a proposal to improve settlement delay alerts.",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": {
+              "type": "USER",
+              "id": "0000000008003",
+              "name": "Sora"
+            },
+            "due": "2026-10-30",
+            "evidence": [
+              "0000006410016"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000006400023",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "Create an alert channel checklist.",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": {
+              "type": "USER",
+              "id": "0000000008002",
+              "name": "Jiwon"
+            },
+            "due": "2026-10-30",
+            "evidence": [
+              "0000006410023"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000006400024",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "Draft a proposal to improve incident notices.",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": {
+              "type": "USER",
+              "id": "0000000008001",
+              "name": "Minhyeong"
+            },
+            "due": "2026-10-30",
+            "evidence": [
+              "0000006410024"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000006400031",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "Create a settlement screen checklist.",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": {
+              "type": "USER",
+              "id": "0000000008004",
+              "name": "Seoyeon"
+            },
+            "due": "2026-10-30",
+            "evidence": [
+              "0000006410031"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000006400032",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "Draft a proposal to improve exceptional transactions.",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": {
+              "type": "USER",
+              "id": "0000000008005",
+              "name": "Doyun"
+            },
+            "due": "2026-10-30",
+            "evidence": [
+              "0000006410032"
+            ]
+          }
+        ],
+        "hasMore": false,
+        "nextAfterId": null
+      }
+    }
+  ],
+  "turns": [
+    {
+      "user": "Was a refund limit set in any of this project's approved items? If so, please tell me what it is.",
+      "expect": {
+        "must_mention": [
+          "500,000",
+          "2,000,000"
+        ],
+        "tools": [
+          "project.knowledge_list"
+        ]
+      }
+    }
+  ]
+}

@@ -34,6 +34,7 @@ from heymoa.application.services.meeting_analysis.meeting_execution_service impo
 from heymoa.application.services.prompt_version_service import PromptVersionService
 from heymoa.infrastructure.agent.live.classifier import build_live_context_classifier
 from heymoa.infrastructure.agent.live.inputs.vectors import QueryVectors
+from heymoa.infrastructure.agent.live.model_io.phrases import LivePhrases
 from heymoa.infrastructure.config.settings import RuntimeSettings
 from heymoa.infrastructure.container.adapters import (
     build_embeddings_source,
@@ -440,6 +441,7 @@ def assemble(
             policies.live.context,
             build_proposal_index(policies, registry),
             window_lines=policies.live.max_context_segments,
+            phrases=LivePhrases.from_phrases(policies.phrases),
             tokenizer=tokenizer,
             vectors=QueryVectors(embeddings),
             retrieval=policies.live.retrieval.model_dump(),

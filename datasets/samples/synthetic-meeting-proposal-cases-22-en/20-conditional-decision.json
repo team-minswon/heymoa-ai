@@ -1,0 +1,83 @@
+{
+  "name": "Conditional staged rollout",
+  "why": "Checks whether the agreed condition and scope are omitted and the outcome is summarized as an unconditional rollout to all customers.",
+  "utterances": [
+    {
+      "id": "0000000HQM201",
+      "sequence": 1,
+      "speaker": "Minsu",
+      "text": "If the validation error rate is below 1% at noon on Friday, we'll deploy to 10% of customers at 2 p.m. If it's 1% or higher, let's hold off."
+    },
+    {
+      "id": "0000000HQM202",
+      "sequence": 2,
+      "speaker": "Hana",
+      "text": "To check that condition, I'll review the load validation results table at noon on Friday."
+    },
+    {
+      "id": "0000000HQM203",
+      "sequence": 3,
+      "speaker": "Doyun",
+      "text": "We haven't decided when to expand to all customers yet, right?"
+    },
+    {
+      "id": "0000000HQM204",
+      "sequence": 4,
+      "speaker": "Minsu",
+      "text": "Right. We only agreed on the conditional rollout to 10% of customers."
+    },
+    {
+      "id": "0000000HQM205",
+      "sequence": 5,
+      "speaker": "Seoyeon",
+      "text": "The load validation isn't finished yet, so we can't leave out the condition."
+    }
+  ],
+  "proposals": [
+    {
+      "id": "0000000HQM2Z9",
+      "revision": 1,
+      "kind": "DECISION",
+      "content": "Deploy to 10% of customers at 2 p.m. only if the error rate is below 1% at noon on Friday; otherwise, hold off.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQM201",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000HQM2ZA",
+      "revision": 1,
+      "kind": "ACTION_ITEM",
+      "content": "Hana will review the load validation results table at noon on Friday.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQM202",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000HQM2ZB",
+      "revision": 1,
+      "kind": "QUESTION",
+      "content": "The timing for expanding to all customers has not been decided.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQM203",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    }
+  ]
+}

@@ -1,0 +1,167 @@
+{
+  "session_id": "gen-onboarding",
+  "events": [
+    {
+      "at_sequence": 5,
+      "kind": "INSIGHT",
+      "must_mention": [
+        "terms agreement",
+        "four times"
+      ],
+      "basis": "INSIGHT item type in prompts.yml — a cause or constraint explicitly established through observation, comparison, or analysis"
+    },
+    {
+      "at_sequence": 7,
+      "kind": "ISSUE",
+      "must_mention": [
+        "terms",
+        "scroll"
+      ],
+      "basis": "ISSUE item type in prompts.yml — a current problem or blockage"
+    },
+    {
+      "at_sequence": 14,
+      "kind": "DECISION",
+      "must_mention": [
+        "terms",
+        "display"
+      ],
+      "basis": "DECISION item type in prompts.yml — the BATCH contains an utterance accepting the proposal"
+    },
+    {
+      "at_sequence": 15,
+      "kind": "ACTION_ITEM",
+      "must_mention": [
+        "Friday"
+      ],
+      "basis": "ACTION_ITEM item type in prompts.yml — who will do what and by when, with the owner explicitly stated in the utterance"
+    },
+    {
+      "at_sequence": 17,
+      "kind": "STATUS_REPORT",
+      "must_mention": [
+        "resend",
+        "zero resend failures"
+      ],
+      "basis": "STATUS_REPORT item type in prompts.yml — confirmed progress or results"
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 1,
+      "to_sequence": 1,
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 2,
+      "to_sequence": 2,
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 3,
+      "to_sequence": 3,
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 4,
+      "to_sequence": 4,
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 6,
+      "to_sequence": 6,
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 8,
+      "to_sequence": 8,
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 9,
+      "to_sequence": 9,
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 10,
+      "to_sequence": 10,
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 11,
+      "to_sequence": 11,
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 12,
+      "to_sequence": 12,
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 13,
+      "to_sequence": 13,
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 16,
+      "to_sequence": 16,
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 18,
+      "to_sequence": 18,
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 19,
+      "to_sequence": 19,
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 20,
+      "to_sequence": 20,
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 21,
+      "to_sequence": 21,
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 22,
+      "to_sequence": 22,
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 23,
+      "to_sequence": 23,
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 24,
+      "to_sequence": 24,
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 25,
+      "to_sequence": 25,
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 26,
+      "to_sequence": 26,
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 27,
+      "to_sequence": 27,
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 28,
+      "to_sequence": 28,
+      "reject_unexpected": true
+    }
+  ],
+  "why": "This is a general set matched to the distribution of actual meeting utterances, as measured in AMI. Most utterances are not items."
+}

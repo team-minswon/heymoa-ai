@@ -26,7 +26,7 @@ def build_models(settings: Settings) -> ModelRegistry:
 
 
 def build_prompts() -> PromptSource:
-    """이 브랜치의 `prompts.yml` 입니다. 배포가 활성화하는 본문과 같습니다."""
+    """이 브랜치의 한국어 지시문 묶음입니다. 배포가 활성화하는 본문과 같습니다."""
     return StaticPrompts(load_policies().prompt_fallbacks)
 
 

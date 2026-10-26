@@ -1,0 +1,106 @@
+{
+  "coverage": [
+    "power-paired-correctness",
+    "decision",
+    "resolve",
+    "speakerless-turn",
+    "multi-batch"
+  ],
+  "events": [
+    {
+      "at_sequence": 2,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 2
+        }
+      ],
+      "kind": "QUESTION",
+      "must_mention": [
+        "inventory replenishment status report",
+        "final criteria"
+      ],
+      "must_not_mention": [],
+      "operation": "CREATE",
+      "proposal_id": "0000000000196"
+    },
+    {
+      "at_sequence": 22,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 22
+        },
+        {
+          "role": "REFERENCES",
+          "sequence": 2
+        }
+      ],
+      "kind": "QUESTION",
+      "must_mention": [
+        "inventory replenishment status report",
+        "final criteria"
+      ],
+      "must_not_mention": [],
+      "operation": "RESOLVE",
+      "proposal_id": "0000000000196",
+      "results": [
+        {
+          "citations": [
+            {
+              "role": "SUPPORTS",
+              "sequence": 22
+            }
+          ],
+          "kind": "DECISION",
+          "must_mention": [
+            "inventory replenishment status report",
+            "separate storage",
+            "October 6"
+          ],
+          "must_not_mention": [
+            "October 5"
+          ],
+          "proposal_id": "0000000001962"
+        }
+      ]
+    }
+  ],
+  "final": [
+    {
+      "close_reason": "RESOLVED",
+      "kind": "QUESTION",
+      "must_mention": [
+        "inventory replenishment status report",
+        "final criteria"
+      ],
+      "must_not_mention": [],
+      "proposal_id": "0000000000196",
+      "status": "CLOSED"
+    },
+    {
+      "close_reason": null,
+      "kind": "DECISION",
+      "must_mention": [
+        "inventory replenishment status report",
+        "separate storage",
+        "October 6"
+      ],
+      "must_not_mention": [
+        "October 5"
+      ],
+      "proposal_id": "0000000001962",
+      "status": "OPEN"
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 1,
+      "reject_unexpected": true,
+      "rule": "Do not turn peripheral agenda items into claims or transfer a subject, number, or status to another claim.",
+      "to_sequence": 22
+    }
+  ],
+  "session_id": "syn-power-196",
+  "why": "This measures independent paired correctness for RESOLVE and DECISION in a speakerless-turn context."
+}

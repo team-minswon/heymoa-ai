@@ -1,0 +1,79 @@
+{
+  "coverage": [
+    "power-paired-correctness",
+    "insight",
+    "update",
+    "nearby-conflict",
+    "multi-batch"
+  ],
+  "events": [
+    {
+      "at_sequence": 2,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 2
+        }
+      ],
+      "kind": "INSIGHT",
+      "must_mention": [
+        "quality audit retry policy",
+        "review interval",
+        "recurrence count"
+      ],
+      "must_not_mention": [],
+      "operation": "CREATE",
+      "proposal_id": "0000000000060"
+    },
+    {
+      "at_sequence": 11,
+      "citations": [
+        {
+          "role": "CONDITIONS",
+          "sequence": 11
+        },
+        {
+          "role": "REFERENCES",
+          "sequence": 2
+        }
+      ],
+      "kind": "INSIGHT",
+      "must_mention": [
+        "quality audit retry policy",
+        "review interval",
+        "recurrence count",
+        "quality audit retry policy",
+        "reduce follow-up reviews only if samples show the same trend twice in a row"
+      ],
+      "must_not_mention": [],
+      "operation": "AMEND",
+      "proposal_id": "0000000000060"
+    }
+  ],
+  "final": [
+    {
+      "close_reason": null,
+      "kind": "INSIGHT",
+      "must_mention": [
+        "quality audit retry policy",
+        "review interval",
+        "recurrence count",
+        "quality audit retry policy",
+        "reduce follow-up reviews only if samples show the same trend twice in a row"
+      ],
+      "must_not_mention": [],
+      "proposal_id": "0000000000060",
+      "status": "OPEN"
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 1,
+      "reject_unexpected": true,
+      "rule": "Do not turn surrounding agenda items into propositions or transfer a subject, figure, or status to another proposition.",
+      "to_sequence": 11
+    }
+  ],
+  "session_id": "syn-power-060",
+  "why": "In the nearby-conflict context, this measures the independent paired correctness of UPDATE and INSIGHT."
+}

@@ -1,0 +1,108 @@
+{
+  "coverage": [
+    "power-paired-correctness",
+    "status_report",
+    "resolve",
+    "late-correction",
+    "multi-batch"
+  ],
+  "events": [
+    {
+      "at_sequence": 2,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 2
+        }
+      ],
+      "kind": "QUESTION",
+      "must_mention": [
+        "quality audit rollout sequence",
+        "final criteria"
+      ],
+      "must_not_mention": [],
+      "operation": "CREATE",
+      "proposal_id": "0000000000124"
+    },
+    {
+      "at_sequence": 16,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 16
+        },
+        {
+          "role": "REFERENCES",
+          "sequence": 2
+        }
+      ],
+      "kind": "QUESTION",
+      "must_mention": [
+        "quality audit rollout sequence",
+        "final criteria"
+      ],
+      "must_not_mention": [],
+      "operation": "RESOLVE",
+      "proposal_id": "0000000000124",
+      "results": [
+        {
+          "citations": [
+            {
+              "role": "SUPPORTS",
+              "sequence": 16
+            }
+          ],
+          "kind": "STATUS_REPORT",
+          "must_mention": [
+            "quality audit rollout sequence",
+            "62%",
+            "completion rate"
+          ],
+          "must_not_mention": [
+            "55%",
+            "October 15"
+          ],
+          "proposal_id": "0000000001242"
+        }
+      ]
+    }
+  ],
+  "final": [
+    {
+      "close_reason": "RESOLVED",
+      "kind": "QUESTION",
+      "must_mention": [
+        "quality audit rollout sequence",
+        "final criteria"
+      ],
+      "must_not_mention": [],
+      "proposal_id": "0000000000124",
+      "status": "CLOSED"
+    },
+    {
+      "close_reason": null,
+      "kind": "STATUS_REPORT",
+      "must_mention": [
+        "quality audit rollout sequence",
+        "62%",
+        "completion rate"
+      ],
+      "must_not_mention": [
+        "55%",
+        "October 15"
+      ],
+      "proposal_id": "0000000001242",
+      "status": "OPEN"
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 1,
+      "reject_unexpected": true,
+      "rule": "Do not turn peripheral agenda items into propositions or transfer the subject, figures, or status to another proposition.",
+      "to_sequence": 16
+    }
+  ],
+  "session_id": "syn-power-124",
+  "why": "In the late-correction context, this measures the independent paired correctness of RESOLVE and STATUS_REPORT."
+}

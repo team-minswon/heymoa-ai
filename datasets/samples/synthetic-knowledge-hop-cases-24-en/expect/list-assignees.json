@@ -1,0 +1,5 @@
+{
+  "case_id": "list-assignees",
+  "why": "This covers frontier order and stop reasons that the existing chat grading keys cannot express. It is verified by connecting the product explorer to the HTTP mock; the chat loader does not read it.",
+  "traversals": []
+}

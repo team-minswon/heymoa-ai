@@ -1,0 +1,53 @@
+{
+  "coverage": [
+    "power-paired-correctness",
+    "status_report",
+    "create",
+    "long-context",
+    "multi-batch"
+  ],
+  "events": [
+    {
+      "at_sequence": 2,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 2
+        }
+      ],
+      "kind": "STATUS_REPORT",
+      "must_mention": [
+        "contract renewal completion criteria",
+        "72%",
+        "completion rate"
+      ],
+      "must_not_mention": [],
+      "operation": "CREATE",
+      "proposal_id": "0000000000079"
+    }
+  ],
+  "final": [
+    {
+      "close_reason": null,
+      "kind": "STATUS_REPORT",
+      "must_mention": [
+        "contract renewal completion criteria",
+        "72%",
+        "completion rate"
+      ],
+      "must_not_mention": [],
+      "proposal_id": "0000000000079",
+      "status": "OPEN"
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 1,
+      "reject_unexpected": true,
+      "rule": "Do not turn peripheral agenda items into propositions or transfer the target, figure, or status to another proposition.",
+      "to_sequence": 53
+    }
+  ],
+  "session_id": "syn-power-079",
+  "why": "This measures the independent paired correctness of CREATE and STATUS_REPORT in a long-context setting."
+}

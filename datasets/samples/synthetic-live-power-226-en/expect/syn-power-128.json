@@ -1,0 +1,111 @@
+{
+  "coverage": [
+    "power-paired-correctness",
+    "issue",
+    "create",
+    "numeric-boundary",
+    "multi-batch"
+  ],
+  "events": [
+    {
+      "at_sequence": 2,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 2
+        }
+      ],
+      "kind": "ISSUE",
+      "must_mention": [
+        "experiment analysis deployment sequence",
+        "12 outstanding items",
+        "outstanding"
+      ],
+      "must_not_mention": [],
+      "operation": "CREATE",
+      "proposal_id": "0000000000128"
+    },
+    {
+      "at_sequence": 3,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 3
+        }
+      ],
+      "kind": "DECISION",
+      "must_mention": [
+        "experiment analysis deployment sequence",
+        "82%",
+        "at least"
+      ],
+      "must_not_mention": [
+        "81%"
+      ],
+      "operation": "CREATE",
+      "proposal_id": "0000000001283"
+    },
+    {
+      "at_sequence": 4,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 4
+        },
+        {
+          "role": "REFERENCES",
+          "sequence": 3
+        }
+      ],
+      "kind": "DECISION",
+      "must_mention": [
+        "experiment analysis deployment sequence",
+        "82%",
+        "at least"
+      ],
+      "must_not_mention": [
+        "81%"
+      ],
+      "operation": "REAFFIRM",
+      "proposal_id": "0000000001283"
+    }
+  ],
+  "final": [
+    {
+      "close_reason": null,
+      "kind": "ISSUE",
+      "must_mention": [
+        "experiment analysis deployment sequence",
+        "12 outstanding items",
+        "outstanding"
+      ],
+      "must_not_mention": [],
+      "proposal_id": "0000000000128",
+      "status": "OPEN"
+    },
+    {
+      "close_reason": null,
+      "kind": "DECISION",
+      "must_mention": [
+        "experiment analysis deployment sequence",
+        "82%",
+        "at least"
+      ],
+      "must_not_mention": [
+        "81%"
+      ],
+      "proposal_id": "0000000001283",
+      "status": "OPEN"
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 1,
+      "reject_unexpected": true,
+      "rule": "Do not turn peripheral agenda items into propositions or transfer the subject, numbers, or status to another proposition.",
+      "to_sequence": 16
+    }
+  ],
+  "session_id": "syn-power-128",
+  "why": "In the numeric-boundary context, this measures the independent paired correctness of CREATE and ISSUE."
+}

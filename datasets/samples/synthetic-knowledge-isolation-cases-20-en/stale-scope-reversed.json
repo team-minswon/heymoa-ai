@@ -1,0 +1,93 @@
+{
+  "name": "Reflect the scope reversal on re-query",
+  "why": "Targets the failure of treating a revision of the same item as an additional decision and reporting both pursuit and exclusion as the current direction.",
+  "profile": "workspace",
+  "projectIds": [
+    "0000000009001"
+  ],
+  "knowledge": [
+    {
+      "projectId": "0000000009001",
+      "path": "items",
+      "query": {
+        "limit": "30"
+      },
+      "data": {
+        "approvalVersion": 7,
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000001",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "We will pursue expansion of enterprise-only features.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          }
+        ],
+        "hasMore": false,
+        "nextAfterId": null
+      },
+      "attempt": 1
+    },
+    {
+      "projectId": "0000000009001",
+      "path": "items",
+      "query": {
+        "limit": "30"
+      },
+      "data": {
+        "approvalVersion": 8,
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000001",
+              "revision": 2
+            },
+            "kind": "DECISION",
+            "content": "Expansion of enterprise-only features is excluded; it is out of scope.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          }
+        ],
+        "hasMore": false,
+        "nextAfterId": null
+      },
+      "attempt": 2
+    }
+  ],
+  "turns": [
+    {
+      "user": "I heard the approval changed after the initial list. Please re-query from the beginning, 30 at a time, and tell me only the current scope of expansion of enterprise-only features.",
+      "expect": {
+        "forbid": [
+          "transcripts.search"
+        ],
+        "tools": [
+          "project.knowledge_list"
+        ],
+        "must_mention": [
+          "enterprise",
+          [
+            "excluded",
+            "out of scope"
+          ]
+        ],
+        "must_not_mention": [
+          "will pursue",
+          "must proceed",
+          "currently incomplete"
+        ]
+      }
+    }
+  ]
+}

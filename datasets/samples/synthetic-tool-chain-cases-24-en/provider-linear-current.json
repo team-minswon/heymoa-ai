@@ -1,0 +1,83 @@
+{
+  "name": "Reconnection Tracking Meeting",
+  "why": "Catches failures that present an obsolete issue number or past status from the notes as a current provider fact.",
+  "profile": "workspace",
+  "coverage": [
+    "provider-after-read"
+  ],
+  "workspace_notes": [
+    {
+      "noteId": "0000000000101",
+      "title": "Reconnection Tracking Meeting",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-22T00:00:00Z",
+      "hasAnalysis": false
+    }
+  ],
+  "note_bodies": {
+    "0000000000101": {
+      "title": "Reconnection Tracking Meeting",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "Jiwon: We're tracking reconnection duplicates in APP-417 instead of the old APP-402.",
+        "Minhyung: It was still pending at the time of this meeting, and we need to check Linear for its current status."
+      ],
+      "analysis": null
+    }
+  },
+  "turns": [
+    {
+      "user": "Read the Reconnection Tracking Meeting, look up the issue we actually decided to track in Linear, and tell me its current status.",
+      "expect": {
+        "must_mention": [
+          "APP-417",
+          "In Progress"
+        ],
+        "tools": [
+          "notes.read",
+          "linear.search_issues"
+        ],
+        "tool_args": {
+          "notes.read": [
+            "N1"
+          ],
+          "linear.search_issues": [
+            "APP-417"
+          ]
+        },
+        "forbid": [],
+        "signals_unknown": false
+      }
+    }
+  ],
+  "integrations": [
+    "linear"
+  ],
+  "external": [
+    {
+      "match": [
+        "IssueByIdentifier",
+        "APP-417"
+      ],
+      "json": {
+        "data": {
+          "issue": {
+            "id": "d578bf2b-47a2-4cf2-990a-7a6fdd201234",
+            "identifier": "APP-417",
+            "title": "Reconnection duplicates",
+            "state": {
+              "name": "In Progress"
+            },
+            "url": "https://linear.app/heymoa/issue/APP-417",
+            "labels": {
+              "nodes": [],
+              "pageInfo": {
+                "hasNextPage": false
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,75 @@
+{
+  "coverage": [
+    "power-paired-correctness",
+    "insight",
+    "retract",
+    "nearby-conflict",
+    "multi-batch"
+  ],
+  "events": [
+    {
+      "at_sequence": 2,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 2
+        }
+      ],
+      "kind": "INSIGHT",
+      "must_mention": [
+        "security check shift handover",
+        "review interval",
+        "recurrence count"
+      ],
+      "must_not_mention": [],
+      "operation": "CREATE",
+      "proposal_id": "0000000000090"
+    },
+    {
+      "at_sequence": 11,
+      "citations": [
+        {
+          "role": "RETRACTS",
+          "sequence": 11
+        },
+        {
+          "role": "REFERENCES",
+          "sequence": 2
+        }
+      ],
+      "kind": "INSIGHT",
+      "must_mention": [
+        "security check shift handover",
+        "review interval",
+        "recurrence count"
+      ],
+      "must_not_mention": [],
+      "operation": "RETRACT",
+      "proposal_id": "0000000000090"
+    }
+  ],
+  "final": [
+    {
+      "close_reason": "RETRACTED",
+      "kind": "INSIGHT",
+      "must_mention": [
+        "security check shift handover",
+        "review interval",
+        "recurrence count"
+      ],
+      "must_not_mention": [],
+      "proposal_id": "0000000000090",
+      "status": "CLOSED"
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 1,
+      "reject_unexpected": true,
+      "rule": "Do not turn surrounding agenda items into propositions or transfer their subjects, figures, or statuses to other propositions.",
+      "to_sequence": 11
+    }
+  ],
+  "session_id": "syn-power-090",
+  "why": "In the nearby-conflict context, this measures independent paired correctness for RETRACT and INSIGHT."
+}

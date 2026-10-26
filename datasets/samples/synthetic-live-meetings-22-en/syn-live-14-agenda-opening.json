@@ -1,0 +1,68 @@
+{
+  "dataset": "synthetic-live-meetings-22",
+  "meeting_type": "team_meeting",
+  "participants": [
+    "Minsu",
+    "Seoyeon",
+    "Doyun",
+    "Hana"
+  ],
+  "session_id": "syn-live-14-agenda-opening",
+  "speaker_state": "NAMED",
+  "utterances": [
+    {
+      "finalized_after_ms": 4000,
+      "sequence": 1,
+      "speaker": "Minsu",
+      "text": "Today's agenda has two items. First, we'll discuss the PayGuard retry scope, then search cache costs."
+    },
+    {
+      "finalized_after_ms": 8000,
+      "sequence": 2,
+      "speaker": "Seoyeon",
+      "text": "They're deciding where to go camping this weekend in the next room."
+    },
+    {
+      "finalized_after_ms": 12000,
+      "sequence": 3,
+      "speaker": "Doyun",
+      "text": "That's not on our agenda."
+    },
+    {
+      "finalized_after_ms": 16000,
+      "sequence": 4,
+      "speaker": "Hana",
+      "text": "I'll bring up the retry screen first."
+    },
+    {
+      "finalized_after_ms": 20000,
+      "sequence": 5,
+      "speaker": "Minsu",
+      "text": "The screen is small, so please make it a little bigger."
+    },
+    {
+      "finalized_after_ms": 24000,
+      "sequence": 6,
+      "speaker": "Seoyeon",
+      "text": "I've enlarged it."
+    },
+    {
+      "finalized_after_ms": 28000,
+      "sequence": 7,
+      "speaker": "Minsu",
+      "text": "For PayGuard, we confirm one additional retry only for code 91."
+    },
+    {
+      "finalized_after_ms": 32000,
+      "sequence": 8,
+      "speaker": "Hana",
+      "text": "We haven't discussed search cache costs yet."
+    },
+    {
+      "finalized_after_ms": 36000,
+      "sequence": 9,
+      "speaker": "Doyun",
+      "text": "The next screen is the cost table."
+    }
+  ]
+}
