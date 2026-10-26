@@ -14,7 +14,15 @@ from heymoa.infrastructure.persistence.database.columns import Base
 from heymoa.infrastructure.persistence.database.transaction import current_session
 from heymoa.infrastructure.persistence.database.transaction_runner import TransactionRunner
 
-__all__ = ["PgTurnFence", "require_checkpoint_owner", "delete_checkpoint_owner"]
+__all__ = [
+    "PgTurnFence",
+    "close_chat_fence",
+    "require_checkpoint_owner",
+    "delete_checkpoint_owner",
+]
+
+_DELETED = "deleted"
+"""삭제된 채팅의 펜스 토큰입니다. 실행 토큰(uuid4 hex)과 겹치지 않아 어느 실행도 소유자가 못 됩니다."""
 
 
 class _TurnFenceRecord(Base):
@@ -33,11 +41,15 @@ class PgTurnFence(BaseDao):
     def claim(self, lease: TurnLease) -> None:
         lease.require_live()
         statement = insert(_TurnFenceRecord).values(chat_id=lease.chat_id, token=lease.token)
-        current_session().execute(
+        claimed = current_session().scalar(
             statement.on_conflict_do_update(
-                index_elements=["chat_id"], set_={"token": statement.excluded.token}
-            )
+                index_elements=["chat_id"],
+                set_={"token": statement.excluded.token},
+                where=_TurnFenceRecord.token != _DELETED,
+            ).returning(_TurnFenceRecord.chat_id)
         )
+        if claimed is None:
+            raise DomainError("삭제된 채팅이라 실행하지 않습니다")
         _guard_commit(current_session(), lease)
 
 
@@ -72,3 +84,11 @@ def _require_checkpoint_lease(lease: TurnLease) -> None:
 
 def delete_checkpoint_owner(thread_id: str) -> None:
     current_session().execute(delete(_TurnFenceRecord).where(_TurnFenceRecord.chat_id == thread_id))
+
+
+def close_chat_fence(chat_id: str) -> None:
+    """펜스를 삭제 표식으로 바꿉니다. 돌던 실행은 다음 체크포인트 쓰기에서, 새 실행은 `claim` 에서 멈춥니다."""
+    statement = insert(_TurnFenceRecord).values(chat_id=chat_id, token=_DELETED)
+    current_session().execute(
+        statement.on_conflict_do_update(index_elements=["chat_id"], set_={"token": _DELETED})
+    )

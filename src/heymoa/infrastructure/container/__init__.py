@@ -18,6 +18,7 @@ import redis.asyncio as valkey
 from langgraph.checkpoint.base import BaseCheckpointSaver
 
 from heymoa.application.dto.meeting_analysis.job import MeetingAnalysisRequestDto
+from heymoa.application.interfaces.chat_title import ChatTitleModel
 from heymoa.application.interfaces.live.classifier import ContextClassifier
 from heymoa.application.interfaces.turn_heartbeat import TurnHeartbeat
 from heymoa.application.interfaces.turn_stream import TurnStream
@@ -25,6 +26,7 @@ from heymoa.application.interfaces.web_search import WebSearch
 from heymoa.application.policies.callback import TrustedOrigins
 from heymoa.application.policies.runtime import ChatAdmissionPolicy, ChatDrainPolicy
 from heymoa.application.services.chat.chat_message_service import ChatMessageService
+from heymoa.application.services.chat.title import ChatTitleService
 from heymoa.application.services.failure_sites import failure_where
 from heymoa.application.services.meeting_analysis.meeting_execution_service import (
     MeetingExecutionService,
@@ -61,6 +63,7 @@ from heymoa.infrastructure.container.live_lanes import (
 )
 from heymoa.infrastructure.injection import Registry
 from heymoa.infrastructure.llm.call_recorder import ModelCallRecorder
+from heymoa.infrastructure.llm.chat_title import GatewayChatTitles
 from heymoa.infrastructure.llm.cost_tap import CostLedger, build_gateway_http_client
 from heymoa.infrastructure.llm.prompts import PromptSource
 from heymoa.infrastructure.llm.registry import ModelRegistry
@@ -128,6 +131,7 @@ class Container:
     """종료 때 도는 턴을 기다리는 상한입니다. `main` 이 `TurnRunService` 에 넘깁니다."""
     turn_heartbeat: TurnHeartbeat
     prompts: PromptVersionService
+    chat_titles: ChatTitleService
 
     stop_intake: Callable[[], None] = lambda: None
     """분석 큐들에서 새 메시지를 더 받지 않게 합니다. 분석 큐가 꺼져 있으면 할 일이 없습니다."""
@@ -204,6 +208,14 @@ async def container(
             web=GatewayWebSearch(
                 web_http,
                 policy.chat.web_search,
+                base_url=resolved.llm.base_url,
+                api_key=resolved.llm.api_key.get_secret_value(),
+                prompts=prompts,
+                providers=policy.gateway.allowed_providers,
+            ),
+            titles=GatewayChatTitles(
+                web_http,
+                policy.chat.title,
                 base_url=resolved.llm.base_url,
                 api_key=resolved.llm.api_key.get_secret_value(),
                 prompts=prompts,
@@ -387,6 +399,7 @@ def assemble(
     *,
     embeddings: Embeddings,
     web: WebSearch | None = None,
+    titles: ChatTitleModel,
 ) -> Container:
     """서비스를 엮습니다. 테스트도 같은 조립 함수로 자원 공유를 검증합니다."""
     models = models or build_models(settings, policies)
@@ -443,4 +456,5 @@ def assemble(
         chat_drain=policies.chat_drain,
         turn_heartbeat=ValkeyTurnHeartbeat(stream, policies.turn_lock.heartbeat),
         prompts=PromptVersionService(registry.get(PromptVersionDao)),
+        chat_titles=ChatTitleService(titles),
     )

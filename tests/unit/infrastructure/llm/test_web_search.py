@@ -85,17 +85,24 @@ async def test_요청에_검색_서버_도구와_정책_값을_싣습니다() ->
     await _search(handler).search("검색어")
 
     assert seen[0]["max_tool_calls"] == 1
+    assert (seen[0]["provider"]["zdr"], seen[0]["provider"]["data_collection"]) == (True, "deny")
     assert seen[0]["tools"] == [
         {
             "type": "openrouter:web_search",
             "parameters": {
-                "engine": "parallel",
+                "engine": "native",
                 "mode": "fast",
                 "max_results": 5,
                 "max_total_results": 5,
             },
         }
     ]
+
+
+@pytest.mark.parametrize("engine", ["exa", "parallel", "auto"])
+def test_내장_검색_밖의_엔진은_설정에서_막습니다(engine: str) -> None:
+    with pytest.raises(ValueError, match="engine"):
+        WebSearchSpec.model_validate({**WEB_SEARCH, "engine": engine})
 
 
 @pytest.mark.parametrize(

@@ -83,14 +83,13 @@ async def _call(response: Any, runtime: Runtime[AgentContext] | None = None) -> 
 
 
 @pytest.mark.asyncio
-async def test_계획_문장은_저장되는_답에_한_문단으로_쌓인다() -> None:
-    """provider 의 계획 문장은 답 본문에 한 문단으로 흐릅니다(APP-1057). 승인으로 턴이 끊겨도 재개 조각이
-    이어 받도록 `TURN_CONTENT` 에도 스트림과 같은 글을 둡니다."""
+async def test_계획_문장은_저장되는_답에_안_쌓인다() -> None:
+    """provider 의 계획 문장은 진행 줄로만 나갑니다(APP-1435). `TURN_CONTENT` 는 `message_end.content` 가 됩니다."""
     response = AIMessage(
         content=[REASONING, {"type": "text", "text": "이슈를 만들겠습니다"}],
         tool_calls=[{"name": "linear_create_issue", "args": {}, "id": "t1"}],
     )
-    assert (await _call(response))[TURN_CONTENT] == "이슈를 만들겠습니다\n\n"
+    assert TURN_CONTENT not in await _call(response)
 
 
 @pytest.mark.asyncio

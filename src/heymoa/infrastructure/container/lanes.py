@@ -1,4 +1,4 @@
-"""채팅과 노트 삭제의 조립입니다."""
+"""채팅과 노트·프로젝트·채팅 삭제의 조립입니다."""
 
 import httpx
 import redis.asyncio as valkey
@@ -11,6 +11,7 @@ from heymoa.application.interfaces.transcript_search import TranscriptReader
 from heymoa.application.interfaces.web_search import WebSearch
 from heymoa.application.services.chat.chat_message_service import ChatMessageService
 from heymoa.application.services.note_deletion import DeletedNoteSweepService, NoteDeletedHandler
+from heymoa.application.services.scope_deletion import ChatDeletedHandler, ProjectDeletedHandler
 from heymoa.infrastructure.agent.chatbot.runner import build_chat_runner
 from heymoa.infrastructure.container.adapters import build_sqs_client
 from heymoa.infrastructure.container.config import Settings
@@ -22,6 +23,7 @@ from heymoa.infrastructure.llm.registry import ModelRegistry
 from heymoa.infrastructure.observability.queue_consumer import QueueConsumerObserver
 from heymoa.infrastructure.persistence.checkpoints.turn_fence import PgTurnFence
 from heymoa.infrastructure.persistence.deleted_note_dao import DeletedNoteDao
+from heymoa.infrastructure.persistence.deleted_scope_dao import DeletedScopeDao
 from heymoa.infrastructure.persistence.turn_lock import ValkeyTurnLock
 from heymoa.infrastructure.policies.loading import Policies
 from heymoa.infrastructure.workers.deleted_note_sweep import (
@@ -39,10 +41,15 @@ __all__ = [
 
 def queue_consumer(settings: Settings, registry: Registry) -> SqsConsumer:
     deleted = registry.get(DeletedNoteDao)
+    scopes = registry.get(DeletedScopeDao)
     return SqsConsumer(
         build_sqs_client(),
         settings.runtime.queue_name,
-        {"NOTE_DELETED": NoteDeletedHandler(deleted)},
+        {
+            "NOTE_DELETED": NoteDeletedHandler(deleted),
+            "PROJECT_DELETED": ProjectDeletedHandler(scopes),
+            "CHAT_DELETED": ChatDeletedHandler(scopes),
+        },
         observer=QueueConsumerObserver(),
     )
 

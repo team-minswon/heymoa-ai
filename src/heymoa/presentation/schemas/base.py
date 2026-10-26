@@ -14,11 +14,7 @@ from pydantic.alias_generators import to_camel
 __all__ = ["ID_MAX_LENGTH", "Id", "LedgerContent", "Revision", "Wire"]
 
 ID_MAX_LENGTH = 32
-"""`analysis_results.analysis_id` 컬럼 폭입니다.
-
-여기서 안 막으면 202를 주고 모델을 다 돌린 뒤 저장에서 터집니다. 그러면 heymoa-server는
-callback을 영영 못 받습니다.
-"""
+"""wire id 길이 상한입니다. 지금 id는 13자 TSID이고, 형식이 바뀔 여지를 남겨 32자로 둡니다."""
 
 Id = Annotated[str, StringConstraints(min_length=1, max_length=ID_MAX_LENGTH)]
 Revision = Annotated[int, WithJsonSchema({"type": "integer", "minimum": 1})]

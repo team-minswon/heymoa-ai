@@ -17,7 +17,7 @@ import logging
 from collections.abc import Mapping, Sequence
 from typing import Any
 
-from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
+from langchain_core.messages import HumanMessage, ToolMessage
 from langchain_core.runnables import RunnableConfig
 from langgraph.errors import GraphBubbleUp
 from langgraph.graph import END, START, StateGraph
@@ -27,7 +27,6 @@ from langgraph.runtime import Runtime
 from heymoa.application.dto.chat_plan import TodoResult
 from heymoa.infrastructure.agent.chatbot.explorers import ExplorerLoop
 from heymoa.infrastructure.agent.chatbot.explorers.report import (
-    REPORT_TOOL,
     ParsedReport,
     find_report,
     parse_report,
@@ -47,9 +46,7 @@ from heymoa.infrastructure.agent.chatbot.state import (
     Handoff,
     TodoOutput,
 )
-from heymoa.infrastructure.agent.chatbot.stream.wording import NARRATION
 from heymoa.infrastructure.agent.chatbot.tool_output import BOUNDARY_MARK
-from heymoa.infrastructure.agent.chatbot.visible_text import to_visible_text
 from heymoa.infrastructure.agent.nodes import Node
 from heymoa.infrastructure.rendering.data_tags import fence, neutralize
 from heymoa.infrastructure.runtime import AgentContext
@@ -191,7 +188,7 @@ def _build_collect_node(tool_name: str, label: str) -> Node:
             tool_call_id=state[HANDOFF]["tool_call_id"],
             name=tool_name,
             artifact=ToolResult(text=content, found=found, missed=missed, outcome=outcome),
-            additional_kwargs={BOUNDARY_MARK: True, NARRATION: _narration(messages)},
+            additional_kwargs={BOUNDARY_MARK: True},
         )
         return {MESSAGES: [answer]}
 
@@ -220,14 +217,3 @@ def _record_unfound(context: AgentContext, report: ParsedReport) -> None:
     """더 찾을 곳이 없다고 한 보고의 못 찾은 하위 질문을 턴에 남깁니다. 웹 검색의 문이 읽습니다."""
     if report.exhausted:
         context.unfound.extend(report.missing)
-
-
-def _narration(messages: Sequence[Any]) -> list[str]:
-    """탐색 agent 가 도구 앞에 쓴 계획 문장입니다. 보고만 부른 응답의 앞 문장은 내부 답이라 뺍니다."""
-    return [
-        text
-        for message in messages
-        if isinstance(message, AIMessage)
-        and any(call["name"] != REPORT_TOOL for call in message.tool_calls)
-        and (text := to_visible_text(message.content).strip())
-    ]

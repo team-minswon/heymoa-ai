@@ -16,6 +16,7 @@ from heymoa.domain.exceptions import (
     LlmIncompleteError,
     LlmStalledError,
     ServiceRestartingError,
+    TitleUnavailableError,
 )
 
 __all__ = [
@@ -27,6 +28,7 @@ __all__ = [
     "NOT_FOUND",
     "SERVICE_RESTARTING",
     "TIMEOUT",
+    "TITLE_UNAVAILABLE",
     "code_of",
 ]
 
@@ -46,6 +48,9 @@ SERVICE_RESTARTING = "SERVICE_RESTARTING"
 CAPACITY = "CAPACITY"
 """동시 턴 자리가 다 찼습니다. 태스크가 아픈 것이 아니라 바쁜 것이라 server 는 차단기에 안 셉니다."""
 
+TITLE_UNAVAILABLE = "TITLE_UNAVAILABLE"
+"""채팅 제목을 짓지 못했습니다. server 는 임시 제목을 그대로 둡니다(APP-1430)."""
+
 INTERNAL = "INTERNAL"
 """모델도 맥락도 아닌 우리 쪽 실패입니다.
 
@@ -63,6 +68,7 @@ _CODES: tuple[tuple[type[DomainError], str], ...] = (
     (DrainingError, DRAINING),
     (ServiceRestartingError, SERVICE_RESTARTING),
     (CapacityError, CAPACITY),
+    (TitleUnavailableError, TITLE_UNAVAILABLE),
 )
 
 

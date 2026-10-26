@@ -172,16 +172,16 @@ async def test_위임_앞_한_문장이_답의_첫_토큰으로_나간다() -> N
     assert first.delta.startswith("제출")
 
 
-async def test_탐색_agent_의_계획_문장은_답에_한_문단으로_선다() -> None:
-    """생각 접이식에는 단계 줄과 계획 줄만 남고, 하위 agent 의 진행 문장도 답 본문으로 흐릅니다(APP-1057)."""
+async def test_탐색_agent_의_계획_문장은_진행_줄로만_선다() -> None:
+    """하위 agent 의 진행 문장은 답 본문이 아니라 진행 줄로 흐릅니다(APP-1435)."""
     events = await _turn(
         _runner({"chat/base": _orchestrator(), "explorers/meetings": _explorer(_report())})
     )
 
     said = "".join(event.delta for event in events if isinstance(event, TextDelta))
     thought = "".join(event.text for event in events if isinstance(event, ThinkingDelta))
-    assert "전사에서 제출일을 찾습니다.\n\n" in said
-    assert "전사에서 제출일을 찾습니다." not in thought
+    assert "전사에서 제출일을 찾습니다.\n" in thought
+    assert "전사에서 제출일을 찾습니다." not in said
 
 
 async def test_탐색_agent_의_내부_글은_화면에_안_나간다() -> None:
@@ -216,8 +216,8 @@ async def test_답의_표식이_발견의_번호로_이어진다() -> None:
 
     finished = next(event for event in events if isinstance(event, TurnFinished))
     said = "".join(event.delta for event in events if isinstance(event, TextDelta))
-    assert finished.content.endswith("\n\n제출일은 11월 17일입니다.")
-    assert finished.content == said.strip()
+    assert finished.content == "제출일은 11월 17일입니다."
+    assert finished.content == said
 
 
 async def test_checkpoint_에_탐색_안의_원_결과가_남지_않는다() -> None:

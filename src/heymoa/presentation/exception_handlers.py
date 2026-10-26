@@ -15,13 +15,21 @@ from starlette.requests import Request
 from starlette.status import (
     HTTP_400_BAD_REQUEST,
     HTTP_404_NOT_FOUND,
+    HTTP_422_UNPROCESSABLE_CONTENT,
     HTTP_429_TOO_MANY_REQUESTS,
     HTTP_500_INTERNAL_SERVER_ERROR,
     HTTP_503_SERVICE_UNAVAILABLE,
 )
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
-from heymoa.application.policies.failures import CAPACITY, DRAINING, INTERNAL, NOT_FOUND, code_of
+from heymoa.application.policies.failures import (
+    CAPACITY,
+    DRAINING,
+    INTERNAL,
+    NOT_FOUND,
+    TITLE_UNAVAILABLE,
+    code_of,
+)
 from heymoa.application.services.failure_sites import failure_where
 from heymoa.domain.exceptions import CapacityError, DomainError
 from heymoa.presentation.schemas.errors import ErrorResponse
@@ -47,12 +55,16 @@ _DOMAIN_STATUS = {
     NOT_FOUND: HTTP_404_NOT_FOUND,
     DRAINING: HTTP_503_SERVICE_UNAVAILABLE,
     CAPACITY: HTTP_429_TOO_MANY_REQUESTS,
+    TITLE_UNAVAILABLE: HTTP_422_UNPROCESSABLE_CONTENT,
 }
 """`DomainError` 는 SSE·callback 과 같은 코드를 내야 해서 코드를 `code_of` 가 정하고 상태만 이 표가 정합니다.
 나머지는 500입니다.
 
 `CAPACITY` 가 503 이 아닌 까닭: Service Connect 프록시는 한 태스크에서 5xx 를 30초에 다섯 번 받으면
 그 태스크를 30~300초 뺍니다. 바쁜 태스크가 빠지면 남은 자리가 반이 됩니다. `DRAINING` 은 빠지는 게 맞습니다.
+
+`TITLE_UNAVAILABLE` 은 모델 장애여도 422 입니다. 제목은 없어도 되는 부가 기능이라, 게이트웨이가 아플 때
+5xx 로 태스크가 프록시에서 빠지면 멀쩡한 채팅까지 자리를 잃습니다.
 
 계약이 승인 재개에서 "`404`만 대기 없음이고 그 밖은 전부 500으로 읽는다"고 정했습니다.
 없는 코드를 400으로 내리면 server가 500으로 바꿔서 사용자가 이유를 못 봅니다.
@@ -166,7 +178,10 @@ def _hide_default_422(app: FastAPI) -> None:
         schema = build()
         for operations in schema.get("paths", {}).values():
             for operation in operations.values():
-                operation.get("responses", {}).pop("422", None)
+                responses = operation.get("responses", {})
+            # 계약이 422 를 쓰는 경로(채팅 제목)는 남깁니다. 기본 422 만 설명이 `Validation Error` 입니다.
+            if responses.get("422", {}).get("description") == "Validation Error":
+                responses.pop("422")
         app.openapi_schema = schema
         return schema
 
