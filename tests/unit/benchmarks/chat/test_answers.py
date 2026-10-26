@@ -2,7 +2,7 @@
 
 from typing import Any
 
-from benchmarks.chat.answers import check_answers, signals_absence
+from benchmarks.chat.answers import check_answers, mentions, signals_absence
 from benchmarks.chat.cases import ChatCase, build_case
 from benchmarks.grading.rule_checks import RuleCheck, Verdict
 from heymoa.domain.value_objects.language import Language
@@ -151,3 +151,7 @@ def test_영어_부재_표현은_한국어_실행에_쓰지_않는다() -> None:
 
 def test_굽은_아포스트로피로_쓴_영어_부재_표현도_부재로_본다() -> None:
     assert signals_absence("I couldn’t confirm a monthly runner budget.", Language.EN)
+
+
+def test_굽은_아포스트로피로_쓴_기대_문구도_찾는다() -> None:
+    assert mentions("a former employee’s account stayed active", "former employee's account")

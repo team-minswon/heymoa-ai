@@ -110,7 +110,7 @@ def _folded(answer: str) -> str:
 def mentions(text: str, expected: str | list[str]) -> bool:
     """리스트면 그중 하나만 있어도 됩니다. 표기 차이(rollback/롤백)를 흡수합니다."""
     candidates = [expected] if isinstance(expected, str) else expected
-    return any(word.lower() in text.lower() for word in candidates)
+    return any(_folded(word) in _folded(text) for word in candidates)
 
 
 def signals_absence(answer: str, language: Language = Language.KO) -> bool:
