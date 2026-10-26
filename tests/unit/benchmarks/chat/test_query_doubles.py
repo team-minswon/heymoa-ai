@@ -4,7 +4,7 @@ import re
 from typing import Any
 
 import httpx
-import jsonschema
+import jsonschema  # type: ignore[import-untyped]
 import pytest
 
 from benchmarks.chat.cases import ChatCase, build_case
