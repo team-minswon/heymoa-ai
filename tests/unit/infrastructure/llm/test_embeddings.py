@@ -61,6 +61,11 @@ def test_허용_목록이_요청_본문에_실린다() -> None:
     assert _sent_body()["provider"]["only"] == list(PROVIDERS)
 
 
+def test_임베딩도_무보관_조건을_싣는다() -> None:
+    provider = _sent_body()["provider"]
+    assert (provider["zdr"], provider["data_collection"]) == (True, "deny")
+
+
 def test_임베딩은_require_parameters_를_안_켠다() -> None:
     """보장할 기능이 없는 자리입니다. 게이트웨이가 임베딩 모델의 능력을 신고하지 않아,
     켜면 라우팅만 0 이 되고 색인이 통째로 멈춥니다."""

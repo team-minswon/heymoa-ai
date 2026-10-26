@@ -57,33 +57,6 @@ def test_checkpoint_표를_alembic이_공식_모양대로_만든다(migrated: st
     assert applied == len(MIGRATIONS)
 
 
-def test_되돌린_앱이_읽는_칼럼이_살아_있다(migrated: str) -> None:
-    """**파괴적 마이그레이션은 앱 배포와 분리해 두 번에 나눠 올립니다** (`deploy/README.md`).
-
-    `deploy.sh`는 컨테이너 교체보다 먼저 `alembic upgrade head`를 돌리고, 헬스체크가
-    실패하면 **앱만** 되돌립니다. 같은 배포에서 칼럼을 지우면 되살아난 옛 앱이 없는
-    칼럼을 읽습니다.
-
-    지우는 것은 새 앱이 운영에서 확인된 다음 배포의 몫입니다 (APP-316). 그때 이 검사도
-    같이 지웁니다.
-    """
-    engine = create_engine(migrated)
-    with engine.connect() as conn:
-        columns = {
-            row[0]
-            for row in conn.execute(
-                text(
-                    "SELECT column_name FROM information_schema.columns "
-                    "WHERE table_name = 'analysis_results'"
-                )
-            ).fetchall()
-        }
-    engine.dispose()
-
-    assert {"overview", "action_items", "insights"} <= columns
-    assert "sections" in columns
-
-
 def test_옛_0004가_지운_칼럼을_0005가_되살린다(migrated: str) -> None:
     """**alembic은 같은 revision을 다시 실행하지 않습니다.**
 
@@ -147,12 +120,14 @@ def test_0006이_옛_모양_sections_행을_지운다(migrated: str) -> None:
         )
     engine.dispose()
 
-    _alembic(migrated, "upgrade", "head")
+    # `0032`가 표를 지우므로 `0006`까지만 올려 봅니다.
+    _alembic(migrated, "upgrade", "0006")
 
     engine = create_engine(migrated)
     with engine.connect() as conn:
         kept = conn.execute(text("SELECT analysis_id FROM analysis_results")).scalars().all()
     engine.dispose()
+    _alembic(migrated, "upgrade", "head")
 
     assert kept == ["01JMIGRATE003"]
 

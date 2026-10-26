@@ -12,7 +12,6 @@ from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
-from sqlalchemy import create_engine, text
 
 from heymoa.infrastructure.config.settings import EnvSettings
 
@@ -161,13 +160,5 @@ def schema(database_url: str) -> str:
 
 @pytest.fixture
 def migrated(schema: str) -> str:
-    """빈 DB를 줍니다.
-
-    `TEST_DATABASE_URL`로 같은 DB를 재사용하면 지난 실행이 남긴 결과가 멱등성 캐시에
-    걸려서 분석을 아예 안 돕니다. 컨테이너를 띄울 땐 매번 새 DB라 안 드러납니다.
-    """
-    engine = create_engine(schema)
-    with engine.begin() as conn:
-        conn.execute(text("TRUNCATE analysis_results"))
-    engine.dispose()
+    """head까지 올린 DB를 줍니다."""
     return schema

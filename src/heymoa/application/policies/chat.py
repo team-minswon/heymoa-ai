@@ -30,6 +30,7 @@ __all__ = [
     "RenderingLimits",
     "RepairSpec",
     "ResolvedProfile",
+    "TitleSpec",
     "WEB_BUNDLE",
     "WORKSPACE_READS_BUNDLE",
     "NOTE_READS_BUNDLE",
@@ -255,8 +256,11 @@ class WebSearchSpec(NodeSpec):
     웹은 회의 탐색의 보충이라 비용을 위해서도 최소로 씁니다. 엔진과 도구 안 모델은 측정으로 확정합니다.
     """
 
-    engine: str = Field(min_length=1)
-    """검색 제공자입니다(`parallel`·`exa`). 비용과 지연이 엔진마다 다릅니다."""
+    engine: Literal["native"]
+    """검색 제공자입니다. 모델 사업자의 내장 검색만 씁니다(APP-1372).
+
+    외부 엔진(`exa`·`parallel` 등)은 무보관 조건이 닿지 않고 Exa 는 검색어를 학습에 씁니다.
+    `auto` 는 내장 검색이 없으면 Exa 로 갑니다."""
 
     mode: str = Field(min_length=1)
     """엔진의 검색 깊이입니다(`fast`·`auto`)."""
@@ -275,6 +279,16 @@ class WebSearchSpec(NodeSpec):
 
     def required_capabilities(self) -> frozenset[Capability]:
         return super().required_capabilities() | {Capability.TOOLS}
+
+
+class TitleSpec(NodeSpec):
+    """첫 질문과 답으로 채팅 제목 하나를 짓는 자리입니다. 도구 없이 짧게 한 번 묻습니다."""
+
+    timeout_seconds: float = Field(gt=0)
+    """넘으면 422 이고 server 는 임시 제목을 그대로 둡니다."""
+
+    output_token_limit: int = Field(gt=0)
+    """제목 한 줄을 덮는 출력 상한입니다."""
 
 
 class OrchestratorSpec(NodeSpec):
@@ -487,6 +501,8 @@ class ChatPolicy(BaseModel):
 
     web_search: WebSearchSpec
 
+    title: TitleSpec
+
     def select_profile(self, turn: ChatTurn) -> ResolvedProfile:
         """턴의 활성 범위와 노트 상태(`chat_scope.scope_of`)에 처음 맞는 profile 을 고릅니다.
 
@@ -514,6 +530,7 @@ class ChatPolicy(BaseModel):
             *self.explorers.values(),
             *self.providers.values(),
             self.web_search,
+            self.title,
         )
 
     @model_validator(mode="after")

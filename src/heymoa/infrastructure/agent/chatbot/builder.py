@@ -36,7 +36,6 @@ from heymoa.infrastructure.tools.plan import WRITE_PLAN, plan_tool
 __all__ = [
     "ANSWER_NODES",
     "DUPLICATE_PROMPT",
-    "EXPLORER_NODES",
     "NARRATION_NODES",
     "REFUSAL_PROMPT",
     "REJECTION_PROMPT",
@@ -63,10 +62,7 @@ ANSWER_NODES = frozenset({orchestrator.MODEL})
 """도구를 안 부른 출력이 곧 사용자에게 가는 답인 노드입니다. 도구를 같이 부른 출력의 글은 단계 줄로 섭니다."""
 
 NARRATION_NODES = frozenset({providers.MODEL, explorers.MODEL})
-"""도구를 부르기 전 계획을 쓰는 노드입니다. 그 문장이 답에 한 문단으로 섭니다."""
-
-EXPLORER_NODES = frozenset({explorers.MODEL})
-"""`NARRATION_NODES` 중 탐색 agent 입니다. 그 문장은 탐색이 답을 돌려줄 때 섭니다."""
+"""도구를 부르기 전 계획을 쓰는 노드입니다. 그 문장은 답이 아니라 진행 줄로 섭니다."""
 
 
 def build_agent_graph(

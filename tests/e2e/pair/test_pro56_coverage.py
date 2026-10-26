@@ -341,16 +341,16 @@ def narrated(
         fake_model("/configure", {})
 
 
-def test_F2_진행_문장은_본문_token_으로_나가고_생각_과정에_섞이지_않습니다(
+def test_F2_진행_문장은_진행_줄로만_나가고_token_에_섞이지_않습니다(
     narrated: Frames,
 ) -> None:
     thinking = "".join(f["data"]["text"] for f in narrated if f["event"] == "thinking_delta")
     tokens = "".join(f["data"]["delta"] for f in narrated if f["event"] == "token")
     assert (
-        SAY_ORCHESTRATOR in tokens,
-        SAY_PROVIDER in tokens,
         SAY_ORCHESTRATOR in thinking,
         SAY_PROVIDER in thinking,
+        SAY_ORCHESTRATOR in tokens,
+        SAY_PROVIDER in tokens,
     ) == (True, True, False, False)
 
 

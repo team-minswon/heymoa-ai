@@ -56,12 +56,20 @@ PROVIDERS = {
 WEB_SEARCH = {
     "model": "openai/gpt-5",
     "prompt": "web/search",
-    "engine": "parallel",
+    "engine": "native",
     "mode": "fast",
     "max_results": 5,
     "searches_per_turn": 1,
     "query_chars": 100,
     "timeout_seconds": 20,
+}
+
+TITLE = {
+    "model": "openai/gpt-5",
+    "effort": "none",
+    "prompt": "chat/title",
+    "timeout_seconds": 10,
+    "output_token_limit": 64,
 }
 
 
@@ -73,6 +81,7 @@ def chat_policy(**profiles: dict[str, object]) -> ChatPolicy:
             "providers": PROVIDERS,
             "profiles": profiles or {"chat": profile()},
             "web_search": WEB_SEARCH,
+            "title": TITLE,
         }
     )
 

@@ -38,7 +38,7 @@ def _used_prompts() -> set[str]:
         | {spec.guide for spec in chat.profiles.values() if spec.guide}
         | {spec.prompt for spec in chat.explorers.values()}
         | {spec.prompt for spec in chat.providers.values()}
-        | {chat.web_search.prompt}
+        | {chat.web_search.prompt, chat.title.prompt}
         | {ClassificationPolicy().prompt, load_policies().live.precision_judge.prompt}
         | {
             load_policies().meeting_analysis.assignments.prompt,
