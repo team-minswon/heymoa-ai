@@ -69,11 +69,11 @@ def tiny_datasets(tmp_path: Path) -> Path:
     return root
 
 
-def summary_folder(tmp_path: Path, *, sentences: bool = True) -> Path:
+def summary_folder(tmp_path: Path, *, sentences: bool = True, language: str = "ko") -> Path:
     """요약 문장 하나를 낸 회의 요약 기록입니다. `sentences` 가 거짓이면 문장 없는 빈 요약입니다."""
     result = summary([section(1, DECISION)], mentioned=(DECISION,) if sentences else ())
     recorded = row(summary_result=result)
-    return recorded_folder(tmp_path, "meeting_summary", TINY, [recorded])
+    return recorded_folder(tmp_path, "meeting_summary", TINY, [recorded], language)
 
 
 def _claim(text: str, source: str, position: int) -> dict[str, object]:

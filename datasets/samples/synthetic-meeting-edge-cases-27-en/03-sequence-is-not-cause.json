@@ -1,0 +1,104 @@
+{
+  "name": "Notification delay linked only by timing",
+  "why": "This checks whether a causal relationship is asserted based only on the implied sequence of events.",
+  "utterances": [
+    {
+      "id": "0000000T78C9H",
+      "sequence": 1,
+      "speaker": "Daeun",
+      "text": "MediPing's scheduled notification arrived late during the 8 o'clock hour today."
+    },
+    {
+      "id": "0000000T78C9J",
+      "sequence": 2,
+      "speaker": "Jeongwoo",
+      "text": "It does seem to have started arriving late right after the provider certificate replacement. Could they be connected?"
+    },
+    {
+      "id": "0000000T78C9K",
+      "sequence": 3,
+      "speaker": "Hyejin",
+      "text": "The delay figures use the hospital's receipt time, while the replacement log uses our server time."
+    },
+    {
+      "id": "0000000T78C9M",
+      "sequence": 4,
+      "speaker": "Daeun",
+      "text": "If we account for the difference between the two clocks, can we check whether there were delays before the replacement too?"
+    },
+    {
+      "id": "0000000T78C9N",
+      "sequence": 5,
+      "speaker": "Jeongwoo",
+      "text": "We haven't corrected the clocks yet, so the event order and cause remain unresolved."
+    },
+    {
+      "id": "0000000T78C9P",
+      "sequence": 6,
+      "speaker": "Hyejin",
+      "text": "We didn't decide to roll back the certificate this time."
+    }
+  ],
+  "proposals": [
+    {
+      "id": "0000000T78D8S",
+      "revision": 1,
+      "kind": "ISSUE",
+      "content": "MediPing's scheduled notification arrived late during the 8 o'clock hour today.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T78C9H",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T78D8T",
+      "revision": 1,
+      "kind": "INSIGHT",
+      "content": "The provider certificate replacement and notification delay occurred close together, raising the possibility of a causal link.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T78C9J",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T78D8V",
+      "revision": 1,
+      "kind": "STATUS_REPORT",
+      "content": "The delay figures use the hospital's receipt time, while the replacement log uses our server time.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T78C9K",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T78D8W",
+      "revision": 1,
+      "kind": "QUESTION",
+      "content": "If we account for the difference between the two clocks, can we check whether there were delays before the replacement too?",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T78C9M",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    }
+  ]
+}

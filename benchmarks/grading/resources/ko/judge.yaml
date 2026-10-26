@@ -15,6 +15,25 @@ live_subject:
   dropped: "계약을 어겨 버린 출력: {count}건"
   evidence: "근거"
   unknown_speaker: "화자 미상"
+meeting_subject:
+  proposals: "## 명제"
+  transcript: "## 전사"
+  agendas: "## 안건"
+  agenda: "[안건 {ordinal} · {title}]"
+  decision: "[회의 결정]"
+  referenced: "참조 명제: {proposals}"
+  outside_proposal: "[입력에 없는 명제 {id}]"
+  closed: " (닫힘: {reason})"
+  nothing: "없음"
+  unknown_speaker: "화자 미상"
+  proposal_kinds:
+    AGENDA: 안건
+    DECISION: 결정
+    ACTION_ITEM: 할 일
+    ISSUE: 이슈
+    QUESTION: 질문
+    STATUS_REPORT: 현황
+    INSIGHT: 인사이트
 fix_tags:
   TARGET: 대상
   OWNER: 담당

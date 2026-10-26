@@ -1,0 +1,15 @@
+# `ko/rubrics/meeting-summary.yaml` 을 영어로 옮겼습니다. 영어 요약 벤치마크에서는 보조 지표이고,
+# 주 지표는 정보 손실·근거 없는 주장 비율·핵심 이해가 냅니다.
+# 현재 요약은 전사·명제·안건 맥락에 비춥니다. 옛 참조 문장은 적힌 참조도 함께 봅니다.
+workflow: meeting_summary
+unit: The headline, meeting abstract, or agenda summary, or a legacy reference sentence, together with the meeting transcript, proposals, and agendas
+grades:
+  5: It carries the key points the transcript and proposals confirm, and its agenda scope and final decisions are right, so it goes on the summary screen as is
+  4: The content and scope are right. Only the wording needs polishing (long or awkward phrasing)
+  3: Exactly one of these. It misstates the content of one proposal (owner, deadline, or conclusion), or it leaves out one key point
+  2: Two or more misstatements, or the transcript and proposals do not support the sentence
+  1: It states something found in neither the proposals nor the transcript (a fabrication), or it presents an overturned or withdrawn conclusion as final. Delete it
+missing:
+  - summary region failure (RegionFailure)
+  - summary for which the model was not called because there were no agendas
+executed: true

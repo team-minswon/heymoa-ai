@@ -16,6 +16,25 @@ live_subject:
   dropped: "Outputs dropped for breaking the contract: {count}"
   evidence: "evidence"
   unknown_speaker: "unknown speaker"
+meeting_subject:
+  proposals: "## Proposals"
+  transcript: "## Transcript"
+  agendas: "## Agendas"
+  agenda: "[Agenda {ordinal} · {title}]"
+  decision: "[Meeting decision]"
+  referenced: "Referenced proposals: {proposals}"
+  outside_proposal: "[proposal not in the input: {id}]"
+  closed: " (closed: {reason})"
+  nothing: "none"
+  unknown_speaker: "unknown speaker"
+  proposal_kinds:
+    AGENDA: Agenda
+    DECISION: Decision
+    ACTION_ITEM: Action item
+    ISSUE: Issue
+    QUESTION: Question
+    STATUS_REPORT: Status report
+    INSIGHT: Insight
 fix_tags:
   TARGET: target
   OWNER: owner

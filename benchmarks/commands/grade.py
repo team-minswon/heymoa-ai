@@ -92,6 +92,8 @@ def grade(args: argparse.Namespace, settings: BenchmarkSettings, archive: Result
     )
     if (units := outcome.units) is not None:
         print(f"정답 대조 {units.gold_version} · 회의 {units.meetings} · 판정 빠짐 {units.missing}")
+    if (understood := outcome.understanding) is not None:
+        print(f"핵심 이해 회의 {understood.meetings} · 판정 빠짐 {understood.missing}")
     if outcome.stopped_by:
         print(f"멈춤: {outcome.stopped_by}")
     elif not outcome.graded:

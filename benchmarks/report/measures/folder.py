@@ -10,10 +10,11 @@ from pathlib import Path
 from typing import Any
 
 from benchmarks.datasets.card import load_card
-from benchmarks.experiment.definition import Workflow, load_experiment
+from benchmarks.experiment.definition import Experiment, Workflow, load_experiment
 from benchmarks.experiment.manifest import ExperimentRecord
 from benchmarks.experiment.recording import ExperimentFolder
 from benchmarks.grading.grades import ClaimLog, GradeLog, RuleCheckLog
+from benchmarks.grading.models.judge_text import load_judge_text
 from benchmarks.grading.seats import load_claim_seat
 from benchmarks.grading.verification.state import VerificationState
 from benchmarks.report.measures.claim_metrics import claim_measures
@@ -24,9 +25,10 @@ from benchmarks.report.measures.quality import (
     quality_measures,
     rule_measures,
     uncomputed_measures,
+    understanding_measures,
     violation_measures,
 )
-from benchmarks.report.measures.structure import structure_measures
+from benchmarks.report.measures.structure import fallback_measures, structure_measures
 from benchmarks.report.measures.unit_metrics import unit_measures
 
 __all__ = ["measure_folder"]
@@ -46,6 +48,7 @@ def measure_folder(folder: Path, datasets: Path) -> Measured:
     rule_checks = RuleCheckLog(folder).read()
     measures = (
         *structure_measures(record, grading),
+        *(fallback_measures(directory) if workflow is Workflow.MEETING_SUMMARY else ()),
         *(answer_measures(rule_checks) if workflow is Workflow.CHAT else ()),
         *quality_measures(grades, workflow),
         *uncomputed_measures(workflow, datasets, experiment.dataset),
@@ -56,8 +59,9 @@ def measure_folder(folder: Path, datasets: Path) -> Measured:
             else ()
         ),
         *rule_measures(rule_checks),
-        *_claim_measures(directory, grading, workflow, experiment.dataset, datasets),
+        *_claim_measures(directory, grading, experiment, datasets),
         *unit_measures(directory, experiment.dataset, datasets),
+        *understanding_measures(directory),
     )
     check = directory.read_verification()
     return Measured(
@@ -78,8 +82,7 @@ def measure_folder(folder: Path, datasets: Path) -> Measured:
 def _claim_measures(
     directory: ExperimentFolder,
     grading: dict[str, Any] | None,
-    workflow: Workflow,
-    dataset: str,
+    experiment: Experiment,
     datasets: Path,
 ) -> tuple[Measure, ...]:
     """주장 판정을 남긴 폴더만 셉니다. 채점 전이나 주장 판정 전의 기록과 비교할 때 행이 한쪽에만 서지 않게 합니다.
@@ -90,7 +93,8 @@ def _claim_measures(
     claims = (grading or {}).get("claims") or {}
     if not directory.claims.is_file() or claims.get("sample", {}).get("cases") == 0:
         return ()
-    tasks = load_claim_seat(workflow, dataset, datasets).tasks
+    text = load_judge_text(experiment.language)
+    tasks = load_claim_seat(experiment.workflow, experiment.dataset, datasets, text).tasks
     measures = claim_measures(ClaimLog(directory.folder).read(), tasks)
     skipped = int(claims.get("skipped_cases", 0))
     if not skipped:

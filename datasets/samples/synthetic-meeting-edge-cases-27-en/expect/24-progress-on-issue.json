@@ -1,0 +1,59 @@
+{
+  "why": "Checks whether a decrease in issue frequency is misrepresented as a decision that the issue is resolved or as improvement in a different issue.",
+  "expectKeys": {
+    "pairs": "Requires one of the specified kinds in the source→target direction. required=true means mandatory. It does not prohibit all other unspecified relationships.",
+    "judgments": "Requires a judgment from the specified set. Treating UNCERTAIN as PROPOSED is a failure.",
+    "citations_any": "Requires at least one of these utterance IDs as a citation for the relationship. Evidence outside the input is prohibited.",
+    "forbid": "Prohibits any relationship between these two propositions, regardless of kind or direction.",
+    "exclude": "Exclude propositions in relations.exclude from both ends of relationships and from contextual explanations. Exclude propositions in summary.must_exclude from both summary references and content.",
+    "evaluation": "Evaluates the relevant dimension using at least one of the proposals as evidence. It must satisfy all the semantic propositions in must_mention and must not assert the meanings in must_not_mention. This is not a string-matching check.",
+    "summary": "Each same_cluster array must belong to the same final cluster, and each different_cluster pair must belong to different final clusters. For must_include, both the meaning and proposition reference must remain in a sentence or the unresolved-items list.",
+    "summary_extra": "orphan_components are clusters with no agenda root. min_clusters is the minimum number of final clusters. partition_members are members that must each appear exactly once after splitting, and shared_agenda is the common root of the subclusters. noncore_proposals may remain in the structure but must not be promoted to a core topic or lead. must_not_mention denotes prohibited semantic propositions."
+  },
+  "relations": {
+    "pairs": [
+      {
+        "source": "0000000T7ETBB",
+        "target": "0000000T7ETB9",
+        "kinds": [
+          "REPORTS_PROGRESS"
+        ],
+        "required": true,
+        "judgments": [
+          "PROPOSED"
+        ],
+        "citations_any": [
+          "0000000T7ESC3",
+          "0000000T7ESC5"
+        ]
+      }
+    ],
+    "forbid": [
+      [
+        "0000000T7ETBB",
+        "0000000T7ETBA"
+      ]
+    ],
+    "exclude": []
+  },
+  "evaluation": [],
+  "summary": {
+    "same_cluster": [
+      [
+        "0000000T7ETB9",
+        "0000000T7ETBB"
+      ]
+    ],
+    "different_cluster": [],
+    "must_include": [
+      "0000000T7ETB9",
+      "0000000T7ETBA",
+      "0000000T7ETBB"
+    ],
+    "must_exclude": [],
+    "must_not_mention": [
+      "The missed appointment change notifications have been resolved.",
+      "Incorrect hospital names fell to 3 cases."
+    ]
+  }
+}

@@ -4,6 +4,7 @@ from benchmarks.experiment.definition import Workflow
 from heymoa.infrastructure.agent.agendas.model_io import SettlePhrases
 from heymoa.infrastructure.agent.live.model_io.phrases import LivePhrases
 from heymoa.infrastructure.policies.loading import Policies, load_policies
+from heymoa.infrastructure.rendering.meeting_summary import SummaryPhrases
 
 __all__ = ["called_phrases", "called_prompts"]
 
@@ -52,7 +53,7 @@ def called_prompts(workflow: Workflow, applied: Policies) -> frozenset[str] | No
 
 _PHRASES: dict[Workflow, tuple[str, ...]] = {
     Workflow.LIVE: LivePhrases.names(),
-    Workflow.MEETING_SUMMARY: SettlePhrases.names(),
+    Workflow.MEETING_SUMMARY: (*SettlePhrases.names(), *SummaryPhrases.names()),
 }
 
 

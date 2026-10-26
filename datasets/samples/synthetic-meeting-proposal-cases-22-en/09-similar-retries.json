@@ -1,0 +1,83 @@
+{
+  "name": "Different retries",
+  "why": "Checks whether payment and notification items that mention the same retry count are linked based on wording alone.",
+  "utterances": [
+    {
+      "id": "0000000HQGPJH",
+      "sequence": 1,
+      "speaker": "Seoyeon",
+      "text": "For PayGuard approval failures, we're setting retries at two."
+    },
+    {
+      "id": "0000000HQGPJJ",
+      "sequence": 2,
+      "speaker": "Doyun",
+      "text": "To implement that payment decision, I'll add retry tests by Wednesday."
+    },
+    {
+      "id": "0000000HQGPJK",
+      "sequence": 3,
+      "speaker": "Hyejin",
+      "text": "Two retries came up for MediPing too, but the number of notification retries is still undecided."
+    },
+    {
+      "id": "0000000HQGPJM",
+      "sequence": 4,
+      "speaker": "Jeongwoo",
+      "text": "Payment and notifications are separate projects."
+    },
+    {
+      "id": "0000000HQGPJN",
+      "sequence": 5,
+      "speaker": "Seoyeon",
+      "text": "They don't share a queue or a contract, either."
+    }
+  ],
+  "proposals": [
+    {
+      "id": "0000000HQGQHS",
+      "revision": 1,
+      "kind": "DECISION",
+      "content": "Set retries for PayGuard approval failures at two.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQGPJH",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000HQGQHT",
+      "revision": 1,
+      "kind": "ACTION_ITEM",
+      "content": "Doyun will add PayGuard retry tests by Wednesday.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQGPJJ",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000HQGQHV",
+      "revision": 1,
+      "kind": "QUESTION",
+      "content": "The number of MediPing notification retries is undecided.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQGPJK",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    }
+  ]
+}

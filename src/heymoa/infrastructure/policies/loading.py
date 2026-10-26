@@ -90,6 +90,9 @@ class Policies:
     knowledge_graph: KnowledgeGraphPolicy
     relations: RelationPolicy
     agendas: AgendaSettlePolicy
+    language: Language
+    """`prompt_fallbacks`·`phrases` 의 언어입니다."""
+
     prompt_fallbacks: Mapping[str, str]
     phrases: Mapping[str, str]
     """모델 입력에 코드가 끼우는 고정 문구입니다. `prompt_fallbacks` 와 같은 언어입니다."""
@@ -159,6 +162,7 @@ def load_policies(path: Path | None = None, language: Language = Language.KO) ->
         knowledge_graph=_load(KnowledgeGraphPolicy, files.knowledge_graph, beside),
         relations=_load(RelationPolicy, files.relations, beside),
         agendas=_load(AgendaSettlePolicy, files.agendas, beside),
+        language=language,
         prompt_fallbacks=_load_prompts(files.prompts, language, beside),
         phrases=_load_phrases(files.phrases, language, beside),
     )

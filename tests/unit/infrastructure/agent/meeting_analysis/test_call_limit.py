@@ -19,6 +19,7 @@ from heymoa.infrastructure.llm.capacity import ModelCallCapacity
 from heymoa.infrastructure.llm.prompts import StaticPrompts
 from heymoa.infrastructure.llm.registry import ModelRegistry
 from heymoa.infrastructure.policies.loading import load_policies
+from heymoa.infrastructure.rendering.meeting_summary import SummaryPhrases
 
 
 class BlockingModel(Model):
@@ -52,7 +53,13 @@ def _calls(model: Model) -> tuple[LangChainMeetingGenerator, LangChainAgendaSett
     prompts = StaticPrompts(policies.prompt_fallbacks)
     limit = ModelCallCapacity(2)
     return (
-        LangChainMeetingGenerator(policies.meeting_analysis, registry, prompts, call_limit=limit),
+        LangChainMeetingGenerator(
+            policies.meeting_analysis,
+            registry,
+            prompts,
+            summary=SummaryPhrases.from_phrases(policies.phrases, policies.language),
+            call_limit=limit,
+        ),
         LangChainAgendaSettler(
             policies.agendas.final,
             policies.agendas,

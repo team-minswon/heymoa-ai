@@ -1,5 +1,7 @@
 """`gold live`: 원천 회의에 두 계열의 내용 단위 정답을 붙여 튜닝·보류 데이터셋을 씁니다. 구독 경로라 과금되지 않습니다.
 
+`gold meeting`: 그 정답 데이터셋 하나를 회의 뒤 요약의 정답 카드로 옮깁니다. 모델을 부르지 않습니다.
+
 회의 하나 → 몇 개 → 전체 순으로 넓혀 갑니다. 판정은 캐시에 남아, 넓힐 때 앞서 한 회의는 다시 부르지 않습니다.
 """
 
@@ -18,6 +20,7 @@ from benchmarks.grading.models.rubric import judge_resources
 from benchmarks.grading.units.cover import judge_cover
 from benchmarks.live.gold.agreement import GoldPrompts, MeetingGold, build_meeting_gold
 from benchmarks.live.gold.dataset import GoldRelease, Split, write_gold_datasets
+from benchmarks.meeting.gold import write_meeting_gold
 from benchmarks.settings import BenchmarkSettings
 from benchmarks.storage.archive import ResultArchive
 from heymoa.domain.value_objects.language import Language
@@ -39,6 +42,13 @@ def add_gold(parser: argparse.ArgumentParser) -> None:
         "--holdout-share", type=float, required=True, help="보류 셋 시리즈 비율입니다"
     )
     live.set_defaults(handler=_live)
+    meeting = lanes.add_parser(
+        "meeting", help="실시간 정답 데이터셋을 회의 뒤 요약의 정답 카드로 옮깁니다"
+    )
+    meeting.add_argument("source", help="실시간 정답 데이터셋 카드 이름입니다")
+    meeting.add_argument("target", help="요약 정답 카드 이름입니다")
+    meeting.add_argument("--version", required=True, help="옮길 정답 단위 버전입니다(gold-v1 …)")
+    meeting.set_defaults(handler=_meeting)
     anchors = lanes.add_parser(
         "anchors", help="정답 대조 판정자가 앵커마다 기대한 답을 내는지 두 계열로 확인합니다"
     )
@@ -73,6 +83,16 @@ def _live(args: argparse.Namespace, settings: BenchmarkSettings, _archive: Resul
     for name in write_gold_datasets(root, args.source, golds, sessions, release, split):
         print(f"썼습니다: {name}")
     return 0 if not any(gold.failed for gold in golds) else 1
+
+
+def _meeting(args: argparse.Namespace, settings: BenchmarkSettings, _archive: ResultArchive) -> int:
+    try:
+        counts = write_meeting_gold(settings.paths.datasets, args.source, args.target, args.version)
+    except (FileNotFoundError, FileExistsError, ValueError) as error:
+        print(error)
+        return 2
+    print(f"{args.target}: 회의 {len(counts)} · 명제 {sum(counts.values())}")
+    return 0
 
 
 async def _build_all(

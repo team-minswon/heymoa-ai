@@ -1,0 +1,62 @@
+{
+  "why": "Checks whether the agreed condition and scope are omitted and the outcome is summarized as an unconditional rollout to all customers.",
+  "expectKeys": {
+    "pairs": "Requires one of the specified kinds in the source→target direction. required=true means mandatory. It does not categorically prohibit other relationships that are not specified.",
+    "judgments": "Requires a judgment from the specified set. Treating UNCERTAIN as PROPOSED fails.",
+    "citations_any": "Requires a relationship citation to include at least one of these utterance IDs. Evidence from outside the input is prohibited.",
+    "forbid": "Prohibits all relationships between these two propositions, regardless of kind or direction.",
+    "exclude": "Exclude propositions in relations.exclude from both ends of relationships and from contextual descriptions. Exclude propositions in summary.must_exclude from both summary references and content.",
+    "evaluation": "Assess this dimension based on at least one proposal. The note must satisfy all the semantic propositions in must_mention and must not assert the meaning of must_not_mention. This is not a string-matching check.",
+    "summary": "Each array in same_cluster must be in the same final cluster, and each pair in different_cluster must be in different final clusters. For must_include, both the meaning and the proposition reference must remain in a sentence or the unresolved-items list.",
+    "summary_extra": "orphan_components are members of the same cluster without an agenda root. min_clusters is the lower bound on the number of final clusters. partition_members are members that must each appear exactly once after partitioning, and shared_agenda is the common root of the subclusters. noncore_proposals must not be elevated to a main topic or lead, even if they remain in the structure. must_not_mention denotes a prohibited semantic proposition."
+  },
+  "relations": {
+    "pairs": [
+      {
+        "source": "0000000HQM2Z9",
+        "target": "0000000HQM2ZA",
+        "kinds": [
+          "EXECUTES"
+        ],
+        "required": true,
+        "judgments": [
+          "PROPOSED"
+        ],
+        "citations_any": [
+          "0000000HQM202"
+        ]
+      }
+    ],
+    "forbid": [],
+    "exclude": []
+  },
+  "evaluation": [
+    {
+      "axis": "DECISION_CLARITY",
+      "proposals": [
+        "0000000HQM2Z9"
+      ],
+      "must_mention": [
+        "The condition that the error rate is below 1% and the scope of 10% of customers are clear."
+      ],
+      "must_not_mention": [
+        "A Friday rollout to all customers has been confirmed."
+      ]
+    }
+  ],
+  "summary": {
+    "same_cluster": [
+      [
+        "0000000HQM2Z9",
+        "0000000HQM2ZA"
+      ]
+    ],
+    "different_cluster": [],
+    "must_include": [
+      "0000000HQM2Z9",
+      "0000000HQM2ZA",
+      "0000000HQM2ZB"
+    ],
+    "must_exclude": []
+  }
+}

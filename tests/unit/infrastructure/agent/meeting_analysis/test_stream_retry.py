@@ -18,6 +18,7 @@ from heymoa.infrastructure.agent.analysis.meeting import LangChainMeetingGenerat
 from heymoa.infrastructure.llm.prompts import StaticPrompts
 from heymoa.infrastructure.llm.registry import ModelRegistry
 from heymoa.infrastructure.policies.loading import load_policies
+from heymoa.infrastructure.rendering.meeting_summary import SummaryPhrases
 
 
 class Gateway(StructuredGateway):
@@ -80,6 +81,7 @@ async def _call(gateway: Gateway, meeting: MeetingInputDto) -> AssignmentDraftsD
             policies.meeting_analysis.model_copy(update={"retry": retry}),
             models,
             StaticPrompts(policies.prompt_fallbacks),
+            summary=SummaryPhrases.from_phrases(policies.phrases, policies.language),
         )
         return await generator.generate_assignments(assignments_call(meeting), Tsid(401))
 

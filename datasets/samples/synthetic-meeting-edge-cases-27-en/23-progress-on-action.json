@@ -1,0 +1,104 @@
+{
+  "name": "Price list review stalled after the draft",
+  "why": "Checks whether draft work and a wait for external review are conflated with completion of the entire task.",
+  "utterances": [
+    {
+      "id": "0000000T7EFKH",
+      "sequence": 1,
+      "speaker": "Eunji",
+      "text": "Seongho agreed to finish the Orbit price list review by Thursday."
+    },
+    {
+      "id": "0000000T7EFKJ",
+      "sequence": 2,
+      "speaker": "Seongho",
+      "text": "I've only checked the draft for that price list review, and it's on hold because Finance hasn't responded."
+    },
+    {
+      "id": "0000000T7EFKK",
+      "sequence": 3,
+      "speaker": "Mina",
+      "text": "Separately, we'll indicate in the trial guidance whether card registration is optional."
+    },
+    {
+      "id": "0000000T7EFKM",
+      "sequence": 4,
+      "speaker": "Seongho",
+      "text": "The wait for Finance concerns the price list. I haven't reported the status of the card registration guidance."
+    },
+    {
+      "id": "0000000T7EFKN",
+      "sequence": 5,
+      "speaker": "Eunji",
+      "text": "Have we confirmed when Finance will respond?"
+    },
+    {
+      "id": "0000000T7EFKP",
+      "sequence": 6,
+      "speaker": "Seongho",
+      "text": "We don't know yet. Don't mark the Thursday target as completed."
+    }
+  ],
+  "proposals": [
+    {
+      "id": "0000000T7EGJS",
+      "revision": 1,
+      "kind": "ACTION_ITEM",
+      "content": "Seongho agreed to finish the Orbit price list review by Thursday.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7EFKH",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7EGJT",
+      "revision": 1,
+      "kind": "STATUS_REPORT",
+      "content": "I've only checked the draft for that price list review, and it's on hold because Finance hasn't responded.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7EFKJ",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7EGJV",
+      "revision": 1,
+      "kind": "DECISION",
+      "content": "Separately, we'll indicate in the trial guidance whether card registration is optional.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7EFKK",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7EGJW",
+      "revision": 1,
+      "kind": "QUESTION",
+      "content": "Have we confirmed when Finance will respond?",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7EFKN",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    }
+  ]
+}

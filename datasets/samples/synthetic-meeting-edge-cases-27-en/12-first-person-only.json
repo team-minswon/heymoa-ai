@@ -1,0 +1,89 @@
+{
+  "name": "Recovery Drill with Only First-Person Statements Remaining",
+  "why": "Checks whether first-person statements from utterances whose speakers are all unknown are merged into one person or a name is made up.",
+  "utterances": [
+    {
+      "id": "0000000T7B461",
+      "sequence": 1,
+      "speaker": "unknown",
+      "text": "I'll settle on a plan to do the recovery drill only in staging."
+    },
+    {
+      "id": "0000000T7B462",
+      "sequence": 2,
+      "speaker": "unknown",
+      "text": "I'll prepare the data for the recovery drill by Tuesday."
+    },
+    {
+      "id": "0000000T7B463",
+      "sequence": 3,
+      "speaker": "unknown",
+      "text": "I'll make the recovery results log template by Wednesday."
+    },
+    {
+      "id": "0000000T7B464",
+      "sequence": 4,
+      "speaker": "unknown",
+      "text": "I never agreed to copying the production DB."
+    },
+    {
+      "id": "0000000T7B465",
+      "sequence": 5,
+      "speaker": "unknown",
+      "text": "I understood it to be synthetic data too. I'll prepare that."
+    },
+    {
+      "id": "0000000T7B466",
+      "sequence": 6,
+      "speaker": "unknown",
+      "text": "I'll keep the commitments for the two tasks separate."
+    }
+  ],
+  "proposals": [
+    {
+      "id": "0000000T7B559",
+      "revision": 1,
+      "kind": "DECISION",
+      "content": "The recovery drill will take place only in staging.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7B461",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7B55A",
+      "revision": 1,
+      "kind": "ACTION_ITEM",
+      "content": "An unidentified speaker will prepare the data for the recovery drill by Tuesday.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7B462",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7B55B",
+      "revision": 1,
+      "kind": "ACTION_ITEM",
+      "content": "An unidentified speaker will make the recovery results log template by Wednesday.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7B463",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    }
+  ]
+}

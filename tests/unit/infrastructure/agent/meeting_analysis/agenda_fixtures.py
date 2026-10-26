@@ -32,13 +32,16 @@ from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.policies.meeting_analysis import AgendaSummaryPolicy
 from heymoa.application.services.agendas.meeting_settlement import MeetingAgendaSettlement
 from heymoa.domain.value_objects.change import CitationRole
+from heymoa.domain.value_objects.language import Language
 from heymoa.domain.value_objects.proposal import ProposalKind, ProposalStatus
 from heymoa.infrastructure.agent.analysis.agenda_graph import (
     AgendaSummaryGenerator,
     LangGraphAgendaSummarizer,
 )
 from heymoa.infrastructure.policies.loading import load_policies
+from heymoa.infrastructure.rendering.meeting_summary import SummaryPhrases
 
+SUMMARY_PHRASES = SummaryPhrases.from_phrases(load_policies().phrases, Language.KO)
 POLICY = load_policies().meeting_analysis.agenda_summary.model_copy(
     update={"unit_timeout_seconds": 1, "max_concurrency": 4}
 )
@@ -212,7 +215,9 @@ def summarizer(
     # 실시간 끝 마무리 기다림은 test_handoff_wait 가 봅니다. 여기서는 실제 시간을 기다리지 않습니다
     agendas = load_policies().agendas.model_copy(update={"handoff_wait_seconds": 0})
     settlement = MeetingAgendaSettlement(prior or Prior(), settler or Settler(), agendas)
-    return LangGraphAgendaSummarizer(generator, policy, settlement, settle_seconds)
+    return LangGraphAgendaSummarizer(
+        generator, policy, settlement, settle_seconds, summary=SUMMARY_PHRASES
+    )
 
 
 async def summarize(

@@ -36,6 +36,9 @@ __all__ = [
 REFERENCE_POINT = "회의 끝"
 """회의 뒤 분석 산출을 판정하는 기준 시점입니다(`judge-prompt-principles.md` 「근거 범위와 기준 시점」)."""
 
+_UNKNOWN_SPEAKER = "화자 미상"
+"""화자가 없는 발화의 근거 머리입니다. 한국어 판정만 하는 자리(프로젝트 관계·요약 손실)가 씁니다."""
+
 type _Json = dict[str, Any]
 
 
@@ -49,10 +52,12 @@ class MeetingTranscript:
     proposals: dict[str, MeetingProposalDto]
 
     @classmethod
-    def of(cls, inputs: MeetingInputDto) -> "MeetingTranscript":
+    def of(
+        cls, inputs: MeetingInputDto, *, unknown_speaker: str = _UNKNOWN_SPEAKER
+    ) -> "MeetingTranscript":
         lines = sorted(inputs.utterances, key=lambda line: line.sequence)
         evidence = tuple(
-            Numbered(line.sequence, f"{line.speaker_id or '화자 미상'}: {line.text}")
+            Numbered(line.sequence, f"{line.speaker_id or unknown_speaker}: {line.text}")
             for line in lines
         )
         span = Span(lines[0].sequence, lines[-1].sequence) if lines else None
@@ -101,9 +106,11 @@ class MeetingTranscript:
         )
 
 
-def summary_statements(row: Row, case: MeetingCase) -> tuple[Statements, ...]:
+def summary_statements(
+    row: Row, case: MeetingCase, *, unknown_speaker: str = _UNKNOWN_SPEAKER
+) -> tuple[Statements, ...]:
     """요약 하나가 판정 단위 하나입니다. 한 줄 요약·결정·안건마다 원천 하나이고 문장이 위치입니다."""
-    transcript = MeetingTranscript.of(case.inputs)
+    transcript = MeetingTranscript.of(case.inputs, unknown_speaker=unknown_speaker)
     parts = _summary_parts(_result_of(row, AnalysisRegion.SUMMARY))
     if not parts:
         return ()
@@ -120,7 +127,11 @@ def summary_statements(row: Row, case: MeetingCase) -> tuple[Statements, ...]:
 
 
 def summary_loss(
-    references: Mapping[str, References] | None, row: Row, case: MeetingCase
+    references: Mapping[str, References] | None,
+    row: Row,
+    case: MeetingCase,
+    *,
+    unknown_speaker: str = _UNKNOWN_SPEAKER,
 ) -> SummaryLoss:
     """기준 요약은 데이터셋 색인의 참조 절(`benchmarks.datasets.references`)입니다. 없으면 사유를 남깁니다."""
     parts = _summary_parts(_result_of(row, AnalysisRegion.SUMMARY))
@@ -138,11 +149,10 @@ def summary_loss(
         for section, items in found.items.items()
         if items
     )
-    reference = MeetingTranscript.of(case.inputs).to_statements("reference", sources, {})
+    transcript = MeetingTranscript.of(case.inputs, unknown_speaker=unknown_speaker)
+    reference = transcript.to_statements("reference", sources, {})
     proposal_evidence = frozenset(
-        MeetingTranscript.of(case.inputs).cited_by(
-            proposal.reference.id.to_string() for proposal in case.inputs.proposals
-        )
+        transcript.cited_by(proposal.reference.id.to_string() for proposal in case.inputs.proposals)
     )
     return SummaryLoss(reference, sentences, proposal_evidence=proposal_evidence)
 

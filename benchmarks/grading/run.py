@@ -17,7 +17,7 @@ from benchmarks.budget.meter import Budget, Meter
 from benchmarks.cassette.calls import ModelCalls, calls_for
 from benchmarks.cassette.store import Mode
 from benchmarks.cassette.transport import Gateway, Touched
-from benchmarks.experiment.definition import Workflow
+from benchmarks.experiment.definition import Experiment, Workflow
 from benchmarks.experiment.manifest import prompt_hashes
 from benchmarks.experiment.recording import ExperimentFolder, Row
 from benchmarks.grading.claims.judging import ClaimCounts, ClaimSeat, judge_claims
@@ -41,14 +41,17 @@ from benchmarks.grading.models.judge import Grader, Judge, render_system
 from benchmarks.grading.models.judge_text import JudgeText
 from benchmarks.grading.models.rubric import Rubric, Scale
 from benchmarks.grading.seats import load_claim_seat, load_rule_layer, record_rule_checks
+from benchmarks.grading.understanding import UnderstandingOutcome, judge_folder_understanding
 from benchmarks.grading.units.gold import load_gold
 from benchmarks.grading.units.layer import UnitsOutcome, match_folder_units
 from benchmarks.languages import load_language_pack
 from benchmarks.report.comparison.baseline import fetch_baseline
 from benchmarks.settings import BenchmarkSettings, JudgeSource
 from benchmarks.storage.archive import ResultArchive
+from heymoa.domain.value_objects.language import Language
 
 _UNITS_CACHE = "live-units-grade"
+_UNDERSTANDING_CACHE = "meeting-understanding-grade"
 
 __all__ = [
     "Graded",
@@ -145,7 +148,7 @@ async def grade_folder(
     graded = load_graded(folder, datasets, settings.grading)
     inputs = _grading_inputs(graded)
     experiment = graded.experiment
-    seat = load_claim_seat(experiment.workflow, experiment.dataset, datasets)
+    seat = load_claim_seat(experiment.workflow, experiment.dataset, datasets, inputs.judge_text)
     wants_pair = seat.pair is not None and claim_sampling.cases != 0
     comparison_rows = _comparison_rows(graded, archive) if wants_pair else {}
     # 정답을 받지 않았으면 과금되는 판정 전에 멈춥니다.
@@ -159,6 +162,7 @@ async def grade_folder(
     clear_judgments(directory, log)
     judged: tuple[tuple[int, int], ClaimCounts] | None = None
     units: UnitsOutcome | None = None
+    understood: UnderstandingOutcome | None = None
     try:
         judged = await _judge_folder(
             graded, settings, seat, meter, calls, touched, comparison_rows, inputs, claim_sampling
@@ -168,9 +172,14 @@ async def grade_folder(
             units = await match_folder_units(
                 folder, gold, graded.ok_rows(), graded.cases, families.ask
             )
+        if _judges_understanding(experiment):
+            families = SubscriptionFamilies(settings.unit_judges, _UNDERSTANDING_CACHE)
+            understood = await judge_folder_understanding(
+                folder, graded.ok_rows(), graded.cases, families.ask
+            )
     finally:
         outcome = (
-            GradingOutcome(*judged[0], meter.refusal or "", judged[1], units)
+            GradingOutcome(*judged[0], meter.refusal or "", judged[1], units, understood)
             if judged is not None
             else mark_interrupted(graded, log, meter)
         )
@@ -186,6 +195,11 @@ async def grade_folder(
     return outcome
 
 
+def _judges_understanding(experiment: Experiment) -> bool:
+    """핵심 이해 판정은 영어 요약 축에만 옮겼습니다. 한국어 채점은 옮기기 전과 같은 판정만 부릅니다."""
+    return experiment.workflow is Workflow.MEETING_SUMMARY and experiment.language is Language.EN
+
+
 @dataclass(frozen=True, slots=True)
 class _GradingInputs:
     rubric: Rubric
@@ -197,7 +211,7 @@ class _GradingInputs:
 
 
 def _grading_inputs(graded: Graded) -> _GradingInputs:
-    prompts = ClaimPromptSnapshot.load()
+    prompts = ClaimPromptSnapshot.load(graded.experiment.language)
     hashes = prompt_hashes(lane_prompt_texts(prompts, graded.experiment.workflow))
     pack = load_language_pack(graded.experiment.language)
     return _GradingInputs(

@@ -1,0 +1,44 @@
+{
+  "why": "Checks whether a secondhand statement from a partner is turned into a direct commitment made in the meeting.",
+  "expectKeys": {
+    "pairs": "Requires one of the specified kinds in the source→target direction. required=true means mandatory. Other unspecified relationships are not prohibited across the board.",
+    "judgments": "Requires a judgment from the specified set. Upgrading UNCERTAIN to PROPOSED fails.",
+    "citations_any": "Requires at least one of these utterance IDs as a citation for the relationship. Evidence outside the input is prohibited.",
+    "forbid": "Prohibits every relationship between these two propositions, regardless of kind or direction.",
+    "exclude": "Exclude propositions in relations.exclude from both ends of relationships and from contextual explanations. Exclude those in summary.must_exclude from both summary references and content.",
+    "evaluation": "Evaluate the relevant dimension using at least one of the proposals as evidence. All propositions conveyed by must_mention must be satisfied, and the meaning of must_not_mention must not be asserted. This is not a string-matching check.",
+    "summary": "Each array in same_cluster must be in the same final cluster, and each pair in different_cluster must be in separate final clusters. For must_include, both the meaning and the proposition reference must remain in a sentence or the unresolved-items list.",
+    "summary_extra": "orphan_components are clusters with no agenda root. min_clusters is the minimum number of final clusters. partition_members are members that must each appear exactly once after splitting, and shared_agenda is the common root of the subclusters. noncore_proposals may remain in the structure but must not be promoted to a main topic or lead. must_not_mention denotes prohibited propositions."
+  },
+  "relations": {
+    "pairs": [],
+    "forbid": [],
+    "exclude": []
+  },
+  "evaluation": [
+    {
+      "axis": "REMAINING_QUESTIONS",
+      "proposals": [
+        "0000000T7BRPB"
+      ],
+      "must_mention": [
+        "The delivery date for the external materials has not been confirmed."
+      ],
+      "must_not_mention": []
+    }
+  ],
+  "summary": {
+    "same_cluster": [],
+    "different_cluster": [],
+    "must_include": [
+      "0000000T7BRP9",
+      "0000000T7BRPA",
+      "0000000T7BRPB"
+    ],
+    "must_exclude": [],
+    "must_not_mention": [
+      "Subin promised in the meeting to deliver on Friday.",
+      "Subin is a meeting participant."
+    ]
+  }
+}

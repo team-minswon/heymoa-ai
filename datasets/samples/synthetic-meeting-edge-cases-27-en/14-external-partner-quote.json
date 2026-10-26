@@ -1,0 +1,89 @@
+{
+  "name": "Reported statement from an external partner",
+  "why": "Checks whether a secondhand statement from a partner is turned into a direct commitment made in the meeting.",
+  "utterances": [
+    {
+      "id": "0000000T7BQQ1",
+      "sequence": 1,
+      "speaker": "Daeun",
+      "text": "Subin, our external messaging partner, wrote in an email that they may be able to provide the materials around Friday."
+    },
+    {
+      "id": "0000000T7BQQ2",
+      "sequence": 2,
+      "speaker": "Hyejin",
+      "text": "I'll check by Monday whether we've received the materials."
+    },
+    {
+      "id": "0000000T7BQQ3",
+      "sequence": 3,
+      "speaker": "Jeongu",
+      "text": "Have we received a firm commitment on when Subin will provide the materials?"
+    },
+    {
+      "id": "0000000T7BQQ4",
+      "sequence": 4,
+      "speaker": "Daeun",
+      "text": "No. Subin isn't at this meeting, and the email only says it may be possible."
+    },
+    {
+      "id": "0000000T7BQQ5",
+      "sequence": 5,
+      "speaker": "Hyejin",
+      "text": "Only my commitment to check by Monday is confirmed."
+    },
+    {
+      "id": "0000000T7BQQ6",
+      "sequence": 6,
+      "speaker": "Jeongu",
+      "text": "Let's not say we've received confirmation from the partner for a Friday delivery."
+    }
+  ],
+  "proposals": [
+    {
+      "id": "0000000T7BRP9",
+      "revision": 1,
+      "kind": "STATUS_REPORT",
+      "content": "Subin, our external messaging partner, wrote in an email that they may be able to provide the materials around Friday.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7BQQ1",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7BRPA",
+      "revision": 1,
+      "kind": "ACTION_ITEM",
+      "content": "Hyejin will check by Monday whether the materials from the external partner have been received.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7BQQ2",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7BRPB",
+      "revision": 1,
+      "kind": "QUESTION",
+      "content": "Have we received a firm commitment on when Subin will provide the materials?",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7BQQ3",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    }
+  ]
+}
