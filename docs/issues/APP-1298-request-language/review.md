@@ -1,5 +1,28 @@
 # APP-1298 구현 검증
 
+## 최종 dev 기준 검증
+
+기준 dev는 `67039a4a62758b0bdfee5ad6c34188aa601d5830`, 검토 대상은 `8c2518cd213765d791edfffe7a3202cacb786ff8`이다. 내부 검색·인증을 PRO에 반영하고 APP를 rebase했다. 조립 충돌에서는 `internal_search`와 영어 실패 문구를 함께 보존하고, 기존 안건 검색 어댑터를 재사용한다. 통합 fixture에도 새 `Services.internal_search`를 전달했다. 아래가 이전 실행을 대신하는 최종 결과다.
+
+| 검사 | 결과 |
+|---|---|
+| Ruff / format | 통과 / 1531 files |
+| mypy / import-linter | 1495 files 통과 / 12 contracts kept |
+| 기본 `pytest -q --tb=short --show-capture=no` | 5565 passed, 2127 deselected, 1 xfailed, 380.92s |
+| `(integration or e2e) and not eval and not pair` | 497 passed, 7196 deselected, 140.86s |
+| `benchmark and not eval` | 1906 passed, 5787 deselected, 110.30s |
+| `pair and not eval` | 108 passed, 7585 deselected, 294.59s |
+
+모두 종료 0이며 warning은 없었다. DB를 공유하는 기본·통합·벤치마크 검사는 직렬로 실행했다. 공유 DB에서 겹쳐 실행해 생긴 `alembic_version` 생성 충돌과 중단한 실행은 통과 근거에서 제외했다. rebase 직후 새 서비스 인자가 빠져 실패한 통합 2개도 수정 후 위 전체 검사에서 다시 통과했다.
+
+최종 pair는 `PAIR_SERVER_IMAGE=heymoa-app:app-1299 PAIR_AI_IMAGE=heymoa-ai:app-1298-final PAIR_KEEP=1 uv run pytest -m 'pair and not eval' -q --tb=short`로 실행했다. 실제 컨테이너 `.Image`는 AI `sha256:8ca06a1d29a95366cefe3b133045b23d97814e9b7cc991ce8c7adfdb757f12a5`, server `sha256:a0a4ffca7975dd9ebed3056908ef7a8cbc47a6aed4a7b2e4463fedcabf129b04`다. 그 뒤 제품 소스 변경은 없다.
+
+Claude CLI 통합 리뷰는 기준 dev와 위 대상 SHA를 대조해 조립·스키마·검색·인증·가짜 모델·승인 fixture의 상호작용을 확인했다. 종료 0, JSON is_error=false, 최종 결과 `P1·P2 없음`이다. APP-1297의 선행 전체 리뷰는 해당 이슈의 review.md에 있다. 기존 제품 P3 7건은 후속 후보로 유지한다. 새로 제기된 가짜 모델의 판정 헤딩 누락은 현재 두 언어 렌더가 모두 헤딩을 넣으므로 speculative로 반려했다.
+
+최종 docs PRO는 `0d2b2804`다. `e3f97576`의 server spec·생성 미러, `9d1d3f17`의 AI spec·계약, 마지막 실행 경계·Ragas 보완 6줄을 포함한다. 배포는 이 검증에 포함하지 않는다.
+
+## 이전 단계의 근거
+
 기준: `f6d40a4f2983e37af7527c476b0a54cc5b09e2f6` (`pro-66/웹-국제화`). 작성: Codex, 교차 리뷰: Claude CLI(Read·Glob·Grep만 허용). PR 없는 커밋 전 점검이며 병합·운영 배포는 하지 않았다.
 
 ## 실행 근거
