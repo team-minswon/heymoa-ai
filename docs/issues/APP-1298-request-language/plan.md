@@ -1,7 +1,7 @@
 # 요청 언어로 지시문·문구 고르기 구현 순서
 
 - 이슈: [APP-1298](https://linear.app/minswon/issue/APP-1298)
-- spec: docs `docs/app-1298/request-language:projects/PRO-66-웹-국제화/spec/APP-1298/spec.md` @ `f1190a42`
+- spec: docs `docs/app-1298/request-language:projects/PRO-66-웹-국제화/spec/APP-1298/spec.md` @ `ed66f800`
 - 프로젝트 브랜치: `pro-66/웹-국제화` ← `dev`
 - APP 브랜치: `feat/app-1298/request-language` ← `pro-66/웹-국제화`
 - 병합: APP → `pro-66/웹-국제화`는 마지막 관문을 통과한 뒤 squash(PR 없이 `merge-worktree`). PRO → `dev`는 PRO-66을 마감할 때 rebase(PR)
