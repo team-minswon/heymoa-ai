@@ -12,7 +12,10 @@ from heymoa.application.identifiers.tsid import (
 )
 from heymoa.application.interfaces.agendas import FoundAgendaDto
 from heymoa.application.interfaces.proposal_search import FoundProposalDto
-from heymoa.application.services.internal_search_service import KnowledgeHitDto
+from heymoa.application.services.internal_search_service import (
+    KnowledgeHitDto,
+    MeetingRecordHitDto,
+)
 from heymoa.domain.value_objects.search import SearchHitVo
 from heymoa.presentation.schemas.base import Revision, Wire
 
@@ -20,6 +23,7 @@ __all__ = [
     "AgendaSearchResponse",
     "KnowledgeSearchRequest",
     "KnowledgeSearchResponse",
+    "MeetingRecordSearchResponse",
     "NoteScopedSearchRequest",
     "ProposalSearchResponse",
     "TranscriptSearchResponse",
@@ -134,6 +138,32 @@ class KnowledgeSearchResponse(Wire):
                     project_id=str(hit.project_id),
                     item_id=str(hit.reference.id),
                     revision=hit.reference.revision,
+                )
+                for rank, hit in enumerate(hits, start=1)
+            ]
+        )
+
+
+class MeetingRecordSearchItem(Wire):
+    rank: _Rank
+    note_id: str
+    item_id: str
+    """승인한 검토본의 회의록 전용 항목(프로젝트에 반영하지 않은 결정·할 일)입니다."""
+    revision: Revision
+
+
+class MeetingRecordSearchResponse(Wire):
+    items: list[MeetingRecordSearchItem]
+
+    @classmethod
+    def from_hits(cls, hits: list[MeetingRecordHitDto]) -> Self:
+        return cls(
+            items=[
+                MeetingRecordSearchItem(
+                    rank=rank,
+                    note_id=str(hit.note_id),
+                    item_id=str(hit.item_id),
+                    revision=hit.revision,
                 )
                 for rank, hit in enumerate(hits, start=1)
             ]

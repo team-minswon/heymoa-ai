@@ -50,6 +50,7 @@ from heymoa.infrastructure.container.adapters import (
 from heymoa.infrastructure.container.analysis_lanes import (
     build_knowledge_index,
     build_meeting_analysis,
+    build_meeting_record_index,
     build_project_candidates,
     meeting_queue_consumer,
 )
@@ -460,6 +461,11 @@ def assemble(
         prompts=PromptVersionService(registry.get(PromptVersionDao)),
         chat_titles=ChatTitleService(titles),
         internal_search=InternalSearchService(
-            search, proposals, agendas, knowledge_index, policies.internal_search
+            search,
+            proposals,
+            agendas,
+            knowledge_index,
+            build_meeting_record_index(policies, registry),
+            policies.internal_search,
         ),
     )

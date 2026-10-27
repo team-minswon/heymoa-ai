@@ -5,6 +5,7 @@ from typing import Any
 import pytest
 from httpx import ASGITransport, AsyncClient
 
+from heymoa.application.dto.meeting_record import MeetingRecordScoreDto
 from heymoa.application.dto.project_analysis.input import ApprovedReferenceDto
 from heymoa.application.identifiers.tsid import parse_tsid
 from heymoa.application.interfaces.agendas import FoundAgendaDto
@@ -24,7 +25,14 @@ PROJECT = "0K9GVJT2C4P0A"
 ITEM = "0K9GVJT2C4K0A"
 WRONG = "wrong-token"  # noqa: S105 — 테스트용 자리표시자입니다
 POLICY = InternalSearchPolicy(default_limit=10, max_limit=30)
-NOTE_PATHS = ("/transcripts/search", "/proposals/search", "/agendas/search")
+RECORD = "0K9GVJT2C4M0A"
+RECORD_NOTE = "0K9GVJT2C4N0A"
+NOTE_PATHS = (
+    "/transcripts/search",
+    "/proposals/search",
+    "/agendas/search",
+    "/meeting-records/search",
+)
 
 
 class _Ports:
@@ -69,11 +77,18 @@ class _Knowledge(_Ports):
         return ((KnowledgeScoreDto(reference, 0.4, 0.7),),)
 
 
+class _Records(_Ports):
+    async def find_scores(self, note_ids: Any, query: str) -> Any:
+        self._check()
+        return (MeetingRecordScoreDto(parse_tsid(RECORD_NOTE), parse_tsid(RECORD), 2, 0.4, 0.7),)
+
+
 def _app(*, unavailable: bool = False) -> Any:
-    transcripts, proposals, agendas, knowledge = (
-        kind(unavailable=unavailable) for kind in (_Transcripts, _Proposals, _Agendas, _Knowledge)
+    transcripts, proposals, agendas, knowledge, records = (
+        kind(unavailable=unavailable)
+        for kind in (_Transcripts, _Proposals, _Agendas, _Knowledge, _Records)
     )
-    search = InternalSearchService(transcripts, proposals, agendas, knowledge, POLICY)  # type: ignore[arg-type]
+    search = InternalSearchService(transcripts, proposals, agendas, knowledge, records, POLICY)  # type: ignore[arg-type]
     return app_with(search=search, auth=InternalAuth(TOKEN))
 
 
@@ -135,6 +150,14 @@ async def test_지식은_프로젝트와_항목_판을_준다() -> None:
     ]
 
 
+async def test_회의록_항목은_노트와_항목_판을_준다() -> None:
+    response = await _post("/meeting-records/search", _notes())
+
+    assert response.json()["items"] == [
+        {"rank": 1, "noteId": RECORD_NOTE, "itemId": RECORD, "revision": 2}
+    ]
+
+
 @pytest.mark.parametrize("path", NOTE_PATHS)
 async def test_노트_범위가_비면_400_이다(path: str) -> None:
     response = await _post(path, _notes(noteIds=[]))
@@ -166,7 +189,8 @@ async def test_limit_이_1_보다_작으면_400_이다() -> None:
     assert response.status_code == 400
 
 
-async def test_검색을_쓸_수_없으면_5xx_가_아니라_424_다() -> None:
-    response = await _post("/proposals/search", _notes(), app=_app(unavailable=True))
+@pytest.mark.parametrize("path", ["/proposals/search", "/meeting-records/search"])
+async def test_검색을_쓸_수_없으면_5xx_가_아니라_424_다(path: str) -> None:
+    response = await _post(path, _notes(), app=_app(unavailable=True))
 
     assert (response.status_code, response.json()["code"]) == (424, "SEARCH_UNAVAILABLE")

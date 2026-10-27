@@ -15,6 +15,7 @@ from langchain.tools import ToolRuntime
 from sqlalchemy import create_engine, text
 
 from heymoa.application.dto.agendas import AgendaDto, NoteAgendasDto
+from heymoa.application.dto.meeting_record import MeetingRecordItemDto
 from heymoa.application.dto.project_analysis.input import ApprovedItemDto, ApprovedReferenceDto
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid
 from heymoa.application.interfaces.transcript_search import RetrievedHitDto
@@ -22,7 +23,10 @@ from heymoa.application.services.internal_search_service import InternalSearchSe
 from heymoa.domain.value_objects.proposal import ProposalKind
 from heymoa.domain.value_objects.search import NoteScopeVo
 from heymoa.infrastructure.container.adapters import build_proposal_search, build_search
-from heymoa.infrastructure.container.analysis_lanes import build_knowledge_index
+from heymoa.infrastructure.container.analysis_lanes import (
+    build_knowledge_index,
+    build_meeting_record_index,
+)
 from heymoa.infrastructure.persistence.agendas.agenda_index_dao import AgendaIndexDao
 from heymoa.infrastructure.persistence.database.transaction_runner import TransactionRunner
 from heymoa.infrastructure.policies.loading import load_policies
@@ -118,6 +122,7 @@ def _ports(database: TransactionRunner, embeddings: Any = None) -> dict[str, Any
         "proposals": build_proposal_search(registry),
         "agendas": registry.get(AgendaIndexDao),
         "knowledge": build_knowledge_index(load_policies(), registry),
+        "records": build_meeting_record_index(load_policies(), registry),
     }
 
 
@@ -310,6 +315,53 @@ async def test_지식_검색어를_임베딩하지_못하면_424_다(knowledge: 
         _service(knowledge, _EmbeddingDown()),
         "/knowledge/search",
         {"query": "배포", "projectIds": [PROJECT_A.to_string()]},
+    )
+
+    assert (response.status_code, response.json()["code"]) == (424, "SEARCH_UNAVAILABLE")
+
+
+RECORD_NOTE_A = parse_tsid("0K9GVJT2C4N1A")
+RECORD_NOTE_B = parse_tsid("0K9GVJT2C4N1B")
+
+
+@pytest.fixture
+async def records(database: TransactionRunner, seeded: str) -> AsyncIterator[TransactionRunner]:
+    """두 회의가 같은 말을 담은 회의록 전용 항목을 하나씩 갖습니다."""
+    engine = create_engine(seeded)
+    with engine.begin() as conn:
+        conn.execute(text("TRUNCATE meeting_record_index, meeting_record_versions"))
+    engine.dispose()
+    index = build_meeting_record_index(load_policies(), registry_for(database, FakeEmbeddings()))
+    await index.apply_changes(
+        PROJECT_A,
+        1,
+        (
+            MeetingRecordItemDto(
+                RECORD_NOTE_A, parse_tsid("0K9GVJT2C4M1A"), 1, "배포는 금요일에 한다"
+            ),
+            MeetingRecordItemDto(
+                RECORD_NOTE_B, parse_tsid("0K9GVJT2C4M1B"), 1, "배포는 금요일에 한다"
+            ),
+        ),
+    )
+    yield database
+
+
+async def test_넘기지_않은_노트의_회의록_항목은_안_나온다(records: TransactionRunner) -> None:
+    response = await _post(
+        _service(records),
+        "/meeting-records/search",
+        {"query": "배포", "noteIds": [RECORD_NOTE_A.to_string()]},
+    )
+
+    assert [item["noteId"] for item in response.json()["items"]] == [RECORD_NOTE_A.to_string()]
+
+
+async def test_회의록_검색어를_임베딩하지_못하면_424_다(records: TransactionRunner) -> None:
+    response = await _post(
+        _service(records, _EmbeddingDown()),
+        "/meeting-records/search",
+        {"query": "배포", "noteIds": [RECORD_NOTE_A.to_string()]},
     )
 
     assert (response.status_code, response.json()["code"]) == (424, "SEARCH_UNAVAILABLE")
