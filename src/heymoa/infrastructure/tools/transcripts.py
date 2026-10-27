@@ -31,6 +31,7 @@ from heymoa.domain.value_objects.search import NoteScopeVo
 from heymoa.infrastructure.observability.retrieval import record_channels
 from heymoa.infrastructure.rendering import transcripts
 from heymoa.infrastructure.runtime import AgentContext
+from heymoa.infrastructure.tools.card_texts import card_text
 from heymoa.infrastructure.tools.catalog import ToolDeps
 from heymoa.infrastructure.tools.result import ToolResult, failed_with, succeeded_with
 from heymoa.infrastructure.tools.search_args import (
@@ -305,7 +306,11 @@ def _note_head(brief: NoteBriefDto, context: AgentContext) -> str:
 def summarize_hop(args: Mapping[str, Any]) -> str:
     """출발 시각을 말합니다. 시제는 안 씁니다. 어느 회의인지는 칩이 말합니다."""
     at = to_one_line(args.get("at"))
-    return f"연관 스크립트 읽기 · {at}" if at else "연관 스크립트 읽기"
+    return (
+        f"{card_text('code/chat/card/transcript-hop', '연관 스크립트 읽기')} · {at}"
+        if at
+        else card_text("code/chat/card/transcript-hop", "연관 스크립트 읽기")
+    )
 
 
 def target_hop(args: Mapping[str, Any], references: ChatReferences) -> ToolTarget | None:
@@ -318,7 +323,11 @@ def summarize_search(args: Mapping[str, Any]) -> str:
     (`tool_call_result` 는 조회 결과 본문을 안 싣습니다). 「…하는 중」이면 체크 표시가 붙은
     완료된 줄에 「검색 중」이 남습니다. 도는지 끝났는지는 web 의 빛과 점이 말합니다."""
     asked = to_queries(args.get("queries"))
-    return f'스크립트 검색 · "{" / ".join(asked)}"' if asked else "스크립트 검색"
+    return (
+        f'{card_text("code/chat/card/transcript-search", "스크립트 검색")} · "{" / ".join(asked)}"'
+        if asked
+        else card_text("code/chat/card/transcript-search", "스크립트 검색")
+    )
 
 
 def target_search(args: Mapping[str, Any], references: ChatReferences) -> ToolTarget | None:

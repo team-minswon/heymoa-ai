@@ -15,6 +15,7 @@ from heymoa.application.services.failure_sites import failure_where
 from heymoa.domain.exceptions import ContextUnavailableError
 from heymoa.infrastructure.rendering import notes
 from heymoa.infrastructure.runtime import AgentContext
+from heymoa.infrastructure.tools.card_texts import card_text
 from heymoa.infrastructure.tools.catalog import ToolDeps
 from heymoa.infrastructure.tools.result import ToolResult, failed_with, succeeded_with
 from heymoa.infrastructure.tools.spec import ToolSpec
@@ -72,7 +73,7 @@ def build_meeting_summary(limits: RenderingLimits, phrases: Mapping[str, str]) -
 def summarize_read(args: Mapping[str, Any]) -> str:
     """★ **시제도 번호도 안 씁니다.** 시제는 완료된 줄에서 거짓말이 되고, 번호는 사람 말이
     아닙니다 — 어느 회의록인지는 바로 아래 칩(`target`)이 이미 말합니다."""
-    return "회의 요약 읽기"
+    return card_text("code/chat/card/read-summary", "회의 요약 읽기")
 
 
 def target_read(args: Mapping[str, Any], references: ChatReferences) -> ToolTarget | None:

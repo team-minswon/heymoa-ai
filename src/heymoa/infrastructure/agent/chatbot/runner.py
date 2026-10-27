@@ -19,6 +19,7 @@ from heymoa.application.policies.chat import ChatPolicy, ResolvedProfile
 from heymoa.application.services.chat.search.graph_retriever import GraphRetriever
 from heymoa.application.services.chat.turn_context import TurnScopedContexts
 from heymoa.domain.entities.chat import ChatTurn
+from heymoa.domain.value_objects.language import Language
 from heymoa.infrastructure.agent.chatbot.branches.handoff.tool import is_handoff
 from heymoa.infrastructure.agent.chatbot.builder import (
     ANSWER_NODES,
@@ -65,7 +66,10 @@ class LangGraphAgentRunner(AgentRunner):
         deps: ToolDeps,
         contexts: TurnContext,
         checkpointer: BaseCheckpointSaver[str],
+        *,
+        language: Language = Language.KO,
     ) -> None:
+        self._language = language
         self._policy = policy
         self._models = models
         self._prompts = prompts
@@ -111,6 +115,7 @@ class LangGraphAgentRunner(AgentRunner):
                     context,
                     self._build_events(profile, context),
                     profile.limits.orchestrator_steps,
+                    phrases=self._deps.phrases if self._language is Language.EN else None,
                 )
 
     async def pending_approval(self, turn: ChatTurn) -> str | None:
@@ -160,6 +165,9 @@ class LangGraphAgentRunner(AgentRunner):
             delegates=lambda name: self._catalog.contract_name(name).endswith(SUFFIX),
             progress=ProgressMoments(self._policy.progress),
             report_wording=context.metrics.count_wording,
+            kinds={prefix: self._deps.phrases[f"code/chat/kind/{prefix}"] for prefix in "NPKRED"}
+            if self._language is Language.EN
+            else None,
         )
 
 
@@ -204,7 +212,7 @@ def build_chat_runner(
         policies.chat,
         models,
         prompts,
-        default_catalog(policies.chat.limits.rendering),
+        default_catalog(policies.chat.limits.rendering, phrases=policies.phrases),
         ToolDeps(
             search=search,
             external=Transport(policies.tools.http_timeout_seconds, provider),
@@ -229,4 +237,5 @@ def build_chat_runner(
         ),
         TurnScopedContexts(HttpContextSource(server, token, policies.server_reads)),
         checkpointer,
+        language=policies.language,
     )

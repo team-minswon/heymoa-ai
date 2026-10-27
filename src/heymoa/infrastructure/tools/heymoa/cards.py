@@ -14,6 +14,7 @@ from dataclasses import dataclass
 from string import Formatter
 from typing import Any
 
+from heymoa.infrastructure.tools.card_texts import card_text
 from heymoa.infrastructure.tools.heymoa.names import ID_FIELDS, UNNAMED, short_name, tail_of
 from heymoa.infrastructure.tools.heymoa.writes import WriteOp
 
@@ -135,6 +136,13 @@ def card_of(op: WriteOp, args: Mapping[str, Any]) -> dict[str, Any] | None:
     if NAMED not in args:
         return None
     spec = CARDS.get(op.name) or CardSpec(op.name)
+    spec = CardSpec(
+        card_text(f"code/chat/card/heymoa-title/{op.name}", spec.title),
+        card_text(f"code/chat/card/heymoa-warning/{op.name}", spec.warning)
+        if spec.warning
+        else None,
+        spec.roster,
+    )
     names = args.get(NAMED) or {}
     before = args.get(BEFORE)
     given = {key: value for key, value in args.items() if key not in (BEFORE, NAMED)}
@@ -142,7 +150,11 @@ def card_of(op: WriteOp, args: Mapping[str, Any]) -> dict[str, Any] | None:
         parsed = op.args.model_validate(given)
         body = op.body(parsed, before)
     except Exception:  # 모양이 틀린 인자도 카드는 섭니다. 도구는 같은 검증에서 멈춥니다.
-        return {"title": spec.title, "warning": UNREADABLE, "fields": _rows(_named(given, names))}
+        return {
+            "title": spec.title,
+            "warning": card_text("code/chat/card/unreadable", UNREADABLE),
+            "fields": _rows(_named(given, names)),
+        }
     values = _named(parsed.model_dump(), names)
     sent = dict(_named(body, names) or {})
     target = [_fmt(values[name]) for name in _path_fields(op.path) if name in values]
@@ -164,20 +176,26 @@ def card_of(op: WriteOp, args: Mapping[str, Any]) -> dict[str, Any] | None:
         fields += _hoisted(card["items"])
     card["fields"] = fields + _rows(sent)
     if mail is not None:
-        card["body"] = {"label": "본문", "text": str(mail)}
+        card["body"] = {"label": card_text("code/chat/card/body", "본문"), "text": str(mail)}
     return card
 
 
-def summary_of(card: Mapping[str, Any]) -> str:
+def summary_of(card: Mapping[str, Any], *, phrases: Mapping[str, str] | None = None) -> str:
     """승인 카드의 한 줄 평문입니다(제목 · 대상, 일괄 쓰기는 제목 · 건수). heymoa·Linear·GitHub 카드가 같이 씁니다."""
     if card.get("items"):
-        return f"{card['title']} · {len(card['items'])}건"
+        return (
+            (phrases or {})
+            .get("code/chat/card/item-count", "{title} · {count}건")
+            .format(title=card["title"], count=len(card["items"]))
+        )
     return f"{card['title']} · {card['target']}" if card.get("target") else str(card["title"])
 
 
 def title_of(op: WriteOp) -> str:
     """이름 없이 부르는 단계 줄입니다."""
-    return (CARDS.get(op.name) or CardSpec(op.name)).title
+    return card_text(
+        f"code/chat/card/heymoa-title/{op.name}", (CARDS.get(op.name) or CardSpec(op.name)).title
+    )
 
 
 def _subject(sent: dict[str, Any]) -> list[str]:
@@ -196,7 +214,11 @@ def _roster(field: str, wanted: Any, before: Any) -> dict[str, Any]:
     new = [_fmt(each) for each in wanted or ()]
     old_ids = before.get(field) if isinstance(before, Mapping) else None
     old = [_fmt(each) for each in old_ids or ()]
-    row: dict[str, Any] = {"label": _ROSTER_LABELS.get(field, _label(field))}
+    row: dict[str, Any] = {
+        "label": card_text(
+            f"code/chat/card/roster/{field}", _ROSTER_LABELS.get(field, _label(field))
+        )
+    }
     for key, names in (
         ("added", [each for each in new if each not in old]),
         ("removed", [each for each in old if each not in new]),
@@ -205,7 +227,7 @@ def _roster(field: str, wanted: Any, before: Any) -> dict[str, Any]:
         if names:
             row[key] = names
     if len(row) == 1:
-        row["value"] = "없음"
+        row["value"] = card_text("code/chat/card/none", "없음")
     return row
 
 
@@ -240,7 +262,9 @@ def _named(value: Any, names: Mapping[str, str], field: str = "") -> Any:
         return [_named(each, names, field) for each in value]
     if isinstance(value, str) and field in ID_FIELDS:
         # 이름을 못 읽은 대상도 서로 가를 수 있게 끝자리를 붙입니다. 대상이 빠지거나 하나로 뭉치지 않습니다.
-        return names.get(value) or f"{UNNAMED} ({tail_of(value)})"
+        return (
+            names.get(value) or f"{card_text('code/chat/card/unnamed', UNNAMED)} ({tail_of(value)})"
+        )
     return value
 
 
@@ -253,11 +277,20 @@ def _context(op: WriteOp, before: Any, audience: Any) -> list[dict[str, Any]]:
     if not isinstance(before, Mapping):
         return []
     if op.method == "DELETE":
-        return [{"label": "지울 내용", "value": _fmt(before.get("content"))}]
+        return [
+            {
+                "label": card_text("code/chat/card/deleted-content", "지울 내용"),
+                "value": _fmt(before.get("content")),
+            }
+        ]
     recipients = before.get(RECIPIENTS)
     if isinstance(recipients, Sequence) and not isinstance(recipients, str):
         kind = audience.get("type") if isinstance(audience, Mapping) else None
-        label = f"받는 사람({_fmt(kind)})" if kind else "받는 사람"
+        label = (
+            f"{card_text('code/chat/card/recipients', '받는 사람')}({_fmt(kind)})"
+            if kind
+            else card_text("code/chat/card/recipients", "받는 사람")
+        )
         return [{"label": label, "value": ", ".join(_fmt(each) for each in recipients)}]
     return []
 
@@ -281,12 +314,19 @@ def _speaker_rows(item: Any, label: str) -> list[dict[str, Any]]:
     """목록 칸의 한 항목입니다. 화자 지정은 「화자 A: 김멤버」 한 줄입니다."""
     if isinstance(item, Mapping) and isinstance(item.get("label"), str):
         rest = {key: each for key, each in item.items() if key != "label"}
-        return [{"label": f"화자 {item['label']}", "value": _fmt(list(rest.values()) or None)}]
+        return [
+            {
+                "label": card_text("code/chat/card/speaker", "화자 {label}").format(
+                    label=item["label"]
+                ),
+                "value": _fmt(list(rest.values()) or None),
+            }
+        ]
     return _rows(item, label)
 
 
 def _label(key: Any) -> str:
-    return _LABELS.get(str(key), str(key))
+    return card_text(f"code/chat/card/heymoa-label/{key}", _LABELS.get(str(key), str(key)))
 
 
 def _is_person(value: Mapping[str, Any]) -> bool:
@@ -295,21 +335,27 @@ def _is_person(value: Mapping[str, Any]) -> bool:
 
 def _fmt(value: Any) -> str:
     if value is None:
-        return "없음"
+        return card_text("code/chat/card/none", "없음")
     if isinstance(value, bool):
-        return "예" if value else "아니오"
+        return (
+            card_text("code/chat/card/yes", "예")
+            if value
+            else card_text("code/chat/card/no", "아니오")
+        )
     if isinstance(value, Mapping) and _is_person(value):
         return _person(value)
     if isinstance(value, Mapping):
         return ", ".join(f"{_label(key)} {_fmt(each)}" for key, each in value.items())
     if isinstance(value, list):
-        return ", ".join(_fmt(each) for each in value) or "없음"
-    return _VALUES.get(str(value), str(value))
+        return ", ".join(_fmt(each) for each in value) or card_text("code/chat/card/none", "없음")
+    return card_text(f"code/chat/card/heymoa-value/{value}", _VALUES.get(str(value), str(value)))
 
 
 def _person(assignee: Mapping[str, Any]) -> str:
     """담당 한 사람입니다. 사람이면 이름, 회의 화자면 「화자 B」입니다."""
     if assignee.get("label"):
         note = assignee.get("noteId")
-        return f"화자 {assignee['label']}" + (f" ({note})" if note else "")
+        return card_text("code/chat/card/speaker", "화자 {label}").format(
+            label=assignee["label"]
+        ) + (f" ({note})" if note else "")
     return _fmt(assignee.get("id"))

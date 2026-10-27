@@ -12,6 +12,7 @@ from langchain_core.tools import BaseTool
 from heymoa.infrastructure.external.linear import CREDENTIAL, options
 from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.tools.boundary import ToolReturn, external_tool
+from heymoa.infrastructure.tools.card_texts import card_text
 from heymoa.infrastructure.tools.catalog import ToolDeps
 from heymoa.infrastructure.tools.result import succeeded_with
 
@@ -107,8 +108,8 @@ def summarize_list_teams(args: Mapping[str, Any]) -> str:
     계약 이름(`linear.list_teams`)이 그대로 서고, 그것은 사람에게 쓴 말이 아닙니다.
 
     ★ **시제를 안 씁니다.** 도는 동안과 끝난 뒤 양쪽에서 그대로 서 있는 줄입니다."""
-    return "Linear 팀 목록"
+    return card_text("code/chat/card/linear-teams", "Linear 팀 목록")
 
 
 def summarize_list_team_options(args: Mapping[str, Any]) -> str:
-    return "Linear 프로젝트·담당자·상태"
+    return card_text("code/chat/card/linear-options", "Linear 프로젝트·담당자·상태")

@@ -71,9 +71,13 @@ class ChatReferences:
             self.names[label] = text.strip()
         return label
 
-    def screen_name(self, label: str) -> str:
+    def screen_name(self, label: str, *, kinds: Mapping[str, str] | None = None) -> str:
         """화면에서 그 번호 대신 쓸 말입니다. 이름을 모르면 종류 이름입니다."""
-        return self.names.get(label) or self.proposal_titles.get(label) or _KINDS[label[:1]]
+        return (
+            self.names.get(label)
+            or self.proposal_titles.get(label)
+            or (kinds if kinds is not None else _KINDS)[label[:1]]
+        )
 
     def resolves(self, label: str) -> bool:
         """답의 표식이 가리키는 번호가 이 표에 있나. 접두사가 표를 고릅니다."""

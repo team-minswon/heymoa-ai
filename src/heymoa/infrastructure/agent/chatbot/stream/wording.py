@@ -6,6 +6,7 @@
 """
 
 import re
+from collections.abc import Mapping
 
 from heymoa.application.services.chat.chat_references import ChatReferences
 
@@ -27,12 +28,14 @@ def count_reference_numbers(text: str, references: ChatReferences) -> int:
     return sum(1 for found in _REFERENCE_NUMBER.findall(text) if references.resolves(found))
 
 
-def rename_reference_numbers(text: str, references: ChatReferences) -> str:
+def rename_reference_numbers(
+    text: str, references: ChatReferences, *, kinds: Mapping[str, str] | None = None
+) -> str:
     """번호표에 있는 근거 번호를 화면 이름으로 바꿉니다. 「N95」·「E2E」처럼 표에 없는 꼴은 그대로 둡니다."""
 
     def swap(match: re.Match[str]) -> str:
         label = match.group(0)
-        return references.screen_name(label) if references.resolves(label) else label
+        return references.screen_name(label, kinds=kinds) if references.resolves(label) else label
 
     return _REFERENCE_NUMBER.sub(swap, text)
 

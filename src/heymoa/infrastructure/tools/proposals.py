@@ -25,6 +25,7 @@ from heymoa.domain.exceptions import ContextUnavailableError
 from heymoa.domain.value_objects.search import NoteScopeVo
 from heymoa.infrastructure.rendering import proposals
 from heymoa.infrastructure.runtime import AgentContext
+from heymoa.infrastructure.tools.card_texts import card_text
 from heymoa.infrastructure.tools.catalog import ToolDeps
 from heymoa.infrastructure.tools.proposal_results import render_found
 from heymoa.infrastructure.tools.result import (
@@ -206,7 +207,13 @@ def summarize_open(args: Mapping[str, Any], references: ChatReferences) -> str:
     handle = references.proposals.item_at(args.get("item"))
     label = references.proposals.label_of(handle) if handle is not None else ""
     title = references.proposal_titles.get(label)
-    return f"{to_one_line(title)} 바뀐 과정 보기" if title else "요약이 바뀐 과정 보기"
+    return (
+        card_text("code/chat/card/summary-history", "{title} 바뀐 과정 보기").format(
+            title=to_one_line(title)
+        )
+        if title
+        else card_text("code/chat/card/summary-history-unnamed", "요약이 바뀐 과정 보기")
+    )
 
 
 def target_open(args: Mapping[str, Any], references: ChatReferences) -> ToolTarget | None:
@@ -217,7 +224,11 @@ def target_open(args: Mapping[str, Any], references: ChatReferences) -> ToolTarg
 
 def summarize_search(args: Mapping[str, Any]) -> str:
     asked = to_queries(args.get("queries"))
-    return f'요약 찾기 · "{" / ".join(asked)}"' if asked else "요약 찾기"
+    return (
+        f'{card_text("code/chat/card/summary-search", "요약 찾기")} · "{" / ".join(asked)}"'
+        if asked
+        else card_text("code/chat/card/summary-search", "요약 찾기")
+    )
 
 
 def target_search(args: Mapping[str, Any], references: ChatReferences) -> ToolTarget | None:

@@ -12,6 +12,7 @@ from langchain_core.tools import BaseTool
 from langgraph.checkpoint.base import BaseCheckpointSaver
 
 from heymoa.application.policies.chat import ResolvedProfile
+from heymoa.application.services.chat.plan import UNAVAILABLE
 from heymoa.domain.entities.chat import ChatTurn
 from heymoa.infrastructure.agent.chatbot import explorers, orchestrator, providers
 from heymoa.infrastructure.agent.chatbot.branches import (
@@ -96,7 +97,13 @@ def build_agent_graph(
         workers = {
             name: explore.build_todo_graph(label_of(name), loop) for name, loop in loops.items()
         }
-        branches.append(plan.build_branch(workers, profile.plan))
+        branches.append(
+            plan.build_branch(
+                workers,
+                profile.plan,
+                unavailable=deps.phrases.get("code/chat/plan/unavailable", UNAVAILABLE),
+            )
+        )
     if direct:
         duplicate = _prompt_text(prompts, DUPLICATE_PROMPT)
         branches.append(direct_tools.build_branch(direct, catalog, duplicate, refused))

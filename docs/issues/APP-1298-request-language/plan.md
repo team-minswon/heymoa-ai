@@ -152,6 +152,12 @@ flowchart LR
 
 ### 6. 채팅 화면의 영어 문구
 
+- 구현 중 확인(10-27): 승인 노드는 카탈로그의 카드 생성 문맥이 끝난 뒤 `summary_of`를 부른다. `providers/nodes/approval.py`에서 카탈로그 문구를 선택 인자로 넘겨 일괄 승인 건수도 영어로 만든다.
+
+- 구현 중 확인(10-27): 전체 카탈로그를 확인하니 `tools/heymoa/reads.py`의 단계 카드 18개도 `op.label`을 한국어로 내보낸다. 모델용 결과 본문은 그대로 두고 `summarize_read`·`describe_read`에서 이 카드 머리만 `code/chat/card/read/*`로 고른다.
+
+- 구현 중 확인(10-27): `rendering/plan.py`의 완료 진행 줄도 한국어 상태 이름을 직접 사용한다. 이 함수에 선택 문구 인자를 더해 `code/chat/plan/status/*`를 사용하고 기본 한국어 상수는 유지한다. 앞 표에서 이 파일이 빠졌다는 설명보다 이 보정을 우선한다.
+
 - 바꾸는 것:
   - 도구 카드: 카탈로그가 `phrases`를 받고 `summarize_call`·`card_call`이 문맥 변수로 넘긴다. 도구 본문은 리터럴만 `card_text`로 감싼다.
   - 진행 줄: 영어 runner의 정책에 5단계가 채운 값이 든다.

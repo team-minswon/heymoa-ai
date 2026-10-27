@@ -13,6 +13,7 @@ from heymoa.application.services.rank_fusion import fuse_lists
 from heymoa.domain.exceptions import ContextUnavailableError
 from heymoa.domain.value_objects.search import NoteScopeVo
 from heymoa.infrastructure.runtime import AgentContext
+from heymoa.infrastructure.tools.card_texts import card_text
 from heymoa.infrastructure.tools.catalog import ToolDeps
 from heymoa.infrastructure.tools.result import (
     ToolResult,
@@ -97,7 +98,11 @@ def _render_found(
 
 def _summarize_search(args: Mapping[str, Any]) -> str:
     asked = to_queries(args.get("queries"))
-    return f'안건 찾기 · "{" / ".join(asked)}"' if asked else "안건 찾기"
+    return (
+        f'{card_text("code/chat/card/agenda-search", "안건 찾기")} · "{" / ".join(asked)}"'
+        if asked
+        else card_text("code/chat/card/agenda-search", "안건 찾기")
+    )
 
 
 def tool_specs(limits: RenderingLimits) -> tuple[ToolSpec, ...]:

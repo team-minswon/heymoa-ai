@@ -135,6 +135,7 @@ class TurnFailed:
     """이 뒤로 스트림이 끝납니다. `TurnFinished`는 오지 않습니다."""
 
     cause: DomainError
+    message: str | None = None
 
 
 type TurnEvent = (
