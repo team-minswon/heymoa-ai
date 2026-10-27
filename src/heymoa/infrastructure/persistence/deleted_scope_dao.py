@@ -14,6 +14,10 @@ from heymoa.infrastructure.persistence.checkpoints.records import (
 from heymoa.infrastructure.persistence.checkpoints.turn_fence import close_chat_fence
 from heymoa.infrastructure.persistence.database.base_dao import BaseDao, transactional
 from heymoa.infrastructure.persistence.database.transaction import current_session
+from heymoa.infrastructure.persistence.search.records.meeting_record_item import (
+    MeetingRecordItemRecord,
+    MeetingRecordVersionRecord,
+)
 from heymoa.infrastructure.persistence.search.records.project_knowledge_item import (
     ProjectKnowledgeItemRecord,
     ProjectKnowledgeVersionRecord,
@@ -32,24 +36,31 @@ _UNSYNCED = {"synchronize_session": False}
 class DeletedScopeDao(BaseDao, DeletedScopeRepository):
     @transactional()
     def delete_project(self, project_id: Tsid) -> int:
+        """지식 색인과 회의록 항목 색인(APP-1462)을 지우고, 두 판 표에 삭제 표식을 남깁니다."""
         session = current_session()
-        version = ProjectKnowledgeVersionRecord
-        statement = insert(version).values(
-            project_id=str(project_id),
-            approval_version=None,
-            replacing_version=DELETED_PROJECT_VERSION,
-        )
-        session.execute(
-            statement.on_conflict_do_update(
-                index_elements=[version.project_id],
-                set_={"approval_version": None, "replacing_version": DELETED_PROJECT_VERSION},
+        deleted = 0
+        for version, item in (
+            (ProjectKnowledgeVersionRecord, ProjectKnowledgeItemRecord),
+            (MeetingRecordVersionRecord, MeetingRecordItemRecord),
+        ):
+            statement = insert(version).values(
+                project_id=str(project_id),
+                approval_version=None,
+                replacing_version=DELETED_PROJECT_VERSION,
             )
-        )
-        item = ProjectKnowledgeItemRecord
-        deleted = session.execute(
-            delete(item).where(item.project_id == str(project_id)), execution_options=_UNSYNCED
-        )
-        return _rowcount(deleted)
+            session.execute(
+                statement.on_conflict_do_update(
+                    index_elements=[version.project_id],
+                    set_={"approval_version": None, "replacing_version": DELETED_PROJECT_VERSION},
+                )
+            )
+            deleted += _rowcount(
+                session.execute(
+                    delete(item).where(item.project_id == str(project_id)),
+                    execution_options=_UNSYNCED,
+                )
+            )
+        return deleted
 
     @transactional()
     def delete_chat(self, chat_id: Tsid) -> int:
