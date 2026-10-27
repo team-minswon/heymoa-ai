@@ -2,6 +2,7 @@
 
 import json
 from collections import defaultdict
+from collections.abc import Mapping
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict
@@ -40,9 +41,11 @@ class RelateChecks(BaseModel):
         return any(check.number not in numbers for check in self.checks)
 
 
-def render_relate_request(request: RelateRequestDto) -> str:
+def render_relate_request(
+    request: RelateRequestDto, *, labels: Mapping[str, str] | None = None
+) -> str:
     """후보마다 출발·도착 명제를 직접 보여 주고 같은 인용문은 참조로 공유합니다."""
-    labels = {str(p.id): f"P{n}" for n, p in enumerate(request.proposals, start=1)}
+    proposal_labels = {str(p.id): f"P{n}" for n, p in enumerate(request.proposals, start=1)}
     quotes = {
         quote: f"Q{n}"
         for n, quote in enumerate(
@@ -51,7 +54,7 @@ def render_relate_request(request: RelateRequestDto) -> str:
     }
     props = {
         str(p.id): {
-            "id": labels[str(p.id)],
+            "id": proposal_labels[str(p.id)],
             "kind": p.kind,
             "content": p.content,
             "quote": quotes[p.evidence_text],
@@ -67,7 +70,7 @@ def render_relate_request(request: RelateRequestDto) -> str:
                 "field": field,
                 "s": props[candidate.edge.source],
                 "t": props[candidate.edge.target],
-                "check": _CHECKS[field],
+                "check": _CHECKS[field] if labels is None else labels[f"code/live/check/{field}"],
             }
         )
     return json.dumps(

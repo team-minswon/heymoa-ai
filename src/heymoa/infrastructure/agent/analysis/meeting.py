@@ -1,6 +1,6 @@
 import asyncio
 import logging
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Mapping
 from contextlib import AbstractAsyncContextManager, nullcontext
 from typing import Any
 
@@ -37,6 +37,7 @@ from heymoa.application.policies.meeting_analysis import (
     require_input_budget,
 )
 from heymoa.application.services.failure_sites import failure_where
+from heymoa.domain.value_objects.language import Language
 from heymoa.infrastructure.agent.analysis.meeting_links import (
     agenda_link_output,
     link_candidate_output,
@@ -48,6 +49,7 @@ from heymoa.infrastructure.agent.analysis.outputs.assignment import AssignmentOu
 from heymoa.infrastructure.agent.analysis.outputs.prose import MeetingOverviewOutput, prose_output
 from heymoa.infrastructure.agent.analysis.outputs.relation_pairs import relation_pair_output
 from heymoa.infrastructure.llm.failures import FailureKind, translate
+from heymoa.infrastructure.llm.localized_schema import localize_schema, restore_labels
 from heymoa.infrastructure.llm.prompts import PromptSource, call_linked
 from heymoa.infrastructure.llm.registry import ModelRegistry
 from heymoa.infrastructure.llm.template import assemble
@@ -85,11 +87,13 @@ class LangChainMeetingGenerator:
         *,
         summary: SummaryPhrases,
         call_limit: AbstractAsyncContextManager[object] | None = None,
+        phrases: Mapping[str, str] | None = None,
     ) -> None:
         self._policy = policy
         self._models = models
         self._prompts = prompts
         self._summary = summary
+        self._labels = (phrases or {}) if summary.language is Language.EN else None
         self._call_limit = call_limit if call_limit is not None else nullcontext()
 
     async def generate_assignments(
@@ -109,7 +113,7 @@ class LangChainMeetingGenerator:
         self, inputs: LinkCandidateInputDto, run_id: Tsid
     ) -> tuple[LinkHypothesisDraftDto, ...]:
         return await self._generate(
-            render_link_candidates(inputs),
+            render_link_candidates(inputs, labels=self._labels),
             self._policy.meeting_links.candidate,
             link_candidate_output(len(inputs.proposals), len(inputs.past)),
             AnalysisRegion.RELATIONS,
@@ -122,7 +126,7 @@ class LangChainMeetingGenerator:
         self, inputs: LinkVerifyInputDto, run_id: Tsid
     ) -> tuple[LinkAnswerDraftDto, ...]:
         return await self._generate(
-            render_link_verify(inputs),
+            render_link_verify(inputs, labels=self._labels),
             self._policy.meeting_links.verify,
             relation_pair_output(len(inputs.hypotheses)),
             AnalysisRegion.RELATIONS,
@@ -135,7 +139,7 @@ class LangChainMeetingGenerator:
         self, inputs: AgendaLinkInputDto, run_id: Tsid
     ) -> tuple[AgendaLinkDraftDto, ...]:
         return await self._generate(
-            render_agenda_link(inputs),
+            render_agenda_link(inputs, labels=self._labels),
             self._policy.meeting_links.agenda,
             agenda_link_output(inputs),
             AnalysisRegion.SUMMARY,
@@ -148,7 +152,7 @@ class LangChainMeetingGenerator:
         self, inputs: RelationPairsDto, run_id: Tsid
     ) -> tuple[LinkAnswerDraftDto, ...]:
         return await self._generate(
-            render_relation_pairs(inputs),
+            render_relation_pairs(inputs, labels=self._labels),
             self._policy.meeting_links.pairs,
             relation_pair_output(len(inputs.pairs)),
             AnalysisRegion.RELATIONS,
@@ -192,6 +196,11 @@ class LangChainMeetingGenerator:
         convert: Callable[[T], R],
     ) -> R:
         """`call` 은 호출 하나의 이름입니다. 한 영역 안의 호출 여럿을 지표·trace 가 이것으로 가릅니다."""
+        localized = (
+            localize_schema(schema.__name__, schema.model_json_schema(), self._labels)
+            if self._labels is not None
+            else None
+        )
         with measure(f"meeting_{call}", str(run_id)) as metrics:
             try:
                 require_input_budget(rendered, self._policy)
@@ -203,7 +212,8 @@ class LangChainMeetingGenerator:
                         region,
                         call,
                         run_id,
-                        _output_reader(schema, convert, metrics.record_usage),
+                        _output_reader(schema, convert, metrics.record_usage, localized=localized),
+                        output_schema=localized,
                     )
             except asyncio.CancelledError:
                 metrics.outcome = ABORTED
@@ -232,6 +242,8 @@ class LangChainMeetingGenerator:
         call: str,
         run_id: Tsid,
         read_output: Callable[[Any], R],
+        *,
+        output_schema: dict[str, Any] | None = None,
     ) -> R:
         # SDK가 숨겨서 반복하지 않게 하고, YAML에 드러난 예산만 사용합니다.
         model = self._models.chat_model(spec, max_retries=0)
@@ -239,7 +251,12 @@ class LangChainMeetingGenerator:
         prompt = await self._prompts.resolve(spec.prompt)
         config["metadata"] = {**config["metadata"], "prompt_version": prompt.version}
         runnable = model.with_structured_output(
-            {"name": schema.__name__, "schema": schema.model_json_schema()},
+            {
+                "name": schema.__name__,
+                "schema": output_schema
+                if output_schema is not None
+                else schema.model_json_schema(),
+            },
             method="json_schema",
             include_raw=True,
         )
@@ -313,6 +330,8 @@ def _output_reader[T: BaseModel, R](
     schema: type[T],
     convert: Callable[[T], R],
     report_usage: Callable[[Any, str | None], None],
+    *,
+    localized: dict[str, Any] | None = None,
 ) -> Callable[[Any], R]:
     def read(response: Any) -> R:
         raw = response.get("raw") if isinstance(response, dict) else None
@@ -321,18 +340,22 @@ def _output_reader[T: BaseModel, R](
             metadata = getattr(raw, "response_metadata", {})
             if metadata.get("model_provider") == "openai" and metadata.get("status") != "completed":
                 raise ValueError("회의 모델 응답이 끝까지 도착하지 않았습니다")
-            return convert(_parse(response, schema))
+            return convert(_parse(response, schema, localized=localized))
         except ValueError as error:
             raise OutputParserException("회의 모델 출력을 검증하지 못했습니다.") from error
 
     return read
 
 
-def _parse[T: BaseModel](response: Any, schema: type[T]) -> T:
+def _parse[T: BaseModel](
+    response: Any, schema: type[T], *, localized: dict[str, Any] | None = None
+) -> T:
     parsed = response.get("parsed") if isinstance(response, dict) else None
     if isinstance(response, dict) and response.get("parsing_error") is not None:
         raise ValueError("영역 구조화 출력을 읽지 못했습니다")
     if isinstance(parsed, dict):
+        if localized is not None:
+            parsed = restore_labels(parsed, schema.model_json_schema(), localized)
         parsed = schema.model_validate(parsed)
     if isinstance(parsed, schema):
         return parsed

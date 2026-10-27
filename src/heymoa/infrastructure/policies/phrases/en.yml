@@ -516,3 +516,90 @@ chat/tool/handoff_heymoa/parameters.properties.target: "The target. Write the te
 chat/tool/handoff_heymoa/parameters.properties.task: "The task. Spell out what to create or change (title, body, assignee, due date)."
 chat/tool/handoff_heymoa/parameters.properties.expected: "The expected result. Write in one line what should come back."
 chat/tool/handoff_heymoa/parameters.properties.background: "Background summary. Carry over, in a few lines, only the meeting content the task needs."
+
+# 분석·실시간 입력과 구조화 출력의 영어 문구입니다.
+code/meeting/schema/AssignmentOutput/$defs/ActionAssignmentOutput/description: The assignee and due date
+  for one action item. Use null for values that cannot be determined.
+code/meeting/schema/AssignmentOutput/$defs/ActionAssignmentOutput/properties/action_item/description: The
+  number of action item T#
+code/meeting/schema/AssignmentOutput/$defs/ActionAssignmentOutput/properties/due/description: A YYYY-MM-DD
+  date. Resolve relative dates using analysis_date as today.
+code/meeting/schema/AssignmentOutput/$defs/ActionAssignmentOutput/properties/citations/description: The
+  utterance numbers used as evidence
+code/meeting/schema/AssignmentOutput/$defs/AssigneeOutput/description: One assignee. For someone who spoke,
+  use their speakers number in speaker. For a participant who did not speak, use their participants number
+  in participant. Set the other field to null.
+code/meeting/schema/AssignmentOutput/description: One assignee and due date per action item.
+code/meeting/schema/RelationPairOutput/$defs/RelationPairAnswer/properties/same_target/enum/예: 'yes'
+code/meeting/schema/RelationPairOutput/$defs/RelationPairAnswer/properties/same_target/enum/아니오: 'no'
+code/meeting/schema/RelationPairOutput/$defs/RelationPairAnswer/properties/same_target/enum/모름: unknown
+code/meeting/schema/RelationPairOutput/$defs/RelationPairAnswer/properties/team_decided/enum/예: 'yes'
+code/meeting/schema/RelationPairOutput/$defs/RelationPairAnswer/properties/team_decided/enum/아니오: 'no'
+code/meeting/schema/RelationPairOutput/$defs/RelationPairAnswer/properties/team_decided/enum/모름: unknown
+code/meeting/schema/RelationPairOutput/$defs/RelationPairAnswer/properties/incompatible/enum/예: 'yes'
+code/meeting/schema/RelationPairOutput/$defs/RelationPairAnswer/properties/incompatible/enum/아니오: 'no'
+code/meeting/schema/RelationPairOutput/$defs/RelationPairAnswer/properties/incompatible/enum/모름: unknown
+code/meeting/schema/RelationPairOutput/$defs/RelationPairAnswer/properties/replaces/enum/예: 'yes'
+code/meeting/schema/RelationPairOutput/$defs/RelationPairAnswer/properties/replaces/enum/아니오: 'no'
+code/meeting/schema/RelationPairOutput/$defs/RelationPairAnswer/properties/replaces/enum/모름: unknown
+code/meeting/schema/RelationPairOutput/$defs/RelationPairAnswer/properties/cancels/enum/예: 'yes'
+code/meeting/schema/RelationPairOutput/$defs/RelationPairAnswer/properties/cancels/enum/아니오: 'no'
+code/meeting/schema/RelationPairOutput/$defs/RelationPairAnswer/properties/cancels/enum/모름: unknown
+code/meeting/schema/RelationPairOutput/$defs/RelationPairAnswer/properties/closed/enum/예: 'yes'
+code/meeting/schema/RelationPairOutput/$defs/RelationPairAnswer/properties/closed/enum/아니오: 'no'
+code/meeting/schema/RelationPairOutput/$defs/RelationPairAnswer/properties/closed/enum/모름: unknown
+code/meeting/schema/RelationPairOutput/$defs/RelationPairAnswer/properties/continues/enum/예: 'yes'
+code/meeting/schema/RelationPairOutput/$defs/RelationPairAnswer/properties/continues/enum/아니오: 'no'
+code/meeting/schema/RelationPairOutput/$defs/RelationPairAnswer/properties/continues/enum/모름: unknown
+code/meeting/schema/LinkCandidateOutput/$defs/LinkCandidateItemOutput/properties/c/enum/없음: none
+code/meeting/schema/LinkCandidateOutput/$defs/LinkCandidateItemOutput/properties/c/const/없음: none
+code/meeting/schema/LinkCandidateOutput/$defs/LinkCandidateItemOutput/properties/fate/enum/대체: supersedes
+code/meeting/schema/LinkCandidateOutput/$defs/LinkCandidateItemOutput/properties/fate/enum/충돌: conflicts
+code/meeting/schema/LinkCandidateOutput/$defs/LinkCandidateItemOutput/properties/fate/enum/취소: cancels
+code/meeting/schema/LinkCandidateOutput/$defs/LinkCandidateItemOutput/properties/fate/enum/해결: resolves
+code/meeting/schema/LinkCandidateOutput/$defs/LinkCandidateItemOutput/properties/fate/enum/이어짐: succeeds
+code/meeting/schema/LinkCandidateOutput/$defs/LinkCandidateItemOutput/properties/fate/enum/새항목: new
+code/meeting/schema/AgendaLinkOutput/$defs/AgendaLinkPairOutput/properties/grade/enum/바로 앞 단계: immediate_predecessor
+code/meeting/schema/AgendaLinkOutput/$defs/AgendaLinkPairOutput/properties/grade/enum/이른 단계: earlier_stage
+code/meeting/schema/AgendaLinkOutput/$defs/AgendaLinkPairOutput/properties/grade/enum/무관: unrelated
+code/meeting/input/approved_heading: '[Project items · current approved revision]'
+code/meeting/input/past_heading: '[Propositions from all earlier meetings]'
+code/meeting/input/current_heading: '[Current meeting propositions]'
+code/meeting/input/evidence: Evidence
+code/meeting/input/search_candidates: Retrieved candidates
+code/meeting/input/hypothesis: Hypothesized relation
+code/meeting/input/current_proposal: Current meeting proposition
+code/meeting/input/approved_item: Project item
+code/meeting/input/past_proposal: Earlier meeting proposition
+code/meeting/input/candidates: Candidates
+code/meeting/input/agenda_pool: '[Candidate agendas]'
+code/meeting/input/agenda_current: '[Current agendas]'
+code/meeting/input/chains: '[Existing chains]'
+code/meeting/input/agenda_order: Meeting {meeting_order} · agenda {ordinal}
+code/meeting/input/date: Date
+code/meeting/input/title: Title
+code/meeting/input/conclusion: Conclusion
+code/meeting/input/open_question: Open question
+code/meeting/input/pair_hypothesis: Candidate hypothesis
+code/meeting/input/earlier_item: Earlier item
+code/meeting/input/later_proposal: Later proposition [current meeting]
+code/meeting/input/origin_approved: '[Project item]'
+code/meeting/input/origin_current: '[Earlier proposition in the current meeting]'
+code/meeting/input/started: started
+code/meeting/input/origin_past: '[Earlier meeting{date}]'
+code/meeting/input/fate/SUPERSEDES: supersedes
+code/meeting/input/fate/CONFLICTS_WITH: conflicts
+code/meeting/input/fate/CANCELS: cancels
+code/meeting/input/fate/RESOLVES: resolves
+code/meeting/input/fate/SUCCEEDS: succeeds
+code/meeting/input/fate/NEW: new
+code/live/check/supports: Does s provide an actual need for the goal, a benefit of the choice, or factual
+  evidence for t?
+code/live/check/challenges: Is s an actual counterexample or risk to t's claim or proposed choice itself?
+code/live/check/explains: Is s the cause of the phenomenon that actually occurred in t?
+code/live/check/addresses: Does s answer or respond to t's actual question or issue?
+code/live/check/implements: Does the direct work in s carry out an actual part of what t decided?
+code/live/check/details: Does the more specific s add a new value, condition, or method within the same
+  scope as the broader t?
+code/live/check/updates: Does s report the actual progress, result, failure, or lack of a start on that
+  very t up to now?
