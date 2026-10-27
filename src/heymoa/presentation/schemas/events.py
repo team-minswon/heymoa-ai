@@ -276,7 +276,7 @@ class ErrorEvent(Event):
     @classmethod
     def of(cls, event: Any) -> Self:
         """실패 종류를 계약의 코드로 옮깁니다. 그 표는 `policies/failures.py`가 갖습니다."""
-        return cls(code=code_of(event.cause), message=str(event.cause) or FAILED)
+        return cls(code=code_of(event.cause), message=event.message or str(event.cause) or FAILED)
 
 
 AnyChatEvent = (

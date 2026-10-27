@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from heymoa.application.dto.agendas import SettleProposalDto
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.policies.relations import RelationRule
+from heymoa.domain.value_objects.language import Language
 from heymoa.domain.value_objects.proposal import ProposalKind
 from heymoa.domain.value_objects.relation_lifecycle import (
     EndpointChange,
@@ -78,6 +79,7 @@ class RelateRequestDto:
     proposals: tuple[SettleProposalDto, ...]
     candidates: tuple[RelateCandidateDto, ...]
     new: tuple[Tsid, ...] = ()
+    language: Language = Language.KO
 
 
 @dataclass(frozen=True, slots=True)

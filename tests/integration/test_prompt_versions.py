@@ -86,3 +86,34 @@ async def test_활성화_문장_수는_이름_수와_상관없다(prompts: Promp
     await prompts.activate_prompts({f"name/{i}": f"지시 {i}" for i in range(5)}, COMMIT)
     event.remove(prompts.database.engine, "before_cursor_execute", count)
     assert len(statements) == single
+
+
+async def test_영어_등록은_한국어_활성_버전과_이력을_유지합니다(prompts: PromptVersionDao) -> None:
+    await prompts.activate_prompts({"chat/note": "한국어 지시"}, COMMIT)
+    before = await prompts.load_catalog()
+    await prompts.activate_prompts(
+        {"chat/note": "한국어 지시", "en:chat/note": "English instructions"}, "b" * 40
+    )
+    after = await prompts.load_catalog()
+    korean_before = (
+        before.active["chat/note"],
+        [row for row in before.versions if row.name == "chat/note"],
+        [row for row in before.activations if row.name == "chat/note"],
+    )
+    korean_after = (
+        after.active["chat/note"],
+        [row for row in after.versions if row.name == "chat/note"],
+        [row for row in after.activations if row.name == "chat/note"],
+    )
+    assert korean_after == korean_before
+
+
+async def test_영어_DB_활성_본문을_접두사_원천으로_읽습니다(prompts: PromptVersionDao) -> None:
+    from heymoa.infrastructure.container.adapters import build_prompts
+
+    await prompts.activate_prompts(
+        {"chat/note": "한국어 지시", "en:chat/note": "English instructions"}, COMMIT
+    )
+    source = build_prompts(prompts, {"chat/note": "English YAML"}, prefix="en:")
+    resolved = await source.resolve("chat/note")
+    assert (resolved.name, resolved.text) == ("en:chat/note", "English instructions")

@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>APP-1298 · 한국어와 영어 실행 구성</title>
+<style>
+body{margin:0;background:#f4f5f0;color:#202c32;font:17px/1.7 system-ui,sans-serif}main{max-width:980px;margin:auto;padding:56px 24px}h1{font-size:38px;line-height:1.25;letter-spacing:-1px}h2{font-size:23px;margin-top:40px}.tag{color:#506e60;font-size:14px;font-weight:700}.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}.card{background:#fff;border:1px solid #dce3db;border-radius:14px;padding:22px}.flow{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:24px;background:#e6eee7;border-radius:14px}.node{background:white;padding:14px 20px;border-radius:9px}code{font-size:14px;background:#e7ebe7;padding:2px 5px;border-radius:4px}table{border-collapse:collapse;width:100%;background:white}th,td{text-align:left;vertical-align:top;padding:15px;border-bottom:1px solid #dce3db}footer{margin-top:36px;color:#5a6665;font-size:14px}@media(max-width:700px){.cards{grid-template-columns:1fr}h1{font-size:29px}main{padding-top:30px}}
+</style>
+<main>
+<div class="tag">APP-1298 / APP-1299 · 한국어 · 영어</div>
+<h1>대화와 회의가 정한 언어로<br>AI 결과를 제공합니다.</h1>
+<p>서버가 언어를 고정하고 AI가 해당 언어의 지시문과 화면 문구를 선택합니다. 언어가 없는 기존 요청은 한국어로 처리합니다.</p>
+<div class="cards">
+<div class="card"><strong>채팅</strong><p>첫 메시지의 계정 언어를 대화에 고정합니다. 승인 재개에도 같은 언어를 사용합니다. 기존 대화는 한국어를 유지합니다.</p></div>
+<div class="card"><strong>회의</strong><p>최초 시작자의 언어를 회의에 고정합니다. 회의 분석 본문과 실시간 snapshot으로 전달합니다.</p></div>
+<div class="card"><strong>실행</strong><p>기동 때 두 언어의 구성을 준비합니다. 요청마다 해당 구성을 선택하며 공유 객체의 언어를 바꾸지 않습니다.</p></div>
+</div>
+<h2>언어가 전달되는 흐름입니다.</h2>
+<div class="flow"><div class="node">서버의 고정 언어</div><span>→</span><div class="node">본문 <code>language</code></div><span>→</span><div class="node">한국어 / 영어 구성 선택</div><span>→</span><div class="node">결과 · 카드 · 진행 안내</div></div>
+<h2>기존 결과와 계약을 지킵니다.</h2>
+<table>
+<tr><th>경계</th><th>적용한 규칙</th></tr>
+<tr><td>한국어</td><td>기존 문구와 프롬프트 이름을 유지합니다. 언어를 생략하면 한국어를 선택합니다.</td></tr>
+<tr><td>영어</td><td>DB 이름은 <code>en:</code>으로 구분합니다. 필수 번역이 빠지면 기동에 실패하며 한국어로 조용히 대체하지 않습니다.</td></tr>
+<tr><td>분석 계약</td><td>언어는 <code>inputs</code> 밖에 전달합니다. 기존 <code>input_version</code>은 바뀌지 않습니다. 출력의 정본 enum 값은 경계에서 복원합니다.</td></tr>
+<tr><td>검증</td><td>한국어·영어 채팅, 승인 재개, 회의 분석, 실시간 처리를 실제 server와 AI 컨테이너로 왕복합니다. 자세한 명령·결과·이미지 ID는 같은 폴더의 <code>review.md</code>에 기록합니다.</td></tr>
+<tr><td>평가 의존성</td><td>Ragas의 사용 중단 API를 교체했습니다. 로컬 HTTP 대역으로 배선을 확인하며 유료 품질 재측정과 과거 점수 비교는 포함하지 않습니다.</td></tr>
+</table>
+<h2>배포는 AI가 먼저입니다.</h2>
+<p>문서 계약 → AI 수신 호환성과 영어 구성 → 서버 언어 전달 순서로 적용합니다. 되돌릴 때는 서버를 먼저 되돌립니다. 노트 삭제 재연결과 프로젝트 분석은 한국어를 유지합니다.</p>
+<footer>이 파일은 외부 자원 없이 열 수 있습니다. 실제 검증 범위와 남은 개선 의견은 review.md를 확인해 주세요.</footer>
+</main>
+</html>

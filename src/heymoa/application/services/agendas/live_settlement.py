@@ -12,7 +12,7 @@ from heymoa.application.interfaces.agendas import AgendaIndex, AgendaSettler, No
 from heymoa.application.interfaces.live.runs import LiveRuns
 from heymoa.application.policies.agendas import AgendaSettlePolicy
 from heymoa.application.services.agendas.inputs import build_fresh_request, build_settle_request
-from heymoa.application.services.agendas.live_inputs import TranscriptTexts, load_live_proposals
+from heymoa.application.services.agendas.live_inputs import TranscriptTexts, load_live_inputs
 from heymoa.application.services.agendas.resolve import to_note_agendas
 
 __all__ = ["LiveAgendaSettlement"]
@@ -61,10 +61,11 @@ class LiveAgendaSettlement:
     async def settle(self, note: DueNoteDto) -> NoteAgendasDto | None:
         """직전 안건 행과 열린 명제로 확정합니다. 명제가 없거나 빈 답이면 None 입니다."""
         prior = await self._agendas.load_agendas(note.note_id)
-        proposals = await load_live_proposals(self._runs, self._texts, note)
+        proposals, language = await load_live_inputs(self._runs, self._texts, note)
         if not proposals:
             return None
         request, numbering = build_settle_request(prior, proposals, self._policy)
+        request = replace(request, language=language)
         answer = await self._settler.settle_agendas(request, str(note.note_id))
         if answer is None:
             return None
@@ -77,12 +78,12 @@ class LiveAgendaSettlement:
         직전 안건 id 는 결과를 풀 때 소속 겹침으로 잇습니다.
         """
         prior = await self._agendas.load_agendas(note.note_id)
-        proposals = await load_live_proposals(self._runs, self._texts, note)
+        proposals, language = await load_live_inputs(self._runs, self._texts, note)
         if not proposals:
             return None
         lines = await self._texts.load_texts(note.note_id, note.watermark_sequence)
         fresh, numbering = build_fresh_request(proposals)
-        request = replace(fresh, transcript=tuple(sorted(lines.items())))
+        request = replace(fresh, transcript=tuple(sorted(lines.items())), language=language)
         answer = await self._closing_settler.settle_agendas(request, str(note.note_id))
         if answer is None:
             return None

@@ -30,6 +30,7 @@ __all__ = [
     "TIMEOUT",
     "TITLE_UNAVAILABLE",
     "code_of",
+    "failure_codes",
 ]
 
 NOT_FOUND = "NOT_FOUND"
@@ -70,6 +71,10 @@ _CODES: tuple[tuple[type[DomainError], str], ...] = (
     (CapacityError, CAPACITY),
     (TitleUnavailableError, TITLE_UNAVAILABLE),
 )
+
+
+def failure_codes() -> frozenset[str]:
+    return frozenset({INTERNAL, *(code for _, code in _CODES)})
 
 
 def code_of(exc: BaseException) -> str:

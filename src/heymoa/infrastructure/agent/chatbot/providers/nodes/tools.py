@@ -86,7 +86,11 @@ def build_tools_node(
             return refuse_call(call, UNPREPARED, status="error")
         if catalog.is_write(call["name"]) and not _approved(state, call["id"]):
             context.metrics.record_write(str(call["name"]), "rejected")
-            return refuse_call(call, await rejection(), shown=REJECTED_SHOWN)
+            return refuse_call(
+                call,
+                await rejection(),
+                shown=deps.phrases.get("code/chat/card/rejected", REJECTED_SHOWN),
+            )
         blocked = guard(dict(call), state.get(PROVIDER_MESSAGES, []))
         if blocked is not None:
             return refuse_call(call, blocked, status="error")

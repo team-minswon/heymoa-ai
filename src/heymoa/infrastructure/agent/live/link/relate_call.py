@@ -2,6 +2,7 @@
 
 import asyncio
 import logging
+from collections.abc import Mapping
 from typing import Any
 
 from langchain_core.messages import HumanMessage
@@ -53,6 +54,8 @@ class LangChainRelationLinker:
         models: ModelRegistry,
         prompts: PromptSource,
         references: UnknownReferenceObserver | None = None,
+        *,
+        labels: Mapping[str, str] | None = None,
     ) -> None:
         """
         Args:
@@ -64,13 +67,14 @@ class LangChainRelationLinker:
         self._prompts = prompts
         self._references = references or UnknownReferenceObserver()
         self._references.register_call(_CACHE_CALL)
+        self._labels = labels
 
     async def link_relations(
         self, request: RelateRequestDto, run_key: str
     ) -> RelateAnswerDto | None:
         if not request.candidates:
             return RelateAnswerDto(())
-        rendered = render_relate_request(request)
+        rendered = render_relate_request(request, labels=self._labels)
         transient: Exception | None = None
         for attempt in range(1, self._attempts + 1):
             try:

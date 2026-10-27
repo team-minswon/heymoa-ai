@@ -12,6 +12,7 @@ from langchain_core.utils.function_calling import convert_to_openai_tool
 from pydantic import BaseModel, ConfigDict, Field
 
 from heymoa.application.policies.chat import RenderingLimits
+from heymoa.infrastructure.tools.card_texts import card_text
 from heymoa.infrastructure.tools.catalog import ToolDeps
 from heymoa.infrastructure.tools.spec import ToolSpec, to_one_line
 
@@ -98,21 +99,31 @@ def _summarize(args: Mapping[str, Any]) -> str:
     """
     todos = args.get("todos")
     count = sum(isinstance(each, dict) for each in todos) if isinstance(todos, list) else 0
-    return f"계획 · 할 일 {count}개" if count else "계획"
+    return (
+        card_text("code/chat/card/plan-count", "계획 · 할 일 {count}개").format(count=count)
+        if count
+        else card_text("code/chat/card/plan", "계획")
+    )
 
 
-def plan_lines(todos: Sequence[Mapping[str, Any]]) -> str:
+def plan_lines(
+    todos: Sequence[Mapping[str, Any]], *, phrases: Mapping[str, str] | None = None
+) -> str:
     """할 일 목록을 마크다운 번호 목록으로 씁니다. 완료 줄(`1. 완료 — …`)과 같은 번호입니다."""
-    return "\n".join(f"{at}. {todo_name(each)}" for at, each in enumerate(todos, start=1))
+    return "\n".join(
+        f"{at}. {todo_name(each, phrases=phrases)}" for at, each in enumerate(todos, start=1)
+    )
 
 
 UNTITLED = "할 일"
 """사용자용 한 줄이 없는 할 일입니다. 탐색 agent 에게 준 `goal` 은 화면에 싣지 않습니다."""
 
 
-def todo_name(todo: Mapping[str, Any]) -> str:
+def todo_name(todo: Mapping[str, Any], *, phrases: Mapping[str, str] | None = None) -> str:
     """할 일이 화면에 서는 이름입니다. 계획 카드와 완료 줄이 같은 이름·같은 번호로 서게 둘이 함께 씁니다."""
-    return to_one_line(todo.get("headline")) or UNTITLED
+    return to_one_line(todo.get("headline")) or (phrases or {}).get(
+        "code/chat/card/untitled", UNTITLED
+    )
 
 
 def tool_specs(limits: RenderingLimits) -> tuple[ToolSpec, ...]:

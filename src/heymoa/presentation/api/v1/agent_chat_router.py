@@ -68,6 +68,7 @@ async def send_message(
         chat(payload.to_turn(chat_id), payload.credentials()),
         turn_id=payload.turn_id,
         chat_id=chat_id,
+        language=payload.language,
     )
     return AgentChatAccepted(
         heartbeatSupported=token is not None,
@@ -110,7 +111,9 @@ async def resolve_approval(
         payload.credentials(),
         ApprovalResolutionVo(approval_id, payload.decision),
     )
-    token = await turns.admit(events, turn_id=payload.turn_id, chat_id=chat_id)
+    token = await turns.admit(
+        events, turn_id=payload.turn_id, chat_id=chat_id, language=payload.language
+    )
     return AgentChatAccepted(
         heartbeatSupported=token is not None,
         heartbeatToken=UUID(token) if token is not None else None,

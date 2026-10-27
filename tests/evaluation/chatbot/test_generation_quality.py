@@ -1,28 +1,23 @@
 """생성(답) 품질을 semantic하게 봅니다. substring이 못 잡는 패러프레이즈 환각을 ragas로 잡습니다.
 
-`ragas.metrics`는 deprecated(v1.0 제거 예정)지만 0.4.3에 핀돼 있고, `LangchainLLMWrapper`가
-우리 `build_chat_model`을 그대로 감쌉니다. collections API는 별도 `AsyncOpenAI` 클라이언트를
-요구해 builder 재사용이 안 됩니다. 되돌리는 조건은 spec 결정 1을 보세요.
+Ragas collections API로 채점합니다. API 전환 뒤 점수는 이전 회차와 직접 비교하지 않습니다.
 
 기존 chat eval과 같이 `LLM_API_KEY`가 없으면 통째로 skip합니다.
 """
 
-from collections.abc import Iterator
-from typing import Any
+from collections.abc import AsyncIterator, Iterator
 
 import pytest
-from ragas import SingleTurnSample
-from ragas.embeddings import LangchainEmbeddingsWrapper
-from ragas.llms import LangchainLLMWrapper
-from ragas.metrics import Faithfulness, ResponseRelevancy
+from openai import AsyncOpenAI
+from ragas.llms import llm_factory
+from ragas.metrics.collections import AnswerRelevancy, Faithfulness
 
 from benchmarks.chat.cases import ChatCase, Turn
 from benchmarks.chat.run import TurnRun
-from benchmarks.grading.models.client import build_judge_model
 from heymoa.infrastructure.container import Settings
-from heymoa.infrastructure.llm.embeddings import build_embeddings
 from heymoa.infrastructure.policies.loading import load_policies
 from tests.evaluation.chatbot.golden import CHAT_CASES, CHAT_IDS
+from tests.evaluation.chatbot.judge import RoutedEmbeddings
 from tests.evaluation.chatbot.rules import HALLUCINATION_FLOOR, faithful
 from tests.evaluation.conftest import RunChat
 
@@ -83,42 +78,37 @@ def gen_settings() -> Settings:
     return settings
 
 
-def _judge_model(settings: Settings) -> Any:
-    """**판정자는 튜닝 손잡이에서 떼어냅니다**(APP-236). 그래서 `models.build`를 안 씁니다.
-
-    `llm_reasoning_effort`처럼 **우리가 바꿔가며 재는 값**이 자에도 물리면 자와 대상이
-    함께 움직여서 비교가 무의미해집니다. effort를 낮춘 답을 effort를 낮춘 판정자가 재면
-    점수가 안 떨어질 수 있는데, 그건 답이 좋아서가 아니라 자가 무뎌져서입니다.
-
-    나머지 근거는 `benchmarks/grading/models/client.py`에 있습니다.
-    """
-    return build_judge_model(
-        JUDGE_MODEL,
-        settings.llm.api_key.get_secret_value(),
-        settings.llm.base_url,
-        timeout_seconds=JUDGE_TIMEOUT_SECONDS,
-    )
+@pytest.fixture(scope="session")
+async def judge_client(gen_settings: Settings) -> AsyncIterator[AsyncOpenAI]:
+    """대상의 튜닝과 분리한 판정자를 같은 게이트웨이로 연결합니다."""
+    async with AsyncOpenAI(
+        api_key=gen_settings.llm.api_key.get_secret_value(),
+        base_url=gen_settings.llm.base_url,
+        timeout=JUDGE_TIMEOUT_SECONDS,
+    ) as client:
+        yield client
 
 
 @pytest.fixture(scope="session")
-def faithfulness(gen_settings: Settings) -> Faithfulness:
-    return Faithfulness(llm=LangchainLLMWrapper(_judge_model(gen_settings)))
+def faithfulness(judge_client: AsyncOpenAI) -> Faithfulness:
+    return Faithfulness(llm=llm_factory(JUDGE_MODEL, client=judge_client))
 
 
 @pytest.fixture(scope="session")
-def relevancy(gen_settings: Settings) -> ResponseRelevancy:
-    # AnswerRelevancy는 답에서 역질문을 생성해 원 질문과의 임베딩 유사도를 봅니다. 임베딩이 필요합니다.
-    return ResponseRelevancy(
-        llm=LangchainLLMWrapper(_judge_model(gen_settings)),
-        embeddings=LangchainEmbeddingsWrapper(
-            build_embeddings(
-                load_policies().gateway.embedding,
-                gen_settings.llm.api_key.get_secret_value(),
-                gen_settings.llm.base_url,
-                load_policies().gateway.allowed_providers,
-            )
-        ),
-    )
+async def relevancy(
+    gen_settings: Settings, judge_client: AsyncOpenAI
+) -> AsyncIterator[AnswerRelevancy]:
+    policies = load_policies()
+    spec = policies.gateway.embedding
+    async with AsyncOpenAI(
+        api_key=gen_settings.llm.api_key.get_secret_value(),
+        base_url=gen_settings.llm.base_url,
+        timeout=spec.timeout_seconds,
+    ) as client:
+        yield AnswerRelevancy(
+            llm=llm_factory(JUDGE_MODEL, client=judge_client),
+            embeddings=RoutedEmbeddings(client, spec, policies.gateway.allowed_providers),
+        )
 
 
 def _grounded_turns(case: ChatCase, runs: list[TurnRun]) -> Iterator[tuple[Turn, TurnRun]]:
@@ -177,10 +167,10 @@ async def test_답이_근거에_충실하다(
     """
     runs = await run_chat(case)
     for turn, run in _grounded_turns(case, runs):
-        sample = SingleTurnSample(
+        result = await faithfulness.ascore(
             user_input=turn.user, response=run.answer, retrieved_contexts=run.contexts
         )
-        score = await faithfulness.single_turn_ascore(sample)
+        score = result.value
         print(f"faithfulness {score:.2f}  {case.name} / {turn.user}")  # noqa: T201
         if case.name in SCORED_NOT_GATED:
             continue
@@ -210,21 +200,14 @@ FAITHFULNESS_SEPARATION = 0.4
 
 
 @pytest.mark.skip(reason="결론이 난 검사입니다. 근거와 되살리는 조건은 RELEVANCY_SEPARATION에")
-async def test_relevancy는_한국어에서_자_노릇을_못한다(relevancy: ResponseRelevancy) -> None:
+async def test_relevancy는_한국어에서_자_노릇을_못한다(relevancy: AnswerRelevancy) -> None:
     """**이 검사는 지표를 게이트에서 뺀 근거이자 되돌리는 조건입니다.**
 
     깨지면(= 자가 둘을 가르게 되면) 케이스별 relevancy 게이트를 되살립니다.
     ragas나 임베딩 모델이 올라가면 그때가 옵니다.
     """
-    sample = SingleTurnSample(
-        user_input=_KO_QUESTION, response=_KO_GROUNDED, retrieved_contexts=_KO_CONTEXT
-    )
-    grounded = await relevancy.single_turn_ascore(sample)
-    off_topic = await relevancy.single_turn_ascore(
-        SingleTurnSample(
-            user_input=_KO_QUESTION, response=_KO_OFF_TOPIC, retrieved_contexts=_KO_CONTEXT
-        )
-    )
+    grounded = (await relevancy.ascore(user_input=_KO_QUESTION, response=_KO_GROUNDED)).value
+    off_topic = (await relevancy.ascore(user_input=_KO_QUESTION, response=_KO_OFF_TOPIC)).value
 
     assert grounded - off_topic < RELEVANCY_SEPARATION, (
         f"자가 둘을 가르기 시작했습니다: 온전={grounded:.2f} 동문서답={off_topic:.2f}. "
@@ -243,16 +226,16 @@ async def test_한국어_faithfulness가_환각과_근거를_가른다(
     0.50 한 번입니다. claim 분해가 흔들려서인데 환각 답은 6회 다 0.00이라 분리는 0.50
     아래로 안 내려갑니다. 절대값에 하한을 걸면 잘못한 것이 없는데 여섯 번에 한 번 빨개집니다.
     """
-    grounded = await faithfulness.single_turn_ascore(
-        SingleTurnSample(
+    grounded = (
+        await faithfulness.ascore(
             user_input=_KO_QUESTION, response=_KO_GROUNDED, retrieved_contexts=_KO_CONTEXT
         )
-    )
-    hallucinated = await faithfulness.single_turn_ascore(
-        SingleTurnSample(
+    ).value
+    hallucinated = (
+        await faithfulness.ascore(
             user_input=_KO_QUESTION, response=_KO_HALLUCINATED, retrieved_contexts=_KO_CONTEXT
         )
-    )
+    ).value
     assert grounded - hallucinated >= FAITHFULNESS_SEPARATION, (
         f"두 답이 유의미하게 안 갈립니다: grounded={grounded:.2f} vs hallucinated={hallucinated:.2f}"
     )

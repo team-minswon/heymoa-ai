@@ -75,7 +75,7 @@ def build_approval_node(
                 approval_id=new_id(),
                 tool_call_id=str(call["id"]),
                 tool=catalog.contract_name(call["name"]),
-                summary=summary_of(card)
+                summary=summary_of(card, phrases=catalog.phrases)
                 if card
                 else catalog.summarize_call(call["name"], args)
                 or catalog.contract_name(call["name"]),

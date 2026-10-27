@@ -1,6 +1,7 @@
 from dataclasses import dataclass
 
 from heymoa.application.identifiers.tsid import Tsid
+from heymoa.domain.value_objects.language import Language
 from heymoa.domain.value_objects.proposal import ProposalKind
 
 __all__ = [
@@ -93,6 +94,7 @@ class SettleRequestDto:
     prior_members: tuple[tuple[Tsid, int], ...]
     transcript: tuple[tuple[int, str], ...] = ()
     """(sequence, 본문) 전사입니다. 회의 끝 마무리만 싣고, 실으면 명제의 근거 발화 대신 줄 번호만 봅니다."""
+    language: Language = Language.KO
 
 
 @dataclass(frozen=True, slots=True)

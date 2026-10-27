@@ -18,6 +18,7 @@ from heymoa.infrastructure.external.linear import CREDENTIAL, issues, options
 from heymoa.infrastructure.external.linear.client import has_more, nodes
 from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.tools.boundary import ToolReturn, external_tool
+from heymoa.infrastructure.tools.card_texts import card_text
 from heymoa.infrastructure.tools.catalog import ToolDeps
 from heymoa.infrastructure.tools.heymoa.cards import BEFORE, NAMED
 from heymoa.infrastructure.tools.heymoa.names import short_name
@@ -144,7 +145,9 @@ def build_create_issue(deps: ToolDeps) -> BaseTool:
         )
         if not issue:
             return failed_with("이슈를 만들지 못했습니다.")
-        return _write_success(issue, "만들었습니다")
+        return _write_success(
+            issue, "만들었습니다", template=deps.phrases.get("code/chat/card/linear-created")
+        )
 
     return linear_create_issue
 
@@ -203,7 +206,9 @@ def build_update_issue(deps: ToolDeps) -> BaseTool:
         )
         if not issue:
             return failed_with("이슈를 수정하지 못했습니다.")
-        return _write_success(issue, "수정했습니다")
+        return _write_success(
+            issue, "수정했습니다", template=deps.phrases.get("code/chat/card/linear-updated")
+        )
 
     return linear_update_issue
 
@@ -213,22 +218,35 @@ def summarize_search_issues(args: Mapping[str, Any]) -> str:
     (`tool_call_result` 는 조회 결과 본문을 안 싣습니다). 「…하는 중」이면 체크 표시가 붙은
     완료된 줄에 「검색 중」이 남습니다. 도는지 끝났는지는 web 의 빛과 점이 말합니다."""
     term = to_one_line(args.get("term"))
-    return f'Linear 이슈 검색 · "{term}"' if term else "Linear 이슈 검색"
+    return (
+        f'{card_text("code/chat/card/linear-search", "Linear 이슈 검색")} · "{term}"'
+        if term
+        else card_text("code/chat/card/linear-search", "Linear 이슈 검색")
+    )
 
 
 def summarize_create_issue(args: Mapping[str, Any]) -> str:
     variables = issues.create_variables(args)
     fields = [
-        label for _, variable, label in issues.ISSUE_FIELDS if variables.get(variable) is not None
+        card_text(f"code/chat/card/linear-field/{variable}", label)
+        for _, variable, label in issues.ISSUE_FIELDS
+        if variables.get(variable) is not None
     ]
     title = to_one_line(args.get("title"))
-    return _summary("Linear 이슈 만들기", ([title] if title else []) + fields)
+    return _summary(
+        card_text("code/chat/card/linear-create", "Linear 이슈 만들기"),
+        ([title] if title else []) + fields,
+    )
 
 
 def summarize_update_issue(args: Mapping[str, Any]) -> str:
     variables = issues.update_variables(args)
-    fields = [label for _, variable, label in issues.ISSUE_FIELDS if variable in variables]
-    return _summary("Linear 이슈 고치기", fields)
+    fields = [
+        card_text(f"code/chat/card/linear-field/{variable}", label)
+        for _, variable, label in issues.ISSUE_FIELDS
+        if variable in variables
+    ]
+    return _summary(card_text("code/chat/card/linear-update", "Linear 이슈 고치기"), fields)
 
 
 def _summary(what: str, parts: list[str]) -> str:
@@ -265,7 +283,7 @@ def _issue_line(node: dict[str, Any]) -> str:
     )
 
 
-def _write_success(issue: dict[str, Any], verb: str) -> ToolReturn:
+def _write_success(issue: dict[str, Any], verb: str, *, template: str | None = None) -> ToolReturn:
     """생성·수정 성공을 만듭니다.
 
     `url`·`identifier`가 없거나 문자열이 아니어도 성공은 성공입니다. 이 시점엔
@@ -276,7 +294,13 @@ def _write_success(issue: dict[str, Any], verb: str) -> ToolReturn:
     url = issue.get("url")
     link = url if isinstance(url, str) else None
     named = f"{identifier} 이슈를" if isinstance(identifier, str) and identifier else "이슈를"
-    text = f"{named} {verb}"
+    text = (
+        template.format(
+            identifier=identifier if isinstance(identifier, str) and identifier else "Issue"
+        )
+        if template
+        else f"{named} {verb}"
+    )
     return succeeded_with(text + f": {link}" if link else text, url=link)
 
 
@@ -328,14 +352,20 @@ def card_create_issue(args: Mapping[str, Any]) -> dict[str, Any] | None:
     if NAMED not in args:
         return None
     names = args.get(NAMED) or {}
-    team = {"label": "팀", "value": names.get(str(args.get("team_id")), "지정")}
+    team = {
+        "label": card_text("code/chat/card/team", "팀"),
+        "value": names.get(str(args.get("team_id")), card_text("code/chat/card/specified", "지정")),
+    }
     sent = {key: each for key, each in issues.create_variables(args).items() if each is not None}
-    card = _card("Linear 이슈 만들기", sent, names, {})
+    card = _card(card_text("code/chat/card/linear-create", "Linear 이슈 만들기"), sent, names, {})
     card["fields"].insert(0, team)
     if title := to_one_line(args.get("title")):
         card["target"] = title
     if isinstance(description := args.get("description"), str) and description.strip():
-        card["body"] = {"label": "설명", "text": description}
+        card["body"] = {
+            "label": card_text("code/chat/card/description", "설명"),
+            "text": description,
+        }
     return card
 
 
@@ -346,7 +376,10 @@ def card_update_issue(args: Mapping[str, Any]) -> dict[str, Any] | None:
     given = args.get(BEFORE)
     current: Mapping[str, Any] = given if isinstance(given, Mapping) else {}
     card = _card(
-        "Linear 이슈 고치기", issues.update_variables(args), args.get(NAMED) or {}, current
+        card_text("code/chat/card/linear-update", "Linear 이슈 고치기"),
+        issues.update_variables(args),
+        args.get(NAMED) or {},
+        current,
     )
     if target := issue_name(current):
         card["target"] = target
@@ -358,6 +391,7 @@ def _card(
 ) -> dict[str, Any]:
     fields = []
     for _, variable, label in issues.ISSUE_FIELDS:
+        label = card_text(f"code/chat/card/linear-field/{variable}", label)
         if variable not in variables:
             continue
         after = _shown(variable, variables[variable], names)
@@ -389,10 +423,23 @@ def _current(issue: Mapping[str, Any], variable: str) -> Any:
 
 def _shown(variable: str, value: Any, names: Mapping[str, str]) -> str:
     if variable == "priority":
-        return _PRIORITY_NAMES.get(value, "없음") if isinstance(value, int) else "없음"
+        return (
+            card_text(f"code/chat/card/priority/{value}", _PRIORITY_NAMES.get(value, "없음"))
+            if isinstance(value, int) and value in _PRIORITY_NAMES
+            else card_text("code/chat/card/none", "없음")
+        )
     if variable == "dueDate":
-        return str(value) if value else "없음"
+        return str(value) if value else card_text("code/chat/card/none", "없음")
     if variable == "labelIds":
-        listed = [names.get(str(each), "이름을 확인하지 못한 라벨") for each in value or ()]
-        return ", ".join(listed) or "없음"
-    return names.get(str(value), "지정") if value else "없음"
+        listed = [
+            names.get(
+                str(each), card_text("code/chat/card/unknown-label", "이름을 확인하지 못한 라벨")
+            )
+            for each in value or ()
+        ]
+        return ", ".join(listed) or card_text("code/chat/card/none", "없음")
+    return (
+        names.get(str(value), card_text("code/chat/card/specified", "지정"))
+        if value
+        else card_text("code/chat/card/none", "없음")
+    )

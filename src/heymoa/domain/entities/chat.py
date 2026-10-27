@@ -1,6 +1,7 @@
 from dataclasses import dataclass
 from datetime import datetime
 
+from heymoa.domain.value_objects.language import Language
 from heymoa.domain.value_objects.note_state import NoteState
 
 __all__ = ["ChatTurn"]
@@ -49,6 +50,7 @@ class ChatTurn:
     """
     requested_at: datetime | None = None
     """턴을 시작한 시각입니다. server 가 정한 시간대의 오프셋을 달고 와서 그대로 보여 줍니다."""
+    language: Language = Language.KO
 
     def __post_init__(self) -> None:
         if not self.chat_id:

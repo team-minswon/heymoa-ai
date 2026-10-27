@@ -363,7 +363,7 @@ PRECISION_SCHEMA = "live_precision"
 def _precision_output(payload: dict[str, Any]) -> dict[str, Any]:
     """`## 판정할 명제` 아래 번호마다 KEEP 입니다. 짝은 판정 노드가 추출 결과를 그대로 넘기는지만 봅니다."""
     text = _last_text(payload)
-    listed = text.split("## 판정할 명제", 1)[-1] if "## 판정할 명제" in text else ""
+    listed = re.split(r"## (?:판정할 명제|Proposals to judge)", text, maxsplit=1)[-1]
     numbers = [int(m.group(1)) for m in re.finditer(r"^(\d+)\. ", listed, re.MULTILINE)]
     return {"verdicts": [{"item": n, "verdict": "KEEP", "kind": None} for n in numbers]}
 

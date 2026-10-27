@@ -32,7 +32,8 @@ def plan_section(plan: Sequence[Todo], phrases: Mapping[str, str]) -> str:
     return "\n".join(lines)
 
 
-def todo_line(at: int, todo: Todo) -> str:
+def todo_line(at: int, todo: Todo, *, phrases: Mapping[str, str] | None = None) -> str:
     """할 일 하나가 끝났다는 진행 줄입니다. 할 일 목록 진행 줄과 같은 마크다운 번호입니다. 예: 1. 완료 — 계약서 검토 · 기한이 금요일로 바뀌었어요."""
+    status = (phrases or {}).get(f"code/chat/plan/status/{todo['status']}", _STATUS[todo["status"]])
     outcome = f" · {todo['outcome']}" if todo.get("outcome") else ""
-    return f"{at + 1}. {_STATUS[todo['status']]} — {todo_name(todo)}{outcome}"
+    return f"{at + 1}. {status} — {todo_name(todo, phrases=phrases)}{outcome}"
