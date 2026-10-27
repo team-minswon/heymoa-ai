@@ -1,5 +1,6 @@
 from heymoa.infrastructure.persistence.search.embeddings import DIMENSIONS, Embeddings
 from heymoa.infrastructure.persistence.search.fused_transcript_reader import FusedTranscriptReader
+from heymoa.infrastructure.persistence.search.meeting_record_dao import MeetingRecordDao
 from heymoa.infrastructure.persistence.search.project_knowledge_dao import (
     ProjectKnowledgeDao,
 )
@@ -20,6 +21,7 @@ __all__ = [
     "ProposalIndexRecord",
     "Embeddings",
     "FusedTranscriptReader",
+    "MeetingRecordDao",
     "ProjectKnowledgeDao",
     "ProposalIndexDao",
     "ProposalSearchDao",

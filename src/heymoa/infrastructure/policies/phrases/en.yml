@@ -88,6 +88,7 @@ chat/knowledge/failure/INVALID_RESPONSE: "The server response did not match the 
 chat/knowledge/failure/ITEM_TOO_LARGE: "The result is too large. Reduce limit and read again."
 chat/knowledge/failure/NOT_FOUND: "The requested item or project does not exist. Do not call again."
 chat/knowledge/failure/PROJECT_NOT_SELECTED: "This is not a selected project. Only projects listed under “Selected projects” can be read."
+chat/knowledge/failure/UNAUTHORIZED: "The server could not authenticate this request. Calling again gives the same result; report it as a read failure, not as missing knowledge."
 chat/knowledge/failure/UNAVAILABLE: "The server did not respond, so this could not be read. Do not repeat the same call; report it as a read failure, not as missing knowledge."
 chat/history/aborted: "(This tool was not run. The earlier conversation was cut off partway)"
 chat/history/unknown_result: "(This task was cut off partway, so it is unknown whether it ran. A write to the external service may already have gone through. Before repeating the same write, check with a read tool whether it already exists, and tell the user it could not be confirmed)"

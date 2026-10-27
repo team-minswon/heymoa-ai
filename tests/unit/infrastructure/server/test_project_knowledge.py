@@ -122,7 +122,7 @@ async def test_근거만_이어_읽으면_관계는_null로_보존합니다() ->
 @pytest.mark.parametrize(
     "status,code,expected",
     [
-        (401, "UNAUTHORIZED", "ACCESS_DENIED"),
+        (401, "UNAUTHORIZED", "UNAUTHORIZED"),
         (403, "FORBIDDEN", "ACCESS_DENIED"),
         (404, "NOT_FOUND", "NOT_FOUND"),
         (404, "WORKSPACE_NOT_FOUND", "ACCESS_DENIED"),

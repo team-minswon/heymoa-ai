@@ -54,6 +54,7 @@ from heymoa.infrastructure.container.adapters import (
 from heymoa.infrastructure.container.analysis_lanes import (
     build_knowledge_index,
     build_meeting_analysis,
+    build_meeting_record_index,
     build_project_candidates,
     meeting_queue_consumer,
 )
@@ -279,7 +280,7 @@ async def container(
 
         live = _start_live_lane(resolved.runtime, live_workers)
         if resolved.runtime.queue_consumer_enabled:
-            queue = _spawn(queue_consumer(resolved, registry).run(), "queue")
+            queue = _spawn(queue_consumer(resolved, policy, registry, server).run(), "queue")
             sweep = _spawn(deleted_note_sweep(registry).run(), "deleted-note-sweep")
         origins = assembled.callback_origins
         if resolved.runtime.analysis_consumer_enabled:
@@ -509,7 +510,12 @@ def assemble(
         prompts=PromptVersionService(registry.get(PromptVersionDao)),
         chat_titles=ChatTitleService(titles),
         internal_search=InternalSearchService(
-            search, proposals, agendas, knowledge_index, policies.internal_search
+            search,
+            proposals,
+            agendas,
+            knowledge_index,
+            build_meeting_record_index(policies, registry),
+            policies.internal_search,
         ),
         english_failures={
             key.removeprefix("code/chat/failure/"): text

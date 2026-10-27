@@ -151,6 +151,9 @@ class KnowledgeReadFailure(StrEnum):
     ITEM_TOO_LARGE = "ITEM_TOO_LARGE"
     NOT_FOUND = "NOT_FOUND"
     PROJECT_NOT_SELECTED = "PROJECT_NOT_SELECTED"
+    UNAUTHORIZED = "UNAUTHORIZED"
+    """server 가 ai 의 요청 자체를 인증하지 못했습니다(401). 내부 토큰 설정 문제라, 읽는 사람이 멤버가 아닌
+    `ACCESS_DENIED` 와 가릅니다 — 설정을 고치면 같은 요청이 성공합니다(APP-1462)."""
     UNAVAILABLE = "UNAVAILABLE"
 
 
