@@ -70,6 +70,7 @@ async def _app(database_url: str, valkey_url: str, model: ScriptedChatModel) -> 
                 ),
                 prompts=assembled.prompts,
                 titles=assembled.chat_titles,
+                internal_search=assembled.internal_search,
             )
 
         app = create_app(services)
