@@ -215,3 +215,8 @@ flowchart LR
 - `admit` 단계의 HTTP 거절 문구(`DrainingError`·`CapacityError`·`turn_lock.BUSY`)는 server가 사용자 문구로 바꾸는 자리라 두지 않는다
 - `tool_texts.py`의 스키마 치환과 3단계 `localized_schema.py`는 비슷하지만 합치지 않는다. 합치면 채팅 도구 바인딩까지 번진다
 - 큐에 남은 `language` 든 요청을 위한 호환 코드는 두지 않는다(spec)
+
+### 추가 범위: Ragas 사용 중단 API 교체 (사용자 요청 10-27)
+
+- collections의 Faithfulness·AnswerRelevancy와 llm_factory로 교체한다. 판정 모델과 문턱은 유지하고 반환값은 MetricResult.value를 읽는다. 임베딩의 provider 허용 목록과 timeout을 보존한다.
+- 유료 평가 없이 warning을 오류로 취급하는 수집 검사와 로컬 HTTP 대역으로 요청·채점 배선을 확인한다. API 전환으로 과거 점수와 직접 비교하지 않는다.
