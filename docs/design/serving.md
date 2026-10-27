@@ -126,8 +126,9 @@ gh secret set DOCS_TOKEN --repo team-minswon/heymoa-ai
 
 ## 프롬프트는 배포가 같이 올린다
 
-정본은 배포된 커밋의 `prompts.yml`이고, 모델 호출은 ai DB의 활성 버전을 읽는다(`DbPrompts`, APP-1082).
+정본은 배포된 커밋의 `policies/prompts/{ko,en}/*.yml`이고, 모델 호출은 ai DB의 활성 버전을 읽는다(`DbPrompts`, APP-1082).
 활성 버전이 없거나 DB를 못 읽으면 yml로 돌고 `heymoa.prompt.resolve{source=yml}`와 경고 로그를 남긴다.
+한국어 이름은 그대로 두고 영어는 `en:` 접두사로 등록한다. 지정 버전·활성 버전·yml 대체 모두 선택한 언어 안에서만 찾는다.
 
 `.github/workflows/deploy.yml`의 `Activate prompts`가 **마이그레이션 바로 뒤, 서비스 교체 앞**에서
 `scripts.activate_prompts --commit <SHA>`를 일회성 태스크로 부른다. yml 전체를 한 트랜잭션으로
