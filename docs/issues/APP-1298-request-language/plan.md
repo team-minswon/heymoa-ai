@@ -87,7 +87,7 @@ server가 언어를 보내기 시작하는 것은 APP-1299이고, 이 이슈는 
 - 위치 인자 시그니처를 바꾸는 함수가 없다.
 - 도구 모듈은 리터럴을 감싸기만 한다.
 
-**기존 테스트 중 바뀌는 것은 하나다.** `tests/unit/infrastructure/policies/test_manifest.py`의 `test_파일이_없는_언어는_빈_묶음이다`다. 이 테스트는 영어 폴더가 없을 때 빈 묶음이 된다고 고정한다. spec이 「기동 실패」로 뒤집은 영어 동작이고, 한국어 동작이 아니다. 「없는 언어는 기동을 막는다」로 바꾼다.
+**초기 계획의 기존 테스트 변경은 다음 한 건이다.** 10-27 사용자 승인으로 pair의 한국어 카탈로그 필터·공개 승인 준비 fixture와 Ragas 평가 API도 보완한다. 한국어 기대 문구·값은 유지한다. `tests/unit/infrastructure/policies/test_manifest.py`의 `test_파일이_없는_언어는_빈_묶음이다`다. 이 테스트는 영어 폴더가 없을 때 빈 묶음이 된다고 고정한다. spec이 「기동 실패」로 뒤집은 영어 동작이고, 한국어 동작이 아니다. 「없는 언어는 기동을 막는다」로 바꾼다.
 
 규칙 전 plan에서 바뀌었을 기존 테스트는 다음과 같다.
 
@@ -195,7 +195,7 @@ flowchart LR
 
 ## 마지막 관문
 
-8단계와 9a 뒤 아래를 한 번 돌린다. APP → PRO는 PR 없이 합치므로 CI가 없다. **여기서 안 걸리면 아무 데서도 안 걸린다.** 먼저 `git diff --stat origin/pro-66/웹-국제화 -- tests/`로 바뀐 기존 테스트가 `test_manifest.py`의 한 테스트뿐인지 확인한다.
+8단계와 9a 뒤 아래를 한 번 돌린다. APP → PRO는 PR 없이 합치므로 CI가 없다. **여기서 안 걸리면 아무 데서도 안 걸린다.** 먼저 `git diff --stat origin/pro-66/웹-국제화 -- tests/`로 기존 테스트 변경이 승인 범위(`test_manifest.py`, pair의 한국어 카탈로그 필터·공개 승인 준비 fixture, Ragas 평가 API)에 한정됐는지 확인한다.
 
 1. `uv run ruff check . && uv run mypy && uv run lint-imports --cache-dir .cache/import-linter && uv run pytest`
 2. `uv run pytest -m "(integration or e2e) and not eval and not pair"`. 공유 DB를 쓰므로 `-n` 없이 직렬로 돌린다
