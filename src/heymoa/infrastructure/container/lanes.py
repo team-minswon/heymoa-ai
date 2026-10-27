@@ -10,10 +10,16 @@ from heymoa.application.interfaces.proposal_search import ProposalReader
 from heymoa.application.interfaces.transcript_search import TranscriptReader
 from heymoa.application.interfaces.web_search import WebSearch
 from heymoa.application.services.chat.chat_message_service import ChatMessageService
+from heymoa.application.services.meeting_review_approval import MeetingReviewApprovedHandler
 from heymoa.application.services.note_deletion import DeletedNoteSweepService, NoteDeletedHandler
 from heymoa.application.services.scope_deletion import ChatDeletedHandler, ProjectDeletedHandler
 from heymoa.infrastructure.agent.chatbot.runner import build_chat_runner
 from heymoa.infrastructure.container.adapters import build_sqs_client
+from heymoa.infrastructure.container.analysis_lanes import (
+    build_knowledge_index,
+    build_knowledge_sync,
+    build_meeting_record_sync,
+)
 from heymoa.infrastructure.container.config import Settings
 from heymoa.infrastructure.injection import Registry
 from heymoa.infrastructure.llm.prompts import (
@@ -39,9 +45,15 @@ __all__ = [
 ]
 
 
-def queue_consumer(settings: Settings, registry: Registry) -> SqsConsumer:
+def queue_consumer(
+    settings: Settings, policies: Policies, registry: Registry, server: httpx.AsyncClient
+) -> SqsConsumer:
     deleted = registry.get(DeletedNoteDao)
     scopes = registry.get(DeletedScopeDao)
+    approvals = MeetingReviewApprovedHandler(
+        build_knowledge_sync(settings, policies, build_knowledge_index(policies, registry), server),
+        build_meeting_record_sync(settings, policies, registry, server),
+    )
     return SqsConsumer(
         build_sqs_client(),
         settings.runtime.queue_name,
@@ -49,6 +61,7 @@ def queue_consumer(settings: Settings, registry: Registry) -> SqsConsumer:
             "NOTE_DELETED": NoteDeletedHandler(deleted),
             "PROJECT_DELETED": ProjectDeletedHandler(scopes),
             "CHAT_DELETED": ChatDeletedHandler(scopes),
+            "MEETING_REVIEW_APPROVED": approvals,
         },
         observer=QueueConsumerObserver(),
     )

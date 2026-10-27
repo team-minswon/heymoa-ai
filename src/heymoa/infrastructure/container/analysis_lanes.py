@@ -9,6 +9,7 @@ import httpx
 from heymoa.application.dto.meeting_analysis.job import MeetingAnalysisRequestDto
 from heymoa.application.identifiers.tsid import new_tsid
 from heymoa.application.interfaces.meeting_analysis import ProjectRelationTargets
+from heymoa.application.interfaces.project_knowledge_index import ProjectKnowledgeRepository
 from heymoa.application.interfaces.transcript_search import TranscriptIndexWriter
 from heymoa.application.policies.callback import CallbackTarget
 from heymoa.application.services.agendas.meeting_index import AgendaIndexingNotifier
@@ -26,6 +27,9 @@ from heymoa.application.services.meeting_analysis.meeting_generation_service imp
 )
 from heymoa.application.services.meeting_analysis.meeting_readiness_service import (
     MeetingReadinessService,
+)
+from heymoa.application.services.meeting_record_index_sync_service import (
+    MeetingRecordIndexSyncService,
 )
 from heymoa.application.services.note_reconnection import NoteReconnectionService
 from heymoa.application.services.project_analysis.project_candidate_service import (
@@ -76,6 +80,7 @@ from heymoa.infrastructure.persistence.live.meeting_progress_dao import MeetingP
 from heymoa.infrastructure.persistence.runs.meeting_analysis_run_dao import MeetingAnalysisRunDao
 from heymoa.infrastructure.persistence.runs.meeting_archive import input_version
 from heymoa.infrastructure.persistence.search import (
+    MeetingRecordDao,
     ProjectKnowledgeDao,
 )
 from heymoa.infrastructure.persistence.search.embeddings import Embeddings
@@ -83,6 +88,7 @@ from heymoa.infrastructure.policies.loading import Policies
 from heymoa.infrastructure.server.agendas import HttpNoteAgendas
 from heymoa.infrastructure.server.knowledge_graph import HttpKnowledgeGraph
 from heymoa.infrastructure.server.meeting_notifier import HttpMeetingResultNotifier
+from heymoa.infrastructure.server.meeting_records import HttpMeetingRecords
 from heymoa.infrastructure.server.meeting_requests import HttpMeetingAnalysisRequests
 from heymoa.infrastructure.server.note_reconnections import HttpNoteReconnectionRequests
 from heymoa.infrastructure.server.project_knowledge import HttpProjectKnowledge
@@ -90,7 +96,10 @@ from heymoa.infrastructure.workers.queue_consumer import AnalysisQueueConsumer, 
 
 __all__ = [
     "build_knowledge_index",
+    "build_knowledge_sync",
     "build_meeting_analysis",
+    "build_meeting_record_index",
+    "build_meeting_record_sync",
     "build_project_candidates",
     "meeting_queue_consumer",
 ]
@@ -226,6 +235,49 @@ def build_knowledge_index(policies: Policies, registry: Registry) -> MeasuredPro
     )
 
 
+def build_knowledge_sync(
+    settings: Settings,
+    policies: Policies,
+    index: ProjectKnowledgeRepository,
+    server: httpx.AsyncClient,
+) -> ProjectIndexSyncService:
+    """지식 색인 따라잡기입니다. 회의 분석의 프로젝트 대비와 회의 승인 사건이 같이 씁니다."""
+    return ProjectIndexSyncService(
+        MeasuredProjectKnowledge(
+            HttpProjectKnowledge(
+                server, settings.server.internal_token.get_secret_value(), policies.server_reads
+            ),
+            KnowledgeReadObserver(),
+        ),
+        index,
+        policies.meeting_analysis.project_candidates.index_conflict_attempts,
+    )
+
+
+def build_meeting_record_index(policies: Policies, registry: Registry) -> MeetingRecordDao:
+    """회의록 항목 색인입니다(APP-1462). 회의 승인 사건이 채우고, 외부 에이전트 검색이 읽습니다."""
+    return registry.get(
+        MeetingRecordDao,
+        embedding_batch=policies.meeting_analysis.project_candidates.index_embedding_batch,
+    )
+
+
+def build_meeting_record_sync(
+    settings: Settings,
+    policies: Policies,
+    registry: Registry,
+    server: httpx.AsyncClient,
+) -> MeetingRecordIndexSyncService:
+    """회의록 항목 색인 따라잡기입니다. 판·충돌 정책은 지식 색인과 같은 값을 씁니다."""
+    return MeetingRecordIndexSyncService(
+        HttpMeetingRecords(
+            server, settings.server.internal_token.get_secret_value(), policies.server_reads
+        ),
+        build_meeting_record_index(policies, registry),
+        policies.meeting_analysis.project_candidates.index_conflict_attempts,
+    )
+
+
 def build_project_candidates(
     settings: Settings,
     policies: Policies,
@@ -236,13 +288,7 @@ def build_project_candidates(
     policy = policies.meeting_analysis.project_candidates
     index = build_knowledge_index(policies, registry)
     return ProjectCandidateService(
-        ProjectIndexSyncService(
-            MeasuredProjectKnowledge(
-                HttpProjectKnowledge(server, token, policies.server_reads), KnowledgeReadObserver()
-            ),
-            index,
-            policy.index_conflict_attempts,
-        ),
+        build_knowledge_sync(settings, policies, index, server),
         index,
         MeasuredGraphTraverser(
             GraphRetriever(

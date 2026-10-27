@@ -257,7 +257,7 @@ async def container(
 
         live = _start_live_lane(resolved.runtime, live_workers)
         if resolved.runtime.queue_consumer_enabled:
-            queue = _spawn(queue_consumer(resolved, registry).run(), "queue")
+            queue = _spawn(queue_consumer(resolved, policy, registry, server).run(), "queue")
             sweep = _spawn(deleted_note_sweep(registry).run(), "deleted-note-sweep")
         origins = assembled.callback_origins
         if resolved.runtime.analysis_consumer_enabled:
