@@ -133,3 +133,30 @@ def test_결정_뒤_결과가_이어지고_턴이_끝난다(
         shown,
         "message_end",
     )
+
+
+def test_영어_세션의_승인_재개는_영어_카드와_거절_안내를_유지합니다(
+    seeded: None, heymoa_write: None, ai_call: Call, turn_frames: Frames
+) -> None:
+    chat_id, turn_id = new_tsid().to_string(), new_tsid().to_string()
+    status, _ = ai_call(
+        f"/internal/v1/agent-chats/{chat_id}/messages", _body(turn_id, language="en")
+    )
+    card = turn_frames(turn_id)[-1]
+    assert (status, card["event"], card["card"]["title"]) == (
+        202,
+        "tool_approval_request",
+        "Create task",
+    )
+    seen = len(turn_frames(turn_id))
+    accepted, _ = ai_call(
+        f"/internal/v1/agent-chats/{chat_id}/approvals/{card['approvalId']}/resolve",
+        _body(turn_id, language="en", decision="REJECTED"),
+    )
+    frames = _after(turn_frames, turn_id, seen)
+    result = next(frame for frame in frames if frame["event"] == "tool_call_result")
+    assert (accepted, result["summary"], frames[-1]["event"]) == (
+        202,
+        "Not run because approval was declined.",
+        "message_end",
+    )
