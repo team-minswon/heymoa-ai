@@ -120,3 +120,10 @@ async def test_다시_받아도_같은_실패는_기록하고_지웁니다(
         await _handler(Sync(error), Sync(error))(_payload())
     record = caplog.records[-1]
     assert (record.levelno, failure.value in record.getMessage()) == (level, True)
+
+
+async def test_내부_토큰이_틀려_인증되지_않으면_승인자_탈퇴와_달리_메시지를_남긴다() -> None:
+    """토큰 설정을 고치면 같은 사건이 성공합니다. 지우면 그 승인은 다음 승인 사건까지 색인에 없습니다."""
+    unauthorized = KnowledgeReadError(KnowledgeReadFailure.UNAUTHORIZED)
+    with pytest.raises(KnowledgeReadError, match="UNAUTHORIZED"):
+        await _handler(Sync(unauthorized), Sync(unauthorized))(_payload())

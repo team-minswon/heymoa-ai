@@ -143,7 +143,10 @@ def to_knowledge_failure(status: int, code: str | None) -> KnowledgeReadFailure:
     """
     if status >= 500:
         return KnowledgeReadFailure.UNAVAILABLE
-    if status in (401, 403):
+    if status == 401:
+        # 내부 토큰을 인증하지 못한 것입니다. 설정을 고치면 같은 요청이 성공해 권한 거절과 가릅니다.
+        return KnowledgeReadFailure.UNAUTHORIZED
+    if status == 403:
         return KnowledgeReadFailure.ACCESS_DENIED
     return _WIRE_FAILURES.get((status, code or ""), KnowledgeReadFailure.INVALID_RESPONSE)
 

@@ -23,7 +23,8 @@ logger = logging.getLogger(__name__)
 
 _SETTLED = frozenset({KnowledgeReadFailure.NOT_FOUND, KnowledgeReadFailure.ACCESS_DENIED})
 """다시 받아도 결과가 바뀌지 않는 실패입니다. 프로젝트가 지워졌거나 승인자가 더는 멤버가 아닙니다.
-다음 승인 사건이 그 프로젝트를 다시 따라잡습니다(spec F1)."""
+다음 승인 사건이 그 프로젝트를 다시 따라잡습니다(spec F1). 내부 토큰이 틀린 `UNAUTHORIZED` 는 여기 없습니다 —
+설정을 고치면 같은 사건이 성공하므로 메시지를 남깁니다."""
 
 
 @dataclass(frozen=True, slots=True)

@@ -62,6 +62,7 @@ _FAILURE_TEXT = {
     KnowledgeReadFailure.ITEM_TOO_LARGE: "결과가 너무 큽니다. limit 을 줄여 다시 읽습니다.",
     KnowledgeReadFailure.NOT_FOUND: "요청한 항목이나 프로젝트가 없습니다. 다시 부르지 않습니다.",
     KnowledgeReadFailure.PROJECT_NOT_SELECTED: "선택 프로젝트가 아닙니다. 「선택 프로젝트」 번호로만 읽을 수 있습니다.",
+    KnowledgeReadFailure.UNAUTHORIZED: "서버가 이 요청을 인증하지 못했습니다. 다시 불러도 같으니, 지식이 없다는 뜻이 아니라 읽기 실패라고 보고합니다.",
     KnowledgeReadFailure.UNAVAILABLE: "서버가 응답하지 않아 읽지 못했습니다. 같은 호출을 반복하지 않고, 지식이 없다는 뜻이 아니라 읽기 실패라고 보고합니다.",
 }
 

@@ -63,10 +63,11 @@ def _record_page() -> dict[str, Any]:
 
 
 class _Server:
-    """server 의 두 변경분 경로입니다. `records_status` 를 바꾸면 회의록 경로만 그 상태로 답합니다."""
+    """server 의 두 변경분 경로입니다. `records_status` 를 바꾸면 회의록 경로만 그 상태·코드로 답합니다."""
 
     def __init__(self) -> None:
         self.records_status = 200
+        self.records_code: str | None = None
         self.paths: list[str] = []
 
     def __call__(self, request: httpx.Request) -> httpx.Response:
@@ -74,7 +75,7 @@ class _Server:
         if request.url.path.endswith("/knowledge/changes"):
             return httpx.Response(200, json=_knowledge_page())
         if self.records_status != 200:
-            error = {"code": None, "message": "x"}
+            error = {"code": self.records_code, "message": "x"}
             body = {"success": False, "data": None, "error": error}
             return httpx.Response(self.records_status, json=body)
         return httpx.Response(200, json=_record_page())
@@ -158,18 +159,27 @@ async def test_회의록_경로가_일시_실패하면_지식_축은_따라잡�
 async def test_승인자가_멤버가_아니면_기록하고_지운다(
     database: TransactionRunner, schema: str
 ) -> None:
+    """멤버가 아닌 조회 주체에게 server 는 워크스페이스가 없다고 답합니다."""
     server = _Server()
-    server.records_status = 403
+    server.records_status, server.records_code = 404, "WORKSPACE_NOT_FOUND"
     async with httpx.AsyncClient(
         base_url="https://server", transport=httpx.MockTransport(server)
     ) as client:
         handler, _, records = _handler(database, client)
         await handler(PAYLOAD)
 
-    assert (
-        await records.find_version(parse_tsid(PROJECT)),
-        _count(schema, "meeting_record_index"),
-    ) == (
-        None,
-        0,
-    )
+    count = _count(schema, "meeting_record_index")
+    assert (await records.find_version(parse_tsid(PROJECT)), count) == (None, 0)
+
+
+async def test_내부_토큰이_틀려_401_이면_메시지를_남긴다(
+    database: TransactionRunner, schema: str
+) -> None:
+    server = _Server()
+    server.records_status, server.records_code = 401, "UNAUTHORIZED"
+    async with httpx.AsyncClient(
+        base_url="https://server", transport=httpx.MockTransport(server)
+    ) as client:
+        handler, _, _ = _handler(database, client)
+        with pytest.raises(KnowledgeReadError, match="UNAUTHORIZED"):
+            await handler(PAYLOAD)

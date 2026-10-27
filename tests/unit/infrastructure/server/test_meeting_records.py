@@ -123,6 +123,7 @@ async def test_같은_항목이_두_번_오면_응답_오류다() -> None:
         (409, "PROJECT_KNOWLEDGE_CONFLICT", "CONFLICT"),
         (404, "PROJECT_NOT_FOUND", "NOT_FOUND"),
         (404, "WORKSPACE_NOT_FOUND", "ACCESS_DENIED"),
+        (401, "UNAUTHORIZED", "UNAUTHORIZED"),
         (503, None, "UNAVAILABLE"),
     ],
 )
