@@ -25,7 +25,11 @@ UNAVAILABLE = "이 턴에 쓸 수 없는 탐색이라 돌리지 않았습니다.
 
 
 def settle(
-    plan: Sequence[Todo], results: Sequence[TodoResult], workers: Collection[str]
+    plan: Sequence[Todo],
+    results: Sequence[TodoResult],
+    workers: Collection[str],
+    *,
+    unavailable: str = UNAVAILABLE,
 ) -> list[Todo]:
     """끝난 탐색의 결과를 할 일에 붙이고, 못 도는 대기 할 일을 실패나 막힘으로 바꿉니다.
 
@@ -36,7 +40,7 @@ def settle(
     by_id: dict[str, TodoResult] = {each["id"]: each for each in results}
     for each in plan:
         if each["status"] == "pending" and each["worker"] not in workers:
-            by_id[each["id"]] = TodoResult(id=each["id"], status="failed", finding=UNAVAILABLE)
+            by_id[each["id"]] = TodoResult(id=each["id"], status="failed", finding=unavailable)
     settled = [
         Todo(
             **{

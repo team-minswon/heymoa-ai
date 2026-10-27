@@ -111,7 +111,13 @@ class ToolCards:
         거절과 예외 본문은 모델에게 다시 시키려고 쓴 문장이라 도구 이름 목록이 들어 있습니다.
         """
         if result is None and message.status == "error":
-            return TOOL_FAILED
+            return self._catalog.phrases.get("code/chat/card/tool-failed", TOOL_FAILED)
+        if (
+            result is not None
+            and result.failed
+            and "code/chat/card/tool-failed" in self._catalog.phrases
+        ):
+            return self._catalog.phrases["code/chat/card/tool-failed"]
         if result is not None and result.outcome and self._catalog.is_write(str(message.name)):
             return result.outcome
         if self._catalog.contract_name(str(message.name)) == WEB_BUNDLE:
@@ -135,5 +141,13 @@ class ToolCards:
         label = self._labels.get(call_id)
         if not label:
             return None
-        missed = f" · 못 찾음 {result.missed}" if result.missed else ""
-        return f"{label} · {result.found}건{missed}"
+        missed = (
+            self._catalog.phrases.get("code/chat/card/missed", " · 못 찾음 {count}").format(
+                count=result.missed
+            )
+            if result.missed
+            else ""
+        )
+        return self._catalog.phrases.get(
+            "code/chat/card/found", "{label} · {count}건{missed}"
+        ).format(label=label, count=result.found, missed=missed)

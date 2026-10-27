@@ -21,14 +21,19 @@ class DbPrompts(PromptSource):
         versions: PromptLookup,
         fallbacks: Mapping[str, str],
         observer: PromptSourceObserver,
+        *,
+        prefix: str = "",
     ) -> None:
         self._versions = versions
         self._fallbacks = fallbacks
         self._observer = observer
+        self._prefix = prefix
         self._active: Mapping[str, str] | None = None
         self._loading: asyncio.Task[Mapping[str, str]] | None = None
 
     async def resolve(self, name: str) -> ResolvedPrompt:
+        fallback_name = name
+        name = self._prefix + name
         pinned = PINNED_PROMPT_VERSIONS.get().get(name)
         if pinned is not None:
             return ResolvedPrompt(name, await self._load_pinned(name, pinned))
@@ -36,10 +41,10 @@ class DbPrompts(PromptSource):
             active = await self._load_active()
         except Exception as error:
             self._observer.report_yml_fallback(name, type(error).__name__)
-            return ResolvedPrompt(name, self._fallbacks[name])
+            return ResolvedPrompt(name, self._fallbacks[fallback_name])
         if name not in active:
             self._observer.report_yml_fallback(name, "no_active_version")
-            return ResolvedPrompt(name, self._fallbacks[name])
+            return ResolvedPrompt(name, self._fallbacks[fallback_name])
         self._observer.report_source(name, PromptSourceKind.DB)
         return ResolvedPrompt(name, active[name])
 

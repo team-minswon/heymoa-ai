@@ -9,8 +9,9 @@ import asyncio
 import logging
 from collections.abc import AsyncGenerator, Callable, Coroutine, Mapping, Sequence
 from contextlib import asynccontextmanager
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from functools import partial
+from pathlib import Path
 from typing import Any, Protocol
 
 import httpx
@@ -33,6 +34,8 @@ from heymoa.application.services.meeting_analysis.meeting_execution_service impo
     MeetingExecutionService,
 )
 from heymoa.application.services.prompt_version_service import PromptVersionService
+from heymoa.domain.value_objects.language import Language
+from heymoa.infrastructure.agent.languages import ByLanguageContextClassifier
 from heymoa.infrastructure.agent.live.classifier import build_live_context_classifier
 from heymoa.infrastructure.agent.live.inputs.vectors import QueryVectors
 from heymoa.infrastructure.agent.live.model_io.phrases import LivePhrases
@@ -90,7 +93,7 @@ from heymoa.infrastructure.persistence.search import Embeddings
 from heymoa.infrastructure.persistence.turn_heartbeat import ValkeyTurnHeartbeat
 from heymoa.infrastructure.persistence.turn_stream import ValkeyTurnStream
 from heymoa.infrastructure.persistence.valkey import create_valkey
-from heymoa.infrastructure.policies.loading import Policies, load_policies
+from heymoa.infrastructure.policies.loading import Policies, load_languages
 from heymoa.infrastructure.workers.loop_lag import LoopLagMonitor
 from heymoa.infrastructure.workers.queue_consumer import AnalysisQueueConsumer
 
@@ -136,6 +139,7 @@ class Container:
     chat_titles: ChatTitleService
     internal_search: InternalSearchService
     """server 가 외부 에이전트 대신 부르는 검색입니다. 챗봇과 같은 검색 포트를 씁니다."""
+    english_failures: Mapping[str, str] = field(default_factory=dict)
 
     stop_intake: Callable[[], None] = lambda: None
     """분석 큐들에서 새 메시지를 더 받지 않게 합니다. 분석 큐가 꺼져 있으면 할 일이 없습니다."""
@@ -157,7 +161,8 @@ async def container(
     `meeting_request` 는 분석 큐가 되물은 본문을 읽는 웹 표면의 스키마입니다. 진입점이 넘깁니다.
     """
     resolved = settings or Settings.from_env()
-    policy = policies or load_policies(resolved.runtime.policy_manifest_path)
+    bundles = _policy_languages(policies, resolved.runtime.policy_manifest_path)
+    policy = bundles[Language.KO]
     # 로그 설정은 여기서 하지 않습니다. 이 함수는 lifespan에서 열리는데 그때는 uvicorn이
     # 이미 기동 로그를 찍었습니다. 진입점이 import 시점에 겁니다 (`presentation/app.py`).
     database = TransactionRunner(
@@ -180,8 +185,17 @@ async def container(
         resolved.llm.base_url, policy.gateway.request_timeout_seconds, cost_ledger
     )
     stream = create_valkey(resolved.stream)
-    fallbacks = policy.prompt_fallbacks
-    prompts = build_prompts(registry.get(PromptVersionDao), fallbacks)
+    versions = registry.get(PromptVersionDao)
+    languages = {
+        language: (
+            bundle,
+            build_prompts(
+                versions, bundle.prompt_fallbacks, prefix="en:" if language is Language.EN else ""
+            ),
+        )
+        for language, bundle in bundles.items()
+    }
+    prompts = languages[Language.KO][1]
     live: tuple[asyncio.Task[None], ...] = ()
     queue: asyncio.Task[None] | None = None
     sweep: asyncio.Task[None] | None = None
@@ -198,6 +212,17 @@ async def container(
         tokenizer = TiktokenCodec()
         await _verify_standard(resolved, policy, embeddings)
         models = build_models(resolved, policy, model_http, cost_ledger)
+        webs = {
+            language: GatewayWebSearch(
+                web_http,
+                bundle.chat.web_search,
+                base_url=resolved.llm.base_url,
+                api_key=resolved.llm.api_key.get_secret_value(),
+                prompts=source,
+                providers=bundle.gateway.allowed_providers,
+            )
+            for language, (bundle, source) in languages.items()
+        }
         assembled = assemble(
             resolved,
             policy,
@@ -209,14 +234,9 @@ async def container(
             stream,
             models,
             embeddings=embeddings,
-            web=GatewayWebSearch(
-                web_http,
-                policy.chat.web_search,
-                base_url=resolved.llm.base_url,
-                api_key=resolved.llm.api_key.get_secret_value(),
-                prompts=prompts,
-                providers=policy.gateway.allowed_providers,
-            ),
+            languages=languages,
+            webs=webs,
+            web=webs[Language.KO],
             titles=GatewayChatTitles(
                 web_http,
                 policy.chat.title,
@@ -249,6 +269,7 @@ async def container(
                 checkpointer,
                 registry=registry,
                 nudges=nudges,
+                languages=languages,
             )
             return [
                 (dispatch, "live-dispatch"),
@@ -404,8 +425,26 @@ def assemble(
     embeddings: Embeddings,
     web: WebSearch | None = None,
     titles: ChatTitleModel,
+    languages: Mapping[Language, tuple[Policies, PromptSource]] | None = None,
+    webs: Mapping[Language, WebSearch] | None = None,
 ) -> Container:
     """서비스를 엮습니다. 테스트도 같은 조립 함수로 자원 공유를 검증합니다."""
+    if languages is None:
+        bundles = _policy_languages(policies)
+        versions = registry.get(PromptVersionDao)
+        languages = {
+            language: (
+                bundle,
+                prompts
+                if language is policies.language
+                else build_prompts(
+                    versions,
+                    bundle.prompt_fallbacks,
+                    prefix="en:" if language is Language.EN else "",
+                ),
+            )
+            for language, bundle in bundles.items()
+        }
     models = models or build_models(settings, policies)
     search = build_search(registry)
     index = build_index(registry)
@@ -423,6 +462,7 @@ def assemble(
             index,
             build_project_candidates(settings, policies, registry, server),
             embeddings,
+            languages=languages,
         ),
         chat=build_chat(
             settings,
@@ -436,18 +476,25 @@ def assemble(
             registry.get(PgTurnFence),
             web,
             agendas=agendas,
+            languages=languages,
+            webs=webs,
         ),
-        context_classifier=build_live_context_classifier(
-            models,
-            prompts,
-            policies.live.context,
-            build_proposal_index(policies, registry),
-            window_lines=policies.live.max_context_segments,
-            phrases=LivePhrases.from_phrases(policies.phrases),
-            tokenizer=tokenizer,
-            vectors=QueryVectors(embeddings),
-            retrieval=policies.live.retrieval.model_dump(),
-            precision=policies.live.precision_judge,
+        context_classifier=ByLanguageContextClassifier(
+            {
+                language: build_live_context_classifier(
+                    models,
+                    source,
+                    bundle.live.context,
+                    build_proposal_index(policies, registry),
+                    window_lines=bundle.live.max_context_segments,
+                    phrases=LivePhrases.from_phrases(bundle.phrases),
+                    tokenizer=tokenizer,
+                    vectors=QueryVectors(embeddings),
+                    retrieval=bundle.live.retrieval.model_dump(),
+                    precision=bundle.live.precision_judge,
+                )
+                for language, (bundle, source) in languages.items()
+            }
         ),
         callback_origins=TrustedOrigins.of(
             settings.server.callback_origins, settings.server.internal_token.get_secret_value()
@@ -464,4 +511,29 @@ def assemble(
         internal_search=InternalSearchService(
             search, proposals, agendas, knowledge_index, policies.internal_search
         ),
+        english_failures={
+            key.removeprefix("code/chat/failure/"): text
+            for key, text in languages[Language.EN][0].phrases.items()
+            if key.startswith("code/chat/failure/")
+        },
     )
+
+
+def _policy_languages(
+    policies: Policies | None, path: Path | None = None
+) -> dict[Language, Policies]:
+    packaged = load_languages(path if policies is None else None)
+    if policies is None:
+        return packaged
+    return {
+        language: policies
+        if language is policies.language
+        else replace(
+            policies,
+            language=language,
+            prompt_fallbacks=bundle.prompt_fallbacks,
+            phrases=bundle.phrases,
+            chat=policies.chat.model_copy(update={"progress": bundle.chat.progress}),
+        )
+        for language, bundle in packaged.items()
+    }

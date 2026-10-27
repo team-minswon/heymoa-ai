@@ -19,7 +19,7 @@ from pydantic import ValidationError
 
 from heymoa.application.dto.chat_plan import Todo
 from heymoa.application.policies.chat import PlanSpec
-from heymoa.application.services.chat.plan import ready, revise_plan, settle
+from heymoa.application.services.chat.plan import UNAVAILABLE, ready, revise_plan, settle
 from heymoa.infrastructure.agent.chatbot.branches.explore import TodoGraph, to_brief
 from heymoa.infrastructure.agent.chatbot.orchestrator.branch import Branch, ToolCall
 from heymoa.infrastructure.agent.chatbot.state import (
@@ -56,13 +56,15 @@ def worker_node(explorer: str) -> str:
     return f"worker_{explorer}"
 
 
-def build_branch(workers: Mapping[str, TodoGraph], spec: PlanSpec) -> Branch:
+def build_branch(
+    workers: Mapping[str, TodoGraph], spec: PlanSpec, *, unavailable: str = UNAVAILABLE
+) -> Branch:
     """`workers` 는 할 일을 맡을 탐색 agent 이름과 그 그래프입니다. 이 범위에서 맡길 수 있는 것만 옵니다."""
     graph = StateGraph(
         PlanState, context_schema=AgentContext, input_schema=PlanIO, output_schema=PlanIO
     )
     graph.add_node(ACCEPT, _build_accept(spec))
-    graph.add_node(DISPATCH, _build_dispatch(frozenset(workers)))
+    graph.add_node(DISPATCH, _build_dispatch(frozenset(workers), unavailable))
     for name, worker in workers.items():
         graph.add_node(worker_node(name), worker)
         graph.add_edge(worker_node(name), DISPATCH)
@@ -123,10 +125,12 @@ def _build_accept(spec: PlanSpec) -> Any:
     return accept
 
 
-def _build_dispatch(available: frozenset[str]) -> Any:
+def _build_dispatch(available: frozenset[str], unavailable: str) -> Any:
     def dispatch(state: PlanState) -> dict[str, Any]:
         """끝난 탐색의 결과를 할 일에 붙입니다. 이 범위에 없는 탐색을 맡긴 할 일은 실패로 둡니다."""
-        settled = settle(state.get(PLAN, []), state.get(TODO_RESULTS, []), available)
+        settled = settle(
+            state.get(PLAN, []), state.get(TODO_RESULTS, []), available, unavailable=unavailable
+        )
         return {PLAN: settled, TODO_RESULTS: Overwrite([])}
 
     return dispatch

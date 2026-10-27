@@ -143,9 +143,11 @@ def build_server_client(settings: ServerSettings) -> httpx.AsyncClient:
     )
 
 
-def build_prompts(versions: PromptLookup, fallbacks: Mapping[str, str]) -> PromptSource:
+def build_prompts(
+    versions: PromptLookup, fallbacks: Mapping[str, str], *, prefix: str = ""
+) -> PromptSource:
     """DB 의 활성 버전이 프롬프트입니다. 활성 버전이 없거나 DB 를 못 읽으면 yml 로 돕니다."""
-    return DbPrompts(versions, fallbacks, PromptSourceObserver())
+    return DbPrompts(versions, fallbacks, PromptSourceObserver(), prefix=prefix)
 
 
 def build_host_of(url: str) -> str:

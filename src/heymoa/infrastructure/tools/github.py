@@ -13,6 +13,7 @@ from heymoa.application.policies.chat import RenderingLimits
 from heymoa.infrastructure.external import github
 from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.tools.boundary import ToolReturn, external_tool
+from heymoa.infrastructure.tools.card_texts import card_text
 from heymoa.infrastructure.tools.catalog import ToolDeps
 from heymoa.infrastructure.tools.result import failed_with, succeeded_with
 from heymoa.infrastructure.tools.spec import ToolSpec, to_one_line
@@ -87,7 +88,12 @@ def build_create_issue(deps: ToolDeps) -> BaseTool:
         if not created.get("html_url"):
             return failed_with("이슈를 만들지 못했습니다.")
         url = str(created["html_url"])
-        return succeeded_with(f"이슈 #{created.get('number')}를 만들었습니다: {url}", url=url)
+        return succeeded_with(
+            deps.phrases.get(
+                "code/chat/card/github-created", "이슈 #{number}를 만들었습니다: {url}"
+            ).format(number=created.get("number"), url=url),
+            url=url,
+        )
 
     return github_create_issue
 
@@ -102,30 +108,43 @@ def summarize_list_repos(args: Mapping[str, Any]) -> str:
     """★ **시제를 안 씁니다.** 이 한 줄은 도는 동안과 끝난 뒤 **양쪽에서** 그대로 서 있습니다
     (`tool_call_result` 는 조회 결과 본문을 안 싣습니다). 「…하는 중」이면 체크 표시가 붙은
     완료된 줄에 「검색 중」이 남습니다. 도는지 끝났는지는 web 의 빛과 점이 말합니다."""
-    return "GitHub 저장소 목록"
+    return card_text("code/chat/card/github-repos", "GitHub 저장소 목록")
 
 
 def summarize_search_issues(args: Mapping[str, Any]) -> str:
     term = to_one_line(args.get("term"))
-    return f'GitHub 이슈 검색 · "{term}"' if term else "GitHub 이슈 검색"
+    return (
+        f'{card_text("code/chat/card/github-search", "GitHub 이슈 검색")} · "{term}"'
+        if term
+        else card_text("code/chat/card/github-search", "GitHub 이슈 검색")
+    )
 
 
 def summarize_create_issue(args: Mapping[str, Any]) -> str:
     """★ **계약 이름을 안 쓴다.** 승인 카드의 「무엇을 승인하나」다 — 사람에게 동의를
     구하는 자리에 함수 이름이 서 있으면 안 된다."""
     title = to_one_line(args.get("title"))
-    return f"GitHub 이슈 만들기 · {title}" if title else "GitHub 이슈 만들기"
+    return (
+        f"{card_text('code/chat/card/github-create', 'GitHub 이슈 만들기')} · {title}"
+        if title
+        else card_text("code/chat/card/github-create", "GitHub 이슈 만들기")
+    )
 
 
 def card_create_issue(args: Mapping[str, Any]) -> dict[str, Any]:
     """승인 카드입니다. 저장소는 `owner/name` 이름이라 그대로 적습니다."""
-    card: dict[str, Any] = {"title": "GitHub 이슈 만들기", "fields": []}
+    card: dict[str, Any] = {
+        "title": card_text("code/chat/card/github-create", "GitHub 이슈 만들기"),
+        "fields": [],
+    }
     if title := to_one_line(args.get("title")):
         card["target"] = title
     if repo := to_one_line(args.get("repo")):
-        card["fields"].append({"label": "저장소", "value": repo})
+        card["fields"].append(
+            {"label": card_text("code/chat/card/repository", "저장소"), "value": repo}
+        )
     if isinstance(body := args.get("body"), str) and body.strip():
-        card["body"] = {"label": "본문", "text": body}
+        card["body"] = {"label": card_text("code/chat/card/body", "본문"), "text": body}
     return card
 
 

@@ -18,6 +18,7 @@ from heymoa.application.services.failure_sites import failure_where
 from heymoa.infrastructure.rendering.data_tags import neutralize
 from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.server.agent_api import AgentApi, AgentApiError
+from heymoa.infrastructure.tools.card_texts import card_text
 from heymoa.infrastructure.tools.catalog import ToolDeps
 from heymoa.infrastructure.tools.result import (
     ToolResult,
@@ -183,7 +184,11 @@ _BRACKETS = str.maketrans({"[": "［", "]": "］", "(": "（", ")": "）"})
 def summarize_search(args: Mapping[str, Any]) -> str:
     """단계 카드 한 줄입니다. 끝나면 카드가 건수를 붙입니다(「웹 검색 · 「검색어」 · 3건」)."""
     query = to_one_line(args.get("query"))
-    return f"웹 검색 · 「{query}」" if query else "웹 검색"
+    return (
+        f"{card_text('code/chat/card/web-search', '웹 검색')} · 「{query}」"
+        if query
+        else card_text("code/chat/card/web-search", "웹 검색")
+    )
 
 
 def tool_specs(limits: RenderingLimits) -> tuple[ToolSpec, ...]:

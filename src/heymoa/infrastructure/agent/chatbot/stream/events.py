@@ -56,6 +56,7 @@ class GraphEvents:
         delegates: Callable[[str], bool] = lambda name: False,
         progress: ProgressMoments | None = None,
         report_wording: Callable[[int, int], None] = lambda numbers, terms: None,
+        kinds: Mapping[str, str] | None = None,
     ) -> None:
         """Args:
         answers: 최종 답을 쓰는 노드. 응답의 앞머리 `hold_chars` 자까지는 붙잡고, 그 안에 도구 호출
@@ -72,6 +73,8 @@ class GraphEvents:
         progress: 모델 문장이 없는 시점의 고정 진행 줄입니다. 없으면 내지 않습니다.
         report_wording: 화면에 낸 진행 줄·단계 줄 하나마다 회의록 번호 수와 내부 말 수를 받습니다. 글은 고치지 않습니다.
         """
+        self._kinds = kinds
+        self._phrases = catalog.phrases
         self._answers = answers
         self._narrates = narrates
         self._holds = holds
@@ -142,7 +145,7 @@ class GraphEvents:
         """답 조각의 맨 번호를 화면 말로 바꿉니다. 바꾼 수는 진행 줄과 같은 지표에 셉니다."""
         if numbers := count_reference_numbers(text, self._references):
             self._report_wording(numbers, 0)
-        return rename_reference_numbers(text, self._references)
+        return rename_reference_numbers(text, self._references, kinds=self._kinds)
 
     def _narrate(self, content: Any) -> Iterator[TurnEvent]:
         """도구 앞 계획 문장을 한 문장에 진행 줄 하나로 흘립니다. 같은 문장은 한 번만 섭니다.
@@ -157,9 +160,17 @@ class GraphEvents:
     def _on_screen(self, event: TurnEvent) -> TurnEvent:
         """진행 줄과 단계 줄의 맨 번호를 화면 말로 바꿉니다. 세는 것은 바꾸기 전 글로 합니다."""
         if isinstance(event, ThinkingDelta):
-            return replace(event, text=rename_reference_numbers(event.text, self._references))
+            return replace(
+                event,
+                text=rename_reference_numbers(event.text, self._references, kinds=self._kinds),
+            )
         if isinstance(event, ToolStarted) and event.summary:
-            return replace(event, summary=rename_reference_numbers(event.summary, self._references))
+            return replace(
+                event,
+                summary=rename_reference_numbers(
+                    event.summary, self._references, kinds=self._kinds
+                ),
+            )
         return event
 
     def _count_wording(self, event: TurnEvent) -> None:
@@ -171,7 +182,10 @@ class GraphEvents:
         else:
             return
         numbers = count_reference_numbers(text, self._references)
-        self._report_wording(numbers, count_internal_terms(text))
+        if self._kinds is None:
+            self._report_wording(numbers, count_internal_terms(text))
+        elif numbers:
+            self._report_wording(numbers, 0)
 
     def from_messages(self, namespace: tuple[str, ...], item: Any) -> Iterator[TurnEvent]:
         if not isinstance(item, tuple) or len(item) != 2:
@@ -234,16 +248,20 @@ class GraphEvents:
         """새 할 일 목록을 마크다운 번호 목록으로 한 번, 끝난 할 일마다 진행 줄 하나를 흘립니다. 예: 1. 완료 — 계약서 검토."""
         if not isinstance(plan, list):
             return
-        listed = tuple(todo_name(todo) for todo in plan)
+        listed = tuple(todo_name(todo, phrases=self._phrases) for todo in plan)
         if listed != self._listed and any(todo.get("status") == "pending" for todo in plan):
             self._listed = listed
-            yield ThinkingDelta(_line(plan_lines(plan)))
+            yield ThinkingDelta(_line(plan_lines(plan, phrases=self._phrases)))
         for at, todo in enumerate(plan):
-            key = (str(todo.get("id")), todo_name(todo), str(todo.get("status")))
+            key = (
+                str(todo.get("id")),
+                todo_name(todo, phrases=self._phrases),
+                str(todo.get("status")),
+            )
             if todo.get("status") == "pending" or key in self._settled:
                 continue
             self._settled.add(key)
-            yield ThinkingDelta(_line(todo_line(at, todo)))
+            yield ThinkingDelta(_line(todo_line(at, todo, phrases=self._phrases)))
         yield from _thinking(self._progress.answering_line_for_plan(plan))
 
     def _answer_chunk(self, text: str, calls: bool) -> Iterator[TurnEvent]:

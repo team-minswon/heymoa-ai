@@ -19,6 +19,7 @@ from heymoa.application.policies.chat import WORKSPACE_READS_BUNDLE as READS_BUN
 from heymoa.application.services.chat.chat_references import ChatReferences
 from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.server.agent_api import AgentApiError, AgentApiFailure
+from heymoa.infrastructure.tools.card_texts import card_text
 from heymoa.infrastructure.tools.catalog import ToolDeps
 from heymoa.infrastructure.tools.heymoa.args import TSID, WriteArgs
 from heymoa.infrastructure.tools.heymoa.graph_refs import (
@@ -305,7 +306,7 @@ def _proposal_id(given: str, note_id: str | None, references: ChatReferences) ->
 
 def summarize_read(op: ReadOp) -> Any:
     """번호표 없이 부를 때의 단계 줄입니다. 인자는 번호나 id 라 사람 말이 아니어서 싣지 않습니다."""
-    return lambda _args: op.label
+    return lambda _args: card_text(f"code/chat/card/read/{op.name}", op.label)
 
 
 def describe_read(op: ReadOp) -> Any:
@@ -314,6 +315,7 @@ def describe_read(op: ReadOp) -> Any:
     def card(args: Mapping[str, Any], references: ChatReferences) -> str:
         given = to_one_line(args.get("note") or args.get("source_note") or args.get("project"))
         name = references.names.get(given) if given else None
-        return f"{op.label} · {name}" if name else op.label
+        label = card_text(f"code/chat/card/read/{op.name}", op.label)
+        return f"{label} · {name}" if name else label
 
     return card

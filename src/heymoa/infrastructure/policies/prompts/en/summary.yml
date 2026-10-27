@@ -65,7 +65,7 @@ meeting/agenda-chain: |
 
   # Input and output
   Read the titles, member propositions, conclusions, remaining questions, and meeting number/agenda order. Generated agenda summaries are not in the input.
-  For each [B], judge each candidate [A] presented. In pairs, write b (the [B] number), a (the [A] number), grade (`바로 앞 단계` for the immediately preceding stage, `이른 단계` for an earlier stage, `무관` for unrelated), reason (the grounds that it is the same subject of discussion or a different discussion), and against (counter-grounds). Output every [A] listed in that [B]’s `후보:` list exactly once, without omission. The full candidate pool shared by the batch is not that [B]’s candidate list. Do not add an [A] outside the list or an [A] that corresponds to [B] itself. A given [B] has at most one immediately preceding stage. If there is not enough content to judge, mark it `무관`.
+  For each [B], judge each candidate [A] presented. In pairs, write b (the [B] number), a (the [A] number), grade (`immediate_predecessor` for the immediately preceding stage, `earlier_stage` for an earlier stage, `unrelated` for unrelated), reason (the grounds that it is the same subject of discussion or a different discussion), and against (counter-grounds). Output every [A] listed in that [B]’s `Candidates:` list exactly once, without omission. The full candidate pool shared by the batch is not that [B]’s candidate list. Do not add an [A] outside the list or an [A] that corresponds to [B] itself. A given [B] has at most one immediately preceding stage. If there is not enough content to judge, mark it `unrelated`.
 
   {{input}}
 

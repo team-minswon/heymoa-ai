@@ -1,12 +1,16 @@
 """실시간 lane 의 조립입니다. 분류 cycle·관계 흐름·색인 따라잡기와 그 판정자입니다."""
 
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from urllib.parse import urlsplit
 
 import httpx
 
+from heymoa.application.interfaces.agendas import AgendaSettler
 from heymoa.application.interfaces.live.classifier import ContextClassifier
 from heymoa.application.interfaces.live.judge import PropositionJudge
+from heymoa.application.interfaces.relations import RelationLinker
+from heymoa.application.policies.meeting_analysis import MeetingCall
 from heymoa.application.services.agendas.live_inputs import TranscriptTexts
 from heymoa.application.services.agendas.live_settlement import LiveAgendaSettlement
 from heymoa.application.services.live_dispatch import LiveDispatchService
@@ -14,8 +18,10 @@ from heymoa.application.services.live_dispatch.live_index_service import LiveInd
 from heymoa.application.services.live_link.agenda_link import AgendaLinkSteps
 from heymoa.application.services.live_link.link_service import LiveLinkService
 from heymoa.application.services.live_link.relation_link import RelationLinkSteps
+from heymoa.domain.value_objects.language import Language
 from heymoa.infrastructure.agent.agendas.model_io import SettlePhrases
 from heymoa.infrastructure.agent.agendas.settler import LangChainAgendaSettler
+from heymoa.infrastructure.agent.languages import ByLanguageAgendaSettler, ByLanguageRelationLinker
 from heymoa.infrastructure.agent.live.link.agenda_graph import build_agenda_graph
 from heymoa.infrastructure.agent.live.link.relate_call import LangChainRelationLinker
 from heymoa.infrastructure.agent.live.link.relation_graph import build_relation_graph
@@ -125,6 +131,7 @@ def live_link(
     *,
     registry: Registry,
     nudges: LiveNudges | None = None,
+    languages: Mapping[Language, tuple[Policies, PromptSource]] | None = None,
 ) -> LiveLinkWorker:
     """회의 중 연결(안건 ∥ 관계)입니다. 분류 cycle 밖에서 처리한 묶음 수와 임베딩을 보고 돕니다.
 
@@ -137,29 +144,50 @@ def live_link(
     note_agendas = HttpNoteAgendas(server)
     queue = registry.get(LinkQueueDao)
     references = UnknownReferenceObserver()
-    phrases = SettlePhrases.from_phrases(policies.phrases)
+    choices = languages or {policies.language: (policies, prompts)}
+
+    def settle(
+        policy: Policies, source: PromptSource, spec: MeetingCall, call_site: str
+    ) -> AgendaSettler:
+        return LangChainAgendaSettler(
+            spec,
+            policy.agendas,
+            models,
+            source,
+            SettlePhrases.from_phrases(policy.phrases),
+            call_site=call_site,
+            references=references,
+        )
+
+    live_settlers = {
+        language: settle(policy, source, policy.agendas.live, "live-agenda")
+        for language, (policy, source) in choices.items()
+    }
+    closing_settlers = {
+        language: settle(policy, source, policy.agendas.closing, "live-agenda-close")
+        for language, (policy, source) in choices.items()
+    }
+    linkers: dict[Language, RelationLinker] = {
+        language: LangChainRelationLinker(
+            policy.agendas.relation,
+            policy.agendas.empty_attempts,
+            models,
+            source,
+            references,
+            labels=policy.phrases if language is Language.EN else None,
+        )
+        for language, (policy, source) in choices.items()
+    }
     settlement = LiveAgendaSettlement(
         note_agendas,
         remote,
         texts,
-        LangChainAgendaSettler(
-            agendas.live,
-            agendas,
-            models,
-            prompts,
-            phrases,
-            call_site="live-agenda",
-            references=references,
-        ),
-        LangChainAgendaSettler(
-            agendas.closing,
-            agendas,
-            models,
-            prompts,
-            phrases,
-            call_site="live-agenda-close",
-            references=references,
-        ),
+        live_settlers[policies.language]
+        if languages is None
+        else ByLanguageAgendaSettler(live_settlers),
+        closing_settlers[policies.language]
+        if languages is None
+        else ByLanguageAgendaSettler(closing_settlers),
         registry.get(AgendaIndexDao),
         agendas,
     )
@@ -168,9 +196,7 @@ def live_link(
         texts,
         registry.get(ProposalIndexDao, revival_batches=policies.indexing.revival_batches),
         note_agendas,
-        LangChainRelationLinker(
-            agendas.relation, agendas.empty_attempts, models, prompts, references
-        ),
+        linkers[policies.language] if languages is None else ByLanguageRelationLinker(linkers),
         registry.get(RelationProgressDao),
         HttpRelationLedger(server, policies.relations),
         queue,

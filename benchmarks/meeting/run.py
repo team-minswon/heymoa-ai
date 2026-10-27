@@ -106,6 +106,7 @@ async def analyze_meeting(
         models,
         prompts,
         summary=summary,
+        phrases=policies.phrases,
         call_limit=call_limit,
     )
     agendas = AgendaRoute(

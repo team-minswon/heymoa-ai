@@ -1,7 +1,7 @@
 """회의 중 관계 판정과 종류·방향을 보존한 원장 적용입니다."""
 
 import logging
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from heymoa.application.dto.agendas import ApplyStepDto, DueNoteDto, SettleProposalDto
 from heymoa.application.dto.relations import (
@@ -22,7 +22,7 @@ from heymoa.application.interfaces.relations import (
 )
 from heymoa.application.policies.agendas import AgendaSettlePolicy
 from heymoa.application.policies.relations import RelationPolicy
-from heymoa.application.services.agendas.live_inputs import TranscriptTexts, load_live_proposals
+from heymoa.application.services.agendas.live_inputs import TranscriptTexts, load_live_inputs
 from heymoa.application.services.live_link.agenda_link import is_retryable as is_agenda_retryable
 from heymoa.application.services.live_link.relation_candidates import pick_candidates
 from heymoa.application.services.live_link.relation_request import (
@@ -36,6 +36,7 @@ from heymoa.application.services.relations.lifecycle import (
     react_to_change,
     rejected_evidence,
 )
+from heymoa.domain.value_objects.language import Language
 from heymoa.domain.value_objects.relation_lifecycle import (
     RelationEdgeVo,
     RelationEventVo,
@@ -90,12 +91,12 @@ class RelationLinkSteps:
         그 밖의 실패도 새 명제를 본 것으로 남깁니다. 같은 요청에 같은 답이 오는 실패를 매 구간 다시 묻지 않습니다.
         """
         changes = await self._progress.find_endpoint_changes(note.note_id)
-        new, older = await self._split_new(note)
+        new, older, language = await self._split_new(note)
         ids = tuple(p.id for p in new)
         if not new:
             return RelationLinkDto((), (), changes)
         try:
-            answer = await self._link_new(note, new, older)
+            answer = await self._link_new(note, new, older, language)
         except Exception as error:
             if is_retryable(error):
                 raise
@@ -155,22 +156,27 @@ class RelationLinkSteps:
 
     async def _split_new(
         self, note: DueNoteDto
-    ) -> tuple[list[SettleProposalDto], list[SettleProposalDto]]:
+    ) -> tuple[list[SettleProposalDto], list[SettleProposalDto], Language]:
         """열린 명제를 이번 구간의 새 명제와 이미 본 명제로 가릅니다. 읽기 실패는 그대로 올립니다.
 
         아직 색인·임베딩이 안 끝난 명제는 새 명제에서 빼 다음 구간으로 미룹니다. 지금 보면 의미 축 없이
         판정된 채 본 것으로 남아 다시 묻지 않습니다.
         """
-        proposals = await load_live_proposals(self._runs, self._texts, note)
+        proposals, language = await load_live_inputs(self._runs, self._texts, note)
         linked = await self._progress.find_linked_proposals(note.note_id)
         ready = await self._progress.find_ready_proposals(note.note_id)
         return (
             [p for p in proposals if str(p.id) not in linked and str(p.id) in ready],
             [p for p in proposals if str(p.id) in linked],
+            language,
         )
 
     async def _link_new(
-        self, note: DueNoteDto, new: list[SettleProposalDto], older: list[SettleProposalDto]
+        self,
+        note: DueNoteDto,
+        new: list[SettleProposalDto],
+        older: list[SettleProposalDto],
+        language: Language,
     ) -> RelateAnswerDto:
         probes = [RelatedQueryDto(p.id, f"{p.content} {p.evidence_text}") for p in new]
         measured = await self._index.find_related_scores(note.note_id, probes)
@@ -185,7 +191,9 @@ class RelationLinkSteps:
         )
         if not picked:
             return RelateAnswerDto(())
-        request = build_relate_request(new, older, picked, self._relations)
+        request = replace(
+            build_relate_request(new, older, picked, self._relations), language=language
+        )
         if not request.candidates:
             return RelateAnswerDto(())
         answer = await self._linker.link_relations(request, str(note.note_id))

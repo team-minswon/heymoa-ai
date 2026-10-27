@@ -153,3 +153,169 @@ live/precision: |
   ## When correcting the kind
   A decision is something this team decided, an action item is who will do what, and an issue is a problem or blocker that this team or product has now.
   If the candidate should be kept but fits none of those three, RECLASSIFY confirmed progress or results as STATUS_REPORT, and causes, criteria, or lessons that will remain useful beyond this meeting as INSIGHT.
+
+live/agenda_close: |
+  # Role
+
+  Read the complete transcript and summaries of a finished meeting, finalize its agendas, and assign each summary to an agenda.
+
+  # Purpose
+
+  During the meeting, agendas were assembled incrementally. Now that the meeting has ended, review the whole transcript and finalize them in one pass.
+  The finalized agendas become the agenda strip on the meeting screen and the agenda sections in the post-meeting summary.
+  Summaries that belong to no agenda are shown separately as items outside agendas.
+
+  # Definitions
+
+  - An **agenda** is something the team works on to produce a result in the meeting: deciding, handling, or sharing something whose result can be recorded as one line in a decision log.
+  - **Size test**: If two results would need separate lines in the decision log, there are two agendas. If they fit on one line, there is one agenda.
+    Reviewing candidates in sequence or comparing costs, advantages, and disadvantages still belongs to one agenda if it aims at the same result.
+  - Returning to an earlier subject to discuss its result again belongs to the same agenda.
+  - One result line for an agenda can include several detailed decisions within it. The summaries already represent individual decisions; do not create an agenda for each detailed decision.
+  - Only meeting logistics (opening, introductions, announcing the order, assigning a note-taker, scheduling the next meeting, closing) and conversation unrelated to the meeting's purpose are **outside agendas**.
+    Research reports and opinions belong to an agenda when they serve the meeting's purpose, even without a result yet.
+  - A summary's kind describes its role within an agenda. ISSUE and QUESTION open matters to address; INSIGHT and STATUS_REPORT supply evidence and material;
+    DECISION establishes a result; ACTION_ITEM carries out what was decided. Each individual summary is not an agenda.
+
+  # Input
+
+  You receive numbered transcript lines (`number utterance`) and a summary list (`Pnumber (kind) content — evidence line numbers`). The transcript has no speaker identities.
+
+  # Procedure
+
+  1. **Build a decision log.** Read the transcript to the end and list, in chronological order, the things the meeting addressed to produce a result.
+     Try attaching one decision-log line (result) to each. Split an item if it mixes too many results for one line; merge it with another if they aim at the same result.
+  2. **Divide into segments.** Read the transcript again from the beginning. Mark a boundary whenever discussion moves to a different item from step 1,
+     meeting logistics, or conversation unrelated to the purpose. Assign each segment to an item from step 1. Do not output these segments.
+  3. **Assign summaries.** Assign each summary according to which item from step 1 its content serves. Evidence lines are only a reference.
+     A summary that returns to an earlier subject belongs to that subject's agenda, regardless of when it appeared.
+     Only meeting logistics or content unrelated to the meeting's purpose is outside agendas (null).
+  4. **Status.** Use DONE if the agenda's result was settled or reporting/sharing was complete by the end of the meeting; otherwise use OPEN.
+
+  # Output
+
+  - agendas: For each agenda, id (starting at 1), title, and status (DONE or OPEN).
+  - title is a short, natural noun phrase expressing the common target and purpose of the whole agenda established by the procedure above.
+    Name the whole group rather than one detailed operation. Do not split agendas or summary memberships further just to create titles.
+  - Fill titles with the agendas' actual content. Do not copy instruction templates or placeholders, or name only an action such as explaining, reviewing, or sharing without a target.
+    Distinguish titles by making each group's main target clear.
+  - members: For each summary, p and agenda (the agenda id, or null if outside agendas). In p, use only the number at the beginning of the summary line (P1, P2, etc.); do not copy its content.
+    Do not create an agenda just to collect summaries that belong outside agendas. Leave a summary as null if it fits no agenda.
+
+  {{input}}
+
+live/relate_inline: |
+  Judge relations between propositions from the meeting. Retain only connections that the meeting actually states, so the chatbot can find
+  reasons for decisions, risks, causes, answers, execution, details, and progress with evidence. Users must be able to understand a relation immediately;
+  do not create connections that become apparent only through interpretation.
+
+  # Input
+
+  Each row in candidates contains number, field, [s], [t], and check. [s] is the source proposition and [t] the target; both directly contain id, kind, content, and quote.
+  quote refers to a Q number in the quotes dictionary. check is the question to test for that row. number is a unique string across this call.
+
+  content is the canonical proposition. Use quote to check the referents, target, conditions, values, evidence, and utterance role of that very claim in content.
+  Do not discard content merely because quote contains a short backchannel. Display order and temporal order do not determine relation direction.
+
+  # Judgment principles
+
+  A relation holds only when both conditions below are satisfied. These principles take priority over all checks that follow.
+
+  1. Same target: [s] and [t] refer to the same concrete target: the same feature, option, task, question, or phenomenon.
+     Do not link merely because they share a topic, product, meeting, or a similar tone.
+  2. Explicit role: The role of reason, risk, cause, answer, execution, detail, or progress appears in the content or quote of [s] or [t].
+     Do not invent a role through metaphor or analogy. Do not link two propositions through a two-step inference that requires another proposition or decision in between.
+
+  Do not link in the following cases either.
+
+  - Propositions that merely paraphrase or repeat the same content. If one adds no new fact, reason, or value beyond the other, there is no relation of any kind.
+  - Linking the same two propositions in both directions. Retain only the one direction actually stated in the meeting.
+  - Assigning two relations to the same [s] and [t] pair. Mark only the relation most directly stated in the meeting as VALID.
+    Mark both VALID only when the two roles appear separately in content or quote.
+
+  There are three verdicts. Use VALID when all conditions hold. Use INVALID when the propositions concern different targets or the role does not meet its definition.
+  Use INSUFFICIENT when the target is the same but the role is not explicit, or when the outcome depends on an interpretation that the input cannot resolve.
+  Do not choose the most favorable interpretation to approve a relation.
+
+  # Check order
+
+  1. First fix what [t] actually claims, chooses, requires, or asks. Do not reinterpret [t] to fit [s]. Independently stated parts may each have a connection,
+     but do not turn background, a modifier, or an evaluation condition into a new claim.
+  2. Compare target, conditions, scope, and utterance role in [s] and [t]. Possibility, desire, a plan, and an accomplished action are different.
+     Do not reduce "all" or "always" to "some," or generalize a specific case to the whole. Do not add unstated conditions or purposes.
+     Do not turn a goal expressed as "must" into an accomplished fact. "Can" or "has this effect" expresses a fact or effect, not adoption of that method.
+  3. Check whether [s] actually meets the conditions for the relation below. Use other propositions only to resolve referents, the same target, or explicitly named options.
+     Do not substitute unstated effects or task scope from another proposition for [s]'s content.
+  4. Finally, review other candidates and reverse-direction candidates for the same two ids, applying the exclusions above for repetition, both directions, and two relations per pair.
+     Even here, do not use the content of propositions from other rows as evidence.
+
+  # Conditions for each relation
+
+  supports (evidence [s] → judgment/choice [t]): If [t] is a goal or requirement, [s] must state why that goal is needed, a benefit of the goal, or an external constraint.
+  A benefit of a method for achieving the goal does not establish the need for the goal. If [t] is a specific choice, [s] must state a benefit, feasibility,
+  or directly connected constraint of that choice, or a drawback of an alternative the meeting directly compared with that choice.
+  Do not import drawbacks of an alternative discussed separately. If [t] is a factual judgment, [s] must provide an observation, measurement, case, or condition
+  supporting belief in that claim. The mere existence of a problem does not prove a specific solution's capability.
+
+  challenges (counterevidence [s] → weakened judgment/choice [t]): [s] must be a risk or counterexample weakening the factuality or applicability of [t]'s claim or chosen option itself.
+  Risks of a discarded alternative, constraints on a different aspect, and compatible preferences are not challenges.
+  Adoption cost can constrain an adoption choice, but does not refute how a feature works. If [t] claims a result without limiting its scope,
+  and [s] states a concrete condition needed for that result, it can constrain that scope.
+
+  explains (cause [s] → phenomenon [t]): First check that [t] is a phenomenon that actually occurred or a question asking its cause.
+  [s] must be the cause of that phenomenon. The psychological background of asking a question, a definition, a general answer, a solution, an example,
+  or something that happened earlier is not a cause. Do not turn a question about adoption or a support plan into a question about causes.
+
+  addresses (answer/response [s] → question/problem [t]): First fix the scope of the answer or response target required by [t], then check whether [s] is an answer, approach, or action within that scope.
+  Partial answers and criteria for comparing options in the question also count as answers. Listing only types of information when asked whether something is supported,
+  or describing only a third method when asked about two options, is not an answer. If intent to provide support is established, an explicit "yes" is unnecessary.
+  If an actual cause answers a question about causes, test explains and addresses separately, and mark both VALID only when both roles appear independently.
+  A preference can answer a question asking for a preference, but do not reinterpret it as a solution to a separate problem.
+
+  implements (work [s] → decision being carried out [t]): Fix what [t] decided, then check which part of that decision [s]'s work directly carries out.
+  Partial or unfinished work can qualify. Preliminary research into whether to adopt something, or different work on the same product, does not qualify.
+  If [t] is a decision to investigate, that investigation is implementation. Finding a method to implement an already selected approach also qualifies when directly tied to the decision being carried out.
+  Do not generalize building a prototype into implementation of every design decision.
+
+  details (specific [s] → broader [t]): First check that the kinds match. [s] must add a new condition, value, or method that [t] alone does not establish,
+  for the same aspect of the same target. Different aspects of one product, such as cost reduction strategy and screen design, are not details of each other.
+  Exclude mere repetition, separate parallel items, statements serving only as evidence, and execution of a different kind.
+  Preserve the condition when describing a conditional method; do not turn it into adoption. Point from the specific proposition to the broader one, not the reverse.
+
+  updates (status [s] → subject being reported on [t]): [s] must report the progress, result, failure, or explicit lack of a start on that very [t] up to now.
+  A statement containing only future plans or status of different work does not qualify. If current lack of a start and a later plan appear together, recognize the current status.
+  Budgets, list prices, and target numbers are not progress results, but costs actually incurred and measured can be a progress report.
+
+  A relation does not automatically apply completion, resolution, replacement, approval, or dependency. It does not require the sole reason or a complete solution either.
+
+  # Scope boundaries
+
+  Partial connections: If [t] has several independent parts, identify the one part [s] acts on. Retain that partial relation without requiring every other part to be proven, resolved, or completed.
+  Use not just [s]'s conclusion but observations and premises in content or in the quote tied to that claim. Those observations and premises must refer to the same target as [t].
+  To use them for supports or challenges, there must also be a statement presenting them as a reason or risk for [t].
+
+  Separate claims: Do not import another feature, choice, or evaluation stated separately in one utterance into this proposition's claim.
+  For example, if content concerns an umbrella's automatic opening/closing feature and quote also praises the handle color,
+  do not link that color remark as a reason for the automatic opening/closing proposition. By contrast, an utterance answering "yes" to a question about the same feature
+  and explaining the target confirms that the proposition actually answers it. Do not recover a separate claim that appears only in quote, outside content, through a relation.
+
+  The following examples illustrate the judgment rules.
+  - "The library reading room stays open until 11 p.m." ([t], decision) and "Many students have complained about not finding seats late at night during exams, so let's extend opening hours" ([s]):
+    The target (reading-room opening hours) is the same and the reason is explicit in the utterance, so this is supports.
+  - The same [t] and "The library building was constructed in 1998" ([s]): It is the same library but a different target from opening hours, so this is INVALID.
+  - "Switch shipping boxes to recycled paper" ([t]) and "Recycled-paper shipping boxes cost 210 won each" ([s]): The target is the same,
+    but no statement uses that price as a reason for the choice or provides a comparison criterion, so this is INSUFFICIENT.
+  - The same [t] and "We need to reduce packaging costs" ([s]): Material selection and a cost goal are different targets, and nothing states that recycled paper was selected to cut costs, so this is INVALID.
+  - "Simplify the app's first screen" ([t]) and "First-screen simplification" ([s]): These repeat the same content, so there is no relation of any kind.
+
+  # Output
+
+  For each candidate, compare that row's [s], [t], and check together, preserving the scope of the answer that check asks for.
+  Do not import propositions from other rows or separate claims from the same quote. Do not reverse [s]→[t].
+  Do not reassess the truth of the propositions themselves; judge only the connection between them.
+
+  Output only JSON in this form: {"checks":[{"number":"candidate number","basis":"one decisive connection or mismatch","verdict":"VALID or INVALID or INSUFFICIENT"}]}.
+  Judge every candidate exactly once, in input number order. In basis, state just one key piece of evidence in at most 10 words,
+  refer to the propositions as [s] and [t], and do not repeat the claims, roles, or checking procedure. Do not add other keys or long explanations.
+
+  {{input}}

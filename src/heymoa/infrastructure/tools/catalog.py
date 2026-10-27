@@ -24,6 +24,7 @@ from heymoa.application.services.chat.chat_references import ChatReferences
 from heymoa.application.services.failure_sites import failure_where
 from heymoa.infrastructure.external.http import Transport
 from heymoa.infrastructure.server.agent_api import AgentApi
+from heymoa.infrastructure.tools.card_texts import card_language
 from heymoa.infrastructure.tools.spec import ToolSpec
 
 __all__ = ["ToolCatalog", "ToolDeps"]
@@ -75,9 +76,16 @@ class ToolDeps:
 
 
 class ToolCatalog:
-    def __init__(self, specs: Iterable[ToolSpec]) -> None:
+    def __init__(
+        self, specs: Iterable[ToolSpec], *, phrases: Mapping[str, str] | None = None
+    ) -> None:
+        self._phrases = phrases or {}
         self._specs = tuple(specs)
         self._by_model_name = {spec.model_name: spec for spec in self._specs}
+
+    @property
+    def phrases(self) -> Mapping[str, str]:
+        return self._phrases
 
     @property
     def bundle_names(self) -> frozenset[str]:
@@ -125,9 +133,10 @@ class ToolCatalog:
         if spec is None or not isinstance(args, dict):
             return None
         try:
-            if spec.describe is not None and references is not None:
-                return spec.describe(args, references)
-            return spec.summarize(args) if spec.summarize is not None else None
+            with card_language(self._phrases):
+                if spec.describe is not None and references is not None:
+                    return spec.describe(args, references)
+                return spec.summarize(args) if spec.summarize is not None else None
         except Exception as error:
             logger.debug(
                 "도구 카드 요약을 못 만들었습니다: tool=%s code=%s %s",
@@ -143,7 +152,8 @@ class ToolCatalog:
         if spec is None or spec.card is None or not isinstance(args, dict):
             return None
         try:
-            card = spec.card(args)
+            with card_language(self._phrases):
+                card = spec.card(args)
         except Exception as error:
             logger.debug(
                 "승인 카드를 못 만들었습니다: tool=%s code=%s %s",
@@ -239,7 +249,7 @@ class ToolCatalog:
             if not kept:
                 kept.append(line[: spec.max_chars])
             break
-        return "\n".join(kept) + TRUNCATED
+        return "\n".join(kept) + self._phrases.get("code/chat/card/truncated", TRUNCATED)
 
     def _for_bundles(self, bundles: Collection[str]) -> Iterable[ToolSpec]:
         wanted = frozenset(bundles)

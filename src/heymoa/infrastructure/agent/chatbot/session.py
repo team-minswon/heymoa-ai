@@ -23,6 +23,7 @@ from heymoa.application.dto.turn_events import (
     TurnStarted,
 )
 from heymoa.application.interfaces.agent import AgentSession
+from heymoa.application.policies.failures import code_of
 from heymoa.application.services.chat.citation_check import check_citations
 from heymoa.application.services.failure_sites import failure_where
 from heymoa.domain.exceptions import DomainError
@@ -64,7 +65,10 @@ class GraphSession(AgentSession):
         events: GraphEvents,
         max_steps: int,
         clock: Callable[[], float] = time.time,
+        *,
+        phrases: Mapping[str, str] | None = None,
     ) -> None:
+        self._phrases = phrases or {}
         self._graph = graph
         self._context = context
         self._events = events
@@ -101,12 +105,14 @@ class GraphSession(AgentSession):
                 type(exc).__name__,
                 failure_where(exc),
             )
-            return TurnFailed(exc)
+            return TurnFailed(exc, self._phrases.get(f"code/chat/failure/{code_of(exc)}"))
         if isinstance(exc, GraphRecursionError):
             logger.warning(
                 "Agent 턴이 한도를 넘었습니다: chat_id=%s turn_id=%s", turn.chat_id, turn.turn_id
             )
-            return TurnFailed(DomainError(TOO_LONG))
+            return TurnFailed(
+                DomainError(TOO_LONG), self._phrases.get("code/chat/failure/too_long")
+            )
         logger.error(
             "Agent 턴이 실패했습니다: chat_id=%s turn_id=%s error_type=%s %s",
             turn.chat_id,
@@ -114,7 +120,7 @@ class GraphSession(AgentSession):
             type(exc).__name__,
             failure_where(exc),
         )
-        return TurnFailed(DomainError(TEMPORARY))
+        return TurnFailed(DomainError(TEMPORARY), self._phrases.get("code/chat/failure/temporary"))
 
     def _record_event(self, event: TurnEvent) -> TurnEvent:
         """흘리는 것을 그대로 돌려주면서 세기만 합니다.
@@ -199,7 +205,10 @@ class GraphSession(AgentSession):
         # 공백만 남은 답은 빈 답과 같게 다룹니다.
         content = self._events.streamed_answer.strip()
         if not content:
-            raise DomainError(NO_ANSWER)
+            yield TurnFailed(
+                DomainError(NO_ANSWER), self._phrases.get("code/chat/failure/no_answer")
+            )
+            return
         yield TurnFinished(
             str(values.get(MESSAGE_ID, self._message_id)),
             content,

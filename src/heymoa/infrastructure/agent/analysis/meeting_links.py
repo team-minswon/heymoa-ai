@@ -3,6 +3,7 @@
 원본 참조는 application이 복원하고, 이 경계는 호출마다 유효한 번호만 출력 스키마에 둡니다.
 """
 
+from collections.abc import Mapping
 from typing import Any, Literal, cast
 
 from pydantic import BaseModel, ConfigDict, Field, StrictStr, create_model, model_validator
@@ -136,45 +137,68 @@ def agenda_link_output(inputs: AgendaLinkInputDto) -> type[AgendaLinkOutput]:
     )
 
 
-def render_link_candidates(inputs: LinkCandidateInputDto) -> str:
+def render_link_candidates(
+    inputs: LinkCandidateInputDto, *, labels: Mapping[str, str] | None = None
+) -> str:
     lines = [
-        "[프로젝트 승격 항목 · 현재 승인판]"
+        _label(labels, "approved_heading", "[프로젝트 승격 항목 · 현재 승인판]")
         if any(item.note_id is None for item in inputs.past)
-        else "[이전 회의 명제 · 현재보다 먼저 열린 회의 전체]"
+        else _label(labels, "past_heading", "[이전 회의 명제 · 현재보다 먼저 열린 회의 전체]")
     ]
     lines += [
         f"C{n} {_past_head(item)} {item.content}" for n, item in enumerate(inputs.past, start=1)
     ]
-    lines.append("\n[현재 회의 명제]")
+    lines.append("\n" + _label(labels, "current_heading", "[현재 회의 명제]"))
     for n, proposal in enumerate(inputs.proposals, start=1):
         lines.append(f"P{n} ({proposal.kind.value}) {proposal.content}")
-        lines += [f"  근거 {_evidence(e)}" for e in proposal.evidence]
-        lines.append(f"  검색 후보: {', '.join(f'C{i + 1}' for i in proposal.candidates)}")
+        lines += [
+            f"  {_label(labels, 'evidence', '근거')} {_evidence(e)}" for e in proposal.evidence
+        ]
+        lines.append(
+            f"  {_label(labels, 'search_candidates', '검색 후보')}: {', '.join(f'C{i + 1}' for i in proposal.candidates)}"
+        )
     return "\n".join(lines)
 
 
-def render_link_verify(inputs: LinkVerifyInputDto) -> str:
+def render_link_verify(
+    inputs: LinkVerifyInputDto, *, labels: Mapping[str, str] | None = None
+) -> str:
     lines = []
     for n, hypothesis in enumerate(inputs.hypotheses, start=1):
         proposal, past = hypothesis.proposal, hypothesis.past
-        lines.append(f"H{n} 가설 관계: {_FATE_NAMES[hypothesis.fate]}")
-        lines.append(f"  현재 회의 명제 ({proposal.kind.value}) {proposal.content}")
-        lines += [f"    근거 {_evidence(e)}" for e in proposal.evidence]
-        target = "프로젝트 승격 항목" if past.note_id is None else "이전 회의 명제"
+        lines.append(
+            f"H{n} {_label(labels, 'hypothesis', '가설 관계')}: {_label(labels, 'fate/' + hypothesis.fate.value, _FATE_NAMES[hypothesis.fate])}"
+        )
+        lines.append(
+            f"  {_label(labels, 'current_proposal', '현재 회의 명제')} ({proposal.kind.value}) {proposal.content}"
+        )
+        lines += [
+            f"    {_label(labels, 'evidence', '근거')} {_evidence(e)}" for e in proposal.evidence
+        ]
+        target = (
+            _label(labels, "approved_item", "프로젝트 승격 항목")
+            if past.note_id is None
+            else _label(labels, "past_proposal", "이전 회의 명제")
+        )
         lines.append(f"  {target} {_past_head(past)} {past.content}")
-        lines += [f"    근거 {_evidence(e)}" for e in past.evidence]
+        lines += [f"    {_label(labels, 'evidence', '근거')} {_evidence(e)}" for e in past.evidence]
     return "\n".join(lines)
 
 
-def render_agenda_link(inputs: AgendaLinkInputDto) -> str:
+def render_agenda_link(
+    inputs: AgendaLinkInputDto, *, labels: Mapping[str, str] | None = None
+) -> str:
     """앞선 안건은 한 번씩 적고, 이번 안건마다 볼 후보 번호를 붙입니다."""
-    pool = "\n\n".join(f"A{n}\n{_sketch(sketch)}" for n, sketch in enumerate(inputs.pool, start=1))
+    pool = "\n\n".join(
+        f"A{n}\n{_sketch(sketch, labels)}" for n, sketch in enumerate(inputs.pool, start=1)
+    )
     heres = "\n\n".join(
-        f"B{n}\n{_sketch(here.sketch)}\n  후보: " + ", ".join(f"A{i + 1}" for i in here.candidates)
+        f"B{n}\n{_sketch(here.sketch, labels)}\n  {_label(labels, 'candidates', '후보')}: "
+        + ", ".join(f"A{i + 1}" for i in here.candidates)
         for n, here in enumerate(inputs.heres, start=1)
     )
     chains = "\n".join(" → ".join(f"A{index + 1}" for index in chain) for chain in inputs.chains)
-    return f"[후보 안건]\n{pool}\n\n[이번 안건]\n{heres}\n\n[이미 이어진 사슬]\n{chains}"
+    return f"{_label(labels, 'agenda_pool', '[후보 안건]')}\n{pool}\n\n{_label(labels, 'agenda_current', '[이번 안건]')}\n{heres}\n\n{_label(labels, 'chains', '[이미 이어진 사슬]')}\n{chains}"
 
 
 def _past_head(item: RelationTargetDto) -> str:
@@ -186,14 +210,20 @@ def _evidence(line: LinkEvidenceDto) -> str:
     return f"#{line.sequence} {line.speaker or '?'}: {line.text}"
 
 
-def _sketch(agenda: AgendaSketchDto) -> str:
-    lines = [f"회의 {agenda.meeting_order}차 · {agenda.ordinal}번째 안건"]
+def _sketch(agenda: AgendaSketchDto, labels: Mapping[str, str] | None) -> str:
+    lines = [
+        _label(labels, "agenda_order", "회의 {meeting_order}차 · {ordinal}번째 안건").format(
+            meeting_order=agenda.meeting_order, ordinal=agenda.ordinal
+        )
+    ]
     if agenda.started_at is not None:
-        lines.append(f"날짜: {agenda.started_at.date().isoformat()}")
-    lines.append(f"제목: {agenda.title}")
+        lines.append(f"{_label(labels, 'date', '날짜')}: {agenda.started_at.date().isoformat()}")
+    lines.append(f"{_label(labels, 'title', '제목')}: {agenda.title}")
     lines.extend(f"  - {line}" for line in agenda.lines)
-    lines.extend(f"  결론: {line}" for line in agenda.conclusions)
-    lines.extend(f"  남은 질문: {line}" for line in agenda.open_items)
+    lines.extend(f"  {_label(labels, 'conclusion', '결론')}: {line}" for line in agenda.conclusions)
+    lines.extend(
+        f"  {_label(labels, 'open_question', '남은 질문')}: {line}" for line in agenda.open_items
+    )
     return "\n".join(lines)
 
 
@@ -209,3 +239,7 @@ def _names(prefix: str, count: int) -> tuple[str, ...]:
 def _labels(prefix: str, count: int) -> Any:
     """입력 번호만 고를 수 있는 문자열 타입입니다. 스키마에서 enum 이 됩니다."""
     return Literal.__getitem__(_names(prefix, count))
+
+
+def _label(labels: Mapping[str, str] | None, key: str, korean: str) -> str:
+    return korean if labels is None else labels[f"code/meeting/input/{key}"]

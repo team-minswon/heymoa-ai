@@ -7,9 +7,10 @@ from heymoa.application.dto.agendas import DueNoteDto, SettleProposalDto
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.live.runs import LiveRuns
 from heymoa.application.interfaces.live.source import LiveSource
+from heymoa.domain.value_objects.language import Language
 from heymoa.domain.value_objects.proposal import ProposalKind
 
-__all__ = ["TranscriptTexts", "load_live_proposals"]
+__all__ = ["TranscriptTexts", "load_live_proposals", "load_live_inputs"]
 
 _REMEMBERED_NOTES = 64
 """동시에 도는 회의보다 넉넉한 수입니다. 넘으면 가장 오래 안 쓴 회의를 잊고 다음에 처음부터 읽습니다."""
@@ -47,12 +48,20 @@ async def load_live_proposals(
     runs: LiveRuns, texts: TranscriptTexts, note: DueNoteDto
 ) -> tuple[SettleProposalDto, ...]:
     """열린 명제와 각 명제의 마지막 근거 발화입니다. 옛 실시간 안건 명제(`AGENDA`)는 넣지 않습니다."""
+    proposals, _ = await load_live_inputs(runs, texts, note)
+    return proposals
+
+
+async def load_live_inputs(
+    runs: LiveRuns, texts: TranscriptTexts, note: DueNoteDto
+) -> tuple[tuple[SettleProposalDto, ...], Language]:
+    """같은 스냅샷에서 열린 명제와 요청 언어를 함께 읽습니다."""
     watermark = note.watermark_sequence
     snapshot = await runs.load_batch_snapshot(
         note.note_id, from_sequence=watermark, to_sequence=watermark
     )
     lines = await texts.load_texts(note.note_id, watermark)
-    return tuple(
+    proposals = tuple(
         SettleProposalDto(
             id=p.id,
             kind=p.kind,
@@ -64,3 +73,5 @@ async def load_live_proposals(
         for p in snapshot.proposals
         if not p.closed and p.kind is not ProposalKind.AGENDA
     )
+
+    return proposals, snapshot.language
