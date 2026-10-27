@@ -433,7 +433,7 @@ def analysed(analyse: Callable[[str], str]) -> str:
 def approved(
     analysed: str, server_sql: Callable[[str], str], server_api: Callable[..., tuple[int, Any]]
 ) -> int:
-    """분석한 회의의 결정·할 일을 프로젝트에 고르고 검토를 확정합니다. 확정 응답 상태를 돌려줍니다.
+    """분석한 회의의 결정·할 일을 프로젝트에 선택한 뒤 확정합니다.
 
     회의 끝 남은 도착분의 관계는 실시간 흐름이 분석과 따로 원장에 덧붙입니다. 확정은 그때까지의 원장만 지식으로
     옮기므로, 그 관계가 원장에 선 뒤에 확정합니다.
@@ -445,33 +445,43 @@ def approved(
         lambda: server_sql(f"SELECT count(*) > 0 FROM relation_events WHERE note_id='{analysed}'"),
         lambda value: value == "t",
     )
-    review = server_sql(f"SELECT id FROM meeting_reviews WHERE note_id='{analysed}'")
-    selectable = server_sql(
-        "SELECT item_id, revision FROM meeting_review_items "
-        f"WHERE review_id='{review}' AND included AND kind IN ('DECISION', 'ACTION_ITEM')"
-    )
-    for item, item_revision in (row.split("|") for row in selectable.splitlines() if row):
-        version = server_sql(f"SELECT revision FROM meeting_reviews WHERE id='{review}'")
-        selected, _ = server_api(
-            "PATCH",
-            f"/v1/notes/{analysed}/meeting-review/items/{item}",
-            {
-                "expectedReviewVersion": int(version),
-                "expectedItemRevision": int(item_revision),
-                "projectSelected": True,
-            },
-        )
-        assert selected == 200, f"항목 {item} 을 프로젝트에 고르지 못했습니다: {selected}"
-    revision = server_sql(f"SELECT revision FROM meeting_reviews WHERE id='{review}'")
-    status, _ = server_api(
+    review = _select_project_items(server_api, analysed)
+    status, response = server_api(
         "POST",
         f"/v1/notes/{analysed}/approval",
         {
             "requestId": f"{APPROVED_MEETING}K01",
-            "reviewId": review,
-            "reviewRevision": int(revision),
-            # 프로젝트 반영을 사람이 확인했다는 표시입니다. 거짓이면 server 가 400 으로 막습니다(APP-1269).
+            "reviewId": review["reviewId"],
+            "reviewRevision": review["reviewVersion"],
             "projectSelectionConfirmed": True,
         },
     )
+    assert status == 200, response
     return status
+
+
+def _select_project_items(
+    server_api: Callable[..., tuple[int, Any]], note_id: str
+) -> dict[str, Any]:
+    """결정·할 일을 공개 API로 선택하며 매번 최신 검토 판을 받습니다."""
+    path = f"/v1/notes/{note_id}/meeting-review"
+    status, response = server_api("GET", path)
+    assert status == 200, response
+    review: dict[str, Any] = response["data"]
+    selected = [
+        item["itemId"] for item in review["items"] if item["kind"] in {"DECISION", "ACTION_ITEM"}
+    ]
+    for item_id in selected:
+        item = next(item for item in review["items"] if item["itemId"] == item_id)
+        status, response = server_api(
+            "PATCH",
+            f"{path}/items/{item_id}",
+            {
+                "expectedReviewVersion": review["reviewVersion"],
+                "expectedItemRevision": item["revision"],
+                "projectSelected": True,
+            },
+        )
+        assert status == 200, response
+        review = response["data"]
+    return review
