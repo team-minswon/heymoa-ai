@@ -17,12 +17,12 @@ import yaml
 from pydantic import BaseModel, ConfigDict
 
 from heymoa.application.policies.agendas import AgendaSettlePolicy
-from heymoa.application.policies.chat import ChatPolicy
+from heymoa.application.policies.chat import ChatPolicy, ProgressLines
 from heymoa.application.policies.classification import LiveContextPolicy
 from heymoa.application.policies.gateway import GatewayPolicy
 from heymoa.application.policies.knowledge_graph import KnowledgeGraphPolicy
 from heymoa.application.policies.meeting_analysis import MeetingAnalysisPolicy
-from heymoa.application.policies.nodes import ModelSpec
+from heymoa.application.policies.nodes import ModelSpec, NodeSpec
 from heymoa.application.policies.relations import RelationPolicy
 from heymoa.application.policies.retrieval import InternalSearchPolicy
 from heymoa.application.policies.runtime import (
@@ -36,8 +36,9 @@ from heymoa.application.policies.runtime import (
     TurnLockPolicy,
 )
 from heymoa.domain.value_objects.language import Language
+from heymoa.infrastructure.policies.code_texts import code_texts
 
-__all__ = ["MANIFEST_FILE", "Manifest", "Policies", "load_policies"]
+__all__ = ["MANIFEST_FILE", "Manifest", "Policies", "load_languages", "load_policies"]
 
 MANIFEST_FILE = "heymoa.yml"
 
@@ -149,6 +150,13 @@ def load_policies(path: Path | None = None, language: Language = Language.KO) ->
     beside = path.parent if path else None
     manifest = _parse(Manifest, _read(MANIFEST_FILE, beside) if path is None else _text(path))
     files = manifest.policies
+    phrases = _load_phrases(files.phrases, language, beside)
+    chat = _load(ChatPolicy, files.chat, beside)
+    if language is Language.EN:
+        progress = ProgressLines.model_validate(
+            {name: phrases[f"code/chat/progress/{name}"] for name in ProgressLines.model_fields}
+        )
+        chat = chat.model_copy(update={"progress": progress})
     return Policies(
         gateway=manifest.gateway,
         turn_lock=manifest.turn_lock,
@@ -160,7 +168,7 @@ def load_policies(path: Path | None = None, language: Language = Language.KO) ->
         chat_drain=manifest.chat_drain,
         analysis_queue=manifest.analysis_queue,
         internal_search=manifest.internal_search,
-        chat=_load(ChatPolicy, files.chat, beside),
+        chat=chat,
         live=_load(LiveContextPolicy, files.live, beside),
         meeting_analysis=_load(MeetingAnalysisPolicy, files.meeting_analysis, beside),
         knowledge_graph=_load(KnowledgeGraphPolicy, files.knowledge_graph, beside),
@@ -168,12 +176,38 @@ def load_policies(path: Path | None = None, language: Language = Language.KO) ->
         agendas=_load(AgendaSettlePolicy, files.agendas, beside),
         language=language,
         prompt_fallbacks=_load_prompts(files.prompts, language, beside),
-        phrases=_load_phrases(files.phrases, language, beside),
+        phrases=phrases,
     )
 
 
+def load_languages(path: Path | None = None) -> dict[Language, Policies]:
+    """두 언어의 필수 자원을 검사하고 기동에 쓸 묶음을 돌려줍니다."""
+    bundles = {language: load_policies(path, language) for language in Language}
+    ko, en = bundles[Language.KO], bundles[Language.EN]
+    if ko.prompt_fallbacks.keys() != en.prompt_fallbacks.keys():
+        raise ValueError("한국어와 영어 지시문 키가 다릅니다")
+    if _shared_phrases(ko) != _shared_phrases(en):
+        raise ValueError("한국어와 영어 공통 문구 키가 다릅니다")
+    if {key for key in en.phrases if key.startswith("code/")} != code_texts():
+        raise ValueError("영어 코드 문구 키가 요구 목록과 다릅니다")
+    for policies in bundles.values():
+        required = {spec.prompt for spec in policies.call_sites() if isinstance(spec, NodeSpec)}
+        if required - policies.prompt_fallbacks.keys():
+            raise ValueError(f"{policies.language} 필수 지시문이 빠졌습니다")
+        if any(
+            not isinstance(text, str) or not text.strip()
+            for text in (*policies.prompt_fallbacks.values(), *policies.phrases.values())
+        ):
+            raise ValueError(f"{policies.language} 지시문이나 문구가 비었습니다")
+    return bundles
+
+
+def _shared_phrases(policies: Policies) -> set[str]:
+    return {key for key in policies.phrases if not key.startswith(("chat/tool/", "code/"))}
+
+
 def _load_prompts(folder: str, language: Language, beside: Path | None) -> dict[str, str]:
-    """언어 폴더의 축 파일을 모두 합칩니다. 폴더가 없으면 빈 묶음입니다.
+    """언어 폴더의 축 파일을 모두 합칩니다.
 
     Raises:
         ValueError: 한 언어 안에서 같은 이름이 두 파일에 있습니다.
@@ -181,7 +215,7 @@ def _load_prompts(folder: str, language: Language, beside: Path | None) -> dict[
     root = resources.files(__package__) if beside is None else beside
     lang = root.joinpath(folder).joinpath(language.value)
     if not lang.is_dir():
-        return {}
+        raise FileNotFoundError(f"{language} 지시문 폴더가 없습니다: {lang}")
     prompts: dict[str, str] = {}
     for file in sorted(
         (f for f in lang.iterdir() if f.name.endswith(".yml")), key=lambda f: f.name
@@ -196,11 +230,11 @@ def _load_prompts(folder: str, language: Language, beside: Path | None) -> dict[
 
 
 def _load_phrases(folder: str, language: Language, beside: Path | None) -> dict[str, str]:
-    """그 언어의 문구 파일입니다. 파일이 없는 언어는 빈 묶음이고, 쓰는 쪽이 조립할 때 빠진 문구로 멈춥니다."""
+    """그 언어의 문구 파일입니다. 파일이 없으면 기동을 막습니다."""
     root = resources.files(__package__) if beside is None else beside
     file = root.joinpath(folder).joinpath(f"{language.value}.yml")
     if not file.is_file():
-        return {}
+        raise FileNotFoundError(f"{language} 문구 파일이 없습니다: {file}")
     loaded: dict[str, str] = yaml.safe_load(file.read_text(encoding="utf-8")) or {}
     return loaded
 

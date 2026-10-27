@@ -603,3 +603,5 @@ code/live/check/details: Does the more specific s add a new value, condition, or
   scope as the broader t?
 code/live/check/updates: Does s report the actual progress, result, failure, or lack of a start on that
   very t up to now?
+code/chat/progress/reporting: I'm organizing what I found.
+code/chat/progress/answering: I've gathered the findings.
