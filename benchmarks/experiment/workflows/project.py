@@ -42,6 +42,7 @@ class ProjectRelationAdapter:
             run.models,
             StaticPrompts(policies.prompt_fallbacks),
             summary=SummaryPhrases.from_phrases(policies.phrases, policies.language),
+            phrases=policies.phrases,
             call_limit=anyio.CapacityLimiter(
                 policies.meeting_analysis.agenda_summary.max_concurrency
             ),
