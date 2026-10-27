@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from heymoa.application.dto.live.proposal import ProposalDto
 from heymoa.application.dto.live.utterance import UtteranceDto
 from heymoa.application.identifiers.tsid import Tsid
+from heymoa.domain.value_objects.language import Language
 
 __all__ = ["LiveSnapshotDto", "SnapshotValidationError"]
 
@@ -40,6 +41,7 @@ class LiveSnapshotDto:
     window: tuple[UtteranceDto, ...]
     batch: tuple[UtteranceDto, ...]
     proposals: tuple[ProposalDto, ...]
+    language: Language = Language.KO
 
     def __post_init__(self) -> None:
         self._require_boundary()

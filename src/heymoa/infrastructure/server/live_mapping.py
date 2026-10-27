@@ -103,6 +103,7 @@ def _to_live_snapshot(
         window=tuple(_to_utterance(item, path) for item in body.before_sequence),
         batch=tuple(_to_utterance(item, path) for item in body.batch.segments),
         proposals=tuple(_to_proposal(item, path) for item in body.proposals),
+        language=body.language,
     )
 
 

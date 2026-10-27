@@ -11,6 +11,7 @@ from pydantic import AwareDatetime, ConfigDict, Field, model_validator
 from heymoa.application.dto.credentials import ToolCredentialsDto
 from heymoa.domain.entities.chat import MAX_SCOPE_ITEMS, ChatTurn
 from heymoa.domain.value_objects.approval import ApprovalDecision
+from heymoa.domain.value_objects.language import Language
 from heymoa.domain.value_objects.note_state import NoteState
 from heymoa.presentation.schemas.base import Wire
 
@@ -49,6 +50,7 @@ class AgentChatMessageRequest(Wire):
     )
 
     message: str = Field(min_length=1, description="유저 메시지. 빈 문자열은 물어본 것이 없습니다")
+    language: Language = Language.KO
     workspace_id: str = Field(default="", description="도구 자격 증명의 소속 확인용으로 옵니다")
     note_ids: tuple[str, ...] = Field(
         default=(),
@@ -114,6 +116,7 @@ class AgentChatMessageRequest(Wire):
             turn_id=self.turn_id,
             note_states=self._scoped_note_states(),
             requested_at=self.requested_at,
+            language=self.language,
         )
 
     def _scoped_note_states(self) -> tuple[NoteState, ...]:
