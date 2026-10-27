@@ -46,6 +46,9 @@ from heymoa.infrastructure.persistence.search.records import (
     ProposalIndexRecord,
     TranscriptUnitRecord,
 )
+from heymoa.infrastructure.persistence.search.records.meeting_record_item import (
+    MeetingRecordItemRecord,
+)
 from heymoa.infrastructure.persistence.search.records.project_knowledge_item import (
     ProjectKnowledgeItemRecord,
     ProjectKnowledgeVersionRecord,
@@ -73,6 +76,7 @@ _NOTE_RECORDS: tuple[Any, ...] = (
     RelationEventRecord,
     AgendaIndexRecord,
     AgendaSettleProgressRecord,
+    MeetingRecordItemRecord,
 )
 
 _CHECKPOINT_RECORDS: tuple[Any, ...] = (

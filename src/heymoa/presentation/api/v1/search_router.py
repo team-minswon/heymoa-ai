@@ -14,6 +14,7 @@ from heymoa.presentation.schemas.search import (
     AgendaSearchResponse,
     KnowledgeSearchRequest,
     KnowledgeSearchResponse,
+    MeetingRecordSearchResponse,
     NoteScopedSearchRequest,
     ProposalSearchResponse,
     TranscriptSearchResponse,
@@ -83,3 +84,16 @@ async def search_knowledge(
 ) -> KnowledgeSearchResponse:
     hits = await search.search_knowledge(payload.query, payload.to_project_ids(), payload.limit)
     return KnowledgeSearchResponse.from_hits(hits)
+
+
+@router.post(
+    "/meeting-records/search",
+    operation_id="searchMeetingRecords",
+    summary="노트 범위 안의 회의록 전용 항목 검색 (표면형·의미 순위 합치기)",
+    responses=REFUSED,
+)
+async def search_meeting_records(
+    payload: NoteScopedSearchRequest, search: InternalSearchDep
+) -> MeetingRecordSearchResponse:
+    hits = await search.search_meeting_records(payload.query, payload.note_ids, payload.limit)
+    return MeetingRecordSearchResponse.from_hits(hits)

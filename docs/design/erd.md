@@ -37,6 +37,19 @@ erDiagram
         vector embedding "1536차원 nullable"
         jsonb metadata "부가 속성"
     }
+    meeting_record_index {
+        varchar project_id PK
+        varchar item_id PK "server 검토본의 회의록 전용 항목"
+        varchar note_id "회의. 검색 범위와 노트 삭제가 이것으로 건다"
+        bigint revision
+        text content "항목 본문. 정본은 server다"
+        vector embedding "1536차원 nullable"
+    }
+    meeting_record_versions {
+        varchar project_id PK
+        bigint approval_version "따라잡은 승인 판. 끝내기 전엔 NULL"
+        bigint replacing_version "쓰기 시작한 가장 새 판. 삭제 표식은 2^63-1"
+    }
     alembic_version {
         varchar version_num PK
     }
@@ -58,6 +71,11 @@ erDiagram
 `BATCH`를 남기면 같은 말이 두 벌 검색된다. 덮였는지는 sequence가 아니라 **전사의
 `segment_id` 포함 관계**로 본다 — sequence 연속성으로는 전사의 끝을 알 수 없고, 분석
 lane의 전사에는 sequence 자체가 없다.
+
+`meeting_record_index`는 승인한 회의의 회의록에만 남은 결정·할 일(프로젝트에 반영하지 않은 것)을 외부 에이전트
+검색용으로 옮긴 사본이다(APP-1462). server 의 `MEETING_REVIEW_APPROVED` 사건이 `meeting-records/changes` 를
+`meeting_record_versions` 의 판부터 따라잡아 채운다. 검색은 늘 노트로 먼저 좁혀 trgm·벡터 인덱스 없이 `note_id`
+인덱스 하나만 둔다. 같은 노트 명제와 문장이 같으면 `candidate_index` 의 벡터를 그대로 쓴다.
 
 `candidate_index`는 실시간 cycle 이 서버 스냅숏의 명제([`contracts/`](../../../docs/contracts/README.md))를
 cycle 마다 넣어 쌓은 구체화다. 정본은 server이고, 여기 있는 것은 shortlist 선별이
@@ -85,6 +103,7 @@ cycle 마다 넣어 쌓은 구체화다. 정본은 server이고, 여기 있는 �
 | `0025` | 관계 흐름의 회의 임대. `live_context_progress.relation_lease_owner`·`relation_lease_expires_at`. 판정 전에 잡아 태스크 둘이 같은 회의를 판정하지 않게 한다 | APP-775 |
 | `0027` | 채팅별 checkpoint 담당 토큰 `chat_turn_fences`. 새 실행 등록과 쓰기를 같은 행에서 직렬화하고 thread 삭제 때 함께 지운다 | APP-882 |
 | `0032` | 옛 `analysis_results`·`project_analysis_runs` 삭제. downgrade 는 빈 표만 되살리고 행은 복구하지 못한다 | APP-1425 |
+| `0033` | `meeting_record_index`(+ `note_id` 인덱스) · `meeting_record_versions`. 회의록 전용 항목 검색 색인 | APP-1462 |
 
 `0001`은 되돌리지 않는다. 확장을 지우면 그걸 쓰는 다른 스키마까지 깨진다.
 

@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from heymoa.application.dto.project_analysis.input import ApprovedReferenceDto
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.agendas import AgendaReader, FoundAgendaDto
+from heymoa.application.interfaces.meeting_record_index import MeetingRecordIndexRepository
 from heymoa.application.interfaces.project_knowledge_index import ProjectKnowledgeRepository
 from heymoa.application.interfaces.proposal_search import FoundProposalDto, ProposalReader
 from heymoa.application.interfaces.transcript_search import TranscriptReader
@@ -18,7 +19,7 @@ from heymoa.application.services.rank_fusion import fuse_axes
 from heymoa.domain.exceptions import SearchLimitError
 from heymoa.domain.value_objects.search import NoteScopeVo, SearchHitVo
 
-__all__ = ["InternalSearchService", "KnowledgeHitDto"]
+__all__ = ["InternalSearchService", "KnowledgeHitDto", "MeetingRecordHitDto"]
 
 
 # 이 유스케이스만 만드는 결과라 같은 파일에 둡니다.
@@ -28,6 +29,15 @@ class KnowledgeHitDto:
 
     project_id: Tsid
     reference: ApprovedReferenceDto
+
+
+@dataclass(frozen=True, slots=True)
+class MeetingRecordHitDto:
+    """어느 회의의 어느 회의록 항목(그 판)이 걸렸는지입니다."""
+
+    note_id: Tsid
+    item_id: Tsid
+    revision: int
 
 
 class InternalSearchService:
@@ -43,12 +53,14 @@ class InternalSearchService:
         proposals: ProposalReader,
         agendas: AgendaReader,
         knowledge: ProjectKnowledgeRepository,
+        records: MeetingRecordIndexRepository,
         policy: InternalSearchPolicy,
     ) -> None:
         self._transcripts = transcripts
         self._proposals = proposals
         self._agendas = agendas
         self._knowledge = knowledge
+        self._records = records
         self._policy = policy
 
     async def search_transcripts(
@@ -91,6 +103,24 @@ class InternalSearchService:
                 surface[hit] = score.surface
                 if score.semantic is not None and not math.isnan(score.semantic):
                     semantic[hit] = score.semantic
+        order = {hit: position for position, hit in enumerate(surface)}
+        return fuse_axes((surface, semantic), order)[:want]
+
+    async def search_meeting_records(
+        self, query: str, note_ids: Sequence[str], limit: int | None
+    ) -> list[MeetingRecordHitDto]:
+        """회의록에만 남은 결정·할 일을 노트 범위에서 찾습니다(APP-1462). 두 축 합치기는 지식 검색과 같습니다.
+
+        색인은 회의 승인 사건이 따라잡습니다. 검색 전에 따라잡지 않으므로 승인 직후 몇 초는 없을 수 있습니다.
+        """
+        want = self._limit_of(limit)
+        surface: dict[MeetingRecordHitDto, float] = {}
+        semantic: dict[MeetingRecordHitDto, float] = {}
+        for score in await self._records.find_scores(note_ids, query):
+            hit = MeetingRecordHitDto(score.note_id, score.item_id, score.revision)
+            surface[hit] = score.surface
+            if score.semantic is not None and not math.isnan(score.semantic):
+                semantic[hit] = score.semantic
         order = {hit: position for position, hit in enumerate(surface)}
         return fuse_axes((surface, semantic), order)[:want]
 
