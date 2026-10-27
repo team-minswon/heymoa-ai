@@ -112,6 +112,12 @@ class ToolCards:
         """
         if result is None and message.status == "error":
             return self._catalog.phrases.get("code/chat/card/tool-failed", TOOL_FAILED)
+        if (
+            result is not None
+            and result.failed
+            and "code/chat/card/tool-failed" in self._catalog.phrases
+        ):
+            return self._catalog.phrases["code/chat/card/tool-failed"]
         if result is not None and result.outcome and self._catalog.is_write(str(message.name)):
             return result.outcome
         if self._catalog.contract_name(str(message.name)) == WEB_BUNDLE:

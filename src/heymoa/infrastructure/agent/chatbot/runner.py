@@ -79,6 +79,23 @@ class LangGraphAgentRunner(AgentRunner):
         self._checkpointer = checkpointer
         self._compiled: AgentGraph | None = None
 
+    def prepare(self) -> None:
+        """공통 그래프를 기동 때 컴파일합니다. 턴별 지시와 범위는 요청에서 고릅니다."""
+        key = next(iter(self._policy.profiles))
+        self._graph(
+            ResolvedProfile(
+                key=key,
+                spec=self._policy.profiles[key],
+                providers=self._policy.providers,
+                limits=self._policy.limits,
+                sources=self._policy.sources,
+                explorers=self._policy.explorers,
+                delegation=self._policy.delegation,
+                repair=self._policy.repair,
+                plan=self._policy.plan,
+            )
+        )
+
     @asynccontextmanager
     async def session(
         self, turn: ChatTurn, credentials: ToolCredentialsDto
@@ -131,7 +148,7 @@ class LangGraphAgentRunner(AgentRunner):
         return to_approval_request(snapshot.interrupts[0].value).approval_id
 
     def _graph(self, profile: ResolvedProfile) -> AgentGraph:
-        """그래프는 하나입니다. 기동 뒤 첫 턴에 그 턴의 profile 로 한 번 컴파일합니다.
+        """그래프는 언어마다 하나입니다. 기동 또는 첫 턴에 한 번 컴파일합니다.
 
         profile 마다 그래프를 두면 승인 카드와 재개 사이에 profile 이 바뀔 때 대기 중인 interrupt 가
         다른 그래프의 노드에 남습니다. 도구와 갈래가 profile 과 상관없이 같아 하나로 둡니다.

@@ -145,7 +145,9 @@ def build_create_issue(deps: ToolDeps) -> BaseTool:
         )
         if not issue:
             return failed_with("이슈를 만들지 못했습니다.")
-        return _write_success(issue, "만들었습니다")
+        return _write_success(
+            issue, "만들었습니다", template=deps.phrases.get("code/chat/card/linear-created")
+        )
 
     return linear_create_issue
 
@@ -204,7 +206,9 @@ def build_update_issue(deps: ToolDeps) -> BaseTool:
         )
         if not issue:
             return failed_with("이슈를 수정하지 못했습니다.")
-        return _write_success(issue, "수정했습니다")
+        return _write_success(
+            issue, "수정했습니다", template=deps.phrases.get("code/chat/card/linear-updated")
+        )
 
     return linear_update_issue
 
@@ -279,7 +283,7 @@ def _issue_line(node: dict[str, Any]) -> str:
     )
 
 
-def _write_success(issue: dict[str, Any], verb: str) -> ToolReturn:
+def _write_success(issue: dict[str, Any], verb: str, *, template: str | None = None) -> ToolReturn:
     """생성·수정 성공을 만듭니다.
 
     `url`·`identifier`가 없거나 문자열이 아니어도 성공은 성공입니다. 이 시점엔
@@ -290,7 +294,13 @@ def _write_success(issue: dict[str, Any], verb: str) -> ToolReturn:
     url = issue.get("url")
     link = url if isinstance(url, str) else None
     named = f"{identifier} 이슈를" if isinstance(identifier, str) and identifier else "이슈를"
-    text = f"{named} {verb}"
+    text = (
+        template.format(
+            identifier=identifier if isinstance(identifier, str) and identifier else "Issue"
+        )
+        if template
+        else f"{named} {verb}"
+    )
     return succeeded_with(text + f": {link}" if link else text, url=link)
 
 

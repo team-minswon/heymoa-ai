@@ -1,7 +1,7 @@
 # 요청 언어로 지시문·문구 고르기 구현 순서
 
 - 이슈: [APP-1298](https://linear.app/minswon/issue/APP-1298)
-- spec: docs `docs/app-1298/request-language:projects/PRO-66-웹-국제화/spec/APP-1298/spec.md` @ `38f6e98e`
+- spec: docs `docs/app-1298/request-language:projects/PRO-66-웹-국제화/spec/APP-1298/spec.md` @ `f1190a42`
 - 프로젝트 브랜치: `pro-66/웹-국제화` ← `dev`
 - APP 브랜치: `feat/app-1298/request-language` ← `pro-66/웹-국제화`
 - 병합: APP → `pro-66/웹-국제화`는 마지막 관문을 통과한 뒤 squash(PR 없이 `merge-worktree`). PRO → `dev`는 PRO-66을 마감할 때 rebase(PR)
@@ -179,11 +179,15 @@ flowchart LR
 
 ### 8. 언어별 조립과 요청별 선택
 
+- 구현 중 확인(10-27): 안건·관계 입력 빌더가 snapshot 언어를 버리고 있어 같은 snapshot에서 명제와 언어를 함께 반환하도록 연결한다. 영어 쓰기의 결과 요약·거절 안내와 카드 지문 재계산도 영어 문구를 사용하도록 보정한다. 쓰기 요청 본문과 기존 한국어 경로는 유지한다.
+
 - 바꾸는 것: 신규 `agent/languages.py`의 다섯 선택 구현을 둔다. container는 언어마다 지시문 원천, runner, 분류기, 회의 생성, settler 둘, linker를 기동 때 한 번 만들어 묶는다. 언어와 무관한 자원은 한 벌을 나눠 쓴다. 채팅 라우터는 `admit`에 언어를 넘기고 `main`은 영어 실패 문구를 넘긴다
-- 검증: 단위는 `uv run pytest tests/unit/infrastructure/agent/test_languages.py tests/unit/infrastructure/container -m "not eval and not integration and not e2e and not benchmark" -q`다. 통합은 `uv run pytest tests/integration/test_chat_stream.py tests/integration/test_tool_approval.py tests/integration/test_meeting_execution.py tests/integration/test_live_context_dispatch.py tests/integration/test_live_link_threads.py -m "integration and not eval"`로 직렬 실행한다. 영어 경우는 새 테스트 함수로만 더하고, 두 언어 묶음은 그 테스트 안에서 만든다(`tests/doubles/assembly.py`는 그대로). 확인할 것은 다섯이다. 언어 없는 턴이 한국어 이름을 쓴다. ko → en → ko를 번갈아 보내면 각 턴의 지시문과 문구가 자기 언어다. 한국어로 시작한 승인을 `en` 재개로 이으면 재개 뒤 프레임이 영어다. 요청 처리 중 조립 함수가 다시 불리지 않는다. `en` 작업과 `en` snapshot이 영어 구성요소를 부른다
+- 검증: 단위는 `uv run pytest tests/unit/infrastructure/agent/test_languages.py tests/unit/infrastructure/container -m "not eval and not integration and not e2e and not benchmark" -q`다. 통합은 `uv run pytest tests/integration/test_chat_stream.py tests/integration/test_tool_approval.py tests/integration/test_meeting_execution.py tests/integration/test_live_context_dispatch.py tests/integration/test_live_link_threads.py -m "integration and not eval"`로 직렬 실행한다. 영어 경우는 새 테스트 함수로만 더하고, 두 언어 묶음은 그 테스트 안에서 만든다(`tests/doubles/assembly.py`는 그대로). 확인할 것은 다섯이다. 언어 없는 턴이 한국어 이름을 쓴다. ko → en → ko를 번갈아 보내면 각 턴의 지시문과 문구가 자기 언어다. 서버에서 고정한 영어 대화의 승인 재개에도 같은 `en`을 보내면 프레임이 영어다. 언어 전환 격리는 서로 다른 대화로 검증한다. 요청 처리 중 조립 함수가 다시 불리지 않는다. `en` 작업과 `en` snapshot이 영어 구성요소를 부른다
 - 되돌리기: 이 커밋 revert면 한국어 한 벌로 돌아간다. 1단계의 수신은 남는다
 
 ### 9. 짝 검사 영어 경우
+
+- 사용자 확인(10-27): `test_prompt_versions.py`의 기존 전체 목록 대조는 한국어 목록에 한정해 원래 이름·버전을 그대로 검사하고, 영어 전체 목록 대조를 별도 함수로 추가한다. 기존 한국어 검증을 제거하거나 기대 버전을 바꾸지 않는다.
 
 - 9a. 채팅 짝은 ai를 직접 부르므로 지금 더한다. `test_chat_lane.py`에 `en` 턴, `test_heymoa_writes.py`에 `en` 승인 재개를 더한다. `test_prompt_versions.py`에서는 `en:` 활성 버전을 대조한다. 검증은 `uv run pytest tests/e2e/pair/test_chat_lane.py tests/e2e/pair/test_heymoa_writes.py tests/e2e/pair/test_prompt_versions.py -m "pair and not eval"`
 - 9b. 회의 뒤 분석과 실시간은 server가 `notes.language`를 실어야 한다. APP-1299가 `pro-66/웹-국제화`에 들어온 뒤 `test_meeting_analysis_lane.py`·`test_live_lane.py`에 영어 회의 경우를 더한다. 그 전까지는 8단계 통합 검사가 같은 사실을 대신 본다
@@ -199,6 +203,8 @@ flowchart LR
 4. 2단계 계약이 아직 main 전이면 `DOCS_CONTRACT_REF=origin/docs/app-1298/request-language uv run pytest tests/unit/presentation/test_contract.py -q`
 
 ## 안 하는 것
+
+- 사용자 결정(10-27): 채팅은 첫 메시지의 언어를 서버가 대화에 고정한다. 기존 대화는 ko이며 설정 변경은 새 대화부터 적용한다. 승인 재개도 고정 언어를 보낸다. AI는 서버가 보낸 언어를 고르고 따로 저장하지 않는다. 이 결정은 이전의 재개 요청 시점 계정 언어 문장보다 우선한다.
 
 - 한국어 문구를 `ko.yml`로 옮기지 않는다(사용자 결정 10-26, spec 문장은 마감 때 고친다)
 - `ProgressLines` 타입과 `profiles.yml`의 `progress` 절을 지우지 않는다

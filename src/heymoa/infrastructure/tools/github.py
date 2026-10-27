@@ -88,7 +88,12 @@ def build_create_issue(deps: ToolDeps) -> BaseTool:
         if not created.get("html_url"):
             return failed_with("이슈를 만들지 못했습니다.")
         url = str(created["html_url"])
-        return succeeded_with(f"이슈 #{created.get('number')}를 만들었습니다: {url}", url=url)
+        return succeeded_with(
+            deps.phrases.get(
+                "code/chat/card/github-created", "이슈 #{number}를 만들었습니다: {url}"
+            ).format(number=created.get("number"), url=url),
+            url=url,
+        )
 
     return github_create_issue
 

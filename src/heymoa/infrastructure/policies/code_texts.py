@@ -90,8 +90,34 @@ _LIVE_CHECKS = (
 )
 
 
+# 기동 시 대조할 전체 목록이므로 필수 화면 문구 키를 한 표에 둡니다.
 _CHAT_TEXTS = frozenset(
     (
+        "code/chat/card/rejected",
+        "code/chat/card/github-created",
+        "code/chat/card/linear-created",
+        "code/chat/card/linear-updated",
+        "code/chat/card/overwritten",
+        "code/chat/card/batch-refused-item",
+        "code/chat/card/batch-count",
+        "code/chat/card/batch-refused",
+        "code/chat/card/heymoa-done/heymoa_create_note",
+        "code/chat/card/heymoa-done/heymoa_update_note",
+        "code/chat/card/heymoa-done/heymoa_replace_note_participants",
+        "code/chat/card/heymoa-done/heymoa_create_note_guest_participant",
+        "code/chat/card/heymoa-done/heymoa_replace_note_guest_participants",
+        "code/chat/card/heymoa-done/heymoa_create_review_item",
+        "code/chat/card/heymoa-done/heymoa_update_review_item",
+        "code/chat/card/heymoa-done/heymoa_batch_update_review_items",
+        "code/chat/card/heymoa-done/heymoa_create_task",
+        "code/chat/card/heymoa-done/heymoa_update_task",
+        "code/chat/card/heymoa-done/heymoa_batch_create_tasks",
+        "code/chat/card/heymoa-done/heymoa_batch_update_tasks",
+        "code/chat/card/heymoa-done/heymoa_assign_speakers",
+        "code/chat/card/heymoa-done/heymoa_assign_speaker_label",
+        "code/chat/card/heymoa-done/heymoa_assign_segment_speaker",
+        "code/chat/card/heymoa-done/heymoa_mark_notification_read",
+        "code/chat/card/heymoa-done/heymoa_send_note_result_mail",
         "code/chat/card/linear-field/assigneeId",
         "code/chat/card/linear-field/priority",
         "code/chat/card/linear-field/labelIds",

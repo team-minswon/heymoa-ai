@@ -122,7 +122,7 @@ def build_write(op: WriteOp, deps: ToolDeps, card_digest: CardDigest) -> BaseToo
             metrics.record_write(op.name, error.failure.value)
             return failed_with(FAILURES[error.failure], detail=error.detail)
         metrics.record_write(op.name, "ok")
-        shown = _shown(op, outcome, _subject(op, ids, names))
+        shown = _shown(op, outcome, _subject(op, ids, names), phrases=deps.phrases)
         return ToolResult(text=_render(op, outcome), outcome=shown).as_tool_return()
 
     return StructuredTool.from_function(
@@ -156,15 +156,26 @@ _FIELDS = {
 """덮어쓴 필드를 사용자에게 말할 때의 이름입니다."""
 
 
-def _shown(op: WriteOp, outcome: WriteOutcome, subject: str) -> str:
+def _shown(
+    op: WriteOp, outcome: WriteOutcome, subject: str, *, phrases: Mapping[str, str] | None = None
+) -> str:
     """단계 카드에 서는 사용자용 결과 한 줄입니다. id 없이 대상 이름으로 말하고, 모델에게 하는 안내는 싣지 않습니다."""
     # `done` 은 모두 「…었/았/했습니다.」 꼴이라 끝만 바꿔 해요체로 씁니다.
-    line = (f"‘{subject}’ " if subject else "") + op.done.removesuffix("습니다.") + "어요."
+    phrases = phrases or {}
+    done = phrases.get(
+        f"code/chat/card/heymoa-done/{op.name}", op.done.removesuffix("습니다.") + "어요."
+    )
+    line = (f"‘{subject}’ " if subject else "") + done
     if outcome.items:
-        line += f" ({_batch_line(outcome.items)})"
+        line += f" ({_batch_line(outcome.items, phrases=phrases)})"
     if outcome.overwritten:
-        fields = ", ".join(_FIELDS.get(each, each) for each in outcome.overwritten)
-        line += f" 승인 뒤 다른 사람이 바꾼 {fields}을(를) 덮어썼어요."
+        fields = ", ".join(
+            phrases.get(f"code/chat/card/heymoa-label/{each}", _FIELDS.get(each, each))
+            for each in outcome.overwritten
+        )
+        line += phrases.get(
+            "code/chat/card/overwritten", " 승인 뒤 다른 사람이 바꾼 {fields}을(를) 덮어썼어요."
+        ).format(fields=fields)
     return line
 
 
@@ -184,15 +195,29 @@ def _subject(op: WriteOp, ids: Mapping[str, Any], names: Mapping[str, str]) -> s
     return ""
 
 
-def _batch_line(items: Sequence[Mapping[str, Any]]) -> str:
+def _batch_line(
+    items: Sequence[Mapping[str, Any]], *, phrases: Mapping[str, str] | None = None
+) -> str:
     """일괄 쓰기의 항목별 결과입니다. 일부가 거절돼도 나머지는 반영됐습니다."""
+    phrases = phrases or {}
     refused = [
-        f"{index}번({_code(each)})"
+        phrases.get("code/chat/card/batch-refused-item", "{index}번({code})").format(
+            index=index, code=_code(each)
+        )
         for index, each in enumerate(items, start=1)
         if not 200 <= int(each.get("status") or 0) < 300
     ]
-    head = f"{len(items)}건 중 {len(items) - len(refused)}건 반영"
-    return f"{head}, 거절: {', '.join(refused)}" if refused else head
+    head = phrases.get("code/chat/card/batch-count", "{done}건 중 {applied}건 반영").format(
+        done=len(items), applied=len(items) - len(refused)
+    )
+    return (
+        head
+        + phrases.get("code/chat/card/batch-refused", ", 거절: {items}").format(
+            items=", ".join(refused)
+        )
+        if refused
+        else head
+    )
 
 
 def _code(item: Mapping[str, Any]) -> str:

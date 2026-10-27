@@ -1,10 +1,13 @@
 """채팅과 노트·프로젝트·채팅 삭제의 조립입니다."""
 
+from collections.abc import Mapping
+
 import httpx
 import redis.asyncio as valkey
 from langgraph.checkpoint.base import BaseCheckpointSaver
 
 from heymoa.application.interfaces.agendas import AgendaReader
+from heymoa.application.interfaces.agent import AgentRunner
 from heymoa.application.interfaces.project_knowledge_index import ProjectKnowledgeRepository
 from heymoa.application.interfaces.proposal_search import ProposalReader
 from heymoa.application.interfaces.transcript_search import TranscriptReader
@@ -12,7 +15,9 @@ from heymoa.application.interfaces.web_search import WebSearch
 from heymoa.application.services.chat.chat_message_service import ChatMessageService
 from heymoa.application.services.note_deletion import DeletedNoteSweepService, NoteDeletedHandler
 from heymoa.application.services.scope_deletion import ChatDeletedHandler, ProjectDeletedHandler
+from heymoa.domain.value_objects.language import Language
 from heymoa.infrastructure.agent.chatbot.runner import build_chat_runner
+from heymoa.infrastructure.agent.languages import ByLanguageAgentRunner
 from heymoa.infrastructure.container.adapters import build_sqs_client
 from heymoa.infrastructure.container.config import Settings
 from heymoa.infrastructure.injection import Registry
@@ -71,23 +76,38 @@ def build_chat(
     turn_fence: PgTurnFence,
     web: WebSearch | None = None,
     agendas: AgendaReader | None = None,
+    *,
+    languages: Mapping[Language, tuple[Policies, PromptSource]] | None = None,
+    webs: Mapping[Language, WebSearch] | None = None,
 ) -> ChatMessageService:
     """`searches` 는 채팅 도구가 찾는 세 색인(전사, 명제, 승인 항목)입니다."""
     search, proposals, knowledge_index = searches
-    runner = build_chat_runner(
-        policies,
-        models,
-        prompts,
-        server=server,
-        token=settings.server.internal_token.get_secret_value(),
-        search=search,
-        proposals=proposals,
-        provider=None,
-        external_writes=settings.runtime.external_writes_enabled,
-        checkpointer=checkpointer,
-        knowledge_index=knowledge_index,
-        web=web,
-        agendas=agendas,
+
+    def build(policy: Policies, source: PromptSource) -> AgentRunner:
+        runner = build_chat_runner(
+            policy,
+            models,
+            source,
+            server=server,
+            token=settings.server.internal_token.get_secret_value(),
+            search=search,
+            proposals=proposals,
+            provider=None,
+            external_writes=settings.runtime.external_writes_enabled,
+            checkpointer=checkpointer,
+            knowledge_index=knowledge_index,
+            web=(webs or {}).get(policy.language, web),
+            agendas=agendas,
+        )
+        runner.prepare()
+        return runner
+
+    runner = (
+        build(policies, prompts)
+        if languages is None
+        else ByLanguageAgentRunner(
+            {language: build(policy, source) for language, (policy, source) in languages.items()}
+        )
     )
     return ChatMessageService(
         runner,

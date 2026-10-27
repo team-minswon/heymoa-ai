@@ -7,6 +7,7 @@ from langchain_core.tools import BaseTool
 
 from heymoa.application.policies.chat import RenderingLimits
 from heymoa.infrastructure.runtime import AgentContext
+from heymoa.infrastructure.tools.card_texts import card_language
 from heymoa.infrastructure.tools.catalog import ToolDeps
 from heymoa.infrastructure.tools.heymoa.befores import PREPARES
 from heymoa.infrastructure.tools.heymoa.calls import ARGS_DIGEST, CARD_DIGEST, args_digest
@@ -56,7 +57,7 @@ def _read_spec(op: ReadOp, limits: RenderingLimits) -> ToolSpec:
 
 def _write_spec(op: WriteOp, limits: RenderingLimits) -> ToolSpec:
     def build(deps: ToolDeps) -> BaseTool:
-        return build_write(op, deps, _card_digest(op))
+        return build_write(op, deps, _card_digest(op, deps.phrases))
 
     return ToolSpec(
         name=op.name,
@@ -94,16 +95,17 @@ def _names(op: WriteOp) -> Any:
             values = op.args.model_validate(args).model_dump(exclude={"runtime"})
         except ValueError:  # 모양이 틀린 인자는 지문 없이 둡니다. 도구가 같은 검증에서 멈춥니다.
             return found
-        card = _card_digest(op)(args, before, found)
+        card = _card_digest(op, deps.phrases)(args, before, found)
         return {**found, ARGS_DIGEST: args_digest(values), CARD_DIGEST: card}
 
     return names
 
 
-def _card_digest(op: WriteOp) -> Any:
+def _card_digest(op: WriteOp, phrases: Mapping[str, str]) -> Any:
     """사람이 본 카드의 지문입니다. 카드 전과 실행 때 같은 요청·바뀌기 전 값·이름 표로 다시 만들어 견줍니다."""
 
     def digest(args: Mapping[str, Any], before: Any, names: Mapping[str, str]) -> str:
-        return args_digest({"card": card_of(op, {**args, BEFORE: before, NAMED: dict(names)})})
+        with card_language(phrases):
+            return args_digest({"card": card_of(op, {**args, BEFORE: before, NAMED: dict(names)})})
 
     return digest

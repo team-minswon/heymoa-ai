@@ -8,7 +8,10 @@ import httpx
 
 from heymoa.application.dto.meeting_analysis.job import MeetingAnalysisRequestDto
 from heymoa.application.identifiers.tsid import new_tsid
-from heymoa.application.interfaces.meeting_analysis import ProjectRelationTargets
+from heymoa.application.interfaces.meeting_analysis import (
+    MeetingRegionGeneration,
+    ProjectRelationTargets,
+)
 from heymoa.application.interfaces.transcript_search import TranscriptIndexWriter
 from heymoa.application.policies.callback import CallbackTarget
 from heymoa.application.services.agendas.meeting_index import AgendaIndexingNotifier
@@ -35,6 +38,7 @@ from heymoa.application.services.project_analysis.project_index_sync_service imp
     ProjectIndexSyncService,
 )
 from heymoa.application.services.transcript_indexing_service import TranscriptIndexingService
+from heymoa.domain.value_objects.language import Language
 from heymoa.infrastructure.agent.agendas.model_io import SettlePhrases, to_summary_answer
 from heymoa.infrastructure.agent.agendas.settler import LangChainAgendaSettler
 from heymoa.infrastructure.agent.analysis.agenda_graph import (
@@ -44,6 +48,7 @@ from heymoa.infrastructure.agent.analysis.link_graph import LangGraphMeetingLink
 from heymoa.infrastructure.agent.analysis.meeting import LangChainMeetingGenerator
 from heymoa.infrastructure.agent.analysis.meeting_graph import LangGraphMeetingGeneration
 from heymoa.infrastructure.agent.analysis.note_reconnection import LangChainNoteReconnector
+from heymoa.infrastructure.agent.languages import ByLanguageMeetingGeneration
 from heymoa.infrastructure.container.adapters import build_async_sqs_client
 from heymoa.infrastructure.container.config import Settings
 from heymoa.infrastructure.injection import Registry
@@ -139,10 +144,71 @@ def build_meeting_analysis(
     index: TranscriptIndexWriter,
     projects: ProjectRelationTargets,
     embeddings: Embeddings,
+    *,
+    languages: Mapping[Language, tuple[Policies, PromptSource]] | None = None,
 ) -> MeetingExecutionService:
     observer = MeetingAnalysisObserver()
     runs = AnalysisRunObserver("meeting")
     call_limit = ModelCallCapacity(policies.meeting_analysis.agenda_summary.max_concurrency)
+    generation: MeetingRegionGeneration
+    if languages is None:
+        generation = _build_generation(
+            policies, registry, server, models, prompts, projects, embeddings, observer, call_limit
+        )
+    else:
+        generation = ByLanguageMeetingGeneration(
+            {
+                language: _build_generation(
+                    policy,
+                    registry,
+                    server,
+                    models,
+                    source,
+                    projects,
+                    embeddings,
+                    observer,
+                    call_limit,
+                )
+                for language, (policy, source) in languages.items()
+            }
+        )
+    return MeetingExecutionService(
+        registry.get(MeetingAnalysisRunDao),
+        generation,
+        AgendaIndexingNotifier(
+            HttpMeetingResultNotifier(server, report_conflict=observer.report_callback_conflict),
+            HttpNoteAgendas(server),
+            registry.get(AgendaIndexDao),
+        ),
+        identifier_factory=new_tsid,
+        input_version_factory=input_version,
+        indexing=TranscriptIndexingService(
+            index,
+            TiktokenMeasure(policies.gateway.embedding.model),
+            policies.indexing.max_chunk_size,
+        ),
+        indexing_timeout_seconds=policies.indexing.timeout_seconds,
+        lease_seconds=policies.meeting_analysis.lease_seconds,
+        lease_renewal=policies.analysis_queue.lease_renewal,
+        report_regions=observer.report_regions,
+        report_release=observer.report_release,
+        report_event=runs.report_event,
+        report_renewal=runs.report_renewal,
+    )
+
+
+# 안건 확정·요약·관계 생성의 연결 순서를 한 곳에서 읽도록 함께 둡니다.
+def _build_generation(
+    policies: Policies,
+    registry: Registry,
+    server: httpx.AsyncClient,
+    models: ModelRegistry,
+    prompts: PromptSource,
+    projects: ProjectRelationTargets,
+    embeddings: Embeddings,
+    observer: MeetingAnalysisObserver,
+    call_limit: ModelCallCapacity,
+) -> MeetingRegionGeneration:
     summary = SummaryPhrases.from_phrases(policies.phrases, policies.language)
     generator = LangChainMeetingGenerator(
         policies.meeting_analysis,
@@ -150,6 +216,7 @@ def build_meeting_analysis(
         prompts,
         summary=summary,
         call_limit=call_limit,
+        phrases=policies.phrases,
     )
     agendas = AgendaRoute(
         LangGraphAgendaSummarizer(
@@ -176,47 +243,25 @@ def build_meeting_analysis(
         ),
         observer.report_agenda_summary,
     )
-    return MeetingExecutionService(
-        registry.get(MeetingAnalysisRunDao),
-        LangGraphMeetingGeneration(
-            MeetingGenerationService.from_policy(
-                MeetingReadinessService(
-                    registry.get(MeetingProgressDao),
-                    policies.meeting_analysis.readiness_wait,
-                ),
-                policies.meeting_analysis,
-                assignments=generator,
-                projects=projects,
-                agendas=agendas,
-                linker=LangGraphMeetingLinker(
-                    generator,
-                    GatewayTextEmbedder(embeddings),
-                    policies.meeting_analysis.meeting_links,
-                    policies.meeting_analysis.agenda_summary.max_concurrency,
-                    report_failure=observer.report_link_failure,
-                ),
+    return LangGraphMeetingGeneration(
+        MeetingGenerationService.from_policy(
+            MeetingReadinessService(
+                registry.get(MeetingProgressDao),
+                policies.meeting_analysis.readiness_wait,
             ),
-            observer,
+            policies.meeting_analysis,
+            assignments=generator,
+            projects=projects,
+            agendas=agendas,
+            linker=LangGraphMeetingLinker(
+                generator,
+                GatewayTextEmbedder(embeddings),
+                policies.meeting_analysis.meeting_links,
+                policies.meeting_analysis.agenda_summary.max_concurrency,
+                report_failure=observer.report_link_failure,
+            ),
         ),
-        AgendaIndexingNotifier(
-            HttpMeetingResultNotifier(server, report_conflict=observer.report_callback_conflict),
-            HttpNoteAgendas(server),
-            registry.get(AgendaIndexDao),
-        ),
-        identifier_factory=new_tsid,
-        input_version_factory=input_version,
-        indexing=TranscriptIndexingService(
-            index,
-            TiktokenMeasure(policies.gateway.embedding.model),
-            policies.indexing.max_chunk_size,
-        ),
-        indexing_timeout_seconds=policies.indexing.timeout_seconds,
-        lease_seconds=policies.meeting_analysis.lease_seconds,
-        lease_renewal=policies.analysis_queue.lease_renewal,
-        report_regions=observer.report_regions,
-        report_release=observer.report_release,
-        report_event=runs.report_event,
-        report_renewal=runs.report_renewal,
+        observer,
     )
 
 
