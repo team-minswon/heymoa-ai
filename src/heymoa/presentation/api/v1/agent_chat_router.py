@@ -8,12 +8,12 @@ import logging
 from typing import Annotated, Any
 from uuid import UUID
 
-from fastapi import Path
+from fastapi import Depends, Path
 from pydantic import BaseModel, Field
 
 from heymoa.domain.value_objects.approval import ApprovalResolutionVo
 from heymoa.presentation.api.v1.router import internal_router
-from heymoa.presentation.dependencies import ChatDep, TurnRunServiceDep
+from heymoa.presentation.dependencies import ChatDep, TurnRunServiceDep, check_internal_token
 from heymoa.presentation.schemas.chat import AgentChatMessageRequest, ResolveToolApprovalRequest
 from heymoa.presentation.schemas.errors import ErrorResponse
 
@@ -21,7 +21,7 @@ __all__ = ["router"]
 
 logger = logging.getLogger(__name__)
 
-router = internal_router(tags=["AgentChats"])
+router = internal_router(tags=["AgentChats"], dependencies=[Depends(check_internal_token)])
 
 type ChatId = Annotated[str, Path(alias="chatId", description="채팅 세션 id (13자 TSID)")]
 type ApprovalId = Annotated[str, Path(alias="approvalId", description="승인 id (13자 TSID)")]

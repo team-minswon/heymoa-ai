@@ -29,7 +29,7 @@ def _search(case: ChatCase, *, min_term_chars: int = 2) -> FakeSearch:
 async def _texts(
     search: FakeSearch, query: str, limit: int = 5, notes: tuple[str, ...] = (_NOTE,)
 ) -> list[str]:
-    found = await search.find_similar(NoteScopeVo("0WS", notes), query, limit)
+    found = await search.find_similar(NoteScopeVo(notes), query, limit)
     return [each.hit.text for each in found]
 
 
@@ -55,7 +55,7 @@ async def test_범위_밖_회의록은_찾지_않는다() -> None:
 
 
 async def test_전사_줄의_시각은_노트_컨텍스트와_같은_간격이다() -> None:
-    found = await _search(_case()).find_similar(NoteScopeVo("0WS", (_NOTE,)), "환불 한도", 1)
+    found = await _search(_case()).find_similar(NoteScopeVo((_NOTE,)), "환불 한도", 1)
     assert found[0].hit.start_ms == 1000
 
 

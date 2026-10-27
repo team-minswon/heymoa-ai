@@ -6,17 +6,16 @@ __all__ = ["NoteScopeVo", "SearchHitVo"]
 
 @dataclass(frozen=True, slots=True)
 class NoteScopeVo:
-    """한 워크스페이스에 속한다고 확인된 노트 목록입니다. 워크스페이스는 `ChatTurn` 이 검사한 값입니다."""
+    """검색이 볼 노트 목록입니다. 노트가 허용된 것인지는 만드는 쪽이 확인합니다."""
 
-    workspace_id: str
     note_ids: tuple[str, ...]
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "note_ids", tuple(self.note_ids))
 
     @classmethod
-    def empty(cls, workspace_id: str) -> Self:
-        return cls(workspace_id, ())
+    def empty(cls) -> Self:
+        return cls(())
 
     def __bool__(self) -> bool:
         return bool(self.note_ids)

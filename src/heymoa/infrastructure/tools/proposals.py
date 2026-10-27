@@ -93,7 +93,7 @@ def build_proposals_search(deps: ToolDeps, limits: RenderingLimits) -> BaseTool:
         chosen = to_note_ids(notes, allowed, context.references)
         if chosen is None:
             return failed_with(UNKNOWN_NOTES)
-        scope = NoteScopeVo(context.turn.workspace_id, chosen or allowed.note_ids)
+        scope = NoteScopeVo(chosen or allowed.note_ids)
         proposals = deps.proposals
         per_query, partial = await run_queries(
             asked,

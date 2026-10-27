@@ -12,6 +12,7 @@ from fastapi import FastAPI
 from heymoa.application.services.chat.turn_run_service import TurnRunService
 from heymoa.presentation.app import create_app
 from heymoa.presentation.dependencies import STATE_KEY
+from heymoa.presentation.internal_auth import InternalAuth
 from heymoa.presentation.schemas.events import entry_of
 from heymoa.presentation.services import Services
 from tests.doubles.ports import Stream
@@ -25,6 +26,8 @@ def app_with(
     turns: TurnRunService | None = None,
     prompts: Any = None,
     titles: Any = None,
+    search: Any = None,
+    auth: InternalAuth | None = None,
     lab_routes: bool = False,
 ) -> FastAPI:
     """라우트만 도는 앱입니다.
@@ -37,6 +40,8 @@ def app_with(
         turns=turns or TurnRunService(Stream(), entry_of, turn_timeout_seconds=60.0),
         prompts=prompts,
         titles=titles,
+        internal_search=search,
+        auth=auth or InternalAuth(),
     )
 
     @asynccontextmanager

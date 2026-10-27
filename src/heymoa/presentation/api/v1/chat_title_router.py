@@ -5,8 +5,10 @@
 
 import logging
 
+from fastapi import Depends
+
 from heymoa.presentation.api.v1.router import internal_router
-from heymoa.presentation.dependencies import ChatTitlesDep
+from heymoa.presentation.dependencies import ChatTitlesDep, check_internal_token
 from heymoa.presentation.schemas.chat_title import ChatTitleRequest, ChatTitleResponse
 from heymoa.presentation.schemas.errors import ErrorResponse
 
@@ -14,7 +16,7 @@ __all__ = ["router"]
 
 logger = logging.getLogger(__name__)
 
-router = internal_router(tags=["AgentChats"])
+router = internal_router(tags=["AgentChats"], dependencies=[Depends(check_internal_token)])
 
 
 @router.post(

@@ -162,8 +162,7 @@ async def test_범위에_남의_워크스페이스_노트를_붙여도_검색이
     되지만 **워크스페이스 밖은 권한**이라 안 됩니다. 검색은 server 조회 전에 AI 색인을
     고르므로 검색의 **1차 패스**에서도 권한을 확인해야 합니다.
 
-    그리고 `NoteScopeVo.workspace_id` 는 질의에 안 쓰입니다 —
-    `transcript_units` 에 workspace 컬럼이 없어 `note_id in (...)` 하나로만 거릅니다.
+    `transcript_units` 에 workspace 컬럼이 없어 검색은 `note_id in (...)` 하나로만 거릅니다.
     **그래서 여기서 안 거르면 아무도 안 거릅니다.**
 
     spec 의 완료 기준: 「범위가 붙은 턴의 `transcripts.search` 가 범위 밖 회의록도 결과에
@@ -223,14 +222,6 @@ async def test_프로젝트_범위도_먼저_본다() -> None:
     await _search(_context(project_ids=(PROJECT_ID,)), search)
 
     assert set(search.scopes[0].note_ids) == {IN_SCOPE}
-
-
-async def test_검색_경계에_워크스페이스가_실린다() -> None:
-    search = _Search()
-
-    await _search(_context(note_ids=(IN_SCOPE,)), search)
-
-    assert search.scopes[0].workspace_id == turn().workspace_id
 
 
 async def test_범위_밖에서_찾은_회의록도_근거로_남는다() -> None:

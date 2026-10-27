@@ -90,6 +90,10 @@ ALIASES = {
     "ProjectAssigneeBody": "_ProjectAssigneeBody",
     "ProjectPersonAssigneeBody": "_PersonAssigneeBody",
     "ProjectSpeakerLabelAssigneeBody": "_SpeakerLabelAssigneeBody",
+    "SearchQuery": "_Query",
+    "SearchLimit": "_Limit",
+    "SearchRank": "_Rank",
+    "SearchProjectId": "_ProjectId",
 }
 """계약과 구현의 이름이 다른 것입니다.
 

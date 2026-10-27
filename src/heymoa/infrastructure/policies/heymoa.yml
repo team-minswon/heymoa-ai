@@ -107,6 +107,11 @@ chat_admission:
   wait_seconds: 0.3
   retry_after_seconds: 10
 
+# server 가 외부 에이전트 대신 부르는 검색 경로의 결과 수입니다(APP-1367). 경로마다 따로 적용합니다.
+internal_search:
+  default_limit: 10
+  max_limit: 30
+
 # 분석 큐(회의·프로젝트 SQS) 호출입니다(APP-872). 가시성 120 과 연장 주기 30 은 큐 속성과 짝이라 바꾸지 않습니다.
 analysis_queue:
   visibility_seconds: 120

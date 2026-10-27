@@ -83,7 +83,7 @@ def _segments(lines: list[str]) -> tuple[TranscriptSegmentVo, ...]:
 
 def _scope(note_ids: list[str]) -> NoteScopeVo:
     """검색 범위입니다. 목록 밖 노트는 결과에 못 나옵니다."""
-    return NoteScopeVo(workspace_id="0WSEVAL000001", note_ids=tuple(note_ids))
+    return NoteScopeVo(tuple(note_ids))
 
 
 def _notes(ranked: list[RetrievedHitDto]) -> list[str]:
