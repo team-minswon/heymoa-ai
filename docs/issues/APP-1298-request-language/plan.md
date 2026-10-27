@@ -138,6 +138,8 @@ flowchart LR
 
 ### 4. 빠진 영어 지시문 7개 번역
 
+- 구현 중 확인(10-27): 기존 `en/summary.yml`의 `meeting/agenda-chain`도 한국어 출력 라벨 셋과 `후보:`를 지시한다. 3단계의 영어 스키마·입력과 맞추기 위해 이 영어 지시문의 라벨·입력 머리만 함께 번역한다. 판단 규칙과 한국어 원문은 바꾸지 않는다.
+
 - 바꾸는 것: 신규 `prompts/en/analysis.yml`에 `meeting/assignments`·`meeting/deletion-reconnection`·`meeting/relation-candidate`·`meeting/relation-pairs`·`meeting/relation-verify`를 쓰고, `prompts/en/live.yml`에 `live/relate_inline`·`live/agenda_close`를 쓴다. APP-1297 원칙대로 문장 단위로 충실히 옮긴다. 글자 수와 예시는 영어에 맞게 고쳐도 되고 규칙은 유지한다. 출력 값은 3단계의 영어 라벨로 부른다. `meeting/deletion-reconnection`은 키 집합을 맞추는 용도이고, 실행 경로는 한국어를 유지한다
 - 검증: `uv run pytest tests/unit/infrastructure/policies -m "not eval and not integration and not e2e and not benchmark" -q`. 새 테스트로 다음을 본다. 영어 지시문 키 집합이 한국어와 같다. 영어 지시문이 언급하는 출력 값이 3단계 대응표 안에 있다
 - 되돌리기: 이 커밋 revert
