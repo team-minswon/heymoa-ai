@@ -46,12 +46,17 @@ async def get_knowledge[B: BaseModel](
     params: KnowledgeParams,
     body_type: type[B],
     retry: ServerReadRetryPolicy | None = None,
+    resource: str = "knowledge",
 ) -> B:
-    """`/knowledge/<suffix>` 를 읽어 응답 봉투를 풀어 본문만 돌려주고, 실패는 `KnowledgeReadError` 로 옮깁니다."""
+    """`/<resource>/<suffix>` 를 읽어 응답 봉투를 풀어 본문만 돌려주고, 실패는 `KnowledgeReadError` 로 옮깁니다.
+
+    `resource` 는 프로젝트 아래 승인 사실의 자리입니다. 지식(`knowledge`)과 회의록 항목(`meeting-records`)이
+    같은 봉투·오류 코드·판 고정 규칙을 씁니다.
+    """
     try:
         response = await get_with_retry(
             client,
-            f"/internal/v1/projects/{project_id}/knowledge/{suffix}",
+            f"/internal/v1/projects/{project_id}/{resource}/{suffix}",
             retry,
             params=params,
             headers={INTERNAL_TOKEN_HEADER: token},
@@ -71,7 +76,8 @@ async def get_knowledge[B: BaseModel](
     except ValueError as error:
         # 채팅은 이 실패를 '못 읽음' 으로 접고 로그를 안 남겨서, 어긋난 필드는 여기서 남깁니다.
         logger.warning(
-            "승인 지식 응답을 읽지 못했습니다: suffix=%s error_type=%s %s",
+            "승인 지식 응답을 읽지 못했습니다: resource=%s suffix=%s error_type=%s %s",
+            resource,
             suffix,
             type(error).__name__,
             failure_where(error),
