@@ -1,7 +1,7 @@
 # 관계 라벨 언어 반영 구현 순서
 
 - 이슈: [APP-1471](https://linear.app/minswon/issue/APP-1471)
-- spec: docs `docs/app-1471/relation-label-language:projects/PRO-66-웹-국제화/spec/APP-1471/spec.md` @ `89262644`
+- spec: docs `docs/app-1471/relation-label-language:projects/PRO-66-웹-국제화/spec/APP-1471/spec.md` @ `99d1320f`
 - 프로젝트 브랜치: 없음. `pro-66/웹-국제화`는 APP-1298과 함께 이미 `dev`에 rebase로 들어갔고(`386a84bda`), 그 뒤 `dev`보다 4커밋 뒤처졌다. 낡은 PRO 브랜치를 base로 쓰지 않는다
 - APP 브랜치: `fix/app-1471/relation-label-language` ← `dev`
 - 병합: `dev`로 PR, squash. 검사 넷과 짝 검사를 통과한 뒤

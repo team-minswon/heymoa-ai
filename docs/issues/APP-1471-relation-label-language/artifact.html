@@ -1,0 +1,70 @@
+<title>관계 라벨 언어 반영</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* 한 열 문서: 머리 → 무엇이 바뀌었나 표 → 실측 → 받은 위험 */
+:root {
+  --bg: #f6f7f9; --fg: #1d2330; --muted: #5a6475; --line: #d8dde6;
+  --surface: #ffffff; --accent: #2f5bd3; --ok: #1f7a4d; --warn: #9a5b00;
+  --sans: "IBM Plex Sans KR", "Apple SD Gothic Neo", "Noto Sans KR", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #12161d; --fg: #e4e8ef; --muted: #9aa4b5; --line: #2c3442;
+  --surface: #1a1f28; --accent: #8aa8ff; --ok: #5cc794; --warn: #e3a64a; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #12161d; --fg: #e4e8ef; --muted: #9aa4b5; --line: #2c3442;
+  --surface: #1a1f28; --accent: #8aa8ff; --ok: #5cc794; --warn: #e3a64a; color-scheme: dark }
+body { background: var(--bg); color: var(--fg); font-family: var(--sans); font-size: 15px; line-height: 1.65;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+main { max-width: 760px; margin: 0 auto; padding-block: 40px 64px; display: grid; gap: 28px; }
+h1 { font-size: 1.6rem; margin: 0; text-wrap: balance; }
+h2 { font-size: 1.05rem; margin: 0 0 8px; }
+p { margin: 0; max-width: 65ch; }
+.meta { color: var(--muted); font-size: .85rem; display: flex; flex-wrap: wrap; gap: 4px 16px; }
+code { font-family: var(--mono); font-size: .88em; }
+.scroll { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; background: var(--surface); font-size: .9rem; }
+th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: var(--muted); font-weight: 600; font-size: .8rem; letter-spacing: .02em; }
+.ko { color: var(--warn); } .en { color: var(--ok); }
+.note { border-left: 3px solid var(--warn); padding: 8px 12px; background: var(--surface); }
+</style>
+<main>
+  <header style="display:grid;gap:8px">
+    <h1>영어 회의의 관계 라벨이 영어로 남습니다</h1>
+    <div class="meta"><span>APP-1471</span><span>heymoa-ai</span><span>서버·계약 변경 없음</span></div>
+  </header>
+
+  <section>
+    <h2>무엇이 바뀌었나</h2>
+    <p>실시간 관계 사건의 <code>label</code>·<code>reason</code>이 회의 언어와 상관없이 한국어로 서버에 갔습니다. 이제 노트 언어로 고릅니다. 영어 문구는 다른 영어 코드 문구와 같은 <code>phrases/en.yml</code>에 있고, 하나라도 빠지면 기동이 막힙니다.</p>
+  </section>
+
+  <section class="scroll">
+    <table>
+      <thead><tr><th>관계</th><th>한국어 회의 (그대로)</th><th>영어 회의 (전 → 후)</th></tr></thead>
+      <tbody>
+        <tr><td><code>SUPPORTS</code></td><td>판단 근거 · 사유 결정의 이유</td><td><span class="ko">판단 근거</span> → <span class="en">Basis for decision</span> · 사유 <span class="en">Reason for decision</span></td></tr>
+        <tr><td><code>CHALLENGES</code></td><td>반대 근거</td><td><span class="ko">반대 근거</span> → <span class="en">Counter-evidence</span></td></tr>
+        <tr><td><code>EXPLAINS</code></td><td>원인 설명</td><td><span class="ko">원인 설명</span> → <span class="en">Cause</span></td></tr>
+        <tr><td><code>ADDRESSES</code></td><td>대응</td><td><span class="ko">대응</span> → <span class="en">Response</span></td></tr>
+        <tr><td><code>IMPLEMENTS</code></td><td>결정 실행</td><td><span class="ko">결정 실행</span> → <span class="en">Carries out decision</span></td></tr>
+        <tr><td><code>DETAILS</code></td><td>구체화</td><td><span class="ko">구체화</span> → <span class="en">Specifies</span></td></tr>
+        <tr><td><code>UPDATES</code></td><td>진행 보고</td><td><span class="ko">진행 보고</span> → <span class="en">Progress report</span></td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section>
+    <h2>실측</h2>
+    <p>이 브랜치 이미지를 실제 모델 스택에 올리고 AMI 회의를 흘렸습니다. 영어 ES2003a는 관계 사건의 라벨·사유에 한글이 0자였습니다(<code>Basis for decision</code> / <code>Reason for decision</code>). 한국어 ES2003b는 6종 10건이 이전과 같은 라벨·사유로 남았습니다.</p>
+  </section>
+
+  <section>
+    <h2>근거 관계 사유를 그대로 둔 이유</h2>
+    <p>「결정의 이유」는 표시 문자열이기만 한 게 아닙니다. 사람이 기각한 관계를 다시 제안하지 않게 막는 키이기도 합니다. 그래서 라벨과 합치지 않고 정책 칸 <code>evidence</code>로 옮겨, 한국어는 바이트까지 그대로 두고 영어만 따로 읽습니다.</p>
+  </section>
+
+  <p class="note">받은 위험: 배포 순간 진행 중이던 영어 회의에서는 기각한 근거 관계가 한 번 다시 제안될 수 있습니다. 그 회의가 끝나면 사라집니다.</p>
+</main>
