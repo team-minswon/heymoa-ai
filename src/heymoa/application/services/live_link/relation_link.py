@@ -1,6 +1,7 @@
 """회의 중 관계 판정과 종류·방향을 보존한 원장 적용입니다."""
 
 import logging
+from collections.abc import Mapping
 from dataclasses import dataclass, replace
 
 from heymoa.application.dto.agendas import ApplyStepDto, DueNoteDto, SettleProposalDto
@@ -78,8 +79,11 @@ class RelationLinkSteps:
         ledger: RelationEventRepository,
         queue: LinkQueue,
         policy: AgendaSettlePolicy,
-        relations: RelationPolicy,
+        relations: Mapping[Language, RelationPolicy],
     ) -> None:
+        """Args:
+        relations: 언어별 관계 정책입니다. 판정 규칙은 같고 라벨만 그 언어입니다. 노트 언어로 고릅니다.
+        """
         self._runs, self._texts, self._index = runs, texts, index
         self._agendas, self._linker = agendas, linker
         self._progress, self._ledger, self._queue = progress, ledger, queue
@@ -125,10 +129,10 @@ class RelationLinkSteps:
         같은 `cycle_key` 로 다시 보내면 원장이 첫 응답을 돌려주므로, 밀린 실행을 이어 돌려도 사건이 한 번만 남습니다.
         """
         try:
-            events = await self._events(note, link)
+            events, language = await self._events(note, link)
             if not events:
                 return ApplyStepDto(applied=False)
-            reasons = await self._ledger.save_all(note.note_id, cycle_key, events)
+            reasons = await self._ledger.save_all(note.note_id, cycle_key, events, language)
         except Exception as error:
             if is_retryable(error):
                 raise
@@ -185,15 +189,12 @@ class RelationLinkSteps:
             for p, scores in zip(new, measured, strict=True)
         }
         prior = await self._agendas.load_agendas(note.note_id)
+        relations = self._relations[language]
         candidates_policy = self._policy.relation_candidates
-        picked = pick_candidates(
-            new, older, similarities, prior, candidates_policy, self._relations
-        )
+        picked = pick_candidates(new, older, similarities, prior, candidates_policy, relations)
         if not picked:
             return RelateAnswerDto(())
-        request = replace(
-            build_relate_request(new, older, picked, self._relations), language=language
-        )
+        request = replace(build_relate_request(new, older, picked, relations), language=language)
         if not request.candidates:
             return RelateAnswerDto(())
         answer = await self._linker.link_relations(request, str(note.note_id))
@@ -201,11 +202,15 @@ class RelationLinkSteps:
             raise ValueError("관계 검사표를 읽지 못했습니다")
         return RelateAnswerDto(to_relation_edges(request, answer), answer.unavailable)
 
-    async def _events(self, note: DueNoteDto, link: RelationLinkDto) -> list[RelationEventVo]:
+    async def _events(
+        self, note: DueNoteDto, link: RelationLinkDto
+    ) -> tuple[list[RelationEventVo], Language]:
+        """원장에 쓸 사건과, 사유·라벨을 고른 노트 언어입니다."""
         watermark = note.watermark_sequence
         snapshot = await self._runs.load_batch_snapshot(
             note.note_id, from_sequence=watermark, to_sequence=watermark
         )
+        relations = self._relations[snapshot.language]
         read = await self._ledger.find_history_by_note_id(note.note_id)
         history, unfoldable = split_foldable_events(read.events)
         if read.dropped or unfoldable:
@@ -227,26 +232,25 @@ class RelationLinkSteps:
         events: list[RelationEventVo] = []
         for change in link.changes:
             observed = ObservedChange(change.proposition, change.change)
-            reacted = react_to_change(context.with_events(events), observed, self._relations)
+            reacted = react_to_change(context.with_events(events), observed, relations)
             # 같은 끝점이 한 구간에 두 번 바뀌면 같은 반응이 나옵니다. 원장은 사건마다 받아 두 번 남습니다
             events += [e for e in reacted if e not in recorded and e not in events]
         for edge in link.edges:
-            if not self._accepts(edge, context):
+            if not _accepts(edge, context, relations):
                 continue
+            rule = relations.rule(edge.kind)
             events += propose_relation(
-                context.with_events(events),
-                edge,
-                "결정의 이유" if edge.kind == "SUPPORTS" else self._relations.rule(edge.kind).label,
-                self._relations,
+                context.with_events(events), edge, rule.evidence or rule.label, relations
             )
-        return events
+        return events, snapshot.language
 
-    def _accepts(self, edge: RelationEdgeVo, context: RelationContext) -> bool:
-        """두 끝점이 지금 판에 있고 계약의 관계 정의가 그 종류 쌍을 받나입니다. 아니면 그 간선만 건너뜁니다."""
-        source, target = context.kinds.get(edge.source), context.kinds.get(edge.target)
-        if source is None or target is None:
-            return False
-        return self._relations.accepts(edge.kind, source, target)
+
+def _accepts(edge: RelationEdgeVo, context: RelationContext, relations: RelationPolicy) -> bool:
+    """두 끝점이 지금 판에 있고 계약의 관계 정의가 그 종류 쌍을 받나입니다. 아니면 그 간선만 건너뜁니다."""
+    source, target = context.kinds.get(edge.source), context.kinds.get(edge.target)
+    if source is None or target is None:
+        return False
+    return relations.accepts(edge.kind, source, target)
 
 
 def is_retryable(error: Exception) -> bool:

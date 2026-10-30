@@ -100,6 +100,14 @@ def test_영어_묶음의_관계_라벨은_영어이고_한국어는_그대로�
     ) == ("구체화", "Specifies")
 
 
+def test_근거_관계_사유는_한국어를_유지하고_영어를_따로_읽습니다() -> None:
+    bundles = load_languages()
+    assert (
+        bundles[Language.KO].relations.rule("SUPPORTS").evidence,
+        bundles[Language.EN].relations.rule("SUPPORTS").evidence,
+    ) == ("결정의 이유", "Reason for decision")
+
+
 def test_영어_관계_라벨이_하나_빠지면_기동을_막습니다(manifest: Path) -> None:
     _drop(manifest.parent / "phrases/en.yml", "code/live/relation_label/updates")
     with pytest.raises(KeyError):

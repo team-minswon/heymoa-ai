@@ -16,6 +16,7 @@ from heymoa.application.services.relations.lifecycle import (
     rejected_evidence,
     rejudge_relation,
 )
+from heymoa.domain.value_objects.language import Language
 from heymoa.domain.value_objects.proposal import ProposalKind
 from heymoa.domain.value_objects.relation_lifecycle import (
     RelationEdgeVo,
@@ -35,6 +36,8 @@ class RejudgeRequest:
     contents: Mapping[str, str]
     context: Sequence[str]
     """판정에 보여 줄 전사 줄입니다. 회의 끝이면 전사 전체입니다."""
+    language: Language = Language.KO
+    """회의 언어입니다. 원장에 싣는 관계 라벨을 고릅니다. 실시간 snapshot 처럼 없으면 한국어입니다."""
 
     def __post_init__(self) -> None:
         if missing := set(self.kinds) - set(self.revisions):
@@ -83,7 +86,7 @@ class RelationRejudgeService:
                 continue
             added.append(rejudge_relation(context, edge, keep))
         if added:
-            await self._ledger.save_all(request.note_id, new_tsid(), added)
+            await self._ledger.save_all(request.note_id, new_tsid(), added, request.language)
         return RejudgeOutcome(tuple(added), len(targets))
 
     async def _keeps(self, request: RejudgeRequest, edge: RelationEdgeVo) -> bool:

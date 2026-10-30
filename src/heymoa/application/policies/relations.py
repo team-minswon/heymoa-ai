@@ -40,6 +40,10 @@ class RelationRule(BaseModel):
     holds: str
     not_holds: str
 
+    evidence: str | None = None
+    """새 관계의 사유입니다. 없으면 라벨입니다. 사람이 기각한 관계는 관계와 사유 쌍으로 다시 제안하지 않아,
+    이미 쓰인 사유를 바꾸면 기각한 관계가 다시 나옵니다."""
+
     same_kind_only: bool = False
     """같은 종류끼리만 맺는 관계입니다. 구체화처럼 상하가 같은 층에서만 성립할 때 켭니다."""
 

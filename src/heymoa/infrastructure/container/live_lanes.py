@@ -191,6 +191,8 @@ def live_link(
         registry.get(AgendaIndexDao),
         agendas,
     )
+    # 한 언어만 조립하면 그 정책을 모든 노트 언어에 씁니다. 연결기도 그 언어 하나로 돕니다
+    relations = {lang: choices.get(lang, (policies, prompts))[0].relations for lang in Language}
     relation_steps = RelationLinkSteps(
         remote,
         texts,
@@ -198,10 +200,10 @@ def live_link(
         note_agendas,
         linkers[policies.language] if languages is None else ByLanguageRelationLinker(linkers),
         registry.get(RelationProgressDao),
-        HttpRelationLedger(server, policies.relations),
+        HttpRelationLedger(server, relations),
         queue,
         agendas,
-        policies.relations,
+        relations,
     )
     threads = LangGraphLinkThreads(
         build_agenda_graph(AgendaLinkSteps(settlement, queue, agendas), checkpointer),

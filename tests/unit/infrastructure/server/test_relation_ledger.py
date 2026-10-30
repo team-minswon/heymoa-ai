@@ -10,6 +10,7 @@ from heymoa.application.interfaces.relations import (
     RelationLedgerError,
     RelationLedgerRejectedError,
 )
+from heymoa.domain.value_objects.language import Language
 from heymoa.domain.value_objects.relation_lifecycle import (
     Actor,
     RelationEdgeVo,
@@ -44,7 +45,7 @@ def _ledger(handler: object) -> HttpRelationLedger:
     transport = httpx.MockTransport(handler)  # type: ignore[arg-type]
     return HttpRelationLedger(
         httpx.AsyncClient(transport=transport, base_url="http://server"),
-        load_policies().relations,
+        {language: load_policies(language=language).relations for language in Language},
     )
 
 
@@ -92,7 +93,7 @@ async def test_옮겨_온_관계의_원래_끝점을_판과_함께_보냅니다(
     moved = RelationEventVo(
         RelationEventType.ASSERTED, _EDGE, Actor.AI, 1, 2, "MERGED", origin=_ORIGIN
     )
-    await _ledger(handler).save_all(_NOTE, _CYCLE, [moved])
+    await _ledger(handler).save_all(_NOTE, _CYCLE, [moved], Language.KO)
 
     assert sent[0]["events"][0]["origin"] == _ORIGIN_WIRE
 
@@ -201,7 +202,7 @@ async def test_바퀴_식별자를_멱등_키로_보냅니다() -> None:
         sent.append(json.loads(request.content))
         return _results(_APPLIED)
 
-    await _ledger(handler).save_all(_NOTE, _CYCLE, [_ASSERTED])
+    await _ledger(handler).save_all(_NOTE, _CYCLE, [_ASSERTED], Language.KO)
 
     assert sent[0]["cycleKey"] == "0K9GVJT2C4Q2E"
 
@@ -213,11 +214,23 @@ async def test_사건에_관계_정의의_이름과_버전을_실어_보냅니�
         sent.append(json.loads(request.content))
         return _results(_APPLIED)
 
-    await _ledger(handler).save_all(_NOTE, _CYCLE, [_ASSERTED])
+    await _ledger(handler).save_all(_NOTE, _CYCLE, [_ASSERTED], Language.KO)
 
     rule = load_policies().relations.rule("SUPPORTS")
     event = sent[0]["events"][0]
     assert (event["label"], event["definitionVersion"]) == (rule.label, rule.version)
+
+
+async def test_영어_회의의_사건에는_영어_라벨을_실어_보냅니다() -> None:
+    sent: list[dict[str, Any]] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        sent.append(json.loads(request.content))
+        return _results(_APPLIED)
+
+    await _ledger(handler).save_all(_NOTE, _CYCLE, [_ASSERTED], Language.EN)
+
+    assert sent[0]["events"][0]["label"] == "Basis for decision"
 
 
 async def test_사건의_끝점은_명제와_판으로_보냅니다() -> None:
@@ -227,7 +240,7 @@ async def test_사건의_끝점은_명제와_판으로_보냅니다() -> None:
         sent.append(json.loads(request.content))
         return _results(_APPLIED)
 
-    await _ledger(handler).save_all(_NOTE, _CYCLE, [_ASSERTED])
+    await _ledger(handler).save_all(_NOTE, _CYCLE, [_ASSERTED], Language.KO)
 
     event = sent[0]["events"][0]
     assert (event["source"], event["target"]) == (
@@ -240,7 +253,7 @@ async def test_사건마다_거절_사유를_돌려줍니다() -> None:
     rejected = {"status": "REJECTED", "sequence": None, "reason": "UNKNOWN_REVISION"}
     ledger = _ledger(lambda request: _results(_APPLIED, rejected))
 
-    results = await ledger.save_all(_NOTE, _CYCLE, [_ASSERTED, _ASSERTED])
+    results = await ledger.save_all(_NOTE, _CYCLE, [_ASSERTED, _ASSERTED], Language.KO)
 
     assert results == (None, "UNKNOWN_REVISION")
 
@@ -248,12 +261,14 @@ async def test_사건마다_거절_사유를_돌려줍니다() -> None:
 async def test_결과_수가_보낸_사건_수와_다르면_이력_오류입니다() -> None:
     ledger = _ledger(lambda request: _results(_APPLIED))
     with pytest.raises(RelationLedgerError):
-        await ledger.save_all(_NOTE, _CYCLE, [_ASSERTED, _ASSERTED])
+        await ledger.save_all(_NOTE, _CYCLE, [_ASSERTED, _ASSERTED], Language.KO)
 
 
 async def test_덧붙이기를_거절하면_이력_오류입니다() -> None:
     with pytest.raises(RelationLedgerError):
-        await _ledger(lambda request: httpx.Response(503)).save_all(_NOTE, _CYCLE, [_ASSERTED])
+        await _ledger(lambda request: httpx.Response(503)).save_all(
+            _NOTE, _CYCLE, [_ASSERTED], Language.KO
+        )
 
 
 async def test_정책에_없는_관계는_보내지_않고_거절로_올립니다() -> None:
@@ -262,13 +277,17 @@ async def test_정책에_없는_관계는_보내지_않고_거절로_올립니�
         RelationEventType.INVALIDATED, RelationEdgeVo(_SOURCE, _TARGET, "GONE"), Actor.AI, 1, 2
     )
     with pytest.raises(RelationLedgerRejectedError):
-        await _ledger(lambda request: _results(_APPLIED)).save_all(_NOTE, _CYCLE, [unknown])
+        await _ledger(lambda request: _results(_APPLIED)).save_all(
+            _NOTE, _CYCLE, [unknown], Language.KO
+        )
 
 
 @pytest.mark.parametrize("status", [400, 404])
 async def test_요청을_받지_않는_응답은_거절로_올립니다(status: int) -> None:
     with pytest.raises(RelationLedgerRejectedError):
-        await _ledger(lambda request: httpx.Response(status)).save_all(_NOTE, _CYCLE, [_ASSERTED])
+        await _ledger(lambda request: httpx.Response(status)).save_all(
+            _NOTE, _CYCLE, [_ASSERTED], Language.KO
+        )
 
 
 @pytest.mark.parametrize("status", [401, 408, 429, 500, 503])
@@ -287,7 +306,7 @@ async def test_빈_묶음은_보내지_않습니다() -> None:
         sent.append(request)
         return _results()
 
-    assert (await _ledger(handler).save_all(_NOTE, _CYCLE, []), sent) == ((), [])
+    assert (await _ledger(handler).save_all(_NOTE, _CYCLE, [], Language.KO), sent) == ((), [])
 
 
 async def test_원장이_받지_않는_사건_종류가_섞이면_보내지_않고_거절로_올립니다() -> None:
@@ -300,7 +319,7 @@ async def test_원장이_받지_않는_사건_종류가_섞이면_보내지_않�
 
     rejudged = RelationEventVo(RelationEventType.REJUDGED, _EDGE, Actor.AI, 1, 2)
     with pytest.raises(RelationLedgerRejectedError):
-        await _ledger(handler).save_all(_NOTE, _CYCLE, [rejudged])
+        await _ledger(handler).save_all(_NOTE, _CYCLE, [rejudged], Language.KO)
     assert sent == []
 
 

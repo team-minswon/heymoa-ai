@@ -10,6 +10,7 @@ from heymoa.application.dto.relations import (
     RelationQueryDto,
 )
 from heymoa.application.identifiers.tsid import Tsid
+from heymoa.domain.value_objects.language import Language
 from heymoa.domain.value_objects.relation_lifecycle import (
     RelationEdgeVo,
     RelationEventVo,
@@ -101,7 +102,11 @@ class RelationEventRepository(ABC):
 
     @abstractmethod
     async def save_all(
-        self, note_id: Tsid, cycle_key: Tsid, events: Sequence[RelationEventVo]
+        self,
+        note_id: Tsid,
+        cycle_key: Tsid,
+        events: Sequence[RelationEventVo],
+        language: Language,
     ) -> tuple[str | None, ...]:
         """판정 바퀴 하나의 사건 묶음을 덧붙입니다. 원장은 사건마다 받거나 거절합니다.
 
@@ -110,6 +115,7 @@ class RelationEventRepository(ABC):
 
         Args:
             cycle_key: 판정 바퀴의 식별자입니다. 같은 값으로 다시 보내면 첫 결과를 그대로 받습니다.
+            language: 회의 언어입니다. 사건에 싣는 관계 라벨을 이 언어로 고릅니다.
 
         Returns:
             보낸 사건과 같은 순서로 거절 사유입니다. 받은 사건은 `None` 입니다.

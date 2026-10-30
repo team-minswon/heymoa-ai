@@ -4,6 +4,7 @@ from collections.abc import Mapping, Sequence
 
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.relations import RelationEventRepository
+from heymoa.domain.value_objects.language import Language
 from heymoa.domain.value_objects.relation_lifecycle import RelationEventVo
 
 __all__ = ["FakeRelationLedger"]
@@ -17,14 +18,20 @@ class FakeRelationLedger(RelationEventRepository):
     ) -> None:
         self.events = list(events)
         self.cycle_keys: list[Tsid] = []
+        self.languages: list[Language] = []
         self._rejected = rejected or {}
 
     async def find_all_by_note_id(self, note_id: Tsid) -> tuple[RelationEventVo, ...]:
         return tuple(self.events)
 
     async def save_all(
-        self, note_id: Tsid, cycle_key: Tsid, events: Sequence[RelationEventVo]
+        self,
+        note_id: Tsid,
+        cycle_key: Tsid,
+        events: Sequence[RelationEventVo],
+        language: Language,
     ) -> tuple[str | None, ...]:
         self.cycle_keys.append(cycle_key)
+        self.languages.append(language)
         self.events += [event for event in events if event not in self._rejected]
         return tuple(self._rejected.get(event) for event in events)

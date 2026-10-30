@@ -611,6 +611,7 @@ code/live/relation_label/addresses: Response
 code/live/relation_label/implements: Carries out decision
 code/live/relation_label/details: Specifies
 code/live/relation_label/updates: Progress report
+code/live/relation_evidence/supports: Reason for decision
 code/chat/progress/reporting: I'm organizing what I found.
 code/chat/progress/answering: I've gathered the findings.
 code/chat/card/truncated: "\n\n(Only the beginning is shown because the result is long)"

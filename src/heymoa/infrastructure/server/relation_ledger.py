@@ -8,7 +8,7 @@
 """
 
 from collections import OrderedDict
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 
 import httpx
 from pydantic import BaseModel, ValidationError
@@ -22,6 +22,7 @@ from heymoa.application.interfaces.relations import (
     RelationLedgerRejectedError,
 )
 from heymoa.application.policies.relations import RelationPolicy
+from heymoa.domain.value_objects.language import Language
 from heymoa.domain.value_objects.relation_lifecycle import (
     Actor,
     RelationEdgeVo,
@@ -69,12 +70,14 @@ _REMEMBERED_NOTES = 256
 
 
 class HttpRelationLedger(RelationEventRepository):
-    def __init__(self, client: httpx.AsyncClient, policy: RelationPolicy) -> None:
+    def __init__(
+        self, client: httpx.AsyncClient, policies: Mapping[Language, RelationPolicy]
+    ) -> None:
         """Args:
-        policy: 관계 종류마다 정의의 이름과 버전을 사건에 실어 보내는 데 씁니다.
+        policies: 언어별 관계 정책입니다. 관계 종류마다 정의의 이름과 버전을 사건에 실어 보내는 데 씁니다.
         """
         self._client = client
-        self._policy = policy
+        self._policies = policies
         self._histories: OrderedDict[Tsid, tuple[tuple[RelationEventVo, ...], int]] = OrderedDict()
 
     async def find_all_by_note_id(self, note_id: Tsid) -> tuple[RelationEventVo, ...]:
@@ -106,7 +109,11 @@ class HttpRelationLedger(RelationEventRepository):
         return RelationHistoryDto(history, dropped)
 
     async def save_all(
-        self, note_id: Tsid, cycle_key: Tsid, events: Sequence[RelationEventVo]
+        self,
+        note_id: Tsid,
+        cycle_key: Tsid,
+        events: Sequence[RelationEventVo],
+        language: Language,
     ) -> tuple[str | None, ...]:
         if not events:
             return ()
@@ -116,7 +123,8 @@ class HttpRelationLedger(RelationEventRepository):
             )
         path = _path(note_id)
         request = RelationEventsRequest(
-            cycle_key=to_wire_tsid(cycle_key), events=tuple(self._to_body(e) for e in events)
+            cycle_key=to_wire_tsid(cycle_key),
+            events=tuple(self._to_body(e, self._policies[language]) for e in events),
         )
         try:
             response = await self._client.post(
@@ -144,8 +152,8 @@ class HttpRelationLedger(RelationEventRepository):
             raise RelationLedgerError(f"{path}: {type(error).__name__}") from error
         return _read(response, path, SuccessResponse[RelationHistoryBody])
 
-    def _to_body(self, event: RelationEventVo) -> RelationEventBody:
-        rule = self._policy.relations.get(event.edge.kind)
+    def _to_body(self, event: RelationEventVo, policy: RelationPolicy) -> RelationEventBody:
+        rule = policy.relations.get(event.edge.kind)
         if rule is None:
             raise RelationLedgerRejectedError(
                 f"정책에 없는 관계라 보낼 수 없습니다: {event.edge.kind}"

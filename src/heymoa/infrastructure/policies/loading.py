@@ -207,7 +207,12 @@ def load_languages(path: Path | None = None) -> dict[Language, Policies]:
 def _with_labels(relations: RelationPolicy, phrases: dict[str, str]) -> RelationPolicy:
     """관계 종류마다 그 언어의 라벨로 바꿉니다. 판정·반응 규칙은 언어와 무관해 그대로 둡니다."""
     rules = {
-        kind: rule.model_copy(update={"label": phrases[f"code/live/relation_label/{rule.field}"]})
+        kind: rule.model_copy(
+            update={
+                "label": phrases[f"code/live/relation_label/{rule.field}"],
+                "evidence": rule.evidence and phrases[f"code/live/relation_evidence/{rule.field}"],
+            }
+        )
         for kind, rule in relations.relations.items()
     }
     return relations.model_copy(update={"relations": rules})

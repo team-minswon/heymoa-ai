@@ -20,6 +20,7 @@ from heymoa.application.identifiers.tsid import parse_tsid
 from heymoa.domain.value_objects.relation_lifecycle import RelationEventType
 from heymoa.infrastructure.container.config import Settings
 from heymoa.infrastructure.container.adapters import build_server_client
+from heymoa.domain.value_objects.language import Language
 from heymoa.infrastructure.policies.loading import load_policies
 from heymoa.infrastructure.server.relation_ledger import HttpRelationLedger
 
@@ -27,10 +28,12 @@ from heymoa.infrastructure.server.relation_ledger import HttpRelationLedger
 async def main() -> None:
     settings = Settings.from_env()
     policies = load_policies(settings.runtime.policy_manifest_path)
-    ledger = HttpRelationLedger(build_server_client(settings.server), policies.relations)
+    ledger = HttpRelationLedger(
+        build_server_client(settings.server), {language: policies.relations for language in Language}
+    )
     note = parse_tsid(sys.argv[1])
     events = [replace(e, type=RelationEventType(sys.argv[3])) for e in (await ledger.find_all_by_note_id(note))[:1]]
-    print(json.dumps(list(await ledger.save_all(note, parse_tsid(sys.argv[2]), events))))
+    print(json.dumps(list(await ledger.save_all(note, parse_tsid(sys.argv[2]), events, Language.KO))))
 
 
 asyncio.run(main())
