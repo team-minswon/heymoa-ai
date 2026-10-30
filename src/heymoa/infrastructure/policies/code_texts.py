@@ -29,6 +29,8 @@ def code_texts() -> frozenset[str]:
         }
         | {f"code/meeting/input/{key}" for key in _MEETING_INPUTS}
         | {f"code/live/check/{key}" for key in _LIVE_CHECKS}
+        | {f"code/live/relation_label/{key}" for key in _LIVE_CHECKS}
+        | {"code/live/relation_evidence/supports"}
         | {f"code/chat/progress/{key}" for key in ProgressLines.model_fields}
         | {f"code/chat/failure/{code}" for code in failure_codes()}
         | _CHAT_TEXTS

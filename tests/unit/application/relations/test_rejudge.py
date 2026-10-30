@@ -1,4 +1,5 @@
 from collections.abc import Mapping, Sequence
+from dataclasses import replace
 
 from heymoa.application.dto.relations import RelationQueryDto
 from heymoa.application.identifiers.tsid import Tsid
@@ -7,6 +8,7 @@ from heymoa.application.services.relations.relation_rejudge_service import (
     RejudgeRequest,
     RelationRejudgeService,
 )
+from heymoa.domain.value_objects.language import Language
 from heymoa.domain.value_objects.proposal import ProposalKind
 from heymoa.domain.value_objects.relation_lifecycle import (
     Actor,
@@ -113,3 +115,13 @@ async def test_끝점이_사라진_관계는_묻지_않습니다() -> None:
         _request(kinds)
     )
     assert judge.queries == []
+
+
+async def test_영어_회의의_재판정_사건은_영어로_원장에_보냅니다() -> None:
+    ledger = FakeRelationLedger(
+        [_ai(RelationEventType.ASSERTED, _SUPPORTS), _ai(RelationEventType.FLAGGED, _SUPPORTS)]
+    )
+    await RelationRejudgeService(ledger, _Judge(True), load_policies().relations).rejudge_flagged(
+        replace(_request(), language=Language.EN)
+    )
+    assert ledger.languages == [Language.EN]

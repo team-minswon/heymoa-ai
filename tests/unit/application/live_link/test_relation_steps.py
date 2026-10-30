@@ -29,6 +29,7 @@ from heymoa.application.services.relations.lifecycle import (
     decide_relation,
     propose_relation,
 )
+from heymoa.domain.value_objects.language import Language
 from heymoa.domain.value_objects.proposal import ProposalKind
 from heymoa.domain.value_objects.relation_lifecycle import (
     EndpointChange,
@@ -43,6 +44,7 @@ from tests.doubles.relations import FakeRelationLedger
 
 POLICIES = load_policies()
 RELATIONS = POLICIES.relations
+BY_LANGUAGE = {language: load_policies(language=language).relations for language in Language}
 NOTE = new_tsid()
 DUE = DueNoteDto(NOTE, 8, 2)
 KEY = new_tsid()
@@ -172,7 +174,11 @@ class _BrokenLedger(FakeRelationLedger):
         self.error = error
 
     async def save_all(
-        self, note_id: Tsid, cycle_key: Tsid, events: Sequence[RelationEventVo]
+        self,
+        note_id: Tsid,
+        cycle_key: Tsid,
+        events: Sequence[RelationEventVo],
+        language: Language,
     ) -> tuple[str | None, ...]:
         raise self.error
 
@@ -197,7 +203,7 @@ def _steps(  # noqa: PLR0913 — 걸음이 읽는 정본마다 대역 하나입�
         ledger or FakeRelationLedger(),
         queue or _Queue(),
         POLICIES.agendas,
-        RELATIONS,
+        BY_LANGUAGE,
     )
 
 
@@ -372,7 +378,11 @@ class _RejectingLedger(FakeRelationLedger):
     """HTTP 는 성공하지만 사건마다 거절 사유를 돌려줍니다."""
 
     async def save_all(
-        self, note_id: Tsid, cycle_key: Tsid, events: Sequence[RelationEventVo]
+        self,
+        note_id: Tsid,
+        cycle_key: Tsid,
+        events: Sequence[RelationEventVo],
+        language: Language,
     ) -> tuple[str | None, ...]:
         return tuple("UNKNOWN_REVISION" for _ in events)
 

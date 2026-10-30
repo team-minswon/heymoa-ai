@@ -90,3 +90,25 @@ def test_한국어_진행_문구를_유지하고_영어_문구를_따로_읽습�
         {"reporting": "찾은 내용을 정리하고 있어요", "answering": "찾은 내용을 모았어요"},
         {"reporting": "I'm organizing what I found.", "answering": "I've gathered the findings."},
     )
+
+
+def test_영어_묶음의_관계_라벨은_영어이고_한국어는_그대로입니다() -> None:
+    bundles = load_languages()
+    assert (
+        bundles[Language.KO].relations.rule("DETAILS").label,
+        bundles[Language.EN].relations.rule("DETAILS").label,
+    ) == ("구체화", "Specifies")
+
+
+def test_근거_관계_사유는_한국어를_유지하고_영어를_따로_읽습니다() -> None:
+    bundles = load_languages()
+    assert (
+        bundles[Language.KO].relations.rule("SUPPORTS").evidence,
+        bundles[Language.EN].relations.rule("SUPPORTS").evidence,
+    ) == ("결정의 이유", "Reason for decision")
+
+
+def test_영어_관계_라벨이_하나_빠지면_기동을_막습니다(manifest: Path) -> None:
+    _drop(manifest.parent / "phrases/en.yml", "code/live/relation_label/updates")
+    with pytest.raises(KeyError):
+        load_languages(manifest)
