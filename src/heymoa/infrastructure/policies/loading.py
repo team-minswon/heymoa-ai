@@ -152,11 +152,13 @@ def load_policies(path: Path | None = None, language: Language = Language.KO) ->
     files = manifest.policies
     phrases = _load_phrases(files.phrases, language, beside)
     chat = _load(ChatPolicy, files.chat, beside)
+    relations = _load(RelationPolicy, files.relations, beside)
     if language is Language.EN:
         progress = ProgressLines.model_validate(
             {name: phrases[f"code/chat/progress/{name}"] for name in ProgressLines.model_fields}
         )
         chat = chat.model_copy(update={"progress": progress})
+        relations = _with_labels(relations, phrases)
     return Policies(
         gateway=manifest.gateway,
         turn_lock=manifest.turn_lock,
@@ -172,7 +174,7 @@ def load_policies(path: Path | None = None, language: Language = Language.KO) ->
         live=_load(LiveContextPolicy, files.live, beside),
         meeting_analysis=_load(MeetingAnalysisPolicy, files.meeting_analysis, beside),
         knowledge_graph=_load(KnowledgeGraphPolicy, files.knowledge_graph, beside),
-        relations=_load(RelationPolicy, files.relations, beside),
+        relations=relations,
         agendas=_load(AgendaSettlePolicy, files.agendas, beside),
         language=language,
         prompt_fallbacks=_load_prompts(files.prompts, language, beside),
@@ -200,6 +202,15 @@ def load_languages(path: Path | None = None) -> dict[Language, Policies]:
         ):
             raise ValueError(f"{policies.language} 지시문이나 문구가 비었습니다")
     return bundles
+
+
+def _with_labels(relations: RelationPolicy, phrases: dict[str, str]) -> RelationPolicy:
+    """관계 종류마다 그 언어의 라벨로 바꿉니다. 판정·반응 규칙은 언어와 무관해 그대로 둡니다."""
+    rules = {
+        kind: rule.model_copy(update={"label": phrases[f"code/live/relation_label/{rule.field}"]})
+        for kind, rule in relations.relations.items()
+    }
+    return relations.model_copy(update={"relations": rules})
 
 
 def _shared_phrases(policies: Policies) -> set[str]:
