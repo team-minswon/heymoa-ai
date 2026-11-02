@@ -183,6 +183,25 @@ def test_실패한_회의는_정답_데이터셋에서_뺀다(tmp_path: Path) ->
     assert names == ("ami-en-live-gold-tune-1",)
 
 
+def test_앞머리를_주면_그_이름과_언어로_카드를_쓴다(tmp_path: Path) -> None:
+    root = _datasets(tmp_path)
+
+    (name,) = write_gold_datasets(
+        root,
+        "ami-meetings-171",
+        [_gold("EN2001a")],
+        {"EN2001a": _session("EN2001a")},
+        GoldRelease("gold-v1", "", "", ""),
+        Split(0, 0.0),
+        "ops-ko",
+    )
+
+    assert (name, "- language: ko" in load_card(name, root=root).description) == (
+        "ops-ko-live-gold-tune-1",
+        True,
+    )
+
+
 def test_정답_단위는_버전_폴더에_계열과_일치를_담아_쓴다(tmp_path: Path) -> None:
     root = _datasets(tmp_path)
     unit = GoldUnit(Family.SOL, "a", "DECISION", "core", "standing", (1,))

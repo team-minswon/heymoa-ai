@@ -41,6 +41,9 @@ def add_gold(parser: argparse.ArgumentParser) -> None:
     live.add_argument(
         "--holdout-share", type=float, required=True, help="보류 셋 시리즈 비율입니다"
     )
+    live.add_argument(
+        "--prefix", default="ami-en", help="쓸 데이터셋 이름의 앞머리 `<원천>-<언어>` 입니다"
+    )
     live.set_defaults(handler=_live)
     meeting = lanes.add_parser(
         "meeting", help="실시간 정답 데이터셋을 회의 뒤 요약의 정답 카드로 옮깁니다"
@@ -80,7 +83,9 @@ def _live(args: argparse.Namespace, settings: BenchmarkSettings, _archive: Resul
         args.reason,
     )
     split = Split(args.seed, args.holdout_share)
-    for name in write_gold_datasets(root, args.source, golds, sessions, release, split):
+    for name in write_gold_datasets(
+        root, args.source, golds, sessions, release, split, args.prefix
+    ):
         print(f"썼습니다: {name}")
     return 0 if not any(gold.failed for gold in golds) else 1
 
