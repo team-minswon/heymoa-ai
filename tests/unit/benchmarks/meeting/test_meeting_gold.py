@@ -196,6 +196,40 @@ def test_meeting_gold_요약이_없는_회의가_있으면_쓰지_않는다(tmp_
     assert not (tmp_path / "samples" / TARGET).exists()
 
 
+def _without_summaries(root: Path, source: str, language: str) -> None:
+    """운영 회의 원천처럼 색인에 사람 요약 칸이 없고 카드 언어가 다른 원천으로 바꿉니다."""
+    (index,) = (root / "index" / source).glob("*.jsonl")
+    rows = [json.loads(line) for line in index.read_text("utf-8").splitlines()]
+    index.write_text(
+        "".join(
+            json.dumps({k: v for k, v in row.items() if "summary" not in k}) + "\n" for row in rows
+        ),
+        "utf-8",
+    )
+    card = root / "cards" / f"{source}.yaml"
+    card.write_text(
+        card.read_text("utf-8").replace("- language: en", f"- language: {language}"), "utf-8"
+    )
+
+
+def test_meeting_gold_사람_요약_칸이_없는_원천은_참조_없이_쓴다(tmp_path: Path) -> None:
+    source = _source(tmp_path, [(_unit("a"), True)], session_id="EN2001a")
+    _without_summaries(tmp_path, source, "ko")
+
+    write_meeting_gold(tmp_path, source, TARGET, "gold-v1")
+
+    assert (tmp_path / "samples" / TARGET / "EN2001a.json").is_file()
+
+
+def test_meeting_gold_카드_언어는_원천_카드를_따른다(tmp_path: Path) -> None:
+    source = _source(tmp_path, [(_unit("a"), True)], session_id="EN2001a")
+    _without_summaries(tmp_path, source, "ko")
+
+    write_meeting_gold(tmp_path, source, TARGET, "gold-v1")
+
+    assert "- language: ko" in load_card(TARGET, root=tmp_path).description
+
+
 def test_meeting_gold_같은_이름의_카드가_있으면_덮어쓰지_않는다(tmp_path: Path) -> None:
     source = _source(tmp_path, [(_unit("a"), True)])
     write_meeting_gold(tmp_path, source, TARGET, "gold-v1")

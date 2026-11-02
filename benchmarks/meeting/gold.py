@@ -2,10 +2,12 @@
 
 발화는 원천 store 의 AMI 발화이고, 명제는 sol 계열이 뽑아 Sonnet 이 담았다고 본 단위입니다. 한 계열만 써서
 같은 내용이 두 번 들지 않습니다. 참조는 원천 색인에 붙은 AMI 사람 요약이라, 요약이 없는 회의가 섞이면
-케이스와 참조의 id 가 갈라지므로 쓰지 않고 멈춥니다.
+케이스와 참조의 id 가 갈라지므로 쓰지 않고 멈춥니다. 색인에 사람 요약 칸 자체가 없는 원천(운영 회의)은 참조
+없이 쓰고, 정보 손실률은 재지 않습니다.
 """
 
 import json
+import re
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
@@ -37,7 +39,7 @@ def write_meeting_gold(root: Path, source: str, target: str, version: str) -> di
     """
     card = load_card(source, root=root)
     rows = load_index_rows(card, root=root)
-    if unsummarized := sorted(sid for sid, row in rows.items() if not row.get("has_summary")):
+    if unsummarized := sorted(sid for sid, row in rows.items() if row.get("has_summary") is False):
         raise ValueError(f"사람 요약이 없는 회의입니다: {', '.join(unsummarized)}")
     if (root / "samples" / target).exists() or (root / "cards" / f"{target}.yaml").exists():
         raise FileExistsError(f"요약 정답 카드가 이미 있습니다: {target}")
@@ -135,6 +137,12 @@ def _write_index(
     )
 
 
+def _language(card: Mapping[str, Any]) -> str:
+    """원천 카드 설명의 `- language:` 줄입니다. 없으면 이 셋을 처음 만든 AMI 의 영어입니다."""
+    found = re.search(r"^- language: (\w+)$", str(card.get("description", "")), re.MULTILINE)
+    return found.group(1) if found else "en"
+
+
 def _write_card(root: Path, source: str, target: str, size: int, version: str) -> None:
     card = load_card(source, root=root)
     fingerprint = dataset_fingerprint(card, load_index_rows(card, root=root))
@@ -148,8 +156,8 @@ def _write_card(root: Path, source: str, target: str, size: int, version: str) -
         "description": (
             f"`{source}` 의 회의 {size}개를 회의 뒤 요약의 입력으로 옮긴 정답 카드입니다(APP-1301).\n"
             "명제는 sol 계열의 일치 단위이고, 인용은 첫·가운데·마지막 발화(SUPPORTS), 철회 단위는 철회로 닫힌\n"
-            "명제입니다. 참조는 색인의 AMI 사람 요약입니다.\n"
-            "- language: en\n"
+            "명제입니다. 참조는 색인의 사람 요약이 있으면 그것입니다.\n"
+            f"- language: {_language(raw)}\n"
             f"- derived_from: {source} ({fingerprint[:12]})\n"
             f"- gold: {version}\n"
         ),
