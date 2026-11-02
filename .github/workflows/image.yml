@@ -29,9 +29,7 @@ jobs:
   image:
     name: Build and push to ECR
     # 🔴 ARM64 러너여야 합니다. 태스크 정의가 ARM64 라 x86 이미지는 exec format error 로 죽습니다.
-    # 러너는 저장소 변수 `RUNNER` 로 고릅니다(비면 호스티드). 2026-09-27 에 조직의 월 무료 분을
-    # 넘겨 잡이 뜨지 않자 `gorae`(OCI ARM, self-hosted)로 돌릴 스위치를 달았습니다.
-    runs-on: ${{ vars.RUNNER || 'ubuntu-24.04-arm' }}
+    runs-on: ubuntu-24.04-arm
     timeout-minutes: 20
 
     steps:
