@@ -128,7 +128,9 @@ def to_meeting_input(raw: dict[str, Any]) -> MeetingInputDto:
         proposals=_to_proposals(raw["proposals"]),
         utterances=utterances,
         speakers=tuple(
-            MeetingSpeakerDto(s, s) for s in dict.fromkeys(u["speaker"] for u in raw["utterances"])
+            MeetingSpeakerDto(s, s)
+            for s in dict.fromkeys(u["speaker"] for u in raw["utterances"])
+            if s is not None
         ),
         analysis_date=_ANALYSIS_DATE,
         approval_version=0,
