@@ -33,7 +33,7 @@ async def test_물음_묶음을_한_호출에_싣고_점수를_돌려줍니다()
     assert scores == {"p0": 0.9, "p1": 0.2}
     assert seen[0]["model"] == "typesafe/jev-1.13"
     assert set(seen[0]["questions"]) == {"p0", "p1"}
-    assert seen[0]["provider"] == {"zdr": True, "data_collection": "deny"}
+    assert seen[0]["provider"] == {"data_collection": "deny"}
 
 
 @pytest.mark.parametrize(

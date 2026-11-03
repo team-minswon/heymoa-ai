@@ -14,7 +14,7 @@ from heymoa.application.interfaces.live.judge import (
     JudgeUnavailableError,
     PropositionJudge,
 )
-from heymoa.infrastructure.llm.models import NO_RETENTION
+from heymoa.infrastructure.llm.models import NO_TRAINING
 
 __all__ = ["DECISIONS_PATH", "JevDecisions"]
 
@@ -44,7 +44,7 @@ class JevDecisions(PropositionJudge):
                 }
                 for item in questions
             },
-            "provider": NO_RETENTION,
+            "provider": NO_TRAINING,
         }
         try:
             response = await self._client.post(DECISIONS_PATH, json=body, timeout=self._timeout)

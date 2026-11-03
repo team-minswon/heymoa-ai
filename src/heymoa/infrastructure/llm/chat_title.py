@@ -1,7 +1,7 @@
 """`ChatTitleModel` 의 게이트웨이 구현입니다. 도구 없이 작은 모델에 한 번 묻습니다.
 
 웹 검색과 같이 Responses 엔드포인트를 직접 부릅니다. 한 줄을 받는 데 LangChain 클라이언트와 콜백이
-필요 없고, 무보관 라우팅은 같은 `provider_routing` 으로 싣습니다.
+필요 없고, provider 라우팅과 학습 거부는 같은 `provider_routing` 으로 싣습니다.
 """
 
 from collections.abc import Mapping
