@@ -60,6 +60,9 @@ class AgendaSettlePolicy(BaseModel):
     """안건·소속이 빈 답을 실패로 보고 다시 부르는 횟수의 상한입니다."""
     lease_seconds: float = Field(gt=0)
     """회의 하나를 맡는 담당 잡기의 만료입니다. 연결 호출 중 가장 긴 쪽을 빈 답 재시도까지 다 부른 시간보다 길어야 합니다."""
+    cancel_grace_seconds: float = Field(gt=0)
+    """종료로 끊긴 연결이 담당을 줄여 두는 기한입니다. 끊긴 쪽의 남은 checkpoint 기록이 끝날 만큼이면 되고,
+    길수록 배포 때 회의 중 안건이 그만큼 멈춥니다."""
     poll_seconds: float = Field(gt=0)
     live: MeetingCall
     """회의 중 안건 확정 호출입니다. 직전 결과와 대표 명제만 봅니다. 관계 호출과 병렬로 돌아 추론을 쓰지 않습니다."""
