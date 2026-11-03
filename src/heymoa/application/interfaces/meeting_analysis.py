@@ -40,6 +40,7 @@ from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.policies.callback import CallbackTarget
 
 __all__ = [
+    "MeetingModelBlockedError",
     "AgendaSummarizer",
     "AssignmentGenerator",
     "MeetingAnalysisRequests",
@@ -53,6 +54,10 @@ __all__ = [
     "TargetCollectionObserver",
     "TextEmbedder",
 ]
+
+
+class MeetingModelBlockedError(Exception):
+    """제공사가 회의 분석 입력이나 출력을 차단했습니다. 같은 호출은 재시도하지 않습니다."""
 
 
 class MeetingAnalysisRequests(Protocol):

@@ -9,6 +9,7 @@
 """
 
 import asyncio
+import json
 from collections.abc import Iterator, Mapping
 from dataclasses import dataclass
 from enum import StrEnum
@@ -161,6 +162,8 @@ def _metadata(body: Mapping[str, Any]) -> Mapping[str, Any]:
 def _by_code(
     body: Mapping[str, Any], metadata: Mapping[str, Any], status: int | None
 ) -> FailureKind:
+    if _blocked_code(body) or _blocked_raw(metadata.get("raw")):
+        return FailureKind.MODERATION_BLOCKED
     typed = body.get("error_type") or metadata.get("error_type")
     if isinstance(typed, str):
         return _TYPED_FAILURES.get(typed, FailureKind.UNKNOWN)
@@ -175,6 +178,7 @@ _TYPED_FAILURES = {
     "permission_denied": FailureKind.PERMISSION_DENIED,
     "payment_required": FailureKind.CREDIT_EXHAUSTED,
     "content_policy_violation": FailureKind.MODERATION_BLOCKED,
+    "content_filter": FailureKind.MODERATION_BLOCKED,
     "refusal": FailureKind.MODERATION_BLOCKED,
     "rate_limit_exceeded": FailureKind.PROVIDER_BUSY,
     "provider_overloaded": FailureKind.PROVIDER_BUSY,
@@ -182,6 +186,26 @@ _TYPED_FAILURES = {
     "server": FailureKind.MODEL_UNAVAILABLE,
     "timeout": FailureKind.TIMEOUT,
 }
+
+
+def _blocked_code(body: Mapping[str, Any]) -> bool:
+    return any(
+        body.get(key) in ("content_filter", "content_policy_violation", "refusal")
+        for key in ("code", "type", "error_type")
+    )
+
+
+def _blocked_raw(raw: Any) -> bool:
+    """되비친 본문은 버리고 제공사가 명시한 오류 코드만 읽습니다."""
+    if isinstance(raw, str):
+        try:
+            raw = json.loads(raw)
+        except (ValueError, RecursionError):
+            return False
+    if not isinstance(raw, Mapping):
+        return False
+    error = raw.get("error", raw)
+    return isinstance(error, Mapping) and _blocked_code(error)
 
 
 def _by_status(status: int | None, metadata: Mapping[str, Any]) -> FailureKind:

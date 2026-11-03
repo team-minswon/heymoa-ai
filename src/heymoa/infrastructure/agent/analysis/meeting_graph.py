@@ -50,7 +50,7 @@ class _State(TypedDict, total=False):
     project: Outcome[RelationCallResultDto]
     summary: Outcome[SummaryResultDto]
     meeting_links: RelationCallResultDto | RegionFailureDto
-    agenda_links: tuple[AgendaLinkDto, ...]
+    agenda_links: tuple[AgendaLinkDto, ...] | RegionFailureDto
 
 
 class LangGraphMeetingGeneration:

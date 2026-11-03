@@ -26,7 +26,11 @@ from heymoa.application.dto.meeting_analysis.relation_pairs import RelationCallR
 from heymoa.application.dto.meeting_analysis.result import AnalysisRegion
 from heymoa.application.dto.meeting_analysis.settled_agendas import Agendas
 from heymoa.application.identifiers.tsid import Tsid
-from heymoa.application.interfaces.meeting_analysis import MeetingLinkJudge, TextEmbedder
+from heymoa.application.interfaces.meeting_analysis import (
+    MeetingLinkJudge,
+    MeetingModelBlockedError,
+    TextEmbedder,
+)
 from heymoa.application.policies.meeting_analysis import MeetingLinksPolicy
 from heymoa.application.services.meeting_analysis.relations.meeting_links import (
     approved_candidate_calls,
@@ -267,6 +271,8 @@ def _quietly(report_failure: _ReportFailure) -> _Quietly:
     async def run(call: Callable[[], Awaitable[Any]], stage: str) -> Any:
         try:
             return await call()
+        except MeetingModelBlockedError:
+            raise
         except Exception:  # noqa: BLE001 — 호출 하나가 실패해도 나머지 연결은 냅니다.
             report_failure(stage)
             return None
