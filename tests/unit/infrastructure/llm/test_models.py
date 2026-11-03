@@ -185,10 +185,17 @@ def test_허용_목록이_요청_본문에_실린다() -> None:
 
 
 @pytest.mark.parametrize("spec", [SPEC, STRUCTURED_SPEC, TOOL_SPEC])
-def test_모든_자리가_무보관_조건을_싣는다(spec: NodeSpec) -> None:
-    """채팅·요약·실시간 모두 이 조립을 지납니다. 빠지면 남용 감시 로그를 남기는 경로로 갈 수 있습니다."""
+def test_모든_자리가_학습_거부_조건을_싣고_무보관은_싣지_않는다(spec: NodeSpec) -> None:
+    """채팅·요약·실시간 모두 이 조립을 지납니다. 무보관을 실으면 Azure 로만 가서 콘텐츠 필터에
+    막힙니다(APP-1481)."""
     provider = _sent_body_with(PROVIDERS, spec=spec)["provider"]
-    assert (provider["zdr"], provider["data_collection"]) == (True, "deny")
+    assert (provider.get("zdr"), provider["data_collection"]) == (None, "deny")
+
+
+def test_정책에_적은_순서대로_provider_를_시도한다() -> None:
+    """순서가 없으면 게이트웨이가 나눠 보내서 앞에 적은 provider 가 우선이 아닙니다(APP-1481)."""
+    provider = _sent_body_with(PROVIDERS, spec=SPEC)["provider"]
+    assert provider["order"] == list(PROVIDERS)
 
 
 def test_도구가_없는_자리는_require_parameters_를_켠다() -> None:

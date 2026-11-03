@@ -40,7 +40,7 @@ async def test_무보관으로_도구_없이_한_번_묻는다() -> None:
 
     assert await _titles(handler).draft("출시일?", "바뀌었습니다") == "출시 일정"
     body = sent[0]
-    assert body["provider"]["zdr"] is True
+    assert "zdr" not in body["provider"]
     assert body["provider"]["data_collection"] == "deny"
     assert "tools" not in body
     assert body["max_output_tokens"] == TITLE["output_token_limit"]

@@ -19,7 +19,7 @@ from heymoa.infrastructure.llm.gateway_chat import GatewayChatOpenAI
 from heymoa.infrastructure.llm.progress import WatchedChatOpenAI
 
 __all__ = [
-    "NO_RETENTION",
+    "NO_TRAINING",
     "ClientOptions",
     "build",
     "provider_routing",
@@ -27,11 +27,14 @@ __all__ = [
     "provider_slugs",
 ]
 
-NO_RETENTION: dict[str, Any] = {"zdr": True, "data_collection": "deny"}
-"""모든 게이트웨이 요청의 `provider` 에 싣는 무보관 조건입니다(APP-1372).
+NO_TRAINING: dict[str, Any] = {"data_collection": "deny"}
+"""모든 게이트웨이 요청의 `provider` 에 싣는 학습 거부 조건입니다(APP-1372).
 
-무보관(ZDR) 엔드포인트로만 보내고 입출력을 학습에 쓰는 곳은 뺍니다. 계정 설정에 기대지 않고
-요청이 들고 갑니다. 맞는 엔드포인트가 없으면 게이트웨이가 404 를 내고 기존 실패 처리로 끝납니다.
+입출력을 학습에 쓰는 엔드포인트는 뺍니다. 계정 설정에 기대지 않고 요청이 들고 갑니다.
+
+**무보관(`zdr`)은 싣지 않습니다(APP-1481).** 무보관 엔드포인트가 Azure 뿐이라 모든 호출이
+Azure 로 몰리고, Azure 콘텐츠 필터가 한국어 회의 전사를 오탐해 실시간 분석 구간이 막혔습니다.
+되돌리는 조건: 쓰는 모델에 Azure 밖의 무보관 엔드포인트가 생기면 다시 싣습니다.
 """
 
 
@@ -152,12 +155,13 @@ def provider_routing(
       켜면 매칭이 0 이고 채팅이 매 턴 404 입니다
     - **요구가 아예 없는 자리(임베딩).** 보장할 기능이 없어 라우팅만 좁힙니다
 
-    무보관 조건(`NO_RETENTION`)은 자리와 상관없이 늘 싣습니다.
+    `order` 는 정책에 적은 순서입니다. 없으면 게이트웨이가 단가·가용성으로 나눠 보내서, 앞에 적은
+    provider 가 막혀도 뒤로 넘어가지 않거나 반대로 뒤가 주로 받게 됩니다.
+
+    학습 거부 조건(`NO_TRAINING`)은 자리와 상관없이 늘 싣습니다.
     """
-    routing: dict[str, Any] = {
-        "only": [provider_slug(name) for name in providers],
-        **NO_RETENTION,
-    }
+    slugs = [provider_slug(name) for name in providers]
+    routing: dict[str, Any] = {"only": slugs, "order": slugs, **NO_TRAINING}
     if capabilities and Capability.TOOLS not in capabilities:
         routing["require_parameters"] = True
     return routing

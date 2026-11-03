@@ -61,9 +61,9 @@ def test_허용_목록이_요청_본문에_실린다() -> None:
     assert _sent_body()["provider"]["only"] == list(PROVIDERS)
 
 
-def test_임베딩도_무보관_조건을_싣는다() -> None:
+def test_임베딩도_학습_거부_조건을_싣는다() -> None:
     provider = _sent_body()["provider"]
-    assert (provider["zdr"], provider["data_collection"]) == (True, "deny")
+    assert (provider.get("zdr"), provider["data_collection"]) == (None, "deny")
 
 
 def test_임베딩은_require_parameters_를_안_켠다() -> None:

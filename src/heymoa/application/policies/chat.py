@@ -259,7 +259,7 @@ class WebSearchSpec(NodeSpec):
     engine: Literal["native"]
     """검색 제공자입니다. 모델 사업자의 내장 검색만 씁니다(APP-1372).
 
-    외부 엔진(`exa`·`parallel` 등)은 무보관 조건이 닿지 않고 Exa 는 검색어를 학습에 씁니다.
+    외부 엔진(`exa`·`parallel` 등)은 학습 거부 조건이 닿지 않고 Exa 는 검색어를 학습에 씁니다.
     `auto` 는 내장 검색이 없으면 Exa 로 갑니다."""
 
     mode: str = Field(min_length=1)
