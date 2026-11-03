@@ -29,10 +29,8 @@ from heymoa.application.dto.live.utterance import UtteranceDto
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.live.classifier import ContextClassifier
 from heymoa.application.interfaces.live.errors import (
-    LiveAuthError,
     LiveContractError,
     LiveRecoveryTransientError,
-    LiveSnapshotStoppedError,
     LiveUnknownApplyResultError,
 )
 from heymoa.application.interfaces.live.judge import PropositionJudge
@@ -50,7 +48,6 @@ from heymoa.application.services.live_dispatch.closing import RangeCloser
 from heymoa.application.services.live_dispatch.outcomes import (
     INTERRUPTED,
     AttemptLog,
-    lane_status_for,
 )
 from heymoa.application.services.live_dispatch.reports import (
     DispatchExecutionReport,
@@ -70,9 +67,6 @@ __all__ = ["AttemptExecutor"]
 _RUN_IN_PROGRESS = ApplyStatus.IN_PROGRESS.value
 
 logger = logging.getLogger(__name__)
-
-_LANE_BLOCKS = (LiveAuthError, LiveSnapshotStoppedError, LiveContractError)
-"""재시도로 안 풀리는 실패입니다. 시도는 `FAILED` 로 닫고 lane 은 `lane_status_for` 자리에 섭니다."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -160,9 +154,7 @@ class AttemptExecutor:
         except LiveUnknownApplyResultError as error:
             return DispatchExecutionReport(AttemptStatus.STARTED, error_type=_name(error))
         except Exception as error:  # noqa: BLE001 — 사유를 로그에 남기고 다시 듭니다
-            return await self._closer.close_failed(
-                attempt, await self._fail(attempt, error), expected.boundary_sequence
-            )
+            return await self._fail(attempt, error)
         except anyio.get_cancelled_exc_class():
             # 종료로 끊겼습니다. 서버가 모르는 run 이면 닫아 두어야 다음 프로세스가 stale 을 안 기다립니다.
             # 보낸 뒤면 결과를 몰라 열어 두고 회수가 서버에 되묻습니다.
@@ -188,16 +180,15 @@ class AttemptExecutor:
         except LiveRecoveryTransientError as error:
             return DispatchExecutionReport(AttemptStatus.STARTED, error_type=_name(error))
         except Exception as error:  # noqa: BLE001
-            return await self._closer.close_failed(attempt, await self._fail(attempt, error), None)
+            return await self._fail(attempt, error)
         if result is not None and result.status is ApplyStatus.IN_PROGRESS:
             # 서버가 이 run 을 아직 처리 중입니다. 새 run 으로 같은 구간을 들면 두 번 반영됩니다.
             return DispatchExecutionReport(AttemptStatus.STARTED, error_type=_RUN_IN_PROGRESS)
         if result is None:
-            report = await self._fail(attempt, INTERRUPTED)
-        else:
-            status = await self._log.applied(attempt, result)
-            report = DispatchExecutionReport(status, error_type=_rejection(result))
-        return await self._closer.close_failed(attempt, report, None)
+            return await self._fail(attempt, INTERRUPTED)
+        status = await self._log.applied(attempt, result)
+        report = DispatchExecutionReport(status, error_type=_rejection(result))
+        return await self._closer.close_failed(attempt, report)
 
     async def _screen(
         self, snapshot: LiveSnapshotDto, classified: _Classified, timings: DispatchTimings
@@ -281,7 +272,7 @@ class AttemptExecutor:
             judge_error_type=classified.judge_error,
             shortlist=classified.shortlist,
         )
-        return await self._closer.close_failed(attempt, report, snapshot.boundary_sequence)
+        return await self._closer.close_failed(attempt, report)
 
     async def _index_snapshot(self, snapshot: LiveSnapshotDto) -> str | None:
         """스냅숏의 명제를 색인에 넣습니다. **실패해도 cycle 은 돕니다** — 선별의 한 축이 빌 뿐입니다."""
@@ -294,16 +285,9 @@ class AttemptExecutor:
     async def _fail(
         self, attempt: AttemptDto, error: BaseException | str
     ) -> DispatchExecutionReport:
-        """시도를 먼저 닫고 lane 을 세웁니다. 사이에서 죽어도 열린 시도가 막힌 lane 에 안 남습니다 —
-        lane 이 서기 전이면 다음 tick 이 같은 실패를 만나 다시 세웁니다."""
-        lane_status = lane_status_for(error) if isinstance(error, _LANE_BLOCKS) else None
-        status = await self._log.failed(attempt, error)
-        if lane_status is not None:
-            await self._log.block_lane(attempt.note_id, lane_status, error)
-        return DispatchExecutionReport(
-            status,
-            lane_status,
-            error_type=_name(error),
+        """시도를 실패로 닫고, 더 들어도 안 풀릴 구간이면 처리 불가로 닫습니다(`RangeCloser`)."""
+        return await self._closer.close_failed(
+            attempt, await self._log.record_failure(attempt, error)
         )
 
     async def _load_snapshot(

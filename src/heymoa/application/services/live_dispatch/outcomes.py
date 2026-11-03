@@ -7,9 +7,14 @@ from datetime import datetime, timedelta
 from heymoa.application.dto.json_value import JsonValue
 from heymoa.application.dto.live.dispatch import ApplyResultDto, AttemptDto, LiveProgressDto
 from heymoa.application.identifiers.tsid import Tsid
-from heymoa.application.interfaces.live.errors import LiveAuthError, LiveSnapshotStoppedError
+from heymoa.application.interfaces.live.errors import (
+    LiveAuthError,
+    LiveContractError,
+    LiveSnapshotStoppedError,
+)
 from heymoa.application.interfaces.live.progress import LiveProgressRepository
 from heymoa.application.policies.runtime import LiveLanePolicy
+from heymoa.application.services.live_dispatch.reports import DispatchExecutionReport
 from heymoa.domain.value_objects.live_dispatch import (
     AttemptStatus,
     LaneStatus,
@@ -73,6 +78,20 @@ class AttemptLog:
             )
         return AttemptStatus.FAILED
 
+    async def record_failure(
+        self, attempt: AttemptDto, error: BaseException | str
+    ) -> DispatchExecutionReport:
+        """시도를 먼저 닫고, 재시도로 안 풀리는 실패면 lane 을 세웁니다.
+
+        사이에서 죽어도 열린 시도가 막힌 lane 에 안 남습니다 — lane 이 서기 전이면 다음 tick 이 같은
+        실패를 만나 다시 세웁니다.
+        """
+        lane_status = lane_status_for(error) if isinstance(error, _LANE_BLOCKS) else None
+        status = await self.failed(attempt, error)
+        if lane_status is not None:
+            await self.block_lane(attempt.note_id, lane_status, error)
+        return DispatchExecutionReport(status, lane_status, error_type=_failure_of(error))
+
     async def applied(
         self,
         attempt: AttemptDto,
@@ -113,6 +132,9 @@ def _failure_of(failure: BaseException | str | None) -> str:
         return type(failure).__name__
     return failure or "unknown"
 
+
+_LANE_BLOCKS = (LiveAuthError, LiveSnapshotStoppedError, LiveContractError)
+"""재시도로 안 풀리는 실패입니다. 시도는 `FAILED` 로 닫고 lane 은 `lane_status_for` 자리에 섭니다."""
 
 _LANE_STATUS_BY_ERROR: dict[type[Exception], LaneStatus] = {
     LiveSnapshotStoppedError: LaneStatus.STOPPED_NOT_FOUND,
