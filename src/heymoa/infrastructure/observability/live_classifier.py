@@ -95,6 +95,7 @@ class LiveClassifierObserver:
         model_ms: int | None,
         usage: Mapping[str, Any] | None,
         provider_request_id: str | None,
+        finish_reason: str | None = None,
     ) -> None:
         self._emit(
             run_key=run_key,
@@ -105,6 +106,8 @@ class LiveClassifierObserver:
             provider_request_id=provider_request_id,
             outcome="ok",
             error_type=None,
+            finish_reason=finish_reason,
+            provider=None,
         )
 
     def failed(
@@ -115,7 +118,10 @@ class LiveClassifierObserver:
         model_version: str,
         model_ms: int | None,
         error: BaseException,
+        finish_reason: str | None = None,
+        provider: str | None = None,
     ) -> None:
+        """`finish_reason`·`provider` 는 게이트웨이가 답 없이 끝낸 까닭입니다. 차단을 provider 별로 가립니다."""
         self._emit(
             run_key=run_key,
             call=call,
@@ -125,6 +131,8 @@ class LiveClassifierObserver:
             provider_request_id=None,
             outcome="error",
             error_type=type(error).__name__,
+            finish_reason=finish_reason,
+            provider=provider,
         )
 
     def _emit(
@@ -138,6 +146,8 @@ class LiveClassifierObserver:
         provider_request_id: str | None,
         outcome: str,
         error_type: str | None,
+        finish_reason: str | None,
+        provider: str | None,
     ) -> None:
         try:
             counted = normalize(usage)
@@ -146,7 +156,7 @@ class LiveClassifierObserver:
                 "실시간 classifier 호출: run_key=%s call=%s model_version=%s provider_request_id=%s "
                 "model_ms=%s model_calls=1 input_tokens=%d cache_read_tokens=%d "
                 "cache_write_tokens=%d reasoning_tokens=%d output_tokens=%d "
-                "usage_unreadable=%s outcome=%s error_type=%s",
+                "usage_unreadable=%s outcome=%s error_type=%s finish_reason=%s provider=%s",
                 run_key,
                 call,
                 model_version,
@@ -160,6 +170,8 @@ class LiveClassifierObserver:
                 counted.unreadable,
                 outcome,
                 error_type or "none",
+                finish_reason or "none",
+                provider or "none",
             )
             # `call` 이 속성에 있어야 detect 와 link 의 비용·지연을 갈라 볼 수 있습니다.
             # 둘은 매 cycle 도는 호출과 검출된 cycle 에만 도는 호출이라 합치면 둘 다 못 읽습니다.

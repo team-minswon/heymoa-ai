@@ -190,6 +190,11 @@ class LiveLanePolicy(BaseModel):
     """한 배치를 몇 번까지 바로 다시 드나입니다. 넘으면 `FAILED` 로 대기 칸에 옮기고 워터마크를
     전진시켜 그 노트의 다음 배치를 막지 않습니다. 버리는 선이 아닙니다 — 폴링이 backoff 뒤 다시 듭니다."""
 
+    close_after_deliveries: int = Field(gt=0)
+    """한 구간을 몇 번째 배달까지 들고 그래도 실패하면 처리 불가로 닫나입니다. 대기 칸의 재처리도
+    셉니다. 닫힌 구간은 변경 없이 서버에 덮인 것으로 남아 회의 뒤 분석을 막지 않습니다.
+    회의가 끝난 뒤에는 이 선을 기다리지 않고 대기 칸의 실패 한 번에 닫습니다."""
+
     reprocess_backoff_seconds: float = Field(gt=0)
     reprocess_backoff_max_seconds: float = Field(gt=0)
     """`FAILED` 구간을 다시 들기까지 기다리는 시간입니다. 재처리 회차마다 두 배로 늘고 상한에서

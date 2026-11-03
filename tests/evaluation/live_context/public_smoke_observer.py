@@ -22,6 +22,7 @@ class PublicSmokeClassifierObserver(LiveClassifierObserver):
         usage: Mapping[str, Any] | None,
         provider_request_id: str | None,
         provider_service_tier: str | None = None,
+        finish_reason: str | None = None,
     ) -> None:
         self._reports.setdefault(_case_id(run_key), {})[call] = _report(
             model_version=model_version,
@@ -41,6 +42,8 @@ class PublicSmokeClassifierObserver(LiveClassifierObserver):
         model_version: str,
         model_ms: int | None,
         error: BaseException,
+        finish_reason: str | None = None,
+        provider: str | None = None,
     ) -> None:
         self._reports.setdefault(_case_id(run_key), {})[call] = _report(
             model_version=model_version,

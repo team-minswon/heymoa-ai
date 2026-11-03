@@ -217,6 +217,7 @@ class LiveDispatchService:
             lane,
             endpoints,
             context_lines,
+            run_key_factory=run_key_factory,
         )
 
     async def resume_auth_blocked(self) -> int:
@@ -454,8 +455,7 @@ class LiveDispatchService:
             if self._held_elsewhere(state.attempt):
                 return self._missed(candidate.note_id, "열린 시도가 있습니다")
             outcome = await self._executor.recover_attempt(state.attempt, timings)
-            if outcome.attempt_status is not AttemptStatus.STARTED:
-                self._left_open.pop(state.attempt.note_id, None)
+            self._track_open(state.attempt, outcome)
             return _note_report(state.attempt, None, outcome)
         return await self._start_attempt(
             candidate,
@@ -526,8 +526,7 @@ class LiveDispatchService:
         expected = ExpectedSnapshot(progress.boundary_sequence, minimum)
         self._left_open[note_id] = attempt.run_key
         outcome = await self._executor.execute_attempt(attempt, expected, timings)
-        if outcome is None or outcome.attempt_status is not AttemptStatus.STARTED:
-            self._left_open.pop(note_id, None)
+        self._track_open(attempt, outcome)
         if outcome is None:
             return self._missed(note_id, "시도를 먼저 연 태스크가 있습니다")
         return replace(
@@ -581,6 +580,13 @@ class LiveDispatchService:
         except _LANE_BLOCKING as error:
             return await self._block_lane_report(note_id, lane_status_for(error), error)
         return None
+
+    def _track_open(self, attempt: AttemptDto, outcome: DispatchExecutionReport | None) -> None:
+        """이 인스턴스가 열어 둔 시도를 기억합니다. 다음 tick 이 오래되기를 기다리지 않고 서버에 되묻습니다."""
+        if outcome is None or outcome.attempt_status is not AttemptStatus.STARTED:
+            self._left_open.pop(attempt.note_id, None)
+            return
+        self._left_open[attempt.note_id] = outcome.open_run_key or attempt.run_key
 
     def _held_elsewhere(self, attempt: AttemptDto | None) -> bool:
         """다른 태스크가 이 회의의 시도를 열고 처리 중인가입니다. 오래된 열린 시도는 죽은 태스크의 것이고,
@@ -660,4 +666,6 @@ def _note_report(
         judge_truncated=outcome.judge_truncated,
         judge_error_type=outcome.judge_error_type,
         shortlist=outcome.shortlist,
+        delivery_count=attempt.delivery_count,
+        closed_unprocessable=outcome.closed_unprocessable,
     )

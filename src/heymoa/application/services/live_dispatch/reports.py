@@ -19,6 +19,7 @@ _OBSERVABLE_ERROR_TYPES = frozenset(
         "KeyError",
         "LiveAuthError",
         "LiveContractError",
+        "LiveModelBlockedError",
         "LiveModelRetryableError",
         "LiveRecoveryTransientError",
         "LiveRetryableError",
@@ -99,6 +100,10 @@ class DispatchNoteReport:
     shortlist: "ShortlistReport | None" = None
     note_deleted: bool = False
     """`STOPPED_NOT_FOUND` 인데 삭제 표식이 있습니다. server 가 지운 노트라 경보가 아닙니다."""
+    delivery_count: int | None = None
+    """이 구간을 몇 번째 들었나입니다. 처리 불가로 닫은 구간의 경보에 싣습니다."""
+    closed_unprocessable: bool = False
+    """구간을 처리 불가로 닫았습니다. 그 구간의 명제가 비므로 사람이 봐야 합니다."""
     timings: "DispatchTimings" = field(default_factory=lambda: DispatchTimings())
 
 
@@ -189,3 +194,7 @@ class DispatchExecutionReport:
     judge_truncated: int = 0
     judge_error_type: str | None = None
     shortlist: ShortlistReport | None = None
+    closed_unprocessable: bool = False
+    """더 들어도 안 풀릴 구간이라 변경 없이 처리 불가로 닫았습니다."""
+    open_run_key: Tsid | None = None
+    """열어 둔 시도가 받은 시도와 다를 때 그 run key 입니다. 처리 불가로 닫는 run 의 결과를 모를 때입니다."""

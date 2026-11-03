@@ -84,6 +84,7 @@ class LiveAttemptRecord(Base):
             status=self.status,
             delivery_count=self.delivery_count,
             failure=self.failure,
+            record=self.record,
             next_attempt_at=self.next_attempt_at,
             started_at=self.started_at,
         )

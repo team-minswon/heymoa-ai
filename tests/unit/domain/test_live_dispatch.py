@@ -3,6 +3,7 @@
 import pytest
 
 from heymoa.domain.value_objects.live_dispatch import (
+    is_closing_delivery,
     is_exhausted,
     next_watermark,
     reprocess_delay_seconds,
@@ -51,3 +52,11 @@ def test_배달_단계는_상한을_넘으면_재처리입니다(count: int, pha
     from heymoa.domain.value_objects.live_dispatch import delivery_phase
 
     assert delivery_phase(count, 3).value == phase
+
+
+def test_닫는_선의_배달에서_닫습니다() -> None:
+    assert is_closing_delivery(5, 5) is True
+
+
+def test_닫는_선_앞의_배달은_닫지_않습니다() -> None:
+    assert is_closing_delivery(4, 5) is False

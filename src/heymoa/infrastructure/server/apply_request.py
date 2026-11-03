@@ -12,7 +12,7 @@ from heymoa.application.dto.live import (
     LiveSnapshotDto,
 )
 from heymoa.application.interfaces.live.payloads import ApplyRequestWriter
-from heymoa.domain.value_objects.change import Operation
+from heymoa.domain.value_objects.change import DropReason, Operation
 
 __all__ = ["JsonApplyRequestWriter", "build_apply_request"]
 
@@ -27,6 +27,15 @@ class JsonApplyRequestWriter(ApplyRequestWriter):
             changes=result.changes,
             drops=result.drops,
         )
+
+    async def write_unprocessable(self, from_sequence: int, to_sequence: int) -> bytes:
+        body: WireObject = {
+            "fromSequence": from_sequence,
+            "toSequence": to_sequence,
+            "deltas": [],
+            "drops": [DropReason.UNPROCESSABLE.value],
+        }
+        return json.dumps(body, separators=(",", ":")).encode()
 
 
 def build_apply_request(

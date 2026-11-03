@@ -19,6 +19,7 @@ __all__ = [
     "LaneStatus",
     "counts_as_delivery",
     "delivery_phase",
+    "is_closing_delivery",
     "is_covered",
     "is_exhausted",
     "is_range_covered",
@@ -55,7 +56,8 @@ class AttemptStatus(StrEnum):
     """한 배치를 서버에 적용하려는 시도 하나가 어디까지 왔나입니다.
 
     STARTED ──apply 결과──▶ PROCESSED
-        └────실패 사유─────▶ FAILED      배달 상한을 넘으면 backoff 뒤 다시 듭니다
+        ├────실패 사유─────▶ FAILED      배달 상한을 넘으면 backoff 뒤 다시 듭니다
+        └──닫는 선의 실패──▶ PROCESSED   변경 없는 run 으로 서버에 처리 불가를 알리고 닫습니다
     """
 
     STARTED = "STARTED"
@@ -141,6 +143,17 @@ def is_exhausted(delivery_count: int, limit: int) -> bool:
     if delivery_count < 1 or limit < 1:
         raise ValueError("배달 횟수와 상한은 1 이상이어야 합니다")
     return delivery_count >= limit
+
+
+def is_closing_delivery(delivery_count: int, close_after: int) -> bool:
+    """이 배달이 실패하면 구간을 더 들지 않고 처리 불가로 닫을 때인가입니다.
+
+    대기 칸이 포기 없이 돌면 회의 뒤 분석이 그 구간을 영영 기다립니다(APP-1482). 닫으면 그 구간의
+    명제는 비지만 나머지 회의는 분석에 들어갑니다.
+    """
+    if delivery_count < 1 or close_after < 1:
+        raise ValueError("배달 횟수와 상한은 1 이상이어야 합니다")
+    return delivery_count >= close_after
 
 
 def reprocess_delay_seconds(delivery_count: int, base: float, cap: float) -> float:

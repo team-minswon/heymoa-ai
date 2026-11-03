@@ -120,6 +120,16 @@ class LiveDispatchObserver:
                 _shown(None if note.shortlist is None else note.shortlist.unindexed),
                 _channels(note.shortlist),
             )
+            if note.closed_unprocessable:
+                logger.error(
+                    "실시간 분석 구간 처리 불가로 닫음: note_id=%s from_sequence=%s "
+                    "to_sequence=%s failure=%s deliveries=%s",
+                    note.note_id,
+                    note.from_sequence,
+                    note.to_sequence,
+                    error_type or "other",
+                    _shown(note.delivery_count),
+                )
             self._observe_shortlist(note.shortlist)
             self._observe_screening(note)
             self._notes.add(1, _note_attributes(note, error_type))

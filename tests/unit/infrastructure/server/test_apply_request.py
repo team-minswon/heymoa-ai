@@ -14,7 +14,7 @@ from heymoa.application.dto.live.change import ChangeDto, ChangeResultDto, Dropp
 from heymoa.application.identifiers.tsid import parse_tsid
 from heymoa.domain.value_objects.change import CitationRole, DropReason, Operation
 from heymoa.domain.value_objects.proposal import ProposalKind
-from heymoa.infrastructure.server.apply_request import build_apply_request
+from heymoa.infrastructure.server.apply_request import JsonApplyRequestWriter, build_apply_request
 
 QUESTION = ProposalDto(
     id=parse_tsid("0K9GVJT2C4Q2E"),
@@ -133,3 +133,15 @@ def test_본문은_UTF_8_그대로_나갑니다() -> None:
     payload = build_apply_request(from_sequence=2, to_sequence=2, changes=(change,), drops=())
 
     assert b'"content":"Caf\xc3\xa9"' in payload
+
+
+@pytest.mark.asyncio
+async def test_처리_불가로_닫는_요청은_변경_없이_사유_하나만_싣는다() -> None:
+    body = await JsonApplyRequestWriter().write_unprocessable(4, 9)
+
+    assert json.loads(body) == {
+        "fromSequence": 4,
+        "toSequence": 9,
+        "deltas": [],
+        "drops": ["UNPROCESSABLE"],
+    }

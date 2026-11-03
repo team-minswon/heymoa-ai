@@ -454,6 +454,7 @@ class LiveUsage(LiveClassifierObserver):
         usage: Mapping[str, Any] | None,
         provider_request_id: str | None,
         provider_service_tier: str | None = None,
+        finish_reason: str | None = None,
     ) -> None:
         totals = self._totals(call)
         totals.calls += 1
@@ -474,6 +475,8 @@ class LiveUsage(LiveClassifierObserver):
         model_version: str,
         model_ms: int | None,
         error: BaseException,
+        finish_reason: str | None = None,
+        provider: str | None = None,
     ) -> None:
         totals = self._totals(call)
         totals.calls += 1
