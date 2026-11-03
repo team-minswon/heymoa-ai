@@ -26,6 +26,7 @@ __all__ = [
     "GatewayFailure",
     "GatewayStreamStoppedError",
     "translate",
+    "check_blocked_output",
 ]
 
 TIMEOUTS = (
@@ -114,6 +115,33 @@ class GatewayStreamStoppedError(Exception):
         else:
             kind = _TYPED_FAILURES.get(self.error_type or "", FailureKind.OUTPUT_INVALID)
         return GatewayFailure(kind, provider=self.provider, finish_reason=self.finish_reason)
+
+
+def check_blocked_output(message: Any) -> None:
+    """정상 종료된 refusal도 파싱 실패로 재시도하지 않습니다. 거절 본문은 보관하지 않습니다."""
+    metadata = getattr(message, "response_metadata", {})
+    reasons = (metadata.get("finish_reason"), metadata.get("native_finish_reason"))
+    blocked = next((r for r in reasons if isinstance(r, str) and r in BLOCKED_FINISH_REASONS), None)
+    content = getattr(message, "content", ())
+    refused = getattr(message, "additional_kwargs", {}).get("refusal") or (
+        isinstance(content, list)
+        and any(
+            isinstance(block, dict)
+            and (
+                block.get("type") == "refusal"
+                or (
+                    block.get("type") == "non_standard"
+                    and isinstance(block.get("value"), dict)
+                    and "refusal" in block["value"]
+                )
+            )
+            for block in content
+        )
+    )
+    if blocked or refused:
+        raise GatewayStreamStoppedError(
+            finish_reason=blocked or "refusal", error_type=None, provider=None
+        )
 
 
 def translate(exc: BaseException) -> GatewayFailure:

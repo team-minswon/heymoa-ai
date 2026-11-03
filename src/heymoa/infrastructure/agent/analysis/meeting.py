@@ -49,12 +49,7 @@ from heymoa.infrastructure.agent.analysis.meeting_links import (
 from heymoa.infrastructure.agent.analysis.outputs.assignment import AssignmentOutput
 from heymoa.infrastructure.agent.analysis.outputs.prose import MeetingOverviewOutput, prose_output
 from heymoa.infrastructure.agent.analysis.outputs.relation_pairs import relation_pair_output
-from heymoa.infrastructure.llm.failures import (
-    BLOCKED_FINISH_REASONS,
-    FailureKind,
-    GatewayStreamStoppedError,
-    translate,
-)
+from heymoa.infrastructure.llm.failures import FailureKind, check_blocked_output, translate
 from heymoa.infrastructure.llm.localized_schema import localize_schema, restore_labels
 from heymoa.infrastructure.llm.prompts import PromptSource, call_linked
 from heymoa.infrastructure.llm.registry import ModelRegistry
@@ -352,13 +347,7 @@ def _output_reader[T: BaseModel, R](
         raw = response.get("raw") if isinstance(response, dict) else None
         report_usage(getattr(raw, "usage_metadata", None), getattr(raw, "id", None))
         metadata = getattr(raw, "response_metadata", {})
-        if any(
-            metadata.get(key) in BLOCKED_FINISH_REASONS
-            for key in ("finish_reason", "native_finish_reason")
-        ):
-            raise GatewayStreamStoppedError(
-                finish_reason="content_filter", error_type=None, provider=None
-            )
+        check_blocked_output(raw)
         try:
             if metadata.get("model_provider") == "openai" and metadata.get("status") != "completed":
                 raise ValueError("회의 모델 응답이 끝까지 도착하지 않았습니다")

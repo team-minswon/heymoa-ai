@@ -20,12 +20,7 @@ from heymoa.infrastructure.agent.agendas.model_io import (
     SettlePhrases,
     render_settle_request,
 )
-from heymoa.infrastructure.llm.failures import (
-    BLOCKED_FINISH_REASONS,
-    FailureKind,
-    GatewayStreamStoppedError,
-    translate,
-)
+from heymoa.infrastructure.llm.failures import FailureKind, check_blocked_output, translate
 from heymoa.infrastructure.llm.prompt_cache import cache_key
 from heymoa.infrastructure.llm.prompts import PromptSource, call_linked
 from heymoa.infrastructure.llm.registry import ModelRegistry
@@ -121,13 +116,13 @@ class LangChainAgendaSettler:
                     response = await self._invoke(rendered, run_key)
                 raw = response.get("raw") if isinstance(response, dict) else None
                 metrics.record_usage(getattr(raw, "usage_metadata", None), getattr(raw, "id", None))
+                answer = self._read_answer(response, request)
             except asyncio.CancelledError:
                 metrics.outcome = ABORTED
                 raise
             except Exception:
                 metrics.outcome = ERROR
                 raise
-            answer = self._read_answer(response, request)
             metrics.outcome = OK if answer is not None else ERROR
             if answer is not None:
                 metrics.mark_output()
@@ -179,14 +174,7 @@ class LangChainAgendaSettler:
 def _parse_output(response: Any) -> SettleOutput | None:
     """구조화 출력을 읽습니다. 못 읽으면 None 이고 부르는 쪽이 빈 답처럼 다시 부릅니다."""
     raw = response.get("raw") if isinstance(response, dict) else None
-    metadata = getattr(raw, "response_metadata", {})
-    if any(
-        metadata.get(key) in BLOCKED_FINISH_REASONS
-        for key in ("finish_reason", "native_finish_reason")
-    ):
-        raise GatewayStreamStoppedError(
-            finish_reason="content_filter", error_type=None, provider=None
-        )
+    check_blocked_output(raw)
     parsed = response.get("parsed") if isinstance(response, dict) else None
     if isinstance(parsed, dict):
         try:
