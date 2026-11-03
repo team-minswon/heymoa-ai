@@ -10,12 +10,14 @@ import logging
 import time
 from collections.abc import Awaitable, Callable, Coroutine
 from dataclasses import dataclass
+from functools import partial
 from typing import Any
 
 from heymoa.application.dto.agendas import DueNoteDto, LinkRunDto
 from heymoa.application.identifiers.tsid import Tsid, new_tsid
 from heymoa.application.interfaces.agendas import LinkQueue, LinkStepError, LinkThreads
 from heymoa.application.policies.agendas import AgendaSettlePolicy
+from heymoa.application.services.run_claims import let_go
 
 __all__ = ["LinkTickReport", "LiveLinkService", "ThreadRunReport"]
 
@@ -112,6 +114,14 @@ class LiveLinkService:
                 return _Outcome()
         except Exception as error:  # noqa: BLE001 — 회의 하나의 실패가 같은 tick 의 다른 회의를 막지 않습니다
             return _Outcome(failures=(f"claim:{type(error).__name__}",))
+        try:
+            return await self._link_claimed(note, owner)
+        except asyncio.CancelledError:
+            # 종료로 끊겼습니다. 놓지 않으면 다음 태스크가 담당 기한(`lease_seconds`)이 지나야 이어받습니다.
+            await let_go(partial(self._queue.unclaim, note.note_id, owner), note.note_id)
+            raise
+
+    async def _link_claimed(self, note: DueNoteDto, owner: Tsid) -> _Outcome:
         runs = await self._run_due(note, owner)
         failed = any(run.is_unfinished() for run in runs)
         close_failure = await self._close(note.note_id) if note.ended and not failed else None
