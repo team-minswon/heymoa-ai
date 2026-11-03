@@ -45,13 +45,11 @@ class _Queue(LinkQueue):
         self.note = note
         self.closed: list[Tsid] = []
         self.released = 0
-        self.extended: list[float] = []
 
     async def claim(self, note_id: Tsid, owner: Tsid, seconds: float) -> bool:
         return True
 
     async def extend_claim(self, note_id: Tsid, owner: Tsid, seconds: float) -> bool:
-        self.extended.append(seconds)
         return True
 
     async def unclaim(self, note_id: Tsid, owner: Tsid) -> None:
@@ -280,9 +278,8 @@ class _Hanging(_Threads):
         raise AssertionError
 
 
-async def test_연결_중에_취소되면_담당을_놓지_않고_기한만_줄인다() -> None:
-    """그대로 두면 배포 때마다 회의 중 안건이 담당 기한만큼 멈추고, 바로 놓으면 끊긴 쪽의 남은 기록이
-    넘겨받은 쪽과 겹칩니다."""
+async def test_연결_중에_취소되면_담당을_놓고_취소를_올린다() -> None:
+    """안 놓으면 다음 태스크가 담당 기한이 지나야 이어받아, 배포 때마다 회의 중 안건이 멈춥니다."""
     queue = _Queue(DueNoteDto(new_tsid(), 8, 100, relation_settled_batches=8))
     threads = _Hanging()
     tick = asyncio.create_task(LiveLinkService(queue, threads, POLICY).tick())
@@ -290,4 +287,4 @@ async def test_연결_중에_취소되면_담당을_놓지_않고_기한만_줄�
     tick.cancel()
     with pytest.raises(asyncio.CancelledError):
         await tick
-    assert (queue.released, queue.extended) == (0, [POLICY.cancel_grace_seconds])
+    assert queue.released == 1

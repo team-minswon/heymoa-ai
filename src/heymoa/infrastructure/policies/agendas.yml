@@ -6,7 +6,6 @@ fresh_until_proposals: 60
 representatives: 3
 empty_attempts: 3
 lease_seconds: 300
-cancel_grace_seconds: 30
 poll_seconds: 5
 # 회의 중 두 호출은 병렬로 돌고 추론을 쓰지 않습니다. 추론 출력이 호출 시한을 넘겨 안건까지 멈춘 실측이 근거입니다.
 live:

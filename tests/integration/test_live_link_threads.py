@@ -5,11 +5,13 @@ from typing import Any
 
 import pytest
 from sqlalchemy import Engine
+from sqlalchemy.dialects.postgresql import insert
 
 from heymoa.application.dto.agendas import (
     AgendaDto,
     ApplyStepDto,
     DueNoteDto,
+    LinkRunDto,
     NoteAgendasDto,
     SettleStepDto,
 )
@@ -22,6 +24,7 @@ from heymoa.domain.value_objects.relation_lifecycle import RelationEdgeVo
 from heymoa.infrastructure.agent.live.link.agenda_graph import build_agenda_graph
 from heymoa.infrastructure.agent.live.link.relation_graph import build_relation_graph
 from heymoa.infrastructure.agent.live.link.threads import LangGraphLinkThreads
+from heymoa.infrastructure.persistence.agendas.records import AgendaSettleProgressRecord
 from heymoa.infrastructure.persistence.checkpoints.checkpoint_saver import PgCheckpointSaver
 from heymoa.infrastructure.persistence.database.engine import create_engine
 from heymoa.infrastructure.persistence.database.transaction_runner import TransactionRunner
@@ -83,9 +86,45 @@ def engine(checkpoint_db: str) -> Iterator[Engine]:
     engine.dispose()
 
 
+class _ClaimingThreads(LangGraphLinkThreads):
+    """운영처럼 담당을 잡은 뒤 돌립니다. checkpoint 쓰기는 지금 담당만 할 수 있습니다(`link_fence`)."""
+
+    def __init__(self, engine: Engine, *graphs: Any) -> None:
+        super().__init__(*graphs)
+        self._engine = engine
+
+    async def run_agendas(self, note: DueNoteDto, owner: Tsid) -> LinkRunDto:
+        _claim(self._engine, note.note_id, owner)
+        return await super().run_agendas(note, owner)
+
+    async def run_relations(self, note: DueNoteDto, owner: Tsid) -> LinkRunDto:
+        _claim(self._engine, note.note_id, owner)
+        return await super().run_relations(note, owner)
+
+
+def _claim(engine: Engine, note_id: Tsid, owner: Tsid) -> None:
+    statement = insert(AgendaSettleProgressRecord).values(note_id=note_id, lease_owner=owner)
+    with engine.begin() as connection:
+        connection.execute(
+            statement.on_conflict_do_update(index_elements=["note_id"], set_={"lease_owner": owner})
+        )
+
+
 def _threads(engine: Engine, steps: _Steps) -> LangGraphLinkThreads:
     saver = PgCheckpointSaver(TransactionRunner(engine, _Reports()))
-    return LangGraphLinkThreads(build_agenda_graph(steps, saver), None)
+    return _ClaimingThreads(engine, build_agenda_graph(steps, saver), None)
+
+
+async def test_담당이_넘어간_뒤의_옛_실행은_checkpoint_를_남기지_못한다(engine: Engine) -> None:
+    """끊긴 실행의 늦은 기록이 넘겨받은 쪽의 thread 를 덮지 않아야, 끊길 때 담당을 바로 놓을 수 있습니다."""
+    saver = PgCheckpointSaver(TransactionRunner(engine, _Reports()))
+    graph = build_agenda_graph(_Steps(), saver)
+    note = DueNoteDto(new_tsid(), 8, 120)
+    _claim(engine, note.note_id, new_tsid())
+    with pytest.raises(LinkStepError):
+        await LangGraphLinkThreads(graph, None).run_agendas(note, new_tsid())
+    state = await graph.aget_state({"configurable": {"thread_id": f"{note.note_id}:agenda"}})
+    assert state.values == {}
 
 
 async def test_적용이_실패하면_다음_실행은_확정을_다시_부르지_않고_같은_결과로_적용한다(
@@ -207,8 +246,8 @@ EDGE = RelationLinkDto(
 
 def _relation_threads(engine: Engine, steps: _RelationSteps) -> LangGraphLinkThreads:
     saver = PgCheckpointSaver(TransactionRunner(engine, _Reports()))
-    return LangGraphLinkThreads(
-        build_agenda_graph(_Steps(), saver), build_relation_graph(steps, saver)
+    return _ClaimingThreads(
+        engine, build_agenda_graph(_Steps(), saver), build_relation_graph(steps, saver)
     )
 
 

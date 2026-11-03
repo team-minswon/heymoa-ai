@@ -117,12 +117,9 @@ class LiveLinkService:
         try:
             return await self._link_claimed(note, owner)
         except asyncio.CancelledError:
-            # 종료로 끊겼습니다. 그대로 두면 다음 태스크가 `lease_seconds` 를 기다리고, 바로 놓으면 LangGraph 가
-            # 뒤에서 마저 하는 checkpoint 기록이 넘겨받은 쪽과 겹칩니다. 담당 기한만 짧게 줄입니다.
-            shorten = partial(
-                self._queue.extend_claim, note.note_id, owner, self._policy.cancel_grace_seconds
-            )
-            await let_go(shorten, note.note_id)
+            # 종료로 끊겼습니다. 놓지 않으면 다음 태스크가 `lease_seconds` 를 기다립니다. 끊긴 쪽이 뒤늦게 남기는
+            # checkpoint 기록은 담당 확인(`link_fence`)이 거절하므로 바로 놓아도 넘겨받은 쪽과 겹치지 않습니다.
+            await let_go(partial(self._queue.unclaim, note.note_id, owner), note.note_id)
             raise
 
     async def _link_claimed(self, note: DueNoteDto, owner: Tsid) -> _Outcome:
