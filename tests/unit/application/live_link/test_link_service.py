@@ -1,3 +1,7 @@
+import asyncio
+
+import pytest
+
 from heymoa.application.dto.agendas import DueNoteDto, LinkRunDto
 from heymoa.application.identifiers.tsid import Tsid, new_tsid
 from heymoa.application.interfaces.agendas import (
@@ -259,3 +263,28 @@ async def test_밀린_걸음을_보고에_실어_호출과_적용_실패를_가�
     ).tick()
     failed = [r for r in report.runs if r.thread == "relation"][0]
     assert (failed.failed_step, failed.error_type) == ("apply", "NoteAgendasError")
+
+
+class _Hanging(_Threads):
+    """모델 호출 중에 종료가 오는 자리입니다."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.started = asyncio.Event()
+
+    async def run_agendas(self, note: DueNoteDto, owner: Tsid) -> LinkRunDto:
+        self.started.set()
+        await asyncio.Event().wait()
+        raise AssertionError
+
+
+async def test_연결_중에_취소되면_담당을_놓고_취소를_올린다() -> None:
+    """안 놓으면 다음 태스크가 담당 기한이 지나야 이어받아, 배포 때마다 회의 중 안건이 멈춥니다."""
+    queue = _Queue(DueNoteDto(new_tsid(), 8, 100, relation_settled_batches=8))
+    threads = _Hanging()
+    tick = asyncio.create_task(LiveLinkService(queue, threads, POLICY).tick())
+    await threads.started.wait()
+    tick.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await tick
+    assert queue.released == 1

@@ -32,6 +32,7 @@ from sqlalchemy.orm import Session
 
 from heymoa.domain.value_objects.approval import ApprovalDecision
 from heymoa.infrastructure.injection import Inject, component
+from heymoa.infrastructure.persistence.checkpoints.link_fence import require_link_owner
 from heymoa.infrastructure.persistence.checkpoints.records import (
     CheckpointBlobRecord,
     CheckpointRecord,
@@ -122,6 +123,7 @@ class PgCheckpointSaver(BaseDao, BasePostgresSaver):
         conf = config["configurable"]
         thread_id, ns = conf["thread_id"], conf["checkpoint_ns"]
         require_checkpoint_owner(thread_id)
+        require_link_owner(conf)
         copy, blobs = self._split_blobs(thread_id, ns, checkpoint, new_versions)
         session = current_session()
         if blobs:
@@ -160,6 +162,7 @@ class PgCheckpointSaver(BaseDao, BasePostgresSaver):
     ) -> None:
         conf = config["configurable"]
         require_checkpoint_owner(conf["thread_id"])
+        require_link_owner(conf)
         dumped = self._dump_writes(
             conf["thread_id"],
             conf["checkpoint_ns"],
