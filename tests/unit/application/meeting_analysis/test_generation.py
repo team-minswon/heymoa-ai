@@ -44,6 +44,7 @@ from heymoa.application.dto.project_knowledge import (
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.meeting_analysis import (
     MeetingLinker,
+    MeetingModelBlockedError,
     MeetingReadiness,
     ProjectRelationTargets,
 )
@@ -264,7 +265,7 @@ async def test_정상_빈_회의는_모델_없이_관계_없음입니다(
 
 
 def _versions() -> Callable[[], Tsid]:
-    return iter((Tsid(500), Tsid(501))).__next__
+    return iter((Tsid(500), Tsid(501), Tsid(502))).__next__
 
 
 async def test_준비_판정과_결과_버전은_주입한_구현을_사용합니다(job: MeetingAnalysisJobDto) -> None:
@@ -743,3 +744,75 @@ async def test_관계만_다시_돌면_안건을_읽거나_확정하지_않습�
     [item async for item in _linked(agendas, Linker()).generate(retry)]
 
     assert agendas.calls == []
+
+
+@pytest.mark.parametrize(
+    ("stage", "failed"),
+    [
+        ("summary", AnalysisRegion.SUMMARY),
+        ("settlement", AnalysisRegion.SUMMARY),
+        ("agenda_links", AnalysisRegion.SUMMARY),
+        ("project_links", AnalysisRegion.RELATIONS),
+        ("meeting_links", AnalysisRegion.RELATIONS),
+        ("assignments", AnalysisRegion.ITEM_ENRICHMENT),
+    ],
+)
+async def test_차단된_영역은_차단_코드로_닫고_다른_영역의_성공은_남깁니다(
+    job: MeetingAnalysisJobDto, stage: str, failed: AnalysisRegion
+) -> None:
+    class BlockedAssignments(Generator):
+        async def generate_assignments(
+            self, inputs: AssignmentInputDto, run_id: Tsid
+        ) -> AssignmentDraftsDto:
+            if stage == "assignments":
+                raise MeetingModelBlockedError("provider 차단")
+            return await super().generate_assignments(inputs, run_id)
+
+    class BlockedAgendas(AgendaSummaries):
+        async def settle_agendas(self, inputs: MeetingInputDto, run_id: Tsid) -> SettledAgendas:
+            if stage == "settlement":
+                raise MeetingModelBlockedError("provider 차단")
+            return NO_AGENDAS
+
+    class BlockedLinks(Linker):
+        async def link_projects(
+            self, inputs: ProjectRelationInputDto, run_id: Tsid
+        ) -> tuple[MeetingLinkDto, ...]:
+            if stage == "project_links":
+                raise MeetingModelBlockedError("provider 차단")
+            return ()
+
+        async def link_meetings(
+            self, inputs: MeetingInputDto, run_id: Tsid
+        ) -> tuple[MeetingLinkDto, ...]:
+            if stage == "meeting_links":
+                raise MeetingModelBlockedError("provider 차단")
+            return ()
+
+        async def link_agendas(
+            self, inputs: MeetingInputDto, agendas: Agendas, run_id: Tsid
+        ) -> tuple[AgendaLinkDto, ...]:
+            if stage == "agenda_links":
+                raise MeetingModelBlockedError("provider 차단")
+            return ()
+
+    agendas = BlockedAgendas(
+        error=MeetingModelBlockedError("provider 차단") if stage == "summary" else None
+    )
+    generation = _generation(BlockedAssignments(), agendas=_route(agendas), linker=BlockedLinks())
+    requested = frozenset(
+        {AnalysisRegion.SUMMARY, AnalysisRegion.RELATIONS, AnalysisRegion.ITEM_ENRICHMENT}
+    )
+    results = dict([item async for item in generation.generate(replace(job, requested=requested))])
+    assert {
+        region: result.code if isinstance(result, RegionFailureDto) else "OK"
+        for region, result in results.items()
+    } == {region: "MODERATION_BLOCKED" if region is failed else "OK" for region in requested}
+
+
+def test_요약_본문도_실패한_경우_안건_이어짐의_차단_코드를_보존합니다() -> None:
+    blocked = RegionFailureDto("MODERATION_BLOCKED", "제공사 차단")
+    outcome = MeetingGenerationService.with_summary_links(
+        RegionFailureDto("GENERATION_TIMEOUT", "요약 시간 초과"), blocked
+    )
+    assert outcome == blocked

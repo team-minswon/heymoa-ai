@@ -126,9 +126,38 @@ def test_명시한_오류_종류가_축약된_invalid_prompt보다_우선합니�
     assert translate(_api_error(body)).kind is FailureKind.UNKNOWN
 
 
-def test_invalid_prompt의_즉시_재시도는_회의_생성_정책에서만_선택합니다() -> None:
+def test_invalid_prompt는_즉시_재시도하지_않습니다() -> None:
     failure = translate(_api_error({"code": "invalid_prompt"}))
     assert (failure.kind, failure.retryable) == (FailureKind.INVALID_PROMPT, False)
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        {"code": "content_filter"},
+        {"code": 400, "metadata": {"error_type": "content_filter"}},
+        {
+            "code": 400,
+            "metadata": {"raw": '{"error":{"code":"content_filter","message":"private-input"}}'},
+        },
+    ],
+)
+def test_명시적인_차단_코드는_400이어도_재시도하지_않습니다(body: dict[str, object]) -> None:
+    failure = translate(_status_error(400, body))
+    assert (failure.kind, failure.retryable, "private-input" in repr(failure)) == (
+        FailureKind.MODERATION_BLOCKED,
+        False,
+        False,
+    )
+
+
+@pytest.mark.parametrize(
+    "raw",
+    ["content_filter private-input", '{"input":"content_filter"}', "{broken-json", "[]"],
+)
+def test_원문에_차단_단어만_있으면_차단으로_단정하지_않습니다(raw: str) -> None:
+    failure = translate(_status_error(400, {"code": 400, "metadata": {"raw": raw}}))
+    assert failure.kind is FailureKind.UNKNOWN
 
 
 @pytest.mark.parametrize("status", [408, 409, 429, 500])

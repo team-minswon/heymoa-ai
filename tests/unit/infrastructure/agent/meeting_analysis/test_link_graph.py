@@ -4,6 +4,8 @@ from collections.abc import Sequence
 from dataclasses import replace
 from datetime import UTC, datetime
 
+import pytest
+
 from heymoa.application.dto.meeting_analysis.input import MeetingInputDto
 from heymoa.application.dto.meeting_analysis.meeting_links import (
     AgendaLinkDraftDto,
@@ -23,6 +25,7 @@ from heymoa.application.dto.meeting_analysis.settled_agendas import (
     ProposalTimeline,
 )
 from heymoa.application.identifiers.tsid import Tsid
+from heymoa.application.interfaces.meeting_analysis import MeetingModelBlockedError
 from heymoa.domain.value_objects.proposal import ProposalKind, ProposalStatus
 from heymoa.infrastructure.agent.analysis.link_graph import LangGraphMeetingLinker
 from heymoa.infrastructure.policies.loading import load_policies
@@ -118,3 +121,17 @@ async def test_안건_판정이_실패하면_이어짐_없이_끝나고_실패�
     inputs = _with_prior(structured_meeting)
     links = await _linker(stages).link_agendas(inputs, _agendas(inputs), Tsid(1))
     assert (links, stages) == ((), ["agenda_link"])
+
+
+async def test_제공사_차단은_정상_빈_관계로_바꾸지_않습니다(
+    structured_meeting: MeetingInputDto,
+) -> None:
+    class BlockedJudge(FailingJudge):
+        async def judge_pairs(
+            self, inputs: RelationPairsDto, run_id: Tsid
+        ) -> tuple[LinkAnswerDraftDto, ...]:
+            raise MeetingModelBlockedError("provider 차단")
+
+    linker = LangGraphMeetingLinker(BlockedJudge(), Embedder(), POLICY, 4)
+    with pytest.raises(MeetingModelBlockedError):
+        await linker.analyze_meetings(structured_meeting, Tsid(1))
