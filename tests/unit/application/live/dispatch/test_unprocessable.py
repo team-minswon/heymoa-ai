@@ -291,3 +291,33 @@ async def test_덮인_구간의_닫는_시도는_덮였다는_사유로_접습�
     assert repository.find(CLOSING) == AttemptDto(CLOSING, NOTE, 1, 1, delivery_count=2).as_failed(
         COVERED
     )
+
+
+async def test_닫는_요청의_응답을_잃으면_같은_서비스가_다음_tick_에_바로_되묻습니다() -> None:
+    """닫는 run 을 이 인스턴스가 쥐고 있어야 오래되기(stale)를 기다리지 않습니다."""
+    repository = FakeLiveProgresses()
+    _seeded_failures(repository)
+    runs = _ScriptedRuns(
+        snapshots=[_snapshot()],
+        applies=[LiveUnknownApplyResultError("timeout")],
+        recoveries=[ApplyResultDto(ApplyStatus.REJECTED_OUTPUT)],
+    )
+    service = _service(
+        runs=runs,
+        classifier=_ScriptedClassifier([LiveModelBlockedError("blocked")]),
+        repository=repository,
+        run_keys=_RunKeys(RUN, CLOSING),
+    )
+
+    await service.tick()
+    await service.tick()
+
+    assert runs.recovery_calls == [(NOTE, CLOSING.to_string())]
+
+
+async def test_닫는_요청이_lane_을_세우면_그_실패가_보고의_사유입니다() -> None:
+    runs = _ScriptedRuns(applies=[LiveAuthError("401")])
+
+    report = await _closer(runs=runs).close_failed(_attempt(delivery_count=LAST), _failed())
+
+    assert report.error_type == "LiveAuthError"

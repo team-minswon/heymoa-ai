@@ -78,7 +78,14 @@ class RangeCloser:
             return replace(
                 report, attempt_status=AttemptStatus.PROCESSED, closed_unprocessable=True
             )
-        return replace(report, lane_status=closing.lane_status)
+        # 닫지 못했으면 닫는 run 의 결과가 이 배달의 결과입니다. 열어 뒀으면 그 run 을 부른 쪽이 쥡니다.
+        return replace(
+            report,
+            attempt_status=closing.attempt_status,
+            lane_status=closing.lane_status,
+            error_type=closing.error_type,
+            open_run_key=closing.open_run_key,
+        )
 
     async def _is_unprocessable(self, attempt: AttemptDto, report: DispatchExecutionReport) -> bool:
         """서버에 닿지 못한 실패는 닫지 않습니다. 닫는 요청도 같은 서버로 가서 같이 실패합니다.
@@ -129,8 +136,10 @@ class RangeCloser:
             result = await self._runs.apply_run(
                 closing.note_id, run_key=closing.run_key.to_string(), payload=payload
             )
-        except LiveUnknownApplyResultError:
-            return DispatchExecutionReport(AttemptStatus.STARTED)
+        except LiveUnknownApplyResultError as error:
+            return DispatchExecutionReport(
+                AttemptStatus.STARTED, error_type=type(error).__name__, open_run_key=closing.run_key
+            )
         except Exception as error:  # noqa: BLE001 — lane 을 세우는 실패는 세우고, 나머지는 다음 배달이 다시 닫습니다
             logger.warning(
                 "처리 불가 구간을 닫지 못했습니다: note_id=%s error_type=%s",
@@ -139,7 +148,8 @@ class RangeCloser:
             )
             return await self._log.record_failure(closing, error)
         status = await self._log.applied(closing, result)
-        return DispatchExecutionReport(status)
+        rejection = None if result.status.is_applied else result.failure or result.status.value
+        return DispatchExecutionReport(status, error_type=rejection)
 
 
 def _closing_record(failure: str) -> dict[str, JsonValue]:

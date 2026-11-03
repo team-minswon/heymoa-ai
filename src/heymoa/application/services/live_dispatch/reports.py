@@ -196,3 +196,5 @@ class DispatchExecutionReport:
     shortlist: ShortlistReport | None = None
     closed_unprocessable: bool = False
     """더 들어도 안 풀릴 구간이라 변경 없이 처리 불가로 닫았습니다."""
+    open_run_key: Tsid | None = None
+    """열어 둔 시도가 받은 시도와 다를 때 그 run key 입니다. 처리 불가로 닫는 run 의 결과를 모를 때입니다."""
