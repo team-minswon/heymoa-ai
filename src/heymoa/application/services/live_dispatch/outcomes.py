@@ -30,7 +30,8 @@ class AttemptLog:
 
     실패는 배달 상한 안이면 워터마크를 그대로 두어 다음 tick 이 같은 구간을 다시 들고,
     상한을 넘으면 워터마크를 전진시켜 대기 칸으로 옮깁니다. 대기 칸의 구간은
-    `next_attempt_at` 뒤 폴링이 다시 듭니다. 포기하는 선은 없습니다.
+    `next_attempt_at` 뒤 폴링이 다시 듭니다. 닫는 선(`close_after_deliveries`)에 닿은 구간은
+    여기 오기 전에 `AttemptExecutor` 가 처리 불가로 닫습니다.
     """
 
     def __init__(

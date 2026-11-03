@@ -18,7 +18,14 @@ import httpx
 import openai
 from langchain_core.exceptions import OutputParserException
 
-__all__ = ["PROVIDER_FAILURES", "FailureKind", "GatewayFailure", "translate"]
+__all__ = [
+    "PROVIDER_FAILURES",
+    "BLOCKED_FINISH_REASONS",
+    "FailureKind",
+    "GatewayFailure",
+    "GatewayStreamStoppedError",
+    "translate",
+]
 
 TIMEOUTS = (
     TimeoutError,
@@ -74,10 +81,38 @@ class GatewayFailure:
     kind: FailureKind
     status: int | None = None
     provider: str | None = None
+    finish_reason: str | None = None
 
     @property
     def retryable(self) -> bool:
         return self.kind in _RETRYABLE
+
+
+BLOCKED_FINISH_REASONS = frozenset({"content_filter", "refusal"})
+"""provider 가 답을 막고 끝낸 이유입니다. 같은 입력을 다시 보내도 같은 답이라 재시도하지 않습니다."""
+
+
+class GatewayStreamStoppedError(Exception):
+    """게이트웨이 스트림이 답 없이 끝났습니다(`response.failed`·막힌 `response.incomplete`).
+
+    **원문은 담지 않습니다.** 끝난 이유·오류 갈래·provider 이름처럼 어휘로 된 값만 듭니다.
+    """
+
+    def __init__(
+        self, *, finish_reason: str | None, error_type: str | None, provider: str | None
+    ) -> None:
+        super().__init__("게이트웨이 스트림이 답 없이 끝났습니다")
+        self.finish_reason = finish_reason
+        self.error_type = error_type
+        self.provider = provider
+
+    def to_failure(self) -> GatewayFailure:
+        """막힌 끝은 차단이고, 나머지는 오류 갈래를 따릅니다. 갈래가 없으면 빈 스트림과 같게 재시도합니다."""
+        if self.finish_reason in BLOCKED_FINISH_REASONS:
+            kind = FailureKind.MODERATION_BLOCKED
+        else:
+            kind = _TYPED_FAILURES.get(self.error_type or "", FailureKind.OUTPUT_INVALID)
+        return GatewayFailure(kind, provider=self.provider, finish_reason=self.finish_reason)
 
 
 def translate(exc: BaseException) -> GatewayFailure:
@@ -94,6 +129,8 @@ def _of(exc: BaseException) -> Iterator[GatewayFailure]:
         yield GatewayFailure(FailureKind.TIMEOUT)
     elif isinstance(exc, CONNECTIONS):
         yield GatewayFailure(FailureKind.CONNECTION)
+    elif isinstance(exc, GatewayStreamStoppedError):
+        yield exc.to_failure()
     elif isinstance(exc, OutputParserException):
         yield GatewayFailure(FailureKind.OUTPUT_INVALID)
     elif isinstance(exc, ValueError) and exc.args == ("No generations found in stream.",):

@@ -46,6 +46,7 @@ from heymoa.application.policies.judgement import JudgementPolicy
 from heymoa.application.policies.runtime import LiveLanePolicy
 from heymoa.application.services.live.cycle_record import record_cycle, record_failure
 from heymoa.application.services.live.screening import screen_changes
+from heymoa.application.services.live_dispatch.closing import RangeCloser
 from heymoa.application.services.live_dispatch.outcomes import (
     INTERRUPTED,
     AttemptLog,
@@ -103,8 +104,11 @@ class AttemptExecutor:
         lane: LiveLanePolicy,
         endpoints: RelationProgress | None,
         context_lines: int,
+        *,
+        run_key_factory: Callable[[], Tsid],
     ) -> None:
         """Args:
+        run_key_factory: 처리 불가로 닫는 run 의 열쇠를 만듭니다(`RangeCloser`).
         context_lines: 앞 맥락으로 볼 줄 수(`LiveContextPolicy.max_context_segments`).
             남긴 줄로 이만큼을 빠짐없이 채우면 서버에 앞 맥락을 묻지 않습니다.
         """
@@ -121,6 +125,7 @@ class AttemptExecutor:
         self._endpoints = endpoints
         self._context_lines = context_lines
         self._log = AttemptLog(repository, lane, clock)
+        self._closer = RangeCloser(runs, writer, repository, self._log, lane, run_key_factory)
 
     async def execute_attempt(
         self,
@@ -155,7 +160,9 @@ class AttemptExecutor:
         except LiveUnknownApplyResultError as error:
             return DispatchExecutionReport(AttemptStatus.STARTED, error_type=_name(error))
         except Exception as error:  # noqa: BLE001 — 사유를 로그에 남기고 다시 듭니다
-            return await self._fail(attempt, error)
+            return await self._closer.close_failed(
+                attempt, await self._fail(attempt, error), expected.boundary_sequence
+            )
         except anyio.get_cancelled_exc_class():
             # 종료로 끊겼습니다. 서버가 모르는 run 이면 닫아 두어야 다음 프로세스가 stale 을 안 기다립니다.
             # 보낸 뒤면 결과를 몰라 열어 두고 회수가 서버에 되묻습니다.
@@ -181,14 +188,16 @@ class AttemptExecutor:
         except LiveRecoveryTransientError as error:
             return DispatchExecutionReport(AttemptStatus.STARTED, error_type=_name(error))
         except Exception as error:  # noqa: BLE001
-            return await self._fail(attempt, error)
+            return await self._closer.close_failed(attempt, await self._fail(attempt, error), None)
         if result is not None and result.status is ApplyStatus.IN_PROGRESS:
             # 서버가 이 run 을 아직 처리 중입니다. 새 run 으로 같은 구간을 들면 두 번 반영됩니다.
             return DispatchExecutionReport(AttemptStatus.STARTED, error_type=_RUN_IN_PROGRESS)
         if result is None:
-            return await self._fail(attempt, INTERRUPTED)
-        status = await self._log.applied(attempt, result)
-        return DispatchExecutionReport(status, error_type=_rejection(result))
+            report = await self._fail(attempt, INTERRUPTED)
+        else:
+            status = await self._log.applied(attempt, result)
+            report = DispatchExecutionReport(status, error_type=_rejection(result))
+        return await self._closer.close_failed(attempt, report, None)
 
     async def _screen(
         self, snapshot: LiveSnapshotDto, classified: _Classified, timings: DispatchTimings
@@ -259,7 +268,7 @@ class AttemptExecutor:
                 snapshot.note_id, classified.result.changes
             )
         status = await self._log.applied(attempt, result, classified.record)
-        return DispatchExecutionReport(
+        report = DispatchExecutionReport(
             status,
             error_type=_rejection(result),
             unit_record_error_type=unit_record_failure,
@@ -272,6 +281,7 @@ class AttemptExecutor:
             judge_error_type=classified.judge_error,
             shortlist=classified.shortlist,
         )
+        return await self._closer.close_failed(attempt, report, snapshot.boundary_sequence)
 
     async def _index_snapshot(self, snapshot: LiveSnapshotDto) -> str | None:
         """스냅숏의 명제를 색인에 넣습니다. **실패해도 cycle 은 돕니다** — 선별의 한 축이 빌 뿐입니다."""

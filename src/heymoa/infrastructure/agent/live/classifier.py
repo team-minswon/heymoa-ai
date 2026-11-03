@@ -19,6 +19,7 @@ from heymoa.application.interfaces.live.classifier import ContextClassifier
 from heymoa.application.interfaces.live.errors import (
     LiveAuthError,
     LiveContractError,
+    LiveModelBlockedError,
     LiveModelRetryableError,
 )
 from heymoa.application.interfaces.live.tokenizer import TokenCodec
@@ -114,6 +115,8 @@ class LiveContextClassifier(ContextClassifier):
                 raise LiveModelRetryableError("분류 모델 호출을 다시 시도해야 합니다") from error
             if failure.kind is FailureKind.PERMISSION_DENIED:
                 raise LiveAuthError("분류 모델 자격 증명이 거부됐습니다") from error
+            if failure.kind is FailureKind.MODERATION_BLOCKED:
+                raise LiveModelBlockedError("provider 가 분류 입력을 막았습니다") from error
             # 나머지는 이 cycle 만 실패합니다. **잔액 소진도 lane 을 안 세웁니다** —
             # 거절은 과금되지 않고, 충전하면 다음 주기가 저절로 통과합니다.
             raise
@@ -204,15 +207,19 @@ class _LiveModelHandler(BaseCallbackHandler):
             model_ms=self._elapsed(run_id),
             usage=usage if isinstance(usage, Mapping) else None,
             provider_request_id=getattr(message, "id", None),
+            finish_reason=_finish_reason(message),
         )
 
     def on_llm_error(self, error: BaseException, *, run_id: UUID, **kwargs: Any) -> None:
+        failure = translate(error)
         self._observer.failed(
             run_key=self._run_key,
             call=self._call,
             model_version=self._model_version,
             model_ms=self._elapsed(run_id),
             error=error,
+            finish_reason=failure.finish_reason,
+            provider=failure.provider,
         )
 
     def _elapsed(self, run_id: UUID) -> int | None:
@@ -234,6 +241,15 @@ def _first_message(response: LLMResult) -> BaseMessage | None:
             if isinstance(message, BaseMessage):
                 return message
     return None
+
+
+def _finish_reason(message: BaseMessage | None) -> str | None:
+    """끝난 이유입니다. 끊겼으면 그 이유(`incomplete_details.reason`), 아니면 응답 상태입니다."""
+    metadata = getattr(message, "response_metadata", None) or {}
+    details = metadata.get("incomplete_details")
+    reason = details.get("reason") if isinstance(details, Mapping) else None
+    found = reason or metadata.get("status")
+    return found if isinstance(found, str) else None
 
 
 def build_live_context_classifier(

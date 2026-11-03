@@ -217,6 +217,7 @@ class LiveDispatchService:
             lane,
             endpoints,
             context_lines,
+            run_key_factory=run_key_factory,
         )
 
     async def resume_auth_blocked(self) -> int:
@@ -660,4 +661,6 @@ def _note_report(
         judge_truncated=outcome.judge_truncated,
         judge_error_type=outcome.judge_error_type,
         shortlist=outcome.shortlist,
+        delivery_count=attempt.delivery_count,
+        closed_unprocessable=outcome.closed_unprocessable,
     )

@@ -592,3 +592,36 @@ def test_표식_없는_404는_WARN이고_ERROR가_아니다(caplog: Any) -> None
         observer.report_tick(DispatchTickReport((stopped,)))
 
     assert _levels(caplog) == [logging.WARNING, logging.DEBUG]
+
+
+def _closed_report() -> DispatchTickReport:
+    return DispatchTickReport(
+        (
+            DispatchNoteReport(
+                parse_tsid("0K9GVJT2C4Q2A"),
+                parse_tsid("0K9GVJT2C4Q2B"),
+                709,
+                715,
+                BatchGate.BACKLOG_PAGE,
+                AttemptStatus.PROCESSED,
+                error_type="LiveModelBlockedError",
+                delivery_count=5,
+                closed_unprocessable=True,
+            ),
+        )
+    )
+
+
+def test_처리_불가로_닫은_구간은_ERROR_한_줄로_알린다(caplog: Any) -> None:
+    """heymoa-ai 의 ERROR 는 알림으로 갑니다. 닫힌 구간은 명제가 비어 사람이 봐야 합니다."""
+    observer = LiveDispatchObserver(cast(Meter, RecordingMeter()))
+
+    with caplog.at_level(logging.INFO):
+        observer.report_tick(_closed_report())
+
+    assert [
+        record.getMessage() for record in caplog.records if record.levelno == logging.ERROR
+    ] == [
+        "실시간 분석 구간 처리 불가로 닫음: note_id=0K9GVJT2C4Q2A from_sequence=709 "
+        "to_sequence=715 failure=LiveModelBlockedError deliveries=5"
+    ]

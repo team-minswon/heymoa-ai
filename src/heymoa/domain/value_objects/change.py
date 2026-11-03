@@ -100,3 +100,5 @@ class DropReason(StrEnum):
     """판정자(Jev)가 문턱 아래로 본 새 명제입니다."""
     SCREENED_PRECISION = "SCREENED_PRECISION"
     """정밀 판정 모델이 버린 새 명제입니다."""
+    UNPROCESSABLE = "UNPROCESSABLE"
+    """여러 번 들어도 분석하지 못해 변경 없이 닫은 구간입니다. 모델 출력이 아니라 구간 전체의 사유입니다."""

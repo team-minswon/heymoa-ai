@@ -102,6 +102,9 @@ class _Writer(ApplyRequestWriter):
         self.pending[token] = (snapshot.from_sequence, result)
         return token.encode()
 
+    async def write_unprocessable(self, from_sequence: int, to_sequence: int) -> bytes:
+        raise NotImplementedError("재생은 처리 불가로 닫는 구간을 만들지 않습니다")
+
 
 class CycleRecorder(Protocol):
     """서버 자리가 apply 를 받을 때 그 cycle 을 적습니다. 조건끼리 맞대는 재생이 씁니다."""

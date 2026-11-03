@@ -1,0 +1,172 @@
+"""더 들어도 안 풀릴 구간을 처리 불가로 닫는가(APP-1482).
+
+닫는 선이 없으면 막힌 구간 하나가 대기 칸을 끝없이 돌고, 서버는 구간이 다 덮이기를 기다려
+회의 뒤 분석을 시작하지 못합니다.
+"""
+
+# ruff: noqa: F403, F405, I001
+from tests.unit.application.live.dispatch.data import *
+from tests.unit.application.live.dispatch.fakes import *
+
+from tests.doubles.live_context import UNPROCESSABLE_PAYLOAD
+
+from heymoa.application.interfaces.live.errors import LiveModelBlockedError
+from heymoa.application.services.live_dispatch.closing import RangeCloser
+from heymoa.application.services.live_dispatch.outcomes import AttemptLog
+from heymoa.application.services.live_dispatch.reports import DispatchExecutionReport
+
+CLOSING = parse_tsid("0K9GVJT2C4Q2F")
+LAST = LANE.close_after_deliveries
+"""닫는 선의 배달입니다. 이 배달이 실패하면 닫습니다."""
+REPROCESSED = LANE.delivery_limit + 1
+"""대기 칸에서 처음 다시 든 배달입니다. 닫는 선보다 앞입니다."""
+
+
+def _failed(error_type: str = "LiveModelBlockedError") -> DispatchExecutionReport:
+    return DispatchExecutionReport(AttemptStatus.FAILED, error_type=error_type)
+
+
+def _closer(
+    runs: _ScriptedRuns | None = None,
+    writer: FakeApplyRequestWriter | None = None,
+    repository: FakeLiveProgresses | None = None,
+) -> RangeCloser:
+    repository = repository or FakeLiveProgresses()
+    return RangeCloser(
+        runs or _ScriptedRuns(applies=[ApplyResultDto(ApplyStatus.REJECTED_OUTPUT)]),
+        writer or FakeApplyRequestWriter(PAYLOAD),
+        repository,
+        AttemptLog(repository, LANE, _Clock(NOW)),
+        LANE,
+        _RunKeys(CLOSING),
+    )
+
+
+async def test_닫는_선의_실패는_구간을_변경_없는_요청으로_적습니다() -> None:
+    writer = FakeApplyRequestWriter(PAYLOAD)
+
+    await _closer(writer=writer).close_failed(_attempt(delivery_count=LAST), _failed(), None)
+
+    assert writer.unprocessable_calls == [(1, 1)]
+
+
+async def test_닫는_요청은_새_run_으로_서버에_보냅니다() -> None:
+    """실패한 run 은 서버가 이미 거절했을 수 있어 같은 열쇠로 다시 받지 않습니다."""
+    runs = _ScriptedRuns(applies=[ApplyResultDto(ApplyStatus.REJECTED_OUTPUT)])
+
+    await _closer(runs=runs).close_failed(_attempt(delivery_count=LAST), _failed(), None)
+
+    assert runs.apply_calls == [(NOTE, CLOSING.to_string(), UNPROCESSABLE_PAYLOAD)]
+
+
+async def test_닫은_run_은_처리로_남아_대기_칸을_비웁니다() -> None:
+    repository = FakeLiveProgresses()
+
+    await _closer(repository=repository).close_failed(
+        _attempt(delivery_count=LAST), _failed(), None
+    )
+
+    assert (
+        repository.find(CLOSING)
+        == AttemptDto(CLOSING, NOTE, 1, 1, delivery_count=LAST + 1).as_processed()
+    )
+
+
+async def test_닫으면_처리_불가로_닫았다고_보고합니다() -> None:
+    report = await _closer().close_failed(_attempt(delivery_count=LAST), _failed(), None)
+
+    assert (report.attempt_status, report.closed_unprocessable) == (AttemptStatus.PROCESSED, True)
+
+
+async def test_닫는_선_앞의_실패는_닫지_않습니다() -> None:
+    writer = FakeApplyRequestWriter(PAYLOAD)
+
+    await _closer(writer=writer).close_failed(_attempt(delivery_count=REPROCESSED), _failed(), None)
+
+    assert writer.unprocessable_calls == []
+
+
+async def test_회의가_끝났으면_대기_칸의_실패_한_번에_닫습니다() -> None:
+    report = await _closer().close_failed(
+        _attempt(delivery_count=REPROCESSED), _failed(), boundary_sequence=1
+    )
+
+    assert report.closed_unprocessable is True
+
+
+async def test_회의가_끝나도_바로_다시_드는_실패는_닫지_않습니다() -> None:
+    report = await _closer().close_failed(
+        _attempt(delivery_count=LANE.delivery_limit), _failed(), boundary_sequence=1
+    )
+
+    assert report.closed_unprocessable is False
+
+
+async def test_서버에_닿지_못한_실패는_닫지_않습니다() -> None:
+    """닫는 요청도 같은 서버로 가서 같이 실패합니다. 배달 횟수에도 안 듭니다."""
+    report = await _closer().close_failed(
+        _attempt(delivery_count=LAST), _failed("LiveRetryableError"), None
+    )
+
+    assert report.closed_unprocessable is False
+
+
+async def test_lane_을_세운_실패는_닫지_않습니다() -> None:
+    blocked = DispatchExecutionReport(
+        AttemptStatus.FAILED, LaneStatus.BLOCKED_CONTRACT, error_type="LiveContractError"
+    )
+
+    report = await _closer().close_failed(_attempt(delivery_count=LAST), blocked, None)
+
+    assert report.closed_unprocessable is False
+
+
+async def test_서버가_닫는_요청을_거절하면_실패로_남습니다() -> None:
+    runs = _ScriptedRuns(applies=[ApplyResultDto(ApplyStatus.REJECTED_INVALID)])
+
+    report = await _closer(runs=runs).close_failed(_attempt(delivery_count=LAST), _failed(), None)
+
+    assert (report.attempt_status, report.closed_unprocessable) == (AttemptStatus.FAILED, False)
+
+
+def _seeded_failures(repository: FakeLiveProgresses) -> None:
+    """같은 구간을 닫는 선 바로 앞까지 실패로 든 이력입니다."""
+    keys = ("0K9GVJT2C4Q30", "0K9GVJT2C4Q31", "0K9GVJT2C4Q32", "0K9GVJT2C4Q33", "0K9GVJT2C4Q34")
+    repository.log.extend(
+        AttemptDto(parse_tsid(keys[count]), NOTE, 1, 1, delivery_count=count + 1).as_failed(
+            "LiveModelBlockedError"
+        )
+        for count in range(LAST - 1)
+    )
+
+
+async def test_막힌_모델이_닫는_선에서_실패하면_tick_이_구간을_닫습니다() -> None:
+    repository = FakeLiveProgresses()
+    _seeded_failures(repository)
+    runs = _ScriptedRuns(
+        snapshots=[_snapshot()], applies=[ApplyResultDto(ApplyStatus.REJECTED_OUTPUT)]
+    )
+    classifier = _ScriptedClassifier([LiveModelBlockedError("blocked")])
+
+    report = await _service(
+        runs=runs, classifier=classifier, repository=repository, run_keys=_RunKeys(RUN, CLOSING)
+    ).tick()
+
+    assert report.notes[0].closed_unprocessable is True
+
+
+async def test_서버가_거절한_run_도_닫는_선에서_새_run_으로_닫습니다() -> None:
+    """`REJECTED_INVALID` 는 같은 구간을 다시 들어도 같은 답이고, 서버의 거절 관문도 이 run 이 풉니다."""
+    repository = FakeLiveProgresses()
+    _seeded_failures(repository)
+    runs = _ScriptedRuns(
+        snapshots=[_snapshot()],
+        applies=[
+            ApplyResultDto(ApplyStatus.REJECTED_INVALID, "CONTEXT_APPLY_INVALID"),
+            ApplyResultDto(ApplyStatus.REJECTED_OUTPUT),
+        ],
+    )
+
+    await _service(runs=runs, repository=repository, run_keys=_RunKeys(RUN, CLOSING)).tick()
+
+    assert [key for _, key, _ in runs.apply_calls] == [RUN.to_string(), CLOSING.to_string()]

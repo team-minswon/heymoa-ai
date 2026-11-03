@@ -161,6 +161,26 @@ def test_실패한_호출의_결손은_에러로_갈린다(caplog: Any) -> None:
     assert (got["usage_unreadable"], got["outcome"]) == ("True", "error")
 
 
+def test_막힌_호출은_끝난_이유와_provider_를_남긴다(caplog: Any) -> None:
+    """차단이 provider 하나에 몰리는지를 이 줄로 가립니다(APP-1482)."""
+    observer = LiveClassifierObserver(cast(Meter, RecordingMeter()))
+
+    with caplog.at_level(logging.INFO):
+        observer.failed(
+            run_key="run_1",
+            call="context",
+            model_version="gpt-test/low",
+            model_ms=10,
+            error=RuntimeError("blocked"),
+            finish_reason="content_filter",
+            provider="Azure",
+        )
+
+    got = _fields(caplog)
+
+    assert (got["finish_reason"], got["provider"]) == ("content_filter", "Azure")
+
+
 class _BrokenCounter(Counter):
     def add(self, value: int, attributes: dict[str, Any]) -> None:
         raise RuntimeError("계수기가 죽었습니다")

@@ -15,7 +15,7 @@ from langchain_core.outputs import ChatGeneration, LLMResult
 
 from heymoa.application.dto.live import LiveSnapshotDto, ProposalDto, UtteranceDto
 from heymoa.application.identifiers.tsid import parse_tsid
-from heymoa.application.interfaces.live.errors import LiveAuthError
+from heymoa.application.interfaces.live.errors import LiveAuthError, LiveModelBlockedError
 from heymoa.application.interfaces.live.tokenizer import TokenCodec
 from heymoa.application.policies.classification import ClassificationPolicy
 from heymoa.application.policies.nodes import Effort, NodeSpec
@@ -28,6 +28,7 @@ from heymoa.infrastructure.agent.live.classifier import (
 )
 from heymoa.infrastructure.agent.live.model_io.output import RawOutput
 from heymoa.infrastructure.agent.live.model_io.phrases import LivePhrases
+from heymoa.infrastructure.llm.failures import GatewayStreamStoppedError
 from heymoa.infrastructure.llm.prompts import StaticPrompts
 from heymoa.infrastructure.llm.registry import ModelRegistry
 from heymoa.infrastructure.observability.live_classifier import LiveClassifierObserver
@@ -360,6 +361,7 @@ async def test_model_handler는_run_key와_raw_usage를_observer에_전달한다
                 "total_tokens": 130,
             },
             "provider_request_id": "resp_1",
+            "finish_reason": None,
         }
     ]
 
@@ -546,4 +548,17 @@ async def test_잔액_소진은_lane을_세우지_않고_이_cycle만_실패한�
     )
 
     with pytest.raises(openai.APIError, match="credits exhausted"):
+        await _classifier(model).classify(_snapshot(), run_key="0K9GVJT2C4Q2A")
+
+
+@pytest.mark.asyncio
+async def test_provider_차단은_LiveModelBlockedError로_번역한다() -> None:
+    """재시도로 번역하면 같은 구간이 대기 칸에서 끝없이 돕니다(APP-1482)."""
+    model = CapturingModel(
+        error=GatewayStreamStoppedError(
+            finish_reason="content_filter", error_type=None, provider="Azure"
+        )
+    )
+
+    with pytest.raises(LiveModelBlockedError):
         await _classifier(model).classify(_snapshot(), run_key="0K9GVJT2C4Q2A")
