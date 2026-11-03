@@ -11,7 +11,10 @@ from heymoa.application.dto.meeting_analysis.job import MeetingAnalysisJobDto
 from heymoa.application.dto.meeting_analysis.result import (
     ItemEnrichmentResultDto,
 )
-from heymoa.application.interfaces.meeting_analysis import AssignmentGenerator
+from heymoa.application.interfaces.meeting_analysis import (
+    AssignmentGenerator,
+    MeetingModelBlockedError,
+)
 from heymoa.application.services.failure_sites import failure_where
 from heymoa.application.services.meeting_analysis.relations.assignments import (
     screen_assignments,
@@ -35,6 +38,8 @@ async def generate_assignment_drafts(
         return AssignmentDraftsDto(())
     try:
         return await generator.generate_assignments(windows, job.run_id)
+    except MeetingModelBlockedError:
+        raise
     except Exception as error:
         _report_optional_failure(job, "assignments", error)
         return AssignmentDraftsDto(())

@@ -12,6 +12,7 @@ from pydantic import ValidationError
 
 from heymoa.application.dto.agendas import SettleAnswerDto, SettleRequestDto
 from heymoa.application.interfaces.live.errors import LiveModelRetryableError
+from heymoa.application.interfaces.meeting_analysis import MeetingModelBlockedError
 from heymoa.application.policies.agendas import AgendaSettlePolicy
 from heymoa.application.policies.meeting_analysis import MeetingCall
 from heymoa.infrastructure.agent.agendas.model_io import (
@@ -19,7 +20,7 @@ from heymoa.infrastructure.agent.agendas.model_io import (
     SettlePhrases,
     render_settle_request,
 )
-from heymoa.infrastructure.llm.failures import FailureKind, translate
+from heymoa.infrastructure.llm.failures import FailureKind, check_blocked_output, translate
 from heymoa.infrastructure.llm.prompt_cache import cache_key
 from heymoa.infrastructure.llm.prompts import PromptSource, call_linked
 from heymoa.infrastructure.llm.registry import ModelRegistry
@@ -84,6 +85,13 @@ class LangChainAgendaSettler:
             except asyncio.CancelledError:
                 raise
             except Exception as error:
+                if translate(error).kind is FailureKind.MODERATION_BLOCKED:
+                    logger.error(
+                        "안건 확정 제공사 차단: run_key=%s call=%s error_type=MODERATION_BLOCKED",
+                        run_key,
+                        self._call_site,
+                    )
+                    raise MeetingModelBlockedError("제공사가 안건 확정을 차단했습니다.") from None
                 if translate(error).kind not in _TRANSIENT:
                     raise
                 logger.warning("안건 확정 일시 실패: run_key=%s attempt=%s", run_key, attempt)
@@ -108,13 +116,13 @@ class LangChainAgendaSettler:
                     response = await self._invoke(rendered, run_key)
                 raw = response.get("raw") if isinstance(response, dict) else None
                 metrics.record_usage(getattr(raw, "usage_metadata", None), getattr(raw, "id", None))
+                answer = self._read_answer(response, request)
             except asyncio.CancelledError:
                 metrics.outcome = ABORTED
                 raise
             except Exception:
                 metrics.outcome = ERROR
                 raise
-            answer = self._read_answer(response, request)
             metrics.outcome = OK if answer is not None else ERROR
             if answer is not None:
                 metrics.mark_output()
@@ -165,6 +173,8 @@ class LangChainAgendaSettler:
 
 def _parse_output(response: Any) -> SettleOutput | None:
     """구조화 출력을 읽습니다. 못 읽으면 None 이고 부르는 쪽이 빈 답처럼 다시 부릅니다."""
+    raw = response.get("raw") if isinstance(response, dict) else None
+    check_blocked_output(raw)
     parsed = response.get("parsed") if isinstance(response, dict) else None
     if isinstance(parsed, dict):
         try:

@@ -17,6 +17,7 @@ from heymoa.application.dto.meeting_analysis.settled_agendas import (
     SettledAgendas,
 )
 from heymoa.application.identifiers.tsid import Tsid
+from heymoa.application.interfaces.meeting_analysis import MeetingModelBlockedError
 from heymoa.application.policies.meeting_analysis import AgendaSummaryPolicy
 from heymoa.application.services.agendas.meeting_settlement import (
     MeetingAgendaSettlement,
@@ -89,6 +90,8 @@ async def attempt_unit[T](
         capacity = call_limit if call_limit is not None else nullcontext()
         async with capacity, asyncio.timeout(seconds):
             return await call(), None
+    except MeetingModelBlockedError:
+        raise
     except Exception as error:  # noqa: BLE001 — 단위 하나의 실패는 대체 결과로 멈추고 나머지는 계속 돕니다.
         return None, to_unit_failure(error)
 

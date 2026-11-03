@@ -20,7 +20,21 @@ from tests.unit.infrastructure.agent.meeting_analysis.agenda_fixtures import (
 
 from heymoa.application.dto.meeting_analysis.agenda import AgendaReadingInputDto, UnitFailure
 from heymoa.application.dto.meeting_analysis.prose import AgendaProseDraftDto
+from heymoa.application.interfaces.meeting_analysis import MeetingModelBlockedError
 from heymoa.application.policies.meeting_analysis import MeetingInputTooLargeError
+
+
+@pytest.mark.parametrize("stage", ["reading", "overview", "settlement"])
+async def test_제공사_차단은_빈_요약으로_바꾸지_않고_전파합니다(stage: str) -> None:
+    blocked = MeetingModelBlockedError("provider 차단")
+    generator = Generator()
+    if stage == "reading":
+        generator.reading = blocked
+    elif stage == "overview":
+        generator.overview = blocked
+    settler = Settler(blocked) if stage == "settlement" else Settler()
+    with pytest.raises(MeetingModelBlockedError):
+        await summarize(decisions(3), generator, settler=settler)
 
 
 async def test_안건_요약과_정리를_만들고_옛_칸은_비웁니다() -> None:

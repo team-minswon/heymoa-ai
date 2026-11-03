@@ -9,6 +9,7 @@
 """
 
 import asyncio
+import json
 from collections.abc import Iterator, Mapping
 from dataclasses import dataclass
 from enum import StrEnum
@@ -25,6 +26,7 @@ __all__ = [
     "GatewayFailure",
     "GatewayStreamStoppedError",
     "translate",
+    "check_blocked_output",
 ]
 
 TIMEOUTS = (
@@ -115,6 +117,33 @@ class GatewayStreamStoppedError(Exception):
         return GatewayFailure(kind, provider=self.provider, finish_reason=self.finish_reason)
 
 
+def check_blocked_output(message: Any) -> None:
+    """정상 종료된 refusal도 파싱 실패로 재시도하지 않습니다. 거절 본문은 보관하지 않습니다."""
+    metadata = getattr(message, "response_metadata", {})
+    reasons = (metadata.get("finish_reason"), metadata.get("native_finish_reason"))
+    blocked = next((r for r in reasons if isinstance(r, str) and r in BLOCKED_FINISH_REASONS), None)
+    content = getattr(message, "content", ())
+    refused = getattr(message, "additional_kwargs", {}).get("refusal") or (
+        isinstance(content, list)
+        and any(
+            isinstance(block, dict)
+            and (
+                block.get("type") == "refusal"
+                or (
+                    block.get("type") == "non_standard"
+                    and isinstance(block.get("value"), dict)
+                    and "refusal" in block["value"]
+                )
+            )
+            for block in content
+        )
+    )
+    if blocked or refused:
+        raise GatewayStreamStoppedError(
+            finish_reason=blocked or "refusal", error_type=None, provider=None
+        )
+
+
 def translate(exc: BaseException) -> GatewayFailure:
     """예외 사슬 전체에서 가장 무거운 갈래를 냅니다.
 
@@ -161,6 +190,8 @@ def _metadata(body: Mapping[str, Any]) -> Mapping[str, Any]:
 def _by_code(
     body: Mapping[str, Any], metadata: Mapping[str, Any], status: int | None
 ) -> FailureKind:
+    if _blocked_code(body) or _blocked_raw(metadata.get("raw")):
+        return FailureKind.MODERATION_BLOCKED
     typed = body.get("error_type") or metadata.get("error_type")
     if isinstance(typed, str):
         return _TYPED_FAILURES.get(typed, FailureKind.UNKNOWN)
@@ -175,6 +206,7 @@ _TYPED_FAILURES = {
     "permission_denied": FailureKind.PERMISSION_DENIED,
     "payment_required": FailureKind.CREDIT_EXHAUSTED,
     "content_policy_violation": FailureKind.MODERATION_BLOCKED,
+    "content_filter": FailureKind.MODERATION_BLOCKED,
     "refusal": FailureKind.MODERATION_BLOCKED,
     "rate_limit_exceeded": FailureKind.PROVIDER_BUSY,
     "provider_overloaded": FailureKind.PROVIDER_BUSY,
@@ -182,6 +214,26 @@ _TYPED_FAILURES = {
     "server": FailureKind.MODEL_UNAVAILABLE,
     "timeout": FailureKind.TIMEOUT,
 }
+
+
+def _blocked_code(body: Mapping[str, Any]) -> bool:
+    return any(
+        body.get(key) in ("content_filter", "content_policy_violation", "refusal")
+        for key in ("code", "type", "error_type")
+    )
+
+
+def _blocked_raw(raw: Any) -> bool:
+    """되비친 본문은 버리고 제공사가 명시한 오류 코드만 읽습니다."""
+    if isinstance(raw, str):
+        try:
+            raw = json.loads(raw)
+        except (ValueError, RecursionError):
+            return False
+    if not isinstance(raw, Mapping):
+        return False
+    error = raw.get("error", raw)
+    return isinstance(error, Mapping) and _blocked_code(error)
 
 
 def _by_status(status: int | None, metadata: Mapping[str, Any]) -> FailureKind:

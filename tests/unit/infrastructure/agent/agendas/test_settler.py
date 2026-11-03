@@ -1,3 +1,4 @@
+import logging
 from collections.abc import Callable
 from dataclasses import replace
 from functools import partial
@@ -12,6 +13,7 @@ from tests.unit.infrastructure.observability.test_model_references import _obser
 from heymoa.application.dto.agendas import SettleAnswerDto, SettleProposalDto, SettleRequestDto
 from heymoa.application.identifiers.tsid import new_tsid
 from heymoa.application.interfaces.live.errors import LiveModelRetryableError
+from heymoa.application.interfaces.meeting_analysis import MeetingModelBlockedError
 from heymoa.domain.value_objects.language import Language
 from heymoa.domain.value_objects.proposal import ProposalKind
 from heymoa.infrastructure.agent.agendas.model_io import (
@@ -238,3 +240,41 @@ async def test_없는_명제_번호_로그에는_번호_자리의_본문이_남�
 def test_확정_문구가_빠진_언어는_조립할_때_멈춘다() -> None:
     with pytest.raises(KeyError):
         SettlePhrases.from_phrases({})
+
+
+@pytest.mark.parametrize("kind", ["content_filter", "refusal"])
+async def test_회의_뒤_안건_확정의_차단은_빈_답으로_재시도하지_않습니다(
+    caplog: pytest.LogCaptureFixture,
+    kind: str,
+) -> None:
+    class Blocked(Model):
+        def with_structured_output(self, schema: Any, **_: Any) -> RunnableLambda[Any, Any]:
+            async def invoke(_: Any) -> dict[str, Any]:
+                self.calls += 1
+                return {
+                    "raw": AIMessage(
+                        content=[{"type": "refusal", "refusal": "private-provider-response"}]
+                        if kind == "refusal"
+                        else "private-provider-response",
+                        response_metadata={"finish_reason": kind}
+                        if kind == "content_filter"
+                        else {"status": "completed"},
+                    ),
+                    "parsed": None,
+                }
+
+            return RunnableLambda(invoke)
+
+    model = Blocked()
+    with caplog.at_level(logging.INFO), pytest.raises(MeetingModelBlockedError):
+        await _settler(model, call_site="agenda-final").settle_agendas(REQUEST, "run")
+    errors = [r for r in caplog.records if r.levelno == logging.ERROR]
+    metrics = next(
+        r.getMessage() for r in caplog.records if "feature=agenda_settle " in r.getMessage()
+    )
+    assert (
+        model.calls,
+        len(errors),
+        "private-provider-response" in caplog.text,
+        "outcome=error" in metrics,
+    ) == (1, 1, False, True)

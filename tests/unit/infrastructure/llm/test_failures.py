@@ -8,8 +8,14 @@ import httpx
 import openai
 import pytest
 from langchain_core.exceptions import OutputParserException
+from langchain_core.messages import AIMessage
 
-from heymoa.infrastructure.llm.failures import FailureKind, translate
+from heymoa.infrastructure.llm.failures import (
+    FailureKind,
+    GatewayStreamStoppedError,
+    check_blocked_output,
+    translate,
+)
 
 
 def _api_error(body: dict[str, object]) -> openai.APIError:
@@ -126,9 +132,38 @@ def test_명시한_오류_종류가_축약된_invalid_prompt보다_우선합니�
     assert translate(_api_error(body)).kind is FailureKind.UNKNOWN
 
 
-def test_invalid_prompt의_즉시_재시도는_회의_생성_정책에서만_선택합니다() -> None:
+def test_invalid_prompt는_즉시_재시도하지_않습니다() -> None:
     failure = translate(_api_error({"code": "invalid_prompt"}))
     assert (failure.kind, failure.retryable) == (FailureKind.INVALID_PROMPT, False)
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        {"code": "content_filter"},
+        {"code": 400, "metadata": {"error_type": "content_filter"}},
+        {
+            "code": 400,
+            "metadata": {"raw": '{"error":{"code":"content_filter","message":"private-input"}}'},
+        },
+    ],
+)
+def test_명시적인_차단_코드는_400이어도_재시도하지_않습니다(body: dict[str, object]) -> None:
+    failure = translate(_status_error(400, body))
+    assert (failure.kind, failure.retryable, "private-input" in repr(failure)) == (
+        FailureKind.MODERATION_BLOCKED,
+        False,
+        False,
+    )
+
+
+@pytest.mark.parametrize(
+    "raw",
+    ["content_filter private-input", '{"input":"content_filter"}', "{broken-json", "[]"],
+)
+def test_원문에_차단_단어만_있으면_차단으로_단정하지_않습니다(raw: str) -> None:
+    failure = translate(_status_error(400, {"code": 400, "metadata": {"raw": raw}}))
+    assert failure.kind is FailureKind.UNKNOWN
 
 
 @pytest.mark.parametrize("status", [408, 409, 429, 500])
@@ -191,3 +226,20 @@ def test_provider_이름은_남긴다() -> None:
     body = {"code": 503, "metadata": {"provider_name": "Azure", "raw": LEAKED}}
 
     assert translate(_api_error(body)).provider == "Azure"
+
+
+@pytest.mark.parametrize(
+    "message",
+    [
+        AIMessage(content=[{"type": "refusal", "refusal": "private-response"}]),
+        AIMessage(content=[{"type": "non_standard", "value": {"refusal": "private-response"}}]),
+        AIMessage(content="", additional_kwargs={"refusal": "private-response"}),
+    ],
+)
+def test_정상_완료된_refusal도_차단으로_분류합니다(message: AIMessage) -> None:
+    with pytest.raises(GatewayStreamStoppedError) as found:
+        check_blocked_output(message)
+    assert (translate(found.value).kind, "private-response" in str(found.value)) == (
+        FailureKind.MODERATION_BLOCKED,
+        False,
+    )

@@ -23,6 +23,7 @@ from heymoa.application.interfaces.meeting_analysis import (
     AgendaSummarizer,
     AssignmentGenerator,
     MeetingLinker,
+    MeetingModelBlockedError,
     MeetingReadiness,
     ProjectRelationTargets,
 )
@@ -175,6 +176,8 @@ class MeetingGenerationService:
                 if AnalysisRegion.SUMMARY in job.requested:
                     return await summarizer.settle_agendas(job.inputs, job.run_id)
                 return await summarizer.load_agendas(job.inputs)
+            except MeetingModelBlockedError:
+                raise
             except Exception as error:
                 logger.warning(
                     "회의 안건 읽기 실패: run_id=%s exception_type=%s rule=%s",
@@ -219,7 +222,7 @@ class MeetingGenerationService:
         job: MeetingAnalysisJobDto,
         deadline: float | None,
         settled: SettledAgendas | RegionFailureDto | None,
-    ) -> tuple[AgendaLinkDto, ...]:
+    ) -> tuple[AgendaLinkDto, ...] | RegionFailureDto:
         """같은·이전 회의의 앞 안건으로 이어짐을 만듭니다. 안건을 못 정했으면 내지 않습니다."""
         linker = self._models.linker
         if linker is None or not isinstance(settled, SettledAgendas):
@@ -230,13 +233,17 @@ class MeetingGenerationService:
             return await linker.link_agendas(job.inputs, agendas, job.run_id)
 
         outcome = await self._links(job, AnalysisRegion.SUMMARY, deadline, work, "agenda_links")
+        if isinstance(outcome, RegionFailureDto) and outcome.code == "MODERATION_BLOCKED":
+            return outcome
         return () if isinstance(outcome, RegionFailureDto) else outcome
 
     @staticmethod
     def with_summary_links(
         outcome: Outcome[SummaryResultDto],
-        agenda_links: tuple[AgendaLinkDto, ...],
+        agenda_links: tuple[AgendaLinkDto, ...] | RegionFailureDto,
     ) -> Outcome[SummaryResultDto]:
+        if isinstance(agenda_links, RegionFailureDto):
+            return agenda_links
         if isinstance(outcome, RegionFailureDto):
             return outcome
         return RegionSuccessDto(outcome.version, replace(outcome.result, agenda_links=agenda_links))
@@ -247,6 +254,9 @@ class MeetingGenerationService:
         meeting_links: RelationCallResultDto | RegionFailureDto,
     ) -> Outcome[RelationResultDto]:
         """생성한 강한 관계와 이어짐을 각각의 전송 칸에 둡니다."""
+        for result in (outcome, meeting_links):
+            if isinstance(result, RegionFailureDto) and result.code == "MODERATION_BLOCKED":
+                return result
         project = (
             outcome.result
             if isinstance(outcome, RegionSuccessDto)
@@ -311,6 +321,8 @@ class MeetingGenerationService:
                 raise TimeoutError
             async with asyncio.timeout_at(deadline):
                 return await work(job)
+        except MeetingModelBlockedError:
+            return RegionFailureDto("MODERATION_BLOCKED", "제공사가 회의 분석을 차단했습니다.")
         except TimeoutError:
             logger.warning(
                 "회의 영역 실패: run_id=%s region=%s stage=run_deadline error_type=GENERATION_TIMEOUT",
@@ -381,6 +393,8 @@ class MeetingGenerationService:
             stage = "validation"
             result = validate(raw)
             return RegionSuccessDto(self._result_version_factory(), result)
+        except MeetingModelBlockedError:
+            raise
         except MeetingInputTooLargeError:
             # 아래 두 갈래는 로그를 남기는데 여기만 조용했다. 상한 초과와 시간 초과는
             # **정책 값을 고쳐야 하는 실패**라 오히려 운영이 제일 먼저 봐야 한다

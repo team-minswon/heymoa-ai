@@ -3,6 +3,7 @@
 import json
 import logging
 import re
+from typing import Any
 
 import httpx
 import openai
@@ -14,7 +15,9 @@ from tests.unit.infrastructure.agent.meeting_analysis.test_meeting_model import 
 from heymoa.application.dto.meeting_analysis.assignment import AssignmentDraftsDto
 from heymoa.application.dto.meeting_analysis.input import MeetingInputDto
 from heymoa.application.identifiers.tsid import Tsid
+from heymoa.application.interfaces.meeting_analysis import MeetingModelBlockedError
 from heymoa.infrastructure.agent.analysis.meeting import LangChainMeetingGenerator
+from heymoa.infrastructure.llm.failures import GatewayStreamStoppedError
 from heymoa.infrastructure.llm.prompts import StaticPrompts
 from heymoa.infrastructure.llm.registry import ModelRegistry
 from heymoa.infrastructure.policies.loading import load_policies
@@ -35,14 +38,45 @@ class Gateway(StructuredGateway):
             return _stream(response.content.split(b"event: response.completed")[0])
         if self.broken == "empty":
             return _stream(b"")
+        if self.broken == "refusal":
+            events = [
+                json.loads(chunk.split(b"data: ", 1)[1])
+                for chunk in response.content.split(b"\n\n")
+                if chunk
+            ]
+            events.insert(
+                2,
+                {
+                    "type": "response.refusal.done",
+                    "output_index": 0,
+                    "content_index": 0,
+                    "item_id": "msg-fixed",
+                    "refusal": "private-meeting-input",
+                },
+            )
+            refused = [{"type": "refusal", "refusal": "private-meeting-input"}]
+            for number, chunk_event in enumerate(events, 1):
+                chunk_event["sequence_number"] = number
+                if chunk_event["type"] == "response.output_text.delta":
+                    chunk_event["type"] = "response.refusal.delta"
+                    chunk_event["delta"] = "private-meeting-input"
+                elif chunk_event["type"] == "response.output_item.done":
+                    chunk_event["item"]["content"] = refused
+                elif chunk_event["type"] == "response.completed":
+                    chunk_event["response"]["output"][0]["content"] = refused
+            return _stream(
+                "".join(
+                    f"event: {event['type']}\ndata: {json.dumps(event)}\n\n" for event in events
+                ).encode()
+            )
         if self.broken == "incomplete":
             return _stream(
                 response.content.replace(b"response.completed", b"response.incomplete").replace(
                     b'"status": "completed"', b'"status": "incomplete"'
                 )
             )
-        if self.broken == "failed":
-            event = {
+        if self.broken in {"failed", "blocked"}:
+            event: dict[str, Any] = {
                 "type": "response.failed",
                 "response": {
                     "id": "resp-failed",
@@ -50,6 +84,9 @@ class Gateway(StructuredGateway):
                     "error": {"code": "invalid_prompt", "message": "probe"},
                 },
             }
+            if self.broken == "blocked":
+                event["response"]["incomplete_details"] = {"reason": "content_filter"}
+                event["response"]["error"]["message"] = "private-meeting-input"
         else:
             error: dict[str, object] = {"code": "invalid_prompt", "message": "probe"}
             if self.broken == "permission":
@@ -86,7 +123,7 @@ async def _call(gateway: Gateway, meeting: MeetingInputDto) -> AssignmentDraftsD
         return await generator.generate_assignments(assignments_call(meeting), Tsid(401))
 
 
-@pytest.mark.parametrize("broken", ["invalid_prompt", "failed", "empty", "truncated", "incomplete"])
+@pytest.mark.parametrize("broken", ["empty", "truncated", "incomplete"])
 async def test_실제_스트림의_일시적_실패는_다음_정상_응답으로_복구합니다(
     meeting: MeetingInputDto, broken: str
 ) -> None:
@@ -104,14 +141,30 @@ async def test_잘린_스트림의_JSON이_유효해도_완료_응답_없이는_
     assert gateway.calls == load_policies().meeting_analysis.retry.max_attempts
 
 
-@pytest.mark.parametrize("broken", ["permission", "invalid_request"])
+@pytest.mark.parametrize("broken", ["permission", "invalid_request", "invalid_prompt", "failed"])
 async def test_권한_거부와_명시적_요청_오류는_다시_보내지_않습니다(
     meeting: MeetingInputDto, broken: str
 ) -> None:
     gateway = Gateway(broken)
-    with pytest.raises(openai.APIError):
+    with pytest.raises((openai.APIError, GatewayStreamStoppedError)):
         await _call(gateway, meeting)
     assert gateway.calls == 1
+
+
+@pytest.mark.parametrize("broken", ["blocked", "refusal"])
+async def test_차단_스트림은_한_번만_호출하고_원문_없는_ERROR를_남깁니다(
+    meeting: MeetingInputDto, caplog: pytest.LogCaptureFixture, broken: str
+) -> None:
+    gateway = Gateway(broken)
+    with pytest.raises(MeetingModelBlockedError):
+        await _call(gateway, meeting)
+    errors = [record for record in caplog.records if record.levelno == logging.ERROR]
+    assert (
+        gateway.calls,
+        len(errors),
+        "error_type=MODERATION_BLOCKED" in errors[0].getMessage(),
+        "private-meeting-input" in caplog.text,
+    ) == (1, 1, True, False)
 
 
 async def test_파싱_실패_후_복구해도_실패한_응답의_토큰을_합산합니다(

@@ -1,8 +1,13 @@
 """회의 간 연결 그래프입니다. 호출 하나가 실패하면 그 호출의 연결만 빠지고, 실패한 자리를 셉니다."""
 
+import asyncio
+import logging
 from collections.abc import Sequence
 from dataclasses import replace
 from datetime import UTC, datetime
+
+import httpx
+import pytest
 
 from heymoa.application.dto.meeting_analysis.input import MeetingInputDto
 from heymoa.application.dto.meeting_analysis.meeting_links import (
@@ -23,8 +28,11 @@ from heymoa.application.dto.meeting_analysis.settled_agendas import (
     ProposalTimeline,
 )
 from heymoa.application.identifiers.tsid import Tsid
+from heymoa.application.interfaces.meeting_analysis import MeetingModelBlockedError
+from heymoa.application.policies.gateway import EmbeddingSpec
 from heymoa.domain.value_objects.proposal import ProposalKind, ProposalStatus
 from heymoa.infrastructure.agent.analysis.link_graph import LangGraphMeetingLinker
+from heymoa.infrastructure.llm.embeddings import GatewayTextEmbedder, build_embeddings
 from heymoa.infrastructure.policies.loading import load_policies
 
 POLICY = load_policies().meeting_analysis.meeting_links
@@ -118,3 +126,62 @@ async def test_안건_판정이_실패하면_이어짐_없이_끝나고_실패�
     inputs = _with_prior(structured_meeting)
     links = await _linker(stages).link_agendas(inputs, _agendas(inputs), Tsid(1))
     assert (links, stages) == ((), ["agenda_link"])
+
+
+async def test_안팎_관계가_동시에_차단돼도_차단_오류를_보존합니다(
+    structured_meeting: MeetingInputDto,
+) -> None:
+    barrier = asyncio.Barrier(2)
+
+    class BlockedJudge(FailingJudge):
+        async def judge_pairs(
+            self, inputs: RelationPairsDto, run_id: Tsid
+        ) -> tuple[LinkAnswerDraftDto, ...]:
+            await barrier.wait()
+            raise MeetingModelBlockedError("provider 차단")
+
+        async def propose_links(
+            self, inputs: LinkCandidateInputDto, run_id: Tsid
+        ) -> tuple[LinkHypothesisDraftDto, ...]:
+            await barrier.wait()
+            raise MeetingModelBlockedError("provider 차단")
+
+    linker = LangGraphMeetingLinker(BlockedJudge(), Embedder(), POLICY, 4)
+    async with asyncio.timeout(2):
+        with pytest.raises(MeetingModelBlockedError):
+            await linker.analyze_meetings(_with_prior(structured_meeting), Tsid(1))
+
+
+async def test_임베딩의_HTTP_차단은_빈_연결로_삼키지_않고_알립니다(
+    structured_meeting: MeetingInputDto, caplog: pytest.LogCaptureFixture
+) -> None:
+    calls = 0
+
+    def blocked(request: httpx.Request) -> httpx.Response:
+        nonlocal calls
+        calls += 1
+        return httpx.Response(
+            400, json={"error": {"code": "content_filter", "message": "private-input"}}
+        )
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(blocked)) as client:
+        embeddings = build_embeddings(
+            EmbeddingSpec(
+                model="openai/text-embedding-3-small", timeout_seconds=2, max_chunk_size=500
+            ),
+            "test",
+            "http://gateway.test/v1",
+            ("openai",),
+            http_async_client=client,
+        )
+        linker = LangGraphMeetingLinker(FailingJudge(), GatewayTextEmbedder(embeddings), POLICY, 4)
+        inputs = _with_prior(structured_meeting)
+        with pytest.raises(MeetingModelBlockedError):
+            await linker.link_agendas(inputs, _agendas(inputs), Tsid(1))
+    errors = [record for record in caplog.records if record.levelno == logging.ERROR]
+    assert (
+        calls,
+        len(errors),
+        "error_type=MODERATION_BLOCKED" in errors[0].getMessage(),
+        "private-input" in caplog.text,
+    ) == (1, 1, True, False)

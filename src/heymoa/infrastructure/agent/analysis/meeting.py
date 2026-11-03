@@ -31,6 +31,7 @@ from heymoa.application.dto.meeting_analysis.prose import (
 from heymoa.application.dto.meeting_analysis.relation_pairs import RelationPairsDto
 from heymoa.application.dto.meeting_analysis.result import AnalysisRegion
 from heymoa.application.identifiers.tsid import Tsid
+from heymoa.application.interfaces.meeting_analysis import MeetingModelBlockedError
 from heymoa.application.policies.meeting_analysis import (
     MeetingAnalysisPolicy,
     MeetingCall,
@@ -48,7 +49,7 @@ from heymoa.infrastructure.agent.analysis.meeting_links import (
 from heymoa.infrastructure.agent.analysis.outputs.assignment import AssignmentOutput
 from heymoa.infrastructure.agent.analysis.outputs.prose import MeetingOverviewOutput, prose_output
 from heymoa.infrastructure.agent.analysis.outputs.relation_pairs import relation_pair_output
-from heymoa.infrastructure.llm.failures import FailureKind, translate
+from heymoa.infrastructure.llm.failures import FailureKind, check_blocked_output, translate
 from heymoa.infrastructure.llm.localized_schema import localize_schema, restore_labels
 from heymoa.infrastructure.llm.prompts import PromptSource, call_linked
 from heymoa.infrastructure.llm.registry import ModelRegistry
@@ -219,6 +220,16 @@ class LangChainMeetingGenerator:
                 metrics.outcome = ABORTED
                 raise
             except Exception as error:
+                if translate(error).kind is FailureKind.MODERATION_BLOCKED:
+                    metrics.outcome = ERROR
+                    logger.error(
+                        "회의 분석 제공사 차단: run_id=%s region=%s call=%s "
+                        "error_type=MODERATION_BLOCKED",
+                        run_id,
+                        region.value,
+                        call,
+                    )
+                    raise MeetingModelBlockedError("제공사가 회의 분석을 차단했습니다.") from None
                 logger.warning(
                     "회의 영역 생성 실패: run_id=%s region=%s call=%s error_type=%s %s",
                     run_id,
@@ -310,7 +321,6 @@ _RETRYABLE_FAILURES = frozenset(
         FailureKind.PROVIDER_BUSY,
         FailureKind.TIMEOUT,
         FailureKind.CONNECTION,
-        FailureKind.INVALID_PROMPT,
         FailureKind.OUTPUT_INVALID,
     }
 )
@@ -336,8 +346,9 @@ def _output_reader[T: BaseModel, R](
     def read(response: Any) -> R:
         raw = response.get("raw") if isinstance(response, dict) else None
         report_usage(getattr(raw, "usage_metadata", None), getattr(raw, "id", None))
+        metadata = getattr(raw, "response_metadata", {})
+        check_blocked_output(raw)
         try:
-            metadata = getattr(raw, "response_metadata", {})
             if metadata.get("model_provider") == "openai" and metadata.get("status") != "completed":
                 raise ValueError("회의 모델 응답이 끝까지 도착하지 않았습니다")
             return convert(_parse(response, schema, localized=localized))

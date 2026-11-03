@@ -19,6 +19,7 @@ from heymoa.application.dto.meeting_analysis.meeting_links import (
 )
 from heymoa.application.dto.meeting_analysis.settled_agendas import Agendas
 from heymoa.application.identifiers.tsid import Tsid
+from heymoa.application.interfaces.meeting_analysis import MeetingModelBlockedError
 from heymoa.infrastructure.agent.analysis.link_graph import LangGraphMeetingLinker
 
 
@@ -52,6 +53,25 @@ class Judge(FailingJudge):
             for here, item in enumerate(inputs.heres)
             for candidate in item.candidates
         )
+
+
+async def test_안팎_안건_연결이_동시에_차단돼도_차단_오류를_보존합니다(
+    structured_meeting: MeetingInputDto,
+) -> None:
+    barrier = asyncio.Barrier(2)
+
+    class BlockedJudge(Judge):
+        async def link_agendas(
+            self, inputs: AgendaLinkInputDto, run_id: Tsid
+        ) -> tuple[AgendaLinkDraftDto, ...]:
+            await barrier.wait()
+            raise MeetingModelBlockedError("provider 차단")
+
+    inputs = _with_prior(structured_meeting)
+    linker = LangGraphMeetingLinker(BlockedJudge(), Embedder(), POLICY, 4)
+    async with asyncio.timeout(2):
+        with pytest.raises(MeetingModelBlockedError):
+            await linker.link_agendas(inputs, two_agendas(inputs), Tsid(1))
 
 
 async def test_첫_회의에서도_같은_회의의_앞_안건_ref로_연결합니다(
