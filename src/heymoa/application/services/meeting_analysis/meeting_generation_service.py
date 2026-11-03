@@ -242,10 +242,10 @@ class MeetingGenerationService:
         outcome: Outcome[SummaryResultDto],
         agenda_links: tuple[AgendaLinkDto, ...] | RegionFailureDto,
     ) -> Outcome[SummaryResultDto]:
-        if isinstance(outcome, RegionFailureDto):
-            return outcome
         if isinstance(agenda_links, RegionFailureDto):
             return agenda_links
+        if isinstance(outcome, RegionFailureDto):
+            return outcome
         return RegionSuccessDto(outcome.version, replace(outcome.result, agenda_links=agenda_links))
 
     def with_links(
