@@ -38,6 +38,37 @@ class Gateway(StructuredGateway):
             return _stream(response.content.split(b"event: response.completed")[0])
         if self.broken == "empty":
             return _stream(b"")
+        if self.broken == "refusal":
+            events = [
+                json.loads(chunk.split(b"data: ", 1)[1])
+                for chunk in response.content.split(b"\n\n")
+                if chunk
+            ]
+            events.insert(
+                2,
+                {
+                    "type": "response.refusal.done",
+                    "output_index": 0,
+                    "content_index": 0,
+                    "item_id": "msg-fixed",
+                    "refusal": "private-meeting-input",
+                },
+            )
+            refused = [{"type": "refusal", "refusal": "private-meeting-input"}]
+            for number, chunk_event in enumerate(events, 1):
+                chunk_event["sequence_number"] = number
+                if chunk_event["type"] == "response.output_text.delta":
+                    chunk_event["type"] = "response.refusal.delta"
+                    chunk_event["delta"] = "private-meeting-input"
+                elif chunk_event["type"] == "response.output_item.done":
+                    chunk_event["item"]["content"] = refused
+                elif chunk_event["type"] == "response.completed":
+                    chunk_event["response"]["output"][0]["content"] = refused
+            return _stream(
+                "".join(
+                    f"event: {event['type']}\ndata: {json.dumps(event)}\n\n" for event in events
+                ).encode()
+            )
         if self.broken == "incomplete":
             return _stream(
                 response.content.replace(b"response.completed", b"response.incomplete").replace(
@@ -120,10 +151,11 @@ async def test_권한_거부와_명시적_요청_오류는_다시_보내지_않�
     assert gateway.calls == 1
 
 
+@pytest.mark.parametrize("broken", ["blocked", "refusal"])
 async def test_차단_스트림은_한_번만_호출하고_원문_없는_ERROR를_남깁니다(
-    meeting: MeetingInputDto, caplog: pytest.LogCaptureFixture
+    meeting: MeetingInputDto, caplog: pytest.LogCaptureFixture, broken: str
 ) -> None:
-    gateway = Gateway("blocked")
+    gateway = Gateway(broken)
     with pytest.raises(MeetingModelBlockedError):
         await _call(gateway, meeting)
     errors = [record for record in caplog.records if record.levelno == logging.ERROR]

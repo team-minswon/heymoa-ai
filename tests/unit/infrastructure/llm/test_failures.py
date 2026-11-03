@@ -8,8 +8,14 @@ import httpx
 import openai
 import pytest
 from langchain_core.exceptions import OutputParserException
+from langchain_core.messages import AIMessage
 
-from heymoa.infrastructure.llm.failures import FailureKind, translate
+from heymoa.infrastructure.llm.failures import (
+    FailureKind,
+    GatewayStreamStoppedError,
+    check_blocked_output,
+    translate,
+)
 
 
 def _api_error(body: dict[str, object]) -> openai.APIError:
@@ -220,3 +226,20 @@ def test_provider_이름은_남긴다() -> None:
     body = {"code": 503, "metadata": {"provider_name": "Azure", "raw": LEAKED}}
 
     assert translate(_api_error(body)).provider == "Azure"
+
+
+@pytest.mark.parametrize(
+    "message",
+    [
+        AIMessage(content=[{"type": "refusal", "refusal": "private-response"}]),
+        AIMessage(content=[{"type": "non_standard", "value": {"refusal": "private-response"}}]),
+        AIMessage(content="", additional_kwargs={"refusal": "private-response"}),
+    ],
+)
+def test_정상_완료된_refusal도_차단으로_분류합니다(message: AIMessage) -> None:
+    with pytest.raises(GatewayStreamStoppedError) as found:
+        check_blocked_output(message)
+    assert (translate(found.value).kind, "private-response" in str(found.value)) == (
+        FailureKind.MODERATION_BLOCKED,
+        False,
+    )

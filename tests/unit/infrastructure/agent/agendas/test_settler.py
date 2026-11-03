@@ -242,8 +242,10 @@ def test_확정_문구가_빠진_언어는_조립할_때_멈춘다() -> None:
         SettlePhrases.from_phrases({})
 
 
+@pytest.mark.parametrize("kind", ["content_filter", "refusal"])
 async def test_회의_뒤_안건_확정의_차단은_빈_답으로_재시도하지_않습니다(
     caplog: pytest.LogCaptureFixture,
+    kind: str,
 ) -> None:
     class Blocked(Model):
         def with_structured_output(self, schema: Any, **_: Any) -> RunnableLambda[Any, Any]:
@@ -251,8 +253,12 @@ async def test_회의_뒤_안건_확정의_차단은_빈_답으로_재시도하�
                 self.calls += 1
                 return {
                     "raw": AIMessage(
-                        content="private-provider-response",
-                        response_metadata={"finish_reason": "content_filter"},
+                        content=[{"type": "refusal", "refusal": "private-provider-response"}]
+                        if kind == "refusal"
+                        else "private-provider-response",
+                        response_metadata={"finish_reason": kind}
+                        if kind == "content_filter"
+                        else {"status": "completed"},
                     ),
                     "parsed": None,
                 }
@@ -260,7 +266,15 @@ async def test_회의_뒤_안건_확정의_차단은_빈_답으로_재시도하�
             return RunnableLambda(invoke)
 
     model = Blocked()
-    with pytest.raises(MeetingModelBlockedError):
+    with caplog.at_level(logging.INFO), pytest.raises(MeetingModelBlockedError):
         await _settler(model, call_site="agenda-final").settle_agendas(REQUEST, "run")
     errors = [r for r in caplog.records if r.levelno == logging.ERROR]
-    assert (model.calls, len(errors), "private-provider-response" in caplog.text) == (1, 1, False)
+    metrics = next(
+        r.getMessage() for r in caplog.records if "feature=agenda_settle " in r.getMessage()
+    )
+    assert (
+        model.calls,
+        len(errors),
+        "private-provider-response" in caplog.text,
+        "outcome=error" in metrics,
+    ) == (1, 1, False, True)
