@@ -1,0 +1,6 @@
+<!doctype html>
+<html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>APP-1483 회의 분석 차단 종결</title>
+<style>body{font:18px/1.7 system-ui;max-width:760px;margin:64px auto;padding:24px;color:#14283b;background:#f5f8fa}h1{font-size:30px}code{background:#e2ebf0;padding:3px 6px;border-radius:4px}li{margin:14px 0}</style>
+<h1>회의 분석 제공사 차단 종결</h1><p>APP-1483 · PRO-71 후속</p>
+<ol><li>제공사가 명시한 차단 코드와 스트림 종료 사유를 <code>MODERATION_BLOCKED</code>로 분류합니다.</li><li>차단과 <code>INVALID_PROMPT</code>는 즉시 재시도하지 않습니다.</li><li>안건 확정·요약·관계·담당 분석의 차단은 빈 성공 결과로 바꾸지 않고 해당 영역 실패로 종결합니다. 다른 영역의 완료 결과는 보존합니다.</li><li>모델 호출 경계에서 ERROR를 남깁니다. 입력과 제공사 응답 본문은 기록하지 않습니다.</li></ol>
+<p>서버의 관계 재요청 제외는 APP-1495입니다. 일반 수동 전체 분석 재요청 정책과 채팅 안내는 변경하지 않습니다.</p></html>
