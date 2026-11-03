@@ -4,8 +4,10 @@ from collections.abc import Iterator
 from typing import Any
 
 import pytest
-from sqlalchemy import Engine
+from sqlalchemy import Engine, text
 from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.exc import OperationalError
+from sqlalchemy.orm import Session
 
 from heymoa.application.dto.agendas import (
     AgendaDto,
@@ -26,7 +28,9 @@ from heymoa.infrastructure.agent.live.link.relation_graph import build_relation_
 from heymoa.infrastructure.agent.live.link.threads import LangGraphLinkThreads
 from heymoa.infrastructure.persistence.agendas.records import AgendaSettleProgressRecord
 from heymoa.infrastructure.persistence.checkpoints.checkpoint_saver import PgCheckpointSaver
+from heymoa.infrastructure.persistence.checkpoints.link_fence import require_link_owner
 from heymoa.infrastructure.persistence.database.engine import create_engine
+from heymoa.infrastructure.persistence.database.transaction import SESSION
 from heymoa.infrastructure.persistence.database.transaction_runner import TransactionRunner
 
 pytestmark = pytest.mark.anyio
@@ -299,3 +303,26 @@ async def test_담당을_잃으면_결과에_담당_잃음이_실린다(engine: 
         DueNoteDto(new_tsid(), 8, 120), new_tsid()
     )
     assert run.lost_claim is True
+
+
+def test_담당_확인을_마친_쓰기가_커밋하기_전에는_다른_태스크가_담당을_잡지_못한다(
+    engine: Engine,
+) -> None:
+    """확인과 커밋 사이에 담당이 넘어가면, 확인을 통과한 옛 쓰기가 넘겨받은 쪽의 thread 를 덮습니다."""
+    note_id, old = new_tsid(), new_tsid()
+    _claim(engine, note_id, old)
+    with Session(engine) as session, session.begin():
+        token = SESSION.set(session)
+        try:
+            require_link_owner({"thread_id": f"{note_id}:agenda", "owner": str(old)})
+        finally:
+            SESSION.reset(token)
+        with engine.connect() as other:
+            other.execute(text("SET lock_timeout = '200ms'"))
+            with pytest.raises(OperationalError):
+                other.execute(
+                    text(
+                        "UPDATE agenda_settle_progress SET lease_owner = NULL WHERE note_id = :id"
+                    ),
+                    {"id": str(note_id)},
+                )
