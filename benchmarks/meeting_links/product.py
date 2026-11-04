@@ -66,7 +66,7 @@ _FATE_NAMES = {
     LinkFate.SUCCEEDS: "승계",
     LinkFate.CONFLICTS_WITH: "충돌",
 }
-"""제품 관계 이름을 판정자가 읽는 실험 어휘로 옮깁니다. 충돌은 실험 어휘에 없어 이름 그대로 둡니다."""
+"""제품 관계 이름을 판정자가 읽는 실험 어휘로 옮깁니다."""
 
 _TSID_BITS = 63
 
@@ -277,7 +277,8 @@ async def main() -> None:
     (out / "links.jsonl").write_text(
         "\n".join(json.dumps(r, ensure_ascii=False) for r in rows + errors), "utf-8"
     )
-    report = summarize(rows, {"student": [1] * len(rows)}, time.monotonic() - started)
+    # 제품 경로는 회의별 모델 호출 수를 내주지 않아 호출 지표는 비워 둡니다.
+    report = summarize(rows, {}, time.monotonic() - started)
     (out / "summary.json").write_text(
         json.dumps(report["summary"] | {"errors": errors}, ensure_ascii=False, indent=2), "utf-8"
     )
