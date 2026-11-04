@@ -1,0 +1,68 @@
+<title>APP-1501 벤치마크 현행화</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;600&family=IBM+Plex+Mono:wght@500&display=swap">
+<style>
+/* 한 단 문서: 요약 → 측정 결함 표 → 운영 변경 → 미채택 */
+:root{
+  --bg:#f6f7f9; --surface:#ffffff; --fg:#1b2230; --muted:#5a6475; --line:#d9dee6; --accent:#2f5d8a; --good:#2e7d4f; --bad:#a3432f;
+  --body:"IBM Plex Sans KR",system-ui,sans-serif; --mono:"IBM Plex Mono",ui-monospace,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#11151c;--surface:#181e27;--fg:#e4e8ee;--muted:#9aa4b3;--line:#2b3442;--accent:#7fb0de;--good:#6cc495;--bad:#e08b76;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#11151c;--surface:#181e27;--fg:#e4e8ee;--muted:#9aa4b3;--line:#2b3442;--accent:#7fb0de;--good:#6cc495;--bad:#e08b76;color-scheme:dark}
+body{background:var(--bg);color:var(--fg);font:15px/1.65 var(--body);padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:32px}
+main{max-width:760px;margin:0 auto;display:grid;gap:28px}
+h1{font-size:1.6rem;margin:0;text-wrap:balance}
+h2{font-size:1.1rem;margin:0 0 8px;text-wrap:balance}
+p{margin:0;max-width:65ch}
+.eyebrow{font:500 .75rem var(--mono);letter-spacing:.06em;color:var(--muted);text-transform:uppercase}
+.wrap{overflow-x:auto;background:var(--surface);border:1px solid var(--line);border-radius:6px}
+table{border-collapse:collapse;width:100%;min-width:520px}
+th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:600;color:var(--muted);font-size:.85rem}
+tr:last-child td{border-bottom:0}
+.num{font-family:var(--mono);font-variant-numeric:tabular-nums;white-space:nowrap}
+.up{color:var(--good)} .no{color:var(--bad)}
+code{font-family:var(--mono);font-size:.9em}
+</style>
+<main>
+  <header>
+    <div class="eyebrow">APP-1501 · PR #302</div>
+    <h1>최종보고서 벤치마크 현행화와 채팅 관계 종류 한정</h1>
+    <p>운영 회의로 벤치마크를 다시 돌리며 측정이 제품과 어긋난 곳 일곱 군데를 고쳤고, holdout에서 유의하게 나아진 채팅 지시문 한 줄을 운영에 넣었습니다. 지시문은 tune 셋에서만 고치고 holdout 두 회차 이상이 같은 방향일 때만 채택했습니다.</p>
+  </header>
+
+  <section>
+    <h2>고친 측정 결함</h2>
+    <div class="wrap"><table>
+      <tr><th>결함</th><th>무엇이 틀리게 재졌나</th></tr>
+      <tr><td>실시간 배치 6줄 고정</td><td>운영 게이트는 평균 1.7줄입니다. 2줄로 재니 핵심 담김 <span class="num">0.266 → 0.333</span>, 회의 <span class="num">11 : 0</span>. 벤치마크가 운영 품질을 낮게 쟀습니다</td></tr>
+      <tr><td>정답 추출 지시문 영어 고정</td><td>한국어 회의 정답의 40%가 영어로 쓰여 담김이 일부로 깎였습니다</td></tr>
+      <tr><td>채팅 요약 대역이 늘 "요약 없음"</td><td>케이스의 분석이 에이전트에 닿지 않았습니다</td></tr>
+      <tr><td>지워진 도구 기대, 거절 핵심어 수동형 누락</td><td>맞는 답을 위반으로 셌습니다. 규칙 위반 <span class="num">223 → 211</span></td></tr>
+      <tr><td>회의 간 연결 실행기</td><td>실험 자체 지시문으로 돌아 제품 경로를 재지 않았습니다</td></tr>
+      <tr><td>요약 정답 카드, 화자 없는 회의</td><td>운영 회의로 카드를 못 만들거나 실행이 죽었습니다</td></tr>
+    </table></div>
+  </section>
+
+  <section>
+    <h2>운영에 넣은 것</h2>
+    <p>채팅 <code>chat/scoped</code>·<code>explorers/knowledge</code>에 "관계 종류는 REPLACES·COEXISTS·CONFLICTS_WITH·REFINES·COMPLETES·CANCELS·MENTIONS 가운데서만 고른다" 한 줄. 모델이 없는 종류 이름을 지어내 관계 조회가 0건이 되던 문제입니다.</p>
+    <div class="wrap"><table>
+      <tr><th>holdout 61건 × 4회차</th><th>기준선</th><th>변경 후</th></tr>
+      <tr><td>같은 턴끼리 등급</td><td colspan="2" class="num up">18승 4패 · p=0.004</td></tr>
+      <tr><td>등급 평균 (Codex)</td><td class="num">4.67</td><td class="num up">4.83</td></tr>
+      <tr><td>근거 없는 명제</td><td class="num">2.7%</td><td class="num">3.0%</td></tr>
+    </table></div>
+  </section>
+
+  <section>
+    <h2>시도했지만 넣지 않은 것</h2>
+    <div class="wrap"><table>
+      <tr><th>후보</th><th>결과</th></tr>
+      <tr><td>실시간 c1 앞 배치 제안의 수락</td><td class="no">tune +4.2%p였으나 holdout 두 회차 −5%p. 과적합</td></tr>
+      <tr><td>실시간 c2 팀이 밝힌 계획</td><td class="no">운영 크기 배치에서 평균 +2%p, 회의별 p=0.47. 문턱 +3%p 미달</td></tr>
+      <tr><td>요약 K1 회의 정리 형식</td><td class="no">판정 세 계열 다수결 12:9, p=0.66</td></tr>
+      <tr><td>실시간 정밀 판정 켬·끔</td><td class="no">회차마다 방향이 뒤집힘. 효과 측정 안 됨</td></tr>
+    </table></div>
+  </section>
+</main>
