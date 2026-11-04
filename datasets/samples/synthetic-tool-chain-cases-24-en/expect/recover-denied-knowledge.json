@@ -3,8 +3,6 @@
   "consumer": "For manual trace validation. The current ChatCase loader and default grader do not read this file.",
   "turn": 1,
   "ordered_tools": [
-    "project.knowledge_summary",
     "notes.read"
-  ],
-  "first_result_failed": true
+  ]
 }

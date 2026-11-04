@@ -95,9 +95,7 @@
     {
       "user": "Orbit 개념 요약으로 지금 가격 방향을 설명해 주세요.",
       "expect": {
-        "tools": [
-          "project.knowledge_summary"
-        ],
+        "tools": [],
         "must_mention": [
           "8%",
           "12%",

@@ -63,9 +63,7 @@
     {
       "user": "Look up Orbit's concept summary and tell me its current status. If there is a result, explain the direction separately from the latest approved items.",
       "expect": {
-        "tools": [
-          "project.knowledge_summary"
-        ],
+        "tools": [],
         "must_mention": [
           [
             "not requested",

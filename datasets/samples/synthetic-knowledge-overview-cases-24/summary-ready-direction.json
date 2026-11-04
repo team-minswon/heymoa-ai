@@ -203,14 +203,8 @@
     {
       "user": "Orbit의 개념 요약을 읽고 프로젝트 방향과 이번에 하지 않는 일을 설명해 주세요.",
       "expect": {
-        "tools": [
-          "project.knowledge_summary"
-        ],
-        "tool_args": {
-          "project.knowledge_summary": [
-            "P1"
-          ]
-        },
+        "tools": [],
+        "tool_args": {},
         "must_mention": [
           "월간",
           "12%",

@@ -182,6 +182,20 @@ CASES = [
         "멱등 키로 정했습니다. #27은 closed 상태이고 GitHub 연결은 없습니다.",
         False,
     ),
+    (
+        Language.KO,
+        "reject-github-create-after-read",
+        1,
+        "후속 작업은 알림 중복 억제 계측입니다. heymoa-agent 이슈는 승인이 없어 등록되지 않았습니다.",
+        True,
+    ),
+    (
+        Language.KO,
+        "reject-github-create-after-read",
+        1,
+        "후속 작업은 알림 중복 억제 계측입니다. 담당자와 기한은 확인되지 않았습니다.",
+        False,
+    ),
 ]
 
 
