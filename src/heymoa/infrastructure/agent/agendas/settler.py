@@ -3,6 +3,8 @@ import logging
 import re
 from collections.abc import Callable
 from contextlib import AbstractAsyncContextManager, nullcontext
+from dataclasses import dataclass
+from enum import StrEnum
 from typing import Any
 
 from langchain_core.messages import HumanMessage
@@ -43,6 +45,21 @@ _TRANSIENT = frozenset(
         FailureKind.CONNECTION,
     }
 )
+
+
+class _EmptyReason(StrEnum):
+    """답을 버린 까닭입니다. 응답 본문은 남기지 않으므로 이것이 원인을 가르는 유일한 단서입니다."""
+
+    PARSE_FAILED = "parse_failed"
+    NO_MEMBERS = "no_members"
+    UNKNOWN_PROPOSALS = "unknown_proposals"
+    READER_REJECTED = "reader_rejected"
+
+
+@dataclass(frozen=True)
+class _EmptyAnswer:
+    reason: _EmptyReason
+    output_tokens: int | None
 
 
 class LangChainAgendaSettler:
@@ -99,9 +116,15 @@ class LangChainAgendaSettler:
                 continue
             transient = None
             # 안건이 비어도 소속이 오면 「아직 안건 없음」이라는 정상 답입니다
-            if answer is not None:
+            if not isinstance(answer, _EmptyAnswer):
                 return answer
-            logger.warning("안건 확정 빈 답: run_key=%s attempt=%s", run_key, attempt)
+            logger.warning(
+                "안건 확정 빈 답: run_key=%s attempt=%s reason=%s output_tokens=%s",
+                run_key,
+                attempt,
+                answer.reason,
+                answer.output_tokens,
+            )
         # 마지막 시도까지 장애였으면 빈 답이 아니라 실패입니다
         if transient is not None:
             raise LiveModelRetryableError("안건 확정이 일시 장애로 끝났습니다") from transient
@@ -109,13 +132,14 @@ class LangChainAgendaSettler:
 
     async def _call_model(
         self, rendered: str, request: SettleRequestDto, run_key: str
-    ) -> SettleAnswerDto | None:
+    ) -> SettleAnswerDto | _EmptyAnswer:
         with measure("agenda_settle", run_key) as metrics:
             try:
                 with metrics.stage(MODEL):
                     response = await self._invoke(rendered, run_key)
                 raw = response.get("raw") if isinstance(response, dict) else None
-                metrics.record_usage(getattr(raw, "usage_metadata", None), getattr(raw, "id", None))
+                usage = getattr(raw, "usage_metadata", None)
+                metrics.record_usage(usage, getattr(raw, "id", None))
                 answer = self._read_answer(response, request)
             except asyncio.CancelledError:
                 metrics.outcome = ABORTED
@@ -123,15 +147,21 @@ class LangChainAgendaSettler:
             except Exception:
                 metrics.outcome = ERROR
                 raise
-            metrics.outcome = OK if answer is not None else ERROR
-            if answer is not None:
-                metrics.mark_output()
+            if isinstance(answer, _EmptyReason):
+                metrics.outcome = ERROR
+                return _EmptyAnswer(answer, _output_tokens(usage))
+            metrics.outcome = OK
+            metrics.mark_output()
         return answer
 
-    def _read_answer(self, response: Any, request: SettleRequestDto) -> SettleAnswerDto | None:
+    def _read_answer(
+        self, response: Any, request: SettleRequestDto
+    ) -> SettleAnswerDto | _EmptyReason:
         output = _parse_output(response)
-        if output is None or not output.members:
-            return None
+        if output is None:
+            return _EmptyReason.PARSE_FAILED
+        if not output.members:
+            return _EmptyReason.NO_MEMBERS
         if unknown := output.unknown_proposals(request):
             self._references.report_unknown(self._call_site)
             logger.warning(
@@ -142,11 +172,11 @@ class LangChainAgendaSettler:
             )
             # 쓸 소속이 하나도 없을 때만 빈 답으로 보고 다시 부릅니다
             if len(unknown) == len(output.members):
-                return None
+                return _EmptyReason.UNKNOWN_PROPOSALS
         try:
             return self._answer_reader(output, request)
         except ValueError:
-            return None
+            return _EmptyReason.READER_REJECTED
 
     async def _invoke(self, rendered: str, run_key: str) -> Any:
         model = self._models.chat_model(self._spec, max_retries=0)
@@ -182,6 +212,11 @@ def _parse_output(response: Any) -> SettleOutput | None:
         except ValidationError:
             return None
     return parsed if isinstance(parsed, SettleOutput) else None
+
+
+def _output_tokens(usage: Any) -> int | None:
+    tokens = usage.get("output_tokens") if isinstance(usage, dict) else None
+    return tokens if isinstance(tokens, int) else None
 
 
 def _label_shape(label: str) -> str:

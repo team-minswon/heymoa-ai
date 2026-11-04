@@ -278,3 +278,34 @@ async def test_회의_뒤_안건_확정의_차단은_빈_답으로_재시도하�
         "private-provider-response" in caplog.text,
         "outcome=error" in metrics,
     ) == (1, 1, False, True)
+
+
+def _reject(output: SettleOutput, request: SettleRequestDto) -> SettleAnswerDto:
+    raise ValueError("읽을 수 없는 답")
+
+
+@pytest.mark.parametrize(
+    ("output", "reader", "reason"),
+    [
+        ({"agendas": "깨진 답", "members": []}, SettleOutput.to_answer, "parse_failed"),
+        (EMPTY, SettleOutput.to_answer, "no_members"),
+        (
+            {**SETTLED, "members": [{"p": "P9", "agenda": 1}]},
+            SettleOutput.to_answer,
+            "unknown_proposals",
+        ),
+        (SETTLED, _reject, "reader_rejected"),
+    ],
+)
+async def test_빈_답_로그에_버린_까닭이_남는다(
+    caplog: pytest.LogCaptureFixture,
+    output: dict[str, Any],
+    reader: Callable[[SettleOutput, SettleRequestDto], SettleAnswerDto],
+    reason: str,
+) -> None:
+    """모델이 정상 종료한 답을 왜 버렸는지 로그로 가를 수 있어야 합니다. 본문은 남기지 않습니다."""
+    model = Model(output, output, output)
+    with caplog.at_level(logging.WARNING):
+        await _settler(model, answer_reader=reader).settle_agendas(REQUEST, "run")
+    empty = [r.getMessage() for r in caplog.records if "안건 확정 빈 답" in r.getMessage()]
+    assert empty[0] == f"안건 확정 빈 답: run_key=run attempt=1 reason={reason} output_tokens=None"
