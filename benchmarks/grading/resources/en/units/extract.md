@@ -17,7 +17,7 @@ Read the whole meeting transcript and list, as separate units, what someone who 
    - `INSIGHT`: knowledge useful beyond this meeting: a cause, constraint, criterion, or lesson. A target, budget, price, or requirement that the meeting treats as fixed from outside (management, a client) is an insight; it is a decision only if this meeting adopts it.
 3. Do not write units for: greetings, meeting logistics, agenda announcements, backchannels ("yeah", "right"), repetitions, proposals nobody adopted, risks that have not happened, unverified assumptions or possibilities, and disagreement on its own.
 4. Split units so that each one can be true, completed, or changed on its own. Two tasks are two units even when one person owns both; one task shared by two people is one unit. Keep the owner, deadline, condition, and scope inside the unit they belong to. If two utterances state the same fact, write one unit.
-5. Write each unit as one sentence that can be understood on its own.
+5. Write each unit as one sentence that can be understood on its own, in the language the meeting was held in.
    - If the transcript names who took or was given a task, by name or by role, write that owner. If the commitment is clear but the person cannot be identified, leave the owner out rather than writing "a team member". Do not guess identities from neighbouring lines.
    - Keep what each number measures (selling price, production cost, profit target) and its unit.
    - Do not invent a subject such as "the speaker" for a first-person utterance; leave the subject out instead.
