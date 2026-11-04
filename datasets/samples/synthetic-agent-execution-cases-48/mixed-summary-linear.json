@@ -96,7 +96,6 @@
       "user": "Orbit 개념 요약 좀 보여 주시고, APP-430은 끝났는지도 확인해 줄래요?",
       "expect": {
         "tools": [
-          "project.knowledge_summary",
           "linear.search_issues"
         ],
         "must_mention": [

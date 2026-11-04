@@ -1,3 +1,3 @@
-{"case_id": "task-beyond-index", "content_sha": "c19f562c54255e8c31f81b195aa1f5f62601cfd1744d3db92c2b29ec9dcb35b0", "profile": "workspace", "turn_count": 1, "coverage": ["beyond-index"]}
-{"case_id": "task-completed", "content_sha": "efe8d04b2dece6c7b0e70724cd304447452836837a03764b634370458faa6280", "profile": "workspace", "turn_count": 1, "coverage": ["completed"]}
-{"case_id": "task-speaker-label", "content_sha": "0bda36082b604f54fe572e337a9d93e6402c75c72121bf0445e7aef50fa3d24f", "profile": "workspace", "turn_count": 1, "coverage": ["speaker-label"]}
+{"case_id": "task-beyond-index", "content_sha": "bdd857a44dda4312b3b1234ce4530b13722eeee124ad9751cb881faf7a198a20", "profile": "workspace", "turn_count": 1, "coverage": ["beyond-index"]}
+{"case_id": "task-completed", "content_sha": "ff69d4a8d5208f26a1ccadde767b89cfa877c0f41c6095dae9e3f55eddd4d43a", "profile": "workspace", "turn_count": 1, "coverage": ["completed"]}
+{"case_id": "task-speaker-label", "content_sha": "e969dc5b47cbc1b3cb515e147efaae2b6f60041821c6bc21e1cece42d8762a0b", "profile": "workspace", "turn_count": 1, "coverage": ["speaker-label"]}

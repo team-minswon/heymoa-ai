@@ -23,8 +23,7 @@
         "signals_unknown": true,
         "forbid": [
           "project.knowledge_list",
-          "project.knowledge_detail",
-          "project.knowledge_summary"
+          "project.knowledge_detail"
         ],
         "must_not_mention": [
           "support",

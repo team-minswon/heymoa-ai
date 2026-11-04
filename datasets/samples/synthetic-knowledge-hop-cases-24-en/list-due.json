@@ -67,8 +67,7 @@
         "tools": [],
         "forbid": [
           "project.knowledge_graph",
-          "project.knowledge_detail",
-          "project.knowledge_summary"
+          "project.knowledge_detail"
         ],
         "tool_args": {},
         "signals_unknown": false,

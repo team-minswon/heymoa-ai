@@ -203,9 +203,7 @@
     {
       "user": "Orbit의 개념 요약을 조회해 현재 상태를 알려 주세요. 결과가 있으면 최신 승인 항목과 구분해 방향을 설명해 주세요.",
       "expect": {
-        "tools": [
-          "project.knowledge_summary"
-        ],
+        "tools": [],
         "must_mention": [
           [
             "생성 중",

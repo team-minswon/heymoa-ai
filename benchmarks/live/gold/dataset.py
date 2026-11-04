@@ -65,8 +65,12 @@ def write_gold_datasets(
     sessions: Mapping[str, TranscriptSession],
     release: GoldRelease,
     split: Split,
+    prefix: str = "ami-en",
 ) -> tuple[str, ...]:
-    """정답을 만든 회의(실패한 회의 빼고)를 분할마다 카드·색인·store·정답으로 씁니다. 쓴 이름을 돌려줍니다."""
+    """정답을 만든 회의(실패한 회의 빼고)를 분할마다 카드·색인·store·정답으로 씁니다. 쓴 이름을 돌려줍니다.
+
+    `prefix` 는 `<원천>-<언어>` 입니다. 이름의 언어 조각이 카드의 `language` 줄이 됩니다.
+    """
     usable = [gold for gold in golds if not gold.failed]
     parts = split_by_series((gold.session_id for gold in usable), split)
     names = []
@@ -74,11 +78,11 @@ def write_gold_datasets(
         chosen = [gold for gold in usable if parts[gold.session_id] == part]
         if not chosen:
             continue
-        name = f"ami-en-live-gold-{part}-{len(chosen)}"
+        name = f"{prefix}-live-gold-{part}-{len(chosen)}"
         renamed = {g.session_id: _renamed(sessions[g.session_id], name) for g in chosen}
         _write_store(root / "store" / name, renamed.values(), chosen, release.version)
         _write_index(root, source, name, renamed, part)
-        _write_card(root, source, name, chosen, release, split, part)
+        _write_card(root, source, name, chosen, release, split, part, prefix.rsplit("-", 1)[-1])
         names.append(name)
     return tuple(names)
 
@@ -151,6 +155,7 @@ def _write_card(
     release: GoldRelease,
     split: Split,
     part: str,
+    language: str,
 ) -> None:
     card = yaml.safe_load((root / "cards" / f"{source}.yaml").read_text(encoding="utf-8"))
     ceilings = {family: [g.ceiling(family) for g in golds] for family in Family}
@@ -166,8 +171,12 @@ def _write_card(
         "지문은 `storage upload-dataset` 이 출력합니다",
         "description": (
             f"`{source}` 의 회의 {len(golds)}개에 두 계열이 뽑은 내용 단위 정답을 붙였습니다(APP-1300).\n"
-            "화자는 채널 문자이고 겹친 발화의 끝 시각이 밀려 있어, 내용 처리 성능으로만 읽습니다.\n"
-            "- language: en\n"
+            + (
+                "화자는 채널 문자이고 겹친 발화의 끝 시각이 밀려 있어, 내용 처리 성능으로만 읽습니다.\n"
+                if source.startswith("ami")
+                else ""
+            )
+            + f"- language: {language}\n"
             f"- gold: {release.version} (`gold/{release.version}/units.parquet`)\n"
             f"- gold_families: {release.families}\n"
             f"- gold_prompts: {release.prompts}\n"

@@ -216,15 +216,7 @@ def _agent_read(case: ChatCase, path: str) -> Any:
     return {
         "agendas": {"agendas": []},
         "meeting-review": {"reviewId": "", "noteId": note_id, "reviewVersion": 0, "items": []},
-        "meeting-review/summary": {
-            "noteId": note_id,
-            "status": "NOT_AVAILABLE",
-            "resultVersion": None,
-            "headline": {"text": "요약 없음", "topics": []},
-            "lead": [],
-            "agendas": [],
-            "topics": [],
-        },
+        "meeting-review/summary": _review_summary(case, note_id),
         "tidy-status": {
             "noteId": note_id,
             "hasReview": False,
@@ -234,6 +226,43 @@ def _agent_read(case: ChatCase, path: str) -> Any:
             "incompleteItems": [],
         },
     }[route]
+
+
+_SUMMARY_VERSION = "0000000000001"
+
+
+def _review_summary(case: ChatCase, note_id: str) -> dict[str, Any]:
+    """케이스가 적은 회의 분석을 저장된 검토 요약으로 줍니다. 분석이 없거나 회의 중이면 `NOT_AVAILABLE` 입니다.
+
+    케이스의 분석은 옛 세 칸(개요·결정·할 일)이라, 개요를 한 줄 요약으로, 결정·할 일 줄을 리드 문장으로 옮깁니다.
+    """
+    analysis = case.note_bodies.get(note_id, case.note or {}).get("analysis")
+    if not analysis or case.is_meeting_in_progress(note_id):
+        return {
+            "noteId": note_id,
+            "status": "NOT_AVAILABLE",
+            "resultVersion": None,
+            "headline": None,
+            "lead": [],
+            "agendas": [],
+            "topics": [],
+        }
+    lead = [
+        f"{label}: {line.removeprefix('- ').strip()}"
+        for label, key in (("결정", "decisions"), ("할 일", "actionItems"))
+        for line in str(analysis.get(key) or "").splitlines()
+        if line.strip()
+    ]
+    overview = str(analysis.get("overview") or "").strip()
+    return {
+        "noteId": note_id,
+        "status": "SUCCEEDED",
+        "resultVersion": _SUMMARY_VERSION,
+        "headline": {"text": overview, "topics": []} if overview else None,
+        "lead": [{"text": text, "topics": []} for text in lead],
+        "agendas": [],
+        "topics": [],
+    }
 
 
 def _project(project_id: str) -> dict[str, Any]:

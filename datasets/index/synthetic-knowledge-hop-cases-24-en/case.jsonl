@@ -15,8 +15,8 @@
 {"case_id": "incoming-conflict", "content_sha": "7d10088b2a381e53a40968e32d5c6ef5e880e27e37191c48a05aed25d2158215", "coverage": ["hop1-incoming"], "profile": "workspace", "turn_count": 1}
 {"case_id": "incoming-task-completed", "content_sha": "ddee63c939c07f62c3495c842968a6b3662fe282126b7fb716287e1676770ec4", "coverage": ["hop1-incoming", "kind-filter"], "profile": "workspace", "turn_count": 1}
 {"case_id": "kind-refinement", "content_sha": "227f66d85cfde10f3689dc0b5eacef7e20b870e53cf49840b6e144564d24e486", "coverage": ["kind-filter", "stale-item"], "profile": "workspace", "turn_count": 1}
-{"case_id": "list-assignees", "content_sha": "60c01d5138a4654f3b2b5c43172f087cdc560afd7feee75c227550a6eda82a38", "coverage": ["not-needed"], "profile": "workspace", "turn_count": 1}
-{"case_id": "list-due", "content_sha": "07cc32cfe27f935f62d623019a5c93ccc9ad3bf05123af2e7ad47599b5356307", "coverage": ["not-needed"], "profile": "workspace", "turn_count": 1}
+{"case_id": "list-assignees", "content_sha": "537b650820f8a0545e0076aa2619f75cc8bdf895463abcb7f46d91946886d40d", "coverage": ["not-needed"], "profile": "workspace", "turn_count": 1}
+{"case_id": "list-due", "content_sha": "44d06e997b477225c05b27dbd60babec24b43c723b2a0e4c6cdb17a9296a3e6a", "coverage": ["not-needed"], "profile": "workspace", "turn_count": 1}
 {"case_id": "outgoing-deploy-replacement", "content_sha": "110bfbde7213d70b386e8ea282f3f93211462362dde164a48aabdb31bbf01ea2", "coverage": ["hop1-outgoing", "stale-item"], "profile": "workspace", "turn_count": 1}
 {"case_id": "outgoing-pricing-coexist", "content_sha": "86abe1b8d052423c1452993ba703ba3649ff9fb446b8a32447442517225a72b7", "coverage": ["hop1-outgoing", "kind-filter"], "profile": "workspace", "turn_count": 1}
 {"case_id": "stale-timeout", "content_sha": "64d39433adffb189384b523af6897d2814d24a46044740382d0ac7eb802432e2", "coverage": ["stale-item", "hop1-outgoing"], "profile": "workspace", "turn_count": 1}

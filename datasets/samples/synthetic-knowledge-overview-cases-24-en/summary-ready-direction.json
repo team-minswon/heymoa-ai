@@ -203,14 +203,8 @@
     {
       "user": "Please read Orbit's concept summary and explain the project's direction and what we're not doing this time.",
       "expect": {
-        "tools": [
-          "project.knowledge_summary"
-        ],
-        "tool_args": {
-          "project.knowledge_summary": [
-            "P1"
-          ]
-        },
+        "tools": [],
+        "tool_args": {},
         "must_mention": [
           "monthly",
           "12%",

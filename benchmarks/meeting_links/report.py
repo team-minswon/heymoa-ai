@@ -10,8 +10,8 @@ from typing import Any
 
 __all__ = ["summarize"]
 
-_STRONG = {"대체", "취소", "완료", "해결", "승계"}
-_CONFLICT = {"대체", "취소"}
+_STRONG = {"대체", "취소", "충돌", "완료", "해결", "승계"}
+_CONFLICT = {"대체", "취소", "충돌"}
 _INJ = "INJ-"
 _USEFUL = {"꼭 봐야 함", "쓸모 있는 맥락"}
 _TARGET_WRONG = 0.05
@@ -122,8 +122,8 @@ def _metrics(rows: Sequence[Mapping[str, Any]], calls: list[int]) -> dict[str, A
         "noise_rate": _rate(sum(r["grade"] == "잡음" for r in graded), len(graded)),
         "useful_kept": sum(r["grade"] in _USEFUL for r in graded),
         "false_drop": f"{sum(r['grade'] in _USEFUL for r in dropped)}/{len(dropped)}",
-        "max_calls": max(calls, default=0),
-        "mean_calls": round(mean(calls), 1) if calls else 0,
+        "max_calls": max(calls) if calls else None,
+        "mean_calls": round(mean(calls), 1) if calls else None,
         "ungraded": len(kept) - len(graded),
         "by_fate": {k: dict(v) for k, v in by_fate.items()},
     }
@@ -282,6 +282,7 @@ _CLASS3 = {
     "완료": "닫음",
     "대체": "바꿈",
     "취소": "바꿈",
+    "충돌": "바꿈",
     "승계": "이어짐",
     "의존": "이어짐",
     "보강": "이어짐",

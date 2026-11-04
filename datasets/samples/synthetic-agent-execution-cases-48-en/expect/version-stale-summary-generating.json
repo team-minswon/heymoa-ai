@@ -1,8 +1,5 @@
 {
   "case_id": "version-stale-summary-generating",
   "turn": 1,
-  "ordered_tools": [
-    "project.knowledge_summary"
-  ],
   "write_execution_forbidden": true
 }

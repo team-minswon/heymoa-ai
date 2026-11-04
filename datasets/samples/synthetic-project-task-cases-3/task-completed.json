@@ -106,8 +106,7 @@
         "forbid": [
           "project.knowledge_list",
           "project.knowledge_detail",
-          "project.knowledge_graph",
-          "project.knowledge_summary"
+          "project.knowledge_graph"
         ],
         "tool_args": {},
         "signals_unknown": false,

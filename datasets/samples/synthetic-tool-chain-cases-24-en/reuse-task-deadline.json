@@ -62,7 +62,6 @@
           "project.knowledge_list",
           "project.knowledge_detail",
           "project.knowledge_graph",
-          "project.knowledge_summary",
           "linear.list_teams",
           "linear.list_team_options",
           "linear.search_issues",

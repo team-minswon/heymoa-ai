@@ -41,13 +41,9 @@
           ]
         ],
         "tools": [
-          "project.knowledge_summary",
           "notes.read"
         ],
         "tool_args": {
-          "project.knowledge_summary": [
-            "P1"
-          ],
           "notes.read": [
             "N1"
           ]

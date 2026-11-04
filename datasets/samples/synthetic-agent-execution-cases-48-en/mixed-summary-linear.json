@@ -96,7 +96,6 @@
       "user": "Could you show me the Orbit concept summary and check whether APP-430 is completed?",
       "expect": {
         "tools": [
-          "project.knowledge_summary",
           "linear.search_issues"
         ],
         "must_mention": [

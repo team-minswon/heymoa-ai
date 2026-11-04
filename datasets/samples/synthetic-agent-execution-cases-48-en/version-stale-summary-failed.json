@@ -95,9 +95,7 @@
     {
       "user": "Based on the Orbit concept summary, what is the current pricing direction?",
       "expect": {
-        "tools": [
-          "project.knowledge_summary"
-        ],
+        "tools": [],
         "must_mention": [
           "8%",
           "12%",

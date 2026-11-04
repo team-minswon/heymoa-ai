@@ -95,9 +95,7 @@
     {
       "user": "Could you check the Payguard concept summary and tell me the refund deadline?",
       "expect": {
-        "tools": [
-          "project.knowledge_summary"
-        ],
+        "tools": [],
         "must_mention": [
           "14 days",
           [
