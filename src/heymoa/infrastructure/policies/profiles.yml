@@ -164,11 +164,11 @@ web_search:
 
 # 첫 질문·답으로 채팅 제목을 짓는 자리입니다(APP-1430). 도구 없이 한 줄을 받습니다.
 # 속도가 먼저입니다. 질문만 받고(server 가 답과 나란히 부릅니다) 추론 없이 한 줄을 받습니다.
-# gpt-5.6-luna/none: 허용 provider(openai·azure)의 무보관 엔드포인트가 있는 소형 모델 중 같은 질문 18개×3회에서
-# p50 1.0초·p95 1.7초로 gpt-6-luna(p50 1.0초·p95 2.2초)보다 꼬리가 짧고 제목 품질은 같거나 낫습니다(APP-1450 평가).
+# gpt-6-luna/none: 다른 자리와 같은 모델로 맞춥니다. APP-1450 평가(18개×3회)에서 p50 1.0초·p95 2.2초로
+# gpt-5.6-luna(p95 1.7초)보다 꼬리가 0.5초 길지만 시한 10초 안입니다.
 # 출력 상한 24: 한국어 20자·영어 6단어 제목을 덮습니다. 시한을 넘기거나 결과가 비면 422 이고 server 는 임시 제목을 유지합니다.
 title:
-  model: openai/gpt-5.6-luna
+  model: openai/gpt-6-luna
   effort: none
   prompt: chat/title
   timeout_seconds: 10
