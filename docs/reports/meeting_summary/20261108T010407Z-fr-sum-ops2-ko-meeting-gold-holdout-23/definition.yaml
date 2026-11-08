@@ -1,0 +1,20 @@
+bands: bands-initial.yaml
+bands_reason: null
+baseline: null
+conditions:
+- name: original
+  note_state: null
+  overrides: {}
+  prompts: {}
+criteria: null
+dataset: ops2-ko-meeting-gold-holdout-23
+kind: baseline
+language: ko
+max_cases: null
+max_usd: '2'
+mode: record
+name: fr-sum-ops2-ko-meeting-gold-holdout-23
+needs_index: false
+student: gateway
+variable: prompt
+workflow: meeting_summary

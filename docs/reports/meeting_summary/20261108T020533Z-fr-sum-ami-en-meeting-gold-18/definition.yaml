@@ -1,0 +1,20 @@
+bands: bands-initial.yaml
+bands_reason: null
+baseline: null
+conditions:
+- name: original
+  note_state: null
+  overrides: {}
+  prompts: {}
+criteria: null
+dataset: ami-en-meeting-gold-18
+kind: baseline
+language: en
+max_cases: null
+max_usd: '2'
+mode: record
+name: fr-sum-ami-en-meeting-gold-18
+needs_index: false
+student: gateway
+variable: prompt
+workflow: meeting_summary

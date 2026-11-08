@@ -1,0 +1,22 @@
+bands: bands-initial.yaml
+bands_reason: null
+baseline: null
+conditions:
+- name: c1
+  note_state: null
+  overrides: {}
+  prompts:
+    chat/scoped: chat-prompts/c1-scoped.md
+    explorers/knowledge: chat-prompts/c1-knowledge.md
+criteria: null
+dataset: chat-agent-pool-201-holdout-61
+kind: baseline
+language: ko
+max_cases: null
+max_usd: '1.2'
+mode: record
+name: fr-chat-ko-hold-c1-r1
+needs_index: false
+student: gateway
+variable: prompt
+workflow: chat

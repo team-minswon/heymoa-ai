@@ -1,0 +1,20 @@
+bands: bands-initial.yaml
+bands_reason: null
+baseline: null
+conditions:
+- name: original
+  note_state: null
+  overrides: {}
+  prompts: {}
+criteria: null
+dataset: chat-agent-pool-201-holdout-61
+kind: baseline
+language: ko
+max_cases: null
+max_usd: '1.2'
+mode: record
+name: fr-chat-ko-hold-base-r1
+needs_index: false
+student: gateway
+variable: prompt
+workflow: chat
