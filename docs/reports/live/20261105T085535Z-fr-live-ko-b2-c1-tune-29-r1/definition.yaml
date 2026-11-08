@@ -1,0 +1,32 @@
+bands: bands-initial.yaml
+bands_reason: null
+baseline: null
+conditions:
+- name: ours
+  note_state: null
+  overrides: {}
+  prompts: {}
+- name: c1-window-acceptance
+  note_state: null
+  overrides: {}
+  prompts:
+    live/context: prompts/live-context-c1.md
+criteria:
+  baseline_measured: true
+  decision: 두 회차 평균 핵심 담김 +3%p 이상, 틀린 명제 +1%p 이내, 두 회차 같은 방향이면 보류 셋으로 넘긴다
+  measurable: true
+  metric: 핵심 담김 비율과 틀린 명제 비율
+  n_min: 100
+  question: WINDOW 제안의 BATCH 수락(c1)·자기 계획의 맡음(c2) 규칙이 한국어 운영 회의의 핵심 회수를 올리는가
+  unit: 정답 단위·명제
+dataset: ops-ko-live-gold-tune-29
+kind: comparison
+language: ko
+max_cases: null
+max_usd: '6.0'
+mode: record
+name: fr-live-ko-b2-c1-tune-29-r1
+needs_index: false
+student: gateway
+variable: prompt
+workflow: live

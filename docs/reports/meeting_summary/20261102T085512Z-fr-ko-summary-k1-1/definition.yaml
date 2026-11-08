@@ -1,0 +1,32 @@
+bands: bands-initial.yaml
+bands_reason: null
+baseline:
+  code_rev: 839b65c97e735617c941fc413efe961ba75e5da3
+  lane: meeting_summary
+  run: e009-fr-ko-summary-base-1-2026-11-02-meeting_summary
+conditions:
+- name: k1
+  note_state: null
+  overrides: {}
+  prompts:
+    meeting/meeting-overview: prompts/k1-meeting-overview.md
+criteria:
+  baseline_measured: true
+  decision: 두 회차 모두 회의 정리 등급이 기준선보다 0.3 넘게 오르고 전체 단위 등급이 내려가지 않으며 근거 없는 주장 비율이 1%p
+    넘게 늘지 않을 때 holdout 으로 확인
+  measurable: true
+  metric: 요약 판정 단위(헤드라인·회의 정리·안건) 등급 평균, 회의 정리 등급 평균은 따로 본다
+  n_min: 100
+  question: 회의 정리를 세~다섯 문장으로 넓혀 주요 안건 결과를 담게 하면 회의 정리 등급이 오르는가
+  unit: 판정 단위
+dataset: ops-ko-meeting-gold-tune-29
+kind: comparison
+language: ko
+max_cases: null
+max_usd: '2'
+mode: record
+name: fr-ko-summary-k1-1
+needs_index: false
+student: gateway
+variable: prompt
+workflow: meeting_summary
