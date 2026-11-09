@@ -1,6 +1,15 @@
 from abc import ABC, abstractmethod
+from collections.abc import AsyncGenerator, Collection, Mapping
+from typing import NamedTuple
 
-__all__ = ["TurnStream"]
+__all__ = ["CancelNotice", "TurnStream"]
+
+
+class CancelNotice(NamedTuple):
+    """server 가 취소 키를 세운 뒤 보낸 알림입니다. `cancelled_at_ms` 는 server 시각이고 못 읽으면 `None` 입니다."""
+
+    turn_id: str
+    cancelled_at_ms: int | None
 
 
 class TurnStream(ABC):
@@ -15,5 +24,12 @@ class TurnStream(ABC):
         """
 
     @abstractmethod
-    async def is_cancelled(self, turn_id: str) -> bool:
-        """server 가 이 턴을 중지했나. 사건이 안 오는 동안(모델 대기)의 감시가 봅니다."""
+    async def cancelled_among(self, turn_ids: Collection[str]) -> Mapping[str, int | None]:
+        """주어진 턴 중 server 가 중지한 것을 한 왕복으로 찾습니다. 값은 키를 세운 server 시각(ms)이고
+        시각이 아니면 `None` 입니다. 알림을 놓친 턴을 줍는 주기 확인이 씁니다."""
+
+    @abstractmethod
+    def cancel_notices(self) -> AsyncGenerator[CancelNotice, None]:
+        """취소 알림을 구독해 받는 대로 냅니다. 연결이 끊기면 예외로 끝납니다 — 다시 부르면 다시 구독합니다.
+
+        알림은 at-most-once 입니다. 끊긴 동안의 것은 사라지므로 정본은 취소 키입니다."""

@@ -5,7 +5,7 @@
 """
 
 import asyncio
-from collections.abc import Mapping, Sequence
+from collections.abc import AsyncGenerator, Collection, Mapping, Sequence
 from datetime import datetime
 
 from heymoa.application.dto.live import LiveSnapshotDto, ProposalDto
@@ -35,7 +35,7 @@ from heymoa.application.interfaces.proposal_index import (
     RelatedQueryDto,
     ShortlistQueryDto,
 )
-from heymoa.application.interfaces.turn_stream import TurnStream
+from heymoa.application.interfaces.turn_stream import CancelNotice, TurnStream
 from heymoa.application.services.transcript_indexing_service import TranscriptIndexingService
 from heymoa.domain.entities.chat import ChatTurn
 from heymoa.domain.exceptions import ContextUnavailableError
@@ -247,7 +247,9 @@ class SnapshotShortlistIndex(ProposalIndexReader):
 class Stream(TurnStream):
     """턴 스트림입니다. 쓴 것을 `entries` 에 남기고, `cancelled` 에 든 턴은 중지된 것입니다.
 
-    구현처럼 중지된 턴에는 `append` 가 안 쓰고 거짓입니다. `cancel_checks` 는 따로 물은 횟수입니다.
+    구현처럼 중지된 턴에는 `append` 가 안 쓰고 거짓입니다. `cancel_checks` 는 키를 따로 물은 횟수입니다.
+    `notify(turn_id)` 는 server 의 알림입니다. 알림을 주지 않고 `cancelled` 에만 넣으면 유실된 알림입니다.
+    `drop_listener()` 는 구독 연결을 끊고, `listens` 는 구독을 연 횟수입니다.
     """
 
     def __init__(self, *, breaks: bool = False) -> None:
@@ -255,6 +257,9 @@ class Stream(TurnStream):
         self.cancelled: set[str] = set()
         self.breaks = breaks
         self.cancel_checks = 0
+        self.listens = 0
+        self._notices: asyncio.Queue[CancelNotice | None] = asyncio.Queue()
+        self.listening = asyncio.Event()
 
     async def append(self, turn_id: str, event: str, data: str) -> bool:
         if self.breaks:
@@ -264,9 +269,27 @@ class Stream(TurnStream):
         self.entries.append((turn_id, event, data))
         return True
 
-    async def is_cancelled(self, turn_id: str) -> bool:
+    async def cancelled_among(self, turn_ids: Collection[str]) -> Mapping[str, int | None]:
         self.cancel_checks += 1
-        return turn_id in self.cancelled
+        return {turn_id: None for turn_id in turn_ids if turn_id in self.cancelled}
+
+    async def cancel_notices(self) -> AsyncGenerator[CancelNotice, None]:
+        self.listens += 1
+        self.listening.set()
+        while True:
+            notice = await self._notices.get()
+            if notice is None:
+                self.listening.clear()
+                raise ConnectionError("구독 연결이 끊겼습니다")
+            yield notice
+
+    def notify(self, turn_id: str, cancelled_at_ms: int | None = None) -> None:
+        """키를 세우고 알립니다. server 처럼 키가 먼저입니다."""
+        self.cancelled.add(turn_id)
+        self._notices.put_nowait(CancelNotice(turn_id, cancelled_at_ms))
+
+    def drop_listener(self) -> None:
+        self._notices.put_nowait(None)
 
     def names(self, turn_id: str) -> list[str]:
         return [event for turn, event, _ in self.entries if turn == turn_id]

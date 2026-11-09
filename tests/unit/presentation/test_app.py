@@ -1,4 +1,4 @@
-from collections.abc import AsyncGenerator
+from collections.abc import AsyncGenerator, AsyncIterator
 from contextlib import asynccontextmanager
 from typing import Any
 
@@ -13,6 +13,11 @@ async def test_꺼질_때_큐_받기를_먼저_멈추고_도는_턴을_기다립
     class Turns:
         async def drain(self) -> None:
             order.append("drain")
+
+        @asynccontextmanager
+        async def watching(self) -> AsyncIterator[None]:
+            yield
+            order.append("unwatch")
 
     unused: Any = None
     services = Services(
@@ -33,4 +38,5 @@ async def test_꺼질_때_큐_받기를_먼저_멈추고_도는_턴을_기다립
     async with app.router.lifespan_context(app):
         assert order == []
 
-    assert order == ["stop_intake", "drain", "close"]
+    # 드레인 중에도 사용자 중지가 닿도록 취소 감시는 드레인 뒤에 거둡니다.
+    assert order == ["stop_intake", "drain", "unwatch", "close"]

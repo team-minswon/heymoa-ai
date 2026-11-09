@@ -760,7 +760,7 @@ def _text_events(item: dict[str, Any], index: int) -> Any:
     )
     for number, piece in enumerate(_pieces(text)):
         if number:
-            time.sleep(PIECE_PAUSE_SECONDS)
+            time.sleep(float(_knob("PIECE_PAUSE_SECONDS") or PIECE_PAUSE_SECONDS))
         yield _event("response.output_text.delta", {**where, "delta": piece})
     yield _event("response.output_text.done", {**where, "text": text})
     yield _event(
@@ -783,7 +783,8 @@ def _pieces(text: str) -> list[str]:
 
 
 PIECE_PAUSE_SECONDS = 0.3
-"""ai 가 델타를 묶는 주기(`turn_run_service.DELTA_INTERVAL_SECONDS`)보다 길어야 조각이 따로 나갑니다."""
+"""ai 가 델타를 묶는 주기(`turn_run_service.DELTA_INTERVAL_SECONDS`)보다 길어야 조각이 따로 나갑니다.
+같은 이름 손잡이로 늘리면 조각 사이에 모델이 멈춘 것처럼 보입니다 — 중지 짝 검사가 씁니다."""
 
 
 def _event(name: str, data: dict[str, Any]) -> str:

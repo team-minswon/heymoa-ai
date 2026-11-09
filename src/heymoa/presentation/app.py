@@ -30,12 +30,13 @@ def create_app(open_services: Open, *, lab_routes: bool = False) -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
-        async with open_services() as services:
+        async with open_services() as services, services.turns.watching():
             setattr(app.state, STATE_KEY, services)
             yield
             # uvicorn 이 리스닝 소켓을 닫은 뒤입니다. 도는 턴을 마쳐야 자원을 닫을 수 있습니다.
             # 상한은 `TurnRunService` 가 정책(`chat_drain`)으로 갖습니다. 넘긴 턴은 종료 프레임을 쓰고 취소합니다.
             # 그동안 큐에서 새 분석을 받으면 꺼지는 태스크가 쥐게 되니 받기부터 멈춥니다.
+            # 드레인 중에도 사용자 중지가 닿도록 취소 감시는 드레인을 마친 뒤 거둡니다.
             services.stop_intake()
             await services.turns.drain()
 

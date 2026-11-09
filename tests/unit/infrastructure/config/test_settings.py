@@ -58,6 +58,7 @@ ENV_NAMES = {
     "VALKEY_SOCKET_TIMEOUT_SECONDS",
     "VALKEY_CONNECT_TIMEOUT_SECONDS",
     "VALKEY_HEALTH_CHECK_SECONDS",
+    "TURN_CANCEL_SWEEP_SECONDS",
 }
 """배포와 `.env.example`이 아는 이름 전부입니다. 여기서 빠지면 운영 설정이 조용히 무시됩니다."""
 

@@ -1,7 +1,8 @@
 """채팅 턴의 중지 지연·끝난 이유·실행 중 턴 수 지표(APP-880). 관측자는 진짜, 스트림은 대역입니다."""
 
 import asyncio
-from collections.abc import AsyncGenerator
+import time
+from collections.abc import AsyncGenerator, Collection, Mapping
 from typing import Any
 
 import pytest
@@ -52,6 +53,18 @@ class _Metrics:
     def stop_lags(self) -> int:
         return sum(point.count for point in self._points("heymoa.chat.turn.stop_lag"))
 
+    def detect_lags(self) -> dict[str, int]:
+        return {
+            point.attributes["path"]: point.count
+            for point in self._points("heymoa.chat.turn.cancel_detect_lag")
+        }
+
+    def watch_failures(self) -> dict[str, int]:
+        return {
+            point.attributes["path"]: int(point.value)
+            for point in self._points("heymoa.chat.turn.cancel_watch_failure")
+        }
+
 
 @pytest.fixture
 def metrics() -> _Metrics:
@@ -70,29 +83,46 @@ async def _settled(runs: TurnRunService) -> None:
 
 def _runs(stream: Stream, metrics: _Metrics, **options: Any) -> TurnRunService:
     options.setdefault("turn_timeout_seconds", 60.0)
-    return TurnRunService(stream, _wire, watch_seconds=0.01, observer=metrics.observer, **options)
+    options.setdefault("sweep_seconds", 0.01)
+    return TurnRunService(stream, _wire, observer=metrics.observer, **options)
 
 
 def test_시작_직후_모든_끝난_이유와_감시_실패가_0_으로_보인다(metrics: _Metrics) -> None:
     assert metrics.ends() == dict.fromkeys(TURN_END_REASONS, 0)
-    assert metrics.value("heymoa.chat.turn.cancel_watch_failure") == 0
+    assert metrics.watch_failures() == {"notify": 0, "sweep": 0}
     assert metrics.value("heymoa.chat.turn.running") == 0
 
 
-async def test_중지를_보내면_중단_지연이_기록되고_stopped_watch_가_오른다(
-    metrics: _Metrics,
-) -> None:
+async def test_알림으로_중지하면_stopped_notify_와_두_지연이_남는다(metrics: _Metrics) -> None:
+    stream = Stream()
+    runs = _runs(stream, metrics, sweep_seconds=60.0)
+
+    async with runs.watching():
+        runs.start(_stalled(), turn_id=TURN, chat_id=CHAT)
+        while not stream.entries:  # noqa: ASYNC110
+            await asyncio.sleep(0)
+        stream.notify(TURN, int(time.time() * 1000))
+        await asyncio.wait_for(_settled(runs), timeout=1)
+
+    assert metrics.stop_lags() == 1
+    assert metrics.detect_lags() == {"notify": 1}
+    assert metrics.ends()["stopped_notify"] == 1
+
+
+async def test_알림을_놓치면_주기_확인이_stopped_sweep_으로_끊는다(metrics: _Metrics) -> None:
+    """키 값이 시각이 아니면(옛 server 의 `1`) 감지 지연은 안 남깁니다."""
     stream = Stream()
     runs = _runs(stream, metrics)
 
-    runs.start(_stalled(), turn_id=TURN, chat_id=CHAT)
-    while not stream.entries:  # noqa: ASYNC110
-        await asyncio.sleep(0)
-    stream.cancelled.add(TURN)
-    await asyncio.wait_for(_settled(runs), timeout=1)
+    async with runs.watching():
+        runs.start(_stalled(), turn_id=TURN, chat_id=CHAT)
+        while not stream.entries:  # noqa: ASYNC110
+            await asyncio.sleep(0)
+        stream.cancelled.add(TURN)
+        await asyncio.wait_for(_settled(runs), timeout=1)
 
-    assert metrics.stop_lags() == 1
-    assert metrics.ends()["stopped_watch"] == 1
+    assert metrics.ends()["stopped_sweep"] == 1
+    assert metrics.detect_lags() == {}
 
 
 async def test_쓰기가_먼저_중지를_알면_stopped_write_이고_지연은_안_남긴다(
@@ -101,7 +131,7 @@ async def test_쓰기가_먼저_중지를_알면_stopped_write_이고_지연은_
     stream = Stream()
     stream.cancelled.add(TURN)
     runs = TurnRunService(
-        stream, _wire, watch_seconds=60.0, turn_timeout_seconds=60.0, observer=metrics.observer
+        stream, _wire, sweep_seconds=60.0, turn_timeout_seconds=60.0, observer=metrics.observer
     )
 
     runs.start(_stalled(), turn_id=TURN, chat_id=CHAT)
@@ -135,16 +165,17 @@ async def _one() -> AsyncGenerator[TurnEvent, None]:
     yield TurnFinished("m", "가")
 
 
-async def test_취소_키_조회가_실패하면_감시_실패가_오른다(metrics: _Metrics) -> None:
+async def test_취소_키_조회가_실패하면_주기_확인_실패가_오른다(metrics: _Metrics) -> None:
     class _Blind(Stream):
-        async def is_cancelled(self, turn_id: str) -> bool:
+        async def cancelled_among(self, turn_ids: Collection[str]) -> Mapping[str, int | None]:
             raise ConnectionError("Valkey")
 
     runs = _runs(_Blind(), metrics, turn_timeout_seconds=0.1)
-    runs.start(_stalled(), turn_id=TURN, chat_id=CHAT)
-    await asyncio.wait_for(_settled(runs), timeout=1)
+    async with runs.watching():
+        runs.start(_stalled(), turn_id=TURN, chat_id=CHAT)
+        await asyncio.wait_for(_settled(runs), timeout=1)
 
-    assert (metrics.value("heymoa.chat.turn.cancel_watch_failure") or 0) >= 1
+    assert metrics.watch_failures()["sweep"] >= 1
 
 
 async def test_동시_턴을_돌리면_실행_중_턴_수가_입장_수와_같고_상한이_보인다(
