@@ -63,9 +63,14 @@ def _logs(service: str, since: str) -> str:
     return done.stdout
 
 
-def _await_stop(turn_id: str, since: str, timeout: float) -> tuple[str, float]:
-    """ai 가 이 턴을 끊었다고 남긴 길과 걸린 시간입니다. 기한 안에 안 끊기면 실패입니다."""
-    started = time.monotonic()
+def _await_stop(
+    turn_id: str, since: str, timeout: float, started: float | None = None
+) -> tuple[str, float]:
+    """ai 가 이 턴을 끊었다고 남긴 길과 `started`(기본은 지금)부터 그 로그를 본 때까지입니다.
+
+    로그를 다시 읽는 간격(0.1초)과 `docker compose logs` 호출 시간이 더해지므로 실제 지연보다 깁니다.
+    기한 안에 안 끊기면 실패입니다."""
+    started = time.monotonic() if started is None else started
     while time.monotonic() - started < timeout:
         for line in _logs("ai", since).splitlines():
             if f"turn_id={turn_id}" in line and "중지를 보고 턴을 끊었습니다" in line:
@@ -104,18 +109,35 @@ def _start_turn(server_api: Callable[..., tuple[int, Any]]) -> tuple[str, str]:
     return chat, turn
 
 
+def _cancel_by_user(
+    server_api: Callable[..., tuple[int, Any]], *, attempts: int = 2
+) -> tuple[str, str, float]:
+    """턴을 보내고 server 공개 API 로 중지합니다. 시계는 중지 요청 **전에** 켭니다.
+
+    server 의 `SET` 과 `PUBLISH` 사이(1ms 안팎)에 주기 확인의 조회가 끝나면 정상적으로 `sweep` 이 먼저 끊습니다.
+    알림 경로를 보려는 시험이라 그때는 한 번 더 돌립니다 — 두 번 연달아 겹칠 일은 사실상 없습니다."""
+    for _ in range(attempts):
+        chat, turn = _start_turn(server_api)
+        since = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() - 1))
+        started = time.monotonic()
+        status, _ = server_api("POST", f"/v1/agent-chats/{chat}/turns/{turn}/cancel")
+        assert status in (200, 202, 204)
+        path, seconds = _await_stop(turn, since, timeout=10, started=started)
+        if path == "notify":
+            return turn, since, seconds
+    raise AssertionError(f"{attempts}번 모두 알림보다 주기 확인이 먼저 끊었습니다")
+
+
 def test_사용자가_중지하면_server_알림으로_ai_가_바로_끊는다(
     seeded: None, stalled_model: None, server_api: Callable[..., tuple[int, Any]]
 ) -> None:
-    chat, turn = _start_turn(server_api)
-    since = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() - 1))
+    turn, since, seconds = _cancel_by_user(server_api)
 
-    status, _ = server_api("POST", f"/v1/agent-chats/{chat}/turns/{turn}/cancel")
-    path, seconds = _await_stop(turn, since, timeout=10)
-
-    assert status in (200, 202, 204)
-    # 알림은 왕복 하나라 주기 확인(3초)보다 훨씬 빠릅니다. 1초는 로그 수집 여유입니다.
-    assert (path, seconds < 1.5) == ("notify", True), (path, seconds)
+    # 중지 요청부터 ai 가 끊었다는 로그를 본 때까지입니다. 주기 확인 간격(3초)보다 훨씬 짧아야 합니다.
+    assert seconds < 1.5, seconds
+    value = _exec("valkey", "valkey-cli", "GET", f"heymoa:turn:{turn}:cancel").strip()
+    assert value.isdigit() and int(value) > 10**12, value
+    assert "취소 알림 발행 실패" not in _logs("server", since)
     value = _exec("valkey", "valkey-cli", "GET", f"heymoa:turn:{turn}:cancel").strip()
     assert value.isdigit() and int(value) > 10**12, value
     assert "취소 알림 발행 실패" not in _logs("server", since)
@@ -149,10 +171,5 @@ def test_구독을_끊어도_다시_붙어_다음_중지는_알림으로_끊는�
     else:
         raise AssertionError("ai 가 구독을 다시 붙이지 않았습니다")
 
-    chat, turn = _start_turn(server_api)
-    since = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() - 1))
-    server_api("POST", f"/v1/agent-chats/{chat}/turns/{turn}/cancel")
-    path, _ = _await_stop(turn, since, timeout=10)
-
-    assert path == "notify"
+    _cancel_by_user(server_api)
     assert "취소 알림 구독이 끊겨 다시 붙습니다" in _logs("ai", "5m")
