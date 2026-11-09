@@ -243,6 +243,8 @@ def _series(args: argparse.Namespace) -> list[Series]:
     for s in found:
         for m in s.meetings:
             _SERIES_OF[m.inputs.meeting_id] = s
+    if getattr(args, "max_meetings", 0):
+        found = [replace(s, meetings=s.meetings[: args.max_meetings]) for s in found]
     if getattr(args, "series", ""):
         wanted = args.series.split(",")
         return [s for s in found if s.id in wanted]
@@ -332,7 +334,13 @@ async def _generate(args: argparse.Namespace) -> None:
     )
     (out / "agendas.json").write_text(
         json.dumps(
-            {"series": [s.id for s in series], "agendas": saved}, ensure_ascii=False, indent=1
+            {
+                "series": [s.id for s in series],
+                "max_meetings": args.max_meetings,
+                "agendas": saved,
+            },
+            ensure_ascii=False,
+            indent=1,
         ),
         "utf-8",
     )
@@ -342,6 +350,7 @@ async def _generate(args: argparse.Namespace) -> None:
 async def _relink(args: argparse.Namespace) -> None:
     raw = json.loads((args.run / "agendas.json").read_text("utf-8"))
     args.series = ",".join(raw["series"])
+    args.max_meetings = raw.get("max_meetings", 0)
     series = _series(args)
     saved: _Saved = raw["agendas"]
     await _run_variant(
@@ -358,6 +367,7 @@ async def _relink(args: argparse.Namespace) -> None:
 async def _judge(args: argparse.Namespace) -> None:
     raw = json.loads((args.run / "agendas.json").read_text("utf-8"))
     args.series = ",".join(raw["series"])
+    args.max_meetings = raw.get("max_meetings", 0)
     saved: _Saved = raw["agendas"]
     codex = CodexRegistry("gpt-6-sol", effort="medium")
     gates = {"codex": asyncio.Semaphore(2), "sonnet": asyncio.Semaphore(2)}
@@ -438,6 +448,9 @@ def _args() -> argparse.Namespace:
     gen.add_argument("--sources", default="")
     gen.add_argument("--series", default="", help="묶음 id 를 쉼표로. 주면 분할·원천을 무시합니다")
     gen.add_argument("--max-series", type=int, default=0)
+    gen.add_argument(
+        "--max-meetings", type=int, default=0, help="묶음마다 앞에서부터 이만큼만 돌립니다"
+    )
     gen.add_argument("--concurrency", type=int, default=3)
     gen.add_argument("--overrides", type=Path, default=None)
     for name in ("judge", "relink", "score"):
