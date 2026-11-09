@@ -1004,3 +1004,41 @@ async def test_watching_을_나가면_감시_태스크가_남지_않는다(strea
         await stream.listening.wait()
 
     assert not [t for t in asyncio.all_tasks() if t.get_name().startswith("turn-cancel:")]
+
+
+async def test_중지로_정리하는_중에_종료가_또_취소하면_그_취소는_올린다(stream: Stream) -> None:
+    """사용자 중지 표식만 보고 삼키면 종료가 낸 취소가 묻혀 태스크가 「끝났다」로 남습니다."""
+    source = _Source([])
+    runs = _noticed(stream)
+    async with runs.watching():
+        await stream.listening.wait()
+        runs.start(_slow_cleanup(source, 0.3), turn_id=TURN, chat_id=CHAT)
+        await _first_frame(stream)
+        run = next(task for task in asyncio.all_tasks() if task.get_name() == f"turn:{TURN}")
+
+        stream.notify(TURN)
+        while not run.cancelling():  # noqa: ASYNC110
+            await asyncio.sleep(0)
+        await asyncio.sleep(0.05)  # 중지가 정리를 시작했습니다
+        run.cancel()  # 종료가 같은 태스크를 또 취소합니다
+        await asyncio.wait({run}, timeout=2)
+
+    assert run.cancelled()
+
+
+async def test_끝난_턴은_등록부에서_빠지고_같은_턴의_재개도_알림으로_끊긴다(stream: Stream) -> None:
+    """승인 뒤 재개는 같은 턴 id 로 새 실행입니다. 앞 실행이 뒤 실행의 자리를 지우면 알림이 안 닿습니다."""
+    runs = _noticed(stream)
+    async with runs.watching():
+        await stream.listening.wait()
+        runs.start(_Source([TurnFinished("m", "가")]).events(), turn_id=TURN, chat_id=CHAT)
+        await _settled(runs)
+        assert not runs._running  # noqa: SLF001
+
+        resumed = _Source([])
+        runs.start(_stalled(resumed), turn_id=TURN, chat_id=CHAT)
+        await _first_frame(stream)
+        stream.notify(TURN)
+        await asyncio.wait_for(_settled(runs), timeout=0.5)
+
+    assert resumed.closed and not runs._running  # noqa: SLF001

@@ -6,6 +6,7 @@ server 가 `XRANGE` 로 읽는 모양(필드 둘, 순서, TTL)이 계약이라 �
 
 import asyncio
 from collections.abc import AsyncIterator
+from contextlib import suppress
 
 import pytest
 import redis.asyncio as valkey
@@ -94,8 +95,15 @@ async def test_조용한_채널에서도_구독이_명령_상한에_끊기지_�
     notices = stream.cancel_notices()
     try:
         first = asyncio.ensure_future(anext(notices))
-        while await client.pubsub_numsub(CANCEL_CHANNEL) == [(CANCEL_CHANNEL, 0)]:  # noqa: ASYNC110
-            await asyncio.sleep(0.05)
+
+        async def subscribed() -> None:
+            # 구독이 실패하면 `first` 가 먼저 끝납니다. 그 예외를 그대로 드러냅니다.
+            while await client.pubsub_numsub(CANCEL_CHANNEL) == [(CANCEL_CHANNEL, 0)]:  # noqa: ASYNC110
+                if first.done():
+                    first.result()
+                await asyncio.sleep(0.05)
+
+        await asyncio.wait_for(subscribed(), timeout=3)
         await asyncio.sleep(0.8)  # 명령 상한보다 길게 조용합니다
         await client.publish(CANCEL_CHANNEL, "깨진 본문")
         await client.publish(
@@ -104,6 +112,9 @@ async def test_조용한_채널에서도_구독이_명령_상한에_끊기지_�
 
         assert await asyncio.wait_for(first, timeout=3) == CancelNotice(TURN_ID, 1762675200000)
     finally:
+        first.cancel()
+        with suppress(asyncio.CancelledError, StopAsyncIteration):
+            await first
         await notices.aclose()
         await strict.aclose()
 

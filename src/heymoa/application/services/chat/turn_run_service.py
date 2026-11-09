@@ -47,8 +47,9 @@ __all__ = [
 logger = logging.getLogger(__name__)
 
 CANCEL_SWEEP_SECONDS = 3.0
-"""이 프로세스가 도는 턴들의 취소 키를 한 번에 보는 간격입니다. 평소 중지는 알림이 바로 닿고, 이 주기는
-구독이 끊긴 동안 사라진 알림을 줍습니다. 사건이 안 오는 동안(LLM 대기)에도 중지가 닿습니다."""
+"""이 프로세스가 도는 턴들의 취소 키를 한 번에 보는 **간격**입니다(조회가 끝난 뒤부터 잽니다). 평소 중지는
+알림이 바로 닿고, 이 주기는 구독이 끊긴 동안 사라진 알림을 줍습니다. 감지 상한이 아닙니다 — 조회가
+느리거나 실패하면 그만큼 늦고, 그동안에는 프레임을 쓸 때마다 보는 키 확인이 더 쓰지 않게 막습니다."""
 
 _RELISTEN_SECONDS = (0.5, 30.0)
 """구독이 끊겼을 때 다시 붙기 전에 쉬는 시간의 처음과 상한입니다. 실패가 이어지면 두 배씩 늘립니다."""
@@ -283,7 +284,8 @@ class TurnRunService:
                 self._observer.ended("lease_lost")
                 raise
             stop = self._stopping.get(run)
-            if stop is not None:
+            # 중지가 낸 취소 하나뿐일 때만 삼킵니다. 정리 중에 종료가 또 취소했으면 그 취소는 올립니다.
+            if stop is not None and run.cancelling() <= 1:
                 logger.info("중지를 보고 턴을 끊었습니다: turn_id=%s path=%s", turn_id, stop.path)
                 self._observer.ended("stopped_notify" if stop.path == "notify" else "stopped_sweep")
                 self._observer.stopped(asyncio.get_running_loop().time() - stop.seen)
@@ -390,7 +392,7 @@ class TurnRunService:
             pause = min(pause * 2, ceiling)
 
     async def _sweep(self) -> None:
-        """도는 턴들의 취소 키를 한 번에 봅니다. 알림이 사라져도 이 주기 안에 중지가 닿습니다."""
+        """도는 턴들의 취소 키를 한 번에 봅니다. 알림이 사라져도 다음 조회에서 중지가 닿습니다."""
         while True:
             await asyncio.sleep(self._sweep_seconds)
             turn_ids = list(self._running)

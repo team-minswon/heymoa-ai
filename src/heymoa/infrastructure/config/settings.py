@@ -149,7 +149,8 @@ class StreamSettings(EnvSettings):
     """이만큼 쉰 연결은 쓰기 전에 살아 있는지 봅니다. 중간 장비가 조용히 버린 연결을 거릅니다."""
 
     cancel_sweep_seconds: float = Field(default=3.0, gt=0, alias="TURN_CANCEL_SWEEP_SECONDS")
-    """도는 턴들의 취소 키를 한 번에 보는 간격입니다. 취소 알림이 사라졌을 때 중지가 닿는 상한입니다."""
+    """도는 턴들의 취소 키를 한 번에 보는 간격입니다. 취소 알림이 사라졌을 때 이 간격마다 다시 봅니다.
+    조회 시간은 따로 들어 감지 상한은 아닙니다."""
 
 
 class RuntimeSettings(EnvSettings):
