@@ -1,6 +1,6 @@
 """연결 지도 지표가 정의서대로 엉뚱한 연결·끊김·건너뜀·애매를 가르는가. 모델은 부르지 않습니다."""
 
-from benchmarks.meeting_links.agenda_map_score import latest, score, wilson
+from benchmarks.meeting_links.agenda_map_score import latest, score, wilson, without_failed
 
 
 def _answer(same: list[str], previous: str | None) -> dict[str, object]:
@@ -68,3 +68,9 @@ def test_가장_늦은_안건이_바로_앞_단계다() -> None:
 def test_wilson_구간은_비율을_감싼다() -> None:
     low, high = wilson(8, 10)
     assert low < 0.8 < high
+
+
+def test_failed_meetings_are_left_out_of_scoring() -> None:
+    kept = without_failed([{"key": "m1#1"}, {"key": "m2#1"}], [{"meeting": "m1", "error": "x"}])
+
+    assert [j["key"] for j in kept] == ["m2#1"]

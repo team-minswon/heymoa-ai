@@ -30,7 +30,7 @@ from benchmarks.experiment.overrides import apply_overrides
 from benchmarks.meeting.cases import MeetingCase
 from benchmarks.meeting.run import analyze_meeting
 from benchmarks.meeting_links.agenda_map_judge import judge_meeting
-from benchmarks.meeting_links.agenda_map_score import score
+from benchmarks.meeting_links.agenda_map_score import score, without_failed
 from benchmarks.meeting_links.codex import CodexRegistry
 from benchmarks.meeting_links.data import (
     EXPERIMENT_HOME,
@@ -178,6 +178,7 @@ def _generate_step(
                 "key": agenda_key(mid, s.ordinal),
                 "ordinal": s.ordinal,
                 "title": s.title,
+                "link_title": None if (s.ref or "").startswith("split-") else s.title,
                 "members": [ids[m.id] for m in s.members],
             }
             for s in summary.sections
@@ -208,6 +209,8 @@ def _relink_step(
         meeting: Meeting, inputs: MeetingInputDto
     ) -> tuple[list[dict[str, Any]], _Links]:
         sections = saved[meeting.inputs.meeting_id]
+        # 운영의 안건 연결은 실시간 확정 제목을 보므로 요약 제목을 씁니다. 개수로 잘라 만든 안건이면
+        # 제품 생성 때는 제목이 없었으니(`link_title`) product 연결과는 입력이 다릅니다.
         segments = tuple(
             AgendaSegment(
                 s["title"],
@@ -419,8 +422,11 @@ def _score(args: argparse.Namespace) -> None:
         "|---|---|---|---|---|---|---|---|---|",
     ]
     for variant in args.variants.split(","):
-        links = json.loads((args.run / f"links-{variant}.json").read_text("utf-8"))["links"]
-        report[variant] = score(judgments, links)
+        saved = json.loads((args.run / f"links-{variant}.json").read_text("utf-8"))
+        kept = without_failed(judgments, saved.get("errors", []))
+        if dropped := len(judgments) - len(kept):
+            print(f"{variant}: 연결이 실패한 회의의 안건 {dropped}개를 채점에서 뺐습니다")
+        report[variant] = score(kept, saved["links"])
         for group, m in sorted(report[variant].items(), key=lambda kv: kv[0] != "전체"):
             lines.append(
                 f"| {variant} | {group} | {m['agendas']} | {_pct(m['ambiguous_rate'])} | {m.get('linked', 0)} | "

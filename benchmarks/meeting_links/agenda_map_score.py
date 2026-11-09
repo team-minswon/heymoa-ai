@@ -10,7 +10,7 @@ from collections import defaultdict
 from collections.abc import Iterable, Mapping, Sequence
 from typing import Any
 
-__all__ = ["JUDGES", "latest", "score", "wilson"]
+__all__ = ["JUDGES", "latest", "score", "wilson", "without_failed"]
 
 JUDGES = ("codex", "sonnet")
 _Z = 1.96
@@ -87,3 +87,11 @@ def _rate(hits: int, total: int) -> dict[str, Any]:
         "value": hits / total if total else None,
         "ci": [low, high],
     }
+
+
+def without_failed(
+    judgments: Sequence[Mapping[str, Any]], errors: Sequence[Mapping[str, Any]]
+) -> list[Mapping[str, Any]]:
+    """연결 호출이 실패한 회의의 안건을 뺍니다. 실패를 미연결로 세면 회수가 제품 판단 실패처럼 내려갑니다."""
+    failed = {e["meeting"] for e in errors}
+    return [j for j in judgments if j["key"].rsplit("#", 1)[0] not in failed]
