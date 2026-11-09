@@ -21,8 +21,10 @@ __all__ = [
     "Origin",
     "SpokenLine",
     "TranscriptSession",
+    "case_id_of",
     "load_sessions",
     "load_store_sessions",
+    "sample_file_name",
     "session_origin",
 ]
 
@@ -165,16 +167,18 @@ def _from_samples(
     expected_sha256: dict[str, str] | None = None,
 ) -> Iterator[TranscriptSession]:
     paths = (
-        tuple(folder / f"{case_id}.json" for case_id in case_ids)
+        tuple(folder / sample_file_name(case_id) for case_id in case_ids)
         if case_ids is not None
         else tuple(sorted(folder.glob("*.json")))
     )
     for path in paths:
         body = path.read_bytes()
         if expected_sha256 is not None and hashlib.sha256(body).hexdigest() != expected_sha256.get(
-            path.stem
+            case_id_of(path)
         ):
-            raise ValueError(f"candidate grading transcript bytes SHA가 다릅니다: {path.stem}")
+            raise ValueError(
+                f"candidate grading transcript bytes SHA가 다릅니다: {case_id_of(path)}"
+            )
         yield TranscriptSession.model_validate_json(body)
 
 
@@ -207,3 +211,13 @@ def _from_store(folder: Path) -> Iterator[TranscriptSession]:
 def _line_of(row: dict[str, object]) -> dict[str, object]:
     line = {name: row[name] for name in ("sequence", "speaker", "text", "finalized_after_ms")}
     return line | {"source_sequence": row.get("source_sequence")}
+
+
+def sample_file_name(case_id: str) -> str:
+    """케이스 id 의 샘플 파일 이름입니다. 공개 회의록 id 의 `/` 가 하위 폴더로 읽히지 않게 `%2F` 로 씁니다."""
+    return case_id.replace("/", "%2F") + ".json"
+
+
+def case_id_of(path: Path) -> str:
+    """샘플 파일 이름에서 케이스 id 를 되돌립니다."""
+    return path.stem.replace("%2F", "/")
