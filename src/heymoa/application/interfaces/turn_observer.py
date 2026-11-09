@@ -1,14 +1,28 @@
 from collections.abc import Callable
 from typing import Literal, get_args
 
-__all__ = ["TURN_END_REASONS", "TurnEnd", "TurnObserver"]
+__all__ = ["STOP_PATHS", "TURN_END_REASONS", "StopPath", "TurnEnd", "TurnObserver"]
 
 type TurnEnd = Literal[
-    "completed", "stopped_watch", "stopped_write", "failed", "timeout", "drain_cut", "lease_lost"
+    "completed",
+    "stopped_notify",
+    "stopped_sweep",
+    "stopped_write",
+    "failed",
+    "timeout",
+    "drain_cut",
+    "lease_lost",
 ]
-"""턴이 끝난 이유입니다. 지표 라벨이 되므로 닫힌 집합으로 둡니다."""
+"""턴이 끝난 이유입니다. 지표 라벨이 되므로 닫힌 집합으로 둡니다.
+
+`stopped_notify` 는 취소 알림으로, `stopped_sweep` 은 주기 확인으로 중지를 본 턴입니다(PRO-72)."""
 
 TURN_END_REASONS: tuple[str, ...] = get_args(TurnEnd.__value__)
+
+type StopPath = Literal["notify", "sweep"]
+"""중지를 알게 된 길입니다. 알림(가속)과 취소 키 주기 확인(정본)입니다."""
+
+STOP_PATHS: tuple[str, ...] = get_args(StopPath.__value__)
 
 
 class TurnObserver:
@@ -24,7 +38,10 @@ class TurnObserver:
         """턴 하나가 끝났습니다."""
 
     def stopped(self, lag_seconds: float) -> None:
-        """감시가 취소 키를 본 때부터 턴이 취소로 풀려 끝난 때까지입니다."""
+        """중지를 본 때부터 턴이 취소로 풀려 끝난 때까지입니다."""
 
-    def watch_failed(self) -> None:
-        """취소 키 조회가 예외로 실패했습니다."""
+    def detected(self, path: StopPath, lag_seconds: float) -> None:
+        """server 가 취소 키를 세운 때부터 이 프로세스가 중지를 본 때까지입니다. 두 시계의 차이가 섞입니다."""
+
+    def watch_failed(self, path: StopPath) -> None:
+        """취소 알림 구독 또는 취소 키 주기 조회가 예외로 실패했습니다."""

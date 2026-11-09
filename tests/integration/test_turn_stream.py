@@ -10,7 +10,9 @@ from collections.abc import AsyncIterator
 import pytest
 import redis.asyncio as valkey
 
+from heymoa.application.interfaces.turn_stream import CancelNotice
 from heymoa.infrastructure.persistence.turn_stream import (
+    CANCEL_CHANNEL,
     ValkeyTurnStream,
     cancel_key,
     stream_key,
@@ -70,14 +72,40 @@ async def test_두_번째_append_가_TTL_을_다시_건다(
     assert await client.ttl(stream_key(TURN_ID)) > 5
 
 
-async def test_취소_키가_없으면_거짓이다(stream: ValkeyTurnStream) -> None:
-    assert await stream.is_cancelled(TURN_ID) is False
+async def test_취소_키가_선_턴만_server_시각과_함께_돌려준다(
+    stream: ValkeyTurnStream, client: valkey.Redis
+) -> None:
+    """옛 server 의 값 `1` 도 취소입니다. 시각이 아니라 지연만 못 잽니다."""
+    await client.set(cancel_key(TURN_ID), "1762675200000", ex=TTL_SECONDS)
+    await client.set(cancel_key("0K9TURN000002"), "1", ex=TTL_SECONDS)
+
+    found = await stream.cancelled_among([TURN_ID, "0K9TURN000002", "0K9TURN000003"])
+
+    assert found == {TURN_ID: 1762675200000, "0K9TURN000002": None}
+    assert await stream.cancelled_among([]) == {}
 
 
-async def test_취소_키를_세우면_참이다(stream: ValkeyTurnStream, client: valkey.Redis) -> None:
-    await client.set(cancel_key(TURN_ID), "1", ex=TTL_SECONDS)
+async def test_조용한_채널에서도_구독이_명령_상한에_끊기지_않고_알림을_받는다(
+    valkey_url: str, client: valkey.Redis
+) -> None:
+    """운영 풀은 명령 상한(`socket_timeout`)이 있습니다. 구독 대기가 그 상한에 걸리면 알림을 못 받습니다."""
+    strict = valkey.Redis.from_url(valkey_url, decode_responses=True, socket_timeout=0.3)
+    stream = ValkeyTurnStream(strict, ttl_seconds=TTL_SECONDS, maxlen=20_000)
+    notices = stream.cancel_notices()
+    try:
+        first = asyncio.ensure_future(anext(notices))
+        while await client.pubsub_numsub(CANCEL_CHANNEL) == [(CANCEL_CHANNEL, 0)]:  # noqa: ASYNC110
+            await asyncio.sleep(0.05)
+        await asyncio.sleep(0.8)  # 명령 상한보다 길게 조용합니다
+        await client.publish(CANCEL_CHANNEL, "깨진 본문")
+        await client.publish(
+            CANCEL_CHANNEL, '{"turnId":"0K9TURN000001","cancelledAt":1762675200000}'
+        )
 
-    assert await stream.is_cancelled(TURN_ID) is True
+        assert await asyncio.wait_for(first, timeout=3) == CancelNotice(TURN_ID, 1762675200000)
+    finally:
+        await notices.aclose()
+        await strict.aclose()
 
 
 async def test_append_는_쓰면_참이다(stream: ValkeyTurnStream) -> None:

@@ -7,7 +7,13 @@ from functools import wraps
 from opentelemetry import metrics
 from opentelemetry.metrics import CallbackOptions, Meter, Observation
 
-from heymoa.application.interfaces.turn_observer import TURN_END_REASONS, TurnEnd, TurnObserver
+from heymoa.application.interfaces.turn_observer import (
+    STOP_PATHS,
+    TURN_END_REASONS,
+    StopPath,
+    TurnEnd,
+    TurnObserver,
+)
 
 __all__ = ["ChatTurnObserver"]
 
@@ -33,7 +39,9 @@ class ChatTurnObserver(TurnObserver):
         self._running: Callable[[], int] = lambda: 0
         self._capacity: int | None = None
         self._stop_lag = meter.create_histogram("heymoa.chat.turn.stop_lag", unit="ms")
-        """취소 키를 본 때부터 생성이 멈춘 때까지입니다. 감시 주기만큼의 대기는 안 들어갑니다."""
+        """중지를 본 때부터 생성이 멈춘 때까지입니다. 알아채기까지의 대기는 `cancel_detect_lag` 입니다."""
+        self._detect_lag = meter.create_histogram("heymoa.chat.turn.cancel_detect_lag", unit="ms")
+        """server 가 취소 키를 세운 때부터 이 프로세스가 중지를 본 때까지입니다(`path`: notify·sweep)."""
         self._end = meter.create_counter("heymoa.chat.turn.end")
         self._watch_failure = meter.create_counter("heymoa.chat.turn.cancel_watch_failure")
         meter.create_observable_gauge("heymoa.chat.turn.running", callbacks=[self._observe_running])
@@ -43,7 +51,8 @@ class ChatTurnObserver(TurnObserver):
         # 처음 일어나는 일이 증가분으로 안 잡히는 일을 막으려고 0 으로 먼저 올립니다.
         for reason in TURN_END_REASONS:
             self._end.add(0, {"reason": reason})
-        self._watch_failure.add(0)
+        for path in STOP_PATHS:
+            self._watch_failure.add(0, {"path": path})
 
     @_quiet
     def bind(self, running: Callable[[], int], capacity: int | None) -> None:
@@ -59,8 +68,12 @@ class ChatTurnObserver(TurnObserver):
         self._stop_lag.record(lag_seconds * 1000)
 
     @_quiet
-    def watch_failed(self) -> None:
-        self._watch_failure.add(1)
+    def detected(self, path: StopPath, lag_seconds: float) -> None:
+        self._detect_lag.record(max(lag_seconds, 0.0) * 1000, {"path": path})
+
+    @_quiet
+    def watch_failed(self, path: StopPath) -> None:
+        self._watch_failure.add(1, {"path": path})
 
     def _observe_running(self, options: CallbackOptions) -> Iterable[Observation]:
         return [Observation(self._running())]

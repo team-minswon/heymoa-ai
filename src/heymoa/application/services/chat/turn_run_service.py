@@ -7,8 +7,9 @@ import asyncio
 import logging
 import math
 import time
-from collections.abc import AsyncGenerator, Callable, Mapping
-from contextlib import aclosing, suppress
+from collections.abc import AsyncGenerator, AsyncIterator, Callable, Mapping
+from contextlib import aclosing, asynccontextmanager, suppress
+from dataclasses import dataclass
 from typing import cast
 
 from heymoa.application.dto.turn_events import (
@@ -21,7 +22,7 @@ from heymoa.application.dto.turn_events import (
 )
 from heymoa.application.dto.turn_lease import CURRENT_TURN_EXECUTION
 from heymoa.application.interfaces.turn_heartbeat import TurnHeartbeat
-from heymoa.application.interfaces.turn_observer import TurnEnd, TurnObserver
+from heymoa.application.interfaces.turn_observer import StopPath, TurnEnd, TurnObserver
 from heymoa.application.interfaces.turn_stream import TurnStream
 from heymoa.application.policies.failures import code_of
 from heymoa.application.policies.runtime import WRITE_PROTECT_SECONDS
@@ -35,7 +36,7 @@ from heymoa.domain.exceptions import (
 from heymoa.domain.value_objects.language import Language
 
 __all__ = [
-    "CANCEL_WATCH_SECONDS",
+    "CANCEL_SWEEP_SECONDS",
     "DELTA_INTERVAL_SECONDS",
     "TERMINAL_RETRY_SECONDS",
     "TURN_TIMED_OUT",
@@ -45,8 +46,12 @@ __all__ = [
 
 logger = logging.getLogger(__name__)
 
-CANCEL_WATCH_SECONDS = 1.0
-"""도는 턴마다 취소 키를 보는 간격입니다. 사건이 안 오는 동안(LLM 대기)에도 중지가 닿습니다."""
+CANCEL_SWEEP_SECONDS = 3.0
+"""이 프로세스가 도는 턴들의 취소 키를 한 번에 보는 간격입니다. 평소 중지는 알림이 바로 닿고, 이 주기는
+구독이 끊긴 동안 사라진 알림을 줍습니다. 사건이 안 오는 동안(LLM 대기)에도 중지가 닿습니다."""
+
+_RELISTEN_SECONDS = (0.5, 30.0)
+"""구독이 끊겼을 때 다시 붙기 전에 쉬는 시간의 처음과 상한입니다. 실패가 이어지면 두 배씩 늘립니다."""
 
 DELTA_INTERVAL_SECONDS = 0.1
 """글자 조각을 모아 쓰는 창입니다. 모델이 빠를수록 조각이 잘아서, 조각마다 쓰면 쓰기가 모델 속도를
@@ -82,7 +87,7 @@ class TurnRunService:
         wire: Wire,
         *,
         turn_timeout_seconds: float,
-        watch_seconds: float = CANCEL_WATCH_SECONDS,
+        sweep_seconds: float = CANCEL_SWEEP_SECONDS,
         capacity: int | None = None,
         admission_wait: float = 0.0,
         retry_after: int = 10,
@@ -106,8 +111,10 @@ class TurnRunService:
         self._admitting = 0
         self._wire = wire
         self._turn_timeout = turn_timeout_seconds
-        self._watch_seconds = watch_seconds
+        self._sweep_seconds = sweep_seconds
         self._tasks: set[asyncio.Task[None]] = set()
+        self._running: dict[str, asyncio.Task[None]] = {}
+        """턴 id → 그 턴을 돌리는 태스크입니다. 알림과 주기 확인이 끊을 턴을 여기서 찾습니다."""
         self._draining = False
         self._capacity = capacity
         self._admission_wait = admission_wait
@@ -119,7 +126,8 @@ class TurnRunService:
         self._drain_settle_seconds = drain_settle_seconds
         self._write_protect_seconds = write_protect_seconds
         self._cut: set[asyncio.Task[None]] = set()
-        self._stopping: set[asyncio.Task[None]] = set()
+        self._stopping: dict[asyncio.Task[None], _Stop] = {}
+        """사용자 중지로 끊은 태스크입니다. 같은 턴을 두 번 끊지 않고, 드레인이 다시 끊지 않게 합니다."""
         self._observer = observer or TurnObserver()
         self._observer.bind(lambda: len(self._tasks), capacity)
 
@@ -202,8 +210,24 @@ class TurnRunService:
     def _release(self, task: asyncio.Task[None]) -> None:
         self._tasks.discard(task)
         self._cut.discard(task)
-        self._stopping.discard(task)
+        self._stopping.pop(task, None)
         self._freed.set()
+
+    @asynccontextmanager
+    async def watching(self) -> AsyncIterator[None]:
+        """취소 알림 구독과 주기 확인을 이 프로세스에 하나씩 띄웁니다. 드레인을 마친 뒤 거둡니다.
+
+        드레인 중에도 중지는 닿아야 하므로 드레인을 이 안에서 부릅니다."""
+        watchers = (
+            asyncio.create_task(self._listen(), name="turn-cancel:listen"),
+            asyncio.create_task(self._sweep(), name="turn-cancel:sweep"),
+        )
+        try:
+            yield
+        finally:
+            for watcher in watchers:
+                watcher.cancel()
+            await asyncio.gather(*watchers, return_exceptions=True)
 
     async def drain(self) -> None:
         """도는 턴이 끝나기를 `drain_seconds` 까지 기다립니다. 새로 안 받습니다.
@@ -226,7 +250,7 @@ class TurnRunService:
         )
         # 정리 중인 태스크에 취소가 한 번 더 닿으면 락 해제의 await 가 끊깁니다(anyio 의 shield 는
         # 태스크 취소를 못 막습니다). 사용자 중지가 이미 취소한 턴은 다시 취소하지 않고 기다립니다.
-        cutting = {task for task in late - self._stopping if not task.cancelling()}
+        cutting = {task for task in late if task not in self._stopping and not task.cancelling()}
         self._cut.update(cutting)
         for task in cutting:
             task.cancel()
@@ -246,34 +270,33 @@ class TurnRunService:
         chat_id: str,
         language: Language = Language.KO,
     ) -> None:
-        watcher = asyncio.create_task(
-            self._watch(turn_id, cast(asyncio.Task[None], asyncio.current_task()))
-        )
+        run = cast(asyncio.Task[None], asyncio.current_task())
+        self._running[turn_id] = run
         try:
             reason = await self._relay_within_limit(events, turn_id, chat_id, language)
         except asyncio.CancelledError:
-            # 감시가 낸 취소만 삼킵니다. 종료가 낸 취소는 그대로 올립니다.
+            # 사용자 중지가 낸 취소만 삼킵니다. 종료가 낸 취소는 그대로 올립니다.
             execution = CURRENT_TURN_EXECUTION.get()
             if execution is not None and (
                 execution.lost or (execution.lease is not None and execution.lease.lost)
             ):
                 self._observer.ended("lease_lost")
                 raise
-            if watcher.done() and not watcher.cancelled():
-                logger.info("중지를 보고 턴을 끊었습니다: turn_id=%s", turn_id)
-                self._observer.ended("stopped_watch")
-                seen = watcher.result()
-                if seen is not None:
-                    self._observer.stopped(asyncio.get_running_loop().time() - seen)
+            stop = self._stopping.get(run)
+            if stop is not None:
+                logger.info("중지를 보고 턴을 끊었습니다: turn_id=%s path=%s", turn_id, stop.path)
+                self._observer.ended("stopped_notify" if stop.path == "notify" else "stopped_sweep")
+                self._observer.stopped(asyncio.get_running_loop().time() - stop.seen)
             else:
-                if asyncio.current_task() in self._cut:
+                if run in self._cut:
                     await self._notify_restart(turn_id, language)
                     self._observer.ended("drain_cut")
                 raise
         else:
             self._observer.ended(reason)
         finally:
-            watcher.cancel()
+            if self._running.get(turn_id) is run:
+                del self._running[turn_id]
 
     async def _execute(
         self,
@@ -331,31 +354,62 @@ class TurnRunService:
                 write.cancel()
                 await asyncio.wait({write})
 
-    async def _watch(self, turn_id: str, run: asyncio.Task[None]) -> float | None:
-        """취소 키를 보고 턴을 끊으면 본 시각을 돌려줍니다. 드레인이 먼저 끊은 턴이면 `None` 입니다."""
+    def _stop(self, turn_id: str, path: StopPath, cancelled_at_ms: int | None) -> None:
+        """중지를 본 턴을 끊습니다. 알림과 주기 확인이 같이 씁니다. 이 프로세스가 안 돌리는 턴이면 버립니다.
+
+        이미 끊고 있는 턴은 건드리지 않습니다 — 정리 중인 태스크에 취소가 한 번 더 닿으면 소스 정리(락 해제)가 끊깁니다."""
+        run = self._running.get(turn_id)
+        if run is None or run in self._stopping or run in self._cut or run.cancelling():
+            return
         loop = asyncio.get_running_loop()
+        self._stopping[run] = _Stop(path, loop.time())
+        if cancelled_at_ms is not None:
+            self._observer.detected(path, time.time() - cancelled_at_ms / 1000)
+        run.cancel()
+
+    async def _listen(self) -> None:
+        """취소 알림을 받는 대로 끊습니다. 끊기면 쉬었다 다시 구독합니다 — 그사이 알림은 주기 확인이 줍습니다."""
+        loop = asyncio.get_running_loop()
+        first, ceiling = _RELISTEN_SECONDS
+        pause = first
         while True:
-            await asyncio.sleep(self._watch_seconds)
+            started = loop.time()
             try:
-                cancelled = await self._stream.is_cancelled(turn_id)
+                async for notice in self._stream.cancel_notices():
+                    self._stop(notice.turn_id, "notify", notice.cancelled_at_ms)
             except Exception as error:
-                self._observer.watch_failed()
-                # 다음 주기에 다시 봅니다. 사건 사이에도 취소를 보니 중지가 영영 묻히지는 않습니다.
+                self._observer.watch_failed("notify")
+                logger.warning(
+                    "취소 알림 구독이 끊겨 다시 붙습니다: error_type=%s %s",
+                    type(error).__name__,
+                    failure_where(error),
+                )
+            # 한동안 붙어 있었으면 처음 간격부터 다시 셉니다.
+            pause = first if loop.time() - started > ceiling else pause
+            await asyncio.sleep(pause)
+            pause = min(pause * 2, ceiling)
+
+    async def _sweep(self) -> None:
+        """도는 턴들의 취소 키를 한 번에 봅니다. 알림이 사라져도 이 주기 안에 중지가 닿습니다."""
+        while True:
+            await asyncio.sleep(self._sweep_seconds)
+            turn_ids = list(self._running)
+            if not turn_ids:
+                continue
+            try:
+                cancelled = await self._stream.cancelled_among(turn_ids)
+            except Exception as error:
+                self._observer.watch_failed("sweep")
+                # 다음 주기에 다시 봅니다. 프레임을 쓸 때마다 키를 보니 중지가 영영 묻히지는 않습니다.
                 logger.debug(
-                    "취소 키를 보지 못했습니다: turn_id=%s error_type=%s %s",
-                    turn_id,
+                    "취소 키를 보지 못했습니다: turns=%d error_type=%s %s",
+                    len(turn_ids),
                     type(error).__name__,
                     failure_where(error),
                 )
                 continue
-            if cancelled:
-                # 드레인이 이미 취소한 턴이면 두 번째 취소가 소스 정리(락 해제)를 끊습니다.
-                if run in self._cut or run.cancelling():
-                    return None
-                self._stopping.add(run)
-                seen = loop.time()
-                run.cancel()
-                return seen
+            for turn_id, cancelled_at_ms in cancelled.items():
+                self._stop(turn_id, "sweep", cancelled_at_ms)
 
     async def _relay(
         self,
@@ -436,6 +490,13 @@ class TurnRunService:
             if execution is not None and self._heartbeat is not None:
                 await self._heartbeat.close_execution(turn_id, execution.token)
         return written
+
+
+@dataclass(frozen=True, slots=True)
+class _Stop:
+    path: StopPath
+    seen: float
+    """중지를 본 루프 시각입니다. 끝날 때 `stopped` 지연을 잽니다."""
 
 
 class _WriteFailedError(Exception):

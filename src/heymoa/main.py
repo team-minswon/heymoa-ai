@@ -43,6 +43,7 @@ def build(settings: Settings | None = None) -> FastAPI:
                     assembled.turn_stream,
                     entry_of,
                     turn_timeout_seconds=assembled.turn_timeout_seconds,
+                    sweep_seconds=resolved.stream.cancel_sweep_seconds,
                     capacity=assembled.chat_admission.max_running_turns,
                     admission_wait=assembled.chat_admission.wait_seconds,
                     retry_after=assembled.chat_admission.retry_after_seconds,

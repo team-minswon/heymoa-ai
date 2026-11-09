@@ -148,6 +148,9 @@ class StreamSettings(EnvSettings):
     health_check_seconds: int = Field(default=30, ge=0, alias="VALKEY_HEALTH_CHECK_SECONDS")
     """이만큼 쉰 연결은 쓰기 전에 살아 있는지 봅니다. 중간 장비가 조용히 버린 연결을 거릅니다."""
 
+    cancel_sweep_seconds: float = Field(default=3.0, gt=0, alias="TURN_CANCEL_SWEEP_SECONDS")
+    """도는 턴들의 취소 키를 한 번에 보는 간격입니다. 취소 알림이 사라졌을 때 중지가 닿는 상한입니다."""
+
 
 class RuntimeSettings(EnvSettings):
     """배포마다 켜고 끄는 스위치입니다.

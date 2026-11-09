@@ -5,7 +5,7 @@
 
 import asyncio
 import logging
-from collections.abc import AsyncGenerator
+from collections.abc import AsyncGenerator, AsyncIterator
 from contextlib import asynccontextmanager, suppress
 from typing import Any
 
@@ -72,8 +72,11 @@ def stream() -> Stream:
 
 
 @pytest.fixture
-def runs(stream: Stream) -> TurnRunService:
-    return TurnRunService(stream, _wire, watch_seconds=0.01, turn_timeout_seconds=60.0)
+async def runs(stream: Stream) -> AsyncIterator[TurnRunService]:
+    """취소 구독과 주기 확인이 도는 서비스입니다. 앱 수명 주기처럼 `watching` 안에서 씁니다."""
+    service = TurnRunService(stream, _wire, sweep_seconds=0.01, turn_timeout_seconds=60.0)
+    async with service.watching():
+        yield service
 
 
 async def test_사건_셋이_같은_순서로_엔트리_셋이_된다(runs: TurnRunService, stream: Stream) -> None:
@@ -111,7 +114,8 @@ async def test_취소되면_소스가_닫힌다(runs: TurnRunService, stream: St
     runs.start(source.events(), turn_id=TURN, chat_id=CHAT)
     await _settled(runs)
 
-    assert source.closed and source.yielded == 1
+    # 첫 사건 전에 주기 확인이 끊을 수도, 첫 쓰기가 키를 보고 멈출 수도 있습니다. 둘 다 소스를 닫습니다.
+    assert source.closed and source.yielded <= 1
 
 
 async def test_append_가_던지면_그_태스크만_끝나고_레지스트리에서_빠진다(
@@ -284,7 +288,7 @@ async def test_턴_상한을_넘기면_error_프레임과_WARNING_으로_끊는�
         finally:
             closed.set()
 
-    runs = TurnRunService(stream, _wire, watch_seconds=0.01, turn_timeout_seconds=0.05)
+    runs = TurnRunService(stream, _wire, sweep_seconds=0.01, turn_timeout_seconds=0.05)
     with caplog.at_level(logging.WARNING):
         runs.start(stalled(), turn_id=TURN, chat_id=CHAT)
         await asyncio.wait_for(_settled(runs), timeout=1)
@@ -416,7 +420,7 @@ async def test_자리를_기다리다_끊긴_요청은_자리를_안_쥔다(stre
 
 async def test_사건마다_취소를_따로_묻지_않는다(stream: Stream) -> None:
     """확인은 쓰기와 한 왕복입니다. 사건마다 따로 물으면 조각 200개짜리 턴이 왕복을 400번 합니다."""
-    runs = TurnRunService(stream, _wire, turn_timeout_seconds=60.0, watch_seconds=60)
+    runs = TurnRunService(stream, _wire, turn_timeout_seconds=60.0, sweep_seconds=60)
     runs.start(
         _Source([TextDelta("가"), TextDelta("나"), TurnFinished("m", "가나")]).events(),
         turn_id=TURN,
@@ -557,7 +561,7 @@ async def test_소스가_끝나면_모아_둔_조각을_쓴다(stream: Stream) -
 async def test_중지되면_모아_둔_조각을_버린다(stream: Stream) -> None:
     """server 가 `turn_cancelled` 를 쓴 뒤입니다. 그 뒤로 한 프레임도 쓰면 안 됩니다."""
     runs = TurnRunService(
-        stream, _wire, turn_timeout_seconds=60.0, delta_interval=60.0, watch_seconds=0.01
+        stream, _wire, turn_timeout_seconds=60.0, delta_interval=60.0, sweep_seconds=0.01
     )
     gate = asyncio.Event()
 
@@ -567,13 +571,14 @@ async def test_중지되면_모아_둔_조각을_버린다(stream: Stream) -> No
         await gate.wait()
         yield TextDelta("다")  # pragma: no cover
 
-    runs.start(source(), turn_id=TURN, chat_id=CHAT)
-    while not stream.entries:  # noqa: ASYNC110
-        await asyncio.sleep(0)
-    stream.cancelled.add(TURN)
-    await asyncio.wait_for(_settled(runs), timeout=0.5)
+    async with runs.watching():
+        runs.start(source(), turn_id=TURN, chat_id=CHAT)
+        while not stream.entries:  # noqa: ASYNC110
+            await asyncio.sleep(0)
+        stream.cancelled.add(TURN)
+        await asyncio.wait_for(_settled(runs), timeout=0.5)
 
-    assert stream.names(TURN) == ["token"]
+        assert stream.names(TURN) == ["token"]
 
 
 def _thinking_wire(event: TurnEvent) -> tuple[str, str]:
@@ -602,7 +607,7 @@ def _capped(stream: Stream, **kwargs: Any) -> TurnRunService:
     return TurnRunService(
         stream,
         _code_wire,
-        watch_seconds=60.0,
+        sweep_seconds=60.0,
         turn_timeout_seconds=3600.0,
         drain_seconds=kwargs.pop("drain_seconds", 0.05),
         drain_settle_seconds=kwargs.pop("drain_settle_seconds", 1.0),
@@ -759,19 +764,20 @@ async def test_드레인_취소_중에_사용자_중지가_겹쳐도_소스_정�
     runs = TurnRunService(
         stream,
         _code_wire,
-        watch_seconds=0.01,
+        sweep_seconds=0.01,
         turn_timeout_seconds=3600.0,
         drain_seconds=0.05,
         drain_settle_seconds=2.0,
     )
-    runs.start(_slow_cleanup(source, 0.3), turn_id=TURN, chat_id=CHAT)
-    drained = asyncio.create_task(runs.drain())
-    await asyncio.sleep(0.1)  # 드레인이 취소해 정리 중입니다
-    stream.cancelled.add(TURN)  # 이때 사용자가 중지합니다
+    async with runs.watching():
+        runs.start(_slow_cleanup(source, 0.3), turn_id=TURN, chat_id=CHAT)
+        drained = asyncio.create_task(runs.drain())
+        await asyncio.sleep(0.1)  # 드레인이 취소해 정리 중입니다
+        stream.cancelled.add(TURN)  # 이때 사용자가 중지합니다
 
-    await asyncio.wait_for(drained, timeout=5)
+        await asyncio.wait_for(drained, timeout=5)
 
-    assert source.closed
+        assert source.closed
 
 
 async def test_사용자_중지로_정리_중인_턴을_드레인이_또_취소하지_않는다(stream: Stream) -> None:
@@ -779,18 +785,19 @@ async def test_사용자_중지로_정리_중인_턴을_드레인이_또_취소�
     runs = TurnRunService(
         stream,
         _code_wire,
-        watch_seconds=0.01,
+        sweep_seconds=0.01,
         turn_timeout_seconds=3600.0,
         drain_seconds=0.15,
         drain_settle_seconds=2.0,
     )
-    runs.start(_slow_cleanup(source, 0.5), turn_id=TURN, chat_id=CHAT)
-    await asyncio.sleep(0.03)
-    stream.cancelled.add(TURN)  # 중지가 먼저 정리를 시작합니다
+    async with runs.watching():
+        runs.start(_slow_cleanup(source, 0.5), turn_id=TURN, chat_id=CHAT)
+        await asyncio.sleep(0.03)
+        stream.cancelled.add(TURN)  # 중지가 먼저 정리를 시작합니다
 
-    await asyncio.wait_for(runs.drain(), timeout=5)
+        await asyncio.wait_for(runs.drain(), timeout=5)
 
-    assert source.closed
+        assert source.closed
 
 
 async def test_종료_프레임_쓰기가_막혀도_쓰기_태스크가_남지_않는다(
@@ -863,3 +870,137 @@ async def test_heartbeat_수락_중_드레인이_시작되면_태스크_없이_�
     with pytest.raises(DrainingError):
         await pending
     assert (runs.running, heartbeat.closed) == (0, [(TURN, "token")])
+
+
+# --- 취소 알림과 주기 확인 (PRO-72) ----------------------------------------------------------
+
+
+async def _stalled(source: _Source) -> AsyncGenerator[TurnEvent, None]:
+    """첫 조각 뒤 모델을 기다리다 안 오는 소스입니다. 프레임을 안 쓰니 쓰기 안의 키 확인이 못 봅니다."""
+    try:
+        yield TextDelta("가")
+        await asyncio.Event().wait()
+    finally:
+        source.closed = True
+
+
+async def _first_frame(stream: Stream, turn_id: str = TURN) -> None:
+    while not stream.names(turn_id):  # noqa: ASYNC110
+        await asyncio.sleep(0)
+
+
+def _noticed(stream: Stream) -> TurnRunService:
+    """주기 확인은 사실상 꺼 두고(1시간) 알림만으로 끊기는지 봅니다."""
+    return TurnRunService(stream, _wire, sweep_seconds=3600.0, turn_timeout_seconds=60.0)
+
+
+async def test_알림을_받으면_주기를_기다리지_않고_끊는다(stream: Stream) -> None:
+    source = _Source([])
+    runs = _noticed(stream)
+    async with runs.watching():
+        await stream.listening.wait()
+        runs.start(_stalled(source), turn_id=TURN, chat_id=CHAT)
+        await _first_frame(stream)
+
+        stream.notify(TURN)
+        await asyncio.wait_for(_settled(runs), timeout=0.5)
+
+    assert source.closed and stream.cancel_checks == 0
+
+
+async def test_알림이_사라져도_주기_확인이_키를_보고_끊는다(
+    runs: TurnRunService, stream: Stream
+) -> None:
+    source = _Source([])
+    runs.start(_stalled(source), turn_id=TURN, chat_id=CHAT)
+    await _first_frame(stream)
+
+    stream.cancelled.add(TURN)  # 키만 있고 알림은 없습니다
+    await asyncio.wait_for(_settled(runs), timeout=0.5)
+
+    assert source.closed and stream.cancel_checks >= 1
+
+
+async def test_알림과_주기_확인이_겹쳐도_한_번만_끊는다(stream: Stream) -> None:
+    """두 번째 취소가 닿으면 소스 정리(락 해제)의 대기가 끊깁니다."""
+    source = _Source([])
+    runs = TurnRunService(stream, _wire, sweep_seconds=0.01, turn_timeout_seconds=60.0)
+    async with runs.watching():
+        await stream.listening.wait()
+        runs.start(_slow_cleanup(source, 0.1), turn_id=TURN, chat_id=CHAT)
+        await _first_frame(stream)
+
+        stream.notify(TURN)
+        stream.notify(TURN)
+        await asyncio.wait_for(_settled(runs), timeout=2)
+
+    assert source.closed
+
+
+async def test_다른_프로세스의_턴_알림은_버린다(stream: Stream) -> None:
+    source = _Source([])
+    runs = _noticed(stream)
+    async with runs.watching():
+        await stream.listening.wait()
+        runs.start(_stalled(source), turn_id=TURN, chat_id=CHAT)
+        await _first_frame(stream)
+
+        stream.notify(OTHER)
+        await asyncio.sleep(0.05)
+        assert runs.running == 1 and not source.closed
+
+        stream.notify(TURN)
+        await asyncio.wait_for(_settled(runs), timeout=0.5)
+
+
+async def test_드레인이_먼저_끊은_턴은_알림이_와도_건드리지_않는다(stream: Stream) -> None:
+    source = _Source([])
+    runs = TurnRunService(
+        stream,
+        _code_wire,
+        sweep_seconds=3600.0,
+        turn_timeout_seconds=3600.0,
+        drain_seconds=0.05,
+        drain_settle_seconds=2.0,
+    )
+    async with runs.watching():
+        await stream.listening.wait()
+        runs.start(_slow_cleanup(source, 0.3), turn_id=TURN, chat_id=CHAT)
+        drained = asyncio.create_task(runs.drain())
+        await asyncio.sleep(0.1)  # 드레인이 취소해 정리 중입니다
+        stream.notify(TURN)
+
+        await asyncio.wait_for(drained, timeout=5)
+
+    assert source.closed
+
+
+async def test_구독이_끊기면_다시_붙어_알림을_받는다(
+    stream: Stream, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(
+        "heymoa.application.services.chat.turn_run_service._RELISTEN_SECONDS", (0.01, 0.05)
+    )
+    source = _Source([])
+    runs = _noticed(stream)
+    async with runs.watching():
+        await stream.listening.wait()
+        stream.drop_listener()
+        while stream.listens < 2:  # noqa: ASYNC110
+            await asyncio.sleep(0.005)
+        await stream.listening.wait()
+
+        runs.start(_stalled(source), turn_id=TURN, chat_id=CHAT)
+        await _first_frame(stream)
+        stream.notify(TURN)
+        await asyncio.wait_for(_settled(runs), timeout=0.5)
+
+    assert source.closed
+
+
+async def test_watching_을_나가면_감시_태스크가_남지_않는다(stream: Stream) -> None:
+    runs = _noticed(stream)
+    async with runs.watching():
+        await stream.listening.wait()
+
+    assert not [t for t in asyncio.all_tasks() if t.get_name().startswith("turn-cancel:")]
