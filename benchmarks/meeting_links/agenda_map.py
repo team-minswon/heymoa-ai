@@ -421,12 +421,14 @@ def _score(args: argparse.Namespace) -> None:
         "| 변형 | 묶음 | B | 애매 | 연결 수 | 줄기 정확도 | 줄기 회수 | 바로 앞 단계 정확도 | 줄기 정확도(관대) |",
         "|---|---|---|---|---|---|---|---|---|",
     ]
-    for variant in args.variants.split(","):
-        saved = json.loads((args.run / f"links-{variant}.json").read_text("utf-8"))
-        kept = without_failed(judgments, saved.get("errors", []))
-        if dropped := len(judgments) - len(kept):
-            print(f"{variant}: 연결이 실패한 회의의 안건 {dropped}개를 채점에서 뺐습니다")
-        report[variant] = score(kept, saved["links"])
+    variants = args.variants.split(",")
+    saved = {v: json.loads((args.run / f"links-{v}.json").read_text("utf-8")) for v in variants}
+    # 변형끼리 같은 회의 표본으로 맞대도록, 어느 변형에서든 실패한 회의는 모두에서 뺍니다.
+    kept = without_failed(judgments, [e for v in variants for e in saved[v].get("errors", [])])
+    if dropped := len(judgments) - len(kept):
+        print(f"연결이 실패한 회의의 안건 {dropped}개를 모든 변형의 채점에서 뺐습니다")
+    for variant in variants:
+        report[variant] = score(kept, saved[variant]["links"])
         for group, m in sorted(report[variant].items(), key=lambda kv: kv[0] != "전체"):
             lines.append(
                 f"| {variant} | {group} | {m['agendas']} | {_pct(m['ambiguous_rate'])} | {m.get('linked', 0)} | "
