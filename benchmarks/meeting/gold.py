@@ -17,7 +17,7 @@ import yaml
 
 from benchmarks.datasets.card import load_card
 from benchmarks.datasets.fingerprint import content_sha_of, dataset_fingerprint, load_index_rows
-from benchmarks.datasets.loading import TranscriptSession, load_sessions
+from benchmarks.datasets.loading import TranscriptSession, load_sessions, sample_file_name
 from benchmarks.datasets.restore import segment_id_of
 from benchmarks.grading.models.families import Family
 from heymoa.domain.value_objects.change import CitationRole
@@ -50,7 +50,7 @@ def write_meeting_gold(root: Path, source: str, target: str, version: str) -> di
     counts = {}
     for session in sessions:
         proposals = [_proposal(row) for row in units.get(session.session_id, [])]
-        (folder / f"{session.session_id}.json").write_text(
+        (folder / sample_file_name(session.session_id)).write_text(
             _dump(_sample(session, source, proposals)), encoding="utf-8"
         )
         counts[session.session_id] = len(proposals)
@@ -125,7 +125,7 @@ def _write_index(
     samples = root / "samples" / target
     written = [
         {k: v for k, v in rows[name].items() if k != "body_sha"}
-        | {"content_sha": content_sha_of(samples / f"{name}.json")}
+        | {"content_sha": content_sha_of(samples / sample_file_name(name))}
         for name in names
     ]
     unit = next((root / "index" / source).glob("*.jsonl")).name

@@ -16,7 +16,7 @@ from typing import Any
 import rfc8785
 
 from benchmarks.datasets.card import DatasetCard
-from benchmarks.datasets.loading import Origin, TranscriptSession
+from benchmarks.datasets.loading import Origin, TranscriptSession, case_id_of
 from benchmarks.datasets.validate import load_index
 
 __all__ = [
@@ -90,9 +90,9 @@ def find_stale_sample_cases(
     """
     folder = root / "samples" / card.name
     return tuple(
-        path.stem
+        case_id_of(path)
         for path in sorted(folder.glob("*.json"))
-        if rows.get(path.stem, {}).get("content_sha") != content_sha_of(path)
+        if rows.get(case_id_of(path), {}).get("content_sha") != content_sha_of(path)
     )
 
 
