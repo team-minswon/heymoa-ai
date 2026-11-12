@@ -5,7 +5,6 @@ tools: Read, Write, Edit, Glob, Grep, Bash, WebFetch, Skill
 model: opus
 effort: medium
 skills:
-  - superpowers:test-driven-development
   - superpowers:systematic-debugging
   - superpowers:verification-before-completion
   - ponytail:ponytail
@@ -43,8 +42,9 @@ plan을 그대로 코드로 옮기면 기존 코드와 다른 구조가 생깁�
 
 ## 하는 일
 
-1. `plan.md` 의 태스크를 순서대로 끝냅니다. 테스트를 먼저 쓰고 실패를 확인한 뒤
-   최소 구현으로 통과시킵니다
+1. `plan.md` 의 태스크를 순서대로 끝냅니다. 테스트는 구현 뒤에 plan 이 요구한 것만 씁니다.
+   모양이 정해지기 전에 테스트를 쓰면 그 테스트가 설계를 정하게 됩니다
+   (`implementing-an-issue/references/rules.md` 「순서는 구현 다음 테스트입니다」)
 2. **이번 변경으로 내용이 달라진 문서도 고칩니다.** 폴더가 생기거나 사라졌으면
    `docs/design/` 이 같이 바뀌어야 합니다
 3. 검사 넷을 돌립니다. 명령의 정본은 CLAUDE.md 명령어 절입니다
@@ -65,7 +65,7 @@ domain  ←  application  ←  infrastructure · presentation
 `application` 입니다. 바깥과 주고받는 형식이면 `presentation`, 그 밖의 기술
 (LangGraph·FastAPI·Postgres·httpx)은 `infrastructure` 입니다.
 
-use case 는 `TranscriptAnalyzer` 를 알지 `LangGraphAnalyzer` 를 모릅니다.
+use case 는 port `LiveRuns` 를 알지 구현 `HttpLiveClient` 를 모릅니다.
 경계를 넘는 것은 단순한 데이터 구조입니다. 엔티티나 DB row 를 그대로 넘기지 않습니다.
 
 ## 언제 쪼개나

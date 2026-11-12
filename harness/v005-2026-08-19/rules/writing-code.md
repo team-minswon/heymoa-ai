@@ -75,10 +75,10 @@ flowchart TD
 | | 원전 | 이 레포에서 |
 |---|---|---|
 | S | "Gather together the things that change for the same reasons. Separate things that change for different reasons." | 위 배치 규칙이 이것입니다. 파일 하나가 여러 이유로 바뀌면 쪼갭니다 |
-| O | "A module should be open for extension but closed for modification." | 새 분석 섹션은 `policies/sections.yml`에 선언 하나입니다. 그래프 빌드 코드는 안 고칩니다 |
+| O | "A module should be open for extension but closed for modification." | 바꿀 값과 프롬프트는 정책 선언(`application/policies/` 의 모델, `infrastructure/policies/*.yml`)에 둡니다. 그것을 바꿀 때 그래프 빌드 코드는 안 고칩니다 |
 | L | "A program that uses an interface must not be confused by an implementation of that interface." | port 구현이 port가 약속한 것과 다르게 굴면 안 됩니다. 약속은 port의 docstring입니다 |
 | I | "Keep interfaces small so that users don't end up depending on things they don't need." | port는 부르는 쪽이 실제로 쓰는 메서드만 갖습니다 |
-| D | "Depend in the direction of abstraction. High level modules should not depend upon low level details." | use case는 `TranscriptAnalyzer`를 알지 `LangGraphAnalyzer`를 모릅니다 |
+| D | "Depend in the direction of abstraction. High level modules should not depend upon low level details." | use case는 port `LiveRuns`를 알지 구현 `HttpLiveClient`를 모릅니다 |
 
 ## 함수와 클래스
 
@@ -110,10 +110,9 @@ flowchart TD
 "찾아볼 선"은 쪼갤 이유가 있는지 한 번 보라는 뜻입니다. 넘었다고 반드시 쪼개지 않습니다.
 "쪼개는 선"을 넘으면 쪼개거나, 왜 안 쪼갰는지를 코드 옆에 한 줄로 남깁니다.
 
-**이 선은 검사가 아닙니다.** 한동안 `test_code_size.py`·`test_shell_size.py` 가 이것을
-pytest 로 강제했는데, 그러면 판단이 사라집니다. 함수가 31줄이면 쪼갤 이유가 있어서가
-아니라 **검사를 통과하려고** 쪼개게 됩니다. 이 문단이 "반드시 쪼개지 않습니다" 라고 적어둔 것과
-정면으로 어긋나서 검사를 지웠습니다.
+**이 선은 검사가 아닙니다.** 검사로 강제하면 판단이 사라집니다. 함수가 31줄이면 쪼갤
+이유가 있어서가 아니라 **검사를 통과하려고** 쪼개게 되고, 위의 "반드시 쪼개지 않습니다" 와
+어긋납니다.
 
 넘은 것을 보는 것은 리뷰의 일입니다. 피어 리뷰어와 사람이 봅니다.
 
@@ -160,8 +159,8 @@ flowchart LR
 
 | 무엇 | 규칙 | 예 |
 |---|---|---|
-| port | 역할 명사. 기술을 말하지 않음 | `LiveRuns`, `ProposalChangeFeed`, `ApplyRequestWriter` |
-| 구현 | 기술 접두사 + port 이름 | `HttpLiveClient`, `PgProposalIndex`, `JsonApplyRequestWriter` |
+| port | 역할 명사. 기술을 말하지 않음 | `LiveRuns`, `ApplyRequestWriter` |
+| 구현 | 기술 접두사 + port 이름 | `HttpLiveClient`, `JsonApplyRequestWriter` |
 | wire 모양 | 바깥 형식임을 접미사로 | `SnapshotBody`, `TsidWire`, `SuccessResponse[B]` |
 | 안쪽 타입 | 접미사 없이 우리 말 | `Utterance`, `Proposal`, `Change` |
 | 동작 메서드 | 동사 + 목적어. 목적어를 빼지 않음 | `save_boundary`, `apply_run`, `retrieve_proposals` |
@@ -189,17 +188,16 @@ flowchart LR
 
 | # | 선 | 실시간 lane 의 자리 |
 |---|---|---|
-| 1 | **경계를 넘는 타입은 안쪽 말이고, 불변식은 만들 때 검사한다.** 계약 필드 이름이 안쪽 타입에 보이면 누수. 어긴 값은 존재하지 않아야 뒤 단계가 다시 확인하지 않는다. 다른 필드에서 파생되는 값은 필드로 들지 않는다 — 들면 그 일치를 검사해야 한다 | `Utterance`·`Proposal`·`LiveSnapshot.__post_init__` (`application/dto/live/`) |
-| 2 | **규칙은 domain 의 값 객체에 붙는다.** 프레임워크도 서버도 없이 참인 문장은 enum 메서드나 domain 함수 | `Operation.accepts_citations`, `AttemptStatus.is_terminal`, `next_retry_count` |
+| 1 | **경계를 넘는 타입은 안쪽 말이고, 불변식은 만들 때 검사한다.** 계약 필드 이름이 안쪽 타입에 보이면 누수. 어긴 값은 존재하지 않아야 뒤 단계가 다시 확인하지 않는다. 다른 필드에서 파생되는 값은 필드로 들지 않는다 — 들면 그 일치를 검사해야 한다 | `UtteranceDto`·`ProposalDto`·`LiveSnapshotDto.__post_init__` (`application/dto/live/`) |
+| 2 | **규칙은 domain 의 값 객체에 붙는다.** 프레임워크도 서버도 없이 참인 문장은 enum 메서드나 domain 함수 | `Operation.accepts_citations`, `AttemptStatus.is_open` |
 | 3 | **정책은 application 의 함수다.** 순서·예산·선별처럼 port 를 부르거나 정책 값을 읽는 것. 정책 값을 읽는 검사도 여기다 — 프레임워크가 없어도 참인 문장이 렌더 옆에 있으면 바깥으로 샌 것 | `retrieve_proposals`, `derive_changes`, `select_batch`, `validate_proposals` |
 | 4 | **어댑터는 이름을 번역만 한다.** 판정은 안 하고, 모양을 바꾸고 오류를 우리 말로 옮긴다. 안쪽 타입이 만들 때 올리는 불변식 오류도 어댑터가 `Live*Error` 로 옮긴다 — 안 옮기면 `ValueError` 가 use case 를 뚫고 나간다. 안쪽이 보는 것을 어댑터가 다시 보지 않는다 | `build_apply_request`, `to_snapshot`, `read_success` |
-| 5 | **use case 는 결과 값을 돌려주고 관측은 어댑터가 그린다.** 가변 데이터 묶음을 인자로 넘기지 않는다 | `_CycleOutcome`·`DispatchTickReport` → `observability/live_dispatch.py` |
+| 5 | **use case 는 결과 값을 돌려주고 관측은 어댑터가 그린다.** 가변 데이터 묶음을 인자로 넘기지 않는다 | `DispatchTickReport` → `observability/live_dispatch.py` |
 
-**같은 규칙이 두 벌이면 하나가 틀린 것입니다.** 저장소와 테스트 대역이 attempt 전이
-규칙을 따로 들고 있었고, 그래서 domain 으로 올렸습니다(`live_dispatch.py`). 대역은 규칙을
-복사하지 않고 domain 을 부릅니다. `HttpLiveClient` 도 배치 연속성을 `LiveSnapshot` 과
-따로 보고 있었고, APP-554 가 어댑터 쪽을 지웠습니다 — 어댑터에 남는 것은 **요청과 응답의
-일치**처럼 안쪽 타입이 알 수 없는 것뿐입니다.
+**같은 규칙이 두 벌이면 하나가 틀린 것입니다.** 규칙은 domain 에 한 벌만 두고
+(`domain/value_objects/live_dispatch.py`), 테스트 대역도 규칙을 복사하지 않고 domain 을
+부릅니다. 안쪽 타입이 이미 보는 것(배치 연속성 등)을 어댑터가 따로 보지 않습니다 — 어댑터에
+남는 것은 **요청과 응답의 일치**처럼 안쪽 타입이 알 수 없는 것뿐입니다.
 
 ## 공개면
 
@@ -229,10 +227,10 @@ flowchart LR
 | | 어디 | 예 |
 |---|---|---|
 | 계약이나 관례라 우리가 안 바꾸는 값 | 모듈 상수. 이름을 붙이고 한 줄로 출처 | `MAX_CITATIONS = 3` (서버 `CitationRule.count`), `_RRF_K = 60` |
-| 실험하거나 배포마다 바꿀 값 | 정책(`application/policies/`)에 필드로. 왜 바꿀 일이 있는지 docstring | `retrieval_scope`, `max_shortlist_items`, `candidate_feed.max_concurrency` |
+| 실험하거나 배포마다 바꿀 값 | 정책(`application/policies/`)에 필드로. 왜 바꿀 일이 있는지 docstring | `retrieval_scope`, `max_shortlist_items`, `LiveLanePolicy.max_concurrency` |
 | 바깥과 묶인 이름 | 그대로. 코드 어휘가 바뀌어도 안 따라감 | DB 컬럼 `candidate_id`, 지표 `heymoa.candidate_feed.*`, 설정 키 |
 
-상수가 정책 값과 같은 값이어야 하면 그 사실을 상수 옆에 적습니다(`_RETRIES_BEFORE_ABANDON`).
+상수가 정책 값과 같은 값이어야 하면 그 사실을 상수 옆에 적습니다.
 같은 값이 두 곳에 있는 것 자체가 다음에 정책으로 올릴 후보입니다.
 
 ## docstring

@@ -17,7 +17,7 @@
 ## 주입받는 것은 port 입니다
 
 - 생성자 파라미터의 타입은 Protocol(port)이지 구현 클래스가 아닙니다.
-  `LangGraphAnalyzer` 를 받는 use case 가 보이면 위반입니다 — `TranscriptAnalyzer`
+  구현 `HttpLiveClient` 를 받는 use case 가 보이면 위반입니다 — port `LiveRuns`
   를 받아야 합니다.
 - port 는 **부르는 쪽이 실제로 쓰는 메서드만** 갖습니다 (ISP). 주입받은 객체의
   메서드 절반을 안 쓰면 port 를 쪼갤 신호입니다.
