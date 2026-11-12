@@ -5,7 +5,7 @@
 - 코드: 제품 경로 그대로 실행. 명제 연결의 「같은 대상」 기준은 #312(`84430e11d`), 연결 지도 지시문은 #308(`b54f0c346`). #308 은 2026-11-09 에, #312 는 2026-11-12 에 운영에 배포됐다
 - 모델: 제품 `gpt-6-luna`. 판정은 Claude Sonnet(명제 연결), Codex `gpt-6-sol` 과 Sonnet 두 계열(연결 지도)
 - 데이터: 회의 묶음 75개(기본 63 + 확장 12). AMI 35 · AMI 비시나리오 13 · Node.js 7 · WebAssembly 6 · ICSI 5 · ParlaMint 한국어 4 · 운영 3 · OpenJS 2
-- 원자료: `~/heymoa-experiments/cross-meeting-links/runs/2026110*`, `cross-meeting-links-ext/`. 11-09 · 11-10 실행은 S3 에 없고 측정한 기기에만 있다(「한계」 참고)
+- 원자료: `~/heymoa-experiments/cross-meeting-links/runs/2026110*`, `cross-meeting-links-ext/`. 결과 버킷의 `experiments/cross-meeting-links/runs/` 와 `experiments/cross-meeting-links-ext/` 에도 있다(2026-11-12 업로드)
 - 이 보고서의 수치는 2026-11-12 에 각 실행의 `links.jsonl` 과 점수 파일에서 다시 계산했다
 
 ## 요약
@@ -431,7 +431,7 @@ timeline
 - **연결 지도는 애매한 안건을 뺐다.** 두 계열이 갈린 22~30% 를 뺀 값이라, 쉬운 안건 쪽으로 치우친다
 - **실제 업무 회의에서 약하다.** AMI 비시나리오 묶음(확장 실행 둘)에서는 연결을 18건만 냈고 그중 3건(16.7%)이 엉뚱한 연결, 4건(22%)이 판정 등급 「틀림」이었다. 대부분 「주제는 같지만 다른 일」(다른 방의 자리 배정, 다음 회차의 선정)을 이은 경우다
 - **영어 지시문은 바꾸지 않았다.** #308 과 #312 는 한국어 지시문만 고쳤고 영어는 측정하지 않았다
-- **11-09 · 11-10 실행은 S3 에 없다.** 이 영역의 실행은 `benchmarks` 의 결과 폴더 규격이 아니어서 `storage upload` 대상이 아니다. 2026-11-12 에 버킷의 `experiments/cross-meeting-links/runs/` 를 확인하니 10-06 ~ 11-02 실행만 있었다. 이 보고서의 기준선·같은 대상·연결 지도 실행은 측정한 기기에만 있다
+- **이 영역의 실행은 자동 보관 대상이 아니다.** `benchmarks` 의 결과 폴더 규격이 아니어서 `storage upload` 가 다루지 않는다. 11-02 ~ 11-10 실행 20개와 확장 묶음, 지표 스크립트(`ext/metrics.py`), 연결 지도 후보 지시문(`map-candidates/`)은 2026-11-12 에 `aws s3 sync` 로 직접 올렸다. 영수증(`storage.json`)과 lane 색인은 없다
 
 ## 재현
 

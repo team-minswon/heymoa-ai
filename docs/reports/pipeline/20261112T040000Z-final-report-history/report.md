@@ -320,7 +320,7 @@ flowchart LR
 | `lanes/meeting_current/runs/` | 현행 회의 뒤 분석 기준선 | 6 · 09-29 ~ 09-30 |
 | `lanes/relation_replay/runs/` | 관계 재생 | 4 · 09-30 |
 | 그 밖의 lane 여섯 | 회의 안 관계, 안건, 삭제 뒤 재연결, 스모크 | 1~3씩 |
-| `experiments/cross-meeting-links/` | 회의 간 연결 | 75 + 요약 실행 20 · 10-06 ~ 11-02 |
+| `experiments/cross-meeting-links/` | 회의 간 연결 | 93 + 요약 실행 20 · 10-06 ~ 11-10 |
 | `experiments/live-agenda/` | 안건 · 명제 · 관계 트랙 5묶음 | 10-15 ~ 10-23 |
 | `experiments/final-summary/` | 최종 요약 실험 | 10-17 |
 | `experiments/live-relations/` | 실시간 관계 복구 · 다듬기 · 분할 · 압축 | 10-21 ~ 10-25 |
@@ -329,8 +329,10 @@ flowchart LR
 | `cassettes/` | 요청 본문 해시로 이름 붙인 모델 응답 녹음 | 약 20만 6천 객체(11-12 업로드 전) |
 | `datasets/` | 데이터셋 본문과 정답 | 87개 |
 | `loadtests/` | 부하 · 격리 용량 시험 | 1회 · 10-20 |
+| `experiments/final-report/` | 최종보고서 벤치마크의 집계 스크립트, 운영 경로 재생, 후보 지시문, 재계산 스크립트 | 객체 130개 · 11-12 |
+| `experiments/cross-meeting-links-ext/` | 회의 간 연결의 확장 묶음과 실행 | 객체 33개 · 11-12 |
 
-**버킷에 없는 것도 있다.** 11-09 · 11-10 의 회의 간 연결과 연결 지도 실행, 11-06 의 운영 경로 재생 폴더, 집계 스크립트(`fr-results/tools/`, `cross-meeting-links/ext/metrics.py`)는 측정한 기기에만 있다. 이 셋은 `benchmarks` 의 결과 폴더 규격이 아니어서 자동 업로드 대상이 아니다.
+**결과 폴더 규격이 아닌 자료는 따로 올렸다.** 11-02 ~ 11-10 의 회의 간 연결과 연결 지도 실행(`experiments/cross-meeting-links/runs/`, `experiments/cross-meeting-links-ext/`), 11-06 의 운영 경로 재생 폴더와 집계 스크립트 · 후보 지시문(`experiments/final-report/`)은 자동 업로드 대상이 아니어서 2026-11-12 에 직접 올렸다. 이 자료에는 영수증과 lane 색인이 없다
 
 ## 한계
 
