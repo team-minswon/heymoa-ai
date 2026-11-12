@@ -1,5 +1,5 @@
 > **조사 원본입니다.** 2026-11-12 에 조사 에이전트가 dev 브랜치의 커밋 본문 · 문서 · 작업 메모를 읽고 썼습니다. 사람이 검토하지는 않았습니다.
-> 같은 날 독립 검증을 다섯 번 했습니다. 1차는 세 부록의 약 225행(발표에 쓰일 수치는 전부)을 출처와 맞대어 6건을 고쳤고, 2차는 1차가 다루지 않은 행 묶음 일곱(보드만 출처인 10-06 ~ 10-10 행, 로컬 관계 실험, 부하 시험, 요약 인계 문서, 09-20 ~ 09-25 작업 로그, 응답 녹음 객체 수, 작업 메모를 인용한 행) 146행을 전부 맞대어 13건을 고쳤습니다. 인용한 커밋 해시와 문서 경로가 실제로 있는지도 확인했습니다. 3차는 남아 있던 커밋 본문 · 문서 · 발행 보고서 출처 행 573개(실험 258, 지시문 230, 검색 85)를 전부 맞대어 약 90건을 고쳤습니다. 대부분 인용문 글자 · 날짜 · 커밋 귀속 · 출처 칸이고, 수치가 출처와 어긋난 것은 소수였습니다. 4차는 출처가 작업 메모 · 보드 · 로컬 폴더뿐이던 행 약 150개와 본문이 스스로 「확인 못 했다」고 적은 행을 출처 파일과 맞대어 16건을 고쳤습니다(수치가 어긋난 행은 없었고 날짜 1건, 인용 2건, 출처 칸 3건, 해소된 자기 진술 10건). 5차는 그 남은 항목을 코드 이력 · PR 본문 · docs 레포 · Linear · Grafana 로 다시 확인했습니다. 관계 프롬프트는 Jev 판정 요청이었음을 코드로 확인했고, APP-1450 측정은 PR #289 본문에서 찾았으며, APP-847 은 지금 운영 로그로 목표 충족을 확인했습니다. 측정된 적이 없는 것으로 확정된 것은 APP-423 · APP-1298 의 효과, APP-514 v3 대 v4 대조, APP-856 운영 단축 폭, `v071` 실행입니다(v071 은 09-17 QMSum 측정이 로컬에만 따로 있습니다). 지시문 부록의 「확인 못 한 것」 절에 남은 항목은 기록 자체가 없거나 이번 범위에서 열지 않은 것입니다.
+> 같은 날 독립 검증을 여섯 번 했습니다. 1차는 세 부록의 약 225행(발표에 쓰일 수치는 전부)을 출처와 맞대어 6건을 고쳤고, 2차는 1차가 다루지 않은 행 묶음 일곱(보드만 출처인 10-06 ~ 10-10 행, 로컬 관계 실험, 부하 시험, 요약 인계 문서, 09-20 ~ 09-25 작업 로그, 응답 녹음 객체 수, 작업 메모를 인용한 행) 146행을 전부 맞대어 13건을 고쳤습니다. 인용한 커밋 해시와 문서 경로가 실제로 있는지도 확인했습니다. 3차는 남아 있던 커밋 본문 · 문서 · 발행 보고서 출처 행 573개(실험 258, 지시문 230, 검색 85)를 전부 맞대어 약 90건을 고쳤습니다. 대부분 인용문 글자 · 날짜 · 커밋 귀속 · 출처 칸이고, 수치가 출처와 어긋난 것은 소수였습니다. 4차는 출처가 작업 메모 · 보드 · 로컬 폴더뿐이던 행 약 150개와 본문이 스스로 「확인 못 했다」고 적은 행을 출처 파일과 맞대어 16건을 고쳤습니다(수치가 어긋난 행은 없었고 날짜 1건, 인용 2건, 출처 칸 3건, 해소된 자기 진술 10건). 5차는 그 남은 항목을 코드 이력 · PR 본문 · docs 레포 · Linear · Grafana 로 다시 확인했습니다. 관계 프롬프트는 Jev 판정 요청이었음을 코드로 확인했고, APP-1450 측정은 PR #289 본문에서 찾았으며, APP-847 은 지금 운영 로그로 목표 충족을 확인했습니다. 측정된 적이 없는 것으로 확정된 것은 APP-423 · APP-1298 의 효과, APP-514 v3 대 v4 대조, APP-856 운영 단축 폭, `v071` 실행입니다(v071 은 09-17 QMSum 측정이 로컬에만 따로 있습니다). 6차는 남은 항목을 결과 버킷의 작은 파일(정의·manifest·채점·보고서), 로컬 실험 폴더, PR 본문, 배포 실행 기록, 최종 보고서 Docs 로 열어 닫았습니다. 09-17 자리별 기준선·10-17 rerank probe·10-19 삭제 재연결 검증·10-12 OS2 요약 실험의 수치를 버킷에서 찾아 옮겼고, 11-05 실시간 후보 c1·c2 는 units.jsonl 로 조건별 값을 다시 셌으며, 배포 셋은 실행 기록으로 확인했습니다(#312 는 11-10 이 아니라 11-12 배포). 측정된 적이 없는 것으로 새로 확정된 것은 APP-595 요약 손실의 첫 수치, APP-579 의 전후 수치, APP-150·APP-365·v086 의 이후 검증, 09-17 한국어 95세션과 09-29 세 lane 의 품질 수치입니다. Linear APP-423·514·847·856·579 는 보관 포함 검색으로도 조회되지 않습니다.
 > 관계 대상 검색 실험(relation pilot)의 날짜는 세 부록에서 09-15 ~ 19, 09-19, 9월 중순으로 다르게 적혀 있습니다. 보고서를 처음 넣은 커밋(`dc91eeae6`)과 본문의 결정 세션 날짜가 2026-09-17 이므로 09-17 로 읽어야 합니다.
 > 수치는 출처에 적힌 값을 옮긴 것이고 다시 재지 않았습니다. 인용하기 전에 각 행의 출처를 확인해야 합니다.
 > 「작업 메모」는 저장소 밖의 작업 기록을 가리키고, `fr-results` · `heymoa-experiments` 는 측정한 기기의 폴더입니다.
@@ -173,8 +173,8 @@
 | 09-15 | APP-600 S1 smoke 1→2→4 | 후보 bundle 이 expectation 을 통과하나 | `synthetic-live-power-226`, provider record | 실행 7/7, expectation 5/7(smoke 4 는 2/4). 실비 $0.00327 | `REDESIGN_REQUIRED`, holdout 미개봉 | `ISS/APP-600-…/experiment-report.md` |
 | 09-15 | APP-600 retrieval pilot | 어느 검색 lane 이 후보를 찾나 | 24 질의(합성 14 + 한국어 10), 후보 500(TC39 distractor 476), 임베딩 7종 | Recall@6: pg_trgm 1.000(MRR 0.828) · OpenAI small 0.917 · E5 1.000(0.858) · Qwen3 1.000(0.861). RRF 가 강한 lane 에서는 MRR 하락 | 배선 확인용, "결합은 항상 이득" 기각 | `ISS/APP-600-…/retrieval-pilot-report.md` |
 | 09-17 | APP-600 관계 pilot | 관계 호출 설계 | 합성 11노트·명제 79·질의 35, luna none, 35질의×2회 280 호출 약 $0.07 | 초안 본문 질의 hit@8 +14.5pt. 모델 초안에서 관계 재현 0.74(analysis 없음) → 0.50(analysis 있음); 정답 초안은 0.76 → 0.79. 반복 일치 0.80. 캐시 0(입력 약 900 tok) | analysis 칸 제거, e5+Kiwi trigram RRF | `ISS/APP-600-…/relation-pilot-report.md` |
-| 09-17 | live-korean-curated-95 (b·c·d) · live-parallel-smoke | 실제 한국어 회의에서 분류기(kind) 실험 (추정) | `meetings-sessions-161-curated` 95 세션, 세션 동시 6 → 3 | 원장 기준 이 계열 $11.5. 품질 수치 미확인 | — | `ISS/APP-600-…/findings.md:3554`, 브랜치 `exp/live-sessions-161` (`7e8e6e47d`·`8e59be6f0`) |
-| 09-17 | chat-golden11 외 자리 스모크 (meval/mrel/msum-edge27, mrel-prop22, prel-projrel26, psum-projsum24) | 자리별 벤치마크 첫 실행 (추정) | 채팅 11 케이스 13턴(luna) + gemini 채점 | chat-golden11 23 호출 $0.0076, 채점 73 호출 $0.0369. 나머지 자리 수치 없음 | — | `ISS/APP-764-agent-execution/docs/experiments.md` §3, S3 `lanes/{meeting_evaluation,meeting_relation,meeting_summary,project_relation}/runs` |
+| 09-17 | live-korean-curated-95 (b·c·d) · live-parallel-smoke | 실제 한국어 회의 95세션의 조건 없는 기준선 녹음(`definition.yaml` 조건 `baseline` 하나) | `meetings-sessions-161-curated` 95 세션, 세션 동시 6 → 3 | 원장 기준 이 계열 $11.5. b 90/95(사용량 못 읽어 중단)·2,902 호출 $2.07, d 95/95·3,319 호출 $2.29. 품질 수치는 측정·기록된 적 없음(확정): 버킷 폴더에 채점 파일이 없다 | — | `ISS/APP-600-…/findings.md:3554`, 브랜치 `exp/live-sessions-161` (`7e8e6e47d`·`8e59be6f0`) |
+| 09-17 | chat-golden11 외 자리 스모크 (meval/mrel/msum-edge27, mrel-prop22, prel-projrel26, psum-projsum24) | 자리별 벤치마크 첫 기준선(`definition.yaml` `kind: baseline`) | 채팅 11 케이스 13턴(luna) + gemini 채점. 나머지 자리는 합성 셋(edge-27·proposal-22·project-relation-26·project-summary-24), 판정 gemini-2.5-flash, 코드 `7e8e6e47d` | chat-golden11 23 호출 $0.0076, 채점 73 호출 $0.0369. 등급 평균(1~5, S3 `grades.jsonl` 재집계): 회의 관계 edge27 3.36(190)·prop22 3.58(57), 회의 요약 3.72(185), 회의 평가 2.99(78, 사례 25/27), 프로젝트 관계 4.35(26), 프로젝트 요약 3.25(65, 사례 20/24). 제품 실비 $0.009~0.046, 판정 실비 $0.025~0.29 | 발행 보고서 없음(`report.md` 없음). 이후 비교의 기준선으로 쓰인 기록 없음 | `ISS/APP-764-agent-execution/docs/experiments.md` §3, S3 `lanes/{meeting_evaluation,meeting_relation,meeting_summary,project_relation}/runs` |
 | 09-17~18 | E1 kind-definition (e001) | 조인 정의(B)가 kind 를 조이나 | `synthetic-live-power-226` A/B | B 가 226건 내내 원장 변경 0(중단 규칙 한 줄이 CREATE 를 막음). 2,494 호출 $3.55, 캐시 69%, cycle 당 5.52 호출 | A/B 무효 → E4 로 재실행 | `ISS/APP-600-…/overnight-report.md` §3, `experiment-charter.md:199` |
 | 09-18 | E2 feature-derivation (e002) | 자질을 묻고 kind 를 파생하면 | 같은 226건 | ISSUE 56 → 84%, 2급 −11%p. 1,640 호출 $2.20, 캐시 75% | "등급 이동", 1회차라 가를 수 없음 | `overnight-report.md` §10, `experiment-charter.md:200` |
 | 09-18 | E4 kind-definition-fixed (e003) | 고친 조인 정의 | 같은 226건 | 1급 81.6 → 55.9%(문턱 8.7%p) · ISSUE 46.7 → 0.0%(0/45) · 케이스당 항목 3.10 → 0.96. 1,281 호출 $1.66(다른 자리 $2.30 기재) | 기각 | `overnight-report.md` §9, `experiment-charter.md:201`, `mistakes.md:650` |
@@ -274,7 +274,7 @@
 | 10-17 | T2 안건 사슬(회의 안·밖) | 목록 판정 + 사슬 줄이기로 안건을 잇나 | 회의 21 × 3회차, luna medium, 묶음 3 + 사슬 끝 후보(b3t) | 회의 안 정밀 136/147·재현 136/150, 회의 밖 20/27·20/27(기존 10/97·10/27), 무관 연결 39→15, 연결 단계 p50 30초·p95 49~61초. 안건 요약을 입력에 넣으면 재현 하락 | b3t 채택 → `meeting/agenda-chain`. effort 낮추기 비채택 | `HANDOFF-APP-604.md`, 로컬 `final-summary/t2/`, 브랜치 `exp/final-summary-t2`(`96714f5e2`) |
 | 10-17 | T3 같은 회의 충돌·해결 | 안건 범위 짝 판정이 충돌 주입을 잡나 | 같은 회의 충돌 주입 60, 무관 22, effort medium, 판 nA~nE | 주입 재현 44/60(73%), 무관 오검출 1/22, 회의 안 연결 17·틀림 0. low 는 쓸모 22→15. 화자 있으면 틀림 8%·없으면 18%(10-12 재생) | nC 채택(요청 B, 화자 분리 뒤) | `HANDOFF-APP-604.md`, 보드 `01-최종-요약-병렬-구조.md`, 브랜치 `exp/final-summary-t3` |
 | 10-17 | T4 회의 사이 연결 정답지 + 리트리버 | 실제 회의 정답지에서 후보 검색·판정이 어떤가 | 묶음 12, 현재 명제 629, 판정자 둘 일치 연결 74(강한 16), 조건 a(지금)·e(RRF12)·f(+시간 구분), 로컬 e5 임베딩 | 검색 담김 3-gram@5 69% → RRF@12 96%. 강한 재현 a 4/16, e·f 4~5/16, 정밀 0.5~0.67, 어떤 연결이든 재현 a 42%·f 47~50%(부호 검정 유의 없음). 공용 키 약 $12 | f 채택(검색 담김 이득·손해 없음). 회의 사이 강한 연결은 보조 정보로 | `HANDOFF-APP-604.md`, 로컬 `final-summary/t4/` |
-| 10-17 | 채팅 OpenRouter rerank probe | 재순위 모델이 조회에 쓸모 있나(추정) | S3 목록상 cohere rerank-v3.5 등, 케이스 chain2·chain3·fanout·followup, 50개·2.8MB | 수치 없음(결과 본문 미열람) | APP-1160 plan 은 「새 reranker 를 넣지 않는다」로 적음 | S3 `lanes/chat/runs/20261017-openrouter-rerank-probe`, `docs/issues/APP-1160-retrieval-stopping/plan.md` |
+| 10-17 | 채팅 OpenRouter rerank probe | 외부 리랭커가 RRF 보다 관계 후보 순위를 잘 매기나 | `synthetic-knowledge-hop-cases-24` 의 12사례 × 후보 12개(정답 1~3), 임베딩 text-embedding-3-small·실제 `pg_trgm`·제품 `fuse_lists`(k=60), 리랭커 셋 각 1회, 실비 $0.0176 | Recall@3 / nDCG@3: pg_trgm 0.778/0.747, 임베딩 0.889/0.843, RRF 0.944/0.850, qwen3-reranker-8b 0.861/0.842, voyage rerank-2.5-lite 0.861/0.800, cohere rerank-v3.5 0.931/0.875. 리랭킹 HTTP 중앙값 0.50~0.90초. 결론 「RRF를 기본값으로 유지」 | APP-1160 plan 은 「새 reranker 를 넣지 않는다」로 적음 | S3 `lanes/chat/runs/20261017-openrouter-rerank-probe`, `docs/issues/APP-1160-retrieval-stopping/plan.md` |
 | 10-17~18 | APP-604 transfer(제품 코드 비교 실험) | 실험 채택값이 제품 경로에서도 최선인가 | 사전등록, 안건 연결 11회의·합의 80안건 + 미사용 15회의, 같은 회의 후보 4/8·묶음 12/6, 이전 회의 27회의·9회의 B–C–C–B, 누적 상한 $10 | 무료 선별: 주입 양성 30 중 후보 4개 29·8개 30. 안건 연결 3개/low·6개/medium·1개/medium 모두 비채택. 같은 회의 강한 쌍 9/10·종류 2/2. 이전 회의 지침 보완 27회의 2/6→4/6 이나 9회의 반복 2/3·2/3·1/3·2/3 으로 비채택. SUMMARY 대표 3회의 31호출 $0.027·32~60초 | 3개/medium·후보 4·묶음 12·후보 12 유지 → dev `d44b14a75` | `origin/dev:docs/issues/APP-604-final-summary/plan.md` §7·§8, 브랜치 `origin/exp/app-604-transfer`, 로컬 `final-summary/transfer/` |
 | 10-18 | APP-604 안건 제목 품질 | 회의 뒤 안건이 과분할·잔여 묶음 없이 제목이 서나 | 재구성 RAG 사례 + 동결 3회의(명제 40/48/218), 후보 1~6, 반복 2 | 종료/회의 뒤 안건 수: 기준 6/6·1/1, 초기 후보 10/10·3/2, 최종 후보 5/5·2/2. 104호출 $0.14 | 후보6 채택(`2d406835`) | plan §8.3, S3 `lanes/agendas/runs/app-604-agenda-titles-20261018-v6` |
 | 10-18 | APP-604 안건 주제·시간 연결 v5 | 같은 주제 재논의를 시간축으로 잇나 | 25회의·165안건 완료(사전등록 26회의·189안건), 기존 안건·명제 고정 | 같은 주제 성분 일치 14/21→19/21, 오합침 0/6→0/6, 최신 선택 92/121→123/123, 성분 수 68→42. 실비 $0.398, HTTP 164·예산 거절 53 | v5 + 최신 관련 선택기 채택. 26회의 완료 기준은 미충족으로 기록 | `origin/exp/app-604-agenda-boundary-links:docs/reports/agendas/20261018-app604-topic-time/report.md`, S3 `…/app-604-agenda-links-20261018-topic-time-v5` |
@@ -490,7 +490,7 @@
 | `experiments/final-summary/` | 최종 요약 T1~T4 와 `_branches`, `HANDOFF-APP-604.md`(2026-10-17) | 트랙 4 · 10-17 |
 | `experiments/live-relations/` | 실시간 관계. `recovery-20261021`·`refine-20261023`(8,260 객체)·`split-20261023`(3,292)·`compression-20261025`·`archive-20261025` | 5 묶음 · 10-21 ~ 10-25 |
 | `experiments/en-live/` · `en-summary/` · `en-chat/` · `en-prompts/` | 영어 벤치마크(PRO-59). `baseline`·`loop`·`replay`·`results`(en-live 13 · en-summary 10 · en-chat 6 폴더)·`wiring`, 지시문 번역본(`analysis`·`chat`·`live`·`summary`·`phrases-and-labels`) | 10-22 ~ 10-26 |
-| `experiments/APP-1160-chatbot-requirements/exports/` | 챗봇 요구사항 내보내기 2 폴더 | 날짜 확인 못 함 |
+| `experiments/APP-1160-chatbot-requirements/exports/` | 챗봇 요구사항 결과 보관 2 폴더. `20261019T054657Z`(파일 7,004·tar 163MB), `20261019T164327Z`(파일 13,329·원본 1.27GB → tar 222MB, 업로드 16:45Z 검증 완료). 둘 다 「실제모델 추가실행이나 새 품질 판정이 아닙니다」(README), `new_model_calls: 0` | 2026-10-19 (폴더 이름·`upload-receipt.json`) |
 | `experiments/_archives/` | 2026-10-22 에 한꺼번에 올린 `tar.zst` 7 개: `relation-recovery-20261021`(약 3.0 GB)·`final-summary`(약 322 MB)·`live-agenda`(약 55 MB)·`agenda-bracket-20261022`(약 25 MB)·`cross-meeting-links`(약 22 MB)·`agenda-links`(약 3.6 MB)·`relation-precise-20261022`(약 0.4 MB) | 7 개 · 2026-10-22 |
 
 ### 4-3. 나머지
@@ -508,22 +508,22 @@
 
 ### 5-0. 조사 전체에 걸친 것
 
-- 결과 버킷은 목록만 봤다. 실행 폴더 안의 `report.md`·`grading.json` 은 읽지 않았으므로, S3 에만 있고 레포·로컬에 흔적이 없는 실행(09-17 의 `*-edge27`·`prop22`·`projrel26`·`projsum24`, 09-29 의 `live_input`·`meeting_current`·`relation_replay`, 10-19 의 `ai-deletion-sol3/sol20`, 10-17 의 `openrouter-rerank-probe`)은 이름으로만 무엇인지 짐작했다(추정).
+- S3 에만 있던 실행은 2026-11-12 에 작은 파일(`definition.yaml`·`manifest.json`·`grading.json`·`grades.jsonl`·`report.md`·`summary.json`)을 열어 확인했다. 09-17 여섯 자리 기준선, 10-17 rerank probe, 10-19 `ai-deletion-sol3/sol20` 의 수치는 해당 행에 옮겼다. 09-29~30 의 `live_input` 9·`meeting_current` 6·`relation_replay` 4 는 폴더마다 `definition.yaml`·`manifest.json`·`records.jsonl` 셋뿐이라 채점 수치가 버킷에 없다(측정·기록된 적 없음, 확정).
 - `cassettes/` 는 객체 수만 셌다(업로드 전 206,430, 업로드 뒤 209,784). 어느 실험의 녹음인지는 가르지 않았다.
 - 기간 경계가 겹치는 10-10 ~ 10-12 의 행(회의 간 연결 결론, 실시간 안건 첫 설계)은 2-2 와 2-3 양쪽에 있을 수 있다. 수치가 다르면 발행 보고서(`docs/reports/meeting_links/`)가 정본이다.
 - Linear 이슈와 docs 레포의 spec 본문은 일부 구간(회의 뒤 모듈, APP-928)에서만 읽었다. 이슈 댓글에만 남은 측정은 빠졌을 수 있다.
-- 최종 보고서 본문(프로그램 제출 문서)은 읽지 않았다.
+- 최종 보고서 본문(Claude Docs 「HeyMoa AI 최종보고서 — 벤치마크와 개선 근거」)은 2026-11-12 에 읽고 영역 보고서와 두 차례 맞대어 본문을 고쳤다. 수락을 기다리는 제안 다섯 건(공개 회의 327개·모두 391개, 평가 데이터 64건·327건과 holdout 35회의, 오타 셋, 「영어는 다시 재지 않았다」 항목 삭제, 실험 키 지출 $99.6)은 아직 본문에 들어가지 않았다.
 
 ### 5-1. 2026-07-21 ~ 09-28
 
-- S3 `lanes/live` e004/e006/e007-live-korean-curated-95-b/c/d, e005-live-parallel-smoke: 레포에는 비용 합($11.5)과 "초반 kind 실험" 한 줄뿐이다. 조건·품질 수치는 못 찾았다(원자료는 `~/heymoa-experiments/`·S3). 95 세션 kind 분포를 재려던 실험이라는 것은 **추정**.
-- S3 meeting_evaluation/meeting_relation/meeting_summary/project_* 의 `…-edge27`·`prop22`·`projrel26`·`projsum24`: 이름이 APP-595 데이터셋(meeting-edge-27 등)과 맞아 plan 20단계 "스모크와 기준선" 실행으로 보인다(**추정**). 결과 수치는 레포·메모에 없다.
+- S3 `lanes/live` e004/e006/e007-live-korean-curated-95-b/c/d, e005-live-parallel-smoke: S3 `definition.yaml` 은 조건이 `baseline` 하나인 녹음 실행이다(`meetings-sessions-161-curated`, 한도 $60). 버킷 폴더에 `records.jsonl` 뿐이고 채점 파일이 없어 품질 수치는 측정·기록된 적 없음(확정). 레포의 "초반 kind 실험" 한 줄과 달리 조건 비교는 없다.
+- S3 meeting_evaluation/meeting_relation/meeting_summary/project_* 의 `…-edge27`·`prop22`·`projrel26`·`projsum24`: S3 `definition.yaml` 로 확인했다 — 여섯 모두 `kind: baseline`·`mode: record`, 데이터셋은 APP-595 합성 셋, 판정 gemini-2.5-flash. 등급 평균은 2-1 표 09-17 행에 옮겼다. 레포·메모에는 없고 버킷에만 있다.
 - E4 비용이 `experiment-charter.md` $1.66 과 `mistakes.md:650` $2.30 으로 갈린다. 어느 쪽이 맞는지 미확인.
 - e5 표본이 문서마다 50건·55 케이스로 다르다. 관계 pilot 의 실행 날짜도 문서에 없다(파일은 09-29 에 커밋).
 - `ISS/APP-600-…/findings.md`(570KB)·`mistakes.md`(220KB)·`overnight-report.md`(193KB)는 목차와 일부 절만 읽었다. 09-19 의 세부 측정(두 번 뽑기 −30~33%, 관계 문턱, 종류별 안정성 등)은 행으로 못 옮겼다.
 - ontology v1~v42, v44~v48, v58, v61~v71, v074, v077~v081, v087~v089 는 아카이브에 보고서가 없다. NUMBERS 가 인용한 값만 08-18 묶음 행에 넣었다.
 - 측정 없이 내린 ADR: `2026-07-23-embedding-in-mvp`(질문 유형 정성 비교), `2026-07-31-no-analysis-concurrency-cap`("잴 수 없다"), `2026-08-03-responses-api-without-server-state`(되돌림 문턱 0.5·0.25 만), `2026-08-08-section-timeout`(12 → 55초, 사용자 한계선), `2026-09-28/29 live-stream·polling`(목표 p95 15·30초만). 수치 없음.
-- APP-150·APP-365(병렬 도구)·v086 프롬프트 수정은 문서가 스스로 "eval 미실행/미검증"이라 적었다. 이후 검증 여부는 이 구간에서 확인 못 함.
+- APP-150·APP-365(병렬 도구)·v086 프롬프트 수정은 문서가 스스로 "eval 미실행/미검증"이라 적었다. 이후에도 검증은 없다(확정). APP-150: ragas 문턱 캘리브레이션 커밋이 없고 07-31 `d258afae0` 가 AnswerRelevancy 를 게이트에서 뺐다. APP-365: ADR 이 지금도 active 인 채 「이 결정은 eval로 검증되지 않았다」로 남아 있고, 병렬 설정은 10-02 APP-605 구조 개편 뒤에도 유지된다(전후 맞댐 없음). v086: NUMBERS §21.4 가 「고쳤으나 검증 못 했다」로 끝나고, APP-452 문서와 v088·v090 어디에도 「있다는데 안 냄」 비율을 다시 잰 기록이 없다.
 - 골든셋 첫 실행의 날짜와 "셋이 실패"의 셋째 사례는 `eval.md` 에 없다(불릿은 둘).
 - S3 버킷 이름은 계정 번호가 들어 있어 적지 않았다.
 
@@ -543,26 +543,26 @@
 
 ### 5-3. 2026-10-10 ~ 10-31
 
-- 채팅 rerank probe(10-17)는 S3 객체 목록만 확인했다. 결과 수치와 결론 문서를 찾지 못했다. 「APP-1160 에서 reranker 미도입」과의 연결은 추정이다.
-- S3 `ai-deletion-sol3·sol20-20261019` 의 내용은 열지 않았다. APP-1253 plan 의 「그룹 실험 4/4 와 Sol 독립 3회 검증」이 이 회차인지는 추정이다.
+- 채팅 rerank probe(10-17)는 S3 `report.md` 를 읽어 2-3 표에 옮겼다. 보고서가 「APP-1160은 그래프 이웃에 RRF를 적용할지 검증하고 … 추가 리랭킹이 필요하지 않습니다」라고 적어 APP-1160 의 reranker 미도입과 직접 이어진다. 12사례·모델당 1회의 탐색이라 우열을 확정하지 않는다고 보고서가 스스로 적는다.
+- S3 `ai-deletion-sol3·sol20-20261019` 의 `report.md` 를 읽었다. sol3 는 Codex gpt-6-sol(medium) 을 12사례 묶음으로 3회 독립 실행해 exact 33/33·부분 변경 제약 3/3, 12사례 전부 세 실행 일치다 — APP-1253 plan 의 「Sol 독립 3회 검증」이 이것이다. sol20 은 새 의미 사례 12 + 변형 8 = 20입력 × 3회로 exact 51/54·제약 6/6, 안건 연결 재현 102/105(0.971), 제목이 헷갈리는 사례(case05)가 세 실행 모두 안건 연결을 놓쳤고 APP-1253 artifact 가 이 수치를 인용한다. 「그룹 실험 4/4」는 그 앞의 Luna 그룹 실험으로 sol3 정답지의 출처이며 버킷에는 없다.
 - `live-relation/recall-1023`, `agenda-links` smoke, 10-13 명제·구조 평가 계획은 집계 결과 문서가 없어 수치를 못 적었다.
 - 명제 재현도 트랙은 보드 기록이 「일곱 판 재현도」 실행 대기에서 끝난다. 로컬 `fidelity/*__5.json` 값은 옮겼으나 어느 판을 채택했는지는 기록에 없다.
 - 영어 채팅 base-4 의 「기준선·후보」 칸이 각각 어느 회차인지, 커밋 본문의 0.694 가 어느 회차 평균인지는 대조하지 못했다.
 - `exp/relation-recovery`·`relation-split`·`relation-refine`·`relation-compression`·`live-relation-recall`·`load-isolation-capacity`·`agenda-links` 로컬 브랜치는 dev 대비 커밋이 0개다. 실험 본체는 로컬 홈과 S3 에만 있다.
 - S3 내용은 10-26 시점 목록(`bucket-inventory.json`)으로만 확인했다. 10-27 이후 올라간 것(영어 전체 파이프라인 등)은 목록에 없다.
 - 10-22 `_archives` 묶음의 목적(로컬 정리)과 APP-1054 시점 실험 날짜 경계(10-09 밤 시작)는 추정이다.
-- APP-1160(10-20, 챗봇 조회 경로)의 「실제 모델 품질 감사 FAIL/PARTIAL/NOT_RUN」과 S3 `experiments/APP-1160-chatbot-requirements`(390MB)는 이 표에 넣지 않았다. 세부를 읽지 않았다.
+- APP-1160(10-20, 챗봇 조회 경로)의 「실제 모델 품질 감사 FAIL/PARTIAL/NOT_RUN」과 S3 `experiments/APP-1160-chatbot-requirements`(390MB)는 이 표에 넣지 않았다. 390MB 는 10-19 의 결과 보관 묶음 둘(163MB·222MB)이고 README 가 「실제모델 추가실행이나 새 품질 판정이 아닙니다」라고 적는다(tar 본문은 열지 않았다). 품질 감사는 `review.md` 에 있다: 성공 기준 12개 중 FAIL 1·NOT_RUN 1·한정 PASS 1·PARTIAL 9(검색 부록 4절), 실제 모델 비교는 8~10회 단위이고 「실제 모델의 성공 기준12개 충족을 선언하지 않는다」.
 - 10-14 부하 시험(LT-* 노트 28개, 동시 녹음 25)은 다른 문서에 언급만 있고 자체 보고서를 찾지 못했다.
 
 ### 5-4. 2026-11-01 ~ 11-12
 
-- 최종 보고서 본문(Docs 아티팩트)은 조사 때 읽지 않았다. 「391회의·지출 $99.6」은 이후 확인했다: 영역 보고서가 실행 폴더로 운영 64 + 공개 327 = 391 을 다시 셌고, 지출은 `fr-results/stage-s4.log` 의 `usage=99.5526`(11-09)이다. 「332회의」는 11-08 시점의 중간 값이다.
+- 최종 보고서 본문(Docs)은 2026-11-12 에 읽었다(위 항목 참고). 「391회의·지출 $99.6」은 이후 확인했다: 영역 보고서가 실행 폴더로 운영 64 + 공개 327 = 391 을 다시 셌고, 지출은 `fr-results/stage-s4.log` 의 `usage=99.5526`(11-09)이다. 「332회의」는 11-08 시점의 중간 값이다.
 - LOG 의 짝 비교 수치(11:0, 32:17, 18:4, p 값, 0.266→0.333, 6.05%→2.27%, 6.37→2.26%)는 FR/tools/paired.py·sept_vs_now.py 산출로 보이나 출력 파일이 없어 재계산하지 않았다. 표의 「합산」 값과 분모·평균 방식이 달라 숫자가 조금 다르다.
 - 추정: `-v2` 접미사는 기대 수정(e9f294773) 뒤 재채점이다(-v2 네 회차 평균 4.67·4.83 이 아티팩트 수치와 일치). e012·e015 의 -v2 는 주장 판정 0건이다.
 - 추정: #312 의 holdout 수치(18.6%→6.8%, −24%)는 links-c1h(h1·h2·ext) 합산이다. 쓸모 있는 연결 42→32 와 후보 짝 틀림 3/44 는 맞지만 기준선 18.6%(13/70)는 summary.json 의 짝 틀림(11/70)이 아니라 「큰 틀림」(엉뚱한 연결 + 닫음·바꿈 오판)이다. 회의 간 연결 영역 보고서가 links.jsonl 에서 13/70 → 3/44 로 다시 셌다(Fisher p=0.10).
 - 회의 간 연결 162건은 네 실행의 합이다: tune 125, holdout 18, AMI 비시나리오 확장 6·13. 엉뚱한 연결은 지금 파일로 8/125(6.4%)·2/18·1/6·2/13, 합 13/162(8.0%)이고 작업 로그의 8.6%(14/162)는 재현되지 않는다. 운영 회의에서 나온 연결만 세면 2/59(3.4%)다(tune 실행 안 57건, holdout 실행 안 2건). summary.json 은 11-02 첫 판정본이고 재판정은 links.jsonl 에만 있다.
 - 채팅 c2(e014·e016)는 등급 파일이 없어 수치 없음. e007 은 manifest 없음(FR/scratch-e007 에 기록만).
-- 요약 보고서 한계 절의 「데이터셋 본문이 아니라 샘플로 물러선 표본」 문구가 실제 표본 차이를 뜻하는지 확인 못 했다.
+- 요약 보고서 한계 절의 「데이터셋 본문이 아니라 샘플로 물러선 표본」은 표본 차이가 아니다. 실행 기록의 `dataset_origin` 이 `samples` 일 때 발행기가 자동으로 붙이는 줄이고(`provenance.py`), 그 데이터셋들은 본문을 `samples/` 폴더에 전부 두는 형식이다. 이 문구가 든 발행 보고서 16개 모두 표본 수가 기대와 같다(기대 N·나옴 N).
 - AMI 한국어 요약 10(e073)은 dev 에 발행 폴더가 없다. #306 본문은 「실시간 9」라 적었지만 그 시점 live 폴더는 10개다(합계 14 는 일치).
 - 체크리스트의 「실시간 안건·관계 본 실행」은 미완으로 남았다(벤치마크 실시간 경로가 안건·관계를 안 잼). pipeline-1106 이 대신한 범위는 4회의×2언어뿐이다.
 - 11월의 비-벤치마크 측정: 11-05 5개 동시 회의 검증(APP-1506, 수치는 docs 레포 PRO-48 문서라 이 레포에 없음), 11-10 RDS 여유 메모리 경보 최저 96MB(APP-1545 커밋 본문, 원인은 「추정」으로 적힘). 실험으로 설계된 것은 아니다.
