@@ -6,7 +6,7 @@ FastAPI + LangGraph, **내부 전용**. 브라우저는 절대 여기 직접 닿
 책임은 셋이다:
 
 1. 회의 분석. SQS 큐에서 요청 ID를 받아 본문을 heymoa-server `GET /internal/v1/meeting-analyses/{requestId}`로 되묻고, 지정 영역을 heymoa-server로 callback(RUNNING 누적 → TERMINAL). APP-604의 새 배정은 요청 A SUMMARY, 화자 분리 뒤 요청 B RELATIONS·ITEM_ENRICHMENT다. server 선배포 전환 동안 옛 영역 조합도 계속 받는다
-2. 노트 삭제 뒤 재연결. 회의 분석과 같은 큐에서 `NOTE_DELETION_RECONNECTION_REQUESTED`를 받아 `GET /internal/v1/note-deletion-reconnections/{requestId}`로 본문을 되묻고 callback한다. 프로젝트 분석(개념 요약) 큐는 APP-827이 걷어냈다
+2. 노트 삭제 뒤 재연결. 회의 분석과 같은 큐에서 `NOTE_DELETION_RECONNECTION_REQUESTED`를 받아 `GET /internal/v1/note-deletion-reconnections/{requestId}`로 본문을 되묻고 callback한다
 3. `POST /internal/v1/agent-chats/{chatId}/messages`. 202로 끊고 LangGraph 루프의 프레임을 Valkey Stream `heymoa:turn:{turnId}` 에 쓴다. 쓰기 도구 승인은 `…/approvals/{approvalId}/resolve`가 같은 스트림에 이어 쓴다
 
 ## 규칙 6개
@@ -14,11 +14,10 @@ FastAPI + LangGraph, **내부 전용**. 브라우저는 절대 여기 직접 닿
 1. **의존은 안쪽으로만.** LangGraph도 FastAPI도 infrastructure이고 port(Protocol) 뒤에 숨는다.
    무엇을 import하면 안 되는지는 `pyproject.toml`의 import-linter 계약이 갖는다. `uv run lint-imports`로 확인한다
 2. **API 공통 스펙의 정본은 `../docs`의 `origin/main`이다.** 여기로 복사하지 않는다.
-   **워킹 트리를 그냥 읽지 마라.** 그 리포는 남의 작업 브랜치에 체크아웃돼 있을 수 있다.
-   실제로 그것 때문에 낡은 스키마로 설계를 한 번 썼다.
+   **워킹 트리를 그냥 읽지 마라.** 그 리포는 남의 작업 브랜치에 체크아웃돼 있을 수 있고,
+   그러면 낡은 스키마로 설계하게 된다.
    **`origin/main` ref 자체도 낡는다. 읽기 전에 fetch한다.** 안 하면 병합된 계약 변경이
-   안 보여서, 우리 코드가 계약을 어긴 것처럼 보인다. 실제로 그렇게 진단해서 없는 문제를
-   남의 리포에 이슈로 팔 뻔했다
+   안 보여서, 우리 코드가 계약을 어긴 것처럼 보이고 없는 문제를 남의 리포에 이슈로 올리게 된다
    ```bash
    git -C ../docs fetch origin -q
    git -C ../docs show origin/main:contracts/specs/openapi3-ai.yml
@@ -49,8 +48,7 @@ FastAPI + LangGraph, **내부 전용**. 브라우저는 절대 여기 직접 닿
 
    애매하면 안 한다. 안 해서 드는 비용은 한 번 더 묻는 것이고, 해서 드는 비용은
    **사용자가 이해하지 못한 코드가 쌓이는 것**이다. 후자가 이 레포가 고치려는 문제
-   자체다 — 하네스가 무인으로 만든 구조를 사용자가 납득하지 못해 APP-298이 통째로
-   되돌렸다. 브레인스토밍 중에 파일을 고치면 대화 중에도 같은 문제가 반복된다
+   자체다. 브레인스토밍 중에 파일을 고치면 대화 중에도 같은 문제가 반복된다
 
 ## 명령어
 
@@ -118,8 +116,8 @@ dev 에는 보고서 폴더만 별도 squash 로 들어간다.
   `landing-a-pr` skill의 "명사형 제목"에 표가 있다
 - 기본 브랜치는 **`dev`**다. 부모가 없는 이슈의 feature는 dev로 PR을 올리고(자식이 있으면
   규칙 4), dev에서 main으로는 배포할 때 올린다(heymoa-server와 같다)
-- **Linear 키는 브랜치와 PR에 필수, 커밋에는 선택이다.** 조직 표준(docs `pm/github/README.md`)이
-  세 리포에 그렇게 정했다. PR 제목은 `[APP-69] 제목`, 브랜치는 `<type>/app-69/<영문-slug>`,
+- **Linear 키는 브랜치와 PR에 필수, 커밋에는 선택이다.** 세 리포 공통 규칙이다.
+  PR 제목은 `[APP-69] 제목`, 브랜치는 `<type>/app-69/<영문-slug>`,
   본문은 `Closes APP-69`로 닫는다. 커밋 제목에 키를 넣어도 CI가 막지 않는다
 - **LangGraph·LangChain API는 기억으로 답하지 않는다.** context7으로 문서를 당겨서 확인한다.
   API가 자주 바뀌어서 기억은 대체로 틀리다
@@ -134,14 +132,14 @@ dev 에는 보고서 폴더만 별도 squash 로 들어간다.
   한 줄을 더한다.** 표의 `scope`·`status`가 frontmatter와 같아야 한다
 
 **문서 색인은 [`docs/README.md`](docs/README.md)다.** 필요한 내용을 주제별로 찾을 수 있다.
-문서를 추가하거나 삭제하면 색인도 함께 수정한다. **v005에서 문서와 색인을 대조하던
-검사를 삭제했으므로, 색인 갱신을 빠뜨려도 검사에 걸리지 않는다.** 이 파일에 같은 목록을 중복해서 적지 않는다.
+문서를 추가하거나 삭제하면 색인도 함께 수정한다. **색인을 대조하는 검사는 없으므로,
+색인 갱신을 빠뜨려도 아무것도 막지 않는다.** 이 파일에 같은 목록을 중복해서 적지 않는다.
 
 `docs/` 밖에 있는 둘만 적는다.
 
 | 무엇을 알고 싶은가 | 어디 |
 |---|---|
-| 우리가 구현할 API·SSE 이벤트 | [`../docs/contracts/`](../docs/contracts/README.md) |
+| 우리가 구현할 API·SSE 이벤트 | `git -C ../docs show origin/main:contracts/README.md` (규칙 2대로 fetch 먼저) |
 | 하네스 현재 버전 | [`harness/current/`](harness/current/README.md) |
 | PRD·spec·이슈를 어디서 쓰나 | [`heymoa-harness`](https://github.com/team-minswon/heymoa-harness) 플러그인의 `/moa:*` |
 

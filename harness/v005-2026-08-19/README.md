@@ -23,7 +23,8 @@ flowchart LR
 ## 어디에 무엇이 있나
 
 ```
-harness/current -> v005-2026-08-19     버전 갈이는 이 심링크 한 줄
+harness/current -> v005-2026-08-19     codex(`.agents/skills/`)가 따르는 링크
+.claude/{rules,agents,skills}/*        v005-2026-08-19 를 직접 가리킨다. 판을 바꾸면 이것도 같이 바꾼다
 
 agents/<직군>/AGENT.md    Claude Code 서브에이전트 정의. `.claude/agents/` 가 심링크로 건다
 skills/<이름>/SKILL.md    절차와 형식
