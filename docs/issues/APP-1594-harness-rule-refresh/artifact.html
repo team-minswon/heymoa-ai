@@ -1,0 +1,147 @@
+<title>하네스 규칙 정정</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* 레이아웃: 한 단 문서. 왜 → 바뀐 이름 표 → 달라지는 동작 → 남긴 것 → 확인 */
+:root {
+  --ink: #1d2430;
+  --muted: #5d6676;
+  --paper: #f7f8fa;
+  --panel: #ffffff;
+  --line: #d9dde5;
+  --accent: #2f6f62;
+  --accent-soft: #e3efeb;
+  --warn: #9a5b12;
+  --warn-soft: #f6ead9;
+  --sans: "IBM Plex Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --ink: #e6e9ef; --muted: #9aa3b2; --paper: #12161c; --panel: #1a2029;
+    --line: #2c3440; --accent: #7cc4b2; --accent-soft: #1d322d;
+    --warn: #e0a85c; --warn-soft: #33281a;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --ink: #e6e9ef; --muted: #9aa3b2; --paper: #12161c; --panel: #1a2029;
+  --line: #2c3440; --accent: #7cc4b2; --accent-soft: #1d322d;
+  --warn: #e0a85c; --warn-soft: #33281a;
+}
+body {
+  background: var(--paper); color: var(--ink); font: 15px/1.7 var(--sans);
+  padding-block: 40px 64px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+main { max-width: 860px; margin: 0 auto; display: grid; gap: 36px; }
+header { display: grid; gap: 8px; }
+.eyebrow { font: 500 12px/1 var(--mono); letter-spacing: .08em; color: var(--accent); text-transform: uppercase; }
+h1 { font-size: 28px; line-height: 1.3; margin: 0; text-wrap: balance; }
+h2 { font-size: 18px; margin: 0; text-wrap: balance; }
+p { margin: 0; }
+.lead { color: var(--muted); max-width: 62ch; }
+section { display: grid; gap: 12px; min-width: 0; }
+code { font: 500 13px/1.5 var(--mono); background: var(--accent-soft); padding: 1px 5px; border-radius: 4px; overflow-wrap: anywhere; }
+.scroll { overflow-x: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; }
+table { border-collapse: collapse; width: 100%; min-width: 560px; font-size: 14px; }
+th, td { text-align: left; vertical-align: top; padding: 10px 14px; border-bottom: 1px solid var(--line); }
+th { font-weight: 600; color: var(--muted); font-size: 13px; }
+tr:last-child td { border-bottom: 0; }
+td.gone { color: var(--muted); }
+ul { margin: 0; padding-left: 20px; display: grid; gap: 6px; }
+.pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 16px; display: grid; gap: 8px; min-width: 0; }
+.card h3 { margin: 0; font-size: 15px; }
+.tag { justify-self: start; font: 500 12px/1 var(--mono); padding: 5px 8px; border-radius: 4px; background: var(--warn-soft); color: var(--warn); }
+.note { background: var(--warn-soft); color: var(--ink); border-radius: 8px; padding: 14px 16px; }
+.checks { font-family: var(--mono); font-size: 13px; font-variant-numeric: tabular-nums; }
+</style>
+
+<main>
+  <header>
+    <span class="eyebrow">APP-1594 · 하네스 규칙</span>
+    <h1>코드에 없는 이름과 서로 반대인 지시를 지금에 맞췄습니다</h1>
+    <p class="lead">규칙 글 9개 파일만 바뀌었습니다. <code>src/</code> 는 한 줄도 바뀌지 않았습니다.</p>
+  </header>
+
+  <section>
+    <h2>왜 고쳤나</h2>
+    <p>이 글들은 세션마다 모델에 실리는 지시입니다. 새 모델은 지시를 글자 그대로 따릅니다. 규칙이 지금 코드에 없는 클래스를 예로 들면 그 이름을 찾으러 가고, 두 파일이 반대로 말하면 그때그때 다른 쪽을 따릅니다. 그래서 낡은 이름을 지금 이름으로 바꾸고, 어긋난 지시는 더 나중에 정한 쪽으로 맞췄습니다. 규칙이 정하는 행동과 그 이유는 그대로 두었습니다.</p>
+  </section>
+
+  <section>
+    <h2>지금 이름으로 바꾼 것</h2>
+    <div class="scroll">
+      <table>
+        <thead><tr><th>규칙에 적혀 있던 이름</th><th>지금</th><th>어디</th></tr></thead>
+        <tbody>
+          <tr><td><code>TranscriptAnalyzer</code> / <code>LangGraphAnalyzer</code></td><td>port <code>LiveRuns</code> / 구현 <code>HttpLiveClient</code></td><td><code>writing-code</code>, <code>di</code>, <code>langgraph</code>, <code>implementer</code></td></tr>
+          <tr><td><code>Utterance</code> · <code>Proposal</code> · <code>LiveSnapshot</code></td><td><code>UtteranceDto</code> · <code>ProposalDto</code> · <code>LiveSnapshotDto</code></td><td><code>writing-code</code></td></tr>
+          <tr><td><code>is_terminal</code>, <code>next_retry_count</code></td><td><code>AttemptStatus.is_open</code></td><td><code>writing-code</code></td></tr>
+          <tr><td><code>candidate_feed.max_concurrency</code></td><td><code>LiveLanePolicy.max_concurrency</code></td><td><code>writing-code</code></td></tr>
+          <tr><td><code>policies/sections.yml</code></td><td>정책 선언(<code>application/policies/</code> 의 모델, <code>infrastructure/policies/*.yml</code>)</td><td><code>writing-code</code></td></tr>
+          <tr><td><code>_CycleOutcome</code>, <code>ProposalChangeFeed</code>, <code>PgProposalIndex</code>, <code>_RETRIES_BEFORE_ABANDON</code></td><td class="gone">알맞은 지금 예가 없어 예에서 뺐습니다</td><td><code>writing-code</code></td></tr>
+          <tr><td>docs <code>pm/github/README.md</code></td><td class="gone">없는 경로라 빼고 「세 리포 공통 규칙」으로 적었습니다</td><td><code>CLAUDE.md</code></td></tr>
+          <tr><td>「매번 17장 전부를」</td><td>개수를 문장에서 뺐습니다(지금 18장)</td><td><code>code-review</code></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section>
+    <h2>반영하면 달라지는 동작</h2>
+    <div class="pair">
+      <div class="card">
+        <span class="tag">tester · implementer</span>
+        <h3>TDD 지시를 구현 흐름 규칙에 맞췄습니다</h3>
+        <p>구현 흐름은 「순서는 구현 다음 테스트」라고 정했는데, 그 흐름이 띄우는 <code>tester</code> 는 TDD 스킬을 미리 싣고 있었고 <code>implementer</code> 는 「테스트를 먼저 쓰고」라고 적혀 있었습니다. 미리 싣기를 빼고, 「테스트는 구현 뒤에 plan 이 요구한 것만」으로 고쳤습니다.</p>
+      </div>
+      <div class="card">
+        <span class="tag">code-review</span>
+        <h3>교차 리뷰를 부르는 기준이 한 줄만 남습니다</h3>
+        <p>「애매하면 부릅니다」를 뺐습니다. 같은 절에 이미 판정 기준이 있고, <code>CLAUDE.md</code> 도 PR 마다 도는 것이 아니라고 적고 있습니다.</p>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>경위 서술을 현재형으로</h2>
+    <ul>
+      <li><code>CLAUDE.md</code>: 낡은 스키마로 설계한 일, 무인 구조를 되돌린 일, 걷어낸 큐, 삭제한 색인 검사 이야기를 덜고 지금의 규칙과 이유만 남겼습니다.</li>
+      <li><code>writing-code</code>: 지운 크기 검사와 어댑터 쪽 중복을 지운 경위를 덜었습니다.</li>
+      <li>계약을 가리키는 표의 링크를 작업 폴더 경로에서 「docs <code>origin/main</code> 의 계약」으로 바꿨습니다. 같은 파일의 「작업 폴더를 그냥 읽지 않는다」와 맞습니다.</li>
+      <li>하네스 README: 심링크가 <code>current</code> 가 아니라 판 폴더를 직접 가리킨다는 지금 사실로 고쳤습니다.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>고치지 않고 남긴 것</h2>
+    <p class="note">아래는 어느 쪽으로 정할지가 먼저라 손대지 않았습니다.</p>
+    <ul>
+      <li>「안쪽 타입은 접미사 없이」 규칙과 실제 <code>…Dto</code> 이름. 예시는 실제 이름으로 바꿨지만 규칙 문장은 그대로라, 같은 파일 안에서 어긋납니다.</li>
+      <li>커밋 제목에 이슈 번호를 넣는지. <code>CLAUDE.md</code> 와 <code>committing</code> 은 선택, <code>step.md</code> 는 넣지 않는다고 합니다.</li>
+      <li><code>rules/langgraph.md</code> 의 <code>infrastructure/policies/sections.yml</code> 문단. 실제 확장 방식을 확인하지 못했습니다.</li>
+      <li><code>scripts/check-conventions.sh</code> 주석의 <code>pm/github</code> 경로(스크립트라 범위 밖).</li>
+      <li><code>writing-code</code> 에 경로 조건을 달아 코드를 만질 때만 실리게 하는 일.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>확인</h2>
+    <div class="scroll">
+      <table class="checks">
+        <tbody>
+          <tr><td>ruff check · ruff format --check</td><td>통과</td></tr>
+          <tr><td>mypy</td><td>1,522개 파일, 문제 없음</td></tr>
+          <tr><td>lint-imports</td><td>12 kept, 0 broken</td></tr>
+          <tr><td>pytest</td><td>5,718 passed, 1 xfailed (eval · pair · benchmark 제외)</td></tr>
+          <tr><td>check-codex-harness.py</td><td>통과</td></tr>
+          <tr><td>고친 줄의 이름을 src 에서 grep</td><td>모두 있음</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+</main>
