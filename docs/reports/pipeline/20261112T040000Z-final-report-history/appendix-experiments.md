@@ -491,7 +491,7 @@
 | `experiments/live-relations/` | 실시간 관계. `recovery-20261021`·`refine-20261023`(8,260 객체)·`split-20261023`(3,292)·`compression-20261025`·`archive-20261025` | 5 묶음 · 10-21 ~ 10-25 |
 | `experiments/en-live/` · `en-summary/` · `en-chat/` · `en-prompts/` | 영어 벤치마크(PRO-59). `baseline`·`loop`·`replay`·`results`(en-live 13 · en-summary 10 · en-chat 6 폴더)·`wiring`, 지시문 번역본(`analysis`·`chat`·`live`·`summary`·`phrases-and-labels`) | 10-22 ~ 10-26 |
 | `experiments/APP-1160-chatbot-requirements/exports/` | 챗봇 요구사항 결과 보관 2 폴더. `20261019T054657Z`(파일 7,004·tar 163MB), `20261019T164327Z`(파일 13,329·원본 1.27GB → tar 222MB, 업로드 16:45Z 검증 완료). 둘 다 「실제모델 추가실행이나 새 품질 판정이 아닙니다」(README), `new_model_calls: 0` | 2026-10-19 (폴더 이름·`upload-receipt.json`) |
-| `experiments/_archives/` | 2026-10-22 에 한꺼번에 올린 `tar.zst` 7 개: `relation-recovery-20261021`(약 3.0 GB)·`final-summary`(약 322 MB)·`live-agenda`(약 55 MB)·`agenda-bracket-20261022`(약 25 MB)·`cross-meeting-links`(약 22 MB)·`agenda-links`(약 3.6 MB)·`relation-precise-20261022`(약 0.4 MB) | 7 개 · 2026-10-22 |
+| `experiments/_archives/` | 2026-10-22 에 한꺼번에 올린 `tar.zst` 7 개: `relation-recovery-20261021`(약 3.0 GB)·`final-summary`(약 322 MB)·`live-agenda`(약 55 MB)·`agenda-bracket-20261022`(약 25 MB)·`cross-meeting-links`(약 22 MB)·`agenda-links`(약 3.6 MB)·`relation-precise-20261022`(약 0.4 MB). 2026-11-12 에 일곱 묶음을 흘려 읽어 목록을 확인했다 — 파일 수는 차례로 1,831,871 · 38,623 · 2,384 · 1,697 · 464 · 122 · 1,266 | 7 개 · 2026-10-22 |
 
 ### 4-3. 나머지
 
