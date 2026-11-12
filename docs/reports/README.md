@@ -3,3 +3,18 @@
 `exp/*` 브랜치에서 `python -m benchmarks publish` 로 발행한 보고서가 lane 마다
 `<lane>/<시작 시각 UTC>-<실험>/` 로 쌓인다. 발행한 뒤에는 고치지 않는다. 발행과 착륙 절차는
 [design/experiments.md](../design/experiments.md#연구-보고서-발행) 에 있다.
+
+## 최종보고서 벤치마크 종합 (2026-11-12)
+
+APP-1501 최종보고서 벤치마크(11-02 ~ 11-10)의 결과를 영역별로 모은 종합 보고서다. `publish` 가 낸 실행별 보고서와 달리 손으로 썼고, 「결과」 절의 수치는 실행 폴더의 원자료에서 다시 계산했다. 영역 보고서 넷(실시간 분류 · 회의 뒤 요약 · 회의 간 연결 · 채팅)은 시스템 구성(모델 · 그래프 · 리트리버 · 도구), 실험 설계와 실험한 지시문, 결과, 지시문 수정 이력, 기각 · 반려한 것, 한계, 재현 방법을 같은 순서로 싣는다. 운영 보고서와 개발 경과 보고서는 성격이 달라 절 구성이 다르다.
+
+| 영역 | 보고서 | 핵심 수치 |
+|---|---|---|
+| 실시간 분류 | [live/20261112T040000Z-final-report-live](live/20261112T040000Z-final-report-live/report.md) | 틀린 명제 6.37% (9월) → 2.26% (회의 32개 중 29개에서 감소). 측정 회의는 운영 64개 + 공개 327개 |
+| 회의 뒤 요약 | [meeting_summary/20261112T040000Z-final-report-summary](meeting_summary/20261112T040000Z-final-report-summary/report.md) | 등급 4.15~4.61. 안건별 요약 4.4~4.8, 회의 정리 3.2~3.8 |
+| 회의 간 연결 · 연결 지도 | [meeting_links/20261112T040000Z-final-report-links](meeting_links/20261112T040000Z-final-report-links/report.md) | 엉뚱한 연결 9.8% → 2.6%. 판정 등급 틀림은 37~42% |
+| 채팅 에이전트 | [chat/20261112T040000Z-final-report-chat](chat/20261112T040000Z-final-report-chat/report.md) | 보류 셋 등급 4.67 → 4.83 (18승 4패). 근거 없는 주장 3.85% |
+| 전체 파이프라인 · 운영 효율 | [pipeline/20261112T040000Z-final-report-operations](pipeline/20261112T040000Z-final-report-operations/report.md) | 회의 8개 전 단계 성공. 지연 p95 10.5~16.7초 |
+| 개발 경과 | [pipeline/20261112T040000Z-final-report-history](pipeline/20261112T040000Z-final-report-history/report.md) | 검색(RRF) · 지시문 버전 관리 · 실험 체계의 변천. 조사 원본 부록 셋 |
+
+개발 경과 보고서, 각 보고서의 「지시문 수정 이력」 절, 운영 보고서의 「운영 지표」 절의 수치는 커밋 본문과 문서에 적힌 값을 옮긴 것이고 이번에 다시 재지 않았다.
