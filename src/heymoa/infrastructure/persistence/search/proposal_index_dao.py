@@ -1,7 +1,7 @@
 """후보와 배치를 색인하는 쪽입니다. 세 축이 읽는 것이 여기 쌓입니다."""
 
 from collections.abc import Sequence
-from typing import Annotated, Any, cast
+from typing import Any, cast
 
 from pgvector.sqlalchemy import Vector
 from sqlalchemy import (
@@ -38,7 +38,7 @@ from heymoa.application.interfaces.proposal_index import (
 )
 from heymoa.domain.value_objects.proposal import ProposalStatus
 from heymoa.domain.value_objects.unit_kind import UnitKind
-from heymoa.infrastructure.injection import Inject, component
+from heymoa.infrastructure.injection import Injected, component
 from heymoa.infrastructure.llm.failures import FailureKind, translate
 from heymoa.infrastructure.persistence.database.base_dao import BaseDao, transactional
 from heymoa.infrastructure.persistence.database.columns import fixed
@@ -74,8 +74,8 @@ _ABANDONED_MARK = "embedding_abandoned"
 class ProposalIndexDao(BaseDao, ProposalIndexWriter, ProposalIndexReader):
     def __init__(
         self,
-        database: Annotated[TransactionRunner, Inject],
-        embeddings: Annotated[Embeddings, Inject],
+        database: Injected[TransactionRunner],
+        embeddings: Injected[Embeddings],
         revival_batches: int,
     ) -> None:
         super().__init__(database)

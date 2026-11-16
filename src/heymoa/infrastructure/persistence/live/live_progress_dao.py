@@ -3,7 +3,7 @@
 # 진행 행과 시도 로그를 같은 트랜잭션 규칙으로 함께 고치는 저장소라 250줄을 넘어도 한 파일에 둡니다.
 from collections.abc import Callable, Mapping, Sequence
 from datetime import UTC, datetime
-from typing import Annotated, Any, cast
+from typing import Any, cast
 
 from sqlalchemy import Select, Table, Update, and_, bindparam, exists, func, or_, select, update
 from sqlalchemy.orm import Session, aliased
@@ -17,7 +17,7 @@ from heymoa.domain.value_objects.live_dispatch import (
     LaneStatus,
     next_watermark,
 )
-from heymoa.infrastructure.injection import Inject, component
+from heymoa.infrastructure.injection import Injected, component
 from heymoa.infrastructure.persistence.database.base_dao import BaseDao, transactional
 from heymoa.infrastructure.persistence.database.columns import fixed
 from heymoa.infrastructure.persistence.database.transaction import (
@@ -44,7 +44,7 @@ _ATTEMPTS = cast(Table, LiveAttemptRecord.__table__)
 class LiveProgressDao(BaseDao, LiveProgressRepository):
     def __init__(
         self,
-        database: Annotated[TransactionRunner, Inject],
+        database: Injected[TransactionRunner],
         clock: Callable[[], datetime] = lambda: datetime.now(UTC),
     ) -> None:
         super().__init__(database)

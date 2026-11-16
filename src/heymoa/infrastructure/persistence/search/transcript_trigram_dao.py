@@ -1,5 +1,5 @@
 from collections.abc import Sequence
-from typing import Annotated, Any
+from typing import Any
 
 from sqlalchemy import func, select
 
@@ -7,7 +7,7 @@ from heymoa.application.interfaces.transcript_search import RetrievedHitDto, Tra
 from heymoa.application.policies.retrieval import RetrievalChannel
 from heymoa.domain.value_objects.search import NoteScopeVo, SearchHitVo
 from heymoa.infrastructure.error_mapping import error_mapped
-from heymoa.infrastructure.injection import Inject, component
+from heymoa.infrastructure.injection import Injected, component
 from heymoa.infrastructure.persistence.database.base_dao import BaseDao, transactional
 from heymoa.infrastructure.persistence.database.transaction import (
     READ_ONLY,
@@ -30,7 +30,7 @@ _SCOPE_FIRST_MAX_ROWS = 9000
 class TranscriptTrigramDao(BaseDao, TranscriptReader):
     """표면이 겹치는 말에 셉니다. 짧은 용어와 약어가 여기 걸립니다."""
 
-    def __init__(self, database: Annotated[TransactionRunner, Inject], threshold: float) -> None:
+    def __init__(self, database: Injected[TransactionRunner], threshold: float) -> None:
         super().__init__(database)
         self._threshold = threshold
 

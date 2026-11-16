@@ -7,9 +7,9 @@
 
 import functools
 from collections.abc import Callable, Coroutine
-from typing import Annotated, Any, Concatenate, ParamSpec, TypeVar, cast
+from typing import Any, Concatenate, ParamSpec, TypeVar, cast
 
-from heymoa.infrastructure.injection import Inject
+from heymoa.infrastructure.injection import Injected
 from heymoa.infrastructure.persistence.database.transaction import READ_WRITE, TransactionOptions
 from heymoa.infrastructure.persistence.database.transaction_runner import TransactionRunner
 
@@ -23,7 +23,7 @@ RepositoryT = TypeVar("RepositoryT", bound="BaseDao")
 class BaseDao:
     """경계를 쓰는 리포지토리의 바탕입니다. 누가 쓰는지는 모릅니다 — 관측은 메서드 이름으로 갈립니다."""
 
-    def __init__(self, database: Annotated[TransactionRunner, Inject]) -> None:
+    def __init__(self, database: Injected[TransactionRunner]) -> None:
         self.database = database
 
 

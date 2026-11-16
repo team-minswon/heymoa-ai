@@ -14,7 +14,7 @@ from heymoa.infrastructure.container.adapters import (
     build_server_client,
 )
 from heymoa.infrastructure.container.config import Settings
-from heymoa.infrastructure.injection import Registry
+from heymoa.infrastructure.injection import Registry, RegistryBuilder
 from heymoa.infrastructure.llm.cost_tap import CostLedger, build_gateway_http_client
 from heymoa.infrastructure.llm.startup import (
     HttpGatewayEndpoints,
@@ -61,9 +61,10 @@ async def open_connections(settings: Settings, policy: Policies) -> AsyncGenerat
         embeddings = build_embeddings_source(
             settings, policy, http=embedding_http, sync_http=embedding_sync_http
         )
-        registry = Registry()
-        registry.singleton(TransactionRunner, database)
-        registry.singleton(Embeddings, embeddings)
+        builder = RegistryBuilder()
+        builder.singleton(TransactionRunner, database)
+        builder.singleton(Embeddings, embeddings)
+        registry = builder.build()
         cost_ledger = CostLedger()
         judge_http = build_judge_client(settings, policy)
         if judge_http is not None:

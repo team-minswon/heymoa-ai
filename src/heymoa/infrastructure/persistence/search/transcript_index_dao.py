@@ -1,12 +1,11 @@
 from collections.abc import Sequence
-from typing import Annotated
 
 from sqlalchemy import delete, exists, func, select
 
 from heymoa.application.interfaces.transcript_search import TranscriptIndexWriter
 from heymoa.domain.value_objects.transcript_unit import TranscriptUnitVo
 from heymoa.domain.value_objects.unit_kind import UnitKind
-from heymoa.infrastructure.injection import Inject, component
+from heymoa.infrastructure.injection import Injected, component
 from heymoa.infrastructure.persistence.database.base_dao import BaseDao, transactional
 from heymoa.infrastructure.persistence.database.columns import fixed
 from heymoa.infrastructure.persistence.database.transaction import (
@@ -60,8 +59,8 @@ def _unit(
 class TranscriptIndexDao(BaseDao, TranscriptIndexWriter):
     def __init__(
         self,
-        database: Annotated[TransactionRunner, Inject],
-        embeddings: Annotated[Embeddings, Inject],
+        database: Injected[TransactionRunner],
+        embeddings: Injected[Embeddings],
     ) -> None:
         super().__init__(database)
         self._embeddings = embeddings

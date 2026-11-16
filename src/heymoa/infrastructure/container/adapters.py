@@ -70,7 +70,7 @@ def build_index(registry: Registry) -> TranscriptIndexDao:
 
 def build_proposal_index(policies: Policies, registry: Registry) -> ProposalIndexDao:
     """선별이 읽는 쪽과 피드가 쓰는 쪽이 같은 표라 구현이 하나입니다."""
-    return registry.get(ProposalIndexDao, revival_batches=policies.indexing.revival_batches)
+    return registry.create(ProposalIndexDao, revival_batches=policies.indexing.revival_batches)
 
 
 def build_proposal_search(
@@ -78,7 +78,7 @@ def build_proposal_search(
     policy: TranscriptSearchPolicy = TRANSCRIPT_SEARCH,
 ) -> ProposalSearchDao:
     """채팅이 명제를 뜻으로 찾는 쪽입니다. 표면 축 문턱은 전사 검색과 같은 값을 씁니다."""
-    return registry.get(ProposalSearchDao, threshold=policy.trigram_threshold)
+    return registry.create(ProposalSearchDao, threshold=policy.trigram_threshold)
 
 
 def build_search(
@@ -91,7 +91,7 @@ def build_search(
         if channel is RetrievalChannel.VECTOR:
             lanes.append(registry.get(TranscriptVectorDao))
         else:
-            lanes.append(registry.get(TranscriptTrigramDao, threshold=policy.trigram_threshold))
+            lanes.append(registry.create(TranscriptTrigramDao, threshold=policy.trigram_threshold))
     if len(lanes) == 1:
         return lanes[0]
     return FusedTranscriptReader(lanes, policy.rrf_k)

@@ -1,7 +1,7 @@
 """프로젝트 지식 색인입니다. 서버 원본에서 언제든 다시 만들 수 있는 파생 데이터입니다."""
 
 from collections.abc import Sequence
-from typing import Annotated, Any, cast
+from typing import Any, cast
 
 from pgvector.sqlalchemy import Vector
 from sqlalchemy import (
@@ -34,7 +34,7 @@ from heymoa.application.interfaces.project_knowledge_index import (
 )
 from heymoa.domain.exceptions import SearchUnavailableError
 from heymoa.infrastructure.error_mapping import error_mapped
-from heymoa.infrastructure.injection import Inject, component
+from heymoa.infrastructure.injection import Injected, component
 from heymoa.infrastructure.persistence.database.base_dao import BaseDao, transactional
 from heymoa.infrastructure.persistence.database.transaction import (
     READ_ONLY,
@@ -66,8 +66,8 @@ _EVERY_PAIR = ScoreFloorDto(surface=0.0, semantic=1.0)
 class ProjectKnowledgeDao(BaseDao, ProjectKnowledgeRepository):
     def __init__(
         self,
-        database: Annotated[TransactionRunner, Inject],
-        embeddings: Annotated[Embeddings, Inject],
+        database: Injected[TransactionRunner],
+        embeddings: Injected[Embeddings],
         embedding_batch: int,
     ) -> None:
         super().__init__(database)

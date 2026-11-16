@@ -1,14 +1,12 @@
 """새 실행 등록과 체크포인트 쓰기를 같은 DB 행으로 직렬화합니다."""
 
-from typing import Annotated
-
 from sqlalchemy import Text, delete, event, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Mapped, Session, mapped_column
 
 from heymoa.application.dto.turn_lease import CURRENT_TURN_LEASE, TurnLease
 from heymoa.domain.exceptions import DomainError
-from heymoa.infrastructure.injection import Inject, component
+from heymoa.infrastructure.injection import Injected, component
 from heymoa.infrastructure.persistence.database.base_dao import BaseDao, transactional
 from heymoa.infrastructure.persistence.database.columns import Base
 from heymoa.infrastructure.persistence.database.transaction import current_session
@@ -34,7 +32,7 @@ class _TurnFenceRecord(Base):
 
 @component
 class PgTurnFence(BaseDao):
-    def __init__(self, database: Annotated[TransactionRunner, Inject]) -> None:
+    def __init__(self, database: Injected[TransactionRunner]) -> None:
         super().__init__(database)
 
     @transactional()
