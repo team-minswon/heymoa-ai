@@ -14,7 +14,10 @@ __all__ = ["GatewayConnection", "build_gateway_client"]
 
 
 class GatewayConnection(Connection):
-    """`model_http` 는 실비를 `cost_ledger` 에 적고, `web_http` 는 웹 검색과 제목 짓기가 씁니다."""
+    """`model_http` 는 실비를 `cost_ledger` 에 적고, `web_http` 는 웹 검색과 제목 짓기가 씁니다.
+
+    `web_http` 는 게이트웨이 주소와 인증을 갖습니다. 게이트웨이가 아닌 곳에 쓰면 API 키가 나갑니다.
+    """
 
     model_http: httpx.AsyncClient
     web_http: httpx.AsyncClient
@@ -25,7 +28,12 @@ class GatewayConnection(Connection):
         self.cost_ledger = CostLedger()
 
     async def open(self, stack: AsyncExitStack) -> None:
-        self.web_http = await stack.enter_async_context(httpx.AsyncClient())
+        self.web_http = await stack.enter_async_context(
+            httpx.AsyncClient(
+                base_url=self._settings.base_url,
+                headers={"Authorization": f"Bearer {self._settings.api_key.get_secret_value()}"},
+            )
+        )
         self.model_http = await stack.enter_async_context(
             build_gateway_http_client(
                 self._settings.base_url,

@@ -361,7 +361,10 @@ async def _run_condition(
         mode, recording.cassette, inner, recording.touched, meter=recording.meter
     )
     async with httpx.AsyncClient(
-        transport=transport, timeout=policy.gateway.request_timeout_seconds
+        transport=transport,
+        timeout=policy.gateway.request_timeout_seconds,
+        base_url=settings.base_url,
+        headers={"Authorization": f"Bearer {settings.api_key.get_secret_value()}"},
     ) as client:
         models = CassetteRegistry(
             settings.api_key.get_secret_value() or "benchmark",

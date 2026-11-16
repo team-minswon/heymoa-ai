@@ -72,12 +72,13 @@ class CassetteRegistry(ModelRegistry):
         )
 
     def web_search(self, spec: WebSearchSpec, prompts: PromptSource) -> GatewayWebSearch:
-        """웹 검색도 카세트 transport 로 나가게 합니다. 값은 응답의 `usage.cost` 로 계측이 셉니다."""
+        """웹 검색도 카세트 transport 로 나가게 합니다. 값은 응답의 `usage.cost` 로 계측이 셉니다.
+
+        `client` 가 게이트웨이 주소와 인증을 가져야 합니다(`experiment/runner.py`).
+        """
         return GatewayWebSearch(
             self._client,
             spec,
-            base_url=self._base_url,
-            api_key=self._api_key,
             prompts=prompts,
             providers=self._providers,
         )

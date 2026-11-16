@@ -116,8 +116,6 @@ def build_shared(
             language: GatewayWebSearch(
                 opened.web_http,
                 bundle.chat.web_search,
-                base_url=settings.llm.base_url,
-                api_key=settings.llm.api_key.get_secret_value(),
                 prompts=source,
                 providers=bundle.gateway.allowed_providers,
             )

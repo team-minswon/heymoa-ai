@@ -32,15 +32,11 @@ class GatewayWebSearch(WebSearch):
         client: httpx.AsyncClient,
         spec: WebSearchSpec,
         *,
-        base_url: str,
-        api_key: str,
         prompts: PromptSource,
         providers: tuple[str, ...],
     ) -> None:
         self._client = client
         self._spec = spec
-        self._url = base_url.rstrip("/") + RESPONSES_PATH
-        self._headers = {"Authorization": f"Bearer {api_key}"}
         self._prompts = prompts
         self._providers = spec.providers or providers
 
@@ -69,7 +65,7 @@ class GatewayWebSearch(WebSearch):
         }
         try:
             response = await self._client.post(
-                self._url, json=body, headers=self._headers, timeout=spec.timeout_seconds
+                RESPONSES_PATH, json=body, timeout=spec.timeout_seconds
             )
             response.raise_for_status()
             payload = response.json()
