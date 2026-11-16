@@ -85,6 +85,9 @@ _CHECKPOINT_RECORDS: tuple[Any, ...] = (
     CheckpointRecord,
 )
 _LINK_THREADS = ("agenda", "relation")
+
+_THREADS_PER_DELETE = 10_000
+"""한 delete 에 싣는 thread id 수입니다. PostgreSQL 바인딩 상한(65,535) 아래로 둡니다."""
 """회의 중 연결 thread 의 이름입니다(`agent/live/link/threads.py` 의 thread id 접미사)."""
 
 _RUN = MeetingRunRecord
@@ -237,12 +240,16 @@ def _delete_link_threads(note_ids: Sequence[str]) -> Counter[str]:
     if not threads:
         return deleted
     session = current_session()
-    for record in _CHECKPOINT_RECORDS:
-        statement = delete(record).where(record.thread_id.in_(threads)).returning(record.thread_id)
-        deleted.update(
-            thread.partition(":")[0]
-            for thread in session.scalars(statement, execution_options=_UNSYNCED)
-        )
+    for start in range(0, len(threads), _THREADS_PER_DELETE):
+        chunk = threads[start : start + _THREADS_PER_DELETE]
+        for record in _CHECKPOINT_RECORDS:
+            statement = (
+                delete(record).where(record.thread_id.in_(chunk)).returning(record.thread_id)
+            )
+            deleted.update(
+                thread.partition(":")[0]
+                for thread in session.scalars(statement, execution_options=_UNSYNCED)
+            )
     return deleted
 
 
