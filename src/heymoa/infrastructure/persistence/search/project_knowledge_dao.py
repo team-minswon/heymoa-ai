@@ -1,27 +1,17 @@
 """프로젝트 지식 색인입니다. 서버 원본에서 언제든 다시 만들 수 있는 파생 데이터입니다."""
 
-from collections.abc import Sequence
-from typing import Any, cast
+from typing import Any
 
 from pgvector.sqlalchemy import Vector
 from sqlalchemy import (
-    Float,
-    Select,
-    Table,
     Text,
-    and_,
     bindparam,
-    case,
     delete,
     func,
-    null,
-    or_,
     select,
-    true,
     update,
 )
 from sqlalchemy import cast as cast_to
-from sqlalchemy.dialects.postgresql import ARRAY, insert
 
 from heymoa.application.dto.meeting_analysis.input import MeetingProposalDto
 from heymoa.application.dto.project_analysis.input import ApprovedItemDto, ApprovedReferenceDto
@@ -42,10 +32,18 @@ from heymoa.infrastructure.persistence.database.transaction import (
 )
 from heymoa.infrastructure.persistence.database.transaction_runner import TransactionRunner
 from heymoa.infrastructure.persistence.search.embeddings import DIMENSIONS, Embeddings
+from heymoa.infrastructure.persistence.search.project_knowledge_statements import (
+    ITEM,
+    ITEMS,
+    VERSION,
+    advance_version_statement,
+    mark_writing_statement,
+    measure_statement,
+    upsert_items_statement,
+    vector_literal,
+)
 from heymoa.infrastructure.persistence.search.records import ProposalIndexRecord
 from heymoa.infrastructure.persistence.search.records.project_knowledge_item import (
-    ProjectKnowledgeItemRecord,
-    ProjectKnowledgeVersionRecord,
     to_approved_item,
     to_index_row,
 )
@@ -53,10 +51,6 @@ from heymoa.infrastructure.persistence.search.unavailable import UNAVAILABLE
 
 __all__ = ["ProjectKnowledgeDao"]
 
-_ITEM = ProjectKnowledgeItemRecord
-_ITEMS = cast(Table, ProjectKnowledgeItemRecord.__table__)
-_VERSION = ProjectKnowledgeVersionRecord
-_TEXTS = ARRAY(Text())
 
 _EVERY_PAIR = ScoreFloorDto(surface=0.0, semantic=1.0)
 """`similarity()` 는 0 이상이라 표면 문턱 0 이면 모든 쌍이 넘습니다."""
@@ -77,7 +71,7 @@ class ProjectKnowledgeDao(BaseDao, ProjectKnowledgeRepository):
     @transactional(READ_ONLY)
     def find_version(self, project_id: Tsid) -> int | None:
         version = current_session().scalar(
-            select(_VERSION.approval_version).where(_VERSION.project_id == str(project_id))
+            select(VERSION.approval_version).where(VERSION.project_id == str(project_id))
         )
         return None if version is None else int(version)
 
@@ -95,7 +89,7 @@ class ProjectKnowledgeDao(BaseDao, ProjectKnowledgeRepository):
 
     @transactional()
     def advance_version(self, project_id: Tsid, approval_version: int) -> None:
-        current_session().execute(_advance_version(str(project_id), approval_version))
+        current_session().execute(advance_version_statement(str(project_id), approval_version))
 
     async def find_all_by_references(
         self, project_id: Tsid, references: tuple[ApprovedReferenceDto, ...]
@@ -133,26 +127,26 @@ class ProjectKnowledgeDao(BaseDao, ProjectKnowledgeRepository):
         self, project_id: Tsid, references: tuple[ApprovedReferenceDto, ...]
     ) -> dict[ApprovedReferenceDto, ApprovedItemDto]:
         statement = select(
-            _ITEM.item_id,
-            _ITEM.revision,
-            _ITEM.kind,
-            _ITEM.content,
-            _ITEM.task_status,
-            _ITEM.assignee_type,
-            _ITEM.assignee_ref,
-            _ITEM.assignee_name,
-            _ITEM.due,
-            _ITEM.evidence,
+            ITEM.item_id,
+            ITEM.revision,
+            ITEM.kind,
+            ITEM.content,
+            ITEM.task_status,
+            ITEM.assignee_type,
+            ITEM.assignee_ref,
+            ITEM.assignee_name,
+            ITEM.due,
+            ITEM.evidence,
         ).where(
-            _ITEM.project_id == str(project_id),
-            _ITEM.item_id.in_([str(reference.id) for reference in references]),
+            ITEM.project_id == str(project_id),
+            ITEM.item_id.in_([str(reference.id) for reference in references]),
         )
         items = map(to_approved_item, current_session().execute(statement))
         return {item.reference: item for item in items}
 
     @transactional(READ_ONLY)
     def _count_items(self, project_id: Tsid) -> int:
-        statement = select(func.count()).where(_ITEM.project_id == str(project_id))
+        statement = select(func.count()).where(ITEM.project_id == str(project_id))
         return int(current_session().scalar(statement) or 0)
 
     async def _proposal_vectors(self, proposals: tuple[MeetingProposalDto, ...]) -> list[str]:
@@ -195,7 +189,7 @@ class ProjectKnowledgeDao(BaseDao, ProjectKnowledgeRepository):
         vectors = await self._embeddings.aembed_documents(texts)
         if len(vectors) != len(texts):
             raise ValueError("질의 임베딩 수가 질의 수와 다릅니다")
-        return [_literal(vector) for vector in vectors]
+        return [vector_literal(vector) for vector in vectors]
 
     @transactional(READ_ONLY)
     def _measure(
@@ -208,7 +202,7 @@ class ProjectKnowledgeDao(BaseDao, ProjectKnowledgeRepository):
         measured: list[list[KnowledgeScoreDto]] = [[] for _ in queries]
         # 같은 항목이 질의마다 한 줄씩 옵니다. 항목마다 한 번만 풉니다.
         references: dict[tuple[str, int], ApprovedReferenceDto] = {}
-        statement = _measure_statement(project_id, queries, vectors, floor)
+        statement = measure_statement(project_id, queries, vectors, floor)
         for ordinal, item_id, revision, surface, semantic in current_session().execute(statement):
             key = (item_id, int(revision))
             if key not in references:
@@ -235,17 +229,19 @@ class ProjectKnowledgeDao(BaseDao, ProjectKnowledgeRepository):
         더 새 판이 이미 표시돼 있으면 아무것도 쓰지 않고 거짓입니다. 한 트랜잭션이라 반쯤 쓴 쪽이 남지 않습니다.
         """
         session = current_session()
-        if session.scalar(_mark_writing(str(project_id), approval_version)) is None:
+        if session.scalar(mark_writing_statement(str(project_id), approval_version)) is None:
             return False
         if ended:
             session.execute(
-                delete(_ITEM).where(
-                    _ITEM.project_id == str(project_id),
-                    _ITEM.item_id.in_([str(item_id) for item_id in ended]),
+                delete(ITEM).where(
+                    ITEM.project_id == str(project_id),
+                    ITEM.item_id.in_([str(item_id) for item_id in ended]),
                 )
             )
         if items:
-            session.execute(_upsert_items(), [to_index_row(project_id, item) for item in items])
+            session.execute(
+                upsert_items_statement(), [to_index_row(project_id, item) for item in items]
+            )
         return True
 
     async def _fill_embeddings(self, project_id: Tsid) -> None:
@@ -268,9 +264,9 @@ class ProjectKnowledgeDao(BaseDao, ProjectKnowledgeRepository):
     @transactional(READ_ONLY)
     def _load_unembedded(self, project_id: Tsid) -> list[tuple[str, str]]:
         statement = (
-            select(_ITEM.item_id, _ITEM.content)
-            .where(_ITEM.project_id == str(project_id), _ITEM.embedding.is_(None))
-            .order_by(_ITEM.item_id)
+            select(ITEM.item_id, ITEM.content)
+            .where(ITEM.project_id == str(project_id), ITEM.embedding.is_(None))
+            .order_by(ITEM.item_id)
             .limit(self._embedding_batch)
         )
         return list(current_session().execute(statement).tuples())
@@ -279,11 +275,11 @@ class ProjectKnowledgeDao(BaseDao, ProjectKnowledgeRepository):
     def _save_embeddings(self, rows: list[dict[str, Any]]) -> None:
         """그 사이 본문이 바뀌었으면 안 씁니다. 옛 본문의 벡터를 물면 의미 축이 거짓입니다."""
         statement = (
-            update(_ITEMS)
+            update(ITEMS)
             .where(
-                _ITEMS.c.project_id == bindparam("project"),
-                _ITEMS.c.item_id == bindparam("item"),
-                _ITEMS.c.content == bindparam("body"),
+                ITEMS.c.project_id == bindparam("project"),
+                ITEMS.c.item_id == bindparam("item"),
+                ITEMS.c.content == bindparam("body"),
             )
             .values(
                 embedding=bindparam("vector", type_=Vector(DIMENSIONS)),
@@ -291,123 +287,3 @@ class ProjectKnowledgeDao(BaseDao, ProjectKnowledgeRepository):
             )
         )
         current_session().execute(statement, rows)
-
-
-def _mark_writing(project_id: str, approval_version: int) -> Any:
-    """그 판의 쪽을 쓰기 시작했다고 표시합니다. 더 새 판이 이미 표시돼 있으면 아무 행도 돌려주지 않습니다.
-
-    `replacing_version` 이 그 표시입니다. 늦게 온 옛 판의 쪽이 새 판이 지운 항목을 되살리지 못하게 막습니다.
-    """
-    statement = insert(_VERSION).values(
-        project_id=project_id, approval_version=None, replacing_version=approval_version
-    )
-    return statement.on_conflict_do_update(
-        index_elements=[_VERSION.project_id],
-        set_={"replacing_version": statement.excluded.replacing_version},
-        where=_VERSION.replacing_version <= statement.excluded.replacing_version,
-    ).returning(_VERSION.project_id)
-
-
-def _advance_version(project_id: str, approval_version: int) -> Any:
-    """적힌 승인 버전보다 클 때만 바꿉니다. 늦게 끝난 옛 따라잡기가 판을 되돌리지 못합니다."""
-    statement = insert(_VERSION).values(
-        project_id=project_id,
-        approval_version=approval_version,
-        replacing_version=approval_version,
-    )
-    return statement.on_conflict_do_update(
-        index_elements=[_VERSION.project_id],
-        set_={
-            "approval_version": func.greatest(
-                _VERSION.approval_version, statement.excluded.approval_version
-            )
-        },
-        where=_VERSION.replacing_version <= statement.excluded.approval_version,
-    )
-
-
-def _upsert_items() -> Any:
-    """저장된 것보다 옛 revision 은 쓰지 않습니다. 같으면 산 벡터를 두고, 바뀌었으면 비워서 새로 삽니다."""
-    statement = insert(_ITEM)
-    excluded = statement.excluded
-    same = _ITEM.revision == excluded.revision
-    copied = (
-        "revision",
-        "kind",
-        "content",
-        "task_status",
-        "assignee_type",
-        "assignee_ref",
-        "assignee_name",
-        "due",
-        "evidence",
-    )
-    return statement.on_conflict_do_update(
-        index_elements=[_ITEM.project_id, _ITEM.item_id],
-        set_={
-            **{name: excluded[name] for name in copied},
-            "embedding": case((same, _ITEM.embedding), else_=null()),
-            "embedding_model": case((same, _ITEM.embedding_model), else_=null()),
-        },
-        where=_ITEM.revision <= excluded.revision,
-    )
-
-
-def _measure_statement(
-    project_id: Tsid, queries: tuple[str, ...], vectors: list[str], floor: ScoreFloorDto
-) -> Select[Any]:
-    """질의 전체를 한 번에 잽니다. 프로젝트로 좁히고 나면 질의마다 항목 전체를 재는 전수 계산이면 충분합니다.
-
-    질의 벡터는 `queries` 에서 한 번만 바꿉니다. 맞대는 자리에서 바꾸면 쌍마다 벡터 문자열을 다시 파싱해
-    운영 규모(명제 430 × 항목 815)에서 시간의 대부분이 거기 듭니다(APP-847 measure.md). 의미 축이 없으면
-    `semantic >= …` 가 참이 아니어서 표면 축으로만 넘습니다. 영벡터의 코사인은 `NaN` 인데 Postgres 는 `NaN` 을
-    어느 수보다 크게 비교하므로, 문턱 미달로 따로 빼야 Python 의 비교와 같은 쪽으로 갈립니다.
-    """
-    given = (
-        func.unnest(
-            bindparam("texts", list(queries), type_=_TEXTS),
-            bindparam("embeddings", vectors, type_=_TEXTS),
-        )
-        .table_valued("query_text", "query_embedding", with_ordinality="ordinal")
-        .render_derived(name="given")
-    )
-    asked = (
-        select(
-            given.c.ordinal,
-            given.c.query_text,
-            cast_to(given.c.query_embedding, Vector(DIMENSIONS)).label("query_vector"),
-        )
-        .cte("queries")
-        .prefix_with("MATERIALIZED")
-    )
-    scored = (
-        select(
-            asked.c.ordinal,
-            _ITEM.item_id,
-            _ITEM.revision,
-            func.similarity(_ITEM.content, asked.c.query_text).label("surface"),
-            (1 - _ITEM.embedding.cosine_distance(asked.c.query_vector)).label("semantic"),
-        )
-        .select_from(asked)
-        .join(_ITEM, true())
-        .where(_ITEM.project_id == str(project_id))
-        .cte("scored")
-        # 펼치면 문턱 비교와 결과 칸에서 두 축을 두 번씩 계산합니다. 한 번만 계산하면 시간이 절반입니다.
-        .prefix_with("MATERIALIZED")
-    )
-    return (
-        select(scored)
-        .where(
-            or_(
-                scored.c.surface >= floor.surface,
-                and_(
-                    scored.c.semantic >= floor.semantic, scored.c.semantic != cast_to("NaN", Float)
-                ),
-            )
-        )
-        .order_by(scored.c.ordinal, scored.c.item_id)
-    )
-
-
-def _literal(vector: Sequence[float]) -> str:
-    return str(list(vector))

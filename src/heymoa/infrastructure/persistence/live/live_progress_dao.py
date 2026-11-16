@@ -3,10 +3,9 @@
 # 진행 행과 시도 로그를 같은 트랜잭션 규칙으로 함께 고치는 저장소라 250줄을 넘어도 한 파일에 둡니다.
 from collections.abc import Callable, Mapping, Sequence
 from datetime import UTC, datetime
-from typing import Any, cast
 
-from sqlalchemy import Select, Table, Update, and_, bindparam, exists, func, or_, select, update
-from sqlalchemy.orm import Session, aliased
+from sqlalchemy import bindparam, func, or_, select, update
+from sqlalchemy.orm import Session
 
 from heymoa.application.dto.live.dispatch import AttemptDto, LiveNoteStateDto, LiveProgressDto
 from heymoa.application.identifiers.tsid import Tsid
@@ -25,6 +24,14 @@ from heymoa.infrastructure.persistence.database.transaction import (
     current_session,
 )
 from heymoa.infrastructure.persistence.database.transaction_runner import TransactionRunner
+from heymoa.infrastructure.persistence.live.live_progress_statements import (
+    ATTEMPTS,
+    OPEN,
+    WAITING,
+    build_state_query,
+    supersede_waiting_statement,
+    update_waiting_statement,
+)
 from heymoa.infrastructure.persistence.live.records import LiveAttemptRecord, LiveProgressRecord
 from heymoa.infrastructure.persistence.live.statements import (
     boundary_upsert_statement,
@@ -34,10 +41,6 @@ from heymoa.infrastructure.persistence.live.statements import (
 )
 
 __all__ = ["LiveProgressDao"]
-
-_OPEN = fixed(LiveAttemptRecord.status, AttemptStatus.STARTED)
-_WAITING = fixed(LiveAttemptRecord.status, AttemptStatus.FAILED)
-_ATTEMPTS = cast(Table, LiveAttemptRecord.__table__)
 
 
 @component
@@ -58,7 +61,7 @@ class LiveProgressDao(BaseDao, LiveProgressRepository):
     @transactional(READ_ONLY)
     def find_state_by_note_id(self, note_id: Tsid) -> LiveNoteStateDto:
         statement = (
-            _state_query(self._clock())
+            build_state_query(self._clock())
             .where(LiveProgressRecord.note_id == note_id)
             .order_by(LiveAttemptRecord.started_at)
             .limit(1)
@@ -71,7 +74,7 @@ class LiveProgressDao(BaseDao, LiveProgressRepository):
         """열린 시도는 회의마다 하나뿐이라(`ix_live_context_attempts_open`) 한 줄씩 옵니다."""
         if not note_ids:
             return {}
-        statement = _state_query(self._clock()).where(LiveProgressRecord.note_id.in_(note_ids))
+        statement = build_state_query(self._clock()).where(LiveProgressRecord.note_id.in_(note_ids))
         rows = current_session().execute(statement).all()
         return {row[0].note_id: _to_state(*row) for row in rows}
 
@@ -96,8 +99,8 @@ class LiveProgressDao(BaseDao, LiveProgressRepository):
         joined = select(LiveProgressRecord.note_id).join(
             LiveAttemptRecord, LiveAttemptRecord.note_id == LiveProgressRecord.note_id
         )
-        open_attempts = joined.where(active, _OPEN)
-        waiting = joined.where(active, _WAITING, LiveAttemptRecord.next_attempt_at <= self._clock())
+        open_attempts = joined.where(active, OPEN)
+        waiting = joined.where(active, WAITING, LiveAttemptRecord.next_attempt_at <= self._clock())
         statement = behind.union(open_attempts, waiting).order_by(LiveProgressRecord.note_id)
         return tuple(current_session().scalars(statement).all())
 
@@ -189,7 +192,7 @@ class LiveProgressDao(BaseDao, LiveProgressRepository):
             select(LiveAttemptRecord)
             .where(
                 LiveAttemptRecord.note_id == note_id,
-                _WAITING,
+                WAITING,
                 LiveAttemptRecord.next_attempt_at <= now,
             )
             .order_by(LiveAttemptRecord.from_sequence)
@@ -203,13 +206,13 @@ class LiveProgressDao(BaseDao, LiveProgressRepository):
         session = current_session()
         if resolved:
             session.execute(
-                _update_waiting().where(_ATTEMPTS.c.run_key.in_(resolved)),
+                update_waiting_statement().where(ATTEMPTS.c.run_key.in_(resolved)),
                 {"next_attempt_at": None},
             )
         if relayed:
             session.execute(
-                _update_waiting()
-                .where(_ATTEMPTS.c.run_key == bindparam("key"))
+                update_waiting_statement()
+                .where(ATTEMPTS.c.run_key == bindparam("key"))
                 .values(relayed_at=at, next_attempt_at=bindparam("retry_at")),
                 [{"key": key, "retry_at": retry_at} for key, retry_at in relayed.items()],
             )
@@ -221,7 +224,7 @@ class LiveProgressDao(BaseDao, LiveProgressRepository):
         attempt = LiveAttemptRecord
         statement = (
             update(attempt)
-            .where(attempt.note_id == note_id, _WAITING, attempt.next_attempt_at.is_not(None))
+            .where(attempt.note_id == note_id, WAITING, attempt.next_attempt_at.is_not(None))
             .values(next_attempt_at=at)
             .returning(attempt)
         )
@@ -260,38 +263,11 @@ class LiveProgressDao(BaseDao, LiveProgressRepository):
         _close(record, attempt, self._clock())
         record.next_attempt_at = attempt.next_attempt_at
         if attempt.next_attempt_at is not None:
-            session.execute(_supersede_waiting(attempt))
+            session.execute(supersede_waiting_statement(attempt))
         if advance_watermark:
             progress.watermark_sequence = next_watermark(
                 progress.watermark_sequence, progress.boundary_sequence, attempt.to_sequence
             )
-
-
-def _state_query(
-    now: datetime,
-) -> Select[tuple[LiveProgressRecord, LiveAttemptRecord, bool, datetime | None]]:
-    # 시도는 progress 를 먼저 세운 뒤에만 생기므로 progress 를 왼쪽에 두고 한 번에 읽습니다.
-    # 대기 칸은 `ix_live_context_attempts_waiting` 부분 색인으로 봅니다.
-    waiting = aliased(LiveAttemptRecord)
-    of_note = (
-        waiting.note_id == LiveProgressRecord.note_id,
-        fixed(waiting.status, AttemptStatus.FAILED),
-    )
-    waiting_due = exists().where(*of_note, waiting.next_attempt_at <= now)
-    next_waiting_at = select(func.min(waiting.next_attempt_at)).where(*of_note).scalar_subquery()
-    return (
-        select(
-            LiveProgressRecord,
-            LiveAttemptRecord,
-            waiting_due.label("waiting_due"),
-            next_waiting_at.label("next_waiting_at"),
-        )
-        .select_from(LiveProgressRecord)
-        .outerjoin(
-            LiveAttemptRecord,
-            and_(LiveAttemptRecord.note_id == LiveProgressRecord.note_id, _OPEN),
-        )
-    )
 
 
 def _to_state(
@@ -305,22 +281,6 @@ def _to_state(
         None if attempt is None else attempt.to_attempt(),
         waiting_due,
         next_waiting_at,
-    )
-
-
-def _supersede_waiting(attempt: AttemptDto) -> Any:
-    """새 대기 칸이 덮는 옛 대기 칸을 닫습니다. 같은 구간이 두 줄로 relay 되지 않게 합니다."""
-    return (
-        update(LiveAttemptRecord)
-        .where(
-            LiveAttemptRecord.note_id == attempt.note_id,
-            LiveAttemptRecord.run_key != attempt.run_key,
-            _WAITING,
-            LiveAttemptRecord.next_attempt_at.is_not(None),
-            LiveAttemptRecord.from_sequence >= attempt.from_sequence,
-            LiveAttemptRecord.to_sequence <= attempt.to_sequence,
-        )
-        .values(next_attempt_at=None)
     )
 
 
@@ -352,9 +312,3 @@ def _close(record: LiveAttemptRecord, attempt: AttemptDto, now: datetime) -> Non
     record.failure = attempt.failure
     record.record = attempt.record
     record.finished_at = now
-
-
-def _update_waiting() -> Update:
-    """대기 칸(`FAILED`)의 행만 고칩니다. 그 사이 다른 상태로 바뀐 행은 건드리지 않습니다."""
-    # 여러 행을 한 번에 보내는 문장이라 값을 박아 넣을 수 없습니다. 실행 키(기본 키)로 찾습니다.
-    return update(_ATTEMPTS).where(_ATTEMPTS.c.status == AttemptStatus.FAILED)
