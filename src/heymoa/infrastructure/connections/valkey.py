@@ -6,7 +6,7 @@ import redis.asyncio as valkey
 
 from heymoa.infrastructure.config.settings import StreamSettings
 from heymoa.infrastructure.connections import Connection
-from heymoa.infrastructure.persistence.valkey import create_valkey
+from heymoa.infrastructure.persistence.valkey.client import create_valkey
 
 __all__ = ["ValkeyConnection"]
 

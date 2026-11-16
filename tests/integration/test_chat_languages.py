@@ -17,7 +17,7 @@ from heymoa.infrastructure.container.shared import build_knowledge_index
 from heymoa.infrastructure.llm.prompts import StaticPrompts
 from heymoa.infrastructure.persistence.checkpoints.checkpoint_saver import PgCheckpointSaver
 from heymoa.infrastructure.persistence.checkpoints.turn_fence import PgTurnFence
-from heymoa.infrastructure.persistence.turn_stream import ValkeyTurnStream
+from heymoa.infrastructure.persistence.valkey.turn_stream import ValkeyTurnStream
 from heymoa.infrastructure.policies.loading import load_languages
 from heymoa.presentation.app import create_app
 from heymoa.presentation.app_state import AppState

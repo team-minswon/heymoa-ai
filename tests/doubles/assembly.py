@@ -31,9 +31,9 @@ from heymoa.infrastructure.persistence.search import (
     ProposalSearchDao,
     TranscriptVectorDao,
 )
-from heymoa.infrastructure.persistence.turn_heartbeat import ValkeyTurnHeartbeat
-from heymoa.infrastructure.persistence.turn_lock import ValkeyTurnLock
-from heymoa.infrastructure.persistence.turn_stream import ValkeyTurnStream
+from heymoa.infrastructure.persistence.valkey.turn_heartbeat import ValkeyTurnHeartbeat
+from heymoa.infrastructure.persistence.valkey.turn_lock import ValkeyTurnLock
+from heymoa.infrastructure.persistence.valkey.turn_stream import ValkeyTurnStream
 from heymoa.infrastructure.policies.loading import load_policies
 from heymoa.infrastructure.policies.retrieval import TRANSCRIPT_SEARCH
 from heymoa.infrastructure.server import INTERNAL_TOKEN_HEADER

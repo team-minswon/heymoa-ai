@@ -12,7 +12,7 @@ import redis.asyncio as valkey
 from heymoa.application.dto.turn_lease import TurnLease
 from heymoa.application.policies.runtime import TurnLockPolicy
 from heymoa.domain.exceptions import DomainError
-from heymoa.infrastructure.persistence.turn_lock import ValkeyTurnLock, lock_key
+from heymoa.infrastructure.persistence.valkey.turn_lock import ValkeyTurnLock, lock_key
 
 CHAT_ID = "0K9GVJT2C4Q2A"
 OTHER_CHAT = "0OTHERCHAT001"

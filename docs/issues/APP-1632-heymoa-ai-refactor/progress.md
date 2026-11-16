@@ -181,7 +181,7 @@
 | ⬜ | `infrastructure/persistence/search/transcript_unit_dao.py` | 1 | 100 | |
 | ⬜ | `infrastructure/persistence/search/transcript_vector_dao.py` | 1 | 68 | |
 | ⬜ | `infrastructure/persistence/search/unavailable.py` | 0 | 18 | |
-| ⬜ | `infrastructure/persistence/valkey.py` | 0 | 24 | |
+| ⬜ | `infrastructure/persistence/valkey/client.py` | 0 | 24 | |
 | ⬜ | `infrastructure/policies/__init__.py` | 0 | 4 | |
 | ⬜ | `infrastructure/policies/code_texts.py` | 2 | 259 | |
 | ⬜ | `infrastructure/policies/loading.py` | 0 | 230 | |
@@ -471,9 +471,9 @@
 | ⬜ | `infrastructure/llm/gateway_chat.py` | 0 | 111 | |
 | ⬜ | `infrastructure/observability/chat_turns.py` | 1 | 63 | |
 | ⬜ | `infrastructure/persistence/checkpoints/turn_fence.py` | 2 | 72 | |
-| ⬜ | `infrastructure/persistence/turn_heartbeat.py` | 1 | 104 | |
-| ⬜ | `infrastructure/persistence/turn_lock.py` | 0 | 175 | |
-| ⬜ | `infrastructure/persistence/turn_stream.py` | 1 | 100 | |
+| ⬜ | `infrastructure/persistence/valkey/turn_heartbeat.py` | 1 | 104 | |
+| ⬜ | `infrastructure/persistence/valkey/turn_lock.py` | 0 | 175 | |
+| ⬜ | `infrastructure/persistence/valkey/turn_stream.py` | 1 | 100 | |
 | ⬜ | `infrastructure/tools/__init__.py` | 0 | 35 | |
 | ⬜ | `infrastructure/tools/agendas.py` | 0 | 103 | |
 | ⬜ | `infrastructure/tools/boundary.py` | 0 | 57 | |

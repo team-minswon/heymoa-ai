@@ -684,7 +684,7 @@ async def test_승인된_외부_쓰기는_임대상실_뒤에도_완료되고_�
     from heymoa.infrastructure.observability.database import OtelTransactionMetrics
     from heymoa.infrastructure.persistence.checkpoints.checkpoint_saver import PgCheckpointSaver
     from heymoa.infrastructure.persistence.database.transaction_runner import TransactionRunner
-    from heymoa.infrastructure.persistence.turn_lock import writer_key
+    from heymoa.infrastructure.persistence.valkey.turn_lock import writer_key
     from tests.doubles import assembly
 
     policies = load_policies()
