@@ -2,7 +2,9 @@ import logging
 
 import httpx
 
-__all__ = ["close_on_final_rejection", "error_code", "is_retryable_conflict"]
+from heymoa.infrastructure.server.schemas.envelope import error_code
+
+__all__ = ["close_on_final_rejection", "is_retryable_conflict"]
 
 _FINAL_REJECTIONS = frozenset(
     {httpx.codes.BAD_REQUEST, httpx.codes.NOT_FOUND, httpx.codes.CONFLICT}
@@ -40,13 +42,3 @@ def is_retryable_conflict(response: httpx.Response) -> bool:
     return (
         response.status_code == httpx.codes.CONFLICT and error_code(response) == _RETRYABLE_CONFLICT
     )
-
-
-def error_code(response: httpx.Response) -> str | None:
-    """`{"success":false,"error":{"code":...}}` 모양일 때만 읽고, 아니면 None 입니다."""
-    try:
-        error = response.json()["error"]
-        code = error["code"]
-    except (ValueError, KeyError, TypeError):
-        return None
-    return code if isinstance(code, str) else None

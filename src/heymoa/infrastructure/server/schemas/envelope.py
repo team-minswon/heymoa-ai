@@ -7,10 +7,11 @@
 
 from typing import Literal
 
+import httpx
 from pydantic import BaseModel, ConfigDict
 from pydantic.alias_generators import to_camel
 
-__all__ = ["AppErrorResponse", "StrictServerBody", "SuccessResponse"]
+__all__ = ["AppErrorResponse", "StrictServerBody", "SuccessResponse", "error_code"]
 
 
 class StrictServerBody(BaseModel):
@@ -42,3 +43,14 @@ class AppErrorResponse(StrictServerBody):
     success: Literal[False]
     data: None
     error: AppError
+
+
+def error_code(response: httpx.Response) -> str | None:
+    """실패 봉투의 `error.code` 만 꺼냅니다. 봉투 모양이 아니면 None 입니다. 본문은 로그에 싣지 않습니다."""
+    try:
+        payload = response.json()
+    except ValueError:
+        return None
+    error = payload.get("error") if isinstance(payload, dict) else None
+    code = error.get("code") if isinstance(error, dict) else None
+    return code if isinstance(code, str) else None

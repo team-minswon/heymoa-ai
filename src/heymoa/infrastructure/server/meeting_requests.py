@@ -7,8 +7,9 @@ import httpx
 from heymoa.application.dto.meeting_analysis.job import MeetingAnalysisRequestDto
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.meeting_analysis import MeetingAnalysisRequests
+from heymoa.infrastructure.server.schemas.envelope import error_code
 
-__all__ = ["HttpMeetingAnalysisRequests", "error_code"]
+__all__ = ["HttpMeetingAnalysisRequests"]
 
 logger = logging.getLogger(__name__)
 
@@ -40,13 +41,3 @@ class HttpMeetingAnalysisRequests(MeetingAnalysisRequests):
             )
         response.raise_for_status()
         return self._parse(response.json())
-
-
-def error_code(response: httpx.Response) -> str | None:
-    """본문은 로그에 싣지 않습니다. 코드만 꺼냅니다."""
-    try:
-        error = response.json().get("error")
-    except (ValueError, AttributeError):
-        return None
-    code = error.get("code") if isinstance(error, dict) else None
-    return code if isinstance(code, str) else None

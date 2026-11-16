@@ -18,6 +18,7 @@ from heymoa.application.policies.runtime import ServerReadRetryPolicy
 from heymoa.application.services.failure_sites import failure_where
 from heymoa.infrastructure.server import INTERNAL_TOKEN_HEADER
 from heymoa.infrastructure.server.read_retry import get_with_retry
+from heymoa.infrastructure.server.schemas.envelope import error_code
 from heymoa.infrastructure.server.schemas.project_knowledge import (
     KnowledgePageBody,
     KnowledgeResponseBody,
@@ -163,6 +164,4 @@ def _error_code(response: httpx.Response) -> str | None:
         or payload.get("data") is not None
     ):
         return None
-    error = payload.get("error")
-    code = error.get("code") if isinstance(error, dict) else None
-    return code if isinstance(code, str) else None
+    return error_code(response)
