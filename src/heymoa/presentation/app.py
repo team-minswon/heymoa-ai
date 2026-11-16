@@ -11,9 +11,9 @@ from contextlib import AbstractAsyncContextManager, AsyncExitStack, asynccontext
 from fastapi import FastAPI
 
 from heymoa.presentation.api import LAB_ROUTERS, ROUTERS
+from heymoa.presentation.app_state import AppState
 from heymoa.presentation.dependencies import STATE_KEY
 from heymoa.presentation.exception_handlers import install
-from heymoa.presentation.services import Services
 
 __all__ = ["DESCRIPTION", "TITLE", "VERSION", "Stage", "create_app"]
 
@@ -26,9 +26,9 @@ DESCRIPTION = "heymoa-server → heymoa-ai 내부 API. 브라우저·외부 트�
 
 
 def create_app(
-    stages: Sequence[Stage], services: Callable[[], Services], *, lab_routes: bool = False
+    stages: Sequence[Stage], app_state: Callable[[], AppState], *, lab_routes: bool = False
 ) -> FastAPI:
-    """단계를 순서대로 열고 역순으로 닫습니다. 서비스는 단계를 다 연 뒤 꺼냅니다.
+    """단계를 순서대로 열고 역순으로 닫습니다. 라우트가 쓸 상태는 단계를 다 연 뒤 꺼냅니다.
 
     `lab_routes` 를 끄면 lab 쓰기 경로가 라우터에 아예 없습니다.
     """
@@ -38,7 +38,7 @@ def create_app(
         async with AsyncExitStack() as stack:
             for stage in stages:
                 await stack.enter_async_context(stage())
-            setattr(app.state, STATE_KEY, services())
+            setattr(app.state, STATE_KEY, app_state())
             yield
 
     app = FastAPI(title=TITLE, version=VERSION, description=DESCRIPTION, lifespan=lifespan)

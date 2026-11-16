@@ -6,10 +6,10 @@ from heymoa.infrastructure import observability
 from heymoa.infrastructure.container import Runtime, Settings
 from heymoa.infrastructure.observability.internal_auth import InternalAuthObserver
 from heymoa.presentation.app import create_app
+from heymoa.presentation.app_state import AppState
 from heymoa.presentation.internal_auth import InternalAuth
 from heymoa.presentation.schemas.events import entry_of
 from heymoa.presentation.schemas.meeting_analysis import meeting_analysis_request
-from heymoa.presentation.services import Services
 
 __all__ = ["app", "build"]
 
@@ -25,9 +25,9 @@ def build(settings: Settings | None = None) -> FastAPI:
         InternalAuthObserver().report_rejected,
     )
 
-    def services() -> Services:
+    def app_state() -> AppState:
         built = runtime.assembly
-        return Services(
+        return AppState(
             chat=built.chat,
             turns=runtime.turns,
             prompts=built.prompts,
@@ -36,7 +36,7 @@ def build(settings: Settings | None = None) -> FastAPI:
             auth=auth,
         )
 
-    return create_app(runtime.stages, services, lab_routes=settings.runtime.lab_routes_enabled)
+    return create_app(runtime.stages, app_state, lab_routes=settings.runtime.lab_routes_enabled)
 
 
 app = build()

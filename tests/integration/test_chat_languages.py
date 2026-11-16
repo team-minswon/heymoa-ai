@@ -17,9 +17,9 @@ from heymoa.infrastructure.llm.tokenizer import TiktokenCodec
 from heymoa.infrastructure.persistence.checkpoints.checkpoint_saver import PgCheckpointSaver
 from heymoa.infrastructure.policies.loading import load_languages
 from heymoa.presentation.app import create_app
+from heymoa.presentation.app_state import AppState
 from heymoa.presentation.internal_auth import InternalAuth
 from heymoa.presentation.schemas.events import entry_of
-from heymoa.presentation.services import Services
 from tests.doubles.assembly import FakeEmbeddings, _FixedRegistry
 from tests.doubles.database import database_for, registry_for
 from tests.integration.conftest import (
@@ -59,7 +59,7 @@ async def _app(database_url: str, valkey_url: str, model: ScriptedChatModel) -> 
             titles=cast(Any, object()),
         )
 
-        services = Services(
+        services = AppState(
             chat=assembled.chat,
             turns=TurnRunService(
                 assembled.turn_stream,
