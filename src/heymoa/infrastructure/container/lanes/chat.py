@@ -69,8 +69,6 @@ class ChatLane(Lane):
             GatewayChatTitles(
                 opened.web_http,
                 policy.chat.title,
-                base_url=settings.llm.base_url,
-                api_key=settings.llm.api_key.get_secret_value(),
                 prompts=shared.prompts,
                 providers=policy.gateway.allowed_providers,
             )

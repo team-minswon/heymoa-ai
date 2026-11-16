@@ -22,10 +22,10 @@ def _reply(text: str) -> dict[str, Any]:
 
 def _titles(handler: Any) -> GatewayChatTitles:
     return GatewayChatTitles(
-        httpx.AsyncClient(transport=httpx.MockTransport(handler)),
+        httpx.AsyncClient(
+            transport=httpx.MockTransport(handler), base_url="https://gateway/api/v1"
+        ),
         SPEC,
-        base_url="https://gateway/api/v1",
-        api_key="key",
         prompts=StaticPrompts({"chat/title": "짓습니다"}),
         providers=("openai",),
     )

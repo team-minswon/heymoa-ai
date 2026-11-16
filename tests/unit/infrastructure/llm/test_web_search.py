@@ -39,12 +39,12 @@ def _payload(*annotations: dict[str, Any], cost: float = 0.0014) -> dict[str, An
 
 
 def _search(handler: Any) -> GatewayWebSearch:
-    client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+    client = httpx.AsyncClient(
+        transport=httpx.MockTransport(handler), base_url="https://gateway/api/v1"
+    )
     return GatewayWebSearch(
         client,
         SPEC,
-        base_url="https://gateway/api/v1",
-        api_key="key",
         prompts=StaticPrompts({"web/search": "찾습니다"}),
         providers=("openai",),
     )
