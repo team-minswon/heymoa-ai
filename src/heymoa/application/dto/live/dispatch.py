@@ -21,6 +21,10 @@ class MeetingDiscoveryDto:
     max_sequence: int
     boundary_sequence: int | None
 
+    def has_new_since(self, watermark: int) -> bool:
+        """처리한 곳보다 뒤의 전사가 목록에 실렸나입니다."""
+        return self.max_sequence > watermark
+
 
 @dataclass(frozen=True, slots=True)
 class LiveProgressDto:

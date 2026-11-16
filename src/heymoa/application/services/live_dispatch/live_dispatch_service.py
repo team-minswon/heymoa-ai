@@ -415,14 +415,14 @@ class LiveDispatchService:
         return not (complete or self._nothing_new(candidate, progress))
 
     def _nothing_new(self, candidate: DiscoveredNote, progress: LiveProgressDto | None) -> bool:
+        """끝난 회의는 경계를 저장하려면 한 번은 읽어야 해서 새 것이 있다고 봅니다."""
         discovery = candidate.discovery
         if discovery is None:
             return False
-        # 끝난 회의는 경계를 저장하려면 한 번은 읽어야 합니다.
         if discovery.meeting_ended:
             return False
         watermark = progress.watermark_sequence if progress is not None else 0
-        if discovery.max_sequence <= watermark:
+        if not discovery.has_new_since(watermark):
             return True
         tail = self._waiting.get(candidate.note_id)
         return tail is not None and tail.is_waiting(
