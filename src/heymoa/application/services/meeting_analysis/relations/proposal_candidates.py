@@ -3,6 +3,8 @@
 import math
 import re
 from collections.abc import Mapping, Sequence
+from functools import lru_cache
+from operator import mul
 
 from heymoa.application.dto.meeting_analysis.input import MeetingProposalDto
 from heymoa.application.dto.meeting_analysis.relation_pairs import RelationTargetDto
@@ -12,6 +14,9 @@ from heymoa.domain.value_objects.meeting_link import LinkFate
 from heymoa.domain.value_objects.proposal import ProposalKind
 
 __all__ = ["accepts_relation_pair", "rank_prior_candidates"]
+
+_CACHED = 4096
+"""본문 · 벡터 캐시 상한입니다. 회의 하나의 명제와 후보 수(수백)보다 넉넉하고, 한 항목이 1536차라 수십 MB 안입니다."""
 
 
 def rank_prior_candidates(
@@ -68,8 +73,9 @@ def accepts_relation_pair(source: ProposalKind, target: ProposalKind) -> bool:
     )
 
 
+@lru_cache(maxsize=_CACHED)
 def _trigrams(text: str) -> frozenset[str]:
-    # pg_trgm과 같은 낱말 경계를 사용합니다. 운영 검색과 T4의 글자 축이 이 규약을 씁니다.
+    """pg_trgm 과 같은 낱말 경계입니다. 운영 검색과 T4 의 글자 축이 이 규약을 씁니다."""
     return frozenset(
         padded[i : i + 3]
         for word in re.findall(r"\w+", text.lower())
@@ -81,9 +87,19 @@ def _trigrams(text: str) -> frozenset[str]:
 def _cosine(left: tuple[float, ...] | None, right: tuple[float, ...] | None) -> float | None:
     if not left or not right or len(left) != len(right):
         return None
-    if not all(math.isfinite(value) for value in (*left, *right)):
+    left_unit, right_unit = _unit(left), _unit(right)
+    if left_unit is None or right_unit is None:
         return None
-    left_norm, right_norm = math.hypot(*left), math.hypot(*right)
-    if not left_norm or not right_norm:
+    return sum(map(mul, left_unit, right_unit))
+
+
+@lru_cache(maxsize=_CACHED)
+def _unit(vector: tuple[float, ...]) -> tuple[float, ...] | None:
+    """정규화한 벡터입니다. 유한하지 않거나 길이가 0 이면 None 입니다.
+
+    명제 하나를 후보 수백과 견주므로 같은 벡터의 정규화를 한 번만 합니다.
+    """
+    if not all(math.isfinite(value) for value in vector):
         return None
-    return sum(a / left_norm * (b / right_norm) for a, b in zip(left, right, strict=True))
+    norm = math.hypot(*vector)
+    return tuple(value / norm for value in vector) if norm else None
