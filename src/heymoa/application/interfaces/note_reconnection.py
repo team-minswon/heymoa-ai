@@ -2,7 +2,7 @@ from typing import Protocol
 
 from heymoa.application.dto.note_reconnection import NoteReconnection, ReconnectionResult
 
-__all__ = ["NoteReconnectionRequests", "NoteReconnector"]
+__all__ = ["NoteReconnectionRequests", "NoteReconnector", "ReconnectorUnavailableError"]
 
 
 class NoteReconnectionRequests(Protocol):
@@ -15,3 +15,7 @@ class NoteReconnectionRequests(Protocol):
 
 class NoteReconnector(Protocol):
     async def reconnect(self, inputs: NoteReconnection) -> ReconnectionResult: ...
+
+
+class ReconnectorUnavailableError(Exception):
+    """다시 하면 달라질 실패입니다(제공자 바쁨 · 연결 · 시간 초과). 메시지를 남겨 재배달로 다시 돕니다."""
