@@ -100,11 +100,12 @@ async def _turn(cell: Cell, workspace_id: str) -> None:
     from heymoa.application.dto.credentials import ToolCredentialsDto
     from heymoa.domain.entities.chat import ChatTurn
     from heymoa.infrastructure import container as container_module
+    from heymoa.presentation.schemas.events import entry_of
 
     policies = load_policies()
     # 조립에 이 턴만의 정책을 넘깁니다. `profiles.yml`은 안 건드립니다.
     tweaked = replace(policies, chat=_tweaked(policies.chat, cell))
-    async with container_module.container(policies=tweaked) as deps:
+    async with container_module.container(policies=tweaked, turn_entry=entry_of) as deps:
         turn = ChatTurn(
             chat_id=uuid4().hex[:13].upper(),
             message=MESSAGE,
@@ -112,7 +113,7 @@ async def _turn(cell: Cell, workspace_id: str) -> None:
             note_ids=(cell.note_id,) if cell.note_id else (),
             requested_by="APP-319",
         )
-        async for _ in deps.chat(turn, ToolCredentialsDto({})):
+        async for _ in deps.assembly.chat(turn, ToolCredentialsDto({})):
             pass
 
 

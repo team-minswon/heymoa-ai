@@ -1,42 +1,79 @@
-from collections.abc import AsyncGenerator, AsyncIterator
+from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from typing import Any
 
-from heymoa.presentation.app import create_app
-from heymoa.presentation.services import Services
+import pytest
+
+from heymoa.presentation.app import Stage, create_app
+from heymoa.presentation.dependencies import STATE_KEY
 
 
-async def test_꺼질_때_큐_받기를_먼저_멈추고_도는_턴을_기다립니다() -> None:
-    """턴 드레인에는 상한이 없습니다. 그동안 새 분석을 받으면 꺼지는 태스크가 쥐고 있게 됩니다."""
-    order: list[str] = []
-
-    class Turns:
-        async def drain(self) -> None:
-            order.append("drain")
-
-        @asynccontextmanager
-        async def watching(self) -> AsyncIterator[None]:
+def _recording(name: str, order: list[str]) -> Stage:
+    @asynccontextmanager
+    async def stage() -> AsyncGenerator[None]:
+        order.append(f"open {name}")
+        try:
             yield
-            order.append("unwatch")
+        finally:
+            order.append(f"close {name}")
 
-    unused: Any = None
-    services = Services(
-        chat=unused,
-        turns=Turns(),  # type: ignore[arg-type]
-        prompts=unused,
-        titles=unused,
-        internal_search=unused,
-        stop_intake=lambda: order.append("stop_intake"),
+    return stage
+
+
+async def test_단계를_순서대로_열고_역순으로_닫습니다() -> None:
+    order: list[str] = []
+    app = create_app(
+        (_recording("connections", order), _recording("workers", order)),
+        lambda: object(),  # type: ignore[arg-type, return-value]
     )
 
-    @asynccontextmanager
-    async def open_services() -> AsyncGenerator[Services]:
-        yield services
-        order.append("close")
-
-    app = create_app(open_services)
     async with app.router.lifespan_context(app):
-        assert order == []
+        order.append("serve")
 
-    # 드레인 중에도 사용자 중지가 닿도록 취소 감시는 드레인 뒤에 거둡니다.
-    assert order == ["stop_intake", "drain", "unwatch", "close"]
+    assert order == [
+        "open connections",
+        "open workers",
+        "serve",
+        "close workers",
+        "close connections",
+    ]
+
+
+async def test_단계를_다_연_뒤에_서비스를_꺼냅니다() -> None:
+    opened: list[str] = []
+    services: Any = object()
+
+    def take() -> Any:
+        assert opened == ["connections"], "서비스는 단계를 다 연 뒤에 꺼냅니다"
+        return services
+
+    @asynccontextmanager
+    async def connections() -> AsyncGenerator[None]:
+        opened.append("connections")
+        yield
+
+    app = create_app((connections,), take)
+
+    async with app.router.lifespan_context(app):
+        assert getattr(app.state, STATE_KEY) is services
+
+
+async def test_중간_단계가_실패하면_앞서_연_단계만_닫고_뒤_단계는_열지_않습니다() -> None:
+    """연결을 연 채 기동이 실패하면 풀과 소켓이 프로세스 끝까지 남습니다."""
+    order: list[str] = []
+
+    @asynccontextmanager
+    async def checks() -> AsyncGenerator[None]:
+        raise RuntimeError("게이트웨이와 설정이 어긋남")
+        yield
+
+    app = create_app(
+        (_recording("connections", order), checks, _recording("workers", order)),
+        lambda: object(),  # type: ignore[arg-type, return-value]
+    )
+
+    with pytest.raises(RuntimeError):
+        async with app.router.lifespan_context(app):
+            pass
+
+    assert order == ["open connections", "close connections"]

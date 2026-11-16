@@ -3,8 +3,6 @@
 `create_app`이 서비스를 인자로 받는 이유가 이것입니다 — 여기서 대역을 넣습니다.
 """
 
-from collections.abc import AsyncGenerator
-from contextlib import asynccontextmanager
 from typing import Any
 
 from fastapi import FastAPI
@@ -44,10 +42,6 @@ def app_with(
         auth=auth or InternalAuth(),
     )
 
-    @asynccontextmanager
-    async def open_services() -> AsyncGenerator[Services]:
-        yield services
-
-    app = create_app(open_services, lab_routes=lab_routes)
+    app = create_app((), lambda: services, lab_routes=lab_routes)
     setattr(app.state, STATE_KEY, services)
     return app
