@@ -179,3 +179,12 @@ def test_SQS_클라이언트_설정이_정책의_시한과_시도_횟수를_싣�
         {"total_max_attempts": queue.max_attempts, "mode": "standard"},
     )
 
+
+async def test_분석_소비자가_없어도_배경_태스크를_끕니다() -> None:
+    """분석 큐를 끈 배포가 이 경로입니다. 빈 목록을 기다리면 종료가 예외로 끝납니다."""
+    other = asyncio.create_task(_Worker().run())
+    await asyncio.sleep(0)
+
+    await asyncio.wait_for(workers.stop_workers([], other), 5)
+
+    assert other.cancelled()
