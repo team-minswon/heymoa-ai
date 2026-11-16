@@ -4,7 +4,6 @@ from datetime import datetime
 from typing import Any
 
 from sqlalchemy import (
-    BigInteger,
     ColumnElement,
     Select,
     String,
@@ -17,7 +16,6 @@ from sqlalchemy import (
     update,
 )
 from sqlalchemy.dialects.postgresql import JSONB, JSONPATH, insert
-from sqlalchemy.orm import Mapped, mapped_column
 
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid
 from heymoa.application.interfaces.deleted_notes import DeletedNoteRepository, NoteDeletionDto
@@ -32,9 +30,11 @@ from heymoa.infrastructure.persistence.checkpoints.records import (
     CheckpointWriteRecord,
 )
 from heymoa.infrastructure.persistence.database.base_dao import BaseDao, transactional
-from heymoa.infrastructure.persistence.database.columns import Base
 from heymoa.infrastructure.persistence.database.transaction import current_session
-from heymoa.infrastructure.persistence.deletion.records import DeletedNoteRecord
+from heymoa.infrastructure.persistence.deletion.records import (
+    DeletedNoteRecord,
+    TranscriptEmbeddingRecord,
+)
 from heymoa.infrastructure.persistence.live.records import (
     LiveAttemptRecord,
     LiveProgressRecord,
@@ -54,16 +54,7 @@ from heymoa.infrastructure.persistence.search.records.project_knowledge_item imp
     ProjectKnowledgeVersionRecord,
 )
 
-__all__ = ["DeletedNoteRecord", "DeletedNoteDao"]
-
-
-class _TranscriptEmbeddingRecord(Base):
-    """옛 전사 임베딩 표입니다. 되돌린 옛 앱이 쓰는 동안 지울 때 같이 지우려고 두 칸만 맵니다."""
-
-    __tablename__ = "transcript_embeddings"
-
-    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
-    note_id: Mapped[str] = mapped_column(String(32))
+__all__ = ["DeletedNoteDao"]
 
 
 _NOTE_RECORDS: tuple[Any, ...] = (
@@ -72,7 +63,7 @@ _NOTE_RECORDS: tuple[Any, ...] = (
     LiveProgressRecord,
     TranscriptUnitRecord,
     ProposalIndexRecord,
-    _TranscriptEmbeddingRecord,
+    TranscriptEmbeddingRecord,
     RelationEventRecord,
     AgendaIndexRecord,
     AgendaSettleProgressRecord,
@@ -85,10 +76,10 @@ _CHECKPOINT_RECORDS: tuple[Any, ...] = (
     CheckpointRecord,
 )
 _LINK_THREADS = ("agenda", "relation")
+"""회의 중 연결 thread 의 이름입니다(`agent/live/link/threads.py` 의 thread id 접미사)."""
 
 _THREADS_PER_DELETE = 10_000
 """한 delete 에 싣는 thread id 수입니다. PostgreSQL 바인딩 상한(65,535) 아래로 둡니다."""
-"""회의 중 연결 thread 의 이름입니다(`agent/live/link/threads.py` 의 thread id 접미사)."""
 
 _RUN = MeetingRunRecord
 _UNSYNCED = {"synchronize_session": False}
