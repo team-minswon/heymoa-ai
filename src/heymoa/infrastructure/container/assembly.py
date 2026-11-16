@@ -124,29 +124,24 @@ class Assembly:
     lane 별 단계로 나뉘면 없어집니다(APP-1638).
     """
 
-    settings: Settings
     meeting_analysis: MeetingExecutionService
     chat: ChatMessageService
     context_classifier: ContextClassifier
     callback_origins: TrustedOrigins
-    """어느 주소로 알려도 되는지입니다. 라우트가 접수 단계에서 이것으로 거릅니다."""
+    """분석 결과를 알려도 되는 주소입니다."""
 
     turn_stream: TurnStream
-    """턴 프레임이 쌓이는 자리입니다. `main` 이 여기에 wire 변환기를 붙여 `TurnRunService` 를 만듭니다."""
-
     turn_timeout_seconds: float
-    """턴 하나의 상한입니다(`TurnLockPolicy.turn_timeout_seconds`). `TurnRunService` 가 이것으로 턴을 끊습니다."""
-
     chat_admission: ChatAdmissionPolicy
-    """채팅 턴 상한과 거절입니다. `main` 이 `TurnRunService` 에 넘깁니다."""
-
     chat_drain: ChatDrainPolicy
-    """종료 때 도는 턴을 기다리는 상한입니다. `main` 이 `TurnRunService` 에 넘깁니다."""
     turn_heartbeat: TurnHeartbeat
+    """위 다섯은 `chat` 단계가 `TurnRunService` 를 만들 때 씁니다."""
+
     prompts: PromptVersionService
     chat_titles: ChatTitleService
     internal_search: InternalSearchService
     """server 가 외부 에이전트 대신 부르는 검색입니다. 챗봇과 같은 검색 포트를 씁니다."""
+
     english_failures: Mapping[str, str] = field(default_factory=dict)
 
 
@@ -170,7 +165,6 @@ def build_models(
     )
 
 
-# 조립 순서를 한 자리에서 읽히게 두려고 쪼개지 않습니다.
 def assemble(
     settings: Settings,
     policies: Policies,
@@ -188,7 +182,10 @@ def assemble(
     languages: Mapping[Language, tuple[Policies, PromptSource]] | None = None,
     webs: Mapping[Language, WebSearch] | None = None,
 ) -> Assembly:
-    """서비스를 엮습니다. 테스트도 같은 조립 함수로 자원 공유를 검증합니다."""
+    """서비스를 엮습니다. 테스트도 같은 조립 함수로 자원 공유를 검증합니다.
+
+    조립 순서를 한 자리에서 읽히게 두려고 쪼개지 않습니다. lane 단계로 나뉘면 없어집니다.
+    """
     if languages is None:
         bundles = policy_languages(policies)
         versions = registry.get(PromptVersionDao)
@@ -212,7 +209,6 @@ def assemble(
     knowledge_index = build_knowledge_index(policies, registry)
     agendas = registry.get(AgendaIndexDao)
     return Assembly(
-        settings=settings,
         meeting_analysis=build_meeting_analysis(
             policies,
             registry,

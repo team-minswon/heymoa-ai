@@ -6,6 +6,8 @@ from collections.abc import Callable, Coroutine, Sequence
 from functools import partial
 from typing import Any, Protocol
 
+import anyio
+
 from heymoa.application.services.failure_sites import failure_where
 from heymoa.infrastructure.config.settings import RuntimeSettings
 from heymoa.infrastructure.observability.tasks import report_task_exit
@@ -54,21 +56,21 @@ async def stop_workers(
     consumers: Sequence[tuple[AnalysisQueueConsumer, asyncio.Task[None]]],
     *tasks: asyncio.Task[None] | None,
 ) -> None:
-    """분석 큐는 취소하지 않고 멈춘 뒤 끝나길 기다립니다. 상한은 소비자가 갖습니다.
+    """분석 큐는 취소하지 않고 멈춘 뒤 끝나길 기다리고, 그동안 나머지는 끕니다. 상한은 소비자가 갖습니다.
 
-    lifespan 의 턴 드레인은 채팅만 기다려서, 여기서 곧바로 취소하면 LLM 생성 중인 분석이 끊겨
-    재배달로 처음부터 다시 돕니다. 나머지는 그동안 끕니다.
+    곧바로 취소하면 LLM 생성 중인 분석이 끊겨 재배달로 처음부터 다시 돕니다.
     """
     analyses = [analysis for _, analysis in consumers]
-    if not analyses:
-        await _stop_background(*tasks)
-        return
     stop_intake(consumers)
-    await asyncio.gather(asyncio.wait(analyses), _stop_background(*tasks))
+    async with anyio.create_task_group() as group:
+        if analyses:
+            group.start_soon(asyncio.wait, analyses)
+        group.start_soon(_stop_background, *tasks)
     await _stop_background(*analyses)
 
 
 async def _stop_background(*tasks: asyncio.Task[None] | None) -> None:
+    """등록한 순서대로 끕니다. 죽어 있던 작업의 예외는 `report_task_exit` 가 이미 남겼습니다."""
     for task in tasks:
         if task is None:
             continue
@@ -77,7 +79,7 @@ async def _stop_background(*tasks: asyncio.Task[None] | None) -> None:
             await task
         except asyncio.CancelledError:
             pass
-        except Exception as error:  # noqa: BLE001 — 죽은 순간 `report_task_exit` 가 이미 ERROR 로 남겼습니다
+        except Exception as error:  # noqa: BLE001
             logger.debug(
                 "background task 종료를 회수했습니다: error_type=%s %s",
                 type(error).__name__,
