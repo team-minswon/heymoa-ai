@@ -18,7 +18,7 @@ from heymoa.infrastructure.config.settings import (
     ServerSettings,
     StreamSettings,
 )
-from heymoa.infrastructure.container.adapters import build_judge_client
+from heymoa.infrastructure.connections.judge import build_judge_client
 from heymoa.infrastructure.container.config import Settings
 from heymoa.infrastructure.container.lanes.live import live_dispatch
 from heymoa.infrastructure.policies.loading import load_policies
@@ -48,7 +48,7 @@ def _gate(*, relations: bool) -> tuple[int, timedelta]:
         cast(Any, None),
         cast(Any, None),
         registry=registry_for(_DATABASE, cast(Any, None)),
-        judge_client=build_judge_client(settings, POLICIES),
+        judge_client=build_judge_client(settings.llm, POLICIES),
     )
     deps = cast(Any, worker)._service._deps
     return deps.token_threshold, deps.time_threshold

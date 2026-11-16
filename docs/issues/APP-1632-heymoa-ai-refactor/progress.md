@@ -90,12 +90,13 @@
 | ⬜ | `infrastructure/config/settings.py` | 0 | 217 | |
 | ✅ | `infrastructure/container/__init__.py` | 0 | 8 | APP-1635 다시 내보내기만 |
 | ✅ | `infrastructure/container/runtime.py` | 0 | 82 | APP-1636 lane 목록을 돌기만 |
-| ✅ | `infrastructure/container/connections.py` | 0 | 83 | APP-1635 새 파일. 연결 열고 닫기 |
+| ✅ | `infrastructure/container/connections.py` | 0 | 60 | APP-1637 연결 클래스 목록을 열기만 |
 | ✅ | `infrastructure/container/workers.py` | 0 | 75 | APP-1634 `WorkerSupervisor` |
 | ✅ | `infrastructure/container/shared.py` | 0 | 217 | APP-1636 `assembly.py` 에서. 공용 층, `assemble` 삭제 |
 | ✅ | `infrastructure/container/lanes/__init__.py` | 0 | 23 | APP-1636 `Lane`·`LaneParts` |
 | ✅ | `infrastructure/container/lanes/deletion.py` | 0 | 60 | APP-1636 `lanes.py` 에서 |
-| 🔶 | `infrastructure/container/adapters.py` | 0 | 163 | 주석 정리. APP-1637 연결 클래스로 |
+| ✅ | `infrastructure/container/adapters.py` | 0 | 120 | APP-1637 연결 빌더를 connections/ 로 |
+| ✅ | `infrastructure/connections/` (7) | 0 | 230 | APP-1637 외부 의존성 하나에 파일 하나 |
 | ⬜ | `infrastructure/container/config.py` | 0 | 29 | |
 | ✅ | `infrastructure/container/lanes/chat.py` | 0 | 130 | APP-1636 `ChatLane` |
 | ⬜ | `infrastructure/error_mapping.py` | 0 | 25 | |

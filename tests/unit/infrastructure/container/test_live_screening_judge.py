@@ -16,7 +16,7 @@ from heymoa.infrastructure.config.settings import (
     ServerSettings,
     StreamSettings,
 )
-from heymoa.infrastructure.container.adapters import build_judge_client
+from heymoa.infrastructure.connections.judge import build_judge_client
 from heymoa.infrastructure.container.config import Settings
 from heymoa.infrastructure.container.lanes.live import live_dispatch
 from heymoa.infrastructure.llm.decisions import JevDecisions
@@ -45,7 +45,7 @@ def _screening_judge(policies: Policies) -> object:
         cast(Any, None),
         cast(Any, None),
         registry=registry_for(_DATABASE, cast(Any, None)),
-        judge_client=build_judge_client(settings, policies),
+        judge_client=build_judge_client(settings.llm, policies),
     )
     return cast(Any, worker)._service._executor._judge
 
