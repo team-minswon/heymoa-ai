@@ -19,10 +19,5 @@ def validate_proposals(
     """
     for proposal in proposals:
         content = normalize("NFC", proposal.content)
-        if (
-            not content
-            or content != proposal.content
-            or len(content) > policy.max_candidate_codepoints
-            or tokenizer.size_of(content) > policy.max_candidate_tokens
-        ):
+        if content != proposal.content or not policy.fits_candidate(content, tokenizer.size_of):
             raise SnapshotValidationError("명제 content가 허용 범위를 벗어났습니다")

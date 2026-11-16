@@ -1,3 +1,4 @@
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Literal
 
@@ -75,6 +76,14 @@ class ClassificationPolicy:
     v3 는 같은 RRF 였지만 재료가 snapshot 이 매 배치 다시 싣는 후보 전문이었고, 어휘 축을
     수제 3-gram 으로 쟀습니다. v4 는 세 축 전부를 후보 색인이 재고, 색인이 snapshot 보다
     낡은 후보는 그 cycle 에서 뺍니다."""
+
+    def fits_candidate(self, content: str, size_of: Callable[[str], int]) -> bool:
+        """명제 본문이 비지 않았고 코드포인트 · 토큰 예산 안인가입니다. 받는 쪽과 내는 쪽이 같은 선을 씁니다."""
+        return (
+            bool(content)
+            and len(content) <= self.max_candidate_codepoints
+            and size_of(content) <= self.max_candidate_tokens
+        )
 
 
 class LiveContextSpec(NodeSpec):

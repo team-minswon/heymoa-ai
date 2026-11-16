@@ -77,11 +77,7 @@ def validate_content(
             "명제 본문의 자리표시 주어를 벗겼습니다: %s", content[: len(content) - len(stripped)]
         )
         content = stripped
-    if (
-        not content
-        or len(content) > policy.max_candidate_codepoints
-        or tokenizer.size_of(content) > policy.max_candidate_tokens
-    ):
+    if not policy.fits_candidate(content, tokenizer.size_of):
         raise InvalidChangeError(DropReason.OPERATION_INVARIANT)
     if unchanged_from is not None and content == normalize("NFC", unchanged_from.content):
         raise InvalidChangeError(DropReason.OPERATION_INVARIANT)
