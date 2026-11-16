@@ -20,6 +20,7 @@ from heymoa.infrastructure.config.aws_secrets import AwsSecretsSource
 __all__ = [
     "AwsSettings",
     "ChatSettings",
+    "LANE_NAMES",
     "DatabaseSettings",
     "DeletionSettings",
     "LiveSettings",
@@ -29,8 +30,17 @@ __all__ = [
     "RuntimeSettings",
     "ServerSettings",
     "StreamSettings",
+    "lane_names",
     "missing_in_prod",
 ]
+
+LANE_NAMES = ("chat", "meeting_analysis", "live", "deletion")
+"""`chat` 은 HTTP 표면 전부(채팅 · 제목 · 프롬프트 · 검색)입니다. 나머지는 백그라운드 워커입니다."""
+
+
+def lane_names(value: str) -> tuple[str, ...]:
+    return tuple(name.strip() for name in value.split(",") if name.strip())
+
 
 DEFAULT_DATABASE_URL = "postgresql+psycopg://heymoa:heymoa@localhost:5432/heymoa_ai"
 
@@ -168,6 +178,22 @@ class RuntimeSettings(EnvSettings):
     """기존 내부 경로(채팅·승인·프롬프트)에서 `X-Internal-Token` 을 요구합니다. server·lab 이 헤더를
     싣는 것을 `heymoa.internal_auth.rejected` 지표로 확인한 뒤에 켭니다. 검색 경로는 이 값과 상관없이
     항상 요구합니다."""
+
+    enabled_lanes: str = Field(default="", alias="ENABLED_LANES")
+    """이 프로세스가 돌릴 lane 입니다(예: `chat` · `meeting_analysis,live,deletion`). 같은 이미지를 서비스
+    둘로 나눠 띄웁니다. 비면 lane 마다의 켜기 스위치를 따릅니다.
+
+    **실시간 lane 을 켠 프로세스는 하나여야 합니다.** 분류 cycle 이 회의를 임대로 잡지 않습니다(APP-1661).
+    """
+
+    @field_validator("enabled_lanes")
+    @classmethod
+    def _known_lanes(cls, value: str) -> str:
+        """모르는 이름이면 기동에서 끊습니다. 오타로 lane 이 조용히 꺼지면 아무 일도 안 합니다."""
+        unknown = set(lane_names(value)) - set(LANE_NAMES)
+        if unknown:
+            raise ValueError(f"모르는 lane 입니다: {sorted(unknown)}. 쓸 수 있는 것: {LANE_NAMES}")
+        return value
 
     lab_routes_enabled: bool = Field(default=False, alias="LAB_ROUTES_ENABLED")
     """lab 만 쓰는 내부 쓰기 경로(프롬프트 후보 등록)를 엽니다.

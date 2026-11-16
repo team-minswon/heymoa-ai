@@ -39,6 +39,8 @@ _FAILURE_PREFIX = "code/chat/failure/"
 class ChatLane(Lane):
     """웹이 쓰는 `service` · `turns` · `titles` 는 `build()` 뒤에 읽습니다."""
 
+    name = "chat"
+
     service: ChatMessageService
     turns: TurnRunService
     titles: ChatTitleService

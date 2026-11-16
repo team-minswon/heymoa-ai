@@ -97,12 +97,11 @@ type MeetingRequestParser = Callable[[Mapping[str, Any], TrustedOrigins], Meetin
 
 
 class MeetingAnalysisLane(Lane):
+    name = "meeting_analysis"
+
     def __init__(self, parse: MeetingRequestParser) -> None:
         """`parse` 는 웹 표면의 요청 스키마라 진입점이 넘깁니다."""
         self._parse = parse
-
-    def is_enabled(self, settings: Settings) -> bool:
-        return settings.meeting_analysis.enabled
 
     def build(self, parts: LaneParts, workers: WorkerSupervisor) -> None:
         settings, policy, opened, shared = parts.settings, parts.policy, parts.opened, parts.shared

@@ -78,8 +78,7 @@ __all__ = [
 class LiveLane(Lane):
     """꺼져 있으면 분류기도 워커도 만들지 않습니다. 색인 작업도 관계 흐름도 읽는 쪽이 없습니다."""
 
-    def is_enabled(self, settings: Settings) -> bool:
-        return settings.live.enabled
+    name = "live"
 
     def build(self, parts: LaneParts, workers: WorkerSupervisor) -> None:
         settings, policy, opened, shared = parts.settings, parts.policy, parts.opened, parts.shared

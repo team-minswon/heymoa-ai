@@ -28,8 +28,7 @@ __all__ = ["DeletionLane", "deleted_note_sweep", "queue_consumer"]
 
 
 class DeletionLane(Lane):
-    def is_enabled(self, settings: Settings) -> bool:
-        return settings.deletion.enabled
+    name = "deletion"
 
     def build(self, parts: LaneParts, workers: WorkerSupervisor) -> None:
         registry, server = parts.opened.registry, parts.opened.server
