@@ -37,6 +37,7 @@ from heymoa.infrastructure.policies.loading import load_policies
 from heymoa.infrastructure.policies.retrieval import TRANSCRIPT_SEARCH
 from heymoa.infrastructure.server import INTERNAL_TOKEN_HEADER
 from heymoa.presentation.app import create_app
+from heymoa.presentation.internal_auth import InternalAuth
 from heymoa.presentation.schemas.events import entry_of
 from heymoa.presentation.services import Services
 
@@ -183,15 +184,19 @@ def _services(
         prompts=PromptVersionService(PromptVersionDao(database)),
         titles=None,  # type: ignore[arg-type]  # 채팅 턴만 보는 조립입니다
         internal_search=cast(Any, None),  # 도구 승인 통합 테스트라 검색 경로를 부르지 않습니다
+        auth=InternalAuth(),
     )
 
 
 def test_app(database_url: str, **overrides: Any) -> Any:
     """조립을 lifespan에 걸어 준 앱입니다. `TestClient`가 그 안에서 엽니다."""
 
-    @asynccontextmanager
-    async def open_services() -> AsyncGenerator[Services]:
-        async with assembled(database_url, **overrides) as services:
-            yield services
+    opened: list[Services] = []
 
-    return create_app(open_services)
+    @asynccontextmanager
+    async def open_services() -> AsyncGenerator[None]:
+        async with assembled(database_url, **overrides) as services:
+            opened.append(services)
+            yield
+
+    return create_app((open_services,), lambda: opened[0])

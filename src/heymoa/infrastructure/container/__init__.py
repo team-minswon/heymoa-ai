@@ -28,6 +28,7 @@ from heymoa.application.policies.callback import TrustedOrigins
 from heymoa.application.policies.runtime import ChatAdmissionPolicy, ChatDrainPolicy
 from heymoa.application.services.chat.chat_message_service import ChatMessageService
 from heymoa.application.services.chat.title import ChatTitleService
+from heymoa.application.services.chat.turn_run_service import TurnRunService, Wire
 from heymoa.application.services.failure_sites import failure_where
 from heymoa.application.services.internal_search_service import InternalSearchService
 from heymoa.application.services.meeting_analysis.meeting_execution_service import (
@@ -80,6 +81,7 @@ from heymoa.infrastructure.llm.startup import (
 )
 from heymoa.infrastructure.llm.tokenizer import TiktokenCodec
 from heymoa.infrastructure.llm.web_search import GatewayWebSearch
+from heymoa.infrastructure.observability.chat_turns import ChatTurnObserver
 from heymoa.infrastructure.observability.database import OtelTransactionMetrics
 from heymoa.infrastructure.observability.loop_lag import LoopLagObserver
 from heymoa.infrastructure.observability.model_calls import ModelCallObserver
@@ -98,7 +100,7 @@ from heymoa.infrastructure.policies.loading import Policies, load_languages
 from heymoa.infrastructure.workers.loop_lag import LoopLagMonitor
 from heymoa.infrastructure.workers.queue_consumer import AnalysisQueueConsumer
 
-__all__ = ["Container", "Runtime", "Settings", "Stage", "assemble", "container"]
+__all__ = ["Assembly", "Runtime", "Settings", "Stage", "WebServices", "assemble", "container"]
 
 type MeetingRequestParser = Callable[[Mapping[str, Any], TrustedOrigins], MeetingAnalysisRequestDto]
 
@@ -110,11 +112,25 @@ class _Worker(Protocol):
 
 
 @dataclass(frozen=True, slots=True)
-class Container:
-    """presentation이 꺼내 쓰는 것입니다. **서비스뿐입니다.**
+class WebServices:
+    """웹이 쓰는 서비스입니다. 진입점이 presentation 의 `Services` 로 옮겨 담습니다.
 
     자원(연결 풀·클라이언트)을 안 담습니다. 담으면 라우트가 그것을 꺼내 쓰기 시작하고
     수명이 다시 흩어집니다.
+    """
+
+    chat: ChatMessageService
+    turns: TurnRunService
+    prompts: PromptVersionService
+    chat_titles: ChatTitleService
+    internal_search: InternalSearchService
+
+
+@dataclass(frozen=True, slots=True)
+class Assembly:
+    """`assemble()` 이 엮은 것입니다. 단계들이 여기서 서비스와 재료를 꺼내 씁니다.
+
+    lane 별 단계로 나뉘면 없어집니다(APP-1638).
     """
 
     settings: Settings
@@ -142,9 +158,6 @@ class Container:
     """server 가 외부 에이전트 대신 부르는 검색입니다. 챗봇과 같은 검색 포트를 씁니다."""
     english_failures: Mapping[str, str] = field(default_factory=dict)
 
-    stop_intake: Callable[[], None] = lambda: None
-    """분석 큐들에서 새 메시지를 더 받지 않게 합니다. 분석 큐가 꺼져 있으면 할 일이 없습니다."""
-
 
 type Stage = Callable[[], AbstractAsyncContextManager[None]]
 """기동 때 열고 종료 때 닫는 한 단계입니다. 단계는 목록 순서대로 열리고 역순으로 닫힙니다."""
@@ -155,21 +168,23 @@ async def container(
     settings: Settings | None = None,
     policies: Policies | None = None,
     *,
+    turn_entry: Wire,
     meeting_request: MeetingRequestParser | None = None,
-) -> AsyncGenerator[Container]:
-    """단계를 순서대로 열고, 나갈 때 역순으로 닫습니다.
-
-    FastAPI `lifespan`이 이것을 씁니다. 테스트도 같은 자리를 씁니다.
+) -> AsyncGenerator[WebServices]:
+    """단계를 순서대로 열고, 나갈 때 역순으로 닫습니다. 웹 앱 없이 서비스를 쓰는 스크립트의 자리입니다.
 
     `policies`를 주면 그것으로 돕니다. 계측 스크립트가 한 축만 바꿔 돌리는 자리입니다.
-
-    `meeting_request` 는 분석 큐가 되물은 본문을 읽는 웹 표면의 스키마입니다. 진입점이 넘깁니다.
     """
-    runtime = Runtime(settings or Settings.from_env(), policies, meeting_request=meeting_request)
+    runtime = Runtime(
+        settings or Settings.from_env(),
+        policies,
+        turn_entry=turn_entry,
+        meeting_request=meeting_request,
+    )
     async with AsyncExitStack() as stack:
         for stage in runtime.stages:
             await stack.enter_async_context(stage())
-        yield runtime.assembled
+        yield runtime.web
 
 
 class Runtime:
@@ -184,10 +199,14 @@ class Runtime:
         settings: Settings,
         policies: Policies | None = None,
         *,
+        turn_entry: Wire,
         meeting_request: MeetingRequestParser | None = None,
     ) -> None:
+        """`turn_entry` 는 턴 사건을 스트림 엔트리로 바꾸는 웹 표면의 변환기이고, `meeting_request` 는
+        분석 큐가 되물은 본문을 읽는 웹 표면의 스키마입니다. 둘 다 진입점이 넘깁니다."""
         self._settings = settings
         self._policies = policies
+        self._turn_entry = turn_entry
         self._meeting_request = meeting_request
         self._live_workers: Callable[[], Sequence[tuple[_Worker, str]]] = list
         self._queue: _Worker | None = None
@@ -202,6 +221,7 @@ class Runtime:
             self.checks,
             self.shared,
             self.services,
+            self.chat,
             self.meeting_analysis,
             self.live,
             self.deletion,
@@ -330,6 +350,38 @@ class Runtime:
         )
         yield
 
+    @property
+    def web(self) -> WebServices:
+        assembled = self.assembled
+        return WebServices(
+            chat=assembled.chat,
+            turns=self._turns,
+            prompts=assembled.prompts,
+            chat_titles=assembled.chat_titles,
+            internal_search=assembled.internal_search,
+        )
+
+    @asynccontextmanager
+    async def chat(self) -> AsyncIterator[None]:
+        """채팅 턴을 백그라운드로 돌리는 실행기를 만듭니다. 취소 감시와 드레인은 `workers` 단계입니다."""
+        assembled = self.assembled
+        admission, drain = assembled.chat_admission, assembled.chat_drain
+        self._turns = TurnRunService(
+            assembled.turn_stream,
+            self._turn_entry,
+            turn_timeout_seconds=assembled.turn_timeout_seconds,
+            sweep_seconds=self._settings.stream.cancel_sweep_seconds,
+            capacity=admission.max_running_turns,
+            admission_wait=admission.wait_seconds,
+            retry_after=admission.retry_after_seconds,
+            drain_seconds=drain.seconds,
+            drain_settle_seconds=drain.settle_seconds,
+            observer=ChatTurnObserver(),
+            heartbeat=assembled.turn_heartbeat,
+            english_failures=assembled.english_failures,
+        )
+        yield
+
     @asynccontextmanager
     async def meeting_analysis(self) -> AsyncIterator[None]:
         """분석 큐 소비자를 만듭니다. 띄우는 것은 `workers` 단계입니다."""
@@ -403,7 +455,11 @@ class Runtime:
 
     @asynccontextmanager
     async def workers(self) -> AsyncIterator[None]:
-        """만든 워커를 띄우고, 닫을 때 분석 큐는 마감을 기다리고 나머지는 끕니다.
+        """만든 워커를 띄우고, 닫을 때 받기 중단 → 턴 드레인 → 취소 감시 해제 → 워커 정리 순서로 멈춥니다.
+
+        uvicorn 이 리스닝 소켓을 닫은 뒤라 새 요청은 없습니다. 드레인하는 동안 큐에서 새 분석을 받으면
+        꺼지는 태스크가 쥐게 되니 받기부터 멈추고, 드레인 중에도 사용자 중지가 닿도록 취소 감시는
+        드레인을 마친 뒤 거둡니다. 분석 큐는 취소하지 않고 마감을 기다리고 나머지는 끕니다.
 
         모든 lane 이 한 루프를 나눠 쓰므로 루프 지연은 어느 배포에서나 잽니다. 분석 큐 받기도
         이것을 봅니다.
@@ -415,10 +471,13 @@ class Runtime:
         consumers = [
             (consumer, _spawn_consumer(consumer, "analysis-queue")) for consumer in self._consumers
         ]
-        if consumers:
-            self.assembled = replace(self.assembled, stop_intake=partial(_stop_intake, consumers))
         try:
-            yield
+            async with self._turns.watching():
+                try:
+                    yield
+                finally:
+                    _stop_intake(consumers)
+                    await self._turns.drain()
         finally:
             await _stop_workers(consumers, *live, queue, sweep, lag)
 
@@ -535,7 +594,7 @@ def assemble(
     titles: ChatTitleModel,
     languages: Mapping[Language, tuple[Policies, PromptSource]] | None = None,
     webs: Mapping[Language, WebSearch] | None = None,
-) -> Container:
+) -> Assembly:
     """서비스를 엮습니다. 테스트도 같은 조립 함수로 자원 공유를 검증합니다."""
     if languages is None:
         bundles = _policy_languages(policies)
@@ -559,7 +618,7 @@ def assemble(
     proposals = build_proposal_search(registry)
     knowledge_index = build_knowledge_index(policies, registry)
     agendas = registry.get(AgendaIndexDao)
-    return Container(
+    return Assembly(
         settings=settings,
         meeting_analysis=build_meeting_analysis(
             policies,

@@ -47,7 +47,7 @@ presentation은 infrastructure를 import하지 못하므로(import-linter) 단�
 |---|---|---|
 | 1 | `container()` 본문을 `Runtime`의 단계 메서드로 나눈다. `container()`는 `AsyncExitStack`으로 단계를 차례로 여는 얇은 함수로 남겨 바깥은 그대로. `Runtime`은 일단 `container/__init__.py` 안에 둔다(`assemble()`과 순환 import). `assemble()`이 lane 서비스를 한꺼번에 엮어서 이 단계에서는 `chat` 대신 임시 `services` 단계가 부른다 | 기존 테스트 그대로 통과 |
 | 2 | `TurnRunService` 조립을 `chat` 단계로(`turn_entry` 인자), 받기 중단·드레인·감시를 `workers` 단계의 닫기로 옮긴다. `Container` → `WebServices`(웹 서비스만) | 종료 순서가 지금과 같다 |
-| 3 | `create_app(stages, web_services)`로 lifespan을 단계 쌓기만 하게. `main.py`를 설정·로깅·`Runtime`·`create_app`만으로. `Services`의 기본값 삭제. `container()` 삭제 | 테스트 대역(`tests/doubles/app.py`, `assembly.py`) 갱신 |
+| 3 | `create_app(stages, web_services)`로 lifespan을 단계 쌓기만 하게. `main.py`를 설정·로깅·`Runtime`·`create_app`만으로. `Services`의 기본값 삭제. `container()`는 웹 없이 서비스를 쓰는 스크립트(`scripts/measure_chat_latency.py`) 자리로 남기고 `WebServices`를 낸다. `Container`는 조립 중간 산물 `Assembly`로 이름을 바꿔 infrastructure 밖으로 안 나가게 한다(lane 단계로 나뉘면 APP-1638에서 없앤다). `stages.py` 파일 분리는 `assemble()`을 lane으로 나눌 때 같이 한다 | 테스트 대역(`tests/doubles/app.py`, `assembly.py`) 갱신 |
 | 4 | 손댄 파일의 `#` 주석 삭제, docstring 정리, 진행표 갱신 | `#` 주석 0 (도구 지시문 제외) |
 
 그다음 tester → 검사 넷 → PR.

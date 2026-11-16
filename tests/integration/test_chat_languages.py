@@ -17,6 +17,7 @@ from heymoa.infrastructure.llm.tokenizer import TiktokenCodec
 from heymoa.infrastructure.persistence.checkpoints.checkpoint_saver import PgCheckpointSaver
 from heymoa.infrastructure.policies.loading import load_languages
 from heymoa.presentation.app import create_app
+from heymoa.presentation.internal_auth import InternalAuth
 from heymoa.presentation.schemas.events import entry_of
 from heymoa.presentation.services import Services
 from tests.doubles.assembly import FakeEmbeddings, _FixedRegistry
@@ -58,22 +59,21 @@ async def _app(database_url: str, valkey_url: str, model: ScriptedChatModel) -> 
             titles=cast(Any, object()),
         )
 
-        @asynccontextmanager
-        async def services() -> AsyncGenerator[Services]:
-            yield Services(
-                chat=assembled.chat,
-                turns=TurnRunService(
-                    assembled.turn_stream,
-                    entry_of,
-                    turn_timeout_seconds=30,
-                    english_failures=assembled.english_failures,
-                ),
-                prompts=assembled.prompts,
-                titles=assembled.chat_titles,
-                internal_search=assembled.internal_search,
-            )
+        services = Services(
+            chat=assembled.chat,
+            turns=TurnRunService(
+                assembled.turn_stream,
+                entry_of,
+                turn_timeout_seconds=30,
+                english_failures=assembled.english_failures,
+            ),
+            prompts=assembled.prompts,
+            titles=assembled.chat_titles,
+            internal_search=assembled.internal_search,
+            auth=InternalAuth(),
+        )
 
-        app = create_app(services)
+        app = create_app((), lambda: services)
         setattr(app.state, VALKEY_URL_KEY, valkey_url)
         try:
             async with app.router.lifespan_context(app):
