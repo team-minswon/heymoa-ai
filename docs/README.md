@@ -96,6 +96,7 @@ flowchart LR
 | 2026-10-05 | [분석 실행 임대는 짧게 쥐고 실행하는 프로세스가 DB 시계로 갱신한다](decisions/2026-10-05-analysis-run-lease-renewal.md) | service | active |
 | 2026-10-06 | [실시간 관계 원장은 서버 하나다](decisions/2026-10-06-relation-ledger-on-server.md) | service | active |
 | 2026-11-16 | [수명은 단계 목록이, 조립은 lane 과 등록기가 갖는다](decisions/2026-11-16-lifetime-by-stages.md) | service | active |
+| 2026-11-16 | [`#` 주석은 쓰지 않고 docstring 만 쓴다](decisions/2026-11-16-no-inline-comments.md) | harness | active |
 
 첫 번째는 결정 넷 중 셋(in-process 큐·fan-out 그래프·`CachedPrompt`)이 APP-298에서 뒤집히거나
 사라졌다. 결정 3(OpenAI)이 살아 있어서 문서 전체를 `superseded`로 두지 않고 본문에 표시했다.
