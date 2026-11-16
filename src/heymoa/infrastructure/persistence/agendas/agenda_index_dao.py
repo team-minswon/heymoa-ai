@@ -20,7 +20,7 @@ from heymoa.infrastructure.persistence.agendas.records import (
 from heymoa.infrastructure.persistence.database.base_dao import BaseDao, transactional
 from heymoa.infrastructure.persistence.database.transaction import READ_ONLY, current_session
 from heymoa.infrastructure.persistence.database.transaction_runner import TransactionRunner
-from heymoa.infrastructure.persistence.deleted_note_record import DeletedNoteRecord
+from heymoa.infrastructure.persistence.deletion.records import DeletedNoteRecord
 from heymoa.infrastructure.persistence.search.embeddings import Embeddings
 from heymoa.infrastructure.persistence.search.note_lock import lock_note
 from heymoa.infrastructure.persistence.search.unavailable import UNAVAILABLE

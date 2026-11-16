@@ -12,7 +12,7 @@ from heymoa.application.dto.project_analysis.input import ApprovedItemDto, Appro
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid
 from heymoa.application.interfaces.deleted_notes import NoteDeletionDto
 from heymoa.domain.value_objects.proposal import ProposalKind
-from heymoa.infrastructure.persistence.deleted_note_dao import DeletedNoteDao
+from heymoa.infrastructure.persistence.deletion.note_dao import DeletedNoteDao
 from heymoa.infrastructure.persistence.search import ProjectKnowledgeDao
 from tests.doubles.assembly import FakeEmbeddings
 from tests.doubles.database import database_for

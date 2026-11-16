@@ -22,7 +22,7 @@ from heymoa.domain.value_objects.transcript_segment import TranscriptSegmentVo
 from heymoa.domain.value_objects.transcript_unit import TranscriptUnitVo
 from heymoa.infrastructure.persistence.agendas.agenda_index_dao import AgendaIndexDao
 from heymoa.infrastructure.persistence.database.transaction_runner import TransactionRunner
-from heymoa.infrastructure.persistence.deleted_note_dao import DeletedNoteDao
+from heymoa.infrastructure.persistence.deletion.note_dao import DeletedNoteDao
 from heymoa.infrastructure.persistence.search import (
     ProposalIndexDao,
     TranscriptIndexDao,

@@ -17,8 +17,8 @@ from heymoa.domain.value_objects.proposal import ProposalKind
 from heymoa.infrastructure.persistence.checkpoints.checkpoint_saver import PgCheckpointSaver
 from heymoa.infrastructure.persistence.checkpoints.turn_fence import PgTurnFence
 from heymoa.infrastructure.persistence.database.transaction_runner import TransactionRunner
-from heymoa.infrastructure.persistence.deleted_note_dao import DeletedNoteDao
-from heymoa.infrastructure.persistence.deleted_scope_dao import DeletedScopeDao
+from heymoa.infrastructure.persistence.deletion.note_dao import DeletedNoteDao
+from heymoa.infrastructure.persistence.deletion.scope_dao import DeletedScopeDao
 from heymoa.infrastructure.persistence.search import MeetingRecordDao, ProjectKnowledgeDao
 from tests.doubles.assembly import FakeEmbeddings
 from tests.doubles.database import database_for

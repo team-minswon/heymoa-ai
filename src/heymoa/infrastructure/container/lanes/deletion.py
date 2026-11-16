@@ -15,8 +15,8 @@ from heymoa.infrastructure.observability.project_knowledge_index import (
     MeasuredProjectKnowledgeIndex,
 )
 from heymoa.infrastructure.observability.queue_consumer import QueueConsumerObserver
-from heymoa.infrastructure.persistence.deleted_note_dao import DeletedNoteDao
-from heymoa.infrastructure.persistence.deleted_scope_dao import DeletedScopeDao
+from heymoa.infrastructure.persistence.deletion.note_dao import DeletedNoteDao
+from heymoa.infrastructure.persistence.deletion.scope_dao import DeletedScopeDao
 from heymoa.infrastructure.policies.loading import Policies
 from heymoa.infrastructure.workers.deleted_note_sweep import (
     SWEEP_INTERVAL_SECONDS,

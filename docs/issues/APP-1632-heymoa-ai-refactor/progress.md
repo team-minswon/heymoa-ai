@@ -159,7 +159,7 @@
 | ⬜ | `infrastructure/persistence/database/errors.py` | 0 | 43 | |
 | ⬜ | `infrastructure/persistence/database/transaction.py` | 0 | 42 | |
 | ⬜ | `infrastructure/persistence/database/transaction_runner.py` | 2 | 163 | |
-| ⬜ | `infrastructure/persistence/deleted_scope_dao.py` | 0 | 71 | |
+| ⬜ | `infrastructure/persistence/deletion/scope_dao.py` | 0 | 71 | |
 | ⬜ | `infrastructure/persistence/prompts/__init__.py` | 0 | 0 | |
 | ⬜ | `infrastructure/persistence/prompts/prompt_version_dao.py` | 0 | 113 | |
 | ⬜ | `infrastructure/persistence/prompts/records.py` | 0 | 31 | |
@@ -249,8 +249,8 @@
 | ⬜ | `application/services/note_reconnection.py` | 0 | 82 | |
 | ⬜ | `application/services/note_reconnection_validation.py` | 0 | 126 | |
 | ⬜ | `infrastructure/agent/analysis/note_reconnection.py` | 0 | 74 | |
-| ⬜ | `infrastructure/persistence/deleted_note_dao.py` | 5 | 214 | |
-| ⬜ | `infrastructure/persistence/deleted_note_record.py` | 0 | 12 | |
+| ⬜ | `infrastructure/persistence/deletion/note_dao.py` | 5 | 214 | |
+| ⬜ | `infrastructure/persistence/deletion/records.py` | 0 | 12 | |
 | ⬜ | `infrastructure/server/note_reconnections.py` | 0 | 33 | |
 | ⬜ | `infrastructure/server/schemas/note_reconnections.py` | 0 | 83 | |
 | ⬜ | `infrastructure/workers/deleted_note_sweep.py` | 0 | 28 | |
