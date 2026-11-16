@@ -115,8 +115,8 @@ def _consumer(client: Any, handler: Any, *, label: str = "회의 분석") -> Any
     )
 
 
-async def test_꺼질_때_처리_중인_회의_분석을_마친_뒤에_나머지를_끕니다() -> None:
-    """분석을 곧바로 취소하면 재배달로 처음부터 다시 돕니다."""
+async def test_꺼질_때_처리_중인_회의_분석을_마치고_나머지는_곧바로_끕니다() -> None:
+    """분석을 곧바로 취소하면 재배달로 처음부터 다시 돌고, 나머지를 미루면 lease 를 못 놓고 죽습니다."""
     from tests.unit.infrastructure.test_analysis_queue_consumer import (
         FakeSqs,
         Handler,
@@ -136,11 +136,11 @@ async def test_꺼질_때_처리_중인_회의_분석을_마친_뒤에_나머지
 
     shutdown = asyncio.create_task(running.__aexit__(None, None, None))
     await _settle()
-    assert not other.cancelled, "마감이 끝나기 전에는 나머지를 끄지 않습니다"
+    assert other.cancelled and not client.deleted, "나머지를 끄는 동안에도 분석은 돕니다"
     handler.gate("a").set()
     await asyncio.wait_for(shutdown, 5)
 
-    assert (client.deleted, other.cancelled) == (["r0"], True)
+    assert client.deleted == ["r0"]
 
 
 async def test_종료_대기가_취소돼도_마감하던_워커를_회수합니다() -> None:

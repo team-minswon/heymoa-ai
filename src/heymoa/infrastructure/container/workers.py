@@ -1,4 +1,4 @@
-"""백그라운드 워커를 띄우고, 받기 중단 → 마감 → 취소 순서로 멈춥니다."""
+"""백그라운드 워커를 띄우고, 받기 중단 → 마감 ∥ 취소 순서로 멈춥니다."""
 
 import asyncio
 import logging
@@ -6,6 +6,8 @@ from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from functools import partial
 from typing import Protocol
+
+import anyio
 
 from heymoa.application.services.failure_sites import failure_where
 from heymoa.infrastructure.observability.tasks import report_task_exit
@@ -28,7 +30,10 @@ class DrainingWorker(Worker, Protocol):
 
 
 class WorkerSupervisor:
-    """등록한 워커를 함께 띄우고, 마감하는 워커가 다 끝난 뒤 나머지를 끕니다.
+    """등록한 워커를 함께 띄우고, 마감하는 워커가 끝나길 기다리는 동안 나머지는 곧바로 끕니다.
+
+    나머지를 마감 뒤로 미루면 안 됩니다. 종료 상한을 넘겨 강제로 죽을 때 실시간 lane 이 쥔 lease 를
+    못 놓아, 새 태스크가 그 회의를 lease 가 끝날 때까지 못 잡습니다. 마감하는 워커는 나머지에 기대지 않습니다.
 
     마감하는 워커를 곧바로 취소하면 LLM 생성 중인 분석이 재배달로 처음부터 다시 돌고, 도는
     채팅 턴은 종료 프레임 없이 끊깁니다. 상한은 각 워커가 갖습니다.
@@ -61,8 +66,10 @@ class WorkerSupervisor:
             for drainer, _ in self._draining:
                 drainer.stop_intake()
             try:
-                if draining:
-                    await asyncio.wait(draining)
+                async with anyio.create_task_group() as group:
+                    if draining:
+                        group.start_soon(asyncio.wait, draining)
+                    group.start_soon(_cancel, *cancelling)
             finally:
                 await _cancel(*draining, *cancelling)
 
