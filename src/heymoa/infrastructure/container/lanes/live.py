@@ -1,8 +1,7 @@
-"""실시간 lane 의 조립입니다. 분류 cycle·관계 흐름·색인 따라잡기와 그 판정자입니다."""
+"""실시간 lane 입니다. 분류 cycle·관계 흐름·색인 따라잡기와 그 판정자입니다."""
 
 from collections.abc import Mapping
 from dataclasses import dataclass, field
-from urllib.parse import urlsplit
 
 import httpx
 
@@ -21,12 +20,22 @@ from heymoa.application.services.live_link.relation_link import RelationLinkStep
 from heymoa.domain.value_objects.language import Language
 from heymoa.infrastructure.agent.agendas.model_io import SettlePhrases
 from heymoa.infrastructure.agent.agendas.settler import LangChainAgendaSettler
-from heymoa.infrastructure.agent.languages import ByLanguageAgendaSettler, ByLanguageRelationLinker
+from heymoa.infrastructure.agent.languages import (
+    ByLanguageAgendaSettler,
+    ByLanguageContextClassifier,
+    ByLanguageRelationLinker,
+)
+from heymoa.infrastructure.agent.live.classifier import build_live_context_classifier
+from heymoa.infrastructure.agent.live.inputs.vectors import QueryVectors
 from heymoa.infrastructure.agent.live.link.agenda_graph import build_agenda_graph
 from heymoa.infrastructure.agent.live.link.relate_call import LangChainRelationLinker
 from heymoa.infrastructure.agent.live.link.relation_graph import build_relation_graph
 from heymoa.infrastructure.agent.live.link.threads import LangGraphLinkThreads
+from heymoa.infrastructure.agent.live.model_io.phrases import LivePhrases
+from heymoa.infrastructure.container.adapters import build_proposal_index
 from heymoa.infrastructure.container.config import Settings
+from heymoa.infrastructure.container.lanes import Lane, LaneParts
+from heymoa.infrastructure.container.workers import WorkerSupervisor
 from heymoa.infrastructure.injection import Registry
 from heymoa.infrastructure.llm.decisions import JevDecisions
 from heymoa.infrastructure.llm.prompts import PromptSource
@@ -58,12 +67,71 @@ from heymoa.infrastructure.workers.live_link import LiveLinkWorker
 from heymoa.infrastructure.workers.nudge import Nudge
 
 __all__ = [
+    "LiveLane",
     "LiveNudges",
-    "build_judge_client",
     "live_dispatch",
     "live_index",
     "live_link",
 ]
+
+
+class LiveLane(Lane):
+    """꺼져 있으면 분류기도 워커도 만들지 않습니다. 색인 작업도 관계 흐름도 읽는 쪽이 없습니다."""
+
+    def is_enabled(self, settings: Settings) -> bool:
+        return settings.runtime.live_context_enabled
+
+    def build(self, parts: LaneParts, workers: WorkerSupervisor) -> None:
+        settings, policy, opened, shared = parts.settings, parts.policy, parts.opened, parts.shared
+        nudges = LiveNudges()
+        dispatch = live_dispatch(
+            settings,
+            policy,
+            opened.server,
+            _classifier(parts),
+            shared.tokenizer,
+            registry=opened.registry,
+            judge_client=opened.judge_http,
+            nudges=nudges,
+        )
+        indexer = live_index(policy, opened.server, registry=opened.registry, nudges=nudges)
+        link = live_link(
+            settings,
+            policy,
+            opened.server,
+            shared.models,
+            shared.prompts,
+            shared.checkpointer,
+            registry=opened.registry,
+            nudges=nudges,
+            languages=shared.languages,
+        )
+        workers.add(dispatch, "live-dispatch")
+        workers.add(indexer, "live-index")
+        workers.add(link, "live-link")
+
+
+def _classifier(parts: LaneParts) -> ContextClassifier:
+    """언어마다 분류기 한 벌입니다. 명제 색인은 언어와 상관없이 하나를 나눠 씁니다."""
+    shared, opened = parts.shared, parts.opened
+    proposals = build_proposal_index(parts.policy, opened.registry)
+    return ByLanguageContextClassifier(
+        {
+            language: build_live_context_classifier(
+                shared.models,
+                source,
+                bundle.live.context,
+                proposals,
+                window_lines=bundle.live.max_context_segments,
+                phrases=LivePhrases.from_phrases(bundle.phrases),
+                tokenizer=shared.tokenizer,
+                vectors=QueryVectors(opened.embeddings),
+                retrieval=bundle.live.retrieval.model_dump(),
+                precision=bundle.live.precision_judge,
+            )
+            for language, (bundle, source) in shared.languages.items()
+        }
+    )
 
 
 @dataclass(frozen=True, slots=True)
@@ -243,20 +311,6 @@ def live_index(
         interval_seconds=policies.lane.index_interval_seconds,
         sleep=nudges.index.sleep,
         wake_link=nudges.link.wake,
-    )
-
-
-def build_judge_client(settings: Settings, policies: Policies) -> httpx.AsyncClient | None:
-    """명제 판정 요청 한 벌입니다. 회의 본문이 판정 제공자로 나가므로 스위치가 꺼져 있으면 만들지 않습니다.
-
-    실시간 cycle 과 색인 작업이 나눠 쓰고, 닫는 것은 만든 `container()` 입니다.
-    """
-    if not policies.lane.judge_enabled:
-        return None
-    origin = urlsplit(settings.llm.base_url)
-    return httpx.AsyncClient(
-        base_url=f"{origin.scheme}://{origin.netloc}",
-        headers={"Authorization": f"Bearer {settings.llm.api_key.get_secret_value()}"},
     )
 
 

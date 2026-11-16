@@ -2,6 +2,7 @@ import os
 from collections.abc import Mapping
 from functools import lru_cache
 from typing import Any
+from urllib.parse import urlsplit
 
 import httpx
 from langchain_openai import OpenAIEmbeddings
@@ -38,8 +39,11 @@ from heymoa.infrastructure.server import INTERNAL_TOKEN_HEADER
 __all__ = [
     "build_proposal_index",
     "build_proposal_search",
+    "build_embeddings_source",
     "build_gateway_client",
+    "build_host_of",
     "build_index",
+    "build_judge_client",
     "build_prompts",
     "build_search",
     "build_server_client",
@@ -181,4 +185,18 @@ def sqs_client_config(policy: AnalysisQueuePolicy) -> Any:
         connect_timeout=policy.connect_timeout_seconds,
         read_timeout=policy.read_timeout_seconds,
         retries={"total_max_attempts": policy.max_attempts, "mode": "standard"},
+    )
+
+
+def build_judge_client(settings: Settings, policies: Policies) -> httpx.AsyncClient | None:
+    """명제 판정 요청 한 벌입니다. 회의 본문이 판정 제공자로 나가므로 스위치가 꺼져 있으면 만들지 않습니다.
+
+    실시간 cycle 과 색인 작업이 나눠 쓰고, 닫는 것은 연결 단계입니다.
+    """
+    if not policies.lane.judge_enabled:
+        return None
+    origin = urlsplit(settings.llm.base_url)
+    return httpx.AsyncClient(
+        base_url=f"{origin.scheme}://{origin.netloc}",
+        headers={"Authorization": f"Bearer {settings.llm.api_key.get_secret_value()}"},
     )

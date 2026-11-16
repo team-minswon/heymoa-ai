@@ -11,15 +11,18 @@ from langchain_core.messages import AIMessage, ToolCall
 
 from heymoa.application.services.chat.turn_run_service import TurnRunService
 from heymoa.domain.value_objects.language import Language
-from heymoa.infrastructure.container import assemble
+from heymoa.infrastructure.container.adapters import build_proposal_search, build_search
+from heymoa.infrastructure.container.lanes.chat import build_chat, english_failures
+from heymoa.infrastructure.container.shared import build_knowledge_index
 from heymoa.infrastructure.llm.prompts import StaticPrompts
-from heymoa.infrastructure.llm.tokenizer import TiktokenCodec
 from heymoa.infrastructure.persistence.checkpoints.checkpoint_saver import PgCheckpointSaver
+from heymoa.infrastructure.persistence.checkpoints.turn_fence import PgTurnFence
+from heymoa.infrastructure.persistence.turn_stream import ValkeyTurnStream
 from heymoa.infrastructure.policies.loading import load_languages
 from heymoa.presentation.app import create_app
-from heymoa.presentation.app_state import AppState
 from heymoa.presentation.internal_auth import InternalAuth
 from heymoa.presentation.schemas.events import entry_of
+from heymoa.presentation.app_state import AppState
 from tests.doubles.assembly import FakeEmbeddings, _FixedRegistry
 from tests.doubles.database import database_for, registry_for
 from tests.integration.conftest import (
@@ -45,31 +48,36 @@ async def _app(database_url: str, valkey_url: str, model: ScriptedChatModel) -> 
     async with httpx.AsyncClient(
         base_url="http://server", transport=httpx.MockTransport(_Server())
     ) as server:
-        assembled = assemble(
-            SETTINGS,
-            ko,
-            registry,
-            server,
-            PgCheckpointSaver(database),
-            StaticPrompts(ko.prompt_fallbacks),
-            TiktokenCodec(),
-            stream,
-            _FixedRegistry(model),
-            embeddings=embeddings,
-            titles=cast(Any, object()),
+        languages = {
+            language: (bundle, StaticPrompts(bundle.prompt_fallbacks))
+            for language, bundle in bundles.items()
+        }
+        searches = (
+            build_search(registry),
+            build_proposal_search(registry),
+            build_knowledge_index(ko, registry),
         )
-
         services = AppState(
-            chat=assembled.chat,
+            chat=build_chat(
+                SETTINGS,
+                ko,
+                stream,
+                server,
+                _FixedRegistry(model),
+                searches,
+                PgCheckpointSaver(database),
+                registry.get(PgTurnFence),
+                languages=languages,
+            ),
             turns=TurnRunService(
-                assembled.turn_stream,
+                ValkeyTurnStream(stream, ttl_seconds=600, maxlen=20_000),
                 entry_of,
                 turn_timeout_seconds=30,
-                english_failures=assembled.english_failures,
+                english_failures=english_failures(languages),
             ),
-            prompts=assembled.prompts,
-            titles=assembled.chat_titles,
-            internal_search=assembled.internal_search,
+            prompts=cast(Any, None),
+            titles=cast(Any, None),
+            internal_search=cast(Any, None),
             auth=InternalAuth(),
         )
 

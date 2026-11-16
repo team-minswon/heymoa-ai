@@ -1,48 +1,32 @@
-"""서비스를 엮습니다. lane 별 단계로 나뉘기 전까지 한 자리에서 엮습니다."""
+"""lane 들이 함께 쓰는 것을 한 번씩 만듭니다."""
 
 from collections.abc import Mapping
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 import httpx
-import redis.asyncio as valkey
-from langgraph.checkpoint.base import BaseCheckpointSaver
 
-from heymoa.application.interfaces.chat_title import ChatTitleModel
-from heymoa.application.interfaces.live.classifier import ContextClassifier
-from heymoa.application.interfaces.turn_heartbeat import TurnHeartbeat
-from heymoa.application.interfaces.turn_stream import TurnStream
+from heymoa.application.interfaces.project_knowledge_index import ProjectKnowledgeRepository
+from heymoa.application.interfaces.proposal_search import ProposalReader
+from heymoa.application.interfaces.transcript_search import TranscriptReader
 from heymoa.application.interfaces.web_search import WebSearch
-from heymoa.application.policies.callback import TrustedOrigins
-from heymoa.application.policies.runtime import ChatAdmissionPolicy, ChatDrainPolicy
-from heymoa.application.services.chat.chat_message_service import ChatMessageService
-from heymoa.application.services.chat.title import ChatTitleService
 from heymoa.application.services.internal_search_service import InternalSearchService
-from heymoa.application.services.meeting_analysis.meeting_execution_service import (
-    MeetingExecutionService,
+from heymoa.application.services.meeting_record_index_sync_service import (
+    MeetingRecordIndexSyncService,
+)
+from heymoa.application.services.project_analysis.project_index_sync_service import (
+    ProjectIndexSyncService,
 )
 from heymoa.application.services.prompt_version_service import PromptVersionService
 from heymoa.domain.value_objects.language import Language
-from heymoa.infrastructure.agent.languages import ByLanguageContextClassifier
-from heymoa.infrastructure.agent.live.classifier import build_live_context_classifier
-from heymoa.infrastructure.agent.live.inputs.vectors import QueryVectors
-from heymoa.infrastructure.agent.live.model_io.phrases import LivePhrases
 from heymoa.infrastructure.container.adapters import (
     build_index,
     build_prompts,
-    build_proposal_index,
     build_proposal_search,
     build_search,
 )
-from heymoa.infrastructure.container.analysis_lanes import (
-    build_knowledge_index,
-    build_meeting_analysis,
-    build_meeting_record_index,
-    build_project_candidates,
-)
 from heymoa.infrastructure.container.config import Settings
 from heymoa.infrastructure.container.connections import Connections
-from heymoa.infrastructure.container.lanes import build_chat
 from heymoa.infrastructure.injection import Registry
 from heymoa.infrastructure.llm.call_recorder import ModelCallRecorder
 from heymoa.infrastructure.llm.cost_tap import CostLedger
@@ -52,17 +36,34 @@ from heymoa.infrastructure.llm.tokenizer import TiktokenCodec
 from heymoa.infrastructure.llm.web_search import GatewayWebSearch
 from heymoa.infrastructure.observability.loop_lag import LoopLagObserver
 from heymoa.infrastructure.observability.model_calls import ModelCallObserver
+from heymoa.infrastructure.observability.project_knowledge import (
+    KnowledgeReadObserver,
+    MeasuredProjectKnowledge,
+)
+from heymoa.infrastructure.observability.project_knowledge_index import (
+    KnowledgeIndexObserver,
+    MeasuredProjectKnowledgeIndex,
+)
 from heymoa.infrastructure.persistence.agendas.agenda_index_dao import AgendaIndexDao
 from heymoa.infrastructure.persistence.checkpoints.checkpoint_saver import PgCheckpointSaver
-from heymoa.infrastructure.persistence.checkpoints.turn_fence import PgTurnFence
 from heymoa.infrastructure.persistence.prompts.prompt_version_dao import PromptVersionDao
-from heymoa.infrastructure.persistence.search import Embeddings
-from heymoa.infrastructure.persistence.turn_heartbeat import ValkeyTurnHeartbeat
-from heymoa.infrastructure.persistence.turn_stream import ValkeyTurnStream
+from heymoa.infrastructure.persistence.search import MeetingRecordDao, ProjectKnowledgeDao
+from heymoa.infrastructure.persistence.search.transcript_index_dao import TranscriptIndexDao
 from heymoa.infrastructure.policies.loading import Policies, load_languages
+from heymoa.infrastructure.server.meeting_records import HttpMeetingRecords
+from heymoa.infrastructure.server.project_knowledge import HttpProjectKnowledge
 from heymoa.infrastructure.workers.loop_lag import LoopLagMonitor
 
-__all__ = ["Assembly", "Shared", "assemble", "build_models", "build_shared", "policy_languages"]
+__all__ = [
+    "Shared",
+    "build_knowledge_index",
+    "build_knowledge_sync",
+    "build_meeting_record_index",
+    "build_meeting_record_sync",
+    "build_models",
+    "build_shared",
+    "policy_languages",
+]
 
 
 @dataclass(frozen=True, slots=True)
@@ -76,14 +77,23 @@ class Shared:
     webs: Mapping[Language, WebSearch]
     checkpointer: PgCheckpointSaver
     lag_monitor: LoopLagMonitor
+    index: TranscriptIndexDao
+    search: TranscriptReader
+    proposals: ProposalReader
+    knowledge_index: MeasuredProjectKnowledgeIndex
+    agendas: AgendaIndexDao
+    prompt_versions: PromptVersionService
+    internal_search: InternalSearchService
+    """server 가 외부 에이전트 대신 부르는 검색입니다. 챗봇과 같은 검색 포트를 씁니다."""
 
 
 def build_shared(
     settings: Settings, bundles: Mapping[Language, Policies], opened: Connections
 ) -> Shared:
-    """프롬프트·모델·웹 검색·루프 지연 감시를 한 번씩 만듭니다."""
+    """여러 lane 이 쓰는 것을 한 번씩 만듭니다. 언어별 묶음을 만드는 자리는 여기 하나입니다."""
     policy = bundles[Language.KO]
-    versions = opened.registry.get(PromptVersionDao)
+    registry = opened.registry
+    versions = registry.get(PromptVersionDao)
     languages = {
         language: (
             bundle,
@@ -93,6 +103,10 @@ def build_shared(
         )
         for language, bundle in bundles.items()
     }
+    search = build_search(registry)
+    proposals = build_proposal_search(registry)
+    knowledge_index = build_knowledge_index(policy, registry)
+    agendas = registry.get(AgendaIndexDao)
     return Shared(
         languages=languages,
         prompts=languages[Language.KO][1],
@@ -109,40 +123,26 @@ def build_shared(
             )
             for language, (bundle, source) in languages.items()
         },
-        checkpointer=opened.registry.get(PgCheckpointSaver),
+        checkpointer=registry.get(PgCheckpointSaver),
         lag_monitor=LoopLagMonitor(
             settings.runtime.analysis_intake_max_loop_lag_seconds,
             report_lag=LoopLagObserver().report_lag,
         ),
+        index=build_index(registry),
+        search=search,
+        proposals=proposals,
+        knowledge_index=knowledge_index,
+        agendas=agendas,
+        prompt_versions=PromptVersionService(versions),
+        internal_search=InternalSearchService(
+            search,
+            proposals,
+            agendas,
+            knowledge_index,
+            build_meeting_record_index(policy, registry),
+            policy.internal_search,
+        ),
     )
-
-
-@dataclass(frozen=True, slots=True)
-class Assembly:
-    """`assemble()` 이 엮은 것입니다. 단계들이 여기서 서비스와 재료를 꺼내 씁니다.
-
-    lane 별 단계로 나뉘면 없어집니다(APP-1638).
-    """
-
-    meeting_analysis: MeetingExecutionService
-    chat: ChatMessageService
-    context_classifier: ContextClassifier
-    callback_origins: TrustedOrigins
-    """분석 결과를 알려도 되는 주소입니다."""
-
-    turn_stream: TurnStream
-    turn_timeout_seconds: float
-    chat_admission: ChatAdmissionPolicy
-    chat_drain: ChatDrainPolicy
-    turn_heartbeat: TurnHeartbeat
-    """위 다섯은 `chat` 단계가 `TurnRunService` 를 만들 때 씁니다."""
-
-    prompts: PromptVersionService
-    chat_titles: ChatTitleService
-    internal_search: InternalSearchService
-    """server 가 외부 에이전트 대신 부르는 검색입니다. 챗봇과 같은 검색 포트를 씁니다."""
-
-    english_failures: Mapping[str, str] = field(default_factory=dict)
 
 
 def build_models(
@@ -165,121 +165,6 @@ def build_models(
     )
 
 
-def assemble(
-    settings: Settings,
-    policies: Policies,
-    registry: Registry,
-    server: httpx.AsyncClient,
-    checkpointer: BaseCheckpointSaver[str],
-    prompts: PromptSource,
-    tokenizer: TiktokenCodec,
-    stream: valkey.Redis,
-    models: ModelRegistry | None = None,
-    *,
-    embeddings: Embeddings,
-    web: WebSearch | None = None,
-    titles: ChatTitleModel,
-    languages: Mapping[Language, tuple[Policies, PromptSource]] | None = None,
-    webs: Mapping[Language, WebSearch] | None = None,
-) -> Assembly:
-    """서비스를 엮습니다. 테스트도 같은 조립 함수로 자원 공유를 검증합니다.
-
-    조립 순서를 한 자리에서 읽히게 두려고 쪼개지 않습니다. lane 단계로 나뉘면 없어집니다.
-    """
-    if languages is None:
-        bundles = policy_languages(policies)
-        versions = registry.get(PromptVersionDao)
-        languages = {
-            language: (
-                bundle,
-                prompts
-                if language is policies.language
-                else build_prompts(
-                    versions,
-                    bundle.prompt_fallbacks,
-                    prefix="en:" if language is Language.EN else "",
-                ),
-            )
-            for language, bundle in bundles.items()
-        }
-    models = models or build_models(settings, policies)
-    search = build_search(registry)
-    index = build_index(registry)
-    proposals = build_proposal_search(registry)
-    knowledge_index = build_knowledge_index(policies, registry)
-    agendas = registry.get(AgendaIndexDao)
-    return Assembly(
-        meeting_analysis=build_meeting_analysis(
-            policies,
-            registry,
-            server,
-            models,
-            prompts,
-            index,
-            build_project_candidates(settings, policies, registry, server),
-            embeddings,
-            languages=languages,
-        ),
-        chat=build_chat(
-            settings,
-            policies,
-            stream,
-            server,
-            models,
-            prompts,
-            (search, proposals, knowledge_index),
-            checkpointer,
-            registry.get(PgTurnFence),
-            web,
-            agendas=agendas,
-            languages=languages,
-            webs=webs,
-        ),
-        context_classifier=ByLanguageContextClassifier(
-            {
-                language: build_live_context_classifier(
-                    models,
-                    source,
-                    bundle.live.context,
-                    build_proposal_index(policies, registry),
-                    window_lines=bundle.live.max_context_segments,
-                    phrases=LivePhrases.from_phrases(bundle.phrases),
-                    tokenizer=tokenizer,
-                    vectors=QueryVectors(embeddings),
-                    retrieval=bundle.live.retrieval.model_dump(),
-                    precision=bundle.live.precision_judge,
-                )
-                for language, (bundle, source) in languages.items()
-            }
-        ),
-        callback_origins=TrustedOrigins.of(
-            settings.server.callback_origins, settings.server.internal_token.get_secret_value()
-        ),
-        turn_stream=ValkeyTurnStream(
-            stream, ttl_seconds=settings.stream.ttl_seconds, maxlen=settings.stream.maxlen
-        ),
-        turn_timeout_seconds=policies.turn_lock.turn_timeout_seconds,
-        chat_admission=policies.chat_admission,
-        chat_drain=policies.chat_drain,
-        turn_heartbeat=ValkeyTurnHeartbeat(stream, policies.turn_lock.heartbeat),
-        prompts=PromptVersionService(registry.get(PromptVersionDao)),
-        chat_titles=ChatTitleService(titles),
-        internal_search=InternalSearchService(
-            search,
-            proposals,
-            agendas,
-            knowledge_index,
-            build_meeting_record_index(policies, registry),
-            policies.internal_search,
-        ),
-        english_failures={
-            key.removeprefix("code/chat/failure/"): text
-            for key, text in languages[Language.EN][0].phrases.items()
-            if key.startswith("code/chat/failure/")
-        },
-    )
-
-
 def policy_languages(
     policies: Policies | None, path: Path | None = None
 ) -> dict[Language, Policies]:
@@ -298,3 +183,57 @@ def policy_languages(
         )
         for language, bundle in packaged.items()
     }
+
+
+def build_knowledge_index(policies: Policies, registry: Registry) -> MeasuredProjectKnowledgeIndex:
+    """승인 항목 색인입니다. 회의 분석의 프로젝트 대비가 채우고, 채팅의 승인 지식 한 걸음이 읽습니다."""
+    return MeasuredProjectKnowledgeIndex(
+        registry.get(
+            ProjectKnowledgeDao,
+            embedding_batch=policies.meeting_analysis.project_candidates.index_embedding_batch,
+        ),
+        KnowledgeIndexObserver(),
+    )
+
+
+def build_knowledge_sync(
+    settings: Settings,
+    policies: Policies,
+    index: ProjectKnowledgeRepository,
+    server: httpx.AsyncClient,
+) -> ProjectIndexSyncService:
+    """지식 색인 따라잡기입니다. 회의 분석의 프로젝트 대비와 회의 승인 사건이 같이 씁니다."""
+    return ProjectIndexSyncService(
+        MeasuredProjectKnowledge(
+            HttpProjectKnowledge(
+                server, settings.server.internal_token.get_secret_value(), policies.server_reads
+            ),
+            KnowledgeReadObserver(),
+        ),
+        index,
+        policies.meeting_analysis.project_candidates.index_conflict_attempts,
+    )
+
+
+def build_meeting_record_index(policies: Policies, registry: Registry) -> MeetingRecordDao:
+    """회의록 항목 색인입니다(APP-1462). 회의 승인 사건이 채우고, 외부 에이전트 검색이 읽습니다."""
+    return registry.get(
+        MeetingRecordDao,
+        embedding_batch=policies.meeting_analysis.project_candidates.index_embedding_batch,
+    )
+
+
+def build_meeting_record_sync(
+    settings: Settings,
+    policies: Policies,
+    registry: Registry,
+    server: httpx.AsyncClient,
+) -> MeetingRecordIndexSyncService:
+    """회의록 항목 색인 따라잡기입니다. 판·충돌 정책은 지식 색인과 같은 값을 씁니다."""
+    return MeetingRecordIndexSyncService(
+        HttpMeetingRecords(
+            server, settings.server.internal_token.get_secret_value(), policies.server_reads
+        ),
+        build_meeting_record_index(policies, registry),
+        policies.meeting_analysis.project_candidates.index_conflict_attempts,
+    )

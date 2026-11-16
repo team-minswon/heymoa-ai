@@ -3,7 +3,7 @@
 from dataclasses import replace
 
 from heymoa.domain.value_objects.language import Language
-from heymoa.infrastructure.container.assembly import policy_languages as _policy_languages
+from heymoa.infrastructure.container.shared import policy_languages as _policy_languages
 from heymoa.infrastructure.policies.loading import load_policies
 
 

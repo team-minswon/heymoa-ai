@@ -1,0 +1,70 @@
+"""노트·프로젝트·채팅 삭제와 회의 승인 사건을 받는 lane 입니다."""
+
+import httpx
+
+from heymoa.application.services.meeting_review_approval import MeetingReviewApprovedHandler
+from heymoa.application.services.note_deletion import DeletedNoteSweepService, NoteDeletedHandler
+from heymoa.application.services.scope_deletion import ChatDeletedHandler, ProjectDeletedHandler
+from heymoa.infrastructure.container.adapters import build_sqs_client
+from heymoa.infrastructure.container.config import Settings
+from heymoa.infrastructure.container.lanes import Lane, LaneParts
+from heymoa.infrastructure.container.shared import build_knowledge_sync, build_meeting_record_sync
+from heymoa.infrastructure.container.workers import WorkerSupervisor
+from heymoa.infrastructure.injection import Registry
+from heymoa.infrastructure.observability.project_knowledge_index import (
+    MeasuredProjectKnowledgeIndex,
+)
+from heymoa.infrastructure.observability.queue_consumer import QueueConsumerObserver
+from heymoa.infrastructure.persistence.deleted_note_dao import DeletedNoteDao
+from heymoa.infrastructure.persistence.deleted_scope_dao import DeletedScopeDao
+from heymoa.infrastructure.policies.loading import Policies
+from heymoa.infrastructure.workers.deleted_note_sweep import (
+    SWEEP_INTERVAL_SECONDS,
+    DeletedNoteSweepWorker,
+)
+from heymoa.infrastructure.workers.queue_consumer import SqsConsumer
+
+__all__ = ["DeletionLane", "deleted_note_sweep", "queue_consumer"]
+
+
+class DeletionLane(Lane):
+    def is_enabled(self, settings: Settings) -> bool:
+        return settings.runtime.queue_consumer_enabled
+
+    def build(self, parts: LaneParts, workers: WorkerSupervisor) -> None:
+        registry, server = parts.opened.registry, parts.opened.server
+        consumer = queue_consumer(
+            parts.settings, parts.policy, registry, server, parts.shared.knowledge_index
+        )
+        workers.add(consumer, "queue")
+        workers.add(deleted_note_sweep(registry), "deleted-note-sweep")
+
+
+def queue_consumer(
+    settings: Settings,
+    policies: Policies,
+    registry: Registry,
+    server: httpx.AsyncClient,
+    knowledge_index: MeasuredProjectKnowledgeIndex,
+) -> SqsConsumer:
+    scopes = registry.get(DeletedScopeDao)
+    approvals = MeetingReviewApprovedHandler(
+        build_knowledge_sync(settings, policies, knowledge_index, server),
+        build_meeting_record_sync(settings, policies, registry, server),
+    )
+    return SqsConsumer(
+        build_sqs_client(),
+        settings.runtime.queue_name,
+        {
+            "NOTE_DELETED": NoteDeletedHandler(registry.get(DeletedNoteDao)),
+            "PROJECT_DELETED": ProjectDeletedHandler(scopes),
+            "CHAT_DELETED": ChatDeletedHandler(scopes),
+            "MEETING_REVIEW_APPROVED": approvals,
+        },
+        observer=QueueConsumerObserver(),
+    )
+
+
+def deleted_note_sweep(registry: Registry) -> DeletedNoteSweepWorker:
+    service = DeletedNoteSweepService(registry.get(DeletedNoteDao))
+    return DeletedNoteSweepWorker(service, interval_seconds=SWEEP_INTERVAL_SECONDS)

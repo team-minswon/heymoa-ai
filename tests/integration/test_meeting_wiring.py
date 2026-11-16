@@ -8,7 +8,7 @@ from heymoa.application.dto.meeting_analysis.job import MeetingAnalysisRequestDt
 from heymoa.application.dto.meeting_analysis.run import MeetingRunStatus
 from heymoa.application.dto.project_knowledge import KnowledgeReaderDto
 from heymoa.application.identifiers.tsid import Tsid
-from heymoa.infrastructure.container.analysis_lanes import (
+from heymoa.infrastructure.container.lanes.meeting_analysis import (
     build_meeting_analysis,
 )
 from heymoa.infrastructure.llm.prompts import StaticPrompts
@@ -51,10 +51,10 @@ async def test_실제_조립은_빈_회의를_보관하고_동일_결과를_재�
             registry_for(database, None),
             client,
             _FixedRegistry(None),
-            StaticPrompts(policies.prompt_fallbacks),
             Search(),  # type: ignore[arg-type]
             UnreachableProjects(),
             Search(),  # type: ignore[arg-type]
+            languages={policies.language: (policies, StaticPrompts(policies.prompt_fallbacks))},
         )
         assert (await service.accept(request)).status is MeetingRunStatus.ACCEPTED
         terminal = await service.execute(request)
