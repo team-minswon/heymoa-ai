@@ -1,4 +1,4 @@
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from typing import Any
 
@@ -8,7 +8,7 @@ from heymoa.presentation.dependencies import STATE_KEY
 
 def _recording(name: str, order: list[str]) -> Stage:
     @asynccontextmanager
-    async def stage() -> AsyncIterator[None]:
+    async def stage() -> AsyncGenerator[None]:
         order.append(f"open {name}")
         yield
         order.append(f"close {name}")
@@ -44,7 +44,7 @@ async def test_단계를_다_연_뒤에_서비스를_꺼냅니다() -> None:
         return services
 
     @asynccontextmanager
-    async def connections() -> AsyncIterator[None]:
+    async def connections() -> AsyncGenerator[None]:
         opened.append("connections")
         yield
 

@@ -7,7 +7,7 @@
 
 import asyncio
 import logging
-from collections.abc import AsyncGenerator, AsyncIterator, Callable, Coroutine, Mapping, Sequence
+from collections.abc import AsyncGenerator, Callable, Coroutine, Mapping, Sequence
 from contextlib import AbstractAsyncContextManager, AsyncExitStack, asynccontextmanager
 from dataclasses import dataclass, field, replace
 from functools import partial
@@ -229,7 +229,7 @@ class Runtime:
         )
 
     @asynccontextmanager
-    async def secrets(self) -> AsyncIterator[None]:
+    async def secrets(self) -> AsyncGenerator[None]:
         """설정과 언어별 정책을 읽습니다."""
         self._bundles = _policy_languages(
             self._policies, self._settings.runtime.policy_manifest_path
@@ -238,7 +238,7 @@ class Runtime:
         yield
 
     @asynccontextmanager
-    async def connections(self) -> AsyncIterator[None]:
+    async def connections(self) -> AsyncGenerator[None]:
         """외부 의존성을 열고, 닫을 때 연 순서대로 닫습니다.
 
         임베딩·판정·웹 검색 요청은 벌마다 풀을 만들어서 여기서 한 벌씩 엽니다. DB 관문과 임베딩
@@ -278,7 +278,7 @@ class Runtime:
             database.engine.dispose()
 
     @asynccontextmanager
-    async def checks(self) -> AsyncIterator[None]:
+    async def checks(self) -> AsyncGenerator[None]:
         """설정이 게이트웨이와 맞는지 봅니다. 어긋나면 여기서 기동이 끝납니다."""
         self._checkpointer = self._registry.get(PgCheckpointSaver)
         logger.info("조립을 마쳤습니다: db=%s", build_host_of(self._settings.database.url))
@@ -286,7 +286,7 @@ class Runtime:
         yield
 
     @asynccontextmanager
-    async def shared(self) -> AsyncIterator[None]:
+    async def shared(self) -> AsyncGenerator[None]:
         """lane 들이 함께 쓰는 프롬프트·모델·웹 검색을 한 번씩 만듭니다."""
         settings, policy = self._settings, self._policy
         versions = self._registry.get(PromptVersionDao)
@@ -322,7 +322,7 @@ class Runtime:
         yield
 
     @asynccontextmanager
-    async def services(self) -> AsyncIterator[None]:
+    async def services(self) -> AsyncGenerator[None]:
         """웹과 워커가 쓰는 서비스를 엮습니다. lane 별로 나누기 전까지 한 자리에서 엮습니다."""
         settings, policy = self._settings, self._policy
         self.assembled = assemble(
@@ -362,7 +362,7 @@ class Runtime:
         )
 
     @asynccontextmanager
-    async def chat(self) -> AsyncIterator[None]:
+    async def chat(self) -> AsyncGenerator[None]:
         """채팅 턴을 백그라운드로 돌리는 실행기를 만듭니다. 취소 감시와 드레인은 `workers` 단계입니다."""
         assembled = self.assembled
         admission, drain = assembled.chat_admission, assembled.chat_drain
@@ -383,7 +383,7 @@ class Runtime:
         yield
 
     @asynccontextmanager
-    async def meeting_analysis(self) -> AsyncIterator[None]:
+    async def meeting_analysis(self) -> AsyncGenerator[None]:
         """분석 큐 소비자를 만듭니다. 띄우는 것은 `workers` 단계입니다."""
         if not self._settings.runtime.analysis_consumer_enabled:
             yield
@@ -408,7 +408,7 @@ class Runtime:
         yield
 
     @asynccontextmanager
-    async def live(self) -> AsyncIterator[None]:
+    async def live(self) -> AsyncGenerator[None]:
         """실시간 lane 워커 셋을 만드는 법을 정합니다. 꺼져 있으면 `workers` 단계가 부르지 않습니다."""
         self._live_workers = self._build_live_workers
         yield
@@ -446,7 +446,7 @@ class Runtime:
         return [(dispatch, "live-dispatch"), (indexer, "live-index"), (link, "live-link")]
 
     @asynccontextmanager
-    async def deletion(self) -> AsyncIterator[None]:
+    async def deletion(self) -> AsyncGenerator[None]:
         """일반 큐 소비자와 삭제 노트 sweep 을 만듭니다."""
         if self._settings.runtime.queue_consumer_enabled:
             self._queue = queue_consumer(self._settings, self._policy, self._registry, self._server)
@@ -454,7 +454,7 @@ class Runtime:
         yield
 
     @asynccontextmanager
-    async def workers(self) -> AsyncIterator[None]:
+    async def workers(self) -> AsyncGenerator[None]:
         """만든 워커를 띄우고, 닫을 때 받기 중단 → 턴 드레인 → 취소 감시 해제 → 워커 정리 순서로 멈춥니다.
 
         uvicorn 이 리스닝 소켓을 닫은 뒤라 새 요청은 없습니다. 드레인하는 동안 큐에서 새 분석을 받으면
