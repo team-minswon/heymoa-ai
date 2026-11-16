@@ -2,24 +2,51 @@
 
 import asyncio
 import logging
-from collections.abc import Callable, Coroutine, Sequence
+from collections.abc import AsyncGenerator, Callable, Coroutine, Sequence
+from contextlib import asynccontextmanager
 from functools import partial
 from typing import Any, Protocol
 
 import anyio
 
+from heymoa.application.services.chat.turn_run_service import TurnRunService
 from heymoa.application.services.failure_sites import failure_where
 from heymoa.infrastructure.config.settings import RuntimeSettings
 from heymoa.infrastructure.observability.tasks import report_task_exit
 from heymoa.infrastructure.workers.queue_consumer import AnalysisQueueConsumer
 
-__all__ = ["Worker", "spawn", "spawn_consumer", "start_live_lane", "stop_intake", "stop_workers"]
+__all__ = [
+    "Worker",
+    "serving_turns",
+    "spawn",
+    "spawn_consumer",
+    "start_live_lane",
+    "stop_intake",
+    "stop_workers",
+]
 
 logger = logging.getLogger(__name__)
 
 
 class Worker(Protocol):
     async def run(self) -> None: ...
+
+
+@asynccontextmanager
+async def serving_turns(
+    turns: TurnRunService, stop_intake: Callable[[], None]
+) -> AsyncGenerator[None]:
+    """턴 취소 감시를 띄우고, 닫을 때 받기 중단 → 턴 드레인 → 감시 해제 순서로 멈춥니다.
+
+    드레인하는 동안 큐에서 새 분석을 받으면 꺼지는 태스크가 쥐게 되니 받기부터 멈추고, 드레인
+    중에도 사용자 중지가 닿도록 감시는 드레인 뒤에 거둡니다.
+    """
+    async with turns.watching():
+        try:
+            yield
+        finally:
+            stop_intake()
+            await turns.drain()
 
 
 def start_live_lane(

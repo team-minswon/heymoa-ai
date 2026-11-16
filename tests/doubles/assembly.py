@@ -17,6 +17,7 @@ from heymoa.application.services.chat.chat_message_service import ChatMessageSer
 from heymoa.application.services.chat.turn_run_service import TurnRunService
 from heymoa.application.services.prompt_version_service import PromptVersionService
 from heymoa.infrastructure.agent.chatbot.runner import build_chat_runner
+from heymoa.infrastructure.container.workers import serving_turns
 from heymoa.infrastructure.llm.prompts import StaticPrompts
 from heymoa.infrastructure.llm.registry import ModelRegistry
 from heymoa.infrastructure.observability.database import OtelTransactionMetrics
@@ -195,7 +196,10 @@ def test_app(database_url: str, **overrides: Any) -> Any:
 
     @asynccontextmanager
     async def open_services() -> AsyncGenerator[None]:
-        async with assembled(database_url, **overrides) as services:
+        async with (
+            assembled(database_url, **overrides) as services,
+            serving_turns(services.turns, lambda: None),
+        ):
             opened.append(services)
             yield
 

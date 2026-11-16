@@ -3,6 +3,7 @@
 import logging
 from collections.abc import AsyncGenerator, Awaitable, Callable, Mapping, Sequence
 from contextlib import AbstractAsyncContextManager, AsyncExitStack, asynccontextmanager
+from functools import partial
 from typing import Any
 
 from heymoa.application.dto.meeting_analysis.job import MeetingAnalysisRequestDto
@@ -28,6 +29,7 @@ from heymoa.infrastructure.container.live_lanes import (
 )
 from heymoa.infrastructure.container.workers import (
     Worker,
+    serving_turns,
     spawn,
     spawn_consumer,
     start_live_lane,
@@ -212,12 +214,7 @@ class Runtime:
 
     @asynccontextmanager
     async def _run_workers(self) -> AsyncGenerator[None]:
-        """워커를 띄우고, 닫을 때 받기 중단 → 턴 드레인 → 취소 감시 해제 → 워커 정리 순서로 멈춥니다.
-
-        드레인하는 동안 큐에서 새 분석을 받으면 꺼지는 태스크가 쥐게 되니 받기부터 멈추고, 드레인
-        중에도 사용자 중지가 닿도록 취소 감시는 드레인 뒤에 거둡니다. 분석 큐는 취소하지 않고
-        마감을 기다립니다.
-        """
+        """워커를 띄우고, 닫을 때 턴을 마감한 뒤 워커를 정리합니다. 분석 큐는 취소하지 않고 마감을 기다립니다."""
         lag = spawn(self._shared.lag_monitor.run(), "loop-lag")
         live = start_live_lane(self._settings.runtime, self._live)
         queue = None if self._queue is None else spawn(self._queue.run(), "queue")
@@ -226,12 +223,8 @@ class Runtime:
             (consumer, spawn_consumer(consumer, "analysis-queue")) for consumer in self._consumers
         ]
         try:
-            async with self.turns.watching():
-                try:
-                    yield
-                finally:
-                    stop_intake(consumers)
-                    await self.turns.drain()
+            async with serving_turns(self.turns, partial(stop_intake, consumers)):
+                yield
         finally:
             await stop_workers(consumers, *live, queue, sweep, lag)
 
