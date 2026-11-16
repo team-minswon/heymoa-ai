@@ -23,10 +23,7 @@ from heymoa.application.services.internal_search_service import InternalSearchSe
 from heymoa.domain.value_objects.proposal import ProposalKind
 from heymoa.domain.value_objects.search import NoteScopeVo
 from heymoa.infrastructure.container.adapters import build_proposal_search, build_search
-from heymoa.infrastructure.container.analysis_lanes import (
-    build_knowledge_index,
-    build_meeting_record_index,
-)
+from heymoa.infrastructure.container.shared import build_knowledge_index, build_meeting_record_index
 from heymoa.infrastructure.persistence.agendas.agenda_index_dao import AgendaIndexDao
 from heymoa.infrastructure.persistence.database.transaction_runner import TransactionRunner
 from heymoa.infrastructure.policies.loading import load_policies

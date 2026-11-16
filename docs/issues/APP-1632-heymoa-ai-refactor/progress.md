@@ -89,13 +89,15 @@
 | ⬜ | `infrastructure/config/aws_secrets.py` | 6 | 53 | |
 | ⬜ | `infrastructure/config/settings.py` | 0 | 217 | |
 | ✅ | `infrastructure/container/__init__.py` | 0 | 8 | APP-1635 다시 내보내기만 |
-| ✅ | `infrastructure/container/runtime.py` | 0 | 240 | APP-1635 새 파일. 단계 순서 |
+| ✅ | `infrastructure/container/runtime.py` | 0 | 82 | APP-1636 lane 목록을 돌기만 |
 | ✅ | `infrastructure/container/connections.py` | 0 | 83 | APP-1635 새 파일. 연결 열고 닫기 |
-| ✅ | `infrastructure/container/workers.py` | 0 | 67 | APP-1635 새 파일. 워커 띄우기·멈추기 |
-| 🔶 | `infrastructure/container/assembly.py` | 0 | 276 | APP-1635 새 파일. assemble 110줄 → APP-1638 에서 lane 별로 |
-| 🔶 | `infrastructure/container/adapters.py` | 3 | 147 | APP-1637 연결 클래스로 |
+| ✅ | `infrastructure/container/workers.py` | 0 | 75 | APP-1634 `WorkerSupervisor` |
+| ✅ | `infrastructure/container/shared.py` | 0 | 217 | APP-1636 `assembly.py` 에서. 공용 층, `assemble` 삭제 |
+| ✅ | `infrastructure/container/lanes/__init__.py` | 0 | 23 | APP-1636 `Lane`·`LaneParts` |
+| ✅ | `infrastructure/container/lanes/deletion.py` | 0 | 60 | APP-1636 `lanes.py` 에서 |
+| 🔶 | `infrastructure/container/adapters.py` | 0 | 163 | 주석 정리. APP-1637 연결 클래스로 |
 | ⬜ | `infrastructure/container/config.py` | 0 | 29 | |
-| 🔶 | `infrastructure/container/lanes.py` | 0 | 116 | APP-1638·1634 에서 lane 클래스로 |
+| ✅ | `infrastructure/container/lanes/chat.py` | 0 | 130 | APP-1636 `ChatLane` |
 | ⬜ | `infrastructure/error_mapping.py` | 0 | 25 | |
 | ⬜ | `infrastructure/external/__init__.py` | 0 | 0 | |
 | ⬜ | `infrastructure/external/github.py` | 1 | 85 | |
@@ -345,7 +347,7 @@
 | ⬜ | `infrastructure/agent/analysis/outputs/relation_pairs.py` | 0 | 51 | |
 | ⬜ | `infrastructure/agent/analysis/outputs/summary_text.py` | 0 | 61 | |
 | ⬜ | `infrastructure/agent/analysis/relation_pair_graph.py` | 0 | 81 | |
-| 🔶 | `infrastructure/container/analysis_lanes.py` | 1 | 330 | APP-1638·1634 에서 lane 클래스로 |
+| ✅ | `infrastructure/container/lanes/meeting_analysis.py` | 0 | 288 | APP-1636 `MeetingAnalysisLane`. 250줄 넘음, APP-1657 에서 레이어별로 나눔 |
 | ⬜ | `infrastructure/observability/analysis_runs.py` | 0 | 32 | |
 | ⬜ | `infrastructure/observability/meeting_analysis.py` | 1 | 107 | |
 | ⬜ | `infrastructure/observability/project_knowledge.py` | 0 | 111 | |
@@ -589,7 +591,7 @@
 | ⬜ | `infrastructure/agent/live/precision.py` | 0 | 125 | |
 | ⬜ | `infrastructure/agent/live/resolve.py` | 0 | 101 | |
 | ⬜ | `infrastructure/agent/live/state.py` | 0 | 31 | |
-| 🔶 | `infrastructure/container/live_lanes.py` | 2 | 247 | APP-1638·1634 에서 lane 클래스로 |
+| ✅ | `infrastructure/container/lanes/live.py` | 0 | 301 | APP-1636 `LiveLane`, 분류기는 켜졌을 때만. 250줄 넘음, APP-1657 에서 레이어별로 나눔 |
 | ⬜ | `infrastructure/observability/live_classifier.py` | 2 | 185 | |
 | ⬜ | `infrastructure/observability/live_dispatch.py` | 9 | 247 | |
 | ⬜ | `infrastructure/observability/live_index.py` | 0 | 72 | |

@@ -16,8 +16,9 @@ from heymoa.infrastructure.config.settings import (
     ServerSettings,
     StreamSettings,
 )
+from heymoa.infrastructure.container.adapters import build_judge_client
 from heymoa.infrastructure.container.config import Settings
-from heymoa.infrastructure.container.live_lanes import build_judge_client, live_dispatch
+from heymoa.infrastructure.container.lanes.live import live_dispatch
 from heymoa.infrastructure.policies.loading import load_policies
 from tests.doubles.database import database_for, registry_for
 

@@ -1,4 +1,4 @@
-"""회의·프로젝트 분석의 조립입니다. 큐 소비자부터 실행·생성·결과 통지까지입니다."""
+"""회의 분석 lane 입니다. 큐 소비자부터 실행·생성·결과 통지까지입니다."""
 
 from collections.abc import Callable, Mapping
 from functools import partial
@@ -12,9 +12,8 @@ from heymoa.application.interfaces.meeting_analysis import (
     MeetingRegionGeneration,
     ProjectRelationTargets,
 )
-from heymoa.application.interfaces.project_knowledge_index import ProjectKnowledgeRepository
 from heymoa.application.interfaces.transcript_search import TranscriptIndexWriter
-from heymoa.application.policies.callback import CallbackTarget
+from heymoa.application.policies.callback import CallbackTarget, TrustedOrigins
 from heymoa.application.services.agendas.meeting_index import AgendaIndexingNotifier
 from heymoa.application.services.agendas.meeting_settlement import MeetingAgendaSettlement
 from heymoa.application.services.chat.search.graph_retriever import GraphRetriever
@@ -31,15 +30,9 @@ from heymoa.application.services.meeting_analysis.meeting_generation_service imp
 from heymoa.application.services.meeting_analysis.meeting_readiness_service import (
     MeetingReadinessService,
 )
-from heymoa.application.services.meeting_record_index_sync_service import (
-    MeetingRecordIndexSyncService,
-)
 from heymoa.application.services.note_reconnection import NoteReconnectionService
 from heymoa.application.services.project_analysis.project_candidate_service import (
     ProjectCandidateService,
-)
-from heymoa.application.services.project_analysis.project_index_sync_service import (
-    ProjectIndexSyncService,
 )
 from heymoa.application.services.transcript_indexing_service import TranscriptIndexingService
 from heymoa.domain.value_objects.language import Language
@@ -55,6 +48,9 @@ from heymoa.infrastructure.agent.analysis.note_reconnection import LangChainNote
 from heymoa.infrastructure.agent.languages import ByLanguageMeetingGeneration
 from heymoa.infrastructure.container.adapters import build_async_sqs_client
 from heymoa.infrastructure.container.config import Settings
+from heymoa.infrastructure.container.lanes import Lane, LaneParts
+from heymoa.infrastructure.container.shared import build_knowledge_sync
+from heymoa.infrastructure.container.workers import WorkerSupervisor
 from heymoa.infrastructure.injection import Registry
 from heymoa.infrastructure.llm.capacity import ModelCallCapacity
 from heymoa.infrastructure.llm.embeddings import GatewayTextEmbedder
@@ -71,12 +67,7 @@ from heymoa.infrastructure.observability.knowledge_graph import (
 from heymoa.infrastructure.observability.meeting_analysis import MeetingAnalysisObserver
 from heymoa.infrastructure.observability.model_references import UnknownReferenceObserver
 from heymoa.infrastructure.observability.project_candidates import ProjectCandidatesObserver
-from heymoa.infrastructure.observability.project_knowledge import (
-    KnowledgeReadObserver,
-    MeasuredProjectKnowledge,
-)
 from heymoa.infrastructure.observability.project_knowledge_index import (
-    KnowledgeIndexObserver,
     MeasuredProjectKnowledgeIndex,
 )
 from heymoa.infrastructure.observability.queue_consumer import QueueConsumerObserver
@@ -84,31 +75,63 @@ from heymoa.infrastructure.persistence.agendas.agenda_index_dao import AgendaInd
 from heymoa.infrastructure.persistence.live.meeting_progress_dao import MeetingProgressDao
 from heymoa.infrastructure.persistence.runs.meeting_analysis_run_dao import MeetingAnalysisRunDao
 from heymoa.infrastructure.persistence.runs.meeting_archive import input_version
-from heymoa.infrastructure.persistence.search import (
-    MeetingRecordDao,
-    ProjectKnowledgeDao,
-)
 from heymoa.infrastructure.persistence.search.embeddings import Embeddings
 from heymoa.infrastructure.policies.loading import Policies
 from heymoa.infrastructure.rendering.meeting_summary import SummaryPhrases
 from heymoa.infrastructure.server.agendas import HttpNoteAgendas
 from heymoa.infrastructure.server.knowledge_graph import HttpKnowledgeGraph
 from heymoa.infrastructure.server.meeting_notifier import HttpMeetingResultNotifier
-from heymoa.infrastructure.server.meeting_records import HttpMeetingRecords
 from heymoa.infrastructure.server.meeting_requests import HttpMeetingAnalysisRequests
 from heymoa.infrastructure.server.note_reconnections import HttpNoteReconnectionRequests
-from heymoa.infrastructure.server.project_knowledge import HttpProjectKnowledge
 from heymoa.infrastructure.workers.queue_consumer import AnalysisQueueConsumer, IntakeGate
 
 __all__ = [
-    "build_knowledge_index",
-    "build_knowledge_sync",
+    "MeetingAnalysisLane",
+    "MeetingRequestParser",
     "build_meeting_analysis",
-    "build_meeting_record_index",
-    "build_meeting_record_sync",
     "build_project_candidates",
     "meeting_queue_consumer",
 ]
+
+type MeetingRequestParser = Callable[[Mapping[str, Any], TrustedOrigins], MeetingAnalysisRequestDto]
+
+
+class MeetingAnalysisLane(Lane):
+    def __init__(self, parse: MeetingRequestParser) -> None:
+        """`parse` 는 웹 표면의 요청 스키마라 진입점이 넘깁니다."""
+        self._parse = parse
+
+    def is_enabled(self, settings: Settings) -> bool:
+        return settings.runtime.analysis_consumer_enabled
+
+    def build(self, parts: LaneParts, workers: WorkerSupervisor) -> None:
+        settings, policy, opened, shared = parts.settings, parts.policy, parts.opened, parts.shared
+        origins = TrustedOrigins.of(
+            settings.server.callback_origins, settings.server.internal_token.get_secret_value()
+        )
+        execution = build_meeting_analysis(
+            policy,
+            opened.registry,
+            opened.server,
+            shared.models,
+            shared.index,
+            build_project_candidates(settings, policy, opened.server, shared.knowledge_index),
+            opened.embeddings,
+            languages=shared.languages,
+        )
+        parse = self._parse
+        consumer = meeting_queue_consumer(
+            settings,
+            policy,
+            opened.server,
+            execution,
+            lambda body: parse(body, origins),
+            origins.target_for,
+            shared.lag_monitor,
+            shared.models,
+            shared.prompts,
+        )
+        workers.add_draining(consumer, "analysis-queue")
 
 
 def meeting_queue_consumer(
@@ -149,38 +172,24 @@ def build_meeting_analysis(
     registry: Registry,
     server: httpx.AsyncClient,
     models: ModelRegistry,
-    prompts: PromptSource,
     index: TranscriptIndexWriter,
     projects: ProjectRelationTargets,
     embeddings: Embeddings,
     *,
-    languages: Mapping[Language, tuple[Policies, PromptSource]] | None = None,
+    languages: Mapping[Language, tuple[Policies, PromptSource]],
 ) -> MeetingExecutionService:
+    """생성은 언어마다 한 벌입니다. 실행·통지·색인은 언어와 상관없이 하나입니다."""
     observer = MeetingAnalysisObserver()
     runs = AnalysisRunObserver("meeting")
     call_limit = ModelCallCapacity(policies.meeting_analysis.agenda_summary.max_concurrency)
-    generation: MeetingRegionGeneration
-    if languages is None:
-        generation = _build_generation(
-            policies, registry, server, models, prompts, projects, embeddings, observer, call_limit
-        )
-    else:
-        generation = ByLanguageMeetingGeneration(
-            {
-                language: _build_generation(
-                    policy,
-                    registry,
-                    server,
-                    models,
-                    source,
-                    projects,
-                    embeddings,
-                    observer,
-                    call_limit,
-                )
-                for language, (policy, source) in languages.items()
-            }
-        )
+    generation = ByLanguageMeetingGeneration(
+        {
+            language: _build_generation(
+                policy, registry, server, models, source, projects, embeddings, observer, call_limit
+            )
+            for language, (policy, source) in languages.items()
+        }
+    )
     return MeetingExecutionService(
         registry.get(MeetingAnalysisRunDao),
         generation,
@@ -206,7 +215,6 @@ def build_meeting_analysis(
     )
 
 
-# 안건 확정·요약·관계 생성의 연결 순서를 한 곳에서 읽도록 함께 둡니다.
 def _build_generation(
     policies: Policies,
     registry: Registry,
@@ -218,6 +226,7 @@ def _build_generation(
     observer: MeetingAnalysisObserver,
     call_limit: ModelCallCapacity,
 ) -> MeetingRegionGeneration:
+    """안건 확정·요약·관계 생성의 연결 순서를 한 곳에서 읽도록 함께 둡니다."""
     summary = SummaryPhrases.from_phrases(policies.phrases, policies.language)
     generator = LangChainMeetingGenerator(
         policies.meeting_analysis,
@@ -274,69 +283,14 @@ def _build_generation(
     )
 
 
-def build_knowledge_index(policies: Policies, registry: Registry) -> MeasuredProjectKnowledgeIndex:
-    """승인 항목 색인입니다. 회의 분석의 프로젝트 대비가 채우고, 채팅의 승인 지식 한 걸음이 읽습니다."""
-    return MeasuredProjectKnowledgeIndex(
-        registry.get(
-            ProjectKnowledgeDao,
-            embedding_batch=policies.meeting_analysis.project_candidates.index_embedding_batch,
-        ),
-        KnowledgeIndexObserver(),
-    )
-
-
-def build_knowledge_sync(
-    settings: Settings,
-    policies: Policies,
-    index: ProjectKnowledgeRepository,
-    server: httpx.AsyncClient,
-) -> ProjectIndexSyncService:
-    """지식 색인 따라잡기입니다. 회의 분석의 프로젝트 대비와 회의 승인 사건이 같이 씁니다."""
-    return ProjectIndexSyncService(
-        MeasuredProjectKnowledge(
-            HttpProjectKnowledge(
-                server, settings.server.internal_token.get_secret_value(), policies.server_reads
-            ),
-            KnowledgeReadObserver(),
-        ),
-        index,
-        policies.meeting_analysis.project_candidates.index_conflict_attempts,
-    )
-
-
-def build_meeting_record_index(policies: Policies, registry: Registry) -> MeetingRecordDao:
-    """회의록 항목 색인입니다(APP-1462). 회의 승인 사건이 채우고, 외부 에이전트 검색이 읽습니다."""
-    return registry.get(
-        MeetingRecordDao,
-        embedding_batch=policies.meeting_analysis.project_candidates.index_embedding_batch,
-    )
-
-
-def build_meeting_record_sync(
-    settings: Settings,
-    policies: Policies,
-    registry: Registry,
-    server: httpx.AsyncClient,
-) -> MeetingRecordIndexSyncService:
-    """회의록 항목 색인 따라잡기입니다. 판·충돌 정책은 지식 색인과 같은 값을 씁니다."""
-    return MeetingRecordIndexSyncService(
-        HttpMeetingRecords(
-            server, settings.server.internal_token.get_secret_value(), policies.server_reads
-        ),
-        build_meeting_record_index(policies, registry),
-        policies.meeting_analysis.project_candidates.index_conflict_attempts,
-    )
-
-
 def build_project_candidates(
     settings: Settings,
     policies: Policies,
-    registry: Registry,
     server: httpx.AsyncClient,
+    index: MeasuredProjectKnowledgeIndex,
 ) -> ProjectCandidateService:
     token = settings.server.internal_token.get_secret_value()
     policy = policies.meeting_analysis.project_candidates
-    index = build_knowledge_index(policies, registry)
     return ProjectCandidateService(
         build_knowledge_sync(settings, policies, index, server),
         index,

@@ -2,6 +2,7 @@ import os
 from collections.abc import Mapping
 from functools import lru_cache
 from typing import Any
+from urllib.parse import urlsplit
 
 import httpx
 from langchain_openai import OpenAIEmbeddings
@@ -38,8 +39,11 @@ from heymoa.infrastructure.server import INTERNAL_TOKEN_HEADER
 __all__ = [
     "build_proposal_index",
     "build_proposal_search",
+    "build_embeddings_source",
     "build_gateway_client",
+    "build_host_of",
     "build_index",
+    "build_judge_client",
     "build_prompts",
     "build_search",
     "build_server_client",
@@ -156,14 +160,15 @@ def build_host_of(url: str) -> str:
 
 
 def build_sqs_client() -> Any:
-    import boto3  # 꺼 둔 배포는 싣지 않습니다
+    """SQS 라이브러리는 큐를 꺼 둔 배포에 싣지 않으려고 여기서 import 합니다."""
+    import boto3
 
     return boto3.client("sqs", region_name=os.environ.get("AWS_REGION") or None)
 
 
 def build_async_sqs_client(policy: AnalysisQueuePolicy) -> Any:
     """`async with` 로 여는 aioboto3 SQS 클라이언트입니다. 분석 큐 소비자가 씁니다."""
-    import aioboto3  # 꺼 둔 배포는 싣지 않습니다
+    import aioboto3
 
     return aioboto3.Session().client(
         "sqs", region_name=os.environ.get("AWS_REGION") or None, config=sqs_client_config(policy)
@@ -175,10 +180,24 @@ def sqs_client_config(policy: AnalysisQueuePolicy) -> Any:
 
     `max_attempts` 는 botocore 에서 재시도 횟수(첫 시도 제외)라 첫 시도를 포함하는 `total_max_attempts` 로 넘깁니다.
     """
-    from aiobotocore.config import AioConfig  # 꺼 둔 배포는 싣지 않습니다
+    from aiobotocore.config import AioConfig
 
     return AioConfig(
         connect_timeout=policy.connect_timeout_seconds,
         read_timeout=policy.read_timeout_seconds,
         retries={"total_max_attempts": policy.max_attempts, "mode": "standard"},
+    )
+
+
+def build_judge_client(settings: Settings, policies: Policies) -> httpx.AsyncClient | None:
+    """명제 판정 요청 한 벌입니다. 회의 본문이 판정 제공자로 나가므로 스위치가 꺼져 있으면 만들지 않습니다.
+
+    실시간 cycle 과 색인 작업이 나눠 쓰고, 닫는 것은 연결 단계입니다.
+    """
+    if not policies.lane.judge_enabled:
+        return None
+    origin = urlsplit(settings.llm.base_url)
+    return httpx.AsyncClient(
+        base_url=f"{origin.scheme}://{origin.netloc}",
+        headers={"Authorization": f"Bearer {settings.llm.api_key.get_secret_value()}"},
     )

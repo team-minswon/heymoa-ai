@@ -10,10 +10,10 @@ import redis.asyncio as valkey
 from heymoa.infrastructure.container.adapters import (
     build_embeddings_source,
     build_gateway_client,
+    build_judge_client,
     build_server_client,
 )
 from heymoa.infrastructure.container.config import Settings
-from heymoa.infrastructure.container.live_lanes import build_judge_client
 from heymoa.infrastructure.injection import Registry
 from heymoa.infrastructure.llm.cost_tap import CostLedger, build_gateway_http_client
 from heymoa.infrastructure.llm.startup import (
