@@ -278,7 +278,7 @@ async def _settle() -> None:
 
 async def _stopped_run(run: Run, client: FakeSqs) -> None:
     """멈추고 받던 long poll 을 끝내 `run()` 이 돌아오게 합니다."""
-    run.consumer.stop()
+    run.consumer.stop_intake()
     client.wake()
     with anyio.fail_after(5):
         await run.task
@@ -766,7 +766,7 @@ async def test_멈추면_받던_long_poll_을_끊지_않고_끝나길_기다립�
 
     async with running(client, Handler()) as run:
         await _settle()
-        run.consumer.stop()
+        run.consumer.stop_intake()
         await _settle()
 
         assert not run.task.done()
@@ -809,7 +809,7 @@ async def test_멈춘_뒤_받은_메시지는_처리하지도_지우지도_않�
 
     async with running(client, handler) as run:
         await _settle()
-        run.consumer.stop()
+        run.consumer.stop_intake()
         client.arrive(_body("a"))
         await _settle()
 
@@ -821,7 +821,7 @@ async def test_멈춘_뒤_메시지를_되돌리면_일꾼이_끝나_돌아옵�
 
     async with running(client, Handler()) as run:
         await _settle()
-        run.consumer.stop()
+        run.consumer.stop_intake()
         client.arrive(_body("a"))
         with anyio.fail_after(5):
             await run.task
@@ -835,7 +835,7 @@ async def test_멈춰도_처리_중인_분석은_끝내고_지웁니다() -> Non
 
     async with running(client, handler) as run:
         await _settle()
-        run.consumer.stop()
+        run.consumer.stop_intake()
         handler.gate("a").set()
         with anyio.fail_after(5):
             await run.task
@@ -849,7 +849,7 @@ async def test_멈추면_처리를_마친_일꾼은_더_받지_않습니다() ->
 
     async with running(client, handler) as run:
         await _settle()
-        run.consumer.stop()
+        run.consumer.stop_intake()
         handler.gate("a").set()
         with anyio.fail_after(5):
             await run.task
@@ -863,7 +863,7 @@ async def test_멈추면_상한_시간만큼_기다렸다_취소합니다() -> N
 
     async with running(client, Handler(), clock=clock, drain_seconds=90) as run:
         await _settle()
-        run.consumer.stop()
+        run.consumer.stop_intake()
         await _settle()
 
     assert clock.slept[-1] == 90
@@ -875,8 +875,8 @@ async def test_여러_번_멈춰도_상한은_한_번만_겁니다() -> None:
 
     async with running(client, Handler(), clock=clock) as run:
         await _settle()
-        run.consumer.stop()
-        run.consumer.stop()
+        run.consumer.stop_intake()
+        run.consumer.stop_intake()
         await _settle()
 
     assert clock.slept.count(90) == 1
@@ -887,7 +887,7 @@ async def test_멈춘_뒤_상한_전에는_도는_분석을_기다립니다() ->
 
     async with running(client, Handler()) as run:
         await _settle()
-        run.consumer.stop()
+        run.consumer.stop_intake()
         await _settle()
 
         assert not run.task.done()
@@ -900,7 +900,7 @@ async def test_멈춘_뒤_상한을_넘기면_스스로_끝납니다() -> None:
 
     async with running(client, Handler(), clock=clock) as run:
         await _settle()
-        run.consumer.stop()
+        run.consumer.stop_intake()
         await _settle()
         clock.advance(90)
         with anyio.fail_after(5):
@@ -916,7 +916,7 @@ async def test_멈춘_뒤_상한을_넘긴_분석은_지우지_않고_곧바로_
 
     async with running(client, Handler(), clock=clock) as run:
         await _settle()
-        run.consumer.stop()
+        run.consumer.stop_intake()
         await _settle()
         clock.advance(90)
         with anyio.fail_after(5):
@@ -961,7 +961,7 @@ async def _cancel_after_result() -> FakeSqs:
     await _settle()
     assert client.deleted == [], "가시성 연장이 끝나기를 기다리는 중입니다"
 
-    consumer.stop()
+    consumer.stop_intake()
     drained.set()
     await _settle()
     extension.set()
@@ -1160,7 +1160,7 @@ async def test_멈춘_뒤_되돌린_메시지를_셉니다() -> None:
 
     async with running(client, Handler(), observer=metrics.observer) as run:
         await _settle()
-        run.consumer.stop()
+        run.consumer.stop_intake()
         client.arrive(_body("a"))
         await _settle()
 
@@ -1429,7 +1429,7 @@ async def test_문턱을_기다리다_멈추면_문턱이_열려도_새로_받�
     client, gate, clock = FakeSqs(_body("r1")), _Gate(), Clock()
     async with running(client, Handler(), intake=gate, clock=clock) as run:
         await _settle()
-        run.consumer.stop()
+        run.consumer.stop_intake()
         gate.opened = True
         clock.advance(PROBE_SECONDS)
         await _settle()
@@ -1440,7 +1440,7 @@ async def test_문턱이_닫힌_채_멈추면_상한을_기다리지_않고_돌�
     client, gate, clock = FakeSqs(_body("r1")), _Gate(), Clock()
     async with running(client, Handler(), intake=gate, clock=clock) as run:
         await _settle()
-        run.consumer.stop()
+        run.consumer.stop_intake()
         clock.advance(PROBE_SECONDS)
         # 종료 상한(90초)을 기다리면 가짜 시계가 안 넘어가 이 짧은 실제 시간 안에 못 끝납니다.
         await asyncio.wait_for(asyncio.shield(run.task), timeout=1)

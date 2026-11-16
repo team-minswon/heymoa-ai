@@ -74,10 +74,10 @@ class SqsConsumer:
         self._receiving: anyio.CancelScope | None = None
 
     def is_stopped(self) -> bool:
-        """`stop()` 을 불렀는가입니다. 멈추라고 해서 돌아온 `run()` 을 이상으로 보지 않게 합니다."""
+        """`stop_intake()` 을 불렀는가입니다. 멈추라고 해서 돌아온 `run()` 을 이상으로 보지 않게 합니다."""
         return self._stopped
 
-    def stop(self) -> None:
+    def stop_intake(self) -> None:
         """새 메시지를 더 받지 않습니다. 받던 long poll 은 버리고, 거기로 늦게 온 메시지는 곧바로 되돌립니다.
 
         처리 중인 메시지는 그대로 둡니다. 끝나면 지우고, 그 전에 취소되면 되돌립니다.
@@ -114,7 +114,7 @@ class SqsConsumer:
                 self._report_message("kept", verdict)
 
     async def _receive(self, queue_url: str, max_messages: int) -> list[Mapping[str, Any]]:
-        """`stop()` 뒤에는 받지 않고 빈 목록입니다.
+        """`stop_intake()` 뒤에는 받지 않고 빈 목록입니다.
 
         long poll 은 데몬 스레드에서 기다립니다. 기본 실행기 스레드는 꺼질 때 합류를 기다려서,
         버린 long poll 이 종료를 최대 20초 붙잡습니다.
@@ -373,7 +373,7 @@ class AnalysisQueueConsumer(SqsConsumer):
     않습니다. 큐 종류마다 따로 일꾼을 둬 한쪽이 몰려도 다른 쪽은 비지 않습니다. 연결 몫으로 동시 수를
     자르지 않습니다 — 풀은 하나이고 모자라면 풀 대기로 드러납니다.
 
-    SQS 는 aioboto3 클라이언트로 부릅니다. `stop()` 은 받던 long poll 을 끊지 않습니다(끊으면 이미
+    SQS 는 aioboto3 클라이언트로 부릅니다. `stop_intake()` 은 받던 long poll 을 끊지 않습니다(끊으면 이미
     받은 메시지가 가시성 만료까지 숨습니다). 받기가 끝나면 새로 받지 않고, 그 사이 받은 메시지는 처리하지
     않고 곧바로 되돌립니다.
 
@@ -434,7 +434,7 @@ class AnalysisQueueConsumer(SqsConsumer):
         observer.register_queue(queue_name)
 
     async def run(self) -> None:
-        """`stop()` 뒤에는 도는 분석이 끝나야 돌아옵니다. 상한을 넘기면 취소해 곧바로 되돌립니다.
+        """`stop_intake()` 뒤에는 도는 분석이 끝나야 돌아옵니다. 상한을 넘기면 취소해 곧바로 되돌립니다.
 
         클라이언트를 못 열어도(일시 장애) 돌아가지 않고 쉬었다 다시 엽니다.
         """
@@ -458,7 +458,7 @@ class AnalysisQueueConsumer(SqsConsumer):
                 for worker in range(self._workers):
                     group.start_soon(self._work, worker)
 
-    def stop(self) -> None:
+    def stop_intake(self) -> None:
         """여러 번 불러도 됩니다. lifespan 과 컨테이너가 차례로 부릅니다."""
         if self._stopped:
             return
