@@ -347,7 +347,7 @@
 | ⬜ | `infrastructure/agent/analysis/outputs/relation_pairs.py` | 0 | 51 | |
 | ⬜ | `infrastructure/agent/analysis/outputs/summary_text.py` | 0 | 61 | |
 | ⬜ | `infrastructure/agent/analysis/relation_pair_graph.py` | 0 | 81 | |
-| ✅ | `infrastructure/container/lanes/meeting_analysis.py` | 0 | 288 | APP-1636 `MeetingAnalysisLane` |
+| ✅ | `infrastructure/container/lanes/meeting_analysis.py` | 0 | 288 | APP-1636 `MeetingAnalysisLane`. 250줄 넘음, APP-1657 에서 레이어별로 나눔 |
 | ⬜ | `infrastructure/observability/analysis_runs.py` | 0 | 32 | |
 | ⬜ | `infrastructure/observability/meeting_analysis.py` | 1 | 107 | |
 | ⬜ | `infrastructure/observability/project_knowledge.py` | 0 | 111 | |
@@ -591,7 +591,7 @@
 | ⬜ | `infrastructure/agent/live/precision.py` | 0 | 125 | |
 | ⬜ | `infrastructure/agent/live/resolve.py` | 0 | 101 | |
 | ⬜ | `infrastructure/agent/live/state.py` | 0 | 31 | |
-| ✅ | `infrastructure/container/lanes/live.py` | 0 | 301 | APP-1636 `LiveLane`, 분류기는 켜졌을 때만 |
+| ✅ | `infrastructure/container/lanes/live.py` | 0 | 301 | APP-1636 `LiveLane`, 분류기는 켜졌을 때만. 250줄 넘음, APP-1657 에서 레이어별로 나눔 |
 | ⬜ | `infrastructure/observability/live_classifier.py` | 2 | 185 | |
 | ⬜ | `infrastructure/observability/live_dispatch.py` | 9 | 247 | |
 | ⬜ | `infrastructure/observability/live_index.py` | 0 | 72 | |
