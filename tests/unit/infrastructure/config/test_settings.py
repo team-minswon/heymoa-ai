@@ -37,6 +37,7 @@ AREAS = (
 
 ENV_NAMES = {
     "AWS_REGION",
+    "ENABLED_LANES",
     "DATABASE_URL",
     "DB_ECHO",
     "LLM_API_KEY",

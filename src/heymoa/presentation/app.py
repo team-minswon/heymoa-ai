@@ -8,9 +8,9 @@
 from collections.abc import AsyncGenerator, Callable, Sequence
 from contextlib import AbstractAsyncContextManager, AsyncExitStack, asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import APIRouter, FastAPI
 
-from heymoa.presentation.api import LAB_ROUTERS, ROUTERS
+from heymoa.presentation.api import HEALTH_ROUTERS, LAB_ROUTERS, ROUTERS
 from heymoa.presentation.app_state import AppState
 from heymoa.presentation.dependencies import STATE_KEY
 from heymoa.presentation.exception_handlers import install
@@ -26,11 +26,15 @@ DESCRIPTION = "heymoa-server → heymoa-ai 내부 API. 브라우저·외부 트�
 
 
 def create_app(
-    stages: Sequence[Stage], app_state: Callable[[], AppState], *, lab_routes: bool = False
+    stages: Sequence[Stage],
+    app_state: Callable[[], AppState] | None,
+    *,
+    lab_routes: bool = False,
 ) -> FastAPI:
     """단계를 순서대로 열고 역순으로 닫습니다. 라우트가 쓸 상태는 단계를 다 연 뒤 꺼냅니다.
 
-    `lab_routes` 를 끄면 lab 쓰기 경로가 라우터에 아예 없습니다.
+    `app_state` 가 없으면(백그라운드 lane 만 도는 프로세스) 헬스 체크만 엽니다. `lab_routes` 를 끄면 lab 쓰기
+    경로가 라우터에 아예 없습니다.
     """
 
     @asynccontextmanager
@@ -38,11 +42,21 @@ def create_app(
         async with AsyncExitStack() as stack:
             for stage in stages:
                 await stack.enter_async_context(stage())
-            setattr(app.state, STATE_KEY, app_state())
+            if app_state is not None:
+                setattr(app.state, STATE_KEY, app_state())
             yield
 
     app = FastAPI(title=TITLE, version=VERSION, description=DESCRIPTION, lifespan=lifespan)
     install(app)
-    for router in (*ROUTERS, *LAB_ROUTERS) if lab_routes else ROUTERS:
+    for router in _routers(app_state, lab_routes=lab_routes):
         app.include_router(router)
     return app
+
+
+def _routers(
+    app_state: Callable[[], AppState] | None, *, lab_routes: bool
+) -> tuple[APIRouter, ...]:
+    """웹이 쓸 상태가 없는 프로세스(백그라운드 lane 만)는 헬스 체크만 엽니다."""
+    if app_state is None:
+        return HEALTH_ROUTERS
+    return (*ROUTERS, *LAB_ROUTERS) if lab_routes else ROUTERS

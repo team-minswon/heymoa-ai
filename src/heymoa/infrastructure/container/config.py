@@ -12,6 +12,7 @@ from heymoa.infrastructure.config.settings import (
     RuntimeSettings,
     ServerSettings,
     StreamSettings,
+    lane_names,
 )
 
 __all__ = ["Settings"]
@@ -33,6 +34,18 @@ class Settings:
     deletion: DeletionSettings = field(default_factory=DeletionSettings)
     aws: AwsSettings = field(default_factory=AwsSettings)
     """lane 마다 하나입니다. lane 은 자기 설정만 읽습니다."""
+
+    def enables(self, lane: str) -> bool:
+        """이 프로세스가 그 lane 을 돌리는가입니다. `ENABLED_LANES` 가 있으면 그것이, 없으면 lane 스위치가 정합니다."""
+        chosen = lane_names(self.runtime.enabled_lanes)
+        if chosen:
+            return lane in chosen
+        return {
+            "chat": True,
+            "meeting_analysis": self.meeting_analysis.enabled,
+            "live": self.live.enabled,
+            "deletion": self.deletion.enabled,
+        }[lane]
 
     @classmethod
     def from_env(cls) -> "Settings":

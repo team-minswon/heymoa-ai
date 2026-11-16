@@ -2,6 +2,7 @@
 
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
+from typing import ClassVar
 
 from heymoa.infrastructure.container.config import Settings
 from heymoa.infrastructure.container.connections import Connections
@@ -23,10 +24,12 @@ class LaneParts:
 
 
 class Lane(ABC):
-    """꺼져 있으면 서비스도 워커도 만들지 않습니다."""
+    """꺼져 있으면 서비스도 워커도 만들지 않습니다. 켜졌는지는 `Settings.enables(name)` 가 정합니다."""
+
+    name: ClassVar[str]
 
     def is_enabled(self, settings: Settings) -> bool:
-        return True
+        return settings.enables(self.name)
 
     @abstractmethod
     def build(self, parts: LaneParts, workers: WorkerSupervisor) -> None:
