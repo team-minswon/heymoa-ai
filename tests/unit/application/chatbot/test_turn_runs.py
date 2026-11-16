@@ -812,7 +812,7 @@ async def test_종료_프레임_쓰기가_막혀도_쓰기_태스크가_남지_�
 
     monkeypatch.setattr(stream, "append", hung)
     monkeypatch.setattr(
-        "heymoa.application.services.chat.turn_run_service.TERMINAL_DEADLINE_SECONDS", 0.05
+        "heymoa.application.services.chat.turn_relay.TERMINAL_DEADLINE_SECONDS", 0.05
     )
     before = asyncio.all_tasks()
     runs = _capped(stream)

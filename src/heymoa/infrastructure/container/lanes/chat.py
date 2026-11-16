@@ -14,7 +14,8 @@ from heymoa.application.interfaces.transcript_search import TranscriptReader
 from heymoa.application.interfaces.web_search import WebSearch
 from heymoa.application.services.chat.chat_message_service import ChatMessageService
 from heymoa.application.services.chat.title import ChatTitleService
-from heymoa.application.services.chat.turn_run_service import TurnRunService, Wire
+from heymoa.application.services.chat.turn_relay import Wire
+from heymoa.application.services.chat.turn_run_service import TurnRunService
 from heymoa.domain.value_objects.language import Language
 from heymoa.infrastructure.agent.chatbot.runner import build_chat_runner
 from heymoa.infrastructure.agent.languages import ByLanguageAgentRunner
