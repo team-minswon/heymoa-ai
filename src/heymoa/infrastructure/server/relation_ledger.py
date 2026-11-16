@@ -30,6 +30,7 @@ from heymoa.domain.value_objects.relation_lifecycle import (
     RelationEventVo,
     RelationOriginVo,
 )
+from heymoa.infrastructure.failures import is_rejection
 from heymoa.infrastructure.server.live_mapping import to_wire_tsid
 from heymoa.infrastructure.server.schemas.envelope import SuccessResponse
 from heymoa.infrastructure.server.schemas.relations import (
@@ -50,9 +51,6 @@ _PAGE_LIMIT = 500
 _UNSTATED_REASON = "UNSTATED"
 """서버가 거절하면서 사유를 안 실었을 때 지표에 남기는 사유입니다."""
 
-_RETRYABLE_CLIENT_ERRORS = frozenset({408, 429})
-"""4xx 중 다시 하면 될 수 있는 응답입니다. 401 은 따로 올리고, 나머지 4xx(400 모양, 404 `NOTE_NOT_FOUND`)는
-같은 요청을 다시 해도 같습니다."""
 
 _ACCEPTED_TYPES = frozenset(
     {
@@ -192,7 +190,7 @@ def _read[B: BaseModel](
     status = response.status_code
     if status == 401:
         raise RelationLedgerAuthError(f"{path}: server가 내부 토큰을 받지 않았습니다")
-    if 400 <= status < 500 and status not in _RETRYABLE_CLIENT_ERRORS:
+    if is_rejection(status):
         raise RelationLedgerRejectedError(f"{path}: server가 {status}로 거절했습니다")
     if status != 200:
         raise RelationLedgerError(f"{path}: server가 {status}로 답했습니다")

@@ -38,6 +38,7 @@ from heymoa.application.interfaces.proposal_index import (
 )
 from heymoa.domain.value_objects.proposal import ProposalStatus
 from heymoa.domain.value_objects.unit_kind import UnitKind
+from heymoa.infrastructure.failures import is_rejection
 from heymoa.infrastructure.injection import Injected, component
 from heymoa.infrastructure.llm.failures import FailureKind, translate
 from heymoa.infrastructure.persistence.database.base_dao import BaseDao, transactional
@@ -468,9 +469,6 @@ def _is_abandonable(error: BaseException) -> bool:
     return not _is_retryable(error) and translate(error).kind is not FailureKind.PERMISSION_DENIED
 
 
-_TRANSIENT_STATUSES = frozenset({408, 429})
-
-
 def _is_retryable(error: BaseException) -> bool:
     """다음 주기가 다시 받아도 답이 달라지나입니다.
 
@@ -482,7 +480,7 @@ def _is_retryable(error: BaseException) -> bool:
         status = getattr(getattr(error, "response", None), "status_code", None)
     if not isinstance(status, int):
         return True
-    return not (400 <= status < 500) or status in _TRANSIENT_STATUSES
+    return not is_rejection(status)
 
 
 def _upsert_statement() -> Insert:
