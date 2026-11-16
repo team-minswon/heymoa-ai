@@ -69,7 +69,7 @@ class NoteReconnectionService:
                 result = await self._reconnector.reconnect(inputs)
             validate_result(inputs, result)
             return result
-        except (ReconnectorUnavailableError, TimeoutError):
+        except ReconnectorUnavailableError:
             raise
         except Exception as error:
             logger.warning(
