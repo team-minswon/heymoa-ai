@@ -55,7 +55,7 @@ REFUSED: dict[int | str, dict[str, Any]] = {
 async def send_message(
     chat_id: ChatId, payload: AgentChatMessageRequest, chat: ChatDep, turns: TurnRunServiceDep
 ) -> AgentChatAccepted:
-    # 메시지 본문과 토큰 값은 안 남깁니다. 전자는 개인정보, 후자는 비밀입니다.
+    """메시지 본문(개인정보)과 토큰 값(비밀)은 로그에 남기지 않습니다."""
     logger.info(
         "채팅 턴을 받았습니다: chat_id=%s turn_id=%s notes=%d projects=%d tools=%s",
         chat_id,

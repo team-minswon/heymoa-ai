@@ -57,3 +57,19 @@ async def test_처리한_예외를_서버로_다시_올리지_않습니다() -> 
         response = await client.get(URL)
 
     assert response.status_code == 500
+
+
+def test_한_경로의_모든_메서드에서_기본_422를_뺍니다() -> None:
+    """마지막 메서드만 보면 같은 경로의 다른 메서드 문서에 쓰지 않는 422 가 남습니다."""
+    app = FastAPI()
+
+    @app.get("/items/{item_id}")
+    async def read(item_id: int) -> None: ...
+
+    @app.put("/items/{item_id}")
+    async def write(item_id: int) -> None: ...
+
+    install(app)
+    operations = app.openapi()["paths"]["/items/{item_id}"].values()
+
+    assert [op["responses"].get("422") for op in operations] == [None, None]
