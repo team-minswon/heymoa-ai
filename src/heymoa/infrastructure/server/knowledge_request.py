@@ -16,7 +16,6 @@ from heymoa.application.dto.project_knowledge import (
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid
 from heymoa.application.policies.runtime import ServerReadRetryPolicy
 from heymoa.application.services.failure_sites import failure_where
-from heymoa.infrastructure.server import INTERNAL_TOKEN_HEADER
 from heymoa.infrastructure.server.read_retry import get_with_retry
 from heymoa.infrastructure.server.schemas.envelope import error_code
 from heymoa.infrastructure.server.schemas.project_knowledge import (
@@ -41,7 +40,6 @@ type KnowledgeParams = dict[str, str | int | Sequence[str]]
 
 async def get_knowledge[B: BaseModel](
     client: httpx.AsyncClient,
-    token: str,
     project_id: Tsid,
     suffix: str,
     params: KnowledgeParams,
@@ -60,7 +58,6 @@ async def get_knowledge[B: BaseModel](
             f"/internal/v1/projects/{project_id}/{resource}/{suffix}",
             retry,
             params=params,
-            headers={INTERNAL_TOKEN_HEADER: token},
             follow_redirects=False,
         )
         if response.status_code != 200:

@@ -77,7 +77,7 @@ def _api(
         return httpx.Response(200, json={"success": True, "data": data, "error": None})
 
     client = httpx.AsyncClient(base_url="http://server", transport=httpx.MockTransport(handler))
-    return AgentApi(client, "token", None)
+    return AgentApi(client, None)
 
 
 def _call(name: str, args: dict[str, Any], call_id: str) -> dict[str, Any]:
@@ -187,7 +187,7 @@ async def test_웹_검색_전_멤버_읽기가_끝난_뒤_손님을_읽는다() 
     async with httpx.AsyncClient(
         base_url="http://server", transport=httpx.MockTransport(handler)
     ) as client:
-        api = AgentApi(client, "token", None)
+        api = AgentApi(client, None)
         await _turn(_runner(_orchestrator(_web()), web, api=api))
 
     assert (events, web.asked) == (
@@ -361,9 +361,7 @@ async def test_참여자_확인에_실패하면_후속조회와_웹_검색을_�
     async with httpx.AsyncClient(
         base_url="http://server", transport=httpx.MockTransport(handler)
     ) as client:
-        events = await _turn(
-            _runner(_orchestrator(_web()), web, api=AgentApi(client, "token", None))
-        )
+        events = await _turn(_runner(_orchestrator(_web()), web, api=AgentApi(client, None)))
 
     results = [event.status for event in events if isinstance(event, ToolFinished)]
     sequence = [NOTE, "members", "guests"]

@@ -205,9 +205,7 @@ def build_knowledge_sync(
     """지식 색인 따라잡기입니다. 회의 분석의 프로젝트 대비와 회의 승인 사건이 같이 씁니다."""
     return ProjectIndexSyncService(
         MeasuredProjectKnowledge(
-            HttpProjectKnowledge(
-                server, settings.server.internal_token.get_secret_value(), policies.server_reads
-            ),
+            HttpProjectKnowledge(server, policies.server_reads),
             KnowledgeReadObserver(),
         ),
         index,
@@ -231,9 +229,7 @@ def build_meeting_record_sync(
 ) -> MeetingRecordIndexSyncService:
     """회의록 항목 색인 따라잡기입니다. 판·충돌 정책은 지식 색인과 같은 값을 씁니다."""
     return MeetingRecordIndexSyncService(
-        HttpMeetingRecords(
-            server, settings.server.internal_token.get_secret_value(), policies.server_reads
-        ),
+        HttpMeetingRecords(server, policies.server_reads),
         build_meeting_record_index(policies, registry),
         policies.meeting_analysis.project_candidates.index_conflict_attempts,
     )

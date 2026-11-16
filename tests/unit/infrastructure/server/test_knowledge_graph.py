@@ -66,7 +66,7 @@ async def expand(
     async with httpx.AsyncClient(
         base_url="https://server", transport=httpx.MockTransport(handler)
     ) as client:
-        graph: KnowledgeGraph = HttpKnowledgeGraph(client, "internal-test")
+        graph: KnowledgeGraph = HttpKnowledgeGraph(client)
         return await graph.expand_frontier(READER, query)
 
 
@@ -241,9 +241,7 @@ async def test_채팅_도구와_같은_조립은_넓은_frontier_를_서버_상�
     async with httpx.AsyncClient(
         base_url="https://server", transport=httpx.MockTransport(server)
     ) as client:
-        retriever = GraphRetriever(
-            HttpKnowledgeGraph(client, "internal-test"), load_policies().knowledge_graph
-        )
+        retriever = GraphRetriever(HttpKnowledgeGraph(client), load_policies().knowledge_graph)
         await retriever.traverse(
             READER, GraphTraversalDto(PROJECT, 4, start, TraversalDirection.BOTH, 1)
         )

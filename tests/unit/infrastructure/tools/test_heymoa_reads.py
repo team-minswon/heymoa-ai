@@ -44,7 +44,6 @@ async def _read(
 
     api = AgentApi(
         httpx.AsyncClient(base_url="http://server", transport=httpx.MockTransport(handler)),
-        "token",
         None,
     )
     turn_context: AgentContext = context()

@@ -127,7 +127,7 @@ async def test_그래프_페이지_일곱개를_이어읽어도_전사_깊이_�
             _graph_runner(
                 {"chat/base": _orchestrator(handoff), f"explorers/{role}": explorer},
                 policies,
-                AgentApi(client, "token", None),
+                AgentApi(client, None),
             ),
             project_ids=(PROJECT,) if approved else (),
             note_ids=(NOTE,),

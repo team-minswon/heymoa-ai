@@ -100,7 +100,6 @@ async def _blocks(
 
     source = HttpContextSource(
         httpx.AsyncClient(base_url="http://server", transport=httpx.MockTransport(handle)),
-        "token",
         None,
     )
     scoped = TurnScopedContext(source, turn_reads())

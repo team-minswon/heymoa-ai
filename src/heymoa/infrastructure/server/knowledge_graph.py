@@ -34,11 +34,9 @@ class HttpKnowledgeGraph:
     def __init__(
         self,
         client: httpx.AsyncClient,
-        token: str,
         retry: ServerReadRetryPolicy | None = None,
     ) -> None:
         self._client = client
-        self._token = token
         self._retry = retry
 
     async def expand_frontier(
@@ -52,7 +50,6 @@ class HttpKnowledgeGraph:
         params["limit"] = query.limit
         body = await get_knowledge(
             self._client,
-            self._token,
             query.project_id,
             "relations",
             params,

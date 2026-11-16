@@ -199,7 +199,6 @@ def build_chat_runner(
     prompts: PromptSource,
     *,
     server: httpx.AsyncClient,
-    token: str,
     search: TranscriptReader,
     proposals: ProposalReader | None,
     provider: httpx.AsyncBaseTransport | None,
@@ -216,7 +215,6 @@ def build_chat_runner(
 
     Args:
         server: heymoa-server 로 나가는 클라이언트입니다. 벤치마크는 대역 transport 를 문 것을 넘깁니다.
-        token: 서버 내부 호출 토큰입니다.
         search: 전사 검색입니다. 벤치마크는 케이스가 준 hit 를 돌려주는 대역을 넘깁니다.
         proposals: 명제 검색입니다. 비우면 `proposals_search` 가 쓸 수 없다고 답합니다.
         provider: Linear·GitHub 호출의 transport 입니다. 비우면 실제 provider 로 나갑니다.
@@ -234,11 +232,11 @@ def build_chat_runner(
             search=search,
             external=Transport(policies.tools.http_timeout_seconds, provider),
             knowledge=MeasuredProjectKnowledge(
-                HttpProjectKnowledge(server, token, policies.server_reads), KnowledgeReadObserver()
+                HttpProjectKnowledge(server, policies.server_reads), KnowledgeReadObserver()
             ),
             graph=MeasuredGraphTraverser(
                 GraphRetriever(
-                    HttpKnowledgeGraph(server, token, policies.server_reads),
+                    HttpKnowledgeGraph(server, policies.server_reads),
                     policies.knowledge_graph,
                 ),
                 TraversalObserver(),
@@ -247,12 +245,12 @@ def build_chat_runner(
             proposals=proposals,
             agendas=agendas,
             knowledge_index=knowledge_index,
-            heymoa=AgentApi(server, token, policies.server_reads),
+            heymoa=AgentApi(server, policies.server_reads),
             web=web,
             web_policy=policies.chat.web_search,
             phrases=policies.phrases,
         ),
-        TurnScopedContexts(HttpContextSource(server, token, policies.server_reads)),
+        TurnScopedContexts(HttpContextSource(server, policies.server_reads)),
         checkpointer,
         language=policies.language,
     )

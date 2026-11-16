@@ -19,7 +19,7 @@ TURN = ChatTurn(
 
 def _api(handler: Any) -> AgentApi:
     client = httpx.AsyncClient(base_url="http://server", transport=httpx.MockTransport(handler))
-    return AgentApi(client, "token", None)
+    return AgentApi(client, None)
 
 
 def _ok(data: Any) -> httpx.Response:

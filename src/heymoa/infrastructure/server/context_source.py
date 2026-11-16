@@ -16,7 +16,6 @@ from heymoa.application.policies.runtime import ServerReadRetryPolicy
 from heymoa.application.services.failure_sites import failure_where
 from heymoa.domain.entities.chat import ChatTurn
 from heymoa.domain.exceptions import ContextUnavailableError
-from heymoa.infrastructure.server import INTERNAL_TOKEN_HEADER
 from heymoa.infrastructure.server.read_retry import get_with_retry
 from heymoa.infrastructure.server.schemas import NoteContextBody, WorkspaceNotesBody
 from heymoa.infrastructure.server.schemas.context import (
@@ -46,11 +45,9 @@ class HttpContextSource(ContextSource):
     def __init__(
         self,
         client: httpx.AsyncClient,
-        token: str,
         retry: ServerReadRetryPolicy | None = None,
     ) -> None:
         self._client = client
-        self._token = token
         self._retry = retry
 
     async def note(self, note_id: str) -> NoteSnapshotDto:
@@ -145,7 +142,6 @@ class HttpContextSource(ContextSource):
                 self._client,
                 path,
                 self._retry,
-                headers={INTERNAL_TOKEN_HEADER: self._token},
                 params=params,
             )
             response.raise_for_status()

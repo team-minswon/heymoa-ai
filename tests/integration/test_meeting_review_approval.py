@@ -115,8 +115,8 @@ def _handler(
     handler = subscribe(
         parse_meeting_review_approved,
         MeetingReviewApprovedHandler(
-            ProjectIndexSyncService(HttpProjectKnowledge(client, "t"), knowledge, 3),
-            MeetingRecordIndexSyncService(HttpMeetingRecords(client, "t"), records, 3),
+            ProjectIndexSyncService(HttpProjectKnowledge(client), knowledge, 3),
+            MeetingRecordIndexSyncService(HttpMeetingRecords(client), records, 3),
         ),
     )
     return handler, knowledge, records

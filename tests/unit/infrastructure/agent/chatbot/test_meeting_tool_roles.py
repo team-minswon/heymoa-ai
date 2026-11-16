@@ -116,9 +116,7 @@ async def test_역할별_원문_경계를_지키고_회의_목록과_연결은_�
     async with httpx.AsyncClient(
         base_url="http://server", transport=httpx.MockTransport(handle)
     ) as client:
-        await _turn(
-            _graph_runner(models, policies, AgentApi(client, "token", None)), note_ids=(NOTE,)
-        )
+        await _turn(_graph_runner(models, policies, AgentApi(client, None)), note_ids=(NOTE,))
     answers = {
         message.tool_call_id: message
         for message in subject.prompts[-1]
