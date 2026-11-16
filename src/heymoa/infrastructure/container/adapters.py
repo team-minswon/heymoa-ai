@@ -1,4 +1,3 @@
-import os
 from collections.abc import Mapping
 from functools import lru_cache
 from typing import Any
@@ -159,19 +158,19 @@ def build_host_of(url: str) -> str:
     return url.rsplit("@", 1)[-1]
 
 
-def build_sqs_client() -> Any:
+def build_sqs_client(region: str | None) -> Any:
     """SQS 라이브러리는 큐를 꺼 둔 배포에 싣지 않으려고 여기서 import 합니다."""
     import boto3
 
-    return boto3.client("sqs", region_name=os.environ.get("AWS_REGION") or None)
+    return boto3.client("sqs", region_name=region or None)
 
 
-def build_async_sqs_client(policy: AnalysisQueuePolicy) -> Any:
+def build_async_sqs_client(region: str | None, policy: AnalysisQueuePolicy) -> Any:
     """`async with` 로 여는 aioboto3 SQS 클라이언트입니다. 분석 큐 소비자가 씁니다."""
     import aioboto3
 
     return aioboto3.Session().client(
-        "sqs", region_name=os.environ.get("AWS_REGION") or None, config=sqs_client_config(policy)
+        "sqs", region_name=region or None, config=sqs_client_config(policy)
     )
 
 

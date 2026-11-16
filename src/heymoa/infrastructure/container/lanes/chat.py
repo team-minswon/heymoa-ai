@@ -131,7 +131,7 @@ def build_chat(
             search=search,
             proposals=proposals,
             provider=None,
-            external_writes=settings.runtime.external_writes_enabled,
+            external_writes=settings.chat.external_writes_enabled,
             checkpointer=checkpointer,
             knowledge_index=knowledge_index,
             web=(webs or {}).get(policy.language),

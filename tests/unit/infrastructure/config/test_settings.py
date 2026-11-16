@@ -13,6 +13,8 @@ from pydantic import ValidationError
 from benchmarks.settings import BenchmarkEnv
 from heymoa.infrastructure.config.settings import (
     EnvSettings,
+    LiveSettings,
+    MeetingAnalysisSettings,
     ObservabilitySettings,
     RuntimeSettings,
     ServerSettings,
@@ -26,9 +28,15 @@ AREAS = (
     "heymoa.infrastructure.config.settings.RuntimeSettings",
     "heymoa.infrastructure.config.settings.ObservabilitySettings",
     "heymoa.infrastructure.config.settings.StreamSettings",
+    "heymoa.infrastructure.config.settings.ChatSettings",
+    "heymoa.infrastructure.config.settings.LiveSettings",
+    "heymoa.infrastructure.config.settings.MeetingAnalysisSettings",
+    "heymoa.infrastructure.config.settings.DeletionSettings",
+    "heymoa.infrastructure.config.settings.AwsSettings",
 )
 
 ENV_NAMES = {
+    "AWS_REGION",
     "DATABASE_URL",
     "DB_ECHO",
     "LLM_API_KEY",
@@ -160,7 +168,7 @@ def test_내부_토큰은_찍어도_안_샌다() -> None:
 
 
 def test_실시간_context는_server_계약을_pin하기_전까지_기본으로_꺼져_있다() -> None:
-    assert RuntimeSettings().live_context_enabled is False
+    assert LiveSettings().enabled is False
 
 
 def test_빈_manifest_경로는_안_준_것으로_본다() -> None:
@@ -173,7 +181,7 @@ def test_빈_manifest_경로는_안_준_것으로_본다() -> None:
 def test_분석_일꾼_수는_1_미만이면_받지_않는다(workers: int) -> None:
     """0 이면 분석이 아무도 안 돌고, 소비자의 기동 루프만 헛돕니다."""
     with pytest.raises(ValidationError):
-        RuntimeSettings(ANALYSIS_WORKERS=workers)
+        MeetingAnalysisSettings(ANALYSIS_WORKERS=workers)
 
 
 def test_로그_레벨이_아니면_거절한다() -> None:

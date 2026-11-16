@@ -29,7 +29,7 @@ __all__ = ["DeletionLane", "deleted_note_sweep", "queue_consumer"]
 
 class DeletionLane(Lane):
     def is_enabled(self, settings: Settings) -> bool:
-        return settings.runtime.queue_consumer_enabled
+        return settings.deletion.enabled
 
     def build(self, parts: LaneParts, workers: WorkerSupervisor) -> None:
         registry, server = parts.opened.registry, parts.opened.server
@@ -53,8 +53,8 @@ def queue_consumer(
         build_meeting_record_sync(settings, policies, registry, server),
     )
     return SqsConsumer(
-        build_sqs_client(),
-        settings.runtime.queue_name,
+        build_sqs_client(settings.aws.region),
+        settings.deletion.queue_name,
         {
             "NOTE_DELETED": NoteDeletedHandler(registry.get(DeletedNoteDao)),
             "PROJECT_DELETED": ProjectDeletedHandler(scopes),

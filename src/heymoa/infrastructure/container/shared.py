@@ -125,7 +125,7 @@ def build_shared(
         },
         checkpointer=registry.get(PgCheckpointSaver),
         lag_monitor=LoopLagMonitor(
-            settings.runtime.analysis_intake_max_loop_lag_seconds,
+            settings.meeting_analysis.intake_max_loop_lag_seconds,
             report_lag=LoopLagObserver().report_lag,
         ),
         index=build_index(registry),

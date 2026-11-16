@@ -102,7 +102,7 @@ class MeetingAnalysisLane(Lane):
         self._parse = parse
 
     def is_enabled(self, settings: Settings) -> bool:
-        return settings.runtime.analysis_consumer_enabled
+        return settings.meeting_analysis.enabled
 
     def build(self, parts: LaneParts, workers: WorkerSupervisor) -> None:
         settings, policy, opened, shared = parts.settings, parts.policy, parts.opened, parts.shared
@@ -146,12 +146,12 @@ def meeting_queue_consumer(
     prompts: PromptSource,
 ) -> AnalysisQueueConsumer:
     return AnalysisQueueConsumer(
-        partial(build_async_sqs_client, policies.analysis_queue),
-        settings.runtime.analysis_queue_name,
+        partial(build_async_sqs_client, settings.aws.region, policies.analysis_queue),
+        settings.meeting_analysis.queue_name,
         MeetingAnalysisQueueService(
             HttpMeetingAnalysisRequests(server, parse), execution, callback_target
         ),
-        workers=settings.runtime.analysis_workers,
+        workers=settings.meeting_analysis.workers,
         event_type="MEETING_ANALYSIS_REQUESTED",
         additional_handlers={
             "NOTE_DELETION_RECONNECTION_REQUESTED": NoteReconnectionService(

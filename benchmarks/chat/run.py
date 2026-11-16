@@ -45,7 +45,7 @@ from heymoa.domain.value_objects.approval import ApprovalDecision
 from heymoa.domain.value_objects.note_state import NoteState
 from heymoa.infrastructure.agent.chatbot.citation_marks import cited_answer
 from heymoa.infrastructure.agent.chatbot.runner import LangGraphAgentRunner, build_chat_runner
-from heymoa.infrastructure.config.settings import RuntimeSettings
+from heymoa.infrastructure.config import settings as service_settings
 from heymoa.infrastructure.llm.prompts import PromptSource
 from heymoa.infrastructure.llm.registry import ModelRegistry
 from heymoa.infrastructure.policies.loading import Policies
@@ -157,7 +157,7 @@ async def run_case(
         else search,
         proposals=proposals,
         provider=provider_transport(case, requests),
-        external_writes=RuntimeSettings().external_writes_enabled,
+        external_writes=service_settings.ChatSettings().external_writes_enabled,
         checkpointer=saver,
         web=web,
     )

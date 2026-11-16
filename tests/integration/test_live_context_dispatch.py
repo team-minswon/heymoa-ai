@@ -6,6 +6,7 @@ import httpx
 from heymoa.application.interfaces.live.classifier import ContextClassifier
 from heymoa.infrastructure.config.settings import (
     DatabaseSettings,
+    LiveSettings,
     LlmSettings,
     ObservabilitySettings,
     RuntimeSettings,
@@ -25,11 +26,12 @@ SETTINGS = Settings(
         SERVER_BASE_URL="http://server:8080",
         INTERNAL_API_TOKEN="t",  # noqa: S106 — 통합 검사용 더미입니다
     ),
-    # 분류 cycle 의 discovery 만 봅니다. 관계 흐름은 판정 모델을 세워야 해서 끕니다.
-    runtime=RuntimeSettings(LIVE_RELATIONS_ENABLED=False),
+    runtime=RuntimeSettings(),
     observability=ObservabilitySettings(),
     stream=StreamSettings(),
+    live=LiveSettings(LIVE_RELATIONS_ENABLED=False),
 )
+"""분류 cycle 의 discovery 만 봅니다. 관계 흐름은 판정 모델을 세워야 해서 끕니다."""
 
 
 async def test_빈_discovery_tick을_반복하고_취소하면_task가_끝난다(migrated: str) -> None:
