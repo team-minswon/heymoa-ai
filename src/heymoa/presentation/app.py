@@ -28,12 +28,9 @@ DESCRIPTION = "heymoa-server → heymoa-ai 내부 API. 브라우저·외부 트�
 def create_app(
     stages: Sequence[Stage], services: Callable[[], Services], *, lab_routes: bool = False
 ) -> FastAPI:
-    """단계를 순서대로 열고 역순으로 닫는 앱입니다.
+    """단계를 순서대로 열고 역순으로 닫습니다. 서비스는 단계를 다 연 뒤 꺼냅니다.
 
-    Args:
-        stages: 기동 순서대로 놓은 단계. 종료는 이 역순입니다.
-        services: 단계를 다 연 뒤 라우트가 쓸 서비스를 꺼냅니다.
-        lab_routes: lab 에서만 켭니다. 끄면 lab 쓰기 경로가 라우터에 아예 없습니다.
+    `lab_routes` 를 끄면 lab 쓰기 경로가 라우터에 아예 없습니다.
     """
 
     @asynccontextmanager
