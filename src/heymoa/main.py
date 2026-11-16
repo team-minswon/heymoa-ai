@@ -10,10 +10,10 @@ from heymoa.infrastructure.container.lanes.live import LiveLane
 from heymoa.infrastructure.container.lanes.meeting_analysis import MeetingAnalysisLane
 from heymoa.infrastructure.observability.internal_auth import InternalAuthObserver
 from heymoa.presentation.app import create_app
+from heymoa.presentation.app_state import AppState
 from heymoa.presentation.internal_auth import InternalAuth
 from heymoa.presentation.schemas.events import entry_of
 from heymoa.presentation.schemas.meeting_analysis import meeting_analysis_request
-from heymoa.presentation.app_state import AppState
 
 __all__ = ["app", "build"]
 
