@@ -160,14 +160,15 @@ def build_host_of(url: str) -> str:
 
 
 def build_sqs_client() -> Any:
-    import boto3  # 꺼 둔 배포는 싣지 않습니다
+    """SQS 라이브러리는 큐를 꺼 둔 배포에 싣지 않으려고 여기서 import 합니다."""
+    import boto3
 
     return boto3.client("sqs", region_name=os.environ.get("AWS_REGION") or None)
 
 
 def build_async_sqs_client(policy: AnalysisQueuePolicy) -> Any:
     """`async with` 로 여는 aioboto3 SQS 클라이언트입니다. 분석 큐 소비자가 씁니다."""
-    import aioboto3  # 꺼 둔 배포는 싣지 않습니다
+    import aioboto3
 
     return aioboto3.Session().client(
         "sqs", region_name=os.environ.get("AWS_REGION") or None, config=sqs_client_config(policy)
@@ -179,7 +180,7 @@ def sqs_client_config(policy: AnalysisQueuePolicy) -> Any:
 
     `max_attempts` 는 botocore 에서 재시도 횟수(첫 시도 제외)라 첫 시도를 포함하는 `total_max_attempts` 로 넘깁니다.
     """
-    from aiobotocore.config import AioConfig  # 꺼 둔 배포는 싣지 않습니다
+    from aiobotocore.config import AioConfig
 
     return AioConfig(
         connect_timeout=policy.connect_timeout_seconds,

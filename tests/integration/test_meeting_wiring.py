@@ -13,7 +13,7 @@ from heymoa.infrastructure.container.lanes.meeting_analysis import (
 )
 from heymoa.infrastructure.llm.prompts import StaticPrompts
 from heymoa.infrastructure.persistence.database.transaction_runner import TransactionRunner
-from heymoa.infrastructure.policies.loading import load_policies
+from heymoa.infrastructure.policies.loading import load_languages, load_policies
 from tests.doubles.assembly import _FixedRegistry
 from tests.doubles.database import registry_for
 from tests.doubles.ports import Search, UnreachableProjects
@@ -54,7 +54,10 @@ async def test_실제_조립은_빈_회의를_보관하고_동일_결과를_재�
             Search(),  # type: ignore[arg-type]
             UnreachableProjects(),
             Search(),  # type: ignore[arg-type]
-            languages={policies.language: (policies, StaticPrompts(policies.prompt_fallbacks))},
+            languages={
+                language: (bundle, StaticPrompts(bundle.prompt_fallbacks))
+                for language, bundle in load_languages().items()
+            },
         )
         assert (await service.accept(request)).status is MeetingRunStatus.ACCEPTED
         terminal = await service.execute(request)

@@ -153,7 +153,10 @@ def live_dispatch(
     judge_client: httpx.AsyncClient | None,
     nudges: LiveNudges | None = None,
 ) -> LiveDispatchWorker:
-    """분류 cycle 입니다. 관계 스위치가 켜져 있으면 적용한 끝점 변화를 연결 워커에 적어 둡니다."""
+    """분류 cycle 입니다. 관계 스위치가 켜져 있으면 적용한 끝점 변화를 연결 워커에 적어 둡니다.
+
+    정밀 판정 모델이 새 명제를 거르면 Jev 는 쓰지 않습니다. 같은 명제를 두 번 거르지 않습니다.
+    """
     nudges = nudges or LiveNudges()
     lane = policies.lane
     remote = HttpLiveClient(server, policies.live.max_context_segments)
@@ -171,7 +174,6 @@ def live_dispatch(
         tokenizer,
         registry.get(TranscriptUnitDao),
         index,
-        # 정밀 판정 모델이 새 명제를 거르면 Jev 는 쓰지 않습니다. 같은 명제를 두 번 거르지 않습니다.
         judge=None if policies.live.precision_judge.has_model_judge() else judge,
         judgement=policies.live.judge,
         deleted_notes=registry.get(DeletedNoteDao),
@@ -204,6 +206,7 @@ def live_link(
     """회의 중 연결(안건 ∥ 관계)입니다. 분류 cycle 밖에서 처리한 묶음 수와 임베딩을 보고 돕니다.
 
     관계 스위치가 꺼져 있으면 회의 끝에서도 관계 thread 를 돌리지 않고 안건만 돕니다.
+    한 언어만 조립하면 그 정책을 모든 노트 언어에 씁니다. 연결기도 그 언어 하나로 돕니다.
     """
     nudges = nudges or LiveNudges()
     agendas = policies.agendas
@@ -259,7 +262,6 @@ def live_link(
         registry.get(AgendaIndexDao),
         agendas,
     )
-    # 한 언어만 조립하면 그 정책을 모든 노트 언어에 씁니다. 연결기도 그 언어 하나로 돕니다
     relations = {lang: choices.get(lang, (policies, prompts))[0].relations for lang in Language}
     relation_steps = RelationLinkSteps(
         remote,
