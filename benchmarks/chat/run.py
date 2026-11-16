@@ -59,8 +59,6 @@ register_configure_hook(_EVIDENCE, inheritable=True)
 EVAL_TOKEN = "eval-token"  # noqa: S105 — 대역만 받는 가짜 토큰입니다
 """가짜 연동 토큰입니다. 케이스 JSON에는 토큰을 안 적습니다. 외부 HTTP는 대역이 막습니다."""
 
-_SERVER_TOKEN = "eval"  # noqa: S105 — 대역만 받는 가짜 서버 토큰입니다
-
 
 @dataclass(frozen=True, slots=True)
 class TurnRun:
@@ -147,7 +145,6 @@ async def run_case(
         models,
         prompts,
         server=client,
-        token=_SERVER_TOKEN,
         search=FakeSearch.from_case(
             case,
             min_term_chars=settings.search_min_term_chars,

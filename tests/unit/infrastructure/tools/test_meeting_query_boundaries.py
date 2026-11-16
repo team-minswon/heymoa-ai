@@ -73,7 +73,7 @@ async def _execute(name: str, args: dict[str, Any], handler: Any) -> ToolResult:
     async with httpx.AsyncClient(
         base_url="http://server", transport=httpx.MockTransport(handler)
     ) as client:
-        api = AgentApi(client, "token", None)
+        api = AgentApi(client, None)
         tools = [
             spec.build(tool_deps(heymoa=api))
             for spec in tool_specs(RENDERING)

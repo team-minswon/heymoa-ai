@@ -40,7 +40,7 @@ async def test_영어_카드의_승인은_쓰기를_보내고_영어_결과를_�
     async with httpx.AsyncClient(
         base_url="http://server", transport=httpx.MockTransport(respond)
     ) as client:
-        deps = tool_deps(heymoa=AgentApi(client, "test-token", None), phrases=ENGLISH)
+        deps = tool_deps(heymoa=AgentApi(client, None), phrases=ENGLISH)
         spec = next(spec for spec in tool_specs(RENDERING) if spec.name == "heymoa_create_task")
         args = {"project_id": "0PR0JECT00001", "content": "Write report"}
         assert spec.names is not None

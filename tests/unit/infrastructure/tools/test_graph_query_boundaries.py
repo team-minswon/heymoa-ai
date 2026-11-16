@@ -235,7 +235,7 @@ async def _execute(
     async with httpx.AsyncClient(
         base_url="http://server", transport=httpx.MockTransport(handler)
     ) as client:
-        api = AgentApi(client, "token", None)
+        api = AgentApi(client, None)
         name = f"workspace_{domain}_relations"
         tools = [
             s.build(tool_deps(heymoa=api)) for s in tool_specs(RENDERING) if s.model_name == name

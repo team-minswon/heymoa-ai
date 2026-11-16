@@ -17,7 +17,6 @@ import httpx
 from heymoa.application.identifiers.tsid import CANONICAL_TSID
 from heymoa.application.policies.runtime import ServerReadRetryPolicy
 from heymoa.domain.entities.chat import ChatTurn
-from heymoa.infrastructure.server import INTERNAL_TOKEN_HEADER
 from heymoa.infrastructure.server.read_retry import get_with_retry
 
 __all__ = ["AgentApi", "AgentApiError", "AgentApiFailure", "WriteOutcome"]
@@ -80,11 +79,8 @@ class WriteOutcome:
 
 
 class AgentApi:
-    def __init__(
-        self, client: httpx.AsyncClient, token: str, retry: ServerReadRetryPolicy | None
-    ) -> None:
+    def __init__(self, client: httpx.AsyncClient, retry: ServerReadRetryPolicy | None) -> None:
         self._client = client
-        self._token = token
         self._retry = retry
 
     async def read(
@@ -103,7 +99,6 @@ class AgentApi:
                 path,
                 self._retry,
                 params=_wire(query),
-                headers={INTERNAL_TOKEN_HEADER: self._token},
                 follow_redirects=False,
             )
         except httpx.RequestError as error:
@@ -128,7 +123,6 @@ class AgentApi:
                 path,
                 params=query,
                 json=body,
-                headers={INTERNAL_TOKEN_HEADER: self._token},
                 follow_redirects=False,
             )
         except httpx.RequestError as error:

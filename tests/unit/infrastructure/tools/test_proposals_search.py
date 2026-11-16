@@ -137,7 +137,7 @@ async def _search(
         base_url="http://server", transport=transport or httpx.MockTransport(handle)
     ) as client:
         tool = build_proposals_search(
-            tool_deps(proposals=index, heymoa=AgentApi(client, "token", None)), limits
+            tool_deps(proposals=index, heymoa=AgentApi(client, None)), limits
         )
         message = await tool.ainvoke(
             {

@@ -130,7 +130,6 @@ def build_chat(
             models,
             source,
             server=server,
-            token=settings.server.internal_token.get_secret_value(),
             search=search,
             proposals=proposals,
             provider=None,

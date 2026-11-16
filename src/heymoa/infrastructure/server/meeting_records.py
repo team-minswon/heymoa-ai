@@ -23,11 +23,9 @@ class HttpMeetingRecords:
     def __init__(
         self,
         client: httpx.AsyncClient,
-        token: str,
         retry: ServerReadRetryPolicy | None = None,
     ) -> None:
         self._client = client
-        self._token = token
         self._retry = retry
 
     async def read_changes(
@@ -39,7 +37,6 @@ class HttpMeetingRecords:
             params["cursor"] = query.cursor
         body = await get_knowledge(
             self._client,
-            self._token,
             query.project_id,
             "changes",
             params,

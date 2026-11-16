@@ -84,7 +84,6 @@ async def _call(
 
     api = AgentApi(
         httpx.AsyncClient(base_url="http://server", transport=httpx.MockTransport(handler)),
-        "token",
         None,
     )
     deps = tool_deps(heymoa=api, external_writes=False)
@@ -299,7 +298,6 @@ async def test_참석자_전원_메일의_명단은_지금_멤버인_참석자�
 
     api = AgentApi(
         httpx.AsyncClient(base_url="http://server", transport=httpx.MockTransport(handler)),
-        "token",
         None,
     )
     args = {"note_id": NOTE, "audience": "NOTE_PARTICIPANTS", "subject": "결과", "body": "본문"}

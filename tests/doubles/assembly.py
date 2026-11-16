@@ -167,7 +167,6 @@ def _services(
         models,
         prompts,
         server=client,
-        token=TOKEN,
         search=search,
         proposals=proposals,
         provider=external,

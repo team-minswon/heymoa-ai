@@ -473,7 +473,7 @@ async def test_색인보다_서버_revision_이_오른_후보는_서버의_현�
         service = ProjectCandidateService(
             ProjectIndexSyncService(_Changes(), index, 3),
             index,
-            GraphRetriever(HttpKnowledgeGraph(client, "t"), policy()),
+            GraphRetriever(HttpKnowledgeGraph(client), policy()),
             ProjectCandidatePolicy.model_validate(
                 {
                     "max_candidates": 5,

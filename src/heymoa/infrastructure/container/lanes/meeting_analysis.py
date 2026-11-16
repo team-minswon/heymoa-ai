@@ -299,14 +299,13 @@ def build_project_candidates(
     server: httpx.AsyncClient,
     index: MeasuredProjectKnowledgeIndex,
 ) -> ProjectCandidateService:
-    token = settings.server.internal_token.get_secret_value()
     policy = policies.meeting_analysis.project_candidates
     return ProjectCandidateService(
         build_knowledge_sync(settings, policies, index, server),
         index,
         MeasuredGraphTraverser(
             GraphRetriever(
-                HttpKnowledgeGraph(server, token, policies.server_reads), policies.knowledge_graph
+                HttpKnowledgeGraph(server, policies.server_reads), policies.knowledge_graph
             ),
             TraversalObserver(),
         ),

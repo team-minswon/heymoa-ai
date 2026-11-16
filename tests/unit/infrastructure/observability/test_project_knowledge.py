@@ -49,7 +49,7 @@ async def test_두_조회의_실제_반환과_시간은_관측_장애에도_보�
         base_url="https://server", transport=httpx.MockTransport(respond)
     ) as client:
         reader = MeasuredProjectKnowledge(
-            HttpProjectKnowledge(client, "internal-test"),
+            HttpProjectKnowledge(client),
             recorder,
             monotonic=count(0, 0.125).__next__,
         )
@@ -97,7 +97,7 @@ async def test_HTTP_성공_뒤_검증_실패와_취소도_그대로_보고합니
         base_url="https://server", transport=httpx.MockTransport(respond)
     ) as client:
         reader = MeasuredProjectKnowledge(
-            HttpProjectKnowledge(client, "internal-test"),
+            HttpProjectKnowledge(client),
             recorder,
             monotonic=count(0, 0.125).__next__,
         )
@@ -130,7 +130,7 @@ async def test_지표에도_충돌_분류와_소요_시간을_남깁니다() -> 
             transport=httpx.MockTransport(lambda _: httpx.Response(200, json=payload)),
         ) as client:
             measured = MeasuredProjectKnowledge(
-                HttpProjectKnowledge(client, "internal-test"),
+                HttpProjectKnowledge(client),
                 KnowledgeReadObserver(provider.get_meter("test")),
                 monotonic=count(0, 0.125).__next__,
             )
@@ -179,7 +179,7 @@ async def test_두_조회가_HTTP_장애_본문과_무관하게_실패를_한번
         base_url="https://server", transport=httpx.MockTransport(respond)
     ) as client:
         reader = MeasuredProjectKnowledge(
-            HttpProjectKnowledge(client, "internal-test"),
+            HttpProjectKnowledge(client),
             recorder,
             monotonic=count(0, 0.125).__next__,
         )

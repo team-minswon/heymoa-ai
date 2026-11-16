@@ -48,7 +48,7 @@ async def test_할_일_한번_조회로_보고_위임_없이_답할_근거를_�
     async with httpx.AsyncClient(
         base_url="http://server", transport=httpx.MockTransport(answer)
     ) as client:
-        runner = _runner({"chat/base": model}, heymoa=AgentApi(client, "token", None))
+        runner = _runner({"chat/base": model}, heymoa=AgentApi(client, None))
         async with runner.session(
             turn(message="내 할 일이 몇 개예요?", note_ids=()), ToolCredentialsDto({})
         ) as session:
@@ -99,7 +99,7 @@ async def test_직접_읽기도_턴의_주체와_범위를_보내고_거절을_�
     async with httpx.AsyncClient(
         base_url="http://server", transport=httpx.MockTransport(answer)
     ) as client:
-        runner = _runner({"chat/base": model}, heymoa=AgentApi(client, "token", None))
+        runner = _runner({"chat/base": model}, heymoa=AgentApi(client, None))
         async with runner.session(chat_turn, ToolCredentialsDto({})) as session:
             _ = [event async for event in session.stream()]
 
@@ -162,7 +162,7 @@ async def test_업무_직접_읽기가_있어도_복합_질문은_탐색_결과�
     ) as client:
         runner = _runner(
             {"chat/base": model, "explorers/workspace": explorer},
-            heymoa=AgentApi(client, "token", None),
+            heymoa=AgentApi(client, None),
         )
         async with runner.session(turn(), ToolCredentialsDto({})) as session:
             _ = [event async for event in session.stream()]

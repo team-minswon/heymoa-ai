@@ -92,7 +92,6 @@ def _runner(server: _Server) -> LangGraphAgentRunner:
     )
     api = AgentApi(
         httpx.AsyncClient(base_url="http://server", transport=httpx.MockTransport(server)),
-        "token",
         None,
     )
     return LangGraphAgentRunner(

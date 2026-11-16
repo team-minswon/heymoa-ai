@@ -23,7 +23,7 @@ type Handler = Callable[[httpx.Request], httpx.Response]
 
 def _source(handler: Handler) -> HttpContextSource:
     http = httpx.AsyncClient(transport=httpx.MockTransport(handler), base_url="http://server")
-    return HttpContextSource(http, "internal-token", None)
+    return HttpContextSource(http, None)
 
 
 def _ok(data: Any) -> httpx.Response:

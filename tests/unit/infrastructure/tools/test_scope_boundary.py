@@ -134,7 +134,7 @@ async def test_범위에_붙었는지와_무관하게_서버의_요약_권한_�
     client = httpx.AsyncClient(base_url="http://server", transport=httpx.MockTransport(answer))
     ctx = replace(
         _context(note_ids=(IN_SCOPE, ELSEWHERE) if in_scope else (IN_SCOPE,)),
-        sources=HttpContextSource(client, "token", None),
+        sources=HttpContextSource(client, None),
     )
     result = await _read(ctx, ELSEWHERE)
 

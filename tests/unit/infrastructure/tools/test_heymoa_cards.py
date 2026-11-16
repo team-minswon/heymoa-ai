@@ -161,7 +161,6 @@ async def _sent(name: str, args: dict[str, Any], before: Any) -> httpx.Request:
 
     api = AgentApi(
         httpx.AsyncClient(base_url="http://server", transport=httpx.MockTransport(handler)),
-        "token",
         None,
     )
     builder = StateGraph(ProviderState)
@@ -295,7 +294,6 @@ async def test_이름이_같은_두_대상은_id_끝자리로_가른다() -> Non
 
     api = AgentApi(
         httpx.AsyncClient(base_url="http://server", transport=httpx.MockTransport(handler)),
-        "token",
         None,
     )
     names = await read_names({"project_id": P, "task_id": T}, None, api, context())
@@ -330,7 +328,6 @@ async def _result(name: str, args: dict[str, Any], before: Any) -> ToolResult:
 
     api = AgentApi(
         httpx.AsyncClient(base_url="http://server", transport=httpx.MockTransport(handler)),
-        "token",
         None,
     )
     builder = StateGraph(ProviderState)
