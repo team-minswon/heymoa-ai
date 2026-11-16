@@ -9,11 +9,11 @@ from typing import Annotated
 
 from pydantic import Field, StrictBool
 
+from heymoa.application.identifiers.tsid import CanonicalTsid
 from heymoa.infrastructure.server.schemas.base import ServerBody
 from heymoa.infrastructure.server.schemas.project_knowledge import (
     ApprovedItemBody,
     ApprovedRelationBody,
-    KnowledgeTsid,
 )
 from heymoa.infrastructure.server.schemas.wire import INT64_MAX
 
@@ -23,12 +23,12 @@ __all__ = ["GraphItemBody", "GraphRelationBody", "KnowledgeGraphBody"]
 class GraphRelationBody(ApprovedRelationBody):
     """근거 없이 오고, 몇 번째 홉에서 발견됐는지가 붙습니다."""
 
-    evidence: list[KnowledgeTsid] = Field(default_factory=list)
+    evidence: list[CanonicalTsid] = Field(default_factory=list)
     hop: Annotated[int, Field(strict=True, ge=1)]
 
 
 class GraphItemBody(ApprovedItemBody):
-    evidence: list[KnowledgeTsid] = Field(default_factory=list)
+    evidence: list[CanonicalTsid] = Field(default_factory=list)
 
 
 class KnowledgeGraphBody(ServerBody):

@@ -14,6 +14,7 @@ from urllib.parse import quote
 
 import httpx
 
+from heymoa.application.identifiers.tsid import CANONICAL_TSID
 from heymoa.application.policies.runtime import ServerReadRetryPolicy
 from heymoa.domain.entities.chat import ChatTurn
 from heymoa.infrastructure.server import INTERNAL_TOKEN_HEADER
@@ -21,7 +22,7 @@ from heymoa.infrastructure.server.read_retry import get_with_retry
 
 __all__ = ["AgentApi", "AgentApiError", "AgentApiFailure", "WriteOutcome"]
 
-_TSID = re.compile(r"^[0-9A-HJKMNP-TV-Z]{13}$")
+_TSID = re.compile(CANONICAL_TSID)
 """server id 의 모양입니다(계약의 13자리 TSID pattern)."""
 _LABEL = re.compile(r"^[A-Z0-9]{1,8}$")
 """정규화된 화자 라벨의 모양입니다(계약 `AssignSpeakersRequest.label`)."""

@@ -8,6 +8,8 @@ from typing import Annotated, Any, Literal
 from langchain_core.tools import InjectedToolArg
 from pydantic import BaseModel, ConfigDict, Field
 
+from heymoa.application.identifiers.tsid import CANONICAL_TSID
+
 __all__ = [
     "Assignee",
     "GuestCreateArgs",
@@ -34,7 +36,7 @@ __all__ = [
     "WriteArgs",
 ]
 
-TSID = r"^[0-9A-HJKMNP-TV-Z]{13}$"
+TSID = CANONICAL_TSID
 """server id 의 모양입니다(13자리 TSID). 경로에 실리는 값은 이것만 받습니다."""
 
 LABEL = r"^[A-Z0-9]{1,8}$"

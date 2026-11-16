@@ -4,8 +4,9 @@ from typing import Annotated, Any, Self
 
 from pydantic import Field, StrictBool, model_validator
 
+from heymoa.application.identifiers.tsid import CanonicalTsid
 from heymoa.infrastructure.server.schemas.base import ServerBody
-from heymoa.infrastructure.server.schemas.project_knowledge import KnowledgePageBody, KnowledgeTsid
+from heymoa.infrastructure.server.schemas.project_knowledge import KnowledgePageBody
 from heymoa.infrastructure.server.schemas.wire import INT64_MAX
 
 
@@ -24,7 +25,7 @@ class _QueryPageBody(KnowledgePageBody[dict[str, Any]]):
 class KnowledgeQueryItemsBody(KnowledgeVersionBody):
     items: list[dict[str, Any]]
     has_more: StrictBool
-    next_item_id: KnowledgeTsid | None
+    next_item_id: CanonicalTsid | None
 
     @model_validator(mode="after")
     def _next_position(self) -> Self:

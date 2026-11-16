@@ -4,12 +4,10 @@ from typing import Annotated, Any, Literal, Self
 
 from pydantic import Field, StrictBool, StrictStr, model_validator
 
+from heymoa.application.identifiers.tsid import CanonicalTsid
 from heymoa.infrastructure.server.schemas.base import ServerBody
 from heymoa.infrastructure.server.schemas.knowledge_queries import KnowledgeVersionBody
-from heymoa.infrastructure.server.schemas.project_knowledge import (
-    KnowledgeReferenceBody,
-    KnowledgeTsid,
-)
+from heymoa.infrastructure.server.schemas.project_knowledge import KnowledgeReferenceBody
 
 
 class _ContinuationBody(ServerBody):
@@ -18,12 +16,12 @@ class _ContinuationBody(ServerBody):
 
 
 class _KnowledgeContinuationBody(_ContinuationBody):
-    item_ids: Annotated[list[KnowledgeTsid], Field(min_length=1)]
-    after_relation_id: KnowledgeTsid | None
+    item_ids: Annotated[list[CanonicalTsid], Field(min_length=1)]
+    after_relation_id: CanonicalTsid | None
 
 
 class _ProposalContinuationBody(_ContinuationBody):
-    proposal_ids: Annotated[list[KnowledgeTsid], Field(min_length=1)]
+    proposal_ids: Annotated[list[CanonicalTsid], Field(min_length=1)]
     after_sequence: Annotated[int, Field(strict=True, ge=0)]
 
 
@@ -43,14 +41,14 @@ class _KnowledgeItemBody(ServerBody):
 
 
 class _ProposalItemBody(ServerBody):
-    proposal_id: KnowledgeTsid
+    proposal_id: CanonicalTsid
     revision: Annotated[int, Field(strict=True, ge=0)]
     content: StrictStr
 
 
 class KnowledgeGraphQueryBody(_GraphBody, KnowledgeVersionBody):
     items: list[_KnowledgeItemBody]
-    matched_item_ids: list[KnowledgeTsid]
+    matched_item_ids: list[CanonicalTsid]
     continuations: list[_KnowledgeContinuationBody]
 
     @model_validator(mode="after")
@@ -62,7 +60,7 @@ class KnowledgeGraphQueryBody(_GraphBody, KnowledgeVersionBody):
 
 class ProposalGraphQueryBody(_GraphBody):
     proposals: list[_ProposalItemBody]
-    matched_proposal_ids: list[KnowledgeTsid]
+    matched_proposal_ids: list[CanonicalTsid]
     continuations: list[_ProposalContinuationBody]
 
     @model_validator(mode="after")

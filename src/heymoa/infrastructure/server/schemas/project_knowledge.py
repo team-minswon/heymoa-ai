@@ -1,7 +1,7 @@
 from datetime import date
 from typing import Annotated, Literal
 
-from pydantic import AfterValidator, Field, StrictBool, StrictStr
+from pydantic import Field, StrictBool, StrictStr
 
 from heymoa.application.dto.assignee import PersonAssigneeDto, SpeakerLabelAssigneeDto
 from heymoa.application.dto.meeting_analysis.input import ParticipantKind, ProposalReferenceDto
@@ -11,20 +11,19 @@ from heymoa.application.dto.project_analysis.input import (
     ApprovedReferenceDto,
     ApprovedRelationDto,
 )
-from heymoa.application.identifiers.tsid import CANONICAL_TSID, parse_tsid, validate_tsid_wire
+from heymoa.application.identifiers.tsid import (
+    CanonicalTsid,
+    parse_tsid,
+)
 from heymoa.domain.value_objects.proposal import ProposalKind
 from heymoa.domain.value_objects.task import TaskStatus
 from heymoa.infrastructure.server.schemas.base import ServerBody
 from heymoa.infrastructure.server.schemas.wire import INT64_MAX
 
-type KnowledgeTsid = Annotated[
-    str, Field(strict=True, pattern=CANONICAL_TSID), AfterValidator(validate_tsid_wire)
-]
-
 
 class KnowledgeReferenceBody(ServerBody):
     type: Literal["APPROVED"]
-    item_id: KnowledgeTsid
+    item_id: CanonicalTsid
     revision: Annotated[int, Field(strict=True, ge=1, le=INT64_MAX)]
 
     def to_value(self) -> ApprovedReferenceDto:
@@ -32,7 +31,7 @@ class KnowledgeReferenceBody(ServerBody):
 
 
 class _ProjectOriginalProposalBody(ServerBody):
-    proposal_id: KnowledgeTsid
+    proposal_id: CanonicalTsid
     revision: Annotated[int, Field(strict=True, ge=1, le=INT64_MAX)]
 
     def to_value(self) -> ProposalReferenceDto:
@@ -40,9 +39,9 @@ class _ProjectOriginalProposalBody(ServerBody):
 
 
 class _ApprovedEvidenceBody(ServerBody):
-    id: KnowledgeTsid
-    note_id: KnowledgeTsid
-    segment_id: KnowledgeTsid
+    id: CanonicalTsid
+    note_id: CanonicalTsid
+    segment_id: CanonicalTsid
     text: StrictStr
     original_proposal_ref: _ProjectOriginalProposalBody | None
 
@@ -60,7 +59,7 @@ class _ApprovedEvidenceBody(ServerBody):
 
 class _PersonAssigneeBody(ServerBody):
     type: Literal["USER", "GUEST"]
-    id: KnowledgeTsid
+    id: CanonicalTsid
     name: StrictStr
 
     def to_value(self) -> PersonAssigneeDto:
@@ -69,7 +68,7 @@ class _PersonAssigneeBody(ServerBody):
 
 class _SpeakerLabelAssigneeBody(ServerBody):
     type: Literal["SPEAKER_LABEL"]
-    note_id: KnowledgeTsid
+    note_id: CanonicalTsid
     label: StrictStr
 
     def to_value(self) -> SpeakerLabelAssigneeDto:
@@ -90,7 +89,7 @@ class ApprovedItemBody(ServerBody):
     task_status: TaskStatus | None
     assignee: _KnowledgeAssigneeBody | None = None
     due: date | None = None
-    evidence: list[KnowledgeTsid]
+    evidence: list[CanonicalTsid]
 
     def to_value(self) -> ApprovedItemDto:
         return ApprovedItemDto(
@@ -107,7 +106,7 @@ class ApprovedItemBody(ServerBody):
 
 class ApprovedRelationBody(ServerBody):
     current: StrictBool
-    id: KnowledgeTsid
+    id: CanonicalTsid
     source: KnowledgeReferenceBody
     target: KnowledgeReferenceBody
     kind: StrictStr
@@ -115,7 +114,7 @@ class ApprovedRelationBody(ServerBody):
     definition_version: Annotated[int, Field(strict=True, ge=1, le=INT64_MAX)]
     reason: StrictStr | None
     conditions: StrictStr | None
-    evidence: list[KnowledgeTsid]
+    evidence: list[CanonicalTsid]
 
     def to_value(self) -> ApprovedRelationDto:
         return ApprovedRelationDto(
@@ -134,7 +133,7 @@ class ApprovedRelationBody(ServerBody):
 class KnowledgePageBody[T](ServerBody):
     items: list[T]
     has_more: StrictBool
-    next_after_id: KnowledgeTsid | None
+    next_after_id: CanonicalTsid | None
 
 
 class KnowledgeItemsBody(KnowledgePageBody[ApprovedItemBody]):
@@ -153,7 +152,7 @@ class KnowledgeChangesBody(ServerBody):
 
     approval_version: Annotated[int, Field(strict=True, ge=0, le=INT64_MAX)]
     items: list[ApprovedItemBody]
-    ended_item_ids: list[KnowledgeTsid]
+    ended_item_ids: list[CanonicalTsid]
     has_more: StrictBool
     next_cursor: StrictStr | None
 
