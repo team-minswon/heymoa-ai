@@ -79,7 +79,7 @@ class LiveLane(Lane):
     """꺼져 있으면 분류기도 워커도 만들지 않습니다. 색인 작업도 관계 흐름도 읽는 쪽이 없습니다."""
 
     def is_enabled(self, settings: Settings) -> bool:
-        return settings.runtime.live_context_enabled
+        return settings.live.enabled
 
     def build(self, parts: LaneParts, workers: WorkerSupervisor) -> None:
         settings, policy, opened, shared = parts.settings, parts.policy, parts.opened, parts.shared
@@ -162,9 +162,7 @@ def live_dispatch(
     remote = HttpLiveClient(server, policies.live.max_context_segments)
     judge = _judge(policies, judge_client)
     index = registry.create(ProposalIndexDao, revival_batches=policies.indexing.revival_batches)
-    endpoints = (
-        registry.get(RelationProgressDao) if settings.runtime.live_relations_enabled else None
-    )
+    endpoints = registry.get(RelationProgressDao) if settings.live.relations_enabled else None
     service = LiveDispatchService(
         remote,
         remote,
@@ -280,9 +278,7 @@ def live_link(
         build_relation_graph(relation_steps, checkpointer),
     )
     return LiveLinkWorker(
-        LiveLinkService(
-            queue, threads, agendas, relations_enabled=settings.runtime.live_relations_enabled
-        ),
+        LiveLinkService(queue, threads, agendas, relations_enabled=settings.live.relations_enabled),
         LiveLinkObserver(),
         interval_seconds=agendas.poll_seconds,
         sleep=nudges.link.sleep,

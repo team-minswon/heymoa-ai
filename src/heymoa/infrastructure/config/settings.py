@@ -18,8 +18,13 @@ from pydantic_settings import BaseSettings, PydanticBaseSettingsSource, Settings
 from heymoa.infrastructure.config.aws_secrets import AwsSecretsSource
 
 __all__ = [
+    "AwsSettings",
+    "ChatSettings",
     "DatabaseSettings",
+    "DeletionSettings",
+    "LiveSettings",
     "LlmSettings",
+    "MeetingAnalysisSettings",
     "ObservabilitySettings",
     "RuntimeSettings",
     "ServerSettings",
@@ -154,39 +159,15 @@ class StreamSettings(EnvSettings):
 
 
 class RuntimeSettings(EnvSettings):
-    """배포마다 켜고 끄는 스위치입니다.
+    """프로세스 전체에 걸리는 스위치입니다. lane 하나에만 걸리는 것은 그 lane 의 설정이 갖습니다.
 
-    분석 동작의 기준은 `policies/heymoa.yml`이 갖습니다. 후보 피드 주기가 아직
-    여기 있는 것은 APP-514가 들여온 값이라서이고, 옮기는 것은 그쪽 범위입니다.
+    분석 동작의 기준은 `policies/heymoa.yml`이 갖습니다.
     """
 
     internal_auth_enforced: bool = Field(default=False, alias="INTERNAL_AUTH_ENFORCED")
     """기존 내부 경로(채팅·승인·프롬프트)에서 `X-Internal-Token` 을 요구합니다. server·lab 이 헤더를
     싣는 것을 `heymoa.internal_auth.rejected` 지표로 확인한 뒤에 켭니다. 검색 경로는 이 값과 상관없이
     항상 요구합니다."""
-
-    external_writes_enabled: bool = Field(default=False, alias="EXTERNAL_WRITES_ENABLED")
-    """랩과 로컬에서는 외부 서비스의 쓰기 도구를 기본으로 막습니다."""
-
-    live_context_enabled: bool = Field(default=False, alias="LIVE_CONTEXT_ENABLED")
-    """실시간 lane 을 켭니다.
-
-    **계약이 어긋난 server 를 기동에서 막지는 못합니다.** 실행 중인 server 의 계약 판을
-    물어볼 자리가 없어서입니다. 대신 두 겹이 있습니다 — 빌드 때 `test_server_contract.py`
-    가 우리가 부르는 경로를 계약과 대조하고, 실행 중에는 `LiveContractError` 가 lane 을
-    세웁니다.
-
-    **멈추는 범위가 어긋난 자리에 따라 다릅니다.** 회의 하나의 응답이면 그 lane 만
-    `BLOCKED_CONTRACT` 로 서고, 회의 목록 응답이면 그 tick 이 통째로 멈춰 모든 회의가
-    한 주기를 건너뜁니다."""
-
-    live_relations_enabled: bool = Field(default=True, alias="LIVE_RELATIONS_ENABLED")
-    """실시간 lane 이 명제 사이 관계를 제안하는가입니다.
-
-    켜면 도착 명제마다 판정 호출이 하나 늘고, 관계 사건이 server 관계 원장에 쌓입니다. 배치
-    게이트는 바뀌지 않습니다. 켬이 기본이고 문제는 관계 흐름 안에서 고칩니다.
-    관계 흐름 실패·명제 수 급변이 운영 지표에 보일 때만 끕니다.
-    """
 
     lab_routes_enabled: bool = Field(default=False, alias="LAB_ROUTES_ENABLED")
     """lab 만 쓰는 내부 쓰기 경로(프롬프트 후보 등록)를 엽니다.
@@ -213,32 +194,6 @@ class RuntimeSettings(EnvSettings):
         if isinstance(value, str) and not value.strip():
             return None
         return value
-
-    queue_consumer_enabled: bool = Field(default=False, alias="SQS_CONSUMER_ENABLED")
-    """server 가 보내는 큐(`NOTE_DELETED` 등)를 소비합니다.
-
-    **꺼 둔 것이 기본입니다.** 큐와 권한이 없는 배포에서 켜면 수신 실패만 쌓입니다. 켜기 전에
-    큐가 먼저 있어야 합니다(APP-711 배포 순서). 로컬·lab 은 `AWS_ENDPOINT_URL_SQS` 로 가짜
-    SQS 를 가리킵니다 — boto3 가 직접 읽습니다."""
-
-    queue_name: str = Field(default="heymoa-ai", alias="SQS_QUEUE_NAME")
-    """이름으로 `GetQueueUrl` 합니다. server 설정의 `aws.sqs.queues.ai` 와 같은 값입니다."""
-
-    analysis_consumer_enabled: bool = Field(default=False, alias="ANALYSIS_CONSUMER_ENABLED")
-    """회의 분석 요청을 큐에서 받습니다 (APP-751)."""
-
-    analysis_queue_name: str = Field(default="heymoa-meeting-analysis", alias="ANALYSIS_QUEUE_NAME")
-    """server 설정의 회의 분석 큐와 같은 값입니다."""
-
-    analysis_workers: int = Field(default=2, gt=0, alias="ANALYSIS_WORKERS")
-    """분석 큐 하나(회의·프로젝트 각각)를 동시에 처리하는 일꾼 수입니다. 분석 동시 수는 이 값이
-    정합니다 — 연결 풀 몫으로 자르지 않습니다 (APP-845)."""
-
-    analysis_intake_max_loop_lag_seconds: float = Field(
-        default=0.5, gt=0, alias="ANALYSIS_INTAKE_MAX_LOOP_LAG_SECONDS"
-    )
-    """이벤트 루프 지연이 이보다 크면 분석 큐 일꾼이 새 메시지를 받지 않습니다(APP-855). 받은 분석은
-    끝까지 처리합니다. 실시간 tick 이 1초라 그 절반을 넘는 막힘부터 받기를 멈춥니다."""
 
 
 class ObservabilitySettings(EnvSettings):
@@ -280,3 +235,65 @@ def missing_in_prod(*areas: BaseSettings) -> list[str]:
             if name not in area.model_fields_set or not text.strip():
                 missing.append(field.alias or name)
     return missing
+
+
+class ChatSettings(EnvSettings):
+    external_writes_enabled: bool = Field(default=False, alias="EXTERNAL_WRITES_ENABLED")
+    """랩과 로컬에서는 외부 서비스의 쓰기 도구를 기본으로 막습니다."""
+
+
+class LiveSettings(EnvSettings):
+    enabled: bool = Field(default=False, alias="LIVE_CONTEXT_ENABLED")
+    """실시간 lane 을 켭니다.
+
+    **계약이 어긋난 server 를 기동에서 막지는 못합니다.** 실행 중인 server 의 계약 판을
+    물어볼 자리가 없어서입니다. 대신 두 겹이 있습니다 — 빌드 때 `test_server_contract.py`
+    가 우리가 부르는 경로를 계약과 대조하고, 실행 중에는 `LiveContractError` 가 lane 을
+    세웁니다.
+
+    **멈추는 범위가 어긋난 자리에 따라 다릅니다.** 회의 하나의 응답이면 그 lane 만
+    `BLOCKED_CONTRACT` 로 서고, 회의 목록 응답이면 그 tick 이 통째로 멈춰 모든 회의가
+    한 주기를 건너뜁니다."""
+
+    relations_enabled: bool = Field(default=True, alias="LIVE_RELATIONS_ENABLED")
+    """실시간 lane 이 명제 사이 관계를 제안하는가입니다.
+
+    켜면 도착 명제마다 판정 호출이 하나 늘고, 관계 사건이 server 관계 원장에 쌓입니다. 배치
+    게이트는 바뀌지 않습니다. 켬이 기본이고 문제는 관계 흐름 안에서 고칩니다.
+    관계 흐름 실패·명제 수 급변이 운영 지표에 보일 때만 끕니다.
+    """
+
+
+class MeetingAnalysisSettings(EnvSettings):
+    enabled: bool = Field(default=False, alias="ANALYSIS_CONSUMER_ENABLED")
+    """회의 분석 요청을 큐에서 받습니다 (APP-751)."""
+
+    queue_name: str = Field(default="heymoa-meeting-analysis", alias="ANALYSIS_QUEUE_NAME")
+    """server 설정의 회의 분석 큐와 같은 값입니다."""
+
+    workers: int = Field(default=2, gt=0, alias="ANALYSIS_WORKERS")
+    """분석 큐 하나(회의·프로젝트 각각)를 동시에 처리하는 일꾼 수입니다. 분석 동시 수는 이 값이
+    정합니다 — 연결 풀 몫으로 자르지 않습니다 (APP-845)."""
+
+    intake_max_loop_lag_seconds: float = Field(
+        default=0.5, gt=0, alias="ANALYSIS_INTAKE_MAX_LOOP_LAG_SECONDS"
+    )
+    """이벤트 루프 지연이 이보다 크면 분석 큐 일꾼이 새 메시지를 받지 않습니다(APP-855). 받은 분석은
+    끝까지 처리합니다. 실시간 tick 이 1초라 그 절반을 넘는 막힘부터 받기를 멈춥니다."""
+
+
+class DeletionSettings(EnvSettings):
+    enabled: bool = Field(default=False, alias="SQS_CONSUMER_ENABLED")
+    """server 가 보내는 큐(`NOTE_DELETED` 등)를 소비합니다.
+
+    **꺼 둔 것이 기본입니다.** 큐와 권한이 없는 배포에서 켜면 수신 실패만 쌓입니다. 켜기 전에
+    큐가 먼저 있어야 합니다(APP-711 배포 순서). 로컬·lab 은 `AWS_ENDPOINT_URL_SQS` 로 가짜
+    SQS 를 가리킵니다 — boto3 가 직접 읽습니다."""
+
+    queue_name: str = Field(default="heymoa-ai", alias="SQS_QUEUE_NAME")
+    """이름으로 `GetQueueUrl` 합니다. server 설정의 `aws.sqs.queues.ai` 와 같은 값입니다."""
+
+
+class AwsSettings(EnvSettings):
+    region: str | None = Field(default=None, alias="AWS_REGION")
+    """SQS 클라이언트의 region 입니다. 비면 boto3 기본값을 씁니다. 시크릿 읽기는 설정보다 먼저라 직접 읽습니다."""

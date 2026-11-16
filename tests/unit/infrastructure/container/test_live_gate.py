@@ -11,6 +11,7 @@ import httpx
 
 from heymoa.infrastructure.config.settings import (
     DatabaseSettings,
+    LiveSettings,
     LlmSettings,
     ObservabilitySettings,
     RuntimeSettings,
@@ -35,9 +36,10 @@ def _gate(*, relations: bool) -> tuple[int, timedelta]:
         database=DatabaseSettings(DATABASE_URL="postgresql+psycopg://x:y@localhost:5432/z"),
         llm=LlmSettings(LLM_API_KEY="k"),
         server=ServerSettings(SERVER_BASE_URL="http://server:8080", INTERNAL_API_TOKEN=TOKEN),
-        runtime=RuntimeSettings(LIVE_RELATIONS_ENABLED=relations),
+        runtime=RuntimeSettings(),
         observability=ObservabilitySettings(),
         stream=StreamSettings(),
+        live=LiveSettings(LIVE_RELATIONS_ENABLED=relations),
     )
     worker = live_dispatch(
         settings,
