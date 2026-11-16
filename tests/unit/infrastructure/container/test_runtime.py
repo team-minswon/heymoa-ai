@@ -95,3 +95,21 @@ def test_lane을_빼도_단계_수만_줄어듭니다() -> None:
     assert len(_runtime(_Lane(built, "a")).stages) + 1 == len(
         _runtime(_Lane(built, "a"), _Lane(built, "b")).stages
     )
+
+
+async def test_lane이_만들다_실패하면_기동이_실패하고_뒤_lane은_만들지_않습니다() -> None:
+    """삼키면 서비스가 빈 채로 앱이 뜹니다."""
+    built: list[str] = []
+
+    class _Broken(_Lane):
+        def build(self, parts: LaneParts, workers: WorkerSupervisor) -> None:
+            raise RuntimeError("lane 조립 실패")
+
+    runtime = _runtime(_Broken(built, "broken"), _Lane(built, "after"))
+
+    with pytest.raises(RuntimeError, match="조립 실패"):
+        async with AsyncExitStack() as stack:
+            for stage in runtime.stages[4:-1]:
+                await stack.enter_async_context(stage())
+
+    assert built == []
