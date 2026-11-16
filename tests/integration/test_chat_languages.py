@@ -57,7 +57,7 @@ async def _app(database_url: str, valkey_url: str, model: ScriptedChatModel) -> 
             build_proposal_search(registry),
             build_knowledge_index(ko, registry),
         )
-        services = AppState(
+        state = AppState(
             chat=build_chat(
                 SETTINGS,
                 ko,
@@ -81,7 +81,7 @@ async def _app(database_url: str, valkey_url: str, model: ScriptedChatModel) -> 
             auth=InternalAuth(),
         )
 
-        app = create_app((), lambda: services)
+        app = create_app((), lambda: state)
         setattr(app.state, VALKEY_URL_KEY, valkey_url)
         try:
             async with app.router.lifespan_context(app):
