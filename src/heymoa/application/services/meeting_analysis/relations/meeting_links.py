@@ -26,8 +26,8 @@ from heymoa.application.dto.meeting_analysis.relation_pairs import (
 from heymoa.application.dto.project_analysis.input import ApprovedItemDto
 from heymoa.application.policies.meeting_analysis import MeetingLinksPolicy
 from heymoa.application.services.meeting_analysis.relations.proposal_candidates import (
+    CandidateRanker,
     accepts_relation_pair,
-    rank_prior_candidates,
 )
 from heymoa.application.services.meeting_analysis.relations.relation_links import link_from_answers
 from heymoa.domain.value_objects.meeting_link import LinkFate
@@ -100,10 +100,8 @@ def candidate_calls(
     vectors: Mapping[str, tuple[float, ...]] | None = None,
 ) -> tuple[LinkCandidateInputDto, ...]:
     """앞선 명제의 RRF 후보를 고르고 후보가 있는 출발 명제를 호출 상한 안의 묶음으로 나눕니다."""
-    ranked = [
-        (proposal, rank_prior_candidates(proposal, past, vectors or {}, policy))
-        for proposal in candidate_sources(inputs, policy)
-    ]
+    ranker = CandidateRanker(past, vectors or {}, policy)
+    ranked = [(proposal, ranker.rank(proposal)) for proposal in candidate_sources(inputs, policy)]
     return _candidate_batches(inputs, ranked, policy)
 
 

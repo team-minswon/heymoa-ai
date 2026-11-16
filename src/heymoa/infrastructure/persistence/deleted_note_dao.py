@@ -85,6 +85,9 @@ _CHECKPOINT_RECORDS: tuple[Any, ...] = (
     CheckpointRecord,
 )
 _LINK_THREADS = ("agenda", "relation")
+
+_THREADS_PER_DELETE = 10_000
+"""한 delete 에 싣는 thread id 수입니다. PostgreSQL 바인딩 상한(65,535) 아래로 둡니다."""
 """회의 중 연결 thread 의 이름입니다(`agent/live/link/threads.py` 의 thread id 접미사)."""
 
 _RUN = MeetingRunRecord
@@ -161,9 +164,7 @@ class DeletedNoteDao(BaseDao, DeletedNoteRepository):
             .returning(_SNAPSHOT_NOTE)
         )
         swept.update(session.scalars(runs, execution_options=_UNSYNCED))
-        # 다른 행 없이 checkpoint 만 되살아난 노트도 있습니다. 지우는 사이 돌던 연결 실행이 다시 씁니다
-        for note_id in session.scalars(recent):
-            swept[str(note_id)] += _delete_link_threads([str(note_id)])
+        swept.update(_delete_link_threads([str(note_id) for note_id in session.scalars(recent)]))
         return {parse_tsid(note_id): rows for note_id, rows in swept.items() if rows}
 
 
@@ -225,21 +226,31 @@ def _delete_note_rows(note_id: Tsid) -> int:
         )
         for record in _NOTE_RECORDS
     )
-    return rows + _delete_link_threads([str(note_id)])
+    return rows + _delete_link_threads([str(note_id)]).total()
 
 
-def _delete_link_threads(note_ids: Sequence[str]) -> int:
-    """회의 중 연결 thread 의 checkpoint 입니다. 안건 제목·적용 전 결과가 들어 있어 노트와 같이 지웁니다."""
+def _delete_link_threads(note_ids: Sequence[str]) -> Counter[str]:
+    """회의 중 연결 thread 의 checkpoint 를 노트별 지운 행 수로 돌려줍니다.
+
+    안건 제목 · 적용 전 결과가 들어 있어 노트와 같이 지웁니다. 다른 행 없이 checkpoint 만 되살아난
+    노트도 있습니다(지우는 사이 돌던 연결 실행이 다시 씀). 노트 수와 상관없이 표마다 한 번 지웁니다.
+    """
     threads = [f"{note_id}:{name}" for note_id in note_ids for name in _LINK_THREADS]
+    deleted: Counter[str] = Counter()
+    if not threads:
+        return deleted
     session = current_session()
-    return sum(
-        _rowcount(
-            session.execute(
-                delete(record).where(record.thread_id.in_(threads)), execution_options=_UNSYNCED
+    for start in range(0, len(threads), _THREADS_PER_DELETE):
+        chunk = threads[start : start + _THREADS_PER_DELETE]
+        for record in _CHECKPOINT_RECORDS:
+            statement = (
+                delete(record).where(record.thread_id.in_(chunk)).returning(record.thread_id)
             )
-        )
-        for record in _CHECKPOINT_RECORDS
-    )
+            deleted.update(
+                thread.partition(":")[0]
+                for thread in session.scalars(statement, execution_options=_UNSYNCED)
+            )
+    return deleted
 
 
 def _rowcount(result: object) -> int:
