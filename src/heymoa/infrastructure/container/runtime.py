@@ -1,10 +1,8 @@
 """기동과 종료를 순서 있는 단계로 나눕니다."""
 
-import asyncio
 import logging
-from collections.abc import AsyncGenerator, Awaitable, Callable, Mapping, Sequence
+from collections.abc import AsyncGenerator, Awaitable, Callable, Mapping
 from contextlib import AbstractAsyncContextManager, AsyncExitStack, asynccontextmanager
-from functools import partial
 from typing import Any
 
 from heymoa.application.dto.meeting_analysis.job import MeetingAnalysisRequestDto
@@ -28,19 +26,10 @@ from heymoa.infrastructure.container.live_lanes import (
     live_index,
     live_link,
 )
-from heymoa.infrastructure.container.workers import (
-    Worker,
-    serving_turns,
-    spawn,
-    spawn_consumer,
-    start_live_lane,
-    stop_intake,
-    stop_workers,
-)
+from heymoa.infrastructure.container.workers import WorkerSupervisor
 from heymoa.infrastructure.llm.chat_title import GatewayChatTitles
 from heymoa.infrastructure.observability.chat_turns import ChatTurnObserver
 from heymoa.infrastructure.policies.loading import Policies
-from heymoa.infrastructure.workers.queue_consumer import AnalysisQueueConsumer
 
 __all__ = ["MeetingRequestParser", "Runtime", "Stage", "container"]
 
@@ -74,10 +63,7 @@ class Runtime:
         self._policies = policies
         self._turn_entry = turn_entry
         self._meeting_request = meeting_request
-        self._live: Callable[[], Sequence[tuple[Worker, str]]] = list
-        self._queue: Worker | None = None
-        self._sweep: Worker | None = None
-        self._consumers: list[AnalysisQueueConsumer] = []
+        self._workers = WorkerSupervisor()
 
     @property
     def stages(self) -> tuple[Stage, ...]:
@@ -112,6 +98,7 @@ class Runtime:
 
     def _share(self) -> None:
         self._shared = build_shared(self._settings, self._bundles, self._opened)
+        self._workers.add(self._shared.lag_monitor, "loop-lag")
 
     def _assemble(self) -> None:
         settings, policy, opened, shared = self._settings, self._policy, self._opened, self._shared
@@ -156,6 +143,7 @@ class Runtime:
             heartbeat=assembly.turn_heartbeat,
             english_failures=assembly.english_failures,
         )
+        self._workers.add_draining(self.turns, "chat-turns")
 
     def _build_meeting_analysis(self) -> None:
         if not self._settings.runtime.analysis_consumer_enabled:
@@ -163,7 +151,7 @@ class Runtime:
         if self._meeting_request is None:
             raise ValueError("분석 큐를 켜려면 요청 스키마가 필요합니다")
         parse, origins = self._meeting_request, self.assembly.callback_origins
-        self._consumers.append(
+        self._workers.add_draining(
             meeting_queue_consumer(
                 self._settings,
                 self._policy,
@@ -174,13 +162,14 @@ class Runtime:
                 self._shared.lag_monitor,
                 self._shared.models,
                 self._shared.prompts,
-            )
+            ),
+            "analysis-queue",
         )
 
     def _build_live(self) -> None:
-        self._live = self._live_workers
-
-    def _live_workers(self) -> list[tuple[Worker, str]]:
+        """실시간 lane 이 꺼져 있으면 색인 작업도 관계 흐름도 안 돕니다. 그것을 읽는 쪽이 없습니다."""
+        if not self._settings.runtime.live_context_enabled:
+            return
         settings, policy, opened, shared = self._settings, self._policy, self._opened, self._shared
         nudges = LiveNudges()
         dispatch = live_dispatch(
@@ -205,35 +194,22 @@ class Runtime:
             nudges=nudges,
             languages=shared.languages,
         )
-        return [(dispatch, "live-dispatch"), (indexer, "live-index"), (link, "live-link")]
+        self._workers.add(dispatch, "live-dispatch")
+        self._workers.add(indexer, "live-index")
+        self._workers.add(link, "live-link")
 
     def _build_deletion(self) -> None:
         if self._settings.runtime.queue_consumer_enabled:
             registry, server = self._opened.registry, self._opened.server
-            self._queue = queue_consumer(self._settings, self._policy, registry, server)
-            self._sweep = deleted_note_sweep(registry)
+            self._workers.add_draining(
+                queue_consumer(self._settings, self._policy, registry, server), "queue"
+            )
+            self._workers.add(deleted_note_sweep(registry), "deleted-note-sweep")
 
     @asynccontextmanager
     async def _run_workers(self) -> AsyncGenerator[None]:
-        """워커를 띄우고, 닫을 때 턴을 마감한 뒤 워커를 정리합니다. 띄우다 실패해도 띄운 것까지만 정리합니다."""
-        lag: asyncio.Task[None] | None = None
-        live: tuple[asyncio.Task[None], ...] = ()
-        queue: asyncio.Task[None] | None = None
-        sweep: asyncio.Task[None] | None = None
-        consumers: list[tuple[AnalysisQueueConsumer, asyncio.Task[None]]] = []
-        try:
-            lag = spawn(self._shared.lag_monitor.run(), "loop-lag")
-            live = start_live_lane(self._settings.runtime, self._live)
-            queue = None if self._queue is None else spawn(self._queue.run(), "queue")
-            sweep = None if self._sweep is None else spawn(self._sweep.run(), "deleted-note-sweep")
-            consumers = [
-                (consumer, spawn_consumer(consumer, "analysis-queue"))
-                for consumer in self._consumers
-            ]
-            async with serving_turns(self.turns, partial(stop_intake, consumers)):
-                yield
-        finally:
-            await stop_workers(consumers, *live, queue, sweep, lag)
+        async with self._workers.running():
+            yield
 
 
 @asynccontextmanager

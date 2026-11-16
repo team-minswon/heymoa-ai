@@ -117,6 +117,7 @@ class TurnRunService:
         self._running: dict[str, asyncio.Task[None]] = {}
         """턴 id → 그 턴을 돌리는 태스크입니다. 알림과 주기 확인이 끊을 턴을 여기서 찾습니다."""
         self._draining = False
+        self._intake_stopped = asyncio.Event()
         self._capacity = capacity
         self._admission_wait = admission_wait
         self._retry_after = retry_after
@@ -213,6 +214,20 @@ class TurnRunService:
         self._cut.discard(task)
         self._stopping.pop(task, None)
         self._freed.set()
+
+    async def run(self) -> None:
+        """취소 감시를 돌리다가, 받기가 멈추면 도는 턴을 마감하고 돌아옵니다.
+
+        드레인 중에도 사용자 중지가 닿도록 감시는 드레인을 마친 뒤 거둡니다.
+        """
+        async with self.watching():
+            await self._intake_stopped.wait()
+            await self.drain()
+
+    def stop_intake(self) -> None:
+        """새 턴을 더 받지 않습니다. 도는 턴은 `run()` 이 마감합니다."""
+        self._draining = True
+        self._intake_stopped.set()
 
     @asynccontextmanager
     async def watching(self) -> AsyncIterator[None]:

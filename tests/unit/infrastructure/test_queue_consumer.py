@@ -197,7 +197,7 @@ async def test_받기가_5분_넘게_이어서_실패하면_ERROR_를_한_번_�
         now[0] += seconds
 
     async def recovered(_: Mapping[str, Any]) -> None:
-        consumer.stop()
+        consumer.stop_intake()
 
     consumer = SqsConsumer(
         client,
@@ -240,7 +240,7 @@ async def test_5분이_안_된_실패는_ERROR_를_내지_않습니다(caplog: A
         now[0] += seconds
 
     async def recovered(_: Mapping[str, Any]) -> None:
-        consumer.stop()
+        consumer.stop_intake()
 
     consumer = SqsConsumer(
         client,
