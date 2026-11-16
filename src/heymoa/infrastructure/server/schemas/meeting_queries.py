@@ -5,8 +5,8 @@ from typing import Annotated, Any, Literal, Self
 
 from pydantic import AfterValidator, Field, StrictBool, StrictStr, model_validator
 
+from heymoa.application.identifiers.tsid import CanonicalTsid
 from heymoa.infrastructure.server.schemas.base import ServerBody
-from heymoa.infrastructure.server.schemas.project_knowledge import KnowledgeTsid
 
 
 def _instant(value: str) -> str:
@@ -25,7 +25,7 @@ _InstantWire = Annotated[
 
 
 class _MeetingBody(ServerBody):
-    note_id: KnowledgeTsid
+    note_id: CanonicalTsid
     title: StrictStr
     started_at: _InstantWire
 
@@ -34,7 +34,7 @@ class MeetingQueryBody(ServerBody):
     meetings: list[_MeetingBody]
     has_more: StrictBool
     next_started_at: _InstantWire | None
-    next_note_id: KnowledgeTsid | None
+    next_note_id: CanonicalTsid | None
 
     @model_validator(mode="after")
     def _position(self) -> Self:
@@ -46,13 +46,13 @@ class MeetingQueryBody(ServerBody):
 
 
 class MeetingLinksQueryBody(ServerBody):
-    source_note_id: KnowledgeTsid
-    request_id: KnowledgeTsid | None
-    summary_request_id: KnowledgeTsid | None
+    source_note_id: CanonicalTsid
+    request_id: CanonicalTsid | None
+    summary_request_id: CanonicalTsid | None
     phase: Literal["RELATIONS", "SUMMARY", "LINKS"]
     next_link_index: Annotated[int, Field(strict=True, ge=0)] | None
     next_before_created_at: _InstantWire | None
-    next_before_request_id: KnowledgeTsid | None
+    next_before_request_id: CanonicalTsid | None
     meeting_links: list[dict[str, Any]]
     agenda_links: list[dict[str, Any]]
     conflicts: list[dict[str, Any]]

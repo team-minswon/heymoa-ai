@@ -8,18 +8,17 @@ from typing import Annotated
 from pydantic import Field, StrictBool, StrictStr
 
 from heymoa.application.dto.meeting_record import MeetingRecordItemDto
-from heymoa.application.identifiers.tsid import parse_tsid
+from heymoa.application.identifiers.tsid import CanonicalTsid, parse_tsid
 from heymoa.infrastructure.server.schemas.base import ServerBody
-from heymoa.infrastructure.server.schemas.project_knowledge import KnowledgeTsid
 from heymoa.infrastructure.server.schemas.wire import INT64_MAX
 
 __all__ = ["MeetingRecordChangesBody"]
 
 
 class _MeetingRecordItemBody(ServerBody):
-    item_id: KnowledgeTsid
+    item_id: CanonicalTsid
     revision: Annotated[int, Field(strict=True, ge=1, le=INT64_MAX)]
-    note_id: KnowledgeTsid
+    note_id: CanonicalTsid
     content: StrictStr
 
     def to_value(self) -> MeetingRecordItemDto:

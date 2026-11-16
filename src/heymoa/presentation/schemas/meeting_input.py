@@ -1,7 +1,7 @@
 from datetime import date, datetime
 from typing import Annotated
 
-from pydantic import AfterValidator, Field, StrictBool, StrictStr
+from pydantic import Field, StrictBool, StrictStr
 
 from heymoa.application.dto.meeting_analysis.input import (
     AppliedRangeDto,
@@ -23,7 +23,10 @@ from heymoa.application.dto.meeting_analysis.meeting_links import (
     PriorNoteDto,
     PriorProposalDto,
 )
-from heymoa.application.identifiers.tsid import CANONICAL_TSID, parse_tsid, validate_tsid_wire
+from heymoa.application.identifiers.tsid import (
+    CanonicalTsid,
+    parse_tsid,
+)
 from heymoa.domain.value_objects.change import CitationRole
 from heymoa.domain.value_objects.live_dispatch import ApplyStatus
 from heymoa.domain.value_objects.proposal import CloseReason, ProposalKind, ProposalStatus
@@ -32,11 +35,9 @@ from heymoa.presentation.schemas.base import Wire
 
 __all__ = ["MeetingInputBody", "MeetingTsid"]
 
-type MeetingTsid = Annotated[
-    str,
-    Field(strict=True, pattern=CANONICAL_TSID),
-    AfterValidator(validate_tsid_wire),
-]
+type MeetingTsid = CanonicalTsid
+"""계약(OpenAPI)의 스키마 이름입니다. 검증은 `CanonicalTsid` 한 벌입니다."""
+
 type _Positive = Annotated[int, Field(strict=True, gt=0)]
 type _NonNegative = Annotated[int, Field(strict=True, ge=0)]
 

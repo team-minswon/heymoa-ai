@@ -1,6 +1,16 @@
+from typing import Annotated
+
+from pydantic import AfterValidator, Field
 from tsidpy import TSID
 
-__all__ = ["CANONICAL_TSID", "Tsid", "new_tsid", "parse_tsid", "validate_tsid_wire"]
+__all__ = [
+    "CANONICAL_TSID",
+    "CanonicalTsid",
+    "Tsid",
+    "new_tsid",
+    "parse_tsid",
+    "validate_tsid_wire",
+]
 
 Tsid = TSID
 
@@ -37,3 +47,9 @@ def parse_tsid(value: str) -> Tsid:
 
 def new_tsid() -> Tsid:
     return TSID.create()
+
+
+type CanonicalTsid = Annotated[
+    str, Field(strict=True, pattern=CANONICAL_TSID), AfterValidator(validate_tsid_wire)
+]
+"""요청 · 응답 스키마가 canonical TSID 칸에 쓰는 한 벌입니다. `pattern` 은 문서에, 철자 판정은 검증에 갑니다."""

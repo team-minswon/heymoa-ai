@@ -5,7 +5,7 @@ from collections.abc import Hashable, Mapping, Sequence
 __all__ = ["fuse_axes", "fuse_lists", "fused_score", "ranks_of"]
 
 _RRF_K = 60
-"""RRF 상수의 관례값입니다. 순위만 쓰므로 축의 스케일이 달라도 됩니다."""
+"""RRF 상수의 관례값입니다. 정책(`retrieval.rrf_k` · `classification.rrf_k`)의 기본값과 같은 값입니다."""
 
 
 def ranks_of[K: Hashable](scores: Mapping[K, float], order: Mapping[K, int]) -> dict[K, int]:
