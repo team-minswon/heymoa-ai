@@ -88,10 +88,14 @@
 | ⬜ | `infrastructure/config/__init__.py` | 0 | 0 | |
 | ⬜ | `infrastructure/config/aws_secrets.py` | 6 | 53 | |
 | ⬜ | `infrastructure/config/settings.py` | 0 | 217 | |
-| ⬜ | `infrastructure/container/__init__.py` | 7 | 490 | |
-| ⬜ | `infrastructure/container/adapters.py` | 3 | 147 | |
+| ✅ | `infrastructure/container/__init__.py` | 0 | 8 | APP-1635 다시 내보내기만 |
+| ✅ | `infrastructure/container/runtime.py` | 0 | 240 | APP-1635 새 파일. 단계 순서 |
+| ✅ | `infrastructure/container/connections.py` | 0 | 83 | APP-1635 새 파일. 연결 열고 닫기 |
+| ✅ | `infrastructure/container/workers.py` | 0 | 67 | APP-1635 새 파일. 워커 띄우기·멈추기 |
+| 🔶 | `infrastructure/container/assembly.py` | 0 | 276 | APP-1635 새 파일. assemble 110줄 → APP-1638 에서 lane 별로 |
+| 🔶 | `infrastructure/container/adapters.py` | 3 | 147 | APP-1637 연결 클래스로 |
 | ⬜ | `infrastructure/container/config.py` | 0 | 29 | |
-| ⬜ | `infrastructure/container/lanes.py` | 0 | 116 | |
+| 🔶 | `infrastructure/container/lanes.py` | 0 | 116 | APP-1638·1634 에서 lane 클래스로 |
 | ⬜ | `infrastructure/error_mapping.py` | 0 | 25 | |
 | ⬜ | `infrastructure/external/__init__.py` | 0 | 0 | |
 | ⬜ | `infrastructure/external/github.py` | 1 | 85 | |
@@ -210,7 +214,7 @@
 | ⬜ | `infrastructure/workers/loop_lag.py` | 0 | 34 | |
 | ⬜ | `infrastructure/workers/nudge.py` | 0 | 16 | |
 | ⬜ | `infrastructure/workers/queue_consumer.py` | 8 | 580 | |
-| ⬜ | `main.py` | 4 | 55 | |
+| ✅ | `main.py` | 0 | 43 | APP-1635 진입점은 엮기만 |
 | ⬜ | `presentation/__init__.py` | 0 | 0 | |
 | ⬜ | `presentation/api/__init__.py` | 0 | 6 | |
 | ⬜ | `presentation/api/health_router.py` | 0 | 12 | |
@@ -218,7 +222,7 @@
 | ⬜ | `presentation/api/v1/prompt_router.py` | 0 | 31 | |
 | ⬜ | `presentation/api/v1/router.py` | 0 | 19 | |
 | ⬜ | `presentation/api/v1/search_router.py` | 0 | 82 | |
-| ⬜ | `presentation/app.py` | 4 | 31 | |
+| ✅ | `presentation/app.py` | 0 | 38 | APP-1635 lifespan 은 단계 쌓기만 |
 | ⬜ | `presentation/dependencies.py` | 0 | 76 | |
 | ⬜ | `presentation/exception_handlers.py` | 9 | 172 | |
 | ⬜ | `presentation/internal_auth.py` | 0 | 38 | |
@@ -229,7 +233,7 @@
 | ⬜ | `presentation/schemas/project_input.py` | 0 | 138 | |
 | ⬜ | `presentation/schemas/prompts.py` | 0 | 61 | |
 | ⬜ | `presentation/schemas/search.py` | 0 | 135 | |
-| ⬜ | `presentation/services.py` | 0 | 29 | |
+| ✅ | `presentation/services.py` | 0 | 26 | APP-1635 기본값 삭제 |
 
 ## 노트삭제재연결
 
@@ -341,7 +345,7 @@
 | ⬜ | `infrastructure/agent/analysis/outputs/relation_pairs.py` | 0 | 51 | |
 | ⬜ | `infrastructure/agent/analysis/outputs/summary_text.py` | 0 | 61 | |
 | ⬜ | `infrastructure/agent/analysis/relation_pair_graph.py` | 0 | 81 | |
-| ⬜ | `infrastructure/container/analysis_lanes.py` | 1 | 330 | |
+| 🔶 | `infrastructure/container/analysis_lanes.py` | 1 | 330 | APP-1638·1634 에서 lane 클래스로 |
 | ⬜ | `infrastructure/observability/analysis_runs.py` | 0 | 32 | |
 | ⬜ | `infrastructure/observability/meeting_analysis.py` | 1 | 107 | |
 | ⬜ | `infrastructure/observability/project_knowledge.py` | 0 | 111 | |
@@ -585,7 +589,7 @@
 | ⬜ | `infrastructure/agent/live/precision.py` | 0 | 125 | |
 | ⬜ | `infrastructure/agent/live/resolve.py` | 0 | 101 | |
 | ⬜ | `infrastructure/agent/live/state.py` | 0 | 31 | |
-| ⬜ | `infrastructure/container/live_lanes.py` | 2 | 247 | |
+| 🔶 | `infrastructure/container/live_lanes.py` | 2 | 247 | APP-1638·1634 에서 lane 클래스로 |
 | ⬜ | `infrastructure/observability/live_classifier.py` | 2 | 185 | |
 | ⬜ | `infrastructure/observability/live_dispatch.py` | 9 | 247 | |
 | ⬜ | `infrastructure/observability/live_index.py` | 0 | 72 | |
