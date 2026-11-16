@@ -13,6 +13,7 @@ from heymoa.application.identifiers.tsid import validate_tsid_wire
 from heymoa.application.interfaces.note_reconnection import (
     NoteReconnectionRequests,
     NoteReconnector,
+    ReconnectorUnavailableError,
 )
 from heymoa.application.services.note_reconnection_validation import (
     has_candidates,
@@ -68,6 +69,8 @@ class NoteReconnectionService:
                 result = await self._reconnector.reconnect(inputs)
             validate_result(inputs, result)
             return result
+        except (ReconnectorUnavailableError, TimeoutError):
+            raise
         except Exception as error:
             logger.warning(
                 "회의 삭제 재연결 판정에 실패했습니다: request_id=%s error_type=%s",

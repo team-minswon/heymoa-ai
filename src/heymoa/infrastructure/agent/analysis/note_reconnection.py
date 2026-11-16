@@ -4,7 +4,9 @@ from langchain_core.exceptions import OutputParserException
 from langchain_core.messages import HumanMessage
 
 from heymoa.application.dto.note_reconnection import NoteReconnection, ReconnectionResult
+from heymoa.application.interfaces.note_reconnection import ReconnectorUnavailableError
 from heymoa.application.policies.meeting_analysis import MeetingAnalysisPolicy, require_input_budget
+from heymoa.infrastructure.llm.failures import FailureKind, translate
 from heymoa.infrastructure.llm.prompts import PromptSource, call_linked
 from heymoa.infrastructure.llm.registry import ModelRegistry
 from heymoa.infrastructure.llm.template import assemble
@@ -15,6 +17,17 @@ from heymoa.infrastructure.server.schemas.note_reconnections import (
 )
 
 __all__ = ["LangChainNoteReconnector"]
+
+
+_UNAVAILABLE = frozenset(
+    {
+        FailureKind.MODEL_UNAVAILABLE,
+        FailureKind.PROVIDER_BUSY,
+        FailureKind.TIMEOUT,
+        FailureKind.CONNECTION,
+    }
+)
+"""기다리면 답이 달라지는 갈래입니다. 출력 형식 실패는 같은 입력에 되풀이되기 쉬워 여기 없습니다."""
 
 
 class LangChainNoteReconnector:
@@ -38,8 +51,10 @@ class LangChainNoteReconnector:
             except asyncio.CancelledError:
                 metrics.outcome = ABORTED
                 raise
-            except Exception:
+            except Exception as error:
                 metrics.outcome = ERROR
+                if translate(error).kind in _UNAVAILABLE:
+                    raise ReconnectorUnavailableError(type(error).__name__) from error
                 raise
             metrics.outcome = OK
             metrics.mark_output()
