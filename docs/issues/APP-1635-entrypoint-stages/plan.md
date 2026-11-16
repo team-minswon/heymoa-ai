@@ -45,7 +45,7 @@ presentation은 infrastructure를 import하지 못하므로(import-linter) 단�
 
 | 단계 | 커밋 하나 | 확인 |
 |---|---|---|
-| 1 | `container()` 본문을 `Runtime`의 단계 메서드로 나눈다. `container()`는 `AsyncExitStack`으로 단계를 차례로 여는 얇은 함수로 남겨 바깥은 그대로 | 기존 테스트 그대로 통과 |
+| 1 | `container()` 본문을 `Runtime`의 단계 메서드로 나눈다. `container()`는 `AsyncExitStack`으로 단계를 차례로 여는 얇은 함수로 남겨 바깥은 그대로. `Runtime`은 일단 `container/__init__.py` 안에 둔다(`assemble()`과 순환 import). `assemble()`이 lane 서비스를 한꺼번에 엮어서 이 단계에서는 `chat` 대신 임시 `services` 단계가 부른다 | 기존 테스트 그대로 통과 |
 | 2 | `TurnRunService` 조립을 `chat` 단계로(`turn_entry` 인자), 받기 중단·드레인·감시를 `workers` 단계의 닫기로 옮긴다. `Container` → `WebServices`(웹 서비스만) | 종료 순서가 지금과 같다 |
 | 3 | `create_app(stages, web_services)`로 lifespan을 단계 쌓기만 하게. `main.py`를 설정·로깅·`Runtime`·`create_app`만으로. `Services`의 기본값 삭제. `container()` 삭제 | 테스트 대역(`tests/doubles/app.py`, `assembly.py`) 갱신 |
 | 4 | 손댄 파일의 `#` 주석 삭제, docstring 정리, 진행표 갱신 | `#` 주석 0 (도구 지시문 제외) |

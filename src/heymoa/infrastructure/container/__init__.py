@@ -7,8 +7,8 @@
 
 import asyncio
 import logging
-from collections.abc import AsyncGenerator, Callable, Coroutine, Mapping, Sequence
-from contextlib import asynccontextmanager
+from collections.abc import AsyncGenerator, AsyncIterator, Callable, Coroutine, Mapping, Sequence
+from contextlib import AbstractAsyncContextManager, AsyncExitStack, asynccontextmanager
 from dataclasses import dataclass, field, replace
 from functools import partial
 from pathlib import Path
@@ -98,7 +98,7 @@ from heymoa.infrastructure.policies.loading import Policies, load_languages
 from heymoa.infrastructure.workers.loop_lag import LoopLagMonitor
 from heymoa.infrastructure.workers.queue_consumer import AnalysisQueueConsumer
 
-__all__ = ["Container", "Settings", "assemble", "container"]
+__all__ = ["Container", "Runtime", "Settings", "Stage", "assemble", "container"]
 
 type MeetingRequestParser = Callable[[Mapping[str, Any], TrustedOrigins], MeetingAnalysisRequestDto]
 
@@ -146,6 +146,10 @@ class Container:
     """분석 큐들에서 새 메시지를 더 받지 않게 합니다. 분석 큐가 꺼져 있으면 할 일이 없습니다."""
 
 
+type Stage = Callable[[], AbstractAsyncContextManager[None]]
+"""기동 때 열고 종료 때 닫는 한 단계입니다. 단계는 목록 순서대로 열리고 역순으로 닫힙니다."""
+
+
 @asynccontextmanager
 async def container(
     settings: Settings | None = None,
@@ -153,7 +157,7 @@ async def container(
     *,
     meeting_request: MeetingRequestParser | None = None,
 ) -> AsyncGenerator[Container]:
-    """자원을 열고 서비스를 엮고, 나갈 때 역순으로 닫습니다.
+    """단계를 순서대로 열고, 나갈 때 역순으로 닫습니다.
 
     FastAPI `lifespan`이 이것을 씁니다. 테스트도 같은 자리를 씁니다.
 
@@ -161,159 +165,262 @@ async def container(
 
     `meeting_request` 는 분석 큐가 되물은 본문을 읽는 웹 표면의 스키마입니다. 진입점이 넘깁니다.
     """
-    resolved = settings or Settings.from_env()
-    bundles = _policy_languages(policies, resolved.runtime.policy_manifest_path)
-    policy = bundles[Language.KO]
-    # 로그 설정은 여기서 하지 않습니다. 이 함수는 lifespan에서 열리는데 그때는 uvicorn이
-    # 이미 기동 로그를 찍었습니다. 진입점이 import 시점에 겁니다 (`presentation/app.py`).
-    database = TransactionRunner(
-        create_engine(resolved.database.url, echo=resolved.database.echo), OtelTransactionMetrics()
-    )
-    server = build_server_client(resolved.server)
-    # 임베딩·판정·웹 검색 요청은 벌마다 풀을 만들어서, 여기서 한 벌씩 만들고 아래에서 닫습니다.
-    embedding_http, embedding_sync_http = httpx.AsyncClient(), httpx.Client()
-    embeddings = build_embeddings_source(
-        resolved, policy, http=embedding_http, sync_http=embedding_sync_http
-    )
-    # DB 관문과 임베딩 원천은 하나씩입니다. 저장소는 이 둘을 어노테이션(`Annotated[…, Inject]`)으로 받습니다.
-    registry = Registry()
-    registry.singleton(TransactionRunner, database)
-    registry.singleton(Embeddings, embeddings)
-    judge_http = build_judge_client(resolved, policy)
-    web_http = httpx.AsyncClient()
-    cost_ledger = CostLedger()
-    model_http = build_gateway_http_client(
-        resolved.llm.base_url, policy.gateway.request_timeout_seconds, cost_ledger
-    )
-    stream = create_valkey(resolved.stream)
-    versions = registry.get(PromptVersionDao)
-    languages = {
-        language: (
-            bundle,
-            build_prompts(
-                versions, bundle.prompt_fallbacks, prefix="en:" if language is Language.EN else ""
-            ),
+    runtime = Runtime(settings or Settings.from_env(), policies, meeting_request=meeting_request)
+    async with AsyncExitStack() as stack:
+        for stage in runtime.stages:
+            await stack.enter_async_context(stage())
+        yield runtime.assembled
+
+
+class Runtime:
+    """기동과 종료를 순서 있는 단계로 나눕니다. 단계끼리 넘기는 것은 이 객체가 듭니다.
+
+    로그 설정은 여기서 하지 않습니다. 단계는 lifespan 에서 열리는데 그때는 uvicorn 이 이미
+    기동 로그를 찍었습니다. 진입점(`heymoa/main.py`)이 import 시점에 겁니다.
+    """
+
+    def __init__(
+        self,
+        settings: Settings,
+        policies: Policies | None = None,
+        *,
+        meeting_request: MeetingRequestParser | None = None,
+    ) -> None:
+        self._settings = settings
+        self._policies = policies
+        self._meeting_request = meeting_request
+        self._live_workers: Callable[[], Sequence[tuple[_Worker, str]]] = list
+        self._queue: _Worker | None = None
+        self._sweep: _Worker | None = None
+        self._consumers: list[AnalysisQueueConsumer] = []
+
+    @property
+    def stages(self) -> tuple[Stage, ...]:
+        return (
+            self.secrets,
+            self.connections,
+            self.checks,
+            self.shared,
+            self.services,
+            self.meeting_analysis,
+            self.live,
+            self.deletion,
+            self.workers,
         )
-        for language, bundle in bundles.items()
-    }
-    prompts = languages[Language.KO][1]
-    live: tuple[asyncio.Task[None], ...] = ()
-    queue: asyncio.Task[None] | None = None
-    sweep: asyncio.Task[None] | None = None
-    consumers: list[tuple[AnalysisQueueConsumer, asyncio.Task[None]]] = []
-    # 모든 lane 이 한 루프를 나눠 쓰므로 루프 지연은 어느 배포에서나 잽니다. 분석 큐 받기도 이것을 봅니다.
-    lag_monitor = LoopLagMonitor(
-        resolved.runtime.analysis_intake_max_loop_lag_seconds,
-        report_lag=LoopLagObserver().report_lag,
-    )
-    lag = _spawn(lag_monitor.run(), "loop-lag")
-    try:
-        checkpointer = registry.get(PgCheckpointSaver)
-        logger.info("조립을 마쳤습니다: db=%s", build_host_of(resolved.database.url))
-        tokenizer = TiktokenCodec()
-        await _verify_standard(resolved, policy, embeddings)
-        models = build_models(resolved, policy, model_http, cost_ledger)
-        webs = {
+
+    @asynccontextmanager
+    async def secrets(self) -> AsyncIterator[None]:
+        """설정과 언어별 정책을 읽습니다."""
+        self._bundles = _policy_languages(
+            self._policies, self._settings.runtime.policy_manifest_path
+        )
+        self._policy = self._bundles[Language.KO]
+        yield
+
+    @asynccontextmanager
+    async def connections(self) -> AsyncIterator[None]:
+        """외부 의존성을 열고, 닫을 때 연 순서대로 닫습니다.
+
+        임베딩·판정·웹 검색 요청은 벌마다 풀을 만들어서 여기서 한 벌씩 엽니다. DB 관문과 임베딩
+        원천은 레지스트리에 하나씩 두고, 저장소는 이 둘을 `Annotated[…, Inject]` 로 받습니다.
+        """
+        settings, policy = self._settings, self._policy
+        database = TransactionRunner(
+            create_engine(settings.database.url, echo=settings.database.echo),
+            OtelTransactionMetrics(),
+        )
+        self._server = build_server_client(settings.server)
+        embedding_http, embedding_sync_http = httpx.AsyncClient(), httpx.Client()
+        self._embeddings = build_embeddings_source(
+            settings, policy, http=embedding_http, sync_http=embedding_sync_http
+        )
+        self._registry = Registry()
+        self._registry.singleton(TransactionRunner, database)
+        self._registry.singleton(Embeddings, self._embeddings)
+        self._judge_http = build_judge_client(settings, policy)
+        self._web_http = httpx.AsyncClient()
+        self._cost_ledger = CostLedger()
+        self._model_http = build_gateway_http_client(
+            settings.llm.base_url, policy.gateway.request_timeout_seconds, self._cost_ledger
+        )
+        self._stream = create_valkey(settings.stream)
+        try:
+            yield
+        finally:
+            await self._server.aclose()
+            await embedding_http.aclose()
+            await self._web_http.aclose()
+            await self._model_http.aclose()
+            embedding_sync_http.close()  # noqa: ASYNC212
+            if self._judge_http is not None:
+                await self._judge_http.aclose()
+            await self._stream.aclose()
+            database.engine.dispose()
+
+    @asynccontextmanager
+    async def checks(self) -> AsyncIterator[None]:
+        """설정이 게이트웨이와 맞는지 봅니다. 어긋나면 여기서 기동이 끝납니다."""
+        self._checkpointer = self._registry.get(PgCheckpointSaver)
+        logger.info("조립을 마쳤습니다: db=%s", build_host_of(self._settings.database.url))
+        await _verify_standard(self._settings, self._policy, self._embeddings)
+        yield
+
+    @asynccontextmanager
+    async def shared(self) -> AsyncIterator[None]:
+        """lane 들이 함께 쓰는 프롬프트·모델·웹 검색을 한 번씩 만듭니다."""
+        settings, policy = self._settings, self._policy
+        versions = self._registry.get(PromptVersionDao)
+        self._languages = {
+            language: (
+                bundle,
+                build_prompts(
+                    versions,
+                    bundle.prompt_fallbacks,
+                    prefix="en:" if language is Language.EN else "",
+                ),
+            )
+            for language, bundle in self._bundles.items()
+        }
+        self._prompts = self._languages[Language.KO][1]
+        self._tokenizer = TiktokenCodec()
+        self._models = build_models(settings, policy, self._model_http, self._cost_ledger)
+        self._webs: dict[Language, WebSearch] = {
             language: GatewayWebSearch(
-                web_http,
+                self._web_http,
                 bundle.chat.web_search,
-                base_url=resolved.llm.base_url,
-                api_key=resolved.llm.api_key.get_secret_value(),
+                base_url=settings.llm.base_url,
+                api_key=settings.llm.api_key.get_secret_value(),
                 prompts=source,
                 providers=bundle.gateway.allowed_providers,
             )
-            for language, (bundle, source) in languages.items()
+            for language, (bundle, source) in self._languages.items()
         }
-        assembled = assemble(
-            resolved,
+        self._lag_monitor = LoopLagMonitor(
+            settings.runtime.analysis_intake_max_loop_lag_seconds,
+            report_lag=LoopLagObserver().report_lag,
+        )
+        yield
+
+    @asynccontextmanager
+    async def services(self) -> AsyncIterator[None]:
+        """웹과 워커가 쓰는 서비스를 엮습니다. lane 별로 나누기 전까지 한 자리에서 엮습니다."""
+        settings, policy = self._settings, self._policy
+        self.assembled = assemble(
+            settings,
             policy,
-            registry,
-            server,
-            checkpointer,
-            prompts,
-            tokenizer,
-            stream,
-            models,
-            embeddings=embeddings,
-            languages=languages,
-            webs=webs,
-            web=webs[Language.KO],
+            self._registry,
+            self._server,
+            self._checkpointer,
+            self._prompts,
+            self._tokenizer,
+            self._stream,
+            self._models,
+            embeddings=self._embeddings,
+            languages=self._languages,
+            webs=self._webs,
+            web=self._webs[Language.KO],
             titles=GatewayChatTitles(
-                web_http,
+                self._web_http,
                 policy.chat.title,
-                base_url=resolved.llm.base_url,
-                api_key=resolved.llm.api_key.get_secret_value(),
-                prompts=prompts,
+                base_url=settings.llm.base_url,
+                api_key=settings.llm.api_key.get_secret_value(),
+                prompts=self._prompts,
                 providers=policy.gateway.allowed_providers,
             ),
         )
+        yield
 
-        def live_workers() -> list[tuple[_Worker, str]]:
-            nudges = LiveNudges()
-            dispatch = live_dispatch(
-                resolved,
-                policy,
-                server,
-                assembled.context_classifier,
-                tokenizer,
-                registry=registry,
-                judge_client=judge_http,
-                nudges=nudges,
-            )
-            indexer = live_index(policy, server, registry=registry, nudges=nudges)
-            link = live_link(
-                resolved,
-                policy,
-                server,
-                models,
-                prompts,
-                checkpointer,
-                registry=registry,
-                nudges=nudges,
-                languages=languages,
-            )
-            return [
-                (dispatch, "live-dispatch"),
-                (indexer, "live-index"),
-                (link, "live-link"),
-            ]
-
-        live = _start_live_lane(resolved.runtime, live_workers)
-        if resolved.runtime.queue_consumer_enabled:
-            queue = _spawn(queue_consumer(resolved, policy, registry, server).run(), "queue")
-            sweep = _spawn(deleted_note_sweep(registry).run(), "deleted-note-sweep")
-        origins = assembled.callback_origins
-        if resolved.runtime.analysis_consumer_enabled:
-            if meeting_request is None:
-                raise ValueError("분석 큐를 켜려면 요청 스키마가 필요합니다")
-            parse_meeting = meeting_request
-            meeting = meeting_queue_consumer(
-                resolved,
-                policy,
-                server,
-                assembled.meeting_analysis,
+    @asynccontextmanager
+    async def meeting_analysis(self) -> AsyncIterator[None]:
+        """분석 큐 소비자를 만듭니다. 띄우는 것은 `workers` 단계입니다."""
+        if not self._settings.runtime.analysis_consumer_enabled:
+            yield
+            return
+        if self._meeting_request is None:
+            raise ValueError("분석 큐를 켜려면 요청 스키마가 필요합니다")
+        parse_meeting = self._meeting_request
+        origins = self.assembled.callback_origins
+        self._consumers.append(
+            meeting_queue_consumer(
+                self._settings,
+                self._policy,
+                self._server,
+                self.assembled.meeting_analysis,
                 lambda body: parse_meeting(body, origins),
                 origins.target_for,
-                lag_monitor,
-                models,
-                prompts,
+                self._lag_monitor,
+                self._models,
+                self._prompts,
             )
-            consumers.append((meeting, _spawn_consumer(meeting, "analysis-queue")))
+        )
+        yield
+
+    @asynccontextmanager
+    async def live(self) -> AsyncIterator[None]:
+        """실시간 lane 워커 셋을 만드는 법을 정합니다. 꺼져 있으면 `workers` 단계가 부르지 않습니다."""
+        self._live_workers = self._build_live_workers
+        yield
+
+    def _build_live_workers(self) -> list[tuple[_Worker, str]]:
+        settings, policy, server, registry = (
+            self._settings,
+            self._policy,
+            self._server,
+            self._registry,
+        )
+        nudges = LiveNudges()
+        dispatch = live_dispatch(
+            settings,
+            policy,
+            server,
+            self.assembled.context_classifier,
+            self._tokenizer,
+            registry=registry,
+            judge_client=self._judge_http,
+            nudges=nudges,
+        )
+        indexer = live_index(policy, server, registry=registry, nudges=nudges)
+        link = live_link(
+            settings,
+            policy,
+            server,
+            self._models,
+            self._prompts,
+            self._checkpointer,
+            registry=registry,
+            nudges=nudges,
+            languages=self._languages,
+        )
+        return [(dispatch, "live-dispatch"), (indexer, "live-index"), (link, "live-link")]
+
+    @asynccontextmanager
+    async def deletion(self) -> AsyncIterator[None]:
+        """일반 큐 소비자와 삭제 노트 sweep 을 만듭니다."""
+        if self._settings.runtime.queue_consumer_enabled:
+            self._queue = queue_consumer(self._settings, self._policy, self._registry, self._server)
+            self._sweep = deleted_note_sweep(self._registry)
+        yield
+
+    @asynccontextmanager
+    async def workers(self) -> AsyncIterator[None]:
+        """만든 워커를 띄우고, 닫을 때 분석 큐는 마감을 기다리고 나머지는 끕니다.
+
+        모든 lane 이 한 루프를 나눠 쓰므로 루프 지연은 어느 배포에서나 잽니다. 분석 큐 받기도
+        이것을 봅니다.
+        """
+        lag = _spawn(self._lag_monitor.run(), "loop-lag")
+        live = _start_live_lane(self._settings.runtime, self._live_workers)
+        queue = None if self._queue is None else _spawn(self._queue.run(), "queue")
+        sweep = None if self._sweep is None else _spawn(self._sweep.run(), "deleted-note-sweep")
+        consumers = [
+            (consumer, _spawn_consumer(consumer, "analysis-queue")) for consumer in self._consumers
+        ]
         if consumers:
-            assembled = replace(assembled, stop_intake=partial(_stop_intake, consumers))
-        yield assembled
-    finally:
-        await _stop_workers(consumers, *live, queue, sweep, lag)
-        await server.aclose()
-        await embedding_http.aclose()
-        await web_http.aclose()
-        await model_http.aclose()
-        embedding_sync_http.close()  # noqa: ASYNC212 — 요청을 안 보낸 풀이라 닫을 연결이 없습니다
-        if judge_http is not None:
-            await judge_http.aclose()
-        # 도는 턴은 lifespan 이 여기 오기 전에 드레인했습니다. 남은 것이 없어야 닫습니다.
-        await stream.aclose()
-        database.engine.dispose()
+            self.assembled = replace(self.assembled, stop_intake=partial(_stop_intake, consumers))
+        try:
+            yield
+        finally:
+            await _stop_workers(consumers, *live, queue, sweep, lag)
 
 
 def build_models(
