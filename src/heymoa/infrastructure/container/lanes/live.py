@@ -161,7 +161,7 @@ def live_dispatch(
     lane = policies.lane
     remote = HttpLiveClient(server, policies.live.max_context_segments)
     judge = _judge(policies, judge_client)
-    index = registry.get(ProposalIndexDao, revival_batches=policies.indexing.revival_batches)
+    index = registry.create(ProposalIndexDao, revival_batches=policies.indexing.revival_batches)
     endpoints = (
         registry.get(RelationProgressDao) if settings.runtime.live_relations_enabled else None
     )
@@ -266,7 +266,7 @@ def live_link(
     relation_steps = RelationLinkSteps(
         remote,
         texts,
-        registry.get(ProposalIndexDao, revival_batches=policies.indexing.revival_batches),
+        registry.create(ProposalIndexDao, revival_batches=policies.indexing.revival_batches),
         note_agendas,
         linkers[policies.language] if languages is None else ByLanguageRelationLinker(linkers),
         registry.get(RelationProgressDao),
@@ -299,7 +299,7 @@ def live_index(
     """실시간 cycle 밖에서 색인을 따라잡는 작업입니다. 서버에는 끝난 회의에만 한 번 묻습니다."""
     nudges = nudges or LiveNudges()
     progress = registry.get(LiveIndexDao)
-    index = registry.get(ProposalIndexDao, revival_batches=policies.indexing.revival_batches)
+    index = registry.create(ProposalIndexDao, revival_batches=policies.indexing.revival_batches)
     service = LiveIndexService(
         HttpLiveClient(server, policies.live.max_context_segments),
         progress,

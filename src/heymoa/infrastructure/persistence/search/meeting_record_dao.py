@@ -5,7 +5,7 @@
 
 import json
 from collections.abc import Sequence
-from typing import Annotated, Any, cast
+from typing import Any, cast
 
 from pgvector.sqlalchemy import Vector
 from sqlalchemy import Table, Text, bindparam, case, func, null, select, tuple_, update
@@ -17,7 +17,7 @@ from heymoa.application.identifiers.tsid import Tsid, parse_tsid
 from heymoa.application.interfaces.meeting_record_index import MeetingRecordIndexRepository
 from heymoa.domain.exceptions import SearchUnavailableError
 from heymoa.infrastructure.error_mapping import error_mapped
-from heymoa.infrastructure.injection import Inject, component
+from heymoa.infrastructure.injection import Injected, component
 from heymoa.infrastructure.persistence.database.base_dao import BaseDao, transactional
 from heymoa.infrastructure.persistence.database.transaction import READ_ONLY, current_session
 from heymoa.infrastructure.persistence.database.transaction_runner import TransactionRunner
@@ -40,8 +40,8 @@ _VERSION = MeetingRecordVersionRecord
 class MeetingRecordDao(BaseDao, MeetingRecordIndexRepository):
     def __init__(
         self,
-        database: Annotated[TransactionRunner, Inject],
-        embeddings: Annotated[Embeddings, Inject],
+        database: Injected[TransactionRunner],
+        embeddings: Injected[Embeddings],
         embedding_batch: int,
     ) -> None:
         super().__init__(database)

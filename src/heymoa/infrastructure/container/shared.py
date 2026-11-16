@@ -188,7 +188,7 @@ def policy_languages(
 def build_knowledge_index(policies: Policies, registry: Registry) -> MeasuredProjectKnowledgeIndex:
     """승인 항목 색인입니다. 회의 분석의 프로젝트 대비가 채우고, 채팅의 승인 지식 한 걸음이 읽습니다."""
     return MeasuredProjectKnowledgeIndex(
-        registry.get(
+        registry.create(
             ProjectKnowledgeDao,
             embedding_batch=policies.meeting_analysis.project_candidates.index_embedding_batch,
         ),
@@ -217,7 +217,7 @@ def build_knowledge_sync(
 
 def build_meeting_record_index(policies: Policies, registry: Registry) -> MeetingRecordDao:
     """회의록 항목 색인입니다(APP-1462). 회의 승인 사건이 채우고, 외부 에이전트 검색이 읽습니다."""
-    return registry.get(
+    return registry.create(
         MeetingRecordDao,
         embedding_batch=policies.meeting_analysis.project_candidates.index_embedding_batch,
     )

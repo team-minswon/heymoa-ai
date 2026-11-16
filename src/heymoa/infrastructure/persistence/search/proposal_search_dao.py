@@ -6,7 +6,6 @@
 
 from collections.abc import Sequence
 from functools import partial
-from typing import Annotated
 
 from sqlalchemy import Select, func, select
 
@@ -15,7 +14,7 @@ from heymoa.application.services.rank_fusion import fuse_lists
 from heymoa.domain.exceptions import SearchUnavailableError
 from heymoa.domain.value_objects.search import NoteScopeVo
 from heymoa.infrastructure.error_mapping import error_mapped
-from heymoa.infrastructure.injection import Inject, component
+from heymoa.infrastructure.injection import Injected, component
 from heymoa.infrastructure.persistence.database.base_dao import BaseDao, transactional
 from heymoa.infrastructure.persistence.database.transaction import (
     READ_ONLY,
@@ -35,8 +34,8 @@ _PROPOSAL = ProposalIndexRecord
 class ProposalSearchDao(BaseDao, ProposalReader):
     def __init__(
         self,
-        database: Annotated[TransactionRunner, Inject],
-        embeddings: Annotated[Embeddings, Inject],
+        database: Injected[TransactionRunner],
+        embeddings: Injected[Embeddings],
         threshold: float,
     ) -> None:
         """`threshold` 는 표면 축이 걸어 줄 최소 유사도입니다. 전사 검색의 트라이그램 문턱을 같이 씁니다."""

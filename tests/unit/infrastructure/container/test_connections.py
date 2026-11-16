@@ -5,6 +5,7 @@ from typing import Any
 import httpx
 import pytest
 
+from heymoa.infrastructure import injection
 from heymoa.infrastructure.container import connections as module
 from heymoa.infrastructure.container.config import Settings
 from heymoa.infrastructure.policies.loading import load_policies
@@ -35,6 +36,7 @@ class _Opened:
         self.embedding_http: httpx.AsyncClient | None = None
         monkeypatch.setattr(module, "create_engine", lambda *_, **__: self.engine)
         monkeypatch.setattr(module, "TransactionRunner", lambda *_: object())
+        monkeypatch.setattr(injection, "_COMPONENTS", [])
         monkeypatch.setattr(module, "build_embeddings_source", self._embeddings)
         monkeypatch.setattr(module, "build_judge_client", lambda *_: None)
         monkeypatch.setattr(module, "create_valkey", lambda _: self.stream)

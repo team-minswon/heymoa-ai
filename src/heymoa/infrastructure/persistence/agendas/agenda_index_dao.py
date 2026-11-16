@@ -2,7 +2,6 @@
 
 import logging
 from dataclasses import asdict, dataclass
-from typing import Annotated
 
 from sqlalchemy import delete, exists, select, update
 from sqlalchemy.dialects.postgresql import insert
@@ -13,7 +12,7 @@ from heymoa.application.interfaces.agendas import AgendaIndex, AgendaReader, Fou
 from heymoa.domain.exceptions import SearchUnavailableError
 from heymoa.domain.value_objects.search import NoteScopeVo
 from heymoa.infrastructure.error_mapping import error_mapped
-from heymoa.infrastructure.injection import Inject, component
+from heymoa.infrastructure.injection import Injected, component
 from heymoa.infrastructure.persistence.agendas.records import (
     AgendaIndexRecord,
     AgendaSettleProgressRecord,
@@ -38,8 +37,8 @@ _PROGRESS = AgendaSettleProgressRecord
 class AgendaIndexDao(BaseDao, AgendaIndex, AgendaReader):
     def __init__(
         self,
-        database: Annotated[TransactionRunner, Inject],
-        embeddings: Annotated[Embeddings, Inject],
+        database: Injected[TransactionRunner],
+        embeddings: Injected[Embeddings],
     ) -> None:
         super().__init__(database)
         self._embeddings = embeddings

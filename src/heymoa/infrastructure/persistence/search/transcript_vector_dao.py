@@ -1,5 +1,4 @@
 from collections.abc import Sequence
-from typing import Annotated
 
 from sqlalchemy import func, select
 
@@ -7,7 +6,7 @@ from heymoa.application.interfaces.transcript_search import RetrievedHitDto, Tra
 from heymoa.application.policies.retrieval import RetrievalChannel
 from heymoa.domain.value_objects.search import NoteScopeVo, SearchHitVo
 from heymoa.infrastructure.error_mapping import error_mapped
-from heymoa.infrastructure.injection import Inject, component
+from heymoa.infrastructure.injection import Injected, component
 from heymoa.infrastructure.persistence.database.base_dao import BaseDao, transactional
 from heymoa.infrastructure.persistence.database.transaction import (
     READ_ONLY,
@@ -29,8 +28,8 @@ class TranscriptVectorDao(BaseDao, TranscriptReader):
 
     def __init__(
         self,
-        database: Annotated[TransactionRunner, Inject],
-        embeddings: Annotated[Embeddings, Inject],
+        database: Injected[TransactionRunner],
+        embeddings: Injected[Embeddings],
     ) -> None:
         super().__init__(database)
         self._embeddings = embeddings
