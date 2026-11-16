@@ -9,9 +9,9 @@ from heymoa.application.policies.callback import CallbackTarget
 from heymoa.infrastructure.server import INTERNAL_TOKEN_HEADER
 from heymoa.infrastructure.server.callback_rejection import (
     close_on_final_rejection,
-    error_code,
     is_retryable_conflict,
 )
+from heymoa.infrastructure.server.schemas.envelope import error_code
 from heymoa.infrastructure.server.schemas.meeting_callback import MeetingAnalysisCallback
 
 __all__ = ["HttpMeetingResultNotifier"]
