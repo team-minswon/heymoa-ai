@@ -1,28 +1,22 @@
 """후보와 배치를 색인하는 쪽입니다. 세 축이 읽는 것이 여기 쌓입니다."""
 
 from collections.abc import Sequence
-from typing import Any, cast
+from typing import Any
 
-from pgvector.sqlalchemy import Vector
 from sqlalchemy import (
     Select,
-    Table,
     Text,
     Update,
     and_,
-    any_,
     bindparam,
-    case,
     exists,
     func,
-    literal,
     null,
     or_,
     select,
     union,
-    update,
 )
-from sqlalchemy.dialects.postgresql import ARRAY, JSONB, Insert, insert
+from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.orm import aliased
 
 from heymoa.application.dto.live.proposal import ProposalDto
@@ -37,7 +31,6 @@ from heymoa.application.interfaces.proposal_index import (
     ShortlistQueryDto,
 )
 from heymoa.domain.value_objects.proposal import ProposalStatus
-from heymoa.domain.value_objects.unit_kind import UnitKind
 from heymoa.infrastructure.failures import is_rejection
 from heymoa.infrastructure.injection import Injected, component
 from heymoa.infrastructure.llm.failures import FailureKind, translate
@@ -50,23 +43,29 @@ from heymoa.infrastructure.persistence.database.transaction import (
 from heymoa.infrastructure.persistence.database.transaction_runner import TransactionRunner
 from heymoa.infrastructure.persistence.deletion.records import DeletedNoteRecord
 from heymoa.infrastructure.persistence.search.embeddings import (
-    DIMENSIONS,
     Embeddings,
     EmbeddingStatus,
 )
 from heymoa.infrastructure.persistence.search.note_lock import lock_note
+from heymoa.infrastructure.persistence.search.proposal_index_statements import (
+    PROPOSAL,
+    UNIT,
+    UNITS,
+    abandon,
+    abandon_candidate,
+    link_batch,
+    proposal_values,
+    revived_query,
+    save_candidate_embedding,
+    save_unit_embedding,
+    upsert_statement,
+)
 from heymoa.infrastructure.persistence.search.records import (
     ProposalIndexRecord,
-    TranscriptUnitRecord,
 )
 
 __all__ = ["ProposalIndexDao"]
 
-_PROPOSAL = ProposalIndexRecord
-_UNIT = TranscriptUnitRecord
-_PROPOSALS = cast(Table, ProposalIndexRecord.__table__)
-_UNITS = cast(Table, TranscriptUnitRecord.__table__)
-_ABANDONED_MARK = "embedding_abandoned"
 """되돌린 옛 앱은 상태 컬럼이 아니라 metadata 의 이 표식으로 포기를 읽습니다. 상태와 같이
 움직여야 롤백한 앱이 되살아난 명제를 영영 안 임베딩하는 일이 없습니다(0010·0011 downgrade 와 같은 키)."""
 
@@ -92,22 +91,22 @@ class ProposalIndexDao(BaseDao, ProposalIndexWriter, ProposalIndexReader):
         않습니다(0021). 그 둘이 값을 하는 회의 **간** 검색은 `transcripts` tool 의 경로입니다.
         """
         note_id = str(probe.note_id)
-        surface = func.similarity(_PROPOSAL.content, probe.text)
+        surface = func.similarity(PROPOSAL.content, probe.text)
         if not probe.embedding:
-            statement: Select[Any] = select(_PROPOSAL.candidate_id, surface, null(), null()).where(
-                _PROPOSAL.note_id == note_id
+            statement: Select[Any] = select(PROPOSAL.candidate_id, surface, null(), null()).where(
+                PROPOSAL.note_id == note_id
             )
         else:
-            revived = _revived(note_id, list(probe.embedding), self._revival_batches)
+            revived = revived_query(note_id, list(probe.embedding), self._revival_batches)
             statement = (
                 select(
-                    _PROPOSAL.candidate_id,
+                    PROPOSAL.candidate_id,
                     surface,
-                    1 - _PROPOSAL.embedding.cosine_distance(list(probe.embedding)),
+                    1 - PROPOSAL.embedding.cosine_distance(list(probe.embedding)),
                     revived.c.place,
                 )
-                .outerjoin(revived, revived.c.revived_id == _PROPOSAL.candidate_id)
-                .where(_PROPOSAL.note_id == note_id)
+                .outerjoin(revived, revived.c.revived_id == PROPOSAL.candidate_id)
+                .where(PROPOSAL.note_id == note_id)
             )
         return tuple(
             ProposalScoreDto(
@@ -199,8 +198,8 @@ class ProposalIndexDao(BaseDao, ProposalIndexWriter, ProposalIndexReader):
             return
         known = dict(
             session.execute(
-                select(_PROPOSAL.candidate_id, _PROPOSAL.revision).where(
-                    _PROPOSAL.note_id == str(note_id)
+                select(PROPOSAL.candidate_id, PROPOSAL.revision).where(
+                    PROPOSAL.note_id == str(note_id)
                 )
             )
             .tuples()
@@ -209,11 +208,11 @@ class ProposalIndexDao(BaseDao, ProposalIndexWriter, ProposalIndexReader):
         changed = [p for p in proposals if known.get(str(p.id), -1) < p.revision]
         if not changed:
             return
-        session.execute(_upsert_statement(), [_proposal_values(note_id, p) for p in changed])
+        session.execute(upsert_statement(), [proposal_values(note_id, p) for p in changed])
         fresh = [p for p in changed if str(p.id) not in known]
         if fresh:
             session.execute(
-                _link_batch(str(note_id)),
+                link_batch(str(note_id)),
                 [{"proposal": str(p.id), "created": p.created_sequence} for p in fresh],
             )
 
@@ -222,8 +221,8 @@ class ProposalIndexDao(BaseDao, ProposalIndexWriter, ProposalIndexReader):
         """임베딩을 안 산 행이 있는 회의입니다. 두 테이블의 `*_embedding_pending` 부분 색인을 탑니다."""
         pending = EmbeddingStatus.PENDING
         statement = union(
-            select(_PROPOSAL.note_id).where(fixed(_PROPOSAL.embedding_status, pending)),
-            select(_UNIT.note_id).where(fixed(_UNIT.embedding_status, pending)),
+            select(PROPOSAL.note_id).where(fixed(PROPOSAL.embedding_status, pending)),
+            select(UNIT.note_id).where(fixed(UNIT.embedding_status, pending)),
         ).limit(limit)
         return tuple(parse_tsid(note_id) for note_id in current_session().scalars(statement))
 
@@ -266,8 +265,8 @@ class ProposalIndexDao(BaseDao, ProposalIndexWriter, ProposalIndexReader):
         candidate_rows: list[dict[str, Any]],
         unit_rows: list[dict[str, Any]],
     ) -> bool:
-        _write_rows(_save_candidate_embedding(), candidate_rows)
-        _write_rows(_save_unit_embedding(), unit_rows)
+        _write_rows(save_candidate_embedding(), candidate_rows)
+        _write_rows(save_unit_embedding(), unit_rows)
         # **쓴 뒤에 남은 것을 직접 봅니다.** 채운 개수로 대신하면 provider 가 짧게
         # 답한 만큼이 "채울 것 없음" 으로 읽혀 그 행이 영영 안 채워집니다.
         return _has_pending(note_id)
@@ -322,10 +321,10 @@ class ProposalIndexDao(BaseDao, ProposalIndexWriter, ProposalIndexReader):
         rejected: dict[bool, list[dict[str, Any]]],
     ) -> None:
         """표별로 묶습니다. 질의 수가 행 수에 안 비례해야 합니다 — 넷으로 고정입니다."""
-        _write_rows(_save_candidate_embedding(), embedded[True])
-        _write_rows(_save_unit_embedding(), embedded[False])
-        _write_rows(_abandon_candidate(), rejected[True])
-        _write_rows(_abandon(_UNITS, _UNITS.c.id), rejected[False])
+        _write_rows(save_candidate_embedding(), embedded[True])
+        _write_rows(save_unit_embedding(), embedded[False])
+        _write_rows(abandon_candidate(), rejected[True])
+        _write_rows(abandon(UNITS, UNITS.c.id), rejected[False])
 
     def _embedding_values(self, vector: Sequence[float]) -> dict[str, Any]:
         return {"vector": list(vector), "model": self._embeddings.model}
@@ -346,9 +345,9 @@ class ProposalIndexDao(BaseDao, ProposalIndexWriter, ProposalIndexReader):
         note = str(note_id)
         pending = EmbeddingStatus.PENDING
         candidates = session.execute(
-            select(_PROPOSAL.candidate_id, _PROPOSAL.content)
-            .where(_PROPOSAL.note_id == note, fixed(_PROPOSAL.embedding_status, pending))
-            .order_by(_PROPOSAL.candidate_id)
+            select(PROPOSAL.candidate_id, PROPOSAL.content)
+            .where(PROPOSAL.note_id == note, fixed(PROPOSAL.embedding_status, pending))
+            .order_by(PROPOSAL.candidate_id)
             .limit(limit)
         ).tuples()
         found = list(candidates)
@@ -356,37 +355,12 @@ class ProposalIndexDao(BaseDao, ProposalIndexWriter, ProposalIndexReader):
         if remaining <= 0:
             return found, []
         units = session.execute(
-            select(_UNIT.id, _UNIT.text)
-            .where(_UNIT.note_id == note, fixed(_UNIT.embedding_status, pending))
-            .order_by(_UNIT.id)
+            select(UNIT.id, UNIT.text)
+            .where(UNIT.note_id == note, fixed(UNIT.embedding_status, pending))
+            .order_by(UNIT.id)
             .limit(remaining)
         ).tuples()
         return found, list(units)
-
-
-def _revived(note_id: str, vector: list[float], batches: int) -> Any:
-    """질의와 가장 가까운 배치 `batches` 개에서 태어난 후보와, 그 배치의 가까운 순위입니다."""
-    distance = _UNIT.embedding.cosine_distance(vector)
-    nearest = (
-        select(_UNIT.candidate_ids, func.row_number().over(order_by=distance).label("place"))
-        .where(
-            _UNIT.note_id == note_id,
-            fixed(_UNIT.kind, UnitKind.BATCH),
-            _UNIT.embedding.is_not(None),
-        )
-        .order_by(distance)
-        .limit(batches)
-        .cte("nearest")
-    )
-    revived_id = func.unnest(nearest.c.candidate_ids).column_valued(
-        "revived_id", joins_implicitly=True
-    )
-    return (
-        select(revived_id.label("revived_id"), func.min(nearest.c.place).label("place"))
-        .select_from(nearest)
-        .group_by(revived_id)
-        .cte("revived")
-    )
 
 
 def _has_pending(note_id: Tsid) -> bool:
@@ -394,74 +368,11 @@ def _has_pending(note_id: Tsid) -> bool:
     note, pending = str(note_id), EmbeddingStatus.PENDING
     statement = select(
         or_(
-            exists().where(_PROPOSAL.note_id == note, fixed(_PROPOSAL.embedding_status, pending)),
-            exists().where(_UNIT.note_id == note, fixed(_UNIT.embedding_status, pending)),
+            exists().where(PROPOSAL.note_id == note, fixed(PROPOSAL.embedding_status, pending)),
+            exists().where(UNIT.note_id == note, fixed(UNIT.embedding_status, pending)),
         )
     )
     return bool(current_session().scalar(statement))
-
-
-def _link_batch(note_id: str) -> Update:
-    """후보를 그것이 태어난 배치에 잇습니다.
-
-    **apply 응답이 `candidateIds` 를 안 줍니다.** 서버가 매긴 정본 id 는 스냅숏에 있고,
-    `createdSequence` 가 그 후보를 낳은 구간을 가리킵니다.
-    """
-    proposal = bindparam("proposal", type_=Text())
-    return (
-        update(_UNITS)
-        .where(
-            _UNITS.c.note_id == note_id,
-            # 여러 행을 한 번에 보내는 문장이라 값을 박아 넣을 수 없습니다. 회의 색인으로 찾습니다.
-            _UNITS.c.kind == UnitKind.BATCH.value,
-            bindparam("created").between(_UNITS.c.from_sequence, _UNITS.c.to_sequence),
-            ~(proposal == any_(_UNITS.c.candidate_ids)),
-        )
-        .values(candidate_ids=func.array_append(_UNITS.c.candidate_ids, proposal))
-    )
-
-
-def _save_candidate_embedding() -> Update:
-    """content 가 그 사이 바뀌었으면 안 씁니다. 옛 content 의 벡터를 물면 의미 축이 거짓입니다."""
-    return _save_embedding(_PROPOSALS, _PROPOSALS.c.candidate_id).where(
-        _PROPOSALS.c.content == bindparam("text")
-    )
-
-
-def _save_unit_embedding() -> Update:
-    return _save_embedding(_UNITS, _UNITS.c.id)
-
-
-def _save_embedding(table: Table, key: Any) -> Update:
-    return (
-        update(table)
-        .where(key == bindparam("key"))
-        .values(
-            embedding=bindparam("vector", type_=Vector(DIMENSIONS)),
-            embedding_model=bindparam("model"),
-            embedding_status=EmbeddingStatus.EMBEDDED,
-            metadata=table.c.metadata.op("-", return_type=JSONB)(_ABANDONED_MARK),
-        )
-    )
-
-
-def _abandon_candidate() -> Update:
-    """임베딩하던 동안 본문이 바뀌었으면 포기하지 않습니다. 새 본문은 다음 주기에 다시 임베딩합니다."""
-    return _abandon(_PROPOSALS, _PROPOSALS.c.candidate_id).where(
-        _PROPOSALS.c.content == bindparam("text")
-    )
-
-
-def _abandon(table: Table, key: Any) -> Update:
-    mark = func.jsonb_build_object(_ABANDONED_MARK, "provider_rejected")
-    return (
-        update(table)
-        .where(key == bindparam("key"))
-        .values(
-            embedding_status=EmbeddingStatus.ABANDONED,
-            metadata=table.c.metadata.op("||", return_type=JSONB)(mark),
-        )
-    )
 
 
 def _write_rows(statement: Update, rows: list[dict[str, Any]]) -> None:
@@ -490,54 +401,3 @@ def _is_retryable(error: BaseException) -> bool:
     if not isinstance(status, int):
         return True
     return not is_rejection(status)
-
-
-def _upsert_statement() -> Insert:
-    statement = insert(ProposalIndexRecord)
-    excluded = statement.excluded
-    unchanged = _PROPOSAL.content == excluded.content
-    return statement.on_conflict_do_update(
-        index_elements=[_PROPOSAL.candidate_id],
-        set_={
-            "content": excluded.content,
-            "revision": excluded.revision,
-            "kind": excluded.kind,
-            "status": excluded.status,
-            "close_reason": excluded.close_reason,
-            # content 가 그대로면 이미 산 벡터를 버리지 않습니다. 바뀌었으면 비워서
-            # 다음 주기가 새로 삽니다 — 옛 벡터를 물면 의미 축이 거짓말을 합니다.
-            # **포기한 후보도 그때 되살아납니다.** 초장문으로 거절당한 것이 정상 길이로
-            # AMEND 되면 새 본문은 새로 시도해야 합니다.
-            "embedding": case((unchanged, _PROPOSAL.embedding), else_=null()),
-            "embedding_model": case((unchanged, _PROPOSAL.embedding_model), else_=null()),
-            "embedding_status": case(
-                (unchanged, _PROPOSAL.embedding_status),
-                else_=literal(EmbeddingStatus.PENDING),
-            ),
-            _PROPOSALS.c.metadata: case(
-                (unchanged, _PROPOSALS.c.metadata),
-                else_=_PROPOSALS.c.metadata.op("-", return_type=JSONB)(_ABANDONED_MARK),
-            ),
-        },
-        # 늦게 닿은 낡은 판이 최신 본문과 산 벡터를 덮지 않습니다. 같은 판은 다시 써도 같습니다.
-        where=_PROPOSAL.revision <= excluded.revision,
-    )
-
-
-def _proposal_values(note_id: Tsid, proposal: ProposalDto) -> dict[str, Any]:
-    return {
-        "candidate_id": str(proposal.id),
-        "note_id": str(note_id),
-        "created_sequence": proposal.created_sequence,
-        "content": proposal.content,
-        "embedding": None,
-        "embedding_model": None,
-        "embedding_status": EmbeddingStatus.PENDING,
-        # 되돌린 옛 앱이 읽는 칸이고, 위 upsert 가 판 역행을 막는 데도 씁니다.
-        "revision": proposal.revision,
-        "kind": proposal.kind.value,
-        "status": (ProposalStatus.CLOSED if proposal.closed else ProposalStatus.OPEN).value,
-        # 스냅숏은 닫힌 사유를 안 싣습니다. 옛 앱은 이 칸을 읽기만 하고 판정에 안 씁니다.
-        "close_reason": None,
-        "attributes": {},
-    }
