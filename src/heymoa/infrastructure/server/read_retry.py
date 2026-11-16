@@ -45,7 +45,7 @@ async def _backoff(
 ) -> None:
     if policy is None:
         return
-    delay = min(policy.initial_backoff_seconds * 2 ** (attempt - 1), policy.max_backoff_seconds)
+    delay = policy.delay(attempt)
     logger.warning(
         "App Server 읽기 재시도: path=%s failure=%s attempt=%s max_attempts=%s",
         path,

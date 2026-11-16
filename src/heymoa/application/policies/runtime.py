@@ -2,6 +2,8 @@
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from heymoa.application.policies.retry import RetryPolicy
+
 __all__ = [
     "WRITE_PROTECT_SECONDS",
     "AnalysisQueuePolicy",
@@ -255,14 +257,8 @@ class IndexingPolicy(BaseModel):
     """
 
 
-class ServerReadRetryPolicy(BaseModel):
+class ServerReadRetryPolicy(RetryPolicy):
     """AI가 App Server 자료를 읽을 때의 제한 재시도 예산입니다."""
-
-    model_config = ConfigDict(frozen=True)
-
-    max_attempts: int = Field(gt=0)
-    initial_backoff_seconds: float = Field(ge=0)
-    max_backoff_seconds: float = Field(ge=0)
 
 
 class TurnHeartbeatPolicy(BaseModel):

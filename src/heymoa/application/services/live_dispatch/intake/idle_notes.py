@@ -99,7 +99,7 @@ def is_reawakened(candidate: DiscoveredNote, state: LiveNoteStateDto) -> bool:
         discovery is not None
         and progress is not None
         and progress.lane_status is LaneStatus.STOPPED_IDLE
-        and (discovery.meeting_ended or discovery.max_sequence > progress.watermark_sequence)
+        and (discovery.meeting_ended or discovery.has_new_since(progress.watermark_sequence))
     )
 
 
@@ -111,5 +111,5 @@ def _has_nothing_to_do(candidate: DiscoveredNote, state: LiveNoteStateDto) -> bo
         and progress.lane_status is LaneStatus.ACTIVE
         and state.attempt is None
         and not state.waiting_due
-        and (progress.is_complete() or discovery.max_sequence <= progress.watermark_sequence)
+        and (progress.is_complete() or not discovery.has_new_since(progress.watermark_sequence))
     )
