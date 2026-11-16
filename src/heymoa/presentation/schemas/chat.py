@@ -5,8 +5,9 @@
 """
 
 import logging
+from uuid import UUID
 
-from pydantic import AwareDatetime, ConfigDict, Field, model_validator
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validator
 
 from heymoa.application.dto.credentials import ToolCredentialsDto
 from heymoa.domain.entities.chat import MAX_SCOPE_ITEMS, ChatTurn
@@ -15,7 +16,7 @@ from heymoa.domain.value_objects.language import Language
 from heymoa.domain.value_objects.note_state import NoteState
 from heymoa.presentation.schemas.base import Wire
 
-__all__ = ["AgentChatMessageRequest", "ResolveToolApprovalRequest"]
+__all__ = ["AgentChatAccepted", "AgentChatMessageRequest", "ResolveToolApprovalRequest"]
 
 logger = logging.getLogger(__name__)
 
@@ -165,3 +166,16 @@ class ResolveToolApprovalRequest(AgentChatMessageRequest):
     )
 
     decision: ApprovalDecision
+
+
+class AgentChatAccepted(BaseModel):
+    heartbeat_supported: bool = Field(alias="heartbeatSupported")
+    heartbeat_token: UUID | None = Field(default=None, alias="heartbeatToken")
+
+    @classmethod
+    def from_token(cls, token: str | None) -> "AgentChatAccepted":
+        """하트비트 토큰이 있을 때만 하트비트를 지원한다고 알립니다."""
+        return cls(
+            heartbeatSupported=token is not None,
+            heartbeatToken=UUID(token) if token is not None else None,
+        )

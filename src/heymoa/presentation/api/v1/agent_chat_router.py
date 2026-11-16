@@ -6,15 +6,17 @@
 
 import logging
 from typing import Annotated, Any
-from uuid import UUID
 
 from fastapi import Depends, Path
-from pydantic import BaseModel, Field
 
 from heymoa.domain.value_objects.approval import ApprovalResolutionVo
 from heymoa.presentation.api.v1.router import internal_router
 from heymoa.presentation.dependencies import ChatDep, TurnRunServiceDep, check_internal_token
-from heymoa.presentation.schemas.chat import AgentChatMessageRequest, ResolveToolApprovalRequest
+from heymoa.presentation.schemas.chat import (
+    AgentChatAccepted,
+    AgentChatMessageRequest,
+    ResolveToolApprovalRequest,
+)
 from heymoa.presentation.schemas.errors import ErrorResponse
 
 __all__ = ["router"]
@@ -28,11 +30,6 @@ type ApprovalId = Annotated[str, Path(alias="approvalId", description="승인 id
 """경로는 계약이 camelCase로 고정했고 코드는 snake_case로 씁니다. 별칭이 그 사이를 잇습니다."""
 
 ACCEPTED = 202
-
-
-class AgentChatAccepted(BaseModel):
-    heartbeat_supported: bool = Field(alias="heartbeatSupported")
-    heartbeat_token: UUID | None = Field(default=None, alias="heartbeatToken")
 
 
 REFUSED: dict[int | str, dict[str, Any]] = {
@@ -70,10 +67,7 @@ async def send_message(
         chat_id=chat_id,
         language=payload.language,
     )
-    return AgentChatAccepted(
-        heartbeatSupported=token is not None,
-        heartbeatToken=UUID(token) if token is not None else None,
-    )
+    return AgentChatAccepted.from_token(token)
 
 
 @router.post(
@@ -114,7 +108,4 @@ async def resolve_approval(
     token = await turns.admit(
         events, turn_id=payload.turn_id, chat_id=chat_id, language=payload.language
     )
-    return AgentChatAccepted(
-        heartbeatSupported=token is not None,
-        heartbeatToken=UUID(token) if token is not None else None,
-    )
+    return AgentChatAccepted.from_token(token)
