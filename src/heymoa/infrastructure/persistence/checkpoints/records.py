@@ -8,7 +8,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from heymoa.infrastructure.persistence.database.columns import Base
 
-__all__ = ["CheckpointBlobRecord", "CheckpointRecord", "CheckpointWriteRecord"]
+__all__ = ["CheckpointBlobRecord", "CheckpointRecord", "CheckpointWriteRecord", "TurnFenceRecord"]
 
 
 class CheckpointRecord(Base):
@@ -52,3 +52,12 @@ class CheckpointWriteRecord(Base):
     type: Mapped[str | None] = mapped_column(Text)
     blob: Mapped[bytes] = mapped_column(LargeBinary)
     task_path: Mapped[str] = mapped_column(Text, default="")
+
+
+class TurnFenceRecord(Base):
+    """채팅마다 지금 실행을 소유한 토큰입니다."""
+
+    __tablename__ = "chat_turn_fences"
+
+    chat_id: Mapped[str] = mapped_column(Text, primary_key=True)
+    token: Mapped[str] = mapped_column(Text)

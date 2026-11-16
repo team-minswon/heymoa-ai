@@ -1,14 +1,14 @@
 """새 실행 등록과 체크포인트 쓰기를 같은 DB 행으로 직렬화합니다."""
 
-from sqlalchemy import Text, delete, event, select
+from sqlalchemy import delete, event, select
 from sqlalchemy.dialects.postgresql import insert
-from sqlalchemy.orm import Mapped, Session, mapped_column
+from sqlalchemy.orm import Session
 
 from heymoa.application.dto.turn_lease import CURRENT_TURN_LEASE, TurnLease
 from heymoa.domain.exceptions import DomainError
 from heymoa.infrastructure.injection import Injected, component
+from heymoa.infrastructure.persistence.checkpoints.records import TurnFenceRecord
 from heymoa.infrastructure.persistence.database.base_dao import BaseDao, transactional
-from heymoa.infrastructure.persistence.database.columns import Base
 from heymoa.infrastructure.persistence.database.transaction import current_session
 from heymoa.infrastructure.persistence.database.transaction_runner import TransactionRunner
 
@@ -23,13 +23,6 @@ _DELETED = "deleted"
 """삭제된 채팅의 펜스 토큰입니다. 실행 토큰(uuid4 hex)과 겹치지 않아 어느 실행도 소유자가 못 됩니다."""
 
 
-class _TurnFenceRecord(Base):
-    __tablename__ = "chat_turn_fences"
-
-    chat_id: Mapped[str] = mapped_column(Text, primary_key=True)
-    token: Mapped[str] = mapped_column(Text)
-
-
 @component
 class PgTurnFence(BaseDao):
     def __init__(self, database: Injected[TransactionRunner]) -> None:
@@ -38,13 +31,13 @@ class PgTurnFence(BaseDao):
     @transactional()
     def claim(self, lease: TurnLease) -> None:
         lease.require_live()
-        statement = insert(_TurnFenceRecord).values(chat_id=lease.chat_id, token=lease.token)
+        statement = insert(TurnFenceRecord).values(chat_id=lease.chat_id, token=lease.token)
         claimed = current_session().scalar(
             statement.on_conflict_do_update(
                 index_elements=["chat_id"],
                 set_={"token": statement.excluded.token},
-                where=_TurnFenceRecord.token != _DELETED,
-            ).returning(_TurnFenceRecord.chat_id)
+                where=TurnFenceRecord.token != _DELETED,
+            ).returning(TurnFenceRecord.chat_id)
         )
         if claimed is None:
             raise DomainError("삭제된 채팅이라 실행하지 않습니다")
@@ -60,9 +53,7 @@ def require_checkpoint_owner(thread_id: str) -> None:
         raise DomainError("실행 임대와 체크포인트 채팅이 다릅니다")
     session = current_session()
     owner = session.scalar(
-        select(_TurnFenceRecord.token)
-        .where(_TurnFenceRecord.chat_id == thread_id)
-        .with_for_update()
+        select(TurnFenceRecord.token).where(TurnFenceRecord.chat_id == thread_id).with_for_update()
     )
     if owner != lease.token:
         raise DomainError("새 채팅 실행이 체크포인트를 넘겨받았습니다")
@@ -81,12 +72,12 @@ def _require_checkpoint_lease(lease: TurnLease) -> None:
 
 
 def delete_checkpoint_owner(thread_id: str) -> None:
-    current_session().execute(delete(_TurnFenceRecord).where(_TurnFenceRecord.chat_id == thread_id))
+    current_session().execute(delete(TurnFenceRecord).where(TurnFenceRecord.chat_id == thread_id))
 
 
 def close_chat_fence(chat_id: str) -> None:
     """펜스를 삭제 표식으로 바꿉니다. 돌던 실행은 다음 체크포인트 쓰기에서, 새 실행은 `claim` 에서 멈춥니다."""
-    statement = insert(_TurnFenceRecord).values(chat_id=chat_id, token=_DELETED)
+    statement = insert(TurnFenceRecord).values(chat_id=chat_id, token=_DELETED)
     current_session().execute(
         statement.on_conflict_do_update(index_elements=["chat_id"], set_={"token": _DELETED})
     )
