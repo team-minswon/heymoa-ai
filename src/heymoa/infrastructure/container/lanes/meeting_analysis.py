@@ -84,6 +84,11 @@ from heymoa.infrastructure.server.meeting_notifier import HttpMeetingResultNotif
 from heymoa.infrastructure.server.meeting_requests import HttpMeetingAnalysisRequests
 from heymoa.infrastructure.server.note_reconnections import HttpNoteReconnectionRequests
 from heymoa.infrastructure.workers.queue_consumer import AnalysisQueueConsumer, IntakeGate
+from heymoa.infrastructure.workers.queue_events import (
+    parse_meeting_analysis_requested,
+    parse_note_reconnection_requested,
+    subscribe,
+)
 
 __all__ = [
     "MeetingAnalysisLane",
@@ -147,16 +152,22 @@ def meeting_queue_consumer(
     return AnalysisQueueConsumer(
         partial(build_async_sqs_client, settings.aws.region, policies.analysis_queue),
         settings.meeting_analysis.queue_name,
-        MeetingAnalysisQueueService(
-            HttpMeetingAnalysisRequests(server, parse), execution, callback_target
+        subscribe(
+            parse_meeting_analysis_requested,
+            MeetingAnalysisQueueService(
+                HttpMeetingAnalysisRequests(server, parse), execution, callback_target
+            ),
         ),
         workers=settings.meeting_analysis.workers,
         event_type="MEETING_ANALYSIS_REQUESTED",
         additional_handlers={
-            "NOTE_DELETION_RECONNECTION_REQUESTED": NoteReconnectionService(
-                HttpNoteReconnectionRequests(server),
-                LangChainNoteReconnector(policies.meeting_analysis, models, prompts),
-                policies.meeting_analysis.run_timeout_seconds,
+            "NOTE_DELETION_RECONNECTION_REQUESTED": subscribe(
+                parse_note_reconnection_requested,
+                NoteReconnectionService(
+                    HttpNoteReconnectionRequests(server),
+                    LangChainNoteReconnector(policies.meeting_analysis, models, prompts),
+                    policies.meeting_analysis.run_timeout_seconds,
+                ),
             ),
         },
         label="회의 분석",

@@ -28,6 +28,7 @@ from heymoa.infrastructure.persistence.search import (
     TranscriptIndexDao,
     TranscriptUnitDao,
 )
+from heymoa.infrastructure.workers.queue_events import parse_note_deleted, subscribe
 from tests.doubles.database import database_for
 
 NOTE = parse_tsid("0K9GVJT2C4Q3A")
@@ -78,7 +79,7 @@ class _Storage:
             await TranscriptUnitDao(self.database).save_batch(unit)
 
     async def delete(self) -> None:
-        await NoteDeletedHandler(DeletedNoteDao(self.database))(
+        await subscribe(parse_note_deleted, NoteDeletedHandler(DeletedNoteDao(self.database)))(
             {"noteId": str(NOTE), "deletedAt": "2026-10-19T00:00:00Z"}
         )
 
