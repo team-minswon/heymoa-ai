@@ -92,7 +92,7 @@ def _consumer(client: Any, handler: Any, *, label: str = "회의 분석") -> Any
 
 
 async def test_꺼질_때_채팅_턴이_없어도_처리_중인_회의_분석을_마치고_나머지를_끈다() -> None:
-    """lifespan 의 턴 드레인은 채팅만 기다립니다. 분석을 곧바로 취소하면 처음부터 다시 돕니다."""
+    """워커 단계의 턴 드레인은 채팅만 기다립니다. 분석을 곧바로 취소하면 처음부터 다시 돕니다."""
     from tests.unit.infrastructure.test_analysis_queue_consumer import (
         FakeSqs,
         Handler,
@@ -118,7 +118,7 @@ async def test_꺼질_때_채팅_턴이_없어도_처리_중인_회의_분석을
 
 
 async def test_분석_소비자가_먼저_끝난_뒤에도_나머지를_끄고_돌아온다() -> None:
-    """lifespan 의 stop_intake 로 소비자가 먼저 끝나면 컨테이너의 두 번째 stop() 이 아무것도 안 합니다."""
+    """워커 단계의 stop_intake 로 소비자가 먼저 끝나면 stop_workers 의 두 번째 stop() 이 아무것도 안 합니다."""
     from tests.unit.infrastructure.test_analysis_queue_consumer import FakeSqs, Handler, _settle
 
     client = FakeSqs()
@@ -178,3 +178,4 @@ def test_SQS_클라이언트_설정이_정책의_시한과_시도_횟수를_싣�
         queue.read_timeout_seconds,
         {"total_max_attempts": queue.max_attempts, "mode": "standard"},
     )
+
