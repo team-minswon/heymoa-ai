@@ -99,7 +99,6 @@ class LiveLane(Lane):
             policy,
             opened.server,
             shared.models,
-            shared.prompts,
             shared.checkpointer,
             registry=opened.registry,
             nudges=nudges,
@@ -193,17 +192,16 @@ def live_link(
     policies: Policies,
     server: httpx.AsyncClient,
     models: ModelRegistry,
-    prompts: PromptSource,
     checkpointer: PgCheckpointSaver,
     *,
     registry: Registry,
+    languages: Mapping[Language, tuple[Policies, PromptSource]],
     nudges: LiveNudges | None = None,
-    languages: Mapping[Language, tuple[Policies, PromptSource]] | None = None,
 ) -> LiveLinkWorker:
     """회의 중 연결(안건 ∥ 관계)입니다. 분류 cycle 밖에서 처리한 묶음 수와 임베딩을 보고 돕니다.
 
     관계 스위치가 꺼져 있으면 회의 끝에서도 관계 thread 를 돌리지 않고 안건만 돕니다.
-    한 언어만 조립하면 그 정책을 모든 노트 언어에 씁니다. 연결기도 그 언어 하나로 돕니다.
+    정산기와 연결기는 언어마다 한 벌이고 요청의 언어로 고릅니다.
     """
     nudges = nudges or LiveNudges()
     agendas = policies.agendas
@@ -212,7 +210,6 @@ def live_link(
     note_agendas = HttpNoteAgendas(server)
     queue = registry.get(LinkQueueDao)
     references = UnknownReferenceObserver()
-    choices = languages or {policies.language: (policies, prompts)}
 
     def settle(
         policy: Policies, source: PromptSource, spec: MeetingCall, call_site: str
@@ -229,11 +226,11 @@ def live_link(
 
     live_settlers = {
         language: settle(policy, source, policy.agendas.live, "live-agenda")
-        for language, (policy, source) in choices.items()
+        for language, (policy, source) in languages.items()
     }
     closing_settlers = {
         language: settle(policy, source, policy.agendas.closing, "live-agenda-close")
-        for language, (policy, source) in choices.items()
+        for language, (policy, source) in languages.items()
     }
     linkers: dict[Language, RelationLinker] = {
         language: LangChainRelationLinker(
@@ -244,28 +241,24 @@ def live_link(
             references,
             labels=policy.phrases if language is Language.EN else None,
         )
-        for language, (policy, source) in choices.items()
+        for language, (policy, source) in languages.items()
     }
     settlement = LiveAgendaSettlement(
         note_agendas,
         remote,
         texts,
-        live_settlers[policies.language]
-        if languages is None
-        else ByLanguageAgendaSettler(live_settlers),
-        closing_settlers[policies.language]
-        if languages is None
-        else ByLanguageAgendaSettler(closing_settlers),
+        ByLanguageAgendaSettler(live_settlers),
+        ByLanguageAgendaSettler(closing_settlers),
         registry.get(AgendaIndexDao),
         agendas,
     )
-    relations = {lang: choices.get(lang, (policies, prompts))[0].relations for lang in Language}
+    relations = {language: policy.relations for language, (policy, _) in languages.items()}
     relation_steps = RelationLinkSteps(
         remote,
         texts,
         registry.create(ProposalIndexDao, revival_batches=policies.indexing.revival_batches),
         note_agendas,
-        linkers[policies.language] if languages is None else ByLanguageRelationLinker(linkers),
+        ByLanguageRelationLinker(linkers),
         registry.get(RelationProgressDao),
         HttpRelationLedger(server, relations),
         queue,
