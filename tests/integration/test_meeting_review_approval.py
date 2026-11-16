@@ -20,6 +20,7 @@ from heymoa.infrastructure.persistence.database.transaction_runner import Transa
 from heymoa.infrastructure.persistence.search import MeetingRecordDao, ProjectKnowledgeDao
 from heymoa.infrastructure.server.meeting_records import HttpMeetingRecords
 from heymoa.infrastructure.server.project_knowledge import HttpProjectKnowledge
+from heymoa.infrastructure.workers.queue_events import parse_meeting_review_approved, subscribe
 from tests.doubles.assembly import FakeEmbeddings
 from tests.doubles.database import database_for
 
@@ -107,13 +108,16 @@ def _count(schema: str, table: str) -> int:
 
 def _handler(
     database: TransactionRunner, client: httpx.AsyncClient
-) -> tuple[MeetingReviewApprovedHandler, ProjectKnowledgeDao, MeetingRecordDao]:
+) -> tuple[Any, ProjectKnowledgeDao, MeetingRecordDao]:
     embeddings = FakeEmbeddings()
     knowledge = ProjectKnowledgeDao(database, embeddings, 64)
     records = MeetingRecordDao(database, embeddings, 64)
-    handler = MeetingReviewApprovedHandler(
-        ProjectIndexSyncService(HttpProjectKnowledge(client, "t"), knowledge, 3),
-        MeetingRecordIndexSyncService(HttpMeetingRecords(client, "t"), records, 3),
+    handler = subscribe(
+        parse_meeting_review_approved,
+        MeetingReviewApprovedHandler(
+            ProjectIndexSyncService(HttpProjectKnowledge(client, "t"), knowledge, 3),
+            MeetingRecordIndexSyncService(HttpMeetingRecords(client, "t"), records, 3),
+        ),
     )
     return handler, knowledge, records
 

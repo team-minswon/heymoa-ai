@@ -23,6 +23,13 @@ from heymoa.infrastructure.workers.deleted_note_sweep import (
     DeletedNoteSweepWorker,
 )
 from heymoa.infrastructure.workers.queue_consumer import SqsConsumer
+from heymoa.infrastructure.workers.queue_events import (
+    parse_chat_deleted,
+    parse_meeting_review_approved,
+    parse_note_deleted,
+    parse_project_deleted,
+    subscribe,
+)
 
 __all__ = ["DeletionLane", "deleted_note_sweep", "queue_consumer"]
 
@@ -55,10 +62,12 @@ def queue_consumer(
         build_sqs_client(settings.aws.region),
         settings.deletion.queue_name,
         {
-            "NOTE_DELETED": NoteDeletedHandler(registry.get(DeletedNoteDao)),
-            "PROJECT_DELETED": ProjectDeletedHandler(scopes),
-            "CHAT_DELETED": ChatDeletedHandler(scopes),
-            "MEETING_REVIEW_APPROVED": approvals,
+            "NOTE_DELETED": subscribe(
+                parse_note_deleted, NoteDeletedHandler(registry.get(DeletedNoteDao))
+            ),
+            "PROJECT_DELETED": subscribe(parse_project_deleted, ProjectDeletedHandler(scopes)),
+            "CHAT_DELETED": subscribe(parse_chat_deleted, ChatDeletedHandler(scopes)),
+            "MEETING_REVIEW_APPROVED": subscribe(parse_meeting_review_approved, approvals),
         },
         observer=QueueConsumerObserver(),
     )

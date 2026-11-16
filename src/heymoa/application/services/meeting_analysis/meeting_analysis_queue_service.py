@@ -4,15 +4,13 @@
 """
 
 import logging
-from collections.abc import Callable, Mapping
-from datetime import datetime
-from typing import Any
+from collections.abc import Callable
 
 from heymoa.application.dto.meeting_analysis.run import (
     MeetingNoteDeletedError,
     MeetingRunConflictError,
 )
-from heymoa.application.identifiers.tsid import parse_tsid
+from heymoa.application.dto.queue_events import MeetingAnalysisRequestedDto
 from heymoa.application.interfaces.meeting_analysis import MeetingAnalysisRequests
 from heymoa.application.policies.callback import CallbackTarget
 from heymoa.application.services.meeting_analysis.meeting_execution_service import (
@@ -36,15 +34,9 @@ class MeetingAnalysisQueueService:
         self._execution = execution
         self._callback_target = callback_target
 
-    async def __call__(self, payload: Mapping[str, Any]) -> bool:
-        """지워도 되면 참입니다. 모양이 틀리면 `ValueError` 라 메시지가 남아 DLQ 로 갑니다."""
-        try:
-            request_id = parse_tsid(payload["requestId"])
-            requested_at = datetime.fromisoformat(payload["requestedAt"])
-        except (KeyError, TypeError) as error:
-            raise ValueError("회의 분석 요청 메시지의 모양이 다릅니다") from error
-        if requested_at.tzinfo is None:
-            raise ValueError("요청 시각에 시간대가 없습니다")
+    async def __call__(self, event: MeetingAnalysisRequestedDto) -> bool:
+        """지워도 되면 참입니다."""
+        request_id, requested_at = event.request_id, event.requested_at
         request = await self._requests.fetch(request_id)
         if request is None:
             # 요청 기한을 넘긴 재배달입니다. 보관된 종결 결과가 있으면 server 로 다시 보내고 지웁니다.

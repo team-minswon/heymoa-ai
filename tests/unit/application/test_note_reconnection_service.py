@@ -10,6 +10,7 @@ from heymoa.application.dto.note_reconnection import NoteReconnection, Reconnect
 from heymoa.application.interfaces.note_reconnection import ReconnectorUnavailableError
 from heymoa.application.services.note_reconnection import NoteReconnectionService
 from heymoa.infrastructure.server.schemas.note_reconnections import ReconnectionInputBody
+from heymoa.infrastructure.workers.queue_events import parse_note_reconnection_requested, subscribe
 
 FIXTURES = Path(__file__).parents[2] / "fixtures" / "note_reconnection"
 INPUTS = ReconnectionInputBody.model_validate(
@@ -47,7 +48,10 @@ def _payload() -> dict[str, Any]:
 async def test_일시_실패는_올려서_메시지를_남깁니다() -> None:
     """종결하면 제공자가 잠깐 바빴을 뿐인데 재연결이 영영 실패로 굳습니다."""
     requests = _Requests()
-    service = NoteReconnectionService(requests, _Failing(ReconnectorUnavailableError("busy")), 5)
+    service = subscribe(
+        parse_note_reconnection_requested,
+        NoteReconnectionService(requests, _Failing(ReconnectorUnavailableError("busy")), 5),
+    )
 
     with pytest.raises(ReconnectorUnavailableError):
         await service(_payload())
@@ -57,7 +61,10 @@ async def test_일시_실패는_올려서_메시지를_남깁니다() -> None:
 
 async def test_결정적_실패는_FAILED_로_종결합니다() -> None:
     requests = _Requests()
-    service = NoteReconnectionService(requests, _Failing(ValueError("형식")), 5)
+    service = subscribe(
+        parse_note_reconnection_requested,
+        NoteReconnectionService(requests, _Failing(ValueError("형식")), 5),
+    )
 
     await service(_payload())
 

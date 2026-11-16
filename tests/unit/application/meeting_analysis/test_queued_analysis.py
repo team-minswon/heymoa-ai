@@ -17,6 +17,7 @@ from heymoa.application.policies.callback import CallbackTarget
 from heymoa.application.services.meeting_analysis.meeting_analysis_queue_service import (
     MeetingAnalysisQueueService,
 )
+from heymoa.infrastructure.workers.queue_events import parse_meeting_analysis_requested, subscribe
 
 REQUEST_ID = "0000000000001"
 PAYLOAD = {
@@ -74,7 +75,14 @@ class Request:
 def _handler(request: Any = None, outcome: bool | Exception = True) -> Any:
     requests = Requests(Request() if request is None else request)
     execution = Execution(outcome)
-    return MeetingAnalysisQueueService(requests, execution, _target), requests, execution  # type: ignore[arg-type]
+    return (
+        subscribe(
+            parse_meeting_analysis_requested,
+            MeetingAnalysisQueueService(requests, execution, _target),  # type: ignore[arg-type]
+        ),
+        requests,
+        execution,
+    )
 
 
 @pytest.mark.parametrize("outcome", [True, False])
@@ -93,7 +101,10 @@ async def test_server_에_없는_요청은_보관_결과_재전송에_맡기고_
     """요청 기한을 넘긴 재배달입니다. 본문 없이 실행하지 않고, 보관된 종결 결과만 다시 보냅니다."""
     requests = Requests(None)
     execution = Execution()
-    handler = MeetingAnalysisQueueService(requests, execution, _target)  # type: ignore[arg-type]
+    handler = subscribe(
+        parse_meeting_analysis_requested,
+        MeetingAnalysisQueueService(requests, execution, _target),  # type: ignore[arg-type]
+    )
 
     assert await handler(PAYLOAD) is True
 
@@ -103,7 +114,10 @@ async def test_server_에_없는_요청은_보관_결과_재전송에_맡기고_
 async def test_server_에_없는_요청의_재전송_실패는_올려_메시지를_남깁니다() -> None:
     requests = Requests(None)
     execution = Execution(OSError("callback 5xx"))
-    handler = MeetingAnalysisQueueService(requests, execution, _target)  # type: ignore[arg-type]
+    handler = subscribe(
+        parse_meeting_analysis_requested,
+        MeetingAnalysisQueueService(requests, execution, _target),  # type: ignore[arg-type]
+    )
 
     with pytest.raises(OSError):
         await handler(PAYLOAD)

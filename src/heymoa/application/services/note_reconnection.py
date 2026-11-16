@@ -1,15 +1,12 @@
 import asyncio
 import logging
-from collections.abc import Mapping
-from datetime import datetime
-from typing import Any
 
 from heymoa.application.dto.note_reconnection import (
     GroupResult,
     NoteReconnection,
     ReconnectionResult,
 )
-from heymoa.application.identifiers.tsid import validate_tsid_wire
+from heymoa.application.dto.queue_events import NoteReconnectionRequestedDto
 from heymoa.application.interfaces.note_reconnection import (
     NoteReconnectionRequests,
     NoteReconnector,
@@ -37,8 +34,8 @@ class NoteReconnectionService:
         self._reconnector = reconnector
         self._timeout_seconds = timeout_seconds
 
-    async def __call__(self, payload: Mapping[str, Any]) -> bool:
-        request_id, project_id = _event(payload)
+    async def __call__(self, event: NoteReconnectionRequestedDto) -> bool:
+        request_id, project_id = event.request_id, event.project_id
         inputs = await self._requests.fetch(request_id)
         if inputs is None:
             return True
@@ -80,15 +77,3 @@ class NoteReconnectionService:
             return ReconnectionResult(
                 inputs.request_id, inputs.input_version, "FAILED", (), "RECONNECTION_FAILED"
             )
-
-
-def _event(payload: Mapping[str, Any]) -> tuple[str, str]:
-    try:
-        request_id = validate_tsid_wire(payload["requestId"])
-        project_id = validate_tsid_wire(payload["projectId"])
-        requested_at = datetime.fromisoformat(payload["requestedAt"])
-    except (KeyError, TypeError, ValueError) as error:
-        raise ValueError("재연결 요청 메시지의 모양이 다릅니다") from error
-    if requested_at.utcoffset() is None:
-        raise ValueError("재연결 요청 시각에 시간대가 없습니다")
-    return request_id, project_id
