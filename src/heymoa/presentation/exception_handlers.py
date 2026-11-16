@@ -101,13 +101,8 @@ def _error_response(code: str, message: str, status: int) -> JSONResponse:
 
 
 async def _reject_invalid(request: Request, exc: Exception) -> JSONResponse:
-    # starlette가 handler 시그니처로 Exception을 요구해서 여기서 좁힙니다.
+    """이유를 응답과 로그에 같이 남깁니다. 로그는 30일 남으니 validator 메시지에 값을 끼우면 안 됩니다."""
     reason = _describe_errors(cast(RequestValidationError, exc))
-    # 이유를 로그에도 남깁니다. 응답으로만 나가면 400을 받은 쪽만 알고, 우리는 접근 로그의
-    # `400`을 보고 무엇이 틀렸는지 추측하게 됩니다.
-    #
-    # **`loc`과 `msg`만 담습니다. 그래서 validator가 메시지에 값을 끼우면 안 됩니다.**
-    # 이 로그는 30일 남아서 `?token=…`이 한 번 새면 회수할 방법이 없습니다.
     logger.warning("요청 검증에 실패했습니다: %s %s %s", request.method, request.url.path, reason)
     return _error_response(INVALID_REQUEST, reason, HTTP_400_BAD_REQUEST)
 
@@ -207,6 +202,7 @@ def install(app: FastAPI) -> None:
 
 
 def _hide_default_422(app: FastAPI) -> None:
+    """설명이 `Validation Error` 인 기본 422 만 뺍니다. 계약이 422 를 쓰는 채팅 제목은 남습니다."""
     build = app.openapi
 
     def openapi() -> dict[str, Any]:
@@ -214,12 +210,9 @@ def _hide_default_422(app: FastAPI) -> None:
         for operations in schema.get("paths", {}).values():
             for operation in operations.values():
                 responses = operation.get("responses", {})
-            # 계약이 422 를 쓰는 경로(채팅 제목)는 남깁니다. 기본 422 만 설명이 `Validation Error` 입니다.
-            if responses.get("422", {}).get("description") == "Validation Error":
-                responses.pop("422")
+                if responses.get("422", {}).get("description") == "Validation Error":
+                    responses.pop("422")
         app.openapi_schema = schema
         return schema
 
-    # FastAPI가 스키마를 바꾸는 자리로 인스턴스 메서드 교체만 제공합니다. 서브클래싱은
-    # `create_app`이 내는 타입을 바꾸고, 미들웨어로는 이미 만들어진 스키마를 못 고칩니다.
     app.openapi = openapi  # type: ignore[method-assign]

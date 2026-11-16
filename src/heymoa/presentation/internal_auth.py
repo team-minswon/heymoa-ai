@@ -16,8 +16,8 @@ __all__ = [
     "InternalTokenRejectedError",
 ]
 
-INTERNAL_TOKEN_HEADER = "X-Internal-Token"  # noqa: S105 — 헤더 이름이지 시크릿 값이 아닙니다
-"""ai → server 방향과 같은 헤더입니다."""
+INTERNAL_TOKEN_HEADER = "X-Internal-Token"  # noqa: S105
+"""헤더 이름입니다(시크릿 값이 아닙니다). ai → server 방향과 같은 헤더입니다."""
 
 
 type RejectionReason = Literal["missing", "mismatch"]

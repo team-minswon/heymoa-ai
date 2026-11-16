@@ -215,25 +215,25 @@
 | ⬜ | `infrastructure/workers/nudge.py` | 0 | 16 | |
 | ⬜ | `infrastructure/workers/queue_consumer.py` | 8 | 580 | |
 | ✅ | `main.py` | 0 | 43 | APP-1635 진입점은 엮기만 |
-| ⬜ | `presentation/__init__.py` | 0 | 0 | |
-| ⬜ | `presentation/api/__init__.py` | 0 | 6 | |
-| ⬜ | `presentation/api/health_router.py` | 0 | 12 | |
-| ⬜ | `presentation/api/v1/__init__.py` | 0 | 18 | |
-| ⬜ | `presentation/api/v1/prompt_router.py` | 0 | 31 | |
-| ⬜ | `presentation/api/v1/router.py` | 0 | 19 | |
-| ⬜ | `presentation/api/v1/search_router.py` | 0 | 82 | |
+| ✅ | `presentation/__init__.py` | 0 | 0 | |
+| ✅ | `presentation/api/__init__.py` | 0 | 6 | |
+| ✅ | `presentation/api/health_router.py` | 0 | 12 | |
+| ✅ | `presentation/api/v1/__init__.py` | 0 | 18 | |
+| ✅ | `presentation/api/v1/prompt_router.py` | 0 | 31 | |
+| ✅ | `presentation/api/v1/router.py` | 0 | 19 | |
+| ✅ | `presentation/api/v1/search_router.py` | 0 | 82 | |
 | ✅ | `presentation/app.py` | 0 | 38 | APP-1635 lifespan 은 단계 쌓기만 |
-| ⬜ | `presentation/dependencies.py` | 0 | 76 | |
-| ⬜ | `presentation/exception_handlers.py` | 9 | 172 | |
-| ⬜ | `presentation/internal_auth.py` | 0 | 38 | |
-| ⬜ | `presentation/schemas/__init__.py` | 0 | 20 | |
-| ⬜ | `presentation/schemas/base.py` | 2 | 21 | |
-| ⬜ | `presentation/schemas/errors.py` | 0 | 8 | |
-| ⬜ | `presentation/schemas/events.py` | 0 | 231 | |
-| ⬜ | `presentation/schemas/project_input.py` | 0 | 138 | |
-| ⬜ | `presentation/schemas/prompts.py` | 0 | 61 | |
-| ⬜ | `presentation/schemas/search.py` | 0 | 135 | |
-| ✅ | `presentation/services.py` | 0 | 26 | APP-1635 기본값 삭제 |
+| ✅ | `presentation/dependencies.py` | 0 | 76 | APP-1654 getter 6벌 → `_part` 1벌 |
+| ✅ | `presentation/exception_handlers.py` | 0 | 172 | APP-1654 기본 422 제거 버그 수정. 실패 코드 표는 APP-1644 |
+| ✅ | `presentation/internal_auth.py` | 0 | 38 | |
+| ✅ | `presentation/schemas/__init__.py` | 0 | 20 | |
+| ✅ | `presentation/schemas/base.py` | 0 | 21 | |
+| ✅ | `presentation/schemas/errors.py` | 0 | 8 | |
+| ✅ | `presentation/schemas/events.py` | 0 | 231 | |
+| ✅ | `presentation/schemas/project_input.py` | 0 | 138 | |
+| ✅ | `presentation/schemas/prompts.py` | 0 | 61 | |
+| ✅ | `presentation/schemas/search.py` | 0 | 135 | |
+| ✅ | `presentation/app_state.py` | 0 | 26 | APP-1635 기본값 삭제 |
 
 ## 노트삭제재연결
 
@@ -382,8 +382,8 @@
 | ⬜ | `infrastructure/server/schemas/meeting_results.py` | 0 | 130 | |
 | ⬜ | `infrastructure/server/schemas/project_knowledge.py` | 0 | 127 | |
 | ⬜ | `infrastructure/server/schemas/relations.py` | 0 | 47 | |
-| ⬜ | `presentation/schemas/meeting_analysis.py` | 0 | 87 | |
-| ⬜ | `presentation/schemas/meeting_input.py` | 0 | 212 | |
+| ✅ | `presentation/schemas/meeting_analysis.py` | 0 | 87 | |
+| ✅ | `presentation/schemas/meeting_input.py` | 0 | 212 | |
 
 ## 채팅
 
@@ -506,10 +506,10 @@
 | ⬜ | `infrastructure/tools/spec.py` | 0 | 72 | |
 | ⬜ | `infrastructure/tools/transcripts.py` | 2 | 314 | |
 | ⬜ | `infrastructure/tools/web.py` | 0 | 177 | |
-| ⬜ | `presentation/api/v1/agent_chat_router.py` | 1 | 101 | |
-| ⬜ | `presentation/api/v1/chat_title_router.py` | 1 | 31 | |
-| ⬜ | `presentation/schemas/chat.py` | 1 | 138 | |
-| ⬜ | `presentation/schemas/chat_title.py` | 0 | 19 | |
+| ✅ | `presentation/api/v1/agent_chat_router.py` | 0 | 101 | APP-1654 접수 응답을 스키마로 |
+| ✅ | `presentation/api/v1/chat_title_router.py` | 0 | 31 | |
+| ✅ | `presentation/schemas/chat.py` | 0 | 138 | |
+| ✅ | `presentation/schemas/chat_title.py` | 0 | 19 | |
 
 ## 실시간
 

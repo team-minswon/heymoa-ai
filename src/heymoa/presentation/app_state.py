@@ -13,11 +13,11 @@ from heymoa.application.services.internal_search_service import InternalSearchSe
 from heymoa.application.services.prompt_version_service import PromptVersionService
 from heymoa.presentation.internal_auth import InternalAuth
 
-__all__ = ["Services"]
+__all__ = ["AppState"]
 
 
 @dataclass(frozen=True, slots=True)
-class Services:
+class AppState:
     """앱 수명 동안 하나입니다. 자원(연결 풀·클라이언트)은 안 담습니다."""
 
     chat: ChatMessageService

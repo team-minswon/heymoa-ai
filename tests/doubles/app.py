@@ -9,10 +9,10 @@ from fastapi import FastAPI
 
 from heymoa.application.services.chat.turn_run_service import TurnRunService
 from heymoa.presentation.app import create_app
+from heymoa.presentation.app_state import AppState
 from heymoa.presentation.dependencies import STATE_KEY
 from heymoa.presentation.internal_auth import InternalAuth
 from heymoa.presentation.schemas.events import entry_of
-from heymoa.presentation.services import Services
 from tests.doubles.ports import Stream
 
 __all__ = ["app_with"]
@@ -33,7 +33,7 @@ def app_with(
     서비스를 직접 꽂습니다. `ASGITransport`가 lifespan을 안 돌려서, 여는 자리에만
     맡기면 라우트가 빈 상태를 봅니다. 조립이 서비스를 어떻게 채우는지는 여기 관심이 아닙니다.
     """
-    services = Services(
+    state = AppState(
         chat=chat,
         turns=turns or TurnRunService(Stream(), entry_of, turn_timeout_seconds=60.0),
         prompts=prompts,
@@ -42,6 +42,6 @@ def app_with(
         auth=auth or InternalAuth(),
     )
 
-    app = create_app((), lambda: services, lab_routes=lab_routes)
-    setattr(app.state, STATE_KEY, services)
+    app = create_app((), lambda: state, lab_routes=lab_routes)
+    setattr(app.state, STATE_KEY, state)
     return app
