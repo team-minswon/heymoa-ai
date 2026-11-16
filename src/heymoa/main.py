@@ -7,7 +7,7 @@
 from fastapi import FastAPI
 
 from heymoa.infrastructure import observability
-from heymoa.infrastructure.container import Runtime, Settings, WebServices
+from heymoa.infrastructure.container import Runtime, Settings
 from heymoa.infrastructure.observability.internal_auth import InternalAuthObserver
 from heymoa.presentation.app import create_app
 from heymoa.presentation.internal_auth import InternalAuth
@@ -34,18 +34,19 @@ def build(settings: Settings | None = None) -> FastAPI:
     )
     return create_app(
         runtime.stages,
-        lambda: _services(runtime.web, auth),
+        lambda: _services(runtime, auth),
         lab_routes=resolved.runtime.lab_routes_enabled,
     )
 
 
-def _services(web: WebServices, auth: InternalAuth) -> Services:
+def _services(runtime: Runtime, auth: InternalAuth) -> Services:
+    assembly = runtime.assembly
     return Services(
-        chat=web.chat,
-        turns=web.turns,
-        prompts=web.prompts,
-        titles=web.chat_titles,
-        internal_search=web.internal_search,
+        chat=assembly.chat,
+        turns=runtime.turns,
+        prompts=assembly.prompts,
+        titles=assembly.chat_titles,
+        internal_search=assembly.internal_search,
         auth=auth,
     )
 

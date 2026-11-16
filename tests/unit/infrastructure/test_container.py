@@ -3,8 +3,8 @@
 import asyncio
 from typing import Any, cast
 
-from heymoa.infrastructure import container
 from heymoa.infrastructure.config.settings import RuntimeSettings
+from heymoa.infrastructure.container import workers
 from heymoa.infrastructure.observability.queue_consumer import QueueConsumerObserver
 from heymoa.infrastructure.policies.loading import load_policies
 
@@ -29,7 +29,7 @@ async def test_배경_태스크를_등록한_순서로_취소하고_기다린다
     audit = asyncio.create_task(background("audit"))
     await asyncio.sleep(0)
 
-    await container._stop_background(first, audit)
+    await workers._stop_background(first, audit)
 
     assert stopped == ["first", "audit"]
 
@@ -50,7 +50,7 @@ async def test_이미_실패한_배경_태스크가_나머지_cleanup을_막지_
     audit = asyncio.create_task(audit_watch())
     await asyncio.sleep(0)
 
-    await container._stop_background(first, audit)
+    await workers._stop_background(first, audit)
 
     assert stopped == ["audit"]
     assert audit.cancelled()
@@ -64,11 +64,11 @@ def test_실시간_context를_끄면_worker_factory도_안_부른다() -> None:
         calls += 1
         raise AssertionError("꺼져 있으면 안 부릅니다")
 
-    assert container._start_live_lane(RuntimeSettings(), factory) == ()
+    assert workers.start_live_lane(RuntimeSettings(), factory) == ()
 
 
 async def test_실시간_context를_켜면_worker를_background로_띄운다() -> None:
-    (task,) = container._start_live_lane(
+    (task,) = workers.start_live_lane(
         RuntimeSettings(LIVE_CONTEXT_ENABLED=True),
         lambda: [(cast(Any, _Worker()), "live-dispatch")],
     )
@@ -107,7 +107,7 @@ async def test_꺼질_때_채팅_턴이_없어도_처리_중인_회의_분석을
     other = asyncio.create_task(_Worker().run())
     await _settle()
 
-    shutdown = asyncio.create_task(container._stop_workers([(consumer, analysis)], other))
+    shutdown = asyncio.create_task(workers.stop_workers([(consumer, analysis)], other))
     await _settle()
     assert other.done() and not analysis.done(), "나머지 배경 작업을 끄는 동안에도 분석은 돕니다"
     handler.gate("a").set()
@@ -130,7 +130,7 @@ async def test_분석_소비자가_먼저_끝난_뒤에도_나머지를_끄고_�
     client.wake()
     await asyncio.wait_for(analysis, 5)
 
-    await asyncio.wait_for(container._stop_workers([(consumer, analysis)], other), 5)
+    await asyncio.wait_for(workers.stop_workers([(consumer, analysis)], other), 5)
 
     assert other.cancelled()
 
@@ -153,7 +153,7 @@ async def test_분석_소비자_둘을_함께_멈추고_둘_다_끝나길_기다
     await _settle()
 
     shutdown = asyncio.create_task(
-        container._stop_workers(list(zip(consumers, tasks, strict=True)), None)
+        workers.stop_workers(list(zip(consumers, tasks, strict=True)), None)
     )
     await _settle()
     clients["project"].wake()

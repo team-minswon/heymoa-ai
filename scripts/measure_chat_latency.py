@@ -113,7 +113,7 @@ async def _turn(cell: Cell, workspace_id: str) -> None:
             note_ids=(cell.note_id,) if cell.note_id else (),
             requested_by="APP-319",
         )
-        async for _ in deps.chat(turn, ToolCredentialsDto({})):
+        async for _ in deps.assembly.chat(turn, ToolCredentialsDto({})):
             pass
 
 
