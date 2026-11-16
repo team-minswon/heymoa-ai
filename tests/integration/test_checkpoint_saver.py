@@ -24,9 +24,9 @@ from sqlalchemy import Engine, event, func, select
 
 from heymoa.application.dto.turn_lease import CURRENT_TURN_LEASE, TurnLease
 from heymoa.domain.exceptions import DomainError
+from heymoa.infrastructure.persistence.checkpoints.checkpoint_reads import _any_of
 from heymoa.infrastructure.persistence.checkpoints.checkpoint_saver import (
     PgCheckpointSaver,
-    _any_of,
 )
 from heymoa.infrastructure.persistence.checkpoints.records import (
     CheckpointBlobRecord,
