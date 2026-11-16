@@ -34,7 +34,7 @@ from heymoa.infrastructure.persistence.checkpoints.records import (
 from heymoa.infrastructure.persistence.database.base_dao import BaseDao, transactional
 from heymoa.infrastructure.persistence.database.columns import Base
 from heymoa.infrastructure.persistence.database.transaction import current_session
-from heymoa.infrastructure.persistence.deleted_note_record import DeletedNoteRecord
+from heymoa.infrastructure.persistence.deletion.records import DeletedNoteRecord
 from heymoa.infrastructure.persistence.live.records import (
     LiveAttemptRecord,
     LiveProgressRecord,

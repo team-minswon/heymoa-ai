@@ -13,7 +13,7 @@ from heymoa.infrastructure.persistence.database.transaction import (
     current_session,
 )
 from heymoa.infrastructure.persistence.database.transaction_runner import TransactionRunner
-from heymoa.infrastructure.persistence.deleted_note_record import DeletedNoteRecord
+from heymoa.infrastructure.persistence.deletion.records import DeletedNoteRecord
 from heymoa.infrastructure.persistence.search.embeddings import Embeddings
 from heymoa.infrastructure.persistence.search.note_lock import lock_note
 from heymoa.infrastructure.persistence.search.records import (

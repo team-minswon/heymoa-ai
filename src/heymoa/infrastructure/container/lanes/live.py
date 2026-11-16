@@ -48,7 +48,7 @@ from heymoa.infrastructure.observability.model_references import UnknownReferenc
 from heymoa.infrastructure.persistence.agendas.agenda_index_dao import AgendaIndexDao
 from heymoa.infrastructure.persistence.agendas.settle_queue_dao import LinkQueueDao
 from heymoa.infrastructure.persistence.checkpoints.checkpoint_saver import PgCheckpointSaver
-from heymoa.infrastructure.persistence.deleted_note_dao import DeletedNoteDao
+from heymoa.infrastructure.persistence.deletion.note_dao import DeletedNoteDao
 from heymoa.infrastructure.persistence.live.live_index_dao import LiveIndexDao
 from heymoa.infrastructure.persistence.live.live_progress_dao import LiveProgressDao
 from heymoa.infrastructure.persistence.live.relation_progress_dao import RelationProgressDao

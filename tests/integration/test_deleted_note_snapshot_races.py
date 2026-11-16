@@ -10,7 +10,7 @@ from sqlalchemy import event, text
 
 from heymoa.application.dto.meeting_analysis.run import MeetingNoteDeletedError
 from heymoa.infrastructure.persistence.database.transaction_runner import TransactionRunner
-from heymoa.infrastructure.persistence.deleted_note_dao import DeletedNoteDao
+from heymoa.infrastructure.persistence.deletion.note_dao import DeletedNoteDao
 from heymoa.infrastructure.persistence.runs.meeting_analysis_run_dao import MeetingAnalysisRunDao
 from tests.doubles.deletion_snapshots import (
     NOTE,
