@@ -6,9 +6,10 @@ from contextlib import AbstractAsyncContextManager, AsyncExitStack, asynccontext
 from functools import partial
 
 from heymoa.domain.value_objects.language import Language
+from heymoa.infrastructure.connections import check_all
 from heymoa.infrastructure.container.adapters import build_host_of
 from heymoa.infrastructure.container.config import Settings
-from heymoa.infrastructure.container.connections import open_connections, verify_standard
+from heymoa.infrastructure.container.connections import open_connections
 from heymoa.infrastructure.container.lanes import Lane, LaneParts
 from heymoa.infrastructure.container.shared import Shared, build_shared, policy_languages
 from heymoa.infrastructure.container.workers import WorkerSupervisor
@@ -63,7 +64,7 @@ class Runtime:
 
     async def _check(self) -> None:
         logger.info("조립을 마쳤습니다: db=%s", build_host_of(self._settings.database.url))
-        await verify_standard(self._settings, self._policy, self._opened.embeddings)
+        await check_all(self._opened.opened)
 
     def _share(self) -> None:
         self.shared = build_shared(self._settings, self._bundles, self._opened)

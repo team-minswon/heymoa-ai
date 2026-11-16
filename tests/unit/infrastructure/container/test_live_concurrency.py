@@ -16,7 +16,7 @@ from heymoa.infrastructure.config.settings import (
     ServerSettings,
     StreamSettings,
 )
-from heymoa.infrastructure.container.adapters import build_judge_client
+from heymoa.infrastructure.connections.judge import build_judge_client
 from heymoa.infrastructure.container.config import Settings
 from heymoa.infrastructure.container.lanes.live import live_dispatch
 from heymoa.infrastructure.policies.loading import load_policies
@@ -46,7 +46,7 @@ def _limit(configured: int) -> int:
         cast(Any, None),
         cast(Any, None),
         registry=registry_for(_DATABASE, cast(Any, None)),
-        judge_client=build_judge_client(settings, POLICIES),
+        judge_client=build_judge_client(settings.llm, POLICIES),
     )
     return int(cast(Any, worker)._service._limiter.total_tokens)
 
@@ -73,7 +73,7 @@ def test_열린_시도의_회수_나이는_정책에서_옵니다() -> None:
         httpx.AsyncClient(),
         *(cast(Any, None),) * 2,
         registry=registry_for(_DATABASE, cast(Any, None)),
-        judge_client=build_judge_client(settings, POLICIES),
+        judge_client=build_judge_client(settings.llm, POLICIES),
     )
 
     assert cast(Any, worker)._service._stale_after.total_seconds() == 123.0

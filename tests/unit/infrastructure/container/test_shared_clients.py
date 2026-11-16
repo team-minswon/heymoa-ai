@@ -16,7 +16,7 @@ from heymoa.infrastructure.config.settings import (
     ServerSettings,
     StreamSettings,
 )
-from heymoa.infrastructure.container.adapters import build_judge_client
+from heymoa.infrastructure.connections.judge import build_judge_client
 from heymoa.infrastructure.container.config import Settings
 from heymoa.infrastructure.container.lanes.live import live_dispatch, live_index
 from heymoa.infrastructure.policies.loading import load_policies
@@ -64,4 +64,4 @@ def test_실시간_cycle_은_받은_판정_클라이언트를_씁니다() -> Non
 
 def test_판정자를_끈_배포는_판정_클라이언트를_안_만듭니다() -> None:
     lane = POLICIES.lane.model_copy(update={"judge_enabled": False})
-    assert build_judge_client(SETTINGS, dataclasses.replace(POLICIES, lane=lane)) is None
+    assert build_judge_client(SETTINGS.llm, dataclasses.replace(POLICIES, lane=lane)) is None
