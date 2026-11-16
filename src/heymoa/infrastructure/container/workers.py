@@ -1,4 +1,4 @@
-"""백그라운드 워커를 띄우고, 받기 중단 → 마감 ∥ 취소 순서로 멈춥니다."""
+"""백그라운드 워커를 띄우고, 받기 중단 → 마감 → 취소 순서로 멈춥니다."""
 
 import asyncio
 import logging
@@ -6,8 +6,6 @@ from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from functools import partial
 from typing import Protocol
-
-import anyio
 
 from heymoa.application.services.failure_sites import failure_where
 from heymoa.infrastructure.observability.tasks import report_task_exit
@@ -30,10 +28,10 @@ class DrainingWorker(Worker, Protocol):
 
 
 class WorkerSupervisor:
-    """등록한 워커를 함께 띄우고 함께 멈춥니다.
+    """등록한 워커를 함께 띄우고, 마감하는 워커가 다 끝난 뒤 나머지를 끕니다.
 
-    마감하는 워커는 취소하지 않고 끝나길 기다립니다. 곧바로 취소하면 LLM 생성 중인 분석이 끊겨
-    재배달로 처음부터 다시 돌고, 도는 채팅 턴은 종료 프레임 없이 끊깁니다. 상한은 각 워커가 갖습니다.
+    마감하는 워커를 곧바로 취소하면 LLM 생성 중인 분석이 재배달로 처음부터 다시 돌고, 도는
+    채팅 턴은 종료 프레임 없이 끊깁니다. 상한은 각 워커가 갖습니다.
     """
 
     def __init__(self) -> None:
@@ -49,7 +47,7 @@ class WorkerSupervisor:
 
     @asynccontextmanager
     async def running(self) -> AsyncGenerator[None]:
-        """띄우다 실패해도 띄운 것까지만 정리합니다."""
+        """띄우다 실패하거나 기다리다 취소돼도 띄운 것은 전부 회수합니다."""
         cancelling: list[asyncio.Task[None]] = []
         draining: list[asyncio.Task[None]] = []
         try:
@@ -62,11 +60,11 @@ class WorkerSupervisor:
             self._stopping = True
             for drainer, _ in self._draining:
                 drainer.stop_intake()
-            async with anyio.create_task_group() as group:
+            try:
                 if draining:
-                    group.start_soon(asyncio.wait, draining)
-                group.start_soon(_cancel, *cancelling)
-            await _cancel(*draining)
+                    await asyncio.wait(draining)
+            finally:
+                await _cancel(*draining, *cancelling)
 
     def _spawn(self, worker: Worker, name: str) -> asyncio.Task[None]:
         task = asyncio.create_task(worker.run(), name=name)

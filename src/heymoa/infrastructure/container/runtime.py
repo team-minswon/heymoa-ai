@@ -201,7 +201,7 @@ class Runtime:
     def _build_deletion(self) -> None:
         if self._settings.runtime.queue_consumer_enabled:
             registry, server = self._opened.registry, self._opened.server
-            self._workers.add_draining(
+            self._workers.add(
                 queue_consumer(self._settings, self._policy, registry, server), "queue"
             )
             self._workers.add(deleted_note_sweep(registry), "deleted-note-sweep")

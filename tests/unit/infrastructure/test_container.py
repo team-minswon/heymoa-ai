@@ -115,7 +115,7 @@ def _consumer(client: Any, handler: Any, *, label: str = "회의 분석") -> Any
     )
 
 
-async def test_꺼질_때_처리_중인_회의_분석을_마치고_나머지는_곧바로_끕니다() -> None:
+async def test_꺼질_때_처리_중인_회의_분석을_마친_뒤에_나머지를_끕니다() -> None:
     """분석을 곧바로 취소하면 재배달로 처음부터 다시 돕니다."""
     from tests.unit.infrastructure.test_analysis_queue_consumer import (
         FakeSqs,
@@ -136,11 +136,36 @@ async def test_꺼질_때_처리_중인_회의_분석을_마치고_나머지는_
 
     shutdown = asyncio.create_task(running.__aexit__(None, None, None))
     await _settle()
-    assert other.cancelled and not client.deleted, "나머지를 끄는 동안에도 분석은 돕니다"
+    assert not other.cancelled, "마감이 끝나기 전에는 나머지를 끄지 않습니다"
     handler.gate("a").set()
     await asyncio.wait_for(shutdown, 5)
 
-    assert (client.deleted, len(client.receives)) == (["r0"], 1)
+    assert (client.deleted, other.cancelled) == (["r0"], True)
+
+
+async def test_종료_대기가_취소돼도_마감하던_워커를_회수합니다() -> None:
+    """남기면 연결을 닫은 뒤에도 워커가 그 연결을 씁니다."""
+    stuck = _Worker()
+
+    class _Stuck:
+        def stop_intake(self) -> None:
+            pass
+
+        async def run(self) -> None:
+            await stuck.run()
+
+    workers = WorkerSupervisor()
+    workers.add_draining(_Stuck(), "stuck")
+    running = workers.running()
+    await running.__aenter__()
+    await asyncio.sleep(0)
+
+    shutdown = asyncio.create_task(running.__aexit__(None, None, None))
+    await asyncio.sleep(0)
+    shutdown.cancel()
+    await asyncio.gather(shutdown, return_exceptions=True)
+
+    assert stuck.cancelled
 
 
 async def test_분석_소비자_둘을_함께_멈추고_둘_다_끝나길_기다립니다() -> None:

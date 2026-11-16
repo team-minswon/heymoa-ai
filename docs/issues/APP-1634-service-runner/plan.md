@@ -6,24 +6,20 @@
 
 | 모양 | 약속 | 해당 |
 |---|---|---|
-| `Worker` | `run()`은 취소될 때까지 돈다 | 루프 지연 감시, 삭제 노트 sweep, live 워커 셋 |
-| `DrainingWorker` | `stop_intake()` 뒤 `run()`이 맡은 일을 자기 상한 안에 마치고 돌아온다 | 채팅 턴 실행기, 분석 큐 소비자, 일반 큐 소비자 |
+| `Worker` | `run()`은 취소될 때까지 돈다 | 루프 지연 감시, 삭제 노트 sweep, live 워커 셋, 일반 큐 소비자 |
+| `DrainingWorker` | `stop_intake()` 뒤 `run()`이 맡은 일을 자기 상한 안에 마치고 돌아온다 | 채팅 턴 실행기, 분석 큐 소비자 |
 
-`WorkerSupervisor`(`container/workers.py`)가 등록된 워커를 띄우고 멈춘다. lane 단계는 등록만 하고, `workers` 단계가 `WorkerSupervisor.running()`에 들어간다.
+`WorkerSupervisor`(`container/workers.py`)가 등록된 워커를 띄우고 멈춘다. lane 단계는 등록만 하고, `workers` 단계가 `WorkerSupervisor()`에 들어간다.
 
 ```mermaid
 sequenceDiagram
-    participant W as WorkerSupervisor.running
+    participant W as WorkerSupervisor
     participant D as DrainingWorker들
     participant P as Worker들
     Note over W: 닫기 시작
     W->>D: stop_intake() 전부
-    par
-        W->>D: run() 끝나길 기다림 (각자 상한)
-    and
-        W->>P: cancel
-    end
-    W->>D: 남은 것 cancel
+    W->>D: run() 끝나길 기다림 (각자 상한)
+    W->>P: cancel (마감이 끝난 뒤)
 ```
 
 ## 순서
@@ -36,13 +32,13 @@ sequenceDiagram
 
 ## 동작이 바뀌는 곳
 
-- 일반 큐 소비자: 취소 → 받기 중단 뒤 마감
-- 채팅 턴 드레인과 분석·일반 큐 마감이 동시. 각자 상한은 그대로
-- live 워커·sweep·루프 지연은 마감을 기다리지 않고 바로 취소
+- 채팅 턴 드레인과 분석 큐 마감이 차례가 아니라 동시. 각자 상한은 그대로
+- 나머지 워커는 지금처럼 마감이 다 끝난 뒤 취소한다 (리뷰 1회차 P1)
+- 일반 큐 소비자는 마감 상한이 없어 지금처럼 취소한다. 마감으로 바꾸려면 상한 정책이 먼저다 (리뷰 1회차 P1)
 
 ## 실패 경로 (tester)
 
 - 받기 중단이 마감보다 먼저 닿고, 마감 중 새 턴은 `DrainingError`
 - 마감 하나가 예외를 내도 나머지 마감과 취소가 진행
 - 띄우다 실패해도 띄운 것까지만 정리
-- 일반 큐 소비자가 처리 중 메시지를 마치고 돌아옴
+- 종료 대기가 취소돼도 마감하던 워커를 회수 (리뷰 1회차 P2)
