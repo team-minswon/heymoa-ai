@@ -3,6 +3,7 @@ from functools import partial
 
 from heymoa.application.interfaces.transcript_search import RetrievedHitDto, TranscriptReader
 from heymoa.application.policies.retrieval import RetrievalChannel
+from heymoa.application.services.rank_fusion import fused_score
 from heymoa.domain.exceptions import SearchUnavailableError
 from heymoa.domain.value_objects.search import NoteScopeVo, SearchHitVo
 from heymoa.infrastructure.persistence.search.unavailable import surviving
@@ -22,26 +23,28 @@ class FusedTranscriptReader(TranscriptReader):
     async def find_similar(
         self, scope: NoteScopeVo, query: str, limit: int
     ) -> list[RetrievedHitDto]:
+        """레인마다 `limit × 레인 수` 만큼 보고 순위를 합칩니다. 점수가 같으면 노트 · 시각 순입니다.
+
+        **한 레인이 죽어도 나머지로 답합니다.** 전부 죽었을 때만 검색 실패로 올립니다.
+        """
         if not scope:
             return []
-        # 각 레인이 예산만큼만 보면 합친 뒤 상위가 얇아집니다. 레인 수만큼 넓게 봅니다.
         depth = limit * len(self._lanes)
-        # **한 레인이 죽어도 나머지로 답합니다.** 축을 늘린 것이 실패 확률을 늘리는 쪽으로
-        # 작동하면 안 됩니다. 전부 죽었을 때만 검색 실패로 올립니다.
         found = await surviving(
             partial(lane.find_similar, scope, query, depth) for lane in self._lanes
         )
         if not found:
             raise SearchUnavailableError("모든 레인이 실패했습니다")
-        scores: dict[tuple[str, int, str], float] = {}
+        ranks: list[dict[tuple[str, int, str], int]] = []
         channels: dict[tuple[str, int, str], set[RetrievalChannel]] = {}
         for lane_hits in found:
-            for rank, retrieved in enumerate(lane_hits, start=1):
+            rank: dict[tuple[str, int, str], int] = {}
+            for place, retrieved in enumerate(lane_hits, start=1):
                 key = _key(retrieved.hit)
-                scores[key] = scores.get(key, 0.0) + 1.0 / (self._k + rank)
+                rank.setdefault(key, place)
                 channels.setdefault(key, set()).update(retrieved.channels)
-        # 점수가 같으면 노트·시각 순입니다. 같은 입력이 같은 순서를 내야 합니다.
-        ranked = sorted(scores, key=lambda key: (-scores[key], key))
+            ranks.append(rank)
+        ranked = sorted(channels, key=lambda key: (-fused_score(ranks, key, k=self._k), key))
         return [
             RetrievedHitDto(
                 SearchHitVo(note_id=k[0], start_ms=k[1], text=k[2]), frozenset(channels[k])
