@@ -5,24 +5,23 @@
 실패는 지식 조회 관측과 같은 오류 코드로 셉니다.
 """
 
-import asyncio
 import logging
 import time
 from collections.abc import Callable
-from typing import Literal, Protocol
+from typing import Protocol
 
 from opentelemetry import metrics
 from opentelemetry.metrics import Meter
 
 from heymoa.application.dto.knowledge_graph import GraphTraversalDto, TraversalResultDto
-from heymoa.application.dto.project_knowledge import KnowledgeReaderDto, KnowledgeReadError
+from heymoa.application.dto.project_knowledge import KnowledgeReaderDto
 from heymoa.application.interfaces.knowledge_graph import GraphTraverser
-from heymoa.application.services.failure_sites import failure_where
+from heymoa.infrastructure.observability.measuring import Measurement, Outcome, measure
+from heymoa.infrastructure.observability.project_knowledge import knowledge_error_type
 
 __all__ = ["MeasuredGraphTraverser", "TraversalObserver", "TraversalRecorder"]
 
 logger = logging.getLogger(__name__)
-type Outcome = Literal["success", "failure", "cancelled"]
 
 
 class TraversalRecorder(Protocol):
@@ -47,7 +46,6 @@ class TraversalObserver:
         error_type: str | None,
         elapsed_ms: float,
     ) -> None:
-        # 실패·취소면 결과가 없어 라벨이 "none" 입니다.
         attributes = {
             "outcome": outcome,
             "stop_reason": result.outcome.value if result is not None else "none",
@@ -90,30 +88,11 @@ class MeasuredGraphTraverser:
     async def traverse(
         self, reader: KnowledgeReaderDto, request: GraphTraversalDto
     ) -> TraversalResultDto:
-        started = self._monotonic()
-        outcome: Outcome = "failure"
-        result: TraversalResultDto | None = None
-        error_type: str | None = None
-        try:
-            result = await self._inner.traverse(reader, request)
-        except asyncio.CancelledError:
-            outcome, error_type = "cancelled", "CancelledError"
-            raise
-        except Exception as error:
-            error_type = (
-                error.code if isinstance(error, KnowledgeReadError) else type(error).__name__
+        def record(seen: Measurement[TraversalResultDto]) -> None:
+            self._recorder.record(
+                seen.outcome, seen.result, knowledge_error_type(seen.error), seen.elapsed_ms
             )
-            raise
-        else:
-            outcome = "success"
-            return result
-        finally:
-            elapsed_ms = max(0, (self._monotonic() - started) * 1000)
-            try:
-                self._recorder.record(outcome, result, error_type, elapsed_ms)
-            except Exception as error:
-                logger.debug(
-                    "승인 지식 탐색 관측 실패: error_type=%s %s",
-                    type(error).__name__,
-                    failure_where(error),
-                )
+
+        return await measure(
+            self._inner.traverse(reader, request), record, monotonic=self._monotonic
+        )
