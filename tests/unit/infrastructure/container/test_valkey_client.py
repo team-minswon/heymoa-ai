@@ -6,7 +6,7 @@
 from typing import Any
 
 from heymoa.infrastructure.config.settings import StreamSettings
-from heymoa.infrastructure.persistence.valkey import create_valkey
+from heymoa.infrastructure.persistence.valkey.client import create_valkey
 
 
 def _connection_kwargs() -> dict[str, Any]:

@@ -27,9 +27,9 @@ from heymoa.infrastructure.llm.prompts import PromptSource
 from heymoa.infrastructure.llm.registry import ModelRegistry
 from heymoa.infrastructure.observability.chat_turns import ChatTurnObserver
 from heymoa.infrastructure.persistence.checkpoints.turn_fence import PgTurnFence
-from heymoa.infrastructure.persistence.turn_heartbeat import ValkeyTurnHeartbeat
-from heymoa.infrastructure.persistence.turn_lock import ValkeyTurnLock
-from heymoa.infrastructure.persistence.turn_stream import ValkeyTurnStream
+from heymoa.infrastructure.persistence.valkey.turn_heartbeat import ValkeyTurnHeartbeat
+from heymoa.infrastructure.persistence.valkey.turn_lock import ValkeyTurnLock
+from heymoa.infrastructure.persistence.valkey.turn_stream import ValkeyTurnStream
 from heymoa.infrastructure.policies.loading import Policies
 
 __all__ = ["ChatLane", "build_chat", "english_failures"]

@@ -17,7 +17,7 @@ from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import BaseMessage, SystemMessage
 from sqlalchemy import create_engine, text
 
-from heymoa.infrastructure.persistence.turn_lock import lock_key
+from heymoa.infrastructure.persistence.valkey.turn_lock import lock_key
 from heymoa.presentation.dependencies import STATE_KEY
 from tests.integration.conftest import (
     cancel_turn,
