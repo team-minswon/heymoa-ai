@@ -303,7 +303,9 @@ class ProposalIndexDao(BaseDao, ProposalIndexWriter, ProposalIndexReader):
                     # 429·5xx·연결입니다. 남은 행을 다음 주기에 넘깁니다 — 여기서 계속
                     # 두드리면 한 주기에 남은 행 수만큼 유료 호출이 연타로 나갑니다.
                     break
-                rejected[is_candidate].append({"key": key})
+                rejected[is_candidate].append(
+                    {"key": key, "text": body} if is_candidate else {"key": key}
+                )
                 continue
             row = {"key": key, **self._embedding_values(vector)}
             embedded[is_candidate].append({**row, "text": body} if is_candidate else row)
@@ -321,7 +323,7 @@ class ProposalIndexDao(BaseDao, ProposalIndexWriter, ProposalIndexReader):
         """표별로 묶습니다. 질의 수가 행 수에 안 비례해야 합니다 — 넷으로 고정입니다."""
         _write_rows(_save_candidate_embedding(), embedded[True])
         _write_rows(_save_unit_embedding(), embedded[False])
-        _write_rows(_abandon(_PROPOSALS, _PROPOSALS.c.candidate_id), rejected[True])
+        _write_rows(_abandon_candidate(), rejected[True])
         _write_rows(_abandon(_UNITS, _UNITS.c.id), rejected[False])
 
     def _embedding_values(self, vector: Sequence[float]) -> dict[str, Any]:
@@ -439,6 +441,13 @@ def _save_embedding(table: Table, key: Any) -> Update:
             embedding_status=EmbeddingStatus.EMBEDDED,
             metadata=table.c.metadata.op("-", return_type=JSONB)(_ABANDONED_MARK),
         )
+    )
+
+
+def _abandon_candidate() -> Update:
+    """임베딩하던 동안 본문이 바뀌었으면 포기하지 않습니다. 새 본문은 다음 주기에 다시 임베딩합니다."""
+    return _abandon(_PROPOSALS, _PROPOSALS.c.candidate_id).where(
+        _PROPOSALS.c.content == bindparam("text")
     )
 
 

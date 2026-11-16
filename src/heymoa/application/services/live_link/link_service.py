@@ -13,11 +13,14 @@ from dataclasses import dataclass
 from functools import partial
 from typing import Any
 
+import anyio
+
 from heymoa.application.dto.agendas import DueNoteDto, LinkRunDto
 from heymoa.application.identifiers.tsid import Tsid, new_tsid
 from heymoa.application.interfaces.agendas import LinkQueue, LinkStepError, LinkThreads
 from heymoa.application.policies.agendas import AgendaSettlePolicy
 from heymoa.application.services.run_claims import let_go
+from heymoa.application.services.task_groups import unwrap_error
 
 __all__ = ["LinkTickReport", "LiveLinkService", "ThreadRunReport"]
 
@@ -143,9 +146,12 @@ class LiveLinkService:
         """
         due = self._due_runs(note)
         reports: dict[str, ThreadRunReport] = {}
-        async with asyncio.TaskGroup() as group:
-            for name, (run, lag) in due.items():
-                group.create_task(self._attempt(name, lag, run(note, owner), reports))
+        try:
+            async with anyio.create_task_group() as group:
+                for name, (run, lag) in due.items():
+                    group.start_soon(self._attempt, name, lag, run(note, owner), reports)
+        except BaseExceptionGroup as grouped:
+            raise unwrap_error(grouped) from None
         return tuple(reports[name] for name in due)
 
     async def _attempt(
