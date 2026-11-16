@@ -121,3 +121,23 @@ async def test_단계의_예외가_기동_밖으로_나갑니다() -> None:
     with pytest.raises(ValueError, match="게이트웨이"):
         async with _opening(check)():
             pass
+
+
+async def test_실시간_워커를_만들다_실패해도_먼저_띄운_워커를_정리합니다(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """루프 지연 감시가 뜬 뒤 실시간 워커 조립이 실패하면, 감시 태스크가 남지 않아야 합니다."""
+    order: list[str] = []
+    runtime = _runtime(order, monkeypatch)
+    runtime._settings = SimpleNamespace(runtime=RuntimeSettings(LIVE_CONTEXT_ENABLED=True))  # type: ignore[assignment]
+
+    def broken() -> Any:
+        raise RuntimeError("실시간 워커 조립 실패")
+
+    runtime._live = broken
+
+    with pytest.raises(RuntimeError, match="조립 실패"):
+        async with runtime._run_workers():
+            pass
+
+    assert order == ["stop_workers"]

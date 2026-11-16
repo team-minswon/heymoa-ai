@@ -1,5 +1,6 @@
 """기동과 종료를 순서 있는 단계로 나눕니다."""
 
+import asyncio
 import logging
 from collections.abc import AsyncGenerator, Awaitable, Callable, Mapping, Sequence
 from contextlib import AbstractAsyncContextManager, AsyncExitStack, asynccontextmanager
@@ -214,15 +215,21 @@ class Runtime:
 
     @asynccontextmanager
     async def _run_workers(self) -> AsyncGenerator[None]:
-        """워커를 띄우고, 닫을 때 턴을 마감한 뒤 워커를 정리합니다. 분석 큐는 취소하지 않고 마감을 기다립니다."""
-        lag = spawn(self._shared.lag_monitor.run(), "loop-lag")
-        live = start_live_lane(self._settings.runtime, self._live)
-        queue = None if self._queue is None else spawn(self._queue.run(), "queue")
-        sweep = None if self._sweep is None else spawn(self._sweep.run(), "deleted-note-sweep")
-        consumers = [
-            (consumer, spawn_consumer(consumer, "analysis-queue")) for consumer in self._consumers
-        ]
+        """워커를 띄우고, 닫을 때 턴을 마감한 뒤 워커를 정리합니다. 띄우다 실패해도 띄운 것까지만 정리합니다."""
+        lag: asyncio.Task[None] | None = None
+        live: tuple[asyncio.Task[None], ...] = ()
+        queue: asyncio.Task[None] | None = None
+        sweep: asyncio.Task[None] | None = None
+        consumers: list[tuple[AnalysisQueueConsumer, asyncio.Task[None]]] = []
         try:
+            lag = spawn(self._shared.lag_monitor.run(), "loop-lag")
+            live = start_live_lane(self._settings.runtime, self._live)
+            queue = None if self._queue is None else spawn(self._queue.run(), "queue")
+            sweep = None if self._sweep is None else spawn(self._sweep.run(), "deleted-note-sweep")
+            consumers = [
+                (consumer, spawn_consumer(consumer, "analysis-queue"))
+                for consumer in self._consumers
+            ]
             async with serving_turns(self.turns, partial(stop_intake, consumers)):
                 yield
         finally:
