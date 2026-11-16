@@ -297,10 +297,7 @@ class LangChainMeetingGenerator:
                 failure = translate(error)
                 if attempt >= retry.max_attempts or failure.kind not in _RETRYABLE_FAILURES:
                     raise
-                delay = min(
-                    retry.initial_backoff_seconds * 2 ** (attempt - 1),
-                    retry.max_backoff_seconds,
-                )
+                delay = retry.delay(attempt)
                 logger.warning(
                     "회의 모델 호출 재시도: run_id=%s region=%s call=%s "
                     "failure_kind=%s attempt=%s max_attempts=%s",

@@ -1,6 +1,7 @@
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from heymoa.application.policies.nodes import Capability, NodeSpec
+from heymoa.application.policies.retry import RetryPolicy
 from heymoa.domain.value_objects.proposal import ProposalKind
 
 __all__ = [
@@ -24,14 +25,8 @@ class MeetingCall(NodeSpec):
         return super().required_capabilities() | {Capability.STRUCTURED_OUTPUTS}
 
 
-class MeetingRetryPolicy(BaseModel):
+class MeetingRetryPolicy(RetryPolicy):
     """회의 모델의 일시 실패를 같은 호출 안에서 복구하는 제한입니다."""
-
-    model_config = ConfigDict(frozen=True)
-
-    max_attempts: int = Field(gt=0)
-    initial_backoff_seconds: float = Field(ge=0)
-    max_backoff_seconds: float = Field(ge=0)
 
 
 class AgendaSummaryPolicy(BaseModel):
