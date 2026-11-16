@@ -1,6 +1,5 @@
 """프로젝트 지식 색인 I/O 의 관측입니다. 메서드마다 결과·오류 유형·소요 시간을 남깁니다."""
 
-import asyncio
 import logging
 import time
 from collections.abc import Callable, Coroutine
@@ -18,7 +17,7 @@ from heymoa.application.interfaces.project_knowledge_index import (
     ProjectKnowledgeRepository,
     ScoreFloorDto,
 )
-from heymoa.application.services.failure_sites import failure_where
+from heymoa.infrastructure.observability.measuring import Measurement, Outcome, measure
 
 __all__ = ["KnowledgeIndexObserver", "KnowledgeIndexRecorder", "MeasuredProjectKnowledgeIndex"]
 
@@ -31,7 +30,6 @@ type Operation = Literal[
     "measure_axes",
     "measure_eligible",
 ]
-type Outcome = Literal["success", "failure", "cancelled"]
 
 
 class KnowledgeIndexRecorder(Protocol):
@@ -112,27 +110,8 @@ class MeasuredProjectKnowledgeIndex:
         )
 
     async def _measured[T](self, operation: Operation, call: Coroutine[Any, Any, T]) -> T:
-        started = self._monotonic()
-        outcome: Outcome = "failure"
-        error_type: str | None = None
-        try:
-            result = await call
-        except asyncio.CancelledError:
-            outcome, error_type = "cancelled", "CancelledError"
-            raise
-        except Exception as error:
-            error_type = type(error).__name__
-            raise
-        else:
-            outcome = "success"
-            return result
-        finally:
-            elapsed_ms = max(0, (self._monotonic() - started) * 1000)
-            try:
-                self._recorder.record(operation, outcome, error_type, elapsed_ms)
-            except Exception as error:
-                logger.debug(
-                    "프로젝트 지식 색인 관측 실패: error_type=%s %s",
-                    type(error).__name__,
-                    failure_where(error),
-                )
+        def record(seen: Measurement[T]) -> None:
+            error_type = None if seen.error is None else type(seen.error).__name__
+            self._recorder.record(operation, seen.outcome, error_type, seen.elapsed_ms)
+
+        return await measure(call, record, monotonic=self._monotonic)

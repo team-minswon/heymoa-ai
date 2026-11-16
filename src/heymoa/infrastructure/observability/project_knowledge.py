@@ -1,4 +1,3 @@
-import asyncio
 import logging
 import time
 from collections.abc import Callable, Coroutine
@@ -18,18 +17,18 @@ from heymoa.application.dto.project_knowledge import (
     KnowledgeReadError,
 )
 from heymoa.application.interfaces.project_knowledge import KnowledgeChanges, ProjectKnowledge
-from heymoa.application.services.failure_sites import failure_where
+from heymoa.infrastructure.observability.measuring import Measurement, Outcome, measure
 
 __all__ = [
     "KnowledgeReadObserver",
     "KnowledgeReadRecorder",
     "MeasuredProjectKnowledge",
+    "knowledge_error_type",
     "record_clipped",
 ]
 
 logger = logging.getLogger(__name__)
 type Operation = Literal["items", "item", "changes"]
-type Outcome = Literal["success", "failure", "cancelled"]
 type Rendering = Literal["items", "relations", "evidence"]
 
 _clipped = metrics.get_meter(__name__).create_counter("heymoa.project_knowledge.clipped")
@@ -104,29 +103,16 @@ class MeasuredProjectKnowledge:
         return await self._measured("changes", self._inner.read_changes(reader, query))
 
     async def _measured[T](self, operation: Operation, call: Coroutine[Any, Any, T]) -> T:
-        started = self._monotonic()
-        outcome: Outcome = "failure"
-        error_type: str | None = None
-        try:
-            result = await call
-        except asyncio.CancelledError:
-            outcome, error_type = "cancelled", "CancelledError"
-            raise
-        except Exception as error:
-            error_type = (
-                error.code if isinstance(error, KnowledgeReadError) else type(error).__name__
+        def record(seen: Measurement[T]) -> None:
+            self._recorder.record(
+                operation, seen.outcome, knowledge_error_type(seen.error), seen.elapsed_ms
             )
-            raise
-        else:
-            outcome = "success"
-            return result
-        finally:
-            elapsed_ms = max(0, (self._monotonic() - started) * 1000)
-            try:
-                self._recorder.record(operation, outcome, error_type, elapsed_ms)
-            except Exception as error:
-                logger.debug(
-                    "프로젝트 지식 관측 실패: error_type=%s %s",
-                    type(error).__name__,
-                    failure_where(error),
-                )
+
+        return await measure(call, record, monotonic=self._monotonic)
+
+
+def knowledge_error_type(error: BaseException | None) -> str | None:
+    """서버가 준 오류 코드가 있으면 그것을, 없으면 예외 이름을 라벨로 씁니다."""
+    if error is None:
+        return None
+    return error.code if isinstance(error, KnowledgeReadError) else type(error).__name__

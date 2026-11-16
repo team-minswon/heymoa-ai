@@ -8,7 +8,6 @@
 없습니다. 과금 단위와 같은 인코더로 세므로 추정이 아니라 같은 수입니다.
 """
 
-import asyncio
 import logging
 import time
 from collections.abc import Callable, Coroutine, Sequence
@@ -18,6 +17,7 @@ from opentelemetry import metrics
 from opentelemetry.metrics import Meter
 
 from heymoa.application.services.failure_sites import failure_where
+from heymoa.infrastructure.observability.measuring import Measurement, Outcome, measure
 
 __all__ = ["EmbeddingSource", "EmbeddingUse", "MeasuredEmbeddings", "UseRecorder"]
 
@@ -35,6 +35,9 @@ class UseRecorder(Protocol):
 
 
 logger = logging.getLogger(__name__)
+
+_USE_OUTCOMES: dict[Outcome, str] = {"success": "ok", "failure": "error", "cancelled": "cancelled"}
+"""지표 `heymoa.embedding.*` 의 라벨 값입니다. 대시보드가 이 값으로 묶습니다."""
 
 
 class EmbeddingUse:
@@ -100,27 +103,17 @@ class MeasuredEmbeddings:
     async def _measured[T](
         self, kind: str, texts: Sequence[str], call: Coroutine[Any, Any, T]
     ) -> T:
-        started = self._monotonic()
-        # **성공했을 때만 `ok` 로 올립니다.** 실패를 잡아서 내리는 쪽으로 쓰면 `CancelledError`
-        # 처럼 `Exception` 이 아닌 것이 빠져나가 취소된 호출이 성공으로 집계됩니다.
-        outcome = "error"
-        try:
-            result = await call
-        except asyncio.CancelledError:
-            outcome = "cancelled"
-            raise
-        else:
-            outcome = "ok"
-            return result
-        finally:
+        def record(seen: Measurement[T]) -> None:
             self._use.record(
                 kind=kind,
                 model=self.model,
                 texts=len(texts),
                 tokens=self._count(texts),
-                elapsed_ms=round((self._monotonic() - started) * 1000),
-                outcome=outcome,
+                elapsed_ms=round(seen.elapsed_ms),
+                outcome=_USE_OUTCOMES[seen.outcome],
             )
+
+        return await measure(call, record, monotonic=self._monotonic)
 
     def _count(self, texts: Sequence[str]) -> int:
         """세다 실패해도 호출을 죽이지 않습니다. 계측이 본 기능을 끊으면 안 됩니다."""
