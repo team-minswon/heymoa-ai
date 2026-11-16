@@ -90,7 +90,8 @@ def _cosine(left: tuple[float, ...] | None, right: tuple[float, ...] | None) -> 
     left_unit, right_unit = _unit(left), _unit(right)
     if left_unit is None or right_unit is None:
         return None
-    return sum(map(mul, left_unit, right_unit))
+    similarity: float = sum(map(mul, left_unit, right_unit))
+    return similarity
 
 
 @lru_cache(maxsize=_CACHED)
