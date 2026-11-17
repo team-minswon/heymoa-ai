@@ -1,4 +1,4 @@
-"""회의 헤더와 연결 페이지의 재개 위치입니다."""
+"""회의 헤더와 연결 페이지 조회의 재개 위치를 담습니다."""
 
 from datetime import datetime
 from typing import Annotated, Any, Literal, Self

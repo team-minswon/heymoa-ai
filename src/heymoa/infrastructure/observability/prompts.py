@@ -1,7 +1,4 @@
-"""프롬프트를 어디서 읽었는지 셉니다. yml 로 돈 호출이 0 이 아니면 DB 를 못 읽은 것입니다.
-
-어느 프롬프트인지는 지표에 달지 않고 경고 로그에 남깁니다.
-"""
+"""프롬프트를 어디서 읽었는지 셉니다."""
 
 import logging
 from enum import StrEnum
@@ -25,7 +22,7 @@ class PromptSourceObserver:
         selected = meter or metrics.get_meter(__name__)
         self._resolved = selected.create_counter("heymoa.prompt.resolve")
         self._fallback_reasons: dict[str, str] = {}
-        """이름마다 마지막으로 경고한 대체 사유입니다. 키는 프롬프트 이름뿐이라 커지지 않습니다."""
+        """프롬프트 이름마다 마지막으로 경고한 대체 사유입니다."""
 
     def report_source(self, name: str, source: PromptSourceKind) -> None:
         self._resolved.add(1, {"source": source.value})
@@ -33,7 +30,7 @@ class PromptSourceObserver:
             self._fallback_reasons.pop(name, None)
 
     def report_yml_fallback(self, name: str, reason: str) -> None:
-        """DB 대신 yml 로 돈 호출입니다. 경고는 사유가 바뀔 때만 남기고, 호출 수는 메트릭이 셉니다."""
+        """DB 대신 yml 로 읽은 호출을 셉니다. 경고는 사유가 바뀔 때만 남깁니다."""
         self._resolved.add(1, {"source": PromptSourceKind.YML.value})
         if self._fallback_reasons.get(name) == reason:
             return

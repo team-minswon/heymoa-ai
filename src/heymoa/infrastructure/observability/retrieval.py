@@ -10,7 +10,7 @@ logger = logging.getLogger(__name__)
 
 
 def record_channels(found: Sequence[RetrievedHitDto]) -> None:
-    """어느 레인이 올렸는지 개수만 남깁니다. 질의도 결과 본문도 안 싣습니다."""
+    """인출 채널별 개수만 로그로 남깁니다. 질의와 결과 본문은 싣지 않습니다."""
     if not found:
         return
     counts = dict.fromkeys(RetrievalChannel, 0)

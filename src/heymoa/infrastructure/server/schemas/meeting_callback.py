@@ -65,11 +65,11 @@ type _RegionBody = (
 
 
 class MeetingAnalysisCallback(ServerBody):
-    """경로의 requestId 로 server 가 요청 행을 찾으므로 요청이 이미 아는 칸은 되풀이하지 않습니다."""
+    """회의 분석 callback 본문입니다. 요청이 이미 아는 칸은 싣지 않습니다."""
 
     model_config = ConfigDict(extra="forbid")
     schema_version: Literal[2] = 2
-    """영역 결과를 실제 산출물 모양으로 싣는 콜백 판입니다(APP-922). server 가 이 값으로 본문을 읽습니다."""
+    """영역 결과를 산출물 모양으로 싣는 callback 판입니다."""
     run_id: TsidWire
     input_version: str = Field(min_length=1)
     status: Literal["RUNNING", "TERMINAL"]
@@ -84,7 +84,7 @@ class MeetingAnalysisCallback(ServerBody):
 
     @classmethod
     def as_running(cls, run: MeetingAnalysisRunDto) -> "MeetingAnalysisCallback":
-        """지금까지 정해진 영역만 싣습니다. 영역 순서는 계약상 뜻이 없습니다."""
+        """지금까지 정해진 영역만 싣습니다."""
         if run.status is not MeetingRunStatus.RUNNING or not run.results:
             raise ValueError("진행 콜백은 실행 중이고 정해진 영역이 있을 때만 보냅니다")
         return cls._of(run, "RUNNING")

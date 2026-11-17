@@ -1,8 +1,4 @@
-"""보관된 회의 분석 결과 본문을 서버 wire 모양으로 옮깁니다.
-
-현재 관계 enum 이나 모델로 과거 결과를 다시 판정하지 않습니다. 보관 본문은 안쪽 값의 snake_case 이고,
-옮긴 dict 는 wire 의 camelCase 입니다.
-"""
+"""보관된 회의 분석 결과 본문을 server wire 모양으로 옮깁니다."""
 
 import json
 from typing import Any
@@ -21,7 +17,7 @@ __all__ = ["parse_archived_result"]
 def parse_archived_result(
     archived: ArchivedRegionDto,
 ) -> MeetingRelationsBody | MeetingSummaryBody | MeetingItemEnrichmentBody:
-    """보관 형식만 옮깁니다. 현재 관계 enum이나 모델로 과거 결과를 다시 판정하지 않습니다."""
+    """snake_case 보관 본문을 camelCase wire 결과로 옮깁니다. 과거 결과를 다시 판정하지 않습니다."""
     if archived.body is None:
         raise ValueError("성공 결과의 보관 본문이 없습니다")
     value = json.loads(archived.body)
@@ -46,8 +42,6 @@ def parse_archived_result(
 
 
 def _relations(value: dict[str, Any]) -> MeetingRelationsBody:
-    # 옛 보관분의 회의 안 관계·맥락·담당은 보낼 칸이 없어 읽지 않습니다. 프로젝트 대비를 싣기 전의
-    # 보관분에는 그 목록이 없습니다.
     return MeetingRelationsBody.model_validate(
         {
             "projectRelations": [
@@ -105,7 +99,7 @@ def _assignment(item: dict[str, Any]) -> dict[str, Any]:
 
 
 def _project_relation(item: dict[str, Any]) -> dict[str, Any]:
-    """도착 종류는 끝낼 표시를 정할 때만 쓰고 wire 에는 싣지 않습니다."""
+    """프로젝트 관계 한 건을 옮깁니다. 도착 종류는 wire 에 싣지 않습니다."""
     return {
         "source": _reference(item["source"]),
         "target": _approved_reference(item["target"]),
@@ -121,7 +115,7 @@ def _project_relation(item: dict[str, Any]) -> dict[str, Any]:
 
 
 def _task_change(item: dict[str, Any]) -> dict[str, Any]:
-    """보관 본문의 null 은 미변경이라 wire 에서 필드를 뺍니다."""
+    """할 일 변경을 옮깁니다. null 인 필드는 뺍니다."""
     change: dict[str, Any] = {
         "proposal": _reference(item["proposal"]),
         "target": _approved_reference(item["target"]),
@@ -154,7 +148,6 @@ def _assignee(value: dict[str, Any] | None) -> dict[str, Any] | None:
 
 
 def _summary(value: dict[str, Any]) -> MeetingSummaryBody:
-    # 요약 보관은 안쪽 형식이고 참조만 wire 모양으로 옮깁니다. 옛 모양은 보관을 읽을 때 실패로 바뀝니다.
     sections = [_section(section) for section in value.get("sections", [])]
     links = [_agenda_link(item) for item in value.get("agenda_links", [])]
     return MeetingSummaryBody.model_validate(
@@ -163,16 +156,15 @@ def _summary(value: dict[str, Any]) -> MeetingSummaryBody:
 
 
 def _section(value: dict[str, Any]) -> dict[str, Any]:
-    """안건의 순번은 보관에만 두고, 소속은 명제 id 목록으로 냅니다. 순서는 server 가 정합니다."""
+    """안건 하나를 옮깁니다. 소속은 명제 id 목록으로 냅니다."""
     section = {k: v for k, v in value.items() if k not in ("ordinal", "members")}
     if section.get("agenda_id") and not section.get("ref"):
-        # 늦은 회의 중 쓰기가 이 안건을 지웠어도 server 가 누적 callback 사이에서 같은 id 로 잇습니다(APP-1116)
         section["ref"] = section["agenda_id"]
     return {**section, "proposal_ids": [member["id"] for member in value["members"]]}
 
 
 def _with_wire_references(value: Any) -> Any:
-    """보관 본문 어디에 있든 안쪽 참조({id, revision})를 wire 참조로 바꿉니다."""
+    """보관 본문 안의 모든 참조(`{id, revision}`)를 wire 참조로 바꿉니다."""
     if isinstance(value, dict):
         if set(value) == {"id", "revision"}:
             return _reference(value)

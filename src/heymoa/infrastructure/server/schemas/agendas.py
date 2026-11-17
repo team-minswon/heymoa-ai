@@ -1,4 +1,4 @@
-"""heymoa-server 노트 안건 행의 wire 모양입니다(APP-1054 · APP-925)."""
+"""heymoa-server 노트 안건의 wire 모델을 담습니다."""
 
 from heymoa.infrastructure.server.schemas.base import ServerBody
 

@@ -1,4 +1,4 @@
-"""heymoa-server 의 노트 안건 행을 읽고 통째로 교체합니다. 이름만 옮기고 판정은 하지 않습니다."""
+"""heymoa-server 의 노트 안건을 읽고 통째로 교체합니다."""
 
 import httpx
 from pydantic import ValidationError
@@ -23,7 +23,7 @@ from heymoa.infrastructure.server.schemas.envelope import SuccessResponse
 __all__ = ["HttpNoteAgendas"]
 
 _MEETING_ENDED = 409
-"""회의가 끝난 노트의 회의 중 쓰기입니다(server 가 노트 잠금 아래에서 판정)."""
+"""회의가 끝난 노트에 회의 중 쓰기를 보냈을 때 server 가 주는 상태입니다."""
 
 
 class HttpNoteAgendas:

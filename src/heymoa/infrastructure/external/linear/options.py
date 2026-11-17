@@ -1,7 +1,4 @@
-"""팀과 팀 옵션 조회. 만들기 사슬의 앞 두 단계입니다.
-
-각 단계가 다음 단계의 인자를 줍니다. 이게 없으면 모델이 id를 지어냅니다.
-"""
+"""Linear 팀과 팀 옵션을 조회합니다."""
 
 from typing import Any
 
@@ -26,10 +23,10 @@ query TeamOptions($teamId: String!) {
   issueLabels(first: 50) { nodes { id name } }
 }
 """
-"""라벨만 루트 `issueLabels`에서 받습니다. `team { labels }`는 전역 라벨을 못 봅니다."""
+"""팀의 프로젝트·담당자·상태와 전역 라벨을 읽는 질의입니다."""
 
 type TeamOptions = dict[str, list[dict[str, Any]]]
-"""프로젝트·담당자·상태·라벨입니다. 어느 것이 비었는지를 렌더가 봐야 해서 합치지 않습니다."""
+"""프로젝트·담당자·상태·라벨 목록을 종류별로 담습니다."""
 
 
 async def list_teams(transport: Transport, token: str) -> list[dict[str, Any]]:

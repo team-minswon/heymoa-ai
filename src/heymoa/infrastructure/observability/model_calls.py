@@ -1,11 +1,4 @@
-"""모델 호출 하나마다 호출 수·토큰·실비를 프롬프트 이름·모델로 세고, 호출마다 span 하나를 남깁니다.
-
-라벨은 카운터에만 답니다. 지연 히스토그램에 달면 버킷 수만큼 시계열이 곱해집니다. 호출의 시작과 끝을
-받는 쪽은 `llm/call_recorder.py` 이고, 여기는 받은 값을 그리기만 합니다.
-
-span 은 떠 있는 것에 기대지 않고 호출 시작에서 직접 엽니다. 백그라운드 lane 의 호출에는 떠 있는 span 이 없고,
-httpx 자동 계측 span 은 응답 헤더를 받는 순간 끝납니다. 본문은 싣지 않습니다.
-"""
+"""모델 호출마다 호출 수·토큰·실비를 프롬프트 이름과 모델별로 세고 span 하나를 남깁니다."""
 
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -27,7 +20,7 @@ class ModelCallLabels:
     model: str
 
     def as_attributes(self) -> dict[str, str]:
-        """지표 라벨입니다. 버전은 배포마다 바뀌어 시계열을 늘리므로 span 에만 답니다."""
+        """지표 라벨을 만듭니다. 버전은 넣지 않습니다."""
         return {"prompt": self.prompt, "model": self.model}
 
     def as_span_attributes(self) -> dict[str, str]:
@@ -43,7 +36,7 @@ class ModelCallObserver:
         self._tracer = tracer or trace.get_tracer(__name__)
 
     def start_call(self, labels: ModelCallLabels) -> "ModelCall":
-        """호출 하나를 엽니다. 떠 있는 span 이 있으면 그 아래, 없으면 뿌리로 남습니다."""
+        """모델 호출 하나를 엽니다. 떠 있는 span 이 있으면 그 아래에 엽니다."""
         span = self._tracer.start_span(
             "model_call",
             attributes={f"heymoa.{k}": v for k, v in labels.as_span_attributes().items()},
@@ -53,7 +46,7 @@ class ModelCallObserver:
 
 @dataclass(slots=True)
 class ModelCall:
-    """열린 호출 하나입니다. 끝·실패·취소·포기 가운데 하나로 닫습니다. 두 번 닫아도 한 번만 셉니다."""
+    """열린 모델 호출 하나입니다. 끝·실패·취소·포기 중 하나로 닫고, 두 번 닫아도 한 번만 셉니다."""
 
     labels: ModelCallLabels
     span: Span
@@ -63,7 +56,7 @@ class ModelCall:
     _closed: bool = False
 
     def finish(self, usage: Mapping[str, Any] | None, cost: float | None) -> None:
-        """끝난 호출입니다. 실비를 못 받은 호출은 비용을 올리지 않습니다. 0 으로 세면 공짜로 읽힙니다."""
+        """끝난 호출을 셉니다. 실비를 받지 못했으면 비용은 남기지 않습니다."""
         if not self._close():
             return
         base = self.labels.as_attributes()
@@ -94,7 +87,7 @@ class ModelCall:
         self.span.end()
 
     def cancel(self) -> None:
-        """취소는 성공도 실패도 아닙니다. 실패로 세면 배포 종료가 게이트웨이 장애처럼 보입니다."""
+        """취소된 호출을 성공·실패와 따로 셉니다."""
         if not self._close():
             return
         self._calls.add(
@@ -104,7 +97,7 @@ class ModelCall:
         self.span.end()
 
     def abandon(self) -> None:
-        """끝 소식을 못 받은 채 버리는 호출입니다. 세지 않고 span 만 닫습니다."""
+        """끝 소식을 받지 못한 호출을 버립니다. 세지 않고 span 만 닫습니다."""
         if self._close():
             self.span.set_attribute("heymoa.outcome", "unknown")
             self.span.end()
