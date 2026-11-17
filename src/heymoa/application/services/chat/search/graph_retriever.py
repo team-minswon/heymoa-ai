@@ -105,7 +105,7 @@ class _TraversalProgress:
 
     @property
     def has_pending_read(self) -> bool:
-        """이 단계에 아직 안 읽은 조각이 있는지 봅니다. 단계가 끝나면 다음 단계의 조각으로 채웁니다."""
+        """이 단계에 아직 안 읽은 조각이 있는지 봅니다."""
         return bool(self._chunks)
 
     def build_query(self) -> FrontierReadDto:
@@ -141,7 +141,7 @@ class _TraversalProgress:
     def narrow_rejected(self, error: KnowledgeReadError) -> None:
         """서버가 요청 예산 초과로 거절한 조각을 반으로 갈라 다시 읽습니다.
 
-        항목 하나짜리 조각까지 거절되거나, 거절 뒤 읽기가 받아들여지기 전에 다른 상한에 닿으면
+        항목 하나짜리 조각까지 거절되거나, 갈라 놓은 조각을 다 읽기 전에 다른 상한에 닿으면
         받은 거절을 그대로 올립니다.
         """
         chunk = self._chunks[0]
