@@ -45,10 +45,21 @@ class RelationProgressDao(BaseDao, RelationProgress):
 
     @transactional()
     def save_endpoint_changes(self, note_id: Tsid, changes: Sequence[EndpointChangeDto]) -> None:
-        added = literal(
-            [[c.proposition, str(c.change), str(c.kind), c.revision] for c in changes], JSONB
+        """끝점 변화를 덧붙입니다. 이미 적힌 것과 똑같은 변화는 다시 적지 않고, 행이 없으면 만듭니다."""
+        session = current_session()
+        stored = session.scalar(
+            select(_LINK.endpoint_changes).where(_LINK.note_id == note_id).with_for_update()
         )
-        current_session().execute(
+        known = [list(entry) for entry in stored or ()]
+        fresh = [
+            entry
+            for entry in ([c.proposition, str(c.change), str(c.kind), c.revision] for c in changes)
+            if entry not in known
+        ]
+        if stored is not None and not fresh:
+            return
+        added = literal(fresh, JSONB)
+        session.execute(
             insert(_LINK)
             .values(note_id=note_id, endpoint_changes=added)
             .on_conflict_do_update(

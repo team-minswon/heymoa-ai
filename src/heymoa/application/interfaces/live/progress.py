@@ -3,6 +3,7 @@ from collections.abc import Mapping, Sequence
 from datetime import datetime
 
 from heymoa.application.dto.live.dispatch import AttemptDto, LiveNoteStateDto, LiveProgressDto
+from heymoa.application.dto.relations import EndpointChangeDto
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.domain.value_objects.live_dispatch import LaneStatus
 
@@ -72,6 +73,16 @@ class LiveProgressRepository(ABC):
 
         Returns:
             열었으면 True 입니다. 그 회의에 이미 열린 시도가 있으면 아무것도 넣지 않고 False 입니다.
+        """
+
+    @abstractmethod
+    async def save_pending_endpoints(
+        self, attempt: AttemptDto, endpoints: Sequence[EndpointChangeDto]
+    ) -> None:
+        """apply 전에 열린 시도의 `record` 에 끝점 변화를 적어 둡니다.
+
+        회수가 적용을 확인하면 이 기록으로 끝점 변화를 되살립니다. 같은 run key 의 `STARTED` 행만
+        고치고, 그런 행이 없으면 아무것도 바꾸지 않습니다.
         """
 
     @abstractmethod

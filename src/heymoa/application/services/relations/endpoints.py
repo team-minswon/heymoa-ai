@@ -1,12 +1,19 @@
 """실시간 lane 의 원장 변경을 관계가 보는 끝점 변화로 옮깁니다."""
 
-from collections.abc import Sequence
+import logging
+from collections.abc import Mapping, Sequence
 
+from heymoa.application.dto.json_value import JsonValue
 from heymoa.application.dto.live.change import ChangeDto
 from heymoa.application.dto.relations import EndpointChangeDto
+from heymoa.domain.value_objects.proposal import ProposalKind
 from heymoa.domain.value_objects.relation_lifecycle import EndpointChange
 
-__all__ = ["endpoint_changes"]
+__all__ = ["endpoint_changes", "from_pending_record", "to_pending_record"]
+
+_PENDING = "pendingEndpoints"
+
+logger = logging.getLogger(__name__)
 
 
 def endpoint_changes(changes: Sequence[ChangeDto]) -> tuple[EndpointChangeDto, ...]:
@@ -20,3 +27,47 @@ def endpoint_changes(changes: Sequence[ChangeDto]) -> tuple[EndpointChangeDto, .
                 EndpointChangeDto(target.id.to_string(), endpoint, target.kind, target.revision)
             )
     return tuple(observed)
+
+
+def to_pending_record(endpoints: Sequence[EndpointChangeDto]) -> dict[str, JsonValue]:
+    """apply 전에 열린 시도에 적어 둘 끝점 변화 문서를 만듭니다."""
+    items: list[JsonValue] = [
+        {
+            "proposition": item.proposition,
+            "change": item.change.value,
+            "kind": item.kind.value,
+            "revision": item.revision,
+        }
+        for item in endpoints
+    ]
+    return {_PENDING: items}
+
+
+def from_pending_record(record: Mapping[str, JsonValue] | None) -> tuple[EndpointChangeDto, ...]:
+    """열린 시도에 적어 둔 끝점 변화를 되읽습니다. 모양이 틀린 항목은 로그만 남기고 건너뜁니다."""
+    items = (record or {}).get(_PENDING)
+    if not isinstance(items, list):
+        return ()
+    parsed = []
+    for item in items:
+        try:
+            parsed.append(_from_item(item))
+        except ValueError:
+            logger.warning("적어 둔 끝점 변화를 읽지 못해 건너뜁니다: item=%r", item)
+    return tuple(parsed)
+
+
+def _from_item(item: JsonValue) -> EndpointChangeDto:
+    if not isinstance(item, dict):
+        raise ValueError(item)
+    proposition, change, kind, revision = (
+        item.get(key) for key in ("proposition", "change", "kind", "revision")
+    )
+    if not (
+        isinstance(proposition, str)
+        and isinstance(change, str)
+        and isinstance(kind, str)
+        and isinstance(revision, int)
+    ):
+        raise ValueError(item)
+    return EndpointChangeDto(proposition, EndpointChange(change), ProposalKind(kind), revision)

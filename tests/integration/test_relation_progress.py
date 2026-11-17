@@ -33,6 +33,16 @@ def progress(database: TransactionRunner) -> RelationProgressDao:
     return RelationProgressDao(database)
 
 
+async def test_같은_끝점_변화를_다시_적어도_한_번만_남는다(progress: RelationProgressDao) -> None:
+    note = new_tsid()
+    change = EndpointChangeDto("A", EndpointChange.AMEND, ProposalKind.DECISION, 1)
+    await progress.save_endpoint_changes(note, [change])
+
+    await progress.save_endpoint_changes(note, [change])
+
+    assert await progress.find_endpoint_changes(note) == (change,)
+
+
 async def test_끝점_변화는_쌓인_순서로_읽힌다(progress: RelationProgressDao) -> None:
     note = new_tsid()
     await progress.save_endpoint_changes(

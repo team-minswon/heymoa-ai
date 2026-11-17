@@ -7,8 +7,10 @@ from sqlalchemy import bindparam, func, or_, select, update
 from sqlalchemy.orm import Session
 
 from heymoa.application.dto.live.dispatch import AttemptDto, LiveNoteStateDto, LiveProgressDto
+from heymoa.application.dto.relations import EndpointChangeDto
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.live.progress import LiveProgressRepository
+from heymoa.application.services.relations.endpoints import to_pending_record
 from heymoa.domain.value_objects.live_dispatch import (
     UNDELIVERED_FAILURES,
     AttemptStatus,
@@ -237,6 +239,20 @@ class LiveProgressDao(BaseDao, LiveProgressRepository):
         session = current_session()
         session.execute(ensure_progress_statement(attempt.note_id))
         return session.scalar(open_attempt_statement(attempt, self._clock())) is not None
+
+    @transactional()
+    def save_pending_endpoints(
+        self, attempt: AttemptDto, endpoints: Sequence[EndpointChangeDto]
+    ) -> None:
+        current_session().execute(
+            update(LiveAttemptRecord)
+            .where(
+                LiveAttemptRecord.run_key == attempt.run_key,
+                LiveAttemptRecord.note_id == attempt.note_id,
+                OPEN,
+            )
+            .values(record=to_pending_record(endpoints))
+        )
 
     @transactional()
     def update_attempt_processed(self, attempt: AttemptDto) -> None:
