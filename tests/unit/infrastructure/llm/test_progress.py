@@ -16,7 +16,7 @@ from langchain_openai import ChatOpenAI
 from heymoa.application.policies.failures import LLM_PROVIDER_ERROR, TIMEOUT, code_of
 from heymoa.application.policies.nodes import Capability
 from heymoa.domain.exceptions import DomainError
-from heymoa.infrastructure.llm import models
+from heymoa.infrastructure.llm import client_factory
 from heymoa.infrastructure.llm.progress import WatchedChatOpenAI, watch_progress
 
 GAP = 0.01
@@ -99,14 +99,14 @@ async def test_첫_진행_전의_긴_대기는_실패가_아니다() -> None:
 
 def test_감시를_켠_자리만_감시하는_클라이언트를_만든다() -> None:
     def build(watch: bool) -> object:
-        options = models.ClientOptions(
+        options = client_factory.ClientOptions(
             model="openai/gpt-test",
             effort="low",
             capabilities=frozenset({Capability.TOOLS}),
             providers=("test",),
             watch_progress=watch,
         )
-        return models.build(options, "sk-test", "https://gw.test/v1", timeout_seconds=1)
+        return client_factory.build(options, "sk-test", "https://gw.test/v1", timeout_seconds=1)
 
     assert isinstance(build(True), WatchedChatOpenAI) and not isinstance(
         build(False), WatchedChatOpenAI

@@ -22,7 +22,7 @@ from heymoa.application.dto.turn_events import (
 from heymoa.application.policies.chat import ProgressLines
 from heymoa.application.services.chat.chat_references import ChatReferences
 from heymoa.infrastructure.agent.chatbot.branches import refusal
-from heymoa.infrastructure.agent.chatbot.state import MESSAGES, PLAN, AgentState
+from heymoa.infrastructure.agent.chatbot.graph_state import MESSAGES, PLAN, AgentState
 from heymoa.infrastructure.agent.chatbot.stream.events import GraphEvents, _thinking
 from heymoa.infrastructure.agent.chatbot.stream.progress_lines import ProgressMoments
 from heymoa.infrastructure.agent.chatbot.stream.tool_cards import SUMMARY_CHARS, TOOL_FAILED

@@ -10,7 +10,7 @@ from heymoa.application.interfaces.live.judge import (
     JudgeUnavailableError,
     PropositionJudge,
 )
-from heymoa.infrastructure.llm.models import NO_TRAINING
+from heymoa.infrastructure.llm.client_factory import NO_TRAINING
 
 __all__ = ["DECISIONS_PATH", "JevDecisions"]
 

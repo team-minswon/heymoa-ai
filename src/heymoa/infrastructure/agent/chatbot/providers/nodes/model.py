@@ -4,7 +4,7 @@ from langchain_core.language_models import BaseChatModel
 from langgraph.runtime import Runtime
 
 from heymoa.application.policies.chat import ProviderSpec
-from heymoa.infrastructure.agent.chatbot.state import (
+from heymoa.infrastructure.agent.chatbot.graph_state import (
     HANDOFF,
     PROVIDER_MESSAGES,
     STEPS,

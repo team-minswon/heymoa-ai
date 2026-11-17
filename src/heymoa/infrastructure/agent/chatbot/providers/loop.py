@@ -7,13 +7,13 @@ from langgraph.graph import END, START, StateGraph
 from langgraph.graph.state import CompiledStateGraph
 
 from heymoa.application.policies.chat import ProviderSpec
+from heymoa.infrastructure.agent.chatbot.graph_state import ProviderState
 from heymoa.infrastructure.agent.chatbot.providers.guards import Guard
 from heymoa.infrastructure.agent.chatbot.providers.nodes import routing, summary
 from heymoa.infrastructure.agent.chatbot.providers.nodes.approval import build_approval_node
 from heymoa.infrastructure.agent.chatbot.providers.nodes.model import build_model_node
 from heymoa.infrastructure.agent.chatbot.providers.nodes.prepare import build_prepare_node
 from heymoa.infrastructure.agent.chatbot.providers.nodes.tools import build_tools_node
-from heymoa.infrastructure.agent.chatbot.state import ProviderState
 from heymoa.infrastructure.llm.prompts import PromptSource
 from heymoa.infrastructure.tools.catalog import ToolCatalog, ToolDeps
 from heymoa.infrastructure.turn_context import AgentContext

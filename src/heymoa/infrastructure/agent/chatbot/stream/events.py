@@ -11,7 +11,7 @@ from langgraph.types import StreamMode
 from heymoa.application.dto.turn_events import TextDelta, ThinkingDelta, ToolStarted, TurnEvent
 from heymoa.application.services.chat.chat_references import ChatReferences
 from heymoa.infrastructure.agent.chatbot.citation_marks import MarkStripper, strip_marks
-from heymoa.infrastructure.agent.chatbot.state import MESSAGES, PLAN, PROVIDER_MESSAGES
+from heymoa.infrastructure.agent.chatbot.graph_state import MESSAGES, PLAN, PROVIDER_MESSAGES
 from heymoa.infrastructure.agent.chatbot.stream.progress_lines import ProgressMoments
 from heymoa.infrastructure.agent.chatbot.stream.tool_cards import ToolCards
 from heymoa.infrastructure.agent.chatbot.stream.wording import (

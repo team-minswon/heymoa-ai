@@ -7,11 +7,11 @@ from langgraph.graph.state import CompiledStateGraph
 
 from heymoa.application.policies.chat import HistoryLimits
 from heymoa.infrastructure.agent.chatbot.context.retrievers import Retriever
+from heymoa.infrastructure.agent.chatbot.graph_state import AgentState
 from heymoa.infrastructure.agent.chatbot.orchestrator.binding import Binding
 from heymoa.infrastructure.agent.chatbot.orchestrator.branch import Branch
 from heymoa.infrastructure.agent.chatbot.orchestrator.model import Pick, build_model_node
 from heymoa.infrastructure.agent.chatbot.orchestrator.routing import route, route_map
-from heymoa.infrastructure.agent.chatbot.state import AgentState
 from heymoa.infrastructure.llm.prompts import PromptSource
 from heymoa.infrastructure.turn_context import AgentContext
 

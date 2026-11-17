@@ -20,7 +20,7 @@ from heymoa.application.policies.chat import ExplorerSpec
 from heymoa.infrastructure.agent.chatbot.explorers.model import build_model_node
 from heymoa.infrastructure.agent.chatbot.explorers.report import REPORT_TOOL, find_report
 from heymoa.infrastructure.agent.chatbot.explorers.tools import build_tools_node
-from heymoa.infrastructure.agent.chatbot.state import (
+from heymoa.infrastructure.agent.chatbot.graph_state import (
     PROVIDER_MESSAGES,
     REPORTS,
     STEPS,

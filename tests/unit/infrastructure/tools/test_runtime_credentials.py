@@ -9,7 +9,7 @@ from langgraph.graph import END, START, StateGraph
 
 from heymoa.application.dto.credentials import ToolCredentialsDto
 from heymoa.infrastructure.agent.chatbot.branches.direct_tools import build_branch
-from heymoa.infrastructure.agent.chatbot.state import AgentState
+from heymoa.infrastructure.agent.chatbot.graph_state import AgentState
 from heymoa.infrastructure.rendering.data_tags import fence
 from heymoa.infrastructure.tools.catalog import ToolCatalog
 from heymoa.infrastructure.tools.result import ToolResult, succeeded_with

@@ -22,9 +22,9 @@ from heymoa.application.policies.nodes import Effort
 from heymoa.domain.entities.chat import ChatTurn
 from heymoa.domain.value_objects.note_state import NoteState
 from heymoa.infrastructure.agent.chatbot.context.retrievers.base import Retriever
+from heymoa.infrastructure.agent.chatbot.graph_state import MESSAGES, REFERENCES
 from heymoa.infrastructure.agent.chatbot.orchestrator.binding import Binding
 from heymoa.infrastructure.agent.chatbot.orchestrator.model import build_model_node
-from heymoa.infrastructure.agent.chatbot.state import MESSAGES, REFERENCES
 from heymoa.infrastructure.llm.prompts import StaticPrompts
 from heymoa.infrastructure.llm.template import Sections
 from heymoa.infrastructure.observability import CHAT, TurnMetrics
