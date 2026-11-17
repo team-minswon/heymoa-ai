@@ -1,7 +1,7 @@
 """`AgentRunner` 구현. 그래프를 한 번 컴파일해 두고 턴마다 세션을 엽니다."""
 
 import asyncio
-from collections.abc import AsyncGenerator
+from collections.abc import AsyncGenerator, Mapping
 from contextlib import asynccontextmanager
 
 import httpx
@@ -19,7 +19,6 @@ from heymoa.application.policies.chat import ChatPolicy, ResolvedProfile
 from heymoa.application.services.chat.search.graph_retriever import GraphRetriever
 from heymoa.application.services.chat.turn_context import TurnScopedContexts
 from heymoa.domain.entities.chat import ChatTurn
-from heymoa.domain.value_objects.language import Language
 from heymoa.infrastructure.agent.chatbot.branches.handoff.tool import is_handoff
 from heymoa.infrastructure.agent.chatbot.builder import (
     ANSWER_NODES,
@@ -44,6 +43,7 @@ from heymoa.infrastructure.observability.project_knowledge import (
     MeasuredProjectKnowledge,
 )
 from heymoa.infrastructure.policies.loading import Policies
+from heymoa.infrastructure.policies.translations import translated
 from heymoa.infrastructure.server.agent_api import AgentApi
 from heymoa.infrastructure.server.context_source import HttpContextSource
 from heymoa.infrastructure.server.knowledge_graph import HttpKnowledgeGraph
@@ -54,6 +54,8 @@ from heymoa.infrastructure.tools.explorers import SUFFIX
 from heymoa.infrastructure.turn_context import AgentContext
 
 __all__ = ["LangGraphAgentRunner", "build_chat_runner"]
+
+_KIND_PREFIX = "code/chat/kind/"
 
 
 class LangGraphAgentRunner(AgentRunner):
@@ -66,10 +68,7 @@ class LangGraphAgentRunner(AgentRunner):
         deps: ToolDeps,
         contexts: TurnContext,
         checkpointer: BaseCheckpointSaver[str],
-        *,
-        language: Language = Language.KO,
     ) -> None:
-        self._language = language
         self._policy = policy
         self._models = models
         self._prompts = prompts
@@ -132,7 +131,7 @@ class LangGraphAgentRunner(AgentRunner):
                     context,
                     self._build_events(profile, context),
                     profile.limits.orchestrator_steps,
-                    phrases=self._deps.phrases if self._language is Language.EN else None,
+                    phrases=self._deps.phrases,
                 )
 
     async def pending_approval(self, turn: ChatTurn) -> str | None:
@@ -182,10 +181,14 @@ class LangGraphAgentRunner(AgentRunner):
             delegates=lambda name: self._catalog.contract_name(name).endswith(SUFFIX),
             progress=ProgressMoments(self._policy.progress),
             report_wording=context.metrics.count_wording,
-            kinds={prefix: self._deps.phrases[f"code/chat/kind/{prefix}"] for prefix in "NPKRED"}
-            if self._language is Language.EN
-            else None,
+            kinds=_reference_kinds(self._deps.phrases),
         )
+
+
+def _reference_kinds(phrases: Mapping[str, str]) -> dict[str, str] | None:
+    """참조 번호 접두사(N·P·K·R·E·D)의 화면 이름입니다. 번역이 없으면 None 이라 한국어 이름을 씁니다."""
+    names = translated(phrases, _KIND_PREFIX)
+    return None if names is None else {kind: names[f"{_KIND_PREFIX}{kind}"] for kind in "NPKRED"}
 
 
 def _hides_card(name: str) -> bool:
@@ -252,5 +255,4 @@ def build_chat_runner(
         ),
         TurnScopedContexts(HttpContextSource(server, policies.server_reads)),
         checkpointer,
-        language=policies.language,
     )

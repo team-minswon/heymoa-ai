@@ -68,7 +68,7 @@ class TurnRelay:
         delta_interval: float = DELTA_INTERVAL_SECONDS,
         terminal_retry: tuple[float, ...] = TERMINAL_RETRY_SECONDS,
         heartbeat: TurnHeartbeat | None = None,
-        english_failures: Mapping[str, str] | None = None,
+        failure_messages: Mapping[Language, Mapping[str, str]] | None = None,
     ) -> None:
         self._stream = stream
         self._wire = wire
@@ -76,7 +76,7 @@ class TurnRelay:
         self._delta_interval = delta_interval
         self._terminal_retry = terminal_retry
         self._heartbeat = heartbeat
-        self._english_failures = english_failures or {}
+        self._failure_messages = failure_messages or {}
 
     async def relay_within_limit(
         self,
@@ -153,11 +153,9 @@ class TurnRelay:
             )
         return "failed"
 
-    async def _fail(
-        self, turn_id: str, cause: DomainError, language: Language = Language.KO
-    ) -> None:
+    async def _fail(self, turn_id: str, cause: DomainError, language: Language) -> None:
         """종료 프레임을 씁니다. 못 쓰면 `terminal_retry` 만큼 쉬며 다시 쓰고, 끝내 못 쓰면 접습니다."""
-        message = self._english_failures.get(code_of(cause)) if language is Language.EN else None
+        message = self._failure_messages.get(language, {}).get(code_of(cause))
         name, data = self._wire(TurnFailed(cause, message))
         for pause in (*self._terminal_retry, None):
             try:

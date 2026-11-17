@@ -37,6 +37,7 @@ from heymoa.application.policies.runtime import (
 )
 from heymoa.domain.value_objects.language import Language
 from heymoa.infrastructure.policies.code_texts import code_texts
+from heymoa.infrastructure.policies.translations import translated
 
 __all__ = ["MANIFEST_FILE", "Manifest", "Policies", "load_languages", "load_policies"]
 
@@ -153,11 +154,12 @@ def load_policies(path: Path | None = None, language: Language = Language.KO) ->
     phrases = _load_phrases(files.phrases, language, beside)
     chat = _load(ChatPolicy, files.chat, beside)
     relations = _load(RelationPolicy, files.relations, beside)
-    if language is Language.EN:
+    if translated(phrases, "code/chat/progress/") is not None:
         progress = ProgressLines.model_validate(
             {name: phrases[f"code/chat/progress/{name}"] for name in ProgressLines.model_fields}
         )
         chat = chat.model_copy(update={"progress": progress})
+    if translated(phrases, "code/live/relation_label/") is not None:
         relations = _with_labels(relations, phrases)
     return Policies(
         gateway=manifest.gateway,

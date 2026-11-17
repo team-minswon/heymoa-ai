@@ -5,13 +5,13 @@ from contextlib import AbstractAsyncContextManager
 from dataclasses import dataclass
 
 from heymoa.application.policies.meeting_analysis import MeetingAnalysisPolicy
-from heymoa.domain.value_objects.language import Language
 from heymoa.infrastructure.agent.analysis.meeting.assignments import LangChainAssignments
 from heymoa.infrastructure.agent.analysis.meeting.call import MeetingModelCall
 from heymoa.infrastructure.agent.analysis.meeting.links import LangChainLinkJudge
 from heymoa.infrastructure.agent.analysis.meeting.prose import LangChainAgendaProse
 from heymoa.infrastructure.llm.prompts import PromptSource
 from heymoa.infrastructure.llm.registry import ModelRegistry
+from heymoa.infrastructure.policies.translations import translated
 from heymoa.infrastructure.rendering.meeting_summary import SummaryPhrases
 
 __all__ = ["MeetingModels", "build_meeting_models"]
@@ -34,7 +34,7 @@ def build_meeting_models(
     phrases: Mapping[str, str] | None = None,
 ) -> MeetingModels:
     """엔진 하나를 셋이 나눠 씁니다. 그래서 `call_limit` 도 셋이 같이 겁니다."""
-    labels = (phrases or {}) if summary.language is Language.EN else None
+    labels = translated(phrases or {}, "code/meeting/")
     call = MeetingModelCall(policy, models, prompts, call_limit=call_limit, labels=labels)
     return MeetingModels(
         links=LangChainLinkJudge(call, policy.meeting_links, labels),

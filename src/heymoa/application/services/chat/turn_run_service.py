@@ -74,7 +74,7 @@ class TurnRunService:
         observer: TurnObserver | None = None,
         write_protect_seconds: float = WRITE_PROTECT_SECONDS,
         heartbeat: TurnHeartbeat | None = None,
-        english_failures: Mapping[str, str] | None = None,
+        failure_messages: Mapping[Language, Mapping[str, str]] | None = None,
     ) -> None:
         """`turn_timeout_seconds` 는 실행 전체의 상한입니다. 임대 갱신이나 heartbeat가 상한을 늘리지 않습니다.
 
@@ -88,7 +88,7 @@ class TurnRunService:
             delta_interval=delta_interval,
             terminal_retry=terminal_retry,
             heartbeat=heartbeat,
-            english_failures=english_failures,
+            failure_messages=failure_messages,
         )
         self._stream = stream
         self._heartbeat = heartbeat

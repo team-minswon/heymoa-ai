@@ -17,7 +17,7 @@ from heymoa.infrastructure.persistence.checkpoints.turn_fence import PgTurnFence
 from heymoa.infrastructure.persistence.valkey.turn_stream import ValkeyTurnStream
 from heymoa.infrastructure.policies.loading import load_languages
 from heymoa.infrastructure.runtime.adapters import build_proposal_search, build_search
-from heymoa.infrastructure.runtime.lanes.chat import build_chat, english_failures
+from heymoa.infrastructure.runtime.lanes.chat import build_chat, failure_messages
 from heymoa.infrastructure.runtime.shared import build_knowledge_index
 from heymoa.presentation.app import create_app
 from heymoa.presentation.app_state import AppState
@@ -73,7 +73,7 @@ async def _app(database_url: str, valkey_url: str, model: ScriptedChatModel) -> 
                 ValkeyTurnStream(stream, ttl_seconds=600, maxlen=20_000),
                 entry_of,
                 turn_timeout_seconds=30,
-                english_failures=english_failures(languages),
+                failure_messages=failure_messages(languages),
             ),
             prompts=cast(Any, None),
             titles=cast(Any, None),
