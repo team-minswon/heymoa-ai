@@ -1,13 +1,4 @@
-"""계획 갈래. 오케스트레이터의 `plan_write` 을 할 일 목록으로 두고, 의존이 풀린 할 일을 탐색 agent 에 나눠 보냅니다.
-
-```
-accept ──▶ dispatch ─┬─ 풀린 할 일 ──▶ worker_<탐색> (함께, 상한까지) ──▶ dispatch
-                     └─ 없음 ──▶ 끝 (오케스트레이터가 계획 절을 읽고 다시 돕니다)
-```
-
-목록은 그래프 상태(`PLAN`)에 두고 메시지 이력에 쌓지 않습니다. 탐색의 원 도구 결과는 탐색 안에서만 살고,
-할 일에는 보고한 발견 줄만 붙습니다. 실행 순서는 코드가 정하고(`services/chat_plan`), 무엇을 할지는 모델이 정합니다.
-"""
+"""계획 갈래입니다. 오케스트레이터의 `plan_write` 를 할 일 목록으로 두고 의존이 풀린 할 일을 탐색 agent 에 나눠 보냅니다."""
 
 from collections.abc import Mapping, Sequence
 from typing import Any
@@ -59,7 +50,11 @@ def worker_node(explorer: str) -> str:
 def build_branch(
     workers: Mapping[str, TodoGraph], spec: PlanSpec, *, unavailable: str = UNAVAILABLE
 ) -> Branch:
-    """`workers` 는 할 일을 맡을 탐색 agent 이름과 그 그래프입니다. 이 범위에서 맡길 수 있는 것만 옵니다."""
+    """계획 갈래를 만듭니다.
+
+    Args:
+        workers: 할 일을 맡을 탐색 agent 이름과 그 그래프입니다.
+    """
     graph = StateGraph(
         PlanState, context_schema=AgentContext, input_schema=PlanIO, output_schema=PlanIO
     )
@@ -74,7 +69,6 @@ def build_branch(
     graph.add_conditional_edges(DISPATCH, lambda state: _send_ready(state, spec), routes)
     return Branch(
         name=NODE,
-        # 탐색에 승인 대기가 없어 재개할 일이 없습니다. 목록은 오케스트레이터 상태로 돌아가 거기서 남습니다.
         graph=graph.compile(checkpointer=False),
         claims_call=_claims_call,
     )
@@ -86,7 +80,7 @@ def _claims_call(call: ToolCall) -> bool:
 
 def _build_accept(spec: PlanSpec) -> Any:
     def accept(state: PlanState) -> dict[str, Any]:
-        """첫 계획 호출을 목록으로 받습니다. 상한을 넘거나 칸이 틀리면 목록을 그대로 두고 그렇다고 답합니다."""
+        """첫 계획 호출을 목록으로 받습니다. 상한을 넘거나 칸이 틀리면 목록을 두고 그렇다고 답합니다."""
         last = state[MESSAGES][-1]
         calls = (
             [each for each in last.tool_calls if each["name"] == WRITE_PLAN]
@@ -164,6 +158,6 @@ def _handoff(todo: Todo, question: str, by_id: Mapping[str, Todo]) -> Handoff:
 
 
 def _question(messages: Sequence[AnyMessage]) -> str:
-    """이 턴의 사용자 질문입니다. 탐색은 원 질문과 할 일의 목표를 같이 받습니다."""
+    """이 턴의 사용자 질문을 돌려줍니다."""
     asked = next((each for each in reversed(messages) if isinstance(each, HumanMessage)), None)
     return str(asked.content) if asked is not None else ""

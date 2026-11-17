@@ -7,7 +7,7 @@ __all__ = ["describe_relations"]
 
 
 def describe_relations(kinds: Iterable[ProjectRelationKind]) -> str:
-    """검증에 사용하는 관계 정의에서 모델용 이름과 허용 방향을 읽습니다."""
+    """검증에 쓰는 관계 정의에서 모델용 이름과 허용 방향을 읽습니다."""
     return "\n".join(
         f"{kind.value}({kind.definition.label}): {_directions(kind)}" for kind in kinds
     )

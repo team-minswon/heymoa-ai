@@ -1,4 +1,4 @@
-"""루프의 다음 노드. 판정은 `exits`가 갖고 여기는 이름만 고릅니다."""
+"""루프의 다음 노드를 고릅니다."""
 
 from collections.abc import Callable, Hashable
 

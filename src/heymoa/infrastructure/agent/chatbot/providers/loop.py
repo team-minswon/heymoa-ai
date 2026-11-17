@@ -1,8 +1,4 @@
-"""하위 agent의 공통 골격. 체인이 아니라 탈출 지점이 있는 루프입니다.
-
-`nodes/`의 셋을 갈라 둔 것이 재개 안전성입니다. `interrupt`가 있는 노드는 재개 때
-처음부터 다시 실행되므로, 승인 노드에는 `interrupt` 말고 아무것도 두지 않습니다.
-"""
+"""하위 agent 의 공통 골격입니다. 탈출 지점이 있는 루프입니다."""
 
 from collections.abc import Awaitable, Callable
 

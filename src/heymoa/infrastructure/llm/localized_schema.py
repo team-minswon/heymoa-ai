@@ -11,7 +11,7 @@ __all__ = ["localize_schema", "restore_labels"]
 def localize_schema(
     name: str, schema: dict[str, Any], phrases: Mapping[str, str]
 ) -> dict[str, Any]:
-    """설명·enum·const만 번역하며 원본 스키마와 필드 이름은 유지합니다."""
+    """스키마의 설명·enum·const 만 번역합니다. 필드 이름은 그대로 둡니다."""
     localized: dict[str, Any] = _localized(schema, f"code/meeting/schema/{name}", phrases)
     return localized
 
@@ -40,7 +40,7 @@ def _phrase(value: Any, key: str, phrases: Mapping[str, str]) -> Any:
 
 
 def restore_labels(value: Any, schema: dict[str, Any], localized: dict[str, Any]) -> Any:
-    """스키마가 정한 라벨 필드만 복원하며 본문·근거 문자열은 바꾸지 않습니다."""
+    """스키마가 정한 라벨 필드만 한국어 정본 값으로 되돌립니다. 본문·근거 문자열은 바꾸지 않습니다."""
     return _restored(value, schema, localized, schema, localized)
 
 

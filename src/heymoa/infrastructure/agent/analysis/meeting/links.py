@@ -35,7 +35,9 @@ class LangChainLinkJudge:
         policy: MeetingLinksPolicy,
         labels: Mapping[str, str] | None = None,
     ) -> None:
-        """`labels` 는 영어 회의에서 입력 라벨을 바꿔 끼울 문구입니다. `MeetingModelCall` 과 같은 값입니다."""
+        """Args:
+        labels: 영어 회의에서 입력 라벨을 바꿔 끼울 문구입니다. `MeetingModelCall` 과 같은 값입니다.
+        """
         self._call = call
         self._policy = policy
         self._labels = labels

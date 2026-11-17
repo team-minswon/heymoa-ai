@@ -1,4 +1,4 @@
-"""안건 핵심과 회의 정리에 모델이 받는 입력입니다. 연결 판정 결과는 싣지 않습니다."""
+"""안건 핵심과 회의 정리에 모델이 받는 입력입니다."""
 
 from collections.abc import Mapping
 from dataclasses import dataclass, fields
@@ -12,7 +12,7 @@ __all__ = ["SummaryPhrases", "render_agenda_prose", "render_meeting_overview"]
 
 @dataclass(frozen=True, slots=True)
 class SummaryPhrases:
-    """회의 뒤 요약 경로가 언어마다 고르는 것입니다. 문구는 `policies/phrases/<언어>.yml` 에서 읽습니다."""
+    """회의 뒤 요약 경로가 언어마다 고르는 문구입니다."""
 
     language: Language
     """회의 언어입니다. 요약 본문에서 이 언어와 다른 문자 체계의 문장을 지웁니다."""
@@ -28,13 +28,15 @@ class SummaryPhrases:
 
     @staticmethod
     def names() -> tuple[str, ...]:
-        """문구 파일에서 읽는 이름입니다. 언어를 뺀 필드 순서와 같습니다."""
+        """문구 파일에서 읽는 이름을 언어를 뺀 필드 순서대로 돌려줍니다."""
         return tuple(f"summary/{field.name}" for field in fields(SummaryPhrases)[1:])
 
     @classmethod
     def from_phrases(cls, phrases: Mapping[str, str], language: Language) -> "SummaryPhrases":
-        """Raises:
-        KeyError: 그 언어의 문구 파일에 요약 문구가 빠졌습니다. 조립할 때 멈춥니다.
+        """언어별 문구에서 요약 문구를 읽습니다.
+
+        Raises:
+            KeyError: 그 언어의 문구 파일에 요약 문구가 빠졌을 때 던집니다.
         """
         return cls(language, *(phrases[name] for name in cls.names()))
 

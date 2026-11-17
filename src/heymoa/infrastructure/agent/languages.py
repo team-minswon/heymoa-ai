@@ -1,4 +1,4 @@
-"""기동 때 만든 언어별 구현을 요청 값으로 선택합니다."""
+"""기동 때 만든 언어별 구현을 요청 값으로 고릅니다."""
 
 from collections.abc import AsyncGenerator, Mapping
 from contextlib import AbstractAsyncContextManager, aclosing
@@ -40,7 +40,6 @@ def _complete[T](choices: Mapping[Language, T]) -> Mapping[Language, T]:
     return MappingProxyType(dict(choices))
 
 
-# 같은 언어 선택 규칙을 적용하는 다섯 port 어댑터라 한 파일에 둡니다.
 class ByLanguageAgentRunner(AgentRunner):
     def __init__(self, choices: Mapping[Language, AgentRunner]) -> None:
         self._choices = _complete(choices)

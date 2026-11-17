@@ -1,12 +1,4 @@
-"""게이트웨이 응답이 지나는 길목에서 실비(`usage.cost`)를 읽습니다.
-
-LangChain 의 Responses API 경로는 응답 metadata 에 정해진 칸만 남겨 `usage.cost` 를 버립니다. 그래서 transport
-에서 읽고, 호출 기록기가 응답 id 로 꺼냅니다. **조각은 모으지 않고 받는 즉시 넘깁니다.** 채팅의 지연 기준이 첫
-글자입니다. 해석하는 것은 `"usage"` 가 든 SSE 줄뿐입니다.
-
-연결 구성은 LangChain 이 클라이언트를 안 받았을 때 만드는 것과 같습니다(소켓 옵션·연결 상한·시간 한도).
-모든 모델이 클라이언트 하나를 나눠 쓰는 것도 같습니다.
-"""
+"""게이트웨이 응답이 지나는 길목에서 실비(`usage.cost`)를 읽습니다."""
 
 import json
 from collections import OrderedDict
@@ -28,11 +20,11 @@ _DATA = b"data:"
 _USAGE_MARK = b'"usage"'
 
 _LEDGER_CAPACITY = 1024
-"""기록기가 꺼내 가지 않은 비용을 들고 있는 상한입니다. 응답과 기록기는 거의 동시에 끝나서 몇 개만 쌓입니다."""
+"""기록기가 꺼내 가지 않은 비용을 들고 있는 상한입니다."""
 
 
 class CostLedger:
-    """응답 id 별 실비입니다. 꺼내면 지웁니다. 상한을 넘으면 가장 오래된 것부터 버립니다."""
+    """응답 id 별 실비입니다. 꺼내면 지우고, 상한을 넘으면 가장 오래된 것부터 버립니다."""
 
     def __init__(self, capacity: int = _LEDGER_CAPACITY) -> None:
         self._capacity = capacity
@@ -50,7 +42,7 @@ class CostLedger:
 def build_gateway_http_client(
     base_url: str, timeout_seconds: float, ledger: CostLedger
 ) -> httpx.AsyncClient:
-    """모델 호출이 나가는 httpx 클라이언트입니다. 닫는 것은 만든 쪽(조립)입니다."""
+    """모델 호출이 나가는 httpx 클라이언트를 만듭니다. 닫는 것은 만든 쪽입니다."""
     inner = httpx.AsyncHTTPTransport(
         socket_options=list(_resolve_socket_options(None)), limits=_DEFAULT_CONNECTION_LIMITS
     )

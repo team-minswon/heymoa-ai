@@ -90,11 +90,7 @@ class LiveContextClassifier(ContextClassifier):
     async def stream_results(
         self, snapshot: LiveSnapshotDto, *, run_key: str
     ) -> AsyncIterator[ClassificationResultDto]:
-        """추출 결과를 내고, 정밀 판정이 끝나면 판정 결과를 냅니다.
-
-        바깥 취소로 판정이 끊기면 그 사유를 관측에 남기고 취소를 그대로 올립니다. 이미 낸
-        추출 결과를 쓸지는 부른 쪽이 정합니다.
-        """
+        """추출 결과를 내고, 정밀 판정이 끝나면 판정 결과를 냅니다. 바깥 취소로 판정이 끊기면 사유를 남기고 취소를 그대로 올립니다."""
         config: RunnableConfig = {}
         started = self._monotonic()
         state: LiveContextState = {}
@@ -117,8 +113,6 @@ class LiveContextClassifier(ContextClassifier):
                 raise LiveAuthError("분류 모델 자격 증명이 거부됐습니다") from error
             if failure.kind is FailureKind.MODERATION_BLOCKED:
                 raise LiveModelBlockedError("provider 가 분류 입력을 막았습니다") from error
-            # 나머지는 이 cycle 만 실패합니다. **잔액 소진도 lane 을 안 세웁니다** —
-            # 거절은 과금되지 않고, 충전하면 다음 주기가 저절로 통과합니다.
             raise
         except anyio.get_cancelled_exc_class():
             if RESULT in state:
@@ -127,7 +121,7 @@ class LiveContextClassifier(ContextClassifier):
         self._observe(run_key, state, started)
 
     def _mark_cut(self, state: LiveContextState) -> LiveContextState:
-        """판정할 명제가 있었는데 판정이 안 끝났으면 끊긴 사유를 붙입니다."""
+        """판정할 명제가 있었는데 판정이 끝나지 않았으면 끊긴 사유를 붙입니다."""
         result = state[RESULT]
         if (
             PRECISION in state
@@ -149,7 +143,7 @@ class LiveContextClassifier(ContextClassifier):
     def _model_callbacks(
         self, run_key: str, call: str, model_version: str
     ) -> list[BaseCallbackHandler]:
-        """추출(`context`)과 정밀 판정(`precision`)의 호출 지표를 갈래로 나눠 셉니다."""
+        """추출(`context`)과 정밀 판정(`precision`)의 호출 지표를 나눠 세는 콜백을 만듭니다."""
         return [
             _LiveModelHandler(
                 self._model_observer,
@@ -230,7 +224,11 @@ class _LiveModelHandler(BaseCallbackHandler):
 
 
 async def _next_state(steps: AsyncIterator[Any]) -> Any:
-    """그래프를 한 단계 진행해 그 뒤 상태를 돌려줍니다. 끝났으면 `None` 입니다."""
+    """그래프를 한 단계 진행합니다.
+
+    Returns:
+        그 뒤 상태입니다. 끝났으면 None 입니다.
+    """
     return await anext(steps, None)
 
 
@@ -244,7 +242,7 @@ def _first_message(response: LLMResult) -> BaseMessage | None:
 
 
 def _finish_reason(message: BaseMessage | None) -> str | None:
-    """끝난 이유입니다. 끊겼으면 그 이유(`incomplete_details.reason`), 아니면 응답 상태입니다."""
+    """끝난 이유를 돌려줍니다. 끊겼으면 `incomplete_details.reason`, 아니면 응답 상태입니다."""
     metadata = getattr(message, "response_metadata", None) or {}
     details = metadata.get("incomplete_details")
     reason = details.get("reason") if isinstance(details, Mapping) else None
@@ -269,27 +267,16 @@ def build_live_context_classifier(
     retrieval: Mapping[str, Any] | None = None,
     precision: PrecisionJudgeSpec | None = None,
 ) -> ContextClassifier:
-    """배포가 정한 모델·토크나이저·정책을 한 자리에서 조립합니다.
+    """배포가 정한 모델·토크나이저·정책으로 실시간 분류기를 조립합니다.
 
     Args:
-        window_lines: 앞 맥락 줄 번호의 상한. `LiveContextPolicy.max_context_segments` 를
-            그대로 넘깁니다 — 서버에 청하는 개수와 문법의 enum 이 한 값이어야 모델이 본
-            줄을 전부 가리킬 수 있습니다.
-
-    `effort`·`shortlist_items`·`window_tokens` 는 계측용 override 입니다. 안 주면
-    배포값을 씁니다.
-
-    `vectors` 를 주면 검색이 의미 축까지 세 축으로 돕니다. 안 주면 표면형·식별자 두
-    축입니다 — 임베딩이 없거나 실패해도 cycle 이 죽지 않습니다.
-
-    **`QueryVectors` 를 여기서 만들지 않습니다.** 부르는 쪽이 만들어 참조를 쥐고 있어야
-    소요 표본(`query_ms`)을 읽을 수 있습니다.
-
-    `precision` 의 정밀 판정이 켜져 있고 판정자가 `model` 이면 추출 뒤에 판정 노드를 붙입니다.
+        window_lines: 앞 맥락 줄 번호의 상한입니다. `LiveContextPolicy.max_context_segments` 를 그대로 넘깁니다.
+        effort: 계측용 override 입니다. 안 주면 배포값을 씁니다.
+        shortlist_items: 계측용 override 입니다. 안 주면 배포값을 씁니다.
+        window_tokens: 계측용 override 입니다. 안 주면 배포값을 씁니다.
+        vectors: 의미 축 질의입니다. 안 주면 표면형·식별자 두 축으로 검색합니다.
+        precision: 정밀 판정 정책입니다. 켜져 있고 판정자가 `model` 이면 추출 뒤에 판정 노드를 붙입니다.
     """
-    # `effort` override 는 **재보기 위한 것**입니다. 같은 표본을 다른 강도로 돌려야
-    # 강도가 행동을 바꾸는지 갈립니다. 얹은 뒤에 다시 검증합니다 — 갈아 끼우는 자리가
-    # 검증을 건너뛰면 그 값은 아무도 안 봅니다.
     spec = (
         deployed
         if effort is None
@@ -300,16 +287,10 @@ def build_live_context_classifier(
         max_window_lines=window_lines,
     )
     if window_tokens is not None:
-        # WINDOW 는 제값을 내는 입력의 대부분입니다 — 실측에서 가변분 1,152 중 721 이고
-        # 판단 대상인 BATCH(52)의 14배입니다. H-2 는 "직전 발화" 가 값을 한다고 했지
-        # 300 tok 짜리 창이 값을 한다고 하지 않았습니다. 팔로 갈라 잽니다.
         policy = replace(policy, max_window_tokens=window_tokens)
     if retrieval:
-        # 선별 값입니다. 배포는 `live.yml` 의 `retrieval` 을, 재생은 거기에 조건을 얹어 줍니다.
         policy = replace(policy, **retrieval)
     if shortlist_items is not None:
-        # 슬롯 수는 정책 상수라 스키마 enum 상한도 함께 움직입니다 — 스키마는 여전히
-        # cycle 마다 같습니다. 계측용 override 이고 배포값은 12 입니다.
         policy = replace(policy, max_shortlist_items=shortlist_items)
     return LiveContextClassifier(
         models.chat_model(spec, max_retries=0, output_token_limit=spec.output_token_limit),

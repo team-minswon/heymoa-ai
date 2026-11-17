@@ -5,9 +5,6 @@ explore ─┬─ 조회를 불렀다 ──────────────
          ├─ 보고했고 못 찾은 것이 남았다 ─▶ retry ──▶ explore   (max_reports 안에서)
          └─ 보고했다 · 도구를 안 불렀다 ──▶ 끝
 ```
-
-끝을 정하는 것은 모델의 보고이고, 코드는 상한만 겁니다. 못 찾은 하위 질문이 남은 보고를 한 번 더 찾게
-돌려보내는 것도 모델이 「더 찾을 곳이 없다」(`exhausted`)고 하지 않았을 때만입니다.
 """
 
 from collections.abc import Awaitable, Callable, Hashable, Mapping
@@ -58,9 +55,11 @@ def build_explorer_loop(
     replies: tuple[Reply, Reply],
     phrases: Mapping[str, str] | None = None,
 ) -> ExplorerLoop:
-    """`replies` 는 (같은 조회를 다시 부른 호출에 답할 본문, 못 찾은 것이 남은 보고에 답할 본문)입니다.
+    """탐색 agent 의 루프를 만듭니다.
 
-    `phrases` 는 도구 설명을 바꿔 끼울 그 언어의 문구입니다. 비면 한국어 본문 그대로입니다.
+    Args:
+        replies: (같은 조회를 다시 부른 호출에 답할 본문, 못 찾은 것이 남은 보고에 답할 본문)입니다.
+        phrases: 도구 설명을 바꿔 끼울 그 언어의 문구입니다. 비면 한국어 본문 그대로입니다.
     """
     duplicate, retry = replies
     graph = StateGraph(ExplorerState, context_schema=AgentContext)

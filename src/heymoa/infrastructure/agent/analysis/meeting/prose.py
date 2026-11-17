@@ -1,4 +1,4 @@
-"""안건마다의 글과 회의 개요를 모델에 씁니다."""
+"""안건마다의 글과 회의 개요를 모델에게 쓰게 합니다."""
 
 from heymoa.application.dto.meeting_analysis.agenda import AgendaReadingInputDto
 from heymoa.application.dto.meeting_analysis.prose import (

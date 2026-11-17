@@ -1,8 +1,4 @@
-"""탐색 agent 의 도구 실행 노드. 읽기 전용이라 승인 게이트가 없습니다.
-
-한 응답에 호출이 여럿 실립니다. 실패도 반복 판정도 호출 하나에 가둡니다 — 하나가 터져 형제 호출의 결과까지
-사라지면 함께 부른 이득이 통째로 손실입니다. 같은 도구를 같은 인자로 다시 부르면 돌리지 않고 안내만 답합니다.
-"""
+"""탐색 agent 의 도구 실행 노드입니다. 호출을 하나씩 실행하고 같은 조회의 반복은 안내로 답합니다."""
 
 import logging
 from collections.abc import Awaitable, Callable, Mapping, Sequence
@@ -50,9 +46,12 @@ type Reply = Callable[[], Awaitable[str]]
 def build_tools_node(
     tools: list[BaseTool], catalog: ToolCatalog, duplicate: Reply, max_hops: int
 ) -> Node:
-    """`duplicate` 는 같은 조회를 다시 부른 호출에 답할 본문입니다. 프롬프트라 실행마다 지정한 버전을 따릅니다.
+    """탐색 agent 의 도구 실행 노드를 만듭니다.
 
-    `max_hops` 는 한 걸음 도구를 이 탐색에서 이어 탈 수 있는 횟수입니다. 넘은 걸음은 실행하지 않고 보고하라고 답합니다.
+    Args:
+        duplicate: 같은 조회를 다시 부른 호출에 답할 본문입니다.
+        max_hops: 한 걸음 도구를 이 탐색에서 이어 탈 수 있는 횟수입니다. 넘은 걸음은 실행하지 않고
+            보고하라고 답합니다.
     """
 
     async def execute_once(request: ToolCallRequest, execute: ExecuteTool) -> ToolOutput:
@@ -90,7 +89,7 @@ def _narrowed(request: ToolCallRequest) -> ToolCallRequest:
 
 
 def _is_repeated(request: ToolCallRequest) -> bool:
-    """현재 호출 앞의 조회를 같은 맡은 회의 범위에서 비교합니다."""
+    """현재 호출 앞에 같은 맡은 회의 범위에서 같은 조회가 있었는지 봅니다."""
     call = request.tool_call
     messages = request.state[PROVIDER_MESSAGES]
     mark = fingerprint(call.get("name"), call.get("args"))
@@ -107,7 +106,7 @@ def _is_repeated(request: ToolCallRequest) -> bool:
 
 
 def _hops_before(call: Mapping[str, Any], messages: Sequence[AnyMessage]) -> int:
-    """이 호출 앞에 이 탐색이 부른 한 걸음 도구 수입니다. 같은 응답 안에서 앞선 형제 호출도 셉니다."""
+    """이 호출 앞에 이 탐색이 부른 한 걸음 도구 수를 셉니다. 같은 응답의 앞선 형제 호출도 셉니다."""
     calls = [each for m in messages if isinstance(m, AIMessage) for each in m.tool_calls]
     ids = [each.get("id") for each in calls]
     before = calls[: ids.index(call.get("id"))] if call.get("id") in ids else calls
@@ -115,7 +114,7 @@ def _hops_before(call: Mapping[str, Any], messages: Sequence[AnyMessage]) -> int
 
 
 def is_unavailable(message: object) -> bool:
-    """다시 불러도 안 바뀌는 실패(`ToolResult.unavailable`)의 답인가."""
+    """다시 불러도 안 바뀌는 실패(`ToolResult.unavailable`)의 답인지 봅니다."""
     if not isinstance(message, ToolMessage):
         return False
     result = ToolResult.from_artifact(message.artifact)
@@ -123,6 +122,6 @@ def is_unavailable(message: object) -> bool:
 
 
 def _was_unavailable(call: Mapping[str, Any], messages: Sequence[AnyMessage]) -> bool:
-    """이 탐색에서 같은 도구가 이미 지금 쓸 수 없다고 답했나. 인자가 달라도 결과는 같습니다."""
+    """이 탐색에서 같은 도구가 이미 지금 쓸 수 없다고 답했는지 봅니다."""
     name = call.get("name")
     return any(is_unavailable(each) and each.name == name for each in messages)

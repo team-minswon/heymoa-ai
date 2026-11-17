@@ -1,4 +1,4 @@
-"""회의 분석의 모델 호출. 엔진(`call`) 하나를 포트별 어댑터 셋(연결 판정 · 배정 · 안건 글)이 나눠 씁니다."""
+"""회의 분석의 모델 호출 엔진과 연결 판정·배정·안건 글 어댑터를 담습니다."""
 
 from collections.abc import Mapping
 from contextlib import AbstractAsyncContextManager
@@ -33,7 +33,7 @@ def build_meeting_models(
     call_limit: AbstractAsyncContextManager[object] | None = None,
     phrases: Mapping[str, str] | None = None,
 ) -> MeetingModels:
-    """엔진 하나를 셋이 나눠 씁니다. 그래서 `call_limit` 도 셋이 같이 겁니다."""
+    """엔진 하나를 세 어댑터가 나눠 쓰도록 조립합니다. `call_limit` 도 셋이 함께 씁니다."""
     labels = translated(phrases or {}, "code/meeting/")
     call = MeetingModelCall(policy, models, prompts, call_limit=call_limit, labels=labels)
     return MeetingModels(

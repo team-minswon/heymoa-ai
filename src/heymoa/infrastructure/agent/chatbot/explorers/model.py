@@ -1,9 +1,4 @@
-"""탐색 agent 의 모델 호출. 생각하고 도구를 고르는 자리이자, 끝에 발견을 보고하는 자리입니다.
-
-도구를 반드시 하나 이상 부르게 둡니다(`tool_choice="required"`). 그래서 끝은 늘 보고 도구 호출이고,
-발견이 구조화된 모양으로 옵니다. 마지막 걸음(단계 상한이나 연속 실패)에는 보고 도구만 남겨, 상한에 닿아도
-찾은 것은 버려지지 않습니다.
-"""
+"""탐색 agent 의 모델 호출입니다. 도구를 고르고 끝에 발견을 보고합니다."""
 
 from collections.abc import Mapping, Sequence
 from typing import Any
@@ -52,7 +47,6 @@ def build_model_node(
             if final
             else model.bind_tools(every_tool, tool_choice="required", parallel_tool_calls=True)
         )
-        # 지시문이 부른 지도 절만 싣습니다. 오케스트레이터가 이 턴에 이미 조립해 둔 것을 씁니다.
         sections = {name: context.sections.get(name, "") for name in slot_names(prompt.text)}
         with metrics.stage(MODEL):
             response = await call_linked(bound, prompt, *assemble(prompt.text, sections), messages)
@@ -65,6 +59,5 @@ def build_model_node(
 
 
 def _lasting_failures(messages: Sequence[AnyMessage]) -> int:
-    """연속 실패 수입니다. 다시 불러도 안 바뀌는 실패는 빼고 셉니다 — 세면 그 도구가 없는 환경에서
-    다른 도구로 찾을 걸음까지 끊겨, 전사를 한 번도 못 읽은 채 보고로 끝납니다."""
+    """다시 불러도 안 바뀌는 실패를 빼고 연속 실패 수를 셉니다."""
     return consecutive_failures([each for each in messages if not is_unavailable(each)])

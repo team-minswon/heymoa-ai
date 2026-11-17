@@ -1,8 +1,4 @@
-"""모델 클라이언트에 붙는 콜백입니다. 호출의 시작에서 라벨을 받아 두고 끝·오류에서 관측에 넘깁니다.
-
-클라이언트를 만드는 자리(`ModelRegistry`)에 붙으므로 lane 이 콜백을 넘기지 않는 호출까지 빠짐없이 셉니다.
-콜백의 예외는 LangChain 이 경고로 남기고 삼킵니다. 호출 결과는 그대로 돌아갑니다.
-"""
+"""모델 클라이언트에 붙는 콜백입니다. 호출 시작에 라벨을 받아 두고 끝·오류에서 관측에 넘깁니다."""
 
 import asyncio
 from collections import OrderedDict
@@ -23,22 +19,23 @@ from heymoa.infrastructure.observability.model_calls import (
 __all__ = ["ModelCallRecorder"]
 
 NO_PROMPT = "none"
-"""지시문 묶음에 없는 지시로 부른 호출입니다. 코드가 그 자리에서 만든 지시는 본문이 매번 달라 버전을 달지 않습니다."""
+"""지시문 묶음에 없는 지시로 부른 호출의 이름입니다."""
 
 _PENDING_CAPACITY = 1024
-"""시작만 받고 끝·오류를 못 받은 호출을 들고 있는 상한입니다. 콜백이 끝내 안 오는 경로가 있어도 쌓이지 않게,
-넘으면 가장 오래된 것부터 span 만 닫고 버립니다."""
+"""시작만 받고 끝·오류를 못 받은 호출을 들고 있는 상한입니다. 넘으면 가장 오래된 것부터 span 만 닫고 버립니다."""
 
 _VERSION_LABEL_LENGTH = 12
-"""버전 라벨은 `sha256:` 뒤 앞 12자입니다. 같은 이름 안에서만 가르면 되므로 짧아도 충돌하지 않습니다."""
+"""버전 라벨로 쓰는 `sha256:` 뒤 앞자리 수입니다."""
 
 
 class ModelCallRecorder(BaseCallbackHandler):
     run_inline = True
-    """루프에서 바로 부릅니다. 스레드로 넘기면 라벨 맵을 여러 스레드가 만집니다."""
+    """콜백을 이벤트 루프에서 바로 부릅니다."""
 
     def __init__(self, observer: ModelCallObserver, ledger: CostLedger | None = None) -> None:
-        """`ledger` 는 게이트웨이 transport 가 채우는 실비입니다. 없으면 비용을 세지 않습니다."""
+        """Args:
+        ledger: 게이트웨이 transport 가 채우는 실비입니다. 없으면 비용을 세지 않습니다.
+        """
         self._observer = observer
         self._ledger = ledger
         self._started: OrderedDict[UUID, ModelCall] = OrderedDict()

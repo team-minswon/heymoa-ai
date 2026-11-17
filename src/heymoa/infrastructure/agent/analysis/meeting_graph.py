@@ -1,14 +1,8 @@
-"""회의 뒤 분석 그래프. 영역을 서로 기다리지 않고 함께 돌리고 끝나는 대로 냅니다.
+"""회의 뒤 분석 그래프입니다. 영역을 서로 기다리지 않고 함께 돌리고 끝나는 대로 냅니다.
 
-    START ─┬─ summary [ settle → prose ∥ agenda_links ] ──┬→ END
-           ├─ relations [ project ∥ meeting_links ] ─────┤
-           └─ item_enrichment ──────────────────────────┘
-
-회의 뒤 안건 확정(`settle`)은 요약과 회의 간 안건 이어짐이 함께 씁니다. 이어짐이 가리키는 새 안건 ref 가 같은
-요청 SUMMARY 의 sections ref 와 같아야 해서 SUMMARY 하위 그래프 안에서 한 번만 확정합니다. 영역은 START에서
-독립 실행하며 관계와 담당은 안건 확정을 기다리지 않습니다. 각 영역은 자기 하위 그래프만 모아 내보냅니다.
-
-더 만들지 않는 EVALUATION 은 그래프 밖에서 모델 없이 닫습니다.
+START ─┬─ summary [ settle → prose ∥ agenda_links ] ──┬→ END
+       ├─ relations [ project ∥ meeting_links ] ─────┤
+       └─ item_enrichment ──────────────────────────┘
 """
 
 import time
@@ -66,7 +60,7 @@ class LangGraphMeetingGeneration:
         return await self._generation.find_failure(job)
 
     async def generate(self, job: MeetingAnalysisJobDto) -> AsyncGenerator[_Emitted]:
-        """준비를 보고 이어서 영역을 만듭니다. 실행 소유권이 없는 벤치마크가 씁니다."""
+        """준비를 확인하고 영역을 만듭니다."""
         failure = await self.find_failure(job)
         async with aclosing(self.generate_regions(job, failure)) as outcomes:
             async for item in outcomes:
@@ -75,10 +69,7 @@ class LangGraphMeetingGeneration:
     async def generate_regions(
         self, job: MeetingAnalysisJobDto, failure: RegionFailureDto | None
     ) -> AsyncGenerator[_Emitted]:
-        """영역을 끝나는 대로 냅니다. 더 만들지 않는 영역은 먼저 냅니다.
-
-        내보낸 영역을 호출자가 보관하는 동안에도 아직 도는 영역은 계속 돕니다.
-        """
+        """영역을 끝나는 대로 냅니다. 더 만들지 않는 영역은 먼저 냅니다."""
         retired = retired_outcomes(job)
         if failure is not None:
             for region in AnalysisRegion:
@@ -133,7 +124,7 @@ def _build_relations_graph(generation: MeetingGenerationService) -> Any:
 
 
 def _build_summary_graph(generation: MeetingGenerationService) -> Any:
-    """요약 글과 안건 연결을 독립 실행해 SUMMARY로 모읍니다."""
+    """요약 글과 안건 연결을 따로 돌려 SUMMARY 로 모읍니다."""
     graph = StateGraph(_State)
     graph.add_node("settle", _settle_node(generation))
     graph.add_node("prose", _prose_node(generation))
@@ -146,7 +137,7 @@ def _build_summary_graph(generation: MeetingGenerationService) -> Any:
 
 
 def _settle_node(generation: MeetingGenerationService) -> Any:
-    """SUMMARY가 요청된 경우에만 안건을 확정합니다."""
+    """SUMMARY 가 요청됐을 때만 안건을 확정합니다."""
 
     async def node(state: _State) -> _State:
         job = state["job"]
@@ -212,7 +203,7 @@ def _project_node(generation: MeetingGenerationService) -> Any:
 def _relations_node(
     generation: MeetingGenerationService, branches: Any, observe: "_Observe"
 ) -> Any:
-    """프로젝트 대비와 명제 연결을 모아 RELATIONS를 냅니다."""
+    """프로젝트 대비와 명제 연결을 모아 RELATIONS 를 냅니다."""
 
     async def node(state: _State, config: RunnableConfig) -> _State:
         if AnalysisRegion.RELATIONS not in state["job"].requested:
@@ -230,7 +221,7 @@ type _Generate = Callable[[MeetingAnalysisJobDto, float | None], Awaitable[Outco
 """영역 하나를 한 판 기한 안에서 만드는 `MeetingGenerationService` 의 단계입니다."""
 
 type _Observe = Callable[[AnalysisRegion, float, Outcome[Any]], None]
-"""영역 노드 하나가 시작한 시각과 결과를 받아 걸린 시간과 사유를 관측에 넘깁니다."""
+"""영역 노드 하나의 시작 시각과 결과를 받아 걸린 시간과 사유를 관측에 넘깁니다."""
 
 
 def _observing(observer: MeetingAnalysisObserver | None) -> _Observe:
@@ -242,7 +233,7 @@ def _observing(observer: MeetingAnalysisObserver | None) -> _Observe:
 
 
 def _region_node(region: AnalysisRegion, generate: _Generate, observe: _Observe) -> Any:
-    """요청에 없는 영역이면 아무것도 하지 않습니다. 끝나면 결과를 흘려보냅니다."""
+    """요청에 있는 영역만 돌리고 끝나면 결과를 흘려보냅니다."""
 
     async def node(state: _State) -> _State:
         job = state["job"]

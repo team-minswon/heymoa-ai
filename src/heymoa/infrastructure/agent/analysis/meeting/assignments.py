@@ -1,4 +1,4 @@
-"""회의 항목의 담당자 · 기한 배정을 모델에 묻습니다."""
+"""회의 항목의 담당자와 기한 배정을 모델에 묻습니다."""
 
 from heymoa.application.dto.meeting_analysis.assignment import (
     AssignmentDraftsDto,

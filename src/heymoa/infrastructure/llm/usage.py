@@ -1,8 +1,4 @@
-"""표면마다 다른 사용량 키를 우리 모양 하나로 접습니다.
-
-게이트웨이의 두 표면과 langchain 이 한 번 더 정규화한 모양까지 셋을 받습니다.
-**먼저 맞는 이름 하나를 씁니다** — 여러 이름이 같이 오면 앞의 것이 이깁니다.
-"""
+"""표면마다 다른 사용량 키를 우리 모양 하나로 접습니다. 여러 이름이 같이 오면 앞의 것을 씁니다."""
 
 from collections.abc import Iterator, Mapping
 from dataclasses import dataclass
@@ -21,7 +17,7 @@ _REASONING = ("reasoning_tokens", "reasoning")
 
 @dataclass(frozen=True, slots=True)
 class GatewayUsage:
-    """한 호출이 쓴 토큰입니다. 집계는 이것만 읽습니다."""
+    """한 호출이 쓴 토큰입니다."""
 
     input_tokens: int = 0
     cache_read_tokens: int = 0
@@ -30,11 +26,7 @@ class GatewayUsage:
     output_tokens: int = 0
 
     unreadable: bool = False
-    """값이 놓인 자리에 우리가 아는 이름이 하나도 없었나입니다.
-
-    0 과 "못 읽음" 이 같은 모양이면 로그만 봐서 갈리지 않습니다. 위 토큰은 그대로
-    `int` 라, 이것이 켜진 호출의 토큰은 믿을 것이 못 됩니다.
-    """
+    """값이 놓인 자리에 아는 이름이 하나도 없었는지입니다. 참이면 토큰 값을 믿을 수 없습니다."""
 
 
 def normalize(usage: Mapping[str, Any] | None) -> GatewayUsage:
@@ -56,10 +48,7 @@ def _unreadable(
     input_details: Mapping[str, Any],
     output_details: Mapping[str, Any],
 ) -> bool:
-    """값이 놓인 자리 셋을 각각 봅니다. 사용량 자체가 비면 결손입니다.
-
-    **자리가 아예 비어 있는 것은 결손이 아닙니다** — 캐시를 안 쓴 호출입니다.
-    """
+    """사용량을 읽을 수 없는지 봅니다. 사용량 자체가 비면 결손이고, 상세 자리만 빈 것은 결손이 아닙니다."""
     if not given:
         return True
     return (
@@ -74,10 +63,10 @@ def _unread(place: Mapping[str, Any], names: tuple[str, ...]) -> bool:
 
 
 def _first_mapping(given: Mapping[str, Any], names: tuple[str, ...]) -> Mapping[str, Any]:
-    """상세가 놓인 자리입니다. 자리가 비면 빈 매핑입니다.
+    """상세가 놓인 자리를 돌려줍니다.
 
-    매핑이 아닌 값이 놓였으면 그 값을 그대로 감싸 돌려줍니다 — 아는 이름이 하나도 없는
-    자리로 남아서 결손 판정에 걸립니다.
+    Returns:
+        자리가 비면 빈 매핑입니다. 매핑이 아닌 값이면 그 값을 감싸 돌려줍니다.
     """
     for name in names:
         value = given.get(name)
@@ -88,7 +77,7 @@ def _first_mapping(given: Mapping[str, Any], names: tuple[str, ...]) -> Mapping[
 
 
 def _first_count(given: Mapping[str, Any], names: tuple[str, ...]) -> int:
-    """모르는 값은 0으로 셉니다. 계측이 응답을 받은 뒤에 붙어서, 여기서 터지면 그 응답을 버립니다."""
+    """먼저 맞는 이름의 값을 정수로 읽습니다. 모르는 값은 0으로 셉니다."""
     for name in names:
         if name in given:
             return _count(given[name])
@@ -103,7 +92,7 @@ def _count(value: Any) -> int:
 
 
 def response_holders(payload: Any) -> Iterator[Mapping[str, Any]]:
-    """응답 값(`id`·`usage`·`model`)이 놓이는 자리 둘입니다. 본문 바로 아래이거나 `response` 안입니다."""
+    """응답 값(`id`·`usage`·`model`)이 놓이는 자리 둘을 돌려줍니다. 본문 바로 아래이거나 `response` 안입니다."""
     if not isinstance(payload, dict):
         return
     for holder in (payload, payload.get("response")):

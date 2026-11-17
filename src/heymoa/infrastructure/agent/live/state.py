@@ -25,7 +25,7 @@ PRECISION: Final = "precision"
 
 
 class LiveContextState(TypedDict, total=False):
-    """`input` 이 모델이 본 것 전부이고, 해석은 그 같은 객체로 번호를 되돌립니다."""
+    """실시간 그래프의 상태입니다. `input` 이 모델이 본 것 전부입니다."""
 
     snapshot: LiveSnapshotDto
     run_key: str
@@ -34,4 +34,4 @@ class LiveContextState(TypedDict, total=False):
     prompt_version: str
     result: ClassificationResultDto
     precision: PrecisionOutcome
-    """정밀 판정을 불렀을 때만 있습니다. 관측이 판정 수와 실패를 읽습니다."""
+    """정밀 판정 결과입니다. 정밀 판정을 불렀을 때만 있습니다."""

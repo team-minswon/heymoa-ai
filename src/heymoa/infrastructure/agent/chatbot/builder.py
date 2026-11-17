@@ -1,9 +1,4 @@
-"""조립 루트입니다. 재료를 나눠 주고, 갈래 목록을 만들고, 기동 검증을 합니다.
-
-하위 agent 는 `profiles.yml` 블록 하나로 더하고, 그 provider 만의 규칙이 있으면
-`providers/guards.py` 에 더합니다. 탐색 agent 도 `explorers:` 블록 하나이고, 위임 선언은
-`tools/explorers.py` 에 이름과 설명 한 줄입니다.
-"""
+"""채팅 그래프의 조립 루트입니다. 재료를 나눠 주고 갈래 목록을 만들고 기동 검증을 합니다."""
 
 from collections.abc import Awaitable, Callable, Sequence
 
@@ -45,25 +40,22 @@ __all__ = [
 ]
 
 REJECTION_PROMPT = "providers/rejection"
-"""사용자가 승인하지 않은 쓰기에 provider 루프가 답하는 본문입니다. 빈 문자열이면 모델이 거절을
-무시하고 같은 호출을 다시 시도합니다. 그래서 코드에 박지 않고 프롬프트로 둡니다. 읽는 쪽이 provider
-모델이라 `providers/` 아래 있습니다."""
+"""사용자가 승인하지 않은 쓰기에 provider 루프가 답하는 본문의 프롬프트 이름입니다."""
 
 REFUSAL_PROMPT = "chat/refusal"
-"""아무 갈래도 맡지 않았거나 섞여 들어와 실행하지 않은 호출에 답하는 본문입니다. 다시 부르는 법을
-가르치는 지시라 프롬프트이고, 부를 수 있는 도구 목록은 코드가 뒤에 붙입니다."""
+"""아무 갈래도 맡지 않았거나 섞여 들어와 실행하지 않은 호출에 답하는 본문의 프롬프트 이름입니다."""
 
 DUPLICATE_PROMPT = "chat/duplicate"
-"""같은 조회를 다시 부른 직결 도구·탐색 도구에 돌려주는 본문입니다. 거절과 같은 이유로 프롬프트입니다."""
+"""같은 조회를 다시 부른 직결 도구·탐색 도구에 돌려주는 본문의 프롬프트 이름입니다."""
 
 RETRY_PROMPT = "explorers/retry"
-"""못 찾은 하위 질문이 남은 보고에 답하는 본문입니다. 다시 찾게 하는 지시라 프롬프트입니다."""
+"""못 찾은 하위 질문이 남은 보고에 답하는 본문의 프롬프트 이름입니다."""
 
 ANSWER_NODES = frozenset({orchestrator.MODEL})
-"""도구를 안 부른 출력이 곧 사용자에게 가는 답인 노드입니다. 도구를 같이 부른 출력의 글은 단계 줄로 섭니다."""
+"""도구를 부르지 않은 출력이 곧 사용자에게 가는 답인 노드입니다."""
 
 NARRATION_NODES = frozenset({providers.MODEL, explorers.MODEL})
-"""도구를 부르기 전 계획을 쓰는 노드입니다. 그 문장은 답이 아니라 진행 줄로 섭니다."""
+"""도구를 부르기 전 계획을 쓰는 노드입니다. 그 문장은 진행 줄로 흘립니다."""
 
 
 def build_agent_graph(
@@ -75,8 +67,7 @@ def build_agent_graph(
     deps: ToolDeps,
     checkpointer: BaseCheckpointSaver[str] | None,
 ) -> AgentGraph:
-    """채팅 그래프 하나를 조립합니다. 도구와 갈래는 profile 과 상관없이 같아 `profile` 아무것으로나
-    한 번 조립하고, 오케스트레이터의 지시문과 모델은 턴마다 `select` 로 고릅니다."""
+    """채팅 그래프 하나를 조립합니다. 오케스트레이터의 지시문과 모델은 턴마다 `select` 로 고릅니다."""
     _validate_profile(profile, catalog)
     direct = catalog.build_all_tools(profile.direct_tools(), deps)
     delegations = [
@@ -127,7 +118,7 @@ def build_agent_graph(
 
 
 def _project_only(profile: ResolvedProfile, catalog: ToolCatalog, deps: ToolDeps) -> frozenset[str]:
-    """맡기지 않는 구조에서 선택 프로젝트가 있어야 하는 탐색 agent 에만 있는 직결 도구 이름입니다."""
+    """선택 프로젝트가 있어야 하는 탐색 agent 에만 있는 직결 도구 이름을 돌려줍니다."""
     if profile.delegates():
         return frozenset()
     shared = {
@@ -149,7 +140,7 @@ def _project_only(profile: ResolvedProfile, catalog: ToolCatalog, deps: ToolDeps
 def _orchestrator(
     profile: ResolvedProfile, models: ModelRegistry
 ) -> tuple[ResolvedProfile, BaseChatModel]:
-    """같은 옵션의 클라이언트는 registry 가 하나만 만들어 두므로 턴마다 불러도 새로 만들지 않습니다."""
+    """턴마다 오케스트레이터의 지시문과 모델을 고릅니다."""
     return profile, models.chat_model(profile.orchestrator(), watch_progress=True)
 
 
@@ -160,7 +151,7 @@ def _build_handoffs(
     catalog: ToolCatalog,
     deps: ToolDeps,
 ) -> list[Branch]:
-    """이름으로 정확히 맡는 핸드오프 갈래입니다. 순서가 판정 순서라 직결 갈래보다 앞에 섭니다."""
+    """이름으로 맡는 핸드오프 갈래를 만듭니다."""
     rejection = _prompt_text(prompts, REJECTION_PROMPT)
     return [
         handoff.build_branch(
@@ -187,10 +178,7 @@ def _build_explorer_loops(
     prompts: PromptSource,
     deps: ToolDeps,
 ) -> dict[str, explorers.ExplorerLoop]:
-    """맡길 탐색 agent 마다 루프 하나입니다. 끈 구조면 비어 있습니다. 위임과 계획의 할 일이 같은 루프를 씁니다.
-
-    탐색 agent 의 도구는 탐색 쪽 결과 예산으로 만듭니다. 그 결과는 checkpoint 에 남지 않습니다.
-    """
+    """맡길 탐색 agent 마다 루프 하나를 만듭니다. 위임과 계획의 할 일이 같은 루프를 씁니다."""
     catalog = default_catalog(profile.limits.rendering.as_explorer())
     replies = (_prompt_text(prompts, DUPLICATE_PROMPT), _prompt_text(prompts, RETRY_PROMPT))
     return {
@@ -208,7 +196,7 @@ def _build_explorer_loops(
 
 
 def _build_explorers(loops: dict[str, explorers.ExplorerLoop]) -> list[Branch]:
-    """맡길 탐색 agent 마다 위임 갈래 하나입니다."""
+    """맡길 탐색 agent 마다 위임 갈래 하나를 만듭니다."""
     return [
         explore.build_branch(name, contract_name(name).replace(".", "_"), label_of(name), loop)
         for name, loop in loops.items()
@@ -216,11 +204,7 @@ def _build_explorers(loops: dict[str, explorers.ExplorerLoop]) -> list[Branch]:
 
 
 def _known_tool_names(direct: Sequence[BaseTool], profile: ResolvedProfile) -> tuple[str, ...]:
-    """모델이 부를 수 있는 이름 전부입니다. 거절할 때 목록을 같이 알려줍니다.
-
-    이름이 틀렸을 때 목록을 안 주면 모델이 다음 턴에 또 지어냅니다. 레거시
-    `ToolNode`가 하던 일이라 갈래로 옮기면서 같이 옮겼습니다.
-    """
+    """모델이 부를 수 있는 이름을 모두 돌려줍니다."""
     return (
         *(each.name for each in direct),
         *(handoff.tool.tool_name(name) for name in profile.providers),
@@ -228,7 +212,7 @@ def _known_tool_names(direct: Sequence[BaseTool], profile: ResolvedProfile) -> t
 
 
 def _prompt_text(prompts: PromptSource, name: str) -> Callable[[], Awaitable[str]]:
-    """그 프롬프트의 본문을 부를 때 받아 옵니다. 기동 때 받으면 실행마다 지정한 버전을 못 따릅니다."""
+    """그 프롬프트의 본문을 부를 때 받아 옵니다."""
 
     async def resolve() -> str:
         return (await prompts.resolve(name)).text
@@ -237,7 +221,7 @@ def _prompt_text(prompts: PromptSource, name: str) -> Callable[[], Awaitable[str
 
 
 def _validate_profile(profile: ResolvedProfile, catalog: ToolCatalog) -> None:
-    """기동 때 한 번 봅니다. 여기서 막지 않으면 런타임에 승인 없는 쓰기가 나갑니다."""
+    """기동 때 profile 을 검증합니다."""
     reads = [
         *profile.direct_tools(),
         *(tool for spec in profile.explorers.values() for tool in spec.tools),
@@ -256,8 +240,6 @@ def _validate_profile(profile: ResolvedProfile, catalog: ToolCatalog) -> None:
         raise ValueError(f"도구 카탈로그에 없는 묶음입니다: {sorted(unknown)}")
     if catalog.has_write(reads):
         raise ValueError("직결 도구와 탐색 도구에는 쓰기 도구를 둘 수 없습니다")
-    # 직결·탐색 도구는 연동 필터 없이 통째로 바인딩됩니다. 연동이 필요한 도구가 섞이면 안
-    # 연결한 사용자에게도 보이고, 부르면 401로 끝납니다.
     if needed := catalog.needs_credentials(reads):
         raise ValueError(f"직결·탐색 도구에는 연동이 필요한 것을 둘 수 없습니다: {sorted(needed)}")
     if nested := sorted(tool for tool in reads if tool.endswith(SUFFIX)):
