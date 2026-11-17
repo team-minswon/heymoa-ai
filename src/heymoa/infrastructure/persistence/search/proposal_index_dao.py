@@ -31,7 +31,6 @@ from heymoa.application.interfaces.proposal_index import (
     ShortlistQueryDto,
 )
 from heymoa.domain.value_objects.proposal import ProposalStatus
-from heymoa.infrastructure.failures import is_rejection
 from heymoa.infrastructure.injection import Injected, component
 from heymoa.infrastructure.llm.failures import FailureKind, translate
 from heymoa.infrastructure.persistence.database.base_dao import BaseDao, transactional
@@ -42,6 +41,10 @@ from heymoa.infrastructure.persistence.database.transaction import (
 )
 from heymoa.infrastructure.persistence.database.transaction_runner import TransactionRunner
 from heymoa.infrastructure.persistence.deletion.records import DeletedNoteRecord
+from heymoa.infrastructure.persistence.search.embedding_rejection import (
+    is_abandonable,
+    is_retryable,
+)
 from heymoa.infrastructure.persistence.search.embeddings import (
     Embeddings,
     EmbeddingStatus,
@@ -218,7 +221,7 @@ class ProposalIndexDao(BaseDao, ProposalIndexWriter, ProposalIndexReader):
         except Exception as error:
             if translate(error).kind is FailureKind.PERMISSION_DENIED:
                 raise LiveAuthError("임베딩 자격 증명이 거절당했습니다") from error
-            if _is_retryable(error):
+            if is_retryable(error) or not is_abandonable(error):
                 raise
             return await self._abandon_rejected(note_id, candidates, units)
         candidate_rows = [
@@ -251,7 +254,10 @@ class ProposalIndexDao(BaseDao, ProposalIndexWriter, ProposalIndexReader):
     ) -> EmbeddingFillDto:
         """한 줄씩 다시 물어 입력이 거절된 행만 포기로 남깁니다.
 
-        인증 실패는 올리고, 일시 실패한 행은 다음 주기로 넘깁니다.
+        Raises:
+            LiveAuthError: 인증이 거절됐을 때입니다.
+            Exception: 일시 실패도 입력 거절도 아닌 실패(크레딧 부족 등)는 그때까지 얻은 결과를 쓰고 올립니다.
+                일시 실패한 행부터는 다음 주기로 넘깁니다.
         """
         embedded: dict[bool, list[dict[str, Any]]] = {True: [], False: []}
         rejected: dict[bool, list[dict[str, Any]]] = {True: [], False: []}
@@ -264,8 +270,11 @@ class ProposalIndexDao(BaseDao, ProposalIndexWriter, ProposalIndexReader):
                 if translate(error).kind is FailureKind.PERMISSION_DENIED:
                     await self._persist(embedded, rejected)
                     raise LiveAuthError("임베딩 자격 증명이 거절당했습니다") from error
-                if not _is_abandonable(error):
+                if is_retryable(error):
                     break
+                if not is_abandonable(error):
+                    await self._persist(embedded, rejected)
+                    raise
                 rejected[is_candidate].append(
                     {"key": key, "text": body} if is_candidate else {"key": key}
                 )
@@ -338,18 +347,3 @@ def _has_pending(note_id: Tsid) -> bool:
 def _write_rows(statement: Update, rows: list[dict[str, Any]]) -> None:
     if rows:
         current_session().execute(statement, rows)
-
-
-def _is_abandonable(error: BaseException) -> bool:
-    """이 행을 포기해도 되는지 봅니다. 입력이 거절당했을 때만 참입니다."""
-    return not _is_retryable(error) and translate(error).kind is not FailureKind.PERMISSION_DENIED
-
-
-def _is_retryable(error: BaseException) -> bool:
-    """다음 주기에 다시 하면 결과가 달라질 수 있는지 봅니다. 상태 코드가 없거나 5xx · 408 · 429 면 참입니다."""
-    status = getattr(error, "status_code", None)
-    if status is None:
-        status = getattr(getattr(error, "response", None), "status_code", None)
-    if not isinstance(status, int):
-        return True
-    return not is_rejection(status)

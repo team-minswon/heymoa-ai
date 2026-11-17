@@ -18,6 +18,10 @@ from heymoa.infrastructure.injection import Injected, component
 from heymoa.infrastructure.persistence.database.base_dao import BaseDao, transactional
 from heymoa.infrastructure.persistence.database.transaction import READ_ONLY, current_session
 from heymoa.infrastructure.persistence.database.transaction_runner import TransactionRunner
+from heymoa.infrastructure.persistence.search.embedding_rejection import (
+    ABANDONED_MODEL,
+    embed_each_or_abandon,
+)
 from heymoa.infrastructure.persistence.search.embeddings import DIMENSIONS, Embeddings
 from heymoa.infrastructure.persistence.search.records import ProposalIndexRecord
 from heymoa.infrastructure.persistence.search.records.meeting_record_item import (
@@ -140,22 +144,21 @@ class MeetingRecordDao(BaseDao, MeetingRecordIndexRepository):
             stored = await self._proposal_vectors(pending)
             missing = [row for row in pending if (row[1], row[2]) not in stored]
             bought = (
-                await self._embeddings.aembed_documents([content for _, _, content in missing])
+                await embed_each_or_abandon(
+                    self._embeddings, [content for _, _, content in missing]
+                )
                 if missing
                 else []
             )
-            if len(bought) != len(missing):
-                raise ValueError("본문 임베딩 수가 본문 수와 다릅니다")
-            vectors = {
-                item: list(vector) for (item, _, _), vector in zip(missing, bought, strict=True)
-            }
+            vectors = {item: vector for (item, _, _), vector in zip(missing, bought, strict=True)}
             await self._save_embeddings(
                 [
                     {
                         "project": str(project_id),
                         "item": item,
                         "body": content,
-                        "vector": vectors[item] if item in vectors else stored[(note, content)],
+                        "vector": (vector := vectors.get(item, stored.get((note, content)))),
+                        "model": self._embeddings.model if vector is not None else ABANDONED_MODEL,
                     }
                     for item, note, content in pending
                 ]
@@ -165,7 +168,11 @@ class MeetingRecordDao(BaseDao, MeetingRecordIndexRepository):
     def _load_unembedded(self, project_id: Tsid) -> list[tuple[str, str, str]]:
         statement = (
             select(_ITEM.item_id, _ITEM.note_id, _ITEM.content)
-            .where(_ITEM.project_id == str(project_id), _ITEM.embedding.is_(None))
+            .where(
+                _ITEM.project_id == str(project_id),
+                _ITEM.embedding.is_(None),
+                _ITEM.embedding_model.is_(None),
+            )
             .order_by(_ITEM.item_id)
             .limit(self._embedding_batch)
         )
@@ -203,7 +210,7 @@ class MeetingRecordDao(BaseDao, MeetingRecordIndexRepository):
             )
             .values(
                 embedding=bindparam("vector", type_=Vector(DIMENSIONS)),
-                embedding_model=self._embeddings.model,
+                embedding_model=bindparam("model"),
             )
         )
         current_session().execute(statement, rows)
