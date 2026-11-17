@@ -62,3 +62,12 @@ class RelationCallResultDto:
             raise ValueError("관계 호출 수는 음수일 수 없습니다")
         if self.checked > self.completed:
             raise ValueError("최종 판정 수는 성공한 호출 수를 넘을 수 없습니다")
+
+    def __add__(self, other: "RelationCallResultDto") -> "RelationCallResultDto":
+        """두 호출 묶음을 합칩니다. 관계는 이어 붙이고 호출 수는 더합니다."""
+        return RelationCallResultDto(
+            self.links + other.links,
+            self.completed + other.completed,
+            self.failed + other.failed,
+            self.checked + other.checked,
+        )

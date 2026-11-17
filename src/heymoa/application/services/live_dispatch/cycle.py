@@ -187,7 +187,7 @@ class AttemptExecutor:
         if result is None:
             return await self._fail(attempt, INTERRUPTED)
         status = await self._log.applied(attempt, result)
-        report = DispatchExecutionReport(status, error_type=_rejection(result))
+        report = DispatchExecutionReport(status, error_type=result.rejection)
         return await self._closer.close_failed(attempt, report)
 
     async def _screen(
@@ -261,7 +261,7 @@ class AttemptExecutor:
         status = await self._log.applied(attempt, result, classified.record)
         report = DispatchExecutionReport(
             status,
-            error_type=_rejection(result),
+            error_type=result.rejection,
             unit_record_error_type=unit_record_failure,
             endpoint_record_error_type=endpoint_record_failure,
             cycle_record_error_type=classified.record_failure,
@@ -425,15 +425,6 @@ def _build_shortlist_report(result: ClassificationResultDto) -> ShortlistReport:
         unindexed=result.model_input.unindexed,
         channels=tuple(sorted(counts.items())),
     )
-
-
-def _rejection(result: ApplyResultDto) -> str | None:
-    """서버가 닫은 모양입니다. 「적용 0」(`REJECTED_OUTPUT`)도 처리지만 지표에는 그 이름을 남깁니다."""
-    if result.status is ApplyStatus.REJECTED_OUTPUT:
-        return result.status.value
-    if result.status.is_applied:
-        return None
-    return result.failure or result.status.value
 
 
 def _name(error: BaseException | str) -> str:

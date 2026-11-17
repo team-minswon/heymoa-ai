@@ -14,6 +14,9 @@ __all__ = [
     "AnalysisRegion",
     "EVALUATION_RETIRED",
     "ItemEnrichmentResultDto",
+    "MODEL_BLOCKED",
+    "REGION_FAILED",
+    "RELATIONS_FAILED",
     "SUMMARY_SHAPE_RETIRED",
     "RegionFailureDto",
     "RegionResult",
@@ -76,6 +79,15 @@ class RegionFailureDto:
         if not self.code.strip() or not self.detail.strip():
             raise ValueError("영역 실패에는 오류 코드와 설명이 필요합니다")
 
+    @property
+    def is_blocked(self) -> bool:
+        """제공사가 막은 실패입니다. 다시 불러도 같아서 다른 실패보다 앞섭니다."""
+        return self.code == MODEL_BLOCKED.code
+
+
+MODEL_BLOCKED = RegionFailureDto("MODERATION_BLOCKED", "제공사가 회의 분석을 차단했습니다.")
+RELATIONS_FAILED = RegionFailureDto("GENERATION_FAILED", "관계 판정을 완료하지 못했습니다.")
+REGION_FAILED = RegionFailureDto("GENERATION_FAILED", "영역을 생성하지 못했습니다.")
 
 EVALUATION_RETIRED = RegionFailureDto("REGION_RETIRED", "회의 평가는 더 이상 만들지 않습니다.")
 """옛 요청과 옛 보관본의 EVALUATION 을 닫는 실패입니다. 모델을 부르지 않습니다."""
