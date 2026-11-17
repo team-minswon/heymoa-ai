@@ -44,7 +44,12 @@ class LinkFate(StrEnum):
         return self in _CONDITIONS and self is not LinkFate.SUCCEEDS
 
     def accepts_pair(self, source: ProposalKind, target: ProposalKind) -> bool:
-        """source는 뒤 명제, target은 앞 명제의 종류입니다. 결정→할 일은 취소만 허용합니다."""
+        """이 관계가 두 명제 종류 사이에 성립할 수 있는지 판정합니다.
+
+        Args:
+            source: 뒤 명제의 종류입니다.
+            target: 앞 명제의 종류입니다.
+        """
         if target in (ProposalKind.QUESTION, ProposalKind.ISSUE):
             return source is ProposalKind.DECISION and self in (
                 LinkFate.RESOLVES,
@@ -65,7 +70,11 @@ class LinkFate(StrEnum):
         target: ProposalKind,
         answers: Mapping[LinkCondition, LinkAnswer],
     ) -> "LinkFate | None":
-        """조건표 순서로 판정합니다. 빠진 답과 모름은 예로 보지 않습니다."""
+        """질문 답을 조건표 순서로 보고 관계를 판정합니다. 빠진 답과 모름은 예로 보지 않습니다.
+
+        Returns:
+            맞는 관계가 없으면 None 입니다.
+        """
         for fate, conditions in _CONDITIONS.items():
             if fate.accepts_pair(source, target) and all(
                 answers.get(condition) is LinkAnswer.YES for condition in conditions
@@ -74,7 +83,6 @@ class LinkFate(StrEnum):
         return None
 
 
-# APP-604의 확정 조건표입니다. 앞 조건이 뒤 조건보다 우선합니다.
 _CONDITIONS: Mapping[LinkFate, tuple[LinkCondition, ...]] = {
     LinkFate.RESOLVES: (
         LinkCondition.SAME_TARGET,

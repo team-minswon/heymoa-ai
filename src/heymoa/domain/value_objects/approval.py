@@ -27,11 +27,7 @@ class ApprovalRequestVo:
 
 @dataclass(frozen=True, slots=True)
 class ApprovalResolutionVo:
-    """사람이 답한 것. **어느 승인에 답했는지가 결정과 같이 옵니다.**
-
-    결정만 들고 다니면 재개가 「지금 멈춰 있는 그것」에 답한 것이라고 가정하게 됩니다.
-    답을 만든 카드와 지금 멈춰 선 자리가 다를 수 있어서 id를 같이 나릅니다.
-    """
+    """사람이 답한 승인 결정과 그 승인의 id 입니다."""
 
     approval_id: str
     decision: ApprovalDecision

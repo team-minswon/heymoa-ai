@@ -1,8 +1,4 @@
-"""agent 채팅. `202` 로 끊고 프레임은 턴 스트림으로 씁니다.
-
-검증은 전부 `202` 전에 끝납니다 — 스키마 400, 재개의 404, 자리 없음 429, 종료 중 503. 그 뒤의 실패는
-스트림의 `error` 프레임이 알립니다.
-"""
+"""agent 채팅 경로입니다. `202` 로 답하고 프레임은 턴 스트림에 씁니다."""
 
 import logging
 from typing import Annotated, Any
@@ -27,7 +23,7 @@ router = internal_router(tags=["AgentChats"], dependencies=[Depends(check_intern
 
 type ChatId = Annotated[str, Path(alias="chatId", description="채팅 세션 id (13자 TSID)")]
 type ApprovalId = Annotated[str, Path(alias="approvalId", description="승인 id (13자 TSID)")]
-"""경로는 계약이 camelCase로 고정했고 코드는 snake_case로 씁니다. 별칭이 그 사이를 잇습니다."""
+"""승인 경로 인자입니다. 계약의 camelCase 이름을 별칭으로 받습니다."""
 
 ACCEPTED = 202
 
