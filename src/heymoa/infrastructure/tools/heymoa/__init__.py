@@ -23,7 +23,8 @@ from heymoa.infrastructure.tools.heymoa.reads import (
     describe_read,
     summarize_read,
 )
-from heymoa.infrastructure.tools.heymoa.writes import WRITES, WriteOp, build_write
+from heymoa.infrastructure.tools.heymoa.writes.ops import WRITES, WriteOp
+from heymoa.infrastructure.tools.heymoa.writes.tool import build_write
 from heymoa.infrastructure.tools.spec import ToolSpec
 from heymoa.infrastructure.turn_context import AgentContext
 

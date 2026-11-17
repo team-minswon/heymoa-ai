@@ -21,7 +21,8 @@ from heymoa.infrastructure.server.agent_api import AgentApi
 from heymoa.infrastructure.tools.heymoa import args as a
 from heymoa.infrastructure.tools.heymoa import tool_specs
 from heymoa.infrastructure.tools.heymoa.befores import PREPARES
-from heymoa.infrastructure.tools.heymoa.writes import NO_APPROVAL, NO_BEFORE, OVERWRITTEN
+from heymoa.infrastructure.tools.heymoa.writes.results import OVERWRITTEN
+from heymoa.infrastructure.tools.heymoa.writes.tool import NO_APPROVAL, NO_BEFORE
 from heymoa.infrastructure.tools.result import ToolResult
 from tests.factories.chat import WORKSPACE_ID, context
 from tests.factories.policies import RENDERING, tool_deps

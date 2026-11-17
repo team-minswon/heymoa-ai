@@ -12,7 +12,7 @@ import re
 from typing import Any
 
 from heymoa.infrastructure.tools.heymoa import READ_OPERATIONS
-from heymoa.infrastructure.tools.heymoa.writes import WRITES
+from heymoa.infrastructure.tools.heymoa.writes.ops import WRITES
 from tests.contracts import read_contract
 
 CONTRACT = "contracts/specs/openapi3-server.yml"

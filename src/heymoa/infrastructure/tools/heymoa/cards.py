@@ -11,7 +11,7 @@ from typing import Any
 
 from heymoa.infrastructure.tools.card_texts import card_text
 from heymoa.infrastructure.tools.heymoa.names import ID_FIELDS, UNNAMED, short_name, tail_of
-from heymoa.infrastructure.tools.heymoa.writes import WriteOp
+from heymoa.infrastructure.tools.heymoa.writes.ops import WriteOp
 
 __all__ = ["BEFORE", "CARDS", "NAMED", "CardSpec", "card_of", "summary_of", "title_of"]
 
