@@ -5,9 +5,11 @@ from dataclasses import replace
 from datetime import UTC, datetime
 
 from heymoa.application.dto.live.dispatch import AttemptDto, LiveNoteStateDto, LiveProgressDto
+from heymoa.application.dto.relations import EndpointChangeDto
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.live.indexing import LiveIndexRepository, UnindexedNoteDto
 from heymoa.application.interfaces.live.progress import LiveProgressRepository
+from heymoa.application.services.relations.endpoints import to_pending_record
 from heymoa.domain.value_objects.live_dispatch import (
     AttemptStatus,
     LaneStatus,
@@ -213,6 +215,13 @@ class FakeLiveProgresses(LiveProgressRepository, LiveIndexRepository):
             return False
         self.log.append(replace(attempt, started_at=self.now))
         return True
+
+    async def save_pending_endpoints(
+        self, attempt: AttemptDto, endpoints: Sequence[EndpointChangeDto]
+    ) -> None:
+        for index, item in enumerate(self.log):
+            if item.run_key == attempt.run_key and item.status.is_open:
+                self.log[index] = replace(item, record=to_pending_record(endpoints))
 
     async def update_attempt_processed(self, attempt: AttemptDto) -> None:
         if attempt.status is not AttemptStatus.PROCESSED:

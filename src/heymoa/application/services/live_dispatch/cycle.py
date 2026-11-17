@@ -15,6 +15,7 @@ from heymoa.application.dto.live.dispatch import ApplyResultDto, AttemptDto, Liv
 from heymoa.application.dto.live.result import ClassificationResultDto
 from heymoa.application.dto.live.snapshot import LiveSnapshotDto
 from heymoa.application.dto.live.utterance import UtteranceDto
+from heymoa.application.dto.relations import EndpointChangeDto
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.live.classifier import ContextClassifier
 from heymoa.application.interfaces.live.errors import (
@@ -47,7 +48,7 @@ from heymoa.application.services.live_dispatch.validation import (
     ExpectedSnapshot,
     validate_snapshot,
 )
-from heymoa.application.services.relations.endpoints import endpoint_changes
+from heymoa.application.services.relations.endpoints import endpoint_changes, from_pending_record
 from heymoa.application.services.run_claims import let_go
 from heymoa.domain.value_objects.live_dispatch import ApplyStatus, AttemptStatus
 
@@ -133,6 +134,7 @@ class AttemptExecutor:
             )
             with timings.measure("payload_prepare_ms", self._monotonic):
                 payload = await self._write_request(snapshot, classified.result)
+            await self._save_pending_endpoints(attempt, classified.result.changes)
             with timings.measure("apply_ms", self._monotonic):
                 sent = True
                 result = await self._runs.apply_run(
@@ -171,12 +173,17 @@ class AttemptExecutor:
         if result is None:
             return await self._fail(attempt, INTERRUPTED)
         unit_record_failure = None
+        endpoint_record_failure = None
         if result.status.is_applied:
             with timings.measure("unit_record_ms", self._monotonic):
                 unit_record_failure = await self._record_recovered_batch(attempt)
+            endpoint_record_failure = await self._save_recovered_endpoints(attempt)
         status = await self._log.applied(attempt, result)
         report = DispatchExecutionReport(
-            status, error_type=result.rejection, unit_record_error_type=unit_record_failure
+            status,
+            error_type=result.rejection,
+            unit_record_error_type=unit_record_failure,
+            endpoint_record_error_type=endpoint_record_failure,
         )
         return await self._closer.close_failed(attempt, report)
 
@@ -206,15 +213,44 @@ class AttemptExecutor:
             judge_error=screened.judge_error,
         )
 
+    async def _save_pending_endpoints(
+        self, attempt: AttemptDto, changes: Sequence[ChangeDto]
+    ) -> None:
+        """apply 전에 끝점 변화를 열린 시도에 적어 둡니다. 실패해도 apply 는 그대로 보냅니다."""
+        observed = endpoint_changes(changes)
+        if self._endpoints is None or not observed:
+            return
+        try:
+            await self._repository.save_pending_endpoints(attempt, observed)
+        except Exception as error:  # noqa: BLE001
+            logger.warning(
+                "끝점 변화를 시도에 적지 못했습니다: note_id=%s error_type=%s",
+                attempt.note_id,
+                _name(error),
+            )
+
+    async def _save_recovered_endpoints(self, attempt: AttemptDto) -> str | None:
+        """회수로 적용을 확인한 시도에 적어 둔 끝점 변화를 저장합니다.
+
+        Returns:
+            실패했거나 `unit_record_seconds` 를 넘겼으면 그 오류 종류, 아니면 `None` 입니다.
+        """
+        try:
+            with anyio.fail_after(self._lane.unit_record_seconds):
+                return await self._save_endpoint_changes(
+                    attempt.note_id, from_pending_record(attempt.record)
+                )
+        except TimeoutError as error:
+            return _name(error)
+
     async def _save_endpoint_changes(
-        self, note_id: Tsid, changes: Sequence[ChangeDto]
+        self, note_id: Tsid, observed: Sequence[EndpointChangeDto]
     ) -> str | None:
-        """기존 명제를 바꾼 변경을 끝점 변화로 적습니다.
+        """끝점 변화를 관계 진행에 적습니다.
 
         Returns:
             실패했으면 그 오류 종류, 아니면 `None` 입니다.
         """
-        observed = endpoint_changes(changes)
         if self._endpoints is None or not observed:
             return None
         try:
@@ -241,7 +277,7 @@ class AttemptExecutor:
             with timings.measure("unit_record_ms", self._monotonic):
                 unit_record_failure = await self._record_batch(snapshot, attempt)
             endpoint_record_failure = await self._save_endpoint_changes(
-                snapshot.note_id, classified.result.changes
+                snapshot.note_id, endpoint_changes(classified.result.changes)
             )
         status = await self._log.applied(attempt, result, classified.record)
         report = DispatchExecutionReport(
