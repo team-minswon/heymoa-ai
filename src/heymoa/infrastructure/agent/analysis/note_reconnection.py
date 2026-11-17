@@ -9,6 +9,7 @@ from heymoa.application.policies.meeting_analysis import MeetingAnalysisPolicy, 
 from heymoa.infrastructure.llm.failures import FailureKind, translate
 from heymoa.infrastructure.llm.prompts import PromptSource, call_linked
 from heymoa.infrastructure.llm.registry import ModelRegistry
+from heymoa.infrastructure.llm.structured import read_structured
 from heymoa.infrastructure.llm.template import assemble
 from heymoa.infrastructure.observability import ABORTED, ERROR, MODEL, OK, measure
 from heymoa.infrastructure.server.schemas.note_reconnections import (
@@ -87,12 +88,7 @@ class LangChainNoteReconnector:
 
 
 def _read_result(response: object) -> ReconnectionResult:
-    if not isinstance(response, dict) or response.get("parsing_error") is not None:
-        raise OutputParserException("재연결 결과를 읽지 못했습니다")
-    metadata = getattr(response.get("raw"), "response_metadata", {})
-    if metadata.get("model_provider") == "openai" and metadata.get("status") != "completed":
-        raise OutputParserException("재연결 모델 응답이 끝까지 도착하지 않았습니다")
-    parsed = response.get("parsed")
+    parsed = read_structured(response)
     if parsed is None:
         raise OutputParserException("재연결 모델 결과가 없습니다")
     return ReconnectionResultBody.model_validate(parsed).to_result()
