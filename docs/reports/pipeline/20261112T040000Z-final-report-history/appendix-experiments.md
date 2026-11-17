@@ -463,16 +463,16 @@
 
 ## 4. S3 버킷 현황
 
-2026-11-12 에 읽기 전용 목록(`aws s3 ls`, 한두 단계)으로 확인했고, 11-16 업로드 뒤 실행 수 · cassette 수 · `experiments/` 접두사를 다시 셌다. 버킷은 `.env` 의 `BENCHMARK_RESULTS_BUCKET`(이름 `heymoa-prod-benchmarks-<계정>`)이고, `_meta/bucket.json` 이 2026-09-14 에 생겼다(버킷이 선 날로 읽힌다 — 추정). 객체는 지울 수 없게 되어 있다(`docs/design/experiments.md` 「결과 보관」). 실행 수는 `lanes/<lane>/runs/` 바로 아래 폴더 수이고, 기간은 실행 이름에 박힌 날짜다.
+2026-11-12 에 읽기 전용 목록(`aws s3 ls`, 한두 단계)으로 확인했고, 11-16 · 11-17 업로드 뒤 실행 수 · cassette 수 · `experiments/` 접두사를 다시 셌다. 버킷은 `.env` 의 `BENCHMARK_RESULTS_BUCKET`(이름 `heymoa-prod-benchmarks-<계정>`)이고, `_meta/bucket.json` 이 2026-09-14 에 생겼다(버킷이 선 날로 읽힌다 — 추정). 객체는 지울 수 없게 되어 있다(`docs/design/experiments.md` 「결과 보관」). 실행 수는 `lanes/<lane>/runs/` 바로 아래 폴더 수이고, 기간은 실행 이름에 박힌 날짜다.
 
 ### 4-1. `lanes/` — `python -m benchmarks` 실행기가 자동으로 올린 결과
 
 | 접두사 | 내용 | 실행 수 · 기간 |
 |---|---|---|
 | `lanes/live/runs/` | 실시간 명제 분류. 09-17 한국어 정제 95(`live-korean-curated-95-b/c/d`)·병렬 스모크, 09-18 종류 정의(`e1-kind-definition`·`e2-feature-derivation`·`e4-kind-definition-fixed`), 10-22~25 영어(`en-live-wiring-*`·`baseline-ami`·`baseline-pool`·`c1`·`c2`·`c3`·`ko-live-baseline-pool`·`codex-live-smoke`), 11-02~09 최종보고서(`fr-live-*` 정밀도 파일럿·tune-29·holdout-13·cand·b2·b2-c1·b2-c2·b2-prec, `sept-live-*`, `fr-abs-*` 데이터셋별 정답 holdout) | 78 · 2026-09-17 ~ 2026-11-09 |
-| `lanes/chat/runs/` | 채팅. 09-17 `chat-golden11`, 10-03 `app848-progress-screen`(3), 10-06~09 `app928-*`(smoke·full·states2·ctl-default/review/meeting/meeting-low·prompt-new/old, 13), 10-10 `app1050-pool201-baseline/candidate`·`app929-injection`, 10-17 `openrouter-rerank-probe`, 10-25~26 `en-chat-pilot`·`base-1~4`·`ko-chat-base-1`, 11-02~09 `fr-chat-ko-hold-base/c1/c2`(회차 r1~r4, `-v2`·`-sonnet`·`-gemini` 재채점 포함)·`sept-chat-ko-holdout-61`·`fr-chat-ko-deployed-pool`·`fr-chat-en-deployed-pool`, 11-13~16 Sonnet 재채점(e041 · e044 · e075 `-sonnet`)·루브릭 주입(`e041-inject-codex/-sonnet`)·c1 재측정(e081~e085) | 65 · 2026-09-17 ~ 2026-11-16 |
+| `lanes/chat/runs/` | 채팅. 09-17 `chat-golden11`, 10-03 `app848-progress-screen`(3), 10-06~09 `app928-*`(smoke·full·states2·ctl-default/review/meeting/meeting-low·prompt-new/old, 13), 10-10 `app1050-pool201-baseline/candidate`·`app929-injection`, 10-17 `openrouter-rerank-probe`, 10-25~26 `en-chat-pilot`·`base-1~4`·`ko-chat-base-1`, 11-02~09 `fr-chat-ko-hold-base/c1/c2`(회차 r1~r4, `-v2`·`-sonnet`·`-gemini` 재채점 포함)·`sept-chat-ko-holdout-61`·`fr-chat-ko-deployed-pool`·`fr-chat-en-deployed-pool`, 11-13~16 Sonnet 재채점(e041 · e044 · e075 `-sonnet`)·루브릭 주입(`e041-inject-codex/-sonnet`)·c1 재측정(e081~e085, 빠진 32건 재실행 e086~e090) | 70 · 2026-09-17 ~ 2026-11-17 |
 | `lanes/meeting_modules/runs/` | 회의 뒤 분석 모듈 실험. `modules-smoke`·`r1~r3`(+`codex`)·`tm`·`cap10/12/15`·`conc8/12/16`·`norel`·`concl`·`readon`·`synth`·`final`·`fast`·`fix`, 우리 회의 `ours-scale/final/fast/fix` | 43 · 2026-09-29 ~ 2026-09-30 |
-| `lanes/meeting_summary/runs/` | 회의 요약. 09-17 `msum-edge27`, 10-25 `en-summary-wiring/base-1·2/c1-1·2/c2-1·2/final-replay`, 11-02~04 `fr-ko-summary-base-1·2/k1-1·2/base-holdout-1`(+`-sonnet`·`e009g/e018g-gemini`), 11-08~09 `fr-sum-ops2-ko/ami-ko/ami-en/wasm-en`, 11-13~16 Sonnet 재채점(e009 `-sonnet-rest` · e024 · e072 · e073 · e074 · e076 `-sonnet`)·루브릭 주입(e009 · e024 · e072 `-inject-codex/-sonnet`) | 37 · 2026-09-17 ~ 2026-11-16 |
+| `lanes/meeting_summary/runs/` | 회의 요약. 09-17 `msum-edge27`, 10-25 `en-summary-wiring/base-1·2/c1-1·2/c2-1·2/final-replay`, 11-02~04 `fr-ko-summary-base-1·2/k1-1·2/base-holdout-1`(+`-sonnet`·`e009g/e018g-gemini`), 11-08~09 `fr-sum-ops2-ko/ami-ko/ami-en/wasm-en`, 11-13~16 Sonnet 재채점(e009 `-sonnet-rest` · e024 · e072 · e073 · e074 · e076 `-sonnet`)·루브릭 주입(e009 · e024 · e072 `-inject-codex/-sonnet`), 11-17 공개 셋 Sonnet 채점(e078 · e079 · e080 의 `-sonnet` · `-sonnet-rest`, e079 · e080 `-sonnet-rest2`) | 45 · 2026-09-17 ~ 2026-11-17 |
 | `lanes/series_modules/runs/` | 회의 묶음(시리즈) 단위 모듈. `series-m7-r1~3`·`series-dev-r1~3`·`replay-series-prod-s12-1~3`·`replay-series-fin-s12-1` | 10 · 2026-09-29 |
 | `lanes/live_input/runs/` | 실시간 입력 재현. `live-input-smoke/r1~r3`·`series-live-input-r1~r3`·`latest-smoke`·`live-codex-smoke` | 9 · 2026-09-29 |
 | `lanes/meeting_current/runs/` | 현행 회의 뒤 분석 기준선. `current-smoke/r1`·`r1~r3-codex`·`ours-scale-cur-r1` | 6 · 2026-09-29 ~ 09-30 |
@@ -484,7 +484,7 @@
 | `lanes/project_relation/runs/` | 프로젝트 관계. `prel-projrel26` | 1 · 2026-09-17 |
 | `lanes/project_summary/runs/` | 프로젝트 요약(APP-827 이 걷어낸 자리). `psum-projsum24` | 1 · 2026-09-17 |
 
-합계 14 lane, 262 실행(2026-11-16 업로드 반영. 11-12 에는 240). 늘어난 22 실행은 채팅 10 · 요약 12 이고, 11-16 에 손으로 올렸다(`python -m benchmarks storage upload`, 실패 0 · 빠진 cassette 0). 각 lane 에 `index/` 가 따로 있다(11-12 기준 `lanes/chat/index/` 53 객체, `lanes/live/index/` 77 객체).
+합계 14 lane, 275 실행(2026-11-17 업로드 반영. 11-12 에는 240, 11-16 에는 262). 11-12 뒤로 늘어난 35 실행은 채팅 15 · 요약 20 이고, 11-16 · 11-17 에 손으로 올렸다(`python -m benchmarks storage upload`, 실패 0). 11-17 의 Sonnet 폴더 여덟은 원 제품 실행의 cassette 가 그 워크트리에 없어 「로컬에 없음」으로 나왔으나, 1,920개 모두 버킷에 이미 있는 것을 대조했다. 각 lane 에 `index/` 가 따로 있다(11-12 기준 `lanes/chat/index/` 53 객체, `lanes/live/index/` 77 객체).
 
 ### 4-2. `experiments/` — 실행기 밖 연구 폴더를 손으로 보관한 것
 
@@ -506,12 +506,12 @@
 
 | 접두사 | 내용 | 규모 |
 |---|---|---|
-| `cassettes/` | 요청 본문 해시를 이름으로 한 모델 응답 녹음(`<sha256>.json`). 실험끼리 나눠 쓴다 | 214,374 객체(17.9GB, 2026-11-16 업로드 뒤 `aws s3 ls --summarize` 로 셈. 11-12 업로드 뒤 209,784, 그 전 조사 때 206,430). 가장 이른 수정 시각은 2026-09-17(10-26 목록 기준), 가장 늦은 것은 2026-11-16 |
+| `cassettes/` | 요청 본문 해시를 이름으로 한 모델 응답 녹음(`<sha256>.json`). 실험끼리 나눠 쓴다 | 214,695 객체(18.0GB, 2026-11-17 업로드 뒤 `aws s3 ls --summarize` 로 셈. 11-16 뒤 214,374, 11-12 뒤 209,784, 그 전 조사 때 206,430). 가장 이른 수정 시각은 2026-09-17(10-26 목록 기준), 가장 늦은 것은 2026-11-17 |
 | `datasets/` | 데이터셋 본문. 86 종 — 한국어 회의(`aihub-sessions-8872`·`meetings-sessions-88/161/161-curated`·`meetings-segments-2222`·`meetings-retraction-cases-60`·`ours-series-meetings-20`·`server-*`), 영어 공개 회의(`ami-meetings-171`·`hf-meetingbank-sessions-100`·`ethereum-acd-meetings-345`·`tc39-plenary-meetings-274`·`w3ctag-meetings-534`·`wasm-cg-meetings-808`·`nodejs-tsc-meetings-400`·`openjs-cpc-meetings-213`·`parlamint-es-meetings-30` 등), 질의(`qmsum-specific-queries-1576`·`elitr-en-queries-2482`), 채팅(`chat-agent-pool-177/201/en-201`·`chatbot-golden-11-en`), 합성(`synthetic-*` 14 종·`hardcase-*-en` 6 종·`temporal-contract-cases-240`), 11 월 정답 셋(`*-live-gold-tune/holdout-*`·`*-meeting-gold-*`, 단계 s1~s4) | 86 폴더 |
 | `loadtests/capacity-20261020T054639Z/` | 부하·격리 용량 시험 1 회. `analysis.json`·`baseline.json`·`runs.csv`·`manifest.json`·`data-integrity.json`·`browser-verification.json`·`validation.json`·`report/`·`sources/`·`toolkit.tar.gz` | 1 회 · 2026-10-20 |
 | `_meta/bucket.json` | 버킷 메타 | 1 객체 · 2026-09-14 |
 
-11-12 · 11-16 추가 업로드 뒤 로컬 `fr-results/` 에만 있는 실행은 업로드 영수증(`storage.json`)이 없는 e006(`ko-chat-base-1`, 10-26)과 e007(`fr-chat-ko-base-r1`, 163건에서 끊긴 실행), 그리고 scratch 폴더뿐이다. 조사 시점에 빠져 있던 e039·e078~e080 은 11-12 에 올렸다.
+11-12 · 11-16 · 11-17 추가 업로드 뒤 로컬 `fr-results/` 에만 있는 실행은 업로드 영수증(`storage.json`)이 없는 e006(`ko-chat-base-1`, 10-26)과 e007(`fr-chat-ko-base-r1`, 163건에서 끊긴 실행), 그리고 scratch 폴더뿐이다. 조사 시점에 빠져 있던 e039·e078~e080 은 11-12 에 올렸다.
 
 ## 5. 확인 못 한 것 · 추정
 
