@@ -47,7 +47,7 @@ class ActionAssignmentOutput(BaseModel):
 
 
 class AssignmentOutput(ItemListOutput):
-    """할 일마다 담당과 기한 하나입니다."""
+    """할 일마다 담당·기한 하나입니다."""
 
     model_config = STRICT
     assignments: list[ActionAssignmentOutput]
