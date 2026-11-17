@@ -10,7 +10,7 @@ LangGraph·LangChain 의 API 는 자주 바뀌어 기억이 대체로 틀립니�
 
 LangGraph 코드는 전부 `infrastructure/`에 두고 port(Protocol)를 통해 사용합니다.
 그래프와 노드는 `infrastructure/agent/`, 체크포인터 생성은
-`infrastructure/persistence/checkpoints.py`, 조립은 `infrastructure/container/` 입니다.
+`infrastructure/persistence/checkpoints/`, 조립은 `infrastructure/runtime/` 입니다.
 use case 는 port `LiveRuns` 를 알지 구현 `HttpLiveClient` 를 모릅니다.
 `langgraph` 를 import 하는 파일이 `application/`·`domain/` 에 생기면 `lint-imports` 가
 막습니다. 검사에 걸리면 import 위치만 바꾸지 말고 코드 배치를 바로잡습니다.
