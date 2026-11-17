@@ -1,4 +1,4 @@
-"""`TurnStream` 의 Valkey 구현. 스트림 하나가 턴 하나입니다."""
+"""`TurnStream` 의 Valkey 구현입니다. 스트림 하나가 턴 하나입니다."""
 
 import json
 import logging
@@ -16,19 +16,17 @@ __all__ = ["CANCEL_CHANNEL", "KEY_PREFIX", "ValkeyTurnStream", "cancel_key", "st
 logger = logging.getLogger(__name__)
 
 KEY_PREFIX = "heymoa:turn:"
-"""server 와 같아야 합니다. 계약(`asyncapi-server-ai.yml`)의 채널 주소가 정본이고
-`tests/unit/infrastructure/persistence/test_turn_stream.py` 가 대조합니다."""
+"""턴 스트림 키의 접두사입니다. 계약(`asyncapi-server-ai.yml`)의 채널 주소와 같아야 합니다."""
 
 
 CANCEL_CHANNEL = "heymoa:turn-cancel"
-"""server 가 취소 키를 세운 뒤 턴 id 를 알리는 채널입니다. 계약의 `agentChatTurnCancel` 주소가 정본입니다."""
+"""server 가 취소 키를 세운 뒤 턴 id 를 알리는 채널입니다. 계약의 `agentChatTurnCancel` 주소와 같습니다."""
 
 _LISTEN_SECONDS = 1.0
-"""구독 연결에서 한 번 기다리는 상한입니다. 풀의 명령 상한(`socket_timeout`)을 대신하므로
-조용한 채널에서도 읽기가 시간 초과로 끊기지 않습니다."""
+"""구독 연결에서 한 번 기다리는 상한입니다."""
 
 _EPOCH_MS_FLOOR = 10**12
-"""이보다 작은 값은 시각이 아닙니다 — 옛 server 는 키 값을 `1` 로 세웠습니다."""
+"""이보다 작은 값은 시각으로 읽지 않습니다."""
 
 
 def stream_key(turn_id: str) -> str:
@@ -47,7 +45,7 @@ redis.call('XADD', KEYS[1], 'MAXLEN', '~', ARGV[1], '*', 'event', ARGV[2], 'data
 redis.call('EXPIRE', KEYS[1], ARGV[4])
 return 1
 """
-"""중지 확인 · 쓰기 · 수명을 한 왕복에 합니다. `XADD` 는 TTL 을 안 갱신해서 `EXPIRE` 를 같이 보냅니다."""
+"""중지 확인 · 쓰기 · 수명 갱신을 한 왕복에 하는 스크립트입니다."""
 
 
 class ValkeyTurnStream(TurnStream):
@@ -93,7 +91,6 @@ class ValkeyTurnStream(TurnStream):
         }
 
     async def cancel_notices(self) -> AsyncGenerator[CancelNotice, None]:
-        # 구독은 풀에서 연결 하나를 따로 뭅니다. 명령 연결과 섞이지 않습니다.
         async with self._client.pubsub(ignore_subscribe_messages=True) as pubsub:
             await pubsub.subscribe(CANCEL_CHANNEL)
             while True:
@@ -114,7 +111,7 @@ def _epoch_ms(value: object) -> int | None:
 
 
 def _notice(data: object) -> CancelNotice | None:
-    """본문을 못 읽으면 버립니다. 그 턴은 주기 확인이 키로 줍습니다."""
+    """알림 본문을 읽습니다. 못 읽으면 버립니다."""
     try:
         body = json.loads(str(data))
         turn_id = body["turnId"]

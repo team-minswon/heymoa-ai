@@ -1,4 +1,4 @@
-"""검색이 "못 찾았다"로 답할 실패입니다. 나머지(우리 코드의 버그)는 도구 경계까지 올라가 로그에 남습니다."""
+"""검색이 "못 찾았다"로 답하는 실패입니다."""
 
 from collections.abc import Awaitable, Callable, Iterable
 
@@ -10,7 +10,7 @@ from heymoa.infrastructure.llm.failures import PROVIDER_FAILURES
 __all__ = ["UNAVAILABLE", "surviving"]
 
 UNAVAILABLE: ErrorMap = {(StorageError, *PROVIDER_FAILURES): SearchUnavailableError}
-"""DB 가 답하지 않거나 임베딩 게이트웨이가 답하지 않았습니다. 다음 질의가 그대로 다시 하면 됩니다."""
+"""DB 나 임베딩 게이트웨이가 답하지 않았습니다."""
 
 
 async def surviving[T](reads: Iterable[Callable[[], Awaitable[T]]]) -> list[T]:

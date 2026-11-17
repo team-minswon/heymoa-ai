@@ -58,7 +58,6 @@ __all__ = ["DeletedNoteDao"]
 
 
 _NOTE_RECORDS: tuple[Any, ...] = (
-    # 시도가 진행을 FK 로 물어서 먼저 지웁니다. `transcript_unit_segments` 는 cascade 입니다.
     LiveAttemptRecord,
     LiveProgressRecord,
     TranscriptUnitRecord,
@@ -104,7 +103,6 @@ class DeletedNoteDao(BaseDao, DeletedNoteRepository):
             )
         )
         if deletion.analysis_request_ids is None:
-            # ponytail: 표 전체를 훑습니다. 요청 ID 가 70개를 넘어 server 가 목록을 자른 드문 판에만 탑니다.
             runs: ColumnElement[bool] = _SNAPSHOT_NOTE == str(deletion.note_id)
         else:
             runs = _RUN.request_id.in_(deletion.analysis_request_ids)
@@ -117,7 +115,7 @@ class DeletedNoteDao(BaseDao, DeletedNoteRepository):
 
     @transactional()
     def delete_if_marked(self, note_id: Tsid) -> bool:
-        """분석 실행은 다시 안 봅니다. 404 를 내는 실시간 lane 은 그 표에 쓰지 않습니다."""
+        """삭제 표식이 있는 노트의 남은 행을 지웁니다. 분석 실행은 다시 보지 않습니다."""
         touched = current_session().execute(
             update(DeletedNoteRecord)
             .where(DeletedNoteRecord.note_id == note_id)
@@ -132,7 +130,6 @@ class DeletedNoteDao(BaseDao, DeletedNoteRepository):
     def delete_recently_marked(self, since: datetime) -> Mapping[Tsid, int]:
         session = current_session()
         recent = _recent(since)
-        # 지운 노트가 없는 대부분의 주기에 분석 실행 본문을 풀지 않습니다.
         if not session.scalar(select(exists(recent))):
             return {}
         swept: Counter[str] = Counter()
@@ -171,7 +168,7 @@ def _snapshot_mentions(note_id: str | ColumnElement[str]) -> ColumnElement[bool]
 
 
 def _invalidate_project(deletion: NoteDeletionDto) -> int:
-    """삭제보다 옛 판의 색인만 비우고, 늦게 돌아온 갱신도 그 판을 다시 쓰지 못하게 합니다."""
+    """프로젝트 옛 판의 색인을 비우고, 늦게 돌아온 갱신이 그 판을 다시 쓰지 못하게 합니다."""
     if deletion.project_id is None or deletion.project_approval_version is None:
         return 0
     version = ProjectKnowledgeVersionRecord
@@ -191,7 +188,6 @@ def _invalidate_project(deletion: NoteDeletionDto) -> int:
         ).returning(version.project_id)
     )
     if invalidated is None:
-        # 삭제 뒤 판을 읽은 갱신은 서버의 삭제 변경분을 받습니다. 이미 쓴 페이지를 지우지 않습니다.
         return 0
     return _rowcount(
         current_session().execute(
@@ -221,10 +217,10 @@ def _delete_note_rows(note_id: Tsid) -> int:
 
 
 def _delete_link_threads(note_ids: Sequence[str]) -> Counter[str]:
-    """회의 중 연결 thread 의 checkpoint 를 노트별 지운 행 수로 돌려줍니다.
+    """회의 중 연결 thread 의 checkpoint 를 지웁니다.
 
-    안건 제목 · 적용 전 결과가 들어 있어 노트와 같이 지웁니다. 다른 행 없이 checkpoint 만 되살아난
-    노트도 있습니다(지우는 사이 돌던 연결 실행이 다시 씀). 노트 수와 상관없이 표마다 한 번 지웁니다.
+    Returns:
+        노트별로 지운 행 수입니다.
     """
     threads = [f"{note_id}:{name}" for note_id in note_ids for name in _LINK_THREADS]
     deleted: Counter[str] = Counter()

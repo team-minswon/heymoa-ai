@@ -54,7 +54,7 @@ class PromptVersionDao(BaseDao, PromptVersions):
 
     @transactional()
     def activate_prompts(self, prompts: Mapping[str, str], deploy_commit: str) -> Sequence[str]:
-        """이름 수와 상관없이 문장 셋입니다: 버전 등록, 지금 활성 조회, 이력 추가."""
+        """프롬프트 버전을 등록하고 활성화 이력을 남깁니다."""
         if not prompts:
             return []
         versions = {name: prompt_version(text) for name, text in prompts.items()}
@@ -109,7 +109,7 @@ class PromptVersionDao(BaseDao, PromptVersions):
 
 
 def _latest_activations(names: Collection[str] | None = None) -> Select[tuple[str, str]]:
-    """이름마다 마지막 활성화 줄의 (이름, 버전)입니다."""
+    """이름마다 마지막 활성화 줄의 (이름, 버전)을 고르는 문장입니다."""
     latest = select(_ACTIVATION.name, _ACTIVATION.version).distinct(_ACTIVATION.name)
     if names is not None:
         latest = latest.where(_ACTIVATION.name.in_(names))

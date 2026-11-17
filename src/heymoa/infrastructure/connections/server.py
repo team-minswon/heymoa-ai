@@ -1,4 +1,4 @@
-"""heymoa-server 입니다. 내부 토큰을 싣는 클라이언트 하나를 어댑터들이 나눠 씁니다."""
+"""heymoa-server 연결입니다. 내부 토큰을 싣는 클라이언트 하나를 어댑터들이 나눠 씁니다."""
 
 from contextlib import AsyncExitStack
 
@@ -22,7 +22,7 @@ class ServerConnection(Connection):
 
 
 def build_server_client(settings: ServerSettings) -> httpx.AsyncClient:
-    """**외부 provider 와 클라이언트를 공유하지 않습니다.** 공유하면 내부 토큰이 남의 호스트로 나갈 길이 생깁니다."""
+    """내부 토큰을 싣는 heymoa-server 전용 클라이언트를 만듭니다. 외부 제공자와 나눠 쓰지 않습니다."""
     return httpx.AsyncClient(
         base_url=settings.base_url,
         timeout=settings.timeout_seconds,

@@ -26,7 +26,7 @@ __all__ = ["Connections", "open_connections"]
 
 @dataclass(frozen=True, slots=True)
 class Connections:
-    """연 외부 의존성입니다. 닫는 것은 `open_connections` 가 합니다."""
+    """열린 외부 의존성 묶음입니다. 닫기는 `open_connections` 가 맡습니다."""
 
     registry: Registry
     server: httpx.AsyncClient
@@ -42,7 +42,7 @@ class Connections:
 
 @asynccontextmanager
 async def open_connections(settings: Settings, policy: Policies) -> AsyncGenerator[Connections]:
-    """중간에 하나가 실패해도 앞서 연 것만 닫힙니다."""
+    """외부 의존성을 차례로 엽니다. 중간에 실패해도 앞서 연 것은 닫힙니다."""
     database = DatabaseConnection(settings.database)
     embeddings = EmbeddingConnection(settings.llm, policy)
     judge = JudgeConnection(settings.llm, policy)

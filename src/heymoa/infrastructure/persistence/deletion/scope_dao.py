@@ -1,4 +1,4 @@
-"""프로젝트·채팅 단위 삭제입니다. 표식이 쓰기와 같은 행 잠금으로 늦은 쓰기를 막아 sweep 이 필요 없습니다."""
+"""프로젝트 · 채팅 단위로 지웁니다. 삭제 표식이 쓰기와 같은 행 잠금으로 늦은 쓰기를 막습니다."""
 
 from sqlalchemy import delete
 from sqlalchemy.dialects.postgresql import insert
@@ -36,7 +36,7 @@ _UNSYNCED = {"synchronize_session": False}
 class DeletedScopeDao(BaseDao, DeletedScopeRepository):
     @transactional()
     def delete_project(self, project_id: Tsid) -> int:
-        """지식 색인과 회의록 항목 색인(APP-1462)을 지우고, 두 판 표에 삭제 표식을 남깁니다."""
+        """지식 색인과 회의록 항목 색인을 지우고, 두 판 표에 삭제 표식을 남깁니다."""
         session = current_session()
         deleted = 0
         for version, item in (

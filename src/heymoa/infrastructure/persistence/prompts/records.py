@@ -24,7 +24,7 @@ class PromptVersionRecord(Base):
 
 
 class PromptActivationRecord(Base):
-    """이름의 활성 버전은 그 이름의 마지막 줄입니다."""
+    """프롬프트 활성화 이력의 한 줄입니다. 이름의 활성 버전은 그 이름의 마지막 줄입니다."""
 
     __tablename__ = "prompt_activations"
     __table_args__ = (

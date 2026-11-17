@@ -47,7 +47,6 @@ _ASSIGNMENT_TEXTS = (
 )
 
 
-# 렌더의 고정 머리와 관계 어휘입니다. 실제 문구는 각 렌더 옆에 남깁니다.
 _MEETING_INPUTS = (
     "approved_heading",
     "past_heading",
@@ -92,7 +91,6 @@ _LIVE_CHECKS = (
 )
 
 
-# 기동 시 대조할 전체 목록이므로 필수 화면 문구 키를 한 표에 둡니다.
 _CHAT_TEXTS = frozenset(
     (
         "code/chat/card/rejected",

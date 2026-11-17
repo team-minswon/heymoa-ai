@@ -1,4 +1,4 @@
-"""실시간 lane 입니다. 분류 cycle·관계 흐름·색인 따라잡기와 그 판정자입니다."""
+"""실시간 lane 입니다. 분류 cycle · 관계 흐름 · 색인 따라잡기와 그 판정자를 만듭니다."""
 
 from collections.abc import Mapping
 from dataclasses import dataclass, field
@@ -77,7 +77,7 @@ __all__ = [
 
 
 class LiveLane(Lane):
-    """꺼져 있으면 분류기도 워커도 만들지 않습니다. 색인 작업도 관계 흐름도 읽는 쪽이 없습니다."""
+    """실시간 lane 입니다. 꺼져 있으면 분류기도 워커도 만들지 않습니다."""
 
     name = "live"
 
@@ -111,7 +111,7 @@ class LiveLane(Lane):
 
 
 def _classifier(parts: LaneParts) -> ContextClassifier:
-    """언어마다 분류기 한 벌입니다. 명제 색인은 언어와 상관없이 하나를 나눠 씁니다."""
+    """언어마다 분류기 한 벌을 만듭니다. 명제 색인은 언어와 상관없이 하나를 나눠 씁니다."""
     shared, opened = parts.shared, parts.opened
     proposals = build_proposal_index(parts.policy, opened.registry)
     return ByLanguageContextClassifier(
@@ -135,7 +135,7 @@ def _classifier(parts: LaneParts) -> ContextClassifier:
 
 @dataclass(frozen=True, slots=True)
 class LiveNudges:
-    """회의 끝의 마지막 명제가 분류 → 색인 → 연결을 폴링 간격 없이 잇게 하는 신호입니다."""
+    """회의 끝의 마지막 명제가 분류 → 색인 → 연결로 폴링 간격 없이 이어지게 하는 신호입니다."""
 
     index: Nudge = field(default_factory=Nudge)
     link: Nudge = field(default_factory=Nudge)
@@ -152,10 +152,7 @@ def live_dispatch(
     judge_client: httpx.AsyncClient | None,
     nudges: LiveNudges | None = None,
 ) -> LiveDispatchWorker:
-    """분류 cycle 입니다. 관계 스위치가 켜져 있으면 적용한 끝점 변화를 연결 워커에 적어 둡니다.
-
-    정밀 판정 모델이 새 명제를 거르면 Jev 는 쓰지 않습니다. 같은 명제를 두 번 거르지 않습니다.
-    """
+    """분류 cycle 워커를 만듭니다. 관계 스위치가 켜져 있으면 적용한 끝점 변화를 연결 워커에 넘깁니다."""
     nudges = nudges or LiveNudges()
     lane = policies.lane
     remote = HttpLiveClient(server, policies.live.max_context_segments)
@@ -199,10 +196,9 @@ def live_link(
     languages: Mapping[Language, tuple[Policies, PromptSource]],
     nudges: LiveNudges | None = None,
 ) -> LiveLinkWorker:
-    """회의 중 연결(안건 ∥ 관계)입니다. 분류 cycle 밖에서 처리한 묶음 수와 임베딩을 보고 돕니다.
+    """회의 중 연결(안건 ∥ 관계) 워커를 만듭니다. 정산기와 연결기는 언어마다 한 벌이고 요청의 언어로 고릅니다.
 
-    관계 스위치가 꺼져 있으면 회의 끝에서도 관계 thread 를 돌리지 않고 안건만 돕니다.
-    정산기와 연결기는 언어마다 한 벌이고 요청의 언어로 고릅니다.
+    관계 스위치가 꺼져 있으면 회의 끝에서도 안건만 연결합니다.
     """
     nudges = nudges or LiveNudges()
     agendas = policies.agendas
@@ -285,7 +281,7 @@ def live_index(
     registry: Registry,
     nudges: LiveNudges | None = None,
 ) -> LiveIndexWorker:
-    """실시간 cycle 밖에서 색인을 따라잡는 작업입니다. 서버에는 끝난 회의에만 한 번 묻습니다."""
+    """실시간 cycle 밖에서 색인을 따라잡는 워커를 만듭니다."""
     nudges = nudges or LiveNudges()
     progress = registry.get(LiveIndexDao)
     index = registry.create(ProposalIndexDao, revival_batches=policies.indexing.revival_batches)

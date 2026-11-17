@@ -12,7 +12,7 @@ __all__ = ["FusedTranscriptReader"]
 
 
 class FusedTranscriptReader(TranscriptReader):
-    """순위만 합칩니다. 점수를 정규화하면 그 변환이 또 하나의 튜닝 대상이 됩니다."""
+    """전사 검색 레인들의 순위를 합칩니다."""
 
     def __init__(self, lanes: Sequence[TranscriptReader], k: int) -> None:
         if not lanes:
@@ -23,9 +23,12 @@ class FusedTranscriptReader(TranscriptReader):
     async def find_similar(
         self, scope: NoteScopeVo, query: str, limit: int
     ) -> list[RetrievedHitDto]:
-        """레인마다 `limit × 레인 수` 만큼 보고 순위를 합칩니다. 점수가 같으면 노트 · 시각 순입니다.
+        """레인마다 `limit × 레인 수` 만큼 찾아 순위를 합칩니다.
 
-        **한 레인이 죽어도 나머지로 답합니다.** 전부 죽었을 때만 검색 실패로 올립니다.
+        점수가 같으면 노트 · 시각 순입니다. 한 레인이 실패하면 나머지로 답합니다.
+
+        Raises:
+            SearchUnavailableError: 모든 레인이 실패했을 때입니다.
         """
         if not scope:
             return []
@@ -53,7 +56,11 @@ class FusedTranscriptReader(TranscriptReader):
         ]
 
     async def find_indexed_notes(self, note_ids: Sequence[str]) -> frozenset[str]:
-        """어느 레인으로든 찾을 수 있는 회의입니다. 검색처럼 한 레인이 죽어도 나머지로 답합니다."""
+        """어느 레인으로든 찾을 수 있는 회의를 읽습니다.
+
+        Raises:
+            SearchUnavailableError: 모든 레인이 실패했을 때입니다.
+        """
         found = await surviving(partial(lane.find_indexed_notes, note_ids) for lane in self._lanes)
         if not found:
             raise SearchUnavailableError("모든 레인이 실패했습니다")

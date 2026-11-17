@@ -1,4 +1,4 @@
-"""Postgres 입니다. 동기 엔진 하나와 관문 하나로 씁니다(ADR 2026-10-03)."""
+"""Postgres 엔진과 트랜잭션 관문을 여는 연결입니다."""
 
 from contextlib import AsyncExitStack
 

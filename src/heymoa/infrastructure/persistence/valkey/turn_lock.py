@@ -1,9 +1,4 @@
-"""채팅 턴 잠금. 채팅마다 Valkey 키 하나에 잡은 턴의 토큰을 기한과 함께 둡니다.
-
-잠금은 턴 스트림이 쓰는 Valkey에 두며 토큰이 일치하는 동안 기한을 갱신합니다.
-실행 전에 DB fence를 한 번 등록해 오래된 실행의 체크포인트 쓰기를 차단합니다.
-프로세스가 죽어 갱신이 멈춘 잠금은 기한이 풉니다.
-"""
+"""채팅 턴 잠금입니다. 채팅마다 Valkey 키 하나에 잡은 턴의 토큰을 기한과 함께 둡니다."""
 
 import asyncio
 import logging
@@ -27,7 +22,7 @@ logger = logging.getLogger(__name__)
 _RELEASE = (
     "if redis.call('get', KEYS[1]) == ARGV[1] then return redis.call('del', KEYS[1]) end return 0"
 )
-"""다음 실행이 가져간 잠금을 앞 실행이 지우지 않게 합니다."""
+"""토큰이 맞을 때만 잠금을 지우는 스크립트입니다."""
 _CLAIM_WRITER = """
 if redis.call('GET', KEYS[1]) ~= ARGV[1] then return 0 end
 redis.call('SET', KEYS[2], ARGV[1], 'PX', ARGV[2])
@@ -53,11 +48,7 @@ def writer_key(turn_id: str) -> str:
 
 
 class ValkeyTurnLock(TurnLock):
-    """같은 채팅의 턴을 한 번에 하나만 돌립니다. 다음 턴은 앞 턴이 놓을 때까지 기다립니다.
-
-    기다리는 턴이 여럿이면 먼저 온 순서를 지키지 않습니다. 한 채팅에 세 메시지가 겹치는 일이
-    드물어서입니다.
-    """
+    """같은 채팅의 턴을 한 번에 하나만 돌립니다. 다음 턴은 앞 턴이 놓을 때까지 기다리고, 먼저 온 순서는 지키지 않습니다."""
 
     def __init__(
         self,
@@ -137,7 +128,7 @@ class ValkeyTurnLock(TurnLock):
             lease.valid_until = started + self._policy.hold_seconds
 
     async def _claim(self, chat_id: str, turn_id: str, token: str) -> float:
-        """잡을 때까지 간격을 늘려 가며 다시 해 봅니다. 기한을 넘기면 이 턴이 실패합니다."""
+        """잡을 때까지 간격을 늘려 가며 다시 시도합니다. 기한을 넘기면 이 턴이 실패합니다."""
         started = time.monotonic()
         deadline = started + self._policy.wait_seconds
         interval = self._policy.poll_initial_seconds
@@ -171,11 +162,11 @@ class ValkeyTurnLock(TurnLock):
         return requested_at
 
     async def _release(self, chat_id: str, turn_id: str, token: str, claimed_at: float) -> None:
-        """취소 중에도 놓습니다. 못 놓으면 기한이 풉니다. 명령 상한은 클라이언트의 소켓 상한입니다."""
+        """잠금을 놓습니다. 취소 중에도 놓고, 못 놓으면 기한이 풉니다."""
         with anyio.CancelScope(shield=True):
             try:
                 released = await self._client.eval(_RELEASE, 1, lock_key(chat_id), token)
-            except Exception as error:  # noqa: BLE001 — 기한이 풀어 줍니다
+            except Exception as error:  # noqa: BLE001
                 logger.warning(
                     "채팅 턴 잠금을 놓지 못해 기한에 맡깁니다: chat_id=%s turn_id=%s token=%s "
                     "error_type=%s",

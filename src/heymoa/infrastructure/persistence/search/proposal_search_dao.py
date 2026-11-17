@@ -1,8 +1,4 @@
-"""실시간 lane 이 쌓은 명제 색인(`candidate_index`)에서 명제를 뜻과 표면으로 찾습니다.
-
-두 축을 따로 세워 RRF 로 합칩니다. 의미 축은 임베딩이 채워진 명제만 보고, 표면 축은 임베딩 전 명제도
-봅니다 — 임베딩이 밀린 회의라도 낱말이 겹치는 명제는 찾습니다. 한 축이 죽으면 나머지로 답합니다.
-"""
+"""실시간 lane 이 쌓은 명제 색인에서 명제를 뜻과 표면으로 찾습니다."""
 
 from collections.abc import Sequence
 from functools import partial
@@ -38,7 +34,9 @@ class ProposalSearchDao(BaseDao, ProposalReader):
         embeddings: Injected[Embeddings],
         threshold: float,
     ) -> None:
-        """`threshold` 는 표면 축이 걸어 줄 최소 유사도입니다. 전사 검색의 트라이그램 문턱을 같이 씁니다."""
+        """Args:
+        threshold: 표면 축이 걸어 줄 최소 유사도입니다.
+        """
         super().__init__(database)
         self._embeddings = embeddings
         self._threshold = threshold
@@ -82,10 +80,7 @@ class ProposalSearchDao(BaseDao, ProposalReader):
     def _by_surface(
         self, note_ids: Sequence[str], query: str, limit: int
     ) -> list[FoundProposalDto]:
-        """회의 몇 개로 좁힌 뒤의 전수 계산입니다. 회의 하나의 명제가 100 남짓이라 색인 없이 셉니다(0021).
-
-        점수는 한 번만 계산합니다. 문턱 비교와 정렬에 같은 식을 두면 Postgres 가 두 번 계산합니다.
-        """
+        """회의 몇 개로 좁힌 명제를 표면 유사도로 찾습니다."""
         scored = (
             select(
                 _PROPOSAL.note_id,

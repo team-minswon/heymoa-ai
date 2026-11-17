@@ -53,7 +53,7 @@ __all__ = ["ProjectKnowledgeDao"]
 
 
 _EVERY_PAIR = ScoreFloorDto(surface=0.0, semantic=1.0)
-"""`similarity()` 는 0 이상이라 표면 문턱 0 이면 모든 쌍이 넘습니다."""
+"""모든 쌍이 넘는 문턱입니다."""
 
 
 @component
@@ -150,11 +150,7 @@ class ProjectKnowledgeDao(BaseDao, ProjectKnowledgeRepository):
         return int(current_session().scalar(statement) or 0)
 
     async def _proposal_vectors(self, proposals: tuple[MeetingProposalDto, ...]) -> list[str]:
-        """저장본이 있는 명제는 그것을 쓰고, 없는 명제만 삽니다.
-
-        id·revision·문장이 모두 같아야 저장본입니다. 검토 화면에서 문장이 바뀌면 revision 이 올라
-        옛 문장의 임베딩을 쓰지 않습니다.
-        """
+        """명제 벡터를 모읍니다. id · revision · 문장이 모두 같은 저장본이 있으면 그것을 쓰고, 없는 명제만 새로 만듭니다."""
         stored = await self._stored_embeddings([str(p.reference.id) for p in proposals])
         keys = [
             (str(proposal.reference.id), proposal.reference.revision, proposal.content)
@@ -166,7 +162,7 @@ class ProjectKnowledgeDao(BaseDao, ProjectKnowledgeRepository):
 
     @transactional(READ_ONLY)
     def _stored_embeddings(self, ids: list[str]) -> dict[tuple[str, int, str], str]:
-        """실시간 분류가 이미 산 명제 임베딩입니다(APP-856). 같은 모델로 만든 것만 씁니다."""
+        """이미 만든 명제 임베딩을 읽습니다. 같은 모델로 만든 것만 씁니다."""
         proposal = ProposalIndexRecord
         statement = select(
             proposal.candidate_id,
@@ -200,7 +196,6 @@ class ProjectKnowledgeDao(BaseDao, ProjectKnowledgeRepository):
         floor: ScoreFloorDto,
     ) -> tuple[tuple[KnowledgeScoreDto, ...], ...]:
         measured: list[list[KnowledgeScoreDto]] = [[] for _ in queries]
-        # 같은 항목이 질의마다 한 줄씩 옵니다. 항목마다 한 번만 풉니다.
         references: dict[tuple[str, int], ApprovedReferenceDto] = {}
         statement = measure_statement(project_id, queries, vectors, floor)
         for ordinal, item_id, revision, surface, semantic in current_session().execute(statement):
@@ -226,7 +221,8 @@ class ProjectKnowledgeDao(BaseDao, ProjectKnowledgeRepository):
     ) -> bool:
         """쓰기 시작한 판을 표시하고 끝난 항목을 지운 뒤 바뀐 항목을 덮어씁니다.
 
-        더 새 판이 이미 표시돼 있으면 아무것도 쓰지 않고 거짓입니다. 한 트랜잭션이라 반쯤 쓴 쪽이 남지 않습니다.
+        Returns:
+            더 새 판이 이미 표시돼 있으면 아무것도 쓰지 않고 False 입니다.
         """
         session = current_session()
         if session.scalar(mark_writing_statement(str(project_id), approval_version)) is None:
@@ -247,9 +243,9 @@ class ProjectKnowledgeDao(BaseDao, ProjectKnowledgeRepository):
     async def _fill_embeddings(self, project_id: Tsid) -> None:
         """임베딩이 없는 행을 묶음으로 채웁니다.
 
-        벡터 수가 본문 수와 다르면 어느 벡터가 어느 본문 것인지 알 수 없어 하나도 적지 않고 실패합니다.
+        Raises:
+            ValueError: 받은 벡터 수가 본문 수와 다를 때입니다.
         """
-        # 제공자 요청 크기 상한(index_embedding_batch)만큼 묶어 사므로 묶음 수만큼 돕니다.
         while pending := await self._load_unembedded(project_id):
             vectors = await self._embeddings.aembed_documents([content for _, content in pending])
             if len(vectors) != len(pending):
@@ -273,7 +269,7 @@ class ProjectKnowledgeDao(BaseDao, ProjectKnowledgeRepository):
 
     @transactional()
     def _save_embeddings(self, rows: list[dict[str, Any]]) -> None:
-        """그 사이 본문이 바뀌었으면 안 씁니다. 옛 본문의 벡터를 물면 의미 축이 거짓입니다."""
+        """벡터를 저장합니다. 그 사이 본문이 바뀐 행은 쓰지 않습니다."""
         statement = (
             update(ITEMS)
             .where(

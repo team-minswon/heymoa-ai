@@ -20,7 +20,7 @@ __all__ = [
 ]
 
 _DELETED = "deleted"
-"""삭제된 채팅의 펜스 토큰입니다. 실행 토큰(uuid4 hex)과 겹치지 않아 어느 실행도 소유자가 못 됩니다."""
+"""삭제된 채팅의 펜스 토큰입니다. 실행 토큰(uuid4 hex)과 겹치지 않습니다."""
 
 
 @component
@@ -47,7 +47,7 @@ class PgTurnFence(BaseDao):
 def require_checkpoint_owner(thread_id: str) -> None:
     lease = CURRENT_TURN_LEASE.get()
     if lease is None:
-        return  # 채팅 실행 밖의 공식 저장기 적합성·관리 호출은 임대가 없습니다.
+        return
     _require_checkpoint_lease(lease)
     if thread_id != lease.chat_id:
         raise DomainError("실행 임대와 체크포인트 채팅이 다릅니다")
@@ -61,7 +61,6 @@ def require_checkpoint_owner(thread_id: str) -> None:
 
 
 def _guard_commit(session: Session, lease: TurnLease) -> None:
-    # 외부 쓰기 영수증에는 걸지 않습니다. 이 체크포인트 트랜잭션의 커밋만 검사합니다.
     event.listen(session, "before_commit", lambda _: _require_checkpoint_lease(lease), once=True)
 
 
@@ -76,7 +75,7 @@ def delete_checkpoint_owner(thread_id: str) -> None:
 
 
 def close_chat_fence(chat_id: str) -> None:
-    """펜스를 삭제 표식으로 바꿉니다. 돌던 실행은 다음 체크포인트 쓰기에서, 새 실행은 `claim` 에서 멈춥니다."""
+    """펜스를 삭제 표식으로 바꿔 돌던 실행과 새 실행을 모두 멈춥니다."""
     statement = insert(TurnFenceRecord).values(chat_id=chat_id, token=_DELETED)
     current_session().execute(
         statement.on_conflict_do_update(index_elements=["chat_id"], set_={"token": _DELETED})

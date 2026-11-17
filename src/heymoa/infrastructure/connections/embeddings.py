@@ -1,4 +1,4 @@
-"""임베딩 제공자입니다. 기동 때 한 번 불러 살아 있는지만 봅니다."""
+"""임베딩 제공자 연결입니다. 기동 때 한 번 불러 살아 있는지 확인합니다."""
 
 from contextlib import AsyncExitStack
 from functools import lru_cache
@@ -27,7 +27,6 @@ class EmbeddingConnection(Connection):
         self._policies = policies
 
     async def open(self, stack: AsyncExitStack) -> None:
-        """동기 풀은 쓰지 않지만 넘기지 않으면 클라이언트가 자기 풀을 만들고 아무도 닫지 않습니다."""
         http = await stack.enter_async_context(httpx.AsyncClient())
         sync_http = stack.enter_context(httpx.Client())
         self.embeddings = build_embeddings_source(
@@ -45,7 +44,7 @@ def build_embeddings_source(
     http: httpx.AsyncClient,
     sync_http: httpx.Client,
 ) -> Embeddings:
-    """임베딩 호출 한 벌입니다. 요청은 받은 풀로 나가고, 풀을 닫는 것은 만든 쪽입니다."""
+    """임베딩 호출 원본을 만듭니다. 받은 풀로 요청을 보내고, 풀은 만든 쪽이 닫습니다."""
     spec = policies.gateway.embedding
     return _measured(
         spec,
@@ -62,10 +61,10 @@ def build_embeddings_source(
 
 @lru_cache(maxsize=4)
 def _measure(model: str) -> TiktokenMeasure:
-    """인코더 생성이 비쌉니다. 임베딩 원본을 만들 때마다 새로 만들지 않습니다."""
+    """모델의 토큰 계측기를 캐시해 돌려줍니다."""
     return TiktokenMeasure(model)
 
 
 def _measured(spec: EmbeddingSpec, inner: OpenAIEmbeddings) -> Embeddings:
-    """임베딩 호출을 재는 껍질입니다. 여기 하나로 네 호출 자리를 다 덮습니다."""
+    """임베딩 호출을 계측하는 껍질을 씌웁니다."""
     return MeasuredEmbeddings(inner, model=spec.model, size_of=_measure(spec.model).size_of)

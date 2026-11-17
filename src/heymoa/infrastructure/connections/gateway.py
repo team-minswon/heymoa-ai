@@ -1,4 +1,4 @@
-"""모델 게이트웨이입니다. 모델 호출 풀과 웹 검색 풀을 열고, 기동 때 설정이 게이트웨이와 맞는지 봅니다."""
+"""모델 게이트웨이 연결입니다. 모델 호출 풀과 웹 검색 풀을 열고, 기동 때 설정이 게이트웨이와 맞는지 확인합니다."""
 
 from contextlib import AsyncExitStack
 
@@ -14,9 +14,9 @@ __all__ = ["GatewayConnection", "build_gateway_client"]
 
 
 class GatewayConnection(Connection):
-    """`model_http` 는 실비를 `cost_ledger` 에 적고, `web_http` 는 웹 검색과 제목 짓기가 씁니다.
+    """모델 게이트웨이 연결입니다. `model_http` 는 실비를 `cost_ledger` 에 적고, `web_http` 는 웹 검색과 제목 짓기가 씁니다.
 
-    `web_http` 는 게이트웨이 주소와 인증을 갖습니다. 게이트웨이가 아닌 곳에 쓰면 API 키가 나갑니다.
+    `web_http` 는 게이트웨이 인증을 실으므로 게이트웨이 밖으로 보내지 않습니다.
     """
 
     model_http: httpx.AsyncClient
@@ -43,7 +43,7 @@ class GatewayConnection(Connection):
         )
 
     async def check(self) -> None:
-        """첫 회의에서 드러나면 그때는 이미 사용자가 기다리고 있습니다."""
+        """정책의 모델 호출 자리가 게이트웨이 모델 목록과 맞는지 확인합니다."""
         policies = self._policies
         async with build_gateway_client(self._settings, policies) as client:
             await verify_gateway(
@@ -52,9 +52,10 @@ class GatewayConnection(Connection):
 
 
 def build_gateway_client(settings: LlmSettings, policies: Policies) -> httpx.AsyncClient:
-    """기동 검증이 게이트웨이 모델 목록을 읽는 데만 씁니다.
+    """기동 검증용 게이트웨이 클라이언트를 만듭니다.
 
-    주소가 없으면 여기서 끊습니다. 모델 이름이 게이트웨이 slug 라, 주소 없이 뜨면 첫 호출에서 404 를 받습니다.
+    Raises:
+        ValueError: 게이트웨이 주소가 비어 있습니다.
     """
     if not settings.base_url:
         raise ValueError("GATEWAY_BASE_URL이 비었습니다. 게이트웨이 주소가 있어야 기동합니다")

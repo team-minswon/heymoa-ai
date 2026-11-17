@@ -37,11 +37,10 @@ class LiveIndexWorker:
         while True:
             try:
                 report = await self._service.tick()
-            except Exception as error:  # noqa: BLE001 — 한 주기의 실패가 작업을 멈추지 않습니다
+            except Exception as error:  # noqa: BLE001
                 self._observer.report_failure(error)
             else:
                 self._observer.report_tick(report)
-                # 색인이 연 명제는 관계 판정 대기에 오르므로 관계 주기를 기다리지 않습니다
                 if report.indexed_notes:
                     self._wake_link()
             await self._sleep(self._interval)

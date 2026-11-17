@@ -1,6 +1,5 @@
-"""회의마다 실시간 lane 의 진행(워터마크 · 경계 · lane)과 시도 로그입니다."""
+"""회의마다 실시간 lane 의 진행(워터마크 · 경계 · lane)과 시도 로그를 저장합니다."""
 
-# 진행 행과 시도 로그를 같은 트랜잭션 규칙으로 함께 고치는 저장소라 250줄을 넘어도 한 파일에 둡니다.
 from collections.abc import Callable, Mapping, Sequence
 from datetime import UTC, datetime
 
@@ -71,7 +70,7 @@ class LiveProgressDao(BaseDao, LiveProgressRepository):
 
     @transactional(READ_ONLY)
     def find_states_by_note_ids(self, note_ids: Sequence[Tsid]) -> dict[Tsid, LiveNoteStateDto]:
-        """열린 시도는 회의마다 하나뿐이라(`ix_live_context_attempts_open`) 한 줄씩 옵니다."""
+        """노트마다 실시간 진행 상태를 읽습니다. 열린 시도는 회의마다 하나뿐입니다."""
         if not note_ids:
             return {}
         statement = build_state_query(self._clock()).where(LiveProgressRecord.note_id.in_(note_ids))
@@ -80,13 +79,10 @@ class LiveProgressDao(BaseDao, LiveProgressRepository):
 
     @transactional(READ_ONLY)
     def find_pending_note_ids(self) -> tuple[Tsid, ...]:
-        """아직 밀린 회의입니다. **둘을 합집합으로 뽑습니다.**
+        """아직 밀린 회의를 찾습니다.
 
-        하나로 `OR` 하면 어느 쪽 부분 색인도 못 씁니다. 갈라 두면 각 갈래가 자기 색인을
-        씁니다: 밀린 진행은 `ix_live_context_progress_pending`, 열린 시도는
-        `ix_live_context_attempts_open`, 대기 칸은 `ix_live_context_attempts_waiting`.
-        끝난 회의도 다시 들 때가 된 대기 칸이 있으면 듭니다 — 재처리는 회의가 끝난 뒤에 주로
-        돕니다. 때가 안 된 대기 칸은 안 들어서 끝난 회의를 매 tick 훑지 않습니다.
+        밀린 진행, 열린 시도, 때가 된 대기 칸이 있는 회의를 합쳐 고릅니다. 끝난 회의도 때가 된 대기 칸이
+        있으면 고릅니다.
         """
         active = fixed(LiveProgressRecord.lane_status, LaneStatus.ACTIVE)
         behind = select(LiveProgressRecord.note_id).where(
@@ -287,7 +283,7 @@ def _to_state(
 def _lock_open(
     session: Session, attempt: AttemptDto
 ) -> tuple[LiveAttemptRecord, LiveProgressRecord]:
-    """열린 시도 행과 진행 행을 같이 잠급니다. 이미 닫힌 행은 다시 안 닫습니다."""
+    """열린 시도 행과 진행 행을 같이 잠급니다. 이미 닫힌 행은 다시 닫지 않습니다."""
     record = session.scalar(
         select(LiveAttemptRecord)
         .where(LiveAttemptRecord.run_key == attempt.run_key)

@@ -1,7 +1,4 @@
-"""회의록 항목 색인입니다 (APP-1462). 서버 원본에서 언제든 다시 만들 수 있는 파생 데이터입니다.
-
-쓰기·판 표시·판 올리기는 프로젝트 지식 색인(`project_knowledge_dao`)과 같은 규칙입니다.
-"""
+"""회의록 항목 색인입니다. 서버 원본에서 다시 만들 수 있는 파생 데이터입니다."""
 
 import json
 from collections.abc import Sequence
@@ -91,7 +88,7 @@ class MeetingRecordDao(BaseDao, MeetingRecordIndexRepository):
     def _measure(
         self, note_ids: list[str], query: str, vector: str
     ) -> tuple[MeetingRecordScoreDto, ...]:
-        """노트로 좁힌 항목 전체를 잽니다. 좁히고 나면 회의마다 수십 개라 전수 계산이면 충분합니다."""
+        """노트로 좁힌 항목 전체를 잽니다."""
         query_vector = cast_to(bindparam("query_vector", vector, type_=Text), Vector(DIMENSIONS))
         statement = (
             select(
@@ -121,7 +118,11 @@ class MeetingRecordDao(BaseDao, MeetingRecordIndexRepository):
     def _write_changes(
         self, project_id: Tsid, approval_version: int, items: tuple[MeetingRecordItemDto, ...]
     ) -> bool:
-        """쓰기 시작한 판을 표시하고 항목을 덮어씁니다. 더 새 판이 이미 표시돼 있으면 쓰지 않고 거짓입니다."""
+        """쓰기 시작한 판을 표시하고 항목을 덮어씁니다.
+
+        Returns:
+            더 새 판이 이미 표시돼 있으면 쓰지 않고 False 입니다.
+        """
         session = current_session()
         if session.scalar(_mark_writing(str(project_id), approval_version)) is None:
             return False
@@ -130,9 +131,10 @@ class MeetingRecordDao(BaseDao, MeetingRecordIndexRepository):
         return True
 
     async def _fill_embeddings(self, project_id: Tsid) -> None:
-        """임베딩이 없는 행을 묶음으로 채웁니다. 같은 노트 명제의 벡터가 있으면 그것을 쓰고 나머지만 삽니다.
+        """임베딩이 없는 행을 묶음으로 채웁니다. 같은 노트 명제의 벡터가 있으면 그것을 씁니다.
 
-        벡터 수가 본문 수와 다르면 어느 벡터가 어느 본문 것인지 알 수 없어 하나도 적지 않고 실패합니다.
+        Raises:
+            ValueError: 받은 벡터 수가 본문 수와 다를 때입니다.
         """
         while pending := await self._load_unembedded(project_id):
             stored = await self._proposal_vectors(pending)
@@ -173,10 +175,7 @@ class MeetingRecordDao(BaseDao, MeetingRecordIndexRepository):
     def _proposal_vectors(
         self, pending: list[tuple[str, str, str]]
     ) -> dict[tuple[str, str], list[float]]:
-        """같은 노트에서 같은 문장으로 실시간 분류가 이미 산 명제 벡터입니다. 같은 모델로 만든 것만 씁니다.
-
-        AI 가 제안한 문장을 사람이 그대로 승인한 항목이 여기 걸립니다.
-        """
+        """같은 노트에서 같은 문장으로 이미 만든 명제 벡터를 읽습니다. 같은 모델로 만든 것만 씁니다."""
         proposal = ProposalIndexRecord
         keys = sorted({(note, content) for _, note, content in pending})
         statement = select(
@@ -194,7 +193,7 @@ class MeetingRecordDao(BaseDao, MeetingRecordIndexRepository):
 
     @transactional()
     def _save_embeddings(self, rows: list[dict[str, Any]]) -> None:
-        """그 사이 본문이 바뀌었으면 안 씁니다. 옛 본문의 벡터를 물면 의미 축이 거짓입니다."""
+        """벡터를 저장합니다. 그 사이 본문이 바뀐 행은 쓰지 않습니다."""
         statement = (
             update(_ITEMS)
             .where(
@@ -233,7 +232,7 @@ def _mark_writing(project_id: str, approval_version: int) -> Any:
 
 
 def _advance_version(project_id: str, approval_version: int) -> Any:
-    """적힌 승인 버전보다 클 때만 바꿉니다. 늦게 끝난 옛 따라잡기가 판을 되돌리지 못합니다."""
+    """적힌 승인 버전보다 클 때만 버전을 올립니다."""
     statement = insert(_VERSION).values(
         project_id=project_id,
         approval_version=approval_version,
@@ -251,7 +250,7 @@ def _advance_version(project_id: str, approval_version: int) -> Any:
 
 
 def _upsert_items() -> Any:
-    """저장된 것보다 옛 revision 은 쓰지 않습니다. 같으면 산 벡터를 두고, 바뀌었으면 비워서 새로 삽니다."""
+    """항목을 덮어씁니다. 저장된 것보다 옛 revision 은 쓰지 않고, revision 이 바뀐 행은 벡터를 비웁니다."""
     statement = insert(_ITEM)
     excluded = statement.excluded
     same = _ITEM.revision == excluded.revision

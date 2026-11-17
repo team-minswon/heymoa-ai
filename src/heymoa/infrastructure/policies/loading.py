@@ -1,12 +1,4 @@
-"""정책 파일을 읽어 한 덩어리로 합성합니다.
-
-**manifest 하나가 정본이고 나머지는 그것이 가리킵니다.** 자리별 파일을 합치지 않는
-이유는, 합치면 자리 정의와 그 자리의 설정이 갈라져서 하나를 지웠을 때 다른 쪽이
-고아가 되기 때문입니다.
-
-환경변수는 여기서 안 읽습니다. 접속 정보와 시크릿은 `config/settings.py`가 읽고
-조립이 둘을 합칩니다 — 그래야 yml 에 자격 증명이 들어갈 자리가 안 생깁니다.
-"""
+"""정책 파일을 읽어 한 덩어리로 합성합니다."""
 
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -77,7 +69,7 @@ class Manifest(BaseModel):
 
 @dataclass(frozen=True, slots=True)
 class Policies:
-    """부르는 자리가 주입받는 것입니다. 어느 파일에서 왔는지는 여기서 사라집니다."""
+    """부르는 자리가 주입받는 정책 묶음입니다."""
 
     gateway: GatewayPolicy
     turn_lock: TurnLockPolicy
@@ -96,14 +88,14 @@ class Policies:
     relations: RelationPolicy
     agendas: AgendaSettlePolicy
     language: Language
-    """`prompt_fallbacks`·`phrases` 의 언어입니다."""
+    """`prompt_fallbacks` · `phrases` 의 언어입니다."""
 
     prompt_fallbacks: Mapping[str, str]
     phrases: Mapping[str, str]
-    """모델 입력에 코드가 끼우는 고정 문구입니다. `prompt_fallbacks` 와 같은 언어입니다."""
+    """모델 입력에 코드가 끼우는 고정 문구입니다."""
 
     def __post_init__(self) -> None:
-        """호출 대기가 없는 한 번의 확정·해석·정리 예산을 전체 실행 기한과 대조합니다."""
+        """확정 · 해석 · 정리 한 번의 예산이 전체 실행 기한 안에 드는지 확인합니다."""
         meeting = self.meeting_analysis
         summary = meeting.agenda_summary
         agendas = self.agendas
@@ -118,11 +110,7 @@ class Policies:
             )
 
     def call_sites(self) -> tuple[ModelSpec, ...]:
-        """모델을 부르는 채팅 자리 전부입니다. 기동 검증이 이것을 게이트웨이와 대조합니다.
-
-        지식 그래프 예산은 모델을 부르지 않아 여기 없습니다. 임베딩은 빠집니다 — 게이트웨이 모델 목록에 임베딩이 하나도 없어서 대조할
-        대상이 없습니다. 그쪽은 기동에서 한 번 불러 살아있음만 봅니다.
-        """
+        """모델을 부르는 채팅 자리를 전부 돌려줍니다. 기동 검증이 이것을 게이트웨이와 대조합니다."""
         return (
             *self.chat.call_specs(),
             self.live.context,
@@ -143,10 +131,11 @@ class Policies:
 
 
 def load_policies(path: Path | None = None, language: Language = Language.KO) -> Policies:
-    """`path`를 주면 그 manifest 를, 안 주면 패키지에 담긴 것을 읽습니다.
+    """정책 manifest 를 읽어 합성합니다.
 
     Args:
-        language: `prompt_fallbacks`·`phrases` 에 채울 언어입니다.
+        path: 읽을 manifest 입니다. 주지 않으면 패키지에 담긴 것을 읽습니다.
+        language: `prompt_fallbacks` · `phrases` 에 채울 언어입니다.
     """
     beside = path.parent if path else None
     manifest = _parse(Manifest, _read(MANIFEST_FILE, beside) if path is None else _text(path))
@@ -207,7 +196,7 @@ def load_languages(path: Path | None = None) -> dict[Language, Policies]:
 
 
 def _with_labels(relations: RelationPolicy, phrases: dict[str, str]) -> RelationPolicy:
-    """관계 종류마다 그 언어의 라벨로 바꿉니다. 판정·반응 규칙은 언어와 무관해 그대로 둡니다."""
+    """관계 종류마다 라벨을 그 언어의 것으로 바꿉니다."""
     rules = {
         kind: rule.model_copy(
             update={
@@ -248,7 +237,7 @@ def _load_prompts(folder: str, language: Language, beside: Path | None) -> dict[
 
 
 def _load_phrases(folder: str, language: Language, beside: Path | None) -> dict[str, str]:
-    """그 언어의 문구 파일입니다. 파일이 없으면 기동을 막습니다."""
+    """그 언어의 문구 파일을 읽습니다. 파일이 없으면 기동을 막습니다."""
     root = resources.files(__package__) if beside is None else beside
     file = root.joinpath(folder).joinpath(f"{language.value}.yml")
     if not file.is_file():

@@ -20,7 +20,7 @@ __all__ = ["Settings"]
 
 @dataclass(frozen=True, slots=True)
 class Settings:
-    """영역별 설정을 한 덩어리로 나릅니다. 환경변수를 읽는 자리는 이 파일뿐입니다."""
+    """영역별 설정을 한 덩어리로 나릅니다."""
 
     database: DatabaseSettings
     llm: LlmSettings
@@ -33,10 +33,10 @@ class Settings:
     meeting_analysis: MeetingAnalysisSettings = field(default_factory=MeetingAnalysisSettings)
     deletion: DeletionSettings = field(default_factory=DeletionSettings)
     aws: AwsSettings = field(default_factory=AwsSettings)
-    """lane 마다 하나입니다. lane 은 자기 설정만 읽습니다."""
+    """lane 마다 하나씩 둡니다. lane 은 자기 설정만 읽습니다."""
 
     def enables(self, lane: str) -> bool:
-        """이 프로세스가 그 lane 을 돌리는가입니다. `ENABLED_LANES` 가 있으면 그것이, 없으면 lane 스위치가 정합니다."""
+        """이 프로세스가 그 lane 을 돌리는지 판정합니다. `ENABLED_LANES` 가 있으면 그것을, 없으면 lane 스위치를 따릅니다."""
         chosen = lane_names(self.runtime.enabled_lanes)
         if chosen:
             return lane in chosen

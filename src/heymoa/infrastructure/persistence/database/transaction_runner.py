@@ -1,4 +1,4 @@
-"""DB 에 닿는 유일한 문입니다. 연결을 빌리는 곳 · 취소 · 오류 번역 · 관측이 여기 모입니다."""
+"""DB 에 닿는 유일한 트랜잭션 경계입니다."""
 
 import asyncio
 import enum
@@ -33,7 +33,7 @@ R = TypeVar("R")
 
 
 class TransactionResult(enum.StrEnum):
-    """경계 호출 하나가 어떻게 끝났나입니다. 취소는 성공도 실패도 아닙니다."""
+    """경계 호출 하나가 끝난 방식입니다. 취소는 성공도 실패도 아닙니다."""
 
     SUCCESS = "success"
     FAILURE = "failure"
@@ -41,7 +41,7 @@ class TransactionResult(enum.StrEnum):
 
 
 class TransactionMetrics(Protocol):
-    """경계가 남기는 관측입니다. 구현은 `observability/database.py` 가 그립니다."""
+    """경계가 남기는 관측입니다."""
 
     def report_wait(self, method: str, seconds: float, outcome: TransactionResult) -> None: ...
 
@@ -52,7 +52,7 @@ class TransactionMetrics(Protocol):
 
 @dataclass
 class _Lease:
-    """트랜잭션 하나가 연결을 빌린 기록입니다. 취소할 때 끊을 연결과 점유 시간을 셉니다."""
+    """트랜잭션 하나가 연결을 빌린 기록입니다."""
 
     tx: TransactionOptions
     method: str
@@ -60,20 +60,19 @@ class _Lease:
     checked_out_at: float | None = None
     started_at: float | None = None
     held: float | None = None
-    """시도마다 연결을 쥔 시간의 합입니다. 직렬화 재시도가 있으면 여러 시도를 더합니다."""
+    """시도마다 연결을 쥔 시간의 합입니다."""
     cancelled: bool = False
-    """부른 쪽이 취소했습니다. 아직 시작 전이면 일을 안 하고, 커밋 직전이면 롤백합니다."""
+    """부른 쪽이 취소했는지입니다."""
 
 
 class _AbandonedError(Exception):
-    """부른 쪽이 취소한 트랜잭션을 버립니다. 경계 밖으로 나가지 않습니다."""
+    """부른 쪽이 취소한 트랜잭션을 버릴 때 씁니다."""
 
 
 class TransactionRunner:
-    """동기 엔진 하나를 쥐고, 동기 함수를 스레드에서 한 트랜잭션으로 돌립니다.
+    """동기 함수를 스레드에서 한 트랜잭션으로 돌립니다.
 
-    연결은 첫 쿼리 때 빌리고 커밋 · 롤백과 함께 돌려줍니다. 읽기 전용 · 격리는 연결을 빌리는
-    순간(`after_begin`)에 겁니다 — 경계에 들어와 쿼리 전에 하는 계산은 연결을 쥐지 않습니다.
+    연결은 첫 쿼리 때 빌리고 커밋 · 롤백과 함께 돌려줍니다.
     """
 
     def __init__(self, engine: Engine, reports: TransactionMetrics) -> None:
@@ -85,10 +84,9 @@ class TransactionRunner:
         self._threads = CapacityLimiter(_capacity(engine))
 
     async def run(self, work: Callable[[], R], tx: TransactionOptions, method: str) -> R:
-        """`work()` 를 한 트랜잭션으로 돌립니다. 예외면 롤백하고, DB 오류는 우리 저장 오류로 바꿉니다.
+        """`work()` 를 한 트랜잭션으로 돌립니다.
 
-        스레드 수는 풀이 내줄 수 있는 연결 수와 같아, 연결을 못 받은 스레드가 쌓이지 않습니다. 취소되면 그
-        연결에 쿼리 취소를 보내고, 스레드가 끝나 연결을 돌려줄 때까지 기다린 뒤 취소를 올립니다.
+        예외면 롤백하고 DB 오류는 우리 저장 오류로 바꿉니다. 취소되면 쿼리 취소를 보내고, 스레드가 연결을 돌려줄 때까지 기다린 뒤 취소를 올립니다.
         """
         lease = _Lease(tx, method)
         requested = time.perf_counter()
@@ -128,7 +126,6 @@ class TransactionRunner:
             if lease.cancelled:
                 outcome = TransactionResult.CANCELLED
             if lease.held is not None:
-                # 재시도를 거쳐 성공한 호출은 성공 하나로 셉니다.
                 self._reports.report_hold(lease.method, lease.held, outcome)
 
     def _retrying(self, work: Callable[[], R], lease: _Lease) -> R:
@@ -158,7 +155,6 @@ class TransactionRunner:
 
     async def _cancel(self, job: "asyncio.Future[Any]", lease: _Lease) -> None:
         with anyio.CancelScope(shield=True):
-            # 진행 중인 쿼리는 끊고, 자리를 기다리거나 쿼리 사이에 있던 일은 커밋하지 않게 표시합니다.
             lease.cancelled = True
             connection = lease.connection
             if connection is not None:
@@ -169,7 +165,7 @@ class TransactionRunner:
 
 
 def _capacity(engine: Engine) -> int:
-    """풀이 한 번에 내줄 수 있는 연결 수입니다(쉬는 연결 + 넘침)."""
+    """풀이 한 번에 내줄 수 있는 연결 수(쉬는 연결 + 넘침)입니다."""
     pool = engine.pool
     if isinstance(pool, QueuePool):
         return pool.size() + pool._max_overflow  # noqa: SLF001
@@ -177,7 +173,7 @@ def _capacity(engine: Engine) -> int:
 
 
 def _refuse_abandoned(session: Session) -> None:
-    """취소된 트랜잭션의 커밋을 막습니다. 예외가 커밋을 롤백으로 바꿉니다."""
+    """취소된 트랜잭션의 커밋을 막아 롤백으로 바꿉니다."""
     if session.info["lease"].cancelled:
         raise _AbandonedError
 
@@ -185,8 +181,7 @@ def _refuse_abandoned(session: Session) -> None:
 def _configure_transaction(
     session: Session, transaction: SessionTransaction, connection: Connection
 ) -> None:
-    """연결을 빌리는 순간 그 트랜잭션의 방식을 겁니다. Postgres 기본(READ COMMITTED · READ WRITE)이면 아무것도
-    보내지 않습니다 — 트랜잭션마다 문장을 보내면 작은 쿼리의 처리량이 깎입니다(APP-862 부하 시험)."""
+    """연결을 빌리는 순간 그 트랜잭션의 읽기 전용 · 격리 수준을 겁니다. Postgres 기본값이면 아무것도 보내지 않습니다."""
     lease: _Lease = session.info["lease"]
     lease.checked_out_at = time.perf_counter()
     lease.connection = connection.connection.driver_connection

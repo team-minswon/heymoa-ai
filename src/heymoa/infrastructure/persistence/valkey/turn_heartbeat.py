@@ -1,4 +1,4 @@
-"""진행 사건과 독립인 실행 생존 기록입니다. 종료·재개는 실행 토큰으로 구분합니다."""
+"""진행 사건과 따로 실행 생존을 기록합니다. 종료와 재개는 실행 토큰으로 구분합니다."""
 
 import asyncio
 import logging
@@ -41,7 +41,6 @@ class ValkeyTurnHeartbeat:
                     px=round(self._policy.ttl_seconds * 1000),
                 )
         except BaseException as error:
-            # SET이 반영된 뒤 응답만 늦었을 수 있습니다. 수락 예산 안에서 자기 토큰만 거둡니다.
             cleanup = asyncio.create_task(self.close_execution(turn_id, token))
             try:
                 await asyncio.wait({cleanup}, timeout=self._policy.cleanup_seconds)

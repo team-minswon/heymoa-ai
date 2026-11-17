@@ -20,7 +20,7 @@ class DeletedNoteRecord(Base):
 
 
 class TranscriptEmbeddingRecord(Base):
-    """옛 전사 임베딩 표입니다. 되돌린 옛 앱이 쓰는 동안 지울 때 같이 지우려고 두 칸만 맵니다."""
+    """옛 전사 임베딩 표입니다. 삭제에 필요한 두 칸만 맵니다."""
 
     __tablename__ = "transcript_embeddings"
 
