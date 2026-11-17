@@ -24,7 +24,7 @@ from heymoa.infrastructure.tools.heymoa.graph_refs import (
 from heymoa.infrastructure.tools.heymoa.knowledge_refs import knowledge_labels, knowledge_selection
 from heymoa.infrastructure.tools.heymoa.meeting_refs import meeting_labels
 from heymoa.infrastructure.tools.heymoa.read_output import count_rows, render_page
-from heymoa.infrastructure.tools.heymoa.writes import FAILURES
+from heymoa.infrastructure.tools.heymoa.writes.tool import FAILURES
 from heymoa.infrastructure.tools.result import ToolResult, failed_with, succeeded_with
 from heymoa.infrastructure.tools.spec import to_one_line
 from heymoa.infrastructure.turn_context import AgentContext
