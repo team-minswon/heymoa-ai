@@ -14,6 +14,7 @@ __all__ = [
     "SearchUnavailableError",
     "ServiceRestartingError",
     "TitleUnavailableError",
+    "TurnTimedOutError",
 ]
 
 
@@ -47,6 +48,10 @@ class ApprovalNotFoundError(DomainError):
 
 class LlmStalledError(DomainError):
     """모델 스트림이 답을 흘리다가 멈췄습니다."""
+
+
+class TurnTimedOutError(DomainError):
+    """턴이 실행 상한을 넘겨 멈췄습니다."""
 
 
 class LlmIncompleteError(DomainError):

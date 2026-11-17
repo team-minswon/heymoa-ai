@@ -297,6 +297,25 @@ async def test_턴_상한을_넘기면_error_프레임과_WARNING_으로_끊는�
     assert f"chat_id={CHAT} turn_id={TURN}" in caplog.text
 
 
+async def test_턴_상한을_넘기면_TIMEOUT_코드로_닫는다(stream: Stream) -> None:
+    causes: list[BaseException] = []
+
+    def wire(event: TurnEvent) -> tuple[str, str]:
+        if isinstance(event, TurnFailed):
+            causes.append(event.cause)
+        return _wire(event)
+
+    async def stalled() -> AsyncGenerator[TurnEvent, None]:
+        await asyncio.Event().wait()
+        yield TextDelta("나")  # pragma: no cover
+
+    runs = TurnRunService(stream, wire, sweep_seconds=0.01, turn_timeout_seconds=0.05)
+    runs.start(stalled(), turn_id=TURN, chat_id=CHAT)
+    await asyncio.wait_for(_settled(runs), timeout=1)
+
+    assert [code_of(cause) for cause in causes] == ["TIMEOUT"]
+
+
 # --- 몰림: 태스크당 동시 턴 상한 (실험 `실험/채팅-몰림`) ---------------------------------
 
 

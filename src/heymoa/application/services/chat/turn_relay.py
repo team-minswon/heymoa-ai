@@ -21,7 +21,7 @@ from heymoa.application.interfaces.turn_observer import TurnEnd
 from heymoa.application.interfaces.turn_stream import TurnStream
 from heymoa.application.policies.failures import code_of
 from heymoa.application.services.failure_sites import failure_where
-from heymoa.domain.exceptions import DomainError, ServiceRestartingError
+from heymoa.domain.exceptions import DomainError, ServiceRestartingError, TurnTimedOutError
 from heymoa.domain.value_objects.language import Language
 
 __all__ = [
@@ -95,7 +95,7 @@ class TurnRelay:
                 (time.monotonic() - started) * 1000,
                 failure_where(error),
             )
-            await self._fail(turn_id, DomainError(TURN_TIMED_OUT), language)
+            await self._fail(turn_id, TurnTimedOutError(TURN_TIMED_OUT), language)
             return "timeout"
 
     async def notify_restart(self, turn_id: str, language: Language = Language.KO) -> None:
