@@ -265,3 +265,5 @@ class ToolsPolicy(BaseModel):
 
     http_timeout_seconds: float = Field(gt=0)
     """외부 호출 한 번의 시간 상한(초)입니다. 넘으면 그 도구만 실패로 접고 턴은 이어집니다."""
+    write_intent_ttl_seconds: int = Field(gt=0)
+    """같은 승인으로 바깥 쓰기를 다시 보내지 않도록 표시를 들고 있는 시간(초)입니다."""

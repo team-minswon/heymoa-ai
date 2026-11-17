@@ -86,6 +86,8 @@ indexing:
 # 외부 도구(Linear·GitHub)를 부를 때의 상한입니다.
 tools:
   http_timeout_seconds: 15.0
+  # 승인 하나로 GitHub 이슈 생성을 한 번만 보냅니다. 같은 승인의 재실행이 이 시간 안에 오면 다시 보내지 않습니다.
+  write_intent_ttl_seconds: 86400
 
 # AI가 App Server에서 노트·승인 지식을 읽을 때만 적용합니다.
 # 쓰기·callback·실시간 lane에는 적용하지 않습니다.

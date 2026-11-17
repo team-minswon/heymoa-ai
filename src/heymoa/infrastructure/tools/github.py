@@ -11,6 +11,7 @@ from heymoa.infrastructure.external import github
 from heymoa.infrastructure.tools.boundary import ToolReturn, external_tool
 from heymoa.infrastructure.tools.card_texts import card_text
 from heymoa.infrastructure.tools.catalog import ToolDeps
+from heymoa.infrastructure.tools.heymoa.calls import approval_id_of
 from heymoa.infrastructure.tools.result import failed_with, succeeded_with
 from heymoa.infrastructure.tools.spec import ToolSpec, to_one_line
 from heymoa.infrastructure.turn_context import AgentContext
@@ -19,6 +20,12 @@ __all__ = ["BUNDLE", "CREDENTIAL", "tool_specs"]
 
 CREDENTIAL = "github"
 BUNDLE = "github.issues"
+
+ALREADY_SENT = (
+    "이 승인으로 이슈 생성을 이미 보냈고 결과를 알 수 없습니다. 다시 만들지 말고, 사용자에게 "
+    "GitHub 에서 이슈가 생겼는지 확인해 달라고 알립니다."
+)
+"""같은 승인의 재실행에서 모델에게 가는 문장입니다."""
 
 TRUNCATED = "\n\n(최근 갱신순 {n}개만 실었습니다. 여기 없으면 `owner/name`을 알려 주세요)"
 
@@ -75,6 +82,10 @@ def build_create_issue(deps: ToolDeps) -> BaseTool:
         `repo`는 `owner/name`이고 저장소 목록에서 고릅니다. 만들기 전에
         `github_search_issues`로 같은 제목이 이미 있는지 확인해 주세요.
         """
+        approval_id = approval_id_of(runtime)
+        if approval_id and deps.intents is not None:
+            if not await deps.intents.claim(f"github:create_issue:{approval_id}"):
+                return failed_with(ALREADY_SENT)
         created = await github.create_issue(
             deps.external, runtime.context.token(CREDENTIAL), repo, title, body
         )

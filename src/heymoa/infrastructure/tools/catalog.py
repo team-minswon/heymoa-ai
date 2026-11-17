@@ -15,6 +15,7 @@ from heymoa.application.interfaces.project_knowledge_index import ProjectKnowled
 from heymoa.application.interfaces.proposal_search import ProposalReader
 from heymoa.application.interfaces.transcript_search import TranscriptReader
 from heymoa.application.interfaces.web_search import WebSearch
+from heymoa.application.interfaces.write_intents import WriteIntents
 from heymoa.application.policies.chat import WebSearchSpec
 from heymoa.application.services.chat.chat_references import ChatReferences
 from heymoa.application.services.failure_sites import failure_where
@@ -65,6 +66,9 @@ class ToolDeps:
 
     phrases: Mapping[str, str] = field(default_factory=dict)
     """모델 입력에 코드가 끼우는 언어별 문구입니다. 비어 있으면 한국어 문구를 씁니다."""
+
+    intents: WriteIntents | None = None
+    """바깥 쓰기를 승인 하나에 한 번만 보내도록 표시합니다. 비어 있으면 표시하지 않습니다."""
 
 
 class ToolCatalog:

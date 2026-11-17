@@ -12,6 +12,7 @@ import httpx
 from langchain.tools import ToolRuntime
 from langchain_core.tools import BaseTool
 
+from heymoa.application.interfaces.write_intents import WriteIntents
 from heymoa.infrastructure.tools.catalog import ToolDeps
 from heymoa.infrastructure.tools.result import ToolResult
 from heymoa.infrastructure.turn_context import AgentContext
@@ -24,11 +25,14 @@ type Handler = Callable[[httpx.Request], httpx.Response]
 
 
 def _runtime(
-    providers: tuple[str, ...], tool_call_id: str, chat_id: str | None
+    providers: tuple[str, ...],
+    tool_call_id: str,
+    chat_id: str | None,
+    state: dict[str, Any] | None = None,
 ) -> ToolRuntime[AgentContext]:
     """`ToolNode`가 주입하는 것을 손으로 만듭니다. 도구가 읽는 것은 맥락뿐입니다."""
     return ToolRuntime(
-        state={},
+        state=state or {},
         context=context(*providers, **({} if chat_id is None else {"chat_id": chat_id})),
         config={},
         stream_writer=lambda _: None,
@@ -68,6 +72,8 @@ async def run(
     external_writes: bool = True,
     tool_call_id: str = "c1",
     chat_id: str | None = None,
+    state: dict[str, Any] | None = None,
+    intents: WriteIntents | None = None,
     **kwargs: Any,
 ) -> ToolResult:
     """도구를 한 번 돌리고 artifact를 돌려줍니다.
@@ -76,14 +82,16 @@ async def run(
     쓰기는 기본으로 열어 둡니다. 요청 조립을 보려는 자리라서입니다.
     """
     deps = tool_deps(
-        external=transport(httpx.MockTransport(handler)), external_writes=external_writes
+        external=transport(httpx.MockTransport(handler)),
+        external_writes=external_writes,
+        intents=intents,
     )
     message = await build(deps).ainvoke(
         {
             "type": "tool_call",
             "id": tool_call_id,
             "name": "t",
-            "args": {**kwargs, "runtime": _runtime(PROVIDERS, tool_call_id, chat_id)},
+            "args": {**kwargs, "runtime": _runtime(PROVIDERS, tool_call_id, chat_id, state)},
         }
     )
     artifact = ToolResult.from_artifact(message.artifact)

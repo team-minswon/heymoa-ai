@@ -15,6 +15,7 @@ from heymoa.application.interfaces.project_knowledge_index import ProjectKnowled
 from heymoa.application.interfaces.proposal_search import ProposalReader
 from heymoa.application.interfaces.transcript_search import TranscriptReader
 from heymoa.application.interfaces.web_search import WebSearch
+from heymoa.application.interfaces.write_intents import WriteIntents
 from heymoa.application.policies.chat import ChatPolicy, ResolvedProfile
 from heymoa.application.services.chat.search.graph_retriever import GraphRetriever
 from heymoa.application.services.chat.turn_context import TurnScopedContexts
@@ -197,6 +198,7 @@ def build_chat_runner(
     knowledge_index: ProjectKnowledgeRepository | None = None,
     web: WebSearch | None = None,
     agendas: AgendaReader | None = None,
+    intents: WriteIntents | None = None,
 ) -> LangGraphAgentRunner:
     """채팅 runner 를 엮습니다.
 
@@ -209,6 +211,7 @@ def build_chat_runner(
         knowledge_index: 승인 항목 색인입니다. 비우면 승인 지식 한 걸음이 이웃을 관계 순서로 싣습니다.
         web: 웹 검색입니다. 비우면 `web_search` 가 쓸 수 없다고 답합니다.
         agendas: 회의 안건 검색입니다. 비우면 `agendas_search` 가 쓸 수 없다고 답합니다.
+        intents: 바깥 쓰기를 승인 하나에 한 번만 보내도록 표시합니다. 비우면 표시하지 않습니다.
     """
     return LangGraphAgentRunner(
         policies.chat,
@@ -236,6 +239,7 @@ def build_chat_runner(
             web=web,
             web_policy=policies.chat.web_search,
             phrases=policies.phrases,
+            intents=intents,
         ),
         TurnScopedContexts(HttpContextSource(server, policies.server_reads)),
         checkpointer,

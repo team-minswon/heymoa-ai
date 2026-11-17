@@ -27,6 +27,7 @@ from heymoa.infrastructure.persistence.checkpoints.turn_fence import PgTurnFence
 from heymoa.infrastructure.persistence.valkey.turn_heartbeat import ValkeyTurnHeartbeat
 from heymoa.infrastructure.persistence.valkey.turn_lock import ValkeyTurnLock
 from heymoa.infrastructure.persistence.valkey.turn_stream import ValkeyTurnStream
+from heymoa.infrastructure.persistence.valkey.write_intents import ValkeyWriteIntents
 from heymoa.infrastructure.policies.loading import Policies
 from heymoa.infrastructure.runtime.config import Settings
 from heymoa.infrastructure.runtime.lanes import Lane, LaneParts
@@ -148,6 +149,7 @@ def build_chat(
             knowledge_index=knowledge_index,
             web=(webs or {}).get(policy.language),
             agendas=agendas,
+            intents=ValkeyWriteIntents(stream, policy.tools.write_intent_ttl_seconds),
         )
         runner.prepare()
         return runner
