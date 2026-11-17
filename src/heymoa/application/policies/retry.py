@@ -13,6 +13,6 @@ class RetryPolicy(BaseModel):
     max_backoff_seconds: float = Field(ge=0)
 
     def delay(self, attempt: int) -> float:
-        """`attempt` 번째 시도가 실패한 뒤 쉬는 시간입니다. 두 배씩 늘고 상한에서 멈춥니다."""
+        """`attempt` 번째 시도가 실패한 뒤 쉬는 시간(초)입니다. 두 배씩 늘다가 상한에서 멈춥니다."""
         grown: float = self.initial_backoff_seconds * 2.0 ** (attempt - 1)
         return min(grown, self.max_backoff_seconds)

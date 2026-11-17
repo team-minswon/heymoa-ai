@@ -1,4 +1,4 @@
-"""안건 해석의 입력과 요약 실행의 결과·단위 실패입니다. 함께 관측하는 값이라 한 파일에 둡니다."""
+"""안건 해석의 입력과 요약 실행의 결과·단위 실패를 담습니다."""
 
 from dataclasses import dataclass
 from enum import StrEnum
@@ -19,11 +19,11 @@ class AgendaReadingInputDto:
 
     meeting: MeetingInputDto
     proposals: tuple[MeetingProposalDto, ...]
-    """발화 순입니다. 모델이 보는 번호가 이 순서입니다."""
+    """발화 순서입니다. 모델이 보는 번호도 이 순서를 따릅니다."""
 
 
 class UnitFailure(StrEnum):
-    """호출 단위가 대체 결과로 채워진 사유입니다. 회의 영역 실패에 있는 어휘는 그대로 씁니다."""
+    """호출 단위를 대체 결과로 채운 사유입니다."""
 
     TIMEOUT = "GENERATION_TIMEOUT"
     INPUT_TOO_LARGE = "INPUT_TOO_LARGE"
@@ -41,8 +41,8 @@ class AgendaSummaryDto:
     segmentation: UnitFailure | None
     """회의 뒤 안건 확정이 실패한 사유입니다. 성공했거나 명제가 없어 부르지 않았으면 None 입니다."""
     readings: tuple[UnitFailure | None, ...]
-    """처리 단위마다 해석이 대체 결과로 채워진 사유입니다."""
+    """처리 단위마다 해석을 대체 결과로 채운 사유입니다."""
     overview: UnitFailure | None
-    """회의 정리가 제목·null 정리로 대신된 사유입니다."""
+    """회의 정리를 제목·null 정리로 대신한 사유입니다."""
     dropped_readings: int = 0
     """성공한 안건 해석에서 범위 밖 근거 등으로 버린 항목 수입니다. 대체한 단위는 사유로 셉니다."""

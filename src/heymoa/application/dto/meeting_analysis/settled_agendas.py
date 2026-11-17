@@ -1,4 +1,4 @@
-"""회의 뒤 안건 확정이 정한 안건 배치입니다. 요약·회의 간 안건 이어짐이 port 너머로 함께 받습니다."""
+"""회의 뒤 안건 확정이 정한 안건 배치를 담습니다. 요약과 회의 간 안건 이어짐이 함께 받습니다."""
 
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
@@ -21,11 +21,10 @@ _UNCITED = float("inf")
 
 @dataclass(frozen=True, slots=True)
 class ProposalTimeline:
-    """철회를 뺀 명제가 회의에서 처음·마지막으로 다뤄진 발화입니다. 인용 발화가 없는 명제는 맨 뒤입니다.
+    """철회를 뺀 명제마다 회의에서 처음·마지막으로 다룬 발화를 담습니다.
 
-    안건 경계는 처음 다룬 순서(`ordered`)로 자르고, 명제 관계의 앞뒤는 마지막으로 다룬 순서(`last_key`)로
-    견줍니다. 초반에 나와 끝에 다시 확정한 결정이 중간의 대안보다
-    뒤에 서게 하려는 것입니다.
+    인용 발화가 없는 명제는 맨 뒤에 놓습니다. 안건 경계는 처음 다룬 순서(`ordered`)로 자르고,
+    명제 관계의 앞뒤는 마지막으로 다룬 순서(`last_key`)로 견줍니다.
     """
 
     ordered: tuple[MeetingProposalDto, ...]
@@ -46,7 +45,7 @@ class ProposalTimeline:
         return cls(tuple(ordered), spans)
 
     def last_key(self, references: Iterable[ProposalReferenceDto]) -> _Moment:
-        """참조 가운데 가장 늦게 다룬 명제의 열쇠입니다. 마지막·처음 인용 발화, id 순으로 견줍니다."""
+        """참조 가운데 가장 늦게 다룬 명제의 열쇠를 돌려줍니다. 마지막·처음 인용 발화, id 순으로 견줍니다."""
         return max((self.spans[r][1], self.spans[r][0], r.id) for r in references)
 
 
@@ -62,7 +61,7 @@ class AgendaSegment:
     """새 안건의 요청 안 임시 참조입니다."""
     completed: bool
     proposals: tuple[ProposalReferenceDto, ...]
-    """비어 있을 수 있습니다 — 사람이 회의 전에 적었고 회의에서 다루지 않은 안건입니다."""
+    """사람이 회의 전에 적었지만 회의에서 다루지 않은 안건이면 비어 있습니다."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -77,6 +76,6 @@ class Agendas:
 class SettledAgendas:
     agendas: Agendas
     segmentation: UnitFailure | None
-    """회의 뒤 확정이 실패해 물러섰으면 그 사유입니다."""
+    """회의 뒤 확정이 실패해 대체 배치를 썼으면 그 사유입니다."""
     as_of: int
     """고른 안건이 실제로 반영한 발화입니다."""

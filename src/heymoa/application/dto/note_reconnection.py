@@ -21,7 +21,6 @@ __all__ = [
 ]
 
 
-# 같은 제한 그룹의 입력·결과 값이므로 한 모듈에서 함께 관리합니다.
 @dataclass(frozen=True, slots=True)
 class Evidence:
     sequence: int

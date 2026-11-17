@@ -1,7 +1,4 @@
-"""할 일 명제의 담당·기한 판정에 오가는 값입니다.
-
-판정 하나의 입력·초안·결과라 함께 바뀌어 한 파일에 둡니다.
-"""
+"""할 일 명제의 담당·기한 판정에 오가는 값을 담습니다."""
 
 from dataclasses import dataclass
 from datetime import date

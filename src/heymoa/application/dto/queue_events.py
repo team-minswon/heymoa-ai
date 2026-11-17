@@ -1,4 +1,4 @@
-"""server 가 큐로 보내는 사건의 우리 말입니다. wire(camelCase) 해석은 `infrastructure/workers/queue_events.py` 가 합니다."""
+"""server 가 큐로 보내는 사건을 우리 말로 옮긴 값입니다."""
 
 from dataclasses import dataclass
 from datetime import datetime
@@ -15,7 +15,7 @@ __all__ = [
 
 @dataclass(frozen=True, slots=True)
 class ScopeDeletedDto:
-    """지운 프로젝트나 채팅입니다."""
+    """삭제된 프로젝트나 채팅입니다."""
 
     target_id: Tsid
     deleted_at: datetime
