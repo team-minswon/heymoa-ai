@@ -4,6 +4,7 @@ from collections.abc import Callable, Generator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 
+from heymoa.application.dto.live.dispatch import AttemptDto
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.domain.value_objects.live_batching import BatchGate
 from heymoa.domain.value_objects.live_dispatch import AttemptStatus, DeliveryPhase, LaneStatus
@@ -97,6 +98,33 @@ class DispatchNoteReport:
     closed_unprocessable: bool = False
     """구간을 처리 불가로 닫았습니다. 그 구간의 명제가 비므로 사람이 봐야 합니다."""
     timings: "DispatchTimings" = field(default_factory=lambda: DispatchTimings())
+
+    @classmethod
+    def from_outcome(
+        cls, attempt: AttemptDto, gate: BatchGate | None, outcome: "DispatchExecutionReport"
+    ) -> "DispatchNoteReport":
+        """시도와 그 결과로 회의의 보고를 만듭니다."""
+        return cls(
+            attempt.note_id,
+            attempt.run_key,
+            attempt.from_sequence,
+            attempt.to_sequence,
+            gate,
+            outcome.attempt_status,
+            outcome.lane_status,
+            error_type=outcome.error_type,
+            unit_record_error_type=outcome.unit_record_error_type,
+            cycle_record_error_type=outcome.cycle_record_error_type,
+            endpoint_record_error_type=outcome.endpoint_record_error_type,
+            index_error_type=outcome.index_error_type,
+            screened_answers=outcome.screened_answers,
+            screened_judge=outcome.screened_judge,
+            judge_truncated=outcome.judge_truncated,
+            judge_error_type=outcome.judge_error_type,
+            shortlist=outcome.shortlist,
+            delivery_count=attempt.delivery_count,
+            closed_unprocessable=outcome.closed_unprocessable,
+        )
 
 
 @dataclass(frozen=True, slots=True)

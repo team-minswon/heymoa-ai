@@ -14,6 +14,11 @@ from heymoa.application.interfaces.proposal_index import EmbeddingFillDto, Propo
 from heymoa.application.dto.live.proposal import ProposalDto
 from heymoa.application.interfaces.transcript_units import BatchUnitDto, TranscriptUnitRepository
 from heymoa.application.policies.runtime import LiveLanePolicy
+from heymoa.application.services.live_dispatch import (
+    DispatchClocks,
+    DispatchPolicy,
+    DispatchPorts,
+)
 from tests.doubles.ports import Deleted
 from tests.factories.policies import LANE
 from heymoa.application.interfaces.live.judge import PropositionJudge
@@ -235,33 +240,35 @@ def _service(
     judge: PropositionJudge | None = None,
     judgement: JudgementPolicy = JUDGEMENT,
     deleted_notes: DeletedNoteRepository | None = None,
-    enabled: bool = True,
     lane: LiveLanePolicy = LANE,
     max_concurrency: int = 4,
     endpoints: RelationProgress | None = None,
 ) -> LiveDispatchService:
     return LiveDispatchService(
-        source or FakeLiveSource((_discovery(),), {NOTE: _page()}),
-        runs
-        or _ScriptedRuns(snapshots=[_snapshot()], applies=[ApplyResultDto(ApplyStatus.APPLIED)]),
-        classifier or FakeContextClassifier(_result()),
-        writer or FakeApplyRequestWriter(PAYLOAD),
-        repository or FakeLiveProgresses(),
-        _Tokenizer(),
-        units or _RecordingUnits(),
-        index or _RecordingIndex(),
-        judge=judge,
-        judgement=judgement,
-        deleted_notes=deleted_notes or Deleted(),
-        clock=clock or _Clock(NOW),
-        monotonic=monotonic or _Monotonic(*range(200)),
-        run_key_factory=run_keys or _RunKeys(RUN, RUN_2),
-        enabled=enabled,
-        lane=lane,
-        gate=lane.gate,
-        max_concurrency=max_concurrency,
-        context_lines=CONTEXT_LINES,
-        endpoints=endpoints,
+        DispatchPorts(
+            source or FakeLiveSource((_discovery(),), {NOTE: _page()}),
+            runs
+            or _ScriptedRuns(
+                snapshots=[_snapshot()], applies=[ApplyResultDto(ApplyStatus.APPLIED)]
+            ),
+            classifier or FakeContextClassifier(_result()),
+            writer or FakeApplyRequestWriter(PAYLOAD),
+            repository or FakeLiveProgresses(),
+            _Tokenizer(),
+            units or _RecordingUnits(),
+            index or _RecordingIndex(),
+            deleted_notes or Deleted(),
+            judge=judge,
+            endpoints=endpoints,
+        ),
+        DispatchPolicy(
+            lane.model_copy(update={"max_concurrency": max_concurrency}), judgement, CONTEXT_LINES
+        ),
+        DispatchClocks(
+            clock or _Clock(NOW),
+            monotonic or _Monotonic(*range(200)),
+            run_keys or _RunKeys(RUN, RUN_2),
+        ),
     )
 
 

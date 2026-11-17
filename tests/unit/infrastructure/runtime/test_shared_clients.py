@@ -59,7 +59,7 @@ def test_실시간_cycle_은_받은_판정_클라이언트를_씁니다() -> Non
         registry=registry_for(_DATABASE, EMBEDDINGS),
         judge_client=client,
     )
-    assert cast(Any, worker)._service._executor._judge._client is client
+    assert cast(Any, worker)._service._note._executor._judge._client is client
 
 
 def test_판정자를_끈_배포는_판정_클라이언트를_안_만듭니다() -> None:

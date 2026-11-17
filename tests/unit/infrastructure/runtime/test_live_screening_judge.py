@@ -47,7 +47,7 @@ def _screening_judge(policies: Policies) -> object:
         registry=registry_for(_DATABASE, cast(Any, None)),
         judge_client=build_judge_client(settings.llm, policies),
     )
-    return cast(Any, worker)._service._executor._judge
+    return cast(Any, worker)._service._note._executor._judge
 
 
 def _with_source(source: str, *, enabled: bool = True) -> Policies:
