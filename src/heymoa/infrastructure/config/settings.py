@@ -22,6 +22,7 @@ __all__ = [
     "RuntimeSettings",
     "ServerSettings",
     "StreamSettings",
+    "enabled_lanes",
     "lane_names",
     "missing_in_prod",
 ]
@@ -32,6 +33,26 @@ LANE_NAMES = ("chat", "meeting_analysis", "live", "deletion")
 
 def lane_names(value: str) -> tuple[str, ...]:
     return tuple(name.strip() for name in value.split(",") if name.strip())
+
+
+def enabled_lanes(
+    *,
+    runtime: "RuntimeSettings",
+    meeting_analysis: "MeetingAnalysisSettings",
+    live: "LiveSettings",
+    deletion: "DeletionSettings",
+) -> tuple[str, ...]:
+    """이 프로세스가 돌리는 lane 이름을 이름순으로 돌려줍니다. `ENABLED_LANES` 가 있으면 그것을, 없으면 lane 스위치를 따릅니다."""
+    chosen = lane_names(runtime.enabled_lanes)
+    if chosen:
+        return tuple(sorted(set(chosen)))
+    switches = {
+        "chat": True,
+        "meeting_analysis": meeting_analysis.enabled,
+        "live": live.enabled,
+        "deletion": deletion.enabled,
+    }
+    return tuple(sorted(name for name, enabled in switches.items() if enabled))
 
 
 DEFAULT_DATABASE_URL = "postgresql+psycopg://heymoa:heymoa@localhost:5432/heymoa_ai"

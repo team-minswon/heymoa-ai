@@ -1,12 +1,14 @@
 """기동과 종료를 순서 있는 단계로 나눕니다."""
 
 import logging
+import time
 from collections.abc import AsyncGenerator, Awaitable, Callable, Sequence
 from contextlib import AbstractAsyncContextManager, AsyncExitStack, asynccontextmanager
 from functools import partial
 
 from heymoa.domain.value_objects.language import Language
 from heymoa.infrastructure.connections import check_all
+from heymoa.infrastructure.observability.startup import StartupObserver
 from heymoa.infrastructure.policies.loading import Policies
 from heymoa.infrastructure.runtime.adapters import build_host_of
 from heymoa.infrastructure.runtime.config import Settings
@@ -35,17 +37,56 @@ class Runtime:
         self._policies = policies
         self._lanes = tuple(lanes)
         self._workers = WorkerSupervisor()
+        self._startup: StartupObserver | None = None
+
+    def _observer(self) -> StartupObserver:
+        """기동 관측자를 처음 쓸 때 만듭니다. 만들다 실패하면 `_quietly` 가 삼킵니다."""
+        if self._startup is None:
+            self._startup = StartupObserver()
+        return self._startup
 
     @property
     def stages(self) -> tuple[Stage, ...]:
-        return (
-            _opening(self._read_policies),
-            self._connect,
-            _opening(self._check),
-            _opening(self._share),
-            *(_opening(partial(self._build_lane, lane)) for lane in self._lanes),
-            self._run_workers,
+        return self._timed(
+            (
+                ("policies", _opening(self._read_policies)),
+                ("connections", self._connect),
+                ("check", _opening(self._check)),
+                ("shared", _opening(self._share)),
+                *(
+                    (f"lane.{lane.name}", _opening(partial(self._build_lane, lane)))
+                    for lane in self._lanes
+                ),
+                ("workers", self._run_workers),
+            )
         )
+
+    def _timed(self, named: Sequence[tuple[str, Stage]]) -> tuple[Stage, ...]:
+        """단계마다 연 시간을 남기게 감쌉니다. 첫 단계 앞에서 켠 lane 을, 마지막 단계 뒤에서 전체 시간을 남깁니다."""
+        began: list[float] = []
+        last = named[-1][0]
+
+        def timed(name: str, stage: Stage) -> Stage:
+            @asynccontextmanager
+            async def opening() -> AsyncGenerator[None]:
+                started = time.perf_counter()
+                if not began:
+                    began.append(started)
+                    _quietly(lambda: self._observer().report_start(self._enabled_lanes()))
+                async with stage():
+                    elapsed_ms = (time.perf_counter() - started) * 1000
+                    _quietly(lambda: self._observer().report_stage(name, elapsed_ms))
+                    if name == last:
+                        total_ms = (time.perf_counter() - began[0]) * 1000
+                        _quietly(lambda: self._observer().report_ready(total_ms))
+                    yield
+
+            return opening
+
+        return tuple(timed(name, stage) for name, stage in named)
+
+    def _enabled_lanes(self) -> list[str]:
+        return sorted(lane.name for lane in self._lanes if lane.is_enabled(self._settings))
 
     def _read_policies(self) -> None:
         self._bundles = policy_languages(
@@ -88,6 +129,14 @@ async def container(
         for stage in runtime.stages:
             await stack.enter_async_context(stage())
         yield runtime
+
+
+def _quietly(report: Callable[[], None]) -> None:
+    """관측을 남깁니다. 남기다 실패해도 기동은 이어 갑니다."""
+    try:
+        report()
+    except Exception as broken:  # noqa: BLE001
+        logger.debug("기동 관측을 남기지 못했습니다: error_type=%s", type(broken).__name__)
 
 
 def _opening(step: Callable[[], Awaitable[None] | None]) -> Stage:

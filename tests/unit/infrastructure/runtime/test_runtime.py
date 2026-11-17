@@ -1,6 +1,7 @@
 """실행기의 단계가 어떻게 열리는가. 워커를 멈추는 순서는 `test_workers.py` 가 봅니다."""
 
 import asyncio
+import logging
 from contextlib import AsyncExitStack
 from types import SimpleNamespace
 from typing import Any, cast
@@ -9,7 +10,7 @@ import pytest
 
 from heymoa.infrastructure.config.settings import RuntimeSettings
 from heymoa.infrastructure.runtime.lanes import Lane, LaneParts
-from heymoa.infrastructure.runtime.runtime import Runtime, _opening
+from heymoa.infrastructure.runtime.runtime import Runtime, Stage, _opening
 from heymoa.infrastructure.runtime.workers import WorkerSupervisor
 
 
@@ -46,6 +47,7 @@ class _Lane(Lane):
     def __init__(self, built: list[str], name: str, *, enabled: bool = True) -> None:
         self._built = built
         self._name = name
+        self.name = name  # type: ignore[misc]
         self._enabled = enabled
 
     def is_enabled(self, settings: Any) -> bool:
@@ -113,3 +115,74 @@ async def test_lane이_만들다_실패하면_기동이_실패하고_뒤_lane은
                 await stack.enter_async_context(stage())
 
     assert built == []
+
+
+def _stage(log: list[str], name: str) -> Stage:
+    return _opening(lambda: log.append(name))
+
+
+async def _open_all(stages: tuple[Stage, ...]) -> None:
+    async with AsyncExitStack() as stack:
+        for stage in stages:
+            await stack.enter_async_context(stage())
+
+
+async def test_기동_로그는_켠_lane_으로_시작하고_단계마다_한_줄_뒤에_전체_시간이_옵니다(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    opened: list[str] = []
+    runtime = _runtime(_Lane([], "live"), _Lane([], "chat"), _Lane([], "deletion", enabled=False))
+
+    with caplog.at_level(logging.INFO, logger="heymoa.infrastructure.observability.startup"):
+        await _open_all(runtime._timed((("a", _stage(opened, "a")), ("b", _stage(opened, "b")))))
+
+    assert [record.getMessage().split(" elapsed_ms=")[0] for record in caplog.records] == [
+        "기동을 시작합니다: lanes=chat,live",
+        "기동 단계를 열었습니다: stage=a",
+        "기동 단계를 열었습니다: stage=b",
+        "기동을 마쳤습니다:",
+    ]
+
+
+async def test_기동_관측이_실패해도_단계는_열립니다(monkeypatch: pytest.MonkeyPatch) -> None:
+    opened: list[str] = []
+    runtime = _runtime()
+
+    def broken(*_: object) -> None:
+        raise RuntimeError("지표 백엔드 고장")
+
+    monkeypatch.setattr(runtime._observer(), "report_stage", broken)
+    await _open_all(runtime._timed((("a", _stage(opened, "a")), ("b", _stage(opened, "b")))))
+
+    assert opened == ["a", "b"]
+
+
+async def test_기동_관측자를_못_만들어도_단계는_열립니다(monkeypatch: pytest.MonkeyPatch) -> None:
+    opened: list[str] = []
+
+    def broken() -> None:
+        raise RuntimeError("meter 를 만들지 못했습니다")
+
+    monkeypatch.setattr("heymoa.infrastructure.runtime.runtime.StartupObserver", broken)
+    runtime = _runtime()
+    await _open_all(runtime._timed((("a", _stage(opened, "a")), ("b", _stage(opened, "b")))))
+
+    assert opened == ["a", "b"]
+
+
+async def test_단계가_실패하면_뒤_단계를_열지_않고_전체_시간도_남기지_않습니다(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    opened: list[str] = []
+
+    def fail() -> None:
+        raise ValueError("연결 실패")
+
+    runtime = _runtime()
+    with (
+        caplog.at_level(logging.INFO, logger="heymoa.infrastructure.observability.startup"),
+        pytest.raises(ValueError, match="연결 실패"),
+    ):
+        await _open_all(runtime._timed((("a", _opening(fail)), ("b", _stage(opened, "b")))))
+
+    assert (opened, any("마쳤습니다" in r.getMessage() for r in caplog.records)) == ([], False)
