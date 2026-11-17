@@ -15,7 +15,7 @@ def validate_proposals(
     """명제 본문이 정책의 코드포인트·토큰 예산 안인지 봅니다.
 
     Raises:
-        SnapshotValidationError: 본문이 비었거나 NFC 가 아니거나 예산을 넘을 때.
+        SnapshotValidationError: 본문이 비었거나 NFC 가 아니거나 예산을 넘을 때 올립니다.
     """
     for proposal in proposals:
         content = normalize("NFC", proposal.content)

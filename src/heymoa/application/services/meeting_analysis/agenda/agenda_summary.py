@@ -1,4 +1,4 @@
-"""안건 해석의 근거를 확인하고 회의 정리 입력과 SUMMARY를 조립합니다. 모델 호출은 없습니다."""
+"""안건 해석의 근거를 확인하고 회의 정리 입력과 SUMMARY 를 조립합니다."""
 
 from collections.abc import Sequence
 
@@ -48,7 +48,7 @@ def build_section(
 
 
 def build_fallback_section(agendas: Agendas, ordinal: int, untitled: str) -> AgendaSectionDto:
-    """정리는 생성하지 못한 값으로 두고, 확정 제목 또는 첫 명제에서 제목을 고릅니다.
+    """생성하지 못한 안건의 대체 정리를 만듭니다. 제목은 확정 제목이나 첫 명제에서 고릅니다.
 
     Args:
         untitled: 고를 제목이 없을 때 쓰는 회의 언어의 제목입니다(`안건 3`).

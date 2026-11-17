@@ -1,4 +1,4 @@
-"""server 가 노트를 지웠다는 `NOTE_DELETED` 를 받아 ai 쪽 행을 지웁니다 (APP-711)."""
+"""server 의 `NOTE_DELETED` 를 받아 ai 쪽 행을 지웁니다."""
 
 import logging
 from collections.abc import Callable
@@ -37,7 +37,7 @@ SWEEP_WINDOW = timedelta(hours=24)
 
 
 class DeletedNoteSweepService:
-    """메시지 뒤에 늦게 되살아난 행을 줍는 안전망입니다. 피드·분석 접수의 경합을 한 자리에서 받습니다."""
+    """메시지 뒤에 늦게 되살아난 지운 노트의 행을 주워 지웁니다."""
 
     def __init__(
         self,

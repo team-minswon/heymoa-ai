@@ -1,7 +1,4 @@
-"""턴 하나의 사건을 스트림에 옮겨 씁니다. 상한을 걸고, 못 끝낸 턴에는 종료 프레임을 남깁니다.
-
-`TurnRunService` 가 태스크 수명(입장 · 중지 · 드레인)을 갖고, 이 클래스는 그 태스크 안에서 도는 쓰기만 갖습니다.
-"""
+"""턴 하나의 사건을 스트림에 옮겨 씁니다."""
 
 import asyncio
 import logging
@@ -85,7 +82,7 @@ class TurnRelay:
         chat_id: str,
         language: Language = Language.KO,
     ) -> TurnEnd:
-        """턴 전체에 상한을 겁니다. 승인으로 멈춘 턴은 스트림이 거기서 끝나 사람을 기다리는 시간이 안 듭니다."""
+        """턴 전체에 상한을 걸고 사건을 옮겨 씁니다."""
         started = time.monotonic()
         try:
             async with asyncio.timeout(self._turn_timeout):
@@ -102,10 +99,9 @@ class TurnRelay:
             return "timeout"
 
     async def notify_restart(self, turn_id: str, language: Language = Language.KO) -> None:
-        """드레인이 끊은 턴이 server 에 이유를 남깁니다. 소스는 이미 닫혀 락이 풀렸습니다.
+        """드레인이 끊은 턴의 종료 이유를 server 에 남깁니다.
 
-        사용자가 이미 중지한 턴이면 스트림이 안 씁니다. 쓰기는 `TERMINAL_DEADLINE_SECONDS` 까지만 기다리고
-        넘기면 거둡니다. 남기면 자원이 닫힌 뒤에 닿습니다.
+        사용자가 이미 중지한 턴이면 쓰지 않습니다. 쓰기는 `TERMINAL_DEADLINE_SECONDS` 까지만 기다립니다.
         """
         logger.warning("드레인 상한을 넘겨 턴을 끊었습니다: turn_id=%s", turn_id)
         write = asyncio.create_task(
@@ -126,7 +122,7 @@ class TurnRelay:
         turn_id: str,
         language: Language = Language.KO,
     ) -> TurnEnd:
-        """사건 밖에서 터진 실패(락 · DB)에도 종료 프레임을 남깁니다. server 가 5분 침묵을 기다리지 않게 합니다."""
+        """사건을 옮겨 쓰고, 사건 밖에서 터진 실패(락 · DB)에도 종료 프레임을 남깁니다."""
         loop = asyncio.get_running_loop()
         deltas = _Deltas(self._delta_interval)
         try:
@@ -173,10 +169,14 @@ class TurnRelay:
                 await asyncio.sleep(pause)
 
     async def _append(self, turn_id: str, event: TurnEvent) -> bool:
-        """썼으면 참입니다. 중지된 턴이면 안 쓰고 거짓입니다 — server 가 이미 `turn_cancelled` 를 썼습니다.
+        """프레임 하나를 씁니다. 종료 · 승인 대기 프레임을 쓰면 실행 생존 키를 닫습니다.
 
-        못 썼으면 로그를 남기고 `_WriteFailedError` 를 올립니다. 부른 쪽이 종료 프레임을 다시 씁니다.
-        종료 · 승인 대기 프레임을 쓰면 실행 생존 키를 닫아 server 의 재개가 자리를 잡게 합니다."""
+        Returns:
+            썼으면 True, 중지된 턴이라 쓰지 않았으면 False 입니다.
+
+        Raises:
+            _WriteFailedError: 쓰지 못했을 때 올립니다.
+        """
         name, data = self._wire(event)
         try:
             written = await self._stream.append(turn_id, name, data)
@@ -199,18 +199,14 @@ class TurnRelay:
 
 
 class _WriteFailedError(Exception):
-    """사건 프레임을 못 썼습니다. 소스를 닫고 종료 프레임으로 넘어갑니다."""
+    """사건 프레임을 쓰지 못했습니다."""
 
 
 type _Delta = TextDelta | ThinkingDelta
 
 
 class _Deltas:
-    """글자 조각을 모읍니다. 갈래(답·생각)의 첫 조각은 바로 내고, 그 뒤로는 창마다 한 번 냅니다.
-
-    창은 조각이 올 때만 봅니다. 모델이 문장 가운데서 멈추면 창 하나 분량이 다음 사건까지
-    머뭅니다 — 타이머를 두면 소스를 따로 읽는 태스크가 턴마다 하나 더 듭니다.
-    """
+    """글자 조각을 모읍니다. 갈래(답·생각)의 첫 조각은 바로 내고, 그 뒤로는 창마다 한 번 냅니다."""
 
     def __init__(self, interval: float) -> None:
         self._interval = interval

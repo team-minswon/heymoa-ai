@@ -35,11 +35,13 @@ class MeetingReadinessService:
         self._monotonic = monotonic
 
     async def find_failure(self, inputs: MeetingInputDto) -> RegionFailureDto | None:
-        """모델 호출 전 준비를 확인합니다. None은 준비 성공이고, 취소는 전파합니다.
+        """모델 호출 전 준비를 확인합니다. 취소는 그대로 올립니다.
 
-        AI 진행 기록이 요청의 종료 경계를 아직 못 따라왔으면(NOT_READY) 상한까지 다시 봅니다. 목표는 요청에
-        실린 최종 경계이고 상한은 lane 이 막혔을 때 끝내는 안전장치입니다. 요청의 원본 사실은 기다려도 바뀌지
-        않으므로 다른 실패는 바로 돌려줍니다.
+        AI 진행 기록이 요청의 종료 경계를 아직 따라오지 못했으면(NOT_READY) 상한까지 다시 봅니다.
+        다른 실패는 바로 돌려줍니다.
+
+        Returns:
+            준비 실패 사유입니다. 준비됐으면 None 입니다.
         """
         if failure := _source_failure(inputs):
             return failure
@@ -67,7 +69,7 @@ class MeetingReadinessService:
 def assess_readiness(
     inputs: MeetingInputDto, history: AnalysisProgressDto
 ) -> RegionFailureDto | None:
-    """원본과 같은 읽기의 반영 사실만 사용합니다. 이후 recover_run 성공은 입력으로 받지 않습니다."""
+    """원본과 같은 읽기에서 얻은 반영 사실만으로 준비 상태를 판정합니다."""
     if failure := _source_failure(inputs):
         return failure
     if failure := _progress_failure(inputs, history):
@@ -103,7 +105,6 @@ def _source_failure(inputs: MeetingInputDto) -> RegionFailureDto | None:
 def _speaker_failure(inputs: MeetingInputDto) -> RegionFailureDto | None:
     read = inputs.read
     if not read.speakers_processed:
-        # 화자 분리 잡이 없거나 실패한 회의는 화자 정보 없이 분석합니다. 서버는 기다릴 화자 분리가 있으면 요청하지 않습니다
         if read.speaker_source_segment_ids is not None:
             return RegionFailureDto(
                 "NEW_SOURCE_REQUIRED", "화자 처리를 하지 않았는데 처리 대상 발화가 있습니다."
@@ -129,7 +130,6 @@ def _progress_failure(
         return RegionFailureDto("NOT_READY", "AI 소비 진행이 아직 없습니다.")
     if progress.note_id != inputs.note_id:
         return RegionFailureDto("PROGRESS_READ_FAILED", "요청과 다른 회의의 진행 이력입니다.")
-    # AI 가 종료 경계를 아직 기록하지 않았을 뿐이면 요청의 최종 경계를 믿고 소비가 거기 닿았는지만 봅니다
     if progress.watermark_sequence != boundary or progress.boundary_sequence not in (
         None,
         boundary,
@@ -147,7 +147,7 @@ def _progress_failure(
 
 
 def _has_pending_reprocess(history: AnalysisProgressDto) -> bool:
-    """대기 칸에 있고 뒤의 처리가 아직 덮지 않은 구간입니다. 폴링이 다시 들어 채울 예정입니다."""
+    """대기 칸에 있고 뒤의 처리가 아직 덮지 않은 구간이 있는지 봅니다."""
     processed = sorted(
         (item.from_sequence, item.to_sequence)
         for item in history.attempts
@@ -159,16 +159,11 @@ def _has_pending_reprocess(history: AnalysisProgressDto) -> bool:
     )
 
 
-# 반영 상태와 시도 상태가 짝이 맞는 조합만 읽힌 구간입니다. REJECTED_OUTPUT 은 ai 자기 검증이 후보를
-# 전부 버린 「적용 0」이라 부분 반영과 같은 사건입니다. server 가 payload 자체를
-# 거절한 REJECTED_INVALID·REJECTED_STALE 은 유효했을 출력이 사라진 것이라 넣지 않습니다.
 _READ_PAIRS = frozenset(
     {
         (ApplyStatus.APPLIED, AttemptStatus.PROCESSED),
         (ApplyStatus.PARTIAL_RECORDED, AttemptStatus.PROCESSED),
         (ApplyStatus.REJECTED_OUTPUT, AttemptStatus.PROCESSED),
-        # 0020 이 옛 ABANDONED 를 FAILED 로 옮겼습니다. 지금 lane 은 REJECTED_OUTPUT 을 늘
-        # PROCESSED 로 닫으므로 이 짝은 이관한 행에만 있습니다.
         (ApplyStatus.REJECTED_OUTPUT, AttemptStatus.FAILED),
     }
 )
@@ -183,7 +178,6 @@ def _apply_failure(
         return failure
     readable = [(fact.status, attempts[fact.run_id].status) in _READ_PAIRS for fact in facts]
     for index, fact in enumerate(facts):
-        # 거절된 구간만 뒤의 읽힌 구간을 모읍니다. 거절은 드물어 전체가 제곱이 되지 않습니다.
         if not readable[index] and not _covers(
             fact.from_sequence,
             fact.to_sequence,
@@ -230,10 +224,7 @@ def _spans(ranges: Iterable[AppliedRangeDto]) -> list[tuple[int, int]]:
 
 
 def _covers(start: int, end: int, spans: Iterable[tuple[int, int]]) -> bool:
-    """`start`..`end` 의 줄이 구간들의 합에 전부 드나입니다. 구간 수에 대해 정렬 한 번입니다.
-
-    `is_range_covered` 와 같은 판정이지만 줄마다 구간 목록을 다시 훑지 않습니다.
-    """
+    """`start`..`end` 의 줄이 구간들의 합에 전부 드는지 봅니다."""
     next_sequence = start
     for from_sequence, to_sequence in sorted(spans):
         if from_sequence > next_sequence:

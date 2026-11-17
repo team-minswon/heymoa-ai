@@ -1,8 +1,4 @@
-"""관계 이력에 새 사건을 만드는 규칙입니다. 계산만 하고 저장하지 않습니다.
-
-부르는 쪽이 지금까지의 이력을 접은 상태를 넘기면, 이 모듈은 덧붙일 사건만 돌려줍니다.
-어느 끝점 변화에 어떤 반응인지는 `RelationPolicy.reactions`가 정합니다.
-"""
+"""관계 이력에 덧붙일 새 사건을 계산합니다. 저장은 하지 않습니다."""
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
@@ -45,10 +41,7 @@ class RelationContext:
     """사람이 기각한 관계와 그때의 근거입니다. 같은 근거로는 다시 제안하지 않습니다."""
 
     def with_events(self, events: Sequence[RelationEventVo]) -> "RelationContext":
-        """우리가 만든 AI 사건을 이어 접은 모습입니다. 이력 전체를 다시 접지 않습니다.
-
-        AI 사건에는 사람의 기각이 없으므로 기각 근거는 그대로 둡니다.
-        """
+        """우리가 만든 AI 사건을 이어 접은 모습을 만듭니다. 기각 근거는 그대로 둡니다."""
         if not events:
             return self
         return replace(self, states=fold_relation_events(events, self.states))
@@ -93,7 +86,7 @@ def propose_relation(
     """새 관계를 제안합니다. 기각된 근거면 아무것도 내지 않습니다.
 
     Raises:
-        ValueError: 정책의 끝점 표가 이 관계를 허용하지 않을 때입니다.
+        ValueError: 정책의 끝점 표가 이 관계를 허용하지 않을 때 올립니다.
     """
     if (edge, evidence) in context.rejected_evidence:
         return ()
@@ -116,7 +109,7 @@ def propose_relation(
 def react_to_change(
     context: RelationContext, change: ObservedChange, policy: RelationPolicy
 ) -> tuple[RelationEventVo, ...]:
-    """끝점 명제의 변화에 그 명제에 직접 걸린 관계만 반응합니다. 이웃의 이웃으로 번지지 않습니다."""
+    """끝점 명제의 변화에 그 명제에 직접 걸린 관계만 반응합니다."""
     reaction = policy.reactions[change.change]
     events: list[RelationEventVo] = []
     for edge in _open_touching(context, change.proposition):
@@ -206,10 +199,7 @@ def _repoint(
 
 
 def _open_touching(context: RelationContext, proposition: str) -> list[RelationEdgeVo]:
-    """명제에 걸린 열린 관계입니다. 다른 끝점이 닫혀 이번 cycle 에 보이지 않으면 뺍니다.
-
-    스냅숏은 열린 명제만 싣습니다. 닫힌 끝점은 종류도 판도 없어 다시 판정할 수 없습니다.
-    """
+    """명제에 걸린 열린 관계를 고릅니다. 다른 끝점이 닫혀 이번 cycle 에 보이지 않으면 뺍니다."""
     return [
         edge
         for edge, state in context.states.items()

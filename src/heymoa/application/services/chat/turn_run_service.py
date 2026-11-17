@@ -1,7 +1,4 @@
-"""턴 하나를 백그라운드 태스크로 돌려 사건을 스트림에 씁니다.
-
-요청은 `202` 로 끊기고, 이 태스크가 그래프를 끝까지 돌립니다. server 는 스트림만 봅니다.
-"""
+"""턴 하나를 백그라운드 태스크로 돌려 사건을 스트림에 씁니다."""
 
 import asyncio
 import logging
@@ -46,15 +43,10 @@ _RELISTEN_SECONDS = (0.5, 30.0)
 
 
 class TurnRunService:
-    """`capacity` 는 이 태스크가 동시에 돌리는 턴의 상한입니다. `None` 이면 상한이 없습니다.
+    """턴 태스크의 입장 · 중지 감시 · 드레인을 맡습니다.
 
-    **넘치는 턴은 `202` 전에 거절합니다.** 받아 놓고 CPU 가 밀려 모든 턴의 첫 글자가 늦어지는
-    것보다 다른 태스크로 가는 것이 낫습니다. 자리가 곧 빌 수 있어서 `admission_wait` 만큼은
-    기다립니다 — 턴이 여럿 돌면 하나가 끝나는 간격이 짧습니다.
-
-    쪼개는 선(250줄)을 넘지만 나누지 않습니다. 남은 입장 · 중지 감시 · 드레인이 태스크 수명 상태
-    (`_running` · `_stopping` · `_cut`)를 함께 읽고 써서, 나누면 상태를 주고받는 코드만 늘어납니다.
-    중계 · 상한 · 종료 프레임 쓰기는 `TurnRelay` 가 갖습니다.
+    Args:
+        capacity: 이 태스크가 동시에 돌리는 턴의 상한입니다. `None` 이면 상한이 없습니다.
     """
 
     def __init__(
@@ -76,11 +68,12 @@ class TurnRunService:
         heartbeat: TurnHeartbeat | None = None,
         failure_messages: Mapping[Language, Mapping[str, str]] | None = None,
     ) -> None:
-        """`turn_timeout_seconds` 는 실행 전체의 상한입니다. 임대 갱신이나 heartbeat가 상한을 늘리지 않습니다.
-
-        `drain_seconds` 는 종료 때 도는 턴을 기다리는 상한입니다(`None` 이면 끝까지). 넘긴 턴은 종료
-        프레임을 쓰고 끊고, 끊긴 턴이 정리될 때까지 `drain_settle_seconds` 만 더 기다립니다.
-        승인된 쓰기가 도는 턴은 취소 뒤에도 `write_protect_seconds` 까지 쓰기를 마치므로 그만큼 더 기다립니다."""
+        """Args:
+        turn_timeout_seconds: 실행 전체의 상한입니다.
+        drain_seconds: 종료 때 도는 턴을 기다리는 상한입니다. `None` 이면 끝까지 기다립니다.
+        drain_settle_seconds: 끊은 턴이 정리되기를 더 기다리는 시간입니다.
+        write_protect_seconds: 승인된 쓰기가 취소 뒤에도 마치도록 더 기다리는 시간입니다.
+        """
         self._relay = TurnRelay(
             stream,
             wire,
@@ -132,9 +125,10 @@ class TurnRunService:
         chat_id: str,
         language: Language = Language.KO,
     ) -> str | None:
-        """자리를 잡은 뒤에 태스크를 만듭니다. `admission_wait` 안에 못 잡으면 `CapacityError` 입니다.
+        """자리를 잡은 뒤 태스크를 만듭니다.
 
-        판정과 등록 사이에 `await` 가 없어서 같은 루프의 두 요청이 자리 하나를 같이 잡지 못합니다.
+        Raises:
+            CapacityError: `admission_wait` 안에 자리를 잡지 못했을 때 올립니다.
         """
         loop = asyncio.get_running_loop()
         deadline = loop.time() + self._admission_wait
@@ -178,7 +172,7 @@ class TurnRunService:
         heartbeat_token: str | None = None,
         language: Language = Language.KO,
     ) -> None:
-        """태스크를 만들어 레지스트리에 넣습니다. 끝나면 스스로 빠집니다 — 성공·실패·취소 전부."""
+        """태스크를 만들어 레지스트리에 넣습니다. 끝나면 스스로 빠집니다."""
         if self._draining:
             raise DrainingError("종료 중이라 새 턴을 받지 않습니다")
         task = asyncio.create_task(
@@ -195,10 +189,7 @@ class TurnRunService:
         self._freed.set()
 
     async def run(self) -> None:
-        """취소 감시를 돌리다가, 받기가 멈추면 도는 턴을 마감하고 돌아옵니다.
-
-        드레인 중에도 사용자 중지가 닿도록 감시는 드레인을 마친 뒤 거둡니다.
-        """
+        """취소 감시를 돌리다가, 받기가 멈추면 도는 턴을 마감하고 돌아옵니다."""
         async with self.watching():
             await self._intake_stopped.wait()
             await self.drain()
@@ -210,9 +201,7 @@ class TurnRunService:
 
     @asynccontextmanager
     async def watching(self) -> AsyncIterator[None]:
-        """취소 알림 구독과 주기 확인을 이 프로세스에 하나씩 띄웁니다. 드레인을 마친 뒤 거둡니다.
-
-        드레인 중에도 중지는 닿아야 하므로 드레인을 이 안에서 부릅니다."""
+        """취소 알림 구독과 주기 확인을 띄우고, 드레인을 마친 뒤 거둡니다."""
         watchers = (
             asyncio.create_task(self._listen(), name="turn-cancel:listen"),
             asyncio.create_task(self._sweep(), name="turn-cancel:sweep"),
@@ -225,11 +214,7 @@ class TurnRunService:
             await asyncio.gather(*watchers, return_exceptions=True)
 
     async def drain(self) -> None:
-        """도는 턴이 끝나기를 `drain_seconds` 까지 기다립니다. 새로 안 받습니다.
-
-        넘긴 턴은 취소합니다. `_run` 이 종료 프레임을 쓰고, 소스가 닫히며 락이 풀립니다.
-        취소를 삼키는 턴이 있어도 `drain_settle_seconds` 뒤에는 돌아옵니다.
-        """
+        """도는 턴이 끝나기를 `drain_seconds` 까지 기다리고, 넘긴 턴은 취소합니다."""
         self._draining = True
         pending = set(self._tasks)
         logger.info("드레인을 시작합니다: 남은 턴=%d", len(pending))
@@ -240,10 +225,7 @@ class TurnRunService:
         logger.info("드레인을 마쳤습니다")
 
     async def _cut_late(self, late: set[asyncio.Task[None]]) -> None:
-        """사용자 중지가 이미 취소한 턴은 다시 취소하지 않고 기다립니다.
-
-        정리 중인 태스크에 취소가 한 번 더 닿으면 락 해제의 await 가 끊깁니다.
-        """
+        """늦은 턴을 취소합니다. 사용자 중지가 이미 취소한 턴은 다시 취소하지 않고 기다립니다."""
         logger.warning(
             "드레인 상한을 넘긴 턴을 멈춥니다: 턴=%s", sorted(task.get_name() for task in late)
         )
@@ -267,7 +249,7 @@ class TurnRunService:
         chat_id: str,
         language: Language = Language.KO,
     ) -> None:
-        """사용자 중지가 낸 취소 하나뿐일 때만 삼킵니다. 종료가 낸 취소나 정리 중 겹친 취소는 올립니다."""
+        """턴 하나를 돌립니다. 사용자 중지가 낸 취소 하나뿐일 때만 삼킵니다."""
         run = cast(asyncio.Task[None], asyncio.current_task())
         self._running[turn_id] = run
         try:
@@ -310,9 +292,7 @@ class TurnRunService:
             await self._run(events, turn_id, chat_id, language)
 
     def _stop(self, turn_id: str, path: StopPath, cancelled_at_ms: int | None) -> None:
-        """중지를 본 턴을 끊습니다. 알림과 주기 확인이 같이 씁니다. 이 프로세스가 안 돌리는 턴이면 버립니다.
-
-        이미 끊고 있는 턴은 건드리지 않습니다 — 정리 중인 태스크에 취소가 한 번 더 닿으면 소스 정리(락 해제)가 끊깁니다."""
+        """중지를 본 턴을 끊습니다. 이 프로세스가 돌리지 않는 턴이거나 이미 끊고 있는 턴이면 버립니다."""
         run = self._running.get(turn_id)
         if run is None or run in self._stopping or run in self._cut or run.cancelling():
             return
@@ -323,10 +303,7 @@ class TurnRunService:
         run.cancel()
 
     async def _listen(self) -> None:
-        """취소 알림을 받는 대로 끊습니다. 끊기면 쉬었다 다시 구독합니다 — 그사이 알림은 주기 확인이 줍습니다.
-
-        한동안 붙어 있었으면 쉬는 간격을 처음부터 다시 셉니다.
-        """
+        """취소 알림을 받는 대로 턴을 끊습니다. 구독이 끊기면 쉬었다가 다시 구독합니다."""
         loop = asyncio.get_running_loop()
         first, ceiling = _RELISTEN_SECONDS
         pause = first
@@ -347,10 +324,7 @@ class TurnRunService:
             pause = min(pause * 2, ceiling)
 
     async def _sweep(self) -> None:
-        """도는 턴들의 취소 키를 한 번에 봅니다. 알림이 사라져도 다음 조회에서 중지가 닿습니다.
-
-        조회가 실패하면 다음 주기에 다시 봅니다. 프레임을 쓸 때마다 키를 보니 중지가 영영 묻히지는 않습니다.
-        """
+        """도는 턴들의 취소 키를 한 번에 확인합니다. 조회가 실패하면 다음 주기에 다시 봅니다."""
         while True:
             await asyncio.sleep(self._sweep_seconds)
             turn_ids = list(self._running)

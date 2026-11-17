@@ -1,9 +1,4 @@
-"""채팅 답의 인용을 세는 그림자 관문입니다.
-
-막지 않고 세기만 합니다. 코드가 확정할 수 있는 것은 표식 없는 줄과 없는 번호뿐이고,
-그 줄이 근거로 뒷받침되는지는 판정이 필요합니다. 막는 쪽으로 바꿀지는 이 수치를 본 뒤 정합니다.
-정책이 켜면 `is_failing` 이 참인 답을 한 번 고쳐 쓰게 합니다(`orchestrator/repair.py`).
-"""
+"""채팅 답의 인용을 세는 그림자 관문을 담습니다."""
 
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -33,8 +28,12 @@ class CitationCheck:
         return len(self.unknown_labels)
 
     def is_failing(self, max_uncited_ratio: float | None) -> bool:
-        """코드로 확정되는 실패인가입니다. 없는 번호가 하나라도 있거나, 문턱을 주면 표식 없는 줄의
-        비율이 그 문턱에 닿은 답입니다. 줄이 없으면 비율을 보지 않습니다."""
+        """코드로 확정되는 실패인지 봅니다.
+
+        Returns:
+            없는 번호가 하나라도 있거나, 문턱을 줬을 때 표식 없는 줄의 비율이 문턱에 닿으면 True 입니다.
+            줄이 없으면 비율은 보지 않습니다.
+        """
         if self.unknown_labels:
             return True
         if max_uncited_ratio is None or not self.claims:

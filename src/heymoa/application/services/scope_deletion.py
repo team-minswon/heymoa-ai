@@ -1,4 +1,4 @@
-"""server 가 프로젝트·채팅을 지웠다는 `PROJECT_DELETED`·`CHAT_DELETED` 를 받아 ai 쪽 행을 지웁니다 (APP-1379)."""
+"""server 의 `PROJECT_DELETED`·`CHAT_DELETED` 를 받아 ai 쪽 행을 지웁니다."""
 
 import logging
 from collections.abc import Callable

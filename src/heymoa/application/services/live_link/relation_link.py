@@ -1,4 +1,4 @@
-"""회의 중 관계 판정과 종류·방향을 보존한 원장 적용입니다."""
+"""회의 중 관계를 판정하고 종류·방향을 지켜 원장에 적용합니다."""
 
 import logging
 from collections.abc import Mapping
@@ -63,12 +63,12 @@ class RelationLinkDto:
     """관계 호출에서 소비한 실패의 오류 종류입니다."""
 
     def has_events(self) -> bool:
-        """원장에 쓸 것이 있을 수 있나입니다."""
+        """원장에 쓸 것이 있을 수 있는지 봅니다."""
         return bool(self.edges or self.changes)
 
 
 class RelationLinkSteps:
-    def __init__(  # noqa: PLR0913 — 걸음 셋이 각자 읽는 정본이 달라 하나로 묶을 자리가 없습니다
+    def __init__(  # noqa: PLR0913
         self,
         runs: LiveRuns,
         texts: TranscriptTexts,
@@ -82,7 +82,7 @@ class RelationLinkSteps:
         relations: Mapping[Language, RelationPolicy],
     ) -> None:
         """Args:
-        relations: 언어별 관계 정책입니다. 판정 규칙은 같고 라벨만 그 언어입니다. 노트 언어로 고릅니다.
+        relations: 언어별 관계 정책입니다. 노트 언어로 고릅니다.
         """
         self._runs, self._texts, self._index = runs, texts, index
         self._agendas, self._linker = agendas, linker
@@ -90,9 +90,9 @@ class RelationLinkSteps:
         self._policy, self._relations = policy, relations
 
     async def link(self, note: DueNoteDto) -> RelationLinkDto:
-        """새 명제의 후보를 골라 관계를 묻습니다. 다시 할 실패는 올리고, 그 밖은 간선 없는 결과입니다.
+        """새 명제의 후보를 골라 관계를 묻습니다.
 
-        그 밖의 실패도 새 명제를 본 것으로 남깁니다. 같은 요청에 같은 답이 오는 실패를 매 구간 다시 묻지 않습니다.
+        다시 할 실패는 올리고, 그 밖의 실패는 간선 없는 결과로 바꾸되 새 명제는 본 것으로 남깁니다.
         """
         changes = await self._progress.find_endpoint_changes(note.note_id)
         new, older, language = await self._split_new(note)
@@ -124,10 +124,7 @@ class RelationLinkSteps:
         return await self._queue.extend_claim(note_id, owner, self._policy.lease_seconds)
 
     async def apply(self, note: DueNoteDto, link: RelationLinkDto, cycle_key: Tsid) -> ApplyStepDto:
-        """끝점 변화 반응과 새 간선을 원장에 한 번에 덧붙입니다. 쓸 것이 없으면 부르지 않습니다.
-
-        같은 `cycle_key` 로 다시 보내면 원장이 첫 응답을 돌려주므로, 밀린 실행을 이어 돌려도 사건이 한 번만 남습니다.
-        """
+        """끝점 변화 반응과 새 간선을 원장에 한 번에 덧붙입니다. 쓸 것이 없으면 부르지 않습니다."""
         try:
             events, language = await self._events(note, link)
             if not events:
@@ -144,7 +141,6 @@ class RelationLinkSteps:
             return ApplyStepDto(applied=False, consumed=type(error).__name__)
         rejected = [reason for reason in reasons if reason is not None]
         if rejected:
-            # 원장은 사건마다 받거나 거절합니다. 거절은 같은 사건을 다시 보내도 같아 소비하고 사유만 남깁니다
             return ApplyStepDto(
                 applied=len(rejected) < len(reasons), consumed=f"ledger_rejected:{rejected[0]}"
             )
@@ -161,10 +157,9 @@ class RelationLinkSteps:
     async def _split_new(
         self, note: DueNoteDto
     ) -> tuple[list[SettleProposalDto], list[SettleProposalDto], Language]:
-        """열린 명제를 이번 구간의 새 명제와 이미 본 명제로 가릅니다. 읽기 실패는 그대로 올립니다.
+        """열린 명제를 이번 구간의 새 명제와 이미 본 명제로 가릅니다.
 
-        아직 색인·임베딩이 안 끝난 명제는 새 명제에서 빼 다음 구간으로 미룹니다. 지금 보면 의미 축 없이
-        판정된 채 본 것으로 남아 다시 묻지 않습니다.
+        색인·임베딩이 끝나지 않은 명제는 다음 구간으로 미룹니다. 읽기 실패는 그대로 올립니다.
         """
         proposals, language = await load_live_inputs(self._runs, self._texts, note)
         linked = await self._progress.find_linked_proposals(note.note_id)
@@ -205,7 +200,7 @@ class RelationLinkSteps:
     async def _events(
         self, note: DueNoteDto, link: RelationLinkDto
     ) -> tuple[list[RelationEventVo], Language]:
-        """원장에 쓸 사건과, 사유·라벨을 고른 노트 언어입니다."""
+        """원장에 쓸 사건과, 사유·라벨을 고른 노트 언어를 만듭니다."""
         watermark = note.watermark_sequence
         snapshot = await self._runs.load_batch_snapshot(
             note.note_id, from_sequence=watermark, to_sequence=watermark
@@ -220,7 +215,6 @@ class RelationLinkSteps:
                 read.dropped,
                 len(unfoldable),
             )
-        # 철회된 끝점은 적용 뒤 스냅숏에 없어, 적어 둔 적용 전 종류·판으로 반응합니다
         kinds = {c.proposition: c.kind for c in link.changes}
         revisions = {c.proposition: c.revision for c in link.changes}
         kinds |= {str(p.id): p.kind for p in snapshot.proposals}
@@ -233,7 +227,6 @@ class RelationLinkSteps:
         for change in link.changes:
             observed = ObservedChange(change.proposition, change.change)
             reacted = react_to_change(context.with_events(events), observed, relations)
-            # 같은 끝점이 한 구간에 두 번 바뀌면 같은 반응이 나옵니다. 원장은 사건마다 받아 두 번 남습니다
             events += [e for e in reacted if e not in recorded and e not in events]
         for edge in link.edges:
             if not _accepts(edge, context, relations):
@@ -246,7 +239,7 @@ class RelationLinkSteps:
 
 
 def _accepts(edge: RelationEdgeVo, context: RelationContext, relations: RelationPolicy) -> bool:
-    """두 끝점이 지금 판에 있고 계약의 관계 정의가 그 종류 쌍을 받나입니다. 아니면 그 간선만 건너뜁니다."""
+    """두 끝점이 지금 판에 있고 계약의 관계 정의가 그 종류 쌍을 받는지 봅니다."""
     source, target = context.kinds.get(edge.source), context.kinds.get(edge.target)
     if source is None or target is None:
         return False
@@ -254,10 +247,7 @@ def _accepts(edge: RelationEdgeVo, context: RelationContext, relations: Relation
 
 
 def is_retryable(error: Exception) -> bool:
-    """다시 하면 달라질 실패입니다. 원장의 거절과 인증 실패는 같은 요청에 같은 답이라 아닙니다.
-
-    인증 실패는 같은 토큰을 쓰는 실시간 lane 이 `BLOCKED_AUTH` 로 서고, 연결 대기는 그 회의를 집지 않습니다.
-    """
+    """다시 하면 결과가 달라질 실패인지 봅니다. 원장의 거절과 인증 실패는 아닙니다."""
     if isinstance(error, (RelationLedgerRejectedError, RelationLedgerAuthError)):
         return False
     return is_agenda_retryable(error) or isinstance(error, RelationLedgerError)

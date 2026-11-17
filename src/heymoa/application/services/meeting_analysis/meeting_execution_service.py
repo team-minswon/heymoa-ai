@@ -86,13 +86,13 @@ class MeetingExecutionService:
         self._clock = clock
 
     async def accept(self, request: MeetingAnalysisRequestDto) -> MeetingAnalysisRunDto:
-        """생성 없이 접수 상태를 반환하며 담당 기한이 지난 미완료 실행만 종결합니다."""
+        """생성 없이 접수 상태를 돌려주고, 담당 기한이 지난 미완료 실행만 종결합니다."""
         run = await self._runs.get_or_create(self._job(request))
         taken, _ = await self._take_over(run, MeetingAnalysisRunDto.interrupt_expired)
         return taken if taken is not None else run
 
     async def execute(self, request: MeetingAnalysisRequestDto) -> MeetingAnalysisRunDto:
-        """동일 요청의 생성은 한 번만 시작하며 재전달은 보관 결과를 사용합니다."""
+        """요청 하나를 실행합니다. 같은 요청의 생성은 한 번만 시작하고 재전달은 보관한 결과를 씁니다."""
         job = self._job(request)
         run = await self._runs.get_or_create(job)
         run, _ = await self._execute(job, run, request, queued=False, requested_at=None)
@@ -101,11 +101,12 @@ class MeetingExecutionService:
     async def execute_queued(
         self, request: MeetingAnalysisRequestDto, requested_at: datetime
     ) -> bool:
-        """큐에서 꺼낸 요청입니다. 결과를 보냈을 때만 참이고, 그때만 메시지를 지웁니다.
+        """큐에서 꺼낸 요청을 실행합니다.
 
-        자리는 소비자가 받기 전에 잡아 두었고 겹침은 실행 담당이 막습니다. 담당 기한이 지난 실행은
-        소유자가 죽고 메시지가 다시 나타난 것이라 한 번 남은 영역만 다시 돌립니다. 우리 종료로
-        취소되면 그 한 번을 쓰지 않도록 새 접수로 되돌립니다 — 배포가 연달아 와도 실패로 굳지 않습니다.
+        담당 기한이 지난 실행은 남은 영역만 한 번 다시 돌립니다. 우리 종료로 취소되면 새 접수로 되돌립니다.
+
+        Returns:
+            결과를 보냈으면 True 이고, 그때만 메시지를 지웁니다.
         """
         job = self._job(request)
         run = await self._runs.get_or_create(job)
@@ -117,12 +118,10 @@ class MeetingExecutionService:
     async def resend_archived(
         self, request_id: Tsid, target_for: Callable[[str], CallbackTarget | None]
     ) -> bool:
-        """server 가 본문을 더 주지 않는 재배달입니다. 종결 결과가 보관돼 있으면 다시 보냅니다.
+        """server 가 본문을 더 주지 않는 재배달에서 보관된 종결 결과를 다시 보냅니다.
 
-        callback 이 실패한 메시지가 server 의 요청 기한을 넘겨 다시 오면 본문 조회가 비는데, 그때
-        메시지만 지우면 보관된 결과가 server 로 영영 가지 않습니다. server 는 같은 본문을 다시
-        받아도 같은 답을 주므로 이미 받았던 결과를 또 보내도 됩니다. 전달 오류는 올려 메시지를
-        남기고, 보낼 것이 없으면 참(지움)입니다.
+        Returns:
+            보낼 것이 없으면 True(메시지 삭제)입니다. 전달 오류는 올려 메시지를 남깁니다.
         """
         run = await self._runs.find_by_request_id(request_id)
         if run is None or run.status is not MeetingRunStatus.TERMINAL:
@@ -165,7 +164,6 @@ class MeetingExecutionService:
             return run, False
         if taken.status is not MeetingRunStatus.ACCEPTED:
             if not transitioned:
-                # 이미 종결돼 있던 결과의 재배달입니다. 중단으로 막 닫은 실행은 처음 보내는 것이라 세지 않습니다.
                 self._report_run_event("callback_resent")
             await self._notify_result(taken, request.callback)
             return taken, True
@@ -181,12 +179,10 @@ class MeetingExecutionService:
         queued: bool,
         requested_at: datetime | None,
     ) -> tuple[MeetingAnalysisRunDto, bool]:
-        """준비를 기다린 뒤에 실행 소유자를 세웁니다. 기다리는 동안은 누구의 실행도 아닙니다.
+        """준비를 기다린 뒤 실행 소유자를 세우고 생성과 전달을 돌립니다.
 
-        이어받은 실행은 아직 정해지지 않은 영역만 만듭니다. 정해진 영역은 이미 콜백에 실렸을 수 있습니다.
-
-        큐 경로의 취소는 우리 종료라 끊긴 실행을 새 접수로 되돌립니다. 그 밖의 예외·취소는 담당을 그
-        자리에서 놓아, 다음 수신이 담당 기한 만료를 기다리지 않고 끊긴 실행으로 넘겨받습니다.
+        이어받은 실행은 아직 정해지지 않은 영역만 만듭니다. 큐 경로의 취소는 끊긴 실행을 새 접수로 되돌리고,
+        그 밖의 예외·취소는 담당을 그 자리에서 놓습니다.
         """
         waiting = self._clock()
         failure = await self._generation.find_failure(job)
@@ -235,7 +231,7 @@ class MeetingExecutionService:
     def _claim(
         self, worker: Tsid
     ) -> Callable[[MeetingAnalysisRunDto, datetime], MeetingAnalysisRunDto]:
-        """보관소 시계의 지금부터 담당 기한만큼 이 작업자가 맡습니다. 갱신이 켜지면 그 TTL, 아니면 `lease_seconds`."""
+        """보관소 시계의 지금부터 담당 기한만큼 이 작업자가 맡습니다. 갱신이 켜지면 그 TTL, 아니면 `lease_seconds` 를 씁니다."""
         seconds = self._lease_ttl()
         return lambda run, now: run.claim(worker, now + timedelta(seconds=seconds))
 
@@ -249,7 +245,8 @@ class MeetingExecutionService:
     ) -> AbstractAsyncContextManager[None]:
         """생성·전달이 도는 동안 담당 기한을 주기마다 보관소 시계로 늘립니다. 소유권을 잃으면 블록을 취소합니다.
 
-        `claimed_at` 은 claim 쓰기를 시작한 `time.monotonic()` 입니다. 첫 확인 예산이 거기서 시작합니다.
+        Args:
+            claimed_at: claim 쓰기를 시작한 `time.monotonic()` 입니다. 첫 확인 예산이 여기서 시작합니다.
         """
         return renewing_lease(
             partial(self._runs.renew_claim, run_id, owner, self._lease_ttl()),
@@ -265,13 +262,10 @@ class MeetingExecutionService:
         run: MeetingAnalysisRunDto,
         rule: Callable[[MeetingAnalysisRunDto, datetime], MeetingAnalysisRunDto | None],
     ) -> tuple[MeetingAnalysisRunDto | None, bool]:
-        """담당 기한이 지난 실행을 넘겨받습니다. 담당 기한이 남았으면 None 입니다(못 잡음).
+        """담당 기한이 지난 실행을 넘겨받습니다. 만료 판정과 넘겨받기는 보관소가 한 트랜잭션에서 합니다.
 
-        둘째 값은 이 호출이 실제로 넘겨받았는지입니다. 잠그기 전에 다른 태스크가 종결했으면 규칙이
-        행을 그대로 돌려주고, 그것은 인수가 아니라 종결 결과의 재배달입니다.
-
-        만료 판정과 넘겨받기는 보관소가 행을 잠근 한 트랜잭션에서 DB 시계로 합니다. 먼저 읽고 따로
-        쓰면 둘 사이에 다른 태스크가 넘겨받습니다.
+        Returns:
+            실행과, 이 호출이 실제로 넘겨받았는지입니다. 담당 기한이 남았으면 None 입니다.
         """
         if run.status is not MeetingRunStatus.RUNNING:
             return run, False
@@ -299,7 +293,6 @@ class MeetingExecutionService:
             logger.warning("끊긴 회의 분석의 남은 영역을 다시 돌립니다: run_id=%s", run.run_id)
             self._report_run_event("takeover_restart")
         else:
-            # 정상 종료가 아닙니다 — 남은 영역이 `EXECUTION_INTERRUPTED` 로 굳고 사용자가 새 요청을 넣어야 풀립니다.
             logger.warning("끊긴 회의 분석을 중단으로 종결했습니다: run_id=%s", run.run_id)
             self._report_run_event("takeover_interrupt")
             self._report(taken)
@@ -315,25 +308,23 @@ class MeetingExecutionService:
     ) -> MeetingAnalysisRunDto:
         """영역이 정해지는 대로 보관하고, 아직 종결 전이면 정해진 영역을 진행 콜백으로 보냅니다.
 
-        준비 실패로 모든 영역을 닫는 판과 퇴역 영역만 정해진 때는 보내지 않습니다. 진행 콜백은 생성이 만든
-        영역을 먼저 보이려는 것인데, 그 둘은 바로 이어지는 종결 콜백과 다를 게 없습니다.
+        준비 실패로 모든 영역을 닫을 때와 퇴역 영역만 정해졌을 때는 보내지 않습니다.
         """
         async with aclosing(self._generation.generate_regions(job, failure)) as outcomes:
             async for region, outcome in outcomes:
                 run = await self._runs.update_region(run.run_id, owner, region, outcome)
                 if failure is None and _has_generated_region(run):
                     await self._notify_progress(run, target)
-        # 생성 스트림이 일찍 끝나도 누락을 성공으로 읽지 않습니다.
         run = await self._interrupt(run)
         _log_regions(run)
         self._report(run)
         return run
 
     async def _notify_progress(self, run: MeetingAnalysisRunDto, target: CallbackTarget) -> None:
-        """한 번만 보냅니다. 실패해도 종결 콜백이 같은 영역을 다시 싣고 재시도하므로 생성은 계속합니다."""
+        """진행 콜백을 한 번 보냅니다. 실패해도 생성은 계속합니다."""
         try:
             await self._notifier.notify_progress(run, target)
-        except Exception as error:  # noqa: BLE001 — 진행 콜백 실패가 생성과 종결을 막지 않게 합니다.
+        except Exception as error:  # noqa: BLE001
             logger.warning(
                 "회의 분석 진행 콜백 실패: run_id=%s regions=%s error_type=%s %s",
                 run.run_id,
@@ -349,11 +340,7 @@ class MeetingExecutionService:
 
     @asynccontextmanager
     async def _indexing_alongside(self, inputs: MeetingInputDto) -> AsyncGenerator[None]:
-        """보조 전사 색인을 생성·전달과 나란히 돌리고, 어떻게 나가든 회수합니다.
-
-        전달이 색인을 기다리지 않도록 블록을 나갈 때 회수합니다. 예외나 취소로 나가면 색인을
-        접습니다. 안 접으면 끝난 요청의 색인이 혼자 남아 정책 상한만큼 DB 를 갱신합니다.
-        """
+        """보조 전사 색인을 생성·전달과 나란히 돌리고, 블록을 나갈 때 회수합니다. 예외나 취소로 나가면 색인을 접습니다."""
         try:
             async with anyio.create_task_group() as group:
                 group.start_soon(self._index_transcript_quietly, inputs)
@@ -362,7 +349,7 @@ class MeetingExecutionService:
             raise unwrap_error(grouped) from None
 
     async def _index_transcript_quietly(self, inputs: MeetingInputDto) -> None:
-        """색인이 실패해도 분석 결과는 나갑니다. 그 노트가 채팅 전사 검색에서 빠질 뿐입니다."""
+        """전사를 색인합니다. 실패해도 분석 결과는 나갑니다."""
         try:
             async with asyncio.timeout(self._indexing_timeout):
                 await self._indexing.index_transcript(str(inputs.note_id), inputs.to_transcript())
@@ -375,11 +362,7 @@ class MeetingExecutionService:
             )
 
     async def _release_after_shutdown(self, run_id: Tsid, owner: Tsid) -> None:
-        """자기 owner 로만 되돌립니다. 임대를 넘긴 뒤라면 현재 소유자의 실행을 건드리지 않습니다.
-
-        소유자 비교는 보관소가 행을 잠근 트랜잭션에서 합니다. 먼저 읽고 따로 쓰면 그 사이에 인수됩니다.
-        못 되돌리면 다음 수신이 끊긴 실행으로 보고 한 번 다시 돌립니다. 종료를 오래 붙잡지 않습니다.
-        """
+        """종료로 끊긴 실행을 자기 owner 일 때만 새 접수로 되돌립니다. 못 되돌려도 종료를 붙잡지 않습니다."""
         with anyio.CancelScope(shield=True), anyio.move_on_after(SHUTDOWN_CLEANUP_SECONDS):
             try:
                 await self._runs.update(run_id, _unclaim(owner))
@@ -412,7 +395,6 @@ class MeetingExecutionService:
             if run.claimed_by is None:
                 raise ValueError("실행 중 기록에 소유자가 없습니다")
             run = await self._runs.update(run.run_id, _interrupt(run.claimed_by))
-            # 생성 스트림이 요청 영역을 다 내지 않고 끝났습니다. 남은 영역을 중단으로 닫습니다.
             logger.warning("회의 분석 중단 종결: run_id=%s", run.run_id)
         return run
 
@@ -445,7 +427,7 @@ class MeetingExecutionService:
 
 
 def _has_generated_region(run: MeetingAnalysisRunDto) -> bool:
-    """종결 전이고 퇴역 사유가 아닌, 생성이 정한 영역이 하나라도 있는가입니다."""
+    """종결 전이고 퇴역 사유가 아닌, 생성이 정한 영역이 하나라도 있는지 봅니다."""
     return run.status is MeetingRunStatus.RUNNING and any(
         item.failure != EVALUATION_RETIRED for item in run.results
     )
@@ -456,11 +438,7 @@ def _elapsed_ms(since: datetime, now: datetime) -> int:
 
 
 def _log_regions(run: MeetingAnalysisRunDto) -> None:
-    """영역별 성패를 한 줄로 남깁니다.
-
-    **지금까지는 콜백을 받은 쪽만 결과를 알았습니다.** ai 로그에는 어느 영역이 왜 죽었는지가
-    안 남아서, 사용자가 「분석이 안 된다」고 말한 뒤에 DB 를 뒤져야 알 수 있었습니다.
-    """
+    """영역별 성패를 한 줄로 남깁니다."""
     failed = [(item.region.value, item.failure.code) for item in run.results if item.failure]
     succeeded = [item.region.value for item in run.results if item.failure is None]
     if not failed:
@@ -486,7 +464,7 @@ def _log_regions(run: MeetingAnalysisRunDto) -> None:
 
 
 def _report_quietly[T](report: Callable[[T], None] | None, value: T) -> None:
-    """관측 실패가 실행을 깨지 않게 합니다."""
+    """관측을 부르고 실패는 삼킵니다."""
     if report is None:
         return
     try:

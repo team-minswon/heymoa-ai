@@ -1,9 +1,4 @@
-"""정밀 판정: 추출이 낸 새 결정·할 일·현안을 판정대로 남기고, 종류를 바꾸고, 버립니다.
-
-추출은 재현율을 맡고 여기는 정밀도를 맡습니다. **판정이 없는 명제는 남깁니다** — 판정 호출이
-실패했거나, 상한을 넘어 싣지 못했거나, 모델이 그 항목을 빠뜨렸거나 틀리게 낸 경우입니다.
-거르는 단계가 명제를 잃게 두지 않습니다.
-"""
+"""추출이 낸 새 결정·할 일·현안을 정밀 판정대로 남기거나, 종류를 바꾸거나, 버립니다. 판정이 없는 명제는 남깁니다."""
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
@@ -39,7 +34,7 @@ class PrecisionJudgement:
 
 @dataclass(frozen=True, slots=True)
 class PrecisionOutcome:
-    """판정 뒤의 결과와 판정 수입니다. 관측은 이것을 그립니다."""
+    """판정 뒤의 결과와 판정 수입니다."""
 
     result: ClassificationResultDto
     kept: int = 0
@@ -68,7 +63,11 @@ def apply_judgements(
     items: Sequence[ChangeDto],
     judgements: Mapping[int, PrecisionJudgement],
 ) -> PrecisionOutcome:
-    """`judgements` 의 키는 `items` 안의 1부터 세는 번호입니다. 모델에게 보인 번호와 같습니다."""
+    """판정을 새 명제에 적용합니다.
+
+    Args:
+        judgements: `items` 안의 1부터 세는 번호(모델에게 보인 번호)를 키로 한 판정입니다.
+    """
     numbered = {
         change.output_ordinal: judgements.get(number) for number, change in enumerate(items, 1)
     }

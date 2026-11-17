@@ -1,16 +1,4 @@
-"""한 대화에서 모델이 번호로 가리키는 것들의 표입니다.
-
-회의록·프로젝트·승인 항목·관계·근거·명제는 TSID 로 옵니다. 모델에게는 실린 순서의 번호
-(`N3`·`P1`·`K7`·`R2`·`E5`·`D4`)로 보이고, 도구는 그 번호를 받아 여기서 id 로 되돌립니다. 번호는 먼저 실린
-순서이고 같은 것이 다시 실려도(목록과 검색 결과에 같은 회의록) 바뀌지 않습니다.
-
-**대화 단위입니다.** 이력에는 지난 턴의 도구 호출(`meeting_summary(note="N1")`)이 그대로 남고 승인
-재개는 새 프로세스일 수 있어, 번호가 턴마다 다시 매겨지면 같은 번호가 다른 회의록을 가리킵니다.
-그래서 표를 checkpoint state 에 남기고 턴마다 이어 받습니다(`to_state`·`merge_state`).
-
-id 를 그대로 보이던 때는 모델이 13자 TSID 를 옮겨 적다 한 글자를 틀렸고, 그 실패는 서버의 404 로
-한 왕복 뒤에야 드러났습니다. 실시간·분석 lane 이 번호로 답하게 한 것과 같은 이유입니다.
-"""
+"""한 대화에서 모델이 번호(`N3`·`P1`·`K7`·`R2`·`E5`·`D4`)로 가리키는 대상의 표를 담습니다."""
 
 import re
 from collections.abc import Callable, Hashable, Mapping
@@ -28,7 +16,7 @@ _LABEL = re.compile(r"(?<![0-9A-Za-z])[NPKRED]\d+(?![0-9A-Za-z])")
 
 @dataclass(frozen=True, slots=True)
 class KnowledgeHandle:
-    """모델이 번호로 가리키는 승인 항목입니다. 도구가 서버에 다시 물을 때 필요한 것 전부입니다."""
+    """모델이 번호로 가리키는 승인 항목입니다."""
 
     project_id: str
     approval_version: int
@@ -37,7 +25,7 @@ class KnowledgeHandle:
 
 @dataclass(frozen=True, slots=True)
 class ProposalHandle:
-    """모델이 번호로 가리키는 명제입니다. 명제는 회의에 딸려서, 열 때 그 회의의 피드를 읽습니다."""
+    """모델이 번호로 가리키는 명제입니다."""
 
     note_id: str
     proposal_id: str
@@ -72,7 +60,7 @@ class ChatReferences:
         return label
 
     def screen_name(self, label: str, *, kinds: Mapping[str, str] | None = None) -> str:
-        """화면에서 그 번호 대신 쓸 말입니다. 이름을 모르면 종류 이름입니다."""
+        """화면에서 그 번호 대신 쓸 이름을 돌려줍니다. 이름을 모르면 종류 이름입니다."""
         return (
             self.names.get(label)
             or self.proposal_titles.get(label)
@@ -80,7 +68,7 @@ class ChatReferences:
         )
 
     def resolves(self, label: str) -> bool:
-        """답의 표식이 가리키는 번호가 이 표에 있나. 접두사가 표를 고릅니다."""
+        """답의 표식이 가리키는 번호가 이 표에 있는지 봅니다."""
         tables: dict[str, OrdinalTable[Any]] = {
             "N": self.notes,
             "P": self.projects,
@@ -93,11 +81,11 @@ class ChatReferences:
         return table is not None and table.item_at(label) is not None
 
     def labels_in(self, text: str) -> list[str]:
-        """글에 든 번호 중 이 표에 있는 것입니다. 표에 없는 같은 꼴의 낱말(`E2` 같은 제품명)은 세지 않습니다."""
+        """글에 든 번호 중 이 표에 있는 것을 고릅니다."""
         return [each for each in _LABEL.findall(text) if self.resolves(each)]
 
     def to_state(self) -> dict[str, Any]:
-        """checkpoint 에 남길 모양입니다. 번호 순서가 곧 목록 순서라 번호는 안 적습니다."""
+        """checkpoint 에 남길 모양으로 바꿉니다."""
         return {
             "notes": list(self.notes),
             "projects": list(self.projects),
@@ -112,11 +100,7 @@ class ChatReferences:
         }
 
     def merge_state(self, value: object) -> None:
-        """지난 턴의 정상 접두 표만 복구합니다.
-
-        손상 항목을 건너뛰고 뒤 항목을 당기면 과거 번호가 다른 대상을 가리킵니다. 그래서 표마다
-        첫 손상 지점에서 복구를 멈추되, 다른 표와 Agent 턴은 계속 살립니다.
-        """
+        """지난 턴의 표를 첫 손상 지점 앞까지만 복구합니다."""
         if not isinstance(value, Mapping):
             return
         _restore(self.notes, value.get("notes"), _string_of)
@@ -127,7 +111,6 @@ class ChatReferences:
         _restore(self.proposals, value.get("proposals"), _proposal_of)
         names = value.get("names")
         if isinstance(names, Mapping):
-            # 복원이 멈춘 번호의 이름은 버립니다. 그 번호를 이번 턴에 다른 대상이 받으면 옛 이름이 붙습니다.
             self.names.update(
                 {
                     str(k): v

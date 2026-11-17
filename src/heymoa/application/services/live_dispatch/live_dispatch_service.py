@@ -1,9 +1,4 @@
-"""한 tick 이 회의들을 어디까지 끌고 갔나를 판정하는 자리입니다.
-
-250줄을 넘지만 나누지 않습니다. 회의를 몇 개씩 어떻게 띄우나(fan-out·상한·잠그기 전 거르기),
-한 회의가 어디서 멈추나(lane 판정), 그 멈춤을 어떻게 알리나(로그 접기)가 함께 바뀌어서, 가르면
-「왜 이번 tick 에 안 돌았나」를 파일 셋에서 맞춰야 합니다.
-"""
+"""한 tick 이 회의들을 어디까지 끌고 갔는지 판정합니다."""
 
 import asyncio
 import logging
@@ -85,10 +80,9 @@ _QUIET_SECONDS = 60.0
 
 
 class _FoldedLog:
-    """목록 실패를 장애 하나에 첫 줄·회복 줄 둘로 찍습니다. 접기 규칙은 `FailureStreaks` 가 갖습니다.
+    """목록 실패를 장애 하나에 첫 줄과 회복 줄 두 줄로 남깁니다.
 
-    1초마다 도는 루프라 접지 않으면 하루 86,400줄입니다. 서버가 실패와 성공을 번갈아 내는 동안에도
-    같은 장애로 보고 `_QUIET_SECONDS` 동안 실패가 없어야 회복 줄(횟수·지속 시간)을 냅니다.
+    `_QUIET_SECONDS` 동안 실패가 없어야 회복 줄(횟수·지속 시간)을 냅니다.
     """
 
     def __init__(self, monotonic: Callable[[], float] = time.monotonic) -> None:
@@ -131,11 +125,10 @@ class _Dependencies:
 
 
 class LiveDispatchService:
-    """한 tick 의 순서를 갖습니다 — discovery → 거르기 → 열린 시도 회수 → 전사 읽기 → batch 게이트 →
-    시도 열기 → 스냅샷 → 분류 → apply 한 줄입니다.
+    """tick 하나를 discovery → 거르기 → 열린 시도 회수 → 전사 읽기 → batch 게이트 → 시도 열기 →
+    스냅샷 → 분류 → apply 순서로 돌립니다.
 
-    **회의당 열린 시도 하나가 겹침 막이입니다.** 모델을 부르기 전에 시도를 열고, 이미 열린 시도가
-    있으면 그 회의는 다른 태스크가 처리 중이라 멈춥니다. 열기 전의 읽기(전사·상태)는 겹쳐도 됩니다.
+    모델을 부르기 전에 시도를 열고, 이미 열린 시도가 있으면 그 회의는 다른 태스크가 처리 중이라 멈춥니다.
     """
 
     def __init__(
@@ -177,11 +170,8 @@ class LiveDispatchService:
         self._enabled = enabled
         self._lane_limit = lane.delivery_limit
         self._stale_after = timedelta(seconds=lane.attempt_stale_seconds)
-        # 이 인스턴스가 열고 아직 닫지 못한 시도의 회의별 run key 입니다(결과 불명·도중 취소). 남의 것이
-        # 아니라서 오래되기를 기다리지 않고 다음 tick 에 서버에 되묻습니다.
         self._left_open: dict[Tsid, Tsid] = {}
         self._limiter = anyio.CapacityLimiter(max_concurrency)
-        # 1초마다 도는 루프라 접지 않으면 회의 하나가 하루 86,400줄을 냅니다.
         self._isolated = RepeatedFailureLog(
             logger,
             "실시간 note 처리를 격리했습니다",
@@ -195,8 +185,6 @@ class LiveDispatchService:
             level_of=lambda _: logging.WARNING,
             monotonic=monotonic,
         )
-        # 인스턴스마다 따로 기억합니다. 다른 인스턴스가 그 꼬리를 처리하면 워터마크가
-        # 올라 기억과 안 맞고, 그때는 다시 읽습니다.
         self._waiting: dict[Tsid, WaitingTail] = {}
         self._idle = IdleNotes(timedelta(seconds=lane.idle_lane_stop_seconds))
         self._inflight: set[Tsid] = set()
@@ -221,7 +209,7 @@ class LiveDispatchService:
         )
 
     async def resume_auth_blocked(self) -> int:
-        """기동 때 한 번. 자격 증명이 고쳐졌다는 신호가 재기동입니다."""
+        """자격 증명 문제로 멈춘 lane 을 기동 때 한 번 풉니다."""
         if not self._enabled:
             return 0
         return len(await self._deps.repository.update_auth_blocked_lanes_active())
@@ -230,9 +218,8 @@ class LiveDispatchService:
     async def open_slots(self) -> AsyncIterator[None]:
         """워커가 사는 동안 cycle 을 받아 둘 자리를 엽니다. 이 안에서는 tick 이 회의를 기다리지 않습니다.
 
-        처리 중인 회의는 다음 tick 이 건너뛰고, 끝난 회의의 보고는 그 뒤 tick 이 돌려줍니다. 자리 밖
-        (재생·테스트)에서는 tick 마다 자리를 열고 닫아 그 tick 의 회의가 끝날 때까지 기다립니다.
-        종료 때 처리 중인 cycle 은 취소되고, 원장 기록은 cycle 의 규칙대로 끝까지 갑니다.
+        자리 밖에서는 tick 마다 자리를 열고 닫아 그 tick 의 회의가 끝날 때까지 기다립니다.
+        종료 때 처리 중인 cycle 은 취소됩니다.
         """
         async with anyio.create_task_group() as group:
             self._group = group
@@ -256,7 +243,6 @@ class LiveDispatchService:
             note_id: tail for note_id, tail in self._waiting.items() if note_id in listed
         }
         self._idle.retain(listed)
-        # 목록을 못 읽은 tick 은 회의가 빠진 것이 아닙니다.
         if discovered.error_type is None:
             self._isolated.retain(str(candidate.note_id) for candidate in discovered.notes)
             self._left_open = {
@@ -269,7 +255,6 @@ class LiveDispatchService:
             candidate for candidate in discovered.notes if candidate.note_id not in self._inflight
         ]
         idle = {c.note_id for c in fresh if self._idle.is_idle(c, now)}
-        # 할 일 없다고 읽은 뒤 목록이 그대로인 회의는 상태를 다시 읽지 않고 쉬는 보고만 냅니다.
         self._finished += (DispatchNoteReport(note_id) for note_id in idle)
         candidates = tuple(candidate for candidate in fresh if candidate.note_id not in idle)
         states = await self._load_states(candidates) if candidates else {}
@@ -292,7 +277,6 @@ class LiveDispatchService:
     ) -> None:
         for candidate in candidates:
             state = None if states is None else states.get(candidate.note_id, _NO_STATE)
-            # 다른 태스크가 처리 중인 회의는 건너뜁니다. 보고도 처리하는 쪽이 냅니다.
             if state is not None and self._held_elsewhere(state.attempt):
                 continue
             self._inflight.add(candidate.note_id)
@@ -301,12 +285,10 @@ class LiveDispatchService:
     async def _tick_note_isolated(
         self, candidate: DiscoveredNote, state: LiveNoteStateDto | None
     ) -> None:
-        """회의 하나를 끝까지 봅니다. **실패는 여기서 멈춥니다.**
+        """회의 하나를 끝까지 봅니다. 실패는 이 회의에서 멈춥니다.
 
-        회의마다 task 하나라 뒤쪽 회의가 앞쪽 호출 시간만큼 늦게 시작하지 않습니다.
-        바깥의 취소(종료)는 그대로 올라갑니다. 바깥이 취소하지 않았는데 안에서 올라온 취소는 이
-        회의의 오류로 보고합니다 — 올리면 같은 자리의 다른 회의가 함께 끊기고 워커가 조용히 끝납니다.
-        apply 를 보낸 뒤의 취소면 시도를 열어 두어 다음 tick 이 서버에 결과를 되묻습니다.
+        바깥의 취소(종료)는 그대로 올리고, 안에서 올라온 취소는 이 회의의 오류로 보고합니다.
+        apply 를 보낸 뒤 취소되면 시도를 열어 두어 다음 tick 이 서버에 결과를 되묻습니다.
         """
         timings = DispatchTimings()
         try:
@@ -328,11 +310,8 @@ class LiveDispatchService:
                     with timings.measure("total_ms", self._monotonic):
                         report = await self._tick_note(candidate, timings)
             if report.lane_status is LaneStatus.STOPPED_NOT_FOUND:
-                # lane 을 세운 뒤라, 표식이 있으면 그 행까지 다시 지웁니다 (APP-711).
                 deleted = await self._deleted.delete_if_marked(candidate.note_id)
                 report = replace(report, note_deleted=deleted)
-            # 한 번 지나갔으면 다음 실패는 다시 냅니다. 남이 처리 중이었거나 실패 보고로 끝난
-            # tick 은 지나간 것이 아닙니다 — 거기서 풀면 이어진 실패가 60초를 못 채웁니다.
             if not report.lock_missed and report.error_type is None:
                 self._isolated.clear(str(candidate.note_id))
         except anyio.get_cancelled_exc_class() as error:
@@ -368,9 +347,10 @@ class LiveDispatchService:
     async def _load_states(
         self, candidates: tuple[DiscoveredNote, ...]
     ) -> dict[Tsid, LiveNoteStateDto] | None:
-        """잠그기 전에 거를 상태입니다. 못 읽으면 `None` 이고 전부 잠가서 회의마다 봅니다.
+        """잠그기 전에 거를 상태를 읽습니다.
 
-        한꺼번에 읽다 실패한 것으로 tick 을 끝내면 한 회의의 나쁜 행이 모든 회의를 멈춥니다.
+        Returns:
+            회의별 상태입니다. 읽지 못하면 `None` 이고, 그때는 전부 잠가서 회의마다 봅니다.
         """
         try:
             states = await self._deps.repository.find_states_by_note_ids(
@@ -387,12 +367,7 @@ class LiveDispatchService:
     ) -> DispatchNoteReport | None:
         """할 일이 없는 회의면 그 보고를, 잠그고 볼 일이 있으면 `None` 을 돌려줍니다.
 
-        잠그기 전에 읽은 상태라 낡았을 수 있습니다. 낡은 쪽은 할 일을 덜 걸러서 잠근 쪽이 다시
-        봅니다 — 워터마크는 오르기만 하고, 끝난 회의는 되살아나지 않습니다.
-
-        **재처리는 거르지 않습니다.** 열린 시도와 다시 들 때가 된 대기 칸이 있는 회의는 잠급니다.
-        거르면 결과를 모르는 시도가 안 닫히고 실패한 구간이 영영 다시 안 듭니다. 대기 칸을 얼마나
-        자주 보나는 대기 칸의 다음 확인 시각이 정합니다.
+        열린 시도나 다시 들 때가 된 대기 칸이 있는 회의는 거르지 않고 잠급니다.
         """
         progress = state.progress
         if is_reawakened(candidate, state):
@@ -410,12 +385,12 @@ class LiveDispatchService:
         return DispatchNoteReport(candidate.note_id)
 
     def _reads_new(self, candidate: DiscoveredNote, progress: LiveProgressDto | None) -> bool:
-        """이번 tick 에 새 전사를 읽을 까닭이 있나입니다."""
+        """이번 tick 에 새 전사를 읽을 까닭이 있는지 봅니다."""
         complete = progress is not None and progress.is_complete()
         return not (complete or self._nothing_new(candidate, progress))
 
     def _nothing_new(self, candidate: DiscoveredNote, progress: LiveProgressDto | None) -> bool:
-        """끝난 회의는 경계를 저장하려면 한 번은 읽어야 해서 새 것이 있다고 봅니다."""
+        """새 전사가 없는지 봅니다. 끝난 회의는 경계를 저장하려면 한 번은 읽어야 해서 새 것이 있다고 봅니다."""
         discovery = candidate.discovery
         if discovery is None:
             return False
@@ -432,10 +407,8 @@ class LiveDispatchService:
     async def _tick_note(
         self, candidate: DiscoveredNote, timings: DispatchTimings
     ) -> DispatchNoteReport:
-        # 한 번에 읽습니다. 따로 부르면 활성 회의 수만큼 왕복이 두 배가 됩니다.
         state = await self._deps.repository.find_state_by_note_id(candidate.note_id)
         if is_reawakened(candidate, state):
-            # 새 회의가 시작하는 길과 같이 이어 봅니다.
             state = replace(
                 state, progress=await self._deps.repository.update_lane_active(candidate.note_id)
             )
@@ -566,8 +539,10 @@ class LiveDispatchService:
     async def _confirm_ended(
         self, note_id: Tsid, progress: LiveProgressDto | None, timings: DispatchTimings
     ) -> DispatchNoteReport | None:
-        """경계를 저장했는데 목록은 안 끝났다고 합니다. 잠금 밖에서 읽은 낡은 목록인지 서버 회귀인지
-        정본 `/transcript` 로 가립니다. 정본도 안 끝났다고 하면 계약 위반이라 lane 을 세웁니다."""
+        """경계를 저장했는데 목록이 끝나지 않았다고 하면 정본 `/transcript` 로 확인합니다.
+
+        정본도 끝나지 않았다고 하면 계약 위반이라 lane 을 세웁니다.
+        """
         progress = progress or LiveProgressDto(note_id, 0, None)
         try:
             with timings.measure("segments_fetch_ms", self._monotonic):
@@ -582,15 +557,17 @@ class LiveDispatchService:
         return None
 
     def _track_open(self, attempt: AttemptDto, outcome: DispatchExecutionReport | None) -> None:
-        """이 인스턴스가 열어 둔 시도를 기억합니다. 다음 tick 이 오래되기를 기다리지 않고 서버에 되묻습니다."""
+        """이 인스턴스가 열어 둔 시도를 기억합니다."""
         if outcome is None or outcome.attempt_status is not AttemptStatus.STARTED:
             self._left_open.pop(attempt.note_id, None)
             return
         self._left_open[attempt.note_id] = outcome.open_run_key or attempt.run_key
 
     def _held_elsewhere(self, attempt: AttemptDto | None) -> bool:
-        """다른 태스크가 이 회의의 시도를 열고 처리 중인가입니다. 오래된 열린 시도는 죽은 태스크의 것이고,
-        이 인스턴스가 열어 두고 온 시도는 남의 것이 아닙니다."""
+        """다른 태스크가 이 회의의 시도를 열고 처리 중인지 봅니다.
+
+        오래된 열린 시도와 이 인스턴스가 열어 둔 시도는 남의 것으로 보지 않습니다.
+        """
         return (
             attempt is not None
             and self._left_open.get(attempt.note_id) != attempt.run_key
@@ -599,7 +576,7 @@ class LiveDispatchService:
 
     @staticmethod
     def _missed(note_id: Tsid, reason: str) -> DispatchNoteReport:
-        """다른 태스크가 처리 중이라 멈춘 자리입니다. 오류가 아니라 결과입니다."""
+        """다른 태스크가 처리 중이라 멈춘 회의의 보고를 만듭니다."""
         logger.info(
             "다른 태스크가 처리 중인 회의라 건너뜁니다: note_id=%s reason=%s", note_id, reason
         )
@@ -618,7 +595,7 @@ class LiveDispatchService:
 
 
 def _cancelled_from_outside() -> bool:
-    """이 태스크를 바깥(종료·자리 닫기)이 취소했나입니다. 안에서 새어 나온 취소와 가릅니다."""
+    """이 태스크를 바깥(종료·자리 닫기)에서 취소했는지 봅니다."""
     task = asyncio.current_task()
     return task is not None and task.cancelling() > 0
 

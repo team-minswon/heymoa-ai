@@ -15,7 +15,7 @@ __all__ = ["pair_links_from", "link_from_answers", "latest_same_meeting_links"]
 def pair_links_from(
     batch: RelationPairsDto, answers: Sequence[LinkAnswerDraftDto]
 ) -> tuple[MeetingLinkDto, ...]:
-    """새 쌍 판정의 조건표를 적용하며 같은 쌍의 답은 첫 번째만 읽습니다."""
+    """새 쌍 판정에 조건표를 적용합니다. 같은 쌍의 답은 첫 번째만 읽습니다."""
     seen: set[int] = set()
     links = []
     for answer in answers:
@@ -52,7 +52,7 @@ def link_from_answers(pair: RelationPairDto, answer: LinkAnswerDraftDto) -> Meet
 def latest_same_meeting_links(
     inputs: MeetingInputDto, links: Sequence[MeetingLinkDto]
 ) -> tuple[MeetingLinkDto, ...]:
-    """뒤 명제마다 강한 관계를 우선하고 같은 강도에서는 마지막에 다룬 하나를 남깁니다."""
+    """뒤 명제마다 강한 관계를 앞세우고, 같은 강도면 마지막에 다룬 하나를 남깁니다."""
     timeline = ProposalTimeline.of(inputs)
     best: dict[ProposalReferenceDto, tuple[tuple[bool, float, float, Tsid], MeetingLinkDto]] = {}
     for link in links:

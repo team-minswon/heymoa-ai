@@ -1,8 +1,4 @@
-"""턴 하나짜리 조회 창구. HTTP도 LangGraph도 모릅니다.
-
-같은 자원을 한 번만 당기고 턴이 끝나면 통째로 버리는 것이 전부입니다. 실제로
-어디서 당기는지는 감싼 `ContextSource`가 압니다.
-"""
+"""턴 하나 동안만 쓰는 조회 창구를 담습니다."""
 
 import asyncio
 from collections.abc import AsyncGenerator, Awaitable, Callable
@@ -23,10 +19,7 @@ __all__ = ["TurnScopedContext", "TurnScopedContexts"]
 
 
 class TurnScopedContexts(TurnContext):
-    """턴마다 새 창구를 내주고 나갈 때 닫습니다.
-
-    수명 관리를 여기 모아서 부르는 쪽(agent)이 `aclose`를 챌 필요가 없게 합니다.
-    """
+    """턴마다 새 창구를 내주고 턴이 끝나면 닫습니다."""
 
     def __init__(self, source: ContextSource) -> None:
         self._source = source
@@ -41,10 +34,7 @@ class TurnScopedContexts(TurnContext):
 
 
 class TurnScopedContext(ContextSource):
-    """한 턴짜리입니다. 같은 자원은 한 번만 당기고, 턴이 끝나면 통째로 버립니다.
-
-    조립과 도구가 같은 것을 두세 번 당기지 않게 하고, 같은 경계를 보게 합니다.
-    """
+    """같은 자원은 한 턴에 한 번만 당기고, 턴이 끝나면 통째로 버립니다."""
 
     def __init__(self, source: ContextSource, reads: asyncio.Semaphore) -> None:
         self._source = source
@@ -58,7 +48,6 @@ class TurnScopedContext(ContextSource):
         self._proposals: dict[str, asyncio.Task[NoteProposalsDto]] = {}
 
     async def note(self, note_id: str) -> NoteSnapshotDto:
-        # shield는 기다리던 한쪽이 취소돼도 나머지의 조회를 살리려는 것입니다.
         if note_id not in self._notes:
             self._notes[note_id] = asyncio.ensure_future(
                 self._bounded(lambda: self._source.note(note_id))
@@ -97,7 +86,7 @@ class TurnScopedContext(ContextSource):
         return await asyncio.shield(self._recent_lines[key])
 
     async def read_proposals(self, note_id: str) -> NoteProposalsDto:
-        """같은 회의의 피드는 한 턴에 한 번만 읽습니다. 명제를 여럿 읽어도 피드를 처음부터 다시 읽지 않습니다."""
+        """같은 회의의 피드는 한 턴에 한 번만 읽고 명제를 찾습니다."""
         if note_id not in self._proposals:
             self._proposals[note_id] = asyncio.ensure_future(
                 self._bounded(lambda: self._source.read_proposals(note_id))
@@ -112,8 +101,7 @@ class TurnScopedContext(ContextSource):
             return await read()
 
     async def aclose(self) -> None:
-        """턴이 끝나면 부릅니다. 안 부르면 취소된 턴의 조회가 혼자 남아 계속 돕니다."""
-        # 취소하고 비우기만 하니 무엇을 조회하던 것인지는 안 봅니다.
+        """턴이 끝나면 남은 조회를 거둡니다."""
         pending: list[asyncio.Task[Any]] = [
             *self._notes.values(),
             *self._summaries.values(),

@@ -17,17 +17,14 @@ _REMEMBERED_NOTES = 64
 
 
 class TranscriptTexts:
-    """회의마다 확정 전사를 sequence → 본문으로 기억하고, 다음에는 마지막으로 읽은 뒤만 이어 읽습니다.
-
-    확정마다 전사 전체를 다시 받으면 회의 길이에 비례해 커집니다. 확정 전사는 바뀌지 않아 이어 읽어도 됩니다.
-    """
+    """회의마다 확정 전사를 sequence → 본문으로 기억하고, 다음에는 마지막으로 읽은 뒤부터 이어 읽습니다."""
 
     def __init__(self, source: LiveSource) -> None:
         self._source = source
         self._texts: OrderedDict[Tsid, dict[int, str]] = OrderedDict()
 
     async def load_texts(self, note_id: Tsid, sequence: int) -> Mapping[int, str]:
-        """`sequence` 까지의 확정 전사(sequence → 본문)입니다."""
+        """`sequence` 까지의 확정 전사(sequence → 본문)를 읽습니다."""
         texts = self._texts.pop(note_id, {})
         after = max(texts, default=0)
         while after < sequence:
@@ -35,7 +32,7 @@ class TranscriptTexts:
             if not page.segments:
                 break
             texts |= {s.sequence: s.text for s in page.segments}
-            if max(texts) <= after:  # 앞으로 나아가지 않는 쪽이면 같은 쪽을 다시 받으므로 멈춥니다
+            if max(texts) <= after:
                 break
             after = max(texts)
         self._texts[note_id] = texts
@@ -47,7 +44,7 @@ class TranscriptTexts:
 async def load_live_proposals(
     runs: LiveRuns, texts: TranscriptTexts, note: DueNoteDto
 ) -> tuple[SettleProposalDto, ...]:
-    """열린 명제와 각 명제의 마지막 근거 발화입니다. 옛 실시간 안건 명제(`AGENDA`)는 넣지 않습니다."""
+    """열린 명제와 각 명제의 마지막 근거 발화를 읽습니다. 옛 실시간 안건 명제(`AGENDA`)는 뺍니다."""
     proposals, _ = await load_live_inputs(runs, texts, note)
     return proposals
 

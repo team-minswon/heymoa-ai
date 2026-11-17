@@ -1,4 +1,4 @@
-"""프로젝트 관계와 회의 연결, 두 판정 결과를 관계 영역 하나로 합치는 규칙입니다."""
+"""프로젝트 관계와 회의 연결, 두 판정 결과를 관계 영역 하나로 합칩니다."""
 
 from collections.abc import Callable
 
@@ -23,11 +23,11 @@ def merge_relation_outcomes(
     meeting: RelationCallResultDto | RegionFailureDto,
     new_version: Callable[[], Tsid],
 ) -> RegionSuccessDto[RelationResultDto] | RegionFailureDto:
-    """둘을 합칩니다. 순서대로 봅니다.
+    """두 판정 결과를 다음 순서로 합칩니다.
 
     1. 어느 쪽이든 제공사 차단이면 그것이 결과입니다.
     2. 실패한 쪽은 실패 호출 하나로 셉니다.
-    3. 실패가 있는데 끝까지 판정한 호출이 하나도 없으면 영역 실패입니다. 앞선 실패를 그대로 냅니다.
+    3. 실패가 있는데 끝까지 판정한 호출이 하나도 없으면 앞선 실패로 영역 실패입니다.
     4. 그 밖에는 강한 관계와 이어짐을 각자의 칸에 둡니다. 판은 프로젝트 쪽 것을 쓰고, 없을 때만 새로 뽑습니다.
     """
     for side in (project, meeting):
