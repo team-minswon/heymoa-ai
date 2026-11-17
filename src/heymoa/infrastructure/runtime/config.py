@@ -1,6 +1,7 @@
 from dataclasses import dataclass, field
 
 from heymoa.infrastructure.config.settings import (
+    LANE_NAMES,
     AwsSettings,
     ChatSettings,
     DatabaseSettings,
@@ -12,7 +13,7 @@ from heymoa.infrastructure.config.settings import (
     RuntimeSettings,
     ServerSettings,
     StreamSettings,
-    lane_names,
+    enabled_lanes,
 )
 
 __all__ = ["Settings"]
@@ -36,16 +37,23 @@ class Settings:
     """lane 마다 하나씩 둡니다. lane 은 자기 설정만 읽습니다."""
 
     def enables(self, lane: str) -> bool:
-        """이 프로세스가 그 lane 을 돌리는지 판정합니다. `ENABLED_LANES` 가 있으면 그것을, 없으면 lane 스위치를 따릅니다."""
-        chosen = lane_names(self.runtime.enabled_lanes)
-        if chosen:
-            return lane in chosen
-        return {
-            "chat": True,
-            "meeting_analysis": self.meeting_analysis.enabled,
-            "live": self.live.enabled,
-            "deletion": self.deletion.enabled,
-        }[lane]
+        """이 프로세스가 그 lane 을 돌리는지 판정합니다.
+
+        Raises:
+            KeyError: 모르는 lane 이름일 때입니다.
+        """
+        if lane not in LANE_NAMES:
+            raise KeyError(lane)
+        return lane in self.enabled_lanes()
+
+    def enabled_lanes(self) -> tuple[str, ...]:
+        """이 프로세스가 돌리는 lane 이름을 이름순으로 돌려줍니다."""
+        return enabled_lanes(
+            runtime=self.runtime,
+            meeting_analysis=self.meeting_analysis,
+            live=self.live,
+            deletion=self.deletion,
+        )
 
     @classmethod
     def from_env(cls) -> "Settings":

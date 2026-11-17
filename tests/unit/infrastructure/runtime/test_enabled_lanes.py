@@ -90,3 +90,13 @@ def test_백그라운드만_도는_프로세스는_헬스_체크만_엽니다() 
     served = _serve("meeting_analysis,live,deletion")
 
     assert ("chat" in served["loaded"], served["paths"]) == (False, ["/health"])  # type: ignore[operator]
+
+
+def test_켠_lane_목록은_이름순입니다() -> None:
+    """resource 속성과 기동 로그가 설정의 적은 순서와 상관없이 같은 값이 되게 합니다."""
+    assert _settings("live,chat").enabled_lanes() == ("chat", "live")
+
+
+def test_모르는_lane_이름을_물으면_KeyError_입니다() -> None:
+    with pytest.raises(KeyError):
+        _settings().enables("unknown")
