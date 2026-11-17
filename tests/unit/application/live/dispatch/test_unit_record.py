@@ -128,3 +128,45 @@ async def test_기록에_자체_상한을_겁니다() -> None:
         AttemptStatus.PROCESSED,
         "TimeoutError",
     )
+
+
+def _open_attempt_repository() -> FakeLiveProgresses:
+    return FakeLiveProgresses(None, {NOTE: _attempt()})
+
+
+async def test_회수로_적용을_확인하면_그_구간을_표준_단위로_남깁니다() -> None:
+    units = _RecordingUnits()
+    runs = _ScriptedRuns(
+        snapshots=[_batched_snapshot()], recoveries=[ApplyResultDto(ApplyStatus.APPLIED)]
+    )
+
+    await _service(runs=runs, units=units, repository=_open_attempt_repository()).tick()
+
+    assert [(unit.run_key, unit.segments[0].segment_id) for unit in units.recorded] == [
+        (RUN.to_string(), SEGMENT)
+    ]
+
+
+async def test_회수가_거절이면_표준_단위를_안_남깁니다() -> None:
+    units = _RecordingUnits()
+    runs = _ScriptedRuns(
+        snapshots=[_batched_snapshot()], recoveries=[ApplyResultDto(ApplyStatus.REJECTED_INVALID)]
+    )
+
+    await _service(runs=runs, units=units, repository=_open_attempt_repository()).tick()
+
+    assert units.recorded == []
+
+
+async def test_회수_뒤_구간을_못_읽어도_시도는_처리로_닫고_실패를_보고합니다() -> None:
+    runs = _ScriptedRuns(
+        snapshots=[RuntimeError("server 가 답하지 않습니다")],
+        recoveries=[ApplyResultDto(ApplyStatus.APPLIED)],
+    )
+
+    report = await _service(runs=runs, repository=_open_attempt_repository()).tick()
+
+    assert (report.notes[0].attempt_status, report.notes[0].unit_record_error_type) == (
+        AttemptStatus.PROCESSED,
+        "RuntimeError",
+    )

@@ -170,8 +170,14 @@ class AttemptExecutor:
             return DispatchExecutionReport(AttemptStatus.STARTED, error_type=_RUN_IN_PROGRESS)
         if result is None:
             return await self._fail(attempt, INTERRUPTED)
+        unit_record_failure = None
+        if result.status.is_applied:
+            with timings.measure("unit_record_ms", self._monotonic):
+                unit_record_failure = await self._record_recovered_batch(attempt)
         status = await self._log.applied(attempt, result)
-        report = DispatchExecutionReport(status, error_type=result.rejection)
+        report = DispatchExecutionReport(
+            status, error_type=result.rejection, unit_record_error_type=unit_record_failure
+        )
         return await self._closer.close_failed(attempt, report)
 
     async def _screen(
@@ -346,6 +352,22 @@ class AttemptExecutor:
             return await self._writer.write(snapshot, result)
         except Exception as error:
             raise LiveContractError("apply 요청을 만들지 못했습니다") from error
+
+    async def _record_recovered_batch(self, attempt: AttemptDto) -> str | None:
+        """회수로 적용을 확인한 구간을 server 에서 다시 읽어 표준 단위로 남깁니다.
+
+        Returns:
+            읽기나 기록이 실패했으면 그 예외 유형, 아니면 `None` 입니다.
+        """
+        try:
+            snapshot = await self._runs.load_batch_snapshot(
+                attempt.note_id,
+                from_sequence=attempt.from_sequence,
+                to_sequence=attempt.to_sequence,
+            )
+        except Exception as error:  # noqa: BLE001
+            return _name(error)
+        return await self._record_batch(snapshot, attempt)
 
     async def _record_batch(self, snapshot: LiveSnapshotDto, attempt: AttemptDto) -> str | None:
         """적용된 구간을 표준 단위로 남깁니다. 실패해도 cycle 은 계속 돕니다.
