@@ -76,15 +76,16 @@ async def test_대기자_하나가_취소돼도_다른_대기자는_값을_받�
 async def test_취소하고_비우기_전에_들어온_조회는_새로_읽지_않습니다() -> None:
     memo = TurnMemo[str, int]()
     loads: list[str] = []
+    started = asyncio.Event()
 
     async def load() -> int:
         loads.append("read")
+        started.set()
         await asyncio.sleep(10)
         return 1
 
     first = asyncio.ensure_future(memo.get("a", load))
-    while not loads:
-        await asyncio.sleep(0)
+    await started.wait()
     pending = memo.cancel()
 
     with pytest.raises(asyncio.CancelledError):
