@@ -29,11 +29,7 @@ __all__ = ["GraphRetriever", "rank_neighbors"]
 def rank_neighbors(
     neighbors: Sequence[ApprovedReferenceDto], axes: Sequence[KnowledgeScoreDto]
 ) -> list[ApprovedReferenceDto]:
-    """이웃을 찾는 것과 뜻이 가까운 순서로 정렬합니다.
-
-    가까움은 의미 축 하나입니다. 의미 축이 없는 이웃(색인에 없거나, revision 이 달라 다른 판이거나,
-    임베딩 전)은 버리지 않고 뒤에 받은 순서로 둡니다. 같은 값이면 받은 순서입니다.
-    """
+    """이웃을 찾는 것과 뜻이 가까운 순서로 정렬합니다. 의미 축이 없는 이웃은 받은 순서대로 뒤에 둡니다."""
     semantic = {each.reference: each.semantic for each in axes if each.semantic is not None}
     measured = sorted(
         (each for each in neighbors if each in semantic), key=lambda each: -semantic[each]
@@ -42,10 +38,10 @@ def rank_neighbors(
 
 
 class GraphRetriever:
-    """시작 항목에서 frontier 를 순차 확장합니다. 요청이 승인 버전을 고정했으면 그 버전 안에서만 읽습니다.
+    """시작 항목에서 frontier 를 차례로 넓혀 관계 그래프를 읽습니다.
 
-    항목 ID/revision 이 방문 키, 관계 ID 가 중복 제거 키입니다. 재방문 확장은 막되 순환·합류
-    관계는 지우지 않습니다. 실패·취소·버전 충돌은 예외로 올리고 부분 결과를 만들지 않습니다.
+    요청이 승인 버전을 고정했으면 그 버전 안에서만 읽습니다. 실패·취소·버전 충돌은 예외로 올리고
+    부분 결과를 만들지 않습니다.
     """
 
     def __init__(
@@ -62,11 +58,7 @@ class GraphRetriever:
     async def traverse(
         self, reader: KnowledgeReaderDto, request: GraphTraversalDto
     ) -> TraversalResultDto:
-        """요청 깊이가 정책 상한을 넘으면 거절하지 않고 상한까지 읽습니다.
-
-        부르는 쪽은 자기가 요청한 깊이를 알고 결과의 `DEPTH_LIMIT` 과 `depth` 를 보므로,
-        잘렸다는 사실을 사용자에게 적을 수 있습니다. 거절하면 그 왕복만큼 답이 늦습니다.
-        """
+        """시작 항목에서 관계 그래프를 읽습니다. 요청 깊이가 정책 상한을 넘으면 상한까지만 읽습니다."""
         progress = _TraversalProgress(request, self._policy, self._monotonic)
         while progress.has_pending_read:
             limit = progress.exceeded_limit()
@@ -82,18 +74,7 @@ class GraphRetriever:
 
 
 class _TraversalProgress:
-    """탐색 하나의 진행 상태입니다. 무엇을 다음에 읽고 언제 멈추는지가 전부 여기 있습니다.
-
-    한 단계의 frontier 는 조각(chunk) 줄로 읽습니다. 서버가 상한에 잘라 알리면 그 조각을 반으로
-    갈라 줄 앞에 되돌려 놓습니다 — 이어 읽기 커서가 없어서 좁혀서 다시 읽는 것이 계약입니다.
-    조각 하나가 항목 하나인데도 잘리면 더 줄일 수 없어 받은 만큼만 싣고 관계 상한으로 멈춥니다.
-    단계는 처음부터 `max_frontier` 이하의 조각으로 나눠 둡니다. 서버가 요청 예산을 넘었다고
-    거절해도(`INVALID_REQUEST`) 같은 방식으로 갈라 다시 읽습니다 — 서버 상한이 정책보다 줄었을 때의
-    안전망입니다.
-    읽기 하나가 조회 하나이므로 조회·시간 예산은 조각마다 봅니다.
-
-    이 서비스 밖에서 부르지 않는 상태라 같은 파일에 둡니다.
-    """
+    """탐색 하나의 진행 상태를 들고, 다음에 무엇을 읽고 언제 멈출지 정합니다."""
 
     def __init__(
         self,
@@ -124,7 +105,7 @@ class _TraversalProgress:
 
     @property
     def has_pending_read(self) -> bool:
-        """이 단계에 아직 안 읽은 조각이 있습니다. 단계가 끝나면 다음 단계의 조각으로 채웁니다."""
+        """이 단계에 아직 안 읽은 조각이 있는지 봅니다. 단계가 끝나면 다음 단계의 조각으로 채웁니다."""
         return bool(self._chunks)
 
     def build_query(self) -> FrontierReadDto:
@@ -160,11 +141,8 @@ class _TraversalProgress:
     def narrow_rejected(self, error: KnowledgeReadError) -> None:
         """서버가 요청 예산 초과로 거절한 조각을 반으로 갈라 다시 읽습니다.
 
-        서버는 예산 초과를 다른 형식 오류와 같은 `BAD_REQUEST` 로 답해서 둘을 가를 수 없습니다.
-        항목 하나짜리 조각까지 거절되면 예산 탓이 아니므로 그대로 올립니다. 거절 뒤 읽기가 하나도
-        받아들여지기 전에 다른 상한에 닿아도 이 거절을 올립니다 — 형식 오류일 수 있는 거절을
-        부분 결과로 덮지 않습니다. 거절된 조각의 항목이 전부 다시 읽힐 때까지 거절을 들고 있습니다.
-        반쪽 하나만 받아들여져도 나머지 반쪽에 형식 오류가 남아 있을 수 있습니다.
+        항목 하나짜리 조각까지 거절되거나, 거절 뒤 읽기가 받아들여지기 전에 다른 상한에 닿으면
+        받은 거절을 그대로 올립니다.
         """
         chunk = self._chunks[0]
         if error.code is not KnowledgeReadFailure.INVALID_REQUEST or len(chunk) == 1:
@@ -176,11 +154,7 @@ class _TraversalProgress:
         self._requeue_narrower(chunk)
 
     def _requeue_narrower(self, chunk: tuple[ApprovedReferenceDto, ...]) -> None:
-        """잘린 조각을 반으로 갈라 줄 앞에 되돌립니다. 받은 앞부분은 이미 실었고 다시 읽으면 겹칩니다.
-
-        항목 하나인데도 잘리면 더 줄일 수 없습니다. 그 항목을 줄에 그대로 두어 unread 에
-        서게 하고, 관계 상한으로 멈추게 표시합니다.
-        """
+        """잘린 조각을 반으로 갈라 줄 앞에 되돌립니다. 항목 하나짜리 조각이면 관계 상한으로 멈추게 표시합니다."""
         if len(chunk) == 1:
             self._clipped = True
             self._chunks.insert(0, chunk)
@@ -218,7 +192,7 @@ class _TraversalProgress:
         return None
 
     def settled_outcome(self) -> TraversalOutcome:
-        """더 읽을 것이 없을 때의 사유입니다. 다음 단계 항목이 남았으면 깊이가 다한 것입니다."""
+        """더 읽을 것이 없을 때의 사유를 정합니다. 다음 단계 항목이 남았으면 깊이가 다한 것입니다."""
         if self._level:
             return TraversalOutcome.DEPTH_LIMIT
         return TraversalOutcome.COMPLETE if self._relations else TraversalOutcome.NO_RELATIONS
@@ -240,20 +214,20 @@ class _TraversalProgress:
         )
 
     def _unread(self) -> tuple[ApprovedReferenceDto, ...]:
-        """단계 중간이면 남은 조각과 그때까지 발견한 다음 단계, 단계 사이면 다음 단계 전부입니다."""
+        """안 읽은 항목을 고릅니다. 단계 중간이면 남은 조각과 그때까지 찾은 다음 단계, 단계 사이면 다음 단계 전부입니다."""
         if not self._chunks:
             return self._level
         pending = (reference for chunk in self._chunks for reference in chunk)
         return tuple(dict.fromkeys((*pending, *self._discovered)))
 
     def _reached_depth(self) -> int:
-        """읽기 시작한 단계 수입니다. 조각 중간에 멈춘 단계도 읽은 것으로 셉니다."""
+        """읽기 시작한 단계 수입니다. 조각 중간에 멈춘 단계도 셉니다."""
         allowed = min(self._request.depth, self._policy.max_depth)
         finished = allowed - self._levels_left
         return finished + (1 if self._level_started else 0)
 
 
 def _require_same[T](known: T, seen: T) -> None:
-    """같은 승인 버전·같은 키로 다른 본문이 오면 조회 계약 오류입니다."""
+    """같은 승인 버전·같은 키로 다른 본문이 오면 조회 계약 오류를 올립니다."""
     if known != seen:
         raise KnowledgeReadError(KnowledgeReadFailure.INVALID_RESPONSE)

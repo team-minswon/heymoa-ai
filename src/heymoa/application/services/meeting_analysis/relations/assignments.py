@@ -1,7 +1,4 @@
-"""할 일 담당·기한 판정의 발화 창 선택과 모델 초안 선별입니다.
-
-선별 결과 값은 이 선별만 만들어 함께 둡니다.
-"""
+"""할 일 담당·기한 판정의 발화 창을 고르고 모델 초안을 거릅니다."""
 
 from dataclasses import dataclass
 from datetime import date
@@ -58,7 +55,7 @@ class AssignmentScreening:
 
 
 def participant_table(inputs: MeetingInputDto) -> OrdinalTable[ParticipantAssigneeDto]:
-    """모델이 보는 참여자 번호표입니다. 렌더와 되돌리기가 같은 표를 봅니다."""
+    """모델이 보는 참여자 번호표를 만듭니다."""
     return OrdinalTable(ParticipantAssigneeDto(item.kind, item.id) for item in inputs.participants)
 
 
@@ -86,11 +83,10 @@ def select_assignment_windows(inputs: MeetingInputDto, window: int) -> Assignmen
 
 
 def screen_assignments(inputs: MeetingInputDto, drafts: AssignmentDraftsDto) -> AssignmentScreening:
-    """번호 그대로의 초안을 입력의 참조로 해석하고, 규칙을 어긴 부분만 버리거나 미정으로 돌립니다.
+    """번호로 된 초안을 입력의 참조로 해석하고, 규칙을 어긴 부분만 버리거나 미정으로 돌립니다.
 
-    출력이 할 일 번호를 받으므로 할 일이 아닌 명제의 담당·기한은 출력에 없습니다. 표 밖 번호·철회한
-    할 일·같은 할 일의 두 번째 판정은 버리고, 요청 밖 참조나 날짜가 아닌 기한은 그 담당 또는 기한만
-    미정으로 둡니다. 판정 하나 때문에 영역을 버리지 않습니다(APP-579).
+    표 밖 번호·철회한 할 일·같은 할 일의 두 번째 판정은 버리고, 요청 밖 참조나 날짜가 아닌 기한은
+    그 담당이나 기한만 미정으로 둡니다.
     """
     current = tuple(item.reference for item in _current_action_items(inputs))
     kept: dict[ProposalReferenceDto, AssignmentDto] = {}
@@ -131,11 +127,7 @@ def _judge_assignment(
 def _assignee(
     inputs: MeetingInputDto, draft: AssignmentDraftDto
 ) -> tuple[MeetingAssignee | None, str | None]:
-    """담당을 되돌립니다. 화자 정보가 없는 회의는 담당을 정하지 않습니다.
-
-    화자 분리가 없거나 실패하면 "제가 할게요"의 주인을 알 수 없어 모델이 아무 참여자에게 붙일 수
-    있습니다. 틀린 담당자가 박히는 것이 비는 것보다 나쁘므로 사람이 검토에서 고르게 둡니다(`SpeakerState`).
-    """
+    """담당 번호를 되돌립니다. 화자 정보가 없는 회의는 담당을 정하지 않습니다."""
     if draft.assignee is None:
         return None, None
     try:
@@ -148,10 +140,10 @@ def _assignee(
 
 
 def resolve_assignee(inputs: MeetingInputDto, draft: AssigneeDraftDto) -> MeetingAssignee:
-    """담당 번호를 요청의 화자·참여자 참조로 되돌립니다. 프로젝트 대비의 할 일 변경도 같은 표를 봅니다.
+    """담당 번호를 요청의 화자·참여자 참조로 되돌립니다.
 
     Raises:
-        ValueError: 두 칸을 다 채웠거나 다 비웠을 때, 표 밖 번호일 때.
+        ValueError: 두 칸을 다 채웠거나 다 비웠을 때, 표 밖 번호일 때 올립니다.
     """
     if (draft.speaker is None) == (draft.participant is None):
         raise ValueError("담당은 화자와 참여자 중 하나만 가리켜야 합니다")
@@ -174,5 +166,5 @@ def _undetermined(proposal: ProposalReferenceDto) -> AssignmentDto:
 
 
 def _current_action_items(inputs: MeetingInputDto) -> tuple[MeetingProposalDto, ...]:
-    """철회하지 않은 할 일입니다. 담당·기한은 이것들에만 붙습니다."""
+    """철회하지 않은 할 일을 고릅니다."""
     return tuple(item for item in inputs.current_items if item.kind is ProposalKind.ACTION_ITEM)

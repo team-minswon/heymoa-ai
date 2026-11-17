@@ -34,7 +34,7 @@ class DiscoveredNote:
     """`None` 이면 목록이 답하지 못한 회의라 `/transcript` 로 직접 묻습니다."""
 
     def is_open_after_boundary(self, progress: LiveProgressDto | None) -> bool:
-        """경계를 저장했는데 목록은 안 끝났다고 합니다. 걸러서 넘기면 계약 위반을 삼킵니다."""
+        """경계를 저장했는데 목록은 아직 끝나지 않았다고 하는지 봅니다."""
         return (
             progress is not None
             and progress.boundary_sequence is not None
@@ -56,7 +56,7 @@ async def discover_notes(
     repository: LiveProgressRepository,
     log: FailureLog,
 ) -> Discovery | None:
-    """이번 tick 이 볼 회의입니다 — 서버가 진행 중이라는 것과 우리 진행이 밀린 것의 합집합입니다."""
+    """이번 tick 이 볼 회의를 찾습니다. 서버가 진행 중이라는 회의와 우리 진행이 밀린 회의의 합집합입니다."""
     pending = await repository.find_pending_note_ids()
     discovered = await _discover(source, pending, log)
     if discovered is None:
@@ -74,11 +74,7 @@ async def discover_notes(
 async def _discover(
     source: LiveSource, pending: tuple[Tsid, ...], log: FailureLog
 ) -> tuple[tuple[MeetingDiscoveryDto, ...], tuple[Tsid, ...], str | None] | None:
-    """목록을 읽습니다. 모양이 어긋난 회의 줄은 버리고 그 회의를 따로 돌려줍니다.
-
-    한 회의의 줄 하나로 tick 전체를 건너뛰면 모든 회의가 멈춥니다. 버린 회의는 목록이 답하지 못한
-    회의처럼 `/transcript` 로 직접 봅니다.
-    """
+    """목록을 읽습니다. 모양이 어긋난 회의 줄은 버리고 그 회의를 따로 돌려줍니다."""
     discoveries: list[MeetingDiscoveryDto] = []
     malformed: dict[Tsid, LiveContractError] = {}
     remaining = pending

@@ -1,4 +1,4 @@
-"""도는 루프의 같은 실패를 접어 찍고, 오래 이어지면 한 번 올립니다."""
+"""도는 루프의 같은 실패를 접어 로그에 남기고, 오래 이어지면 한 번 올립니다."""
 
 import logging
 from collections import OrderedDict
@@ -41,7 +41,7 @@ class _Streak:
 
 @dataclass(frozen=True, slots=True)
 class Settled:
-    """조용해져 푼 장애 하나입니다. 마지막 실패의 종류와 이어진 실패 수·첫 실패부터 마지막까지의 초입니다."""
+    """조용해져 푼 장애 하나입니다. 마지막 실패의 종류, 이어진 실패 수, 첫 실패부터 마지막까지의 초를 담습니다."""
 
     error_type: str
     failures: int
@@ -57,11 +57,10 @@ class StreakLine:
 
 
 class FailureStreaks:
-    """키마다 이어진 실패를 세고 무엇을 찍을지 정합니다. 접기 규칙은 이 한 곳에 있습니다.
+    """키마다 이어진 실패를 세고 무엇을 찍을지 정합니다.
 
-    처음과 유형이 바뀔 때만 찍고, 첫 실패부터 60초가 지나면 ERROR 를 한 번 냅니다.
-    **풀리는 것은 부르는 쪽이 알립니다.** 성공이면 `clear`, 주기 대상에서 빠진 키는
-    `retain` — 빠진 동안은 실패한 것이 아니라서 돌아온 뒤의 실패는 새로 셉니다.
+    처음과 유형이 바뀔 때만 찍고, 첫 실패부터 60초가 지나면 ERROR 를 한 번 냅니다. 성공이면 부르는 쪽이
+    `clear` 를, 주기 대상에서 빠진 키는 `retain` 을 부릅니다.
     """
 
     def __init__(
@@ -77,7 +76,11 @@ class FailureStreaks:
         self._streaks: OrderedDict[str, _Streak] = OrderedDict()
 
     def count_failure(self, key: str, error: Exception) -> StreakLine | None:
-        """실패 하나를 세고, 찍어야 하면 그 수준을 돌려줍니다. 접을 실패면 `None` 입니다."""
+        """실패 하나를 셉니다.
+
+        Returns:
+            찍어야 하면 그 수준이고, 접을 실패면 `None` 입니다.
+        """
         now = self._monotonic()
         error_type = type(error)
         streak = self._streaks.get(key)
@@ -101,14 +104,19 @@ class FailureStreaks:
         return StreakLine(level)
 
     def clear(self, key: str) -> int:
-        """키의 실패를 풀고 이어졌던 실패 수를 돌려줍니다. 실패 중이 아니었으면 0 입니다."""
+        """키의 실패를 풉니다.
+
+        Returns:
+            이어졌던 실패 수입니다. 실패 중이 아니었으면 0 입니다.
+        """
         streak = self._streaks.pop(key, None)
         return 0 if streak is None else streak.failures
 
     def settle(self, key: str, *, quiet_seconds: float) -> Settled | None:
-        """`quiet_seconds` 동안 실패가 없었으면 키를 풀고 그 장애를 돌려줍니다. 아니면 None 입니다.
+        """`quiet_seconds` 동안 실패가 없었으면 키를 풉니다.
 
-        성공 한 번에 풀지 않아, 실패와 성공이 번갈아 오는 동안은 한 장애로 접힙니다.
+        Returns:
+            푼 장애입니다. 아직 풀 때가 아니면 None 입니다.
         """
         streak = self._streaks.get(key)
         if streak is None or self._monotonic() - streak.last < quiet_seconds:
@@ -122,7 +130,6 @@ class FailureStreaks:
             del self._streaks[key]
 
     def _evict(self) -> None:
-        # 밀려난 키는 다음 실패를 새 실패로 냅니다. 상한만큼 회의가 동시에 실패하는 규모에선 승격도 못 합니다.
         while self._max_keys is not None and len(self._streaks) > self._max_keys:
             self._streaks.popitem(last=False)
 
@@ -170,7 +177,7 @@ class RepeatedFailureLog:
 
 
 def _describe_cause(error: Exception) -> str:
-    """상태 코드나 감싼 예외의 이름만 냅니다. 메시지는 사용자 글이나 SQL 값을 실을 수 있습니다."""
+    """상태 코드나 감싼 예외의 이름만 냅니다. 메시지는 싣지 않습니다."""
     if isinstance(error, LiveContextError) and error.status is not None:
         return f"status={error.status}"
     cause = error.__cause__

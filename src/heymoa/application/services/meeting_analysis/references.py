@@ -35,7 +35,7 @@ _KIND_BY_PREFIX = {prefix: kind for kind, prefix in KIND_PREFIXES.items()}
 def proposal_tables(
     inputs: MeetingInputDto,
 ) -> dict[ProposalKind, OrdinalTable[ProposalReferenceDto]]:
-    """종류마다 하나씩, 원본 순서대로 매긴 명제 번호표입니다. 렌더와 되돌리기가 같은 표를 봅니다."""
+    """종류마다 하나씩, 원본 순서대로 매긴 명제 번호표를 만듭니다."""
     tables = {
         kind: OrdinalTable[ProposalReferenceDto](prefix=prefix)
         for kind, prefix in KIND_PREFIXES.items()
@@ -49,7 +49,7 @@ def resolve_label(inputs: MeetingInputDto, label: str) -> ProposalReferenceDto:
     """`D1` 같은 라벨을 입력의 명제 참조로 되돌립니다. 종류 글자가 표를 고르고 번호가 항목을 고릅니다.
 
     Raises:
-        ValueError: 종류 글자가 없거나 그 표에 없는 번호일 때.
+        ValueError: 종류 글자가 없거나 그 표에 없는 번호일 때 올립니다.
     """
     kind = _KIND_BY_PREFIX.get(label[:1].upper()) if label else None
     if kind is None:
@@ -57,17 +57,16 @@ def resolve_label(inputs: MeetingInputDto, label: str) -> ProposalReferenceDto:
     table = proposal_tables(inputs)[kind]
     found = table.item_at(label)
     if found is None:
-        # 라벨은 모델이 지은 글자라 로그 한 줄을 넘지 않게 자릅니다.
         raise ValueError(f"명제 {label[:12]} 이 모델 입력에 없습니다({kind} {len(table)}개)")
     return found
 
 
 def resolve_slot(inputs: MeetingInputDto, kind: ProposalKind, number: int) -> ProposalReferenceDto:
-    """종류가 정해진 칸의 번호를 그 종류 표에서 되돌립니다. 다른 종류의 명제는 여기로 못 옵니다."""
+    """종류가 정해진 칸의 번호를 그 종류 표에서 되돌립니다."""
     return proposal_tables(inputs)[kind].require_item(number, "명제")
 
 
 def resolve_citations(inputs: MeetingInputDto, numbers: tuple[int, ...]) -> tuple[Tsid, ...]:
-    """같은 번호를 두 번 낸 것은 한 번으로 합칩니다. server 가 근거 중복을 콜백 전체의 계약 위반으로 거절합니다."""
+    """인용 번호를 명제 참조로 되돌립니다. 같은 번호를 두 번 냈으면 한 번으로 합칩니다."""
     table = inputs.utterance_numbers()
     return tuple(dict.fromkeys(table.require_item(number, "근거") for number in numbers))

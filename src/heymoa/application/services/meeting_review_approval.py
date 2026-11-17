@@ -1,7 +1,4 @@
-"""server 가 회의 검토를 확정했다는 `MEETING_REVIEW_APPROVED` 를 받아 두 색인을 따라잡습니다 (APP-1462).
-
-지식 색인(프로젝트에 반영한 항목)과 회의록 항목 색인(회의록에만 남긴 항목)을 사건의 승인 판까지 따라잡습니다.
-"""
+"""server 의 `MEETING_REVIEW_APPROVED` 를 받아 지식 색인과 회의록 항목 색인을 승인 판까지 따라잡습니다."""
 
 import logging
 from collections.abc import Callable
@@ -37,10 +34,7 @@ class MeetingReviewApprovedHandler:
         self._clock = clock
 
     async def __call__(self, approval: MeetingReviewApprovedDto) -> None:
-        """한 축이 실패해도 다른 축은 따라잡습니다. 다시 받아야 하는 실패가 있으면 둘 다 끝난 뒤 던집니다.
-        두 축은 판 비교로 멱등이라 같은
-               사건을 다시 받아도 결과가 같습니다.
-        """
+        """두 색인을 따라잡습니다. 한 축이 실패해도 다른 축은 따라잡고, 다시 받아야 하는 실패는 둘 다 끝난 뒤 올립니다."""
         reader = KnowledgeReaderDto(approval.workspace_id, approval.approved_by)
         outcomes: dict[str, str] = {}
         failure: Exception | None = None

@@ -1,7 +1,7 @@
-"""이미 있는 관계를 다시 판정합니다. 재확인 대기를 소화하거나 회의 끝에 전사 전체로 다시 봅니다.
+"""이미 있는 관계를 다시 판정합니다. 재확인 대기를 처리하거나 회의 끝에 전사 전체로 다시 봅니다.
 
-관계 하나를 후보 하나짜리 질문으로 다시 물어, 그 후보를 고르면 유지로 봅니다. 새 관계는 여기서
-만들지 않습니다(D8). 사람이 승인한 관계는 AI가 다르게 볼 때만 차이를 남깁니다(D4).
+관계 하나를 후보 하나짜리 질문으로 다시 물어, 그 후보를 고르면 유지로 봅니다. 사람이 승인한 관계는
+AI 가 다르게 볼 때만 차이를 남깁니다.
 """
 
 from collections.abc import Callable, Mapping, Sequence
@@ -105,5 +105,5 @@ class RelationRejudgeService:
 
 
 def _is_present(edge: RelationEdgeVo, request: RejudgeRequest) -> bool:
-    """두 끝점이 지금 있는 명제일 때만 묻습니다. 사라진 끝점은 끝점 반응이 무효로 만듭니다."""
+    """두 끝점이 지금 있는 명제인지 봅니다."""
     return edge.source in request.kinds and edge.target in request.kinds

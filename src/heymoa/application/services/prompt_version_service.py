@@ -19,9 +19,7 @@ class PromptVersionService:
     async def activate_prompts(
         self, prompts: Mapping[str, str], deploy_commit: str
     ) -> Sequence[str]:
-        """yml 의 이름을 모두 한 트랜잭션으로 등록하고 활성화합니다.
-
-        같은 yml 로 다시 돌려도 아무것도 바뀌지 않습니다. yml 에서 빠진 이름은 건드리지 않습니다.
+        """yml 의 이름을 모두 한 트랜잭션으로 등록하고 활성화합니다. yml 에서 빠진 이름은 건드리지 않습니다.
 
         Returns:
             활성 버전이 바뀐 이름입니다.

@@ -1,15 +1,4 @@
-"""한 회의의 cycle 하나를 끝까지 돌립니다 — 스냅숏 → 색인 → 분류 → 요청 쓰기 → 적용 → 기록 → 관계 신호.
-
-**쪼개는 선(250줄)을 넘겼는데 안 쪼갭니다.** 스냅숏부터 색인까지가 한 시도의 순서이고,
-단계마다의 부가 기록(전사 단위·색인)이 그 순서의 끝에 붙어 있어 가르면 순서가 파일 둘에
-걸쳐 읽힙니다. 부가 기록 하나가 자기 이유로 바뀌기 시작하면 그때 가릅니다.
-
-색인은 cycle 이 직접 씁니다. 서버 스냅숏이 명제의 정본이라 cycle 머리에서 그것을 넣고,
-회의의 마지막 배치 뒤에는 한 번 더 읽어 마지막 명제까지 넣습니다. 따로 도는 피드 루프는 없습니다.
-
-마감은 모델 호출에만 겁니다. 쓰기는 끝까지 갑니다. 프로세스가 도중에 죽으면 시도가
-`STARTED` 로 남고, 다음 tick 이 서버에 결과를 되물어 닫습니다.
-"""
+"""한 회의의 cycle 하나를 스냅숏 → 색인 → 분류 → 요청 쓰기 → 적용 → 기록 → 관계 신호 순서로 끝까지 돌립니다."""
 
 import logging
 from collections import Counter
@@ -103,7 +92,7 @@ class AttemptExecutor:
     ) -> None:
         """Args:
         run_key_factory: 처리 불가로 닫는 run 의 열쇠를 만듭니다(`RangeCloser`).
-        context_lines: 앞 맥락으로 볼 줄 수(`LiveContextPolicy.max_context_segments`).
+        context_lines: 앞 맥락으로 볼 줄 수(`LiveContextPolicy.max_context_segments`)입니다.
             남긴 줄로 이만큼을 빠짐없이 채우면 서버에 앞 맥락을 묻지 않습니다.
         """
         self._runs = runs
@@ -130,9 +119,8 @@ class AttemptExecutor:
         """새 배치를 스냅샷부터 적용까지 돌립니다.
 
         Returns:
-            시도 상태·lane 상태·실패 유형·선별 요약을 묶은 보고서. 결과 불명이면 시도를
-            열어 둔 채 `STARTED` 로 보고하고 다음 tick 이 서버에 되묻습니다. 그 회의에 이미
-            열린 시도가 있으면(다른 태스크가 처리 중) 아무것도 안 하고 `None` 입니다.
+            시도 상태·lane 상태·실패 유형·선별 요약을 묶은 보고서입니다. 결과를 모르면 시도를
+            열어 둔 채 `STARTED` 로 보고합니다. 그 회의에 이미 열린 시도가 있으면 `None` 입니다.
         """
         opened = self._monotonic()
         if not await self._repository.save_started_attempt(attempt):
@@ -153,25 +141,22 @@ class AttemptExecutor:
             timings.until_applied_ms = max(0, round((self._monotonic() - opened) * 1000))
         except LiveUnknownApplyResultError as error:
             return DispatchExecutionReport(AttemptStatus.STARTED, error_type=_name(error))
-        except Exception as error:  # noqa: BLE001 — 사유를 로그에 남기고 다시 듭니다
+        except Exception as error:  # noqa: BLE001
             return await self._fail(attempt, error)
         except anyio.get_cancelled_exc_class():
-            # 종료로 끊겼습니다. 서버가 모르는 run 이면 닫아 두어야 다음 프로세스가 stale 을 안 기다립니다.
-            # 보낸 뒤면 결과를 몰라 열어 두고 회수가 서버에 되묻습니다.
             if not sent:
                 await let_go(partial(self._log.failed, attempt, INTERRUPTED), attempt.run_key)
             raise
         return await self._settle(attempt, snapshot, classified, result, timings)
 
     async def save_boundary(self, note_id: Tsid, boundary_sequence: int) -> LiveProgressDto:
-        """회의 종료를 처음 본 자리입니다. 경계를 저장하고 대기 칸을 당깁니다(`AttemptLog`)."""
+        """회의 종료를 처음 봤을 때 경계를 저장하고 대기 칸을 당깁니다."""
         return await self._log.record_meeting_end(note_id, boundary_sequence)
 
     async def recover_attempt(
         self, attempt: AttemptDto, timings: DispatchTimings
     ) -> DispatchExecutionReport:
-        """열린 채 남은 시도를 서버 결과로 닫습니다. 서버가 모르면 `INTERRUPTED` 로 닫고
-        다음 tick 이 같은 구간을 새 시도로 듭니다."""
+        """열린 채 남은 시도를 서버 결과로 닫습니다. 서버가 모르면 `INTERRUPTED` 로 닫습니다."""
         try:
             with timings.measure("recovery_ms", self._monotonic):
                 result = await self._runs.recover_run(
@@ -182,7 +167,6 @@ class AttemptExecutor:
         except Exception as error:  # noqa: BLE001
             return await self._fail(attempt, error)
         if result is not None and result.status is ApplyStatus.IN_PROGRESS:
-            # 서버가 이 run 을 아직 처리 중입니다. 새 run 으로 같은 구간을 들면 두 번 반영됩니다.
             return DispatchExecutionReport(AttemptStatus.STARTED, error_type=_RUN_IN_PROGRESS)
         if result is None:
             return await self._fail(attempt, INTERRUPTED)
@@ -219,17 +203,17 @@ class AttemptExecutor:
     async def _save_endpoint_changes(
         self, note_id: Tsid, changes: Sequence[ChangeDto]
     ) -> str | None:
-        """끝점 변화를 적어 둡니다. 실패하면 오류 종류이고 지표에 남습니다.
+        """기존 명제를 바꾼 변경을 끝점 변화로 적습니다.
 
-        시도는 이미 server 에 적용돼 닫혔으므로 같은 변경을 다시 적을 원본이 없습니다. 적용 전에 적으면 적용되지
-        않은 변경에 반응하게 되므로 이 자리에 둡니다. 빠진 반응은 회의 뒤 분석이 다시 봅니다.
+        Returns:
+            실패했으면 그 오류 종류, 아니면 `None` 입니다.
         """
         observed = endpoint_changes(changes)
         if self._endpoints is None or not observed:
             return None
         try:
             await self._endpoints.save_endpoint_changes(note_id, observed)
-        except Exception as error:  # noqa: BLE001 — 관계 반응을 못 적어도 분류 cycle 은 계속 돕니다
+        except Exception as error:  # noqa: BLE001
             logger.warning(
                 "끝점 변화 기록 실패: note_id=%s error_type=%s", note_id, type(error).__name__
             )
@@ -244,12 +228,7 @@ class AttemptExecutor:
         result: ApplyResultDto,
         timings: DispatchTimings,
     ) -> DispatchExecutionReport:
-        """적용된 배치를 단위로 남기고, 기존 명제를 바꾼 변경을 끝점 변화로 적은 뒤 시도를 닫습니다.
-
-        관계는 연결 워커가 따로 돌며 다음 구간에 그 변화에 반응합니다. 추출은 연결을 부르지도 기다리지도 않습니다.
-        **끝점 변화를 시도를 닫기 전에 적습니다.** 닫으면 처리 묶음 수가 늘어 연결 워커가 회의 끝 마무리를 할 수
-        있는데, 그 뒤에 적힌 변화는 닫힌 회의라 다시 보지 않습니다.
-        """
+        """적용된 배치를 단위로 남기고, 기존 명제를 바꾼 변경을 끝점 변화로 적은 뒤 시도를 닫습니다."""
         unit_record_failure = None
         endpoint_record_failure = None
         if result.status.is_applied:
@@ -275,7 +254,7 @@ class AttemptExecutor:
         return await self._closer.close_failed(attempt, report)
 
     async def _index_snapshot(self, snapshot: LiveSnapshotDto) -> str | None:
-        """스냅숏의 명제를 색인에 넣습니다. **실패해도 cycle 은 돕니다** — 선별의 한 축이 빌 뿐입니다."""
+        """스냅숏의 명제를 색인에 넣습니다. 실패해도 cycle 은 계속 돕니다."""
         try:
             await self._index.upsert_all(snapshot.note_id, snapshot.proposals)
         except Exception as error:  # noqa: BLE001
@@ -285,7 +264,7 @@ class AttemptExecutor:
     async def _fail(
         self, attempt: AttemptDto, error: BaseException | str
     ) -> DispatchExecutionReport:
-        """시도를 실패로 닫고, 더 들어도 안 풀릴 구간이면 처리 불가로 닫습니다(`RangeCloser`)."""
+        """시도를 실패로 닫고, 더 들어도 풀리지 않을 구간이면 처리 불가로 닫습니다."""
         return await self._closer.close_failed(
             attempt, await self._log.record_failure(attempt, error)
         )
@@ -301,7 +280,7 @@ class AttemptExecutor:
         return snapshot
 
     async def _read_snapshot(self, attempt: AttemptDto) -> LiveSnapshotDto:
-        """앞 맥락은 남긴 줄로 채우고 서버에는 배치와 명제만 묻습니다. 빠진 줄이 있으면 서버에 다 묻습니다."""
+        """스냅숏을 읽습니다. 앞 맥락은 남긴 줄로 채우고, 빠진 줄이 있으면 서버에 전부 묻습니다."""
         start = max(1, attempt.from_sequence - self._context_lines)
         window = await self._stored_window(attempt.note_id, start, attempt.from_sequence - 1)
         if window is None:
@@ -325,7 +304,7 @@ class AttemptExecutor:
             return ()
         try:
             lines = await self._units.find_lines(note_id, from_sequence, to_sequence)
-        except Exception:  # noqa: BLE001 — 남긴 줄을 못 읽으면 서버에 묻습니다
+        except Exception:  # noqa: BLE001
             return None
         if tuple(line.sequence for line in lines) != tuple(range(from_sequence, to_sequence + 1)):
             return None
@@ -346,10 +325,10 @@ class AttemptExecutor:
     async def _latest_result(
         self, snapshot: LiveSnapshotDto, run_key: str
     ) -> ClassificationResultDto:
-        """모델 마감 안에 나온 마지막 결과입니다. 정밀 판정이 마감에 끊기면 추출 결과로 섭니다.
+        """모델 마감 안에 나온 마지막 결과를 고릅니다. 정밀 판정이 마감에 끊기면 추출 결과를 씁니다.
 
         Raises:
-            TimeoutError: 마감까지 결과가 하나도 나오지 않았을 때.
+            TimeoutError: 마감까지 결과가 하나도 나오지 않았을 때 올립니다.
         """
         latest: ClassificationResultDto | None = None
         with anyio.move_on_after(self._lane.model_timeout_seconds):
@@ -362,20 +341,17 @@ class AttemptExecutor:
     async def _write_request(
         self, snapshot: LiveSnapshotDto, result: ClassificationResultDto
     ) -> bytes:
-        """요청 본문을 만듭니다. 여기서 깨지는 것은 우리 계약이라 lane 을 세웁니다."""
+        """요청 본문을 만듭니다. 여기서 깨지면 lane 을 세웁니다."""
         try:
             return await self._writer.write(snapshot, result)
         except Exception as error:
             raise LiveContractError("apply 요청을 만들지 못했습니다") from error
 
     async def _record_batch(self, snapshot: LiveSnapshotDto, attempt: AttemptDto) -> str | None:
-        """적용된 구간을 표준 단위로 남깁니다. **실패해도 cycle 은 계속 돕니다.**
-
-        회의가 끝난 뒤 이 행들이 chunk 커터를 대신합니다. 기록은 부가물이라 실패해도 apply
-        결과가 그대로 서고, 지표(`unit_record_error_type`)에만 남습니다.
+        """적용된 구간을 표준 단위로 남깁니다. 실패해도 cycle 은 계속 돕니다.
 
         Returns:
-            기록이 실패했으면 그 예외 유형, 아니면 `None`.
+            기록이 실패했으면 그 예외 유형, 아니면 `None` 입니다.
         """
         try:
             with anyio.fail_after(self._lane.unit_record_seconds, shield=True):
@@ -397,20 +373,19 @@ class AttemptExecutor:
                     )
                 )
             if not recorded:
-                # 삭제되었거나 분석 색인이 이미 반영된 회의의 정상 건너뜀입니다.
                 logger.info(
                     "더 이상 배치 기록이 필요하지 않아 건너뜁니다: note_id=%s", attempt.note_id
                 )
             return None
-        except Exception as error:  # noqa: BLE001 — 기록의 TimeoutError 도 같이 접습니다
+        except Exception as error:  # noqa: BLE001
             return _name(error)
 
 
 def _build_cycle_record(result: ClassificationResultDto) -> tuple[dict[str, JsonValue], str | None]:
-    """주기 기록은 관측이라 조립이 실패해도 주기를 막지 않습니다.
+    """판정 결과로 주기 기록을 조립합니다. 조립이 실패해도 주기를 막지 않습니다.
 
     Returns:
-        원장에 실을 문서와, 실패했으면 그 예외 종류.
+        원장에 실을 문서와, 실패했으면 그 예외 종류입니다.
     """
     try:
         return record_cycle(result).model_dump(mode="json"), None

@@ -1,8 +1,6 @@
-"""새 명제를 모델 밖에서 거르는 규칙입니다. 프레임워크도 서버도 없이 참인 문장만 둡니다.
+"""새 명제를 모델 밖에서 거르는 규칙을 담습니다.
 
-**답변 규칙.** 근거 발화 바로 앞이 물음이고 근거 발화 자체는 물음이 아니면, 그 명제는
-「물음에 답한 말」을 옮긴 것입니다. 실험에서 지울 명제의 49% 가 이 모양이었습니다
-(APP-600 README). 답이 결정·할 일이면 그 뒤 발화가 다시 말하므로 여기서 버려도 잃지 않습니다.
+근거 발화 바로 앞이 물음이고 근거 발화 자체는 물음이 아니면, 그 명제는 물음에 답한 말을 옮긴 것으로 봅니다.
 """
 
 from collections.abc import Mapping
@@ -34,7 +32,7 @@ def _lines_of(snapshot: LiveSnapshotDto) -> Mapping[int, UtteranceDto]:
 
 
 def answers_question(change: ChangeDto, lines: Mapping[int, UtteranceDto]) -> bool:
-    """새 명제가 물음에 답한 말을 옮긴 것인가입니다. 기존 명제를 바꾸는 변경은 안 봅니다."""
+    """새 명제가 물음에 답한 말을 옮긴 것인지 봅니다. 기존 명제를 바꾸는 변경은 보지 않습니다."""
     if change.operation is not Operation.CREATE:
         return False
     evidence = [c.utterance for c in change.citations if c.role is not CitationRole.REFERENCES]
@@ -48,7 +46,7 @@ def answers_question(change: ChangeDto, lines: Mapping[int, UtteranceDto]) -> bo
 
 @dataclass(frozen=True, slots=True)
 class Screened:
-    """거른 뒤의 결과와, 새 명제마다 판정자가 준 점수입니다. 점수는 내부 기록용입니다."""
+    """거른 뒤의 결과와, 새 명제마다 판정자가 준 점수입니다."""
 
     result: ClassificationResultDto
     scores: dict[int, float] = field(default_factory=dict)
@@ -70,8 +68,7 @@ async def screen_changes(
 ) -> Screened:
     """답변 규칙으로 거르고, 판정자가 있으면 남은 새 명제를 한 호출로 물어 문턱 아래를 버립니다.
 
-    판정 실패는 전부 통과입니다 — 거르는 단계가 명제를 잃게 두지 않습니다.
-    물음 상한을 넘어 싣지 못한 새 명제도 같은 이유로 판정 없이 통과합니다.
+    판정에 실패했거나 물음 상한을 넘어 싣지 못한 새 명제는 판정 없이 통과합니다.
     """
     lines = _lines_of(snapshot)
     kept: list[ChangeDto] = []
@@ -113,7 +110,7 @@ def _screened_kind(change: ChangeDto, policy: JudgementPolicy) -> bool:
 
 
 def _question(change: ChangeDto, policy: JudgementPolicy) -> JudgeQuestion | None:
-    """이 명제를 물을 물음입니다. 기존 명제를 바꾸거나 기준이 없는 종류면 묻지 않습니다."""
+    """이 명제에 던질 물음을 만듭니다. 기존 명제를 바꾸거나 기준이 없는 종류면 묻지 않습니다."""
     criteria = policy.criteria.get(change.kind) if change.kind is not None else None
     if change.operation is not Operation.CREATE or criteria is None:
         return None
@@ -136,7 +133,11 @@ async def _judge_new(
     lines: Mapping[int, UtteranceDto],
     changes: list[ChangeDto],
 ) -> tuple[dict[int, float], str | None, int]:
-    """판정 점수·실패 사유·상한에 잘린 물음 수를 돌려줍니다."""
+    """새 명제를 판정합니다.
+
+    Returns:
+        판정 점수, 실패 사유, 상한에 잘린 물음 수입니다.
+    """
     questioned = [(c, q) for c in changes if (q := _question(c, policy)) is not None]
     asked = questioned[: policy.max_questions_per_call]
     truncated = len(questioned) - len(asked)
@@ -151,7 +152,6 @@ async def _judge_new(
         answered = await judge.score({"transcript": transcript}, questions)
     except JudgeUnavailableError as error:
         return {}, str(error) or type(error).__name__, truncated
-    # 답이 빠진 물음은 통과로 둡니다. 거르는 단계가 명제를 잃게 두지 않습니다.
     return (
         {
             c.output_ordinal: answered[f"p{c.output_ordinal}"]

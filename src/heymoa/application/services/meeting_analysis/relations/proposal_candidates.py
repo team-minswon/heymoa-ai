@@ -16,11 +16,9 @@ __all__ = ["CandidateRanker", "accepts_relation_pair", "rank_prior_candidates"]
 
 
 class CandidateRanker:
-    """후보 묶음 하나에 대해 명제를 여럿 줄 세웁니다.
+    """후보 묶음 하나에 견줘 명제 여럿을 줄 세웁니다.
 
-    후보의 trigram 과 정규화 벡터는 처음 견줄 때 한 번만 셉니다. 명제 하나를 후보 수백과 견주므로 쌍마다
-    다시 세면 회의 하나에 이벤트 루프가 1초 가까이 멈춥니다. 견줄 명제가 없으면 세지 않고, 회의 하나를
-    처리하는 동안만 들고 있습니다. 크기는 이미 메모리에 있는 후보 본문 · 벡터에 비례합니다.
+    후보의 trigram 과 정규화 벡터는 처음 견줄 때 한 번만 셉니다.
     """
 
     def __init__(
@@ -85,7 +83,7 @@ def rank_prior_candidates(
     vectors: Mapping[str, tuple[float, ...]],
     policy: MeetingLinksPolicy,
 ) -> tuple[RelationTargetDto, ...]:
-    """명제 하나만 줄 세울 때입니다. 여럿이면 `CandidateRanker` 하나를 나눠 씁니다."""
+    """명제 하나의 앞선 후보를 줄 세웁니다. 여럿이면 `CandidateRanker` 하나를 나눠 씁니다."""
     return CandidateRanker(pool, vectors, policy).rank(proposal)
 
 
@@ -98,7 +96,7 @@ def accepts_relation_pair(source: ProposalKind, target: ProposalKind) -> bool:
 
 
 def _trigrams(text: str) -> frozenset[str]:
-    """pg_trgm 과 같은 낱말 경계입니다. 운영 검색과 T4 의 글자 축이 이 규약을 씁니다."""
+    """pg_trgm 과 같은 낱말 경계로 trigram 을 뽑습니다."""
     return frozenset(
         padded[i : i + 3]
         for word in re.findall(r"\w+", text.lower())
@@ -115,7 +113,7 @@ def _cosine(left: tuple[float, ...] | None, right: tuple[float, ...] | None) -> 
 
 
 def _unit(vector: tuple[float, ...] | None) -> tuple[float, ...] | None:
-    """정규화한 벡터입니다. 없거나 유한하지 않거나 길이가 0 이면 None 입니다."""
+    """벡터를 정규화합니다. 없거나 유한하지 않거나 길이가 0 이면 None 입니다."""
     if not vector or not all(math.isfinite(value) for value in vector):
         return None
     norm = math.hypot(*vector)
