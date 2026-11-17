@@ -5,7 +5,7 @@
 
 import pytest
 
-from heymoa.infrastructure.llm.template import slot_names
+from heymoa.infrastructure.llm.prompts.template import slot_names
 from heymoa.infrastructure.policies.loading import load_policies
 from heymoa.infrastructure.tools import default_catalog
 

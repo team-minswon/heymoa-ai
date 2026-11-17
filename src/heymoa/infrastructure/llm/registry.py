@@ -7,7 +7,7 @@ from langchain_core.callbacks import BaseCallbackHandler
 from langchain_core.language_models import BaseChatModel
 
 from heymoa.application.policies.nodes import NodeSpec
-from heymoa.infrastructure.llm import client_factory
+from heymoa.infrastructure.llm.gateway import client_factory
 
 __all__ = ["ModelRegistry"]
 

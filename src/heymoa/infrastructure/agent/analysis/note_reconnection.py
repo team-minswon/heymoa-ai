@@ -4,15 +4,15 @@ from langchain_core.exceptions import OutputParserException
 from langchain_core.messages import HumanMessage
 
 from heymoa.application.dto.note_reconnection import NoteReconnection, ReconnectionResult
-from heymoa.application.interfaces.note_reconnection import ReconnectorUnavailableError
+from heymoa.application.interfaces.deletion.note_reconnection import ReconnectorUnavailableError
 from heymoa.application.policies.meeting_analysis import MeetingAnalysisPolicy, require_input_budget
-from heymoa.infrastructure.llm.failures import FailureKind, translate
-from heymoa.infrastructure.llm.prompts import PromptSource, call_linked
+from heymoa.infrastructure.llm.gateway.failures import FailureKind, translate
+from heymoa.infrastructure.llm.prompts.source import PromptSource, call_linked
+from heymoa.infrastructure.llm.prompts.template import assemble
 from heymoa.infrastructure.llm.registry import ModelRegistry
 from heymoa.infrastructure.llm.structured import read_structured
-from heymoa.infrastructure.llm.template import assemble
 from heymoa.infrastructure.observability import ABORTED, ERROR, MODEL, OK, measure
-from heymoa.infrastructure.server.schemas.note_reconnections import (
+from heymoa.infrastructure.server.schemas.note.reconnections import (
     ReconnectionInputBody,
     ReconnectionResultBody,
 )

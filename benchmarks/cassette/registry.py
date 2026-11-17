@@ -11,9 +11,9 @@ from langchain_openai import OpenAIEmbeddings
 from heymoa.application.policies.chat import WebSearchSpec
 from heymoa.application.policies.gateway import EmbeddingSpec
 from heymoa.application.policies.nodes import NodeSpec
-from heymoa.infrastructure.llm import client_factory
 from heymoa.infrastructure.llm.embeddings import build_embeddings
-from heymoa.infrastructure.llm.prompts import PromptSource
+from heymoa.infrastructure.llm.gateway import client_factory
+from heymoa.infrastructure.llm.prompts.source import PromptSource
 from heymoa.infrastructure.llm.registry import ModelRegistry
 from heymoa.infrastructure.llm.web_search import GatewayWebSearch
 

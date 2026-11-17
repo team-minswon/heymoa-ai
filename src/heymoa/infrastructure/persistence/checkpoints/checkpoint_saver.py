@@ -20,7 +20,7 @@ from langgraph.checkpoint.serde.types import _DeltaSnapshot
 from sqlalchemy import delete, select
 from sqlalchemy.dialects.postgresql import insert
 
-from heymoa.domain.value_objects.approval import ApprovalDecision
+from heymoa.domain.value_objects.chat.approval import ApprovalDecision
 from heymoa.infrastructure.injection import Injected, component
 from heymoa.infrastructure.persistence.checkpoints.checkpoint_reads import (
     StoredCheckpoint,

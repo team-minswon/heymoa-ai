@@ -5,7 +5,7 @@ from typing import Literal, get_args
 from pydantic import BaseModel, ConfigDict, StrictInt, ValidationError
 
 from heymoa.application.services.live.precision import PrecisionJudgement, PrecisionVerdict
-from heymoa.domain.value_objects.proposal import ProposalKind
+from heymoa.domain.value_objects.proposals.proposal import ProposalKind
 
 __all__ = ["build_precision_schema", "parse_precision_output"]
 

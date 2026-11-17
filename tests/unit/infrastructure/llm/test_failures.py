@@ -10,7 +10,7 @@ import pytest
 from langchain_core.exceptions import OutputParserException
 from langchain_core.messages import AIMessage
 
-from heymoa.infrastructure.llm.failures import (
+from heymoa.infrastructure.llm.gateway.failures import (
     FailureKind,
     GatewayStreamStoppedError,
     check_blocked_output,

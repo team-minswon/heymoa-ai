@@ -12,8 +12,8 @@ import pytest
 from heymoa.application.dto.live import CitationDto, ProposalDto, UtteranceDto
 from heymoa.application.dto.live.change import ChangeDto, ChangeResultDto, DroppedDto
 from heymoa.application.identifiers.tsid import parse_tsid
-from heymoa.domain.value_objects.change import CitationRole, DropReason, Operation
-from heymoa.domain.value_objects.proposal import ProposalKind
+from heymoa.domain.value_objects.proposals.change import CitationRole, DropReason, Operation
+from heymoa.domain.value_objects.proposals.proposal import ProposalKind
 from heymoa.infrastructure.server.apply_request import JsonApplyRequestWriter, build_apply_request
 
 QUESTION = ProposalDto(

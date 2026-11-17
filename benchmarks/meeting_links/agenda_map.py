@@ -60,7 +60,7 @@ from heymoa.infrastructure.agent.analysis.meeting import build_meeting_models
 from heymoa.infrastructure.config.settings import LlmSettings
 from heymoa.infrastructure.llm.capacity import ModelCallCapacity
 from heymoa.infrastructure.llm.embeddings import GatewayTextEmbedder, build_embeddings
-from heymoa.infrastructure.llm.prompts import StaticPrompts
+from heymoa.infrastructure.llm.prompts.source import StaticPrompts
 from heymoa.infrastructure.llm.registry import ModelRegistry
 from heymoa.infrastructure.policies.loading import Policies, load_policies
 from heymoa.infrastructure.rendering.meeting_summary import SummaryPhrases

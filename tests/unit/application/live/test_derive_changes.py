@@ -16,8 +16,8 @@ from heymoa.application.dto.live import (
 from heymoa.application.interfaces.live.tokenizer import TokenCodec
 from heymoa.application.policies.classification import ClassificationPolicy
 from heymoa.application.services.live.derive_changes import Derivation, derive_changes
-from heymoa.domain.value_objects.change import CitationRole, DropReason, Operation
-from heymoa.domain.value_objects.proposal import ProposalKind, SelectionChannel
+from heymoa.domain.value_objects.proposals.change import CitationRole, DropReason, Operation
+from heymoa.domain.value_objects.proposals.proposal import ProposalKind, SelectionChannel
 
 POLICY = ClassificationPolicy()
 

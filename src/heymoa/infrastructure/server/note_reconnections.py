@@ -3,7 +3,7 @@ import httpx
 from heymoa.application.dto.note_reconnection import NoteReconnection, ReconnectionResult
 from heymoa.infrastructure.server.meeting_requests import REQUEST_GONE
 from heymoa.infrastructure.server.schemas.envelope import error_code
-from heymoa.infrastructure.server.schemas.note_reconnections import (
+from heymoa.infrastructure.server.schemas.note.reconnections import (
     ReconnectionInputBody,
     ReconnectionResultBody,
 )

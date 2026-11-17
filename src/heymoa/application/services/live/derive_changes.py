@@ -31,14 +31,14 @@ from heymoa.application.services.live.interpretation import (
     validate_content,
 )
 from heymoa.domain.exceptions import InvalidChangeError
-from heymoa.domain.value_objects.change import (
+from heymoa.domain.value_objects.proposals.change import (
     MAX_CITATIONS,
     MAX_RESOLVE_RESULTS,
     CitationRole,
     DropReason,
     Operation,
 )
-from heymoa.domain.value_objects.proposal import ProposalKind
+from heymoa.domain.value_objects.proposals.proposal import ProposalKind
 
 __all__ = ["Derivation", "derive_changes"]
 

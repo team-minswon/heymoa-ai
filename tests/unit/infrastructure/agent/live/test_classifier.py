@@ -19,8 +19,8 @@ from heymoa.application.interfaces.live.errors import LiveAuthError, LiveModelBl
 from heymoa.application.interfaces.live.tokenizer import TokenCodec
 from heymoa.application.policies.classification import ClassificationPolicy
 from heymoa.application.policies.nodes import Effort, NodeSpec
-from heymoa.domain.value_objects.change import Operation
-from heymoa.domain.value_objects.proposal import ProposalKind, SelectionChannel
+from heymoa.domain.value_objects.proposals.change import Operation
+from heymoa.domain.value_objects.proposals.proposal import ProposalKind, SelectionChannel
 from heymoa.infrastructure.agent.live import classifier as classifier_module
 from heymoa.infrastructure.agent.live.classifier import (
     LiveContextClassifier,
@@ -28,10 +28,10 @@ from heymoa.infrastructure.agent.live.classifier import (
 )
 from heymoa.infrastructure.agent.live.model_io.output import RawOutput
 from heymoa.infrastructure.agent.live.model_io.phrases import LivePhrases
-from heymoa.infrastructure.llm.failures import GatewayStreamStoppedError
-from heymoa.infrastructure.llm.prompts import StaticPrompts
+from heymoa.infrastructure.llm.gateway.failures import GatewayStreamStoppedError
+from heymoa.infrastructure.llm.prompts.source import StaticPrompts
 from heymoa.infrastructure.llm.registry import ModelRegistry
-from heymoa.infrastructure.observability.live_classifier import LiveClassifierObserver
+from heymoa.infrastructure.observability.live.classifier import LiveClassifierObserver
 from heymoa.infrastructure.policies.loading import load_policies
 from tests.doubles.ports import SnapshotShortlistIndex
 

@@ -15,7 +15,7 @@ import re
 
 import pytest
 
-from heymoa.infrastructure.llm.template import SLOT
+from heymoa.infrastructure.llm.prompts.template import SLOT
 from heymoa.infrastructure.policies.loading import load_policies
 from heymoa.infrastructure.rendering import project_knowledge
 from heymoa.infrastructure.rendering.data_tags import EVIDENCE_TAG, NOTICE_TAG

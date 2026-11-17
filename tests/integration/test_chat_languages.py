@@ -11,7 +11,7 @@ from langchain_core.messages import AIMessage, ToolCall
 
 from heymoa.application.services.chat.turn_run_service import TurnRunService
 from heymoa.domain.value_objects.language import Language
-from heymoa.infrastructure.llm.prompts import StaticPrompts
+from heymoa.infrastructure.llm.prompts.source import StaticPrompts
 from heymoa.infrastructure.persistence.checkpoints.checkpoint_saver import PgCheckpointSaver
 from heymoa.infrastructure.persistence.checkpoints.turn_fence import PgTurnFence
 from heymoa.infrastructure.persistence.valkey.turn_stream import ValkeyTurnStream

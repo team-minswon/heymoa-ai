@@ -13,7 +13,7 @@ from decimal import Decimal
 from benchmarks.budget.ledger import Ledger, LedgerEntry, Role
 from benchmarks.budget.pricing import Pricing, UnknownModelError
 from benchmarks.budget.tally import Tally
-from heymoa.infrastructure.llm.usage import GatewayUsage
+from heymoa.infrastructure.llm.gateway.usage import GatewayUsage
 
 __all__ = ["Budget", "BudgetExhaustedError", "Meter"]
 

@@ -4,7 +4,7 @@ from collections.abc import Collection, Iterable
 from dataclasses import dataclass, field
 from enum import StrEnum
 
-from heymoa.domain.value_objects.proposal import CloseReason, ProposalKind, ProposalStatus
+from heymoa.domain.value_objects.proposals.proposal import CloseReason, ProposalKind, ProposalStatus
 
 __all__ = [
     "MeetingStatus",

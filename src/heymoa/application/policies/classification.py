@@ -6,7 +6,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from heymoa.application.policies.judgement import JudgementPolicy
 from heymoa.application.policies.nodes import Capability, NodeSpec
-from heymoa.domain.value_objects.proposal import ProposalKind
+from heymoa.domain.value_objects.proposals.proposal import ProposalKind
 
 __all__ = [
     "ClassificationPolicy",

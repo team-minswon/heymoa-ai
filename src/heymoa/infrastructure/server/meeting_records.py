@@ -14,7 +14,7 @@ from heymoa.application.dto.project_knowledge import (
 )
 from heymoa.application.policies.runtime import ServerReadRetryPolicy
 from heymoa.infrastructure.server.knowledge_request import get_knowledge, reader_params
-from heymoa.infrastructure.server.schemas.meeting_record import MeetingRecordChangesBody
+from heymoa.infrastructure.server.schemas.meeting.record import MeetingRecordChangesBody
 
 __all__ = ["HttpMeetingRecords"]
 

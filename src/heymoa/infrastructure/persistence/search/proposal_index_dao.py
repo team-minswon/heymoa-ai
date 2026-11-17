@@ -22,7 +22,7 @@ from sqlalchemy.orm import aliased
 from heymoa.application.dto.live.proposal import ProposalDto
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid
 from heymoa.application.interfaces.live.errors import LiveAuthError
-from heymoa.application.interfaces.proposal_index import (
+from heymoa.application.interfaces.search.proposal_index import (
     EmbeddingFillDto,
     ProposalIndexReader,
     ProposalIndexWriter,
@@ -30,9 +30,9 @@ from heymoa.application.interfaces.proposal_index import (
     RelatedQueryDto,
     ShortlistQueryDto,
 )
-from heymoa.domain.value_objects.proposal import ProposalStatus
+from heymoa.domain.value_objects.proposals.proposal import ProposalStatus
 from heymoa.infrastructure.injection import Injected, component
-from heymoa.infrastructure.llm.failures import FailureKind, translate
+from heymoa.infrastructure.llm.gateway.failures import FailureKind, translate
 from heymoa.infrastructure.persistence.database.base_dao import BaseDao, transactional
 from heymoa.infrastructure.persistence.database.columns import fixed
 from heymoa.infrastructure.persistence.database.transaction import (

@@ -7,7 +7,7 @@ from opentelemetry.metrics import Meter, NoOpMeter
 
 from heymoa.application.identifiers.tsid import parse_tsid
 from heymoa.application.services.live_dispatch.live_index_service import IndexTickReport
-from heymoa.infrastructure.observability.live_index import LiveIndexObserver
+from heymoa.infrastructure.observability.live.index import LiveIndexObserver
 
 
 class _BrokenCounter:
@@ -37,7 +37,7 @@ def test_지운_노트는_INFO로_남고_WARNING이_아닙니다(caplog: Any) ->
     """server 가 지운 노트라 경보가 아닙니다 (APP-711)."""
     observer = LiveIndexObserver(NoOpMeter("test"))
 
-    with caplog.at_level(logging.DEBUG, logger="heymoa.infrastructure.observability.live_index"):
+    with caplog.at_level(logging.DEBUG, logger="heymoa.infrastructure.observability.live.index"):
         observer.report_tick(IndexTickReport(deleted_notes=(parse_tsid("0K9GVJT2C4Q2A"),)))
 
     assert [record.levelno for record in caplog.records] == [logging.INFO]

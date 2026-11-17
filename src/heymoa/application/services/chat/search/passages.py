@@ -3,7 +3,7 @@
 from collections.abc import Sequence
 
 from heymoa.application.dto.notes import LineBudgetDto, SpokenLineDto
-from heymoa.application.interfaces.transcript_search import RetrievedHitDto
+from heymoa.application.interfaces.search.transcript_search import RetrievedHitDto
 from heymoa.application.policies.retrieval import RetrievalChannel
 from heymoa.application.services.rank_fusion import fuse_lists
 from heymoa.domain.value_objects.search import SearchHitVo

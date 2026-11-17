@@ -11,7 +11,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from heymoa.domain.value_objects.approval import ApprovalDecision
+from heymoa.domain.value_objects.chat.approval import ApprovalDecision
 
 __all__ = [
     "EVAL_NOTE_ID",

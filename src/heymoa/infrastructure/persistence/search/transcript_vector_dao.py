@@ -2,7 +2,7 @@ from collections.abc import Sequence
 
 from sqlalchemy import func, select
 
-from heymoa.application.interfaces.transcript_search import RetrievedHitDto, TranscriptReader
+from heymoa.application.interfaces.search.transcript_search import RetrievedHitDto, TranscriptReader
 from heymoa.application.policies.retrieval import RetrievalChannel
 from heymoa.domain.value_objects.search import NoteScopeVo, SearchHitVo
 from heymoa.infrastructure.error_mapping import error_mapped

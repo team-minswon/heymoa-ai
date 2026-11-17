@@ -10,7 +10,7 @@ import pytest
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 
 from heymoa.application.dto.turn_events import ThinkingDelta, ToolStarted, TurnFinished
-from heymoa.application.interfaces.transcript_search import RetrievedHitDto
+from heymoa.application.interfaces.search.transcript_search import RetrievedHitDto
 from heymoa.application.policies.retrieval import RetrievalChannel
 from heymoa.domain.value_objects.search import SearchHitVo
 from heymoa.infrastructure.agent.chatbot.branches.plan import NO_MORE_REPLANS, TOO_MANY

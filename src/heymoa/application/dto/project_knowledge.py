@@ -8,7 +8,7 @@ from heymoa.application.dto.project_analysis.input import (
 )
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid
 from heymoa.domain.entities.chat import ChatTurn
-from heymoa.domain.value_objects.proposal import ProposalKind
+from heymoa.domain.value_objects.proposals.proposal import ProposalKind
 
 MAX_PAGE_SIZE = 100
 

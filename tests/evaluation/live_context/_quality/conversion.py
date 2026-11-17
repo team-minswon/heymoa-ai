@@ -4,7 +4,7 @@ from heymoa.application.dto.live import (
     ModelInputDto,
     ProposalDto,
 )
-from heymoa.domain.value_objects.change import CitationRole, Operation
+from heymoa.domain.value_objects.proposals.change import CitationRole, Operation
 from tests.evaluation.live_context.cases import EvaluationPins
 from tests.evaluation.live_context.matching import ActualUnit
 

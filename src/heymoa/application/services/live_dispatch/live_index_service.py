@@ -7,7 +7,7 @@ from dataclasses import dataclass
 import anyio
 
 from heymoa.application.identifiers.tsid import Tsid
-from heymoa.application.interfaces.deleted_notes import DeletedNoteRepository
+from heymoa.application.interfaces.deletion.deleted_notes import DeletedNoteRepository
 from heymoa.application.interfaces.live.errors import (
     LiveAuthError,
     LiveContractError,
@@ -15,7 +15,7 @@ from heymoa.application.interfaces.live.errors import (
 )
 from heymoa.application.interfaces.live.indexing import LiveIndexRepository, UnindexedNoteDto
 from heymoa.application.interfaces.live.runs import LiveRuns
-from heymoa.application.interfaces.proposal_index import ProposalIndexWriter
+from heymoa.application.interfaces.search.proposal_index import ProposalIndexWriter
 from heymoa.application.policies.runtime import LiveLanePolicy
 
 __all__ = ["EmbeddingCall", "IndexFailure", "IndexTickReport", "LiveIndexService"]

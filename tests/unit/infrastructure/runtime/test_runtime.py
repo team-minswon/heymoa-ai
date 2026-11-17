@@ -133,7 +133,9 @@ async def test_기동_로그는_켠_lane_으로_시작하고_단계마다_한_�
     opened: list[str] = []
     runtime = _runtime(_Lane([], "live"), _Lane([], "chat"), _Lane([], "deletion", enabled=False))
 
-    with caplog.at_level(logging.INFO, logger="heymoa.infrastructure.observability.startup"):
+    with caplog.at_level(
+        logging.INFO, logger="heymoa.infrastructure.observability.process.startup"
+    ):
         await _open_all(runtime._timed((("a", _stage(opened, "a")), ("b", _stage(opened, "b")))))
 
     assert [record.getMessage().split(" elapsed_ms=")[0] for record in caplog.records] == [
@@ -180,7 +182,7 @@ async def test_단계가_실패하면_뒤_단계를_열지_않고_전체_시간�
 
     runtime = _runtime()
     with (
-        caplog.at_level(logging.INFO, logger="heymoa.infrastructure.observability.startup"),
+        caplog.at_level(logging.INFO, logger="heymoa.infrastructure.observability.process.startup"),
         pytest.raises(ValueError, match="연결 실패"),
     ):
         await _open_all(runtime._timed((("a", _opening(fail)), ("b", _stage(opened, "b")))))

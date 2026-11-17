@@ -7,10 +7,10 @@ import pytest
 from langchain.tools import ToolRuntime
 
 from heymoa.application.dto.notes import NoteProposalsDto, ProposalRevisionDto
-from heymoa.application.interfaces.proposal_search import FoundProposalDto
+from heymoa.application.interfaces.search.proposal_search import FoundProposalDto
 from heymoa.application.policies.chat import RenderingLimits
 from heymoa.domain.exceptions import SearchUnavailableError
-from heymoa.domain.value_objects.proposal import ProposalKind, ProposalStatus
+from heymoa.domain.value_objects.proposals.proposal import ProposalKind, ProposalStatus
 from heymoa.domain.value_objects.search import NoteScopeVo
 from heymoa.infrastructure.server.agent_api import AgentApi
 from heymoa.infrastructure.tools.proposals import (

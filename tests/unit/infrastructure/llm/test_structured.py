@@ -16,7 +16,7 @@ from heymoa.infrastructure.agent.analysis.note_reconnection import _read_result
 from heymoa.infrastructure.agent.live.graph import _parse_response
 from heymoa.infrastructure.agent.live.link.relate_call import _read_checks
 from heymoa.infrastructure.agent.live.precision import _parsed
-from heymoa.infrastructure.llm.failures import FailureKind, translate
+from heymoa.infrastructure.llm.gateway.failures import FailureKind, translate
 from heymoa.infrastructure.llm.structured import read_structured
 
 

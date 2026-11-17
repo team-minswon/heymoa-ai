@@ -20,8 +20,8 @@ from benchmarks.datasets.fingerprint import content_sha_of, dataset_fingerprint,
 from benchmarks.datasets.loading import TranscriptSession, load_sessions, sample_file_name
 from benchmarks.datasets.restore import segment_id_of
 from benchmarks.grading.models.families import Family
-from heymoa.domain.value_objects.change import CitationRole
-from heymoa.domain.value_objects.proposal import CloseReason, ProposalKind, ProposalStatus
+from heymoa.domain.value_objects.proposals.change import CitationRole
+from heymoa.domain.value_objects.proposals.proposal import CloseReason, ProposalKind, ProposalStatus
 
 __all__ = ["write_meeting_gold"]
 

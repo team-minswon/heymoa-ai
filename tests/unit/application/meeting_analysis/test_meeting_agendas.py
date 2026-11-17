@@ -19,8 +19,8 @@ from heymoa.application.services.meeting_analysis.agenda.agendas import (
     build_agendas,
     build_settled_agendas,
 )
-from heymoa.domain.value_objects.change import CitationRole
-from heymoa.domain.value_objects.proposal import CloseReason, ProposalKind, ProposalStatus
+from heymoa.domain.value_objects.proposals.change import CitationRole
+from heymoa.domain.value_objects.proposals.proposal import CloseReason, ProposalKind, ProposalStatus
 
 POLICY = AgendaSummaryPolicy(
     min_agenda_proposals=3,

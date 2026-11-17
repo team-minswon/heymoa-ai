@@ -2,7 +2,7 @@
 
 import pytest
 
-from heymoa.domain.value_objects.proposal import CloseReason, ProposalKind, ProposalStatus
+from heymoa.domain.value_objects.proposals.proposal import CloseReason, ProposalKind, ProposalStatus
 
 OPEN, CLOSED = ProposalStatus.OPEN, ProposalStatus.CLOSED
 

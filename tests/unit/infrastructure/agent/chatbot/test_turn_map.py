@@ -7,7 +7,7 @@ from heymoa.application.dto.notes import NoteSummaryDto
 from heymoa.application.dto.project_analysis.input import ApprovedItemDto, ApprovedReferenceDto
 from heymoa.application.dto.project_knowledge import KnowledgeEntriesDto, KnowledgeItemsDto
 from heymoa.application.identifiers.tsid import Tsid
-from heymoa.domain.value_objects.proposal import ProposalKind
+from heymoa.domain.value_objects.proposals.proposal import ProposalKind
 from heymoa.domain.value_objects.task import TaskStatus
 from heymoa.infrastructure.agent.chatbot.context.retrievers import build_retriever
 from heymoa.infrastructure.turn_context import AgentContext

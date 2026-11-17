@@ -12,16 +12,16 @@ from heymoa.application.dto.agendas import SettleProposalDto
 from heymoa.application.identifiers.tsid import new_tsid
 from heymoa.application.interfaces.live.errors import LiveModelRetryableError
 from heymoa.application.services.live_link.relation_request import build_relate_request
-from heymoa.domain.value_objects.proposal import ProposalKind
+from heymoa.domain.value_objects.proposals.proposal import ProposalKind
 from heymoa.infrastructure.agent.live.link.relate_call import LangChainRelationLinker
 from heymoa.infrastructure.agent.live.link.relate_checks import (
     RelateChecks,
     project_checks,
     render_relate_request,
 )
-from heymoa.infrastructure.llm.prompts import StaticPrompts
+from heymoa.infrastructure.llm.prompts.source import StaticPrompts
 from heymoa.infrastructure.llm.registry import ModelRegistry
-from heymoa.infrastructure.observability.model_references import UnknownReferenceObserver
+from heymoa.infrastructure.observability.model.references import UnknownReferenceObserver
 from heymoa.infrastructure.policies.loading import load_policies
 from tests.unit.infrastructure.observability.test_model_references import _observer, _points
 

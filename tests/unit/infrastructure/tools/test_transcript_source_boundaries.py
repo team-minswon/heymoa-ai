@@ -7,7 +7,7 @@ import pytest
 from langchain_core.messages import ToolMessage
 
 from heymoa.application.dto.notes import NoteSnapshotDto
-from heymoa.application.interfaces.transcript_search import RetrievedHitDto
+from heymoa.application.interfaces.search.transcript_search import RetrievedHitDto
 from heymoa.application.policies.retrieval import RetrievalChannel
 from heymoa.domain.exceptions import ContextUnavailableError
 from heymoa.domain.value_objects.search import SearchHitVo

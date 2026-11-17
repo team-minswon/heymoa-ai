@@ -1,9 +1,9 @@
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 
-from heymoa.domain.value_objects.speaker_state import SpeakerState
-from heymoa.domain.value_objects.transcript_segment import TranscriptSegmentVo
-from heymoa.domain.value_objects.transcript_unit import TranscriptUnitVo
+from heymoa.domain.value_objects.transcript.segment import TranscriptSegmentVo
+from heymoa.domain.value_objects.transcript.speaker_state import SpeakerState
+from heymoa.domain.value_objects.transcript.unit import TranscriptUnitVo
 
 __all__ = ["Transcript", "TranscriptSegmentVo"]
 

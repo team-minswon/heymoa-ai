@@ -12,14 +12,14 @@ from dataclasses import replace
 from heymoa.application.dto.live import ModelInputDto, ProposalDto, ShortlistedProposalDto
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.live.tokenizer import TokenCodec
-from heymoa.application.interfaces.proposal_index import ProposalScoreDto
+from heymoa.application.interfaces.search.proposal_index import ProposalScoreDto
 from heymoa.application.policies.classification import (
     ClassificationPolicy,
     RetrievalPolicy,
     RetrievalScope,
 )
 from heymoa.application.services.rank_fusion import fused_score, ranks_of
-from heymoa.domain.value_objects.proposal import SelectionChannel
+from heymoa.domain.value_objects.proposals.proposal import SelectionChannel
 
 __all__ = ["build_retrieval_query", "rank_proposals", "retrieve_proposals"]
 

@@ -6,9 +6,11 @@ from pathlib import Path
 
 import httpx
 
-from heymoa.application.interfaces.project_knowledge_index import ProjectKnowledgeRepository
-from heymoa.application.interfaces.proposal_search import ProposalReader
-from heymoa.application.interfaces.transcript_search import TranscriptReader
+from heymoa.application.interfaces.knowledge.project_knowledge_index import (
+    ProjectKnowledgeRepository,
+)
+from heymoa.application.interfaces.search.proposal_search import ProposalReader
+from heymoa.application.interfaces.search.transcript_search import TranscriptReader
 from heymoa.application.interfaces.web_search import WebSearch
 from heymoa.application.services.internal_search_service import InternalSearchService
 from heymoa.application.services.meeting_record_index_sync_service import (
@@ -20,22 +22,22 @@ from heymoa.application.services.project_analysis.project_index_sync_service imp
 from heymoa.application.services.prompt_version_service import PromptVersionService
 from heymoa.domain.value_objects.language import Language
 from heymoa.infrastructure.injection import Registry
-from heymoa.infrastructure.llm.call_recorder import ModelCallRecorder
-from heymoa.infrastructure.llm.cost_tap import CostLedger
-from heymoa.infrastructure.llm.prompts import PromptSource
+from heymoa.infrastructure.llm.gateway.call_recorder import ModelCallRecorder
+from heymoa.infrastructure.llm.gateway.cost_tap import CostLedger
+from heymoa.infrastructure.llm.prompts.source import PromptSource
 from heymoa.infrastructure.llm.registry import ModelRegistry
 from heymoa.infrastructure.llm.tokenizer import TiktokenCodec
 from heymoa.infrastructure.llm.web_search import GatewayWebSearch
-from heymoa.infrastructure.observability.loop_lag import LoopLagObserver
-from heymoa.infrastructure.observability.model_calls import ModelCallObserver
-from heymoa.infrastructure.observability.project_knowledge import (
+from heymoa.infrastructure.observability.knowledge.project_knowledge import (
     KnowledgeReadObserver,
     MeasuredProjectKnowledge,
 )
-from heymoa.infrastructure.observability.project_knowledge_index import (
+from heymoa.infrastructure.observability.knowledge.project_knowledge_index import (
     KnowledgeIndexObserver,
     MeasuredProjectKnowledgeIndex,
 )
+from heymoa.infrastructure.observability.model.calls import ModelCallObserver
+from heymoa.infrastructure.observability.process.loop_lag import LoopLagObserver
 from heymoa.infrastructure.persistence.agendas.agenda_index_dao import AgendaIndexDao
 from heymoa.infrastructure.persistence.checkpoints.checkpoint_saver import PgCheckpointSaver
 from heymoa.infrastructure.persistence.prompts.prompt_version_dao import PromptVersionDao

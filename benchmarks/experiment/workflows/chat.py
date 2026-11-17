@@ -15,10 +15,10 @@ from benchmarks.datasets.loading import Origin
 from benchmarks.experiment.definition import Workflow
 from benchmarks.experiment.recording import Row
 from benchmarks.experiment.workflows.port import CaseSet, RunContext
-from heymoa.application.interfaces.proposal_search import ProposalReader
-from heymoa.application.interfaces.transcript_search import TranscriptReader
+from heymoa.application.interfaces.search.proposal_search import ProposalReader
+from heymoa.application.interfaces.search.transcript_search import TranscriptReader
 from heymoa.application.interfaces.web_search import WebSearch
-from heymoa.infrastructure.llm.prompts import StaticPrompts
+from heymoa.infrastructure.llm.prompts.source import StaticPrompts
 
 SearchFor = Callable[[ChatCase], Awaitable[TranscriptReader]]
 """케이스 하나가 쓸 전사 검색을 만듭니다."""

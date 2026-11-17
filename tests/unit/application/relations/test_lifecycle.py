@@ -11,8 +11,8 @@ from heymoa.application.services.relations.lifecycle import (
     rejudge_relation,
     withdraw_relation,
 )
-from heymoa.domain.value_objects.proposal import ProposalKind
-from heymoa.domain.value_objects.relation_lifecycle import (
+from heymoa.domain.value_objects.proposals.proposal import ProposalKind
+from heymoa.domain.value_objects.relations.lifecycle import (
     EndpointChange,
     RelationEdgeVo,
     RelationEventType,

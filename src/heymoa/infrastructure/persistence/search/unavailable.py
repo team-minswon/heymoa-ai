@@ -5,7 +5,7 @@ from collections.abc import Awaitable, Callable, Iterable
 from heymoa.application.interfaces.storage import StorageError
 from heymoa.domain.exceptions import SearchUnavailableError
 from heymoa.infrastructure.error_mapping import ErrorMap
-from heymoa.infrastructure.llm.failures import PROVIDER_FAILURES
+from heymoa.infrastructure.llm.gateway.failures import PROVIDER_FAILURES
 
 __all__ = ["UNAVAILABLE", "surviving"]
 

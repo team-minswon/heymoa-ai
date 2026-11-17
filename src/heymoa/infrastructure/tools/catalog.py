@@ -9,11 +9,13 @@ from langchain_core.tools import BaseTool
 
 from heymoa.application.dto.turn_events import ToolTarget
 from heymoa.application.interfaces.agendas import AgendaReader
-from heymoa.application.interfaces.knowledge_graph import GraphTraverser
-from heymoa.application.interfaces.project_knowledge import ProjectKnowledge
-from heymoa.application.interfaces.project_knowledge_index import ProjectKnowledgeRepository
-from heymoa.application.interfaces.proposal_search import ProposalReader
-from heymoa.application.interfaces.transcript_search import TranscriptReader
+from heymoa.application.interfaces.knowledge.graph import GraphTraverser
+from heymoa.application.interfaces.knowledge.project_knowledge import ProjectKnowledge
+from heymoa.application.interfaces.knowledge.project_knowledge_index import (
+    ProjectKnowledgeRepository,
+)
+from heymoa.application.interfaces.search.proposal_search import ProposalReader
+from heymoa.application.interfaces.search.transcript_search import TranscriptReader
 from heymoa.application.interfaces.web_search import WebSearch
 from heymoa.application.interfaces.write_intents import WriteIntents
 from heymoa.application.policies.chat import WebSearchSpec

@@ -11,7 +11,7 @@ from sqlalchemy.dialects.postgresql import insert
 
 from heymoa.application.dto.meeting_record import MeetingRecordItemDto, MeetingRecordScoreDto
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid
-from heymoa.application.interfaces.meeting_record_index import MeetingRecordIndexRepository
+from heymoa.application.interfaces.search.meeting_record_index import MeetingRecordIndexRepository
 from heymoa.domain.exceptions import SearchUnavailableError
 from heymoa.infrastructure.error_mapping import error_mapped
 from heymoa.infrastructure.injection import Injected, component

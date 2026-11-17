@@ -15,7 +15,7 @@ from heymoa.infrastructure.connections.judge import JudgeConnection
 from heymoa.infrastructure.connections.server import ServerConnection
 from heymoa.infrastructure.connections.valkey import ValkeyConnection
 from heymoa.infrastructure.injection import Registry, RegistryBuilder
-from heymoa.infrastructure.llm.cost_tap import CostLedger
+from heymoa.infrastructure.llm.gateway.cost_tap import CostLedger
 from heymoa.infrastructure.persistence.database.transaction_runner import TransactionRunner
 from heymoa.infrastructure.persistence.search import Embeddings
 from heymoa.infrastructure.policies.loading import Policies

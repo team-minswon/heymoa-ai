@@ -3,8 +3,11 @@ from sqlalchemy.dialects.postgresql import insert
 
 from heymoa.application.dto.live.utterance import UtteranceDto
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid
-from heymoa.application.interfaces.transcript_units import BatchUnitDto, TranscriptUnitRepository
-from heymoa.domain.value_objects.unit_kind import UnitKind
+from heymoa.application.interfaces.search.transcript_units import (
+    BatchUnitDto,
+    TranscriptUnitRepository,
+)
+from heymoa.domain.value_objects.transcript.unit_kind import UnitKind
 from heymoa.infrastructure.injection import component
 from heymoa.infrastructure.persistence.database.base_dao import BaseDao, transactional
 from heymoa.infrastructure.persistence.database.columns import fixed

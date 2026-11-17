@@ -4,7 +4,7 @@ from collections.abc import Mapping
 from itertools import groupby
 
 from heymoa.application.dto.notes import NoteProposalDto, WorkspaceNotesDto
-from heymoa.application.interfaces.proposal_search import FoundProposalDto
+from heymoa.application.interfaces.search.proposal_search import FoundProposalDto
 from heymoa.infrastructure.rendering import proposals
 from heymoa.infrastructure.server.agent_api import AgentApi, AgentApiError
 from heymoa.infrastructure.server.schemas.proposal_candidates import ProposalCandidatesBody

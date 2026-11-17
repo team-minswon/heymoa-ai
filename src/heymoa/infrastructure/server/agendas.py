@@ -13,12 +13,12 @@ from heymoa.application.interfaces.agendas import (
 from heymoa.application.interfaces.live.errors import LiveContractError
 from heymoa.infrastructure.failures import is_rejection
 from heymoa.infrastructure.server.live_mapping import parse_wire_tsid, to_wire_tsid
-from heymoa.infrastructure.server.schemas.agendas import (
+from heymoa.infrastructure.server.schemas.envelope import SuccessResponse
+from heymoa.infrastructure.server.schemas.note.agendas import (
     AgendaWriteBody,
     NoteAgendasBody,
     NoteAgendasRequest,
 )
-from heymoa.infrastructure.server.schemas.envelope import SuccessResponse
 
 __all__ = ["HttpNoteAgendas"]
 

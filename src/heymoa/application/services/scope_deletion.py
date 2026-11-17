@@ -5,7 +5,7 @@ from collections.abc import Callable
 from datetime import UTC, datetime
 
 from heymoa.application.dto.queue_events import ScopeDeletedDto
-from heymoa.application.interfaces.deleted_scopes import DeletedScopeRepository
+from heymoa.application.interfaces.deletion.deleted_scopes import DeletedScopeRepository
 
 __all__ = ["ChatDeletedHandler", "ProjectDeletedHandler"]
 

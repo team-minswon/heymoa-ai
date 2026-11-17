@@ -12,7 +12,7 @@ from heymoa.application.dto.live import (
     LiveSnapshotDto,
 )
 from heymoa.application.interfaces.live.payloads import ApplyRequestWriter
-from heymoa.domain.value_objects.change import DropReason, Operation
+from heymoa.domain.value_objects.proposals.change import DropReason, Operation
 
 __all__ = ["JsonApplyRequestWriter", "build_apply_request"]
 

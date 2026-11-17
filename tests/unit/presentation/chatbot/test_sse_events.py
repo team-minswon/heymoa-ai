@@ -24,7 +24,7 @@ from heymoa.application.dto.turn_events import (
     TurnStarted,
 )
 from heymoa.domain.exceptions import AnalysisTimeoutError, ContextUnavailableError, DomainError
-from heymoa.domain.value_objects.approval import ApprovalDecision, ApprovalRequestVo
+from heymoa.domain.value_objects.chat.approval import ApprovalDecision, ApprovalRequestVo
 from heymoa.presentation.schemas.events import (
     EVENT_WIRES,
     FAILED,

@@ -28,7 +28,7 @@ from heymoa.application.dto.turn_events import (
 )
 from heymoa.application.identifiers.tsid import CANONICAL_TSID
 from heymoa.application.policies.failures import code_of
-from heymoa.domain.value_objects.approval import ApprovalDecision
+from heymoa.domain.value_objects.chat.approval import ApprovalDecision
 from heymoa.presentation.schemas.base import Wire
 
 __all__ = [

@@ -12,9 +12,9 @@ from heymoa.application.dto.live import (
 )
 from heymoa.application.dto.live import UtteranceDto as SpokenLine
 from heymoa.application.identifiers.tsid import parse_tsid
-from heymoa.domain.value_objects.change import DropReason, Operation
 from heymoa.domain.value_objects.live_batching import BatchGate
-from heymoa.domain.value_objects.proposal import ProposalKind
+from heymoa.domain.value_objects.proposals.change import DropReason, Operation
+from heymoa.domain.value_objects.proposals.proposal import ProposalKind
 from tests.evaluation.live_context.retraction.dataset import Case
 from tests.evaluation.live_context.retraction.judge import (
     CaseSummary,

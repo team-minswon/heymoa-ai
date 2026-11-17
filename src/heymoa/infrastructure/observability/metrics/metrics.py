@@ -4,8 +4,8 @@ from contextlib import contextmanager
 from dataclasses import dataclass, field
 from typing import Any
 
-from heymoa.domain.value_objects.tool_call import fingerprint
-from heymoa.infrastructure.llm.usage import normalize
+from heymoa.domain.value_objects.chat.tool_call import fingerprint
+from heymoa.infrastructure.llm.gateway.usage import normalize
 from heymoa.infrastructure.observability.metrics.names import ABORTED
 from heymoa.infrastructure.observability.metrics.report import emit
 

@@ -13,7 +13,7 @@ from httpx import ASGITransport, AsyncClient
 from heymoa.application.dto.turn_events import TextDelta, TurnFinished
 from heymoa.application.services.chat.turn_run_service import TurnRunService
 from heymoa.domain.exceptions import ApprovalNotFoundError
-from heymoa.domain.value_objects.approval import ApprovalDecision, ApprovalResolutionVo
+from heymoa.domain.value_objects.chat.approval import ApprovalDecision, ApprovalResolutionVo
 from heymoa.presentation.schemas.events import entry_of
 from tests.doubles.app import app_with
 from tests.doubles.ports import Stream

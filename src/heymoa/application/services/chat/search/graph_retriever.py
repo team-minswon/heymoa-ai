@@ -18,8 +18,8 @@ from heymoa.application.dto.project_knowledge import (
     KnowledgeReadFailure,
 )
 from heymoa.application.identifiers.tsid import Tsid
-from heymoa.application.interfaces.knowledge_graph import KnowledgeGraph
-from heymoa.application.interfaces.project_knowledge_index import KnowledgeScoreDto
+from heymoa.application.interfaces.knowledge.graph import KnowledgeGraph
+from heymoa.application.interfaces.knowledge.project_knowledge_index import KnowledgeScoreDto
 from heymoa.application.policies.knowledge_graph import KnowledgeGraphPolicy
 from heymoa.domain.value_objects.knowledge_graph import TraversalOutcome
 

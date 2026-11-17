@@ -6,7 +6,7 @@ from typing import Any
 import pytest
 
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid
-from heymoa.application.interfaces.deleted_notes import NoteDeletionDto
+from heymoa.application.interfaces.deletion.deleted_notes import NoteDeletionDto
 from heymoa.application.services.note_deletion import DeletedNoteSweepService, NoteDeletedHandler
 from heymoa.infrastructure.workers.queue_events import parse_note_deleted, subscribe
 

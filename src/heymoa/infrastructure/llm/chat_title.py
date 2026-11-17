@@ -5,10 +5,10 @@ from typing import Any
 
 import httpx
 
-from heymoa.application.interfaces.chat_title import ChatTitleModel, ChatTitleModelError
+from heymoa.application.interfaces.chat.title import ChatTitleModel, ChatTitleModelError
 from heymoa.application.policies.chat import TitleSpec
-from heymoa.infrastructure.llm.client_factory import provider_routing
-from heymoa.infrastructure.llm.prompts import PromptSource
+from heymoa.infrastructure.llm.gateway.client_factory import provider_routing
+from heymoa.infrastructure.llm.prompts.source import PromptSource
 from heymoa.infrastructure.llm.web_search import RESPONSES_PATH
 
 __all__ = ["GatewayChatTitles"]

@@ -15,7 +15,7 @@ from heymoa.application.dto.queue_events import (
     ScopeDeletedDto,
 )
 from heymoa.application.identifiers.tsid import parse_tsid, validate_tsid_wire
-from heymoa.application.interfaces.deleted_notes import NoteDeletionDto
+from heymoa.application.interfaces.deletion.deleted_notes import NoteDeletionDto
 
 __all__ = [
     "parse_chat_deleted",

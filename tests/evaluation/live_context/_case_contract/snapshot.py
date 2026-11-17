@@ -7,7 +7,7 @@ from heymoa.application.dto.live import LiveSnapshotDto, ProposalDto, UtteranceD
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid
 from heymoa.application.policies.classification import ClassificationPolicy
 from heymoa.application.services.live.proposal_budget import validate_proposals
-from heymoa.domain.value_objects.proposal import ProposalKind, ProposalStatus
+from heymoa.domain.value_objects.proposals.proposal import ProposalKind, ProposalStatus
 from heymoa.infrastructure.llm.tokenizer import TiktokenCodec
 from tests.evaluation.live_context._case_contract.primitives import (
     dict_,

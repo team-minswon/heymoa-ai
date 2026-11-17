@@ -12,7 +12,7 @@ from heymoa.application.interfaces.meeting_analysis import (
     MeetingRegionGeneration,
     ProjectRelationTargets,
 )
-from heymoa.application.interfaces.transcript_search import TranscriptIndexWriter
+from heymoa.application.interfaces.search.transcript_search import TranscriptIndexWriter
 from heymoa.application.policies.callback import CallbackTarget, TrustedOrigins
 from heymoa.application.services.agendas.meeting_index import AgendaIndexingNotifier
 from heymoa.application.services.agendas.meeting_settlement import MeetingAgendaSettlement
@@ -50,21 +50,23 @@ from heymoa.infrastructure.injection import Registry
 from heymoa.infrastructure.llm.capacity import ModelCallCapacity
 from heymoa.infrastructure.llm.embeddings import GatewayTextEmbedder
 from heymoa.infrastructure.llm.measure import TiktokenMeasure
-from heymoa.infrastructure.llm.prompts import (
+from heymoa.infrastructure.llm.prompts.source import (
     PromptSource,
 )
 from heymoa.infrastructure.llm.registry import ModelRegistry
-from heymoa.infrastructure.observability.analysis_runs import AnalysisRunObserver
-from heymoa.infrastructure.observability.knowledge_graph import (
+from heymoa.infrastructure.observability.analysis.meeting_analysis import MeetingAnalysisObserver
+from heymoa.infrastructure.observability.analysis.project_candidates import (
+    ProjectCandidatesObserver,
+)
+from heymoa.infrastructure.observability.analysis.runs import AnalysisRunObserver
+from heymoa.infrastructure.observability.knowledge.graph import (
     MeasuredGraphTraverser,
     TraversalObserver,
 )
-from heymoa.infrastructure.observability.meeting_analysis import MeetingAnalysisObserver
-from heymoa.infrastructure.observability.model_references import UnknownReferenceObserver
-from heymoa.infrastructure.observability.project_candidates import ProjectCandidatesObserver
-from heymoa.infrastructure.observability.project_knowledge_index import (
+from heymoa.infrastructure.observability.knowledge.project_knowledge_index import (
     MeasuredProjectKnowledgeIndex,
 )
+from heymoa.infrastructure.observability.model.references import UnknownReferenceObserver
 from heymoa.infrastructure.observability.queue_consumer import QueueConsumerObserver
 from heymoa.infrastructure.persistence.agendas.agenda_index_dao import AgendaIndexDao
 from heymoa.infrastructure.persistence.live.meeting_progress_dao import MeetingProgressDao

@@ -27,19 +27,22 @@ from heymoa.application.dto.notes import (
 )
 from heymoa.application.dto.project_knowledge import KnowledgeReaderDto
 from heymoa.application.identifiers.tsid import Tsid
-from heymoa.application.interfaces.context import ContextSource
-from heymoa.application.interfaces.deleted_notes import DeletedNoteRepository, NoteDeletionDto
-from heymoa.application.interfaces.proposal_index import (
+from heymoa.application.interfaces.chat.context import ContextSource
+from heymoa.application.interfaces.chat.turn_stream import CancelNotice, TurnStream
+from heymoa.application.interfaces.deletion.deleted_notes import (
+    DeletedNoteRepository,
+    NoteDeletionDto,
+)
+from heymoa.application.interfaces.search.proposal_index import (
     ProposalIndexReader,
     ProposalScoreDto,
     RelatedQueryDto,
     ShortlistQueryDto,
 )
-from heymoa.application.interfaces.turn_stream import CancelNotice, TurnStream
 from heymoa.application.services.transcript_indexing_service import TranscriptIndexingService
 from heymoa.domain.entities.chat import ChatTurn
 from heymoa.domain.exceptions import ContextUnavailableError
-from heymoa.domain.value_objects.transcript_unit import TranscriptUnitVo
+from heymoa.domain.value_objects.transcript.unit import TranscriptUnitVo
 
 __all__ = [
     "Blocking",

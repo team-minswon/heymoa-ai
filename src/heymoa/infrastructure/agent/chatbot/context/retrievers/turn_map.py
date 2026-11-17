@@ -14,12 +14,12 @@ from heymoa.application.dto.project_knowledge import (
     KnowledgeReadFailure,
 )
 from heymoa.application.identifiers.tsid import parse_tsid
-from heymoa.application.interfaces.project_knowledge import ProjectKnowledge
+from heymoa.application.interfaces.knowledge.project_knowledge import ProjectKnowledge
 from heymoa.application.policies.chat import RenderingLimits
 from heymoa.application.services.chat.chat_references import ChatReferences
 from heymoa.application.services.failure_sites import failure_where
 from heymoa.domain.exceptions import ContextUnavailableError
-from heymoa.domain.value_objects.proposal import ProposalKind
+from heymoa.domain.value_objects.proposals.proposal import ProposalKind
 from heymoa.infrastructure.agent.chatbot.context.retrievers.base import (
     KNOWLEDGE,
     NOTES,
@@ -27,7 +27,7 @@ from heymoa.infrastructure.agent.chatbot.context.retrievers.base import (
     SCOPE,
     Retriever,
 )
-from heymoa.infrastructure.llm.template import Sections
+from heymoa.infrastructure.llm.prompts.template import Sections
 from heymoa.infrastructure.rendering import notes, project_knowledge
 from heymoa.infrastructure.rendering.data_tags import fence
 from heymoa.infrastructure.turn_context import AgentContext

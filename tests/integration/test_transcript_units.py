@@ -13,10 +13,10 @@ from sqlalchemy import create_engine, text
 from heymoa.application.dto.live import UtteranceDto
 from heymoa.application.dto.live.proposal import ProposalDto
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid
-from heymoa.application.interfaces.transcript_units import BatchUnitDto
-from heymoa.domain.value_objects.proposal import ProposalKind
-from heymoa.domain.value_objects.transcript_segment import TranscriptSegmentVo
-from heymoa.domain.value_objects.transcript_unit import TranscriptUnitVo
+from heymoa.application.interfaces.search.transcript_units import BatchUnitDto
+from heymoa.domain.value_objects.proposals.proposal import ProposalKind
+from heymoa.domain.value_objects.transcript.segment import TranscriptSegmentVo
+from heymoa.domain.value_objects.transcript.unit import TranscriptUnitVo
 from heymoa.infrastructure.persistence.search import (
     ProposalIndexDao,
     TranscriptIndexDao,

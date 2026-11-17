@@ -19,7 +19,7 @@ from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.meeting_analysis import MeetingLinker
 from heymoa.infrastructure.agent.analysis.link_graph import LangGraphMeetingLinker
 from heymoa.infrastructure.agent.analysis.meeting import build_meeting_models
-from heymoa.infrastructure.llm.prompts import StaticPrompts
+from heymoa.infrastructure.llm.prompts.source import StaticPrompts
 from heymoa.infrastructure.rendering.meeting_summary import SummaryPhrases
 
 _PROJECT_RUN_ID = Tsid(9)

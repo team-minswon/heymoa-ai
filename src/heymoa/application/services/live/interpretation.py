@@ -13,7 +13,7 @@ from heymoa.application.dto.live.shortlisted_proposal import ShortlistedProposal
 from heymoa.application.interfaces.live.tokenizer import TokenCodec
 from heymoa.application.policies.classification import ClassificationPolicy
 from heymoa.domain.exceptions import InvalidChangeError
-from heymoa.domain.value_objects.change import CitationRole, DropReason
+from heymoa.domain.value_objects.proposals.change import CitationRole, DropReason
 
 __all__ = ["cite_lines", "cite_references", "target_proposal", "validate_content"]
 

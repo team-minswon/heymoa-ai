@@ -18,7 +18,7 @@ from heymoa.application.policies.runtime import ServerReadRetryPolicy
 from heymoa.application.services.failure_sites import failure_where
 from heymoa.infrastructure.server.read_retry import get_with_retry
 from heymoa.infrastructure.server.schemas.envelope import error_code
-from heymoa.infrastructure.server.schemas.project_knowledge import (
+from heymoa.infrastructure.server.schemas.knowledge.project_knowledge import (
     KnowledgePageBody,
     KnowledgeResponseBody,
 )

@@ -4,7 +4,7 @@
 직결 도구 반복 차단, 지표의 `tool_repeats`가 전부 이 함수를 씁니다.
 """
 
-from heymoa.domain.value_objects.tool_call import fingerprint
+from heymoa.domain.value_objects.chat.tool_call import fingerprint
 
 
 def test_인자_키_순서만_달라도_같은_지문이다() -> None:

@@ -19,11 +19,11 @@ from heymoa.application.dto.meeting_analysis.relation_pairs import (
 )
 from heymoa.application.dto.project_analysis.input import ApprovedReferenceDto
 from heymoa.application.identifiers.tsid import Tsid
-from heymoa.domain.value_objects.meeting_link import LinkFate
-from heymoa.domain.value_objects.proposal import ProposalKind
+from heymoa.domain.value_objects.proposals.proposal import ProposalKind
+from heymoa.domain.value_objects.relations.meeting_link import LinkFate
 from heymoa.infrastructure.agent.analysis.meeting import build_meeting_models
 from heymoa.infrastructure.agent.analysis.outputs.relation_pairs import relation_pair_output
-from heymoa.infrastructure.llm.prompts import StaticPrompts
+from heymoa.infrastructure.llm.prompts.source import StaticPrompts
 from heymoa.infrastructure.llm.registry import ModelRegistry
 from heymoa.infrastructure.policies.loading import load_policies
 from heymoa.infrastructure.rendering.meeting_relation_pairs import render_relation_pairs

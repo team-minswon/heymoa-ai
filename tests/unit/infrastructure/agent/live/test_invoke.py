@@ -24,7 +24,7 @@ from heymoa.application.identifiers.tsid import Tsid, parse_tsid
 from heymoa.infrastructure.agent.live.model_io.invoke import bind_structured_output
 from heymoa.infrastructure.agent.live.model_io.output import build_output_schema
 from heymoa.infrastructure.agent.live.model_io.phrases import LivePhrases
-from heymoa.infrastructure.llm.prompt_cache import MAX_CACHE_KEY, cache_key
+from heymoa.infrastructure.llm.prompts.cache import MAX_CACHE_KEY, cache_key
 from heymoa.infrastructure.policies.loading import load_policies
 
 PHRASES = LivePhrases.from_phrases(load_policies().phrases)

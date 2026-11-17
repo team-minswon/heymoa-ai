@@ -1,6 +1,9 @@
 import logging
 
-from heymoa.application.interfaces.transcript_search import TextMeasure, TranscriptIndexWriter
+from heymoa.application.interfaces.search.transcript_search import (
+    TextMeasure,
+    TranscriptIndexWriter,
+)
 from heymoa.domain.entities.transcript import Transcript
 
 __all__ = ["TranscriptIndexingService"]

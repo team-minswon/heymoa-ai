@@ -5,9 +5,9 @@ import pytest
 from heymoa.application.dto.live import ChangeDto, CitationDto, UtteranceDto
 from heymoa.application.identifiers.tsid import parse_tsid
 from heymoa.application.services.live.screening import answers_question
-from heymoa.domain.value_objects.change import CitationRole, Operation
-from heymoa.domain.value_objects.proposal import ProposalKind
-from heymoa.domain.value_objects.utterance_text import is_question
+from heymoa.domain.value_objects.proposals.change import CitationRole, Operation
+from heymoa.domain.value_objects.proposals.proposal import ProposalKind
+from heymoa.domain.value_objects.transcript.utterance_text import is_question
 
 SEGMENT = parse_tsid("0K9GVJT2C4Q2C")
 

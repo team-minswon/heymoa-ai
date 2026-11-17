@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 
-from heymoa.domain.value_objects.change import CitationRole
-from heymoa.domain.value_objects.proposal import ProposalKind
+from heymoa.domain.value_objects.proposals.change import CitationRole
+from heymoa.domain.value_objects.proposals.proposal import ProposalKind
 
 __all__ = ["CitedLineDto", "ProposalOutputDto"]
 

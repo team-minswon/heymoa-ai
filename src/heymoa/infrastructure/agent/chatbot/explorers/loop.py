@@ -28,7 +28,7 @@ from heymoa.infrastructure.agent.chatbot.graph_state import (
 )
 from heymoa.infrastructure.agent.chatbot.tool_output import refuse_call
 from heymoa.infrastructure.agent.nodes import Node
-from heymoa.infrastructure.llm.prompts import PromptSource
+from heymoa.infrastructure.llm.prompts.source import PromptSource
 from heymoa.infrastructure.rendering.data_tags import neutralize
 from heymoa.infrastructure.tools.catalog import ToolCatalog
 from heymoa.infrastructure.turn_context import AgentContext

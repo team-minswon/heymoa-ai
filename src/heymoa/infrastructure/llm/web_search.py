@@ -13,8 +13,8 @@ from heymoa.application.interfaces.web_search import (
     WebSource,
 )
 from heymoa.application.policies.chat import WebSearchSpec
-from heymoa.infrastructure.llm.client_factory import provider_routing
-from heymoa.infrastructure.llm.prompts import PromptSource
+from heymoa.infrastructure.llm.gateway.client_factory import provider_routing
+from heymoa.infrastructure.llm.prompts.source import PromptSource
 
 __all__ = ["RESPONSES_PATH", "GatewayWebSearch"]
 

@@ -7,7 +7,9 @@ from opentelemetry.sdk.metrics import MeterProvider
 from opentelemetry.sdk.metrics.export import Histogram, InMemoryMetricReader, NumberDataPoint, Sum
 
 from heymoa.application.dto.meeting_analysis.report import TargetCollectionReportDto
-from heymoa.infrastructure.observability.project_candidates import ProjectCandidatesObserver
+from heymoa.infrastructure.observability.analysis.project_candidates import (
+    ProjectCandidatesObserver,
+)
 
 
 def _drawn(report: TargetCollectionReportDto) -> dict[str, tuple[dict[str, object], float]]:

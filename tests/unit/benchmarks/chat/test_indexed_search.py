@@ -14,7 +14,7 @@ from benchmarks.chat.runtime.indexed_search import (
     search_label,
     stored_note_ids,
 )
-from heymoa.application.interfaces.transcript_search import RetrievedHitDto, TranscriptReader
+from heymoa.application.interfaces.search.transcript_search import RetrievedHitDto, TranscriptReader
 from heymoa.application.policies.retrieval import RetrievalChannel, TranscriptSearchPolicy
 from heymoa.domain.entities.transcript import Transcript
 from heymoa.domain.value_objects.search import NoteScopeVo, SearchHitVo

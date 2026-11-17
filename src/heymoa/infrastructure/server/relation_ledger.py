@@ -16,7 +16,7 @@ from heymoa.application.interfaces.relations import (
 )
 from heymoa.application.policies.relations import RelationPolicy
 from heymoa.domain.value_objects.language import Language
-from heymoa.domain.value_objects.relation_lifecycle import (
+from heymoa.domain.value_objects.relations.lifecycle import (
     Actor,
     RelationEdgeVo,
     RelationEventType,

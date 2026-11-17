@@ -9,7 +9,7 @@ from heymoa.application.dto.live import (
 from heymoa.application.dto.live.segments import CommittedSegmentDto
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid, validate_tsid_wire
 from heymoa.application.interfaces.live.errors import LiveContractError
-from heymoa.domain.value_objects.proposal import ProposalKind, ProposalStatus
+from heymoa.domain.value_objects.proposals.proposal import ProposalKind, ProposalStatus
 from heymoa.infrastructure.server.schemas.live import (
     CommittedSegmentBody,
     ProposalHeadBody,

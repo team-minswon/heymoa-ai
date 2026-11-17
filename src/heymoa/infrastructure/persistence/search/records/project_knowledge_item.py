@@ -16,7 +16,7 @@ from heymoa.application.dto.assignee import (
 from heymoa.application.dto.meeting_analysis.input import ParticipantKind
 from heymoa.application.dto.project_analysis.input import ApprovedItemDto, ApprovedReferenceDto
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid
-from heymoa.domain.value_objects.proposal import ProposalKind
+from heymoa.domain.value_objects.proposals.proposal import ProposalKind
 from heymoa.domain.value_objects.task import TaskStatus
 from heymoa.infrastructure.persistence.database.columns import Base
 from heymoa.infrastructure.persistence.search.embeddings import DIMENSIONS

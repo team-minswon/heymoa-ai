@@ -4,7 +4,7 @@
 운영이 같은지 나중에 대조할 수 없습니다.
 """
 
-from heymoa.infrastructure.llm.prompts import ResolvedPrompt, StaticPrompts
+from heymoa.infrastructure.llm.prompts.source import ResolvedPrompt, StaticPrompts
 from tests.replay.arms import RecordingPrompts
 
 

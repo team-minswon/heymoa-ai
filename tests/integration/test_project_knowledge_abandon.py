@@ -8,7 +8,7 @@ from sqlalchemy import create_engine, text
 
 from heymoa.application.dto.project_analysis.input import ApprovedItemDto, ApprovedReferenceDto
 from heymoa.application.identifiers.tsid import parse_tsid
-from heymoa.domain.value_objects.proposal import ProposalKind
+from heymoa.domain.value_objects.proposals.proposal import ProposalKind
 from heymoa.infrastructure.persistence.search import ProjectKnowledgeDao
 from heymoa.infrastructure.persistence.search.embedding_rejection import ABANDONED_MODEL
 from tests.doubles.assembly import FakeEmbeddings

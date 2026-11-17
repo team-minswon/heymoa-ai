@@ -1,7 +1,7 @@
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from heymoa.application.policies.meeting_analysis import MeetingCall
-from heymoa.domain.value_objects.proposal import ProposalKind
+from heymoa.domain.value_objects.proposals.proposal import ProposalKind
 
 __all__ = ["AgendaSettlePolicy", "RelationCandidatePolicy"]
 

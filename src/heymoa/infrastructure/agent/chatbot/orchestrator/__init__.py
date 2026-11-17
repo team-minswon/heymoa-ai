@@ -12,7 +12,7 @@ from heymoa.infrastructure.agent.chatbot.orchestrator.binding import Binding
 from heymoa.infrastructure.agent.chatbot.orchestrator.branch import Branch
 from heymoa.infrastructure.agent.chatbot.orchestrator.model import Pick, build_model_node
 from heymoa.infrastructure.agent.chatbot.orchestrator.routing import route, route_map
-from heymoa.infrastructure.llm.prompts import PromptSource
+from heymoa.infrastructure.llm.prompts.source import PromptSource
 from heymoa.infrastructure.turn_context import AgentContext
 
 __all__ = ["MODEL", "AgentGraph", "OrchestratorGraph", "build_orchestrator_graph"]

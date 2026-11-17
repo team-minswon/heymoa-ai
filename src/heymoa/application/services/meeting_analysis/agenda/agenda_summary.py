@@ -20,8 +20,8 @@ from heymoa.application.services.meeting_analysis.agenda.agenda_readings import 
     SummaryReferenceError,
     display_text,
 )
-from heymoa.domain.value_objects.meeting_summary import CONCLUSION_KINDS
-from heymoa.domain.value_objects.proposal import ProposalKind, ProposalStatus
+from heymoa.domain.value_objects.proposals.meeting_summary import CONCLUSION_KINDS
+from heymoa.domain.value_objects.proposals.proposal import ProposalKind, ProposalStatus
 
 __all__ = ["build_fallback_section", "build_overview_input", "build_section", "build_summary"]
 

@@ -6,8 +6,8 @@ from collections.abc import Mapping, Sequence
 from heymoa.application.dto.json_value import JsonValue
 from heymoa.application.dto.live.change import ChangeDto
 from heymoa.application.dto.relations import EndpointChangeDto
-from heymoa.domain.value_objects.proposal import ProposalKind
-from heymoa.domain.value_objects.relation_lifecycle import EndpointChange
+from heymoa.domain.value_objects.proposals.proposal import ProposalKind
+from heymoa.domain.value_objects.relations.lifecycle import EndpointChange
 
 __all__ = ["endpoint_changes", "from_pending_record", "to_pending_record"]
 

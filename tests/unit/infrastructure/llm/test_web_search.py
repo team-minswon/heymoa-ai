@@ -8,7 +8,7 @@ import pytest
 
 from heymoa.application.interfaces.web_search import WebSearchUnavailableError, WebSource
 from heymoa.application.policies.chat import WebSearchSpec
-from heymoa.infrastructure.llm.prompts import StaticPrompts
+from heymoa.infrastructure.llm.prompts.source import StaticPrompts
 from heymoa.infrastructure.llm.web_search import GatewayWebSearch
 from tests.factories.policies import WEB_SEARCH
 

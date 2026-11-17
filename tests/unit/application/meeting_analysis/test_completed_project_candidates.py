@@ -17,8 +17,8 @@ from tests.unit.application.meeting_analysis.test_project_candidates import (
 
 from heymoa.application.dto.knowledge_graph import TraversalResultDto
 from heymoa.application.dto.meeting_analysis.input import MeetingInputDto
-from heymoa.application.interfaces.knowledge_graph import GraphTraverser
-from heymoa.application.interfaces.project_knowledge_index import (
+from heymoa.application.interfaces.knowledge.graph import GraphTraverser
+from heymoa.application.interfaces.knowledge.project_knowledge_index import (
     KnowledgeScoreDto,
     ProjectIndexCatchUp,
 )
@@ -26,7 +26,7 @@ from heymoa.application.services.project_analysis.project_candidate_service impo
     ProjectCandidateService,
 )
 from heymoa.domain.value_objects.knowledge_graph import TraversalOutcome
-from heymoa.domain.value_objects.proposal import ProposalKind
+from heymoa.domain.value_objects.proposals.proposal import ProposalKind
 from heymoa.domain.value_objects.task import TaskStatus
 from heymoa.infrastructure.policies.loading import load_policies
 

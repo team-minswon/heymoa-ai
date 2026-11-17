@@ -18,7 +18,10 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import JSONB, JSONPATH, insert
 
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid
-from heymoa.application.interfaces.deleted_notes import DeletedNoteRepository, NoteDeletionDto
+from heymoa.application.interfaces.deletion.deleted_notes import (
+    DeletedNoteRepository,
+    NoteDeletionDto,
+)
 from heymoa.infrastructure.injection import component
 from heymoa.infrastructure.persistence.agendas.records import (
     AgendaIndexRecord,

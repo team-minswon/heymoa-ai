@@ -17,7 +17,7 @@ from heymoa.application.dto.notes import (
     SpokenLineDto,
     WorkspaceNotesDto,
 )
-from heymoa.application.interfaces.context import ContextSource
+from heymoa.application.interfaces.chat.context import ContextSource
 from heymoa.domain.entities.chat import ChatTurn
 from heymoa.domain.exceptions import ContextUnavailableError
 from heymoa.infrastructure.agent.chatbot.branches.direct_tools import build_branch

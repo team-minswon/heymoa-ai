@@ -22,12 +22,12 @@ from heymoa.application.dto.turn_events import (
     TurnFinished,
     TurnStarted,
 )
-from heymoa.application.interfaces.agent import AgentSession
+from heymoa.application.interfaces.chat.agent import AgentSession
 from heymoa.application.policies.failures import code_of
 from heymoa.application.services.chat.citation_check import check_citations
 from heymoa.application.services.failure_sites import failure_where
 from heymoa.domain.exceptions import DomainError
-from heymoa.domain.value_objects.approval import ApprovalDecision, ApprovalRequestVo
+from heymoa.domain.value_objects.chat.approval import ApprovalDecision, ApprovalRequestVo
 from heymoa.infrastructure.agent.chatbot.citation_marks import cited_answer, claims_of
 from heymoa.infrastructure.agent.chatbot.graph_state import (
     MESSAGE_ID,

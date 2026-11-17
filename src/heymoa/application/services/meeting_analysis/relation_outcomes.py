@@ -11,7 +11,7 @@ from heymoa.application.dto.meeting_analysis.result import (
     RelationResultDto,
 )
 from heymoa.application.identifiers.tsid import Tsid
-from heymoa.domain.value_objects.meeting_link import LinkFate
+from heymoa.domain.value_objects.relations.meeting_link import LinkFate
 
 __all__ = ["merge_relation_outcomes", "relation_result"]
 

@@ -5,7 +5,7 @@ from typing import Annotated, Any
 
 from fastapi import Depends, Path
 
-from heymoa.domain.value_objects.approval import ApprovalResolutionVo
+from heymoa.domain.value_objects.chat.approval import ApprovalResolutionVo
 from heymoa.presentation.api.v1.router import internal_router
 from heymoa.presentation.dependencies import ChatDep, TurnRunServiceDep, check_internal_token
 from heymoa.presentation.schemas.chat import (

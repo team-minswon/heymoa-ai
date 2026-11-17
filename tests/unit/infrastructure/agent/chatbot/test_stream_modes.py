@@ -14,9 +14,9 @@ from langchain_core.messages import AIMessage, AIMessageChunk
 from heymoa.application.dto.credentials import ToolCredentialsDto
 from heymoa.application.dto.notes import NoteProposalsDto, NoteSummaryDto, SpokenLineDto
 from heymoa.application.dto.turn_events import TextDelta, TurnFailed
-from heymoa.application.interfaces.context import ContextSource
+from heymoa.application.interfaces.chat.context import ContextSource
 from heymoa.domain.entities.chat import ChatTurn
-from heymoa.domain.value_objects.approval import ApprovalDecision
+from heymoa.domain.value_objects.chat.approval import ApprovalDecision
 from heymoa.infrastructure.agent.chatbot import session as session_module
 from heymoa.infrastructure.agent.chatbot.graph_state import MESSAGES
 from heymoa.infrastructure.agent.chatbot.session import NO_ANSWER, GraphSession

@@ -2,13 +2,13 @@ from collections.abc import Mapping
 from typing import Any
 
 from heymoa.application.interfaces.prompts import PromptLookup
-from heymoa.application.interfaces.transcript_search import TranscriptReader
+from heymoa.application.interfaces.search.transcript_search import TranscriptReader
 from heymoa.application.policies.retrieval import RetrievalChannel, TranscriptSearchPolicy
 from heymoa.application.policies.runtime import AnalysisQueuePolicy
 from heymoa.infrastructure.injection import Registry
-from heymoa.infrastructure.llm.db_prompts import DbPrompts
-from heymoa.infrastructure.llm.prompts import PromptSource
-from heymoa.infrastructure.observability.prompts import PromptSourceObserver
+from heymoa.infrastructure.llm.prompts.db_source import DbPrompts
+from heymoa.infrastructure.llm.prompts.source import PromptSource
+from heymoa.infrastructure.observability.model.prompts import PromptSourceObserver
 from heymoa.infrastructure.persistence.search import (
     FusedTranscriptReader,
     ProposalIndexDao,

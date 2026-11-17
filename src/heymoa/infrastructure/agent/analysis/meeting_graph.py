@@ -29,7 +29,7 @@ from heymoa.application.services.meeting_analysis.meeting_generation_service imp
     Outcome,
     retired_outcomes,
 )
-from heymoa.infrastructure.observability.meeting_analysis import MeetingAnalysisObserver
+from heymoa.infrastructure.observability.analysis.meeting_analysis import MeetingAnalysisObserver
 
 __all__ = ["LangGraphMeetingGeneration"]
 

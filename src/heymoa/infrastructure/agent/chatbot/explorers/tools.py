@@ -9,7 +9,7 @@ from langchain_core.tools import BaseTool
 from langgraph.prebuilt import ToolNode
 from langgraph.prebuilt.tool_node import ToolCallRequest
 
-from heymoa.domain.value_objects.tool_call import fingerprint
+from heymoa.domain.value_objects.chat.tool_call import fingerprint
 from heymoa.infrastructure.agent.chatbot.graph_state import HANDOFF, PROVIDER_MESSAGES
 from heymoa.infrastructure.agent.chatbot.tool_output import (
     UNAVAILABLE,

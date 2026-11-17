@@ -11,8 +11,8 @@ from heymoa.infrastructure.agent.analysis.meeting_links import (
     link_candidate_output,
 )
 from heymoa.infrastructure.agent.analysis.outputs.relation_pairs import relation_pair_output
-from heymoa.infrastructure.llm.localized_schema import localize_schema
-from heymoa.infrastructure.llm.template import slot_names
+from heymoa.infrastructure.llm.prompts.localized_schema import localize_schema
+from heymoa.infrastructure.llm.prompts.template import slot_names
 from heymoa.infrastructure.policies.loading import load_policies
 
 

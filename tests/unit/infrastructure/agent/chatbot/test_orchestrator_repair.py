@@ -11,7 +11,7 @@ from langgraph.runtime import Runtime
 
 from heymoa.application.dto.credentials import ToolCredentialsDto
 from heymoa.application.dto.notes import NoteProposalsDto, NoteSummaryDto, SpokenLineDto
-from heymoa.application.interfaces.context import ContextSource
+from heymoa.application.interfaces.chat.context import ContextSource
 from heymoa.application.policies.chat import (
     HistoryLimits,
     OrchestratorSpec,
@@ -27,8 +27,8 @@ from heymoa.infrastructure.agent.chatbot.graph_state import MESSAGES, TURN_CONTE
 from heymoa.infrastructure.agent.chatbot.orchestrator.binding import Binding
 from heymoa.infrastructure.agent.chatbot.orchestrator.model import build_model_node
 from heymoa.infrastructure.agent.chatbot.orchestrator.repair import REPAIR_PROMPT
-from heymoa.infrastructure.llm.prompts import StaticPrompts
-from heymoa.infrastructure.llm.template import Sections
+from heymoa.infrastructure.llm.prompts.source import StaticPrompts
+from heymoa.infrastructure.llm.prompts.template import Sections
 from heymoa.infrastructure.observability import CHAT, TurnMetrics
 from heymoa.infrastructure.turn_context import AgentContext
 from tests.factories.chat import turn_reads

@@ -17,9 +17,9 @@ from heymoa.application.services.meeting_analysis.meeting_generation_service imp
     MeetingGenerationService,
     ModelRoute,
 )
-from heymoa.domain.value_objects.meeting_link import LinkFate
+from heymoa.domain.value_objects.relations.meeting_link import LinkFate
 from heymoa.infrastructure.persistence.runs.meeting_archive import archive_region
-from heymoa.infrastructure.server.schemas.meeting_result_archive import parse_archived_result
+from heymoa.infrastructure.server.schemas.meeting.result_archive import parse_archived_result
 
 
 @pytest.mark.parametrize("where", ["current", "prior", "approved"])

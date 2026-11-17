@@ -44,8 +44,8 @@ from benchmarks.live.records import (
     ProducedUpdate,
     read_produced,
 )
-from heymoa.domain.value_objects.change import CitationRole, Operation
-from heymoa.domain.value_objects.proposal import ProposalStatus
+from heymoa.domain.value_objects.proposals.change import CitationRole, Operation
+from heymoa.domain.value_objects.proposals.proposal import ProposalStatus
 
 __all__ = ["CheckRule", "check_session"]
 

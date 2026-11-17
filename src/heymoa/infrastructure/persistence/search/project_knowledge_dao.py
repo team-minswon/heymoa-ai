@@ -16,7 +16,7 @@ from sqlalchemy import cast as cast_to
 from heymoa.application.dto.meeting_analysis.input import MeetingProposalDto
 from heymoa.application.dto.project_analysis.input import ApprovedItemDto, ApprovedReferenceDto
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid
-from heymoa.application.interfaces.project_knowledge_index import (
+from heymoa.application.interfaces.knowledge.project_knowledge_index import (
     EligibleScoresDto,
     KnowledgeScoreDto,
     ProjectKnowledgeRepository,

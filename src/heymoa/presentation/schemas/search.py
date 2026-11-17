@@ -11,7 +11,7 @@ from heymoa.application.identifiers.tsid import (
     validate_tsid_wire,
 )
 from heymoa.application.interfaces.agendas import FoundAgendaDto
-from heymoa.application.interfaces.proposal_search import FoundProposalDto
+from heymoa.application.interfaces.search.proposal_search import FoundProposalDto
 from heymoa.application.services.internal_search_service import (
     KnowledgeHitDto,
     MeetingRecordHitDto,

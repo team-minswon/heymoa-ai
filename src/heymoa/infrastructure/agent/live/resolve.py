@@ -15,8 +15,8 @@ from heymoa.application.dto.live import (
 from heymoa.application.interfaces.live.tokenizer import TokenCodec
 from heymoa.application.policies.classification import ClassificationPolicy
 from heymoa.application.services.live.derive_changes import derive_changes
-from heymoa.domain.value_objects.change import CitationRole, DropReason
-from heymoa.domain.value_objects.proposal import ProposalKind
+from heymoa.domain.value_objects.proposals.change import CitationRole, DropReason
+from heymoa.domain.value_objects.proposals.proposal import ProposalKind
 from heymoa.infrastructure.agent.live.model_io.output import CreateOutput, Parsed, UpdateOutput
 
 __all__ = ["resolve_output"]

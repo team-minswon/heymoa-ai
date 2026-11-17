@@ -2,7 +2,7 @@ from dataclasses import dataclass
 
 from heymoa.application.dto.live.proposal import ProposalDto
 from heymoa.application.dto.live.utterance import UtteranceDto
-from heymoa.domain.value_objects.proposal import SelectionChannel
+from heymoa.domain.value_objects.proposals.proposal import SelectionChannel
 
 __all__ = ["ShortlistedProposalDto"]
 

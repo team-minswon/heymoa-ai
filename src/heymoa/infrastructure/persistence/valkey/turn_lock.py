@@ -11,7 +11,7 @@ import anyio
 import redis.asyncio as valkey
 
 from heymoa.application.dto.turn_lease import CURRENT_TURN_EXECUTION, CURRENT_TURN_LEASE, TurnLease
-from heymoa.application.interfaces.locking import TurnLock
+from heymoa.application.interfaces.chat.locking import TurnLock
 from heymoa.application.policies.runtime import TurnLockPolicy
 from heymoa.domain.exceptions import DomainError
 

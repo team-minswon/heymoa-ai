@@ -7,7 +7,7 @@ pytest 게이트(`tests/evaluation/conftest.py`)가 이 함수로 답을 만듭�
 from benchmarks.chat.cases import ChatCase
 from benchmarks.chat.run import TurnRun, run_case
 from benchmarks.settings import DEFAULT_SETTINGS, load_settings
-from heymoa.infrastructure.llm.prompts import PromptSource, StaticPrompts
+from heymoa.infrastructure.llm.prompts.source import PromptSource, StaticPrompts
 from heymoa.infrastructure.llm.registry import ModelRegistry
 from heymoa.infrastructure.policies.loading import load_policies
 from heymoa.infrastructure.runtime import Settings

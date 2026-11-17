@@ -9,7 +9,7 @@ from pydantic import BaseModel, ConfigDict, create_model, field_validator
 
 from benchmarks.grading.models.rubric import GATES, FixTag, GateAnswer, Judgment, judge_resources
 from heymoa.domain.value_objects.language import Language
-from heymoa.domain.value_objects.proposal import ProposalKind
+from heymoa.domain.value_objects.proposals.proposal import ProposalKind
 
 __all__ = ["JudgeText", "LiveSubjectText", "MeetingSubjectText", "load_judge_text"]
 

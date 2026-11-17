@@ -6,7 +6,7 @@ from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import HumanMessage, SystemMessage
 from langchain_core.runnables import Runnable, RunnableConfig
 
-from heymoa.infrastructure.llm.prompts import ResolvedPrompt, with_prompt_metadata
+from heymoa.infrastructure.llm.prompts.source import ResolvedPrompt, with_prompt_metadata
 
 __all__ = ["invoke_json", "bind_structured_output"]
 

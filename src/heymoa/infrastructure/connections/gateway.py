@@ -6,8 +6,8 @@ import httpx
 
 from heymoa.infrastructure.config.settings import LlmSettings
 from heymoa.infrastructure.connections import Connection
-from heymoa.infrastructure.llm.cost_tap import CostLedger, build_gateway_http_client
-from heymoa.infrastructure.llm.startup import HttpGatewayEndpoints, verify_gateway
+from heymoa.infrastructure.llm.gateway.cost_tap import CostLedger, build_gateway_http_client
+from heymoa.infrastructure.llm.gateway.startup import HttpGatewayEndpoints, verify_gateway
 from heymoa.infrastructure.policies.loading import Policies
 
 __all__ = ["GatewayConnection", "build_gateway_client"]

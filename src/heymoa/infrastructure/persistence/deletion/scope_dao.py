@@ -4,7 +4,7 @@ from sqlalchemy import delete
 from sqlalchemy.dialects.postgresql import insert
 
 from heymoa.application.identifiers.tsid import Tsid
-from heymoa.application.interfaces.deleted_scopes import DeletedScopeRepository
+from heymoa.application.interfaces.deletion.deleted_scopes import DeletedScopeRepository
 from heymoa.infrastructure.injection import component
 from heymoa.infrastructure.persistence.checkpoints.records import (
     CheckpointBlobRecord,

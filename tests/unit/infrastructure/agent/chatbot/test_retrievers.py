@@ -18,11 +18,11 @@ from heymoa.application.dto.project_knowledge import (
     KnowledgeReadFailure,
 )
 from heymoa.application.identifiers.tsid import Tsid
-from heymoa.application.interfaces.transcript_search import TranscriptReader
+from heymoa.application.interfaces.search.transcript_search import TranscriptReader
 from heymoa.application.services.chat.chat_references import KnowledgeHandle
 from heymoa.domain.entities.chat import ChatTurn
 from heymoa.domain.exceptions import ContextUnavailableError
-from heymoa.domain.value_objects.proposal import ProposalKind
+from heymoa.domain.value_objects.proposals.proposal import ProposalKind
 from heymoa.domain.value_objects.task import TaskStatus
 from heymoa.infrastructure.agent.chatbot.context.retrievers import build_retriever
 from heymoa.infrastructure.rendering import notes

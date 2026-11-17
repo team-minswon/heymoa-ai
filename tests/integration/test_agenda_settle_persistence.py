@@ -12,8 +12,8 @@ from sqlalchemy import insert, text
 from heymoa.application.dto.agendas import AgendaDto, NoteAgendasDto
 from heymoa.application.dto.relations import EndpointChangeDto
 from heymoa.application.identifiers.tsid import Tsid, new_tsid, parse_tsid
-from heymoa.domain.value_objects.proposal import ProposalKind
-from heymoa.domain.value_objects.relation_lifecycle import EndpointChange
+from heymoa.domain.value_objects.proposals.proposal import ProposalKind
+from heymoa.domain.value_objects.relations.lifecycle import EndpointChange
 from heymoa.domain.value_objects.search import NoteScopeVo
 from heymoa.infrastructure.persistence.agendas.agenda_index_dao import AgendaIndexDao
 from heymoa.infrastructure.persistence.agendas.settle_queue_dao import LinkQueueDao

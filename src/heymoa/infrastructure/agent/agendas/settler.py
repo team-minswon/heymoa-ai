@@ -22,14 +22,14 @@ from heymoa.infrastructure.agent.agendas.model_io import (
     SettlePhrases,
     render_settle_request,
 )
-from heymoa.infrastructure.llm.failures import FailureKind, translate
-from heymoa.infrastructure.llm.prompt_cache import cache_key
-from heymoa.infrastructure.llm.prompts import PromptSource, call_linked
+from heymoa.infrastructure.llm.gateway.failures import FailureKind, translate
+from heymoa.infrastructure.llm.prompts.cache import cache_key
+from heymoa.infrastructure.llm.prompts.source import PromptSource, call_linked
+from heymoa.infrastructure.llm.prompts.template import assemble
 from heymoa.infrastructure.llm.registry import ModelRegistry
 from heymoa.infrastructure.llm.structured import read_structured
-from heymoa.infrastructure.llm.template import assemble
 from heymoa.infrastructure.observability import ABORTED, ERROR, MODEL, OK, measure
-from heymoa.infrastructure.observability.model_references import UnknownReferenceObserver
+from heymoa.infrastructure.observability.model.references import UnknownReferenceObserver
 from heymoa.infrastructure.policies.live import configured_model_version
 
 __all__ = ["LangChainAgendaSettler"]

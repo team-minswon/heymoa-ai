@@ -10,7 +10,7 @@ from heymoa.application.services.meeting_analysis.relations.meeting_links import
     candidate_calls,
     past_items,
 )
-from heymoa.domain.value_objects.proposal import ProposalKind
+from heymoa.domain.value_objects.proposals.proposal import ProposalKind
 from heymoa.domain.value_objects.task import TaskStatus
 from heymoa.infrastructure.policies.loading import load_policies
 

@@ -30,7 +30,7 @@ from heymoa.application.services.meeting_analysis.relations.proposal_candidates 
     accepts_relation_pair,
 )
 from heymoa.application.services.meeting_analysis.relations.relation_links import link_from_answers
-from heymoa.domain.value_objects.meeting_link import LinkFate
+from heymoa.domain.value_objects.relations.meeting_link import LinkFate
 from heymoa.domain.value_objects.task import TaskStatus
 
 __all__ = [

@@ -9,8 +9,8 @@ from heymoa.application.dto.meeting_analysis.input import MeetingProposalDto
 from heymoa.application.dto.meeting_analysis.relation_pairs import RelationTargetDto
 from heymoa.application.policies.meeting_analysis import MeetingLinksPolicy
 from heymoa.application.services.rank_fusion import fused_score, ranks_of
-from heymoa.domain.value_objects.meeting_link import LinkFate
-from heymoa.domain.value_objects.proposal import ProposalKind
+from heymoa.domain.value_objects.proposals.proposal import ProposalKind
+from heymoa.domain.value_objects.relations.meeting_link import LinkFate
 
 __all__ = ["CandidateRanker", "accepts_relation_pair", "rank_prior_candidates"]
 

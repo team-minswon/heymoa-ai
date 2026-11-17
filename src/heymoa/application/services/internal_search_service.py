@@ -7,10 +7,12 @@ from dataclasses import dataclass
 from heymoa.application.dto.project_analysis.input import ApprovedReferenceDto
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.agendas import AgendaReader, FoundAgendaDto
-from heymoa.application.interfaces.meeting_record_index import MeetingRecordIndexRepository
-from heymoa.application.interfaces.project_knowledge_index import ProjectKnowledgeRepository
-from heymoa.application.interfaces.proposal_search import FoundProposalDto, ProposalReader
-from heymoa.application.interfaces.transcript_search import TranscriptReader
+from heymoa.application.interfaces.knowledge.project_knowledge_index import (
+    ProjectKnowledgeRepository,
+)
+from heymoa.application.interfaces.search.meeting_record_index import MeetingRecordIndexRepository
+from heymoa.application.interfaces.search.proposal_search import FoundProposalDto, ProposalReader
+from heymoa.application.interfaces.search.transcript_search import TranscriptReader
 from heymoa.application.policies.retrieval import InternalSearchPolicy
 from heymoa.application.services.rank_fusion import fuse_axes
 from heymoa.domain.exceptions import SearchLimitError

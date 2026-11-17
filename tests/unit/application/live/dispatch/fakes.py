@@ -5,14 +5,20 @@ from heymoa.application.dto.live.dispatch import LiveNoteStateDto
 from heymoa.application.dto.live.utterance import UtteranceDto
 
 # ruff: noqa: F403, F405, I001
-from heymoa.application.interfaces.deleted_notes import DeletedNoteRepository
+from heymoa.application.interfaces.deletion.deleted_notes import DeletedNoteRepository
 from heymoa.application.interfaces.live.classifier import ContextClassifier
 from heymoa.application.interfaces.live.progress import LiveProgressRepository
 from heymoa.application.interfaces.live.runs import LiveRuns
 from heymoa.application.interfaces.live.source import LiveSource
-from heymoa.application.interfaces.proposal_index import EmbeddingFillDto, ProposalIndexWriter
+from heymoa.application.interfaces.search.proposal_index import (
+    EmbeddingFillDto,
+    ProposalIndexWriter,
+)
 from heymoa.application.dto.live.proposal import ProposalDto
-from heymoa.application.interfaces.transcript_units import BatchUnitDto, TranscriptUnitRepository
+from heymoa.application.interfaces.search.transcript_units import (
+    BatchUnitDto,
+    TranscriptUnitRepository,
+)
 from heymoa.application.policies.runtime import LiveLanePolicy
 from heymoa.application.services.live_dispatch import (
     DispatchClocks,

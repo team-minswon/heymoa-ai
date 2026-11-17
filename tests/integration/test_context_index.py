@@ -15,12 +15,12 @@ from sqlalchemy import create_engine, text
 from heymoa.application.dto.live.proposal import ProposalDto
 from heymoa.application.identifiers.tsid import parse_tsid
 from heymoa.application.interfaces.live.errors import LiveAuthError
-from heymoa.application.interfaces.proposal_index import (
+from heymoa.application.interfaces.search.proposal_index import (
     EmbeddingFillDto,
     RelatedQueryDto,
     ShortlistQueryDto,
 )
-from heymoa.domain.value_objects.proposal import ProposalKind
+from heymoa.domain.value_objects.proposals.proposal import ProposalKind
 from heymoa.infrastructure.persistence.database.transaction_runner import TransactionRunner
 from heymoa.infrastructure.persistence.search import ProposalIndexDao, TranscriptIndexDao
 from heymoa.infrastructure.persistence.search.embeddings import Embeddings

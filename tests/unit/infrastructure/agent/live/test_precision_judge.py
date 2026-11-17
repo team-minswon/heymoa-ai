@@ -14,11 +14,11 @@ from heymoa.application.services.live.precision import (
     PrecisionVerdict,
 )
 from heymoa.domain.value_objects.live_dispatch import AttemptStatus
-from heymoa.domain.value_objects.proposal import ProposalKind
+from heymoa.domain.value_objects.proposals.proposal import ProposalKind
 from heymoa.infrastructure.agent.live.classifier import LiveContextClassifier
 from heymoa.infrastructure.agent.live.model_io.precision_output import parse_precision_output
 from heymoa.infrastructure.agent.live.precision import ModelPrecisionJudge
-from heymoa.infrastructure.llm.prompts import StaticPrompts
+from heymoa.infrastructure.llm.prompts.source import StaticPrompts
 from tests.doubles.ports import SnapshotShortlistIndex
 from tests.factories.policies import LANE
 from tests.unit.application.live.dispatch.data import PAYLOAD, RUN, FakeApplyRequestWriter, _RunKeys

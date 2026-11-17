@@ -25,8 +25,8 @@ from heymoa.application.policies.callback import CallbackTarget
 from heymoa.infrastructure.persistence.runs.meeting_archive import archive_region
 from heymoa.infrastructure.server import INTERNAL_TOKEN_HEADER
 from heymoa.infrastructure.server.meeting_notifier import HttpMeetingResultNotifier
-from heymoa.infrastructure.server.schemas.meeting_callback import MeetingAnalysisCallback
-from heymoa.infrastructure.server.schemas.meeting_results import MeetingSummaryBody
+from heymoa.infrastructure.server.schemas.meeting.callback import MeetingAnalysisCallback
+from heymoa.infrastructure.server.schemas.meeting.results import MeetingSummaryBody
 from heymoa.presentation.schemas.meeting_analysis import CreateMeetingAnalysisRequest
 from tests.unit.infrastructure.persistence.test_meeting_archive import summary
 

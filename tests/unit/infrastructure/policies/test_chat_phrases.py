@@ -4,7 +4,7 @@ import re
 from pathlib import Path
 
 from heymoa.application.dto.project_knowledge import KnowledgeReadFailure
-from heymoa.domain.value_objects.proposal import CloseReason, ProposalKind
+from heymoa.domain.value_objects.proposals.proposal import CloseReason, ProposalKind
 from heymoa.domain.value_objects.task import TaskStatus
 from tests.factories.policies import PHRASES
 

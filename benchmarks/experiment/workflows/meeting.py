@@ -15,7 +15,7 @@ from benchmarks.meeting.cases import MeetingCase, load_cases
 from benchmarks.meeting.run import RegionOutcome, analyze_meeting
 from heymoa.application.dto.meeting_analysis.agenda import AgendaSummaryDto
 from heymoa.application.dto.meeting_analysis.result import AnalysisRegion, RegionFailureDto
-from heymoa.infrastructure.llm.prompts import StaticPrompts
+from heymoa.infrastructure.llm.prompts.source import StaticPrompts
 
 
 def load_meeting_cases(dataset: str, root: Path) -> CaseSet[MeetingCase]:

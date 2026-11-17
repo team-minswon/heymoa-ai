@@ -26,14 +26,14 @@ from heymoa.application.dto.json_value import JsonValue
 from heymoa.application.dto.live import ClassificationResultDto, LiveSnapshotDto
 from heymoa.application.dto.live.dispatch import ApplyResultDto
 from heymoa.application.interfaces.live.judge import JudgeQuestion, PropositionJudge
-from heymoa.domain.value_objects.proposal import ProposalKind
+from heymoa.domain.value_objects.proposals.proposal import ProposalKind
 from heymoa.infrastructure.agent.live.classifier import build_live_context_classifier
 from heymoa.infrastructure.agent.live.inputs.vectors import QueryVectors
 from heymoa.infrastructure.agent.live.model_io.phrases import LivePhrases
 from heymoa.infrastructure.config.settings import DatabaseSettings, LlmSettings
 from heymoa.infrastructure.llm.decisions import JevDecisions
 from heymoa.infrastructure.llm.embeddings import build_embeddings
-from heymoa.infrastructure.llm.prompts import PromptSource, ResolvedPrompt, StaticPrompts
+from heymoa.infrastructure.llm.prompts.source import PromptSource, ResolvedPrompt, StaticPrompts
 from heymoa.infrastructure.llm.registry import ModelRegistry
 from heymoa.infrastructure.persistence.search import ProposalIndexDao
 from heymoa.infrastructure.persistence.search.transcript_unit_dao import TranscriptUnitDao

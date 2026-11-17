@@ -1,4 +1,4 @@
-from heymoa.domain.value_objects.change import DropReason
+from heymoa.domain.value_objects.proposals.change import DropReason
 
 __all__ = [
     "AnalysisFailedError",

@@ -10,7 +10,7 @@ from opentelemetry.sdk.metrics import MeterProvider
 from opentelemetry.sdk.metrics.export import InMemoryMetricReader, NumberDataPoint
 
 from heymoa.application.dto.turn_events import TextDelta, TurnEvent, TurnFinished
-from heymoa.application.interfaces.turn_observer import TURN_END_REASONS
+from heymoa.application.interfaces.chat.turn_observer import TURN_END_REASONS
 from heymoa.application.services.chat.turn_run_service import TurnRunService
 from heymoa.infrastructure.observability.chat_turns import ChatTurnObserver
 from tests.doubles.ports import Stream

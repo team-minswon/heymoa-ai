@@ -11,7 +11,7 @@ import httpx
 import pytest
 from langchain.tools import ToolRuntime
 
-from heymoa.application.interfaces.transcript_search import RetrievedHitDto
+from heymoa.application.interfaces.search.transcript_search import RetrievedHitDto
 from heymoa.application.policies.retrieval import RetrievalChannel
 from heymoa.domain.value_objects.search import NoteScopeVo, SearchHitVo
 from heymoa.infrastructure.server.context_source import HttpContextSource

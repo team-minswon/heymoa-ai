@@ -7,7 +7,7 @@ import pytest
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
 from langchain_core.runnables import Runnable, RunnableConfig, RunnableLambda
 
-from heymoa.infrastructure.llm.prompts import (
+from heymoa.infrastructure.llm.prompts.source import (
     ResolvedPrompt,
     StaticPrompts,
     call_linked,

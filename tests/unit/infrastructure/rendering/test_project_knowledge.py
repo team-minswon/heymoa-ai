@@ -22,7 +22,7 @@ from heymoa.application.dto.project_knowledge import (
 )
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.services.chat.chat_references import ChatReferences, KnowledgeHandle
-from heymoa.domain.value_objects.proposal import ProposalKind
+from heymoa.domain.value_objects.proposals.proposal import ProposalKind
 from heymoa.domain.value_objects.task import TaskStatus
 from heymoa.infrastructure.rendering import notes
 from heymoa.infrastructure.rendering.project_knowledge import (
@@ -312,7 +312,9 @@ def test_예산에_밀려_뺀_건수를_관측에_남긴다(caplog: pytest.LogCa
     values = tuple(item(i) for i in range(1, 5))
     result = KnowledgeItemsDto(7, KnowledgeEntriesDto(values, False, None))
     full = _items(result, 10000)
-    caplog.set_level(logging.INFO, logger="heymoa.infrastructure.observability.project_knowledge")
+    caplog.set_level(
+        logging.INFO, logger="heymoa.infrastructure.observability.knowledge.project_knowledge"
+    )
 
     _items(result, len(full) - 1)
 
@@ -338,7 +340,9 @@ def test_예산_안에_다_실으면_잘림을_남기지_않는다(caplog: pytes
     result = KnowledgeItemsDto(
         7, KnowledgeEntriesDto(tuple(item(i) for i in range(1, 5)), False, None)
     )
-    caplog.set_level(logging.INFO, logger="heymoa.infrastructure.observability.project_knowledge")
+    caplog.set_level(
+        logging.INFO, logger="heymoa.infrastructure.observability.knowledge.project_knowledge"
+    )
 
     _items(result, 10000)
 

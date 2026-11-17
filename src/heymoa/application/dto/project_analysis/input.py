@@ -6,7 +6,7 @@ from heymoa.application.dto.assignee import ProjectAssignee
 from heymoa.application.dto.meeting_analysis.input import ProposalReferenceDto
 from heymoa.application.identifiers.ordinals import OrdinalTable
 from heymoa.application.identifiers.tsid import Tsid
-from heymoa.domain.value_objects.proposal import ProposalKind
+from heymoa.domain.value_objects.proposals.proposal import ProposalKind
 from heymoa.domain.value_objects.task import TaskStatus
 
 __all__ = [

@@ -7,7 +7,7 @@ from heymoa.application.dto.note_reconnection import (
     ReconnectionResult,
 )
 from heymoa.application.dto.queue_events import NoteReconnectionRequestedDto
-from heymoa.application.interfaces.note_reconnection import (
+from heymoa.application.interfaces.deletion.note_reconnection import (
     NoteReconnectionRequests,
     NoteReconnector,
     ReconnectorUnavailableError,

@@ -1,7 +1,7 @@
 """붙인 범위를 먼저 채우고 모자란 만큼 워크스페이스로 넓히는 전사 검색을 담습니다."""
 
 from heymoa.application.dto.notes import WorkspaceNotesDto
-from heymoa.application.interfaces.transcript_search import RetrievedHitDto, TranscriptReader
+from heymoa.application.interfaces.search.transcript_search import RetrievedHitDto, TranscriptReader
 from heymoa.domain.entities.chat import ChatTurn
 from heymoa.domain.value_objects.search import NoteScopeVo
 

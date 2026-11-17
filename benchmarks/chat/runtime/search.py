@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from typing import Any, Self
 
 from benchmarks.chat.cases import EVAL_NOTE_ID, ChatCase
-from heymoa.application.interfaces.transcript_search import (
+from heymoa.application.interfaces.search.transcript_search import (
     RetrievedHitDto,
     TranscriptIndexWriter,
     TranscriptReader,

@@ -5,7 +5,7 @@ from langchain_openai import OpenAIEmbeddings
 from pydantic import SecretStr
 
 from heymoa.application.policies.gateway import EmbeddingSpec
-from heymoa.infrastructure.llm.client_factory import provider_routing
+from heymoa.infrastructure.llm.gateway.client_factory import provider_routing
 from heymoa.infrastructure.persistence.search.embeddings import Embeddings
 
 __all__ = ["GatewayTextEmbedder", "build_embeddings"]

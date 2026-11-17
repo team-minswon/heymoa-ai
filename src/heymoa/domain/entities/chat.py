@@ -1,8 +1,8 @@
 from dataclasses import dataclass
 from datetime import datetime
 
+from heymoa.domain.value_objects.chat.note_state import NoteState
 from heymoa.domain.value_objects.language import Language
-from heymoa.domain.value_objects.note_state import NoteState
 
 __all__ = ["ChatTurn"]
 

@@ -25,9 +25,9 @@ from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.services.meeting_analysis.relations.proposal_pairs import (
     within_pair_batches,
 )
-from heymoa.domain.value_objects.change import CitationRole
-from heymoa.domain.value_objects.meeting_link import LinkAnswer, LinkCondition, LinkFate
-from heymoa.domain.value_objects.proposal import ProposalKind, ProposalStatus
+from heymoa.domain.value_objects.proposals.change import CitationRole
+from heymoa.domain.value_objects.proposals.proposal import ProposalKind, ProposalStatus
+from heymoa.domain.value_objects.relations.meeting_link import LinkAnswer, LinkCondition, LinkFate
 from heymoa.domain.value_objects.task import TaskStatus
 from heymoa.infrastructure.agent.analysis.link_graph import LangGraphMeetingLinker
 

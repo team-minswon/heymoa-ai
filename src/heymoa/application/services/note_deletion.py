@@ -4,7 +4,10 @@ import logging
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 
-from heymoa.application.interfaces.deleted_notes import DeletedNoteRepository, NoteDeletionDto
+from heymoa.application.interfaces.deletion.deleted_notes import (
+    DeletedNoteRepository,
+    NoteDeletionDto,
+)
 
 __all__ = ["DeletedNoteSweepService", "NoteDeletedHandler"]
 

@@ -12,10 +12,10 @@ from heymoa.application.dto.notes import (
 )
 from heymoa.application.policies.chat import ContextSources
 from heymoa.application.services.chat.turn_context import TurnScopedContext
-from heymoa.domain.value_objects.note_state import NoteState
+from heymoa.domain.value_objects.chat.note_state import NoteState
 from heymoa.infrastructure.agent.chatbot.context.sources import context_blocks
 from heymoa.infrastructure.policies.loading import load_policies
-from heymoa.infrastructure.server.schemas.context import NoteContextBody
+from heymoa.infrastructure.server.schemas.note.context import NoteContextBody
 from tests.doubles.ports import Sources
 from tests.factories.chat import NOTE_ID, context, turn, turn_reads
 from tests.factories.notes import brief, workspace
