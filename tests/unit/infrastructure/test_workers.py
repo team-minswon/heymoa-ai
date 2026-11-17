@@ -101,7 +101,7 @@ async def test_마감이_실패해도_다른_마감과_취소가_진행됩니다
 
 
 def _consumer(client: Any, handler: Any, *, label: str = "회의 분석") -> Any:
-    from heymoa.infrastructure.workers.queue_consumer import AnalysisQueueConsumer
+    from heymoa.infrastructure.workers.queue.analysis import AnalysisQueueConsumer
 
     return AnalysisQueueConsumer(
         client.open,

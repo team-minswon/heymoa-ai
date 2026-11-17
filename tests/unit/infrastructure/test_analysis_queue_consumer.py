@@ -25,14 +25,14 @@ from opentelemetry.sdk.metrics.export import Histogram, InMemoryMetricReader, Su
 from heymoa.application.policies.runtime import AnalysisQueuePolicy, LeaseRenewalPolicy
 from heymoa.infrastructure.observability.queue_consumer import QueueConsumerObserver
 from heymoa.infrastructure.workers.loop_lag import PROBE_SECONDS
-from heymoa.infrastructure.workers.queue_consumer import AnalysisQueueConsumer
+from heymoa.infrastructure.workers.queue.analysis import AnalysisQueueConsumer
 
 URL = "https://sqs.local/000/heymoa-meeting-analysis"
 PROJECT_URL = "https://sqs.local/000/heymoa-project-analysis"
 EVENT = "MEETING_ANALYSIS_REQUESTED"
 PROJECT_EVENT = "PROJECT_ANALYSIS_REQUESTED"
 LABEL = "회의 분석"
-TIMEOUT_MODULE = "heymoa.infrastructure.workers.queue_consumer.RETURN_TIMEOUT_SECONDS"
+TIMEOUT_MODULE = "heymoa.infrastructure.workers.queue.messages.RETURN_TIMEOUT_SECONDS"
 QUEUE_POLICY = AnalysisQueuePolicy(
     visibility_seconds=120,
     extend_every_seconds=30,

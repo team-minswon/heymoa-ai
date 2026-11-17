@@ -83,7 +83,7 @@ from heymoa.infrastructure.server.knowledge_graph import HttpKnowledgeGraph
 from heymoa.infrastructure.server.meeting_notifier import HttpMeetingResultNotifier
 from heymoa.infrastructure.server.meeting_requests import HttpMeetingAnalysisRequests
 from heymoa.infrastructure.server.note_reconnections import HttpNoteReconnectionRequests
-from heymoa.infrastructure.workers.queue_consumer import AnalysisQueueConsumer, IntakeGate
+from heymoa.infrastructure.workers.queue.analysis import AnalysisQueueConsumer, IntakeGate
 from heymoa.infrastructure.workers.queue_events import (
     parse_meeting_analysis_requested,
     parse_note_reconnection_requested,

@@ -22,7 +22,7 @@ from heymoa.infrastructure.workers.deleted_note_sweep import (
     SWEEP_INTERVAL_SECONDS,
     DeletedNoteSweepWorker,
 )
-from heymoa.infrastructure.workers.queue_consumer import SqsConsumer
+from heymoa.infrastructure.workers.queue.server_events import SqsConsumer
 from heymoa.infrastructure.workers.queue_events import (
     parse_chat_deleted,
     parse_meeting_review_approved,
