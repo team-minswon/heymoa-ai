@@ -15,7 +15,7 @@ from typing import Any
 import pytest
 
 from heymoa.infrastructure.observability.queue_consumer import QueueConsumerObserver
-from heymoa.infrastructure.workers.queue_consumer import SqsConsumer
+from heymoa.infrastructure.workers.queue.server_events import SqsConsumer
 
 URL = "https://sqs.local/000/heymoa-ai"
 
@@ -118,7 +118,7 @@ async def test_처리_실패는_난_자리를_남기고_메시지는_싣지_않�
     with caplog.at_level(logging.WARNING):
         await _consumer(client, NOTE_DELETED=Recorder(RuntimeError("회의 본문"))).poll(URL)
 
-    assert re.search(r"error_type=RuntimeError where=queue_consumer\._handle:\d+", caplog.text)
+    assert re.search(r"error_type=RuntimeError where=dispatch\.handle:\d+", caplog.text)
 
 
 async def test_모르는_eventType은_WARN_후_지웁니다(caplog: Any) -> None:
