@@ -31,7 +31,7 @@ class TranscriptUnitRecord(Base):
     candidate_ids: Mapped[list[str]] = mapped_column(ARRAY(Text))
     attributes: Mapped[dict[str, Any]] = mapped_column("metadata", JSONB)
     segment_ids: Mapped[list[str]] = mapped_column(ARRAY(Text), default=list)
-    """옛 앱이 읽는 칸입니다. 정본은 `segments` 입니다."""
+    """발화 id 목록입니다. 정본은 `segments` 입니다."""
     segments: Mapped[list[TranscriptUnitSegmentRecord]] = relationship(
         cascade="all, delete-orphan",
         passive_deletes=True,

@@ -146,7 +146,7 @@ class SqsConsumer:
         return []
 
     async def _return_now(self, queue_url: str, message: Mapping[str, Any], reason: str) -> None:
-        """받은 메시지를 곧바로 다시 보이게 합니다. 꺼지는 중에도 끝까지 돕니다."""
+        """받은 메시지를 곧바로 다시 보이게 합니다. 꺼지는 중에도 취소되지 않고, `RETURN_TIMEOUT_SECONDS` 안에 끝나지 않으면 기다리지 않습니다."""
         returned = False
         with anyio.CancelScope(shield=True), anyio.move_on_after(RETURN_TIMEOUT_SECONDS) as scope:
             returned = await _in_daemon_thread(partial(self._return_sync, queue_url, message))
@@ -495,7 +495,7 @@ class AnalysisQueueConsumer(SqsConsumer):
             await self._process(queue_url, message)
 
     async def _return_now(self, queue_url: str, message: Mapping[str, Any], reason: str) -> None:
-        """받은 메시지를 곧바로 다시 보이게 합니다. 꺼지는 중에도 끝까지 돕니다."""
+        """받은 메시지를 곧바로 다시 보이게 합니다. 꺼지는 중에도 취소되지 않고, `RETURN_TIMEOUT_SECONDS` 안에 끝나지 않으면 기다리지 않습니다."""
         returned = False
         with anyio.CancelScope(shield=True), anyio.move_on_after(RETURN_TIMEOUT_SECONDS) as scope:
             try:
