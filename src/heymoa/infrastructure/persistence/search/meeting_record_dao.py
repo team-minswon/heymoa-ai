@@ -250,7 +250,7 @@ def _advance_version(project_id: str, approval_version: int) -> Any:
 
 
 def _upsert_items() -> Any:
-    """항목을 덮어씁니다. 저장된 것보다 옛 revision 은 쓰지 않고, 본문이 바뀐 행은 벡터를 비웁니다."""
+    """항목을 덮어씁니다. 저장된 것보다 옛 revision 은 쓰지 않고, revision 이 바뀐 행은 벡터를 비웁니다."""
     statement = insert(_ITEM)
     excluded = statement.excluded
     same = _ITEM.revision == excluded.revision
