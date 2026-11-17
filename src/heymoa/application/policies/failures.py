@@ -12,6 +12,7 @@ from heymoa.domain.exceptions import (
     LlmStalledError,
     ServiceRestartingError,
     TitleUnavailableError,
+    TurnTimedOutError,
 )
 
 __all__ = [
@@ -54,6 +55,7 @@ _CODES: tuple[tuple[type[DomainError], str], ...] = (
     (AnalysisTimeoutError, TIMEOUT),
     (AnalysisFailedError, LLM_PROVIDER_ERROR),
     (LlmStalledError, TIMEOUT),
+    (TurnTimedOutError, TIMEOUT),
     (LlmIncompleteError, LLM_PROVIDER_ERROR),
     (ContextUnavailableError, CONTEXT_UNAVAILABLE),
     (ApprovalNotFoundError, NOT_FOUND),
