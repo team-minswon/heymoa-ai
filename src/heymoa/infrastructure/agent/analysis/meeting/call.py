@@ -76,7 +76,7 @@ class MeetingModelCall:
         call: str,
         convert: Callable[[T], R],
     ) -> R:
-        """모델을 불러 구조화 출력을 돌려줍니다.
+        """모델을 불러 구조화 출력을 받고 `convert` 로 바꾼 결과를 돌려줍니다.
 
         Args:
             call: 호출 하나의 이름입니다. 지표와 trace 가 한 영역 안의 호출을 이것으로 가릅니다.

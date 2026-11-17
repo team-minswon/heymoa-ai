@@ -85,5 +85,5 @@ def build_approval_node(
 
 
 def _decision(answer: object) -> str:
-    """재개 값의 결정을 읽습니다. 결정 문자열만 오던 옛 재개 값도 받습니다."""
+    """재개 값의 결정을 읽습니다. 재개 값이 결정 문자열 하나여도 받습니다."""
     return str(answer.get(RESUME_DECISION) if isinstance(answer, Mapping) else answer)

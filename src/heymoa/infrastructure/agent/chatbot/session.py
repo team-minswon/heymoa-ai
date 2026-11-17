@@ -232,7 +232,7 @@ def asked_at_of(value: Any) -> float | None:
     """카드가 payload 에 적은 시각을 읽습니다.
 
     Returns:
-        옛 checkpoint 처럼 시각이 없으면 None 입니다.
+        시각이 없거나 숫자가 아니면 None 입니다.
     """
     payload = value if isinstance(value, Mapping) else {}
     asked = payload.get(ASKED_AT)
