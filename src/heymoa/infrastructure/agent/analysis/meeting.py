@@ -49,10 +49,11 @@ from heymoa.infrastructure.agent.analysis.meeting_links import (
 from heymoa.infrastructure.agent.analysis.outputs.assignment import AssignmentOutput
 from heymoa.infrastructure.agent.analysis.outputs.prose import MeetingOverviewOutput, prose_output
 from heymoa.infrastructure.agent.analysis.outputs.relation_pairs import relation_pair_output
-from heymoa.infrastructure.llm.failures import FailureKind, check_blocked_output, translate
+from heymoa.infrastructure.llm.failures import FailureKind, translate
 from heymoa.infrastructure.llm.localized_schema import localize_schema, restore_labels
 from heymoa.infrastructure.llm.prompts import PromptSource, call_linked
 from heymoa.infrastructure.llm.registry import ModelRegistry
+from heymoa.infrastructure.llm.structured import read_structured
 from heymoa.infrastructure.llm.template import assemble
 from heymoa.infrastructure.observability import (
     ABORTED,
@@ -343,24 +344,17 @@ def _output_reader[T: BaseModel, R](
     def read(response: Any) -> R:
         raw = response.get("raw") if isinstance(response, dict) else None
         report_usage(getattr(raw, "usage_metadata", None), getattr(raw, "id", None))
-        metadata = getattr(raw, "response_metadata", {})
-        check_blocked_output(raw)
         try:
-            if metadata.get("model_provider") == "openai" and metadata.get("status") != "completed":
-                raise ValueError("회의 모델 응답이 끝까지 도착하지 않았습니다")
-            return convert(_parse(response, schema, localized=localized))
+            return convert(_validate(read_structured(response), schema, localized=localized))
         except ValueError as error:
             raise OutputParserException("회의 모델 출력을 검증하지 못했습니다.") from error
 
     return read
 
 
-def _parse[T: BaseModel](
-    response: Any, schema: type[T], *, localized: dict[str, Any] | None = None
+def _validate[T: BaseModel](
+    parsed: object, schema: type[T], *, localized: dict[str, Any] | None = None
 ) -> T:
-    parsed = response.get("parsed") if isinstance(response, dict) else None
-    if isinstance(response, dict) and response.get("parsing_error") is not None:
-        raise ValueError("영역 구조화 출력을 읽지 못했습니다")
     if isinstance(parsed, dict):
         if localized is not None:
             parsed = restore_labels(parsed, schema.model_json_schema(), localized)

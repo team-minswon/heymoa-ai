@@ -9,7 +9,6 @@ from typing import Any
 
 import anyio
 from langchain_core.callbacks import BaseCallbackHandler
-from langchain_core.exceptions import OutputParserException
 from langchain_core.language_models import BaseChatModel
 from langchain_core.runnables import RunnableConfig
 from langchain_core.runnables.config import merge_configs
@@ -38,6 +37,7 @@ from heymoa.infrastructure.agent.live.state import (
 )
 from heymoa.infrastructure.llm.prompt_cache import cache_key
 from heymoa.infrastructure.llm.prompts import PromptSource
+from heymoa.infrastructure.llm.structured import read_structured
 from heymoa.infrastructure.policies.live import configured_model_version
 
 __all__ = ["ModelCallbacks", "ModelPrecisionJudge", "build_precision_node"]
@@ -140,8 +140,4 @@ def _item(number: int, change: ChangeDto, phrases: LivePhrases) -> str:
 
 
 def _parsed(response: Any) -> object:
-    if not isinstance(response, dict):
-        raise OutputParserException(f"구조화 출력 봉투가 아닙니다: {type(response).__name__}")
-    if isinstance(error := response.get("parsing_error"), Exception):
-        raise error
-    return response.get("parsed")
+    return read_structured(response)

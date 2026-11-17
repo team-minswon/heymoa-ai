@@ -8,7 +8,6 @@ from typing import Any
 from langchain_core.messages import HumanMessage
 from langchain_core.runnables import RunnableConfig
 from langchain_core.runnables.config import ensure_config, merge_configs
-from pydantic import ValidationError
 
 from heymoa.application.dto.relations import (
     RelateAnswerDto,
@@ -25,6 +24,7 @@ from heymoa.infrastructure.llm.failures import FailureKind, translate
 from heymoa.infrastructure.llm.prompt_cache import cache_key
 from heymoa.infrastructure.llm.prompts import PromptSource, call_linked
 from heymoa.infrastructure.llm.registry import ModelRegistry
+from heymoa.infrastructure.llm.structured import read_structured
 from heymoa.infrastructure.llm.template import assemble
 from heymoa.infrastructure.observability import ABORTED, ERROR, MODEL, OK, measure
 from heymoa.infrastructure.observability.model_references import UnknownReferenceObserver
@@ -106,6 +106,7 @@ class LangChainRelationLinker:
                     response = await self._invoke(rendered, run_key)
                 raw = response.get("raw") if isinstance(response, dict) else None
                 metrics.record_usage(getattr(raw, "usage_metadata", None), getattr(raw, "id", None))
+                checks = _read_checks(response)
             except asyncio.CancelledError:
                 metrics.outcome = ABORTED
                 raise
@@ -114,15 +115,7 @@ class LangChainRelationLinker:
                 raise
             metrics.outcome = OK
             metrics.mark_output()
-        parsed = response.get("parsed") if isinstance(response, dict) else None
-        if isinstance(parsed, dict):
-            try:
-                parsed = RelateChecks.model_validate(parsed)
-            except ValidationError:
-                return (
-                    None  # 스키마를 강제하지 않는 공급자의 어긋난 답은 못 읽은 답으로 다시 부릅니다
-                )
-        return parsed if isinstance(parsed, RelateChecks) else None
+        return checks
 
     async def _invoke(self, rendered: str, run_key: str) -> Any:
         model = self._models.chat_model(self._spec, max_retries=0)
@@ -144,3 +137,12 @@ class LangChainRelationLinker:
         )
         async with asyncio.timeout(self._spec.timeout_seconds):
             return await call_linked(runnable, prompt, *messages, (), config)
+
+
+def _read_checks(response: Any) -> RelateChecks | None:
+    """못 읽으면 None 이고 부르는 쪽이 다시 부릅니다. 스키마를 강제하지 않는 공급자의 어긋난 답도 그렇습니다."""
+    try:
+        parsed = read_structured(response)
+        return parsed if isinstance(parsed, RelateChecks) else RelateChecks.model_validate(parsed)
+    except ValueError:
+        return None

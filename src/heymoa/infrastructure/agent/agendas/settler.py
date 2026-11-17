@@ -22,10 +22,11 @@ from heymoa.infrastructure.agent.agendas.model_io import (
     SettlePhrases,
     render_settle_request,
 )
-from heymoa.infrastructure.llm.failures import FailureKind, check_blocked_output, translate
+from heymoa.infrastructure.llm.failures import FailureKind, translate
 from heymoa.infrastructure.llm.prompt_cache import cache_key
 from heymoa.infrastructure.llm.prompts import PromptSource, call_linked
 from heymoa.infrastructure.llm.registry import ModelRegistry
+from heymoa.infrastructure.llm.structured import read_structured
 from heymoa.infrastructure.llm.template import assemble
 from heymoa.infrastructure.observability import ABORTED, ERROR, MODEL, OK, measure
 from heymoa.infrastructure.observability.model_references import UnknownReferenceObserver
@@ -203,9 +204,10 @@ class LangChainAgendaSettler:
 
 def _parse_output(response: Any) -> SettleOutput | None:
     """구조화 출력을 읽습니다. 못 읽으면 None 이고 부르는 쪽이 빈 답처럼 다시 부릅니다."""
-    raw = response.get("raw") if isinstance(response, dict) else None
-    check_blocked_output(raw)
-    parsed = response.get("parsed") if isinstance(response, dict) else None
+    try:
+        parsed = read_structured(response)
+    except ValueError:
+        return None
     if isinstance(parsed, dict):
         try:
             parsed = SettleOutput.model_validate(parsed)

@@ -60,6 +60,7 @@ from heymoa.infrastructure.agent.live.state import (
 )
 from heymoa.infrastructure.llm.prompt_cache import cache_key
 from heymoa.infrastructure.llm.prompts import PromptSource
+from heymoa.infrastructure.llm.structured import read_structured
 from heymoa.infrastructure.policies.live import configured_model_version
 
 __all__ = ["LiveContextGraph", "build_live_context_graph"]
@@ -224,14 +225,11 @@ def _parse_response(response: Any) -> Parsed:
 
 
 def _parsed_changes(response: Any) -> RawOutput:
-    parsed = response.get("parsed") if isinstance(response, dict) else None
+    parsed = read_structured(response)
     if isinstance(parsed, RawOutput):
         return parsed
     if isinstance(parsed, dict):
         return RawOutput.model_validate(parsed)
-    error = response.get("parsing_error") if isinstance(response, dict) else None
-    if isinstance(error, Exception):
-        raise error
     raise OutputParserException(f"구조화 출력을 읽지 못했습니다: {type(parsed).__name__}")
 
 
