@@ -106,6 +106,7 @@ class LangChainRelationLinker:
                     response = await self._invoke(rendered, run_key)
                 raw = response.get("raw") if isinstance(response, dict) else None
                 metrics.record_usage(getattr(raw, "usage_metadata", None), getattr(raw, "id", None))
+                checks = _read_checks(response)
             except asyncio.CancelledError:
                 metrics.outcome = ABORTED
                 raise
@@ -114,7 +115,7 @@ class LangChainRelationLinker:
                 raise
             metrics.outcome = OK
             metrics.mark_output()
-        return _read_checks(response)
+        return checks
 
     async def _invoke(self, rendered: str, run_key: str) -> Any:
         model = self._models.chat_model(self._spec, max_retries=0)

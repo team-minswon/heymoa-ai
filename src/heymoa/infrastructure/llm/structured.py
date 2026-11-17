@@ -22,9 +22,9 @@ def read_structured(response: Any) -> object:
         raise OutputParserException(f"구조화 출력 봉투가 아닙니다: {type(response).__name__}")
     raw = response.get("raw")
     check_blocked_output(raw)
+    if isinstance(error := response.get("parsing_error"), Exception):
+        raise error
     metadata = getattr(raw, "response_metadata", None) or {}
     if metadata.get("model_provider") == "openai" and metadata.get("status") != "completed":
         raise OutputParserException("모델 응답이 끝까지 도착하지 않았습니다")
-    if isinstance(error := response.get("parsing_error"), Exception):
-        raise error
     return response.get("parsed")

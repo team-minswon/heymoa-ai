@@ -67,6 +67,18 @@ def test_스트림_중_API_오류는_감싸지_않고_그대로_올립니다() -
         read_structured(_envelope(AIMessage(content="", response_metadata=COMPLETED), error=error))
 
 
+def test_미완료여도_실린_API_오류를_먼저_올립니다() -> None:
+    error = openai.APIError(
+        "credits exhausted", httpx.Request("POST", "https://gw.example"), body={"code": 402}
+    )
+    raw = AIMessage(
+        content="", response_metadata={"model_provider": "openai", "status": "incomplete"}
+    )
+
+    with pytest.raises(openai.APIError):
+        read_structured(_envelope(raw, error=error))
+
+
 def test_정상_응답은_모델이_낸_값을_돌려줍니다() -> None:
     raw = AIMessage(content="", response_metadata=COMPLETED)
 
