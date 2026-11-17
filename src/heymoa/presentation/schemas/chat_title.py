@@ -1,4 +1,4 @@
-"""채팅 제목 요청·응답의 wire 포맷입니다(APP-1430)."""
+"""채팅 제목 요청 · 응답의 wire 모양입니다."""
 
 from pydantic import Field
 

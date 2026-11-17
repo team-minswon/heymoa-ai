@@ -1,4 +1,4 @@
-"""대상별 검색 경로의 wire 모양입니다. 이름은 계약 제안(spec APP-1367 `docs/openapi.yaml`)의 스키마와 같습니다."""
+"""대상별 검색 경로의 요청 · 응답 wire 모양입니다."""
 
 from typing import Annotated, Self
 
