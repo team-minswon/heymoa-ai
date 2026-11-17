@@ -1,7 +1,4 @@
-"""GitHub 도구 묶음. 목록 → 검색 → 생성 사슬입니다.
-
-목록 없이 생성만 주면 모델이 `owner/name`을 지어냅니다.
-"""
+"""GitHub 도구 묶음입니다. 저장소 목록, 이슈 검색, 이슈 생성 순서로 씁니다."""
 
 from collections.abc import Mapping
 from typing import Any
@@ -41,8 +38,6 @@ def build_list_repos(deps: ToolDeps) -> BaseTool:
             f"- {repo.get('full_name')} ({'private' if repo.get('private') else 'public'})"
             for repo in repos
         )
-        # 한 페이지가 꽉 찼으면 뒤에 더 있을 수 있습니다. 잘렸다고 말해야 모델이
-        # 목록에 없는 저장소의 이름을 지어내지 않습니다.
         if len(repos) >= github.PAGE_SIZE:
             listed += TRUNCATED.format(n=github.PAGE_SIZE)
         return succeeded_with(listed, found=len(repos))
@@ -80,8 +75,6 @@ def build_create_issue(deps: ToolDeps) -> BaseTool:
         `repo`는 `owner/name`이고 저장소 목록에서 고릅니다. 만들기 전에
         `github_search_issues`로 같은 제목이 이미 있는지 확인해 주세요.
         """
-        # GitHub REST에는 멱등 키가 없습니다. Linear처럼 재개 중복을 API로 막지
-        # 못해서 생성 전 검색으로만 줄입니다. 남은 창은 handover에 적혀 있습니다.
         created = await github.create_issue(
             deps.external, runtime.context.token(CREDENTIAL), repo, title, body
         )
@@ -105,9 +98,7 @@ def _issue_line(item: Mapping[str, Any]) -> str:
 
 
 def summarize_list_repos(args: Mapping[str, Any]) -> str:
-    """★ **시제를 안 씁니다.** 이 한 줄은 도는 동안과 끝난 뒤 **양쪽에서** 그대로 서 있습니다
-    (`tool_call_result` 는 조회 결과 본문을 안 싣습니다). 「…하는 중」이면 체크 표시가 붙은
-    완료된 줄에 「검색 중」이 남습니다. 도는지 끝났는지는 web 의 빛과 점이 말합니다."""
+    """단계 줄 한 줄을 만듭니다. 시제는 쓰지 않습니다."""
     return card_text("code/chat/card/github-repos", "GitHub 저장소 목록")
 
 
@@ -121,8 +112,7 @@ def summarize_search_issues(args: Mapping[str, Any]) -> str:
 
 
 def summarize_create_issue(args: Mapping[str, Any]) -> str:
-    """★ **계약 이름을 안 쓴다.** 승인 카드의 「무엇을 승인하나」다 — 사람에게 동의를
-    구하는 자리에 함수 이름이 서 있으면 안 된다."""
+    """승인 카드 한 줄을 만듭니다. 계약 이름은 쓰지 않습니다."""
     title = to_one_line(args.get("title"))
     return (
         f"{card_text('code/chat/card/github-create', 'GitHub 이슈 만들기')} · {title}"
@@ -132,7 +122,7 @@ def summarize_create_issue(args: Mapping[str, Any]) -> str:
 
 
 def card_create_issue(args: Mapping[str, Any]) -> dict[str, Any]:
-    """승인 카드입니다. 저장소는 `owner/name` 이름이라 그대로 적습니다."""
+    """이슈 생성의 승인 카드를 만듭니다. 저장소는 `owner/name` 그대로 적습니다."""
     card: dict[str, Any] = {
         "title": card_text("code/chat/card/github-create", "GitHub 이슈 만들기"),
         "fields": [],
@@ -149,7 +139,7 @@ def card_create_issue(args: Mapping[str, Any]) -> dict[str, Any]:
 
 
 def tool_specs(limits: RenderingLimits) -> tuple[ToolSpec, ...]:
-    """예산을 얹은 선언입니다. 상한은 정책이 정합니다."""
+    """결과 예산을 얹은 도구 선언을 돌려줍니다."""
     return (
         ToolSpec(
             name="github.list_repos",

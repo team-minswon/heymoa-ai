@@ -1,4 +1,4 @@
-"""검색 순위의 명제 판만 원본에서 읽고 발견 결과로 옮깁니다."""
+"""검색 순위의 명제 판을 원본에서 읽어 발견 결과로 옮깁니다."""
 
 from collections.abc import Mapping
 from itertools import groupby
@@ -51,7 +51,7 @@ async def render_found(
 async def _select(
     context: AgentContext, api: AgentApi, found: list[FoundProposalDto], limit: int
 ) -> tuple[dict[FoundProposalDto, NoteProposalDto], list[str], bool]:
-    """남은 응답 수와 실패 회의가 다음 후보 범위를 바꾸므로, 같은 반복에서 순위를 전진시킵니다."""
+    """검색 순위대로 명제를 골라 원본에서 읽습니다."""
     selected: dict[FoundProposalDto, NoteProposalDto] = {}
     notices: list[str] = []
     failed = False

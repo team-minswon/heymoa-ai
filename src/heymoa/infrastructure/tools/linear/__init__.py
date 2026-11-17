@@ -1,7 +1,7 @@
-"""Linear 도구 묶음.
+"""Linear 도구 묶음입니다.
 
-두 사슬입니다. 만들 때는 `list_teams` → `list_team_options` → `create_issue`,
-고칠 때는 `search_issues` → `update_issue`입니다.
+만들 때는 `list_teams` → `list_team_options` → `create_issue`,
+고칠 때는 `search_issues` → `update_issue` 순서로 씁니다.
 """
 
 from heymoa.application.policies.chat import RenderingLimits
@@ -32,7 +32,7 @@ BUNDLE = "linear.issues"
 
 
 def tool_specs(limits: RenderingLimits) -> tuple[ToolSpec, ...]:
-    """예산을 얹은 선언입니다. 상한은 정책이 정합니다."""
+    """결과 예산을 얹은 도구 선언을 돌려줍니다."""
     return (
         ToolSpec(
             name="linear.list_teams",

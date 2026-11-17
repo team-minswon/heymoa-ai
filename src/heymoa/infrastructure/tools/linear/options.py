@@ -1,7 +1,4 @@
-"""팀·팀 옵션 도구. 만들기 사슬의 앞 두 단계입니다.
-
-각 단계가 다음 단계의 인자를 줍니다. 이게 없으면 모델이 id를 지어냅니다.
-"""
+"""Linear 팀 목록과 팀 옵션 도구입니다."""
 
 from collections.abc import Mapping
 from typing import Any
@@ -19,8 +16,7 @@ from heymoa.infrastructure.turn_context import AgentContext
 __all__ = ["build_list_team_options", "build_list_teams"]
 
 SECTION_CHARS = 900
-"""섹션 하나의 글자 예산입니다. 통짜 상한으로 끝에서 자르면 뒤 섹션(상태·라벨)이
-통째로 사라지고, 모델은 빠졌다는 것조차 모릅니다. 넷을 합쳐도 도구 상한 안입니다."""
+"""섹션 하나의 글자 예산입니다."""
 
 SECTION_CUT = "- (뒤는 생략했습니다. 여기 없는 것을 찾는다면 사용자에게 이름을 물어봐 주세요)"
 
@@ -97,17 +93,14 @@ def build_list_team_options(deps: ToolDeps) -> BaseTool:
 
 
 def _lines(key: str, found: list[dict[str, Any]]) -> list[str]:
-    """프로젝트만 상태를 같이 씁니다. `completed`에 새 이슈를 넣지 않게 하려는 것입니다."""
+    """옵션을 한 줄씩 씁니다. 프로젝트만 상태를 같이 씁니다."""
     if key == "projects":
         return [f"- {n['name']} ({n['state']}) · id: {n['id']}" for n in found]
     return [f"- {n['name']} · id: {n['id']}" for n in found]
 
 
 def summarize_list_teams(args: Mapping[str, Any]) -> str:
-    """인자가 없는 도구입니다. **그래도 한 줄은 있어야 합니다** — 없으면 화면의 「단계」에
-    계약 이름(`linear.list_teams`)이 그대로 서고, 그것은 사람에게 쓴 말이 아닙니다.
-
-    ★ **시제를 안 씁니다.** 도는 동안과 끝난 뒤 양쪽에서 그대로 서 있는 줄입니다."""
+    """단계 줄 한 줄을 만듭니다. 시제는 쓰지 않습니다."""
     return card_text("code/chat/card/linear-teams", "Linear 팀 목록")
 
 

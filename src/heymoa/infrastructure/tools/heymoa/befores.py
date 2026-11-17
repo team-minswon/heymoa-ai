@@ -1,7 +1,7 @@
-"""고치는 쓰기의 바뀌기 전 값을 server 에서 읽습니다. 승인 카드 직전에 한 번 읽고, 카드와 실행이 같은 값을 씁니다.
+"""고치는 쓰기의 바뀌기 전 값을 server 에서 읽습니다.
 
-돌려주는 값은 server 요청 본문의 칸 이름(`content`·`due`·`assignee`·`taskStatus`·`included`·`title`)을 키로 합니다.
-일괄 쓰기는 항목 순서대로의 목록입니다. 대상을 못 찾거나 못 읽으면 `None` 이고, 그 쓰기는 보내지 않습니다.
+돌려주는 값은 server 요청 본문의 칸 이름을 키로 하고, 일괄 쓰기는 항목 순서대로의 목록입니다.
+대상을 못 찾거나 못 읽으면 `None` 입니다.
 """
 
 import logging
@@ -19,7 +19,7 @@ type Prepare = Callable[[Mapping[str, Any], AgentApi, AgentContext], Awaitable[A
 
 _TASK_ASSIGNEE = ("type", "id", "label", "noteId")
 _REVIEW_ASSIGNEE = ("type", "id", "label")
-"""요청 본문의 담당 칸이 받는 키입니다. 읽은 값의 이름·사진은 싣지 않습니다."""
+"""요청 본문의 담당 칸이 받는 키입니다."""
 
 
 def _trim(assignee: Any, keys: Sequence[str]) -> dict[str, Any] | None:
@@ -101,10 +101,10 @@ async def _tasks(args: Mapping[str, Any], api: AgentApi, context: AgentContext) 
 
 
 async def _mail(args: Mapping[str, Any], api: AgentApi, context: AgentContext) -> Any:
-    """메일 받는 사람의 이름과 id 입니다. 지정한 멤버 중 워크스페이스에 없는 사람이 있으면 못 읽은 것입니다.
+    """메일 받는 사람의 이름과 id 를 읽습니다. 참석자 전원은 회의 참석자 중 지금 워크스페이스 멤버인 사람입니다.
 
-    참석자 전원은 server 와 같이 회의 참석자 중 지금 워크스페이스 멤버인 사람만입니다 — 떠난 사람까지 보내면
-    server 가 명단이 바뀌었다고 거절합니다.
+    Returns:
+        지정한 멤버 중 워크스페이스에 없는 사람이 있으면 `None` 입니다.
     """
     data = await api.read("/internal/v1/workspaces/{workspace_id}/members", context.turn)
     members = {
@@ -129,7 +129,7 @@ async def _mail(args: Mapping[str, Any], api: AgentApi, context: AgentContext) -
 
 
 def _roster(field: str, row_key: str) -> Prepare:
-    """지금 참석 명단의 id 입니다. 카드가 새 명단과 견줘 든·빠진·남은 사람을 적습니다."""
+    """지금 참석 명단의 id 를 읽습니다."""
 
     async def read(args: Mapping[str, Any], api: AgentApi, context: AgentContext) -> Any:
         note = await api.read("/internal/v1/notes/{note_id}", context.turn, args)
@@ -142,7 +142,7 @@ def _roster(field: str, row_key: str) -> Prepare:
 
 
 def _guarded(read: Prepare) -> Prepare:
-    """못 읽으면 `None` 입니다. 모양이 틀린 인자도 같습니다 — 그 쓰기는 보내지 않고 도구 오류로 끝납니다."""
+    """읽기를 감싸 실패와 모양이 틀린 인자를 `None` 으로 돌려줍니다."""
 
     async def prepare(args: Mapping[str, Any], api: AgentApi, context: AgentContext) -> Any:
         try:
@@ -166,5 +166,4 @@ PREPARES: Mapping[str, Prepare] = {
     "heymoa_replace_note_participants": _guarded(_roster("userIds", "userId")),
     "heymoa_replace_note_guest_participants": _guarded(_roster("guestIds", "guestId")),
 }
-"""카드 전에 값을 읽는 쓰기입니다. 안건 지우기는 지울 내용을, 메일은 받는 사람을, 명단 교체는 지금 명단을
-카드에 보이려고 읽습니다."""
+"""카드를 내기 전에 값을 읽는 쓰기와 그 읽기입니다."""

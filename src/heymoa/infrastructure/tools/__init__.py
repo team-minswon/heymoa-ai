@@ -21,7 +21,7 @@ __all__ = ["default_catalog"]
 def default_catalog(
     limits: RenderingLimits, *, phrases: Mapping[str, str] | None = None
 ) -> ToolCatalog:
-    """배포가 쓰는 도구 전부입니다. 결과 예산은 정책이 정합니다."""
+    """배포에 쓰는 도구 카탈로그를 만듭니다."""
     return ToolCatalog(
         (
             *notes.tool_specs(limits),
