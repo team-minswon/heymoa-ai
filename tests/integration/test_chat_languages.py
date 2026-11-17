@@ -11,14 +11,14 @@ from langchain_core.messages import AIMessage, ToolCall
 
 from heymoa.application.services.chat.turn_run_service import TurnRunService
 from heymoa.domain.value_objects.language import Language
-from heymoa.infrastructure.container.adapters import build_proposal_search, build_search
-from heymoa.infrastructure.container.lanes.chat import build_chat, english_failures
-from heymoa.infrastructure.container.shared import build_knowledge_index
 from heymoa.infrastructure.llm.prompts import StaticPrompts
 from heymoa.infrastructure.persistence.checkpoints.checkpoint_saver import PgCheckpointSaver
 from heymoa.infrastructure.persistence.checkpoints.turn_fence import PgTurnFence
 from heymoa.infrastructure.persistence.valkey.turn_stream import ValkeyTurnStream
 from heymoa.infrastructure.policies.loading import load_languages
+from heymoa.infrastructure.runtime.adapters import build_proposal_search, build_search
+from heymoa.infrastructure.runtime.lanes.chat import build_chat, english_failures
+from heymoa.infrastructure.runtime.shared import build_knowledge_index
 from heymoa.presentation.app import create_app
 from heymoa.presentation.app_state import AppState
 from heymoa.presentation.internal_auth import InternalAuth
@@ -32,7 +32,7 @@ from tests.integration.conftest import (
     new_turn_id,
     turn_frames,
 )
-from tests.unit.infrastructure.container.test_shared_clients import SETTINGS
+from tests.unit.infrastructure.runtime.test_shared_clients import SETTINGS
 
 CHAT = "0K9LANG000001"
 

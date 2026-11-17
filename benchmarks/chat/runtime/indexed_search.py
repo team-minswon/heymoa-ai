@@ -223,7 +223,7 @@ def _build_search(
     embeddings: Embeddings,
     policy: TranscriptSearchPolicy,
 ) -> TranscriptReader:
-    """운영 `build_search`(`infrastructure/container/adapters.py`)와 같은 조립입니다.
+    """운영 `build_search`(`infrastructure/runtime/adapters.py`)와 같은 조립입니다.
 
     벤치마크는 프롬프트 원천을 고르는 제품 조립(`container`)을 가져가지 않아 여기 한 벌 둡니다. 저쪽을 바꾸면
     여기도 바꿉니다.

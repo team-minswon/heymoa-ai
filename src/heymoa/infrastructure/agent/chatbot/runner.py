@@ -44,7 +44,6 @@ from heymoa.infrastructure.observability.project_knowledge import (
     MeasuredProjectKnowledge,
 )
 from heymoa.infrastructure.policies.loading import Policies
-from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.server.agent_api import AgentApi
 from heymoa.infrastructure.server.context_source import HttpContextSource
 from heymoa.infrastructure.server.knowledge_graph import HttpKnowledgeGraph
@@ -52,6 +51,7 @@ from heymoa.infrastructure.server.project_knowledge import HttpProjectKnowledge
 from heymoa.infrastructure.tools import default_catalog
 from heymoa.infrastructure.tools.catalog import ToolCatalog, ToolDeps
 from heymoa.infrastructure.tools.explorers import SUFFIX
+from heymoa.infrastructure.turn_context import AgentContext
 
 __all__ = ["LangGraphAgentRunner", "build_chat_runner"]
 

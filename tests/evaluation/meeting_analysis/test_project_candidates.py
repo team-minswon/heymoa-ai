@@ -37,10 +37,10 @@ from heymoa.domain.value_objects.knowledge_graph import TraversalOutcome
 from heymoa.domain.value_objects.proposal import ProposalKind
 from heymoa.domain.value_objects.task import TaskStatus
 from heymoa.infrastructure.connections.embeddings import build_embeddings_source
-from heymoa.infrastructure.container import Settings
 from heymoa.infrastructure.observability.project_candidates import ProjectCandidatesObserver
 from heymoa.infrastructure.persistence.search import ProjectKnowledgeDao
 from heymoa.infrastructure.policies.loading import load_policies
+from heymoa.infrastructure.runtime import Settings
 from tests.doubles.database import database_for
 from tests.evaluation.execution import require_api_key
 

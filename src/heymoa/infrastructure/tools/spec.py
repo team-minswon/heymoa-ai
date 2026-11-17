@@ -11,8 +11,8 @@ from heymoa.application.dto.turn_events import ToolTarget
 
 if TYPE_CHECKING:
     from heymoa.application.services.chat.chat_references import ChatReferences
-    from heymoa.infrastructure.runtime import AgentContext
     from heymoa.infrastructure.tools.catalog import ToolDeps
+    from heymoa.infrastructure.turn_context import AgentContext
 
 __all__ = ["MODEL_NAME_PATTERN", "ToolSpec", "to_one_line"]
 

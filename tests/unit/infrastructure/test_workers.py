@@ -3,9 +3,9 @@
 import asyncio
 from typing import Any
 
-from heymoa.infrastructure.container.workers import WorkerSupervisor
 from heymoa.infrastructure.observability.queue_consumer import QueueConsumerObserver
 from heymoa.infrastructure.policies.loading import load_policies
+from heymoa.infrastructure.runtime.workers import WorkerSupervisor
 
 POLICIES = load_policies()
 
@@ -202,7 +202,7 @@ async def test_분석_소비자_둘을_함께_멈추고_둘_다_끝나길_기다
 
 def test_SQS_클라이언트_설정이_정책의_시한과_시도_횟수를_싣는다() -> None:
     """기본값(시도당 60초 · 5회)이면 연장 호출 하나가 5분 매달립니다."""
-    from heymoa.infrastructure.container.adapters import sqs_client_config
+    from heymoa.infrastructure.runtime.adapters import sqs_client_config
 
     queue = POLICIES.analysis_queue
     config = sqs_client_config(queue)

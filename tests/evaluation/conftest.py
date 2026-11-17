@@ -10,7 +10,7 @@ import pytest
 
 from benchmarks.chat.cases import ChatCase
 from benchmarks.chat.run import TurnRun
-from heymoa.infrastructure.container import Settings
+from heymoa.infrastructure.runtime import Settings
 from tests.evaluation.chatbot.deployed import run_deployed
 from tests.evaluation.execution import Once, require_api_key
 

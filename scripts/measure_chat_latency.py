@@ -99,15 +99,15 @@ async def _turn(cell: Cell, workspace_id: str) -> None:
     """턴 하나를 끝까지 돌립니다. 회차마다 새 chat을 써서 이력이 축을 오염시키지 않게 합니다."""
     from heymoa.application.dto.credentials import ToolCredentialsDto
     from heymoa.domain.entities.chat import ChatTurn
-    from heymoa.infrastructure import container as container_module
-    from heymoa.infrastructure.container.lanes.chat import ChatLane
+    from heymoa.infrastructure import runtime as runtime_module
+    from heymoa.infrastructure.runtime.lanes.chat import ChatLane
     from heymoa.presentation.schemas.events import entry_of
 
     policies = load_policies()
     # 조립에 이 턴만의 정책을 넘깁니다. `profiles.yml`은 안 건드립니다.
     tweaked = replace(policies, chat=_tweaked(policies.chat, cell))
     chat = ChatLane(entry_of)
-    async with container_module.container(policies=tweaked, lanes=(chat,)):
+    async with runtime_module.container(policies=tweaked, lanes=(chat,)):
         turn = ChatTurn(
             chat_id=uuid4().hex[:13].upper(),
             message=MESSAGE,
@@ -188,7 +188,7 @@ def _notes() -> dict[str, str]:
 
 
 def main() -> None:
-    from heymoa.infrastructure.container import Settings
+    from heymoa.infrastructure.runtime import Settings
 
     settings = Settings.from_env()
     if not settings.llm.api_key.get_secret_value():

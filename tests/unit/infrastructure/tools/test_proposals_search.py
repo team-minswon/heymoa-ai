@@ -12,13 +12,13 @@ from heymoa.application.policies.chat import RenderingLimits
 from heymoa.domain.exceptions import SearchUnavailableError
 from heymoa.domain.value_objects.proposal import ProposalKind, ProposalStatus
 from heymoa.domain.value_objects.search import NoteScopeVo
-from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.server.agent_api import AgentApi
 from heymoa.infrastructure.tools.proposals import (
     SEARCH_UNAVAILABLE,
     build_proposals_search,
 )
 from heymoa.infrastructure.tools.result import ToolResult
+from heymoa.infrastructure.turn_context import AgentContext
 from tests.doubles.ports import Sources
 from tests.factories.chat import context
 from tests.factories.notes import TITLE, brief, workspace

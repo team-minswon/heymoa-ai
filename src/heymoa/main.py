@@ -5,9 +5,9 @@ from collections.abc import Callable
 from fastapi import FastAPI
 
 from heymoa.infrastructure import observability
-from heymoa.infrastructure.container import Runtime, Settings
-from heymoa.infrastructure.container.lanes import Lane
 from heymoa.infrastructure.observability.internal_auth import InternalAuthObserver
+from heymoa.infrastructure.runtime import Runtime, Settings
+from heymoa.infrastructure.runtime.lanes import Lane
 from heymoa.presentation.app import create_app
 from heymoa.presentation.app_state import AppState
 from heymoa.presentation.internal_auth import InternalAuth
@@ -22,7 +22,7 @@ def build(settings: Settings | None = None) -> FastAPI:
     lanes = _background_lanes(settings)
     if not settings.enables("chat"):
         return create_app(Runtime(settings, lanes=lanes).stages, None)
-    from heymoa.infrastructure.container.lanes.chat import ChatLane
+    from heymoa.infrastructure.runtime.lanes.chat import ChatLane
     from heymoa.presentation.schemas.events import entry_of
 
     chat = ChatLane(entry_of)
@@ -56,20 +56,20 @@ def _background_lanes(settings: Settings) -> list[Lane]:
 
 
 def _meeting_analysis() -> Lane:
-    from heymoa.infrastructure.container.lanes.meeting_analysis import MeetingAnalysisLane
+    from heymoa.infrastructure.runtime.lanes.meeting_analysis import MeetingAnalysisLane
     from heymoa.presentation.schemas.meeting_analysis import meeting_analysis_request
 
     return MeetingAnalysisLane(meeting_analysis_request)
 
 
 def _live() -> Lane:
-    from heymoa.infrastructure.container.lanes.live import LiveLane
+    from heymoa.infrastructure.runtime.lanes.live import LiveLane
 
     return LiveLane()
 
 
 def _deletion() -> Lane:
-    from heymoa.infrastructure.container.lanes.deletion import DeletionLane
+    from heymoa.infrastructure.runtime.lanes.deletion import DeletionLane
 
     return DeletionLane()
 

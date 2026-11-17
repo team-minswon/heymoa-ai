@@ -109,7 +109,7 @@ async def test_영어_등록은_한국어_활성_버전과_이력을_유지합�
 
 
 async def test_영어_DB_활성_본문을_접두사_원천으로_읽습니다(prompts: PromptVersionDao) -> None:
-    from heymoa.infrastructure.container.adapters import build_prompts
+    from heymoa.infrastructure.runtime.adapters import build_prompts
 
     await prompts.activate_prompts(
         {"chat/note": "한국어 지시", "en:chat/note": "English instructions"}, COMMIT

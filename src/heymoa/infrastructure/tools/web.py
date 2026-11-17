@@ -16,7 +16,6 @@ from heymoa.application.policies.chat import WEB_BUNDLE, RenderingLimits
 from heymoa.application.services.chat.web_gate import WebRefusal, check_web_search
 from heymoa.application.services.failure_sites import failure_where
 from heymoa.infrastructure.rendering.data_tags import neutralize
-from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.server.agent_api import AgentApi, AgentApiError
 from heymoa.infrastructure.tools.card_texts import card_text
 from heymoa.infrastructure.tools.catalog import ToolDeps
@@ -27,6 +26,7 @@ from heymoa.infrastructure.tools.result import (
     unavailable_with,
 )
 from heymoa.infrastructure.tools.spec import ToolSpec, to_one_line
+from heymoa.infrastructure.turn_context import AgentContext
 
 __all__ = ["REFUSALS", "summarize_search", "tool_specs"]
 

@@ -12,7 +12,6 @@ from typing import Any
 from langchain.tools import ToolRuntime
 from langchain_core.tools import BaseTool, StructuredTool
 
-from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.server.agent_api import AgentApiError, AgentApiFailure, WriteOutcome
 from heymoa.infrastructure.tools.catalog import ToolDeps
 from heymoa.infrastructure.tools.heymoa import args as a
@@ -26,6 +25,7 @@ from heymoa.infrastructure.tools.heymoa.calls import (
 )
 from heymoa.infrastructure.tools.heymoa.names import ID_FIELDS, NAME_CHARS
 from heymoa.infrastructure.tools.result import ToolResult, failed_with
+from heymoa.infrastructure.turn_context import AgentContext
 
 __all__ = ["FAILURES", "WRITES", "WriteOp", "build_write"]
 

@@ -13,9 +13,9 @@ from heymoa.application.dto.notes import NoteProposalsDto
 from heymoa.application.interfaces.proposal_search import FoundProposalDto
 from heymoa.application.services.chat.chat_references import ProposalHandle
 from heymoa.infrastructure.agent.chatbot.state import PROVIDER_MESSAGES, ProviderState
-from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.server.agent_api import AgentApi
 from heymoa.infrastructure.tools.heymoa import tool_specs
+from heymoa.infrastructure.turn_context import AgentContext
 from tests.doubles.ports import Sources
 from tests.factories.chat import context
 from tests.factories.notes import brief, workspace

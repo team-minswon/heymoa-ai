@@ -19,8 +19,8 @@ from heymoa.infrastructure.agent.chatbot.providers.nodes.model import build_mode
 from heymoa.infrastructure.agent.chatbot.state import HANDOFF, PROVIDER_MESSAGES, TURN_CONTENT
 from heymoa.infrastructure.llm.prompts import StaticPrompts
 from heymoa.infrastructure.observability import CHAT, TurnMetrics
-from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.tools.catalog import ToolCatalog
+from heymoa.infrastructure.turn_context import AgentContext
 from tests.factories.chat import turn_reads
 from tests.factories.policies import tool_deps
 

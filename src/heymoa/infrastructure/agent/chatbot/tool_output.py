@@ -20,9 +20,9 @@ from heymoa.application.services.failure_sites import failure_where
 from heymoa.domain.exceptions import DomainError
 from heymoa.infrastructure.agent.nodes import Node
 from heymoa.infrastructure.rendering.data_tags import fence, notice
-from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.tools.catalog import ToolCatalog
 from heymoa.infrastructure.tools.result import ToolResult
+from heymoa.infrastructure.turn_context import AgentContext
 
 __all__ = [
     "BOUNDARY_MARK",

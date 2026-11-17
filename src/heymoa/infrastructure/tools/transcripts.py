@@ -30,7 +30,6 @@ from heymoa.domain.exceptions import ContextUnavailableError, DomainError
 from heymoa.domain.value_objects.search import NoteScopeVo
 from heymoa.infrastructure.observability.retrieval import record_channels
 from heymoa.infrastructure.rendering import transcripts
-from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.tools.card_texts import card_text
 from heymoa.infrastructure.tools.catalog import ToolDeps
 from heymoa.infrastructure.tools.result import ToolResult, failed_with, succeeded_with
@@ -40,6 +39,7 @@ from heymoa.infrastructure.tools.search_args import (
     to_queries,
 )
 from heymoa.infrastructure.tools.spec import ToolSpec, to_one_line
+from heymoa.infrastructure.turn_context import AgentContext
 
 __all__ = ["HOP", "build_transcript_hop", "tool_specs"]
 

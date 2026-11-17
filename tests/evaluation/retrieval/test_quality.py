@@ -21,7 +21,6 @@ from heymoa.application.interfaces.transcript_search import RetrievedHitDto
 from heymoa.application.services.transcript_indexing_service import TranscriptIndexingService
 from heymoa.domain.entities.transcript import Transcript, TranscriptSegmentVo
 from heymoa.domain.value_objects.search import NoteScopeVo
-from heymoa.infrastructure.container import Settings
 from heymoa.infrastructure.llm.embeddings import build_embeddings
 from heymoa.infrastructure.llm.measure import TiktokenMeasure
 from heymoa.infrastructure.persistence.search import (
@@ -29,6 +28,7 @@ from heymoa.infrastructure.persistence.search import (
     TranscriptVectorDao,
 )
 from heymoa.infrastructure.policies.loading import load_policies
+from heymoa.infrastructure.runtime import Settings
 from tests.doubles.database import database_for
 from tests.evaluation.execution import require_api_key
 

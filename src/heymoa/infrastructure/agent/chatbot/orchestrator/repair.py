@@ -19,7 +19,7 @@ from heymoa.infrastructure.agent.chatbot.visible_text import to_visible_text
 from heymoa.infrastructure.llm.prompts import PromptSource
 from heymoa.infrastructure.observability import REPAIR
 from heymoa.infrastructure.rendering.data_tags import notice
-from heymoa.infrastructure.runtime import AgentContext
+from heymoa.infrastructure.turn_context import AgentContext
 
 __all__ = ["REPAIR_PROMPT", "Ask", "repair_answer"]
 

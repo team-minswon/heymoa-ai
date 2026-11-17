@@ -14,8 +14,8 @@ from heymoa.application.services.chat.chat_references import ProposalHandle
 from heymoa.application.services.chat.turn_context import TurnScopedContext
 from heymoa.domain.value_objects.proposal import ProposalKind
 from heymoa.infrastructure.agent.chatbot.context.retrievers.turn_map import TurnMap
-from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.tools.transcripts import build_transcripts_search
+from heymoa.infrastructure.turn_context import AgentContext
 from tests.factories.chat import context
 from tests.factories.policies import PHRASES, RENDERING, tool_deps
 from tests.unit.infrastructure.agent.chatbot.test_sequential_source_reads import (

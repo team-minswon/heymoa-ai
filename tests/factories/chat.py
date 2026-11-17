@@ -7,7 +7,7 @@ from heymoa.domain.entities.chat import ChatTurn
 from heymoa.domain.value_objects.note_state import NoteState
 from heymoa.infrastructure.observability import CHAT, TurnMetrics
 from heymoa.infrastructure.policies.loading import load_policies
-from heymoa.infrastructure.runtime import AgentContext
+from heymoa.infrastructure.turn_context import AgentContext
 
 __all__ = [
     "CHAT_ID",

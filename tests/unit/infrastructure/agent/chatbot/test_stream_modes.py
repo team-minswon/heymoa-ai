@@ -22,8 +22,8 @@ from heymoa.infrastructure.agent.chatbot.session import NO_ANSWER, GraphSession
 from heymoa.infrastructure.agent.chatbot.state import MESSAGES
 from heymoa.infrastructure.agent.chatbot.stream.events import GraphEvents
 from heymoa.infrastructure.observability import CHAT, TurnMetrics
-from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.tools import default_catalog
+from heymoa.infrastructure.turn_context import AgentContext
 from tests.factories.chat import turn_reads
 from tests.factories.policies import RENDERING
 

@@ -10,7 +10,7 @@ from heymoa.application.policies.chat import ContextBlock, ContextSources, Resol
 from heymoa.application.policies.chat_scope import MEETING_STATUSES, REVIEWABLE_STATUS
 from heymoa.domain.exceptions import ContextUnavailableError
 from heymoa.infrastructure.rendering.data_tags import fence
-from heymoa.infrastructure.runtime import AgentContext
+from heymoa.infrastructure.turn_context import AgentContext
 
 __all__ = ["context_blocks"]
 

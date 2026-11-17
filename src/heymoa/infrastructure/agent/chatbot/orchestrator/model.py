@@ -50,7 +50,7 @@ from heymoa.infrastructure.llm.template import Sections, assemble, insert_before
 from heymoa.infrastructure.observability import ASSEMBLE, CONTEXT_FETCH, MODEL
 from heymoa.infrastructure.rendering.data_tags import fence
 from heymoa.infrastructure.rendering.plan import SECTION, plan_section
-from heymoa.infrastructure.runtime import AgentContext
+from heymoa.infrastructure.turn_context import AgentContext
 
 __all__ = ["Pick", "build_model_node"]
 

@@ -13,11 +13,11 @@ from langgraph.prebuilt import ToolNode
 
 from heymoa.infrastructure.agent.chatbot.state import PROVIDER_MESSAGES, ProviderState
 from heymoa.infrastructure.agent.chatbot.tool_output import normalize_output
-from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.server.agent_api import AgentApi
 from heymoa.infrastructure.tools import default_catalog
 from heymoa.infrastructure.tools.heymoa import tool_specs
 from heymoa.infrastructure.tools.result import ToolResult
+from heymoa.infrastructure.turn_context import AgentContext
 from tests.factories.chat import context
 from tests.factories.policies import RENDERING, tool_deps
 from tests.unit.infrastructure.tools.test_heymoa_reads import PROJECT, _read

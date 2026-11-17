@@ -11,12 +11,12 @@ from langchain_core.tools import BaseTool
 
 from heymoa.application.policies.chat import RenderingLimits
 from heymoa.infrastructure.external import github
-from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.tools.boundary import ToolReturn, external_tool
 from heymoa.infrastructure.tools.card_texts import card_text
 from heymoa.infrastructure.tools.catalog import ToolDeps
 from heymoa.infrastructure.tools.result import failed_with, succeeded_with
 from heymoa.infrastructure.tools.spec import ToolSpec, to_one_line
+from heymoa.infrastructure.turn_context import AgentContext
 
 __all__ = ["BUNDLE", "CREDENTIAL", "tool_specs"]
 

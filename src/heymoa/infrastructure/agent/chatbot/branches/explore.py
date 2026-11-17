@@ -49,8 +49,8 @@ from heymoa.infrastructure.agent.chatbot.state import (
 from heymoa.infrastructure.agent.chatbot.tool_output import BOUNDARY_MARK
 from heymoa.infrastructure.agent.nodes import Node
 from heymoa.infrastructure.rendering.data_tags import fence, neutralize
-from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.tools.result import ToolResult
+from heymoa.infrastructure.turn_context import AgentContext
 
 __all__ = ["NO_REPORT", "TodoGraph", "build_branch", "build_todo_graph", "node_name", "to_brief"]
 

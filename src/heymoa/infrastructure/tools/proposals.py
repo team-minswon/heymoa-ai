@@ -24,7 +24,6 @@ from heymoa.application.services.rank_fusion import fuse_lists
 from heymoa.domain.exceptions import ContextUnavailableError
 from heymoa.domain.value_objects.search import NoteScopeVo
 from heymoa.infrastructure.rendering import proposals
-from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.tools.card_texts import card_text
 from heymoa.infrastructure.tools.catalog import ToolDeps
 from heymoa.infrastructure.tools.proposal_results import render_found
@@ -36,6 +35,7 @@ from heymoa.infrastructure.tools.result import (
 )
 from heymoa.infrastructure.tools.search_args import run_queries, to_note_ids, to_queries
 from heymoa.infrastructure.tools.spec import ToolSpec, to_one_line
+from heymoa.infrastructure.turn_context import AgentContext
 
 __all__ = ["build_proposal_open", "summarize_open", "target_open", "tool_specs"]
 

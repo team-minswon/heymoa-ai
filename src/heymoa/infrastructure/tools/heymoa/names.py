@@ -10,9 +10,9 @@ import unicodedata
 from collections.abc import Iterator, Mapping
 from typing import Any
 
-from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.server.agent_api import AgentApi, AgentApiError
 from heymoa.infrastructure.tools.heymoa.args import TSID
+from heymoa.infrastructure.turn_context import AgentContext
 
 __all__ = ["ID_FIELDS", "NAME_CHARS", "UNNAMED", "read_names", "short_name", "tail_of"]
 

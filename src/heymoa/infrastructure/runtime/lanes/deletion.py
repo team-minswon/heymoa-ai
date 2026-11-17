@@ -5,11 +5,6 @@ import httpx
 from heymoa.application.services.meeting_review_approval import MeetingReviewApprovedHandler
 from heymoa.application.services.note_deletion import DeletedNoteSweepService, NoteDeletedHandler
 from heymoa.application.services.scope_deletion import ChatDeletedHandler, ProjectDeletedHandler
-from heymoa.infrastructure.container.adapters import build_sqs_client
-from heymoa.infrastructure.container.config import Settings
-from heymoa.infrastructure.container.lanes import Lane, LaneParts
-from heymoa.infrastructure.container.shared import build_knowledge_sync, build_meeting_record_sync
-from heymoa.infrastructure.container.workers import WorkerSupervisor
 from heymoa.infrastructure.injection import Registry
 from heymoa.infrastructure.observability.project_knowledge_index import (
     MeasuredProjectKnowledgeIndex,
@@ -18,6 +13,11 @@ from heymoa.infrastructure.observability.queue_consumer import QueueConsumerObse
 from heymoa.infrastructure.persistence.deletion.note_dao import DeletedNoteDao
 from heymoa.infrastructure.persistence.deletion.scope_dao import DeletedScopeDao
 from heymoa.infrastructure.policies.loading import Policies
+from heymoa.infrastructure.runtime.adapters import build_sqs_client
+from heymoa.infrastructure.runtime.config import Settings
+from heymoa.infrastructure.runtime.lanes import Lane, LaneParts
+from heymoa.infrastructure.runtime.shared import build_knowledge_sync, build_meeting_record_sync
+from heymoa.infrastructure.runtime.workers import WorkerSupervisor
 from heymoa.infrastructure.workers.deleted_note_sweep import (
     SWEEP_INTERVAL_SECONDS,
     DeletedNoteSweepWorker,

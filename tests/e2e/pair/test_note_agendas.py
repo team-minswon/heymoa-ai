@@ -18,7 +18,7 @@ import asyncio, json, sys
 from heymoa.application.dto.agendas import AgendaDto, NoteAgendasDto
 from heymoa.application.identifiers.tsid import parse_tsid
 from heymoa.infrastructure.connections.server import build_server_client
-from heymoa.infrastructure.container.config import Settings
+from heymoa.infrastructure.runtime.config import Settings
 from heymoa.infrastructure.server.agendas import HttpNoteAgendas
 
 
