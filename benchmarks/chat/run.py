@@ -36,17 +36,17 @@ from heymoa.application.dto.turn_events import (
     TurnEvent,
     TurnFailed,
 )
-from heymoa.application.interfaces.agent import AgentSession
-from heymoa.application.interfaces.proposal_search import ProposalReader
-from heymoa.application.interfaces.transcript_search import TranscriptReader
+from heymoa.application.interfaces.chat.agent import AgentSession
+from heymoa.application.interfaces.search.proposal_search import ProposalReader
+from heymoa.application.interfaces.search.transcript_search import TranscriptReader
 from heymoa.application.interfaces.web_search import WebSearch
 from heymoa.domain.entities.chat import ChatTurn
-from heymoa.domain.value_objects.approval import ApprovalDecision
-from heymoa.domain.value_objects.note_state import NoteState
+from heymoa.domain.value_objects.chat.approval import ApprovalDecision
+from heymoa.domain.value_objects.chat.note_state import NoteState
 from heymoa.infrastructure.agent.chatbot.citation_marks import cited_answer
 from heymoa.infrastructure.agent.chatbot.runner import LangGraphAgentRunner, build_chat_runner
-from heymoa.infrastructure.config.settings import RuntimeSettings
-from heymoa.infrastructure.llm.prompts import PromptSource
+from heymoa.infrastructure.config import settings as service_settings
+from heymoa.infrastructure.llm.prompts.source import PromptSource
 from heymoa.infrastructure.llm.registry import ModelRegistry
 from heymoa.infrastructure.policies.loading import Policies
 
@@ -58,8 +58,6 @@ register_configure_hook(_EVIDENCE, inheritable=True)
 
 EVAL_TOKEN = "eval-token"  # noqa: S105 — 대역만 받는 가짜 토큰입니다
 """가짜 연동 토큰입니다. 케이스 JSON에는 토큰을 안 적습니다. 외부 HTTP는 대역이 막습니다."""
-
-_SERVER_TOKEN = "eval"  # noqa: S105 — 대역만 받는 가짜 서버 토큰입니다
 
 
 @dataclass(frozen=True, slots=True)
@@ -147,7 +145,6 @@ async def run_case(
         models,
         prompts,
         server=client,
-        token=_SERVER_TOKEN,
         search=FakeSearch.from_case(
             case,
             min_term_chars=settings.search_min_term_chars,
@@ -157,7 +154,7 @@ async def run_case(
         else search,
         proposals=proposals,
         provider=provider_transport(case, requests),
-        external_writes=RuntimeSettings().external_writes_enabled,
+        external_writes=service_settings.ChatSettings().external_writes_enabled,
         checkpointer=saver,
         web=web,
     )

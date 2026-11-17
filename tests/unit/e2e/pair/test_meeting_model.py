@@ -18,8 +18,8 @@ from heymoa.application.dto.meeting_analysis.meeting_links import (
 )
 from heymoa.application.dto.meeting_analysis.result import AnalysisRegion, RegionSuccessDto
 from heymoa.application.identifiers.tsid import Tsid
-from heymoa.domain.value_objects.meeting_link import LinkFate
-from heymoa.domain.value_objects.proposal import ProposalKind, ProposalStatus
+from heymoa.domain.value_objects.proposals.proposal import ProposalKind, ProposalStatus
+from heymoa.domain.value_objects.relations.meeting_link import LinkFate
 from heymoa.infrastructure.llm.embeddings import GatewayTextEmbedder, build_embeddings
 from heymoa.infrastructure.llm.registry import ModelRegistry
 from tests.paths import ROOT

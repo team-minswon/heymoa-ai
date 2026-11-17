@@ -25,9 +25,9 @@ from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.services.meeting_analysis.relations.proposal_pairs import (
     within_pair_batches,
 )
-from heymoa.domain.value_objects.change import CitationRole
-from heymoa.domain.value_objects.meeting_link import LinkAnswer, LinkCondition, LinkFate
-from heymoa.domain.value_objects.proposal import ProposalKind, ProposalStatus
+from heymoa.domain.value_objects.proposals.change import CitationRole
+from heymoa.domain.value_objects.proposals.proposal import ProposalKind, ProposalStatus
+from heymoa.domain.value_objects.relations.meeting_link import LinkAnswer, LinkCondition, LinkFate
 from heymoa.domain.value_objects.task import TaskStatus
 from heymoa.infrastructure.agent.analysis.link_graph import LangGraphMeetingLinker
 
@@ -107,7 +107,7 @@ async def test_첫_회의도_안건_확정_없이_뒤_명제마다_최근_앞_�
             ]
         }
     )
-    linker = LangGraphMeetingLinker(build(model), Embedder(), POLICY, 4)
+    linker = LangGraphMeetingLinker(build(model).links, Embedder(), POLICY, 4)
     result = await linker.analyze_meetings(inputs, Tsid(90))
 
     assert [(link.source.id, link.target.id, link.fate) for link in result.links] == [

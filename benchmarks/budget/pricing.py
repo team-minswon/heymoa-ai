@@ -11,7 +11,7 @@ from pathlib import Path
 
 import yaml
 
-from heymoa.infrastructure.llm.usage import GatewayUsage
+from heymoa.infrastructure.llm.gateway.usage import GatewayUsage
 
 __all__ = ["ModelRate", "Pricing", "UnknownModelError", "load_pricing"]
 

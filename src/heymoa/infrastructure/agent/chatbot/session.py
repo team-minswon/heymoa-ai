@@ -22,20 +22,14 @@ from heymoa.application.dto.turn_events import (
     TurnFinished,
     TurnStarted,
 )
-from heymoa.application.interfaces.agent import AgentSession
+from heymoa.application.interfaces.chat.agent import AgentSession
 from heymoa.application.policies.failures import code_of
 from heymoa.application.services.chat.citation_check import check_citations
 from heymoa.application.services.failure_sites import failure_where
 from heymoa.domain.exceptions import DomainError
-from heymoa.domain.value_objects.approval import ApprovalDecision, ApprovalRequestVo
+from heymoa.domain.value_objects.chat.approval import ApprovalDecision, ApprovalRequestVo
 from heymoa.infrastructure.agent.chatbot.citation_marks import cited_answer, claims_of
-from heymoa.infrastructure.agent.chatbot.orchestrator import AgentGraph
-from heymoa.infrastructure.agent.chatbot.providers.nodes.approval import (
-    ASKED_AT,
-    RESUME_APPROVAL_ID,
-    RESUME_DECISION,
-)
-from heymoa.infrastructure.agent.chatbot.state import (
+from heymoa.infrastructure.agent.chatbot.graph_state import (
     MESSAGE_ID,
     MESSAGES,
     PLAN,
@@ -44,9 +38,15 @@ from heymoa.infrastructure.agent.chatbot.state import (
     TURN_CONTENT,
     AgentState,
 )
+from heymoa.infrastructure.agent.chatbot.orchestrator import AgentGraph
+from heymoa.infrastructure.agent.chatbot.providers.nodes.approval import (
+    ASKED_AT,
+    RESUME_APPROVAL_ID,
+    RESUME_DECISION,
+)
 from heymoa.infrastructure.agent.chatbot.stream.events import MODES, GraphEvents
 from heymoa.infrastructure.observability import ERROR, OK
-from heymoa.infrastructure.runtime import AgentContext
+from heymoa.infrastructure.turn_context import AgentContext
 
 __all__ = ["GraphSession", "asked_at_of", "to_approval_request"]
 
@@ -95,7 +95,7 @@ class GraphSession(AgentSession):
             yield self._record_event(self._report_failure(exc))
 
     def _report_failure(self, exc: Exception) -> TurnFailed:
-        """턴을 끊은 예외를 남기고 사용자에게 보일 실패로 옮깁니다. 턴의 예외 경계는 여기 하나입니다."""
+        """턴을 끊은 예외를 남기고 사용자에게 보일 실패로 옮깁니다."""
         turn = self._context.turn
         if isinstance(exc, DomainError):
             logger.warning(
@@ -123,20 +123,10 @@ class GraphSession(AgentSession):
         return TurnFailed(DomainError(TEMPORARY), self._phrases.get("code/chat/failure/temporary"))
 
     def _record_event(self, event: TurnEvent) -> TurnEvent:
-        """흘리는 것을 그대로 돌려주면서 세기만 합니다.
-
-        사건을 내는 자리가 넷입니다. 자리마다 세는 코드를 두면 새 경로가 생길 때
-        하나가 빠지고, 그 턴이 지표에서 사라집니다.
-        """
+        """흘리는 사건을 그대로 돌려주면서 셉니다."""
         metrics = self._context.metrics
         metrics.count_event()
         if isinstance(event, TextDelta | ThinkingDelta):
-            # 빈 델타와 공백만 있는 델타는 안 셉니다. 화면에 아무것도 안 뜹니다.
-            #
-            # 생각 문장도 산출물입니다. 화면에 뜨는 첫 글자가 계획 문장인 턴이 있고,
-            # 본문만 세면 그 턴은 `first_token_ms` 가 비어서 가장 느린 경로가 지표에서
-            # 사라집니다 -- 오케스트레이터가 말 없이 넘기고 provider 가 계획을 흘린 뒤
-            # 승인에서 멈추는 흐름이 그렇습니다.
             shown = event.delta if isinstance(event, TextDelta) else event.text
             if shown.strip():
                 metrics.mark_output()
@@ -153,15 +143,7 @@ class GraphSession(AgentSession):
         return event
 
     async def _resume_pending(self, config: RunnableConfig) -> None:
-        """멈춰 세운 그 호출의 결과를 이 조각이 낼 수 있게 해 두고, 기다린 시간을 잽니다.
-
-        시작 사건은 승인 카드를 낸 앞 조각이 냈고, 번역기는 요청마다 새로 생깁니다.
-
-        사람이 기다린 시간이 조각 사이에 있습니다. 조각마다 새로 재면 1차는 물어보자마자
-        닫혀 0 이고 재개는 물어본 적이 없어 0 입니다 — 5분을 기다려도 둘 다 0 을 냅니다.
-        카드가 payload 에 적은 시각으로 잽니다. 같은 조각 안에서 물었으면(테스트) 계측이
-        스스로 잽니다.
-        """
+        """멈춰 세운 호출의 결과를 이 조각이 낼 수 있게 해 두고, 카드에 적힌 시각부터 기다린 시간을 잽니다."""
         metrics = self._context.metrics
         asked_here = metrics.approval_since is not None
         metrics.approval_resolved()
@@ -191,18 +173,13 @@ class GraphSession(AgentSession):
                 yield event
 
     async def _conclude_turn(self, config: RunnableConfig) -> AsyncGenerator[TurnEvent, None]:
-        """멈춘 이유가 승인이면 그것을, 아니면 완성된 답을 냅니다.
-
-        `interrupts`는 서브그래프 안에서 올라온 것까지 최상위 snapshot에 보입니다.
-        """
+        """멈춘 이유가 승인이면 승인 요청을, 아니면 완성된 답을 냅니다."""
         snapshot = await self._graph.aget_state(config)
         if snapshot.interrupts:
             yield ApprovalRequested(to_approval_request(snapshot.interrupts[0].value))
             return
         values = snapshot.values if isinstance(snapshot.values, Mapping) else {}
         self._record_citations(values.get(MESSAGES, []))
-        # 계약은 저장되는 답이 흘린 토큰을 이은 것과 같기를 요구합니다. 실제로 흘린 글로 냅니다.
-        # 공백만 남은 답은 빈 답과 같게 다룹니다.
         content = self._events.streamed_answer.strip()
         if not content:
             yield TurnFailed(
@@ -216,14 +193,12 @@ class GraphSession(AgentSession):
         )
 
     def _record_citations(self, messages: list[Any]) -> None:
-        """이번 턴 답의 표식 있는 전문으로 인용 그림자 관문을 돌려 셉니다. 막지 않습니다."""
+        """이번 턴 답의 표식 있는 전문으로 인용 그림자 관문을 돌려 셉니다. 막지는 않습니다."""
         check = check_citations(claims_of(cited_answer(messages)), self._context.references)
         self._context.metrics.record_citations(check.claims, check.uncited, check.unknown)
 
     def _build_payload(self, resume: ApprovalDecision | None) -> AgentState | Command[Any]:
         if resume is not None:
-            # 사람이 답한 카드의 id 를 같이 싣습니다. 승인 노드는 재개 때 다시 돌아 새 id 를 만들기 때문에,
-            # server 가 승인 행에 묶은 id 는 이 값뿐입니다.
             return Command(
                 resume={
                     RESUME_DECISION: resume.value,
@@ -241,8 +216,6 @@ class GraphSession(AgentSession):
         return payload
 
     def _build_config(self) -> RunnableConfig:
-        # `configurable`에는 thread_id만 둡니다. 여기 넣은 스칼라는 checkpoint에
-        # 영속화돼서, 크리덴셜이 섞이면 DB에 남습니다.
         return {
             "configurable": {"thread_id": self._context.turn.chat_id},
             "recursion_limit": self._max_steps,
@@ -251,23 +224,23 @@ class GraphSession(AgentSession):
 
 
 def _note_refs(read_notes: Mapping[str, str]) -> tuple[NoteRef, ...]:
-    """이 턴에 실제로 본 회의록입니다. 승인을 건너온 것까지 state 가 들고 있습니다.
-
-    범위 밖을 봤다는 알림이 이 줄입니다. 조회 도구는 범위 밖을 막지 않으므로, 범위 밖
-    회의록이 여기 서는 것이 곧 알림이라 새 프레임을 안 만듭니다.
-    """
+    """이 턴에 실제로 본 회의록을 돌려줍니다. 승인을 건너온 것까지 포함합니다."""
     return tuple(NoteRef(id=note_id, title=str(title)) for note_id, title in read_notes.items())
 
 
 def asked_at_of(value: Any) -> float | None:
-    """카드가 payload 에 적은 시각입니다. 옛 checkpoint 에는 없을 수 있습니다."""
+    """카드가 payload 에 적은 시각을 읽습니다.
+
+    Returns:
+        시각이 없거나 숫자가 아니면 None 입니다.
+    """
     payload = value if isinstance(value, Mapping) else {}
     asked = payload.get(ASKED_AT)
     return float(asked) if isinstance(asked, int | float) else None
 
 
 def _turn_content(snapshot: Any) -> str:
-    """멈춘 자리의 저장되는 답입니다. 하위 agent 안에서 멈췄으면 그 안의 값이 그 agent 가 흘린 진행 문장까지 갖습니다."""
+    """멈춘 자리의 저장되는 답을 돌려줍니다. 하위 agent 안에서 멈췄으면 그 안의 값을 씁니다."""
     for task in snapshot.tasks:
         if task.state is not None and not isinstance(task.state, Mapping):
             inner = _turn_content(task.state)
@@ -278,7 +251,7 @@ def _turn_content(snapshot: Any) -> str:
 
 
 def to_approval_request(value: Any) -> ApprovalRequestVo:
-    """interrupt가 실어 보낸 것을 승인 요청으로 읽습니다. 읽는 자리가 둘이라 여기 있습니다."""
+    """interrupt 가 실어 보낸 값을 승인 요청으로 읽습니다."""
     payload = value if isinstance(value, Mapping) else {}
     return ApprovalRequestVo(
         approval_id=str(payload.get("approval_id", "")),

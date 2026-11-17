@@ -1,11 +1,4 @@
-"""이번 tick 이 한 노트에서 무엇을 들 것인가입니다 — 대기 칸의 구간인가, 워터마크 다음인가.
-
-대기 칸에서 다시 들 때가 된 구간이 있으면 그것이 먼저입니다. 그 구간의 전사를 REST 로 다시
-읽어, 아직 처리 안 된 줄만 듭니다. 없으면 워터마크 다음부터 읽습니다.
-
-**한 sequence 는 PROCESSED 시도 하나에만 듭니다**(`is_covered`). 대기 칸의 구간이 뒤의
-처리로 다 덮였으면 읽지 않고 닫습니다.
-"""
+"""이번 tick 이 한 노트에서 대기 칸의 구간을 들지, 워터마크 다음을 들지 정합니다."""
 
 import logging
 from collections.abc import Callable
@@ -56,14 +49,16 @@ class NoteIntakeService:
     async def take(
         self, note_id: Tsid, progress: LiveProgressDto, *, read_new: bool, waiting_due: bool
     ) -> Intake | None:
-        """Args:
-            read_new: 새 전사를 읽을 때인가입니다. 끝난 회의나 새 것이 없는 회의면 거짓이고,
+        """이번 tick 에 들 전사를 고릅니다. 다시 들 때가 된 대기 칸이 먼저이고, 없으면 워터마크 다음을 읽습니다.
+
+        Args:
+            read_new: 새 전사를 읽을 때인지입니다. 끝난 회의나 새 것이 없는 회의면 False 이고,
                 그때는 대기 칸만 봅니다.
-            waiting_due: 다시 들 때가 된 대기 칸이 있나입니다(`LiveNoteState.waiting_due`).
-                거짓이면 대기 칸을 조회하지 않습니다.
+            waiting_due: 다시 들 때가 된 대기 칸이 있는지입니다(`LiveNoteState.waiting_due`).
+                False 면 대기 칸을 조회하지 않습니다.
 
         Returns:
-            들 것. 들 것이 없으면 `None` 입니다.
+            들 전사입니다. 들 것이 없으면 `None` 입니다.
         """
         waiting = await self._take_waiting(note_id, progress) if waiting_due else None
         if waiting is not None or not read_new:
@@ -74,10 +69,7 @@ class NoteIntakeService:
     async def _take_waiting(self, note_id: Tsid, progress: LiveProgressDto) -> Intake | None:
         """다시 들 때가 된 대기 구간 가운데 처리 안 된 것 하나를 듭니다.
 
-        다 덮인 구간은 닫고, 드는 구간은 다음 확인 시각을 미룹니다 — 이번 재처리가 또 실패해도
-        그 시각에 다시 보고, 매 tick 같은 구간으로 모델을 부르지 않습니다. 둘 다 한 트랜잭션입니다.
-        tick 하나에 한 구간만 듭니다. 남은 구간은 여전히 때가 지나 있어 다음 tick 이 듭니다.
-        게이트가 이 구간을 잘라 뒤쪽이 남으면 그 뒤쪽은 다음 확인 시각에 듭니다.
+        다 덮인 구간은 닫고, 드는 구간은 다음 확인 시각을 미룹니다. 둘 다 한 트랜잭션입니다.
         """
         now = self._clock()
         waiting = await self._repository.find_waiting_attempts(note_id, now)
@@ -112,17 +104,12 @@ class NoteIntakeService:
     async def _load_missing(
         self, note_id: Tsid, attempt: AttemptDto, processed: tuple[tuple[int, int], ...]
     ) -> tuple[CommittedSegmentDto, ...] | None:
-        """구간의 처리 안 된 줄을 앞에서부터 이어지는 만큼 돌려줍니다. 못 읽었으면 `None` 입니다.
-
-        가운데가 덮였으면 앞쪽만 듭니다. 뒤쪽은 다음 확인 때 같은 방식으로 듭니다.
-        """
+        """구간의 처리 안 된 줄을 앞에서부터 이어지는 만큼 돌려줍니다. 못 읽었으면 `None` 입니다."""
         segments: list[CommittedSegmentDto] = []
         after = attempt.from_sequence - 1
         try:
-            # 한 페이지로 안 끝나는 긴 구간도 끝까지 읽습니다. 모자라게 들고 들었다고 하면 잃습니다.
             while after < attempt.to_sequence:
                 page = await self._source.load_segments(note_id, after_sequence=after)
-                # 앞으로 가지 않는 페이지면 멈춥니다. 같은 줄을 되돌려 주는 서버에 매달리지 않습니다.
                 if not page.segments or page.segments[-1].sequence <= after:
                     break
                 segments += [s for s in page.segments if s.sequence <= attempt.to_sequence]
@@ -141,7 +128,7 @@ class NoteIntakeService:
         )
 
     def _warn_once(self, message: str, error: Exception) -> None:
-        """같은 실패는 처음 한 번만 냅니다. 1 초 루프라 접지 않으면 경보가 로그에 묻힙니다."""
+        """같은 실패는 처음 한 번만 로그에 냅니다."""
         error_type = type(error).__name__
         if self._warned == error_type:
             return
@@ -150,7 +137,7 @@ class NoteIntakeService:
 
 
 def _contiguous(segments: tuple[CommittedSegmentDto, ...]) -> tuple[CommittedSegmentDto, ...]:
-    """앞에서부터 sequence 가 이어지는 만큼입니다. 배치는 이어진 구간이어야 합니다."""
+    """앞에서부터 sequence 가 이어지는 만큼만 고릅니다."""
     taken: list[CommittedSegmentDto] = []
     for segment in segments:
         if taken and segment.sequence != taken[-1].sequence + 1:

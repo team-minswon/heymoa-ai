@@ -62,7 +62,7 @@ async def test_실제_서버_PG_HTTP_응답_바이트를_파일별_범위로_소
     async with httpx.AsyncClient(
         base_url="https://server", transport=httpx.MockTransport(respond)
     ) as client:
-        service = HttpProjectKnowledge(client, "exchange-test")
+        service = HttpProjectKnowledge(client)
         expected = json.loads(response_bytes)["data"]
         if exchange["name"].startswith("list-"):
             result = await service.read_items(

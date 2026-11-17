@@ -7,7 +7,7 @@ from heymoa.application.dto.live import (
     UtteranceDto,
 )
 from heymoa.application.identifiers.tsid import new_tsid, parse_tsid, validate_tsid_wire
-from heymoa.domain.value_objects.proposal import ProposalKind
+from heymoa.domain.value_objects.proposals.proposal import ProposalKind
 
 
 def _utterance(sequence: int, text: str = "확정 전사") -> UtteranceDto:

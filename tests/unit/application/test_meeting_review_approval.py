@@ -13,6 +13,7 @@ from heymoa.application.dto.project_knowledge import (
 )
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid
 from heymoa.application.services.meeting_review_approval import MeetingReviewApprovedHandler
+from heymoa.infrastructure.workers.queue_events import parse_meeting_review_approved, subscribe
 
 PROJECT = "0HZX2K7M9Q4AE"
 WORKSPACE = "0HZX2K7M9Q4AD"
@@ -46,9 +47,12 @@ class Sync:
             raise self.failure
 
 
-def _handler(knowledge: Sync, records: Sync) -> MeetingReviewApprovedHandler:
-    return MeetingReviewApprovedHandler(
-        knowledge, records, clock=lambda: datetime(2026, 10, 27, 8, 40, 1, tzinfo=UTC)
+def _handler(knowledge: Sync, records: Sync) -> Any:
+    return subscribe(
+        parse_meeting_review_approved,
+        MeetingReviewApprovedHandler(
+            knowledge, records, clock=lambda: datetime(2026, 10, 27, 8, 40, 1, tzinfo=UTC)
+        ),
     )
 
 

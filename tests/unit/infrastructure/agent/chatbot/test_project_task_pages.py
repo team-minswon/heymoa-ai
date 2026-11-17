@@ -45,7 +45,7 @@ async def test_구형_전체_업무_호출은_실행하지_않고_실패를_답�
         await _turn(
             _runner(
                 {"chat/base": _orchestrator(delegation), "explorers/workspace": explorer},
-                heymoa=AgentApi(client, "token", None),
+                heymoa=AgentApi(client, None),
             )
         )
 
@@ -111,7 +111,7 @@ async def test_프로젝트_전체_업무는_조건과_한도를_유지해_끝_�
     async with httpx.AsyncClient(
         base_url="http://server", transport=httpx.MockTransport(respond)
     ) as client:
-        runner = _runner(models, heymoa=AgentApi(client, "token", None))
+        runner = _runner(models, heymoa=AgentApi(client, None))
         async with runner.session(chat_turn, ToolCredentialsDto({})) as session:
             _ = [event async for event in session.stream()]
 

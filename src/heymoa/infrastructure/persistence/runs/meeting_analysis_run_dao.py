@@ -1,4 +1,4 @@
-"""회의 분석 실행 보관소입니다. 같은 몸통(`AnalysisRunDao`)에 회의에만 있는 접수 · 영역 보관 · 중단을 더합니다."""
+"""회의 분석 실행 보관소입니다. 공통 몸통(`AnalysisRunDao`)에 회의에만 있는 접수 · 영역 보관 · 중단을 더합니다."""
 
 from sqlalchemy import exists, select
 from sqlalchemy.dialects.postgresql import insert
@@ -21,7 +21,7 @@ from heymoa.application.interfaces.meeting_runs import MeetingAnalysisRunReposit
 from heymoa.infrastructure.injection import component
 from heymoa.infrastructure.persistence.database.base_dao import transactional
 from heymoa.infrastructure.persistence.database.transaction import current_session
-from heymoa.infrastructure.persistence.deleted_note_dao import DeletedNoteRecord
+from heymoa.infrastructure.persistence.deletion.records import DeletedNoteRecord
 from heymoa.infrastructure.persistence.runs.analysis_run_dao import AnalysisRunDao
 from heymoa.infrastructure.persistence.runs.meeting_archive import archive_region, snapshot_job
 from heymoa.infrastructure.persistence.runs.records import MeetingRunRecord
@@ -39,7 +39,6 @@ class MeetingAnalysisRunDao(AnalysisRunDao[MeetingAnalysisRunDto], MeetingAnalys
     @transactional()
     def get_or_create(self, job: MeetingAnalysisJobDto) -> MeetingAnalysisRunDto:
         session = current_session()
-        # 삭제 전에 보낸 요청이 NOTE_DELETED 뒤에 오면 행이 영구히 남습니다 (APP-711).
         note_ids = {job.inputs.note_id, *(note.note_id for note in job.inputs.prior_notes)}
         lock_notes([str(note_id) for note_id in note_ids])
         if session.scalar(select(exists().where(DeletedNoteRecord.note_id.in_(note_ids)))):

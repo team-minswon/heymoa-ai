@@ -6,10 +6,13 @@ from dataclasses import dataclass, replace
 from heymoa.application.dto.meeting_analysis.agenda import AgendaSummaryDto
 from heymoa.application.dto.meeting_analysis.assignment import AssignmentDraftsDto
 from heymoa.application.dto.meeting_analysis.job import MeetingAnalysisJobDto
-from heymoa.application.dto.meeting_analysis.meeting_links import AgendaLinkDto, MeetingLinkDto
+from heymoa.application.dto.meeting_analysis.meeting_links import AgendaLinkDto
 from heymoa.application.dto.meeting_analysis.relation_pairs import RelationCallResultDto
 from heymoa.application.dto.meeting_analysis.result import (
     EVALUATION_RETIRED,
+    MODEL_BLOCKED,
+    REGION_FAILED,
+    RELATIONS_FAILED,
     AnalysisRegion,
     ItemEnrichmentResultDto,
     RegionFailureDto,
@@ -32,11 +35,13 @@ from heymoa.application.policies.meeting_analysis import (
     MeetingInputTooLargeError,
 )
 from heymoa.application.services.failure_sites import first_stack, raise_site, schema_fields
+from heymoa.application.services.meeting_analysis.relation_outcomes import (
+    merge_relation_outcomes,
+)
 from heymoa.application.services.meeting_analysis.relations.generation import (
     generate_assignment_drafts,
     screen_item_enrichment,
 )
-from heymoa.domain.value_objects.meeting_link import LinkFate
 
 __all__ = [
     "AgendaRoute",
@@ -75,11 +80,7 @@ class AgendaRoute:
 
 
 class MeetingGenerationService:
-    """회의 뒤 분석의 영역 하나씩을 한 판 기한 안에서 만들고 실패를 사유 코드로 옮깁니다.
-
-    영역을 어떤 순서로, 무엇과 함께 돌릴지는 이것을 부르는 흐름(`MeetingRegionGeneration` 구현)이 정합니다.
-    파일이 쪼개는 선을 넘지만 영역마다 같은 기한(`_before`)·실패 사유(`_attempt`)를 거쳐야 해서 한 클래스에 둡니다.
-    """
+    """회의 뒤 분석의 영역을 하나씩 한 판 기한 안에서 만들고, 실패를 사유 코드로 옮깁니다."""
 
     def __init__(
         self,
@@ -109,7 +110,7 @@ class MeetingGenerationService:
         agendas: AgendaRoute,
         linker: MeetingLinker | None = None,
     ) -> "MeetingGenerationService":
-        """회의 분석 정책으로 영역 생성을 세웁니다. 제품 조립과 벤치마크가 같은 정책 값을 같은 자리에 꽂습니다."""
+        """회의 분석 정책으로 영역 생성을 세웁니다."""
         return cls(
             readiness,
             result_version_factory=new_tsid,
@@ -119,10 +120,10 @@ class MeetingGenerationService:
         )
 
     async def find_failure(self, job: MeetingAnalysisJobDto) -> RegionFailureDto | None:
-        """모델 호출 전 준비를 봅니다. 한 판 기한 안에서 끊습니다.
+        """모델 호출 전 준비를 한 판 기한 안에서 확인합니다.
 
-        실패는 요청 영역 전부에 그대로 쓰이고 모델은 한 번도 안 불립니다 — 그 사실이 여기 안 남으면
-        사용자는 재시도만 반복하고 로그는 조용합니다(APP-643 에서 8번 반복했습니다).
+        Returns:
+            준비 실패 사유입니다. 준비됐으면 None 입니다.
         """
         try:
             async with asyncio.timeout(self._run_timeout):
@@ -141,7 +142,7 @@ class MeetingGenerationService:
         return failure
 
     def find_deadline(self) -> float | None:
-        """지금부터 한 판 기한이 끝나는 이벤트 루프 시각입니다. 기한이 없으면 None 입니다."""
+        """지금부터 한 판 기한이 끝나는 이벤트 루프 시각을 구합니다. 기한이 없으면 None 입니다."""
         if self._run_timeout is None:
             return None
         return asyncio.get_running_loop().time() + self._run_timeout
@@ -163,11 +164,9 @@ class MeetingGenerationService:
     async def settle_agendas(
         self, job: MeetingAnalysisJobDto, deadline: float | None
     ) -> SettledAgendas | RegionFailureDto:
-        """SUMMARY 와 회의 간 안건 이어짐이 함께 쓰는 안건입니다. 실패는 SUMMARY 의 실패로 옮깁니다.
+        """SUMMARY 와 회의 간 안건 이어짐이 함께 쓰는 안건을 정합니다. 실패는 SUMMARY 의 실패로 옮깁니다.
 
-        RELATIONS 만 다시 도는 요청(server 의 관계 재시도)은 확정하지 않고 저장된 안건 행을 읽습니다. 확정하면 같은
-        노트의 SUMMARY 가 이미 낸 안건과 다른 안건이 생깁니다. 확정 자체의 실패는 물러선 안건으로 끝나므로, 여기서
-        실패가 되는 것은 안건 행을 못 읽은 경우뿐입니다.
+        RELATIONS 만 다시 도는 요청은 확정하지 않고 저장된 안건 행을 읽습니다.
         """
         summarizer = self._agendas.summarizer
 
@@ -185,7 +184,7 @@ class MeetingGenerationService:
                     type(error).__name__,
                     raise_site(error),
                 )
-                return RegionFailureDto("GENERATION_FAILED", "영역을 생성하지 못했습니다.")
+                return REGION_FAILED
 
         return await self._before(job, AnalysisRegion.SUMMARY, deadline, work)
 
@@ -195,7 +194,7 @@ class MeetingGenerationService:
         deadline: float | None,
         settled: SettledAgendas | RegionFailureDto | None = None,
     ) -> Outcome[SummaryResultDto]:
-        """안건 경로의 SUMMARY 입니다. 확정 결과를 안 주면 요약이 스스로 확정합니다. 확정이 실패했으면 그 실패입니다."""
+        """안건 경로로 SUMMARY 를 만듭니다. 확정 결과를 주지 않으면 스스로 확정하고, 확정이 실패했으면 그 실패를 돌려줍니다."""
         if isinstance(settled, RegionFailureDto):
             return settled
 
@@ -207,7 +206,7 @@ class MeetingGenerationService:
     async def link_meetings(
         self, job: MeetingAnalysisJobDto, deadline: float | None
     ) -> RelationCallResultDto | RegionFailureDto:
-        """같은·이전 회의의 관계와 정상 빈 판정·실패 수를 함께 받습니다."""
+        """같은 회의와 이전 회의의 관계를 판정하고, 정상 빈 판정 수와 실패 수를 함께 받습니다."""
         linker = self._models.linker
         if linker is None:
             return RelationCallResultDto()
@@ -223,7 +222,7 @@ class MeetingGenerationService:
         deadline: float | None,
         settled: SettledAgendas | RegionFailureDto | None,
     ) -> tuple[AgendaLinkDto, ...] | RegionFailureDto:
-        """같은·이전 회의의 앞 안건으로 이어짐을 만듭니다. 안건을 못 정했으면 내지 않습니다."""
+        """같은 회의와 이전 회의의 앞 안건으로 이어짐을 만듭니다. 안건을 정하지 못했으면 내지 않습니다."""
         linker = self._models.linker
         if linker is None or not isinstance(settled, SettledAgendas):
             return ()
@@ -233,7 +232,7 @@ class MeetingGenerationService:
             return await linker.link_agendas(job.inputs, agendas, job.run_id)
 
         outcome = await self._links(job, AnalysisRegion.SUMMARY, deadline, work, "agenda_links")
-        if isinstance(outcome, RegionFailureDto) and outcome.code == "MODERATION_BLOCKED":
+        if isinstance(outcome, RegionFailureDto) and outcome.is_blocked:
             return outcome
         return () if isinstance(outcome, RegionFailureDto) else outcome
 
@@ -254,37 +253,7 @@ class MeetingGenerationService:
         meeting_links: RelationCallResultDto | RegionFailureDto,
     ) -> Outcome[RelationResultDto]:
         """생성한 강한 관계와 이어짐을 각각의 전송 칸에 둡니다."""
-        for result in (outcome, meeting_links):
-            if isinstance(result, RegionFailureDto) and result.code == "MODERATION_BLOCKED":
-                return result
-        project = (
-            outcome.result
-            if isinstance(outcome, RegionSuccessDto)
-            else RelationCallResultDto(failed=1)
-        )
-        meeting = (
-            RelationCallResultDto(failed=1)
-            if isinstance(meeting_links, RegionFailureDto)
-            else meeting_links
-        )
-        calls = RelationCallResultDto(
-            project.links + meeting.links,
-            project.completed + meeting.completed,
-            project.failed + meeting.failed,
-            project.checked + meeting.checked,
-        )
-        if calls.failed and not calls.checked:
-            if isinstance(outcome, RegionFailureDto):
-                return outcome
-            if isinstance(meeting_links, RegionFailureDto):
-                return meeting_links
-            return RegionFailureDto("GENERATION_FAILED", "관계 판정을 완료하지 못했습니다.")
-        version = (
-            outcome.version
-            if isinstance(outcome, RegionSuccessDto)
-            else self._result_version_factory()
-        )
-        return RegionSuccessDto(version, _relation_result(calls.links))
+        return merge_relation_outcomes(outcome, meeting_links, self._result_version_factory)
 
     async def _links[T](
         self,
@@ -294,10 +263,10 @@ class MeetingGenerationService:
         work: Callable[[MeetingAnalysisJobDto], Awaitable[T]],
         stage: str,
     ) -> T | RegionFailureDto:
-        """연결을 한 판 기한 안에서 돌리고 실패를 결과에 남깁니다. 취소는 전파합니다."""
+        """연결을 한 판 기한 안에서 돌리고 실패를 결과에 남깁니다. 취소는 그대로 올립니다."""
         try:
             return await self._before(job, region, deadline, work)
-        except Exception as error:  # noqa: BLE001 — 다른 범위의 완료 결과는 보존합니다.
+        except Exception as error:  # noqa: BLE001
             logger.warning(
                 "회의 연결 실패: run_id=%s stage=%s error_type=GENERATION_FAILED "
                 "exception_type=%s rule=%s",
@@ -306,7 +275,7 @@ class MeetingGenerationService:
                 type(error).__name__,
                 raise_site(error),
             )
-            return RegionFailureDto("GENERATION_FAILED", "관계 판정을 완료하지 못했습니다.")
+            return RELATIONS_FAILED
 
     async def _before[T](
         self,
@@ -322,7 +291,7 @@ class MeetingGenerationService:
             async with asyncio.timeout_at(deadline):
                 return await work(job)
         except MeetingModelBlockedError:
-            return RegionFailureDto("MODERATION_BLOCKED", "제공사가 회의 분석을 차단했습니다.")
+            return MODEL_BLOCKED
         except TimeoutError:
             logger.warning(
                 "회의 영역 실패: run_id=%s region=%s stage=run_deadline error_type=GENERATION_TIMEOUT",
@@ -348,7 +317,7 @@ class MeetingGenerationService:
     async def _generate_item_enrichment(
         self, job: MeetingAnalysisJobDto
     ) -> Outcome[ItemEnrichmentResultDto]:
-        """호출이 실패하면 할 일마다 미정으로 줄입니다(`generate_assignment_drafts`)."""
+        """할 일마다 담당·기한을 정합니다. 호출이 실패하면 할 일마다 미정으로 둡니다."""
         models = self._models
 
         async def generate() -> AssignmentDraftsDto:
@@ -364,7 +333,10 @@ class MeetingGenerationService:
     async def _agenda_summary(
         self, job: MeetingAnalysisJobDto, settled: SettledAgendas | None
     ) -> Outcome[SummaryResultDto]:
-        """단위 실패는 대체 결과로 채워 영역은 성공입니다. 조립이 불변식에 걸린 것만 영역 실패입니다."""
+        """안건별 해석으로 SUMMARY 를 조립합니다.
+
+        단위 실패는 대체 결과로 채워 영역을 성공으로 두고, 조립이 불변식에 걸린 것만 영역 실패로 봅니다.
+        """
         route = self._agendas
 
         async def generate() -> AgendaSummaryDto:
@@ -383,10 +355,7 @@ class MeetingGenerationService:
         generate: Callable[[], Awaitable[R]],
         validate: Callable[[R], T],
     ) -> Outcome[T]:
-        """생성과 검증을 한 번 시도하고 실패를 영역 실패로 옮깁니다. 응답 본문은 로그에 싣지 않습니다.
-
-        모델 호출의 재시도는 어댑터가 갖고(`retry`), 영역은 다시 하지 않습니다.
-        """
+        """생성과 검증을 한 번 시도하고 실패를 영역 실패로 옮깁니다. 응답 본문은 로그에 싣지 않습니다."""
         stage = "generation"
         try:
             raw = await generate()
@@ -396,8 +365,6 @@ class MeetingGenerationService:
         except MeetingModelBlockedError:
             raise
         except MeetingInputTooLargeError:
-            # 아래 두 갈래는 로그를 남기는데 여기만 조용했다. 상한 초과와 시간 초과는
-            # **정책 값을 고쳐야 하는 실패**라 오히려 운영이 제일 먼저 봐야 한다
             logger.warning(
                 "회의 영역 실패: run_id=%s region=%s stage=%s error_type=INPUT_TOO_LARGE",
                 job.run_id,
@@ -438,11 +405,11 @@ class MeetingGenerationService:
                 raise_site(error),
                 first_stack(error),
             )
-            return RegionFailureDto("GENERATION_FAILED", "영역을 생성하지 못했습니다.")
+            return REGION_FAILED
 
 
 def retired_outcomes(job: MeetingAnalysisJobDto) -> dict[AnalysisRegion, RegionFailureDto]:
-    """더 만들지 않는 영역을 모델 없이 닫습니다. 옛 요청이 EVALUATION 을 실어 와도 실패 사유로 끝납니다."""
+    """더 만들지 않는 영역을 모델 없이 실패 사유로 닫습니다."""
     if AnalysisRegion.EVALUATION not in job.requested:
         return {}
     return {AnalysisRegion.EVALUATION: EVALUATION_RETIRED}
@@ -450,10 +417,3 @@ def retired_outcomes(job: MeetingAnalysisJobDto) -> dict[AnalysisRegion, RegionF
 
 def _is_empty(job: MeetingAnalysisJobDto) -> bool:
     return not job.inputs.utterances and not job.inputs.proposals
-
-
-def _relation_result(links: tuple[MeetingLinkDto, ...]) -> RelationResultDto:
-    return RelationResultDto(
-        conflicts=tuple(link for link in links if link.fate.is_strong()),
-        meeting_links=tuple(link for link in links if link.fate is LinkFate.SUCCEEDS),
-    )

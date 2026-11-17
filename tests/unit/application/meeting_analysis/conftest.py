@@ -15,9 +15,9 @@ from heymoa.application.dto.meeting_analysis.input import (
     SourceReadDto,
 )
 from heymoa.application.identifiers.tsid import Tsid
-from heymoa.domain.value_objects.change import CitationRole
 from heymoa.domain.value_objects.live_dispatch import ApplyStatus
-from heymoa.domain.value_objects.proposal import CloseReason, ProposalKind, ProposalStatus
+from heymoa.domain.value_objects.proposals.change import CitationRole
+from heymoa.domain.value_objects.proposals.proposal import CloseReason, ProposalKind, ProposalStatus
 
 
 @pytest.fixture

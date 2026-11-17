@@ -1,8 +1,4 @@
-"""스냅샷의 전사를 모델 입력의 앞 맥락과 이번 발화로 만듭니다.
-
-앞 맥락은 토큰 예산 안에서 뒤에서부터 채우고, 예산에 걸리는 가장 오래된 발화 하나만
-꼬리를 잘라 넣습니다. 이번 발화는 통째로 갑니다.
-"""
+"""스냅샷의 전사를 모델 입력의 앞 맥락과 이번 발화로 만듭니다."""
 
 from unicodedata import normalize
 
@@ -17,7 +13,7 @@ def build_model_input(
     tokenizer: TokenCodec,
     max_window_tokens: int = 300,
 ) -> ModelInputDto:
-    """명제는 아직 비어 있습니다. 인출이 채웁니다."""
+    """모델 입력을 만듭니다. 명제는 비워 두고 인출이 채웁니다."""
     if max_window_tokens < 0:
         raise ValueError("window token 예산은 음수일 수 없습니다")
     window = _window_utterances(snapshot.window, tokenizer, max_window_tokens)

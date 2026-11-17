@@ -14,8 +14,8 @@ from ragas.metrics.collections import AnswerRelevancy, Faithfulness
 
 from benchmarks.chat.cases import ChatCase, Turn
 from benchmarks.chat.run import TurnRun
-from heymoa.infrastructure.container import Settings
 from heymoa.infrastructure.policies.loading import load_policies
+from heymoa.infrastructure.runtime import Settings
 from tests.evaluation.chatbot.golden import CHAT_CASES, CHAT_IDS
 from tests.evaluation.chatbot.judge import RoutedEmbeddings
 from tests.evaluation.chatbot.rules import HALLUCINATION_FLOOR, faithful

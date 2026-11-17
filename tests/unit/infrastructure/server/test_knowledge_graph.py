@@ -20,13 +20,13 @@ from heymoa.application.dto.knowledge_graph import (
 from heymoa.application.dto.project_analysis.input import ApprovedReferenceDto
 from heymoa.application.dto.project_knowledge import KnowledgeReaderDto, KnowledgeReadError
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid
-from heymoa.application.interfaces.knowledge_graph import KnowledgeGraph
+from heymoa.application.interfaces.knowledge.graph import KnowledgeGraph
 from heymoa.application.services.chat.search.graph_retriever import GraphRetriever
 from heymoa.domain.value_objects.knowledge_graph import TraversalDirection
-from heymoa.domain.value_objects.proposal import ProposalKind
+from heymoa.domain.value_objects.proposals.proposal import ProposalKind
 from heymoa.infrastructure.policies.loading import load_policies
 from heymoa.infrastructure.server.knowledge_graph import HttpKnowledgeGraph
-from heymoa.infrastructure.server.schemas.knowledge_graph import KnowledgeGraphBody
+from heymoa.infrastructure.server.schemas.knowledge.graph import KnowledgeGraphBody
 
 FIXTURES = Path(__file__).resolve().parents[3] / "fixtures/knowledge_graph"
 FIXTURE = FIXTURES / "relations.json"
@@ -66,7 +66,7 @@ async def expand(
     async with httpx.AsyncClient(
         base_url="https://server", transport=httpx.MockTransport(handler)
     ) as client:
-        graph: KnowledgeGraph = HttpKnowledgeGraph(client, "internal-test")
+        graph: KnowledgeGraph = HttpKnowledgeGraph(client)
         return await graph.expand_frontier(READER, query)
 
 
@@ -241,9 +241,7 @@ async def test_채팅_도구와_같은_조립은_넓은_frontier_를_서버_상�
     async with httpx.AsyncClient(
         base_url="https://server", transport=httpx.MockTransport(server)
     ) as client:
-        retriever = GraphRetriever(
-            HttpKnowledgeGraph(client, "internal-test"), load_policies().knowledge_graph
-        )
+        retriever = GraphRetriever(HttpKnowledgeGraph(client), load_policies().knowledge_graph)
         await retriever.traverse(
             READER, GraphTraversalDto(PROJECT, 4, start, TraversalDirection.BOTH, 1)
         )

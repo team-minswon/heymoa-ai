@@ -1,12 +1,12 @@
-"""루프의 다음 노드. 판정은 `exits`가 갖고 여기는 이름만 고릅니다."""
+"""루프의 다음 노드를 고릅니다."""
 
 from collections.abc import Callable, Hashable
 
 from langchain_core.messages import AIMessage
 
 from heymoa.application.policies.chat import ProviderSpec
+from heymoa.infrastructure.agent.chatbot.graph_state import PROVIDER_MESSAGES, STEPS, ProviderState
 from heymoa.infrastructure.agent.chatbot.providers import exits
-from heymoa.infrastructure.agent.chatbot.state import PROVIDER_MESSAGES, STEPS, ProviderState
 
 __all__ = [
     "AFTER_MODEL",

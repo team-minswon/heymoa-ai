@@ -1,4 +1,4 @@
-"""안건 해석 뒤의 표현 정책과 단위 실패 분류입니다."""
+"""안건 해석 뒤의 표현 정책과 단위 실패 분류를 담습니다."""
 
 import re
 
@@ -15,7 +15,7 @@ _INTERNAL_TERMS = {"묶음": "안건", "명제": "논의"}
 
 
 class SummaryReferenceError(ValueError):
-    """모델 출력이 그 호출 입력에 없는 명제 번호를 가리킵니다."""
+    """모델 출력이 그 호출 입력에 없는 명제 번호를 가리켰습니다."""
 
 
 def to_unit_failure(error: Exception) -> UnitFailure:

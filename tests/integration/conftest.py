@@ -21,7 +21,7 @@ from langchain_core.outputs import ChatGenerationChunk
 from sqlalchemy import create_engine, text
 
 from heymoa.application.identifiers.tsid import new_tsid
-from heymoa.infrastructure.persistence.turn_stream import cancel_key, stream_key
+from heymoa.infrastructure.persistence.valkey.turn_stream import cancel_key, stream_key
 from tests.doubles.assembly import FakeEmbeddings, test_app
 
 OUR_NOTE = "0NOTE00000001"

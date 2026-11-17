@@ -6,7 +6,7 @@ import pytest
 from opentelemetry.sdk.metrics import MeterProvider
 from opentelemetry.sdk.metrics.export import HistogramDataPoint, InMemoryMetricReader
 
-from heymoa.infrastructure.observability.loop_lag import LoopLagObserver
+from heymoa.infrastructure.observability.process.loop_lag import LoopLagObserver
 
 
 def test_막힌_시간을_밀리초로_남깁니다() -> None:

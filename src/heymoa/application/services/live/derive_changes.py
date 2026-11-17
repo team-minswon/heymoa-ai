@@ -8,11 +8,7 @@
     기존 + 내용, 근거에 REFUTES 있음   → CORRECT
 
 인용은 배치의 근거(`evidence`)와 앞 맥락의 참조(`references`)를 합친 것입니다. 합계가
-`MAX_CITATIONS` 를 넘으면 참조를 뒤에서부터 자릅니다 — 근거보다 참조가 약하고, 참조 하나
-때문에 명제를 버리는 것이 손해입니다. 잘린 수는 `Derivation` 에 남깁니다.
-
-250줄을 넘지만 안 쪼갭니다. 대상 중복·답 묶음의 원자성·의미 단위 예산이 한 루프에서 맞물려
-있어 갈라 두면 두 파일을 같이 읽어야 합니다.
+`MAX_CITATIONS` 를 넘으면 참조를 뒤에서부터 자르고, 잘린 수는 `Derivation` 에 남깁니다.
 """
 
 from __future__ import annotations
@@ -35,14 +31,14 @@ from heymoa.application.services.live.interpretation import (
     validate_content,
 )
 from heymoa.domain.exceptions import InvalidChangeError
-from heymoa.domain.value_objects.change import (
+from heymoa.domain.value_objects.proposals.change import (
     MAX_CITATIONS,
     MAX_RESOLVE_RESULTS,
     CitationRole,
     DropReason,
     Operation,
 )
-from heymoa.domain.value_objects.proposal import ProposalKind
+from heymoa.domain.value_objects.proposals.proposal import ProposalKind
 
 __all__ = ["Derivation", "derive_changes"]
 
@@ -71,15 +67,14 @@ def derive_changes(
     tokenizer: TokenCodec,
     policy: ClassificationPolicy,
 ) -> Derivation:
-    """모델 출력을 원장 변경으로 파생합니다.
+    """모델 출력에서 원장 변경을 파생합니다.
 
     Args:
-        outputs: 모델이 낸 명제와 그 원문. 원문은 버릴 때 그대로 남깁니다.
+        outputs: 모델이 낸 명제와 그 원문입니다. 원문은 버릴 때 그대로 남깁니다.
 
     Returns:
-        받아들인 변경과 버린 항목. 같은 질문의 답들은 RESOLVE 하나로 묶이고, 그중 하나라도
-        못 받아들이면 **그 질문의 답 전부를 버립니다** — 일부 답만으로 질문을 닫으면 나머지
-        답을 다음 주기에 되살릴 길이 없습니다.
+        받아들인 변경과 버린 항목입니다. 같은 질문의 답들은 RESOLVE 하나로 묶고, 그중 하나라도
+        받아들이지 못하면 그 질문의 답 전부를 버립니다.
     """
     items = [_Output(index, value, raw) for index, (value, raw) in enumerate(outputs)]
     targets = _Targets.of(items)
@@ -138,7 +133,7 @@ def _admit_answers(
     changes: list[ChangeDto],
     drops: list[DroppedDto],
 ) -> None:
-    """답 묶음은 통째로 받거나 통째로 버립니다. 예산도 묶음 단위로 잽니다."""
+    """답 묶음을 통째로 받거나 통째로 버립니다. 예산도 묶음 단위로 잽니다."""
     try:
         change = _resolve_change(citing, group, targets, tokenizer, policy)
     except InvalidChangeError as error:
@@ -172,7 +167,7 @@ class _Citing:
 
 @dataclass(frozen=True, slots=True)
 class _Targets:
-    """출력들이 어느 명제를 몇 번 겨냥했나. 같은 명제를 두 변경이 겨냥하면 서버가 전체를 거절합니다."""
+    """출력들이 어느 명제를 몇 번 겨냥했는지 셉니다."""
 
     updated: Counter[int]
     answered: frozenset[int]
@@ -190,7 +185,7 @@ class _Targets:
 
 @dataclass(slots=True)
 class _UnitBudget:
-    """받아들인 변경의 의미 단위 예산입니다. RESOLVE 는 답 하나마다 하나를 씁니다."""
+    """받아들인 변경의 의미 단위 예산입니다. RESOLVE 는 답 하나마다 한 단위를 씁니다."""
 
     limit: int
     used: int = 0

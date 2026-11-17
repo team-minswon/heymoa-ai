@@ -18,12 +18,12 @@ from heymoa.application.identifiers.tsid import parse_tsid
 from heymoa.application.interfaces.live.tokenizer import TokenCodec
 from heymoa.application.policies.classification import ClassificationPolicy
 from heymoa.application.policies.nodes import Effort, NodeSpec
-from heymoa.domain.value_objects.change import DropReason
-from heymoa.domain.value_objects.proposal import ProposalKind
+from heymoa.domain.value_objects.proposals.change import DropReason
+from heymoa.domain.value_objects.proposals.proposal import ProposalKind
 from heymoa.infrastructure.agent.live.classifier import LiveContextClassifier
 from heymoa.infrastructure.agent.live.model_io.output import RawOutput
 from heymoa.infrastructure.agent.live.model_io.phrases import LivePhrases
-from heymoa.infrastructure.llm.prompts import StaticPrompts
+from heymoa.infrastructure.llm.prompts.source import StaticPrompts
 from heymoa.infrastructure.policies.loading import load_policies
 from tests.doubles.ports import SnapshotShortlistIndex
 

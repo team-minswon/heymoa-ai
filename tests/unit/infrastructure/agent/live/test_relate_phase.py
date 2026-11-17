@@ -7,7 +7,7 @@ import httpx
 
 from heymoa.application.dto.relations import RelateAnswerDto
 from heymoa.infrastructure.agent.live.link.relate_call import LangChainRelationLinker
-from heymoa.infrastructure.llm.prompts import StaticPrompts
+from heymoa.infrastructure.llm.prompts.source import StaticPrompts
 from heymoa.infrastructure.llm.registry import ModelRegistry
 from tests.unit.infrastructure.agent.live.test_relate_call import LINKED, POLICIES, REQUEST
 

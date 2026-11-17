@@ -14,7 +14,7 @@ __all__ = ["LiveAttemptRecord", "LiveProgressRecord", "RelationEventRecord"]
 
 
 class LiveProgressRecord(Base):
-    """회의 하나의 실시간 lane 진행입니다. 표 이름은 옛 기능 이름(`live_context`) 그대로입니다."""
+    """회의 하나의 실시간 lane 진행입니다."""
 
     __tablename__ = "live_context_progress"
 
@@ -55,7 +55,7 @@ class LiveProgressRecord(Base):
 
 
 class LiveAttemptRecord(Base):
-    """시도 로그의 행 하나입니다. 상태는 셋뿐이고 결과는 덮어쓰지 않습니다."""
+    """시도 로그의 행 하나입니다. 결과는 덮어쓰지 않습니다."""
 
     __tablename__ = "live_context_attempts"
 

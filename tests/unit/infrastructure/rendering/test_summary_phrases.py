@@ -2,7 +2,7 @@ from heymoa.application.dto.agendas import SettleProposalDto, SettleRequestDto
 from heymoa.application.dto.meeting_analysis.prose import AgendaProseDraftDto
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.domain.value_objects.language import Language
-from heymoa.domain.value_objects.proposal import ProposalKind
+from heymoa.domain.value_objects.proposals.proposal import ProposalKind
 from heymoa.infrastructure.agent.agendas.model_io import (
     SettleOutput,
     SettlePhrases,

@@ -76,7 +76,6 @@ class LinkQueueDao(BaseDao, LinkQueue):
                     ),
                 ),
                 ~unembedded,
-                # 다른 태스크가 맡은 회의는 빼야 그 회의들이 한 tick 의 자리를 다 차지하지 않습니다
                 or_(_SETTLE.lease_expires_at.is_(None), _SETTLE.lease_expires_at <= func.now()),
             )
             .order_by(progress.processed_at, progress.note_id)
@@ -117,7 +116,7 @@ class LinkQueueDao(BaseDao, LinkQueue):
 
     @transactional()
     def mark_settled_batches(self, note_id: Tsid, batches: int) -> None:
-        """진행은 앞으로만 갑니다. 담당이 만료된 뒤 늦게 끝난 일꾼이 남은 진행을 되돌리지 않습니다."""
+        """확정한 묶음 수를 앞으로만 옮깁니다. 늦게 끝난 일꾼이 진행을 되돌리지 못합니다."""
         current_session().execute(
             update(_SETTLE)
             .where(_SETTLE.note_id == note_id)

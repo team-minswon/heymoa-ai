@@ -12,7 +12,7 @@ from collections.abc import Iterator, Mapping
 from decimal import Decimal
 from typing import Any
 
-from heymoa.infrastructure.llm.usage import GatewayUsage, normalize, response_holders
+from heymoa.infrastructure.llm.gateway.usage import GatewayUsage, normalize, response_holders
 
 __all__ = ["read_actual_cost", "read_model", "read_served", "read_usage"]
 

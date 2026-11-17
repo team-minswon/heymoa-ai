@@ -15,19 +15,20 @@ from heymoa.application.dto.agendas import AgendaDto, NoteAgendasDto
 from heymoa.application.dto.live.proposal import ProposalDto
 from heymoa.application.dto.live.utterance import UtteranceDto
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid
-from heymoa.application.interfaces.transcript_units import BatchUnitDto
+from heymoa.application.interfaces.search.transcript_units import BatchUnitDto
 from heymoa.application.services.note_deletion import NoteDeletedHandler
-from heymoa.domain.value_objects.proposal import ProposalKind
-from heymoa.domain.value_objects.transcript_segment import TranscriptSegmentVo
-from heymoa.domain.value_objects.transcript_unit import TranscriptUnitVo
+from heymoa.domain.value_objects.proposals.proposal import ProposalKind
+from heymoa.domain.value_objects.transcript.segment import TranscriptSegmentVo
+from heymoa.domain.value_objects.transcript.unit import TranscriptUnitVo
 from heymoa.infrastructure.persistence.agendas.agenda_index_dao import AgendaIndexDao
 from heymoa.infrastructure.persistence.database.transaction_runner import TransactionRunner
-from heymoa.infrastructure.persistence.deleted_note_dao import DeletedNoteDao
+from heymoa.infrastructure.persistence.deletion.note_dao import DeletedNoteDao
 from heymoa.infrastructure.persistence.search import (
     ProposalIndexDao,
     TranscriptIndexDao,
     TranscriptUnitDao,
 )
+from heymoa.infrastructure.workers.queue_events import parse_note_deleted, subscribe
 from tests.doubles.database import database_for
 
 NOTE = parse_tsid("0K9GVJT2C4Q3A")
@@ -78,7 +79,7 @@ class _Storage:
             await TranscriptUnitDao(self.database).save_batch(unit)
 
     async def delete(self) -> None:
-        await NoteDeletedHandler(DeletedNoteDao(self.database))(
+        await subscribe(parse_note_deleted, NoteDeletedHandler(DeletedNoteDao(self.database)))(
             {"noteId": str(NOTE), "deletedAt": "2026-10-19T00:00:00Z"}
         )
 

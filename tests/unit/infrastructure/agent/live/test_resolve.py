@@ -12,8 +12,8 @@ from heymoa.application.dto.live import (
 from heymoa.application.identifiers.tsid import parse_tsid
 from heymoa.application.interfaces.live.tokenizer import TokenCodec
 from heymoa.application.policies.classification import ClassificationPolicy
-from heymoa.domain.value_objects.change import DropReason, Operation
-from heymoa.domain.value_objects.proposal import ProposalKind, SelectionChannel
+from heymoa.domain.value_objects.proposals.change import DropReason, Operation
+from heymoa.domain.value_objects.proposals.proposal import ProposalKind, SelectionChannel
 from heymoa.infrastructure.agent.live.model_io.output import (
     CreateOutput,
     Dropped,

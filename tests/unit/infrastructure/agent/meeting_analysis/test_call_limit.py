@@ -14,9 +14,9 @@ from heymoa.application.dto.meeting_analysis.input import MeetingInputDto
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.infrastructure.agent.agendas.model_io import SettlePhrases
 from heymoa.infrastructure.agent.agendas.settler import LangChainAgendaSettler
-from heymoa.infrastructure.agent.analysis.meeting import LangChainMeetingGenerator
+from heymoa.infrastructure.agent.analysis.meeting import MeetingModels, build_meeting_models
 from heymoa.infrastructure.llm.capacity import ModelCallCapacity
-from heymoa.infrastructure.llm.prompts import StaticPrompts
+from heymoa.infrastructure.llm.prompts.source import StaticPrompts
 from heymoa.infrastructure.llm.registry import ModelRegistry
 from heymoa.infrastructure.policies.loading import load_policies
 from heymoa.infrastructure.rendering.meeting_summary import SummaryPhrases
@@ -46,14 +46,14 @@ class BlockingModel(Model):
         return RunnableLambda(invoke)
 
 
-def _calls(model: Model) -> tuple[LangChainMeetingGenerator, LangChainAgendaSettler]:
+def _calls(model: Model) -> tuple[MeetingModels, LangChainAgendaSettler]:
     policies = load_policies()
     registry = Mock(spec=ModelRegistry)
     registry.chat_model.return_value = model
     prompts = StaticPrompts(policies.prompt_fallbacks)
     limit = ModelCallCapacity(2)
     return (
-        LangChainMeetingGenerator(
+        build_meeting_models(
             policies.meeting_analysis,
             registry,
             prompts,
@@ -78,7 +78,9 @@ async def test_확정과_다른_그래프의_모델_호출이_같은_상한을_�
     model = BlockingModel()
     generator, settler = _calls(model)
     tasks: list[asyncio.Task[Any]] = [
-        asyncio.create_task(generator.generate_assignments(assignments_call(meeting), Tsid(i)))
+        asyncio.create_task(
+            generator.assignments.generate_assignments(assignments_call(meeting), Tsid(i))
+        )
         for i in range(6)
     ]
     tasks.append(asyncio.create_task(settler.settle_agendas(REQUEST, "settle")))
@@ -101,7 +103,9 @@ async def test_호출_취소가_뒤_그래프의_모델_실행_예산을_돌려�
     model = BlockingModel()
     generator, settler = _calls(model)
     tasks = [
-        asyncio.create_task(generator.generate_assignments(assignments_call(meeting), Tsid(i)))
+        asyncio.create_task(
+            generator.assignments.generate_assignments(assignments_call(meeting), Tsid(i))
+        )
         for i in range(2)
     ]
     async with asyncio.timeout(2):

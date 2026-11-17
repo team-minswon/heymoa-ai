@@ -6,7 +6,7 @@ from heymoa.application.dto.assignee import ProjectAssignee
 from heymoa.application.dto.meeting_analysis.input import ProposalReferenceDto
 from heymoa.application.identifiers.ordinals import OrdinalTable
 from heymoa.application.identifiers.tsid import Tsid
-from heymoa.domain.value_objects.proposal import ProposalKind
+from heymoa.domain.value_objects.proposals.proposal import ProposalKind
 from heymoa.domain.value_objects.task import TaskStatus
 
 __all__ = [
@@ -74,7 +74,7 @@ class ApprovedRelationDto:
     label: str
     definition_version: int
     reason: str | None
-    """생성 당시 설명입니다. 회의 원장에서 확정된 관계는 설명이 없어 None 이고 근거도 비어 있습니다."""
+    """생성 당시 설명입니다. 회의 원장에서 확정한 관계는 설명이 없어 None 이고 근거도 비어 있습니다."""
     evidence: tuple[Tsid, ...]
     conditions: str | None = None
 
@@ -138,7 +138,7 @@ class ProjectSnapshotDto:
         return tuple(item for item in self.evidence if item.id in ids)
 
     def item_numbers(self) -> OrdinalTable[ApprovedReferenceDto]:
-        """모델이 보는 현재 승인항목 번호표입니다. 렌더와 되돌리기가 같은 표를 봅니다."""
+        """모델이 보는 현재 승인 항목 번호표를 만듭니다. 렌더와 되돌리기가 같은 표를 씁니다."""
         return OrdinalTable(item.reference for item in self.current_items)
 
     def evidence_numbers(self) -> OrdinalTable[Tsid]:

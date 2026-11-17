@@ -22,8 +22,8 @@ from heymoa.application.dto.meeting_analysis.result import (
 from heymoa.application.dto.meeting_analysis.settled_agendas import Agendas, SettledAgendas
 from heymoa.application.dto.meeting_analysis.summary import SummaryResultDto
 from heymoa.application.identifiers.tsid import Tsid
-from heymoa.domain.value_objects.meeting_link import LinkFate
-from heymoa.domain.value_objects.proposal import ProposalKind
+from heymoa.domain.value_objects.proposals.proposal import ProposalKind
+from heymoa.domain.value_objects.relations.meeting_link import LinkFate
 
 
 async def test_첫_회의의_명제_관계도_생성해서_conflicts로_보냅니다(

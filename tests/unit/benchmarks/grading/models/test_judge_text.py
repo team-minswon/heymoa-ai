@@ -6,7 +6,7 @@ from pydantic import ValidationError
 from benchmarks.grading.models.judge_text import JudgeText, load_judge_text
 from benchmarks.grading.subjects import PROPOSAL_KIND_LABELS
 from heymoa.domain.value_objects.language import Language
-from heymoa.domain.value_objects.proposal import ProposalKind
+from heymoa.domain.value_objects.proposals.proposal import ProposalKind
 
 
 def _english(**labels: str) -> JudgeText:

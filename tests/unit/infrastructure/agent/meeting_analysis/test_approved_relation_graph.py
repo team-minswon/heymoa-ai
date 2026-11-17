@@ -11,8 +11,8 @@ from heymoa.application.dto.meeting_analysis.project_relation import (
 )
 from heymoa.application.dto.project_analysis.input import ApprovedItemDto, ApprovedReferenceDto
 from heymoa.application.identifiers.tsid import Tsid
-from heymoa.domain.value_objects.meeting_link import LinkFate
-from heymoa.domain.value_objects.proposal import ProposalKind
+from heymoa.domain.value_objects.proposals.proposal import ProposalKind
+from heymoa.domain.value_objects.relations.meeting_link import LinkFate
 from heymoa.domain.value_objects.task import TaskStatus
 from heymoa.infrastructure.agent.analysis.link_graph import LangGraphMeetingLinker
 
@@ -85,7 +85,7 @@ async def test_승격_후보도_같은_두_단계로_판정하고_승격_참조�
             }
         },
     )
-    linker = LangGraphMeetingLinker(build(model), Embedder(), POLICY, 4)
+    linker = LangGraphMeetingLinker(build(model).links, Embedder(), POLICY, 4)
     result = await linker.analyze_projects(project, Tsid(90))
 
     assert (
@@ -103,9 +103,9 @@ async def test_완료된_승격_할_일은_모델을_부르기_전에_뺍니다(
         project, targets=(replace(project.targets[0], task_status=TaskStatus.COMPLETED),)
     )
     model = Model({"items": []})
-    result = await LangGraphMeetingLinker(build(model), Embedder(), POLICY, 4).analyze_projects(
-        project, Tsid(90)
-    )
+    result = await LangGraphMeetingLinker(
+        build(model).links, Embedder(), POLICY, 4
+    ).analyze_projects(project, Tsid(90))
 
     assert (result.links, model.invocations) == ((), 0)
 
@@ -116,8 +116,8 @@ async def test_조회에_함께_온_이웃은_그_명제의_후보_참조가_아
     project = _project(meeting, ProposalKind.DECISION)
     project = replace(project, sources=(replace(project.sources[0], candidates=()),))
     model = Model({"items": []})
-    result = await LangGraphMeetingLinker(build(model), Embedder(), POLICY, 4).analyze_projects(
-        project, Tsid(90)
-    )
+    result = await LangGraphMeetingLinker(
+        build(model).links, Embedder(), POLICY, 4
+    ).analyze_projects(project, Tsid(90))
 
     assert (result.links, model.invocations) == ((), 0)

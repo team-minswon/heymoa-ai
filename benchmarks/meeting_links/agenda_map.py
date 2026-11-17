@@ -56,11 +56,11 @@ from heymoa.application.dto.meeting_analysis.settled_agendas import (
 from heymoa.application.dto.meeting_analysis.summary import SummaryResultDto
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid
 from heymoa.infrastructure.agent.analysis.link_graph import LangGraphMeetingLinker
-from heymoa.infrastructure.agent.analysis.meeting import LangChainMeetingGenerator
+from heymoa.infrastructure.agent.analysis.meeting import build_meeting_models
 from heymoa.infrastructure.config.settings import LlmSettings
 from heymoa.infrastructure.llm.capacity import ModelCallCapacity
 from heymoa.infrastructure.llm.embeddings import GatewayTextEmbedder, build_embeddings
-from heymoa.infrastructure.llm.prompts import StaticPrompts
+from heymoa.infrastructure.llm.prompts.source import StaticPrompts
 from heymoa.infrastructure.llm.registry import ModelRegistry
 from heymoa.infrastructure.policies.loading import Policies, load_policies
 from heymoa.infrastructure.rendering.meeting_summary import SummaryPhrases
@@ -193,7 +193,7 @@ def _relink_step(
     policies: Policies, models: ModelRegistry, embedder: GatewayTextEmbedder, saved: _Saved
 ) -> _Step:
     policy = policies.meeting_analysis
-    generator = LangChainMeetingGenerator(
+    generator = build_meeting_models(
         policy,
         models,
         StaticPrompts(policies.prompt_fallbacks),
@@ -202,7 +202,7 @@ def _relink_step(
         call_limit=ModelCallCapacity(policy.agenda_summary.max_concurrency),
     )
     linker = LangGraphMeetingLinker(
-        generator, embedder, policy.meeting_links, policy.agenda_summary.max_concurrency
+        generator.links, embedder, policy.meeting_links, policy.agenda_summary.max_concurrency
     )
 
     async def step(

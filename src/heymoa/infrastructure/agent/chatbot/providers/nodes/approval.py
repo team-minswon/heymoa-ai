@@ -1,8 +1,4 @@
-"""승인 노드. `interrupt` 말고 아무것도 두지 않습니다.
-
-재개하면 이 노드가 처음부터 다시 실행됩니다. 부수 효과(감사 기록·외부 호출)를
-여기 섞으면 재개할 때마다 반복됩니다. 실행은 다음 노드가 합니다.
-"""
+"""승인 노드입니다. `interrupt` 말고 아무것도 두지 않습니다."""
 
 import time
 from collections.abc import Callable, Mapping
@@ -13,8 +9,8 @@ from langchain_core.messages import AIMessage
 from langgraph.types import interrupt
 from tsidpy import TSID
 
-from heymoa.domain.value_objects.approval import ApprovalDecision, ApprovalRequestVo
-from heymoa.infrastructure.agent.chatbot.state import (
+from heymoa.domain.value_objects.chat.approval import ApprovalDecision, ApprovalRequestVo
+from heymoa.infrastructure.agent.chatbot.graph_state import (
     APPROVAL_IDS,
     APPROVALS,
     BEFORES,
@@ -29,14 +25,12 @@ from heymoa.infrastructure.tools.heymoa.cards import BEFORE, NAMED, summary_of
 __all__ = ["ASKED_AT", "RESUME_APPROVAL_ID", "RESUME_DECISION", "build_approval_node"]
 
 ASKED_AT = "asked_at"
-"""카드를 낸 벽시계 시각(초)입니다. interrupt payload 에 실려 checkpoint 에 남으므로 재개 조각이
-다른 프로세스여도 사람이 기다린 시간을 잴 수 있습니다. interrupt 뒤에는 노드가 안 돌아
-state 에 쓸 자리가 없고, 서브그래프의 state 는 부모 snapshot 에 안 보입니다."""
+"""카드를 낸 벽시계 시각(초)입니다. interrupt payload 에 실려 checkpoint 에 남습니다."""
 
 
 RESUME_DECISION = "decision"
 RESUME_APPROVAL_ID = "approval_id"
-"""재개 값의 두 칸입니다. 세션이 사람이 답한 카드의 id 를 결정과 같이 싣습니다."""
+"""재개 값의 두 칸입니다. 세션이 사람이 답한 카드의 id 를 결정과 함께 싣습니다."""
 
 
 def _new_id() -> str:
@@ -63,7 +57,6 @@ def build_approval_node(
             prepared = catalog.prepare_of(call["name"]) is not None
             before = befores.get(str(call["id"]))
             if prepared and before is None:
-                # 바뀌기 전 값을 못 읽은 쓰기는 카드를 내지 않습니다. 실행 노드가 도구 오류로 답합니다.
                 continue
             args = dict(call["args"])
             if catalog.names_of(call["name"]) is not None:
@@ -92,5 +85,5 @@ def build_approval_node(
 
 
 def _decision(answer: object) -> str:
-    """재개 값의 결정입니다. 결정 문자열만 오던 옛 재개 값도 받습니다."""
+    """재개 값의 결정을 읽습니다. 재개 값이 결정 문자열 하나여도 받습니다."""
     return str(answer.get(RESUME_DECISION) if isinstance(answer, Mapping) else answer)

@@ -83,6 +83,7 @@ indexing:
 
 tools:
   http_timeout_seconds: 15.0
+  write_intent_ttl_seconds: 86400
 
 server_reads:
   max_attempts: 3

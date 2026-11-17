@@ -1,4 +1,4 @@
-"""탐색 agent 하나가 루프 하나입니다. 부르는 쪽은 이름과 재료만 주고 안의 노드를 모릅니다."""
+"""탐색 agent 하나를 루프 하나로 조립합니다."""
 
 from heymoa.infrastructure.agent.chatbot.explorers.loop import (
     MODEL,

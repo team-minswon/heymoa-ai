@@ -24,10 +24,10 @@ from heymoa.application.dto.meeting_analysis.relation_pairs import (
 )
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.domain.value_objects.language import Language
-from heymoa.domain.value_objects.meeting_link import LinkAnswer, LinkCondition, LinkFate
-from heymoa.domain.value_objects.proposal import ProposalKind
-from heymoa.infrastructure.agent.analysis.meeting import LangChainMeetingGenerator
-from heymoa.infrastructure.llm.prompts import StaticPrompts
+from heymoa.domain.value_objects.proposals.proposal import ProposalKind
+from heymoa.domain.value_objects.relations.meeting_link import LinkAnswer, LinkCondition, LinkFate
+from heymoa.infrastructure.agent.analysis.meeting import MeetingModels, build_meeting_models
+from heymoa.infrastructure.llm.prompts.source import StaticPrompts
 from heymoa.infrastructure.llm.registry import ModelRegistry
 from heymoa.infrastructure.policies.loading import load_policies
 from heymoa.infrastructure.rendering.meeting_summary import SummaryPhrases
@@ -46,13 +46,13 @@ class RecordingModel(Model):
         return super().with_structured_output(schema, **options)
 
 
-def _build(output: dict[str, Any]) -> tuple[LangChainMeetingGenerator, RecordingModel]:
+def _build(output: dict[str, Any]) -> tuple[MeetingModels, RecordingModel]:
     policies = load_policies()
     english = load_policies(language=Language.EN)
     registry = Mock(spec=ModelRegistry)
     model = RecordingModel(output)
     registry.chat_model.return_value = model
-    generator = LangChainMeetingGenerator(
+    generator = build_meeting_models(
         policies.meeting_analysis,
         registry,
         StaticPrompts(
@@ -90,7 +90,7 @@ async def test_영어_관계_응답이_기존_정본_값으로_변환됩니다(
     generator, model = _build(
         {"items": [{"p": "P1", "c": "none", "fate": english, "reason": "succeeds"}]}
     )
-    (draft,) = await generator.propose_links(LinkCandidateInputDto((SOURCE,), ()), Tsid(9))
+    (draft,) = await generator.links.propose_links(LinkCandidateInputDto((SOURCE,), ()), Tsid(9))
     assert (draft.fate, draft.past, draft.reason, _has_korean(model)) == (
         expected,
         None,
@@ -119,7 +119,7 @@ async def test_영어_안건_단계를_기존_판정으로_옮깁니다(
     )
     sketch = AgendaSketchDto("Cache", ("Use Redis",))
     inputs = AgendaLinkInputDto((AgendaLinkHereDto(sketch, (0,)),), (sketch,))
-    result = await generator.link_agendas(inputs, Tsid(9))
+    result = await generator.links.link_agendas(inputs, Tsid(9))
     assert (result, _has_korean(model)) == ((AgendaLinkDraftDto(0, 0, linked, earlier),), False)
 
 
@@ -129,11 +129,11 @@ async def test_영어_조건_판정은_정본_답과_근거를_보존합니다(m
     answer.update(same_target="yes", replaces="no")
     generator, model = _build({"answers": [{"h": "H1", **answer, "reason": "yes"}]})
     if method == "verify":
-        result = await generator.verify_links(
+        result = await generator.links.verify_links(
             LinkVerifyInputDto((LinkHypothesisDto(SOURCE, TARGET, LinkFate.SUPERSEDES),)), Tsid(9)
         )
     else:
-        result = await generator.judge_pairs(
+        result = await generator.links.judge_pairs(
             RelationPairsDto(Tsid(10), (RelationPairDto(SOURCE, TARGET),)), Tsid(9)
         )
     assert (dict(result[0].answers), result[0].reason, _has_korean(model)) == (
@@ -155,4 +155,4 @@ async def test_정의되지_않은_영어_라벨은_모델_출력_오류입니�
         {"items": [{"p": "P1", "c": "none", "fate": "invented", "reason": "evidence"}]}
     )
     with pytest.raises(ValueError):
-        await generator.propose_links(LinkCandidateInputDto((SOURCE,), ()), Tsid(9))
+        await generator.links.propose_links(LinkCandidateInputDto((SOURCE,), ()), Tsid(9))

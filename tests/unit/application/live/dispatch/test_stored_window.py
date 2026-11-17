@@ -7,7 +7,7 @@ cycle 마다 서버에 40 줄을 다시 묻던 것이 실제 회의 12 개에서
 from tests.unit.application.live.dispatch.data import *
 from tests.unit.application.live.dispatch.fakes import *
 
-from heymoa.application.interfaces.transcript_units import BatchUnitDto
+from heymoa.application.interfaces.search.transcript_units import BatchUnitDto
 
 LINES = tuple(
     UtteranceDto(SEGMENT, sequence, f"앞 발화 {sequence}", None) for sequence in (1, 2, 3)

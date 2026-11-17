@@ -14,7 +14,7 @@ from langchain_openai import ChatOpenAI
 from heymoa.infrastructure.agent.agendas.model_io import SettlePhrases
 from heymoa.infrastructure.agent.agendas.settler import LangChainAgendaSettler
 from heymoa.infrastructure.agent.live.link.relate_call import LangChainRelationLinker
-from heymoa.infrastructure.llm.prompts import StaticPrompts
+from heymoa.infrastructure.llm.prompts.source import StaticPrompts
 from heymoa.infrastructure.llm.registry import ModelRegistry
 from tests.unit.infrastructure.agent.agendas.test_settler import REQUEST as SETTLE_REQUEST
 from tests.unit.infrastructure.agent.agendas.test_settler import SETTLED

@@ -6,7 +6,7 @@ from openai import AsyncOpenAI
 from ragas.embeddings import OpenAIEmbeddings
 
 from heymoa.application.policies.gateway import EmbeddingSpec
-from heymoa.infrastructure.llm.models import provider_routing
+from heymoa.infrastructure.llm.gateway.client_factory import provider_routing
 
 
 class RoutedEmbeddings(OpenAIEmbeddings):

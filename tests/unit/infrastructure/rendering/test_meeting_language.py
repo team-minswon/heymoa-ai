@@ -21,8 +21,8 @@ from heymoa.application.dto.project_analysis.input import ApprovedReferenceDto
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.services.live_link.relation_request import build_relate_request
 from heymoa.domain.value_objects.language import Language
-from heymoa.domain.value_objects.meeting_link import LinkFate
-from heymoa.domain.value_objects.proposal import ProposalKind
+from heymoa.domain.value_objects.proposals.proposal import ProposalKind
+from heymoa.domain.value_objects.relations.meeting_link import LinkFate
 from heymoa.infrastructure.agent.analysis.meeting_links import (
     render_agenda_link,
     render_link_candidates,
@@ -30,7 +30,7 @@ from heymoa.infrastructure.agent.analysis.meeting_links import (
 )
 from heymoa.infrastructure.agent.live.link.relate_call import LangChainRelationLinker
 from heymoa.infrastructure.agent.live.link.relate_checks import render_relate_request
-from heymoa.infrastructure.llm.prompts import StaticPrompts
+from heymoa.infrastructure.llm.prompts.source import StaticPrompts
 from heymoa.infrastructure.llm.registry import ModelRegistry
 from heymoa.infrastructure.policies.loading import load_policies
 from heymoa.infrastructure.rendering.meeting_relation_pairs import render_relation_pairs

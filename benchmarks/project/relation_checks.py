@@ -19,8 +19,8 @@ from benchmarks.project.expectations import (
     PairExpectation,
     ProjectRelationExpectation,
 )
-from heymoa.domain.value_objects.project_relation import ProjectRelationKind
-from heymoa.domain.value_objects.proposal import ProposalKind
+from heymoa.domain.value_objects.proposals.proposal import ProposalKind
+from heymoa.domain.value_objects.relations.project_relation import ProjectRelationKind
 
 __all__ = ["check_relation_row", "relation_rejections"]
 

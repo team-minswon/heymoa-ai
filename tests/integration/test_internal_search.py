@@ -18,21 +18,18 @@ from heymoa.application.dto.agendas import AgendaDto, NoteAgendasDto
 from heymoa.application.dto.meeting_record import MeetingRecordItemDto
 from heymoa.application.dto.project_analysis.input import ApprovedItemDto, ApprovedReferenceDto
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid
-from heymoa.application.interfaces.transcript_search import RetrievedHitDto
+from heymoa.application.interfaces.search.transcript_search import RetrievedHitDto
 from heymoa.application.services.internal_search_service import InternalSearchService
-from heymoa.domain.value_objects.proposal import ProposalKind
+from heymoa.domain.value_objects.proposals.proposal import ProposalKind
 from heymoa.domain.value_objects.search import NoteScopeVo
-from heymoa.infrastructure.container.adapters import build_proposal_search, build_search
-from heymoa.infrastructure.container.analysis_lanes import (
-    build_knowledge_index,
-    build_meeting_record_index,
-)
 from heymoa.infrastructure.persistence.agendas.agenda_index_dao import AgendaIndexDao
 from heymoa.infrastructure.persistence.database.transaction_runner import TransactionRunner
 from heymoa.infrastructure.policies.loading import load_policies
-from heymoa.infrastructure.runtime import AgentContext
+from heymoa.infrastructure.runtime.adapters import build_proposal_search, build_search
+from heymoa.infrastructure.runtime.shared import build_knowledge_index, build_meeting_record_index
 from heymoa.infrastructure.tools.proposals import build_proposals_search
 from heymoa.infrastructure.tools.transcripts import build_transcripts_search
+from heymoa.infrastructure.turn_context import AgentContext
 from heymoa.presentation.internal_auth import INTERNAL_TOKEN_HEADER, InternalAuth
 from tests.doubles.app import app_with
 from tests.doubles.assembly import FakeEmbeddings

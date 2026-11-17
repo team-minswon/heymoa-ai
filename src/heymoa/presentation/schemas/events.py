@@ -26,8 +26,9 @@ from heymoa.application.dto.turn_events import (
     TurnFinished,
     TurnStarted,
 )
+from heymoa.application.identifiers.tsid import CANONICAL_TSID
 from heymoa.application.policies.failures import code_of
-from heymoa.domain.value_objects.approval import ApprovalDecision
+from heymoa.domain.value_objects.chat.approval import ApprovalDecision
 from heymoa.presentation.schemas.base import Wire
 
 __all__ = [
@@ -51,7 +52,7 @@ __all__ = [
 FAILED = "요청을 처리하지 못했습니다."
 """사유가 비었을 때 채웁니다. 계약이 `message`를 필수로 정했습니다."""
 
-Tsid = Annotated[str, StringConstraints(pattern=r"^[0-9A-HJKMNP-TV-Z]{13}$")]
+Tsid = Annotated[str, StringConstraints(pattern=CANONICAL_TSID)]
 """**형식이 틀리면 조용히 깨집니다.** server가 승인 row 등록을 건너뛰어서 카드는 뜨는데
 눌러도 404이고, 스트림은 상한까지 기다리다 거절로 끝납니다. 여기서 막으면 시끄럽게
 깨져서 우리가 먼저 압니다.

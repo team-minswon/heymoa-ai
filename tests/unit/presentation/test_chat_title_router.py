@@ -5,7 +5,7 @@ from typing import Any
 import pytest
 from httpx import ASGITransport, AsyncClient
 
-from heymoa.application.interfaces.chat_title import ChatTitleModel, ChatTitleModelError
+from heymoa.application.interfaces.chat.title import ChatTitleModel, ChatTitleModelError
 from heymoa.application.services.chat.title import ChatTitleService, clean_title
 from tests.doubles.app import app_with
 

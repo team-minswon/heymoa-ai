@@ -15,14 +15,9 @@ def validate_proposals(
     """명제 본문이 정책의 코드포인트·토큰 예산 안인지 봅니다.
 
     Raises:
-        SnapshotValidationError: 본문이 비었거나 NFC 가 아니거나 예산을 넘을 때.
+        SnapshotValidationError: 본문이 비었거나 NFC 가 아니거나 예산을 넘을 때 올립니다.
     """
     for proposal in proposals:
         content = normalize("NFC", proposal.content)
-        if (
-            not content
-            or content != proposal.content
-            or len(content) > policy.max_candidate_codepoints
-            or tokenizer.size_of(content) > policy.max_candidate_tokens
-        ):
+        if content != proposal.content or not policy.fits_candidate(content, tokenizer.size_of):
             raise SnapshotValidationError("명제 content가 허용 범위를 벗어났습니다")

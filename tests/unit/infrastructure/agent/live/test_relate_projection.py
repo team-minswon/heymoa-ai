@@ -5,8 +5,8 @@ import pytest
 from heymoa.application.dto.agendas import SettleProposalDto
 from heymoa.application.identifiers.tsid import new_tsid
 from heymoa.application.services.live_link.relation_request import build_relate_request
-from heymoa.domain.value_objects.proposal import ProposalKind
-from heymoa.domain.value_objects.relation_lifecycle import RelationEdgeVo
+from heymoa.domain.value_objects.proposals.proposal import ProposalKind
+from heymoa.domain.value_objects.relations.lifecycle import RelationEdgeVo
 from heymoa.infrastructure.agent.live.link.relate_checks import (
     RelateChecks,
     project_checks,

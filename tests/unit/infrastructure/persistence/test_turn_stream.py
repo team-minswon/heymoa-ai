@@ -3,7 +3,11 @@
 접두어가 한 글자라도 다르면 server 는 빈 스트림을 5분 기다리다 실패로 굳힙니다.
 """
 
-from heymoa.infrastructure.persistence.turn_stream import CANCEL_CHANNEL, cancel_key, stream_key
+from heymoa.infrastructure.persistence.valkey.turn_stream import (
+    CANCEL_CHANNEL,
+    cancel_key,
+    stream_key,
+)
 from tests.contracts import read_contract
 
 CONTRACT = "contracts/specs/asyncapi-server-ai.yml"

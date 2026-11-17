@@ -1,7 +1,4 @@
-"""관계·안건 후보의 모델 입력 번호와 구조화 출력을 정의합니다.
-
-원본 참조는 application이 복원하고, 이 경계는 호출마다 유효한 번호만 출력 스키마에 둡니다.
-"""
+"""관계·안건 후보의 모델 입력 번호와 구조화 출력을 정의합니다."""
 
 from collections.abc import Mapping
 from typing import Any, Literal, cast
@@ -18,7 +15,7 @@ from heymoa.application.dto.meeting_analysis.meeting_links import (
     LinkVerifyInputDto,
 )
 from heymoa.application.dto.meeting_analysis.relation_pairs import RelationTargetDto
-from heymoa.domain.value_objects.meeting_link import LinkFate
+from heymoa.domain.value_objects.relations.meeting_link import LinkFate
 
 __all__ = [
     "agenda_link_output",
@@ -228,7 +225,7 @@ def _sketch(agenda: AgendaSketchDto, labels: Mapping[str, str] | None) -> str:
 
 
 def _number(label: str) -> int:
-    """`P3` 을 0 기반 위치 2 로 옮깁니다."""
+    """`P3` 을 0 기반 위치 2 로 바꿉니다."""
     return int(label[1:]) - 1
 
 
@@ -237,7 +234,7 @@ def _names(prefix: str, count: int) -> tuple[str, ...]:
 
 
 def _labels(prefix: str, count: int) -> Any:
-    """입력 번호만 고를 수 있는 문자열 타입입니다. 스키마에서 enum 이 됩니다."""
+    """입력 번호만 고를 수 있는 문자열 타입을 만듭니다. 스키마에서 enum 이 됩니다."""
     return Literal.__getitem__(_names(prefix, count))
 
 

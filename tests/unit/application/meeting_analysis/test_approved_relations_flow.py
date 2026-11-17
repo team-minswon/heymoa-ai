@@ -18,8 +18,8 @@ from heymoa.application.dto.meeting_analysis.result import (
 )
 from heymoa.application.dto.project_knowledge import KnowledgeReaderDto
 from heymoa.application.identifiers.tsid import Tsid
-from heymoa.domain.value_objects.meeting_link import LinkFate
-from heymoa.domain.value_objects.proposal import ProposalKind
+from heymoa.domain.value_objects.proposals.proposal import ProposalKind
+from heymoa.domain.value_objects.relations.meeting_link import LinkFate
 from heymoa.infrastructure.agent.analysis.link_graph import LangGraphMeetingLinker
 
 
@@ -67,7 +67,7 @@ async def test_승격과_같은_회의의_실제_판정을_새_결과에_함께_
             }
         },
     )
-    linker = LangGraphMeetingLinker(build(model), Embedder(), POLICY, 4)
+    linker = LangGraphMeetingLinker(build(model).links, Embedder(), POLICY, 4)
     generator = Generator()
     request = replace(job, inputs=inputs, requested=frozenset({AnalysisRegion.RELATIONS}))
     results = dict(

@@ -19,10 +19,10 @@ from heymoa.application.dto.meeting_analysis.prose import (
 )
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.domain.value_objects.language import Language
-from heymoa.domain.value_objects.proposal import ProposalKind
-from heymoa.infrastructure.agent.analysis.meeting import LangChainMeetingGenerator
+from heymoa.domain.value_objects.proposals.proposal import ProposalKind
+from heymoa.infrastructure.agent.analysis.meeting import build_meeting_models
 from heymoa.infrastructure.agent.analysis.outputs.prose import MeetingOverviewOutput, prose_output
-from heymoa.infrastructure.llm.prompts import StaticPrompts
+from heymoa.infrastructure.llm.prompts.source import StaticPrompts
 from heymoa.infrastructure.llm.registry import ModelRegistry
 from heymoa.infrastructure.policies.loading import load_policies
 from heymoa.infrastructure.rendering.meeting_summary import (
@@ -122,7 +122,7 @@ async def test_새_안건_해석_호출에_출력_거르기를_연결합니다(m
             "proposals": ["P1"],
         }
     )
-    result = await build(model).read_prose(
+    result = await build(model).prose.read_prose(
         AgendaReadingInputDto(meeting, meeting.current_items), Tsid(9)
     )
 
@@ -132,7 +132,7 @@ async def test_새_안건_해석_호출에_출력_거르기를_연결합니다(m
 async def test_새_회의_정리_호출에_출력_거르기를_연결합니다() -> None:
     model = Model({"headline": "T1 캐시", "summary": "캐시를 도입합니다. Let me think."})
     inputs = MeetingOverviewInputDto((OverviewAgendaDto(1, "캐시", "캐시 도입", (), ()),))
-    result = await build(model).write_overview(inputs, Tsid(9))
+    result = await build(model).prose.write_overview(inputs, Tsid(9))
 
     assert result == MeetingOverviewDraftDto("캐시", "캐시를 도입합니다.")
 
@@ -151,7 +151,9 @@ async def test_새_요약_호출은_노드의_trace_아래로_이어집니다(me
     calls = NestedCalls()
 
     async def node(_: object) -> None:
-        await generator.read_prose(AgendaReadingInputDto(meeting, meeting.current_items), Tsid(9))
+        await generator.prose.read_prose(
+            AgendaReadingInputDto(meeting, meeting.current_items), Tsid(9)
+        )
 
     await RunnableLambda(node).ainvoke(None, {"callbacks": [calls]})
 
@@ -187,17 +189,17 @@ async def _prose_from_sdk(
             providers=("openai",),
             http_client=client,
         )
-        generator = LangChainMeetingGenerator(
+        generator = build_meeting_models(
             policies.meeting_analysis.model_copy(update={"retry": retry}),
             models,
             StaticPrompts(policies.prompt_fallbacks),
             summary=SummaryPhrases.from_phrases(policies.phrases, policies.language),
         )
         if call == "agenda":
-            return await generator.read_prose(
+            return await generator.prose.read_prose(
                 AgendaReadingInputDto(meeting, meeting.current_items), Tsid(404)
             )
-        return await generator.write_overview(MeetingOverviewInputDto(()), Tsid(404))
+        return await generator.prose.write_overview(MeetingOverviewInputDto(()), Tsid(404))
 
 
 @pytest.mark.parametrize("call", ["agenda", "overview"])

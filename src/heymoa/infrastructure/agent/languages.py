@@ -1,4 +1,4 @@
-"""기동 때 만든 언어별 구현을 요청 값으로 선택합니다."""
+"""기동 때 만든 언어별 구현을 요청 값으로 고릅니다."""
 
 from collections.abc import AsyncGenerator, Mapping
 from contextlib import AbstractAsyncContextManager, aclosing
@@ -18,7 +18,7 @@ from heymoa.application.dto.meeting_analysis.result import (
 )
 from heymoa.application.dto.relations import RelateAnswerDto, RelateRequestDto
 from heymoa.application.interfaces.agendas import AgendaSettler
-from heymoa.application.interfaces.agent import AgentRunner, AgentSession
+from heymoa.application.interfaces.chat.agent import AgentRunner, AgentSession
 from heymoa.application.interfaces.live.classifier import ContextClassifier
 from heymoa.application.interfaces.meeting_analysis import MeetingRegionGeneration
 from heymoa.application.interfaces.relations import RelationLinker
@@ -40,7 +40,6 @@ def _complete[T](choices: Mapping[Language, T]) -> Mapping[Language, T]:
     return MappingProxyType(dict(choices))
 
 
-# 같은 언어 선택 규칙을 적용하는 다섯 port 어댑터라 한 파일에 둡니다.
 class ByLanguageAgentRunner(AgentRunner):
     def __init__(self, choices: Mapping[Language, AgentRunner]) -> None:
         self._choices = _complete(choices)

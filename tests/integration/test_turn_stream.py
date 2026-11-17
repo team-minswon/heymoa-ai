@@ -11,8 +11,8 @@ from contextlib import suppress
 import pytest
 import redis.asyncio as valkey
 
-from heymoa.application.interfaces.turn_stream import CancelNotice
-from heymoa.infrastructure.persistence.turn_stream import (
+from heymoa.application.interfaces.chat.turn_stream import CancelNotice
+from heymoa.infrastructure.persistence.valkey.turn_stream import (
     CANCEL_CHANNEL,
     ValkeyTurnStream,
     cancel_key,

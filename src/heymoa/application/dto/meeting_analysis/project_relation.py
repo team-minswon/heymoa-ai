@@ -1,7 +1,4 @@
-"""이번 회의 명제를 프로젝트의 현재 지식 노드·할 일과 견주는 판정에 오가는 값입니다.
-
-승인 후보 입력과 옛 보관 결과를 읽는 값을 함께 둡니다.
-"""
+"""이번 회의 명제를 프로젝트의 현재 지식 노드·할 일과 견주는 판정에 오가는 값을 담습니다."""
 
 from dataclasses import dataclass, field
 from datetime import date
@@ -14,9 +11,9 @@ from heymoa.application.dto.project_analysis.input import (
     ApprovedRelationDto,
 )
 from heymoa.application.identifiers.tsid import Tsid
-from heymoa.domain.value_objects.meeting_relation import RelationJudgment
-from heymoa.domain.value_objects.project_relation import ProjectRelationKind
-from heymoa.domain.value_objects.proposal import ProposalKind
+from heymoa.domain.value_objects.proposals.proposal import ProposalKind
+from heymoa.domain.value_objects.relations.meeting_relation import RelationJudgment
+from heymoa.domain.value_objects.relations.project_relation import ProjectRelationKind
 from heymoa.domain.value_objects.task import TaskStatus
 
 __all__ = [
@@ -41,7 +38,7 @@ class ProjectRelationInputDto:
     meeting: MeetingInputDto
     sources: tuple[ProjectRelationSourceDto, ...]
     targets: tuple[ApprovedItemDto, ...]
-    """조회한 승인 항목입니다. 모델에는 각 출발의 candidates 안에 있는 현재 항목만 보냅니다."""
+    """조회한 승인 항목입니다. 모델에는 각 출발의 `candidates` 에 있는 현재 항목만 보냅니다."""
     relations: tuple[ApprovedRelationDto, ...]
     """후보 조회가 함께 읽은 도착 항목 사이의 관계입니다."""
 
@@ -64,12 +61,12 @@ class FieldChangeDto[T]:
 
 @dataclass(frozen=True, slots=True)
 class MeetingProjectRelationDto:
-    """이번 회의 명제 → 프로젝트 항목 관계입니다. 라벨과 끝낼 표시는 생성 당시 종류 정의로 고정합니다."""
+    """이번 회의 명제 → 프로젝트 항목 관계입니다. 라벨과 끝낼 표시는 생성 당시의 종류 정의로 고정합니다."""
 
     source: ProposalReferenceDto
     target: ApprovedReferenceDto
     target_kind: ProposalKind
-    """도착 항목의 종류입니다. 끝낼 표시를 정합니다 — 도착이 할 일이면 옛 노드를 끝내지 않습니다."""
+    """도착 항목의 종류이며 끝낼 표시를 정합니다. 도착이 할 일이면 옛 노드를 끝내지 않습니다."""
     kind: ProjectRelationKind
     judgment: RelationJudgment
     reason: str
@@ -94,7 +91,7 @@ class MeetingProjectRelationDto:
 
 @dataclass(frozen=True, slots=True)
 class TaskChangeDto:
-    """기존 할 일 하나의 변경 제안입니다. 상태는 완료·취소 관계에서 코드가 붙이고 담당·기한은 모델이 냅니다."""
+    """기존 할 일 하나의 변경 제안입니다. 상태는 완료·취소 관계에서 코드가 붙이고, 담당·기한은 모델이 냅니다."""
 
     proposal: ProposalReferenceDto
     target: ApprovedReferenceDto

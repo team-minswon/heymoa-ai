@@ -8,12 +8,12 @@ from heymoa.application.dto.meeting_analysis.job import MeetingAnalysisRequestDt
 from heymoa.application.dto.meeting_analysis.run import MeetingRunStatus
 from heymoa.application.dto.project_knowledge import KnowledgeReaderDto
 from heymoa.application.identifiers.tsid import Tsid
-from heymoa.infrastructure.container.analysis_lanes import (
+from heymoa.infrastructure.llm.prompts.source import StaticPrompts
+from heymoa.infrastructure.persistence.database.transaction_runner import TransactionRunner
+from heymoa.infrastructure.policies.loading import load_languages, load_policies
+from heymoa.infrastructure.runtime.lanes.meeting_analysis import (
     build_meeting_analysis,
 )
-from heymoa.infrastructure.llm.prompts import StaticPrompts
-from heymoa.infrastructure.persistence.database.transaction_runner import TransactionRunner
-from heymoa.infrastructure.policies.loading import load_policies
 from tests.doubles.assembly import _FixedRegistry
 from tests.doubles.database import registry_for
 from tests.doubles.ports import Search, UnreachableProjects
@@ -51,10 +51,13 @@ async def test_실제_조립은_빈_회의를_보관하고_동일_결과를_재�
             registry_for(database, None),
             client,
             _FixedRegistry(None),
-            StaticPrompts(policies.prompt_fallbacks),
             Search(),  # type: ignore[arg-type]
             UnreachableProjects(),
             Search(),  # type: ignore[arg-type]
+            languages={
+                language: (bundle, StaticPrompts(bundle.prompt_fallbacks))
+                for language, bundle in load_languages().items()
+            },
         )
         assert (await service.accept(request)).status is MeetingRunStatus.ACCEPTED
         terminal = await service.execute(request)

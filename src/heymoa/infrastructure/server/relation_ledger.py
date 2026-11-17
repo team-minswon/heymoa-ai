@@ -1,11 +1,4 @@
-"""관계 사건 이력을 heymoa-server 원장에 읽고 씁니다. 이름만 옮기고 판정은 하지 않습니다.
-
-관계 이력의 정본은 서버 원장 하나입니다([ADR](../../../../docs/decisions/2026-10-06-relation-ledger-on-server.md)).
-
-읽은 이력은 회의별로 기억하고, 다음에는 마지막으로 받은 순번 뒤만 이어 받습니다. cycle 마다
-전체를 받으면 회의 전체로 제곱에 비례합니다. 덧붙인 사건도 다음 읽기가 이어 받으므로 덧붙이기는
-기억을 건드리지 않습니다.
-"""
+"""관계 사건 이력을 heymoa-server 원장에 읽고 씁니다. 읽은 이력은 회의별로 기억하고 이어 받습니다."""
 
 from collections import OrderedDict
 from collections.abc import Mapping, Sequence
@@ -23,13 +16,14 @@ from heymoa.application.interfaces.relations import (
 )
 from heymoa.application.policies.relations import RelationPolicy
 from heymoa.domain.value_objects.language import Language
-from heymoa.domain.value_objects.relation_lifecycle import (
+from heymoa.domain.value_objects.relations.lifecycle import (
     Actor,
     RelationEdgeVo,
     RelationEventType,
     RelationEventVo,
     RelationOriginVo,
 )
+from heymoa.infrastructure.failures import is_rejection
 from heymoa.infrastructure.server.live_mapping import to_wire_tsid
 from heymoa.infrastructure.server.schemas.envelope import SuccessResponse
 from heymoa.infrastructure.server.schemas.relations import (
@@ -45,14 +39,11 @@ from heymoa.infrastructure.server.schemas.relations import (
 __all__ = ["HttpRelationLedger"]
 
 _PAGE_LIMIT = 500
-"""이력 한 쪽의 사건 수입니다. 전사 이어 읽기(`HttpLiveClient.load_segments`)와 같은 값입니다."""
+"""이력 한 쪽의 사건 수입니다."""
 
 _UNSTATED_REASON = "UNSTATED"
-"""서버가 거절하면서 사유를 안 실었을 때 지표에 남기는 사유입니다."""
+"""server 가 거절하면서 사유를 싣지 않았을 때 지표에 남기는 사유입니다."""
 
-_RETRYABLE_CLIENT_ERRORS = frozenset({408, 429})
-"""4xx 중 다시 하면 될 수 있는 응답입니다. 401 은 따로 올리고, 나머지 4xx(400 모양, 404 `NOTE_NOT_FOUND`)는
-같은 요청을 다시 해도 같습니다."""
 
 _ACCEPTED_TYPES = frozenset(
     {
@@ -63,18 +54,21 @@ _ACCEPTED_TYPES = frozenset(
         RelationEventType.DIFF_FOR_REVIEW,
     }
 )
-"""원장이 받는 사건 종류입니다(APP-921 §9). 하나라도 다른 종류가 섞이면 묶음 전체가 400 입니다."""
+"""원장이 받는 사건 종류입니다."""
 
 _REMEMBERED_NOTES = 256
-"""이력을 기억해 두는 회의 수입니다. 태스크 하나가 동시에 도는 회의보다 넉넉히 둡니다."""
+"""이력을 기억해 두는 회의 수입니다."""
 
 
 class HttpRelationLedger(RelationEventRepository):
     def __init__(
         self, client: httpx.AsyncClient, policies: Mapping[Language, RelationPolicy]
     ) -> None:
-        """Args:
-        policies: 언어별 관계 정책입니다. 관계 종류마다 정의의 이름과 버전을 사건에 실어 보내는 데 씁니다.
+        """관계 원장 어댑터를 만듭니다.
+
+        Args:
+            client: 내부 API 클라이언트입니다.
+            policies: 언어별 관계 정책입니다. 사건에 정의의 이름과 버전을 실을 때 씁니다.
         """
         self._client = client
         self._policies = policies
@@ -84,8 +78,7 @@ class HttpRelationLedger(RelationEventRepository):
         return (await self.find_history_by_note_id(note_id)).events
 
     async def find_history_by_note_id(self, note_id: Tsid) -> RelationHistoryDto:
-        """읽지 못하는 사건은 빼고 셉니다. 순번은 그 사건 뒤로 넘겨 다시 받지 않습니다."""
-        # 읽다 실패하면 기억을 버려 다음에 처음부터 받습니다.
+        """회의의 관계 사건 이력을 이어 읽습니다. 읽지 못하는 사건은 빼고 그 수를 셉니다."""
         known, since = self._histories.pop(note_id, ((), 0))
         received: list[RelationEventVo] = []
         dropped = 0
@@ -192,7 +185,7 @@ def _read[B: BaseModel](
     status = response.status_code
     if status == 401:
         raise RelationLedgerAuthError(f"{path}: server가 내부 토큰을 받지 않았습니다")
-    if 400 <= status < 500 and status not in _RETRYABLE_CLIENT_ERRORS:
+    if is_rejection(status):
         raise RelationLedgerRejectedError(f"{path}: server가 {status}로 거절했습니다")
     if status != 200:
         raise RelationLedgerError(f"{path}: server가 {status}로 답했습니다")
@@ -203,7 +196,7 @@ def _read[B: BaseModel](
 
 
 def _to_event(body: RelationStoredEventBody) -> RelationEventVo | None:
-    """원장 사건을 우리 사건으로 옮깁니다. 종류·행위자·판이 우리 규칙에 안 맞으면 `None` 입니다."""
+    """원장 사건을 `RelationEventVo` 로 옮깁니다. 종류·행위자·판이 맞지 않으면 None 입니다."""
     origin = body.origin
     try:
         return RelationEventVo(

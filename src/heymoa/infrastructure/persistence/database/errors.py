@@ -1,4 +1,4 @@
-"""DB 오류를 우리 저장 오류로 바꾸는 표 하나입니다. 경계 말고는 이 모듈을 쓰지 않습니다."""
+"""DB 오류를 우리 저장 오류로 바꾸는 표입니다."""
 
 from sqlalchemy.exc import DBAPIError, InterfaceError, OperationalError, SQLAlchemyError
 from sqlalchemy.exc import TimeoutError as PoolTimeoutError
@@ -22,21 +22,28 @@ _CONFLICT = frozenset({"23505", SERIALIZATION_FAILURE, "40P01"})
 """유일성 위반 · 직렬화 실패 · 교착입니다."""
 
 _REJECTED_CLASS = "22"
-"""데이터 예외 계열입니다. 칸에 안 들어가는 길이 · 형식처럼 들어온 값이 어긋난 것입니다."""
+"""데이터 예외 계열입니다. 칸에 안 들어가는 길이 · 형식처럼 들어온 값이 어긋난 경우입니다."""
 
 _UNAVAILABLE_CLASSES = ("08", "57P")
 """연결 예외 계열과 서버 종료 · 재시작 계열입니다."""
 
 
 def sqlstate(error: BaseException) -> str | None:
-    """DBAPI 오류의 SQLSTATE 입니다. 드라이버 밖에서 난 오류면 None 입니다."""
+    """DBAPI 오류의 SQLSTATE 를 읽습니다.
+
+    Returns:
+        드라이버 밖에서 난 오류면 None 입니다.
+    """
     original = getattr(error, "orig", None)
     return getattr(original, "sqlstate", None)
 
 
 def translate(error: SQLAlchemyError) -> StorageError | None:
-    """우리 말로 바꿀 수 있으면 바꾼 오류를, 우리 코드의 버그(문법 · 없는 칸 · 읽기 전용 위반)면 None 을
-    돌려줍니다. None 은 그대로 터지게 둡니다."""
+    """DB 오류를 우리 저장 오류로 바꿉니다.
+
+    Returns:
+        바꾼 오류입니다. 문법 · 없는 칸 · 읽기 전용 위반 같은 우리 코드의 버그면 None 입니다.
+    """
     if isinstance(error, PoolTimeoutError):
         return StorageUnavailableError("연결 풀에서 연결을 받지 못했습니다")
     code = sqlstate(error)

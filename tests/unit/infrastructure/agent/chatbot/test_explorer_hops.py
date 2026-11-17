@@ -11,7 +11,7 @@ from langgraph.checkpoint.memory import InMemorySaver
 from heymoa.application.services.chat.turn_context import TurnScopedContexts
 from heymoa.infrastructure.agent.chatbot.explorers.tools import HOP_DEPTH
 from heymoa.infrastructure.agent.chatbot.runner import LangGraphAgentRunner
-from heymoa.infrastructure.llm.prompts import StaticPrompts
+from heymoa.infrastructure.llm.prompts.source import StaticPrompts
 from heymoa.infrastructure.server.agent_api import AgentApi
 from heymoa.infrastructure.tools import default_catalog
 from tests.doubles.chat_models import RoleRegistry, ScriptedModel
@@ -127,7 +127,7 @@ async def test_그래프_페이지_일곱개를_이어읽어도_전사_깊이_�
             _graph_runner(
                 {"chat/base": _orchestrator(handoff), f"explorers/{role}": explorer},
                 policies,
-                AgentApi(client, "token", None),
+                AgentApi(client, None),
             ),
             project_ids=(PROJECT,) if approved else (),
             note_ids=(NOTE,),

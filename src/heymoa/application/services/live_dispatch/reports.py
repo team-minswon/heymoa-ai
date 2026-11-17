@@ -1,16 +1,16 @@
-"""dispatch 한 주기가 무엇을 했나를 관측에 넘기는 모양입니다."""
+"""dispatch 한 주기가 한 일을 관측에 넘기는 모양을 담습니다."""
 
 from collections.abc import Callable, Generator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 
+from heymoa.application.dto.live.dispatch import AttemptDto
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.domain.value_objects.live_batching import BatchGate
 from heymoa.domain.value_objects.live_dispatch import AttemptStatus, DeliveryPhase, LaneStatus
 
 _OBSERVABLE_ERROR_TYPES = frozenset(
     {
-        # server 의 apply 거절 코드입니다. 목록에 없으면 원장에는 남는데 지표는 none 을 냅니다.
         "CONTEXT_APPLY_INVALID",
         "REJECTED_OUTPUT",
         "REJECTED_STALE",
@@ -26,9 +26,7 @@ _OBSERVABLE_ERROR_TYPES = frozenset(
         "LiveSnapshotRequeryError",
         "LiveSnapshotStoppedError",
         "LiveUnknownApplyResultError",
-        # 우리가 만든 사유입니다. 열린 시도를 서버가 모르면 `INTERRUPTED` 로 닫습니다.
         "INTERRUPTED",
-        # 판정자·관계·색인·연결의 실패 유형입니다. 빠지면 전부 `other` 로 뭉쳐 원인을 못 가립니다.
         "JudgeUnavailableError",
         "RelationJudgeError",
         "RelationLedgerError",
@@ -51,18 +49,13 @@ _OBSERVABLE_ERROR_TYPES = frozenset(
 
 
 def observable_error_type(value: str | None) -> str | None:
-    """server 가 준 실패 문구를 세정합니다. 목록에 없으면 안 싣습니다 — 전사 본문이
-    그대로 올 수 있는 자리라 한 칸으로 모으는 것도 안전하지 않습니다."""
+    """server 가 준 실패 문구를 정해진 목록으로 거릅니다. 목록에 없으면 싣지 않습니다."""
     return value if value in _OBSERVABLE_ERROR_TYPES else None
 
 
 @dataclass(frozen=True, slots=True)
 class ShortlistReport:
-    """이번 cycle 의 선별이 무엇으로 몇 칸을 채웠나입니다.
-
-    축별로 셉니다. 한 축이 죽어도 RRF 가 나머지로 답해서 총 개수만으로는 안 드러납니다 —
-    임베딩이 안 채워진 회의는 의미 축이 0 인 채로 조용히 두 축으로 돕니다.
-    """
+    """이번 cycle 의 선별이 축별로 몇 칸을 채웠는지 담습니다."""
 
     size: int
     unindexed: int
@@ -106,6 +99,33 @@ class DispatchNoteReport:
     """구간을 처리 불가로 닫았습니다. 그 구간의 명제가 비므로 사람이 봐야 합니다."""
     timings: "DispatchTimings" = field(default_factory=lambda: DispatchTimings())
 
+    @classmethod
+    def from_outcome(
+        cls, attempt: AttemptDto, gate: BatchGate | None, outcome: "DispatchExecutionReport"
+    ) -> "DispatchNoteReport":
+        """시도와 그 결과로 회의의 보고를 만듭니다."""
+        return cls(
+            attempt.note_id,
+            attempt.run_key,
+            attempt.from_sequence,
+            attempt.to_sequence,
+            gate,
+            outcome.attempt_status,
+            outcome.lane_status,
+            error_type=outcome.error_type,
+            unit_record_error_type=outcome.unit_record_error_type,
+            cycle_record_error_type=outcome.cycle_record_error_type,
+            endpoint_record_error_type=outcome.endpoint_record_error_type,
+            index_error_type=outcome.index_error_type,
+            screened_answers=outcome.screened_answers,
+            screened_judge=outcome.screened_judge,
+            judge_truncated=outcome.judge_truncated,
+            judge_error_type=outcome.judge_error_type,
+            shortlist=outcome.shortlist,
+            delivery_count=attempt.delivery_count,
+            closed_unprocessable=outcome.closed_unprocessable,
+        )
+
 
 @dataclass(frozen=True, slots=True)
 class DispatchTickReport:
@@ -119,7 +139,7 @@ class DispatchTickReport:
     """
 
     def has_closed_meeting(self) -> bool:
-        """회의 끝 경계까지 처리한 회의가 있는지입니다. 그 회의의 마지막 명제는 색인과 관계가 이어 받습니다."""
+        """회의 끝 경계까지 처리한 회의가 있는지 봅니다."""
         return any(
             note.gate is BatchGate.BOUNDARY and note.attempt_status is AttemptStatus.PROCESSED
             for note in self.notes
@@ -171,10 +191,7 @@ class DispatchTimings:
 
     @property
     def perceived_ms(self) -> int | None:
-        """배치의 가장 이른 발화가 확정된 때부터 서버 적용이 끝난 때까지, 사용자가 느끼는 지연입니다.
-
-        처리 지연(`total`)과 달리 배치 대기를 담습니다. 목표는 ADR 2026-09-28 에 있습니다.
-        """
+        """배치의 가장 이른 발화가 확정된 때부터 서버 적용이 끝난 때까지, 사용자가 느끼는 지연입니다."""
         if self.batch_wait_ms is None or self.until_applied_ms is None:
             return None
         return self.batch_wait_ms + self.until_applied_ms

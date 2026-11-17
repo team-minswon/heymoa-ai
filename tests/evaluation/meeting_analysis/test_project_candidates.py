@@ -34,13 +34,15 @@ from heymoa.application.services.project_analysis.project_index_sync_service imp
     ProjectIndexSyncService,
 )
 from heymoa.domain.value_objects.knowledge_graph import TraversalOutcome
-from heymoa.domain.value_objects.proposal import ProposalKind
+from heymoa.domain.value_objects.proposals.proposal import ProposalKind
 from heymoa.domain.value_objects.task import TaskStatus
-from heymoa.infrastructure.container import Settings
-from heymoa.infrastructure.container.adapters import build_embeddings_source
-from heymoa.infrastructure.observability.project_candidates import ProjectCandidatesObserver
+from heymoa.infrastructure.connections.embeddings import build_embeddings_source
+from heymoa.infrastructure.observability.analysis.project_candidates import (
+    ProjectCandidatesObserver,
+)
 from heymoa.infrastructure.persistence.search import ProjectKnowledgeDao
 from heymoa.infrastructure.policies.loading import load_policies
+from heymoa.infrastructure.runtime import Settings
 from tests.doubles.database import database_for
 from tests.evaluation.execution import require_api_key
 
@@ -125,7 +127,7 @@ async def _collect(database_url: str) -> tuple[_Hit, ...]:
         index = ProjectKnowledgeDao(
             database,
             build_embeddings_source(
-                settings, policies, http=httpx.AsyncClient(), sync_http=httpx.Client()
+                settings.llm, policies, http=httpx.AsyncClient(), sync_http=httpx.Client()
             ),
             policy.index_embedding_batch,
         )

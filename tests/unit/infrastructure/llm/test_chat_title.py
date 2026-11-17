@@ -6,10 +6,10 @@ from typing import Any
 import httpx
 import pytest
 
-from heymoa.application.interfaces.chat_title import ChatTitleModelError
+from heymoa.application.interfaces.chat.title import ChatTitleModelError
 from heymoa.application.policies.chat import TitleSpec
 from heymoa.infrastructure.llm.chat_title import GatewayChatTitles
-from heymoa.infrastructure.llm.prompts import StaticPrompts
+from heymoa.infrastructure.llm.prompts.source import StaticPrompts
 from heymoa.infrastructure.policies.loading import load_policies
 from tests.factories.policies import TITLE
 
@@ -22,10 +22,10 @@ def _reply(text: str) -> dict[str, Any]:
 
 def _titles(handler: Any) -> GatewayChatTitles:
     return GatewayChatTitles(
-        httpx.AsyncClient(transport=httpx.MockTransport(handler)),
+        httpx.AsyncClient(
+            transport=httpx.MockTransport(handler), base_url="https://gateway/api/v1"
+        ),
         SPEC,
-        base_url="https://gateway/api/v1",
-        api_key="key",
         prompts=StaticPrompts({"chat/title": "짓습니다"}),
         providers=("openai",),
     )

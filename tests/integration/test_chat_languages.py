@@ -11,14 +11,18 @@ from langchain_core.messages import AIMessage, ToolCall
 
 from heymoa.application.services.chat.turn_run_service import TurnRunService
 from heymoa.domain.value_objects.language import Language
-from heymoa.infrastructure.container import assemble
-from heymoa.infrastructure.llm.prompts import StaticPrompts
-from heymoa.infrastructure.llm.tokenizer import TiktokenCodec
+from heymoa.infrastructure.llm.prompts.source import StaticPrompts
 from heymoa.infrastructure.persistence.checkpoints.checkpoint_saver import PgCheckpointSaver
+from heymoa.infrastructure.persistence.checkpoints.turn_fence import PgTurnFence
+from heymoa.infrastructure.persistence.valkey.turn_stream import ValkeyTurnStream
 from heymoa.infrastructure.policies.loading import load_languages
+from heymoa.infrastructure.runtime.adapters import build_proposal_search, build_search
+from heymoa.infrastructure.runtime.lanes.chat import build_chat, failure_messages
+from heymoa.infrastructure.runtime.shared import build_knowledge_index
 from heymoa.presentation.app import create_app
+from heymoa.presentation.app_state import AppState
+from heymoa.presentation.internal_auth import InternalAuth
 from heymoa.presentation.schemas.events import entry_of
-from heymoa.presentation.services import Services
 from tests.doubles.assembly import FakeEmbeddings, _FixedRegistry
 from tests.doubles.database import database_for, registry_for
 from tests.integration.conftest import (
@@ -28,7 +32,7 @@ from tests.integration.conftest import (
     new_turn_id,
     turn_frames,
 )
-from tests.unit.infrastructure.container.test_shared_clients import SETTINGS
+from tests.unit.infrastructure.runtime.test_shared_clients import SETTINGS
 
 CHAT = "0K9LANG000001"
 
@@ -44,36 +48,40 @@ async def _app(database_url: str, valkey_url: str, model: ScriptedChatModel) -> 
     async with httpx.AsyncClient(
         base_url="http://server", transport=httpx.MockTransport(_Server())
     ) as server:
-        assembled = assemble(
-            SETTINGS,
-            ko,
-            registry,
-            server,
-            PgCheckpointSaver(database),
-            StaticPrompts(ko.prompt_fallbacks),
-            TiktokenCodec(),
-            stream,
-            _FixedRegistry(model),
-            embeddings=embeddings,
-            titles=cast(Any, object()),
+        languages = {
+            language: (bundle, StaticPrompts(bundle.prompt_fallbacks))
+            for language, bundle in bundles.items()
+        }
+        searches = (
+            build_search(registry),
+            build_proposal_search(registry),
+            build_knowledge_index(ko, registry),
+        )
+        state = AppState(
+            chat=build_chat(
+                SETTINGS,
+                ko,
+                stream,
+                server,
+                _FixedRegistry(model),
+                searches,
+                PgCheckpointSaver(database),
+                registry.get(PgTurnFence),
+                languages=languages,
+            ),
+            turns=TurnRunService(
+                ValkeyTurnStream(stream, ttl_seconds=600, maxlen=20_000),
+                entry_of,
+                turn_timeout_seconds=30,
+                failure_messages=failure_messages(languages),
+            ),
+            prompts=cast(Any, None),
+            titles=cast(Any, None),
+            internal_search=cast(Any, None),
+            auth=InternalAuth(),
         )
 
-        @asynccontextmanager
-        async def services() -> AsyncGenerator[Services]:
-            yield Services(
-                chat=assembled.chat,
-                turns=TurnRunService(
-                    assembled.turn_stream,
-                    entry_of,
-                    turn_timeout_seconds=30,
-                    english_failures=assembled.english_failures,
-                ),
-                prompts=assembled.prompts,
-                titles=assembled.chat_titles,
-                internal_search=assembled.internal_search,
-            )
-
-        app = create_app(services)
+        app = create_app((), lambda: state)
         setattr(app.state, VALKEY_URL_KEY, valkey_url)
         try:
             async with app.router.lifespan_context(app):

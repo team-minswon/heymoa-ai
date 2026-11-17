@@ -1,15 +1,10 @@
-"""정밀 판정 호출입니다. 추출이 낸 새 명제를 번호 붙여 싣고 명제마다 유지·종류 변경·버림을 받습니다.
-
-판정 기준 문장은 프롬프트(`live/precision`)가 갖고, 입력은 발화와 명제뿐입니다. 지시가 고정이고
-스키마가 정책 상한으로만 정해져 프롬프트 접두사가 매 cycle 캐시됩니다.
-"""
+"""정밀 판정 호출입니다. 추출이 낸 새 명제에 번호를 붙여 싣고 명제마다 유지·종류 변경·버림을 받습니다."""
 
 from collections.abc import Callable, Sequence
 from typing import Any
 
 import anyio
 from langchain_core.callbacks import BaseCallbackHandler
-from langchain_core.exceptions import OutputParserException
 from langchain_core.language_models import BaseChatModel
 from langchain_core.runnables import RunnableConfig
 from langchain_core.runnables.config import merge_configs
@@ -22,22 +17,23 @@ from heymoa.application.services.live.precision import (
     apply_judgements,
     select_precision_items,
 )
-from heymoa.domain.value_objects.change import CitationRole
-from heymoa.infrastructure.agent.live.model_io.invoke import invoke_json
-from heymoa.infrastructure.agent.live.model_io.phrases import LivePhrases
-from heymoa.infrastructure.agent.live.model_io.precision_output import (
-    build_precision_schema,
-    parse_precision_output,
-)
-from heymoa.infrastructure.agent.live.state import (
+from heymoa.domain.value_objects.proposals.change import CitationRole
+from heymoa.infrastructure.agent.live.graph_state import (
     PRECISION,
     RESULT,
     RUN_KEY,
     SNAPSHOT,
     LiveContextState,
 )
-from heymoa.infrastructure.llm.prompt_cache import cache_key
-from heymoa.infrastructure.llm.prompts import PromptSource
+from heymoa.infrastructure.agent.live.model_io.invoke import invoke_json
+from heymoa.infrastructure.agent.live.model_io.phrases import LivePhrases
+from heymoa.infrastructure.agent.live.model_io.precision_output import (
+    build_precision_schema,
+    parse_precision_output,
+)
+from heymoa.infrastructure.llm.prompts.cache import cache_key
+from heymoa.infrastructure.llm.prompts.source import PromptSource
+from heymoa.infrastructure.llm.structured import read_structured
 from heymoa.infrastructure.policies.live import configured_model_version
 
 __all__ = ["ModelCallbacks", "ModelPrecisionJudge", "build_precision_node"]
@@ -63,7 +59,7 @@ class ModelPrecisionJudge:
     async def judge_items(
         self, snapshot: LiveSnapshotDto, items: Sequence[ChangeDto], config: RunnableConfig
     ) -> dict[int, PrecisionJudgement]:
-        """`items` 의 1부터 세는 번호 → 판정입니다. 실패는 부르는 쪽이 추출 결과로 받습니다."""
+        """`items` 를 1부터 세는 번호별 판정으로 돌려줍니다."""
         prompt = await self._prompts.resolve(self.spec.prompt)
         response = await invoke_json(
             self._model,
@@ -79,11 +75,7 @@ class ModelPrecisionJudge:
 
 
 def build_precision_node(judge: ModelPrecisionJudge, model_callbacks: ModelCallbacks) -> Any:
-    """새 결정·할 일·현안을 한 호출로 판정합니다. **실패해도 cycle 은 추출 결과로 섭니다.**
-
-    최악이 판정 없는 지금 동작이어야 해서, 판정 호출의 어떤 실패도 이 노드 밖으로 내지 않습니다.
-    취소는 실패가 아니라 그대로 올라갑니다. 바깥 마감에 끊기면 부른 쪽이 이미 받은 추출 결과로 섭니다.
-    """
+    """새 결정·할 일·현안을 한 호출로 판정하는 노드를 만듭니다. 판정이 실패해도 추출 결과로 진행하고, 취소는 그대로 올립니다."""
 
     async def node(state: LiveContextState, config: RunnableConfig) -> LiveContextState:
         result = state[RESULT]
@@ -103,7 +95,7 @@ def build_precision_node(judge: ModelPrecisionJudge, model_callbacks: ModelCallb
         try:
             with anyio.fail_after(judge.spec.timeout_seconds):
                 judged = await judge.judge_items(state[SNAPSHOT], items, trace)
-        except Exception as error:  # noqa: BLE001 — 판정 실패는 추출 결과로 받습니다
+        except Exception as error:  # noqa: BLE001
             return {PRECISION: PrecisionOutcome(result, error=type(error).__name__)}
         outcome = apply_judgements(result, items, judged)
         return {RESULT: outcome.result, PRECISION: outcome}
@@ -114,7 +106,7 @@ def build_precision_node(judge: ModelPrecisionJudge, model_callbacks: ModelCallb
 def _render_input(
     snapshot: LiveSnapshotDto, items: Sequence[ChangeDto], phrases: LivePhrases
 ) -> str:
-    """앞 맥락과 이번 발화, 그리고 판정할 명제를 번호와 근거 발화 번호로 씁니다."""
+    """앞 맥락과 이번 발화, 판정할 명제를 번호와 근거 발화 번호로 씁니다."""
     return "\n".join(
         [
             phrases.precision_window,
@@ -140,8 +132,4 @@ def _item(number: int, change: ChangeDto, phrases: LivePhrases) -> str:
 
 
 def _parsed(response: Any) -> object:
-    if not isinstance(response, dict):
-        raise OutputParserException(f"구조화 출력 봉투가 아닙니다: {type(response).__name__}")
-    if isinstance(error := response.get("parsing_error"), Exception):
-        raise error
-    return response.get("parsed")
+    return read_structured(response)

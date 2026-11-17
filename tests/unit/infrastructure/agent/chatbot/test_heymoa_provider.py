@@ -21,10 +21,10 @@ from heymoa.application.dto.turn_events import (
     TurnFinished,
 )
 from heymoa.application.services.chat.turn_context import TurnScopedContexts
-from heymoa.domain.value_objects.approval import ApprovalDecision
+from heymoa.domain.value_objects.chat.approval import ApprovalDecision
 from heymoa.infrastructure.agent.chatbot.providers.nodes.tools import REJECTED_SHOWN, UNPREPARED
 from heymoa.infrastructure.agent.chatbot.runner import LangGraphAgentRunner
-from heymoa.infrastructure.llm.prompts import StaticPrompts
+from heymoa.infrastructure.llm.prompts.source import StaticPrompts
 from heymoa.infrastructure.policies.loading import load_policies
 from heymoa.infrastructure.server.agent_api import AgentApi
 from heymoa.infrastructure.tools import default_catalog
@@ -92,7 +92,6 @@ def _runner(server: _Server) -> LangGraphAgentRunner:
     )
     api = AgentApi(
         httpx.AsyncClient(base_url="http://server", transport=httpx.MockTransport(server)),
-        "token",
         None,
     )
     return LangGraphAgentRunner(

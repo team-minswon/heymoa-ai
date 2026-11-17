@@ -14,7 +14,7 @@ from pathlib import Path
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from benchmarks.datasets.card import DatasetCard, Format
-from heymoa.domain.value_objects.speaker_state import SpeakerState
+from heymoa.domain.value_objects.transcript.speaker_state import SpeakerState
 
 __all__ = [
     "EmptyDatasetError",

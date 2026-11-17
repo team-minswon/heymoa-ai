@@ -13,7 +13,7 @@ from heymoa.application.dto.project_analysis.input import (
     ProjectSnapshotDto,
 )
 from heymoa.application.identifiers.tsid import Tsid
-from heymoa.domain.value_objects.proposal import ProposalKind
+from heymoa.domain.value_objects.proposals.proposal import ProposalKind
 from heymoa.domain.value_objects.task import TaskStatus
 
 

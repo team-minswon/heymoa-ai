@@ -51,7 +51,7 @@ async def _read(
     async with httpx.AsyncClient(
         base_url="https://server", transport=httpx.MockTransport(handle)
     ) as client:
-        return await HttpMeetingRecords(client, "t").read_changes(READER, query)
+        return await HttpMeetingRecords(client).read_changes(READER, query)
 
 
 @pytest.mark.asyncio
@@ -80,7 +80,6 @@ async def test_요청은_회의록_경로에_읽는_사람과_since_와_이어_�
         params["since"],
         params["cursor"],
         params["limit"],
-        calls[0].headers["X-Internal-Token"],
     ) == (
         f"/internal/v1/projects/{PROJECT}/meeting-records/changes",
         str(READER.workspace_id),
@@ -88,7 +87,6 @@ async def test_요청은_회의록_경로에_읽는_사람과_since_와_이어_�
         "4",
         "c-2",
         "100",
-        "t",
     )
 
 

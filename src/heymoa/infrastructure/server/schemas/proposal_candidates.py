@@ -1,17 +1,17 @@
-"""원본 명제의 후보 판과 해당 후보 묶음의 검사 위치입니다."""
+"""원본 명제의 후보 판과 후보 묶음의 검사 위치를 담습니다."""
 
 from typing import Annotated, Self
 
 from pydantic import Field, StrictBool, model_validator
 
-from heymoa.domain.value_objects.proposal import CloseReason
+from heymoa.application.identifiers.tsid import CanonicalTsid
+from heymoa.domain.value_objects.proposals.proposal import CloseReason
 from heymoa.infrastructure.server.schemas.base import ServerBody
-from heymoa.infrastructure.server.schemas.context import FeedRevisionBody
-from heymoa.infrastructure.server.schemas.project_knowledge import KnowledgeTsid
+from heymoa.infrastructure.server.schemas.note.context import FeedRevisionBody
 
 
 class _ProposalBody(FeedRevisionBody):
-    proposal_id: KnowledgeTsid
+    proposal_id: CanonicalTsid
     revision: Annotated[int, Field(strict=True, ge=1)]
     close_reason: CloseReason | None
 

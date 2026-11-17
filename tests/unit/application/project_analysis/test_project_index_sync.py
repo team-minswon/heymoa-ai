@@ -14,7 +14,7 @@ from heymoa.application.dto.project_knowledge import (
     KnowledgeReadFailure,
 )
 from heymoa.application.identifiers.tsid import Tsid
-from heymoa.application.interfaces.project_knowledge_index import (
+from heymoa.application.interfaces.knowledge.project_knowledge_index import (
     EligibleScoresDto,
     KnowledgeScoreDto,
     ScoreFloorDto,

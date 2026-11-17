@@ -6,8 +6,8 @@ from typing import Any
 
 import pytest
 
-from heymoa.application.interfaces.proposal_search import FoundProposalDto
-from heymoa.application.interfaces.transcript_search import RetrievedHitDto, TranscriptReader
+from heymoa.application.interfaces.search.proposal_search import FoundProposalDto
+from heymoa.application.interfaces.search.transcript_search import RetrievedHitDto, TranscriptReader
 from heymoa.application.policies.retrieval import RetrievalChannel
 from heymoa.domain.exceptions import SearchUnavailableError
 from heymoa.domain.value_objects.search import NoteScopeVo, SearchHitVo

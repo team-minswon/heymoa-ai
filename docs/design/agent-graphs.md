@@ -490,7 +490,7 @@ profile 은 사용자가 지금 있는 페이지(활성 범위)마다 하나이�
 
 턴 앞 근거는 지도 하나다(`retrievers/turn_map.py`). 범위 회의는 번호·제목·날짜·상태와 요약 첫머리, 승인 항목·할
 일은 앞부분, 노트 목록, 선택 프로젝트 줄을 섹션(`scope`·`projects`·`notes`·`knowledge`)으로 내고,
-지시문이 `{{scope}}` 같은 슬롯으로 자리를 정한다(`llm/template.py`). **전사는 회의가 짧아도 싣지 않는다.**
+지시문이 `{{scope}}` 같은 슬롯으로 자리를 정한다(`llm/prompts/template.py`). **전사는 회의가 짧아도 싣지 않는다.**
 오케스트레이터가 첫 왕복에 한 번 조립하고(`AgentContext.sections`), 탐색 agent 는 자기 지시문이 부른 절만 가져다 쓴다.
 회의록·프로젝트·승인 항목은 id 가 아니라 대화 번호표(`N3`·`P1`·`K7`·`D3`, `ChatReferences`, checkpoint state 에 남는다)로
 보이고 도구가 번호를 id 로 되돌린다.
@@ -611,7 +611,7 @@ profile 은 사용자가 지금 있는 페이지(활성 범위)마다 하나이�
 | 무엇 | 왜 |
 |---|---|
 | LangGraph 노드 키(`"model"`·`"collect"`·`"orchestrate"`), SSE 이벤트 이름·필드, 지표 이름, 설정 키, 도구 이름 문자열 | 바깥과 묶인 이름이다. 코드 어휘가 바뀌어도 안 따라간다 |
-| `state.py` · `providers/loop.py` 파일 이름 | 실시간 lane 도 `live/state.py` 로 두고 있고, `loop.py` 는 "탈출 지점이 있는 루프"라는 역할 명사다 |
+| `providers/loop.py` 파일 이름 | `loop.py` 는 "탈출 지점이 있는 루프"라는 역할 명사다 |
 | `session.py`(코드 146줄) · `tools/linear/issues.py`(코드 147줄) | 둘 다 쪼개는 선(250줄) 아래다. `issues.py` 의 251 행은 대부분 모델에게 보이는 docstring 이다 |
 | `stream/tool_cards.py` 의 `SUMMARY_CHARS`, `linear/options.py` 의 `SECTION_CHARS` | 배포마다 바꿀 값이 아니라 우리가 정한 관례다. 출처는 상수 옆 docstring 이 갖는다 |
 | `exits`·`history` 의 판정 | `AnyMessage` 를 받아 판정해서 프레임워크 없이는 참이 아니다. domain 으로 못 올린다 |

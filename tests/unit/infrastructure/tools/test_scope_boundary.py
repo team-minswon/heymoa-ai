@@ -11,10 +11,9 @@ import httpx
 import pytest
 from langchain.tools import ToolRuntime
 
-from heymoa.application.interfaces.transcript_search import RetrievedHitDto
+from heymoa.application.interfaces.search.transcript_search import RetrievedHitDto
 from heymoa.application.policies.retrieval import RetrievalChannel
 from heymoa.domain.value_objects.search import NoteScopeVo, SearchHitVo
-from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.server.context_source import HttpContextSource
 from heymoa.infrastructure.tools.notes import (
     NOTE_UNAVAILABLE,
@@ -22,6 +21,7 @@ from heymoa.infrastructure.tools.notes import (
     build_meeting_summary,
 )
 from heymoa.infrastructure.tools.transcripts import UNKNOWN_NOTES, build_transcripts_search
+from heymoa.infrastructure.turn_context import AgentContext
 from tests.doubles.ports import Sources
 from tests.factories.chat import context, turn
 from tests.factories.notes import PROJECT_ID, brief, snapshot, workspace
@@ -134,7 +134,7 @@ async def test_범위에_붙었는지와_무관하게_서버의_요약_권한_�
     client = httpx.AsyncClient(base_url="http://server", transport=httpx.MockTransport(answer))
     ctx = replace(
         _context(note_ids=(IN_SCOPE, ELSEWHERE) if in_scope else (IN_SCOPE,)),
-        sources=HttpContextSource(client, "token", None),
+        sources=HttpContextSource(client, None),
     )
     result = await _read(ctx, ELSEWHERE)
 

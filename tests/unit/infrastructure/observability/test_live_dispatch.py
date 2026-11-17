@@ -12,7 +12,7 @@ from heymoa.application.services.live_dispatch.reports import (
 )
 from heymoa.domain.value_objects.live_batching import BatchGate
 from heymoa.domain.value_objects.live_dispatch import AttemptStatus, LaneStatus
-from heymoa.infrastructure.observability.live_dispatch import LiveDispatchObserver
+from heymoa.infrastructure.observability.live.dispatch import LiveDispatchObserver
 
 
 class Counter:
@@ -336,7 +336,7 @@ def test_아무_일도_없던_note는_로그를_안_남기고_지표만_센다(c
     observer = LiveDispatchObserver(cast(Meter, meter))
     idle = DispatchNoteReport(parse_tsid("0K9GVJT2C4Q2A"), timings=DispatchTimings(total_ms=17))
 
-    with caplog.at_level(logging.INFO, logger="heymoa.infrastructure.observability.live_dispatch"):
+    with caplog.at_level(logging.INFO, logger="heymoa.infrastructure.observability.live.dispatch"):
         observer.report_tick(DispatchTickReport((idle,)))
 
     assert not [
@@ -351,7 +351,7 @@ def test_lock을_놓친_note는_아무_일도_없던_것이_아니라_로그를_
     observer = LiveDispatchObserver(cast(Meter, meter))
     missed = DispatchNoteReport(parse_tsid("0K9GVJT2C4Q2A"), lock_missed=True)
 
-    with caplog.at_level(logging.DEBUG, logger="heymoa.infrastructure.observability.live_dispatch"):
+    with caplog.at_level(logging.DEBUG, logger="heymoa.infrastructure.observability.live.dispatch"):
         observer.report_tick(DispatchTickReport((missed,)))
 
     assert _levels(caplog) == [logging.DEBUG]
@@ -364,7 +364,7 @@ def test_lock_경합만_있는_tick은_INFO로_안_올라간다(caplog: Any) -> 
     observer = LiveDispatchObserver(cast(Meter, meter))
     missed = DispatchNoteReport(parse_tsid("0K9GVJT2C4Q2A"), lock_missed=True)
 
-    with caplog.at_level(logging.INFO, logger="heymoa.infrastructure.observability.live_dispatch"):
+    with caplog.at_level(logging.INFO, logger="heymoa.infrastructure.observability.live.dispatch"):
         observer.report_tick(DispatchTickReport((missed,)))
 
     assert _levels(caplog) == []
@@ -404,7 +404,7 @@ def test_lock을_놓쳐도_다른_것이_있으면_INFO로_올라간다(caplog: 
     observer = LiveDispatchObserver(cast(Meter, meter))
     note_id = parse_tsid("0K9GVJT2C4Q2A")
 
-    with caplog.at_level(logging.INFO, logger="heymoa.infrastructure.observability.live_dispatch"):
+    with caplog.at_level(logging.INFO, logger="heymoa.infrastructure.observability.live.dispatch"):
         observer.report_tick(
             DispatchTickReport(
                 (DispatchNoteReport(note_id, lock_missed=True, lane_status=LaneStatus.ACTIVE),)
@@ -440,7 +440,7 @@ def test_lock_경합_없이_비어있으면_줄이_아예_안_생긴다(caplog: 
     observer = LiveDispatchObserver(cast(Meter, meter))
     idle = DispatchNoteReport(parse_tsid("0K9GVJT2C4Q2A"))
 
-    with caplog.at_level(logging.DEBUG, logger="heymoa.infrastructure.observability.live_dispatch"):
+    with caplog.at_level(logging.DEBUG, logger="heymoa.infrastructure.observability.live.dispatch"):
         observer.report_tick(DispatchTickReport((idle,)))
 
     assert _levels(caplog) == []
@@ -464,7 +464,7 @@ def test_실패한_구간은_성공과_같은_레벨로_안_찍힌다(caplog: An
         attempt_status=AttemptStatus.FAILED,
     )
 
-    with caplog.at_level(logging.DEBUG, logger="heymoa.infrastructure.observability.live_dispatch"):
+    with caplog.at_level(logging.DEBUG, logger="heymoa.infrastructure.observability.live.dispatch"):
         observer.report_tick(DispatchTickReport((failed,)))
 
     assert _levels(caplog) == [logging.WARNING]
@@ -477,7 +477,7 @@ def test_처리한_구간은_INFO다(caplog: Any) -> None:
         parse_tsid("0K9GVJT2C4Q2A"), attempt_status=AttemptStatus.PROCESSED
     )
 
-    with caplog.at_level(logging.DEBUG, logger="heymoa.infrastructure.observability.live_dispatch"):
+    with caplog.at_level(logging.DEBUG, logger="heymoa.infrastructure.observability.live.dispatch"):
         observer.report_tick(DispatchTickReport((processed,)))
 
     assert _levels(caplog) == [logging.INFO]
@@ -494,7 +494,7 @@ def test_lane_차단은_ERROR이고_반복은_한_번만_올린다(caplog: Any) 
         parse_tsid("0K9GVJT2C4Q2A"), lane_status=LaneStatus.BLOCKED_CONTRACT
     )
 
-    with caplog.at_level(logging.DEBUG, logger="heymoa.infrastructure.observability.live_dispatch"):
+    with caplog.at_level(logging.DEBUG, logger="heymoa.infrastructure.observability.live.dispatch"):
         observer.report_tick(DispatchTickReport((blocked,)))
         observer.report_tick(DispatchTickReport((blocked,)))
         observer.report_tick(DispatchTickReport((blocked,)))
@@ -507,7 +507,7 @@ def test_차단_상태가_바뀌면_다시_올린다(caplog: Any) -> None:
     observer = LiveDispatchObserver(cast(Meter, meter))
     note_id = parse_tsid("0K9GVJT2C4Q2A")
 
-    with caplog.at_level(logging.DEBUG, logger="heymoa.infrastructure.observability.live_dispatch"):
+    with caplog.at_level(logging.DEBUG, logger="heymoa.infrastructure.observability.live.dispatch"):
         observer.report_tick(
             DispatchTickReport((DispatchNoteReport(note_id, lane_status=LaneStatus.BLOCKED_AUTH),))
         )
@@ -528,7 +528,7 @@ def test_차단이_풀린_note는_다음_차단을_다시_올린다(caplog: Any)
     blocked = DispatchNoteReport(note_id, lane_status=LaneStatus.BLOCKED_AUTH)
     active = DispatchNoteReport(note_id, lane_status=LaneStatus.ACTIVE)
 
-    with caplog.at_level(logging.DEBUG, logger="heymoa.infrastructure.observability.live_dispatch"):
+    with caplog.at_level(logging.DEBUG, logger="heymoa.infrastructure.observability.live.dispatch"):
         observer.report_tick(DispatchTickReport((blocked,)))
         observer.report_tick(DispatchTickReport((active,)))
         observer.report_tick(DispatchTickReport((blocked,)))
@@ -573,7 +573,7 @@ def test_지운_노트의_404는_INFO이고_ERROR가_아니다(caplog: Any) -> N
         parse_tsid("0K9GVJT2C4Q2A"), lane_status=LaneStatus.STOPPED_NOT_FOUND, note_deleted=True
     )
 
-    with caplog.at_level(logging.DEBUG, logger="heymoa.infrastructure.observability.live_dispatch"):
+    with caplog.at_level(logging.DEBUG, logger="heymoa.infrastructure.observability.live.dispatch"):
         observer.report_tick(DispatchTickReport((stopped,)))
         observer.report_tick(DispatchTickReport((stopped,)))
 
@@ -587,7 +587,7 @@ def test_표식_없는_404는_WARN이고_ERROR가_아니다(caplog: Any) -> None
         parse_tsid("0K9GVJT2C4Q2A"), lane_status=LaneStatus.STOPPED_NOT_FOUND
     )
 
-    with caplog.at_level(logging.DEBUG, logger="heymoa.infrastructure.observability.live_dispatch"):
+    with caplog.at_level(logging.DEBUG, logger="heymoa.infrastructure.observability.live.dispatch"):
         observer.report_tick(DispatchTickReport((stopped,)))
         observer.report_tick(DispatchTickReport((stopped,)))
 

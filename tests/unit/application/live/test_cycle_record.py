@@ -15,8 +15,8 @@ from heymoa.application.dto.live import (
 )
 from heymoa.application.dto.live.cycle_record import CycleRecord
 from heymoa.application.services.live.cycle_record import record_cycle, record_failure
-from heymoa.domain.value_objects.change import DropReason, Operation
-from heymoa.domain.value_objects.proposal import ProposalKind, SelectionChannel
+from heymoa.domain.value_objects.proposals.change import DropReason, Operation
+from heymoa.domain.value_objects.proposals.proposal import ProposalKind, SelectionChannel
 
 
 def _utterance(sequence: int) -> UtteranceDto:

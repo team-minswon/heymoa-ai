@@ -1,8 +1,4 @@
-"""`PropositionJudge` 의 OpenRouter decisions 구현입니다(Jev, alpha 엔드포인트).
-
-한 호출에 전사 하나와 물음 묶음을 싣고, 물음마다 Noul 점수를 받습니다. 채팅과 같은
-게이트웨이 키로 나갑니다.
-"""
+"""`PropositionJudge` 의 OpenRouter decisions 구현입니다."""
 
 from collections.abc import Mapping, Sequence
 
@@ -14,12 +10,12 @@ from heymoa.application.interfaces.live.judge import (
     JudgeUnavailableError,
     PropositionJudge,
 )
-from heymoa.infrastructure.llm.models import NO_TRAINING
+from heymoa.infrastructure.llm.gateway.client_factory import NO_TRAINING
 
 __all__ = ["DECISIONS_PATH", "JevDecisions"]
 
 DECISIONS_PATH = "/api/alpha/decisions"
-"""게이트웨이 원점 기준 경로입니다. 채팅의 `/api/v1` 과 판이 다릅니다."""
+"""게이트웨이 원점 기준의 decisions 경로입니다."""
 
 
 class JevDecisions(PropositionJudge):
@@ -50,7 +46,6 @@ class JevDecisions(PropositionJudge):
             response = await self._client.post(DECISIONS_PATH, json=body, timeout=self._timeout)
             response.raise_for_status()
             answers = response.json()["answers"]
-            # 답이 빠진 물음은 뺍니다. 하나 때문에 나머지 점수까지 버리지 않습니다.
             return {
                 item.key: float(answers[item.key]["noul"])
                 for item in questions

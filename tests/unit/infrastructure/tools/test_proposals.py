@@ -6,15 +6,15 @@ from langchain.tools import ToolRuntime
 
 from heymoa.application.dto.notes import NoteProposalsDto, ProposalRevisionDto, SpokenLineDto
 from heymoa.application.services.chat.chat_references import ChatReferences, ProposalHandle
-from heymoa.domain.value_objects.proposal import CloseReason, ProposalKind, ProposalStatus
+from heymoa.domain.value_objects.proposals.proposal import CloseReason, ProposalKind, ProposalStatus
 from heymoa.infrastructure.rendering.proposals import revision_line
-from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.tools.proposals import (
     build_proposal_open,
     summarize_open,
     target_open,
 )
 from heymoa.infrastructure.tools.result import ToolResult
+from heymoa.infrastructure.turn_context import AgentContext
 from tests.doubles.ports import Sources
 from tests.factories.chat import context
 from tests.factories.notes import brief, workspace

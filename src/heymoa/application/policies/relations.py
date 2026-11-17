@@ -1,17 +1,13 @@
-"""관계 종류·끝점·질문 문장·끝점 변화 반응·겹침 정책·후보 상한입니다.
-
-관계를 더하거나 문장·반응을 바꿀 때 코드를 고치지 않고 이 정책 파일만 바꿉니다. 관계 종류는
-server 계약의 값이기도 해서, 정책만 바꾸고 계약을 안 바꾸면 계약 대조 테스트가 막습니다.
-"""
+"""관계 종류·끝점·질문 문장·끝점 변화 반응·겹침 정책·후보 상한을 정합니다."""
 
 import re
 from typing import Self
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from heymoa.domain.value_objects.proposal import ProposalKind
-from heymoa.domain.value_objects.relation_lifecycle import EndpointChange, Reaction, RelationStatus
-from heymoa.domain.value_objects.relation_pairs import PairPolicyVo, PairResolution
+from heymoa.domain.value_objects.proposals.proposal import ProposalKind
+from heymoa.domain.value_objects.relations.lifecycle import EndpointChange, Reaction, RelationStatus
+from heymoa.domain.value_objects.relations.pairs import PairPolicyVo, PairResolution
 
 __all__ = ["PairPolicyRule", "RelationPolicy", "RelationRule"]
 
@@ -19,18 +15,18 @@ _FIELD = re.compile(r"^[a-z][a-z_]{0,31}$")
 
 
 class RelationRule(BaseModel):
-    """관계 한 종류입니다. 질문 문장은 조립기가 출발 종류마다 묻는 데 씁니다."""
+    """관계 한 종류의 정의입니다."""
 
     model_config = ConfigDict(frozen=True)
 
     label: str = Field(min_length=1)
-    """사람이 읽는 이름입니다. 회의 뒤 RELATIONS 가 관계마다 이 이름을 실어 보냅니다."""
+    """사람이 읽는 이름입니다."""
     version: int = Field(default=1, gt=0)
-    """정의 버전입니다. 뜻을 바꾸면 올리고, 저장된 관계는 당시 버전으로 계속 읽습니다."""
+    """정의 버전입니다. 뜻을 바꾸면 올립니다."""
     field: str
     """모델 출력 스키마의 칸 이름입니다. 소문자 식별자여야 합니다."""
     priority: int = Field(gt=0)
-    """판정 순서입니다. 겹침 정책과는 관계없습니다."""
+    """판정 순서입니다."""
     sources: frozenset[ProposalKind]
     targets: frozenset[ProposalKind]
     max_targets: int = Field(gt=0)
@@ -41,11 +37,10 @@ class RelationRule(BaseModel):
     not_holds: str
 
     evidence: str | None = None
-    """새 관계의 사유입니다. 없으면 라벨입니다. 사람이 기각한 관계는 관계와 사유 쌍으로 다시 제안하지 않아,
-    이미 쓰인 사유를 바꾸면 기각한 관계가 다시 나옵니다."""
+    """새 관계의 사유입니다. 없으면 라벨을 씁니다."""
 
     same_kind_only: bool = False
-    """같은 종류끼리만 맺는 관계입니다. 구체화처럼 상하가 같은 층에서만 성립할 때 켭니다."""
+    """같은 종류끼리만 맺는 관계인지 정합니다."""
 
     def accepts(self, source: ProposalKind, target: ProposalKind) -> bool:
         if self.same_kind_only and source is not target:
@@ -69,20 +64,17 @@ class RelationPolicy(BaseModel):
     model_config = ConfigDict(frozen=True)
 
     relations: dict[str, RelationRule]
-    """관계 종류 → 정의입니다. 순서가 곧 조립기가 묻는 순서입니다."""
+    """관계 종류별 정의입니다. 순서가 조립기가 묻는 순서입니다."""
     pair_policies: tuple[PairPolicyRule, ...] = ()
     default_pair_resolution: PairResolution = PairResolution.REVIEW
     reactions: dict[EndpointChange, Reaction]
-    """끝점 변화 → 반응입니다. 변화 종류 전부를 정해야 합니다."""
+    """끝점 변화별 반응입니다. 변화 종류 전부를 정해야 합니다."""
     supersession_kinds: frozenset[str] = frozenset()
-    """새 관계가 이 종류로 결정을 가리키면, 그 결정의 다른 관계를 재확인합니다.
-
-    반박을 여기 두면 반박이 달린 결정의 관계가 전부 재확인으로 빠집니다(PRO-48 열린 결정).
-    """
+    """새 관계가 이 종류로 결정을 가리키면 그 결정의 다른 관계를 재확인합니다."""
     readable_statuses: frozenset[RelationStatus]
-    """감독·요약이 읽는 관계 상태입니다. 재확인 필요 표시가 켜진 관계는 상태와 관계없이 읽지 않습니다."""
+    """감독·요약이 읽는 관계 상태입니다. 재확인이 필요한 관계는 상태와 관계없이 읽지 않습니다."""
     max_candidates_per_question: int = Field(gt=0)
-    """질문 하나에 보여 주는 후보 수입니다. 출력 스키마 enum 상한이라 바꾸면 캐시가 갈립니다."""
+    """질문 하나에 보여 주는 후보 수입니다. 출력 스키마 enum 의 상한입니다."""
     context_lines: int = Field(ge=0)
     show_graph_path: bool
 
@@ -118,7 +110,7 @@ class RelationPolicy(BaseModel):
         return tuple((name, rule) for name, rule in self.relations.items() if kind in rule.sources)
 
     def targets_of(self, kind: ProposalKind) -> frozenset[ProposalKind]:
-        """이 종류가 가리킬 수 있는 도착 종류입니다. 같은 종류끼리만 맺는 관계는 자기 종류만 냅니다."""
+        """이 종류가 가리킬 수 있는 도착 종류입니다."""
         return frozenset(
             target
             for _, rule in self.for_source(kind)
@@ -130,7 +122,11 @@ class RelationPolicy(BaseModel):
         return relation in self.relations and self.relations[relation].accepts(source, target)
 
     def pair_policy_for(self, kinds: frozenset[str], target: ProposalKind) -> PairPolicyVo:
-        """한 대상에 함께 나온 관계 집합에 맞는 정책입니다. 표에 없으면 기본 정책입니다."""
+        """한 대상에 함께 나온 관계 집합에 맞는 겹침 정책을 찾습니다.
+
+        Returns:
+            표에 없으면 기본 정책입니다.
+        """
         for rule in self.pair_policies:
             policy = rule.to_domain()
             if policy.applies(kinds, target):

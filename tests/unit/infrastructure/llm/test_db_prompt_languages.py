@@ -9,7 +9,7 @@ from heymoa.application.dto.prompts import PINNED_PROMPT_VERSIONS, PromptOrigin,
 from heymoa.application.interfaces.prompts import PinnedPromptMissingError, PromptLookup
 from heymoa.application.interfaces.storage import StorageUnavailableError
 from heymoa.domain.value_objects.prompt_version import prompt_version
-from heymoa.infrastructure.container.adapters import build_prompts
+from heymoa.infrastructure.runtime.adapters import build_prompts
 
 NAME = "chat/note"
 EN = "en:chat/note"

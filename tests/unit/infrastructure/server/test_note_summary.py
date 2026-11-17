@@ -12,13 +12,12 @@ from langgraph.prebuilt import ToolNode
 from heymoa.application.services.chat.turn_context import TurnScopedContext
 from heymoa.domain.exceptions import ContextUnavailableError
 from heymoa.infrastructure.agent.chatbot.context.retrievers.turn_map import TurnMap
-from heymoa.infrastructure.agent.chatbot.state import AgentState
+from heymoa.infrastructure.agent.chatbot.graph_state import AgentState
 from heymoa.infrastructure.policies.loading import load_policies
-from heymoa.infrastructure.runtime import AgentContext
-from heymoa.infrastructure.server import INTERNAL_TOKEN_HEADER
 from heymoa.infrastructure.server.context_source import HttpContextSource
 from heymoa.infrastructure.tools import default_catalog
 from heymoa.infrastructure.tools.result import ToolResult
+from heymoa.infrastructure.turn_context import AgentContext
 from tests.factories.chat import NOTE_ID, context, turn, turn_reads
 from tests.factories.policies import PHRASES, RENDERING, tool_deps
 
@@ -66,7 +65,6 @@ def _source(
 
     return HttpContextSource(
         httpx.AsyncClient(base_url="http://server", transport=httpx.MockTransport(handle)),
-        "token",
         None,
     )
 
@@ -113,7 +111,6 @@ async def test_지도와_요약_도구는_전사없이_같은_턴의_저장요�
     assert (
         [request.url.path for request in seen],
         dict(seen[-1].url.params),
-        seen[-1].headers[INTERNAL_TOKEN_HEADER],
         "금요일에 배포" in sections["scope"],
         all(
             value in text
@@ -125,7 +122,6 @@ async def test_지도와_요약_도구는_전사없이_같은_턴의_저장요�
             f"/internal/v1/notes/{NOTE_ID}/meeting-review/summary",
         ],
         {"requestedBy": "user", "turnId": "turn"},
-        "token",
         True,
         True,
     )

@@ -14,11 +14,7 @@ logger = logging.getLogger(__name__)
 
 
 class AgendaIndexingNotifier(MeetingResultNotifier):
-    """결과를 보낸 뒤, 요약이 실렸으면 server 안건 행을 다시 읽어 색인에 넣습니다.
-
-    회의 중 확정이 한 번도 돌지 않은 짧은 회의도, 회의 뒤에 바뀐 제목도 여기서 색인에 들어갑니다. 새 안건의
-    id 는 server 가 매기므로 보낸 결과가 아니라 server 행을 읽습니다. 색인 실패는 결과 전달을 되돌리지 않습니다.
-    """
+    """결과를 보낸 뒤 요약이 실렸으면 server 안건 행을 다시 읽어 색인에 넣습니다."""
 
     def __init__(
         self, notifier: MeetingResultNotifier, agendas: NoteAgendas, index: AgendaIndex
@@ -41,7 +37,7 @@ class AgendaIndexingNotifier(MeetingResultNotifier):
         try:
             agendas = await self._agendas.load_agendas(run.note_id)
             await self._index.save_titles(run.note_id, agendas)
-        except Exception as error:  # noqa: BLE001 — 색인 실패가 결과 전달을 되돌리지 않습니다
+        except Exception as error:  # noqa: BLE001
             logger.warning(
                 "회의 뒤 안건 색인 실패: note_id=%s error=%s", run.note_id, type(error).__name__
             )

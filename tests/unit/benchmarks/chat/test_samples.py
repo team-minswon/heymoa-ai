@@ -10,8 +10,8 @@ from pathlib import Path
 from pydantic import BaseModel
 
 from benchmarks.chat.cases import KnowledgeStub, build_case
-from heymoa.infrastructure.server.schemas.knowledge_graph import KnowledgeGraphBody
-from heymoa.infrastructure.server.schemas.project_knowledge import (
+from heymoa.infrastructure.server.schemas.knowledge.graph import KnowledgeGraphBody
+from heymoa.infrastructure.server.schemas.knowledge.project_knowledge import (
     KnowledgeItemBody,
     KnowledgeItemsBody,
 )

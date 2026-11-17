@@ -3,7 +3,7 @@
 from langchain_core.messages import HumanMessage, ToolMessage
 
 from benchmarks.chat.runtime.evidence import EvidenceCallback
-from heymoa.infrastructure.llm.template import assemble
+from heymoa.infrastructure.llm.prompts.template import assemble
 
 PROMPT = "지시입니다.\n예시: 베타 출시일은 11월 4일입니다.\n\n{{scope}}"
 

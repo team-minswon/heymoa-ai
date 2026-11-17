@@ -1,13 +1,8 @@
-"""회의 중 안건 thread 의 그래프입니다(APP-924).
+"""회의 중 안건 thread 의 그래프입니다.
 
-    START → settle → hold ─┬─ 담당 그대로 ─┬─ 확정 있음 → apply → advance → END
-                           │                └─ 빈 결과 → advance → END
-                           └─ 잃음 → END (커서 그대로, 담당을 가진 쪽이 다시)
-
-빈 결과도 담당을 확인한 뒤 전진합니다. 넘겨받은 쪽의 전진을 덮어쓰지 않으려는 것입니다.
-
-상태에는 이번 구간 끝(묶음 수·워터마크)과 적용 전 확정만 둡니다. 명제·발화 본문은 노드 안에서 정본을
-읽습니다. 확정은 기본 타입으로 바꿔 둡니다 — 저장기가 모르는 타입은 되읽을 때 dict 로 떨어집니다.
+START → settle → hold ─┬─ 담당 그대로 ─┬─ 확정 있음 → apply → advance → END
+                       │                └─ 빈 결과 → advance → END
+                       └─ 잃음 → END (커서 그대로, 담당을 가진 쪽이 다시)
 """
 
 from typing import Any, TypedDict
@@ -30,12 +25,12 @@ class AgendaLinkState(TypedDict, total=False):
     watermark: int
     """이번 구간 끝의 발화 sequence 입니다."""
     ended: bool
-    """회의 끝 마무리 실행입니다. 확정 입력이 전사 전체로 바뀝니다."""
+    """회의 끝 마무리 실행인지입니다. 참이면 확정 입력이 전사 전체로 바뀝니다."""
     answer: dict[str, Any] | None
     """적용 전 확정입니다. 커서가 전진하면 비웁니다."""
     held: bool
     lost_claim: bool
-    """적용 직전에 담당을 잃었습니다."""
+    """적용 직전에 담당을 잃었는지입니다."""
     applied: bool
     consumed: str | None
     """이번 구간에서 소비한 실패의 오류 종류입니다."""
@@ -56,7 +51,7 @@ def build_agenda_graph(steps: AgendaLinkSteps, checkpointer: BaseCheckpointSaver
 
 
 def owner_of(config: RunnableConfig) -> Tsid:
-    """이번 실행을 돌리는 담당입니다. 밀린 실행을 넘겨받은 쪽은 자기 담당으로 적용합니다."""
+    """이번 실행을 돌리는 담당을 돌려줍니다. 밀린 실행을 넘겨받은 쪽은 자기 담당으로 적용합니다."""
     return parse_tsid(config["configurable"]["owner"])
 
 

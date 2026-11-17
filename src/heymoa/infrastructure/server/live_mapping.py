@@ -9,7 +9,7 @@ from heymoa.application.dto.live import (
 from heymoa.application.dto.live.segments import CommittedSegmentDto
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid, validate_tsid_wire
 from heymoa.application.interfaces.live.errors import LiveContractError
-from heymoa.domain.value_objects.proposal import ProposalKind, ProposalStatus
+from heymoa.domain.value_objects.proposals.proposal import ProposalKind, ProposalStatus
 from heymoa.infrastructure.server.schemas.live import (
     CommittedSegmentBody,
     ProposalHeadBody,
@@ -49,7 +49,7 @@ def to_committed_segment(body: CommittedSegmentBody, path: str) -> CommittedSegm
 
 
 def _to_utterance(body: TranscriptSegmentBody, path: str) -> UtteranceDto:
-    """snapshot 의 발화 한 줄을 표준 모양으로 옮깁니다. 앞 맥락이든 이번 배치든 같습니다."""
+    """snapshot 의 발화 한 줄을 `UtteranceDto` 로 옮깁니다."""
     return UtteranceDto(
         segment_id=parse_wire_tsid(body.segment_id, path),
         sequence=body.sequence,
@@ -59,7 +59,7 @@ def _to_utterance(body: TranscriptSegmentBody, path: str) -> UtteranceDto:
 
 
 def _to_proposal(body: ProposalHeadBody, path: str) -> ProposalDto:
-    """명제의 현재 판을 표준 모양으로 옮깁니다. `closeReason` 은 계약의 것이라 여기서 끝납니다."""
+    """명제의 현재 판을 `ProposalDto` 로 옮깁니다."""
     return ProposalDto(
         id=parse_wire_tsid(body.proposal_id, path),
         revision=body.revision,
@@ -74,14 +74,15 @@ def _to_proposal(body: ProposalHeadBody, path: str) -> ProposalDto:
 def to_snapshot(
     body: SnapshotBody, path: str, *, context_from_sequence: int | None
 ) -> LiveSnapshotDto:
-    """스냅샷 응답을 우리 말로 옮깁니다. 계약 필드 이름은 여기서 끝납니다.
+    """스냅샷 응답을 `LiveSnapshotDto` 로 옮깁니다.
 
     Args:
-        context_from_sequence: 앞 맥락을 어디서부터 청했는지. 계약이 required nullable 이라
-            기본값을 두지 않습니다 — 안 넘기는 호출자가 생기면 드러나야 합니다.
+        body: 스냅샷 응답 본문입니다.
+        path: 오류 문구에 적을 경로입니다.
+        context_from_sequence: 앞 맥락을 청한 시작 sequence 입니다. 청하지 않았으면 None 입니다.
 
     Raises:
-        LiveContractError: 응답이 스냅샷의 불변식을 어길 때.
+        LiveContractError: 응답이 스냅샷의 불변식을 어길 때입니다.
     """
     try:
         return _to_live_snapshot(body, path, context_from_sequence)

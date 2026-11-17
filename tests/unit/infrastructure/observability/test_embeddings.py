@@ -9,7 +9,7 @@ from typing import Any
 
 import pytest
 
-from heymoa.infrastructure.observability.embeddings import MeasuredEmbeddings
+from heymoa.infrastructure.observability.model.embeddings import MeasuredEmbeddings
 
 
 class _Recorder:

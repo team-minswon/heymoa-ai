@@ -1,35 +1,4 @@
-"""모델이 내는 것. **스키마 하나이고 모든 cycle 에서 같습니다.**
-
-## 왜 상수여야 하는가
-
-참조 enum 에 이번 cycle 의 실제 값(batch 줄번호·후보 ordinal)을 박으면 스키마가 매 cycle
-달라지고, 그러면 provider 프롬프트 캐시가 **아무것도** 못 씁니다. 스키마가 메시지보다 앞이라
-그 뒤가 전부 무효가 되기 때문입니다. 직접 재봤습니다 — 1,080 tok 짜리 고정 system prompt 를
-두고 스키마 enum 만 5→23→41 로 바꾸니 세 호출 다 캐시 읽기 0 에 쓰기만 1,128·1,164·1,200
-이었습니다. **할인을 못 받은 게 아니라 쓰기가 1.25배라 캐시가 없는 것보다 더 냅니다.**
-
-그래서 전역 값 대신 **지역 번호**를 씁니다. 줄은 이번 batch 안 1..N, 후보는 shortlist 안
-1..12 입니다. 문법에 들어가는 것은 값이 아니라 정책 상한이므로 스키마가 상수가 됩니다.
-전역으로 되돌리는 것은 `interpretation.py` 가 합니다.
-
-## 왜 연산 enum 이 없는가
-
-새 후보인지 기존 것의 변경인지는 **어느 배열에 있느냐**가 말합니다. 그래서 "CREATE 는
-target 을 가지면 안 된다", "AMEND 는 target 이 있어야 한다" 같은 규칙이 프롬프트에서
-사라집니다 — 규칙으로 막는 대신 문법에서 표현 불가능해집니다.
-
-`CORRECT` 도 없습니다. 정정인지는 evidence 의 `REFUTES` 가 이미 말했고, 같은 사실을 두 곳에서
-받으면 어긋날 자리만 하나 더 생깁니다. `project.py` 가 파생합니다.
-
-`answers` 가 질문 닫기를 함의합니다. 모델이 질문 닫기를 따로 기억하지 않으므로 "답은 냈는데
-질문을 안 닫음"이라는 레코드 간 불변식이 사라집니다.
-
-## 봉투는 관대하고 항목은 엄격합니다
-
-배열을 `list[Proposition]` 으로 받으면 항목 하나가 계약을 어겼을 때 봉투 전체가 터지고
-**cycle 이 통째로 죽습니다.** 옛 판이 `deltas: list[JsonValue]` 였던 것이 그래서였습니다.
-`JsonValue` 로 받고 항목마다 검증해 어긴 것만 `SCHEMA_INVALID` 로 셉니다.
-"""
+"""모델 출력 스키마와 그 파서입니다. 스키마는 모든 cycle 에서 같습니다."""
 
 from copy import deepcopy
 from dataclasses import dataclass
@@ -50,14 +19,13 @@ from pydantic import (
     model_validator,
 )
 
-from heymoa.domain.value_objects.change import MAX_CITATIONS
+from heymoa.domain.value_objects.proposals.change import MAX_CITATIONS
 from heymoa.infrastructure.agent.live.model_io.phrases import LivePhrases
 
 STRICT = ConfigDict(extra="forbid", strict=True)
 
 type CitationRole = Literal["SUPPORTS", "REFUTES", "CONDITIONS", "RETRACTS"]
-"""명제와 발화를 잇는 간선의 라벨입니다. 유효조건이 아닙니다 — 어느 조합이 되는지는
-`interpretation.py` 와 domain 의 표가 판정하고, 어긴 항목 하나만 버립니다."""
+"""명제와 발화를 잇는 간선의 라벨입니다."""
 
 type ProposalKind = Literal[
     "DECISION",
@@ -87,7 +55,7 @@ class EvidenceOutput(BaseModel):
 
 
 class ReferenceOutput(BaseModel):
-    """이 명제가 기대는 앞 맥락 줄입니다. 역할이 없습니다 — 늘 REFERENCES 입니다."""
+    """이 명제가 기대는 앞 맥락 줄입니다. 역할은 늘 REFERENCES 입니다."""
 
     model_config = STRICT
 
@@ -107,8 +75,6 @@ __all__ = [
 
 type JsonSchema = dict[str, Any]
 
-# 안건은 입력의 범위이고 질문은 미해결 상태를 드러내는 대화 행위입니다. 기존 원장의 두 종류는
-# domain enum과 입력 decode에서 계속 읽되, 새 출력으로는 만들지 않습니다.
 _KINDS = [
     "DECISION",
     "ACTION_ITEM",
@@ -117,21 +83,12 @@ _KINDS = [
     "INSIGHT",
 ]
 _ROLES = ["SUPPORTS", "REFUTES", "CONDITIONS", "RETRACTS"]
-"""발화가 명제에 대해 무엇을 하는지입니다. **연산 이름이 아닙니다.**
-
-`REFERENCES` 는 role 이 아니라 `references` 배열입니다. 앞 맥락 번호에는 역할을 붙일 문법이
-없어서, 배치 밖 줄을 SUPPORTS 류로 가리키는 것이 문법에서 불가능합니다.
-
-role 을 배열별로 좁히지 않습니다(creates 는 SUPPORTS 만, 같은 식). 문법으로 내릴 수 있어
-보이지만, 실측에서 `RETRACTS` 를 "중복"이라며 지웠을 때 CLOSE 남발이 났습니다. **원장이
-구분하지 않는 제약도 모델 행동에는 하중을 받습니다.** 옮기려면 팔로 갈라 재야 합니다.
-"""
+"""발화가 명제에 대해 무엇을 하는지입니다."""
 _MODES = ["REPLACE", "CLOSE", "CONFIRM"]
 
 
 def _object_schema(properties: JsonSchema) -> JsonSchema:
-    """`strict=True` 에는 선택 필드가 없습니다 — provider 가 `required` 에 전부 넣기를
-    요구합니다. 선언 순서가 곧 생성 순서라 순서에 의미가 있습니다."""
+    """모든 필드를 `required` 에 넣은 strict 객체 스키마를 만듭니다. 선언 순서가 생성 순서입니다."""
     return {
         "type": "object",
         "properties": properties,
@@ -158,7 +115,6 @@ def _schema(
     evidence = _object_schema(
         {
             "role": {"type": "string", "enum": _ROLES},
-            # 두 번호 공간이 헷갈릴 수 있는 자리라 남깁니다. 번호를 고르는 순간 읽힙니다.
             "line": {"type": "integer", "enum": lines, "description": phrases.schema_batch_line},
         }
     )
@@ -174,9 +130,6 @@ def _schema(
     create = _object_schema(
         {
             "kind": {"type": "string", "enum": _KINDS},
-            # `content`·`answers` 에 설명을 안 답니다. 프롬프트가 같은 것을 더 자세히
-            # 말하고 있어서, 두 곳에 다른 표현으로 두면 어긋날 때 어느 쪽이 맞는지 알 수
-            # 없습니다. 필드 이름과 enum 이 이미 모양을 말합니다.
             "content": {"type": "string"},
             "answers": {"type": ["integer", "null"], "enum": [*slots, None]},
             "evidence": _array_schema("#/$defs/Evidence", MAX_CITATIONS) | {"minItems": 1},
@@ -187,8 +140,6 @@ def _schema(
         {
             "target": {"type": "integer", "enum": slots},
             "mode": {"type": "string", "enum": _MODES},
-            # 이 하나는 남깁니다. 필드가 nullable 인데 언제 null 인지는 이름으로 알 수 없고,
-            # 값을 내는 바로 그 자리에서 알아야 합니다.
             "content": {
                 "type": ["string", "null"],
                 "description": phrases.schema_replace_content,
@@ -199,12 +150,8 @@ def _schema(
     )
     root = _object_schema(
         {
-            # analysis 가 두 배열 **앞**입니다. 의미 단위를 몇 개로 자를지와 어느 것이 기존
-            # 후보의 변경인지가 여기서 정해지므로, 뒤에 두면 사후 정당화가 됩니다.
             "analysis": {
                 "type": "string",
-                # 강도가 `none` 이라 여기가 유일한 사고 자리입니다. 프롬프트의 판정 순서가
-                # 단계마다 무엇을 쓸지 지시하므로 여기서는 되풀이하지 않습니다.
                 "description": phrases.schema_analysis,
             },
             "creates": _array_schema("#/$defs/Create", max_items),
@@ -227,7 +174,7 @@ def build_output_schema(
     max_window_lines: int,
     phrases: LivePhrases,
 ) -> JsonSchema:
-    """인자가 정책 상수와 조립 때 정한 문구뿐입니다 — 그래서 이 스키마는 **모든 cycle 에서 같습니다.**"""
+    """모델 출력 스키마를 만듭니다. 인자가 정책 상수와 조립 때 정한 문구뿐이라 모든 cycle 에서 같습니다."""
     return deepcopy(_schema(max_batch_lines, max_slots, max_items, max_window_lines, phrases))
 
 
@@ -244,13 +191,7 @@ class CreateOutput(BaseModel):
 
 
 class UpdateOutput(BaseModel):
-    """기존 후보에 대한 동작입니다.
-
-    **`mode` 와 나머지 필드의 관계를 여기서 강제합니다.** provider 스키마에 조건 분기를
-    넣으면 `anyOf` 가 되고, 실측에서 모델이 한 분기에 고정되어 델타를 통째로 잃었습니다.
-    그래서 문법은 평평하게 두고 이 자리에서 막습니다 — 안 막으면 CLOSE 에 content 를 실어도
-    통과해서 투영이 조용히 버립니다.
-    """
+    """기존 후보에 대한 동작입니다. `mode` 와 `content` 의 관계를 검증합니다."""
 
     model_config = STRICT
 
@@ -262,8 +203,6 @@ class UpdateOutput(BaseModel):
 
     @model_validator(mode="after")
     def _validate(self) -> "UpdateOutput":
-        # **role 은 보지 않습니다.** 간선 라벨이지 노드의 유효조건이 아닙니다.
-        # `mode` 와 `content` 의 결합만 강제합니다 — 그것은 라벨이 아니라 구조입니다.
         if self.mode == "REPLACE":
             if self.content is None:
                 raise ValueError("REPLACE 는 content 가 있어야 합니다")
@@ -274,7 +213,7 @@ class UpdateOutput(BaseModel):
 
 
 class RawOutput(BaseModel):
-    """봉투입니다. 항목은 `JsonValue` 로 받아 하나씩 검증합니다 — 모듈 머리 참조."""
+    """출력 봉투입니다. 항목은 `JsonValue` 로 받아 하나씩 검증합니다."""
 
     model_config = STRICT
 
@@ -285,15 +224,11 @@ class RawOutput(BaseModel):
 
 @dataclass(frozen=True, slots=True)
 class Dropped:
-    """버린 항목입니다. **겨냥한 슬롯을 함께 들고 갑니다.**
-
-    슬롯이 없으면 "원래 명제를 지목했다가 버려졌다" 와 "새로 만들려다 버려졌다" 를 주기 기록에서
-    가를 수 없습니다.
-    """
+    """버린 항목입니다. 겨냥한 슬롯을 함께 듭니다."""
 
     raw: JsonValue
     target: int | None
-    """안전하게 읽어낼 수 있을 때의 슬롯 번호입니다. 못 읽으면 `None` 입니다."""
+    """읽어낼 수 있을 때의 슬롯 번호입니다. 못 읽으면 None 입니다."""
     answers: int | None
 
 
@@ -303,12 +238,11 @@ class Parsed:
     creates: tuple[CreateOutput, ...]
     updates: tuple[UpdateOutput, ...]
     dropped: tuple[Dropped, ...]
-    """계약을 어겨 버린 항목입니다. 조용히 사라지지 않고 `SCHEMA_INVALID` 로 셉니다."""
+    """계약을 어겨 버린 항목입니다. `SCHEMA_INVALID` 로 셉니다."""
 
     @property
     def count(self) -> int:
-        """모델이 낸 항목 수입니다. **버린 것도 셉니다** — 포화 판정이 이것으로 갑니다.
-        7개 내고 하나가 어긋났을 때 6으로 세면 상한에 닿았다는 신호가 사라집니다."""
+        """모델이 낸 항목 수입니다. 버린 것도 셉니다."""
         return len(self.creates) + len(self.updates) + len(self.dropped)
 
 
@@ -319,7 +253,11 @@ _UPDATE: TypeAdapter[UpdateOutput] = TypeAdapter(UpdateOutput)
 
 
 def _slot(item: JsonValue, field: str) -> int | None:
-    """버린 항목에서도 슬롯을 읽어봅니다. 모양이 깨져 있으면 `None` 입니다."""
+    """버린 항목에서 슬롯을 읽습니다.
+
+    Returns:
+        모양이 깨져 있으면 None 입니다.
+    """
     if isinstance(item, dict):
         value = item.get(field)
         if isinstance(value, int) and not isinstance(value, bool):
@@ -328,12 +266,9 @@ def _slot(item: JsonValue, field: str) -> int | None:
 
 
 def parse_output(raw: RawOutput) -> Parsed:
-    """항목을 하나씩 검증합니다. 어긴 것만 버리고 나머지는 삽니다.
+    """출력 항목을 하나씩 검증합니다. 어긴 것만 버리고 나머지는 살립니다.
 
-    **다만 같은 질문을 가리키는 `creates` 는 한 덩어리입니다.** 둘이 함께 있어야 답이
-    완전한데 하나가 버려지면, 남은 하나로 질문이 닫혀 **부분 답으로 영구히 닫힙니다.**
-    drop 은 watermark 가 전진하므로 되돌릴 수 없습니다. 그래서 그 무리는 통째로 버립니다 —
-    질문은 열린 채로 남고 다음 cycle 이 다시 볼 수 있습니다.
+    같은 질문을 가리키는 `creates` 는 한 덩어리로 보고, 하나가 버려지면 통째로 버립니다.
     """
     dropped: list[Dropped] = []
 
@@ -349,7 +284,6 @@ def parse_output(raw: RawOutput) -> Parsed:
     creates = kept(_CREATE, raw.creates)
     updates = kept(_UPDATE, raw.updates)
 
-    # 답 하나가 버려진 질문은 나머지 답도 함께 버립니다.
     broken = {item.answers for item in dropped if item.answers is not None}
     if broken:
         survivors: list[CreateOutput] = []

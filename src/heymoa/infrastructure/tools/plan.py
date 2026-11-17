@@ -1,8 +1,4 @@
-"""오케스트레이터의 계획 도구(`plan_write`, 계약 이름 `plan.write`) 선언입니다. 실행은 계획 갈래가 하고, 여기는 모양과 단계 줄만 갖습니다.
-
-스키마는 strict 라 칸은 provider 가 맞춥니다. enum 칸 옆에 설명을 달면 strict 스키마가 400 으로 깨져서,
-enum 의 뜻은 object 설명에 둡니다.
-"""
+"""오케스트레이터의 계획 도구(`plan_write`, 계약 이름 `plan.write`) 선언입니다. 실행은 계획 갈래가 합니다."""
 
 from collections.abc import Mapping, Sequence
 from typing import Any, Literal
@@ -81,22 +77,19 @@ class Plan(BaseModel):
 
 
 def plan_tool() -> dict[str, Any]:
-    """오케스트레이터에게 바인딩할 계획 도구입니다."""
+    """오케스트레이터에게 바인딩할 계획 도구를 strict 스키마로 만듭니다."""
     tool = convert_to_openai_tool(Plan, strict=True)
     tool["function"]["name"] = WRITE_PLAN
     return tool
 
 
 def circled(at: int) -> str:
-    """할 일 순번 표시입니다. ①부터 ⑳까지이고 그 뒤는 숫자입니다."""
+    """할 일 순번 표시를 돌려줍니다. ①부터 ⑳까지이고 그 뒤는 숫자입니다."""
     return chr(0x2460 + at) if 0 <= at < 20 else f"({at + 1})"
 
 
 def _summarize(args: Mapping[str, Any]) -> str:
-    """단계 줄 한 줄입니다. 예: 계획 · 할 일 2개.
-
-    계약상 단계 줄은 한 줄이라 목록은 싣지 않습니다. 할 일 목록은 진행 줄이 마크다운 번호 목록으로 냅니다(`plan_lines`).
-    """
+    """단계 줄 한 줄을 만듭니다. 예: 계획 · 할 일 2개."""
     todos = args.get("todos")
     count = sum(isinstance(each, dict) for each in todos) if isinstance(todos, list) else 0
     return (
@@ -109,18 +102,18 @@ def _summarize(args: Mapping[str, Any]) -> str:
 def plan_lines(
     todos: Sequence[Mapping[str, Any]], *, phrases: Mapping[str, str] | None = None
 ) -> str:
-    """할 일 목록을 마크다운 번호 목록으로 씁니다. 완료 줄(`1. 완료 — …`)과 같은 번호입니다."""
+    """할 일 목록을 마크다운 번호 목록으로 씁니다."""
     return "\n".join(
         f"{at}. {todo_name(each, phrases=phrases)}" for at, each in enumerate(todos, start=1)
     )
 
 
 UNTITLED = "할 일"
-"""사용자용 한 줄이 없는 할 일입니다. 탐색 agent 에게 준 `goal` 은 화면에 싣지 않습니다."""
+"""사용자용 한 줄이 없는 할 일의 이름입니다."""
 
 
 def todo_name(todo: Mapping[str, Any], *, phrases: Mapping[str, str] | None = None) -> str:
-    """할 일이 화면에 서는 이름입니다. 계획 카드와 완료 줄이 같은 이름·같은 번호로 서게 둘이 함께 씁니다."""
+    """할 일이 화면에 서는 이름을 돌려줍니다. 계획 카드와 완료 줄이 같이 씁니다."""
     return to_one_line(todo.get("headline")) or (phrases or {}).get(
         "code/chat/card/untitled", UNTITLED
     )

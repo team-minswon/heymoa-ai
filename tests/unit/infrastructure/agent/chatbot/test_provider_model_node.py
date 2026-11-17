@@ -15,12 +15,12 @@ from heymoa.application.dto.credentials import ToolCredentialsDto
 from heymoa.application.policies.chat import IntentSpec, ProviderSpec
 from heymoa.application.policies.nodes import Effort
 from heymoa.domain.entities.chat import ChatTurn
+from heymoa.infrastructure.agent.chatbot.graph_state import HANDOFF, PROVIDER_MESSAGES, TURN_CONTENT
 from heymoa.infrastructure.agent.chatbot.providers.nodes.model import build_model_node
-from heymoa.infrastructure.agent.chatbot.state import HANDOFF, PROVIDER_MESSAGES, TURN_CONTENT
-from heymoa.infrastructure.llm.prompts import StaticPrompts
+from heymoa.infrastructure.llm.prompts.source import StaticPrompts
 from heymoa.infrastructure.observability import CHAT, TurnMetrics
-from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.tools.catalog import ToolCatalog
+from heymoa.infrastructure.turn_context import AgentContext
 from tests.factories.chat import turn_reads
 from tests.factories.policies import tool_deps
 

@@ -1,8 +1,4 @@
-"""이슈 검색·생성·수정 도구. 고치기 사슬은 `search_issues` → `update_issue`입니다.
-
-GraphQL 문서와 변수 판정은 `external/linear/issues.py`에 있습니다. 여기 있는 것은
-모델에게 보이는 선언, 결과 렌더, 승인 카드입니다.
-"""
+"""Linear 이슈 검색·생성·수정 도구의 선언, 결과 렌더, 승인 카드입니다."""
 
 import hashlib
 import json
@@ -16,7 +12,6 @@ from langchain_core.tools import BaseTool
 from heymoa.infrastructure.external.http import FailureError
 from heymoa.infrastructure.external.linear import CREDENTIAL, issues, options
 from heymoa.infrastructure.external.linear.client import has_more, nodes
-from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.tools.boundary import ToolReturn, external_tool
 from heymoa.infrastructure.tools.card_texts import card_text
 from heymoa.infrastructure.tools.catalog import ToolDeps
@@ -24,6 +19,7 @@ from heymoa.infrastructure.tools.heymoa.cards import BEFORE, NAMED
 from heymoa.infrastructure.tools.heymoa.names import short_name
 from heymoa.infrastructure.tools.result import failed_with, succeeded_with
 from heymoa.infrastructure.tools.spec import to_one_line
+from heymoa.infrastructure.turn_context import AgentContext
 
 __all__ = [
     "build_create_issue",
@@ -49,8 +45,7 @@ LABELS_TRUNCATED = (
     " 보내면 여기 안 적힌 라벨이 지워집니다."
     " 라벨을 바꿔야 하면 사용자에게 Linear에서 직접 바꿔 달라고 안내해 주세요."
 )
-"""상한을 올리는 것으로는 못 막습니다. `labelIds`가 교체 시맨틱이라 못 본 라벨이
-하나라도 있으면 "전체 목록"이 전체가 아닙니다. 그래서 경고가 아니라 금지로 씁니다."""
+"""라벨 목록이 잘렸을 때 모델에게 `label_ids` 를 보내지 말라고 알리는 문장입니다."""
 
 
 def build_search_issues(deps: ToolDeps) -> BaseTool:
@@ -85,12 +80,7 @@ def build_search_issues(deps: ToolDeps) -> BaseTool:
 def _replay_key(
     chat_id: str, team_id: str, title: str, description: str, fields: Mapping[str, Any]
 ) -> str:
-    """같은 채팅의 같은 내용은 같은 키입니다. 호출 id 로 만들면 끊긴 쓰기를 사용자가 재승인할 때
-    모델이 새 호출을 내서 키가 달라지고, Linear 가 거절하지 않아 이슈가 둘 생깁니다.
-
-    같은 채팅에서 내용이 똑같은 이슈를 일부러 두 번 만들 수는 없습니다. 모델이 사용자에게 알리고,
-    내용을 바꾸면 만들어집니다.
-    """
+    """이슈 생성의 멱등 키를 만듭니다. 같은 채팅의 같은 내용은 같은 키입니다."""
     content = json.dumps(
         [team_id, title, description, dict(fields)], sort_keys=True, ensure_ascii=False
     )
@@ -214,9 +204,7 @@ def build_update_issue(deps: ToolDeps) -> BaseTool:
 
 
 def summarize_search_issues(args: Mapping[str, Any]) -> str:
-    """★ **시제를 안 씁니다.** 이 한 줄은 도는 동안과 끝난 뒤 **양쪽에서** 그대로 서 있습니다
-    (`tool_call_result` 는 조회 결과 본문을 안 싣습니다). 「…하는 중」이면 체크 표시가 붙은
-    완료된 줄에 「검색 중」이 남습니다. 도는지 끝났는지는 web 의 빛과 점이 말합니다."""
+    """단계 줄 한 줄을 만듭니다. 시제는 쓰지 않습니다."""
     term = to_one_line(args.get("term"))
     return (
         f'{card_text("code/chat/card/linear-search", "Linear 이슈 검색")} · "{term}"'
@@ -250,14 +238,12 @@ def summarize_update_issue(args: Mapping[str, Any]) -> str:
 
 
 def _summary(what: str, parts: list[str]) -> str:
-    """★ **계약 이름을 안 쓴다.** 이 줄은 승인 카드의 「무엇을 승인하나」다 — 사람에게
-    동의를 구하는 자리에 `linear.create_issue` 같은 함수 이름이 서 있으면 안 된다.
-    조회 도구의 한 줄과 같은 모양(이름 · 무엇)으로 맞춘다."""
+    """승인 카드 한 줄을 만듭니다. 계약 이름은 쓰지 않습니다."""
     return f"{what} · {', '.join(parts)}" if parts else what
 
 
 def _priority_error(priority: int) -> str | None:
-    """범위 밖 값을 조용히 버리면 부분 실패가 성공으로 보입니다. HTTP 호출 전에 봅니다."""
+    """`priority` 가 범위 밖이면 오류 문장을 돌려줍니다."""
     if priority == issues.UNCHANGED or 0 <= priority <= 4:
         return None
     return (
@@ -266,11 +252,7 @@ def _priority_error(priority: int) -> str | None:
 
 
 def _label_text(node: dict[str, Any]) -> str:
-    """라벨을 `이름 · id: <id>` 모양으로 씁니다.
-
-    `labelIds`가 교체 시맨틱이라 모델이 전체 목록을 다시 보내야 하고, id가 없으면
-    이름을 보내서 거절당합니다. 뒤가 남았으면 그 사실까지 반드시 씁니다.
-    """
+    """라벨을 `이름 · id: <id>` 모양으로 씁니다. 목록이 잘렸으면 그 사실도 씁니다."""
     found = nodes(node, "labels")
     listed = ", ".join(f"{n['name']} · id: {n['id']}" for n in found) if found else "없음"
     return listed + LABELS_TRUNCATED if has_more(node, "labels") else listed
@@ -284,12 +266,7 @@ def _issue_line(node: dict[str, Any]) -> str:
 
 
 def _write_success(issue: dict[str, Any], verb: str, *, template: str | None = None) -> ToolReturn:
-    """생성·수정 성공을 만듭니다.
-
-    `url`·`identifier`가 없거나 문자열이 아니어도 성공은 성공입니다. 이 시점엔
-    쓰기가 이미 반영된 뒤라, 응답 모양 하나로 실패로 뒤집으면 모델이 같은 쓰기를
-    다시 보내 이슈가 둘이 됩니다. 빠진 것만 빼고 알립니다.
-    """
+    """생성·수정 성공 결과를 만듭니다. `url`·`identifier` 가 없어도 성공으로 둡니다."""
     identifier = issue.get("identifier")
     url = issue.get("url")
     link = url if isinstance(url, str) else None
@@ -304,15 +281,11 @@ def _write_success(issue: dict[str, Any], verb: str, *, template: str | None = N
     return succeeded_with(text + f": {link}" if link else text, url=link)
 
 
-# 승인 카드 ----------------------------------------------------------------------------------------
-# 모델 인자는 전부 id 라 카드 전에 팀·담당·상태·프로젝트·라벨의 이름과 고칠 이슈의 지금 값을 읽습니다.
-# 이름은 보여 주기 위한 것이라 못 읽어도 쓰기를 막지 않습니다 — 못 읽은 칸은 「지정」으로 섭니다.
-
 _PRIORITY_NAMES = {0: "없음", 1: "긴급", 2: "높음", 3: "보통", 4: "낮음"}
 
 
 async def read_issue(args: Mapping[str, Any], deps: ToolDeps, context: AgentContext) -> Any:
-    """고칠 이슈의 지금 값입니다. 못 읽으면 빈 값이고, 카드는 새 값만 적습니다."""
+    """고칠 이슈의 지금 값을 읽습니다. 못 읽으면 빈 값입니다."""
     issue_id = args.get("issue_id")
     if not isinstance(issue_id, str) or not issue_id:
         return {}
@@ -327,7 +300,7 @@ async def read_issue(args: Mapping[str, Any], deps: ToolDeps, context: AgentCont
 async def read_names(
     args: Mapping[str, Any], before: Any, deps: ToolDeps, context: AgentContext
 ) -> dict[str, str]:
-    """팀과 그 팀의 담당·상태·프로젝트·라벨 id → 이름입니다. 못 읽은 것은 빠집니다."""
+    """팀과 그 팀의 담당·상태·프로젝트·라벨 id 의 이름을 읽습니다. 못 읽은 것은 빠집니다."""
     current = before if isinstance(before, Mapping) else {}
     team = current.get("team")
     team_id = args.get("team_id") or (team.get("id") if isinstance(team, Mapping) else None)
@@ -370,7 +343,7 @@ def card_create_issue(args: Mapping[str, Any]) -> dict[str, Any] | None:
 
 
 def card_update_issue(args: Mapping[str, Any]) -> dict[str, Any] | None:
-    """바꾸는 칸마다 지금 값 → 새 값입니다. 지금 값을 못 읽었으면 새 값만 적습니다."""
+    """이슈 수정의 승인 카드를 만듭니다. 바꾸는 칸마다 지금 값 → 새 값을 적고, 지금 값을 못 읽었으면 새 값만 적습니다."""
     if NAMED not in args:
         return None
     given = args.get(BEFORE)
@@ -404,14 +377,14 @@ def _card(
 
 
 def issue_name(current: Any) -> str:
-    """「APP-12 로그인 버그」 꼴의 이름입니다. 못 읽었으면 빈 글입니다."""
+    """「APP-12 로그인 버그」 꼴의 이름을 만듭니다. 못 읽었으면 빈 문자열입니다."""
     if not isinstance(current, Mapping):
         return ""
     return to_one_line(f"{current.get('identifier') or ''} {current.get('title') or ''}")
 
 
 def _current(issue: Mapping[str, Any], variable: str) -> Any:
-    """이슈의 지금 값을 보낼 변수와 같은 모양(id·값)으로 꺼냅니다."""
+    """이슈의 지금 값을 요청 변수와 같은 모양(id·값)으로 꺼냅니다."""
     nested = {"assigneeId": "assignee", "stateId": "state", "projectId": "project"}
     if variable in nested:
         node = issue.get(nested[variable])

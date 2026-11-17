@@ -36,11 +36,22 @@ from heymoa.application.interfaces.live.judge import PropositionJudge
 from heymoa.application.interfaces.live.payloads import ApplyRequestWriter
 from heymoa.application.interfaces.live.runs import LiveRuns
 from heymoa.application.interfaces.live.source import LiveSource
-from heymoa.application.interfaces.proposal_index import EmbeddingFillDto, ProposalIndexWriter
-from heymoa.application.interfaces.transcript_units import BatchUnitDto, TranscriptUnitRepository
+from heymoa.application.interfaces.search.proposal_index import (
+    EmbeddingFillDto,
+    ProposalIndexWriter,
+)
+from heymoa.application.interfaces.search.transcript_units import (
+    BatchUnitDto,
+    TranscriptUnitRepository,
+)
 from heymoa.application.policies.judgement import JudgementPolicy
 from heymoa.application.policies.runtime import BatchGatePolicy
-from heymoa.application.services.live_dispatch import LiveDispatchService
+from heymoa.application.services.live_dispatch import (
+    DispatchClocks,
+    DispatchPolicy,
+    DispatchPorts,
+    LiveDispatchService,
+)
 from heymoa.application.services.live_dispatch.live_index_service import LiveIndexService
 from heymoa.domain.value_objects.live_dispatch import ApplyStatus
 from heymoa.infrastructure.llm.tokenizer import TiktokenCodec
@@ -321,27 +332,33 @@ async def replay_through_lane(
     lane = load_policies().lane
     runs = _Runs(meeting, ledger, writer, recorder)
     service = LiveDispatchService(
-        _Source(meeting),
-        runs,
-        classifier,
-        writer,
-        repository,
-        TiktokenCodec(),
-        units or _NoUnits(),
-        index or _NoIndex(),
-        judge=judge,
-        judgement=judgement or load_policies().live.judge,
-        deleted_notes=Deleted(),
-        clock=lambda: meeting.now,
-        monotonic=time.perf_counter,
-        lane=lane,
-        gate=BatchGatePolicy(
-            token_threshold=token_threshold,
-            time_threshold_seconds=time_threshold_seconds,
-            quiet_seconds=quiet_seconds,
+        DispatchPorts(
+            _Source(meeting),
+            runs,
+            classifier,
+            writer,
+            repository,
+            TiktokenCodec(),
+            units or _NoUnits(),
+            index or _NoIndex(),
+            Deleted(),
+            judge=judge,
         ),
-        max_concurrency=1,
-        context_lines=load_policies().live.max_context_segments,
+        DispatchPolicy(
+            lane.model_copy(
+                update={
+                    "gate": BatchGatePolicy(
+                        token_threshold=token_threshold,
+                        time_threshold_seconds=time_threshold_seconds,
+                        quiet_seconds=quiet_seconds,
+                    ),
+                    "max_concurrency": 1,
+                }
+            ),
+            judgement or load_policies().live.judge,
+            load_policies().live.max_context_segments,
+        ),
+        DispatchClocks(clock=lambda: meeting.now, monotonic=time.perf_counter),
     )
     poll = timedelta(seconds=lane.poll_interval_seconds)
     # 운영처럼 색인 작업은 cycle 밖에서 제 주기로 돕니다. 색인 대역이면 할 일이 없습니다.

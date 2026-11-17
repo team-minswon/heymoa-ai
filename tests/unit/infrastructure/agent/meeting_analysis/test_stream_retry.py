@@ -16,9 +16,9 @@ from heymoa.application.dto.meeting_analysis.assignment import AssignmentDraftsD
 from heymoa.application.dto.meeting_analysis.input import MeetingInputDto
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.meeting_analysis import MeetingModelBlockedError
-from heymoa.infrastructure.agent.analysis.meeting import LangChainMeetingGenerator
-from heymoa.infrastructure.llm.failures import GatewayStreamStoppedError
-from heymoa.infrastructure.llm.prompts import StaticPrompts
+from heymoa.infrastructure.agent.analysis.meeting import build_meeting_models
+from heymoa.infrastructure.llm.gateway.failures import GatewayStreamStoppedError
+from heymoa.infrastructure.llm.prompts.source import StaticPrompts
 from heymoa.infrastructure.llm.registry import ModelRegistry
 from heymoa.infrastructure.policies.loading import load_policies
 from heymoa.infrastructure.rendering.meeting_summary import SummaryPhrases
@@ -114,13 +114,15 @@ async def _call(gateway: Gateway, meeting: MeetingInputDto) -> AssignmentDraftsD
             providers=("openai",),
             http_client=client,
         )
-        generator = LangChainMeetingGenerator(
+        generator = build_meeting_models(
             policies.meeting_analysis.model_copy(update={"retry": retry}),
             models,
             StaticPrompts(policies.prompt_fallbacks),
             summary=SummaryPhrases.from_phrases(policies.phrases, policies.language),
         )
-        return await generator.generate_assignments(assignments_call(meeting), Tsid(401))
+        return await generator.assignments.generate_assignments(
+            assignments_call(meeting), Tsid(401)
+        )
 
 
 @pytest.mark.parametrize("broken", ["empty", "truncated", "incomplete"])

@@ -11,13 +11,13 @@ from langchain_core.messages import AIMessage, ToolMessage
 from langgraph.graph import START, StateGraph
 from langgraph.prebuilt import ToolNode
 
-from heymoa.infrastructure.agent.chatbot.state import PROVIDER_MESSAGES, ProviderState
+from heymoa.infrastructure.agent.chatbot.graph_state import PROVIDER_MESSAGES, ProviderState
 from heymoa.infrastructure.agent.chatbot.tool_output import normalize_output
-from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.server.agent_api import AgentApi
 from heymoa.infrastructure.tools import default_catalog
 from heymoa.infrastructure.tools.heymoa import tool_specs
 from heymoa.infrastructure.tools.result import ToolResult
+from heymoa.infrastructure.turn_context import AgentContext
 from tests.factories.chat import context
 from tests.factories.policies import RENDERING, tool_deps
 from tests.unit.infrastructure.tools.test_heymoa_reads import PROJECT, _read
@@ -138,7 +138,7 @@ async def test_목록에서_등록한_K로_원본과_독립_페이지를_같은_
             turn=replace(ctx.turn, requested_by_user_id="0HZX2K7M9Q4AC", turn_id="0K9GVJT2C4Q2A"),
         )
         ctx.references.projects.label_of(PROJECT)
-        graph = _graph(AgentApi(client, "token", None))
+        graph = _graph(AgentApi(client, None))
         first = await _call(
             graph, ctx, "workspace_project_knowledge", {"project": "P1", "limit": 1}
         )
@@ -247,7 +247,7 @@ async def test_원본_HTTP_취소는_실패_페이지나_추가_조회로_바꾸
     async with httpx.AsyncClient(
         base_url="http://server", transport=httpx.MockTransport(handle)
     ) as client:
-        graph, ctx = _graph(AgentApi(client, "token", None)), context()
+        graph, ctx = _graph(AgentApi(client, None)), context()
         ctx.references.projects.label_of(PROJECT)
         pending = asyncio.create_task(
             _call(graph, ctx, "workspace_project_item", {"project": "P1", "item": ITEM})

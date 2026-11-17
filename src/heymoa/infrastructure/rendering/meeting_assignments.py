@@ -1,7 +1,4 @@
-"""담당·기한 판정에 모델이 받는 것입니다. 할 일마다 인용 발화와 앞뒤 창을 가리키고, 창 안의 발화만 싣습니다.
-
-할 일 번호는 할 일 표(`T1`…)의 숫자이고, 발화·화자 번호는 회의 전체의 번호입니다.
-"""
+"""담당·기한 판정에 모델이 받는 입력입니다. 할 일마다 인용 발화와 앞뒤 창을 가리키고 창 안의 발화만 싣습니다."""
 
 import json
 from typing import Any
@@ -9,7 +6,7 @@ from typing import Any
 from heymoa.application.dto.meeting_analysis.assignment import AssignmentInputDto
 from heymoa.application.dto.meeting_analysis.input import MeetingProposalDto, ProposalReferenceDto
 from heymoa.application.services.meeting_analysis.references import proposal_tables
-from heymoa.domain.value_objects.proposal import ProposalKind
+from heymoa.domain.value_objects.proposals.proposal import ProposalKind
 from heymoa.infrastructure.rendering.meeting_transcript import (
     render_participants,
     render_speakers,

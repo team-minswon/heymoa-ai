@@ -8,7 +8,6 @@ from heymoa.domain.value_objects.live_dispatch import AttemptStatus, is_waiting
 __all__ = ["AnalysisAttemptDto", "AnalysisProgressDto"]
 
 
-# 준비 판단에 필요한 진행·시도 사실만 함께 읽습니다. 모델 입력과 payload는 가져오지 않습니다.
 @dataclass(frozen=True, slots=True)
 class AnalysisAttemptDto:
     run_id: Tsid
@@ -17,7 +16,7 @@ class AnalysisAttemptDto:
     to_sequence: int
     status: AttemptStatus
     next_attempt_at: datetime | None = None
-    """대기 칸의 구간을 다시 들 시각입니다. 있으면 폴링이 이 구간을 다시 들 예정입니다."""
+    """대기 중인 구간을 다시 들 시각입니다. 값이 있으면 폴링이 이 시각에 구간을 다시 듭니다."""
 
     @property
     def is_waiting(self) -> bool:

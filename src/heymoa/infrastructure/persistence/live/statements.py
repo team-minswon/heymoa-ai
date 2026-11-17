@@ -1,4 +1,4 @@
-"""진행 행 · 시도 행을 세우는 upsert 문장입니다. 여러 저장소가 같은 문장으로 진행 행을 먼저 세웁니다."""
+"""진행 행과 시도 행을 세우는 upsert 문장입니다."""
 
 from datetime import datetime
 
@@ -83,7 +83,7 @@ def ensure_progress_statement(note_id: Tsid) -> Insert:
 def open_attempt_statement(
     attempt: AttemptDto, started_at: datetime
 ) -> ReturningInsert[tuple[Tsid]]:
-    """시도를 엽니다. 회의에 이미 열린 시도가 있으면(`ix_live_context_attempts_open`) 아무것도 안 넣습니다."""
+    """시도를 엽니다. 회의에 이미 열린 시도가 있으면 아무것도 넣지 않습니다."""
     return (
         insert(LiveAttemptRecord)
         .values(

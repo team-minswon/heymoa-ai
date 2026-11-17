@@ -15,4 +15,4 @@ class TokenCodec(ABC):
 
     @abstractmethod
     def longest_suffix(self, text: str, limit: int) -> tuple[str, int]:
-        """Code point 경계에서 limit에 들어오는 가장 긴 suffix와 시작 offset을 반환합니다."""
+        """code point 경계에서 `limit` 안에 드는 가장 긴 suffix 와 그 시작 offset 을 돌려줍니다."""

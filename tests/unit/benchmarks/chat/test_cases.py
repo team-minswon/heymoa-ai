@@ -3,7 +3,7 @@
 import pytest
 
 from benchmarks.chat.cases import build_case
-from heymoa.domain.value_objects.approval import ApprovalDecision
+from heymoa.domain.value_objects.chat.approval import ApprovalDecision
 
 
 def _case(**fields: object) -> dict[str, object]:

@@ -1,8 +1,7 @@
-"""회의 중 연결(안건 ∥ 관계)을 할 차례인 회의를 주기로 집어, 회의마다 한 태스크만 돌리게 합니다(APP-924).
+"""회의 중 연결(안건 ∥ 관계)을 할 차례인 회의를 주기마다 골라, 회의마다 한 태스크만 돌립니다.
 
-회의마다 담당을 한 번 잡고, 할 차례인 thread 를 병렬로 돌린 뒤 놓습니다. 한 thread 가 실패해도 다른 thread 는
-끝까지 돕니다. 다시 할 실패가 있으면 담당을 쥔 채 돌아가, 만료가 곧 다시 시도까지의 간격이 됩니다. end 가 찍힌
-회의는 주기와 무관하게 남은 구간을 마무리하고 두 thread 를 지웁니다.
+회의마다 담당을 한 번 잡고, 할 차례인 thread 를 병렬로 돌린 뒤 놓습니다. end 가 찍힌 회의는
+남은 구간을 마무리하고 두 thread 를 지웁니다.
 """
 
 import asyncio
@@ -13,11 +12,14 @@ from dataclasses import dataclass
 from functools import partial
 from typing import Any
 
+import anyio
+
 from heymoa.application.dto.agendas import DueNoteDto, LinkRunDto
 from heymoa.application.identifiers.tsid import Tsid, new_tsid
 from heymoa.application.interfaces.agendas import LinkQueue, LinkStepError, LinkThreads
 from heymoa.application.policies.agendas import AgendaSettlePolicy
 from heymoa.application.services.run_claims import let_go
+from heymoa.application.services.task_groups import unwrap_error
 
 __all__ = ["LinkTickReport", "LiveLinkService", "ThreadRunReport"]
 
@@ -31,7 +33,7 @@ _NOTES_PER_TICK = 8
 
 @dataclass(frozen=True, slots=True)
 class ThreadRunReport:
-    """thread 하나를 한 번 돌린 결과입니다. 관측이 thread 별로 어디서 멈췄는지를 가릅니다."""
+    """thread 하나를 한 번 돌린 결과입니다."""
 
     thread: str
     """`agenda` · `relation`."""
@@ -48,7 +50,7 @@ class ThreadRunReport:
     """다시 할 실패가 난 걸음입니다. 호출(settle·link)과 적용(apply)을 가릅니다."""
 
     def is_unfinished(self) -> bool:
-        """이번 구간을 끝내지 못했나입니다. 그러면 회의 끝 마무리와 담당 놓기를 하지 않습니다."""
+        """이번 구간을 끝내지 못했는지 봅니다. 그러면 회의 끝 마무리와 담당 놓기를 하지 않습니다."""
         return self.error_type is not None or self.lost_claim
 
 
@@ -79,10 +81,9 @@ class LiveLinkService:
         *,
         relations_enabled: bool = True,
     ) -> None:
-        """
-        Args:
-            relations_enabled: 관계 스위치(`LIVE_RELATIONS_ENABLED`)입니다. 꺼지면 회의 끝에서도 관계 thread 를
-                돌리지 않습니다.
+        """Args:
+        relations_enabled: 관계 스위치(`LIVE_RELATIONS_ENABLED`)입니다. 꺼지면 회의 끝에서도 관계 thread 를
+            돌리지 않습니다.
         """
         self._queue = queue
         self._threads = threads
@@ -112,13 +113,11 @@ class LiveLinkService:
         try:
             if not await self._queue.claim(note.note_id, owner, self._policy.lease_seconds):
                 return _Outcome()
-        except Exception as error:  # noqa: BLE001 — 회의 하나의 실패가 같은 tick 의 다른 회의를 막지 않습니다
+        except Exception as error:  # noqa: BLE001
             return _Outcome(failures=(f"claim:{type(error).__name__}",))
         try:
             return await self._link_claimed(note, owner)
         except asyncio.CancelledError:
-            # 종료로 끊겼습니다. 놓지 않으면 다음 태스크가 `lease_seconds` 를 기다립니다. 끊긴 쪽이 뒤늦게 남기는
-            # checkpoint 기록은 담당 확인(`link_fence`)이 거절하므로 바로 놓아도 넘겨받은 쪽과 겹치지 않습니다.
             await let_go(partial(self._queue.unclaim, note.note_id, owner), note.note_id)
             raise
 
@@ -137,15 +136,15 @@ class LiveLinkService:
         return _Outcome(runs, closed, failures)
 
     async def _run_due(self, note: DueNoteDto, owner: Tsid) -> tuple[ThreadRunReport, ...]:
-        """할 차례인 thread 를 함께 돌립니다. 한 thread 의 실패는 그 thread 의 보고로 남고 다른 thread 를 끊지 않습니다.
-
-        task group 이라 바깥 취소가 오면 두 thread 가 함께 취소되고, checkpoint 저장기의 기록 구간이 그대로 듣습니다.
-        """
+        """할 차례인 thread 를 함께 돌립니다. 한 thread 의 실패는 그 thread 의 보고로 남습니다."""
         due = self._due_runs(note)
         reports: dict[str, ThreadRunReport] = {}
-        async with asyncio.TaskGroup() as group:
-            for name, (run, lag) in due.items():
-                group.create_task(self._attempt(name, lag, run(note, owner), reports))
+        try:
+            async with anyio.create_task_group() as group:
+                for name, (run, lag) in due.items():
+                    group.start_soon(self._attempt, name, lag, run(note, owner), reports)
+        except BaseExceptionGroup as grouped:
+            raise unwrap_error(grouped) from None
         return tuple(reports[name] for name in due)
 
     async def _attempt(
@@ -162,7 +161,7 @@ class LiveLinkService:
                 name, lag, error_type=error.error_type, failed_step=error.step
             )
             return
-        except Exception as error:  # noqa: BLE001 — 한 thread 의 실패가 다른 thread 를 끊지 않습니다
+        except Exception as error:  # noqa: BLE001
             reports[name] = ThreadRunReport(name, lag, error_type=type(error).__name__)
             return
         reports[name] = ThreadRunReport(
@@ -170,7 +169,7 @@ class LiveLinkService:
         )
 
     def _due_runs(self, note: DueNoteDto) -> dict[str, tuple[_Run, int]]:
-        """할 차례인 thread 의 실행과 그 뒤처진 묶음 수입니다. 안건과 관계는 서로를 기다리지 않습니다."""
+        """할 차례인 thread 의 실행과 뒤처진 묶음 수를 고릅니다."""
         policy = self._policy
         due: dict[str, tuple[_Run, int]] = {}
         if note.is_agenda_due(policy.every_batches):
@@ -182,36 +181,39 @@ class LiveLinkService:
         return due
 
     async def _close(self, note_id: Tsid) -> str | None:
-        """끝난 회의의 마무리를 남기고 두 thread 를 지웁니다. 실패하면 오류 종류입니다.
+        """끝난 회의의 마무리를 남긴 뒤 두 thread 를 지웁니다.
 
-        마무리를 먼저 남깁니다. thread 를 먼저 지운 뒤 마무리 기록이 실패하면 다음 tick 이 같은 회의를 다시 골라
-        끝 안건 호출과 쓰기를 되풀이합니다.
+        Returns:
+            실패했으면 오류 종류, 아니면 `None` 입니다.
         """
         try:
             await self._queue.mark_closed(note_id)
-        except Exception as error:  # noqa: BLE001 — 마무리 실패는 다음 tick 이 다시 합니다
+        except Exception as error:  # noqa: BLE001
             logger.exception("회의 끝 연결 마무리 실패: note_id=%s", note_id)
             return type(error).__name__
         try:
             await self._threads.delete_threads(note_id)
-        except Exception as error:  # noqa: BLE001 — 닫힌 회의는 다시 고르지 않으므로 지우지 못한 checkpoint 만 남습니다
-            # ponytail: 남은 checkpoint 는 노트 삭제 때만 지워집니다. 쌓이면 닫힌 회의를 훑는 정리를 더합니다
+        except Exception as error:  # noqa: BLE001
             logger.exception("회의 끝 연결 thread 삭제 실패: note_id=%s", note_id)
             return type(error).__name__
         return None
 
     async def _release(self, note_id: Tsid, owner: Tsid) -> str | None:
-        """담당을 놓습니다. 실패하면 오류 종류이고, 담당은 만료되면 다른 태스크가 넘겨받습니다."""
+        """담당을 놓습니다.
+
+        Returns:
+            실패했으면 오류 종류, 아니면 `None` 입니다.
+        """
         try:
             await self._queue.unclaim(note_id, owner)
-        except Exception as error:  # noqa: BLE001 — 담당은 만료되면 다른 태스크가 넘겨받습니다
+        except Exception as error:  # noqa: BLE001
             logger.exception("회의 중 연결 담당 놓기 실패: note_id=%s", note_id)
             return type(error).__name__
         return None
 
 
 async def _until_done[T](work: Coroutine[Any, Any, T]) -> T:
-    """취소가 와도 `work` 를 끝까지 기다린 뒤 취소를 올립니다. 담당을 못 놓으면 다음 인스턴스가 만료까지 기다립니다."""
+    """취소가 와도 `work` 를 끝까지 기다린 뒤 취소를 올립니다."""
     task = asyncio.ensure_future(work)
     try:
         return await asyncio.shield(task)

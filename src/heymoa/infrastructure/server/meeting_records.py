@@ -1,4 +1,4 @@
-"""server 의 회의록 항목 변경분을 읽습니다 (APP-1462)."""
+"""server 의 회의록 항목 변경분을 읽습니다."""
 
 import httpx
 
@@ -14,7 +14,7 @@ from heymoa.application.dto.project_knowledge import (
 )
 from heymoa.application.policies.runtime import ServerReadRetryPolicy
 from heymoa.infrastructure.server.knowledge_request import get_knowledge, reader_params
-from heymoa.infrastructure.server.schemas.meeting_record import MeetingRecordChangesBody
+from heymoa.infrastructure.server.schemas.meeting.record import MeetingRecordChangesBody
 
 __all__ = ["HttpMeetingRecords"]
 
@@ -23,11 +23,9 @@ class HttpMeetingRecords:
     def __init__(
         self,
         client: httpx.AsyncClient,
-        token: str,
         retry: ServerReadRetryPolicy | None = None,
     ) -> None:
         self._client = client
-        self._token = token
         self._retry = retry
 
     async def read_changes(
@@ -39,7 +37,6 @@ class HttpMeetingRecords:
             params["cursor"] = query.cursor
         body = await get_knowledge(
             self._client,
-            self._token,
             query.project_id,
             "changes",
             params,

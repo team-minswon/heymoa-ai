@@ -1,8 +1,4 @@
-"""탐색 agent 에 맡기는 위임 선언입니다. 오케스트레이터에게는 도구로 보이고, 실행은 탐색 agent 갈래가 합니다.
-
-선언의 함수는 불리지 않습니다 — 라우터가 이 이름의 호출을 탐색 agent 갈래로 보냅니다. 위임은 화면의 단계
-줄로 서지 않습니다. 에이전트를 부른 사실보다 탐색 agent 가 실제로 부르는 도구가 화면에 섭니다(APP-848).
-"""
+"""탐색 agent 에 맡기는 위임 선언입니다. 오케스트레이터에게는 도구로 보이고, 실행은 탐색 agent 갈래가 합니다."""
 
 from langchain_core.tools import BaseTool, StructuredTool
 from pydantic import BaseModel, Field
@@ -14,7 +10,7 @@ from heymoa.infrastructure.tools.spec import ToolSpec
 __all__ = ["SUFFIX", "contract_name", "label_of", "tool_specs"]
 
 SUFFIX = ".explore"
-"""탐색 agent 이름 뒤에 붙는 계약 이름 꼬리입니다. `meetings` → `meetings.explore` → 모델에게는 `meetings_explore`."""
+"""탐색 agent 이름 뒤에 붙는 계약 이름 꼬리입니다."""
 
 
 class _Delegation(BaseModel):
@@ -66,7 +62,7 @@ def contract_name(explorer: str) -> str:
 
 
 def label_of(explorer: str) -> str:
-    """단계 줄과 발견 머리에 쓰는 사람 말 이름입니다."""
+    """단계 줄과 발견 머리에 쓰는 사람 말 이름을 돌려줍니다."""
     return _LABELS.get(explorer, explorer)
 
 
@@ -94,7 +90,6 @@ def _spec(explorer: str, limits: RenderingLimits) -> ToolSpec:
         kind="read",
         credential=None,
         build=build,
-        # 발견은 탐색 agent 갈래가 바로 답으로 답니다. 이 상한은 그 길을 지나지 않습니다.
         max_chars=limits.tool_result_chars,
         step_line=False,
     )

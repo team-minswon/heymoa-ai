@@ -1,6 +1,6 @@
 import pytest
 
-from heymoa.domain.value_objects.relation_lifecycle import (
+from heymoa.domain.value_objects.relations.lifecycle import (
     Actor,
     RelationEdgeVo,
     RelationEventType,

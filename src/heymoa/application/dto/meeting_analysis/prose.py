@@ -1,8 +1,8 @@
-"""안건 핵심과 회의 정리의 모델 호출이 주고받는 값입니다. 근거 번호는 application에서 되돌립니다."""
+"""안건 핵심과 회의 정리의 모델 호출이 주고받는 값을 담습니다."""
 
 from dataclasses import dataclass
 
-from heymoa.domain.value_objects.proposal import ProposalKind
+from heymoa.domain.value_objects.proposals.proposal import ProposalKind
 
 __all__ = [
     "AgendaProseDraftDto",
@@ -18,7 +18,7 @@ class AgendaProseDraftDto:
     title: str
     summary: str
     proposals: tuple[int, ...]
-    """그 호출 입력 명제의 1 기반 번호입니다."""
+    """그 호출에 넣은 명제의 1 기반 번호입니다."""
 
 
 @dataclass(frozen=True, slots=True)

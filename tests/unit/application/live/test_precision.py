@@ -17,8 +17,8 @@ from heymoa.application.services.live.precision import (
     apply_judgements,
     select_precision_items,
 )
-from heymoa.domain.value_objects.change import CitationRole, DropReason, Operation
-from heymoa.domain.value_objects.proposal import ProposalKind
+from heymoa.domain.value_objects.proposals.change import CitationRole, DropReason, Operation
+from heymoa.domain.value_objects.proposals.proposal import ProposalKind
 
 LINE = UtteranceDto(parse_tsid("0K9GVJT2C4Q2C"), 1, "제가 금요일까지 정리할게요", None)
 POLICY = PrecisionJudgeSpec(

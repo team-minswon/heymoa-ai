@@ -20,6 +20,7 @@ from sqlalchemy import Column, MetaData, Table, Text, create_engine, func, selec
 
 from heymoa.infrastructure.agent.chatbot.builder import REJECTION_PROMPT
 from heymoa.infrastructure.policies.loading import load_policies
+from heymoa.presentation.dependencies import STATE_KEY
 from tests.doubles.assembly import FakeEmbeddings
 from tests.integration.conftest import (
     OUR_NOTE,
@@ -397,7 +398,7 @@ async def test_멈춰_선_적이_없으면_404이고_스트림에_아무것도_�
 
     async with app.router.lifespan_context(app):
         response = await _post(app, _approvals(STALE_APPROVAL_ID), _resume("APPROVED", turn_id))
-        await app.state.services.turns.drain()
+        await getattr(app.state, STATE_KEY).turns.drain()
         frames = await written_frames(app, turn_id)
 
     assert (response.status_code, frames) == (404, [])
@@ -683,7 +684,7 @@ async def test_승인된_외부_쓰기는_임대상실_뒤에도_완료되고_�
     from heymoa.infrastructure.observability.database import OtelTransactionMetrics
     from heymoa.infrastructure.persistence.checkpoints.checkpoint_saver import PgCheckpointSaver
     from heymoa.infrastructure.persistence.database.transaction_runner import TransactionRunner
-    from heymoa.infrastructure.persistence.turn_lock import writer_key
+    from heymoa.infrastructure.persistence.valkey.turn_lock import writer_key
     from tests.doubles import assembly
 
     policies = load_policies()
@@ -737,7 +738,7 @@ async def test_승인된_외부_쓰기는_임대상실_뒤에도_완료되고_�
                 while not leases[0].lost:  # noqa: ASYNC110 — 실제 Valkey renewal이 임대를 취소합니다.
                     await asyncio.sleep(0.01)
             release.set()
-            await app.state.services.turns.drain()
+            await getattr(app.state, STATE_KEY).turns.drain()
             context = CURRENT_TURN_LEASE.set(leases[0])
             try:
                 saver = PgCheckpointSaver(TransactionRunner(engine, OtelTransactionMetrics()))

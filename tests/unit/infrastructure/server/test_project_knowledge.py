@@ -16,8 +16,8 @@ from heymoa.application.dto.project_knowledge import (
     KnowledgeReadError,
 )
 from heymoa.application.identifiers.tsid import parse_tsid
-from heymoa.application.interfaces.project_knowledge import ProjectKnowledge
-from heymoa.domain.value_objects.proposal import ProposalKind
+from heymoa.application.interfaces.knowledge.project_knowledge import ProjectKnowledge
+from heymoa.domain.value_objects.proposals.proposal import ProposalKind
 from heymoa.infrastructure.server.project_knowledge import HttpProjectKnowledge
 
 FIXTURES = Path(__file__).resolve().parents[3] / "fixtures/project_knowledge"
@@ -44,7 +44,7 @@ async def test_kind_를_주면_목록_요청에_싣고_안_주면_싣지_않는�
     async with httpx.AsyncClient(
         base_url="https://server", transport=httpx.MockTransport(respond)
     ) as client:
-        reader = HttpProjectKnowledge(client, "internal-test")
+        reader = HttpProjectKnowledge(client)
         await reader.read_items(
             READER, KnowledgeItemsReadDto(PROJECT, None, PAGE, ProposalKind.ACTION_ITEM)
         )
@@ -65,7 +65,7 @@ async def test_서버_문서의_두_조회_응답을_읽고_생성_요청을_보
     async with httpx.AsyncClient(
         base_url="https://server", transport=httpx.MockTransport(respond)
     ) as client:
-        reader: ProjectKnowledge = HttpProjectKnowledge(client, "internal-test")
+        reader: ProjectKnowledge = HttpProjectKnowledge(client)
         items = await reader.read_items(READER, KnowledgeItemsReadDto(PROJECT, None, PAGE))
         item = await reader.read_item(READER, KnowledgeItemReadDto(PROJECT, ITEM, 4, PAGE, PAGE))
     assert items.page.after == ITEM and items.page.more
@@ -73,9 +73,7 @@ async def test_서버_문서의_두_조회_응답을_읽고_생성_요청을_보
     assert item.relations.items[0].relation.kind == "NEW_KIND"
     assert item.relations.items[0].relation.conditions == "승인 조건"
     assert item.relations.items[0].current is True
-    assert all(
-        x.method == "GET" and x.headers["X-Internal-Token"] == "internal-test" for x in calls
-    )
+    assert all(x.method == "GET" for x in calls)
     assert all(
         x.url.params["requestedBy"] == str(READER.requested_by)
         and x.url.params["workspaceId"] == str(READER.workspace_id)
@@ -96,7 +94,7 @@ async def test_근거만_이어_읽으면_관계는_null로_보존합니다() ->
     async with httpx.AsyncClient(
         base_url="https://server", transport=httpx.MockTransport(respond)
     ) as client:
-        result = await HttpProjectKnowledge(client, "t").read_item(
+        result = await HttpProjectKnowledge(client).read_item(
             READER,
             KnowledgeItemReadDto(
                 PROJECT,
@@ -150,7 +148,7 @@ async def test_오류와_리다이렉트를_빈_목록으로_숨기지_않습니
         base_url="https://server", follow_redirects=True, transport=httpx.MockTransport(respond)
     ) as client:
         with pytest.raises(KnowledgeReadError, match=expected):
-            await HttpProjectKnowledge(client, "t").read_items(
+            await HttpProjectKnowledge(client).read_items(
                 READER, KnowledgeItemsReadDto(PROJECT, None, PAGE)
             )
     assert len(calls) == 1
@@ -196,7 +194,7 @@ async def test_부분_응답과_다른_판을_완전한_승인_목록으로_받�
         transport=httpx.MockTransport(lambda _: httpx.Response(200, json=payload)),
     ) as client:
         with pytest.raises(KnowledgeReadError, match=expected):
-            await HttpProjectKnowledge(client, "t").read_items(
+            await HttpProjectKnowledge(client).read_items(
                 READER, KnowledgeItemsReadDto(PROJECT, 4, PAGE)
             )
 
@@ -226,7 +224,7 @@ async def test_종류에_맞지_않는_담당이나_날짜가_아닌_기한은_�
         transport=httpx.MockTransport(lambda _: httpx.Response(200, json=payload)),
     ) as client:
         with pytest.raises(KnowledgeReadError, match="INVALID_RESPONSE"):
-            await HttpProjectKnowledge(client, "t").read_items(
+            await HttpProjectKnowledge(client).read_items(
                 READER, KnowledgeItemsReadDto(PROJECT, 4, PAGE)
             )
 
@@ -246,7 +244,7 @@ async def test_정상_빈_목록은_실패가_아닙니다() -> None:
     async with httpx.AsyncClient(
         base_url="https://server", transport=httpx.MockTransport(respond)
     ) as client:
-        reader = HttpProjectKnowledge(client, "t")
+        reader = HttpProjectKnowledge(client)
         items = await reader.read_items(READER, KnowledgeItemsReadDto(PROJECT, None, PAGE))
     assert items.page.items == () and items.page.more is False
 
@@ -263,7 +261,7 @@ async def test_응답_모양이_깨지면_걸린_필드를_로그에_남깁니�
         transport=httpx.MockTransport(lambda _: httpx.Response(200, json=payload)),
     ) as client:
         with caplog.at_level(logging.WARNING), pytest.raises(KnowledgeReadError):
-            await HttpProjectKnowledge(client, "t").read_items(
+            await HttpProjectKnowledge(client).read_items(
                 READER, KnowledgeItemsReadDto(PROJECT, 4, PAGE)
             )
 
@@ -293,7 +291,7 @@ async def _read_changes(
     async with httpx.AsyncClient(
         base_url="https://server", transport=httpx.MockTransport(respond)
     ) as client:
-        return await HttpProjectKnowledge(client, "t").read_changes(READER, query)
+        return await HttpProjectKnowledge(client).read_changes(READER, query)
 
 
 @pytest.mark.asyncio
@@ -344,7 +342,7 @@ async def test_회의에서_온_관계는_이유가_없고_근거가_비어도_�
         base_url="https://server",
         transport=httpx.MockTransport(lambda _: httpx.Response(200, json=payload)),
     ) as client:
-        item = await HttpProjectKnowledge(client, "t").read_item(
+        item = await HttpProjectKnowledge(client).read_item(
             READER, KnowledgeItemReadDto(PROJECT, ITEM, 4, PAGE, PAGE)
         )
     assert item.relations is not None

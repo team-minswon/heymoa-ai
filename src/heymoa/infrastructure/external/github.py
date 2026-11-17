@@ -1,4 +1,4 @@
-"""GitHub REST 호출. 응답을 그대로 돌려주고 렌더는 `tools/`가 합니다."""
+"""GitHub REST 를 부르고 응답을 그대로 돌려줍니다."""
 
 from typing import Any
 
@@ -26,17 +26,15 @@ API = "https://api.github.com"
 ACCEPT = "application/vnd.github+json"
 
 PAGE_SIZE = 100
-"""저장소 목록 상한입니다. 전부 긁지 않습니다. 도구 결과는 checkpoint에 남아 이후
-턴에 계속 실려서, 수백 개 계정을 통째로 담으면 대화가 이어질수록 무거워집니다."""
+"""저장소 목록을 한 번에 읽는 상한입니다."""
 
 _FAILED = "GitHub 요청에 실패했습니다."
 
 
 def describe(status: int, body: Json) -> FailureError | None:
-    """GitHub 오류 본문을 실패로 옮깁니다. 무엇이 왜 틀렸는지가 `errors[]`에 있습니다."""
+    """GitHub 오류 본문의 `errors[]` 를 실패 사유로 옮깁니다."""
     reason = _reason(body)[:200]
     if status == 404:
-        # 권한 없는 저장소도 404로 옵니다. 그대로 옮기면 유저가 있지도 않은 오타를 찾습니다.
         return FailureError(f"{_FAILED} 그런 저장소가 없거나 접근 권한이 없습니다.", detail=reason)
     return FailureError(_FAILED, detail=reason) if reason else None
 

@@ -6,7 +6,7 @@ from dataclasses import replace
 import httpx
 import pytest
 
-from heymoa.application.interfaces.proposal_search import FoundProposalDto
+from heymoa.application.interfaces.search.proposal_search import FoundProposalDto
 from heymoa.application.policies.chat import RenderingLimits
 from heymoa.infrastructure.policies.loading import load_policies
 from tests.factories.chat import context

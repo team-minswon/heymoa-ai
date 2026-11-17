@@ -1,4 +1,4 @@
-"""AI → App Server 읽기의 제한 재시도입니다."""
+"""App Server 읽기를 정해진 횟수만큼 다시 시도합니다."""
 
 import asyncio
 import logging
@@ -21,7 +21,17 @@ async def get_with_retry(
     policy: ServerReadRetryPolicy | None,
     **kwargs: Any,
 ) -> httpx.Response:
-    """연결·시간 초과·5xx만 다시 읽습니다. 정책이 없으면 단발 호출입니다."""
+    """GET 을 보내고 연결 오류·시간 초과·5xx 일 때만 다시 읽습니다.
+
+    Args:
+        client: 내부 API 클라이언트입니다.
+        path: 읽을 경로입니다.
+        policy: 재시도 정책입니다. None 이면 한 번만 부릅니다.
+        **kwargs: `client.get` 에 그대로 넘길 인자입니다.
+
+    Returns:
+        마지막 시도의 응답입니다.
+    """
     max_attempts = policy.max_attempts if policy is not None else 1
     for attempt in range(1, max_attempts + 1):
         try:
@@ -45,7 +55,7 @@ async def _backoff(
 ) -> None:
     if policy is None:
         return
-    delay = min(policy.initial_backoff_seconds * 2 ** (attempt - 1), policy.max_backoff_seconds)
+    delay = policy.delay(attempt)
     logger.warning(
         "App Server 읽기 재시도: path=%s failure=%s attempt=%s max_attempts=%s",
         path,

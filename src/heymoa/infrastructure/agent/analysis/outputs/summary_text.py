@@ -19,10 +19,13 @@ _TECHNICAL_SYMBOLS = frozenset("+−=<>≤≥≠×÷±$₩€£°~")
 
 
 def clean_summary_text(text: str, language: Language) -> str:
-    """정상 수치·기술명은 보존하고, 거른 뒤 비었으면 빈 문자열을 돌려줍니다.
+    """요약 본문에서 번호·표식과 혼잣말을 거릅니다.
 
     Args:
-        language: 회의 언어입니다. 이 언어와 다른 문자 체계로 쓴 문장을 혼잣말로 보고 지웁니다.
+        language: 회의 언어입니다. 이 언어와 다른 문자 체계로 쓴 문장을 지웁니다.
+
+    Returns:
+        거른 본문입니다. 거른 뒤 비었으면 빈 문자열입니다.
     """
     is_foreign = _FOREIGN_SENTENCE[language]
     shown = unicodedata.normalize("NFC", text)
@@ -37,7 +40,7 @@ def clean_summary_text(text: str, language: Language) -> str:
 
 
 def _strip_broken_tail(text: str) -> str:
-    """짝 없는 중괄호부터 자르고, 정상 설정 표기는 보존합니다."""
+    """짝 없는 중괄호부터 뒤를 자릅니다. 정상 설정 표기는 그대로 둡니다."""
     openings: list[int] = []
     for index, char in enumerate(text):
         if char == "{":
@@ -70,7 +73,7 @@ def _is_english_sentence(text: str) -> bool:
 
 
 def _is_korean_sentence(text: str) -> bool:
-    """영어 회의에서 라틴 단어 없이 한글·한자로만 쓴 문장입니다. 한국어 회의 쪽처럼 섞인 문장은 남깁니다."""
+    """라틴 단어 없이 한글·한자로만 쓴 문장인지 봅니다."""
     return _has_korean_script(text) and not _LATIN_WORD.search(text)
 
 

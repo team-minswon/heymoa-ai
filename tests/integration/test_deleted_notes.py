@@ -13,8 +13,8 @@ import pytest
 from sqlalchemy import create_engine, event, text
 
 from heymoa.application.identifiers.tsid import parse_tsid
-from heymoa.application.interfaces.deleted_notes import NoteDeletionDto
-from heymoa.infrastructure.persistence.deleted_note_dao import DeletedNoteDao
+from heymoa.application.interfaces.deletion.deleted_notes import NoteDeletionDto
+from heymoa.infrastructure.persistence.deletion.note_dao import DeletedNoteDao
 from tests.doubles.database import database_for
 
 NOTE = "0K9GVJT2C4Q2A"

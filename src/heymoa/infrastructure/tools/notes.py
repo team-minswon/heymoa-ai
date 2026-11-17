@@ -1,4 +1,4 @@
-"""회의 분석 읽기 도구. 연동 없이 쓰는 내부 도구라 `credential`이 없습니다."""
+"""회의 분석을 읽는 도구입니다."""
 
 import logging
 from collections.abc import Mapping
@@ -14,18 +14,18 @@ from heymoa.application.services.chat.chat_references import ChatReferences
 from heymoa.application.services.failure_sites import failure_where
 from heymoa.domain.exceptions import ContextUnavailableError
 from heymoa.infrastructure.rendering import notes
-from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.tools.card_texts import card_text
 from heymoa.infrastructure.tools.catalog import ToolDeps
 from heymoa.infrastructure.tools.result import ToolResult, failed_with, succeeded_with
 from heymoa.infrastructure.tools.spec import ToolSpec
+from heymoa.infrastructure.turn_context import AgentContext
 
 __all__ = ["tool_specs"]
 
 logger = logging.getLogger(__name__)
 
 UNKNOWN_NOTE = "그 번호의 회의록이 이 턴의 목록에 없습니다. 목록이나 검색 결과의 N 번호를 넘기세요."
-"""번호표에 없는 번호입니다. 서버에 묻기 전에 여기서 끝나고 모델에게 어디서 고를지 알립니다."""
+"""번호표에 없는 번호를 받았을 때 모델에게 가는 문장입니다."""
 
 NOTE_UNAVAILABLE = "회의록을 지금 읽지 못했습니다. 같은 호출을 반복하지 않고, 요약이 없다는 뜻이 아니라 읽기 실패라고 보고합니다."
 
@@ -71,13 +71,12 @@ def build_meeting_summary(limits: RenderingLimits, phrases: Mapping[str, str]) -
 
 
 def summarize_read(args: Mapping[str, Any]) -> str:
-    """★ **시제도 번호도 안 씁니다.** 시제는 완료된 줄에서 거짓말이 되고, 번호는 사람 말이
-    아닙니다 — 어느 회의록인지는 바로 아래 칩(`target`)이 이미 말합니다."""
+    """단계 줄 한 줄을 만듭니다. 시제와 번호는 쓰지 않습니다."""
     return card_text("code/chat/card/read-summary", "회의 요약 읽기")
 
 
 def target_read(args: Mapping[str, Any], references: ChatReferences) -> ToolTarget | None:
-    """번호를 id 로 되돌려 칩을 그립니다. 제목은 아직 모릅니다 -- 도구가 돌기 전이라 스냅숏이 없습니다."""
+    """번호를 id 로 되돌려 칩이 가리킬 회의록을 찾습니다."""
     note_id = _note_id(args.get("note"), references)
     return ToolTarget(kind="note", id=note_id) if note_id else None
 
@@ -90,7 +89,7 @@ def _note_id(value: object, references: ChatReferences) -> str | None:
 
 
 def tool_specs(limits: RenderingLimits) -> tuple[ToolSpec, ...]:
-    """예산을 얹은 선언입니다."""
+    """결과 예산을 얹은 도구 선언을 돌려줍니다."""
 
     def build(deps: ToolDeps) -> BaseTool:
         return build_meeting_summary(limits, deps.phrases)

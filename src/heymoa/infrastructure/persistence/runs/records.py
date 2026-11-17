@@ -1,4 +1,4 @@
-"""회의 분석 실행 행입니다. 레코드 ↔ 도메인 변환을 레코드가 갖습니다."""
+"""회의 분석 실행 행과 그 도메인 변환입니다."""
 
 from datetime import datetime
 from typing import Any
@@ -21,7 +21,7 @@ __all__ = ["MeetingRunRecord", "RunRecord"]
 
 
 class RunRecord(Base):
-    """두 실행 표가 같이 갖는 칸입니다. 표는 따로이고 이 클래스는 칸 선언만 나눕니다."""
+    """두 실행 표가 같이 갖는 칸입니다."""
 
     __abstract__ = True
 
@@ -46,7 +46,7 @@ class MeetingRunRecord(RunRecord):
     accepted_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )
-    """지운 노트 청소가 최근 접수만 훑는 기준입니다(APP-711)."""
+    """지운 노트 청소가 최근 접수만 훑는 기준입니다."""
 
     def to_run(self) -> MeetingAnalysisRunDto:
         results = tuple(

@@ -44,7 +44,7 @@ async def test_루트와_provider도_구형_전체_업무를_HTTP없이_명시�
     async with httpx.AsyncClient(
         base_url="http://server", transport=httpx.MockTransport(respond)
     ) as client:
-        await _turn(_runner(models, heymoa=AgentApi(client, "token", None)))
+        await _turn(_runner(models, heymoa=AgentApi(client, None)))
 
     answers = [m for m in consumer.prompts[-1] if isinstance(m, ToolMessage)]
     assert (seen, [(m.tool_call_id, m.status, bool(m.content)) for m in answers]) == (
@@ -124,7 +124,7 @@ async def test_다음_업무_페이지의_거절과_장애는_첫_부분_근거�
     async with httpx.AsyncClient(
         base_url="http://server", transport=httpx.MockTransport(respond)
     ) as client:
-        runner = _runner(models, heymoa=AgentApi(client, "token", None))
+        runner = _runner(models, heymoa=AgentApi(client, None))
         async with runner.session(chat_turn, ToolCredentialsDto({})) as session:
             _ = [event async for event in session.stream()]
 

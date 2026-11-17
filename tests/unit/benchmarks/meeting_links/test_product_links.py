@@ -6,7 +6,7 @@ from benchmarks.meeting_links.product import _input, _note_id, _rows
 from heymoa.application.dto.meeting_analysis.input import ProposalReferenceDto
 from heymoa.application.dto.meeting_analysis.meeting_links import MeetingLinkDto
 from heymoa.application.identifiers.tsid import parse_tsid
-from heymoa.domain.value_objects.meeting_link import LinkFate
+from heymoa.domain.value_objects.relations.meeting_link import LinkFate
 
 PAST = Meeting(
     MeetingInputs(

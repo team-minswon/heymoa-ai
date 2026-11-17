@@ -1,4 +1,4 @@
-"""회의 중 관계 thread 의 진행입니다. 본 명제 목록은 실시간 진행 표, 끝점 변화는 연결 진행 표에 둡니다."""
+"""회의 중 관계 thread 의 진행을 저장합니다. 본 명제 목록은 실시간 진행 표에, 끝점 변화는 연결 진행 표에 둡니다."""
 
 from collections.abc import Sequence
 
@@ -8,8 +8,8 @@ from sqlalchemy.dialects.postgresql import JSONB, JSONPATH, insert
 from heymoa.application.dto.relations import EndpointChangeDto
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.relations import RelationProgress
-from heymoa.domain.value_objects.proposal import ProposalKind
-from heymoa.domain.value_objects.relation_lifecycle import EndpointChange
+from heymoa.domain.value_objects.proposals.proposal import ProposalKind
+from heymoa.domain.value_objects.relations.lifecycle import EndpointChange
 from heymoa.infrastructure.injection import component
 from heymoa.infrastructure.persistence.agendas.records import AgendaSettleProgressRecord
 from heymoa.infrastructure.persistence.database.base_dao import BaseDao, transactional
@@ -45,10 +45,21 @@ class RelationProgressDao(BaseDao, RelationProgress):
 
     @transactional()
     def save_endpoint_changes(self, note_id: Tsid, changes: Sequence[EndpointChangeDto]) -> None:
-        added = literal(
-            [[c.proposition, str(c.change), str(c.kind), c.revision] for c in changes], JSONB
+        """끝점 변화를 덧붙입니다. 이미 적힌 것과 똑같은 변화는 다시 적지 않고, 행이 없으면 만듭니다."""
+        session = current_session()
+        stored = session.scalar(
+            select(_LINK.endpoint_changes).where(_LINK.note_id == note_id).with_for_update()
         )
-        current_session().execute(
+        known = [list(entry) for entry in stored or ()]
+        fresh = [
+            entry
+            for entry in ([c.proposition, str(c.change), str(c.kind), c.revision] for c in changes)
+            if entry not in known
+        ]
+        if stored is not None and not fresh:
+            return
+        added = literal(fresh, JSONB)
+        session.execute(
             insert(_LINK)
             .values(note_id=note_id, endpoint_changes=added)
             .on_conflict_do_update(

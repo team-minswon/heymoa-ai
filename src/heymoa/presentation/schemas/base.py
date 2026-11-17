@@ -22,11 +22,11 @@ LedgerContent = Annotated[str, WithJsonSchema({"type": "string", "minLength": 1,
 
 
 class Wire(BaseModel):
+    """만들 때는 필드 이름, 나갈 때는 계약의 camelCase 이름입니다."""
+
     model_config = ConfigDict(
         alias_generator=to_camel,
-        # 우리 코드는 필드 이름으로 만듭니다. 테스트와 매퍼가 계약 표기를 몰라도 됩니다.
         populate_by_name=True,
         extra="forbid",
-        # 나갈 때는 계약 이름입니다. 호출부마다 `by_alias=True`를 챌 필요가 없습니다.
         serialize_by_alias=True,
     )

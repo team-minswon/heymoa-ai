@@ -10,8 +10,12 @@ from typing import Any
 
 import pytest
 
-from heymoa.infrastructure.llm.failures import FailureKind, GatewayStreamStoppedError, translate
-from heymoa.infrastructure.llm.gateway_chat import _EndWatchingStream, to_stream_stopped
+from heymoa.infrastructure.llm.gateway.chat import _EndWatchingStream, to_stream_stopped
+from heymoa.infrastructure.llm.gateway.failures import (
+    FailureKind,
+    GatewayStreamStoppedError,
+    translate,
+)
 
 
 def _event(kind: str, **response: Any) -> SimpleNamespace:

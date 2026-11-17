@@ -19,11 +19,11 @@ from heymoa.application.dto.meeting_analysis.relation_pairs import (
 )
 from heymoa.application.dto.project_analysis.input import ApprovedReferenceDto
 from heymoa.application.identifiers.tsid import Tsid
-from heymoa.domain.value_objects.meeting_link import LinkFate
-from heymoa.domain.value_objects.proposal import ProposalKind
-from heymoa.infrastructure.agent.analysis.meeting import LangChainMeetingGenerator
+from heymoa.domain.value_objects.proposals.proposal import ProposalKind
+from heymoa.domain.value_objects.relations.meeting_link import LinkFate
+from heymoa.infrastructure.agent.analysis.meeting import build_meeting_models
 from heymoa.infrastructure.agent.analysis.outputs.relation_pairs import relation_pair_output
-from heymoa.infrastructure.llm.prompts import StaticPrompts
+from heymoa.infrastructure.llm.prompts.source import StaticPrompts
 from heymoa.infrastructure.llm.registry import ModelRegistry
 from heymoa.infrastructure.policies.loading import load_policies
 from heymoa.infrastructure.rendering.meeting_relation_pairs import render_relation_pairs
@@ -113,7 +113,7 @@ async def test_쌍_판정은_실제_호출에_medium과_새_출력_스키마를_
     registry = Mock(spec=ModelRegistry)
     model = Model({"answers": [answer()]})
     registry.chat_model.return_value = model
-    generator = LangChainMeetingGenerator(
+    generator = build_meeting_models(
         policies.meeting_analysis,
         registry,
         StaticPrompts(policies.prompt_fallbacks),
@@ -134,7 +134,7 @@ async def test_쌍_판정은_실제_호출에_medium과_새_출력_스키마를_
         (),
     )
     if call == "judge":
-        result = await generator.judge_pairs(
+        result = await generator.links.judge_pairs(
             RelationPairsDto(Tsid(10), (RelationPairDto(source, target),)),
             Tsid(9),
         )
@@ -147,7 +147,7 @@ async def test_쌍_판정은_실제_호출에_medium과_새_출력_스키마를_
             (),
             datetime(2026, 10, 1, tzinfo=UTC),
         )
-        result = await generator.verify_links(
+        result = await generator.links.verify_links(
             LinkVerifyInputDto((LinkHypothesisDto(source, past, LinkFate.RESOLVES),)),
             Tsid(9),
         )

@@ -1,12 +1,11 @@
-"""heymoa 쓰기 도구가 모델에게 받는 인자입니다. 경로에 들어가는 id 는 모양을 검사해 다른 경로로 새지 않게 합니다.
-
-바뀌기 전 값(`before`)은 인자로 받지 않습니다. 카드를 내기 전에 코드가 server 에서 읽습니다.
-"""
+"""heymoa 쓰기 도구가 모델에게 받는 인자입니다. 경로에 들어가는 id 는 모양을 검사합니다."""
 
 from typing import Annotated, Any, Literal
 
 from langchain_core.tools import InjectedToolArg
 from pydantic import BaseModel, ConfigDict, Field
+
+from heymoa.application.identifiers.tsid import CANONICAL_TSID
 
 __all__ = [
     "Assignee",
@@ -34,8 +33,8 @@ __all__ = [
     "WriteArgs",
 ]
 
-TSID = r"^[0-9A-HJKMNP-TV-Z]{13}$"
-"""server id 의 모양입니다(13자리 TSID). 경로에 실리는 값은 이것만 받습니다."""
+TSID = CANONICAL_TSID
+"""server id 의 모양(13자리 TSID)입니다."""
 
 LABEL = r"^[A-Z0-9]{1,8}$"
 """정규화된 화자 라벨의 모양입니다(server `AssignSpeakersRequest.label`)."""

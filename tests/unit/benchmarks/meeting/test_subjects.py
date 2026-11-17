@@ -6,7 +6,7 @@ from benchmarks.meeting.cases import MeetingCase
 from benchmarks.meeting.claims import summary_statements
 from benchmarks.meeting.subjects import summary_subjects
 from heymoa.domain.value_objects.language import Language
-from heymoa.domain.value_objects.proposal import CloseReason, ProposalStatus
+from heymoa.domain.value_objects.proposals.proposal import CloseReason, ProposalStatus
 from tests.unit.benchmarks.meeting.checks.rows import (
     ACTION,
     CASE,

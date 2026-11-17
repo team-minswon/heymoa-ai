@@ -17,9 +17,9 @@ RESEND = """
 import asyncio, json, sys
 from dataclasses import replace
 from heymoa.application.identifiers.tsid import parse_tsid
-from heymoa.domain.value_objects.relation_lifecycle import RelationEventType
-from heymoa.infrastructure.container.config import Settings
-from heymoa.infrastructure.container.adapters import build_server_client
+from heymoa.domain.value_objects.relations.lifecycle import RelationEventType
+from heymoa.infrastructure.runtime.config import Settings
+from heymoa.infrastructure.connections.server import build_server_client
 from heymoa.domain.value_objects.language import Language
 from heymoa.infrastructure.policies.loading import load_policies
 from heymoa.infrastructure.server.relation_ledger import HttpRelationLedger

@@ -91,9 +91,7 @@ async def _read_turn(
     async with httpx.AsyncClient(
         base_url="http://server", transport=httpx.MockTransport(handle)
     ) as client:
-        events = await _turn(
-            _graph_runner(models, POLICIES, AgentApi(client, "token", None)), note_ids=()
-        )
+        events = await _turn(_graph_runner(models, POLICIES, AgentApi(client, None)), note_ids=())
     finished = next(event for event in events if isinstance(event, TurnFinished))
     answer = next(
         message

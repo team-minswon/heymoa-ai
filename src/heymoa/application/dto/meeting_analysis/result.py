@@ -14,6 +14,9 @@ __all__ = [
     "AnalysisRegion",
     "EVALUATION_RETIRED",
     "ItemEnrichmentResultDto",
+    "MODEL_BLOCKED",
+    "REGION_FAILED",
+    "RELATIONS_FAILED",
     "SUMMARY_SHAPE_RETIRED",
     "RegionFailureDto",
     "RegionResult",
@@ -22,7 +25,6 @@ __all__ = [
 ]
 
 
-# 영역별 결과와 그 구성 값입니다. 원본 명제의 내용·상태를 갱신하는 필드는 두지 않습니다.
 class AnalysisRegion(StrEnum):
     RELATIONS = "RELATIONS"
     EVALUATION = "EVALUATION"
@@ -41,9 +43,9 @@ class RelationResultDto:
     task_changes: tuple[TaskChangeDto, ...] = ()
     """기존 할 일의 변경 제안입니다. 검토 표시용이고 사람이 반영합니다."""
     meeting_links: tuple[MeetingLinkDto, ...] = ()
-    """이번 명제 → 앞선 노트 명제의 연결입니다(APP-827). 화면 표시용이고 상태를 바꾸지 않습니다."""
+    """이번 명제 → 앞선 노트 명제의 연결입니다. 화면 표시용이고 상태를 바꾸지 않습니다."""
     agenda_links: tuple[AgendaLinkDto, ...] = ()
-    """이번 안건 → 앞선 노트 안건의 이어짐입니다(APP-827)."""
+    """이번 안건 → 앞선 노트 안건의 이어짐입니다."""
     conflicts: tuple[MeetingLinkDto, ...] = ()
 
     def __post_init__(self) -> None:
@@ -76,6 +78,15 @@ class RegionFailureDto:
         if not self.code.strip() or not self.detail.strip():
             raise ValueError("영역 실패에는 오류 코드와 설명이 필요합니다")
 
+    @property
+    def is_blocked(self) -> bool:
+        """제공사가 막은 실패인지입니다. 다시 불러도 결과가 같아 다른 실패보다 앞섭니다."""
+        return self.code == MODEL_BLOCKED.code
+
+
+MODEL_BLOCKED = RegionFailureDto("MODERATION_BLOCKED", "제공사가 회의 분석을 차단했습니다.")
+RELATIONS_FAILED = RegionFailureDto("GENERATION_FAILED", "관계 판정을 완료하지 못했습니다.")
+REGION_FAILED = RegionFailureDto("GENERATION_FAILED", "영역을 생성하지 못했습니다.")
 
 EVALUATION_RETIRED = RegionFailureDto("REGION_RETIRED", "회의 평가는 더 이상 만들지 않습니다.")
 """옛 요청과 옛 보관본의 EVALUATION 을 닫는 실패입니다. 모델을 부르지 않습니다."""
@@ -83,7 +94,7 @@ EVALUATION_RETIRED = RegionFailureDto("REGION_RETIRED", "회의 평가는 더 �
 SUMMARY_SHAPE_RETIRED = RegionFailureDto(
     "RESULT_SHAPE_RETIRED", "이전 모양으로 보관된 요약이라 다시 보낼 수 없습니다."
 )
-"""안건 묶음(clustering) 모양으로 보관된 옛 요약 성공을 읽은 자리입니다. 보낼 wire 모양이 없습니다."""
+"""안건 묶음(clustering) 모양으로 보관된 옛 요약을 읽었을 때의 실패입니다. 보낼 wire 모양이 없습니다."""
 
 type RegionResult = RelationResultDto | SummaryResultDto | ItemEnrichmentResultDto
-"""영역 하나가 성공했을 때의 결과입니다. 영역과 결과 종류의 짝은 보관이 확인합니다."""
+"""영역 하나가 성공했을 때의 결과입니다. 영역과 결과 종류의 짝은 보관 쪽이 확인합니다."""

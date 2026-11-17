@@ -1,14 +1,10 @@
-"""명제를 모델이 읽는 텍스트로 옮깁니다.
-
-명제 검색 결과와 `proposal_open` 의 이력이 같은 줄 모양을 써서, 검색에서 고른 명제가 열었을 때
-같은 말로 보입니다.
-"""
+"""명제를 모델이 읽는 텍스트로 옮깁니다."""
 
 from collections.abc import Mapping, Sequence
 
 from heymoa.application.dto.notes import NoteProposalDto, ProposalRevisionDto, SpokenLineDto
 from heymoa.application.services.chat.chat_references import ChatReferences, ProposalHandle
-from heymoa.domain.value_objects.proposal import ProposalKind, ProposalStatus
+from heymoa.domain.value_objects.proposals.proposal import ProposalKind, ProposalStatus
 from heymoa.infrastructure.rendering.transcripts import stamp
 
 __all__ = [
@@ -24,7 +20,7 @@ def kind_label(kind: ProposalKind, phrases: Mapping[str, str]) -> str:
 
 
 type Window = tuple[tuple[int, int], tuple[SpokenLineDto, ...] | None]
-"""인용 구간 `(첫 좌표, 끝 좌표)` 와 그 전사입니다. 전사가 `None` 이면 못 읽은 구간입니다."""
+"""인용 구간 `(첫 좌표, 끝 좌표)` 와 그 전사입니다. 전사가 None 이면 못 읽은 구간입니다."""
 
 
 def found_proposals(
@@ -34,11 +30,11 @@ def found_proposals(
     content_chars: int,
     phrases: Mapping[str, str],
 ) -> str:
-    """검색이 찾은 명제를 회의마다 묶어 지도와 같은 줄 모양으로 싣습니다. 관련도가 높은 회의가 앞입니다.
+    """검색이 찾은 명제를 회의마다 묶어 싣습니다. 관련도가 높은 회의가 앞입니다.
 
     Args:
-        found: `(회의 id, 그 회의에서 찾은 명제)`. 명제는 관련도 순입니다.
-        titles: 회의 id → 제목.
+        found: `(회의 id, 그 회의에서 찾은 명제)` 목록입니다. 명제는 관련도 순입니다.
+        titles: 회의 id 별 제목입니다.
     """
     return "\n\n".join(
         "\n".join(
@@ -73,10 +69,10 @@ def _map_line(
 def history(
     head: str, proposal: NoteProposalDto, windows: Sequence[Window], phrases: Mapping[str, str]
 ) -> str:
-    """명제 하나의 판 이력과 인용 발화 앞뒤 전사입니다. 이력은 오래된 판부터이고 마지막이 지금 기준입니다.
+    """명제 하나의 판 이력과 인용 발화 앞뒤 전사를 씁니다. 이력은 오래된 판부터이고 마지막이 지금 기준입니다.
 
     Args:
-        head: 첫 줄. 명제 번호와 회의를 가리킵니다.
+        head: 첫 줄입니다. 명제 번호와 회의를 가리킵니다.
     """
     cited = {at for each in proposal.revisions for at in each.cited_sequences}
     parts = [
@@ -95,7 +91,7 @@ def history(
 
 
 def revision_line(revision: ProposalRevisionDto, phrases: Mapping[str, str]) -> str:
-    """판 하나의 이력 줄입니다. 내용은 자르지 않습니다."""
+    """판 하나의 이력 줄을 씁니다. 내용은 자르지 않습니다."""
     cited = ", ".join(f"#{at}" for at in revision.cited_sequences)
     note = phrases["chat/proposals/cites"].format(cited=cited) if cited else ""
     number = phrases["chat/proposals/revision"].format(revision=revision.revision)

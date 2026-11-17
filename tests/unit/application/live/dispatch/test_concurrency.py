@@ -135,17 +135,6 @@ async def test_discovery_일시_실패는_WARNING이고_계약_위반만_ERROR�
     )
 
 
-async def test_꺼진_lane은_discovery도_저장소도_부르지_않습니다() -> None:
-    source = _ScriptedSource(discovery_error=RuntimeError("must not be called"))
-
-    report = await _service(source=source, enabled=False).tick()
-
-    assert report == DispatchTickReport()
-
-
-from heymoa.application.services.live_dispatch.reports import DispatchTickReport  # noqa: E402
-
-
 def _one_malformed() -> FakeLiveSource:
     """`OTHER` 의 목록 줄은 끝났다면서 경계가 없습니다."""
     return FakeLiveSource(

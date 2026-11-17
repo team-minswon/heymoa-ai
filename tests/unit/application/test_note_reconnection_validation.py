@@ -9,7 +9,7 @@ from heymoa.application.services.note_reconnection_validation import (
     validate_input,
     validate_result,
 )
-from heymoa.infrastructure.server.schemas.note_reconnections import (
+from heymoa.infrastructure.server.schemas.note.reconnections import (
     ReconnectionInputBody,
     ReconnectionResultBody,
 )

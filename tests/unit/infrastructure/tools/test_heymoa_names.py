@@ -29,7 +29,7 @@ def _api(fail: bool = False) -> AgentApi:
         return httpx.Response(200, json={"success": True, "data": data, "error": None})
 
     client = httpx.AsyncClient(base_url="http://server", transport=httpx.MockTransport(handler))
-    return AgentApi(client, "token", None)
+    return AgentApi(client, None)
 
 
 async def test_인자와_바뀌기_전_값의_id_를_이름으로_푼다() -> None:
@@ -61,7 +61,7 @@ def _named(**data: Any) -> AgentApi:
         return httpx.Response(200, json={"success": True, "data": found, "error": None})
 
     client = httpx.AsyncClient(base_url="http://server", transport=httpx.MockTransport(handler))
-    return AgentApi(client, "token", None)
+    return AgentApi(client, None)
 
 
 async def test_이름의_줄바꿈과_화살표는_카드_줄을_꾸미지_못한다() -> None:

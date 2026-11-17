@@ -1,7 +1,7 @@
 from collections.abc import Mapping
 from typing import Any
 
-from heymoa.infrastructure.observability.live_classifier import LiveClassifierObserver
+from heymoa.infrastructure.observability.live.classifier import LiveClassifierObserver
 
 __all__ = ["PublicSmokeClassifierObserver"]
 

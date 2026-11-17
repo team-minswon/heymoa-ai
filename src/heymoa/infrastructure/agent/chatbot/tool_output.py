@@ -1,8 +1,4 @@
-"""도구 결과를 상태에 넣기 전에 다듬는 자리. 직결과 provider가 같이 씁니다.
-
-둘이 따로 다듬으면 상한과 성패 판정이 갈립니다. 갈리면 같은 도구가 어디서
-불렸는지에 따라 다른 크기로 checkpoint에 남습니다.
-"""
+"""도구 결과를 상태에 넣기 전에 다듬습니다. 직결 도구와 provider 가 같이 씁니다."""
 
 import logging
 from collections.abc import Awaitable, Callable, Mapping
@@ -20,9 +16,9 @@ from heymoa.application.services.failure_sites import failure_where
 from heymoa.domain.exceptions import DomainError
 from heymoa.infrastructure.agent.nodes import Node
 from heymoa.infrastructure.rendering.data_tags import fence, notice
-from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.tools.catalog import ToolCatalog
 from heymoa.infrastructure.tools.result import ToolResult
+from heymoa.infrastructure.turn_context import AgentContext
 
 __all__ = [
     "BOUNDARY_MARK",
@@ -48,14 +44,11 @@ UNAVAILABLE = (
 )
 
 BOUNDARY_MARK = "heymoa_boundary"
-"""heymoa 가 태그를 정한 도구 답이라는 표시입니다. `additional_kwargs` 에 답니다.
-
-본문이 아니라 메시지 필드라 전사나 바깥 응답이 흉내 내지 못합니다. 표시가 없는 답은
-이 경계 전에 checkpoint 에 남은 것이라 모델에 넘길 때 통째로 자료로 감쌉니다(`fold_history`)."""
+"""heymoa 가 태그를 정한 도구 답이라는 표시입니다. `additional_kwargs` 에 답니다."""
 
 
 def build_sequential_tools(node: ToolNode, messages_key: str) -> Node:
-    """한 응답의 도구를 순서대로 실행하며 기존 승인·오류 처리를 유지합니다."""
+    """한 응답의 도구를 순서대로 실행합니다."""
 
     async def run(state: dict[str, Any], config: RunnableConfig) -> Any:
         updates: list[Any] = []
@@ -79,17 +72,12 @@ def is_bounded(message: ToolMessage) -> bool:
 def refuse_call(
     call: Mapping[str, object], content: str, *, status: str = "success", shown: str = ""
 ) -> ToolMessage:
-    """실행하지 않고 답만 답니다.
-
-    답 없는 `tool_call`이 이력에 남으면 다음 모델 호출이 400으로 죽습니다.
-    실행을 막는 것과 답을 안 하는 것은 다릅니다. 답은 heymoa 의 안내라 안내 태그로 감쌉니다.
-    """
+    """실행하지 않고 안내 태그로 감싼 답만 답니다."""
     return ToolMessage(
         content=notice(content),
         tool_call_id=str(call["id"]),
         name=str(call["name"]),
         status=status,
-        # 화면 요약은 `shown` 입니다. 모델에게 쓴 안내(`content`)가 카드와 대화 이력에 서지 않게 가릅니다.
         artifact=ToolResult(text=content, outcome=shown) if shown else None,
         additional_kwargs={BOUNDARY_MARK: True},
     )
@@ -98,11 +86,12 @@ def refuse_call(
 async def execute_isolated(
     request: ToolCallRequest, execute: ExecuteTool, lane: str
 ) -> ToolOutput | None:
-    """도구 호출 하나를 실행하고, 실패하면 기록한 뒤 `None` 을 냅니다.
+    """도구 호출 하나를 실행합니다.
 
-    실패한 호출 하나가 턴과 형제 호출을 끊지 않게 하는 경계입니다. 부르는 쪽은 `None` 이면
-    `UNAVAILABLE` 로 답합니다. 우리 말로 옮겨진 실패(`DomainError`)는 경고, 그 밖은 결함이라
-    traceback 을 남깁니다. 승인 대기 같은 그래프 제어 신호는 실패가 아니라 그대로 올립니다.
+    실패하면 기록합니다. 승인 대기 같은 그래프 제어 신호는 그대로 올립니다.
+
+    Returns:
+        실패했으면 None 입니다.
     """
     call = request.tool_call
     try:
@@ -137,15 +126,9 @@ def normalize_output(catalog: ToolCatalog, output: Command[object]) -> Command[o
 
 
 def normalize_output(catalog: ToolCatalog, output: ToolOutput) -> ToolOutput:
-    """상한까지 줄이고 성패를 `status`에 싣습니다.
+    """도구 결과를 상한까지 줄이고 성패를 `status` 에 싣습니다.
 
-    성패가 문자열 규약이 아니라 `artifact`에 있습니다. 잘린 본문을 `artifact`에도
-    같이 반영해서, 재개된 대화가 상한 전 본문을 보지 않게 합니다.
-
-    성공한 결과는 자료 태그로, 실패는 안내 태그로 감쌉니다. 전사에 「다시 부르지 않습니다」가
-    섞여 와도 자료 태그 안이라 호출 안내로 읽히지 않습니다. 실패에 딸린 바깥 서비스의 오류
-    본문(`ToolResult.detail`)은 안내 태그에 넣지 않고 자료 태그로 뒤에 붙입니다. 성공에 딸린
-    안내(`ToolResult.notice`)는 반대로 자료 뒤에 안내 태그로 붙습니다.
+    성공한 결과는 자료 태그로, 실패는 안내 태그로 감쌉니다.
     """
     if not isinstance(output, ToolMessage):
         return output

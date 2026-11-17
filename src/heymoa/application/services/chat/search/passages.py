@@ -1,14 +1,9 @@
-"""찾은 전사 조각을 회의 전사의 줄로 되짚어, 조각마다 후보 줄 하나를 고릅니다.
-
-검색이 돌려주는 것은 색인 단위(이어진 발화 몇 개)의 본문과 시작 시각뿐입니다. 그 단위를 통째로 실으면 대목
-하나가 수백 자라 결과 상한에 몇 개밖에 안 실리고, 정답이 그 밖으로 밀립니다. 그래서 조각마다 질의와 가장 많이
-겹치는 줄 하나만 후보로 싣습니다. 앞뒤 발언은 고른 줄의 시각으로 따로 엽니다(`open_windows`).
-"""
+"""찾은 전사 조각을 회의 전사의 줄로 되짚어, 조각마다 후보 줄 하나를 고릅니다."""
 
 from collections.abc import Sequence
 
 from heymoa.application.dto.notes import LineBudgetDto, SpokenLineDto
-from heymoa.application.interfaces.transcript_search import RetrievedHitDto
+from heymoa.application.interfaces.search.transcript_search import RetrievedHitDto
 from heymoa.application.policies.retrieval import RetrievalChannel
 from heymoa.application.services.rank_fusion import fuse_lists
 from heymoa.domain.value_objects.search import SearchHitVo
@@ -27,7 +22,7 @@ CLIPPED = "…"
 
 
 def fuse_hits(per_query: Sequence[Sequence[RetrievedHitDto]]) -> list[RetrievedHitDto]:
-    """질의마다 찾은 결과를 RRF 로 합칩니다. 같은 조각을 올린 레인은 합쳐 둡니다."""
+    """질의마다 찾은 결과를 RRF 로 합칩니다. 같은 조각을 올린 레인은 하나로 모읍니다."""
     channels: dict[_HitKey, set[RetrievalChannel]] = {}
     rankings: list[list[_HitKey]] = []
     for hits in per_query:
@@ -50,16 +45,12 @@ def pick_lines(
 ) -> Picked:
     """회의마다 조각 하나에 후보 줄 하나를 고릅니다. 같은 줄을 고른 조각은 한 번만 싣습니다.
 
-    고르는 규칙은 낱말 겹침입니다. 질의들을 빈칸으로 나눈 낱말 중 줄 본문에 **부분 문자열로** 들어 있는
-    것의 수가 가장 큰 줄이고, 같으면 앞 줄입니다. 조각이 덮는 줄은 시작 시각이 조각과 같고 그 줄부터 이은
-    본문(빈칸 하나로 이음)이 조각 본문의 앞부분인 줄들입니다. 맞출 수 없는 조각(전사가 그 사이 바뀌었거나
-    읽지 못한 회의)은 조각 본문을 한 줄로 싣습니다 — 버리면 찾은 근거가 사라집니다.
-
-    줄 본문이 `budget.line_chars` 를 넘으면 자릅니다. 글자 상한 `budget.chars` 는 회의 전체에 걸린
-    하나이고, 받은 순서로 채워 넘는 후보는 싣지 않고 셉니다.
+    질의 낱말이 줄 본문에 부분 문자열로 가장 많이 든 줄을 고르고, 같으면 앞 줄입니다. 전사와 맞출 수 없는
+    조각은 조각 본문을 한 줄로 싣습니다. 줄 본문은 `budget.line_chars` 에서 자르고, 회의 전체 글자 상한
+    `budget.chars` 를 넘는 후보는 싣지 않고 셉니다.
 
     Args:
-        notes: 회의마다 `(전사 줄, 그 회의에서 찾은 조각)`. 관련도가 높은 회의와 조각이 앞입니다.
+        notes: 회의마다 `(전사 줄, 그 회의에서 찾은 조각)` 입니다. 관련도가 높은 회의와 조각이 앞입니다.
         queries: 검색에 쓴 질의들입니다.
     """
     terms = frozenset(word for query in queries for word in query.split())
@@ -119,13 +110,9 @@ def _span(lines: Sequence[SpokenLineDto], hit: SearchHitVo) -> range | None:
 def open_windows(lines: Sequence[SpokenLineDto], seconds: Sequence[int], around: int) -> Opened:
     """시각마다 그 시각에 말하던 줄과 앞뒤 `around` 줄을 엽니다. 겹치거나 맞닿은 구간은 하나로 묶습니다.
 
-    그 시각에 말하던 줄은 시작 초가 그 시각 이하인 줄 중 가장 늦은 초에 시작한 첫 줄입니다. 후보 줄의
-    시각은 초까지라 같은 초에 시작한 줄이 여럿이면 그중 첫 줄입니다. 첫 줄보다 이르거나 마지막 줄의 시작
-    초보다 늦은 시각은 그 회의 전사에 없는 시각이라 열지 않고 돌려줍니다.
-
     Args:
-        lines: 회의 전사 줄입니다. 시간순입니다.
-        seconds: 열 시각(초)입니다.
+        lines: 시간순으로 놓인 회의 전사 줄입니다.
+        seconds: 열 시각(초)입니다. 전사 범위 밖의 시각은 열지 않습니다.
     """
     starts = [line.start_ms // 1000 for line in lines]
     spans: list[tuple[int, int]] = []

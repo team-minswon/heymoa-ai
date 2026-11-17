@@ -3,8 +3,11 @@ from sqlalchemy.dialects.postgresql import insert
 
 from heymoa.application.dto.live.utterance import UtteranceDto
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid
-from heymoa.application.interfaces.transcript_units import BatchUnitDto, TranscriptUnitRepository
-from heymoa.domain.value_objects.unit_kind import UnitKind
+from heymoa.application.interfaces.search.transcript_units import (
+    BatchUnitDto,
+    TranscriptUnitRepository,
+)
+from heymoa.domain.value_objects.transcript.unit_kind import UnitKind
 from heymoa.infrastructure.injection import component
 from heymoa.infrastructure.persistence.database.base_dao import BaseDao, transactional
 from heymoa.infrastructure.persistence.database.columns import fixed
@@ -12,7 +15,7 @@ from heymoa.infrastructure.persistence.database.transaction import (
     READ_ONLY,
     current_session,
 )
-from heymoa.infrastructure.persistence.deleted_note_record import DeletedNoteRecord
+from heymoa.infrastructure.persistence.deletion.records import DeletedNoteRecord
 from heymoa.infrastructure.persistence.search.embeddings import EmbeddingStatus
 from heymoa.infrastructure.persistence.search.note_lock import lock_note
 from heymoa.infrastructure.persistence.search.records import (
@@ -31,9 +34,10 @@ _SEGMENT = TranscriptUnitSegmentRecord
 class TranscriptUnitDao(BaseDao, TranscriptUnitRepository):
     @transactional()
     def save_batch(self, unit: BatchUnitDto) -> bool:
-        """배치 하나를 남깁니다. 삭제된 회의나 커터가 이미 덮은 전사(CHUNK)는 거짓입니다.
+        """배치 하나를 남깁니다.
 
-        재적재(`PgTranscriptIndex.reindex`)와 같은 회의 잠금을 잡아 둘이 엇갈리지 않습니다.
+        Returns:
+            삭제된 회의이거나 커터가 이미 덮은 전사(CHUNK)면 False 입니다.
         """
         session = current_session()
         note_id = str(unit.note_id)
@@ -60,7 +64,6 @@ class TranscriptUnitDao(BaseDao, TranscriptUnitRepository):
                 start_ms=unit.start_ms,
                 embedding_status=EmbeddingStatus.PENDING,
                 candidate_ids=list(session.scalars(born_here)),
-                # 되돌린 옛 앱이 읽는 칸입니다. 정본은 발화 행입니다(`deploy/README.md` 되돌린 앱과의 호환).
                 segment_ids=[str(segment.segment_id) for segment in unit.segments],
                 attributes={"start_ms": unit.start_ms, "run_key": unit.run_key},
             )

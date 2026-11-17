@@ -1,11 +1,6 @@
-"""더 들어도 안 풀릴 구간을 처리 불가로 닫습니다(APP-1482).
+"""더 들어도 풀리지 않을 구간을 처리 불가로 닫습니다.
 
-실패한 시도는 그대로 `FAILED` 로 남기고, **새 run 하나**로 변경 없이 `UNPROCESSABLE` 을 보내 서버에 그
-구간을 덮게 합니다. 새 run 을 쓰는 것은 서버가 이미 거절한 run key 를 다시 받지 않아서입니다. 덮인 구간의
-대기 칸은 다음 확인 때 `is_range_covered` 로 풀립니다.
-
-닫는 시도는 `record` 에 표식(`_CLOSING`)을 들고 섭니다. 응답을 잃어 회수가 결과를 받아도 처리 불가로
-닫은 것임을 알아 경보를 한 번 냅니다.
+실패한 시도는 `FAILED` 로 두고, 새 run 하나로 변경 없이 `UNPROCESSABLE` 을 보내 서버가 그 구간을 덮게 합니다.
 """
 
 import logging
@@ -62,7 +57,7 @@ class RangeCloser:
     async def close_failed(
         self, attempt: AttemptDto, report: DispatchExecutionReport
     ) -> DispatchExecutionReport:
-        """실패로 닫힌 시도의 구간을 닫을 때면 닫고, 아니면 받은 보고를 그대로 돌려줍니다.
+        """실패로 닫힌 시도의 구간을 닫아야 하면 닫고, 아니면 받은 보고를 그대로 돌려줍니다.
 
         회수가 닫는 시도를 처리로 닫았으면 처리 불가로 닫았다고 보고합니다.
         """
@@ -78,7 +73,6 @@ class RangeCloser:
             return replace(
                 report, attempt_status=AttemptStatus.PROCESSED, closed_unprocessable=True
             )
-        # 닫지 못했으면 닫는 run 의 결과가 이 배달의 결과입니다. 열어 뒀으면 그 run 을 부른 쪽이 쥡니다.
         return replace(
             report,
             attempt_status=closing.attempt_status,
@@ -88,10 +82,7 @@ class RangeCloser:
         )
 
     async def _is_unprocessable(self, attempt: AttemptDto, report: DispatchExecutionReport) -> bool:
-        """서버에 닿지 못한 실패는 닫지 않습니다. 닫는 요청도 같은 서버로 가서 같이 실패합니다.
-
-        회의 종료는 저장된 진행으로 봅니다. 이번 배달의 스냅숏이 처음 알린 경계도 거기 먼저 저장됩니다.
-        """
+        """처리 불가로 닫을 실패인지 봅니다. 서버에 닿지 못한 실패는 닫지 않습니다."""
         if report.attempt_status is not AttemptStatus.FAILED or report.lane_status is not None:
             return False
         if not counts_as_delivery(report.error_type):
@@ -108,10 +99,10 @@ class RangeCloser:
     async def _close_range(
         self, failed: AttemptDto, failure: str
     ) -> DispatchExecutionReport | None:
-        """닫는 run 을 시도로 세우고 서버에 보냅니다. 못 세웠거나 그 사이 덮였으면 `None` 입니다.
+        """닫는 run 을 시도로 세우고 서버에 보냅니다.
 
-        덮였는지는 시도를 연 뒤에 봅니다. 회의당 열린 시도 하나가 겹침 막이라, 연 뒤에는 다른 태스크가
-        같은 구간을 처리할 수 없습니다. 결과를 모르면 시도를 열어 두어 회수가 서버에 되묻습니다.
+        Returns:
+            서버에 보낸 결과입니다. 시도를 세우지 못했거나 그사이 구간이 덮였으면 `None` 입니다.
         """
         closing = AttemptDto(
             self._new_run_key(),
@@ -140,7 +131,7 @@ class RangeCloser:
             return DispatchExecutionReport(
                 AttemptStatus.STARTED, error_type=type(error).__name__, open_run_key=closing.run_key
             )
-        except Exception as error:  # noqa: BLE001 — lane 을 세우는 실패는 세우고, 나머지는 다음 배달이 다시 닫습니다
+        except Exception as error:  # noqa: BLE001
             logger.warning(
                 "처리 불가 구간을 닫지 못했습니다: note_id=%s error_type=%s",
                 closing.note_id,
@@ -157,6 +148,6 @@ def _closing_record(failure: str) -> dict[str, JsonValue]:
 
 
 def _closing_failure(attempt: AttemptDto) -> str | None:
-    """닫는 시도면 닫게 만든 실패 사유, 아니면 `None` 입니다."""
+    """닫는 시도면 닫게 만든 실패 사유를 돌려주고, 아니면 `None` 을 돌려줍니다."""
     found = (attempt.record or {}).get(_CLOSING)
     return found if isinstance(found, str) else None

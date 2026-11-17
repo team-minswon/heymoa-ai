@@ -1,9 +1,4 @@
-"""핸드오프 갈래. provider 하나로 넘기고 요약을 받아 옵니다.
-
-자기 서브그래프를 자기가 조립합니다. 부르는 쪽은 컴파일된 provider 루프만 주고
-`prep`·`collect`가 있는지 모릅니다. 오케스트레이터에 형제로 늘어놓으면 provider가
-늘 때 최상위 노드가 셋씩 늘고, 짝이라는 사실이 위상에만 남습니다.
-"""
+"""핸드오프 갈래입니다. provider 하나에 넘기고 요약을 받아 옵니다."""
 
 from collections.abc import Mapping
 
@@ -14,10 +9,10 @@ from heymoa.application.policies.chat import ProviderSpec
 from heymoa.infrastructure.agent.chatbot.branches.handoff import tool
 from heymoa.infrastructure.agent.chatbot.branches.handoff.collect import collect_summary
 from heymoa.infrastructure.agent.chatbot.branches.handoff.prep import build_prep_node
+from heymoa.infrastructure.agent.chatbot.graph_state import AgentState
 from heymoa.infrastructure.agent.chatbot.orchestrator.branch import Branch, ToolCall
 from heymoa.infrastructure.agent.chatbot.providers import ProviderGraph
-from heymoa.infrastructure.agent.chatbot.state import AgentState
-from heymoa.infrastructure.runtime import AgentContext
+from heymoa.infrastructure.turn_context import AgentContext
 
 __all__ = ["COLLECT", "build_branch", "node_name"]
 

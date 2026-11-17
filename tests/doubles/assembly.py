@@ -17,7 +17,7 @@ from heymoa.application.services.chat.chat_message_service import ChatMessageSer
 from heymoa.application.services.chat.turn_run_service import TurnRunService
 from heymoa.application.services.prompt_version_service import PromptVersionService
 from heymoa.infrastructure.agent.chatbot.runner import build_chat_runner
-from heymoa.infrastructure.llm.prompts import StaticPrompts
+from heymoa.infrastructure.llm.prompts.source import StaticPrompts
 from heymoa.infrastructure.llm.registry import ModelRegistry
 from heymoa.infrastructure.observability.database import OtelTransactionMetrics
 from heymoa.infrastructure.persistence.checkpoints.checkpoint_saver import PgCheckpointSaver
@@ -30,15 +30,17 @@ from heymoa.infrastructure.persistence.search import (
     ProposalSearchDao,
     TranscriptVectorDao,
 )
-from heymoa.infrastructure.persistence.turn_heartbeat import ValkeyTurnHeartbeat
-from heymoa.infrastructure.persistence.turn_lock import ValkeyTurnLock
-from heymoa.infrastructure.persistence.turn_stream import ValkeyTurnStream
+from heymoa.infrastructure.persistence.valkey.turn_heartbeat import ValkeyTurnHeartbeat
+from heymoa.infrastructure.persistence.valkey.turn_lock import ValkeyTurnLock
+from heymoa.infrastructure.persistence.valkey.turn_stream import ValkeyTurnStream
 from heymoa.infrastructure.policies.loading import load_policies
 from heymoa.infrastructure.policies.retrieval import TRANSCRIPT_SEARCH
+from heymoa.infrastructure.runtime.workers import WorkerSupervisor
 from heymoa.infrastructure.server import INTERNAL_TOKEN_HEADER
 from heymoa.presentation.app import create_app
+from heymoa.presentation.app_state import AppState
+from heymoa.presentation.internal_auth import InternalAuth
 from heymoa.presentation.schemas.events import entry_of
-from heymoa.presentation.services import Services
 
 __all__ = [
     "SERVER_ORIGIN",
@@ -110,7 +112,7 @@ async def assembled(
     server: httpx.AsyncBaseTransport | None = None,
     external: httpx.AsyncBaseTransport | None = None,
     valkey_url: str = "",
-) -> AsyncGenerator[Services]:
+) -> AsyncGenerator[AppState]:
     """`container()`가 엮는 것을 같은 순서로 엮습니다. 밖으로 나가는 셋만 대역입니다.
 
     턴 스트림은 대역이 아닙니다 — server 가 읽는 모양이 계약이라 실제 Valkey 에 씁니다.
@@ -154,7 +156,7 @@ def _services(
     embeddings: Any,
     external: httpx.AsyncBaseTransport | None,
     turns: TurnRunService,
-) -> Services:
+) -> AppState:
     models = _FixedRegistry(model)
     prompts = StaticPrompts(load_policies().prompt_fallbacks)
     vectors = embeddings or FakeEmbeddings()
@@ -165,14 +167,13 @@ def _services(
         models,
         prompts,
         server=client,
-        token=TOKEN,
         search=search,
         proposals=proposals,
         provider=external,
         external_writes=True,  # 도구 승인을 검증하는 통합 테스트라 바깥 쓰기를 엽니다
         checkpointer=checkpointer,
     )
-    return Services(
+    return AppState(
         chat=ChatMessageService(
             runner,
             ValkeyTurnLock(
@@ -183,15 +184,22 @@ def _services(
         prompts=PromptVersionService(PromptVersionDao(database)),
         titles=None,  # type: ignore[arg-type]  # 채팅 턴만 보는 조립입니다
         internal_search=cast(Any, None),  # 도구 승인 통합 테스트라 검색 경로를 부르지 않습니다
+        auth=InternalAuth(),
     )
 
 
 def test_app(database_url: str, **overrides: Any) -> Any:
     """조립을 lifespan에 걸어 준 앱입니다. `TestClient`가 그 안에서 엽니다."""
 
-    @asynccontextmanager
-    async def open_services() -> AsyncGenerator[Services]:
-        async with assembled(database_url, **overrides) as services:
-            yield services
+    opened: list[AppState] = []
 
-    return create_app(open_services)
+    @asynccontextmanager
+    async def open_services() -> AsyncGenerator[None]:
+        async with assembled(database_url, **overrides) as services:
+            workers = WorkerSupervisor()
+            workers.add_draining(services.turns, "chat-turns")
+            async with workers.running():
+                opened.append(services)
+                yield
+
+    return create_app((open_services,), lambda: opened[0])

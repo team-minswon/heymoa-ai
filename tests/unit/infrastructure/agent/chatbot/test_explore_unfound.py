@@ -10,8 +10,8 @@ from heymoa.infrastructure.agent.chatbot.branches.explore import (
     _build_collect_node,
     _build_todo_collect,
 )
-from heymoa.infrastructure.agent.chatbot.state import HANDOFF, PROVIDER_MESSAGES
-from heymoa.infrastructure.runtime import AgentContext
+from heymoa.infrastructure.agent.chatbot.graph_state import HANDOFF, PROVIDER_MESSAGES
+from heymoa.infrastructure.turn_context import AgentContext
 from tests.factories.chat import context
 
 MISSING = "다음 릴리스의 LangGraph 버전"

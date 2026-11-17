@@ -3,7 +3,7 @@ from typing import Any, cast
 
 from opentelemetry.metrics import Meter
 
-from heymoa.infrastructure.observability.live_classifier import LiveClassifierObserver
+from heymoa.infrastructure.observability.live.classifier import LiveClassifierObserver
 
 
 class Counter:

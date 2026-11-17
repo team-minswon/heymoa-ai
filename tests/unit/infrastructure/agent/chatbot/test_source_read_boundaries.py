@@ -9,13 +9,13 @@ import pytest
 from heymoa.application.dto.project_analysis.input import ApprovedReferenceDto
 from heymoa.application.dto.project_knowledge import KnowledgeItemsDto, KnowledgeItemsReadDto
 from heymoa.application.identifiers.tsid import Tsid
-from heymoa.application.interfaces.project_knowledge import ProjectKnowledge
+from heymoa.application.interfaces.knowledge.project_knowledge import ProjectKnowledge
 from heymoa.application.services.chat.chat_references import ProposalHandle
 from heymoa.application.services.chat.turn_context import TurnScopedContext
-from heymoa.domain.value_objects.proposal import ProposalKind
+from heymoa.domain.value_objects.proposals.proposal import ProposalKind
 from heymoa.infrastructure.agent.chatbot.context.retrievers.turn_map import TurnMap
-from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.tools.transcripts import build_transcripts_search
+from heymoa.infrastructure.turn_context import AgentContext
 from tests.factories.chat import context
 from tests.factories.policies import PHRASES, RENDERING, tool_deps
 from tests.unit.infrastructure.agent.chatbot.test_sequential_source_reads import (

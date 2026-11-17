@@ -6,8 +6,9 @@ from typing import Any
 import pytest
 
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid
-from heymoa.application.interfaces.deleted_notes import NoteDeletionDto
+from heymoa.application.interfaces.deletion.deleted_notes import NoteDeletionDto
 from heymoa.application.services.note_deletion import DeletedNoteSweepService, NoteDeletedHandler
+from heymoa.infrastructure.workers.queue_events import parse_note_deleted, subscribe
 
 NOTE = "0K9GVJT2C4Q2A"
 DELETED_AT = datetime(2026, 9, 29, 1, 0, 0, tzinfo=UTC)
@@ -34,8 +35,8 @@ class FakeDeletedNotes:
     since: datetime | None = None
 
 
-def _handler(notes: FakeDeletedNotes) -> NoteDeletedHandler:
-    return NoteDeletedHandler(notes, clock=lambda: NOW)
+def _handler(notes: FakeDeletedNotes) -> Any:
+    return subscribe(parse_note_deleted, NoteDeletedHandler(notes, clock=lambda: NOW))
 
 
 async def test_노트와_요청_ID로_정리하고_INFO를_남깁니다(caplog: Any) -> None:

@@ -7,7 +7,7 @@ from langchain_core.messages import AIMessage, ToolMessage
 
 from heymoa.application.dto.turn_events import ThinkingDelta, ToolFinished
 from heymoa.application.services.chat.chat_references import ChatReferences
-from heymoa.infrastructure.agent.chatbot.state import MESSAGES, PLAN
+from heymoa.infrastructure.agent.chatbot.graph_state import MESSAGES, PLAN
 from heymoa.infrastructure.agent.chatbot.stream import events as event_module
 from heymoa.infrastructure.agent.chatbot.stream.events import GraphEvents
 from heymoa.infrastructure.agent.chatbot.stream.wording import rename_reference_numbers

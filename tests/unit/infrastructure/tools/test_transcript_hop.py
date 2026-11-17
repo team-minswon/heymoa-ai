@@ -6,13 +6,13 @@ from dataclasses import replace
 from langchain.tools import ToolRuntime
 
 from heymoa.application.dto.notes import MeetingStatus, NoteSnapshotDto, SpokenLineDto
-from heymoa.application.interfaces.transcript_search import RetrievedHitDto, TranscriptReader
+from heymoa.application.interfaces.search.transcript_search import RetrievedHitDto, TranscriptReader
 from heymoa.application.policies.retrieval import RetrievalChannel
 from heymoa.domain.exceptions import SearchUnavailableError
 from heymoa.domain.value_objects.search import NoteScopeVo, SearchHitVo
-from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.tools.result import ToolResult
 from heymoa.infrastructure.tools.transcripts import build_transcript_hop
+from heymoa.infrastructure.turn_context import AgentContext
 from tests.doubles.ports import Sources
 from tests.factories.chat import context
 from tests.factories.notes import DEFAULT_SUMMARY, brief, workspace

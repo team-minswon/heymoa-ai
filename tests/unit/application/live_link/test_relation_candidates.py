@@ -2,7 +2,7 @@ from heymoa.application.dto.agendas import AgendaDto, NoteAgendasDto, SettleProp
 from heymoa.application.identifiers.tsid import Tsid, new_tsid
 from heymoa.application.policies.agendas import RelationCandidatePolicy
 from heymoa.application.services.live_link.relation_candidates import pick_candidates
-from heymoa.domain.value_objects.proposal import ProposalKind
+from heymoa.domain.value_objects.proposals.proposal import ProposalKind
 from heymoa.infrastructure.policies.loading import load_policies
 
 RELATIONS = load_policies().relations
