@@ -2,7 +2,7 @@ import logging
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from heymoa.application.dto.live.dispatch import MeetingDiscoveryDto
+from heymoa.application.dto.live.dispatch import LiveProgressDto, MeetingDiscoveryDto
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.live.errors import (
     LiveAuthError,
@@ -32,6 +32,15 @@ class DiscoveredNote:
     note_id: Tsid
     discovery: MeetingDiscoveryDto | None
     """`None` 이면 목록이 답하지 못한 회의라 `/transcript` 로 직접 묻습니다."""
+
+    def is_open_after_boundary(self, progress: LiveProgressDto | None) -> bool:
+        """경계를 저장했는데 목록은 안 끝났다고 합니다. 걸러서 넘기면 계약 위반을 삼킵니다."""
+        return (
+            progress is not None
+            and progress.boundary_sequence is not None
+            and self.discovery is not None
+            and not self.discovery.meeting_ended
+        )
 
 
 @dataclass(frozen=True, slots=True)

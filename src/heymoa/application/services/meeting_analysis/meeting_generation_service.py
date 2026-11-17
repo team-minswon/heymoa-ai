@@ -6,10 +6,13 @@ from dataclasses import dataclass, replace
 from heymoa.application.dto.meeting_analysis.agenda import AgendaSummaryDto
 from heymoa.application.dto.meeting_analysis.assignment import AssignmentDraftsDto
 from heymoa.application.dto.meeting_analysis.job import MeetingAnalysisJobDto
-from heymoa.application.dto.meeting_analysis.meeting_links import AgendaLinkDto, MeetingLinkDto
+from heymoa.application.dto.meeting_analysis.meeting_links import AgendaLinkDto
 from heymoa.application.dto.meeting_analysis.relation_pairs import RelationCallResultDto
 from heymoa.application.dto.meeting_analysis.result import (
     EVALUATION_RETIRED,
+    MODEL_BLOCKED,
+    REGION_FAILED,
+    RELATIONS_FAILED,
     AnalysisRegion,
     ItemEnrichmentResultDto,
     RegionFailureDto,
@@ -32,11 +35,13 @@ from heymoa.application.policies.meeting_analysis import (
     MeetingInputTooLargeError,
 )
 from heymoa.application.services.failure_sites import first_stack, raise_site, schema_fields
+from heymoa.application.services.meeting_analysis.relation_outcomes import (
+    merge_relation_outcomes,
+)
 from heymoa.application.services.meeting_analysis.relations.generation import (
     generate_assignment_drafts,
     screen_item_enrichment,
 )
-from heymoa.domain.value_objects.meeting_link import LinkFate
 
 __all__ = [
     "AgendaRoute",
@@ -185,7 +190,7 @@ class MeetingGenerationService:
                     type(error).__name__,
                     raise_site(error),
                 )
-                return RegionFailureDto("GENERATION_FAILED", "영역을 생성하지 못했습니다.")
+                return REGION_FAILED
 
         return await self._before(job, AnalysisRegion.SUMMARY, deadline, work)
 
@@ -233,7 +238,7 @@ class MeetingGenerationService:
             return await linker.link_agendas(job.inputs, agendas, job.run_id)
 
         outcome = await self._links(job, AnalysisRegion.SUMMARY, deadline, work, "agenda_links")
-        if isinstance(outcome, RegionFailureDto) and outcome.code == "MODERATION_BLOCKED":
+        if isinstance(outcome, RegionFailureDto) and outcome.is_blocked:
             return outcome
         return () if isinstance(outcome, RegionFailureDto) else outcome
 
@@ -254,37 +259,7 @@ class MeetingGenerationService:
         meeting_links: RelationCallResultDto | RegionFailureDto,
     ) -> Outcome[RelationResultDto]:
         """생성한 강한 관계와 이어짐을 각각의 전송 칸에 둡니다."""
-        for result in (outcome, meeting_links):
-            if isinstance(result, RegionFailureDto) and result.code == "MODERATION_BLOCKED":
-                return result
-        project = (
-            outcome.result
-            if isinstance(outcome, RegionSuccessDto)
-            else RelationCallResultDto(failed=1)
-        )
-        meeting = (
-            RelationCallResultDto(failed=1)
-            if isinstance(meeting_links, RegionFailureDto)
-            else meeting_links
-        )
-        calls = RelationCallResultDto(
-            project.links + meeting.links,
-            project.completed + meeting.completed,
-            project.failed + meeting.failed,
-            project.checked + meeting.checked,
-        )
-        if calls.failed and not calls.checked:
-            if isinstance(outcome, RegionFailureDto):
-                return outcome
-            if isinstance(meeting_links, RegionFailureDto):
-                return meeting_links
-            return RegionFailureDto("GENERATION_FAILED", "관계 판정을 완료하지 못했습니다.")
-        version = (
-            outcome.version
-            if isinstance(outcome, RegionSuccessDto)
-            else self._result_version_factory()
-        )
-        return RegionSuccessDto(version, _relation_result(calls.links))
+        return merge_relation_outcomes(outcome, meeting_links, self._result_version_factory)
 
     async def _links[T](
         self,
@@ -306,7 +281,7 @@ class MeetingGenerationService:
                 type(error).__name__,
                 raise_site(error),
             )
-            return RegionFailureDto("GENERATION_FAILED", "관계 판정을 완료하지 못했습니다.")
+            return RELATIONS_FAILED
 
     async def _before[T](
         self,
@@ -322,7 +297,7 @@ class MeetingGenerationService:
             async with asyncio.timeout_at(deadline):
                 return await work(job)
         except MeetingModelBlockedError:
-            return RegionFailureDto("MODERATION_BLOCKED", "제공사가 회의 분석을 차단했습니다.")
+            return MODEL_BLOCKED
         except TimeoutError:
             logger.warning(
                 "회의 영역 실패: run_id=%s region=%s stage=run_deadline error_type=GENERATION_TIMEOUT",
@@ -438,7 +413,7 @@ class MeetingGenerationService:
                 raise_site(error),
                 first_stack(error),
             )
-            return RegionFailureDto("GENERATION_FAILED", "영역을 생성하지 못했습니다.")
+            return REGION_FAILED
 
 
 def retired_outcomes(job: MeetingAnalysisJobDto) -> dict[AnalysisRegion, RegionFailureDto]:
@@ -450,10 +425,3 @@ def retired_outcomes(job: MeetingAnalysisJobDto) -> dict[AnalysisRegion, RegionF
 
 def _is_empty(job: MeetingAnalysisJobDto) -> bool:
     return not job.inputs.utterances and not job.inputs.proposals
-
-
-def _relation_result(links: tuple[MeetingLinkDto, ...]) -> RelationResultDto:
-    return RelationResultDto(
-        conflicts=tuple(link for link in links if link.fate.is_strong()),
-        meeting_links=tuple(link for link in links if link.fate is LinkFate.SUCCEEDS),
-    )

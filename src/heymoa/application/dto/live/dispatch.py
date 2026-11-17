@@ -107,6 +107,15 @@ class ApplyResultDto:
     status: ApplyStatus
     failure: str | None = None
 
+    @property
+    def rejection(self) -> str | None:
+        """서버가 닫은 모양입니다. 「적용 0」(`REJECTED_OUTPUT`)도 처리지만 지표에는 그 이름을 남깁니다."""
+        if self.status is ApplyStatus.REJECTED_OUTPUT:
+            return self.status.value
+        if self.status.is_applied:
+            return None
+        return self.failure or self.status.value
+
 
 @dataclass(frozen=True, slots=True)
 class LiveNoteStateDto:

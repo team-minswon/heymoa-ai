@@ -403,7 +403,7 @@ class LiveDispatchService:
             state.attempt is not None
             or state.waiting_due
             or _discovery_error(candidate, progress) is not None
-            or _ended_but_listed_open(candidate, progress)
+            or candidate.is_open_after_boundary(progress)
             or self._reads_new(candidate, progress)
         ):
             return None
@@ -446,7 +446,7 @@ class LiveDispatchService:
         if error is not None:
             await self._block_lane(candidate.note_id, LaneStatus.BLOCKED_CONTRACT, error)
             return DispatchNoteReport(candidate.note_id, lane_status=LaneStatus.BLOCKED_CONTRACT)
-        if _ended_but_listed_open(candidate, progress):
+        if candidate.is_open_after_boundary(progress):
             checked = await self._confirm_ended(candidate.note_id, progress, timings)
             if checked is not None:
                 return checked
@@ -633,16 +633,6 @@ def _discovery_error(
     except LiveContractError as error:
         return error
     return None
-
-
-def _ended_but_listed_open(candidate: DiscoveredNote, progress: LiveProgressDto | None) -> bool:
-    """경계를 저장했는데 목록은 안 끝났다고 합니다. 걸러서 넘기면 계약 위반을 삼킵니다."""
-    return (
-        progress is not None
-        and progress.boundary_sequence is not None
-        and candidate.discovery is not None
-        and not candidate.discovery.meeting_ended
-    )
 
 
 def _note_report(
