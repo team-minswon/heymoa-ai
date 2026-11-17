@@ -1,8 +1,4 @@
-"""agent 채팅. `202` 로 끊고 프레임은 턴 스트림으로 씁니다.
-
-검증은 전부 `202` 전에 끝납니다 — 스키마 400, 재개의 404, 자리 없음 429, 종료 중 503. 그 뒤의 실패는
-스트림의 `error` 프레임이 알립니다.
-"""
+"""agent 채팅 경로입니다. `202` 로 답하고 프레임은 턴 스트림에 씁니다."""
 
 import logging
 from typing import Annotated, Any
@@ -27,7 +23,7 @@ router = internal_router(tags=["AgentChats"], dependencies=[Depends(check_intern
 
 type ChatId = Annotated[str, Path(alias="chatId", description="채팅 세션 id (13자 TSID)")]
 type ApprovalId = Annotated[str, Path(alias="approvalId", description="승인 id (13자 TSID)")]
-"""경로는 계약이 camelCase로 고정했고 코드는 snake_case로 씁니다. 별칭이 그 사이를 잇습니다."""
+"""승인 경로 인자입니다. 계약의 camelCase 이름을 별칭으로 받습니다."""
 
 ACCEPTED = 202
 
@@ -52,7 +48,7 @@ REFUSED: dict[int | str, dict[str, Any]] = {
 async def send_message(
     chat_id: ChatId, payload: AgentChatMessageRequest, chat: ChatDep, turns: TurnRunServiceDep
 ) -> AgentChatAccepted:
-    """메시지 본문(개인정보)과 토큰 값(비밀)은 로그에 남기지 않습니다."""
+    """채팅 턴을 받아 백그라운드로 시작합니다."""
     logger.info(
         "채팅 턴을 받았습니다: chat_id=%s turn_id=%s notes=%d projects=%d tools=%s",
         chat_id,
@@ -88,10 +84,10 @@ async def resolve_approval(
     chat: ChatDep,
     turns: TurnRunServiceDep,
 ) -> AgentChatAccepted:
-    """멈춰 있던 실행을 같은 스트림 키에 이어 씁니다. 첫 프레임은 `tool_approval_resolved`.
+    """멈춰 있던 실행을 승인 결정과 함께 같은 스트림 키에 이어 씁니다. 첫 프레임은 `tool_approval_resolved` 입니다.
 
-    멈춰 선 자리가 이 승인이 아니면 `ApprovalNotFoundError`이고, handler가 계약대로
-    404로 바꿉니다. `202` 전에 판정합니다.
+    Raises:
+        ApprovalNotFoundError: 멈춰 선 자리가 이 승인이 아닐 때입니다. 404 로 나갑니다.
     """
     logger.info(
         "승인 결정을 받았습니다: chat_id=%s turn_id=%s approval_id=%s decision=%s",

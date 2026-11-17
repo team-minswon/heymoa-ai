@@ -13,9 +13,9 @@ class Operation(StrEnum):
     REAFFIRM = "REAFFIRM"
 
     def accepts_citations(self, roles: "Collection[CitationRole]") -> bool:
-        """인용 하나에 역할 하나씩 받아, 이 변경이 그 인용들로 성립하는가입니다.
+        """인용마다 역할 하나씩 받아, 그 인용들로 이 변경이 성립하는지 판정합니다.
 
-        인용 수는 1~`MAX_CITATIONS` 이고 역할 표는 `_CITATION_ROLES` 입니다.
+        인용 수는 1~`MAX_CITATIONS` 이고 허용 역할은 `_CITATION_ROLES` 에 있습니다.
         """
         if not 1 <= len(roles) <= MAX_CITATIONS:
             return False
@@ -74,12 +74,7 @@ _CITATION_ROLES: dict[
         frozenset({CitationRole.SUPPORTS, CitationRole.CONDITIONS}),
     ),
 }
-"""연산마다 (허용 role, 전부 있어야 하는 role, 하나는 있어야 하는 role) 입니다.
-
-우리 검증이 원본입니다. 서버는 APP-547 뒤로 저장만 하고 거절하지 않습니다. 이 표는 그 spec
-의 "AI 가 지키는 것" 에서 `RETRACT` 한 줄만 다릅니다 — 앞 맥락 참조(`REFERENCES`)를 다른 연산과
-같이 허용합니다(APP-539). 바꾸려면 `test_operation_citations.py` 의 문장부터 바꿉니다.
-"""
+"""연산마다 (허용 role, 전부 있어야 하는 role, 하나는 있어야 하는 role) 입니다."""
 
 
 class DropReason(StrEnum):
@@ -101,4 +96,4 @@ class DropReason(StrEnum):
     SCREENED_PRECISION = "SCREENED_PRECISION"
     """정밀 판정 모델이 버린 새 명제입니다."""
     UNPROCESSABLE = "UNPROCESSABLE"
-    """여러 번 들어도 분석하지 못해 변경 없이 닫은 구간입니다. 모델 출력이 아니라 구간 전체의 사유입니다."""
+    """여러 번 들어도 분석하지 못해 변경 없이 닫은 구간입니다."""

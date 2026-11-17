@@ -1,8 +1,4 @@
-"""내부 API 라우터. 경로는 전부 `/internal/v1/` 아래입니다.
-
-prefix와 400 응답 문서화를 한 곳에 둡니다. 엔드포인트마다 `responses`를 손으로 붙이면
-실제 응답과 금방 어긋납니다.
-"""
+"""`/internal/v1/` 아래 내부 API 라우터를 만듭니다."""
 
 from collections.abc import Sequence
 from enum import Enum
@@ -18,7 +14,11 @@ PREFIX = "/internal/v1"
 
 
 def internal_router(*, tags: list[str | Enum], dependencies: Sequence[Depends] = ()) -> APIRouter:
-    """`dependencies` 로 호출자 확인을 겁니다. 경로마다 손으로 붙이면 빠뜨린 경로가 열립니다."""
+    """prefix 와 400 응답 문서를 붙인 라우터를 만듭니다.
+
+    Args:
+        dependencies: 모든 경로에 걸 의존입니다. 호출자 확인을 여기에 겁니다.
+    """
     return APIRouter(
         prefix=PREFIX,
         tags=tags,

@@ -36,7 +36,7 @@ from heymoa.presentation.schemas.base import Wire
 __all__ = ["MeetingInputBody", "MeetingTsid"]
 
 type MeetingTsid = CanonicalTsid
-"""계약(OpenAPI)의 스키마 이름입니다. 검증은 `CanonicalTsid` 한 벌입니다."""
+"""계약의 스키마 이름을 붙인 TSID 입니다."""
 
 type _Positive = Annotated[int, Field(strict=True, gt=0)]
 type _NonNegative = Annotated[int, Field(strict=True, ge=0)]
@@ -248,7 +248,7 @@ class MeetingInputBody(Wire):
     prior_notes: list[_PriorNoteBody] = []
 
     def to_input(self) -> MeetingInputDto:
-        """누락 원본을 보충하지 않고 참조를 검증해 안쪽 입력으로 옮깁니다."""
+        """참조를 검증해 안쪽 회의 입력으로 옮깁니다."""
         return MeetingInputDto(
             parse_tsid(self.note_id),
             parse_tsid(self.project_id),

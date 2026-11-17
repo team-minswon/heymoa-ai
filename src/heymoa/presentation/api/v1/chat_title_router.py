@@ -1,7 +1,4 @@
-"""채팅 제목. 첫 질문·답으로 제목 하나를 동기로 돌려줍니다(APP-1430).
-
-짓지 못하면 빈 제목 대신 422 입니다. server 는 그때 임시 제목을 유지합니다.
-"""
+"""첫 질문·답으로 채팅 제목을 짓는 경로입니다."""
 
 import logging
 
@@ -32,7 +29,7 @@ router = internal_router(tags=["AgentChats"], dependencies=[Depends(check_intern
     },
 )
 async def create_title(payload: ChatTitleRequest, titles: ChatTitlesDep) -> ChatTitleResponse:
-    """질문·답 본문은 개인정보라 로그에는 길이만 남깁니다."""
+    """첫 질문·답으로 채팅 제목을 지어 돌려줍니다."""
     logger.info(
         "채팅 제목 요청을 받았습니다: question_chars=%d answer_chars=%d",
         len(payload.question),

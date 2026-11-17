@@ -1,8 +1,4 @@
-"""관계 한 건의 이력과 현재 상태입니다.
-
-관계는 명제의 정체성에 걸리고, 판정할 때 두 끝점의 판을 기록합니다. 이력은 추가만 하고 현재
-상태는 이력을 처음부터 접어 계산합니다. 설계 근거는 PRO-48 PRD의 "관계의 생성과 생애주기"입니다.
-"""
+"""관계 한 건의 이력과 현재 상태입니다."""
 
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, replace
@@ -50,7 +46,7 @@ class RelationStatus(StrEnum):
     WITHDRAWN = "WITHDRAWN"
 
     def is_closed(self) -> bool:
-        """새 사건이 이 관계를 다시 살리려면 새 제안이 있어야 하는 상태입니다."""
+        """다시 살리려면 새 제안이 있어야 하는 상태인지 판정합니다."""
         return self in (RelationStatus.REJECTED, RelationStatus.INVALID, RelationStatus.WITHDRAWN)
 
 
@@ -64,7 +60,11 @@ class EndpointChange(StrEnum):
 
     @classmethod
     def of_operation(cls, operation: Operation) -> "EndpointChange | None":
-        """원장 변경이 끝점에 주는 변화입니다. 명제를 새로 세우는 변경은 끝점 변화가 아닙니다."""
+        """원장 변경이 끝점에 주는 변화를 돌려줍니다.
+
+        Returns:
+            명제를 새로 세우는 변경이면 None 입니다.
+        """
         return _OPERATION_CHANGES.get(operation)
 
     AMEND = "AMEND"
@@ -86,7 +86,7 @@ _OPERATION_CHANGES = {
     Operation.RESOLVE: EndpointChange.RESOLVE,
     Operation.REAFFIRM: EndpointChange.REAFFIRM,
 }
-"""실시간 lane의 원장 변경이 끝점에 주는 변화입니다. `CREATE`는 명제를 새로 세우므로 없습니다."""
+"""실시간 lane 의 원장 변경이 끝점에 주는 변화입니다."""
 
 
 class Reaction(StrEnum):
@@ -138,7 +138,7 @@ class RelationEventVo:
     target_revision: int
     reason: str = ""
     keep: bool = True
-    """`REJUDGED`에서만 뜻이 있습니다. 재판정이 관계를 유지하는지입니다."""
+    """`REJUDGED` 에서만 뜻이 있습니다. 재판정이 관계를 유지하는지 나타냅니다."""
     origin: RelationOriginVo | None = None
     """병합으로 옮겨 온 관계의 원래 끝점입니다."""
 
@@ -182,10 +182,10 @@ def fold_relation_events(
 def split_foldable_events(
     events: Iterable[RelationEventVo],
 ) -> tuple[tuple[RelationEventVo, ...], tuple[RelationEventVo, ...]]:
-    """순서대로 접으며 규칙을 어기는 사건을 빼, 접을 수 있는 사건과 뺀 사건으로 나눕니다.
+    """순서대로 접으면서 규칙을 어기는 사건을 빼고, 접을 수 있는 사건과 뺀 사건으로 나눕니다.
 
-    남은 사건은 `fold_relation_events` 가 언제나 접습니다. 바깥 원장에서 읽은 이력에 씁니다 — 우리가
-    만드는 사건은 엄격한 접기가 그대로 막습니다.
+    Returns:
+        (접을 수 있는 사건, 뺀 사건) 입니다. 앞의 것은 `fold_relation_events` 가 언제나 접습니다.
     """
     states: dict[RelationEdgeVo, RelationStateVo] = {}
     kept: list[RelationEventVo] = []

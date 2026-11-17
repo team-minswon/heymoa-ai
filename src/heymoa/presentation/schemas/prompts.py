@@ -1,4 +1,4 @@
-"""프롬프트 경로의 wire 모양입니다. 본문은 활성 버전에만 싣습니다 — 이력까지 실으면 응답이 버전 수만큼 커집니다."""
+"""프롬프트 경로의 wire 모양입니다. 본문은 활성 버전에만 싣습니다."""
 
 from datetime import datetime
 from typing import Annotated
@@ -22,7 +22,7 @@ class RegisteredPromptResponse(Wire):
     name: str
     version: str
     created: bool
-    """False 면 같은 본문의 버전이 이미 있었습니다."""
+    """같은 본문의 버전이 이미 있었으면 False 입니다."""
 
 
 class PromptVersionWire(Wire):

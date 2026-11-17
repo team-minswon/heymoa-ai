@@ -1,4 +1,4 @@
-"""대상별 검색 경로의 wire 모양입니다. 이름은 계약 제안(spec APP-1367 `docs/openapi.yaml`)의 스키마와 같습니다."""
+"""대상별 검색 경로의 wire 모양입니다."""
 
 from typing import Annotated, Self
 
@@ -31,7 +31,7 @@ __all__ = [
 
 type _Query = Annotated[str, StringConstraints(min_length=1)]
 type _Limit = Annotated[int | None, Field(ge=1)]
-"""상한은 정책 값이라 여기서 막지 않습니다. 유스케이스가 400 으로 거절합니다."""
+"""검색 결과 수입니다. 상한은 유스케이스가 정책으로 확인합니다."""
 type _Rank = Annotated[int, Field(ge=1)]
 type _ProjectId = Annotated[str, Field(pattern=CANONICAL_TSID), AfterValidator(validate_tsid_wire)]
 
@@ -57,7 +57,7 @@ class TranscriptSearchItem(Wire):
     note_id: str
     start_ms: Annotated[int, Field(ge=0)]
     text: str
-    """ai 가 색인한 전사 조각입니다. server 가 같은 조각을 되찾을 수 없어 본문을 싣습니다."""
+    """ai 가 색인한 전사 조각의 본문입니다."""
 
 
 class TranscriptSearchResponse(Wire):

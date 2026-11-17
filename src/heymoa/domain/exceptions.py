@@ -34,7 +34,7 @@ class ContextUnavailableError(DomainError):
 
 
 class SearchUnavailableError(DomainError):
-    """전사를 찾지 못했습니다. 색인이나 임베딩이 답하지 않습니다."""
+    """색인이나 임베딩이 답하지 않아 전사를 찾지 못했습니다."""
 
 
 class SearchLimitError(DomainError):
@@ -50,19 +50,19 @@ class LlmStalledError(DomainError):
 
 
 class LlmIncompleteError(DomainError):
-    """모델 응답이 완료 신호 없이 끝났습니다. 잘린 답은 답이 아닙니다."""
+    """모델 응답이 완료 신호 없이 끝났습니다."""
 
 
 class DrainingError(DomainError):
-    """종료 중이라 새 턴을 받지 않습니다. 도는 턴을 마치는 중입니다."""
+    """종료 중이라 새 턴을 받지 않습니다."""
 
 
 class ServiceRestartingError(DomainError):
-    """종료 중에 드레인 상한을 넘겨 도는 턴을 멈췄습니다. 같은 요청을 다시 보내면 됩니다."""
+    """종료 중에 드레인 상한을 넘겨 도는 턴을 멈췄습니다."""
 
 
 class CapacityError(DomainError):
-    """태스크의 동시 턴 자리가 다 찼습니다. `202` 전에 거절하고 다시 시도할 시각을 싣습니다."""
+    """태스크의 동시 턴 자리가 다 찼습니다. 다시 시도할 시각을 `retry_after` 초로 싣습니다."""
 
     def __init__(self, retry_after: int) -> None:
         super().__init__("동시 턴 자리가 다 찼습니다")
@@ -70,7 +70,7 @@ class CapacityError(DomainError):
 
 
 class InvalidChangeError(DomainError):
-    """모델이 낸 변경 하나가 규칙을 어겼습니다. 그 하나만 사유와 함께 버립니다."""
+    """모델이 낸 변경 하나가 규칙을 어겼습니다. `reason` 에 버린 사유를 싣습니다."""
 
     def __init__(self, reason: DropReason) -> None:
         super().__init__(reason.value)
@@ -78,4 +78,4 @@ class InvalidChangeError(DomainError):
 
 
 class TitleUnavailableError(DomainError):
-    """채팅 제목을 짓지 못했습니다. 모델이 답하지 않았거나 다듬고 나니 남은 글자가 없습니다."""
+    """채팅 제목을 짓지 못했습니다."""

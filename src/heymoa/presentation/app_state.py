@@ -1,8 +1,4 @@
-"""라우트가 앱에서 꺼내 쓰는 것.
-
-여기에 적은 것이 웹 표면이 필요한 전부입니다. 조립 결과를 그대로 받으면 조립이 바뀔 때
-라우트가 따라 바뀝니다. 채우는 것은 `heymoa/main.py`입니다.
-"""
+"""라우트가 앱에서 꺼내 쓰는 서비스입니다."""
 
 from dataclasses import dataclass
 
@@ -18,18 +14,18 @@ __all__ = ["AppState"]
 
 @dataclass(frozen=True, slots=True)
 class AppState:
-    """앱 수명 동안 하나입니다. 자원(연결 풀·클라이언트)은 안 담습니다."""
+    """라우트가 쓰는 서비스 묶음입니다. 앱 수명 동안 하나입니다."""
 
     chat: ChatMessageService
-    """엔드포인트 둘이 같은 인스턴스를 봐야 합니다. 승인 재개도 같은 유스케이스입니다."""
+    """채팅 턴과 승인 재개를 처리합니다."""
 
     turns: TurnRunService
-    """턴을 백그라운드로 돌리는 자리입니다. 종료 때 드레인은 실행기의 `workers` 단계가 합니다."""
+    """턴을 백그라운드로 돌립니다."""
 
     prompts: PromptVersionService
 
     titles: ChatTitleService
-    """첫 질문·답으로 채팅 제목을 짓습니다(APP-1430)."""
+    """첫 질문·답으로 채팅 제목을 짓습니다."""
 
     internal_search: InternalSearchService
     """server 가 외부 에이전트 대신 부르는 검색입니다."""

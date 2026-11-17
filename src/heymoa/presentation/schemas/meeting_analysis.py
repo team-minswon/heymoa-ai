@@ -22,13 +22,12 @@ _RETIRED_READ_FIELDS = (
     "complete",
     "consistent",
 )
-"""`schemaVersion` 이 없는 옛 요청의 `read` 에만 오는 칸입니다. 늘 같은 값이라 읽지 않습니다(APP-922).
-server 가 모두 `schemaVersion` 2 로 보내면 이 표와 떼어내는 검증기를 지웁니다."""
+"""`schemaVersion` 이 없는 옛 요청의 `read` 에만 오는, 읽지 않는 칸입니다."""
 
 
 class CreateMeetingAnalysisRequest(Wire):
     schema_version: Literal[2] | None = None
-    """입력 모양입니다. 없으면 옛 모양이라 `read` 의 옛 칸을 떼고 읽고, 2 면 새 모양만 받습니다."""
+    """입력 모양의 버전입니다. 없으면 옛 모양이라 `read` 의 옛 칸을 떼고 읽습니다."""
     request_id: MeetingTsid
     requested_regions: Annotated[
         list[AnalysisRegion], Field(min_length=1, max_length=len(AnalysisRegion))
@@ -74,7 +73,7 @@ class CreateMeetingAnalysisRequest(Wire):
         return self
 
     def to_request(self, callback: CallbackTarget) -> MeetingAnalysisRequestDto:
-        """접수 전에 원본 참조를 검사합니다. 준비 판단은 실행 서비스가 수행합니다."""
+        """요청을 안쪽 분석 요청으로 옮기면서 원본 참조를 검사합니다."""
         return MeetingAnalysisRequestDto(
             parse_tsid(self.request_id),
             self.inputs.to_input(),
@@ -85,7 +84,11 @@ class CreateMeetingAnalysisRequest(Wire):
         )
 
     def trusted_request(self, origins: TrustedOrigins) -> MeetingAnalysisRequestDto:
-        """신뢰 목록 밖의 callback 이면 `ValueError` 입니다. 결과가 임의 서버로 나가지 않게 막습니다."""
+        """callback 출처를 확인하고 안쪽 분석 요청으로 옮깁니다.
+
+        Raises:
+            ValueError: callback 이 신뢰 목록 밖일 때입니다.
+        """
         url = str(self.callback_url)
         target = origins.target_for(url) if origins.trusts(url) else None
         if target is None:
@@ -96,5 +99,5 @@ class CreateMeetingAnalysisRequest(Wire):
 def meeting_analysis_request(
     body: Mapping[str, Any], origins: TrustedOrigins
 ) -> MeetingAnalysisRequestDto:
-    """큐 경로가 server 에 되물은 본문입니다. callback 출처까지 검사합니다."""
+    """server 에서 되물은 본문을 검증해 분석 요청으로 옮깁니다. callback 출처까지 검사합니다."""
     return CreateMeetingAnalysisRequest.model_validate(body).trusted_request(origins)

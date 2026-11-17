@@ -1,4 +1,4 @@
-"""HTTP 표면. 버전이 붙는 계약은 `v1/`, 배포가 쓰는 것은 여기 직속입니다."""
+"""HTTP 라우터 묶음입니다."""
 
 from heymoa.presentation.api import health_router
 from heymoa.presentation.api.v1 import LAB_ROUTERS

@@ -1,4 +1,4 @@
-"""진입점. uvicorn 이 `heymoa.main:app` 을 import 합니다. 조립과 웹 표면을 엮기만 합니다."""
+"""uvicorn 이 불러가는 진입점입니다. 조립과 웹 표면을 엮습니다."""
 
 from collections.abc import Callable
 
@@ -16,7 +16,11 @@ __all__ = ["app", "build"]
 
 
 def build(settings: Settings | None = None) -> FastAPI:
-    """로그는 lifespan 보다 먼저 겁니다. 단계가 실패한 이유가 형식대로 남게 합니다."""
+    """설정대로 로그를 걸고 켜진 lane 으로 앱을 조립합니다.
+
+    Args:
+        settings: 없으면 환경 변수에서 읽습니다.
+    """
     settings = settings or Settings.from_env()
     observability.configure(settings.observability.log_level, settings.observability.log_dir)
     lanes = _background_lanes(settings)
@@ -47,7 +51,7 @@ def build(settings: Settings | None = None) -> FastAPI:
 
 
 def _background_lanes(settings: Settings) -> list[Lane]:
-    """켜진 lane 의 모듈만 import 합니다. 꺼진 lane 의 그래프 · 프롬프트 · 어댑터는 프로세스에 안 올라옵니다."""
+    """켜진 백그라운드 lane 만 불러와 만듭니다."""
     lanes: list[Lane] = []
     for name, load in _BACKGROUND.items():
         if settings.enables(name):
