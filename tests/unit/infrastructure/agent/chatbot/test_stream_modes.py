@@ -18,8 +18,8 @@ from heymoa.application.interfaces.context import ContextSource
 from heymoa.domain.entities.chat import ChatTurn
 from heymoa.domain.value_objects.approval import ApprovalDecision
 from heymoa.infrastructure.agent.chatbot import session as session_module
+from heymoa.infrastructure.agent.chatbot.graph_state import MESSAGES
 from heymoa.infrastructure.agent.chatbot.session import NO_ANSWER, GraphSession
-from heymoa.infrastructure.agent.chatbot.state import MESSAGES
 from heymoa.infrastructure.agent.chatbot.stream.events import GraphEvents
 from heymoa.infrastructure.observability import CHAT, TurnMetrics
 from heymoa.infrastructure.tools import default_catalog

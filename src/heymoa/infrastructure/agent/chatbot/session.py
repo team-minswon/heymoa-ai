@@ -29,13 +29,7 @@ from heymoa.application.services.failure_sites import failure_where
 from heymoa.domain.exceptions import DomainError
 from heymoa.domain.value_objects.approval import ApprovalDecision, ApprovalRequestVo
 from heymoa.infrastructure.agent.chatbot.citation_marks import cited_answer, claims_of
-from heymoa.infrastructure.agent.chatbot.orchestrator import AgentGraph
-from heymoa.infrastructure.agent.chatbot.providers.nodes.approval import (
-    ASKED_AT,
-    RESUME_APPROVAL_ID,
-    RESUME_DECISION,
-)
-from heymoa.infrastructure.agent.chatbot.state import (
+from heymoa.infrastructure.agent.chatbot.graph_state import (
     MESSAGE_ID,
     MESSAGES,
     PLAN,
@@ -43,6 +37,12 @@ from heymoa.infrastructure.agent.chatbot.state import (
     REPLANS,
     TURN_CONTENT,
     AgentState,
+)
+from heymoa.infrastructure.agent.chatbot.orchestrator import AgentGraph
+from heymoa.infrastructure.agent.chatbot.providers.nodes.approval import (
+    ASKED_AT,
+    RESUME_APPROVAL_ID,
+    RESUME_DECISION,
 )
 from heymoa.infrastructure.agent.chatbot.stream.events import MODES, GraphEvents
 from heymoa.infrastructure.observability import ERROR, OK

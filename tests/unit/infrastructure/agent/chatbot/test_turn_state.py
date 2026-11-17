@@ -30,11 +30,11 @@ from heymoa.domain.entities.chat import ChatTurn
 from heymoa.domain.exceptions import DomainError
 from heymoa.domain.value_objects.approval import ApprovalDecision
 from heymoa.infrastructure.agent.chatbot.context.retrievers.base import Retriever
+from heymoa.infrastructure.agent.chatbot.graph_state import MESSAGES, READ_NOTES, TURN_CONTENT
 from heymoa.infrastructure.agent.chatbot.orchestrator.binding import Binding
 from heymoa.infrastructure.agent.chatbot.orchestrator.model import build_model_node
 from heymoa.infrastructure.agent.chatbot.providers.nodes.approval import ASKED_AT
 from heymoa.infrastructure.agent.chatbot.session import GraphSession
-from heymoa.infrastructure.agent.chatbot.state import MESSAGES, READ_NOTES, TURN_CONTENT
 from heymoa.infrastructure.agent.chatbot.stream.events import GraphEvents
 from heymoa.infrastructure.llm.prompts import StaticPrompts
 from heymoa.infrastructure.llm.template import Sections

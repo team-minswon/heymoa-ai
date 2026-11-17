@@ -11,7 +11,7 @@ from langchain_openai import OpenAIEmbeddings
 from heymoa.application.policies.chat import WebSearchSpec
 from heymoa.application.policies.gateway import EmbeddingSpec
 from heymoa.application.policies.nodes import NodeSpec
-from heymoa.infrastructure.llm import models
+from heymoa.infrastructure.llm import client_factory
 from heymoa.infrastructure.llm.embeddings import build_embeddings
 from heymoa.infrastructure.llm.prompts import PromptSource
 from heymoa.infrastructure.llm.registry import ModelRegistry
@@ -43,7 +43,7 @@ class CassetteRegistry(ModelRegistry):
         output_token_limit: int | None = None,
         watch_progress: bool = False,
     ) -> BaseChatModel:
-        options = models.ClientOptions.of(
+        options = client_factory.ClientOptions.of(
             spec,
             spec.providers or self._providers,
             max_retries=max_retries,
@@ -52,7 +52,7 @@ class CassetteRegistry(ModelRegistry):
         )
         key = options.cache_key
         if key not in self._models:
-            self._models[key] = models.build(
+            self._models[key] = client_factory.build(
                 options,
                 self._api_key,
                 self._base_url,

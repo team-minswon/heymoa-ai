@@ -13,7 +13,7 @@ from langgraph.prebuilt import ToolNode
 from heymoa.application.dto.project_analysis.input import ApprovedReferenceDto
 from heymoa.application.identifiers.tsid import parse_tsid
 from heymoa.application.services.chat.chat_references import KnowledgeHandle, ProposalHandle
-from heymoa.infrastructure.agent.chatbot.state import PROVIDER_MESSAGES, ProviderState
+from heymoa.infrastructure.agent.chatbot.graph_state import PROVIDER_MESSAGES, ProviderState
 from heymoa.infrastructure.agent.chatbot.tool_output import normalize_output
 from heymoa.infrastructure.server.agent_api import AgentApi
 from heymoa.infrastructure.tools import default_catalog

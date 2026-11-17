@@ -7,7 +7,7 @@ from langchain_core.callbacks import BaseCallbackHandler
 from langchain_core.language_models import BaseChatModel
 
 from heymoa.application.policies.nodes import NodeSpec
-from heymoa.infrastructure.llm import models
+from heymoa.infrastructure.llm import client_factory
 
 __all__ = ["ModelRegistry"]
 
@@ -46,7 +46,7 @@ class ModelRegistry:
         watch_progress: bool = False,
     ) -> BaseChatModel:
         """이 자리가 낼 요청을 먼저 정하고, 같은 요청의 클라이언트가 있으면 그것을 돌려줍니다."""
-        options = models.ClientOptions.of(
+        options = client_factory.ClientOptions.of(
             spec,
             spec.providers or self._providers,
             max_retries=max_retries,
@@ -55,7 +55,7 @@ class ModelRegistry:
         )
         key = options.cache_key
         if key not in self._models:
-            self._models[key] = models.build(
+            self._models[key] = client_factory.build(
                 options,
                 self._api_key,
                 self._base_url,

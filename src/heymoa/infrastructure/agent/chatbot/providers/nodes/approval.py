@@ -10,7 +10,7 @@ from langgraph.types import interrupt
 from tsidpy import TSID
 
 from heymoa.domain.value_objects.approval import ApprovalDecision, ApprovalRequestVo
-from heymoa.infrastructure.agent.chatbot.state import (
+from heymoa.infrastructure.agent.chatbot.graph_state import (
     APPROVAL_IDS,
     APPROVALS,
     BEFORES,

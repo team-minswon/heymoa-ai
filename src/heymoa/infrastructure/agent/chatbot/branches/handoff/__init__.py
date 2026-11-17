@@ -9,9 +9,9 @@ from heymoa.application.policies.chat import ProviderSpec
 from heymoa.infrastructure.agent.chatbot.branches.handoff import tool
 from heymoa.infrastructure.agent.chatbot.branches.handoff.collect import collect_summary
 from heymoa.infrastructure.agent.chatbot.branches.handoff.prep import build_prep_node
+from heymoa.infrastructure.agent.chatbot.graph_state import AgentState
 from heymoa.infrastructure.agent.chatbot.orchestrator.branch import Branch, ToolCall
 from heymoa.infrastructure.agent.chatbot.providers import ProviderGraph
-from heymoa.infrastructure.agent.chatbot.state import AgentState
 from heymoa.infrastructure.turn_context import AgentContext
 
 __all__ = ["COLLECT", "build_branch", "node_name"]

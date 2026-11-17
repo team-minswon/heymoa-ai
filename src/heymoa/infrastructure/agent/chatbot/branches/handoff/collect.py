@@ -5,7 +5,7 @@ from typing import Any
 from langchain_core.messages import AIMessage, ToolMessage
 
 from heymoa.infrastructure.agent.chatbot.branches.handoff import tool
-from heymoa.infrastructure.agent.chatbot.state import HANDOFF, MESSAGES, SUMMARY, AgentState
+from heymoa.infrastructure.agent.chatbot.graph_state import HANDOFF, MESSAGES, SUMMARY, AgentState
 from heymoa.infrastructure.agent.chatbot.tool_output import BOUNDARY_MARK, refuse_call
 from heymoa.infrastructure.agent.nodes import Node
 from heymoa.infrastructure.rendering.data_tags import fence

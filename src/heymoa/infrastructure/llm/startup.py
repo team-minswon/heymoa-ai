@@ -8,7 +8,7 @@ import httpx
 
 from heymoa.application.policies.gateway import GatewayPolicy
 from heymoa.application.policies.nodes import ModelSpec
-from heymoa.infrastructure.llm.models import provider_slug, provider_slugs
+from heymoa.infrastructure.llm.client_factory import provider_slug, provider_slugs
 
 __all__ = [
     "GatewayEndpoint",

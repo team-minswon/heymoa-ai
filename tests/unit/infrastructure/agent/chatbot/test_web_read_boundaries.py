@@ -11,7 +11,7 @@ from langgraph.graph import START, StateGraph
 from langgraph.prebuilt import ToolNode
 
 from heymoa.application.dto.turn_events import ToolFinished, TurnFinished
-from heymoa.infrastructure.agent.chatbot.state import PROVIDER_MESSAGES, ProviderState
+from heymoa.infrastructure.agent.chatbot.graph_state import PROVIDER_MESSAGES, ProviderState
 from heymoa.infrastructure.server.agent_api import AgentApi
 from heymoa.infrastructure.tools.web import build_web_search
 from heymoa.infrastructure.turn_context import AgentContext

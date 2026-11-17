@@ -10,7 +10,7 @@ from langgraph.graph import START, StateGraph
 from langgraph.prebuilt import ToolNode
 from pydantic import BaseModel, ValidationError
 
-from heymoa.infrastructure.agent.chatbot.state import (
+from heymoa.infrastructure.agent.chatbot.graph_state import (
     APPROVAL_IDS,
     BEFORES,
     NAMES,

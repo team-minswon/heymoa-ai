@@ -14,7 +14,7 @@ from langchain_core.messages import HumanMessage
 from langchain_openai import ChatOpenAI
 
 from heymoa.application.policies.nodes import Capability, Effort, NodeSpec
-from heymoa.infrastructure.llm.models import ClientOptions, build
+from heymoa.infrastructure.llm.client_factory import ClientOptions, build
 
 SPEC = NodeSpec(model="openai/gpt-6-luna", effort=Effort.LOW, prompt="chat/note")
 
