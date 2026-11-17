@@ -25,7 +25,7 @@ from heymoa.application.services.agendas.meeting_settlement import MeetingAgenda
 from heymoa.infrastructure.agent.agendas.model_io import SettlePhrases, to_summary_answer
 from heymoa.infrastructure.agent.agendas.settler import LangChainAgendaSettler
 from heymoa.infrastructure.agent.analysis.agenda_graph import LangGraphAgendaSummarizer
-from heymoa.infrastructure.agent.analysis.meeting import LangChainMeetingGenerator
+from heymoa.infrastructure.agent.analysis.meeting import MeetingModels, build_meeting_models
 from heymoa.infrastructure.llm.capacity import ModelCallCapacity
 from heymoa.infrastructure.llm.prompts import StaticPrompts
 from heymoa.infrastructure.llm.registry import ModelRegistry
@@ -62,7 +62,7 @@ async def sdk_summary(
     prior: NoteAgendasDto | None = None,
     *,
     fresh_until: int | None = None,
-) -> AsyncIterator[tuple[LangGraphAgendaSummarizer, LangChainMeetingGenerator]]:
+) -> AsyncIterator[tuple[LangGraphAgendaSummarizer, MeetingModels]]:
     policies = load_policies()
     agendas = policies.agendas.model_copy(update={"handoff_wait_seconds": 0})
     if fresh_until is not None:
@@ -82,7 +82,7 @@ async def sdk_summary(
             policies.meeting_analysis.meeting_overview,
         ):
             models.chat_model(call, max_retries=0)
-        generator = LangChainMeetingGenerator(
+        generator = build_meeting_models(
             policies.meeting_analysis,
             models,
             prompts,
@@ -103,7 +103,7 @@ async def sdk_summary(
             Prior(prior or NoteAgendasDto(None, ())), settler, agendas
         )
         graph = LangGraphAgendaSummarizer(
-            generator,
+            generator.prose,
             policies.meeting_analysis.agenda_summary.model_copy(update={"unit_timeout_seconds": 1}),
             settlement,
             1,

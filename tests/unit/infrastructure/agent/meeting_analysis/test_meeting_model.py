@@ -18,7 +18,7 @@ from heymoa.application.policies.meeting_analysis import MeetingInputTooLargeErr
 from heymoa.application.services.meeting_analysis.relations.assignments import (
     select_assignment_windows,
 )
-from heymoa.infrastructure.agent.analysis.meeting import LangChainMeetingGenerator
+from heymoa.infrastructure.agent.analysis.meeting import MeetingModels, build_meeting_models
 from heymoa.infrastructure.llm.prompts import StaticPrompts
 from heymoa.infrastructure.llm.registry import ModelRegistry
 from heymoa.infrastructure.policies.loading import load_policies
@@ -73,11 +73,11 @@ class Model:
         return RunnableLambda(invoke)
 
 
-def build(model: Model, **updates: Any) -> LangChainMeetingGenerator:
+def build(model: Model, **updates: Any) -> MeetingModels:
     policies = load_policies()
     registry = Mock(spec=ModelRegistry)
     registry.chat_model.return_value = model
-    return LangChainMeetingGenerator(
+    return build_meeting_models(
         policies.meeting_analysis.model_copy(update=updates),
         registry,
         StaticPrompts(policies.prompt_fallbacks),
@@ -94,7 +94,7 @@ def assignments_call(meeting: MeetingInputDto) -> AssignmentInputDto:
 
 async def test_스키마로_읽히지_않는_출력은_오류입니다(meeting: MeetingInputDto) -> None:
     with pytest.raises(ValueError):
-        await build(Model({"scope": "회의"})).generate_assignments(
+        await build(Model({"scope": "회의"})).assignments.generate_assignments(
             assignments_call(meeting), Tsid(401)
         )
 
@@ -104,7 +104,7 @@ async def test_입력_예산_초과는_전체를_자르거나_모델을_부르�
 ) -> None:
     model = Model(ASSIGNMENTS)
     with pytest.raises(MeetingInputTooLargeError):
-        await build(model, max_input_characters=1).generate_assignments(
+        await build(model, max_input_characters=1).assignments.generate_assignments(
             assignments_call(meeting), Tsid(401)
         )
     assert model.messages == []
@@ -113,7 +113,7 @@ async def test_입력_예산_초과는_전체를_자르거나_모델을_부르�
 async def test_모델_대기는_호출_시간_한도에서_끝납니다(meeting: MeetingInputDto) -> None:
     spec = load_policies().meeting_analysis.assignments.model_copy(update={"timeout_seconds": 0.01})
     with pytest.raises(TimeoutError):
-        await build(Model({}, pause=True), assignments=spec).generate_assignments(
+        await build(Model({}, pause=True), assignments=spec).assignments.generate_assignments(
             assignments_call(meeting), Tsid(401)
         )
 
@@ -126,7 +126,7 @@ def _retry() -> Any:
 
 async def test_일시적인_모델_실패는_YAML_예산_안에서_복구합니다(meeting: MeetingInputDto) -> None:
     model = Model(ASSIGNMENTS, failures=[TimeoutError(), TimeoutError()])
-    result = await build(model, retry=_retry()).generate_assignments(
+    result = await build(model, retry=_retry()).assignments.generate_assignments(
         assignments_call(meeting), Tsid(401)
     )
     assert (isinstance(result, AssignmentDraftsDto), model.invocations) == (
@@ -141,7 +141,7 @@ async def test_알_수_없는_모델_실패는_재시도하지_않습니다(
 ) -> None:
     model = Model(ASSIGNMENTS, failures=[error])
     with pytest.raises(type(error)):
-        await build(model).generate_assignments(assignments_call(meeting), Tsid(401))
+        await build(model).assignments.generate_assignments(assignments_call(meeting), Tsid(401))
     assert model.invocations == 1
 
 
@@ -150,7 +150,7 @@ async def test_일시적인_모델_실패가_소진되면_마지막_오류를_�
 ) -> None:
     model = Model(ASSIGNMENTS, failures=[TimeoutError(), TimeoutError(), TimeoutError()])
     with pytest.raises(TimeoutError):
-        await build(model, retry=_retry()).generate_assignments(
+        await build(model, retry=_retry()).assignments.generate_assignments(
             assignments_call(meeting), Tsid(401)
         )
     assert model.invocations == _retry().max_attempts
@@ -161,7 +161,7 @@ async def test_구조화_출력_실패는_같은_호출_예산을_소진하면_�
 ) -> None:
     model = Model({})
     with pytest.raises(ValueError):
-        await build(model, retry=_retry()).generate_assignments(
+        await build(model, retry=_retry()).assignments.generate_assignments(
             assignments_call(meeting), Tsid(401)
         )
     assert model.invocations == _retry().max_attempts
@@ -169,7 +169,7 @@ async def test_구조화_출력_실패는_같은_호출_예산을_소진하면_�
 
 async def test_구조화_출력이_다음_시도에서_정상이면_복구합니다(meeting: MeetingInputDto) -> None:
     model = Model(ASSIGNMENTS, outputs=[{}, ASSIGNMENTS])
-    result = await build(model, retry=_retry()).generate_assignments(
+    result = await build(model, retry=_retry()).assignments.generate_assignments(
         assignments_call(meeting), Tsid(401)
     )
     assert (isinstance(result, AssignmentDraftsDto), model.invocations) == (True, 2)
@@ -183,7 +183,7 @@ async def test_요약을_거른_뒤_빈_출력도_다음_시도에서_복구합�
             {"headline": "새로운 배포 일정", "summary": "배포 준비 일정을 정했습니다."},
         ],
     )
-    result = await build(model, retry=_retry()).write_overview(
+    result = await build(model, retry=_retry()).prose.write_overview(
         MeetingOverviewInputDto(()), Tsid(401)
     )
     assert (result.abstract, model.invocations) == ("배포 준비 일정을 정했습니다.", 2)

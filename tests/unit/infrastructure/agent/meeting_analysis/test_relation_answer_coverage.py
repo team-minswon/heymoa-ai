@@ -15,7 +15,7 @@ from tests.unit.infrastructure.agent.meeting_analysis.test_within_relation_graph
 from heymoa.application.dto.meeting_analysis.input import MeetingInputDto
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.infrastructure.agent.analysis.link_graph import LangGraphMeetingLinker
-from heymoa.infrastructure.agent.analysis.meeting import LangChainMeetingGenerator
+from heymoa.infrastructure.agent.analysis.meeting import build_meeting_models
 from heymoa.infrastructure.llm.prompts import StaticPrompts
 from heymoa.infrastructure.llm.registry import ModelRegistry
 from heymoa.infrastructure.policies.loading import load_policies
@@ -60,15 +60,15 @@ async def _analyze(
             providers=("openai",),
             http_client=client,
         )
-        generator = LangChainMeetingGenerator(
+        generator = build_meeting_models(
             policies.meeting_analysis.model_copy(update={"retry": retry}),
             models,
             StaticPrompts(policies.prompt_fallbacks),
             summary=SummaryPhrases.from_phrases(policies.phrases, policies.language),
         )
-        report = await LangGraphMeetingLinker(generator, Embedder(), POLICY, 4).analyze_meetings(
-            meeting, Tsid(91)
-        )
+        report = await LangGraphMeetingLinker(
+            generator.links, Embedder(), POLICY, 4
+        ).analyze_meetings(meeting, Tsid(91))
     return len(report.links), report.completed, report.failed, report.checked
 
 

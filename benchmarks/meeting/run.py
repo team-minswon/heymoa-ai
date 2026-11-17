@@ -39,7 +39,7 @@ from heymoa.infrastructure.agent.analysis.agenda_graph import (
     LangGraphAgendaSummarizer,
 )
 from heymoa.infrastructure.agent.analysis.link_graph import LangGraphMeetingLinker
-from heymoa.infrastructure.agent.analysis.meeting import LangChainMeetingGenerator
+from heymoa.infrastructure.agent.analysis.meeting import build_meeting_models
 from heymoa.infrastructure.agent.analysis.meeting_graph import LangGraphMeetingGeneration
 from heymoa.infrastructure.llm.capacity import ModelCallCapacity
 from heymoa.infrastructure.llm.prompts import PromptSource
@@ -101,7 +101,7 @@ async def analyze_meeting(
     policy = policies.meeting_analysis
     call_limit = ModelCallCapacity(policy.agenda_summary.max_concurrency)
     summary = SummaryPhrases.from_phrases(policies.phrases, policies.language)
-    generator = LangChainMeetingGenerator(
+    generator = build_meeting_models(
         policy,
         models,
         prompts,
@@ -111,7 +111,7 @@ async def analyze_meeting(
     )
     agendas = AgendaRoute(
         LangGraphAgendaSummarizer(
-            generator,
+            generator.prose,
             policy.agenda_summary,
             MeetingAgendaSettlement(
                 _NoPriorAgendas(),
@@ -137,11 +137,11 @@ async def analyze_meeting(
         MeetingGenerationService.from_policy(
             _AlwaysReady(),
             policy,
-            assignments=generator,
+            assignments=generator.assignments,
             projects=_NoProjectTargets(),
             agendas=agendas,
             linker=LangGraphMeetingLinker(
-                generator,
+                generator.links,
                 embedder if embedder is not None else _NoPriorEmbeddings(),
                 policy.meeting_links,
                 policy.agenda_summary.max_concurrency,

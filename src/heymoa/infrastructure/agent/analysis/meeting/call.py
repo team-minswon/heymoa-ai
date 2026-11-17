@@ -10,25 +10,6 @@ from langchain_core.runnables import RunnableConfig
 from langchain_core.runnables.config import ensure_config, merge_configs
 from pydantic import BaseModel
 
-from heymoa.application.dto.meeting_analysis.agenda import AgendaReadingInputDto
-from heymoa.application.dto.meeting_analysis.assignment import (
-    AssignmentDraftsDto,
-    AssignmentInputDto,
-)
-from heymoa.application.dto.meeting_analysis.meeting_links import (
-    AgendaLinkDraftDto,
-    AgendaLinkInputDto,
-    LinkAnswerDraftDto,
-    LinkCandidateInputDto,
-    LinkHypothesisDraftDto,
-    LinkVerifyInputDto,
-)
-from heymoa.application.dto.meeting_analysis.prose import (
-    AgendaProseDraftDto,
-    MeetingOverviewDraftDto,
-    MeetingOverviewInputDto,
-)
-from heymoa.application.dto.meeting_analysis.relation_pairs import RelationPairsDto
 from heymoa.application.dto.meeting_analysis.result import AnalysisRegion
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.meeting_analysis import MeetingModelBlockedError
@@ -38,17 +19,6 @@ from heymoa.application.policies.meeting_analysis import (
     require_input_budget,
 )
 from heymoa.application.services.failure_sites import failure_where
-from heymoa.domain.value_objects.language import Language
-from heymoa.infrastructure.agent.analysis.meeting_links import (
-    agenda_link_output,
-    link_candidate_output,
-    render_agenda_link,
-    render_link_candidates,
-    render_link_verify,
-)
-from heymoa.infrastructure.agent.analysis.outputs.assignment import AssignmentOutput
-from heymoa.infrastructure.agent.analysis.outputs.prose import MeetingOverviewOutput, prose_output
-from heymoa.infrastructure.agent.analysis.outputs.relation_pairs import relation_pair_output
 from heymoa.infrastructure.llm.failures import FailureKind, translate
 from heymoa.infrastructure.llm.localized_schema import localize_schema, restore_labels
 from heymoa.infrastructure.llm.prompts import PromptSource, call_linked
@@ -62,24 +32,21 @@ from heymoa.infrastructure.observability import (
     OK,
     measure,
 )
-from heymoa.infrastructure.rendering.meeting_assignments import render_assignment_input
-from heymoa.infrastructure.rendering.meeting_relation_pairs import render_relation_pairs
-from heymoa.infrastructure.rendering.meeting_summary import (
-    SummaryPhrases,
-    render_agenda_prose,
-    render_meeting_overview,
-)
 
 INPUT_SLOT = "input"
 """프롬프트가 분석 입력 JSON 을 끼울 슬롯 이름입니다. 슬롯이 없으면 지시 뒤 사람 메시지로 갑니다."""
 
-__all__ = ["LangChainMeetingGenerator"]
+__all__ = ["MeetingModelCall"]
 
 logger = logging.getLogger(__name__)
 
 
-class LangChainMeetingGenerator:
-    """각 호출의 출력 변환도 같은 재시도·사용량 집계를 거쳐야 해서 한 어댑터에 둡니다."""
+class MeetingModelCall:
+    """회의 분석의 모델 호출 하나를 끝까지 돌립니다. 연결 판정 · 배정 · 안건 글이 이것을 나눠 씁니다.
+
+    입력 예산 확인 → 프롬프트 해석 → 구조화 바인딩 → 동시 실행 상한 · 시간 상한 → 재시도 → 판독 · 사용량 집계 →
+    차단 번역까지가 한 길입니다. 출력 변환도 재시도 안에서 돌아, 못 읽은 답을 다시 부릅니다.
+    """
 
     def __init__(
         self,
@@ -87,107 +54,17 @@ class LangChainMeetingGenerator:
         models: ModelRegistry,
         prompts: PromptSource,
         *,
-        summary: SummaryPhrases,
         call_limit: AbstractAsyncContextManager[object] | None = None,
-        phrases: Mapping[str, str] | None = None,
+        labels: Mapping[str, str] | None = None,
     ) -> None:
+        """`labels` 는 영어 회의에서 출력 스키마의 라벨을 바꿔 끼울 문구입니다. 한국어면 None 입니다."""
         self._policy = policy
         self._models = models
         self._prompts = prompts
-        self._summary = summary
-        self._labels = (phrases or {}) if summary.language is Language.EN else None
+        self._labels = labels
         self._call_limit = call_limit if call_limit is not None else nullcontext()
 
-    async def generate_assignments(
-        self, inputs: AssignmentInputDto, run_id: Tsid
-    ) -> AssignmentDraftsDto:
-        return await self._generate(
-            render_assignment_input(inputs),
-            self._policy.assignments,
-            AssignmentOutput,
-            AnalysisRegion.ITEM_ENRICHMENT,
-            run_id,
-            "assignments",
-            lambda output: output.to_drafts(),
-        )
-
-    async def propose_links(
-        self, inputs: LinkCandidateInputDto, run_id: Tsid
-    ) -> tuple[LinkHypothesisDraftDto, ...]:
-        return await self._generate(
-            render_link_candidates(inputs, labels=self._labels),
-            self._policy.meeting_links.candidate,
-            link_candidate_output(len(inputs.proposals), len(inputs.past)),
-            AnalysisRegion.RELATIONS,
-            run_id,
-            "link_candidate",
-            lambda output: output.to_drafts(),
-        )
-
-    async def verify_links(
-        self, inputs: LinkVerifyInputDto, run_id: Tsid
-    ) -> tuple[LinkAnswerDraftDto, ...]:
-        return await self._generate(
-            render_link_verify(inputs, labels=self._labels),
-            self._policy.meeting_links.verify,
-            relation_pair_output(len(inputs.hypotheses)),
-            AnalysisRegion.RELATIONS,
-            run_id,
-            "link_verify",
-            lambda output: output.to_drafts(),
-        )
-
-    async def link_agendas(
-        self, inputs: AgendaLinkInputDto, run_id: Tsid
-    ) -> tuple[AgendaLinkDraftDto, ...]:
-        return await self._generate(
-            render_agenda_link(inputs, labels=self._labels),
-            self._policy.meeting_links.agenda,
-            agenda_link_output(inputs),
-            AnalysisRegion.SUMMARY,
-            run_id,
-            "agenda_link",
-            lambda output: output.to_drafts(),
-        )
-
-    async def judge_pairs(
-        self, inputs: RelationPairsDto, run_id: Tsid
-    ) -> tuple[LinkAnswerDraftDto, ...]:
-        return await self._generate(
-            render_relation_pairs(inputs, labels=self._labels),
-            self._policy.meeting_links.pairs,
-            relation_pair_output(len(inputs.pairs)),
-            AnalysisRegion.RELATIONS,
-            run_id,
-            "relation_pairs",
-            lambda output: output.to_drafts(),
-        )
-
-    async def read_prose(self, inputs: AgendaReadingInputDto, run_id: Tsid) -> AgendaProseDraftDto:
-        return await self._generate(
-            render_agenda_prose(inputs, self._summary),
-            self._policy.agenda_prose,
-            prose_output(len(inputs.proposals)),
-            AnalysisRegion.SUMMARY,
-            run_id,
-            "agenda_prose",
-            lambda output: output.to_draft(self._summary.language),
-        )
-
-    async def write_overview(
-        self, inputs: MeetingOverviewInputDto, run_id: Tsid
-    ) -> MeetingOverviewDraftDto:
-        return await self._generate(
-            render_meeting_overview(inputs, self._summary),
-            self._policy.meeting_overview,
-            MeetingOverviewOutput,
-            AnalysisRegion.SUMMARY,
-            run_id,
-            "overview",
-            lambda output: output.to_draft(self._summary.language),
-        )
-
-    async def _generate[T: BaseModel, R](
+    async def generate[T: BaseModel, R](
         self,
         rendered: str,
         spec: MeetingCall,

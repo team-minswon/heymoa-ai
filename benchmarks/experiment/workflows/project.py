@@ -18,7 +18,7 @@ from benchmarks.project.run import relate
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.meeting_analysis import MeetingLinker
 from heymoa.infrastructure.agent.analysis.link_graph import LangGraphMeetingLinker
-from heymoa.infrastructure.agent.analysis.meeting import LangChainMeetingGenerator
+from heymoa.infrastructure.agent.analysis.meeting import build_meeting_models
 from heymoa.infrastructure.llm.prompts import StaticPrompts
 from heymoa.infrastructure.rendering.meeting_summary import SummaryPhrases
 
@@ -37,7 +37,7 @@ class ProjectRelationAdapter:
 
     async def rows(self, cases: CaseSet[RelationCase], run: RunContext) -> AsyncGenerator[Row]:
         policies = run.policies
-        generator = LangChainMeetingGenerator(
+        generator = build_meeting_models(
             policies.meeting_analysis,
             run.models,
             StaticPrompts(policies.prompt_fallbacks),
@@ -48,7 +48,7 @@ class ProjectRelationAdapter:
             ),
         )
         linker = LangGraphMeetingLinker(
-            generator,
+            generator.links,
             _CollectedCandidates(),
             policies.meeting_analysis.meeting_links,
             policies.meeting_analysis.agenda_summary.max_concurrency,
