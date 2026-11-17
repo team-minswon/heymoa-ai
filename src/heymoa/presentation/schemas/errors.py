@@ -1,4 +1,4 @@
-"""에러 응답의 wire 모양입니다."""
+"""에러 응답의 wire 포맷. 계약의 `ErrorResponse`와 필드가 같아야 합니다."""
 
 from pydantic import Field
 

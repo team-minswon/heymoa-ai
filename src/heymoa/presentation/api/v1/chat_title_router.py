@@ -29,7 +29,7 @@ router = internal_router(tags=["AgentChats"], dependencies=[Depends(check_intern
     },
 )
 async def create_title(payload: ChatTitleRequest, titles: ChatTitlesDep) -> ChatTitleResponse:
-    """첫 질문·답으로 채팅 제목을 지어 돌려줍니다."""
+    """질문·답 본문은 개인정보라 로그에는 길이만 남깁니다."""
     logger.info(
         "채팅 제목 요청을 받았습니다: question_chars=%d answer_chars=%d",
         len(payload.question),

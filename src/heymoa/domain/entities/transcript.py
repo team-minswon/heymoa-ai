@@ -25,10 +25,10 @@ class Transcript:
     def chunks(
         self, *, max_size: int, measure: Callable[[str], int]
     ) -> tuple[TranscriptUnitVo, ...]:
-        """발화를 `max_size` 안에서 한 화제쯤 되는 덩어리로 모읍니다.
+        """시간 순 발화를 크기 상한까지 이어 붙여 덩어리로 나눕니다.
 
         Args:
-            max_size: 덩어리 하나의 크기 상한입니다. 단위는 `measure` 를 따릅니다.
+            max_size: 발화를 더 붙이지 않는 크기입니다. 단위는 `measure` 를 따르고, 발화 하나가 이보다 길면 그 발화만으로 한 덩어리가 됩니다.
             measure: 문자열 크기를 재는 함수입니다.
         """
         return tuple(TranscriptUnitVo(group) for group in self._grouped(max_size, measure))

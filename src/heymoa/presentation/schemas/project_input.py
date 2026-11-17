@@ -93,7 +93,7 @@ class _ApprovedItemBody(Wire):
     current: StrictBool
     task_status: TaskStatus | None
     assignee: _ProjectAssigneeBody | None = None
-    """빠진 키는 null 과 같게 읽습니다."""
+    """서버는 null 일 때 키를 뺄 수 있어 빠진 키를 null 과 같게 읽습니다."""
     due: date | None = None
     evidence: list[CanonicalTsid]
 
@@ -147,7 +147,8 @@ class _ProjectSnapshotBody(Wire):
     @model_validator(mode="before")
     @classmethod
     def _drop_retired(cls, value: object) -> object:
-        """옛 server 가 보내던 `complete` · `consistent` 칸을 떼고 읽습니다."""
+        """옛 server 가 보내던 `complete` · `consistent` 를 떼고 읽습니다. 늘 참이라 읽지 않습니다(APP-922).
+        server 가 이 칸을 보내지 않게 되면 이 검증기를 지웁니다."""
         if not isinstance(value, dict):
             return value
         return {k: v for k, v in value.items() if k not in ("complete", "consistent")}

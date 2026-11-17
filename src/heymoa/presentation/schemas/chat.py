@@ -1,4 +1,8 @@
-"""채팅 요청의 wire 모양입니다."""
+"""채팅 요청의 wire 포맷.
+
+`toolCredentials`는 이 파일이 마지막으로 문자열로 보는 자리입니다. 여기서 `ToolCredentialsDto`로
+싸고 나면 state에도 `configurable`에도 안 들어갑니다.
+"""
 
 import logging
 from uuid import UUID
@@ -54,6 +58,8 @@ class AgentChatMessageRequest(Wire):
         max_length=MAX_SCOPE_ITEMS,
         description="이 턴에 볼 회의록. 비면 워크스페이스 전체가 범위입니다",
     )
+    """**경계가 아니라 힌트입니다.** 먼저 여기를 보고, 없으면 워크스페이스 안에서 더 찾습니다.
+    넓힌 것은 `message_end.refs` 에 서서 드러납니다 — 못 넘는 선은 워크스페이스 하나입니다."""
 
     project_ids: tuple[str, ...] = Field(
         default=(),
@@ -67,10 +73,13 @@ class AgentChatMessageRequest(Wire):
     turn_id: str = Field(
         default="", description="server 가 이 실행에 붙인 턴 id. 스트림 키이자 로그의 열쇠입니다"
     )
+    """**비면 거절합니다.** 스트림 키를 못 만듭니다. 형식은 안 봅니다 — 우리가 이 값으로
+    판단하는 것은 없고, eval 은 이 엔드포인트를 안 탑니다."""
 
     tool_credentials: dict[str, str] = Field(
         default_factory=dict, description="워크스페이스에 연동된 외부 도구의 단기 토큰"
     )
+    """**로그에 싣지 않습니다.** 마스킹은 `ToolCredentialsDto.__repr__`이 합니다."""
 
     note_states: tuple[NoteStateWire, ...] = Field(
         default=(),
@@ -84,10 +93,10 @@ class AgentChatMessageRequest(Wire):
 
     @model_validator(mode="after")
     def _require_keys(self) -> "AgentChatMessageRequest":
-        """워크스페이스 id 와 턴 id 가 있는지 확인합니다.
+        """계약은 둘 다 optional로 두지만 우리는 없으면 못 돕니다.
 
-        Raises:
-            ValueError: 둘 중 하나가 비었을 때입니다.
+        경계 판정(`WorkspaceNotes.allows`)이 워크스페이스로 이뤄집니다. 비면 남의 노트를
+        막을 근거가 없어서, 열어두는 대신 거절합니다. 턴 id 는 스트림 키라 비면 쓸 자리가 없습니다.
         """
         if not self.workspace_id:
             raise ValueError("workspaceId가 비었다")
@@ -96,7 +105,7 @@ class AgentChatMessageRequest(Wire):
         return self
 
     def to_turn(self, chat_id: str) -> ChatTurn:
-        """이 요청을 `ChatTurn` 으로 옮깁니다."""
+        """상한 검사는 `ChatTurn`이 합니다. 판정이 두 곳에 있으면 갈라집니다."""
         return ChatTurn(
             chat_id=chat_id,
             message=self.message,
@@ -112,7 +121,10 @@ class AgentChatMessageRequest(Wire):
         )
 
     def _scoped_note_states(self) -> tuple[NoteState, ...]:
-        """범위 밖 노트의 상태는 버리고, 같은 노트가 두 번 오면 처음 것만 씁니다."""
+        """범위 밖 노트의 상태는 버리고, 같은 노트가 두 번 오면 처음 것만 씁니다.
+
+        턴을 거절하면 상태 때문에 질문까지 못 받습니다.
+        """
         first = {each.note_id: each for each in reversed(self.note_states)}
         scoped = tuple(
             NoteState(each.note_id, each.meeting_status, each.analysis_flow_status)
@@ -130,7 +142,11 @@ class AgentChatMessageRequest(Wire):
 
 
 class ResolveToolApprovalRequest(AgentChatMessageRequest):
-    """쓰기 도구를 실행할지에 대한 답입니다. 메시지 요청의 범위와 자격 증명을 다시 실어 옵니다."""
+    """쓰기 도구를 실행할지 말지입니다. **나머지 절반은 같은 스트림 키에 이어 씁니다.**
+
+    메시지 요청과 같은 것을 전부 받습니다. 1차 태스크가 이미 끝나서 붙잡아 둔 것이
+    하나도 없기 때문입니다 — 범위도 자격 증명도 이 요청이 다시 실어 와야 합니다.
+    """
 
     model_config = ConfigDict(
         json_schema_extra={

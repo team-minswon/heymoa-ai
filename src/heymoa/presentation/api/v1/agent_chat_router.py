@@ -48,7 +48,7 @@ REFUSED: dict[int | str, dict[str, Any]] = {
 async def send_message(
     chat_id: ChatId, payload: AgentChatMessageRequest, chat: ChatDep, turns: TurnRunServiceDep
 ) -> AgentChatAccepted:
-    """채팅 턴을 받아 백그라운드로 시작합니다."""
+    """메시지 본문(개인정보)과 토큰 값(비밀)은 로그에 남기지 않습니다."""
     logger.info(
         "채팅 턴을 받았습니다: chat_id=%s turn_id=%s notes=%d projects=%d tools=%s",
         chat_id,
@@ -84,10 +84,10 @@ async def resolve_approval(
     chat: ChatDep,
     turns: TurnRunServiceDep,
 ) -> AgentChatAccepted:
-    """멈춰 있던 실행을 승인 결정과 함께 같은 스트림 키에 이어 씁니다. 첫 프레임은 `tool_approval_resolved` 입니다.
+    """멈춰 있던 실행을 같은 스트림 키에 이어 씁니다. 첫 프레임은 `tool_approval_resolved`.
 
-    Raises:
-        ApprovalNotFoundError: 멈춰 선 자리가 이 승인이 아닐 때입니다. 404 로 나갑니다.
+    멈춰 선 자리가 이 승인이 아니면 `ApprovalNotFoundError`이고, handler가 계약대로
+    404로 바꿉니다. `202` 전에 판정합니다.
     """
     logger.info(
         "승인 결정을 받았습니다: chat_id=%s turn_id=%s approval_id=%s decision=%s",
