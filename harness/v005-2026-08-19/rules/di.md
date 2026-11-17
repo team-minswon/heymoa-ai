@@ -5,13 +5,13 @@
 
 ## 조립은 container 한 곳에서만
 
-- **구현을 선택하고 연결하는 곳**은 `infrastructure/container/` 뿐입니다.
+- **구현을 선택하고 연결하는 곳**은 `infrastructure/runtime/` 뿐입니다.
   `application`·`domain` 이 의존을 자기 안에서 만들면 위반입니다.
 - infrastructure 어댑터가 자기 기술 자원을 만드는 것은 조립이 아니라 구현입니다.
   `Transport.client()` 가 `httpx.AsyncClient` 를 만드는 것은 정상입니다. 단,
   테스트가 갈아끼울 자리(주입 가능한 transport·factory)를 남겨야 합니다.
 - 생성자 주입이 기본입니다. setter 주입·전역 참조·모듈 수준 싱글턴을 쓰지 않습니다.
-- lane(워커) 조립은 `container/lanes.py`, 어댑터 조립은 `container/adapters.py` 입니다.
+- lane(워커) 조립은 `runtime/lanes/`(lane 하나에 파일 하나), 어댑터 조립은 `runtime/adapters.py` 입니다.
   세 번째 조립 파일이 필요해 보이면 먼저 둘 중 하나가 커진 이유를 봅니다.
 
 ## 주입받는 것은 port 입니다
