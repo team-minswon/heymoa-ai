@@ -53,6 +53,7 @@ from heymoa.infrastructure.persistence.search import (
     TranscriptUnitDao,
 )
 from heymoa.infrastructure.policies.loading import Policies
+from heymoa.infrastructure.policies.translations import translated
 from heymoa.infrastructure.runtime.adapters import build_proposal_index
 from heymoa.infrastructure.runtime.config import Settings
 from heymoa.infrastructure.runtime.lanes import Lane, LaneParts
@@ -239,7 +240,7 @@ def live_link(
             models,
             source,
             references,
-            labels=policy.phrases if language is Language.EN else None,
+            labels=translated(policy.phrases, "code/live/"),
         )
         for language, (policy, source) in languages.items()
     }

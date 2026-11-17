@@ -28,7 +28,7 @@ async def test_동시_턴의_바깥_실패_언어가_섞이지_않습니다() ->
         stream,
         _wire,
         turn_timeout_seconds=10,
-        english_failures={"CONTEXT_UNAVAILABLE": "Could not load context."},
+        failure_messages={Language.EN: {"CONTEXT_UNAVAILABLE": "Could not load context."}},
     )
     await service.admit(_broken(), turn_id="en", chat_id="a", language=Language.EN)
     await service.admit(_broken(), turn_id="ko", chat_id="b")

@@ -32,7 +32,7 @@ from heymoa.infrastructure.runtime.config import Settings
 from heymoa.infrastructure.runtime.lanes import Lane, LaneParts
 from heymoa.infrastructure.runtime.workers import WorkerSupervisor
 
-__all__ = ["ChatLane", "build_chat", "english_failures"]
+__all__ = ["ChatLane", "build_chat", "failure_messages"]
 
 _FAILURE_PREFIX = "code/chat/failure/"
 
@@ -90,18 +90,22 @@ class ChatLane(Lane):
             drain_settle_seconds=drain.settle_seconds,
             observer=ChatTurnObserver(),
             heartbeat=ValkeyTurnHeartbeat(opened.stream, policy.turn_lock.heartbeat),
-            english_failures=english_failures(shared.languages),
+            failure_messages=failure_messages(shared.languages),
         )
         workers.add_draining(self.turns, "chat-turns")
 
 
-def english_failures(languages: Mapping[Language, tuple[Policies, PromptSource]]) -> dict[str, str]:
-    """영어 턴의 실패 문구입니다. 코드는 한국어 턴과 같고 문구만 다릅니다."""
-    phrases = languages[Language.EN][0].phrases
+def failure_messages(
+    languages: Mapping[Language, tuple[Policies, PromptSource]],
+) -> dict[Language, dict[str, str]]:
+    """언어마다 턴 실패 문구입니다. 코드는 언어와 상관없이 같고, 번역이 없는 언어는 코드의 기본 문구를 씁니다."""
     return {
-        key.removeprefix(_FAILURE_PREFIX): text
-        for key, text in phrases.items()
-        if key.startswith(_FAILURE_PREFIX)
+        language: {
+            key.removeprefix(_FAILURE_PREFIX): text
+            for key, text in policies.phrases.items()
+            if key.startswith(_FAILURE_PREFIX)
+        }
+        for language, (policies, _) in languages.items()
     }
 
 
