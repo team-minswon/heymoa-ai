@@ -1,12 +1,4 @@
-"""LangGraph checkpoint 저장기. 공식 표 · 버전 형식 · 직렬화를 그대로 쓰고, I/O 만 DB 경계 위에서 합니다.
-
-공식 저장기와 같은 데이터를 읽고 써서 서로 바꿔 끼울 수 있습니다. 인스턴스 잠금은 없습니다 — LangGraph 가
-한 실행의 `aput` 을 차례로 부르고, `aput_writes` 는 키에 task 가 들어 있어 동시에 써도 겹치지 않습니다.
-같은 thread 의 두 턴은 server 의 409 와 턴 잠금이 막습니다.
-
-연결은 쿼리 동안만 쥡니다. 쓰기는 직렬화를 첫 쿼리 전에 하고(연결은 첫 쿼리 때 빌립니다), 읽기는 바이트만
-가져온 뒤 연결을 돌려주고 나서 해석합니다.
-"""
+"""LangGraph 공식 표 · 버전 형식 · 직렬화를 그대로 쓰는 checkpoint 저장기입니다."""
 
 from collections.abc import AsyncIterator, Sequence
 from typing import Any
@@ -55,10 +47,7 @@ from heymoa.infrastructure.persistence.database.transaction_runner import Transa
 __all__ = ["PgCheckpointSaver"]
 
 _STATE_TYPES = (ApprovalDecision,)
-"""채팅 state 에 들어가는 우리 타입입니다. 메시지 · `Interrupt` 는 LangGraph 가 이미 허용합니다.
-
-여기 없는 타입은 되읽을 때 원래 값(문자열 · dict)으로 떨어집니다. state 에 새 타입을 넣으면 여기 더합니다.
-"""
+"""채팅 state 에 들어가는 우리 타입입니다. 여기 없는 타입은 되읽을 때 문자열이나 dict 로 돌아옵니다."""
 
 _BLOB_KEYS = ("thread_id", "checkpoint_ns", "channel", "version", "type", "blob")
 _WRITE_KEYS = (
@@ -212,7 +201,7 @@ class PgCheckpointSaver(BaseDao, BasePostgresSaver):
     def _split_blobs(
         self, thread_id: str, ns: str, checkpoint: Checkpoint, new_versions: ChannelVersions
     ) -> tuple[dict[str, Any], list[tuple[Any, ...]]]:
-        """단순 값은 checkpoint JSONB 에 두고 나머지는 blob 으로 직렬화합니다(공식 저장기와 같은 규칙)."""
+        """단순 값은 checkpoint JSONB 에 두고 나머지는 blob 으로 직렬화합니다."""
         copy: dict[str, Any] = {**checkpoint, "channel_values": dict(checkpoint["channel_values"])}
         values: dict[str, Any] = {}
         for channel, value in checkpoint["channel_values"].items():

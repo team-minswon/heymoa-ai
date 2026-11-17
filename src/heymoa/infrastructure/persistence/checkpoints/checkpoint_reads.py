@@ -1,4 +1,4 @@
-"""저장된 checkpoint 를 읽는 질의입니다. 역직렬화와 트랜잭션은 `checkpoint_saver.py` 가 갖습니다."""
+"""저장된 checkpoint 를 읽는 질의를 담습니다."""
 
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
@@ -24,7 +24,7 @@ __all__ = ["StoredCheckpoint", "build_listing", "read_stored"]
 
 @dataclass
 class StoredCheckpoint:
-    """읽은 행 그대로입니다. 역직렬화는 연결을 돌려준 뒤에 합니다."""
+    """읽은 checkpoint 행을 역직렬화 전 그대로 담습니다."""
 
     thread_id: str
     checkpoint_ns: str
@@ -60,10 +60,7 @@ def build_listing(
 
 
 def read_stored(session: Session, records: Sequence[CheckpointRecord]) -> list[StoredCheckpoint]:
-    """checkpoint 들에 딸린 blob · 쓰기 · (옛 형식이면) 보낸 task 를 바이트로 읽습니다.
-
-    종류마다 한 번에 묶어 읽습니다. 몇 개를 읽든 질의는 셋입니다.
-    """
+    """checkpoint 들에 딸린 blob · 쓰기 · (옛 형식이면) 보낸 task 를 바이트로 읽습니다."""
     stored = [_stored(record) for record in records]
     if not stored:
         return stored
@@ -143,7 +140,7 @@ def _writes_by_checkpoint(
 def _sends_by_parent(
     session: Session, stored: list[StoredCheckpoint]
 ) -> dict[tuple[str, str], list[tuple[bytes, bytes]]]:
-    """v4 이전 형식의 checkpoint 는 보낸 task 를 부모 checkpoint 의 쓰기로 갖습니다."""
+    """v4 이전 형식 checkpoint 가 보낸 task 를 부모 checkpoint 의 쓰기에서 읽습니다."""
     keys = {
         (item.thread_id, item.parent_checkpoint_id)
         for item in stored
@@ -166,11 +163,7 @@ def _sends_by_parent(
 
 
 def _any_of(columns: Sequence[Any], keys: Iterable[tuple[Any, ...]]) -> ColumnElement[bool]:
-    """키 묶음 가운데 하나와 맞는 행입니다.
-
-    키를 열마다 배열 하나로 보내 `unnest` 로 펼칩니다. 키 수만큼 바인드 인자를 만들면 긴 이력에서 Postgres 의
-    바인드 상한(65,535)을 넘습니다.
-    """
+    """키 묶음 가운데 하나와 맞는 행을 고르는 조건을 만듭니다."""
     rows = list(keys)
     names = [f"key_{index}" for index in range(len(columns))]
     given = (

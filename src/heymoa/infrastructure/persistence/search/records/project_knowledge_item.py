@@ -32,7 +32,7 @@ _SPEAKER_LABEL = "SPEAKER_LABEL"
 
 
 class ProjectKnowledgeItemRecord(Base):
-    """승인 항목 하나와 그 벡터입니다. 서버 원본에서 언제든 다시 만들 수 있습니다."""
+    """승인 항목 하나와 그 벡터입니다."""
 
     __tablename__ = "project_knowledge_index"
 
@@ -52,7 +52,7 @@ class ProjectKnowledgeItemRecord(Base):
 
 
 class ProjectKnowledgeVersionRecord(Base):
-    """색인이 어느 승인 버전까지 따라잡았는지와, 쪽을 쓰기 시작한 가장 새 승인 버전입니다."""
+    """색인이 따라잡은 승인 버전과, 쓰기 시작한 가장 새 승인 버전입니다."""
 
     __tablename__ = "project_knowledge_versions"
 
@@ -76,7 +76,7 @@ def to_index_row(project_id: Tsid, item: ApprovedItemDto) -> dict[str, Any]:
 
 
 def to_approved_item(row: Any) -> ApprovedItemDto:
-    """색인에는 현재 항목만 두므로 읽은 항목은 모두 현재입니다."""
+    """행을 승인 항목으로 바꿉니다. 색인에는 현재 항목만 있으므로 모두 현재로 읽습니다."""
     (
         item_id,
         revision,

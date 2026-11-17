@@ -1,4 +1,4 @@
-"""안건 제목 검색 색인입니다. 바뀐 제목만 임베딩하고, 확정에서 사라진 안건은 지웁니다."""
+"""안건 제목 검색 색인입니다. 바뀐 제목만 임베딩하고 확정에서 사라진 안건은 지웁니다."""
 
 import logging
 from dataclasses import asdict, dataclass
@@ -53,7 +53,6 @@ class AgendaIndexDao(BaseDao, AgendaIndex, AgendaReader):
             try:
                 vectors = await self._embeddings.aembed_documents([titles[k] for k in stale])
             except Exception as error:
-                # 제목은 남기고 벡터만 비웁니다. 다음 쓰기가 벡터 없는 행을 다시 임베딩합니다
                 logger.warning(
                     "안건 제목 임베딩 실패: note_id=%s error=%s", note_id, type(error).__name__
                 )
@@ -115,10 +114,7 @@ class AgendaIndexDao(BaseDao, AgendaIndex, AgendaReader):
         alive: frozenset[Tsid],
         rows: list["_IndexRow"],
     ) -> None:
-        """이 노트의 색인을 안건 묶음으로 맞춥니다. 색인이 이미 더 뒤의 묶음이면 손대지 않습니다.
-
-        임베딩은 트랜잭션 밖이라, 먼저 시작한 회의 중 쓰기가 회의 뒤 쓰기보다 늦게 닿을 수 있습니다.
-        """
+        """이 노트의 색인을 안건 묶음에 맞춥니다. 색인이 이미 더 뒤의 묶음이면 그대로 둡니다."""
         session = current_session()
         lock_note(str(note_id))
         if session.scalar(select(exists().where(DeletedNoteRecord.note_id == note_id))):
@@ -151,11 +147,7 @@ class AgendaIndexDao(BaseDao, AgendaIndex, AgendaReader):
 
 @dataclass(frozen=True, slots=True)
 class _Indexed:
-    """색인에 이미 있는 제목과 그 벡터를 만든 모델입니다. 벡터가 없으면 모델도 없습니다.
-
-    제목과 지금 모델이 같을 때만 다시 임베딩하지 않습니다. 모델을 바꾸면 옛 벡터는 새 검색어 벡터와 다른 공간이라
-    다음 쓰기에서 다시 만듭니다.
-    """
+    """색인에 이미 있는 제목과, 그 벡터를 만든 모델입니다. 벡터가 없으면 모델도 없습니다."""
 
     title: str
     model: str | None
@@ -163,7 +155,7 @@ class _Indexed:
 
 @dataclass(frozen=True, slots=True)
 class _IndexRow:
-    """색인에 넣을 행 하나입니다. 칸 이름이 표 칸 이름과 같습니다."""
+    """색인에 넣을 행 하나입니다. 칸 이름은 표의 칸 이름과 같습니다."""
 
     agenda_id: Tsid
     note_id: Tsid

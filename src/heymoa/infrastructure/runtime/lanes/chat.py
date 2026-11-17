@@ -38,7 +38,7 @@ _FAILURE_PREFIX = "code/chat/failure/"
 
 
 class ChatLane(Lane):
-    """웹이 쓰는 `service` · `turns` · `titles` 는 `build()` 뒤에 읽습니다."""
+    """채팅 lane 입니다. 웹이 쓰는 `service` · `turns` · `titles` 는 `build()` 뒤에 읽습니다."""
 
     name = "chat"
 
@@ -47,7 +47,11 @@ class ChatLane(Lane):
     titles: ChatTitleService
 
     def __init__(self, turn_entry: Wire) -> None:
-        """`turn_entry` 는 웹 표면의 변환기라 진입점이 넘깁니다."""
+        """채팅 lane 을 준비합니다.
+
+        Args:
+            turn_entry: 웹 표면의 턴 변환기입니다. 진입점이 넘깁니다.
+        """
         self._turn_entry = turn_entry
 
     def build(self, parts: LaneParts, workers: WorkerSupervisor) -> None:
@@ -98,7 +102,7 @@ class ChatLane(Lane):
 def failure_messages(
     languages: Mapping[Language, tuple[Policies, PromptSource]],
 ) -> dict[Language, dict[str, str]]:
-    """언어마다 턴 실패 문구입니다. 코드는 언어와 상관없이 같고, 번역이 없는 언어는 코드의 기본 문구를 씁니다."""
+    """언어마다 턴 실패 문구를 고릅니다. 번역이 없는 언어는 코드의 기본 문구를 씁니다."""
     return {
         language: {
             key.removeprefix(_FAILURE_PREFIX): text
@@ -123,7 +127,11 @@ def build_chat(
     webs: Mapping[Language, WebSearch] | None = None,
     agendas: AgendaReader | None = None,
 ) -> ChatMessageService:
-    """`searches` 는 채팅 도구가 찾는 세 색인(전사, 명제, 승인 항목)입니다. 그래프는 언어마다 한 번 만듭니다."""
+    """채팅 서비스를 만듭니다. 그래프는 언어마다 한 번 만듭니다.
+
+    Args:
+        searches: 채팅 도구가 찾는 세 색인(전사, 명제, 승인 항목)입니다.
+    """
     search, proposals, knowledge_index = searches
 
     def build(policy: Policies, source: PromptSource) -> AgentRunner:

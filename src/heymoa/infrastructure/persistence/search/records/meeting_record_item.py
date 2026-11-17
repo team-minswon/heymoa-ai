@@ -1,4 +1,4 @@
-"""회의록 항목 색인 행입니다 (APP-1462)."""
+"""회의록 항목 색인 행입니다."""
 
 from pgvector.sqlalchemy import Vector
 from sqlalchemy import BigInteger, String, Text
@@ -11,10 +11,7 @@ __all__ = ["MeetingRecordItemRecord", "MeetingRecordVersionRecord"]
 
 
 class MeetingRecordItemRecord(Base):
-    """승인한 회의의 회의록 전용 항목 하나와 그 벡터입니다. 서버 원본에서 언제든 다시 만들 수 있습니다.
-
-    검색에 쓰는 것만 둡니다. 담당·기한·근거는 server 가 정본에서 읽어 붙입니다.
-    """
+    """승인한 회의의 회의록 항목 하나와 그 벡터입니다."""
 
     __tablename__ = "meeting_record_index"
 
@@ -28,7 +25,7 @@ class MeetingRecordItemRecord(Base):
 
 
 class MeetingRecordVersionRecord(Base):
-    """색인이 어느 승인 버전까지 따라잡았는지와, 쪽을 쓰기 시작한 가장 새 승인 버전입니다."""
+    """색인이 따라잡은 승인 버전과, 쓰기 시작한 가장 새 승인 버전입니다."""
 
     __tablename__ = "meeting_record_versions"
 

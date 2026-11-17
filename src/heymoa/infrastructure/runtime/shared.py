@@ -90,7 +90,7 @@ class Shared:
 def build_shared(
     settings: Settings, bundles: Mapping[Language, Policies], opened: Connections
 ) -> Shared:
-    """여러 lane 이 쓰는 것을 한 번씩 만듭니다. 언어별 묶음을 만드는 자리는 여기 하나입니다."""
+    """여러 lane 이 쓰는 것을 한 번씩 만듭니다. 언어별 묶음도 여기서 만듭니다."""
     policy = bundles[Language.KO]
     registry = opened.registry
     versions = registry.get(PromptVersionDao)
@@ -149,9 +149,9 @@ def build_models(
     http_client: httpx.AsyncClient | None = None,
     ledger: CostLedger | None = None,
 ) -> ModelRegistry:
-    """모델 게이트웨이 한 벌입니다. 실시간 lane 의 관계 판정도 같은 벌을 씁니다.
+    """모델 게이트웨이 한 벌을 만듭니다. 실시간 lane 의 관계 판정도 같은 벌을 씁니다.
 
-    운영 조립은 실비를 읽는 클라이언트와 그 장부를 넘깁니다. 조립 검증 테스트는 안 넘겨 LangChain 기본으로 돕니다.
+    실비를 읽는 클라이언트와 장부를 넘기지 않으면 LangChain 기본 클라이언트를 씁니다.
     """
     return ModelRegistry(
         settings.llm.api_key.get_secret_value(),
@@ -184,7 +184,7 @@ def policy_languages(
 
 
 def build_knowledge_index(policies: Policies, registry: Registry) -> MeasuredProjectKnowledgeIndex:
-    """승인 항목 색인입니다. 회의 분석의 프로젝트 대비가 채우고, 채팅의 승인 지식 한 걸음이 읽습니다."""
+    """승인 항목 색인을 만듭니다. 회의 분석의 프로젝트 대비가 채우고, 채팅이 읽습니다."""
     return MeasuredProjectKnowledgeIndex(
         registry.create(
             ProjectKnowledgeDao,
@@ -200,7 +200,7 @@ def build_knowledge_sync(
     index: ProjectKnowledgeRepository,
     server: httpx.AsyncClient,
 ) -> ProjectIndexSyncService:
-    """지식 색인 따라잡기입니다. 회의 분석의 프로젝트 대비와 회의 승인 사건이 같이 씁니다."""
+    """지식 색인 따라잡기를 만듭니다. 회의 분석의 프로젝트 대비와 회의 승인 사건이 같이 씁니다."""
     return ProjectIndexSyncService(
         MeasuredProjectKnowledge(
             HttpProjectKnowledge(server, policies.server_reads),
@@ -212,7 +212,7 @@ def build_knowledge_sync(
 
 
 def build_meeting_record_index(policies: Policies, registry: Registry) -> MeetingRecordDao:
-    """회의록 항목 색인입니다(APP-1462). 회의 승인 사건이 채우고, 외부 에이전트 검색이 읽습니다."""
+    """회의록 항목 색인을 만듭니다. 회의 승인 사건이 채우고, 외부 에이전트 검색이 읽습니다."""
     return registry.create(
         MeetingRecordDao,
         embedding_batch=policies.meeting_analysis.project_candidates.index_embedding_batch,
@@ -225,7 +225,7 @@ def build_meeting_record_sync(
     registry: Registry,
     server: httpx.AsyncClient,
 ) -> MeetingRecordIndexSyncService:
-    """회의록 항목 색인 따라잡기입니다. 판·충돌 정책은 지식 색인과 같은 값을 씁니다."""
+    """회의록 항목 색인 따라잡기를 만듭니다. 판 · 충돌 정책은 지식 색인과 같은 값을 씁니다."""
     return MeetingRecordIndexSyncService(
         HttpMeetingRecords(server, policies.server_reads),
         build_meeting_record_index(policies, registry),

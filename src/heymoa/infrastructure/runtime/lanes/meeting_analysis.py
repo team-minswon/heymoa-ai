@@ -1,4 +1,4 @@
-"""회의 분석 lane 입니다. 큐 소비자부터 실행·생성·결과 통지까지입니다."""
+"""회의 분석 lane 입니다. 큐 소비자부터 실행 · 생성 · 결과 통지까지 만듭니다."""
 
 from collections.abc import Callable, Mapping
 from functools import partial
@@ -105,7 +105,11 @@ class MeetingAnalysisLane(Lane):
     name = "meeting_analysis"
 
     def __init__(self, parse: MeetingRequestParser) -> None:
-        """`parse` 는 웹 표면의 요청 스키마라 진입점이 넘깁니다."""
+        """회의 분석 lane 을 준비합니다.
+
+        Args:
+            parse: 웹 표면의 요청 스키마입니다. 진입점이 넘깁니다.
+        """
         self._parse = parse
 
     def build(self, parts: LaneParts, workers: WorkerSupervisor) -> None:
@@ -188,7 +192,7 @@ def build_meeting_analysis(
     *,
     languages: Mapping[Language, tuple[Policies, PromptSource]],
 ) -> MeetingExecutionService:
-    """생성은 언어마다 한 벌입니다. 실행·통지·색인은 언어와 상관없이 하나입니다."""
+    """회의 분석 서비스를 만듭니다. 생성은 언어마다 한 벌이고, 실행 · 통지 · 색인은 하나입니다."""
     observer = MeetingAnalysisObserver()
     runs = AnalysisRunObserver("meeting")
     call_limit = ModelCallCapacity(policies.meeting_analysis.agenda_summary.max_concurrency)
@@ -236,7 +240,7 @@ def _build_generation(
     observer: MeetingAnalysisObserver,
     call_limit: ModelCallCapacity,
 ) -> MeetingRegionGeneration:
-    """안건 확정·요약·관계 생성의 연결 순서를 한 곳에서 읽도록 함께 둡니다."""
+    """안건 확정 · 요약 · 관계 생성을 이어 생성기를 만듭니다."""
     summary = SummaryPhrases.from_phrases(policies.phrases, policies.language)
     meeting = build_meeting_models(
         policies.meeting_analysis,

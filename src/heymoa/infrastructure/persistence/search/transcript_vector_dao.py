@@ -24,7 +24,7 @@ _CHANNELS = frozenset({RetrievalChannel.VECTOR})
 
 @component
 class TranscriptVectorDao(BaseDao, TranscriptReader):
-    """환언이 많은 질의에 셉니다. 표면이 달라도 뜻이 같으면 찾습니다."""
+    """뜻이 가까운 전사를 임베딩으로 찾습니다. 환언이 많은 질의가 여기 걸립니다."""
 
     def __init__(
         self,
@@ -38,14 +38,18 @@ class TranscriptVectorDao(BaseDao, TranscriptReader):
     async def find_similar(
         self, scope: NoteScopeVo, query: str, limit: int
     ) -> list[RetrievedHitDto]:
-        """임베딩과 색인의 일시 실패를 `SearchUnavailableError` 로 좁힙니다. 도구 하나의 실패로 끝납니다."""
+        """질의와 뜻이 가까운 전사 단위를 찾습니다.
+
+        Raises:
+            SearchUnavailableError: 임베딩이나 색인이 일시적으로 실패했을 때입니다.
+        """
         if not scope:
             return []
         vector = await self._embeddings.aembed_query(query)
         return await self._nearest(scope.note_ids, vector, limit)
 
     async def find_indexed_notes(self, note_ids: Sequence[str]) -> frozenset[str]:
-        """임베딩이 채워진 단위가 있는 회의입니다. 이 레인은 그 단위만 찾습니다."""
+        """임베딩이 채워진 전사 단위가 있는 회의를 읽습니다."""
         if not note_ids:
             return frozenset()
         return await self._embedded_notes(note_ids)
@@ -58,7 +62,6 @@ class TranscriptVectorDao(BaseDao, TranscriptReader):
         statement = (
             select(unit.note_id, unit.text, func.coalesce(unit.start_ms, 0))
             .where(unit.note_id.in_(note_ids), unit.embedding.is_not(None))
-            # 코사인 거리로 정렬해야 HNSW 인덱스를 탑니다.
             .order_by(unit.embedding.cosine_distance(vector))
             .limit(limit)
         )

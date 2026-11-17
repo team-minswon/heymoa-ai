@@ -15,9 +15,9 @@ class LinkObserver(Protocol):
 
 
 class LiveLinkWorker:
-    """회의 중 연결(안건 ∥ 관계)을 할 차례인 회의를 주기로 집습니다. 분류 cycle 밖에서 돌아 분류를 막지 않습니다.
+    """회의 중 연결(안건 ∥ 관계)을 할 차례인 회의를 주기마다 집습니다.
 
-    `sleep` 은 색인이 끝난 회의의 마지막 명제를 넣으면 깨는 대기입니다. 회의 끝 마무리가 폴링 간격을 기다리지 않습니다.
+    `sleep` 은 색인이 끝난 회의의 마지막 명제가 들어오면 깨는 대기입니다.
     """
 
     def __init__(
@@ -38,7 +38,7 @@ class LiveLinkWorker:
             started = time.monotonic()
             try:
                 report = await self._service.tick()
-            except Exception as error:  # noqa: BLE001 — 한 주기의 실패가 작업을 멈추지 않습니다
+            except Exception as error:  # noqa: BLE001
                 self._observer.report_failure(error, (time.monotonic() - started) * 1000)
             else:
                 self._observer.report_tick(report)

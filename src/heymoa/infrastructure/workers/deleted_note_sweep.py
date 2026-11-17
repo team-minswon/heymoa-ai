@@ -31,7 +31,7 @@ class DeletedNoteSweepWorker:
         self._sleep = sleep
 
     async def run(self) -> None:
-        """취소될 때까지 돕니다. 한 주기의 실패는 그 주기에서 멈추고 다음 주기가 다시 합니다."""
+        """취소될 때까지 주기마다 돕니다. 한 주기가 실패하면 다음 주기가 다시 합니다."""
         while True:
             await self._tick()
             await self._sleep(self._interval)

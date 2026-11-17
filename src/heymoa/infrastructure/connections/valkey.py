@@ -1,4 +1,4 @@
-"""Valkey 입니다. 턴 스트림 · 잠금 · 하트비트가 같은 풀을 씁니다."""
+"""Valkey 연결입니다. 턴 스트림 · 잠금 · 하트비트가 같은 풀을 씁니다."""
 
 from contextlib import AsyncExitStack
 

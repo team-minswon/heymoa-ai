@@ -20,14 +20,11 @@ __all__ = ["Runtime", "Stage", "container"]
 logger = logging.getLogger(__name__)
 
 type Stage = Callable[[], AbstractAsyncContextManager[None]]
-"""기동 때 열고 종료 때 닫는 한 단계입니다. 단계는 목록 순서대로 열리고 역순으로 닫힙니다."""
+"""기동 때 열고 종료 때 닫는 한 단계입니다. 목록 순서대로 열고 역순으로 닫습니다."""
 
 
 class Runtime:
-    """기동과 종료의 단계입니다. lane 을 더해도 이 클래스는 고치지 않습니다.
-
-    단계를 다 연 뒤 `shared` 와 각 lane 이 만든 것을 읽습니다. 로그 설정은 진입점이 겁니다.
-    """
+    """기동과 종료의 단계 묶음입니다. 단계를 다 연 뒤 `shared` 와 각 lane 이 만든 것을 읽습니다."""
 
     shared: Shared
 
@@ -85,7 +82,7 @@ class Runtime:
 async def container(
     settings: Settings | None = None, policies: Policies | None = None, *, lanes: Sequence[Lane]
 ) -> AsyncGenerator[Runtime]:
-    """단계를 순서대로 열고 역순으로 닫습니다. 웹 앱 없이 서비스를 쓰는 스크립트의 자리입니다."""
+    """단계를 순서대로 열고 역순으로 닫습니다. 웹 앱 없이 서비스를 쓰는 스크립트가 씁니다."""
     runtime = Runtime(settings or Settings.from_env(), policies, lanes=lanes)
     async with AsyncExitStack() as stack:
         for stage in runtime.stages:
@@ -94,7 +91,7 @@ async def container(
 
 
 def _opening(step: Callable[[], Awaitable[None] | None]) -> Stage:
-    """닫을 것이 없는 단계입니다."""
+    """닫을 것이 없는 단계로 감쌉니다."""
 
     @asynccontextmanager
     async def stage() -> AsyncGenerator[None]:

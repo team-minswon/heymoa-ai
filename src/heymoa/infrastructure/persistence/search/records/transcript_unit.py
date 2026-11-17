@@ -31,7 +31,7 @@ class TranscriptUnitRecord(Base):
     candidate_ids: Mapped[list[str]] = mapped_column(ARRAY(Text))
     attributes: Mapped[dict[str, Any]] = mapped_column("metadata", JSONB)
     segment_ids: Mapped[list[str]] = mapped_column(ARRAY(Text), default=list)
-    """되돌린 옛 앱이 읽는 칸입니다. 정본은 `segments` 이고, 다음 배포가 지울 때 같이 지웁니다."""
+    """옛 앱이 읽는 칸입니다. 정본은 `segments` 입니다."""
     segments: Mapped[list[TranscriptUnitSegmentRecord]] = relationship(
         cascade="all, delete-orphan",
         passive_deletes=True,

@@ -1,6 +1,6 @@
 """server 가 큐로 보내는 사건의 wire(camelCase)를 우리 DTO 로 바꿉니다.
 
-모양이 틀리면 `ValueError` 입니다. 처리기 안에서 터지므로 메시지가 남아 재배달 끝에 DLQ 로 갑니다.
+모양이 틀리면 `ValueError` 를 올립니다.
 """
 
 from collections.abc import Awaitable, Callable, Mapping
@@ -31,7 +31,7 @@ __all__ = [
 def subscribe[E, R](
     parse: Callable[[Mapping[str, Any]], E], handle: Callable[[E], Awaitable[R]]
 ) -> Callable[[Mapping[str, Any]], Awaitable[R]]:
-    """큐 소비자가 받는 처리기입니다. wire 를 읽어 처리기에 우리 DTO 만 넘깁니다."""
+    """wire 를 읽어 DTO 만 처리기에 넘기는 큐 처리기를 만듭니다."""
 
     async def handler(payload: Mapping[str, Any]) -> R:
         return await handle(parse(payload))

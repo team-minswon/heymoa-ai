@@ -1,8 +1,4 @@
-"""회의 · 프로젝트 실행 보관소가 같이 쓰는 몸통입니다. 행을 잠그고 → 도메인 규칙을 적용하고 → 레코드에 반영합니다.
-
-담당 판정(누가 쥐었나 · 지났나)은 도메인 `MeetingRun` 이 하고, 시각은 DB 시계로 넘깁니다
-(ADR 2026-09-29-analysis-run-lease). 커밋은 트랜잭션 경계가 합니다.
-"""
+"""회의 · 프로젝트 실행 보관소가 같이 쓰는 몸통입니다."""
 
 from collections.abc import Callable
 from datetime import datetime, timedelta
@@ -24,8 +20,7 @@ __all__ = ["AnalysisRunDao"]
 
 
 class AnalysisRunDao[RunT](BaseDao):
-    """회의 · 프로젝트 실행 보관소의 몸통입니다. 담당 잡기 · 놓기 · 이어받기 같은 판정은 도메인 Dto 의 규칙이 하고,
-    여기서는 행을 잠그고 그 규칙을 DB 시계의 지금과 함께 적용해 저장합니다(ADR 2026-09-29-analysis-run-lease)."""
+    """회의 · 프로젝트 실행 보관소의 몸통입니다. 행을 잠그고 도메인 규칙을 DB 시계의 지금과 함께 적용해 저장합니다."""
 
     record_type: ClassVar[type[RunRecord]]
     missing: ClassVar[type[Exception]]
@@ -45,7 +40,11 @@ class AnalysisRunDao[RunT](BaseDao):
 
     @transactional()
     def update(self, run_id: Tsid, change: Callable[[RunT, datetime], RunT]) -> RunT:
-        """행을 잠그고 `change(실행, DB 시계의 지금)` 을 적용해 저장합니다. 규칙이 올린 충돌은 그대로 올립니다."""
+        """행을 잠그고 `change(실행, DB 시계의 지금)` 을 적용해 저장합니다.
+
+        Raises:
+            `change` 가 올린 충돌을 그대로 올립니다.
+        """
         record = self._locked(run_id)
         run = change(record.to_run(), database_now())
         record.apply(run)
@@ -55,7 +54,11 @@ class AnalysisRunDao[RunT](BaseDao):
     def try_update(
         self, run_id: Tsid, change: Callable[[RunT, datetime], RunT | None]
     ) -> RunT | None:
-        """`change` 가 None 이면 아무것도 쓰지 않고 None 입니다. 담당 기한이 남은 실행을 이어받지 않는 자리입니다."""
+        """행을 잠그고 `change` 를 적용해 저장합니다.
+
+        Returns:
+            `change` 가 None 을 돌려주면 아무것도 쓰지 않고 None 입니다.
+        """
         record = self._locked(run_id)
         run = change(record.to_run(), database_now())
         if run is not None:
@@ -64,10 +67,12 @@ class AnalysisRunDao[RunT](BaseDao):
 
     @transactional()
     def renew_claim(self, run_id: Tsid, owner: Tsid, seconds: float) -> None:
-        """소유자가 DB 시계의 지금부터 `seconds` 만큼 담당 기한을 늘립니다. 행 본문을 읽지 않는 한 문장입니다.
+        """소유자가 DB 시계의 지금부터 `seconds` 만큼 담당 기한을 늘립니다.
 
-        도메인 `renew_claim` 과 같은 규칙을 SQL 로 옮긴 것이고, 회의·프로젝트 실행이 함께 씁니다(테스트 대역은 도메인을 부릅니다). 실행 중이고 자기 소유면 늘리고, 자기가 종결했으면 그대로 두고,
-        다른 소유자가 넘겨받았으면 `missing` 을 올립니다. 주기마다 도는 쓰기라 입력 본문·결과를 싣지 않습니다.
+        실행 중이고 자기 소유면 늘리고, 자기가 종결한 실행이면 그대로 둡니다.
+
+        Raises:
+            `missing`: 다른 소유자가 넘겨받은 실행입니다.
         """
         table: Any = self.record_type
         session = current_session()
@@ -88,7 +93,7 @@ class AnalysisRunDao[RunT](BaseDao):
             raise self.missing("다른 소유자가 넘겨받은 실행입니다")
 
     def _apply(self, run_id: Tsid, rule: Callable[[RunT], RunT]) -> RunT:
-        """경계 안에서 행을 잠그고 규칙을 적용합니다. 보관 직렬화가 필요한 쓰기(영역 · 결과)가 씁니다."""
+        """경계 안에서 행을 잠그고 규칙을 적용합니다."""
         record = self._locked(run_id)
         run = rule(record.to_run())
         record.apply(run)

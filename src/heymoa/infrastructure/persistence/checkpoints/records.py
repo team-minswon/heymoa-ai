@@ -1,4 +1,4 @@
-"""LangGraph 공식 checkpoint 표 셋을 그대로 매핑합니다. 모양을 바꾸면 공식 저장기와 데이터가 안 오갑니다."""
+"""LangGraph 공식 checkpoint 표 셋의 매핑입니다."""
 
 from typing import Any
 
@@ -12,7 +12,7 @@ __all__ = ["CheckpointBlobRecord", "CheckpointRecord", "CheckpointWriteRecord", 
 
 
 class CheckpointRecord(Base):
-    """단계 하나의 뼈대입니다. 버전 · 단순 값은 JSONB 에, 나머지 값은 blob 표에 있습니다."""
+    """단계 하나의 checkpoint 행입니다. 버전과 단순 값은 JSONB 에, 나머지 값은 blob 표에 둡니다."""
 
     __tablename__ = "checkpoints"
 
@@ -26,7 +26,7 @@ class CheckpointRecord(Base):
 
 
 class CheckpointBlobRecord(Base):
-    """채널 값 하나를 버전마다 한 번 둡니다. 바뀐 채널만 새 행이 생깁니다."""
+    """채널 값 하나를 버전마다 한 행으로 둡니다."""
 
     __tablename__ = "checkpoint_blobs"
 
@@ -39,7 +39,7 @@ class CheckpointBlobRecord(Base):
 
 
 class CheckpointWriteRecord(Base):
-    """단계 사이에 task 가 쓴 값 · 재개 값입니다. 키에 task 가 들어 있어 동시에 써도 겹치지 않습니다."""
+    """단계 사이에 task 가 쓴 값과 재개 값입니다."""
 
     __tablename__ = "checkpoint_writes"
 

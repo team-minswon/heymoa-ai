@@ -1,4 +1,4 @@
-"""lane 하나가 자기 서비스를 만들고 워커를 등록합니다. 실행기는 lane 목록을 돌기만 합니다."""
+"""lane 이 자기 서비스를 만들고 워커를 등록하는 틀입니다."""
 
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
@@ -24,7 +24,7 @@ class LaneParts:
 
 
 class Lane(ABC):
-    """꺼져 있으면 서비스도 워커도 만들지 않습니다. 켜졌는지는 `Settings.enables(name)` 가 정합니다."""
+    """lane 하나입니다. 켜졌는지는 `Settings.enables(name)` 가 정하고, 꺼져 있으면 아무것도 만들지 않습니다."""
 
     name: ClassVar[str]
 
@@ -33,4 +33,4 @@ class Lane(ABC):
 
     @abstractmethod
     def build(self, parts: LaneParts, workers: WorkerSupervisor) -> None:
-        """서비스를 만들고 워커를 등록만 합니다. 띄우는 것은 워커 단계입니다."""
+        """서비스를 만들고 워커를 등록합니다. 워커를 띄우는 것은 워커 단계입니다."""
