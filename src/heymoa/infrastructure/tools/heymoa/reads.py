@@ -1,9 +1,4 @@
-"""heymoa 안의 읽기 도구입니다. workspace 탐색 agent 가 질문에 답하려고, heymoa provider 가 쓸 대상의 id 를 찾으려고
-같이 씁니다. 읽기 전용이라 승인이 없습니다.
-
-회의록·프로젝트는 대화의 번호(`N1`·`P1`)나 id 로 받습니다. 결과는 server 가 준 모양을 줄인 JSON 이고, id 가 그대로
-실려 쓰기 도구의 인자로 이어집니다.
-"""
+"""heymoa 안의 읽기 도구입니다. 회의록·프로젝트는 대화의 번호(`N1`·`P1`)나 id 로 받습니다."""
 
 import json
 import re
@@ -92,7 +87,7 @@ class ReadOp:
     args: type[BaseModel]
     description: str
     rows: str | tuple[str, ...]
-    """결과에서 셀 목록 칸입니다. 여러 칸은 합하고 비우면 세지 않습니다."""
+    """결과에서 건수를 셀 목록 칸입니다. 여러 칸은 합하고 비우면 세지 않습니다."""
     label: str
     """단계 줄 한 줄입니다."""
     bundle: str = READS_BUNDLE
@@ -267,7 +262,11 @@ _PARAMS = {
 def _split(
     args: Mapping[str, Any], context: AgentContext
 ) -> tuple[dict[str, Any] | None, dict[str, Any]]:
-    """경로 자리(번호를 id 로 푼 것)와 쿼리로 가릅니다. 이 대화에 없는 번호면 경로 자리가 `None` 입니다."""
+    """인자를 경로 자리와 쿼리로 가릅니다.
+
+    Returns:
+        이 대화에 없는 번호면 경로 자리가 `None` 입니다.
+    """
     params: dict[str, Any] = {key: args[name] for name, key in _PARAMS.items() if name in args}
     ids: dict[str, Any] = {}
     for name, field, table in (
@@ -305,7 +304,7 @@ def _proposal_id(given: str, note_id: str | None, references: ChatReferences) ->
 
 
 def summarize_read(op: ReadOp) -> Any:
-    """번호표 없이 부를 때의 단계 줄입니다. 인자는 번호나 id 라 사람 말이 아니어서 싣지 않습니다."""
+    """번호표 없이 부를 때의 단계 줄을 만듭니다."""
     return lambda _args: card_text(f"code/chat/card/read/{op.name}", op.label)
 
 

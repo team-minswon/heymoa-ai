@@ -1,4 +1,4 @@
-"""쓰기 호출 하나가 state 에서 읽는 두 값입니다. 그래프가 쓰고 도구가 읽어서 키를 여기 둡니다."""
+"""쓰기 호출 하나가 state 에서 읽는 값의 키입니다."""
 
 import hashlib
 import json
@@ -31,17 +31,15 @@ NAMES: Final = "provider_names"
 
 
 ARGS_DIGEST: Final = "#args"
-"""이름 표에 같이 두는, 카드를 만든 인자의 지문입니다. id 는 `#` 로 시작하지 않아 섞이지 않습니다.
-실행 때 인자의 지문이 이것과 다르면 카드에 보인 것과 다른 요청이라 보내지 않습니다."""
+"""이름 표에 같이 두는, 카드를 만든 인자의 지문입니다."""
 
 
 CARD_DIGEST: Final = "#card"
-"""이름 표에 같이 두는, 사람이 본 승인 카드의 지문입니다. 실행 때 같은 요청에서 다시 만든 카드가 이것과
-다르면(이름·바뀌기 전 값이 바뀌었으면) 사람이 승인한 것과 다른 쓰기라 보내지 않습니다."""
+"""이름 표에 같이 두는, 사람이 본 승인 카드의 지문입니다."""
 
 
 def args_digest(values: Mapping[str, Any]) -> str:
-    """검증한 인자의 지문입니다. 카드를 만들 때와 실행할 때 같은 모양(`model_dump`)을 넣습니다."""
+    """검증한 인자의 지문을 만듭니다."""
     text = json.dumps(values, sort_keys=True, ensure_ascii=False, default=str)
     return hashlib.sha256(text.encode()).hexdigest()
 

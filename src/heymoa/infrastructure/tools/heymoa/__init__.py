@@ -1,4 +1,4 @@
-"""heymoa 안의 읽기·쓰기 도구 묶음입니다. 연동 없이 쓰는 내부 도구라 `credential` 이 없습니다."""
+"""heymoa 안의 읽기·쓰기 도구 묶음입니다."""
 
 from collections.abc import Mapping
 from typing import Any
@@ -85,7 +85,7 @@ def _prepare(name: str) -> Any:
 
 
 def _names(op: WriteOp) -> Any:
-    """카드에 적을 이름과, 카드를 만든 인자·카드의 지문입니다. 쓰기 도구가 실행 때 두 지문을 대조합니다."""
+    """카드에 적을 이름에 카드를 만든 인자와 카드의 지문을 더해 돌려줍니다."""
 
     async def names(
         args: Mapping[str, Any], before: Any, deps: ToolDeps, context: AgentContext
@@ -93,7 +93,7 @@ def _names(op: WriteOp) -> Any:
         found = await read_names(args, before, deps.heymoa, context) if deps.heymoa else {}
         try:
             values = op.args.model_validate(args).model_dump(exclude={"runtime"})
-        except ValueError:  # 모양이 틀린 인자는 지문 없이 둡니다. 도구가 같은 검증에서 멈춥니다.
+        except ValueError:
             return found
         card = _card_digest(op, deps.phrases)(args, before, found)
         return {**found, ARGS_DIGEST: args_digest(values), CARD_DIGEST: card}
@@ -102,7 +102,7 @@ def _names(op: WriteOp) -> Any:
 
 
 def _card_digest(op: WriteOp, phrases: Mapping[str, str]) -> Any:
-    """사람이 본 카드의 지문입니다. 카드 전과 실행 때 같은 요청·바뀌기 전 값·이름 표로 다시 만들어 견줍니다."""
+    """사람이 본 승인 카드의 지문을 만듭니다."""
 
     def digest(args: Mapping[str, Any], before: Any, names: Mapping[str, str]) -> str:
         with card_language(phrases):

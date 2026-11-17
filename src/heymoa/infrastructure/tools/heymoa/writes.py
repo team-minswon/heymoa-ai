@@ -1,8 +1,4 @@
-"""heymoa 쓰기 도구 17개입니다. 이름은 server `AgentWriteOperation.toolName` 그대로입니다.
-
-승인 행의 `tool` 이 그 이름과 같아야 server 쓰기 가드를 지나므로 계약 이름에 점을 쓰지 않습니다. 도구는 표 한 줄
-(`WriteOp`)에서 만듭니다. 경로·방법·본문만 다르고 승인 id·요청자·결과 읽기는 같습니다.
-"""
+"""heymoa 쓰기 도구 17개입니다. 이름은 server `AgentWriteOperation.toolName` 그대로이고, 도구는 `WriteOp` 한 줄에서 만듭니다."""
 
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
@@ -34,7 +30,7 @@ type Body = Callable[[Any, Any], Mapping[str, Any] | None]
 
 
 class MissingBeforeError(Exception):
-    """바뀌기 전 값이 state 에 없습니다. 카드에 보인 값과 다른 값을 보내지 않으려고 쓰기를 멈춥니다."""
+    """바뀌기 전 값이 state 에 없어 쓰기를 멈출 때 냅니다."""
 
 
 class NothingToChangeError(Exception):
@@ -76,7 +72,7 @@ FAILURES: Mapping[AgentApiFailure, str] = {
     AgentApiFailure.REFUSED: "지금 상태에서는 바꿀 수 없다고 server 가 거절했습니다(확정된 검토, 끝나지 않은 회의 같은 것). 이유를 사용자에게 알립니다.",
     AgentApiFailure.INVALID_RESPONSE: "server 응답을 읽지 못해 반영됐는지 알 수 없습니다. 사용자에게 화면에서 확인해 달라고 알립니다.",
 }
-"""모델에게 가는 문장입니다. server 가 준 코드와 문구는 자료(`detail`)로 따로 실립니다."""
+"""실패했을 때 모델에게 가는 문장입니다."""
 
 OVERWRITTEN = (
     "승인 뒤 누군가 바꾼 값을 덮어썼습니다: {fields}. 답에서 사용자에게 이 사실을 알립니다."
@@ -111,7 +107,6 @@ def build_write(op: WriteOp, deps: ToolDeps, card_digest: CardDigest) -> BaseToo
         except NothingToChangeError:
             metrics.record_write(op.name, "nothing")
             return failed_with(NOTHING)
-        # 사람이 승인한 근거는 카드라 같은 요청·바뀌기 전 값·이름으로 다시 만든 카드가 같아야 보냅니다.
         if names.get(CARD_DIGEST) != card_digest(given, befores_of(runtime), names):
             metrics.record_write(op.name, "changed")
             return failed_with(CHANGED)
@@ -159,8 +154,7 @@ _FIELDS = {
 def _shown(
     op: WriteOp, outcome: WriteOutcome, subject: str, *, phrases: Mapping[str, str] | None = None
 ) -> str:
-    """단계 카드에 서는 사용자용 결과 한 줄입니다. id 없이 대상 이름으로 말하고, 모델에게 하는 안내는 싣지 않습니다."""
-    # `done` 은 모두 「…었/았/했습니다.」 꼴이라 끝만 바꿔 해요체로 씁니다.
+    """단계 카드에 서는 사용자용 결과 한 줄을 만듭니다. id 없이 대상 이름으로 말합니다."""
     phrases = phrases or {}
     done = phrases.get(
         f"code/chat/card/heymoa-done/{op.name}", op.done.removesuffix("습니다.") + "어요."
@@ -180,7 +174,7 @@ def _shown(
 
 
 def _subject(op: WriteOp, ids: Mapping[str, Any], names: Mapping[str, str]) -> str:
-    """결과 한 줄의 대상 이름입니다. 만드는 쓰기는 새 내용, 고치는 쓰기는 경로 대상의 이름입니다."""
+    """결과 한 줄의 대상 이름을 꺼냅니다. 만드는 쓰기는 새 내용, 고치는 쓰기는 경로 대상의 이름입니다."""
     if op.method == "POST":
         for key in ("title", "content", "display_name"):
             text = ids.get(key)
@@ -198,7 +192,7 @@ def _subject(op: WriteOp, ids: Mapping[str, Any], names: Mapping[str, str]) -> s
 def _batch_line(
     items: Sequence[Mapping[str, Any]], *, phrases: Mapping[str, str] | None = None
 ) -> str:
-    """일괄 쓰기의 항목별 결과입니다. 일부가 거절돼도 나머지는 반영됐습니다."""
+    """일괄 쓰기의 항목별 결과를 씁니다."""
     phrases = phrases or {}
     refused = [
         phrases.get("code/chat/card/batch-refused-item", "{index}번({code})").format(
@@ -227,9 +221,6 @@ def _code(item: Mapping[str, Any]) -> str:
     return str(code or item.get("status"))
 
 
-# 본문 조립 ------------------------------------------------------------------------------------
-
-
 def _assignee(
     value: a.Assignee | a.PersonAssignee | None, *, with_note: bool
 ) -> dict[str, Any] | None:
@@ -246,7 +237,7 @@ def _assignee(
 def _changes(
     changes: a.TaskChanges | a.ReviewItemChanges, before: Any, *, task: bool
 ) -> dict[str, Any]:
-    """바꿀 칸마다 `{before, value}` 입니다. `before` 는 카드를 내기 전에 읽은 값입니다."""
+    """바꿀 칸마다 `{before, value}` 를 만듭니다. `before` 는 카드를 내기 전에 읽은 값입니다."""
     wanted: dict[str, Any] = {}
     if changes.content is not None:
         wanted["content"] = changes.content
@@ -296,8 +287,7 @@ def _new_task(item: a.TaskCreateArgs | a.TaskCreateItem) -> dict[str, Any]:
 
 
 def _mail(args: a.MailArgs, before: Any) -> dict[str, Any]:
-    """회의 참석 멤버 전원에게 보낼 때는 카드에 보인 명단을 `expectedUserIds` 로 같이 보냅니다.
-    그사이 참석자가 바뀌면 server 가 거절해, 카드에 없던 사람에게 메일이 가지 않습니다."""
+    """메일 요청 본문을 만듭니다. 참석 멤버 전원에게 보낼 때는 카드에 보인 명단을 `expectedUserIds` 로 같이 보냅니다."""
     recipients = _one_before(before, "userIds")
     audience: dict[str, Any] = {"type": args.audience}
     if args.audience == "USERS":
@@ -330,8 +320,6 @@ def _tasks(args: a.TasksArgs, befores: Any) -> dict[str, Any]:
         ]
     }
 
-
-# 표 -------------------------------------------------------------------------------------------
 
 NOTES = "heymoa.notes"
 PARTICIPANTS = "heymoa.participants"
@@ -543,4 +531,4 @@ WRITES: tuple[WriteOp, ...] = (
         "회의 결과 메일을 접수했습니다.",
     ),
 )
-"""server `AgentWriteOperation` 에서 안건 쓰기 셋(APP-1054 에서 정본이 안건 행으로 옮김)을 뺀 17개입니다. 시험이 이름 목록을 대조합니다."""
+"""heymoa 쓰기 도구 17개의 선언입니다."""

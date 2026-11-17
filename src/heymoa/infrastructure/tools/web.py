@@ -1,8 +1,4 @@
-"""웹 검색 도구(`web_search`, 계약 이름 `web.search`). 오케스트레이터가 직접 부르는 읽기 도구입니다.
-
-문(`web_gate`)이 열려야 게이트웨이를 부릅니다. 결과는 출처마다 한 줄(제목·URL·발췌)이고, 출처는 검색 제공자의
-주석에서만 옵니다. 연동 없이 쓰는 내부 도구라 `credential` 이 없습니다.
-"""
+"""웹 검색 도구(`web_search`, 계약 이름 `web.search`)입니다. 결과는 출처마다 제목·URL·발췌 한 줄입니다."""
 
 import logging
 from collections.abc import Mapping, Sequence
@@ -39,7 +35,7 @@ REFUSALS: Mapping[WebRefusal, str] = {
     WebRefusal.REFERENCE: "검색어에 이 대화의 내부 번호가 있습니다. 번호를 빼고 일반 낱말로 다시 씁니다.",
     WebRefusal.PARTICIPANT: "검색어에 회의 참여자 이름이 있습니다. 사람 이름을 빼고 일반 낱말로 다시 씁니다.",
 }
-"""모델에게만 가는 문장입니다. 걸린 까닭과 다시 쓰는 법을 말합니다."""
+"""검색어를 거절할 때 모델에게 가는 문장입니다."""
 
 UNAVAILABLE = "웹 검색을 이 환경에서 쓸 수 없습니다. 회의 근거로 답합니다."
 FAILED = (
@@ -109,9 +105,10 @@ def build_web_search(deps: ToolDeps, limits: RenderingLimits) -> BaseTool:
 
 
 async def _participants(context: AgentContext, api: AgentApi | None) -> list[str] | None:
-    """검색어에 실으면 안 되는 사람 이름입니다. 이번 턴 범위 회의의 참여자, 워크스페이스 멤버와 손님입니다.
+    """검색어에 실으면 안 되는 사람 이름을 읽습니다. 이번 턴 범위 회의의 참여자, 워크스페이스 멤버와 손님입니다.
 
-    하나라도 못 읽으면 `None` 이고, 그때는 보내지 않습니다. 회의 없는 대화도 멤버·손님 이름은 막습니다.
+    Returns:
+        하나라도 못 읽으면 `None` 입니다.
     """
     if api is None:
         return None
@@ -145,9 +142,10 @@ async def _participants(context: AgentContext, api: AgentApi | None) -> list[str
 
 
 def _names(data: Any, rows: str, field: str) -> set[str] | None:
-    """목록의 이름입니다. 모양이 다르거나 목록이 잘렸으면(`hasMore`) `None` 입니다 — 빠진 이름이 새지 않게 합니다.
+    """목록의 이름을 꺼냅니다.
 
-    server 의 에이전트 멤버·손님 경로는 쪽을 나누지 않고 전건을 줍니다(`hasMore` 는 늘 false).
+    Returns:
+        모양이 다르거나 목록이 잘렸으면(`hasMore`) `None` 입니다.
     """
     if not isinstance(data, Mapping) or data.get("hasMore") is True:
         return None
@@ -164,7 +162,7 @@ def _names(data: Any, rows: str, field: str) -> set[str] | None:
 
 
 def _render(sources: Sequence[WebSource], chars: int) -> str:
-    """출처마다 한 줄입니다. 발췌 하나가 결과 예산을 다 먹지 않게 나눠 자릅니다."""
+    """출처마다 한 줄로 씁니다. 발췌는 결과 예산을 나눠 자릅니다."""
     excerpt_chars = max(chars // len(sources), 1)
     return "\n".join(
         f"- [{_plain(each.title)}]({each.url}) {_plain(each.excerpt)[:excerpt_chars]}"
@@ -173,8 +171,7 @@ def _render(sources: Sequence[WebSource], chars: int) -> str:
 
 
 def _plain(text: str) -> str:
-    """한 줄로 펴고 태그·마크다운 링크로 읽히는 글자를 비슷한 글자로 바꿉니다. 출처 글이 링크를 끊거나 가짜 링크를
-    만들지 못합니다(주소 쪽은 `GatewayWebSearch` 가 인코딩합니다)."""
+    """한 줄로 펴고 태그·마크다운 링크로 읽히는 글자를 비슷한 글자로 바꿉니다."""
     return neutralize(" ".join(text.split())).translate(_BRACKETS)
 
 
@@ -182,7 +179,7 @@ _BRACKETS = str.maketrans({"[": "［", "]": "］", "(": "（", ")": "）"})
 
 
 def summarize_search(args: Mapping[str, Any]) -> str:
-    """단계 카드 한 줄입니다. 끝나면 카드가 건수를 붙입니다(「웹 검색 · 「검색어」 · 3건」)."""
+    """단계 카드 한 줄을 만듭니다."""
     query = to_one_line(args.get("query"))
     return (
         f"{card_text('code/chat/card/web-search', '웹 검색')} · 「{query}」"

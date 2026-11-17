@@ -1,7 +1,6 @@
-"""승인 카드와 쓰기 결과에 적을 대상의 이름입니다. id 를 사람에게 보이지 않으려고 카드 전에 한 번 읽습니다.
+"""승인 카드와 쓰기 결과에 적을 대상의 이름을 읽습니다.
 
-돌려주는 값은 id → 이름(회의록 제목, 프로젝트 이름, 할 일·검토 항목·안건 내용, 멤버·손님 이름)입니다. 이름은
-보여 주기 위한 것이라 못 읽어도 쓰기를 막지 않습니다 — 그 id 는 카드에 일반 명사로 섭니다.
+돌려주는 값은 id → 이름입니다. 못 읽은 이름은 빠지고 쓰기는 막지 않습니다.
 """
 
 import logging
@@ -44,32 +43,32 @@ ID_FIELDS = frozenset(
         "id",
     }
 )
-"""값이 id 인 칸입니다. 카드는 이 칸의 값만 이름으로 바꿉니다 — 본문 글에 id 꼴 낱말이 있어도 그대로 둡니다."""
+"""값이 id 인 칸입니다. 카드는 이 칸의 값만 이름으로 바꿉니다."""
 
 NAME_CHARS = 40
-"""카드에 적는 이름의 길이 상한입니다. 할 일·검토 항목은 내용이 이름이라 길 수 있습니다."""
+"""카드에 적는 이름의 글자 수 상한입니다."""
 
 UNNAMED = "이름을 확인하지 못한 대상"
-"""이름을 못 읽은 id 대신 카드에 적는 말입니다. id 는 모델 쪽 결과에만 남습니다."""
+"""이름을 못 읽은 id 대신 카드에 적는 말입니다."""
 
 _TSID = re.compile(TSID.strip("^$"))
 
 TAIL = 4
-"""이름이 같은 대상을 가를 때 붙이는 id 끝자리 수입니다. 사람이 두 대상을 구별할 만큼이고 id 전체는 아닙니다."""
+"""이름이 같은 대상을 가를 때 붙이는 id 끝자리 수입니다."""
 
 type _Seen = dict[str, tuple[str, str]]
-"""id → (어느 칸에서 읽었나, 이름). 겹침은 같은 칸끼리만 셉니다 — 한 사람의 userId 와 participantId 는 겹침이 아닙니다."""
+"""id → (읽은 칸, 이름) 입니다."""
 
 
 def tail_of(server_id: str) -> str:
-    """이름이 겹치거나 없는 대상을 가르는 짧은 표식입니다(「…T02」)."""
+    """이름이 겹치거나 없는 대상을 가르는 짧은 표식(「…T02」)을 만듭니다."""
     return f"…{server_id[-TAIL:]}"
 
 
 async def read_names(
     args: Mapping[str, Any], before: Any, api: AgentApi, context: AgentContext
 ) -> dict[str, str]:
-    """인자와 바뀌기 전 값에 든 id 의 이름입니다. 필요한 읽기만 하고, 못 읽은 것은 빠집니다."""
+    """인자와 바뀌기 전 값에 든 id 의 이름을 읽습니다. 못 읽은 것은 빠집니다."""
     wanted = set(_ids(args)) | set(_ids(before))
     names: _Seen = {}
     if not wanted:
@@ -109,10 +108,7 @@ async def read_names(
 
 
 def _distinct(names: _Seen, wanted: set[str]) -> dict[str, str]:
-    """읽은 행 전체에서 이름이 겹치는 대상은 id 끝자리를 붙여 가릅니다. 사람이 다른 대상을 승인하지 않게 합니다.
-
-    겹침은 카드 대상끼리가 아니라 읽은 행 전체에서 셉니다 — 같은 이름의 할 일이 둘이면 하나만 고쳐도 헷갈립니다.
-    """
+    """읽은 행 전체에서 이름이 겹치는 대상에 id 끝자리를 붙입니다."""
     counts: dict[tuple[str, str], int] = {}
     for seen in names.values():
         counts[_kind(seen)] = counts.get(_kind(seen), 0) + 1
@@ -124,7 +120,7 @@ def _distinct(names: _Seen, wanted: set[str]) -> dict[str, str]:
 
 
 def _kind(seen: tuple[str, str]) -> tuple[str, str]:
-    """멤버와 손님은 카드의 담당 칸에 이름만 서므로 한 종류로 셉니다."""
+    """이름 겹침을 셀 종류를 돌려줍니다. 멤버와 손님은 한 종류입니다."""
     return ("person" if seen[0] in ("userId", "guestId") else seen[0], seen[1])
 
 
@@ -151,9 +147,9 @@ def _take(names: _Seen, rows: Any, id_key: str, name_key: str) -> None:
 
 
 def short_name(name: str) -> str:
-    """한 줄의 보이는 글자로 편 이름입니다. 이름이 카드 줄이나 「전 → 후」를 꾸미지 못하게 합니다.
+    """이름을 한 줄의 보이는 글자로 폅니다.
 
-    줄바꿈은 빈칸이 되고, 제어·서식 글자(방향 바꿈, 폭 없는 글자)는 빠지고, 카드의 화살표는 `->` 가 됩니다.
+    줄바꿈은 빈칸으로 바꾸고, 제어·서식 글자는 빼고, `→` 는 `->` 로 바꿉니다.
     """
     text = unicodedata.normalize("NFKC", name).replace("→", "->")
     kept = "".join(c for c in text if c.isspace() or not unicodedata.category(c).startswith("C"))
@@ -162,7 +158,7 @@ def short_name(name: str) -> str:
 
 
 def _ids(value: Any, field: str = "") -> Iterator[str]:
-    """id 칸에 든 id 입니다. 본문 글은 보지 않습니다."""
+    """id 칸에 든 id 를 꺼냅니다. 본문 글은 보지 않습니다."""
     if isinstance(value, Mapping):
         for key, each in value.items():
             yield from _ids(each, str(key))

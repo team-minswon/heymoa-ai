@@ -1,8 +1,4 @@
-"""외부 도구 하나의 경계.
-
-요청부터 렌더까지 본문 전체를 여기 안에서 돌립니다. 도구마다 try를 손으로 치면
-폭이 제각각이 되어 렌더가 경계 밖에 남고, 그러면 도구 하나의 실패가 턴을 죽입니다.
-"""
+"""외부 도구 하나의 실패를 격리하는 경계입니다."""
 
 import functools
 import logging
@@ -30,13 +26,11 @@ WRITES_BLOCKED = "이 환경에서는 바깥 서비스에 쓰지 않습니다. �
 def external_tool(name: str, *, writes_allowed: bool = True) -> Callable[[ToolBody], BaseTool]:
     """`@tool` 선언과 실패 격리를 한 번에 합니다.
 
-    잡는 범위는 좁습니다. `FailureError`는 보여줄 문구를 이미 갖고 있고,
-    `TypeError`·`AttributeError`·`LookupError`는 응답 모양이 틀릴 때 나는 것들입니다.
-    그 밖은 우리 버그라 덮지 않고 올립니다. 올리기 전에 어느 도구의 어느 자리였는지 한 줄을
-    남깁니다 — 턴 실패 로그에는 도구 이름이 없습니다.
+    `FailureError` 와 응답 모양 오류는 실패 결과로 돌려주고, 그 밖의 예외는 로그를 남기고 다시 올립니다.
 
-    쓰기 도구는 `writes_allowed` 에 `ToolDeps.external_writes` 를 넘깁니다. 막혀 있으면
-    요청을 보내지 않고 막았다고 답합니다.
+    Args:
+        name: 모델에게 보이는 도구 이름입니다.
+        writes_allowed: False 면 요청을 보내지 않고 막았다고 답합니다.
     """
 
     def bind(body: ToolBody) -> BaseTool:
