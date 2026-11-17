@@ -85,10 +85,10 @@ class AgendaReader(ABC):
     async def find_similar(
         self, scope: NoteScopeVo, query: str, limit: int
     ) -> list[FoundAgendaDto]:
-        """범위 안의 안건을 가까운 순으로 돌려줍니다.
+        """범위 안의 안건을 가까운 순으로 돌려줍니다. 맞는 안건이 없으면 빈 목록입니다.
 
         Raises:
-            SearchUnavailableError: 찾지 못했을 때입니다.
+            SearchUnavailableError: 검색어 임베딩을 만들지 못했을 때입니다.
         """
 
 
