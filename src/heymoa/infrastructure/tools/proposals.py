@@ -169,7 +169,7 @@ def build_proposal_open(deps: ToolDeps, around: int) -> BaseTool:
 async def _read_windows(
     context: AgentContext, note_id: str, proposal: NoteProposalDto, around: int
 ) -> list[proposals.Window]:
-    """인용 구간을 차례로 읽습니다. 못 읽은 구간은 빼고 나머지를 돌려줍니다."""
+    """인용 구간을 차례로 읽어 구간과 그 발화를 짝지어 돌려줍니다. 못 읽은 구간의 발화는 None 입니다."""
     ranges = proposal.cited_ranges(around)
     read = [await _read_lines(context, note_id, first, last) for first, last in ranges]
     return list(zip(ranges, read, strict=True))

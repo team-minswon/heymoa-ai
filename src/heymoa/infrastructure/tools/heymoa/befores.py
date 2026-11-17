@@ -129,7 +129,7 @@ async def _mail(args: Mapping[str, Any], api: AgentApi, context: AgentContext) -
 
 
 def _roster(field: str, row_key: str) -> Prepare:
-    """지금 참석 명단의 id 를 읽습니다."""
+    """지금 참석 명단의 id 를 `field` 로 읽는 준비 함수를 만듭니다."""
 
     async def read(args: Mapping[str, Any], api: AgentApi, context: AgentContext) -> Any:
         note = await api.read("/internal/v1/notes/{note_id}", context.turn, args)

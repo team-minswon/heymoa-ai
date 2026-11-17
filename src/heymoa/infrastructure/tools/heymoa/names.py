@@ -149,7 +149,7 @@ def _take(names: _Seen, rows: Any, id_key: str, name_key: str) -> None:
 def short_name(name: str) -> str:
     """이름을 한 줄의 보이는 글자로 폅니다.
 
-    줄바꿈은 빈칸으로 바꾸고, 제어·서식 글자는 빼고, 화살표는 `->` 로 바꿉니다.
+    줄바꿈은 빈칸으로 바꾸고, 제어·서식 글자는 빼고, `→` 는 `->` 로 바꿉니다.
     """
     text = unicodedata.normalize("NFKC", name).replace("→", "->")
     kept = "".join(c for c in text if c.isspace() or not unicodedata.category(c).startswith("C"))
