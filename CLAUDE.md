@@ -104,11 +104,11 @@ dev 에는 보고서 폴더만 별도 squash 로 들어간다.
 
 항상 적용할 규칙만 남긴다.
 
-- **`#` 주석은 쓰지 않는다. docstring은 쓴다.** 남기는 `#`은 도구 지시문(`noqa`·
-  `type: ignore`·`pragma`)뿐이고 뒤에 설명을 붙이지 않는다. 왜·함정은 감싸는 함수·클래스·
-  모듈의 docstring에 **그 계층의 말로** 적는다. 타입 체커·린터·라이브러리 내부 사정은
-  docstring에도 옮겨 적지 않는다. 설계 근거는 `docs/`로, 경위는 git으로 보낸다.
-  설명이 코드보다 길면 docstring이 아니라 문서다. 자리는 `writing-code.md` 「주석」
+- **`#` 주석은 쓰지 않는다. docstring은 메서드와 파라미터 설명만 담는다.** 남기는 `#`은
+  도구 지시문(`noqa`·`type: ignore`·`pragma`)뿐이고 뒤에 설명을 붙이지 않는다. docstring은
+  무엇을 하는지 한 줄과 `Args:`·`Returns:`·`Raises:` 이고, 이슈 번호·경위·실측·장애·"바꿨습니다"는
+  쓰지 않는다. 설계 근거는 ADR로, 경위는 git으로 보낸다. **자연스러운 한국어로 쓴다(번역투 금지).**
+  자리는 `writing-code.md` 「docstring」·「주석」
 - 이슈는 Linear(label `heymoa-ai`), PR은 GitHub. **status `Todo`인 것만 착수한다.** `Backlog`는 아직 막힌 것이다
 - **식별자(브랜치명·파일명)는 영어만.** 문서 본문·이슈 제목·커밋 메시지는 한글
 - **제목(PR·squash·커밋)은 명사형으로 끝낸다.** 서술어는 본문에. Linear가 PR 제목을 이슈에
