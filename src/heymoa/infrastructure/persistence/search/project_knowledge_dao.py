@@ -31,6 +31,10 @@ from heymoa.infrastructure.persistence.database.transaction import (
     current_session,
 )
 from heymoa.infrastructure.persistence.database.transaction_runner import TransactionRunner
+from heymoa.infrastructure.persistence.search.embedding_rejection import (
+    ABANDONED_MODEL,
+    embed_each_or_abandon,
+)
 from heymoa.infrastructure.persistence.search.embeddings import DIMENSIONS, Embeddings
 from heymoa.infrastructure.persistence.search.project_knowledge_statements import (
     ITEM,
@@ -241,18 +245,24 @@ class ProjectKnowledgeDao(BaseDao, ProjectKnowledgeRepository):
         return True
 
     async def _fill_embeddings(self, project_id: Tsid) -> None:
-        """임베딩이 없는 행을 묶음으로 채웁니다.
+        """임베딩이 없는 행을 묶음으로 채웁니다. 제공자가 입력을 거절한 행은 포기로 남깁니다.
 
         Raises:
             ValueError: 받은 벡터 수가 본문 수와 다를 때입니다.
         """
         while pending := await self._load_unembedded(project_id):
-            vectors = await self._embeddings.aembed_documents([content for _, content in pending])
-            if len(vectors) != len(pending):
-                raise ValueError("본문 임베딩 수가 본문 수와 다릅니다")
+            vectors = await embed_each_or_abandon(
+                self._embeddings, [content for _, content in pending]
+            )
             await self._save_embeddings(
                 [
-                    {"project": str(project_id), "item": item_id, "body": content, "vector": vector}
+                    {
+                        "project": str(project_id),
+                        "item": item_id,
+                        "body": content,
+                        "vector": vector,
+                        "model": self._embeddings.model if vector is not None else ABANDONED_MODEL,
+                    }
                     for (item_id, content), vector in zip(pending, vectors, strict=True)
                 ]
             )
@@ -261,7 +271,11 @@ class ProjectKnowledgeDao(BaseDao, ProjectKnowledgeRepository):
     def _load_unembedded(self, project_id: Tsid) -> list[tuple[str, str]]:
         statement = (
             select(ITEM.item_id, ITEM.content)
-            .where(ITEM.project_id == str(project_id), ITEM.embedding.is_(None))
+            .where(
+                ITEM.project_id == str(project_id),
+                ITEM.embedding.is_(None),
+                ITEM.embedding_model.is_(None),
+            )
             .order_by(ITEM.item_id)
             .limit(self._embedding_batch)
         )
@@ -279,7 +293,7 @@ class ProjectKnowledgeDao(BaseDao, ProjectKnowledgeRepository):
             )
             .values(
                 embedding=bindparam("vector", type_=Vector(DIMENSIONS)),
-                embedding_model=self._embeddings.model,
+                embedding_model=bindparam("model"),
             )
         )
         current_session().execute(statement, rows)
