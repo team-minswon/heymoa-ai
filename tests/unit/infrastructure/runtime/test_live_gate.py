@@ -50,7 +50,7 @@ def _gate(*, relations: bool) -> tuple[int, timedelta]:
         registry=registry_for(_DATABASE, cast(Any, None)),
         judge_client=build_judge_client(settings.llm, POLICIES),
     )
-    deps = cast(Any, worker)._service._deps
+    deps = cast(Any, worker)._service._note._gate
     return deps.token_threshold, deps.time_threshold
 
 

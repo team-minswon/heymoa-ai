@@ -12,7 +12,11 @@ from heymoa.application.interfaces.relations import RelationLinker
 from heymoa.application.policies.meeting_analysis import MeetingCall
 from heymoa.application.services.agendas.live_inputs import TranscriptTexts
 from heymoa.application.services.agendas.live_settlement import LiveAgendaSettlement
-from heymoa.application.services.live_dispatch import LiveDispatchService
+from heymoa.application.services.live_dispatch import (
+    DispatchPolicy,
+    DispatchPorts,
+    LiveDispatchService,
+)
 from heymoa.application.services.live_dispatch.live_index_service import LiveIndexService
 from heymoa.application.services.live_link.agenda_link import AgendaLinkSteps
 from heymoa.application.services.live_link.link_service import LiveLinkService
@@ -160,22 +164,20 @@ def live_dispatch(
     index = registry.create(ProposalIndexDao, revival_batches=policies.indexing.revival_batches)
     endpoints = registry.get(RelationProgressDao) if settings.live.relations_enabled else None
     service = LiveDispatchService(
-        remote,
-        remote,
-        classifier,
-        JsonApplyRequestWriter(),
-        registry.get(LiveProgressDao),
-        tokenizer,
-        registry.get(TranscriptUnitDao),
-        index,
-        judge=None if policies.live.precision_judge.has_model_judge() else judge,
-        judgement=policies.live.judge,
-        deleted_notes=registry.get(DeletedNoteDao),
-        lane=lane,
-        gate=lane.gate,
-        max_concurrency=lane.max_concurrency,
-        context_lines=policies.live.max_context_segments,
-        endpoints=endpoints,
+        DispatchPorts(
+            remote,
+            remote,
+            classifier,
+            JsonApplyRequestWriter(),
+            registry.get(LiveProgressDao),
+            tokenizer,
+            registry.get(TranscriptUnitDao),
+            index,
+            registry.get(DeletedNoteDao),
+            judge=None if policies.live.precision_judge.has_model_judge() else judge,
+            endpoints=endpoints,
+        ),
+        DispatchPolicy(lane, policies.live.judge, policies.live.max_context_segments),
     )
     return LiveDispatchWorker(
         service,

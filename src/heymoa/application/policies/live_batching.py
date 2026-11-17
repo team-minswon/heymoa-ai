@@ -3,9 +3,10 @@ from datetime import datetime, timedelta
 
 from heymoa.application.dto.live.segments import CommittedSegmentDto, SegmentPageDto
 from heymoa.application.interfaces.live.tokenizer import TokenCodec
+from heymoa.application.policies.runtime import BatchGatePolicy
 from heymoa.domain.value_objects.live_batching import BatchGate
 
-__all__ = ["BatchSelection", "WaitingTail", "select_batch"]
+__all__ = ["BatchSelection", "BatchThresholds", "WaitingTail", "select_batch"]
 
 _MAX_LINES = 40
 """batch 줄 수의 상한입니다. 출력 스키마의 `line` enum 상한과 같아야 합니다."""
@@ -43,6 +44,40 @@ class WaitingTail:
         return (watermark, max_sequence) == (self.watermark, self.max_sequence) and (
             now < self.ready_at
         )
+
+
+@dataclass(frozen=True, slots=True)
+class BatchThresholds:
+    """배치 게이트 정책을 시간 값으로 바꿔 듭니다."""
+
+    token_threshold: int
+    time_threshold: timedelta
+    quiet: timedelta | None
+
+    @classmethod
+    def from_policy(cls, gate: BatchGatePolicy) -> "BatchThresholds":
+        return cls(
+            gate.token_threshold,
+            timedelta(seconds=gate.time_threshold_seconds),
+            None if gate.quiet_seconds is None else timedelta(seconds=gate.quiet_seconds),
+        )
+
+    def select(
+        self, page: SegmentPageDto, now: datetime, tokenizer: TokenCodec
+    ) -> "BatchSelection | None":
+        """이 문턱으로 `select_batch` 를 부릅니다."""
+        return select_batch(
+            page,
+            now=now,
+            tokenizer=tokenizer,
+            token_threshold=self.token_threshold,
+            time_threshold=self.time_threshold,
+            quiet=self.quiet,
+        )
+
+    def waiting_tail(self, page: SegmentPageDto, watermark: int, max_sequence: int) -> WaitingTail:
+        """이 문턱으로 묶지 않은 꼬리를 만듭니다."""
+        return WaitingTail.after(page, watermark, max_sequence, self.time_threshold, self.quiet)
 
 
 def select_batch(

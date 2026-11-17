@@ -76,4 +76,4 @@ def test_열린_시도의_회수_나이는_정책에서_옵니다() -> None:
         judge_client=build_judge_client(settings.llm, POLICIES),
     )
 
-    assert cast(Any, worker)._service._stale_after.total_seconds() == 123.0
+    assert cast(Any, worker)._service._open._stale_after.total_seconds() == 123.0
