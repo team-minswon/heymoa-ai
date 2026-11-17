@@ -1,12 +1,4 @@
-"""임베딩 호출을 재는 자리입니다.
-
-**돈이 나가는데 안 보이던 유일한 호출입니다.** 모델 호출은 세 레인 모두 토큰까지 세는데
-임베딩은 호출 수도 안 셌습니다. 실시간 lane 은 cycle 마다 질의 하나를 임베딩하고 후보를
-따로 던지므로, 회의 하나가 길어질수록 이쪽이 조용히 늘어납니다.
-
-토큰은 **우리가 셉니다.** 클라이언트가 provider usage 를 안 돌려줘서 응답에서 읽을 수가
-없습니다. 과금 단위와 같은 인코더로 세므로 추정이 아니라 같은 수입니다.
-"""
+"""임베딩 호출의 호출 수·토큰·소요 시간을 잽니다. 토큰은 과금 단위와 같은 인코더로 직접 셉니다."""
 
 import logging
 import time
@@ -37,7 +29,7 @@ class UseRecorder(Protocol):
 logger = logging.getLogger(__name__)
 
 _USE_OUTCOMES: dict[Outcome, str] = {"success": "ok", "failure": "error", "cancelled": "cancelled"}
-"""지표 `heymoa.embedding.*` 의 라벨 값입니다. 대시보드가 이 값으로 묶습니다."""
+"""지표 `heymoa.embedding.*` 의 결과 라벨 값입니다."""
 
 
 class EmbeddingUse:
@@ -73,11 +65,7 @@ class EmbeddingUse:
 
 
 class MeasuredEmbeddings:
-    """임베딩 구현을 감싸 재기만 합니다. 실패도 그대로 올립니다.
-
-    **모양이 원본과 같아야 합니다.** `EmbeddingSource`(실시간)와 `Embeddings`(색인·검색)가
-    같은 두 메서드라, 이것 하나로 네 호출 자리를 전부 덮습니다.
-    """
+    """임베딩 구현을 감싸 호출을 잽니다. 실패는 그대로 다시 던집니다."""
 
     def __init__(
         self,
@@ -116,7 +104,7 @@ class MeasuredEmbeddings:
         return await measure(call, record, monotonic=self._monotonic)
 
     def _count(self, texts: Sequence[str]) -> int:
-        """세다 실패해도 호출을 죽이지 않습니다. 계측이 본 기능을 끊으면 안 됩니다."""
+        """토큰 수를 셉니다. 세다 실패하면 호출을 막지 않습니다."""
         try:
             return sum(self._size_of(text) for text in texts)
         except Exception:  # noqa: BLE001

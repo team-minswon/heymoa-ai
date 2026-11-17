@@ -45,19 +45,16 @@ def build_apply_request(
     changes: Sequence[ChangeDto],
     drops: Sequence[DroppedDto],
 ) -> bytes:
-    """원장 변경을 `ApplyTranscriptAnalysisRunRequest` JSON 으로 적습니다. **이름만 옮깁니다.**
-
-    무엇이 CREATE 이고 어느 발화를 인용하는지는 `derive_changes` 가 정했습니다. 여기서
-    다시 판정하면 두 곳이 갈립니다.
+    """원장 변경을 `ApplyTranscriptAnalysisRunRequest` JSON 으로 적습니다.
 
     Args:
-        from_sequence: 배치 시작 sequence. 서버가 배치 안 인용의 하한으로 씁니다.
-        to_sequence: 배치 끝 sequence. `REFERENCES` 인용은 이 값 이하 어디든 됩니다.
-        changes: 적용 순서대로의 변경. 배열 순서가 곧 적용 순서라 ordinal 은 싣지 않습니다.
-        drops: 보내기 전에 버린 출력. 사유 이름만 나갑니다.
+        from_sequence: 배치 시작 sequence 입니다.
+        to_sequence: 배치 끝 sequence 입니다.
+        changes: 적용 순서대로 놓인 변경입니다.
+        drops: 보내기 전에 버린 출력입니다. 사유 이름만 싣습니다.
 
     Returns:
-        UTF-8 JSON 바이트. 이스케이프 없이 그대로 나가야 서버의 NFC 길이 계산과 맞습니다.
+        이스케이프하지 않은 UTF-8 JSON 바이트입니다.
     """
     body: WireObject = {
         "fromSequence": from_sequence,
@@ -78,7 +75,6 @@ def _to_delta(change: ChangeDto) -> WireObject:
     if change.content is not None:
         body["content"] = change.content
     if change.operation is Operation.RESOLVE:
-        # 인용은 결과 명제마다 갑니다. 질문 자체에는 인용이 없습니다.
         body["results"] = [_to_result(result) for result in change.results]
     else:
         body["citations"] = _to_citations(change.citations)

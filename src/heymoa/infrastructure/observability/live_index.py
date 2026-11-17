@@ -9,10 +9,7 @@ logger = logging.getLogger(__name__)
 
 
 class LiveIndexObserver:
-    """색인 작업의 결과를 지표로 남깁니다. 로그는 실패가 처음 나거나 종류가 바뀔 때만 냅니다.
-
-    5 초 주기라 같은 실패를 매번 내면 진짜 신호가 묻힙니다. 개수는 지표가 셉니다.
-    """
+    """실시간 색인 작업의 결과를 지표로 남깁니다. 로그는 실패가 처음 나거나 종류가 바뀔 때만 냅니다."""
 
     def __init__(self, meter: Meter | None = None) -> None:
         self._meter = meter or metrics.get_meter(__name__)
@@ -26,7 +23,7 @@ class LiveIndexObserver:
             "heymoa.live_context.index.embedding.duration", unit="ms"
         )
         self._failing: dict[str, str] = {}
-        """단계·회의별로 마지막에 낸 실패 종류입니다. 이번 주기에 안 난 것은 지웁니다."""
+        """단계·회의별로 마지막에 남긴 실패 종류입니다."""
 
     def report_tick(self, report: IndexTickReport) -> None:
         try:
@@ -56,7 +53,7 @@ class LiveIndexObserver:
             logger.debug("색인 작업 지표를 남기지 못했습니다: error_type=%s", type(error).__name__)
 
     def report_failure(self, error: BaseException) -> None:
-        """관측이 실패해도 작업을 멈추지 않습니다. 이 호출이 올리면 워커 task 가 끝납니다."""
+        """색인 주기 전체의 실패를 남깁니다. 관측 오류는 삼킵니다."""
         try:
             current: dict[str, str] = {}
             self._note_failure(current, "tick", type(error).__name__, "")

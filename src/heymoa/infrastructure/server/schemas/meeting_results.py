@@ -72,7 +72,7 @@ def _is_unchanged(value: object) -> bool:
 
 
 class _TaskChangeBody(ServerBody):
-    """적지 않은 필드는 미변경이라 보내지 않습니다. 계약에서 세 필드는 null 을 받지 않습니다."""
+    """할 일 변경입니다. 바뀌지 않은 필드는 싣지 않습니다."""
 
     model_config = ConfigDict(extra="forbid")
     proposal: RelationReferenceBody
@@ -102,7 +102,7 @@ type _MeetingLinkTargetBody = _MeetingProposalTargetBody | ApprovedReferenceBody
 
 
 class _MeetingLinkBody(ServerBody):
-    """옛 보관분의 관계도 현재 enum으로 다시 판정하지 않고 옮깁니다."""
+    """회의 간 연결 한 건입니다."""
 
     model_config = ConfigDict(extra="forbid")
     source: RelationReferenceBody
@@ -117,7 +117,7 @@ class _MeetingConflictBody(_MeetingLinkBody):
 
 
 class _AgendaLinkSourceBody(ServerBody):
-    """이번 노트 안건 id 나 같은 요청 sections 의 ref 중 하나입니다."""
+    """이번 노트의 안건 id 나 같은 요청 sections 의 ref 중 하나를 가리킵니다."""
 
     model_config = ConfigDict(extra="forbid")
     agenda_id: TsidWire | None = None
@@ -153,7 +153,7 @@ class _SummarySentenceBody(ServerBody):
 
 
 class _SummarySectionBody(ServerBody):
-    """안건 하나입니다. 이어 쓰는 안건은 `agenda_id`, 새 안건은 요청 안 임시 참조 `ref` 를 싣습니다(APP-1054)."""
+    """안건 하나입니다. 이어 쓰는 안건은 `agenda_id`, 새 안건은 요청 안 임시 참조 `ref` 를 싣습니다."""
 
     model_config = ConfigDict(extra="forbid")
     agenda_id: str | None = None
@@ -164,7 +164,7 @@ class _SummarySectionBody(ServerBody):
     description: list[_SummarySentenceBody]
     conclusions: list[_SummarySentenceBody]
     summary: str | None = Field(default=None, max_length=1000, exclude_if=lambda v: v is None)
-    """안건 한 줄 요약입니다(APP-1074). 비었으면 칸을 빼 이 칸을 모르는 server 도 받습니다."""
+    """안건 한 줄 요약입니다. 비었으면 싣지 않습니다."""
     open_items: list[_SummarySentenceBody]
 
 

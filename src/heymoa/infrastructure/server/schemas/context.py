@@ -1,8 +1,4 @@
-"""노트 조회 계약의 wire 모델. 원본은 `openapi3-ai.yml`의 `getInternalNoteContext`다.
-
-명제 피드와 전사 구간은 `openapi3-server.yml` 의 `getProposalChanges`·`transcript` 입니다. 실시간 lane 은
-전사 구간을 엄격하게(`schemas/live.py`) 읽고, 채팅은 다른 근거 조회처럼 관대하게 읽습니다.
-"""
+"""노트 맥락·명제 피드·전사 구간 조회의 wire 모델을 담습니다."""
 
 from pydantic import Field
 
@@ -61,7 +57,6 @@ class QueryTranscriptPageBody(ServerBody):
 
 
 def _status(value: str) -> MeetingStatus:
-    # 계약 밖의 값은 끝난 회의로 본다.
     return MeetingStatus(value) if value in MeetingStatus else MeetingStatus.ENDED
 
 
@@ -139,7 +134,7 @@ class FeedCitationBody(ServerBody):
 
 
 class FeedRevisionBody(ServerBody):
-    """`ProposalChangesResponse` 의 판 하나입니다. 채팅은 지도와 이력에 쓰는 것만 읽습니다."""
+    """`ProposalChangesResponse` 의 판 하나입니다."""
 
     proposal_id: str
     revision: int
@@ -150,7 +145,7 @@ class FeedRevisionBody(ServerBody):
     citations: list[FeedCitationBody] = Field(default_factory=list)
 
     def to_revision(self) -> ProposalRevisionDto:
-        """판의 불변식은 `ProposalRevisionDto` 이 만들 때 봅니다."""
+        """판을 `ProposalRevisionDto` 로 옮깁니다."""
         return ProposalRevisionDto(
             revision=self.revision,
             kind=self.kind,
@@ -162,7 +157,7 @@ class FeedRevisionBody(ServerBody):
 
 
 class FeedChangeBody(ServerBody):
-    """변경 한 행입니다. REAFFIRM 은 판 없이 인용만 더해서 지도와 이력에는 안 보입니다."""
+    """명제 피드의 변경 한 행입니다."""
 
     cursor: str
     revisions: list[FeedRevisionBody] = Field(default_factory=list)

@@ -1,4 +1,4 @@
-"""호출 하나를 재는 공통 규칙입니다. 성공·실패·취소를 같은 방식으로 가릅니다."""
+"""호출 하나를 재고 성공·실패·취소를 가립니다."""
 
 import asyncio
 import logging
@@ -30,10 +30,15 @@ async def measure[T](
     *,
     monotonic: Callable[[], float] = time.perf_counter,
 ) -> T:
-    """`call` 을 기다리고 결과를 `record` 에 넘깁니다. 기록이 실패해도 호출 결과는 그대로 돌려줍니다.
+    """`call` 을 기다리고 잰 결과를 `record` 에 넘깁니다.
 
-    성공했을 때만 `success` 로 올립니다. 실패를 잡아서 내리는 쪽으로 쓰면 `Exception` 이 아닌
-    `CancelledError` 가 빠져나가 취소된 호출이 성공으로 집계됩니다.
+    Args:
+        call: 잴 호출입니다.
+        record: 잰 결과를 받습니다. 여기서 난 오류는 삼킵니다.
+        monotonic: 시계입니다.
+
+    Returns:
+        `call` 의 결과입니다. `call` 이 던진 예외는 그대로 다시 던집니다.
     """
     started = monotonic()
     outcome: Outcome = "failure"

@@ -1,12 +1,4 @@
-"""외부 provider를 부르는 공통 경로.
-
-이 계층은 **langchain도 LangGraph도 모릅니다.** 토큰을 문자열로 받고 응답을 `dict`로
-돌려줍니다. 도구 선언과 렌더는 `tools/`가 갖습니다. 갈라 두면 provider 호출을
-httpx transport 하나만 세워서 테스트할 수 있습니다.
-
-실패는 `FailureError`로 올립니다. 사용자에게 보여줄 문구를 이미 들고 있고,
-`tools/`의 경계가 그것을 `ToolResult`로 바꿉니다.
-"""
+"""외부 provider 를 부르는 공통 HTTP 함수를 담습니다."""
 
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -15,7 +7,7 @@ from typing import Any
 import httpx
 
 type Json = dict[str, "Json"] | list["Json"] | str | int | float | bool | None
-"""JSON 본문입니다. provider마다 모양이 달라서 이 이상 못 좁힙니다."""
+"""JSON 본문입니다."""
 
 __all__ = [
     "EXPIRED",
@@ -30,18 +22,14 @@ __all__ = [
 ]
 
 MALFORMED = "외부 도구가 예상과 다른 응답을 줬습니다."
-"""모양이 틀린 성공 응답을 빈 결과로 바꾸면 안 됩니다. 프록시가 200과 함께 오류
-본문을 주는 경우가 있고, 그것을 빈 목록으로 받으면 장애가 "없습니다"로 보입니다."""
+"""성공 응답의 모양이 예상과 다를 때의 사용자 문구입니다."""
 
 EXPIRED = "연동이 만료됐습니다. 워크스페이스 설정에서 다시 연결해 주세요."
-"""401·403의 사용자 문구입니다. 어느 provider든 유저가 할 일이 같아서 하나입니다."""
+"""401·403 응답의 사용자 문구입니다."""
 
 
 class FailureError(Exception):
-    """사용자에게 보여줄 실패입니다. 이 계층 밖으로 나가지 않습니다.
-
-    메시지는 heymoa 가 쓴 문장이고, 바깥 서비스가 준 오류 본문은 `detail` 에 따로 둡니다.
-    """
+    """사용자에게 보여줄 실패입니다. 바깥 서비스가 준 오류 본문은 `detail` 에 둡니다."""
 
     def __init__(self, message: str, *, detail: str = "") -> None:
         super().__init__(message)
@@ -50,23 +38,20 @@ class FailureError(Exception):
 
 @dataclass(frozen=True, slots=True)
 class Transport:
-    """외부 호출을 낼 클라이언트입니다. provider마다 인증이 달라 공유하지 않습니다."""
+    """provider 하나의 외부 호출 클라이언트를 만듭니다."""
 
     timeout_seconds: float
-    """한 번의 외부 호출 상한입니다. 정책이 정하고 조립이 넘깁니다."""
+    """외부 호출 한 번의 시간 상한(초)입니다."""
 
     transport: Any = None
-    """테스트가 갈아끼우는 자리입니다."""
+    """httpx transport 입니다. 테스트가 바꿔 끼웁니다."""
 
     def client(self) -> httpx.AsyncClient:
         return httpx.AsyncClient(timeout=self.timeout_seconds, transport=self.transport)
 
 
 def bearer(token: str) -> str:
-    """`Bearer`를 붙입니다. server는 접두 없는 토큰을 줍니다.
-
-    안 붙이면 승인까지 받은 쓰기가 401로 끝납니다.
-    """
+    """토큰 앞에 `Bearer` 를 붙입니다."""
     return f"Bearer {token}" if token else ""
 
 
@@ -80,10 +65,13 @@ async def request(
     params: dict[str, str] | None = None,
     describe: Callable[[int, Json], FailureError | None] | None = None,
 ) -> Json:
-    """HTTP 한 번. 성공 본문만 돌려주고 실패는 `FailureError`로 올립니다.
+    """HTTP 요청을 한 번 보내고 성공 본문을 돌려줍니다.
 
-    `describe`는 provider가 자기 오류 본문을 실패로 옮기는 자리입니다. 없으면
-    상태 코드만 나가서 사용자가 무엇을 고쳐야 하는지 모릅니다.
+    Args:
+        describe: provider 의 오류 본문을 `FailureError` 로 옮깁니다. 없으면 상태 코드만 싣습니다.
+
+    Raises:
+        FailureError: 응답이 실패이거나 호출이 실패했을 때입니다.
     """
     try:
         async with transport.client() as client:
@@ -93,8 +81,6 @@ async def request(
         if response.status_code >= 400:
             failure = describe(response.status_code, _lenient(response)) if describe else None
             raise failure or FailureError(f"외부 도구가 {response.status_code}를 돌려줬습니다.")
-        # 성공 응답의 파싱 실패는 안 삼킵니다. 빈 값으로 바꾸면 프록시가 200과 함께
-        # HTML을 준 상황이 "없습니다"라는 정상 답으로 둔갑합니다.
         parsed: Json = response.json()
         return parsed
     except FailureError:
@@ -104,7 +90,7 @@ async def request(
 
 
 def _lenient(response: httpx.Response) -> Json:
-    """오류 응답만 관대하게 읽습니다. 본문이 HTML이면 상태 코드 문구로 떨어집니다."""
+    """오류 응답 본문을 읽습니다. JSON 이 아니면 None 입니다."""
     try:
         parsed: Json = response.json()
         return parsed
@@ -113,10 +99,10 @@ def _lenient(response: httpx.Response) -> Json:
 
 
 def rows(body: Any) -> list[dict[str, Any]]:
-    """딕셔너리 목록을 기대한 자리입니다. 하나라도 아니면 올립니다.
+    """본문을 딕셔너리 목록으로 확인합니다.
 
-    항목을 조용히 거르면 안 됩니다. 걸러진 오류 본문이 빈 결과 성공으로 나가서
-    모델이 "없다"로 읽습니다.
+    Raises:
+        FailureError: 목록이 아니거나 딕셔너리가 아닌 항목이 하나라도 있을 때입니다.
     """
     if not isinstance(body, list) or any(not isinstance(item, dict) for item in body):
         raise FailureError(MALFORMED)

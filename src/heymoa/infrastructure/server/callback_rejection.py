@@ -10,17 +10,22 @@ _FINAL_REJECTIONS = frozenset(
     {httpx.codes.BAD_REQUEST, httpx.codes.NOT_FOUND, httpx.codes.CONFLICT}
 )
 _RETRYABLE_CONFLICT = "CONFLICT"
-"""낙관적 락 실패가 내는 범용 409 입니다. 잠시 뒤 다시 보내면 성공할 수 있어 닫지 않습니다."""
+"""낙관적 락 실패가 내는 범용 409 오류 코드입니다."""
 
 
 def close_on_final_rejection(
     logger: logging.Logger, response: httpx.Response, label: str, ids: str
 ) -> bool:
-    """server 가 같은 요청에 항상 같은 답을 주는 거절이면 로그를 남기고 참입니다.
+    """다시 보내도 결과가 같은 거절이면 로그를 남깁니다.
 
-    결과 검증 실패(400)·그 사이 삭제된 대상(404)·보관한 콜백과의 충돌(409)은 다시 보내도 같아, 재수신으로
-    DLQ 까지 가는 것보다 여기서 끝냅니다. 404 는 분석 중 지운 프로젝트에서 정상으로 나므로 경고이고,
-    400·409 는 사람이 봐야 해 ERROR 입니다. 401·403·5xx·시간 초과는 재전송이 재시도입니다.
+    Args:
+        logger: 거절을 남길 로거입니다.
+        response: callback 응답입니다.
+        label: 로그에 적을 callback 이름입니다.
+        ids: 로그에 적을 식별자 문자열입니다.
+
+    Returns:
+        400·404·409(재시도할 충돌 제외) 거절이면 True 입니다. 404 는 경고, 나머지는 오류로 남깁니다.
     """
     if response.status_code not in _FINAL_REJECTIONS:
         return False
@@ -38,7 +43,7 @@ def close_on_final_rejection(
 
 
 def is_retryable_conflict(response: httpx.Response) -> bool:
-    """낙관적 락 실패의 범용 409 인가입니다. 잠시 뒤 다시 보내면 성공할 수 있습니다."""
+    """잠시 뒤 다시 보내면 성공할 수 있는 낙관적 락 실패의 409 인지 봅니다."""
     return (
         response.status_code == httpx.codes.CONFLICT and error_code(response) == _RETRYABLE_CONFLICT
     )

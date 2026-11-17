@@ -5,18 +5,14 @@ __all__ = ["UnknownReferenceObserver"]
 
 
 class UnknownReferenceObserver:
-    """모델 답에 입력에 없는 번호가 섞인 횟수를 호출 지점(`call`)별로 셉니다.
-
-    출력 스키마가 번호를 enum 으로 묶지 않아서, 예전에는 생성 단계에서 막히던 오답이 이제 답에
-    섞입니다. 안건 확정은 그 소속만 깎고, 관계 판정은 답을 버리고 다시 부릅니다.
-    """
+    """모델 답에 입력에 없는 번호가 섞인 횟수를 호출 지점(`call`)별로 셉니다."""
 
     def __init__(self, meter: Meter | None = None) -> None:
         meter = meter or metrics.get_meter(__name__)
         self._rejected = meter.create_counter("heymoa.model.unknown_reference")
 
     def register_call(self, call: str) -> None:
-        """드문 사건의 계열을 0 으로 먼저 만듭니다. 첫 사건 때 생기면 `increase()` 가 그 표본을 놓칩니다."""
+        """호출 지점의 계열을 0으로 미리 만듭니다."""
         self._rejected.add(0, {"call": call})
 
     def report_unknown(self, call: str) -> None:

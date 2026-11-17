@@ -1,4 +1,4 @@
-"""부분 그래프의 종료 상태와 모든 이어읽기 위치입니다."""
+"""부분 그래프 조회의 종료 상태와 이어읽기 위치를 담습니다."""
 
 from typing import Annotated, Any, Literal, Self
 

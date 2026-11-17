@@ -51,27 +51,21 @@ _READ_ERROR_CODES: ErrorCodes = {
 }
 _APPLY_ERROR_CODES: ErrorCodes = {
     **_READ_ERROR_CODES,
-    # 같은 runId 를 다른 노트로 부른 것입니다. lane 을 세우는 것은 같지만, **여기 없으면
-    # 진단이 "계약과 다릅니다" 로 나갑니다** — 계약에 있는 코드라서, 보는 사람이 없는
-    # 서버 위반을 찾으러 갑니다.
     409: frozenset({"CONTEXT_RUN_KEY_NOTE_MISMATCH"}),
 }
 _RECOVER_ERROR_CODES: ErrorCodes = {
     **_READ_ERROR_CODES,
-    # 회수도 같은 runId 를 다른 노트로 부르면 409 입니다. PUT 과 같은 코드입니다.
     409: frozenset({"CONTEXT_RUN_KEY_NOTE_MISMATCH"}),
 }
 _REJECTED_STATUSES = frozenset({ApplyStatus.REJECTED_INVALID})
-"""apply(PUT) 의 거절은 200 본문이 아니라 422 로 옵니다. 200 에 이 status 가 실리면 계약이
-바뀐 것입니다. 회수(GET) 는 거절도 200 본문에 실어 옵니다."""
+"""apply(PUT) 가 200 본문에 실으면 안 되는 거절 상태입니다."""
 
 
 class HttpLiveClient(LiveSource, LiveRuns):
     def __init__(self, client: httpx.AsyncClient, max_context_segments: int) -> None:
         self._client = client
         self._max_context_segments = max_context_segments
-        """snapshot 요청에 실을 이전 전사의 개수입니다. 넓게 주면 shortlist 와 렌더 입력이
-        실제 배포보다 넓어져서, 같은 값으로 재지 않으면 평가가 거짓이 됩니다."""
+        """snapshot 요청에 실을 이전 전사의 개수입니다."""
 
     async def discover_meetings(
         self, following: tuple[Tsid, ...] = ()
@@ -104,9 +98,6 @@ class HttpLiveClient(LiveSource, LiveRuns):
             params={"after": after_sequence, "limit": 500},
             failure_type=LiveRetryableError,
         )
-        # discovery 와 이 호출 사이에 노트가 사라질 수 있습니다. 계약 위반으로 다루면
-        # 그 lane 이 매 cycle 같은 오류로 재시도합니다. snapshot 과 같은 신호를 내서
-        # 서비스가 `STOPPED_NOT_FOUND` 로 lane 을 멈추게 합니다.
         if response.status_code == 404:
             require_error_code(response, path, "NOTE_NOT_FOUND")
             raise LiveSnapshotStoppedError(f"{path}: note를 찾을 수 없습니다")
@@ -191,7 +182,6 @@ class HttpLiveClient(LiveSource, LiveRuns):
             raise LiveContractError(failure_message(path, error)) from error
         except httpx.HTTPError as error:
             raise LiveUnknownApplyResultError(failure_message(path, error)) from error
-        # snapshot 과 적용 사이에 노트가 지워질 수 있습니다. 전사 읽기와 같은 신호로 lane 을 멈춥니다.
         if response.status_code == 404:
             require_error_code(response, path, "NOTE_NOT_FOUND")
             raise LiveSnapshotStoppedError(f"{path}: note를 찾을 수 없습니다")
@@ -212,7 +202,7 @@ class HttpLiveClient(LiveSource, LiveRuns):
         return ApplyResultDto(status=ApplyStatus(body.status))
 
     async def recover_run(self, note_id: Tsid, *, run_key: str) -> ApplyResultDto | None:
-        """같은 runId 의 결과를 되읽습니다."""
+        """같은 `run_id` 의 결과를 다시 읽습니다."""
         note_wire = to_wire_tsid(note_id)
         run_wire = to_wire_run_id(run_key)
         path = f"/internal/v1/notes/{note_wire}/transcript-analysis-runs/{run_wire}"
@@ -220,8 +210,6 @@ class HttpLiveClient(LiveSource, LiveRuns):
         if response.status_code == 404:
             require_error_code(response, path, "CONTEXT_RUN_NOT_FOUND")
             return None
-        # 회수의 거절은 422 가 아니라 200 본문으로 옵니다. 422 는 PUT 에만 있는 코드라 여기서는
-        # 계약 위반이고, 아래 read_success 가 lane 을 세웁니다.
         body = read_success(
             response,
             path,

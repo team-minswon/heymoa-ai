@@ -50,13 +50,7 @@ class SegmentsBody(StrictServerBody):
 
 
 class TranscriptSegmentBody(StrictServerBody):
-    """snapshot 이 싣는 확정 발화 한 줄입니다.
-
-    `startedAtMs` 는 판단에 안 쓰지만 **배치 단위 행에 실어 둡니다** — 그 배치가 검색에
-    걸렸을 때 시각을 붙일 자리가 여기뿐입니다. `endedAtMs` 는 받아서 버리는데,
-    `extra="forbid"` 라 선언 자체를 빼면 server 응답이 통째로 거절됩니다 — 그러면 lane 이
-    `BLOCKED_CONTRACT` 로 멈춥니다.
-    """
+    """snapshot 이 싣는 확정 발화 한 줄입니다."""
 
     segment_id: TsidWire
     sequence: PositiveInt64Wire
@@ -72,7 +66,7 @@ class TranscriptBatchBody(StrictServerBody):
 
 
 class ProposalHeadBody(StrictServerBody):
-    """명제의 현재 판입니다. 모델에게 보여줄 번호는 여기 없고 우리가 매깁니다."""
+    """명제의 현재 판입니다."""
 
     proposal_id: TsidWire
     revision: PositiveInt64Wire
@@ -106,12 +100,7 @@ class SnapshotBody(StrictServerBody):
 
 
 class RunBody(StrictServerBody):
-    """apply 와 회수가 같은 모양을 돌려줍니다.
-
-    apply(PUT) 의 거절은 422 로 옵니다. 회수(GET) 의 거절은 APP-549 부터 200 에
-    `REJECTED_INVALID` 와 `rejectionReason` 을 실어 옵니다. 사유 값 집합은 서버가 늘릴 수 있어
-    enum 으로 못 박지 않습니다.
-    """
+    """apply 와 회수가 함께 돌려주는 run 본문입니다."""
 
     run_id: TsidWire
     status: Literal[

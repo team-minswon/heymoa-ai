@@ -1,7 +1,4 @@
-"""회의록 항목 변경분 응답입니다 (APP-1459 server 경로, APP-1462 소비).
-
-항목의 담당·기한·근거는 받아도 쓰지 않습니다. 색인은 검색에 쓰는 것만 두고, 보일 값은 server 가 정본에서 읽습니다.
-"""
+"""회의록 항목 변경분 응답의 wire 모델을 담습니다."""
 
 from typing import Annotated
 
@@ -28,7 +25,7 @@ class _MeetingRecordItemBody(ServerBody):
 
 
 class MeetingRecordChangesBody(ServerBody):
-    """`since` 뒤로 승인된 회의록 항목입니다. 커서는 첫 쪽의 승인 버전을 고정합니다."""
+    """`since` 뒤로 승인된 회의록 항목 한 쪽입니다."""
 
     approval_version: Annotated[int, Field(strict=True, ge=0, le=INT64_MAX)]
     items: list[_MeetingRecordItemBody]

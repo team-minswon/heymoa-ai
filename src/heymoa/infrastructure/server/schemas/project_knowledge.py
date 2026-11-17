@@ -78,7 +78,7 @@ class _SpeakerLabelAssigneeBody(ServerBody):
 type _KnowledgeAssigneeBody = Annotated[
     _PersonAssigneeBody | _SpeakerLabelAssigneeBody, Field(discriminator="type")
 ]
-"""서버 계약은 `type` 만 필수인 한 객체이지만 종류마다 쓰는 필드가 정해져 있어 종류로 가릅니다."""
+"""승인 지식 담당자입니다. `type` 으로 종류를 가릅니다."""
 
 
 class ApprovedItemBody(ServerBody):
@@ -148,7 +148,7 @@ class KnowledgeItemBody(ServerBody):
 
 
 class KnowledgeChangesBody(ServerBody):
-    """`since` 뒤로 바뀐 항목입니다(APP-921). 커서는 첫 쪽의 승인 버전을 고정합니다."""
+    """`since` 뒤로 바뀐 승인 지식 항목 한 쪽입니다."""
 
     approval_version: Annotated[int, Field(strict=True, ge=0, le=INT64_MAX)]
     items: list[ApprovedItemBody]

@@ -32,14 +32,15 @@ type Operation = Literal["items", "item", "changes"]
 type Rendering = Literal["items", "relations", "evidence"]
 
 _clipped = metrics.get_meter(__name__).create_counter("heymoa.project_knowledge.clipped")
-"""도구 결과 예산에 밀려 모델에게 안 보인 항목 수입니다. 서버는 줬는데 모델은 못 본 것입니다."""
+"""도구 결과 예산에 밀려 모델에게 보이지 않은 항목 수입니다."""
 
 
 def record_clipped(rendering: Rendering, dropped: int) -> None:
-    """렌더가 예산에 맞추려고 뺀 건수입니다. 0 이면 아무것도 안 남깁니다.
+    """렌더가 예산에 맞추려고 뺀 항목 수를 셉니다.
 
-    잘림이 상시로 뜨면 예산(`tool_result_chars`)이나 페이지 크기를 봐야 합니다 — 모델이
-    이어 읽기를 반복하며 왕복을 쓰고 있다는 뜻입니다.
+    Args:
+        rendering: 렌더 종류입니다.
+        dropped: 뺀 항목 수입니다. 0 이하면 남기지 않습니다.
     """
     if dropped <= 0:
         return
@@ -72,7 +73,7 @@ class KnowledgeReadObserver:
 
 
 class _KnowledgeReads(ProjectKnowledge, KnowledgeChanges, Protocol):
-    """채팅이 읽는 승인 지식과 색인 따라잡기가 읽는 변경분입니다. 서버 어댑터 하나가 둘 다 냅니다."""
+    """채팅이 읽는 승인 지식과 색인 따라잡기가 읽는 변경분을 함께 내는 읽기 port 입니다."""
 
 
 class MeasuredProjectKnowledge:
@@ -112,7 +113,11 @@ class MeasuredProjectKnowledge:
 
 
 def knowledge_error_type(error: BaseException | None) -> str | None:
-    """서버가 준 오류 코드가 있으면 그것을, 없으면 예외 이름을 라벨로 씁니다."""
+    """지식 조회 실패의 오류 라벨을 고릅니다.
+
+    Returns:
+        server 가 준 오류 코드가 있으면 그 코드, 없으면 예외 이름입니다.
+    """
     if error is None:
         return None
     return error.code if isinstance(error, KnowledgeReadError) else type(error).__name__

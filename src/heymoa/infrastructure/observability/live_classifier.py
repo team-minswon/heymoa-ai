@@ -27,7 +27,7 @@ class LiveClassifierObserver:
         self._judge_skips = selected.create_counter("heymoa.live_context.precision.skipped")
 
     def judged(self, *, run_key: str, outcome: PrecisionOutcome) -> None:
-        """정밀 판정이 유지·변경·버린 수와 실패·건너뜀입니다. 그 둘은 추출 결과로 섰습니다."""
+        """정밀 판정이 유지·변경·버린 수와 실패·건너뜀을 남깁니다."""
         try:
             logger.info(
                 "실시간 정밀 판정: run_key=%s kept=%d changed=%d dropped=%d error_type=%s "
@@ -50,14 +50,7 @@ class LiveClassifierObserver:
             )
 
     def classified(self, *, run_key: str, result: ClassificationResultDto, elapsed_ms: int) -> None:
-        """cycle 하나가 무엇을 냈는지입니다.
-
-        **모델 호출 지표만으로는 이 lane 을 못 읽습니다.** 호출이 성공해도 낸 것이 0 이거나
-        전부 버려질 수 있고, 그 둘은 값이 다릅니다. 버린 수는 사유별로 지표에 세고, 낸 수와
-        포화 플래그는 로그 한 줄에 남깁니다.
-
-        본문은 안 싣습니다 — 개수와 사유 이름뿐입니다.
-        """
+        """cycle 하나가 낸 명제 수와 버린 사유를 지표와 로그로 남깁니다. 본문은 싣지 않습니다."""
         try:
             reasons = Counter(drop.reason for drop in result.drops)
             logger.info(
@@ -121,7 +114,12 @@ class LiveClassifierObserver:
         finish_reason: str | None = None,
         provider: str | None = None,
     ) -> None:
-        """`finish_reason`·`provider` 는 게이트웨이가 답 없이 끝낸 까닭입니다. 차단을 provider 별로 가립니다."""
+        """모델 호출 실패를 남깁니다.
+
+        Args:
+            finish_reason: 게이트웨이가 답 없이 끝낸 까닭입니다.
+            provider: 그 호출을 받은 provider 입니다.
+        """
         self._emit(
             run_key=run_key,
             call=call,
@@ -173,8 +171,6 @@ class LiveClassifierObserver:
                 finish_reason or "none",
                 provider or "none",
             )
-            # `call` 이 속성에 있어야 detect 와 link 의 비용·지연을 갈라 볼 수 있습니다.
-            # 둘은 매 cycle 도는 호출과 검출된 cycle 에만 도는 호출이라 합치면 둘 다 못 읽습니다.
             attributes = {
                 "call": call,
                 "outcome": outcome,
