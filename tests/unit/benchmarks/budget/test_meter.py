@@ -8,7 +8,7 @@ import pytest
 from benchmarks.budget.ledger import Ledger, Role
 from benchmarks.budget.meter import Budget, BudgetExhaustedError, Meter
 from benchmarks.budget.pricing import ModelRate, Pricing, UnknownModelError
-from heymoa.infrastructure.llm.usage import GatewayUsage
+from heymoa.infrastructure.llm.gateway.usage import GatewayUsage
 
 MODEL = "test/model"
 ONE_DOLLAR = GatewayUsage(input_tokens=1_000_000)

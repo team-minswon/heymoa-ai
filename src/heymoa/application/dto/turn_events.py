@@ -6,7 +6,7 @@ from enum import StrEnum
 from typing import Any, Literal
 
 from heymoa.domain.exceptions import DomainError
-from heymoa.domain.value_objects.approval import ApprovalDecision, ApprovalRequestVo
+from heymoa.domain.value_objects.chat.approval import ApprovalDecision, ApprovalRequestVo
 
 __all__ = [
     "ApprovalRequested",

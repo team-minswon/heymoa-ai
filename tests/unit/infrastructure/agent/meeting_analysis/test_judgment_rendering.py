@@ -17,7 +17,7 @@ from heymoa.application.services.meeting_analysis.references import resolve_slot
 from heymoa.application.services.meeting_analysis.relations.assignments import (
     select_assignment_windows,
 )
-from heymoa.domain.value_objects.proposal import CloseReason, ProposalKind, ProposalStatus
+from heymoa.domain.value_objects.proposals.proposal import CloseReason, ProposalKind, ProposalStatus
 from heymoa.infrastructure.rendering.meeting_assignments import render_assignment_input
 
 

@@ -16,14 +16,14 @@ from heymoa.application.dto.agendas import (
 )
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.domain.value_objects.language import Language
-from heymoa.domain.value_objects.proposal import ProposalKind
+from heymoa.domain.value_objects.proposals.proposal import ProposalKind
 from heymoa.infrastructure.agent.agendas.model_io import (
     SettleOutput,
     SettlePhrases,
     to_summary_answer,
 )
 from heymoa.infrastructure.agent.agendas.settler import LangChainAgendaSettler
-from heymoa.infrastructure.llm.prompts import StaticPrompts
+from heymoa.infrastructure.llm.prompts.source import StaticPrompts
 from heymoa.infrastructure.llm.registry import ModelRegistry
 from heymoa.infrastructure.policies.loading import load_policies
 

@@ -11,21 +11,21 @@ from heymoa.application.dto.notes import (
     SpokenLineDto,
     WorkspaceNotesDto,
 )
-from heymoa.application.interfaces.context import ContextSource
+from heymoa.application.interfaces.chat.context import ContextSource
 from heymoa.application.policies.runtime import ServerReadRetryPolicy
 from heymoa.application.services.failure_sites import failure_where
 from heymoa.domain.entities.chat import ChatTurn
 from heymoa.domain.exceptions import ContextUnavailableError
 from heymoa.infrastructure.server.read_retry import get_with_retry
 from heymoa.infrastructure.server.schemas import NoteContextBody, WorkspaceNotesBody
-from heymoa.infrastructure.server.schemas.context import (
+from heymoa.infrastructure.server.schemas.note.context import (
     FeedRevisionBody,
     NoteTidyStatusBody,
     ProposalChangesBody,
     QueryTranscriptPageBody,
     TranscriptSegmentsBody,
 )
-from heymoa.infrastructure.server.schemas.note_summary import NoteReviewSummaryBody
+from heymoa.infrastructure.server.schemas.note.summary import NoteReviewSummaryBody
 
 __all__ = ["HttpContextSource"]
 

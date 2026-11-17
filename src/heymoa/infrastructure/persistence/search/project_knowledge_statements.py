@@ -22,7 +22,7 @@ from sqlalchemy import cast as cast_to
 from sqlalchemy.dialects.postgresql import ARRAY, insert
 
 from heymoa.application.identifiers.tsid import Tsid
-from heymoa.application.interfaces.project_knowledge_index import (
+from heymoa.application.interfaces.knowledge.project_knowledge_index import (
     ScoreFloorDto,
 )
 from heymoa.infrastructure.persistence.search.embeddings import DIMENSIONS

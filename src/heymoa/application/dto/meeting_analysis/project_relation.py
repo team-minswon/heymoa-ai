@@ -11,9 +11,9 @@ from heymoa.application.dto.project_analysis.input import (
     ApprovedRelationDto,
 )
 from heymoa.application.identifiers.tsid import Tsid
-from heymoa.domain.value_objects.meeting_relation import RelationJudgment
-from heymoa.domain.value_objects.project_relation import ProjectRelationKind
-from heymoa.domain.value_objects.proposal import ProposalKind
+from heymoa.domain.value_objects.proposals.proposal import ProposalKind
+from heymoa.domain.value_objects.relations.meeting_relation import RelationJudgment
+from heymoa.domain.value_objects.relations.project_relation import ProjectRelationKind
 from heymoa.domain.value_objects.task import TaskStatus
 
 __all__ = [

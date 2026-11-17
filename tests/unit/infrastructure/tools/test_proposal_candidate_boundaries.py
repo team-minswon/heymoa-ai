@@ -10,7 +10,7 @@ from langgraph.graph import START, StateGraph
 from langgraph.prebuilt import ToolNode
 
 from heymoa.application.dto.notes import NoteProposalsDto
-from heymoa.application.interfaces.proposal_search import FoundProposalDto
+from heymoa.application.interfaces.search.proposal_search import FoundProposalDto
 from heymoa.application.services.chat.chat_references import ProposalHandle
 from heymoa.infrastructure.agent.chatbot.graph_state import PROVIDER_MESSAGES, ProviderState
 from heymoa.infrastructure.server.agent_api import AgentApi

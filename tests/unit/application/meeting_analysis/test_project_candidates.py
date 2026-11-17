@@ -29,7 +29,7 @@ from heymoa.application.dto.project_knowledge import (
     KnowledgeReadFailure,
 )
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid
-from heymoa.application.interfaces.project_knowledge_index import (
+from heymoa.application.interfaces.knowledge.project_knowledge_index import (
     EligibleScoresDto,
     KnowledgeScoreDto,
     ScoreFloorDto,
@@ -42,7 +42,7 @@ from heymoa.application.services.project_analysis.project_candidate_service impo
 from heymoa.application.services.project_analysis.project_index_sync_service import (
     ProjectIndexSyncService,
 )
-from heymoa.domain.value_objects.proposal import ProposalKind
+from heymoa.domain.value_objects.proposals.proposal import ProposalKind
 from heymoa.domain.value_objects.task import TaskStatus
 from heymoa.infrastructure.server.knowledge_graph import HttpKnowledgeGraph
 

@@ -8,8 +8,8 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict
 
-from heymoa.domain.value_objects.change import DropReason, Operation
-from heymoa.domain.value_objects.proposal import ProposalKind, SelectionChannel
+from heymoa.domain.value_objects.proposals.change import DropReason, Operation
+from heymoa.domain.value_objects.proposals.proposal import ProposalKind, SelectionChannel
 
 __all__ = [
     "CycleRecord",

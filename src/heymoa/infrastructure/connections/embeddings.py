@@ -10,9 +10,9 @@ from heymoa.application.policies.gateway import EmbeddingSpec
 from heymoa.infrastructure.config.settings import LlmSettings
 from heymoa.infrastructure.connections import Connection
 from heymoa.infrastructure.llm.embeddings import build_embeddings
+from heymoa.infrastructure.llm.gateway.startup import verify_embeddings
 from heymoa.infrastructure.llm.measure import TiktokenMeasure
-from heymoa.infrastructure.llm.startup import verify_embeddings
-from heymoa.infrastructure.observability.embeddings import MeasuredEmbeddings
+from heymoa.infrastructure.observability.model.embeddings import MeasuredEmbeddings
 from heymoa.infrastructure.persistence.search import Embeddings
 from heymoa.infrastructure.policies.loading import Policies
 

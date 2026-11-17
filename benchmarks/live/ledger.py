@@ -33,8 +33,8 @@ from heymoa.application.dto.meeting_analysis.input import (
     ProposalReferenceDto,
 )
 from heymoa.application.identifiers.tsid import Tsid
-from heymoa.domain.value_objects.change import Operation
-from heymoa.domain.value_objects.proposal import CloseReason, ProposalKind, ProposalStatus
+from heymoa.domain.value_objects.proposals.change import Operation
+from heymoa.domain.value_objects.proposals.proposal import CloseReason, ProposalKind, ProposalStatus
 
 __all__ = ["LedgerConflictError", "LedgerProposal", "ProposalLedger"]
 

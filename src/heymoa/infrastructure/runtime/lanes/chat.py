@@ -7,10 +7,12 @@ import redis.asyncio as valkey
 from langgraph.checkpoint.base import BaseCheckpointSaver
 
 from heymoa.application.interfaces.agendas import AgendaReader
-from heymoa.application.interfaces.agent import AgentRunner
-from heymoa.application.interfaces.project_knowledge_index import ProjectKnowledgeRepository
-from heymoa.application.interfaces.proposal_search import ProposalReader
-from heymoa.application.interfaces.transcript_search import TranscriptReader
+from heymoa.application.interfaces.chat.agent import AgentRunner
+from heymoa.application.interfaces.knowledge.project_knowledge_index import (
+    ProjectKnowledgeRepository,
+)
+from heymoa.application.interfaces.search.proposal_search import ProposalReader
+from heymoa.application.interfaces.search.transcript_search import TranscriptReader
 from heymoa.application.interfaces.web_search import WebSearch
 from heymoa.application.services.chat.chat_message_service import ChatMessageService
 from heymoa.application.services.chat.title import ChatTitleService
@@ -20,7 +22,7 @@ from heymoa.domain.value_objects.language import Language
 from heymoa.infrastructure.agent.chatbot.runner import build_chat_runner
 from heymoa.infrastructure.agent.languages import ByLanguageAgentRunner
 from heymoa.infrastructure.llm.chat_title import GatewayChatTitles
-from heymoa.infrastructure.llm.prompts import PromptSource
+from heymoa.infrastructure.llm.prompts.source import PromptSource
 from heymoa.infrastructure.llm.registry import ModelRegistry
 from heymoa.infrastructure.observability.chat_turns import ChatTurnObserver
 from heymoa.infrastructure.persistence.checkpoints.turn_fence import PgTurnFence

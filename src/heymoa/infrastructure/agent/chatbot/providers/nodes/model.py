@@ -12,8 +12,8 @@ from heymoa.infrastructure.agent.chatbot.graph_state import (
 )
 from heymoa.infrastructure.agent.chatbot.tool_texts import bindable
 from heymoa.infrastructure.agent.nodes import Node
-from heymoa.infrastructure.llm.prompts import PromptSource, call_linked
-from heymoa.infrastructure.llm.template import assemble
+from heymoa.infrastructure.llm.prompts.source import PromptSource, call_linked
+from heymoa.infrastructure.llm.prompts.template import assemble
 from heymoa.infrastructure.observability import ASSEMBLE, CONTEXT_FETCH, MODEL
 from heymoa.infrastructure.tools.catalog import ToolCatalog, ToolDeps
 from heymoa.infrastructure.turn_context import AgentContext

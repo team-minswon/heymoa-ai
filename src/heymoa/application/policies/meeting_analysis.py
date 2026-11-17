@@ -2,7 +2,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from heymoa.application.policies.nodes import Capability, NodeSpec
 from heymoa.application.policies.retry import RetryPolicy
-from heymoa.domain.value_objects.proposal import ProposalKind
+from heymoa.domain.value_objects.proposals.proposal import ProposalKind
 
 __all__ = [
     "AgendaSummaryPolicy",

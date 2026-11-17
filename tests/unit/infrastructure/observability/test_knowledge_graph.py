@@ -11,7 +11,7 @@ from heymoa.application.dto.knowledge_graph import GraphTraversalDto, TraversalR
 from heymoa.application.dto.project_knowledge import KnowledgeReaderDto, KnowledgeReadError
 from heymoa.application.services.chat.search.graph_retriever import GraphRetriever
 from heymoa.domain.value_objects.knowledge_graph import TraversalDirection
-from heymoa.infrastructure.observability.knowledge_graph import (
+from heymoa.infrastructure.observability.knowledge.graph import (
     MeasuredGraphTraverser,
     TraversalObserver,
 )

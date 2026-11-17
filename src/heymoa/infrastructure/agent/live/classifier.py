@@ -23,7 +23,7 @@ from heymoa.application.interfaces.live.errors import (
     LiveModelRetryableError,
 )
 from heymoa.application.interfaces.live.tokenizer import TokenCodec
-from heymoa.application.interfaces.proposal_index import ProposalIndexReader
+from heymoa.application.interfaces.search.proposal_index import ProposalIndexReader
 from heymoa.application.policies.classification import (
     ClassificationPolicy,
     LiveContextSpec,
@@ -42,11 +42,11 @@ from heymoa.infrastructure.agent.live.graph_state import (
 from heymoa.infrastructure.agent.live.inputs.vectors import QueryVectors
 from heymoa.infrastructure.agent.live.model_io.phrases import LivePhrases
 from heymoa.infrastructure.agent.live.precision import ModelPrecisionJudge
-from heymoa.infrastructure.llm.failures import FailureKind, translate
-from heymoa.infrastructure.llm.prompts import PromptSource
+from heymoa.infrastructure.llm.gateway.failures import FailureKind, translate
+from heymoa.infrastructure.llm.prompts.source import PromptSource
 from heymoa.infrastructure.llm.registry import ModelRegistry
 from heymoa.infrastructure.llm.tokenizer import TiktokenCodec
-from heymoa.infrastructure.observability.live_classifier import LiveClassifierObserver
+from heymoa.infrastructure.observability.live.classifier import LiveClassifierObserver
 
 __all__ = ["LiveContextClassifier", "build_live_context_classifier"]
 

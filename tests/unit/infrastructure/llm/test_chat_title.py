@@ -6,10 +6,10 @@ from typing import Any
 import httpx
 import pytest
 
-from heymoa.application.interfaces.chat_title import ChatTitleModelError
+from heymoa.application.interfaces.chat.title import ChatTitleModelError
 from heymoa.application.policies.chat import TitleSpec
 from heymoa.infrastructure.llm.chat_title import GatewayChatTitles
-from heymoa.infrastructure.llm.prompts import StaticPrompts
+from heymoa.infrastructure.llm.prompts.source import StaticPrompts
 from heymoa.infrastructure.policies.loading import load_policies
 from tests.factories.policies import TITLE
 

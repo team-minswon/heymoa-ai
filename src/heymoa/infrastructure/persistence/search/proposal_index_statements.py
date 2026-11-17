@@ -20,8 +20,8 @@ from sqlalchemy.dialects.postgresql import JSONB, Insert, insert
 
 from heymoa.application.dto.live.proposal import ProposalDto
 from heymoa.application.identifiers.tsid import Tsid
-from heymoa.domain.value_objects.proposal import ProposalStatus
-from heymoa.domain.value_objects.unit_kind import UnitKind
+from heymoa.domain.value_objects.proposals.proposal import ProposalStatus
+from heymoa.domain.value_objects.transcript.unit_kind import UnitKind
 from heymoa.infrastructure.persistence.database.columns import fixed
 from heymoa.infrastructure.persistence.search.embeddings import (
     DIMENSIONS,

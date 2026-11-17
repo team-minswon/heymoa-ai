@@ -11,7 +11,7 @@ from heymoa.application.interfaces.agendas import AgendaSettler, NoteAgendas
 from heymoa.application.policies.agendas import AgendaSettlePolicy
 from heymoa.application.services.agendas.inputs import build_settle_request
 from heymoa.application.services.agendas.resolve import to_note_agendas
-from heymoa.domain.value_objects.proposal import ProposalKind
+from heymoa.domain.value_objects.proposals.proposal import ProposalKind
 
 __all__ = ["MeetingAgendaSettlement", "covers_sequence"]
 

@@ -7,12 +7,12 @@ from langchain_core.messages import AIMessage, ToolMessage
 from langgraph.checkpoint.memory import InMemorySaver
 
 from heymoa.application.dto.notes import NoteSnapshotDto, SpokenLineDto
-from heymoa.application.interfaces.transcript_search import RetrievedHitDto
+from heymoa.application.interfaces.search.transcript_search import RetrievedHitDto
 from heymoa.application.policies.retrieval import RetrievalChannel
 from heymoa.application.services.chat.turn_context import TurnScopedContexts
 from heymoa.domain.value_objects.search import NoteScopeVo, SearchHitVo
 from heymoa.infrastructure.agent.chatbot.runner import LangGraphAgentRunner
-from heymoa.infrastructure.llm.prompts import StaticPrompts
+from heymoa.infrastructure.llm.prompts.source import StaticPrompts
 from heymoa.infrastructure.tools import default_catalog
 from tests.doubles.chat_models import RoleRegistry, ScriptedModel
 from tests.doubles.ports import Sources

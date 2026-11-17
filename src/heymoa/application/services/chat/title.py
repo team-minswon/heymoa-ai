@@ -3,7 +3,7 @@
 import re
 import unicodedata
 
-from heymoa.application.interfaces.chat_title import ChatTitleModel, ChatTitleModelError
+from heymoa.application.interfaces.chat.title import ChatTitleModel, ChatTitleModelError
 from heymoa.domain.exceptions import TitleUnavailableError
 
 __all__ = [

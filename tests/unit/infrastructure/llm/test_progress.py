@@ -16,8 +16,8 @@ from langchain_openai import ChatOpenAI
 from heymoa.application.policies.failures import LLM_PROVIDER_ERROR, TIMEOUT, code_of
 from heymoa.application.policies.nodes import Capability
 from heymoa.domain.exceptions import DomainError
-from heymoa.infrastructure.llm import client_factory
-from heymoa.infrastructure.llm.progress import WatchedChatOpenAI, watch_progress
+from heymoa.infrastructure.llm.gateway import client_factory
+from heymoa.infrastructure.llm.gateway.progress import WatchedChatOpenAI, watch_progress
 
 GAP = 0.01
 BOUND = 0.5

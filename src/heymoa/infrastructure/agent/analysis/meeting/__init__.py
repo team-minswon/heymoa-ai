@@ -9,7 +9,7 @@ from heymoa.infrastructure.agent.analysis.meeting.assignments import LangChainAs
 from heymoa.infrastructure.agent.analysis.meeting.call import MeetingModelCall
 from heymoa.infrastructure.agent.analysis.meeting.links import LangChainLinkJudge
 from heymoa.infrastructure.agent.analysis.meeting.prose import LangChainAgendaProse
-from heymoa.infrastructure.llm.prompts import PromptSource
+from heymoa.infrastructure.llm.prompts.source import PromptSource
 from heymoa.infrastructure.llm.registry import ModelRegistry
 from heymoa.infrastructure.policies.translations import translated
 from heymoa.infrastructure.rendering.meeting_summary import SummaryPhrases

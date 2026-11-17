@@ -17,8 +17,8 @@ from benchmarks.grading.models.rubric import judge_resources
 from benchmarks.grading.subjects import PROPOSAL_KIND_LABELS
 from benchmarks.meeting.vocabulary import meeting_rule
 from heymoa.domain.value_objects.language import Language
-from heymoa.domain.value_objects.meeting_relation import MeetingRelationKind
-from heymoa.domain.value_objects.proposal import ProposalKind
+from heymoa.domain.value_objects.proposals.proposal import ProposalKind
+from heymoa.domain.value_objects.relations.meeting_relation import MeetingRelationKind
 
 __all__ = [
     "ClaimTask",

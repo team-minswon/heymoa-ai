@@ -3,7 +3,7 @@
 from collections.abc import Sequence
 
 from heymoa.infrastructure.failures import is_rejection
-from heymoa.infrastructure.llm.failures import FailureKind, translate
+from heymoa.infrastructure.llm.gateway.failures import FailureKind, translate
 from heymoa.infrastructure.persistence.search.embeddings import Embeddings
 
 __all__ = ["ABANDONED_MODEL", "embed_each_or_abandon", "is_abandonable", "is_retryable"]

@@ -15,8 +15,8 @@ from heymoa.application.dto.agendas import DueNoteDto
 from heymoa.application.dto.relations import EndpointChangeDto
 from heymoa.application.identifiers.tsid import Tsid, new_tsid, parse_tsid
 from heymoa.application.services.live_link.relation_link import RelationLinkDto, RelationLinkSteps
-from heymoa.domain.value_objects.proposal import ProposalKind
-from heymoa.domain.value_objects.relation_lifecycle import EndpointChange, RelationEdgeVo
+from heymoa.domain.value_objects.proposals.proposal import ProposalKind
+from heymoa.domain.value_objects.relations.lifecycle import EndpointChange, RelationEdgeVo
 from heymoa.infrastructure.agent.live.link.agenda_graph import owner_of
 
 __all__ = ["RelationLinkState", "build_relation_graph"]

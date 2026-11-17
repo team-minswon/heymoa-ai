@@ -8,13 +8,13 @@ import pytest
 from langchain_core.messages import AIMessage
 from langchain_core.runnables import RunnableLambda
 
-from heymoa.application.interfaces.note_reconnection import ReconnectorUnavailableError
+from heymoa.application.interfaces.deletion.note_reconnection import ReconnectorUnavailableError
 from heymoa.application.policies.meeting_analysis import MeetingInputTooLargeError
 from heymoa.infrastructure.agent.analysis.note_reconnection import LangChainNoteReconnector
-from heymoa.infrastructure.llm.prompts import StaticPrompts
+from heymoa.infrastructure.llm.prompts.source import StaticPrompts
 from heymoa.infrastructure.llm.registry import ModelRegistry
 from heymoa.infrastructure.policies.loading import load_policies
-from heymoa.infrastructure.server.schemas.note_reconnections import ReconnectionInputBody
+from heymoa.infrastructure.server.schemas.note.reconnections import ReconnectionInputBody
 
 FIXTURES = Path(__file__).parents[4] / "fixtures" / "note_reconnection"
 

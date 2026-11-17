@@ -21,9 +21,9 @@ from heymoa.application.dto.project_knowledge import (
     KnowledgeRelationDto,
 )
 from heymoa.application.services.chat.chat_references import ChatReferences, KnowledgeHandle
-from heymoa.domain.value_objects.proposal import ProposalKind
+from heymoa.domain.value_objects.proposals.proposal import ProposalKind
 from heymoa.domain.value_objects.task import TaskStatus
-from heymoa.infrastructure.observability.project_knowledge import record_clipped
+from heymoa.infrastructure.observability.knowledge.project_knowledge import record_clipped
 from heymoa.infrastructure.rendering.notes import project_label
 from heymoa.infrastructure.rendering.project_assignee import render_due, render_project_assignee
 

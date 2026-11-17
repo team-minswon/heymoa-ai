@@ -22,7 +22,7 @@ from heymoa.application.interfaces.agendas import LinkStepError, NoteAgendasErro
 from heymoa.application.interfaces.relations import RelationLedgerError
 from heymoa.application.services.live_link.agenda_link import AgendaLinkSteps
 from heymoa.application.services.live_link.relation_link import RelationLinkDto, RelationLinkSteps
-from heymoa.domain.value_objects.relation_lifecycle import RelationEdgeVo
+from heymoa.domain.value_objects.relations.lifecycle import RelationEdgeVo
 from heymoa.infrastructure.agent.live.link.agenda_graph import build_agenda_graph
 from heymoa.infrastructure.agent.live.link.relation_graph import build_relation_graph
 from heymoa.infrastructure.agent.live.link.threads import LangGraphLinkThreads

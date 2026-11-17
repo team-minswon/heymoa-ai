@@ -24,10 +24,10 @@ from heymoa.application.dto.meeting_analysis.relation_pairs import (
 )
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.domain.value_objects.language import Language
-from heymoa.domain.value_objects.meeting_link import LinkAnswer, LinkCondition, LinkFate
-from heymoa.domain.value_objects.proposal import ProposalKind
+from heymoa.domain.value_objects.proposals.proposal import ProposalKind
+from heymoa.domain.value_objects.relations.meeting_link import LinkAnswer, LinkCondition, LinkFate
 from heymoa.infrastructure.agent.analysis.meeting import MeetingModels, build_meeting_models
-from heymoa.infrastructure.llm.prompts import StaticPrompts
+from heymoa.infrastructure.llm.prompts.source import StaticPrompts
 from heymoa.infrastructure.llm.registry import ModelRegistry
 from heymoa.infrastructure.policies.loading import load_policies
 from heymoa.infrastructure.rendering.meeting_summary import SummaryPhrases

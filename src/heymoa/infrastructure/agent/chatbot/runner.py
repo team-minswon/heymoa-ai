@@ -9,11 +9,13 @@ from langgraph.checkpoint.base import BaseCheckpointSaver
 
 from heymoa.application.dto.credentials import ToolCredentialsDto
 from heymoa.application.interfaces.agendas import AgendaReader
-from heymoa.application.interfaces.agent import AgentRunner, AgentSession
-from heymoa.application.interfaces.context import TurnContext
-from heymoa.application.interfaces.project_knowledge_index import ProjectKnowledgeRepository
-from heymoa.application.interfaces.proposal_search import ProposalReader
-from heymoa.application.interfaces.transcript_search import TranscriptReader
+from heymoa.application.interfaces.chat.agent import AgentRunner, AgentSession
+from heymoa.application.interfaces.chat.context import TurnContext
+from heymoa.application.interfaces.knowledge.project_knowledge_index import (
+    ProjectKnowledgeRepository,
+)
+from heymoa.application.interfaces.search.proposal_search import ProposalReader
+from heymoa.application.interfaces.search.transcript_search import TranscriptReader
 from heymoa.application.interfaces.web_search import WebSearch
 from heymoa.application.interfaces.write_intents import WriteIntents
 from heymoa.application.policies.chat import ChatPolicy, ResolvedProfile
@@ -32,14 +34,14 @@ from heymoa.infrastructure.agent.chatbot.session import GraphSession, to_approva
 from heymoa.infrastructure.agent.chatbot.stream.events import GraphEvents
 from heymoa.infrastructure.agent.chatbot.stream.progress_lines import ProgressMoments
 from heymoa.infrastructure.external.http import Transport
-from heymoa.infrastructure.llm.prompts import PromptSource
+from heymoa.infrastructure.llm.prompts.source import PromptSource
 from heymoa.infrastructure.llm.registry import ModelRegistry
 from heymoa.infrastructure.observability import CHAT, measure
-from heymoa.infrastructure.observability.knowledge_graph import (
+from heymoa.infrastructure.observability.knowledge.graph import (
     MeasuredGraphTraverser,
     TraversalObserver,
 )
-from heymoa.infrastructure.observability.project_knowledge import (
+from heymoa.infrastructure.observability.knowledge.project_knowledge import (
     KnowledgeReadObserver,
     MeasuredProjectKnowledge,
 )

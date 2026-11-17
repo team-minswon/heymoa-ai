@@ -11,7 +11,7 @@ from heymoa.application.dto.project_knowledge import (
     KnowledgeItemsReadDto,
     KnowledgeReadError,
 )
-from heymoa.infrastructure.observability.project_knowledge import (
+from heymoa.infrastructure.observability.knowledge.project_knowledge import (
     KnowledgeReadObserver,
     MeasuredProjectKnowledge,
 )

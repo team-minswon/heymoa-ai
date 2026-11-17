@@ -21,12 +21,12 @@ from heymoa.application.dto.notes import (
     SpokenLineDto,
     WorkspaceNotesDto,
 )
-from heymoa.application.interfaces.context import ContextSource
-from heymoa.application.interfaces.transcript_search import RetrievedHitDto, TranscriptReader
+from heymoa.application.interfaces.chat.context import ContextSource
+from heymoa.application.interfaces.search.transcript_search import RetrievedHitDto, TranscriptReader
 from heymoa.domain.entities.chat import ChatTurn
-from heymoa.domain.value_objects.approval import ApprovalDecision
+from heymoa.domain.value_objects.chat.approval import ApprovalDecision
 from heymoa.domain.value_objects.search import NoteScopeVo
-from heymoa.domain.value_objects.transcript_unit import TranscriptUnitVo
+from heymoa.domain.value_objects.transcript.unit import TranscriptUnitVo
 from heymoa.infrastructure.agent.chatbot.graph_state import ProviderState
 from heymoa.infrastructure.agent.chatbot.providers.guards import allow_all
 from heymoa.infrastructure.agent.chatbot.providers.nodes.tools import NOT_ALLOWED, build_tools_node

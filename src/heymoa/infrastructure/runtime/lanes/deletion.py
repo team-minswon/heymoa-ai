@@ -6,7 +6,7 @@ from heymoa.application.services.meeting_review_approval import MeetingReviewApp
 from heymoa.application.services.note_deletion import DeletedNoteSweepService, NoteDeletedHandler
 from heymoa.application.services.scope_deletion import ChatDeletedHandler, ProjectDeletedHandler
 from heymoa.infrastructure.injection import Registry
-from heymoa.infrastructure.observability.project_knowledge_index import (
+from heymoa.infrastructure.observability.knowledge.project_knowledge_index import (
     MeasuredProjectKnowledgeIndex,
 )
 from heymoa.infrastructure.observability.queue_consumer import QueueConsumerObserver

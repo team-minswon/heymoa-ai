@@ -14,7 +14,7 @@ from heymoa.infrastructure.agent.chatbot.providers.nodes.approval import build_a
 from heymoa.infrastructure.agent.chatbot.providers.nodes.model import build_model_node
 from heymoa.infrastructure.agent.chatbot.providers.nodes.prepare import build_prepare_node
 from heymoa.infrastructure.agent.chatbot.providers.nodes.tools import build_tools_node
-from heymoa.infrastructure.llm.prompts import PromptSource
+from heymoa.infrastructure.llm.prompts.source import PromptSource
 from heymoa.infrastructure.tools.catalog import ToolCatalog, ToolDeps
 from heymoa.infrastructure.turn_context import AgentContext
 

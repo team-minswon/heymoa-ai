@@ -2,9 +2,9 @@ from collections.abc import Sequence
 
 from sqlalchemy import delete, exists, func, select
 
-from heymoa.application.interfaces.transcript_search import TranscriptIndexWriter
-from heymoa.domain.value_objects.transcript_unit import TranscriptUnitVo
-from heymoa.domain.value_objects.unit_kind import UnitKind
+from heymoa.application.interfaces.search.transcript_search import TranscriptIndexWriter
+from heymoa.domain.value_objects.transcript.unit import TranscriptUnitVo
+from heymoa.domain.value_objects.transcript.unit_kind import UnitKind
 from heymoa.infrastructure.injection import Injected, component
 from heymoa.infrastructure.persistence.database.base_dao import BaseDao, transactional
 from heymoa.infrastructure.persistence.database.columns import fixed

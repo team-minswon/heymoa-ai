@@ -9,7 +9,7 @@ from langgraph.prebuilt import ToolNode
 from langgraph.prebuilt.tool_node import ToolCallRequest
 
 from heymoa.application.policies.runtime import WRITE_PROTECT_SECONDS
-from heymoa.domain.value_objects.approval import ApprovalDecision
+from heymoa.domain.value_objects.chat.approval import ApprovalDecision
 from heymoa.infrastructure.agent.chatbot.graph_state import (
     APPROVALS,
     BEFORES,

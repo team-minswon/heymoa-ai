@@ -4,7 +4,7 @@ from collections.abc import Mapping, Sequence
 
 from heymoa.application.dto.notes import NoteProposalDto, ProposalRevisionDto, SpokenLineDto
 from heymoa.application.services.chat.chat_references import ChatReferences, ProposalHandle
-from heymoa.domain.value_objects.proposal import ProposalKind, ProposalStatus
+from heymoa.domain.value_objects.proposals.proposal import ProposalKind, ProposalStatus
 from heymoa.infrastructure.rendering.transcripts import stamp
 
 __all__ = [

@@ -17,7 +17,7 @@ from heymoa.application.services.chat.chat_message_service import ChatMessageSer
 from heymoa.application.services.chat.turn_run_service import TurnRunService
 from heymoa.application.services.prompt_version_service import PromptVersionService
 from heymoa.infrastructure.agent.chatbot.runner import build_chat_runner
-from heymoa.infrastructure.llm.prompts import StaticPrompts
+from heymoa.infrastructure.llm.prompts.source import StaticPrompts
 from heymoa.infrastructure.llm.registry import ModelRegistry
 from heymoa.infrastructure.observability.database import OtelTransactionMetrics
 from heymoa.infrastructure.persistence.checkpoints.checkpoint_saver import PgCheckpointSaver

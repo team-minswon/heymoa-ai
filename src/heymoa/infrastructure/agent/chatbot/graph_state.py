@@ -7,7 +7,7 @@ from langchain_core.messages import AnyMessage
 from langgraph.graph.message import add_messages
 
 from heymoa.application.dto.chat_plan import Todo, TodoResult
-from heymoa.domain.value_objects.approval import ApprovalDecision
+from heymoa.domain.value_objects.chat.approval import ApprovalDecision
 from heymoa.infrastructure.tools.heymoa import calls
 
 __all__ = [

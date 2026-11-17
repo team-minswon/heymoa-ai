@@ -6,7 +6,7 @@ from functools import partial
 
 import pytest
 
-from heymoa.infrastructure.observability.tasks import report_task_exit
+from heymoa.infrastructure.observability.process.tasks import report_task_exit
 
 
 async def _crash() -> None:

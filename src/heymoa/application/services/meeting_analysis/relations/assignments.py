@@ -27,7 +27,7 @@ from heymoa.application.services.meeting_analysis.references import (
     resolve_citations,
     resolve_slot,
 )
-from heymoa.domain.value_objects.proposal import ProposalKind
+from heymoa.domain.value_objects.proposals.proposal import ProposalKind
 
 __all__ = [
     "AssignmentScreening",

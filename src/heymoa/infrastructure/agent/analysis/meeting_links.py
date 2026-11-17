@@ -15,7 +15,7 @@ from heymoa.application.dto.meeting_analysis.meeting_links import (
     LinkVerifyInputDto,
 )
 from heymoa.application.dto.meeting_analysis.relation_pairs import RelationTargetDto
-from heymoa.domain.value_objects.meeting_link import LinkFate
+from heymoa.domain.value_objects.relations.meeting_link import LinkFate
 
 __all__ = [
     "agenda_link_output",

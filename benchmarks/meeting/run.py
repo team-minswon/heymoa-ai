@@ -42,7 +42,7 @@ from heymoa.infrastructure.agent.analysis.link_graph import LangGraphMeetingLink
 from heymoa.infrastructure.agent.analysis.meeting import build_meeting_models
 from heymoa.infrastructure.agent.analysis.meeting_graph import LangGraphMeetingGeneration
 from heymoa.infrastructure.llm.capacity import ModelCallCapacity
-from heymoa.infrastructure.llm.prompts import PromptSource
+from heymoa.infrastructure.llm.prompts.source import PromptSource
 from heymoa.infrastructure.llm.registry import ModelRegistry
 from heymoa.infrastructure.policies.loading import Policies
 from heymoa.infrastructure.rendering.meeting_summary import SummaryPhrases

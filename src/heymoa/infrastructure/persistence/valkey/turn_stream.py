@@ -7,7 +7,7 @@ from collections.abc import AsyncGenerator, Collection, Mapping
 import redis.asyncio as valkey
 
 from heymoa.application.dto.turn_lease import CURRENT_TURN_EXECUTION, CURRENT_TURN_LEASE
-from heymoa.application.interfaces.turn_stream import CancelNotice, TurnStream
+from heymoa.application.interfaces.chat.turn_stream import CancelNotice, TurnStream
 from heymoa.infrastructure.persistence.valkey.turn_heartbeat import heartbeat_key
 from heymoa.infrastructure.persistence.valkey.turn_lock import writer_key
 

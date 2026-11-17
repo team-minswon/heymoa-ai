@@ -7,7 +7,7 @@ from heymoa.application.dto.meeting_analysis.meeting_links import LinkAnswerDraf
 from heymoa.application.dto.meeting_analysis.relation_pairs import RelationPairDto, RelationPairsDto
 from heymoa.application.dto.meeting_analysis.settled_agendas import ProposalTimeline
 from heymoa.application.identifiers.tsid import Tsid
-from heymoa.domain.value_objects.meeting_link import LinkFate
+from heymoa.domain.value_objects.relations.meeting_link import LinkFate
 
 __all__ = ["pair_links_from", "link_from_answers", "latest_same_meeting_links"]
 

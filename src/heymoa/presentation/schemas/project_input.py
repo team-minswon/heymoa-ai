@@ -17,7 +17,7 @@ from heymoa.application.identifiers.tsid import (
     CanonicalTsid,
     parse_tsid,
 )
-from heymoa.domain.value_objects.proposal import ProposalKind
+from heymoa.domain.value_objects.proposals.proposal import ProposalKind
 from heymoa.domain.value_objects.task import TaskStatus
 from heymoa.presentation.schemas.base import Wire
 

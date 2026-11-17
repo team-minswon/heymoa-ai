@@ -62,7 +62,7 @@ from heymoa.application.services.meeting_analysis.meeting_readiness_service impo
     MeetingReadinessService,
 )
 from heymoa.domain.value_objects.live_dispatch import ApplyStatus, AttemptStatus
-from heymoa.domain.value_objects.proposal import ProposalKind
+from heymoa.domain.value_objects.proposals.proposal import ProposalKind
 from heymoa.infrastructure.agent.analysis.meeting_graph import LangGraphMeetingGeneration
 from heymoa.infrastructure.policies.loading import load_policies
 

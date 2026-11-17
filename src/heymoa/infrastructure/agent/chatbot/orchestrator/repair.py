@@ -9,7 +9,7 @@ from heymoa.application.policies.chat import RepairSpec
 from heymoa.application.services.chat.citation_check import CitationCheck, check_citations
 from heymoa.infrastructure.agent.chatbot.citation_marks import claims_of, strip_marks
 from heymoa.infrastructure.agent.chatbot.visible_text import to_visible_text
-from heymoa.infrastructure.llm.prompts import PromptSource
+from heymoa.infrastructure.llm.prompts.source import PromptSource
 from heymoa.infrastructure.observability import REPAIR
 from heymoa.infrastructure.rendering.data_tags import notice
 from heymoa.infrastructure.turn_context import AgentContext

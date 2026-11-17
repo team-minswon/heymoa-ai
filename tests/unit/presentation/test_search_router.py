@@ -9,9 +9,9 @@ from heymoa.application.dto.meeting_record import MeetingRecordScoreDto
 from heymoa.application.dto.project_analysis.input import ApprovedReferenceDto
 from heymoa.application.identifiers.tsid import parse_tsid
 from heymoa.application.interfaces.agendas import FoundAgendaDto
-from heymoa.application.interfaces.project_knowledge_index import KnowledgeScoreDto
-from heymoa.application.interfaces.proposal_search import FoundProposalDto
-from heymoa.application.interfaces.transcript_search import RetrievedHitDto
+from heymoa.application.interfaces.knowledge.project_knowledge_index import KnowledgeScoreDto
+from heymoa.application.interfaces.search.proposal_search import FoundProposalDto
+from heymoa.application.interfaces.search.transcript_search import RetrievedHitDto
 from heymoa.application.policies.retrieval import InternalSearchPolicy, RetrievalChannel
 from heymoa.application.services.internal_search_service import InternalSearchService
 from heymoa.domain.exceptions import SearchUnavailableError

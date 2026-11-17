@@ -4,7 +4,7 @@ from typing import Any
 
 from langchain_core.exceptions import OutputParserException
 
-from heymoa.infrastructure.llm.failures import check_blocked_output
+from heymoa.infrastructure.llm.gateway.failures import check_blocked_output
 
 __all__ = ["read_structured"]
 

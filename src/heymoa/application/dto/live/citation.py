@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 
 from heymoa.application.dto.live.utterance import UtteranceDto
-from heymoa.domain.value_objects.change import CitationRole
+from heymoa.domain.value_objects.proposals.change import CitationRole
 
 __all__ = ["CitationDto"]
 

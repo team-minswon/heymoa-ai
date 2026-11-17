@@ -4,7 +4,7 @@ import logging
 
 import pytest
 
-from heymoa.infrastructure.observability.prompts import PromptSourceKind, PromptSourceObserver
+from heymoa.infrastructure.observability.model.prompts import PromptSourceKind, PromptSourceObserver
 
 NAME = "chat/note"
 

@@ -12,8 +12,8 @@ from heymoa.application.dto.relations import EndpointChangeDto
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid
 from heymoa.application.services.relations.endpoints import from_pending_record
 from heymoa.domain.value_objects.live_dispatch import AttemptStatus, LaneStatus
-from heymoa.domain.value_objects.proposal import ProposalKind
-from heymoa.domain.value_objects.relation_lifecycle import EndpointChange
+from heymoa.domain.value_objects.proposals.proposal import ProposalKind
+from heymoa.domain.value_objects.relations.lifecycle import EndpointChange
 from heymoa.infrastructure.persistence.database.transaction_runner import TransactionRunner
 from heymoa.infrastructure.persistence.live.live_index_dao import LiveIndexDao
 from heymoa.infrastructure.persistence.live.live_progress_dao import LiveProgressDao

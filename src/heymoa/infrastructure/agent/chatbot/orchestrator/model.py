@@ -35,14 +35,14 @@ from heymoa.infrastructure.agent.chatbot.visible_text import (
     to_visible_text,
 )
 from heymoa.infrastructure.agent.nodes import Node
-from heymoa.infrastructure.llm.prompts import (
+from heymoa.infrastructure.llm.prompts.source import (
     PerRun,
     PromptSource,
     ResolvedPrompt,
     Stable,
     call_linked,
 )
-from heymoa.infrastructure.llm.template import Sections, assemble, insert_before_slots
+from heymoa.infrastructure.llm.prompts.template import Sections, assemble, insert_before_slots
 from heymoa.infrastructure.observability import ASSEMBLE, CONTEXT_FETCH, MODEL
 from heymoa.infrastructure.rendering.data_tags import fence
 from heymoa.infrastructure.rendering.plan import SECTION, plan_section

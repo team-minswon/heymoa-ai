@@ -8,7 +8,7 @@ from typing import Annotated
 from pydantic import Field
 
 from heymoa.application.dto.credentials import ToolCredentialsDto
-from heymoa.application.interfaces.context import ContextSource
+from heymoa.application.interfaces.chat.context import ContextSource
 from heymoa.application.services.chat.chat_references import ChatReferences
 from heymoa.domain.entities.chat import ChatTurn
 from heymoa.infrastructure.observability import TurnMetrics

@@ -36,8 +36,14 @@ from heymoa.application.interfaces.live.judge import PropositionJudge
 from heymoa.application.interfaces.live.payloads import ApplyRequestWriter
 from heymoa.application.interfaces.live.runs import LiveRuns
 from heymoa.application.interfaces.live.source import LiveSource
-from heymoa.application.interfaces.proposal_index import EmbeddingFillDto, ProposalIndexWriter
-from heymoa.application.interfaces.transcript_units import BatchUnitDto, TranscriptUnitRepository
+from heymoa.application.interfaces.search.proposal_index import (
+    EmbeddingFillDto,
+    ProposalIndexWriter,
+)
+from heymoa.application.interfaces.search.transcript_units import (
+    BatchUnitDto,
+    TranscriptUnitRepository,
+)
 from heymoa.application.policies.judgement import JudgementPolicy
 from heymoa.application.policies.runtime import BatchGatePolicy
 from heymoa.application.services.live_dispatch import (

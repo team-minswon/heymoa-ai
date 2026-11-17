@@ -10,7 +10,7 @@ import pytest
 from heymoa.application.dto.note_reconnection import NoteReconnection, ReconnectionResult
 from heymoa.application.services.note_reconnection import NoteReconnectionService
 from heymoa.infrastructure.server.note_reconnections import HttpNoteReconnectionRequests
-from heymoa.infrastructure.server.schemas.note_reconnections import (
+from heymoa.infrastructure.server.schemas.note.reconnections import (
     ReconnectionInputBody,
     ReconnectionResultBody,
 )

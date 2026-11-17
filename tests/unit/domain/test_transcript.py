@@ -8,9 +8,9 @@ import pytest
 
 from heymoa.application.identifiers.tsid import parse_tsid
 from heymoa.domain.entities.transcript import Transcript, TranscriptSegmentVo
-from heymoa.domain.value_objects.discard_reason import DiscardReason
-from heymoa.domain.value_objects.speaker_state import SpeakerState
-from heymoa.domain.value_objects.transcript_unit import TranscriptUnitVo
+from heymoa.domain.value_objects.transcript.discard_reason import DiscardReason
+from heymoa.domain.value_objects.transcript.speaker_state import SpeakerState
+from heymoa.domain.value_objects.transcript.unit import TranscriptUnitVo
 
 
 def _segment(text: str = "있음", start_ms: int = 0, end_ms: int = 1000) -> TranscriptSegmentVo:

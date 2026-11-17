@@ -11,7 +11,7 @@ from heymoa.application.services.agendas.inputs import (
     build_incremental_request,
 )
 from heymoa.application.services.agendas.resolve import to_note_agendas
-from heymoa.domain.value_objects.proposal import ProposalKind
+from heymoa.domain.value_objects.proposals.proposal import ProposalKind
 
 P = [new_tsid() for _ in range(8)]
 A, B, PLAN = new_tsid(), new_tsid(), new_tsid()

@@ -7,8 +7,8 @@ from benchmarks.live.ledger import ProposalLedger
 from benchmarks.meeting.summary_loss import pair_input, summary_claims
 from benchmarks.server.responses import note_id_of
 from heymoa.application.dto.live import ChangeDto, CitationDto, UtteranceDto
-from heymoa.domain.value_objects.change import CitationRole, Operation
-from heymoa.domain.value_objects.proposal import ProposalKind
+from heymoa.domain.value_objects.proposals.change import CitationRole, Operation
+from heymoa.domain.value_objects.proposals.proposal import ProposalKind
 
 
 def _session() -> TranscriptSession:

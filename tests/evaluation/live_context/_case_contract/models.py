@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 
 from heymoa.application.dto.live import LiveSnapshotDto
-from heymoa.domain.value_objects.proposal import ProposalKind
+from heymoa.domain.value_objects.proposals.proposal import ProposalKind
 from tests.evaluation.live_context.loading import CaseIdentity
 from tests.evaluation.live_context.matching import ExpectedUnit, QuestionAnswerSet
 

@@ -15,7 +15,7 @@ from heymoa.application.dto.notes import (
     WorkspaceNotesDto,
 )
 from heymoa.application.dto.turn_events import ToolTarget
-from heymoa.application.interfaces.transcript_search import RetrievedHitDto, TranscriptReader
+from heymoa.application.interfaces.search.transcript_search import RetrievedHitDto, TranscriptReader
 from heymoa.application.policies.chat import RenderingLimits
 from heymoa.application.services.chat.chat_references import ChatReferences
 from heymoa.application.services.chat.search.passages import fuse_hits, open_windows, pick_lines

@@ -1,7 +1,7 @@
 import pytest
 
-from heymoa.domain.value_objects.meeting_relation import MeetingRelationKind
-from heymoa.domain.value_objects.proposal import ProposalKind
+from heymoa.domain.value_objects.proposals.proposal import ProposalKind
+from heymoa.domain.value_objects.relations.meeting_relation import MeetingRelationKind
 from heymoa.infrastructure.policies.loading import load_policies
 
 RELATIONS = load_policies().relations

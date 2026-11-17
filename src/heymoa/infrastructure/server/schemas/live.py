@@ -3,7 +3,7 @@ from typing import Annotated, Literal
 from pydantic import AwareDatetime, Field, model_validator
 
 from heymoa.domain.value_objects.language import Language
-from heymoa.domain.value_objects.proposal import CloseReason, ProposalKind, ProposalStatus
+from heymoa.domain.value_objects.proposals.proposal import CloseReason, ProposalKind, ProposalStatus
 from heymoa.infrastructure.server.schemas.envelope import StrictServerBody
 from heymoa.infrastructure.server.schemas.wire import (
     NonNegativeInt64Wire,

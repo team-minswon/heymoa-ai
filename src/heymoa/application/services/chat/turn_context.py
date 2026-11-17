@@ -11,7 +11,7 @@ from heymoa.application.dto.notes import (
     SpokenLineDto,
     WorkspaceNotesDto,
 )
-from heymoa.application.interfaces.context import ContextSource, TurnContext
+from heymoa.application.interfaces.chat.context import ContextSource, TurnContext
 from heymoa.application.services.chat.turn_memo import TurnMemo
 from heymoa.domain.entities.chat import ChatTurn
 

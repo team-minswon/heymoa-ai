@@ -12,7 +12,6 @@ from heymoa.application.dto.relations import (
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.agendas import LinkQueue, NoteAgendas
 from heymoa.application.interfaces.live.runs import LiveRuns
-from heymoa.application.interfaces.proposal_index import ProposalIndexReader, RelatedQueryDto
 from heymoa.application.interfaces.relations import (
     RelationEventRepository,
     RelationLedgerAuthError,
@@ -21,6 +20,7 @@ from heymoa.application.interfaces.relations import (
     RelationLinker,
     RelationProgress,
 )
+from heymoa.application.interfaces.search.proposal_index import ProposalIndexReader, RelatedQueryDto
 from heymoa.application.policies.agendas import AgendaSettlePolicy
 from heymoa.application.policies.relations import RelationPolicy
 from heymoa.application.services.agendas.live_inputs import TranscriptTexts, load_live_inputs
@@ -38,7 +38,7 @@ from heymoa.application.services.relations.lifecycle import (
     rejected_evidence,
 )
 from heymoa.domain.value_objects.language import Language
-from heymoa.domain.value_objects.relation_lifecycle import (
+from heymoa.domain.value_objects.relations.lifecycle import (
     RelationEdgeVo,
     RelationEventVo,
     fold_relation_events,

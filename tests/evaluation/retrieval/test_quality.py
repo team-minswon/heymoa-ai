@@ -17,7 +17,7 @@ from typing import Any
 import pytest
 
 from heymoa.application.identifiers.tsid import parse_tsid
-from heymoa.application.interfaces.transcript_search import RetrievedHitDto
+from heymoa.application.interfaces.search.transcript_search import RetrievedHitDto
 from heymoa.application.services.transcript_indexing_service import TranscriptIndexingService
 from heymoa.domain.entities.transcript import Transcript, TranscriptSegmentVo
 from heymoa.domain.value_objects.search import NoteScopeVo

@@ -5,8 +5,8 @@ from typing import Any
 from opentelemetry.sdk.metrics import MeterProvider
 from opentelemetry.sdk.metrics.export import Histogram, InMemoryMetricReader, Sum
 
-from heymoa.infrastructure.observability.analysis_runs import AnalysisRunObserver
-from heymoa.infrastructure.observability.meeting_analysis import MeetingAnalysisObserver
+from heymoa.infrastructure.observability.analysis.meeting_analysis import MeetingAnalysisObserver
+from heymoa.infrastructure.observability.analysis.runs import AnalysisRunObserver
 
 EVENTS = ("takeover_restart", "takeover_interrupt", "busy", "callback_resent", "progress_failed")
 

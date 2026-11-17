@@ -5,7 +5,7 @@ from functools import partial
 
 from sqlalchemy import Select, func, select
 
-from heymoa.application.interfaces.proposal_search import FoundProposalDto, ProposalReader
+from heymoa.application.interfaces.search.proposal_search import FoundProposalDto, ProposalReader
 from heymoa.application.services.rank_fusion import fuse_lists
 from heymoa.domain.exceptions import SearchUnavailableError
 from heymoa.domain.value_objects.search import NoteScopeVo

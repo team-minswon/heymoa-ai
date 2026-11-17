@@ -48,13 +48,13 @@ from heymoa.application.dto.meeting_analysis.result import (
     RelationResultDto,
 )
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid
-from heymoa.domain.value_objects.change import CitationRole
-from heymoa.domain.value_objects.meeting_link import LinkFate
-from heymoa.domain.value_objects.proposal import ProposalKind, ProposalStatus
-from heymoa.domain.value_objects.speaker_state import SpeakerState
+from heymoa.domain.value_objects.proposals.change import CitationRole
+from heymoa.domain.value_objects.proposals.proposal import ProposalKind, ProposalStatus
+from heymoa.domain.value_objects.relations.meeting_link import LinkFate
+from heymoa.domain.value_objects.transcript.speaker_state import SpeakerState
 from heymoa.infrastructure.config.settings import LlmSettings
 from heymoa.infrastructure.llm.embeddings import GatewayTextEmbedder, build_embeddings
-from heymoa.infrastructure.llm.prompts import StaticPrompts
+from heymoa.infrastructure.llm.prompts.source import StaticPrompts
 from heymoa.infrastructure.llm.registry import ModelRegistry
 from heymoa.infrastructure.policies.loading import load_policies
 

@@ -3,7 +3,7 @@
 from dataclasses import dataclass
 from decimal import Decimal
 
-from heymoa.infrastructure.llm.usage import GatewayUsage
+from heymoa.infrastructure.llm.gateway.usage import GatewayUsage
 
 __all__ = ["Tally"]
 

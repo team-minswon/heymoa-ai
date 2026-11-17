@@ -11,7 +11,7 @@ from heymoa.application.dto.relations import (
 )
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.domain.value_objects.language import Language
-from heymoa.domain.value_objects.relation_lifecycle import (
+from heymoa.domain.value_objects.relations.lifecycle import (
     RelationEdgeVo,
     RelationEventVo,
     RelationStateVo,

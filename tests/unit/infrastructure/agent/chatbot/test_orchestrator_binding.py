@@ -27,8 +27,8 @@ from heymoa.infrastructure.agent.chatbot.context.retrievers.base import Retrieve
 from heymoa.infrastructure.agent.chatbot.graph_state import MESSAGES
 from heymoa.infrastructure.agent.chatbot.orchestrator.binding import Binding
 from heymoa.infrastructure.agent.chatbot.orchestrator.model import build_model_node
-from heymoa.infrastructure.llm.prompts import StaticPrompts
-from heymoa.infrastructure.llm.template import Sections
+from heymoa.infrastructure.llm.prompts.source import StaticPrompts
+from heymoa.infrastructure.llm.prompts.template import Sections
 from heymoa.infrastructure.observability import CHAT, TurnMetrics
 from heymoa.infrastructure.turn_context import AgentContext
 from tests.factories.chat import turn_reads

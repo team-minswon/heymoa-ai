@@ -17,7 +17,7 @@ from heymoa.application.services.live.precision import (
     apply_judgements,
     select_precision_items,
 )
-from heymoa.domain.value_objects.change import CitationRole
+from heymoa.domain.value_objects.proposals.change import CitationRole
 from heymoa.infrastructure.agent.live.graph_state import (
     PRECISION,
     RESULT,
@@ -31,8 +31,8 @@ from heymoa.infrastructure.agent.live.model_io.precision_output import (
     build_precision_schema,
     parse_precision_output,
 )
-from heymoa.infrastructure.llm.prompt_cache import cache_key
-from heymoa.infrastructure.llm.prompts import PromptSource
+from heymoa.infrastructure.llm.prompts.cache import cache_key
+from heymoa.infrastructure.llm.prompts.source import PromptSource
 from heymoa.infrastructure.llm.structured import read_structured
 from heymoa.infrastructure.policies.live import configured_model_version
 

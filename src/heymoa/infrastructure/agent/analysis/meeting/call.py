@@ -19,12 +19,12 @@ from heymoa.application.policies.meeting_analysis import (
     require_input_budget,
 )
 from heymoa.application.services.failure_sites import failure_where
-from heymoa.infrastructure.llm.failures import FailureKind, translate
-from heymoa.infrastructure.llm.localized_schema import localize_schema, restore_labels
-from heymoa.infrastructure.llm.prompts import PromptSource, call_linked
+from heymoa.infrastructure.llm.gateway.failures import FailureKind, translate
+from heymoa.infrastructure.llm.prompts.localized_schema import localize_schema, restore_labels
+from heymoa.infrastructure.llm.prompts.source import PromptSource, call_linked
+from heymoa.infrastructure.llm.prompts.template import assemble
 from heymoa.infrastructure.llm.registry import ModelRegistry
 from heymoa.infrastructure.llm.structured import read_structured
-from heymoa.infrastructure.llm.template import assemble
 from heymoa.infrastructure.observability import (
     ABORTED,
     ERROR,

@@ -7,8 +7,8 @@ from heymoa.application.services.live_link.relation_request import (
     build_relate_request,
     to_relation_edges,
 )
-from heymoa.domain.value_objects.proposal import ProposalKind
-from heymoa.domain.value_objects.relation_lifecycle import RelationEdgeVo
+from heymoa.domain.value_objects.proposals.proposal import ProposalKind
+from heymoa.domain.value_objects.relations.lifecycle import RelationEdgeVo
 from heymoa.infrastructure.policies.loading import load_policies
 
 POLICY = load_policies().relations

@@ -7,7 +7,7 @@ from heymoa.application.dto.project_knowledge import (
     KnowledgeReadFailure,
 )
 from heymoa.application.identifiers.tsid import Tsid
-from heymoa.application.interfaces.meeting_record_index import (
+from heymoa.application.interfaces.search.meeting_record_index import (
     MeetingRecordChanges,
     MeetingRecordIndexRepository,
 )

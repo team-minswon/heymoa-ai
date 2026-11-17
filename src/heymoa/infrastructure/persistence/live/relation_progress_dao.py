@@ -8,8 +8,8 @@ from sqlalchemy.dialects.postgresql import JSONB, JSONPATH, insert
 from heymoa.application.dto.relations import EndpointChangeDto
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.relations import RelationProgress
-from heymoa.domain.value_objects.proposal import ProposalKind
-from heymoa.domain.value_objects.relation_lifecycle import EndpointChange
+from heymoa.domain.value_objects.proposals.proposal import ProposalKind
+from heymoa.domain.value_objects.relations.lifecycle import EndpointChange
 from heymoa.infrastructure.injection import component
 from heymoa.infrastructure.persistence.agendas.records import AgendaSettleProgressRecord
 from heymoa.infrastructure.persistence.database.base_dao import BaseDao, transactional

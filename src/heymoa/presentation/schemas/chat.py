@@ -11,9 +11,9 @@ from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validato
 
 from heymoa.application.dto.credentials import ToolCredentialsDto
 from heymoa.domain.entities.chat import MAX_SCOPE_ITEMS, ChatTurn
-from heymoa.domain.value_objects.approval import ApprovalDecision
+from heymoa.domain.value_objects.chat.approval import ApprovalDecision
+from heymoa.domain.value_objects.chat.note_state import NoteState
 from heymoa.domain.value_objects.language import Language
-from heymoa.domain.value_objects.note_state import NoteState
 from heymoa.presentation.schemas.base import Wire
 
 __all__ = ["AgentChatAccepted", "AgentChatMessageRequest", "ResolveToolApprovalRequest"]

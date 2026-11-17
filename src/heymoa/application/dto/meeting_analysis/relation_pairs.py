@@ -11,8 +11,8 @@ from heymoa.application.dto.meeting_analysis.meeting_links import (
 )
 from heymoa.application.dto.project_analysis.input import ApprovedReferenceDto
 from heymoa.application.identifiers.tsid import Tsid
-from heymoa.domain.value_objects.meeting_link import LinkFate
-from heymoa.domain.value_objects.proposal import ProposalKind
+from heymoa.domain.value_objects.proposals.proposal import ProposalKind
+from heymoa.domain.value_objects.relations.meeting_link import LinkFate
 
 __all__ = ["RelationTargetDto", "RelationPairDto", "RelationPairsDto", "RelationCallResultDto"]
 

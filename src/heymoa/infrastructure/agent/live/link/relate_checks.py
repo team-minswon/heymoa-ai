@@ -9,7 +9,7 @@ from pydantic import BaseModel, ConfigDict
 
 from heymoa.application.dto.relations import RelateAnswerDto, RelateRequestDto
 from heymoa.application.identifiers.tsid import Tsid
-from heymoa.domain.value_objects.relation_lifecycle import RelationEdgeVo
+from heymoa.domain.value_objects.relations.lifecycle import RelationEdgeVo
 
 __all__ = ["RelateChecks", "project_checks", "render_relate_request"]
 

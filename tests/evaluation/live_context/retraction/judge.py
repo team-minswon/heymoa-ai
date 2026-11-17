@@ -12,7 +12,7 @@ from enum import StrEnum
 from heymoa.application.dto.live.change import DroppedDto
 from heymoa.application.dto.live.proposal import ProposalDto
 from heymoa.application.dto.live.result import ClassificationResultDto
-from heymoa.domain.value_objects.change import DropReason, Operation
+from heymoa.domain.value_objects.proposals.change import DropReason, Operation
 from tests.evaluation.live_context.retraction.dataset import Case
 from tests.replay.session import Cycle, ReplayReport
 

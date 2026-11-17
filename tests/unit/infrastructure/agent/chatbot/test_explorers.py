@@ -23,12 +23,12 @@ from heymoa.application.dto.turn_events import (
     TurnEvent,
     TurnFinished,
 )
-from heymoa.application.interfaces.transcript_search import RetrievedHitDto
+from heymoa.application.interfaces.search.transcript_search import RetrievedHitDto
 from heymoa.application.policies.retrieval import RetrievalChannel
 from heymoa.application.services.chat.turn_context import TurnScopedContexts
 from heymoa.domain.exceptions import SearchUnavailableError
-from heymoa.domain.value_objects.approval import ApprovalDecision
-from heymoa.domain.value_objects.note_state import NoteState
+from heymoa.domain.value_objects.chat.approval import ApprovalDecision
+from heymoa.domain.value_objects.chat.note_state import NoteState
 from heymoa.domain.value_objects.search import NoteScopeVo, SearchHitVo
 from heymoa.infrastructure.agent.chatbot.branches.explore import (
     NO_REPORT,
@@ -38,7 +38,7 @@ from heymoa.infrastructure.agent.chatbot.branches.explore import (
 from heymoa.infrastructure.agent.chatbot.explorers.tools import NOT_BOUND, STILL_UNAVAILABLE
 from heymoa.infrastructure.agent.chatbot.graph_state import HANDOFF, PROVIDER_MESSAGES, TODO_RESULTS
 from heymoa.infrastructure.agent.chatbot.runner import LangGraphAgentRunner
-from heymoa.infrastructure.llm.prompts import StaticPrompts
+from heymoa.infrastructure.llm.prompts.source import StaticPrompts
 from heymoa.infrastructure.policies.loading import load_policies
 from heymoa.infrastructure.tools import default_catalog
 from tests.doubles.chat_models import RoleRegistry, ScriptedModel

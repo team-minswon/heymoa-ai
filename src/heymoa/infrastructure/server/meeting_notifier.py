@@ -12,7 +12,7 @@ from heymoa.infrastructure.server.callback_rejection import (
     is_retryable_conflict,
 )
 from heymoa.infrastructure.server.schemas.envelope import error_code
-from heymoa.infrastructure.server.schemas.meeting_callback import MeetingAnalysisCallback
+from heymoa.infrastructure.server.schemas.meeting.callback import MeetingAnalysisCallback
 
 __all__ = ["HttpMeetingResultNotifier"]
 

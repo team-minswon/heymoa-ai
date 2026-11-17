@@ -23,7 +23,7 @@ from benchmarks.chat.runtime.metrics import METRIC_LOGGER
 from benchmarks.grading.rule_checks import Verdict
 from benchmarks.settings import DEFAULT_SETTINGS, load_settings
 from heymoa.application.dto.turn_events import ToolStarted
-from heymoa.infrastructure.llm.prompts import StaticPrompts
+from heymoa.infrastructure.llm.prompts.source import StaticPrompts
 from heymoa.infrastructure.policies.loading import load_policies
 from tests.paths import DATASETS
 from tests.unit.benchmarks.gateway import SseGateway, StructuredGateway

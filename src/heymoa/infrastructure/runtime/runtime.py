@@ -8,7 +8,7 @@ from functools import partial
 
 from heymoa.domain.value_objects.language import Language
 from heymoa.infrastructure.connections import check_all
-from heymoa.infrastructure.observability.startup import StartupObserver
+from heymoa.infrastructure.observability.process.startup import StartupObserver
 from heymoa.infrastructure.policies.loading import Policies
 from heymoa.infrastructure.runtime.adapters import build_host_of
 from heymoa.infrastructure.runtime.config import Settings

@@ -11,8 +11,8 @@ import pytest
 from benchmarks.live.ledger import LedgerConflictError, LedgerProposal, ProposalLedger
 from heymoa.application.dto.live import ChangeDto, ChangeResultDto, CitationDto, UtteranceDto
 from heymoa.application.identifiers.tsid import Tsid
-from heymoa.domain.value_objects.change import CitationRole, Operation
-from heymoa.domain.value_objects.proposal import CloseReason, ProposalKind
+from heymoa.domain.value_objects.proposals.change import CitationRole, Operation
+from heymoa.domain.value_objects.proposals.proposal import CloseReason, ProposalKind
 
 NOTE = Tsid(7)
 

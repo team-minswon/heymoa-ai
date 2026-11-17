@@ -16,7 +16,7 @@ from heymoa.application.dto.meeting_analysis.run import (
 )
 from heymoa.application.dto.meeting_analysis.summary import SummaryResultDto
 from heymoa.application.identifiers.tsid import Tsid
-from heymoa.infrastructure.observability.meeting_analysis import MeetingAnalysisObserver
+from heymoa.infrastructure.observability.analysis.meeting_analysis import MeetingAnalysisObserver
 
 
 def _terminal(*results: ArchivedRegionDto) -> MeetingAnalysisRunDto:

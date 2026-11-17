@@ -12,7 +12,7 @@ from heymoa.application.dto.notes import (
     NoteSummaryDto,
     WorkspaceNotesDto,
 )
-from heymoa.application.interfaces.transcript_search import RetrievedHitDto
+from heymoa.application.interfaces.search.transcript_search import RetrievedHitDto
 from heymoa.application.policies.retrieval import RetrievalChannel
 from heymoa.application.services.chat.chat_references import ChatReferences
 from heymoa.domain.value_objects.search import SearchHitVo

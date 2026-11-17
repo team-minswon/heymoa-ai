@@ -16,8 +16,8 @@ from heymoa.application.dto.project_knowledge import (
     KnowledgeReadError,
 )
 from heymoa.application.identifiers.tsid import parse_tsid
-from heymoa.application.interfaces.project_knowledge import ProjectKnowledge
-from heymoa.domain.value_objects.proposal import ProposalKind
+from heymoa.application.interfaces.knowledge.project_knowledge import ProjectKnowledge
+from heymoa.domain.value_objects.proposals.proposal import ProposalKind
 from heymoa.infrastructure.server.project_knowledge import HttpProjectKnowledge
 
 FIXTURES = Path(__file__).resolve().parents[3] / "fixtures/project_knowledge"

@@ -10,7 +10,7 @@ from typing import Protocol
 import anyio
 
 from heymoa.application.services.failure_sites import failure_where
-from heymoa.infrastructure.observability.tasks import report_task_exit
+from heymoa.infrastructure.observability.process.tasks import report_task_exit
 
 __all__ = ["DrainingWorker", "Worker", "WorkerSupervisor"]
 

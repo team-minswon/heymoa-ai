@@ -1,7 +1,7 @@
 from collections.abc import Sequence
 from functools import partial
 
-from heymoa.application.interfaces.transcript_search import RetrievedHitDto, TranscriptReader
+from heymoa.application.interfaces.search.transcript_search import RetrievedHitDto, TranscriptReader
 from heymoa.application.policies.retrieval import RetrievalChannel
 from heymoa.application.services.rank_fusion import fused_score
 from heymoa.domain.exceptions import SearchUnavailableError

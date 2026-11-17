@@ -2,7 +2,7 @@
 
 from heymoa.application.policies.chat import ProgressLines
 from heymoa.application.policies.failures import failure_codes
-from heymoa.domain.value_objects.meeting_link import LinkAnswer, LinkCondition
+from heymoa.domain.value_objects.relations.meeting_link import LinkAnswer, LinkCondition
 
 __all__ = ["code_texts"]
 

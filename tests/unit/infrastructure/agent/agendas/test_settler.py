@@ -15,7 +15,7 @@ from heymoa.application.identifiers.tsid import new_tsid
 from heymoa.application.interfaces.live.errors import LiveModelRetryableError
 from heymoa.application.interfaces.meeting_analysis import MeetingModelBlockedError
 from heymoa.domain.value_objects.language import Language
-from heymoa.domain.value_objects.proposal import ProposalKind
+from heymoa.domain.value_objects.proposals.proposal import ProposalKind
 from heymoa.infrastructure.agent.agendas.model_io import (
     SettleOutput,
     SettlePhrases,
@@ -23,9 +23,9 @@ from heymoa.infrastructure.agent.agendas.model_io import (
     to_summary_answer,
 )
 from heymoa.infrastructure.agent.agendas.settler import LangChainAgendaSettler
-from heymoa.infrastructure.llm.prompts import StaticPrompts
+from heymoa.infrastructure.llm.prompts.source import StaticPrompts
 from heymoa.infrastructure.llm.registry import ModelRegistry
-from heymoa.infrastructure.observability.model_references import UnknownReferenceObserver
+from heymoa.infrastructure.observability.model.references import UnknownReferenceObserver
 from heymoa.infrastructure.policies.loading import load_policies
 
 P1, P2 = new_tsid(), new_tsid()

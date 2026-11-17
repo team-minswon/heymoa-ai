@@ -5,9 +5,9 @@ from typing import Self
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from heymoa.domain.value_objects.proposal import ProposalKind
-from heymoa.domain.value_objects.relation_lifecycle import EndpointChange, Reaction, RelationStatus
-from heymoa.domain.value_objects.relation_pairs import PairPolicyVo, PairResolution
+from heymoa.domain.value_objects.proposals.proposal import ProposalKind
+from heymoa.domain.value_objects.relations.lifecycle import EndpointChange, Reaction, RelationStatus
+from heymoa.domain.value_objects.relations.pairs import PairPolicyVo, PairResolution
 
 __all__ = ["PairPolicyRule", "RelationPolicy", "RelationRule"]
 

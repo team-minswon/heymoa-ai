@@ -17,7 +17,7 @@ from heymoa.application.policies.nodes import Effort
 from heymoa.domain.entities.chat import ChatTurn
 from heymoa.infrastructure.agent.chatbot.graph_state import HANDOFF, PROVIDER_MESSAGES, TURN_CONTENT
 from heymoa.infrastructure.agent.chatbot.providers.nodes.model import build_model_node
-from heymoa.infrastructure.llm.prompts import StaticPrompts
+from heymoa.infrastructure.llm.prompts.source import StaticPrompts
 from heymoa.infrastructure.observability import CHAT, TurnMetrics
 from heymoa.infrastructure.tools.catalog import ToolCatalog
 from heymoa.infrastructure.turn_context import AgentContext

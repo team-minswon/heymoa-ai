@@ -22,7 +22,7 @@ from heymoa.application.dto.turn_events import (
 from heymoa.application.policies.failures import code_of
 from heymoa.application.services.chat.turn_run_service import TurnRunService
 from heymoa.domain.exceptions import CapacityError, DomainError, DrainingError
-from heymoa.domain.value_objects.approval import ApprovalRequestVo
+from heymoa.domain.value_objects.chat.approval import ApprovalRequestVo
 from tests.doubles.ports import Stream
 
 TURN = "0K9TURN000001"

@@ -12,9 +12,9 @@ from heymoa.application.dto.turn_events import (
     TurnEvent,
 )
 from heymoa.application.dto.turn_lease import CURRENT_TURN_EXECUTION
-from heymoa.application.interfaces.turn_heartbeat import TurnHeartbeat
-from heymoa.application.interfaces.turn_observer import StopPath, TurnObserver
-from heymoa.application.interfaces.turn_stream import TurnStream
+from heymoa.application.interfaces.chat.turn_heartbeat import TurnHeartbeat
+from heymoa.application.interfaces.chat.turn_observer import StopPath, TurnObserver
+from heymoa.application.interfaces.chat.turn_stream import TurnStream
 from heymoa.application.policies.runtime import WRITE_PROTECT_SECONDS
 from heymoa.application.services.chat.turn_relay import (
     DELTA_INTERVAL_SECONDS,

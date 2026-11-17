@@ -16,9 +16,9 @@ from heymoa.application.dto.turn_events import (
     TurnFinished,
 )
 from heymoa.application.dto.turn_lease import CURRENT_TURN_EXECUTION
-from heymoa.application.interfaces.turn_heartbeat import TurnHeartbeat
-from heymoa.application.interfaces.turn_observer import TurnEnd
-from heymoa.application.interfaces.turn_stream import TurnStream
+from heymoa.application.interfaces.chat.turn_heartbeat import TurnHeartbeat
+from heymoa.application.interfaces.chat.turn_observer import TurnEnd
+from heymoa.application.interfaces.chat.turn_stream import TurnStream
 from heymoa.application.policies.failures import code_of
 from heymoa.application.services.failure_sites import failure_where
 from heymoa.domain.exceptions import DomainError, ServiceRestartingError, TurnTimedOutError

@@ -1,6 +1,6 @@
 import tiktoken
 
-from heymoa.application.interfaces.transcript_search import TextMeasure
+from heymoa.application.interfaces.search.transcript_search import TextMeasure
 
 __all__ = ["TiktokenMeasure"]
 

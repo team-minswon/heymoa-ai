@@ -5,7 +5,7 @@ from collections.abc import Mapping, Sequence
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.relations import RelationEventRepository
 from heymoa.domain.value_objects.language import Language
-from heymoa.domain.value_objects.relation_lifecycle import RelationEventVo
+from heymoa.domain.value_objects.relations.lifecycle import RelationEventVo
 
 __all__ = ["FakeRelationLedger"]
 

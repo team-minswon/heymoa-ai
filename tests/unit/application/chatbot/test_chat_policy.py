@@ -8,7 +8,7 @@ import pytest
 from pydantic import ValidationError
 
 from heymoa.application.policies.chat import DelegationSpec
-from heymoa.domain.value_objects.note_state import NoteState
+from heymoa.domain.value_objects.chat.note_state import NoteState
 from tests.factories.chat import turn as _turn
 from tests.factories.policies import RENDERING, chat_policy, profile
 

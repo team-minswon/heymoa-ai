@@ -8,7 +8,7 @@ import httpx
 import pytest
 
 from heymoa.application.services.chat.turn_context import TurnScopedContext
-from heymoa.domain.value_objects.note_state import NoteState
+from heymoa.domain.value_objects.chat.note_state import NoteState
 from heymoa.infrastructure.agent.chatbot.context.sources import context_blocks
 from heymoa.infrastructure.server.context_source import HttpContextSource
 from tests.factories.chat import NOTE_ID, context, turn, turn_reads

@@ -10,8 +10,8 @@ from typing import TYPE_CHECKING
 from heymoa.application.dto.meeting_analysis.input import MeetingSpeakerDto, ProposalReferenceDto
 from heymoa.application.dto.project_analysis.input import ApprovedReferenceDto
 from heymoa.application.identifiers.tsid import Tsid
-from heymoa.domain.value_objects.meeting_link import LinkAnswer, LinkCondition, LinkFate
-from heymoa.domain.value_objects.proposal import ProposalKind, ProposalStatus
+from heymoa.domain.value_objects.proposals.proposal import ProposalKind, ProposalStatus
+from heymoa.domain.value_objects.relations.meeting_link import LinkAnswer, LinkCondition, LinkFate
 from heymoa.domain.value_objects.task import TaskStatus
 
 if TYPE_CHECKING:

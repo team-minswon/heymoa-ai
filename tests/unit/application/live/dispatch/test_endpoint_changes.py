@@ -12,10 +12,10 @@ from heymoa.application.dto.live import ProposalDto
 from heymoa.application.dto.live.change import ChangeDto
 from heymoa.application.identifiers.tsid import Tsid, new_tsid
 from heymoa.application.interfaces.relations import RelationProgress
-from heymoa.domain.value_objects.change import Operation
-from heymoa.domain.value_objects.proposal import ProposalKind
+from heymoa.domain.value_objects.proposals.change import Operation
+from heymoa.domain.value_objects.proposals.proposal import ProposalKind
 from heymoa.application.dto.relations import EndpointChangeDto
-from heymoa.domain.value_objects.relation_lifecycle import EndpointChange
+from heymoa.domain.value_objects.relations.lifecycle import EndpointChange
 from heymoa.application.services.relations.endpoints import from_pending_record, to_pending_record
 
 TARGET = ProposalDto(new_tsid(), 2, ProposalKind.DECISION, "공급사를 바꾼다", False, 1, 1)

@@ -27,7 +27,7 @@ from heymoa.application.interfaces.meeting_analysis import (
     MeetingResultNotifier,
 )
 from heymoa.application.interfaces.meeting_runs import MeetingAnalysisRunRepository
-from heymoa.application.interfaces.transcript_search import TranscriptIndexer
+from heymoa.application.interfaces.search.transcript_search import TranscriptIndexer
 from heymoa.application.policies.callback import CallbackTarget
 from heymoa.application.policies.runtime import LeaseRenewalPolicy
 from heymoa.application.services.failure_sites import failure_where

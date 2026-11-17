@@ -12,7 +12,7 @@ from heymoa.application.dto.meeting_analysis.meeting_links import (
     AgendaSketchDto,
 )
 from heymoa.domain.value_objects.language import Language
-from heymoa.domain.value_objects.meeting_link import LinkFate
+from heymoa.domain.value_objects.relations.meeting_link import LinkFate
 from heymoa.infrastructure.agent.analysis.meeting_links import (
     agenda_link_output,
     link_candidate_output,
@@ -20,7 +20,7 @@ from heymoa.infrastructure.agent.analysis.meeting_links import (
 from heymoa.infrastructure.agent.analysis.outputs.assignment import AssignmentOutput
 from heymoa.infrastructure.agent.analysis.outputs.prose import MeetingOverviewOutput, prose_output
 from heymoa.infrastructure.agent.analysis.outputs.relation_pairs import relation_pair_output
-from heymoa.infrastructure.llm.localized_schema import localize_schema, restore_labels
+from heymoa.infrastructure.llm.prompts.localized_schema import localize_schema, restore_labels
 from heymoa.infrastructure.policies.loading import load_policies
 
 PHRASES = load_policies(language=Language.EN).phrases

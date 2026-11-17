@@ -10,7 +10,7 @@ from heymoa.application.dto.project_knowledge import (
     KnowledgeReadFailure,
 )
 from heymoa.application.dto.queue_events import MeetingReviewApprovedDto
-from heymoa.application.interfaces.project_knowledge_index import ProjectIndexCatchUp
+from heymoa.application.interfaces.knowledge.project_knowledge_index import ProjectIndexCatchUp
 
 __all__ = ["MeetingReviewApprovedHandler"]
 

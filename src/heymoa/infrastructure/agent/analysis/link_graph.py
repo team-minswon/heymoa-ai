@@ -42,7 +42,7 @@ from heymoa.application.services.meeting_analysis.relations.meeting_links import
 from heymoa.application.services.task_groups import unwrap_error
 from heymoa.infrastructure.agent.analysis.agenda_link_graph import AgendaLinkGraph
 from heymoa.infrastructure.agent.analysis.relation_pair_graph import RelationPairGraph
-from heymoa.infrastructure.llm.failures import FailureKind, translate
+from heymoa.infrastructure.llm.gateway.failures import FailureKind, translate
 
 __all__ = ["LangGraphMeetingLinker"]
 

@@ -3,7 +3,7 @@
 게이트웨이는 표면마다 키 이름이 다릅니다. 집계는 정규화된 값만 읽습니다.
 """
 
-from heymoa.infrastructure.llm.usage import normalize
+from heymoa.infrastructure.llm.gateway.usage import normalize
 
 
 def test_responses_표면을_읽는다() -> None:

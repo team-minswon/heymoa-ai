@@ -18,7 +18,7 @@ from heymoa.application.dto.meeting_analysis.result import (
 )
 from heymoa.application.dto.relations import RelateAnswerDto, RelateRequestDto
 from heymoa.application.interfaces.agendas import AgendaSettler
-from heymoa.application.interfaces.agent import AgentRunner, AgentSession
+from heymoa.application.interfaces.chat.agent import AgentRunner, AgentSession
 from heymoa.application.interfaces.live.classifier import ContextClassifier
 from heymoa.application.interfaces.meeting_analysis import MeetingRegionGeneration
 from heymoa.application.interfaces.relations import RelationLinker

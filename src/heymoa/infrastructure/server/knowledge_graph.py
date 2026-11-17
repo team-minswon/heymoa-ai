@@ -14,7 +14,7 @@ from heymoa.infrastructure.server.knowledge_request import (
     reader_params,
     require_version,
 )
-from heymoa.infrastructure.server.schemas.knowledge_graph import KnowledgeGraphBody
+from heymoa.infrastructure.server.schemas.knowledge.graph import KnowledgeGraphBody
 
 __all__ = ["HttpKnowledgeGraph"]
 

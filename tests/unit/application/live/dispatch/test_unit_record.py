@@ -9,7 +9,7 @@ import logging
 import anyio
 
 from heymoa.application.dto.live import UtteranceDto
-from heymoa.application.interfaces.transcript_units import BatchUnitDto
+from heymoa.application.interfaces.search.transcript_units import BatchUnitDto
 
 SEGMENT = parse_tsid("0K9GVJT2C4Q2C")
 

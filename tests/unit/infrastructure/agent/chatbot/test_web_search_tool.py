@@ -19,7 +19,7 @@ from heymoa.application.interfaces.web_search import WebSearch, WebSearchResult,
 from heymoa.application.policies.chat import WEB_BUNDLE, ResolvedProfile
 from heymoa.application.services.chat.turn_context import TurnScopedContexts
 from heymoa.infrastructure.agent.chatbot.runner import LangGraphAgentRunner
-from heymoa.infrastructure.llm.prompts import StaticPrompts
+from heymoa.infrastructure.llm.prompts.source import StaticPrompts
 from heymoa.infrastructure.policies.loading import load_policies
 from heymoa.infrastructure.server.agent_api import AgentApi
 from heymoa.infrastructure.tools import default_catalog

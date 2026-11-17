@@ -4,11 +4,11 @@ from contextlib import aclosing
 
 from heymoa.application.dto.credentials import ToolCredentialsDto
 from heymoa.application.dto.turn_events import ApprovalResolved, TurnEvent
-from heymoa.application.interfaces.agent import AgentRunner
-from heymoa.application.interfaces.locking import TurnLock
+from heymoa.application.interfaces.chat.agent import AgentRunner
+from heymoa.application.interfaces.chat.locking import TurnLock
 from heymoa.domain.entities.chat import ChatTurn
 from heymoa.domain.exceptions import ApprovalNotFoundError
-from heymoa.domain.value_objects.approval import ApprovalResolutionVo
+from heymoa.domain.value_objects.chat.approval import ApprovalResolutionVo
 
 __all__ = ["ChatMessageService"]
 

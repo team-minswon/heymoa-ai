@@ -31,9 +31,9 @@ from heymoa.application.dto.meeting_analysis.prose import (
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.policies.meeting_analysis import AgendaSummaryPolicy
 from heymoa.application.services.agendas.meeting_settlement import MeetingAgendaSettlement
-from heymoa.domain.value_objects.change import CitationRole
 from heymoa.domain.value_objects.language import Language
-from heymoa.domain.value_objects.proposal import ProposalKind, ProposalStatus
+from heymoa.domain.value_objects.proposals.change import CitationRole
+from heymoa.domain.value_objects.proposals.proposal import ProposalKind, ProposalStatus
 from heymoa.infrastructure.agent.analysis.agenda_graph import (
     AgendaSummaryGenerator,
     LangGraphAgendaSummarizer,

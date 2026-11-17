@@ -21,19 +21,19 @@ from heymoa.application.dto.project_analysis.input import (
 )
 from heymoa.application.dto.project_knowledge import KnowledgeReaderDto, KnowledgeReadError
 from heymoa.application.identifiers.tsid import Tsid
-from heymoa.application.interfaces.knowledge_graph import GraphTraverser
-from heymoa.application.interfaces.meeting_analysis import TargetCollectionObserver
-from heymoa.application.interfaces.project_knowledge_index import (
+from heymoa.application.interfaces.knowledge.graph import GraphTraverser
+from heymoa.application.interfaces.knowledge.project_knowledge_index import (
     KnowledgeScoreDto,
     ProjectIndexCatchUp,
     ProjectKnowledgeRepository,
     ScoreFloorDto,
 )
+from heymoa.application.interfaces.meeting_analysis import TargetCollectionObserver
 from heymoa.application.policies.meeting_analysis import ProjectCandidatePolicy
 from heymoa.application.services.rank_fusion import fuse_axes
 from heymoa.application.services.task_groups import unwrap_error
 from heymoa.domain.value_objects.knowledge_graph import TraversalDirection
-from heymoa.domain.value_objects.project_relation import SOURCE_KINDS
+from heymoa.domain.value_objects.relations.project_relation import SOURCE_KINDS
 from heymoa.domain.value_objects.task import TaskStatus
 
 __all__ = ["ProjectCandidateService"]

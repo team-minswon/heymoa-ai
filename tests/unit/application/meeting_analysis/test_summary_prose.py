@@ -11,7 +11,7 @@ from heymoa.application.services.meeting_analysis.agenda.agenda_summary import (
     build_section,
 )
 from heymoa.application.services.meeting_analysis.agenda.agendas import build_agendas
-from heymoa.domain.value_objects.proposal import ProposalKind, ProposalStatus
+from heymoa.domain.value_objects.proposals.proposal import ProposalKind, ProposalStatus
 from heymoa.infrastructure.policies.loading import load_policies
 
 

@@ -19,7 +19,7 @@ from pydantic import (
     model_validator,
 )
 
-from heymoa.domain.value_objects.change import MAX_CITATIONS
+from heymoa.domain.value_objects.proposals.change import MAX_CITATIONS
 from heymoa.infrastructure.agent.live.model_io.phrases import LivePhrases
 
 STRICT = ConfigDict(extra="forbid", strict=True)

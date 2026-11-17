@@ -26,7 +26,7 @@ from heymoa.application.dto.meeting_analysis.run import (
 )
 from heymoa.application.dto.project_knowledge import KnowledgeReaderDto
 from heymoa.application.identifiers.tsid import Tsid, new_tsid
-from heymoa.application.interfaces.transcript_search import TranscriptIndexer
+from heymoa.application.interfaces.search.transcript_search import TranscriptIndexer
 from heymoa.application.policies.callback import CallbackTarget
 from heymoa.application.services.meeting_analysis.meeting_execution_service import (
     MeetingExecutionService,

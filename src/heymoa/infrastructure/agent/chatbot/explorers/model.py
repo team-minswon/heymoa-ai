@@ -15,8 +15,8 @@ from heymoa.infrastructure.agent.chatbot.graph_state import PROVIDER_MESSAGES, S
 from heymoa.infrastructure.agent.chatbot.providers.exits import consecutive_failures
 from heymoa.infrastructure.agent.chatbot.tool_texts import bindable
 from heymoa.infrastructure.agent.nodes import Node
-from heymoa.infrastructure.llm.prompts import PromptSource, call_linked
-from heymoa.infrastructure.llm.template import assemble, slot_names
+from heymoa.infrastructure.llm.prompts.source import PromptSource, call_linked
+from heymoa.infrastructure.llm.prompts.template import assemble, slot_names
 from heymoa.infrastructure.observability import CONTEXT_FETCH, MODEL
 from heymoa.infrastructure.turn_context import AgentContext
 

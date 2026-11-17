@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 
 from heymoa.application.identifiers.tsid import Tsid, new_tsid
-from heymoa.application.interfaces.deleted_notes import DeletedNoteRepository
+from heymoa.application.interfaces.deletion.deleted_notes import DeletedNoteRepository
 from heymoa.application.interfaces.live.classifier import ContextClassifier
 from heymoa.application.interfaces.live.judge import PropositionJudge
 from heymoa.application.interfaces.live.payloads import ApplyRequestWriter
@@ -14,9 +14,9 @@ from heymoa.application.interfaces.live.progress import LiveProgressRepository
 from heymoa.application.interfaces.live.runs import LiveRuns
 from heymoa.application.interfaces.live.source import LiveSource
 from heymoa.application.interfaces.live.tokenizer import TokenCodec
-from heymoa.application.interfaces.proposal_index import ProposalIndexWriter
 from heymoa.application.interfaces.relations import RelationProgress
-from heymoa.application.interfaces.transcript_units import TranscriptUnitRepository
+from heymoa.application.interfaces.search.proposal_index import ProposalIndexWriter
+from heymoa.application.interfaces.search.transcript_units import TranscriptUnitRepository
 from heymoa.application.policies.judgement import JudgementPolicy
 from heymoa.application.policies.runtime import LiveLanePolicy
 from heymoa.application.services.live_dispatch.cycle import AttemptExecutor

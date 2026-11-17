@@ -6,7 +6,7 @@ from langchain.tools import ToolRuntime
 
 from heymoa.application.dto.notes import NoteProposalsDto, ProposalRevisionDto, SpokenLineDto
 from heymoa.application.services.chat.chat_references import ChatReferences, ProposalHandle
-from heymoa.domain.value_objects.proposal import CloseReason, ProposalKind, ProposalStatus
+from heymoa.domain.value_objects.proposals.proposal import CloseReason, ProposalKind, ProposalStatus
 from heymoa.infrastructure.rendering.proposals import revision_line
 from heymoa.infrastructure.tools.proposals import (
     build_proposal_open,

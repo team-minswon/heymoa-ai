@@ -5,9 +5,9 @@ from typing import Annotated, Self
 from pydantic import Field, StrictBool, model_validator
 
 from heymoa.application.identifiers.tsid import CanonicalTsid
-from heymoa.domain.value_objects.proposal import CloseReason
+from heymoa.domain.value_objects.proposals.proposal import CloseReason
 from heymoa.infrastructure.server.schemas.base import ServerBody
-from heymoa.infrastructure.server.schemas.context import FeedRevisionBody
+from heymoa.infrastructure.server.schemas.note.context import FeedRevisionBody
 
 
 class _ProposalBody(FeedRevisionBody):

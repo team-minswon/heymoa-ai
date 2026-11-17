@@ -7,7 +7,7 @@ from functools import wraps
 from opentelemetry import metrics
 from opentelemetry.metrics import CallbackOptions, Meter, Observation
 
-from heymoa.application.interfaces.turn_observer import (
+from heymoa.application.interfaces.chat.turn_observer import (
     STOP_PATHS,
     TURN_END_REASONS,
     StopPath,

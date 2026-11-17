@@ -22,7 +22,7 @@ from heymoa.infrastructure.server.knowledge_request import (
     reader_params,
     require_version,
 )
-from heymoa.infrastructure.server.schemas.project_knowledge import (
+from heymoa.infrastructure.server.schemas.knowledge.project_knowledge import (
     KnowledgeChangesBody,
     KnowledgeItemBody,
     KnowledgeItemsBody,

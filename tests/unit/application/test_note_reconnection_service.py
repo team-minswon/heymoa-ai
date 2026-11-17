@@ -7,9 +7,9 @@ from typing import Any
 import pytest
 
 from heymoa.application.dto.note_reconnection import NoteReconnection, ReconnectionResult
-from heymoa.application.interfaces.note_reconnection import ReconnectorUnavailableError
+from heymoa.application.interfaces.deletion.note_reconnection import ReconnectorUnavailableError
 from heymoa.application.services.note_reconnection import NoteReconnectionService
-from heymoa.infrastructure.server.schemas.note_reconnections import ReconnectionInputBody
+from heymoa.infrastructure.server.schemas.note.reconnections import ReconnectionInputBody
 from heymoa.infrastructure.workers.queue_events import parse_note_reconnection_requested, subscribe
 
 FIXTURES = Path(__file__).parents[2] / "fixtures" / "note_reconnection"

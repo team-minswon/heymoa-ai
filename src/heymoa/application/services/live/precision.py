@@ -6,8 +6,8 @@ from enum import StrEnum
 
 from heymoa.application.dto.live import ChangeDto, ClassificationResultDto, DroppedDto
 from heymoa.application.policies.classification import PrecisionJudgeSpec
-from heymoa.domain.value_objects.change import DropReason, Operation
-from heymoa.domain.value_objects.proposal import ProposalKind
+from heymoa.domain.value_objects.proposals.change import DropReason, Operation
+from heymoa.domain.value_objects.proposals.proposal import ProposalKind
 
 __all__ = [
     "PrecisionJudgement",

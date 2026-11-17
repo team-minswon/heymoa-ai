@@ -5,7 +5,7 @@ from typing import Any
 
 from langchain_core.messages import AIMessage, AnyMessage, ToolMessage
 
-from heymoa.domain.value_objects.tool_call import fingerprint
+from heymoa.domain.value_objects.chat.tool_call import fingerprint
 
 __all__ = [
     "FAILED",

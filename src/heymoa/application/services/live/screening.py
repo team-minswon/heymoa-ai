@@ -20,8 +20,8 @@ from heymoa.application.interfaces.live.judge import (
     PropositionJudge,
 )
 from heymoa.application.policies.judgement import JudgementPolicy
-from heymoa.domain.value_objects.change import CitationRole, DropReason, Operation
-from heymoa.domain.value_objects.utterance_text import is_question
+from heymoa.domain.value_objects.proposals.change import CitationRole, DropReason, Operation
+from heymoa.domain.value_objects.transcript.utterance_text import is_question
 
 __all__ = ["answers_question", "screen_changes"]
 
