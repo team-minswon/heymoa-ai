@@ -49,7 +49,7 @@ _TRANSIENT = frozenset(
 
 
 class _EmptyReason(StrEnum):
-    """답을 버린 까닭입니다. 응답 본문은 남기지 않으므로 이것이 원인을 가르는 유일한 단서입니다."""
+    """답을 버린 까닭입니다."""
 
     PARSE_FAILED = "parse_failed"
     NO_MEMBERS = "no_members"
@@ -64,7 +64,7 @@ class _EmptyAnswer:
 
 
 class LangChainAgendaSettler:
-    """안건 확정 호출입니다. 회의 중과 회의 뒤의 호출 사양과 출력 변환을 주입받습니다."""
+    """안건 확정 모델을 부릅니다. 회의 중과 회의 뒤의 호출 사양과 출력 변환을 주입받습니다."""
 
     def __init__(
         self,
@@ -116,7 +116,6 @@ class LangChainAgendaSettler:
                 transient = error
                 continue
             transient = None
-            # 안건이 비어도 소속이 오면 「아직 안건 없음」이라는 정상 답입니다
             if not isinstance(answer, _EmptyAnswer):
                 return answer
             logger.warning(
@@ -126,7 +125,6 @@ class LangChainAgendaSettler:
                 answer.reason,
                 answer.output_tokens,
             )
-        # 마지막 시도까지 장애였으면 빈 답이 아니라 실패입니다
         if transient is not None:
             raise LiveModelRetryableError("안건 확정이 일시 장애로 끝났습니다") from transient
         return None
@@ -171,7 +169,6 @@ class LangChainAgendaSettler:
                 len(unknown),
                 ",".join(_label_shape(label) for label in unknown[:10]),
             )
-            # 쓸 소속이 하나도 없을 때만 빈 답으로 보고 다시 부릅니다
             if len(unknown) == len(output.members):
                 return _EmptyReason.UNKNOWN_PROPOSALS
         try:
@@ -203,7 +200,11 @@ class LangChainAgendaSettler:
 
 
 def _parse_output(response: Any) -> SettleOutput | None:
-    """구조화 출력을 읽습니다. 못 읽으면 None 이고 부르는 쪽이 빈 답처럼 다시 부릅니다."""
+    """구조화 출력을 읽습니다.
+
+    Returns:
+        읽지 못하면 None 입니다.
+    """
     try:
         parsed = read_structured(response)
     except ValueError:
@@ -222,5 +223,5 @@ def _output_tokens(usage: Any) -> int | None:
 
 
 def _label_shape(label: str) -> str:
-    """번호 모양이면 그대로, 아니면 길이만 냅니다. 모델이 번호 자리에 회의 본문을 적기도 합니다."""
+    """번호 모양이면 그대로, 아니면 길이만 돌려줍니다."""
     return label if _LABEL.fullmatch(label) else f"<{len(label)}자>"

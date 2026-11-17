@@ -1,9 +1,4 @@
-"""탐색 agent 가 끝에 내는 구조화된 발견과, 그것을 오케스트레이터가 읽을 글로 옮기는 자리입니다.
-
-발견은 보고 도구(`report_findings`)의 인자로 받습니다. 도구 호출을 끝내는 신호로 쓰면 보고를 받으려고
-모델을 한 번 더 부르지 않아도 됩니다. 스키마는 strict 라 모양은 provider 가 맞추고, 뜻은 여기서 항목
-단위로 봅니다 — 근거 번호가 없거나 이 대화에 없는 번호만 단 발견은 그 항목만 버리고 턴은 잇습니다.
-"""
+"""탐색 agent 의 구조화된 발견을 받아 오케스트레이터가 읽을 글로 옮깁니다."""
 
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -107,7 +102,7 @@ class ReportOutput(BaseModel):
 
 
 def report_tool() -> dict[str, Any]:
-    """모델에게 바인딩할 보고 도구입니다. strict 스키마라 칸이 빠지거나 더해지지 않습니다."""
+    """모델에게 바인딩할 strict 보고 도구를 돌려줍니다."""
     tool = convert_to_openai_tool(ReportOutput, strict=True)
     tool["function"]["name"] = REPORT_TOOL
     return tool
@@ -139,7 +134,7 @@ class ParsedReport:
 
 
 def find_report(message: object) -> Mapping[str, Any] | None:
-    """이 응답이 보고했으면 그 인자입니다."""
+    """이 응답이 보고했으면 그 인자를 돌려줍니다."""
     if not isinstance(message, AIMessage):
         return None
     call = next((each for each in message.tool_calls if each["name"] == REPORT_TOOL), None)
@@ -147,9 +142,10 @@ def find_report(message: object) -> Mapping[str, Any] | None:
 
 
 def parse_report(args: Mapping[str, Any], references: ChatReferences) -> ParsedReport:
-    """항목마다 따로 읽습니다. 틀린 항목은 그 항목만 버리고, 번호표에 없는 번호는 떼어 냅니다.
+    """보고를 항목마다 따로 읽습니다.
 
-    남은 발견이 없으면 사용자용 결론도 버립니다. 근거가 모두 빠진 결론을 화면에 사실처럼 세우지 않습니다.
+    틀린 항목은 그 항목만 버리고, 번호표에 없는 번호는 떼어 냅니다. 남은 발견이 없으면
+    사용자용 결론도 버립니다.
     """
     raw = args.get("findings")
     items = raw if isinstance(raw, list) else []
@@ -178,7 +174,6 @@ def _finding(item: object, references: ChatReferences) -> FindingOutput | None:
         return None
     refs = [ref.strip().strip("[]").upper() for ref in finding.refs]
     known = [ref for ref in dict.fromkeys(refs) if references.resolves(ref)]
-    # 워크스페이스의 지금 상태(할 일·멤버)는 번호표에 없습니다. 그 발견만 번호 없이 받습니다.
     unnumbered = finding.target == "workspace"
     if not finding.fact.strip() or (not known and not unnumbered):
         return None
@@ -186,10 +181,7 @@ def _finding(item: object, references: ChatReferences) -> FindingOutput | None:
 
 
 def render_report(label: str, report: ParsedReport) -> str:
-    """오케스트레이터가 읽는 발견입니다. 발견 하나가 한 줄이고, 근거 번호를 답에 옮겨 쓸 표식 모양으로 답니다.
-
-    결론에 닿은 경로(`chain`)를 줄 끝에 달아, 오케스트레이터가 어떻게 확인했는지를 답의 근거 설명에 씁니다.
-    """
+    """오케스트레이터가 읽을 발견 글을 그립니다. 발견 하나가 한 줄이고 근거 번호와 확인 경로를 답니다."""
     lines = [f"# {label} 결과"]
     if report.searched:
         lines.append(f"찾아본 범위: {report.searched}")

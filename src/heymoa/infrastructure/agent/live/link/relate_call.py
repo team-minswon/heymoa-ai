@@ -1,4 +1,4 @@
-"""실시간 관계의 후보별 검사표를 호출하고 일시 실패를 재시도합니다."""
+"""실시간 관계의 후보별 검사표를 모델에 묻고 일시 실패를 재시도합니다."""
 
 import asyncio
 import logging
@@ -57,9 +57,8 @@ class LangChainRelationLinker:
         *,
         labels: Mapping[str, str] | None = None,
     ) -> None:
-        """
-        Args:
-            attempts: 못 읽은 답·일시 장애로 다시 부르는 횟수의 상한입니다(안건 확정과 같은 값).
+        """Args:
+        attempts: 못 읽은 답이나 일시 실패로 다시 부르는 횟수의 상한입니다.
         """
         self._spec = spec
         self._attempts = attempts
@@ -140,7 +139,11 @@ class LangChainRelationLinker:
 
 
 def _read_checks(response: Any) -> RelateChecks | None:
-    """못 읽으면 None 이고 부르는 쪽이 다시 부릅니다. 스키마를 강제하지 않는 공급자의 어긋난 답도 그렇습니다."""
+    """응답에서 검사표를 읽습니다.
+
+    Returns:
+        읽지 못하면 None 입니다.
+    """
     try:
         parsed = read_structured(response)
         return parsed if isinstance(parsed, RelateChecks) else RelateChecks.model_validate(parsed)

@@ -42,10 +42,10 @@ logger = logging.getLogger(__name__)
 
 
 class MeetingModelCall:
-    """회의 분석의 모델 호출 하나를 끝까지 돌립니다. 연결 판정 · 배정 · 안건 글이 이것을 나눠 씁니다.
+    """회의 분석의 모델 호출 하나를 끝까지 돌립니다.
 
-    입력 예산 확인 → 프롬프트 해석 → 구조화 바인딩 → 동시 실행 상한 · 시간 상한 → 재시도 → 판독 · 사용량 집계 →
-    차단 번역까지가 한 길입니다. 출력 변환도 재시도 안에서 돌아, 못 읽은 답을 다시 부릅니다.
+    입력 예산 확인, 프롬프트 해석, 구조화 바인딩, 동시 실행·시간 상한, 재시도, 판독과 사용량
+    집계, 차단 번역까지 맡습니다. 출력 변환도 재시도 안에서 돌립니다.
     """
 
     def __init__(
@@ -57,7 +57,9 @@ class MeetingModelCall:
         call_limit: AbstractAsyncContextManager[object] | None = None,
         labels: Mapping[str, str] | None = None,
     ) -> None:
-        """`labels` 는 영어 회의에서 출력 스키마의 라벨을 바꿔 끼울 문구입니다. 한국어면 None 입니다."""
+        """Args:
+        labels: 영어 회의에서 출력 스키마의 라벨을 바꿔 끼울 문구입니다. 한국어 회의면 None 입니다.
+        """
         self._policy = policy
         self._models = models
         self._prompts = prompts
@@ -74,7 +76,11 @@ class MeetingModelCall:
         call: str,
         convert: Callable[[T], R],
     ) -> R:
-        """`call` 은 호출 하나의 이름입니다. 한 영역 안의 호출 여럿을 지표·trace 가 이것으로 가릅니다."""
+        """모델을 불러 구조화 출력을 받고 `convert` 로 바꾼 결과를 돌려줍니다.
+
+        Args:
+            call: 호출 하나의 이름입니다. 지표와 trace 가 한 영역 안의 호출을 이것으로 가릅니다.
+        """
         localized = (
             localize_schema(schema.__name__, schema.model_json_schema(), self._labels)
             if self._labels is not None
@@ -134,7 +140,6 @@ class MeetingModelCall:
         *,
         output_schema: dict[str, Any] | None = None,
     ) -> R:
-        # SDK가 숨겨서 반복하지 않게 하고, YAML에 드러난 예산만 사용합니다.
         model = self._models.chat_model(spec, max_retries=0)
         config = _call_config(run_id, region, call)
         prompt = await self._prompts.resolve(spec.prompt)

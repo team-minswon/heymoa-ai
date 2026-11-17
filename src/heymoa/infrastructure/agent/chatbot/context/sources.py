@@ -1,8 +1,4 @@
-"""profile 이 고른 보조 블록입니다. 상황 블록 바로 뒤, 이번 질문 앞에 실립니다.
-
-요약은 지도와 같은 턴의 결과를 쓰고, 화자 현황과 최근 발언은 필요한 범위만 별도로 읽습니다.
-블록을 더하려면 정책(`ContextSources`)에 한 칸, 여기 함수 하나, `_BUILDERS` 에 한 줄입니다.
-"""
+"""profile 이 고른 보조 블록입니다. 상황 블록 바로 뒤, 이번 질문 앞에 실립니다."""
 
 from collections.abc import Awaitable, Callable, Mapping
 
@@ -18,7 +14,11 @@ __all__ = ["context_blocks"]
 async def context_blocks(
     profile: ResolvedProfile, context: AgentContext, phrases: Mapping[str, str]
 ) -> str:
-    """profile 이 고른 보조 블록을 이어 붙입니다. 고른 것이 없거나 실을 것이 없으면 빈 문자열입니다."""
+    """profile 이 고른 보조 블록을 이어 붙입니다.
+
+    Returns:
+        고른 것이 없거나 실을 것이 없으면 빈 문자열입니다.
+    """
     if not profile.spec.context or profile.sources is None:
         return ""
     sources = profile.sources
@@ -29,7 +29,7 @@ async def context_blocks(
 async def _recent_transcript(
     sources: ContextSources, context: AgentContext, phrases: Mapping[str, str]
 ) -> str:
-    """진행 중인 회의마다 마지막 순번 구간의 확정 발언입니다."""
+    """진행 중인 회의마다 마지막 순번 구간의 확정 발언을 싣습니다."""
     spec = sources.recent_transcript
     sections = []
     for note_id in await _notes(context, lambda each: each.meeting_status in MEETING_STATUSES):
@@ -52,7 +52,7 @@ async def _recent_transcript(
 async def _review_digest(
     sources: ContextSources, context: AgentContext, phrases: Mapping[str, str]
 ) -> str:
-    """검토 가능한 회의마다 분석 개요 첫머리와 이름 없는 화자 수입니다."""
+    """검토 가능한 회의마다 분석 개요 첫머리와 이름 없는 화자 수를 싣습니다."""
     spec = sources.review_digest
     sections = []
     for note_id in await _notes(
@@ -77,10 +77,10 @@ async def _review_digest(
 
 
 async def _notes(context: AgentContext, keep: Callable[..., bool]) -> list[str]:
-    """상태가 맞고 이 워크스페이스에 있는 범위 회의입니다.
+    """상태가 맞고 이 워크스페이스에 있는 범위 회의를 돌려줍니다.
 
-    지도와 같은 경계(`WorkspaceNotesDto.allows`)를 지납니다. 상태 필드만 보고 읽으면 다른 워크스페이스의
-    노트 id 가 섞인 요청에서 그 회의의 전사가 모델에 실립니다. 목록을 못 읽으면 아무것도 싣지 않습니다.
+    Returns:
+        목록을 못 읽으면 빈 목록입니다.
     """
     wanted = [each.note_id for each in context.turn.note_states if keep(each)]
     if not wanted:

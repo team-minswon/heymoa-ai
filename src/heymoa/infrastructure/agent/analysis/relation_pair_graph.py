@@ -1,4 +1,4 @@
-"""같은 회의의 명제 쌍을 Send로 병렬 판정합니다."""
+"""같은 회의의 명제 쌍을 Send 로 병렬 판정합니다."""
 
 import operator
 from collections.abc import Awaitable, Callable

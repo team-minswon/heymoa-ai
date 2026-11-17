@@ -1,8 +1,4 @@
-"""모델에게 보이는 핸드오프 선언과 이름 규약.
-
-이름 규약이 여기 하나입니다. 라우팅도 이벤트 변환도 이 함수들로 판정해서, 접두사를
-바꿔도 고칠 자리가 이 파일뿐입니다.
-"""
+"""모델에게 보이는 핸드오프 선언과 이름 규약을 담습니다."""
 
 import re
 from collections.abc import Collection, Mapping
@@ -39,11 +35,7 @@ def provider_from_tool(name: str) -> str | None:
 
 
 def is_valid_call(call: ToolCall, spec: ProviderSpec) -> bool:
-    """인자가 쓸 만한가. 틀리면 이 갈래가 맡지 않습니다.
-
-    스키마의 `pattern`·`min_length`가 있어도 모델이 그것을 어긴 호출을 냅니다.
-    맡아 놓고 안에서 터지면 `prep`이 예외를 내고 턴이 통째로 죽습니다.
-    """
+    """인자가 쓸 만한 호출인지 봅니다. 아니면 이 갈래가 맡지 않습니다."""
     args = call.get("args")
     if not isinstance(args, dict):
         return False
@@ -51,17 +43,16 @@ def is_valid_call(call: ToolCall, spec: ProviderSpec) -> bool:
 
 
 _FIELDS = ("target", "task", "expected")
-"""하위 agent 가 읽는 칸입니다. 제목은 문구 파일의 `chat/handoff/<칸>` 이고 provider 프롬프트가 그 제목으로 칸을 가리킵니다."""
+"""하위 agent 가 읽는 칸입니다. 제목은 문구 파일의 `chat/handoff/<칸>` 입니다."""
 
 BACKGROUND = "background"
-"""근거 요약 칸입니다. 회의에서 옮긴 말이라 지시 칸과 달리 자료 태그로 감쌉니다."""
+"""근거 요약 칸입니다. 회의에서 옮긴 말이라 자료 태그로 감쌉니다."""
 
 
 def to_intent_brief(call: ToolCall, phrases: Mapping[str, str]) -> tuple[str, str]:
-    """`(intent, 하위 agent 가 읽을 글)`입니다. `is_valid_call`을 통과한 호출에만 씁니다.
+    """호출을 `(intent, 하위 agent 가 읽을 글)` 로 바꿉니다.
 
-    옛 checkpoint 의 호출은 `task` 하나뿐이라 「할 일」 칸만 섭니다. 칸 안의 꺾쇠는 바꿔서
-    오케스트레이터가 옮긴 말이 태그를 만들지 못하게 합니다.
+    `is_valid_call` 을 통과한 호출에만 씁니다. 칸 안의 꺾쇠는 바꿔 씁니다.
     """
     args = call["args"]
     sections = [

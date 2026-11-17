@@ -1,7 +1,4 @@
-"""안건 확정 → 안건마다 병렬 해석 → 헤드라인·정리 → SUMMARY 조립입니다.
-
-모든 해석을 모은 뒤에만 정리를 시작합니다. 단위 실패는 사유와 빈 요약으로 격리하고 취소는 전파합니다.
-"""
+"""안건을 확정하고 안건마다 병렬로 해석한 뒤 헤드라인·정리를 붙여 SUMMARY 를 조립합니다."""
 
 import asyncio
 import operator
@@ -48,16 +45,15 @@ from heymoa.infrastructure.rendering.meeting_summary import SummaryPhrases
 __all__ = ["AgendaSummaryGenerator", "LangGraphAgendaSummarizer"]
 
 
-# 두 호출 port와 상태 타입은 이 요약 그래프 안에서만 사용합니다.
 class AgendaSummaryGenerator(Protocol):
     async def read_prose(self, inputs: AgendaReadingInputDto, run_id: Tsid) -> AgendaProseDraftDto:
-        """안건 전체의 제목·핵심 요약·근거 번호를 받습니다. 본문은 거르며 파싱 실패와 취소는 전파합니다."""
+        """안건 전체의 제목·핵심 요약·근거 번호를 받습니다. 파싱 실패와 취소는 그대로 올립니다."""
         ...
 
     async def write_overview(
         self, inputs: MeetingOverviewInputDto, run_id: Tsid
     ) -> MeetingOverviewDraftDto:
-        """안건 해석과 코드가 고른 결정·열린 질문에서 헤드라인·정리를 받습니다. 파싱 실패와 취소는 전파합니다."""
+        """안건 해석과 코드가 고른 결정·열린 질문으로 헤드라인과 정리를 받습니다. 파싱 실패와 취소는 그대로 올립니다."""
         ...
 
 

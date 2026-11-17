@@ -1,11 +1,4 @@
-"""모델에 묶는 도구의 설명을 그 언어의 문구로 바꿔 끼웁니다.
-
-한국어 설명은 도구 선언 옆에 그대로 두고, 다른 언어는 `policies/phrases/<언어>.yml` 의 `chat/tool/…` 키로
-갈아 끼웁니다. 모델이 읽는 것은 묶인 스키마뿐이라 여기서만 바꾸면 실행·인자 검증은 언어와 상관없이 같습니다.
-
-키는 도구 설명이 `chat/tool/<이름>`, 스키마 안 설명이 `chat/tool/<이름>/parameters.properties.<칸>…` 처럼 스키마
-경로입니다. 그 언어에 `chat/tool/` 키가 하나도 없으면(한국어) 도구를 그대로 넘깁니다.
-"""
+"""모델에 묶는 도구의 설명을 그 언어의 문구로 바꿔 끼웁니다."""
 
 from collections.abc import Iterator, Mapping, Sequence
 from typing import Any
@@ -21,10 +14,10 @@ type Bindable = BaseTool | dict[str, Any]
 
 
 def bindable(tools: Sequence[Bindable], phrases: Mapping[str, str]) -> list[Bindable]:
-    """`bind_tools` 에 넘길 도구입니다.
+    """`bind_tools` 에 넘길 도구를 돌려줍니다.
 
     Raises:
-        KeyError: 바꿔 끼우는 언어인데 이 도구의 문구가 빠졌습니다. 두 언어가 섞인 스키마를 묶지 않습니다.
+        KeyError: 바꿔 끼우는 언어인데 이 도구의 문구가 빠졌을 때 던집니다.
     """
     if not any(name.startswith(PREFIX) for name in phrases):
         return list(tools)
@@ -32,7 +25,7 @@ def bindable(tools: Sequence[Bindable], phrases: Mapping[str, str]) -> list[Bind
 
 
 def tool_texts(tools: Sequence[Bindable]) -> dict[str, str]:
-    """도구들의 문구 키와 지금(한국어) 본문입니다. 번역 대상 목록이자 preflight 가 대조하는 이름입니다."""
+    """도구들의 문구 키와 지금(한국어) 본문을 돌려줍니다."""
     return {
         key: text
         for tool in tools

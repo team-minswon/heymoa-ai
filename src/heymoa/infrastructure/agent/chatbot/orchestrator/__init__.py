@@ -1,4 +1,4 @@
-"""오케스트레이터 그래프의 위상입니다. 갈래는 목록으로 받고 그 안을 모릅니다."""
+"""오케스트레이터 그래프의 위상을 조립합니다."""
 
 from collections.abc import Sequence
 
@@ -37,8 +37,6 @@ def build_orchestrator_graph(
     graph.add_edge(START, MODEL)
     for each in (*branches, refusal):
         graph.add_node(each.name, each.graph)
-        # 갈래는 전부 오케스트레이터로 돌아옵니다. 갈래가 끝을 정하지 않는 이유는
-        # 최종 답을 쓰는 자리가 하나여야 하기 때문입니다.
         graph.add_edge(each.name, MODEL)
     graph.add_conditional_edges(
         MODEL,

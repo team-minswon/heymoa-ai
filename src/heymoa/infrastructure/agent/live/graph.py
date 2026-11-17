@@ -1,19 +1,8 @@
-"""live 그래프. 추출과 정밀 판정 두 단계입니다(APP-773).
+"""실시간 그래프입니다. 추출과 정밀 판정 두 단계입니다.
 
     START → build-context → retrieve → invoke-model → validate-resolve → precision-judge → END
 
 정밀 판정은 판정자를 줄 때만 붙고, 실패하거나 상한을 넘으면 추출 결과를 그대로 씁니다.
-아래는 추출 단계의 경위입니다.
-
-호출을 둘로 가른 판(detect → link)을 되돌린 것입니다. 가른 판이 산 것은 빈 cycle(실측 62%)
-에서 후보 12개(~1,500 tok)를 안 싣는 것이었고, 낸 대가는 **productive cycle 의 왕복 하나**
-였습니다. 정작 카드가 뜨는 cycle 이 느려집니다.
-
-단일 호출로 돌아오면서 **고정 prefix 가 통째로 캐시됩니다.** 스키마를 상수로 만들었기
-때문입니다 — 프롬프트와 스키마를 합쳐 1,700 tok 남짓이 매 cycle 할인가로 나갑니다. 가른
-판에서는 link 의 고정분이 813 이라 최소 단위 1,024 에 못 미쳐 영영 캐시를 못 샀습니다.
-
-두 판의 실측 비교는 `.worktrees/measure` 가 고정한 회차에 있습니다.
 """
 
 from dataclasses import dataclass
@@ -140,13 +129,7 @@ def _retrieve_node(
     index: ProposalIndexReader,
     vectors: QueryVectors | None,
 ) -> Any:
-    """세 축을 색인에 묻고 순위만 여기서 합칩니다.
-
-    **색인 조회 실패를 삼키지 않습니다.** 세 축이 전부 같은 DB 에 있어서, 여기가 죽으면
-    shortlist 가 통째로 비어 모델이 CREATE 밖에 못 합니다. 그 상태를 성공한 cycle 로
-    보고하면 near-duplicate 가 조용히 쌓입니다 — 원장(`live_context_*`)이 이미 같은 DB 라
-    새로 생기는 실패 모드도 아닙니다.
-    """
+    """세 축을 색인에 묻고 순위를 합칩니다. 색인 조회 실패는 그대로 올립니다."""
 
     async def node(state: LiveContextState) -> LiveContextState:
         snapshot = state[SNAPSHOT]
@@ -176,7 +159,6 @@ def _invoke_model_node(
             model,
             prompt=prompt,
             rendered=render_model_input(state[INPUT]),
-            # 인자가 정책 상수뿐입니다 — 그래서 이 스키마는 **모든 cycle 에서 같습니다.**
             schema=_output_schema(policy, phrases),
             key=cache_key(
                 "live-context", version, prompt.version, state[SNAPSHOT].note_id.to_string()

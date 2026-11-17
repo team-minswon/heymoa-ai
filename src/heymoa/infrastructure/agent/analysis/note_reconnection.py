@@ -28,7 +28,7 @@ _UNAVAILABLE = frozenset(
         FailureKind.CONNECTION,
     }
 )
-"""기다리면 답이 달라지는 갈래입니다. 출력 형식 실패는 같은 입력에 되풀이되기 쉬워 여기 없습니다."""
+"""기다리면 답이 달라질 수 있는 실패 갈래입니다."""
 
 
 class LangChainNoteReconnector:

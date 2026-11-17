@@ -1,9 +1,4 @@
-"""화면에 나간 줄에 사용자가 모르는 말이 몇 번 섞였는지 셉니다(APP-848). 내부 번호는 이름으로 바꿉니다(APP-928).
-
-1차 책임은 지시문입니다. 세는 값은 그 지시가 지켜지는지를 운영에서 보는 자리이고, 번호를 이름으로 바꾸는
-것은 지시가 어겨졌을 때의 그물입니다. 내부 말(「전사」 같은 것)은 세기만 하고 고치지 않습니다 — 문장에서
-바꿔 넣을 자리를 기계로 정할 수 없습니다.
-"""
+"""화면에 나간 줄에 사용자가 모르는 말이 몇 번 섞였는지 세고, 내부 번호를 이름으로 바꿉니다."""
 
 import re
 from collections.abc import Mapping
@@ -18,20 +13,20 @@ __all__ = [
 ]
 
 INTERNAL_TERMS = ("전사", "명제", "걸음", "홉", "후보 구간")
-"""사용자 화면에 쓰지 않는 말입니다. 화면 말은 「스크립트」·「요약」입니다(APP-848 사용자 결정)."""
+"""사용자 화면에 쓰지 않는 내부 말입니다."""
 
 _REFERENCE_NUMBER = re.compile(r"(?<![0-9A-Za-z])[NPKRED]\d+(?![0-9A-Za-z])")
 
 
 def count_reference_numbers(text: str, references: ChatReferences) -> int:
-    """번호표에 있는 근거 번호(N·P·K·R·E·D)가 몇 번 나왔나. 표에 없는 같은 꼴은 사용자가 쓴 말일 수 있어 안 셉니다."""
+    """번호표에 있는 근거 번호(N·P·K·R·E·D)가 몇 번 나왔는지 셉니다."""
     return sum(1 for found in _REFERENCE_NUMBER.findall(text) if references.resolves(found))
 
 
 def rename_reference_numbers(
     text: str, references: ChatReferences, *, kinds: Mapping[str, str] | None = None
 ) -> str:
-    """번호표에 있는 근거 번호를 화면 이름으로 바꿉니다. 「N95」·「E2E」처럼 표에 없는 꼴은 그대로 둡니다."""
+    """번호표에 있는 근거 번호를 화면 이름으로 바꿉니다. 표에 없는 꼴은 그대로 둡니다."""
 
     def swap(match: re.Match[str]) -> str:
         label = match.group(0)
@@ -64,7 +59,7 @@ _PARTICLES = (
     "씩",
     "나",
 )
-"""내부 말 뒤에 붙어도 그 말로 세는 조사입니다. 「에서는」처럼 겹쳐 붙어도 받습니다. 긴 것을 앞에 둡니다."""
+"""내부 말 뒤에 붙어도 그 말로 세는 조사입니다. 긴 것을 앞에 둡니다."""
 
 _INTERNAL_TERM = re.compile(
     r"(?<![가-힣])(?:" + "|".join(map(re.escape, INTERNAL_TERMS)) + r")([가-힣]*)"
@@ -73,12 +68,12 @@ _INTERNAL_TERM = re.compile(
 
 
 def count_internal_terms(text: str) -> int:
-    """한 낱말인 내부 말만 셉니다. 조사는 받고, 「안전사고」·「걸음마」·「전사자」처럼 다른 낱말의 일부는 안 셉니다."""
+    """한 낱말인 내부 말만 셉니다. 조사가 붙은 것은 세고, 다른 낱말의 일부는 세지 않습니다."""
     return sum(1 for rest in _INTERNAL_TERM.findall(text) if _is_particles(rest))
 
 
 def _is_particles(rest: str) -> bool:
-    """앞에서부터 가장 긴 조사를 떼어 다 떨어지나 봅니다. 되돌아가지 않아 모델 출력이 길어도 선형입니다."""
+    """앞에서부터 가장 긴 조사를 떼어 남김없이 떨어지는지 봅니다."""
     while rest:
         particle = next((each for each in _PARTICLES if rest.startswith(each)), None)
         if particle is None:

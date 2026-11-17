@@ -1,7 +1,4 @@
-"""명제 연결과 안건 사슬 그래프를 조립합니다.
-
-이전 회의와 승격 항목이 같은 후보·검증 그래프를 공유하므로 한 곳에서 조립합니다.
-"""
+"""명제 연결 그래프와 안건 사슬 그래프를 조립합니다."""
 
 import logging
 import math
@@ -166,7 +163,7 @@ def _build_link_graph(
 
 
 def _pass(state: _LinkState) -> _LinkState:
-    """후보 호출이 다 끝난 것을 기다리는 자리입니다."""
+    """후보 호출이 모두 끝나기를 기다립니다."""
     return {}
 
 
@@ -272,14 +269,14 @@ def _call_result(state: _LinkState) -> RelationCallResultDto:
 
 
 def _quietly(report_failure: _ReportFailure) -> _Quietly:
-    """호출 하나의 실패를 그 호출의 결과 없음으로 바꾸고 셉니다. 취소는 그대로 올립니다."""
+    """호출 하나의 실패를 결과 없음으로 바꾸고 셉니다. 취소는 그대로 올립니다."""
 
     async def run(call: Callable[[], Awaitable[Any]], stage: str) -> Any:
         try:
             return await call()
         except MeetingModelBlockedError:
             raise
-        except Exception as error:  # noqa: BLE001 — 호출 하나가 실패해도 나머지 연결은 냅니다.
+        except Exception as error:  # noqa: BLE001
             if translate(error).kind is FailureKind.MODERATION_BLOCKED:
                 logger.error("회의 연결 제공사 차단: stage=%s error_type=MODERATION_BLOCKED", stage)
                 raise MeetingModelBlockedError("제공사가 회의 연결을 차단했습니다.") from None
