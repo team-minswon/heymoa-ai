@@ -167,10 +167,7 @@ def _fold(note_id: str, revisions: list[FeedRevisionBody], path: str) -> NotePro
 
 
 def _unavailable(path: str, error: Exception) -> ContextUnavailableError:
-    """읽지 못한 자리를 로그에 남기고 `ContextUnavailableError` 로 좁힙니다.
-
-    예외 원문에는 전사 본문이 담길 수 있어 메시지와 로그에 싣지 않습니다.
-    """
+    """읽지 못한 자리와 예외 종류만 로그에 남기고 `ContextUnavailableError` 로 바꿉니다."""
     logger.warning(
         "서버 컨텍스트를 읽지 못했습니다: path=%s error_type=%s %s",
         path,

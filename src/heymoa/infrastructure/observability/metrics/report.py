@@ -14,7 +14,7 @@ if TYPE_CHECKING:
 __all__ = ["emit"]
 
 logger = logging.getLogger("heymoa.infrastructure.observability.metrics")
-"""턴 지표 로그의 로거입니다. 로거 이름은 운영 로그 검색에 쓰여 고정합니다."""
+"""턴 지표 로그의 로거입니다."""
 
 
 def emit(metrics: TurnMetrics) -> None:
