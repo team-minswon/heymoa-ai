@@ -1,4 +1,4 @@
-"""실행기의 단계가 어떻게 열리는가. 워커를 멈추는 순서는 `test_container.py` 가 봅니다."""
+"""실행기의 단계가 어떻게 열리는가. 워커를 멈추는 순서는 `test_workers.py` 가 봅니다."""
 
 import asyncio
 from contextlib import AsyncExitStack
@@ -8,9 +8,9 @@ from typing import Any, cast
 import pytest
 
 from heymoa.infrastructure.config.settings import RuntimeSettings
-from heymoa.infrastructure.container.lanes import Lane, LaneParts
-from heymoa.infrastructure.container.runtime import Runtime, _opening
-from heymoa.infrastructure.container.workers import WorkerSupervisor
+from heymoa.infrastructure.runtime.lanes import Lane, LaneParts
+from heymoa.infrastructure.runtime.runtime import Runtime, _opening
+from heymoa.infrastructure.runtime.workers import WorkerSupervisor
 
 
 async def test_닫을_것이_없는_단계는_비동기_단계를_끝까지_기다립니다() -> None:

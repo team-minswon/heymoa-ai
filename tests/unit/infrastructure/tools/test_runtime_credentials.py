@@ -11,10 +11,10 @@ from heymoa.application.dto.credentials import ToolCredentialsDto
 from heymoa.infrastructure.agent.chatbot.branches.direct_tools import build_branch
 from heymoa.infrastructure.agent.chatbot.state import AgentState
 from heymoa.infrastructure.rendering.data_tags import fence
-from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.tools.catalog import ToolCatalog
 from heymoa.infrastructure.tools.result import ToolResult, succeeded_with
 from heymoa.infrastructure.tools.spec import ToolSpec
+from heymoa.infrastructure.turn_context import AgentContext
 from tests.factories.chat import context
 
 

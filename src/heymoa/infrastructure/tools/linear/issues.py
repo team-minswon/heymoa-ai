@@ -16,7 +16,6 @@ from langchain_core.tools import BaseTool
 from heymoa.infrastructure.external.http import FailureError
 from heymoa.infrastructure.external.linear import CREDENTIAL, issues, options
 from heymoa.infrastructure.external.linear.client import has_more, nodes
-from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.tools.boundary import ToolReturn, external_tool
 from heymoa.infrastructure.tools.card_texts import card_text
 from heymoa.infrastructure.tools.catalog import ToolDeps
@@ -24,6 +23,7 @@ from heymoa.infrastructure.tools.heymoa.cards import BEFORE, NAMED
 from heymoa.infrastructure.tools.heymoa.names import short_name
 from heymoa.infrastructure.tools.result import failed_with, succeeded_with
 from heymoa.infrastructure.tools.spec import to_one_line
+from heymoa.infrastructure.turn_context import AgentContext
 
 __all__ = [
     "build_create_issue",

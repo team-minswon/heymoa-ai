@@ -17,7 +17,6 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from heymoa.application.policies.chat import WORKSPACE_READS_BUNDLE as READS_BUNDLE
 from heymoa.application.services.chat.chat_references import ChatReferences
-from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.server.agent_api import AgentApiError, AgentApiFailure
 from heymoa.infrastructure.tools.card_texts import card_text
 from heymoa.infrastructure.tools.catalog import ToolDeps
@@ -33,6 +32,7 @@ from heymoa.infrastructure.tools.heymoa.read_output import count_rows, render_pa
 from heymoa.infrastructure.tools.heymoa.writes import FAILURES
 from heymoa.infrastructure.tools.result import ToolResult, failed_with, succeeded_with
 from heymoa.infrastructure.tools.spec import to_one_line
+from heymoa.infrastructure.turn_context import AgentContext
 
 __all__ = ["READS", "READS_BUNDLE", "ReadOp", "build_read", "summarize_read"]
 

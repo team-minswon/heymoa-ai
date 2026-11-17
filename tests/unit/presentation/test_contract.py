@@ -16,7 +16,7 @@ import pytest
 from fastapi import FastAPI
 from pydantic import BaseModel
 
-from heymoa.infrastructure.container import Settings
+from heymoa.infrastructure.runtime import Settings
 from heymoa.infrastructure.server.schemas.meeting_callback import MeetingAnalysisCallback
 from heymoa.main import build
 from heymoa.presentation.schemas.meeting_analysis import CreateMeetingAnalysisRequest

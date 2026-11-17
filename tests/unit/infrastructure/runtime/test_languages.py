@@ -3,8 +3,8 @@
 from dataclasses import replace
 
 from heymoa.domain.value_objects.language import Language
-from heymoa.infrastructure.container.shared import policy_languages as _policy_languages
 from heymoa.infrastructure.policies.loading import load_policies
+from heymoa.infrastructure.runtime.shared import policy_languages as _policy_languages
 
 
 def test_주입한_예산을_영어에서도_그대로_사용합니다() -> None:

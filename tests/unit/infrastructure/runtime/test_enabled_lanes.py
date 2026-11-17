@@ -13,13 +13,13 @@ from heymoa.infrastructure.config.settings import (
     LiveSettings,
     RuntimeSettings,
 )
-from heymoa.infrastructure.container.config import Settings
+from heymoa.infrastructure.runtime.config import Settings
 
 LANE_MODULES = {
-    "chat": "heymoa.infrastructure.container.lanes.chat",
-    "meeting_analysis": "heymoa.infrastructure.container.lanes.meeting_analysis",
-    "live": "heymoa.infrastructure.container.lanes.live",
-    "deletion": "heymoa.infrastructure.container.lanes.deletion",
+    "chat": "heymoa.infrastructure.runtime.lanes.chat",
+    "meeting_analysis": "heymoa.infrastructure.runtime.lanes.meeting_analysis",
+    "live": "heymoa.infrastructure.runtime.lanes.live",
+    "deletion": "heymoa.infrastructure.runtime.lanes.deletion",
 }
 
 

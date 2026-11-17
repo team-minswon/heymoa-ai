@@ -6,7 +6,6 @@ from typing import Any
 from langchain_core.tools import BaseTool
 
 from heymoa.application.policies.chat import RenderingLimits
-from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.tools.card_texts import card_language
 from heymoa.infrastructure.tools.catalog import ToolDeps
 from heymoa.infrastructure.tools.heymoa.befores import PREPARES
@@ -26,6 +25,7 @@ from heymoa.infrastructure.tools.heymoa.reads import (
 )
 from heymoa.infrastructure.tools.heymoa.writes import WRITES, WriteOp, build_write
 from heymoa.infrastructure.tools.spec import ToolSpec
+from heymoa.infrastructure.turn_context import AgentContext
 
 __all__ = ["READ_OPERATIONS", "tool_specs"]
 

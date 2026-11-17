@@ -36,8 +36,8 @@ from heymoa.infrastructure.agent.chatbot.tool_output import (
 )
 from heymoa.infrastructure.agent.nodes import Node
 from heymoa.infrastructure.observability import TOOL
-from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.tools.catalog import ToolCatalog, ToolDeps
+from heymoa.infrastructure.turn_context import AgentContext
 
 __all__ = ["NOT_ALLOWED", "build_tools_node"]
 

@@ -30,7 +30,7 @@ from heymoa.infrastructure.agent.chatbot.state import MESSAGES, TURN_CONTENT
 from heymoa.infrastructure.llm.prompts import StaticPrompts
 from heymoa.infrastructure.llm.template import Sections
 from heymoa.infrastructure.observability import CHAT, TurnMetrics
-from heymoa.infrastructure.runtime import AgentContext
+from heymoa.infrastructure.turn_context import AgentContext
 from tests.factories.chat import turn_reads
 from tests.factories.policies import PHRASES, RENDERING
 

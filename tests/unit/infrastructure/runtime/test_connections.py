@@ -16,9 +16,9 @@ from heymoa.infrastructure.connections import (
     server,
     valkey,
 )
-from heymoa.infrastructure.container import connections as module
-from heymoa.infrastructure.container.config import Settings
 from heymoa.infrastructure.policies.loading import load_policies
+from heymoa.infrastructure.runtime import connections as module
+from heymoa.infrastructure.runtime.config import Settings
 
 POLICIES = load_policies()
 

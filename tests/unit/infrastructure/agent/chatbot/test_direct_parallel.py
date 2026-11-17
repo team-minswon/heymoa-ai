@@ -25,10 +25,10 @@ from heymoa.infrastructure.agent.chatbot.state import AgentState
 from heymoa.infrastructure.agent.chatbot.tool_output import UNAVAILABLE
 from heymoa.infrastructure.observability import CHAT, TOOL, TurnMetrics
 from heymoa.infrastructure.rendering.data_tags import fence, notice
-from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.tools.catalog import ToolCatalog
 from heymoa.infrastructure.tools.result import ToolResult, failed_with, succeeded_with
 from heymoa.infrastructure.tools.spec import ToolSpec
+from heymoa.infrastructure.turn_context import AgentContext
 from tests.factories.chat import turn_reads
 from tests.factories.policies import RENDERING
 

@@ -15,8 +15,8 @@ from heymoa.infrastructure.agent.nodes import Node
 from heymoa.infrastructure.llm.prompts import PromptSource, call_linked
 from heymoa.infrastructure.llm.template import assemble
 from heymoa.infrastructure.observability import ASSEMBLE, CONTEXT_FETCH, MODEL
-from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.tools.catalog import ToolCatalog, ToolDeps
+from heymoa.infrastructure.turn_context import AgentContext
 
 __all__ = ["build_model_node"]
 

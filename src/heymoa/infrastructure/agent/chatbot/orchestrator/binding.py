@@ -14,7 +14,7 @@ from heymoa.application.policies.chat import ExplorerSpec, ResolvedProfile
 from heymoa.infrastructure.agent.chatbot.branches.handoff import tool
 from heymoa.infrastructure.agent.chatbot.tool_texts import bindable
 from heymoa.infrastructure.rendering.data_tags import fence
-from heymoa.infrastructure.runtime import AgentContext
+from heymoa.infrastructure.turn_context import AgentContext
 
 __all__ = ["INTEGRATIONS", "Binding"]
 

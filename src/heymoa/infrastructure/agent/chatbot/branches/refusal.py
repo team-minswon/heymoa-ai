@@ -18,7 +18,7 @@ from heymoa.infrastructure.agent.chatbot.orchestrator.branch import Branch, Tool
 from heymoa.infrastructure.agent.chatbot.state import MESSAGES, AgentState
 from heymoa.infrastructure.agent.chatbot.tool_output import refuse_call
 from heymoa.infrastructure.agent.nodes import Node
-from heymoa.infrastructure.runtime import AgentContext
+from heymoa.infrastructure.turn_context import AgentContext
 
 __all__ = ["NODE", "TOOL_LIST", "Body", "build_branch", "refusal_body"]
 

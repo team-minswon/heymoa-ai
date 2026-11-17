@@ -19,9 +19,9 @@ from heymoa.infrastructure.config.settings import (
     StreamSettings,
 )
 from heymoa.infrastructure.connections.judge import build_judge_client
-from heymoa.infrastructure.container.config import Settings
-from heymoa.infrastructure.container.lanes.live import live_dispatch
 from heymoa.infrastructure.policies.loading import load_policies
+from heymoa.infrastructure.runtime.config import Settings
+from heymoa.infrastructure.runtime.lanes.live import live_dispatch
 from tests.doubles.database import database_for, registry_for
 
 _DATABASE = database_for("postgresql+psycopg://x:y@localhost:5432/z")

@@ -34,8 +34,8 @@ from heymoa.infrastructure.agent.chatbot.state import (
 )
 from heymoa.infrastructure.agent.chatbot.tool_output import refuse_call
 from heymoa.infrastructure.rendering.data_tags import fence
-from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.tools.plan import WRITE_PLAN, Plan
+from heymoa.infrastructure.turn_context import AgentContext
 
 __all__ = ["DISPATCH", "NODE", "build_branch", "worker_node"]
 

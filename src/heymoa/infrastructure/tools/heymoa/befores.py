@@ -8,8 +8,8 @@ import logging
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 from typing import Any
 
-from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.server.agent_api import AgentApi, AgentApiError
+from heymoa.infrastructure.turn_context import AgentContext
 
 __all__ = ["PREPARES"]
 

@@ -108,7 +108,7 @@ class LlmSettings(EnvSettings):
         json_schema_extra=REQUIRED_IN_PROD,
         description="채팅·임베딩이 함께 나가는 주소입니다. 한 주소가 세 표면을 다 갖습니다.",
     )
-    """**비면 조립이 기동을 막습니다** (`container/adapters.py`). 모델 이름이 게이트웨이
+    """**비면 조립이 기동을 막습니다** (`runtime/adapters.py`). 모델 이름이 게이트웨이
     slug 라 다른 주소로는 안 통합니다."""
 
 

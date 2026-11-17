@@ -26,10 +26,10 @@ from heymoa.infrastructure.agent.chatbot.tool_output import (
 )
 from heymoa.infrastructure.agent.nodes import Node
 from heymoa.infrastructure.observability import TOOL
-from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.tools import transcripts
 from heymoa.infrastructure.tools.catalog import ToolCatalog
 from heymoa.infrastructure.tools.result import ToolResult
+from heymoa.infrastructure.turn_context import AgentContext
 
 __all__ = ["HOP_DEPTH", "NOT_BOUND", "STILL_UNAVAILABLE", "build_tools_node", "is_unavailable"]
 

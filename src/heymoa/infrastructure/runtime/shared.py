@@ -19,14 +19,6 @@ from heymoa.application.services.project_analysis.project_index_sync_service imp
 )
 from heymoa.application.services.prompt_version_service import PromptVersionService
 from heymoa.domain.value_objects.language import Language
-from heymoa.infrastructure.container.adapters import (
-    build_index,
-    build_prompts,
-    build_proposal_search,
-    build_search,
-)
-from heymoa.infrastructure.container.config import Settings
-from heymoa.infrastructure.container.connections import Connections
 from heymoa.infrastructure.injection import Registry
 from heymoa.infrastructure.llm.call_recorder import ModelCallRecorder
 from heymoa.infrastructure.llm.cost_tap import CostLedger
@@ -50,6 +42,14 @@ from heymoa.infrastructure.persistence.prompts.prompt_version_dao import PromptV
 from heymoa.infrastructure.persistence.search import MeetingRecordDao, ProjectKnowledgeDao
 from heymoa.infrastructure.persistence.search.transcript_index_dao import TranscriptIndexDao
 from heymoa.infrastructure.policies.loading import Policies, load_languages
+from heymoa.infrastructure.runtime.adapters import (
+    build_index,
+    build_prompts,
+    build_proposal_search,
+    build_search,
+)
+from heymoa.infrastructure.runtime.config import Settings
+from heymoa.infrastructure.runtime.connections import Connections
 from heymoa.infrastructure.server.meeting_records import HttpMeetingRecords
 from heymoa.infrastructure.server.project_knowledge import HttpProjectKnowledge
 from heymoa.infrastructure.workers.loop_lag import LoopLagMonitor

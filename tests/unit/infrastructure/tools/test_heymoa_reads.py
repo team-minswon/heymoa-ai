@@ -13,13 +13,13 @@ from heymoa.application.dto.project_analysis.input import ApprovedReferenceDto
 from heymoa.application.identifiers.tsid import parse_tsid
 from heymoa.application.services.chat.chat_references import KnowledgeHandle, ProposalHandle
 from heymoa.infrastructure.agent.chatbot.state import PROVIDER_MESSAGES, ProviderState
-from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.server.agent_api import AgentApi
 from heymoa.infrastructure.tools import default_catalog
 from heymoa.infrastructure.tools.heymoa import tool_specs
 from heymoa.infrastructure.tools.heymoa.query_reads import QUERIES
 from heymoa.infrastructure.tools.heymoa.reads import UNKNOWN_REFERENCE
 from heymoa.infrastructure.tools.result import ToolResult
+from heymoa.infrastructure.turn_context import AgentContext
 from tests.factories.chat import WORKSPACE_ID, context
 from tests.factories.policies import RENDERING, tool_deps
 

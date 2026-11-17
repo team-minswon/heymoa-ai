@@ -14,11 +14,11 @@ from heymoa.application.services.chat.chat_references import ChatReferences
 from heymoa.application.services.failure_sites import failure_where
 from heymoa.domain.exceptions import ContextUnavailableError
 from heymoa.infrastructure.rendering import notes
-from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.tools.card_texts import card_text
 from heymoa.infrastructure.tools.catalog import ToolDeps
 from heymoa.infrastructure.tools.result import ToolResult, failed_with, succeeded_with
 from heymoa.infrastructure.tools.spec import ToolSpec
+from heymoa.infrastructure.turn_context import AgentContext
 
 __all__ = ["tool_specs"]
 

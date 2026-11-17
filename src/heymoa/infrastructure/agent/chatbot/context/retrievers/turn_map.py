@@ -42,7 +42,7 @@ from heymoa.infrastructure.agent.chatbot.context.retrievers.base import (
 from heymoa.infrastructure.llm.template import Sections
 from heymoa.infrastructure.rendering import notes, project_knowledge
 from heymoa.infrastructure.rendering.data_tags import fence
-from heymoa.infrastructure.runtime import AgentContext
+from heymoa.infrastructure.turn_context import AgentContext
 
 __all__ = ["TurnMap"]
 

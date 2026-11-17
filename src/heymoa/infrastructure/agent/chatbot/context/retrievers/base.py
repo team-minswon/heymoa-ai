@@ -10,7 +10,7 @@
 from abc import ABC, abstractmethod
 
 from heymoa.infrastructure.llm.template import Sections
-from heymoa.infrastructure.runtime import AgentContext
+from heymoa.infrastructure.turn_context import AgentContext
 
 __all__ = ["KNOWLEDGE", "NOTES", "PROJECTS", "SCOPE", "Retriever"]
 

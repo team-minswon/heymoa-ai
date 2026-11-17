@@ -16,8 +16,8 @@ from heymoa.infrastructure.agent.chatbot.state import (
     ProviderState,
 )
 from heymoa.infrastructure.agent.nodes import Node
-from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.tools.catalog import ToolCatalog, ToolDeps
+from heymoa.infrastructure.turn_context import AgentContext
 
 __all__ = ["build_prepare_node"]
 

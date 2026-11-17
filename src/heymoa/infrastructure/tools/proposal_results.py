@@ -6,10 +6,10 @@ from itertools import groupby
 from heymoa.application.dto.notes import NoteProposalDto, WorkspaceNotesDto
 from heymoa.application.interfaces.proposal_search import FoundProposalDto
 from heymoa.infrastructure.rendering import proposals
-from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.server.agent_api import AgentApi, AgentApiError
 from heymoa.infrastructure.server.schemas.proposal_candidates import ProposalCandidatesBody
 from heymoa.infrastructure.tools.result import ToolResult, failed_with, succeeded_with
+from heymoa.infrastructure.turn_context import AgentContext
 
 __all__ = ["render_found"]
 

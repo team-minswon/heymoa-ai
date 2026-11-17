@@ -26,7 +26,7 @@ from heymoa.infrastructure.agent.chatbot.branches.refusal import build_branch, r
 from heymoa.infrastructure.agent.chatbot.state import MESSAGES, AgentState
 from heymoa.infrastructure.observability import CHAT, TurnMetrics
 from heymoa.infrastructure.rendering.data_tags import NOTICE_TAG
-from heymoa.infrastructure.runtime import AgentContext
+from heymoa.infrastructure.turn_context import AgentContext
 from tests.factories.chat import turn_reads
 
 KNOWN = ("transcripts_search", "notes_read")

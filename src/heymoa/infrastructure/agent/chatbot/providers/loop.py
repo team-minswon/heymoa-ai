@@ -19,8 +19,8 @@ from heymoa.infrastructure.agent.chatbot.providers.nodes.prepare import build_pr
 from heymoa.infrastructure.agent.chatbot.providers.nodes.tools import build_tools_node
 from heymoa.infrastructure.agent.chatbot.state import ProviderState
 from heymoa.infrastructure.llm.prompts import PromptSource
-from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.tools.catalog import ToolCatalog, ToolDeps
+from heymoa.infrastructure.turn_context import AgentContext
 
 __all__ = ["ProviderGraph", "build_provider_loop"]
 

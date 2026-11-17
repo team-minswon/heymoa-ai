@@ -14,10 +14,10 @@ from heymoa.domain.exceptions import ContextUnavailableError
 from heymoa.infrastructure.agent.chatbot.context.retrievers.turn_map import TurnMap
 from heymoa.infrastructure.agent.chatbot.state import AgentState
 from heymoa.infrastructure.policies.loading import load_policies
-from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.server.context_source import HttpContextSource
 from heymoa.infrastructure.tools import default_catalog
 from heymoa.infrastructure.tools.result import ToolResult
+from heymoa.infrastructure.turn_context import AgentContext
 from tests.factories.chat import NOTE_ID, context, turn, turn_reads
 from tests.factories.policies import PHRASES, RENDERING, tool_deps
 

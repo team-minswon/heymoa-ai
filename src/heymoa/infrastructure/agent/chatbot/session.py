@@ -46,7 +46,7 @@ from heymoa.infrastructure.agent.chatbot.state import (
 )
 from heymoa.infrastructure.agent.chatbot.stream.events import MODES, GraphEvents
 from heymoa.infrastructure.observability import ERROR, OK
-from heymoa.infrastructure.runtime import AgentContext
+from heymoa.infrastructure.turn_context import AgentContext
 
 __all__ = ["GraphSession", "asked_at_of", "to_approval_request"]
 

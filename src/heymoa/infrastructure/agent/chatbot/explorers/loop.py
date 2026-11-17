@@ -33,8 +33,8 @@ from heymoa.infrastructure.agent.chatbot.tool_output import refuse_call
 from heymoa.infrastructure.agent.nodes import Node
 from heymoa.infrastructure.llm.prompts import PromptSource
 from heymoa.infrastructure.rendering.data_tags import neutralize
-from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.tools.catalog import ToolCatalog
+from heymoa.infrastructure.turn_context import AgentContext
 
 __all__ = ["MODEL", "ExplorerLoop", "build_explorer_loop"]
 

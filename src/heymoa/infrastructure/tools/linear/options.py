@@ -10,11 +10,11 @@ from langchain.tools import ToolRuntime
 from langchain_core.tools import BaseTool
 
 from heymoa.infrastructure.external.linear import CREDENTIAL, options
-from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.tools.boundary import ToolReturn, external_tool
 from heymoa.infrastructure.tools.card_texts import card_text
 from heymoa.infrastructure.tools.catalog import ToolDeps
 from heymoa.infrastructure.tools.result import succeeded_with
+from heymoa.infrastructure.turn_context import AgentContext
 
 __all__ = ["build_list_team_options", "build_list_teams"]
 

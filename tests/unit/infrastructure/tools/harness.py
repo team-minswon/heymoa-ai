@@ -12,9 +12,9 @@ import httpx
 from langchain.tools import ToolRuntime
 from langchain_core.tools import BaseTool
 
-from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.tools.catalog import ToolDeps
 from heymoa.infrastructure.tools.result import ToolResult
+from heymoa.infrastructure.turn_context import AgentContext
 from tests.factories.chat import context, token_for
 from tests.factories.policies import tool_deps, transport
 

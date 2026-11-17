@@ -12,9 +12,9 @@ from langgraph.prebuilt import ToolNode
 
 from heymoa.application.dto.turn_events import ToolFinished, TurnFinished
 from heymoa.infrastructure.agent.chatbot.state import PROVIDER_MESSAGES, ProviderState
-from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.server.agent_api import AgentApi
 from heymoa.infrastructure.tools.web import build_web_search
+from heymoa.infrastructure.turn_context import AgentContext
 from tests.factories.chat import context
 from tests.factories.policies import tool_deps
 from tests.unit.infrastructure.agent.chatbot.test_web_search_tool import (

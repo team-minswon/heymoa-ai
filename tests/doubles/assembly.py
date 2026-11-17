@@ -17,7 +17,6 @@ from heymoa.application.services.chat.chat_message_service import ChatMessageSer
 from heymoa.application.services.chat.turn_run_service import TurnRunService
 from heymoa.application.services.prompt_version_service import PromptVersionService
 from heymoa.infrastructure.agent.chatbot.runner import build_chat_runner
-from heymoa.infrastructure.container.workers import WorkerSupervisor
 from heymoa.infrastructure.llm.prompts import StaticPrompts
 from heymoa.infrastructure.llm.registry import ModelRegistry
 from heymoa.infrastructure.observability.database import OtelTransactionMetrics
@@ -36,6 +35,7 @@ from heymoa.infrastructure.persistence.valkey.turn_lock import ValkeyTurnLock
 from heymoa.infrastructure.persistence.valkey.turn_stream import ValkeyTurnStream
 from heymoa.infrastructure.policies.loading import load_policies
 from heymoa.infrastructure.policies.retrieval import TRANSCRIPT_SEARCH
+from heymoa.infrastructure.runtime.workers import WorkerSupervisor
 from heymoa.infrastructure.server import INTERNAL_TOKEN_HEADER
 from heymoa.presentation.app import create_app
 from heymoa.presentation.app_state import AppState

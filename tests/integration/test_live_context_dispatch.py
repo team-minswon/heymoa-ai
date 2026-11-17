@@ -13,10 +13,10 @@ from heymoa.infrastructure.config.settings import (
     ServerSettings,
     StreamSettings,
 )
-from heymoa.infrastructure.container.config import Settings
-from heymoa.infrastructure.container.lanes.live import live_dispatch
 from heymoa.infrastructure.llm.tokenizer import TiktokenCodec
 from heymoa.infrastructure.policies.loading import load_policies
+from heymoa.infrastructure.runtime.config import Settings
+from heymoa.infrastructure.runtime.lanes.live import live_dispatch
 from tests.doubles.database import database_for, registry_for
 
 SETTINGS = Settings(
