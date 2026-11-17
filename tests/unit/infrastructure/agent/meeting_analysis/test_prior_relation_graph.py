@@ -69,7 +69,7 @@ async def test_실제_후보와_검증_그래프가_엄격한_관계와_이어�
     )
     stages: list[str] = []
     linker = LangGraphMeetingLinker(
-        build(model), Embedder(fails=embed_fails), POLICY, 4, stages.append
+        build(model).links, Embedder(fails=embed_fails), POLICY, 4, stages.append
     )
     result = await linker.analyze_meetings(inputs, Tsid(1))
 
@@ -99,7 +99,7 @@ async def test_실제_그래프가_글자_불일치_의미_후보를_모델에_�
     model = Model(
         {"items": [{"p": "P1", "c": "없음", "fate": "새항목", "reason": "관련이 없습니다."}]}
     )
-    linker = LangGraphMeetingLinker(build(model), Embedder(), POLICY, 4)
+    linker = LangGraphMeetingLinker(build(model).links, Embedder(), POLICY, 4)
     result = await linker.analyze_meetings(inputs, Tsid(1))
 
     assert (result.links, model.invocations) == ((), 1)

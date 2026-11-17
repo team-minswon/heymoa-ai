@@ -42,7 +42,7 @@ from heymoa.infrastructure.agent.analysis.agenda_graph import (
     LangGraphAgendaSummarizer,
 )
 from heymoa.infrastructure.agent.analysis.link_graph import LangGraphMeetingLinker
-from heymoa.infrastructure.agent.analysis.meeting import LangChainMeetingGenerator
+from heymoa.infrastructure.agent.analysis.meeting import build_meeting_models
 from heymoa.infrastructure.agent.analysis.meeting_graph import LangGraphMeetingGeneration
 from heymoa.infrastructure.agent.analysis.note_reconnection import LangChainNoteReconnector
 from heymoa.infrastructure.agent.languages import ByLanguageMeetingGeneration
@@ -238,7 +238,7 @@ def _build_generation(
 ) -> MeetingRegionGeneration:
     """안건 확정·요약·관계 생성의 연결 순서를 한 곳에서 읽도록 함께 둡니다."""
     summary = SummaryPhrases.from_phrases(policies.phrases, policies.language)
-    generator = LangChainMeetingGenerator(
+    meeting = build_meeting_models(
         policies.meeting_analysis,
         models,
         prompts,
@@ -248,7 +248,7 @@ def _build_generation(
     )
     agendas = AgendaRoute(
         LangGraphAgendaSummarizer(
-            generator,
+            meeting.prose,
             policies.meeting_analysis.agenda_summary,
             MeetingAgendaSettlement(
                 HttpNoteAgendas(server),
@@ -278,11 +278,11 @@ def _build_generation(
                 policies.meeting_analysis.readiness_wait,
             ),
             policies.meeting_analysis,
-            assignments=generator,
+            assignments=meeting.assignments,
             projects=projects,
             agendas=agendas,
             linker=LangGraphMeetingLinker(
-                generator,
+                meeting.links,
                 GatewayTextEmbedder(embeddings),
                 policies.meeting_analysis.meeting_links,
                 policies.meeting_analysis.agenda_summary.max_concurrency,

@@ -107,7 +107,7 @@ async def test_첫_회의도_안건_확정_없이_뒤_명제마다_최근_앞_�
             ]
         }
     )
-    linker = LangGraphMeetingLinker(build(model), Embedder(), POLICY, 4)
+    linker = LangGraphMeetingLinker(build(model).links, Embedder(), POLICY, 4)
     result = await linker.analyze_meetings(inputs, Tsid(90))
 
     assert [(link.source.id, link.target.id, link.fate) for link in result.links] == [

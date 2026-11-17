@@ -35,7 +35,7 @@ from heymoa.application.services.meeting_analysis.relations.assignments import (
     screen_assignments,
     select_assignment_windows,
 )
-from heymoa.infrastructure.agent.analysis.meeting import LangChainMeetingGenerator
+from heymoa.infrastructure.agent.analysis.meeting import MeetingModels
 from heymoa.infrastructure.policies.loading import load_policies
 from tests.evaluation.execution import Once
 
@@ -135,14 +135,14 @@ def _person(inputs: MeetingInputDto, assignee: MeetingAssignee | None) -> _Perso
     return {"participant": names[(assignee.kind, assignee.id)]}
 
 
-async def _screen(
-    inputs: MeetingInputDto, generator: LangChainMeetingGenerator
-) -> AssignmentScreening:
+async def _screen(inputs: MeetingInputDto, generator: MeetingModels) -> AssignmentScreening:
     windows = select_assignment_windows(inputs, load_policies().meeting_analysis.assignment_window)
-    return screen_assignments(inputs, await generator.generate_assignments(windows, Tsid(9)))
+    return screen_assignments(
+        inputs, await generator.assignments.generate_assignments(windows, Tsid(9))
+    )
 
 
-async def _judge(generator: LangChainMeetingGenerator) -> _Measurement:
+async def _judge(generator: MeetingModels) -> _Measurement:
     items: list[_Item] = []
     dropped: list[str] = []
     for case in CASES["meetings"]:
@@ -191,9 +191,7 @@ def _record(measurement: _Measurement) -> None:
     )
 
 
-async def _measured(
-    generator: LangChainMeetingGenerator, once: Once[str, _Measurement]
-) -> _Measurement:
+async def _measured(generator: MeetingModels, once: Once[str, _Measurement]) -> _Measurement:
     return await once.run("assignments", lambda: _judge(generator))
 
 
@@ -210,7 +208,7 @@ def assignment_once() -> Once[str, _Measurement]:
 
 
 async def test_틀린_확정_담당_비율이_기준선을_넘지_않습니다(
-    meeting_generator: LangChainMeetingGenerator, assignment_once: Once[str, _Measurement]
+    meeting_generator: MeetingModels, assignment_once: Once[str, _Measurement]
 ) -> None:
     measurement = await _measured(meeting_generator, assignment_once)
     wrong = [item for item in measurement.items if item.is_wrong_assignee()]
@@ -218,7 +216,7 @@ async def test_틀린_확정_담당_비율이_기준선을_넘지_않습니다(
 
 
 async def test_근거가_약한_할_일은_담당을_미정으로_남깁니다(
-    meeting_generator: LangChainMeetingGenerator, assignment_once: Once[str, _Measurement]
+    meeting_generator: MeetingModels, assignment_once: Once[str, _Measurement]
 ) -> None:
     measurement = await _measured(meeting_generator, assignment_once)
     confirmed = [
@@ -230,7 +228,7 @@ async def test_근거가_약한_할_일은_담당을_미정으로_남깁니다(
 
 
 async def test_기한이_기대한_날짜나_미정과_같습니다(
-    meeting_generator: LangChainMeetingGenerator, assignment_once: Once[str, _Measurement]
+    meeting_generator: MeetingModels, assignment_once: Once[str, _Measurement]
 ) -> None:
     measurement = await _measured(meeting_generator, assignment_once)
     missed = [
@@ -242,7 +240,7 @@ async def test_기한이_기대한_날짜나_미정과_같습니다(
 
 
 async def test_같은_입력을_다시_돌려도_담당과_기한이_같습니다(
-    meeting_generator: LangChainMeetingGenerator, assignment_once: Once[str, _Measurement]
+    meeting_generator: MeetingModels, assignment_once: Once[str, _Measurement]
 ) -> None:
     measurement = await _measured(meeting_generator, assignment_once)
     changed = [item for item in measurement.items if not item.is_consistent()]

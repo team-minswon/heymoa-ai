@@ -67,7 +67,7 @@ async def test_승격과_같은_회의의_실제_판정을_새_결과에_함께_
             }
         },
     )
-    linker = LangGraphMeetingLinker(build(model), Embedder(), POLICY, 4)
+    linker = LangGraphMeetingLinker(build(model).links, Embedder(), POLICY, 4)
     generator = Generator()
     request = replace(job, inputs=inputs, requested=frozenset({AnalysisRegion.RELATIONS}))
     results = dict(
