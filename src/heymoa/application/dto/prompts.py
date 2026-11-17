@@ -1,4 +1,4 @@
-"""프롬프트 버전과 활성화 이력입니다. 정본은 `policies/prompts/` 이고 DB 는 그 버전과 lab 후보를 쌓습니다."""
+"""프롬프트 버전과 활성화 이력입니다."""
 
 from collections.abc import Mapping, Sequence
 from contextvars import ContextVar
@@ -17,7 +17,7 @@ __all__ = [
 
 
 class PromptOrigin(StrEnum):
-    """버전 본문이 어디서 왔는가입니다."""
+    """버전 본문의 출처입니다."""
 
     YML = "yml"
     LAB = "lab"
@@ -34,7 +34,7 @@ class PromptVersionDto:
 
 @dataclass(frozen=True, slots=True)
 class PromptActivationDto:
-    """활성화는 배포만 합니다. 그래서 줄마다 배포 커밋이 있습니다."""
+    """배포가 남긴 프롬프트 활성화 하나입니다."""
 
     name: str
     version: str
@@ -44,7 +44,7 @@ class PromptActivationDto:
 
 @dataclass(frozen=True, slots=True)
 class PromptCatalogDto:
-    """조회 한 번에 돌려주는 전부입니다. 응답에 어느 본문을 실을지는 표면이 정합니다."""
+    """프롬프트 조회 한 번에 돌려주는 활성 버전, 전체 버전, 활성화 이력입니다."""
 
     active: Mapping[str, PromptVersionDto]
     versions: Sequence[PromptVersionDto]
@@ -54,7 +54,4 @@ class PromptCatalogDto:
 PINNED_PROMPT_VERSIONS: ContextVar[Mapping[str, str]] = ContextVar(
     "pinned_prompt_versions", default=MappingProxyType({})
 )
-"""실행 하나가 지정한 `{이름: 버전}` 입니다. 지정하지 않은 이름은 활성 버전을 씁니다.
-
-태스크마다 문맥이 복사되므로 지정한 실행만 그 버전으로 돕니다. 넣는 쪽은 배치 실행(APP-1084)입니다.
-"""
+"""실행 하나가 지정한 `{이름: 버전}` 입니다. 지정하지 않은 이름은 활성 버전을 씁니다."""

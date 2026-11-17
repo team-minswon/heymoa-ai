@@ -1,4 +1,4 @@
-"""회의록 항목 색인이 server 에서 읽고 저장소에 쓰는 값입니다 (APP-1462)."""
+"""회의록 항목 색인이 server 에서 읽고 저장소에 쓰는 값입니다."""
 
 from dataclasses import dataclass
 
@@ -41,10 +41,7 @@ class MeetingRecordChangesReadDto:
 
 @dataclass(frozen=True, slots=True)
 class MeetingRecordChangesDto:
-    """`since` 뒤로 승인된 회의록 항목과 응답 시점의 승인 버전입니다. `cursor` 가 있으면 더 남았습니다.
-
-    회의록 항목은 노트 삭제로만 사라지므로 끝난 항목이 없습니다.
-    """
+    """`since` 뒤로 승인된 회의록 항목과 응답 시점의 승인 버전입니다. `cursor` 가 있으면 더 남았습니다."""
 
     approval_version: int
     items: tuple[MeetingRecordItemDto, ...]
@@ -59,7 +56,7 @@ class MeetingRecordChangesDto:
 
 @dataclass(frozen=True, slots=True)
 class MeetingRecordScoreDto:
-    """질의 하나에 대해 항목 하나를 잰 값입니다. 임베딩이 아직 없으면 의미 축이 없습니다."""
+    """질의 하나로 항목 하나를 잰 점수입니다. 임베딩이 아직 없으면 `semantic` 이 None 입니다."""
 
     note_id: Tsid
     item_id: Tsid

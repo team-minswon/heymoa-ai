@@ -21,7 +21,7 @@ class WebSearchResult:
 
 
 class WebSearchUnavailableError(Exception):
-    """검색이 답하지 못했습니다. 부르는 쪽은 웹 없이 회의 근거로 답을 이어 갑니다."""
+    """웹 검색이 답하지 못했습니다."""
 
 
 class WebSearch(ABC):
@@ -29,8 +29,8 @@ class WebSearch(ABC):
 
     @abstractmethod
     async def search(self, query: str) -> WebSearchResult:
-        """검색어 하나로 찾고 출처를 돌려줍니다. 부르는 쪽이 검색어 검사를 마친 뒤에 부릅니다.
+        """검색어 하나로 찾아 출처를 돌려줍니다. 검색어 검사는 부르는 쪽이 먼저 합니다.
 
         Raises:
-            WebSearchUnavailableError: 호출·응답이 실패했습니다.
+            WebSearchUnavailableError: 호출이나 응답이 실패했습니다.
         """

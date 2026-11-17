@@ -1,7 +1,4 @@
-"""프로젝트 지식 색인입니다. 회의 분석의 프로젝트 대비가 후보를 고르고 도착 항목을 읽을 때 씁니다.
-
-색인 한 곳의 약속이라 한 파일에 둡니다.
-"""
+"""프로젝트 지식 색인의 port 입니다. 회의 분석이 프로젝트 항목 후보를 고르고 읽을 때 씁니다."""
 
 from dataclasses import dataclass
 from typing import Protocol
@@ -22,7 +19,7 @@ __all__ = [
 
 @dataclass(frozen=True, slots=True)
 class KnowledgeScoreDto:
-    """질의 하나에 대해 항목 하나를 잰 값입니다. 임베딩이 아직 없으면 의미 축이 없습니다."""
+    """질의 하나에 대해 항목 하나를 잰 값입니다. 임베딩이 아직 없으면 의미 축은 None 입니다."""
 
     reference: ApprovedReferenceDto
     surface: float
@@ -31,7 +28,7 @@ class KnowledgeScoreDto:
 
 @dataclass(frozen=True, slots=True)
 class ScoreFloorDto:
-    """어느 축으로든 이 값 이상이어야 후보 순위에 오릅니다. 의미 축이 없는 항목은 표면 축으로만 봅니다."""
+    """후보 순위에 오를 축별 문턱입니다. 어느 축이든 문턱 이상이면 오르고, 의미 축이 없으면 표면 축만 봅니다."""
 
     surface: float
     semantic: float
@@ -46,10 +43,10 @@ class EligibleScoresDto:
 
 
 class ProjectKnowledgeRepository(Protocol):
-    """저장 실패는 `StorageError`(`application/interfaces/storage.py`)로 올립니다."""
+    """프로젝트 지식 색인을 저장하고 잽니다. 저장 실패는 `StorageError` 로 올립니다."""
 
     async def find_version(self, project_id: Tsid) -> int | None:
-        """색인이 따라잡은 승인 버전입니다. 한 번도 따라잡지 않았으면 None 입니다."""
+        """색인이 따라잡은 승인 버전을 돌려줍니다. 한 번도 따라잡지 않았으면 None 입니다."""
         ...
 
     async def apply_changes(
@@ -61,13 +58,15 @@ class ProjectKnowledgeRepository(Protocol):
     ) -> bool:
         """그 승인 버전의 변경분 한 쪽을 씁니다. 바뀐 항목을 덮어쓰고 끝난 항목을 지운 뒤 빈 임베딩을 채웁니다.
 
-        다른 따라잡기가 더 새 승인 버전의 쪽을 이미 쓰기 시작했으면 아무것도 쓰지 않고 거짓입니다 — 늦게 온
-        옛 쪽이 새 쪽이 지운 항목을 되살리지 못하게 합니다. 쓰기 시작한 판 표시와 쪽 쓰기는 한 트랜잭션입니다.
-        같은 판 안에서 한 항목은 저장된 것과 revision 이 같거나 큰 쪽만 씁니다. revision 이 바뀐 항목만
-        임베딩을 새로 삽니다.
+        판 표시와 쪽 쓰기는 한 트랜잭션입니다. 같은 판 안에서 한 항목은 저장된 것과 revision 이 같거나 큰
+        쪽만 쓰고, revision 이 바뀐 항목만 새로 임베딩합니다.
+
+        Returns:
+            다른 따라잡기가 더 새 승인 버전의 쪽을 이미 쓰기 시작했으면 아무것도 쓰지 않고 False 입니다.
 
         Raises:
-            ValueError: 임베딩 제공자가 본문 수와 다른 수의 벡터를 돌려줬을 때. 임베딩 호출 실패도 전파합니다.
+            ValueError: 임베딩 제공자가 본문 수와 다른 수의 벡터를 돌려줬을 때입니다. 임베딩 호출 실패도
+                그대로 올립니다.
         """
         ...
 
@@ -84,24 +83,22 @@ class ProjectKnowledgeRepository(Protocol):
     async def find_scores(
         self, project_id: Tsid, queries: tuple[str, ...]
     ) -> tuple[tuple[KnowledgeScoreDto, ...], ...]:
-        """질의마다 그 프로젝트 항목 전체의 표면형·의미 축을 잽니다.
+        """질의마다 그 프로젝트 항목 전체를 표면형·의미 축에서 잽니다.
 
-        결과는 질의 순서이고 한 질의 안은 항목 id 순입니다.
+        결과는 질의 순서이고, 한 질의 안에서는 항목 id 순입니다.
 
         Raises:
-            SearchUnavailableError: 질의를 임베딩하지 못했거나 색인을 읽지 못했을 때.
+            SearchUnavailableError: 질의를 임베딩하지 못했거나 색인을 읽지 못했을 때입니다.
         """
         ...
 
     async def find_eligible_scores(
         self, project_id: Tsid, proposals: tuple[MeetingProposalDto, ...], floor: ScoreFloorDto
     ) -> EligibleScoresDto:
-        """회의 명제마다 `measure_axes` 와 같은 값을 재되 `floor` 를 넘은 축만 돌려줍니다.
+        """회의 명제마다 `find_scores` 와 같은 값을 재되 `floor` 를 넘은 축만 돌려줍니다.
 
-        명제의 임베딩은 같은 명제(id·revision·문장)의 저장본이 있으면 다시 사지 않습니다.
-
-        문턱 아래 쌍을 색인 밖으로 꺼내지 않으려는 것입니다. 결과 순서는 `find_scores` 와 같고, 임베딩 호출
-        실패는 그대로 전파합니다.
+        명제의 임베딩은 같은 명제(id·revision·문장)의 저장본이 있으면 다시 받지 않습니다. 결과 순서는
+        `find_scores` 와 같고, 임베딩 호출 실패는 그대로 올립니다.
         """
         ...
 
@@ -112,11 +109,14 @@ class ProjectIndexCatchUp(Protocol):
     ) -> None:
         """색인을 서버의 현재 승인 버전으로 따라잡습니다.
 
-        `expected_version` 은 요청이 알려 준 버전입니다. 색인이 이미 그 버전 이상이면 서버를 읽지 않습니다.
-        아니면 색인 버전 뒤로 바뀐 것만 읽어 덮어쓰고, 다 쓴 뒤에 마지막 쪽의 승인 버전을 기록합니다.
+        색인이 이미 `expected_version` 이상이면 서버를 읽지 않습니다. 아니면 색인 버전 뒤로 바뀐 것만 읽어
+        덮어쓰고, 다 쓴 뒤에 마지막 쪽의 승인 버전을 기록합니다.
+
+        Args:
+            expected_version: 요청이 알려 준 승인 버전입니다.
 
         Raises:
-            KnowledgeReadError: 서버가 읽어 주지 못할 때. 그때는 승인 버전을 올리지 않습니다. 이어 읽는 사이의
-                판 충돌이 상한만큼 이어지면 UNAVAILABLE 입니다.
+            KnowledgeReadError: 서버가 읽어 주지 못했을 때입니다. 승인 버전은 올리지 않습니다. 이어 읽는
+                사이의 판 충돌이 상한만큼 이어지면 UNAVAILABLE 입니다.
         """
         ...

@@ -31,7 +31,6 @@ __all__ = [
 ]
 
 
-# 같은 읽기의 원본을 구성하는 값들입니다. 전체 참조 검사는 MeetingInput에서 합니다.
 @dataclass(frozen=True, slots=True)
 class ProposalReferenceDto:
     id: Tsid
@@ -58,7 +57,7 @@ class MeetingProposalDto:
     citations: tuple[OriginalCitationDto, ...]
     resolves: ProposalReferenceDto | None = None
     task_status: TaskStatus | None = None
-    """연결된 실제 업무의 상태입니다. 없으면 미상이며 명제의 종료 여부와 별개입니다."""
+    """연결된 실제 업무의 상태입니다. None 이면 알 수 없고, 명제의 종료 여부와는 별개입니다."""
 
     def __post_init__(self) -> None:
         if not self.content.strip():
@@ -86,7 +85,7 @@ class MeetingUtteranceDto:
     text: str
     speaker_id: str | None
     started_at_ms: int | None = None
-    """회의 분석 입력이면 반드시 있습니다. 행동 맥락 조회의 발화는 시각을 받지 않습니다."""
+    """회의 분석 입력에서는 반드시 있고, 행동 맥락 조회의 발화에는 없습니다."""
 
     def __post_init__(self) -> None:
         if self.sequence < 1 or not self.text.strip():
@@ -115,7 +114,7 @@ class MeetingParticipantDto:
 
 @dataclass(frozen=True, slots=True)
 class MeetingAgendaDto:
-    """회의 전에 사람이 정한 안건입니다. 판정의 맥락으로만 읽고 참조하지 않습니다."""
+    """회의 전에 사람이 정한 안건입니다. 판정 맥락으로만 읽고 참조하지 않습니다."""
 
     id: Tsid
     content: str
@@ -145,11 +144,11 @@ class SourceReadDto:
     meeting_ended: bool
     speakers_processed: bool
     applies: tuple[AppliedRangeDto, ...]
-    """원본과 같은 읽기에 포함된 저장 반영 순서입니다. 실행 식별자 정렬로 대신하지 않습니다."""
+    """원본과 같은 읽기에서 가져온 반영 이력입니다. 실행 식별자 순서가 아니라 저장된 반영 순서입니다."""
     speaker_source_segment_ids: tuple[Tsid, ...] | None = None
-    """실제로 매핑한 불변 전사 대상입니다. None과 빈 대상을 구분합니다."""
+    """실제로 매핑한 불변 전사 대상입니다. None 과 빈 대상은 뜻이 다릅니다."""
     apply_order_known: bool = True
-    """반영 배열의 실제 종결 순서 출처가 있는지 나타냅니다."""
+    """반영 이력의 실제 종결 순서를 알 수 있는지입니다."""
 
     def __post_init__(self) -> None:
         if self.boundary_sequence is not None and self.boundary_sequence < 0:
@@ -163,7 +162,7 @@ class SourceReadDto:
 
 @dataclass(frozen=True, slots=True)
 class MeetingInputDto:
-    """이 회의·프로젝트의 전체 원본입니다. 배열 순서가 모델용 1 기반 번호와 대응합니다."""
+    """이 회의·프로젝트의 전체 원본입니다. 배열 순서가 모델이 보는 1 기반 번호와 같습니다."""
 
     note_id: Tsid
     project_id: Tsid
@@ -172,23 +171,23 @@ class MeetingInputDto:
     utterances: tuple[MeetingUtteranceDto, ...]
     speakers: tuple[MeetingSpeakerDto, ...]
     analysis_date: date
-    """상대 기한을 계산하는 기준입니다. 서버가 회의 종료 날짜로 정해 재요청에도 바뀌지 않습니다."""
+    """상대 기한을 계산하는 기준 날짜입니다. 서버가 회의 종료 날짜로 정하므로 다시 요청해도 같습니다."""
     approval_version: int
     """충돌 판정이 읽는 프로젝트 판입니다."""
     participants: tuple[MeetingParticipantDto, ...]
     agendas: tuple[MeetingAgendaDto, ...]
     prior_notes: tuple[PriorNoteDto, ...] = ()
-    """회의 간 연결이 비교하는 앞선 노트입니다. server 가 싣지 않으면 연결 없이 예전처럼 돕니다."""
+    """회의 간 연결이 비교하는 앞선 노트입니다. 비어 있으면 회의 간 연결을 만들지 않습니다."""
 
     @property
     def current_items(self) -> tuple[MeetingProposalDto, ...]:
-        """철회하지 않은 명제입니다. 담당·기한과 프로젝트 대비는 이것들만 판정합니다."""
+        """철회하지 않은 명제입니다. 담당·기한과 프로젝트 대비는 이 명제만 판정합니다."""
         return tuple(
             item for item in self.proposals if item.close_reason is not CloseReason.RETRACTED
         )
 
     def proposal_numbers(self) -> OrdinalTable[ProposalReferenceDto]:
-        """모델이 보는 명제 번호표입니다. 렌더와 되돌리기가 같은 표를 봅니다."""
+        """모델이 보는 명제 번호표를 만듭니다. 렌더와 되돌리기가 같은 표를 씁니다."""
         return OrdinalTable(item.reference for item in self.proposals)
 
     def utterance_numbers(self) -> OrdinalTable[Tsid]:
@@ -198,7 +197,7 @@ class MeetingInputDto:
         return OrdinalTable(item.id for item in self.speakers)
 
     def to_transcript(self) -> Transcript:
-        """보조 전사 색인이 자르는 전사입니다. 끝 시각을 받지 않아 시작 시각을 끝으로도 씁니다."""
+        """보조 전사 색인이 자를 전사를 만듭니다. 끝 시각이 없어 시작 시각을 끝 시각으로도 씁니다."""
         return Transcript(
             tuple(
                 TranscriptSegmentVo(item.id, item.text, started, started)

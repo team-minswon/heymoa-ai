@@ -1,8 +1,4 @@
-"""회의 간 연결이 읽는 앞선 회의와, 판정이 내는 연결입니다.
-
-앞선 노트는 판정의 비교 대상일 뿐이라 불변식을 값 하나 안쪽으로만 둡니다. 노트를 넘는 참조가
-어긋났다고 이번 회의의 분석 전체를 거절하지 않기 위해서입니다.
-"""
+"""회의 간 연결이 읽는 앞선 회의와 판정이 내는 연결을 담습니다."""
 
 from __future__ import annotations
 
@@ -47,7 +43,7 @@ __all__ = [
 class PriorEvidenceDto:
     sequence: int
     speaker_id: str | None
-    """그 노트 안에서만 뜻이 있는 화자 라벨입니다. 노트를 넘어 같은 사람인지는 이름으로 봅니다."""
+    """그 노트 안에서만 뜻이 있는 화자 라벨입니다. 노트를 넘어 같은 사람인지는 이름으로 판단합니다."""
     text: str
 
 
@@ -91,7 +87,7 @@ class PriorNoteDto:
     started_at: datetime
     speakers: tuple[MeetingSpeakerDto, ...]
     agendas: tuple[PriorAgendaDto, ...]
-    """안건 행이 없는 옛 노트는 비어 있고, 그 노트와는 안건 이어짐만 빠집니다."""
+    """안건 행이 없는 옛 노트는 비어 있고, 그 노트와는 안건 이어짐을 판정하지 않습니다."""
     proposals: tuple[PriorProposalDto, ...]
 
 
@@ -217,7 +213,7 @@ class AgendaLinkInputDto:
     heres: tuple[AgendaLinkHereDto, ...]
     pool: tuple[AgendaSketchDto, ...]
     chains: tuple[tuple[int, ...], ...] = ()
-    """후보 풀의 0 기반 위치로 적은 알려진 사슬입니다. 오래된 단계부터 놓습니다."""
+    """후보 풀의 0 기반 위치로 적은 알려진 사슬입니다. 오래된 단계가 앞입니다."""
 
 
 @dataclass(frozen=True, slots=True)
