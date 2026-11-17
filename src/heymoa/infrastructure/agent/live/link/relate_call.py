@@ -1,6 +1,7 @@
 """실시간 관계의 후보별 검사표를 호출하고 일시 실패를 재시도합니다."""
 
 import asyncio
+import json
 import logging
 from collections.abc import Mapping
 from typing import Any
@@ -114,7 +115,7 @@ class LangChainRelationLinker:
                 raise
             metrics.outcome = OK
             metrics.mark_output()
-        parsed = response.get("parsed") if isinstance(response, dict) else None
+        parsed = _read_parsed(response) if isinstance(response, dict) else None
         if isinstance(parsed, dict):
             try:
                 parsed = RelateChecks.model_validate(parsed)
@@ -144,3 +145,53 @@ class LangChainRelationLinker:
         )
         async with asyncio.timeout(self._spec.timeout_seconds):
             return await call_linked(runnable, prompt, *messages, (), config)
+
+
+def _read_parsed(response: dict[str, Any]) -> Any:
+    """구조화 출력 결과에서 검사표로 읽을 답을 고릅니다.
+
+    phase 가 붙은 응답이면 중간 메시지를 버리고 최종 답 메시지 하나만 읽습니다.
+    phase 가 없는 응답은 구조화 파서가 읽은 값을 그대로 씁니다.
+    """
+    content = getattr(response.get("raw"), "content", None)
+    blocks = (
+        [block for block in content if isinstance(block, dict)] if isinstance(content, list) else []
+    )
+    if not any("phase" in block for block in blocks):
+        return response.get("parsed")
+    return _read_final_answer(response["raw"], blocks)
+
+
+def _read_final_answer(raw: Any, blocks: list[dict[str, Any]]) -> Any:
+    """완료된 응답의 유일한 최종 답 메시지를 JSON 으로 읽고, 못 읽으면 None 을 돌려줍니다."""
+    starts = [block for block in blocks if block.get("phase") == "final_answer"]
+    finals = _final_answer_blocks(blocks)
+    if (
+        getattr(raw, "response_metadata", {}).get("status") != "completed"
+        or any(block.get("type") == "refusal" for block in blocks)
+        or len({block.get("id") or block.get("index") for block in starts}) != 1
+        or any(block.get("type") != "text" for block in finals)
+    ):
+        return None
+    try:
+        return json.loads("".join(block["text"] for block in finals))
+    except (json.JSONDecodeError, KeyError, TypeError):
+        return None
+
+
+def _final_answer_blocks(blocks: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """최종 답 메시지에 속한 블록을 순서대로 모읍니다.
+
+    스트리밍에서는 메시지의 첫 블록에만 phase 가 붙으므로, 뒤 블록은 같은 메시지 id 일 때
+    앞 블록의 phase 를 이어받습니다.
+    """
+    finals: list[dict[str, Any]] = []
+    phase, owner = None, None
+    for block in blocks:
+        if "phase" in block:
+            phase, owner = block["phase"], block.get("id")
+        elif block.get("id") != owner:
+            phase = None
+        if phase == "final_answer":
+            finals.append(block)
+    return finals
