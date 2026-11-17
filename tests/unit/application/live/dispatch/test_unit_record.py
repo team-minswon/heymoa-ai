@@ -170,3 +170,22 @@ async def test_회수_뒤_구간을_못_읽어도_시도는_처리로_닫고_실
         AttemptStatus.PROCESSED,
         "RuntimeError",
     )
+
+
+async def test_회수_뒤_구간_읽기가_늦으면_상한에서_끊고_시도를_닫습니다() -> None:
+    class _SlowRuns(_ScriptedRuns):
+        async def load_batch_snapshot(
+            self, note_id: Tsid, *, from_sequence: int, to_sequence: int
+        ) -> LiveSnapshotDto:
+            await anyio.sleep(60)
+            raise AssertionError("상한에서 끊겨야 합니다")
+
+    runs = _SlowRuns(recoveries=[ApplyResultDto(ApplyStatus.APPLIED)])
+
+    with anyio.fail_after(5):
+        report = await _service(runs=runs, repository=_open_attempt_repository()).tick()
+
+    assert (report.notes[0].attempt_status, report.notes[0].unit_record_error_type) == (
+        AttemptStatus.PROCESSED,
+        "TimeoutError",
+    )

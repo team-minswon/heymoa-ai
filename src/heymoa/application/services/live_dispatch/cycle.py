@@ -356,15 +356,18 @@ class AttemptExecutor:
     async def _record_recovered_batch(self, attempt: AttemptDto) -> str | None:
         """회수로 적용을 확인한 구간을 server 에서 다시 읽어 표준 단위로 남깁니다.
 
+        읽기와 기록에 각각 `unit_record_seconds` 상한을 겁니다.
+
         Returns:
             읽기나 기록이 실패했으면 그 예외 유형, 아니면 `None` 입니다.
         """
         try:
-            snapshot = await self._runs.load_batch_snapshot(
-                attempt.note_id,
-                from_sequence=attempt.from_sequence,
-                to_sequence=attempt.to_sequence,
-            )
+            with anyio.fail_after(self._lane.unit_record_seconds):
+                snapshot = await self._runs.load_batch_snapshot(
+                    attempt.note_id,
+                    from_sequence=attempt.from_sequence,
+                    to_sequence=attempt.to_sequence,
+                )
         except Exception as error:  # noqa: BLE001
             return _name(error)
         return await self._record_batch(snapshot, attempt)
