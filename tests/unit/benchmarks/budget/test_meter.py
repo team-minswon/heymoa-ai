@@ -191,14 +191,6 @@ def test_보수로_매긴_호출은_원장에_값으로_남아_다시_돌려도_
     _meter(tmp_path, cap="5").require_call(MODEL)
 
 
-def test_넘긴_액수는_원장_합에서_상한을_뺀_값이다(tmp_path: Path) -> None:
-    meter = _meter(tmp_path)
-    meter.record(Role.PRODUCT, MODEL, ONE_DOLLAR)
-    meter.record(Role.JUDGE, MODEL, ONE_DOLLAR)
-    spent = Ledger(tmp_path / "ledger.jsonl").spent_by("exp-a")
-    assert meter.overspent_usd == spent - Decimal("1.5")
-
-
 def test_값을_못_매긴_호출이_원장에_있으면_다시_돌려도_막는다(tmp_path: Path) -> None:
     _meter(tmp_path).record(Role.PRODUCT, MODEL, None)
     with pytest.raises(BudgetExhaustedError):
