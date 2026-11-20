@@ -76,13 +76,14 @@ async def _grade_twice(
     language: Language = Language.KO,
     times: int = 2,
     rubric: str = "meeting-summary",
+    settings: LlmSettings = GATEWAY,
 ) -> list[Judgment]:
     judgments = []
     calls = calls_for(mode, gateway)
     async with open_judge_http(tmp_path / "cassettes", meter, calls, Touched()) as client:
         judge = build_decisions_judge(
             client,
-            GATEWAY,
+            settings,
             JudgeSettings(model=MODEL, timeout_seconds=5),
             load_rubric(rubric, language),
             load_judge_text(language),
@@ -212,3 +213,12 @@ async def test_게이트웨이_원점의_결정_경로로_키를_싣고_나간�
         "https://gateway.test/api/alpha/decisions",
         "Bearer k",
     )
+
+
+async def test_게이트웨이_주소가_없어도_녹음을_재생한다(tmp_path: Path) -> None:
+    gateway = _Gateway(_answer(4.0))
+    await _grade_twice(tmp_path, gateway, Mode.RECORD, _meter(tmp_path), times=1)
+    unset = LlmSettings(LLM_API_KEY="", GATEWAY_BASE_URL="")
+    meter = _meter(tmp_path, billed=False)
+    replayed = await _grade_twice(tmp_path, gateway, Mode.REPLAY, meter, times=1, settings=unset)
+    assert replayed[0].grade == 5

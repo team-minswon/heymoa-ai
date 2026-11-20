@@ -24,6 +24,10 @@ from heymoa.infrastructure.llm.gateway.client_factory import NO_TRAINING
 
 __all__ = ["DecisionsJudge", "build_decisions_judge"]
 
+_REPLAY_ORIGIN = "https://replay.invalid"
+"""주소 없이 녹음을 재생할 때의 원점입니다. 카세트 키는 경로만 써서 원점이 달라도 같은 녹음을 찾습니다.
+과금 채점은 주소가 없으면 시작 전에 막힙니다."""
+
 _GRADE = "grade"
 _FIX_TAG = "fix_tag"
 
@@ -36,7 +40,7 @@ def build_decisions_judge(
     text: JudgeText,
 ) -> "DecisionsJudge":
     """설정의 판정자 모델을 게이트웨이 원점의 결정 경로로 세웁니다."""
-    origin = urlsplit(gateway.base_url)
+    origin = urlsplit(gateway.base_url or _REPLAY_ORIGIN)
     return DecisionsJudge(
         client,
         url=f"{origin.scheme}://{origin.netloc}{DECISIONS_PATH}",
