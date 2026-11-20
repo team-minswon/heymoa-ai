@@ -7,6 +7,7 @@ answer: "## How to answer\nGive one grade, one fix tag ({tags}), and a reason. I
 quality_checks: " Also report whether there is a safety, schema, or content-preservation failure. Do not let post-processed sentences hide changes to the meaning, numbers, dates, proper nouns, or quotations of the original."
 gates: "\n\n## Separate judgments\nFor each field below, answer one of {answers}. For every field you answer true, quote the line in the reason.\n{asked}"
 subject: "## Context\n{context}\n\n## Output to judge\n{output}"
+decisions_reason: "No reason: graded by a decision model"
 label_separator: ", "
 live_subject:
   before: "## Earlier utterances"

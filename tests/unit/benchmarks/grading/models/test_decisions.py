@@ -18,7 +18,7 @@ from benchmarks.grading.models.client import open_judge_http
 from benchmarks.grading.models.decisions import build_decisions_judge
 from benchmarks.grading.models.judge import Subject
 from benchmarks.grading.models.judge_text import load_judge_text
-from benchmarks.grading.models.rubric import load_rubric
+from benchmarks.grading.models.rubric import Judgment, load_rubric
 from benchmarks.settings import JudgeSettings
 from heymoa.domain.value_objects.language import Language
 
@@ -68,25 +68,39 @@ def _meter(tmp_path: Path, *, billed: bool = True) -> Meter:
     return Meter("exp-a", sequence=1, budget=budget)
 
 
-async def _grade_twice(tmp_path: Path, gateway: _Gateway, mode: Mode, meter: Meter) -> list[int]:
-    grades = []
+async def _grade_twice(
+    tmp_path: Path,
+    gateway: _Gateway,
+    mode: Mode,
+    meter: Meter,
+    language: Language = Language.KO,
+) -> list[Judgment]:
+    judgments = []
     calls = calls_for(mode, gateway)
     async with open_judge_http(tmp_path / "cassettes", meter, calls, Touched()) as client:
         judge = build_decisions_judge(
             client,
             JudgeSettings(model=MODEL, timeout_seconds=5),
-            load_rubric("meeting-summary"),
-            load_judge_text(Language.KO),
+            load_rubric("meeting-summary", language),
+            load_judge_text(language),
         )
         for _ in range(2):
-            grades.append((await judge.grade(SUBJECT)).grade)
-    return grades
+            judgments.append(await judge.grade(SUBJECT))
+    return judgments
 
 
 async def test_등급은_가장_높은_확률이_아니라_기대_점수를_반올림한다(tmp_path: Path) -> None:
     """확률은 5 등급에 몰려 있어도 기대 점수 2.6(등급 3.6)이면 4 입니다."""
-    grades = await _grade_twice(tmp_path, _Gateway(_answer(2.6)), Mode.RECORD, _meter(tmp_path))
-    assert grades[0] == 4
+    judged = await _grade_twice(tmp_path, _Gateway(_answer(2.6)), Mode.RECORD, _meter(tmp_path))
+    assert judged[0].grade == 4
+
+
+async def test_영어_채점의_이유_칸은_영어_문구다(tmp_path: Path) -> None:
+    body = _answer(4.0)
+    body["answers"]["fix_tag"]["choice"] = load_judge_text(Language.EN).fix_tags["NONE"]
+    gateway = _Gateway(body)
+    judged = await _grade_twice(tmp_path, gateway, Mode.RECORD, _meter(tmp_path), Language.EN)
+    assert judged[0].reason == load_judge_text(Language.EN).decisions_reason
 
 
 async def test_기준선_다섯_줄을_등급_질문으로_싣는다(tmp_path: Path) -> None:

@@ -103,6 +103,9 @@ class JudgeText(BaseModel):
     gates: str
     subject: str
     label_separator: str
+    decisions_reason: str
+    """결정 모델 판정의 이유 칸입니다. 결정 모델은 이유를 내지 않고, 빈 문자열이면 이유를 못 받은 판정과 구분되지 않습니다."""
+
     live_subject: LiveSubjectText
     meeting_subject: MeetingSubjectText
     chat_subject: ChatSubjectText

@@ -6,6 +6,7 @@ answer: "## 답하는 법\n등급 하나, 고칠 곳 태그 하나({tags}), 이�
 quality_checks: " 안전·schema·내용 보존 실패 여부와 사용자에게 노출되는 원문에서 발견한 humanize-korean S1·S2 발생 수도 함께 냅니다. 후처리한 문장으로 원문의 의미·수치·날짜·고유명사·인용 변경을 가리지 않습니다."
 gates: "\n\n## 따로 판정할 것\n아래 칸마다 {answers} 중 하나를 냅니다. 참으로 낸 칸은 이유에 그 줄을 적습니다.\n{asked}"
 subject: "## 맥락\n{context}\n\n## 판정할 산출\n{output}"
+decisions_reason: "결정 모델 판정이라 이유가 없습니다"
 label_separator: "·"
 live_subject:
   before: "## 앞 발화"
