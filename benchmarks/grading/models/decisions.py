@@ -2,12 +2,13 @@
 
 `Judge` 와 같은 답(`Judgment`)이고 묻는 모양만 다릅니다. 등급은 `score`(자리 기준선 다섯 줄), 고칠 곳과
 루브릭이 따로 묻는 칸은 `choice` 로 묻습니다. 결정 모델은 이유를 내지 않아 이유 칸은 언어별 고정 문구(`JudgeText.decisions_reason`)입니다.
+안전·schema·내용 보존·humanize-korean 칸(`Rubric.quality_checks`)은 묻지 않아 비어 있습니다.
 
 **계측·녹음을 그대로 지납니다.** `open_judge_http` 의 클라이언트로 보내 원장·카세트·`--replay` 가 같습니다.
 """
 
 import math
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from typing import Any
 from urllib.parse import urlsplit
 
@@ -28,15 +29,18 @@ _FIX_TAG = "fix_tag"
 
 
 def build_decisions_judge(
-    client: httpx.AsyncClient, judge: JudgeSettings, rubric: Rubric, text: JudgeText
+    client: httpx.AsyncClient,
+    gateway: LlmSettings,
+    judge: JudgeSettings,
+    rubric: Rubric,
+    text: JudgeText,
 ) -> "DecisionsJudge":
     """설정의 판정자 모델을 게이트웨이 원점의 결정 경로로 세웁니다."""
-    settings = LlmSettings()
-    origin = urlsplit(settings.base_url)
+    origin = urlsplit(gateway.base_url)
     return DecisionsJudge(
         client,
         url=f"{origin.scheme}://{origin.netloc}{DECISIONS_PATH}",
-        api_key=settings.api_key.get_secret_value() or "benchmark",
+        api_key=gateway.api_key.get_secret_value(),
         judge=judge,
         questions=_questions(rubric, text),
         text=text,
@@ -80,20 +84,27 @@ class DecisionsJudge:
         )
         response.raise_for_status()
         try:
-            raw = _raw_judgment(response.json()["answers"], self._text.decisions_reason)
+            answers = response.json()["answers"]
+            raw = _raw_judgment(answers, self._questions, self._text.decisions_reason)
             return self._text.to_judgment(raw)
         except (KeyError, TypeError, ValueError) as error:
             raise JudgeError(f"판정 형식이 아닙니다: {type(error).__name__} {error}") from error
 
 
-def _raw_judgment(answers: Mapping[str, Any], reason: str) -> dict[str, Any]:
+def _raw_judgment(answers: Mapping[str, Any], asked: Iterable[str], reason: str) -> dict[str, Any]:
     """결정 답을 판정자가 라벨로 낸 답 모양으로 옮깁니다.
 
     등급은 기대 점수(0~4 + 1)를 반올림합니다. 가장 확률 높은 등급은 5 로 몰려 쓰지 않습니다.
+
+    Raises:
+        KeyError: 물은 칸의 답이 없습니다.
+        ValueError: 기대 점수가 0~4 의 수가 아닙니다.
     """
-    choices = {key: answer["choice"] for key, answer in answers.items() if key != _GRADE}
-    expected = float(answers[_GRADE]["score"]) + 1
-    return {_GRADE: math.floor(expected + 0.5), "reason": reason, **choices}
+    choices = {key: answers[key]["choice"] for key in asked if key != _GRADE}
+    score = answers[_GRADE]["score"]
+    if isinstance(score, bool) or not isinstance(score, int | float) or not 0 <= score <= 4:
+        raise ValueError(f"기대 점수가 0~4 의 수가 아닙니다: {score!r}")
+    return {_GRADE: math.floor(score + 1.5), "reason": reason, **choices}
 
 
 def _questions(rubric: Rubric, text: JudgeText) -> dict[str, Any]:

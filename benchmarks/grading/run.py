@@ -50,6 +50,7 @@ from benchmarks.report.comparison.baseline import fetch_baseline
 from benchmarks.settings import BenchmarkSettings, JudgeSource
 from benchmarks.storage.archive import ResultArchive
 from heymoa.domain.value_objects.language import Language
+from heymoa.infrastructure.config.settings import LlmSettings
 
 _UNITS_CACHE = "live-units-grade"
 _UNDERSTANDING_CACHE = "meeting-understanding-grade"
@@ -96,7 +97,7 @@ def _grader(
             _codex_run(settings), render_system(rubric, scale, text), text, rubric.gates
         )
     if settings.judge_source is JudgeSource.DECISIONS:
-        return build_decisions_judge(client, settings.judge, rubric, text)
+        return build_decisions_judge(client, LlmSettings(), settings.judge, rubric, text)
     return Judge(build_gateway_judge(client, settings.judge), rubric, scale, text)
 
 

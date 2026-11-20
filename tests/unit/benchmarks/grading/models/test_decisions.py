@@ -21,6 +21,7 @@ from benchmarks.grading.models.judge_text import load_judge_text
 from benchmarks.grading.models.rubric import Judgment, load_rubric
 from benchmarks.settings import JudgeSettings
 from heymoa.domain.value_objects.language import Language
+from heymoa.infrastructure.config.settings import LlmSettings
 
 MODEL = "typesafe/jev-1.14"
 SUBJECT = Subject("u1", "## 전사\n철수: 금요일까지 낼게요.", "철수가 금요일까지 보고서를 낸다.")
@@ -30,6 +31,7 @@ PRICING = Pricing(
     rates={MODEL: ModelRate(Decimal("0.042"), Decimal("0.042"), Decimal(0), Decimal(0))},
     fingerprint="f" * 64,
 )
+GATEWAY = LlmSettings(LLM_API_KEY="k", GATEWAY_BASE_URL="https://gateway.test/api/v1")
 
 
 def _answer(score: float, *, usage: bool = True) -> dict[str, Any]:
@@ -43,11 +45,6 @@ def _answer(score: float, *, usage: bool = True) -> dict[str, Any]:
     if usage:
         body["usage"] = {"input_tokens": 477, "output_tokens": 0, "cost": 0.00002}
     return body
-
-
-@pytest.fixture(autouse=True)
-def _gateway_url(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("GATEWAY_BASE_URL", "https://gateway.test/api/v1")
 
 
 class _Gateway:
@@ -78,14 +75,16 @@ async def _grade_twice(
     meter: Meter,
     language: Language = Language.KO,
     times: int = 2,
+    rubric: str = "meeting-summary",
 ) -> list[Judgment]:
     judgments = []
     calls = calls_for(mode, gateway)
     async with open_judge_http(tmp_path / "cassettes", meter, calls, Touched()) as client:
         judge = build_decisions_judge(
             client,
+            GATEWAY,
             JudgeSettings(model=MODEL, timeout_seconds=5),
-            load_rubric("meeting-summary", language),
+            load_rubric(rubric, language),
             load_judge_text(language),
         )
         for _ in range(times):
@@ -154,8 +153,10 @@ async def test_기대_점수의_반은_올리고_반_미만은_내린다(
     assert judged[0].grade == grade
 
 
-@pytest.mark.parametrize("score", [-1.0, 5.0])
-async def test_점수가_범위_밖이면_판정_형식이_아니다(tmp_path: Path, score: float) -> None:
+@pytest.mark.parametrize("score", [-1.0, 5.0, 4.4, -0.4, True, "2"])
+async def test_점수가_0에서_4_사이의_수가_아니면_판정_형식이_아니다(
+    tmp_path: Path, score: object
+) -> None:
     answers = {"grade": {"score": score}, "fix_tag": {"choice": "표현"}}
     with pytest.raises(JudgeError):
         await _grade_once(answers, tmp_path)
@@ -191,3 +192,23 @@ async def test_실비가_0인_응답은_원장에_0으로_남는다(tmp_path: Pa
     body["usage"]["cost"] = 0
     await _grade_twice(tmp_path, _Gateway(body), Mode.RECORD, _meter(tmp_path), times=1)
     assert Ledger(tmp_path / "ledger.jsonl").spent_by("exp-a") == Decimal(0)
+
+
+async def test_루브릭이_묻는_칸이_빠진_답은_판정_형식이_아니다(tmp_path: Path) -> None:
+    """Codex 판정자는 스키마에서 이 칸을 필수로 받습니다. 빠진 채 통과하면 그 칸이 해당 없음처럼 집계됩니다."""
+    body = _answer(4.0)
+    body["answers"]["fix_tag"]["choice"] = "없음"
+    gateway = _Gateway(body)
+    meter = _meter(tmp_path, billed=False)
+    with pytest.raises(JudgeError):
+        await _grade_twice(tmp_path, gateway, Mode.RECORD, meter, times=1, rubric="chat-turn")
+
+
+async def test_게이트웨이_원점의_결정_경로로_키를_싣고_나간다(tmp_path: Path) -> None:
+    gateway = _Gateway(_answer(4.0))
+    await _grade_twice(tmp_path, gateway, Mode.RECORD, _meter(tmp_path), times=1)
+    sent = gateway.requests[0]
+    assert (str(sent.url), sent.headers["Authorization"]) == (
+        "https://gateway.test/api/alpha/decisions",
+        "Bearer k",
+    )
