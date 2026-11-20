@@ -11,6 +11,7 @@ from benchmarks.experiment.preflight import PaidRun
 from benchmarks.settings import BenchmarkSettings, JudgeSource
 from benchmarks.storage.archive import ResultArchive
 from benchmarks.storage.commands import upload_results
+from heymoa.infrastructure.config.settings import LlmSettings
 
 
 def add_billing(parser: argparse.ArgumentParser, *, approves: str) -> None:
@@ -75,6 +76,9 @@ def build_judge_budget(args: argparse.Namespace, settings: BenchmarkSettings) ->
     if args.max_usd is None:
         print("판정자를 부르려면 --max-usd 로 상한을 적어야 합니다")
         return None
+    if settings.judge_source is JudgeSource.DECISIONS and not _has_gateway(LlmSettings()):
+        print("결정 판정자를 부르려면 GATEWAY_BASE_URL 과 LLM_API_KEY 가 있어야 합니다")
+        return None
     budget = build_paid_run(args, settings).to_budget(args.max_usd)
     # Codex 판정자는 게이트웨이를 안 지나 단가가 없습니다. 앵커 주석은 따로 확인합니다.
     billed = {settings.judge.model, settings.claim_judge.model}
@@ -85,6 +89,11 @@ def build_judge_budget(args: argparse.Namespace, settings: BenchmarkSettings) ->
         print(error)
         return None
     return budget
+
+
+def _has_gateway(gateway: LlmSettings) -> bool:
+    """게이트웨이 주소와 키가 있는가입니다. 없이 나가면 거절 응답에 사용량이 없어 그 실험 이름의 원장이 막힙니다."""
+    return bool(gateway.base_url.strip() and gateway.api_key.get_secret_value().strip())
 
 
 def upload_judged(

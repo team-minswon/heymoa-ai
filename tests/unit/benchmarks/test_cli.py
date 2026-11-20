@@ -246,3 +246,21 @@ def test_결정_판정자는_결정_모델을_안_주면_채점_전에_멈춘다
     monkeypatch.setattr("benchmarks.commands.grade.grade_folder", judged)
     code = main([*_grade_args(tmp_path), "--paid", "--judge-source", "decisions"], env=_LOCAL)
     assert (code, seen) == (2, [])
+
+
+def test_결정_판정자는_게이트웨이_키가_없으면_채점_전에_멈춘다(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """키 없이 나가면 거절 응답에 사용량이 없어 그 실험 이름의 원장이 막힙니다."""
+    seen: list[object] = []
+
+    async def judged(*args: object, **kwargs: object) -> GradingOutcome:
+        seen.append(kwargs["calls"])
+        return GradingOutcome(graded=1, missing=0, stopped_by="")
+
+    monkeypatch.setattr("benchmarks.commands.grade.grade_folder", judged)
+    monkeypatch.setenv("LLM_API_KEY", "")
+    monkeypatch.setenv("GATEWAY_BASE_URL", "https://gateway.test/api/v1")
+    args = ["--paid", "--judge-source", "decisions", "--judge-model", "typesafe/jev-1.14"]
+    code = main([*_grade_args(tmp_path), *args], env=_LOCAL)
+    assert (code, seen) == (2, [])
