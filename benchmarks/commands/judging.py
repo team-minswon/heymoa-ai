@@ -35,7 +35,7 @@ def add_judge_options(parser: argparse.ArgumentParser) -> None:
         type=JudgeSource,
         choices=list(JudgeSource),
         default=None,
-        help="설정의 판정자 출처(gateway·codex)를 덮어씁니다. codex 면 과금되지 않습니다",
+        help="설정의 판정자 출처(gateway·codex·decisions)를 덮어씁니다. codex 면 과금되지 않습니다",
     )
     parser.add_argument("--datasets", type=Path, default=None)
 
@@ -73,7 +73,7 @@ def build_judge_budget(args: argparse.Namespace, settings: BenchmarkSettings) ->
     # Codex 판정자는 게이트웨이를 안 지나 단가가 없습니다. 앵커 주석은 따로 확인합니다.
     billed = {settings.judge.model, settings.claim_judge.model}
     try:
-        for model in billed if settings.judge_source is JudgeSource.GATEWAY else ():
+        for model in billed if settings.judge_source is not JudgeSource.CODEX else ():
             budget.pricing.require_rate(model)
     except UnknownModelError as error:
         print(error)
