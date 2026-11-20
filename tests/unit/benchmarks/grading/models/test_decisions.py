@@ -16,7 +16,7 @@ from benchmarks.cassette.store import Mode
 from benchmarks.cassette.transport import Touched
 from benchmarks.grading.models.client import open_judge_http
 from benchmarks.grading.models.decisions import build_decisions_judge
-from benchmarks.grading.models.judge import Subject
+from benchmarks.grading.models.judge import JudgeError, Subject
 from benchmarks.grading.models.judge_text import load_judge_text
 from benchmarks.grading.models.rubric import Judgment, load_rubric
 from benchmarks.settings import JudgeSettings
@@ -51,8 +51,9 @@ def _gateway_url(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 class _Gateway:
-    def __init__(self, body: dict[str, Any]) -> None:
+    def __init__(self, body: dict[str, Any] | bytes, status: int = 200) -> None:
         self.body = body
+        self.status = status
         self.requests: list[httpx.Request] = []
 
     def __call__(self) -> httpx.AsyncBaseTransport:
@@ -60,7 +61,9 @@ class _Gateway:
 
     def _reply(self, request: httpx.Request) -> httpx.Response:
         self.requests.append(request)
-        return httpx.Response(200, json=self.body)
+        if isinstance(self.body, bytes):
+            return httpx.Response(self.status, content=self.body)
+        return httpx.Response(self.status, json=self.body)
 
 
 def _meter(tmp_path: Path, *, billed: bool = True) -> Meter:
@@ -74,6 +77,7 @@ async def _grade_twice(
     mode: Mode,
     meter: Meter,
     language: Language = Language.KO,
+    times: int = 2,
 ) -> list[Judgment]:
     judgments = []
     calls = calls_for(mode, gateway)
@@ -84,7 +88,7 @@ async def _grade_twice(
             load_rubric("meeting-summary", language),
             load_judge_text(language),
         )
-        for _ in range(2):
+        for _ in range(times):
             judgments.append(await judge.grade(SUBJECT))
     return judgments
 
@@ -130,3 +134,60 @@ async def test_재생은_게이트웨이로_나가지_않는다(tmp_path: Path) 
     recorded = len(gateway.requests)
     await _grade_twice(tmp_path, gateway, Mode.REPLAY, _meter(tmp_path, billed=False))
     assert len(gateway.requests) == recorded
+
+
+async def _grade_once(answers: dict[str, Any], tmp_path: Path) -> Judgment:
+    body = _answer(0.0)
+    body["answers"] = answers
+    meter = _meter(tmp_path, billed=False)
+    return (await _grade_twice(tmp_path, _Gateway(body), Mode.RECORD, meter, times=1))[0]
+
+
+@pytest.mark.parametrize(("score", "grade"), [(1.5, 3), (2.49, 3)])
+async def test_기대_점수의_반은_올리고_반_미만은_내린다(
+    tmp_path: Path, score: float, grade: int
+) -> None:
+    """은행원 반올림(`round`)이면 기대 점수 2.5 가 2 가 됩니다."""
+    judged = await _grade_twice(
+        tmp_path, _Gateway(_answer(score)), Mode.RECORD, _meter(tmp_path), times=1
+    )
+    assert judged[0].grade == grade
+
+
+@pytest.mark.parametrize("score", [-1.0, 5.0])
+async def test_점수가_범위_밖이면_판정_형식이_아니다(tmp_path: Path, score: float) -> None:
+    answers = {"grade": {"score": score}, "fix_tag": {"choice": "표현"}}
+    with pytest.raises(JudgeError):
+        await _grade_once(answers, tmp_path)
+
+
+async def test_등급_칸이_빠진_답은_판정_형식이_아니다(tmp_path: Path) -> None:
+    with pytest.raises(JudgeError):
+        await _grade_once({"fix_tag": {"choice": "표현"}}, tmp_path)
+
+
+async def test_고칠_곳이_선택지_밖_라벨이면_판정_형식이_아니다(tmp_path: Path) -> None:
+    answers = {"grade": {"score": 3.0}, "fix_tag": {"choice": "아무거나"}}
+    with pytest.raises(JudgeError):
+        await _grade_once(answers, tmp_path)
+
+
+async def test_JSON_이_아닌_응답은_판정_형식이_아니다(tmp_path: Path) -> None:
+    gateway = _Gateway(b"<html>bad gateway</html>")
+    with pytest.raises(JudgeError):
+        await _grade_twice(tmp_path, gateway, Mode.RECORD, _meter(tmp_path, billed=False), times=1)
+
+
+async def test_게이트웨이_오류_응답은_판정으로_삼지_않고_올린다(tmp_path: Path) -> None:
+    """오류 본문에 우연히 답 모양이 있어도 등급으로 세지 않습니다. 단위 결측은 채점 루프가 남깁니다."""
+    gateway = _Gateway(_answer(4.0), status=500)
+    with pytest.raises(httpx.HTTPStatusError):
+        await _grade_twice(tmp_path, gateway, Mode.RECORD, _meter(tmp_path, billed=False), times=1)
+
+
+async def test_실비가_0인_응답은_원장에_0으로_남는다(tmp_path: Path) -> None:
+    """무료 응답을 실비 없음으로 읽으면 토큰 추정이 잔액을 깎습니다."""
+    body = _answer(4.0)
+    body["usage"]["cost"] = 0
+    await _grade_twice(tmp_path, _Gateway(body), Mode.RECORD, _meter(tmp_path), times=1)
+    assert Ledger(tmp_path / "ledger.jsonl").spent_by("exp-a") == Decimal(0)

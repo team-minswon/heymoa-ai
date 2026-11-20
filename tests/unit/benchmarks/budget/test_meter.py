@@ -53,6 +53,19 @@ def test_실비로_상한에_닿으면_다음_요청을_막는다(tmp_path: Path
         meter.require_call(MODEL)
 
 
+def test_실비가_0이면_추정이_아니라_0으로_잔액을_줄인다(tmp_path: Path) -> None:
+    meter = _meter(tmp_path)
+    meter.record(Role.PRODUCT, MODEL, ONE_DOLLAR, actual_usd=Decimal(0))
+    assert meter.remaining_usd == Decimal("1.5")
+
+
+def test_다시_돌린_실행도_실비로_센_잔액을_받는다(tmp_path: Path) -> None:
+    """이번 실행과 원장이 다른 값을 세면 다시 돌릴 때 잔액이 달라집니다."""
+    meter = _meter(tmp_path)
+    meter.record(Role.PRODUCT, MODEL, ONE_DOLLAR, actual_usd=Decimal("0.4"))
+    assert _meter(tmp_path).remaining_usd == meter.remaining_usd
+
+
 def test_실비가_안_온_호출을_센다(tmp_path: Path) -> None:
     meter = _meter(tmp_path)
     meter.record(Role.PRODUCT, MODEL, ONE_DOLLAR)
