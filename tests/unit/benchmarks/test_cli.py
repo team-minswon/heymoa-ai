@@ -231,3 +231,18 @@ def test_codex_판정자와_같은_계열의_주석_모델로는_앵커를_만�
     args = [*_verify_args(tmp_path), "--paid", "--judge-source", "codex"]
     code = main(args, env=_LOCAL)
     assert (code, "앵커 주석 모델" in capsys.readouterr().out) == (2, True)
+
+
+def test_결정_판정자는_결정_모델을_안_주면_채점_전에_멈춘다(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """설정의 판정자(채팅 모델)로 결정 API 를 부르면 단위마다 결측이 쌓입니다."""
+    seen: list[object] = []
+
+    async def judged(*args: object, **kwargs: object) -> GradingOutcome:
+        seen.append(kwargs["calls"])
+        return GradingOutcome(graded=1, missing=0, stopped_by="")
+
+    monkeypatch.setattr("benchmarks.commands.grade.grade_folder", judged)
+    code = main([*_grade_args(tmp_path), "--paid", "--judge-source", "decisions"], env=_LOCAL)
+    assert (code, seen) == (2, [])

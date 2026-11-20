@@ -45,9 +45,15 @@ def build_paid_run(args: argparse.Namespace, settings: BenchmarkSettings) -> Pai
 
 
 def with_judge_model(args: argparse.Namespace, settings: BenchmarkSettings) -> BenchmarkSettings:
-    """명령의 판정자 출처와 모델을 설정에 덮습니다. 모델은 쓰는 출처의 등급 판정자 자리에 갑니다."""
+    """명령의 판정자 출처와 모델을 설정에 덮습니다. 모델은 쓰는 출처의 등급 판정자 자리에 갑니다.
+
+    Raises:
+        ValueError: 결정 출처인데 결정 모델을 안 줬습니다. 설정의 판정자는 채팅 모델이라 단위마다 결측이 됩니다.
+    """
     if args.judge_source is not None:
         settings = settings.model_copy(update={"judge_source": args.judge_source})
+    if settings.judge_source is JudgeSource.DECISIONS and args.judge_model is None:
+        raise ValueError("--judge-source decisions 는 --judge-model 로 결정 모델을 적어야 합니다")
     if args.judge_model is None:
         return settings
     if settings.judge_source is JudgeSource.CODEX:
