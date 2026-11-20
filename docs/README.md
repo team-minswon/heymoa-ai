@@ -97,6 +97,7 @@ flowchart LR
 | 2026-10-06 | [실시간 관계 원장은 서버 하나다](decisions/2026-10-06-relation-ledger-on-server.md) | service | active |
 | 2026-11-16 | [수명은 단계 목록이, 조립은 lane 과 등록기가 갖는다](decisions/2026-11-16-lifetime-by-stages.md) | service | active |
 | 2026-11-16 | [`#` 주석은 쓰지 않고 docstring 만 쓴다](decisions/2026-11-16-no-inline-comments.md) | harness | active |
+| 2026-11-20 | [채팅 지시문 c1(관계 종류 일곱 개 한정)은 효과가 재현되지 않았지만 둔다](decisions/2026-11-20-chat-relation-kinds-kept-unreproduced.md) | service | active |
 
 첫 번째는 결정 넷 중 셋(in-process 큐·fan-out 그래프·`CachedPrompt`)이 APP-298에서 뒤집히거나
 사라졌다. 결정 3(OpenAI)이 살아 있어서 문서 전체를 `superseded`로 두지 않고 본문에 표시했다.
