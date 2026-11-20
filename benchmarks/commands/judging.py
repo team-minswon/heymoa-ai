@@ -27,7 +27,7 @@ def add_judge_options(parser: argparse.ArgumentParser) -> None:
         "--max-usd",
         type=Decimal,
         default=None,
-        help="판정자 호출이 쓸 수 있는 추정 USD. 게이트웨이 판정자를 부르면 필수입니다",
+        help="판정자 호출이 쓸 수 있는 USD. 실비로 세고 실비가 없는 호출은 추정으로 셉니다. 게이트웨이 판정자를 부르면 필수입니다",
     )
     parser.add_argument("--judge-model", default=None, help="설정의 판정자 모델을 덮어씁니다")
     parser.add_argument(

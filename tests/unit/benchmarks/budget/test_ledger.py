@@ -6,7 +6,11 @@ import pytest
 from benchmarks.budget.ledger import Ledger, LedgerEntry, Role
 
 
-def _entry(experiment: str = "exp-a", usd: Decimal | None = Decimal("0.5")) -> LedgerEntry:
+def _entry(
+    experiment: str = "exp-a",
+    usd: Decimal | None = Decimal("0.5"),
+    actual: Decimal | None = None,
+) -> LedgerEntry:
     return LedgerEntry(
         experiment=experiment,
         sequence=1,
@@ -18,7 +22,7 @@ def _entry(experiment: str = "exp-a", usd: Decimal | None = Decimal("0.5")) -> L
         reasoning_tokens=0,
         output_tokens=5,
         estimated_usd=usd,
-        actual_usd=None,
+        actual_usd=actual,
     )
 
 
@@ -37,6 +41,13 @@ def test_다른_이름은_안_더한다(tmp_path: Path) -> None:
     ledger = Ledger(tmp_path / "ledger.jsonl")
     ledger.append(_entry("exp-b"))
     assert ledger.spent_by("exp-a") == Decimal(0)
+
+
+def test_실비가_있는_줄은_실비로_없는_줄은_추정으로_더한다(tmp_path: Path) -> None:
+    ledger = Ledger(tmp_path / "ledger.jsonl")
+    ledger.append(_entry(actual=Decimal("0.1")))
+    ledger.append(_entry())
+    assert ledger.spent_by("exp-a") == Decimal("0.6")
 
 
 def test_값을_못_매긴_줄은_합에_없다(tmp_path: Path) -> None:

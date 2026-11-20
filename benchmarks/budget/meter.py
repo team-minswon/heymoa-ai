@@ -28,7 +28,10 @@ class Budget:
     """과금되는 실행의 조건입니다. 재생처럼 과금되지 않는 실행에는 없습니다."""
 
     cap_usd: Decimal
-    """그 실험 이름이 원장 전체에서 쓸 수 있는 추정 USD 입니다. 실행 하나의 상한이 아닙니다."""
+    """그 실험 이름이 원장 전체에서 쓸 수 있는 USD 입니다. 호출마다 실비로 세고, 실비가 없으면 추정으로 셉니다.
+
+    실행 하나의 상한이 아닙니다.
+    """
 
     pricing: Pricing
     ledger: Ledger
@@ -106,7 +109,7 @@ class Meter:
         """응답 하나를 셉니다. 과금되는 실행이면 원장에 한 줄을 적습니다.
 
         Args:
-            actual_usd: 게이트웨이가 응답에 실은 실비입니다. 막는 데는 쓰지 않고 옆에 적기만 합니다.
+            actual_usd: 게이트웨이가 응답에 실은 실비입니다. 있으면 잔액을 추정 대신 이 값으로 줄입니다.
         """
         tally = self.tallies[role]
         usd: Decimal | None = None
@@ -127,7 +130,10 @@ class Meter:
 
     @property
     def _spent_now(self) -> Decimal:
-        return sum((tally.estimated_usd for tally in self.tallies.values()), Decimal(0))
+        return sum(
+            (t.actual_usd + t.estimated_without_actual_usd for t in self.tallies.values()),
+            Decimal(0),
+        )
 
     def _entry(
         self,
