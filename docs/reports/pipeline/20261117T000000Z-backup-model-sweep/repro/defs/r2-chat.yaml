@@ -1,0 +1,50 @@
+name: ms-r2-chat
+workflow: chat
+dataset: chat-agent-pool-201
+kind: baseline
+variable: model
+language: ko
+mode: record
+student: gateway
+max_usd: '60'
+max_cases: null
+bands: bands-initial.yaml
+conditions:
+- name: luna
+  overrides: {}
+- name: luna-pro
+  overrides:
+    chat.providers.linear.model: openai/gpt-6-luna-pro
+    chat.providers.github.model: openai/gpt-6-luna-pro
+    chat.providers.heymoa.model: openai/gpt-6-luna-pro
+    chat.profiles.meeting.orchestrator.model: openai/gpt-6-luna-pro
+    chat.profiles.review.orchestrator.model: openai/gpt-6-luna-pro
+    chat.profiles.note.orchestrator.model: openai/gpt-6-luna-pro
+    chat.profiles.project.orchestrator.model: openai/gpt-6-luna-pro
+    chat.profiles.workspace.orchestrator.model: openai/gpt-6-luna-pro
+    chat.explorers.meetings.model: openai/gpt-6-luna-pro
+    chat.explorers.knowledge.model: openai/gpt-6-luna-pro
+    chat.explorers.workspace.model: openai/gpt-6-luna-pro
+    chat.web_search.model: openai/gpt-6-luna-pro
+    chat.title.model: openai/gpt-6-luna-pro
+    gateway.allowed_providers:
+    - azure
+    - openai
+- name: sol
+  overrides:
+    chat.providers.linear.model: openai/gpt-6-sol
+    chat.providers.github.model: openai/gpt-6-sol
+    chat.providers.heymoa.model: openai/gpt-6-sol
+    chat.profiles.meeting.orchestrator.model: openai/gpt-6-sol
+    chat.profiles.review.orchestrator.model: openai/gpt-6-sol
+    chat.profiles.note.orchestrator.model: openai/gpt-6-sol
+    chat.profiles.project.orchestrator.model: openai/gpt-6-sol
+    chat.profiles.workspace.orchestrator.model: openai/gpt-6-sol
+    chat.explorers.meetings.model: openai/gpt-6-sol
+    chat.explorers.knowledge.model: openai/gpt-6-sol
+    chat.explorers.workspace.model: openai/gpt-6-sol
+    chat.web_search.model: openai/gpt-6-sol
+    chat.title.model: openai/gpt-6-sol
+    gateway.allowed_providers:
+    - azure
+    - openai

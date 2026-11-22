@@ -1,0 +1,28 @@
+name: ms-pilot2c-sum
+workflow: meeting_summary
+dataset: ops2-ko-meeting-gold-holdout-23
+kind: baseline
+variable: model
+language: ko
+mode: record
+student: gateway
+max_usd: '4'
+max_cases: 2
+bands: bands-initial.yaml
+conditions:
+- name: hy4flash
+  overrides:
+    meeting_analysis.agenda_prose.model: tencent/hy4-flash
+    meeting_analysis.meeting_overview.model: tencent/hy4-flash
+    gateway.allowed_providers:
+    - azure
+    - openai
+    - tencent
+- name: gemma431b
+  overrides:
+    meeting_analysis.agenda_prose.model: google/gemma-4-31b-it
+    meeting_analysis.meeting_overview.model: google/gemma-4-31b-it
+    gateway.allowed_providers:
+    - azure
+    - deepinfra
+    - openai

@@ -1,0 +1,286 @@
+name: ms-chat-scope2
+workflow: chat
+dataset: synthetic-chat-scope-cases-26
+kind: baseline
+variable: model
+language: ko
+mode: record
+student: gateway
+max_usd: '15'
+max_cases: null
+bands: bands-initial.yaml
+conditions:
+- name: luna-pro
+  overrides:
+    chat.providers.linear.model: openai/gpt-6-luna-pro
+    chat.providers.github.model: openai/gpt-6-luna-pro
+    chat.providers.heymoa.model: openai/gpt-6-luna-pro
+    chat.profiles.meeting.orchestrator.model: openai/gpt-6-luna-pro
+    chat.profiles.review.orchestrator.model: openai/gpt-6-luna-pro
+    chat.profiles.note.orchestrator.model: openai/gpt-6-luna-pro
+    chat.profiles.project.orchestrator.model: openai/gpt-6-luna-pro
+    chat.profiles.workspace.orchestrator.model: openai/gpt-6-luna-pro
+    chat.explorers.meetings.model: openai/gpt-6-luna-pro
+    chat.explorers.knowledge.model: openai/gpt-6-luna-pro
+    chat.explorers.workspace.model: openai/gpt-6-luna-pro
+    chat.web_search.model: openai/gpt-6-luna-pro
+    chat.title.model: openai/gpt-6-luna-pro
+    gateway.allowed_providers:
+    - azure
+    - openai
+- name: haiku55
+  overrides:
+    chat.providers.linear.model: anthropic/claude-haiku-5.5
+    chat.providers.github.model: anthropic/claude-haiku-5.5
+    chat.providers.heymoa.model: anthropic/claude-haiku-5.5
+    chat.profiles.meeting.orchestrator.model: anthropic/claude-haiku-5.5
+    chat.profiles.review.orchestrator.model: anthropic/claude-haiku-5.5
+    chat.profiles.note.orchestrator.model: anthropic/claude-haiku-5.5
+    chat.profiles.project.orchestrator.model: anthropic/claude-haiku-5.5
+    chat.profiles.workspace.orchestrator.model: anthropic/claude-haiku-5.5
+    chat.explorers.meetings.model: anthropic/claude-haiku-5.5
+    chat.explorers.knowledge.model: anthropic/claude-haiku-5.5
+    chat.explorers.workspace.model: anthropic/claude-haiku-5.5
+    chat.web_search.model: anthropic/claude-haiku-5.5
+    chat.title.model: anthropic/claude-haiku-5.5
+    gateway.allowed_providers:
+    - anthropic
+    - azure
+    - openai
+- name: gemini38f
+  overrides:
+    chat.providers.linear.model: google/gemini-3.8-flash
+    chat.providers.github.model: google/gemini-3.8-flash
+    chat.providers.heymoa.model: google/gemini-3.8-flash
+    chat.profiles.meeting.orchestrator.model: google/gemini-3.8-flash
+    chat.profiles.review.orchestrator.model: google/gemini-3.8-flash
+    chat.profiles.note.orchestrator.model: google/gemini-3.8-flash
+    chat.profiles.project.orchestrator.model: google/gemini-3.8-flash
+    chat.profiles.workspace.orchestrator.model: google/gemini-3.8-flash
+    chat.explorers.meetings.model: google/gemini-3.8-flash
+    chat.explorers.knowledge.model: google/gemini-3.8-flash
+    chat.explorers.workspace.model: google/gemini-3.8-flash
+    chat.web_search.model: google/gemini-3.8-flash
+    chat.title.model: google/gemini-3.8-flash
+    gateway.allowed_providers:
+    - azure
+    - google-ai-studio
+    - google-vertex
+    - openai
+- name: dsv41f
+  overrides:
+    chat.providers.linear.model: deepseek/deepseek-v4.1-flash
+    chat.providers.github.model: deepseek/deepseek-v4.1-flash
+    chat.providers.heymoa.model: deepseek/deepseek-v4.1-flash
+    chat.profiles.meeting.orchestrator.model: deepseek/deepseek-v4.1-flash
+    chat.profiles.review.orchestrator.model: deepseek/deepseek-v4.1-flash
+    chat.profiles.note.orchestrator.model: deepseek/deepseek-v4.1-flash
+    chat.profiles.project.orchestrator.model: deepseek/deepseek-v4.1-flash
+    chat.profiles.workspace.orchestrator.model: deepseek/deepseek-v4.1-flash
+    chat.explorers.meetings.model: deepseek/deepseek-v4.1-flash
+    chat.explorers.knowledge.model: deepseek/deepseek-v4.1-flash
+    chat.explorers.workspace.model: deepseek/deepseek-v4.1-flash
+    chat.web_search.model: deepseek/deepseek-v4.1-flash
+    chat.title.model: deepseek/deepseek-v4.1-flash
+    gateway.allowed_providers:
+    - azure
+    - deepinfra
+    - fireworks
+    - openai
+    - together
+- name: glm53
+  overrides:
+    chat.providers.linear.model: z-ai/glm-5.3
+    chat.providers.github.model: z-ai/glm-5.3
+    chat.providers.heymoa.model: z-ai/glm-5.3
+    chat.profiles.meeting.orchestrator.model: z-ai/glm-5.3
+    chat.profiles.review.orchestrator.model: z-ai/glm-5.3
+    chat.profiles.note.orchestrator.model: z-ai/glm-5.3
+    chat.profiles.project.orchestrator.model: z-ai/glm-5.3
+    chat.profiles.workspace.orchestrator.model: z-ai/glm-5.3
+    chat.explorers.meetings.model: z-ai/glm-5.3
+    chat.explorers.knowledge.model: z-ai/glm-5.3
+    chat.explorers.workspace.model: z-ai/glm-5.3
+    chat.web_search.model: z-ai/glm-5.3
+    chat.title.model: z-ai/glm-5.3
+    gateway.allowed_providers:
+    - azure
+    - openai
+    - together
+    - z-ai
+- name: sol
+  overrides:
+    chat.providers.linear.model: openai/gpt-6-sol
+    chat.providers.github.model: openai/gpt-6-sol
+    chat.providers.heymoa.model: openai/gpt-6-sol
+    chat.profiles.meeting.orchestrator.model: openai/gpt-6-sol
+    chat.profiles.review.orchestrator.model: openai/gpt-6-sol
+    chat.profiles.note.orchestrator.model: openai/gpt-6-sol
+    chat.profiles.project.orchestrator.model: openai/gpt-6-sol
+    chat.profiles.workspace.orchestrator.model: openai/gpt-6-sol
+    chat.explorers.meetings.model: openai/gpt-6-sol
+    chat.explorers.knowledge.model: openai/gpt-6-sol
+    chat.explorers.workspace.model: openai/gpt-6-sol
+    chat.web_search.model: openai/gpt-6-sol
+    chat.title.model: openai/gpt-6-sol
+    gateway.allowed_providers:
+    - azure
+    - openai
+- name: qwen38f-explorer-noreason
+  overrides:
+    chat.providers.linear.model: qwen/qwen3.8-flash
+    chat.providers.github.model: qwen/qwen3.8-flash
+    chat.providers.heymoa.model: qwen/qwen3.8-flash
+    chat.profiles.meeting.orchestrator.model: qwen/qwen3.8-flash
+    chat.profiles.review.orchestrator.model: qwen/qwen3.8-flash
+    chat.profiles.note.orchestrator.model: qwen/qwen3.8-flash
+    chat.profiles.project.orchestrator.model: qwen/qwen3.8-flash
+    chat.profiles.workspace.orchestrator.model: qwen/qwen3.8-flash
+    chat.explorers.meetings.model: qwen/qwen3.8-flash
+    chat.explorers.knowledge.model: qwen/qwen3.8-flash
+    chat.explorers.workspace.model: qwen/qwen3.8-flash
+    chat.web_search.model: qwen/qwen3.8-flash
+    chat.title.model: qwen/qwen3.8-flash
+    gateway.allowed_providers:
+    - alibaba
+    - azure
+    - openai
+    chat.explorers.meetings.effort: none
+    chat.explorers.knowledge.effort: none
+    chat.explorers.workspace.effort: none
+- name: solarpro4
+  overrides:
+    chat.providers.linear.model: upstage/solar-pro4
+    chat.providers.github.model: upstage/solar-pro4
+    chat.providers.heymoa.model: upstage/solar-pro4
+    chat.profiles.meeting.orchestrator.model: upstage/solar-pro4
+    chat.profiles.review.orchestrator.model: upstage/solar-pro4
+    chat.profiles.note.orchestrator.model: upstage/solar-pro4
+    chat.profiles.project.orchestrator.model: upstage/solar-pro4
+    chat.profiles.workspace.orchestrator.model: upstage/solar-pro4
+    chat.explorers.meetings.model: upstage/solar-pro4
+    chat.explorers.knowledge.model: upstage/solar-pro4
+    chat.explorers.workspace.model: upstage/solar-pro4
+    chat.web_search.model: upstage/solar-pro4
+    chat.title.model: upstage/solar-pro4
+    chat.explorers.meetings.effort: none
+    chat.explorers.knowledge.effort: none
+    chat.explorers.workspace.effort: none
+    gateway.allowed_providers:
+    - azure
+    - openai
+    - upstage
+- name: solarmini4
+  overrides:
+    chat.providers.linear.model: upstage/solar-mini4
+    chat.providers.github.model: upstage/solar-mini4
+    chat.providers.heymoa.model: upstage/solar-mini4
+    chat.profiles.meeting.orchestrator.model: upstage/solar-mini4
+    chat.profiles.review.orchestrator.model: upstage/solar-mini4
+    chat.profiles.note.orchestrator.model: upstage/solar-mini4
+    chat.profiles.project.orchestrator.model: upstage/solar-mini4
+    chat.profiles.workspace.orchestrator.model: upstage/solar-mini4
+    chat.explorers.meetings.model: upstage/solar-mini4
+    chat.explorers.knowledge.model: upstage/solar-mini4
+    chat.explorers.workspace.model: upstage/solar-mini4
+    chat.web_search.model: upstage/solar-mini4
+    chat.title.model: upstage/solar-mini4
+    chat.explorers.meetings.effort: none
+    chat.explorers.knowledge.effort: none
+    chat.explorers.workspace.effort: none
+    gateway.allowed_providers:
+    - azure
+    - openai
+    - upstage
+- name: dsv41f1017
+  overrides:
+    chat.providers.linear.model: deepseek/deepseek-v4.1-flash-1017
+    chat.providers.github.model: deepseek/deepseek-v4.1-flash-1017
+    chat.providers.heymoa.model: deepseek/deepseek-v4.1-flash-1017
+    chat.profiles.meeting.orchestrator.model: deepseek/deepseek-v4.1-flash-1017
+    chat.profiles.review.orchestrator.model: deepseek/deepseek-v4.1-flash-1017
+    chat.profiles.note.orchestrator.model: deepseek/deepseek-v4.1-flash-1017
+    chat.profiles.project.orchestrator.model: deepseek/deepseek-v4.1-flash-1017
+    chat.profiles.workspace.orchestrator.model: deepseek/deepseek-v4.1-flash-1017
+    chat.explorers.meetings.model: deepseek/deepseek-v4.1-flash-1017
+    chat.explorers.knowledge.model: deepseek/deepseek-v4.1-flash-1017
+    chat.explorers.workspace.model: deepseek/deepseek-v4.1-flash-1017
+    chat.web_search.model: deepseek/deepseek-v4.1-flash-1017
+    chat.title.model: deepseek/deepseek-v4.1-flash-1017
+    chat.explorers.meetings.effort: none
+    chat.explorers.knowledge.effort: none
+    chat.explorers.workspace.effort: none
+    gateway.allowed_providers:
+    - azure
+    - deepinfra
+    - fireworks
+    - openai
+    - together
+- name: minimax31f
+  overrides:
+    chat.providers.linear.model: minimax/minimax-m3.1-flash
+    chat.providers.github.model: minimax/minimax-m3.1-flash
+    chat.providers.heymoa.model: minimax/minimax-m3.1-flash
+    chat.profiles.meeting.orchestrator.model: minimax/minimax-m3.1-flash
+    chat.profiles.review.orchestrator.model: minimax/minimax-m3.1-flash
+    chat.profiles.note.orchestrator.model: minimax/minimax-m3.1-flash
+    chat.profiles.project.orchestrator.model: minimax/minimax-m3.1-flash
+    chat.profiles.workspace.orchestrator.model: minimax/minimax-m3.1-flash
+    chat.explorers.meetings.model: minimax/minimax-m3.1-flash
+    chat.explorers.knowledge.model: minimax/minimax-m3.1-flash
+    chat.explorers.workspace.model: minimax/minimax-m3.1-flash
+    chat.web_search.model: minimax/minimax-m3.1-flash
+    chat.title.model: minimax/minimax-m3.1-flash
+    chat.explorers.meetings.effort: none
+    chat.explorers.knowledge.effort: none
+    chat.explorers.workspace.effort: none
+    gateway.allowed_providers:
+    - azure
+    - fireworks
+    - nebius
+    - openai
+    - together
+- name: hy4flash
+  overrides:
+    chat.providers.linear.model: tencent/hy4-flash
+    chat.providers.github.model: tencent/hy4-flash
+    chat.providers.heymoa.model: tencent/hy4-flash
+    chat.profiles.meeting.orchestrator.model: tencent/hy4-flash
+    chat.profiles.review.orchestrator.model: tencent/hy4-flash
+    chat.profiles.note.orchestrator.model: tencent/hy4-flash
+    chat.profiles.project.orchestrator.model: tencent/hy4-flash
+    chat.profiles.workspace.orchestrator.model: tencent/hy4-flash
+    chat.explorers.meetings.model: tencent/hy4-flash
+    chat.explorers.knowledge.model: tencent/hy4-flash
+    chat.explorers.workspace.model: tencent/hy4-flash
+    chat.web_search.model: tencent/hy4-flash
+    chat.title.model: tencent/hy4-flash
+    chat.explorers.meetings.effort: none
+    chat.explorers.knowledge.effort: none
+    chat.explorers.workspace.effort: none
+    gateway.allowed_providers:
+    - azure
+    - openai
+    - tencent
+- name: gemma431b
+  overrides:
+    chat.providers.linear.model: google/gemma-4-31b-it
+    chat.providers.github.model: google/gemma-4-31b-it
+    chat.providers.heymoa.model: google/gemma-4-31b-it
+    chat.profiles.meeting.orchestrator.model: google/gemma-4-31b-it
+    chat.profiles.review.orchestrator.model: google/gemma-4-31b-it
+    chat.profiles.note.orchestrator.model: google/gemma-4-31b-it
+    chat.profiles.project.orchestrator.model: google/gemma-4-31b-it
+    chat.profiles.workspace.orchestrator.model: google/gemma-4-31b-it
+    chat.explorers.meetings.model: google/gemma-4-31b-it
+    chat.explorers.knowledge.model: google/gemma-4-31b-it
+    chat.explorers.workspace.model: google/gemma-4-31b-it
+    chat.web_search.model: google/gemma-4-31b-it
+    chat.title.model: google/gemma-4-31b-it
+    chat.explorers.meetings.effort: none
+    chat.explorers.knowledge.effort: none
+    chat.explorers.workspace.effort: none
+    gateway.allowed_providers:
+    - azure
+    - deepinfra
+    - openai

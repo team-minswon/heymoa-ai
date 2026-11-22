@@ -1,0 +1,48 @@
+name: ms-pilot2b-sum
+workflow: meeting_summary
+dataset: ops2-ko-meeting-gold-holdout-23
+kind: baseline
+variable: model
+language: ko
+mode: record
+student: gateway
+max_usd: '4'
+max_cases: 2
+bands: bands-initial.yaml
+conditions:
+- name: dsv41f1017
+  overrides:
+    meeting_analysis.agenda_prose.model: deepseek/deepseek-v4.1-flash-1017
+    meeting_analysis.meeting_overview.model: deepseek/deepseek-v4.1-flash-1017
+    gateway.allowed_providers:
+    - azure
+    - deepinfra
+    - fireworks
+    - openai
+    - together
+- name: minimax31f
+  overrides:
+    meeting_analysis.agenda_prose.model: minimax/minimax-m3.1-flash
+    meeting_analysis.meeting_overview.model: minimax/minimax-m3.1-flash
+    gateway.allowed_providers:
+    - azure
+    - fireworks
+    - nebius
+    - openai
+    - together
+- name: hy4flash
+  overrides:
+    meeting_analysis.agenda_prose.model: tencent/hy4-flash
+    meeting_analysis.meeting_overview.model: tencent/hy4-flash
+    gateway.allowed_providers:
+    - azure
+    - openai
+    - tencent
+- name: gemma431b
+  overrides:
+    meeting_analysis.agenda_prose.model: google/gemma-4-31b-it
+    meeting_analysis.meeting_overview.model: google/gemma-4-31b-it
+    gateway.allowed_providers:
+    - azure
+    - deepinfra
+    - openai
