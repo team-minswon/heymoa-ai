@@ -18,3 +18,7 @@ APP-1501 최종보고서 벤치마크(11-02 ~ 11-10)의 결과를 영역별로 �
 | 개발 경과 | [pipeline/20261112T040000Z-final-report-history](pipeline/20261112T040000Z-final-report-history/report.md) | 검색(RRF) · 지시문 버전 관리 · 실험 체계의 변천. 구조 변경 이력([structure.md](pipeline/20261112T040000Z-final-report-history/structure.md): 실시간 · 회의 뒤 분석 · 채팅 · 모델과 배치, 줄기별 개선 방향). 조사 원본 부록 셋 |
 
 개발 경과 보고서, 각 보고서의 「지시문 수정 이력」 절, 운영 보고서의 「운영 지표」 절의 수치는 커밋 본문과 문서에 적힌 값을 옮긴 것이고 이번에 다시 재지 않았다.
+
+## 예비 모델 비교 (2026-11-21)
+
+운영 luna 를 대신하거나 거들 LLM 과 OpenRouter 결정 모델을 lane 마다 견준 종합이다. 손으로 썼고 수치는 실행 폴더 원자료에서 다시 계산했다: [pipeline/20261117T000000Z-backup-model-sweep](pipeline/20261117T000000Z-backup-model-sweep/report.md). 요약은 luna 유지(luna-pro 와 같은 급), 실시간은 예비 없음, 채팅 예비 후보는 luna-pro · gemini-3.8-flash, 결정 모델은 실시간 관계 · 회의 간 연결 검증 · 채팅 근거 없는 주장 판정에 들어갈 수 있다.
