@@ -1,0 +1,44 @@
+name: ms-live-jev-threshold
+workflow: live
+dataset: ops2-ko-live-gold-holdout-23
+kind: baseline
+variable: model
+language: ko
+mode: record
+student: gateway
+max_usd: '28'
+max_cases: null
+bands: bands-initial.yaml
+conditions:
+- name: precision-luna
+  overrides: {}
+- name: reflex-t5
+  overrides:
+    live.precision_judge.judge_source: jev
+    live.judge.model: morph/reflex
+    live.judge.drop_below: 0.5
+- name: reflex-t6
+  overrides:
+    live.precision_judge.judge_source: jev
+    live.judge.model: morph/reflex
+    live.judge.drop_below: 0.6
+- name: reflex-t7
+  overrides:
+    live.precision_judge.judge_source: jev
+    live.judge.model: morph/reflex
+    live.judge.drop_below: 0.7
+- name: luna-dec-t5
+  overrides:
+    live.precision_judge.judge_source: jev
+    live.judge.model: openai/gpt-6-luna-decisions
+    live.judge.drop_below: 0.5
+- name: luna-dec-t6
+  overrides:
+    live.precision_judge.judge_source: jev
+    live.judge.model: openai/gpt-6-luna-decisions
+    live.judge.drop_below: 0.6
+- name: luna-dec-t7
+  overrides:
+    live.precision_judge.judge_source: jev
+    live.judge.model: openai/gpt-6-luna-decisions
+    live.judge.drop_below: 0.7

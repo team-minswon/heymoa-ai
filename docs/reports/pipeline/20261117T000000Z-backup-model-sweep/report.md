@@ -89,4 +89,4 @@
 
 ## 재현과 비용
 
-결과 폴더는 레포 밖 `~/Projects/HeyMoa/model-sweep/results/`(e001~e030)에 있고, 실시간 정답 대조는 `offline/units_detail.py`, 채팅 집계는 `offline/chat_agg.py` 다. 운영 회의 본문이 들어 있어 git 에 올리지 않는다. 실비 상한·결정 모델 판정자는 PR #380(`--judge-source decisions`, 실비 기준 `--max-usd`)의 코드로 채점했다. 결정 모델 자리 측정은 약 $58, 새 오픈 모델 파일럿은 제품 $7.4 · 채점 $9.0 이다. 실험 계정 사용액은 11-21 기준 $1,042 이고 다른 세션 실행이 섞여 있다.
+결과 폴더(e001~e030 과 판정자별 채점 사본)와 카세트는 결과 버킷에 `storage upload` 로 보관했다(11-22, 레포 밖 `~/Projects/HeyMoa/model-sweep/results/` 의 각 `storage.json` 이 영수증). 운영 회의 본문이 들어 있어 git 에는 올리지 않는다. manifest 가 없는 중단 실행 e022 · e025 는 올리지 않았고 그 기록은 e030 에 합쳐 올렸다. 실험 정의와 분석 스크립트는 [repro/](repro/README.md) 에 있다. 실비 상한·결정 모델 판정자는 PR #380(`--judge-source decisions`, 실비 기준 `--max-usd`)의 코드로 채점했다. 결정 모델 자리 측정은 약 $58, 새 오픈 모델 파일럿은 제품 $7.4 · 채점 $9.0 이다. 실험 계정 사용액은 11-21 기준 $1,042 이고 다른 세션 실행이 섞여 있다.

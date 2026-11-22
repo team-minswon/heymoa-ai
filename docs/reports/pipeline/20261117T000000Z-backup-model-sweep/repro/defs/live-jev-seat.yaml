@@ -1,0 +1,54 @@
+name: ms-live-jev-seat
+workflow: live
+dataset: ops2-ko-live-gold-holdout-23
+kind: baseline
+variable: model
+language: ko
+mode: record
+student: gateway
+max_usd: '20'
+max_cases: null
+bands: bands-initial.yaml
+conditions:
+- name: precision-luna
+  overrides: {}
+- name: jev-113
+  overrides:
+    live.precision_judge.judge_source: jev
+    live.judge.model: typesafe/jev-1.13
+- name: jev-114
+  overrides:
+    live.precision_judge.judge_source: jev
+    live.judge.model: typesafe/jev-1.14
+- name: pplx-decider-v12
+  overrides:
+    live.precision_judge.judge_source: jev
+    live.judge.model: perplexity/pplx-decider-v1.2
+- name: microsoft-decision-1
+  overrides:
+    live.precision_judge.judge_source: jev
+    live.judge.model: microsoft/microsoft-decision-1
+- name: gemini-decision-1
+  overrides:
+    live.precision_judge.judge_source: jev
+    live.judge.model: google/gemini-decision-1
+- name: d12-ultra
+  overrides:
+    live.precision_judge.judge_source: jev
+    live.judge.model: liquid/d1.2-ultra
+- name: mammoth-1
+  overrides:
+    live.precision_judge.judge_source: jev
+    live.judge.model: baseten/mammoth-1
+- name: drex-max
+  overrides:
+    live.precision_judge.judge_source: jev
+    live.judge.model: nace-ai/drex-max
+- name: reflex
+  overrides:
+    live.precision_judge.judge_source: jev
+    live.judge.model: morph/reflex
+- name: gpt-6-luna-decisions
+  overrides:
+    live.precision_judge.judge_source: jev
+    live.judge.model: openai/gpt-6-luna-decisions

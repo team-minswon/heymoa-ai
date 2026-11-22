@@ -1,0 +1,44 @@
+name: ms-chat-orch
+workflow: chat
+dataset: chat-agent-pool-201
+kind: baseline
+variable: model
+language: ko
+mode: record
+student: gateway
+max_usd: '60'
+max_cases: null
+bands: bands-initial.yaml
+conditions:
+- name: orch-luna-pro
+  overrides:
+    chat.profiles.meeting.orchestrator.model: openai/gpt-6-luna-pro
+    chat.profiles.review.orchestrator.model: openai/gpt-6-luna-pro
+    chat.profiles.note.orchestrator.model: openai/gpt-6-luna-pro
+    chat.profiles.project.orchestrator.model: openai/gpt-6-luna-pro
+    chat.profiles.workspace.orchestrator.model: openai/gpt-6-luna-pro
+    gateway.allowed_providers:
+    - azure
+    - openai
+- name: orch-gemini38f
+  overrides:
+    chat.profiles.meeting.orchestrator.model: google/gemini-3.8-flash
+    chat.profiles.review.orchestrator.model: google/gemini-3.8-flash
+    chat.profiles.note.orchestrator.model: google/gemini-3.8-flash
+    chat.profiles.project.orchestrator.model: google/gemini-3.8-flash
+    chat.profiles.workspace.orchestrator.model: google/gemini-3.8-flash
+    gateway.allowed_providers:
+    - azure
+    - google-ai-studio
+    - google-vertex
+    - openai
+- name: orch-sol
+  overrides:
+    chat.profiles.meeting.orchestrator.model: openai/gpt-6-sol
+    chat.profiles.review.orchestrator.model: openai/gpt-6-sol
+    chat.profiles.note.orchestrator.model: openai/gpt-6-sol
+    chat.profiles.project.orchestrator.model: openai/gpt-6-sol
+    chat.profiles.workspace.orchestrator.model: openai/gpt-6-sol
+    gateway.allowed_providers:
+    - azure
+    - openai

@@ -1,0 +1,32 @@
+name: ms-live-rest-smoke2
+workflow: live
+dataset: ops2-ko-live-gold-holdout-23
+kind: baseline
+variable: model
+language: ko
+mode: record
+student: gateway
+max_usd: '4'
+max_cases: 1
+bands: bands-initial.yaml
+conditions:
+- name: sol-noreason
+  overrides:
+    live.context.model: openai/gpt-6-sol
+    live.precision_judge.model: openai/gpt-6-sol
+    gateway.allowed_providers:
+    - azure
+    - openai
+    live.context.effort: none
+    live.precision_judge.effort: none
+- name: glm53-minimal-biglimit
+  overrides:
+    live.context.model: z-ai/glm-5.3
+    live.precision_judge.model: z-ai/glm-5.3
+    gateway.allowed_providers:
+    - azure
+    - openai
+    - together
+    - z-ai
+    live.context.output_token_limit: 6144
+    live.precision_judge.output_token_limit: 4096

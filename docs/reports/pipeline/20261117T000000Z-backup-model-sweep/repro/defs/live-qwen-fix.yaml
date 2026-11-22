@@ -1,0 +1,22 @@
+name: ms-live-qwen-fix
+workflow: live
+dataset: ops2-ko-live-gold-holdout-23
+kind: baseline
+variable: model
+language: ko
+mode: record
+student: gateway
+max_usd: '5'
+max_cases: null
+bands: bands-initial.yaml
+conditions:
+- name: qwen38f-noreason
+  overrides:
+    live.context.model: qwen/qwen3.8-flash
+    live.precision_judge.model: qwen/qwen3.8-flash
+    gateway.allowed_providers:
+    - alibaba
+    - azure
+    - openai
+    live.context.effort: none
+    live.precision_judge.effort: none

@@ -1,0 +1,65 @@
+name: ms-pilot-live
+workflow: live
+dataset: ops2-ko-live-gold-holdout-23
+kind: baseline
+variable: model
+language: ko
+mode: record
+student: gateway
+max_usd: '3'
+max_cases: 1
+bands: bands-initial.yaml
+conditions:
+- name: luna
+  overrides: {}
+- name: luna-pro
+  overrides:
+    live.context.model: openai/gpt-6-luna-pro
+    live.precision_judge.model: openai/gpt-6-luna-pro
+    gateway.allowed_providers:
+    - azure
+    - openai
+- name: gemini38f
+  overrides:
+    live.context.model: google/gemini-3.8-flash
+    live.precision_judge.model: google/gemini-3.8-flash
+    gateway.allowed_providers:
+    - azure
+    - google-ai-studio
+    - google-vertex
+    - openai
+- name: qwen38f
+  overrides:
+    live.context.model: qwen/qwen3.8-flash
+    live.precision_judge.model: qwen/qwen3.8-flash
+    gateway.allowed_providers:
+    - alibaba
+    - azure
+    - openai
+- name: dsv41f
+  overrides:
+    live.context.model: deepseek/deepseek-v4.1-flash
+    live.precision_judge.model: deepseek/deepseek-v4.1-flash
+    gateway.allowed_providers:
+    - azure
+    - deepinfra
+    - fireworks
+    - openai
+    - together
+- name: glm53
+  overrides:
+    live.context.model: z-ai/glm-5.3
+    live.precision_judge.model: z-ai/glm-5.3
+    gateway.allowed_providers:
+    - azure
+    - openai
+    - together
+    - z-ai
+- name: sol
+  overrides:
+    live.context.model: openai/gpt-6-sol
+    live.precision_judge.model: openai/gpt-6-sol
+    gateway.allowed_providers:
+    - azure
+    - openai
+

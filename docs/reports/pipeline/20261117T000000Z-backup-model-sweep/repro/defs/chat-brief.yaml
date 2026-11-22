@@ -1,0 +1,58 @@
+name: ms-chat-brief
+workflow: chat
+dataset: chat-agent-pool-201
+kind: baseline
+variable: model
+language: ko
+mode: record
+student: gateway
+max_usd: '20'
+max_cases: null
+bands: bands-initial.yaml
+conditions:
+- name: haiku55-brief
+  overrides:
+    chat.providers.linear.model: anthropic/claude-haiku-5.5
+    chat.providers.github.model: anthropic/claude-haiku-5.5
+    chat.providers.heymoa.model: anthropic/claude-haiku-5.5
+    chat.profiles.meeting.orchestrator.model: anthropic/claude-haiku-5.5
+    chat.profiles.review.orchestrator.model: anthropic/claude-haiku-5.5
+    chat.profiles.note.orchestrator.model: anthropic/claude-haiku-5.5
+    chat.profiles.project.orchestrator.model: anthropic/claude-haiku-5.5
+    chat.profiles.workspace.orchestrator.model: anthropic/claude-haiku-5.5
+    chat.explorers.meetings.model: anthropic/claude-haiku-5.5
+    chat.explorers.knowledge.model: anthropic/claude-haiku-5.5
+    chat.explorers.workspace.model: anthropic/claude-haiku-5.5
+    chat.web_search.model: anthropic/claude-haiku-5.5
+    chat.title.model: anthropic/claude-haiku-5.5
+    gateway.allowed_providers:
+    - anthropic
+    - azure
+    - openai
+  prompts:
+    chat/base: prompts/chat-base-brief.md
+    chat/scoped: prompts/chat-scoped-brief.md
+- name: dsv41f-brief
+  overrides:
+    chat.providers.linear.model: deepseek/deepseek-v4.1-flash
+    chat.providers.github.model: deepseek/deepseek-v4.1-flash
+    chat.providers.heymoa.model: deepseek/deepseek-v4.1-flash
+    chat.profiles.meeting.orchestrator.model: deepseek/deepseek-v4.1-flash
+    chat.profiles.review.orchestrator.model: deepseek/deepseek-v4.1-flash
+    chat.profiles.note.orchestrator.model: deepseek/deepseek-v4.1-flash
+    chat.profiles.project.orchestrator.model: deepseek/deepseek-v4.1-flash
+    chat.profiles.workspace.orchestrator.model: deepseek/deepseek-v4.1-flash
+    chat.explorers.meetings.model: deepseek/deepseek-v4.1-flash
+    chat.explorers.knowledge.model: deepseek/deepseek-v4.1-flash
+    chat.explorers.workspace.model: deepseek/deepseek-v4.1-flash
+    chat.web_search.model: deepseek/deepseek-v4.1-flash
+    chat.title.model: deepseek/deepseek-v4.1-flash
+    gateway.allowed_providers:
+    - azure
+    - deepinfra
+    - fireworks
+    - openai
+    - together
+  prompts:
+    chat/base: prompts/chat-base-brief.md
+    chat/scoped: prompts/chat-scoped-brief.md
