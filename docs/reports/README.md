@@ -21,4 +21,4 @@ APP-1501 최종보고서 벤치마크(11-02 ~ 11-10)의 결과를 영역별로 �
 
 ## 예비 모델 비교 (2026-11-21)
 
-운영 luna 를 대신하거나 거들 LLM 과 OpenRouter 결정 모델을 lane 마다 견준 종합이다. 손으로 썼고 수치는 실행 폴더 원자료에서 다시 계산했다: [pipeline/20261117T000000Z-backup-model-sweep](pipeline/20261117T000000Z-backup-model-sweep/report.md). 요약은 luna 유지(luna-pro 와 같은 급), 실시간은 예비 없음, 채팅 예비 후보는 luna-pro · gemini-3.8-flash, 결정 모델은 실시간 관계 · 회의 간 연결 검증 · 채팅 근거 없는 주장 판정에 들어갈 수 있다.
+운영 luna 를 대신하거나 거들 LLM 과 OpenRouter 결정 모델을 lane 마다 견준 종합이다. 손으로 썼고 수치는 실행 폴더 원자료에서 다시 계산했다: [pipeline/20261117T000000Z-backup-model-sweep](pipeline/20261117T000000Z-backup-model-sweep/report.md). 요약은 luna 유지(luna-pro 와 같은 급), 실시간은 예비 없음, 채팅 예비는 첫 글자가 빠른 gemini-3.8-flash 가 먼저(luna-pro 는 같은 급이나 느림), 결정 모델은 실시간 관계 · 회의 간 연결 검증 · 채팅 근거 없는 주장 판정에 들어갈 수 있다. Jev 거름은 실시간 벤치마크가 판정자를 조립하지 않아 재생으로는 못 쟀고, 따로 잰 지시문 변형은 보고서에 있다.
