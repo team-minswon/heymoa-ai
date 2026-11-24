@@ -1,4 +1,5 @@
 __all__ = [
+    "LiveAttemptGoneError",
     "LiveAuthError",
     "LiveContextError",
     "LiveContractError",
@@ -56,3 +57,7 @@ class LiveUnknownApplyResultError(LiveContextError):
 
 class LiveRecoveryTransientError(LiveContextError):
     pass
+
+
+class LiveAttemptGoneError(Exception):
+    """닫으려던 시도 행이 없습니다. 노트 삭제 정리가 먼저 지운 자리입니다."""

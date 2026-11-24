@@ -10,6 +10,7 @@ from sqlalchemy.exc import IntegrityError
 from heymoa.application.dto.live.dispatch import AttemptDto, LiveProgressDto
 from heymoa.application.dto.relations import EndpointChangeDto
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid
+from heymoa.application.interfaces.live.errors import LiveAttemptGoneError
 from heymoa.application.services.relations.endpoints import from_pending_record
 from heymoa.domain.value_objects.live_dispatch import AttemptStatus, LaneStatus
 from heymoa.domain.value_objects.proposals.proposal import ProposalKind
@@ -175,6 +176,22 @@ async def test_닫힌_시도의_결과는_바꿀_수_없다(repository: Reposito
 
     with pytest.raises(ValueError):
         await store.update_attempt_failed(_attempt().as_failed("late"), advance_watermark=False)
+
+
+@pytest.mark.parametrize("closed", ["processed", "failed"])
+async def test_삭제_정리가_먼저_지운_시도를_닫으면_사라진_시도로_알린다(
+    repository: RepositoryFixture, closed: str
+) -> None:
+    store, engine = repository
+    await store.save_started_attempt(_attempt())
+    with engine.begin() as connection:
+        connection.execute(text("DELETE FROM live_context_attempts"))
+
+    with pytest.raises(LiveAttemptGoneError):
+        if closed == "processed":
+            await store.update_attempt_processed(_attempt().as_processed())
+        else:
+            await store.update_attempt_failed(_attempt().as_failed("late"), advance_watermark=False)
 
 
 async def test_watermark는_종료_경계를_넘을_수_없다(repository: RepositoryFixture) -> None:
