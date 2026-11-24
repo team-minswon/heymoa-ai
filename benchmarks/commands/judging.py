@@ -11,6 +11,7 @@ from benchmarks.experiment.preflight import PaidRun
 from benchmarks.settings import BenchmarkSettings, JudgeSource
 from benchmarks.storage.archive import ResultArchive
 from benchmarks.storage.commands import upload_results
+from heymoa.infrastructure.config.settings import LlmSettings
 
 
 def add_billing(parser: argparse.ArgumentParser, *, approves: str) -> None:
@@ -27,7 +28,7 @@ def add_judge_options(parser: argparse.ArgumentParser) -> None:
         "--max-usd",
         type=Decimal,
         default=None,
-        help="판정자 호출이 쓸 수 있는 추정 USD. 게이트웨이 판정자를 부르면 필수입니다",
+        help="판정자 호출이 쓸 수 있는 USD. 실비로 세고 실비가 없는 호출은 추정으로 셉니다. 게이트웨이 판정자를 부르면 필수입니다",
     )
     parser.add_argument("--judge-model", default=None, help="설정의 판정자 모델을 덮어씁니다")
     parser.add_argument(
@@ -35,7 +36,7 @@ def add_judge_options(parser: argparse.ArgumentParser) -> None:
         type=JudgeSource,
         choices=list(JudgeSource),
         default=None,
-        help="설정의 판정자 출처(gateway·codex)를 덮어씁니다. codex 면 과금되지 않습니다",
+        help="설정의 판정자 출처(gateway·codex·decisions)를 덮어씁니다. codex 면 과금되지 않습니다",
     )
     parser.add_argument("--datasets", type=Path, default=None)
 
@@ -45,7 +46,15 @@ def build_paid_run(args: argparse.Namespace, settings: BenchmarkSettings) -> Pai
 
 
 def with_judge_model(args: argparse.Namespace, settings: BenchmarkSettings) -> BenchmarkSettings:
-    """명령의 판정자 출처와 모델을 설정에 덮습니다. 모델은 쓰는 출처의 등급 판정자 자리에 갑니다."""
+    """명령의 판정자 출처와 모델을 설정에 덮습니다. 모델은 쓰는 출처의 등급 판정자 자리에 갑니다.
+
+    Raises:
+        ValueError: 명령으로만 결정 출처로 바꾸고 결정 모델을 안 줬습니다. 설정의 판정자는 다른 출처의 모델이라
+            단위마다 결측이 됩니다. 설정 자체가 결정 출처면 설정의 모델을 씁니다.
+    """
+    switched = args.judge_source is JudgeSource.DECISIONS
+    if switched and settings.judge_source is not JudgeSource.DECISIONS and args.judge_model is None:
+        raise ValueError("--judge-source decisions 는 --judge-model 로 결정 모델을 적어야 합니다")
     if args.judge_source is not None:
         settings = settings.model_copy(update={"judge_source": args.judge_source})
     if args.judge_model is None:
@@ -69,16 +78,24 @@ def build_judge_budget(args: argparse.Namespace, settings: BenchmarkSettings) ->
     if args.max_usd is None:
         print("판정자를 부르려면 --max-usd 로 상한을 적어야 합니다")
         return None
+    if settings.judge_source is JudgeSource.DECISIONS and not _has_gateway(LlmSettings()):
+        print("결정 판정자를 부르려면 GATEWAY_BASE_URL 과 LLM_API_KEY 가 있어야 합니다")
+        return None
     budget = build_paid_run(args, settings).to_budget(args.max_usd)
     # Codex 판정자는 게이트웨이를 안 지나 단가가 없습니다. 앵커 주석은 따로 확인합니다.
     billed = {settings.judge.model, settings.claim_judge.model}
     try:
-        for model in billed if settings.judge_source is JudgeSource.GATEWAY else ():
+        for model in billed if settings.judge_source is not JudgeSource.CODEX else ():
             budget.pricing.require_rate(model)
     except UnknownModelError as error:
         print(error)
         return None
     return budget
+
+
+def _has_gateway(gateway: LlmSettings) -> bool:
+    """게이트웨이 주소와 키가 있는가입니다. 없이 나가면 거절 응답에 사용량이 없어 그 실험 이름의 원장이 막힙니다."""
+    return bool(gateway.base_url.strip() and gateway.api_key.get_secret_value().strip())
 
 
 def upload_judged(

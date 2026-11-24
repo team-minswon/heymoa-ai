@@ -36,6 +36,7 @@ from benchmarks.grading.execution.records import (
 from benchmarks.grading.grades import ClaimLog, GradeLog, RuleCheckLog
 from benchmarks.grading.models.client import build_gateway_judge, open_judge_http
 from benchmarks.grading.models.codex import CodexJudge, CodexRun, CodexStructuredModel, run_codex
+from benchmarks.grading.models.decisions import build_decisions_judge
 from benchmarks.grading.models.families import SubscriptionFamilies
 from benchmarks.grading.models.judge import Grader, Judge, render_system
 from benchmarks.grading.models.judge_text import JudgeText
@@ -49,6 +50,7 @@ from benchmarks.report.comparison.baseline import fetch_baseline
 from benchmarks.settings import BenchmarkSettings, JudgeSource
 from benchmarks.storage.archive import ResultArchive
 from heymoa.domain.value_objects.language import Language
+from heymoa.infrastructure.config.settings import LlmSettings
 
 _UNITS_CACHE = "live-units-grade"
 _UNDERSTANDING_CACHE = "meeting-understanding-grade"
@@ -94,6 +96,8 @@ def _grader(
         return CodexJudge(
             _codex_run(settings), render_system(rubric, scale, text), text, rubric.gates
         )
+    if settings.judge_source is JudgeSource.DECISIONS:
+        return build_decisions_judge(client, LlmSettings(), settings.judge, rubric, text)
     return Judge(build_gateway_judge(client, settings.judge), rubric, scale, text)
 
 

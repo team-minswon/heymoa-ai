@@ -1,5 +1,6 @@
 """과금되는 명령이 승인 없이 뜨지 않는지 봅니다. 판정자까지 가기 전에 멈춰 돈이 안 듭니다."""
 
+import argparse
 from pathlib import Path
 
 import pytest
@@ -7,9 +8,10 @@ import pytest
 from benchmarks.cassette.calls import GatewayFreeCalls
 from benchmarks.cli import main
 from benchmarks.commands.grade import grade_exit_code
+from benchmarks.commands.judging import with_judge_model
 from benchmarks.grading.claims.sampling import EVERY_CASE, ClaimSampling
 from benchmarks.grading.run import GradingOutcome
-from benchmarks.settings import DEFAULT_SETTINGS, BenchmarkEnv, load_settings
+from benchmarks.settings import DEFAULT_SETTINGS, BenchmarkEnv, JudgeSource, load_settings
 from benchmarks.storage.errors import StorageError
 from tests.paths import DATASETS
 from tests.unit.benchmarks.report.folders import make_folder
@@ -231,3 +233,44 @@ def test_codex_판정자와_같은_계열의_주석_모델로는_앵커를_만�
     args = [*_verify_args(tmp_path), "--paid", "--judge-source", "codex"]
     code = main(args, env=_LOCAL)
     assert (code, "앵커 주석 모델" in capsys.readouterr().out) == (2, True)
+
+
+def test_결정_판정자는_결정_모델을_안_주면_채점_전에_멈춘다(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """설정의 판정자(채팅 모델)로 결정 API 를 부르면 단위마다 결측이 쌓입니다."""
+    seen: list[object] = []
+
+    async def judged(*args: object, **kwargs: object) -> GradingOutcome:
+        seen.append(kwargs["calls"])
+        return GradingOutcome(graded=1, missing=0, stopped_by="")
+
+    monkeypatch.setattr("benchmarks.commands.grade.grade_folder", judged)
+    code = main([*_grade_args(tmp_path), "--paid", "--judge-source", "decisions"], env=_LOCAL)
+    assert (code, seen) == (2, [])
+
+
+def test_결정_판정자는_게이트웨이_키가_없으면_채점_전에_멈춘다(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """키 없이 나가면 거절 응답에 사용량이 없어 그 실험 이름의 원장이 막힙니다."""
+    seen: list[object] = []
+
+    async def judged(*args: object, **kwargs: object) -> GradingOutcome:
+        seen.append(kwargs["calls"])
+        return GradingOutcome(graded=1, missing=0, stopped_by="")
+
+    monkeypatch.setattr("benchmarks.commands.grade.grade_folder", judged)
+    monkeypatch.setenv("LLM_API_KEY", "")
+    monkeypatch.setenv("GATEWAY_BASE_URL", "https://gateway.test/api/v1")
+    args = ["--paid", "--judge-source", "decisions", "--judge-model", "typesafe/jev-1.14"]
+    code = main([*_grade_args(tmp_path), *args], env=_LOCAL)
+    assert (code, seen) == (2, [])
+
+
+def test_설정이_결정_출처면_설정의_결정_모델로_채점한다() -> None:
+    settings = load_settings(DEFAULT_SETTINGS)
+    judge = settings.judge.model_copy(update={"model": "typesafe/jev-1.14"})
+    settings = settings.model_copy(update={"judge_source": JudgeSource.DECISIONS, "judge": judge})
+    args = argparse.Namespace(judge_source=JudgeSource.DECISIONS, judge_model=None)
+    assert with_judge_model(args, settings).judge.model == "typesafe/jev-1.14"

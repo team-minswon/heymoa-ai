@@ -63,10 +63,15 @@ class JudgeSettings(BaseModel):
 
 
 class JudgeSource(StrEnum):
-    """판정자가 나가는 길입니다. 게이트웨이는 과금되고, Codex 는 구독(`codex exec`)이라 과금되지 않습니다."""
+    """판정자가 나가는 길입니다. 게이트웨이는 과금되고, Codex 는 구독(`codex exec`)이라 과금되지 않습니다.
+
+    결정(decisions)은 등급 판정자만 게이트웨이의 결정 모델(`judge.model`)로 부르고 과금됩니다. 주장 판정자는
+    게이트웨이 그대로입니다.
+    """
 
     GATEWAY = "gateway"
     CODEX = "codex"
+    DECISIONS = "decisions"
 
 
 class CodexStudentSettings(BaseModel):
@@ -222,7 +227,7 @@ class BenchmarkSettings(BaseModel):
         return self._codex_or(self.claim_judge)
 
     def _codex_or(self, gateway: JudgeSettings) -> JudgeSettings:
-        if self.judge_source is JudgeSource.GATEWAY:
+        if self.judge_source is not JudgeSource.CODEX:
             return gateway
         codex = self.codex_judge
         return JudgeSettings(model=codex.model, timeout_seconds=codex.timeout_seconds)

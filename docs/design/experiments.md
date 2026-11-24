@@ -160,7 +160,8 @@ conditions:
 | 원장 | `$XDG_DATA_HOME/heymoa/benchmarks/ledger.jsonl`(`--ledger`) | 기계 하나에 하나이고 호출마다 한 줄을 더하기만 합니다. 거절하지 않습니다. 원장에 쓸 수 없으면(디렉터리·부모가 파일·권한 없음) 첫 요청 전에 막습니다 |
 | 상한 | 정의의 `max_usd`, 채점·검증의 `--max-usd` | **실험 이름**마다 원장 전체에 걸립니다. 같은 이름으로 다시 돌리면 잔액만 씁니다. 채점은 `<이름>:grade`, 검증은 `<이름>:verify` 로 따로 셉니다 |
 
-- **막는 값은 추정 USD 입니다.** 요청 전에 단가표와 잔액을 보고, 잔액이 없으면 요청을 안 보내고
+- **잔액은 실비로 셉니다.** 호출마다 응답의 실비를 쓰고, 실비가 안 실린 호출(옛 원장 줄 포함)만 추정 USD 로
+  셉니다. 요청 전에 단가표(단가 없는 모델 거절)와 잔액을 보고, 잔액이 없으면 요청을 안 보내고
   실행을 멈춰 `stopped_by` 에 남깁니다. 동시에 나간 호출은 각자 잔액을 보고 나가서 상한을 조금 넘을
   수 있고, 넘긴 값은 `overspent_usd` 에 남습니다.
 - **보고서의 비용은 실비가 정본입니다.** 게이트웨이가 응답 사용량의 `cost` 에 싣는 값입니다. 추정은
@@ -175,6 +176,7 @@ conditions:
 uv run python -m benchmarks grade <결과 폴더> --paid --max-usd 0.50
 uv run python -m benchmarks grade <결과 폴더> --replay          # 녹음에서 과금 없이 다시 채점
 uv run python -m benchmarks grade <결과 폴더> --judge-source codex   # Codex 판정자. 과금 승인 없이 뜸
+uv run python -m benchmarks grade <결과 폴더> --judge-source decisions --judge-model typesafe/jev-1.14 --paid --max-usd 0.10  # 결정 모델 등급 판정자
 uv run python -m benchmarks grade <결과 폴더> ... --grades-only                      # 주장 판정을 건너뛰고 등급만
 uv run python -m benchmarks grade <결과 폴더> ... --claims-sample 20 [--claims-seed 0]  # 주장 판정은 케이스 표본으로만
 uv run python -m benchmarks rules <결과 폴더>                   # 규칙 층만 다시 판정. 판정자를 안 부름
@@ -185,11 +187,14 @@ uv run python -m benchmarks paired --baseline <폴더>... --candidate <폴더>..
 uv run python -m benchmarks judge-agreement <판정자 A 폴더> <판정자 B 폴더>    # 같은 기록의 두 계열 일치
 ```
 
-- **판정자 출처**는 설정 `judge_source`(`gateway`·`codex`)나 `--judge-source` 로 고릅니다. `codex` 면 등급·주장 판정자 둘 다
+- **판정자 출처**는 설정 `judge_source`(`gateway`·`codex`·`decisions`)나 `--judge-source` 로 고릅니다. `codex` 면 등급·주장 판정자 둘 다
   `codex_judge` 모델(기본 `gpt-5.6-sol`, 제품 luna 와 다른 모델)로 `codex exec` 를 부르고 과금되지 않습니다. 그래서 `grade` 는
   `--paid`·`--max-usd` 없이 뜨고, 게이트웨이를 아예 만들지 않아 게이트웨이로 나가려는 요청은 막습니다(`judge_mode` 는 `live`).
   게이트웨이 주석 모델을 섞는 `verify-judge` 는 지금처럼 과금 승인이 필요합니다. 원장·녹음을 안 지나
   `--replay` 로 다시 채점할 수 없고, 채점 요약의 `judge_model` 이 codex 모델이라 검증도 같은 출처로 돌려야 합니다.
+- `decisions` 면 등급 판정자만 `judge.model`(`--judge-model`)의 결정 모델로 게이트웨이 `/api/alpha/decisions` 를 부릅니다.
+  등급은 자리 기준선 다섯 줄을 `score` 로 물어 기대 점수를 반올림하고(최빈값은 5 로 몰립니다), 고칠 곳과 루브릭의 따로 묻는
+  칸은 `choice` 로 묻습니다. 이유 칸은 고정 문구입니다. 주장 판정자는 게이트웨이 그대로이고, 원장·녹음·`--replay` 를 그대로 지납니다.
 
 - **채점**은 성공한 케이스를 판정 단위(분석 항목·채팅 턴·실시간 배치)로 풀어 판정자가 1~5 등급·고칠 곳
   태그·이유를 냅니다. 루브릭과 판정자 지시 문장은 실행 정의의 `language` 로 고른 `benchmarks/grading/resources/<언어>/` 입니다. 주장 판정의 분해·라벨·포함 지시문도 같은 언어로 고르고(관계·짝비교는 한국어판뿐), 영어 회의 요약은 sol·Sonnet 두 계열의 핵심 이해 판정(`resources/en/understanding/`)을 `understanding.jsonl` 에 더 남깁니다. 판정을 못 한 단위도 한 줄로

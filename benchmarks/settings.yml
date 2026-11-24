@@ -22,7 +22,7 @@ claim_judge:
   model: google/gemini-2.5-flash # 주장 분해·라벨·포함·관계 판정자. 대상과 다른 family. 바꾸면 manifest 의 평가 버전이 달라집니다
   timeout_seconds: 120 # 판정 한 번의 상한. 회의 전사 전체를 근거로 싣습니다
 
-judge_source: gateway # 판정자가 나가는 길(gateway·codex). codex 면 등급·주장 판정자 둘 다 아래 codex_judge 로 부르고 과금되지 않습니다
+judge_source: gateway # 판정자가 나가는 길(gateway·codex·decisions). codex 면 등급·주장 판정자 둘 다 아래 codex_judge 로 부르고 과금되지 않습니다. decisions 면 등급 판정자만 judge.model 의 결정 모델로 부릅니다
 
 codex_student:
   model: gpt-6-luna # 운영 모델과 같습니다. 정의의 student: codex 일 때 씁니다

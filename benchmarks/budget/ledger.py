@@ -77,12 +77,14 @@ class Ledger:
             raise ValueError(f"원장에 쓸 수 없습니다: {self._path} ({error})") from error
 
     def spent_by(self, experiment: str) -> Decimal:
-        """그 실험 이름으로 지금까지 적힌 추정 USD 의 합입니다. 원장이 없으면 0 입니다.
+        """그 실험 이름으로 지금까지 쓴 USD 의 합입니다. 줄마다 실비가 있으면 실비, 없으면 추정입니다.
+
+        원장이 없으면 0 입니다. 실비 칸이 생기기 전의 옛 줄은 추정으로 셉니다.
 
         Raises:
             ValueError: 읽을 수 없는 줄이 있거나 원장 자리가 파일이 아닙니다. 건너뛰면 쓴 값을 덜 세어 상한을 넘기게 됩니다.
         """
-        priced = (row["estimated_usd"] for row in self._rows(experiment))
+        priced = (row.get("actual_usd") or row["estimated_usd"] for row in self._rows(experiment))
         return sum((Decimal(usd) for usd in priced if usd is not None), Decimal(0))
 
     def has_unpriced(self, experiment: str) -> bool:

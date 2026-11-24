@@ -39,11 +39,31 @@ def test_실비를_집계에_더한다(tmp_path: Path) -> None:
     assert meter.tallies[Role.PRODUCT].actual_usd == Decimal("0.4")
 
 
-def test_실비는_잔액을_바꾸지_않는다(tmp_path: Path) -> None:
-    """막는 값은 추정입니다. 실비는 응답 뒤에만 와서 요청 전 검사에 못 씁니다."""
+def test_실비가_있으면_잔액을_실비로_줄인다(tmp_path: Path) -> None:
     meter = _meter(tmp_path)
     meter.record(Role.PRODUCT, MODEL, ONE_DOLLAR, actual_usd=Decimal("0.4"))
-    assert meter.remaining_usd == Decimal("0.5")
+    assert meter.remaining_usd == Decimal("1.1")
+
+
+def test_실비로_상한에_닿으면_다음_요청을_막는다(tmp_path: Path) -> None:
+    """추정으로는 잔액이 남아도 실제 청구가 상한에 닿았으면 막습니다."""
+    meter = _meter(tmp_path)
+    meter.record(Role.PRODUCT, MODEL, ONE_DOLLAR, actual_usd=Decimal("1.5"))
+    with pytest.raises(BudgetExhaustedError):
+        meter.require_call(MODEL)
+
+
+def test_실비가_0이면_추정이_아니라_0으로_잔액을_줄인다(tmp_path: Path) -> None:
+    meter = _meter(tmp_path)
+    meter.record(Role.PRODUCT, MODEL, ONE_DOLLAR, actual_usd=Decimal(0))
+    assert meter.remaining_usd == Decimal("1.5")
+
+
+def test_다시_돌린_실행도_실비로_센_잔액을_받는다(tmp_path: Path) -> None:
+    """이번 실행과 원장이 다른 값을 세면 다시 돌릴 때 잔액이 달라집니다."""
+    meter = _meter(tmp_path)
+    meter.record(Role.PRODUCT, MODEL, ONE_DOLLAR, actual_usd=Decimal("0.4"))
+    assert _meter(tmp_path).remaining_usd == meter.remaining_usd
 
 
 def test_실비가_안_온_호출을_센다(tmp_path: Path) -> None:
@@ -169,14 +189,6 @@ def test_보수로_매긴_호출은_원장에_값으로_남아_다시_돌려도_
     meter.record(Role.PRODUCT, MODEL, ONE_DOLLAR)
     meter.record(Role.PRODUCT, MODEL, None)
     _meter(tmp_path, cap="5").require_call(MODEL)
-
-
-def test_넘긴_액수는_원장_합에서_상한을_뺀_값이다(tmp_path: Path) -> None:
-    meter = _meter(tmp_path)
-    meter.record(Role.PRODUCT, MODEL, ONE_DOLLAR)
-    meter.record(Role.JUDGE, MODEL, ONE_DOLLAR)
-    spent = Ledger(tmp_path / "ledger.jsonl").spent_by("exp-a")
-    assert meter.overspent_usd == spent - Decimal("1.5")
 
 
 def test_값을_못_매긴_호출이_원장에_있으면_다시_돌려도_막는다(tmp_path: Path) -> None:
