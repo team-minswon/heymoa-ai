@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 from heymoa.application.dto.live.dispatch import AttemptDto, LiveNoteStateDto, LiveProgressDto
 from heymoa.application.dto.relations import EndpointChangeDto
 from heymoa.application.identifiers.tsid import Tsid
+from heymoa.application.interfaces.live.errors import LiveAttemptGoneError
 from heymoa.application.interfaces.live.progress import LiveProgressRepository
 from heymoa.application.services.relations.endpoints import to_pending_record
 from heymoa.domain.value_objects.live_dispatch import (
@@ -305,8 +306,10 @@ def _lock_open(
         .where(LiveAttemptRecord.run_key == attempt.run_key)
         .with_for_update()
     )
-    if record is None or record.note_id != attempt.note_id:
-        raise ValueError("저장된 attempt를 찾을 수 없습니다")
+    if record is None:
+        raise LiveAttemptGoneError("저장된 attempt를 찾을 수 없습니다")
+    if record.note_id != attempt.note_id:
+        raise ValueError("다른 note 의 attempt 입니다")
     if record.status is not AttemptStatus.STARTED:
         raise ValueError("닫힌 attempt의 결과는 바꿀 수 없습니다")
     progress = session.scalar(

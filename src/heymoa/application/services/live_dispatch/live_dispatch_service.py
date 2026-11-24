@@ -13,6 +13,7 @@ from anyio.abc import TaskGroup
 
 from heymoa.application.dto.live.dispatch import LiveNoteStateDto
 from heymoa.application.identifiers.tsid import Tsid
+from heymoa.application.interfaces.live.errors import LiveAttemptGoneError
 from heymoa.application.services.failure_sites import failure_where
 from heymoa.application.services.live_dispatch.intake.discovery import (
     DiscoveredNote,
@@ -238,11 +239,29 @@ class LiveDispatchService:
             if _cancelled_from_outside():
                 raise
             report = DispatchNoteReport(candidate.note_id, error_type=type(error).__name__)
+        except LiveAttemptGoneError as error:
+            report = await self._report_gone(candidate.note_id, error)
         except Exception as error:  # noqa: BLE001
-            note = str(candidate.note_id)
-            self._isolated.record(note, error, note_id=note)
-            report = DispatchNoteReport(candidate.note_id, error_type=type(error).__name__)
+            report = self._isolate(candidate.note_id, error)
         return report
+
+    async def _report_gone(self, note_id: Tsid, error: LiveAttemptGoneError) -> DispatchNoteReport:
+        """닫으려던 시도를 노트 삭제 정리가 먼저 지웠으면 실패가 아니라 지운 노트입니다."""
+        try:
+            deleted = await self._ports.deleted_notes.delete_if_marked(note_id)
+        except Exception as failure:  # noqa: BLE001
+            return self._isolate(note_id, failure)
+        if not deleted:
+            return self._isolate(note_id, error)
+        self._isolated.clear(str(note_id))
+        return DispatchNoteReport(
+            note_id, lane_status=LaneStatus.STOPPED_NOT_FOUND, note_deleted=True
+        )
+
+    def _isolate(self, note_id: Tsid, error: Exception) -> DispatchNoteReport:
+        note = str(note_id)
+        self._isolated.record(note, error, note_id=note)
+        return DispatchNoteReport(note_id, error_type=type(error).__name__)
 
     async def _rest_note(
         self, candidate: DiscoveredNote, state: LiveNoteStateDto, idle: DispatchNoteReport
