@@ -1,0 +1,34 @@
+name: ms-chat-qwen-fix
+workflow: chat
+dataset: chat-agent-pool-201
+kind: baseline
+variable: model
+language: ko
+mode: record
+student: gateway
+max_usd: '10'
+max_cases: null
+bands: bands-initial.yaml
+conditions:
+- name: qwen38f-explorer-noreason
+  overrides:
+    chat.providers.linear.model: qwen/qwen3.8-flash
+    chat.providers.github.model: qwen/qwen3.8-flash
+    chat.providers.heymoa.model: qwen/qwen3.8-flash
+    chat.profiles.meeting.orchestrator.model: qwen/qwen3.8-flash
+    chat.profiles.review.orchestrator.model: qwen/qwen3.8-flash
+    chat.profiles.note.orchestrator.model: qwen/qwen3.8-flash
+    chat.profiles.project.orchestrator.model: qwen/qwen3.8-flash
+    chat.profiles.workspace.orchestrator.model: qwen/qwen3.8-flash
+    chat.explorers.meetings.model: qwen/qwen3.8-flash
+    chat.explorers.knowledge.model: qwen/qwen3.8-flash
+    chat.explorers.workspace.model: qwen/qwen3.8-flash
+    chat.web_search.model: qwen/qwen3.8-flash
+    chat.title.model: qwen/qwen3.8-flash
+    gateway.allowed_providers:
+    - alibaba
+    - azure
+    - openai
+    chat.explorers.meetings.effort: none
+    chat.explorers.knowledge.effort: none
+    chat.explorers.workspace.effort: none

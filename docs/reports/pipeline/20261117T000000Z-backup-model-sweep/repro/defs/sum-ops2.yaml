@@ -1,0 +1,77 @@
+name: ms-sum-ops2
+workflow: meeting_summary
+dataset: ops2-ko-meeting-gold-holdout-23
+kind: baseline
+variable: model
+language: ko
+mode: record
+student: gateway
+max_usd: '6'
+max_cases: null
+bands: bands-initial.yaml
+conditions:
+- name: luna
+  overrides: {}
+- name: luna-pro
+  overrides:
+    meeting_analysis.agenda_prose.model: openai/gpt-6-luna-pro
+    meeting_analysis.meeting_overview.model: openai/gpt-6-luna-pro
+    gateway.allowed_providers:
+    - azure
+    - openai
+- name: haiku55
+  overrides:
+    meeting_analysis.agenda_prose.model: anthropic/claude-haiku-5.5
+    meeting_analysis.meeting_overview.model: anthropic/claude-haiku-5.5
+    gateway.allowed_providers:
+    - anthropic
+    - azure
+    - openai
+- name: gemini38f
+  overrides:
+    meeting_analysis.agenda_prose.model: google/gemini-3.8-flash
+    meeting_analysis.meeting_overview.model: google/gemini-3.8-flash
+    meeting_analysis.agenda_prose.effort: minimal
+    meeting_analysis.meeting_overview.effort: minimal
+    gateway.allowed_providers:
+    - azure
+    - google-ai-studio
+    - google-vertex
+    - openai
+- name: qwen38f
+  overrides:
+    meeting_analysis.agenda_prose.model: qwen/qwen3.8-flash
+    meeting_analysis.meeting_overview.model: qwen/qwen3.8-flash
+    gateway.allowed_providers:
+    - alibaba
+    - azure
+    - openai
+- name: dsv41f
+  overrides:
+    meeting_analysis.agenda_prose.model: deepseek/deepseek-v4.1-flash
+    meeting_analysis.meeting_overview.model: deepseek/deepseek-v4.1-flash
+    gateway.allowed_providers:
+    - azure
+    - deepinfra
+    - fireworks
+    - openai
+    - together
+- name: glm53
+  overrides:
+    meeting_analysis.agenda_prose.model: z-ai/glm-5.3
+    meeting_analysis.meeting_overview.model: z-ai/glm-5.3
+    meeting_analysis.agenda_prose.effort: minimal
+    meeting_analysis.meeting_overview.effort: minimal
+    gateway.allowed_providers:
+    - azure
+    - openai
+    - together
+    - z-ai
+- name: sol
+  overrides:
+    meeting_analysis.agenda_prose.model: openai/gpt-6-sol
+    meeting_analysis.meeting_overview.model: openai/gpt-6-sol
+    gateway.allowed_providers:
+    - azure
+    - openai
+

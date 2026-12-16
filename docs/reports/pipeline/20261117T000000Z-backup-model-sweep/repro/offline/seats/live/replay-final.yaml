@@ -1,0 +1,14 @@
+name: seat-cap-final
+workflow: meeting_summary
+dataset: ops2-ko-meeting-gold-holdout-23
+kind: baseline
+variable: model
+language: ko
+mode: replay
+student: gateway
+max_usd: '0.01'
+max_cases: null
+bands: bands-initial.yaml
+conditions:
+- name: luna
+  overrides: {}

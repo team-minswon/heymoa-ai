@@ -1,0 +1,28 @@
+name: ms-r2-sum
+workflow: meeting_summary
+dataset: ops2-ko-meeting-gold-holdout-23
+kind: baseline
+variable: model
+language: ko
+mode: record
+student: gateway
+max_usd: '10'
+max_cases: null
+bands: bands-initial.yaml
+conditions:
+- name: luna
+  overrides: {}
+- name: luna-pro
+  overrides:
+    meeting_analysis.agenda_prose.model: openai/gpt-6-luna-pro
+    meeting_analysis.meeting_overview.model: openai/gpt-6-luna-pro
+    gateway.allowed_providers:
+    - azure
+    - openai
+- name: sol
+  overrides:
+    meeting_analysis.agenda_prose.model: openai/gpt-6-sol
+    meeting_analysis.meeting_overview.model: openai/gpt-6-sol
+    gateway.allowed_providers:
+    - azure
+    - openai

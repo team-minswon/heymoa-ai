@@ -1,0 +1,30 @@
+name: ms-r2-live
+workflow: live
+dataset: ops2-ko-live-gold-holdout-23
+kind: baseline
+variable: model
+language: ko
+mode: record
+student: gateway
+max_usd: '80'
+max_cases: null
+bands: bands-initial.yaml
+conditions:
+- name: luna
+  overrides: {}
+- name: luna-pro
+  overrides:
+    live.context.model: openai/gpt-6-luna-pro
+    live.precision_judge.model: openai/gpt-6-luna-pro
+    gateway.allowed_providers:
+    - azure
+    - openai
+- name: sol-noreason
+  overrides:
+    live.context.model: openai/gpt-6-sol
+    live.precision_judge.model: openai/gpt-6-sol
+    gateway.allowed_providers:
+    - azure
+    - openai
+    live.context.effort: none
+    live.precision_judge.effort: none
