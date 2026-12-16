@@ -9,9 +9,17 @@ from heymoa.application.dto.relations import EndpointChangeDto
 from heymoa.domain.value_objects.proposals.proposal import ProposalKind
 from heymoa.domain.value_objects.relations.lifecycle import EndpointChange
 
-__all__ = ["endpoint_changes", "from_pending_record", "to_pending_record"]
+__all__ = [
+    "SAVED_RECORD",
+    "endpoint_changes",
+    "from_pending_record",
+    "to_pending_record",
+]
 
 _PENDING = "pendingEndpoints"
+
+SAVED_RECORD: Mapping[str, JsonValue] = {"endpointsSaved": True}
+"""끝점 변화를 이미 쌓은 열린 시도의 문서입니다. 시도를 닫을 때 주기 기록으로 덮입니다."""
 
 logger = logging.getLogger(__name__)
 

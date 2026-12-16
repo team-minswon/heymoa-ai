@@ -5,16 +5,19 @@ from collections.abc import Sequence
 from sqlalchemy import bindparam, cast, func, literal, select, update
 from sqlalchemy.dialects.postgresql import JSONB, JSONPATH, insert
 
+from heymoa.application.dto.live.dispatch import AttemptDto
 from heymoa.application.dto.relations import EndpointChangeDto
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.relations import RelationProgress
+from heymoa.application.services.relations.endpoints import SAVED_RECORD
 from heymoa.domain.value_objects.proposals.proposal import ProposalKind
 from heymoa.domain.value_objects.relations.lifecycle import EndpointChange
 from heymoa.infrastructure.injection import component
 from heymoa.infrastructure.persistence.agendas.records import AgendaSettleProgressRecord
 from heymoa.infrastructure.persistence.database.base_dao import BaseDao, transactional
 from heymoa.infrastructure.persistence.database.transaction import READ_ONLY, current_session
-from heymoa.infrastructure.persistence.live.records import LiveProgressRecord
+from heymoa.infrastructure.persistence.live.live_progress_statements import OPEN
+from heymoa.infrastructure.persistence.live.records import LiveAttemptRecord, LiveProgressRecord
 from heymoa.infrastructure.persistence.search.embeddings import EmbeddingStatus
 from heymoa.infrastructure.persistence.search.records.proposal import ProposalIndexRecord
 
@@ -44,9 +47,28 @@ class RelationProgressDao(BaseDao, RelationProgress):
         return frozenset(ready)
 
     @transactional()
-    def save_endpoint_changes(self, note_id: Tsid, changes: Sequence[EndpointChangeDto]) -> None:
-        """끝점 변화를 덧붙입니다. 이미 적힌 것과 똑같은 변화는 다시 적지 않고, 행이 없으면 만듭니다."""
+    def save_endpoint_changes(
+        self, attempt: AttemptDto, changes: Sequence[EndpointChangeDto]
+    ) -> None:
+        """끝점 변화를 덧붙이고 시도에 저장했다고 표시합니다.
+
+        표시가 없으면 관계 thread 가 소비한 변화를 회수가 다시 쌓습니다. 이미 적힌 것과 똑같은 변화는
+        다시 적지 않고, 행이 없으면 만듭니다.
+        """
         session = current_session()
+        note_id = attempt.note_id
+        opened = session.scalar(
+            select(LiveAttemptRecord)
+            .where(
+                LiveAttemptRecord.run_key == attempt.run_key,
+                LiveAttemptRecord.note_id == note_id,
+                OPEN,
+            )
+            .with_for_update()
+        )
+        if opened is None or opened.record == SAVED_RECORD:
+            return
+        opened.record = dict(SAVED_RECORD)
         stored = session.scalar(
             select(_LINK.endpoint_changes).where(_LINK.note_id == note_id).with_for_update()
         )
