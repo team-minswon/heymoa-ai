@@ -10,6 +10,7 @@ import pytest
 from sqlalchemy import insert, text
 
 from heymoa.application.dto.agendas import AgendaDto, NoteAgendasDto
+from heymoa.application.dto.live.dispatch import AttemptDto
 from heymoa.application.dto.relations import EndpointChangeDto
 from heymoa.application.identifiers.tsid import Tsid, new_tsid, parse_tsid
 from heymoa.domain.value_objects.proposals.proposal import ProposalKind
@@ -18,6 +19,7 @@ from heymoa.domain.value_objects.search import NoteScopeVo
 from heymoa.infrastructure.persistence.agendas.agenda_index_dao import AgendaIndexDao
 from heymoa.infrastructure.persistence.agendas.settle_queue_dao import LinkQueueDao
 from heymoa.infrastructure.persistence.database.transaction_runner import TransactionRunner
+from heymoa.infrastructure.persistence.live.live_progress_dao import LiveProgressDao
 from heymoa.infrastructure.persistence.live.relation_progress_dao import RelationProgressDao
 from heymoa.infrastructure.persistence.search.embeddings import EmbeddingStatus
 from heymoa.infrastructure.persistence.search.records.proposal import ProposalIndexRecord
@@ -540,8 +542,10 @@ async def test_고른_회의에는_남은_끝점_변화_수가_실린다(
 ) -> None:
     """끝난 회의는 이 수만 남아도 관계를 마무리합니다. 안 실리면 남은 변화가 원장에 안 갑니다."""
     _meeting(database, NOTE, 1, boundary=1, indexed=True)
+    attempt = AttemptDto(new_tsid(), NOTE, 2, 2)
+    assert await LiveProgressDao(database).save_started_attempt(attempt)
     await RelationProgressDao(database).save_endpoint_changes(
-        NOTE, [EndpointChangeDto("A", EndpointChange.AMEND, ProposalKind.DECISION, 1)]
+        attempt, [EndpointChangeDto("A", EndpointChange.AMEND, ProposalKind.DECISION, 1)]
     )
 
     assert [n.pending_endpoint_changes for n in await queue.find_due_notes(EVERY, EVERY, 8)] == [1]

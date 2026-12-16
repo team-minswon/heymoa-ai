@@ -6,6 +6,7 @@ import pytest
 
 from heymoa.application.dto.agendas import DueNoteDto, NoteAgendasDto
 from heymoa.application.dto.live import LiveSnapshotDto, ProposalDto, UtteranceDto
+from heymoa.application.dto.live.dispatch import AttemptDto
 from heymoa.application.dto.live.segments import SegmentPageDto
 from heymoa.application.dto.relations import (
     EndpointChangeDto,
@@ -126,7 +127,7 @@ class _Progress(RelationProgress):
         )
 
     async def save_endpoint_changes(
-        self, note_id: Tsid, changes: Sequence[EndpointChangeDto]
+        self, attempt: AttemptDto, changes: Sequence[EndpointChangeDto]
     ) -> None:
         self.changes += changes
 

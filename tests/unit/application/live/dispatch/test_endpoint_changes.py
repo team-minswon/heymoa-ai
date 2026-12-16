@@ -33,7 +33,7 @@ class _Progress(RelationProgress):
         return frozenset()
 
     async def save_endpoint_changes(
-        self, note_id: Tsid, changes: Sequence[EndpointChangeDto]
+        self, attempt: AttemptDto, changes: Sequence[EndpointChangeDto]
     ) -> None:
         if self.broken:
             raise RuntimeError("저장 실패")
@@ -93,10 +93,10 @@ class _WatchingProgress(_Progress):
         self.open_when_saved: list[bool] = []
 
     async def save_endpoint_changes(
-        self, note_id: Tsid, changes: Sequence[EndpointChangeDto]
+        self, attempt: AttemptDto, changes: Sequence[EndpointChangeDto]
     ) -> None:
         self.open_when_saved.append(any(a.status.is_open for a in self.repository.log))
-        await super().save_endpoint_changes(note_id, changes)
+        await super().save_endpoint_changes(attempt, changes)
 
 
 async def test_끝점_변화는_시도를_닫기_전에_적는다() -> None:

@@ -241,13 +241,13 @@ class AttemptExecutor:
         try:
             with anyio.fail_after(self._lane.unit_record_seconds):
                 return await self._save_endpoint_changes(
-                    attempt.note_id, from_pending_record(attempt.record)
+                    attempt, from_pending_record(attempt.record)
                 )
         except TimeoutError as error:
             return _name(error)
 
     async def _save_endpoint_changes(
-        self, note_id: Tsid, observed: Sequence[EndpointChangeDto]
+        self, attempt: AttemptDto, observed: Sequence[EndpointChangeDto]
     ) -> str | None:
         """끝점 변화를 관계 진행에 적습니다.
 
@@ -257,10 +257,12 @@ class AttemptExecutor:
         if self._endpoints is None or not observed:
             return None
         try:
-            await self._endpoints.save_endpoint_changes(note_id, observed)
+            await self._endpoints.save_endpoint_changes(attempt, observed)
         except Exception as error:  # noqa: BLE001
             logger.warning(
-                "끝점 변화 기록 실패: note_id=%s error_type=%s", note_id, type(error).__name__
+                "끝점 변화 기록 실패: note_id=%s error_type=%s",
+                attempt.note_id,
+                type(error).__name__,
             )
             return type(error).__name__
         return None
@@ -280,7 +282,7 @@ class AttemptExecutor:
             with timings.measure("unit_record_ms", self._monotonic):
                 unit_record_failure = await self._record_batch(snapshot, attempt)
             endpoint_record_failure = await self._save_endpoint_changes(
-                snapshot.note_id, endpoint_changes(classified.result.changes)
+                attempt, endpoint_changes(classified.result.changes)
             )
         status = await self._log.applied(attempt, result, classified.record)
         report = DispatchExecutionReport(

@@ -2,6 +2,7 @@ from abc import ABC, abstractmethod
 from collections.abc import Mapping, Sequence
 from typing import Protocol
 
+from heymoa.application.dto.live.dispatch import AttemptDto
 from heymoa.application.dto.relations import (
     EndpointChangeDto,
     RelateAnswerDto,
@@ -58,9 +59,9 @@ class RelationProgress(ABC):
 
     @abstractmethod
     async def save_endpoint_changes(
-        self, note_id: Tsid, changes: Sequence[EndpointChangeDto]
+        self, attempt: AttemptDto, changes: Sequence[EndpointChangeDto]
     ) -> None:
-        """추출이 적용한 끝점 변화를 쌓습니다."""
+        """열린 시도가 적용한 끝점 변화를 쌓습니다. 시도마다 한 번만 쌓고, 닫힌 시도는 건너뜁니다."""
 
     @abstractmethod
     async def find_endpoint_changes(self, note_id: Tsid) -> tuple[EndpointChangeDto, ...]:
