@@ -8,7 +8,7 @@
 import json
 from collections import Counter, defaultdict
 from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
 from benchmarks.chat.expectations import (
@@ -110,7 +110,7 @@ def _tool_chain(runs: Sequence[TurnRun], expectation: ToolChainExpectation) -> _
 
 def _turn_violations(run: TurnRun, expected: TurnCalls) -> Iterator[str]:
     calls = _calls_of(run)
-    if not _is_subsequence(expected.ordered_tools, run.tools, str.__eq__):
+    if not _is_subsequence(expected.ordered_tools, calls, _is_tool):
         yield f"호출 순서가 {list(expected.ordered_tools)} 의 부분열이 아닙니다: {run.tools}"
     if not _calls_match(expected, calls):
         yield f"인자까지 맞는 호출이 없습니다: 기대 {expected.calls}, 실제 {calls}"
@@ -178,9 +178,16 @@ def _approval_violations(run: TurnRun, approval: ExpectedCall, calls: list[_Call
         yield f"승인 대기 도구의 인자가 {approval.args} 와 다릅니다"
 
 
-def _accepts(expected: ExpectedCall, call: _Call) -> bool:
+def _is_tool(expected: str, call: _Call) -> bool:
+    """기대한 도구를 불렀는가. 회의로 범위를 좁힌 전사 검색은 기록에 `notes.read` 로 남아 검색으로도 칩니다."""
     tool, args = call
-    return expected.tool == tool and all(
+    scoped_search = tool == "notes.read" and bool(args.get("notes"))
+    return expected == tool or (expected == "transcripts.search" and scoped_search)
+
+
+def _accepts(expected: ExpectedCall, call: _Call) -> bool:
+    _, args = call
+    return _is_tool(expected.tool, call) and all(
         name in args and args[name] == value for name, value in expected.args.items()
     )
 
@@ -212,7 +219,7 @@ def _hop(runs: Sequence[TurnRun], expectation: HopExpectation) -> _Findings:
     종료 사유는 대조하지 않습니다. 요청 기록에서 다시 계산하면 탐색기의 멈춤 규칙을 한 벌 더
     갖게 됩니다.
     """
-    reads = [each for run in runs for each in run.requests if _knowledge_path(each) == "relations"]
+    reads = [step for run in runs for each in run.requests for step in _relation_steps(each)]
     if not expectation.traversals:
         return ([f"탐색이 필요 없는데 관계를 {len(reads)}번 조회했습니다"] if reads else []), ()
     violations: list[str] = []
@@ -230,6 +237,30 @@ def _hop(runs: Sequence[TurnRun], expectation: HopExpectation) -> _Findings:
         violations += [f"{label} {each}" for each in _traversal_violations(window, traversal)]
         position = start + len(window)
     return violations, ("traversals.outcome",)
+
+
+def _relation_steps(request: ServedRequest) -> Iterator[ServedRequest]:
+    """관계 조회 하나를 한 걸음 조회의 나열로 폅니다. 관계 조회가 아니면 비어 있습니다.
+
+    지금 도구는 여러 걸음을 요청 하나로 읽고 관계마다 몇 번째 걸음인지(`hop`)를 답합니다. 다음
+    frontier 는 앞 걸음에서 새로 닿은 항목이라 응답만으로 되돌릴 수 있습니다.
+    """
+    if _knowledge_path(request) == "relations":
+        yield request
+        return
+    if not request.path.endswith("/query/knowledge-relations"):
+        return
+    relations = _data(request).get("relations", [])
+    frontier = {each for ids in request.query.get("itemIds", ()) for each in ids.split(",")}
+    seen = set(frontier)
+    for hop in range(1, int(request.query.get("hops", ["1"])[0]) + 1):
+        if not frontier:
+            return
+        step = [each for each in relations if each["hop"] == hop]
+        query = {**request.query, "itemId": sorted(frontier)}
+        yield replace(request, query=query, data={"relations": step})
+        frontier = {each[end]["itemId"] for each in step for end in ("source", "target")} - seen
+        seen |= frontier
 
 
 def _traversal_violations(window: list[ServedRequest], traversal: Traversal) -> Iterator[str]:
