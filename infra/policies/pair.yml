@@ -44,12 +44,11 @@ chat_admission:
 live:
   max_concurrency: 16  # heymoa.yml 의 근거를 따릅니다(APP-855)
   # 배치 게이트입니다(ADR 2026-09-29). 관계 판정은 cycle 밖 흐름이라 관계 스위치와 무관합니다.
-  # 실제 회의는 토큰 300 이 거의 안 차서 시간 상한이 곧 게이트이고,
-  # 체감 지연 목표(p95 30초)에 맞춰 20초입니다.
+  # 토큰 상한은 시간 상한보다 먼저 서지 않게 같은 비율로 올렸고,
+  # 체감 지연 목표(1분)에 맞춰 50초입니다(2026-12-16).
   gate:
-    token_threshold: 300
-    time_threshold_seconds: 20.0
-    quiet_seconds: 6.0
+    token_threshold: 750
+    time_threshold_seconds: 50.0
   poll_interval_seconds: 1.0
   delivery_limit: 3
   # 대기 칸 재처리까지 합쳐 이 배달이 실패하면 구간을 처리 불가(UNPROCESSABLE)로 닫습니다.

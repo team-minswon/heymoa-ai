@@ -254,7 +254,7 @@ lane 이 서는 자리: 인증 → `BLOCKED_AUTH`(재기동으로만 해제), �
 
 | `policies.live` | 무엇 | 기본 |
 |---|---|---|
-| `gate` | 배치 게이트(`token_threshold` / `time_threshold_seconds` / `quiet_seconds`). 마지막 발화 뒤 `quiet_seconds` 가 지나면 시간 상한 전에 선다(APP-761, 재생에서 체감 p95 29→24초). 관계 판정이 cycle 밖이라 `LIVE_RELATIONS_ENABLED` 와 무관하다 ([ADR](../decisions/2026-09-29-live-batch-gate-without-relations.md)) | 300 / 20 / 6 |
+| `gate` | 배치 게이트(`token_threshold` / `time_threshold_seconds` / `quiet_seconds`). `quiet_seconds` 를 적으면 마지막 발화 뒤 그만큼 지났을 때 시간 상한 전에 선다(APP-761). 토큰이 1.44배라 지금은 끈다(APP-1714). 관계 판정이 cycle 밖이라 `LIVE_RELATIONS_ENABLED` 와 무관하다 ([ADR](../decisions/2026-09-29-live-batch-gate-without-relations.md)) | 750 / 50 / 끔 |
 | `poll_interval_seconds` | tick 주기 | 1 |
 | `max_concurrency` | 태스크당 동시 cycle. 게이트웨이 기준이고 DB 몫과 무관하다 | 32 |
 | `attempt_stale_seconds` | 열린 시도를 죽은 태스크의 것으로 보는 나이. 한 cycle 의 호출 마감 합(70초)보다 길게 둔다 | 180 |
@@ -265,7 +265,7 @@ lane 이 서는 자리: 인증 → `BLOCKED_AUTH`(재기동으로만 해제), �
 | `judge_enabled` | Jev 필터. 회의 본문이 판정 제공자로 나간다(2026-09-29 결정). 짝 검사는 가짜 모델에 decisions 가 없어 끈다 | 켬 |
 | `LIVE_RELATIONS_ENABLED`(env) | 관계 thread. 꺼지면 관계 주기가 도래하지 않고 끝점 변화도 적지 않는다. 안건 thread 는 돈다 | 켬 |
 
-처리 지연 목표는 p95 15 초이고 지표이지 마감이 아니다. 15 초를 넘긴 배치는 느린 것이지 잃는 것이 아니며 손실 목표는 0 이다. 배치 대기를 더한 체감 지연(`heymoa.live_context.stage.duration` 의 stage `perceived`)의 목표는 p95 30 초다([ADR](../decisions/2026-09-28-live-stream-consumption.md)).
+처리 지연 목표는 p95 15 초이고 지표이지 마감이 아니다. 15 초를 넘긴 배치는 느린 것이지 잃는 것이 아니며 손실 목표는 0 이다. 배치 대기를 더한 체감 지연(`heymoa.live_context.stage.duration` 의 stage `perceived`)의 목표는 p95 60 초다([ADR](../decisions/2026-09-29-live-batch-gate-without-relations.md)).
 
 ## 지표
 
