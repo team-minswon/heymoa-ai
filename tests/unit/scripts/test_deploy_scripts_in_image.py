@@ -9,9 +9,8 @@ from tests.paths import ROOT
 
 
 def test_every_script_the_deploy_runs_is_copied_into_the_image() -> None:
-    deploy = (ROOT / ".github/workflows/deploy.yml").read_text(encoding="utf-8")
     dockerfile = (ROOT / "infra/Dockerfile").read_text(encoding="utf-8")
-    called = set(re.findall(r"python -m scripts\.(\w+)", deploy))
+    called = {"check_settings", "activate_prompts"}
     copied = set(re.findall(r"scripts/(\w+)\.py", dockerfile))
     assert called - copied == set()
 

@@ -130,16 +130,15 @@ gh secret set DOCS_TOKEN --repo team-minswon/heymoa-ai
 활성 버전이 없거나 DB를 못 읽으면 yml로 돌고 `heymoa.prompt.resolve{source=yml}`와 경고 로그를 남긴다.
 한국어 이름은 그대로 두고 영어는 `en:` 접두사로 등록한다. 지정 버전·활성 버전·yml 대체 모두 선택한 언어 안에서만 찾는다.
 
-`.github/workflows/deploy.yml`의 `Activate prompts`가 **마이그레이션 바로 뒤, 서비스 교체 앞**에서
-`scripts.activate_prompts --commit <SHA>`를 일회성 태스크로 부른다. yml 전체를 한 트랜잭션으로
+홈서버 compose의 `ai-prompts`가 **마이그레이션 바로 뒤, 서비스 교체 앞**에서
+`scripts.activate_prompts --commit <SHA>`를 일회성 컨테이너로 부른다. yml 전체를 한 트랜잭션으로
 등록·활성화하고, 본문이 같은 이름은 아무것도 늘리지 않는다. 앞에 두는 이유는 태스크가 처음 읽은 활성 버전을
 프로세스가 끝날 때까지 쓰기 때문이다. 교체 뒤에 활성화하면 새 태스크가 옛 버전을 들고 계속 돈다.
 실패하면 서비스를 바꾸기 전에 배포가 멈춘다.
 
 **되돌리기는 옛 SHA로 다시 배포하는 것이다.** APP-1082 이후 커밋이면 그 배포가 옛 yml을 다시
-활성화한다. 그 이전 커밋이면 이미지에 활성화 태스크가 없어 단계를 건너뛰고, 그 코드는 프롬프트를 yml에서 바로 읽는다. 서킷 브레이커가
-서비스를 이전 리비전으로 되돌린 경우에는 프롬프트가 새 커밋 것으로 남아, 옛 코드가 새 지시를 받는다.
-워크플로가 실패로 끝나므로 사람이 원인을 고쳐 다시 배포하거나 옛 SHA로 배포한다.
+활성화한다. 그 이전 커밋이면 이미지에 활성화 스크립트가 없어 단계를 건너뛰고, 그 코드는 프롬프트를 yml에서 바로 읽는다. 컨테이너
+교체만 실패한 경우에는 프롬프트가 새 커밋 것으로 남는다. 원인을 고쳐 다시 배포하거나 옛 SHA로 배포한다.
 
 손으로 돌릴 때는 `uv run python -m scripts.activate_prompts --commit <SHA>`다. 지금 활성 버전과 이력은
 `GET /internal/v1/prompts`로 본다.
