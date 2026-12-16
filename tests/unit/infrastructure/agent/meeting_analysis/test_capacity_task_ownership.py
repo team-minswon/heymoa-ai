@@ -31,18 +31,18 @@ async def test_자식_task는_부모의_모델_슬롯을_공유하거나_취소�
         children: list[asyncio.Task[MeetingOverviewDraftDto]] = []
         try:
             async with capacity:
-                first = asyncio.create_task(generator.write_overview(inputs, Tsid(1)))
+                first = asyncio.create_task(generator.prose.write_overview(inputs, Tsid(1)))
                 children.append(first)
                 await asyncio.sleep(0.05)
                 before_cancel = gateway.calls
                 first.cancel()
                 with pytest.raises(asyncio.CancelledError):
                     await first
-                second = asyncio.create_task(generator.write_overview(inputs, Tsid(2)))
+                second = asyncio.create_task(generator.prose.write_overview(inputs, Tsid(2)))
                 children.append(second)
                 await asyncio.sleep(0.05)
                 after_cancel = gateway.calls
-                await generator.write_overview(inputs, Tsid(3))
+                await generator.prose.write_overview(inputs, Tsid(3))
                 while_owned = gateway.calls
             async with asyncio.timeout(2):
                 await second
@@ -81,7 +81,7 @@ async def test_SDK_요청_실행_중_취소도_중첩_슬롯을_반환하고_다
     async with sdk_summary(capacity, gateway) as (_, generator):
 
         async def call() -> MeetingOverviewDraftDto:
-            return await generator.write_overview(inputs, Tsid(9))
+            return await generator.prose.write_overview(inputs, Tsid(9))
 
         task = asyncio.create_task(attempt_unit(call, 2, capacity))
         try:

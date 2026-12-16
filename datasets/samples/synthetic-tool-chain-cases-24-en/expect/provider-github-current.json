@@ -1,0 +1,15 @@
+{
+  "case_id": "provider-github-current",
+  "consumer": "For manual trace verification. The current ChatCase loader and default grader do not read this file.",
+  "turn": 1,
+  "ordered_tools": [
+    "notes.read",
+    "github.search_issues"
+  ],
+  "argument_equals": {
+    "github.search_issues": {
+      "term": "27",
+      "repo": "heymoa/heymoa-agent"
+    }
+  }
+}

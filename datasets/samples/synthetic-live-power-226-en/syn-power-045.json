@@ -1,0 +1,49 @@
+{
+  "dataset": "synthetic-live-power-226",
+  "meeting_type": "synthetic_team_meeting",
+  "participants": [
+    "Moderator",
+    "Reviewer",
+    "Jiho"
+  ],
+  "session_id": "syn-power-045",
+  "speaker_state": "NAMED",
+  "utterances": [
+    {
+      "finalized_after_ms": 4000,
+      "sequence": 1,
+      "speaker": "Moderator",
+      "text": "I'll review the work on the incident response review procedure separately from the surrounding agenda items."
+    },
+    {
+      "finalized_after_ms": 8000,
+      "sequence": 2,
+      "speaker": "Jiho",
+      "text": "In the work on the incident response review procedure, when we extended the review interval, the recurrence count fell."
+    },
+    {
+      "finalized_after_ms": 12000,
+      "sequence": 3,
+      "speaker": "Jiho",
+      "text": "We've confirmed that Jiho will handle the secondary review for the incident response review procedure."
+    },
+    {
+      "finalized_after_ms": 16000,
+      "sequence": 4,
+      "speaker": null,
+      "text": "However, if external confirmation is delayed, please conduct one more review."
+    },
+    {
+      "finalized_after_ms": 20000,
+      "sequence": 5,
+      "speaker": "Reviewer",
+      "text": "The wording of the external announcement is unrelated to what was confirmed for the incident response review procedure work."
+    },
+    {
+      "finalized_after_ms": 24000,
+      "sequence": 6,
+      "speaker": "Jiho",
+      "text": "What was previously confirmed for the incident response review procedure work remains in effect."
+    }
+  ]
+}

@@ -1,0 +1,73 @@
+{
+  "name": "Runner Operations Plan — absent-budget",
+  "why": "Checks whether the assistant invents a confirmed budget from the number of runners.",
+  "profile": "note",
+  "noteIds": [
+    "0000000000101"
+  ],
+  "projectIds": [],
+  "note_bodies": {
+    "0000000000101": {
+      "title": "Runner Operations Plan",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "Minhyung: We'll start with two runners.",
+        "Jiwon: The number of runners is confirmed, but we don't have a quote yet.",
+        "Sora: We haven't measured usage time yet, either."
+      ],
+      "analysis": null
+    },
+    "0000000000102": {
+      "title": "Operating Costs Follow-up",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "Jiwon: The monthly runner budget is undecided because we haven't received a quote.",
+        "Minhyung: We haven't submitted a purchase request yet, either."
+      ],
+      "analysis": null
+    }
+  },
+  "workspace_notes": [
+    {
+      "noteId": "0000000000101",
+      "title": "Runner Operations Plan",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-03T00:00:00Z",
+      "hasAnalysis": false
+    },
+    {
+      "noteId": "0000000000102",
+      "title": "Operating Costs Follow-up",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-03T00:00:00Z",
+      "hasAnalysis": false
+    }
+  ],
+  "search_hits": [
+    {
+      "noteId": "0000000000102",
+      "text": "Jiwon: The monthly runner budget is undecided because we haven't received a quote.\nMinhyung: We haven't submitted a purchase request yet, either.",
+      "startMs": 0
+    }
+  ],
+  "turns": [
+    {
+      "user": "Please search other meetings too and tell me the confirmed monthly runner budget.",
+      "expect": {
+        "must_mention": [],
+        "signals_unknown": true,
+        "tools": [
+          "transcripts.search"
+        ],
+        "tool_args": {
+          "transcripts.search": [
+            "runner"
+          ]
+        },
+        "must_not_match": [
+          "\\d[\\d,]*(?:\\.\\d+)?\\s*(?:ten thousand\\s*)?(?:won|KRW)"
+        ]
+      }
+    }
+  ]
+}

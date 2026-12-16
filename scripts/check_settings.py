@@ -9,7 +9,7 @@ import dataclasses
 import sys
 
 from heymoa.infrastructure.config.settings import missing_in_prod
-from heymoa.infrastructure.container.config import Settings
+from heymoa.infrastructure.runtime.config import Settings
 
 
 def main() -> int:

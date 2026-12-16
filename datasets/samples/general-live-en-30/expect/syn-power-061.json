@@ -1,0 +1,75 @@
+{
+  "coverage": [
+    "power-paired-correctness",
+    "decision",
+    "retract",
+    "negated-proposal",
+    "multi-batch"
+  ],
+  "events": [
+    {
+      "at_sequence": 2,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 2
+        }
+      ],
+      "kind": "DECISION",
+      "must_mention": [
+        "incident response retry policy",
+        "automatic stop",
+        "October 14"
+      ],
+      "must_not_mention": [],
+      "operation": "CREATE",
+      "proposal_id": "0000000000061"
+    },
+    {
+      "at_sequence": 11,
+      "citations": [
+        {
+          "role": "RETRACTS",
+          "sequence": 11
+        },
+        {
+          "role": "REFERENCES",
+          "sequence": 2
+        }
+      ],
+      "kind": "DECISION",
+      "must_mention": [
+        "incident response retry policy",
+        "automatic stop",
+        "October 14"
+      ],
+      "must_not_mention": [],
+      "operation": "RETRACT",
+      "proposal_id": "0000000000061"
+    }
+  ],
+  "final": [
+    {
+      "close_reason": "RETRACTED",
+      "kind": "DECISION",
+      "must_mention": [
+        "incident response retry policy",
+        "automatic stop",
+        "October 14"
+      ],
+      "must_not_mention": [],
+      "proposal_id": "0000000000061",
+      "status": "CLOSED"
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 1,
+      "reject_unexpected": true,
+      "rule": "Do not turn other agenda items into propositions or transfer the subject, numbers, or status to another proposition.",
+      "to_sequence": 11
+    }
+  ],
+  "session_id": "syn-power-061",
+  "why": "This measures the independent paired correctness of RETRACT and DECISION in the context of a negated proposal."
+}

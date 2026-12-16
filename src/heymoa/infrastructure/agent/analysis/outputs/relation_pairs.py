@@ -5,7 +5,7 @@ from typing import Any, Literal, cast
 from pydantic import BaseModel, ConfigDict, Field, StrictStr, create_model, model_validator
 
 from heymoa.application.dto.meeting_analysis.meeting_links import LinkAnswerDraftDto
-from heymoa.domain.value_objects.meeting_link import LinkAnswer, LinkCondition
+from heymoa.domain.value_objects.relations.meeting_link import LinkAnswer, LinkCondition
 
 __all__ = ["relation_pair_output"]
 

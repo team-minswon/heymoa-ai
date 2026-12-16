@@ -1,3 +1,5 @@
+from collections.abc import Mapping
+
 from heymoa.application.policies.chat import RenderingLimits
 from heymoa.infrastructure.tools import (
     agendas,
@@ -16,8 +18,10 @@ from heymoa.infrastructure.tools.catalog import ToolCatalog
 __all__ = ["default_catalog"]
 
 
-def default_catalog(limits: RenderingLimits) -> ToolCatalog:
-    """배포가 쓰는 도구 전부입니다. 결과 예산은 정책이 정합니다."""
+def default_catalog(
+    limits: RenderingLimits, *, phrases: Mapping[str, str] | None = None
+) -> ToolCatalog:
+    """배포에 쓰는 도구 카탈로그를 만듭니다."""
     return ToolCatalog(
         (
             *notes.tool_specs(limits),
@@ -30,5 +34,6 @@ def default_catalog(limits: RenderingLimits) -> ToolCatalog:
             *github.tool_specs(limits),
             *heymoa.tool_specs(limits),
             *web.tool_specs(limits),
-        )
+        ),
+        phrases=phrases,
     )

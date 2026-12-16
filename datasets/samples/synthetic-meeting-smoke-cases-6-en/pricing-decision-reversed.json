@@ -1,0 +1,349 @@
+{
+  "name": "pricing-decision-reversed",
+  "why": "This proposition was obtained by feeding the analysis eval transcript through the real-time lane (APP-577 measured run). It is a fixed input for the relationship and summary smoke tests.",
+  "utterances": [
+    {
+      "id": "0RJM790TTR8W2",
+      "sequence": 1,
+      "speaker": "Eunji",
+      "text": "We're deciding whether to make the Orbit plan annual-only or keep a monthly option too."
+    },
+    {
+      "id": "0RJM790TTR8W3",
+      "sequence": 2,
+      "speaker": "Seongho",
+      "text": "If it's annual-only, cash flow improves, and we can offer a discount of up to 12%."
+    },
+    {
+      "id": "0RJM790TTR8W4",
+      "sequence": 3,
+      "speaker": "Mina",
+      "text": "There's a significant risk that early customers will find a one-year contract burdensome."
+    },
+    {
+      "id": "0RJM790TTR8W5",
+      "sequence": 4,
+      "speaker": "Seongho",
+      "text": "Monthly churn is high, so support costs also go up."
+    },
+    {
+      "id": "0RJM790TTR8W6",
+      "sequence": 5,
+      "speaker": "Eunji",
+      "text": "Shall we tentatively agree on annual-only for now?"
+    },
+    {
+      "id": "0RJM790TTR8W7",
+      "sequence": 6,
+      "speaker": "Mina",
+      "text": "I'm against it, but I can accept it if there's a 30-day trial."
+    },
+    {
+      "id": "0RJM790TTR8W8",
+      "sequence": 7,
+      "speaker": "Seongho",
+      "text": "I agree on that condition."
+    },
+    {
+      "id": "0RJM790TTR8W9",
+      "sequence": 8,
+      "speaker": "Eunji",
+      "text": "Let's note it as annual-only with a 30-day trial for now."
+    },
+    {
+      "id": "0RJM790TTR8WA",
+      "sequence": 9,
+      "speaker": "Mina",
+      "text": "Ah, about that earlier point. I looked at the original beta survey responses again, and 7 out of 10 said they wouldn't adopt it without a monthly option."
+    },
+    {
+      "id": "0RJM790TTR8WB",
+      "sequence": 10,
+      "speaker": "Seongho",
+      "text": "Do those 7 actually have purchasing authority?"
+    },
+    {
+      "id": "0RJM790TTR8WC",
+      "sequence": 11,
+      "speaker": "Mina",
+      "text": "Five of them are purchasing managers, and two are end users."
+    },
+    {
+      "id": "0RJM790TTR8WD",
+      "sequence": 12,
+      "speaker": "Eunji",
+      "text": "Then we need to reopen the tentative decision."
+    },
+    {
+      "id": "0RJM790TTR8WE",
+      "sequence": 13,
+      "speaker": "Seongho",
+      "text": "If we price monthly 20% above the annual equivalent, we can offset the churn costs."
+    },
+    {
+      "id": "0RJM790TTR8WF",
+      "sequence": 14,
+      "speaker": "Mina",
+      "text": "20% is too much. 15% is within the competitors' range."
+    },
+    {
+      "id": "0RJM790TTR8WG",
+      "sequence": 15,
+      "speaker": "Seongho",
+      "text": "Once we include payment processing fees, 15% puts us 1% below the margin target."
+    },
+    {
+      "id": "0RJM790TTR8WH",
+      "sequence": 16,
+      "speaker": "Eunji",
+      "text": "How about we compromise on an 18% premium for monthly?"
+    },
+    {
+      "id": "0RJM790TTR8WJ",
+      "sequence": 17,
+      "speaker": "Mina",
+      "text": "Having a monthly option at all will prevent us from losing beta customers. I agree."
+    },
+    {
+      "id": "0RJM790TTR8WK",
+      "sequence": 18,
+      "speaker": "Seongho",
+      "text": "I agree if it's 18%."
+    },
+    {
+      "id": "0RJM790TTR8WM",
+      "sequence": 19,
+      "speaker": "Eunji",
+      "text": "The final decision is to drop annual-only and keep a monthly option, with an 18% premium for monthly."
+    },
+    {
+      "id": "0RJM790TTR8WN",
+      "sequence": 20,
+      "speaker": "Mina",
+      "text": "Let's offer only a 14-day trial for monthly, too."
+    },
+    {
+      "id": "0RJM790TTR8WP",
+      "sequence": 21,
+      "speaker": "Seongho",
+      "text": "The 30 days earlier was a condition for annual-only, so we should remove it."
+    },
+    {
+      "id": "0RJM790TTR8WQ",
+      "sequence": 22,
+      "speaker": "Eunji",
+      "text": "We'll set the trial at 14 days for monthly and 30 days for annual."
+    },
+    {
+      "id": "0RJM790TTR8WR",
+      "sequence": 23,
+      "speaker": "Seongho",
+      "text": "I'll update the pricing table PR by Thursday."
+    },
+    {
+      "id": "0RJM790TTR8WS",
+      "sequence": 24,
+      "speaker": "Mina",
+      "text": "I'll prepare the notification email for the 5 beta customers by Friday."
+    },
+    {
+      "id": "0RJM790TTR8WT",
+      "sequence": 25,
+      "speaker": "Eunji",
+      "text": "Thursday is a public holiday. Could you have the PR ready by Friday morning?"
+    },
+    {
+      "id": "0RJM790TTR8WV",
+      "sequence": 26,
+      "speaker": "Seongho",
+      "text": "Yes, I'll change it to 11 a.m. Friday."
+    },
+    {
+      "id": "0RJM790TTR8WW",
+      "sequence": 27,
+      "speaker": "Mina",
+      "text": "I can hear people talking loudly about soccer in the hallway. I'll keep checking the schedule."
+    },
+    {
+      "id": "0RJM790TTR8WX",
+      "sequence": 28,
+      "speaker": "Mina",
+      "text": "I'll change the notification email deadline to 3 p.m. Friday, after I've reviewed the PR."
+    },
+    {
+      "id": "0RJM790TTR8WY",
+      "sequence": 29,
+      "speaker": "Eunji",
+      "text": "To sum up, keeping the Orbit monthly option with an 18% premium is final."
+    }
+  ],
+  "proposals": [
+    {
+      "id": "0RJM79HEHRPPM",
+      "revision": 2,
+      "kind": "DECISION",
+      "content": "The Orbit plan will drop annual-only, keep a monthly option, apply an 18% premium to monthly pricing, and offer a 14-day trial for monthly and a 30-day trial for annual.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0RJM790TTR8W8",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "0RJM790TTR8W9",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "0RJM790TTR8WY",
+          "role": "REFUTES"
+        },
+        {
+          "segmentId": "0RJM790TTR8WY",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "0RJM790TTR8WM",
+          "role": "REFERENCES"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0RJM7AD141MAQ",
+      "revision": 1,
+      "kind": "STATUS_REPORT",
+      "content": "In the beta survey, 7 out of 10 respondents said they would not adopt the Orbit plan without a monthly option.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0RJM790TTR8WA",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0RJM7AD141MAR",
+      "revision": 1,
+      "kind": "QUESTION",
+      "content": "Do the 7 respondents who said they would not adopt it without a monthly option actually have purchasing authority?",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0RJM790TTR8WB",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0RJM7AD141MAS",
+      "revision": 1,
+      "kind": "AGENDA",
+      "content": "Reconsider the tentative decision to offer the Orbit plan as annual-only with a 30-day trial.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0RJM790TTR8WD",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "0RJM790TTR8W9",
+          "role": "REFERENCES"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0RJM7AD141MAT",
+      "revision": 1,
+      "kind": "INSIGHT",
+      "content": "Pricing monthly 20% above the annual equivalent could offset the monthly plan's churn costs.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0RJM790TTR8WE",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0RJM7AD141MAV",
+      "revision": 1,
+      "kind": "INSIGHT",
+      "content": "After accounting for payment processing fees, pricing monthly 15% above the annual equivalent falls 1% below the margin target.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0RJM790TTR8WG",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0RJM7B81KDQBB",
+      "revision": 1,
+      "kind": "ACTION_ITEM",
+      "content": "The owner will update the pricing table PR by 11 a.m. Friday.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0RJM790TTR8WV",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "0RJM790TTR8WR",
+          "role": "REFERENCES"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0RJM7B81KDQBC",
+      "revision": 1,
+      "kind": "ACTION_ITEM",
+      "content": "The owner will prepare the notification email for the 5 beta customers by 3 p.m. Friday, after reviewing the PR.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0RJM790TTR8WX",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "0RJM790TTR8WS",
+          "role": "REFERENCES"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0RJM7B81KDQBD",
+      "revision": 1,
+      "kind": "DECISION",
+      "content": "The Orbit plan will keep a monthly option and apply an 18% premium to monthly pricing.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0RJM790TTR8WY",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "0RJM790TTR8WM",
+          "role": "REFERENCES"
+        }
+      ],
+      "resolves": null
+    }
+  ]
+}

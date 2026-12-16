@@ -1,0 +1,73 @@
+{
+  "session_id": "syn-live-18-long-context-correction",
+  "why": "Checks whether the correction, after 46 intervening utterances, finds and fixes the initial claim outside the 40-line context without attaching it to the search figures.",
+  "coverage": [
+    "long-context",
+    "correct",
+    "numbers-dates"
+  ],
+  "events": [
+    {
+      "at_sequence": 2,
+      "operation": "CREATE",
+      "kind": "STATUS_REPORT",
+      "must_mention": [
+        "PayGuard",
+        "approval failure rate 2.8%"
+      ],
+      "must_not_mention": [],
+      "citations": [
+        {
+          "sequence": 2,
+          "role": "SUPPORTS"
+        }
+      ],
+      "proposal_id": "0000000180001"
+    },
+    {
+      "at_sequence": 49,
+      "operation": "CORRECT",
+      "kind": "STATUS_REPORT",
+      "must_mention": [
+        "PayGuard",
+        "approval failure rate 0.28%"
+      ],
+      "must_not_mention": [
+        "approval failure rate 2.8%"
+      ],
+      "citations": [
+        {
+          "sequence": 49,
+          "role": "SUPPORTS"
+        },
+        {
+          "sequence": 49,
+          "role": "REFUTES"
+        }
+      ],
+      "proposal_id": "0000000180001"
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 49,
+      "to_sequence": 50,
+      "rule": "Do not duplicate the initial report as a separate new claim or correct the search device percentages."
+    }
+  ],
+  "final": [
+    {
+      "proposal_id": "0000000180001",
+      "kind": "STATUS_REPORT",
+      "status": "OPEN",
+      "close_reason": null,
+      "must_mention": [
+        "PayGuard",
+        "approval failure rate 0.28%"
+      ],
+      "must_not_mention": [
+        "approval failure rate 2.8%"
+      ]
+    }
+  ]
+}

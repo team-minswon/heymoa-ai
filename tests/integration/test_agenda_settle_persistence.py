@@ -12,8 +12,8 @@ from sqlalchemy import insert, text
 from heymoa.application.dto.agendas import AgendaDto, NoteAgendasDto
 from heymoa.application.dto.relations import EndpointChangeDto
 from heymoa.application.identifiers.tsid import Tsid, new_tsid, parse_tsid
-from heymoa.domain.value_objects.proposal import ProposalKind
-from heymoa.domain.value_objects.relation_lifecycle import EndpointChange
+from heymoa.domain.value_objects.proposals.proposal import ProposalKind
+from heymoa.domain.value_objects.relations.lifecycle import EndpointChange
 from heymoa.domain.value_objects.search import NoteScopeVo
 from heymoa.infrastructure.persistence.agendas.agenda_index_dao import AgendaIndexDao
 from heymoa.infrastructure.persistence.agendas.settle_queue_dao import LinkQueueDao
@@ -362,7 +362,7 @@ async def test_검색은_범위_안의_회의만_돌려준다(
     await store.save_titles(NOTE, _agendas((BUDGET, "예산")))
     await store.save_titles(OTHER, _agendas((HIRING, "채용")))
 
-    found = await store.find_similar(NoteScopeVo("ws", (str(NOTE),)), "예산", 10)
+    found = await store.find_similar(NoteScopeVo((str(NOTE),)), "예산", 10)
 
     assert [each.note_id for each in found] == [str(NOTE)]
 
@@ -374,7 +374,7 @@ async def test_벡터_없는_제목은_검색에_나오지_않는다(
     embeddings.down = True
     await store.save_titles(NOTE, _agendas((BUDGET, "예산")))
 
-    assert await store.find_similar(NoteScopeVo("ws", (str(NOTE),)), "예산", 10) == []
+    assert await store.find_similar(NoteScopeVo((str(NOTE),)), "예산", 10) == []
 
 
 async def test_늦게_닿은_옛_묶음은_새_색인을_덮지_않는다(

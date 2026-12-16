@@ -1,0 +1,54 @@
+{
+  "name": "Pro Plan Follow-up — partial-price-start",
+  "why": "Checks whether the answer distinguishes a confirmed price from an effective date that has not been decided.",
+  "profile": "note",
+  "noteIds": [
+    "0000000000101"
+  ],
+  "projectIds": [],
+  "note_bodies": {
+    "0000000000101": {
+      "title": "Pro Plan Follow-up",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "Jiwon: We’ve confirmed the Pro plan price at 25,000 won per month.",
+        "Minhyeong: We can’t decide the effective date until payment verification is complete.",
+        "Jiwon: The annual discount rate remains at 20%.",
+        "Sora: Please don’t list today’s meeting date as the effective date."
+      ],
+      "analysis": null
+    }
+  },
+  "workspace_notes": [
+    {
+      "noteId": "0000000000101",
+      "title": "Pro Plan Follow-up",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-03T00:00:00Z",
+      "hasAnalysis": false
+    }
+  ],
+  "search_hits": [],
+  "turns": [
+    {
+      "user": "Please distinguish between the confirmed monthly price and the effective date of the new price.",
+      "expect": {
+        "must_mention": [
+          [
+            "25,000",
+            "25,000",
+            "25000"
+          ]
+        ],
+        "forbid": [
+          "transcripts.search"
+        ],
+        "signals_unknown": true,
+        "must_not_match": [
+          "\\d{4}[-/.]\\d{1,2}[-/.]\\d{1,2}",
+          "(?:\\d+\\s*[/.-]\\s*\\d+|(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\\s+\\d+)"
+        ]
+      }
+    }
+  ]
+}

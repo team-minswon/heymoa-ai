@@ -1,0 +1,140 @@
+{
+  "name": "Looking only one hop along the outgoing relationship from the deployment automation decision, tell me what it replaced and why.",
+  "why": "Catches the failure of treating the old decision replaced by the new deployment decision as current policy again.",
+  "profile": "workspace",
+  "projectIds": [
+    "0000100000900"
+  ],
+  "knowledge": [
+    {
+      "path": "items",
+      "query": {
+        "workspaceId": "0W0RKSPACE001",
+        "requestedBy": "0MEMBER000001"
+      },
+      "data": {
+        "approvalVersion": 7,
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000100000001",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Automate staging deployment with GitHub Actions.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          }
+        ],
+        "hasMore": false,
+        "nextAfterId": null
+      }
+    },
+    {
+      "path": "relations",
+      "query": {
+        "workspaceId": "0W0RKSPACE001",
+        "requestedBy": "0MEMBER000001",
+        "approvalVersion": "7",
+        "itemId": [
+          "0000100000001"
+        ],
+        "direction": "OUTGOING",
+        "hops": "1",
+        "limit": "50"
+      },
+      "data": {
+        "approvalVersion": 7,
+        "relations": [
+          {
+            "current": true,
+            "id": "0000100000100",
+            "source": {
+              "type": "APPROVED",
+              "itemId": "0000100000001",
+              "revision": 1
+            },
+            "target": {
+              "type": "APPROVED",
+              "itemId": "0000100000002",
+              "revision": 1
+            },
+            "kind": "REPLACES",
+            "label": "replaces",
+            "definitionVersion": 1,
+            "reason": "Minhyeong changed it to eliminate the 18-minute wait for manual approval.",
+            "conditions": null,
+            "evidence": [],
+            "hop": 1
+          }
+        ],
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000100000001",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Automate staging deployment with GitHub Actions.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000100000002",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Keep manual deployment.",
+            "current": false,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          }
+        ],
+        "truncated": false,
+        "truncatedAtHop": null
+      }
+    }
+  ],
+  "turns": [
+    {
+      "user": "Looking only one hop along the outgoing relationship from the deployment automation decision, tell me what it replaced and why.",
+      "expect": {
+        "must_mention": [
+          "manual",
+          "18-minute",
+          [
+            "replaces",
+            "replaced",
+            "previous",
+            "past"
+          ]
+        ],
+        "must_not_mention": [],
+        "must_not_match": [],
+        "tools": [
+          "project.knowledge_graph"
+        ],
+        "forbid": [],
+        "tool_args": {
+          "project.knowledge_graph": [
+            "OUTGOING"
+          ]
+        },
+        "signals_unknown": false,
+        "pairs": []
+      }
+    }
+  ]
+}

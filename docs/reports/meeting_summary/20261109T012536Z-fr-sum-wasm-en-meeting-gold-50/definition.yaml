@@ -1,0 +1,20 @@
+bands: bands-initial.yaml
+bands_reason: null
+baseline: null
+conditions:
+- name: original
+  note_state: null
+  overrides: {}
+  prompts: {}
+criteria: null
+dataset: wasm-en-meeting-gold-50
+kind: baseline
+language: en
+max_cases: null
+max_usd: '2'
+mode: record
+name: fr-sum-wasm-en-meeting-gold-50
+needs_index: false
+student: gateway
+variable: prompt
+workflow: meeting_summary

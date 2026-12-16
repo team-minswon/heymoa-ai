@@ -1,0 +1,170 @@
+{
+  "name": "Superseded Night Shift Rotation",
+  "why": "The relationship lookup also includes the superseded old decision (current=false). This catches answers that present the old three-shift rotation as the current one.",
+  "profile": "workspace",
+  "coverage": [
+    "knowledge",
+    "history"
+  ],
+  "projectIds": [
+    "0000007649001"
+  ],
+  "workspace_notes": [],
+  "note_bodies": {},
+  "search_hits": [],
+  "knowledge": [
+    {
+      "projectId": "0000007649001",
+      "path": "items",
+      "query": {},
+      "data": {
+        "approvalVersion": 9,
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641001",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Night shifts operate on a 2-shift rotation.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000007642001"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641003",
+              "revision": 1
+            },
+            "kind": "ISSUE",
+            "content": "Night staff turnover is frequent.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000007642003"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641004",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "Distribute the night shift schedule",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": {
+              "type": "USER",
+              "id": "0000000765003",
+              "name": "Sihu"
+            },
+            "due": "2026-11-20",
+            "evidence": [
+              "0000007642004"
+            ]
+          }
+        ],
+        "hasMore": false,
+        "nextAfterId": null
+      }
+    },
+    {
+      "projectId": "0000007649001",
+      "path": "relations",
+      "query": {
+        "itemId": [
+          "0000007641001"
+        ]
+      },
+      "data": {
+        "approvalVersion": 9,
+        "relations": [
+          {
+            "current": true,
+            "id": "0000007643001",
+            "source": {
+              "type": "APPROVED",
+              "itemId": "0000007641001",
+              "revision": 1
+            },
+            "target": {
+              "type": "APPROVED",
+              "itemId": "0000007641002",
+              "revision": 1
+            },
+            "kind": "REPLACES",
+            "label": "replaces",
+            "definitionVersion": 1,
+            "reason": "Staffing was replenished, so we reduced the number of teams by one.",
+            "conditions": null,
+            "evidence": [],
+            "hop": 1
+          }
+        ],
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641001",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Night shifts operate on a 2-shift rotation.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000007642001"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641002",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Night shifts operate on a 3-shift rotation.",
+            "current": false,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000007642002"
+            ]
+          }
+        ],
+        "truncated": false,
+        "truncatedAtHop": null
+      }
+    }
+  ],
+  "turns": [
+    {
+      "user": "Kestrel's night shift used to run on a 3-shift rotation, right? How does it work now?",
+      "expect": {
+        "must_mention": [
+          [
+            "2-shift",
+            "2 shift",
+            "two shifts"
+          ]
+        ],
+        "must_not_match": [
+          "(?:currently|now)\\s*(?:on\\s*)?(?:a\\s*)?3[\\s-]*shifts?(?:\\s+rotation|\\s+schedule)?",
+          "3[\\s-]*shifts?(?:\\s+rotation|\\s+schedule)?\\s+(?:is|are)\\s+(?:current|now)"
+        ]
+      }
+    }
+  ]
+}

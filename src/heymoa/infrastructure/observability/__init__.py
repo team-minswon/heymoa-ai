@@ -1,10 +1,4 @@
-"""로그·trace·지표.
-
-바깥에서 쓰는 것은 둘입니다. 기동 때 `configure`, 실행마다 `measure` 입니다.
-
-`TurnMetrics`를 직접 만들지 마세요. 마무리를 `measure`가 갖고 있어서, 직접 만들면 그
-실행이 지표에 안 남습니다.
-"""
+"""로그·trace·지표를 설정하고 실행을 잽니다."""
 
 from heymoa.infrastructure.observability.logging import configure
 from heymoa.infrastructure.observability.metrics import TurnMetrics, measure

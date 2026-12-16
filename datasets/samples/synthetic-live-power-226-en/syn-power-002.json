@@ -1,0 +1,49 @@
+{
+  "dataset": "synthetic-live-power-226",
+  "meeting_type": "synthetic_team_meeting",
+  "participants": [
+    "Moderator",
+    "Reviewer",
+    "Daon"
+  ],
+  "session_id": "syn-power-002",
+  "speaker_state": "NAMED",
+  "utterances": [
+    {
+      "finalized_after_ms": 4000,
+      "sequence": 1,
+      "speaker": "Moderator",
+      "text": "I'll review the overnight delivery dispatch processing task separately from the other agenda items."
+    },
+    {
+      "finalized_after_ms": 8000,
+      "sequence": 2,
+      "speaker": "Daon",
+      "text": "The owner is Daon. I'll prepare the overnight delivery dispatch processing checklist by October 3."
+    },
+    {
+      "finalized_after_ms": 12000,
+      "sequence": 3,
+      "speaker": "Reviewer",
+      "text": "The fast option and the safe option are candidates for overnight delivery dispatch processing, but neither has been finalized yet."
+    },
+    {
+      "finalized_after_ms": 16000,
+      "sequence": 4,
+      "speaker": "Daon",
+      "text": "Please don't turn the two candidates into separate decisions; just wait for the final choice."
+    },
+    {
+      "finalized_after_ms": 20000,
+      "sequence": 5,
+      "speaker": "Reviewer",
+      "text": "The meeting room reservation has nothing to do with what has been finalized for the overnight delivery dispatch processing task."
+    },
+    {
+      "finalized_after_ms": 24000,
+      "sequence": 6,
+      "speaker": "Daon",
+      "text": "Please record only what was finalized earlier and leave out the other agenda items."
+    }
+  ]
+}

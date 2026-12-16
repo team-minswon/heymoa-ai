@@ -7,13 +7,14 @@ import httpx
 from heymoa.application.dto.meeting_analysis.job import MeetingAnalysisRequestDto
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.interfaces.meeting_analysis import MeetingAnalysisRequests
+from heymoa.infrastructure.server.schemas.envelope import error_code
 
-__all__ = ["HttpMeetingAnalysisRequests", "error_code"]
+__all__ = ["HttpMeetingAnalysisRequests"]
 
 logger = logging.getLogger(__name__)
 
 REQUEST_GONE = "MEETING_ANALYSIS_REQUEST_NOT_FOUND"
-"""server 가 요청·노트가 사라졌을 때만 주는 코드입니다. 이것만 메시지를 지워도 되는 404 입니다."""
+"""요청이나 노트가 사라졌을 때 server 가 주는 오류 코드입니다."""
 
 
 class HttpMeetingAnalysisRequests(MeetingAnalysisRequests):
@@ -22,7 +23,12 @@ class HttpMeetingAnalysisRequests(MeetingAnalysisRequests):
         client: httpx.AsyncClient,
         parse: Callable[[Mapping[str, Any]], MeetingAnalysisRequestDto],
     ) -> None:
-        """`parse` 는 HTTP 접수와 같은 요청 스키마입니다. 웹 표면에 있어 진입점이 넘겨 줍니다."""
+        """회의 분석 요청 본문을 server 에서 읽는 어댑터를 만듭니다.
+
+        Args:
+            client: 내부 API 클라이언트입니다.
+            parse: 응답 본문을 요청 DTO 로 바꿉니다. HTTP 접수와 같은 스키마입니다.
+        """
         self._client = client
         self._parse = parse
 
@@ -32,7 +38,6 @@ class HttpMeetingAnalysisRequests(MeetingAnalysisRequests):
             code = error_code(response)
             if code == REQUEST_GONE:
                 return None
-            # 롤링 배포 중 옛 server 태스크는 이 경로가 없어 일반 404 를 줍니다. 버리면 요청이 사라집니다.
             logger.warning(
                 "회의 분석 요청 본문 조회가 요청 없음이 아닌 404 라 다시 받습니다: status=%d code=%s",
                 response.status_code,
@@ -40,13 +45,3 @@ class HttpMeetingAnalysisRequests(MeetingAnalysisRequests):
             )
         response.raise_for_status()
         return self._parse(response.json())
-
-
-def error_code(response: httpx.Response) -> str | None:
-    """본문은 로그에 싣지 않습니다. 코드만 꺼냅니다."""
-    try:
-        error = response.json().get("error")
-    except (ValueError, AttributeError):
-        return None
-    code = error.get("code") if isinstance(error, dict) else None
-    return code if isinstance(code, str) else None

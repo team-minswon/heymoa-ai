@@ -1,6 +1,7 @@
 """랩에서 외부 쓰기 요청이 나가지 않는지 검사합니다."""
 
 from collections.abc import Callable
+from typing import Any
 
 import httpx
 import pytest
@@ -30,7 +31,7 @@ def _unexpected_request(_: httpx.Request) -> httpx.Response:
     ],
 )
 async def test_랩에서는_세_쓰기_도구가_요청을_보내지_않는다(
-    build: Callable[[ToolDeps], BaseTool], args: dict[str, str]
+    build: Callable[[ToolDeps], BaseTool], args: dict[str, Any]
 ) -> None:
     result = await run(build, _unexpected_request, external_writes=False, **args)
 

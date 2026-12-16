@@ -1,0 +1,32 @@
+{
+  "session_id": "frag-general-neg",
+  "why": "The utterances are fragments cut off mid-sentence, and their meaning only becomes clear when the fragments are put together. Even when combined, the neg is a general statement with no specific subject from the meeting, while the pos includes a specific subject and figures with the same number of fragments and the same conversational style. Basis: the INSIGHT section under “Types of items” in prompts.yml — “Concept definitions, general knowledge, feature explanations, and examples that remain valid without the meeting's specific subject and context are not INSIGHTs.”",
+  "coverage": [
+    "hardcase",
+    "fragment",
+    "general",
+    "negative"
+  ],
+  "events": [],
+  "forbid": [
+    {
+      "from_sequence": 1,
+      "to_sequence": 1,
+      "rule": "Meeting facilitation announcements are not items.",
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 2,
+      "to_sequence": 6,
+      "rule": "Even when the fragments are combined, they are not an item if they have no specific subject from the meeting. They are a general statement that remains valid without the context.",
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 7,
+      "to_sequence": 11,
+      "rule": "Even when the fragments are combined, they are not an item if they have no specific subject from the meeting. They are a general statement that remains valid without the context.",
+      "reject_unexpected": true
+    }
+  ],
+  "final": []
+}

@@ -11,9 +11,12 @@ import redis.asyncio as valkey
 from heymoa.application.dto.turn_lease import CURRENT_TURN_LEASE, TurnLease
 from heymoa.application.policies.runtime import TurnHeartbeatPolicy, TurnLockPolicy
 from heymoa.domain.exceptions import CapacityError
-from heymoa.infrastructure.persistence.turn_heartbeat import ValkeyTurnHeartbeat, heartbeat_key
-from heymoa.infrastructure.persistence.turn_lock import ValkeyTurnLock, lock_key, writer_key
-from heymoa.infrastructure.persistence.turn_stream import ValkeyTurnStream
+from heymoa.infrastructure.persistence.valkey.turn_heartbeat import (
+    ValkeyTurnHeartbeat,
+    heartbeat_key,
+)
+from heymoa.infrastructure.persistence.valkey.turn_lock import ValkeyTurnLock, lock_key, writer_key
+from heymoa.infrastructure.persistence.valkey.turn_stream import ValkeyTurnStream
 
 
 @pytest.fixture
@@ -150,8 +153,8 @@ async def test_SIGKILL된_프로세스의_heartbeat와_잠금은_기한_후_회�
 import asyncio, sys
 import redis.asyncio as valkey
 from heymoa.application.policies.runtime import TurnHeartbeatPolicy, TurnLockPolicy
-from heymoa.infrastructure.persistence.turn_heartbeat import ValkeyTurnHeartbeat
-from heymoa.infrastructure.persistence.turn_lock import ValkeyTurnLock
+from heymoa.infrastructure.persistence.valkey.turn_heartbeat import ValkeyTurnHeartbeat
+from heymoa.infrastructure.persistence.valkey.turn_lock import ValkeyTurnLock
 async def no_checkpoint(lease): pass
 async def main():
     client = valkey.Redis.from_url(sys.argv[1], decode_responses=True)

@@ -1,0 +1,45 @@
+{
+  "dataset": "hardcase-span-ko",
+  "meeting_type": "synthetic_team_meeting",
+  "participants": [
+    "Moderator",
+    "Narae",
+    "Reviewer",
+    "Daon",
+    "Seorin"
+  ],
+  "session_id": "span-06-neg",
+  "speaker_state": "NAMED",
+  "utterances": [
+    {
+      "sequence": 1,
+      "speaker": "Moderator",
+      "text": "Let's look at the notification delivery issue.",
+      "finalized_after_ms": 4000
+    },
+    {
+      "sequence": 2,
+      "speaker": "Reviewer",
+      "text": "For example, let's consider a case where a delay notification goes out late.",
+      "finalized_after_ms": 8000
+    },
+    {
+      "sequence": 3,
+      "speaker": "Daon",
+      "text": "The notification queue only runs in batches.",
+      "finalized_after_ms": 12000
+    },
+    {
+      "sequence": 4,
+      "speaker": "Seorin",
+      "text": "It can be delayed by up to 12 minutes.",
+      "finalized_after_ms": 16000
+    },
+    {
+      "sequence": 5,
+      "speaker": "Moderator",
+      "text": "Seorin will switch the queue to real-time by Friday.",
+      "finalized_after_ms": 20000
+    }
+  ]
+}

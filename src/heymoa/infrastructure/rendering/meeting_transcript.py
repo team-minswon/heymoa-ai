@@ -1,4 +1,4 @@
-"""회의 판정 입력들이 함께 싣는 발화·화자·참여자 목록입니다. 번호는 회의 전체의 번호표입니다."""
+"""회의 판정 입력들이 함께 싣는 발화·화자·참여자 목록입니다."""
 
 from collections.abc import Container
 from typing import Any
@@ -34,7 +34,7 @@ def render_speakers(meeting: MeetingInputDto) -> list[dict[str, Any]]:
 
 
 def render_participants(meeting: MeetingInputDto) -> list[dict[str, Any]]:
-    """참여자는 이름만 보이고 id 는 코드가 번호표에서 되돌립니다."""
+    """참여자를 이름만 싣습니다."""
     participants = participant_table(meeting)
     return [
         {

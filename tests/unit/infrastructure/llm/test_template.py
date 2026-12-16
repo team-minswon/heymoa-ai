@@ -2,7 +2,7 @@
 
 from langchain_core.messages import HumanMessage
 
-from heymoa.infrastructure.llm.template import assemble, insert_before_slots, slot_names
+from heymoa.infrastructure.llm.prompts.template import assemble, insert_before_slots, slot_names
 
 
 def _texts(messages: tuple[object, ...]) -> list[str]:

@@ -1,0 +1,62 @@
+{
+  "dataset": "synthetic-live-meetings-22",
+  "meeting_type": "team_meeting",
+  "participants": [
+    "Minsu",
+    "Seoyeon",
+    "Doyun",
+    "Hana"
+  ],
+  "session_id": "syn-live-07-correct-metric",
+  "speaker_state": "NAMED",
+  "utterances": [
+    {
+      "finalized_after_ms": 4000,
+      "sequence": 1,
+      "speaker": "Minsu",
+      "text": "Let's hear the PayGuard reproduction experiment results first."
+    },
+    {
+      "finalized_after_ms": 8000,
+      "sequence": 2,
+      "speaker": "Seoyeon",
+      "text": "Additional retry experiment: recovery rate 61%."
+    },
+    {
+      "finalized_after_ms": 12000,
+      "sequence": 3,
+      "speaker": "Hana",
+      "text": "In the experiment: retry interval 800 milliseconds."
+    },
+    {
+      "finalized_after_ms": 16000,
+      "sequence": 4,
+      "speaker": "Doyun",
+      "text": "Same experiment: duplicate approval rate 0.4%."
+    },
+    {
+      "finalized_after_ms": 20000,
+      "sequence": 5,
+      "speaker": "Minsu",
+      "text": "The three figures are right next to each other in the same column, so we'd better be careful."
+    },
+    {
+      "finalized_after_ms": 24000,
+      "sequence": 6,
+      "speaker": "Seoyeon",
+      "text": "Let me zoom in on the decimal places in the original table."
+    },
+    {
+      "finalized_after_ms": 28000,
+      "sequence": 7,
+      "speaker": "Seoyeon",
+      "text": "I wrote 'recovery rate 61%' earlier by mistake. The correct entry is 'recovery rate 16.1%'. The entries 'retry interval 800 milliseconds' and 'duplicate approval rate 0.4%' do not need correction."
+    },
+    {
+      "finalized_after_ms": 32000,
+      "sequence": 8,
+      "speaker": "Minsu",
+      "text": "We won't decide to expand retries based on these results alone."
+    }
+  ]
+}

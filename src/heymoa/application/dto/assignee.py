@@ -1,7 +1,4 @@
-"""담당을 가리키는 참조입니다. 모델이 쓴 이름 원문은 담지 않습니다.
-
-회의 결과의 담당과 프로젝트 할 일의 담당은 함께 바뀌어 한 파일에 둡니다.
-"""
+"""회의 결과와 프로젝트 할 일의 담당 참조입니다. 모델이 쓴 이름 원문은 담지 않습니다."""
 
 from dataclasses import dataclass
 
@@ -20,7 +17,7 @@ __all__ = [
 
 @dataclass(frozen=True, slots=True)
 class SpeakerAssigneeDto:
-    """회의에서 말한 사람입니다. 요청 `speakers` 의 id 를 그대로 가리킵니다."""
+    """회의에서 말한 사람입니다. 요청 `speakers` 의 id 를 가리킵니다."""
 
     speaker_id: str
 
@@ -43,7 +40,7 @@ type MeetingAssignee = SpeakerAssigneeDto | ParticipantAssigneeDto
 
 @dataclass(frozen=True, slots=True)
 class PersonAssigneeDto:
-    """프로젝트 할 일의 사람 담당입니다. 이름은 서버가 조회 시점에 채운 표시 이름입니다."""
+    """프로젝트 할 일의 사람 담당입니다. `name` 은 서버가 조회할 때 채운 표시 이름입니다."""
 
     kind: ParticipantKind
     id: Tsid
@@ -67,4 +64,4 @@ class SpeakerLabelAssigneeDto:
 
 
 type ProjectAssignee = PersonAssigneeDto | SpeakerLabelAssigneeDto
-"""프로젝트 할 일의 담당입니다. 서버 지식 조회와 같은 모양입니다."""
+"""프로젝트 할 일의 담당입니다."""

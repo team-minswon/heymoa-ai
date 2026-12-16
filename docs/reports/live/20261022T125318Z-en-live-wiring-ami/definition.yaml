@@ -1,0 +1,22 @@
+bands: bands-initial.yaml
+bands_reason: null
+baseline: null
+conditions:
+- name: ko-prompts
+  note_state: null
+  overrides: {}
+  prompts:
+    live/context: context-ko.md
+    live/precision: precision-ko.md
+criteria: null
+dataset: ami-en-live-gold-tune-28
+kind: probe
+language: en
+max_cases: 1
+max_usd: '1.5'
+mode: record
+name: en-live-wiring-ami
+needs_index: false
+student: gateway
+variable: prompt
+workflow: live

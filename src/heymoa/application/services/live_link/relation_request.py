@@ -7,7 +7,7 @@ from heymoa.application.dto.agendas import SettleProposalDto
 from heymoa.application.dto.relations import RelateAnswerDto, RelateCandidateDto, RelateRequestDto
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.policies.relations import RelationPolicy
-from heymoa.domain.value_objects.relation_lifecycle import RelationEdgeVo
+from heymoa.domain.value_objects.relations.lifecycle import RelationEdgeVo
 
 __all__ = ["build_relate_request", "to_relation_edges"]
 
@@ -46,7 +46,7 @@ def build_relate_request(
 def to_relation_edges(
     request: RelateRequestDto, answer: RelateAnswerDto
 ) -> tuple[RelationEdgeVo, ...]:
-    """실제로 물은 종류·방향만 후보 순서와 종류별 선택 상한으로 남깁니다."""
+    """실제로 물은 종류·방향의 판정만 후보 순서와 종류별 선택 상한에 맞춰 간선으로 남깁니다."""
     selected = set(answer.edges)
     counts: Counter[tuple[Tsid, str]] = Counter()
     edges: list[RelationEdgeVo] = []

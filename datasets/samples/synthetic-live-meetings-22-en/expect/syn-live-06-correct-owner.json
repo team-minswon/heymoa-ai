@@ -1,0 +1,80 @@
+{
+  "session_id": "syn-live-06-correct-owner",
+  "why": "Targets the failure of treating a correction to an incorrectly stated owner as a new task or joint ownership.",
+  "coverage": [
+    "correct"
+  ],
+  "events": [
+    {
+      "at_sequence": 2,
+      "operation": "CREATE",
+      "kind": "ACTION_ITEM",
+      "must_mention": [
+        "Hyejin",
+        "MediPing retry validation",
+        "September 19"
+      ],
+      "must_not_mention": [],
+      "citations": [
+        {
+          "sequence": 2,
+          "role": "SUPPORTS"
+        }
+      ],
+      "proposal_id": "0000000060001"
+    },
+    {
+      "at_sequence": 7,
+      "operation": "CORRECT",
+      "kind": "ACTION_ITEM",
+      "must_mention": [
+        "Daeun",
+        "MediPing retry validation",
+        "September 19"
+      ],
+      "must_not_mention": [
+        "Hyejin",
+        "speaker",
+        "speaker"
+      ],
+      "citations": [
+        {
+          "sequence": 7,
+          "role": "SUPPORTS"
+        },
+        {
+          "sequence": 7,
+          "role": "REFUTES"
+        },
+        {
+          "sequence": 2,
+          "role": "REFERENCES"
+        }
+      ],
+      "proposal_id": "0000000060001"
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 7,
+      "to_sequence": 8,
+      "rule": "Do not leave Hyejin and Daeun as joint owners or leave two copies of the same validation task."
+    }
+  ],
+  "final": [
+    {
+      "proposal_id": "0000000060001",
+      "kind": "ACTION_ITEM",
+      "status": "OPEN",
+      "close_reason": null,
+      "must_mention": [
+        "Daeun",
+        "MediPing retry validation",
+        "September 19"
+      ],
+      "must_not_mention": [
+        "Hyejin"
+      ]
+    }
+  ]
+}

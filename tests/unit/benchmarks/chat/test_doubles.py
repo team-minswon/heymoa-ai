@@ -524,6 +524,24 @@ def test_에이전트_읽기는_계약_모양의_빈_목록으로_답한다(path
     assert response.json()["data"][field] == []
 
 
+def test_회의_검토_요약은_케이스_분석을_요약으로_준다() -> None:
+    analysis = {
+        "overview": "비용을 줄였습니다.",
+        "decisions": "- 스테이징은 밤에 끈다",
+        "actionItems": "",
+    }
+    case = _case(profile="note", note={"title": "t", "transcript": [], "analysis": analysis})
+
+    path = f"/internal/v1/notes/{EVAL_NOTE_ID}/meeting-review/summary"
+    data = _send_get(case, path, {"requestedBy": "0USER"}).json()["data"]
+
+    assert (data["status"], data["headline"]["text"], data["lead"][0]["text"]) == (
+        "SUCCEEDED",
+        "비용을 줄였습니다.",
+        "결정: 스테이징은 밤에 끈다",
+    )
+
+
 def test_에이전트_회의록_읽기는_케이스_제목을_준다() -> None:
     case = _case(profile="note", note={"title": "주간 회의", "transcript": []})
 

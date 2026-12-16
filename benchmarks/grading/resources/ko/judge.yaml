@@ -1,0 +1,55 @@
+# 등급 판정자 지시의 문장과 판정자가 고르는 라벨입니다. `{이름}` 자리는 렌더가 채웁니다.
+intro: "당신은 회의 도구가 낸 산출을 그 도구를 쓰는 사람의 입장에서 판정합니다. 판정 단위는 {unit}입니다."
+grades_heading: "## 등급의 뜻"
+baseline_heading: "## 이 자리의 등급 기준선"
+answer: "## 답하는 법\n등급 하나, 고칠 곳 태그 하나({tags}), 이유를 냅니다. 5 면 태그는 없음입니다. 3 이면 고칠 한 곳을 태그와 이유에 적습니다. 맥락에 없는 사실을 근거로 삼지 않습니다. 이유는 한국어 한두 문장입니다."
+quality_checks: " 안전·schema·내용 보존 실패 여부와 사용자에게 노출되는 원문에서 발견한 humanize-korean S1·S2 발생 수도 함께 냅니다. 후처리한 문장으로 원문의 의미·수치·날짜·고유명사·인용 변경을 가리지 않습니다."
+gates: "\n\n## 따로 판정할 것\n아래 칸마다 {answers} 중 하나를 냅니다. 참으로 낸 칸은 이유에 그 줄을 적습니다.\n{asked}"
+subject: "## 맥락\n{context}\n\n## 판정할 산출\n{output}"
+label_separator: "·"
+live_subject:
+  before: "## 앞 발화"
+  batch: "## 이번 배치"
+  nothing: "없음"
+  no_changes: "변경 없음"
+  dropped: "계약을 어겨 버린 출력: {count}건"
+  evidence: "근거"
+  unknown_speaker: "화자 미상"
+meeting_subject:
+  proposals: "## 명제"
+  transcript: "## 전사"
+  agendas: "## 안건"
+  agenda: "[안건 {ordinal} · {title}]"
+  decision: "[회의 결정]"
+  referenced: "참조 명제: {proposals}"
+  outside_proposal: "[입력에 없는 명제 {id}]"
+  closed: " (닫힘: {reason})"
+  nothing: "없음"
+  unknown_speaker: "화자 미상"
+  proposal_kinds:
+    AGENDA: 안건
+    DECISION: 결정
+    ACTION_ITEM: 할 일
+    ISSUE: 이슈
+    QUESTION: 질문
+    STATUS_REPORT: 현황
+    INSIGHT: 인사이트
+chat_subject:
+  earlier: "## 앞 질문과 답"
+  evidence: "## 모델이 받은 근거"
+  tools: "## 부른 도구와 인자"
+  question: "질문"
+  answer: "답"
+  waiting: "승인 대기로 끝남"
+  nothing: "없음"
+fix_tags:
+  TARGET: 대상
+  OWNER: 담당
+  KIND: 종류
+  EVIDENCE: 근거
+  WORDING: 표현
+  NONE: 없음
+gate_answers:
+  "TRUE": 참
+  "FALSE": 거짓
+  NOT_APPLICABLE: 해당 없음

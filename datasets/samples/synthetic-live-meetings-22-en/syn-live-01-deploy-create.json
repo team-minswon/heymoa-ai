@@ -1,0 +1,72 @@
+{
+  "dataset": "synthetic-live-meetings-22",
+  "meeting_type": "team_meeting",
+  "participants": [
+    "Minhyung",
+    "Jiwon"
+  ],
+  "session_id": "syn-live-01-deploy-create",
+  "speaker_state": "NAMED",
+  "utterances": [
+    {
+      "finalized_after_ms": 4000,
+      "sequence": 1,
+      "speaker": "Minhyung",
+      "text": "This is a follow-up meeting on deployment automation. Let's finalize only the staging work today."
+    },
+    {
+      "finalized_after_ms": 8000,
+      "sequence": 2,
+      "speaker": "Jiwon",
+      "text": "There was also a suggestion to automate production deployment at the same time, but it's still only a proposal."
+    },
+    {
+      "finalized_after_ms": 12000,
+      "sequence": 3,
+      "speaker": "Minhyung",
+      "text": "We've decided to automate staging deployment only with GitHub Actions this sprint."
+    },
+    {
+      "finalized_after_ms": 16000,
+      "sequence": 4,
+      "speaker": "Jiwon",
+      "text": "My proposal for production deployment has not been adopted yet."
+    },
+    {
+      "finalized_after_ms": 20000,
+      "sequence": 5,
+      "speaker": "Minhyung",
+      "text": "Right, let's hear more about the progress."
+    },
+    {
+      "finalized_after_ms": 24000,
+      "sequence": 6,
+      "speaker": "Jiwon",
+      "text": "Let's look at the logs on the right side of the screen first."
+    },
+    {
+      "finalized_after_ms": 28000,
+      "sequence": 7,
+      "speaker": "Jiwon",
+      "text": "I'll write the staging rollback script by September 18 at 2 p.m."
+    },
+    {
+      "finalized_after_ms": 32000,
+      "sequence": 8,
+      "speaker": "Minhyung",
+      "text": "I've got the owner and the deadline."
+    },
+    {
+      "finalized_after_ms": 36000,
+      "sequence": 9,
+      "speaker": "Jiwon",
+      "text": "The runner token has expired, so staging deployment is blocked. This has not been resolved yet."
+    },
+    {
+      "finalized_after_ms": 40000,
+      "sequence": 10,
+      "speaker": "Minhyung",
+      "text": "That's a blocker separate from the scope of automation."
+    }
+  ]
+}

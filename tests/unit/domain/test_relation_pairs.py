@@ -1,7 +1,7 @@
 import pytest
 
-from heymoa.domain.value_objects.proposal import ProposalKind
-from heymoa.domain.value_objects.relation_pairs import PairPolicyVo, PairResolution
+from heymoa.domain.value_objects.proposals.proposal import ProposalKind
+from heymoa.domain.value_objects.relations.pairs import PairPolicyVo, PairResolution
 
 _KINDS = frozenset({"EXPLAINS", "ADDRESSES"})
 

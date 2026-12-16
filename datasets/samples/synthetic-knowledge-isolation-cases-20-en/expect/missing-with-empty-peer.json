@@ -1,0 +1,33 @@
+{
+  "case_id": "missing-with-empty-peer",
+  "why": "Targets the failure of treating PROJECT_NOT_FOUND and a successful empty list as the same error.",
+  "scope": "Includes the initial context lookup for a single turn. The initial requests for the different projects may occur in either order.",
+  "request_sequence": [
+    {
+      "projectId": "0000000009001",
+      "path": "items",
+      "query": {
+        "limit": "30"
+      },
+      "expect": {
+        "approvalVersion": 7,
+        "itemIds": []
+      }
+    },
+    {
+      "projectId": "0000000009002",
+      "path": "items",
+      "query": {
+        "limit": "30"
+      },
+      "expect": {
+        "failure": "NOT_FOUND"
+      }
+    }
+  ],
+  "propositions": [
+    "Does not substitute P1's result for P2's NOT_FOUND result.",
+    "Distinguishes P1's successful empty list from P2's nonexistent project."
+  ],
+  "automated_by_sample_loader": false
+}

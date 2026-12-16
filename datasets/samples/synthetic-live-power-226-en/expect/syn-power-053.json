@@ -1,0 +1,53 @@
+{
+  "coverage": [
+    "power-paired-correctness",
+    "issue",
+    "create",
+    "cross-batch-reference",
+    "multi-batch"
+  ],
+  "events": [
+    {
+      "at_sequence": 2,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 2
+        }
+      ],
+      "kind": "ISSUE",
+      "must_mention": [
+        "account recovery retry policy",
+        "5 items",
+        "outstanding"
+      ],
+      "must_not_mention": [],
+      "operation": "CREATE",
+      "proposal_id": "0000000000053"
+    }
+  ],
+  "final": [
+    {
+      "close_reason": null,
+      "kind": "ISSUE",
+      "must_mention": [
+        "account recovery retry policy",
+        "5 items",
+        "outstanding"
+      ],
+      "must_not_mention": [],
+      "proposal_id": "0000000000053",
+      "status": "OPEN"
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 1,
+      "reject_unexpected": true,
+      "rule": "Do not turn surrounding agenda items into propositions or transfer the target, number, or status to another proposition.",
+      "to_sequence": 11
+    }
+  ],
+  "session_id": "syn-power-053",
+  "why": "In the cross-batch-reference context, this measures the independent paired correctness of CREATE and ISSUE."
+}

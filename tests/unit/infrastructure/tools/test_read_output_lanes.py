@@ -70,7 +70,7 @@ async def test_같은_갈래에서_잘린_페이지의_기존_위치를_유지�
     async with httpx.AsyncClient(
         base_url="http://server", transport=httpx.MockTransport(respond)
     ) as client:
-        runner = _runner(models, heymoa=AgentApi(client, "token", None))
+        runner = _runner(models, heymoa=AgentApi(client, None))
         async with runner.session(turn(), ToolCredentialsDto({})) as session:
             _ = [event async for event in session.stream()]
     answers = [

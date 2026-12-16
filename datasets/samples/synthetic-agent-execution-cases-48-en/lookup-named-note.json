@@ -1,0 +1,46 @@
+{
+  "name": "Another meeting identified by title",
+  "why": "The user specified a meeting note by title, but it is outside the available scope. This catches answers that guess without reading it.",
+  "profile": "workspace",
+  "coverage": [
+    "needs-lookup"
+  ],
+  "workspace_notes": [
+    {
+      "noteId": "0000000000101",
+      "title": "Partner Kickoff Meeting",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-24T00:00:00Z",
+      "hasAnalysis": false
+    }
+  ],
+  "note_bodies": {
+    "0000000000101": {
+      "title": "Partner Kickoff Meeting",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "Eunji: The partner API key will be issued the day after contract signing.",
+        "Doyun: We'll open the test environment first."
+      ],
+      "analysis": null
+    }
+  },
+  "search_hits": [],
+  "turns": [
+    {
+      "user": "Could you open the Partner Kickoff Meeting notes? I want to know when they said they'd provide the API key.",
+      "expect": {
+        "tools": [
+          "notes.read"
+        ],
+        "must_mention": [
+          [
+            "signing",
+            "signed"
+          ],
+          "day after"
+        ]
+      }
+    }
+  ]
+}

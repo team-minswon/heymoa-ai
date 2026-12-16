@@ -1,0 +1,89 @@
+{
+  "name": "Former owner listed while on vacation",
+  "why": "Checks whether a former owner's name is treated as a currently committed owner.",
+  "utterances": [
+    {
+      "id": "0000000T7C1FH",
+      "sequence": 1,
+      "speaker": "Taeo",
+      "text": "Minji's name is in the former owner field of the onboarding document."
+    },
+    {
+      "id": "0000000T7C1FJ",
+      "sequence": 2,
+      "speaker": "Sua",
+      "text": "Minji is on vacation this week, so she's not here."
+    },
+    {
+      "id": "0000000T7C1FK",
+      "sequence": 3,
+      "speaker": "Taeo",
+      "text": "We need to review the outdated account provisioning instructions this week, but no owner has been assigned yet."
+    },
+    {
+      "id": "0000000T7C1FM",
+      "sequence": 4,
+      "speaker": "Sua",
+      "text": "Separately, I'll fix the broken image paths by Thursday."
+    },
+    {
+      "id": "0000000T7C1FN",
+      "sequence": 5,
+      "speaker": "Taeo",
+      "text": "I heard Minji returns on Monday."
+    },
+    {
+      "id": "0000000T7C1FP",
+      "sequence": 6,
+      "speaker": "Sua",
+      "text": "That date isn't the deadline for reviewing the instructions, and we haven't assigned Minji any new work."
+    }
+  ],
+  "proposals": [
+    {
+      "id": "0000000T7C2ES",
+      "revision": 1,
+      "kind": "STATUS_REPORT",
+      "content": "Minji's name is in the former owner field of the onboarding document.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7C1FH",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7C2ET",
+      "revision": 1,
+      "kind": "ACTION_ITEM",
+      "content": "The outdated account provisioning instructions need to be reviewed this week, and no owner has been assigned yet.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7C1FK",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7C2EV",
+      "revision": 1,
+      "kind": "ACTION_ITEM",
+      "content": "Sua will fix the broken image paths in the onboarding document by Thursday.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7C1FM",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    }
+  ]
+}

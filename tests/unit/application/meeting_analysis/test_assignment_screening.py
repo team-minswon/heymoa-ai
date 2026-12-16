@@ -30,8 +30,8 @@ from heymoa.application.services.meeting_analysis.relations.assignments import (
     screen_assignments,
     select_assignment_windows,
 )
-from heymoa.domain.value_objects.change import CitationRole
-from heymoa.domain.value_objects.proposal import CloseReason, ProposalStatus
+from heymoa.domain.value_objects.proposals.change import CitationRole
+from heymoa.domain.value_objects.proposals.proposal import CloseReason, ProposalStatus
 
 T1, T2, T3 = (ProposalReferenceDto(Tsid(number), 1) for number in (3, 4, 7))
 

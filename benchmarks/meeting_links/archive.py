@@ -23,7 +23,7 @@ from typing import Any
 
 import yaml
 
-from benchmarks.meeting_links.data import EXPERIMENT_HOME, load_all
+from benchmarks.meeting_links.data import EXPERIMENT_HOME
 from benchmarks.settings import BenchmarkEnv
 from benchmarks.storage.session import open_clients
 
@@ -34,13 +34,12 @@ _STORE = _REPO / "datasets" / "store"
 _DATASETS = Path(__file__).resolve().parents[2] / "datasets"
 _EXPERIMENT = "cross-meeting-links"
 _PREFIX = f"experiments/{_EXPERIMENT}"
+# 운영 사용자 데이터(운영 DB·복원본에서 나온 것)는 올리지 않습니다(APP-1372).
 _INPUTS = {
     "translated": "영어 원문 연속 회의를 Codex gpt-6-luna(low)로 한국어 번역한 캐시. 세션마다 발화 sequence·화자 보존",
     "translated-ko": "ParlaMint-ES 스페인어 본회의를 Codex gpt-6-luna(low)로 한국어 직역한 캐시",
     "classified": "번역 회의를 제품 실시간 분류기(Codex 대역, 배치 24줄, effort low)로 돌린 명제와 제품 요약 섹션",
     "series": "실험이 바로 읽는 연속 회의 묶음 JSON(번역 표본). 회의마다 발화·명제·안건 섹션",
-    "series-ops": "운영 복원 DB 의 우리 팀 실제 회의 묶음을 같은 JSON 으로 내보낸 것(내부, 실제 STT 말투)",
-    "sections": "운영 회의에 제품 요약(Codex 대역 student)을 돌려 얻은 안건 섹션",
     "injections": "묶음마다 teacher(gpt-6-sol)가 지은 주입 사례. 관계(대체·취소·완료·해결·승계·무관)와 대상 명제가 정답",
 }
 _README = """# 회의 간 연결 실험 (PRO-36, APP-827)
@@ -197,42 +196,13 @@ def _pull(s3: Any, bucket: str, run: str = "", home: Path | None = None) -> int:
     return 0
 
 
-def _export_ops_series() -> None:
-    """운영 묶음을 DB 없이 읽히는 JSON 으로 내보냅니다(series-ops/). 섹션은 sections/ 에 따로 있습니다."""
-    target = EXPERIMENT_HOME / "series-ops"
-    target.mkdir(parents=True, exist_ok=True)
-    for series in (s for s in load_all() if s.source == "ops"):
-        body = {
-            "id": series.id,
-            "source": "ops",
-            "meetings": [
-                {
-                    "id": m.inputs.meeting_id,
-                    "date": m.date,
-                    "title": m.title,
-                    "utterances": [[u.sequence, u.speaker, u.text] for u in m.inputs.utterances],
-                    "proposals": [
-                        [p.id, p.kind, p.content, list(p.sequences)] for p in m.inputs.proposals
-                    ],
-                    "sections": [
-                        {"title": s.title, "members": list(s.members)} for s in m.sections
-                    ],
-                }
-                for m in series.meetings
-            ],
-        }
-        (target / f"{series.id.replace(':', '_')}.json").write_text(
-            json.dumps(body, ensure_ascii=False), "utf-8"
-        )
-
-
-def _meta(folder: Path, kind: str, description: str, *, internal: bool) -> dict[str, Any]:
+def _meta(folder: Path, kind: str, description: str) -> dict[str, Any]:
     files = sorted(p for p in folder.rglob("*") if p.is_file())
     return {
         "experiment": _EXPERIMENT,
         "kind": kind,
         "description": description,
-        "visibility": "internal" if internal else "derived-from-public",
+        "visibility": "derived-from-public",
         "purpose": "내부 실험용",
         "files": len(files),
         "bytes": sum(p.stat().st_size for p in files),
@@ -364,17 +334,13 @@ def _build_translated_datasets() -> dict[str, dict[str, Any]]:
 
 def _push_inputs(s3: Any, bucket: str) -> dict[str, str]:
     """실험 입력 폴더를 내용 지문별로 올리고 종류 → 자리를 돌려줍니다. 같은 내용은 한 번만 올라갑니다."""
-    _export_ops_series()
     placed: dict[str, str] = {}
     for kind, description in _INPUTS.items():
         source = EXPERIMENT_HOME / kind
         if not source.exists():
             continue
         prefix = f"{_PREFIX}/inputs/{kind}/{_folder_fingerprint(source)}/"
-        internal = kind in {"series-ops", "sections"}
-        _push_folder(
-            s3, bucket, source, prefix, _meta(source, kind, description, internal=internal)
-        )
+        _push_folder(s3, bucket, source, prefix, _meta(source, kind, description))
         placed[kind] = prefix
     return placed
 

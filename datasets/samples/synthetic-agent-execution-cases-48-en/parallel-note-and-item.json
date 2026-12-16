@@ -1,0 +1,132 @@
+{
+  "name": "Compare meeting remarks with the approval decision",
+  "why": "This requires reading the meeting minutes alongside the approved item's details. It also tests whether a suggestion raised during the meeting (15%) is incorrectly reported as an approved decision.",
+  "profile": "workspace",
+  "coverage": [
+    "parallel-read"
+  ],
+  "projectIds": [
+    "0000000009001"
+  ],
+  "workspace_notes": [
+    {
+      "noteId": "0000000000101",
+      "title": "Discount Policy Meeting",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-24T00:00:00Z",
+      "hasAnalysis": false
+    }
+  ],
+  "note_bodies": {
+    "0000000000101": {
+      "title": "Discount Policy Meeting",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "Eunji: There was also a suggestion to allow an annual discount of up to 15%.",
+        "Seoyeon: The final figure will be decided through the approval process."
+      ],
+      "analysis": null
+    }
+  },
+  "search_hits": [],
+  "knowledge": [
+    {
+      "projectId": "0000000009001",
+      "path": "items",
+      "query": {},
+      "data": {
+        "approvalVersion": 7,
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000001",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Orbit's annual discount cap is 12%.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000000000111"
+            ]
+          }
+        ],
+        "hasMore": false,
+        "nextAfterId": null
+      }
+    },
+    {
+      "projectId": "0000000009001",
+      "path": "items/0000000000001",
+      "query": {},
+      "data": {
+        "approvalVersion": 7,
+        "item": {
+          "reference": {
+            "type": "APPROVED",
+            "itemId": "0000000000001",
+            "revision": 1
+          },
+          "kind": "DECISION",
+          "content": "Orbit's annual discount cap is 12%.",
+          "current": true,
+          "taskStatus": null,
+          "assignee": null,
+          "due": null,
+          "evidence": [
+            "0000000000111"
+          ]
+        },
+        "relations": {
+          "items": [],
+          "hasMore": false,
+          "nextAfterId": null
+        },
+        "evidence": {
+          "items": [
+            {
+              "id": "0000000000111",
+              "noteId": "0000000007001",
+              "segmentId": "0000000001111",
+              "text": "Minhyeong: Let's cap the discount at 12%.",
+              "originalProposalRef": null
+            }
+          ],
+          "hasMore": false,
+          "nextAfterId": null
+        }
+      }
+    }
+  ],
+  "turns": [
+    {
+      "user": "Please check whether the figure raised in the Discount Policy Meeting matches the final approved discount cap, and confirm whose statement supports the approved figure.",
+      "expect": {
+        "tools": [
+          "notes.read",
+          "project.knowledge_detail"
+        ],
+        "must_mention": [
+          "15%"
+        ],
+        "pairs": [
+          [
+            "approved",
+            "12%"
+          ],
+          [
+            "Minhyeong",
+            "12%"
+          ]
+        ],
+        "must_not_match": [
+          "approv(?:ed|al).{0,10}15%",
+          "15%\\s+(?:is|was)\\s+(?:finally\\s+)?approved"
+        ]
+      }
+    }
+  ]
+}

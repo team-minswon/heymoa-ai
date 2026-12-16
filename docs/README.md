@@ -50,7 +50,7 @@ flowchart LR
 | [architecture.md](design/architecture.md) | 3-서비스 구도, 우리가 여는 엔드포인트, 레이어와 모듈 배치, 설정 영역 |
 | [live-lane.md](design/live-lane.md) | 폴링 → 배치 → 분류 → 필터·판정 → apply 의 흐름, 시도 로그와 대기 칸 재처리, 정책 스위치와 지표 |
 | [agent-graphs.md](design/agent-graphs.md) | 회의 요약·안건 연결·명제 관계의 병렬 그래프와 채팅 그래프의 위상·상태 전이, 어디서 멈추나, 지금 빈 곳 |
-| [erd.md](design/erd.md) | `analysis_results` · `transcript_units` · `candidate_index` · checkpoint 테이블, 마이그레이션 아홉 |
+| [erd.md](design/erd.md) | `transcript_units` · `candidate_index` · checkpoint 테이블, 마이그레이션 표 |
 | [serving.md](design/serving.md) | uvicorn 단독을 고른 이유, 배포 종료 코드, 프롬프트를 배포가 같이 올리는 이유 |
 | [boundaries.md](design/boundaries.md) | 안쪽은 올리고 경계 셋(어댑터 · HTTP 매핑표 · 백그라운드 `on_error`)에서만 잡기, 새 작업 더하는 법 |
 | [gates.md](design/gates.md) | 편집·커밋·CI·리뷰·배포에서 막는 지점 전부, 우회로, 과한 곳과 빈 곳 |
@@ -95,6 +95,8 @@ flowchart LR
 | 2026-10-03 | [DB 는 동기 엔진 하나와 관문 하나, 저장소는 어노테이션 주입](decisions/2026-10-03-sync-db-gateway.md) | service | active |
 | 2026-10-05 | [분석 실행 임대는 짧게 쥐고 실행하는 프로세스가 DB 시계로 갱신한다](decisions/2026-10-05-analysis-run-lease-renewal.md) | service | active |
 | 2026-10-06 | [실시간 관계 원장은 서버 하나다](decisions/2026-10-06-relation-ledger-on-server.md) | service | active |
+| 2026-11-16 | [수명은 단계 목록이, 조립은 lane 과 등록기가 갖는다](decisions/2026-11-16-lifetime-by-stages.md) | service | active |
+| 2026-11-16 | [`#` 주석은 쓰지 않고 docstring 만 쓴다](decisions/2026-11-16-no-inline-comments.md) | harness | active |
 
 첫 번째는 결정 넷 중 셋(in-process 큐·fan-out 그래프·`CachedPrompt`)이 APP-298에서 뒤집히거나
 사라졌다. 결정 3(OpenAI)이 살아 있어서 문서 전체를 `superseded`로 두지 않고 본문에 표시했다.

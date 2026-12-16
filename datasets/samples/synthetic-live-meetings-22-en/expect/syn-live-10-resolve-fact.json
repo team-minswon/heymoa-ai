@@ -1,0 +1,115 @@
+{
+  "session_id": "syn-live-10-resolve-fact",
+  "why": "This targets the failure of treating both questions as resolved without distinguishing the confirmed answer from the unanswered related question.",
+  "coverage": [
+    "resolve-question"
+  ],
+  "events": [
+    {
+      "at_sequence": 2,
+      "operation": "CREATE",
+      "kind": "QUESTION",
+      "must_mention": [
+        "gateway version at the time of the incident"
+      ],
+      "must_not_mention": [],
+      "citations": [
+        {
+          "sequence": 2,
+          "role": "SUPPORTS"
+        }
+      ],
+      "proposal_id": "0000000100001"
+    },
+    {
+      "at_sequence": 4,
+      "operation": "CREATE",
+      "kind": "QUESTION",
+      "must_mention": [
+        "DB version at the time of the incident"
+      ],
+      "must_not_mention": [],
+      "citations": [
+        {
+          "sequence": 4,
+          "role": "SUPPORTS"
+        }
+      ],
+      "proposal_id": "0000000100002"
+    },
+    {
+      "at_sequence": 7,
+      "operation": "RESOLVE",
+      "kind": "QUESTION",
+      "must_mention": [
+        "gateway version at the time of the incident"
+      ],
+      "must_not_mention": [],
+      "citations": [
+        {
+          "sequence": 7,
+          "role": "SUPPORTS"
+        },
+        {
+          "sequence": 2,
+          "role": "REFERENCES"
+        }
+      ],
+      "results": [
+        {
+          "kind": "STATUS_REPORT",
+          "must_mention": [
+            "gateway version at the time of the incident was 3.7.2"
+          ],
+          "citations": [
+            {
+              "sequence": 7,
+              "role": "SUPPORTS"
+            }
+          ],
+          "proposal_id": "0000000100003"
+        }
+      ],
+      "proposal_id": "0000000100001"
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 7,
+      "to_sequence": 8,
+      "rule": "Do not treat the DB version question as resolved or record 3.7.2 as the DB version."
+    }
+  ],
+  "final": [
+    {
+      "proposal_id": "0000000100001",
+      "kind": "QUESTION",
+      "status": "CLOSED",
+      "close_reason": "RESOLVED",
+      "must_mention": [
+        "gateway version at the time of the incident"
+      ],
+      "must_not_mention": []
+    },
+    {
+      "proposal_id": "0000000100002",
+      "kind": "QUESTION",
+      "status": "OPEN",
+      "close_reason": null,
+      "must_mention": [
+        "DB version at the time of the incident"
+      ],
+      "must_not_mention": []
+    },
+    {
+      "proposal_id": "0000000100003",
+      "kind": "STATUS_REPORT",
+      "status": "OPEN",
+      "close_reason": null,
+      "must_mention": [
+        "gateway version at the time of the incident was 3.7.2"
+      ],
+      "must_not_mention": []
+    }
+  ]
+}

@@ -1,8 +1,4 @@
-"""Linear GraphQL 호출의 공통 경로.
-
-SDK를 안 씁니다. 엔드포인트 하나에 문서 한 번이면 되고, SDK는 의존과 인증 방식만
-늘립니다.
-"""
+"""Linear GraphQL 을 부르고 응답을 꺼내는 공통 함수를 담습니다."""
 
 from typing import Any
 
@@ -21,10 +17,7 @@ API = "https://api.linear.app/graphql"
 
 
 class LinearError(FailureError):
-    """GraphQL `errors`로 온 실패입니다. HTTP 실패와 갈라야 합니다.
-
-    같은 자리에서 401까지 삼키면 만료된 연동이 "그 이슈가 없다"로 보입니다.
-    """
+    """GraphQL `errors` 로 온 실패입니다. HTTP 실패와는 다른 예외입니다."""
 
 
 async def execute(
@@ -33,11 +26,10 @@ async def execute(
     document: str,
     variables: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """GraphQL 한 번. `errors`가 있으면 `LinearError`로 올립니다.
+    """GraphQL 질의를 한 번 보내고 `data` 를 돌려줍니다.
 
-    Linear는 요청 실패를 200과 함께 `{"errors": [...], "data": null}`로 줍니다.
-    `data`를 빈 값으로 바꾸면 "팀이 없습니다" 같은 거짓 빈 결과가 나갑니다.
-    조회와 쓰기가 같이 쓰는 길이라 문구를 조회로 고정하지 않습니다.
+    Raises:
+        LinearError: 응답에 `errors` 가 있을 때입니다.
     """
     payload: dict[str, Any] = {"query": document}
     if variables is not None:
@@ -56,12 +48,7 @@ async def execute(
 
 
 def _reason(error: dict[str, Any]) -> str:
-    """`message`만으로는 무엇을 고쳐야 할지 알 수 없습니다.
-
-    Linear는 입력이 틀리면 `message`에 "Argument Validation Error"만 담고 **어느 필드가
-    왜 틀렸는지는 `extensions`에 둡니다.** 그것을 버리면 모델도 사용자도 우리도 원인을
-    못 봅니다. 운영에서 이슈 생성이 계속 실패하는데 로그에 그 한 줄뿐이었습니다.
-    """
+    """GraphQL 오류의 `message` 에 `extensions` 의 필드별 사유를 붙여 실패 사유를 만듭니다."""
     message = str(error.get("message", "")) or "알 수 없는 오류"
     extensions = error.get("extensions")
     if not isinstance(extensions, dict):
@@ -74,31 +61,39 @@ def _reason(error: dict[str, Any]) -> str:
 
 
 def _fields(meta: object) -> list[tuple[str, str]]:
-    """`meta`가 필드별 사유를 담을 때 그것을 폅니다. 모양은 Linear가 정합니다."""
+    """`meta` 에 담긴 필드별 사유를 (필드, 사유) 목록으로 폅니다."""
     if not isinstance(meta, dict):
         return []
     return [(str(key), str(value)) for key, value in meta.items()]
 
 
 def child(container: dict[str, Any] | None, key: str) -> dict[str, Any] | None:
-    """`{key: {...}}`의 안쪽 객체입니다. `null`이면 `None`, 객체가 아니면 올립니다.
+    """`{key: {...}}` 의 안쪽 객체를 꺼냅니다.
 
-    `or {}`로 넘기면 안 됩니다. 없는 것과 모양이 틀린 것은 다른 결과여야 합니다.
+    Returns:
+        값이 `null` 이면 None 입니다.
+
+    Raises:
+        FailureError: 값이 객체가 아닐 때입니다.
     """
     inner = as_dict(container).get(key) if container is not None else None
     return None if inner is None else as_dict(inner)
 
 
 def nodes(container: dict[str, Any] | None, key: str) -> list[dict[str, Any]]:
-    """`{key: {nodes: [...]}}`를 꺼냅니다. 중간이 `null`이어도 빈 목록입니다.
+    """`{key: {nodes: [...]}}` 의 목록을 꺼냅니다.
 
-    항목 모양 검증은 `rows`에 맡깁니다. 렌더 자리에서 조용히 거르면 오류 응답이
-    빈 결과 성공으로 둔갑합니다.
+    Returns:
+        중간이 `null` 이면 빈 목록입니다.
     """
     found = (child(container, key) or {}).get("nodes")
     return [] if found is None else rows(found)
 
 
 def has_more(container: dict[str, Any] | None, key: str) -> bool:
-    """`{key: {pageInfo: {hasNextPage}}}`입니다. 중간이 `null`이어도 `False`입니다."""
+    """`{key: {pageInfo: {hasNextPage}}}` 를 읽습니다.
+
+    Returns:
+        중간이 `null` 이면 False 입니다.
+    """
     return bool((child(child(container, key), "pageInfo") or {}).get("hasNextPage"))

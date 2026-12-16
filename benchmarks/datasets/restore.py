@@ -10,7 +10,7 @@ import hashlib
 from benchmarks.datasets.loading import TranscriptSession
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.domain.entities.transcript import Transcript
-from heymoa.domain.value_objects.transcript_segment import TranscriptSegmentVo
+from heymoa.domain.value_objects.transcript.segment import TranscriptSegmentVo
 
 __all__ = ["segment_id_of", "to_transcript"]
 

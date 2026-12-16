@@ -20,7 +20,7 @@ from benchmarks.meeting.run import analyze_meeting
 from heymoa.application.dto.meeting_analysis.meeting_links import PriorNoteDto
 from heymoa.application.dto.meeting_analysis.result import AnalysisRegion
 from heymoa.application.identifiers.tsid import Tsid
-from heymoa.infrastructure.llm.prompts import StaticPrompts
+from heymoa.infrastructure.llm.prompts.source import StaticPrompts
 from heymoa.infrastructure.policies.loading import load_policies
 from tests.paths import DATASETS
 from tests.unit.benchmarks.meeting.gateway import MeetingGateway

@@ -26,7 +26,7 @@ class AgendaSectionDto:
     """
 
     ordinal: int
-    """요약 안의 순서입니다. 보관과 화면 순서에만 쓰고 server 에는 싣지 않습니다."""
+    """요약 안의 순서입니다. 보관과 화면 순서에만 쓰고 server 에는 보내지 않습니다."""
     agenda_id: Tsid | None
     ref: str | None
     title: str
@@ -54,13 +54,16 @@ class AgendaSectionDto:
 
 @dataclass(frozen=True, slots=True)
 class SummaryResultDto:
-    """회의 헤드라인·정리와 안건별 요약입니다. 옛 결정 목록은 보관 호환을 위해 읽습니다."""
+    """회의 헤드라인·정리와 안건별 요약입니다. 옛 결정 목록은 옛 보관본을 읽을 때만 씁니다."""
 
     headline: str | None
     decisions: tuple[SummarySentenceDto, ...]
     sections: tuple[AgendaSectionDto, ...]
     as_of_sequence: int | None = None
-    """고른 안건이 반영한 마지막 발화 sequence 입니다. 회의 뒤 확정이면 종료 경계, 회의 중 확정으로 물러섰으면 그 확정의 값입니다."""
+    """고른 안건이 반영한 마지막 발화 sequence 입니다.
+
+    회의 뒤 확정이면 종료 경계이고, 회의 중 확정으로 대신했으면 그 확정의 값입니다.
+    """
     abstract: str | None = None
     agenda_links: tuple[AgendaLinkDto, ...] = ()
 

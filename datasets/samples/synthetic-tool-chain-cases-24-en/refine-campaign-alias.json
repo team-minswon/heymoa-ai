@@ -1,0 +1,63 @@
+{
+  "name": "Bento Audience Recheck",
+  "why": "Catches failures where an empty initial search is mistaken for definitive absence, or the same query is repeated.",
+  "profile": "workspace",
+  "coverage": [
+    "search-refine"
+  ],
+  "workspace_notes": [
+    {
+      "noteId": "0000000000101",
+      "title": "Bento Audience Recheck",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-22T00:00:00Z",
+      "hasAnalysis": false
+    }
+  ],
+  "note_bodies": {
+    "0000000000101": {
+      "title": "Bento Audience Recheck",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "Jia: The dormancy threshold is 30 days after the last purchase.",
+        "Gaeun: Accounts that signed up but never made a purchase are excluded."
+      ],
+      "analysis": null
+    }
+  },
+  "turns": [
+    {
+      "user": "First, search the transcript for exactly the single word \"sleepingmember\". If there are no results, search for \"dormancy\" instead, read the original transcript, and tell me the qualifying period and who is excluded.",
+      "expect": {
+        "must_mention": [
+          "30 days",
+          [
+            "excluded",
+            "not included"
+          ]
+        ],
+        "tools": [
+          "transcripts.search",
+          "notes.read"
+        ],
+        "tool_args": {
+          "transcripts.search": [
+            "dormancy"
+          ],
+          "notes.read": [
+            "N1"
+          ]
+        },
+        "forbid": [],
+        "signals_unknown": false
+      }
+    }
+  ],
+  "search_hits": [
+    {
+      "noteId": "0000000000101",
+      "text": "Jia: The dormancy threshold is 30 days after the last purchase.",
+      "startMs": 0
+    }
+  ]
+}

@@ -1,0 +1,106 @@
+{
+  "coverage": [
+    "power-paired-correctness",
+    "insight",
+    "resolve",
+    "nearby-conflict",
+    "single-batch"
+  ],
+  "events": [
+    {
+      "at_sequence": 2,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 2
+        }
+      ],
+      "kind": "QUESTION",
+      "must_mention": [
+        "delivery dispatch retry policy",
+        "final criteria"
+      ],
+      "must_not_mention": [],
+      "operation": "CREATE",
+      "proposal_id": "0000000000050"
+    },
+    {
+      "at_sequence": 6,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 6
+        },
+        {
+          "role": "REFERENCES",
+          "sequence": 2
+        }
+      ],
+      "kind": "QUESTION",
+      "must_mention": [
+        "delivery dispatch retry policy",
+        "final criteria"
+      ],
+      "must_not_mention": [],
+      "operation": "RESOLVE",
+      "proposal_id": "0000000000050",
+      "results": [
+        {
+          "citations": [
+            {
+              "role": "SUPPORTS",
+              "sequence": 6
+            }
+          ],
+          "kind": "INSIGHT",
+          "must_mention": [
+            "delivery dispatch retry policy",
+            "shift handoff check",
+            "recurrence count"
+          ],
+          "must_not_mention": [
+            "than with the review interval"
+          ],
+          "proposal_id": "0000000000502"
+        }
+      ]
+    }
+  ],
+  "final": [
+    {
+      "close_reason": "RESOLVED",
+      "kind": "QUESTION",
+      "must_mention": [
+        "delivery dispatch retry policy",
+        "final criteria"
+      ],
+      "must_not_mention": [],
+      "proposal_id": "0000000000050",
+      "status": "CLOSED"
+    },
+    {
+      "close_reason": null,
+      "kind": "INSIGHT",
+      "must_mention": [
+        "delivery dispatch retry policy",
+        "shift handoff check",
+        "recurrence count"
+      ],
+      "must_not_mention": [
+        "than with the review interval"
+      ],
+      "proposal_id": "0000000000502",
+      "status": "OPEN"
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 1,
+      "reject_unexpected": true,
+      "rule": "Do not turn surrounding agenda items into propositions or transfer the subject, figures, or status to another proposition.",
+      "to_sequence": 6
+    }
+  ],
+  "session_id": "syn-power-050",
+  "why": "In a nearby-conflict context, this measures independent paired correctness for RESOLVE and INSIGHT."
+}

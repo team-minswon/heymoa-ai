@@ -1,14 +1,15 @@
-"""후보 번호를 관계 종류·방향으로 되돌리고 미판정 칸만 분리합니다."""
+"""후보 번호를 관계 종류·방향으로 되돌리고 미판정 칸만 따로 모읍니다."""
 
 import json
 from collections import defaultdict
+from collections.abc import Mapping
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict
 
 from heymoa.application.dto.relations import RelateAnswerDto, RelateRequestDto
 from heymoa.application.identifiers.tsid import Tsid
-from heymoa.domain.value_objects.relation_lifecycle import RelationEdgeVo
+from heymoa.domain.value_objects.relations.lifecycle import RelationEdgeVo
 
 __all__ = ["RelateChecks", "project_checks", "render_relate_request"]
 
@@ -35,14 +36,16 @@ class RelateChecks(BaseModel):
     checks: list[RelateCheck]
 
     def has_unknown_numbers(self, request: RelateRequestDto) -> bool:
-        """후보에 없는 번호가 섞였는지입니다. 섞인 답은 통째로 버리고 다시 부릅니다."""
+        """후보에 없는 번호가 섞였는지 봅니다."""
         numbers = {str(n) for n in range(1, len(request.candidates) + 1)}
         return any(check.number not in numbers for check in self.checks)
 
 
-def render_relate_request(request: RelateRequestDto) -> str:
-    """후보마다 출발·도착 명제를 직접 보여 주고 같은 인용문은 참조로 공유합니다."""
-    labels = {str(p.id): f"P{n}" for n, p in enumerate(request.proposals, start=1)}
+def render_relate_request(
+    request: RelateRequestDto, *, labels: Mapping[str, str] | None = None
+) -> str:
+    """후보마다 출발·도착 명제를 보여 주고 같은 인용문은 참조로 공유하는 입력을 씁니다."""
+    proposal_labels = {str(p.id): f"P{n}" for n, p in enumerate(request.proposals, start=1)}
     quotes = {
         quote: f"Q{n}"
         for n, quote in enumerate(
@@ -51,7 +54,7 @@ def render_relate_request(request: RelateRequestDto) -> str:
     }
     props = {
         str(p.id): {
-            "id": labels[str(p.id)],
+            "id": proposal_labels[str(p.id)],
             "kind": p.kind,
             "content": p.content,
             "quote": quotes[p.evidence_text],
@@ -67,7 +70,7 @@ def render_relate_request(request: RelateRequestDto) -> str:
                 "field": field,
                 "s": props[candidate.edge.source],
                 "t": props[candidate.edge.target],
-                "check": _CHECKS[field],
+                "check": _CHECKS[field] if labels is None else labels[f"code/live/check/{field}"],
             }
         )
     return json.dumps(
@@ -81,7 +84,7 @@ def render_relate_request(request: RelateRequestDto) -> str:
 
 
 def project_checks(request: RelateRequestDto, output: RelateChecks) -> RelateAnswerDto | None:
-    """동일 판정은 합치고 누락·충돌・빈 근거는 미판정으로 남깁니다."""
+    """같은 판정은 합치고 누락·충돌·빈 근거는 미판정으로 남깁니다."""
     cells: dict[str, list[RelateCheck]] = defaultdict(list)
     for check in output.checks:
         cells[check.number].append(check)

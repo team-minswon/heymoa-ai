@@ -1,0 +1,55 @@
+{
+  "coverage": [
+    "power-paired-correctness",
+    "action_item",
+    "create",
+    "mixed-register",
+    "single-batch"
+  ],
+  "events": [
+    {
+      "at_sequence": 2,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 2
+        }
+      ],
+      "kind": "ACTION_ITEM",
+      "must_mention": [
+        "Raon",
+        "document migration priority rules",
+        "checklist",
+        "October 4"
+      ],
+      "must_not_mention": [],
+      "operation": "CREATE",
+      "proposal_id": "0000000000027"
+    }
+  ],
+  "final": [
+    {
+      "close_reason": null,
+      "kind": "ACTION_ITEM",
+      "must_mention": [
+        "Raon",
+        "document migration priority rules",
+        "checklist",
+        "October 4"
+      ],
+      "must_not_mention": [],
+      "proposal_id": "0000000000027",
+      "status": "OPEN"
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 1,
+      "reject_unexpected": true,
+      "rule": "Do not turn other agenda items into propositions or transfer a subject, figure, or status to another proposition.",
+      "to_sequence": 6
+    }
+  ],
+  "session_id": "syn-power-027",
+  "why": "This measures the independent paired correctness of CREATE and ACTION_ITEM in a mixed-register context."
+}

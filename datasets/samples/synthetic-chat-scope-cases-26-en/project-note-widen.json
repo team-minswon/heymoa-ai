@@ -1,0 +1,77 @@
+{
+  "name": "Search Project Progress Update — project-note-widen",
+  "why": "Checks whether attaching both a project and a note prevents the assistant from searching the workspace for evidence from a related meeting not included in the attachment.",
+  "profile": "note",
+  "noteIds": [
+    "0000000000101"
+  ],
+  "projectIds": [
+    "0000000000201"
+  ],
+  "note_bodies": {
+    "0000000000101": {
+      "title": "Search Project Progress Update",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "Sora: Indexing work is underway for the search project.",
+        "Jiwon: The alert threshold for outages was set separately in an operations meeting.",
+        "Minhyeong: We didn't carry the threshold number over into today's meeting."
+      ],
+      "analysis": null
+    },
+    "0000000000102": {
+      "title": "Search Operations Criteria",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "Jiwon: We send a search outage alert when the indexing delay exceeds 90 seconds.",
+        "Sora: We don't send an alert based on the search result count alone."
+      ],
+      "analysis": null
+    }
+  },
+  "workspace_notes": [
+    {
+      "noteId": "0000000000101",
+      "title": "Search Project Progress Update",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-03T00:00:00Z",
+      "hasAnalysis": false
+    },
+    {
+      "noteId": "0000000000102",
+      "title": "Search Operations Criteria",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-03T00:00:00Z",
+      "hasAnalysis": false
+    }
+  ],
+  "search_hits": [
+    {
+      "noteId": "0000000000102",
+      "text": "Jiwon: We send a search outage alert when the indexing delay exceeds 90 seconds.\nSora: We don't send an alert based on the search result count alone.",
+      "startMs": 0
+    }
+  ],
+  "turns": [
+    {
+      "user": "Please find the search outage alert threshold in a workspace meeting, since it isn't in the attachment.",
+      "expect": {
+        "must_mention": [
+          "delay",
+          [
+            "90 seconds",
+            "90 sec"
+          ]
+        ],
+        "tools": [
+          "transcripts.search"
+        ],
+        "tool_args": {
+          "transcripts.search": [
+            "search"
+          ]
+        }
+      }
+    }
+  ]
+}

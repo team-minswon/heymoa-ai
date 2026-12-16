@@ -1,5 +1,6 @@
 import pytest
 
+from heymoa.domain.value_objects.language import Language
 from heymoa.infrastructure.agent.analysis.outputs.summary_text import clean_summary_text
 
 
@@ -53,4 +54,31 @@ from heymoa.infrastructure.agent.analysis.outputs.summary_text import clean_summ
     ],
 )
 def test_요약_출력의_누출만_거르고_정상_내용은_보존합니다(text: str, expected: str) -> None:
-    assert clean_summary_text(text) == expected
+    assert clean_summary_text(text, Language.KO) == expected
+
+
+def test_영어_회의는_영어_문장을_남깁니다() -> None:
+    text = "The team agreed to launch on Friday."
+
+    assert clean_summary_text(text, Language.EN) == text
+
+
+def test_한국어_회의는_같은_영어_문장을_지웁니다() -> None:
+    assert clean_summary_text("The team agreed to launch on Friday.", Language.KO) == ""
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("We ship v2 on Friday. 출시를 금요일로 정했습니다.", "We ship v2 on Friday."),
+        ("결론을 정리하겠습니다.\nP1 The team agreed.", "The team agreed."),
+        ("Keep 漢字 labels in the UI.", "Keep 漢字 labels in the UI."),
+        ("[OVERVIEW] Launch moves to Q3. {broken", "Launch moves to Q3."),
+        ("p95 drops to 1.5s (20%).", "p95 drops to 1.5s (20%)."),
+        ("출시는 금요일입니다.", ""),
+    ],
+)
+def test_영어_회의는_한글만으로_쓴_문장을_지우고_섞인_문장은_남깁니다(
+    text: str, expected: str
+) -> None:
+    assert clean_summary_text(text, Language.EN) == expected

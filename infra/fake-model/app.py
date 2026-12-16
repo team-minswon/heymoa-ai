@@ -363,25 +363,28 @@ PRECISION_SCHEMA = "live_precision"
 def _precision_output(payload: dict[str, Any]) -> dict[str, Any]:
     """`## 판정할 명제` 아래 번호마다 KEEP 입니다. 짝은 판정 노드가 추출 결과를 그대로 넘기는지만 봅니다."""
     text = _last_text(payload)
-    listed = text.split("## 판정할 명제", 1)[-1] if "## 판정할 명제" in text else ""
+    listed = re.split(r"## (?:판정할 명제|Proposals to judge)", text, maxsplit=1)[-1]
     numbers = [int(m.group(1)) for m in re.finditer(r"^(\d+)\. ", listed, re.MULTILINE)]
     return {"verdicts": [{"item": n, "verdict": "KEEP", "kind": None} for n in numbers]}
 
 
 RELATE_SCHEMA = "RelateOutput"
-"""회의 중 관계 호출의 선언 이름입니다(`relate_call.py`). 결정마다 첫 후보 사실을 「결정의 이유」로 답합니다."""
+"""회의 중 관계 호출의 선언 이름입니다(`relate_call.py`). 후보마다 「성립」으로 답합니다."""
+
+_RELATE_INPUT = '{"quotes"'
+"""`render_relate_request` 가 내는 입력 JSON 의 첫머리입니다. 프롬프트 본문과 섞여 와도 여기서부터 읽습니다."""
 
 
 def _relate_output(payload: dict[str, Any]) -> dict[str, Any]:
-    """`RELATION_CANDIDATES` 의 `결정 번호: 사실 번호, …` 줄마다 첫 사실을 장점으로 고릅니다."""
-    listed = _last_text(payload).split("RELATION_CANDIDATES:", 1)[-1]
-    cells = []
-    for line in listed.strip().splitlines():
-        decision, _, facts = line.partition(":")
-        first = facts.split(",")[0].strip()
-        if decision.strip() and first:
-            cells.append({"n": decision.strip(), "c": "선택", "p": [{"i": first, "w": "장점"}]})
-    return {"r": cells}
+    """입력의 `candidates[].number` 마다 `VALID` 판정 하나를 냅니다. 관계가 원장까지 가는지를 보려는 답입니다."""
+    text = _last_text(payload)
+    rendered, _ = json.JSONDecoder().raw_decode(text, text.index(_RELATE_INPUT))
+    return {
+        "checks": [
+            {"number": candidate["number"], "basis": "짝 확인용 근거입니다.", "verdict": "VALID"}
+            for candidate in rendered["candidates"]
+        ]
+    }
 
 
 def _last_text(payload: dict[str, Any]) -> str:
@@ -757,7 +760,7 @@ def _text_events(item: dict[str, Any], index: int) -> Any:
     )
     for number, piece in enumerate(_pieces(text)):
         if number:
-            time.sleep(PIECE_PAUSE_SECONDS)
+            time.sleep(float(_knob("PIECE_PAUSE_SECONDS") or PIECE_PAUSE_SECONDS))
         yield _event("response.output_text.delta", {**where, "delta": piece})
     yield _event("response.output_text.done", {**where, "text": text})
     yield _event(
@@ -780,7 +783,8 @@ def _pieces(text: str) -> list[str]:
 
 
 PIECE_PAUSE_SECONDS = 0.3
-"""ai 가 델타를 묶는 주기(`turn_run_service.DELTA_INTERVAL_SECONDS`)보다 길어야 조각이 따로 나갑니다."""
+"""ai 가 델타를 묶는 주기(`turn_run_service.DELTA_INTERVAL_SECONDS`)보다 길어야 조각이 따로 나갑니다.
+같은 이름 손잡이로 늘리면 조각 사이에 모델이 멈춘 것처럼 보입니다 — 중지 짝 검사가 씁니다."""
 
 
 def _event(name: str, data: dict[str, Any]) -> str:

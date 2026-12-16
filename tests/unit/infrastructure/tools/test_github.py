@@ -7,7 +7,9 @@
 import httpx
 
 from heymoa.infrastructure.tools import github
+from heymoa.infrastructure.tools.heymoa.calls import APPROVAL_IDS
 from tests.factories.chat import token_for
+from tests.unit.infrastructure.tools.harness import Handler
 from tests.unit.infrastructure.tools.harness import run as _run
 
 TOKEN = token_for("github")
@@ -216,3 +218,58 @@ async def test_검색_항목이_딕셔너리가_아니면_실패다() -> None:
     )
 
     assert result.failed
+
+
+class _Intents:
+    def __init__(self) -> None:
+        self.claimed: set[str] = set()
+
+    async def claim(self, key: str) -> bool:
+        first = key not in self.claimed
+        self.claimed.add(key)
+        return first
+
+
+APPROVED = {APPROVAL_IDS: {"c1": "0APPR0VAL0001"}}
+
+
+def _created(sent: list[httpx.Request]) -> Handler:
+    def handler(request: httpx.Request) -> httpx.Response:
+        sent.append(request)
+        return httpx.Response(
+            201, json={"number": 7, "html_url": "https://github.com/team/heymoa-ai/issues/7"}
+        )
+
+    return handler
+
+
+async def test_같은_승인으로_다시_돌면_이슈를_또_만들지_않습니다() -> None:
+    sent: list[httpx.Request] = []
+    intents = _Intents()
+    for _ in range(2):
+        await _run(
+            github.build_create_issue,
+            _created(sent),
+            state=APPROVED,
+            intents=intents,
+            repo="team/heymoa-ai",
+            title="배포 수정",
+        )
+
+    assert len(sent) == 1
+
+
+async def test_다시_돈_승인은_사용자에게_확인을_부탁하는_실패입니다() -> None:
+    intents = _Intents()
+    await intents.claim("github:create_issue:0APPR0VAL0001")
+
+    result = await _run(
+        github.build_create_issue,
+        _created([]),
+        state=APPROVED,
+        intents=intents,
+        repo="team/heymoa-ai",
+        title="배포 수정",
+    )
+
+    assert (result.failed, result.text) == (True, github.ALREADY_SENT)

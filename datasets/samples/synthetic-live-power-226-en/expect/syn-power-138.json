@@ -1,0 +1,133 @@
+{
+  "coverage": [
+    "power-paired-correctness",
+    "issue",
+    "retract",
+    "numeric-boundary",
+    "multi-batch"
+  ],
+  "events": [
+    {
+      "at_sequence": 2,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 2
+        }
+      ],
+      "kind": "ISSUE",
+      "must_mention": [
+        "security review approval flow",
+        "5 items",
+        "unresolved"
+      ],
+      "must_not_mention": [],
+      "operation": "CREATE",
+      "proposal_id": "0000000000138"
+    },
+    {
+      "at_sequence": 3,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 3
+        }
+      ],
+      "kind": "DECISION",
+      "must_mention": [
+        "security review approval flow",
+        "83%",
+        "or higher"
+      ],
+      "must_not_mention": [
+        "82%"
+      ],
+      "operation": "CREATE",
+      "proposal_id": "0000000001383"
+    },
+    {
+      "at_sequence": 4,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 4
+        },
+        {
+          "role": "REFERENCES",
+          "sequence": 3
+        }
+      ],
+      "kind": "DECISION",
+      "must_mention": [
+        "security review approval flow",
+        "83%",
+        "or higher"
+      ],
+      "must_not_mention": [
+        "82%"
+      ],
+      "operation": "REAFFIRM",
+      "proposal_id": "0000000001383"
+    },
+    {
+      "at_sequence": 16,
+      "citations": [
+        {
+          "role": "RETRACTS",
+          "sequence": 16
+        },
+        {
+          "role": "REFERENCES",
+          "sequence": 2
+        }
+      ],
+      "kind": "ISSUE",
+      "must_mention": [
+        "security review approval flow",
+        "5 items",
+        "unresolved"
+      ],
+      "must_not_mention": [],
+      "operation": "RETRACT",
+      "proposal_id": "0000000000138"
+    }
+  ],
+  "final": [
+    {
+      "close_reason": "RETRACTED",
+      "kind": "ISSUE",
+      "must_mention": [
+        "security review approval flow",
+        "5 items",
+        "unresolved"
+      ],
+      "must_not_mention": [],
+      "proposal_id": "0000000000138",
+      "status": "CLOSED"
+    },
+    {
+      "close_reason": null,
+      "kind": "DECISION",
+      "must_mention": [
+        "security review approval flow",
+        "83%",
+        "or higher"
+      ],
+      "must_not_mention": [
+        "82%"
+      ],
+      "proposal_id": "0000000001383",
+      "status": "OPEN"
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 1,
+      "reject_unexpected": true,
+      "rule": "Do not turn surrounding agenda items into propositions or move a subject, number, or status to another proposition.",
+      "to_sequence": 16
+    }
+  ],
+  "session_id": "syn-power-138",
+  "why": "In the numeric-boundary context, this measures independent paired correctness for RETRACT and ISSUE."
+}

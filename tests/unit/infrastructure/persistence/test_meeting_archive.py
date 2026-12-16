@@ -19,14 +19,14 @@ from heymoa.application.dto.meeting_analysis.summary import (
 )
 from heymoa.application.dto.project_analysis.input import ApprovedReferenceDto
 from heymoa.application.identifiers.tsid import Tsid
-from heymoa.domain.value_objects.meeting_link import LinkFate
+from heymoa.domain.value_objects.relations.meeting_link import LinkFate
 from heymoa.infrastructure.persistence.runs.meeting_archive import (
     archive_region,
     decode_region,
     encode_region,
 )
-from heymoa.infrastructure.server.schemas.meeting_result_archive import parse_archived_result
-from heymoa.infrastructure.server.schemas.meeting_results import (
+from heymoa.infrastructure.server.schemas.meeting.result_archive import parse_archived_result
+from heymoa.infrastructure.server.schemas.meeting.results import (
     MeetingSummaryBody,
 )
 

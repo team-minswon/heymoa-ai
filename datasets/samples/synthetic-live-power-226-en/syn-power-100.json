@@ -1,0 +1,79 @@
+{
+  "dataset": "synthetic-live-power-226",
+  "meeting_type": "synthetic_team_meeting",
+  "participants": [
+    "Moderator",
+    "Reviewer",
+    "Maru"
+  ],
+  "session_id": "syn-power-100",
+  "speaker_state": "NAMED",
+  "utterances": [
+    {
+      "finalized_after_ms": 4000,
+      "sequence": 1,
+      "speaker": "Moderator",
+      "text": "Let's distinguish the inventory replenishment error classification task from the surrounding agenda items as we review them."
+    },
+    {
+      "finalized_after_ms": 8000,
+      "sequence": 2,
+      "speaker": "Maru",
+      "text": "What are the final criteria for the inventory replenishment error classification task?"
+    },
+    {
+      "finalized_after_ms": 12000,
+      "sequence": 3,
+      "speaker": "Reviewer",
+      "text": "The account recovery error classification task is similar, but we won't mix it with what was finalized this time for inventory replenishment error classification."
+    },
+    {
+      "finalized_after_ms": 16000,
+      "sequence": 4,
+      "speaker": "Maru",
+      "text": "Please keep the objections to the account recovery error classification item in a separate record."
+    },
+    {
+      "finalized_after_ms": 20000,
+      "sequence": 5,
+      "speaker": "Reviewer",
+      "text": "The operations log template is unrelated to what was finalized for the inventory replenishment error classification task."
+    },
+    {
+      "finalized_after_ms": 24000,
+      "sequence": 6,
+      "speaker": "Moderator",
+      "text": "The external announcement wording is unrelated to what was finalized for the inventory replenishment error classification task."
+    },
+    {
+      "finalized_after_ms": 28000,
+      "sequence": 7,
+      "speaker": "Reviewer",
+      "text": "The equipment return list is unrelated to what was finalized for the inventory replenishment error classification task."
+    },
+    {
+      "finalized_after_ms": 32000,
+      "sequence": 8,
+      "speaker": "Moderator",
+      "text": "The vacation handover is unrelated to what was finalized for the inventory replenishment error classification task."
+    },
+    {
+      "finalized_after_ms": 36000,
+      "sequence": 9,
+      "speaker": "Reviewer",
+      "text": "Last week's inquiry classification is unrelated to what was finalized for the inventory replenishment error classification task."
+    },
+    {
+      "finalized_after_ms": 40000,
+      "sequence": 10,
+      "speaker": "Moderator",
+      "text": "The separate training schedule is unrelated to what was finalized for the inventory replenishment error classification task."
+    },
+    {
+      "finalized_after_ms": 44000,
+      "sequence": 11,
+      "speaker": "Maru",
+      "text": "Here's the confirmed answer. In the inventory replenishment error classification task, the recurrence count fell when shift checks were added, compared with the review interval."
+    }
+  ]
+}

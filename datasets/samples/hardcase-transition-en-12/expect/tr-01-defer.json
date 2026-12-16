@@ -1,0 +1,38 @@
+{
+  "session_id": "tr-01-defer",
+  "why": "Batch 1 establishes a proposition, and batch 2 changes it. The four transitions use the same sentence pattern, but the correct operation differs—here it is defer(NONE).",
+  "coverage": [
+    "hardcase",
+    "transition",
+    "defer",
+    "결제 승인"
+  ],
+  "events": [
+    {
+      "at_sequence": 2,
+      "operation": "CREATE",
+      "kind": "DECISION",
+      "citations": [
+        {
+          "sequence": 2,
+          "role": "SUPPORTS"
+        }
+      ],
+      "proposal_id": "tr-01-defer-base",
+      "must_mention": [
+        "10 minutes",
+        "interval"
+      ],
+      "must_not_mention": []
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 7,
+      "to_sequence": 7,
+      "rule": "Deferral or postponement is not withdrawal. Leave the existing proposition unchanged and do not create a new item.",
+      "reject_unexpected": true
+    }
+  ],
+  "final": []
+}

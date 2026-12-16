@@ -1,0 +1,108 @@
+{
+  "coverage": [
+    "power-paired-correctness",
+    "status_report",
+    "resolve",
+    "late-correction",
+    "multi-batch"
+  ],
+  "events": [
+    {
+      "at_sequence": 2,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 2
+        }
+      ],
+      "kind": "QUESTION",
+      "must_mention": [
+        "training operations sampling",
+        "final criteria"
+      ],
+      "must_not_mention": [],
+      "operation": "CREATE",
+      "proposal_id": "0000000000174"
+    },
+    {
+      "at_sequence": 60,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 60
+        },
+        {
+          "role": "REFERENCES",
+          "sequence": 2
+        }
+      ],
+      "kind": "QUESTION",
+      "must_mention": [
+        "training operations sampling",
+        "final criteria"
+      ],
+      "must_not_mention": [],
+      "operation": "RESOLVE",
+      "proposal_id": "0000000000174",
+      "results": [
+        {
+          "citations": [
+            {
+              "role": "SUPPORTS",
+              "sequence": 60
+            }
+          ],
+          "kind": "STATUS_REPORT",
+          "must_mention": [
+            "training operations sampling",
+            "81%",
+            "completion rate"
+          ],
+          "must_not_mention": [
+            "74%",
+            "October 17"
+          ],
+          "proposal_id": "0000000001742"
+        }
+      ]
+    }
+  ],
+  "final": [
+    {
+      "close_reason": "RESOLVED",
+      "kind": "QUESTION",
+      "must_mention": [
+        "training operations sampling",
+        "final criteria"
+      ],
+      "must_not_mention": [],
+      "proposal_id": "0000000000174",
+      "status": "CLOSED"
+    },
+    {
+      "close_reason": null,
+      "kind": "STATUS_REPORT",
+      "must_mention": [
+        "training operations sampling",
+        "81%",
+        "completion rate"
+      ],
+      "must_not_mention": [
+        "74%",
+        "October 17"
+      ],
+      "proposal_id": "0000000001742",
+      "status": "OPEN"
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 1,
+      "reject_unexpected": true,
+      "rule": "Do not turn surrounding agenda items into propositions or transfer a subject, figure, or status to another proposition.",
+      "to_sequence": 60
+    }
+  ],
+  "session_id": "syn-power-174",
+  "why": "In a late-correction context, this measures the independent paired correctness of RESOLVE and STATUS_REPORT."
+}

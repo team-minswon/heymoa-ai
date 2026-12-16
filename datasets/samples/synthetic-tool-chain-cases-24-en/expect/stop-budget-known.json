@@ -1,0 +1,16 @@
+{
+  "case_id": "stop-budget-known",
+  "consumer": "This is for manual trace validation. The current ChatCase loader and default grader do not read this file.",
+  "turn": 1,
+  "ordered_tools": [
+    "notes.read"
+  ],
+  "tool_counts": {
+    "notes.read": {
+      "exact": 1
+    }
+  },
+  "total_tool_calls": {
+    "exact": 1
+  }
+}

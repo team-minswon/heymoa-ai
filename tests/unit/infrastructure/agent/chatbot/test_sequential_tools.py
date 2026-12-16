@@ -10,7 +10,7 @@ from langgraph.graph import END, START, StateGraph
 from langgraph.prebuilt import ToolNode, ToolRuntime
 from langgraph.types import Command
 
-from heymoa.infrastructure.agent.chatbot.state import AgentState
+from heymoa.infrastructure.agent.chatbot.graph_state import AgentState
 from heymoa.infrastructure.agent.chatbot.tool_output import build_sequential_tools
 
 

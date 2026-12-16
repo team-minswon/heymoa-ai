@@ -38,6 +38,8 @@ __all__ = [
     "loss_measures",
     "pair_measures",
     "relation_measures",
+    "summary_loss_rate",
+    "unsupported_claim_rate",
 ]
 
 _LAYER = 2
@@ -85,6 +87,16 @@ def claim_measures(
         pairs = (_verdict(r, PairSummary) for r in records if r.task == ClaimTask.PAIR)
         measures += pair_measures(tuple(pairs))
     return tuple(measures)
+
+
+def summary_loss_rate(records: Sequence[ClaimRecord]) -> Measure:
+    """정보 손실률 하나입니다. 짝 비교가 회의마다 부릅니다."""
+    return _loss_of(records)[0]
+
+
+def unsupported_claim_rate(records: Sequence[ClaimRecord]) -> Measure:
+    """제품 산출의 주장 헛것률(근거 없음 + 전사와 모순 / 판정함) 하나입니다. 짝 비교가 회의마다 부릅니다."""
+    return hallucination_measures(_labeled(records, ClaimRole.CANDIDATE))[0]
 
 
 def claim_label_measures(records: Sequence[ClaimRecord]) -> tuple[Measure, ...]:

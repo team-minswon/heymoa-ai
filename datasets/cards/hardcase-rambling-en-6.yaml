@@ -1,0 +1,31 @@
+access: public
+collected_by: heymoa-ai 세션이 운영 덤프의 표지 분포를 읽고 직접 작성
+data_class: synthetic
+description: '`hardcase-rambling-ko-6` 를 영어로 옮긴 번역 셋입니다(APP-1300). 원본의 설명은 원본 카드에
+  있습니다.
+
+  - language: en
+
+  - translated_from: hardcase-rambling-ko-6 (975c3516d47e)
+
+  - translation: tr-v1
+
+  - translation_prompts: translate c490b6d11310 · meaning a1c0ebe5e2c1
+
+  - cases: 6 / 6
+
+  '
+fetch: 본문은 datasets/samples/hardcase-rambling-en-6 에 커밋돼 있습니다. `python -m benchmarks
+  translate hardcase-rambling-ko-6 hardcase-rambling-en-6` 로 다시 만듭니다
+format: json
+group_keys:
+- domain
+- polarity
+license: 내부 합성. 재배포 제한 없음
+name: hardcase-rambling-en-6
+redistributable: true
+size: 6
+source: 실제 회의 본문을 쓰지 않았습니다. 운영 덤프에서 표지의 분포만 로컬 SQL 로 읽고, 같은 구조의 합성 발화를 새로 썼습니다.
+tier: bronze
+unit: session
+visibility: full

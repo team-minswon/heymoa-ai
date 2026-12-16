@@ -1,4 +1,4 @@
-"""체크포인트 자식 태스크도 같은 실행 임대의 소유권 상실을 봅니다."""
+"""채팅 턴 실행의 임대와 그것을 자식 태스크에 넘기는 문맥 변수입니다."""
 
 import time
 from contextvars import ContextVar

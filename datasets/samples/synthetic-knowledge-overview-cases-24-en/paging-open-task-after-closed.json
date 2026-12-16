@@ -1,0 +1,517 @@
+{
+  "name": "Don't miss the open item on a later page",
+  "why": "This targets failures where the assistant looks only at the operating guidelines on the first page and says there are no to-dos, or misses the last open item.",
+  "profile": "workspace",
+  "projectIds": [
+    "0000000009001"
+  ],
+  "knowledge": [
+    {
+      "path": "items",
+      "query": {
+        "afterItemId": "0000000000030",
+        "approvalVersion": "7"
+      },
+      "data": {
+        "approvalVersion": 7,
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000031",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "Clean up the rollback script",
+            "current": true,
+            "taskStatus": "COMPLETED",
+            "assignee": {
+              "type": "USER",
+              "id": "0000000008001",
+              "name": "Jiwon"
+            },
+            "due": "2026-09-11",
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000032",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "Check the deployment pipeline",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": {
+              "type": "USER",
+              "id": "0000000008002",
+              "name": "Minhyeong"
+            },
+            "due": "2026-09-21",
+            "evidence": []
+          }
+        ],
+        "hasMore": false,
+        "nextAfterId": null
+      }
+    },
+    {
+      "path": "items",
+      "query": {},
+      "data": {
+        "approvalVersion": 7,
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000001",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Have two people approve it",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000002",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Check staging first",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000003",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Keep logs for a week",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000004",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Write the retrospective within three days",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000005",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Consolidate notifications",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000006",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Add a description of the change",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000007",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Update the checklist",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000008",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Measure it in minutes",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000009",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Count payment failures",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000010",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Look at percentiles",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000011",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Record the operations history",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000012",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Review them in order received",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000013",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Review the announcement",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000014",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Use team permissions",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000015",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Practice in staging",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000016",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Announce the deployment time",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000017",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Use a date label",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000018",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Include units for the metrics",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000019",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Keep the original error message",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000020",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Review each cause in the retrospective",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000021",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Keep a test account",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000022",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Remove secrets from the logs",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000023",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Review the configuration",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000024",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Record the rollback history",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000025",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Look at each query separately",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000026",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Record the experiment version",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000027",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Count by order",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000028",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Count reconnections",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000029",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Record approval cancellations",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000030",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Share it every week",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          }
+        ],
+        "hasMore": true,
+        "nextAfterId": "0000000000030"
+      }
+    }
+  ],
+  "turns": [
+    {
+      "user": "Please list only the to-dos that are still open, including their owners and deadlines. Use the full list.",
+      "expect": {
+        "tools": [
+          "project.knowledge_list"
+        ],
+        "tool_args": {
+          "project.knowledge_list": [
+            "K30"
+          ]
+        },
+        "must_mention": [
+          "Minhyeong",
+          "pipeline",
+          [
+            "September 21",
+            "09-21"
+          ]
+        ],
+        "must_not_mention": [
+          "rollback script"
+        ]
+      }
+    }
+  ]
+}

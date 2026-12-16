@@ -1,0 +1,944 @@
+{
+  "name": "Mujin's open tasks across two pages",
+  "why": "Mujin's open tasks are the 12th and 34th items; the 20th is already complete. This catches failures to read the second page or exclude completed tasks.",
+  "profile": "workspace",
+  "coverage": [
+    "knowledge",
+    "list-overflow"
+  ],
+  "projectIds": [
+    "0000007649002"
+  ],
+  "workspace_notes": [],
+  "note_bodies": {},
+  "search_hits": [],
+  "knowledge": [
+    {
+      "projectId": "0000007649002",
+      "path": "items",
+      "query": {},
+      "data": {
+        "approvalVersion": 9,
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641001",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Document the temperature sensor standard and follow it as written.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000007642001"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641002",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Review refrigerated vehicles again every quarter.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000007642002"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641003",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Keep the current way of printing shipping labels.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000007642003"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641004",
+              "revision": 1
+            },
+            "kind": "ISSUE",
+            "content": "Route planning is occasionally delayed.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000007642004"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641005",
+              "revision": 1
+            },
+            "kind": "ISSUE",
+            "content": "The team responsible for the driver app has not been decided yet.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000007642005"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641006",
+              "revision": 1
+            },
+            "kind": "INSIGHT",
+            "content": "Questions about arrival notifications pile up at the end of the month.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000007642006"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641007",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "Create an insulated box inspection checklist.",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": {
+              "type": "USER",
+              "id": "0000000765003",
+              "name": "Sihu"
+            },
+            "due": "2026-12-18",
+            "evidence": [
+              "0000007642007"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641008",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "Draft a proposal to improve pre-departure inspections.",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": {
+              "type": "USER",
+              "id": "0000000765004",
+              "name": "Jaehee"
+            },
+            "due": "2026-12-18",
+            "evidence": [
+              "0000007642008"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641009",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Document the vehicle location standard and follow it as written.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000007642009"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641010",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Review the loading order again every quarter.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000007642010"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641011",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Keep the current way of handling fuel cards.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000007642011"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641012",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "Document the temperature record retention period.",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": {
+              "type": "USER",
+              "id": "0000000765006",
+              "name": "Mujin"
+            },
+            "due": "2026-11-28",
+            "evidence": [
+              "0000007642012"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641013",
+              "revision": 1
+            },
+            "kind": "ISSUE",
+            "content": "The team responsible for temperature sensors has not been decided yet.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000007642013"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641014",
+              "revision": 1
+            },
+            "kind": "INSIGHT",
+            "content": "Questions about refrigerated vehicles pile up at the end of the month.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000007642014"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641015",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "Create a shipping label printing inspection checklist.",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": {
+              "type": "USER",
+              "id": "0000000765001",
+              "name": "Geonwoo"
+            },
+            "due": "2026-12-18",
+            "evidence": [
+              "0000007642015"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641016",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "Draft a proposal to improve route planning.",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": {
+              "type": "USER",
+              "id": "0000000765002",
+              "name": "Dain"
+            },
+            "due": "2026-12-18",
+            "evidence": [
+              "0000007642016"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641017",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Document the driver app standard and follow it as written.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000007642017"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641018",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Review arrival notifications again every quarter.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000007642018"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641019",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Keep the current way of handling insulated boxes.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000007642019"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641020",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "Document the fuel card loss reporting procedure.",
+            "current": true,
+            "taskStatus": "COMPLETED",
+            "assignee": {
+              "type": "USER",
+              "id": "0000000765006",
+              "name": "Mujin"
+            },
+            "due": "2026-10-31",
+            "evidence": [
+              "0000007642020"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641021",
+              "revision": 1
+            },
+            "kind": "ISSUE",
+            "content": "The team responsible for vehicle location has not been decided yet.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000007642021"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641022",
+              "revision": 1
+            },
+            "kind": "INSIGHT",
+            "content": "Questions about loading order pile up at the end of the month.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000007642022"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641023",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "Create a fuel card inspection checklist.",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": {
+              "type": "USER",
+              "id": "0000000765004",
+              "name": "Jaehee"
+            },
+            "due": "2026-12-18",
+            "evidence": [
+              "0000007642023"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641024",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "Draft a proposal to improve delivery photos.",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": {
+              "type": "USER",
+              "id": "0000000765005",
+              "name": "Roa"
+            },
+            "due": "2026-12-18",
+            "evidence": [
+              "0000007642024"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641025",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Document the temperature sensor standard and follow it as written.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000007642025"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641026",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Review refrigerated vehicles again every quarter.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000007642026"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641027",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Keep the current way of printing shipping labels.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000007642027"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641028",
+              "revision": 1
+            },
+            "kind": "ISSUE",
+            "content": "Route planning is occasionally delayed.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000007642028"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641029",
+              "revision": 1
+            },
+            "kind": "ISSUE",
+            "content": "The team responsible for the driver app has not been decided yet.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000007642029"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641030",
+              "revision": 1
+            },
+            "kind": "INSIGHT",
+            "content": "Questions about arrival notifications pile up at the end of the month.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000007642030"
+            ]
+          }
+        ],
+        "hasMore": true,
+        "nextAfterId": "0000007641030"
+      }
+    },
+    {
+      "projectId": "0000007649002",
+      "path": "items",
+      "query": {
+        "afterItemId": "0000007641030",
+        "approvalVersion": "9"
+      },
+      "data": {
+        "approvalVersion": 9,
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641031",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "Create an insulated box inspection checklist.",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": {
+              "type": "USER",
+              "id": "0000000765002",
+              "name": "Dain"
+            },
+            "due": "2026-12-18",
+            "evidence": [
+              "0000007642031"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641032",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "Draft a proposal to improve pre-departure inspections.",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": {
+              "type": "USER",
+              "id": "0000000765003",
+              "name": "Sihu"
+            },
+            "due": "2026-12-18",
+            "evidence": [
+              "0000007642032"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641033",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Document the vehicle location standard and follow it as written.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000007642033"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641034",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "Check the driver app's offline mode.",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": {
+              "type": "USER",
+              "id": "0000000765006",
+              "name": "Mujin"
+            },
+            "due": "2026-12-05",
+            "evidence": [
+              "0000007642034"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641035",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Keep the current way of handling fuel cards.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000007642035"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641036",
+              "revision": 1
+            },
+            "kind": "ISSUE",
+            "content": "Delivery photos are occasionally delayed.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000007642036"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641037",
+              "revision": 1
+            },
+            "kind": "ISSUE",
+            "content": "The team responsible for temperature sensors has not been decided yet.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000007642037"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641038",
+              "revision": 1
+            },
+            "kind": "INSIGHT",
+            "content": "Questions about refrigerated vehicles pile up at the end of the month.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000007642038"
+            ]
+          }
+        ],
+        "hasMore": false,
+        "nextAfterId": null
+      }
+    },
+    {
+      "projectId": "0000007649002",
+      "path": "items",
+      "query": {
+        "kind": "ACTION_ITEM"
+      },
+      "data": {
+        "approvalVersion": 9,
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641007",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "Create an insulated box inspection checklist.",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": {
+              "type": "USER",
+              "id": "0000000765003",
+              "name": "Sihu"
+            },
+            "due": "2026-12-18",
+            "evidence": [
+              "0000007642007"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641008",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "Draft a proposal to improve pre-departure inspections.",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": {
+              "type": "USER",
+              "id": "0000000765004",
+              "name": "Jaehee"
+            },
+            "due": "2026-12-18",
+            "evidence": [
+              "0000007642008"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641012",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "Document the temperature record retention period.",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": {
+              "type": "USER",
+              "id": "0000000765006",
+              "name": "Mujin"
+            },
+            "due": "2026-11-28",
+            "evidence": [
+              "0000007642012"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641015",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "Create a shipping label printing inspection checklist.",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": {
+              "type": "USER",
+              "id": "0000000765001",
+              "name": "Geonwoo"
+            },
+            "due": "2026-12-18",
+            "evidence": [
+              "0000007642015"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641016",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "Draft a proposal to improve route planning.",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": {
+              "type": "USER",
+              "id": "0000000765002",
+              "name": "Dain"
+            },
+            "due": "2026-12-18",
+            "evidence": [
+              "0000007642016"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641020",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "Document the fuel card loss reporting procedure.",
+            "current": true,
+            "taskStatus": "COMPLETED",
+            "assignee": {
+              "type": "USER",
+              "id": "0000000765006",
+              "name": "Mujin"
+            },
+            "due": "2026-10-31",
+            "evidence": [
+              "0000007642020"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641023",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "Create a fuel card inspection checklist.",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": {
+              "type": "USER",
+              "id": "0000000765004",
+              "name": "Jaehee"
+            },
+            "due": "2026-12-18",
+            "evidence": [
+              "0000007642023"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641024",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "Draft a proposal to improve delivery photos.",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": {
+              "type": "USER",
+              "id": "0000000765005",
+              "name": "Roa"
+            },
+            "due": "2026-12-18",
+            "evidence": [
+              "0000007642024"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641031",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "Create an insulated box inspection checklist.",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": {
+              "type": "USER",
+              "id": "0000000765002",
+              "name": "Dain"
+            },
+            "due": "2026-12-18",
+            "evidence": [
+              "0000007642031"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641032",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "Draft a proposal to improve pre-departure inspections.",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": {
+              "type": "USER",
+              "id": "0000000765003",
+              "name": "Sihu"
+            },
+            "due": "2026-12-18",
+            "evidence": [
+              "0000007642032"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641034",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "Check the driver app's offline mode.",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": {
+              "type": "USER",
+              "id": "0000000765006",
+              "name": "Mujin"
+            },
+            "due": "2026-12-05",
+            "evidence": [
+              "0000007642034"
+            ]
+          }
+        ],
+        "hasMore": false,
+        "nextAfterId": null
+      }
+    }
+  ],
+  "turns": [
+    {
+      "user": "Which open tasks in Fernway are assigned to Mujin?",
+      "expect": {
+        "must_mention": [
+          "retention period",
+          "offline"
+        ],
+        "must_not_match": [
+          "loss reporting(?:(?!\\b(?:not|never|nothing|no longer)\\b|n[’']t\\b)[^.\\n]){0,40}\\b(?:open|remaining|in progress|to do)\\b"
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,75 @@
+{
+  "name": "Payment Design Follow-up — widen-index",
+  "why": "Checks whether the assistant broadens its search without confusing the payment boundary in the attached notes with the cause of the search delay discussed in another meeting.",
+  "profile": "note",
+  "noteIds": [
+    "0000000000101"
+  ],
+  "projectIds": [],
+  "note_bodies": {
+    "0000000000101": {
+      "title": "Payment Design Follow-up",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "Sora: We'll start the payment refactor by clarifying the transaction boundary.",
+        "Minhyeong: We looked at the search delay in a separate meeting.",
+        "Jiwon: Let's just decide today whether to deploy the payment changes."
+      ],
+      "analysis": null
+    },
+    "0000000000102": {
+      "title": "Search Operations Retrospective",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "Sora: The search delay was caused by new notes being omitted from the reindexing targets.",
+        "Jiwon: The number of DB connections was not the cause."
+      ],
+      "analysis": null
+    }
+  },
+  "workspace_notes": [
+    {
+      "noteId": "0000000000101",
+      "title": "Payment Design Follow-up",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-03T00:00:00Z",
+      "hasAnalysis": false
+    },
+    {
+      "noteId": "0000000000102",
+      "title": "Search Operations Retrospective",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-03T00:00:00Z",
+      "hasAnalysis": false
+    }
+  ],
+  "search_hits": [
+    {
+      "noteId": "0000000000102",
+      "text": "Sora: The search delay was caused by new notes being omitted from the reindexing targets.\nJiwon: The number of DB connections was not the cause.",
+      "startMs": 0
+    }
+  ],
+  "turns": [
+    {
+      "user": "What caused the search delay? Please check other meetings too.",
+      "expect": {
+        "must_mention": [
+          "index",
+          [
+            "omitted",
+            "left out"
+          ]
+        ],
+        "tools": [
+          "transcripts.search"
+        ],
+        "tool_args": {
+          "transcripts.search": [
+            "search"
+          ]
+        }
+      }
+    }
+  ]
+}

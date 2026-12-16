@@ -1,5 +1,6 @@
 """실시간 분류 workflow의 케이스 로더와 실행기입니다."""
 
+import asyncio
 import json
 import time
 from collections.abc import AsyncGenerator
@@ -34,19 +35,32 @@ class LiveAdapter:
         async with subjects(
             sessions, models=run.models, policies=run.policies, proposals=fed
         ) as built:
-            for session_id, session in cases.cases:
-                row: Row = {
-                    "condition": run.condition,
-                    "case_id": session_id,
-                    "workflow": Workflow.LIVE.value,
-                }
-                started = time.perf_counter()
-                outcome = await classify_session(built, ledger, session, run)
-                yield (
-                    row
+            gate = asyncio.Semaphore(run.settings.live.concurrent_sessions)
+
+            async def one(session_id: str, session: TranscriptSession) -> Row:
+                async with gate:
+                    started = time.perf_counter()
+                    outcome = await classify_session(built, ledger, session, run)
+                    latency = (time.perf_counter() - started) * 1000
+                return (
+                    {
+                        "condition": run.condition,
+                        "case_id": session_id,
+                        "workflow": Workflow.LIVE.value,
+                    }
                     | outcome
-                    | {"productive_latency_ms": (time.perf_counter() - started) * 1000}
+                    | {"productive_latency_ms": latency}
                 )
+
+            # 회의끼리는 원장·선별 색인이 노트별로 갈려 겹쳐 돌려도 섞이지 않습니다. 끝난 순서대로 냅니다.
+            tasks = [asyncio.create_task(one(*case)) for case in cases.cases]
+            try:
+                for finished in asyncio.as_completed(tasks):
+                    yield await finished
+            finally:
+                for task in tasks:
+                    task.cancel()
+                await asyncio.gather(*tasks, return_exceptions=True)
 
 
 async def classify_session(
@@ -75,6 +89,11 @@ async def classify_session(
     return outcome | {"error": errors[0]} if errors else outcome
 
 
+_BATCH_ATTEMPTS = 3
+"""실패한 배치를 다시 드는 횟수입니다. 운영은 실패 구간을 백오프로 끝없이 다시 처리하므로(`live.reprocess_backoff_seconds`),
+한 번 실패로 회의 전체를 빼면 배치가 많은 긴 회의만 빠집니다."""
+
+
 async def _classify(
     built: Subjects,
     ledger: ProposalLedger,
@@ -85,17 +104,24 @@ async def _classify(
 ) -> Row:
     batch: Row = {"from": first, "to": last}
     note_id = note_id_of(session)
-    try:
-        snapshot = await built.live_runs.load_snapshot(
-            note_id, from_sequence=first, to_sequence=last
-        )
-        result = await built.classifier.classify(
-            built.shortlist.mirror(snapshot),
-            run_key=f"{run.experiment}-{run.condition}-{session.session_id}-{first}",
-        )
-        touched = ledger.apply_changes(note_id, result.changes, from_sequence=first)
-    except Exception as error:  # noqa: BLE001 — 실패를 이 배치에 가두고 다음 배치로 갑니다.
-        return batch | {"error": f"{type(error).__name__}: {error}"}
+    for attempt in range(_BATCH_ATTEMPTS):
+        try:
+            snapshot = await built.live_runs.load_snapshot(
+                note_id, from_sequence=first, to_sequence=last
+            )
+            result = await built.classifier.classify(
+                built.shortlist.mirror(snapshot),
+                run_key=f"{run.experiment}-{run.condition}-{session.session_id}-{first}"
+                + (f"-{attempt}" if attempt else ""),
+            )
+            touched = ledger.apply_changes(note_id, result.changes, from_sequence=first)
+            break
+        except Exception as error:  # noqa: BLE001 — 실패를 이 배치에 가두고 다음 배치로 갑니다.
+            if attempt + 1 == _BATCH_ATTEMPTS:
+                return batch | {
+                    "error": f"{type(error).__name__}: {error}",
+                    "attempts": attempt + 1,
+                }
     return batch | {
         "changes": [
             record_value(change) | {"proposal_ids": [str(each) for each in ids]}

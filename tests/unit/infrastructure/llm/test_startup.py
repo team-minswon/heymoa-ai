@@ -7,7 +7,7 @@ import pytest
 
 from heymoa.application.policies.gateway import EmbeddingSpec, GatewayPolicy
 from heymoa.application.policies.nodes import Capability, NodeSpec
-from heymoa.infrastructure.llm.startup import (
+from heymoa.infrastructure.llm.gateway.startup import (
     PROBE_TEXT,
     GatewayEndpoint,
     GatewayStandardError,

@@ -1,0 +1,83 @@
+{
+  "coverage": [
+    "power-paired-correctness",
+    "status_report",
+    "update",
+    "long-context",
+    "multi-batch"
+  ],
+  "events": [
+    {
+      "at_sequence": 2,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 2
+        }
+      ],
+      "kind": "STATUS_REPORT",
+      "must_mention": [
+        "document migration retry policy",
+        "83%",
+        "completion rate"
+      ],
+      "must_not_mention": [],
+      "operation": "CREATE",
+      "proposal_id": "0000000000059"
+    },
+    {
+      "at_sequence": 53,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 53
+        },
+        {
+          "role": "REFUTES",
+          "sequence": 53
+        },
+        {
+          "role": "REFERENCES",
+          "sequence": 2
+        }
+      ],
+      "kind": "STATUS_REPORT",
+      "must_mention": [
+        "document migration retry policy",
+        "90%",
+        "completion rate"
+      ],
+      "must_not_mention": [
+        "83%"
+      ],
+      "operation": "CORRECT",
+      "proposal_id": "0000000000059"
+    }
+  ],
+  "final": [
+    {
+      "close_reason": null,
+      "kind": "STATUS_REPORT",
+      "must_mention": [
+        "document migration retry policy",
+        "90%",
+        "completion rate"
+      ],
+      "must_not_mention": [
+        "83%"
+      ],
+      "proposal_id": "0000000000059",
+      "status": "OPEN"
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 1,
+      "reject_unexpected": true,
+      "rule": "Do not turn surrounding agenda items into propositions or transfer the subject, figure, or status to another proposition.",
+      "to_sequence": 53
+    }
+  ],
+  "session_id": "syn-power-059",
+  "why": "Measures the independent paired correctness of UPDATE and STATUS_REPORT in a long-context setting."
+}

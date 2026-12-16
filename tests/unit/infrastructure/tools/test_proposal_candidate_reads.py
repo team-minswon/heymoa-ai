@@ -8,7 +8,7 @@ import httpx
 import pytest
 
 from heymoa.application.dto.notes import NoteProposalsDto
-from heymoa.application.interfaces.proposal_search import FoundProposalDto
+from heymoa.application.interfaces.search.proposal_search import FoundProposalDto
 from heymoa.infrastructure.policies.loading import load_policies
 from tests.doubles.ports import Sources
 from tests.factories.chat import context

@@ -1,0 +1,75 @@
+{
+  "coverage": [
+    "power-paired-correctness",
+    "status_report",
+    "reaffirm",
+    "long-context",
+    "multi-batch"
+  ],
+  "events": [
+    {
+      "at_sequence": 2,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 2
+        }
+      ],
+      "kind": "STATUS_REPORT",
+      "must_mention": [
+        "reservation change sampling",
+        "69%",
+        "completion rate"
+      ],
+      "must_not_mention": [],
+      "operation": "CREATE",
+      "proposal_id": "0000000000169"
+    },
+    {
+      "at_sequence": 59,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 59
+        },
+        {
+          "role": "REFERENCES",
+          "sequence": 2
+        }
+      ],
+      "kind": "STATUS_REPORT",
+      "must_mention": [
+        "reservation change sampling",
+        "69%",
+        "completion rate"
+      ],
+      "must_not_mention": [],
+      "operation": "REAFFIRM",
+      "proposal_id": "0000000000169"
+    }
+  ],
+  "final": [
+    {
+      "close_reason": null,
+      "kind": "STATUS_REPORT",
+      "must_mention": [
+        "reservation change sampling",
+        "69%",
+        "completion rate"
+      ],
+      "must_not_mention": [],
+      "proposal_id": "0000000000169",
+      "status": "OPEN"
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 1,
+      "reject_unexpected": true,
+      "rule": "Do not turn surrounding agenda items into propositions or transfer the subject, figure, or status to another proposition.",
+      "to_sequence": 59
+    }
+  ],
+  "session_id": "syn-power-169",
+  "why": "Measures the independent paired correctness of REAFFIRM and STATUS_REPORT in a long-context setting."
+}

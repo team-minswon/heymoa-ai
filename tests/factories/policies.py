@@ -56,12 +56,20 @@ PROVIDERS = {
 WEB_SEARCH = {
     "model": "openai/gpt-5",
     "prompt": "web/search",
-    "engine": "parallel",
+    "engine": "native",
     "mode": "fast",
     "max_results": 5,
     "searches_per_turn": 1,
     "query_chars": 100,
     "timeout_seconds": 20,
+}
+
+TITLE = {
+    "model": "openai/gpt-5",
+    "effort": "none",
+    "prompt": "chat/title",
+    "timeout_seconds": 10,
+    "output_token_limit": 64,
 }
 
 
@@ -73,6 +81,7 @@ def chat_policy(**profiles: dict[str, object]) -> ChatPolicy:
             "providers": PROVIDERS,
             "profiles": profiles or {"chat": profile()},
             "web_search": WEB_SEARCH,
+            "title": TITLE,
         }
     )
 
@@ -102,6 +111,10 @@ def transport(handler: Any = None) -> Transport:
     return Transport(TOOLS.http_timeout_seconds, handler)
 
 
+PHRASES = load_policies().phrases
+"""배포와 같은 한국어 모델 입력 문구입니다."""
+
+
 def tool_deps(**fields: Any) -> ToolDeps:
     """도구가 무는 것입니다. 테스트가 안 쓰는 창구는 비워 둡니다."""
     return ToolDeps(
@@ -112,6 +125,7 @@ def tool_deps(**fields: Any) -> ToolDeps:
             "graph": None,
             "external_writes": False,
             "proposals": None,
+            "phrases": PHRASES,
             **fields,
         }
     )

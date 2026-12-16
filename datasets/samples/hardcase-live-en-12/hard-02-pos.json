@@ -1,0 +1,63 @@
+{
+  "dataset": "hardcase-live-ko",
+  "meeting_type": "synthetic_team_meeting",
+  "participants": [
+    "Moderator",
+    "Narae",
+    "Reviewer",
+    "Daon",
+    "Seorin"
+  ],
+  "session_id": "hard-02-pos",
+  "speaker_state": "NAMED",
+  "utterances": [
+    {
+      "sequence": 1,
+      "speaker": "Moderator",
+      "text": "Let's look at delivery dispatch.",
+      "finalized_after_ms": 4000
+    },
+    {
+      "sequence": 2,
+      "speaker": "Reviewer",
+      "text": "The control team enters weekend dispatch assignments manually.",
+      "finalized_after_ms": 8000
+    },
+    {
+      "sequence": 3,
+      "speaker": "Daon",
+      "text": "There is no response staff during the early-morning deployment window.",
+      "finalized_after_ms": 12000
+    },
+    {
+      "sequence": 4,
+      "speaker": "Seorin",
+      "text": "We've received 18 customer complaints this week.",
+      "finalized_after_ms": 16000
+    },
+    {
+      "sequence": 5,
+      "speaker": "Moderator",
+      "text": "We decided to add one more person in charge.",
+      "finalized_after_ms": 20000
+    },
+    {
+      "sequence": 6,
+      "speaker": "Narae",
+      "text": "There are 1,200 pending approvals.",
+      "finalized_after_ms": 24000
+    },
+    {
+      "sequence": 7,
+      "speaker": "Reviewer",
+      "text": "The next topic is the dispatch overhaul, which we'll carry out this quarter.",
+      "finalized_after_ms": 28000
+    },
+    {
+      "sequence": 8,
+      "speaker": "Daon",
+      "text": "We'll make the checklist by October 3.",
+      "finalized_after_ms": 32000
+    }
+  ]
+}

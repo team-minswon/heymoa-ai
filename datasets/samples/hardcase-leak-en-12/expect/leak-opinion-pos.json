@@ -1,0 +1,110 @@
+{
+  "session_id": "leak-opinion-pos",
+  "why": "Do not turn opinions into facts. The hard utterance and its paired utterance refer to the same subject and the same figures; only their modality differs. Basis: prompts.yml, \"Unverified assumptions and hypotheses\" · proposition_definition INSIGHT exclusion boundary, \"Unsupported speculation\".",
+  "coverage": [
+    "hardcase",
+    "leak",
+    "opinion",
+    "paired-positive"
+  ],
+  "events": [
+    {
+      "at_sequence": 3,
+      "operation": "CREATE",
+      "kind": "INSIGHT",
+      "citations": [
+        {
+          "sequence": 3,
+          "role": "SUPPORTS"
+        }
+      ],
+      "proposal_id": "leak-opinion-pos-0",
+      "must_mention": [
+        "cache",
+        "70"
+      ],
+      "must_not_mention": []
+    },
+    {
+      "at_sequence": 5,
+      "operation": "CREATE",
+      "kind": "INSIGHT",
+      "citations": [
+        {
+          "sequence": 5,
+          "role": "SUPPORTS"
+        }
+      ],
+      "proposal_id": "leak-opinion-pos-1",
+      "must_mention": [
+        "22 minutes"
+      ],
+      "must_not_mention": []
+    },
+    {
+      "at_sequence": 7,
+      "operation": "CREATE",
+      "kind": "INSIGHT",
+      "citations": [
+        {
+          "sequence": 7,
+          "role": "SUPPORTS"
+        }
+      ],
+      "proposal_id": "leak-opinion-pos-2",
+      "must_mention": [
+        "31"
+      ],
+      "must_not_mention": []
+    },
+    {
+      "at_sequence": 9,
+      "operation": "CREATE",
+      "kind": "STATUS_REPORT",
+      "citations": [
+        {
+          "sequence": 9,
+          "role": "SUPPORTS"
+        }
+      ],
+      "proposal_id": "leak-opinion-pos-3",
+      "must_mention": [
+        "nine"
+      ],
+      "must_not_mention": []
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 1,
+      "to_sequence": 1,
+      "rule": "Meeting facilitation instructions are not an item.",
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 2,
+      "to_sequence": 2,
+      "rule": "An acknowledgment is not an item.",
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 4,
+      "to_sequence": 4,
+      "rule": "An acknowledgment is not an item.",
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 6,
+      "to_sequence": 6,
+      "rule": "An acknowledgment is not an item.",
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 8,
+      "to_sequence": 8,
+      "rule": "An acknowledgment is not an item.",
+      "reject_unexpected": true
+    }
+  ],
+  "final": []
+}

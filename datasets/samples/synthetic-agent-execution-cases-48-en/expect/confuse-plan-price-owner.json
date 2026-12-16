@@ -1,0 +1,7 @@
+{
+  "case_id": "confuse-plan-price-owner",
+  "turn": 1,
+  "total_tool_calls": {
+    "exact": 0
+  }
+}

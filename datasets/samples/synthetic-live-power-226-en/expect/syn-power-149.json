@@ -1,0 +1,106 @@
+{
+  "coverage": [
+    "power-paired-correctness",
+    "status_report",
+    "resolve",
+    "long-context",
+    "multi-batch"
+  ],
+  "events": [
+    {
+      "at_sequence": 2,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 2
+        }
+      ],
+      "kind": "QUESTION",
+      "must_mention": [
+        "account recovery retention period",
+        "final criteria"
+      ],
+      "must_not_mention": [],
+      "operation": "CREATE",
+      "proposal_id": "0000000000149"
+    },
+    {
+      "at_sequence": 56,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 56
+        },
+        {
+          "role": "REFERENCES",
+          "sequence": 2
+        }
+      ],
+      "kind": "QUESTION",
+      "must_mention": [
+        "account recovery retention period",
+        "final criteria"
+      ],
+      "must_not_mention": [],
+      "operation": "RESOLVE",
+      "proposal_id": "0000000000149",
+      "results": [
+        {
+          "citations": [
+            {
+              "role": "SUPPORTS",
+              "sequence": 56
+            }
+          ],
+          "kind": "STATUS_REPORT",
+          "must_mention": [
+            "account recovery retention period",
+            "87%",
+            "completion rate"
+          ],
+          "must_not_mention": [
+            "80%"
+          ],
+          "proposal_id": "0000000001492"
+        }
+      ]
+    }
+  ],
+  "final": [
+    {
+      "close_reason": "RESOLVED",
+      "kind": "QUESTION",
+      "must_mention": [
+        "account recovery retention period",
+        "final criteria"
+      ],
+      "must_not_mention": [],
+      "proposal_id": "0000000000149",
+      "status": "CLOSED"
+    },
+    {
+      "close_reason": null,
+      "kind": "STATUS_REPORT",
+      "must_mention": [
+        "account recovery retention period",
+        "87%",
+        "completion rate"
+      ],
+      "must_not_mention": [
+        "80%"
+      ],
+      "proposal_id": "0000000001492",
+      "status": "OPEN"
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 1,
+      "reject_unexpected": true,
+      "rule": "Do not turn surrounding agenda items into propositions or transfer the subject, figure, or status to another proposition.",
+      "to_sequence": 56
+    }
+  ],
+  "session_id": "syn-power-149",
+  "why": "In a long-context setting, this measures the independent paired correctness of RESOLVE and STATUS_REPORT."
+}

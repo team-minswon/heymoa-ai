@@ -23,7 +23,7 @@ from benchmarks.grading.models.judge import Grader, Subject
 def clear_judgments(directory: ExperimentFolder, log: GradeLog) -> None:
     log.reset()
     ClaimLog(directory.folder).reset()
-    for derived in (directory.grading, directory.verification):
+    for derived in (directory.grading, directory.verification, directory.understanding):
         derived.unlink(missing_ok=True)
 
 

@@ -1,0 +1,108 @@
+{
+  "coverage": [
+    "power-paired-correctness",
+    "action_item",
+    "resolve",
+    "mixed-register",
+    "single-batch"
+  ],
+  "events": [
+    {
+      "at_sequence": 2,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 2
+        }
+      ],
+      "kind": "QUESTION",
+      "must_mention": [
+        "contract renewal review procedure",
+        "final criterion"
+      ],
+      "must_not_mention": [],
+      "operation": "CREATE",
+      "proposal_id": "0000000000047"
+    },
+    {
+      "at_sequence": 6,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 6
+        },
+        {
+          "role": "REFERENCES",
+          "sequence": 2
+        }
+      ],
+      "kind": "QUESTION",
+      "must_mention": [
+        "contract renewal review procedure",
+        "final criterion"
+      ],
+      "must_not_mention": [],
+      "operation": "RESOLVE",
+      "proposal_id": "0000000000047",
+      "results": [
+        {
+          "citations": [
+            {
+              "role": "SUPPORTS",
+              "sequence": 6
+            }
+          ],
+          "kind": "ACTION_ITEM",
+          "must_mention": [
+            "Haesol",
+            "contract renewal review procedure",
+            "checklist",
+            "October 25"
+          ],
+          "must_not_mention": [
+            "October 24"
+          ],
+          "proposal_id": "0000000000472"
+        }
+      ]
+    }
+  ],
+  "final": [
+    {
+      "close_reason": "RESOLVED",
+      "kind": "QUESTION",
+      "must_mention": [
+        "contract renewal review procedure",
+        "final criterion"
+      ],
+      "must_not_mention": [],
+      "proposal_id": "0000000000047",
+      "status": "CLOSED"
+    },
+    {
+      "close_reason": null,
+      "kind": "ACTION_ITEM",
+      "must_mention": [
+        "Haesol",
+        "contract renewal review procedure",
+        "checklist",
+        "October 25"
+      ],
+      "must_not_mention": [
+        "October 24"
+      ],
+      "proposal_id": "0000000000472",
+      "status": "OPEN"
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 1,
+      "reject_unexpected": true,
+      "rule": "Do not turn related agenda items into propositions or transfer a subject, number, or status to another proposition.",
+      "to_sequence": 6
+    }
+  ],
+  "session_id": "syn-power-047",
+  "why": "In a mixed-register context, this measures the independent paired correctness of RESOLVE and ACTION_ITEM."
+}

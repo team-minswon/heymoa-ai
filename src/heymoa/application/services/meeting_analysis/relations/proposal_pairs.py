@@ -79,6 +79,5 @@ def _surface(left: str, right: str) -> float:
 
 
 def _grams(text: str) -> frozenset[str]:
-    # T3는 낱말 패딩 없이 연속된 글자 세 개를 비교했습니다.
     folded = " ".join(text.lower().split())
     return frozenset(folded[index : index + 3] for index in range(max(len(folded) - 2, 0)))

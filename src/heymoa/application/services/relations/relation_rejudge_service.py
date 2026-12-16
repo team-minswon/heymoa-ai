@@ -1,7 +1,7 @@
-"""이미 있는 관계를 다시 판정합니다. 재확인 대기를 소화하거나 회의 끝에 전사 전체로 다시 봅니다.
+"""이미 있는 관계를 다시 판정합니다. 재확인 대기를 처리하거나 회의 끝에 전사 전체로 다시 봅니다.
 
-관계 하나를 후보 하나짜리 질문으로 다시 물어, 그 후보를 고르면 유지로 봅니다. 새 관계는 여기서
-만들지 않습니다(D8). 사람이 승인한 관계는 AI가 다르게 볼 때만 차이를 남깁니다(D4).
+관계 하나를 후보 하나짜리 질문으로 다시 물어, 그 후보를 고르면 유지로 봅니다. 사람이 승인한 관계는
+AI 가 다르게 볼 때만 차이를 남깁니다.
 """
 
 from collections.abc import Callable, Mapping, Sequence
@@ -16,8 +16,9 @@ from heymoa.application.services.relations.lifecycle import (
     rejected_evidence,
     rejudge_relation,
 )
-from heymoa.domain.value_objects.proposal import ProposalKind
-from heymoa.domain.value_objects.relation_lifecycle import (
+from heymoa.domain.value_objects.language import Language
+from heymoa.domain.value_objects.proposals.proposal import ProposalKind
+from heymoa.domain.value_objects.relations.lifecycle import (
     RelationEdgeVo,
     RelationEventVo,
     RelationStateVo,
@@ -35,6 +36,8 @@ class RejudgeRequest:
     contents: Mapping[str, str]
     context: Sequence[str]
     """판정에 보여 줄 전사 줄입니다. 회의 끝이면 전사 전체입니다."""
+    language: Language = Language.KO
+    """회의 언어입니다. 원장에 싣는 관계 라벨을 고릅니다. 실시간 snapshot 처럼 없으면 한국어입니다."""
 
     def __post_init__(self) -> None:
         if missing := set(self.kinds) - set(self.revisions):
@@ -83,7 +86,7 @@ class RelationRejudgeService:
                 continue
             added.append(rejudge_relation(context, edge, keep))
         if added:
-            await self._ledger.save_all(request.note_id, new_tsid(), added)
+            await self._ledger.save_all(request.note_id, new_tsid(), added, request.language)
         return RejudgeOutcome(tuple(added), len(targets))
 
     async def _keeps(self, request: RejudgeRequest, edge: RelationEdgeVo) -> bool:
@@ -102,5 +105,5 @@ class RelationRejudgeService:
 
 
 def _is_present(edge: RelationEdgeVo, request: RejudgeRequest) -> bool:
-    """두 끝점이 지금 있는 명제일 때만 묻습니다. 사라진 끝점은 끝점 반응이 무효로 만듭니다."""
+    """두 끝점이 지금 있는 명제인지 봅니다."""
     return edge.source in request.kinds and edge.target in request.kinds

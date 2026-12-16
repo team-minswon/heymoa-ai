@@ -15,8 +15,8 @@ from heymoa.application.dto.live import (
     UtteranceDto,
 )
 from heymoa.application.identifiers.tsid import Tsid
-from heymoa.domain.value_objects.change import CitationRole, Operation
-from heymoa.domain.value_objects.proposal import ProposalKind
+from heymoa.domain.value_objects.proposals.change import CitationRole, Operation
+from heymoa.domain.value_objects.proposals.proposal import ProposalKind
 from tests.replay.ledger import ReplayLedger
 
 _NOTE = Tsid(7)

@@ -12,15 +12,14 @@ from langgraph.prebuilt import ToolNode
 from heymoa.application.services.chat.turn_context import TurnScopedContext
 from heymoa.domain.exceptions import ContextUnavailableError
 from heymoa.infrastructure.agent.chatbot.context.retrievers.turn_map import TurnMap
-from heymoa.infrastructure.agent.chatbot.state import AgentState
+from heymoa.infrastructure.agent.chatbot.graph_state import AgentState
 from heymoa.infrastructure.policies.loading import load_policies
-from heymoa.infrastructure.runtime import AgentContext
-from heymoa.infrastructure.server import INTERNAL_TOKEN_HEADER
 from heymoa.infrastructure.server.context_source import HttpContextSource
 from heymoa.infrastructure.tools import default_catalog
 from heymoa.infrastructure.tools.result import ToolResult
+from heymoa.infrastructure.turn_context import AgentContext
 from tests.factories.chat import NOTE_ID, context, turn, turn_reads
-from tests.factories.policies import RENDERING, tool_deps
+from tests.factories.policies import PHRASES, RENDERING, tool_deps
 
 POLICIES = load_policies()
 
@@ -66,7 +65,6 @@ def _source(
 
     return HttpContextSource(
         httpx.AsyncClient(base_url="http://server", transport=httpx.MockTransport(handle)),
-        "token",
         None,
     )
 
@@ -99,7 +97,7 @@ async def test_지도와_요약_도구는_전사없이_같은_턴의_저장요�
     scoped = TurnScopedContext(source, turn_reads())
     chat_turn = replace(turn(note_ids=(NOTE_ID,)), requested_by_user_id="user", turn_id="turn")
     runtime = replace(context(), turn=chat_turn, sources=scoped)
-    sections = await TurnMap(RENDERING, None).build_sections(runtime)
+    sections = await TurnMap(RENDERING, None, PHRASES).build_sections(runtime)
     profile = POLICIES.chat.select_profile(chat_turn)
     bundles = {
         "root": profile.direct_tools(),
@@ -113,7 +111,6 @@ async def test_지도와_요약_도구는_전사없이_같은_턴의_저장요�
     assert (
         [request.url.path for request in seen],
         dict(seen[-1].url.params),
-        seen[-1].headers[INTERNAL_TOKEN_HEADER],
         "금요일에 배포" in sections["scope"],
         all(
             value in text
@@ -125,7 +122,6 @@ async def test_지도와_요약_도구는_전사없이_같은_턴의_저장요�
             f"/internal/v1/notes/{NOTE_ID}/meeting-review/summary",
         ],
         {"requestedBy": "user", "turnId": "turn"},
-        "token",
         True,
         True,
     )
@@ -146,7 +142,7 @@ async def test_초기_지도에서_확인한_요약_부재와_실패를_다시_H
     seen: list[httpx.Request] = []
     scoped = TurnScopedContext(_source(data, seen, status=status), turn_reads())
     runtime = replace(context(), turn=turn(note_ids=(NOTE_ID,)), sources=scoped)
-    await TurnMap(RENDERING, None).build_sections(runtime)
+    await TurnMap(RENDERING, None, PHRASES).build_sections(runtime)
     message = await _read(runtime, POLICIES.chat.select_profile(runtime.turn).direct_tools())
     await scoped.aclose()
 

@@ -1,0 +1,61 @@
+{
+  "dataset": "synthetic-live-meetings-22",
+  "meeting_type": "team_meeting",
+  "participants": [
+    "Junho",
+    "Yerin",
+    "Sora"
+  ],
+  "session_id": "syn-live-10-resolve-fact",
+  "speaker_state": "NAMED",
+  "utterances": [
+    {
+      "finalized_after_ms": 4000,
+      "sequence": 1,
+      "speaker": "Junho",
+      "text": "Let's check the Checkout incident records."
+    },
+    {
+      "finalized_after_ms": 8000,
+      "sequence": 2,
+      "speaker": "Junho",
+      "text": "What was the gateway version at the time of the incident?"
+    },
+    {
+      "finalized_after_ms": 12000,
+      "sequence": 3,
+      "speaker": "Sora",
+      "text": "I've only been looking at the post-recovery screen, so I don't know the answer yet."
+    },
+    {
+      "finalized_after_ms": 16000,
+      "sequence": 4,
+      "speaker": "Junho",
+      "text": "Separately, we also need to check the DB version at the time of the incident."
+    },
+    {
+      "finalized_after_ms": 20000,
+      "sequence": 5,
+      "speaker": "Yerin",
+      "text": "I'm opening the original deployment records."
+    },
+    {
+      "finalized_after_ms": 24000,
+      "sequence": 6,
+      "speaker": "Sora",
+      "text": "What's on the screen now is post-recovery material."
+    },
+    {
+      "finalized_after_ms": 28000,
+      "sequence": 7,
+      "speaker": "Yerin",
+      "text": "I checked the original records. The gateway version at the time of the incident was 3.7.2. Don't confuse it with the post-recovery version."
+    },
+    {
+      "finalized_after_ms": 32000,
+      "sequence": 8,
+      "speaker": "Sora",
+      "text": "I haven't found the DB version record yet."
+    }
+  ]
+}

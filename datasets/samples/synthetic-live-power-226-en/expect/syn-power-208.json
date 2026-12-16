@@ -1,0 +1,137 @@
+{
+  "coverage": [
+    "power-paired-correctness",
+    "issue",
+    "update",
+    "numeric-boundary",
+    "multi-batch"
+  ],
+  "events": [
+    {
+      "at_sequence": 2,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 2
+        }
+      ],
+      "kind": "ISSUE",
+      "must_mention": [
+        "experiment analysis status report",
+        "7",
+        "unresolved"
+      ],
+      "must_not_mention": [],
+      "operation": "CREATE",
+      "proposal_id": "0000000000208"
+    },
+    {
+      "at_sequence": 3,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 3
+        }
+      ],
+      "kind": "DECISION",
+      "must_mention": [
+        "experiment analysis status report",
+        "81%",
+        "at least"
+      ],
+      "must_not_mention": [
+        "80%"
+      ],
+      "operation": "CREATE",
+      "proposal_id": "0000000002083"
+    },
+    {
+      "at_sequence": 4,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 4
+        },
+        {
+          "role": "REFERENCES",
+          "sequence": 3
+        }
+      ],
+      "kind": "DECISION",
+      "must_mention": [
+        "experiment analysis status report",
+        "81%",
+        "at least"
+      ],
+      "must_not_mention": [
+        "80%"
+      ],
+      "operation": "REAFFIRM",
+      "proposal_id": "0000000002083"
+    },
+    {
+      "at_sequence": 29,
+      "citations": [
+        {
+          "role": "CONDITIONS",
+          "sequence": 29
+        },
+        {
+          "role": "REFERENCES",
+          "sequence": 2
+        }
+      ],
+      "kind": "ISSUE",
+      "must_mention": [
+        "experiment analysis status report",
+        "7",
+        "unresolved",
+        "experiment analysis status report",
+        "add a cause classification only if unresolved items are found again"
+      ],
+      "must_not_mention": [],
+      "operation": "AMEND",
+      "proposal_id": "0000000000208"
+    }
+  ],
+  "final": [
+    {
+      "close_reason": null,
+      "kind": "ISSUE",
+      "must_mention": [
+        "experiment analysis status report",
+        "7",
+        "unresolved",
+        "experiment analysis status report",
+        "add a cause classification only if unresolved items are found again"
+      ],
+      "must_not_mention": [],
+      "proposal_id": "0000000000208",
+      "status": "OPEN"
+    },
+    {
+      "close_reason": null,
+      "kind": "DECISION",
+      "must_mention": [
+        "experiment analysis status report",
+        "81%",
+        "at least"
+      ],
+      "must_not_mention": [
+        "80%"
+      ],
+      "proposal_id": "0000000002083",
+      "status": "OPEN"
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 1,
+      "reject_unexpected": true,
+      "rule": "Do not turn surrounding agenda items into propositions or transfer a subject, number, or status to another proposition.",
+      "to_sequence": 29
+    }
+  ],
+  "session_id": "syn-power-208",
+  "why": "In the numeric-boundary context, this measures the independent paired correctness of UPDATE and ISSUE."
+}

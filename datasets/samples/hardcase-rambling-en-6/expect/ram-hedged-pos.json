@@ -1,0 +1,65 @@
+{
+  "session_id": "ram-hedged-pos",
+  "why": "Low-confidence speculation is not an item. The hard utterances and their paired utterances have the same length and conversational form (three to four sentences, around 120 characters). The only difference is whether they contain project-specific facts. Basis: the INSIGHT section of “Types of Items” in prompts.yml — “Concept definitions, general knowledge, feature descriptions, and examples that would still hold true without the meeting’s specific subject and context are not INSIGHTs.”",
+  "coverage": [
+    "hardcase",
+    "rambling",
+    "hedged",
+    "paired-positive"
+  ],
+  "events": [
+    {
+      "at_sequence": 3,
+      "operation": "CREATE",
+      "kind": "INSIGHT",
+      "citations": [
+        {
+          "sequence": 3,
+          "role": "SUPPORTS"
+        }
+      ],
+      "proposal_id": "ram-hedged-pos-0",
+      "must_mention": [
+        "70"
+      ],
+      "must_not_mention": []
+    },
+    {
+      "at_sequence": 5,
+      "operation": "CREATE",
+      "kind": "INSIGHT",
+      "citations": [
+        {
+          "sequence": 5,
+          "role": "SUPPORTS"
+        }
+      ],
+      "proposal_id": "ram-hedged-pos-1",
+      "must_mention": [
+        "one person"
+      ],
+      "must_not_mention": []
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 1,
+      "to_sequence": 1,
+      "rule": "Guidance on running the meeting is not an item.",
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 2,
+      "to_sequence": 2,
+      "rule": "An acknowledgment is not an item.",
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 4,
+      "to_sequence": 4,
+      "rule": "An acknowledgment is not an item.",
+      "reject_unexpected": true
+    }
+  ],
+  "final": []
+}

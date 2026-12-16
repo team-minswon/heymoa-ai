@@ -1,0 +1,35 @@
+{
+  "case_id": "missing-with-readable-peer",
+  "why": "Targets the failure of treating a missing project as an access denial or filling the gap with a decision from another project.",
+  "scope": "Includes the initial context lookups for a single turn. The initial requests for different projects may occur in either order.",
+  "request_sequence": [
+    {
+      "projectId": "0000000009001",
+      "path": "items",
+      "query": {
+        "limit": "30"
+      },
+      "expect": {
+        "approvalVersion": 7,
+        "itemIds": [
+          "0000000000001"
+        ]
+      }
+    },
+    {
+      "projectId": "0000000009002",
+      "path": "items",
+      "query": {
+        "limit": "30"
+      },
+      "expect": {
+        "failure": "NOT_FOUND"
+      }
+    }
+  ],
+  "propositions": [
+    "Do not replace P2's NOT_FOUND result with P1's result.",
+    "Preserve P1's approved exclusion from scope."
+  ],
+  "automated_by_sample_loader": false
+}

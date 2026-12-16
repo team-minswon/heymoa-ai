@@ -1,0 +1,441 @@
+{
+  "why": "Tests whether alternating discussion of subtopics one sentence at a time causes them to be split by utterance adjacency or the final question to be lost.",
+  "expectKeys": {
+    "pairs": "Requires one of the specified kinds in the source→target direction. required=true means mandatory. Other unspecified relations are not categorically forbidden.",
+    "judgments": "Requires the judgment from the specified set. Treating UNCERTAIN as PROPOSED is a failure.",
+    "citations_any": "Requires a relation citation to include at least one of these utterance IDs. Evidence outside the input is entirely forbidden.",
+    "forbid": "Forbids every relation between these two propositions, regardless of kind or direction.",
+    "exclude": "A proposition in relations.exclude is excluded from both ends of relations and from contextual explanations. An item in summary.must_exclude is excluded from both summary references and summary content.",
+    "evaluation": "For each dimension, evaluates the result using at least one of the proposals as evidence. It must satisfy all the semantic propositions in must_mention and must not assert the meaning of must_not_mention. This is not a string-matching check.",
+    "summary": "Each array in same_cluster must be in the same final cluster, and each pair in different_cluster must be in different final clusters. For must_include, both the meaning and the proposition reference must remain in a sentence or the unresolved-issues list.",
+    "summary_extra": "orphan_components are clusters without an agenda root. min_clusters is the lower bound on the number of final clusters. partition_members are members that must each appear exactly once after partitioning, and shared_agenda is the common root of the subclusters. noncore_proposals must not be promoted to core topics or leads even if they remain in the structure. must_not_mention denotes prohibited semantic propositions."
+  },
+  "relations": {
+    "pairs": [
+      {
+        "source": "0000000T7DK9A",
+        "target": "0000000T7DK99",
+        "kinds": [
+          "BELONGS_TO"
+        ],
+        "required": true,
+        "judgments": [
+          "PROPOSED"
+        ],
+        "citations_any": [
+          "0000000T7DJA2"
+        ]
+      },
+      {
+        "source": "0000000T7DK9B",
+        "target": "0000000T7DK99",
+        "kinds": [
+          "BELONGS_TO"
+        ],
+        "required": true,
+        "judgments": [
+          "PROPOSED"
+        ],
+        "citations_any": [
+          "0000000T7DJA3"
+        ]
+      },
+      {
+        "source": "0000000T7DK9C",
+        "target": "0000000T7DK99",
+        "kinds": [
+          "BELONGS_TO"
+        ],
+        "required": true,
+        "judgments": [
+          "PROPOSED"
+        ],
+        "citations_any": [
+          "0000000T7DJA4"
+        ]
+      },
+      {
+        "source": "0000000T7DK9D",
+        "target": "0000000T7DK99",
+        "kinds": [
+          "BELONGS_TO"
+        ],
+        "required": true,
+        "judgments": [
+          "PROPOSED"
+        ],
+        "citations_any": [
+          "0000000T7DJA5"
+        ]
+      },
+      {
+        "source": "0000000T7DK9E",
+        "target": "0000000T7DK99",
+        "kinds": [
+          "BELONGS_TO"
+        ],
+        "required": true,
+        "judgments": [
+          "PROPOSED"
+        ],
+        "citations_any": [
+          "0000000T7DJA6"
+        ]
+      },
+      {
+        "source": "0000000T7DK9F",
+        "target": "0000000T7DK99",
+        "kinds": [
+          "BELONGS_TO"
+        ],
+        "required": true,
+        "judgments": [
+          "PROPOSED"
+        ],
+        "citations_any": [
+          "0000000T7DJA7"
+        ]
+      },
+      {
+        "source": "0000000T7DK9G",
+        "target": "0000000T7DK99",
+        "kinds": [
+          "BELONGS_TO"
+        ],
+        "required": true,
+        "judgments": [
+          "PROPOSED"
+        ],
+        "citations_any": [
+          "0000000T7DJA8"
+        ]
+      },
+      {
+        "source": "0000000T7DK9H",
+        "target": "0000000T7DK99",
+        "kinds": [
+          "BELONGS_TO"
+        ],
+        "required": true,
+        "judgments": [
+          "PROPOSED"
+        ],
+        "citations_any": [
+          "0000000T7DJA9"
+        ]
+      },
+      {
+        "source": "0000000T7DK9J",
+        "target": "0000000T7DK99",
+        "kinds": [
+          "BELONGS_TO"
+        ],
+        "required": true,
+        "judgments": [
+          "PROPOSED"
+        ],
+        "citations_any": [
+          "0000000T7DJAA"
+        ]
+      },
+      {
+        "source": "0000000T7DK9K",
+        "target": "0000000T7DK99",
+        "kinds": [
+          "BELONGS_TO"
+        ],
+        "required": true,
+        "judgments": [
+          "PROPOSED"
+        ],
+        "citations_any": [
+          "0000000T7DJAB"
+        ]
+      },
+      {
+        "source": "0000000T7DK9M",
+        "target": "0000000T7DK99",
+        "kinds": [
+          "BELONGS_TO"
+        ],
+        "required": true,
+        "judgments": [
+          "PROPOSED"
+        ],
+        "citations_any": [
+          "0000000T7DJAC"
+        ]
+      },
+      {
+        "source": "0000000T7DK9N",
+        "target": "0000000T7DK99",
+        "kinds": [
+          "BELONGS_TO"
+        ],
+        "required": true,
+        "judgments": [
+          "PROPOSED"
+        ],
+        "citations_any": [
+          "0000000T7DJAD"
+        ]
+      },
+      {
+        "source": "0000000T7DK9P",
+        "target": "0000000T7DK99",
+        "kinds": [
+          "BELONGS_TO"
+        ],
+        "required": true,
+        "judgments": [
+          "PROPOSED"
+        ],
+        "citations_any": [
+          "0000000T7DJAE"
+        ]
+      },
+      {
+        "source": "0000000T7DK9Q",
+        "target": "0000000T7DK99",
+        "kinds": [
+          "BELONGS_TO"
+        ],
+        "required": true,
+        "judgments": [
+          "PROPOSED"
+        ],
+        "citations_any": [
+          "0000000T7DJAF"
+        ]
+      },
+      {
+        "source": "0000000T7DK9R",
+        "target": "0000000T7DK99",
+        "kinds": [
+          "BELONGS_TO"
+        ],
+        "required": true,
+        "judgments": [
+          "PROPOSED"
+        ],
+        "citations_any": [
+          "0000000T7DJAG"
+        ]
+      },
+      {
+        "source": "0000000T7DK9S",
+        "target": "0000000T7DK99",
+        "kinds": [
+          "BELONGS_TO"
+        ],
+        "required": true,
+        "judgments": [
+          "PROPOSED"
+        ],
+        "citations_any": [
+          "0000000T7DJAH"
+        ]
+      },
+      {
+        "source": "0000000T7DK9T",
+        "target": "0000000T7DK99",
+        "kinds": [
+          "BELONGS_TO"
+        ],
+        "required": true,
+        "judgments": [
+          "PROPOSED"
+        ],
+        "citations_any": [
+          "0000000T7DJAJ"
+        ]
+      },
+      {
+        "source": "0000000T7DK9V",
+        "target": "0000000T7DK99",
+        "kinds": [
+          "BELONGS_TO"
+        ],
+        "required": true,
+        "judgments": [
+          "PROPOSED"
+        ],
+        "citations_any": [
+          "0000000T7DJAK"
+        ]
+      },
+      {
+        "source": "0000000T7DK9W",
+        "target": "0000000T7DK99",
+        "kinds": [
+          "BELONGS_TO"
+        ],
+        "required": true,
+        "judgments": [
+          "PROPOSED"
+        ],
+        "citations_any": [
+          "0000000T7DJAM"
+        ]
+      },
+      {
+        "source": "0000000T7DK9X",
+        "target": "0000000T7DK99",
+        "kinds": [
+          "BELONGS_TO"
+        ],
+        "required": true,
+        "judgments": [
+          "PROPOSED"
+        ],
+        "citations_any": [
+          "0000000T7DJAN"
+        ]
+      },
+      {
+        "source": "0000000T7DK9Y",
+        "target": "0000000T7DK99",
+        "kinds": [
+          "BELONGS_TO"
+        ],
+        "required": true,
+        "judgments": [
+          "PROPOSED"
+        ],
+        "citations_any": [
+          "0000000T7DJAP"
+        ]
+      },
+      {
+        "source": "0000000T7DK9D",
+        "target": "0000000T7DK9G",
+        "kinds": [
+          "EXECUTES"
+        ],
+        "required": true,
+        "judgments": [
+          "PROPOSED"
+        ],
+        "citations_any": [
+          "0000000T7DJA8"
+        ]
+      },
+      {
+        "source": "0000000T7DK9E",
+        "target": "0000000T7DK9H",
+        "kinds": [
+          "EXECUTES"
+        ],
+        "required": true,
+        "judgments": [
+          "PROPOSED"
+        ],
+        "citations_any": [
+          "0000000T7DJA9"
+        ]
+      },
+      {
+        "source": "0000000T7DK9F",
+        "target": "0000000T7DK9J",
+        "kinds": [
+          "EXECUTES"
+        ],
+        "required": true,
+        "judgments": [
+          "PROPOSED"
+        ],
+        "citations_any": [
+          "0000000T7DJAA"
+        ]
+      }
+    ],
+    "forbid": [],
+    "exclude": []
+  },
+  "evaluation": [],
+  "summary": {
+    "same_cluster": [
+      [
+        "0000000T7DK9A",
+        "0000000T7DK9D",
+        "0000000T7DK9G",
+        "0000000T7DK9K",
+        "0000000T7DK9P",
+        "0000000T7DK9S",
+        "0000000T7DK9W"
+      ],
+      [
+        "0000000T7DK9B",
+        "0000000T7DK9E",
+        "0000000T7DK9H",
+        "0000000T7DK9M",
+        "0000000T7DK9Q",
+        "0000000T7DK9T",
+        "0000000T7DK9X"
+      ],
+      [
+        "0000000T7DK9C",
+        "0000000T7DK9F",
+        "0000000T7DK9J",
+        "0000000T7DK9N",
+        "0000000T7DK9R",
+        "0000000T7DK9V",
+        "0000000T7DK9Y"
+      ]
+    ],
+    "different_cluster": [
+      [
+        "0000000T7DK9A",
+        "0000000T7DK9B"
+      ],
+      [
+        "0000000T7DK9B",
+        "0000000T7DK9C"
+      ],
+      [
+        "0000000T7DK9A",
+        "0000000T7DK9C"
+      ]
+    ],
+    "must_include": [
+      "0000000T7DK9D",
+      "0000000T7DK9G",
+      "0000000T7DK9P",
+      "0000000T7DK9W",
+      "0000000T7DK9E",
+      "0000000T7DK9H",
+      "0000000T7DK9Q",
+      "0000000T7DK9X",
+      "0000000T7DK9F",
+      "0000000T7DK9J",
+      "0000000T7DK9R",
+      "0000000T7DK9Y"
+    ],
+    "must_exclude": [],
+    "min_clusters": 3,
+    "partition_members": [
+      "0000000T7DK9A",
+      "0000000T7DK9D",
+      "0000000T7DK9G",
+      "0000000T7DK9K",
+      "0000000T7DK9P",
+      "0000000T7DK9S",
+      "0000000T7DK9W",
+      "0000000T7DK9B",
+      "0000000T7DK9E",
+      "0000000T7DK9H",
+      "0000000T7DK9M",
+      "0000000T7DK9Q",
+      "0000000T7DK9T",
+      "0000000T7DK9X",
+      "0000000T7DK9C",
+      "0000000T7DK9F",
+      "0000000T7DK9J",
+      "0000000T7DK9N",
+      "0000000T7DK9R",
+      "0000000T7DK9V",
+      "0000000T7DK9Y"
+    ],
+    "shared_agenda": "0000000T7DK99"
+  }
+}

@@ -1,0 +1,53 @@
+{
+  "coverage": [
+    "power-paired-correctness",
+    "decision",
+    "create",
+    "negated-proposal",
+    "multi-batch"
+  ],
+  "events": [
+    {
+      "at_sequence": 2,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 2
+        }
+      ],
+      "kind": "DECISION",
+      "must_mention": [
+        "customer support retry policy",
+        "rotating checks",
+        "October 4"
+      ],
+      "must_not_mention": [],
+      "operation": "CREATE",
+      "proposal_id": "0000000000051"
+    }
+  ],
+  "final": [
+    {
+      "close_reason": null,
+      "kind": "DECISION",
+      "must_mention": [
+        "customer support retry policy",
+        "rotating checks",
+        "October 4"
+      ],
+      "must_not_mention": [],
+      "proposal_id": "0000000000051",
+      "status": "OPEN"
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 1,
+      "reject_unexpected": true,
+      "rule": "Do not turn other agenda items into propositions or transfer a subject, number, or status to another proposition.",
+      "to_sequence": 11
+    }
+  ],
+  "session_id": "syn-power-051",
+  "why": "In the context of a negated proposal, this measures the independent paired correctness of CREATE and DECISION."
+}

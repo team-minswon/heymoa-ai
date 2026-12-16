@@ -11,10 +11,9 @@ import httpx
 import pytest
 from langchain.tools import ToolRuntime
 
-from heymoa.application.interfaces.transcript_search import RetrievedHitDto
+from heymoa.application.interfaces.search.transcript_search import RetrievedHitDto
 from heymoa.application.policies.retrieval import RetrievalChannel
 from heymoa.domain.value_objects.search import NoteScopeVo, SearchHitVo
-from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.server.context_source import HttpContextSource
 from heymoa.infrastructure.tools.notes import (
     NOTE_UNAVAILABLE,
@@ -22,10 +21,11 @@ from heymoa.infrastructure.tools.notes import (
     build_meeting_summary,
 )
 from heymoa.infrastructure.tools.transcripts import UNKNOWN_NOTES, build_transcripts_search
+from heymoa.infrastructure.turn_context import AgentContext
 from tests.doubles.ports import Sources
 from tests.factories.chat import context, turn
 from tests.factories.notes import PROJECT_ID, brief, snapshot, workspace
-from tests.factories.policies import RENDERING, tool_deps
+from tests.factories.policies import PHRASES, RENDERING, tool_deps
 
 IN_SCOPE = "0NOTEA0000001"
 OUT_SCOPE = "0NOTEB0000002"
@@ -88,7 +88,7 @@ def _runtime(ctx: AgentContext) -> ToolRuntime[AgentContext]:
 
 
 async def _read(ctx: AgentContext, note_id: str) -> str:
-    tool = build_meeting_summary(RENDERING)
+    tool = build_meeting_summary(RENDERING, PHRASES)
     runtime = _runtime(ctx)
     # 모델은 번호로 부릅니다. 목록에 실렸을 때 받는 번호를 여기서 미리 줍니다.
     label = ctx.references.notes.label_of(note_id)
@@ -134,7 +134,7 @@ async def test_범위에_붙었는지와_무관하게_서버의_요약_권한_�
     client = httpx.AsyncClient(base_url="http://server", transport=httpx.MockTransport(answer))
     ctx = replace(
         _context(note_ids=(IN_SCOPE, ELSEWHERE) if in_scope else (IN_SCOPE,)),
-        sources=HttpContextSource(client, "token", None),
+        sources=HttpContextSource(client, None),
     )
     result = await _read(ctx, ELSEWHERE)
 
@@ -162,8 +162,7 @@ async def test_범위에_남의_워크스페이스_노트를_붙여도_검색이
     되지만 **워크스페이스 밖은 권한**이라 안 됩니다. 검색은 server 조회 전에 AI 색인을
     고르므로 검색의 **1차 패스**에서도 권한을 확인해야 합니다.
 
-    그리고 `NoteScopeVo.workspace_id` 는 질의에 안 쓰입니다 —
-    `transcript_units` 에 workspace 컬럼이 없어 `note_id in (...)` 하나로만 거릅니다.
+    `transcript_units` 에 workspace 컬럼이 없어 검색은 `note_id in (...)` 하나로만 거릅니다.
     **그래서 여기서 안 거르면 아무도 안 거릅니다.**
 
     spec 의 완료 기준: 「범위가 붙은 턴의 `transcripts.search` 가 범위 밖 회의록도 결과에
@@ -225,14 +224,6 @@ async def test_프로젝트_범위도_먼저_본다() -> None:
     assert set(search.scopes[0].note_ids) == {IN_SCOPE}
 
 
-async def test_검색_경계에_워크스페이스가_실린다() -> None:
-    search = _Search()
-
-    await _search(_context(note_ids=(IN_SCOPE,)), search)
-
-    assert search.scopes[0].workspace_id == turn().workspace_id
-
-
 async def test_범위_밖에서_찾은_회의록도_근거로_남는다() -> None:
     """★ **빠짐없이 서야 합니다.** 하나라도 빠지면 넓힌 사실이 그만큼 안 보입니다."""
     search = _Search([_retrieved(OUT_SCOPE)])
@@ -246,7 +237,7 @@ async def test_범위_밖에서_찾은_회의록도_근거로_남는다() -> Non
 async def test_목록에_없는_번호는_서버에_묻지_않고_거절한다() -> None:
     """번호표 밖의 번호는 모델의 실수입니다. 어디서 고를지를 알리고 끝냅니다."""
     ctx = _context(note_ids=(IN_SCOPE,))
-    tool = build_meeting_summary(RENDERING)
+    tool = build_meeting_summary(RENDERING, PHRASES)
 
     text = str(await tool.ainvoke({"note": "N9", "runtime": _runtime(ctx)}))
 

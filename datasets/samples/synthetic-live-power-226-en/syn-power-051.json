@@ -1,0 +1,79 @@
+{
+  "dataset": "synthetic-live-power-226",
+  "meeting_type": "synthetic_team_meeting",
+  "participants": [
+    "Moderator",
+    "Reviewer",
+    "Raon"
+  ],
+  "session_id": "syn-power-051",
+  "speaker_state": "NAMED",
+  "utterances": [
+    {
+      "finalized_after_ms": 4000,
+      "sequence": 1,
+      "speaker": "Moderator",
+      "text": "Let's distinguish the customer support retry policy work from the other agenda items."
+    },
+    {
+      "finalized_after_ms": 8000,
+      "sequence": 2,
+      "speaker": "Raon",
+      "text": "We decided that the customer support retry policy work will use rotating checks starting October 4."
+    },
+    {
+      "finalized_after_ms": 12000,
+      "sequence": 3,
+      "speaker": "Reviewer",
+      "text": "The proposal to handle the inventory replenishment retry policy work alongside it was not finalized."
+    },
+    {
+      "finalized_after_ms": 16000,
+      "sequence": 4,
+      "speaker": "Raon",
+      "text": "Don't turn the rejected proposal into a decision or action item."
+    },
+    {
+      "finalized_after_ms": 20000,
+      "sequence": 5,
+      "speaker": "Reviewer",
+      "text": "The next-quarter budget draft is unrelated to what was decided about the customer support retry policy work."
+    },
+    {
+      "finalized_after_ms": 24000,
+      "sequence": 6,
+      "speaker": "Moderator",
+      "text": "The operations log template is unrelated to what was decided about the customer support retry policy work."
+    },
+    {
+      "finalized_after_ms": 28000,
+      "sequence": 7,
+      "speaker": "Reviewer",
+      "text": "The external announcement draft is unrelated to what was decided about the customer support retry policy work."
+    },
+    {
+      "finalized_after_ms": 32000,
+      "sequence": 8,
+      "speaker": "Moderator",
+      "text": "The equipment return list is unrelated to what was decided about the customer support retry policy work."
+    },
+    {
+      "finalized_after_ms": 36000,
+      "sequence": 9,
+      "speaker": "Reviewer",
+      "text": "The vacation handoff is unrelated to what was decided about the customer support retry policy work."
+    },
+    {
+      "finalized_after_ms": 40000,
+      "sequence": 10,
+      "speaker": "Moderator",
+      "text": "The classification of last week's inquiries is unrelated to what was decided about the customer support retry policy work."
+    },
+    {
+      "finalized_after_ms": 44000,
+      "sequence": 11,
+      "speaker": "Raon",
+      "text": "Please record only what we decided earlier and leave out the other agenda items."
+    }
+  ]
+}

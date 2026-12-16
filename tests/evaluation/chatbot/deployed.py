@@ -7,10 +7,10 @@ pytest 게이트(`tests/evaluation/conftest.py`)가 이 함수로 답을 만듭�
 from benchmarks.chat.cases import ChatCase
 from benchmarks.chat.run import TurnRun, run_case
 from benchmarks.settings import DEFAULT_SETTINGS, load_settings
-from heymoa.infrastructure.container import Settings
-from heymoa.infrastructure.llm.prompts import PromptSource, StaticPrompts
+from heymoa.infrastructure.llm.prompts.source import PromptSource, StaticPrompts
 from heymoa.infrastructure.llm.registry import ModelRegistry
 from heymoa.infrastructure.policies.loading import load_policies
+from heymoa.infrastructure.runtime import Settings
 
 __all__ = ["build_models", "build_prompts", "run_deployed"]
 
@@ -26,7 +26,7 @@ def build_models(settings: Settings) -> ModelRegistry:
 
 
 def build_prompts() -> PromptSource:
-    """이 브랜치의 `prompts.yml` 입니다. 배포가 활성화하는 본문과 같습니다."""
+    """이 브랜치의 한국어 지시문 묶음입니다. 배포가 활성화하는 본문과 같습니다."""
     return StaticPrompts(load_policies().prompt_fallbacks)
 
 

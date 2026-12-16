@@ -4,7 +4,7 @@
 멱등이 아니면 근거가 겹쳐 쌓여 식별자 축이 같은 sequence 를 여러 번 셉니다.
 """
 
-from collections.abc import AsyncIterator, Iterator
+from collections.abc import AsyncIterator, Awaitable, Callable, Iterator
 from dataclasses import replace
 
 import httpx
@@ -15,12 +15,12 @@ from sqlalchemy import create_engine, text
 from heymoa.application.dto.live.proposal import ProposalDto
 from heymoa.application.identifiers.tsid import parse_tsid
 from heymoa.application.interfaces.live.errors import LiveAuthError
-from heymoa.application.interfaces.proposal_index import (
+from heymoa.application.interfaces.search.proposal_index import (
     EmbeddingFillDto,
     RelatedQueryDto,
     ShortlistQueryDto,
 )
-from heymoa.domain.value_objects.proposal import ProposalKind
+from heymoa.domain.value_objects.proposals.proposal import ProposalKind
 from heymoa.infrastructure.persistence.database.transaction_runner import TransactionRunner
 from heymoa.infrastructure.persistence.search import ProposalIndexDao, TranscriptIndexDao
 from heymoa.infrastructure.persistence.search.embeddings import Embeddings
@@ -750,3 +750,36 @@ def progress(empty: str) -> Iterator[str]:
     with engine.begin() as conn:
         conn.execute(text("DELETE FROM live_context_progress WHERE note_id = :n"), {"n": str(NOTE)})
     engine.dispose()
+
+
+class _RejectingWhileRevised:
+    """거절하기 직전에 그 명제의 새 판이 들어옵니다. 임베딩 호출 동안 server 가 명제를 고친 모양입니다."""
+
+    model = "fixed-embedding"
+
+    def __init__(self, revise: Callable[[], Awaitable[None]]) -> None:
+        self._revise = revise
+
+    async def aembed_documents(self, texts: list[str]) -> list[list[float]]:
+        if "금요일에 배포한다" in texts:
+            await self._revise()
+            raise _ProviderError(400)
+        return [[0.1] * 1536 for _ in texts]
+
+    async def aembed_query(self, text: str) -> list[float]:
+        return [0.1] * 1536
+
+
+async def test_임베딩_중_본문이_바뀐_명제는_포기로_굳지_않습니다(empty: str) -> None:
+    """옛 본문의 거절을 새 본문에 쓰면 새 본문이 영영 임베딩되지 않습니다."""
+    database = database_for(empty)
+    writer = _index(database, _FixedEmbeddings())
+    await writer.upsert_all(NOTE, [_revision()])
+
+    async def revise() -> None:
+        await writer.upsert_all(NOTE, [_revision(2, "토요일에 배포한다")])
+
+    await _index(database, _RejectingWhileRevised(revise)).update_embeddings(NOTE, 10)
+    database.engine.dispose()
+
+    assert _query(empty, "SELECT embedding_status FROM candidate_index") == [("PENDING",)]

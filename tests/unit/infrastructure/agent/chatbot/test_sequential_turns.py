@@ -82,7 +82,7 @@ async def test_각_갈래가_첫_실패를_마친_뒤_다음_호출을_실행한
                 }
             ),
         )
-        runner = _runner(models, policies, heymoa=AgentApi(client, "token", None))
+        runner = _runner(models, policies, heymoa=AgentApi(client, None))
         async with runner.session(turn(), ToolCredentialsDto({})) as session:
             events = [event async for event in session.stream()]
 
@@ -113,7 +113,7 @@ async def test_다른_턴은_앞_턴의_읽기가_끝나기_전에도_진행한�
     async with httpx.AsyncClient(
         base_url="http://server", transport=httpx.MockTransport(respond)
     ) as client:
-        runner = _runner({"chat/base": model}, heymoa=AgentApi(client, "token", None))
+        runner = _runner({"chat/base": model}, heymoa=AgentApi(client, None))
 
         async def consume(identity: str) -> None:
             chat_turn = replace(turn(chat_id=identity), turn_id=identity)
@@ -176,7 +176,7 @@ async def test_한_턴의_다음_위임은_앞_위임의_읽기_후에_시작한
                 "explorers/workspace": workspace,
                 "explorers/meetings": MeetingModel(replies=[_report()]),
             },
-            heymoa=AgentApi(client, "token", None),
+            heymoa=AgentApi(client, None),
         )
         async with runner.session(turn(), ToolCredentialsDto({})) as session:
             _ = [event async for event in session.stream()]

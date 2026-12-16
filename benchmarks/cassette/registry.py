@@ -11,9 +11,9 @@ from langchain_openai import OpenAIEmbeddings
 from heymoa.application.policies.chat import WebSearchSpec
 from heymoa.application.policies.gateway import EmbeddingSpec
 from heymoa.application.policies.nodes import NodeSpec
-from heymoa.infrastructure.llm import models
 from heymoa.infrastructure.llm.embeddings import build_embeddings
-from heymoa.infrastructure.llm.prompts import PromptSource
+from heymoa.infrastructure.llm.gateway import client_factory
+from heymoa.infrastructure.llm.prompts.source import PromptSource
 from heymoa.infrastructure.llm.registry import ModelRegistry
 from heymoa.infrastructure.llm.web_search import GatewayWebSearch
 
@@ -43,7 +43,7 @@ class CassetteRegistry(ModelRegistry):
         output_token_limit: int | None = None,
         watch_progress: bool = False,
     ) -> BaseChatModel:
-        options = models.ClientOptions.of(
+        options = client_factory.ClientOptions.of(
             spec,
             spec.providers or self._providers,
             max_retries=max_retries,
@@ -52,7 +52,7 @@ class CassetteRegistry(ModelRegistry):
         )
         key = options.cache_key
         if key not in self._models:
-            self._models[key] = models.build(
+            self._models[key] = client_factory.build(
                 options,
                 self._api_key,
                 self._base_url,
@@ -72,12 +72,13 @@ class CassetteRegistry(ModelRegistry):
         )
 
     def web_search(self, spec: WebSearchSpec, prompts: PromptSource) -> GatewayWebSearch:
-        """웹 검색도 카세트 transport 로 나가게 합니다. 값은 응답의 `usage.cost` 로 계측이 셉니다."""
+        """웹 검색도 카세트 transport 로 나가게 합니다. 값은 응답의 `usage.cost` 로 계측이 셉니다.
+
+        `client` 가 게이트웨이 주소와 인증을 가져야 합니다(`experiment/runner.py`).
+        """
         return GatewayWebSearch(
             self._client,
             spec,
-            base_url=self._base_url,
-            api_key=self._api_key,
             prompts=prompts,
             providers=self._providers,
         )

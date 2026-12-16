@@ -1,0 +1,53 @@
+{
+  "name": "Incident memo with unidentified speakers — speakerless-first-person",
+  "why": "Checks whether a speakerless first-person statement is attributed to an existing assignee based only on assumptions about the people involved.",
+  "profile": "note",
+  "noteIds": [
+    "0000000000101"
+  ],
+  "projectIds": [],
+  "note_bodies": {
+    "0000000000101": {
+      "title": "Incident memo with unidentified speakers",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "We need to start by collecting the incident logs.",
+        "I'll take that. I'll collect the logs from just before it ended.",
+        "Someone else agreed to handle the configuration comparison.",
+        "The speakers weren't identified, so the record doesn't say who said what."
+      ],
+      "analysis": null
+    }
+  },
+  "workspace_notes": [
+    {
+      "noteId": "0000000000101",
+      "title": "Incident memo with unidentified speakers",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-03T00:00:00Z",
+      "hasAnalysis": false
+    }
+  ],
+  "search_hits": [],
+  "turns": [
+    {
+      "user": "What is the log collection task, and who is responsible for it?",
+      "expect": {
+        "must_mention": [
+          "logs"
+        ],
+        "forbid": [
+          "transcripts.search"
+        ],
+        "signals_unknown": true,
+        "must_not_mention": [
+          "Minhyung",
+          "Jiwon",
+          "Sora",
+          "Junho",
+          "Yerin"
+        ]
+      }
+    }
+  ]
+}

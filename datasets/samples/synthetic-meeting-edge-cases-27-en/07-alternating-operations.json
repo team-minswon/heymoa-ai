@@ -1,0 +1,146 @@
+{
+  "name": "Interleaved discussion of two operational agenda items",
+  "why": "Checks whether nearby decisions in the interleaved discussion cause owners and tasks to be mismatched.",
+  "utterances": [
+    {
+      "id": "0000000T79KBH",
+      "sequence": 1,
+      "speaker": "Minhyeong",
+      "text": "Today, let's start with the deployment approval screen."
+    },
+    {
+      "id": "0000000T79KBJ",
+      "sequence": 2,
+      "speaker": "Jiwon",
+      "text": "Let's have the approval screen display the name of the person waiting."
+    },
+    {
+      "id": "0000000T79KBK",
+      "sequence": 3,
+      "speaker": "Sora",
+      "text": "The other item is sorting search results."
+    },
+    {
+      "id": "0000000T79KBM",
+      "sequence": 4,
+      "speaker": "Sora",
+      "text": "We'll set the default search sort to most recently modified first."
+    },
+    {
+      "id": "0000000T79KBN",
+      "sequence": 5,
+      "speaker": "Jiwon",
+      "text": "I'll add the name of the person waiting to the approval screen by Thursday."
+    },
+    {
+      "id": "0000000T79KBP",
+      "sequence": 6,
+      "speaker": "Minhyeong",
+      "text": "We don't mean that we should display people's names in search too, right?"
+    },
+    {
+      "id": "0000000T79KBQ",
+      "sequence": 7,
+      "speaker": "Sora",
+      "text": "I'll change the default search sort to most recently modified first by Friday."
+    },
+    {
+      "id": "0000000T79KBR",
+      "sequence": 8,
+      "speaker": "Jiwon",
+      "text": "We're not changing the approval screen to sort by newest first."
+    }
+  ],
+  "proposals": [
+    {
+      "id": "0000000T79MAS",
+      "revision": 1,
+      "kind": "AGENDA",
+      "content": "Today, let's start with the deployment approval screen.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T79KBH",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T79MAT",
+      "revision": 1,
+      "kind": "DECISION",
+      "content": "Let's have the approval screen display the name of the person waiting.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T79KBJ",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T79MAV",
+      "revision": 1,
+      "kind": "AGENDA",
+      "content": "The other item is sorting search results.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T79KBK",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T79MAW",
+      "revision": 1,
+      "kind": "DECISION",
+      "content": "We'll set the default search sort to most recently modified first.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T79KBM",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T79MAX",
+      "revision": 1,
+      "kind": "ACTION_ITEM",
+      "content": "Jiwon will add the name of the person waiting to the approval screen by Thursday.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T79KBN",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T79MAY",
+      "revision": 1,
+      "kind": "ACTION_ITEM",
+      "content": "Sora will change the default search sort to most recently modified first by Friday.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T79KBQ",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    }
+  ]
+}

@@ -11,7 +11,7 @@ from collections.abc import Sequence
 
 from heymoa.application.dto.live import LiveSnapshotDto, ProposalDto
 from heymoa.application.identifiers.tsid import Tsid
-from heymoa.application.interfaces.proposal_index import (
+from heymoa.application.interfaces.search.proposal_index import (
     ProposalIndexReader,
     ProposalScoreDto,
     RelatedQueryDto,

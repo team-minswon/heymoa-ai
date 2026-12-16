@@ -1,0 +1,32 @@
+{
+  "case_id": "refine-campaign-alias",
+  "consumer": "For manual trace validation. The current ChatCase loader and default grader do not read this file.",
+  "turn": 1,
+  "ordered_tools": [
+    "transcripts.search",
+    "transcripts.search",
+    "notes.read"
+  ],
+  "ordered_calls": [
+    {
+      "tool": "transcripts.search",
+      "args": {
+        "query": "sleepingmember"
+      },
+      "found": 0
+    },
+    {
+      "tool": "transcripts.search",
+      "args": {
+        "query": "dormancy"
+      },
+      "found": 1
+    },
+    {
+      "tool": "notes.read",
+      "args": {
+        "note": "N1"
+      }
+    }
+  ]
+}

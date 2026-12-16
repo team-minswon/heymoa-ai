@@ -9,8 +9,8 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from heymoa.domain.value_objects.meeting_relation import RelationJudgment
-from heymoa.domain.value_objects.project_relation import ProjectRelationKind
+from heymoa.domain.value_objects.relations.meeting_relation import RelationJudgment
+from heymoa.domain.value_objects.relations.project_relation import ProjectRelationKind
 from heymoa.domain.value_objects.task import TaskStatus
 
 __all__ = [

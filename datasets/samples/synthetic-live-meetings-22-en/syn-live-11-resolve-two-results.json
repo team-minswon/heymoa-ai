@@ -1,0 +1,62 @@
+{
+  "dataset": "synthetic-live-meetings-22",
+  "meeting_type": "team_meeting",
+  "participants": [
+    "Minsu",
+    "Seoyeon",
+    "Doyun",
+    "Hana"
+  ],
+  "session_id": "syn-live-11-resolve-two-results",
+  "speaker_state": "NAMED",
+  "utterances": [
+    {
+      "finalized_after_ms": 4000,
+      "sequence": 1,
+      "speaker": "Minsu",
+      "text": "Let's just settle the roles for PayGuard deployment day."
+    },
+    {
+      "finalized_after_ms": 8000,
+      "sequence": 2,
+      "speaker": "Minsu",
+      "text": "For rollback execution and metrics monitoring after deployment, who is the owner of each, and until what time? I'm asking about those two roles."
+    },
+    {
+      "finalized_after_ms": 12000,
+      "sequence": 3,
+      "speaker": "Hana",
+      "text": "I don't have permission to execute it, so please take me out of consideration."
+    },
+    {
+      "finalized_after_ms": 16000,
+      "sequence": 4,
+      "speaker": "Doyun",
+      "text": "I'll check my work schedule."
+    },
+    {
+      "finalized_after_ms": 20000,
+      "sequence": 5,
+      "speaker": "Seoyeon",
+      "text": "I'm looking at the same schedule."
+    },
+    {
+      "finalized_after_ms": 24000,
+      "sequence": 6,
+      "speaker": "Minsu",
+      "text": "Once you've checked, please answer for both roles at once."
+    },
+    {
+      "finalized_after_ms": 28000,
+      "sequence": 7,
+      "speaker": "Seoyeon",
+      "text": "Here's the agreed division of responsibilities. On September 18, from 3:00 to 3:30 p.m., I'll handle rollback execution, and Doyun will handle payment metrics monitoring during the same time."
+    },
+    {
+      "finalized_after_ms": 32000,
+      "sequence": 8,
+      "speaker": "Doyun",
+      "text": "My work schedule reflects that time too."
+    }
+  ]
+}

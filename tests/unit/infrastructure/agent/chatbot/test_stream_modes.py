@@ -14,16 +14,16 @@ from langchain_core.messages import AIMessage, AIMessageChunk
 from heymoa.application.dto.credentials import ToolCredentialsDto
 from heymoa.application.dto.notes import NoteProposalsDto, NoteSummaryDto, SpokenLineDto
 from heymoa.application.dto.turn_events import TextDelta, TurnFailed
-from heymoa.application.interfaces.context import ContextSource
+from heymoa.application.interfaces.chat.context import ContextSource
 from heymoa.domain.entities.chat import ChatTurn
-from heymoa.domain.value_objects.approval import ApprovalDecision
+from heymoa.domain.value_objects.chat.approval import ApprovalDecision
 from heymoa.infrastructure.agent.chatbot import session as session_module
+from heymoa.infrastructure.agent.chatbot.graph_state import MESSAGES
 from heymoa.infrastructure.agent.chatbot.session import NO_ANSWER, GraphSession
-from heymoa.infrastructure.agent.chatbot.state import MESSAGES
 from heymoa.infrastructure.agent.chatbot.stream.events import GraphEvents
 from heymoa.infrastructure.observability import CHAT, TurnMetrics
-from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.tools import default_catalog
+from heymoa.infrastructure.turn_context import AgentContext
 from tests.factories.chat import turn_reads
 from tests.factories.policies import RENDERING
 

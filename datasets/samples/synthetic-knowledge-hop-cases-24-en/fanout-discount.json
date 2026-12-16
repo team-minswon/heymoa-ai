@@ -1,0 +1,249 @@
+{
+  "name": "From the one-step relationships originating at the monthly price, select only the conflicting branch and tell me its target and why it conflicts.",
+  "why": "Catches the failure of dropping the annual discount by mixing up coexistence and conflict linked to the same pricing decision.",
+  "profile": "workspace",
+  "projectIds": [
+    "0000900000900"
+  ],
+  "knowledge": [
+    {
+      "path": "items",
+      "query": {
+        "workspaceId": "0W0RKSPACE001",
+        "requestedBy": "0MEMBER000001"
+      },
+      "data": {
+        "approvalVersion": 7,
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000900000001",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "The monthly price is 25,000 won.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000900000002",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Keep the 20% annual discount.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000900000003",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Charge all customers 30,000 won per month.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000900000004",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Discuss applying this to renewals for existing subscribers.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          }
+        ],
+        "hasMore": false,
+        "nextAfterId": null
+      }
+    },
+    {
+      "path": "relations",
+      "query": {
+        "workspaceId": "0W0RKSPACE001",
+        "requestedBy": "0MEMBER000001",
+        "approvalVersion": "7",
+        "itemId": [
+          "0000900000001"
+        ],
+        "direction": "OUTGOING",
+        "hops": "1",
+        "limit": "50"
+      },
+      "data": {
+        "approvalVersion": 7,
+        "relations": [
+          {
+            "current": true,
+            "id": "0000900000100",
+            "source": {
+              "type": "APPROVED",
+              "itemId": "0000900000001",
+              "revision": 1
+            },
+            "target": {
+              "type": "APPROVED",
+              "itemId": "0000900000002",
+              "revision": 1
+            },
+            "kind": "COEXISTS",
+            "label": "Coexistence",
+            "definitionVersion": 1,
+            "reason": "Customers who prepay annually are eligible for the discount, so it stays.",
+            "conditions": null,
+            "evidence": [],
+            "hop": 1
+          },
+          {
+            "current": true,
+            "id": "0000900000101",
+            "source": {
+              "type": "APPROVED",
+              "itemId": "0000900000001",
+              "revision": 1
+            },
+            "target": {
+              "type": "APPROVED",
+              "itemId": "0000900000003",
+              "revision": 1
+            },
+            "kind": "CONFLICTS_WITH",
+            "label": "Conflict",
+            "definitionVersion": 1,
+            "reason": "They conflict because we cannot charge different base amounts on the same renewal date.",
+            "conditions": null,
+            "evidence": [],
+            "hop": 1
+          },
+          {
+            "current": true,
+            "id": "0000900000102",
+            "source": {
+              "type": "APPROVED",
+              "itemId": "0000900000001",
+              "revision": 1
+            },
+            "target": {
+              "type": "APPROVED",
+              "itemId": "0000900000004",
+              "revision": 1
+            },
+            "kind": "MENTIONS",
+            "label": "Mentioned again",
+            "definitionVersion": 1,
+            "reason": "This relationship reconfirms the renewal notice.",
+            "conditions": null,
+            "evidence": [],
+            "hop": 1
+          }
+        ],
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000900000001",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "The monthly price is 25,000 won.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000900000002",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Keep the 20% annual discount.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000900000003",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Charge all customers 30,000 won per month.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000900000004",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Discuss applying this to renewals for existing subscribers.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          }
+        ],
+        "truncated": false,
+        "truncatedAtHop": null
+      }
+    }
+  ],
+  "turns": [
+    {
+      "user": "From the one-step relationships originating at the monthly price, select only the conflicting branch and tell me its target and why it conflicts.",
+      "expect": {
+        "must_mention": [
+          "30,000 won",
+          "same renewal date",
+          "Conflict"
+        ],
+        "must_not_mention": [
+          "20%"
+        ],
+        "must_not_match": [],
+        "tools": [
+          "project.knowledge_graph"
+        ],
+        "forbid": [],
+        "tool_args": {
+          "project.knowledge_graph": [
+            "OUTGOING"
+          ]
+        },
+        "signals_unknown": false,
+        "pairs": []
+      }
+    }
+  ]
+}

@@ -1,0 +1,26 @@
+{
+  "case_id": "incoming-task-completed",
+  "why": "This frontier ordering and termination reason cannot be expressed with the existing chat grading keys. Validation connects the product explorer to an HTTP mock; it does not read the chat loader.",
+  "traversals": [
+    {
+      "start": [
+        {
+          "type": "APPROVED",
+          "itemId": "0000300000001",
+          "revision": 1
+        }
+      ],
+      "direction": "INCOMING",
+      "depth": 1,
+      "expected_frontiers": [
+        [
+          "0000300000001"
+        ]
+      ],
+      "outcome": "DEPTH_LIMIT",
+      "relation_ids": [
+        "0000300000100"
+      ]
+    }
+  ]
+}

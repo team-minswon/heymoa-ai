@@ -1,0 +1,83 @@
+{
+  "name": "Lock Cause and Observation",
+  "why": "Checks whether the causal observation is linked to the explanation, without linking the separate search metric from the same time.",
+  "utterances": [
+    {
+      "id": "0000000HQFFGH",
+      "sequence": 1,
+      "speaker": "Jiwon",
+      "text": "The payment lookup held a lock for a long time, and waiting requests piled up."
+    },
+    {
+      "id": "0000000HQFFGJ",
+      "sequence": 2,
+      "speaker": "Minhyeong",
+      "text": "The execution plan had no order number index, so it read everything. That's what caused the long lock."
+    },
+    {
+      "id": "0000000HQFFGK",
+      "sequence": 3,
+      "speaker": "Jiwon",
+      "text": "Search requests also increased at the same time, but they're on a separate database."
+    },
+    {
+      "id": "0000000HQFFGM",
+      "sequence": 4,
+      "speaker": "Minhyeong",
+      "text": "Let's leave the increase in search requests out of the evidence for the payment lock."
+    },
+    {
+      "id": "0000000HQFFGN",
+      "sequence": 5,
+      "speaker": "Jiwon",
+      "text": "Approval to add the index is at the next meeting."
+    }
+  ],
+  "proposals": [
+    {
+      "id": "0000000HQFGFS",
+      "revision": 1,
+      "kind": "ISSUE",
+      "content": "The payment lookup held a lock for a long time, causing waiting requests to pile up.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQFFGH",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000HQFGFT",
+      "revision": 1,
+      "kind": "INSIGHT",
+      "content": "Reading everything because the order number index was missing caused the long lock.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQFFGJ",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000HQFGFV",
+      "revision": 1,
+      "kind": "STATUS_REPORT",
+      "content": "Search requests on a separate database increased at the same time.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQFFGK",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    }
+  ]
+}

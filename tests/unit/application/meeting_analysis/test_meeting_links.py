@@ -20,8 +20,8 @@ from heymoa.application.services.meeting_analysis.relations.meeting_links import
     hypotheses_from,
     links_from,
 )
-from heymoa.domain.value_objects.meeting_link import LinkAnswer, LinkCondition, LinkFate
-from heymoa.domain.value_objects.proposal import ProposalKind
+from heymoa.domain.value_objects.proposals.proposal import ProposalKind
+from heymoa.domain.value_objects.relations.meeting_link import LinkAnswer, LinkCondition, LinkFate
 
 
 def _past(n: int, kind: ProposalKind = ProposalKind.ISSUE) -> RelationTargetDto:

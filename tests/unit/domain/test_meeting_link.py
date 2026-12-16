@@ -1,7 +1,7 @@
 import pytest
 
-from heymoa.domain.value_objects.meeting_link import LinkAnswer, LinkCondition, LinkFate
-from heymoa.domain.value_objects.proposal import ProposalKind
+from heymoa.domain.value_objects.proposals.proposal import ProposalKind
+from heymoa.domain.value_objects.relations.meeting_link import LinkAnswer, LinkCondition, LinkFate
 
 
 @pytest.mark.parametrize(

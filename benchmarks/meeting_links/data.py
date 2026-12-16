@@ -1,7 +1,7 @@
 """회의 간 연결 실험의 표본입니다. 같은 프로젝트(연속 회의 묶음)의 회의를 날짜순으로 둡니다.
 
-원천은 둘입니다. 운영 복원 DB(동의받은 내부 회의)와, 공개 연속 회의를 한국어로 옮겨 실시간 분류를
-돌린 결과 JSON 입니다. 본문은 레포 밖(`EXPERIMENT_HOME`)에만 둡니다.
+원천은 공개 연속 회의를 한국어로 옮겨 실시간 분류를 돌린 결과 JSON 입니다. 본문은 레포 밖(`EXPERIMENT_HOME`)에만
+둡니다. 운영 DB(복원본 포함)는 읽지 않습니다 — 운영 사용자 데이터는 실험과 벤치마크 버킷에 넣지 않습니다(APP-1372).
 """
 
 import hashlib
@@ -17,7 +17,6 @@ __all__ = ["EXPERIMENT_HOME", "Meeting", "Section", "Series", "load_all", "split
 EXPERIMENT_HOME = Path(
     os.environ.get("MEETING_LINKS_HOME", Path.home() / "heymoa-experiments/cross-meeting-links")
 )
-_DSN = "host=127.0.0.1 port=55433 user=postgres password=poc dbname={}"
 _HOLDOUT_SHARE = 30
 """확인용으로 떼는 묶음의 백분율입니다. 확인용은 마지막에만 엽니다."""
 
@@ -53,60 +52,7 @@ def split_of(series_id: str) -> str:
 
 
 def load_all() -> tuple[Series, ...]:
-    return (*_load_ops(), *_load_json(EXPERIMENT_HOME / "series"))
-
-
-def _load_ops() -> tuple[Series, ...]:
-    import psycopg
-
-    # 최신 복원(srv1007)은 회의 순서와 명제가 한 DB 에 있습니다. 없으면 옛 두 DB 를 씁니다
-    db = os.environ.get("MEETING_LINKS_OPS_DB", "srv1007")
-    order_db = os.environ.get("MEETING_LINKS_OPS_DB", "srv1007")
-
-    try:
-        with psycopg.connect(_DSN.format(order_db), connect_timeout=3) as conn:
-            notes = conn.execute(
-                """select n.project_id, n.id, to_char(coalesce(n.meeting_started_at, n.created_at), 'YYYY-MM-DD'),
-                          coalesce(n.title, '')
-                   from notes n where n.project_id is not null and n.meeting_ended_at is not null
-                   order by 1, coalesce(n.meeting_started_at, n.created_at)"""
-            ).fetchall()
-    except psycopg.OperationalError as error:
-        # 운영 표본이 조용히 빠지면 회차가 멀쩡해 보이므로 멈춥니다(10-07 실측: 컨테이너가 내려가 3시간치 회차에서 ops 누락)
-        raise RuntimeError(f"운영 복원 DB({order_db})를 읽지 못했습니다: {error}") from error
-    by_project: dict[str, list[tuple[str, str, str]]] = {}
-    for project, note, date, title in notes:
-        by_project.setdefault(project, []).append((note, date, title))
-    series = []
-    with psycopg.connect(_DSN.format(db)) as conn:
-        for project, rows in by_project.items():
-            meetings = [m for m in (_ops_meeting(conn, *row) for row in rows) if m.inputs.proposals]
-            if len(meetings) >= 2:
-                series.append(Series(f"ops:{project}", "ops", tuple(meetings)))
-    return tuple(series)
-
-
-def _ops_meeting(conn: object, note_id: str, date: str, title: str) -> Meeting:
-    utterances = conn.execute(  # type: ignore[attr-defined]
-        "select sequence, speaker_label, text from transcript_segments where note_id=%s order by sequence",
-        (note_id,),
-    ).fetchall()
-    proposals = conn.execute(  # type: ignore[attr-defined]
-        """with latest as (select distinct on (proposal_id) * from proposals order by proposal_id, revision desc)
-           select l.proposal_id, l.kind, l.content, l.status, array_agg(distinct s.sequence order by s.sequence)
-           from latest l join proposal_citations pc on pc.proposal_id=l.proposal_id and pc.revision=l.revision
-           join transcript_segments s on s.id=pc.transcript_segment_id
-           where s.note_id=%s and l.close_reason is distinct from 'RETRACTED'
-           group by 1,2,3,4 order by min(s.sequence)""",
-        (note_id,),
-    ).fetchall()
-    inputs = MeetingInputs(
-        note_id,
-        tuple(Utterance(s, speaker, text) for s, speaker, text in utterances),
-        tuple(Proposal(i, k, c, st, tuple(seq), None) for i, k, c, st, seq in proposals),
-        (),
-    )
-    return Meeting(inputs, date, title, _cached_sections(note_id))
+    return _load_json(EXPERIMENT_HOME / "series")
 
 
 def _load_json(folder: Path) -> tuple[Series, ...]:

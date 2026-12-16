@@ -13,7 +13,7 @@ from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.services.meeting_analysis.relations.proposal_candidates import (
     rank_prior_candidates,
 )
-from heymoa.domain.value_objects.proposal import ProposalKind
+from heymoa.domain.value_objects.proposals.proposal import ProposalKind
 from heymoa.infrastructure.policies.loading import load_policies
 
 POLICY = load_policies().meeting_analysis.meeting_links

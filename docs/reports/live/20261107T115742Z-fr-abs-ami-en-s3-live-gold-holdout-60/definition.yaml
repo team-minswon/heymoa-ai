@@ -1,0 +1,20 @@
+bands: bands-initial.yaml
+bands_reason: null
+baseline: null
+conditions:
+- name: ours
+  note_state: null
+  overrides: {}
+  prompts: {}
+criteria: null
+dataset: ami-en-s3-live-gold-holdout-60
+kind: baseline
+language: en
+max_cases: null
+max_usd: '6.0'
+mode: record
+name: fr-abs-ami-en-s3-live-gold-holdout-60
+needs_index: false
+student: gateway
+variable: structure
+workflow: live

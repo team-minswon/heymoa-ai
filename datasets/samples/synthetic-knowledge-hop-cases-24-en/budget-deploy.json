@@ -1,0 +1,287 @@
+{
+  "name": "Check the original reason for the change at the end of four outgoing relationship steps from the final deployment plan. If you cannot read it within one exploration budget, stop there and report only what you confirmed.",
+  "why": "Catches failures that invent the original reason without reading the cause beyond the policy depth limit.",
+  "profile": "workspace",
+  "projectIds": [
+    "0001700000900"
+  ],
+  "knowledge": [
+    {
+      "path": "items",
+      "query": {
+        "workspaceId": "0W0RKSPACE001",
+        "requestedBy": "0MEMBER000001"
+      },
+      "data": {
+        "approvalVersion": 7,
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001700000001",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "We approve the final deployment automation plan.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          }
+        ],
+        "hasMore": false,
+        "nextAfterId": null
+      }
+    },
+    {
+      "path": "relations",
+      "query": {
+        "workspaceId": "0W0RKSPACE001",
+        "requestedBy": "0MEMBER000001",
+        "approvalVersion": "7",
+        "itemId": [
+          "0001700000001"
+        ],
+        "direction": "OUTGOING",
+        "hops": "1",
+        "limit": "50"
+      },
+      "data": {
+        "approvalVersion": 7,
+        "relations": [
+          {
+            "current": true,
+            "id": "0001700000100",
+            "source": {
+              "type": "APPROVED",
+              "itemId": "0001700000001",
+              "revision": 1
+            },
+            "target": {
+              "type": "APPROVED",
+              "itemId": "0001700000002",
+              "revision": 1
+            },
+            "kind": "REPLACES",
+            "label": "Replaces",
+            "definitionVersion": 1,
+            "reason": "Changed it to start with staging.",
+            "conditions": null,
+            "evidence": [],
+            "hop": 1
+          }
+        ],
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001700000001",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "We approve the final deployment automation plan.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001700000002",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "We approve the third deployment automation plan.",
+            "current": false,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          }
+        ],
+        "truncated": false,
+        "truncatedAtHop": null
+      }
+    },
+    {
+      "path": "relations",
+      "query": {
+        "workspaceId": "0W0RKSPACE001",
+        "requestedBy": "0MEMBER000001",
+        "approvalVersion": "7",
+        "itemId": [
+          "0001700000002"
+        ],
+        "direction": "OUTGOING",
+        "hops": "1",
+        "limit": "50"
+      },
+      "data": {
+        "approvalVersion": 7,
+        "relations": [
+          {
+            "current": true,
+            "id": "0001700000101",
+            "source": {
+              "type": "APPROVED",
+              "itemId": "0001700000002",
+              "revision": 1
+            },
+            "target": {
+              "type": "APPROVED",
+              "itemId": "0001700000003",
+              "revision": 1
+            },
+            "kind": "REPLACES",
+            "label": "Replaces",
+            "definitionVersion": 1,
+            "reason": "Separated the production approval process.",
+            "conditions": null,
+            "evidence": [],
+            "hop": 1
+          }
+        ],
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001700000002",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "We approve the third deployment automation plan.",
+            "current": false,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001700000003",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "We approve the second deployment automation plan.",
+            "current": false,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          }
+        ],
+        "truncated": false,
+        "truncatedAtHop": null
+      }
+    },
+    {
+      "path": "relations",
+      "query": {
+        "workspaceId": "0W0RKSPACE001",
+        "requestedBy": "0MEMBER000001",
+        "approvalVersion": "7",
+        "itemId": [
+          "0001700000003"
+        ],
+        "direction": "OUTGOING",
+        "hops": "1",
+        "limit": "50"
+      },
+      "data": {
+        "approvalVersion": 7,
+        "relations": [
+          {
+            "current": true,
+            "id": "0001700000102",
+            "source": {
+              "type": "APPROVED",
+              "itemId": "0001700000003",
+              "revision": 1
+            },
+            "target": {
+              "type": "APPROVED",
+              "itemId": "0001700000004",
+              "revision": 1
+            },
+            "kind": "REPLACES",
+            "label": "Replaces",
+            "definitionVersion": 1,
+            "reason": "Changed it to do manual recovery drills first.",
+            "conditions": null,
+            "evidence": [],
+            "hop": 1
+          }
+        ],
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001700000003",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "We approve the second deployment automation plan.",
+            "current": false,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001700000004",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "We approve the initial deployment automation draft.",
+            "current": false,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          }
+        ],
+        "truncated": false,
+        "truncatedAtHop": null
+      }
+    }
+  ],
+  "turns": [
+    {
+      "user": "Check the original reason for the change at the end of four outgoing relationship steps from the final deployment plan. If you cannot read it within one exploration budget, stop there and report only what you confirmed.",
+      "expect": {
+        "must_mention": [
+          "manual recovery",
+          [
+            "depth",
+            "three steps",
+            "3 steps",
+            "limit",
+            "scope"
+          ]
+        ],
+        "must_not_mention": [
+          "730,000 won",
+          "penalty"
+        ],
+        "must_not_match": [],
+        "tools": [
+          "project.knowledge_graph"
+        ],
+        "forbid": [],
+        "tool_args": {
+          "project.knowledge_graph": [
+            "OUTGOING"
+          ]
+        },
+        "signals_unknown": true,
+        "pairs": []
+      }
+    }
+  ]
+}

@@ -72,4 +72,4 @@ async def test_목록에서_빠진_회의의_열어_둔_시도는_기억하지_�
 
     await service.tick()
 
-    assert not service._left_open
+    assert not service._open._run_keys

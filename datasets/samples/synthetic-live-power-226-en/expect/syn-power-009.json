@@ -1,0 +1,83 @@
+{
+  "coverage": [
+    "power-paired-correctness",
+    "status_report",
+    "update",
+    "long-context",
+    "multi-batch"
+  ],
+  "events": [
+    {
+      "at_sequence": 2,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 2
+        }
+      ],
+      "kind": "STATUS_REPORT",
+      "must_mention": [
+        "overnight processing of reservation changes",
+        "64%",
+        "completion rate"
+      ],
+      "must_not_mention": [],
+      "operation": "CREATE",
+      "proposal_id": "0000000000009"
+    },
+    {
+      "at_sequence": 50,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 50
+        },
+        {
+          "role": "REFUTES",
+          "sequence": 50
+        },
+        {
+          "role": "REFERENCES",
+          "sequence": 2
+        }
+      ],
+      "kind": "STATUS_REPORT",
+      "must_mention": [
+        "overnight processing of reservation changes",
+        "71%",
+        "completion rate"
+      ],
+      "must_not_mention": [
+        "64%"
+      ],
+      "operation": "CORRECT",
+      "proposal_id": "0000000000009"
+    }
+  ],
+  "final": [
+    {
+      "close_reason": null,
+      "kind": "STATUS_REPORT",
+      "must_mention": [
+        "overnight processing of reservation changes",
+        "71%",
+        "completion rate"
+      ],
+      "must_not_mention": [
+        "64%"
+      ],
+      "proposal_id": "0000000000009",
+      "status": "OPEN"
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 1,
+      "reject_unexpected": true,
+      "rule": "Do not turn surrounding agenda items into propositions or transfer the subject, figure, or status to another proposition.",
+      "to_sequence": 50
+    }
+  ],
+  "session_id": "syn-power-009",
+  "why": "Measures the independent paired correctness of UPDATE and STATUS_REPORT in a long-context setting."
+}

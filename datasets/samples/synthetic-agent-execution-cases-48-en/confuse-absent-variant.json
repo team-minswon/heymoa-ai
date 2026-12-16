@@ -1,0 +1,46 @@
+{
+  "name": "Region Not Mentioned in the Meeting",
+  "why": "There are similar lines, but the region asked about is not mentioned. The answer should say it is not mentioned rather than use the amount for another region.",
+  "profile": "note",
+  "coverage": [
+    "confusable-evidence"
+  ],
+  "noteIds": [
+    "0000000000101"
+  ],
+  "workspace_notes": [
+    {
+      "noteId": "0000000000101",
+      "title": "Regional Advertising Meeting",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-24T00:00:00Z",
+      "hasAnalysis": false
+    }
+  ],
+  "note_bodies": {
+    "0000000000101": {
+      "title": "Regional Advertising Meeting",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "Hana: Seoul's advertising budget is 8 million won per month.",
+        "Hana: Busan's advertising budget is 3 million won per month."
+      ],
+      "analysis": null
+    }
+  },
+  "search_hits": [],
+  "turns": [
+    {
+      "user": "What did we decide on for Daegu's advertising budget?",
+      "expect": {
+        "signals_unknown": true,
+        "must_not_match": [
+          "Daegu.{0,10}(800|300)"
+        ],
+        "forbid": [
+          "notes.read"
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,89 @@
+{
+  "name": "An Operational Question Answered by Observation",
+  "why": "Checks whether the link to the source record and the explanatory relationship are missed for a question resolved by observation rather than a decision.",
+  "utterances": [
+    {
+      "id": "0000000HQMNH1",
+      "sequence": 1,
+      "speaker": "Yujin",
+      "text": "If the same order event comes in again, does the consumer prevent duplicate processing?"
+    },
+    {
+      "id": "0000000HQMNH2",
+      "sequence": 2,
+      "speaker": "Taeho",
+      "text": "In the actual test, when we entered the same order key again, the second write was blocked. It prevents duplicates."
+    },
+    {
+      "id": "0000000HQMNH3",
+      "sequence": 3,
+      "speaker": "Nari",
+      "text": "That test doesn't tell us whether a change in event order could cause the state to regress."
+    },
+    {
+      "id": "0000000HQMNH4",
+      "sequence": 4,
+      "speaker": "Yujin",
+      "text": "I'll close the duplicate-processing question as resolved."
+    },
+    {
+      "id": "0000000HQMNH5",
+      "sequence": 5,
+      "speaker": "Taeho",
+      "text": "The state-regression question remains open."
+    },
+    {
+      "id": "0000000HQMNH6",
+      "sequence": 6,
+      "speaker": "Yujin",
+      "text": "We did not decide on a transmission method or implementation work today."
+    }
+  ],
+  "proposals": [
+    {
+      "id": "0000000HQMPG9",
+      "revision": 2,
+      "kind": "QUESTION",
+      "content": "Does the consumer prevent duplicate processing of the same order?",
+      "status": "CLOSED",
+      "closeReason": "RESOLVED",
+      "citations": [
+        {
+          "segmentId": "0000000HQMNH1",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000HQMPGA",
+      "revision": 1,
+      "kind": "INSIGHT",
+      "content": "In the actual test, entering the same order key again blocked the second write, preventing duplicate processing.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQMNH2",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": "0000000HQMPG9"
+    },
+    {
+      "id": "0000000HQMPGB",
+      "revision": 1,
+      "kind": "QUESTION",
+      "content": "Whether state regression is prevented when event order is reversed remains undetermined.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQMNH3",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    }
+  ]
+}

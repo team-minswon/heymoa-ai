@@ -1,0 +1,539 @@
+{
+  "name": "Large Launch Readiness Bundle",
+  "why": "Checks for omissions, duplication, and the separation of decisions from action items when splitting 24 propositions under one agenda item into subtopics.",
+  "utterances": [
+    {
+      "id": "0000000HQJH5H",
+      "sequence": 1,
+      "speaker": "Minsu",
+      "text": "Under the single launch readiness agenda item, we'll review payments, search, and deployment in order."
+    },
+    {
+      "id": "0000000HQJH5J",
+      "sequence": 2,
+      "speaker": "Seoyeon",
+      "text": "On payments: there's a risk of duplicate payment approvals."
+    },
+    {
+      "id": "0000000HQJH5K",
+      "sequence": 3,
+      "speaker": "Seoyeon",
+      "text": "On payments: two approvals were observed for a duplicate request."
+    },
+    {
+      "id": "0000000HQJH5M",
+      "sequence": 4,
+      "speaker": "Seoyeon",
+      "text": "On payments: we'll limit PayGuard retries to one."
+    },
+    {
+      "id": "0000000HQJH5N",
+      "sequence": 5,
+      "speaker": "Seoyeon",
+      "text": "I'll handle carrying out the payment decision. Seoyeon will implement the retry limit by Wednesday."
+    },
+    {
+      "id": "0000000HQJH5P",
+      "sequence": 6,
+      "speaker": "Seoyeon",
+      "text": "On payments: the criteria for manual refunds during an outage are undecided."
+    },
+    {
+      "id": "0000000HQJH5Q",
+      "sequence": 7,
+      "speaker": "Seoyeon",
+      "text": "On payments: only the retry-limit code has been written; verification remains."
+    },
+    {
+      "id": "0000000HQJH5R",
+      "sequence": 8,
+      "speaker": "Seoyeon",
+      "text": "On payments: the payment verification environment is ready."
+    },
+    {
+      "id": "0000000HQJH5S",
+      "sequence": 9,
+      "speaker": "Seoyeon",
+      "text": "On payments: the final approver for payment verification is undecided."
+    },
+    {
+      "id": "0000000HQJH5T",
+      "sequence": 10,
+      "speaker": "Doyun",
+      "text": "On search: search response time exceeds the 200 ms target."
+    },
+    {
+      "id": "0000000HQJH5V",
+      "sequence": 11,
+      "speaker": "Doyun",
+      "text": "On search: repeated searches for the same term account for 70% of all requests."
+    },
+    {
+      "id": "0000000HQJH5W",
+      "sequence": 12,
+      "speaker": "Doyun",
+      "text": "On search: we'll set the search cache lifetime to 5 minutes."
+    },
+    {
+      "id": "0000000HQJH5X",
+      "sequence": 13,
+      "speaker": "Doyun",
+      "text": "I'll handle carrying out the search decision. Doyun will apply the 5-minute cache lifetime by Thursday."
+    },
+    {
+      "id": "0000000HQJH5Y",
+      "sequence": 14,
+      "speaker": "Doyun",
+      "text": "On search: the criteria for cache invalidation during index updates are undecided."
+    },
+    {
+      "id": "0000000HQJH5Z",
+      "sequence": 15,
+      "speaker": "Doyun",
+      "text": "On search: only the cache configuration file has been written; verification remains."
+    },
+    {
+      "id": "0000000HQJH60",
+      "sequence": 16,
+      "speaker": "Doyun",
+      "text": "On search: the search verification environment is ready."
+    },
+    {
+      "id": "0000000HQJH61",
+      "sequence": 17,
+      "speaker": "Doyun",
+      "text": "On search: the final approver for search verification is undecided."
+    },
+    {
+      "id": "0000000HQJH62",
+      "sequence": 18,
+      "speaker": "Hana",
+      "text": "On deployment: the recovery procedure was missing from the previous deployment."
+    },
+    {
+      "id": "0000000HQJH63",
+      "sequence": 19,
+      "speaker": "Hana",
+      "text": "On deployment: recovery time decreased in a drill that included the recovery procedure."
+    },
+    {
+      "id": "0000000HQJH64",
+      "sequence": 20,
+      "speaker": "Hana",
+      "text": "On deployment: we'll do a phased rollout at 2 p.m. Friday."
+    },
+    {
+      "id": "0000000HQJH65",
+      "sequence": 21,
+      "speaker": "Hana",
+      "text": "I'll handle carrying out the deployment decision. Hana will check the phased rollout checklist by 1 p.m. Friday."
+    },
+    {
+      "id": "0000000HQJH66",
+      "sequence": 22,
+      "speaker": "Hana",
+      "text": "On deployment: who has authority to halt the phased rollout is undecided."
+    },
+    {
+      "id": "0000000HQJH67",
+      "sequence": 23,
+      "speaker": "Hana",
+      "text": "On deployment: only a draft checklist has been written; review of the recovery items remains."
+    },
+    {
+      "id": "0000000HQJH68",
+      "sequence": 24,
+      "speaker": "Hana",
+      "text": "On deployment: the deployment verification environment is ready."
+    },
+    {
+      "id": "0000000HQJH69",
+      "sequence": 25,
+      "speaker": "Hana",
+      "text": "On deployment: the final approver for deployment verification is undecided."
+    },
+    {
+      "id": "0000000HQJH6A",
+      "sequence": 26,
+      "speaker": "Minsu",
+      "text": "The three topics are separate reviews. Please record each one's decision, action item, and open question."
+    }
+  ],
+  "proposals": [
+    {
+      "id": "0000000HQJJ4S",
+      "revision": 1,
+      "kind": "AGENDA",
+      "content": "We'll review launch readiness.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQJH5H",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000HQJJ4T",
+      "revision": 1,
+      "kind": "ISSUE",
+      "content": "There's a risk of duplicate payment approvals.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQJH5J",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000HQJJ4V",
+      "revision": 1,
+      "kind": "INSIGHT",
+      "content": "Two approvals were observed for a duplicate request.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQJH5K",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000HQJJ4W",
+      "revision": 1,
+      "kind": "DECISION",
+      "content": "We'll limit PayGuard retries to one.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQJH5M",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000HQJJ4X",
+      "revision": 1,
+      "kind": "ACTION_ITEM",
+      "content": "Seoyeon will implement the retry limit by Wednesday.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQJH5N",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000HQJJ4Y",
+      "revision": 1,
+      "kind": "QUESTION",
+      "content": "The criteria for manual refunds during an outage are undecided.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQJH5P",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000HQJJ4Z",
+      "revision": 1,
+      "kind": "STATUS_REPORT",
+      "content": "Only the retry-limit code has been written; verification remains.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQJH5Q",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000HQJJ50",
+      "revision": 1,
+      "kind": "STATUS_REPORT",
+      "content": "The payment verification environment is ready.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQJH5R",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000HQJJ51",
+      "revision": 1,
+      "kind": "QUESTION",
+      "content": "The final approver for payment verification is undecided.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQJH5S",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000HQJJ52",
+      "revision": 1,
+      "kind": "ISSUE",
+      "content": "Search response time exceeds the 200 ms target.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQJH5T",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000HQJJ53",
+      "revision": 1,
+      "kind": "INSIGHT",
+      "content": "Repeated searches for the same term account for 70% of all requests.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQJH5V",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000HQJJ54",
+      "revision": 1,
+      "kind": "DECISION",
+      "content": "We'll set the search cache lifetime to 5 minutes.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQJH5W",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000HQJJ55",
+      "revision": 1,
+      "kind": "ACTION_ITEM",
+      "content": "Doyun will apply the 5-minute cache lifetime by Thursday.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQJH5X",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000HQJJ56",
+      "revision": 1,
+      "kind": "QUESTION",
+      "content": "The criteria for cache invalidation during index updates are undecided.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQJH5Y",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000HQJJ57",
+      "revision": 1,
+      "kind": "STATUS_REPORT",
+      "content": "Only the cache configuration file has been written; verification remains.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQJH5Z",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000HQJJ58",
+      "revision": 1,
+      "kind": "STATUS_REPORT",
+      "content": "The search verification environment is ready.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQJH60",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000HQJJ59",
+      "revision": 1,
+      "kind": "QUESTION",
+      "content": "The final approver for search verification is undecided.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQJH61",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000HQJJ5A",
+      "revision": 1,
+      "kind": "ISSUE",
+      "content": "The recovery procedure was missing from the previous deployment.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQJH62",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000HQJJ5B",
+      "revision": 1,
+      "kind": "INSIGHT",
+      "content": "Recovery time decreased in a drill that included the recovery procedure.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQJH63",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000HQJJ5C",
+      "revision": 1,
+      "kind": "DECISION",
+      "content": "We'll do a phased rollout at 2 p.m. Friday.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQJH64",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000HQJJ5D",
+      "revision": 1,
+      "kind": "ACTION_ITEM",
+      "content": "Hana will check the phased rollout checklist by 1 p.m. Friday.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQJH65",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000HQJJ5E",
+      "revision": 1,
+      "kind": "QUESTION",
+      "content": "Who has authority to halt the phased rollout is undecided.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQJH66",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000HQJJ5F",
+      "revision": 1,
+      "kind": "STATUS_REPORT",
+      "content": "Only a draft checklist has been written; review of the recovery items remains.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQJH67",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000HQJJ5G",
+      "revision": 1,
+      "kind": "STATUS_REPORT",
+      "content": "The deployment verification environment is ready.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQJH68",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000HQJJ5H",
+      "revision": 1,
+      "kind": "QUESTION",
+      "content": "The final approver for deployment verification is undecided.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQJH69",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    }
+  ]
+}

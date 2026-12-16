@@ -87,3 +87,10 @@ flowchart LR
 - 구간 출력(`segments`)과 문턱 값 조정 — spec 범위 밖
 - 그라파나 패널 수정 — 운영 대시보드라 코드 밖. PR 본문 배포 항목으로 넘긴다
 - 회의 뒤 분석의 `handoff_wait_seconds`·`final` 시한·추론 강도
+
+## dev 를 다시 합치며 달라진 것
+
+- 리팩토링(APP-1632)으로 조립은 `infrastructure/runtime/lanes/live.py`, 지시문은 `policies/prompts/{ko,en}/` 로 옮겨졌다. 1~4단계를 그 자리에 다시 넣었다
+- 그사이 영어 지시문이 생겼다. `en/live.yml` 에도 `live/agenda` 를 같은 절차로 새로 썼다. 정의 절은 영어 `live/agenda_close` 의 문장을 그대로 옮겼다. 영어 문안은 측정하지 않았다
+- 쓰는 곳이 없어진 문구 `agenda/transcript` 를 지웠다
+- 남은 것은 5단계(21회의 유료 측정)와 PR 이다

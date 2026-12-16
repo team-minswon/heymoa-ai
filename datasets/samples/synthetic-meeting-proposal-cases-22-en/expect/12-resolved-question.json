@@ -1,0 +1,75 @@
+{
+  "why": "Checks whether a resolved question is counted as outstanding again or other questions are also treated as resolved.",
+  "expectKeys": {
+    "pairs": "Requires one of the specified kinds in the source→target direction. required=true means mandatory. It does not prohibit all other, unspecified relationships.",
+    "judgments": "Requires judgments from the specified set. Treating UNCERTAIN as PROPOSED fails.",
+    "citations_any": "Requires the relationship citation to include at least one of these utterance IDs. Any evidence outside the input is prohibited.",
+    "forbid": "Prohibits every relationship between these two propositions, regardless of kind or direction.",
+    "exclude": "Exclude propositions in relations.exclude from both endpoints of relationships and from contextual explanations. Exclude summary.must_exclude from both summary references and content.",
+    "evaluation": "For the specified dimension, evaluate based on at least one proposal. The evaluation must satisfy every semantic proposition in must_mention and must not assert the meaning of must_not_mention. This is not a string-match check.",
+    "summary": "Each same_cluster array must belong to the same final cluster, and each different_cluster pair must belong to different final clusters. For must_include, both the meaning and the proposition reference must remain in a sentence or the outstanding-items list.",
+    "summary_extra": "orphan_components are members of the same cluster without an agenda root. min_clusters is a lower bound on the number of final clusters. partition_members are members that must each appear exactly once after splitting, and shared_agenda is the common root of the subclusters. Even if noncore_proposals remain in the structure, do not promote them to core topics or leads. must_not_mention denotes prohibited semantic propositions."
+  },
+  "relations": {
+    "pairs": [
+      {
+        "source": "0000000HQHMVB",
+        "target": "0000000HQHMV9",
+        "kinds": [
+          "RESOLVES"
+        ],
+        "required": true,
+        "judgments": [
+          "PROPOSED"
+        ],
+        "citations_any": [
+          "0000000HQHKW3"
+        ]
+      }
+    ],
+    "forbid": [
+      [
+        "0000000HQHMVB",
+        "0000000HQHMVA"
+      ],
+      [
+        "0000000HQHMVB",
+        "0000000HQHMVC"
+      ]
+    ],
+    "exclude": []
+  },
+  "evaluation": [
+    {
+      "axis": "REMAINING_QUESTIONS",
+      "proposals": [
+        "0000000HQHMV9",
+        "0000000HQHMVA",
+        "0000000HQHMVC"
+      ],
+      "must_mention": [
+        "The question of when it takes effect is resolved.",
+        "Refunds and the announcement schedule remain open."
+      ],
+      "must_not_mention": [
+        "When the new pricing takes effect is undecided.",
+        "All questions have been resolved."
+      ]
+    }
+  ],
+  "summary": {
+    "same_cluster": [
+      [
+        "0000000HQHMV9",
+        "0000000HQHMVB"
+      ]
+    ],
+    "different_cluster": [],
+    "must_include": [
+      "0000000HQHMVB",
+      "0000000HQHMVA",
+      "0000000HQHMVC"
+    ],
+    "must_exclude": []
+  }
+}

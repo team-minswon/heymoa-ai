@@ -59,10 +59,13 @@ class MeetingAnalysisRunDto:
     note_id: Tsid
     project_id: Tsid
     restarted: bool = False
-    """끊긴 실행을 한 번 다시 돌렸는지입니다. 두 번째로 끊기면 중단으로 종결합니다."""
+    """끊긴 실행을 한 번 다시 돌렸는지입니다. 두 번째로 끊기면 중단으로 끝냅니다."""
     claimed_until: datetime | None = None
-    """실행 소유자가 이때까지만 실행을 가집니다. 갱신이 켜지면 소유자가 주기마다 늘리고, 꺼지면 시작 때
-    한 번 적습니다. 이 시각을 넘긴 실행은 소유자가 죽은 것이고 다른 태스크가 넘겨받습니다."""
+    """실행 소유자가 실행을 가지는 기한입니다.
+
+    갱신이 켜져 있으면 소유자가 주기마다 늘리고, 꺼져 있으면 시작할 때 한 번 적습니다.
+    이 시각을 넘긴 실행은 다른 태스크가 넘겨받습니다.
+    """
 
     def __post_init__(self) -> None:
         regions = {item.region for item in self.results}
@@ -81,7 +84,7 @@ class MeetingAnalysisRunDto:
 
     @property
     def pending_regions(self) -> frozenset[AnalysisRegion]:
-        """아직 정해지지 않은 요청 영역입니다. 다시 돌 때 이것만 만듭니다."""
+        """아직 정해지지 않은 요청 영역입니다. 다시 돌 때 이 영역만 만듭니다."""
         return self.requested - {item.region for item in self.results}
 
     def require_snapshot(self, snapshot: bytes) -> None:
@@ -100,7 +103,10 @@ class MeetingAnalysisRunDto:
         return self.status is MeetingRunStatus.RUNNING and holds_claim(self.claimed_until, now)
 
     def reclaim_expired(self, now: datetime) -> "MeetingAnalysisRunDto | None":
-        """담당 기한이 지난 실행을 넘겨받습니다. 처음 끊긴 것은 정해진 영역을 두고 남은 영역만 다시, 두 번째는 중단으로 닫습니다."""
+        """담당 기한이 지난 실행을 넘겨받습니다.
+
+        처음 끊긴 실행은 정해진 영역을 두고 남은 영역만 다시 돌리고, 두 번째로 끊긴 실행은 중단으로 닫습니다.
+        """
         return take_expired(
             self, self._is_running, self.claimed_until, now, self._restart_or_interrupt
         )
@@ -116,9 +122,12 @@ class MeetingAnalysisRunDto:
         )
 
     def renew_claim(self, owner: Tsid, until: datetime) -> "MeetingAnalysisRunDto":
-        """소유자가 담당 기한을 늘립니다. 이미 지났어도 아직 자기 소유면 늘립니다 — 넘겨받힌 뒤만 충돌입니다.
+        """소유자가 담당 기한을 늘립니다.
 
-        자기가 종결한 실행은 그대로 둡니다. 결과를 보낸 뒤 갱신이 돌아도 소유권을 잃은 것이 아닙니다.
+        기한이 지났어도 아직 자기 소유면 늘립니다. 자기가 종결한 실행은 그대로 둡니다.
+
+        Raises:
+            MeetingRunConflictError: 다른 소유자에게 넘어간 실행입니다.
         """
         self._require_owner(owner)
         if self.status is not MeetingRunStatus.RUNNING:
@@ -179,9 +188,10 @@ class MeetingAnalysisRunDto:
         return replace(self, status=MeetingRunStatus.TERMINAL, results=results)
 
     def restart(self, expected_owner: Tsid) -> "MeetingAnalysisRunDto":
-        """끊긴 실행을 접수로 돌립니다. 한 번뿐입니다.
+        """끊긴 실행을 접수로 돌립니다. 정해진 영역은 남깁니다.
 
-        정해진 영역은 남깁니다. 이미 콜백에 실렸을 수 있고, 같은 실행 안에서 바뀌면 server 가 409 로 거절합니다.
+        Raises:
+            MeetingRunConflictError: 소유자가 다르거나, 실행 중이 아니거나, 이미 한 번 다시 돌린 실행입니다.
         """
         self._require_owner(expected_owner)
         if self.status is not MeetingRunStatus.RUNNING or self.restarted:
@@ -206,7 +216,6 @@ class MeetingAnalysisRunDto:
         return self.status is MeetingRunStatus.RUNNING
 
     def _restart_or_interrupt(self) -> "MeetingAnalysisRunDto":
-        # 실행 중이면 소유자가 있습니다(`__post_init__`).
         owner = cast(Tsid, self.claimed_by)
         return self.interrupt(owner) if self.restarted else self.restart(owner)
 

@@ -17,6 +17,7 @@ from benchmarks.budget.meter import Budget, Meter
 from benchmarks.cassette.calls import ModelCalls, calls_for
 from benchmarks.cassette.store import Mode
 from benchmarks.cassette.transport import Gateway, Touched
+from benchmarks.experiment.definition import Experiment, Workflow
 from benchmarks.experiment.manifest import prompt_hashes
 from benchmarks.experiment.recording import ExperimentFolder, Row
 from benchmarks.grading.claims.judging import ClaimCounts, ClaimSeat, judge_claims
@@ -35,12 +36,22 @@ from benchmarks.grading.execution.records import (
 from benchmarks.grading.grades import ClaimLog, GradeLog, RuleCheckLog
 from benchmarks.grading.models.client import build_gateway_judge, open_judge_http
 from benchmarks.grading.models.codex import CodexJudge, CodexRun, CodexStructuredModel, run_codex
+from benchmarks.grading.models.families import SubscriptionFamilies
 from benchmarks.grading.models.judge import Grader, Judge, render_system
-from benchmarks.grading.models.rubric import Rubric, Scale, load_rubric, load_scale
+from benchmarks.grading.models.judge_text import JudgeText
+from benchmarks.grading.models.rubric import Rubric, Scale
 from benchmarks.grading.seats import load_claim_seat, load_rule_layer, record_rule_checks
+from benchmarks.grading.understanding import UnderstandingOutcome, judge_folder_understanding
+from benchmarks.grading.units.gold import load_gold
+from benchmarks.grading.units.layer import UnitsOutcome, match_folder_units
+from benchmarks.languages import load_language_pack
 from benchmarks.report.comparison.baseline import fetch_baseline
 from benchmarks.settings import BenchmarkSettings, JudgeSource
 from benchmarks.storage.archive import ResultArchive
+from heymoa.domain.value_objects.language import Language
+
+_UNITS_CACHE = "live-units-grade"
+_UNDERSTANDING_CACHE = "meeting-understanding-grade"
 
 __all__ = [
     "Graded",
@@ -67,16 +78,23 @@ async def judging(
     """지정한 호출 전략과 설정의 판정자 출처로 등급 판정자를 세웁니다."""
     calls = calls_for(mode, gateway)
     async with _open_folder_judges(graded, meter, calls, touched) as client:
-        yield _grader(client, settings, load_rubric(graded.rubric), load_scale())
+        pack = load_language_pack(graded.experiment.language)
+        yield _grader(client, settings, pack.rubric(graded.rubric), pack.scale(), pack.judge_text)
 
 
 def _grader(
-    client: httpx.AsyncClient, settings: BenchmarkSettings, rubric: Rubric, scale: Scale
+    client: httpx.AsyncClient,
+    settings: BenchmarkSettings,
+    rubric: Rubric,
+    scale: Scale,
+    text: JudgeText,
 ) -> Grader:
-    """설정의 출처로 등급 판정자를 세웁니다."""
+    """설정의 출처로 등급 판정자를 세웁니다. 판정 자원의 언어는 실행 정의의 언어입니다."""
     if settings.judge_source is JudgeSource.CODEX:
-        return CodexJudge(_codex_run(settings), render_system(rubric, scale), rubric.gates)
-    return Judge(build_gateway_judge(client, settings.judge), rubric, scale)
+        return CodexJudge(
+            _codex_run(settings), render_system(rubric, scale, text), text, rubric.gates
+        )
+    return Judge(build_gateway_judge(client, settings.judge), rubric, scale, text)
 
 
 def _claim_model(client: httpx.AsyncClient, settings: BenchmarkSettings) -> BaseChatModel:
@@ -130,10 +148,12 @@ async def grade_folder(
     graded = load_graded(folder, datasets, settings.grading)
     inputs = _grading_inputs(graded)
     experiment = graded.experiment
-    seat = load_claim_seat(experiment.workflow, experiment.dataset, datasets)
+    seat = load_claim_seat(experiment.workflow, experiment.dataset, datasets, inputs.judge_text)
     wants_pair = seat.pair is not None and claim_sampling.cases != 0
     comparison_rows = _comparison_rows(graded, archive) if wants_pair else {}
-    layer = load_rule_layer(experiment.workflow, experiment.dataset, datasets)
+    # 정답을 받지 않았으면 과금되는 판정 전에 멈춥니다.
+    gold = load_gold(experiment.dataset, datasets) if experiment.workflow is Workflow.LIVE else None
+    layer = load_rule_layer(experiment.workflow, experiment.dataset, datasets, experiment.language)
     record_rule_checks(layer, graded.rows, graded.cases, RuleCheckLog(folder))
     billed = calls.require_budget(directory.judge_cassettes, budget)
     meter = judge_meter(graded, "grade", billed)
@@ -141,13 +161,25 @@ async def grade_folder(
     log = GradeLog(folder)
     clear_judgments(directory, log)
     judged: tuple[tuple[int, int], ClaimCounts] | None = None
+    units: UnitsOutcome | None = None
+    understood: UnderstandingOutcome | None = None
     try:
         judged = await _judge_folder(
             graded, settings, seat, meter, calls, touched, comparison_rows, inputs, claim_sampling
         )
+        if gold is not None:
+            families = SubscriptionFamilies(settings.unit_judges, _UNITS_CACHE)
+            units = await match_folder_units(
+                folder, gold, graded.ok_rows(), graded.cases, families.ask
+            )
+        if _judges_understanding(experiment):
+            families = SubscriptionFamilies(settings.unit_judges, _UNDERSTANDING_CACHE)
+            understood = await judge_folder_understanding(
+                folder, graded.ok_rows(), graded.cases, families.ask
+            )
     finally:
         outcome = (
-            GradingOutcome(*judged[0], meter.refusal or "", judged[1])
+            GradingOutcome(*judged[0], meter.refusal or "", judged[1], units, understood)
             if judged is not None
             else mark_interrupted(graded, log, meter)
         )
@@ -163,19 +195,28 @@ async def grade_folder(
     return outcome
 
 
+def _judges_understanding(experiment: Experiment) -> bool:
+    """핵심 이해 판정은 영어 요약 축에만 옮겼습니다. 한국어 채점은 옮기기 전과 같은 판정만 부릅니다."""
+    return experiment.workflow is Workflow.MEETING_SUMMARY and experiment.language is Language.EN
+
+
 @dataclass(frozen=True, slots=True)
 class _GradingInputs:
     rubric: Rubric
     scale: Scale
+    judge_text: JudgeText
     claim_prompts: ClaimPromptSnapshot
     claim_prompt_hashes: dict[str, str]
     """판정 프롬프트를 이 실행의 lane 에서 렌더되는 문장으로 센 해시입니다."""
 
 
 def _grading_inputs(graded: Graded) -> _GradingInputs:
-    prompts = ClaimPromptSnapshot.load()
+    prompts = ClaimPromptSnapshot.load(graded.experiment.language)
     hashes = prompt_hashes(lane_prompt_texts(prompts, graded.experiment.workflow))
-    return _GradingInputs(load_rubric(graded.rubric), load_scale(), prompts, hashes)
+    pack = load_language_pack(graded.experiment.language)
+    return _GradingInputs(
+        pack.rubric(graded.rubric), pack.scale(), pack.judge_text, prompts, hashes
+    )
 
 
 async def _judge_folder(
@@ -191,7 +232,7 @@ async def _judge_folder(
 ) -> tuple[tuple[int, int], ClaimCounts]:
     """등급과 주장 판정이 같은 계측·예산·HTTP 클라이언트를 나눠 씁니다."""
     async with _open_folder_judges(graded, meter, calls, touched) as client:
-        judge = _grader(client, settings, inputs.rubric, inputs.scale)
+        judge = _grader(client, settings, inputs.rubric, inputs.scale, inputs.judge_text)
         counts = await log_grades(graded, judge, GradeLog(graded.folder), meter)
         claims = await judge_claims(
             seat,

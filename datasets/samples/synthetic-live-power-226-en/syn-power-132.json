@@ -1,0 +1,109 @@
+{
+  "dataset": "synthetic-live-power-226",
+  "meeting_type": "synthetic_team_meeting",
+  "participants": [
+    "Moderator",
+    "Reviewer",
+    "Garam"
+  ],
+  "session_id": "syn-power-132",
+  "speaker_state": "NAMED",
+  "utterances": [
+    {
+      "finalized_after_ms": 4000,
+      "sequence": 1,
+      "speaker": "Moderator",
+      "text": "Let's distinguish the inventory replenishment approval flow work from the surrounding agenda items."
+    },
+    {
+      "finalized_after_ms": 8000,
+      "sequence": 2,
+      "speaker": "Garam",
+      "text": "Garam is responsible. I will prepare the inventory replenishment approval flow checklist by October 13."
+    },
+    {
+      "finalized_after_ms": 12000,
+      "sequence": 3,
+      "speaker": "Reviewer",
+      "text": "A quick approach and a safe approach are candidates for the inventory replenishment approval flow, but neither has been confirmed yet."
+    },
+    {
+      "finalized_after_ms": 16000,
+      "sequence": 4,
+      "speaker": "Garam",
+      "text": "Please don't treat the two candidates as separate decisions; wait for the final choice."
+    },
+    {
+      "finalized_after_ms": 20000,
+      "sequence": 5,
+      "speaker": "Reviewer",
+      "text": "The operating log template is unrelated to the confirmed details of the inventory replenishment approval flow work."
+    },
+    {
+      "finalized_after_ms": 24000,
+      "sequence": 6,
+      "speaker": "Moderator",
+      "text": "The external announcement draft is unrelated to the confirmed details of the inventory replenishment approval flow work."
+    },
+    {
+      "finalized_after_ms": 28000,
+      "sequence": 7,
+      "speaker": null,
+      "text": "The equipment return list is unrelated to the confirmed details of the inventory replenishment approval flow work."
+    },
+    {
+      "finalized_after_ms": 32000,
+      "sequence": 8,
+      "speaker": "Moderator",
+      "text": "The vacation handover is unrelated to the confirmed details of the inventory replenishment approval flow work."
+    },
+    {
+      "finalized_after_ms": 36000,
+      "sequence": 9,
+      "speaker": "Reviewer",
+      "text": "Last week's inquiry categorization is unrelated to the confirmed details of the inventory replenishment approval flow work."
+    },
+    {
+      "finalized_after_ms": 40000,
+      "sequence": 10,
+      "speaker": null,
+      "text": "The separate training schedule is unrelated to the confirmed details of the inventory replenishment approval flow work."
+    },
+    {
+      "finalized_after_ms": 44000,
+      "sequence": 11,
+      "speaker": "Reviewer",
+      "text": "The meeting room reservation is unrelated to the confirmed details of the inventory replenishment approval flow work."
+    },
+    {
+      "finalized_after_ms": 48000,
+      "sequence": 12,
+      "speaker": "Moderator",
+      "text": "The draft budget for next quarter is unrelated to the confirmed details of the inventory replenishment approval flow work."
+    },
+    {
+      "finalized_after_ms": 52000,
+      "sequence": 13,
+      "speaker": null,
+      "text": "The operating log template is unrelated to the confirmed details of the inventory replenishment approval flow work."
+    },
+    {
+      "finalized_after_ms": 56000,
+      "sequence": 14,
+      "speaker": "Moderator",
+      "text": "The external announcement draft is unrelated to the confirmed details of the inventory replenishment approval flow work."
+    },
+    {
+      "finalized_after_ms": 60000,
+      "sequence": 15,
+      "speaker": "Reviewer",
+      "text": "The equipment return list is unrelated to the confirmed details of the inventory replenishment approval flow work."
+    },
+    {
+      "finalized_after_ms": 64000,
+      "sequence": 16,
+      "speaker": null,
+      "text": "I'm adding a condition to the previously confirmed details. Garam is responsible. I will prepare the inventory replenishment approval flow checklist by October 13. The existing details remain unchanged, and Garam will add a review step to the checklist only if external confirmation is delayed."
+    }
+  ]
+}

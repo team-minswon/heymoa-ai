@@ -9,15 +9,15 @@ import pytest
 from heymoa.application.dto.project_analysis.input import ApprovedReferenceDto
 from heymoa.application.dto.project_knowledge import KnowledgeItemsDto, KnowledgeItemsReadDto
 from heymoa.application.identifiers.tsid import Tsid
-from heymoa.application.interfaces.project_knowledge import ProjectKnowledge
+from heymoa.application.interfaces.knowledge.project_knowledge import ProjectKnowledge
 from heymoa.application.services.chat.chat_references import ProposalHandle
 from heymoa.application.services.chat.turn_context import TurnScopedContext
-from heymoa.domain.value_objects.proposal import ProposalKind
+from heymoa.domain.value_objects.proposals.proposal import ProposalKind
 from heymoa.infrastructure.agent.chatbot.context.retrievers.turn_map import TurnMap
-from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.tools.transcripts import build_transcripts_search
+from heymoa.infrastructure.turn_context import AgentContext
 from tests.factories.chat import context
-from tests.factories.policies import RENDERING, tool_deps
+from tests.factories.policies import PHRASES, RENDERING, tool_deps
 from tests.unit.infrastructure.agent.chatbot.test_sequential_source_reads import (
     _Knowledge,
     _Probe,
@@ -57,7 +57,7 @@ async def _read(kind: str, ctx: AgentContext, gate: _Gate) -> str:
         return (await _open(ctx, label)).text
     if kind == "approved":
         sections = await TurnMap(
-            RENDERING, cast(ProjectKnowledge, _Knowledge(gate))
+            RENDERING, cast(ProjectKnowledge, _Knowledge(gate)), PHRASES
         ).build_sections(ctx)
         return sections["knowledge"]
     first = _hit(FIRST)
@@ -141,9 +141,9 @@ async def test_초기_승인_목록은_선택_프로젝트별_항목과_업무_�
                 page=replace(value.page, items=(item,)),
             )
 
-    sections = await TurnMap(RENDERING, cast(ProjectKnowledge, OrderedKnowledge())).build_sections(
-        ctx
-    )
+    sections = await TurnMap(
+        RENDERING, cast(ProjectKnowledge, OrderedKnowledge()), PHRASES
+    ).build_sections(ctx)
     body = sections["knowledge"]
     handles = [ctx.references.items.item_at(f"K{number}") for number in range(1, 5)]
     assert (

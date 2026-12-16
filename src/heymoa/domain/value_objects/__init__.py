@@ -1,5 +1,5 @@
-from heymoa.domain.value_objects.change import CitationRole, DropReason, Operation
-from heymoa.domain.value_objects.proposal import (
+from heymoa.domain.value_objects.proposals.change import CitationRole, DropReason, Operation
+from heymoa.domain.value_objects.proposals.proposal import (
     CloseReason,
     ProposalKind,
     ProposalStatus,

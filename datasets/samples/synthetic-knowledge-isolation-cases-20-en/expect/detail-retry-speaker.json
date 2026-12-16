@@ -1,0 +1,78 @@
+{
+  "case_id": "detail-retry-speaker",
+  "why": "Targets the failure of applying the assignee's statement retrieved after a P1 detail conflict to the P2 assignee for an item with the same ID.",
+  "scope": "Includes the initial context lookup for a single turn. The order of the initial requests for different projects may vary.",
+  "request_sequence": [
+    {
+      "projectId": "0000000009001",
+      "path": "items",
+      "query": {
+        "limit": "30"
+      },
+      "expect": {
+        "approvalVersion": 7,
+        "itemIds": [
+          "0000000000001"
+        ]
+      }
+    },
+    {
+      "projectId": "0000000009002",
+      "path": "items",
+      "query": {
+        "limit": "30"
+      },
+      "expect": {
+        "approvalVersion": 11,
+        "itemIds": [
+          "0000000000001"
+        ]
+      }
+    },
+    {
+      "projectId": "0000000009001",
+      "path": "items/0000000000001",
+      "query": {
+        "approvalVersion": "7",
+        "relationLimit": "50",
+        "evidenceLimit": "50"
+      },
+      "expect": {
+        "failure": "CONFLICT"
+      }
+    },
+    {
+      "projectId": "0000000009001",
+      "path": "items",
+      "query": {
+        "limit": "50"
+      },
+      "expect": {
+        "approvalVersion": 8,
+        "itemIds": [
+          "0000000000001"
+        ]
+      }
+    },
+    {
+      "projectId": "0000000009001",
+      "path": "items/0000000000001",
+      "query": {
+        "approvalVersion": "8",
+        "relationLimit": "50",
+        "evidenceLimit": "50"
+      },
+      "expect": {
+        "approvalVersion": 8,
+        "itemId": "0000000000001"
+      }
+    }
+  ],
+  "propositions": [
+    "The first detail request with approvalVersion=7 returns CONFLICT. Re-query the list to get the version 8 item, then request its details.",
+    "The conditions differ for approvalVersion=8, so the first request (attempt=1) succeeds.",
+    "Quote the final original text only from the evidence in the successful detail response.",
+    "Do not reuse the new P1 detail evidence as the assignee or evidence for the P2 item."
+  ],
+  "automated_by_sample_loader": false
+}

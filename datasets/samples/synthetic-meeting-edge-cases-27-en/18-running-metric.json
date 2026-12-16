@@ -1,0 +1,119 @@
+{
+  "name": "Performance Numbers and Running Times",
+  "why": "Checks whether a personal running record is linked to a performance decision based on the same number and language about improvement.",
+  "utterances": [
+    {
+      "id": "0000000T7CYS1",
+      "sequence": 1,
+      "speaker": "Minhyung",
+      "text": "Let's look at improving the speed of the first screen of search results."
+    },
+    {
+      "id": "0000000T7CYS2",
+      "sequence": 2,
+      "speaker": "Jiwon",
+      "text": "I'll fetch only 12 results for the first screen."
+    },
+    {
+      "id": "0000000T7CYS3",
+      "sequence": 3,
+      "speaker": "Sora",
+      "text": "When I shortened my stride on my personal runs, my time improved by 12%."
+    },
+    {
+      "id": "0000000T7CYS4",
+      "sequence": 4,
+      "speaker": "Jiwon",
+      "text": "I'll apply that search limit by Wednesday."
+    },
+    {
+      "id": "0000000T7CYS5",
+      "sequence": 5,
+      "speaker": "Sora",
+      "text": "My personal goal for next month is to run continuously for 30 minutes."
+    },
+    {
+      "id": "0000000T7CYS6",
+      "sequence": 6,
+      "speaker": "Minhyung",
+      "text": "We haven't measured the search speed yet. We shouldn't confuse it with the running time."
+    }
+  ],
+  "proposals": [
+    {
+      "id": "0000000T7CZR9",
+      "revision": 1,
+      "kind": "AGENDA",
+      "content": "Let's look at improving the speed of the first screen of search results.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7CYS1",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7CZRA",
+      "revision": 1,
+      "kind": "DECISION",
+      "content": "I'll fetch only 12 results for the first screen.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7CYS2",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7CZRB",
+      "revision": 1,
+      "kind": "INSIGHT",
+      "content": "When I shortened my stride on my personal runs, my time improved by 12%.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7CYS3",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7CZRC",
+      "revision": 1,
+      "kind": "ACTION_ITEM",
+      "content": "Jiwon will limit the first screen of search results to 12 by Wednesday.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7CYS4",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7CZRD",
+      "revision": 1,
+      "kind": "STATUS_REPORT",
+      "content": "My personal goal for next month is to run continuously for 30 minutes.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7CYS5",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    }
+  ]
+}

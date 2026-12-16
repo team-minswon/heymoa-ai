@@ -7,7 +7,7 @@ from typing import Literal
 import pytest
 
 from heymoa.application.dto.notes import NoteSnapshotDto, SpokenLineDto
-from heymoa.application.interfaces.context import ContextSource
+from heymoa.application.interfaces.chat.context import ContextSource
 from heymoa.application.services.chat.turn_context import TurnScopedContext, TurnScopedContexts
 from heymoa.domain.exceptions import ContextUnavailableError
 from tests.doubles.ports import Sources

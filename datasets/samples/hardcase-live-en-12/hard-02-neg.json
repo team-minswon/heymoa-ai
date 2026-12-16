@@ -1,0 +1,63 @@
+{
+  "dataset": "hardcase-live-ko",
+  "meeting_type": "synthetic_team_meeting",
+  "participants": [
+    "Moderator",
+    "Narae",
+    "Reviewer",
+    "Daon",
+    "Seorin"
+  ],
+  "session_id": "hard-02-neg",
+  "speaker_state": "NAMED",
+  "utterances": [
+    {
+      "sequence": 1,
+      "speaker": "Moderator",
+      "text": "Let's look at the delivery dispatch issue.",
+      "finalized_after_ms": 4000
+    },
+    {
+      "sequence": 2,
+      "speaker": "Reviewer",
+      "text": "For example, let's say the control team enters it manually on weekends when dispatching isn't available.",
+      "finalized_after_ms": 8000
+    },
+    {
+      "sequence": 3,
+      "speaker": "Daon",
+      "text": "If we deploy at dawn, there might be no one available to respond.",
+      "finalized_after_ms": 12000
+    },
+    {
+      "sequence": 4,
+      "speaker": "Seorin",
+      "text": "Sales told me that customers are having a lot of trouble.",
+      "finalized_after_ms": 16000
+    },
+    {
+      "sequence": 5,
+      "speaker": "Moderator",
+      "text": "Would it be okay to assign one more person?",
+      "finalized_after_ms": 20000
+    },
+    {
+      "sequence": 6,
+      "speaker": "Narae",
+      "text": "Um, so, that's...",
+      "finalized_after_ms": 24000
+    },
+    {
+      "sequence": 7,
+      "speaker": "Reviewer",
+      "text": "Now we'll move on to the next topic.",
+      "finalized_after_ms": 28000
+    },
+    {
+      "sequence": 8,
+      "speaker": "Daon",
+      "text": "We decided not to make that checklist.",
+      "finalized_after_ms": 32000
+    }
+  ]
+}

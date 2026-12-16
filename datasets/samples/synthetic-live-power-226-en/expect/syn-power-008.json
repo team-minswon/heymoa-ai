@@ -1,0 +1,137 @@
+{
+  "coverage": [
+    "power-paired-correctness",
+    "issue",
+    "update",
+    "numeric-boundary",
+    "single-batch"
+  ],
+  "events": [
+    {
+      "at_sequence": 2,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 2
+        }
+      ],
+      "kind": "ISSUE",
+      "must_mention": [
+        "overnight notification delivery processing",
+        "11 items",
+        "unprocessed"
+      ],
+      "must_not_mention": [],
+      "operation": "CREATE",
+      "proposal_id": "0000000000008"
+    },
+    {
+      "at_sequence": 3,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 3
+        }
+      ],
+      "kind": "DECISION",
+      "must_mention": [
+        "overnight notification delivery processing",
+        "88%",
+        "or higher"
+      ],
+      "must_not_mention": [
+        "87%"
+      ],
+      "operation": "CREATE",
+      "proposal_id": "0000000000083"
+    },
+    {
+      "at_sequence": 4,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 4
+        },
+        {
+          "role": "REFERENCES",
+          "sequence": 3
+        }
+      ],
+      "kind": "DECISION",
+      "must_mention": [
+        "overnight notification delivery processing",
+        "88%",
+        "or higher"
+      ],
+      "must_not_mention": [
+        "87%"
+      ],
+      "operation": "REAFFIRM",
+      "proposal_id": "0000000000083"
+    },
+    {
+      "at_sequence": 6,
+      "citations": [
+        {
+          "role": "CONDITIONS",
+          "sequence": 6
+        },
+        {
+          "role": "REFERENCES",
+          "sequence": 2
+        }
+      ],
+      "kind": "ISSUE",
+      "must_mention": [
+        "overnight notification delivery processing",
+        "11 items",
+        "unprocessed",
+        "overnight notification delivery processing",
+        "add a cause classification only if unprocessed items are found again"
+      ],
+      "must_not_mention": [],
+      "operation": "AMEND",
+      "proposal_id": "0000000000008"
+    }
+  ],
+  "final": [
+    {
+      "close_reason": null,
+      "kind": "ISSUE",
+      "must_mention": [
+        "overnight notification delivery processing",
+        "11 items",
+        "unprocessed",
+        "overnight notification delivery processing",
+        "add a cause classification only if unprocessed items are found again"
+      ],
+      "must_not_mention": [],
+      "proposal_id": "0000000000008",
+      "status": "OPEN"
+    },
+    {
+      "close_reason": null,
+      "kind": "DECISION",
+      "must_mention": [
+        "overnight notification delivery processing",
+        "88%",
+        "or higher"
+      ],
+      "must_not_mention": [
+        "87%"
+      ],
+      "proposal_id": "0000000000083",
+      "status": "OPEN"
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 1,
+      "reject_unexpected": true,
+      "rule": "Do not turn other agenda items into propositions or transfer their subject, figures, or status to another proposition.",
+      "to_sequence": 6
+    }
+  ],
+  "session_id": "syn-power-008",
+  "why": "Measures the independent paired correctness of UPDATE and ISSUE in a numeric-boundary context."
+}

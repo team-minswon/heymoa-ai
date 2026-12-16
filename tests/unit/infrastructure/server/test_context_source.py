@@ -17,7 +17,6 @@ import pytest
 from heymoa.application.dto.notes import MeetingStatus
 from heymoa.domain.exceptions import ContextUnavailableError
 from heymoa.infrastructure.policies.loading import load_policies
-from heymoa.infrastructure.server import INTERNAL_TOKEN_HEADER
 from heymoa.infrastructure.server.context_source import HttpContextSource
 
 TOKEN = "internal-token"  # noqa: S105
@@ -61,7 +60,7 @@ def _source(handler: Handler, *, retry: bool = False) -> HttpContextSource:
     policy = load_policies().server_reads.model_copy(
         update={"initial_backoff_seconds": 0, "max_backoff_seconds": 0}
     )
-    return HttpContextSource(http, TOKEN, policy if retry else None)
+    return HttpContextSource(http, policy if retry else None)
 
 
 def _replying(
@@ -74,14 +73,6 @@ def _replying(
         return httpx.Response(status, json=body)
 
     return _source(handler), seen
-
-
-async def test_노트_조회에_내부_토큰_헤더가_실린다() -> None:
-    source, seen = _replying(NOTE_CONTEXT)
-
-    await source.note(NOTE_ID)
-
-    assert seen[0].headers[INTERNAL_TOKEN_HEADER] == TOKEN
 
 
 async def test_노트_조회_경로가_계약과_같다() -> None:

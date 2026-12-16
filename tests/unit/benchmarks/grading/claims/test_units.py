@@ -9,7 +9,7 @@ from benchmarks.live.subjects import live_statements
 from benchmarks.project.cases import read_relation_case
 from benchmarks.project.claims import project_relation_units
 from heymoa.application.dto.live import ChangeDto, LiveSnapshotDto
-from heymoa.domain.value_objects.proposal import ProposalKind
+from heymoa.domain.value_objects.proposals.proposal import ProposalKind
 from tests.paths import DATASETS
 from tests.unit.benchmarks.live.scripted import (
     ScriptedClassifier,

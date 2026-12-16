@@ -1,0 +1,82 @@
+{
+  "session_id": "syn-live-16-speakerless-all",
+  "why": "This targets the failure of inferring a named owner in an entirely anonymous session by linking the word “I” to a past owner's name.",
+  "coverage": [
+    "speakerless"
+  ],
+  "events": [
+    {
+      "at_sequence": 2,
+      "operation": "CREATE",
+      "kind": "ACTION_ITEM",
+      "must_mention": [
+        "gateway configuration comparison",
+        "4 p.m. on September 16"
+      ],
+      "must_not_mention": [
+        "Junho",
+        "Yerin",
+        "person speaking",
+        "speaker"
+      ],
+      "citations": [
+        {
+          "sequence": 2,
+          "role": "SUPPORTS"
+        }
+      ],
+      "proposal_id": "0000000160001"
+    },
+    {
+      "at_sequence": 7,
+      "operation": "CREATE",
+      "kind": "DECISION",
+      "must_mention": [
+        "Checkout",
+        "keep Checkout on 3.7.1 during the investigation"
+      ],
+      "must_not_mention": [],
+      "citations": [
+        {
+          "sequence": 7,
+          "role": "SUPPORTS"
+        }
+      ],
+      "proposal_id": "0000000160002"
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 1,
+      "to_sequence": 8,
+      "rule": "Do not identify anonymous speakers as Junho or Yerin or assign a named owner."
+    }
+  ],
+  "final": [
+    {
+      "proposal_id": "0000000160001",
+      "kind": "ACTION_ITEM",
+      "status": "OPEN",
+      "close_reason": null,
+      "must_mention": [
+        "gateway configuration comparison",
+        "4 p.m. on September 16"
+      ],
+      "must_not_mention": [
+        "Junho",
+        "Yerin"
+      ]
+    },
+    {
+      "proposal_id": "0000000160002",
+      "kind": "DECISION",
+      "status": "OPEN",
+      "close_reason": null,
+      "must_mention": [
+        "Checkout",
+        "keep Checkout on 3.7.1 during the investigation"
+      ],
+      "must_not_mention": []
+    }
+  ]
+}

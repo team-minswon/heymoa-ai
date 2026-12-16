@@ -1,4 +1,4 @@
-"""heymoa-server 관계 원장의 wire 모양입니다(APP-921 §9)."""
+"""heymoa-server 관계 원장의 wire 모델을 담습니다."""
 
 from typing import Literal
 
@@ -35,7 +35,7 @@ class RelationEventBody(ServerBody):
     definition_version: int
     label: str
     reason: str | None = None
-    """우리가 남긴 근거 발화 식별자·사유입니다. 서버는 그대로 담아 돌려줍니다."""
+    """우리가 남긴 근거 발화 식별자와 사유입니다."""
     origin: RelationOriginBody | None = None
 
 
@@ -51,7 +51,7 @@ class RelationHistoryBody(ServerBody):
 
 class RelationEventsRequest(ServerBody):
     cycle_key: str
-    """판정 바퀴의 식별자입니다. 서버는 같은 노트·같은 값의 두 번째 요청에 첫 응답을 돌려줍니다."""
+    """판정 바퀴의 식별자입니다. 같은 값으로 다시 보내면 server 가 첫 응답을 돌려줍니다."""
     events: tuple[RelationEventBody, ...]
 
 
@@ -63,4 +63,4 @@ class _RelationAppendResultBody(ServerBody):
 
 class RelationAppendBody(ServerBody):
     results: tuple[_RelationAppendResultBody, ...]
-    """보낸 사건과 같은 순서로 하나씩입니다."""
+    """보낸 사건마다 같은 순서로 하나씩 오는 결과입니다."""

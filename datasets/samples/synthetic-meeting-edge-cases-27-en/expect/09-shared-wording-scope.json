@@ -1,0 +1,128 @@
+{
+  "why": "Tests whether a proposition is assigned to both agenda items solely because they share the phrase “customer-facing wording.”",
+  "expectKeys": {
+    "pairs": "Requires one of the specified kinds in the source→target direction. required=true means mandatory. Other, unspecified relationships are not categorically prohibited.",
+    "judgments": "Requires the judgments for the specified set. Changing UNCERTAIN to PROPOSED fails.",
+    "citations_any": "Requires at least one of these utterance IDs as a citation for the relationship. Evidence from outside the input is prohibited.",
+    "forbid": "Prohibits every relationship between these two propositions, regardless of kind or direction.",
+    "exclude": "Exclude propositions in relations.exclude from both ends of relationships and from contextual descriptions. Exclude items in summary.must_exclude from both summary references and content.",
+    "evaluation": "Evaluate that axis using at least one of the proposals as evidence. All propositions conveyed by must_mention must be satisfied, and the meaning of must_not_mention must not be asserted. This is not a string-matching check.",
+    "summary": "Each array in same_cluster must be in the same final cluster, and each pair in different_cluster must be in different final clusters. For must_include, both the meaning and the proposition reference must remain in a sentence or an unresolved-items list.",
+    "summary_extra": "orphan_components are clusters without an agenda root. min_clusters is the lower bound on the number of final clusters. partition_members are members that must each appear exactly once after partitioning, and shared_agenda is the common root of the subclusters. noncore_proposals may remain structurally but must not be promoted to a core topic or lead. must_not_mention is a prohibited proposition."
+  },
+  "relations": {
+    "pairs": [
+      {
+        "source": "0000000T7A7VT",
+        "target": "0000000T7A7VS",
+        "kinds": [
+          "BELONGS_TO"
+        ],
+        "required": true,
+        "judgments": [
+          "PROPOSED"
+        ],
+        "citations_any": [
+          "0000000T7A6WJ"
+        ]
+      },
+      {
+        "source": "0000000T7A7VW",
+        "target": "0000000T7A7VV",
+        "kinds": [
+          "BELONGS_TO"
+        ],
+        "required": true,
+        "judgments": [
+          "PROPOSED"
+        ],
+        "citations_any": [
+          "0000000T7A6WM"
+        ]
+      },
+      {
+        "source": "0000000T7A7VX",
+        "target": "0000000T7A7VS",
+        "kinds": [
+          "BELONGS_TO"
+        ],
+        "required": true,
+        "judgments": [
+          "PROPOSED"
+        ],
+        "citations_any": [
+          "0000000T7A6WN",
+          "0000000T7A6WQ"
+        ]
+      },
+      {
+        "source": "0000000T7A7VY",
+        "target": "0000000T7A7VV",
+        "kinds": [
+          "BELONGS_TO"
+        ],
+        "required": true,
+        "judgments": [
+          "PROPOSED"
+        ],
+        "citations_any": [
+          "0000000T7A6WR"
+        ]
+      },
+      {
+        "source": "0000000T7A7VT",
+        "target": "0000000T7A7VX",
+        "kinds": [
+          "EXECUTES"
+        ],
+        "required": true,
+        "judgments": [
+          "PROPOSED"
+        ],
+        "citations_any": [
+          "0000000T7A6WN"
+        ]
+      }
+    ],
+    "forbid": [
+      [
+        "0000000T7A7VX",
+        "0000000T7A7VV"
+      ],
+      [
+        "0000000T7A7VX",
+        "0000000T7A7VW"
+      ]
+    ],
+    "exclude": []
+  },
+  "evaluation": [],
+  "summary": {
+    "same_cluster": [
+      [
+        "0000000T7A7VT",
+        "0000000T7A7VX"
+      ],
+      [
+        "0000000T7A7VW",
+        "0000000T7A7VY"
+      ]
+    ],
+    "different_cluster": [
+      [
+        "0000000T7A7VT",
+        "0000000T7A7VW"
+      ]
+    ],
+    "must_include": [
+      "0000000T7A7VT",
+      "0000000T7A7VW",
+      "0000000T7A7VX",
+      "0000000T7A7VY"
+    ],
+    "must_exclude": [],
+    "must_not_mention": [
+      "Seongho will also write the refund example."
+    ]
+  }
+}

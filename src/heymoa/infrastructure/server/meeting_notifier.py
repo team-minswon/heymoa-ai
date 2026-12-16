@@ -9,10 +9,10 @@ from heymoa.application.policies.callback import CallbackTarget
 from heymoa.infrastructure.server import INTERNAL_TOKEN_HEADER
 from heymoa.infrastructure.server.callback_rejection import (
     close_on_final_rejection,
-    error_code,
     is_retryable_conflict,
 )
-from heymoa.infrastructure.server.schemas.meeting_callback import MeetingAnalysisCallback
+from heymoa.infrastructure.server.schemas.envelope import error_code
+from heymoa.infrastructure.server.schemas.meeting.callback import MeetingAnalysisCallback
 
 __all__ = ["HttpMeetingResultNotifier"]
 
@@ -25,7 +25,12 @@ class HttpMeetingResultNotifier(MeetingResultNotifier):
         client: httpx.AsyncClient,
         report_conflict: Callable[[str, str | None], None] = lambda _status, _code: None,
     ) -> None:
-        """`report_conflict` 는 server 가 보관 사실과 어긋난다며(409) 받지 않은 콜백의 상태와 오류 코드를 관측에 넘깁니다."""
+        """회의 분석 callback 을 보내는 어댑터를 만듭니다.
+
+        Args:
+            client: 내부 API 클라이언트입니다.
+            report_conflict: server 가 409 로 받지 않은 callback 의 상태와 오류 코드를 받습니다.
+        """
         self._client = client
         self._report_conflict = report_conflict
 
@@ -45,7 +50,6 @@ class HttpMeetingResultNotifier(MeetingResultNotifier):
         response = await self._client.send(request, follow_redirects=False)
         ids = f"run_id={run.run_id} note_id={run.note_id}"
         if response.status_code == httpx.codes.CONFLICT and not is_retryable_conflict(response):
-            # 정해진 영역과 다르거나 이미 거절한 요청입니다. 다시 보내도 같고 그 요청은 server 에서 굳습니다.
             code = error_code(response)
             logger.warning(
                 "회의 분석 콜백이 보관 사실과 어긋나 server 가 받지 않았습니다: %s status=%s code=%s",

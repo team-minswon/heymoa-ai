@@ -54,7 +54,7 @@ async def test_한_대기자_취소는_다른_대기자의_같은_요약_읽기�
     async with httpx.AsyncClient(
         base_url="http://server", transport=httpx.MockTransport(handle)
     ) as client:
-        scoped = TurnScopedContext(HttpContextSource(client, "token"), asyncio.Semaphore(1))
+        scoped = TurnScopedContext(HttpContextSource(client), asyncio.Semaphore(1))
         first = asyncio.create_task(scoped.read_summary(NOTE_ID, turn()))
         second = asyncio.create_task(scoped.read_summary(NOTE_ID, turn()))
         try:
@@ -92,7 +92,7 @@ async def test_턴을_닫으면_실행_중인_요약_HTTP도_취소한다() -> N
     async with httpx.AsyncClient(
         base_url="http://server", transport=httpx.MockTransport(handle)
     ) as client:
-        scoped = TurnScopedContext(HttpContextSource(client, "token"), asyncio.Semaphore(1))
+        scoped = TurnScopedContext(HttpContextSource(client), asyncio.Semaphore(1))
         pending = asyncio.create_task(scoped.read_summary(NOTE_ID, turn()))
         try:
             async with asyncio.timeout(5):

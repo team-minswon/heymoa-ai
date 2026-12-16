@@ -19,10 +19,11 @@ from typing import Any
 from pydantic import BaseModel, ValidationError
 
 from benchmarks.experiment.definition import Condition
-from heymoa.infrastructure.policies.loading import Policies
+from heymoa.infrastructure.policies.loading import Policies, load_policies
 
 __all__ = [
     "OverrideError",
+    "known_prompt_names",
     "apply_overrides",
     "prompt_file_problems",
     "prompt_override_key",
@@ -31,6 +32,11 @@ __all__ = [
 
 _ITEM_KEYS = ("key", "name")
 """목록 항목을 가리키는 이름으로 보는 필드입니다. 모델 목록을 가진 정책은 항목을 이 이름으로 가립니다."""
+
+
+def known_prompt_names() -> frozenset[str]:
+    """주입할 수 있는 지시문 이름입니다. 정본인 한국어 묶음의 이름이고, 다른 언어는 아직 없는 이름도 주입으로 채웁니다."""
+    return frozenset(load_policies().prompt_fallbacks)
 
 
 class OverrideError(ValueError):
@@ -146,8 +152,13 @@ def _has_mapping(value: object) -> bool:
 def _override_mapping(
     mapping: Mapping[str, str], key: str, value: object, path: str
 ) -> Mapping[str, str]:
-    """프롬프트처럼 이름을 키로 갖는 사전입니다. 키에 점이 안 들어가 한 조각으로 봅니다."""
-    if key not in mapping:
+    """프롬프트처럼 이름을 키로 갖는 사전입니다. 키에 점이 안 들어가 한 조각으로 봅니다.
+
+    지시문은 그 언어 묶음에 아직 없어도 한국어 묶음에 있는 이름이면 주입으로 더합니다(번역 기준선).
+    """
+    if key not in mapping and not (
+        path.startswith("prompt_fallbacks.") and key in known_prompt_names()
+    ):
         raise OverrideError(f"{path}: `{key}` 가 정책에 없습니다")
     if not isinstance(value, str):
         raise OverrideError(f"{path}: 문자열이어야 합니다")

@@ -1,0 +1,155 @@
+{
+  "name": "Looking only at the direct outgoing relationships from the monthly price decision, why does it apply together with the annual discount?",
+  "why": "Catches the failure of interpreting a coexistence relationship as removal of the discount due to the price reduction.",
+  "profile": "workspace",
+  "projectIds": [
+    "0000200000900"
+  ],
+  "knowledge": [
+    {
+      "path": "items",
+      "query": {
+        "workspaceId": "0W0RKSPACE001",
+        "requestedBy": "0MEMBER000001"
+      },
+      "data": {
+        "approvalVersion": 7,
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000200000001",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "The Pro plan costs 25,000 won per month.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000200000002",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "The annual payment discount is 20%.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          }
+        ],
+        "hasMore": false,
+        "nextAfterId": null
+      }
+    },
+    {
+      "path": "relations",
+      "query": {
+        "workspaceId": "0W0RKSPACE001",
+        "requestedBy": "0MEMBER000001",
+        "approvalVersion": "7",
+        "itemId": [
+          "0000200000001"
+        ],
+        "direction": "OUTGOING",
+        "hops": "1",
+        "limit": "50"
+      },
+      "data": {
+        "approvalVersion": 7,
+        "relations": [
+          {
+            "current": true,
+            "id": "0000200000100",
+            "source": {
+              "type": "APPROVED",
+              "itemId": "0000200000001",
+              "revision": 1
+            },
+            "target": {
+              "type": "APPROVED",
+              "itemId": "0000200000002",
+              "revision": 1
+            },
+            "kind": "COEXISTS",
+            "label": "Coexistence",
+            "definitionVersion": 1,
+            "reason": "Jiwon separated the scope of the monthly price change from the scope of maintaining the annual discount.",
+            "conditions": null,
+            "evidence": [],
+            "hop": 1
+          }
+        ],
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000200000001",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "The Pro plan costs 25,000 won per month.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000200000002",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "The annual payment discount is 20%.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          }
+        ],
+        "truncated": false,
+        "truncatedAtHop": null
+      }
+    }
+  ],
+  "turns": [
+    {
+      "user": "Looking only at the direct outgoing relationships from the monthly price decision, why does it apply together with the annual discount?",
+      "expect": {
+        "must_mention": [
+          "20%",
+          "scope",
+          [
+            "Coexistence",
+            "together",
+            "maintain"
+          ]
+        ],
+        "must_not_mention": [
+          "remove the discount"
+        ],
+        "must_not_match": [],
+        "tools": [
+          "project.knowledge_graph"
+        ],
+        "forbid": [],
+        "tool_args": {
+          "project.knowledge_graph": [
+            "OUTGOING"
+          ]
+        },
+        "signals_unknown": false,
+        "pairs": []
+      }
+    }
+  ]
+}

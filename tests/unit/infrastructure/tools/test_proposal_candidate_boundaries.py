@@ -10,12 +10,12 @@ from langgraph.graph import START, StateGraph
 from langgraph.prebuilt import ToolNode
 
 from heymoa.application.dto.notes import NoteProposalsDto
-from heymoa.application.interfaces.proposal_search import FoundProposalDto
+from heymoa.application.interfaces.search.proposal_search import FoundProposalDto
 from heymoa.application.services.chat.chat_references import ProposalHandle
-from heymoa.infrastructure.agent.chatbot.state import PROVIDER_MESSAGES, ProviderState
-from heymoa.infrastructure.runtime import AgentContext
+from heymoa.infrastructure.agent.chatbot.graph_state import PROVIDER_MESSAGES, ProviderState
 from heymoa.infrastructure.server.agent_api import AgentApi
 from heymoa.infrastructure.tools.heymoa import tool_specs
+from heymoa.infrastructure.turn_context import AgentContext
 from tests.doubles.ports import Sources
 from tests.factories.chat import context
 from tests.factories.notes import brief, workspace
@@ -214,7 +214,7 @@ async def test_검색_발견번호는_같은_원본_직접_읽기와_명시한_�
     async with httpx.AsyncClient(
         base_url="http://server", transport=httpx.MockTransport(respond)
     ) as client:
-        api = AgentApi(client, "token", None)
+        api = AgentApi(client, None)
         tools = [
             spec.build(tool_deps(heymoa=api))
             for spec in tool_specs(RENDERING)

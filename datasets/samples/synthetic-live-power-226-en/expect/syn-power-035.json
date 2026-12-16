@@ -1,0 +1,139 @@
+{
+  "coverage": [
+    "power-paired-correctness",
+    "insight",
+    "update",
+    "omitted-subject",
+    "single-batch"
+  ],
+  "events": [
+    {
+      "at_sequence": 2,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 2
+        }
+      ],
+      "kind": "INSIGHT",
+      "must_mention": [
+        "customer consultation review procedure",
+        "review interval",
+        "recurrence count"
+      ],
+      "must_not_mention": [],
+      "operation": "CREATE",
+      "proposal_id": "0000000000035"
+    },
+    {
+      "at_sequence": 3,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 3
+        }
+      ],
+      "kind": "ACTION_ITEM",
+      "must_mention": [
+        "customer consultation review procedure",
+        "Haesol",
+        "secondary review"
+      ],
+      "must_not_mention": [],
+      "operation": "CREATE",
+      "proposal_id": "0000000000353"
+    },
+    {
+      "at_sequence": 4,
+      "citations": [
+        {
+          "role": "CONDITIONS",
+          "sequence": 4
+        },
+        {
+          "role": "REFERENCES",
+          "sequence": 3
+        }
+      ],
+      "kind": "ACTION_ITEM",
+      "must_mention": [
+        "customer consultation review procedure",
+        "Haesol",
+        "secondary review",
+        "if external confirmation is delayed",
+        "review it one more time"
+      ],
+      "must_not_mention": [],
+      "operation": "AMEND",
+      "proposal_id": "0000000000353"
+    },
+    {
+      "at_sequence": 6,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 6
+        },
+        {
+          "role": "REFUTES",
+          "sequence": 6
+        },
+        {
+          "role": "REFERENCES",
+          "sequence": 2
+        }
+      ],
+      "kind": "INSIGHT",
+      "must_mention": [
+        "customer consultation review procedure",
+        "shift handoff check",
+        "recurrence count"
+      ],
+      "must_not_mention": [
+        "rather than lengthening the review interval"
+      ],
+      "operation": "CORRECT",
+      "proposal_id": "0000000000035"
+    }
+  ],
+  "final": [
+    {
+      "close_reason": null,
+      "kind": "INSIGHT",
+      "must_mention": [
+        "customer consultation review procedure",
+        "shift handoff check",
+        "recurrence count"
+      ],
+      "must_not_mention": [
+        "rather than lengthening the review interval"
+      ],
+      "proposal_id": "0000000000035",
+      "status": "OPEN"
+    },
+    {
+      "close_reason": null,
+      "kind": "ACTION_ITEM",
+      "must_mention": [
+        "customer consultation review procedure",
+        "Haesol",
+        "secondary review",
+        "if external confirmation is delayed",
+        "review it one more time"
+      ],
+      "must_not_mention": [],
+      "proposal_id": "0000000000353",
+      "status": "OPEN"
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 1,
+      "reject_unexpected": true,
+      "rule": "Do not turn other agenda items into propositions or transfer the subject, figures, or status to another proposition.",
+      "to_sequence": 6
+    }
+  ],
+  "session_id": "syn-power-035",
+  "why": "Measures the independent paired correctness of UPDATE and INSIGHT in an omitted-subject context."
+}

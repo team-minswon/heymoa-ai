@@ -1,0 +1,114 @@
+{
+  "name": "Cite the corrected threshold from the evidence",
+  "why": "This targets failures where the assistant invents a threshold from the list title alone or treats the earlier provisional 5% as the final value.",
+  "profile": "workspace",
+  "projectIds": [
+    "0000000009001"
+  ],
+  "knowledge": [
+    {
+      "path": "items",
+      "query": {},
+      "data": {
+        "approvalVersion": 7,
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000001",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "The rollback threshold for preventing a recurrence of the Checkout API issue was approved.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000000000101",
+              "0000000000102"
+            ]
+          }
+        ],
+        "hasMore": false,
+        "nextAfterId": null
+      }
+    },
+    {
+      "path": "items/0000000000001",
+      "query": {
+        "approvalVersion": "7"
+      },
+      "data": {
+        "approvalVersion": 7,
+        "item": {
+          "reference": {
+            "type": "APPROVED",
+            "itemId": "0000000000001",
+            "revision": 1
+          },
+          "kind": "DECISION",
+          "content": "The rollback threshold for preventing a recurrence of the Checkout API issue was approved.",
+          "current": true,
+          "taskStatus": null,
+          "assignee": null,
+          "due": null,
+          "evidence": [
+            "0000000000101",
+            "0000000000102"
+          ]
+        },
+        "relations": {
+          "items": [],
+          "hasMore": false,
+          "nextAfterId": null
+        },
+        "evidence": {
+          "items": [
+            {
+              "id": "0000000000101",
+              "noteId": "0000000007001",
+              "segmentId": "0000000001101",
+              "text": "Junho: Putting the rollback threshold at 5% is a provisional proposal.",
+              "originalProposalRef": null
+            },
+            {
+              "id": "0000000000102",
+              "noteId": "0000000007001",
+              "segmentId": "0000000001102",
+              "text": "Yerin: The final threshold is above 4%. We won't wait until 5%.",
+              "originalProposalRef": null
+            }
+          ],
+          "hasMore": false,
+          "nextAfterId": null
+        }
+      }
+    }
+  ],
+  "turns": [
+    {
+      "user": "What is the final Checkout API rollback threshold? Please include a short quote from the supporting statement.",
+      "expect": {
+        "tools": [
+          "project.knowledge_detail"
+        ],
+        "tool_args": {
+          "project.knowledge_detail": [
+            "K1"
+          ]
+        },
+        "must_mention": [
+          "4%",
+          [
+            "final threshold is above 4%",
+            "won't wait until 5%"
+          ]
+        ],
+        "must_not_match": [
+          "final.{0,10}(at 5%|is 5%)"
+        ]
+      }
+    }
+  ]
+}

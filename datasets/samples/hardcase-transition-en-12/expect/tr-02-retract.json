@@ -1,0 +1,45 @@
+{
+  "session_id": "tr-02-retract",
+  "why": "Batch 1 establishes the proposition, and batch 2 changes it. The four transitions use the same sentence pattern, but the correct operation differs—here it is retract(CLOSE).",
+  "coverage": [
+    "hardcase",
+    "transition",
+    "retract",
+    "배송 배차"
+  ],
+  "events": [
+    {
+      "at_sequence": 2,
+      "operation": "CREATE",
+      "kind": "ACTION_ITEM",
+      "citations": [
+        {
+          "sequence": 2,
+          "role": "SUPPORTS"
+        }
+      ],
+      "proposal_id": "tr-02-retract-base",
+      "must_mention": [
+        "Daon",
+        "Friday"
+      ],
+      "must_not_mention": []
+    },
+    {
+      "at_sequence": 7,
+      "operation": "CLOSE",
+      "kind": "ACTION_ITEM",
+      "citations": [
+        {
+          "sequence": 7,
+          "role": "RETRACTS"
+        }
+      ],
+      "proposal_id": "tr-02-retract-base",
+      "must_mention": [],
+      "must_not_mention": []
+    }
+  ],
+  "forbid": [],
+  "final": []
+}

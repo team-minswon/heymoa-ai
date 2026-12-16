@@ -15,7 +15,7 @@ from heymoa.application.dto.project_knowledge import (
 )
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.policies.knowledge_graph import KnowledgeGraphPolicy
-from heymoa.domain.value_objects.proposal import ProposalKind
+from heymoa.domain.value_objects.proposals.proposal import ProposalKind
 
 PROJECT = Tsid(100)
 VERSION = 4

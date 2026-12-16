@@ -1,0 +1,14 @@
+{
+  "case_id": "list-release-final",
+  "consumer": "For manual trace validation. The current ChatCase loader and default grader do not read this file.",
+  "turn": 1,
+  "ordered_tools": [
+    "notes.read"
+  ],
+  "source": "The second note in the injected workspace list",
+  "argument_equals": {
+    "notes.read": {
+      "note": "N2"
+    }
+  }
+}

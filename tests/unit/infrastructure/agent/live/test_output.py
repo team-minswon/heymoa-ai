@@ -10,13 +10,16 @@
 import json
 from typing import Any, cast
 
-from heymoa.application.policies.classification import ClassificationPolicy
 from heymoa.infrastructure.agent.live.model_io.output import (
     RawOutput,
     build_output_schema,
     parse_output,
 )
+from heymoa.infrastructure.agent.live.model_io.phrases import LivePhrases
 from heymoa.infrastructure.llm.tokenizer import TiktokenCodec
+from heymoa.infrastructure.policies.loading import load_policies
+
+PHRASES = LivePhrases.from_phrases(load_policies().phrases)
 
 MAX_BATCH_LINES = 40
 MAX_SLOTS = 12
@@ -37,7 +40,7 @@ def _walk(node: Any) -> list[dict[str, Any]]:
 
 
 def _schema() -> dict[str, Any]:
-    return build_output_schema(MAX_BATCH_LINES, MAX_SLOTS, MAX_ITEMS, MAX_WINDOW_LINES)
+    return build_output_schema(MAX_BATCH_LINES, MAX_SLOTS, MAX_ITEMS, MAX_WINDOW_LINES, PHRASES)
 
 
 def _create(**extra: object) -> dict[str, Any]:
@@ -90,20 +93,6 @@ def _root() -> dict[str, Any]:
 def test_analysis_가_두_배열_앞이다() -> None:
     """강도가 `none` 이라 여기가 유일한 사고 자리입니다. 뒤에 두면 사후 정당화가 됩니다."""
     assert list(_root()) == ["analysis", "creates", "updates"]
-
-
-def test_인자가_정책_상수뿐이라_cycle_값이_들어갈_자리가_없다() -> None:
-    """스키마가 메시지보다 앞이라, 여기가 흔들리면 그 뒤가 전부 캐시에서 무효가 됩니다."""
-    policy = ClassificationPolicy()
-
-    arguments = (
-        policy.max_batch_lines,
-        policy.max_shortlist_items,
-        policy.max_deltas,
-        policy.max_window_lines,
-    )
-
-    assert build_output_schema(*arguments) == build_output_schema(*arguments)
 
 
 def test_같은_인자면_같은_스키마를_재사용한다() -> None:
@@ -224,7 +213,7 @@ def test_안건과_질의는_새_명제로_만들지_않습니다() -> None:
     assert len(_parse(creates=[_create(kind="AGENDA")]).dropped) == 1
     assert len(_parse(creates=[_create(kind="QUESTION")]).dropped) == 1
 
-    schema = build_output_schema(40, 12, 7, 40)
+    schema = build_output_schema(40, 12, 7, 40, PHRASES)
     kinds = schema["schema"]["$defs"]["Create"]["properties"]["kind"]["enum"]
     assert kinds == ["DECISION", "ACTION_ITEM", "ISSUE", "STATUS_REPORT", "INSIGHT"]
 

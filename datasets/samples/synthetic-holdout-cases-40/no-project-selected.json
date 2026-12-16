@@ -34,7 +34,6 @@
         ],
         "forbid": [
           "project.knowledge_read",
-          "project.knowledge_summary",
           "project.knowledge_graph"
         ]
       }

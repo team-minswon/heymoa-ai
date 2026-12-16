@@ -28,9 +28,8 @@ def validate_discovery(discovery: MeetingDiscoveryDto) -> None:
 def validate_stored_boundary(
     discovery: MeetingDiscoveryDto, progress: LiveProgressDto | None
 ) -> None:
-    """저장해 둔 종료 경계와 discovery 가 맞나입니다. 모양은 `validate_discovery` 가 이미 봤습니다."""
+    """저장해 둔 종료 경계와 discovery 가 맞는지 봅니다."""
     boundary = progress.boundary_sequence if progress is not None else None
-    # 「안 끝남」은 잠금 밖에서 읽은 낡은 목록일 수 있어 여기서 막지 않습니다. 끝난 뒤 경계는 안 바뀝니다.
     if boundary is not None and discovery.meeting_ended and discovery.boundary_sequence != boundary:
         raise LiveContractError("discovery가 저장된 종료 경계와 다릅니다")
 

@@ -8,13 +8,13 @@ from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.graph import END, START, StateGraph
 from langgraph.types import Command
 
-from heymoa.infrastructure.agent.chatbot.providers.nodes.approval import build_approval_node
-from heymoa.infrastructure.agent.chatbot.state import (
+from heymoa.infrastructure.agent.chatbot.graph_state import (
     APPROVAL_IDS,
     APPROVALS,
     PROVIDER_MESSAGES,
     ProviderState,
 )
+from heymoa.infrastructure.agent.chatbot.providers.nodes.approval import build_approval_node
 from heymoa.infrastructure.tools.catalog import ToolCatalog
 from heymoa.infrastructure.tools.spec import ToolSpec
 

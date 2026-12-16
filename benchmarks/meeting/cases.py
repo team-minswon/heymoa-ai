@@ -29,9 +29,9 @@ from heymoa.application.dto.meeting_analysis.input import (
     SourceReadDto,
 )
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid
-from heymoa.domain.value_objects.change import CitationRole
 from heymoa.domain.value_objects.live_dispatch import ApplyStatus
-from heymoa.domain.value_objects.proposal import CloseReason, ProposalKind, ProposalStatus
+from heymoa.domain.value_objects.proposals.change import CitationRole
+from heymoa.domain.value_objects.proposals.proposal import CloseReason, ProposalKind, ProposalStatus
 
 __all__ = [
     "MeetingCase",
@@ -128,7 +128,9 @@ def to_meeting_input(raw: dict[str, Any]) -> MeetingInputDto:
         proposals=_to_proposals(raw["proposals"]),
         utterances=utterances,
         speakers=tuple(
-            MeetingSpeakerDto(s, s) for s in dict.fromkeys(u["speaker"] for u in raw["utterances"])
+            MeetingSpeakerDto(s, s)
+            for s in dict.fromkeys(u["speaker"] for u in raw["utterances"])
+            if s is not None
         ),
         analysis_date=_ANALYSIS_DATE,
         approval_version=0,

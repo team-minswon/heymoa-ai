@@ -1,0 +1,314 @@
+{
+  "dataset": "synthetic-live-meetings-22",
+  "meeting_type": "team_meeting",
+  "participants": [
+    "Minsu",
+    "Seoyeon",
+    "Doyun",
+    "Hana"
+  ],
+  "session_id": "syn-live-18-long-context-correction",
+  "speaker_state": "NAMED",
+  "utterances": [
+    {
+      "finalized_after_ms": 4000,
+      "sequence": 1,
+      "speaker": "Minsu",
+      "text": "I'll read the PayGuard experiment notes first, then move on to the search materials."
+    },
+    {
+      "finalized_after_ms": 8000,
+      "sequence": 2,
+      "speaker": "Seoyeon",
+      "text": "The PayGuard approval failure rate 2.8% was measured in the experiment sample."
+    },
+    {
+      "finalized_after_ms": 12000,
+      "sequence": 3,
+      "speaker": "Seoyeon",
+      "text": "Moving on to the search validation materials. The current list of popular queries has 120 entries."
+    },
+    {
+      "finalized_after_ms": 16000,
+      "sequence": 4,
+      "speaker": "Hana",
+      "text": "There are 18 queries that include out-of-stock products."
+    },
+    {
+      "finalized_after_ms": 20000,
+      "sequence": 5,
+      "speaker": "Doyun",
+      "text": "There are 14 price-change cases in a separate group."
+    },
+    {
+      "finalized_after_ms": 24000,
+      "sequence": 6,
+      "speaker": "Seoyeon",
+      "text": "The search index was created at 7 a.m."
+    },
+    {
+      "finalized_after_ms": 28000,
+      "sequence": 7,
+      "speaker": "Hana",
+      "text": "The left side of the comparison screen shows the previous search results."
+    },
+    {
+      "finalized_after_ms": 32000,
+      "sequence": 8,
+      "speaker": "Doyun",
+      "text": "The right side shows only results that passed the stock filter."
+    },
+    {
+      "finalized_after_ms": 36000,
+      "sequence": 9,
+      "speaker": "Seoyeon",
+      "text": "The price column is hidden in this comparison screen."
+    },
+    {
+      "finalized_after_ms": 40000,
+      "sequence": 10,
+      "speaker": "Hana",
+      "text": "The third query has a product name in two languages."
+    },
+    {
+      "finalized_after_ms": 44000,
+      "sequence": 11,
+      "speaker": "Doyun",
+      "text": "The result order for that query is the same on both screens."
+    },
+    {
+      "finalized_after_ms": 48000,
+      "sequence": 12,
+      "speaker": "Seoyeon",
+      "text": "The fourth query has one out-of-stock product."
+    },
+    {
+      "finalized_after_ms": 52000,
+      "sequence": 13,
+      "speaker": "Hana",
+      "text": "The out-of-stock label remains only on the old screen."
+    },
+    {
+      "finalized_after_ms": 56000,
+      "sequence": 14,
+      "speaker": "Doyun",
+      "text": "The search quality table is still being compiled."
+    },
+    {
+      "finalized_after_ms": 60000,
+      "sequence": 15,
+      "speaker": "Minsu",
+      "text": "Please continue explaining the materials. We're not making a separate decision right now."
+    },
+    {
+      "finalized_after_ms": 64000,
+      "sequence": 16,
+      "speaker": "Seoyeon",
+      "text": "Next is the mobile screen. On a small screen, it appears in two columns."
+    },
+    {
+      "finalized_after_ms": 68000,
+      "sequence": 17,
+      "speaker": "Hana",
+      "text": "The collapsed filter button is at the top right."
+    },
+    {
+      "finalized_after_ms": 72000,
+      "sequence": 18,
+      "speaker": "Doyun",
+      "text": "When you open the filter, the selected items appear first."
+    },
+    {
+      "finalized_after_ms": 76000,
+      "sequence": 19,
+      "speaker": "Seoyeon",
+      "text": "The current sort order is by relevance."
+    },
+    {
+      "finalized_after_ms": 80000,
+      "sequence": 20,
+      "speaker": "Hana",
+      "text": "Sorting by price is an option, but we didn't apply it in these materials."
+    },
+    {
+      "finalized_after_ms": 84000,
+      "sequence": 21,
+      "speaker": "Doyun",
+      "text": "The gray number in the screenshot is a product number, not the stock quantity."
+    },
+    {
+      "finalized_after_ms": 88000,
+      "sequence": 22,
+      "speaker": "Seoyeon",
+      "text": "The test account has no purchase history."
+    },
+    {
+      "finalized_after_ms": 92000,
+      "sequence": 23,
+      "speaker": "Hana",
+      "text": "So it's an account without personalized results mixed in."
+    },
+    {
+      "finalized_after_ms": 96000,
+      "sequence": 24,
+      "speaker": "Doyun",
+      "text": "This account's recent search history is empty too."
+    },
+    {
+      "finalized_after_ms": 100000,
+      "sequence": 25,
+      "speaker": "Seoyeon",
+      "text": "Next is a capture of the error screen. This is a case where the stock response is missing."
+    },
+    {
+      "finalized_after_ms": 104000,
+      "sequence": 26,
+      "speaker": "Hana",
+      "text": "The product image loaded normally in that capture."
+    },
+    {
+      "finalized_after_ms": 108000,
+      "sequence": 27,
+      "speaker": "Doyun",
+      "text": "The product name loaded too; only the stock field is empty."
+    },
+    {
+      "finalized_after_ms": 112000,
+      "sequence": 28,
+      "speaker": "Seoyeon",
+      "text": "The normal response used for comparison has a stock value of 12."
+    },
+    {
+      "finalized_after_ms": 116000,
+      "sequence": 29,
+      "speaker": "Hana",
+      "text": "The error response was at 10:21 a.m."
+    },
+    {
+      "finalized_after_ms": 120000,
+      "sequence": 30,
+      "speaker": "Doyun",
+      "text": "The normal response was at 10:25 a.m. on the same day."
+    },
+    {
+      "finalized_after_ms": 124000,
+      "sequence": 31,
+      "speaker": "Seoyeon",
+      "text": "The query string is the same in both responses."
+    },
+    {
+      "finalized_after_ms": 128000,
+      "sequence": 32,
+      "speaker": "Hana",
+      "text": "The server-side logs are in a separate file."
+    },
+    {
+      "finalized_after_ms": 132000,
+      "sequence": 33,
+      "speaker": "Doyun",
+      "text": "We showed only the last four digits of the request identifier on this screen."
+    },
+    {
+      "finalized_after_ms": 136000,
+      "sequence": 34,
+      "speaker": "Seoyeon",
+      "text": "The next table shows the device distribution. Mobile is 72%."
+    },
+    {
+      "finalized_after_ms": 140000,
+      "sequence": 35,
+      "speaker": "Hana",
+      "text": "Desktop is 25%, and tablet is 3%."
+    },
+    {
+      "finalized_after_ms": 144000,
+      "sequence": 36,
+      "speaker": "Doyun",
+      "text": "The table broken down by login status is below."
+    },
+    {
+      "finalized_after_ms": 148000,
+      "sequence": 37,
+      "speaker": "Seoyeon",
+      "text": "The share of users not logged in is 38% in this sample."
+    },
+    {
+      "finalized_after_ms": 152000,
+      "sequence": 38,
+      "speaker": "Hana",
+      "text": "That percentage is based on the search sample, not statistics for all customers."
+    },
+    {
+      "finalized_after_ms": 156000,
+      "sequence": 39,
+      "speaker": "Doyun",
+      "text": "The sample collection period was September 10 through 12."
+    },
+    {
+      "finalized_after_ms": 160000,
+      "sequence": 40,
+      "speaker": "Seoyeon",
+      "text": "Internal test accounts were excluded from the sample."
+    },
+    {
+      "finalized_after_ms": 164000,
+      "sequence": 41,
+      "speaker": "Hana",
+      "text": "The asterisk at the bottom of the screen explains the exclusion rule."
+    },
+    {
+      "finalized_after_ms": 168000,
+      "sequence": 42,
+      "speaker": "Doyun",
+      "text": "We combined duplicate requests only when they were identical queries within the same second."
+    },
+    {
+      "finalized_after_ms": 172000,
+      "sequence": 43,
+      "speaker": "Seoyeon",
+      "text": "The next page shows empty search query cases—where only spaces were entered."
+    },
+    {
+      "finalized_after_ms": 176000,
+      "sequence": 44,
+      "speaker": "Hana",
+      "text": "In that case, the current screen shows recent popular search terms."
+    },
+    {
+      "finalized_after_ms": 180000,
+      "sequence": 45,
+      "speaker": "Doyun",
+      "text": "Accounts opening the app for the first time see the same screen."
+    },
+    {
+      "finalized_after_ms": 184000,
+      "sequence": 46,
+      "speaker": "Seoyeon",
+      "text": "That's the end of the search materials. We haven't reopened the PayGuard table yet."
+    },
+    {
+      "finalized_after_ms": 188000,
+      "sequence": 47,
+      "speaker": "Hana",
+      "text": "The appendix is an image list, so there's nothing more to read."
+    },
+    {
+      "finalized_after_ms": 192000,
+      "sequence": 48,
+      "speaker": "Doyun",
+      "text": "We can go back to the payment materials from the beginning."
+    },
+    {
+      "finalized_after_ms": 196000,
+      "sequence": 49,
+      "speaker": "Seoyeon",
+      "text": "The initially reported PayGuard approval failure rate 2.8% came from misreading the decimal place. I correct the approval failure rate in the experiment sample to 0.28%. It has nothing to do with the search percentages."
+    },
+    {
+      "finalized_after_ms": 200000,
+      "sequence": 50,
+      "speaker": "Minsu",
+      "text": "Other than that correction, we haven't set a deployment policy."
+    }
+  ]
+}

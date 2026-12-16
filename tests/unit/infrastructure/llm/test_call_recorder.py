@@ -15,11 +15,11 @@ from opentelemetry.sdk.trace import TracerProvider
 from opentelemetry.sdk.trace.export import SimpleSpanProcessor
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 
-from heymoa.infrastructure.llm.call_recorder import ModelCallRecorder
-from heymoa.infrastructure.llm.cost_tap import CostLedger
-from heymoa.infrastructure.llm.gateway_chat import GatewayChatOpenAI
-from heymoa.infrastructure.llm.prompts import ResolvedPrompt, with_prompt_metadata
-from heymoa.infrastructure.observability.model_calls import (
+from heymoa.infrastructure.llm.gateway.call_recorder import ModelCallRecorder
+from heymoa.infrastructure.llm.gateway.chat import GatewayChatOpenAI
+from heymoa.infrastructure.llm.gateway.cost_tap import CostLedger
+from heymoa.infrastructure.llm.prompts.source import ResolvedPrompt, with_prompt_metadata
+from heymoa.infrastructure.observability.model.calls import (
     ModelCall,
     ModelCallLabels,
     ModelCallObserver,

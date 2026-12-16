@@ -13,8 +13,8 @@ from benchmarks.live.expectations import (
     load_expectation,
 )
 from heymoa.application.dto.live import ChangeDto, LiveSnapshotDto
-from heymoa.domain.value_objects.change import CitationRole, Operation
-from heymoa.domain.value_objects.proposal import ProposalKind
+from heymoa.domain.value_objects.proposals.change import CitationRole, Operation
+from heymoa.domain.value_objects.proposals.proposal import ProposalKind
 from tests.paths import DATASETS
 from tests.unit.benchmarks.live.scripted import (
     LIVE_DATASET,

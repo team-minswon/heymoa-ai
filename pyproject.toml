@@ -222,6 +222,26 @@ modules = [
 ]
 
 [[tool.importlinter.contracts]]
+name = "use case 의 lane 은 서로를 모른다"
+type = "independence"
+modules = [
+    "heymoa.application.services.chat",
+    "heymoa.application.services.meeting_analysis",
+    "heymoa.application.services.live_dispatch",
+    "heymoa.application.services.live_link",
+]
+
+[[tool.importlinter.contracts]]
+name = "lane 조립은 서로를 모른다"
+type = "independence"
+modules = [
+    "heymoa.infrastructure.runtime.lanes.chat",
+    "heymoa.infrastructure.runtime.lanes.meeting_analysis",
+    "heymoa.infrastructure.runtime.lanes.live",
+    "heymoa.infrastructure.runtime.lanes.deletion",
+]
+
+[[tool.importlinter.contracts]]
 # 외부 provider 호출 계층은 langchain을 모른다. 알면 도구 선언과 호출이 다시 엉킨다.
 name = "외부 호출 계층에 프레임워크 금지"
 type = "forbidden"
@@ -282,7 +302,7 @@ ignore_imports = ["benchmarks.project.cases -> heymoa.presentation.schemas.proje
 name = "실험은 운영 프롬프트 원천을 모른다"
 type = "forbidden"
 source_modules = ["benchmarks"]
-forbidden_modules = ["heymoa.infrastructure.container"]
+forbidden_modules = ["heymoa.infrastructure.runtime"]
 allow_indirect_imports = true
 
 [[tool.importlinter.contracts]]

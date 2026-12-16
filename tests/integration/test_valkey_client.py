@@ -10,7 +10,7 @@ import asyncio
 import pytest
 
 from heymoa.infrastructure.config.settings import StreamSettings
-from heymoa.infrastructure.persistence.valkey import create_valkey
+from heymoa.infrastructure.persistence.valkey.client import create_valkey
 
 
 async def test_연결이_다_나가_있으면_빌_때까지_기다렸다_쓴다(

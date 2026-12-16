@@ -4,7 +4,7 @@ from typing import Any
 
 from heymoa.application.services.chat.chat_references import ChatReferences
 from heymoa.infrastructure.server.agent_api import AgentApiError, AgentApiFailure
-from heymoa.infrastructure.server.schemas.meeting_queries import (
+from heymoa.infrastructure.server.schemas.meeting.queries import (
     MeetingLinksQueryBody,
     MeetingQueryBody,
 )

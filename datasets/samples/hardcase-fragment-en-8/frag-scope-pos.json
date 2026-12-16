@@ -1,0 +1,80 @@
+{
+  "dataset": "hardcase-fragment-ko",
+  "meeting_type": "synthetic_mentoring",
+  "participants": [
+    "Mentor",
+    "Narae",
+    "Daon",
+    "Seorin"
+  ],
+  "session_id": "frag-scope-pos",
+  "speaker_state": "NAMED",
+  "utterances": [
+    {
+      "sequence": 1,
+      "speaker": "Mentor",
+      "text": "Let's continue.",
+      "finalized_after_ms": 3000
+    },
+    {
+      "sequence": 2,
+      "speaker": "Mentor",
+      "text": "The scope of this dispatch overhaul has grown a lot from what we originally planned.",
+      "finalized_after_ms": 6000
+    },
+    {
+      "sequence": 3,
+      "speaker": "Mentor",
+      "text": "We were only going to handle weekend assignments, but",
+      "finalized_after_ms": 9000
+    },
+    {
+      "sequence": 4,
+      "speaker": "Narae",
+      "text": "Yes.",
+      "finalized_after_ms": 12000
+    },
+    {
+      "sequence": 5,
+      "speaker": "Mentor",
+      "text": "Now it includes work-schedule integration, too. The timeline has slipped by two weeks.",
+      "finalized_after_ms": 15000
+    },
+    {
+      "sequence": 6,
+      "speaker": "Mentor",
+      "text": "We're moving work-schedule integration to next quarter.",
+      "finalized_after_ms": 18000
+    },
+    {
+      "sequence": 7,
+      "speaker": "Mentor",
+      "text": "The same item has kept coming up in the last three retrospectives.",
+      "finalized_after_ms": 21000
+    },
+    {
+      "sequence": 8,
+      "speaker": "Mentor",
+      "text": "Because no one was assigned to it,",
+      "finalized_after_ms": 24000
+    },
+    {
+      "sequence": 9,
+      "speaker": "Daon",
+      "text": "Ah, yes, yes.",
+      "finalized_after_ms": 27000
+    },
+    {
+      "sequence": 10,
+      "speaker": "Mentor",
+      "text": "no one closed it out, and we moved on. It was the same item all three times.",
+      "finalized_after_ms": 30000
+    },
+    {
+      "sequence": 11,
+      "speaker": "Mentor",
+      "text": "Nine items from the retrospectives remain unresolved.",
+      "finalized_after_ms": 33000
+    }
+  ]
+}

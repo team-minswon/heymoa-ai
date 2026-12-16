@@ -18,7 +18,6 @@ __all__ = [
     "TraversalResultDto",
 ]
 
-# 관계 확장 한 번에 서버가 받는 frontier 항목 수 상한입니다(서버 application.yml `max-frontier`).
 MAX_FRONTIER = 20
 
 
@@ -27,7 +26,7 @@ class GraphTraversalDto:
     """시작 항목에서 승인된 관계를 여러 단계 읽어 달라는 요청입니다.
 
     `approval_version` 이 있으면 모든 단계를 그 버전으로 읽고, 다른 버전이 오면 충돌입니다. None 이면
-    고정하지 않고 읽을 때마다의 현재를 읽습니다.
+    버전을 고정하지 않고 읽을 때마다 현재 버전을 읽습니다.
     """
 
     project_id: Tsid
@@ -48,8 +47,8 @@ class GraphTraversalDto:
 class FrontierReadDto:
     """frontier 항목 묶음의 직접 관계와 양 끝점을 한 번에 읽는 요청입니다.
 
-    `limit` 은 이 읽기가 받을 관계 상한입니다. 이어 읽기 커서는 없습니다 — 넘치면 서버가
-    잘라 알리고(`FrontierExpansionDto.truncated`) 부르는 쪽이 frontier 를 줄여 다시 읽습니다.
+    `limit` 은 이 읽기가 받을 관계 상한입니다. 넘치면 서버가 잘라서 알리고
+    (`FrontierExpansionDto.truncated`), 부르는 쪽이 frontier 를 줄여 다시 읽습니다.
     """
 
     project_id: Tsid
@@ -73,9 +72,7 @@ class FrontierReadDto:
 class FrontierExpansionDto:
     """읽은 승인 버전과 관계, 그 관계들의 양 끝점 항목입니다.
 
-    `truncated` 면 상한에 잘린 앞부분입니다. 이어 읽을 커서는 없고, 부르는 쪽이 frontier 를
-    줄여 다시 읽습니다. 끝점은 관계에서만 옵니다. 관계 없이 온 항목은 어디서 왔는지 알 수 없어
-    값이 거절합니다 — 받아 두면 예산을 쓰며 한 단계 더 읽힙니다.
+    `truncated` 면 상한에 잘린 앞부분입니다. 끝점은 관계가 가리키는 항목만 받습니다.
     """
 
     approval_version: int
@@ -90,17 +87,16 @@ class FrontierExpansionDto:
 
 @dataclass(frozen=True, slots=True)
 class TraversalResultDto:
-    """읽은 항목과 원래 방향의 관계 집합입니다. 경로는 여기서 실제 관계로 복원합니다.
+    """읽은 항목과 원래 방향의 관계 집합입니다.
 
-    `reads`·`depth`·`widest_frontier`·`chunks` 는 답변에 쓰이지 않고 관측이 그립니다 — 어느
-    상한에 잘렸는지는 `outcome` 이, 얼마나 읽고 멈췄는지는 이 넷이 말합니다. `depth` 는 읽기
-    시작한 단계 수라 조각 중간에 멈춘 단계도 셉니다. `widest_frontier` 는 한 단계 frontier 의
-    최대 항목 수, `chunks` 는 그 단계들을 서버 상한으로 나눈 조각 수입니다 — 잘려서 다시 읽은
-    것은 `reads` 에만 셉니다.
+    `reads`·`depth`·`widest_frontier`·`chunks` 는 관측에만 씁니다. `depth` 는 읽기 시작한 단계
+    수라 조각 중간에 멈춘 단계도 셉니다. `widest_frontier` 는 한 단계 frontier 의 최대 항목 수,
+    `chunks` 는 그 단계들을 서버 상한으로 나눈 조각 수입니다. 잘려서 다시 읽은 것은 `reads` 에만
+    셉니다.
     """
 
     approval_version: int | None
-    """요청한 승인 버전입니다. 고정하지 않은 탐색은 단계마다 버전이 다를 수 있어 None 입니다."""
+    """요청한 승인 버전입니다. 버전을 고정하지 않은 탐색이면 None 입니다."""
     outcome: TraversalOutcome
     items: tuple[ApprovedItemDto, ...]
     relations: tuple[ApprovedRelationDto, ...]

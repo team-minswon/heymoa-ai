@@ -1,0 +1,32 @@
+bands: bands-initial.yaml
+bands_reason: null
+baseline: null
+conditions:
+- name: ours
+  note_state: null
+  overrides: {}
+  prompts: {}
+- name: single-pass
+  note_state: null
+  overrides:
+    live.precision_judge.enabled: false
+  prompts: {}
+criteria:
+  baseline_measured: false
+  decision: 정밀 판정이 두 회차 모두 틀린 명제율을 1%p 넘게 낮추고 핵심 회수를 3%p 넘게 깎지 않으면 효과로 본다
+  measurable: true
+  metric: 핵심 회수(담김)와 틀린 명제 비율
+  n_min: 100
+  question: 한국어 운영 회의에서 실시간 분류의 핵심 회수와 틀린 명제율은 얼마이고, 정밀 판정 단계가 틀린 명제를 줄이는가
+  unit: 정답 단위·명제
+dataset: ops-ko-live-gold-holdout-13
+kind: comparison
+language: ko
+max_cases: null
+max_usd: '6.0'
+mode: record
+name: fr-live-ko-b2-prec-holdout-13-r1
+needs_index: false
+student: gateway
+variable: structure
+workflow: live

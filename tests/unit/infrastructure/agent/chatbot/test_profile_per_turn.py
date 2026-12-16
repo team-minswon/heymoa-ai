@@ -12,8 +12,8 @@ from langchain_core.messages import AIMessage
 from heymoa.application.dto.credentials import ToolCredentialsDto
 from heymoa.application.dto.turn_events import TurnFailed, TurnFinished
 from heymoa.application.policies.chat_scope import SCOPES, Scope
-from heymoa.domain.value_objects.approval import ApprovalDecision
-from heymoa.domain.value_objects.note_state import NoteState
+from heymoa.domain.value_objects.chat.approval import ApprovalDecision
+from heymoa.domain.value_objects.chat.note_state import NoteState
 from tests.doubles.chat_models import ScriptedModel
 from tests.factories.chat import turn
 from tests.factories.policies import transport

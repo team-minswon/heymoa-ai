@@ -11,7 +11,7 @@ from pydantic import ValidationError
 
 from heymoa.application.policies.gateway import EmbeddingSpec
 from heymoa.application.policies.nodes import Capability, Effort, ModelSpec, NodeSpec
-from heymoa.infrastructure.llm.models import ClientOptions, build
+from heymoa.infrastructure.llm.gateway.client_factory import ClientOptions, build
 
 
 def test_접두사가_없으면_거절한다() -> None:

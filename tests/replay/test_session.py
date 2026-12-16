@@ -16,9 +16,9 @@ from heymoa.application.dto.live import (
     ProposalDto,
 )
 from heymoa.application.dto.live import UtteranceDto as SpokenLine
-from heymoa.domain.value_objects.change import CitationRole, Operation
 from heymoa.domain.value_objects.live_batching import BatchGate
-from heymoa.domain.value_objects.proposal import ProposalKind
+from heymoa.domain.value_objects.proposals.change import CitationRole, Operation
+from heymoa.domain.value_objects.proposals.proposal import ProposalKind
 from heymoa.infrastructure.llm.tokenizer import TiktokenCodec
 from tests.replay.session import Utterance, replay_session
 

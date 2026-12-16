@@ -1,9 +1,4 @@
-"""확정한 안건의 소속과 순서를 옮깁니다. 모델 호출은 없습니다.
-
-안건은 회의 뒤 확정(`settle_after_meeting`)이 정한 소속으로 묶고, 안건 안의 명제는 첫 인용 발화 순으로
-늘어놓습니다. 소속은 연속 구간이 아니어도 되고 어느 안건에도 속하지 않는 명제는 안건에 놓지 않습니다.
-확정이 없으면 개수로 자른 연속 구간으로 물러섭니다. 같은 입력이면 같은 출력입니다.
-"""
+"""확정한 안건의 소속과 순서를 옮깁니다. 모델 호출은 없습니다."""
 
 from itertools import pairwise
 
@@ -19,10 +14,7 @@ __all__ = ["build_agendas", "build_settled_agendas"]
 
 
 def build_agendas(timeline: ProposalTimeline, policy: AgendaSummaryPolicy) -> Agendas:
-    """확정한 안건이 없을 때 처음 다룬 순서를 상한마다 잘라 안건을 만듭니다. 하한보다 짧은 자투리는 앞 안건에 붙습니다.
-
-    잘라 만든 안건은 server 에 새 안건(`ref`)으로 갑니다.
-    """
+    """확정한 안건이 없을 때 처음 다룬 순서를 상한마다 잘라 안건을 만듭니다. 하한보다 짧은 자투리는 앞 안건에 붙입니다."""
     ordered = timeline.ordered
     count = len(ordered)
     cap = policy.fallback_agenda_proposals
@@ -37,7 +29,7 @@ def build_agendas(timeline: ProposalTimeline, policy: AgendaSummaryPolicy) -> Ag
 
 
 def build_settled_agendas(timeline: ProposalTimeline, settled: NoteAgendasDto) -> Agendas:
-    """확정한 안건을 나누지 않고 소속 명제의 첫 인용 발화 순서를 맞춥니다."""
+    """확정한 안건을 나누지 않고 소속 명제를 첫 인용 발화 순서로 늘어놓습니다."""
     order = {p.reference.id: n for n, p in enumerate(timeline.ordered)}
     by_id = {p.reference.id: p.reference for p in timeline.ordered}
     built: list[AgendaSegment] = []

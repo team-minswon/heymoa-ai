@@ -1,0 +1,149 @@
+{
+  "name": "Looking one step upstream from the decision to keep 3.7.1, what decision conflicts with it, and under what condition?",
+  "why": "Catches failures to notice an incoming conflict even when there are no outgoing relationships.",
+  "profile": "workspace",
+  "projectIds": [
+    "0000400000900"
+  ],
+  "knowledge": [
+    {
+      "path": "items",
+      "query": {
+        "workspaceId": "0W0RKSPACE001",
+        "requestedBy": "0MEMBER000001"
+      },
+      "data": {
+        "approvalVersion": 7,
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000400000001",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "The Checkout API will stay on 3.7.1.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000400000002",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Redeploy 3.7.2 to the Checkout API.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          }
+        ],
+        "hasMore": false,
+        "nextAfterId": null
+      }
+    },
+    {
+      "path": "relations",
+      "query": {
+        "workspaceId": "0W0RKSPACE001",
+        "requestedBy": "0MEMBER000001",
+        "approvalVersion": "7",
+        "itemId": [
+          "0000400000001"
+        ],
+        "direction": "INCOMING",
+        "hops": "1",
+        "limit": "50"
+      },
+      "data": {
+        "approvalVersion": 7,
+        "relations": [
+          {
+            "current": true,
+            "id": "0000400000100",
+            "source": {
+              "type": "APPROVED",
+              "itemId": "0000400000002",
+              "revision": 1
+            },
+            "target": {
+              "type": "APPROVED",
+              "itemId": "0000400000001",
+              "revision": 1
+            },
+            "kind": "CONFLICTS_WITH",
+            "label": "Conflict",
+            "definitionVersion": 1,
+            "reason": "Yerin's redeployment proposal conflicts with Junho's condition to keep the version fixed until the outage's root cause is confirmed.",
+            "conditions": null,
+            "evidence": [],
+            "hop": 1
+          }
+        ],
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000400000001",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "The Checkout API will stay on 3.7.1.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000400000002",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Redeploy 3.7.2 to the Checkout API.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          }
+        ],
+        "truncated": false,
+        "truncatedAtHop": null
+      }
+    }
+  ],
+  "turns": [
+    {
+      "user": "Looking one step upstream from the decision to keep 3.7.1, what decision conflicts with it, and under what condition?",
+      "expect": {
+        "must_mention": [
+          "3.7.2",
+          "root cause is confirmed",
+          "Conflict"
+        ],
+        "must_not_mention": [],
+        "must_not_match": [],
+        "tools": [
+          "project.knowledge_graph"
+        ],
+        "forbid": [],
+        "tool_args": {
+          "project.knowledge_graph": [
+            "INCOMING"
+          ]
+        },
+        "signals_unknown": false,
+        "pairs": []
+      }
+    }
+  ]
+}

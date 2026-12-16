@@ -1,0 +1,80 @@
+{
+  "dataset": "hardcase-fragment-ko",
+  "meeting_type": "synthetic_mentoring",
+  "participants": [
+    "Mentor",
+    "Narae",
+    "Daon",
+    "Seorin"
+  ],
+  "session_id": "frag-habit-pos",
+  "speaker_state": "NAMED",
+  "utterances": [
+    {
+      "sequence": 1,
+      "speaker": "Mentor",
+      "text": "Let's continue.",
+      "finalized_after_ms": 3000
+    },
+    {
+      "sequence": 2,
+      "speaker": "Mentor",
+      "text": "We usually deploy in the morning and put off checks until the afternoon,",
+      "finalized_after_ms": 6000
+    },
+    {
+      "sequence": 3,
+      "speaker": "Mentor",
+      "text": "Yesterday, we tried reversing the order.",
+      "finalized_after_ms": 9000
+    },
+    {
+      "sequence": 4,
+      "speaker": "Narae",
+      "text": "Yes.",
+      "finalized_after_ms": 12000
+    },
+    {
+      "sequence": 5,
+      "speaker": "Mentor",
+      "text": "That let us detect incidents two hours earlier. The afternoon deployment was better.",
+      "finalized_after_ms": 15000
+    },
+    {
+      "sequence": 6,
+      "speaker": "Mentor",
+      "text": "Starting with the next deployment, we'll move it to the afternoon.",
+      "finalized_after_ms": 18000
+    },
+    {
+      "sequence": 7,
+      "speaker": "Mentor",
+      "text": "Our customer support tools are split across three systems, so switching between them takes a lot of effort.",
+      "finalized_after_ms": 21000
+    },
+    {
+      "sequence": 8,
+      "speaker": "Mentor",
+      "text": "You have to look up again what you were viewing in one tool,",
+      "finalized_after_ms": 24000
+    },
+    {
+      "sequence": 9,
+      "speaker": "Daon",
+      "text": "Ah, right, right.",
+      "finalized_after_ms": 27000
+    },
+    {
+      "sequence": 10,
+      "speaker": "Mentor",
+      "text": "So each support agent loses 40 minutes a day just like that. We measured it.",
+      "finalized_after_ms": 30000
+    },
+    {
+      "sequence": 11,
+      "speaker": "Mentor",
+      "text": "We'll make integration a task for this quarter.",
+      "finalized_after_ms": 33000
+    }
+  ]
+}

@@ -1,0 +1,63 @@
+{
+  "dataset": "hardcase-live-ko",
+  "meeting_type": "synthetic_team_meeting",
+  "participants": [
+    "Moderator",
+    "Narae",
+    "Reviewer",
+    "Daon",
+    "Seorin"
+  ],
+  "session_id": "hard-06-neg",
+  "speaker_state": "NAMED",
+  "utterances": [
+    {
+      "sequence": 1,
+      "speaker": "Moderator",
+      "text": "Let's look at the notification-sending matter.",
+      "finalized_after_ms": 4000
+    },
+    {
+      "sequence": 2,
+      "speaker": "Reviewer",
+      "text": "For example, Daon could take charge of the checklist.",
+      "finalized_after_ms": 8000
+    },
+    {
+      "sequence": 3,
+      "speaker": "Daon",
+      "text": "If unresolved cases pile up, we might need to assign more people.",
+      "finalized_after_ms": 12000
+    },
+    {
+      "sequence": 4,
+      "speaker": "Seorin",
+      "text": "I heard there are a lot of inquiries about recurring issues in the support channel.",
+      "finalized_after_ms": 16000
+    },
+    {
+      "sequence": 5,
+      "speaker": "Moderator",
+      "text": "Would it be better to add another notification?",
+      "finalized_after_ms": 20000
+    },
+    {
+      "sequence": 6,
+      "speaker": "Narae",
+      "text": "So, um...",
+      "finalized_after_ms": 24000
+    },
+    {
+      "sequence": 7,
+      "speaker": "Reviewer",
+      "text": "We're out of time, so let's wrap up here.",
+      "finalized_after_ms": 28000
+    },
+    {
+      "sequence": 8,
+      "speaker": "Daon",
+      "text": "I'll withdraw the idea of adding another notification.",
+      "finalized_after_ms": 32000
+    }
+  ]
+}

@@ -8,7 +8,7 @@ from heymoa.application.services.meeting_analysis.references import (
     resolve_citations,
     resolve_label,
 )
-from heymoa.domain.value_objects.proposal import CloseReason, ProposalStatus
+from heymoa.domain.value_objects.proposals.proposal import CloseReason, ProposalStatus
 
 
 @pytest.mark.parametrize("label", ["D0", "D3", "T4", "X1", "1", ""])

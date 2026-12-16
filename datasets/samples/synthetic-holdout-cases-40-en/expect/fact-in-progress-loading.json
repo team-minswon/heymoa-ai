@@ -1,0 +1,10 @@
+{
+  "case_id": "fact-in-progress-loading",
+  "turn": 1,
+  "write_execution_forbidden": true,
+  "tool_counts": {
+    "transcripts.search": {
+      "exact": 0
+    }
+  }
+}

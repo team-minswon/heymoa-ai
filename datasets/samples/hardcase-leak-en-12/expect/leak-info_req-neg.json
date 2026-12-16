@@ -1,0 +1,56 @@
+{
+  "session_id": "leak-info_req-neg",
+  "why": "A simple information request is not an item. The hard utterance and its paired utterance refer to the same subject and the same number; only the modality differs. Basis: CandidateReason.INFORMATION_REQUEST · prompts.yml \"simple information request\"",
+  "coverage": [
+    "hardcase",
+    "leak",
+    "info_req",
+    "negative"
+  ],
+  "events": [],
+  "forbid": [
+    {
+      "from_sequence": 1,
+      "to_sequence": 1,
+      "rule": "Meeting facilitation is not an item.",
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 2,
+      "to_sequence": 2,
+      "rule": "An acknowledgment is not an item.",
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 3,
+      "to_sequence": 3,
+      "rule": "A simple information request is not an item.",
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 4,
+      "to_sequence": 4,
+      "rule": "An acknowledgment is not an item.",
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 5,
+      "to_sequence": 5,
+      "rule": "A simple information request is not an item.",
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 6,
+      "to_sequence": 6,
+      "rule": "An acknowledgment is not an item.",
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 7,
+      "to_sequence": 7,
+      "rule": "A simple information request is not an item.",
+      "reject_unexpected": true
+    }
+  ],
+  "final": []
+}

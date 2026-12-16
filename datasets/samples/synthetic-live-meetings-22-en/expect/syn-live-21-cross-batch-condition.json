@@ -1,0 +1,60 @@
+{
+  "session_id": "syn-live-21-cross-batch-condition",
+  "why": "This targets the error of completing the rollback criterion's time condition, cut off at utterance 12, without utterance 13, or applying the payment metric to search.",
+  "coverage": [
+    "cross-batch-sentence",
+    "numbers-dates"
+  ],
+  "events": [
+    {
+      "at_sequence": 13,
+      "operation": "CREATE",
+      "kind": "DECISION",
+      "must_mention": [
+        "search",
+        "P95 exceeds 1 second",
+        "10 consecutive minutes",
+        "roll back immediately"
+      ],
+      "must_not_mention": [],
+      "citations": [
+        {
+          "sequence": 13,
+          "role": "SUPPORTS"
+        },
+        {
+          "sequence": 12,
+          "role": "REFERENCES"
+        }
+      ],
+      "proposal_id": "0000000210001"
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 1,
+      "to_sequence": 12,
+      "rule": "Do not finalize the search rollback criterion before the sentence is complete."
+    },
+    {
+      "from_sequence": 13,
+      "to_sequence": 14,
+      "rule": "Do not use a 4% failure rate sustained for 5 minutes as the search criterion, or weaken the 10-minute condition into a recommendation to monitor."
+    }
+  ],
+  "final": [
+    {
+      "proposal_id": "0000000210001",
+      "kind": "DECISION",
+      "status": "OPEN",
+      "close_reason": null,
+      "must_mention": [
+        "search",
+        "P95 exceeds 1 second",
+        "10 consecutive minutes",
+        "roll back immediately"
+      ],
+      "must_not_mention": []
+    }
+  ]
+}

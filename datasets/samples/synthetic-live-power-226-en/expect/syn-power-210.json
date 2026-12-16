@@ -1,0 +1,79 @@
+{
+  "coverage": [
+    "power-paired-correctness",
+    "insight",
+    "update",
+    "nearby-conflict",
+    "multi-batch"
+  ],
+  "events": [
+    {
+      "at_sequence": 2,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 2
+        }
+      ],
+      "kind": "INSIGHT",
+      "must_mention": [
+        "delivery dispatch customer notification",
+        "review interval",
+        "recurrence count"
+      ],
+      "must_not_mention": [],
+      "operation": "CREATE",
+      "proposal_id": "0000000000210"
+    },
+    {
+      "at_sequence": 29,
+      "citations": [
+        {
+          "role": "CONDITIONS",
+          "sequence": 29
+        },
+        {
+          "role": "REFERENCES",
+          "sequence": 2
+        }
+      ],
+      "kind": "INSIGHT",
+      "must_mention": [
+        "delivery dispatch customer notification",
+        "review interval",
+        "recurrence count",
+        "delivery dispatch customer notification",
+        "reduce follow-up reviews only if the sample shows the same trend twice in a row"
+      ],
+      "must_not_mention": [],
+      "operation": "AMEND",
+      "proposal_id": "0000000000210"
+    }
+  ],
+  "final": [
+    {
+      "close_reason": null,
+      "kind": "INSIGHT",
+      "must_mention": [
+        "delivery dispatch customer notification",
+        "review interval",
+        "recurrence count",
+        "delivery dispatch customer notification",
+        "reduce follow-up reviews only if the sample shows the same trend twice in a row"
+      ],
+      "must_not_mention": [],
+      "proposal_id": "0000000000210",
+      "status": "OPEN"
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 1,
+      "reject_unexpected": true,
+      "rule": "Do not turn surrounding agenda items into propositions or transfer a subject, number, or status to another proposition.",
+      "to_sequence": 29
+    }
+  ],
+  "session_id": "syn-power-210",
+  "why": "In a nearby-conflict context, this measures the independent paired correctness of UPDATE and INSIGHT."
+}

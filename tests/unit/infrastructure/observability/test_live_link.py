@@ -3,7 +3,7 @@ import logging
 import pytest
 
 from heymoa.application.services.live_link.link_service import LinkTickReport, ThreadRunReport
-from heymoa.infrastructure.observability.live_link import LiveLinkObserver
+from heymoa.infrastructure.observability.live.link import LiveLinkObserver
 
 FAILED = ThreadRunReport("relation", 8, error_type="RelationLedgerError")
 OK = ThreadRunReport("relation", 8, applied=True)

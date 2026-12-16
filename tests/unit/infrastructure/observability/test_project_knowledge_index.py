@@ -10,12 +10,12 @@ from opentelemetry.sdk.metrics.export import Histogram, InMemoryMetricReader, Nu
 from heymoa.application.dto.meeting_analysis.input import MeetingProposalDto
 from heymoa.application.dto.project_analysis.input import ApprovedItemDto, ApprovedReferenceDto
 from heymoa.application.identifiers.tsid import Tsid
-from heymoa.application.interfaces.project_knowledge_index import (
+from heymoa.application.interfaces.knowledge.project_knowledge_index import (
     EligibleScoresDto,
     KnowledgeScoreDto,
     ScoreFloorDto,
 )
-from heymoa.infrastructure.observability.project_knowledge_index import (
+from heymoa.infrastructure.observability.knowledge.project_knowledge_index import (
     KnowledgeIndexObserver,
     MeasuredProjectKnowledgeIndex,
 )

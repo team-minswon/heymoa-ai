@@ -20,8 +20,8 @@ from benchmarks.grading.claims.templates import (
     load_kind_descriptions,
     load_relation_kinds,
 )
-from heymoa.domain.value_objects.meeting_relation import MeetingRelationKind
-from heymoa.domain.value_objects.project_relation import ProjectRelationKind
+from heymoa.domain.value_objects.relations.meeting_relation import MeetingRelationKind
+from heymoa.domain.value_objects.relations.project_relation import ProjectRelationKind
 from heymoa.infrastructure.policies.loading import load_policies
 from tests.unit.benchmarks.grading.claims.fixtures.samples import (
     COVERAGE,

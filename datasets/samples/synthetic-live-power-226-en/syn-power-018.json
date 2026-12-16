@@ -1,0 +1,49 @@
+{
+  "dataset": "synthetic-live-power-226",
+  "meeting_type": "synthetic_team_meeting",
+  "participants": [
+    "Moderator",
+    "Reviewer",
+    "Seojin"
+  ],
+  "session_id": "syn-power-018",
+  "speaker_state": "NAMED",
+  "utterances": [
+    {
+      "finalized_after_ms": 4000,
+      "sequence": 1,
+      "speaker": "Moderator",
+      "text": "I'll review the work on the delivery dispatch priority rules separately from peripheral agenda items."
+    },
+    {
+      "finalized_after_ms": 8000,
+      "sequence": 2,
+      "speaker": "Seojin",
+      "text": "We identified 4 items as outstanding in the work on the delivery dispatch priority rules."
+    },
+    {
+      "finalized_after_ms": 12000,
+      "sequence": 3,
+      "speaker": "Reviewer",
+      "text": "The approval rate for the delivery dispatch priority rules must be at least 80%, not 79%."
+    },
+    {
+      "finalized_after_ms": 16000,
+      "sequence": 4,
+      "speaker": "Seojin",
+      "text": "It passes at 80% or higher; below that, it's put on hold."
+    },
+    {
+      "finalized_after_ms": 20000,
+      "sequence": 5,
+      "speaker": "Reviewer",
+      "text": "Booking a meeting room is unrelated to what was confirmed for the work on the delivery dispatch priority rules."
+    },
+    {
+      "finalized_after_ms": 24000,
+      "sequence": 6,
+      "speaker": "Seojin",
+      "text": "What was previously confirmed for the work on the delivery dispatch priority rules remains valid."
+    }
+  ]
+}

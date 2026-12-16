@@ -1,0 +1,49 @@
+{
+  "dataset": "synthetic-live-power-226",
+  "meeting_type": "synthetic_team_meeting",
+  "participants": [
+    "Moderator",
+    "Reviewer",
+    "Yuna"
+  ],
+  "session_id": "syn-power-032",
+  "speaker_state": "NAMED",
+  "utterances": [
+    {
+      "finalized_after_ms": 4000,
+      "sequence": 1,
+      "speaker": "Moderator",
+      "text": "I'll distinguish the work on the experiment analysis prioritization rules from the other agenda items as we review them."
+    },
+    {
+      "finalized_after_ms": 8000,
+      "sequence": 2,
+      "speaker": "Yuna",
+      "text": "The owner is Yuna. I will prepare the experiment analysis prioritization rules checklist by October 9."
+    },
+    {
+      "finalized_after_ms": 12000,
+      "sequence": 3,
+      "speaker": "Reviewer",
+      "text": "The fast option and the safe option are candidates for the experiment analysis prioritization rules, but neither has been finalized yet."
+    },
+    {
+      "finalized_after_ms": 16000,
+      "sequence": 4,
+      "speaker": "Yuna",
+      "text": "Please don't turn the two candidates into separate decisions. Just wait for the final choice."
+    },
+    {
+      "finalized_after_ms": 20000,
+      "sequence": 5,
+      "speaker": "Reviewer",
+      "text": "Last week's inquiry classification is unrelated to the confirmed details of the experiment analysis prioritization rules work."
+    },
+    {
+      "finalized_after_ms": 24000,
+      "sequence": 6,
+      "speaker": "Yuna",
+      "text": "I'm adding a condition to the existing confirmed details. The owner is Yuna. I will prepare the experiment analysis prioritization rules checklist by October 9. The existing details remain in place, and Yuna will add a review step to the checklist only if external confirmation is delayed."
+    }
+  ]
+}

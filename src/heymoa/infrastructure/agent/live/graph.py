@@ -1,19 +1,8 @@
-"""live 그래프. 추출과 정밀 판정 두 단계입니다(APP-773).
+"""실시간 그래프입니다. 추출과 정밀 판정 두 단계입니다.
 
     START → build-context → retrieve → invoke-model → validate-resolve → precision-judge → END
 
 정밀 판정은 판정자를 줄 때만 붙고, 실패하거나 상한을 넘으면 추출 결과를 그대로 씁니다.
-아래는 추출 단계의 경위입니다.
-
-호출을 둘로 가른 판(detect → link)을 되돌린 것입니다. 가른 판이 산 것은 빈 cycle(실측 62%)
-에서 후보 12개(~1,500 tok)를 안 싣는 것이었고, 낸 대가는 **productive cycle 의 왕복 하나**
-였습니다. 정작 카드가 뜨는 cycle 이 느려집니다.
-
-단일 호출로 돌아오면서 **고정 prefix 가 통째로 캐시됩니다.** 스키마를 상수로 만들었기
-때문입니다 — 프롬프트와 스키마를 합쳐 1,700 tok 남짓이 매 cycle 할인가로 나갑니다. 가른
-판에서는 link 의 고정분이 813 이라 최소 단위 1,024 에 못 미쳐 영영 캐시를 못 샀습니다.
-
-두 판의 실측 비교는 `.worktrees/measure` 가 고정한 회차에 있습니다.
 """
 
 from dataclasses import dataclass
@@ -27,11 +16,23 @@ from langgraph.graph import END, START, StateGraph
 from langgraph.graph.state import CompiledStateGraph
 
 from heymoa.application.interfaces.live.tokenizer import TokenCodec
-from heymoa.application.interfaces.proposal_index import ProposalIndexReader, ShortlistQueryDto
+from heymoa.application.interfaces.search.proposal_index import (
+    ProposalIndexReader,
+    ShortlistQueryDto,
+)
 from heymoa.application.policies.classification import ClassificationPolicy
 from heymoa.application.policies.nodes import NodeSpec
 from heymoa.application.services.live.proposal_budget import validate_proposals
 from heymoa.application.services.live.retrieval import build_retrieval_query, retrieve_proposals
+from heymoa.infrastructure.agent.live.graph_state import (
+    INPUT,
+    OUTPUT,
+    PROMPT_VERSION,
+    RESULT,
+    RUN_KEY,
+    SNAPSHOT,
+    LiveContextState,
+)
 from heymoa.infrastructure.agent.live.inputs.context import build_model_input
 from heymoa.infrastructure.agent.live.inputs.render import render_model_input
 from heymoa.infrastructure.agent.live.inputs.vectors import QueryVectors
@@ -42,23 +43,16 @@ from heymoa.infrastructure.agent.live.model_io.output import (
     build_output_schema,
     parse_output,
 )
+from heymoa.infrastructure.agent.live.model_io.phrases import LivePhrases
 from heymoa.infrastructure.agent.live.precision import (
     ModelCallbacks,
     ModelPrecisionJudge,
     build_precision_node,
 )
 from heymoa.infrastructure.agent.live.resolve import resolve_output
-from heymoa.infrastructure.agent.live.state import (
-    INPUT,
-    OUTPUT,
-    PROMPT_VERSION,
-    RESULT,
-    RUN_KEY,
-    SNAPSHOT,
-    LiveContextState,
-)
-from heymoa.infrastructure.llm.prompt_cache import cache_key
-from heymoa.infrastructure.llm.prompts import PromptSource
+from heymoa.infrastructure.llm.prompts.cache import cache_key
+from heymoa.infrastructure.llm.prompts.source import PromptSource
+from heymoa.infrastructure.llm.structured import read_structured
 from heymoa.infrastructure.policies.live import configured_model_version
 
 __all__ = ["LiveContextGraph", "build_live_context_graph"]
@@ -83,6 +77,7 @@ def build_live_context_graph(
     policy: ClassificationPolicy,
     model_spec: NodeSpec,
     index: ProposalIndexReader,
+    phrases: LivePhrases,
     model_callbacks: ModelCallbacks = lambda _run, _call, _version: [],
     vectors: QueryVectors | None = None,
     precision: ModelPrecisionJudge | None = None,
@@ -94,7 +89,7 @@ def build_live_context_graph(
     graph.add_node("retrieve", _retrieve_node(tokenizer, policy, index, vectors))
     graph.add_node(
         "invoke-model",
-        _invoke_model_node(model, model_spec, prompts, policy, model_callbacks),
+        _invoke_model_node(model, model_spec, prompts, policy, phrases, model_callbacks),
     )
     graph.add_node(
         "validate-resolve",
@@ -137,13 +132,7 @@ def _retrieve_node(
     index: ProposalIndexReader,
     vectors: QueryVectors | None,
 ) -> Any:
-    """세 축을 색인에 묻고 순위만 여기서 합칩니다.
-
-    **색인 조회 실패를 삼키지 않습니다.** 세 축이 전부 같은 DB 에 있어서, 여기가 죽으면
-    shortlist 가 통째로 비어 모델이 CREATE 밖에 못 합니다. 그 상태를 성공한 cycle 로
-    보고하면 near-duplicate 가 조용히 쌓입니다 — 원장(`live_context_*`)이 이미 같은 DB 라
-    새로 생기는 실패 모드도 아닙니다.
-    """
+    """세 축을 색인에 묻고 순위를 합칩니다. 색인 조회 실패는 그대로 올립니다."""
 
     async def node(state: LiveContextState) -> LiveContextState:
         snapshot = state[SNAPSHOT]
@@ -163,6 +152,7 @@ def _invoke_model_node(
     spec: NodeSpec,
     prompts: PromptSource,
     policy: ClassificationPolicy,
+    phrases: LivePhrases,
     model_callbacks: ModelCallbacks,
 ) -> Any:
     async def node(state: LiveContextState, config: RunnableConfig) -> LiveContextState:
@@ -172,8 +162,7 @@ def _invoke_model_node(
             model,
             prompt=prompt,
             rendered=render_model_input(state[INPUT]),
-            # 인자가 정책 상수뿐입니다 — 그래서 이 스키마는 **모든 cycle 에서 같습니다.**
-            schema=_output_schema(policy),
+            schema=_output_schema(policy, phrases),
             key=cache_key(
                 "live-context", version, prompt.version, state[SNAPSHOT].note_id.to_string()
             ),
@@ -206,14 +195,14 @@ def _validate_resolve_node(
     return node
 
 
-def _output_schema(policy: ClassificationPolicy) -> dict[str, object]:
+def _output_schema(policy: ClassificationPolicy, phrases: LivePhrases) -> dict[str, object]:
     bounds = (
         policy.max_batch_lines,
         policy.max_shortlist_items,
         policy.max_deltas,
         policy.max_window_lines,
     )
-    return build_output_schema(*bounds)
+    return build_output_schema(*bounds, phrases)
 
 
 def _parse_response(response: Any) -> Parsed:
@@ -221,14 +210,11 @@ def _parse_response(response: Any) -> Parsed:
 
 
 def _parsed_changes(response: Any) -> RawOutput:
-    parsed = response.get("parsed") if isinstance(response, dict) else None
+    parsed = read_structured(response)
     if isinstance(parsed, RawOutput):
         return parsed
     if isinstance(parsed, dict):
         return RawOutput.model_validate(parsed)
-    error = response.get("parsing_error") if isinstance(response, dict) else None
-    if isinstance(error, Exception):
-        raise error
     raise OutputParserException(f"구조화 출력을 읽지 못했습니다: {type(parsed).__name__}")
 
 

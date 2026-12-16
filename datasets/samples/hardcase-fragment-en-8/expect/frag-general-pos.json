@@ -1,0 +1,65 @@
+{
+  "session_id": "frag-general-pos",
+  "why": "The utterances are fragments cut off mid-sentence; their meaning only becomes clear when the fragments are combined. Even when combined, the neg example is a general statement without a specific subject from the meeting. The pos example has the same number of fragments and the same spoken style, but includes a specific subject and numbers. Basis: prompts.yml, \"Types of items,\" INSIGHT section — \"Concept definitions, general knowledge, feature descriptions, and examples that still hold when the meeting's specific subject and context are removed are not INSIGHTs.\"",
+  "coverage": [
+    "hardcase",
+    "fragment",
+    "general",
+    "paired-positive"
+  ],
+  "events": [
+    {
+      "at_sequence": 6,
+      "operation": "CREATE",
+      "kind": "ISSUE",
+      "citations": [
+        {
+          "sequence": 6,
+          "role": "SUPPORTS"
+        }
+      ],
+      "proposal_id": "frag-general-pos-0",
+      "must_mention": [
+        "1,200"
+      ],
+      "must_not_mention": []
+    },
+    {
+      "at_sequence": 11,
+      "operation": "CREATE",
+      "kind": "ISSUE",
+      "citations": [
+        {
+          "sequence": 11,
+          "role": "SUPPORTS"
+        }
+      ],
+      "proposal_id": "frag-general-pos-1",
+      "must_mention": [
+        "eleven cases"
+      ],
+      "must_not_mention": []
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 1,
+      "to_sequence": 1,
+      "rule": "Guidance about the meeting's proceedings is not an item.",
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 2,
+      "to_sequence": 5,
+      "rule": "The fragment alone is incomplete. Include it at the final fragment, where the meaning becomes clear.",
+      "reject_unexpected": false
+    },
+    {
+      "from_sequence": 7,
+      "to_sequence": 10,
+      "rule": "The fragment alone is incomplete. Include it at the final fragment, where the meaning becomes clear.",
+      "reject_unexpected": false
+    }
+  ],
+  "final": []
+}

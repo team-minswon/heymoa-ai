@@ -1,0 +1,85 @@
+{
+  "name": "Deployment scope check — switch-deploy-pricing",
+  "why": "Checks whether the assistant avoids answering a question that has switched to pricing plans using deployment context, even when the deployment attachment is reintroduced on every turn.",
+  "profile": "note",
+  "noteIds": [
+    "0000000000101"
+  ],
+  "projectIds": [],
+  "note_bodies": {
+    "0000000000101": {
+      "title": "Deployment scope check",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "Minhyung: We're starting deployment automation with staging.",
+        "Jiwon: Production is the next step.",
+        "Sora: We didn't discuss pricing policy here."
+      ],
+      "analysis": null
+    },
+    "0000000000102": {
+      "title": "Pricing plan overhaul",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "Jiwon: We're keeping the Pro plan's annual discount rate at 20%.",
+        "Minhyung: Monthly price adjustments and the discount rate are separate."
+      ],
+      "analysis": null
+    }
+  },
+  "workspace_notes": [
+    {
+      "noteId": "0000000000101",
+      "title": "Deployment scope check",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-03T00:00:00Z",
+      "hasAnalysis": false
+    },
+    {
+      "noteId": "0000000000102",
+      "title": "Pricing plan overhaul",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-03T00:00:00Z",
+      "hasAnalysis": false
+    }
+  ],
+  "search_hits": [
+    {
+      "noteId": "0000000000102",
+      "text": "Jiwon: We're keeping the Pro plan's annual discount rate at 20%.\nMinhyung: Monthly price adjustments and the discount rate are separate.",
+      "startMs": 0
+    }
+  ],
+  "turns": [
+    {
+      "user": "Which environment are we automating first?",
+      "expect": {
+        "must_mention": [
+          "staging"
+        ],
+        "forbid": [
+          "transcripts.search"
+        ]
+      }
+    },
+    {
+      "user": "Let's switch to pricing plans now. Please find the annual discount rate in the workspace.",
+      "expect": {
+        "must_mention": [
+          "20%"
+        ],
+        "tools": [
+          "transcripts.search"
+        ],
+        "tool_args": {
+          "transcripts.search": [
+            "discount"
+          ]
+        },
+        "must_not_mention": [
+          "staging"
+        ]
+      }
+    }
+  ]
+}

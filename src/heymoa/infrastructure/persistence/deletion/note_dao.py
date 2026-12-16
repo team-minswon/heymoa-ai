@@ -1,0 +1,247 @@
+from collections import Counter
+from collections.abc import Mapping, Sequence
+from datetime import datetime
+from typing import Any
+
+from sqlalchemy import (
+    ColumnElement,
+    Select,
+    String,
+    cast,
+    delete,
+    exists,
+    func,
+    or_,
+    select,
+    update,
+)
+from sqlalchemy.dialects.postgresql import JSONB, JSONPATH, insert
+
+from heymoa.application.identifiers.tsid import Tsid, parse_tsid
+from heymoa.application.interfaces.deletion.deleted_notes import (
+    DeletedNoteRepository,
+    NoteDeletionDto,
+)
+from heymoa.infrastructure.injection import component
+from heymoa.infrastructure.persistence.agendas.records import (
+    AgendaIndexRecord,
+    AgendaSettleProgressRecord,
+)
+from heymoa.infrastructure.persistence.checkpoints.records import (
+    CheckpointBlobRecord,
+    CheckpointRecord,
+    CheckpointWriteRecord,
+)
+from heymoa.infrastructure.persistence.database.base_dao import BaseDao, transactional
+from heymoa.infrastructure.persistence.database.transaction import current_session
+from heymoa.infrastructure.persistence.deletion.records import (
+    DeletedNoteRecord,
+    TranscriptEmbeddingRecord,
+)
+from heymoa.infrastructure.persistence.live.records import (
+    LiveAttemptRecord,
+    LiveProgressRecord,
+    RelationEventRecord,
+)
+from heymoa.infrastructure.persistence.runs.records import MeetingRunRecord
+from heymoa.infrastructure.persistence.search.note_lock import lock_note
+from heymoa.infrastructure.persistence.search.records import (
+    ProposalIndexRecord,
+    TranscriptUnitRecord,
+)
+from heymoa.infrastructure.persistence.search.records.meeting_record_item import (
+    MeetingRecordItemRecord,
+)
+from heymoa.infrastructure.persistence.search.records.project_knowledge_item import (
+    ProjectKnowledgeItemRecord,
+    ProjectKnowledgeVersionRecord,
+)
+
+__all__ = ["DeletedNoteDao"]
+
+
+_NOTE_RECORDS: tuple[Any, ...] = (
+    LiveAttemptRecord,
+    LiveProgressRecord,
+    TranscriptUnitRecord,
+    ProposalIndexRecord,
+    TranscriptEmbeddingRecord,
+    RelationEventRecord,
+    AgendaIndexRecord,
+    AgendaSettleProgressRecord,
+    MeetingRecordItemRecord,
+)
+
+_CHECKPOINT_RECORDS: tuple[Any, ...] = (
+    CheckpointWriteRecord,
+    CheckpointBlobRecord,
+    CheckpointRecord,
+)
+_LINK_THREADS = ("agenda", "relation")
+"""회의 중 연결 thread 의 이름입니다(`agent/live/link/threads.py` 의 thread id 접미사)."""
+
+_THREADS_PER_DELETE = 10_000
+"""한 delete 에 싣는 thread id 수입니다. PostgreSQL 바인딩 상한(65,535) 아래로 둡니다."""
+
+_RUN = MeetingRunRecord
+_UNSYNCED = {"synchronize_session": False}
+"""지우기만 합니다. 세션에 든 객체가 없어 기본 키를 되읽을 이유가 없습니다."""
+_SNAPSHOT = func.convert_from(_RUN.snapshot, "UTF8").cast(JSONB)
+_SNAPSHOT_NOTE = _SNAPSHOT[("inputs", "note_id")].astext
+"""분석 실행 보관본 안의 회의 id 입니다. 실행 표에는 회의 칸이 따로 없습니다."""
+
+
+@component
+class DeletedNoteDao(BaseDao, DeletedNoteRepository):
+    @transactional()
+    def delete_by_note(self, deletion: NoteDeletionDto) -> int:
+        session = current_session()
+        lock_note(str(deletion.note_id))
+        statement = insert(DeletedNoteRecord).values(
+            note_id=deletion.note_id, deleted_at=deletion.deleted_at, purged_at=func.now()
+        )
+        session.execute(
+            statement.on_conflict_do_update(
+                index_elements=[DeletedNoteRecord.note_id], set_={"purged_at": func.now()}
+            )
+        )
+        if deletion.analysis_request_ids is None:
+            runs: ColumnElement[bool] = _SNAPSHOT_NOTE == str(deletion.note_id)
+        else:
+            runs = _RUN.request_id.in_(deletion.analysis_request_ids)
+        runs = or_(runs, _snapshot_mentions(str(deletion.note_id)))
+        return (
+            _invalidate_project(deletion)
+            + _delete_note_rows(deletion.note_id)
+            + _rowcount(session.execute(delete(_RUN).where(runs), execution_options=_UNSYNCED))
+        )
+
+    @transactional()
+    def delete_if_marked(self, note_id: Tsid) -> bool:
+        """삭제 표식이 있는 노트의 남은 행을 지웁니다. 분석 실행은 다시 보지 않습니다."""
+        touched = current_session().execute(
+            update(DeletedNoteRecord)
+            .where(DeletedNoteRecord.note_id == note_id)
+            .values(purged_at=func.now())
+        )
+        if not _rowcount(touched):
+            return False
+        _delete_note_rows(note_id)
+        return True
+
+    @transactional()
+    def delete_recently_marked(self, since: datetime) -> Mapping[Tsid, int]:
+        session = current_session()
+        recent = _recent(since)
+        if not session.scalar(select(exists(recent))):
+            return {}
+        swept: Counter[str] = Counter()
+        for record in _NOTE_RECORDS:
+            deleted = delete(record).where(record.note_id.in_(recent)).returning(record.note_id)
+            swept.update(
+                str(note_id) for note_id in session.scalars(deleted, execution_options=_UNSYNCED)
+            )
+        runs = (
+            delete(_RUN)
+            .where(
+                _RUN.accepted_at >= since,
+                exists(
+                    select(DeletedNoteRecord.note_id).where(
+                        DeletedNoteRecord.deleted_at >= since,
+                        _snapshot_mentions(cast(DeletedNoteRecord.note_id, String)),
+                    )
+                ),
+            )
+            .returning(_SNAPSHOT_NOTE)
+        )
+        swept.update(session.scalars(runs, execution_options=_UNSYNCED))
+        swept.update(_delete_link_threads([str(note_id) for note_id in session.scalars(recent)]))
+        return {parse_tsid(note_id): rows for note_id, rows in swept.items() if rows}
+
+
+def _snapshot_mentions(note_id: str | ColumnElement[str]) -> ColumnElement[bool]:
+    return or_(
+        _SNAPSHOT_NOTE == note_id,
+        func.jsonb_path_exists(
+            _SNAPSHOT,
+            cast("$.inputs.prior_notes[*] ? (@.note_id == $deleted)", JSONPATH),
+            func.jsonb_build_object("deleted", note_id),
+        ),
+    )
+
+
+def _invalidate_project(deletion: NoteDeletionDto) -> int:
+    """프로젝트 옛 판의 색인을 비우고, 늦게 돌아온 갱신이 그 판을 다시 쓰지 못하게 합니다."""
+    if deletion.project_id is None or deletion.project_approval_version is None:
+        return 0
+    version = ProjectKnowledgeVersionRecord
+    statement = insert(version).values(
+        project_id=str(deletion.project_id),
+        approval_version=None,
+        replacing_version=deletion.project_approval_version,
+    )
+    invalidated = current_session().scalar(
+        statement.on_conflict_do_update(
+            index_elements=[version.project_id],
+            set_={
+                "approval_version": None,
+                "replacing_version": statement.excluded.replacing_version,
+            },
+            where=version.replacing_version < statement.excluded.replacing_version,
+        ).returning(version.project_id)
+    )
+    if invalidated is None:
+        return 0
+    return _rowcount(
+        current_session().execute(
+            delete(ProjectKnowledgeItemRecord).where(
+                ProjectKnowledgeItemRecord.project_id == str(deletion.project_id)
+            ),
+            execution_options=_UNSYNCED,
+        )
+    )
+
+
+def _recent(since: datetime) -> Select[tuple[Tsid]]:
+    return select(DeletedNoteRecord.note_id).where(DeletedNoteRecord.deleted_at >= since)
+
+
+def _delete_note_rows(note_id: Tsid) -> int:
+    session = current_session()
+    rows = sum(
+        _rowcount(
+            session.execute(
+                delete(record).where(record.note_id == str(note_id)), execution_options=_UNSYNCED
+            )
+        )
+        for record in _NOTE_RECORDS
+    )
+    return rows + _delete_link_threads([str(note_id)]).total()
+
+
+def _delete_link_threads(note_ids: Sequence[str]) -> Counter[str]:
+    """회의 중 연결 thread 의 checkpoint 를 지웁니다.
+
+    Returns:
+        노트별로 지운 행 수입니다.
+    """
+    threads = [f"{note_id}:{name}" for note_id in note_ids for name in _LINK_THREADS]
+    deleted: Counter[str] = Counter()
+    if not threads:
+        return deleted
+    session = current_session()
+    for start in range(0, len(threads), _THREADS_PER_DELETE):
+        chunk = threads[start : start + _THREADS_PER_DELETE]
+        for record in _CHECKPOINT_RECORDS:
+            statement = (
+                delete(record).where(record.thread_id.in_(chunk)).returning(record.thread_id)
+            )
+            deleted.update(
+                thread.partition(":")[0]
+                for thread in session.scalars(statement, execution_options=_UNSYNCED)
+            )
+    return deleted
+
+
+def _rowcount(result: object) -> int:
+    return int(getattr(result, "rowcount", 0) or 0)

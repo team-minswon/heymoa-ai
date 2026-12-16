@@ -7,7 +7,7 @@ from heymoa.application.dto.live import LiveSnapshotDto, ProposalDto, UtteranceD
 from heymoa.application.dto.live.segments import CommittedSegmentDto, SegmentPageDto
 from heymoa.application.identifiers.tsid import Tsid, new_tsid
 from heymoa.application.services.agendas.live_inputs import TranscriptTexts, load_live_proposals
-from heymoa.domain.value_objects.proposal import ProposalKind
+from heymoa.domain.value_objects.proposals.proposal import ProposalKind
 from tests.doubles.live_context import FakeLiveRuns, FakeLiveSource
 
 NOTE = new_tsid()

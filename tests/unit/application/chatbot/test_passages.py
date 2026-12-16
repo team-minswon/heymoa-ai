@@ -1,7 +1,7 @@
 """찾은 전사 조각에서 후보 줄 하나를 고르는 규칙과, 질의 여럿의 결과를 합치는 규칙."""
 
 from heymoa.application.dto.notes import LineBudgetDto, SpokenLineDto
-from heymoa.application.interfaces.transcript_search import RetrievedHitDto
+from heymoa.application.interfaces.search.transcript_search import RetrievedHitDto
 from heymoa.application.policies.retrieval import RetrievalChannel
 from heymoa.application.services.chat.search.passages import fuse_hits, open_windows, pick_lines
 from heymoa.application.services.rank_fusion import fuse_lists

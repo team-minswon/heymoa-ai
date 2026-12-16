@@ -10,8 +10,8 @@ from pathlib import Path
 from pydantic import BaseModel
 
 from benchmarks.chat.cases import KnowledgeStub, build_case
-from heymoa.infrastructure.server.schemas.knowledge_graph import KnowledgeGraphBody
-from heymoa.infrastructure.server.schemas.project_knowledge import (
+from heymoa.infrastructure.server.schemas.knowledge.graph import KnowledgeGraphBody
+from heymoa.infrastructure.server.schemas.knowledge.project_knowledge import (
     KnowledgeItemBody,
     KnowledgeItemsBody,
 )
@@ -32,6 +32,21 @@ def _chat_cases() -> list[Path]:
         for path in sorted((DATASETS / "samples").glob("*/*.json"))
         if "turns" in json.loads(path.read_text(encoding="utf-8"))
     ]
+
+
+def test_채팅_케이스는_지워진_도구를_기대하지_않는다() -> None:
+    stale = [
+        f"{path.parent.parent.name}/{path.name}"
+        for path in sorted((DATASETS / "samples").glob("*/expect/*.json"))
+        if "project.knowledge_summary" in path.read_text(encoding="utf-8")
+    ] + [
+        f"{path.parent.name}/{path.stem}"
+        for path in _chat_cases()
+        for turn in build_case(json.loads(path.read_text(encoding="utf-8"))).turns
+        if "project.knowledge_summary" in (*turn.tools, *turn.forbid, *turn.tool_args)
+    ]
+
+    assert stale == []
 
 
 def _body_of(stub: KnowledgeStub) -> type[BaseModel]:

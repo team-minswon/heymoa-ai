@@ -1,0 +1,56 @@
+{
+  "session_id": "ram-lecture-neg",
+  "why": "General observations and lecture-style explanations are not items. The hard utterances and their paired utterances have the same length and conversational style (three to four sentences, around 120 characters). The only difference is whether they contain project-specific facts. Basis: the INSIGHT section of “Types of Items” in prompts.yml — “Concept definitions, general knowledge, feature explanations, and examples that remain valid even without the meeting’s specific subject and context are not INSIGHT.”",
+  "coverage": [
+    "hardcase",
+    "rambling",
+    "lecture",
+    "negative"
+  ],
+  "events": [],
+  "forbid": [
+    {
+      "from_sequence": 1,
+      "to_sequence": 1,
+      "rule": "Meeting facilitation is not an item",
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 2,
+      "to_sequence": 2,
+      "rule": "Backchannel responses are not items",
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 3,
+      "to_sequence": 3,
+      "rule": "General observations and lecture-style explanations are not items",
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 4,
+      "to_sequence": 4,
+      "rule": "Backchannel responses are not items",
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 5,
+      "to_sequence": 5,
+      "rule": "General observations and lecture-style explanations are not items",
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 6,
+      "to_sequence": 6,
+      "rule": "Backchannel responses are not items",
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 7,
+      "to_sequence": 7,
+      "rule": "General observations and lecture-style explanations are not items",
+      "reject_unexpected": true
+    }
+  ],
+  "final": []
+}

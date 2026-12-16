@@ -1,8 +1,10 @@
 import pytest
 from pydantic import ValidationError
 
-from benchmarks.grading.models.rubric import RUBRICS, Rubric, load_rubric
+from benchmarks.grading.models.rubric import Rubric, judge_resources, load_rubric
+from heymoa.domain.value_objects.language import Language
 
+RUBRICS = judge_resources(Language.KO) / "rubrics"
 NAMES = tuple(sorted(path.stem for path in RUBRICS.glob("*.yaml") if path.stem != "scale"))
 
 
@@ -42,3 +44,20 @@ def test_판정자가_답할_칸이_없는_gate_는_거절한다() -> None:
                 "gates": {"invented": "질문"},
             }
         )
+
+
+@pytest.mark.parametrize("name", ["live-batch", "meeting-summary"])
+def test_영어_루브릭은_한국어_루브릭과_칸이_같다(name: str) -> None:
+    korean, english = load_rubric(name), load_rubric(name, Language.EN)
+
+    assert (
+        english.workflow,
+        english.grades.keys(),
+        len(english.missing),
+        english.gates.keys(),
+    ) == (
+        korean.workflow,
+        korean.grades.keys(),
+        len(korean.missing),
+        korean.gates.keys(),
+    )

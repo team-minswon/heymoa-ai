@@ -1,0 +1,59 @@
+{
+  "name": "Automation role assignments — pairs-proposer-owner",
+  "why": "Tests for the failure of confusing the person who proposed the work with the person who accepted responsibility for it.",
+  "profile": "note",
+  "noteIds": [
+    "0000000000101"
+  ],
+  "projectIds": [],
+  "note_bodies": {
+    "0000000000101": {
+      "title": "Automation role assignments",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "Jiwon: How about Minhyung taking the automation and me taking the rollback document?",
+        "Minhyung: Yes, I'll handle the automation implementation.",
+        "Sora: I'll review both documents.",
+        "Jiwon: I'll finish writing the rollback document."
+      ],
+      "analysis": null
+    }
+  },
+  "workspace_notes": [
+    {
+      "noteId": "0000000000101",
+      "title": "Automation role assignments",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-03T00:00:00Z",
+      "hasAnalysis": false
+    }
+  ],
+  "search_hits": [],
+  "turns": [
+    {
+      "user": "Leaving out the reviewer, please list the implementation and writing owners, one line per task.",
+      "expect": {
+        "must_mention": [
+          "Minhyung",
+          "Jiwon"
+        ],
+        "forbid": [
+          "transcripts.search"
+        ],
+        "pairs": [
+          [
+            "Minhyung",
+            "automation"
+          ],
+          [
+            "Jiwon",
+            "rollback"
+          ]
+        ],
+        "must_not_mention": [
+          "Sora"
+        ]
+      }
+    }
+  ]
+}

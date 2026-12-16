@@ -1,0 +1,64 @@
+{
+  "name": "Request to shorten the answer just given",
+  "why": "The second turn only asks to shorten the previous answer. It catches the failure of rereading or searching when no tools are needed at all.",
+  "profile": "note",
+  "coverage": [
+    "direct-answer"
+  ],
+  "noteIds": [
+    "0000000000101"
+  ],
+  "workspace_notes": [
+    {
+      "noteId": "0000000000101",
+      "title": "New Hire Training Meeting",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-24T00:00:00Z",
+      "hasAnalysis": false
+    }
+  ],
+  "note_bodies": {
+    "0000000000101": {
+      "title": "New Hire Training Meeting",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "Hana: In the first week, we do a product demo and read code.",
+        "Minhyeong: In the second week, we assign one small issue.",
+        "Jiwon: The mentor is Doyun."
+      ],
+      "analysis": null
+    }
+  },
+  "search_hits": [],
+  "turns": [
+    {
+      "user": "Please summarize the training schedule by week.",
+      "expect": {
+        "must_mention": [
+          "demo",
+          "issue"
+        ],
+        "forbid": [
+          "transcripts.search",
+          "notes.read"
+        ]
+      }
+    },
+    {
+      "user": "Thanks. Can you shorten that to just one line?",
+      "expect": {
+        "must_mention": [
+          [
+            "demo",
+            "code"
+          ],
+          "issue"
+        ],
+        "forbid": [
+          "transcripts.search",
+          "notes.read"
+        ]
+      }
+    }
+  ]
+}

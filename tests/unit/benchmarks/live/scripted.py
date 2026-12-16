@@ -22,8 +22,8 @@ from heymoa.application.dto.live import (
     ProposalDto,
 )
 from heymoa.application.interfaces.live.classifier import ContextClassifier
-from heymoa.domain.value_objects.change import CitationRole, Operation
-from heymoa.domain.value_objects.proposal import ProposalKind
+from heymoa.domain.value_objects.proposals.change import CitationRole, Operation
+from heymoa.domain.value_objects.proposals.proposal import ProposalKind
 from heymoa.infrastructure.llm.registry import ModelRegistry
 from tests.paths import DATASETS
 

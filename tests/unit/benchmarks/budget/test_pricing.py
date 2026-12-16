@@ -5,7 +5,7 @@ import pytest
 
 from benchmarks.budget.pricing import Pricing, UnknownModelError, load_pricing
 from benchmarks.settings import DEFAULT_SETTINGS, load_settings
-from heymoa.infrastructure.llm.usage import GatewayUsage
+from heymoa.infrastructure.llm.gateway.usage import GatewayUsage
 from heymoa.infrastructure.policies.loading import load_policies
 from tests.paths import ROOT
 

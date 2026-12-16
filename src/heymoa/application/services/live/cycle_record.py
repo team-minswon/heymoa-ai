@@ -1,4 +1,4 @@
-"""한 주기의 판정 결과를 시도 원장에 남길 기록 문서로 옮깁니다. 모양은 `CycleRecord` 가 정합니다."""
+"""한 주기의 판정 결과를 시도 원장에 남길 기록 문서로 옮깁니다."""
 
 from heymoa.application.dto.live.change import ChangeDto, DroppedDto
 from heymoa.application.dto.live.cycle_record import (

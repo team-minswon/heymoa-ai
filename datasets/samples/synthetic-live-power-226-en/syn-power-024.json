@@ -1,0 +1,49 @@
+{
+  "dataset": "synthetic-live-power-226",
+  "meeting_type": "synthetic_team_meeting",
+  "participants": [
+    "Moderator",
+    "Reviewer",
+    "Garam"
+  ],
+  "session_id": "syn-power-024",
+  "speaker_state": "NAMED",
+  "utterances": [
+    {
+      "finalized_after_ms": 4000,
+      "sequence": 1,
+      "speaker": "Moderator",
+      "text": "I'll review the notification sending priority rules work separately from the surrounding agenda items."
+    },
+    {
+      "finalized_after_ms": 8000,
+      "sequence": 2,
+      "speaker": "Garam",
+      "text": "What are the final criteria for the notification sending priority rules work?"
+    },
+    {
+      "finalized_after_ms": 12000,
+      "sequence": 3,
+      "speaker": "Garam",
+      "text": "I'll change the deadline for the notification sending priority rules to October 11 for now."
+    },
+    {
+      "finalized_after_ms": 16000,
+      "sequence": 4,
+      "speaker": "Reviewer",
+      "text": "We'll hold off on the date correction just mentioned. I'll wait for the final confirmed statement."
+    },
+    {
+      "finalized_after_ms": 20000,
+      "sequence": 5,
+      "speaker": "Reviewer",
+      "text": "Last week's inquiry classification is unrelated to what has been confirmed about the notification sending priority rules work."
+    },
+    {
+      "finalized_after_ms": 24000,
+      "sequence": 6,
+      "speaker": "Garam",
+      "text": "Here's the confirmed answer. The completion rate for the notification sending priority rules work is 86%."
+    }
+  ]
+}

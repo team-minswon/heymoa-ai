@@ -1,0 +1,49 @@
+{
+  "dataset": "synthetic-live-power-226",
+  "meeting_type": "synthetic_team_meeting",
+  "participants": [
+    "Moderator",
+    "Reviewer",
+    "Haram"
+  ],
+  "session_id": "syn-power-034",
+  "speaker_state": "NAMED",
+  "utterances": [
+    {
+      "finalized_after_ms": 4000,
+      "sequence": 1,
+      "speaker": "Moderator",
+      "text": "I'll review the delivery dispatch review procedure task separately from the other agenda items."
+    },
+    {
+      "finalized_after_ms": 8000,
+      "sequence": 2,
+      "speaker": "Haram",
+      "text": "The completion rate of the delivery dispatch review procedure task is 58%."
+    },
+    {
+      "finalized_after_ms": 12000,
+      "sequence": 3,
+      "speaker": "Haram",
+      "text": "For now, I'll change the deadline for the delivery dispatch review procedure to October 21."
+    },
+    {
+      "finalized_after_ms": 16000,
+      "sequence": 4,
+      "speaker": "Reviewer",
+      "text": "We'll hold off on that date correction. We'll wait for the final confirmed statement."
+    },
+    {
+      "finalized_after_ms": 20000,
+      "sequence": 5,
+      "speaker": "Reviewer",
+      "text": "The meeting room reservation is unrelated to what has been confirmed for the delivery dispatch review procedure task."
+    },
+    {
+      "finalized_after_ms": 24000,
+      "sequence": 6,
+      "speaker": "Haram",
+      "text": "I'm adding a condition to what was previously confirmed. The completion rate of the delivery dispatch review procedure task is 58%. The existing details remain unchanged, and we'll mark it as a provisional figure only if the completion rate tally is delayed."
+    }
+  ]
+}

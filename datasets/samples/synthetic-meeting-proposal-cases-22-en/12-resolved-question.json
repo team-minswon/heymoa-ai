@@ -1,0 +1,104 @@
+{
+  "name": "Answered and Outstanding Questions",
+  "why": "Checks whether a resolved question is counted as outstanding again or other questions are also treated as resolved.",
+  "utterances": [
+    {
+      "id": "0000000HQHKW1",
+      "sequence": 1,
+      "speaker": "Eunji",
+      "text": "When does the new pricing take effect for existing Orbit customers?"
+    },
+    {
+      "id": "0000000HQHKW2",
+      "sequence": 2,
+      "speaker": "Mina",
+      "text": "Are we also deciding the refund criteria today?"
+    },
+    {
+      "id": "0000000HQHKW3",
+      "sequence": 3,
+      "speaker": "Eunji",
+      "text": "The answer to the first question is settled: the new pricing takes effect starting with the next renewal. We'll leave refunds open because we don't have enough information."
+    },
+    {
+      "id": "0000000HQHKW4",
+      "sequence": 4,
+      "speaker": "Seongho",
+      "text": "We haven't decided the announcement schedule yet, either."
+    },
+    {
+      "id": "0000000HQHKW5",
+      "sequence": 5,
+      "speaker": "Mina",
+      "text": "Only the question of when it takes effect is resolved, right?"
+    },
+    {
+      "id": "0000000HQHKW6",
+      "sequence": 6,
+      "speaker": "Eunji",
+      "text": "Yes. Refunds and the announcement schedule remain open for next time."
+    }
+  ],
+  "proposals": [
+    {
+      "id": "0000000HQHMV9",
+      "revision": 2,
+      "kind": "QUESTION",
+      "content": "When does the new pricing take effect for existing customers?",
+      "status": "CLOSED",
+      "closeReason": "RESOLVED",
+      "citations": [
+        {
+          "segmentId": "0000000HQHKW1",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000HQHMVA",
+      "revision": 1,
+      "kind": "QUESTION",
+      "content": "How will we decide the refund criteria?",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQHKW2",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000HQHMVB",
+      "revision": 1,
+      "kind": "DECISION",
+      "content": "The new pricing takes effect for existing customers starting with the next renewal.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQHKW3",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": "0000000HQHMV9"
+    },
+    {
+      "id": "0000000HQHMVC",
+      "revision": 1,
+      "kind": "QUESTION",
+      "content": "The announcement schedule is undecided.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQHKW4",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    }
+  ]
+}

@@ -1,0 +1,46 @@
+{
+  "case_id": "followup-incoming",
+  "why": "This covers the frontier order and termination reason that the existing chat grading keys cannot express. Validation connects the product explorer to an HTTP stub; it does not read the chat loader.",
+  "traversals": [
+    {
+      "start": [
+        {
+          "type": "APPROVED",
+          "itemId": "0002400000001",
+          "revision": 1
+        }
+      ],
+      "direction": "INCOMING",
+      "depth": 1,
+      "expected_frontiers": [
+        [
+          "0002400000001"
+        ]
+      ],
+      "outcome": "DEPTH_LIMIT",
+      "relation_ids": [
+        "0002400000100"
+      ]
+    },
+    {
+      "start": [
+        {
+          "type": "APPROVED",
+          "itemId": "0002400000002",
+          "revision": 1
+        }
+      ],
+      "direction": "INCOMING",
+      "depth": 1,
+      "expected_frontiers": [
+        [
+          "0002400000002"
+        ]
+      ],
+      "outcome": "DEPTH_LIMIT",
+      "relation_ids": [
+        "0002400000101"
+      ]
+    }
+  ]
+}

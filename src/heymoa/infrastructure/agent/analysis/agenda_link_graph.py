@@ -14,7 +14,11 @@ from heymoa.application.dto.meeting_analysis.meeting_links import AgendaLinkDto
 from heymoa.application.dto.meeting_analysis.result import AnalysisRegion
 from heymoa.application.dto.meeting_analysis.settled_agendas import Agendas
 from heymoa.application.identifiers.tsid import Tsid
-from heymoa.application.interfaces.meeting_analysis import MeetingLinkJudge, TextEmbedder
+from heymoa.application.interfaces.meeting_analysis import (
+    MeetingLinkJudge,
+    MeetingModelBlockedError,
+    TextEmbedder,
+)
 from heymoa.application.policies.meeting_analysis import MeetingLinksPolicy
 from heymoa.application.services.meeting_analysis.agenda.agenda_chains import (
     AgendaJudgment,
@@ -90,6 +94,8 @@ class AgendaLinkGraph:
                 )
                 group.start_soon(run, "outside", _State(run_id=run_id, heres=heres, priors=priors))
         except BaseExceptionGroup as grouped:
+            if grouped.subgroup(MeetingModelBlockedError) is not None:
+                raise MeetingModelBlockedError("제공사가 안건 연결을 차단했습니다.") from None
             raise unwrap_error(grouped) from None
         return chain_links(heres, results["within"] + results["outside"])
 

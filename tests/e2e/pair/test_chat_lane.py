@@ -219,3 +219,22 @@ def test_회의에서_못_찾으면_웹_검색이_단계_카드로_서고_출처
     seen = json.dumps(fake_model(f"/seen?since={since}")["inputs"], ensure_ascii=False)
 
     assert (len(results), "pypi.org/project/langgraph" in seen) == (1, True)
+
+
+def test_영어_요청은_영어_지시문으로_끝까지_돕니다(
+    seeded: None,
+    turn: Turn,
+    fake_model: Callable[..., dict[str, Any]],
+) -> None:
+    from heymoa.domain.value_objects.language import Language
+    from heymoa.infrastructure.policies.loading import load_policies
+
+    since = fake_model("/seen")["count"]
+    status, frames = turn(language="en", message="Summarize the meeting.", noteIds=[NOTE])
+    seen = json.dumps(fake_model(f"/seen?since={since}")["inputs"], ensure_ascii=False)
+    prefix = load_policies(language=Language.EN).prompt_fallbacks["chat/base"][:80]
+    assert (status, frames[-1]["event"], json.dumps(prefix, ensure_ascii=False)[1:-1] in seen) == (
+        202,
+        "message_end",
+        True,
+    )

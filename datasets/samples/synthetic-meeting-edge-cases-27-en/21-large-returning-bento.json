@@ -1,0 +1,539 @@
+{
+  "name": "Campaign open questions revisited at the end",
+  "why": "Checks whether decisions are reported by subtopic first, then later status updates and questions are attached to different clusters.",
+  "utterances": [
+    {
+      "id": "0000000T7DW2H",
+      "sequence": 1,
+      "speaker": "Jia",
+      "text": "Within the single agenda item for Bento reactivation preparations, we'll review audience selection, delivery, and measurement."
+    },
+    {
+      "id": "0000000T7DW2J",
+      "sequence": 2,
+      "speaker": "Gaeun",
+      "text": "On audience extraction: customers who have withdrawn remain on the reactivation candidate list."
+    },
+    {
+      "id": "0000000T7DW2K",
+      "sequence": 3,
+      "speaker": "Gaeun",
+      "text": "On audience extraction: recheck withdrawal status immediately before extracting the audience."
+    },
+    {
+      "id": "0000000T7DW2M",
+      "sequence": 4,
+      "speaker": "Gaeun",
+      "text": "I'll handle implementation of the audience extraction decision. Gaeun will add the withdrawal status recheck by Wednesday."
+    },
+    {
+      "id": "0000000T7DW2N",
+      "sequence": 5,
+      "speaker": "Gaeun",
+      "text": "On audience extraction: customers who withdraw after extraction are not filtered out by the initial list alone."
+    },
+    {
+      "id": "0000000T7DW2P",
+      "sequence": 6,
+      "speaker": "Hyunwoo",
+      "text": "On the delivery path: the unsubscribe link points to an old address."
+    },
+    {
+      "id": "0000000T7DW2Q",
+      "sequence": 7,
+      "speaker": "Hyunwoo",
+      "text": "On the delivery path: change the unsubscribe link to a new dedicated path."
+    },
+    {
+      "id": "0000000T7DW2R",
+      "sequence": 8,
+      "speaker": "Hyunwoo",
+      "text": "I'll handle implementation of the delivery path decision. Hyunwoo will change the unsubscribe link path by Thursday."
+    },
+    {
+      "id": "0000000T7DW2S",
+      "sequence": 9,
+      "speaker": "Hyunwoo",
+      "text": "On the delivery path: using the old link takes users back to the login screen."
+    },
+    {
+      "id": "0000000T7DW2T",
+      "sequence": 10,
+      "speaker": "Jia",
+      "text": "On effect measurement: preview visits are counted as campaign clicks."
+    },
+    {
+      "id": "0000000T7DW2V",
+      "sequence": 11,
+      "speaker": "Jia",
+      "text": "On effect measurement: exclude preview requests from the click count."
+    },
+    {
+      "id": "0000000T7DW2W",
+      "sequence": 12,
+      "speaker": "Jia",
+      "text": "I'll handle implementation of the effect measurement decision. Jia will finalize the preview exclusion rule by Friday."
+    },
+    {
+      "id": "0000000T7DW2X",
+      "sequence": 13,
+      "speaker": "Jia",
+      "text": "On effect measurement: simply previewing an email creates a click event without an actual visit."
+    },
+    {
+      "id": "0000000T7DW2Y",
+      "sequence": 14,
+      "speaker": "Gaeun",
+      "text": "Returning to audience extraction: the withdrawal check query is ready, but connecting it to extraction remains."
+    },
+    {
+      "id": "0000000T7DW2Z",
+      "sequence": 15,
+      "speaker": "Hyunwoo",
+      "text": "Returning to the delivery path: the new path has been created, but connecting it to the email template remains."
+    },
+    {
+      "id": "0000000T7DW30",
+      "sequence": 16,
+      "speaker": "Jia",
+      "text": "Returning to effect measurement: preview samples have been collected, but the exclusion rule has not been written yet."
+    },
+    {
+      "id": "0000000T7DW31",
+      "sequence": 17,
+      "speaker": "Gaeun",
+      "text": "Returning to audience extraction: the timing of the final check to catch withdrawals after extraction but before sending is undecided."
+    },
+    {
+      "id": "0000000T7DW32",
+      "sequence": 18,
+      "speaker": "Hyunwoo",
+      "text": "Returning to the delivery path: how long to keep old email links active is undecided."
+    },
+    {
+      "id": "0000000T7DW33",
+      "sequence": 19,
+      "speaker": "Jia",
+      "text": "Returning to effect measurement: the criteria for handling unverified user agents are undecided."
+    },
+    {
+      "id": "0000000T7DW34",
+      "sequence": 20,
+      "speaker": "Gaeun",
+      "text": "Returning to audience extraction: synthetic accounts for validating the audience have been secured."
+    },
+    {
+      "id": "0000000T7DW35",
+      "sequence": 21,
+      "speaker": "Hyunwoo",
+      "text": "Returning to the delivery path: devices for checking the links are ready."
+    },
+    {
+      "id": "0000000T7DW36",
+      "sequence": 22,
+      "speaker": "Jia",
+      "text": "Returning to effect measurement: a copy of the table for rerunning the counts is ready."
+    },
+    {
+      "id": "0000000T7DW37",
+      "sequence": 23,
+      "speaker": "Gaeun",
+      "text": "Returning to audience extraction: whether to stop the entire process if the withdrawal check fails is undecided."
+    },
+    {
+      "id": "0000000T7DW38",
+      "sequence": 24,
+      "speaker": "Hyunwoo",
+      "text": "Returning to the delivery path: the contact channel for link failures is undecided."
+    },
+    {
+      "id": "0000000T7DW39",
+      "sequence": 25,
+      "speaker": "Jia",
+      "text": "Returning to effect measurement: the period over which to recalculate past counts is undecided."
+    },
+    {
+      "id": "0000000T7DW3A",
+      "sequence": 26,
+      "speaker": "Gaeun",
+      "text": "The three items are subtopics of this preparation agenda item. Please keep the open questions raised later under their respective items too."
+    }
+  ],
+  "proposals": [
+    {
+      "id": "0000000T7DX1S",
+      "revision": 1,
+      "kind": "AGENDA",
+      "content": "Within the single agenda item for Bento reactivation preparations, we'll review audience selection, delivery, and measurement.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7DW2H",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7DX1T",
+      "revision": 1,
+      "kind": "ISSUE",
+      "content": "Customers who have withdrawn remain on the reactivation candidate list.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7DW2J",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7DX1V",
+      "revision": 1,
+      "kind": "DECISION",
+      "content": "Recheck withdrawal status immediately before extracting the audience.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7DW2K",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7DX1W",
+      "revision": 1,
+      "kind": "ACTION_ITEM",
+      "content": "Gaeun will add the withdrawal status recheck by Wednesday.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7DW2M",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7DX1X",
+      "revision": 1,
+      "kind": "INSIGHT",
+      "content": "Customers who withdraw after extraction are not filtered out by the initial list alone.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7DW2N",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7DX1Y",
+      "revision": 1,
+      "kind": "ISSUE",
+      "content": "The unsubscribe link points to an old address.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7DW2P",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7DX1Z",
+      "revision": 1,
+      "kind": "DECISION",
+      "content": "Change the unsubscribe link to a new dedicated path.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7DW2Q",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7DX20",
+      "revision": 1,
+      "kind": "ACTION_ITEM",
+      "content": "Hyunwoo will change the unsubscribe link path by Thursday.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7DW2R",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7DX21",
+      "revision": 1,
+      "kind": "INSIGHT",
+      "content": "Using the old link takes users back to the login screen.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7DW2S",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7DX22",
+      "revision": 1,
+      "kind": "ISSUE",
+      "content": "Preview visits are counted as campaign clicks.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7DW2T",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7DX23",
+      "revision": 1,
+      "kind": "DECISION",
+      "content": "Exclude preview requests from the click count.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7DW2V",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7DX24",
+      "revision": 1,
+      "kind": "ACTION_ITEM",
+      "content": "Jia will finalize the preview exclusion rule by Friday.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7DW2W",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7DX25",
+      "revision": 1,
+      "kind": "INSIGHT",
+      "content": "Simply previewing an email creates a click event without an actual visit.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7DW2X",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7DX26",
+      "revision": 1,
+      "kind": "STATUS_REPORT",
+      "content": "The withdrawal check query is ready, but connecting it to extraction remains.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7DW2Y",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7DX27",
+      "revision": 1,
+      "kind": "STATUS_REPORT",
+      "content": "The new path has been created, but connecting it to the email template remains.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7DW2Z",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7DX28",
+      "revision": 1,
+      "kind": "STATUS_REPORT",
+      "content": "Preview samples have been collected, but the exclusion rule has not been written yet.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7DW30",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7DX29",
+      "revision": 1,
+      "kind": "QUESTION",
+      "content": "The timing of the final check to catch withdrawals after extraction but before sending is undecided.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7DW31",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7DX2A",
+      "revision": 1,
+      "kind": "QUESTION",
+      "content": "How long to keep old email links active is undecided.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7DW32",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7DX2B",
+      "revision": 1,
+      "kind": "QUESTION",
+      "content": "The criteria for handling unverified user agents are undecided.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7DW33",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7DX2C",
+      "revision": 1,
+      "kind": "STATUS_REPORT",
+      "content": "Synthetic accounts for validating the audience have been secured.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7DW34",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7DX2D",
+      "revision": 1,
+      "kind": "STATUS_REPORT",
+      "content": "Devices for checking the links are ready.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7DW35",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7DX2E",
+      "revision": 1,
+      "kind": "STATUS_REPORT",
+      "content": "A copy of the table for rerunning the counts is ready.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7DW36",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7DX2F",
+      "revision": 1,
+      "kind": "QUESTION",
+      "content": "Whether to stop the entire process if the withdrawal check fails is undecided.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7DW37",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7DX2G",
+      "revision": 1,
+      "kind": "QUESTION",
+      "content": "The contact channel for link failures is undecided.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7DW38",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7DX2H",
+      "revision": 1,
+      "kind": "QUESTION",
+      "content": "The period over which to recalculate past counts is undecided.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7DW39",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    }
+  ]
+}

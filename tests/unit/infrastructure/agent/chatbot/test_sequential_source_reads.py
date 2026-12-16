@@ -21,7 +21,7 @@ from heymoa.infrastructure.tools.transcripts import build_transcripts_search
 from tests.doubles.ports import Sources
 from tests.factories.chat import context
 from tests.factories.notes import brief, workspace
-from tests.factories.policies import RENDERING, tool_deps
+from tests.factories.policies import PHRASES, RENDERING, tool_deps
 from tests.unit.infrastructure.agent.chatbot.test_turn_map import _context as map_context
 from tests.unit.infrastructure.agent.chatbot.test_turn_map import _items
 from tests.unit.infrastructure.tools.test_proposals import HISTORY, LINES, NOTE, PROPOSAL, _open
@@ -83,7 +83,7 @@ async def _exercise(kind: str, probe: _Probe) -> str:
             label = ctx.references.proposals.label_of(ProposalHandle(NOTE, PROPOSAL))
             return (await _open(ctx, label)).text
         if kind == "approved":
-            sections = await TurnMap(RENDERING, _Knowledge(probe)).build_sections(ctx)  # type: ignore[arg-type]
+            sections = await TurnMap(RENDERING, _Knowledge(probe), PHRASES).build_sections(ctx)  # type: ignore[arg-type]
             return sections["knowledge"]
         first = _hit(FIRST)
         second = replace(first, hit=replace(first.hit, note_id="0NOTEA0000002"))

@@ -1,0 +1,108 @@
+{
+  "coverage": [
+    "power-paired-correctness",
+    "action_item",
+    "resolve",
+    "multiple-candidates",
+    "multi-batch"
+  ],
+  "events": [
+    {
+      "at_sequence": 2,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 2
+        }
+      ],
+      "kind": "QUESTION",
+      "must_mention": [
+        "security review deployment sequence",
+        "final criteria"
+      ],
+      "must_not_mention": [],
+      "operation": "CREATE",
+      "proposal_id": "0000000000122"
+    },
+    {
+      "at_sequence": 16,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 16
+        },
+        {
+          "role": "REFERENCES",
+          "sequence": 2
+        }
+      ],
+      "kind": "QUESTION",
+      "must_mention": [
+        "security review deployment sequence",
+        "final criteria"
+      ],
+      "must_not_mention": [],
+      "operation": "RESOLVE",
+      "proposal_id": "0000000000122",
+      "results": [
+        {
+          "citations": [
+            {
+              "role": "SUPPORTS",
+              "sequence": 16
+            }
+          ],
+          "kind": "ACTION_ITEM",
+          "must_mention": [
+            "Daon",
+            "security review deployment sequence",
+            "checklist",
+            "October 4"
+          ],
+          "must_not_mention": [
+            "October 3"
+          ],
+          "proposal_id": "0000000001222"
+        }
+      ]
+    }
+  ],
+  "final": [
+    {
+      "close_reason": "RESOLVED",
+      "kind": "QUESTION",
+      "must_mention": [
+        "security review deployment sequence",
+        "final criteria"
+      ],
+      "must_not_mention": [],
+      "proposal_id": "0000000000122",
+      "status": "CLOSED"
+    },
+    {
+      "close_reason": null,
+      "kind": "ACTION_ITEM",
+      "must_mention": [
+        "Daon",
+        "security review deployment sequence",
+        "checklist",
+        "October 4"
+      ],
+      "must_not_mention": [
+        "October 3"
+      ],
+      "proposal_id": "0000000001222",
+      "status": "OPEN"
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 1,
+      "reject_unexpected": true,
+      "rule": "Do not turn other agenda items into propositions or transfer a subject, number, or status to another proposition.",
+      "to_sequence": 16
+    }
+  ],
+  "session_id": "syn-power-122",
+  "why": "In the multiple-candidates context, this measures paired correctness for RESOLVE and ACTION_ITEM independently."
+}

@@ -15,7 +15,7 @@ from heymoa.application.interfaces.live.errors import (
     LiveUnknownApplyResultError,
 )
 from heymoa.domain.value_objects.live_dispatch import ApplyStatus
-from heymoa.domain.value_objects.proposal import ProposalKind
+from heymoa.domain.value_objects.proposals.proposal import ProposalKind
 from heymoa.infrastructure.server import INTERNAL_TOKEN_HEADER
 from tests.unit.infrastructure.server.live_client_fixtures import (
     DISCOVERY,

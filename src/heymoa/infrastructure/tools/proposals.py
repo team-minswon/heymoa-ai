@@ -1,9 +1,4 @@
-"""명제 도구 둘. 회의 중에 정리된 결정·할 일·이슈를 뜻으로 찾고(`proposals_search`), 하나를 골라 판 이력과
-인용 발화 앞뒤 전사를 읽습니다(`proposal_open`).
-
-찾는 것은 우리 명제 색인이고, 상태·판·내용은 server 정본에서 검색한 ID·판 후보만 읽어 싣습니다.
-연동 없이 쓰는 내부 도구라 `credential` 이 없습니다.
-"""
+"""명제 도구 둘입니다. 회의 중에 정리된 명제를 뜻으로 찾고(`proposals_search`), 하나를 골라 판 이력과 인용 발화 앞뒤 전사를 읽습니다(`proposal_open`)."""
 
 import logging
 from collections.abc import Mapping
@@ -24,7 +19,7 @@ from heymoa.application.services.rank_fusion import fuse_lists
 from heymoa.domain.exceptions import ContextUnavailableError
 from heymoa.domain.value_objects.search import NoteScopeVo
 from heymoa.infrastructure.rendering import proposals
-from heymoa.infrastructure.runtime import AgentContext
+from heymoa.infrastructure.tools.card_texts import card_text
 from heymoa.infrastructure.tools.catalog import ToolDeps
 from heymoa.infrastructure.tools.proposal_results import render_found
 from heymoa.infrastructure.tools.result import (
@@ -35,6 +30,7 @@ from heymoa.infrastructure.tools.result import (
 )
 from heymoa.infrastructure.tools.search_args import run_queries, to_note_ids, to_queries
 from heymoa.infrastructure.tools.spec import ToolSpec, to_one_line
+from heymoa.infrastructure.turn_context import AgentContext
 
 __all__ = ["build_proposal_open", "summarize_open", "target_open", "tool_specs"]
 
@@ -93,7 +89,7 @@ def build_proposals_search(deps: ToolDeps, limits: RenderingLimits) -> BaseTool:
         chosen = to_note_ids(notes, allowed, context.references)
         if chosen is None:
             return failed_with(UNKNOWN_NOTES)
-        scope = NoteScopeVo(context.turn.workspace_id, chosen or allowed.note_ids)
+        scope = NoteScopeVo(chosen or allowed.note_ids)
         proposals = deps.proposals
         per_query, partial = await run_queries(
             asked,
@@ -114,6 +110,7 @@ def build_proposals_search(deps: ToolDeps, limits: RenderingLimits) -> BaseTool:
             limits.search_hits,
             limits.proposal_content_chars,
             partial,
+            deps.phrases,
         )
 
     return proposals_search
@@ -144,7 +141,6 @@ def build_proposal_open(deps: ToolDeps, around: int) -> BaseTool:
         except ContextUnavailableError as error:
             _log("회의록 목록", error)
             return failed_with(NOTES_UNAVAILABLE)
-        # 번호표는 지난 턴에서 이어 받으므로, 그 사이 다른 워크스페이스로 옮겨진 회의일 수 있습니다.
         if not allowed.allows(handle.note_id):
             return failed_with(NOT_IN_WORKSPACE)
         try:
@@ -158,8 +154,14 @@ def build_proposal_open(deps: ToolDeps, around: int) -> BaseTool:
         windows = await _read_windows(context, handle.note_id, proposal, around)
         title = next((each.title for each in allowed.notes if each.note_id == handle.note_id), "")
         context.read_notes[handle.note_id] = title
-        head = _head(item, handle, title, proposal, context.references)
-        return succeeded_with(proposals.history(head, proposal, windows))
+        head = _head(
+            item,
+            handle,
+            title,
+            proposals.kind_label(proposal.latest.kind, deps.phrases),
+            context.references,
+        )
+        return succeeded_with(proposals.history(head, proposal, windows, deps.phrases))
 
     return proposal_open
 
@@ -167,7 +169,7 @@ def build_proposal_open(deps: ToolDeps, around: int) -> BaseTool:
 async def _read_windows(
     context: AgentContext, note_id: str, proposal: NoteProposalDto, around: int
 ) -> list[proposals.Window]:
-    """인용 구간을 차례로 읽습니다. 못 읽은 구간은 그 구간만 빠지고 이력은 그대로 갑니다."""
+    """인용 구간을 차례로 읽어 구간과 그 발화를 짝지어 돌려줍니다. 못 읽은 구간의 발화는 None 입니다."""
     ranges = proposal.cited_ranges(around)
     read = [await _read_lines(context, note_id, first, last) for first, last in ranges]
     return list(zip(ranges, read, strict=True))
@@ -184,14 +186,9 @@ async def _read_lines(
 
 
 def _head(
-    item: str,
-    handle: ProposalHandle,
-    title: str,
-    proposal: NoteProposalDto,
-    references: ChatReferences,
+    item: str, handle: ProposalHandle, title: str, kind: str, references: ChatReferences
 ) -> str:
     note = references.notes.label_of(handle.note_id)
-    kind = proposals.KIND_LABELS[proposal.latest.kind]
     return f"### [{item.upper()}] {kind} — [{note}] {title}"
 
 
@@ -200,22 +197,32 @@ def _log(what: str, error: ContextUnavailableError) -> None:
 
 
 def summarize_open(args: Mapping[str, Any], references: ChatReferences) -> str:
-    """지도가 실은 종류와 내용 앞부분으로 무엇을 여는지 말합니다. 시제는 안 씁니다."""
+    """단계 줄 한 줄을 만듭니다. 명제의 종류와 내용 앞부분으로 무엇을 여는지 말합니다."""
     handle = references.proposals.item_at(args.get("item"))
     label = references.proposals.label_of(handle) if handle is not None else ""
     title = references.proposal_titles.get(label)
-    return f"{to_one_line(title)} 바뀐 과정 보기" if title else "요약이 바뀐 과정 보기"
+    return (
+        card_text("code/chat/card/summary-history", "{title} 바뀐 과정 보기").format(
+            title=to_one_line(title)
+        )
+        if title
+        else card_text("code/chat/card/summary-history-unnamed", "요약이 바뀐 과정 보기")
+    )
 
 
 def target_open(args: Mapping[str, Any], references: ChatReferences) -> ToolTarget | None:
-    """명제가 딸린 회의록을 칩으로 그립니다."""
+    """명제가 딸린 회의록을 칩 대상으로 찾습니다."""
     handle = references.proposals.item_at(args.get("item"))
     return ToolTarget(kind="note", id=handle.note_id) if handle else None
 
 
 def summarize_search(args: Mapping[str, Any]) -> str:
     asked = to_queries(args.get("queries"))
-    return f'요약 찾기 · "{" / ".join(asked)}"' if asked else "요약 찾기"
+    return (
+        f'{card_text("code/chat/card/summary-search", "요약 찾기")} · "{" / ".join(asked)}"'
+        if asked
+        else card_text("code/chat/card/summary-search", "요약 찾기")
+    )
 
 
 def target_search(args: Mapping[str, Any], references: ChatReferences) -> ToolTarget | None:

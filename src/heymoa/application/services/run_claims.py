@@ -1,6 +1,4 @@
-"""실행 담당을 둘러싼 공통 조각입니다 — 끝난 담당을 놓는 정리, 도는 동안 담당을 늘리는 갱신, 사건의 이름.
-회의·프로젝트 분석이 같이 씁니다.
-"""
+"""실행 담당을 놓는 정리, 담당을 늘리는 갱신, 사건 이름처럼 회의·프로젝트 분석이 같이 쓰는 조각을 담습니다."""
 
 import asyncio
 import logging
@@ -36,7 +34,7 @@ logger = logging.getLogger(__name__)
 
 
 class LeaseUnconfirmedError(RuntimeError):
-    """갱신 쓰기가 연속 실패해 임대가 살아 있는지 확인할 수 없습니다. 소유권 상실과 같은 길로 실행을 멈춥니다."""
+    """갱신 쓰기가 연속으로 실패해 임대가 살아 있는지 확인할 수 없습니다."""
 
 
 @asynccontextmanager
@@ -51,14 +49,13 @@ async def renewing_lease(
     sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
     monotonic: Callable[[], float] = time.monotonic,
 ) -> AsyncGenerator[None]:
-    """블록이 도는 동안 주기마다 `renew` 로 담당 기한을 늘립니다. `policy` 가 None 이면 갱신이 없습니다.
+    """블록이 도는 동안 주기마다 `renew` 로 담당 기한을 늘립니다. `policy` 가 None 이면 늘리지 않습니다.
 
-    `claimed_at` 은 claim 쓰기를 **시작**한 `monotonic` 시각입니다. 첫 확인 예산이 거기서 시작합니다 — claim 이
-    잠금을 기다린 만큼 임대는 이미 흘렀습니다. 비우면 블록 시작 시각입니다.
+    `renew` 가 `conflict` 를 올리면 블록을 취소하고 그 예외를 그대로 올립니다. 그 밖의 쓰기 오류는 다음 주기에
+    다시 하되, 마지막 성공 뒤 정책의 시간만큼 늘리지 못했으면 `LeaseUnconfirmedError` 를 올립니다.
 
-    `renew` 가 `conflict` 를 올리면 소유권을 잃은 것이라 블록을 취소하고 그 예외를 그대로 올립니다 —
-    부르는 쪽의 기존 Conflict 분기가 받습니다. 그 밖의 쓰기 오류는 다음 주기에 다시 가되, 마지막 성공 뒤
-    정책의 시간만큼 못 늘렸으면 `LeaseUnconfirmedError` 로 같은 길을 밟습니다. 블록이 끝나면 갱신도 끝납니다.
+    Args:
+        claimed_at: claim 쓰기를 시작한 `monotonic` 시각입니다. 첫 확인 예산이 여기서 시작하고, 비우면 블록 시작 시각입니다.
     """
     if policy is None:
         yield
@@ -94,11 +91,8 @@ async def _renew_until_cancelled(
 ) -> None:
     failures = 0
     while True:
-        # 잠도 남은 확인 예산을 넘지 않습니다. 늦게 실패한 뒤 한 주기를 다 자면 시한을 지나서야 멈춥니다.
         budget = policy.unconfirmed_after_seconds - (monotonic() - renewed_at)
         await sleep(min(policy.every_seconds, max(budget, 0.0)))
-        # 확인 시한은 마지막 성공 갱신의 **시작** 기준입니다. 보관소 시계(`now()`)가 트랜잭션 시작 시각이라
-        # 잠금을 오래 기다린 뒤 성공해도 임대는 시작 시각부터 TTL 입니다.
         started = monotonic()
         remaining = policy.unconfirmed_after_seconds - (started - renewed_at)
         try:
@@ -136,14 +130,11 @@ async def _renew_until_cancelled(
 
 
 async def _write_within(renew: Callable[[], Awaitable[object]], seconds: float) -> None:
-    """쓰기를 따로 띄워 시한만큼만 기다립니다. 보관소는 취소를 받아도 빌린 자리를 정리할 때까지 돌아오지
-    않으므로, 그 정리를 기다리면 임대가 끝난 뒤에도 생성이 돕니다. 늦은 쓰기는 보관소가 알아서 거둡니다."""
+    """쓰기를 따로 띄워 시한만큼만 기다립니다."""
     write = asyncio.ensure_future(renew())
     try:
         done, _ = await asyncio.wait({write}, timeout=seconds)
     finally:
-        # 시한을 넘겼든 루프가 취소됐든 미완료 쓰기에 취소를 전합니다. 보관소는 취소된 쓰기를 커밋하지 않으므로
-        # 담당을 놓은 뒤 늦은 갱신이 임대를 되살리지 않습니다. 정리는 보관소가 가린 채 마칩니다.
         if not write.done():
             write.cancel()
     if not done:
@@ -154,7 +145,7 @@ async def _write_within(renew: Callable[[], Awaitable[object]], seconds: float) 
 def _report_renewal(
     report: ReportRenewal | None, outcome: RenewalOutcome, interval: float | None = None
 ) -> None:
-    """관측 실패가 갱신을 깨지 않게 합니다."""
+    """갱신을 관측에 알리고 실패는 삼킵니다."""
     if report is None:
         return
     try:
@@ -170,10 +161,7 @@ _LET_GO_SECONDS = 3.0
 
 
 async def let_go(drop: Callable[[], Awaitable[object]], run_id: Tsid) -> None:
-    """담당을 놓습니다. 취소 중에도 끝내고, 실패해도 올리지 않아 원래 예외를 가리지 않습니다.
-
-    못 놓으면 다음 수신이 담당 기한 만료를 기다릴 뿐입니다.
-    """
+    """담당을 놓습니다. 취소 중에도 끝내고, 실패해도 올리지 않아 원래 예외를 가리지 않습니다."""
     with anyio.CancelScope(shield=True), anyio.move_on_after(_LET_GO_SECONDS):
         try:
             await drop()

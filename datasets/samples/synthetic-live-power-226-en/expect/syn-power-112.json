@@ -1,0 +1,78 @@
+{
+  "coverage": [
+    "power-paired-correctness",
+    "action_item",
+    "retract",
+    "multiple-candidates",
+    "multi-batch"
+  ],
+  "events": [
+    {
+      "at_sequence": 2,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 2
+        }
+      ],
+      "kind": "ACTION_ITEM",
+      "must_mention": [
+        "Maru",
+        "experiment analysis error classification",
+        "checklist",
+        "October 17"
+      ],
+      "must_not_mention": [],
+      "operation": "CREATE",
+      "proposal_id": "0000000000112"
+    },
+    {
+      "at_sequence": 16,
+      "citations": [
+        {
+          "role": "RETRACTS",
+          "sequence": 16
+        },
+        {
+          "role": "REFERENCES",
+          "sequence": 2
+        }
+      ],
+      "kind": "ACTION_ITEM",
+      "must_mention": [
+        "Maru",
+        "experiment analysis error classification",
+        "checklist",
+        "October 17"
+      ],
+      "must_not_mention": [],
+      "operation": "RETRACT",
+      "proposal_id": "0000000000112"
+    }
+  ],
+  "final": [
+    {
+      "close_reason": "RETRACTED",
+      "kind": "ACTION_ITEM",
+      "must_mention": [
+        "Maru",
+        "experiment analysis error classification",
+        "checklist",
+        "October 17"
+      ],
+      "must_not_mention": [],
+      "proposal_id": "0000000000112",
+      "status": "CLOSED"
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 1,
+      "reject_unexpected": true,
+      "rule": "Do not turn peripheral agenda items into propositions or transfer their subjects, numbers, or statuses to other propositions.",
+      "to_sequence": 16
+    }
+  ],
+  "session_id": "syn-power-112",
+  "why": "Measures the independent paired correctness of RETRACT and ACTION_ITEM in a multiple-candidates context."
+}

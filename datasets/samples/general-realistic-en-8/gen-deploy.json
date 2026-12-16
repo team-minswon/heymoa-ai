@@ -1,0 +1,151 @@
+{
+  "dataset": "general-live-ko",
+  "meeting_type": "synthetic_product",
+  "participants": [
+    "Narin",
+    "Horam",
+    "Seula"
+  ],
+  "session_id": "gen-deploy",
+  "speaker_state": "NAMED",
+  "utterances": [
+    {
+      "sequence": 1,
+      "speaker": "Narin",
+      "text": "Let's look at the deployment pipeline.",
+      "finalized_after_ms": 3000
+    },
+    {
+      "sequence": 2,
+      "speaker": "Horam",
+      "text": "Yes.",
+      "finalized_after_ms": 6000
+    },
+    {
+      "sequence": 3,
+      "speaker": "Seula",
+      "text": "Yes.",
+      "finalized_after_ms": 9000
+    },
+    {
+      "sequence": 4,
+      "speaker": "Horam",
+      "text": "The build takes 18 minutes on average, and 11 minutes of that is testing. That's because all the tests run in serial.",
+      "finalized_after_ms": 12000
+    },
+    {
+      "sequence": 5,
+      "speaker": "Narin",
+      "text": "Can't we run them in parallel?",
+      "finalized_after_ms": 15000
+    },
+    {
+      "sequence": 6,
+      "speaker": "Horam",
+      "text": "The integration tests use the same DB.",
+      "finalized_after_ms": 18000
+    },
+    {
+      "sequence": 7,
+      "speaker": "Seula",
+      "text": "Oh, then they can't run at the same time.",
+      "finalized_after_ms": 21000
+    },
+    {
+      "sequence": 8,
+      "speaker": "Horam",
+      "text": "If we separate out just the unit tests, we can cut about 4 minutes. We'd leave the integration tests as they are.",
+      "finalized_after_ms": 24000
+    },
+    {
+      "sequence": 9,
+      "speaker": "Narin",
+      "text": "4 minutes sounds good.",
+      "finalized_after_ms": 27000
+    },
+    {
+      "sequence": 10,
+      "speaker": "Seula",
+      "text": "How many times a day do we deploy now?",
+      "finalized_after_ms": 30000
+    },
+    {
+      "sequence": 11,
+      "speaker": "Narin",
+      "text": "About six times.",
+      "finalized_after_ms": 33000
+    },
+    {
+      "sequence": 12,
+      "speaker": "Seula",
+      "text": "Then that's 24 minutes a day.",
+      "finalized_after_ms": 36000
+    },
+    {
+      "sequence": 13,
+      "speaker": "Narin",
+      "text": "We've decided to separate out the unit tests and run them in parallel.",
+      "finalized_after_ms": 39000
+    },
+    {
+      "sequence": 14,
+      "speaker": "Horam",
+      "text": "I'll finish it by Friday.",
+      "finalized_after_ms": 42000
+    },
+    {
+      "sequence": 15,
+      "speaker": "Seula",
+      "text": "Yes. I brought up splitting the integration tests before, but we dropped it because of the DB.",
+      "finalized_after_ms": 45000
+    },
+    {
+      "sequence": 16,
+      "speaker": "Horam",
+      "text": "We've used the build cache for a month. When it hits, the build drops from 18 minutes to 9 minutes.",
+      "finalized_after_ms": 48000
+    },
+    {
+      "sequence": 17,
+      "speaker": "Narin",
+      "text": "That's half. I once said we should remove the cache, but it's a good thing we didn't.",
+      "finalized_after_ms": 51000
+    },
+    {
+      "sequence": 18,
+      "speaker": "Seula",
+      "text": "What's the hit rate?",
+      "finalized_after_ms": 54000
+    },
+    {
+      "sequence": 19,
+      "speaker": "Horam",
+      "text": "63%.",
+      "finalized_after_ms": 57000
+    },
+    {
+      "sequence": 20,
+      "speaker": "Seula",
+      "text": "That's probably because dependencies change often. The setup is such that touching the lockfile wipes out the entire cache.",
+      "finalized_after_ms": 60000
+    },
+    {
+      "sequence": 21,
+      "speaker": "Narin",
+      "text": "Let's look at that next time.",
+      "finalized_after_ms": 63000
+    },
+    {
+      "sequence": 22,
+      "speaker": "Horam",
+      "text": "Yes.",
+      "finalized_after_ms": 66000
+    },
+    {
+      "sequence": 23,
+      "speaker": "Narin",
+      "text": "That's all.",
+      "finalized_after_ms": 69000
+    }
+  ]
+}

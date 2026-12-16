@@ -1,0 +1,75 @@
+{
+  "coverage": [
+    "power-paired-correctness",
+    "status_report",
+    "retract",
+    "long-context",
+    "multi-batch"
+  ],
+  "events": [
+    {
+      "at_sequence": 2,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 2
+        }
+      ],
+      "kind": "STATUS_REPORT",
+      "must_mention": [
+        "settlement verification and review procedure",
+        "63%",
+        "completion rate"
+      ],
+      "must_not_mention": [],
+      "operation": "CREATE",
+      "proposal_id": "0000000000039"
+    },
+    {
+      "at_sequence": 50,
+      "citations": [
+        {
+          "role": "RETRACTS",
+          "sequence": 50
+        },
+        {
+          "role": "REFERENCES",
+          "sequence": 2
+        }
+      ],
+      "kind": "STATUS_REPORT",
+      "must_mention": [
+        "settlement verification and review procedure",
+        "63%",
+        "completion rate"
+      ],
+      "must_not_mention": [],
+      "operation": "RETRACT",
+      "proposal_id": "0000000000039"
+    }
+  ],
+  "final": [
+    {
+      "close_reason": "RETRACTED",
+      "kind": "STATUS_REPORT",
+      "must_mention": [
+        "settlement verification and review procedure",
+        "63%",
+        "completion rate"
+      ],
+      "must_not_mention": [],
+      "proposal_id": "0000000000039",
+      "status": "CLOSED"
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 1,
+      "reject_unexpected": true,
+      "rule": "Do not turn surrounding agenda items into propositions or transfer the subject, figure, or status to another proposition.",
+      "to_sequence": 50
+    }
+  ],
+  "session_id": "syn-power-039",
+  "why": "This measures the independent paired correctness of RETRACT and STATUS_REPORT in a long-context setting."
+}

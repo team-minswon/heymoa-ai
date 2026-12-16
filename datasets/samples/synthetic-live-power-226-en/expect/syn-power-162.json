@@ -1,0 +1,78 @@
+{
+  "coverage": [
+    "power-paired-correctness",
+    "action_item",
+    "retract",
+    "multiple-candidates",
+    "multi-batch"
+  ],
+  "events": [
+    {
+      "at_sequence": 2,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 2
+        }
+      ],
+      "kind": "ACTION_ITEM",
+      "must_mention": [
+        "Seojin",
+        "delivery dispatch sampling",
+        "checklist",
+        "October 19"
+      ],
+      "must_not_mention": [],
+      "operation": "CREATE",
+      "proposal_id": "0000000000162"
+    },
+    {
+      "at_sequence": 22,
+      "citations": [
+        {
+          "role": "RETRACTS",
+          "sequence": 22
+        },
+        {
+          "role": "REFERENCES",
+          "sequence": 2
+        }
+      ],
+      "kind": "ACTION_ITEM",
+      "must_mention": [
+        "Seojin",
+        "delivery dispatch sampling",
+        "checklist",
+        "October 19"
+      ],
+      "must_not_mention": [],
+      "operation": "RETRACT",
+      "proposal_id": "0000000000162"
+    }
+  ],
+  "final": [
+    {
+      "close_reason": "RETRACTED",
+      "kind": "ACTION_ITEM",
+      "must_mention": [
+        "Seojin",
+        "delivery dispatch sampling",
+        "checklist",
+        "October 19"
+      ],
+      "must_not_mention": [],
+      "proposal_id": "0000000000162",
+      "status": "CLOSED"
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 1,
+      "reject_unexpected": true,
+      "rule": "Do not turn surrounding agenda items into propositions or transfer the subject, numbers, or status to another proposition.",
+      "to_sequence": 22
+    }
+  ],
+  "session_id": "syn-power-162",
+  "why": "In the multiple-candidates context, this measures the independent paired correctness of RETRACT and ACTION_ITEM."
+}

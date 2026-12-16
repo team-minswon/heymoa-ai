@@ -1,0 +1,7 @@
+{
+  "case_id": "mixed-neg-note-only",
+  "turn": 1,
+  "total_tool_calls": {
+    "exact": 0
+  }
+}

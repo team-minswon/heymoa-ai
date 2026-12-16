@@ -4,15 +4,21 @@ from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
 
 import pytest
-from sqlalchemy import Engine, text
+from sqlalchemy import Engine, select, text
 from sqlalchemy.exc import IntegrityError
 
 from heymoa.application.dto.live.dispatch import AttemptDto, LiveProgressDto
+from heymoa.application.dto.relations import EndpointChangeDto
 from heymoa.application.identifiers.tsid import Tsid, parse_tsid
+from heymoa.application.interfaces.live.errors import LiveAttemptGoneError
+from heymoa.application.services.relations.endpoints import from_pending_record
 from heymoa.domain.value_objects.live_dispatch import AttemptStatus, LaneStatus
+from heymoa.domain.value_objects.proposals.proposal import ProposalKind
+from heymoa.domain.value_objects.relations.lifecycle import EndpointChange
 from heymoa.infrastructure.persistence.database.transaction_runner import TransactionRunner
 from heymoa.infrastructure.persistence.live.live_index_dao import LiveIndexDao
 from heymoa.infrastructure.persistence.live.live_progress_dao import LiveProgressDao
+from heymoa.infrastructure.persistence.live.records import LiveAttemptRecord
 from heymoa.infrastructure.persistence.live.statements import ensure_progress_statement
 from tests.doubles.database import database_for
 
@@ -170,6 +176,22 @@ async def test_닫힌_시도의_결과는_바꿀_수_없다(repository: Reposito
 
     with pytest.raises(ValueError):
         await store.update_attempt_failed(_attempt().as_failed("late"), advance_watermark=False)
+
+
+@pytest.mark.parametrize("closed", ["processed", "failed"])
+async def test_삭제_정리가_먼저_지운_시도를_닫으면_사라진_시도로_알린다(
+    repository: RepositoryFixture, closed: str
+) -> None:
+    store, engine = repository
+    await store.save_started_attempt(_attempt())
+    with engine.begin() as connection:
+        connection.execute(text("DELETE FROM live_context_attempts"))
+
+    with pytest.raises(LiveAttemptGoneError):
+        if closed == "processed":
+            await store.update_attempt_processed(_attempt().as_processed())
+        else:
+            await store.update_attempt_failed(_attempt().as_failed("late"), advance_watermark=False)
 
 
 async def test_watermark는_종료_경계를_넘을_수_없다(repository: RepositoryFixture) -> None:
@@ -447,3 +469,36 @@ async def test_시도를_연달아_세워도_열린_시도_색인과_맞춰_봅�
     ]
 
     assert all(opened)
+
+
+_ENDPOINTS = (EndpointChangeDto("01JEEEEEEEEEE", EndpointChange.AMEND, ProposalKind.DECISION, 2),)
+
+
+async def test_끝점_변화는_같은_run_key_의_열린_시도에만_적히고_상태로_다시_읽힌다(
+    repository: RepositoryFixture,
+) -> None:
+    store, _ = repository
+    await store.save_started_attempt(_attempt())
+    await store.save_started_attempt(_attempt(note_id=OTHER_NOTE, run_key=RUN_2))
+
+    await store.save_pending_endpoints(_attempt(), _ENDPOINTS)
+    states = await store.find_states_by_note_ids([NOTE, OTHER_NOTE])
+
+    assert [
+        from_pending_record(state.attempt.record if state.attempt else None)
+        for state in (states[NOTE], states[OTHER_NOTE])
+    ] == [_ENDPOINTS, ()]
+
+
+async def test_닫힌_시도에는_끝점_변화를_적지_않는다(repository: RepositoryFixture) -> None:
+    store, engine = repository
+    await store.save_started_attempt(_attempt())
+    await store.update_attempt_processed(_attempt().as_processed({"schema_version": 1}))
+
+    await store.save_pending_endpoints(_attempt(), _ENDPOINTS)
+
+    with engine.connect() as connection:
+        record = connection.execute(
+            select(LiveAttemptRecord.record).where(LiveAttemptRecord.run_key == RUN_1)
+        ).scalar_one()
+    assert record == {"schema_version": 1}

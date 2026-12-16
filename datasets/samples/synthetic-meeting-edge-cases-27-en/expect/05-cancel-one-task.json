@@ -1,0 +1,68 @@
+{
+  "why": "Checks whether the canceled research task remains under the same decision.",
+  "expectKeys": {
+    "pairs": "Requires one of the specified kinds in the source→target direction. required=true means mandatory. It does not prohibit all other unspecified relationships.",
+    "judgments": "Requires the specified set of judgments. Treating UNCERTAIN as PROPOSED is a failure.",
+    "citations_any": "Requires at least one of these utterance IDs as a citation for the relationship. All evidence outside the input is prohibited.",
+    "forbid": "Prohibits every relationship between these two propositions, regardless of kind or direction.",
+    "exclude": "Exclude relations.exclude propositions from both ends of relationships and from contextual explanations. Exclude summary.must_exclude propositions from both summary references and content.",
+    "evaluation": "Evaluate the relevant dimension using at least one proposal as evidence. All semantic propositions in must_mention must be satisfied, and the meaning of must_not_mention must not be asserted. This is not a string-match check.",
+    "summary": "Each same_cluster array must be in the same final cluster, and each different_cluster pair must be in different final clusters. For must_include, both the meaning and the proposition reference must remain in a sentence or the unresolved-items list.",
+    "summary_extra": "orphan_components are clusters with no agenda root. min_clusters is the lower bound on the number of final clusters. partition_members are members that must each appear exactly once after splitting, and shared_agenda is the common root of the subclusters. noncore_proposals must not be elevated to the main topic or lead, even if they remain in the structure. must_not_mention denotes prohibited semantic propositions."
+  },
+  "relations": {
+    "pairs": [
+      {
+        "source": "0000000T790SS",
+        "target": "0000000T790SV",
+        "kinds": [
+          "EXECUTES"
+        ],
+        "required": true,
+        "judgments": [
+          "PROPOSED"
+        ],
+        "citations_any": [
+          "0000000T78ZTK",
+          "0000000T78ZTP"
+        ]
+      }
+    ],
+    "forbid": [],
+    "exclude": [
+      "0000000T790ST"
+    ]
+  },
+  "evaluation": [
+    {
+      "axis": "ACTION_SPECIFICITY",
+      "proposals": [
+        "0000000T790SV"
+      ],
+      "must_mention": [
+        "Seongho will still write the page by Friday."
+      ],
+      "must_not_mention": []
+    }
+  ],
+  "summary": {
+    "same_cluster": [
+      [
+        "0000000T790SS",
+        "0000000T790SV"
+      ]
+    ],
+    "different_cluster": [],
+    "must_include": [
+      "0000000T790SS",
+      "0000000T790SV",
+      "0000000T790SW"
+    ],
+    "must_exclude": [
+      "0000000T790ST"
+    ],
+    "must_not_mention": [
+      "Mina must interview five new customers."
+    ]
+  }
+}

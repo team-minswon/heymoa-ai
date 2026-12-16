@@ -1,0 +1,83 @@
+{
+  "name": "Rollback Script Progress",
+  "why": "Checks whether partial progress is summarized as complete or attached to a different task assigned to the same person.",
+  "utterances": [
+    {
+      "id": "0000000HQG31H",
+      "sequence": 1,
+      "speaker": "Jiwon",
+      "text": "I'll start by reporting on my task of wrapping up the rollback script by Friday."
+    },
+    {
+      "id": "0000000HQG31J",
+      "sequence": 2,
+      "speaker": "Jiwon",
+      "text": "The commands are written, but staging validation remains, so the rollback work is about halfway done."
+    },
+    {
+      "id": "0000000HQG31K",
+      "sequence": 3,
+      "speaker": "Minhyeong",
+      "text": "Last week's separate task was for Jiwon to create the automation workflow, right?"
+    },
+    {
+      "id": "0000000HQG31M",
+      "sequence": 4,
+      "speaker": "Jiwon",
+      "text": "The workflow is finished; the halfway mark applies only to the rollback script."
+    },
+    {
+      "id": "0000000HQG31N",
+      "sequence": 5,
+      "speaker": "Minhyeong",
+      "text": "We won't mark it complete before rollback validation."
+    }
+  ],
+  "proposals": [
+    {
+      "id": "0000000HQG40S",
+      "revision": 1,
+      "kind": "ACTION_ITEM",
+      "content": "Jiwon will wrap up the rollback script by Friday.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQG31H",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000HQG40T",
+      "revision": 1,
+      "kind": "STATUS_REPORT",
+      "content": "The rollback commands are written, but validation remains, so the work is halfway done.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQG31J",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000HQG40V",
+      "revision": 1,
+      "kind": "ACTION_ITEM",
+      "content": "Jiwon will create the automation workflow.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQG31K",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    }
+  ]
+}

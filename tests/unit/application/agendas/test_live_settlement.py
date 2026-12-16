@@ -19,7 +19,7 @@ from heymoa.application.interfaces.agendas import AgendaIndex, NoteMeetingEndedE
 from heymoa.application.policies.agendas import AgendaSettlePolicy
 from heymoa.application.services.agendas.live_inputs import TranscriptTexts
 from heymoa.application.services.agendas.live_settlement import LiveAgendaSettlement
-from heymoa.domain.value_objects.proposal import ProposalKind
+from heymoa.domain.value_objects.proposals.proposal import ProposalKind
 from heymoa.infrastructure.policies.loading import load_policies
 from tests.doubles.live_context import FakeLiveRuns, FakeLiveSource
 

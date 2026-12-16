@@ -22,7 +22,7 @@ from heymoa.infrastructure.server.knowledge_request import (
     reader_params,
     require_version,
 )
-from heymoa.infrastructure.server.schemas.project_knowledge import (
+from heymoa.infrastructure.server.schemas.knowledge.project_knowledge import (
     KnowledgeChangesBody,
     KnowledgeItemBody,
     KnowledgeItemsBody,
@@ -33,11 +33,9 @@ class HttpProjectKnowledge:
     def __init__(
         self,
         client: httpx.AsyncClient,
-        token: str,
         retry: ServerReadRetryPolicy | None = None,
     ) -> None:
         self._client = client
-        self._token = token
         self._retry = retry
 
     async def read_items(
@@ -49,7 +47,6 @@ class HttpProjectKnowledge:
             params["kind"] = query.kind.value
         body = await get_knowledge(
             self._client,
-            self._token,
             query.project_id,
             "items",
             params,
@@ -75,7 +72,6 @@ class HttpProjectKnowledge:
             params["cursor"] = query.cursor
         body = await get_knowledge(
             self._client,
-            self._token,
             query.project_id,
             "changes",
             params,
@@ -102,7 +98,6 @@ class HttpProjectKnowledge:
         params.update(page_params(query.evidence, "evidenceLimit", "afterEvidenceId"))
         body = await get_knowledge(
             self._client,
-            self._token,
             query.project_id,
             f"items/{query.item_id}",
             params,

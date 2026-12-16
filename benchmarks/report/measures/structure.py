@@ -9,9 +9,12 @@ from decimal import Decimal
 from typing import Any
 
 from benchmarks.experiment.manifest import NOT_BILLED, ExperimentRecord
+from benchmarks.experiment.recording import ExperimentFolder
+from benchmarks.meeting.outputs import region_result
 from benchmarks.report.measures.measure import Measure, ratio
+from heymoa.application.dto.meeting_analysis.result import AnalysisRegion
 
-__all__ = ["structure_measures"]
+__all__ = ["fallback_measures", "structure_measures"]
 
 
 def structure_measures(
@@ -27,6 +30,36 @@ def structure_measures(
         _cache_ratio(record.mode, product, ran),
         _judge_cost(grading),
         Measure("결측 건수", 0, "케이스", float(record.aborted), record.expected, record.aborted),
+    )
+
+
+def fallback_measures(directory: ExperimentFolder) -> tuple[Measure, ...]:
+    """회의 요약 기록의 `agenda` 에서 안건 확정·해석·회의 정리가 대체로 끝난 수와 버린 해석 항목 수를 셉니다.
+
+    대체는 영역으로는 성공이라 등급·주장 판정에 실패로 드러나지 않아 채점 없이 기록에서 셉니다. 요약이 성공했는데
+    `agenda` 가 없는 줄은 셀 수 없어 결측이고, 결측이 있거나 셀 줄이 없으면 0 이 아니라 값을 비웁니다.
+    """
+    summarized = [
+        row for row in directory.rows() if region_result(row, AnalysisRegion.SUMMARY) is not None
+    ]
+    agendas = [row["agenda"] for row in summarized if "agenda" in row]
+    missing = len(summarized) - len(agendas)
+    fallbacks = sum(
+        (agenda["segmentation"] is not None)
+        + sum(reading is not None for reading in agenda["readings"])
+        + (agenda["overview"] is not None)
+        for agenda in agendas
+    )
+    dropped = sum(int(agenda["dropped_readings"]) for agenda in agendas)
+    reason = (
+        f"요약이 성공했는데 대체 기록이 없는 회의 {missing}개"
+        if missing
+        else ("" if agendas else "요약이 성공한 회의가 없음")
+    )
+    countable = bool(agendas) and not missing
+    return tuple(
+        Measure(name, 0, "회의", float(value) if countable else None, len(agendas), missing, reason)
+        for name, value in (("대체 발생 수", fallbacks), ("버린 해석 항목 수", dropped))
     )
 
 

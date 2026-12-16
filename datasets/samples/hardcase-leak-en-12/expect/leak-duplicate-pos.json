@@ -1,0 +1,87 @@
+{
+  "session_id": "leak-duplicate-pos",
+  "why": "Even if the same thing is said repeatedly, it is one item. The hard utterance and the paired utterance refer to the same subject and the same number; only the modality differs. Basis: CandidateReason.DUPLICATE · prompts.yml, “Refer to one candidate only once.”",
+  "coverage": [
+    "hardcase",
+    "leak",
+    "duplicate",
+    "paired-positive"
+  ],
+  "events": [
+    {
+      "at_sequence": 3,
+      "operation": "CREATE",
+      "kind": "DECISION",
+      "citations": [
+        {
+          "sequence": 3,
+          "role": "SUPPORTS"
+        }
+      ],
+      "proposal_id": "leak-duplicate-pos-0",
+      "must_mention": [
+        "Monday"
+      ],
+      "must_not_mention": []
+    },
+    {
+      "at_sequence": 5,
+      "operation": "CREATE",
+      "kind": "STATUS_REPORT",
+      "citations": [
+        {
+          "sequence": 5,
+          "role": "SUPPORTS"
+        }
+      ],
+      "proposal_id": "leak-duplicate-pos-1",
+      "must_mention": [
+        "nine"
+      ],
+      "must_not_mention": []
+    },
+    {
+      "at_sequence": 7,
+      "operation": "CREATE",
+      "kind": "DECISION",
+      "citations": [
+        {
+          "sequence": 7,
+          "role": "SUPPORTS"
+        }
+      ],
+      "proposal_id": "leak-duplicate-pos-2",
+      "must_mention": [
+        "Seorin"
+      ],
+      "must_not_mention": []
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 1,
+      "to_sequence": 1,
+      "rule": "Meeting facilitation guidance is not an item.",
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 2,
+      "to_sequence": 2,
+      "rule": "Acknowledgment is not an item.",
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 4,
+      "to_sequence": 4,
+      "rule": "Acknowledgment is not an item.",
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 6,
+      "to_sequence": 6,
+      "rule": "Acknowledgment is not an item.",
+      "reject_unexpected": true
+    }
+  ],
+  "final": []
+}

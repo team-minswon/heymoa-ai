@@ -1,0 +1,61 @@
+{
+  "dataset": "synthetic-live-meetings-22",
+  "meeting_type": "team_meeting",
+  "participants": [
+    "Junho",
+    "Yerin",
+    "Sora"
+  ],
+  "session_id": "syn-live-17-speakerless-correction",
+  "speaker_state": "NAMED",
+  "utterances": [
+    {
+      "finalized_after_ms": 4000,
+      "sequence": 1,
+      "speaker": "Junho",
+      "text": "Let's first agree on the timing of the Checkout outage."
+    },
+    {
+      "finalized_after_ms": 8000,
+      "sequence": 2,
+      "speaker": "Yerin",
+      "text": "The first 502 occurred at 9:12 a.m."
+    },
+    {
+      "finalized_after_ms": 12000,
+      "sequence": 3,
+      "speaker": "Sora",
+      "text": "I only have the recovery log."
+    },
+    {
+      "finalized_after_ms": 16000,
+      "sequence": 4,
+      "speaker": null,
+      "text": "Another screen shows a separate time for the observation delay."
+    },
+    {
+      "finalized_after_ms": 20000,
+      "sequence": 5,
+      "speaker": "Junho",
+      "text": "Please check the first error row."
+    },
+    {
+      "finalized_after_ms": 24000,
+      "sequence": 6,
+      "speaker": "Yerin",
+      "text": "My screen froze for a moment."
+    },
+    {
+      "finalized_after_ms": 28000,
+      "sequence": 7,
+      "speaker": null,
+      "text": "The 9:12 a.m. I mentioned earlier was when observation began. Correction: the first 502 occurred at 9:08 a.m. I checked the original first error row."
+    },
+    {
+      "finalized_after_ms": 32000,
+      "sequence": 8,
+      "speaker": "Sora",
+      "text": "The speaker who just made the correction has not been identified."
+    }
+  ]
+}

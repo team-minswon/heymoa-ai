@@ -86,7 +86,6 @@
         ],
         "forbid": [
           "project.knowledge_detail",
-          "project.knowledge_summary",
           "transcripts.search",
           "notes.read"
         ]

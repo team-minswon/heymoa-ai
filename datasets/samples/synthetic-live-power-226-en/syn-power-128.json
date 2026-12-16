@@ -1,0 +1,109 @@
+{
+  "dataset": "synthetic-live-power-226",
+  "meeting_type": "synthetic_team_meeting",
+  "participants": [
+    "Moderator",
+    "Reviewer",
+    "Yuna"
+  ],
+  "session_id": "syn-power-128",
+  "speaker_state": "NAMED",
+  "utterances": [
+    {
+      "finalized_after_ms": 4000,
+      "sequence": 1,
+      "speaker": "Moderator",
+      "text": "Let's distinguish the experiment analysis deployment sequence work from the other agenda items as we review them."
+    },
+    {
+      "finalized_after_ms": 8000,
+      "sequence": 2,
+      "speaker": "Yuna",
+      "text": "We found 12 outstanding items in the experiment analysis deployment sequence work."
+    },
+    {
+      "finalized_after_ms": 12000,
+      "sequence": 3,
+      "speaker": "Reviewer",
+      "text": "The approval rate for the experiment analysis deployment sequence must be at least 82%, not 81%."
+    },
+    {
+      "finalized_after_ms": 16000,
+      "sequence": 4,
+      "speaker": "Yuna",
+      "text": "It passes at 82% or higher; below that, it's put on hold."
+    },
+    {
+      "finalized_after_ms": 20000,
+      "sequence": 5,
+      "speaker": "Reviewer",
+      "text": "Categorizing last week's inquiries is unrelated to what was confirmed for the experiment analysis deployment sequence work."
+    },
+    {
+      "finalized_after_ms": 24000,
+      "sequence": 6,
+      "speaker": "Moderator",
+      "text": "The separate training schedule is unrelated to what was confirmed for the experiment analysis deployment sequence work."
+    },
+    {
+      "finalized_after_ms": 28000,
+      "sequence": 7,
+      "speaker": "Reviewer",
+      "text": "The meeting room reservation is unrelated to what was confirmed for the experiment analysis deployment sequence work."
+    },
+    {
+      "finalized_after_ms": 32000,
+      "sequence": 8,
+      "speaker": "Moderator",
+      "text": "Next quarter's draft budget is unrelated to what was confirmed for the experiment analysis deployment sequence work."
+    },
+    {
+      "finalized_after_ms": 36000,
+      "sequence": 9,
+      "speaker": "Reviewer",
+      "text": "The operations log template is unrelated to what was confirmed for the experiment analysis deployment sequence work."
+    },
+    {
+      "finalized_after_ms": 40000,
+      "sequence": 10,
+      "speaker": "Moderator",
+      "text": "The external announcement wording is unrelated to what was confirmed for the experiment analysis deployment sequence work."
+    },
+    {
+      "finalized_after_ms": 44000,
+      "sequence": 11,
+      "speaker": "Reviewer",
+      "text": "The equipment return list is unrelated to what was confirmed for the experiment analysis deployment sequence work."
+    },
+    {
+      "finalized_after_ms": 48000,
+      "sequence": 12,
+      "speaker": "Moderator",
+      "text": "The vacation handover is unrelated to what was confirmed for the experiment analysis deployment sequence work."
+    },
+    {
+      "finalized_after_ms": 52000,
+      "sequence": 13,
+      "speaker": "Reviewer",
+      "text": "Categorizing last week's inquiries is unrelated to what was confirmed for the experiment analysis deployment sequence work."
+    },
+    {
+      "finalized_after_ms": 56000,
+      "sequence": 14,
+      "speaker": "Moderator",
+      "text": "The separate training schedule is unrelated to what was confirmed for the experiment analysis deployment sequence work."
+    },
+    {
+      "finalized_after_ms": 60000,
+      "sequence": 15,
+      "speaker": "Reviewer",
+      "text": "The meeting room reservation is unrelated to what was confirmed for the experiment analysis deployment sequence work."
+    },
+    {
+      "finalized_after_ms": 64000,
+      "sequence": 16,
+      "speaker": "Yuna",
+      "text": "Please record only what was confirmed earlier and leave out the other agenda items."
+    }
+  ]
+}

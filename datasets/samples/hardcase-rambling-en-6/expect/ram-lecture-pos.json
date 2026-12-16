@@ -1,0 +1,87 @@
+{
+  "session_id": "ram-lecture-pos",
+  "why": "Generic statements and lecture-style explanations are not items. The hard utterances and their paired utterances have the same length and conversational form (three to four sentences, around 120 characters). The only difference is whether they contain project-specific facts. Basis: the INSIGHT section of “Item Types” in prompts.yml — “Concept definitions, general knowledge, feature explanations, and examples that would still hold without the meeting’s specific subject and context are not INSIGHT.”",
+  "coverage": [
+    "hardcase",
+    "rambling",
+    "lecture",
+    "paired-positive"
+  ],
+  "events": [
+    {
+      "at_sequence": 3,
+      "operation": "CREATE",
+      "kind": "ISSUE",
+      "citations": [
+        {
+          "sequence": 3,
+          "role": "SUPPORTS"
+        }
+      ],
+      "proposal_id": "ram-lecture-pos-0",
+      "must_mention": [
+        "1,200"
+      ],
+      "must_not_mention": []
+    },
+    {
+      "at_sequence": 5,
+      "operation": "CREATE",
+      "kind": "ISSUE",
+      "citations": [
+        {
+          "sequence": 5,
+          "role": "SUPPORTS"
+        }
+      ],
+      "proposal_id": "ram-lecture-pos-1",
+      "must_mention": [
+        "eleven cases"
+      ],
+      "must_not_mention": []
+    },
+    {
+      "at_sequence": 7,
+      "operation": "CREATE",
+      "kind": "ISSUE",
+      "citations": [
+        {
+          "sequence": 7,
+          "role": "SUPPORTS"
+        }
+      ],
+      "proposal_id": "ram-lecture-pos-2",
+      "must_mention": [
+        "fourteen cases"
+      ],
+      "must_not_mention": []
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 1,
+      "to_sequence": 1,
+      "rule": "Guidance on conducting the meeting is not an item.",
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 2,
+      "to_sequence": 2,
+      "rule": "Backchannel responses are not items.",
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 4,
+      "to_sequence": 4,
+      "rule": "Backchannel responses are not items.",
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 6,
+      "to_sequence": 6,
+      "rule": "Backchannel responses are not items.",
+      "reject_unexpected": true
+    }
+  ],
+  "final": []
+}

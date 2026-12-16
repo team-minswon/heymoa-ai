@@ -1,0 +1,55 @@
+{
+  "coverage": [
+    "power-paired-correctness",
+    "action_item",
+    "create",
+    "multiple-candidates",
+    "multi-batch"
+  ],
+  "events": [
+    {
+      "at_sequence": 2,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 2
+        }
+      ],
+      "kind": "ACTION_ITEM",
+      "must_mention": [
+        "Haram",
+        "security inspection status report",
+        "checklist",
+        "October 11"
+      ],
+      "must_not_mention": [],
+      "operation": "CREATE",
+      "proposal_id": "0000000000202"
+    }
+  ],
+  "final": [
+    {
+      "close_reason": null,
+      "kind": "ACTION_ITEM",
+      "must_mention": [
+        "Haram",
+        "security inspection status report",
+        "checklist",
+        "October 11"
+      ],
+      "must_not_mention": [],
+      "proposal_id": "0000000000202",
+      "status": "OPEN"
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 1,
+      "reject_unexpected": true,
+      "rule": "Do not turn peripheral agenda items into propositions or transfer a subject, number, or status to another proposition.",
+      "to_sequence": 29
+    }
+  ],
+  "session_id": "syn-power-202",
+  "why": "In the multiple-candidates context, this measures the independent paired correctness of CREATE and ACTION_ITEM."
+}

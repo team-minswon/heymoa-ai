@@ -1,0 +1,106 @@
+{
+  "coverage": [
+    "power-paired-correctness",
+    "insight",
+    "resolve",
+    "nearby-conflict",
+    "multi-batch"
+  ],
+  "events": [
+    {
+      "at_sequence": 2,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 2
+        }
+      ],
+      "kind": "QUESTION",
+      "must_mention": [
+        "notification delivery status report",
+        "final criteria"
+      ],
+      "must_not_mention": [],
+      "operation": "CREATE",
+      "proposal_id": "0000000000200"
+    },
+    {
+      "at_sequence": 22,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 22
+        },
+        {
+          "role": "REFERENCES",
+          "sequence": 2
+        }
+      ],
+      "kind": "QUESTION",
+      "must_mention": [
+        "notification delivery status report",
+        "final criteria"
+      ],
+      "must_not_mention": [],
+      "operation": "RESOLVE",
+      "proposal_id": "0000000000200",
+      "results": [
+        {
+          "citations": [
+            {
+              "role": "SUPPORTS",
+              "sequence": 22
+            }
+          ],
+          "kind": "INSIGHT",
+          "must_mention": [
+            "notification delivery status report",
+            "shift check",
+            "recurrence count"
+          ],
+          "must_not_mention": [
+            "compared with the review interval"
+          ],
+          "proposal_id": "0000000002002"
+        }
+      ]
+    }
+  ],
+  "final": [
+    {
+      "close_reason": "RESOLVED",
+      "kind": "QUESTION",
+      "must_mention": [
+        "notification delivery status report",
+        "final criteria"
+      ],
+      "must_not_mention": [],
+      "proposal_id": "0000000000200",
+      "status": "CLOSED"
+    },
+    {
+      "close_reason": null,
+      "kind": "INSIGHT",
+      "must_mention": [
+        "notification delivery status report",
+        "shift check",
+        "recurrence count"
+      ],
+      "must_not_mention": [
+        "compared with the review interval"
+      ],
+      "proposal_id": "0000000002002",
+      "status": "OPEN"
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 1,
+      "reject_unexpected": true,
+      "rule": "Do not turn surrounding agenda items into propositions or transfer a subject, number, or status to another proposition.",
+      "to_sequence": 22
+    }
+  ],
+  "session_id": "syn-power-200",
+  "why": "In a nearby-conflict context, this measures the independent paired correctness of RESOLVE and INSIGHT."
+}

@@ -1,4 +1,4 @@
-"""안건 확정이 ai DB 에 남기는 것 둘입니다. 둘 다 server 원본에서 다시 만들 수 있는 파생입니다."""
+"""안건 확정이 ai DB 에 남기는 두 표입니다."""
 
 from datetime import datetime
 
@@ -15,7 +15,7 @@ __all__ = ["AgendaIndexRecord", "AgendaSettleProgressRecord"]
 
 
 class AgendaIndexRecord(Base):
-    """안건 제목 하나와 그 벡터입니다. 명제 색인(`candidate_index`)과 섞지 않습니다."""
+    """안건 제목 하나와 그 벡터입니다."""
 
     __tablename__ = "agenda_index"
 
@@ -27,7 +27,7 @@ class AgendaIndexRecord(Base):
 
 
 class AgendaSettleProgressRecord(Base):
-    """회의 하나의 회의 중 확정 진행입니다. 실시간 진행 표(`live_context_progress`)와 따로 둡니다."""
+    """회의 하나의 회의 중 확정 진행입니다."""
 
     __tablename__ = "agenda_settle_progress"
 

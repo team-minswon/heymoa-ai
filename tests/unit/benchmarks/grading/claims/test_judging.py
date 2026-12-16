@@ -13,6 +13,7 @@ from benchmarks.grading.claims.sampling import ClaimSampling
 from benchmarks.grading.claims.templates import ClaimPromptSnapshot
 from benchmarks.grading.grades import ClaimLog, ClaimRecord
 from benchmarks.grading.run import grade_folder
+from heymoa.domain.value_objects.language import Language
 from tests.paths import DATASETS
 from tests.unit.benchmarks.gateway import ToolRouteGateway
 from tests.unit.benchmarks.grading.claims.fixtures.judged import (
@@ -119,6 +120,18 @@ async def test_manifest_에_주장_판정_프롬프트_해시를_그_lane_문장
 ) -> None:
     folder, _ = await _grade_summary(tmp_path)
     texts = lane_prompt_texts(ClaimPromptSnapshot.load(), Workflow.MEETING_SUMMARY)
+    expected = hashlib.sha256(texts["label"].encode()).hexdigest()
+    assert ExperimentRecord.read(folder).claim_prompt_hashes["label"] == expected
+
+
+async def test_영어_실행은_영어_주장_판정_지시문으로_채점하고_그_해시를_남긴다(
+    tmp_path: Path,
+) -> None:
+    datasets = tiny_datasets(tmp_path)
+    folder = summary_folder(tmp_path, language="en")
+    await grade_recorded(tmp_path, folder, datasets, ToolRouteGateway(reference_answers()))
+    english = ClaimPromptSnapshot.load(Language.EN)
+    texts = lane_prompt_texts(english, Workflow.MEETING_SUMMARY)
     expected = hashlib.sha256(texts["label"].encode()).hexdigest()
     assert ExperimentRecord.read(folder).claim_prompt_hashes["label"] == expected
 

@@ -1,0 +1,167 @@
+{
+  "name": "Decisions and Open Questions Across Three Agenda Items",
+  "why": "Checks whether an unresolved middle agenda item is folded into the decisions before and after it or omitted from the summary.",
+  "utterances": [
+    {
+      "id": "0000000T79X41",
+      "sequence": 1,
+      "speaker": "Gia",
+      "text": "Let's look at the Bento send audience first."
+    },
+    {
+      "id": "0000000T79X42",
+      "sequence": 2,
+      "speaker": "Hyunwoo",
+      "text": "The audience for this send is customers who have been inactive for 45 days."
+    },
+    {
+      "id": "0000000T79X43",
+      "sequence": 3,
+      "speaker": "Gia",
+      "text": "The second item is the opt-out wording."
+    },
+    {
+      "id": "0000000T79X44",
+      "sequence": 4,
+      "speaker": "Gaeun",
+      "text": "Have we decided whether the opt-out link wording should be Korean only or bilingual?"
+    },
+    {
+      "id": "0000000T79X45",
+      "sequence": 5,
+      "speaker": "Gia",
+      "text": "The third item is how we'll measure the campaign results."
+    },
+    {
+      "id": "0000000T79X46",
+      "sequence": 6,
+      "speaker": "Hyunwoo",
+      "text": "We'll measure the results by return-visit rate instead of click-through rate."
+    },
+    {
+      "id": "0000000T79X47",
+      "sequence": 7,
+      "speaker": "Gaeun",
+      "text": "For the second item, whether the opt-out wording should be bilingual is still undecided because there's been no translation review."
+    },
+    {
+      "id": "0000000T79X48",
+      "sequence": 8,
+      "speaker": "Gaeun",
+      "text": "I'll update the audience SQL to use the 45-day inactivity criterion by Tuesday."
+    },
+    {
+      "id": "0000000T79X49",
+      "sequence": 9,
+      "speaker": "Gia",
+      "text": "We'll decide who owns the return-visit reporting at the next meeting."
+    }
+  ],
+  "proposals": [
+    {
+      "id": "0000000T79Y39",
+      "revision": 1,
+      "kind": "AGENDA",
+      "content": "Let's look at the Bento send audience first.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T79X41",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T79Y3A",
+      "revision": 1,
+      "kind": "DECISION",
+      "content": "The audience for this send is customers who have been inactive for 45 days.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T79X42",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T79Y3B",
+      "revision": 1,
+      "kind": "AGENDA",
+      "content": "The second item is the opt-out wording.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T79X43",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T79Y3C",
+      "revision": 1,
+      "kind": "QUESTION",
+      "content": "Have we decided whether the opt-out link wording should be Korean only or bilingual?",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T79X44",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T79Y3D",
+      "revision": 1,
+      "kind": "AGENDA",
+      "content": "The third item is how we'll measure the campaign results.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T79X45",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T79Y3E",
+      "revision": 1,
+      "kind": "DECISION",
+      "content": "We'll measure the results by return-visit rate instead of click-through rate.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T79X46",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T79Y3F",
+      "revision": 1,
+      "kind": "ACTION_ITEM",
+      "content": "Gaeun will update the audience SQL to use the 45-day inactivity criterion by Tuesday.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T79X48",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    }
+  ]
+}

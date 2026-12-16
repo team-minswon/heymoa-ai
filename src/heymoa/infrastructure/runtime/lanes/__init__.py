@@ -1,0 +1,36 @@
+"""lane 이 자기 서비스를 만들고 워커를 등록하는 틀입니다."""
+
+from abc import ABC, abstractmethod
+from dataclasses import dataclass
+from typing import ClassVar
+
+from heymoa.infrastructure.policies.loading import Policies
+from heymoa.infrastructure.runtime.config import Settings
+from heymoa.infrastructure.runtime.connections import Connections
+from heymoa.infrastructure.runtime.shared import Shared
+from heymoa.infrastructure.runtime.workers import WorkerSupervisor
+
+__all__ = ["Lane", "LaneParts"]
+
+
+@dataclass(frozen=True, slots=True)
+class LaneParts:
+    """lane 이 만들 때 쓰는 재료입니다. 앞 단계들이 연 것입니다."""
+
+    settings: Settings
+    policy: Policies
+    opened: Connections
+    shared: Shared
+
+
+class Lane(ABC):
+    """lane 하나입니다. 켜졌는지는 `Settings.enables(name)` 가 정하고, 꺼져 있으면 아무것도 만들지 않습니다."""
+
+    name: ClassVar[str]
+
+    def is_enabled(self, settings: Settings) -> bool:
+        return settings.enables(self.name)
+
+    @abstractmethod
+    def build(self, parts: LaneParts, workers: WorkerSupervisor) -> None:
+        """서비스를 만들고 워커를 등록합니다. 워커를 띄우는 것은 워커 단계입니다."""

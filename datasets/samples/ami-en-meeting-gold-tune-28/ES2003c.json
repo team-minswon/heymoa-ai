@@ -1,0 +1,2432 @@
+{
+  "name": "ES2003c",
+  "why": "`ami-en-live-gold-tune-28` 의 sol 일치 단위를 명제로 둔 AMI 회의입니다",
+  "utterances": [
+    {
+      "id": "1MHTWDKGC2BCA",
+      "sequence": 1,
+      "speaker": "B",
+      "text": "Alright, yeah. crack on. Okay so we'll start off with a quick overview of the minutes. I think to sum up the last meeting, would be to say um the requirements that we've um set out. Those are we were going to go for what seemed to be a fairly minimal design based on uh a small joystick,"
+    },
+    {
+      "id": "03E1XQFEJTATJ",
+      "sequence": 2,
+      "speaker": "B",
+      "text": "L_C_D_ and a couple of other buttons for navigation um with power being I suppose one of the main single purpose buttons. Um we were also going to use novelty of being able to locate the remote control again via a small transmitter with any luck, the idea to try and separate us and also because of the minimal design"
+    },
+    {
+      "id": "1ZTT4KTSXFAZH",
+      "sequence": 3,
+      "speaker": "B",
+      "text": "um looks like we'll be able to be fairly adventurous in the actual physical shape of our remote control with any luck. Um that pretty much sums up the last one. So we'll just crack on, um like to maybe start with the Industrial Designer if it's possible. Um uh the con today is the concep today. This uh meeting is the conceptual design phase and is um"
+    },
+    {
+      "id": "1860DYTWHPW26",
+      "sequence": 4,
+      "speaker": "D",
+      "text": "Uh uh okay. I'll just"
+    },
+    {
+      "id": "3VE59SXDKRJ3W",
+      "sequence": 5,
+      "speaker": "B",
+      "text": "Sorry about this.. And is to cover things like um what the parts might be made of, um, can we uh outsource these from elsewhere, um will we have to construct any items ourselves?"
+    },
+    {
+      "id": "3R92FTQ4DAJJ7",
+      "sequence": 6,
+      "speaker": "D",
+      "text": "Uh I have a presentation I just saved it in the uh the folder."
+    },
+    {
+      "id": "2ZT8MPP8VJJPH",
+      "sequence": 7,
+      "speaker": "B",
+      "text": "Yeah, okay well I'll just uh I'll load it up then. Um."
+    },
+    {
+      "id": "07R1X6Z9K5G95",
+      "sequence": 8,
+      "speaker": "B",
+      "text": "Which one do y"
+    },
+    {
+      "id": "24HVFA2FK81A2",
+      "sequence": 9,
+      "speaker": "D",
+      "text": "Uh."
+    },
+    {
+      "id": "08TETGNK902AM",
+      "sequence": 10,
+      "speaker": "B",
+      "text": "Oh, interface concept? That's you. We've got trend watching, that's you."
+    },
+    {
+      "id": "3DK7K9531R0VC",
+      "sequence": 11,
+      "speaker": "A",
+      "text": "Yeah, that's me."
+    },
+    {
+      "id": "1KRMRYQ4DP46T",
+      "sequence": 12,
+      "speaker": "C",
+      "text": "Uh."
+    },
+    {
+      "id": "07Z6Y8Q3GBG3P",
+      "sequence": 13,
+      "speaker": "D",
+      "text": "It's uh"
+    },
+    {
+      "id": "30S6KHNCPK4KF",
+      "sequence": 14,
+      "speaker": "D",
+      "text": "Components design."
+    },
+    {
+      "id": "0REC0ZV1QVZE9",
+      "sequence": 15,
+      "speaker": "B",
+      "text": "Components design."
+    },
+    {
+      "id": "1N77TS3JQ3QWG",
+      "sequence": 16,
+      "speaker": "D",
+      "text": "."
+    },
+    {
+      "id": "05PGKTZMJ3V85",
+      "sequence": 17,
+      "speaker": "B",
+      "text": "Okay."
+    },
+    {
+      "id": "3AZ6XEE1EXGW5",
+      "sequence": 18,
+      "speaker": "D",
+      "text": "Alright. So"
+    },
+    {
+      "id": "1MK3DH2F197E5",
+      "sequence": 19,
+      "speaker": "D",
+      "text": "Uh."
+    },
+    {
+      "id": "1R5RAK6H1R8VB",
+      "sequence": 20,
+      "speaker": "D",
+      "text": "The case uh le that's what I wrote first of all, could be plastic our plastic. Uh but later on we found out that um it can be rubber as well, or titanium or even wood. So uh we decide what it's gonna be. Probably plastic. Uh"
+    },
+    {
+      "id": "2D82ZDND7C501",
+      "sequence": 21,
+      "speaker": "D",
+      "text": "we need the infra-red transmitter. Get that off the shelf. Uh joystick we'll probably if we're gonna use it, um could be"
+    },
+    {
+      "id": "14V3S0CT1VMMZ",
+      "sequence": 22,
+      "speaker": "D",
+      "text": "plastic w or rubber even as well. Um"
+    },
+    {
+      "id": "3YJK8J9P4VYGW",
+      "sequence": 23,
+      "speaker": "D",
+      "text": "if you go on to the next slide. Uh"
+    },
+    {
+      "id": "2NQM8NK77QD69",
+      "sequence": 24,
+      "speaker": "D",
+      "text": "If you go on to f uh findings, it's like two or three slides down."
+    },
+    {
+      "id": "2VV338FV2SW22",
+      "sequence": 25,
+      "speaker": "B",
+      "text": "Okay."
+    },
+    {
+      "id": "0N1NQZYKAD959",
+      "sequence": 26,
+      "speaker": "D",
+      "text": "Right. So, this is what I found we can use. Uh"
+    },
+    {
+      "id": "0SSM54JR4PT4D",
+      "sequence": 27,
+      "speaker": "D",
+      "text": "three different types of batteries. Um"
+    },
+    {
+      "id": "3HM2MDD3XH4DJ",
+      "sequence": 28,
+      "speaker": "D",
+      "text": "can either use a hand dynamo, or the kinetic type ones, you know that they use in watches, or else uh a solar powered one."
+    },
+    {
+      "id": "2Y3Z5Y11BH8WE",
+      "sequence": 29,
+      "speaker": "B",
+      "text": "Okay."
+    },
+    {
+      "id": "1171JT66HSA43",
+      "sequence": 30,
+      "speaker": "B",
+      "text": "Now, the kinetic one, we've 'cause that's the ones where like you the movement causes it. Um the bat uh the battery for a a watch wouldn't require a lot of power, would be my one query. Is a kinetic one going to be able to supply enough power?"
+    },
+    {
+      "id": "119YZ68WSNDGT",
+      "sequence": 31,
+      "speaker": "D",
+      "text": "Um."
+    },
+    {
+      "id": "3XVQS87KVMXPP",
+      "sequence": 32,
+      "speaker": "C",
+      "text": "Cost is"
+    },
+    {
+      "id": "0TXAE3J3N9986",
+      "sequence": 33,
+      "speaker": "C",
+      "text": "Yeah."
+    },
+    {
+      "id": "2KFEWZ9PYXF0D",
+      "sequence": 34,
+      "speaker": "D",
+      "text": "Yeah."
+    },
+    {
+      "id": "3VAH8EMGA95KR",
+      "sequence": 35,
+      "speaker": "A",
+      "text": "Mm."
+    },
+    {
+      "id": "1TCJQFCV4H5AB",
+      "sequence": 36,
+      "speaker": "B",
+      "text": "Do you think?"
+    },
+    {
+      "id": "15F7CV61S305A",
+      "sequence": 37,
+      "speaker": "D",
+      "text": "Uh."
+    },
+    {
+      "id": "2E8PSKQDCVMST",
+      "sequence": 38,
+      "speaker": "A",
+      "text": "There's also a watch moves around a great deal more."
+    },
+    {
+      "id": "3X5P7YTRMR5YC",
+      "sequence": 39,
+      "speaker": "C",
+      "text": "Yeah."
+    },
+    {
+      "id": "2VE53J7N4YC0C",
+      "sequence": 40,
+      "speaker": "B",
+      "text": "W"
+    },
+    {
+      "id": "1JA6NJ3R2HDG8",
+      "sequence": 41,
+      "speaker": "D",
+      "text": "Yeah, I don't think it would. Um."
+    },
+    {
+      "id": "3ST3YA3DE62CH",
+      "sequence": 42,
+      "speaker": "D",
+      "text": "And solar cells, I dunno about that."
+    },
+    {
+      "id": "3R1P7GZJTKDMK",
+      "sequence": 43,
+      "speaker": "C",
+      "text": "yeah."
+    },
+    {
+      "id": "170NWNK968R7N",
+      "sequence": 44,
+      "speaker": "D",
+      "text": "Uh."
+    },
+    {
+      "id": "35H24H83QKEKF",
+      "sequence": 45,
+      "speaker": "D",
+      "text": "We should probably just use conventional batteries."
+    },
+    {
+      "id": "3J1EGK5DEJ2J6",
+      "sequence": 46,
+      "speaker": "D",
+      "text": "Um,"
+    },
+    {
+      "id": "334CEV80T7WNV",
+      "sequence": 47,
+      "speaker": "D",
+      "text": "just like in usual remote controls."
+    },
+    {
+      "id": "014DJ67AGXPAP",
+      "sequence": 48,
+      "speaker": "B",
+      "text": "Which I suppose as well would allow us to go off the shelf again, you'd say?"
+    },
+    {
+      "id": "266B5P9AKRWZW",
+      "sequence": 49,
+      "speaker": "D",
+      "text": "Um."
+    },
+    {
+      "id": "37BR3E2AZ8C40",
+      "sequence": 50,
+      "speaker": "D",
+      "text": "Yeah."
+    },
+    {
+      "id": "26818MB3W85JY",
+      "sequence": 51,
+      "speaker": "D",
+      "text": "Um."
+    },
+    {
+      "id": "1HQNGNAG47S8X",
+      "sequence": 52,
+      "speaker": "D",
+      "text": "And these are three different types of or two different types three different types of shapes you can have. Uh one is a flat one, and then more original ones are single curved one or one with a double curved. Um the materials are tha there as you can see, but uh you can't have a titanium one for a double curved, uh which would be"
+    },
+    {
+      "id": "2F6A9BE6H7DTT",
+      "sequence": 53,
+      "speaker": "C",
+      "text": "Titanium, the really strong metal, titanium? Is it not also it's expensive?"
+    },
+    {
+      "id": "0KZ7DETZPZBTK",
+      "sequence": 54,
+      "speaker": "D",
+      "text": "Yeah, and light."
+    },
+    {
+      "id": "35TTTZT3PA9A9",
+      "sequence": 55,
+      "speaker": "D",
+      "text": "Uh, i think so as well, yeah. They make mountain bikes out of that, don't they. So it's really light as well."
+    },
+    {
+      "id": "16D95S0TXQ299",
+      "sequence": 56,
+      "speaker": "B",
+      "text": "Um. Um."
+    },
+    {
+      "id": "0R36KHY71CYB7",
+      "sequence": 57,
+      "speaker": "B",
+      "text": "Curious. Um, I don't know if you'd be able to off the top of your head or not, the single curved and double curved, would you be able to give an example? Um could you maybe draw something? I you don't doesn't have to be perfect, it's just 'cause I'm not quite sure if I understand the difference between the two."
+    },
+    {
+      "id": "2ARVTJHS1C3AX",
+      "sequence": 58,
+      "speaker": "D",
+      "text": "Um."
+    },
+    {
+      "id": "3NCMV5GVZ2JQQ",
+      "sequence": 59,
+      "speaker": "D",
+      "text": "T yeah."
+    },
+    {
+      "id": "11XB61W6C5FSW",
+      "sequence": 60,
+      "speaker": "D",
+      "text": "Uh."
+    },
+    {
+      "id": "0CD5J6MSADNSV",
+      "sequence": 61,
+      "speaker": "D",
+      "text": "Well"
+    },
+    {
+      "id": "2ZZ1N6VC2B57G",
+      "sequence": 62,
+      "speaker": "D",
+      "text": "for a curved, well I was thinking to f for to sit in your the palm of your hand. Uh maybe like this, with the uh joy pad here. Joystick here. And maybe"
+    },
+    {
+      "id": "1QPAJK2ZA60H0",
+      "sequence": 63,
+      "speaker": "D",
+      "text": "um"
+    },
+    {
+      "id": "0C1QW4WKZ9PQW",
+      "sequence": 64,
+      "speaker": "D",
+      "text": "an okay button around here, so that the thumb can uh use it quite easily. Um I don't exactly"
+    },
+    {
+      "id": "2KB7VSKMT02NR",
+      "sequence": 65,
+      "speaker": "D",
+      "text": "Double curved. It probably means this is probably double curved. Uh whereas a single curved would be"
+    },
+    {
+      "id": "2C624Z42T6YZ3",
+      "sequence": 66,
+      "speaker": "D",
+      "text": "like that."
+    },
+    {
+      "id": "1BDZQ6AR6Y5GV",
+      "sequence": 67,
+      "speaker": "D",
+      "text": "I guess."
+    },
+    {
+      "id": "2EF9FMJY6DW88",
+      "sequence": 68,
+      "speaker": "D",
+      "text": "Or not necessarily."
+    },
+    {
+      "id": "1VE35238PKSSM",
+      "sequence": 69,
+      "speaker": "B",
+      "text": "So it might literally just be okay."
+    },
+    {
+      "id": "303TR0MJ0D9PW",
+      "sequence": 70,
+      "speaker": "C",
+      "text": "Two curves."
+    },
+    {
+      "id": "0KP9JXTRVHVFX",
+      "sequence": 71,
+      "speaker": "D",
+      "text": "Yeah like that. Whereas this is two curves. Um"
+    },
+    {
+      "id": "1WG3Q3S9MP25X",
+      "sequence": 72,
+      "speaker": "D",
+      "text": "so I guess that's what they mean by uh double curve. Um which obviously it looks better than the single curve, but uh you can't have it in titanium, which is"
+    },
+    {
+      "id": "34D9T5CV5GQZ2",
+      "sequence": 73,
+      "speaker": "B",
+      "text": "Alright."
+    },
+    {
+      "id": "02AAS6TH62WRF",
+      "sequence": 74,
+      "speaker": "D",
+      "text": "uh"
+    },
+    {
+      "id": "1CCZYEJ35CXG5",
+      "sequence": 75,
+      "speaker": "D",
+      "text": "a nice material."
+    },
+    {
+      "id": "270K71HQRQS7Y",
+      "sequence": 76,
+      "speaker": "D",
+      "text": "Uh"
+    },
+    {
+      "id": "0B7BQBAB74H23",
+      "sequence": 77,
+      "speaker": "B",
+      "text": "Mm."
+    },
+    {
+      "id": "3NCMR1NWG4HTK",
+      "sequence": 78,
+      "speaker": "D",
+      "text": "and for the buttons, um it can have the scroll wheel which they use in mouses for com P_C_s. Uh but"
+    },
+    {
+      "id": "192K1KT13SXHE",
+      "sequence": 79,
+      "speaker": "D",
+      "text": "um it requires a"
+    },
+    {
+      "id": "11P81N06E615J",
+      "sequence": 80,
+      "speaker": "D",
+      "text": "more expensive chip to use, and if you wanna use L_C_D_ it's even more expensive. So you have to decide, there's trade-offs there. Um"
+    },
+    {
+      "id": "2N0RNDV56WGZ1",
+      "sequence": 81,
+      "speaker": "D",
+      "text": "if you want the buttons to be oh yeah, if you have a double curve uh control and it's rubber, then you have these rubber buttons as well. But you're gonna ha I reckon you're gonna have to have uh key a number keypad anyway for the amount of channels these days. You wouldn't want to just have to scroll through all the channels to get to the one you want. You wanna enter just the number of it, if you know it. So"
+    },
+    {
+      "id": "3ZM5THA7S5MM2",
+      "sequence": 82,
+      "speaker": "D",
+      "text": "um I reckon we're gonna have to have a number keypad anyway."
+    },
+    {
+      "id": "2MXTHECQ8H5W0",
+      "sequence": 83,
+      "speaker": "D",
+      "text": "Do you think?"
+    },
+    {
+      "id": "17ETDD3YYF14S",
+      "sequence": 84,
+      "speaker": "B",
+      "text": "Okay, that was definitely something we can talk about. Um so you've got a little bit about the the chip that we might require as well?"
+    },
+    {
+      "id": "03JTCBTE56S51",
+      "sequence": 85,
+      "speaker": "D",
+      "text": "Yeah."
+    },
+    {
+      "id": "19HKZPPV52D2B",
+      "sequence": 86,
+      "speaker": "D",
+      "text": "So,"
+    },
+    {
+      "id": "0QRXQA8SS6VKA",
+      "sequence": 87,
+      "speaker": "D",
+      "text": "depends where"
+    },
+    {
+      "id": "1QDW5ZKXJKEJC",
+      "sequence": 88,
+      "speaker": "D",
+      "text": "gonna spend the money"
+    },
+    {
+      "id": "3NGZMKGTP1MDB",
+      "sequence": 89,
+      "speaker": "D",
+      "text": "if you want the f fancy L_C_D_ display."
+    },
+    {
+      "id": "0V2S8HWR5ZBGJ",
+      "sequence": 90,
+      "speaker": "B",
+      "text": "Um, do you have any idea so far, like when we're saying that we'd need an advanced chip for an L_C_D_, does that in shoot the cost up by a drastic amount? Or?"
+    },
+    {
+      "id": "3ENX9YV4KPC5S",
+      "sequence": 91,
+      "speaker": "C",
+      "text": "Need an advanced chip for the L_C_D_. Is that did I"
+    },
+    {
+      "id": "29EZT492X4PP3",
+      "sequence": 92,
+      "speaker": "B",
+      "text": "Well I think compared to say just pressing buttons."
+    },
+    {
+      "id": "3YM8S7KYQSHXB",
+      "sequence": 93,
+      "speaker": "D",
+      "text": "Yep."
+    },
+    {
+      "id": "28RKBHY96FVFP",
+      "sequence": 94,
+      "speaker": "C",
+      "text": "Advanced, like three eight six advance."
+    },
+    {
+      "id": "1DC6D2MPE2WE8",
+      "sequence": 95,
+      "speaker": "B",
+      "text": "if you press a button that sends a certain transmission through the infra-red, whereas I think if we're controlling the L_C_D_ we definitely require a much more powerful chip. Just compared to the chip you would use for pushing buttons I think is the the point being made. If I've not over-stepped. Yeah? Okay, um should I go on, or go back?"
+    },
+    {
+      "id": "0CT8Q34NJ63M8",
+      "sequence": 96,
+      "speaker": "C",
+      "text": "Okay."
+    },
+    {
+      "id": "214Z083VZZD72",
+      "sequence": 97,
+      "speaker": "C",
+      "text": "Okay, sure."
+    },
+    {
+      "id": "3B32HX802TXY0",
+      "sequence": 98,
+      "speaker": "A",
+      "text": "Mm."
+    },
+    {
+      "id": "2BDSGV2ER5PFH",
+      "sequence": 99,
+      "speaker": "D",
+      "text": "Yeah i"
+    },
+    {
+      "id": "2NN2N97ZA02MM",
+      "sequence": 100,
+      "speaker": "D",
+      "text": "Um"
+    },
+    {
+      "id": "3N7H0T94E6TXN",
+      "sequence": 101,
+      "speaker": "C",
+      "text": "Mm, if we only have twelve Pounds fifty,"
+    },
+    {
+      "id": "1ZRTWRX4D3BAM",
+      "sequence": 102,
+      "speaker": "C",
+      "text": "twelve Euros, not even twelve Pounds. Twelve Euros, what's that, like eight pounds or something like that, nine Pounds?"
+    },
+    {
+      "id": "2WJ50FPW0YWJJ",
+      "sequence": 103,
+      "speaker": "B",
+      "text": "Well we'd also be relying on the um the bulk buying in producement and such. I assume. We have to look into the costs of those. So, sorry."
+    },
+    {
+      "id": "2QDZ189MCR6XK",
+      "sequence": 104,
+      "speaker": "C",
+      "text": "Okay, that's good point."
+    },
+    {
+      "id": "38WVXWJB3F467",
+      "sequence": 105,
+      "speaker": "D",
+      "text": "Uh the previous slides just explain what's in the internal components of the uh remote control. If you go to the one before that uh so it just says what it does, translate the key press into an infra-red signal and this is received by the T_V_. Uh the chip just needs to detect the signal or detect the key press and then uh it'll send it to the tr the amplifier."
+    },
+    {
+      "id": "2SY4B4DDGDQH4",
+      "sequence": 106,
+      "speaker": "B",
+      "text": "Okay."
+    },
+    {
+      "id": "2RYRHD3TQVJB1",
+      "sequence": 107,
+      "speaker": "D",
+      "text": "And uh then the next slide just shows how the uh copper wires"
+    },
+    {
+      "id": "2ZY169YA88K7E",
+      "sequence": 108,
+      "speaker": "D",
+      "text": "uh interact with the buttons, the rubber buttons, uh"
+    },
+    {
+      "id": "0BF4HB8HDQ9Q3",
+      "sequence": 109,
+      "speaker": "D",
+      "text": "to uh get sent to the chip."
+    },
+    {
+      "id": "249V0HVV5RD1Y",
+      "sequence": 110,
+      "speaker": "D",
+      "text": "So that's just how the control works inside."
+    },
+    {
+      "id": "357C19XSZ1TPH",
+      "sequence": 111,
+      "speaker": "D",
+      "text": "Um we have to decide on what"
+    },
+    {
+      "id": "2Y6TN80V0DQ12",
+      "sequence": 112,
+      "speaker": "D",
+      "text": "buttons we're gonna use."
+    },
+    {
+      "id": "1FC082V1AFRQ3",
+      "sequence": 113,
+      "speaker": "D",
+      "text": "."
+    },
+    {
+      "id": "062FK66E80R27",
+      "sequence": 114,
+      "speaker": "B",
+      "text": "Okay. Um."
+    },
+    {
+      "id": "1WM83039ZT07H",
+      "sequence": 115,
+      "speaker": "B",
+      "text": "."
+    },
+    {
+      "id": "3XDRV3XBJMYG2",
+      "sequence": 116,
+      "speaker": "B",
+      "text": "So in the information that you've been supplied, how feasible would you say that the idea of using an L_C_D_ looks?"
+    },
+    {
+      "id": "2NNAP6RWHTT39",
+      "sequence": 117,
+      "speaker": "D",
+      "text": "Um"
+    },
+    {
+      "id": "18H8ASPJ17TS6",
+      "sequence": 118,
+      "speaker": "D",
+      "text": "I think we can do it if uh we use conventional batteries and not have solar cells or kinetic. Um and then"
+    },
+    {
+      "id": "1HV5X40P2K83T",
+      "sequence": 119,
+      "speaker": "D",
+      "text": "maybe use single curved uh case."
+    },
+    {
+      "id": "3G6RYRN1ZRQK3",
+      "sequence": 120,
+      "speaker": "D",
+      "text": "Because we might need it to be curved for the uh"
+    },
+    {
+      "id": "1JF07DZFKNPVG",
+      "sequence": 121,
+      "speaker": "D",
+      "text": "thumb to use the joyst joystick easily. Um"
+    },
+    {
+      "id": "2FFGN3CZBD16D",
+      "sequence": 122,
+      "speaker": "D",
+      "text": "and then you'll need the advanced chip obviously for the L_C_D_."
+    },
+    {
+      "id": "0CJ2A54Y0F9WD",
+      "sequence": 123,
+      "speaker": "B",
+      "text": "Um I mean that sounds like quite a good requirement to me. Um conventional battery would seem to make sense. Um I'm not sure if there's any cost differences between single and double curved and I'm I don't know about anybody else, but plastic or rubber as a traditional form of casing would seem to be a good way forward?."
+    },
+    {
+      "id": "0P1WPD8PNHR7H",
+      "sequence": 124,
+      "speaker": "A",
+      "text": "Mm-hmm."
+    },
+    {
+      "id": "3AQRDBXQRS6Q7",
+      "sequence": 125,
+      "speaker": "A",
+      "text": "Mm."
+    },
+    {
+      "id": "1WV7QBQPKWTP2",
+      "sequence": 126,
+      "speaker": "A",
+      "text": "Um I'm actually gonna be bold and go oo go straight for rubber um for reasons I'll go into uh in more detail."
+    },
+    {
+      "id": "3EPJMSQA8Q8NX",
+      "sequence": 127,
+      "speaker": "B",
+      "text": "Okay."
+    },
+    {
+      "id": "06PR49N7DBJM0",
+      "sequence": 128,
+      "speaker": "C",
+      "text": "I also have a preference for rubber."
+    },
+    {
+      "id": "3636XJG6W0SJ1",
+      "sequence": 129,
+      "speaker": "B",
+      "text": "Okay, well um"
+    },
+    {
+      "id": "1V885YSJXTPCD",
+      "sequence": 130,
+      "speaker": "C",
+      "text": "Based on my research."
+    },
+    {
+      "id": "1AC994ZAFMZAB",
+      "sequence": 131,
+      "speaker": "B",
+      "text": "Yeah, well will we move on to user interface, and yeah? Um sorry, as long as were you? Yeah. Okay. Um and d d d interface concept."
+    },
+    {
+      "id": "3QGNV8J4QY57T",
+      "sequence": 132,
+      "speaker": "A",
+      "text": "."
+    },
+    {
+      "id": "2FMD5JEX48MR0",
+      "sequence": 133,
+      "speaker": "A",
+      "text": "Mm."
+    },
+    {
+      "id": "2PHADCEHZWS6Z",
+      "sequence": 134,
+      "speaker": "D",
+      "text": "Yep I'm finished."
+    },
+    {
+      "id": "2CPEYF5X8ZJ1X",
+      "sequence": 135,
+      "speaker": "A",
+      "text": "Yep. Now I'm gonna have to work between the uh the slides and the uh"
+    },
+    {
+      "id": "0WD2YNSDA0TFZ",
+      "sequence": 136,
+      "speaker": "B",
+      "text": "Yeah."
+    },
+    {
+      "id": "0055CFY11CNPE",
+      "sequence": 137,
+      "speaker": "A",
+      "text": "and the white board 'cause I actually I have some fairly concrete things"
+    },
+    {
+      "id": "2D0NM1939YX4C",
+      "sequence": 138,
+      "speaker": "A",
+      "text": "this time. Uh um I was given a"
+    },
+    {
+      "id": "392MB0P5DGSVY",
+      "sequence": 139,
+      "speaker": "A",
+      "text": "an H_T_M_L_ file giving um various ideas from uh from other previous remote control designs, and pretty much decided to just dump them all. I wasn't very impressed by them and they didn't seem to re uh nothing I saw seemed to meet the sorts of design specifications that we're going for today. Um so what I ra rather than looking at other remotes, uh ra oomp be better to simply look at the human hand."
+    },
+    {
+      "id": "2YTX3KP1008G6",
+      "sequence": 140,
+      "speaker": "A",
+      "text": "Um and try and f um and try and figure out a way of laying out the elements we've already decided on, um so that if r a if so that the finger is e each finger or thumb is wherever it needs to be already. Um so uh next slide, if you please. Um and what we've basically decided on was the the um the joy uh the joystick, two function buttons and the L_C_D_, just keep it paired down to the absolute minimum."
+    },
+    {
+      "id": "0CZ1M2Y7KP4BA",
+      "sequence": 141,
+      "speaker": "A",
+      "text": "I don't actually think we need the um the numeric keypad because if you m because one of the menus that we could have available um v via via the L_C_D_ is one where you scroll through channels, so if there's something f and be bear in mind since this isn't meant to work for um"
+    },
+    {
+      "id": "3MNND03TPZS3J",
+      "sequence": 142,
+      "speaker": "C",
+      "text": "digital."
+    },
+    {
+      "id": "3Q8GQ17CDNY7X",
+      "sequence": 143,
+      "speaker": "D",
+      "text": "Ah, okay."
+    },
+    {
+      "id": "2BS1FJH60YKDB",
+      "sequence": 144,
+      "speaker": "A",
+      "text": "f f f for di for digital or um or for or for cable, whatever, you're basically looking at four or five terrestrial channels, and then um your V_C_ uh and then the channel through your V_C_R_ and or D_V_D_ player. And or um box. So it's not I'm not really excessively concerned about that."
+    },
+    {
+      "id": "39ENFF562WFVM",
+      "sequence": 145,
+      "speaker": "A",
+      "text": "You must have two two modes, basic mode, where um the joystick's uh left right left right for channels, up down for volume, um and the uh uh and the menu mode for uh further functions. Um now the reason I was particularly interested in using rubber for this is that if we're going to have a highly ergonomic design, um it needs to be ergonomic for left or right handed people. Um, so you"
+    },
+    {
+      "id": "23ZMD07Q8MGDK",
+      "sequence": 146,
+      "speaker": "B",
+      "text": "Can I just jump in slightly there? That would suggest the double curved design's probably going to be most appropriate, then."
+    },
+    {
+      "id": "3BNQAJCEHF0EW",
+      "sequence": 147,
+      "speaker": "A",
+      "text": "Mm-hmm."
+    },
+    {
+      "id": "2948HJNG5J5KT",
+      "sequence": 148,
+      "speaker": "A",
+      "text": "Yes, absolutely. Um, basi basically what I basically what the what be having um, I would say, the the whole thing articulated at two points, so that if you if you're handing it from a lef uh left or right handed user you can adjust it so that the um the L_C_ the L_C_D_ and the uh"
+    },
+    {
+      "id": "0A8F91QRDQ1S2",
+      "sequence": 149,
+      "speaker": "B",
+      "text": "okay."
+    },
+    {
+      "id": "08FMY87FSJT7A",
+      "sequence": 150,
+      "speaker": "A",
+      "text": "The joystick would be in the right place."
+    },
+    {
+      "id": "2WB51E0HYEKBV",
+      "sequence": 151,
+      "speaker": "B",
+      "text": "Mm."
+    },
+    {
+      "id": "14WQFJ48JCQMN",
+      "sequence": 152,
+      "speaker": "A",
+      "text": "And also this is a rather nicer de uh design gimmick that the the um you know the whole thing you know it should have sort of organic feel to it that it should be, you know, soft to touch and"
+    },
+    {
+      "id": "2CA80BGGRNA7S",
+      "sequence": 153,
+      "speaker": "A",
+      "text": "can be moved around all nice. Um okay on to on to the next uh to the next slide."
+    },
+    {
+      "id": "3Q9WAB5K49FGE",
+      "sequence": 154,
+      "speaker": "B",
+      "text": "Okay. Um, yeah."
+    },
+    {
+      "id": "065JM4R01GYN9",
+      "sequence": 155,
+      "speaker": "B",
+      "text": "Just to let you know we'll probably be quite tight for time as well, because I think you've probably got a lot you'd like to say, I guess."
+    },
+    {
+      "id": "09JY7ZZWTPBKK",
+      "sequence": 156,
+      "speaker": "A",
+      "text": "Okay."
+    },
+    {
+      "id": "2VXT1ANP5JD1Q",
+      "sequence": 157,
+      "speaker": "A",
+      "text": "Yeah, 'kay basically um"
+    },
+    {
+      "id": "26TJ50X2S14W5",
+      "sequence": 158,
+      "speaker": "A",
+      "text": "I can add pretty pictures to this. The um"
+    },
+    {
+      "id": "18D64ZENQ00ND",
+      "sequence": 159,
+      "speaker": "A",
+      "text": "Assuming the hand the hand to be in about sort of this position, um hol uh holding the remote, the um the joystick unit should rest over the uh the joint of the f of the uh four finger so that it's directly accessible for the thumb. Um and it would need t there would need to be a it would need to be articulated just below that so that it could be switched around for uh left or right handed users. So."
+    },
+    {
+      "id": "14TN78GNE11GG",
+      "sequence": 160,
+      "speaker": "A",
+      "text": "You then have a grip section that can be more or less the same irrespective of handedness. You just have big two big buttons that cover most of the area so it can in the upper part, one for the four finger, one for the middle finger. Um, and that"
+    },
+    {
+      "id": "27YP8RCBSSCTD",
+      "sequence": 161,
+      "speaker": "C",
+      "text": "Is this the joystick?"
+    },
+    {
+      "id": "1AMYJEDQXP061",
+      "sequence": 162,
+      "speaker": "A",
+      "text": "Th this part here is the joystick. This would be the actual grip. Probably where you'd want to have the battery as well. That would be probably the bulkiest part. And you then have, at the uh at the bottom, the L_C_D_, and this would need to be articulated as well. And basically I'd want this to rest here, right at the base of the wrist. So it would fit just nicely in the hand. And again, this part could be"
+    },
+    {
+      "id": "1B9GHC31GR8XC",
+      "sequence": 163,
+      "speaker": "C",
+      "text": "Okay."
+    },
+    {
+      "id": "1HXZD271KHEG9",
+      "sequence": 164,
+      "speaker": "A",
+      "text": "rotated, so it can"
+    },
+    {
+      "id": "0ND1QQ4N65D5Z",
+      "sequence": 165,
+      "speaker": "A",
+      "text": "So so so that it can be adjusted to either left or right handed user. Um"
+    },
+    {
+      "id": "18Y1YV996VN7N",
+      "sequence": 166,
+      "speaker": "A",
+      "text": "So the t uh the top function button in basic mode would be the on off switch and menu mode would be the enter button. And then the bottom function buttons switches between between modes. Um now programming it actually thi this is one thing I've found with um the replacement remote control. Programming them can be a right pain. So I thought th the simplest way around that would be to have um"
+    },
+    {
+      "id": "2YC5G8J9WAJPK",
+      "sequence": 167,
+      "speaker": "A",
+      "text": "a cable to connect it to the computer some some fair iv fairly fairly simple software on the computer just so that you on your computer just so that you could um pr program it at a rather in a rather more comfortable interface. And you could download programs for it from uh for uh T_V_s from all sort of main manufacturers. Um though you i it would be necessary to have uh have a m uh have a ha have a mode for programming it without the computer, uh just in case there are there are still people left out there who don't have them yet. Um. But uh. Yeah."
+    },
+    {
+      "id": "0DHPQKYHQWN4C",
+      "sequence": 168,
+      "speaker": "C",
+      "text": "Mm."
+    },
+    {
+      "id": "3FB9W71J1BPR3",
+      "sequence": 169,
+      "speaker": "B",
+      "text": "Okay."
+    },
+    {
+      "id": "04VEJ0ZZW1DN7",
+      "sequence": 170,
+      "speaker": "A",
+      "text": "That's that's my idea."
+    },
+    {
+      "id": "3EHQ99NK1SFR9",
+      "sequence": 171,
+      "speaker": "B",
+      "text": "Excellent, right. Um uh. File open."
+    },
+    {
+      "id": "0W7PF0NBPBNTJ",
+      "sequence": 172,
+      "speaker": "C",
+      "text": "Mm."
+    },
+    {
+      "id": "23QHP73YKWN1W",
+      "sequence": 173,
+      "speaker": "C",
+      "text": "'Kay."
+    },
+    {
+      "id": "36847SV44NXKP",
+      "sequence": 174,
+      "speaker": "C",
+      "text": "We go."
+    },
+    {
+      "id": "3S0Y48SR8M862",
+      "sequence": 175,
+      "speaker": "B",
+      "text": "Trend watching."
+    },
+    {
+      "id": "0G7XDFEJ1C9BQ",
+      "sequence": 176,
+      "speaker": "C",
+      "text": "Okay."
+    },
+    {
+      "id": "2QGWY01A5QY67",
+      "sequence": 177,
+      "speaker": "C",
+      "text": "So uh to gather my research, two basic methods. We compared uh whether people want the remote control to do a lot of stuff or they want it to look cool. And then we we research uh fashion trends in Europe, what's what's the new black, you know, as it goes. Next slide please."
+    },
+    {
+      "id": "2JYKB3S4YYD9Q",
+      "sequence": 178,
+      "speaker": "B",
+      "text": "Okay."
+    },
+    {
+      "id": "1EGQ5KR7AWGJ5",
+      "sequence": 179,
+      "speaker": "C",
+      "text": "Uh we found, in order of importance, people want the remote control to look cool more than they want it to to be cool. As in they want it to do a lot of good s they want it to look like it does a lot, and if it does do a lot that's a bonus, but they don't care so much, you know. They want it to be that's sounds a bit like a contradiction."
+    },
+    {
+      "id": "247HNQEC3GGHN",
+      "sequence": 180,
+      "speaker": "C",
+      "text": "Technology technical technologically innovative. People want it to be that, but s still they care more about the way it looks than what it does. So like the interface is really important. And easy to use, it it just so happens that uh from the second point to the third point is twice as important I mean the second point is twice as important as the third point. People want it"
+    },
+    {
+      "id": "2740HXVNRVNEP",
+      "sequence": 181,
+      "speaker": "C",
+      "text": "I is it has to be cooler than easy to use, you know, if it has the newest features, even if it's difficult to use, prefer it to have the newest features. And if it's easy to use that's a bonus. The fashion, now this is seems a bit odd to me, but fruit and veg is the new is the new black for furniture, for clothes, for shoes."
+    },
+    {
+      "id": "0PZ9SBZJRMS1Z",
+      "sequence": 182,
+      "speaker": "C",
+      "text": "How that relates to a remote control I don't know. But I I see I come on to that in the next in the next slide. Spongy. I've als I've been saying everything's the new black. Well spongy's the new black as well. So we have the choice between rubber and plastic. If it's the type of rubber that you can squeeze, you know, it's spongy, then can I skip the rest?"
+    },
+    {
+      "id": "04H7W0CQRPVVA",
+      "sequence": 183,
+      "speaker": "D",
+      "text": "Oh yeah, I forgot to mention that. The uh rubber material is the type of stress ball material, not just normal rubber. Forgot to say that."
+    },
+    {
+      "id": "2CZARZ06928YJ",
+      "sequence": 184,
+      "speaker": "C",
+      "text": "Okay."
+    },
+    {
+      "id": "0NE7TR0XY9KQZ",
+      "sequence": 185,
+      "speaker": "C",
+      "text": "Okay, so kinda spongy material. So um so my personal opinion?"
+    },
+    {
+      "id": "1EX1S5FPBC254",
+      "sequence": 186,
+      "speaker": "B",
+      "text": "Okay."
+    },
+    {
+      "id": "360P7YPM81N92",
+      "sequence": 187,
+      "speaker": "C",
+      "text": "Um we want something fancy and techni technologically innovative, obviously. But what we what we need is something that looks like it's from the future that looks cool, that's that's different, you know, that's everyone has a white remote control, black remote control, you need something cool. Like, titanium is cool but it's expensive. And maybe it's a bit of overkill for a remote control."
+    },
+    {
+      "id": "00SGQX4BJXGZN",
+      "sequence": 188,
+      "speaker": "C",
+      "text": "Um now the fruit and veg options, either we we go in that direction or we stay totally away from it. Um I mean the research did come up with fruit and veg, so maybe it is important for it's the up to the interface guy. So if we stay away from it, s you know stay away from it, but if we're gonna go along with it then it doesn't necessarily have to be like an apple or something like that, or a kiwi fruit. It could be something like,"
+    },
+    {
+      "id": "0XW40BSRFB07T",
+      "sequence": 189,
+      "speaker": "C",
+      "text": "I say potato peeler but I'm sure you guys have a have a much cooler idea than I do. So I think cool is the key. Few questions about a spongy remote control. I've never seen one before. I've seen plastic remote controls. I think maybe they were"
+    },
+    {
+      "id": "19KJRHKK9M0ZF",
+      "sequence": 190,
+      "speaker": "C",
+      "text": "I don't know, back in the day when they first came up with remote controls, they had a reason for it being"
+    },
+    {
+      "id": "3PB6YACRMPTTN",
+      "sequence": 191,
+      "speaker": "B",
+      "text": "Mm-hmm."
+    },
+    {
+      "id": "0K055AFHF6G28",
+      "sequence": 192,
+      "speaker": "C",
+      "text": "sturdy, you know. For being strong and sturdy. So um if we want something strong and sturdy, I say stay with plastic or titanium, but if we go with spongy, we can stress that you can drop this as many times as you want, it doesn't matter, it's spongy material, it's not gonna break, you know. I just don't know how the L_E_D_ and the lights are gonna fit into a spongy material because it's not gonna be completely squeezable. So how do things fit it?"
+    },
+    {
+      "id": "3MHKZEBT8EHNQ",
+      "sequence": 193,
+      "speaker": "C",
+      "text": "And if we are gonna use spongy, we can say it's long lasting, you know it's damage resistant and stuff like that, so. So just to summarise, people want stuff that's cool, that's that looks like it's cool, and if it is cool then that's a bonus doesn't have to be um people like fruit and veg. We can either go down that alley or stay totally away from it. People like spongy material. If we're gonna use spongy material we have to think of how practical it is, and how we can further promote that idea. And also, this was this year."
+    },
+    {
+      "id": "37DEQEZN5Q97Y",
+      "sequence": 194,
+      "speaker": "C",
+      "text": "So, things change all the time, every year you know they they always talk about this year, this is the new black. Well next year something else is gonna be the new black and we're stuck with last year's fruit and veg type stuff. 'Kay."
+    },
+    {
+      "id": "3F6A9QAD1YYZE",
+      "sequence": 195,
+      "speaker": "B",
+      "text": "Mm-hmm."
+    },
+    {
+      "id": "2BD7S8MKFFDDR",
+      "sequence": 196,
+      "speaker": "B",
+      "text": "Okay."
+    },
+    {
+      "id": "3MXS3S8C7Q0CS",
+      "sequence": 197,
+      "speaker": "C",
+      "text": "That's me."
+    },
+    {
+      "id": "3Z0XW1CPY3VV0",
+      "sequence": 198,
+      "speaker": "B",
+      "text": "Well, um I would say that the most you could probably hope for is gaining a year's lead on most people anyway. You always have to bring out new designs, so if we can get next year then that's possibly a good place to start anyway. Um."
+    },
+    {
+      "id": "0A3D0QMPGSCZW",
+      "sequence": 199,
+      "speaker": "A",
+      "text": "Mm-hmm."
+    },
+    {
+      "id": "0ZK6V3S91PPTQ",
+      "sequence": 200,
+      "speaker": "B",
+      "text": "Seems like a a lot of the components could be off the shelf, so I don't exactly what cost would be incurred. Um I can see your point about the number keypad, but I've I would say that we can probably incorporate it into the menu system if you need to do traversal of a large number of channels. My feeling would be that even if at a later date this was to be taking control of um boxes as well um having the use of the L_C_D_ and the joystick would probably allow you to manipulate enough channel numbers for you to be"
+    },
+    {
+      "id": "2Y1W2EK562VXZ",
+      "sequence": 201,
+      "speaker": "D",
+      "text": "Yeah."
+    },
+    {
+      "id": "2K8HXM4797A97",
+      "sequence": 202,
+      "speaker": "A",
+      "text": "Mm-hmm."
+    },
+    {
+      "id": "2FS7652PAWST7",
+      "sequence": 203,
+      "speaker": "A",
+      "text": "Yeah, actually if you've got a lot of channels, the number keypad can be quite annoying as well, becau it's you know if you're trying to remember what uh, you know, what number's the discovery channel or whatever. It's just irritating. But if you h but but but if you have a me but if you have a menu structure, then you can sub-group them."
+    },
+    {
+      "id": "2547SXTVZ22FX",
+      "sequence": 204,
+      "speaker": "C",
+      "text": "That's a good point. You can incorporate names into the menu."
+    },
+    {
+      "id": "1V27H92W0QPJC",
+      "sequence": 205,
+      "speaker": "B",
+      "text": "Mm-hmm."
+    },
+    {
+      "id": "1A73PM74SET6C",
+      "sequence": 206,
+      "speaker": "C",
+      "text": "Okay. Even news, music. Like they do on uh sky digital kinda. Yeah."
+    },
+    {
+      "id": "15W8KZQ5E8C4E",
+      "sequence": 207,
+      "speaker": "B",
+      "text": "Okay."
+    },
+    {
+      "id": "2KHS49WG60XMT",
+      "sequence": 208,
+      "speaker": "A",
+      "text": "So you"
+    },
+    {
+      "id": "16XE9N1V61QF1",
+      "sequence": 209,
+      "speaker": "A",
+      "text": "Yeah."
+    },
+    {
+      "id": "2HHC62XQQED6W",
+      "sequence": 210,
+      "speaker": "B",
+      "text": "So what it looks like to me is we'll use a large number of standard components, um,"
+    },
+    {
+      "id": "3PXK2GTBQK426",
+      "sequence": 211,
+      "speaker": "B",
+      "text": "say something like um lithium ion battery, the kind that you find in most um small hand held devices now. Um"
+    },
+    {
+      "id": "33KFVF8Y0FF3M",
+      "sequence": 212,
+      "speaker": "B",
+      "text": "Looks like we going for a double curved design. Um I don't know what cost implications there are in that. Um, looks like we're pretty much decided on some kind of flexible rubber. Though I'd have to say depending on how flexible it is, we might need to have some kind of inner frame."
+    },
+    {
+      "id": "3C3AR2BD3P6WV",
+      "sequence": 213,
+      "speaker": "A",
+      "text": "Yeah, I I would say definitely, I mean I mean I mean the the idea of having it sort of articulated i th there would be basically two points of articulation. W um one below and one above the m the uh the main sort of grip."
+    },
+    {
+      "id": "05DYQX9FATG1Y",
+      "sequence": 214,
+      "speaker": "B",
+      "text": "Do you think there's any way we could maybe remove the articulation? I can see why it looks appealing, but it could be a weak point in um the structure, do you think? That would be a worry of mine."
+    },
+    {
+      "id": "1T2EGEQ5F9DNJ",
+      "sequence": 215,
+      "speaker": "A",
+      "text": "So"
+    },
+    {
+      "id": "057VVWGHKBK43",
+      "sequence": 216,
+      "speaker": "A",
+      "text": "Mm."
+    },
+    {
+      "id": "0VSZEVE4PF2DJ",
+      "sequence": 217,
+      "speaker": "D",
+      "text": "If you're going with the fruit and veg thing, looks like a banana."
+    },
+    {
+      "id": "1PTR5FK8HPQY9",
+      "sequence": 218,
+      "speaker": "A",
+      "text": "I d I don't thi I don't think that it would be a a structural weakness, I mean if you have a firm s sub-structure, you can then incorporate articulation into that. If you then have a sort of outer skin of mm flexible, spongy rubber then you have something that is you know very much you know"
+    },
+    {
+      "id": "3FMVHBPXWN6SH",
+      "sequence": 219,
+      "speaker": "D",
+      "text": "F if you wanna design it that way."
+    },
+    {
+      "id": "2SJ27KSC7Z3M2",
+      "sequence": 220,
+      "speaker": "C",
+      "text": "."
+    },
+    {
+      "id": "25Z726F6FR4NH",
+      "sequence": 221,
+      "speaker": "A",
+      "text": "organic, and I think would look rather co I mean mi rather cool. I mean my drawing there doesn't doesn't do it justice, it makes it makes it look more a little bit more like a vibrator than a than a uh than a remote control, but uh."
+    },
+    {
+      "id": "088EFQNAW46M2",
+      "sequence": 222,
+      "speaker": "B",
+      "text": "Yeah, we won't add that functionality."
+    },
+    {
+      "id": "2V94Y3C5M609M",
+      "sequence": 223,
+      "speaker": "C",
+      "text": "Okay. Course not."
+    },
+    {
+      "id": "3BTM5DB5G34GE",
+      "sequence": 224,
+      "speaker": "B",
+      "text": "However, one interesting point is, I don't know how serious you were there, but we if we take some of the ideas why don't we make the damn thing yellow to incorporate the des the colour of the logo?"
+    },
+    {
+      "id": "3HG3K75ZS3FD2",
+      "sequence": 225,
+      "speaker": "D",
+      "text": "Yeah."
+    },
+    {
+      "id": "1CV2DCFJZEVD7",
+      "sequence": 226,
+      "speaker": "D",
+      "text": "Okay."
+    },
+    {
+      "id": "2DPG9RA6Y5Y4F",
+      "sequence": 227,
+      "speaker": "C",
+      "text": "Sure, yeah."
+    },
+    {
+      "id": "0D5K0J21B8N77",
+      "sequence": 228,
+      "speaker": "B",
+      "text": "I dunno. It's an certainly a different colour from your average um"
+    },
+    {
+      "id": "25DCJW1K0QTKX",
+      "sequence": 229,
+      "speaker": "A",
+      "text": "Mm-hmm."
+    },
+    {
+      "id": "1JC82100HDRT2",
+      "sequence": 230,
+      "speaker": "A",
+      "text": "Make it harder to lose, as well."
+    },
+    {
+      "id": "0B2AGX18J7FT7",
+      "sequence": 231,
+      "speaker": "D",
+      "text": "Yeah."
+    },
+    {
+      "id": "1Y2QD2AM0SCX3",
+      "sequence": 232,
+      "speaker": "B",
+      "text": "That's true. Was there anything in your research"
+    },
+    {
+      "id": "32H9XKM42ZA5K",
+      "sequence": 233,
+      "speaker": "C",
+      "text": "Sure."
+    },
+    {
+      "id": "2AWZTXESRVEB3",
+      "sequence": 234,
+      "speaker": "C",
+      "text": "The noise for when you lose the banana, um f yeah, for when you lose the remote control, it could be like a a monkey noise or something like that, rather than a standard beep beep. Y you know, you lose the monkey the banana,"
+    },
+    {
+      "id": "3X31DR37PCSB1",
+      "sequence": 235,
+      "speaker": "D",
+      "text": "monkey."
+    },
+    {
+      "id": "1VZGYHKDQY9FP",
+      "sequence": 236,
+      "speaker": "C",
+      "text": "y you lose the banana, you press a button, and you hear like monkey screams or something like that to direct you towards the banana."
+    },
+    {
+      "id": "01ND3Z5WPK737",
+      "sequence": 237,
+      "speaker": "A",
+      "text": "I th uh I mean if it I think that's something that could perhaps be programmable, though maybe have monkey as default. Um."
+    },
+    {
+      "id": "11FE07P6RRX2C",
+      "sequence": 238,
+      "speaker": "C",
+      "text": "S oh, I was gonna talk about the programmable remote control. Now I think it'd be cool if you had one remote control that could work with all T_V_s, you know you s you click a button and it finds the frequency that"
+    },
+    {
+      "id": "3TFHSYFJ5XHRW",
+      "sequence": 239,
+      "speaker": "C",
+      "text": "works with your particular television. But why you'd need to program it like as as a standard feature, I I don't know."
+    },
+    {
+      "id": "2183TDR0AH3Z1",
+      "sequence": 240,
+      "speaker": "A",
+      "text": "Mm-hmm."
+    },
+    {
+      "id": "1NBBJY0JPP63K",
+      "sequence": 241,
+      "speaker": "A",
+      "text": "Well basi basically the um for f for uh I mean e each manufacturer will have a partic will have a particular command set that uh the T_V_ responds to. It's not simply a matter of frequency. So um"
+    },
+    {
+      "id": "3WVFSG4S7301R",
+      "sequence": 242,
+      "speaker": "B",
+      "text": "Mm-hmm."
+    },
+    {
+      "id": "26GSMZJJ12MKQ",
+      "sequence": 243,
+      "speaker": "C",
+      "text": "Yeah."
+    },
+    {
+      "id": "2YPF1YDQTFGG8",
+      "sequence": 244,
+      "speaker": "A",
+      "text": "usually what's done is you have this big booklet full of different possi you'll have all of them sort of programmed in to the uh remote, and you'll have this little booklet of codes you then find your um ma uh find your manufacturer and try the different codes that"
+    },
+    {
+      "id": "2E1A96TKTSHN6",
+      "sequence": 245,
+      "speaker": "C",
+      "text": "Mm-hmm."
+    },
+    {
+      "id": "0ESX3A7H3GWKP",
+      "sequence": 246,
+      "speaker": "C",
+      "text": "Mm-hmm."
+    },
+    {
+      "id": "1YBKHDEPB7H9X",
+      "sequence": 247,
+      "speaker": "A",
+      "text": "come under that manufacturer's name 'til you find the right one. It's"
+    },
+    {
+      "id": "2910089PSX0R5",
+      "sequence": 248,
+      "speaker": "C",
+      "text": "That's because televisions, they don't give the remote control any type of feedback when you send it. Okay."
+    },
+    {
+      "id": "3W0C2HSFB2WYJ",
+      "sequence": 249,
+      "speaker": "A",
+      "text": "Yeah, that's right. So that's that's quite annoying and we probably would still have to do that. But if we had um some sort of hook-up to your computer as an option, then if you've got a computer you can avoid that"
+    },
+    {
+      "id": "31Q55MH4H3XBM",
+      "sequence": 250,
+      "speaker": "A",
+      "text": "rather irritating thing."
+    },
+    {
+      "id": "01ZCMM82DQBCV",
+      "sequence": 251,
+      "speaker": "B",
+      "text": "An interesting point is that if the person doesn't have the computer, we can still make the process easier because instead of having to look up codes, maybe we can have it that one of the options they have is that they look up the name of the company on the L_C_D_ and then they maybe look up different names of um different actual units that have been produced. Or we have the remote control just go through them until it's like does this do the correct function, and such."
+    },
+    {
+      "id": "1MET8AAYKFD1G",
+      "sequence": 252,
+      "speaker": "A",
+      "text": "Yeah."
+    },
+    {
+      "id": "2D9EY19NGEJWG",
+      "sequence": 253,
+      "speaker": "A",
+      "text": "Yeah."
+    },
+    {
+      "id": "0ZYSQWQ8VTAC9",
+      "sequence": 254,
+      "speaker": "C",
+      "text": "Is it is it actually a book of names to digits, or is it like a few pages?"
+    },
+    {
+      "id": "3J8WBFNRWGZDP",
+      "sequence": 255,
+      "speaker": "A",
+      "text": "Um booklet. Some pages."
+    },
+    {
+      "id": "1TZZ9D2S9X2NG",
+      "sequence": 256,
+      "speaker": "C",
+      "text": "I was just thinking, if we were to store this information, some type of mapping."
+    },
+    {
+      "id": "10B4K74GS8N24",
+      "sequence": 257,
+      "speaker": "C",
+      "text": "This person probably need to use this feature like once, you know, when you first buy the remote control, or whenever they buy a new television, so once every s"
+    },
+    {
+      "id": "3J2V2W8W97BKB",
+      "sequence": 258,
+      "speaker": "A",
+      "text": "Yeah."
+    },
+    {
+      "id": "3YZA8RCM3K36M",
+      "sequence": 259,
+      "speaker": "B",
+      "text": "Doesn't have to be used very often that's right, yeah."
+    },
+    {
+      "id": "2Y2FWHFTXBY17",
+      "sequence": 260,
+      "speaker": "C",
+      "text": "Yeah, and it's"
+    },
+    {
+      "id": "0AE5QDBGN4FS6",
+      "sequence": 261,
+      "speaker": "A",
+      "text": "Yeah. But it's a but it's a nuisance. And it's a nuisance very close to the to um to actually purchasing it, so it's something that you're likely to be thinking about. If you if there's w i if there's one in the shop that's that says it can avoid much of that nuisance, you might be favourably inclined towards it. Um mm."
+    },
+    {
+      "id": "3F8DVRVA4C939",
+      "sequence": 262,
+      "speaker": "C",
+      "text": "Mm."
+    },
+    {
+      "id": "2WCCS77F3SEYP",
+      "sequence": 263,
+      "speaker": "C",
+      "text": "Mm."
+    },
+    {
+      "id": "3JK7WQSX42DJN",
+      "sequence": 264,
+      "speaker": "B",
+      "text": "Okay, this just to give us a rough idea of what we're meant to be doing for the next stage. I'm pretty sure that you got that anyway. This is the conceptual one. Um."
+    },
+    {
+      "id": "39ENA5Z7WPCPJ",
+      "sequence": 265,
+      "speaker": "C",
+      "text": "Mm."
+    },
+    {
+      "id": "3310PC7JTSCHA",
+      "sequence": 266,
+      "speaker": "B",
+      "text": "I think we've come up I think we've covered everything we need to here. Um I think we've decided on what, you know, decided on standard items for most of um rubber and such, so we're now looking at the detailed design and what we need to be doing for the next meeting. Um"
+    },
+    {
+      "id": "0HRRCBVP5BWV8",
+      "sequence": 267,
+      "speaker": "B",
+      "text": "So for example, um I'll just start at the top, you've got yourself and the Industrial Designer gonna be working quite closely at this stage 'cause it'll be hard not to, obviously. Um"
+    },
+    {
+      "id": "3CFMP631PT10C",
+      "sequence": 268,
+      "speaker": "B",
+      "text": "looking from prototyping of some des description using clay. Um I suppose you'll be told a lot more about that as uh progress. Um"
+    },
+    {
+      "id": "199SJXHVS9Q68",
+      "sequence": 269,
+      "speaker": "B",
+      "text": "The user interface design,"
+    },
+    {
+      "id": "2ANWE8761017Z",
+      "sequence": 270,
+      "speaker": "B",
+      "text": "They're kind of it looks they're the idea I've pushed forward so far is maybe more of a physical one there, whereas possibly be more interested in maybe how the L_C_D_'s going to incorporate, do you think? Or do you s perceive that most the design design decisions still need to be based on the physical layout?"
+    },
+    {
+      "id": "35Z24JJ5FXT1S",
+      "sequence": 271,
+      "speaker": "A",
+      "text": "Mm."
+    },
+    {
+      "id": "2D8BYMWWV3A8J",
+      "sequence": 272,
+      "speaker": "A",
+      "text": "Um well I I think other than ge getting a sort of more aesthetically pleasing form for it, um mo most of the sort of layout design decisions are are made, I would say. Um but then again, the um the menu structure to to a considerable extent that's gonna vary according to the model of television, and also any customisations that the user might wish to incorporate. So um and one of the nice things about having an L_C_D_ and a menu structure is that there is that flexibility to it."
+    },
+    {
+      "id": "29JGDFGR05VWJ",
+      "sequence": 273,
+      "speaker": "B",
+      "text": "Mm-hmm, that's very true."
+    },
+    {
+      "id": "06WQPX4SW7TPJ",
+      "sequence": 274,
+      "speaker": "B",
+      "text": "Um."
+    },
+    {
+      "id": "2TV5D3309PSJ9",
+      "sequence": 275,
+      "speaker": "B",
+      "text": "Okay. Um got product evaluation as well. Um."
+    },
+    {
+      "id": "3FGTPVNA7XAR7",
+      "sequence": 276,
+      "speaker": "C",
+      "text": "Yeah, you see I don't some of these things kinda logically follow the others. How can t product evaluation, doesn't that come after actually seen"
+    },
+    {
+      "id": "0HF908GJY36Y5",
+      "sequence": 277,
+      "speaker": "C",
+      "text": "a product prototype."
+    },
+    {
+      "id": "1XX44MA3N7VHB",
+      "sequence": 278,
+      "speaker": "B",
+      "text": "I I think we'd be yeah, no, it'd be more a case of how do we envisage us performing the product evaluation once we have a model to test with."
+    },
+    {
+      "id": "036D52TDEZYRW",
+      "sequence": 279,
+      "speaker": "C",
+      "text": "Oh, that's the okay, sure sure sure."
+    },
+    {
+      "id": "1V5P7G55H9SKG",
+      "sequence": 280,
+      "speaker": "B",
+      "text": "Um so it'd be a case of do you think that just bringing users in to have them test it out, uh maybe putting a certain number of products into the field in certain places which I suppose is quite similar. Or just kind of hitting the streets and you know saying this is a new remote control, what do you think of the look of it? Um"
+    },
+    {
+      "id": "2WHX84NRCBRSK",
+      "sequence": 281,
+      "speaker": "C",
+      "text": "Mm-hmm."
+    },
+    {
+      "id": "1BARE3RGYMBCZ",
+      "sequence": 282,
+      "speaker": "C",
+      "text": "Okay, sure."
+    },
+    {
+      "id": "3RKQ5AGPYGNK8",
+      "sequence": 283,
+      "speaker": "C",
+      "text": "At this stage we still have no no target audience or"
+    },
+    {
+      "id": "1AFAY0J98PWGW",
+      "sequence": 284,
+      "speaker": "B",
+      "text": "I think the target audience is pretty much anybody under the age of say maybe sixty or something ludicrous. Um the reason I'm saying that is we're just looking at a a replacement remote control, something that's stylish, so maybe you're even just maybe you're narrowing down your target audience simply by saying"
+    },
+    {
+      "id": "3AWYZG6H8GDHR",
+      "sequence": 285,
+      "speaker": "C",
+      "text": "'Kay."
+    },
+    {
+      "id": "103CSBPBJYTX2",
+      "sequence": 286,
+      "speaker": "C",
+      "text": "And it's stylish."
+    },
+    {
+      "id": "298NHN58A0KBA",
+      "sequence": 287,
+      "speaker": "B",
+      "text": "if they're buying it that often or they're maybe looking to replace something then, they've got a bit of free cash, so that puts them potentially in the younger age bracket. Maybe even single, just for the reasons of um uh excess cash flow."
+    },
+    {
+      "id": "06BT5JH93D139",
+      "sequence": 288,
+      "speaker": "C",
+      "text": "Mm-hmm."
+    },
+    {
+      "id": "1TRD3YW4VTPS0",
+      "sequence": 289,
+      "speaker": "C",
+      "text": "Mm."
+    },
+    {
+      "id": "1F1S8YAWYFB2N",
+      "sequence": 290,
+      "speaker": "B",
+      "text": "Although of course I mean at twenty five Euros, I don't think we're looking at charging the earth for the uh device. Think that's well within the normal bracket. Um your idea of the U_S_B_ would I think would largely depend on the cost. U_S_B_'s definitely one of the cheapest interfaces out there, but it might push the cost of the overall unit up 'cause it would require not just the connection but the chip for communicating with the rest of the system. That one might have to be based on"
+    },
+    {
+      "id": "0EWDG31GC7P1M",
+      "sequence": 291,
+      "speaker": "C",
+      "text": "Yep. Okay."
+    },
+    {
+      "id": "1PT4RNJ10R3GF",
+      "sequence": 292,
+      "speaker": "A",
+      "text": "Yeah."
+    },
+    {
+      "id": "2YS3EKVR57PJ8",
+      "sequence": 293,
+      "speaker": "C",
+      "text": "Programmable memory as well."
+    },
+    {
+      "id": "2ABCG8HJ0XSSQ",
+      "sequence": 294,
+      "speaker": "D",
+      "text": "The U_S_B_ for which?"
+    },
+    {
+      "id": "22M2PQ0W0AX3M",
+      "sequence": 295,
+      "speaker": "C",
+      "text": "For the remote control."
+    },
+    {
+      "id": "1H93YTRRWDX81",
+      "sequence": 296,
+      "speaker": "B",
+      "text": "The the idea was that maybe it could connect up for um allowing a software interface on the P_C_ for a larger programming due to the fact that we've gone for such a nice, easy minimal design, normally."
+    },
+    {
+      "id": "1DFGK9EF96DP0",
+      "sequence": 297,
+      "speaker": "D",
+      "text": "Oh right, okay."
+    },
+    {
+      "id": "3ZPTFN5WJW70C",
+      "sequence": 298,
+      "speaker": "C",
+      "text": "We've w definitely talking some type of"
+    },
+    {
+      "id": "3AQF1Z53X4TAQ",
+      "sequence": 299,
+      "speaker": "B",
+      "text": "Um."
+    },
+    {
+      "id": "0SSFNBNRNYPFD",
+      "sequence": 300,
+      "speaker": "D",
+      "text": "But didn't they just say it's just for T_V_, or are we gonna"
+    },
+    {
+      "id": "39FQY9S1MJK4B",
+      "sequence": 301,
+      "speaker": "B",
+      "text": "It's just for T_V_, but for"
+    },
+    {
+      "id": "2D4BVW2C0Q00X",
+      "sequence": 302,
+      "speaker": "C",
+      "text": "Different."
+    },
+    {
+      "id": "21X9S7VMZNCDR",
+      "sequence": 303,
+      "speaker": "B",
+      "text": "programming it to use your T_V_, you might hook it up to the P_C_. I I'm not sure, but I'm thinking maybe that the additional cost of the U_S_B_ might be prohibitive. We don't know unless it would make sense to."
+    },
+    {
+      "id": "3RZ2TPHGS6QQB",
+      "sequence": 304,
+      "speaker": "D",
+      "text": "Okay, yeah."
+    },
+    {
+      "id": "2KAARHY0EMXPA",
+      "sequence": 305,
+      "speaker": "A",
+      "text": "Mm."
+    },
+    {
+      "id": "0CX93F5GGHJT1",
+      "sequence": 306,
+      "speaker": "A",
+      "text": "Yeah, I mean it's"
+    },
+    {
+      "id": "0110VJSKXM1S9",
+      "sequence": 307,
+      "speaker": "C",
+      "text": "But you're gonna need some type of flash memory or something. Well something that doesn't you wouldn't have to redo the whole thing once the batteries are changed, you know, once you turn off the power."
+    },
+    {
+      "id": "02213PXE2HF9Z",
+      "sequence": 308,
+      "speaker": "A",
+      "text": "Yeah."
+    },
+    {
+      "id": "1TRNMB9J356P0",
+      "sequence": 309,
+      "speaker": "A",
+      "text": "Yeah. The other thing I mean it I mean it would need to ha it would need to have um some sort of on board memory anyway. Um f for one for one thing because I do think that the menu system should be um uh I mean although you know, it's not going to be terribly complicated if it's just controlling one device, the menu system ought to be um"
+    },
+    {
+      "id": "2NAD7FSESJ49Q",
+      "sequence": 310,
+      "speaker": "C",
+      "text": "Yeah."
+    },
+    {
+      "id": "0CC11NT9DQFCQ",
+      "sequence": 311,
+      "speaker": "A",
+      "text": "o ought to be customisable and uh"
+    },
+    {
+      "id": "28S86H76H7VW0",
+      "sequence": 312,
+      "speaker": "C",
+      "text": "Different languages, uh different skins and stuff like that."
+    },
+    {
+      "id": "3WVS8KHDVTXM2",
+      "sequence": 313,
+      "speaker": "B",
+      "text": "Mm-hmm. W"
+    },
+    {
+      "id": "2PK304268Z36T",
+      "sequence": 314,
+      "speaker": "A",
+      "text": "Mm-hmm. How uh how uh how you want say the um the the menu structure for flicking through channels if you've got lots of channels. That sort of thing."
+    },
+    {
+      "id": "29E2EP1Q8NYH2",
+      "sequence": 315,
+      "speaker": "C",
+      "text": "Sure. I if it was customisable as in different languages and stuff, that does open it is supposed to be international, right? So."
+    },
+    {
+      "id": "1K66R7X94YCYC",
+      "sequence": 316,
+      "speaker": "B",
+      "text": "It would make sense to. I would say to. Um and we'd better be careful about the time as well. We've already had the five minute warning, so. Um. I would say yeah."
+    },
+    {
+      "id": "367G0H2E375FV",
+      "sequence": 317,
+      "speaker": "C",
+      "text": "It would make sense if you could"
+    },
+    {
+      "id": "2XEQ1KSCVPNQZ",
+      "sequence": 318,
+      "speaker": "C",
+      "text": "Okay."
+    },
+    {
+      "id": "1991TR0PBPVMF",
+      "sequence": 319,
+      "speaker": "B",
+      "text": "International would make sense. Um you're gonna look at product evaluation. I'm I'd better start writing up a hell of a lot of crap. Um you're gonna look a bit more at the kind of the physical make up you say. Um looks like we're gonna need a maybe a kind of prototype in clay. Uh we'll see how that goes. Um."
+    },
+    {
+      "id": "3T745T7TH188E",
+      "sequence": 320,
+      "speaker": "A",
+      "text": "Yeah."
+    },
+    {
+      "id": "3Z9369HWC10NB",
+      "sequence": 321,
+      "speaker": "A",
+      "text": "Are we going to be supplied with the clay is what I want to know. Where is the clay?"
+    },
+    {
+      "id": "2MJ24WC12EGZ6",
+      "sequence": 322,
+      "speaker": "B",
+      "text": "So um do I think we've got an idea of where we need to go for the next meeting, would you say?"
+    },
+    {
+      "id": "3W58DFZZ0KANC",
+      "sequence": 323,
+      "speaker": "C",
+      "text": "Yeah."
+    },
+    {
+      "id": "3KN2133KNRPSA",
+      "sequence": 324,
+      "speaker": "D",
+      "text": "they're going with the fashion thing, like the design, spongy rubber. Yeah."
+    },
+    {
+      "id": "0899X4N23PDYA",
+      "sequence": 325,
+      "speaker": "A",
+      "text": "Mm-hmm."
+    },
+    {
+      "id": "16EST5V6CDJKW",
+      "sequence": 326,
+      "speaker": "C",
+      "text": "The fruit and veg."
+    },
+    {
+      "id": "29GSN82X5XPP1",
+      "sequence": 327,
+      "speaker": "C",
+      "text": "This one."
+    },
+    {
+      "id": "3AGC5NW0Q54SC",
+      "sequence": 328,
+      "speaker": "B",
+      "text": "Yeah, I would s that would be my my feeling."
+    },
+    {
+      "id": "12WCH3K6VBKJ3",
+      "sequence": 329,
+      "speaker": "A",
+      "text": "Mm."
+    },
+    {
+      "id": "19GKN66NAP70K",
+      "sequence": 330,
+      "speaker": "A",
+      "text": "I th I think I would largely want to actually steer clear of the whole sort of fruit and veg thing."
+    },
+    {
+      "id": "0HD0CR35K2AV3",
+      "sequence": 331,
+      "speaker": "A",
+      "text": "Bu but um but the spongy idea I like. I like it a lot."
+    },
+    {
+      "id": "39BK20G07Y2ES",
+      "sequence": 332,
+      "speaker": "B",
+      "text": "We seem to have quite a general consensus that the idea of the the r rubber could be quite"
+    },
+    {
+      "id": "35F7NZBJJW8NG",
+      "sequence": 333,
+      "speaker": "C",
+      "text": "Yeah."
+    },
+    {
+      "id": "114MZDZC14HDS",
+      "sequence": 334,
+      "speaker": "C",
+      "text": "Yeah."
+    },
+    {
+      "id": "10KY86VQ6SD89",
+      "sequence": 335,
+      "speaker": "A",
+      "text": "I having it i having it sort of br bright yellow I think that's quite a good idea, though maybe we could have options for colours as well."
+    },
+    {
+      "id": "2Q6PNA73XX424",
+      "sequence": 336,
+      "speaker": "C",
+      "text": "Yeah."
+    },
+    {
+      "id": "3VFJGEFJCSMEV",
+      "sequence": 337,
+      "speaker": "A",
+      "text": "and again this has the advantage of being harder to lose."
+    },
+    {
+      "id": "29NA32MXFSPS3",
+      "sequence": 338,
+      "speaker": "C",
+      "text": "Sure. I mean we are trying to promote a remote control, but we wanna keep the company brand as well, so."
+    },
+    {
+      "id": "23YAPB4YMYVMV",
+      "sequence": 339,
+      "speaker": "B",
+      "text": "Yeah. So we always need to remember that somewhere we're meant to be getting the slogan on."
+    },
+    {
+      "id": "3KNGBZQBTQ3R4",
+      "sequence": 340,
+      "speaker": "A",
+      "text": "Mm-hmm."
+    },
+    {
+      "id": "22XPRNEQDQYAW",
+      "sequence": 341,
+      "speaker": "B",
+      "text": "Possibly I'm think I'm not sure but I'm seeing a little bit of space around maybe the joystick area which could be used. Um."
+    },
+    {
+      "id": "1E25DG3X1GT53",
+      "sequence": 342,
+      "speaker": "A",
+      "text": "Mm."
+    },
+    {
+      "id": "2JNC8M5EADD92",
+      "sequence": 343,
+      "speaker": "A",
+      "text": "Yeah. I was like like I said before I I think we should have the R_R_ on the uh on the top function button."
+    },
+    {
+      "id": "2STADYE8XTCJF",
+      "sequence": 344,
+      "speaker": "B",
+      "text": "Okay. And I think that says it all really. Right. See everybody in a half hour."
+    },
+    {
+      "id": "3994YXDMH7BES",
+      "sequence": 345,
+      "speaker": "C",
+      "text": "I think so too."
+    },
+    {
+      "id": "2GJ74Y59AFCAY",
+      "sequence": 346,
+      "speaker": "C",
+      "text": "Sa"
+    }
+  ],
+  "proposals": [
+    {
+      "id": "2JDE1NCCPJ97B",
+      "revision": 1,
+      "kind": "INSIGHT",
+      "content": "An infrared transmitter can be sourced off the shelf.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "1R5RAK6H1R8VB",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "2D82ZDND7C501",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "00WKS9G9TZ0BZ",
+      "revision": 1,
+      "kind": "DECISION",
+      "content": "The remote will use conventional batteries rather than kinetic or solar power.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "1171JT66HSA43",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "334CEV80T7WNV",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "0CJ2A54Y0F9WD",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "1FRQRZ385BP3S",
+      "revision": 1,
+      "kind": "INSIGHT",
+      "content": "The available cost allowance for the remote is 12 euros per unit.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "3N7H0T94E6TXN",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "1ZRTWRX4D3BAM",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "1TRM7NR48YWMM",
+      "revision": 1,
+      "kind": "INSIGHT",
+      "content": "An LCD requires a more capable and potentially more costly chip than a button-only remote.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "3NCMR1NWG4HTK",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "29EZT492X4PP3",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "2FFGN3CZBD16D",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0Z560G595MW0B",
+      "revision": 1,
+      "kind": "ISSUE",
+      "content": "The concern that many channels would require a numeric keypad was resolved by using an LCD menu with channel names and groups.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "2N0RNDV56WGZ1",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "0ZK6V3S91PPTQ",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "1A73PM74SET6C",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "231SRREW9TZ6W",
+      "revision": 1,
+      "kind": "DECISION",
+      "content": "The design will use the joystick and LCD menu for channel navigation instead of a numeric keypad.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "2YTX3KP1008G6",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "2FS7652PAWST7",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "1A73PM74SET6C",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "3WCZ06KG3314Z",
+      "revision": 1,
+      "kind": "INSIGHT",
+      "content": "The remote's form should work for both left- and right-handed users.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "39ENFF562WFVM",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "18D64ZENQ00ND",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "0ND1QQ4N65D5Z",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0RYEF192WN5K0",
+      "revision": 1,
+      "kind": "INSIGHT",
+      "content": "Spongy materials are a current design trend, but the trend research may date quickly.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0PZ9SBZJRMS1Z",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "3MHKZEBT8EHNQ",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "37DEQEZN5Q97Y",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "2B8QAM73NQKD4",
+      "revision": 1,
+      "kind": "DECISION",
+      "content": "The remote will have a double-curved form and a flexible, spongy rubber exterior.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "23ZMD07Q8MGDK",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "3KN2133KNRPSA",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "114MZDZC14HDS",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "3BX6AJ1N8QWWZ",
+      "revision": 1,
+      "kind": "DECISION",
+      "content": "Bright yellow was accepted as the remote's design colour, matching the company logo and making the remote easier to find.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "3BTM5DB5G34GE",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "1JC82100HDRT2",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "29NA32MXFSPS3",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "2Z9CTERFA4TX9",
+      "revision": 1,
+      "kind": "ISSUE",
+      "content": "Programming a replacement remote with a booklet of manufacturer codes is inconvenient, particularly just after purchase.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "18Y1YV996VN7N",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "3W0C2HSFB2WYJ",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "0AE5QDBGN4FS6",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "1E3T473N30NNM",
+      "revision": 1,
+      "kind": "INSIGHT",
+      "content": "The anticipated selling price is 25 euros per remote.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "1F1S8YAWYFB2N",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "3WKX12GVV2CPT",
+      "revision": 1,
+      "kind": "ISSUE",
+      "content": "Whether a USB connection for computer-based programming is affordable remains unresolved because it would add connection and communication-chip costs.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "1F1S8YAWYFB2N",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "1H93YTRRWDX81",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "21X9S7VMZNCDR",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "2Q3T1ERW6GYAZ",
+      "revision": 1,
+      "kind": "INSIGHT",
+      "content": "The remote needs nonvolatile onboard memory so its programming survives battery changes.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0110VJSKXM1S9",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "1TRNMB9J356P0",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "1EN2SVZ5JP0D1",
+      "revision": 1,
+      "kind": "ACTION_ITEM",
+      "content": "The Industrial Designer and user-interface designer will work together on the detailed physical design for the next meeting, including exploring a clay prototype.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "3310PC7JTSCHA",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "199SJXHVS9Q68",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "2MJ24WC12EGZ6",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "3CP5JJS7V0Q22",
+      "revision": 1,
+      "kind": "ACTION_ITEM",
+      "content": "A plan for evaluating the product once a prototype is available will be developed for the next meeting.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "2TV5D3309PSJ9",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "1V5P7G55H9SKG",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "2MJ24WC12EGZ6",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    }
+  ]
+}

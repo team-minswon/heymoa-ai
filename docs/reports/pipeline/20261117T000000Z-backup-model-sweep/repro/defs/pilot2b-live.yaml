@@ -1,0 +1,56 @@
+name: ms-pilot2b-live
+workflow: live
+dataset: ops2-ko-live-gold-holdout-23
+kind: baseline
+variable: model
+language: ko
+mode: record
+student: gateway
+max_usd: '15'
+max_cases: 5
+bands: bands-initial.yaml
+conditions:
+- name: dsv41f1017
+  overrides:
+    live.context.model: deepseek/deepseek-v4.1-flash-1017
+    live.precision_judge.model: deepseek/deepseek-v4.1-flash-1017
+    live.context.effort: none
+    live.precision_judge.effort: none
+    gateway.allowed_providers:
+    - azure
+    - deepinfra
+    - fireworks
+    - openai
+    - together
+- name: minimax31f
+  overrides:
+    live.context.model: minimax/minimax-m3.1-flash
+    live.precision_judge.model: minimax/minimax-m3.1-flash
+    live.context.effort: none
+    live.precision_judge.effort: none
+    gateway.allowed_providers:
+    - azure
+    - fireworks
+    - nebius
+    - openai
+    - together
+- name: hy4flash
+  overrides:
+    live.context.model: tencent/hy4-flash
+    live.precision_judge.model: tencent/hy4-flash
+    live.context.effort: none
+    live.precision_judge.effort: none
+    gateway.allowed_providers:
+    - azure
+    - openai
+    - tencent
+- name: gemma431b
+  overrides:
+    live.context.model: google/gemma-4-31b-it
+    live.precision_judge.model: google/gemma-4-31b-it
+    live.context.effort: none
+    live.precision_judge.effort: none
+    gateway.allowed_providers:
+    - azure
+    - deepinfra
+    - openai

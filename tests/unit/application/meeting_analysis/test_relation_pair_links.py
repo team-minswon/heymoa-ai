@@ -24,9 +24,9 @@ from heymoa.application.services.meeting_analysis.relations.relation_links impor
     latest_same_meeting_links,
     pair_links_from,
 )
-from heymoa.domain.value_objects.change import CitationRole
-from heymoa.domain.value_objects.meeting_link import LinkAnswer, LinkCondition, LinkFate
-from heymoa.domain.value_objects.proposal import ProposalKind
+from heymoa.domain.value_objects.proposals.change import CitationRole
+from heymoa.domain.value_objects.proposals.proposal import ProposalKind
+from heymoa.domain.value_objects.relations.meeting_link import LinkAnswer, LinkCondition, LinkFate
 
 SOURCE = LinkCandidateProposalDto(
     ProposalReferenceDto(Tsid(1), 2),

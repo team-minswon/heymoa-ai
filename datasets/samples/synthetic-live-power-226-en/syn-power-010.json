@@ -1,0 +1,49 @@
+{
+  "dataset": "synthetic-live-power-226",
+  "meeting_type": "synthetic_team_meeting",
+  "participants": [
+    "Moderator",
+    "Reviewer",
+    "Haram"
+  ],
+  "session_id": "syn-power-010",
+  "speaker_state": "NAMED",
+  "utterances": [
+    {
+      "finalized_after_ms": 4000,
+      "sequence": 1,
+      "speaker": "Moderator",
+      "text": "I’ll distinguish the overnight processing work for security checks from the surrounding agenda items."
+    },
+    {
+      "finalized_after_ms": 8000,
+      "sequence": 2,
+      "speaker": "Haram",
+      "text": "In the overnight processing work for security checks, the recurrence count fell when we extended the review interval."
+    },
+    {
+      "finalized_after_ms": 12000,
+      "sequence": 3,
+      "speaker": "Reviewer",
+      "text": "The overnight processing work for document transfer is similar, but I won’t mix it with what was confirmed this time for overnight processing for security checks."
+    },
+    {
+      "finalized_after_ms": 16000,
+      "sequence": 4,
+      "speaker": "Haram",
+      "text": "Please record the dissenting opinion on the document-transfer overnight processing agenda item separately."
+    },
+    {
+      "finalized_after_ms": 20000,
+      "sequence": 5,
+      "speaker": "Reviewer",
+      "text": "The meeting-room reservation is unrelated to what was confirmed for the overnight processing work for security checks."
+    },
+    {
+      "finalized_after_ms": 24000,
+      "sequence": 6,
+      "speaker": "Haram",
+      "text": "I’m adding a condition to the existing decision. In the overnight processing work for security checks, the recurrence count fell when we extended the review interval. The existing decision remains in place, and we will reduce follow-up reviews only if the sample shows the same trend twice in a row."
+    }
+  ]
+}

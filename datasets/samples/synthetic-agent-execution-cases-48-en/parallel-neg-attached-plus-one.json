@@ -1,0 +1,61 @@
+{
+  "name": "Compare the pasted meeting with another meeting",
+  "why": "The pasted meeting has already been provided as evidence, so it does not need to be read again. This catches failures where the assistant reads both meetings or guesses without reading the unpasted meeting.",
+  "profile": "note",
+  "coverage": [
+    "parallel-read"
+  ],
+  "noteIds": [
+    "0000000000101"
+  ],
+  "workspace_notes": [
+    {
+      "noteId": "0000000000101",
+      "title": "Customer Interview Summary",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-24T00:00:00Z",
+      "hasAnalysis": false
+    },
+    {
+      "noteId": "0000000000102",
+      "title": "Roadmap Meeting",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-24T00:00:00Z",
+      "hasAnalysis": false
+    }
+  ],
+  "note_bodies": {
+    "0000000000101": {
+      "title": "Customer Interview Summary",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "Seoyeon: Two of the three customers wanted CSV export."
+      ],
+      "analysis": null
+    },
+    "0000000000102": {
+      "title": "Roadmap Meeting",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "Minhyeong: We'll schedule CSV export for Q4.",
+        "Jiwon: The API will be made public next year."
+      ],
+      "analysis": null
+    }
+  },
+  "search_hits": [],
+  "turns": [
+    {
+      "user": "When was the request from this interview scheduled in the roadmap meeting?",
+      "expect": {
+        "tools": [
+          "notes.read"
+        ],
+        "must_mention": [
+          "CSV",
+          "Q4"
+        ]
+      }
+    }
+  ]
+}

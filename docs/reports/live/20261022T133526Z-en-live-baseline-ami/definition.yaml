@@ -1,0 +1,22 @@
+bands: bands-initial.yaml
+bands_reason: null
+baseline: null
+conditions:
+- name: translated
+  note_state: null
+  overrides: {}
+  prompts:
+    live/context: context-en.md
+    live/precision: precision-en.md
+criteria: null
+dataset: ami-en-live-gold-tune-28
+kind: baseline
+language: en
+max_cases: null
+max_usd: '3'
+mode: record
+name: en-live-baseline-ami
+needs_index: false
+student: gateway
+variable: prompt
+workflow: live

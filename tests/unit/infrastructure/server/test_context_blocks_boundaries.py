@@ -8,10 +8,11 @@ import httpx
 import pytest
 
 from heymoa.application.services.chat.turn_context import TurnScopedContext
-from heymoa.domain.value_objects.note_state import NoteState
+from heymoa.domain.value_objects.chat.note_state import NoteState
 from heymoa.infrastructure.agent.chatbot.context.sources import context_blocks
 from heymoa.infrastructure.server.context_source import HttpContextSource
 from tests.factories.chat import NOTE_ID, context, turn, turn_reads
+from tests.factories.policies import PHRASES
 from tests.unit.infrastructure.server.test_context_blocks_http import POLICY, _blocks, _page
 
 OTHER = "0OTHERNOTE001"
@@ -76,7 +77,7 @@ async def _render(source: HttpContextSource, *, review: bool = False) -> str:
     )
     runtime = replace(context(), turn=chat_turn, sources=scoped)
     try:
-        return await context_blocks(POLICY.select_profile(chat_turn), runtime)
+        return await context_blocks(POLICY.select_profile(chat_turn), runtime, PHRASES)
     finally:
         await scoped.aclose()
 
@@ -111,7 +112,7 @@ async def test_한_회의_HTTP가_실패해도_다음_회의의_최근_발언을
     async with httpx.AsyncClient(
         base_url="http://server", transport=httpx.MockTransport(handle)
     ) as client:
-        block = await _render(HttpContextSource(client, "token"))
+        block = await _render(HttpContextSource(client))
 
     assert ("발언42" in block, seen[1:]) == (
         True,
@@ -144,7 +145,7 @@ async def test_보조_읽기_중_턴이_취소되면_HTTP와_다음_회의_조�
     async with httpx.AsyncClient(
         base_url="http://server", transport=httpx.MockTransport(handle)
     ) as client:
-        pending = asyncio.create_task(_render(HttpContextSource(client, "token")))
+        pending = asyncio.create_task(_render(HttpContextSource(client)))
         try:
             async with asyncio.timeout(5):
                 await entered.wait()
@@ -189,7 +190,7 @@ async def test_앞_회의의_요약과_화자_현황_실패도_뒤_회의의_검
     async with httpx.AsyncClient(
         base_url="http://server", transport=httpx.MockTransport(handle)
     ) as client:
-        block = await _render(HttpContextSource(client, "token"), review=True)
+        block = await _render(HttpContextSource(client), review=True)
 
     assert (
         "뒤 회의의 정본 요약" in block,

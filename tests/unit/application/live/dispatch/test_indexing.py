@@ -8,10 +8,10 @@ import anyio
 from tests.unit.application.live.dispatch.data import *
 from tests.unit.application.live.dispatch.fakes import *
 
-from heymoa.application.interfaces.proposal_index import EmbeddingFillDto
+from heymoa.application.interfaces.search.proposal_index import EmbeddingFillDto
 from heymoa.application.services.live_dispatch.live_index_service import LiveIndexService
 from tests.doubles.ports import Deleted
-from heymoa.application.interfaces.deleted_notes import DeletedNoteRepository
+from heymoa.application.interfaces.deletion.deleted_notes import DeletedNoteRepository
 
 
 class _Index(_RecordingIndex):

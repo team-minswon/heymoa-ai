@@ -52,7 +52,10 @@ live:
     quiet_seconds: 6.0
   poll_interval_seconds: 1.0
   delivery_limit: 3
-  # FAILED 구간을 다시 드는 backoff 입니다. 회차마다 두 배, 상한 30분. 포기하는 선은 없습니다.
+  # 대기 칸 재처리까지 합쳐 이 배달이 실패하면 구간을 처리 불가(UNPROCESSABLE)로 닫습니다.
+  # 회의가 끝난 뒤에는 대기 칸의 실패 한 번에 닫습니다.
+  close_after_deliveries: 5
+  # FAILED 구간을 다시 드는 backoff 입니다. 회차마다 두 배, 상한 30분.
   reprocess_backoff_seconds: 30.0
   reprocess_backoff_max_seconds: 1800.0
   # 마감은 호출에만 겁니다. 지연 목표(p95 15초)는 지표이고 여기 값이 아닙니다.
@@ -80,11 +83,17 @@ indexing:
 
 tools:
   http_timeout_seconds: 15.0
+  write_intent_ttl_seconds: 86400
 
 server_reads:
   max_attempts: 3
   initial_backoff_seconds: 0.2
   max_backoff_seconds: 1.0
+
+# 검색 경로의 결과 수입니다(APP-1367). 값은 heymoa.yml 과 같습니다.
+internal_search:
+  default_limit: 10
+  max_limit: 30
 
 # 분석 큐(SQS) 호출입니다(APP-872). 값은 heymoa.yml 과 같습니다.
 analysis_queue:
@@ -109,4 +118,5 @@ policies:
   relations: relations.yml
   agendas: agendas.yml
   live: live.yml
-  prompts: prompts.yml
+  prompts: prompts
+  phrases: phrases

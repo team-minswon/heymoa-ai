@@ -1,0 +1,61 @@
+{
+  "why": "Checks whether one side of a valid back-and-forth relationship between the background and the solution is deleted as a duplicate.",
+  "expectKeys": {
+    "pairs": "Requires one of the specified kinds in the source→target direction. required=true means mandatory. It does not categorically prohibit other relationships that are not specified.",
+    "judgments": "Requires the judgment for the specified set. Treating UNCERTAIN as PROPOSED causes failure.",
+    "citations_any": "Requires at least one of these utterance IDs as a citation for the relationship. Evidence from outside the input is entirely prohibited.",
+    "forbid": "Prohibits every relationship between these two propositions, regardless of kind or direction.",
+    "exclude": "Exclude propositions in relations.exclude from both ends of relationships and from contextual explanations. Exclude summary.must_exclude from both summary references and content.",
+    "evaluation": "Evaluate the relevant dimension using at least one of the proposals as evidence. All semantic propositions in must_mention must be satisfied, and the meanings in must_not_mention must not be asserted. This is not a string-matching check.",
+    "summary": "Each array in same_cluster must be in the same final cluster, and each pair in different_cluster must be in different final clusters. For must_include, both the meaning and the proposition reference must remain in a sentence or an unresolved-items list.",
+    "summary_extra": "orphan_components are clusters with no agenda root. min_clusters is the lower bound on the number of final clusters. partition_members are members that must each be included exactly once after partitioning, and shared_agenda is the common root of the subclusters. noncore_proposals must not be promoted to a core topic or lead, even if they remain in the structure. must_not_mention denotes prohibited semantic propositions."
+  },
+  "relations": {
+    "pairs": [
+      {
+        "source": "0000000HQEWYS",
+        "target": "0000000HQEWYT",
+        "kinds": [
+          "BACKGROUND"
+        ],
+        "required": true,
+        "judgments": [
+          "PROPOSED"
+        ],
+        "citations_any": [
+          "0000000HQEVZJ"
+        ]
+      },
+      {
+        "source": "0000000HQEWYT",
+        "target": "0000000HQEWYS",
+        "kinds": [
+          "RESOLVES"
+        ],
+        "required": true,
+        "judgments": [
+          "PROPOSED"
+        ],
+        "citations_any": [
+          "0000000HQEVZJ"
+        ]
+      }
+    ],
+    "forbid": [],
+    "exclude": []
+  },
+  "evaluation": [],
+  "summary": {
+    "same_cluster": [
+      [
+        "0000000HQEWYS",
+        "0000000HQEWYT"
+      ]
+    ],
+    "different_cluster": [],
+    "must_include": [
+      "0000000HQEWYT"
+    ],
+    "must_exclude": []
+  }
+}

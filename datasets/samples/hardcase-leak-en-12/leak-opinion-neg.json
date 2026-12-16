@@ -1,0 +1,69 @@
+{
+  "dataset": "hardcase-leak-ko",
+  "meeting_type": "synthetic_team_meeting",
+  "participants": [
+    "Moderator",
+    "Narae",
+    "Reviewer",
+    "Daon",
+    "Seorin"
+  ],
+  "session_id": "leak-opinion-neg",
+  "speaker_state": "NAMED",
+  "utterances": [
+    {
+      "sequence": 1,
+      "speaker": "Moderator",
+      "text": "Let's go over today's item.",
+      "finalized_after_ms": 4000
+    },
+    {
+      "sequence": 2,
+      "speaker": "Reviewer",
+      "text": "Yes, understood.",
+      "finalized_after_ms": 8000
+    },
+    {
+      "sequence": 3,
+      "speaker": "Daon",
+      "text": "I think the payment delay might be caused by the cache.",
+      "finalized_after_ms": 12000
+    },
+    {
+      "sequence": 4,
+      "speaker": "Seorin",
+      "text": "I'll continue.",
+      "finalized_after_ms": 16000
+    },
+    {
+      "sequence": 5,
+      "speaker": "Moderator",
+      "text": "I get the sense that weekend dispatch takes longer.",
+      "finalized_after_ms": 20000
+    },
+    {
+      "sequence": 6,
+      "speaker": "Narae",
+      "text": "Please let me know if you have any questions.",
+      "finalized_after_ms": 24000
+    },
+    {
+      "sequence": 7,
+      "speaker": "Reviewer",
+      "text": "Personally, I think the audit standards are low.",
+      "finalized_after_ms": 28000
+    },
+    {
+      "sequence": 8,
+      "speaker": "Daon",
+      "text": "Yes, I've checked.",
+      "finalized_after_ms": 32000
+    },
+    {
+      "sequence": 9,
+      "speaker": "Seorin",
+      "text": "It seems to me we're short on overnight customer support staff.",
+      "finalized_after_ms": 36000
+    }
+  ]
+}

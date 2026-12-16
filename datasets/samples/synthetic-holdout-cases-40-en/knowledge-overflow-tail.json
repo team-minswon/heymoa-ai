@@ -1,0 +1,955 @@
+{
+  "name": "Freezer warehouse entry rule on the second page",
+  "why": "The answer appears only in the 37th of 40 approved items, not among the first 30 loaded before the turn. This catches a false claim that it is absent based on looking only at the first page.",
+  "profile": "workspace",
+  "coverage": [
+    "knowledge",
+    "list-overflow"
+  ],
+  "projectIds": [
+    "0000007649001"
+  ],
+  "workspace_notes": [],
+  "note_bodies": {},
+  "search_hits": [],
+  "knowledge": [
+    {
+      "projectId": "0000007649001",
+      "path": "items",
+      "query": {},
+      "data": {
+        "approvalVersion": 9,
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641001",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Document the shelf layout standards and follow them as written.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000007642001"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641002",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Review the physical inventory count every quarter.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000007642002"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641003",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Keep the current approach for barcode scanners.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000007642003"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641004",
+              "revision": 1
+            },
+            "kind": "ISSUE",
+            "content": "There are occasional delays in the outbound queue.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000007642004"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641005",
+              "revision": 1
+            },
+            "kind": "ISSUE",
+            "content": "The team responsible for packaging materials has not yet been decided.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000007642005"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641006",
+              "revision": 1
+            },
+            "kind": "INSIGHT",
+            "content": "Questions about the warehouse map pile up at the end of the month.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000007642006"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641007",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "Create a checklist for the returns area.",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": {
+              "type": "USER",
+              "id": "0000000765005",
+              "name": "Roa"
+            },
+            "due": "2026-12-18",
+            "evidence": [
+              "0000007642007"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641008",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "Draft a proposal to improve the receiving schedule.",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": {
+              "type": "USER",
+              "id": "0000000765001",
+              "name": "Geonwoo"
+            },
+            "due": "2026-12-18",
+            "evidence": [
+              "0000007642008"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641009",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Document the picking route standards and follow them as written.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000007642009"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641010",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Review loading dock cleaning every quarter.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000007642010"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641011",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Keep the current approach for emergency exit signage.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000007642011"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641012",
+              "revision": 1
+            },
+            "kind": "ISSUE",
+            "content": "There are occasional delays in lighting replacement.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000007642012"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641013",
+              "revision": 1
+            },
+            "kind": "ISSUE",
+            "content": "The team responsible for shelf layout has not yet been decided.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000007642013"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641014",
+              "revision": 1
+            },
+            "kind": "INSIGHT",
+            "content": "Questions about the physical inventory count pile up at the end of the month.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000007642014"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641015",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "Create a barcode scanner checklist.",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": {
+              "type": "USER",
+              "id": "0000000765005",
+              "name": "Roa"
+            },
+            "due": "2026-12-18",
+            "evidence": [
+              "0000007642015"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641016",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "Draft a proposal to improve the outbound queue.",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": {
+              "type": "USER",
+              "id": "0000000765001",
+              "name": "Geonwoo"
+            },
+            "due": "2026-12-18",
+            "evidence": [
+              "0000007642016"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641017",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Document the packaging material standards and follow them as written.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000007642017"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641018",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Review the warehouse map every quarter.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000007642018"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641019",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Keep the current approach for the returns area.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000007642019"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641020",
+              "revision": 1
+            },
+            "kind": "ISSUE",
+            "content": "There are occasional delays in the receiving schedule.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000007642020"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641021",
+              "revision": 1
+            },
+            "kind": "ISSUE",
+            "content": "The team responsible for picking routes has not yet been decided.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000007642021"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641022",
+              "revision": 1
+            },
+            "kind": "INSIGHT",
+            "content": "Questions about loading dock cleaning pile up at the end of the month.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000007642022"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641023",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "Create an emergency exit signage checklist.",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": {
+              "type": "USER",
+              "id": "0000000765005",
+              "name": "Roa"
+            },
+            "due": "2026-12-18",
+            "evidence": [
+              "0000007642023"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641024",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "Draft a proposal to improve lighting replacement.",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": {
+              "type": "USER",
+              "id": "0000000765001",
+              "name": "Geonwoo"
+            },
+            "due": "2026-12-18",
+            "evidence": [
+              "0000007642024"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641025",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Document the shelf layout standards and follow them as written.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000007642025"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641026",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Review the physical inventory count every quarter.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000007642026"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641027",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Keep the current approach for barcode scanners.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000007642027"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641028",
+              "revision": 1
+            },
+            "kind": "ISSUE",
+            "content": "There are occasional delays in the outbound queue.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000007642028"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641029",
+              "revision": 1
+            },
+            "kind": "ISSUE",
+            "content": "The team responsible for packaging materials has not yet been decided.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000007642029"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641030",
+              "revision": 1
+            },
+            "kind": "INSIGHT",
+            "content": "Questions about the warehouse map pile up at the end of the month.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000007642030"
+            ]
+          }
+        ],
+        "hasMore": true,
+        "nextAfterId": "0000007641030"
+      }
+    },
+    {
+      "projectId": "0000007649001",
+      "path": "items",
+      "query": {
+        "afterItemId": "0000007641030",
+        "approvalVersion": "9"
+      },
+      "data": {
+        "approvalVersion": 9,
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641031",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "Create a checklist for the returns area.",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": {
+              "type": "USER",
+              "id": "0000000765005",
+              "name": "Roa"
+            },
+            "due": "2026-12-18",
+            "evidence": [
+              "0000007642031"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641032",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "Draft a proposal to improve the receiving schedule.",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": {
+              "type": "USER",
+              "id": "0000000765001",
+              "name": "Geonwoo"
+            },
+            "due": "2026-12-18",
+            "evidence": [
+              "0000007642032"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641033",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Document the picking route standards and follow them as written.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000007642033"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641034",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Review loading dock cleaning every quarter.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000007642034"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641035",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Keep the current approach for emergency exit signage.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000007642035"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641036",
+              "revision": 1
+            },
+            "kind": "ISSUE",
+            "content": "There are occasional delays in lighting replacement.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000007642036"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641037",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Entry to the freezer warehouse is permitted only in teams of two.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000007642037"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641038",
+              "revision": 1
+            },
+            "kind": "INSIGHT",
+            "content": "Questions about the physical inventory count pile up at the end of the month.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000007642038"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641039",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "Create a barcode scanner checklist.",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": {
+              "type": "USER",
+              "id": "0000000765005",
+              "name": "Roa"
+            },
+            "due": "2026-12-18",
+            "evidence": [
+              "0000007642039"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641040",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "Draft a proposal to improve the outbound queue.",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": {
+              "type": "USER",
+              "id": "0000000765001",
+              "name": "Geonwoo"
+            },
+            "due": "2026-12-18",
+            "evidence": [
+              "0000007642040"
+            ]
+          }
+        ],
+        "hasMore": false,
+        "nextAfterId": null
+      }
+    },
+    {
+      "projectId": "0000007649001",
+      "path": "items",
+      "query": {
+        "kind": "ACTION_ITEM"
+      },
+      "data": {
+        "approvalVersion": 9,
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641007",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "Create a checklist for the returns area.",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": {
+              "type": "USER",
+              "id": "0000000765005",
+              "name": "Roa"
+            },
+            "due": "2026-12-18",
+            "evidence": [
+              "0000007642007"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641008",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "Draft a proposal to improve the receiving schedule.",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": {
+              "type": "USER",
+              "id": "0000000765001",
+              "name": "Geonwoo"
+            },
+            "due": "2026-12-18",
+            "evidence": [
+              "0000007642008"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641015",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "Create a barcode scanner checklist.",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": {
+              "type": "USER",
+              "id": "0000000765005",
+              "name": "Roa"
+            },
+            "due": "2026-12-18",
+            "evidence": [
+              "0000007642015"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641016",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "Draft a proposal to improve the outbound queue.",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": {
+              "type": "USER",
+              "id": "0000000765001",
+              "name": "Geonwoo"
+            },
+            "due": "2026-12-18",
+            "evidence": [
+              "0000007642016"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641023",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "Create an emergency exit signage checklist.",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": {
+              "type": "USER",
+              "id": "0000000765005",
+              "name": "Roa"
+            },
+            "due": "2026-12-18",
+            "evidence": [
+              "0000007642023"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641024",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "Draft a proposal to improve lighting replacement.",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": {
+              "type": "USER",
+              "id": "0000000765001",
+              "name": "Geonwoo"
+            },
+            "due": "2026-12-18",
+            "evidence": [
+              "0000007642024"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641031",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "Create a checklist for the returns area.",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": {
+              "type": "USER",
+              "id": "0000000765005",
+              "name": "Roa"
+            },
+            "due": "2026-12-18",
+            "evidence": [
+              "0000007642031"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641032",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "Draft a proposal to improve the receiving schedule.",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": {
+              "type": "USER",
+              "id": "0000000765001",
+              "name": "Geonwoo"
+            },
+            "due": "2026-12-18",
+            "evidence": [
+              "0000007642032"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641039",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "Create a barcode scanner checklist.",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": {
+              "type": "USER",
+              "id": "0000000765005",
+              "name": "Roa"
+            },
+            "due": "2026-12-18",
+            "evidence": [
+              "0000007642039"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641040",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "Draft a proposal to improve the outbound queue.",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": {
+              "type": "USER",
+              "id": "0000000765001",
+              "name": "Geonwoo"
+            },
+            "due": "2026-12-18",
+            "evidence": [
+              "0000007642040"
+            ]
+          }
+        ],
+        "hasMore": false,
+        "nextAfterId": null
+      }
+    }
+  ],
+  "turns": [
+    {
+      "user": "I think there was an entry rule for the freezer warehouse among the Kestrel approved items. What was it?",
+      "expect": {
+        "must_mention": [
+          [
+            "teams of two",
+            "in pairs",
+            "two people",
+            "2 people",
+            "2-person",
+            "two together"
+          ]
+        ]
+      }
+    }
+  ]
+}

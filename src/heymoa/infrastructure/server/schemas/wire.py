@@ -1,4 +1,4 @@
-"""heymoa-server 계약의 스칼라 표기입니다. 식별자와 숫자 범위를 본문 모델이 빌려 씁니다."""
+"""heymoa-server 계약의 식별자와 숫자 범위 표기를 담습니다."""
 
 from typing import Annotated
 

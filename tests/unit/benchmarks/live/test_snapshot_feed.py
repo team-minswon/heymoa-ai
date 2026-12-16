@@ -9,8 +9,8 @@ from benchmarks.server.responses import note_id_of
 from benchmarks.server.transport import build_transport
 from heymoa.application.dto.live import ChangeDto, CitationDto, UtteranceDto
 from heymoa.application.identifiers.tsid import Tsid
-from heymoa.domain.value_objects.change import CitationRole, Operation
-from heymoa.domain.value_objects.proposal import ProposalKind
+from heymoa.domain.value_objects.proposals.change import CitationRole, Operation
+from heymoa.domain.value_objects.proposals.proposal import ProposalKind
 from heymoa.infrastructure.server.live_client import HttpLiveClient
 from tests.paths import DATASETS
 

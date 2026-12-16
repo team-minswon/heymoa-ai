@@ -1,0 +1,83 @@
+{
+  "name": "Response to an Incident of Unknown Cause",
+  "why": "Checks whether the investigation task is linked to the response without overstating it as a decision that resolved the cause.",
+  "utterances": [
+    {
+      "id": "0000000HQF5R1",
+      "sequence": 1,
+      "speaker": "Junho",
+      "text": "Checkout API 502 errors have increased again, and we still don't know the cause."
+    },
+    {
+      "id": "0000000HQF5R2",
+      "sequence": 2,
+      "speaker": "Sora",
+      "text": "To investigate these 502 errors, I'll compare the gateway configuration differences by 4 p.m. today."
+    },
+    {
+      "id": "0000000HQF5R3",
+      "sequence": 3,
+      "speaker": "Yerin",
+      "text": "Please leave open the question of whether the deployment change caused the 502 errors."
+    },
+    {
+      "id": "0000000HQF5R4",
+      "sequence": 4,
+      "speaker": "Junho",
+      "text": "We have not approved a configuration change."
+    },
+    {
+      "id": "0000000HQF5R5",
+      "sequence": 5,
+      "speaker": "Sora",
+      "text": "I'm just comparing them; that doesn't mean we've identified the cause."
+    }
+  ],
+  "proposals": [
+    {
+      "id": "0000000HQF6Q9",
+      "revision": 1,
+      "kind": "ISSUE",
+      "content": "The cause of the recurring Checkout API 502 errors is unknown.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQF5R1",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000HQF6QA",
+      "revision": 1,
+      "kind": "ACTION_ITEM",
+      "content": "Sora will compare the gateway configuration differences by 4 p.m. today to investigate the 502 errors.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQF5R2",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000HQF6QB",
+      "revision": 1,
+      "kind": "QUESTION",
+      "content": "It remains undetermined whether the deployment change caused the 502 errors.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQF5R3",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    }
+  ]
+}

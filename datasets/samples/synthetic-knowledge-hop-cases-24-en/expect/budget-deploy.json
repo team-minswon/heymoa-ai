@@ -1,0 +1,34 @@
+{
+  "case_id": "budget-deploy",
+  "why": "This concerns frontier order and the reason for stopping, which the existing chat grading keys cannot express. It is validated by connecting the product explorer and HTTP range; the chat loader does not read it.",
+  "traversals": [
+    {
+      "start": [
+        {
+          "type": "APPROVED",
+          "itemId": "0001700000001",
+          "revision": 1
+        }
+      ],
+      "direction": "OUTGOING",
+      "depth": 4,
+      "expected_frontiers": [
+        [
+          "0001700000001"
+        ],
+        [
+          "0001700000002"
+        ],
+        [
+          "0001700000003"
+        ]
+      ],
+      "outcome": "DEPTH_LIMIT",
+      "relation_ids": [
+        "0001700000100",
+        "0001700000101",
+        "0001700000102"
+      ]
+    }
+  ]
+}

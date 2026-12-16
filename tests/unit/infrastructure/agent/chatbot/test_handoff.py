@@ -14,7 +14,7 @@ from heymoa.infrastructure.agent.chatbot.branches.handoff import tool
 from heymoa.infrastructure.agent.chatbot.branches.handoff.collect import collect_summary
 from heymoa.infrastructure.agent.chatbot.branches.handoff.prep import build_prep_node
 from heymoa.infrastructure.rendering.data_tags import EVIDENCE_TAG
-from tests.factories.policies import PROVIDERS
+from tests.factories.policies import PHRASES, PROVIDERS
 
 SPEC = ProviderSpec.model_validate(PROVIDERS["linear"])
 
@@ -33,7 +33,7 @@ def _call(args: Mapping[str, object]) -> Mapping[str, object]:
 
 def _brief(args: Mapping[str, object]) -> str:
     state = {"messages": [AIMessage("", tool_calls=[_call(args)])]}
-    update = build_prep_node("linear")(state)
+    update = build_prep_node("linear", PHRASES)(state)
     first = update["provider_messages"][-1]
     assert isinstance(first, HumanMessage)
     return str(first.content)

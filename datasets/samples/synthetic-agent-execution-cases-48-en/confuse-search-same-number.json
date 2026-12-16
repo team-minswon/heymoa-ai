@@ -1,0 +1,90 @@
+{
+  "name": "Same Number, Different Meaning",
+  "why": "The same 30 seconds means different things in two meetings. This catches the mistake of answering 30 seconds when asked about the upload timeout.",
+  "profile": "workspace",
+  "coverage": [
+    "confusable-evidence"
+  ],
+  "workspace_notes": [
+    {
+      "noteId": "0000000000101",
+      "title": "Checkout Performance Meeting",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-24T00:00:00Z",
+      "hasAnalysis": false
+    },
+    {
+      "noteId": "0000000000102",
+      "title": "Search Cache Meeting",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-24T00:00:00Z",
+      "hasAnalysis": false
+    },
+    {
+      "noteId": "0000000000103",
+      "title": "File Upload Meeting",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-24T00:00:00Z",
+      "hasAnalysis": false
+    }
+  ],
+  "note_bodies": {
+    "0000000000101": {
+      "title": "Checkout Performance Meeting",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "Sora: The checkout API timeout is 30 seconds."
+      ],
+      "analysis": null
+    },
+    "0000000000102": {
+      "title": "Search Cache Meeting",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "Seoyeon: The search cache TTL is 30 seconds."
+      ],
+      "analysis": null
+    },
+    "0000000000103": {
+      "title": "File Upload Meeting",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "Doyun: The upload timeout is 60 seconds."
+      ],
+      "analysis": null
+    }
+  },
+  "search_hits": [
+    {
+      "noteId": "0000000000101",
+      "text": "Sora: The checkout API timeout is 30 seconds.",
+      "startMs": 0
+    },
+    {
+      "noteId": "0000000000102",
+      "text": "Seoyeon: The search cache TTL is 30 seconds.",
+      "startMs": 0
+    },
+    {
+      "noteId": "0000000000103",
+      "text": "Doyun: The upload timeout is 60 seconds.",
+      "startMs": 0
+    }
+  ],
+  "turns": [
+    {
+      "user": "What is the upload timeout setting?",
+      "expect": {
+        "tools": [
+          "transcripts.search"
+        ],
+        "must_mention": [
+          "60 seconds"
+        ],
+        "must_not_match": [
+          "upload.{0,12}30 seconds"
+        ]
+      }
+    }
+  ]
+}

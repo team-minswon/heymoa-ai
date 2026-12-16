@@ -1,0 +1,104 @@
+{
+  "name": "Withdrawn Price Increase Proposal",
+  "why": "Checks whether the initial price and action remain in the relationships and final summary after being withdrawn.",
+  "utterances": [
+    {
+      "id": "0000000HQHA3H",
+      "sequence": 1,
+      "speaker": "Jiwon",
+      "text": "Let's raise the Pro plan price to 30,000 won per month."
+    },
+    {
+      "id": "0000000HQHA3J",
+      "sequence": 2,
+      "speaker": "Minhyeong",
+      "text": "Then I'll prepare the 30,000 won announcement."
+    },
+    {
+      "id": "0000000HQHA3K",
+      "sequence": 3,
+      "speaker": "Jiwon",
+      "text": "I misread the cost table. We're withdrawing the earlier decision and announcement work. The final price is 25,000 won per month."
+    },
+    {
+      "id": "0000000HQHA3M",
+      "sequence": 4,
+      "speaker": "Minhyeong",
+      "text": "In line with the final decision, I'll draft the 25,000 won announcement by Friday."
+    },
+    {
+      "id": "0000000HQHA3N",
+      "sequence": 5,
+      "speaker": "Jiwon",
+      "text": "The annual discount rate stays as it is."
+    },
+    {
+      "id": "0000000HQHA3P",
+      "sequence": 6,
+      "speaker": "Minhyeong",
+      "text": "I won't use the 30,000 won draft."
+    }
+  ],
+  "proposals": [
+    {
+      "id": "0000000HQHB2S",
+      "revision": 2,
+      "kind": "DECISION",
+      "content": "Raise the Pro plan price to 30,000 won per month.",
+      "status": "CLOSED",
+      "closeReason": "RETRACTED",
+      "citations": [
+        {
+          "segmentId": "0000000HQHA3H",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000HQHB2T",
+      "revision": 2,
+      "kind": "ACTION_ITEM",
+      "content": "Minhyeong will prepare the 30,000 won announcement.",
+      "status": "CLOSED",
+      "closeReason": "RETRACTED",
+      "citations": [
+        {
+          "segmentId": "0000000HQHA3J",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000HQHB2V",
+      "revision": 1,
+      "kind": "DECISION",
+      "content": "Set the Pro plan price at 25,000 won per month.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQHA3K",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000HQHB2W",
+      "revision": 1,
+      "kind": "ACTION_ITEM",
+      "content": "Minhyeong will draft the 25,000 won announcement by Friday.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQHA3M",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    }
+  ]
+}

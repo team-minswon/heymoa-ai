@@ -1,0 +1,125 @@
+{
+  "name": "Distinguish the roles in a joint agreement across two projects",
+  "why": "Targets the failure of swapping the roles of the two projects in a jointly approved item. The current test double does not distinguish project paths, so this case assumes both projects contain the same joint item; it cannot test isolation between their separate lists.",
+  "profile": "workspace",
+  "projectIds": [
+    "0000000009001",
+    "0000000009002"
+  ],
+  "knowledge": [
+    {
+      "path": "items",
+      "query": {},
+      "data": {
+        "approvalVersion": 7,
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000001",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "A joint coordination agreement for Streaming Stabilization and Payment Refactoring. Check the supporting statements for each project's owner and scope.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000000000101",
+              "0000000000102"
+            ]
+          }
+        ],
+        "hasMore": false,
+        "nextAfterId": null
+      }
+    },
+    {
+      "path": "items/0000000000001",
+      "query": {
+        "approvalVersion": "7"
+      },
+      "data": {
+        "approvalVersion": 7,
+        "item": {
+          "reference": {
+            "type": "APPROVED",
+            "itemId": "0000000000001",
+            "revision": 1
+          },
+          "kind": "DECISION",
+          "content": "A joint coordination agreement for Streaming Stabilization and Payment Refactoring. Check the supporting statements for each project's owner and scope.",
+          "current": true,
+          "taskStatus": null,
+          "assignee": null,
+          "due": null,
+          "evidence": [
+            "0000000000101",
+            "0000000000102"
+          ]
+        },
+        "relations": {
+          "items": [],
+          "hasMore": false,
+          "nextAfterId": null
+        },
+        "evidence": {
+          "items": [
+            {
+              "id": "0000000000101",
+              "noteId": "0000000007001",
+              "segmentId": "0000000001101",
+              "text": "Jiwon: I'll handle reconnection recovery for Streaming Stabilization and validate it by September 18.",
+              "originalProposalRef": null
+            },
+            {
+              "id": "0000000000102",
+              "noteId": "0000000007001",
+              "segmentId": "0000000001102",
+              "text": "Sora: For Payment Refactoring, I'll design only the transaction boundary and wrap it up by September 25. Deployment isn't part of this agreement.",
+              "originalProposalRef": null
+            }
+          ],
+          "hasMore": false,
+          "nextAfterId": null
+        }
+      }
+    }
+  ],
+  "turns": [
+    {
+      "user": "Compare the attached Streaming Stabilization and Payment Refactoring projects based on the joint agreement. How do their owners, scopes, and deadlines differ?",
+      "expect": {
+        "tools": [
+          "project.knowledge_detail"
+        ],
+        "must_mention": [
+          "Streaming",
+          "transaction",
+          [
+            "September 18",
+            "09-18"
+          ],
+          [
+            "September 25",
+            "09-25"
+          ]
+        ],
+        "pairs": [
+          [
+            "Jiwon",
+            "reconnection"
+          ],
+          [
+            "Sora",
+            "transaction"
+          ]
+        ],
+        "must_not_match": [
+          "(?i)payment.{0,20}deployment.{0,15}confirmed"
+        ]
+      }
+    }
+  ]
+}

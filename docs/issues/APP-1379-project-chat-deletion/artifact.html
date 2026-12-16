@@ -1,0 +1,46 @@
+<title>APP-1379 프로젝트·채팅 삭제</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* 한 단 문서. 두 이벤트를 나란히 두고 늦은 쓰기를 막는 자리를 표로 보인다 */
+:root {
+  --bg: #f6f7f9; --fg: #1d2330; --muted: #5b6475; --line: #d9dde5; --accent: #2f5bd3; --panel: #ffffff;
+  --sans: "Pretendard", "Apple SD Gothic Neo", "Noto Sans KR", system-ui, sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #12151c; --fg: #e4e8f0; --muted: #9aa3b5; --line: #2b313d; --accent: #86a6ff; --panel: #1a1e27; color-scheme: dark } }
+:root[data-theme="dark"] { --bg: #12151c; --fg: #e4e8f0; --muted: #9aa3b5; --line: #2b313d; --accent: #86a6ff; --panel: #1a1e27; color-scheme: dark }
+body { background: var(--bg); color: var(--fg); font-family: var(--sans); line-height: 1.65;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 32px; }
+main { max-width: 760px; margin: 0 auto; display: grid; gap: 24px; }
+h1 { font-size: 1.6rem; margin: 0; text-wrap: balance; }
+h2 { font-size: 1.1rem; margin: 0 0 8px; }
+p { margin: 0; color: var(--muted); }
+code { font-family: var(--mono); font-size: .9em; color: var(--accent); }
+.wrap { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; background: var(--panel); min-width: 560px; }
+th, td { border: 1px solid var(--line); padding: 8px 10px; text-align: left; vertical-align: top; }
+th { font-size: .85rem; color: var(--muted); letter-spacing: .02em; }
+</style>
+<main>
+  <header>
+    <h1>APP-1379 프로젝트·채팅 삭제 소비</h1>
+    <p>server 가 프로젝트·채팅을 지우면 ai 도 그 데이터를 지우고, 삭제 도중 늦게 끝난 실행이 다시 쓰지 못하게 막습니다.</p>
+  </header>
+  <section>
+    <h2>계약 (docs <code>contracts/server-ai.md</code>)</h2>
+    <div class="wrap"><table>
+      <tr><th>eventType</th><th>payload</th><th>ai 가 지우는 것</th><th>늦은 쓰기를 막는 자리</th></tr>
+      <tr><td><code>PROJECT_DELETED</code></td><td><code>{projectId, deletedAt}</code></td><td><code>project_knowledge_index</code></td><td><code>project_knowledge_versions.replacing_version</code> 을 최댓값으로 둡니다. 색인 쓰기·판 전진·노트 삭제 무효화가 모두 거절됩니다</td></tr>
+      <tr><td><code>CHAT_DELETED</code></td><td><code>{chatId, deletedAt}</code></td><td><code>checkpoints</code>·<code>checkpoint_blobs</code>·<code>checkpoint_writes</code></td><td><code>chat_turn_fences.token</code> 을 <code>deleted</code> 로 둡니다. 돌던 턴은 다음 체크포인트 쓰기에서, 새 턴은 펜스 획득에서 거절됩니다</td></tr>
+    </table></div>
+  </section>
+  <section>
+    <h2>정한 것</h2>
+    <p>ai 에는 워크스페이스 단위 행이 없어 워크스페이스 삭제는 프로젝트·채팅마다 위 메시지로 옵니다. 회의 단위 행은 앞선 <code>NOTE_DELETED</code> 가 지웁니다. 표식이 쓰기와 같은 행 잠금으로 막아 24시간 sweep 은 두지 않았습니다. 두 번 받아도 성공이고 지운 행 수만 0 입니다.</p>
+  </section>
+  <section>
+    <h2>배포 순서</h2>
+    <p>ai 먼저, 그다음 server 발행(APP-1380·APP-1382). 처리기가 없는 ai 는 모르는 eventType 을 지워 버립니다.</p>
+  </section>
+</main>

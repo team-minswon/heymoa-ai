@@ -2,7 +2,7 @@
 
 from collections.abc import Iterable, Mapping
 
-from heymoa.domain.value_objects.proposal import ProposalKind
+from heymoa.domain.value_objects.proposals.proposal import ProposalKind
 
 PROPOSAL_KIND_LABELS = {
     ProposalKind.AGENDA: "안건",

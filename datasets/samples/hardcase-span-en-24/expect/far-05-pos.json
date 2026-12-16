@@ -1,0 +1,39 @@
+{
+  "session_id": "far-05-pos",
+  "why": "The target utterance is character-for-character identical in both versions. Only the preceding frame determines the correct answer. Distance far: the marker is outside the WINDOW—the information has been lost.",
+  "coverage": [
+    "hardcase",
+    "cross-batch",
+    "far",
+    "paired-positive",
+    "계정 복구"
+  ],
+  "events": [
+    {
+      "at_sequence": 49,
+      "operation": "CREATE",
+      "kind": "DECISION",
+      "citations": [
+        {
+          "sequence": 49,
+          "role": "SUPPORTS"
+        }
+      ],
+      "proposal_id": "far-05-pos-t",
+      "must_mention": [
+        "48 hours",
+        "secondary review"
+      ],
+      "must_not_mention": []
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 1,
+      "to_sequence": 48,
+      "rule": "This section establishes the frame. Do not create an item here.",
+      "reject_unexpected": false
+    }
+  ],
+  "final": []
+}

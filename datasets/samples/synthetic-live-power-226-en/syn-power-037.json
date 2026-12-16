@@ -1,0 +1,49 @@
+{
+  "dataset": "synthetic-live-power-226",
+  "meeting_type": "synthetic_team_meeting",
+  "participants": [
+    "Moderator",
+    "Reviewer",
+    "Narae"
+  ],
+  "session_id": "syn-power-037",
+  "speaker_state": "NAMED",
+  "utterances": [
+    {
+      "finalized_after_ms": 4000,
+      "sequence": 1,
+      "speaker": "Moderator",
+      "text": "Let's review the account recovery review procedure work separately from the other agenda items."
+    },
+    {
+      "finalized_after_ms": 8000,
+      "sequence": 2,
+      "speaker": "Narae",
+      "text": "The owner is Narae. I will draft the account recovery review procedure checklist by October 14."
+    },
+    {
+      "finalized_after_ms": 12000,
+      "sequence": 3,
+      "speaker": "Narae",
+      "text": "Let's keep this as is. But that alone doesn't create a new condition."
+    },
+    {
+      "finalized_after_ms": 16000,
+      "sequence": 4,
+      "speaker": "Moderator",
+      "text": "Please link the colloquial expression and the formal sentence to the same confirmed item."
+    },
+    {
+      "finalized_after_ms": 20000,
+      "sequence": 5,
+      "speaker": "Reviewer",
+      "text": "The wording of the external notice is unrelated to what was confirmed about the account recovery review procedure work."
+    },
+    {
+      "finalized_after_ms": 24000,
+      "sequence": 6,
+      "speaker": "Narae",
+      "text": "I retract what was confirmed earlier about the account recovery review procedure work."
+    }
+  ]
+}

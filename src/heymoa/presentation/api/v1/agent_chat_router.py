@@ -1,38 +1,31 @@
-"""agent 채팅. `202` 로 끊고 프레임은 턴 스트림으로 씁니다.
-
-검증은 전부 `202` 전에 끝납니다 — 스키마 400, 재개의 404, 자리 없음 429, 종료 중 503. 그 뒤의 실패는
-스트림의 `error` 프레임이 알립니다.
-"""
+"""agent 채팅 경로입니다. `202` 로 답하고 프레임은 턴 스트림에 씁니다."""
 
 import logging
 from typing import Annotated, Any
-from uuid import UUID
 
-from fastapi import Path
-from pydantic import BaseModel, Field
+from fastapi import Depends, Path
 
-from heymoa.domain.value_objects.approval import ApprovalResolutionVo
+from heymoa.domain.value_objects.chat.approval import ApprovalResolutionVo
 from heymoa.presentation.api.v1.router import internal_router
-from heymoa.presentation.dependencies import ChatDep, TurnRunServiceDep
-from heymoa.presentation.schemas.chat import AgentChatMessageRequest, ResolveToolApprovalRequest
+from heymoa.presentation.dependencies import ChatDep, TurnRunServiceDep, check_internal_token
+from heymoa.presentation.schemas.chat import (
+    AgentChatAccepted,
+    AgentChatMessageRequest,
+    ResolveToolApprovalRequest,
+)
 from heymoa.presentation.schemas.errors import ErrorResponse
 
 __all__ = ["router"]
 
 logger = logging.getLogger(__name__)
 
-router = internal_router(tags=["AgentChats"])
+router = internal_router(tags=["AgentChats"], dependencies=[Depends(check_internal_token)])
 
 type ChatId = Annotated[str, Path(alias="chatId", description="채팅 세션 id (13자 TSID)")]
 type ApprovalId = Annotated[str, Path(alias="approvalId", description="승인 id (13자 TSID)")]
-"""경로는 계약이 camelCase로 고정했고 코드는 snake_case로 씁니다. 별칭이 그 사이를 잇습니다."""
+"""승인 경로 인자입니다. 계약의 camelCase 이름을 별칭으로 받습니다."""
 
 ACCEPTED = 202
-
-
-class AgentChatAccepted(BaseModel):
-    heartbeat_supported: bool = Field(alias="heartbeatSupported")
-    heartbeat_token: UUID | None = Field(default=None, alias="heartbeatToken")
 
 
 REFUSED: dict[int | str, dict[str, Any]] = {
@@ -55,7 +48,7 @@ REFUSED: dict[int | str, dict[str, Any]] = {
 async def send_message(
     chat_id: ChatId, payload: AgentChatMessageRequest, chat: ChatDep, turns: TurnRunServiceDep
 ) -> AgentChatAccepted:
-    # 메시지 본문과 토큰 값은 안 남깁니다. 전자는 개인정보, 후자는 비밀입니다.
+    """메시지 본문(개인정보)과 토큰 값(비밀)은 로그에 남기지 않습니다."""
     logger.info(
         "채팅 턴을 받았습니다: chat_id=%s turn_id=%s notes=%d projects=%d tools=%s",
         chat_id,
@@ -68,11 +61,9 @@ async def send_message(
         chat(payload.to_turn(chat_id), payload.credentials()),
         turn_id=payload.turn_id,
         chat_id=chat_id,
+        language=payload.language,
     )
-    return AgentChatAccepted(
-        heartbeatSupported=token is not None,
-        heartbeatToken=UUID(token) if token is not None else None,
-    )
+    return AgentChatAccepted.from_token(token)
 
 
 @router.post(
@@ -110,8 +101,7 @@ async def resolve_approval(
         payload.credentials(),
         ApprovalResolutionVo(approval_id, payload.decision),
     )
-    token = await turns.admit(events, turn_id=payload.turn_id, chat_id=chat_id)
-    return AgentChatAccepted(
-        heartbeatSupported=token is not None,
-        heartbeatToken=UUID(token) if token is not None else None,
+    token = await turns.admit(
+        events, turn_id=payload.turn_id, chat_id=chat_id, language=payload.language
     )
+    return AgentChatAccepted.from_token(token)

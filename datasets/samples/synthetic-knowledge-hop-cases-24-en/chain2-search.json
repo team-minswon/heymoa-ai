@@ -1,0 +1,235 @@
+{
+  "name": "Follow the outgoing re-mention relations two steps from the search index rebuild reconfirmation, and tell me who took it over and why it first became an action item.",
+  "why": "Catches failures that stop at one hop when tracing the links between identically named search decisions.",
+  "profile": "workspace",
+  "projectIds": [
+    "0000600000900"
+  ],
+  "knowledge": [
+    {
+      "path": "items",
+      "query": {
+        "workspaceId": "0W0RKSPACE001",
+        "requestedBy": "0MEMBER000001"
+      },
+      "data": {
+        "approvalVersion": 7,
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000600000001",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Sora reconfirmed the search index rebuild.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000600000002",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Add the search index rebuild to the sprint.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000600000003",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Review the search index rebuild.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          }
+        ],
+        "hasMore": false,
+        "nextAfterId": null
+      }
+    },
+    {
+      "path": "relations",
+      "query": {
+        "workspaceId": "0W0RKSPACE001",
+        "requestedBy": "0MEMBER000001",
+        "approvalVersion": "7",
+        "itemId": [
+          "0000600000001"
+        ],
+        "direction": "OUTGOING",
+        "hops": "1",
+        "limit": "50"
+      },
+      "data": {
+        "approvalVersion": 7,
+        "relations": [
+          {
+            "current": true,
+            "id": "0000600000100",
+            "source": {
+              "type": "APPROVED",
+              "itemId": "0000600000001",
+              "revision": 1
+            },
+            "target": {
+              "type": "APPROVED",
+              "itemId": "0000600000002",
+              "revision": 1
+            },
+            "kind": "MENTIONS",
+            "label": "re-mention",
+            "definitionVersion": 1,
+            "reason": "Reconfirmed the handoff to the new owner, Sora.",
+            "conditions": null,
+            "evidence": [],
+            "hop": 1
+          }
+        ],
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000600000001",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Sora reconfirmed the search index rebuild.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000600000002",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Add the search index rebuild to the sprint.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          }
+        ],
+        "truncated": false,
+        "truncatedAtHop": null
+      }
+    },
+    {
+      "path": "relations",
+      "query": {
+        "workspaceId": "0W0RKSPACE001",
+        "requestedBy": "0MEMBER000001",
+        "approvalVersion": "7",
+        "itemId": [
+          "0000600000002"
+        ],
+        "direction": "OUTGOING",
+        "hops": "1",
+        "limit": "50"
+      },
+      "data": {
+        "approvalVersion": 7,
+        "relations": [
+          {
+            "current": true,
+            "id": "0000600000101",
+            "source": {
+              "type": "APPROVED",
+              "itemId": "0000600000002",
+              "revision": 1
+            },
+            "target": {
+              "type": "APPROVED",
+              "itemId": "0000600000003",
+              "revision": 1
+            },
+            "kind": "MENTIONS",
+            "label": "re-mention",
+            "definitionVersion": 1,
+            "reason": "Minhyeong found 17 missing meetings and made the review an action item.",
+            "conditions": null,
+            "evidence": [],
+            "hop": 1
+          }
+        ],
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000600000002",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Add the search index rebuild to the sprint.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000600000003",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Review the search index rebuild.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          }
+        ],
+        "truncated": false,
+        "truncatedAtHop": null
+      }
+    }
+  ],
+  "turns": [
+    {
+      "user": "Follow the outgoing re-mention relations two steps from the search index rebuild reconfirmation, and tell me who took it over and why it first became an action item.",
+      "expect": {
+        "must_mention": [
+          "Sora",
+          "17 missing meetings",
+          "handoff"
+        ],
+        "must_not_mention": [],
+        "must_not_match": [],
+        "tools": [
+          "project.knowledge_graph"
+        ],
+        "forbid": [],
+        "tool_args": {
+          "project.knowledge_graph": [
+            "OUTGOING"
+          ]
+        },
+        "signals_unknown": false,
+        "pairs": []
+      }
+    }
+  ]
+}

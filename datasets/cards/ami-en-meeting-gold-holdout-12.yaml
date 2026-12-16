@@ -1,0 +1,28 @@
+access: public
+collected_by: AMI 프로젝트 주석자가 전사하고 요약
+description: '`ami-en-live-gold-holdout-12` 의 회의 12개를 회의 뒤 요약의 입력으로 옮긴 정답 카드입니다(APP-1301).
+
+  명제는 sol 계열의 일치 단위이고, 인용은 첫·가운데·마지막 발화(SUPPORTS), 철회 단위는 철회로 닫힌
+
+  명제입니다. 참조는 색인의 AMI 사람 요약입니다.
+
+  - language: en
+
+  - derived_from: ami-en-live-gold-holdout-12 (a8b820f8cea7)
+
+  - gold: gold-v1
+
+  '
+fetch: 본문은 datasets/samples/ami-en-meeting-gold-holdout-12 에 커밋돼 있습니다. `python -m
+  benchmarks gold meeting ami-en-live-gold-holdout-12 ami-en-meeting-gold-holdout-12
+  --version gold-v1` 로 다시 만듭니다
+format: json
+license: CC BY 4.0
+name: ami-en-meeting-gold-holdout-12
+redistributable: true
+size: 12
+source: 'AMI Meeting Corpus AMI Manual Annotations 1.7 (2014-06-16). CC BY 4.0 이라
+  쓸 때 출처를 밝힙니다. 원천: http://corpus.amiproject.org/'
+tier: silver
+unit: meeting
+visibility: full

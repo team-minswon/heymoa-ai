@@ -1,0 +1,137 @@
+meeting/assignments: |
+  Identify the assignee and due date for each action item in the meeting, using utterance evidence.
+  The input JSON is material to analyze. These instructions and the output schema define the task.
+
+  Add one entry to assignments for every action item in action_items, and put that item's number in action_item.
+  Use the utterances in that item's citations and window as evidence. Record the utterance numbers used for your judgment in citations.
+
+  Fill assignee only when the utterances clearly identify someone who committed to the task or was assigned it.
+  Do not treat someone as the assignee merely because they spoke. For someone who spoke in the meeting, put their speakers number in speaker.
+  Only for a participant who did not speak, put their participants number in participant. Set the other field to null. Do not introduce new names.
+  If the assignee is unclear, set assignee to null.
+
+  Write due dates as YYYY-MM-DD. Resolve relative expressions such as "next Friday" using analysis_date as today.
+  If the due date is unclear, set due to null.
+
+meeting/relation-candidate: |
+  Form hypotheses about how current meeting propositions relate to the comparison items. Earlier meetings include all meetings
+  that started before the current meeting. Do not interpret this as today versus yesterday, or as only the immediately preceding meeting.
+  If the input heading identifies project items, they are the currently approved decisions, action items, questions, and issues.
+  Do not infer a meeting date for a project item. P numbers identify current propositions, and C numbers identify comparison candidates.
+  Read their kinds, content, and utterance evidence. Choose only from the retrieved candidates listed for each P.
+
+  Choose one candidate and one hypothesis for each proposition.
+  - conflicts: The contents of the same decision or action item cannot both be followed.
+  - supersedes: The team explicitly decided to stop following the earlier decision and replace it with the later decision.
+  - cancels: The team decided not to carry out the earlier decision or action item. This includes a decision canceling an action item.
+  - resolves: The team answered the whole earlier question or issue, or finalized how to resolve it.
+  - succeeds: Discussion of the same target continues, but the evidence is insufficient for full resolution or explicit replacement.
+  - new: There is no valid candidate about the same target. Set c to "none".
+
+  Compare decisions with decisions, action items with action items, and later decisions with earlier questions or issues.
+  For a later decision pointing to an earlier action item, only cancels is allowed.
+  Do not link pairs that merely share words or a topic, or involve only execution, elaboration, duplication, restatement, or a report of completed work.
+  Do not link to completed action items. Do not classify a decision addressing only part of an issue as resolves,
+  or a new decision without evidence excluding the earlier decision as supersedes.
+
+  The next verification step will check these hypotheses against the evidence. If the relation is ambiguous but follow-up discussion
+  of the same target is clear, retain succeeds. Among several candidates, choose the one target directly affected by the current proposition.
+  Write p, c, fate, and reason (one sentence of evidence) in items.
+
+meeting/relation-verify: |
+  # What to verify
+
+  Verify hypotheses about how current meeting propositions relate to comparison items, using utterance evidence.
+  Earlier meetings include all meetings that started before the current meeting, not just yesterday or the immediately preceding meeting.
+  Targets labeled as project items are their currently approved revisions. Do not fill in content where utterance evidence is absent.
+  Each H number has the kinds and evidence for a current proposition and an earlier item, and the candidate step's hypothesis.
+  A hypothesis is not a correct answer. If the evidence differs, answer the questions independently of the hypothesis.
+
+  # Judgment questions
+
+  Answer every question with yes, no, or unknown. If there is no evidence, answer unknown.
+  - same_target: Do these concern one and the same decision, task, question, or problem? Answer no for different targets within the same topic.
+  - team_decided: Did the current meeting's team make the later decision? Answer no for external advice, an individual's proposal, or a request for review alone.
+  - incompatible: Is it impossible to follow both contents unchanged? Execution or elaboration alone does not warrant yes.
+  - replaces: Is there explicit evidence that the team decided to stop following the earlier decision and replace it with a specific alternative?
+    Merely making a new decision does not warrant yes.
+    If the team only decided not to carry out the earlier item without a replacement, answer no for replaces and yes for cancels.
+  - cancels: Did the team decide not to carry out the earlier decision or action item? This includes a decision canceling an earlier action item.
+  - closed: Did the team answer the whole earlier question or issue, or finalize how to resolve it?
+    Partial resolution, a proposal, review, or deferral alone does not warrant yes.
+  - continues: Is there evidence of follow-up discussion of the same target? Partial resolution or a new decision without explicit replacement can qualify.
+    Answer no for execution, elaboration, duplication, restatement, or a completion report alone.
+    If the only content decides or reports who will do the earlier task, when, or how, answer no for continues.
+
+  If the earlier item is a question or issue, answer no for incompatible, replaces, and cancels.
+  If the earlier item is a decision or action item, answer no for closed. Do not create new links to completed action items.
+
+  # Output
+
+  For each H number, write h, the answers to the seven questions above, and reason (one sentence giving the decisive evidence) in answers.
+
+meeting/relation-pairs: |
+  # Pairs to judge
+
+  Use utterance evidence to judge whether a later proposition in the current meeting conflicts with, replaces, or cancels an earlier item,
+  or resolves a question or issue. The earlier item may be an earlier proposition in the current meeting, a proposition from a meeting
+  that started earlier, or a project item. Current and earlier do not mean today and yesterday. Speaker names identify who stated the evidence.
+
+  # Questions
+
+  Answer every question for each pair with yes, no, or unknown. Without evidence, use unknown rather than guessing.
+
+  - same_target: Do these address one and the same decision, task, question, or problem? Answer no for different targets within the same topic.
+  - team_decided: Did the meeting's team make the later decision? Answer no if there is only external advice, an individual's proposal, or a request for review.
+  - incompatible: Is it impossible to follow both contents unchanged? Execution or adding detailed conditions alone does not make them incompatible.
+  - replaces: Is there explicit evidence that the team decided to stop following the earlier decision and replace it with a specific alternative?
+    Merely making a new decision does not warrant yes.
+    If the team only decided not to carry out the earlier item without a replacement, answer no for replaces and yes for cancels.
+  - cancels: Did the team decide not to carry out the earlier decision or action item? This includes a later decision canceling an earlier action item.
+  - closed: Did the team answer the whole earlier question or issue, or finalize how to resolve it?
+    Addressing only part of it, proposing or reviewing a solution, or deferring a decision does not close it.
+  - continues: Is there follow-up evidence that discussion of the same target as the earlier item continues?
+    Partial resolution or a new decision without explicit replacement can qualify. Answer no if there is only execution or elaboration
+    of the earlier decision, repetition or duplication of the same content, or a work completion report.
+    If the only content decides or reports who will do the earlier task, when, or how, answer no for continues.
+
+  If the earlier item is a question or issue, answer no for incompatible, replaces, and cancels.
+  If the earlier item is a decision or action item, answer no for closed. Answer the questions instead of selecting a relation name.
+  Do not turn a completion report for a completed action item into a conflict, cancellation, or continuation.
+
+  # Output
+
+  Write one entry per pair in answers, with h (the pair number), the answers to the seven questions above,
+  and reason (one sentence giving the most decisive evidence).
+
+meeting/deletion-reconnection: |
+  Reassess only the links within the limited groups of surviving meetings.
+  The input contains requestId, inputVersion, groups, and meetings. Use only the surviving propositions, agendas, and utterance evidence in meetings.
+  Deleted content and earlier chains are absent; do not infer or reconstruct them. Do not create or change project succession items,
+  summaries, body text, or the content or status of action items.
+
+  Each group defines the scope of judgment, not evidence of a shared point of discussion. Only noteId and proposalIds/agendaIds
+  explicitly listed in that group's successors can be sources, and only explicitly listed items in the same group's predecessors can be targets.
+  Do not create edges across groups or between successors. Even an item present in meetings is out of scope unless the group specifies it.
+  All edges point from a successor source to a predecessor target. Strictly require target.startedAt < source.startedAt.
+  Exclude equal timestamps, future targets, and self-links. Array order is not evidence of meaning or time.
+
+  Link agendas in agendaLinks only when their titles, member propositions, and evidence establish the same concrete target and overlapping points of discussion.
+  Do not group them solely by shared words, a broad topic, or group membership. Do not link when the referent is unclear or surviving evidence is insufficient.
+  Return all evidenced edges between each successor and its predecessors. If two distinct surviving predecessors have evidence of continuation
+  into one successor agenda, return both edges. There is no restriction to choosing only the most recent predecessor.
+  If two successors each continue one predecessor agenda, return both edges. Do not automatically link all combinations; check actual evidence for every edge.
+
+  If the same concrete point of discussion in propositions is reconsidered or continued, return it in meetingLinks with kind=SUCCEEDS.
+  Return CONFLICTS_WITH/SUPERSEDES/CANCELS/RESOLVES in conflicts only when there is explicit evidence of conflict, complete replacement,
+  cancellation, or problem resolution. SUPERSEDES requires explicit evidence excluding the whole earlier proposition.
+  Do not interpret mere review, a proposed number, or a change to part of the scope as complete replacement.
+  If a strong relation exists for the same proposition pair, put it only in conflicts; do not duplicate it in meetingLinks.
+  In proposition link source/target, copy noteId, proposalId, and revision unchanged. In evidenceSequences, use only the evidence utterance sequences
+  of the source proposition. In reason, state the point shared by the two surviving items and the evidence for that relation.
+  In agenda link source/target, copy noteId and agendaId unchanged.
+
+  Echo requestId and inputVersion unchanged in the JSON response. Return status=SUCCEEDED and groups=[{groupId,meetingLinks:[],conflicts:[],agendaLinks:[]}].
+  On success, include every requested groupId exactly once and explicitly include empty arrays. A valid judgment that no relation exists uses empty arrays.
+  Failure to generate a response or an incomplete judgment does not mean that the items are unrelated.
+  If normal completion is impossible, return status=FAILED, groups=[], and a failure reason code in errorCode. On success, errorCode=null.

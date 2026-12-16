@@ -11,10 +11,10 @@ from langgraph.graph import START, StateGraph
 from langgraph.prebuilt import ToolNode
 
 from heymoa.application.dto.turn_events import ToolFinished, TurnFinished
-from heymoa.infrastructure.agent.chatbot.state import PROVIDER_MESSAGES, ProviderState
-from heymoa.infrastructure.runtime import AgentContext
+from heymoa.infrastructure.agent.chatbot.graph_state import PROVIDER_MESSAGES, ProviderState
 from heymoa.infrastructure.server.agent_api import AgentApi
 from heymoa.infrastructure.tools.web import build_web_search
+from heymoa.infrastructure.turn_context import AgentContext
 from tests.factories.chat import context
 from tests.factories.policies import tool_deps
 from tests.unit.infrastructure.agent.chatbot.test_web_search_tool import (
@@ -81,7 +81,7 @@ async def test_다른_읽기가_턴의_자리를_쓰는_동안_웹_보조_HTTP�
         base_url="http://server", transport=httpx.MockTransport(handler)
     ) as client:
         await window.acquire()
-        task = asyncio.create_task(_execute(AgentApi(client, "token", None), web, ctx))
+        task = asyncio.create_task(_execute(AgentApi(client, None), web, ctx))
         try:
             await asyncio.wait_for(window.waiting.wait(), 1)
             before_release = list(seen)
@@ -113,7 +113,7 @@ async def test_멤버_HTTP가_취소되면_손님과_외부_웹을_시작하지_
         base_url="http://server", transport=httpx.MockTransport(handler)
     ) as client:
         task = asyncio.create_task(
-            _turn(_runner(_orchestrator(_web()), web, api=AgentApi(client, "token", None)))
+            _turn(_runner(_orchestrator(_web()), web, api=AgentApi(client, None)))
         )
         try:
             await asyncio.wait_for(entered.wait(), 5)
@@ -140,9 +140,7 @@ async def test_멤버_이름_응답이_잘못되면_손님과_외부_웹을_시�
     async with httpx.AsyncClient(
         base_url="http://server", transport=httpx.MockTransport(handler)
     ) as client:
-        events = await _turn(
-            _runner(_orchestrator(_web()), web, api=AgentApi(client, "token", None))
-        )
+        events = await _turn(_runner(_orchestrator(_web()), web, api=AgentApi(client, None)))
 
     assert (
         seen,
@@ -164,7 +162,7 @@ async def test_한_턴의_멤버_HTTP가_대기해도_다른_턴의_웹_검색�
     async with httpx.AsyncClient(
         base_url="http://server", transport=httpx.MockTransport(handler)
     ) as client:
-        api = AgentApi(client, "token", None)
+        api = AgentApi(client, None)
         first = asyncio.create_task(_turn(_runner(_orchestrator(_web()), first_web, api=api)))
         try:
             await asyncio.wait_for(entered.wait(), 5)

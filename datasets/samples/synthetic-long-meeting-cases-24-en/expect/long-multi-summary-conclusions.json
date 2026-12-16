@@ -1,0 +1,7 @@
+{
+  "case_id": "long-multi-summary-conclusions",
+  "turn": 1,
+  "total_tool_calls": {
+    "exact": 0
+  }
+}

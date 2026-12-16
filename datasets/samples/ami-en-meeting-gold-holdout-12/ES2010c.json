@@ -1,0 +1,2967 @@
+{
+  "name": "ES2010c",
+  "why": "`ami-en-live-gold-holdout-12` 의 sol 일치 단위를 명제로 둔 AMI 회의입니다",
+  "utterances": [
+    {
+      "id": "0Y0NFJ1TNTBW2",
+      "sequence": 1,
+      "speaker": "A",
+      "text": "Okay. Hi Team. Hope you had a good lunch. Okay we're back for the conceptual design meeting. Um let's get started."
+    },
+    {
+      "id": "1CQ42D17G8G9B",
+      "sequence": 2,
+      "speaker": "A",
+      "text": "'Kay, here is the agenda for today's meeting. Um we're gonna open it and I'm gonna keep the minutes as Project Manager. We're gonna have three presentations, one from each of you again. And then we are going to come to decision on the remote control concepts and then we're gonna close it up. And we have forty minutes again."
+    },
+    {
+      "id": "3WD3HCKEBNY0H",
+      "sequence": 3,
+      "speaker": "A",
+      "text": "'Kay, and just to reiterate um after this meeting the team will reach a decision on the concepts of the remote control."
+    },
+    {
+      "id": "0TN2PSYC8XP0P",
+      "sequence": 4,
+      "speaker": "A",
+      "text": "Okay. Let's go ahead and start off with your presentations. Who would like to go first?"
+    },
+    {
+      "id": "0M3VK9CMSDGTW",
+      "sequence": 5,
+      "speaker": "B",
+      "text": "Just trying to move mine right now."
+    },
+    {
+      "id": "2MJY4EFD4W5Z5",
+      "sequence": 6,
+      "speaker": "A",
+      "text": "Okay. Um Courtney would you mind starting us off? Okay."
+    },
+    {
+      "id": "2BZSYXH7N5FXV",
+      "sequence": 7,
+      "speaker": "D",
+      "text": "Yeah."
+    },
+    {
+      "id": "1Q9Q5VD6NN33M",
+      "sequence": 8,
+      "speaker": "A",
+      "text": "Trend watching?"
+    },
+    {
+      "id": "20T7VEHSY4C58",
+      "sequence": 9,
+      "speaker": "D",
+      "text": "Yeah."
+    },
+    {
+      "id": "1MDTW5ETZC5TN",
+      "sequence": 10,
+      "speaker": "A",
+      "text": "'Kay."
+    },
+    {
+      "id": "31PHS990RCZGG",
+      "sequence": 11,
+      "speaker": "D",
+      "text": "Okay, so trend watching."
+    },
+    {
+      "id": "1SZZD7VQGA6Y0",
+      "sequence": 12,
+      "speaker": "D",
+      "text": "Uh since we do put the fashion in electronics, it is kind of important how our product looks. So I guess we can go ahead and go to the next. So what they want. Right now customers want fancy versus functional. Um basically about fifty eight percent of what they like of the product that they want, describing like the in order of how much they want, fifty eight per cent of the decision of what it should look like, fancy versus functional, and then it has to also be technologically innovative, and yet easy to use. So the customer basically is confused. They don't know exactly what they want. They want us to tell them."
+    },
+    {
+      "id": "2Z258C7HB9F9F",
+      "sequence": 13,
+      "speaker": "B",
+      "text": "They want everything, but simply. Okay."
+    },
+    {
+      "id": "0TQQCZBD69G4R",
+      "sequence": 14,
+      "speaker": "D",
+      "text": "Yes. Exactly. So we can go to next. Okay. So in Milan and Paris recently the trends have been showing that clothing, shoes and furniture are basically just covered with fruits and vegetable patterns. So I don't know if we want to go with that um and also the spongy feel is in in contrast to last year. I don't know really, I mean I guess the spongy could relate to the buttons if we want to rather than like a hard clicky button that you find on like some mobiles and stuff, you'd want like a softer touch. I mean do you guys know what I mean. Yeah."
+    },
+    {
+      "id": "1H8KB2DH5TM7Q",
+      "sequence": 15,
+      "speaker": "A",
+      "text": "Mm 'kay."
+    },
+    {
+      "id": "1PN7JTTC2V8ND",
+      "sequence": 16,
+      "speaker": "A",
+      "text": "Mm. Mm."
+    },
+    {
+      "id": "19RREFY3ZCB6Z",
+      "sequence": 17,
+      "speaker": "B",
+      "text": "Yeah th"
+    },
+    {
+      "id": "13QA4P4TYF7YE",
+      "sequence": 18,
+      "speaker": "A",
+      "text": "Right. Yes."
+    },
+    {
+      "id": "2YK41G885K2JE",
+      "sequence": 19,
+      "speaker": "D",
+      "text": "Um. But as for the fruits and vegetable patterns, I don't know if we really want to go with that, because it is just a trend, and our product we want to stay around for much longer than just a few months, because Yeah. I mean that could just be a Spring thing right now."
+    },
+    {
+      "id": "3HM5EP98NT8X0",
+      "sequence": 20,
+      "speaker": "A",
+      "text": "Right."
+    },
+    {
+      "id": "204BMMJ7Y91WD",
+      "sequence": 21,
+      "speaker": "B",
+      "text": "I I can"
+    },
+    {
+      "id": "2RFE8C9X0XA43",
+      "sequence": 22,
+      "speaker": "A",
+      "text": "Right. People don't buy a new remote every so often."
+    },
+    {
+      "id": "0G0PY0ZEGA4C0",
+      "sequence": 23,
+      "speaker": "B",
+      "text": "I can address some of that issue, I think, with uh my presentation."
+    },
+    {
+      "id": "1NZDFSZ4RXMJ1",
+      "sequence": 24,
+      "speaker": "D",
+      "text": "Okay. Awesome. Um so design preferences, um we need easy to read like large buttons, clearly labelled so that, I mean 'cause we talked about that being a problem. Um and then also buttons illuminating upon touch, you said that in your design, with the bulb. Um and that could also tie in with the colour scheme. Uh we need the Real Reaction logo and colour scheme obviously. That's one of our key goals, we wanna promote our product."
+    },
+    {
+      "id": "3Y5W0K41AW3M0",
+      "sequence": 25,
+      "speaker": "A",
+      "text": "Okay."
+    },
+    {
+      "id": "24CF1KKQJMZ5W",
+      "sequence": 26,
+      "speaker": "D",
+      "text": "And I was thinking about different types of designs and I came up with something. Actually right here. So what we could do is something like an old-fashioned telephone like this, where we put the buttons around, like we'd put a big on-off button or something else in the middle, I mean it could be the arrows or whatever for channel up and down, and then put the numbers around in like an old-fashioned dial shape. 'Cause then it'll appeal to older generation and like said retro's cool. So it's classically retro. So I mean that's just an idea if you guys like it. And, yep. And that's it."
+    },
+    {
+      "id": "1RSQH7DCTXGME",
+      "sequence": 27,
+      "speaker": "A",
+      "text": "Hmm."
+    },
+    {
+      "id": "0EBQ2W6TM8N1P",
+      "sequence": 28,
+      "speaker": "A",
+      "text": "Very good. I like it. Okay, ready for the next slide?"
+    },
+    {
+      "id": "2WNVBS5TZJXDJ",
+      "sequence": 29,
+      "speaker": "A",
+      "text": "Op mm 'kay."
+    },
+    {
+      "id": "1N000ZR59NHFE",
+      "sequence": 30,
+      "speaker": "B",
+      "text": "Okay."
+    },
+    {
+      "id": "12CX3D8XWJGHM",
+      "sequence": 31,
+      "speaker": "A",
+      "text": "Great. Great presentation."
+    },
+    {
+      "id": "1HBZK7Z8A25CW",
+      "sequence": 32,
+      "speaker": "A",
+      "text": "Ready?"
+    },
+    {
+      "id": "2EV8RKPG2MP2K",
+      "sequence": 33,
+      "speaker": "C",
+      "text": "Okay hang on."
+    },
+    {
+      "id": "0QV8X42TSQMSR",
+      "sequence": 34,
+      "speaker": "A",
+      "text": "'Kay."
+    },
+    {
+      "id": "15S7MQEH4YFSK",
+      "sequence": 35,
+      "speaker": "C",
+      "text": "See if it's there."
+    },
+    {
+      "id": "231M3RXFK0X98",
+      "sequence": 36,
+      "speaker": "A",
+      "text": "Which one is it?"
+    },
+    {
+      "id": "240RG6QW10J1Z",
+      "sequence": 37,
+      "speaker": "C",
+      "text": "I don't know. Hang on. Interface concepts, no?"
+    },
+    {
+      "id": "0KD6J3J37K8EB",
+      "sequence": 38,
+      "speaker": "A",
+      "text": "Interface concepts new."
+    },
+    {
+      "id": "21FG7F7B6GG8Z",
+      "sequence": 39,
+      "speaker": "C",
+      "text": "Either refresh it, or it sh Oh wait, maybe I didn't put it there. Hang on."
+    },
+    {
+      "id": "0V282JKNE5NX4",
+      "sequence": 40,
+      "speaker": "A",
+      "text": "Y"
+    },
+    {
+      "id": "1RTH2X39460ZN",
+      "sequence": 41,
+      "speaker": "A",
+      "text": "'Kay."
+    },
+    {
+      "id": "1XJ2NWPQA0K8F",
+      "sequence": 42,
+      "speaker": "B",
+      "text": "Mine will always read copy of something or other. I I copied mine before I sent it over."
+    },
+    {
+      "id": "2DAWVNFK0A7ZR",
+      "sequence": 43,
+      "speaker": "A",
+      "text": "Sorry?"
+    },
+    {
+      "id": "1QAE447Z6R7F5",
+      "sequence": 44,
+      "speaker": "A",
+      "text": "Oh okay."
+    },
+    {
+      "id": "1A0W8ZZFY65D0",
+      "sequence": 45,
+      "speaker": "C",
+      "text": "Sorry, hang on."
+    },
+    {
+      "id": "1ZNCT7DWWZ9EB",
+      "sequence": 46,
+      "speaker": "C",
+      "text": "Don't know."
+    },
+    {
+      "id": "2ER1TZ6D897GJ",
+      "sequence": 47,
+      "speaker": "A",
+      "text": "Oh there we go."
+    },
+    {
+      "id": "3HFWXNJRZ9VZY",
+      "sequence": 48,
+      "speaker": "C",
+      "text": "Okay."
+    },
+    {
+      "id": "20GT8F056S4FD",
+      "sequence": 49,
+      "speaker": "C",
+      "text": "Okay, um looking at the interface concept, it's gonna be mostly examples of possibilities of where we can go with this. Uh if you wanna start the next slide."
+    },
+    {
+      "id": "0ADX1NGQ6T62A",
+      "sequence": 50,
+      "speaker": "A",
+      "text": "Sure."
+    },
+    {
+      "id": "0JXR6MW96HKH4",
+      "sequence": 51,
+      "speaker": "C",
+      "text": "Um uh can't really see, but there's two possible ways, on the r left, if you see on th on the sides of of the remote, you have the sort of scroll down, so you have that option right there. And then also there's the idea of the base. That's sort of like an idea there. And then on the right, we have what's really big trend right now, it's the iPod. It's becoming really and so you have this sort of very very simplistic menu section uh with the round buttons, and it's sort of like you have the both kind of trendy and hip, but also very sleek and"
+    },
+    {
+      "id": "2FYZS75Q7NP0X",
+      "sequence": 52,
+      "speaker": "C",
+      "text": "um and very simple, but technologically advanced. So if you wanted to do that th if we could find a way of sort of like using that idea in a remote control then sort of"
+    },
+    {
+      "id": "0FW7XZ86EG5NY",
+      "sequence": 53,
+      "speaker": "C",
+      "text": "look into it, but Anyway, next."
+    },
+    {
+      "id": "1WM3BRE39M50K",
+      "sequence": 54,
+      "speaker": "A",
+      "text": "Mm 'kay."
+    },
+    {
+      "id": "0NFK06ZEV20V2",
+      "sequence": 55,
+      "speaker": "C",
+      "text": "Um there's the idea of like being able to do it by feel as well as by um by sight. You'd you know you're in the dark, you don't wanna be looking at the remote control. And the picture particularly is pointing out if you look at the top volume button it's a V_, and so yo you're kind of feeling a V_ like volume up. What it really is is a V_ and what it you think it is is down, because the down arrow. And so it's like a sort of a criticism you'd probably turn that o the other way up."
+    },
+    {
+      "id": "3A1D5JZDN5Y6D",
+      "sequence": 56,
+      "speaker": "A",
+      "text": "Mm."
+    },
+    {
+      "id": "1PKMJ42X4FHDH",
+      "sequence": 57,
+      "speaker": "C",
+      "text": "Um but then you have you could either do it by raised type, which could be you know, iffy, um sort of old-fashioned in a way. Either that or just have it by shape, for example you have a specific triangular shape that you know you're looking at the up and down arrow. And then the round ones you sort of feel by, you know, that's the second one down, that sort of thing. So it's sort of looking into how we wanted t to do it by feel. Okay."
+    },
+    {
+      "id": "1682Y3EYBTKRM",
+      "sequence": 58,
+      "speaker": "A",
+      "text": "Mm."
+    },
+    {
+      "id": "06VTHVHPAXTVE",
+      "sequence": 59,
+      "speaker": "A",
+      "text": "Okay."
+    },
+    {
+      "id": "0FZSKZT46R72R",
+      "sequence": 60,
+      "speaker": "C",
+      "text": "Um this is sort of an example of going for a s certain demographic. Um this is particularly geared towards children. Um it's very cute, and we could probably change it to yellow, bright yellow for like a the for the company logo. Um and you have the shapes and it's very simplistic and friendly looking. Um and then the other thing that it would be able to do is just to pro be ab you program certain"
+    },
+    {
+      "id": "0AK9KHG8SCXXZ",
+      "sequence": 61,
+      "speaker": "D",
+      "text": "That's cute."
+    },
+    {
+      "id": "2HSTWVESX9ZB9",
+      "sequence": 62,
+      "speaker": "C",
+      "text": "channels that only these children would watch, so it's like they ch watch, you know, the C_ Beebies or something like that,"
+    },
+    {
+      "id": "128AWY3KVJ7EY",
+      "sequence": 63,
+      "speaker": "C",
+      "text": "uh keep them away from other channels."
+    },
+    {
+      "id": "3RESXAZS7J9VA",
+      "sequence": 64,
+      "speaker": "C",
+      "text": "So that's like another ar Um, I mean, these are three examples sort of looking at it. You have the wider section for the main controls there. Uh you could see how many buttons there are. And then on the left you have an example of the round buttons, and a simpler design. On the bottom we probably wouldn't need that, because it's more for like a D_V_D_ function which we are not gonna be using. Um."
+    },
+    {
+      "id": "2A7JTAR9MFJ7R",
+      "sequence": 65,
+      "speaker": "A",
+      "text": "Okay."
+    },
+    {
+      "id": "1RJ8DN765EECN",
+      "sequence": 66,
+      "speaker": "C",
+      "text": "So again it's sort of like just give you ideas and then down at the bottom you have the logos and that's where you could put the R_R_, Real Reaction."
+    },
+    {
+      "id": "08GPT1QECF0Q4",
+      "sequence": 67,
+      "speaker": "A",
+      "text": "'Kay."
+    },
+    {
+      "id": "2XNAGZXM9QG94",
+      "sequence": 68,
+      "speaker": "C",
+      "text": "And then finally these are like the sort of same examples, but also some more, just possibilities that we could go with. None of them I'm particularly keen on by the way."
+    },
+    {
+      "id": "3XRXGXZWXVFBP",
+      "sequence": 69,
+      "speaker": "D",
+      "text": "Yeah."
+    },
+    {
+      "id": "1TT1EJQCVX3V0",
+      "sequence": 70,
+      "speaker": "B",
+      "text": "Hmm."
+    },
+    {
+      "id": "142T0QQMGD6QS",
+      "sequence": 71,
+      "speaker": "A",
+      "text": "No."
+    },
+    {
+      "id": "17AZNZQE2PP5Y",
+      "sequence": 72,
+      "speaker": "C",
+      "text": "But it's sort of like just taking aspects out of that and saying, well out of this one we like, you know the round section of um, b or we'd like the the button size on this."
+    },
+    {
+      "id": "35PNSWC764P8P",
+      "sequence": 73,
+      "speaker": "A",
+      "text": "Mm. Or I like, you know, the black finish or the silver finish or whatever."
+    },
+    {
+      "id": "2H91PV421B1DS",
+      "sequence": 74,
+      "speaker": "C",
+      "text": "Right."
+    },
+    {
+      "id": "0RYAW4ECGFAWM",
+      "sequence": 75,
+      "speaker": "D",
+      "text": "I have four of those remotes."
+    },
+    {
+      "id": "01R6NCRTTJ2SC",
+      "sequence": 76,
+      "speaker": "A",
+      "text": "Good lord. Okay. Ready? Oh, yeah. Okay."
+    },
+    {
+      "id": "0B9KMMAAH9EJP",
+      "sequence": 77,
+      "speaker": "C",
+      "text": "That's it."
+    },
+    {
+      "id": "25C8QV6F9Z2DD",
+      "sequence": 78,
+      "speaker": "A",
+      "text": "Great job."
+    },
+    {
+      "id": "3NNFPJWSE95BJ",
+      "sequence": 79,
+      "speaker": "B",
+      "text": "Okay, my turn."
+    },
+    {
+      "id": "0W14QY7QBEWGN",
+      "sequence": 80,
+      "speaker": "D",
+      "text": "Okay."
+    },
+    {
+      "id": "0313E4KNPF9NF",
+      "sequence": 81,
+      "speaker": "A",
+      "text": "Okay."
+    },
+    {
+      "id": "2ZRN4M8KSZ13F",
+      "sequence": 82,
+      "speaker": "B",
+      "text": "Whoo."
+    },
+    {
+      "id": "0H41GWD491H4H",
+      "sequence": 83,
+      "speaker": "A",
+      "text": "What's the title?"
+    },
+    {
+      "id": "3PK3Y1HHBDQ6S",
+      "sequence": 84,
+      "speaker": "B",
+      "text": "It'll be copy of component design."
+    },
+    {
+      "id": "3PC793K6PSMDH",
+      "sequence": 85,
+      "speaker": "A",
+      "text": "Got it."
+    },
+    {
+      "id": "2XNY4S9YWPGHH",
+      "sequence": 86,
+      "speaker": "B",
+      "text": "Yeah. Th that looks like it."
+    },
+    {
+      "id": "2ZA6ENJMKS10F",
+      "sequence": 87,
+      "speaker": "B",
+      "text": "'Kay. So basic remote operation runs as follows, press button makes connection with the power source and the rest of the circuit, chip senses the connection, chip produces a morse code infra-red signal, specific to that button. So you press the button, it produces uh a signal that's encoded specifically for that button. Transistors amplify that signal and it goes to the T_V_'s centre, which interprets the signal response accordingly, changes channel etcetera. So that being said Next slide, please."
+    },
+    {
+      "id": "3NQBH1TBF1TQB",
+      "sequence": 88,
+      "speaker": "B",
+      "text": "Findings oh which were the required materials for the basic internal construction, so all the really simplistic functions that we just discussed, we need rubber for buttons, aluminium for battery y contacts, integrated circuit which consists of a diode, transistor, resonator, resistors, and a capacitator, all those basic things that make a circuit function. Um fibreglass and thin copper wire to create the actual circuit board itself."
+    },
+    {
+      "id": "2HDT127T1BR9F",
+      "sequence": 89,
+      "speaker": "B",
+      "text": "An L_E_D_, which is a light emitting diode, um contact discs for the buttons, plastic for the casing, and a power-source, whatever power-source we've actually determined we want. Next slide, please. Thank you. Uh personal preferences, uh to save money for the components, the remote should be mass-produced and basic materials should be bought en masse. Um if we find another company who can produce the required chips, casing, L_E_D_, any additional materials we decide we require at a less expensive rate than we ourselves are producing, we should go for it."
+    },
+    {
+      "id": "135ES76JY2HE7",
+      "sequence": 90,
+      "speaker": "B",
+      "text": "Next slide, please. Um just talking to the um manufacturing division. They suggested power options, solar cells, hand dynamo, and kinetic power, so you shake it and it increases the power. Um I'm not sure how the hand dynamo works, they have yet to get back to me on that. So next slide, please. Suggested casing options. Okay. We can offer options for casing such as straight, curved, double-curved, you know, very specific to the customer. Options for materials, plastic, rubber, titanium, wood. I don't think anyone's gonna go for a wood one, because splinters"
+    },
+    {
+      "id": "2E61M69D1BRVT",
+      "sequence": 91,
+      "speaker": "A",
+      "text": "Hmm."
+    },
+    {
+      "id": "3QC2N8S5BXA69",
+      "sequence": 92,
+      "speaker": "A",
+      "text": "Interesting."
+    },
+    {
+      "id": "3ZQ4D56XXX9K6",
+      "sequence": 93,
+      "speaker": "D",
+      "text": "That would be amazing, though, yeah. No, splinters would"
+    },
+    {
+      "id": "322744FQ64AM7",
+      "sequence": 94,
+      "speaker": "B",
+      "text": "Yeah. Um certain restrictions do apply here though. Uh latex, you can't do solar power with a latex one. So, if they want some a soft squishy rubber, they can't have the solar powered option. Double-curved, you can't do titanium. Um that would be two curvatures, so it would actually, if you the shape of your hand, you curve here and you curve here, so you could have two curves that match the shape of your hand to make it more comfortable to hold. Now if you wanted that, you can't do titanium. And uh so you functions what for the buttons, scrolling function could be very beneficial to us instead of actual buttons themselves. I think I have one more slide. No, I didn't."
+    },
+    {
+      "id": "3F85NESHFC02M",
+      "sequence": 95,
+      "speaker": "D",
+      "text": "What is that?"
+    },
+    {
+      "id": "3TBWFCVXRBNPW",
+      "sequence": 96,
+      "speaker": "A",
+      "text": "Mm."
+    },
+    {
+      "id": "3TVD6NXR7NQQH",
+      "sequence": 97,
+      "speaker": "D",
+      "text": "Mm."
+    },
+    {
+      "id": "0WZ9VCQZ4FZZK",
+      "sequence": 98,
+      "speaker": "C",
+      "text": "Right."
+    },
+    {
+      "id": "14WTP479DS2QC",
+      "sequence": 99,
+      "speaker": "A",
+      "text": "'Kay."
+    },
+    {
+      "id": "0M6PNHF4CKMBC",
+      "sequence": 100,
+      "speaker": "A",
+      "text": "No, okay."
+    },
+    {
+      "id": "0T9ETZVE5MKSH",
+      "sequence": 101,
+      "speaker": "B",
+      "text": "Um the manufacturing division also has said that um they have several types of chips and they've just developed a sample sensor or sample speaker chip, which we could utilise. Um push button requires a simple chip and scroll requires more complicated chip. So depends on what we decide we wanna do. In addition to that if we're offering all those different options to the customer for producing their remote, we're going to have to have multiples of each type, like a double-curved in rubber, um you know, each option should have a certain select number produced with all those options. So we'll have to mix it up, make sure we produce enough of everyone. But that could also drive up the price of the actual remote itself if they know that we only produced five thousand, you know, double-curved wooden remotes."
+    },
+    {
+      "id": "2NRXX00BM8SP2",
+      "sequence": 102,
+      "speaker": "A",
+      "text": "Mm."
+    },
+    {
+      "id": "2B4NA8ZMS5QZV",
+      "sequence": 103,
+      "speaker": "D",
+      "text": "Right."
+    },
+    {
+      "id": "2V9WVDA27YG1M",
+      "sequence": 104,
+      "speaker": "A",
+      "text": "Hmm. Okay. Alright, well thank you for those informative presentations. Let's go back to um Now we have to make some decisions."
+    },
+    {
+      "id": "16PYM86NW7SN7",
+      "sequence": 105,
+      "speaker": "D",
+      "text": "Okay."
+    },
+    {
+      "id": "3J8DPKXW5TMGW",
+      "sequence": 106,
+      "speaker": "B",
+      "text": "And that's all I got."
+    },
+    {
+      "id": "1SQY81Q8M7JF0",
+      "sequence": 107,
+      "speaker": "A",
+      "text": "Where were we?"
+    },
+    {
+      "id": "294X1RE5E38VM",
+      "sequence": 108,
+      "speaker": "C",
+      "text": "Let me just add one more thing that I couldn't say before, and that's just that there's the new technology that they've developed on the voice recognition."
+    },
+    {
+      "id": "050WNAFC2TXSS",
+      "sequence": 109,
+      "speaker": "A",
+      "text": "Sure."
+    },
+    {
+      "id": "12VMXGST4K2JM",
+      "sequence": 110,
+      "speaker": "C",
+      "text": "Um."
+    },
+    {
+      "id": "0RQHF3W9QZP1S",
+      "sequence": 111,
+      "speaker": "D",
+      "text": "Oh this the thing we were talking about earlier."
+    },
+    {
+      "id": "0C2Z6Y3NWW1C1",
+      "sequence": 112,
+      "speaker": "C",
+      "text": "Right except that it's sort of odd, and I'm no not exactly sure why they are explaining it in the way they are, um there's a sample sensor and there's a sample speaker unit for So, you would say like, good morning, coffeemaker, and it would respond, good morning, Jill, but"
+    },
+    {
+      "id": "32MVTBF8Z0QQT",
+      "sequence": 113,
+      "speaker": "C",
+      "text": "I'm not sure exactly how it's gonna work, 'cause do you programme do we program the responses and the questions. So does that mean that the user then has to ask the specific question, and can't change it in order for it to be recognised, or can it be altered in a certain way, or does the actually user program it, to say a channel means this."
+    },
+    {
+      "id": "0ZWK3JAZBNC4X",
+      "sequence": 114,
+      "speaker": "A",
+      "text": "Mm."
+    },
+    {
+      "id": "0KZKMEYS4NJB8",
+      "sequence": 115,
+      "speaker": "A",
+      "text": "Right. Right."
+    },
+    {
+      "id": "16XK3HK1PJ35Q",
+      "sequence": 116,
+      "speaker": "D",
+      "text": "Yeah, like using the menu to be like, enter your name into the screen like on the menu options. So that way the remote reads it."
+    },
+    {
+      "id": "2286RZVZMM167",
+      "sequence": 117,
+      "speaker": "C",
+      "text": "Right, so it's got like a limited memory and programme it. So it's sort of iffy, but that's kind of what you'd say."
+    },
+    {
+      "id": "31QMJ4XSBY5VE",
+      "sequence": 118,
+      "speaker": "A",
+      "text": "Mm."
+    },
+    {
+      "id": "0N6Z5HE7DFBAH",
+      "sequence": 119,
+      "speaker": "D",
+      "text": "I feel like voice recognition would be,"
+    },
+    {
+      "id": "13H1CHC8QTAAW",
+      "sequence": 120,
+      "speaker": "D",
+      "text": "I don't know, w it would be too hard to really I mean we could do it, but"
+    },
+    {
+      "id": "3CAB3E6R3WQJY",
+      "sequence": 121,
+      "speaker": "A",
+      "text": "Hmm."
+    },
+    {
+      "id": "0TX468F60010C",
+      "sequence": 122,
+      "speaker": "A",
+      "text": "Programme."
+    },
+    {
+      "id": "3GDEKP78M9TQB",
+      "sequence": 123,
+      "speaker": "A",
+      "text": "If it's within our price to get that kind of chip that would, you know, technology"
+    },
+    {
+      "id": "3M81HJEECHJ0H",
+      "sequence": 124,
+      "speaker": "D",
+      "text": "Technology."
+    },
+    {
+      "id": "3JPC6MA4PRR3N",
+      "sequence": 125,
+      "speaker": "B",
+      "text": "Well, we are making the chip. So, I mean"
+    },
+    {
+      "id": "2EXDKCD8K1ERR",
+      "sequence": 126,
+      "speaker": "A",
+      "text": "Hmm."
+    },
+    {
+      "id": "2ZB6HS87BA9YA",
+      "sequence": 127,
+      "speaker": "B",
+      "text": "But, I guess, we have to look at w what our production cost is for the chip itself anyway. Yeah."
+    },
+    {
+      "id": "2SM8HCEMW484G",
+      "sequence": 128,
+      "speaker": "D",
+      "text": "And it is a growing trend, the higher technological, like"
+    },
+    {
+      "id": "3106Y3ZZDZVRY",
+      "sequence": 129,
+      "speaker": "A",
+      "text": "Mm."
+    },
+    {
+      "id": "0CG9F5TFA8GXE",
+      "sequence": 130,
+      "speaker": "D",
+      "text": "the, I mean just like the more advanced it is,"
+    },
+    {
+      "id": "2P9T9VSC06QW1",
+      "sequence": 131,
+      "speaker": "D",
+      "text": "the better it'll sell."
+    },
+    {
+      "id": "0AWRYWA706GB6",
+      "sequence": 132,
+      "speaker": "B",
+      "text": "Yeah."
+    },
+    {
+      "id": "3A3HM91PR6HM3",
+      "sequence": 133,
+      "speaker": "B",
+      "text": "I I thought offering some of those options for different materials that it could be made of different, you know I think we'd have to decide on the power options, maybe. So that we could reduce cost. Yeah."
+    },
+    {
+      "id": "16B6NKQFYC86K",
+      "sequence": 134,
+      "speaker": "A",
+      "text": "Hmm."
+    },
+    {
+      "id": "1EA0H00AHRJK0",
+      "sequence": 135,
+      "speaker": "D",
+      "text": "Yeah, 'cause we need to know how big it's gonna be and how heavy."
+    },
+    {
+      "id": "1XK7F92E5J9RZ",
+      "sequence": 136,
+      "speaker": "A",
+      "text": "Okay, that kind of brings us to this, let's let's see if we can decide what kind of energy source we want to have first and foremost. Um."
+    },
+    {
+      "id": "37QN8JYMZN9AC",
+      "sequence": 137,
+      "speaker": "B",
+      "text": "Okay."
+    },
+    {
+      "id": "1E9KZJ3XVQ13Q",
+      "sequence": 138,
+      "speaker": "A",
+      "text": "Do we wanna go for batteries or a stand like the one that we saw illustrated earlier?"
+    },
+    {
+      "id": "2VMXVRD3R6NSE",
+      "sequence": 139,
+      "speaker": "D",
+      "text": "Oh the base, yeah."
+    },
+    {
+      "id": "142NAKQHGSJYQ",
+      "sequence": 140,
+      "speaker": "A",
+      "text": "The base, the charging base with rechargeable batteries?"
+    },
+    {
+      "id": "2Q7N6RTV6TG40",
+      "sequence": 141,
+      "speaker": "C",
+      "text": "I always feel like first I wanna know what it looks like, before 'Cause if it's something really really small, then it's sort of harder to imagine a base for it, that was p quite a s substantial size sort of standing up"
+    },
+    {
+      "id": "01VTDZ0A1FFPH",
+      "sequence": 142,
+      "speaker": "B",
+      "text": "I think the p"
+    },
+    {
+      "id": "3XR671QE6WVM0",
+      "sequence": 143,
+      "speaker": "A",
+      "text": "Hmm."
+    },
+    {
+      "id": "03DQHH45355AA",
+      "sequence": 144,
+      "speaker": "D",
+      "text": "W"
+    },
+    {
+      "id": "3VYPDYX724NT0",
+      "sequence": 145,
+      "speaker": "A",
+      "text": "Yeah, and we don't have multiple things that it has to control, it just has to control the T_V_. It's not gonna be a huge universal remote."
+    },
+    {
+      "id": "3144MVGY2SH2Z",
+      "sequence": 146,
+      "speaker": "C",
+      "text": "Right."
+    },
+    {
+      "id": "2A69NXR3Y48YG",
+      "sequence": 147,
+      "speaker": "D",
+      "text": "We need to decide, well so we can figure how big it's gonna be, like exactly what buttons we want and exactly"
+    },
+    {
+      "id": "03K6H1VFCK9Q9",
+      "sequence": 148,
+      "speaker": "A",
+      "text": "What size battery and"
+    },
+    {
+      "id": "2PZM1661PF4Y7",
+      "sequence": 149,
+      "speaker": "C",
+      "text": "Well, the other thing is like even if it's got a few buttons, so we want it to be bigger than this, 'cause it still fits in your hand, so you still wanted something that's comfortable and substantial, but not necessarily full of buttons."
+    },
+    {
+      "id": "1D9WYA57N35QG",
+      "sequence": 150,
+      "speaker": "D",
+      "text": "It could be like this. Yes. I'd, well uh"
+    },
+    {
+      "id": "2AYVXNWBDN2NF",
+      "sequence": 151,
+      "speaker": "D",
+      "text": "This one is really comfortable, like I like the sides whatever, because"
+    },
+    {
+      "id": "0X5RXAX75HYDT",
+      "sequence": 152,
+      "speaker": "C",
+      "text": "Are you gonna lose it easier?"
+    },
+    {
+      "id": "3PM222BKCBXNP",
+      "sequence": 153,
+      "speaker": "D",
+      "text": "But if we have the um, the locator, then we don't have to worry about that."
+    },
+    {
+      "id": "0DRBVSET2VM2H",
+      "sequence": 154,
+      "speaker": "B",
+      "text": "That's true."
+    },
+    {
+      "id": "3GHTXB9S72B8W",
+      "sequence": 155,
+      "speaker": "D",
+      "text": "So we can make it small if we have a l locating device."
+    },
+    {
+      "id": "1B1C0W6A9BJ3J",
+      "sequence": 156,
+      "speaker": "B",
+      "text": "If we do a voice-activated locator, though, we're gonna be looking at a more substantial chip. So"
+    },
+    {
+      "id": "1ZWYASQN3D4FK",
+      "sequence": 157,
+      "speaker": "C",
+      "text": "Yeah."
+    },
+    {
+      "id": "33EBS3CWHSBT8",
+      "sequence": 158,
+      "speaker": "C",
+      "text": "So i That's the other thing, it's like"
+    },
+    {
+      "id": "2B4NB3KZ8SXD8",
+      "sequence": 159,
+      "speaker": "D",
+      "text": "Hmm."
+    },
+    {
+      "id": "1QYVVW10XF9FF",
+      "sequence": 160,
+      "speaker": "C",
+      "text": "You know"
+    },
+    {
+      "id": "2WG3DWTPY0QKP",
+      "sequence": 161,
+      "speaker": "C",
+      "text": "Are we gonna have certain chips that are gonna require bigger size period?"
+    },
+    {
+      "id": "2DFQNWQ9SXD0M",
+      "sequence": 162,
+      "speaker": "D",
+      "text": "Two double A_s,"
+    },
+    {
+      "id": "2QY0PY7BS1GH6",
+      "sequence": 163,
+      "speaker": "D",
+      "text": "for this size."
+    },
+    {
+      "id": "3JZE8JP64KD2Q",
+      "sequence": 164,
+      "speaker": "C",
+      "text": "But like, you know, if we get more complicated then it's gonna v be have to be bigger to just accommodate the chip size."
+    },
+    {
+      "id": "1N5VX5TW5R3JE",
+      "sequence": 165,
+      "speaker": "D",
+      "text": "Right."
+    },
+    {
+      "id": "0MPNPB6M7E52N",
+      "sequence": 166,
+      "speaker": "B",
+      "text": "Honestly, I think the customer would be kind of irritated by the fact that it has a base if we did do a nice small, compact"
+    },
+    {
+      "id": "1GJQ2H8NHHPC2",
+      "sequence": 167,
+      "speaker": "A",
+      "text": "Right. I agree, it's either gonna be bigger with a base or smaller with just"
+    },
+    {
+      "id": "0XVH0EJMDT695",
+      "sequence": 168,
+      "speaker": "D",
+      "text": "Yeah."
+    },
+    {
+      "id": "2NKSRJ9HV0QPR",
+      "sequence": 169,
+      "speaker": "C",
+      "text": "So we sh"
+    },
+    {
+      "id": "1P64VE41S54DG",
+      "sequence": 170,
+      "speaker": "D",
+      "text": "Smaller, without Yeah."
+    },
+    {
+      "id": "35WT3R6C0P0Q4",
+      "sequence": 171,
+      "speaker": "A",
+      "text": "A battery like this guy. Alright, so what direction do you want to go in? You wanna vote?"
+    },
+    {
+      "id": "03FV5QTT7DAGN",
+      "sequence": 172,
+      "speaker": "C",
+      "text": "Yeah."
+    },
+    {
+      "id": "32H2MQ4JEQF47",
+      "sequence": 173,
+      "speaker": "B",
+      "text": "Mm yeah."
+    },
+    {
+      "id": "3RP114CJ03D75",
+      "sequence": 174,
+      "speaker": "D",
+      "text": "I think if we had a a locating device with the small one, I think that seems way more advanced."
+    },
+    {
+      "id": "36QDNZW67ZFT4",
+      "sequence": 175,
+      "speaker": "A",
+      "text": "I'm kind of I'm kind of leaning in the direction of this kind of"
+    },
+    {
+      "id": "3YZPD52J7ZE83",
+      "sequence": 176,
+      "speaker": "B",
+      "text": "Yeah."
+    },
+    {
+      "id": "1HAYC3QQMKKF0",
+      "sequence": 177,
+      "speaker": "C",
+      "text": "I'm a away from"
+    },
+    {
+      "id": "0N01JJ9H96C88",
+      "sequence": 178,
+      "speaker": "C",
+      "text": "the base. Yeah."
+    },
+    {
+      "id": "2ZZRZD50XMXTW",
+      "sequence": 179,
+      "speaker": "A",
+      "text": "bigger and the base. That just seems so clunky and"
+    },
+    {
+      "id": "045A5VTZDWCCJ",
+      "sequence": 180,
+      "speaker": "D",
+      "text": "Yeah."
+    },
+    {
+      "id": "3K2NV6SCJDR1Y",
+      "sequence": 181,
+      "speaker": "B",
+      "text": "'Kay so"
+    },
+    {
+      "id": "2ZCW72AA8K3C0",
+      "sequence": 182,
+      "speaker": "D",
+      "text": "Yeah, because I mean if even looking at cellphones right now, those trends the smaller the hotter it is, yeah"
+    },
+    {
+      "id": "18MVTJZGM4V5J",
+      "sequence": 183,
+      "speaker": "C",
+      "text": "Smaller and smaller, yeah, yeah, yeah."
+    },
+    {
+      "id": "0PSXDR62A11Y7",
+      "sequence": 184,
+      "speaker": "A",
+      "text": "Okay."
+    },
+    {
+      "id": "22DHD2N9Z8E9P",
+      "sequence": 185,
+      "speaker": "B",
+      "text": "The only problem with that is if you forget to take it out of your pocket and it goes in wash."
+    },
+    {
+      "id": "2WWKZKWDH5EZX",
+      "sequence": 186,
+      "speaker": "D",
+      "text": "Oh."
+    },
+    {
+      "id": "2XRHN65QMR9PM",
+      "sequence": 187,
+      "speaker": "C",
+      "text": "You're kidding."
+    },
+    {
+      "id": "0SEFT9VVYSHAY",
+      "sequence": 188,
+      "speaker": "B",
+      "text": "You know it happens. I've had three watches go that way too."
+    },
+    {
+      "id": "0ES7BZSVA7XBR",
+      "sequence": 189,
+      "speaker": "A",
+      "text": "Hmm."
+    },
+    {
+      "id": "2Q66KAYG2RPBA",
+      "sequence": 190,
+      "speaker": "D",
+      "text": "Yeah."
+    },
+    {
+      "id": "3HKJYC4YDHEVQ",
+      "sequence": 191,
+      "speaker": "C",
+      "text": "Oh watches I've but I've never washed a cell phone."
+    },
+    {
+      "id": "1G4PSQ1J3QTRM",
+      "sequence": 192,
+      "speaker": "D",
+      "text": "Ouch."
+    },
+    {
+      "id": "220KV3FMBX2M1",
+      "sequence": 193,
+      "speaker": "D",
+      "text": "A phone, whoa, that would wow, that would hurt."
+    },
+    {
+      "id": "2CSH3EJ3YJ5EV",
+      "sequence": 194,
+      "speaker": "A",
+      "text": "Okay, so what kind of material do we want to be made out of?"
+    },
+    {
+      "id": "3TK7HSB1FF65G",
+      "sequence": 195,
+      "speaker": "B",
+      "text": "Pieces everywhere."
+    },
+    {
+      "id": "0VV33X4CX45WG",
+      "sequence": 196,
+      "speaker": "B",
+      "text": "Well, we have lots of options. I don't think wood is a viable option."
+    },
+    {
+      "id": "2ZBK9JYCYFDD9",
+      "sequence": 197,
+      "speaker": "D",
+      "text": "Yeah wood."
+    },
+    {
+      "id": "1BWPAQ94KBZHW",
+      "sequence": 198,
+      "speaker": "A",
+      "text": "No. Oh what did you Oh sorry, go ahead."
+    },
+    {
+      "id": "3KYNCT5TEFVJF",
+      "sequence": 199,
+      "speaker": "C",
+      "text": "Well, titanium s I was saying that titanium, if we're being restricted then"
+    },
+    {
+      "id": "17YF9WHBT13J8",
+      "sequence": 200,
+      "speaker": "C",
+      "text": "I would probably lean away from that."
+    },
+    {
+      "id": "2KYF7B12F1P2Z",
+      "sequence": 201,
+      "speaker": "D",
+      "text": "Yeah, 'cause if it's gonna cost us more to produce a chip, titanium will be more expensive."
+    },
+    {
+      "id": "2FG7MV982XP63",
+      "sequence": 202,
+      "speaker": "A",
+      "text": "Right. What would you recommend?"
+    },
+    {
+      "id": "0HXNGRCZZKBZT",
+      "sequence": 203,
+      "speaker": "B",
+      "text": "However, well, we only wanna sell it for twenty five Euro right? 'Cause I was thinking if we wanted to get the high in market then you could produce a few in titanium, make them a rarity so to speak."
+    },
+    {
+      "id": "0EC0PX4RMFPAK",
+      "sequence": 204,
+      "speaker": "D",
+      "text": "Yeah."
+    },
+    {
+      "id": "21MZ27GD1YCVF",
+      "sequence": 205,
+      "speaker": "C",
+      "text": "Yeah."
+    },
+    {
+      "id": "3681VV1EJB5V5",
+      "sequence": 206,
+      "speaker": "C",
+      "text": "That'll Yeah, exactly."
+    },
+    {
+      "id": "0DA1A539TRA1H",
+      "sequence": 207,
+      "speaker": "A",
+      "text": "Mm."
+    },
+    {
+      "id": "3X3VRTA6SYVDQ",
+      "sequence": 208,
+      "speaker": "C",
+      "text": "The selling point, yeah."
+    },
+    {
+      "id": "32R1KK12QSCH3",
+      "sequence": 209,
+      "speaker": "D",
+      "text": "We could do that, because all our research shows that people are definitely willing to spend more if"
+    },
+    {
+      "id": "3DZ39XKN5JGQD",
+      "sequence": 210,
+      "speaker": "C",
+      "text": "Are we restricted by this?"
+    },
+    {
+      "id": "3E6JDDDW88P94",
+      "sequence": 211,
+      "speaker": "B",
+      "text": "Yeah."
+    },
+    {
+      "id": "3R7DVSR8DWT9S",
+      "sequence": 212,
+      "speaker": "B",
+      "text": "Well the original"
+    },
+    {
+      "id": "18X4CA573G21F",
+      "sequence": 213,
+      "speaker": "A",
+      "text": "I I think we should just focus on one design and one concept right now.I'm not sure that we'll have the time and money to produce a whole array of"
+    },
+    {
+      "id": "322XHMRDATJB5",
+      "sequence": 214,
+      "speaker": "C",
+      "text": "Twenty five Euros"
+    },
+    {
+      "id": "24SJTPNJX1E5Y",
+      "sequence": 215,
+      "speaker": "B",
+      "text": "Okay."
+    },
+    {
+      "id": "3QZ94WYWNXA0C",
+      "sequence": 216,
+      "speaker": "A",
+      "text": "remotes. If this was a successful remote, we might then produce a higher end version of it, I think."
+    },
+    {
+      "id": "1T6N39YVY6PTM",
+      "sequence": 217,
+      "speaker": "B",
+      "text": "Yeah. Good plan."
+    },
+    {
+      "id": "2EEDJJCBVGDKS",
+      "sequence": 218,
+      "speaker": "D",
+      "text": "Good plan."
+    },
+    {
+      "id": "0A2TFKYV8HKXV",
+      "sequence": 219,
+      "speaker": "A",
+      "text": "Okay, so we wanna go for plastic, or what would you recommend for materials?"
+    },
+    {
+      "id": "1XN83F2Y1P03G",
+      "sequence": 220,
+      "speaker": "B",
+      "text": "Honestly I'd recommend like um uh since we're going with batteries instead of solar power, I'd recommend maybe a uh soft like latex, because we could produce, you know how cellphones have those overlays that you can change the colour. We could do uh one that fits in with the trends of the year so, because this year is all fruit, God only knows why, um we could do f a cherry cover for this year and then i if next year is stripes or solids, you know"
+    },
+    {
+      "id": "1CSRJ0MH9E9AZ",
+      "sequence": 221,
+      "speaker": "A",
+      "text": "Hmm."
+    },
+    {
+      "id": "0PQG11C0NSRWG",
+      "sequence": 222,
+      "speaker": "A",
+      "text": "Mm-hmm."
+    },
+    {
+      "id": "32ZBE9BN8F6J7",
+      "sequence": 223,
+      "speaker": "D",
+      "text": "Oh."
+    },
+    {
+      "id": "3CNHA3N20JKQY",
+      "sequence": 224,
+      "speaker": "A",
+      "text": "Mm."
+    },
+    {
+      "id": "021QPD3TT8SJY",
+      "sequence": 225,
+      "speaker": "D",
+      "text": "Yeah, who knows."
+    },
+    {
+      "id": "3HJQXXGH3GPN5",
+      "sequence": 226,
+      "speaker": "C",
+      "text": "So you're talking about like when it leaves our salesroom then it's all gonna be cherry-coloured or is it gonna be the kinda thing where people come back and swap it?"
+    },
+    {
+      "id": "36B8QJ0TE4ZTJ",
+      "sequence": 227,
+      "speaker": "A",
+      "text": "Okay."
+    },
+    {
+      "id": "3FJVSH47NNGQV",
+      "sequence": 228,
+      "speaker": "D",
+      "text": "O or we could like take off this."
+    },
+    {
+      "id": "1S5D44PY8AFYZ",
+      "sequence": 229,
+      "speaker": "A",
+      "text": "They could buy cases, maybe,"
+    },
+    {
+      "id": "3J5NQTVY76F2E",
+      "sequence": 230,
+      "speaker": "B",
+      "text": "They could come back. And buy the extra case. So we could do like a b a hard base plastic, and then we could give two latex covers to start."
+    },
+    {
+      "id": "2T77R9XFJMP86",
+      "sequence": 231,
+      "speaker": "C",
+      "text": "Okay."
+    },
+    {
+      "id": "1S0AKW7C9YMS3",
+      "sequence": 232,
+      "speaker": "A",
+      "text": "if they wanted. I think it's good to sell a basic thing and then sell"
+    },
+    {
+      "id": "2PWQFSP877S2C",
+      "sequence": 233,
+      "speaker": "A",
+      "text": "options."
+    },
+    {
+      "id": "2BQVTC26Q2V7B",
+      "sequence": 234,
+      "speaker": "D",
+      "text": "Yeah."
+    },
+    {
+      "id": "1P6ZQT2SEABBN",
+      "sequence": 235,
+      "speaker": "C",
+      "text": "The what the top face, right?"
+    },
+    {
+      "id": "3A4HC1NTM87KB",
+      "sequence": 236,
+      "speaker": "D",
+      "text": "Yeah."
+    },
+    {
+      "id": "0MMA1MYAZ1VFG",
+      "sequence": 237,
+      "speaker": "A",
+      "text": "Okay. Okay."
+    },
+    {
+      "id": "04XVWNK9SV4KG",
+      "sequence": 238,
+      "speaker": "D",
+      "text": "Yeah, because the soft latex definitely is squishy. That's in. Well I mean squishier than like, yeah, just a hard plastic."
+    },
+    {
+      "id": "3ZTK9FGVFQTNC",
+      "sequence": 239,
+      "speaker": "A",
+      "text": "Right. Right."
+    },
+    {
+      "id": "0M65YSP1K6H9P",
+      "sequence": 240,
+      "speaker": "A",
+      "text": "Okay, and what kind of chip would we need for this guy?"
+    },
+    {
+      "id": "3AR9790KFGW93",
+      "sequence": 241,
+      "speaker": "B",
+      "text": "How complicated Are we gonna go with the voice activated"
+    },
+    {
+      "id": "2JRAWRMGX36PE",
+      "sequence": 242,
+      "speaker": "C",
+      "text": "Yeah."
+    },
+    {
+      "id": "3AJTCY1T04H8J",
+      "sequence": 243,
+      "speaker": "A",
+      "text": "I don't think we should do voice, I think we should just do um the recognition for when it's lost, you know. could we Yeah."
+    },
+    {
+      "id": "00BGTKR8XZN6G",
+      "sequence": 244,
+      "speaker": "C",
+      "text": "A tracker, yeah."
+    },
+    {
+      "id": "0B5FVN2QGVG2T",
+      "sequence": 245,
+      "speaker": "D",
+      "text": "'Cause that uh what it type of, yeah, for voice activation would it be like a certain term what we would say like,"
+    },
+    {
+      "id": "2W4XVDZGMA5NK",
+      "sequence": 246,
+      "speaker": "A",
+      "text": "Hmm."
+    },
+    {
+      "id": "0J21D8T4BG7QS",
+      "sequence": 247,
+      "speaker": "D",
+      "text": "because people could just be talking and we don't want it going off all the time."
+    },
+    {
+      "id": "2WSPVXVD85M0X",
+      "sequence": 248,
+      "speaker": "A",
+      "text": "Right."
+    },
+    {
+      "id": "0P4KZM8C6EE2M",
+      "sequence": 249,
+      "speaker": "D",
+      "text": "So uh"
+    },
+    {
+      "id": "0D1BJW6AMWGQF",
+      "sequence": 250,
+      "speaker": "B",
+      "text": "Well, we could give it a specific code, you know, remote missing."
+    },
+    {
+      "id": "3REW2E28HY1NN",
+      "sequence": 251,
+      "speaker": "D",
+      "text": "Ooh. Uh see I'm uh I'm strangely attracted to it, because I know that's it's definitely gonna be big, because it's, I don't know, it's just so high-tech."
+    },
+    {
+      "id": "0J2N7VDMCH9PA",
+      "sequence": 252,
+      "speaker": "C",
+      "text": "Well, my little sister got for Christmas she got one of those key finders that's like a key-ring, and you have to whistle in a certain frequency for it to work. And then she would laugh and it would start going off in her purse, and you couldn't turn it off. So it became highly irritating."
+    },
+    {
+      "id": "082CAGJ90C59E",
+      "sequence": 253,
+      "speaker": "B",
+      "text": "Yeah, see that would just irritate me."
+    },
+    {
+      "id": "1SS3HEPK4F4RT",
+      "sequence": 254,
+      "speaker": "A",
+      "text": "Oh dear."
+    },
+    {
+      "id": "05BBVQSZZB7XW",
+      "sequence": 255,
+      "speaker": "D",
+      "text": "Oh, then maybe voice"
+    },
+    {
+      "id": "1TRX667SB60FP",
+      "sequence": 256,
+      "speaker": "B",
+      "text": "So I think having a key-phrase is much better."
+    },
+    {
+      "id": "0NACZF8B96353",
+      "sequence": 257,
+      "speaker": "A",
+      "text": "Okay."
+    },
+    {
+      "id": "3P3FYBEZM9CYP",
+      "sequence": 258,
+      "speaker": "D",
+      "text": "maybe voice activation won't be good."
+    },
+    {
+      "id": "3ZY9BJEQ856TF",
+      "sequence": 259,
+      "speaker": "A",
+      "text": "Okay. Alright. But it's not gonna be voice activated in the fact that you would say, channel up, and it would work, right? Just a Okay, alright."
+    },
+    {
+      "id": "23YBRG6KS0CQ5",
+      "sequence": 260,
+      "speaker": "D",
+      "text": "Yeah, n n no, we just want it to be a finder."
+    },
+    {
+      "id": "3H1R9M4EQB970",
+      "sequence": 261,
+      "speaker": "C",
+      "text": "But then it"
+    },
+    {
+      "id": "1MTM7ZB422ZX4",
+      "sequence": 262,
+      "speaker": "B",
+      "text": "No."
+    },
+    {
+      "id": "2TVMSZXVF47VG",
+      "sequence": 263,
+      "speaker": "C",
+      "text": "Hmm. Okay."
+    },
+    {
+      "id": "3MKG7879HGP7W",
+      "sequence": 264,
+      "speaker": "D",
+      "text": "But do can your can the department make"
+    },
+    {
+      "id": "1HY2661ZAVWHH",
+      "sequence": 265,
+      "speaker": "B",
+      "text": "That would be like a mid-class um Yeah. So we don't actually have to go for"
+    },
+    {
+      "id": "0K2N709FB7BSX",
+      "sequence": 266,
+      "speaker": "D",
+      "text": "Oh, brilliant then."
+    },
+    {
+      "id": "0Y2NXMHH9CSRF",
+      "sequence": 267,
+      "speaker": "B",
+      "text": "Well, if they've just developed the sample sensor, sample speaker, it's a brand new chip. Why not introduce it in this way?"
+    },
+    {
+      "id": "05BZR8JSM4YHC",
+      "sequence": 268,
+      "speaker": "A",
+      "text": "No."
+    },
+    {
+      "id": "0EP4VH7ERY4TM",
+      "sequence": 269,
+      "speaker": "D",
+      "text": "Yeah, good point."
+    },
+    {
+      "id": "2TCWAT65S59A0",
+      "sequence": 270,
+      "speaker": "A",
+      "text": "Mm 'kay."
+    },
+    {
+      "id": "2RPM7DHZ4KF4C",
+      "sequence": 271,
+      "speaker": "A",
+      "text": "Uh and what size batteries, double A_, triple A_?"
+    },
+    {
+      "id": "3JYRVT4Q3YW3C",
+      "sequence": 272,
+      "speaker": "D",
+      "text": "I think triple A_, it'll be lighter."
+    },
+    {
+      "id": "20SD8X8ATYV2B",
+      "sequence": 273,
+      "speaker": "A",
+      "text": "Two?"
+    },
+    {
+      "id": "02VEGAMA9R9KW",
+      "sequence": 274,
+      "speaker": "A",
+      "text": "Could it run off of two"
+    },
+    {
+      "id": "0QGFMPBHDYH6J",
+      "sequence": 275,
+      "speaker": "D",
+      "text": "I mean more more come in a package. Yeah."
+    },
+    {
+      "id": "3MPDETFXJF6RQ",
+      "sequence": 276,
+      "speaker": "C",
+      "text": "Well, that depends on what the energy is needed."
+    },
+    {
+      "id": "0G9GD996CG7F2",
+      "sequence": 277,
+      "speaker": "B",
+      "text": "I think, well, we could d r do two or we could do one small lithium, 'cause you know the lithium batteries are doing quite well in most other electronic products, right? So they're more widely available now. And they also have a longer battery life than most batteries. But if you only have to replace it every five years."
+    },
+    {
+      "id": "3F2W8DQP6FMQN",
+      "sequence": 278,
+      "speaker": "A",
+      "text": "They're more expensive though, too."
+    },
+    {
+      "id": "07Q9HDC01634Y",
+      "sequence": 279,
+      "speaker": "A",
+      "text": "Mm."
+    },
+    {
+      "id": "133JC2GD21YAW",
+      "sequence": 280,
+      "speaker": "D",
+      "text": "That's a good point."
+    },
+    {
+      "id": "0PD8JAF7K4WP7",
+      "sequence": 281,
+      "speaker": "A",
+      "text": "Thoughts anybody?"
+    },
+    {
+      "id": "2FBNGWXDEANAH",
+      "sequence": 282,
+      "speaker": "C",
+      "text": "As long as we sell it with it."
+    },
+    {
+      "id": "3E37JGEH2CW7G",
+      "sequence": 283,
+      "speaker": "B",
+      "text": "Well, how about a initial, you get one battery when you buy it, 'cause I'm pretty sure we can get them pretty cheap on bulk. Yeah."
+    },
+    {
+      "id": "1F4F23S9QXJT2",
+      "sequence": 284,
+      "speaker": "C",
+      "text": "Right, that's what I meant."
+    },
+    {
+      "id": "0A7D00NA2X0FG",
+      "sequence": 285,
+      "speaker": "D",
+      "text": "We could think about it and come back to it next meeting. We still have one more meeting."
+    },
+    {
+      "id": "28MSPVAGSNFXR",
+      "sequence": 286,
+      "speaker": "A",
+      "text": "Okay. Yeah. Alright."
+    },
+    {
+      "id": "0YV06J9Q6XYSZ",
+      "sequence": 287,
+      "speaker": "A",
+      "text": "Okay."
+    },
+    {
+      "id": "3GBKAWYNE8THZ",
+      "sequence": 288,
+      "speaker": "A",
+      "text": "So we've covered that first category, User Interface Concept, meaning design."
+    },
+    {
+      "id": "3P6TC130F61Z7",
+      "sequence": 289,
+      "speaker": "C",
+      "text": "What's it gonna Yeah, what's it gonna look like."
+    },
+    {
+      "id": "18N4CR613W43S",
+      "sequence": 290,
+      "speaker": "A",
+      "text": "Okay. I ki I kind of like your idea about the retro phone dial, and that the central button could have, maybe our logo on it?"
+    },
+    {
+      "id": "0P71JQXXFN0ZB",
+      "sequence": 291,
+      "speaker": "C",
+      "text": "Um."
+    },
+    {
+      "id": "2C7RZ91X76ZG0",
+      "sequence": 292,
+      "speaker": "A",
+      "text": "It might be the four way scroll, too. I mean if Yeah."
+    },
+    {
+      "id": "09SZ5E6THEVFJ",
+      "sequence": 293,
+      "speaker": "D",
+      "text": "Yeah, it could be whatever, as long as there's something big in the middle, because like the old phones, there's like that just like piece of metal or like a picture or something in the middle."
+    },
+    {
+      "id": "1TNRFN0N9KGWX",
+      "sequence": 294,
+      "speaker": "A",
+      "text": "Yeah."
+    },
+    {
+      "id": "2CTVVJCA7GVH9",
+      "sequence": 295,
+      "speaker": "A",
+      "text": "Mm-hmm."
+    },
+    {
+      "id": "2W61H9VHD6P0Q",
+      "sequence": 296,
+      "speaker": "C",
+      "text": "Well, my issue with that is if it got too big though, 'cause if you have the circle and the button in the middle, then is it gonna get wider than your your hands are, because w And then would the buttons be too small if it was enough to fit on it?"
+    },
+    {
+      "id": "0KZZ024064GAQ",
+      "sequence": 297,
+      "speaker": "A",
+      "text": "Mm."
+    },
+    {
+      "id": "22D5V9MT051M4",
+      "sequence": 298,
+      "speaker": "D",
+      "text": "Oh, that's true."
+    },
+    {
+      "id": "24GTGHSRAR1PP",
+      "sequence": 299,
+      "speaker": "D",
+      "text": "Good point."
+    },
+    {
+      "id": "01HNJD3KBMDNK",
+      "sequence": 300,
+      "speaker": "B",
+      "text": "In the sample ones that you showed us there was one that had the scroll buttons on the side, which I think if we make it curved like a hand like a hand-shape like if we put the the scroll-button on the side, that could be particularly useful."
+    },
+    {
+      "id": "29PD87SQ15T2C",
+      "sequence": 301,
+      "speaker": "A",
+      "text": "Yeah."
+    },
+    {
+      "id": "0777FHRPTFC31",
+      "sequence": 302,
+      "speaker": "C",
+      "text": "Yeah."
+    },
+    {
+      "id": "1DAPAMR7AX66E",
+      "sequence": 303,
+      "speaker": "A",
+      "text": "Oh, I see what you mean."
+    },
+    {
+      "id": "237WK9YYE0TZ7",
+      "sequence": 304,
+      "speaker": "A",
+      "text": "I think so."
+    },
+    {
+      "id": "2B9K9PSYC2VQQ",
+      "sequence": 305,
+      "speaker": "D",
+      "text": "So scroll buttons on the side and then buttons on top?"
+    },
+    {
+      "id": "303KF5RMW6DWT",
+      "sequence": 306,
+      "speaker": "A",
+      "text": "Yeah, I like that. 'Kay."
+    },
+    {
+      "id": "0YPM96DS1H2JD",
+      "sequence": 307,
+      "speaker": "D",
+      "text": "But we definitely If we have scroll things on the side, we definitely have to have 'em labelled."
+    },
+    {
+      "id": "05XS31KBE64WA",
+      "sequence": 308,
+      "speaker": "A",
+      "text": "Mm."
+    },
+    {
+      "id": "0RX5CVP9EXH3E",
+      "sequence": 309,
+      "speaker": "B",
+      "text": "Well, if it's just up and down"
+    },
+    {
+      "id": "18SMT82DNM4EC",
+      "sequence": 310,
+      "speaker": "D",
+      "text": "Yeah, like on the side of it. Oh if it's just up and down."
+    },
+    {
+      "id": "0YJCYPMWSAGPX",
+      "sequence": 311,
+      "speaker": "C",
+      "text": "But is that for Which?"
+    },
+    {
+      "id": "24AF2VCNV6027",
+      "sequence": 312,
+      "speaker": "B",
+      "text": "Volume or channel. I don't know."
+    },
+    {
+      "id": "00AV6W94KRSBN",
+      "sequence": 313,
+      "speaker": "D",
+      "text": "Well, you could do some on both sides."
+    },
+    {
+      "id": "1MMQPSBP3RS17",
+      "sequence": 314,
+      "speaker": "C",
+      "text": "Do we have both sides?"
+    },
+    {
+      "id": "0SDYHXJRXG7ZT",
+      "sequence": 315,
+      "speaker": "B",
+      "text": "Mm yeah. We should probably make it that you have to depress it to activate it then, 'cause oth otherwise you're not just holding it and going like this, you know."
+    },
+    {
+      "id": "0SBD08RZ06TRX",
+      "sequence": 316,
+      "speaker": "A",
+      "text": "Can we?"
+    },
+    {
+      "id": "0G3TVNGCZPCYE",
+      "sequence": 317,
+      "speaker": "D",
+      "text": "Yeah. That's squishy. That's squishy."
+    },
+    {
+      "id": "3DPB4EVHKH77S",
+      "sequence": 318,
+      "speaker": "A",
+      "text": "So that you're just not holding it and it changes the chan"
+    },
+    {
+      "id": "0VA25BRTBS4VJ",
+      "sequence": 319,
+      "speaker": "C",
+      "text": "Well, the other option is in instead of a scroll you just have the buttons up on the side which are on the side."
+    },
+    {
+      "id": "27AW66TN0P8DQ",
+      "sequence": 320,
+      "speaker": "D",
+      "text": "have buttons."
+    },
+    {
+      "id": "0BY3FZY8Y5K1T",
+      "sequence": 321,
+      "speaker": "A",
+      "text": "Mm. Yeah."
+    },
+    {
+      "id": "125S883T9SHFT",
+      "sequence": 322,
+      "speaker": "B",
+      "text": "Okay."
+    },
+    {
+      "id": "378Z8JN7WHFV5",
+      "sequence": 323,
+      "speaker": "D",
+      "text": "Yeah, that."
+    },
+    {
+      "id": "1WQAWTX41CRRW",
+      "sequence": 324,
+      "speaker": "A",
+      "text": "Hmm."
+    },
+    {
+      "id": "12C5PXNCN6BY9",
+      "sequence": 325,
+      "speaker": "A",
+      "text": "'Kay any other ideas?"
+    },
+    {
+      "id": "0RMJCS5YJQZKH",
+      "sequence": 326,
+      "speaker": "C",
+      "text": "Um what colour?"
+    },
+    {
+      "id": "1BG5X20D5VGXY",
+      "sequence": 327,
+      "speaker": "A",
+      "text": "Oh, yeah. Latex covers. W"
+    },
+    {
+      "id": "0N5N10Q8DWQX9",
+      "sequence": 328,
+      "speaker": "B",
+      "text": "We have to make sure that logo always sticks out when we put the latex covers on, so we'll have to like have a little square or something, so that the our logo's available."
+    },
+    {
+      "id": "22FCWW4PY7D7X",
+      "sequence": 329,
+      "speaker": "C",
+      "text": "Well I sort of like having the a yellow strip at the bottom with the R_R_ like that."
+    },
+    {
+      "id": "2QZDQ5B8A36MX",
+      "sequence": 330,
+      "speaker": "C",
+      "text": "And that's at the bottom of it."
+    },
+    {
+      "id": "3NVRQ7H11G6XF",
+      "sequence": 331,
+      "speaker": "D",
+      "text": "Yeah."
+    },
+    {
+      "id": "1VZM90A7KXGBV",
+      "sequence": 332,
+      "speaker": "A",
+      "text": "I think maybe we should do it on a b button itself though, because if people are able to change the covers, I don't know, maybe the on-off button, something, some the menu button, I don't know, but you know if we're gonna put our company logo on there and somebody could just get"
+    },
+    {
+      "id": "347MR79QPMCFE",
+      "sequence": 333,
+      "speaker": "C",
+      "text": "Which button?"
+    },
+    {
+      "id": "102GYNP3R0BN5",
+      "sequence": 334,
+      "speaker": "A",
+      "text": "another one. Are they all gonna have our company logo on them? Every cover?"
+    },
+    {
+      "id": "2SEP3Y3TJNA1H",
+      "sequence": 335,
+      "speaker": "B",
+      "text": "Yeah, I don't think we should do that, because that would just be icky. So I think maybe putting it on a button is probably a good idea."
+    },
+    {
+      "id": "3QFY0QK935R16",
+      "sequence": 336,
+      "speaker": "A",
+      "text": "Yeah."
+    },
+    {
+      "id": "32WKV5MEBCVDH",
+      "sequence": 337,
+      "speaker": "A",
+      "text": "If we want it to be visible and"
+    },
+    {
+      "id": "2ARV5CDPATQ6N",
+      "sequence": 338,
+      "speaker": "A",
+      "text": "Um are all those those one that you showed where they were um s met silver-metallic looking? But those are plastic, right? They're not titanium. I kind of like that look. Uh but, or if it was really Yeah, for the base or if we're going for the retro look, I think, like a really shiny black would be cool."
+    },
+    {
+      "id": "07EPAZZBZZSTF",
+      "sequence": 339,
+      "speaker": "C",
+      "text": "Yeah."
+    },
+    {
+      "id": "0JRYVMYE2NZJE",
+      "sequence": 340,
+      "speaker": "C",
+      "text": "Yeah."
+    },
+    {
+      "id": "3BCT0ZT1C4TZ0",
+      "sequence": 341,
+      "speaker": "B",
+      "text": "For our base one?"
+    },
+    {
+      "id": "3F4G7K5V74JVV",
+      "sequence": 342,
+      "speaker": "D",
+      "text": "Yeah, or like a gun-metal grey, 'cause then it combines the silver and the black."
+    },
+    {
+      "id": "2KA7ZX7ADGHP0",
+      "sequence": 343,
+      "speaker": "A",
+      "text": "What are your thoughts? Gun-metal gray."
+    },
+    {
+      "id": "3Z9DMZQYZQ19Y",
+      "sequence": 344,
+      "speaker": "A",
+      "text": "There you go, gun-metal gray."
+    },
+    {
+      "id": "0VFYDTFFKJNKQ",
+      "sequence": 345,
+      "speaker": "C",
+      "text": "I'm just really wary of the putting anything on a button."
+    },
+    {
+      "id": "3SZ29AY2PXT9G",
+      "sequence": 346,
+      "speaker": "A",
+      "text": "Why?"
+    },
+    {
+      "id": "1KNB4G8RYF0S1",
+      "sequence": 347,
+      "speaker": "B",
+      "text": "It'll wear off."
+    },
+    {
+      "id": "2YMNXPVS3ZFXF",
+      "sequence": 348,
+      "speaker": "D",
+      "text": "Yeah, buttons wear off."
+    },
+    {
+      "id": "19ZQ9760GHT86",
+      "sequence": 349,
+      "speaker": "C",
+      "text": "What's the button Well, w w then what's the button do, and how do you know that that is what the button does?"
+    },
+    {
+      "id": "34STV5SK3HXZQ",
+      "sequence": 350,
+      "speaker": "A",
+      "text": "Mm."
+    },
+    {
+      "id": "14YK8S0QK22MG",
+      "sequence": 351,
+      "speaker": "C",
+      "text": "I guess. Just looking at examples, y you just don't ever see the logo on a button, it's always on the actual casing."
+    },
+    {
+      "id": "1WJTB7NQKS74T",
+      "sequence": 352,
+      "speaker": "A",
+      "text": "Right."
+    },
+    {
+      "id": "0S98G98BCEXQP",
+      "sequence": 353,
+      "speaker": "D",
+      "text": "Hmm."
+    },
+    {
+      "id": "06TTXJ1H6DJ75",
+      "sequence": 354,
+      "speaker": "B",
+      "text": "There's nothing saying that we have to put the logo on the front of the actual"
+    },
+    {
+      "id": "203PQYDFJ24CX",
+      "sequence": 355,
+      "speaker": "D",
+      "text": "But we want it to be seen. We need it to be seen."
+    },
+    {
+      "id": "30YM49TV0N5T2",
+      "sequence": 356,
+      "speaker": "C",
+      "text": "But you don't But uh, yeah, you don't see it."
+    },
+    {
+      "id": "00HZGQ6EWVTG0",
+      "sequence": 357,
+      "speaker": "A",
+      "text": "On the back? It d visible Visibility though 'Cause if it was only on the back really the only time you're gonna see it is when you drop it or when you're changing the battery."
+    },
+    {
+      "id": "2WNP65S5XP6QH",
+      "sequence": 358,
+      "speaker": "C",
+      "text": "Well, hang on."
+    },
+    {
+      "id": "3FWP85WRDARDD",
+      "sequence": 359,
+      "speaker": "C",
+      "text": "The other option is, I don't know if you can see it but it's like if"
+    },
+    {
+      "id": "255DNGWPBGVFX",
+      "sequence": 360,
+      "speaker": "A",
+      "text": "I can find it again."
+    },
+    {
+      "id": "02E09J7DY31G4",
+      "sequence": 361,
+      "speaker": "C",
+      "text": "Yeah, it's like the second to last slide."
+    },
+    {
+      "id": "2W7GZN8XZ1261",
+      "sequence": 362,
+      "speaker": "A",
+      "text": "Okay. And yours was called Interface Concept?"
+    },
+    {
+      "id": "0TA191K0JNCZV",
+      "sequence": 363,
+      "speaker": "C",
+      "text": "Interface, yeah."
+    },
+    {
+      "id": "1NRR3DFYS9B24",
+      "sequence": 364,
+      "speaker": "A",
+      "text": "This one? Well, for some reason I can't get it to just go to that slide directly."
+    },
+    {
+      "id": "1FDX12JYHQDT4",
+      "sequence": 365,
+      "speaker": "C",
+      "text": "Yeah. Um."
+    },
+    {
+      "id": "1W7JFNNG0C5BS",
+      "sequence": 366,
+      "speaker": "C",
+      "text": "Okay, it's the very right one. You see at the bottom, it's kind of difficult to see, but you have like a d sort of s division between the bottom like, where the logo is, and if we have the replaceable section, it's like the top. It doesn't necessarily replace the entire top. And so you have that one piece that stays and the rest just sort of clips in."
+    },
+    {
+      "id": "2JV4X77EY547M",
+      "sequence": 367,
+      "speaker": "A",
+      "text": "Mm."
+    },
+    {
+      "id": "24XAE51CA4KAZ",
+      "sequence": 368,
+      "speaker": "A",
+      "text": "Okay, yes yes."
+    },
+    {
+      "id": "09T6J5YJRWWS3",
+      "sequence": 369,
+      "speaker": "C",
+      "text": "If c you envisioning it? And so that stays the same when you have the logo, and then you have this s slip that kinda clips in and that's the bit that changes."
+    },
+    {
+      "id": "0ZT4F9QNWRJDK",
+      "sequence": 370,
+      "speaker": "A",
+      "text": "Okay."
+    },
+    {
+      "id": "3SQDWDN5ZS2KV",
+      "sequence": 371,
+      "speaker": "B",
+      "text": "The only problem is we're using a latex overlay so it actually would go over top of everything and have holes for the buttons, so I was thinking maybe instead of doing that what we could do is leave a space for where the logo should be."
+    },
+    {
+      "id": "2AQBZJRNYEXBH",
+      "sequence": 372,
+      "speaker": "C",
+      "text": "Hmm."
+    },
+    {
+      "id": "02XHWNEDS0Z75",
+      "sequence": 373,
+      "speaker": "C",
+      "text": "Yeah. Yeah, yeah."
+    },
+    {
+      "id": "3QMB37CZN3PP6",
+      "sequence": 374,
+      "speaker": "A",
+      "text": "Like a little cut-out kind of"
+    },
+    {
+      "id": "17JZXPF9F5ZGM",
+      "sequence": 375,
+      "speaker": "B",
+      "text": "Yeah."
+    },
+    {
+      "id": "0CKXC20WNWWVY",
+      "sequence": 376,
+      "speaker": "C",
+      "text": "Right. That's like, you know, a a cellphone it's like the the screen is always just left opened."
+    },
+    {
+      "id": "38TJG6V5GMYYW",
+      "sequence": 377,
+      "speaker": "A",
+      "text": "Okay."
+    },
+    {
+      "id": "197FFFR89VJ04",
+      "sequence": 378,
+      "speaker": "D",
+      "text": "Right."
+    },
+    {
+      "id": "11ZRHCF77SAB4",
+      "sequence": 379,
+      "speaker": "C",
+      "text": "And so, what we are gonna do it like bright yellow with the R_R_?"
+    },
+    {
+      "id": "3XKMKR9PRASVX",
+      "sequence": 380,
+      "speaker": "D",
+      "text": "Yeah."
+    },
+    {
+      "id": "3YZHG7C72N4VV",
+      "sequence": 381,
+      "speaker": "D",
+      "text": "Some of tho"
+    },
+    {
+      "id": "29E75DC94ZYF5",
+      "sequence": 382,
+      "speaker": "A",
+      "text": "Anybody see anything that they liked in these ones?"
+    },
+    {
+      "id": "3VXJ1Q8DPPRZ6",
+      "sequence": 383,
+      "speaker": "D",
+      "text": "Well, some of those buttons though are blue-based. Um well, a lot of those buttons are blue-based. Well, kind of. Um and then if v we do have them illuminate upon contact, they could illuminate yellow. Like if we like the one all the way on the left, uh you ca you can see it on your computer better. Um where the button is actually blue, but the number itself is clear or white or whatever so if you pressed it would illuminate yellow. So we'd have blue and yellow for the touch buttons."
+    },
+    {
+      "id": "1CCBSAF4PTKDZ",
+      "sequence": 384,
+      "speaker": "A",
+      "text": "Mm."
+    },
+    {
+      "id": "3JWYEZH57NZK1",
+      "sequence": 385,
+      "speaker": "A",
+      "text": "Mm."
+    },
+    {
+      "id": "240MYV2YSYEBM",
+      "sequence": 386,
+      "speaker": "C",
+      "text": "Yellow."
+    },
+    {
+      "id": "0WGSYAE3D0ZMY",
+      "sequence": 387,
+      "speaker": "A",
+      "text": "Yellow, I like that idea."
+    },
+    {
+      "id": "288DZXH7D48WR",
+      "sequence": 388,
+      "speaker": "C",
+      "text": "Yeah."
+    },
+    {
+      "id": "1FB5K3Z99NV1Y",
+      "sequence": 389,
+      "speaker": "A",
+      "text": "Mm."
+    },
+    {
+      "id": "21DA3XXEE73TZ",
+      "sequence": 390,
+      "speaker": "A",
+      "text": "Mm."
+    },
+    {
+      "id": "3ARRGE4X9WQ09",
+      "sequence": 391,
+      "speaker": "C",
+      "text": "Oh, that one."
+    },
+    {
+      "id": "2XJYWH3E0GZB3",
+      "sequence": 392,
+      "speaker": "A",
+      "text": "I like the yellow illumination idea, very good."
+    },
+    {
+      "id": "32G3BFY1VNBFK",
+      "sequence": 393,
+      "speaker": "D",
+      "text": "Yeah."
+    },
+    {
+      "id": "22VPP5X5HPM2K",
+      "sequence": 394,
+      "speaker": "A",
+      "text": "Okay."
+    },
+    {
+      "id": "3ECVWM8BT8VHC",
+      "sequence": 395,
+      "speaker": "A",
+      "text": "Any other ideas or thoughts?"
+    },
+    {
+      "id": "0CHRYEYCT7GPJ",
+      "sequence": 396,
+      "speaker": "C",
+      "text": "Um. Ha hang on Let me catch up."
+    },
+    {
+      "id": "3WY6XDAQ52RQR",
+      "sequence": 397,
+      "speaker": "A",
+      "text": "We all seem to be fairly in agreement about what we wanna do with this project so"
+    },
+    {
+      "id": "333JQVJF8GM1E",
+      "sequence": 398,
+      "speaker": "D",
+      "text": "Mm yeah."
+    },
+    {
+      "id": "3HDBD28C0Z6YA",
+      "sequence": 399,
+      "speaker": "A",
+      "text": "'Kay."
+    },
+    {
+      "id": "352823169PE7Z",
+      "sequence": 400,
+      "speaker": "C",
+      "text": "Did we finalise what buttons we're including or we just everything that we said before?"
+    },
+    {
+      "id": "0PPPTM2YFSDWM",
+      "sequence": 401,
+      "speaker": "A",
+      "text": "I think there will be time for that later. I'm guessing."
+    },
+    {
+      "id": "1SPA355QJZ95S",
+      "sequence": 402,
+      "speaker": "A",
+      "text": "'Kay, well we're gonna wrap this up. Um next meeting is gonna start in thirty minutes,"
+    },
+    {
+      "id": "0GJ35FTH1KYGD",
+      "sequence": 403,
+      "speaker": "A",
+      "text": "and here's what we're each of us going to do. The I_D_ is going to do the look and feel design, the U_I_D_ the user interface design. I think you're going to get a lot of, I mean, the final say on what buttons get put We'll all talk about it, but I think, that's pretty much what you're gonna do, right?"
+    },
+    {
+      "id": "3C40RZNY1P3HH",
+      "sequence": 404,
+      "speaker": "C",
+      "text": "Yeah."
+    },
+    {
+      "id": "2BRQY16HYXMW4",
+      "sequence": 405,
+      "speaker": "A",
+      "text": "I guess. 'Kay. And you're gonna do some product evaluation. Okay, and right now, the I_D_ and U_I_D_, you two are going to work together on a prototype using modelling clay."
+    },
+    {
+      "id": "1FXG8Q6J7B1KB",
+      "sequence": 406,
+      "speaker": "B",
+      "text": "Great. Play Doh."
+    },
+    {
+      "id": "3VHK6795FVK2Q",
+      "sequence": 407,
+      "speaker": "A",
+      "text": "Yeah. Okay, and you should all be getting an email pretty soon. Alright. Well, thank you for a very productive meeting."
+    },
+    {
+      "id": "2A6G3D24A3CQ4",
+      "sequence": 408,
+      "speaker": "C",
+      "text": "Fun."
+    },
+    {
+      "id": "00KNDAHBDBEH5",
+      "sequence": 409,
+      "speaker": "B",
+      "text": "Wonderful"
+    },
+    {
+      "id": "1NJJQDXH8ZY9S",
+      "sequence": 410,
+      "speaker": "B",
+      "text": "Ooh."
+    }
+  ],
+  "proposals": [
+    {
+      "id": "3MS1ZMJPQKNPF",
+      "revision": 1,
+      "kind": "INSIGHT",
+      "content": "Appearance accounts for about 58% of customers’ stated product preferences, while customers also want technological innovation and ease of use.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "1SZZD7VQGA6Y0",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "2JG9M10ZK3N53",
+      "revision": 1,
+      "kind": "INSIGHT",
+      "content": "Soft, spongy finishes are currently in fashion.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0TQQCZBD69G4R",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "04XVWNK9SV4KG",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "15148W9WC91YG",
+      "revision": 1,
+      "kind": "INSIGHT",
+      "content": "Seasonal fruit-and-vegetable patterns may date quickly, whereas customers do not replace remotes often.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0TQQCZBD69G4R",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "2YK41G885K2JE",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "2RFE8C9X0XA43",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "1A19TPVJJ2YSB",
+      "revision": 1,
+      "kind": "INSIGHT",
+      "content": "The remote needs large, clearly labelled, easy-to-read buttons.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "1NZDFSZ4RXMJ1",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "1MCQEFV5EGM8Y",
+      "revision": 1,
+      "kind": "INSIGHT",
+      "content": "The Real Reaction logo and colour scheme need to remain visible to promote the product.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "1NZDFSZ4RXMJ1",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "203PQYDFJ24CX",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "2GAV4XB22MQP4",
+      "revision": 1,
+      "kind": "INSIGHT",
+      "content": "The remote only needs to control a TV, not DVD functions or multiple devices.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "3RESXAZS7J9VA",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "3VYPDYX724NT0",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "1TWFDYF6NP3H2",
+      "revision": 1,
+      "kind": "INSIGHT",
+      "content": "Solar power cannot be combined with a latex casing, and titanium cannot be used for a double-curved casing.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "322744FQ64AM7",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0J2QQ5HNZNEW9",
+      "revision": 1,
+      "kind": "STATUS_REPORT",
+      "content": "Manufacturing has developed sample sensor and speaker chips that could be used for a voice-based feature.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0T9ETZVE5MKSH",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "294X1RE5E38VM",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "0Y2NXMHH9CSRF",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "25TZ0R5QJ8BWQ",
+      "revision": 1,
+      "kind": "INSIGHT",
+      "content": "Scroll controls require a more complicated chip than push buttons.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0T9ETZVE5MKSH",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "1WJSN8HCH0AJ3",
+      "revision": 1,
+      "kind": "INSIGHT",
+      "content": "Producing many combinations of casing shapes and materials would require separate stock for each combination and could increase the remote’s price.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0T9ETZVE5MKSH",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "2HMB77BR8XJ2W",
+      "revision": 1,
+      "kind": "ISSUE",
+      "content": "How the new voice-recognition system would be programmed, and how flexibly it would recognise users’ words, remains unclear.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0C2Z6Y3NWW1C1",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "32MVTBF8Z0QQT",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "2286RZVZMM167",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0A8KM6G18K6A7",
+      "revision": 1,
+      "kind": "DECISION",
+      "content": "The remote will be small and battery-powered rather than larger with a charging base.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0MPNPB6M7E52N",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "1HAYC3QQMKKF0",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "18MVTJZGM4V5J",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "1DZYRKS36N7TR",
+      "revision": 1,
+      "kind": "INSIGHT",
+      "content": "The remote’s selling-price limit is 25 euros.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0HXNGRCZZKBZT",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "3E6JDDDW88P94",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "322XHMRDATJB5",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "27C3RN1H2R89C",
+      "revision": 1,
+      "kind": "DECISION",
+      "content": "The team will focus on one remote design and concept for now rather than producing an array of versions.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "18X4CA573G21F",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "1T6N39YVY6PTM",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "2EEDJJCBVGDKS",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "2YW0VMQHZ3G9E",
+      "revision": 1,
+      "kind": "DECISION",
+      "content": "The remote will have a hard plastic base with a replaceable soft latex cover.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "1XN83F2Y1P03G",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "3J5NQTVY76F2E",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "3SQDWDN5ZS2KV",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "3D9Z5ZMW3EBJX",
+      "revision": 1,
+      "kind": "DECISION",
+      "content": "Additional covers will be sold as options for customers who want to change the remote’s appearance.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "3HJQXXGH3GPN5",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "1S0AKW7C9YMS3",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "2BQVTC26Q2V7B",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "2DH34GGFYNX2R",
+      "revision": 1,
+      "kind": "DECISION",
+      "content": "Voice capability will be used only to find a lost remote through a specific key phrase, not to operate TV channels by voice.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "3AJTCY1T04H8J",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "1TRX667SB60FP",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "23YBRG6KS0CQ5",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "12HC88DXVASGP",
+      "revision": 1,
+      "kind": "INSIGHT",
+      "content": "A logo printed on a button could wear off with use.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0VFYDTFFKJNKQ",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "2YMNXPVS3ZFXF",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "14YK8S0QK22MG",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "08CG5244TG9F2",
+      "revision": 1,
+      "kind": "DECISION",
+      "content": "The yellow Real Reaction logo will remain on the casing and be visible through a cut-out in the replaceable latex cover.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "3SQDWDN5ZS2KV",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "17JZXPF9F5ZGM",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "3XKMKR9PRASVX",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "1SD6EMC53860T",
+      "revision": 1,
+      "kind": "DECISION",
+      "content": "The buttons will illuminate yellow when touched.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "3VXJ1Q8DPPRZ6",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "0WGSYAE3D0ZMY",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "2XJYWH3E0GZB3",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "1J6KE422CRMV3",
+      "revision": 1,
+      "kind": "ISSUE",
+      "content": "The exact set of buttons has not yet been finalised.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "352823169PE7Z",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "0PPPTM2YFSDWM",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "0GJ35FTH1KYGD",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "1EJWFN7MK9W9B",
+      "revision": 1,
+      "kind": "ACTION_ITEM",
+      "content": "The industrial designer will develop the remote’s look-and-feel design.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0GJ35FTH1KYGD",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "26TRZWFWFBWQ6",
+      "revision": 1,
+      "kind": "ACTION_ITEM",
+      "content": "The user-interface designer will develop the interface design, including work on which buttons to include.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0GJ35FTH1KYGD",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "3C40RZNY1P3HH",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "00S4HQBSJDVQ9",
+      "revision": 1,
+      "kind": "ACTION_ITEM",
+      "content": "Product evaluation will be carried out.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "2BRQY16HYXMW4",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "02NMH25JAC96J",
+      "revision": 1,
+      "kind": "ACTION_ITEM",
+      "content": "The industrial designer and user-interface designer will work together on a modelling-clay prototype.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "2BRQY16HYXMW4",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "1FXG8Q6J7B1KB",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    }
+  ]
+}

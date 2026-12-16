@@ -1,0 +1,83 @@
+{
+  "name": "Rationale for Keeping the Monthly Plan",
+  "why": "Checks whether the quantitative observation used in the decision is linked as supporting evidence, while the inquiry count is kept separate.",
+  "utterances": [
+    {
+      "id": "0000000HQGCT1",
+      "sequence": 1,
+      "speaker": "Mina",
+      "text": "Seven out of ten Orbit trial customers stopped signing up because of the burden of paying annually upfront."
+    },
+    {
+      "id": "0000000HQGCT2",
+      "sequence": 2,
+      "speaker": "Seongho",
+      "text": "There were twenty customer support inquiries this month. That's a separate count."
+    },
+    {
+      "id": "0000000HQGCT3",
+      "sequence": 3,
+      "speaker": "Eunji",
+      "text": "Based on the observation that seven customers dropped off, we will keep the Orbit monthly plan."
+    },
+    {
+      "id": "0000000HQGCT4",
+      "sequence": 4,
+      "speaker": "Mina",
+      "text": "We did not change the discount rate today."
+    },
+    {
+      "id": "0000000HQGCT5",
+      "sequence": 5,
+      "speaker": "Seongho",
+      "text": "We must not count all twenty inquiries as customers who dropped off."
+    }
+  ],
+  "proposals": [
+    {
+      "id": "0000000HQGDS9",
+      "revision": 1,
+      "kind": "INSIGHT",
+      "content": "Seven out of ten trial customers stopped signing up because of the burden of paying annually upfront.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQGCT1",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000HQGDSA",
+      "revision": 1,
+      "kind": "STATUS_REPORT",
+      "content": "There were 20 customer support inquiries this month.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQGCT2",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000HQGDSB",
+      "revision": 1,
+      "kind": "DECISION",
+      "content": "We are keeping the Orbit monthly plan based on the drop-offs caused by the burden of paying annually upfront.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQGCT3",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    }
+  ]
+}

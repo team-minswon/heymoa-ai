@@ -63,3 +63,39 @@ async def test_대기_칸을_다시_읽다_404이면_표식을_묻습니다() ->
     report = await _service(source=source, repository=repository, deleted_notes=deleted).tick()
 
     assert (deleted.checked, report.notes[0].note_deleted) == ([NOTE], True)
+
+
+class _SweptBeforeClose(FakeLiveProgresses):
+    """시도를 닫기 직전에 노트 삭제 정리가 시도 행을 먼저 지운 자리입니다."""
+
+    async def update_attempt_failed(self, attempt: AttemptDto, *, advance_watermark: bool) -> None:
+        self.log[:] = [item for item in self.log if item.run_key != attempt.run_key]
+        await super().update_attempt_failed(attempt, advance_watermark=advance_watermark)
+
+
+def _swept_apply() -> _ScriptedRuns:
+    return _ScriptedRuns(snapshots=[_snapshot()], applies=[LiveSnapshotStoppedError("404")])
+
+
+async def test_닫으려던_시도를_삭제_정리가_지웠고_표식이_있으면_격리하지_않습니다() -> None:
+    deleted = Deleted(NOTE)
+
+    report = await _service(
+        runs=_swept_apply(), repository=_SweptBeforeClose(), deleted_notes=deleted
+    ).tick()
+
+    [note] = report.notes
+    assert (note.lane_status, note.note_deleted, note.error_type) == (
+        LaneStatus.STOPPED_NOT_FOUND,
+        True,
+        None,
+    )
+
+
+async def test_닫으려던_시도가_없는데_표식도_없으면_격리합니다() -> None:
+    report = await _service(
+        runs=_swept_apply(), repository=_SweptBeforeClose(), deleted_notes=Deleted()
+    ).tick()
+
+    [note] = report.notes
+    assert (note.note_deleted, note.error_type) == (False, "LiveAttemptGoneError")

@@ -75,10 +75,22 @@ flowchart TD
 | | 원전 | 이 레포에서 |
 |---|---|---|
 | S | "Gather together the things that change for the same reasons. Separate things that change for different reasons." | 위 배치 규칙이 이것입니다. 파일 하나가 여러 이유로 바뀌면 쪼갭니다 |
-| O | "A module should be open for extension but closed for modification." | 새 분석 섹션은 `policies/sections.yml`에 선언 하나입니다. 그래프 빌드 코드는 안 고칩니다 |
+| O | "A module should be open for extension but closed for modification." | 바꿀 값과 프롬프트는 정책 선언(`application/policies/` 의 모델, `infrastructure/policies/*.yml`)에 둡니다. 그것을 바꿀 때 그래프 빌드 코드는 안 고칩니다 |
 | L | "A program that uses an interface must not be confused by an implementation of that interface." | port 구현이 port가 약속한 것과 다르게 굴면 안 됩니다. 약속은 port의 docstring입니다 |
 | I | "Keep interfaces small so that users don't end up depending on things they don't need." | port는 부르는 쪽이 실제로 쓰는 메서드만 갖습니다 |
-| D | "Depend in the direction of abstraction. High level modules should not depend upon low level details." | use case는 `TranscriptAnalyzer`를 알지 `LangGraphAnalyzer`를 모릅니다 |
+| D | "Depend in the direction of abstraction. High level modules should not depend upon low level details." | use case는 port `LiveRuns`를 알지 구현 `HttpLiveClient`를 모릅니다 |
+
+**표를 외우는 것보다 아래 넷을 어기지 않는 것이 중요합니다.** 넷 다 실제로 어겼다가 되돌린 자리입니다(APP-1054).
+
+- **공통 클래스는 같이 바뀌는 것만 묶습니다(S).** 두 유스케이스가 한 클래스의 메서드로 들어가 있고 실제로
+  공유하는 것이 몇 줄뿐이면, 유스케이스마다 클래스를 따로 두고 공유하는 부분은 함수로 뺍니다. 정책 값을 한쪽만
+  쓰면 그 클래스는 이미 둘입니다. `X | None` 인자로 쓰임새를 가르는 것도 플래그 인자입니다
+- **유스케이스 본문은 application 에 둡니다(S·D).** 순서·물러서기·실패 처리를 그래프 노드나 일꾼 안에 쓰면
+  규칙이 infrastructure 로 샙니다. 노드와 일꾼은 유스케이스를 부르기만 합니다
+- **바깥 층 클래스가 생성자에서 안쪽 객체를 만들지 않습니다(D).** 만드는 곳은 `container/` 하나이고, 받는 쪽은
+  만들어진 것을 받습니다. 정책에서 값을 계산해 넘겨야 하면 그 계산은 정책의 속성입니다
+- **port 는 바깥 기술을 숨길 때만 만듭니다(I).** application 안에서 끝나는 흐름은 port 없이 클래스를 바로 부릅니다.
+  port 가 늘었으면 먼저 이 점을 의심합니다. 분기·병렬·대기가 없는 일직선 흐름은 그래프로 감싸지 않습니다
 
 ## 함수와 클래스
 
@@ -86,7 +98,7 @@ flowchart TD
 - 플래그 인자를 받지 않습니다. 함수를 둘로 나눕니다
 - 매직 넘버에는 이름을 붙입니다
 - **커스텀 여지가 있는 값은 상수로 박지 않고 정책으로 뺍니다.** 재시도 횟수·배치 크기·
-  문턱·타임아웃·주기가 그 자리입니다. 뺄 수 없으면 왜 고정인지 코드 옆에 한 줄 남깁니다.
+  문턱·타임아웃·주기가 그 자리입니다. 뺄 수 없으면 그 값이 무엇이고 어디서 왔는지를 상수의 docstring에 한 줄 남깁니다.
   이름을 붙이는 것은 그다음 문제입니다 — 이름을 붙여도 코드에 고정된 상수이므로
   운영 중 값을 바꾸려면 배포해야 합니다
 - 서로 부르는 함수는 가까이 두고, 부르는 쪽을 위에 둡니다
@@ -108,12 +120,11 @@ flowchart TD
 | 한 파일의 설명 비율 | 코드의 절반 | **코드보다 많으면** |
 
 "찾아볼 선"은 쪼갤 이유가 있는지 한 번 보라는 뜻입니다. 넘었다고 반드시 쪼개지 않습니다.
-"쪼개는 선"을 넘으면 쪼개거나, 왜 안 쪼갰는지를 코드 옆에 한 줄로 남깁니다.
+"쪼개는 선"을 넘으면 쪼개거나, 왜 안 쪼갰는지를 PR 본문에 남깁니다. docstring 에는 적지 않습니다.
 
-**이 선은 검사가 아닙니다.** 한동안 `test_code_size.py`·`test_shell_size.py` 가 이것을
-pytest 로 강제했는데, 그러면 판단이 사라집니다. 함수가 31줄이면 쪼갤 이유가 있어서가
-아니라 **검사를 통과하려고** 쪼개게 됩니다. 이 문단이 "반드시 쪼개지 않습니다" 라고 적어둔 것과
-정면으로 어긋나서 검사를 지웠습니다.
+**이 선은 검사가 아닙니다.** 검사로 강제하면 판단이 사라집니다. 함수가 31줄이면 쪼갤
+이유가 있어서가 아니라 **검사를 통과하려고** 쪼개게 되고, 위의 "반드시 쪼개지 않습니다" 와
+어긋납니다.
 
 넘은 것을 보는 것은 리뷰의 일입니다. 피어 리뷰어와 사람이 봅니다.
 
@@ -160,8 +171,8 @@ flowchart LR
 
 | 무엇 | 규칙 | 예 |
 |---|---|---|
-| port | 역할 명사. 기술을 말하지 않음 | `LiveRuns`, `ProposalChangeFeed`, `ApplyRequestWriter` |
-| 구현 | 기술 접두사 + port 이름 | `HttpLiveClient`, `PgProposalIndex`, `JsonApplyRequestWriter` |
+| port | 역할 명사. 기술을 말하지 않음 | `LiveRuns`, `ApplyRequestWriter` |
+| 구현 | 기술 접두사 + port 이름 | `HttpLiveClient`, `JsonApplyRequestWriter` |
 | wire 모양 | 바깥 형식임을 접미사로 | `SnapshotBody`, `TsidWire`, `SuccessResponse[B]` |
 | 안쪽 타입 | 접미사 없이 우리 말 | `Utterance`, `Proposal`, `Change` |
 | 동작 메서드 | 동사 + 목적어. 목적어를 빼지 않음 | `save_boundary`, `apply_run`, `retrieve_proposals` |
@@ -184,22 +195,21 @@ flowchart LR
 ## 기준선
 
 실시간 lane 이 지키는 다섯입니다. 새 코드는 이 다섯을 지키고, 지키지 못하는 자리는 왜 못
-지키는지를 코드 옆 한 줄로 남깁니다. 다른 lane(회의 뒤 분석·채팅)이 이 선에 못 미치면
+지키는지를 PR 본문에 남깁니다. 다른 lane(회의 뒤 분석·채팅)이 이 선에 못 미치면
 그것은 결함이 아니라 아직 안 옮긴 것이고, 옮길 때 이 절이 기준입니다.
 
 | # | 선 | 실시간 lane 의 자리 |
 |---|---|---|
-| 1 | **경계를 넘는 타입은 안쪽 말이고, 불변식은 만들 때 검사한다.** 계약 필드 이름이 안쪽 타입에 보이면 누수. 어긴 값은 존재하지 않아야 뒤 단계가 다시 확인하지 않는다. 다른 필드에서 파생되는 값은 필드로 들지 않는다 — 들면 그 일치를 검사해야 한다 | `Utterance`·`Proposal`·`LiveSnapshot.__post_init__` (`application/dto/live/`) |
-| 2 | **규칙은 domain 의 값 객체에 붙는다.** 프레임워크도 서버도 없이 참인 문장은 enum 메서드나 domain 함수 | `Operation.accepts_citations`, `AttemptStatus.is_terminal`, `next_retry_count` |
+| 1 | **경계를 넘는 타입은 안쪽 말이고, 불변식은 만들 때 검사한다.** 계약 필드 이름이 안쪽 타입에 보이면 누수. 어긴 값은 존재하지 않아야 뒤 단계가 다시 확인하지 않는다. 다른 필드에서 파생되는 값은 필드로 들지 않는다 — 들면 그 일치를 검사해야 한다 | `UtteranceDto`·`ProposalDto`·`LiveSnapshotDto.__post_init__` (`application/dto/live/`) |
+| 2 | **규칙은 domain 의 값 객체에 붙는다.** 프레임워크도 서버도 없이 참인 문장은 enum 메서드나 domain 함수 | `Operation.accepts_citations`, `AttemptStatus.is_open` |
 | 3 | **정책은 application 의 함수다.** 순서·예산·선별처럼 port 를 부르거나 정책 값을 읽는 것. 정책 값을 읽는 검사도 여기다 — 프레임워크가 없어도 참인 문장이 렌더 옆에 있으면 바깥으로 샌 것 | `retrieve_proposals`, `derive_changes`, `select_batch`, `validate_proposals` |
 | 4 | **어댑터는 이름을 번역만 한다.** 판정은 안 하고, 모양을 바꾸고 오류를 우리 말로 옮긴다. 안쪽 타입이 만들 때 올리는 불변식 오류도 어댑터가 `Live*Error` 로 옮긴다 — 안 옮기면 `ValueError` 가 use case 를 뚫고 나간다. 안쪽이 보는 것을 어댑터가 다시 보지 않는다 | `build_apply_request`, `to_snapshot`, `read_success` |
-| 5 | **use case 는 결과 값을 돌려주고 관측은 어댑터가 그린다.** 가변 데이터 묶음을 인자로 넘기지 않는다 | `_CycleOutcome`·`DispatchTickReport` → `observability/live_dispatch.py` |
+| 5 | **use case 는 결과 값을 돌려주고 관측은 어댑터가 그린다.** 가변 데이터 묶음을 인자로 넘기지 않는다 | `DispatchTickReport` → `observability/live_dispatch.py` |
 
-**같은 규칙이 두 벌이면 하나가 틀린 것입니다.** 저장소와 테스트 대역이 attempt 전이
-규칙을 따로 들고 있었고, 그래서 domain 으로 올렸습니다(`live_dispatch.py`). 대역은 규칙을
-복사하지 않고 domain 을 부릅니다. `HttpLiveClient` 도 배치 연속성을 `LiveSnapshot` 과
-따로 보고 있었고, APP-554 가 어댑터 쪽을 지웠습니다 — 어댑터에 남는 것은 **요청과 응답의
-일치**처럼 안쪽 타입이 알 수 없는 것뿐입니다.
+**같은 규칙이 두 벌이면 하나가 틀린 것입니다.** 규칙은 domain 에 한 벌만 두고
+(`domain/value_objects/live_dispatch.py`), 테스트 대역도 규칙을 복사하지 않고 domain 을
+부릅니다. 안쪽 타입이 이미 보는 것(배치 연속성 등)을 어댑터가 따로 보지 않습니다 — 어댑터에
+남는 것은 **요청과 응답의 일치**처럼 안쪽 타입이 알 수 없는 것뿐입니다.
 
 ## 공개면
 
@@ -218,7 +228,7 @@ flowchart LR
 
 ## 의존과 상수
 
-**의존은 생성자로 받고, 만드는 자리는 `infrastructure/container/` 하나입니다.** 어댑터는
+**의존은 생성자로 받고, 만드는 자리는 `infrastructure/runtime/` 하나입니다.** 어댑터는
 세션 팩토리·httpx 클라이언트·엔진을 `__init__` 에서 받아 들고 있고, 자기 안에서 만들지
 않습니다. DI 라이브러리는 쓰지 않습니다 — 객체 그래프가 사람이 못 읽을 만큼 커지는 날
 들이고, 그 전엔 `container()` 한 파일이 더 읽기 쉽습니다. 요청마다 새로 만드는 것은 DB
@@ -228,36 +238,52 @@ flowchart LR
 
 | | 어디 | 예 |
 |---|---|---|
-| 계약이나 관례라 우리가 안 바꾸는 값 | 모듈 상수. 이름을 붙이고 한 줄로 출처 | `MAX_CITATIONS = 3` (서버 `CitationRule.count`), `_RRF_K = 60` |
-| 실험하거나 배포마다 바꿀 값 | 정책(`application/policies/`)에 필드로. 왜 바꿀 일이 있는지 docstring | `retrieval_scope`, `max_shortlist_items`, `candidate_feed.max_concurrency` |
+| 계약이나 관례라 우리가 안 바꾸는 값 | 모듈 상수. 이름을 붙이고 출처는 상수 아래 docstring 한 줄 | `MAX_CITATIONS = 3` (서버 `CitationRule.count`), `_RRF_K = 60` |
+| 실험하거나 배포마다 바꿀 값 | 정책(`application/policies/`)에 필드로. 그 값이 무엇을 정하는지 docstring | `retrieval_scope`, `max_shortlist_items`, `LiveLanePolicy.max_concurrency` |
 | 바깥과 묶인 이름 | 그대로. 코드 어휘가 바뀌어도 안 따라감 | DB 컬럼 `candidate_id`, 지표 `heymoa.candidate_feed.*`, 설정 키 |
 
-상수가 정책 값과 같은 값이어야 하면 그 사실을 상수 옆에 적습니다(`_RETRIES_BEFORE_ABANDON`).
+상수가 정책 값과 같은 값이어야 하면 그 사실을 상수의 docstring에 적습니다.
 같은 값이 두 곳에 있는 것 자체가 다음에 정책으로 올릴 후보입니다.
 
 ## docstring
 
-**Google 스타일입니다.** `Args:`·`Returns:`·`Raises:` 절을 들여쓰기로 씁니다. 다만 모든
-함수에 다는 것이 아니라, 인자의 뜻이 이름만으로 안 읽히거나 반환값에 조건이 붙을 때만
-답니다. 첫 줄은 그 함수가 **무엇을 하는지** 한 문장이고, 그 뒤 본문은 왜 그렇게 했는지와
-실수했을 때 비용이 큰 함정만 적습니다. ruff 의 `D` 규칙은 켜지 않았습니다 — 켜면 "docstring 이
-있어야 한다" 가 형식을 확인하기도 전에 검사에 걸려서, 코드가 이미 말하는 것을 되풀이하게 됩니다.
+**docstring 은 메서드와 파라미터 설명만 담습니다.** Google 스타일로, 첫 줄은 그 함수가
+**무엇을 하는지** 한 문장이고 그 뒤는 `Args:`·`Returns:`·`Raises:` 절입니다. 모든 함수에 다는
+것이 아니라, 인자의 뜻이 이름만으로 안 읽히거나 반환값 · 예외에 조건이 붙을 때만 답니다.
+
+| 쓰는 것 | 쓰지 않는 것 |
+|---|---|
+| 무엇을 하는지, 인자의 뜻 · 단위, 돌려주는 것과 그 조건, 던지는 예외 | 이슈 번호(`APP-123`), 바뀐 경위("예전에는", "~때문에 바꿨습니다"), 실측 · 장애 이야기 |
+| port 가 약속하는 것(LSP 판정 기준) | 왜 이렇게 설계했는지 · 되돌리는 조건 → ADR |
+| | 타입 체커 · 린터 · 라이브러리 내부 사정 |
+
+**자연스러운 한국어로 씁니다.** 영어 문장을 옮긴 듯한 번역투(무생물 주어, 피동 남용, "~에 대한",
+"~를 통해")를 쓰지 않고, 존댓말 평서문으로 짧게 씁니다. ruff 의 `D` 규칙은 켜지 않았습니다 — 켜면
+"docstring 이 있어야 한다" 가 형식을 확인하기도 전에 검사에 걸려서, 코드가 이미 말하는 것을
+되풀이하게 됩니다.
 
 ## 주석
 
-원전이 가장 강하게 말하는 곳이고, 이 레포가 가장 많이 어기는 곳입니다.
-
 > "Explain yourself in code."
 
-| 남기는 것 | 지우는 것 |
-|---|---|
-| 왜 이렇게 했는지 (의도) | 코드가 이미 말하는 것 |
-| 실수했을 때 비용이 큰 함정 경고 | 주석 처리된 코드 |
-| 되돌리는 조건 | 읽어도 남는 게 없는 중복 설명 |
+**`#` 주석은 쓰지 않습니다.** 함수 본문 안의 설명은 읽는 사람이 코드와 번갈아 읽어야
+하고, 코드가 바뀌어도 같이 안 바뀝니다. 남기는 `#` 은 도구 지시문뿐입니다
+(`# noqa: <코드>` · `# type: ignore[<코드>]` · `# pragma: no cover`). 지시문 뒤에 설명을
+붙이지 않습니다.
 
-**설명이 코드보다 길면 그건 주석이 아닙니다.** 장애 경위와 설계 근거는
-`docs/decisions/`에 ADR 한 장으로 옮기고 코드에는 링크 한 줄만 남깁니다.
-코드 옆에 두면 그 함수를 읽는 사람이 매번 다시 읽어야 합니다.
+| 전에 `#` 주석이 맡던 것 | 이제 어디 |
+|---|---|
+| 다음 줄이 무엇을 하는지 | 이름. 이름으로 안 되면 함수를 쪼개고 그 이름이 말하게 합니다 |
+| 왜 이렇게 했는지 (의도) | 이름과 함수 분리. 설계 결정이면 `docs/decisions/` ADR |
+| 실수했을 때 비용이 큰 함정 | 밟으면 실패하는 테스트. docstring 으로 옮기지 않습니다 |
+| 되돌리는 조건 · 설계 근거 · 장애 경위 | `docs/decisions/` ADR. 경위는 git |
+| 주석 처리된 코드 | 지웁니다. git 에 있습니다 |
+
+**지운 주석을 docstring 으로 옮기지 않습니다.** docstring 이 메서드 · 파라미터 설명을 넘어서면
+그것은 문서입니다. 함수를 읽는 사람이 매번 다시 읽어야 하는 자리에 두지 않습니다.
+
+설정 파일(`infrastructure/policies/*.yml`)의 주석은 이 절 밖입니다. 값을 바꾸는 사람이
+그 자리에서 이유를 봐야 하기 때문입니다.
 
 ## 테스트
 

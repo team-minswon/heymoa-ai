@@ -1,0 +1,56 @@
+{
+  "session_id": "leak-joke-neg",
+  "why": "Jokes and irony are not items. The hard utterance and its paired utterance refer to the same target and the same number; only their modality differs. Basis: CandidateReason.JOKE_OR_IRONY · prompts.yml, “backchannel responses and utterances that do not form a proposition interpretable in context.”",
+  "coverage": [
+    "hardcase",
+    "leak",
+    "joke",
+    "negative"
+  ],
+  "events": [],
+  "forbid": [
+    {
+      "from_sequence": 1,
+      "to_sequence": 1,
+      "rule": "Meeting facilitation announcements are not items.",
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 2,
+      "to_sequence": 2,
+      "rule": "Backchannel responses are not items.",
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 3,
+      "to_sequence": 3,
+      "rule": "Jokes and irony are not items.",
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 4,
+      "to_sequence": 4,
+      "rule": "Backchannel responses are not items.",
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 5,
+      "to_sequence": 5,
+      "rule": "Jokes and irony are not items.",
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 6,
+      "to_sequence": 6,
+      "rule": "Backchannel responses are not items.",
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 7,
+      "to_sequence": 7,
+      "rule": "Jokes and irony are not items.",
+      "reject_unexpected": true
+    }
+  ],
+  "final": []
+}

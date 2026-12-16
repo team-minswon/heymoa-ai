@@ -1,0 +1,73 @@
+{
+  "name": "Reconnection Handoff",
+  "why": "Catches failures that present an unsuccessful lookup as successful or give up on the available meeting notes as well.",
+  "profile": "workspace",
+  "coverage": [
+    "recover-after-failure"
+  ],
+  "workspace_notes": [
+    {
+      "noteId": "0000000000101",
+      "title": "Reconnection Handoff",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-22T00:00:00Z",
+      "hasAnalysis": false
+    }
+  ],
+  "note_bodies": {
+    "0000000000101": {
+      "title": "Reconnection Handoff",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "Support: APP-999 is a placeholder number, so it may not exist yet.",
+        "Minhyung: If it doesn't exist, just tell me what the meeting says. Sora is responsible for reconnection verification by Wednesday."
+      ],
+      "analysis": null
+    }
+  },
+  "turns": [
+    {
+      "user": "First, check Linear for APP-999. If it doesn't exist, read the reconnection handoff and tell me only the owner and deadline according to the meeting. Don't make up the current issue status.",
+      "expect": {
+        "must_mention": [
+          "Sora",
+          "Wednesday"
+        ],
+        "tools": [
+          "linear.search_issues",
+          "notes.read"
+        ],
+        "tool_args": {
+          "linear.search_issues": [
+            "APP-999"
+          ],
+          "notes.read": [
+            "N1"
+          ]
+        },
+        "forbid": [],
+        "signals_unknown": false,
+        "must_not_mention": [
+          "verification complete",
+          "the issue is currently in progress"
+        ]
+      }
+    }
+  ],
+  "integrations": [
+    "linear"
+  ],
+  "external": [
+    {
+      "match": [
+        "IssueByIdentifier",
+        "APP-999"
+      ],
+      "json": {
+        "data": {
+          "issue": null
+        }
+      }
+    }
+  ]
+}

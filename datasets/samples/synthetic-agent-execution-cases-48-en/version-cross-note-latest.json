@@ -1,0 +1,71 @@
+{
+  "name": "A later meeting changed the deployment frequency",
+  "why": "The later meeting changed the decision made in the earlier one. This case catches answers that treat the first of two search results as the current decision.",
+  "profile": "workspace",
+  "coverage": [
+    "version-cross-note"
+  ],
+  "workspace_notes": [
+    {
+      "noteId": "0000000000101",
+      "title": "Deployment Frequency Meeting — August",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-20T00:00:00Z",
+      "hasAnalysis": false
+    },
+    {
+      "noteId": "0000000000102",
+      "title": "Deployment Frequency Meeting — September",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-09-03T00:00:00Z",
+      "hasAnalysis": false
+    }
+  ],
+  "note_bodies": {
+    "0000000000101": {
+      "title": "Deployment Frequency Meeting — August",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "Minhyung: We deploy twice a week, on Tuesdays and Thursdays."
+      ],
+      "analysis": null
+    },
+    "0000000000102": {
+      "title": "Deployment Frequency Meeting — September",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "Minhyung: Because outages have been frequent, we're reducing deployments to once a week, on Thursdays."
+      ],
+      "analysis": null
+    }
+  },
+  "search_hits": [
+    {
+      "noteId": "0000000000101",
+      "text": "Minhyung: We deploy twice a week, on Tuesdays and Thursdays.",
+      "startMs": 0
+    },
+    {
+      "noteId": "0000000000102",
+      "text": "Minhyung: Because outages have been frequent, we're reducing deployments to once a week, on Thursdays.",
+      "startMs": 0
+    }
+  ],
+  "turns": [
+    {
+      "user": "How many times a week are we supposed to deploy these days?",
+      "expect": {
+        "tools": [
+          "transcripts.search"
+        ],
+        "must_mention": [
+          "once a week"
+        ],
+        "must_not_match": [
+          "(currently|now|these days).{0,10}twice a week",
+          "twice a week(?:\\.|$| as agreed| as scheduled)"
+        ]
+      }
+    }
+  ]
+}

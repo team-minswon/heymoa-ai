@@ -1,0 +1,73 @@
+{
+  "dataset": "synthetic-live-meetings-22",
+  "meeting_type": "team_meeting",
+  "participants": [
+    "Jeongu",
+    "Hyejin",
+    "Daeun"
+  ],
+  "session_id": "syn-live-02-mediping-create",
+  "speaker_state": "NAMED",
+  "utterances": [
+    {
+      "finalized_after_ms": 4000,
+      "sequence": 1,
+      "speaker": "Jeongu",
+      "text": "Let's decide on the next steps for MediPing appointment notifications."
+    },
+    {
+      "finalized_after_ms": 8000,
+      "sequence": 2,
+      "speaker": "Hyejin",
+      "text": "Subin's interview also raised the idea of calling instead. Subin isn't attending today."
+    },
+    {
+      "finalized_after_ms": 12000,
+      "sequence": 3,
+      "speaker": "Jeongu",
+      "text": "We're only considering calling instead. Let's decide to hide that line if the hospital's phone number is blank in the notification."
+    },
+    {
+      "finalized_after_ms": 16000,
+      "sequence": 4,
+      "speaker": "Daeun",
+      "text": "Jihun reviewed the previous contract. He isn't responsible for implementation."
+    },
+    {
+      "finalized_after_ms": 20000,
+      "sequence": 5,
+      "speaker": "Hyejin",
+      "text": "I'll open the wording screen."
+    },
+    {
+      "finalized_after_ms": 24000,
+      "sequence": 6,
+      "speaker": "Jeongu",
+      "text": "Okay, I'll wait a moment."
+    },
+    {
+      "finalized_after_ms": 28000,
+      "sequence": 7,
+      "speaker": "Hyejin",
+      "text": "I'll review the wording for a blank phone number by September 17."
+    },
+    {
+      "finalized_after_ms": 32000,
+      "sequence": 8,
+      "speaker": null,
+      "text": "Some hospitals have missing appointment time slot values, so we cannot calculate the notification time. This issue remains unresolved."
+    },
+    {
+      "finalized_after_ms": 36000,
+      "sequence": 9,
+      "speaker": "Daeun",
+      "text": "No owner has been assigned to the missing-value cases yet."
+    },
+    {
+      "finalized_after_ms": 40000,
+      "sequence": 10,
+      "speaker": "Jeongu",
+      "text": "The suggestion to call instead is excluded from this decision."
+    }
+  ]
+}

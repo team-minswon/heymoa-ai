@@ -8,12 +8,13 @@ import pytest
 from langchain_core.messages import AIMessage
 from langchain_core.runnables import RunnableLambda
 
+from heymoa.application.interfaces.deletion.note_reconnection import ReconnectorUnavailableError
 from heymoa.application.policies.meeting_analysis import MeetingInputTooLargeError
 from heymoa.infrastructure.agent.analysis.note_reconnection import LangChainNoteReconnector
-from heymoa.infrastructure.llm.prompts import StaticPrompts
+from heymoa.infrastructure.llm.prompts.source import StaticPrompts
 from heymoa.infrastructure.llm.registry import ModelRegistry
 from heymoa.infrastructure.policies.loading import load_policies
-from heymoa.infrastructure.server.schemas.note_reconnections import ReconnectionInputBody
+from heymoa.infrastructure.server.schemas.note.reconnections import ReconnectionInputBody
 
 FIXTURES = Path(__file__).parents[4] / "fixtures" / "note_reconnection"
 
@@ -85,7 +86,7 @@ async def test_범위를_잘라서_빠뜨리지_않고_입력_예산_초과를_�
 
 async def test_모델_실패에_숨은_재시도가_없습니다() -> None:
     model, _, calls = _build(TimeoutError())
-    with pytest.raises(TimeoutError):
+    with pytest.raises(ReconnectorUnavailableError):
         await model.reconnect(_input().to_input())
     assert len(calls) == 1
 
@@ -101,5 +102,5 @@ async def test_모델_대기는_기한에_끝납니다() -> None:
         await asyncio.Event().wait()
 
     registry.chat_model.return_value.with_structured_output.return_value = RunnableLambda(wait)
-    with pytest.raises(TimeoutError):
+    with pytest.raises(ReconnectorUnavailableError):
         await model.reconnect(_input().to_input())

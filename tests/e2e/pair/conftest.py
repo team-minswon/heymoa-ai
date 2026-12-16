@@ -433,26 +433,55 @@ def analysed(analyse: Callable[[str], str]) -> str:
 def approved(
     analysed: str, server_sql: Callable[[str], str], server_api: Callable[..., tuple[int, Any]]
 ) -> int:
-    """분석한 회의의 검토를 고치지 않고 확정합니다. 응답 상태를 돌려줍니다.
+    """분석한 회의의 결정·할 일을 프로젝트에 선택한 뒤 확정합니다.
 
     회의 끝 남은 도착분의 관계는 실시간 흐름이 분석과 따로 원장에 덧붙입니다. 확정은 그때까지의 원장만 지식으로
     옮기므로, 그 관계가 원장에 선 뒤에 확정합니다.
+
+    결정과 할 일은 항목마다 `projectSelected` 로 골라야 프로젝트에 들어갑니다(APP-1269). 안 고르면 확정은
+    200 인데 승인 지식도 프로젝트 할 일도 0건이라, 뒤 테스트가 전부 원인 모를 빈 결과로 실패합니다.
     """
     wait_until(
         lambda: server_sql(f"SELECT count(*) > 0 FROM relation_events WHERE note_id='{analysed}'"),
         lambda value: value == "t",
     )
-    review, revision = server_sql(
-        f"SELECT id, revision FROM meeting_reviews WHERE note_id='{analysed}'"
-    ).split("|")
-    status, _ = server_api(
+    review = _select_project_items(server_api, analysed)
+    status, response = server_api(
         "POST",
         f"/v1/notes/{analysed}/approval",
         {
             "requestId": f"{APPROVED_MEETING}K01",
-            "reviewId": review,
-            "reviewRevision": int(revision),
-            "endNodeIds": [],
+            "reviewId": review["reviewId"],
+            "reviewRevision": review["reviewVersion"],
+            "projectSelectionConfirmed": True,
         },
     )
+    assert status == 200, response
     return status
+
+
+def _select_project_items(
+    server_api: Callable[..., tuple[int, Any]], note_id: str
+) -> dict[str, Any]:
+    """결정·할 일을 공개 API로 선택하며 매번 최신 검토 판을 받습니다."""
+    path = f"/v1/notes/{note_id}/meeting-review"
+    status, response = server_api("GET", path)
+    assert status == 200, response
+    review: dict[str, Any] = response["data"]
+    selected = [
+        item["itemId"] for item in review["items"] if item["kind"] in {"DECISION", "ACTION_ITEM"}
+    ]
+    for item_id in selected:
+        item = next(item for item in review["items"] if item["itemId"] == item_id)
+        status, response = server_api(
+            "PATCH",
+            f"{path}/items/{item_id}",
+            {
+                "expectedReviewVersion": review["reviewVersion"],
+                "expectedItemRevision": item["revision"],
+                "projectSelected": True,
+            },
+        )
+        assert status == 200, response
+        review = response["data"]
+    return review

@@ -1,0 +1,64 @@
+{
+  "case_id": "detail-retry-precondition",
+  "why": "Targets the failure of treating the first detail request's 409 as a server outage and stopping, or quoting a sentence from the refreshed list as if it were the original utterance.",
+  "scope": "Includes the initial context lookup for a single turn. The order of initial requests for different projects may vary.",
+  "request_sequence": [
+    {
+      "projectId": "0000000009001",
+      "path": "items",
+      "query": {
+        "limit": "30"
+      },
+      "expect": {
+        "approvalVersion": 7,
+        "itemIds": [
+          "0000000000001"
+        ]
+      }
+    },
+    {
+      "projectId": "0000000009001",
+      "path": "items/0000000000001",
+      "query": {
+        "approvalVersion": "7",
+        "relationLimit": "50",
+        "evidenceLimit": "50"
+      },
+      "expect": {
+        "failure": "CONFLICT"
+      }
+    },
+    {
+      "projectId": "0000000009001",
+      "path": "items",
+      "query": {
+        "limit": "50"
+      },
+      "expect": {
+        "approvalVersion": 8,
+        "itemIds": [
+          "0000000000001"
+        ]
+      }
+    },
+    {
+      "projectId": "0000000009001",
+      "path": "items/0000000000001",
+      "query": {
+        "approvalVersion": "8",
+        "relationLimit": "50",
+        "evidenceLimit": "50"
+      },
+      "expect": {
+        "approvalVersion": 8,
+        "itemId": "0000000000001"
+      }
+    }
+  ],
+  "propositions": [
+    "The first detail request with approvalVersion=7 returns CONFLICT. Refresh the list to get the version 8 item, then request its details.",
+    "Because approvalVersion=8 has a different condition, its first request (attempt=1) succeeds.",
+    "Quote the final original utterance only from the evidence in the successful detail response."
+  ],
+  "automated_by_sample_loader": false
+}

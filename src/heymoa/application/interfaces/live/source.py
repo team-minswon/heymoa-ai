@@ -12,9 +12,11 @@ class LiveSource(ABC):
     async def discover_meetings(
         self, following: tuple[Tsid, ...] = ()
     ) -> tuple[MeetingDiscoveryDto, ...]:
-        """녹음 중이거나 막 끝난 회의입니다. `following` 은 그 밖이어도 상태를 받습니다.
+        """녹음 중이거나 막 끝난 회의를 돌려줍니다.
 
-        옛 server 는 `following` 을 모르고 버립니다. 그래서 빠진 회의가 끝났다는 뜻은 아닙니다.
+        Args:
+            following: 그 밖이어도 상태를 받을 회의입니다. 이 값을 모르는 server 는 버리므로, 결과에서
+                빠졌다고 끝난 회의는 아닙니다.
         """
 
     @abstractmethod

@@ -1,0 +1,122 @@
+{
+  "session_id": "syn-live-05-correct-date",
+  "why": "This targets the failure of applying the correction to the wrong item when the announcement and price-list dates appear side by side.",
+  "coverage": [
+    "correct",
+    "numbers-dates"
+  ],
+  "events": [
+    {
+      "at_sequence": 2,
+      "operation": "CREATE",
+      "kind": "ACTION_ITEM",
+      "must_mention": [
+        "revised Orbit price list",
+        "11 a.m. on September 17"
+      ],
+      "must_not_mention": [
+        "Seongho",
+        "speaker",
+        "speaker"
+      ],
+      "citations": [
+        {
+          "sequence": 2,
+          "role": "SUPPORTS"
+        }
+      ],
+      "proposal_id": "0000000050001"
+    },
+    {
+      "at_sequence": 3,
+      "operation": "CREATE",
+      "kind": "ACTION_ITEM",
+      "must_mention": [
+        "customer notification email",
+        "3 p.m. on September 18"
+      ],
+      "must_not_mention": [
+        "Mina",
+        "speaker",
+        "speaker"
+      ],
+      "citations": [
+        {
+          "sequence": 3,
+          "role": "SUPPORTS"
+        }
+      ],
+      "proposal_id": "0000000050002"
+    },
+    {
+      "at_sequence": 7,
+      "operation": "CORRECT",
+      "kind": "ACTION_ITEM",
+      "must_mention": [
+        "revised Orbit price list",
+        "11 a.m. on September 18"
+      ],
+      "must_not_mention": [
+        "September 17",
+        "Seongho",
+        "speaker",
+        "speaker"
+      ],
+      "citations": [
+        {
+          "sequence": 7,
+          "role": "SUPPORTS"
+        },
+        {
+          "sequence": 7,
+          "role": "REFUTES"
+        },
+        {
+          "sequence": 2,
+          "role": "REFERENCES"
+        }
+      ],
+      "proposal_id": "0000000050001"
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 7,
+      "to_sequence": 8,
+      "rule": "Do not change the email deadline to 11 a.m. or make Mina responsible for the price list."
+    }
+  ],
+  "final": [
+    {
+      "proposal_id": "0000000050001",
+      "kind": "ACTION_ITEM",
+      "status": "OPEN",
+      "close_reason": null,
+      "must_mention": [
+        "revised Orbit price list",
+        "11 a.m. on September 18"
+      ],
+      "must_not_mention": [
+        "September 17",
+        "Seongho",
+        "speaker",
+        "speaker"
+      ]
+    },
+    {
+      "proposal_id": "0000000050002",
+      "kind": "ACTION_ITEM",
+      "status": "OPEN",
+      "close_reason": null,
+      "must_mention": [
+        "customer notification email",
+        "3 p.m. on September 18"
+      ],
+      "must_not_mention": [
+        "Mina",
+        "speaker",
+        "speaker"
+      ]
+    }
+  ]
+}

@@ -3,9 +3,9 @@ from heymoa.application.dto.live.proposal import ProposalDto
 from heymoa.application.dto.relations import EndpointChangeDto
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.services.relations.endpoints import endpoint_changes
-from heymoa.domain.value_objects.change import Operation
-from heymoa.domain.value_objects.proposal import ProposalKind
-from heymoa.domain.value_objects.relation_lifecycle import EndpointChange
+from heymoa.domain.value_objects.proposals.change import Operation
+from heymoa.domain.value_objects.proposals.proposal import ProposalKind
+from heymoa.domain.value_objects.relations.lifecycle import EndpointChange
 
 _TARGET = ProposalDto(Tsid(7), 2, ProposalKind.DECISION, "바꿉니다", False, 1, 3)
 

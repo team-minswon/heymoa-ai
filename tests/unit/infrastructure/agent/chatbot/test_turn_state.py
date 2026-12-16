@@ -17,7 +17,7 @@ from langgraph.runtime import Runtime
 from heymoa.application.dto.credentials import ToolCredentialsDto
 from heymoa.application.dto.notes import NoteProposalsDto, NoteSummaryDto, SpokenLineDto
 from heymoa.application.dto.turn_events import TextDelta, ThinkingDelta, TurnFinished
-from heymoa.application.interfaces.context import ContextSource
+from heymoa.application.interfaces.chat.context import ContextSource
 from heymoa.application.policies.chat import (
     HistoryLimits,
     OrchestratorSpec,
@@ -28,21 +28,21 @@ from heymoa.application.policies.chat import (
 from heymoa.application.policies.nodes import Effort
 from heymoa.domain.entities.chat import ChatTurn
 from heymoa.domain.exceptions import DomainError
-from heymoa.domain.value_objects.approval import ApprovalDecision
+from heymoa.domain.value_objects.chat.approval import ApprovalDecision
 from heymoa.infrastructure.agent.chatbot.context.retrievers.base import Retriever
+from heymoa.infrastructure.agent.chatbot.graph_state import MESSAGES, READ_NOTES, TURN_CONTENT
 from heymoa.infrastructure.agent.chatbot.orchestrator.binding import Binding
 from heymoa.infrastructure.agent.chatbot.orchestrator.model import build_model_node
 from heymoa.infrastructure.agent.chatbot.providers.nodes.approval import ASKED_AT
 from heymoa.infrastructure.agent.chatbot.session import GraphSession
-from heymoa.infrastructure.agent.chatbot.state import MESSAGES, READ_NOTES, TURN_CONTENT
 from heymoa.infrastructure.agent.chatbot.stream.events import GraphEvents
-from heymoa.infrastructure.llm.prompts import StaticPrompts
-from heymoa.infrastructure.llm.template import Sections
+from heymoa.infrastructure.llm.prompts.source import StaticPrompts
+from heymoa.infrastructure.llm.prompts.template import Sections
 from heymoa.infrastructure.observability import CHAT, TurnMetrics
-from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.tools import default_catalog
+from heymoa.infrastructure.turn_context import AgentContext
 from tests.factories.chat import turn_reads
-from tests.factories.policies import RENDERING
+from tests.factories.policies import PHRASES, RENDERING
 
 PROMPT = "chat/scoped"  # 탐색 agent 가 없는 profile 이라 직결용 지시문입니다
 ANSWERS = "orchestrator"
@@ -123,7 +123,7 @@ async def _model_node(state: dict[str, Any], context: AgentContext) -> dict[str,
     node = build_model_node(
         lambda _: (profile, _Answering()),  # type: ignore[arg-type,return-value]
         StaticPrompts({PROMPT: "지시"}),
-        Binding(profile, []),
+        Binding(profile, [], phrases=PHRASES),
         _Reading(),
         profile.limits.history,
     )
@@ -262,7 +262,7 @@ async def test_모델_노드가_턴_본문에는_표식을_걷어_싣는다() ->
     node = build_model_node(
         lambda _: (profile, _Citing()),  # type: ignore[arg-type,return-value]
         StaticPrompts({PROMPT: "지시"}),
-        Binding(profile, []),
+        Binding(profile, [], phrases=PHRASES),
         _Reading(),
         profile.limits.history,
     )
@@ -368,20 +368,20 @@ class _Planning:
         )
 
 
-async def test_도구를_부르는_응답의_글은_턴_본문에_한_문단으로_싣는다() -> None:
-    """계획 문장은 답에 한 문단으로 흐릅니다(APP-1057). 저장되는 답도 스트림과 같은 글이어야 합니다."""
+async def test_도구를_부르는_응답의_글은_턴_본문에_안_싣는다() -> None:
+    """계획 문장은 진행 줄로만 보입니다(APP-1435). 본문에 실으면 저장된 답에 진행 문장이 섞입니다."""
     profile = _profile()
     node = build_model_node(
         lambda _: (profile, _Planning()),  # type: ignore[arg-type,return-value]
         StaticPrompts({PROMPT: "지시"}),
-        Binding(profile, []),
+        Binding(profile, [], phrases=PHRASES),
         _Reading(),
         profile.limits.history,
     )
 
     result = await node({MESSAGES: [HumanMessage("질문")]}, Runtime(context=_context()))
 
-    assert result[TURN_CONTENT] == "회의록을 찾아보겠습니다.\n\n"
+    assert result[TURN_CONTENT] == ""
 
 
 def test_생각_문장은_첫_답_시각으로_세지_않는다() -> None:

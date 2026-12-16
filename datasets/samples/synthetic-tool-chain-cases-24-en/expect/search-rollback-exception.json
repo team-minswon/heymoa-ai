@@ -1,0 +1,14 @@
+{
+  "case_id": "search-rollback-exception",
+  "consumer": "For manual trace verification. The current ChatCase loader and default grader do not read this file.",
+  "turn": 1,
+  "ordered_tools": [
+    "transcripts.search",
+    "notes.read"
+  ],
+  "argument_equals": {
+    "notes.read": {
+      "note": "N2"
+    }
+  }
+}

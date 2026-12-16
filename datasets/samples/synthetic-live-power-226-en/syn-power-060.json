@@ -1,0 +1,79 @@
+{
+  "dataset": "synthetic-live-power-226",
+  "meeting_type": "synthetic_team_meeting",
+  "participants": [
+    "Moderator",
+    "Reviewer",
+    "Garam"
+  ],
+  "session_id": "syn-power-060",
+  "speaker_state": "NAMED",
+  "utterances": [
+    {
+      "finalized_after_ms": 4000,
+      "sequence": 1,
+      "speaker": "Moderator",
+      "text": "Let's distinguish the quality audit retry policy work from the surrounding agenda items."
+    },
+    {
+      "finalized_after_ms": 8000,
+      "sequence": 2,
+      "speaker": "Garam",
+      "text": "In the quality audit retry policy work, when we increased the review interval, the recurrence count fell."
+    },
+    {
+      "finalized_after_ms": 12000,
+      "sequence": 3,
+      "speaker": "Reviewer",
+      "text": "The incident response retry policy work is similar, but I won't mix it with what was finalized for the quality audit retry policy this time."
+    },
+    {
+      "finalized_after_ms": 16000,
+      "sequence": 4,
+      "speaker": "Garam",
+      "text": "Please record the objections to the incident response retry policy agenda item separately."
+    },
+    {
+      "finalized_after_ms": 20000,
+      "sequence": 5,
+      "speaker": "Reviewer",
+      "text": "The operations log template is unrelated to what was finalized for the quality audit retry policy work."
+    },
+    {
+      "finalized_after_ms": 24000,
+      "sequence": 6,
+      "speaker": "Moderator",
+      "text": "The external announcement wording is unrelated to what was finalized for the quality audit retry policy work."
+    },
+    {
+      "finalized_after_ms": 28000,
+      "sequence": 7,
+      "speaker": "Reviewer",
+      "text": "The equipment return list is unrelated to what was finalized for the quality audit retry policy work."
+    },
+    {
+      "finalized_after_ms": 32000,
+      "sequence": 8,
+      "speaker": "Moderator",
+      "text": "The vacation handover is unrelated to what was finalized for the quality audit retry policy work."
+    },
+    {
+      "finalized_after_ms": 36000,
+      "sequence": 9,
+      "speaker": "Reviewer",
+      "text": "Last week's inquiry classifications are unrelated to what was finalized for the quality audit retry policy work."
+    },
+    {
+      "finalized_after_ms": 40000,
+      "sequence": 10,
+      "speaker": "Moderator",
+      "text": "The separate training schedule is unrelated to what was finalized for the quality audit retry policy work."
+    },
+    {
+      "finalized_after_ms": 44000,
+      "sequence": 11,
+      "speaker": "Garam",
+      "text": "I'm adding a condition to what was already finalized. In the quality audit retry policy work, when we increased the review interval, the recurrence count fell. The existing decision stands, and we will reduce follow-up reviews only if samples show the same trend twice in a row."
+    }
+  ]
+}

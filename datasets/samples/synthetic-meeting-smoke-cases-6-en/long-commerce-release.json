@@ -1,0 +1,1475 @@
+{
+  "name": "long-commerce-release",
+  "why": "These propositions were obtained by streaming the analysis eval transcript through the real-time lane (APP-577 measured run). They are fixed inputs for the relation and summary smoke tests.",
+  "utterances": [
+    {
+      "id": "0RJM790TTR8QN",
+      "sequence": 1,
+      "speaker": "Minsu",
+      "text": "Today we have three agenda items: payment stabilization, search latency, and Friday's deployment."
+    },
+    {
+      "id": "0RJM790TTR8QP",
+      "sequence": 2,
+      "speaker": "Seoyeon",
+      "text": "Let's start with payments. PayGuard currently retries once, and the failure rate is 2.8%."
+    },
+    {
+      "id": "0RJM790TTR8QQ",
+      "sequence": 3,
+      "speaker": "Doyun",
+      "text": "If we increase retries, who's going to prevent duplicate authorizations?"
+    },
+    {
+      "id": "0RJM790TTR8QR",
+      "sequence": 4,
+      "speaker": "Hana",
+      "text": "An order-level idempotency key is already in place."
+    },
+    {
+      "id": "0RJM790TTR8QS",
+      "sequence": 5,
+      "speaker": "Minsu",
+      "text": "Let's not decide yet. Let's look at the evidence first."
+    },
+    {
+      "id": "0RJM790TTR8QT",
+      "sequence": 6,
+      "speaker": "Seoyeon",
+      "text": "If we add a second attempt after 800ms, the recovery rate rises to 61%."
+    },
+    {
+      "id": "0RJM790TTR8QV",
+      "sequence": 7,
+      "speaker": "Doyun",
+      "text": "That would send more requests during a PG outage, so we need a circuit breaker condition."
+    },
+    {
+      "id": "0RJM790TTR8QW",
+      "sequence": 8,
+      "speaker": "Hana",
+      "text": "I'll check that against the staging logs."
+    },
+    {
+      "id": "0RJM790TTR8QX",
+      "sequence": 9,
+      "speaker": "Minsu",
+      "text": "Let's look at search briefly too. Yesterday's P95 was 920ms."
+    },
+    {
+      "id": "0RJM790TTR8QY",
+      "sequence": 10,
+      "speaker": "Hana",
+      "text": "Hold on, notifications about the weekend camping photos keep popping up. I'll turn them off after the meeting."
+    },
+    {
+      "id": "0RJM790TTR8QZ",
+      "sequence": 11,
+      "speaker": "Seoyeon",
+      "text": "If we cache popular query results in Redis for 60 seconds, we'll get below the 500ms target."
+    },
+    {
+      "id": "0RJM790TTR8R0",
+      "sequence": 12,
+      "speaker": "Doyun",
+      "text": "Wouldn't it generate customer service inquiries if price changes appeared 60 seconds late?"
+    },
+    {
+      "id": "0RJM790TTR8R1",
+      "sequence": 13,
+      "speaker": "Hana",
+      "text": "We can leave the price field out of the cache and store only the list of product IDs."
+    },
+    {
+      "id": "0RJM790TTR8R2",
+      "sequence": 14,
+      "speaker": "Minsu",
+      "text": "Good. Let's get back to payments."
+    },
+    {
+      "id": "0RJM790TTR8R3",
+      "sequence": 15,
+      "speaker": "Seoyeon",
+      "text": "PayGuard will retry only network timeouts and stop on decline responses without retrying."
+    },
+    {
+      "id": "0RJM790TTR8R4",
+      "sequence": 16,
+      "speaker": "Doyun",
+      "text": "I've seen logs where timeout was incorrectly written as 'time outt.' Do we use the code value?"
+    },
+    {
+      "id": "0RJM790TTR8R5",
+      "sequence": 17,
+      "speaker": "Hana",
+      "text": "Yes, we look only at PG code 91, not the string."
+    },
+    {
+      "id": "0RJM790TTR8R6",
+      "sequence": 18,
+      "speaker": "Minsu",
+      "text": "Under that condition, how about the proposal for two retries?"
+    },
+    {
+      "id": "0RJM790TTR8R7",
+      "sequence": 19,
+      "speaker": "Doyun",
+      "text": "Two retries would put a heavy load on the system at peak times. One additional retry is better for now."
+    },
+    {
+      "id": "0RJM790TTR8R8",
+      "sequence": 20,
+      "speaker": "Seoyeon",
+      "text": "The 61% recovery rate comes from adding just one retry."
+    },
+    {
+      "id": "0RJM790TTR8R9",
+      "sequence": 21,
+      "speaker": "Minsu",
+      "text": "Then we have conditional agreement on one additional retry."
+    },
+    {
+      "id": "0RJM790TTR8RA",
+      "sequence": 22,
+      "speaker": "Hana",
+      "text": "Yes."
+    },
+    {
+      "id": "0RJM790TTR8RB",
+      "sequence": 23,
+      "speaker": "Minsu",
+      "text": "Let's move on to search."
+    },
+    {
+      "id": "0RJM790TTR8RC",
+      "sequence": 24,
+      "speaker": "Seoyeon",
+      "text": "I said the Redis TTL was 60 seconds earlier, but if we exclude prices, 120 seconds is also possible."
+    },
+    {
+      "id": "0RJM790TTR8RD",
+      "sequence": 25,
+      "speaker": "Doyun",
+      "text": "What about reflecting stockouts? If the product ID remains, an out-of-stock product will appear."
+    },
+    {
+      "id": "0RJM790TTR8RE",
+      "sequence": 26,
+      "speaker": "Hana",
+      "text": "We check the inventory API again when assembling the search response. But if that API is slow..."
+    },
+    {
+      "id": "0RJM790TTR8RF",
+      "sequence": 27,
+      "speaker": "Minsu",
+      "text": "You cut out. Please say that again."
+    },
+    {
+      "id": "0RJM790TTR8RG",
+      "sequence": 28,
+      "speaker": "Hana",
+      "text": "If the inventory API fails, we won't use the cached results; we'll fall back to the existing search."
+    },
+    {
+      "id": "0RJM790TTR8RH",
+      "sequence": 29,
+      "speaker": "Seoyeon",
+      "text": "Then we can use the same fallback if Redis fails."
+    },
+    {
+      "id": "0RJM790TTR8RJ",
+      "sequence": 30,
+      "speaker": "Doyun",
+      "text": "We need to prevent a surge of cache misses, the so-called thundering herd."
+    },
+    {
+      "id": "0RJM790TTR8RK",
+      "sequence": 31,
+      "speaker": "Seoyeon",
+      "text": "Adding per-key locks would extend the schedule. A 10% TTL jitter is enough."
+    },
+    {
+      "id": "0RJM790TTR8RM",
+      "sequence": 32,
+      "speaker": "Minsu",
+      "text": "Since the goal is this release, let's limit it to TTL jitter."
+    },
+    {
+      "id": "0RJM790TTR8RN",
+      "sequence": 33,
+      "speaker": "Hana",
+      "text": "I'll check the Redis configuration and fallback QA by Thursday."
+    },
+    {
+      "id": "0RJM790TTR8RP",
+      "sequence": 34,
+      "speaker": "Minsu",
+      "text": "By Thursday?"
+    },
+    {
+      "id": "0RJM790TTR8RQ",
+      "sequence": 35,
+      "speaker": "Hana",
+      "text": "Oh, Thursday is a public holiday, so I'll change that to Friday at 10 a.m."
+    },
+    {
+      "id": "0RJM790TTR8RR",
+      "sequence": 36,
+      "speaker": "Doyun",
+      "text": "That leaves only an hour before Friday's deployment."
+    },
+    {
+      "id": "0RJM790TTR8RS",
+      "sequence": 37,
+      "speaker": "Seoyeon",
+      "text": "If we move the deployment to 3 p.m., we'll have time to verify it."
+    },
+    {
+      "id": "0RJM790TTR8RT",
+      "sequence": 38,
+      "speaker": "Minsu",
+      "text": "Let's discuss deployment now as well. It was originally set for 1 p.m., right?"
+    },
+    {
+      "id": "0RJM790TTR8RV",
+      "sequence": 39,
+      "speaker": "Hana",
+      "text": "Yes, the runbook says 1 p.m."
+    },
+    {
+      "id": "0RJM790TTR8RW",
+      "sequence": 40,
+      "speaker": "Doyun",
+      "text": "A Friday 3 p.m. deployment leaves little time to respond to incidents. Let's set the rollback criteria first."
+    },
+    {
+      "id": "0RJM790TTR8RX",
+      "sequence": 41,
+      "speaker": "Seoyeon",
+      "text": "How about rolling back if the payment failure rate reaches 4% or search P95 exceeds 1 second for 10 minutes?"
+    },
+    {
+      "id": "0RJM790TTR8RY",
+      "sequence": 42,
+      "speaker": "Minsu",
+      "text": "Does anyone think 10 minutes is too long?"
+    },
+    {
+      "id": "0RJM790TTR8RZ",
+      "sequence": 43,
+      "speaker": "Doyun",
+      "text": "We should split them: 5 minutes for payments and 10 minutes for search."
+    },
+    {
+      "id": "0RJM790TTR8S0",
+      "sequence": 44,
+      "speaker": "Hana",
+      "text": "We can split the monitoring alerts into two as well."
+    },
+    {
+      "id": "0RJM790TTR8S1",
+      "sequence": 45,
+      "speaker": "Minsu",
+      "text": "Good. Let's go with those criteria."
+    },
+    {
+      "id": "0RJM790TTR8S2",
+      "sequence": 46,
+      "speaker": "Seoyeon",
+      "text": "Ah, about the Redis TTL earlier. A 90-second TTL would be easier to get operations approval for than 120 seconds."
+    },
+    {
+      "id": "0RJM790TTR8S3",
+      "sequence": 47,
+      "speaker": "Doyun",
+      "text": "Ease of approval alone isn't a good enough reason to change the number."
+    },
+    {
+      "id": "0RJM790TTR8S4",
+      "sequence": 48,
+      "speaker": "Seoyeon",
+      "text": "Last week's logs showed that 0.3% of inventory statuses changed within 90 seconds, and those are filtered out during response assembly."
+    },
+    {
+      "id": "0RJM790TTR8S5",
+      "sequence": 49,
+      "speaker": "Doyun",
+      "text": "With that evidence, I agree to 90 seconds."
+    },
+    {
+      "id": "0RJM790TTR8S6",
+      "sequence": 50,
+      "speaker": "Minsu",
+      "text": "So we'll settle on a Redis TTL of 90 seconds, 10% jitter, and a fallback to the existing search if the inventory API fails."
+    },
+    {
+      "id": "0RJM790TTR8S7",
+      "sequence": 51,
+      "speaker": "Hana",
+      "text": "I'll put up the configuration PR this afternoon."
+    },
+    {
+      "id": "0RJM790TTR8S8",
+      "sequence": 52,
+      "speaker": "Minsu",
+      "text": "The owner and deadline are clear."
+    },
+    {
+      "id": "0RJM790TTR8S9",
+      "sequence": 53,
+      "speaker": "Seoyeon",
+      "text": "I propose payguard_retry_v2 as the payment feature flag name."
+    },
+    {
+      "id": "0RJM790TTR8SA",
+      "sequence": 54,
+      "speaker": "Doyun",
+      "text": "What v2 means is unclear. payguard_timeout_retry would be better."
+    },
+    {
+      "id": "0RJM790TTR8SB",
+      "sequence": 55,
+      "speaker": "Hana",
+      "text": "The existing flag length limit is 32 characters, so that name fits too."
+    },
+    {
+      "id": "0RJM790TTR8SC",
+      "sequence": 56,
+      "speaker": "Minsu",
+      "text": "Then let's use payguard_timeout_retry."
+    },
+    {
+      "id": "0RJM790TTR8SD",
+      "sequence": 57,
+      "speaker": "Seoyeon",
+      "text": "I'll handle creating the flag and connecting the dashboard metrics by Wednesday."
+    },
+    {
+      "id": "0RJM790TTR8SE",
+      "sequence": 58,
+      "speaker": "Doyun",
+      "text": "The dashboard should show the number of duplicate authorizations too."
+    },
+    {
+      "id": "0RJM790TTR8SF",
+      "sequence": 59,
+      "speaker": "Seoyeon",
+      "text": "Yes, I'll add the duplicate_authorization metric as well."
+    },
+    {
+      "id": "0RJM790TTR8SG",
+      "sequence": 60,
+      "speaker": "Minsu",
+      "text": "Let's confirm the pre-deployment QA scope."
+    },
+    {
+      "id": "0RJM790TTR8SH",
+      "sequence": 61,
+      "speaker": "Hana",
+      "text": "Four paths: normal authorization, success after timeout, final failure after timeout, and no retry on decline."
+    },
+    {
+      "id": "0RJM790TTR8SJ",
+      "sequence": 62,
+      "speaker": "Doyun",
+      "text": "We're missing the late authorization right after a user cancellation."
+    },
+    {
+      "id": "0RJM790TTR8SK",
+      "sequence": 63,
+      "speaker": "Hana",
+      "text": "Right. I'll add that as a fifth path."
+    },
+    {
+      "id": "0RJM790TTR8SM",
+      "sequence": 64,
+      "speaker": "Seoyeon",
+      "text": "Can we create a delayed response for that path in the sandbox?"
+    },
+    {
+      "id": "0RJM790TTR8SN",
+      "sequence": 65,
+      "speaker": "Hana",
+      "text": "We can give the mock PG a 3-second delay."
+    },
+    {
+      "id": "0RJM790TTR8SP",
+      "sequence": 66,
+      "speaker": "Minsu",
+      "text": "Hana will complete QA for the five paths by Friday at 10 a.m."
+    },
+    {
+      "id": "0RJM790TTR8SQ",
+      "sequence": 67,
+      "speaker": "Hana",
+      "text": "Yes, I'll attach the results to the PR."
+    },
+    {
+      "id": "0RJM790TTR8SR",
+      "sequence": 68,
+      "speaker": "Doyun",
+      "text": "Is 3 p.m. the final deployment time?"
+    },
+    {
+      "id": "0RJM790TTR8SS",
+      "sequence": 69,
+      "speaker": "Minsu",
+      "text": "We haven't assigned a rollback owner yet."
+    },
+    {
+      "id": "0RJM790TTR8ST",
+      "sequence": 70,
+      "speaker": "Seoyeon",
+      "text": "I can do the deployment, but I also need to watch the payment metrics at the same time."
+    },
+    {
+      "id": "0RJM790TTR8SV",
+      "sequence": 71,
+      "speaker": "Doyun",
+      "text": "I'll monitor payment and search alerts for 30 minutes after deployment."
+    },
+    {
+      "id": "0RJM790TTR8SW",
+      "sequence": 72,
+      "speaker": "Minsu",
+      "text": "Good. Who will execute the rollback?"
+    },
+    {
+      "id": "0RJM790TTR8SX",
+      "sequence": 73,
+      "speaker": "Hana",
+      "text": "I can't; I don't have console access."
+    },
+    {
+      "id": "0RJM790TTR8SY",
+      "sequence": 74,
+      "speaker": "Seoyeon",
+      "text": "I'll execute the rollback. If the criteria are met, let's proceed without waiting for Minsu's approval."
+    },
+    {
+      "id": "0RJM790TTR8SZ",
+      "sequence": 75,
+      "speaker": "Minsu",
+      "text": "Yes, since the criteria concern customer impact, we agree to roll back immediately."
+    },
+    {
+      "id": "0RJM790TTR8T0",
+      "sequence": 76,
+      "speaker": "Doyun",
+      "text": "But what if metric collection itself stops?"
+    },
+    {
+      "id": "0RJM790TTR8T1",
+      "sequence": 77,
+      "speaker": "Seoyeon",
+      "text": "In that case, I'll treat it as a failed health check for the new version and roll back."
+    },
+    {
+      "id": "0RJM790TTR8T2",
+      "sequence": 78,
+      "speaker": "Minsu",
+      "text": "Deployment is Friday at 3 p.m., with 30 minutes of monitoring."
+    },
+    {
+      "id": "0RJM790TTR8T3",
+      "sequence": 79,
+      "speaker": "Hana",
+      "text": "We still haven't decided on the search load test."
+    },
+    {
+      "id": "0RJM790TTR8T4",
+      "sequence": 80,
+      "speaker": "Seoyeon",
+      "text": "Fifteen minutes at 300 concurrent requests should be enough."
+    },
+    {
+      "id": "0RJM790TTR8T5",
+      "sequence": 81,
+      "speaker": "Doyun",
+      "text": "The usual peak is 420, so 300 is too low."
+    },
+    {
+      "id": "0RJM790TTR8T6",
+      "sequence": 82,
+      "speaker": "Seoyeon",
+      "text": "Then I'll run it at 500 concurrent requests for 20 minutes. The P95 target is 500ms."
+    },
+    {
+      "id": "0RJM790TTR8T7",
+      "sequence": 83,
+      "speaker": "Hana",
+      "text": "If I run it on Thursday... no, Friday morning along with QA, there won't be enough time."
+    },
+    {
+      "id": "0RJM790TTR8T8",
+      "sequence": 84,
+      "speaker": "Minsu",
+      "text": "Seoyeon, please handle the load test by Wednesday afternoon, the day before Thursday."
+    },
+    {
+      "id": "0RJM790TTR8T9",
+      "sequence": 85,
+      "speaker": "Seoyeon",
+      "text": "Yes, I'll share the results by Wednesday at 6 p.m."
+    },
+    {
+      "id": "0RJM790TTR8TA",
+      "sequence": 86,
+      "speaker": "Doyun",
+      "text": "Traffic patterns are different the day before a public holiday, so please note the production replay ratio too."
+    },
+    {
+      "id": "0RJM790TTR8TB",
+      "sequence": 87,
+      "speaker": "Seoyeon",
+      "text": "I'll replay only query IDs with sensitive fields removed."
+    },
+    {
+      "id": "0RJM790TTR8TC",
+      "sequence": 88,
+      "speaker": "Minsu",
+      "text": "Good. We'll use only data without personal information."
+    },
+    {
+      "id": "0RJM790TTR8TD",
+      "sequence": 89,
+      "speaker": "Hana",
+      "text": "Ah, doesn't the 800ms payment retry interval overlap with the mobile timeout?"
+    },
+    {
+      "id": "0RJM790TTR8TE",
+      "sequence": 90,
+      "speaker": "Seoyeon",
+      "text": "The client's overall timeout is 5 seconds, so one retry after 800ms fits."
+    },
+    {
+      "id": "0RJM790TTR8TF",
+      "sequence": 91,
+      "speaker": "Doyun",
+      "text": "If the network is slow, determining the result of the first request could already take 4 seconds."
+    },
+    {
+      "id": "0RJM790TTR8TG",
+      "sequence": 92,
+      "speaker": "Hana",
+      "text": "PG code 91 arrives within 2 seconds, so we'll retry only for that code."
+    },
+    {
+      "id": "0RJM790TTR8TH",
+      "sequence": 93,
+      "speaker": "Minsu",
+      "text": "Then it's confirmed: one additional retry after 800ms, limited to code 91."
+    },
+    {
+      "id": "0RJM790TTR8TJ",
+      "sequence": 94,
+      "speaker": "Seoyeon",
+      "text": "I'll write 'maximum of one retry' in the documentation."
+    },
+    {
+      "id": "0RJM790TTR8TK",
+      "sequence": 95,
+      "speaker": "Doyun",
+      "text": "It's unclear whether 'maximum' includes the initial request. Let's write 'one additional retry.'"
+    },
+    {
+      "id": "0RJM790TTR8TM",
+      "sequence": 96,
+      "speaker": "Seoyeon",
+      "text": "Agreed."
+    },
+    {
+      "id": "0RJM790TTR8TN",
+      "sequence": 97,
+      "speaker": "Minsu",
+      "text": "Let's wrap up. PayGuard gets one additional retry after 800ms for code 91."
+    },
+    {
+      "id": "0RJM790TTR8TP",
+      "sequence": 98,
+      "speaker": "Minsu",
+      "text": "For search, it's a Redis TTL of 90 seconds, 10% jitter, and a fallback to the existing search if the inventory API fails."
+    },
+    {
+      "id": "0RJM790TTR8TQ",
+      "sequence": 99,
+      "speaker": "Minsu",
+      "text": "Deployment is Friday at 3 p.m.; we'll roll back if the payment failure rate is 4% for 5 minutes or search P95 exceeds 1 second for 10 minutes."
+    },
+    {
+      "id": "0RJM790TTR8TR",
+      "sequence": 100,
+      "speaker": "Hana",
+      "text": "I'll attach the results of QA for the five paths to the PR by Friday at 10 a.m."
+    },
+    {
+      "id": "0RJM790TTR8TS",
+      "sequence": 101,
+      "speaker": "Seoyeon",
+      "text": "I'll do the 500-concurrent-request load test by Wednesday at 6 p.m. and connect the flag and metrics by Wednesday too."
+    },
+    {
+      "id": "0RJM790TTR8TT",
+      "sequence": 102,
+      "speaker": "Doyun",
+      "text": "I'll monitor for 30 minutes after deployment."
+    },
+    {
+      "id": "0RJM790TTR8TV",
+      "sequence": 103,
+      "speaker": "Seoyeon",
+      "text": "I'll execute the rollback."
+    },
+    {
+      "id": "0RJM790TTR8TW",
+      "sequence": 104,
+      "speaker": "Minsu",
+      "text": "Have we missed any agenda items?"
+    },
+    {
+      "id": "0RJM790TTR8TX",
+      "sequence": 105,
+      "speaker": "Doyun",
+      "text": "Just the Redis cost ceiling. If it exceeds 200,000 won per month, let's revisit it at the next meeting."
+    },
+    {
+      "id": "0RJM790TTR8TY",
+      "sequence": 106,
+      "speaker": "Minsu",
+      "text": "We'll keep that as an operational monitoring condition, but it won't block this deployment."
+    },
+    {
+      "id": "0RJM790TTR8TZ",
+      "sequence": 107,
+      "speaker": "Hana",
+      "text": "Yes."
+    },
+    {
+      "id": "0RJM790TTR8V0",
+      "sequence": 108,
+      "speaker": "Minsu",
+      "text": "Let's close all three agenda items."
+    }
+  ],
+  "proposals": [
+    {
+      "id": "0RJM79SK5Y92J",
+      "revision": 1,
+      "kind": "AGENDA",
+      "content": "Today's meeting covers payment stabilization, search latency, and Friday's deployment.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0RJM790TTR8QN",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0RJM79SK5Y92K",
+      "revision": 1,
+      "kind": "STATUS_REPORT",
+      "content": "PayGuard currently retries once, and the failure rate is 2.8%.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0RJM790TTR8QP",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0RJM79SK5Y92M",
+      "revision": 1,
+      "kind": "QUESTION",
+      "content": "Who is responsible for preventing duplicate authorizations if retries are increased?",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0RJM790TTR8QQ",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0RJM79SK5Y92N",
+      "revision": 1,
+      "kind": "STATUS_REPORT",
+      "content": "An order-level idempotency key is already in place.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0RJM790TTR8QR",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0RJM79SK5Y92P",
+      "revision": 1,
+      "kind": "INSIGHT",
+      "content": "Adding a second attempt after 800ms raises the recovery rate to 61%.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0RJM790TTR8QT",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0RJM79SK5Y92Q",
+      "revision": 1,
+      "kind": "ISSUE",
+      "content": "A circuit breaker condition is needed to control additional requests during a PG outage.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0RJM790TTR8QV",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0RJM79SK5Y92R",
+      "revision": 3,
+      "kind": "ACTION_ITEM",
+      "content": "Hana will complete QA for the five paths by Friday at 10 a.m.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0RJM790TTR8QW",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "0RJM790TTR8RQ",
+          "role": "REFUTES"
+        },
+        {
+          "segmentId": "0RJM790TTR8RQ",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "0RJM790TTR8R3",
+          "role": "REFERENCES"
+        },
+        {
+          "segmentId": "0RJM790TTR8SP",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "0RJM790TTR8SP",
+          "role": "REFUTES"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0RJM7APQ2CEE2",
+      "revision": 1,
+      "kind": "STATUS_REPORT",
+      "content": "Yesterday's search P95 latency was 920ms.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0RJM790TTR8QX",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0RJM7APQ2CEE3",
+      "revision": 1,
+      "kind": "INSIGHT",
+      "content": "Caching popular query results in Redis for 60 seconds could bring search latency below the 500ms target.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0RJM790TTR8QZ",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0RJM7APQ2CEE4",
+      "revision": 1,
+      "kind": "ISSUE",
+      "content": "Caching the price field for 60 seconds could make price changes appear up to 60 seconds late and generate customer service inquiries.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0RJM790TTR8R0",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0RJM7APQ2CEE5",
+      "revision": 1,
+      "kind": "INSIGHT",
+      "content": "Excluding the price field from the cache and storing only the list of product IDs could prevent prices from appearing late.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0RJM790TTR8R1",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0RJM7APQ2CEE6",
+      "revision": 1,
+      "kind": "DECISION",
+      "content": "PayGuard will retry only network timeouts and stop on decline responses without retrying.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0RJM790TTR8R3",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "0RJM790TTR8QP",
+          "role": "REFERENCES"
+        },
+        {
+          "segmentId": "0RJM790TTR8QV",
+          "role": "REFERENCES"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0RJM7APQ2CEE7",
+      "revision": 2,
+      "kind": "QUESTION",
+      "content": "Does PayGuard use the code value to identify timeouts?",
+      "status": "CLOSED",
+      "closeReason": "RESOLVED",
+      "citations": [
+        {
+          "segmentId": "0RJM790TTR8R4",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "0RJM790TTR8QV",
+          "role": "REFERENCES"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0RJM7BBZ97WW4",
+      "revision": 1,
+      "kind": "STATUS_REPORT",
+      "content": "PayGuard identifies timeouts using PG code 91, not a string.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0RJM790TTR8R5",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "0RJM790TTR8R4",
+          "role": "REFERENCES"
+        }
+      ],
+      "resolves": "0RJM7APQ2CEE7"
+    },
+    {
+      "id": "0RJM7BBZ97WW5",
+      "revision": 1,
+      "kind": "INSIGHT",
+      "content": "Adding two retries would put a heavy load on the system at peak times, so one additional retry is better.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0RJM790TTR8R7",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0RJM7BBZ97WW6",
+      "revision": 1,
+      "kind": "INSIGHT",
+      "content": "One additional retry still yields a 61% recovery rate.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0RJM790TTR8R8",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "0RJM790TTR8QQ",
+          "role": "REFERENCES"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0RJM7BBZ97WW7",
+      "revision": 1,
+      "kind": "DECISION",
+      "content": "There is conditional agreement on one additional PayGuard retry.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0RJM790TTR8R9",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0RJM7BBZ97WW8",
+      "revision": 1,
+      "kind": "INSIGHT",
+      "content": "If the price field is excluded, the Redis TTL can be set to 120 seconds.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0RJM790TTR8RC",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "0RJM790TTR8QW",
+          "role": "REFERENCES"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0RJM7C4YRQ3C0",
+      "revision": 1,
+      "kind": "ACTION_ITEM",
+      "content": "The speaker will check the Redis configuration and fallback QA by Friday at 10 a.m.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0RJM790TTR8RQ",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0RJM7C4YRQ3C1",
+      "revision": 1,
+      "kind": "AGENDA",
+      "content": "The deployment schedule change for a Friday 3 p.m. deployment is being discussed now.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0RJM790TTR8RT",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "0RJM790TTR8RB",
+          "role": "REFERENCES"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0RJM7C4YRQ3C2",
+      "revision": 1,
+      "kind": "AGENDA",
+      "content": "Set the rollback criteria for the Friday 3 p.m. deployment.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0RJM790TTR8RW",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "0RJM790TTR8R8",
+          "role": "REFERENCES"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0RJM7CH3YCBV7",
+      "revision": 1,
+      "kind": "DECISION",
+      "content": "Roll back if the payment failure rate is 4% for 5 minutes or search P95 exceeds 1 second for 10 minutes.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0RJM790TTR8S1",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0RJM7DANY8XCR",
+      "revision": 1,
+      "kind": "DECISION",
+      "content": "Set the Redis TTL to 90 seconds and apply 10% jitter.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0RJM790TTR8S5",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "0RJM790TTR8S6",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "0RJM790TTR8S2",
+          "role": "REFERENCES"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0RJM7DANY8XCS",
+      "revision": 1,
+      "kind": "DECISION",
+      "content": "If the inventory API fails, fall back to the existing search.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0RJM790TTR8S6",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0RJM7DANY8XCT",
+      "revision": 1,
+      "kind": "ACTION_ITEM",
+      "content": "The speaker will put up the Redis configuration PR this afternoon.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0RJM790TTR8S7",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0RJM7E455QQ9T",
+      "revision": 1,
+      "kind": "ACTION_ITEM",
+      "content": "The speaker will handle creating the payment flag and connecting the dashboard metrics by Wednesday.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0RJM790TTR8SD",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0RJM7E455QQ9V",
+      "revision": 1,
+      "kind": "INSIGHT",
+      "content": "The dashboard needs a metric showing the number of duplicate authorizations.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0RJM790TTR8SE",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "0RJM790TTR8S9",
+          "role": "REFERENCES"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0RJM7E455QQ9W",
+      "revision": 1,
+      "kind": "STATUS_REPORT",
+      "content": "They agreed to add the duplicate_authorization metric to the dashboard.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0RJM790TTR8SF",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "0RJM790TTR8RW",
+          "role": "REFERENCES"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0RJM7E455QQ9X",
+      "revision": 1,
+      "kind": "AGENDA",
+      "content": "Confirm the pre-deployment QA scope.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0RJM790TTR8SG",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0RJM7E455QQ9Y",
+      "revision": 1,
+      "kind": "STATUS_REPORT",
+      "content": "The pre-deployment QA scope has five paths: normal authorization, success after timeout, final failure after timeout, no retry on decline, and late authorization right after user cancellation.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0RJM790TTR8SH",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "0RJM790TTR8SK",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0RJM7E455QQ9Z",
+      "revision": 2,
+      "kind": "QUESTION",
+      "content": "Can a delayed response for the late authorization right after user cancellation be created in the sandbox?",
+      "status": "CLOSED",
+      "closeReason": "RESOLVED",
+      "citations": [
+        {
+          "segmentId": "0RJM790TTR8SM",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "0RJM790TTR8S0",
+          "role": "REFERENCES"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0RJM7EVK9QX1Z",
+      "revision": 1,
+      "kind": "INSIGHT",
+      "content": "The late authorization right after user cancellation can be reproduced in the sandbox with a 3-second delay in the mock PG.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0RJM790TTR8SN",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "0RJM790TTR8SM",
+          "role": "REFERENCES"
+        }
+      ],
+      "resolves": "0RJM7E455QQ9Z"
+    },
+    {
+      "id": "0RJM7EVK9QX20",
+      "revision": 1,
+      "kind": "STATUS_REPORT",
+      "content": "They agreed to attach the five-path QA results to the PR.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0RJM790TTR8SQ",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0RJM7EVK9QX21",
+      "revision": 1,
+      "kind": "ACTION_ITEM",
+      "content": "The speaker will monitor payment and search alerts for 30 minutes after deployment.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0RJM790TTR8SV",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0RJM7FSAMJ5MA",
+      "revision": 1,
+      "kind": "ISSUE",
+      "content": "The speaker cannot execute a rollback because they lack console access.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0RJM790TTR8SX",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0RJM7FSAMJ5MB",
+      "revision": 1,
+      "kind": "ACTION_ITEM",
+      "content": "The speaker will execute the rollback.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0RJM790TTR8SY",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "0RJM790TTR8SW",
+          "role": "REFERENCES"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0RJM7FSAMJ5MC",
+      "revision": 1,
+      "kind": "DECISION",
+      "content": "If the customer-impact criteria are met, roll back immediately without waiting for Minsu's approval.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0RJM790TTR8SZ",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "0RJM790TTR8SW",
+          "role": "REFERENCES"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0RJM7FSAMJ5MD",
+      "revision": 1,
+      "kind": "DECISION",
+      "content": "If metric collection itself stops, treat it as a failed health check for the new version and roll back.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0RJM790TTR8T1",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "0RJM790TTR8SC",
+          "role": "REFERENCES"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0RJM7FSAMJ5ME",
+      "revision": 1,
+      "kind": "DECISION",
+      "content": "Deployment is Friday at 3 p.m., with 30 minutes of monitoring.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0RJM790TTR8T2",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "0RJM790TTR8SR",
+          "role": "REFERENCES"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0RJM7FSAMJ5MF",
+      "revision": 2,
+      "kind": "ISSUE",
+      "content": "The search load test will run at 500 concurrent requests for 20 minutes, and Seoyeon will share the results by Wednesday at 6 p.m.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0RJM790TTR8T3",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "0RJM790TTR8T6",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "0RJM790TTR8T8",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "0RJM790TTR8T9",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0RJM7FSAMJ5MG",
+      "revision": 2,
+      "kind": "DECISION",
+      "content": "The search load test will run at 500 concurrent requests for 20 minutes, with a P95 target of 500ms.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0RJM790TTR8T4",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "0RJM790TTR8SF",
+          "role": "REFERENCES"
+        },
+        {
+          "segmentId": "0RJM790TTR8T5",
+          "role": "REFUTES"
+        },
+        {
+          "segmentId": "0RJM790TTR8T6",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "0RJM790TTR8T4",
+          "role": "REFERENCES"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0RJM7GK1Z5Z5P",
+      "revision": 1,
+      "kind": "ACTION_ITEM",
+      "content": "Seoyeon will complete the search load test and share the results by Wednesday at 6 p.m.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0RJM790TTR8T8",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "0RJM790TTR8T9",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "0RJM790TTR8T3",
+          "role": "REFERENCES"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0RJM7GK1Z5Z5Q",
+      "revision": 1,
+      "kind": "DECISION",
+      "content": "The search load test will include the production replay ratio to reflect traffic patterns on the day before a public holiday.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0RJM790TTR8TA",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "0RJM790TTR8T3",
+          "role": "REFERENCES"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0RJM7GK1Z5Z5R",
+      "revision": 1,
+      "kind": "DECISION",
+      "content": "The search load test will use only query IDs with sensitive fields removed and no personal information.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0RJM790TTR8TB",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "0RJM790TTR8TC",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "0RJM790TTR8T3",
+          "role": "REFERENCES"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0RJM7HFC0QY7C",
+      "revision": 1,
+      "kind": "DECISION",
+      "content": "The retry policy documentation will specify one additional retry, excluding the initial request.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0RJM790TTR8TK",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    }
+  ]
+}

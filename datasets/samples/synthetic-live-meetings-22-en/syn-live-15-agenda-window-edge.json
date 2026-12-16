@@ -1,0 +1,121 @@
+{
+  "dataset": "synthetic-live-meetings-22",
+  "meeting_type": "team_meeting",
+  "participants": [
+    "Yujin",
+    "Taeho",
+    "Nari"
+  ],
+  "session_id": "syn-live-15-agenda-window-edge",
+  "speaker_state": "NAMED",
+  "utterances": [
+    {
+      "finalized_after_ms": 4000,
+      "sequence": 1,
+      "speaker": "Yujin",
+      "text": "We're still waiting for participants to connect."
+    },
+    {
+      "finalized_after_ms": 8000,
+      "sequence": 2,
+      "speaker": "Taeho",
+      "text": "Can you hear me through my microphone?"
+    },
+    {
+      "finalized_after_ms": 12000,
+      "sequence": 3,
+      "speaker": "Nari",
+      "text": "Yes, I can hear you."
+    },
+    {
+      "finalized_after_ms": 16000,
+      "sequence": 4,
+      "speaker": "Yujin",
+      "text": "I'll switch the screen-sharing window."
+    },
+    {
+      "finalized_after_ms": 20000,
+      "sequence": 5,
+      "speaker": "Taeho",
+      "text": "It's still showing the waiting screen."
+    },
+    {
+      "finalized_after_ms": 24000,
+      "sequence": 6,
+      "speaker": "Nari",
+      "text": "I can see the slides now."
+    },
+    {
+      "finalized_after_ms": 28000,
+      "sequence": 7,
+      "speaker": "Yujin",
+      "text": "Is the text too small?"
+    },
+    {
+      "finalized_after_ms": 32000,
+      "sequence": 8,
+      "speaker": "Taeho",
+      "text": "Please make it a little bigger."
+    },
+    {
+      "finalized_after_ms": 36000,
+      "sequence": 9,
+      "speaker": "Nari",
+      "text": "It looks fine to me."
+    },
+    {
+      "finalized_after_ms": 40000,
+      "sequence": 10,
+      "speaker": "Yujin",
+      "text": "I've moved the window."
+    },
+    {
+      "finalized_after_ms": 44000,
+      "sequence": 11,
+      "speaker": "Taeho",
+      "text": "I can see the page numbers too."
+    },
+    {
+      "finalized_after_ms": 48000,
+      "sequence": 12,
+      "speaker": "Nari",
+      "text": "The speaker noise has decreased."
+    },
+    {
+      "finalized_after_ms": 52000,
+      "sequence": 13,
+      "speaker": "Yujin",
+      "text": "Everyone's connected, so let's begin."
+    },
+    {
+      "finalized_after_ms": 56000,
+      "sequence": 14,
+      "speaker": "Taeho",
+      "text": "Yes, I'm ready."
+    },
+    {
+      "finalized_after_ms": 60000,
+      "sequence": 15,
+      "speaker": "Yujin",
+      "text": "Today's agenda is the ordering guarantee criteria for order events. Let's discuss just this one item we've stated."
+    },
+    {
+      "finalized_after_ms": 64000,
+      "sequence": 16,
+      "speaker": "Nari",
+      "text": "It would be good to put operations staffing on the agenda for the next meeting. I'm not suggesting we add it to today's agenda."
+    },
+    {
+      "finalized_after_ms": 68000,
+      "sequence": 17,
+      "speaker": "Taeho",
+      "text": "We haven't yet decided whether to adopt Kafka or EventBridge."
+    },
+    {
+      "finalized_after_ms": 72000,
+      "sequence": 18,
+      "speaker": "Yujin",
+      "text": "Let's agree on the criteria first."
+    }
+  ]
+}

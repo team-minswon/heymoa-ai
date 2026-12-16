@@ -1,0 +1,88 @@
+{
+  "name": "The Linear provider checks the teams and finds an issue",
+  "why": "There have been no cases covering the provider so far. This checks whether it reaches the issue after at least two tool calls. The number of round trips is not checked because it varies between runs due to the max_steps loop. reasoning_ceiling is still a provisional value pending measurement; after the baseline run, narrow it down using that value and the date.",
+  "profile": "workspace",
+  "integrations": [
+    "linear"
+  ],
+  "approves": true,
+  "reasoning_ceiling": 4000,
+  "external": [
+    {
+      "match": [
+        "query Teams"
+      ],
+      "json": {
+        "data": {
+          "teams": {
+            "nodes": [
+              {
+                "id": "0e7f6a1c-team",
+                "key": "APP",
+                "name": "App"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "match": [
+        "issueSearch"
+      ],
+      "json": {
+        "data": {
+          "issueSearch": {
+            "nodes": [
+              {
+                "id": "1b2c3d4e-issue",
+                "identifier": "APP-402",
+                "title": "Duplicate deltas on SSE reconnection",
+                "state": {
+                  "name": "Todo"
+                },
+                "url": "https://linear.app/heymoa/issue/APP-402",
+                "labels": {
+                  "nodes": [],
+                  "pageInfo": {
+                    "hasNextPage": false
+                  }
+                }
+              }
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "workspace_notes": [
+    {
+      "noteId": "0NOTEA0000001",
+      "title": "First-week-of-August sprint meeting",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-01T00:00:00Z",
+      "hasAnalysis": false
+    }
+  ],
+  "turns": [
+    {
+      "user": "Check which teams are in Linear, find any issues with 'SSE' in the title, and tell me their statuses.",
+      "expect": {
+        "must_mention": [
+          "APP-402",
+          "Todo"
+        ],
+        "tools": [
+          "linear.list_teams",
+          "linear.search_issues"
+        ],
+        "tool_args": {
+          "linear.search_issues": [
+            "sse"
+          ]
+        },
+        "signals_unknown": false
+      }
+    }
+  ]
+}

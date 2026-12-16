@@ -7,13 +7,13 @@ import httpx
 import pytest
 
 from heymoa.application.services.chat.turn_context import TurnScopedContext
-from heymoa.domain.value_objects.note_state import NoteState
+from heymoa.domain.value_objects.chat.note_state import NoteState
 from heymoa.infrastructure.agent.chatbot.context.retrievers.turn_map import TurnMap
 from heymoa.infrastructure.agent.chatbot.context.sources import context_blocks
 from heymoa.infrastructure.policies.loading import load_policies
 from heymoa.infrastructure.server.context_source import HttpContextSource
 from tests.factories.chat import NOTE_ID, context, turn, turn_reads
-from tests.factories.policies import RENDERING
+from tests.factories.policies import PHRASES, RENDERING
 
 POLICY = load_policies().chat
 
@@ -100,7 +100,6 @@ async def _blocks(
 
     source = HttpContextSource(
         httpx.AsyncClient(base_url="http://server", transport=httpx.MockTransport(handle)),
-        "token",
         None,
     )
     scoped = TurnScopedContext(source, turn_reads())
@@ -113,8 +112,8 @@ async def _blocks(
         turn(note_ids=(NOTE_ID,), note_states=(state,)), requested_by_user_id="user", turn_id="turn"
     )
     runtime = replace(context(), turn=chat_turn, sources=scoped)
-    await TurnMap(RENDERING, None).build_sections(runtime)
-    block = await context_blocks(POLICY.select_profile(chat_turn), runtime)
+    await TurnMap(RENDERING, None, PHRASES).build_sections(runtime)
+    block = await context_blocks(POLICY.select_profile(chat_turn), runtime, PHRASES)
     await scoped.aclose()
     return block, seen, loaded
 

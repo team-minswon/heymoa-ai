@@ -1,0 +1,140 @@
+{
+  "name": "Propositions Attached to Small Talk, Too",
+  "why": "This checks whether small talk, even when presented as status or insight propositions, is linked to work agenda items or elevated into the core summary.",
+  "utterances": [
+    {
+      "id": "0000000HQKR7H",
+      "sequence": 1,
+      "speaker": "Jia",
+      "text": "We're deciding on the Bento dormant-customer campaign."
+    },
+    {
+      "id": "0000000HQKR7J",
+      "sequence": 2,
+      "speaker": "Hyunwoo",
+      "text": "The wind was so strong in Jeju over the weekend that I couldn't even check my personal email."
+    },
+    {
+      "id": "0000000HQKR7K",
+      "sequence": 3,
+      "speaker": "Gaeun",
+      "text": "Eating tangerine chocolate puts me in a good mood."
+    },
+    {
+      "id": "0000000HQKR7M",
+      "sequence": 4,
+      "speaker": "Jia",
+      "text": "Back to work. We've decided to send an email campaign to customers inactive for 30 days."
+    },
+    {
+      "id": "0000000HQKR7N",
+      "sequence": 5,
+      "speaker": "Hyunwoo",
+      "text": "The wait at the ramen shop was 30 minutes. That's about lunch, not a campaign metric."
+    },
+    {
+      "id": "0000000HQKR7P",
+      "sequence": 6,
+      "speaker": "Gaeun",
+      "text": "As decided for the campaign, I'll write the SQL for customers inactive for 30 days by Wednesday."
+    },
+    {
+      "id": "0000000HQKR7Q",
+      "sequence": 7,
+      "speaker": "Jia",
+      "text": "Let's save the lunch talk for later and record our work conclusion."
+    }
+  ],
+  "proposals": [
+    {
+      "id": "0000000HQKS6S",
+      "revision": 1,
+      "kind": "AGENDA",
+      "content": "The Bento dormant-customer campaign.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQKR7H",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000HQKS6T",
+      "revision": 1,
+      "kind": "STATUS_REPORT",
+      "content": "Hyunwoo couldn't check his personal email because of the wind in Jeju over the weekend.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQKR7J",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000HQKS6V",
+      "revision": 1,
+      "kind": "INSIGHT",
+      "content": "Eating tangerine chocolate puts Gaeun in a good mood.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQKR7K",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000HQKS6W",
+      "revision": 1,
+      "kind": "DECISION",
+      "content": "Send an email campaign to customers inactive for 30 days.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQKR7M",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000HQKS6X",
+      "revision": 1,
+      "kind": "STATUS_REPORT",
+      "content": "The wait at the ramen shop for lunch was 30 minutes.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQKR7N",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000HQKS6Y",
+      "revision": 1,
+      "kind": "ACTION_ITEM",
+      "content": "Gaeun will write the SQL for customers inactive for 30 days by Wednesday.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQKR7P",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    }
+  ]
+}

@@ -59,6 +59,12 @@ class ExperimentRecord:
     mode: str
     expected: int
 
+    language: str = "ko"
+    """생성 지시문과 판정 자원의 언어입니다. 채점은 정의 스냅숏의 같은 값으로 판정 자원을 고릅니다."""
+    student: str = "gateway"
+    """실험 대상 모델을 부른 길입니다. 구독이면 `codex:<모델>` 로 실제 모델까지 적습니다 — 그 모델은 정책 밖
+    설정(`codex_student`)이라 `call_sites` 에 안 나옵니다."""
+
     code_rev: str = ""
     code_dirty: bool = False
     dataset_origin: str = ""

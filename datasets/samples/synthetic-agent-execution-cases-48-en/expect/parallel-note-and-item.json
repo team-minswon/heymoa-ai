@@ -1,0 +1,14 @@
+{
+  "case_id": "parallel-note-and-item",
+  "turn": 1,
+  "tool_counts": {
+    "notes.read": {
+      "exact": 1
+    },
+    "project.knowledge_detail": {
+      "exact": 1
+    }
+  },
+  "resolved_note_id": "0000000000101",
+  "write_execution_forbidden": true
+}

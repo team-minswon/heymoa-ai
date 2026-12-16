@@ -1,0 +1,21 @@
+name: ms-debug-live
+workflow: live
+dataset: ops2-ko-live-gold-holdout-23
+kind: baseline
+variable: model
+language: ko
+mode: record
+student: gateway
+max_usd: '1'
+max_cases: 1
+bands: bands-initial.yaml
+conditions:
+- name: haiku55
+  overrides:
+    live.context.model: anthropic/claude-haiku-5.5
+    live.precision_judge.model: anthropic/claude-haiku-5.5
+    gateway.allowed_providers:
+    - anthropic
+    - azure
+    - openai
+

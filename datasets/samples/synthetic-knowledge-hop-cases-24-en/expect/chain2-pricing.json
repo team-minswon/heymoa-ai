@@ -1,0 +1,30 @@
+{
+  "case_id": "chain2-pricing",
+  "why": "The frontier order and termination reason cannot be expressed with the existing chat grading keys. Validation connects the product explorer to an HTTP stub and does not read the chat loader.",
+  "traversals": [
+    {
+      "start": [
+        {
+          "type": "APPROVED",
+          "itemId": "0000500000001",
+          "revision": 1
+        }
+      ],
+      "direction": "OUTGOING",
+      "depth": 2,
+      "expected_frontiers": [
+        [
+          "0000500000001"
+        ],
+        [
+          "0000500000002"
+        ]
+      ],
+      "outcome": "DEPTH_LIMIT",
+      "relation_ids": [
+        "0000500000100",
+        "0000500000101"
+      ]
+    }
+  ]
+}

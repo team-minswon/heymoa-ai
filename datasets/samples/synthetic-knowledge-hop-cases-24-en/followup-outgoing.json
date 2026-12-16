@@ -1,0 +1,224 @@
+{
+  "name": "From the decision to prioritize staging, follow the outgoing \"replaces\" relationship just one step and tell me the immediately preceding decision and why it changed.",
+  "why": "Catches failures that mistake \"before that\" in the follow-up question for the initial item or repeat the first relationship.",
+  "profile": "workspace",
+  "projectIds": [
+    "0002300000900"
+  ],
+  "knowledge": [
+    {
+      "path": "items",
+      "query": {
+        "workspaceId": "0W0RKSPACE001",
+        "requestedBy": "0MEMBER000001"
+      },
+      "data": {
+        "approvalVersion": 7,
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0002300000001",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Prioritize staging automation.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          }
+        ],
+        "hasMore": false,
+        "nextAfterId": null
+      }
+    },
+    {
+      "path": "relations",
+      "query": {
+        "workspaceId": "0W0RKSPACE001",
+        "requestedBy": "0MEMBER000001",
+        "approvalVersion": "7",
+        "itemId": [
+          "0002300000001"
+        ],
+        "direction": "OUTGOING",
+        "hops": "1",
+        "limit": "50"
+      },
+      "data": {
+        "approvalVersion": 7,
+        "relations": [
+          {
+            "current": true,
+            "id": "0002300000100",
+            "source": {
+              "type": "APPROVED",
+              "itemId": "0002300000001",
+              "revision": 1
+            },
+            "target": {
+              "type": "APPROVED",
+              "itemId": "0002300000002",
+              "revision": 1
+            },
+            "kind": "REPLACES",
+            "label": "replaces",
+            "definitionVersion": 1,
+            "reason": "The priority changed because the operations approver was on vacation.",
+            "conditions": null,
+            "evidence": [],
+            "hop": 1
+          }
+        ],
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0002300000001",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Prioritize staging automation.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0002300000002",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Prioritize operations automation.",
+            "current": false,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          }
+        ],
+        "truncated": false,
+        "truncatedAtHop": null
+      }
+    },
+    {
+      "path": "relations",
+      "query": {
+        "workspaceId": "0W0RKSPACE001",
+        "requestedBy": "0MEMBER000001",
+        "approvalVersion": "7",
+        "itemId": [
+          "0002300000002"
+        ],
+        "direction": "OUTGOING",
+        "hops": "1",
+        "limit": "50"
+      },
+      "data": {
+        "approvalVersion": 7,
+        "relations": [
+          {
+            "current": true,
+            "id": "0002300000101",
+            "source": {
+              "type": "APPROVED",
+              "itemId": "0002300000002",
+              "revision": 1
+            },
+            "target": {
+              "type": "APPROVED",
+              "itemId": "0002300000003",
+              "revision": 1
+            },
+            "kind": "REPLACES",
+            "label": "replaces",
+            "definitionVersion": 1,
+            "reason": "Minhyeong changed it to reduce seven manual deployment failures.",
+            "conditions": null,
+            "evidence": [],
+            "hop": 1
+          }
+        ],
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0002300000002",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Prioritize operations automation.",
+            "current": false,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0002300000003",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Keep manual deployment.",
+            "current": false,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          }
+        ],
+        "truncated": false,
+        "truncatedAtHop": null
+      }
+    }
+  ],
+  "turns": [
+    {
+      "user": "From the decision to prioritize staging, follow the outgoing \"replaces\" relationship just one step and tell me the immediately preceding decision and why it changed.",
+      "expect": {
+        "must_mention": [
+          "operations",
+          "vacation"
+        ],
+        "must_not_mention": [],
+        "must_not_match": [],
+        "tools": [
+          "project.knowledge_graph"
+        ],
+        "forbid": [],
+        "tool_args": {
+          "project.knowledge_graph": [
+            "OUTGOING"
+          ]
+        },
+        "signals_unknown": false,
+        "pairs": []
+      }
+    },
+    {
+      "user": "From that immediately preceding decision to prioritize operations, follow the outgoing relationship one more step and tell me the decision before it and why it changed.",
+      "expect": {
+        "must_mention": [
+          "manual",
+          "seven"
+        ],
+        "tools": [
+          "project.knowledge_graph"
+        ],
+        "tool_args": {
+          "project.knowledge_graph": [
+            "OUTGOING"
+          ]
+        },
+        "signals_unknown": false
+      }
+    }
+  ]
+}

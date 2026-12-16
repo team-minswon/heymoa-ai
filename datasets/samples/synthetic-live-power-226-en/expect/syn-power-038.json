@@ -1,0 +1,133 @@
+{
+  "coverage": [
+    "power-paired-correctness",
+    "issue",
+    "retract",
+    "numeric-boundary",
+    "single-batch"
+  ],
+  "events": [
+    {
+      "at_sequence": 2,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 2
+        }
+      ],
+      "kind": "ISSUE",
+      "must_mention": [
+        "search index review procedure",
+        "7 items",
+        "unprocessed"
+      ],
+      "must_not_mention": [],
+      "operation": "CREATE",
+      "proposal_id": "0000000000038"
+    },
+    {
+      "at_sequence": 3,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 3
+        }
+      ],
+      "kind": "DECISION",
+      "must_mention": [
+        "search index review procedure",
+        "82%",
+        "or higher"
+      ],
+      "must_not_mention": [
+        "81%"
+      ],
+      "operation": "CREATE",
+      "proposal_id": "0000000000383"
+    },
+    {
+      "at_sequence": 4,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 4
+        },
+        {
+          "role": "REFERENCES",
+          "sequence": 3
+        }
+      ],
+      "kind": "DECISION",
+      "must_mention": [
+        "search index review procedure",
+        "82%",
+        "or higher"
+      ],
+      "must_not_mention": [
+        "81%"
+      ],
+      "operation": "REAFFIRM",
+      "proposal_id": "0000000000383"
+    },
+    {
+      "at_sequence": 6,
+      "citations": [
+        {
+          "role": "RETRACTS",
+          "sequence": 6
+        },
+        {
+          "role": "REFERENCES",
+          "sequence": 2
+        }
+      ],
+      "kind": "ISSUE",
+      "must_mention": [
+        "search index review procedure",
+        "7 items",
+        "unprocessed"
+      ],
+      "must_not_mention": [],
+      "operation": "RETRACT",
+      "proposal_id": "0000000000038"
+    }
+  ],
+  "final": [
+    {
+      "close_reason": "RETRACTED",
+      "kind": "ISSUE",
+      "must_mention": [
+        "search index review procedure",
+        "7 items",
+        "unprocessed"
+      ],
+      "must_not_mention": [],
+      "proposal_id": "0000000000038",
+      "status": "CLOSED"
+    },
+    {
+      "close_reason": null,
+      "kind": "DECISION",
+      "must_mention": [
+        "search index review procedure",
+        "82%",
+        "or higher"
+      ],
+      "must_not_mention": [
+        "81%"
+      ],
+      "proposal_id": "0000000000383",
+      "status": "OPEN"
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 1,
+      "reject_unexpected": true,
+      "rule": "Do not turn surrounding agenda items into propositions or transfer an object, number, or status to another proposition.",
+      "to_sequence": 6
+    }
+  ],
+  "session_id": "syn-power-038",
+  "why": "This measures the independent paired correctness of RETRACT and ISSUE in a numeric-boundary context."
+}

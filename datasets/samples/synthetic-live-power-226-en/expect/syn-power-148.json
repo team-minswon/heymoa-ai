@@ -1,0 +1,164 @@
+{
+  "coverage": [
+    "power-paired-correctness",
+    "issue",
+    "resolve",
+    "numeric-boundary",
+    "multi-batch"
+  ],
+  "events": [
+    {
+      "at_sequence": 2,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 2
+        }
+      ],
+      "kind": "QUESTION",
+      "must_mention": [
+        "inventory replenishment retention period",
+        "final criterion"
+      ],
+      "must_not_mention": [],
+      "operation": "CREATE",
+      "proposal_id": "0000000000148"
+    },
+    {
+      "at_sequence": 3,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 3
+        }
+      ],
+      "kind": "DECISION",
+      "must_mention": [
+        "inventory replenishment retention period",
+        "84%",
+        "at least"
+      ],
+      "must_not_mention": [
+        "83%"
+      ],
+      "operation": "CREATE",
+      "proposal_id": "0000000001483"
+    },
+    {
+      "at_sequence": 4,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 4
+        },
+        {
+          "role": "REFERENCES",
+          "sequence": 3
+        }
+      ],
+      "kind": "DECISION",
+      "must_mention": [
+        "inventory replenishment retention period",
+        "84%",
+        "at least"
+      ],
+      "must_not_mention": [
+        "83%"
+      ],
+      "operation": "REAFFIRM",
+      "proposal_id": "0000000001483"
+    },
+    {
+      "at_sequence": 16,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 16
+        },
+        {
+          "role": "REFERENCES",
+          "sequence": 2
+        }
+      ],
+      "kind": "QUESTION",
+      "must_mention": [
+        "inventory replenishment retention period",
+        "final criterion"
+      ],
+      "must_not_mention": [],
+      "operation": "RESOLVE",
+      "proposal_id": "0000000000148",
+      "results": [
+        {
+          "citations": [
+            {
+              "role": "SUPPORTS",
+              "sequence": 16
+            }
+          ],
+          "kind": "ISSUE",
+          "must_mention": [
+            "inventory replenishment retention period",
+            "17 items",
+            "unprocessed"
+          ],
+          "must_not_mention": [
+            "15 items"
+          ],
+          "proposal_id": "0000000001482"
+        }
+      ]
+    }
+  ],
+  "final": [
+    {
+      "close_reason": "RESOLVED",
+      "kind": "QUESTION",
+      "must_mention": [
+        "inventory replenishment retention period",
+        "final criterion"
+      ],
+      "must_not_mention": [],
+      "proposal_id": "0000000000148",
+      "status": "CLOSED"
+    },
+    {
+      "close_reason": null,
+      "kind": "ISSUE",
+      "must_mention": [
+        "inventory replenishment retention period",
+        "17 items",
+        "unprocessed"
+      ],
+      "must_not_mention": [
+        "15 items"
+      ],
+      "proposal_id": "0000000001482",
+      "status": "OPEN"
+    },
+    {
+      "close_reason": null,
+      "kind": "DECISION",
+      "must_mention": [
+        "inventory replenishment retention period",
+        "84%",
+        "at least"
+      ],
+      "must_not_mention": [
+        "83%"
+      ],
+      "proposal_id": "0000000001483",
+      "status": "OPEN"
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 1,
+      "reject_unexpected": true,
+      "rule": "Do not turn other agenda items into propositions or transfer a subject, figure, or status to another proposition.",
+      "to_sequence": 16
+    }
+  ],
+  "session_id": "syn-power-148",
+  "why": "Measures the independent paired correctness of RESOLVE and ISSUE in a numeric-boundary context."
+}

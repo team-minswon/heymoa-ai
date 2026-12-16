@@ -1,0 +1,20 @@
+bands: bands-initial.yaml
+bands_reason: null
+baseline: null
+conditions:
+- name: original
+  note_state: null
+  overrides: {}
+  prompts: {}
+criteria: null
+dataset: ops-ko-meeting-gold-tune-29
+kind: baseline
+language: ko
+max_cases: null
+max_usd: '2'
+mode: record
+name: fr-ko-summary-base-1
+needs_index: false
+student: gateway
+variable: prompt
+workflow: meeting_summary

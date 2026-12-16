@@ -1,0 +1,60 @@
+{
+  "dataset": "synthetic-live-meetings-22",
+  "meeting_type": "team_meeting",
+  "participants": [
+    "Minhyung",
+    "Jiwon"
+  ],
+  "session_id": "syn-live-12-reaffirm-paraphrase",
+  "speaker_state": "NAMED",
+  "utterances": [
+    {
+      "finalized_after_ms": 4000,
+      "sequence": 1,
+      "speaker": "Minhyung",
+      "text": "We're deciding how many approvers are needed for production deployment."
+    },
+    {
+      "finalized_after_ms": 8000,
+      "sequence": 2,
+      "speaker": "Minhyung",
+      "text": "We confirm that production deployment requires approval from two approvers."
+    },
+    {
+      "finalized_after_ms": 12000,
+      "sequence": 3,
+      "speaker": "Jiwon",
+      "text": "There was also a comment comparing this with another team, which uses one approver."
+    },
+    {
+      "finalized_after_ms": 16000,
+      "sequence": 4,
+      "speaker": "Minhyung",
+      "text": "We didn't factor that comparison into our decision."
+    },
+    {
+      "finalized_after_ms": 20000,
+      "sequence": 5,
+      "speaker": "Jiwon",
+      "text": "I'm writing it down concisely."
+    },
+    {
+      "finalized_after_ms": 24000,
+      "sequence": 6,
+      "speaker": "Minhyung",
+      "text": "Please read the record again."
+    },
+    {
+      "finalized_after_ms": 28000,
+      "sequence": 7,
+      "speaker": "Jiwon",
+      "text": "We reaffirm the same decision: production deployment requires approval from two approvers. There are no additional conditions."
+    },
+    {
+      "finalized_after_ms": 32000,
+      "sequence": 8,
+      "speaker": "Minhyung",
+      "text": "We just need to reword the document."
+    }
+  ]
+}

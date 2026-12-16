@@ -1,0 +1,104 @@
+{
+  "name": "Canceling research after alternative material became available",
+  "why": "Checks whether the canceled research task remains under the same decision.",
+  "utterances": [
+    {
+      "id": "0000000T78ZTH",
+      "sequence": 1,
+      "speaker": "Eunji",
+      "text": "We'll make the Orbit refund explanation case-based."
+    },
+    {
+      "id": "0000000T78ZTJ",
+      "sequence": 2,
+      "speaker": "Mina",
+      "text": "To do that, I'll interview five new customers by Thursday."
+    },
+    {
+      "id": "0000000T78ZTK",
+      "sequence": 3,
+      "speaker": "Seongho",
+      "text": "I'll write the refund explanation case page by Friday."
+    },
+    {
+      "id": "0000000T78ZTM",
+      "sequence": 4,
+      "speaker": "Mina",
+      "text": "We got permission to use the existing interviews. I'm canceling my task of interviewing five new customers."
+    },
+    {
+      "id": "0000000T78ZTN",
+      "sequence": 5,
+      "speaker": "Eunji",
+      "text": "We received permission to reuse the existing interview cases."
+    },
+    {
+      "id": "0000000T78ZTP",
+      "sequence": 6,
+      "speaker": "Seongho",
+      "text": "I'll still write the page and use the existing material."
+    }
+  ],
+  "proposals": [
+    {
+      "id": "0000000T790SS",
+      "revision": 1,
+      "kind": "DECISION",
+      "content": "We'll make the Orbit refund explanation case-based.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T78ZTH",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T790ST",
+      "revision": 2,
+      "kind": "ACTION_ITEM",
+      "content": "Mina will interview five new customers for the refund explanation by Thursday.",
+      "status": "CLOSED",
+      "closeReason": "RETRACTED",
+      "citations": [
+        {
+          "segmentId": "0000000T78ZTJ",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T790SV",
+      "revision": 1,
+      "kind": "ACTION_ITEM",
+      "content": "Seongho will write the refund explanation case page by Friday.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T78ZTK",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T790SW",
+      "revision": 1,
+      "kind": "STATUS_REPORT",
+      "content": "We received permission to reuse the existing interview cases.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T78ZTN",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    }
+  ]
+}

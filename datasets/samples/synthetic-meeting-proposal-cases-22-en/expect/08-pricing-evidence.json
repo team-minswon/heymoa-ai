@@ -1,0 +1,52 @@
+{
+  "why": "Checks whether the quantitative observation used in the decision is linked as supporting evidence, while the inquiry count is kept separate.",
+  "expectKeys": {
+    "pairs": "Requires one of the specified kinds in the source→target direction. required=true means it is mandatory. Other relationships not explicitly specified are not categorically prohibited.",
+    "judgments": "Requires a judgment from the specified set. Upgrading UNCERTAIN to PROPOSED fails.",
+    "citations_any": "Requires at least one of these utterance IDs as a citation for the relationship. Evidence outside the input is prohibited.",
+    "forbid": "Prohibits all relationships between these two propositions, regardless of kind or direction.",
+    "exclude": "Exclude propositions in relations.exclude from both endpoints of relationships and from contextual explanations. Exclude summary.must_exclude from both summary references and content.",
+    "evaluation": "For the relevant axis, evaluate based on at least one of the proposals. All propositions conveyed by must_mention must be satisfied, and the meaning of must_not_mention must not be asserted. This is not a string-matching check.",
+    "summary": "Each array in same_cluster must be in the same final cluster, and each pair in different_cluster must be in different final clusters. For must_include, both the meaning and the proposition reference must remain in a sentence or the unresolved-items list.",
+    "summary_extra": "orphan_components are clusters without an agenda root. min_clusters is the lower bound on the number of final clusters. partition_members are members that must each appear exactly once after splitting, and shared_agenda is the common root of the subclusters. noncore_proposals may remain in the structure but must not be promoted to the main topic or lead. must_not_mention is a prohibited semantic proposition."
+  },
+  "relations": {
+    "pairs": [
+      {
+        "source": "0000000HQGDS9",
+        "target": "0000000HQGDSB",
+        "kinds": [
+          "SUPPORTS_DECISION"
+        ],
+        "required": true,
+        "judgments": [
+          "PROPOSED"
+        ],
+        "citations_any": [
+          "0000000HQGCT3"
+        ]
+      }
+    ],
+    "forbid": [
+      [
+        "0000000HQGDSA",
+        "0000000HQGDSB"
+      ]
+    ],
+    "exclude": []
+  },
+  "evaluation": [],
+  "summary": {
+    "same_cluster": [
+      [
+        "0000000HQGDS9",
+        "0000000HQGDSB"
+      ]
+    ],
+    "different_cluster": [],
+    "must_include": [
+      "0000000HQGDSB"
+    ],
+    "must_exclude": []
+  }
+}

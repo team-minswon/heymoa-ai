@@ -2,7 +2,7 @@
 
 from typing import Any
 
-from heymoa.infrastructure.injection import Registry
+from heymoa.infrastructure.injection import Registry, RegistryBuilder
 from heymoa.infrastructure.persistence.database.engine import create_engine
 from heymoa.infrastructure.persistence.database.transaction_runner import TransactionRunner
 from heymoa.infrastructure.persistence.search.embeddings import Embeddings
@@ -24,7 +24,7 @@ def database_for(url: str) -> TransactionRunner:
 
 def registry_for(database: TransactionRunner, embeddings: Any) -> Registry:
     """조립과 같은 두 싱글턴(DB 관문 · 임베딩 원천)을 든 등록기입니다."""
-    registry = Registry()
-    registry.singleton(TransactionRunner, database)
-    registry.singleton(Embeddings, embeddings)
-    return registry
+    builder = RegistryBuilder()
+    builder.singleton(TransactionRunner, database)
+    builder.singleton(Embeddings, embeddings)
+    return builder.build()

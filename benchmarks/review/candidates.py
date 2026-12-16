@@ -11,6 +11,7 @@ from benchmarks.budget.meter import Meter
 from benchmarks.cassette.transport import Gateway
 from benchmarks.experiment.definition import Workflow
 from benchmarks.experiment.recording import Row
+from benchmarks.grading.models.judge_text import load_judge_text
 from benchmarks.grading.models.rubric import load_rubric, load_scale
 from benchmarks.grading.run import Graded
 from benchmarks.review.annotation import (
@@ -67,7 +68,10 @@ def _analysis_inputs(graded: Graded, row: Row) -> tuple[AnnotationInput, ...]:
 
 def _live_inputs(graded: Graded, row: Row) -> tuple[AnnotationInput, ...]:
     context_lines = graded.grading.live_context_lines
-    return live_annotation_inputs(row, graded.cases[row["case_id"]], context_lines=context_lines)
+    text = load_judge_text(graded.experiment.language).live_subject
+    return live_annotation_inputs(
+        row, graded.cases[row["case_id"]], context_lines=context_lines, text=text
+    )
 
 
 def _chat_inputs(graded: Graded, row: Row) -> tuple[AnnotationInput, ...]:

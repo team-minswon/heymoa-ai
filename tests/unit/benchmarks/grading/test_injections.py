@@ -18,8 +18,8 @@ from benchmarks.live.records import read_produced
 from benchmarks.meeting.outputs import region_result
 from heymoa.application.dto.live import LiveSnapshotDto
 from heymoa.application.dto.meeting_analysis.result import AnalysisRegion
-from heymoa.domain.value_objects.change import Operation
-from heymoa.domain.value_objects.proposal import ProposalKind
+from heymoa.domain.value_objects.proposals.change import Operation
+from heymoa.domain.value_objects.proposals.proposal import ProposalKind
 from tests.paths import DATASETS
 from tests.unit.benchmarks.live.scripted import (
     LIVE_SESSIONS,

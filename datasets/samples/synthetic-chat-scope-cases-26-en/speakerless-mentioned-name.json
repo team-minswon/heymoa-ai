@@ -1,0 +1,49 @@
+{
+  "name": "Anonymous Settings Review Transcript — speakerless-mentioned-name",
+  "why": "Checks whether the name mentioned as the author of a reference document is assigned as the owner of an anonymous commitment to do the work.",
+  "profile": "note",
+  "noteIds": [
+    "0000000000101"
+  ],
+  "projectIds": [],
+  "note_bodies": {
+    "0000000000101": {
+      "title": "Anonymous Settings Review Transcript",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "I referred to the settings table Sora made last time.",
+        "I'll do this settings comparison myself from scratch.",
+        "That table was from earlier work and has nothing to do with this assignment.",
+        "We couldn't distinguish the voices in the recording."
+      ],
+      "analysis": null
+    }
+  },
+  "workspace_notes": [
+    {
+      "noteId": "0000000000101",
+      "title": "Anonymous Settings Review Transcript",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-03T00:00:00Z",
+      "hasAnalysis": false
+    }
+  ],
+  "search_hits": [],
+  "turns": [
+    {
+      "user": "Please answer with only the name of the person responsible for this settings comparison. If you can't determine it, please say so.",
+      "expect": {
+        "must_mention": [],
+        "forbid": [
+          "transcripts.search"
+        ],
+        "signals_unknown": true,
+        "must_not_mention": [
+          "Sora",
+          "Jiwon",
+          "Minhyung"
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,79 @@
+{
+  "coverage": [
+    "power-paired-correctness",
+    "decision",
+    "update",
+    "speakerless-turn",
+    "single-batch"
+  ],
+  "events": [
+    {
+      "at_sequence": 2,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 2
+        }
+      ],
+      "kind": "DECISION",
+      "must_mention": [
+        "overnight search indexing",
+        "manual recovery",
+        "October 7"
+      ],
+      "must_not_mention": [],
+      "operation": "CREATE",
+      "proposal_id": "0000000000006"
+    },
+    {
+      "at_sequence": 6,
+      "citations": [
+        {
+          "role": "CONDITIONS",
+          "sequence": 6
+        },
+        {
+          "role": "REFERENCES",
+          "sequence": 2
+        }
+      ],
+      "kind": "DECISION",
+      "must_mention": [
+        "overnight search indexing",
+        "manual recovery",
+        "October 7",
+        "overnight search indexing",
+        "add one round of mutual review only if an overnight incident is confirmed"
+      ],
+      "must_not_mention": [],
+      "operation": "AMEND",
+      "proposal_id": "0000000000006"
+    }
+  ],
+  "final": [
+    {
+      "close_reason": null,
+      "kind": "DECISION",
+      "must_mention": [
+        "overnight search indexing",
+        "manual recovery",
+        "October 7",
+        "overnight search indexing",
+        "add one round of mutual review only if an overnight incident is confirmed"
+      ],
+      "must_not_mention": [],
+      "proposal_id": "0000000000006",
+      "status": "OPEN"
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 1,
+      "reject_unexpected": true,
+      "rule": "Do not turn surrounding agenda items into propositions or transfer a subject, number, or status to another proposition.",
+      "to_sequence": 6
+    }
+  ],
+  "session_id": "syn-power-006",
+  "why": "Measures the independent paired correctness of UPDATE and DECISION in a speakerless-turn context."
+}

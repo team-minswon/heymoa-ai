@@ -1,0 +1,181 @@
+{
+  "dataset": "general-live-ko",
+  "meeting_type": "synthetic_product",
+  "participants": [
+    "Hangyeol",
+    "Mir",
+    "Areum"
+  ],
+  "session_id": "gen-security",
+  "speaker_state": "NAMED",
+  "utterances": [
+    {
+      "sequence": 1,
+      "speaker": "Hangyeol",
+      "text": "Let's start with the security audit results.",
+      "finalized_after_ms": 3000
+    },
+    {
+      "sequence": 2,
+      "speaker": "Mir",
+      "text": "Okay.",
+      "finalized_after_ms": 6000
+    },
+    {
+      "sequence": 3,
+      "speaker": "Areum",
+      "text": "Okay.",
+      "finalized_after_ms": 9000
+    },
+    {
+      "sequence": 4,
+      "speaker": "Mir",
+      "text": "The external audit found 14 issues in total: 2 high-severity issues, and the rest are low-severity. Both high-severity issues are on the admin page.",
+      "finalized_after_ms": 12000
+    },
+    {
+      "sequence": 5,
+      "speaker": "Hangyeol",
+      "text": "What are they?",
+      "finalized_after_ms": 15000
+    },
+    {
+      "sequence": 6,
+      "speaker": "Mir",
+      "text": "The session doesn't end.",
+      "finalized_after_ms": 18000
+    },
+    {
+      "sequence": 7,
+      "speaker": "Mir",
+      "text": "Even after you click admin logout, the server-side session remains, so you can get back in by reusing the cookie.",
+      "finalized_after_ms": 21000
+    },
+    {
+      "sequence": 8,
+      "speaker": "Areum",
+      "text": "Oh.",
+      "finalized_after_ms": 24000
+    },
+    {
+      "sequence": 9,
+      "speaker": "Areum",
+      "text": "That's pretty serious.",
+      "finalized_after_ms": 27000
+    },
+    {
+      "sequence": 10,
+      "speaker": "Hangyeol",
+      "text": "How long has that been happening?",
+      "finalized_after_ms": 30000
+    },
+    {
+      "sequence": 11,
+      "speaker": "Mir",
+      "text": "I think it's been that way since last year's overhaul.",
+      "finalized_after_ms": 33000
+    },
+    {
+      "sequence": 12,
+      "speaker": "Areum",
+      "text": "Do the logs show any sign that someone actually got in that way?",
+      "finalized_after_ms": 36000
+    },
+    {
+      "sequence": 13,
+      "speaker": "Mir",
+      "text": "I checked, but there was none.",
+      "finalized_after_ms": 39000
+    },
+    {
+      "sequence": 14,
+      "speaker": "Hangyeol",
+      "text": "That's a relief.",
+      "finalized_after_ms": 42000
+    },
+    {
+      "sequence": 15,
+      "speaker": "Mir",
+      "text": "The fix isn't difficult. We just need to clear the server-side session on logout, but we currently have two session stores, so we need to clear both sides.",
+      "finalized_after_ms": 45000
+    },
+    {
+      "sequence": 16,
+      "speaker": "Areum",
+      "text": "Is there a reason we have two?",
+      "finalized_after_ms": 48000
+    },
+    {
+      "sequence": 17,
+      "speaker": "Mir",
+      "text": "They're left over from the overhaul.",
+      "finalized_after_ms": 51000
+    },
+    {
+      "sequence": 18,
+      "speaker": "Hangyeol",
+      "text": "Then let's consolidate them into one this time.",
+      "finalized_after_ms": 54000
+    },
+    {
+      "sequence": 19,
+      "speaker": "Areum",
+      "text": "Consolidating them would expand the scope, though.",
+      "finalized_after_ms": 57000
+    },
+    {
+      "sequence": 20,
+      "speaker": "Hangyeol",
+      "text": "Then let's clear both sides this time and schedule the consolidation separately.",
+      "finalized_after_ms": 60000
+    },
+    {
+      "sequence": 21,
+      "speaker": "Mir",
+      "text": "Yes, that would be better.",
+      "finalized_after_ms": 63000
+    },
+    {
+      "sequence": 22,
+      "speaker": "Areum",
+      "text": "I'll put out the patch today.",
+      "finalized_after_ms": 66000
+    },
+    {
+      "sequence": 23,
+      "speaker": "Hangyeol",
+      "text": "Thanks. I do think consolidating them is the right approach, but I don't mean we should put it in this sprint.",
+      "finalized_after_ms": 69000
+    },
+    {
+      "sequence": 24,
+      "speaker": "Mir",
+      "text": "Most of the 12 low-severity issues are header settings, so we can handle them together. But 3 of them involve external libraries, so we'll need to upgrade the versions.",
+      "finalized_after_ms": 72000
+    },
+    {
+      "sequence": 25,
+      "speaker": "Areum",
+      "text": "I'm worried about regressions from upgrading the versions. I had to roll back an upgrade last time, so it's hard for me to say I'll take that on this time.",
+      "finalized_after_ms": 75000
+    },
+    {
+      "sequence": 26,
+      "speaker": "Hangyeol",
+      "text": "Let's look at that next sprint.",
+      "finalized_after_ms": 78000
+    },
+    {
+      "sequence": 27,
+      "speaker": "Mir",
+      "text": "Okay.",
+      "finalized_after_ms": 81000
+    },
+    {
+      "sequence": 28,
+      "speaker": "Hangyeol",
+      "text": "That wraps it up.",
+      "finalized_after_ms": 84000
+    }
+  ]
+}

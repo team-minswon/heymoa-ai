@@ -48,7 +48,7 @@ async def test_안건_쌍의_답_누락을_정상_무관_판정과_구별합니�
     )
     stages: list[str] = []
     generator = build(Model({"pairs": pairs}), retry=_retry())
-    linker = LangGraphMeetingLinker(generator, Embedder(), POLICY, 4, stages.append)
+    linker = LangGraphMeetingLinker(generator.links, Embedder(), POLICY, 4, stages.append)
     await linker.link_agendas(inputs, agendas, Tsid(92))
 
     assert stages == expected

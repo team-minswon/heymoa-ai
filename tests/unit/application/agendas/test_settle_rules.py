@@ -12,7 +12,7 @@ from heymoa.application.services.agendas.inputs import (
     build_settle_request,
 )
 from heymoa.application.services.agendas.resolve import to_note_agendas
-from heymoa.domain.value_objects.proposal import ProposalKind
+from heymoa.domain.value_objects.proposals.proposal import ProposalKind
 from heymoa.infrastructure.policies.loading import load_policies
 
 P = [new_tsid() for _ in range(8)]

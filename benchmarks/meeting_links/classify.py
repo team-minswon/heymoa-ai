@@ -31,8 +31,8 @@ from benchmarks.server.responses import note_id_of
 from benchmarks.settings import DEFAULT_SETTINGS, load_settings
 from heymoa.application.dto.meeting_analysis.result import AnalysisRegion
 from heymoa.application.services.live.screening import screen_changes
-from heymoa.domain.value_objects.proposal import CloseReason
-from heymoa.infrastructure.llm.prompts import StaticPrompts
+from heymoa.domain.value_objects.proposals.proposal import CloseReason
+from heymoa.infrastructure.llm.prompts.source import StaticPrompts
 from heymoa.infrastructure.llm.registry import ModelRegistry
 from heymoa.infrastructure.policies.loading import Policies
 

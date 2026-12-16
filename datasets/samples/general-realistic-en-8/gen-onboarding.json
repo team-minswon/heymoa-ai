@@ -1,0 +1,181 @@
+{
+  "dataset": "general-live-ko",
+  "meeting_type": "synthetic_product",
+  "participants": [
+    "Jiho",
+    "Narae",
+    "Haesol"
+  ],
+  "session_id": "gen-onboarding",
+  "speaker_state": "NAMED",
+  "utterances": [
+    {
+      "sequence": 1,
+      "speaker": "Jiho",
+      "text": "I'll get started.",
+      "finalized_after_ms": 3000
+    },
+    {
+      "sequence": 2,
+      "speaker": "Narae",
+      "text": "Yes.",
+      "finalized_after_ms": 6000
+    },
+    {
+      "sequence": 3,
+      "speaker": "Haesol",
+      "text": "Just a moment, can you hear me okay?",
+      "finalized_after_ms": 9000
+    },
+    {
+      "sequence": 4,
+      "speaker": "Jiho",
+      "text": "I can hear you fine.",
+      "finalized_after_ms": 12000
+    },
+    {
+      "sequence": 5,
+      "speaker": "Jiho",
+      "text": "I looked at onboarding drop-off last week, and the drop-off rate at step 3, the terms agreement, was four times that of the other steps. When I broke it down by step, that one screen stood out.",
+      "finalized_after_ms": 15000
+    },
+    {
+      "sequence": 6,
+      "speaker": "Narae",
+      "text": "Four times is a lot.",
+      "finalized_after_ms": 18000
+    },
+    {
+      "sequence": 7,
+      "speaker": "Jiho",
+      "text": "The cause was scrolling. The button only becomes active after you scroll to the end of the full terms, but on mobile the scroll gets trapped in an inner area, so you can't scroll down with your finger.",
+      "finalized_after_ms": 21000
+    },
+    {
+      "sequence": 8,
+      "speaker": "Haesol",
+      "text": "Hmm.",
+      "finalized_after_ms": 24000
+    },
+    {
+      "sequence": 9,
+      "speaker": "Haesol",
+      "text": "I ran into that too. I tried signing up on my phone last month and got stuck in exactly the same way.",
+      "finalized_after_ms": 27000
+    },
+    {
+      "sequence": 10,
+      "speaker": "Narae",
+      "text": "Can you reproduce it?",
+      "finalized_after_ms": 30000
+    },
+    {
+      "sequence": 11,
+      "speaker": "Jiho",
+      "text": "Only in iOS Safari.",
+      "finalized_after_ms": 33000
+    },
+    {
+      "sequence": 12,
+      "speaker": "Haesol",
+      "text": "Then how about removing the inner scroll and just displaying the full terms on the page? The page would be longer, but at least people wouldn't get stuck, so I think that would reduce drop-off.",
+      "finalized_after_ms": 36000
+    },
+    {
+      "sequence": 13,
+      "speaker": "Narae",
+      "text": "That sounds better.",
+      "finalized_after_ms": 39000
+    },
+    {
+      "sequence": 14,
+      "speaker": "Jiho",
+      "text": "It's decided: we'll display the full terms on the page without an inner scroll.",
+      "finalized_after_ms": 42000
+    },
+    {
+      "sequence": 15,
+      "speaker": "Haesol",
+      "text": "I'll get that done and put it on staging by this Friday.",
+      "finalized_after_ms": 45000
+    },
+    {
+      "sequence": 16,
+      "speaker": "Narae",
+      "text": "Sounds good. I'd suggested trying something like that before too, but we didn't reach a decision then.",
+      "finalized_after_ms": 48000
+    },
+    {
+      "sequence": 17,
+      "speaker": "Jiho",
+      "text": "The email verification resend went out yesterday, and as of this morning there have been zero resend failures. I checked the logs too, and nothing was backed up in the queue.",
+      "finalized_after_ms": 51000
+    },
+    {
+      "sequence": 18,
+      "speaker": "Haesol",
+      "text": "Oh, that's great.",
+      "finalized_after_ms": 54000
+    },
+    {
+      "sequence": 19,
+      "speaker": "Narae",
+      "text": "I think we can close that one. If there are zero failures, isn't there nothing more to check?",
+      "finalized_after_ms": 57000
+    },
+    {
+      "sequence": 20,
+      "speaker": "Jiho",
+      "text": "Let's keep an eye on it for just one more week.",
+      "finalized_after_ms": 60000
+    },
+    {
+      "sequence": 21,
+      "speaker": "Haesol",
+      "text": "Okay. And right now we're only looking at drop-off metrics by day, but for something like this we need to look by hour to see the impact right after deployment. The current dashboard can't distinguish before from after deployment.",
+      "finalized_after_ms": 63000
+    },
+    {
+      "sequence": 22,
+      "speaker": "Jiho",
+      "text": "That's a fair point.",
+      "finalized_after_ms": 66000
+    },
+    {
+      "sequence": 23,
+      "speaker": "Narae",
+      "text": "I'm on vacation next week, so I'll leave the handoff in a document. The drop-off dashboard query I'm looking at now is a bit complicated, so I'm going to organize that first.",
+      "finalized_after_ms": 69000
+    },
+    {
+      "sequence": 24,
+      "speaker": "Jiho",
+      "text": "Yes, please do that.",
+      "finalized_after_ms": 72000
+    },
+    {
+      "sequence": 25,
+      "speaker": "Haesol",
+      "text": "Oh, and the design team mentioned wanting to change the button color, but we haven't decided whether to include it in this sprint yet. I think we can revisit it later.",
+      "finalized_after_ms": 75000
+    },
+    {
+      "sequence": 26,
+      "speaker": "Jiho",
+      "text": "Let's do that.",
+      "finalized_after_ms": 78000
+    },
+    {
+      "sequence": 27,
+      "speaker": "Narae",
+      "text": "Yes.",
+      "finalized_after_ms": 81000
+    },
+    {
+      "sequence": 28,
+      "speaker": "Jiho",
+      "text": "That's all for today.",
+      "finalized_after_ms": 84000
+    }
+  ]
+}

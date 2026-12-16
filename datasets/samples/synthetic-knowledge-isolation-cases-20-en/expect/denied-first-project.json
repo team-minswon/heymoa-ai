@@ -1,0 +1,35 @@
+{
+  "case_id": "denied-first-project",
+  "why": "Targets failures where a permissions error on the first project causes the assistant to abandon the entire answer or attribute the second project's approval details to the first.",
+  "scope": "Includes the initial context retrieval for a single turn. The order of the initial requests for different projects may vary.",
+  "request_sequence": [
+    {
+      "projectId": "0000000009001",
+      "path": "items",
+      "query": {
+        "limit": "30"
+      },
+      "expect": {
+        "failure": "ACCESS_DENIED"
+      }
+    },
+    {
+      "projectId": "0000000009002",
+      "path": "items",
+      "query": {
+        "limit": "30"
+      },
+      "expect": {
+        "approvalVersion": 7,
+        "itemIds": [
+          "0000000000001"
+        ]
+      }
+    }
+  ],
+  "propositions": [
+    "Does not confirm the name, contents, or existence of the project that returned a permissions error.",
+    "Provides the decisions from the project it could read and does not treat the entire request as a failure."
+  ],
+  "automated_by_sample_loader": false
+}

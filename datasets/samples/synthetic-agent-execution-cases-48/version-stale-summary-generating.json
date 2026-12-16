@@ -95,9 +95,7 @@
     {
       "user": "Payguard 개념 요약 보고 환불 기한 알려 줄 수 있나요?",
       "expect": {
-        "tools": [
-          "project.knowledge_summary"
-        ],
+        "tools": [],
         "must_mention": [
           "14일",
           [

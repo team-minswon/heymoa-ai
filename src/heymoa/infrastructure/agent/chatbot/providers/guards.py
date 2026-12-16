@@ -1,8 +1,4 @@
-"""부르기 직전에 provider 가 자기 규칙으로 한 번 더 보는 자리입니다.
-
-공통 골격은 이 intent 에 그 도구가 있나, 연동이 됐나, 쓰기면 승인을 받았나를 봅니다.
-provider 마다 다른 규칙은 여기 둡니다. 프롬프트로만 유도하면 모델이 건너뜁니다.
-"""
+"""부르기 직전에 provider 마다의 규칙으로 호출을 한 번 더 봅니다."""
 
 from collections.abc import Callable, Mapping, Sequence
 from typing import Any
@@ -12,7 +8,7 @@ from langchain_core.messages import AnyMessage, ToolMessage
 __all__ = ["Guard", "allow_all", "guard_for"]
 
 type Guard = Callable[[dict[str, Any], Sequence[AnyMessage]], str | None]
-"""문자열을 내면 그 문구로 거절하고 실행하지 않습니다. `None` 이면 통과입니다."""
+"""문자열을 내면 그 문구로 거절하고 실행하지 않습니다. None 이면 통과입니다."""
 
 LINEAR_CREATE = "linear_create_issue"
 LINEAR_ALREADY_CREATED = (
@@ -36,21 +32,14 @@ def allow_all(call: dict[str, Any], messages: Sequence[AnyMessage]) -> str | Non
 
 
 def _linear(call: dict[str, Any], messages: Sequence[AnyMessage]) -> str | None:
-    """한 핸드오프에 이슈 생성은 한 번입니다.
-
-    `tools/linear/issues.py` 의 멱등 키는 같은 채팅의 같은 내용만 막습니다. 모델이 제목이나 설명을
-    바꿔 스스로 두 번 부르면 키가 달라지고 이슈가 둘 생깁니다.
-    """
+    """한 핸드오프에서 이슈 생성은 한 번만 허용합니다."""
     if call.get("name") != LINEAR_CREATE:
         return None
     return LINEAR_ALREADY_CREATED if _has_succeeded(messages, LINEAR_CREATE) else None
 
 
 def _github(call: dict[str, Any], messages: Sequence[AnyMessage]) -> str | None:
-    """생성 전에 검색을 거치고, 한 핸드오프에 생성은 한 번입니다.
-
-    GitHub REST 에는 멱등 키가 없어서 중복을 막을 방법이 「만들기 전에 있는지 본다」 하나입니다.
-    """
+    """생성 전에 검색을 거치게 하고, 한 핸드오프에서 생성은 한 번만 허용합니다."""
     if call.get("name") != GITHUB_CREATE:
         return None
     if _has_succeeded(messages, GITHUB_CREATE):
@@ -62,12 +51,12 @@ _GUARDS: Mapping[str, Guard] = {"linear": _linear, "github": _github}
 
 
 def guard_for(name: str) -> Guard:
-    """규칙을 등록하지 않은 provider 는 공통 골격만으로 돕니다."""
+    """provider 의 규칙을 돌려줍니다. 등록하지 않은 provider 는 공통 골격만으로 돕니다."""
     return _GUARDS.get(name, allow_all)
 
 
 def _has_succeeded(messages: Sequence[AnyMessage], tool: str) -> bool:
-    """`provider_messages` 는 `prep` 이 핸드오프마다 비우므로 이번 작업 안의 호출만 봅니다."""
+    """이번 작업 안에서 그 도구가 성공했는지 봅니다."""
     return any(
         isinstance(message, ToolMessage) and message.name == tool and message.status != "error"
         for message in messages

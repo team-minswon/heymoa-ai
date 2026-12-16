@@ -3,7 +3,7 @@
 from opentelemetry.sdk.metrics import MeterProvider
 from opentelemetry.sdk.metrics.export import InMemoryMetricReader, NumberDataPoint
 
-from heymoa.infrastructure.observability.model_references import UnknownReferenceObserver
+from heymoa.infrastructure.observability.model.references import UnknownReferenceObserver
 
 
 def _points(reader: InMemoryMetricReader) -> dict[str, float]:

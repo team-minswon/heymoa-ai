@@ -1,0 +1,83 @@
+{
+  "coverage": [
+    "power-paired-correctness",
+    "status_report",
+    "update",
+    "long-context",
+    "multi-batch"
+  ],
+  "events": [
+    {
+      "at_sequence": 2,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 2
+        }
+      ],
+      "kind": "STATUS_REPORT",
+      "must_mention": [
+        "payment approval customer notification",
+        "78%",
+        "completion rate"
+      ],
+      "must_not_mention": [],
+      "operation": "CREATE",
+      "proposal_id": "0000000000209"
+    },
+    {
+      "at_sequence": 62,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 62
+        },
+        {
+          "role": "REFUTES",
+          "sequence": 62
+        },
+        {
+          "role": "REFERENCES",
+          "sequence": 2
+        }
+      ],
+      "kind": "STATUS_REPORT",
+      "must_mention": [
+        "payment approval customer notification",
+        "85%",
+        "completion rate"
+      ],
+      "must_not_mention": [
+        "78%"
+      ],
+      "operation": "CORRECT",
+      "proposal_id": "0000000000209"
+    }
+  ],
+  "final": [
+    {
+      "close_reason": null,
+      "kind": "STATUS_REPORT",
+      "must_mention": [
+        "payment approval customer notification",
+        "85%",
+        "completion rate"
+      ],
+      "must_not_mention": [
+        "78%"
+      ],
+      "proposal_id": "0000000000209",
+      "status": "OPEN"
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 1,
+      "reject_unexpected": true,
+      "rule": "Do not turn surrounding agenda items into propositions or transfer the target, figure, or status to another proposition.",
+      "to_sequence": 62
+    }
+  ],
+  "session_id": "syn-power-209",
+  "why": "Measures independent paired correctness for UPDATE and STATUS_REPORT in a long-context setting."
+}

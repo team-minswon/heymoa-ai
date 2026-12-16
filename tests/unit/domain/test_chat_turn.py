@@ -8,7 +8,7 @@ from datetime import datetime
 import pytest
 
 from heymoa.domain.entities.chat import MAX_SCOPE_ITEMS, ChatTurn
-from heymoa.domain.value_objects.note_state import NoteState
+from heymoa.domain.value_objects.chat.note_state import NoteState
 
 
 def _turn(**overrides: object) -> ChatTurn:

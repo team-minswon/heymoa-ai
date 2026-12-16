@@ -1,0 +1,109 @@
+{
+  "coverage": [
+    "power-paired-correctness",
+    "insight",
+    "create",
+    "omitted-subject",
+    "multi-batch"
+  ],
+  "events": [
+    {
+      "at_sequence": 2,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 2
+        }
+      ],
+      "kind": "INSIGHT",
+      "must_mention": [
+        "settlement verification retry policy",
+        "review interval",
+        "number of recurrences"
+      ],
+      "must_not_mention": [],
+      "operation": "CREATE",
+      "proposal_id": "0000000000055"
+    },
+    {
+      "at_sequence": 3,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 3
+        }
+      ],
+      "kind": "ACTION_ITEM",
+      "must_mention": [
+        "settlement verification retry policy",
+        "Ara",
+        "supplementary review"
+      ],
+      "must_not_mention": [],
+      "operation": "CREATE",
+      "proposal_id": "0000000000553"
+    },
+    {
+      "at_sequence": 4,
+      "citations": [
+        {
+          "role": "CONDITIONS",
+          "sequence": 4
+        },
+        {
+          "role": "REFERENCES",
+          "sequence": 3
+        }
+      ],
+      "kind": "ACTION_ITEM",
+      "must_mention": [
+        "settlement verification retry policy",
+        "Ara",
+        "supplementary review",
+        "if external confirmation is delayed",
+        "review it one more time"
+      ],
+      "must_not_mention": [],
+      "operation": "AMEND",
+      "proposal_id": "0000000000553"
+    }
+  ],
+  "final": [
+    {
+      "close_reason": null,
+      "kind": "INSIGHT",
+      "must_mention": [
+        "settlement verification retry policy",
+        "review interval",
+        "number of recurrences"
+      ],
+      "must_not_mention": [],
+      "proposal_id": "0000000000055",
+      "status": "OPEN"
+    },
+    {
+      "close_reason": null,
+      "kind": "ACTION_ITEM",
+      "must_mention": [
+        "settlement verification retry policy",
+        "Ara",
+        "supplementary review",
+        "if external confirmation is delayed",
+        "review it one more time"
+      ],
+      "must_not_mention": [],
+      "proposal_id": "0000000000553",
+      "status": "OPEN"
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 1,
+      "reject_unexpected": true,
+      "rule": "Do not turn peripheral agenda items into propositions or transfer a subject, number, or status to another proposition.",
+      "to_sequence": 11
+    }
+  ],
+  "session_id": "syn-power-055",
+  "why": "This measures the independent paired correctness of CREATE and INSIGHT in an omitted-subject context."
+}

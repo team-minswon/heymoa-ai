@@ -16,8 +16,8 @@ import pytest
 from fastapi import FastAPI
 from pydantic import BaseModel
 
-from heymoa.infrastructure.container import Settings
-from heymoa.infrastructure.server.schemas.meeting_callback import MeetingAnalysisCallback
+from heymoa.infrastructure.runtime import Settings
+from heymoa.infrastructure.server.schemas.meeting.callback import MeetingAnalysisCallback
 from heymoa.main import build
 from heymoa.presentation.schemas.meeting_analysis import CreateMeetingAnalysisRequest
 from tests.contracts import read_contract
@@ -90,6 +90,10 @@ ALIASES = {
     "ProjectAssigneeBody": "_ProjectAssigneeBody",
     "ProjectPersonAssigneeBody": "_PersonAssigneeBody",
     "ProjectSpeakerLabelAssigneeBody": "_SpeakerLabelAssigneeBody",
+    "SearchQuery": "_Query",
+    "SearchLimit": "_Limit",
+    "SearchRank": "_Rank",
+    "SearchProjectId": "_ProjectId",
 }
 """계약과 구현의 이름이 다른 것입니다.
 

@@ -1,10 +1,11 @@
-"""한 주기가 서버에서 읽어 온 회의의 한 장면입니다. 계약 이름은 여기 없습니다."""
+"""한 주기가 서버에서 읽어 온 회의의 한 장면입니다."""
 
 from dataclasses import dataclass
 
 from heymoa.application.dto.live.proposal import ProposalDto
 from heymoa.application.dto.live.utterance import UtteranceDto
 from heymoa.application.identifiers.tsid import Tsid
+from heymoa.domain.value_objects.language import Language
 
 __all__ = ["LiveSnapshotDto", "SnapshotValidationError"]
 
@@ -16,9 +17,6 @@ class SnapshotValidationError(ValueError):
 @dataclass(frozen=True, slots=True)
 class LiveSnapshotDto:
     """이번 배치와 그 앞 맥락, 그리고 지금 열려 있는 명제들입니다.
-
-    불변식은 만들 때 검사합니다. 어긴 스냅샷은 존재하지 않아야 뒤 단계가 다시 확인하지
-    않습니다.
 
     Raises:
         SnapshotValidationError: 배치 범위가 스냅샷 범위를 벗어나거나, 배치 sequence 가
@@ -33,13 +31,11 @@ class LiveSnapshotDto:
     from_sequence: int
     to_sequence: int
     context_from_sequence: int | None
-    """앞 맥락을 어디서부터 받았는지입니다. 앞 맥락이 없으면 `None` 입니다.
-
-    렌더가 토큰 예산으로 다시 자르므로 모델이 실제로 본 범위와 다를 수 있습니다.
-    """
+    """앞 맥락의 시작 sequence 입니다. 앞 맥락이 없으면 `None` 입니다."""
     window: tuple[UtteranceDto, ...]
     batch: tuple[UtteranceDto, ...]
     proposals: tuple[ProposalDto, ...]
+    language: Language = Language.KO
 
     def __post_init__(self) -> None:
         self._require_boundary()

@@ -3,8 +3,8 @@ from enum import StrEnum
 from typing import Any
 
 from heymoa.application.dto.live import LiveSnapshotDto, ProposalDto
-from heymoa.domain.value_objects.change import Operation
-from heymoa.domain.value_objects.proposal import ProposalKind
+from heymoa.domain.value_objects.proposals.change import Operation
+from heymoa.domain.value_objects.proposals.proposal import ProposalKind
 from heymoa.infrastructure.agent.live.inputs.context import build_model_input
 from heymoa.infrastructure.llm.tokenizer import TiktokenCodec
 from tests.evaluation.live_context._case_contract.models import EvaluationPins

@@ -1,0 +1,104 @@
+{
+  "name": "Mistaking test orders for an incident",
+  "why": "Checks whether an issue withdrawn as a misunderstanding is revived as a resolved incident.",
+  "utterances": [
+    {
+      "id": "0000000T799K1",
+      "sequence": 1,
+      "speaker": "Seoyeon",
+      "text": "It looks like the same order was approved twice in PayGuard."
+    },
+    {
+      "id": "0000000T799K2",
+      "sequence": 2,
+      "speaker": "Hana",
+      "text": "Have we confirmed whether the two approval records were test orders or actual customer orders?"
+    },
+    {
+      "id": "0000000T799K3",
+      "sequence": 3,
+      "speaker": "Doyun",
+      "text": "I checked, and two separate test orders used the same display number. It wasn't a duplicate approval of a real customer order."
+    },
+    {
+      "id": "0000000T799K4",
+      "sequence": 4,
+      "speaker": "Seoyeon",
+      "text": "I'll withdraw the duplicate-approval issue I initially reported; it was a misunderstanding."
+    },
+    {
+      "id": "0000000T799K5",
+      "sequence": 5,
+      "speaker": "Minsu",
+      "text": "To reduce confusion over test orders, I'll add a test label to the front of the display numbers by Wednesday."
+    },
+    {
+      "id": "0000000T799K6",
+      "sequence": 6,
+      "speaker": "Hana",
+      "text": "So this isn't something to report as a fixed duplicate-approval incident."
+    }
+  ],
+  "proposals": [
+    {
+      "id": "0000000T79AJ9",
+      "revision": 2,
+      "kind": "ISSUE",
+      "content": "It looks like the same order was approved twice in PayGuard.",
+      "status": "CLOSED",
+      "closeReason": "RETRACTED",
+      "citations": [
+        {
+          "segmentId": "0000000T799K1",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T79AJA",
+      "revision": 2,
+      "kind": "QUESTION",
+      "content": "Have we confirmed whether the two approval records were test orders or actual customer orders?",
+      "status": "CLOSED",
+      "closeReason": "RESOLVED",
+      "citations": [
+        {
+          "segmentId": "0000000T799K2",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T79AJB",
+      "revision": 1,
+      "kind": "INSIGHT",
+      "content": "I checked, and two separate test orders used the same display number. It wasn't a duplicate approval of a real customer order.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T799K3",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": "0000000T79AJA"
+    },
+    {
+      "id": "0000000T79AJC",
+      "revision": 1,
+      "kind": "ACTION_ITEM",
+      "content": "Minsu will add a test label to the front of test-order display numbers by Wednesday.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T799K5",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    }
+  ]
+}

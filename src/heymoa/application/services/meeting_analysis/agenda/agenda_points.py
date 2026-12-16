@@ -12,8 +12,8 @@ from heymoa.application.dto.meeting_analysis.meeting_links import (
 from heymoa.application.dto.meeting_analysis.settled_agendas import AgendaSegment
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.policies.meeting_analysis import MeetingLinksPolicy
-from heymoa.domain.value_objects.meeting_summary import CONCLUSION_KINDS
-from heymoa.domain.value_objects.proposal import ProposalKind, ProposalStatus
+from heymoa.domain.value_objects.proposals.meeting_summary import CONCLUSION_KINDS
+from heymoa.domain.value_objects.proposals.proposal import ProposalKind, ProposalStatus
 
 __all__ = ["AgendaKey", "AgendaPoint", "current_points", "prior_points", "known_parents"]
 

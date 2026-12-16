@@ -12,7 +12,7 @@ from heymoa.application.dto.meeting_analysis.meeting_links import PriorNoteDto
 from heymoa.application.dto.meeting_analysis.result import AnalysisRegion
 from heymoa.application.dto.project_knowledge import KnowledgeReaderDto
 from heymoa.application.identifiers.tsid import Tsid
-from heymoa.application.interfaces.deleted_notes import NoteDeletionDto
+from heymoa.application.interfaces.deletion.deleted_notes import NoteDeletionDto
 from heymoa.application.policies.callback import CallbackTarget
 from heymoa.infrastructure.persistence.database.transaction_runner import TransactionRunner
 from tests.doubles.database import database_for

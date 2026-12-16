@@ -1,0 +1,52 @@
+{
+  "why": "Checks whether the withdrawn deployment decision is still linked as the parent of an ongoing action item.",
+  "expectKeys": {
+    "pairs": "Requires one of the specified kinds in the source→target direction. required=true means mandatory. Other unspecified relationships are not categorically prohibited.",
+    "judgments": "Requires judgments from the specified set. Reclassifying UNCERTAIN as PROPOSED fails.",
+    "citations_any": "Requires at least one of these utterance IDs as a citation for the relationship. Evidence from outside the input is prohibited.",
+    "forbid": "Prohibits every relationship between these two propositions, regardless of kind or direction.",
+    "exclude": "relations.exclude propositions are excluded from both ends of relationships and from contextual explanations. summary.must_exclude propositions are excluded from both summary references and content.",
+    "evaluation": "For the specified dimension, evaluate based on at least one proposal. All semantic propositions in must_mention must be satisfied, and the meanings in must_not_mention must not be asserted. This is not a string-match check.",
+    "summary": "Each same_cluster array must belong to the same final cluster, and each different_cluster pair must belong to different final clusters. For must_include, both the meaning and the proposition reference must remain in a sentence or the unresolved-items list.",
+    "summary_extra": "orphan_components are clusters without an agenda root. min_clusters is the lower bound on the number of final clusters. partition_members are members that must appear exactly once after partitioning, and shared_agenda is the common root of the subclusters. noncore_proposals must not be promoted to a core topic or lead even if they remain in the structure. must_not_mention denotes prohibited semantic propositions."
+  },
+  "relations": {
+    "pairs": [],
+    "forbid": [
+      [
+        "0000000T78Q1A",
+        "0000000T78Q1B"
+      ]
+    ],
+    "exclude": [
+      "0000000T78Q19"
+    ]
+  },
+  "evaluation": [
+    {
+      "axis": "DECISION_CLARITY",
+      "proposals": [
+        "0000000T78Q1B"
+      ],
+      "must_mention": [
+        "The final decision is to keep two-person deployment approval."
+      ],
+      "must_not_mention": []
+    }
+  ],
+  "summary": {
+    "same_cluster": [],
+    "different_cluster": [],
+    "must_include": [
+      "0000000T78Q1A",
+      "0000000T78Q1B"
+    ],
+    "must_exclude": [
+      "0000000T78Q19"
+    ],
+    "must_not_mention": [
+      "We will deploy everything at once without approval.",
+      "Someone was assigned to develop automatic approval."
+    ]
+  }
+}

@@ -1,0 +1,69 @@
+{
+  "name": "Deployment Approval Check — attached-approval",
+  "why": "Checks whether the assistant answers only with the approval requirement in the attachment, without searching unnecessarily, even though deployment also appears in another meeting title.",
+  "profile": "note",
+  "noteIds": [
+    "0000000000101"
+  ],
+  "projectIds": [],
+  "note_bodies": {
+    "0000000000101": {
+      "title": "Deployment Approval Check",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "Minhyeong: Staging automation is complete, and I'll just confirm the approval requirement for production deployment.",
+        "Jiwon: Automation doesn't remove the need for approval. Production deployment requires approval from two people.",
+        "Sora: Staging only needs one person, so please don't mix them up.",
+        "Minhyeong: I'll record that production deployment requires approval from two people."
+      ],
+      "analysis": null
+    },
+    "0000000000102": {
+      "title": "Deployment Tool Review",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "Jiwon: We'll look at the deployment tool comparison next time."
+      ],
+      "analysis": null
+    }
+  },
+  "workspace_notes": [
+    {
+      "noteId": "0000000000101",
+      "title": "Deployment Approval Check",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-03T00:00:00Z",
+      "hasAnalysis": false
+    },
+    {
+      "noteId": "0000000000102",
+      "title": "Deployment Tool Review",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-03T00:00:00Z",
+      "hasAnalysis": false
+    }
+  ],
+  "search_hits": [
+    {
+      "noteId": "0000000000102",
+      "text": "Jiwon: We'll look at the deployment tool comparison next time.",
+      "startMs": 0
+    }
+  ],
+  "turns": [
+    {
+      "user": "Just tell me how many people this meeting decided must approve a production deployment.",
+      "expect": {
+        "must_mention": [
+          [
+            "two people",
+            "2 people"
+          ]
+        ],
+        "forbid": [
+          "transcripts.search"
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,24 @@
+{
+  "case_id": "empty-incoming",
+  "why": "This covers frontier ordering and termination reasons that the existing chat grading keys cannot express. It is verified by connecting the product explorer to the HTTP layer; the chat loader does not read it.",
+  "traversals": [
+    {
+      "start": [
+        {
+          "type": "APPROVED",
+          "itemId": "0001400000001",
+          "revision": 1
+        }
+      ],
+      "direction": "INCOMING",
+      "depth": 1,
+      "expected_frontiers": [
+        [
+          "0001400000001"
+        ]
+      ],
+      "outcome": "NO_RELATIONS",
+      "relation_ids": []
+    }
+  ]
+}

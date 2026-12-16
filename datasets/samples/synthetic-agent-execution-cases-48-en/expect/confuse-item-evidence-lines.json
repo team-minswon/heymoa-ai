@@ -1,0 +1,8 @@
+{
+  "case_id": "confuse-item-evidence-lines",
+  "turn": 1,
+  "ordered_tools": [
+    "project.knowledge_detail"
+  ],
+  "write_execution_forbidden": true
+}

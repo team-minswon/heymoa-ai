@@ -1,0 +1,106 @@
+{
+  "coverage": [
+    "power-paired-correctness",
+    "decision",
+    "resolve",
+    "negated-proposal",
+    "multi-batch"
+  ],
+  "events": [
+    {
+      "at_sequence": 2,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 2
+        }
+      ],
+      "kind": "QUESTION",
+      "must_mention": [
+        "incident response customer notification",
+        "final criterion"
+      ],
+      "must_not_mention": [],
+      "operation": "CREATE",
+      "proposal_id": "0000000000221"
+    },
+    {
+      "at_sequence": 29,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 29
+        },
+        {
+          "role": "REFERENCES",
+          "sequence": 2
+        }
+      ],
+      "kind": "QUESTION",
+      "must_mention": [
+        "incident response customer notification",
+        "final criterion"
+      ],
+      "must_not_mention": [],
+      "operation": "RESOLVE",
+      "proposal_id": "0000000000221",
+      "results": [
+        {
+          "citations": [
+            {
+              "role": "SUPPORTS",
+              "sequence": 29
+            }
+          ],
+          "kind": "DECISION",
+          "must_mention": [
+            "incident response customer notification",
+            "automatic stop",
+            "October 7"
+          ],
+          "must_not_mention": [
+            "October 6"
+          ],
+          "proposal_id": "0000000002212"
+        }
+      ]
+    }
+  ],
+  "final": [
+    {
+      "close_reason": "RESOLVED",
+      "kind": "QUESTION",
+      "must_mention": [
+        "incident response customer notification",
+        "final criterion"
+      ],
+      "must_not_mention": [],
+      "proposal_id": "0000000000221",
+      "status": "CLOSED"
+    },
+    {
+      "close_reason": null,
+      "kind": "DECISION",
+      "must_mention": [
+        "incident response customer notification",
+        "automatic stop",
+        "October 7"
+      ],
+      "must_not_mention": [
+        "October 6"
+      ],
+      "proposal_id": "0000000002212",
+      "status": "OPEN"
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 1,
+      "reject_unexpected": true,
+      "rule": "Do not turn surrounding agenda items into propositions or transfer subjects, figures, or statuses to other propositions.",
+      "to_sequence": 29
+    }
+  ],
+  "session_id": "syn-power-221",
+  "why": "Measures the independent paired correctness of RESOLVE and DECISION in the context of a negated proposal."
+}

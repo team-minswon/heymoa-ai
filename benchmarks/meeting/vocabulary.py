@@ -3,7 +3,7 @@
 from functools import cache
 
 from heymoa.application.policies.relations import RelationRule
-from heymoa.domain.value_objects.meeting_relation import MeetingRelationKind
+from heymoa.domain.value_objects.relations.meeting_relation import MeetingRelationKind
 from heymoa.infrastructure.policies.loading import load_policies
 
 __all__ = ["meeting_rule"]

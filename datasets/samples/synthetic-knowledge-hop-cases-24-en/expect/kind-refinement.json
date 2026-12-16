@@ -1,0 +1,27 @@
+{
+  "case_id": "kind-refinement",
+  "why": "The frontier order and termination reason cannot be expressed with the existing chat grading keys. Verification connects the product explorer to an HTTP stub; the chat loader does not read them.",
+  "traversals": [
+    {
+      "start": [
+        {
+          "type": "APPROVED",
+          "itemId": "0002000000001",
+          "revision": 1
+        }
+      ],
+      "direction": "OUTGOING",
+      "depth": 1,
+      "expected_frontiers": [
+        [
+          "0002000000001"
+        ]
+      ],
+      "outcome": "DEPTH_LIMIT",
+      "relation_ids": [
+        "0002000000100",
+        "0002000000101"
+      ]
+    }
+  ]
+}

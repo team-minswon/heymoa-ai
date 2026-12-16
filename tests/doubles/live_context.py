@@ -19,6 +19,7 @@ __all__ = [
     "FakeLiveProgresses",
     "FakeLiveRuns",
     "FakeLiveSource",
+    "UNPROCESSABLE_PAYLOAD",
 ]
 
 
@@ -95,14 +96,23 @@ class FakeLiveRuns(LiveRuns):
         return self.recovery_result
 
 
+UNPROCESSABLE_PAYLOAD = b"unprocessable"
+"""`FakeApplyRequestWriter` 가 처리 불가로 닫는 요청 자리에 내는 바이트입니다."""
+
+
 class FakeApplyRequestWriter(ApplyRequestWriter):
     def __init__(self, payload: bytes) -> None:
         self.payload = payload
         self.calls: list[tuple[LiveSnapshotDto, ClassificationResultDto]] = []
+        self.unprocessable_calls: list[tuple[int, int]] = []
 
     async def write(self, snapshot: LiveSnapshotDto, result: ClassificationResultDto) -> bytes:
         self.calls.append((snapshot, result))
         return self.payload
+
+    async def write_unprocessable(self, from_sequence: int, to_sequence: int) -> bytes:
+        self.unprocessable_calls.append((from_sequence, to_sequence))
+        return UNPROCESSABLE_PAYLOAD
 
 
 class FakeContextClassifier(ContextClassifier):

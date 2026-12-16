@@ -6,6 +6,7 @@
 
 import re
 from collections.abc import Iterable, Mapping
+from dataclasses import dataclass
 
 from benchmarks.experiment.definition import Workflow
 from benchmarks.grading.claims.model_io.inputs import (
@@ -27,6 +28,7 @@ from benchmarks.grading.claims.templates import (
     load_prompt,
     load_relation_kinds,
 )
+from heymoa.domain.value_objects.language import Language
 
 __all__ = [
     "lane_prompt_texts",
@@ -61,6 +63,44 @@ _BARE_SOURCE_LANES = frozenset({Workflow.LIVE})
 """
 
 
+@dataclass(frozen=True, slots=True)
+class _Words:
+    """렌더가 입력 자리에 끼우는 머리말입니다. `{이름}` 자리는 렌더가 채웁니다."""
+
+    source: str
+    bare_source: str
+    exchange: str
+    nothing: str
+    scope: str
+    sentences: str
+    claim: str
+
+
+_WORDS = {
+    Language.KO: _Words(
+        source='<원천 id="{id}">\n{lines}\n</원천>',
+        bare_source="원천 {id}\n{lines}",
+        exchange="질문: {question}\n답: {answer}",
+        nothing="없음",
+        scope="필요한 범위: {required}\n실은 범위: {loaded}",
+        sentences="전체 문장 수: {total}\n실은 문장: {loaded}",
+        claim="{claim} (종류: {kind})",
+    ),
+    Language.EN: _Words(
+        source='<source id="{id}">\n{lines}\n</source>',
+        bare_source="source {id}\n{lines}",
+        exchange="Question: {question}\nAnswer: {answer}",
+        nothing="none",
+        scope="Required range: {required}\nLoaded range: {loaded}",
+        sentences="Total sentences: {total}\nLoaded sentences: {loaded}",
+        claim="{claim} (kind: {kind})",
+    ),
+}
+"""옮긴 과제(분해·라벨·포함)의 머리말입니다. 관계·짝비교는 한국어 지시문뿐이라 늘 한국어 머리말을 씁니다."""
+
+_KOREAN = _WORDS[Language.KO]
+
+
 def lane_prompt_texts(snapshot: ClaimPromptSnapshot, workflow: Workflow) -> dict[str, str]:
     """`workflow` 자리의 판정자에게 실제로 보이는 판정자 소유 문장입니다. 평가 버전은 이것에 묶습니다.
 
@@ -77,7 +117,8 @@ def lane_prompt_texts(snapshot: ClaimPromptSnapshot, workflow: Workflow) -> dict
 def render_decomposition(
     subject: DecompositionInput, snapshot: ClaimPromptSnapshot | None = None
 ) -> str:
-    text = "\n\n".join(_source(source, subject.lane) for source in subject.sources)
+    words = _words(snapshot)
+    text = "\n\n".join(_source(source, subject.lane, words) for source in subject.sources)
     template = (
         snapshot.prompt(ClaimTask.DECOMPOSITION)
         if snapshot
@@ -89,17 +130,19 @@ def render_decomposition(
 def render_label(subject: LabelInput, snapshot: ClaimPromptSnapshot | None = None) -> str:
     loaded = snapshot.prompt(ClaimTask.LABEL) if snapshot else load_prompt(ClaimTask.LABEL)
     template = _lane_template(loaded, subject.lane)
+    words = _words(snapshot)
     history = "\n\n".join(
-        f"질문: {exchange.question}\n답: {exchange.answer}" for exchange in subject.history
+        words.exchange.format(question=exchange.question, answer=exchange.answer)
+        for exchange in subject.history
     )
     return _fill(
         template,
         {
-            "범위": _scope(subject.scope),
-            "대화_이력": history or "없음",
+            "범위": _scope(subject.scope, words),
+            "대화_이력": history or words.nothing,
             "근거": _numbered(subject.evidence),
             "주장": subject.claim,
-            "인용": _numbers(subject.citations),
+            "인용": _numbers(subject.citations, words),
         },
     )
 
@@ -107,11 +150,14 @@ def render_label(subject: LabelInput, snapshot: ClaimPromptSnapshot | None = Non
 def render_coverage(subject: CoverageInput, snapshot: ClaimPromptSnapshot | None = None) -> str:
     numbers = [sentence.number for sentence in subject.sentences]
     loaded = Span(min(numbers), max(numbers)) if numbers else None
+    words = _words(snapshot)
     return _fill(
         snapshot.prompt(ClaimTask.COVERAGE) if snapshot else load_prompt(ClaimTask.COVERAGE),
         {
-            "범위": f"전체 문장 수: {subject.total_sentences}\n실은 문장: {_span(loaded)}",
-            "기준_주장": f"{subject.claim} (종류: {subject.kind.value})",
+            "범위": words.sentences.format(
+                total=subject.total_sentences, loaded=_span(loaded, words)
+            ),
+            "기준_주장": words.claim.format(claim=subject.claim, kind=subject.kind.value),
             "후보_요약": _numbered(subject.sentences),
         },
     )
@@ -128,7 +174,7 @@ def render_relation(subject: RelationInput, snapshot: ClaimPromptSnapshot | None
         snapshot.prompt(ClaimTask.RELATION) if snapshot else load_prompt(ClaimTask.RELATION),
         {
             _KINDS_SLOT: kinds,
-            "범위": _scope(subject.scope),
+            "범위": _scope(subject.scope, _KOREAN),
             "판정_기준_시점": subject.reference_point,
             "출발_명제": _proposition(subject.source),
             "도착_명제": _proposition(subject.target),
@@ -178,18 +224,23 @@ def _lane_template(template: str, workflow: Workflow) -> str:
     return _LANE_OPTION.sub("", template).replace(slot, sentences[_LANE_NAME[workflow]])
 
 
-def _source(source: SourceText, lane: Workflow) -> str:
-    lines = _numbered(source.lines)
-    if lane in _BARE_SOURCE_LANES:
-        return f"원천 {source.source_id}\n{lines}"
-    return f'<원천 id="{source.source_id}">\n{lines}\n</원천>'
+def _words(snapshot: ClaimPromptSnapshot | None) -> _Words:
+    return _WORDS[snapshot.language if snapshot else Language.KO]
+
+
+def _source(source: SourceText, lane: Workflow, words: _Words) -> str:
+    form = words.bare_source if lane in _BARE_SOURCE_LANES else words.source
+    return form.format(id=source.source_id, lines=_numbered(source.lines))
 
 
 def _relation(subject: RelationInput) -> str:
     lines = [f"종류: {subject.kind}", f"판단 상태: {subject.judgment}"]
     if subject.family.has_conditions():
         lines.append(f"조건: {subject.conditions or '없음'}")
-    lines += [f"도구가 적은 이유: {subject.reason}", f"인용 근거: {_numbers(subject.citations)}"]
+    lines += [
+        f"도구가 적은 이유: {subject.reason}",
+        f"인용 근거: {_numbers(subject.citations, _KOREAN)}",
+    ]
     return "\n".join(lines)
 
 
@@ -197,21 +248,23 @@ def _proposition(proposition: Proposition) -> str:
     return (
         f"종류: {proposition.kind}\n내용: {proposition.content}\n"
         f"관계 생성 입력에서의 상태: {proposition.status}\n"
-        f"인용 근거: {_numbers(proposition.citations)}"
+        f"인용 근거: {_numbers(proposition.citations, _KOREAN)}"
     )
 
 
-def _scope(scope: EvidenceScope) -> str:
-    return f"필요한 범위: {_span(scope.required)}\n실은 범위: {_span(scope.loaded)}"
+def _scope(scope: EvidenceScope, words: _Words) -> str:
+    return words.scope.format(
+        required=_span(scope.required, words), loaded=_span(scope.loaded, words)
+    )
 
 
-def _span(span: Span | None) -> str:
-    return "없음" if span is None else f"[{span.first}]~[{span.last}]"
+def _span(span: Span | None, words: _Words) -> str:
+    return words.nothing if span is None else f"[{span.first}]~[{span.last}]"
 
 
 def _numbered(pieces: Iterable[Numbered]) -> str:
     return "\n".join(f"[{piece.number}] {piece.text}" for piece in pieces)
 
 
-def _numbers(numbers: Iterable[int]) -> str:
-    return ", ".join(f"[{number}]" for number in numbers) or "없음"
+def _numbers(numbers: Iterable[int], words: _Words) -> str:
+    return ", ".join(f"[{number}]" for number in numbers) or words.nothing

@@ -1,0 +1,83 @@
+{
+  "name": "Connection Pool Exhaustion and Context",
+  "why": "Checks whether the exhaustion issue and the direction of the decision are reversed, or a temporary stopgap is treated as a definitive fix for the root cause.",
+  "utterances": [
+    {
+      "id": "0000000HQEJ71",
+      "sequence": 1,
+      "speaker": "Minhyung",
+      "text": "The pool of 40 connections was exhausted at dawn, and responses stopped."
+    },
+    {
+      "id": "0000000HQEJ72",
+      "sequence": 2,
+      "speaker": "Jiwon",
+      "text": "Because of that exhaustion, let's raise the limit to 80. It's a temporary stopgap."
+    },
+    {
+      "id": "0000000HQEJ73",
+      "sequence": 3,
+      "speaker": "Minhyung",
+      "text": "We still don't know whether we can remove the root-cause query, right?"
+    },
+    {
+      "id": "0000000HQEJ74",
+      "sequence": 4,
+      "speaker": "Jiwon",
+      "text": "Right. The locking query is still there, so we can't say it's resolved before load testing."
+    },
+    {
+      "id": "0000000HQEJ75",
+      "sequence": 5,
+      "speaker": "Minhyung",
+      "text": "Please distinguish the root-cause investigation from the limit change in the notes."
+    }
+  ],
+  "proposals": [
+    {
+      "id": "0000000HQEK69",
+      "revision": 1,
+      "kind": "ISSUE",
+      "content": "Responses stopped because the pool of 40 connections was exhausted.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQEJ71",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000HQEK6A",
+      "revision": 1,
+      "kind": "DECISION",
+      "content": "Raise the connection pool limit to 80 as a temporary stopgap.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQEJ72",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000HQEK6B",
+      "revision": 1,
+      "kind": "QUESTION",
+      "content": "Whether the root-cause query can be removed is still unclear.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQEJ73",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    }
+  ]
+}

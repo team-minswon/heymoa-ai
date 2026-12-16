@@ -2,7 +2,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Literal
 
-from heymoa.domain.value_objects.proposal import ProposalKind, ProposalStatus
+from heymoa.domain.value_objects.proposals.proposal import ProposalKind, ProposalStatus
 
 __all__ = [
     "Agenda",
@@ -21,7 +21,6 @@ __all__ = [
 ]
 
 
-# 같은 제한 그룹의 입력·결과 값이므로 한 모듈에서 함께 관리합니다.
 @dataclass(frozen=True, slots=True)
 class Evidence:
     sequence: int

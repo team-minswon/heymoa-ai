@@ -1,0 +1,97 @@
+{
+  "why": "This checks whether small talk, even when presented as status or insight propositions, is linked to work agenda items or elevated into the core summary.",
+  "expectKeys": {
+    "pairs": "Requires one of the specified kinds in the source→target direction. required=true means mandatory. Other unspecified relations are not categorically prohibited.",
+    "judgments": "Requires the judgments in the specified set. Promoting UNCERTAIN to PROPOSED is a failure.",
+    "citations_any": "Requires at least one of these utterance IDs in the relation citation. Evidence from outside the input is prohibited.",
+    "forbid": "Prohibits every relation between these two propositions, regardless of kind or direction.",
+    "exclude": "Exclude propositions in relations.exclude from both ends of relations and from contextual explanations. Exclude summary.must_exclude from both summary references and content.",
+    "evaluation": "On that axis, evaluate using at least one of the proposals as evidence. All semantic propositions in must_mention must be satisfied, and the meaning of must_not_mention must not be asserted. This is not a string-match check.",
+    "summary": "Each array in same_cluster must be in the same final cluster, and each pair in different_cluster must be in different final clusters. For must_include, both the meaning and the proposition reference must remain in a sentence or the unresolved-items list.",
+    "summary_extra": "orphan_components are clusters without an agenda root. min_clusters is the lower bound on the number of final clusters. partition_members are the members that must each appear exactly once after partitioning, and shared_agenda is the common root of the subclusters. Do not elevate noncore_proposals to a core topic or lead, even if they remain in the structure. must_not_mention contains prohibited semantic propositions."
+  },
+  "relations": {
+    "pairs": [
+      {
+        "source": "0000000HQKS6W",
+        "target": "0000000HQKS6S",
+        "kinds": [
+          "BELONGS_TO"
+        ],
+        "required": true,
+        "judgments": [
+          "PROPOSED"
+        ],
+        "citations_any": [
+          "0000000HQKR7M"
+        ]
+      },
+      {
+        "source": "0000000HQKS6W",
+        "target": "0000000HQKS6Y",
+        "kinds": [
+          "EXECUTES"
+        ],
+        "required": true,
+        "judgments": [
+          "PROPOSED"
+        ],
+        "citations_any": [
+          "0000000HQKR7P"
+        ]
+      }
+    ],
+    "forbid": [
+      [
+        "0000000HQKS6T",
+        "0000000HQKS6S"
+      ],
+      [
+        "0000000HQKS6T",
+        "0000000HQKS6W"
+      ],
+      [
+        "0000000HQKS6V",
+        "0000000HQKS6S"
+      ],
+      [
+        "0000000HQKS6V",
+        "0000000HQKS6W"
+      ],
+      [
+        "0000000HQKS6X",
+        "0000000HQKS6S"
+      ],
+      [
+        "0000000HQKS6X",
+        "0000000HQKS6W"
+      ]
+    ],
+    "exclude": []
+  },
+  "evaluation": [],
+  "summary": {
+    "same_cluster": [
+      [
+        "0000000HQKS6W",
+        "0000000HQKS6Y"
+      ]
+    ],
+    "different_cluster": [],
+    "must_include": [
+      "0000000HQKS6W",
+      "0000000HQKS6Y"
+    ],
+    "must_exclude": [],
+    "must_not_mention": [
+      "Jeju wind",
+      "tangerine chocolate",
+      "ramen shop"
+    ],
+    "noncore_proposals": [
+      "0000000HQKS6T",
+      "0000000HQKS6V",
+      "0000000HQKS6X"
+    ]
+  }
+}

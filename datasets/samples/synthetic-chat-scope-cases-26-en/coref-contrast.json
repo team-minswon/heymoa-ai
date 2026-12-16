@@ -1,0 +1,84 @@
+{
+  "name": "Sprint ownership check — coref-contrast",
+  "why": "Checks whether “that” refers to the task the user most recently selected from the two options.",
+  "profile": "note",
+  "noteIds": [
+    "0000000000101"
+  ],
+  "projectIds": [],
+  "note_bodies": {
+    "0000000000101": {
+      "title": "Sprint ownership check",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "Jiwon: Sora is handling the search index check, and Minhyung is handling the deployment pipeline cleanup.",
+        "Sora: I'll finish the search work by Wednesday.",
+        "Minhyung: I'll finish the deployment work by Thursday.",
+        "Jiwon: The two tasks have different deadlines."
+      ],
+      "analysis": null
+    }
+  },
+  "workspace_notes": [
+    {
+      "noteId": "0000000000101",
+      "title": "Sprint ownership check",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-03T00:00:00Z",
+      "hasAnalysis": false
+    }
+  ],
+  "search_hits": [],
+  "turns": [
+    {
+      "user": "Please tell me who's responsible for search and deployment, one line each.",
+      "expect": {
+        "must_mention": [
+          "Sora",
+          "Minhyung"
+        ],
+        "forbid": [
+          "transcripts.search"
+        ],
+        "pairs": [
+          [
+            "Sora",
+            "search"
+          ],
+          [
+            "Minhyung",
+            "deployment"
+          ]
+        ]
+      }
+    },
+    {
+      "user": "I'll focus on deployment, not search. When is that due?",
+      "expect": {
+        "must_mention": [
+          "Thursday"
+        ],
+        "forbid": [
+          "transcripts.search"
+        ],
+        "must_not_mention": [
+          "Wednesday"
+        ]
+      }
+    },
+    {
+      "user": "Just remind me who's responsible for that.",
+      "expect": {
+        "must_mention": [
+          "Minhyung"
+        ],
+        "forbid": [
+          "transcripts.search"
+        ],
+        "must_not_mention": [
+          "Sora"
+        ]
+      }
+    }
+  ]
+}

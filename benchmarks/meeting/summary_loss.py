@@ -8,6 +8,7 @@ from benchmarks.datasets.references import References
 from benchmarks.experiment.recording import Row
 from benchmarks.grading.claims.model_io.inputs import PairInput, Statements, Summary, SummaryLoss
 from benchmarks.grading.models.judge import Subject
+from benchmarks.grading.models.judge_text import MeetingSubjectText
 from benchmarks.meeting.cases import MeetingCase, meeting_input_from_session
 from benchmarks.meeting.claims import MeetingTranscript, summary_loss, summary_statements
 from benchmarks.meeting.subjects import summary_subjects
@@ -17,8 +18,8 @@ from heymoa.application.dto.meeting_analysis.input import (
     ProposalReferenceDto,
 )
 from heymoa.application.identifiers.tsid import parse_tsid
-from heymoa.domain.value_objects.change import CitationRole
-from heymoa.domain.value_objects.proposal import CloseReason, ProposalKind, ProposalStatus
+from heymoa.domain.value_objects.proposals.change import CitationRole
+from heymoa.domain.value_objects.proposals.proposal import CloseReason, ProposalKind, ProposalStatus
 
 __all__ = [
     "loss_input",
@@ -28,8 +29,10 @@ __all__ = [
 ]
 
 
-def summary_units(row: Row, session: TranscriptSession) -> tuple[Subject, ...]:
-    return summary_subjects(row, _case(row, session))
+def summary_units(
+    row: Row, session: TranscriptSession, *, text: MeetingSubjectText
+) -> tuple[Subject, ...]:
+    return summary_subjects(row, _case(row, session), text=text)
 
 
 def summary_claims(row: Row, session: TranscriptSession) -> tuple[Statements, ...]:

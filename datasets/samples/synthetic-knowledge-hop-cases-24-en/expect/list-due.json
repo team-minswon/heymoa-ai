@@ -1,0 +1,5 @@
+{
+  "case_id": "list-due",
+  "why": "This covers frontier order and termination reasons that the existing chat grading keys cannot express. It is verified by connecting the product explorer to an HTTP stub; the chat loader is not read.",
+  "traversals": []
+}

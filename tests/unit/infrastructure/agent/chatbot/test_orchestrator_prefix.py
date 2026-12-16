@@ -20,17 +20,17 @@ from heymoa.application.policies.chat import (
 )
 from heymoa.application.policies.nodes import Effort
 from heymoa.domain.entities.chat import ChatTurn
-from heymoa.domain.value_objects.note_state import NoteState
+from heymoa.domain.value_objects.chat.note_state import NoteState
 from heymoa.infrastructure.agent.chatbot.context.retrievers.base import Retriever
+from heymoa.infrastructure.agent.chatbot.graph_state import MESSAGES, REFERENCES
 from heymoa.infrastructure.agent.chatbot.orchestrator.binding import Binding
 from heymoa.infrastructure.agent.chatbot.orchestrator.model import build_model_node
-from heymoa.infrastructure.agent.chatbot.state import MESSAGES, REFERENCES
-from heymoa.infrastructure.llm.prompts import StaticPrompts
-from heymoa.infrastructure.llm.template import Sections
+from heymoa.infrastructure.llm.prompts.source import StaticPrompts
+from heymoa.infrastructure.llm.prompts.template import Sections
 from heymoa.infrastructure.observability import CHAT, TurnMetrics
-from heymoa.infrastructure.runtime import AgentContext
+from heymoa.infrastructure.turn_context import AgentContext
 from tests.factories.chat import turn_reads
-from tests.factories.policies import RENDERING
+from tests.factories.policies import PHRASES, RENDERING
 
 PROMPT = "chat/scoped"  # 탐색 agent 가 없는 profile 이라 직결용 지시문입니다
 INSTRUCTION = "지시"
@@ -96,7 +96,7 @@ async def _sent(history: list[AnyMessage], **turn_fields: Any) -> list[str]:
     node = build_model_node(
         lambda _: (profile, model),  # type: ignore[arg-type,return-value]
         StaticPrompts({PROMPT: INSTRUCTION}),
-        Binding(profile, []),
+        Binding(profile, [], phrases=PHRASES),
         _Block(),
         profile.limits.history,
     )
@@ -130,7 +130,7 @@ async def test_지난_턴의_번호표를_깔고_이번_턴의_표를_다시_쓴
     node = build_model_node(
         lambda _: (profile, _Capturing()),  # type: ignore[arg-type,return-value]
         StaticPrompts({PROMPT: INSTRUCTION}),
-        Binding(profile, []),
+        Binding(profile, [], phrases=PHRASES),
         _Numbering(),
         profile.limits.history,
     )
@@ -164,7 +164,7 @@ async def test_한_턴의_도구_왕복은_근거를_한_번만_조립한다() -
     node = build_model_node(
         lambda _: (profile, _Capturing()),  # type: ignore[arg-type,return-value]
         StaticPrompts({PROMPT: INSTRUCTION}),
-        Binding(profile, []),
+        Binding(profile, [], phrases=PHRASES),
         retriever,
         profile.limits.history,
     )
@@ -203,7 +203,7 @@ async def test_상황_블록은_대화_이력에_남지_않는다() -> None:
     node = build_model_node(
         lambda _: (profile, _Capturing()),  # type: ignore[arg-type,return-value]
         StaticPrompts({PROMPT: INSTRUCTION}),
-        Binding(profile, []),
+        Binding(profile, [], phrases=PHRASES),
         _Block(),
         profile.limits.history,
     )

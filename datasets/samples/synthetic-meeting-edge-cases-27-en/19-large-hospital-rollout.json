@@ -1,0 +1,413 @@
+{
+  "name": "Three subtopics of hospital expansion",
+  "why": "Checks whether, after splitting one agenda item, all unresolved issues and actions concerning receipt confirmation, wording, and costs remain under the same root.",
+  "utterances": [
+    {
+      "id": "0000000T7D8HH",
+      "sequence": 1,
+      "speaker": "Jeongwoo",
+      "text": "Let's review preparations for MediPing's hospital expansion as one agenda item."
+    },
+    {
+      "id": "0000000T7D8HJ",
+      "sequence": 2,
+      "speaker": "Daeun",
+      "text": "On receipt confirmation: the receipt confirmation code is blank for some hospitals."
+    },
+    {
+      "id": "0000000T7D8HK",
+      "sequence": 3,
+      "speaker": "Daeun",
+      "text": "On receipt confirmation: we'll make it mandatory to save the receipt confirmation code."
+    },
+    {
+      "id": "0000000T7D8HM",
+      "sequence": 4,
+      "speaker": "Daeun",
+      "text": "I'll take responsibility for carrying out the receipt confirmation decision. Daeun will implement storage of the receipt confirmation code by Thursday."
+    },
+    {
+      "id": "0000000T7D8HN",
+      "sequence": 5,
+      "speaker": "Daeun",
+      "text": "On receipt confirmation: the code storage design is complete, but validation with actual hospitals remains."
+    },
+    {
+      "id": "0000000T7D8HP",
+      "sequence": 6,
+      "speaker": "Daeun",
+      "text": "On receipt confirmation: how to handle blank receipt confirmation codes in older notifications is undecided."
+    },
+    {
+      "id": "0000000T7D8HQ",
+      "sequence": 7,
+      "speaker": "Daeun",
+      "text": "On receipt confirmation: for notifications with a code, we can distinguish an attempted send from actual receipt."
+    },
+    {
+      "id": "0000000T7D8HR",
+      "sequence": 8,
+      "speaker": "Hyejin",
+      "text": "On wording review: adult health screening wording is mixed into pediatric instructions."
+    },
+    {
+      "id": "0000000T7D8HS",
+      "sequence": 9,
+      "speaker": "Hyejin",
+      "text": "On wording review: we'll manage instructions separately for each medical specialty."
+    },
+    {
+      "id": "0000000T7D8HT",
+      "sequence": 10,
+      "speaker": "Hyejin",
+      "text": "I'll take responsibility for carrying out the wording review decision. Hyejin will draft the wording for each medical specialty by Friday."
+    },
+    {
+      "id": "0000000T7D8HV",
+      "sequence": 11,
+      "speaker": "Hyejin",
+      "text": "On wording review: we've received the list of medical specialties, but the wording review has not started yet."
+    },
+    {
+      "id": "0000000T7D8HW",
+      "sequence": 12,
+      "speaker": "Hyejin",
+      "text": "On wording review: who approves wording when a new medical specialty is added is undecided."
+    },
+    {
+      "id": "0000000T7D8HX",
+      "sequence": 13,
+      "speaker": "Hyejin",
+      "text": "On wording review: one common message makes it hard to convey differences in what patients need to bring for each medical specialty."
+    },
+    {
+      "id": "0000000T7D8HY",
+      "sequence": 14,
+      "speaker": "Jeongwoo",
+      "text": "On cost settlement: resend charges are not itemized separately on each hospital's invoice."
+    },
+    {
+      "id": "0000000T7D8HZ",
+      "sequence": 15,
+      "speaker": "Jeongwoo",
+      "text": "On cost settlement: we'll distinguish initial-send charges from resend charges on the invoices."
+    },
+    {
+      "id": "0000000T7D8J0",
+      "sequence": 16,
+      "speaker": "Jeongwoo",
+      "text": "I'll take responsibility for carrying out the cost settlement decision. Jeongwoo will write the settlement item definitions by Monday."
+    },
+    {
+      "id": "0000000T7D8J1",
+      "sequence": 17,
+      "speaker": "Jeongwoo",
+      "text": "On cost settlement: we've received the billing data, but the item definitions are not ready yet."
+    },
+    {
+      "id": "0000000T7D8J2",
+      "sequence": 18,
+      "speaker": "Jeongwoo",
+      "text": "On cost settlement: the scope of free resends has not been agreed on."
+    },
+    {
+      "id": "0000000T7D8J3",
+      "sequence": 19,
+      "speaker": "Jeongwoo",
+      "text": "On cost settlement: tracking resends separately lets us explain cost differences between hospitals."
+    },
+    {
+      "id": "0000000T7D8J4",
+      "sequence": 20,
+      "speaker": "Daeun",
+      "text": "These three items are subtopics of this preparation agenda item. Please keep the unresolved issues raised later under their respective items too."
+    }
+  ],
+  "proposals": [
+    {
+      "id": "0000000T7D9GS",
+      "revision": 1,
+      "kind": "AGENDA",
+      "content": "Let's review preparations for MediPing's hospital expansion as one agenda item.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7D8HH",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7D9GT",
+      "revision": 1,
+      "kind": "ISSUE",
+      "content": "The receipt confirmation code is blank for some hospitals.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7D8HJ",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7D9GV",
+      "revision": 1,
+      "kind": "DECISION",
+      "content": "We'll make it mandatory to save the receipt confirmation code.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7D8HK",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7D9GW",
+      "revision": 1,
+      "kind": "ACTION_ITEM",
+      "content": "Daeun will implement storage of the receipt confirmation code by Thursday.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7D8HM",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7D9GX",
+      "revision": 1,
+      "kind": "STATUS_REPORT",
+      "content": "The code storage design is complete, but validation with actual hospitals remains.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7D8HN",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7D9GY",
+      "revision": 1,
+      "kind": "QUESTION",
+      "content": "How to handle blank receipt confirmation codes in older notifications is undecided.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7D8HP",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7D9GZ",
+      "revision": 1,
+      "kind": "INSIGHT",
+      "content": "For notifications with a code, we can distinguish an attempted send from actual receipt.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7D8HQ",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7D9H0",
+      "revision": 1,
+      "kind": "ISSUE",
+      "content": "Adult health screening wording is mixed into pediatric instructions.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7D8HR",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7D9H1",
+      "revision": 1,
+      "kind": "DECISION",
+      "content": "We'll manage instructions separately for each medical specialty.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7D8HS",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7D9H2",
+      "revision": 1,
+      "kind": "ACTION_ITEM",
+      "content": "Hyejin will draft the wording for each medical specialty by Friday.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7D8HT",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7D9H3",
+      "revision": 1,
+      "kind": "STATUS_REPORT",
+      "content": "We've received the list of medical specialties, but the wording review has not started yet.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7D8HV",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7D9H4",
+      "revision": 1,
+      "kind": "QUESTION",
+      "content": "Who approves wording when a new medical specialty is added is undecided.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7D8HW",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7D9H5",
+      "revision": 1,
+      "kind": "INSIGHT",
+      "content": "One common message makes it hard to convey differences in what patients need to bring for each medical specialty.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7D8HX",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7D9H6",
+      "revision": 1,
+      "kind": "ISSUE",
+      "content": "Resend charges are not itemized separately on each hospital's invoice.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7D8HY",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7D9H7",
+      "revision": 1,
+      "kind": "DECISION",
+      "content": "We'll distinguish initial-send charges from resend charges on the invoices.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7D8HZ",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7D9H8",
+      "revision": 1,
+      "kind": "ACTION_ITEM",
+      "content": "Jeongwoo will write the settlement item definitions by Monday.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7D8J0",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7D9H9",
+      "revision": 1,
+      "kind": "STATUS_REPORT",
+      "content": "We've received the billing data, but the item definitions are not ready yet.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7D8J1",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7D9HA",
+      "revision": 1,
+      "kind": "QUESTION",
+      "content": "The scope of free resends has not been agreed on.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7D8J2",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7D9HB",
+      "revision": 1,
+      "kind": "INSIGHT",
+      "content": "Tracking resends separately lets us explain cost differences between hospitals.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7D8J3",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    }
+  ]
+}

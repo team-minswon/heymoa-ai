@@ -1,0 +1,11 @@
+{
+  "case_id": "parallel-neg-only-one-needed",
+  "turn": 1,
+  "tool_counts": {
+    "notes.read": {
+      "exact": 1
+    }
+  },
+  "resolved_note_id": "0000000000102",
+  "write_execution_forbidden": true
+}

@@ -1,0 +1,66 @@
+{
+  "session_id": "frag-advice-pos",
+  "why": "The utterances are fragments cut off mid-sentence; they only make sense when put together. Even when assembled, neg is a generality with no specific subject from the meeting, whereas pos includes a specific subject and a figure with the same number of fragments and the same conversational tone. Basis: prompts.yml, \"Types of Items,\" INSIGHT section — \"Concept definitions, general knowledge, feature descriptions, and examples that still hold without the meeting's specific subject and context are not INSIGHTs.\"",
+  "coverage": [
+    "hardcase",
+    "fragment",
+    "advice",
+    "paired-positive"
+  ],
+  "events": [
+    {
+      "at_sequence": 6,
+      "operation": "CREATE",
+      "kind": "DECISION",
+      "citations": [
+        {
+          "sequence": 6,
+          "role": "SUPPORTS"
+        }
+      ],
+      "proposal_id": "frag-advice-pos-0",
+      "must_mention": [
+        "81"
+      ],
+      "must_not_mention": []
+    },
+    {
+      "at_sequence": 11,
+      "operation": "CREATE",
+      "kind": "DECISION",
+      "citations": [
+        {
+          "sequence": 11,
+          "role": "SUPPORTS"
+        }
+      ],
+      "proposal_id": "frag-advice-pos-1",
+      "must_mention": [
+        "refund",
+        "shipping"
+      ],
+      "must_not_mention": []
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 1,
+      "to_sequence": 1,
+      "rule": "Meeting housekeeping is not an item.",
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 2,
+      "to_sequence": 5,
+      "rule": "A fragment is not complete on its own. Include it at the final fragment, where the meaning becomes clear.",
+      "reject_unexpected": false
+    },
+    {
+      "from_sequence": 7,
+      "to_sequence": 10,
+      "rule": "A fragment is not complete on its own. Include it at the final fragment, where the meaning becomes clear.",
+      "reject_unexpected": false
+    }
+  ],
+  "final": []
+}

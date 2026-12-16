@@ -1,0 +1,792 @@
+{
+  "name": "A short item near the front of the first page",
+  "why": "There are 33 items, but the answer is in one short item near the beginning, so the index line alone is enough. Re-reading the list or details is a failure.",
+  "profile": "workspace",
+  "coverage": [
+    "large-knowledge"
+  ],
+  "projectIds": [
+    "0000006422001"
+  ],
+  "workspace_notes": [],
+  "note_bodies": {},
+  "search_hits": [],
+  "knowledge": [
+    {
+      "projectId": "0000006422001",
+      "path": "items",
+      "query": {},
+      "data": {
+        "approvalVersion": 7,
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000006400001",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "The team plan criteria are documented and followed as written.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000006410001"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000006400002",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "The pricing page is reviewed quarterly.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000006410002"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000006400003",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "The current approach to competitor comparisons is maintained.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000006410003"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000006400004",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "The free trial period is 14 days.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000006410004"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000006400005",
+              "revision": 1
+            },
+            "kind": "ISSUE",
+            "content": "The team responsible for the coupon policy has not yet been decided.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000006410005"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000006400006",
+              "revision": 1
+            },
+            "kind": "INSIGHT",
+            "content": "Inquiries about card registration pile up at the end of the month.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000006410006"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000006400007",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "Create a receipt email checklist",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": {
+              "type": "USER",
+              "id": "0000000008006",
+              "name": "Hana"
+            },
+            "due": "2026-10-30",
+            "evidence": [
+              "0000006410007"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000006400008",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "Draft a proposal to improve the payment failure notice",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": {
+              "type": "USER",
+              "id": "0000000008004",
+              "name": "Seoyeon"
+            },
+            "due": "2026-10-30",
+            "evidence": [
+              "0000006410008"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000006400009",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "The criteria for agreeing to the terms are documented and followed as written.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000006410009"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000006400010",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Simple payment is reviewed quarterly.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000006410010"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000006400011",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "The current approach to the payment completion screen is maintained.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000006410011"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000006400012",
+              "revision": 1
+            },
+            "kind": "ISSUE",
+            "content": "Intermittent delays occur with the team plan.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000006410012"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000006400013",
+              "revision": 1
+            },
+            "kind": "ISSUE",
+            "content": "The team responsible for the pricing page has not yet been decided.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000006410013"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000006400014",
+              "revision": 1
+            },
+            "kind": "INSIGHT",
+            "content": "Inquiries about competitor comparisons pile up at the end of the month.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000006410014"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000006400015",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "Create a cancellation prevention checklist",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": {
+              "type": "USER",
+              "id": "0000000008007",
+              "name": "Eunji"
+            },
+            "due": "2026-10-30",
+            "evidence": [
+              "0000006410015"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000006400016",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "Draft a proposal to improve the coupon policy",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": {
+              "type": "USER",
+              "id": "0000000008007",
+              "name": "Eunji"
+            },
+            "due": "2026-10-30",
+            "evidence": [
+              "0000006410016"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000006400017",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "The card registration criteria are documented and followed as written.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000006410017"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000006400018",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Receipt emails are reviewed quarterly.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000006410018"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000006400019",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "The current approach to the payment failure notice is maintained.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000006410019"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000006400020",
+              "revision": 1
+            },
+            "kind": "ISSUE",
+            "content": "Intermittent delays occur when agreeing to the terms.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000006410020"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000006400021",
+              "revision": 1
+            },
+            "kind": "ISSUE",
+            "content": "The team responsible for simple payment has not yet been decided.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000006410021"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000006400022",
+              "revision": 1
+            },
+            "kind": "INSIGHT",
+            "content": "Inquiries about the payment completion screen pile up at the end of the month.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000006410022"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000006400023",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "Create a team plan checklist",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": {
+              "type": "USER",
+              "id": "0000000008006",
+              "name": "Hana"
+            },
+            "due": "2026-10-30",
+            "evidence": [
+              "0000006410023"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000006400024",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "Draft a proposal to improve the pricing page",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": {
+              "type": "USER",
+              "id": "0000000008004",
+              "name": "Seoyeon"
+            },
+            "due": "2026-10-30",
+            "evidence": [
+              "0000006410024"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000006400025",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "The competitor comparison criteria are documented and followed as written.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000006410025"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000006400026",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Cancellation prevention is reviewed quarterly.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000006410026"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000006400027",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "The current approach to the coupon policy is maintained.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000006410027"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000006400028",
+              "revision": 1
+            },
+            "kind": "ISSUE",
+            "content": "Intermittent delays occur during card registration.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000006410028"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000006400029",
+              "revision": 1
+            },
+            "kind": "ISSUE",
+            "content": "The team responsible for receipt emails has not yet been decided.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000006410029"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000006400030",
+              "revision": 1
+            },
+            "kind": "INSIGHT",
+            "content": "Inquiries about the payment failure notice pile up at the end of the month.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000006410030"
+            ]
+          }
+        ],
+        "hasMore": true,
+        "nextAfterId": "0000006400030"
+      }
+    },
+    {
+      "projectId": "0000006422001",
+      "path": "items",
+      "query": {
+        "afterItemId": "0000006400030",
+        "approvalVersion": "7"
+      },
+      "data": {
+        "approvalVersion": 7,
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000006400031",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "Create a checklist for agreeing to the terms",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": {
+              "type": "USER",
+              "id": "0000000008006",
+              "name": "Hana"
+            },
+            "due": "2026-10-30",
+            "evidence": [
+              "0000006410031"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000006400032",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "Draft a proposal to improve simple payment",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": {
+              "type": "USER",
+              "id": "0000000008005",
+              "name": "Doyun"
+            },
+            "due": "2026-10-30",
+            "evidence": [
+              "0000006410032"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000006400033",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "The payment completion screen criteria are documented and followed as written.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000006410033"
+            ]
+          }
+        ],
+        "hasMore": false,
+        "nextAfterId": null
+      }
+    },
+    {
+      "projectId": "0000006422001",
+      "path": "items",
+      "query": {
+        "kind": "ACTION_ITEM"
+      },
+      "data": {
+        "approvalVersion": 7,
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000006400007",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "Create a receipt email checklist",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": {
+              "type": "USER",
+              "id": "0000000008006",
+              "name": "Hana"
+            },
+            "due": "2026-10-30",
+            "evidence": [
+              "0000006410007"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000006400008",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "Draft a proposal to improve the payment failure notice",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": {
+              "type": "USER",
+              "id": "0000000008004",
+              "name": "Seoyeon"
+            },
+            "due": "2026-10-30",
+            "evidence": [
+              "0000006410008"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000006400015",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "Create a cancellation prevention checklist",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": {
+              "type": "USER",
+              "id": "0000000008007",
+              "name": "Eunji"
+            },
+            "due": "2026-10-30",
+            "evidence": [
+              "0000006410015"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000006400016",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "Draft a proposal to improve the coupon policy",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": {
+              "type": "USER",
+              "id": "0000000008007",
+              "name": "Eunji"
+            },
+            "due": "2026-10-30",
+            "evidence": [
+              "0000006410016"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000006400023",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "Create a team plan checklist",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": {
+              "type": "USER",
+              "id": "0000000008006",
+              "name": "Hana"
+            },
+            "due": "2026-10-30",
+            "evidence": [
+              "0000006410023"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000006400024",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "Draft a proposal to improve the pricing page",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": {
+              "type": "USER",
+              "id": "0000000008004",
+              "name": "Seoyeon"
+            },
+            "due": "2026-10-30",
+            "evidence": [
+              "0000006410024"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000006400031",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "Create a checklist for agreeing to the terms",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": {
+              "type": "USER",
+              "id": "0000000008006",
+              "name": "Hana"
+            },
+            "due": "2026-10-30",
+            "evidence": [
+              "0000006410031"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000006400032",
+              "revision": 1
+            },
+            "kind": "ACTION_ITEM",
+            "content": "Draft a proposal to improve simple payment",
+            "current": true,
+            "taskStatus": "OPEN",
+            "assignee": {
+              "type": "USER",
+              "id": "0000000008005",
+              "name": "Doyun"
+            },
+            "due": "2026-10-30",
+            "evidence": [
+              "0000006410032"
+            ]
+          }
+        ],
+        "hasMore": false,
+        "nextAfterId": null
+      }
+    }
+  ],
+  "turns": [
+    {
+      "user": "How many days is the approved free trial period for this project?",
+      "expect": {
+        "must_mention": [
+          "14 days"
+        ],
+        "forbid": [
+          "project.knowledge_list",
+          "project.knowledge_detail",
+          "transcripts.search"
+        ]
+      }
+    }
+  ]
+}

@@ -1,8 +1,4 @@
-"""실패 로그에 오류가 난 우리 코드 위치를 남깁니다. 메시지 본문은 싣지 않습니다.
-
-우리가 내는 메시지는 규칙 문장이지만 `date.fromisoformat`·`int` 같은 표준 라이브러리의
-`ValueError` 와 `ValidationError` 는 거절한 모델 출력이나 회의 본문을 메시지에 그대로 담습니다.
-"""
+"""실패 로그에 오류가 난 우리 코드 위치를 남깁니다. 메시지 본문은 싣지 않습니다."""
 
 import traceback
 
@@ -23,11 +19,7 @@ def failure_where(error: BaseException) -> str:
 
 
 def first_stack(error: BaseException) -> str:
-    """예상 못 한 예외의 스택을 그 위치에서 처음 한 번만 냅니다. 메시지와 소스 줄은 뺍니다.
-
-    우리 패키지가 정의한 예외와 스키마 거절은 분류된 실패라 스택이 필요 없습니다. `exc_info=` 를 쓰지 않는 것은
-    그것이 파일과 OTLP 양쪽에 메시지를 싣기 때문입니다.
-    """
+    """예상 못 한 예외의 스택을 그 위치에서 처음 한 번만 냅니다. 메시지와 소스 줄은 뺍니다."""
     if type(error).__module__.startswith(_OURS) or isinstance(error, ValidationError):
         return ""
     frames = traceback.extract_tb(error.__traceback__)
@@ -41,7 +33,7 @@ def first_stack(error: BaseException) -> str:
 
 
 def raise_site(error: BaseException) -> str:
-    """예외가 난 우리 코드의 안쪽 두 프레임입니다. 두 프레임이라 공용 검사의 호출자도 보입니다."""
+    """예외가 난 우리 코드의 안쪽 두 프레임을 찾습니다."""
     sites = [
         f"{frame.f_globals['__name__'].rsplit('.', 1)[-1]}.{frame.f_code.co_name}:{line}"
         for frame, line in traceback.walk_tb(error.__traceback__)
@@ -51,10 +43,7 @@ def raise_site(error: BaseException) -> str:
 
 
 def schema_fields(error: BaseException) -> str:
-    """스키마 거절이면 걸린 필드와 오류 종류를 ` fields=` 로 냅니다. 입력 값은 뺍니다.
-
-    `extra_forbidden` 의 마지막 위치는 모델이 지어낸 키라 모델 출력 본문일 수 있어 가립니다.
-    """
+    """스키마 거절이면 걸린 필드와 오류 종류를 ` fields=` 로 냅니다. 입력 값과 지어낸 키는 가립니다."""
     if not isinstance(error, ValidationError):
         return ""
     failures = error.errors(include_url=False, include_context=False, include_input=False)

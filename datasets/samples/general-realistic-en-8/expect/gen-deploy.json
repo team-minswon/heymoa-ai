@@ -1,0 +1,158 @@
+{
+  "session_id": "gen-deploy",
+  "events": [
+    {
+      "at_sequence": 4,
+      "kind": "ISSUE",
+      "must_mention": [
+        "18 minutes",
+        "11 minutes"
+      ],
+      "basis": "prompts.yml item type ISSUE — an issue or current matter that needs attention now (2026-09-19 Rule D)"
+    },
+    {
+      "at_sequence": 13,
+      "kind": "DECISION",
+      "must_mention": [
+        "parallel"
+      ],
+      "basis": "prompts.yml item type DECISION — the statement accepting the proposal is in the BATCH"
+    },
+    {
+      "at_sequence": 14,
+      "kind": "ACTION_ITEM",
+      "must_mention": [
+        "Friday"
+      ],
+      "basis": "prompts.yml item type ACTION_ITEM — who will do what by when, with the owner explicitly identified in the utterance"
+    },
+    {
+      "at_sequence": 16,
+      "kind": "STATUS_REPORT",
+      "must_mention": [
+        "9 minutes"
+      ],
+      "basis": "prompts.yml item type STATUS_REPORT — confirmed progress or results"
+    },
+    {
+      "at_sequence": 4,
+      "kind": "INSIGHT",
+      "must_mention": [
+        "serial"
+      ],
+      "basis": "prompts.yml item type INSIGHT — a cause explicitly asserted based on observation, comparison, or analysis (the cause aspect of 2026-09-19 Rule D)"
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 1,
+      "to_sequence": 1,
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 2,
+      "to_sequence": 2,
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 3,
+      "to_sequence": 3,
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 5,
+      "to_sequence": 5,
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 6,
+      "to_sequence": 6,
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 7,
+      "to_sequence": 7,
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 8,
+      "to_sequence": 8,
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 9,
+      "to_sequence": 9,
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 10,
+      "to_sequence": 10,
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 11,
+      "to_sequence": 11,
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 12,
+      "to_sequence": 12,
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 15,
+      "to_sequence": 15,
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 17,
+      "to_sequence": 17,
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 18,
+      "to_sequence": 18,
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 19,
+      "to_sequence": 19,
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 20,
+      "to_sequence": 20,
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 21,
+      "to_sequence": 21,
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 22,
+      "to_sequence": 22,
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 23,
+      "to_sequence": 23,
+      "reject_unexpected": true
+    }
+  ],
+  "why": "This is a general set based on the distribution of actual meeting utterances (measured in AMI). Most utterances are not items.",
+  "relations": [
+    {
+      "kind": "EXPLAINS",
+      "source": {
+        "at_sequence": 4,
+        "kind": "INSIGHT"
+      },
+      "target": {
+        "at_sequence": 4,
+        "kind": "ISSUE"
+      },
+      "basis": "relations.yml:34 EXPLAINS — the source proposition explains the cause or reason for the destination event or state"
+    }
+  ]
+}

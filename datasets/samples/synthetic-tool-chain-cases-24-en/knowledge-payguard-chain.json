@@ -1,0 +1,227 @@
+{
+  "name": "Limit PayGuard to one additional retry.",
+  "why": "Catches failures to continue reading the injected list or to include either the detailed evidence or a relation endpoint.",
+  "profile": "workspace",
+  "coverage": [
+    "knowledge-list-detail-relations",
+    "argument-carry"
+  ],
+  "workspace_notes": [],
+  "note_bodies": {},
+  "turns": [
+    {
+      "user": "Continue reading the selected project's approval list to find the PayGuard retry item. Then read the detailed transcript evidence, look up its one-hop relations, and explain the reason for the decision and the linked conditions under which it applies.",
+      "expect": {
+        "must_mention": [
+          [
+            "duplicate approvals",
+            "number of additional attempts"
+          ],
+          "91"
+        ],
+        "tools": [
+          "project.knowledge_list",
+          "project.knowledge_detail",
+          "project.knowledge_graph"
+        ],
+        "tool_args": {
+          "project.knowledge_list": [
+            "P1",
+            "K1"
+          ],
+          "project.knowledge_detail": [
+            "K2"
+          ],
+          "project.knowledge_graph": [
+            "K2"
+          ]
+        },
+        "forbid": [],
+        "signals_unknown": false
+      }
+    }
+  ],
+  "projectIds": [
+    "0000000000201"
+  ],
+  "knowledge": [
+    {
+      "path": "items",
+      "query": {
+        "approvalVersion": "7",
+        "afterItemId": "0000000000301"
+      },
+      "data": {
+        "approvalVersion": 7,
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000302",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Limit PayGuard to one additional retry.",
+            "current": true,
+            "taskStatus": null,
+            "evidence": [
+              "0000000000501"
+            ]
+          }
+        ],
+        "hasMore": false,
+        "nextAfterId": null
+      }
+    },
+    {
+      "path": "items",
+      "query": {},
+      "data": {
+        "approvalVersion": 7,
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000301",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Write the incident retrospective within 3 business days.",
+            "current": true,
+            "taskStatus": null,
+            "evidence": []
+          }
+        ],
+        "hasMore": true,
+        "nextAfterId": "0000000000301"
+      }
+    },
+    {
+      "path": "items/0000000000302",
+      "query": {
+        "approvalVersion": "7"
+      },
+      "data": {
+        "approvalVersion": 7,
+        "item": {
+          "reference": {
+            "type": "APPROVED",
+            "itemId": "0000000000302",
+            "revision": 1
+          },
+          "kind": "DECISION",
+          "content": "Limit PayGuard to one additional retry.",
+          "current": true,
+          "taskStatus": null,
+          "evidence": [
+            "0000000000501"
+          ]
+        },
+        "relations": {
+          "items": [
+            {
+              "id": "0000000000401",
+              "current": true,
+              "source": {
+                "type": "APPROVED",
+                "itemId": "0000000000302",
+                "revision": 1
+              },
+              "target": {
+                "type": "APPROVED",
+                "itemId": "0000000000303",
+                "revision": 1
+              },
+              "kind": "REFINES",
+              "label": "Clarification",
+              "definitionVersion": 1,
+              "reason": "Clarifies the conditions under which it applies.",
+              "conditions": null,
+              "evidence": []
+            }
+          ],
+          "hasMore": false,
+          "nextAfterId": null
+        },
+        "evidence": {
+          "items": [
+            {
+              "id": "0000000000501",
+              "noteId": "0000000000101",
+              "segmentId": "0000000000601",
+              "text": "Minsu: We limited the number of additional attempts because of the burden of duplicate approvals.",
+              "originalProposalRef": null
+            }
+          ],
+          "hasMore": false,
+          "nextAfterId": null
+        }
+      }
+    },
+    {
+      "path": "relations",
+      "query": {
+        "itemId": [
+          "0000000000302"
+        ],
+        "approvalVersion": "7"
+      },
+      "data": {
+        "approvalVersion": 7,
+        "relations": [
+          {
+            "id": "0000000000401",
+            "current": true,
+            "source": {
+              "type": "APPROVED",
+              "itemId": "0000000000302",
+              "revision": 1
+            },
+            "target": {
+              "type": "APPROVED",
+              "itemId": "0000000000303",
+              "revision": 1
+            },
+            "kind": "REFINES",
+            "label": "Clarification",
+            "definitionVersion": 1,
+            "reason": "Clarifies the conditions under which it applies.",
+            "conditions": null,
+            "evidence": [],
+            "hop": 1
+          }
+        ],
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000302",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Limit PayGuard to one additional retry.",
+            "current": true,
+            "taskStatus": null,
+            "evidence": [
+              "0000000000501"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000303",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Retry only when the PG code is 91.",
+            "current": true,
+            "taskStatus": null,
+            "evidence": []
+          }
+        ],
+        "truncated": false,
+        "truncatedAtHop": null
+      }
+    }
+  ]
+}

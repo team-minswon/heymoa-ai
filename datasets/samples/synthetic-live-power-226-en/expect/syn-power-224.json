@@ -1,0 +1,108 @@
+{
+  "coverage": [
+    "power-paired-correctness",
+    "status_report",
+    "resolve",
+    "late-correction",
+    "multi-batch"
+  ],
+  "events": [
+    {
+      "at_sequence": 2,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 2
+        }
+      ],
+      "kind": "QUESTION",
+      "must_mention": [
+        "customer notification about experiment analysis",
+        "final criterion"
+      ],
+      "must_not_mention": [],
+      "operation": "CREATE",
+      "proposal_id": "0000000000224"
+    },
+    {
+      "at_sequence": 29,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 29
+        },
+        {
+          "role": "REFERENCES",
+          "sequence": 2
+        }
+      ],
+      "kind": "QUESTION",
+      "must_mention": [
+        "customer notification about experiment analysis",
+        "final criterion"
+      ],
+      "must_not_mention": [],
+      "operation": "RESOLVE",
+      "proposal_id": "0000000000224",
+      "results": [
+        {
+          "citations": [
+            {
+              "role": "SUPPORTS",
+              "sequence": 29
+            }
+          ],
+          "kind": "STATUS_REPORT",
+          "must_mention": [
+            "customer notification about experiment analysis",
+            "69%",
+            "completion rate"
+          ],
+          "must_not_mention": [
+            "62%",
+            "October 19"
+          ],
+          "proposal_id": "0000000002242"
+        }
+      ]
+    }
+  ],
+  "final": [
+    {
+      "close_reason": "RESOLVED",
+      "kind": "QUESTION",
+      "must_mention": [
+        "customer notification about experiment analysis",
+        "final criterion"
+      ],
+      "must_not_mention": [],
+      "proposal_id": "0000000000224",
+      "status": "CLOSED"
+    },
+    {
+      "close_reason": null,
+      "kind": "STATUS_REPORT",
+      "must_mention": [
+        "customer notification about experiment analysis",
+        "69%",
+        "completion rate"
+      ],
+      "must_not_mention": [
+        "62%",
+        "October 19"
+      ],
+      "proposal_id": "0000000002242",
+      "status": "OPEN"
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 1,
+      "reject_unexpected": true,
+      "rule": "Do not turn surrounding agenda items into propositions or transfer the subject, figures, or status to another proposition.",
+      "to_sequence": 29
+    }
+  ],
+  "session_id": "syn-power-224",
+  "why": "In the late-correction context, this measures the independent paired correctness of RESOLVE and STATUS_REPORT."
+}

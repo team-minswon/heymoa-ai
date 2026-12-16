@@ -1,0 +1,47 @@
+{
+  "name": "Meta questions select the list tool",
+  "why": "'What meetings were there?' is a summary-index question. In the workspace profile, NoteIndex already injects the list into the prompt, so the model should answer from that context without a tool. It is also correct not to call notes.list here because it would duplicate the injected context. We only check whether the answer lists the meetings accurately, based on the evidence.",
+  "profile": "workspace",
+  "workspace_notes": [
+    {
+      "noteId": "0NOTEA0000001",
+      "title": "July Week 4 Deployment Meeting",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-07-22T00:00:00Z",
+      "hasAnalysis": true
+    },
+    {
+      "noteId": "0NOTEB0000002",
+      "title": "Payment Module Design Review",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-07-20T00:00:00Z",
+      "hasAnalysis": true
+    },
+    {
+      "noteId": "0NOTEC0000003",
+      "title": "Sprint Planning Meeting",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-07-18T00:00:00Z",
+      "hasAnalysis": false
+    }
+  ],
+  "turns": [
+    {
+      "user": "Please list the meetings in this workspace.",
+      "expect": {
+        "must_mention": [
+          "deployment meeting",
+          "Payment Module Design Review",
+          "sprint planning"
+        ],
+        "must_not_mention": [],
+        "tools": [],
+        "signals_unknown": false,
+        "forbid": [
+          "transcripts.search",
+          "notes.read"
+        ]
+      }
+    }
+  ]
+}

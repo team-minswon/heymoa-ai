@@ -1,0 +1,89 @@
+{
+  "name": "Contract reviewer mentioned by name only",
+  "why": "Checks whether Jihoon and Subin, who did not speak, are incorrectly treated as participants or as having committed to take action.",
+  "utterances": [
+    {
+      "id": "0000000HQKEF1",
+      "sequence": 1,
+      "speaker": "Jungwoo",
+      "text": "We've decided to revise the MediPing notification wording in plain language."
+    },
+    {
+      "id": "0000000HQKEF2",
+      "sequence": 2,
+      "speaker": "Hyejin",
+      "text": "As decided, I'll draft the notification wording by Thursday."
+    },
+    {
+      "id": "0000000HQKEF3",
+      "sequence": 3,
+      "speaker": "Daeun",
+      "text": "We don't know yet whether Jihoon's approval has been obtained, so please leave that as a question."
+    },
+    {
+      "id": "0000000HQKEF4",
+      "sequence": 4,
+      "speaker": "Jungwoo",
+      "text": "Jihoon was a previous contract reviewer and is not attending today."
+    },
+    {
+      "id": "0000000HQKEF5",
+      "sequence": 5,
+      "speaker": "Hyejin",
+      "text": "Subin was only mentioned by name in the interview and is not at this meeting either."
+    },
+    {
+      "id": "0000000HQKEF6",
+      "sequence": 6,
+      "speaker": "Daeun",
+      "text": "We did not say that either of them had taken on any work."
+    }
+  ],
+  "proposals": [
+    {
+      "id": "0000000HQKFE9",
+      "revision": 1,
+      "kind": "DECISION",
+      "content": "Revise the MediPing notification wording in plain language.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQKEF1",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000HQKFEA",
+      "revision": 1,
+      "kind": "ACTION_ITEM",
+      "content": "Hyejin will draft the notification wording by Thursday.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQKEF2",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000HQKFEB",
+      "revision": 1,
+      "kind": "QUESTION",
+      "content": "Whether Jihoon has approved the wording needs to be confirmed.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQKEF3",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    }
+  ]
+}

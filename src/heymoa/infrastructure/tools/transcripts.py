@@ -1,9 +1,4 @@
-"""전사 도구 둘. 운영 전사 색인(의미·표면 두 축)을 질의 여럿으로 찾아 조각마다 후보 줄 하나를 돌려주고
-(`transcripts_search`), 고른 줄의 시각에서 한 걸음 읽습니다(`transcript_hop`).
-
-찾기는 작게, 읽기는 골라서 합니다. 후보 줄은 짧아 한 결과에 많이 실리고, 앞뒤 맥락은 고른 것만 읽습니다.
-한 걸음은 앞뒤 줄과 같은 회의에서 찾는 것과 가까운 상위 줄만 실어, 전사를 통째로 읽지 않고 다음 시각을 고르게 합니다.
-"""
+"""전사 도구 둘입니다. 전사 색인에서 후보 줄을 찾고(`transcripts_search`), 고른 줄의 시각에서 한 걸음 읽습니다(`transcript_hop`)."""
 
 import logging
 from collections.abc import Mapping, Sequence
@@ -20,7 +15,7 @@ from heymoa.application.dto.notes import (
     WorkspaceNotesDto,
 )
 from heymoa.application.dto.turn_events import ToolTarget
-from heymoa.application.interfaces.transcript_search import RetrievedHitDto, TranscriptReader
+from heymoa.application.interfaces.search.transcript_search import RetrievedHitDto, TranscriptReader
 from heymoa.application.policies.chat import RenderingLimits
 from heymoa.application.services.chat.chat_references import ChatReferences
 from heymoa.application.services.chat.search.passages import fuse_hits, open_windows, pick_lines
@@ -30,7 +25,7 @@ from heymoa.domain.exceptions import ContextUnavailableError, DomainError
 from heymoa.domain.value_objects.search import NoteScopeVo
 from heymoa.infrastructure.observability.retrieval import record_channels
 from heymoa.infrastructure.rendering import transcripts
-from heymoa.infrastructure.runtime import AgentContext
+from heymoa.infrastructure.tools.card_texts import card_text
 from heymoa.infrastructure.tools.catalog import ToolDeps
 from heymoa.infrastructure.tools.result import ToolResult, failed_with, succeeded_with
 from heymoa.infrastructure.tools.search_args import (
@@ -39,6 +34,7 @@ from heymoa.infrastructure.tools.search_args import (
     to_queries,
 )
 from heymoa.infrastructure.tools.spec import ToolSpec, to_one_line
+from heymoa.infrastructure.turn_context import AgentContext
 
 __all__ = ["HOP", "build_transcript_hop", "tool_specs"]
 
@@ -97,7 +93,6 @@ def build_transcripts_search(deps: ToolDeps, limits: RenderingLimits) -> BaseToo
         if not asked:
             return failed_with(NO_QUERY)
         context = runtime.context
-        # 이 목록이 곧 검색 경계입니다. 여기 없는 노트는 결과에 못 나옵니다.
         allowed = await context.sources.workspace_notes(context.turn.workspace_id)
         chosen = to_note_ids(notes, allowed, context.references)
         if chosen is None:
@@ -109,15 +104,14 @@ def build_transcripts_search(deps: ToolDeps, limits: RenderingLimits) -> BaseToo
             ),
         )
         found = fuse_hits(per_query)[: budget.hits]
-        # 어느 인출 레인이 올렸는지 개수만 남깁니다. 질의도 결과 본문도 안 싣습니다.
         record_channels(found)
         if not found:
             return succeeded_with(
                 "",
                 found=0,
-                notice=f"{partial} {await _nothing_found(deps.search, chosen, context)}".strip(),
+                notice=f"{partial} {await _nothing_found(deps, chosen, context)}".strip(),
             )
-        return await _render(found, asked, allowed, context, budget, partial)
+        return await _render(found, asked, allowed, context, budget, partial, deps.phrases)
 
     return transcripts_search
 
@@ -130,28 +124,20 @@ async def _search(
     query: str,
     want: int,
 ) -> list[RetrievedHitDto]:
-    """`notes` 를 줬으면 그 회의들 안에서, 아니면 붙인 범위를 먼저 채우고 워크스페이스로 넓혀 찾습니다.
-
-    ★ **범위는 힌트입니다.** 붙인 범위가 검색 집합을 닫으면 「옆 회의록에 답이 있는데 없다고 답하는」
-    턴이 됩니다. 넓힌 것은 결과의 회의가 `read_notes` 에 서는 것으로 사용자에게 알립니다.
-    """
+    """`notes` 를 줬으면 그 회의들 안에서, 아니면 붙인 범위를 먼저 채우고 워크스페이스로 넓혀 찾습니다."""
     if chosen:
-        return await search.find_similar(
-            NoteScopeVo(context.turn.workspace_id, chosen), query, want
-        )
+        return await search.find_similar(NoteScopeVo(chosen), query, want)
     return await search_scope_first(search, allowed, context.turn, query, want)
 
 
-async def _nothing_found(
-    search: TranscriptReader, chosen: tuple[str, ...], context: AgentContext
-) -> str:
-    """좁힌 회의 중 색인이 아직 없는 것이 있으면 그 사실을, 아니면 못 찾았다는 안내를 돌려줍니다."""
+async def _nothing_found(deps: ToolDeps, chosen: tuple[str, ...], context: AgentContext) -> str:
+    """못 찾았을 때의 안내를 돌려줍니다. 좁힌 회의 중 색인이 아직 없는 것이 있으면 그 사실을 알립니다."""
     if not chosen:
-        return transcripts.NOTHING_FOUND
-    indexed = await context.read(search.find_indexed_notes(chosen))
+        return deps.phrases[transcripts.NOTHING_FOUND]
+    indexed = await context.read(deps.search.find_indexed_notes(chosen))
     unindexed = [each for each in chosen if each not in indexed]
     if not unindexed:
-        return transcripts.NOTHING_FOUND
+        return deps.phrases[transcripts.NOTHING_FOUND]
     labels = ", ".join(context.references.notes.label_of(each) for each in unindexed)
     return NOT_INDEXED.format(labels=labels)
 
@@ -163,8 +149,9 @@ async def _render(
     context: AgentContext,
     budget: LineBudgetDto,
     partial: str,
+    phrases: Mapping[str, str],
 ) -> tuple[str, ToolResult]:
-    """찾은 조각을 회의마다 묶어 그 회의 전사의 줄로 되짚습니다. 관련도가 높은 회의가 앞에 섭니다."""
+    """찾은 조각을 회의마다 묶어 전사의 줄로 씁니다. 관련도가 높은 회의가 앞에 섭니다."""
     by_note: dict[str, list[RetrievedHitDto]] = {}
     for each in found:
         by_note.setdefault(each.hit.note_id, []).append(each)
@@ -183,7 +170,7 @@ async def _render(
         context.read_notes[note_id] = briefs[note_id].title
         if lines:
             groups.append((briefs[note_id], lines))
-    notice = f"{partial} {transcripts.LINES_FOUND}".strip()
+    notice = f"{partial} {phrases[transcripts.LINES_FOUND]}".strip()
     unread = ", ".join(
         context.references.notes.label_of(note_id)
         for note_id, snapshot in zip(by_note, snapshots, strict=True)
@@ -192,14 +179,14 @@ async def _render(
     if unread:
         notice += f" {unread} 회의는 색인으로 찾았지만 현재 원문과 화자는 확인하지 못했습니다."
     if omitted:
-        notice = f"{notice} {transcripts.LINES_OMITTED.format(count=omitted)}"
+        notice = f"{notice} {phrases[transcripts.LINES_OMITTED].format(count=omitted)}"
     return succeeded_with(
         transcripts.found_lines(groups, context.references), found=len(found), notice=notice
     )
 
 
 async def _read_note(context: AgentContext, note_id: str) -> NoteSnapshotDto | None:
-    """찾은 회의의 전사입니다. 못 읽으면 조각 본문만으로 싣습니다 — 찾은 근거는 버리지 않습니다."""
+    """찾은 회의의 전사를 읽습니다. 못 읽으면 조각 본문만 싣습니다."""
     try:
         return await context.sources.note(note_id)
     except ContextUnavailableError:
@@ -271,14 +258,11 @@ async def _near_lines(
     looking_for: str,
     budget: LineBudgetDto,
 ) -> tuple[list[SpokenLineDto], str]:
-    """그 회의 안에서 찾는 것과 가까운 줄을 검색 순서로, 출발 앞뒤 구간 밖의 것만 `budget.hits` 개까지 고릅니다.
-
-    검색이 내려가도 앞뒤 구간은 이미 열었으니 한 걸음을 버리지 않고 못 찾았다고만 알립니다.
-    """
+    """같은 회의에서 찾는 것과 가까운 줄을 고릅니다. 앞뒤 구간 밖의 줄만 `budget.hits` 개까지 검색 순서로 고릅니다."""
     query = " ".join(looking_for.split())
     if not query:
         return [], ""
-    scope = NoteScopeVo(context.turn.workspace_id, (snapshot.note_id,))
+    scope = NoteScopeVo((snapshot.note_id,))
     try:
         hits = await context.read(search.find_similar(scope, query, budget.hits + len(window)))
     except DomainError as error:
@@ -306,9 +290,13 @@ def _note_head(brief: NoteBriefDto, context: AgentContext) -> str:
 
 
 def summarize_hop(args: Mapping[str, Any]) -> str:
-    """출발 시각을 말합니다. 시제는 안 씁니다. 어느 회의인지는 칩이 말합니다."""
+    """출발 시각을 담은 단계 줄 한 줄을 만듭니다."""
     at = to_one_line(args.get("at"))
-    return f"연관 스크립트 읽기 · {at}" if at else "연관 스크립트 읽기"
+    return (
+        f"{card_text('code/chat/card/transcript-hop', '연관 스크립트 읽기')} · {at}"
+        if at
+        else card_text("code/chat/card/transcript-hop", "연관 스크립트 읽기")
+    )
 
 
 def target_hop(args: Mapping[str, Any], references: ChatReferences) -> ToolTarget | None:
@@ -317,11 +305,13 @@ def target_hop(args: Mapping[str, Any], references: ChatReferences) -> ToolTarge
 
 
 def summarize_search(args: Mapping[str, Any]) -> str:
-    """★ **시제를 안 씁니다.** 이 한 줄은 도는 동안과 끝난 뒤 **양쪽에서** 그대로 서 있습니다
-    (`tool_call_result` 는 조회 결과 본문을 안 싣습니다). 「…하는 중」이면 체크 표시가 붙은
-    완료된 줄에 「검색 중」이 남습니다. 도는지 끝났는지는 web 의 빛과 점이 말합니다."""
+    """단계 줄 한 줄을 만듭니다. 시제는 쓰지 않습니다."""
     asked = to_queries(args.get("queries"))
-    return f'스크립트 검색 · "{" / ".join(asked)}"' if asked else "스크립트 검색"
+    return (
+        f'{card_text("code/chat/card/transcript-search", "스크립트 검색")} · "{" / ".join(asked)}"'
+        if asked
+        else card_text("code/chat/card/transcript-search", "스크립트 검색")
+    )
 
 
 def target_search(args: Mapping[str, Any], references: ChatReferences) -> ToolTarget | None:

@@ -1,0 +1,58 @@
+{
+  "name": "Asking again about a meeting read in the previous turn",
+  "why": "The second turn asks about content from the meeting notes read in the first turn. This catches the failure of reading them again despite already having the results.",
+  "profile": "workspace",
+  "coverage": [
+    "direct-answer"
+  ],
+  "workspace_notes": [
+    {
+      "noteId": "0000000000101",
+      "title": "API Pricing Meeting",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-24T00:00:00Z",
+      "hasAnalysis": false
+    }
+  ],
+  "note_bodies": {
+    "0000000000101": {
+      "title": "API Pricing Meeting",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "Eunji: The free tier is 10,000 requests per month.",
+        "Seoyeon: Overage is 500 won per 1,000 requests."
+      ],
+      "analysis": null
+    }
+  },
+  "search_hits": [],
+  "turns": [
+    {
+      "user": "Please open the API Pricing Meeting notes and check how much the free tier includes.",
+      "expect": {
+        "tools": [
+          "notes.read"
+        ],
+        "must_mention": [
+          [
+            "10,000",
+            "10,000",
+            "10000",
+            "10,000 requests"
+          ]
+        ]
+      }
+    },
+    {
+      "user": "What about the overage charge from that meeting earlier?",
+      "expect": {
+        "must_mention": [
+          "500 won"
+        ],
+        "forbid": [
+          "transcripts.search"
+        ]
+      }
+    }
+  ]
+}

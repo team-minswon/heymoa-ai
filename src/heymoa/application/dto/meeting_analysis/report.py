@@ -6,13 +6,13 @@ __all__ = ["TargetCollectionReportDto"]
 
 @dataclass(frozen=True, slots=True)
 class TargetCollectionReportDto:
-    """프로젝트 대비가 도착 항목을 모은 한 번입니다. 문턱·출발 상한·후보 상한이 어떻게 작동했는지 봅니다.
+    """프로젝트 대비가 도착 항목을 한 번 모은 결과입니다.
 
     쌍은 이번 회의 명제 하나와 프로젝트 항목 하나입니다. 실패·취소면 쌍과 도착 항목의 수는 0 입니다.
     """
 
     proposals: int
-    """견준 이번 회의 명제 수입니다. 종류로 거른 뒤, 출발 상한으로 줄이기 전입니다."""
+    """견준 이번 회의 명제 수입니다. 종류로 거른 뒤, 출발 상한으로 줄이기 전의 값입니다."""
     elapsed_ms: float = 0.0
     """모으기를 시작해 보고를 낼 때까지의 시간입니다."""
     measured: int = 0

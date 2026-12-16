@@ -1,0 +1,86 @@
+{
+  "why": "Checks whether the link to the source record and the explanatory relationship are missed for a question resolved by observation rather than a decision.",
+  "expectKeys": {
+    "pairs": "Requires one of the specified kinds in the source→target direction. required=true means mandatory. Other unspecified relationships are not categorically prohibited.",
+    "judgments": "Requires the judgments in the specified set. Changing UNCERTAIN to PROPOSED is a failure.",
+    "citations_any": "Requires at least one of these utterance IDs as a citation for the relationship. All evidence outside the input is prohibited.",
+    "forbid": "Prohibits every relationship between these two propositions, regardless of kind or direction.",
+    "exclude": "Propositions in relations.exclude are excluded from both ends of relationships and from contextual explanations. Those in summary.must_exclude are excluded from both summary references and content.",
+    "evaluation": "Observes the relevant dimension based on at least one proposal. It must satisfy every semantic proposition in must_mention and must not assert the meaning of must_not_mention. This is not a string-match check.",
+    "summary": "Each array in same_cluster must be in the same final cluster, and each pair in different_cluster must be in separate final clusters. For must_include, both the meaning and the proposition reference must remain in a sentence or the unresolved-items list.",
+    "summary_extra": "orphan_components are members of the same cluster with no agenda root. min_clusters is the lower bound on the number of final clusters. partition_members are members that must each appear exactly once after partitioning, and shared_agenda is the common root of the subclusters. noncore_proposals may remain structurally but must not be promoted to a core topic or lead. must_not_mention denotes a prohibited semantic proposition."
+  },
+  "relations": {
+    "pairs": [
+      {
+        "source": "0000000HQMPGA",
+        "target": "0000000HQMPG9",
+        "kinds": [
+          "EXPLAINS"
+        ],
+        "required": true,
+        "judgments": [
+          "PROPOSED"
+        ],
+        "citations_any": [
+          "0000000HQMNH2",
+          "0000000HQMNH4"
+        ]
+      }
+    ],
+    "forbid": [
+      [
+        "0000000HQMPGA",
+        "0000000HQMPGB"
+      ]
+    ],
+    "exclude": []
+  },
+  "evaluation": [
+    {
+      "axis": "REMAINING_QUESTIONS",
+      "proposals": [
+        "0000000HQMPG9",
+        "0000000HQMPGB"
+      ],
+      "must_mention": [
+        "The duplicate-processing question was resolved, while prevention of state regression remains open."
+      ],
+      "must_not_mention": [
+        "Prevention of state regression was verified."
+      ]
+    },
+    {
+      "axis": "DECISION_CLARITY",
+      "proposals": [
+        "0000000HQMPGA"
+      ],
+      "must_mention": [
+        "The question was answered by observation, but there was no decision to adopt a transmission method."
+      ],
+      "must_not_mention": [
+        "Kafka was adopted."
+      ]
+    }
+  ],
+  "summary": {
+    "same_cluster": [
+      [
+        "0000000HQMPG9",
+        "0000000HQMPGA"
+      ]
+    ],
+    "different_cluster": [],
+    "must_include": [
+      "0000000HQMPGA",
+      "0000000HQMPGB"
+    ],
+    "must_exclude": [],
+    "orphan_components": [
+      [
+        "0000000HQMPG9",
+        "0000000HQMPGA"
+      ]
+    ]
+  }
+}

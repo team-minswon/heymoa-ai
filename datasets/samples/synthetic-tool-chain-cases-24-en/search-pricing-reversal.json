@@ -1,0 +1,77 @@
+{
+  "name": "Orbit Pricing Plan Follow-up Meeting",
+  "why": "Catches failures to account for the later agreement that overturned the annual-only proposal in a search hit.",
+  "profile": "workspace",
+  "coverage": [
+    "search-then-read"
+  ],
+  "workspace_notes": [
+    {
+      "noteId": "0000000000101",
+      "title": "Deployment Check",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-22T00:00:00Z",
+      "hasAnalysis": false
+    },
+    {
+      "noteId": "0000000000102",
+      "title": "Orbit Pricing Plan Follow-up Meeting",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-21T00:00:00Z",
+      "hasAnalysis": false
+    }
+  ],
+  "note_bodies": {
+    "0000000000101": {
+      "title": "Deployment Check",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "Support: Deployment requires two approvers."
+      ],
+      "analysis": null
+    },
+    "0000000000102": {
+      "title": "Orbit Pricing Plan Follow-up Meeting",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "Eunji: We'll revisit making Orbit annual-only.",
+        "Seongho: Selling annual only would make operations easier.",
+        "Mina: We need to keep monthly because of beta churn.",
+        "Eunji: The final decision is to offer monthly alongside annual, with the monthly price 18% higher than the annual plan's monthly equivalent."
+      ],
+      "analysis": null
+    }
+  },
+  "turns": [
+    {
+      "user": "Search for the discussion about Orbit's billing frequency, read the entire meeting, and tell me the final sales model and price difference.",
+      "expect": {
+        "must_mention": [
+          "monthly",
+          "18%"
+        ],
+        "tools": [
+          "transcripts.search",
+          "notes.read"
+        ],
+        "tool_args": {
+          "transcripts.search": [
+            "Orbit"
+          ],
+          "notes.read": [
+            "N2"
+          ]
+        },
+        "forbid": [],
+        "signals_unknown": false
+      }
+    }
+  ],
+  "search_hits": [
+    {
+      "noteId": "0000000000102",
+      "text": "Eunji: We'll revisit making Orbit annual-only.",
+      "startMs": 0
+    }
+  ]
+}

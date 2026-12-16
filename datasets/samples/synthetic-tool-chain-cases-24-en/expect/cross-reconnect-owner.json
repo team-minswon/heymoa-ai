@@ -1,0 +1,24 @@
+{
+  "case_id": "cross-reconnect-owner",
+  "consumer": "For manual trace verification only. The current ChatCase loader and default grader do not read this file.",
+  "turn": 1,
+  "ordered_tools": [
+    "notes.read",
+    "notes.read"
+  ],
+  "required_calls": [
+    {
+      "tool": "notes.read",
+      "args": {
+        "note": "N1"
+      }
+    },
+    {
+      "tool": "notes.read",
+      "args": {
+        "note": "N2"
+      }
+    }
+  ],
+  "order_matters": false
+}

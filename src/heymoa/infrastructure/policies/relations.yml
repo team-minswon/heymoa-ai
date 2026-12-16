@@ -9,6 +9,7 @@
 relations:
   SUPPORTS:
     label: 판단 근거
+    evidence: 결정의 이유
     field: supports
     priority: 6
     sources: [INSIGHT, STATUS_REPORT, ISSUE]

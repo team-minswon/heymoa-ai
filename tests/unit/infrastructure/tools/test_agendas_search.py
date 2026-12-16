@@ -8,7 +8,6 @@ from langchain.tools import ToolRuntime
 from heymoa.application.interfaces.agendas import FoundAgendaDto
 from heymoa.domain.exceptions import SearchUnavailableError
 from heymoa.domain.value_objects.search import NoteScopeVo
-from heymoa.infrastructure.runtime import AgentContext
 from heymoa.infrastructure.tools.agendas import (
     NO_QUERY,
     UNAVAILABLE,
@@ -16,6 +15,7 @@ from heymoa.infrastructure.tools.agendas import (
     build_agendas_search,
 )
 from heymoa.infrastructure.tools.result import ToolResult
+from heymoa.infrastructure.turn_context import AgentContext
 from tests.doubles.ports import Sources
 from tests.factories.chat import context
 from tests.factories.notes import TITLE, brief, workspace

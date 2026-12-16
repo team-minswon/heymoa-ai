@@ -10,10 +10,11 @@ import pytest
 from heymoa.application.dto.note_reconnection import NoteReconnection, ReconnectionResult
 from heymoa.application.services.note_reconnection import NoteReconnectionService
 from heymoa.infrastructure.server.note_reconnections import HttpNoteReconnectionRequests
-from heymoa.infrastructure.server.schemas.note_reconnections import (
+from heymoa.infrastructure.server.schemas.note.reconnections import (
     ReconnectionInputBody,
     ReconnectionResultBody,
 )
+from heymoa.infrastructure.workers.queue_events import parse_note_reconnection_requested, subscribe
 
 FIXTURES = Path(__file__).parents[3] / "fixtures" / "note_reconnection"
 
@@ -73,9 +74,10 @@ async def test_server_fixture를_전용_get과_post로_왕복합니다() -> None
     async with httpx.AsyncClient(
         base_url="https://server", transport=httpx.MockTransport(transport)
     ) as client:
-        assert await NoteReconnectionService(HttpNoteReconnectionRequests(client), judge, 1)(
-            _payload()
-        )
+        assert await subscribe(
+            parse_note_reconnection_requested,
+            NoteReconnectionService(HttpNoteReconnectionRequests(client), judge, 1),
+        )(_payload())
     assert sent == [json.loads((FIXTURES / "result.json").read_text())]
 
 
@@ -155,7 +157,9 @@ async def test_유효한_선후행_쌍이_없으면_모델을_호출하지_않�
         stamp = later.started_at if boundary == "equal" else later.started_at.replace(year=2027)
         inputs = replace(inputs, meetings=(replace(earlier, started_at=stamp), later))
     requests, judge = _Requests(inputs), _Judge(AssertionError("모델 무호출이어야 합니다"))
-    await NoteReconnectionService(requests, judge, 1)(_payload())
+    await subscribe(parse_note_reconnection_requested, NoteReconnectionService(requests, judge, 1))(
+        _payload()
+    )
     assert (judge.calls, requests.sent[0].status, requests.sent[0].groups[0].meeting_links) == (
         0,
         "SUCCEEDED",
@@ -169,7 +173,9 @@ async def test_모델_실패와_그룹_누락은_빈_성공으로_숨기지_않�
     answer: ReconnectionResult | Exception,
 ) -> None:
     requests = _Requests(_input())
-    await NoteReconnectionService(requests, _Judge(answer), 1)(_payload())
+    await subscribe(
+        parse_note_reconnection_requested, NoteReconnectionService(requests, _Judge(answer), 1)
+    )(_payload())
     assert (requests.sent[0].status, requests.sent[0].groups) == ("FAILED", ())
 
 
@@ -177,14 +183,19 @@ async def test_모델_실패와_그룹_누락은_빈_성공으로_숨기지_않�
 async def test_취소는_실패_callback으로_바꾸지_않습니다() -> None:
     requests = _Requests(_input())
     with pytest.raises(asyncio.CancelledError):
-        await NoteReconnectionService(requests, _Judge(asyncio.CancelledError()), 1)(_payload())
+        await subscribe(
+            parse_note_reconnection_requested,
+            NoteReconnectionService(requests, _Judge(asyncio.CancelledError()), 1),
+        )(_payload())
     assert requests.sent == []
 
 
 @pytest.mark.asyncio
 async def test_완료되거나_삭제된_요청은_모델과_callback을_생략합니다() -> None:
     requests, judge = _Requests(None), _Judge(_result())
-    assert await NoteReconnectionService(requests, judge, 1)(_payload())
+    assert await subscribe(
+        parse_note_reconnection_requested, NoteReconnectionService(requests, judge, 1)
+    )(_payload())
     assert (judge.calls, requests.sent) == (0, [])
 
 
@@ -199,8 +210,9 @@ async def test_전송_실패는_큐가_재배달하도록_호출자에게_전파
     async with httpx.AsyncClient(
         base_url="https://server", transport=httpx.MockTransport(transport)
     ) as client:
-        service = NoteReconnectionService(
-            HttpNoteReconnectionRequests(client), _Judge(_result()), 1
+        service = subscribe(
+            parse_note_reconnection_requested,
+            NoteReconnectionService(HttpNoteReconnectionRequests(client), _Judge(_result()), 1),
         )
         with pytest.raises(httpx.ConnectError, match="Server 연결 실패"):
             await service(_payload())
@@ -217,7 +229,9 @@ async def test_두_그룹_중_한_그룹의_revision이_틀리면_전체를_실�
     judge = _Judge(replace(answer, groups=(*answer.groups, second_answer)))
     requests = _Requests(inputs)
 
-    await NoteReconnectionService(requests, judge, 1)(_payload())
+    await subscribe(parse_note_reconnection_requested, NoteReconnectionService(requests, judge, 1))(
+        _payload()
+    )
 
     assert requests.sent == [
         ReconnectionResult(
@@ -235,7 +249,10 @@ async def test_요청_실행_기한이_지나면_정상_빈_결과_대신_실패
     inputs = _input()
     requests = _Requests(inputs)
     async with asyncio.timeout(1):
-        await NoteReconnectionService(requests, WaitingJudge(), 0.01)(_payload())
+        await subscribe(
+            parse_note_reconnection_requested,
+            NoteReconnectionService(requests, WaitingJudge(), 0.01),
+        )(_payload())
 
     assert requests.sent == [
         ReconnectionResult(

@@ -5,9 +5,12 @@ from dataclasses import replace
 from datetime import UTC, datetime
 
 from heymoa.application.dto.live.dispatch import AttemptDto, LiveNoteStateDto, LiveProgressDto
+from heymoa.application.dto.relations import EndpointChangeDto
 from heymoa.application.identifiers.tsid import Tsid
+from heymoa.application.interfaces.live.errors import LiveAttemptGoneError
 from heymoa.application.interfaces.live.indexing import LiveIndexRepository, UnindexedNoteDto
 from heymoa.application.interfaces.live.progress import LiveProgressRepository
+from heymoa.application.services.relations.endpoints import to_pending_record
 from heymoa.domain.value_objects.live_dispatch import (
     AttemptStatus,
     LaneStatus,
@@ -214,6 +217,13 @@ class FakeLiveProgresses(LiveProgressRepository, LiveIndexRepository):
         self.log.append(replace(attempt, started_at=self.now))
         return True
 
+    async def save_pending_endpoints(
+        self, attempt: AttemptDto, endpoints: Sequence[EndpointChangeDto]
+    ) -> None:
+        for index, item in enumerate(self.log):
+            if item.run_key == attempt.run_key and item.status.is_open:
+                self.log[index] = replace(item, record=to_pending_record(endpoints))
+
     async def update_attempt_processed(self, attempt: AttemptDto) -> None:
         if attempt.status is not AttemptStatus.PROCESSED:
             raise ValueError("PROCESSED 시도만 기록할 수 있습니다")
@@ -283,8 +293,10 @@ class FakeLiveProgresses(LiveProgressRepository, LiveIndexRepository):
         index = next(
             (i for i, item in enumerate(self.log) if item.run_key == attempt.run_key), None
         )
-        if index is None or self.log[index].note_id != attempt.note_id:
-            raise ValueError("저장된 attempt를 찾을 수 없습니다")
+        if index is None:
+            raise LiveAttemptGoneError("저장된 attempt를 찾을 수 없습니다")
+        if self.log[index].note_id != attempt.note_id:
+            raise ValueError("다른 note 의 attempt 입니다")
         if not self.log[index].status.is_open:
             raise ValueError("닫힌 attempt의 결과는 바꿀 수 없습니다")
         self.log[index] = attempt

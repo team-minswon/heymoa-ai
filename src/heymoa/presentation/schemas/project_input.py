@@ -1,7 +1,7 @@
 from datetime import date
 from typing import Annotated, Literal
 
-from pydantic import AfterValidator, Field, StrictBool, StrictStr, model_validator
+from pydantic import Field, StrictBool, StrictStr, model_validator
 
 from heymoa.application.dto.assignee import PersonAssigneeDto, SpeakerLabelAssigneeDto
 from heymoa.application.dto.meeting_analysis.input import ParticipantKind, ProposalReferenceDto
@@ -13,23 +13,23 @@ from heymoa.application.dto.project_analysis.input import (
     ProjectInputDto,
     ProjectSnapshotDto,
 )
-from heymoa.application.identifiers.tsid import CANONICAL_TSID, parse_tsid, validate_tsid_wire
-from heymoa.domain.value_objects.proposal import ProposalKind
+from heymoa.application.identifiers.tsid import (
+    CanonicalTsid,
+    parse_tsid,
+)
+from heymoa.domain.value_objects.proposals.proposal import ProposalKind
 from heymoa.domain.value_objects.task import TaskStatus
 from heymoa.presentation.schemas.base import Wire
 
-__all__ = ["ProjectInputBody", "ProjectTsid"]
+__all__ = ["ProjectInputBody"]
 
-type ProjectTsid = Annotated[
-    str, Field(strict=True, pattern=CANONICAL_TSID), AfterValidator(validate_tsid_wire)
-]
 type _Positive = Annotated[int, Field(strict=True, gt=0)]
 type _NonNegative = Annotated[int, Field(strict=True, ge=0)]
 
 
 class _ApprovedReferenceBody(Wire):
     type: Literal["APPROVED"]
-    item_id: ProjectTsid
+    item_id: CanonicalTsid
     revision: _Positive
 
     def to_value(self) -> ApprovedReferenceDto:
@@ -37,7 +37,7 @@ class _ApprovedReferenceBody(Wire):
 
 
 class _ProjectOriginalProposalBody(Wire):
-    proposal_id: ProjectTsid
+    proposal_id: CanonicalTsid
     revision: _Positive
 
     def to_value(self) -> ProposalReferenceDto:
@@ -45,9 +45,9 @@ class _ProjectOriginalProposalBody(Wire):
 
 
 class _ApprovedEvidenceBody(Wire):
-    id: ProjectTsid
-    note_id: ProjectTsid
-    segment_id: ProjectTsid
+    id: CanonicalTsid
+    note_id: CanonicalTsid
+    segment_id: CanonicalTsid
     text: StrictStr
     original_proposal_ref: _ProjectOriginalProposalBody | None
 
@@ -65,7 +65,7 @@ class _ApprovedEvidenceBody(Wire):
 
 class _PersonAssigneeBody(Wire):
     type: Literal["USER", "GUEST"]
-    id: ProjectTsid
+    id: CanonicalTsid
     name: Annotated[StrictStr, Field(min_length=1)]
 
     def to_value(self) -> PersonAssigneeDto:
@@ -74,7 +74,7 @@ class _PersonAssigneeBody(Wire):
 
 class _SpeakerLabelAssigneeBody(Wire):
     type: Literal["SPEAKER_LABEL"]
-    note_id: ProjectTsid
+    note_id: CanonicalTsid
     label: Annotated[StrictStr, Field(min_length=1)]
 
     def to_value(self) -> SpeakerLabelAssigneeDto:
@@ -95,7 +95,7 @@ class _ApprovedItemBody(Wire):
     assignee: _ProjectAssigneeBody | None = None
     """서버는 null 일 때 키를 뺄 수 있어 빠진 키를 null 과 같게 읽습니다."""
     due: date | None = None
-    evidence: list[ProjectTsid]
+    evidence: list[CanonicalTsid]
 
     def to_value(self) -> ApprovedItemDto:
         return ApprovedItemDto(
@@ -111,7 +111,7 @@ class _ApprovedItemBody(Wire):
 
 
 class _ApprovedRelationBody(Wire):
-    id: ProjectTsid
+    id: CanonicalTsid
     source: _ApprovedReferenceBody
     target: _ApprovedReferenceBody
     kind: StrictStr
@@ -119,7 +119,7 @@ class _ApprovedRelationBody(Wire):
     definition_version: _Positive
     reason: StrictStr | None
     conditions: StrictStr | None
-    evidence: list[ProjectTsid]
+    evidence: list[CanonicalTsid]
 
     def to_value(self) -> ApprovedRelationDto:
         return ApprovedRelationDto(
@@ -136,7 +136,7 @@ class _ApprovedRelationBody(Wire):
 
 
 class _ProjectSnapshotBody(Wire):
-    project_id: ProjectTsid
+    project_id: CanonicalTsid
     description: StrictStr | None
     description_revision: _NonNegative
     approval_version: _NonNegative

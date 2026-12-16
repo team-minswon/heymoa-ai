@@ -9,7 +9,7 @@ from collections.abc import Sequence
 from benchmarks.live.ledger import ProposalLedger
 from heymoa.application.dto.live import ChangeDto, ProposalDto
 from heymoa.application.identifiers.tsid import Tsid
-from heymoa.domain.value_objects.change import Operation
+from heymoa.domain.value_objects.proposals.change import Operation
 
 __all__ = ["ReplayLedger"]
 

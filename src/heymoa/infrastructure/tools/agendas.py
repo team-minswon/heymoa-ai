@@ -12,7 +12,7 @@ from heymoa.application.policies.chat import RenderingLimits
 from heymoa.application.services.rank_fusion import fuse_lists
 from heymoa.domain.exceptions import ContextUnavailableError
 from heymoa.domain.value_objects.search import NoteScopeVo
-from heymoa.infrastructure.runtime import AgentContext
+from heymoa.infrastructure.tools.card_texts import card_text
 from heymoa.infrastructure.tools.catalog import ToolDeps
 from heymoa.infrastructure.tools.result import (
     ToolResult,
@@ -22,6 +22,7 @@ from heymoa.infrastructure.tools.result import (
 )
 from heymoa.infrastructure.tools.search_args import run_queries, to_note_ids, to_queries
 from heymoa.infrastructure.tools.spec import ToolSpec
+from heymoa.infrastructure.turn_context import AgentContext
 
 __all__ = ["tool_specs"]
 
@@ -64,7 +65,7 @@ def build_agendas_search(deps: ToolDeps, limits: RenderingLimits) -> BaseTool:
         chosen = to_note_ids(notes, allowed, context.references)
         if chosen is None:
             return failed_with(UNKNOWN_NOTES)
-        scope = NoteScopeVo(context.turn.workspace_id, chosen or allowed.note_ids)
+        scope = NoteScopeVo(chosen or allowed.note_ids)
         agendas = deps.agendas
         per_query, partial = await run_queries(
             asked,
@@ -97,7 +98,11 @@ def _render_found(
 
 def _summarize_search(args: Mapping[str, Any]) -> str:
     asked = to_queries(args.get("queries"))
-    return f'안건 찾기 · "{" / ".join(asked)}"' if asked else "안건 찾기"
+    return (
+        f'{card_text("code/chat/card/agenda-search", "안건 찾기")} · "{" / ".join(asked)}"'
+        if asked
+        else card_text("code/chat/card/agenda-search", "안건 찾기")
+    )
 
 
 def tool_specs(limits: RenderingLimits) -> tuple[ToolSpec, ...]:

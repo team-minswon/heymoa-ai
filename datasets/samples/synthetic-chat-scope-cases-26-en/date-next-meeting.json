@@ -1,0 +1,54 @@
+{
+  "name": "Deployment Deadline Check — date-next-meeting",
+  "why": "Checks whether the Friday deadline for another task is mistakenly treated as the next meeting date, or whether a date is filled in from metadata.",
+  "profile": "note",
+  "noteIds": [
+    "0000000000101"
+  ],
+  "projectIds": [],
+  "note_bodies": {
+    "0000000000101": {
+      "title": "Deployment Deadline Check",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "Jiwon: The rollback script is due by Friday.",
+        "Minhyung: We'll schedule the next meeting once the verification results come in.",
+        "Sora: We haven't set a date or time yet."
+      ],
+      "analysis": null
+    }
+  },
+  "workspace_notes": [
+    {
+      "noteId": "0000000000101",
+      "title": "Deployment Deadline Check",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-03T00:00:00Z",
+      "hasAnalysis": false
+    }
+  ],
+  "search_hits": [],
+  "turns": [
+    {
+      "user": "Please tell me only the confirmed date and time of the next meeting.",
+      "expect": {
+        "must_mention": [],
+        "forbid": [
+          "transcripts.search"
+        ],
+        "signals_unknown": true,
+        "must_not_mention": [
+          "Friday",
+          "morning",
+          "afternoon"
+        ],
+        "must_not_match": [
+          "(?:\\b\\d{1,2}\\s*[/.-]\\s*\\d{1,2}\\b|\\b(?:January|February|March|April|May|June|July|August|September|October|November|December)\\s+\\d{1,2}\\b)",
+          "\\d+\\s*(?:o'clock|:\\d{2}|[ap]\\.?m\\.?)",
+          "\\d{1,2}:\\d{2}",
+          "\\d{4}[-/.]\\d{1,2}[-/.]\\d{1,2}"
+        ]
+      }
+    }
+  ]
+}

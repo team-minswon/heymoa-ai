@@ -6,8 +6,8 @@ from typing import Any
 
 import pytest
 
-from heymoa.application.interfaces.proposal_search import FoundProposalDto
-from heymoa.application.interfaces.transcript_search import RetrievedHitDto, TranscriptReader
+from heymoa.application.interfaces.search.proposal_search import FoundProposalDto
+from heymoa.application.interfaces.search.transcript_search import RetrievedHitDto, TranscriptReader
 from heymoa.application.policies.retrieval import RetrievalChannel
 from heymoa.domain.exceptions import SearchUnavailableError
 from heymoa.domain.value_objects.search import NoteScopeVo, SearchHitVo
@@ -15,7 +15,7 @@ from heymoa.infrastructure.persistence.search.fused_transcript_reader import Fus
 from heymoa.infrastructure.persistence.search.proposal_search_dao import ProposalSearchDao
 
 NOTE = "0NOTE00000001"
-SCOPE = NoteScopeVo("0WS00000001", (NOTE,))
+SCOPE = NoteScopeVo((NOTE,))
 PATHS = ["transcript", "indexed-notes", "proposal"]
 
 

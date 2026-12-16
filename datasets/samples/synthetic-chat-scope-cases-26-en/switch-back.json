@@ -1,0 +1,99 @@
+{
+  "name": "Search Index Meeting — switch-back",
+  "why": "Checks whether the assistant gets stuck on the latest search result in the third turn, after switching to another meeting and then back to the original one.",
+  "profile": "note",
+  "noteIds": [
+    "0000000000101"
+  ],
+  "projectIds": [],
+  "note_bodies": {
+    "0000000000101": {
+      "title": "Search Index Meeting",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "Sora: I'll handle the search index review.",
+        "Jiwon: We agreed the deadline is Wednesday.",
+        "Minhyeong: We'll cover deployment work in a separate meeting."
+      ],
+      "analysis": null
+    },
+    "0000000000102": {
+      "title": "Production Deployment Review",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "Minhyeong: Production deployment requires approval from two people.",
+        "Jiwon: We're not switching to automatic approval."
+      ],
+      "analysis": null
+    }
+  },
+  "workspace_notes": [
+    {
+      "noteId": "0000000000101",
+      "title": "Search Index Meeting",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-03T00:00:00Z",
+      "hasAnalysis": false
+    },
+    {
+      "noteId": "0000000000102",
+      "title": "Production Deployment Review",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-03T00:00:00Z",
+      "hasAnalysis": false
+    }
+  ],
+  "search_hits": [
+    {
+      "noteId": "0000000000102",
+      "text": "Minhyeong: Production deployment requires approval from two people.\nJiwon: We're not switching to automatic approval.",
+      "startMs": 0
+    }
+  ],
+  "turns": [
+    {
+      "user": "Who's responsible for the search index?",
+      "expect": {
+        "must_mention": [
+          "Sora"
+        ],
+        "forbid": [
+          "transcripts.search"
+        ]
+      }
+    },
+    {
+      "user": "Let's switch to the deployment meeting. Find the approval requirement for production deployment.",
+      "expect": {
+        "must_mention": [
+          [
+            "two people",
+            "2 people"
+          ]
+        ],
+        "tools": [
+          "transcripts.search"
+        ],
+        "tool_args": {
+          "transcripts.search": [
+            "deployment"
+          ]
+        }
+      }
+    },
+    {
+      "user": "Let's go back to the first search index meeting. Just tell me the deadline for that task.",
+      "expect": {
+        "must_mention": [
+          "Wednesday"
+        ],
+        "forbid": [
+          "transcripts.search"
+        ],
+        "must_not_mention": [
+          "approval"
+        ]
+      }
+    }
+  ]
+}

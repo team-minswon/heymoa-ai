@@ -10,12 +10,12 @@ __all__ = ["lock_note"]
 
 
 def lock_note(note_id: str) -> None:
-    """트랜잭션이 끝날 때 풀립니다. 실시간 배치 기록과 회의 뒤 재적재가 같은 잠금을 씁니다."""
+    """회의 하나의 트랜잭션 잠금을 잡습니다. 트랜잭션이 끝날 때 풀립니다."""
     current_session().execute(select(func.pg_advisory_xact_lock(func.hashtext(note_id))))
 
 
 def lock_notes(note_ids: Sequence[str]) -> None:
-    """참조 회의 삭제와 입력 보관을 같은 순서로 잠급니다."""
+    """회의 여럿을 같은 순서로 잠급니다."""
     current_session().execute(
         text(
             "SELECT pg_advisory_xact_lock(lock_key) FROM "

@@ -1,0 +1,100 @@
+{
+  "name": "Supporting statement not in the list",
+  "why": "The list provided before the turn does not contain the supporting statement. This case catches failures where the assistant invents evidence based only on that list.",
+  "profile": "workspace",
+  "coverage": [
+    "needs-lookup"
+  ],
+  "projectIds": [
+    "0000000009002"
+  ],
+  "workspace_notes": [],
+  "note_bodies": {},
+  "search_hits": [],
+  "knowledge": [
+    {
+      "projectId": "0000000009002",
+      "path": "items",
+      "query": {},
+      "data": {
+        "approvalVersion": 19,
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000001",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "The Payguard refund deadline is 14 days after payment.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000000000111"
+            ]
+          }
+        ],
+        "hasMore": false,
+        "nextAfterId": null
+      }
+    },
+    {
+      "projectId": "0000000009002",
+      "path": "items/0000000000001",
+      "query": {},
+      "data": {
+        "approvalVersion": 19,
+        "item": {
+          "reference": {
+            "type": "APPROVED",
+            "itemId": "0000000000001",
+            "revision": 1
+          },
+          "kind": "DECISION",
+          "content": "The Payguard refund deadline is 14 days after payment.",
+          "current": true,
+          "taskStatus": null,
+          "assignee": null,
+          "due": null,
+          "evidence": [
+            "0000000000111"
+          ]
+        },
+        "relations": {
+          "items": [],
+          "hasMore": false,
+          "nextAfterId": null
+        },
+        "evidence": {
+          "items": [
+            {
+              "id": "0000000000111",
+              "noteId": "0000000007001",
+              "segmentId": "0000000001111",
+              "text": "Hana: For refunds within 14 days, we don't ask for a reason.",
+              "originalProposalRef": null
+            }
+          ],
+          "hasMore": false,
+          "nextAfterId": null
+        }
+      }
+    }
+  ],
+  "turns": [
+    {
+      "user": "Which statement was the basis for the 14-day refund deadline?",
+      "expect": {
+        "tools": [
+          "project.knowledge_detail"
+        ],
+        "must_mention": [
+          "Hana",
+          "reason"
+        ]
+      }
+    }
+  ]
+}

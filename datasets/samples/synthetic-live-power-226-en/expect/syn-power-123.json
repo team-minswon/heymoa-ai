@@ -1,0 +1,106 @@
+{
+  "coverage": [
+    "power-paired-correctness",
+    "issue",
+    "resolve",
+    "cross-batch-reference",
+    "multi-batch"
+  ],
+  "events": [
+    {
+      "at_sequence": 2,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 2
+        }
+      ],
+      "kind": "QUESTION",
+      "must_mention": [
+        "document migration rollout sequence",
+        "final criterion"
+      ],
+      "must_not_mention": [],
+      "operation": "CREATE",
+      "proposal_id": "0000000000123"
+    },
+    {
+      "at_sequence": 16,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 16
+        },
+        {
+          "role": "REFERENCES",
+          "sequence": 2
+        }
+      ],
+      "kind": "QUESTION",
+      "must_mention": [
+        "document migration rollout sequence",
+        "final criterion"
+      ],
+      "must_not_mention": [],
+      "operation": "RESOLVE",
+      "proposal_id": "0000000000123",
+      "results": [
+        {
+          "citations": [
+            {
+              "role": "SUPPORTS",
+              "sequence": 16
+            }
+          ],
+          "kind": "ISSUE",
+          "must_mention": [
+            "document migration rollout sequence",
+            "9 items",
+            "unprocessed"
+          ],
+          "must_not_mention": [
+            "7 items"
+          ],
+          "proposal_id": "0000000001232"
+        }
+      ]
+    }
+  ],
+  "final": [
+    {
+      "close_reason": "RESOLVED",
+      "kind": "QUESTION",
+      "must_mention": [
+        "document migration rollout sequence",
+        "final criterion"
+      ],
+      "must_not_mention": [],
+      "proposal_id": "0000000000123",
+      "status": "CLOSED"
+    },
+    {
+      "close_reason": null,
+      "kind": "ISSUE",
+      "must_mention": [
+        "document migration rollout sequence",
+        "9 items",
+        "unprocessed"
+      ],
+      "must_not_mention": [
+        "7 items"
+      ],
+      "proposal_id": "0000000001232",
+      "status": "OPEN"
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 1,
+      "reject_unexpected": true,
+      "rule": "Do not turn surrounding agenda items into propositions or transfer the subject, number, or status to another proposition.",
+      "to_sequence": 16
+    }
+  ],
+  "session_id": "syn-power-123",
+  "why": "In the cross-batch-reference context, this measures the independent paired correctness of RESOLVE and ISSUE."
+}

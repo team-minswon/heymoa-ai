@@ -9,7 +9,7 @@ import logging
 import anyio
 
 from heymoa.application.dto.live import UtteranceDto
-from heymoa.application.interfaces.transcript_units import BatchUnitDto
+from heymoa.application.interfaces.search.transcript_units import BatchUnitDto
 
 SEGMENT = parse_tsid("0K9GVJT2C4Q2C")
 
@@ -123,6 +123,67 @@ async def test_기록에_자체_상한을_겁니다() -> None:
     lane = LANE.model_copy(update={"unit_record_seconds": 0.01})
 
     report = await _service(runs=_applied_runs(), units=_Stuck(), lane=lane).tick()
+
+    assert (report.notes[0].attempt_status, report.notes[0].unit_record_error_type) == (
+        AttemptStatus.PROCESSED,
+        "TimeoutError",
+    )
+
+
+def _open_attempt_repository() -> FakeLiveProgresses:
+    return FakeLiveProgresses(None, {NOTE: _attempt()})
+
+
+async def test_회수로_적용을_확인하면_그_구간을_표준_단위로_남깁니다() -> None:
+    units = _RecordingUnits()
+    runs = _ScriptedRuns(
+        snapshots=[_batched_snapshot()], recoveries=[ApplyResultDto(ApplyStatus.APPLIED)]
+    )
+
+    await _service(runs=runs, units=units, repository=_open_attempt_repository()).tick()
+
+    assert [(unit.run_key, unit.segments[0].segment_id) for unit in units.recorded] == [
+        (RUN.to_string(), SEGMENT)
+    ]
+
+
+async def test_회수가_거절이면_표준_단위를_안_남깁니다() -> None:
+    units = _RecordingUnits()
+    runs = _ScriptedRuns(
+        snapshots=[_batched_snapshot()], recoveries=[ApplyResultDto(ApplyStatus.REJECTED_INVALID)]
+    )
+
+    await _service(runs=runs, units=units, repository=_open_attempt_repository()).tick()
+
+    assert units.recorded == []
+
+
+async def test_회수_뒤_구간을_못_읽어도_시도는_처리로_닫고_실패를_보고합니다() -> None:
+    runs = _ScriptedRuns(
+        snapshots=[RuntimeError("server 가 답하지 않습니다")],
+        recoveries=[ApplyResultDto(ApplyStatus.APPLIED)],
+    )
+
+    report = await _service(runs=runs, repository=_open_attempt_repository()).tick()
+
+    assert (report.notes[0].attempt_status, report.notes[0].unit_record_error_type) == (
+        AttemptStatus.PROCESSED,
+        "RuntimeError",
+    )
+
+
+async def test_회수_뒤_구간_읽기가_늦으면_상한에서_끊고_시도를_닫습니다() -> None:
+    class _SlowRuns(_ScriptedRuns):
+        async def load_batch_snapshot(
+            self, note_id: Tsid, *, from_sequence: int, to_sequence: int
+        ) -> LiveSnapshotDto:
+            await anyio.sleep(60)
+            raise AssertionError("상한에서 끊겨야 합니다")
+
+    runs = _SlowRuns(recoveries=[ApplyResultDto(ApplyStatus.APPLIED)])
+
+    with anyio.fail_after(5):
+        report = await _service(runs=runs, repository=_open_attempt_repository()).tick()
 
     assert (report.notes[0].attempt_status, report.notes[0].unit_record_error_type) == (
         AttemptStatus.PROCESSED,

@@ -1,0 +1,61 @@
+{
+  "session_id": "hard-03-neg",
+  "why": "This batch contains only hard cases. The correct answer is an empty list, and any proposition that does not correspond to an expected event is a false positive.",
+  "coverage": [
+    "hardcase",
+    "negative",
+    "품질 감사"
+  ],
+  "events": [],
+  "forbid": [
+    {
+      "from_sequence": 1,
+      "to_sequence": 1,
+      "rule": "Meeting logistics are not items.",
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 2,
+      "to_sequence": 2,
+      "rule": "Examples are not items.",
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 3,
+      "to_sequence": 3,
+      "rule": "Hypotheticals and conditional statements are not items.",
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 4,
+      "to_sequence": 4,
+      "rule": "Secondhand reports from outside the meeting are not items.",
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 5,
+      "to_sequence": 5,
+      "rule": "Unadopted suggestions and proposals are not items.",
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 6,
+      "to_sequence": 6,
+      "rule": "Backchannel responses and incomplete utterances are not items.",
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 7,
+      "to_sequence": 7,
+      "rule": "Meeting logistics and topic transitions are not items.",
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 8,
+      "to_sequence": 8,
+      "rule": "A withdrawal closes an existing item; it is not a new item.",
+      "reject_unexpected": true
+    }
+  ],
+  "final": []
+}

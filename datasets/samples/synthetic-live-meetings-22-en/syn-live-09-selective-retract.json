@@ -1,0 +1,60 @@
+{
+  "dataset": "synthetic-live-meetings-22",
+  "meeting_type": "team_meeting",
+  "participants": [
+    "Minhyeong",
+    "Jiwon"
+  ],
+  "session_id": "syn-live-09-selective-retract",
+  "speaker_state": "NAMED",
+  "utterances": [
+    {
+      "finalized_after_ms": 4000,
+      "sequence": 1,
+      "speaker": "Minhyeong",
+      "text": "There are two deployment pipeline settings."
+    },
+    {
+      "finalized_after_ms": 8000,
+      "sequence": 2,
+      "speaker": "Minhyeong",
+      "text": "We've decided to keep two-person approval for production deployments."
+    },
+    {
+      "finalized_after_ms": 12000,
+      "sequence": 3,
+      "speaker": "Jiwon",
+      "text": "We've decided to allow Friday production deployments."
+    },
+    {
+      "finalized_after_ms": 16000,
+      "sequence": 4,
+      "speaker": "Minhyeong",
+      "text": "The number of approvers and the permitted days are separate rules."
+    },
+    {
+      "finalized_after_ms": 20000,
+      "sequence": 5,
+      "speaker": "Jiwon",
+      "text": "I'm checking the Friday on-call schedule."
+    },
+    {
+      "finalized_after_ms": 24000,
+      "sequence": 6,
+      "speaker": "Minhyeong",
+      "text": "I'm looking at this month's staffing roster."
+    },
+    {
+      "finalized_after_ms": 28000,
+      "sequence": 7,
+      "speaker": "Jiwon",
+      "text": "We're withdrawing the decision to allow Friday production deployments. We'll review the day-of-week policy again. The two-person approval decision remains unchanged."
+    },
+    {
+      "finalized_after_ms": 32000,
+      "sequence": 8,
+      "speaker": "Minhyeong",
+      "text": "There's no decision yet to move the day to Monday."
+    }
+  ]
+}

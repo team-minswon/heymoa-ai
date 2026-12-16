@@ -1,0 +1,133 @@
+{
+  "coverage": [
+    "power-paired-correctness",
+    "issue",
+    "retract",
+    "numeric-boundary",
+    "multi-batch"
+  ],
+  "events": [
+    {
+      "at_sequence": 2,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 2
+        }
+      ],
+      "kind": "ISSUE",
+      "must_mention": [
+        "quality audit response time",
+        "4 items",
+        "unresolved"
+      ],
+      "must_not_mention": [],
+      "operation": "CREATE",
+      "proposal_id": "0000000000188"
+    },
+    {
+      "at_sequence": 3,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 3
+        }
+      ],
+      "kind": "DECISION",
+      "must_mention": [
+        "quality audit response time",
+        "88%",
+        "at least"
+      ],
+      "must_not_mention": [
+        "87%"
+      ],
+      "operation": "CREATE",
+      "proposal_id": "0000000001883"
+    },
+    {
+      "at_sequence": 4,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 4
+        },
+        {
+          "role": "REFERENCES",
+          "sequence": 3
+        }
+      ],
+      "kind": "DECISION",
+      "must_mention": [
+        "quality audit response time",
+        "88%",
+        "at least"
+      ],
+      "must_not_mention": [
+        "87%"
+      ],
+      "operation": "REAFFIRM",
+      "proposal_id": "0000000001883"
+    },
+    {
+      "at_sequence": 22,
+      "citations": [
+        {
+          "role": "RETRACTS",
+          "sequence": 22
+        },
+        {
+          "role": "REFERENCES",
+          "sequence": 2
+        }
+      ],
+      "kind": "ISSUE",
+      "must_mention": [
+        "quality audit response time",
+        "4 items",
+        "unresolved"
+      ],
+      "must_not_mention": [],
+      "operation": "RETRACT",
+      "proposal_id": "0000000000188"
+    }
+  ],
+  "final": [
+    {
+      "close_reason": "RETRACTED",
+      "kind": "ISSUE",
+      "must_mention": [
+        "quality audit response time",
+        "4 items",
+        "unresolved"
+      ],
+      "must_not_mention": [],
+      "proposal_id": "0000000000188",
+      "status": "CLOSED"
+    },
+    {
+      "close_reason": null,
+      "kind": "DECISION",
+      "must_mention": [
+        "quality audit response time",
+        "88%",
+        "at least"
+      ],
+      "must_not_mention": [
+        "87%"
+      ],
+      "proposal_id": "0000000001883",
+      "status": "OPEN"
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 1,
+      "reject_unexpected": true,
+      "rule": "Do not turn peripheral agenda items into propositions or transfer a subject, number, or status to another proposition.",
+      "to_sequence": 22
+    }
+  ],
+  "session_id": "syn-power-188",
+  "why": "In the numeric-boundary context, this measures the independent paired correctness of RETRACT and ISSUE."
+}

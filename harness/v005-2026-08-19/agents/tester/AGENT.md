@@ -1,11 +1,10 @@
 ---
 name: tester
-description: Use after the implementation lands — owns the test suite for the touched area, adding the boundary and failure cases the spec listed and removing the tests that no longer earn their place
+description: Use after the implementation lands — owns the test suite for the touched area, adding the boundary and failure cases plan.md listed and removing the tests that no longer earn their place
 tools: Read, Write, Edit, Glob, Grep, Bash, Skill
 model: opus
 effort: medium
 skills:
-  - superpowers:test-driven-development
   - superpowers:systematic-debugging
   - superpowers:verification-before-completion
   - ponytail:ponytail

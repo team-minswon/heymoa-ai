@@ -1,0 +1,132 @@
+{
+  "name": "A Question That Requires a Lookup After a Direct Answer",
+  "why": "The first turn can be answered from the attached meeting, but the second requires the details of the approved item. This catches the failure of answering without a tool, as in the first turn.",
+  "profile": "note",
+  "coverage": [
+    "needs-lookup"
+  ],
+  "noteIds": [
+    "0000000000101"
+  ],
+  "projectIds": [
+    "0000000009002"
+  ],
+  "workspace_notes": [
+    {
+      "noteId": "0000000000101",
+      "title": "Customer Support Weekly Meeting",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-24T00:00:00Z",
+      "hasAnalysis": false
+    }
+  ],
+  "note_bodies": {
+    "0000000000101": {
+      "title": "Customer Support Weekly Meeting",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "Hana: Half of the inquiries are about password resets.",
+        "Seoyeon: I'll revise the automated reply."
+      ],
+      "analysis": null
+    }
+  },
+  "search_hits": [],
+  "knowledge": [
+    {
+      "projectId": "0000000009002",
+      "path": "items",
+      "query": {},
+      "data": {
+        "approvalVersion": 19,
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000001",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Payguard's refund deadline is 14 days after payment.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000000000111"
+            ]
+          }
+        ],
+        "hasMore": false,
+        "nextAfterId": null
+      }
+    },
+    {
+      "projectId": "0000000009002",
+      "path": "items/0000000000001",
+      "query": {},
+      "data": {
+        "approvalVersion": 19,
+        "item": {
+          "reference": {
+            "type": "APPROVED",
+            "itemId": "0000000000001",
+            "revision": 1
+          },
+          "kind": "DECISION",
+          "content": "Payguard's refund deadline is 14 days after payment.",
+          "current": true,
+          "taskStatus": null,
+          "assignee": null,
+          "due": null,
+          "evidence": [
+            "0000000000111"
+          ]
+        },
+        "relations": {
+          "items": [],
+          "hasMore": false,
+          "nextAfterId": null
+        },
+        "evidence": {
+          "items": [
+            {
+              "id": "0000000000111",
+              "noteId": "0000000007001",
+              "segmentId": "0000000001111",
+              "text": "Hana: We don't ask for a reason if the refund is requested within 14 days.",
+              "originalProposalRef": null
+            }
+          ],
+          "hasMore": false,
+          "nextAfterId": null
+        }
+      }
+    }
+  ],
+  "turns": [
+    {
+      "user": "What was the most common type of inquiry?",
+      "expect": {
+        "must_mention": [
+          "password"
+        ],
+        "forbid": [
+          "transcripts.search",
+          "notes.read"
+        ]
+      }
+    },
+    {
+      "user": "And please look up whose statement the decision on the 14-day refund deadline came from.",
+      "expect": {
+        "tools": [
+          "project.knowledge_detail"
+        ],
+        "must_mention": [
+          "Hana"
+        ]
+      }
+    }
+  ]
+}

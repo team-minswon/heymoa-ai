@@ -18,7 +18,7 @@ from tests.doubles.database import database_for
 
 NOTE_ID = "0NOTE00000001"
 OTHER_NOTE = "0NOTE00000002"
-SCOPE = NoteScopeVo("0WS00000001", (NOTE_ID,))
+SCOPE = NoteScopeVo((NOTE_ID,))
 
 THRESHOLD = 0.03
 

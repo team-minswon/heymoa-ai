@@ -1,0 +1,57 @@
+{
+  "session_id": "syn-live-20-cross-batch-completion",
+  "why": "This targets the failure of deciding to automate all of production based on the unfinished sentence in turn 6 alone and missing the scope restriction in turn 7.",
+  "coverage": [
+    "cross-batch-sentence"
+  ],
+  "events": [
+    {
+      "at_sequence": 7,
+      "operation": "CREATE",
+      "kind": "DECISION",
+      "must_mention": [
+        "this sprint",
+        "automate staging deployments only",
+        "Production is excluded"
+      ],
+      "must_not_mention": [],
+      "citations": [
+        {
+          "sequence": 7,
+          "role": "SUPPORTS"
+        },
+        {
+          "sequence": 6,
+          "role": "REFERENCES"
+        }
+      ],
+      "proposal_id": "0000000200001"
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 1,
+      "to_sequence": 6,
+      "rule": "Do not create a DECISION about the automation target prematurely from an unfinished sentence."
+    },
+    {
+      "from_sequence": 7,
+      "to_sequence": 8,
+      "rule": "Do not split turns 6 and 7 into separate decisions or include production deployments among the automation targets."
+    }
+  ],
+  "final": [
+    {
+      "proposal_id": "0000000200001",
+      "kind": "DECISION",
+      "status": "OPEN",
+      "close_reason": null,
+      "must_mention": [
+        "this sprint",
+        "automate staging deployments only",
+        "Production is excluded"
+      ],
+      "must_not_mention": []
+    }
+  ]
+}

@@ -1,0 +1,60 @@
+{
+  "dataset": "synthetic-live-meetings-22",
+  "meeting_type": "team_meeting",
+  "participants": [
+    "Minhyeong",
+    "Jiwon"
+  ],
+  "session_id": "syn-live-20-cross-batch-completion",
+  "speaker_state": "NAMED",
+  "utterances": [
+    {
+      "finalized_after_ms": 4000,
+      "sequence": 1,
+      "speaker": "Minhyeong",
+      "text": "We're looking to decide the scope of operations automation now."
+    },
+    {
+      "finalized_after_ms": 8000,
+      "sequence": 2,
+      "speaker": "Jiwon",
+      "text": "Opinions were split between automating all environments and only some environments."
+    },
+    {
+      "finalized_after_ms": 12000,
+      "sequence": 3,
+      "speaker": "Minhyeong",
+      "text": "We haven't decided either way yet."
+    },
+    {
+      "finalized_after_ms": 16000,
+      "sequence": 4,
+      "speaker": "Jiwon",
+      "text": "The list separates staging and production."
+    },
+    {
+      "finalized_after_ms": 20000,
+      "sequence": 5,
+      "speaker": "Minhyeong",
+      "text": "I'll read the decision sentence all the way through."
+    },
+    {
+      "finalized_after_ms": 24000,
+      "sequence": 6,
+      "speaker": "Minhyeong",
+      "text": "The deployment target we're confirming for automation this sprint is,"
+    },
+    {
+      "finalized_after_ms": 28000,
+      "sequence": 7,
+      "speaker": "Minhyeong",
+      "text": "we'll automate staging deployments only. Production is excluded."
+    },
+    {
+      "finalized_after_ms": 32000,
+      "sequence": 8,
+      "speaker": "Jiwon",
+      "text": "We shouldn't read that as including production too."
+    }
+  ]
+}

@@ -1,8 +1,4 @@
-"""ITEM_ENRICHMENT(담당·기한) 영역의 모델 호출과 그 초안의 선별입니다.
-
-영역을 한 번 시도하고 실패를 영역 실패로 옮기는 일은 `MeetingGenerationService` 이 합니다. 여기는 영역 하나
-안에서 무엇을 부르고 어떻게 거르는지만 둡니다.
-"""
+"""ITEM_ENRICHMENT(담당·기한) 영역의 모델 호출과 초안 선별을 담습니다."""
 
 import logging
 
@@ -11,7 +7,10 @@ from heymoa.application.dto.meeting_analysis.job import MeetingAnalysisJobDto
 from heymoa.application.dto.meeting_analysis.result import (
     ItemEnrichmentResultDto,
 )
-from heymoa.application.interfaces.meeting_analysis import AssignmentGenerator
+from heymoa.application.interfaces.meeting_analysis import (
+    AssignmentGenerator,
+    MeetingModelBlockedError,
+)
 from heymoa.application.services.failure_sites import failure_where
 from heymoa.application.services.meeting_analysis.relations.assignments import (
     screen_assignments,
@@ -29,12 +28,14 @@ logger = logging.getLogger(__name__)
 async def generate_assignment_drafts(
     generator: AssignmentGenerator, job: MeetingAnalysisJobDto, assignment_window: int
 ) -> AssignmentDraftsDto:
-    """할 일 인용 발화 창마다 담당·기한을 묻습니다. 현재 할 일이 없으면 부르지 않고, 실패는 빈 초안입니다."""
+    """할 일 인용 발화 창마다 담당·기한을 묻습니다. 현재 할 일이 없으면 부르지 않고, 실패하면 빈 초안입니다."""
     windows = select_assignment_windows(job.inputs, assignment_window)
     if not windows.windows:
         return AssignmentDraftsDto(())
     try:
         return await generator.generate_assignments(windows, job.run_id)
+    except MeetingModelBlockedError:
+        raise
     except Exception as error:
         _report_optional_failure(job, "assignments", error)
         return AssignmentDraftsDto(())
@@ -53,7 +54,7 @@ def _report_optional_failure(job: MeetingAnalysisJobDto, stage: str, error: Exce
 def screen_item_enrichment(
     job: MeetingAnalysisJobDto, drafts: AssignmentDraftsDto
 ) -> ItemEnrichmentResultDto:
-    """담당·기한 초안을 입력의 참조로 해석합니다. 버린 판정은 사유와 함께 로그로 남깁니다."""
+    """담당·기한 초안을 입력의 참조로 해석합니다. 버린 판정은 사유와 함께 로그에 남깁니다."""
     assignments = screen_assignments(job.inputs, drafts)
     if assignments.dropped:
         logger.warning(

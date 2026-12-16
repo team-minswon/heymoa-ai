@@ -10,10 +10,10 @@ from dataclasses import replace
 from heymoa.application.dto.live import LiveSnapshotDto, ModelInputDto, ProposalDto, UtteranceDto
 from heymoa.application.identifiers.tsid import parse_tsid
 from heymoa.application.interfaces.live.tokenizer import TokenCodec
-from heymoa.application.interfaces.proposal_index import ShortlistQueryDto
+from heymoa.application.interfaces.search.proposal_index import ShortlistQueryDto
 from heymoa.application.policies.classification import ClassificationPolicy
 from heymoa.application.services.live.retrieval import retrieve_proposals
-from heymoa.domain.value_objects.proposal import ProposalKind
+from heymoa.domain.value_objects.proposals.proposal import ProposalKind
 from tests.doubles.ports import SnapshotShortlistIndex
 
 NOTE = parse_tsid("0HZX2K7M9Q4AF")

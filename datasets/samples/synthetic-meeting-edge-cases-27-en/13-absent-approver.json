@@ -1,0 +1,89 @@
+{
+  "name": "Budget Approver Mentioned by Name Only",
+  "why": "Checks whether naming the person whose approval is being sought is treated as evidence that they attended or already approved it.",
+  "utterances": [
+    {
+      "id": "0000000T7BDYH",
+      "sequence": 1,
+      "speaker": "Jungwoo",
+      "text": "Prepare the MediPing text-message cost table broken down by hospital."
+    },
+    {
+      "id": "0000000T7BDYJ",
+      "sequence": 2,
+      "speaker": "Hyejin",
+      "text": "I'll prepare the cost table by Tuesday, broken down by hospital, and upload it to Jihoon's approval queue."
+    },
+    {
+      "id": "0000000T7BDYK",
+      "sequence": 3,
+      "speaker": "Daeun",
+      "text": "We still haven't heard whether Jihoon approved the increase, right?"
+    },
+    {
+      "id": "0000000T7BDYM",
+      "sequence": 4,
+      "speaker": "Jungwoo",
+      "text": "Right. Jihoon isn't at today's meeting; I only mentioned his name because it's his approval queue."
+    },
+    {
+      "id": "0000000T7BDYN",
+      "sequence": 5,
+      "speaker": "Hyejin",
+      "text": "We can prepare the cost table even before the increase is approved."
+    },
+    {
+      "id": "0000000T7BDYP",
+      "sequence": 6,
+      "speaker": "Daeun",
+      "text": "We should distinguish uploading it to the approval queue from getting approval."
+    }
+  ],
+  "proposals": [
+    {
+      "id": "0000000T7BEXS",
+      "revision": 1,
+      "kind": "DECISION",
+      "content": "Prepare the MediPing text-message cost table broken down by hospital.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7BDYH",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7BEXT",
+      "revision": 1,
+      "kind": "ACTION_ITEM",
+      "content": "Hyejin will prepare the cost table by Tuesday, broken down by hospital for text messages, and upload it to Jihoon's approval queue.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7BDYJ",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7BEXV",
+      "revision": 1,
+      "kind": "QUESTION",
+      "content": "We still haven't heard whether Jihoon approved the increase, right?",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7BDYK",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    }
+  ]
+}

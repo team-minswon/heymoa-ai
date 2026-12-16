@@ -8,7 +8,7 @@ import pytest
 
 from heymoa.application.interfaces.web_search import WebSearchUnavailableError, WebSource
 from heymoa.application.policies.chat import WebSearchSpec
-from heymoa.infrastructure.llm.prompts import StaticPrompts
+from heymoa.infrastructure.llm.prompts.source import StaticPrompts
 from heymoa.infrastructure.llm.web_search import GatewayWebSearch
 from tests.factories.policies import WEB_SEARCH
 
@@ -39,12 +39,12 @@ def _payload(*annotations: dict[str, Any], cost: float = 0.0014) -> dict[str, An
 
 
 def _search(handler: Any) -> GatewayWebSearch:
-    client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+    client = httpx.AsyncClient(
+        transport=httpx.MockTransport(handler), base_url="https://gateway/api/v1"
+    )
     return GatewayWebSearch(
         client,
         SPEC,
-        base_url="https://gateway/api/v1",
-        api_key="key",
         prompts=StaticPrompts({"web/search": "찾습니다"}),
         providers=("openai",),
     )
@@ -85,17 +85,25 @@ async def test_요청에_검색_서버_도구와_정책_값을_싣습니다() ->
     await _search(handler).search("검색어")
 
     assert seen[0]["max_tool_calls"] == 1
+    assert seen[0]["provider"]["data_collection"] == "deny"
+    assert "zdr" not in seen[0]["provider"]
     assert seen[0]["tools"] == [
         {
             "type": "openrouter:web_search",
             "parameters": {
-                "engine": "parallel",
+                "engine": "native",
                 "mode": "fast",
                 "max_results": 5,
                 "max_total_results": 5,
             },
         }
     ]
+
+
+@pytest.mark.parametrize("engine", ["exa", "parallel", "auto"])
+def test_내장_검색_밖의_엔진은_설정에서_막습니다(engine: str) -> None:
+    with pytest.raises(ValueError, match="engine"):
+        WebSearchSpec.model_validate({**WEB_SEARCH, "engine": engine})
 
 
 @pytest.mark.parametrize(

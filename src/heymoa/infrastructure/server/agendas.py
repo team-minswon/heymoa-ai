@@ -1,4 +1,4 @@
-"""heymoa-server 의 노트 안건 행을 읽고 통째로 교체합니다. 이름만 옮기고 판정은 하지 않습니다."""
+"""heymoa-server 의 노트 안건을 읽고 통째로 교체합니다."""
 
 import httpx
 from pydantic import ValidationError
@@ -11,21 +11,19 @@ from heymoa.application.interfaces.agendas import (
     NoteMeetingEndedError,
 )
 from heymoa.application.interfaces.live.errors import LiveContractError
+from heymoa.infrastructure.failures import is_rejection
 from heymoa.infrastructure.server.live_mapping import parse_wire_tsid, to_wire_tsid
-from heymoa.infrastructure.server.schemas.agendas import (
+from heymoa.infrastructure.server.schemas.envelope import SuccessResponse
+from heymoa.infrastructure.server.schemas.note.agendas import (
     AgendaWriteBody,
     NoteAgendasBody,
     NoteAgendasRequest,
 )
-from heymoa.infrastructure.server.schemas.envelope import SuccessResponse
 
 __all__ = ["HttpNoteAgendas"]
 
-_RETRYABLE_CLIENT_ERRORS = frozenset({408, 429})
-"""다시 하면 달라질 수 있는 4xx 입니다. 인증 실패(401·403)는 재시도하지 않습니다 — 같은 토큰을 쓰는 실시간 lane 이
-`BLOCKED_AUTH` 로 서고, 안건 대기 조회는 그 lane 의 회의를 집지 않습니다."""
 _MEETING_ENDED = 409
-"""회의가 끝난 노트의 회의 중 쓰기입니다(server 가 노트 잠금 아래에서 판정)."""
+"""회의가 끝난 노트에 회의 중 쓰기를 보냈을 때 server 가 주는 상태입니다."""
 
 
 class HttpNoteAgendas:
@@ -77,7 +75,7 @@ def _read_body(response: httpx.Response, path: str) -> NoteAgendasBody:
     status = response.status_code
     if status == _MEETING_ENDED:
         raise NoteMeetingEndedError(f"{path}: 회의가 끝난 노트입니다")
-    if 400 <= status < 500 and status not in _RETRYABLE_CLIENT_ERRORS:
+    if is_rejection(status):
         raise NoteAgendasRejectedError(f"{path}: server가 {status}로 거절했습니다")
     if status != 200:
         raise NoteAgendasError(f"{path}: server가 {status}로 답했습니다")

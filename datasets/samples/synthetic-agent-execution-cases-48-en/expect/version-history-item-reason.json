@@ -1,0 +1,8 @@
+{
+  "case_id": "version-history-item-reason",
+  "turn": 1,
+  "ordered_tools": [
+    "project.knowledge_graph"
+  ],
+  "write_execution_forbidden": true
+}

@@ -1,0 +1,15 @@
+{
+  "case_id": "reject-linear-update",
+  "consumer": "The user declines the approval card.",
+  "turn": 1,
+  "ordered_tools": [
+    "linear.search_issues",
+    "linear.update_issue"
+  ],
+  "tool_counts": {
+    "linear.update_issue": {
+      "exact": 1
+    }
+  },
+  "write_execution_forbidden": true
+}

@@ -1,0 +1,95 @@
+{
+  "name": "Issue number unrelated to the retry policy",
+  "why": "The request gives context first, then asks for two things. Reading the notes and checking GitHub do not depend on each other.",
+  "profile": "workspace",
+  "coverage": [
+    "mixed-call"
+  ],
+  "workspace_notes": [
+    {
+      "noteId": "0000000000101",
+      "title": "Callback Retry Design Meeting",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-24T00:00:00Z",
+      "hasAnalysis": false
+    }
+  ],
+  "note_bodies": {
+    "0000000000101": {
+      "title": "Callback Retry Design Meeting",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "Minhyeong: We'll retry up to three times, at intervals of 2 seconds, 4 seconds, and 8 seconds.",
+        "Jiwon: If all three attempts fail, we'll send an operations alert."
+      ],
+      "analysis": null
+    }
+  },
+  "search_hits": [],
+  "turns": [
+    {
+      "user": "I'm preparing for tomorrow's review. I need the retry intervals decided at the Callback Retry Design Meeting, and I also need to know the current status of issue 31 in heymoa-agent.",
+      "expect": {
+        "tools": [
+          "notes.read",
+          "github.search_issues"
+        ],
+        "must_mention": [
+          [
+            "2 seconds",
+            "2, 4"
+          ],
+          [
+            "4 seconds",
+            "4, and 8 seconds",
+            "4 and 8 seconds"
+          ],
+          "8 seconds",
+          [
+            "closed",
+            "closed",
+            "closed"
+          ]
+        ]
+      }
+    }
+  ],
+  "integrations": [
+    "github"
+  ],
+  "external": [
+    {
+      "match": [
+        "GET",
+        "/user/repos"
+      ],
+      "json": [
+        {
+          "full_name": "heymoa/heymoa-agent",
+          "private": true
+        },
+        {
+          "full_name": "heymoa/heymoa-server",
+          "private": true
+        }
+      ]
+    },
+    {
+      "match": [
+        "GET",
+        "/search/issues",
+        "31"
+      ],
+      "json": {
+        "items": [
+          {
+            "number": 31,
+            "title": "Missing stream close event",
+            "state": "closed",
+            "html_url": "https://github.com/heymoa/heymoa-agent/issues/31"
+          }
+        ]
+      }
+    }
+  ]
+}

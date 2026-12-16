@@ -1,0 +1,145 @@
+{
+  "dataset": "synthetic-live-power-226",
+  "meeting_type": "synthetic_team_meeting",
+  "participants": [
+    "Moderator",
+    "Reviewer",
+    "Yuna"
+  ],
+  "session_id": "syn-power-152",
+  "speaker_state": "NAMED",
+  "utterances": [
+    {
+      "finalized_after_ms": 4000,
+      "sequence": 1,
+      "speaker": "Moderator",
+      "text": "I'll check the notification delivery retention period work separately from the surrounding agenda items."
+    },
+    {
+      "finalized_after_ms": 8000,
+      "sequence": 2,
+      "speaker": "Yuna",
+      "text": "Yuna is the owner. I'll prepare the notification delivery retention period checklist by October 9."
+    },
+    {
+      "finalized_after_ms": 12000,
+      "sequence": 3,
+      "speaker": "Reviewer",
+      "text": "The fast option and the safe option are candidates for the notification delivery retention period, but neither has been finalized yet."
+    },
+    {
+      "finalized_after_ms": 16000,
+      "sequence": 4,
+      "speaker": "Yuna",
+      "text": "Please don't turn the two candidates into separate decisions; wait for the final choice."
+    },
+    {
+      "finalized_after_ms": 20000,
+      "sequence": 5,
+      "speaker": "Reviewer",
+      "text": "Last week's inquiry classification is unrelated to the confirmed details of the notification delivery retention period work."
+    },
+    {
+      "finalized_after_ms": 24000,
+      "sequence": 6,
+      "speaker": "Moderator",
+      "text": "The separate training schedule is unrelated to the confirmed details of the notification delivery retention period work."
+    },
+    {
+      "finalized_after_ms": 28000,
+      "sequence": 7,
+      "speaker": "Reviewer",
+      "text": "The meeting room reservation is unrelated to the confirmed details of the notification delivery retention period work."
+    },
+    {
+      "finalized_after_ms": 32000,
+      "sequence": 8,
+      "speaker": "Moderator",
+      "text": "Next quarter's draft budget is unrelated to the confirmed details of the notification delivery retention period work."
+    },
+    {
+      "finalized_after_ms": 36000,
+      "sequence": 9,
+      "speaker": "Reviewer",
+      "text": "The operations log template is unrelated to the confirmed details of the notification delivery retention period work."
+    },
+    {
+      "finalized_after_ms": 40000,
+      "sequence": 10,
+      "speaker": "Moderator",
+      "text": "The external announcement wording is unrelated to the confirmed details of the notification delivery retention period work."
+    },
+    {
+      "finalized_after_ms": 44000,
+      "sequence": 11,
+      "speaker": "Reviewer",
+      "text": "The equipment return list is unrelated to the confirmed details of the notification delivery retention period work."
+    },
+    {
+      "finalized_after_ms": 48000,
+      "sequence": 12,
+      "speaker": "Moderator",
+      "text": "The vacation handover is unrelated to the confirmed details of the notification delivery retention period work."
+    },
+    {
+      "finalized_after_ms": 52000,
+      "sequence": 13,
+      "speaker": "Reviewer",
+      "text": "Last week's inquiry classification is unrelated to the confirmed details of the notification delivery retention period work."
+    },
+    {
+      "finalized_after_ms": 56000,
+      "sequence": 14,
+      "speaker": "Moderator",
+      "text": "The separate training schedule is unrelated to the confirmed details of the notification delivery retention period work."
+    },
+    {
+      "finalized_after_ms": 60000,
+      "sequence": 15,
+      "speaker": "Reviewer",
+      "text": "The meeting room reservation is unrelated to the confirmed details of the notification delivery retention period work."
+    },
+    {
+      "finalized_after_ms": 64000,
+      "sequence": 16,
+      "speaker": "Moderator",
+      "text": "Next quarter's draft budget is unrelated to the confirmed details of the notification delivery retention period work."
+    },
+    {
+      "finalized_after_ms": 68000,
+      "sequence": 17,
+      "speaker": "Reviewer",
+      "text": "The operations log template is unrelated to the confirmed details of the notification delivery retention period work."
+    },
+    {
+      "finalized_after_ms": 72000,
+      "sequence": 18,
+      "speaker": "Moderator",
+      "text": "The external announcement wording is unrelated to the confirmed details of the notification delivery retention period work."
+    },
+    {
+      "finalized_after_ms": 76000,
+      "sequence": 19,
+      "speaker": "Reviewer",
+      "text": "The equipment return list is unrelated to the confirmed details of the notification delivery retention period work."
+    },
+    {
+      "finalized_after_ms": 80000,
+      "sequence": 20,
+      "speaker": "Moderator",
+      "text": "The vacation handover is unrelated to the confirmed details of the notification delivery retention period work."
+    },
+    {
+      "finalized_after_ms": 84000,
+      "sequence": 21,
+      "speaker": "Reviewer",
+      "text": "Last week's inquiry classification is unrelated to the confirmed details of the notification delivery retention period work."
+    },
+    {
+      "finalized_after_ms": 88000,
+      "sequence": 22,
+      "speaker": "Yuna",
+      "text": "Please record only what was confirmed earlier and leave out the other agenda items."
+    }
+  ]
+}

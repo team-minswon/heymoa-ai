@@ -76,3 +76,10 @@ def test_색인이_다른_두_결과는_선언_밖_차이로_표시한다() -> N
     candidate = replace(_BASELINE, search_index={"candidate": {"fingerprint": "f2"}})
     fields = [each.field for each in align_records(_BASELINE, candidate).undeclared_differences]
     assert fields == ["search_index"]
+
+
+def test_구독_학생의_모델이_다르면_차이로_나온다() -> None:
+    luna = replace(_BASELINE, student="codex:gpt-6-luna")
+    sol = replace(_BASELINE, student="codex:gpt-6-sol")
+    fields = [difference.field for difference in align_records(luna, sol).differences]
+    assert "student" in fields

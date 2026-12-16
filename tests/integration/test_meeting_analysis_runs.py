@@ -25,10 +25,10 @@ from heymoa.application.dto.meeting_analysis.run import (
 )
 from heymoa.application.dto.project_knowledge import KnowledgeReaderDto
 from heymoa.application.identifiers.tsid import Tsid, new_tsid
-from heymoa.application.interfaces.deleted_notes import NoteDeletionDto
+from heymoa.application.interfaces.deletion.deleted_notes import NoteDeletionDto
 from heymoa.application.policies.callback import CallbackTarget
 from heymoa.infrastructure.persistence.database.transaction_runner import TransactionRunner
-from heymoa.infrastructure.persistence.deleted_note_dao import DeletedNoteDao
+from heymoa.infrastructure.persistence.deletion.note_dao import DeletedNoteDao
 from heymoa.infrastructure.persistence.runs.meeting_analysis_run_dao import MeetingAnalysisRunDao
 from heymoa.infrastructure.persistence.runs.records import MeetingRunRecord
 from tests.doubles.database import database_for

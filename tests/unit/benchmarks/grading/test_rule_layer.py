@@ -15,6 +15,7 @@ from benchmarks.grading.rule_checks import Verdict
 from benchmarks.grading.run import grade_folder
 from benchmarks.grading.seats import load_rule_layer
 from benchmarks.settings import DEFAULT_SETTINGS, BenchmarkEnv, load_settings
+from heymoa.domain.value_objects.language import Language
 from tests.paths import DATASETS
 from tests.unit.benchmarks.grading.recorded import recorded_folder
 from tests.unit.benchmarks.meeting.checks.rows import DECISION, row, section, summary
@@ -56,13 +57,13 @@ async def test_규칙_층이_읽지_못한_줄은_미적용으로_남긴다(tmp_
 
 
 def test_기대값이_없는_채팅_케이스는_미적용이다() -> None:
-    layer = load_rule_layer(Workflow.CHAT, "chatbot-golden-11", DATASETS)
+    layer = load_rule_layer(Workflow.CHAT, "chatbot-golden-11", DATASETS, Language.KO)
     (check,) = layer({"case_id": "note-refuses-absent", "turns": []}, None)
     assert check.verdict is Verdict.NOT_APPLIED
 
 
 def test_채팅_규칙_층은_턴마다_정답_회수를_남긴다() -> None:
-    layer = load_rule_layer(Workflow.CHAT, "chatbot-golden-11", DATASETS)
+    layer = load_rule_layer(Workflow.CHAT, "chatbot-golden-11", DATASETS, Language.KO)
     turns = [{"user": "q", "expect": {"must_mention": ["14일"]}}]
     case = build_case({"name": "c", "why": "w", "profile": "workspace", "turns": turns})
     row = {"case_id": "c", "ok": True, "turns": [{"answer": "14일입니다", "failed": None}]}

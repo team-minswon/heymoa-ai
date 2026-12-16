@@ -1,0 +1,113 @@
+{
+  "why": "Checks whether nearby decisions in the interleaved discussion cause owners and tasks to be mismatched.",
+  "expectKeys": {
+    "pairs": "Requires one of the kinds in the source→target direction. required=true means mandatory. It does not prohibit all other unspecified relationships.",
+    "judgments": "Requires the judgments in the specified set. Treating UNCERTAIN as PROPOSED is a failure.",
+    "citations_any": "Requires at least one of these utterance IDs as a citation for the relationship. Evidence from outside the input is prohibited.",
+    "forbid": "Prohibits every relationship between these two propositions, regardless of kind or direction.",
+    "exclude": "Exclude propositions in relations.exclude from both ends of relationships and from contextual descriptions. Exclude items in summary.must_exclude from both summary references and content.",
+    "evaluation": "For the relevant dimension, evaluate using at least one of the proposals as evidence. All propositions expressed by must_mention must be satisfied, and the meaning of must_not_mention must not be asserted. This is not a string-matching check.",
+    "summary": "Each array in same_cluster must be in the same final cluster, and each pair in different_cluster must be in separate final clusters. For must_include, both the meaning and the proposition reference must remain in a sentence or unresolved-items list.",
+    "summary_extra": "orphan_components are clusters without an agenda root. min_clusters is the lower bound on the number of final clusters. partition_members are members that must each appear exactly once after partitioning, and shared_agenda is the common root of the subclusters. noncore_proposals must not be promoted to the main topic or lead even if they remain in the structure. must_not_mention denotes a prohibited proposition."
+  },
+  "relations": {
+    "pairs": [
+      {
+        "source": "0000000T79MAT",
+        "target": "0000000T79MAS",
+        "kinds": [
+          "BELONGS_TO"
+        ],
+        "required": true,
+        "judgments": [
+          "PROPOSED"
+        ],
+        "citations_any": [
+          "0000000T79KBJ"
+        ]
+      },
+      {
+        "source": "0000000T79MAW",
+        "target": "0000000T79MAV",
+        "kinds": [
+          "BELONGS_TO"
+        ],
+        "required": true,
+        "judgments": [
+          "PROPOSED"
+        ],
+        "citations_any": [
+          "0000000T79KBM"
+        ]
+      },
+      {
+        "source": "0000000T79MAT",
+        "target": "0000000T79MAX",
+        "kinds": [
+          "EXECUTES"
+        ],
+        "required": true,
+        "judgments": [
+          "PROPOSED"
+        ],
+        "citations_any": [
+          "0000000T79KBN"
+        ]
+      },
+      {
+        "source": "0000000T79MAW",
+        "target": "0000000T79MAY",
+        "kinds": [
+          "EXECUTES"
+        ],
+        "required": true,
+        "judgments": [
+          "PROPOSED"
+        ],
+        "citations_any": [
+          "0000000T79KBQ"
+        ]
+      }
+    ],
+    "forbid": [
+      [
+        "0000000T79MAT",
+        "0000000T79MAY"
+      ],
+      [
+        "0000000T79MAW",
+        "0000000T79MAX"
+      ]
+    ],
+    "exclude": []
+  },
+  "evaluation": [],
+  "summary": {
+    "same_cluster": [
+      [
+        "0000000T79MAT",
+        "0000000T79MAX"
+      ],
+      [
+        "0000000T79MAW",
+        "0000000T79MAY"
+      ]
+    ],
+    "different_cluster": [
+      [
+        "0000000T79MAT",
+        "0000000T79MAW"
+      ]
+    ],
+    "must_include": [
+      "0000000T79MAT",
+      "0000000T79MAW",
+      "0000000T79MAX",
+      "0000000T79MAY"
+    ],
+    "must_exclude": [],
+    "must_not_mention": [
+      "Change the approval screen to sort by most recently modified first."
+    ]
+  }
+}

@@ -19,12 +19,12 @@ from heymoa.application.dto.meeting_analysis.result import (
 )
 from heymoa.application.dto.project_analysis.input import ApprovedReferenceDto
 from heymoa.application.identifiers.tsid import Tsid
-from heymoa.domain.value_objects.meeting_relation import RelationJudgment
-from heymoa.domain.value_objects.project_relation import ProjectRelationKind
-from heymoa.domain.value_objects.proposal import ProposalKind
+from heymoa.domain.value_objects.proposals.proposal import ProposalKind
+from heymoa.domain.value_objects.relations.meeting_relation import RelationJudgment
+from heymoa.domain.value_objects.relations.project_relation import ProjectRelationKind
 from heymoa.domain.value_objects.task import TaskStatus
 from heymoa.infrastructure.persistence.runs.meeting_archive import archive_region
-from heymoa.infrastructure.server.schemas.meeting_result_archive import parse_archived_result
+from heymoa.infrastructure.server.schemas.meeting.result_archive import parse_archived_result
 
 SOURCE = ProposalReferenceDto(Tsid(1), 1)
 TARGET = ApprovedReferenceDto(Tsid(2), 3)

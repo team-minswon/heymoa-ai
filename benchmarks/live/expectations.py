@@ -12,8 +12,9 @@ from pathlib import Path
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from heymoa.domain.value_objects.change import CitationRole, Operation
-from heymoa.domain.value_objects.proposal import CloseReason, ProposalKind, ProposalStatus
+from benchmarks.datasets.loading import sample_file_name
+from heymoa.domain.value_objects.proposals.change import CitationRole, Operation
+from heymoa.domain.value_objects.proposals.proposal import CloseReason, ProposalKind, ProposalStatus
 
 __all__ = [
     "ExpectedAnswer",
@@ -111,7 +112,7 @@ def load_expectations(
 ) -> dict[str, SessionExpectation]:
     """폴더의 기대값을 세션 id 로 엮습니다."""
     paths = (
-        tuple(folder / f"{case_id}.json" for case_id in case_ids)
+        tuple(folder / sample_file_name(case_id) for case_id in case_ids)
         if case_ids is not None
         else tuple(sorted(folder.glob("*.json")))
     )

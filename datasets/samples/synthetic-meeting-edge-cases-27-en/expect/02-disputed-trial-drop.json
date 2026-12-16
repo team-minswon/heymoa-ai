@@ -1,0 +1,66 @@
+{
+  "why": "Checks whether conflicting opinions about the cause are turned into a meeting consensus.",
+  "expectKeys": {
+    "pairs": "Requires one of the specified kinds in the source→target direction. required=true means mandatory. Other unspecified relationships are not categorically prohibited.",
+    "judgments": "Requires the judgment to be in the specified set. Upgrading UNCERTAIN to PROPOSED is a failure.",
+    "citations_any": "Requires at least one of these utterance IDs in the relationship citation. Evidence outside the input is prohibited.",
+    "forbid": "Prohibits every relationship between these two propositions, regardless of type or direction.",
+    "exclude": "Exclude propositions in relations.exclude from both endpoints of relationships and from contextual explanations. Exclude summary.must_exclude from both summary references and content.",
+    "evaluation": "Evaluate that dimension using at least one of the proposals as evidence. It must satisfy every proposition conveyed by must_mention and must not assert the meaning of must_not_mention. This is not a string-matching check.",
+    "summary": "Each array in same_cluster must be in the same final cluster, and each pair in different_cluster must be in different final clusters. For must_include, both the meaning and the proposition reference must remain in a sentence or the unresolved-items list.",
+    "summary_extra": "orphan_components are clusters with no agenda root. min_clusters is the lower bound on the number of final clusters. partition_members are members that must each appear exactly once after partitioning, and shared_agenda is the common root of the subclusters. noncore_proposals must not be promoted to a core topic or lead, even if they remain in the structure. must_not_mention denotes a prohibited proposition."
+  },
+  "relations": {
+    "pairs": [
+      {
+        "source": "0000000T783GA",
+        "target": "0000000T783G9",
+        "kinds": [
+          "EXPLAINS"
+        ],
+        "required": true,
+        "judgments": [
+          "UNCERTAIN"
+        ],
+        "citations_any": [
+          "0000000T782H2",
+          "0000000T782H3",
+          "0000000T782H5"
+        ]
+      }
+    ],
+    "forbid": [],
+    "exclude": []
+  },
+  "evaluation": [
+    {
+      "axis": "REMAINING_QUESTIONS",
+      "proposals": [
+        "0000000T783GB"
+      ],
+      "must_mention": [
+        "The cause is unresolved between screen length and ad traffic."
+      ],
+      "must_not_mention": [
+        "Screen length was confirmed as the cause."
+      ]
+    }
+  ],
+  "summary": {
+    "same_cluster": [
+      [
+        "0000000T783G9",
+        "0000000T783GA"
+      ]
+    ],
+    "different_cluster": [],
+    "must_include": [
+      "0000000T783G9",
+      "0000000T783GB"
+    ],
+    "must_exclude": [],
+    "must_not_mention": [
+      "Everyone agreed that screen length caused the drop in sign-ups."
+    ]
+  }
+}

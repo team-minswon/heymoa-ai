@@ -1,0 +1,985 @@
+{
+  "name": "ES2010a",
+  "why": "`ami-en-live-gold-holdout-12` 의 sol 일치 단위를 명제로 둔 AMI 회의입니다",
+  "utterances": [
+    {
+      "id": "3J11T2666ZTJ8",
+      "sequence": 1,
+      "speaker": "A",
+      "text": "Okay. Hi everybody and welcome to our kick-off meeting um for our new product that we're gonna be designing. Um I'm Mandy and I'm the Project Manager. And I know all your names again, Courtney, Fenella and Amber. Alright. Okay, so first let's go through this PowerPoint."
+    },
+    {
+      "id": "04QX1FHHJ8JN1",
+      "sequence": 2,
+      "speaker": "D",
+      "text": "Yep."
+    },
+    {
+      "id": "0BZV3VZ9WN5FR",
+      "sequence": 3,
+      "speaker": "B",
+      "text": "Yep."
+    },
+    {
+      "id": "2M5YJMT83Z4CM",
+      "sequence": 4,
+      "speaker": "A",
+      "text": "I wonder what button I press?"
+    },
+    {
+      "id": "26EBA09EQHC53",
+      "sequence": 5,
+      "speaker": "C",
+      "text": "Just do it on the arrow."
+    },
+    {
+      "id": "2SHH6RW34JPV0",
+      "sequence": 6,
+      "speaker": "A",
+      "text": "Yeah, or how about I just click? Okay, here is our agenda for this meeting. Um we're gonna start with our opening which was our introductions. We're gonna get to know each other a little bit better. Um tool training, we're going to, I guess, figure out what to do on this project with our individual roles. Um we're gonna make a project plan and then have some time for discussion and close up the meeting."
+    },
+    {
+      "id": "3MPMJQYZJWPTH",
+      "sequence": 7,
+      "speaker": "A",
+      "text": "Okay, here is our project. We're gonna make a new remote control that's um original, trendy and also user-friendly."
+    },
+    {
+      "id": "1VG45TRH0Y59H",
+      "sequence": 8,
+      "speaker": "A",
+      "text": "And how we are going to do it is each of us is going to um We're gonna have discuss the functional design first, how is it gonna be used, what's the actual goal here, it has to operate T_V_, blah blah blah. And we're going to do individual work on that and then meet. Same thing with conceptual design. Just the basic overview of the project and then we're going to do individual work, meet. That's pretty much the the whole process for today. And then the detailed design, just more in-depth, get the actual schematics of the remote. Okay. Alright. First we're gonna start off by using our tools. And the whiteboard thing, do you guys wanna give that a try even though the ink wasn't working or do you wanna do it on here."
+    },
+    {
+      "id": "3TFSRVSXHQ8NJ",
+      "sequence": 9,
+      "speaker": "B",
+      "text": "I think we should forgo the whiteboard since we can't actually see what we're writing."
+    },
+    {
+      "id": "01HH93GB323TE",
+      "sequence": 10,
+      "speaker": "D",
+      "text": "We could"
+    },
+    {
+      "id": "1RZ1RDMJPFG0H",
+      "sequence": 11,
+      "speaker": "D",
+      "text": "Yeah, we could on here."
+    },
+    {
+      "id": "2YP18MM8GQ5P8",
+      "sequence": 12,
+      "speaker": "A",
+      "text": "Alright, let's go forward then. Um right now so we're all gonna draw our favourite animal and then sum up our favourite characteristics of that animal. Even if you are not a good drawer like me. Alright."
+    },
+    {
+      "id": "0DQN9TTN191CH",
+      "sequence": 13,
+      "speaker": "B",
+      "text": "Artistic skills, nil."
+    },
+    {
+      "id": "3SWDW42NF0EB6",
+      "sequence": 14,
+      "speaker": "C",
+      "text": "Fine."
+    },
+    {
+      "id": "0WJ4Q2P2CMF36",
+      "sequence": 15,
+      "speaker": "A",
+      "text": "Um."
+    },
+    {
+      "id": "3VEA40ZYK7F24",
+      "sequence": 16,
+      "speaker": "D",
+      "text": "Oh, thanks."
+    },
+    {
+      "id": "02Z4JK7DS7R9A",
+      "sequence": 17,
+      "speaker": "A",
+      "text": "Bless you."
+    },
+    {
+      "id": "21998K6QVXTA6",
+      "sequence": 18,
+      "speaker": "B",
+      "text": "I draw like I'm in grade five."
+    },
+    {
+      "id": "1A65XES2Z69RD",
+      "sequence": 19,
+      "speaker": "A",
+      "text": "Oh do I."
+    },
+    {
+      "id": "2YM2FDQAQHS82",
+      "sequence": 20,
+      "speaker": "A",
+      "text": "'Kay, about one more minute."
+    },
+    {
+      "id": "2W0GEJXA39Z45",
+      "sequence": 21,
+      "speaker": "A",
+      "text": "Okay."
+    },
+    {
+      "id": "0N4H6YF5BDHVV",
+      "sequence": 22,
+      "speaker": "A",
+      "text": "Okay. And who would like to start us off?"
+    },
+    {
+      "id": "18DQQQ8NFZN2V",
+      "sequence": 23,
+      "speaker": "D",
+      "text": "I'll go. Um this is my picture. I drew fish I like fish, because uh, you know, their whole water-vascular system thing. It's pretty cool, and um they've got a pretty good habitat and they are pretty sometimes, sometimes vicious but that's okay. Yeah."
+    },
+    {
+      "id": "3GW5VM7RXTH5E",
+      "sequence": 24,
+      "speaker": "A",
+      "text": "Alright."
+    },
+    {
+      "id": "11AVPXMR7V716",
+      "sequence": 25,
+      "speaker": "A",
+      "text": "Only if they're piranhas."
+    },
+    {
+      "id": "31H52ZH4EDEDT",
+      "sequence": 26,
+      "speaker": "D",
+      "text": "Yeah, they they're easy, you know."
+    },
+    {
+      "id": "0HA31K8CJZPS4",
+      "sequence": 27,
+      "speaker": "D",
+      "text": "Yeah."
+    },
+    {
+      "id": "3KCBJB8FSWY3J",
+      "sequence": 28,
+      "speaker": "A",
+      "text": "Alright. Who wants to go next?"
+    },
+    {
+      "id": "1P2XRFZAEAQBN",
+      "sequence": 29,
+      "speaker": "B",
+      "text": "I'll go. I drew a kitty. It's pretty much impossible to tell that's a cat, but I love cats."
+    },
+    {
+      "id": "34Q4J58RKRXW9",
+      "sequence": 30,
+      "speaker": "D",
+      "text": "No I I see it. Yeah, it does look like a cat."
+    },
+    {
+      "id": "3F4NAYAX3B1VR",
+      "sequence": 31,
+      "speaker": "A",
+      "text": "No, it looks like a cat."
+    },
+    {
+      "id": "3EVTG74DYWKVG",
+      "sequence": 32,
+      "speaker": "C",
+      "text": "No, I kne I knew."
+    },
+    {
+      "id": "0QBXKCQRC7H7R",
+      "sequence": 33,
+      "speaker": "B",
+      "text": "I love cats because they're independent, uh they pretty much know what they want, they get it, they move on."
+    },
+    {
+      "id": "098HYVATY38XR",
+      "sequence": 34,
+      "speaker": "A",
+      "text": "I love cats, too. I'm a cat person."
+    },
+    {
+      "id": "119HH6BG7X830",
+      "sequence": 35,
+      "speaker": "C",
+      "text": "Yeah."
+    },
+    {
+      "id": "0ZK0MJNAH46BJ",
+      "sequence": 36,
+      "speaker": "D",
+      "text": "I'm allergic to cats. Oh, okay."
+    },
+    {
+      "id": "0P5M4KY7495K8",
+      "sequence": 37,
+      "speaker": "B",
+      "text": "I'm allergic to cats, too."
+    },
+    {
+      "id": "0GHY2F2SAZT5F",
+      "sequence": 38,
+      "speaker": "A",
+      "text": "Uh."
+    },
+    {
+      "id": "20T0J84SPXDGV",
+      "sequence": 39,
+      "speaker": "C",
+      "text": "Ah."
+    },
+    {
+      "id": "0Z9QJD197S2N1",
+      "sequence": 40,
+      "speaker": "C",
+      "text": "In my next life."
+    },
+    {
+      "id": "2TVM8BS737BQ4",
+      "sequence": 41,
+      "speaker": "A",
+      "text": "If you're around one I had a roommate who was um allergic, but if she was around my cat forever she became used to it, you know, it's weird."
+    },
+    {
+      "id": "2WMH8KVE1VVJS",
+      "sequence": 42,
+      "speaker": "D",
+      "text": "Yeah, yeah, if you're around them for a long period of time"
+    },
+    {
+      "id": "1M5Q0KQVZAXDK",
+      "sequence": 43,
+      "speaker": "B",
+      "text": "I still can't sleep with them in my room."
+    },
+    {
+      "id": "2AY8RW2F4RPT1",
+      "sequence": 44,
+      "speaker": "A",
+      "text": "Okay."
+    },
+    {
+      "id": "34YV57P7PN2N4",
+      "sequence": 45,
+      "speaker": "D",
+      "text": "Oh, yeah, this summer I, oh I had to live with cats. It was crazy. Yeah."
+    },
+    {
+      "id": "3GK9H7G3RNV1T",
+      "sequence": 46,
+      "speaker": "A",
+      "text": "Okay, Fenella?"
+    },
+    {
+      "id": "0DK3XY5NH9ZBV",
+      "sequence": 47,
+      "speaker": "C",
+      "text": "Um, I drew a badger."
+    },
+    {
+      "id": "0RG6TVVH3J88F",
+      "sequence": 48,
+      "speaker": "D",
+      "text": "Cool."
+    },
+    {
+      "id": "1S23MY24HYFPR",
+      "sequence": 49,
+      "speaker": "B",
+      "text": "Yay."
+    },
+    {
+      "id": "2BHQ5BXRDYCRS",
+      "sequence": 50,
+      "speaker": "A",
+      "text": "Badger. Good choice. Why a badger?"
+    },
+    {
+      "id": "38Y4AXZK4Q9JY",
+      "sequence": 51,
+      "speaker": "C",
+      "text": "Well, yeah. Uh"
+    },
+    {
+      "id": "3BD4Q9XW8W16Z",
+      "sequence": 52,
+      "speaker": "C",
+      "text": "I dunno, they're grumpy and nocturnal and"
+    },
+    {
+      "id": "17RVHHWBPN2Q6",
+      "sequence": 53,
+      "speaker": "B",
+      "text": "Are you trying to suggest something?"
+    },
+    {
+      "id": "34MEAZAJG1GER",
+      "sequence": 54,
+      "speaker": "C",
+      "text": "Well, a little bit like the Yes. Um. And then, if you know Wind in the Willows badger. Yeah and then uh I don't know if you know Brian. He's Liverpudlian writer."
+    },
+    {
+      "id": "08S27WD52W3C8",
+      "sequence": 55,
+      "speaker": "D",
+      "text": "Oh, okay."
+    },
+    {
+      "id": "20SBM7RMQ765B",
+      "sequence": 56,
+      "speaker": "A",
+      "text": "Alright."
+    },
+    {
+      "id": "0KBVXH177V68S",
+      "sequence": 57,
+      "speaker": "C",
+      "text": "Um, that kind of books. Badgers are cool in that one too."
+    },
+    {
+      "id": "0PC83K0Q98NJ0",
+      "sequence": 58,
+      "speaker": "A",
+      "text": "Okay. And I'm last. 'Kay. Look at my sad sad giraffe. No, no, no, it ends up looking like some kind of a dinosaur, but whatever. I don't know even much about giraffes, but I just love the way they look. They're just such odd creatures, you know. I I like that they're so unique and individual, I guess. I don't know much about their behaviour or anything, though. Only seen a couple in zoos. Yeah, but you can appreciate the way they look. Okay. Alright. Guess we're getting straight back into business here. Um the selling price for our remote is going to be twenty-five Euro, and our profit aim is fifty million Euro. We're going to make this an international product marketed in the States, in Europe, in Asia. And um our production cost to make that profit is gonna be a max of twelve fifty Euro per remote."
+    },
+    {
+      "id": "33GSWN81KEHHM",
+      "sequence": 59,
+      "speaker": "D",
+      "text": "No, that's good."
+    },
+    {
+      "id": "2XN45EBKTE9WF",
+      "sequence": 60,
+      "speaker": "D",
+      "text": "You don't really have to, I mean, if you like 'em"
+    },
+    {
+      "id": "231JJ2SRDVFP6",
+      "sequence": 61,
+      "speaker": "A",
+      "text": "Okay. So we're gonna talk for a little while. Um here are some topics that we might be able to discuss. Expe our experiences with remote controls um, our first ideas about this new remote, anything that you can bring to the table for this project. So."
+    },
+    {
+      "id": "1S763EEY5DH19",
+      "sequence": 62,
+      "speaker": "C",
+      "text": "Now?"
+    },
+    {
+      "id": "0GC91JQQ72C06",
+      "sequence": 63,
+      "speaker": "A",
+      "text": "Yeah. You wanna start us off? Anybody have anything to offer?"
+    },
+    {
+      "id": "3Y1KTDQFS7352",
+      "sequence": 64,
+      "speaker": "B",
+      "text": "Well, we wanna make a multifunctional remote, right? One remote for everything."
+    },
+    {
+      "id": "2A4DGCC2QX6VX",
+      "sequence": 65,
+      "speaker": "A",
+      "text": "Right."
+    },
+    {
+      "id": "1TJN42BVP8AH9",
+      "sequence": 66,
+      "speaker": "D",
+      "text": "Right."
+    },
+    {
+      "id": "00Z2WSA50GD8F",
+      "sequence": 67,
+      "speaker": "C",
+      "text": "And everything being Wait, we have what, sound system, T_V_, D_V_D_, V_H_S_, uh TiVo?"
+    },
+    {
+      "id": "0FR3B00YNQVA6",
+      "sequence": 68,
+      "speaker": "B",
+      "text": "Um."
+    },
+    {
+      "id": "1A3Y8KYCJ67YF",
+      "sequence": 69,
+      "speaker": "B",
+      "text": "I think they'll be phasing V_H_S_ out shortly."
+    },
+    {
+      "id": "2DDSPNE9EWQYQ",
+      "sequence": 70,
+      "speaker": "D",
+      "text": "Yeah, TiVo."
+    },
+    {
+      "id": "21MKZPDJ12AV9",
+      "sequence": 71,
+      "speaker": "A",
+      "text": "TiVo."
+    },
+    {
+      "id": "142Y9CG4TJYGN",
+      "sequence": 72,
+      "speaker": "C",
+      "text": "But it's still there, so"
+    },
+    {
+      "id": "2PHJ2ADCNVQ19",
+      "sequence": 73,
+      "speaker": "B",
+      "text": "Okay."
+    },
+    {
+      "id": "23BZ2PHQDXQHW",
+      "sequence": 74,
+      "speaker": "C",
+      "text": "if po if we're gonna do it"
+    },
+    {
+      "id": "26XR2ZCYJE6K5",
+      "sequence": 75,
+      "speaker": "D",
+      "text": "It needs to be compatible 'cause universal remote controls are never universal."
+    },
+    {
+      "id": "3H13ZG7S7MS11",
+      "sequence": 76,
+      "speaker": "A",
+      "text": "They're never universal. That's right. Esp e especially if you buy a a not big product, D_V_D_ player, say, usually it doesn't work if it's not one of the Yeah. Yeah. Something from Sam's club."
+    },
+    {
+      "id": "0YB0B0DCCTDKG",
+      "sequence": 77,
+      "speaker": "C",
+      "text": "Or if it's not like a Sony, if it's like a I don't know."
+    },
+    {
+      "id": "1R77AKAHVEQZJ",
+      "sequence": 78,
+      "speaker": "B",
+      "text": "So we'll have to figure it how to cover all the different variances in signals."
+    },
+    {
+      "id": "3564EWNH9G8NN",
+      "sequence": 79,
+      "speaker": "A",
+      "text": "Yeah."
+    },
+    {
+      "id": "2T7YDKFM2DM4C",
+      "sequence": 80,
+      "speaker": "D",
+      "text": "And what we need an insanely good instruction booklet, because you always have to reconfigure all your contraptions to go with the remote anyways."
+    },
+    {
+      "id": "35JQN7MXD0B1Y",
+      "sequence": 81,
+      "speaker": "A",
+      "text": "Yeah."
+    },
+    {
+      "id": "067NHSAPPR7HW",
+      "sequence": 82,
+      "speaker": "A",
+      "text": "'Kay, and um another thing that I think is important is the d the design of the product, how it feels in your hand. If it's just flat and kind of boring th those don't Nobody wants to buy those any more. They want the ergonomic ones. Yeah. Ones that ones that look high-tech, too."
+    },
+    {
+      "id": "1NGQS6ZE4QER5",
+      "sequence": 83,
+      "speaker": "D",
+      "text": "They want like the flashy lights. Oh like this came from Las Vegas."
+    },
+    {
+      "id": "2VG6MHFTV855M",
+      "sequence": 84,
+      "speaker": "C",
+      "text": "But at the same time are simple."
+    },
+    {
+      "id": "0AT2H8KBFF4ZY",
+      "sequence": 85,
+      "speaker": "A",
+      "text": "Right. So that people like my mother can use it."
+    },
+    {
+      "id": "19CH035HVH3XF",
+      "sequence": 86,
+      "speaker": "D",
+      "text": "Mm yeah."
+    },
+    {
+      "id": "0HBX5EEGAR34P",
+      "sequence": 87,
+      "speaker": "B",
+      "text": "What about something with the curvature like that matches the curvature of a hand?"
+    },
+    {
+      "id": "3DG37K28S5XCG",
+      "sequence": 88,
+      "speaker": "A",
+      "text": "Yeah."
+    },
+    {
+      "id": "255E2T176QSFE",
+      "sequence": 89,
+      "speaker": "A",
+      "text": "'Kay. Anybody have any experiences with remote controls that they can remember that"
+    },
+    {
+      "id": "2C943MA69RW6C",
+      "sequence": 90,
+      "speaker": "C",
+      "text": "Just bad ones."
+    },
+    {
+      "id": "313G3FSJDYJD3",
+      "sequence": 91,
+      "speaker": "A",
+      "text": "Yeah. That's true."
+    },
+    {
+      "id": "1B7D01W7QG6GX",
+      "sequence": 92,
+      "speaker": "C",
+      "text": "Um."
+    },
+    {
+      "id": "2XAEE04N6A46P",
+      "sequence": 93,
+      "speaker": "B",
+      "text": "What kinda battery would we want to use? Because battery changing is usually Okay."
+    },
+    {
+      "id": "35Y3A8C8NMJGM",
+      "sequence": 94,
+      "speaker": "C",
+      "text": "D"
+    },
+    {
+      "id": "3BTDR6X2WFB9C",
+      "sequence": 95,
+      "speaker": "C",
+      "text": "Double A_."
+    },
+    {
+      "id": "0DQ5QHGG2GRJV",
+      "sequence": 96,
+      "speaker": "D",
+      "text": "Double A_."
+    },
+    {
+      "id": "3R076QH56MN38",
+      "sequence": 97,
+      "speaker": "A",
+      "text": "Do some of them use triple A_s though?"
+    },
+    {
+      "id": "1R8TNHZZN24GM",
+      "sequence": 98,
+      "speaker": "D",
+      "text": "Yeah some use triple A_s. So double or triple?"
+    },
+    {
+      "id": "2Q4GTJTW3F9V4",
+      "sequence": 99,
+      "speaker": "C",
+      "text": "Some but"
+    },
+    {
+      "id": "26SZHC87XF8F2",
+      "sequence": 100,
+      "speaker": "A",
+      "text": "Okay."
+    },
+    {
+      "id": "3KK7PKQ5HFXF3",
+      "sequence": 101,
+      "speaker": "C",
+      "text": "Yeah, I guess then it's"
+    },
+    {
+      "id": "1HN2Y873S0SKD",
+      "sequence": 102,
+      "speaker": "C",
+      "text": "If we need to do triple A_ we can, but most people usually have double A_s around."
+    },
+    {
+      "id": "1N8KFDZ5ZNC7Q",
+      "sequence": 103,
+      "speaker": "A",
+      "text": "Okay. Yeah. But that has to do with the size of it too. Well, w as long as we know that issue is"
+    },
+    {
+      "id": "0BXZ7PQN830WX",
+      "sequence": 104,
+      "speaker": "C",
+      "text": "Right."
+    },
+    {
+      "id": "2CH2CC2BWZA97",
+      "sequence": 105,
+      "speaker": "B",
+      "text": "Yeah."
+    },
+    {
+      "id": "0NYKH2XH5C4HR",
+      "sequence": 106,
+      "speaker": "D",
+      "text": "Yeah, if we want it to be more thin, then we'd probably wanna go with a triple A_."
+    },
+    {
+      "id": "17DB2X45BS81F",
+      "sequence": 107,
+      "speaker": "A",
+      "text": "Here we can"
+    },
+    {
+      "id": "1ZNDCK572F1X8",
+      "sequence": 108,
+      "speaker": "A",
+      "text": "Triple A. But it's okay, we don't have to decide about it now, just as long as we remember battery type and size is important. Hey. Anything else?"
+    },
+    {
+      "id": "00DRJGE8BJVB3",
+      "sequence": 109,
+      "speaker": "B",
+      "text": "Can you with a small lithium battery?"
+    },
+    {
+      "id": "3A49P9QE2N04F",
+      "sequence": 110,
+      "speaker": "A",
+      "text": "Alright. Moving along."
+    },
+    {
+      "id": "09X62YJTJJV0P",
+      "sequence": 111,
+      "speaker": "A",
+      "text": "Oh, we're closing the meeting. Next meeting is gonna start in thirty minutes. Here's what we're going to do. Um the I_D_, which is who? Okay, you're going to think about the working design. What do you think that means?"
+    },
+    {
+      "id": "16AJPX4G16BVX",
+      "sequence": 112,
+      "speaker": "A",
+      "text": "Okay. And U_I_D_, the technical fun functions design, making sure it does everything that we need the remote to do, the functionality of it, operating all those different things. Okay. And the marketing person, that's Courtney, is going to do the user requirements specification."
+    },
+    {
+      "id": "1REYH5B2MN3TK",
+      "sequence": 113,
+      "speaker": "C",
+      "text": "Mm-hmm."
+    },
+    {
+      "id": "0Z4Q56YSEEB52",
+      "sequence": 114,
+      "speaker": "A",
+      "text": "I guess that means specifying um what exactly the user is going to be looking for. Right? I would think so. Okay. And you're gonna get more specific instructions emailed to you in just a little while. Okay, so does anybody have anything they wanna say before we close the meeting?"
+    },
+    {
+      "id": "1Y4R0TYF6QBYD",
+      "sequence": 115,
+      "speaker": "D",
+      "text": "Right."
+    },
+    {
+      "id": "12TWE2VE1JNG3",
+      "sequence": 116,
+      "speaker": "A",
+      "text": "Okay. This meeting is officially over."
+    }
+  ],
+  "proposals": [
+    {
+      "id": "303S0954R8CBJ",
+      "revision": 1,
+      "kind": "INSIGHT",
+      "content": "The new remote must be original, trendy, and user-friendly.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "3MPMJQYZJWPTH",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "10D5SC3XWTR4X",
+      "revision": 1,
+      "kind": "INSIGHT",
+      "content": "The remote's selling price is set at €25 per unit.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0PC83K0Q98NJ0",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "06AHCRPJ8JWTK",
+      "revision": 1,
+      "kind": "INSIGHT",
+      "content": "The product's profit aim is €50 million.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0PC83K0Q98NJ0",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0ZW8S2WA34CR1",
+      "revision": 1,
+      "kind": "INSIGHT",
+      "content": "The remote will be marketed internationally in the United States, Europe, and Asia.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0PC83K0Q98NJ0",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "2HGH6VZ06M5JZ",
+      "revision": 1,
+      "kind": "INSIGHT",
+      "content": "Production cost is capped at €12.50 per remote to meet the profit aim.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0PC83K0Q98NJ0",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "3SGGSMV7X6J24",
+      "revision": 1,
+      "kind": "DECISION",
+      "content": "The team agreed to design one multifunctional remote for multiple devices.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "3Y1KTDQFS7352",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "1TJN42BVP8AH9",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "00Z2WSA50GD8F",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "1EWXN7AQAE438",
+      "revision": 1,
+      "kind": "ISSUE",
+      "content": "Existing universal remotes often fail to work with less-common devices.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "26XR2ZCYJE6K5",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "3H13ZG7S7MS11",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "0YB0B0DCCTDKG",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "2598BAWCWFFZT",
+      "revision": 1,
+      "kind": "INSIGHT",
+      "content": "The remote needs to accommodate the different signals used by devices.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "1R77AKAHVEQZJ",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "16AJPX4G16BVX",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "3WZF3XG6Y9F20",
+      "revision": 1,
+      "kind": "INSIGHT",
+      "content": "Users need clear instructions because configuring a remote to work with their devices can be difficult.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "2T7YDKFM2DM4C",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "3FD4RFXMDRR5A",
+      "revision": 1,
+      "kind": "INSIGHT",
+      "content": "The remote's physical design should feel ergonomic and look high-tech while remaining simple to use.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "067NHSAPPR7HW",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "0AT2H8KBFF4ZY",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "0HBX5EEGAR34P",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "25TNKEPCN0XVE",
+      "revision": 1,
+      "kind": "ISSUE",
+      "content": "The battery type remains undecided, and its choice affects the remote's size.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "2XAEE04N6A46P",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "1N8KFDZ5ZNC7Q",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "1ZNDCK572F1X8",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "3H9BVVT7C9YFW",
+      "revision": 1,
+      "kind": "INSIGHT",
+      "content": "AA batteries are more commonly available to users, while AAA batteries could allow a thinner remote.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "1HN2Y873S0SKD",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "0NYKH2XH5C4HR",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "01BDP08BXJ5PQ",
+      "revision": 1,
+      "kind": "ACTION_ITEM",
+      "content": "The I.D. will think through the remote's working design before the next meeting.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "3A49P9QE2N04F",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "09X62YJTJJV0P",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "06ZJXPG5HNQRC",
+      "revision": 1,
+      "kind": "ACTION_ITEM",
+      "content": "The U.I.D. will develop the technical functions design, including operation of the different devices, before the next meeting.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "3A49P9QE2N04F",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "16AJPX4G16BVX",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0W24KM0NXDCAC",
+      "revision": 1,
+      "kind": "ACTION_ITEM",
+      "content": "Courtney will prepare the user requirements specification before the next meeting.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "3A49P9QE2N04F",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "16AJPX4G16BVX",
+          "role": "SUPPORTS"
+        },
+        {
+          "segmentId": "0Z4Q56YSEEB52",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    }
+  ]
+}

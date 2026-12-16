@@ -12,7 +12,8 @@ from benchmarks.datasets.loading import TranscriptSession
 from benchmarks.datasets.restore import segment_id_of
 from benchmarks.experiment.recording import Row
 from benchmarks.grading.models.judge import Subject
-from benchmarks.grading.subjects import PROPOSAL_KIND_LABELS, citation_numbers, utterance_line
+from benchmarks.grading.models.judge_text import MeetingSubjectText
+from benchmarks.grading.subjects import citation_numbers, utterance_line
 from benchmarks.meeting.cases import MeetingCase
 from benchmarks.meeting.outputs import region_result, section_sentences
 from heymoa.application.dto.meeting_analysis.input import MeetingProposalDto
@@ -44,21 +45,22 @@ def analysis_subjects(row: dict[str, Any], session: TranscriptSession) -> tuple[
     )
 
 
-def summary_subjects(row: Row, case: MeetingCase) -> tuple[Subject, ...]:
-    """현재 정리·안건 요약과 옛 참조 문장을 전사·명제 맥락에 비춰 판정합니다.
+def summary_subjects(
+    row: Row, case: MeetingCase, *, text: MeetingSubjectText
+) -> tuple[Subject, ...]:
+    """현재 정리·안건 요약과 옛 참조 문장을 전사·명제 맥락에 비춰 판정합니다. `text` 는 판정자가 읽는 언어의 문구입니다.
 
     새 결과와 보관된 옛 결과의 단위 순서를 한 자리에서 대조하도록 함께 둡니다.
     """
     result = region_result(row, AnalysisRegion.SUMMARY)
     if result is None:
         return ()
-    numbering = _Numbering.of(case)
+    numbering = _Numbering.of(case, text)
     sections = "\n".join(
-        f"[안건 {section['ordinal']} · {section['title']}] "
-        + numbering.proposals(section["members"])
+        f"{_agenda(section, text)} {numbering.proposals(section['members'])}"
         for section in result["sections"]
     )
-    context = f"{numbering.context}\n\n## 안건\n{sections}"
+    context = f"{numbering.context}\n\n{text.agendas}\n{sections}"
     headline = result.get("headline")
     abstract = result.get("abstract")
     return (
@@ -68,7 +70,7 @@ def summary_subjects(row: Row, case: MeetingCase) -> tuple[Subject, ...]:
             Subject(
                 f"agenda-{section['ordinal']}",
                 context,
-                f"[안건 {section['ordinal']} · {section['title']}] {section['summary']}",
+                f"{_agenda(section, text)} {section['summary']}",
             )
             for section in result["sections"]
             if section.get("summary")
@@ -77,8 +79,8 @@ def summary_subjects(row: Row, case: MeetingCase) -> tuple[Subject, ...]:
             Subject(
                 f"decision-{index}",
                 context,
-                f"[회의 결정] {sentence['text']}\n"
-                f"참조 명제: {numbering.proposals(sentence['proposals'])}",
+                f"{text.decision} {sentence['text']}\n"
+                + text.referenced.format(proposals=numbering.proposals(sentence["proposals"])),
             )
             for index, sentence in enumerate(result["decisions"], 1)
         ),
@@ -86,13 +88,17 @@ def summary_subjects(row: Row, case: MeetingCase) -> tuple[Subject, ...]:
             Subject(
                 f"sentence-{section['ordinal']}-{index}",
                 context,
-                f"[안건 {section['ordinal']} · {section['title']}] {sentence['text']}\n"
-                f"참조 명제: {numbering.proposals(sentence['proposals'])}",
+                f"{_agenda(section, text)} {sentence['text']}\n"
+                + text.referenced.format(proposals=numbering.proposals(sentence["proposals"])),
             )
             for section in result["sections"]
             for index, sentence in enumerate(section_sentences(section), 1)
         ),
     )
+
+
+def _agenda(section: dict[str, Any], text: MeetingSubjectText) -> str:
+    return text.agenda.format(ordinal=section["ordinal"], title=section["title"])
 
 
 @dataclass(frozen=True, slots=True)
@@ -102,31 +108,34 @@ class _Numbering:
     numbers: dict[str, int]
     sequences: dict[str, int]
     context: str
+    text: MeetingSubjectText
 
     @classmethod
-    def of(cls, case: MeetingCase) -> "_Numbering":
+    def of(cls, case: MeetingCase, text: MeetingSubjectText) -> "_Numbering":
         inputs = case.inputs
         listed = "\n".join(
-            f"[P{number}] {PROPOSAL_KIND_LABELS[item.kind]}: {item.content}{_close_suffix(item)}"
+            f"[P{number}] {text.kind(item.kind)}: {item.content}{_close_suffix(item, text)}"
             for number, item in enumerate(inputs.proposals, 1)
         )
         transcript = "\n".join(
-            utterance_line(line.sequence, line.speaker_id, line.text) for line in inputs.utterances
+            utterance_line(line.sequence, line.speaker_id or text.unknown_speaker, line.text)
+            for line in inputs.utterances
         )
         return cls(
             {item.reference.id.to_string(): n for n, item in enumerate(inputs.proposals, 1)},
             {line.id.to_string(): line.sequence for line in inputs.utterances},
-            f"## 명제\n{listed}\n\n## 전사\n{transcript}",
+            f"{text.proposals}\n{listed}\n\n{text.transcript}\n{transcript}",
+            text,
         )
 
     def proposal(self, reference: dict[str, Any]) -> str:
         number = self.numbers.get(str(reference["id"]))
-        return f"[P{number}]" if number else f"[입력에 없는 명제 {reference['id']}]"
+        return f"[P{number}]" if number else self.text.outside_proposal.format(id=reference["id"])
 
     def proposals(self, references: list[dict[str, Any]]) -> str:
-        return ", ".join(self.proposal(reference) for reference in references) or "없음"
+        return ", ".join(self.proposal(reference) for reference in references) or self.text.nothing
 
 
-def _close_suffix(proposal: MeetingProposalDto) -> str:
+def _close_suffix(proposal: MeetingProposalDto, text: MeetingSubjectText) -> str:
     """닫힌 명제는 사유를 붙입니다. 철회된 결론을 최종으로 적은 문장을 판정자가 가려야 합니다."""
-    return f" (닫힘: {proposal.close_reason.value})" if proposal.close_reason else ""
+    return text.closed.format(reason=proposal.close_reason.value) if proposal.close_reason else ""

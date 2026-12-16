@@ -14,8 +14,8 @@ from heymoa.application.dto.prompts import (
 from heymoa.application.interfaces.prompts import PinnedPromptMissingError, PromptLookup
 from heymoa.application.interfaces.storage import StorageUnavailableError
 from heymoa.domain.value_objects.prompt_version import prompt_version
-from heymoa.infrastructure.llm.db_prompts import DbPrompts
-from heymoa.infrastructure.observability.prompts import PromptSourceKind, PromptSourceObserver
+from heymoa.infrastructure.llm.prompts.db_source import DbPrompts
+from heymoa.infrastructure.observability.model.prompts import PromptSourceKind, PromptSourceObserver
 
 NAME = "chat/note"
 YML = {NAME: "yml 지시"}

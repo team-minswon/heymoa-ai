@@ -5,16 +5,18 @@
 """
 
 import logging
+from uuid import UUID
 
-from pydantic import AwareDatetime, ConfigDict, Field, model_validator
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validator
 
 from heymoa.application.dto.credentials import ToolCredentialsDto
 from heymoa.domain.entities.chat import MAX_SCOPE_ITEMS, ChatTurn
-from heymoa.domain.value_objects.approval import ApprovalDecision
-from heymoa.domain.value_objects.note_state import NoteState
+from heymoa.domain.value_objects.chat.approval import ApprovalDecision
+from heymoa.domain.value_objects.chat.note_state import NoteState
+from heymoa.domain.value_objects.language import Language
 from heymoa.presentation.schemas.base import Wire
 
-__all__ = ["AgentChatMessageRequest", "ResolveToolApprovalRequest"]
+__all__ = ["AgentChatAccepted", "AgentChatMessageRequest", "ResolveToolApprovalRequest"]
 
 logger = logging.getLogger(__name__)
 
@@ -49,6 +51,7 @@ class AgentChatMessageRequest(Wire):
     )
 
     message: str = Field(min_length=1, description="유저 메시지. 빈 문자열은 물어본 것이 없습니다")
+    language: Language = Language.KO
     workspace_id: str = Field(default="", description="도구 자격 증명의 소속 확인용으로 옵니다")
     note_ids: tuple[str, ...] = Field(
         default=(),
@@ -114,11 +117,14 @@ class AgentChatMessageRequest(Wire):
             turn_id=self.turn_id,
             note_states=self._scoped_note_states(),
             requested_at=self.requested_at,
+            language=self.language,
         )
 
     def _scoped_note_states(self) -> tuple[NoteState, ...]:
-        """범위 밖 노트의 상태는 버립니다. 턴을 거절하면 상태 때문에 질문까지 못 받습니다."""
-        # 같은 노트가 두 번 오면 처음 것만 씁니다. 상황 블록에 같은 회의가 두 상태로 서지 않게 합니다.
+        """범위 밖 노트의 상태는 버리고, 같은 노트가 두 번 오면 처음 것만 씁니다.
+
+        턴을 거절하면 상태 때문에 질문까지 못 받습니다.
+        """
         first = {each.note_id: each for each in reversed(self.note_states)}
         scoped = tuple(
             NoteState(each.note_id, each.meeting_status, each.analysis_flow_status)
@@ -160,3 +166,16 @@ class ResolveToolApprovalRequest(AgentChatMessageRequest):
     )
 
     decision: ApprovalDecision
+
+
+class AgentChatAccepted(BaseModel):
+    heartbeat_supported: bool = Field(alias="heartbeatSupported")
+    heartbeat_token: UUID | None = Field(default=None, alias="heartbeatToken")
+
+    @classmethod
+    def from_token(cls, token: str | None) -> "AgentChatAccepted":
+        """하트비트 토큰이 있을 때만 하트비트를 지원한다고 알립니다."""
+        return cls(
+            heartbeatSupported=token is not None,
+            heartbeatToken=UUID(token) if token is not None else None,
+        )

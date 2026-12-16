@@ -1,0 +1,109 @@
+{
+  "dataset": "synthetic-live-power-226",
+  "meeting_type": "synthetic_team_meeting",
+  "participants": [
+    "Moderator",
+    "Reviewer",
+    "Seojin"
+  ],
+  "session_id": "syn-power-114",
+  "speaker_state": "NAMED",
+  "utterances": [
+    {
+      "finalized_after_ms": 4000,
+      "sequence": 1,
+      "speaker": "Moderator",
+      "text": "We'll review the delivery dispatch deployment order work separately from the surrounding agenda items."
+    },
+    {
+      "finalized_after_ms": 8000,
+      "sequence": 2,
+      "speaker": "Seojin",
+      "text": "The completion rate for the delivery dispatch deployment order work is 76%."
+    },
+    {
+      "finalized_after_ms": 12000,
+      "sequence": 3,
+      "speaker": "Seojin",
+      "text": "For now, I'll change the deadline for the delivery dispatch deployment order work to October 5."
+    },
+    {
+      "finalized_after_ms": 16000,
+      "sequence": 4,
+      "speaker": "Reviewer",
+      "text": "That date correction is on hold. I'll wait for the final confirmation."
+    },
+    {
+      "finalized_after_ms": 20000,
+      "sequence": 5,
+      "speaker": "Reviewer",
+      "text": "Meeting room reservations are unrelated to what has been confirmed about the delivery dispatch deployment order work."
+    },
+    {
+      "finalized_after_ms": 24000,
+      "sequence": 6,
+      "speaker": "Moderator",
+      "text": "Next quarter's draft budget is unrelated to what has been confirmed about the delivery dispatch deployment order work."
+    },
+    {
+      "finalized_after_ms": 28000,
+      "sequence": 7,
+      "speaker": "Reviewer",
+      "text": "The operations log template is unrelated to what has been confirmed about the delivery dispatch deployment order work."
+    },
+    {
+      "finalized_after_ms": 32000,
+      "sequence": 8,
+      "speaker": "Moderator",
+      "text": "The external announcement draft is unrelated to what has been confirmed about the delivery dispatch deployment order work."
+    },
+    {
+      "finalized_after_ms": 36000,
+      "sequence": 9,
+      "speaker": "Reviewer",
+      "text": "The equipment return list is unrelated to what has been confirmed about the delivery dispatch deployment order work."
+    },
+    {
+      "finalized_after_ms": 40000,
+      "sequence": 10,
+      "speaker": "Moderator",
+      "text": "Vacation handover is unrelated to what has been confirmed about the delivery dispatch deployment order work."
+    },
+    {
+      "finalized_after_ms": 44000,
+      "sequence": 11,
+      "speaker": "Reviewer",
+      "text": "Last week's inquiry classification is unrelated to what has been confirmed about the delivery dispatch deployment order work."
+    },
+    {
+      "finalized_after_ms": 48000,
+      "sequence": 12,
+      "speaker": "Moderator",
+      "text": "The separate training schedule is unrelated to what has been confirmed about the delivery dispatch deployment order work."
+    },
+    {
+      "finalized_after_ms": 52000,
+      "sequence": 13,
+      "speaker": "Reviewer",
+      "text": "Meeting room reservations are unrelated to what has been confirmed about the delivery dispatch deployment order work."
+    },
+    {
+      "finalized_after_ms": 56000,
+      "sequence": 14,
+      "speaker": "Moderator",
+      "text": "Next quarter's draft budget is unrelated to what has been confirmed about the delivery dispatch deployment order work."
+    },
+    {
+      "finalized_after_ms": 60000,
+      "sequence": 15,
+      "speaker": "Reviewer",
+      "text": "The operations log template is unrelated to what has been confirmed about the delivery dispatch deployment order work."
+    },
+    {
+      "finalized_after_ms": 64000,
+      "sequence": 16,
+      "speaker": "Seojin",
+      "text": "I withdraw what was confirmed earlier about the delivery dispatch deployment order work."
+    }
+  ]
+}

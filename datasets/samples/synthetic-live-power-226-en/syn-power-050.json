@@ -1,0 +1,49 @@
+{
+  "dataset": "synthetic-live-power-226",
+  "meeting_type": "synthetic_team_meeting",
+  "participants": [
+    "Moderator",
+    "Reviewer",
+    "Daon"
+  ],
+  "session_id": "syn-power-050",
+  "speaker_state": "NAMED",
+  "utterances": [
+    {
+      "finalized_after_ms": 4000,
+      "sequence": 1,
+      "speaker": "Moderator",
+      "text": "I'll check the delivery dispatch retry policy work separately from the surrounding agenda items."
+    },
+    {
+      "finalized_after_ms": 8000,
+      "sequence": 2,
+      "speaker": "Daon",
+      "text": "What are the final criteria for the delivery dispatch retry policy work?"
+    },
+    {
+      "finalized_after_ms": 12000,
+      "sequence": 3,
+      "speaker": "Reviewer",
+      "text": "The customer support retry policy work is similar, but I won't mix it with what was finalized for the delivery dispatch retry policy this time."
+    },
+    {
+      "finalized_after_ms": 16000,
+      "sequence": 4,
+      "speaker": "Daon",
+      "text": "Please record the objections to the customer support retry policy agenda item separately."
+    },
+    {
+      "finalized_after_ms": 20000,
+      "sequence": 5,
+      "speaker": "Reviewer",
+      "text": "The meeting room reservation is unrelated to what was finalized for the delivery dispatch retry policy work."
+    },
+    {
+      "finalized_after_ms": 24000,
+      "sequence": 6,
+      "speaker": "Daon",
+      "text": "Here's the confirmed answer. In the delivery dispatch retry policy work, the recurrence count decreased more with the addition of a shift handoff check than with the review interval."
+    }
+  ]
+}

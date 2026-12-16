@@ -14,14 +14,14 @@ if TYPE_CHECKING:
 __all__ = ["emit"]
 
 logger = logging.getLogger("heymoa.infrastructure.observability.metrics")
-"""파일을 쪼갰다고 운영 로그 이름이 바뀌면 안 됩니다. 로그 이름은 바깥 표면입니다."""
+"""턴 지표 로그의 로거입니다."""
 
 
 def emit(metrics: TurnMetrics) -> None:
-    """한 줄을 냅니다. **예외를 올리지 않습니다** — 부르는 자리가 `finally`입니다."""
+    """턴 지표를 로그 한 줄로 냅니다. 예외는 삼킵니다."""
     try:
         _emit(metrics)
-    except Exception as exc:  # noqa: BLE001 — 계측이 본 기능을 끊으면 안 됩니다.
+    except Exception as exc:  # noqa: BLE001
         logger.debug(
             "실행 지표를 남기지 못했습니다: error_type=%s %s",
             type(exc).__name__,
@@ -30,8 +30,6 @@ def emit(metrics: TurnMetrics) -> None:
 
 
 def _emit(metrics: TurnMetrics) -> None:
-    # 승인을 물어 놓고 닫히는 조각입니다. **여기까지가 이 조각의 대기이고**, 사람이
-    # 실제로 기다린 시간은 다음 조각이 이어 받습니다 (`LangGraphAgentRunner`).
     metrics.closed_awaiting = metrics.approval_since is not None
     metrics.approval_resolved()
     total = time.perf_counter() - metrics.started
@@ -104,35 +102,29 @@ def _emit(metrics: TurnMetrics) -> None:
 
 
 def _request_ids(metrics: TurnMetrics) -> str:
-    """`gen-1,gen-2`처럼 냅니다. **도구 이름과 달리 접지 않습니다** — 접으면 조인 키가 아닙니다."""
+    """요청 id 를 `gen-1,gen-2` 처럼 접지 않고 모두 냅니다."""
     return ",".join(metrics.provider_request_ids) or NONE
 
 
 def _sequence(metrics: TurnMetrics) -> str:
-    """`transcripts.search>notes.read`처럼 냅니다. 길어지면 뒤를 `+N`으로 접습니다."""
+    """도구 순서를 `transcripts.search>notes.read` 처럼 냅니다. 길어지면 뒤를 `+N` 으로 접습니다."""
     head = metrics.tool_names[:SEQUENCE_LIMIT]
     rest = len(metrics.tool_names) - len(head)
     return ">".join([*head, *([f"+{rest}"] if rest else [])])
 
 
 def _repeats(metrics: TurnMetrics) -> int:
-    """같은 도구를 같은 인자로 다시 부른 횟수입니다. 첫 호출은 안 셉니다."""
+    """같은 도구를 같은 인자로 다시 부른 횟수를 셉니다. 첫 호출은 세지 않습니다."""
     return len(metrics.tool_marks) - len(set(metrics.tool_marks))
 
 
 def _stage_fields(metrics: TurnMetrics) -> str:
-    """`context_fetch_ms=120 assemble_ms=3 model_ms=1840`처럼 냅니다."""
+    """단계별 시간을 `context_fetch_ms=120 assemble_ms=3` 처럼 냅니다."""
     return " ".join(f"{name}_ms={ms(seconds)}" for name, seconds in sorted(metrics.stages.items()))
 
 
 def _ttft_fields(metrics: TurnMetrics) -> str:
-    """첫 산출물까지의 층입니다. `entry_ms`와 더하면 `first_token_ms`가 됩니다.
-
-    산출물이 없으면 아무것도 안 냅니다. 0으로 내면 "즉시"로 읽힙니다.
-
-    `ttft_model_ms`는 남은 몫입니다. 모델이 첫 토큰을 내기까지에 더해 노드 사이
-    오버헤드가 여기 섞입니다. 그래서 이 값만으로 모델을 탓하지 않습니다.
-    """
+    """첫 산출물까지의 시간을 층별로 냅니다. 산출물이 없으면 내지 않습니다."""
     if metrics.first_output is None:
         return ""
     others = sorted((name, ms(sec)) for name, sec in metrics.ttft_stages.items() if name != MODEL)

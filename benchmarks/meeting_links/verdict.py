@@ -17,7 +17,7 @@ from typing import Any
 
 from benchmarks.meeting_links.data import EXPERIMENT_HOME
 
-_CLASS = {"완료": "닫음", "해결": "닫음", "대체": "바꿈", "취소": "바꿈"}
+_CLASS = {"완료": "닫음", "해결": "닫음", "대체": "바꿈", "취소": "바꿈", "충돌": "바꿈"}
 
 
 _SHOWN_WEAK = {"승계", "보강"}

@@ -1,0 +1,133 @@
+{
+  "coverage": [
+    "power-paired-correctness",
+    "issue",
+    "reaffirm",
+    "numeric-boundary",
+    "multi-batch"
+  ],
+  "events": [
+    {
+      "at_sequence": 2,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 2
+        }
+      ],
+      "kind": "ISSUE",
+      "must_mention": [
+        "stock replenishment completion criteria",
+        "3 items",
+        "unprocessed"
+      ],
+      "must_not_mention": [],
+      "operation": "CREATE",
+      "proposal_id": "0000000000068"
+    },
+    {
+      "at_sequence": 3,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 3
+        }
+      ],
+      "kind": "DECISION",
+      "must_mention": [
+        "stock replenishment completion criteria",
+        "85%",
+        "or higher"
+      ],
+      "must_not_mention": [
+        "84%"
+      ],
+      "operation": "CREATE",
+      "proposal_id": "0000000000683"
+    },
+    {
+      "at_sequence": 4,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 4
+        },
+        {
+          "role": "REFERENCES",
+          "sequence": 3
+        }
+      ],
+      "kind": "DECISION",
+      "must_mention": [
+        "stock replenishment completion criteria",
+        "85%",
+        "or higher"
+      ],
+      "must_not_mention": [
+        "84%"
+      ],
+      "operation": "REAFFIRM",
+      "proposal_id": "0000000000683"
+    },
+    {
+      "at_sequence": 11,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 11
+        },
+        {
+          "role": "REFERENCES",
+          "sequence": 2
+        }
+      ],
+      "kind": "ISSUE",
+      "must_mention": [
+        "stock replenishment completion criteria",
+        "3 items",
+        "unprocessed"
+      ],
+      "must_not_mention": [],
+      "operation": "REAFFIRM",
+      "proposal_id": "0000000000068"
+    }
+  ],
+  "final": [
+    {
+      "close_reason": null,
+      "kind": "ISSUE",
+      "must_mention": [
+        "stock replenishment completion criteria",
+        "3 items",
+        "unprocessed"
+      ],
+      "must_not_mention": [],
+      "proposal_id": "0000000000068",
+      "status": "OPEN"
+    },
+    {
+      "close_reason": null,
+      "kind": "DECISION",
+      "must_mention": [
+        "stock replenishment completion criteria",
+        "85%",
+        "or higher"
+      ],
+      "must_not_mention": [
+        "84%"
+      ],
+      "proposal_id": "0000000000683",
+      "status": "OPEN"
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 1,
+      "reject_unexpected": true,
+      "rule": "Do not turn the other agenda items into propositions or transfer their subjects, numbers, or statuses to other propositions.",
+      "to_sequence": 11
+    }
+  ],
+  "session_id": "syn-power-068",
+  "why": "In a numeric-boundary context, this measures independent paired correctness for REAFFIRM and ISSUE."
+}

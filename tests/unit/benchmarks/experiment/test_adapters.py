@@ -60,6 +60,37 @@ async def test_실시간_배치_하나가_터져도_다음_배치를_분류한�
     assert ["error" in batch for batch in row["batches"]] == [True, False]
 
 
+class _FailsOnce:
+    """첫 분류 호출만 일시 오류를 냅니다."""
+
+    def __init__(self) -> None:
+        self.calls = 0
+
+    async def classify(self, snapshot: Any, *, run_key: str) -> Any:
+        self.calls += 1
+        if self.calls == 1:
+            raise RuntimeError("일시 오류")
+        return SimpleNamespace(changes=[], drops=[], raw_delta_count=0)
+
+
+async def test_일시_오류로_실패한_배치는_다시_분류한다() -> None:
+    built = SimpleNamespace(
+        live_runs=SimpleNamespace(load_snapshot=_snapshot),
+        classifier=_FailsOnce(),
+        shortlist=SimpleNamespace(mirror=lambda snapshot: snapshot),
+    )
+    settings = SimpleNamespace(
+        live=SimpleNamespace(batch_lines=len(SESSION.utterances), feed_proposals=False)
+    )
+    run = SimpleNamespace(experiment="live-probe", condition="baseline", settings=settings)
+    row = await classify_session(built, ProposalLedger(), SESSION, run)  # type: ignore[arg-type]
+    assert row["ok"]
+
+
+async def _snapshot(note_id: str, *, from_sequence: int, to_sequence: int) -> Any:
+    return object()
+
+
 def test_모든_자리가_케이스를_읽는_법을_갖는다() -> None:
     """실행기에 없는 자리도 앞서 뜬 기록을 채점하려면 케이스를 읽어야 합니다."""
     assert set(CASE_LOADERS) == set(Workflow)

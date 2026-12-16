@@ -1,0 +1,39 @@
+{
+  "session_id": "span-03-pos",
+  "why": "The target utterances are **literally identical** in both versions. Only the preceding framing determines the correct answer. Distance span: the marker is inside the WINDOW — the information is present; the issue is phrasing.",
+  "coverage": [
+    "hardcase",
+    "cross-batch",
+    "span",
+    "paired-positive",
+    "품질 감사"
+  ],
+  "events": [
+    {
+      "at_sequence": 5,
+      "operation": "CREATE",
+      "kind": "ACTION_ITEM",
+      "citations": [
+        {
+          "sequence": 5,
+          "role": "SUPPORTS"
+        }
+      ],
+      "proposal_id": "span-03-pos-t",
+      "must_mention": [
+        "Daon",
+        "assignment"
+      ],
+      "must_not_mention": []
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 1,
+      "to_sequence": 4,
+      "rule": "A section that establishes the framing. Do not create an item here.",
+      "reject_unexpected": false
+    }
+  ],
+  "final": []
+}

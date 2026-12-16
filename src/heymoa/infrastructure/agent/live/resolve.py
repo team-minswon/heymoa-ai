@@ -15,8 +15,8 @@ from heymoa.application.dto.live import (
 from heymoa.application.interfaces.live.tokenizer import TokenCodec
 from heymoa.application.policies.classification import ClassificationPolicy
 from heymoa.application.services.live.derive_changes import derive_changes
-from heymoa.domain.value_objects.change import CitationRole, DropReason
-from heymoa.domain.value_objects.proposal import ProposalKind
+from heymoa.domain.value_objects.proposals.change import CitationRole, DropReason
+from heymoa.domain.value_objects.proposals.proposal import ProposalKind
 from heymoa.infrastructure.agent.live.model_io.output import CreateOutput, Parsed, UpdateOutput
 
 __all__ = ["resolve_output"]
@@ -72,15 +72,13 @@ def resolve_output(
 def _within_delta_limit(
     changes: tuple[ChangeDto, ...], drops: tuple[DroppedDto, ...], policy: ClassificationPolicy
 ) -> tuple[DroppedDto, ...]:
-    """서버는 `deltas + drops` 합계를 7 로 제한합니다 (`ApplyLimits.MAX_DELTAS`). 변경은 이미
-    의미 단위 예산 안이므로 넘치는 것은 drop 뿐이고, 앞에서부터 남깁니다. 잘린 drop 은 서버
-    기록에서 빠질 뿐 변경은 잃지 않습니다 — 넘겨 보내면 서버가 전체를 거절해 변경까지 잃습니다."""
+    """`deltas + drops` 합계가 서버 상한(`ApplyLimits.MAX_DELTAS`)을 넘지 않게 drop 을 앞에서부터 남깁니다."""
     room = max(0, policy.max_deltas - len(changes))
     return drops[:room]
 
 
 def _read_outputs(parsed: Parsed) -> _Read:
-    """출력 문법(creates·updates·mode)을 명제로 읽습니다. 문법이 명제가 되면 이 함수가 사라집니다."""
+    """출력 문법(creates·updates·mode)을 명제로 읽습니다."""
     outputs = [
         *((_from_create(item), item.model_dump()) for item in parsed.creates),
         *((_from_update(item), item.model_dump()) for item in parsed.updates),

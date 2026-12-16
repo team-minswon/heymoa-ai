@@ -1,8 +1,4 @@
-"""DB 경계의 관측입니다. 연결을 기다린 시간과 쥔 시간은 결과별로, 번역한 오류는 메서드별로 셉니다.
-
-시간 분포에 메서드를 달지 않습니다. 메서드 수만큼 시계열이 곱해지는데, 느린 메서드는 오류 카운터와
-로그로 좁힐 수 있습니다(APP-1138).
-"""
+"""DB 연결을 기다린 시간과 쥔 시간은 결과별로, 오류는 메서드별로 셉니다."""
 
 from opentelemetry import metrics
 from opentelemetry.metrics import Meter

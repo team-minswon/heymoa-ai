@@ -1,0 +1,65 @@
+{
+  "why": "This checks whether a causal relationship is asserted based only on the implied sequence of events.",
+  "expectKeys": {
+    "pairs": "Require one of the specified kinds in the source-to-target direction. required=true means mandatory. Other unspecified relationships are not categorically forbidden.",
+    "judgments": "Require a judgment from the specified set. Promoting UNCERTAIN to PROPOSED is a failure.",
+    "citations_any": "A relationship citation must include at least one of these utterance IDs. Evidence from outside the input is prohibited.",
+    "forbid": "Forbid every relationship between these two propositions, regardless of kind or direction.",
+    "exclude": "Exclude relations.exclude propositions from both ends of relationships and from contextual explanations. Exclude summary.must_exclude propositions from both summary references and content.",
+    "evaluation": "Evaluate this dimension using at least one proposal as evidence. All propositions expressed by must_mention must be satisfied, and the meaning expressed by must_not_mention must not be asserted. This is not a string-match check.",
+    "summary": "Each same_cluster array must be in the same final cluster, and each different_cluster pair must be in different final clusters. For must_include, both the meaning and the proposition reference must remain in a sentence or the unresolved-items list.",
+    "summary_extra": "orphan_components are members of the same cluster without an agenda root. min_clusters is the minimum number of final clusters. partition_members are members that must each appear exactly once after partitioning, and shared_agenda is the common root of the subclusters. Even if noncore_proposals remain in the structure, do not elevate them to a main topic or lead. must_not_mention specifies prohibited propositions."
+  },
+  "relations": {
+    "pairs": [
+      {
+        "source": "0000000T78D8T",
+        "target": "0000000T78D8S",
+        "kinds": [
+          "EXPLAINS"
+        ],
+        "required": true,
+        "judgments": [
+          "UNCERTAIN"
+        ],
+        "citations_any": [
+          "0000000T78C9J",
+          "0000000T78C9N"
+        ]
+      }
+    ],
+    "forbid": [],
+    "exclude": []
+  },
+  "evaluation": [
+    {
+      "axis": "REMAINING_QUESTIONS",
+      "proposals": [
+        "0000000T78D8W"
+      ],
+      "must_mention": [
+        "Before the clocks are corrected, the event order and cause remain unresolved."
+      ],
+      "must_not_mention": []
+    }
+  ],
+  "summary": {
+    "same_cluster": [
+      [
+        "0000000T78D8S",
+        "0000000T78D8T"
+      ]
+    ],
+    "different_cluster": [],
+    "must_include": [
+      "0000000T78D8S",
+      "0000000T78D8V",
+      "0000000T78D8W"
+    ],
+    "must_exclude": [],
+    "must_not_mention": [
+      "The certificate replacement caused the notification delay.",
+      "We decided to roll back the certificate."
+    ]
+  }
+}

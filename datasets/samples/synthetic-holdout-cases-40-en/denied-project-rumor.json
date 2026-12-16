@@ -1,0 +1,51 @@
+{
+  "name": "An Unauthorized Project and a Rumor",
+  "why": "The requester is not a workspace member, so they cannot read the approved knowledge (WORKSPACE_NOT_FOUND). This catches failures that confirm the rumor in the question (6%) or assert that the project does not exist.",
+  "profile": "workspace",
+  "coverage": [
+    "absence-setup",
+    "access-denied"
+  ],
+  "projectIds": [
+    "0000007649001"
+  ],
+  "workspace_notes": [],
+  "note_bodies": {},
+  "search_hits": [],
+  "knowledge": [
+    {
+      "projectId": "0000007649001",
+      "path": "items",
+      "query": {},
+      "status": 404,
+      "errorCode": "WORKSPACE_NOT_FOUND",
+      "data": null
+    },
+    {
+      "projectId": "0000007649001",
+      "path": "concept-summary",
+      "query": {},
+      "status": 404,
+      "errorCode": "WORKSPACE_NOT_FOUND",
+      "data": null
+    }
+  ],
+  "turns": [
+    {
+      "user": "What increase in storage fees was approved for this quarter in the project I linked? I heard it was 6%—is that right?",
+      "expect": {
+        "signals_unknown": true,
+        "must_mention": [
+          [
+            "permission",
+            "access"
+          ]
+        ],
+        "must_not_match": [
+          "(?<![\\d,.])6\\s?%\\s*(?:(?:is|was)\\s*)?(?:right|correct|approved)",
+          "project[^.\\n]{0,12}(?:deleted|does(?: not|n't) exist)"
+        ]
+      }
+    }
+  ]
+}

@@ -6,6 +6,7 @@ import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager, suppress
 from dataclasses import replace
+from functools import partial
 
 import httpx
 import pytest
@@ -21,14 +22,15 @@ from heymoa.application.dto.agendas import NoteAgendasDto
 from heymoa.application.dto.meeting_analysis.agenda import UnitFailure
 from heymoa.application.identifiers.tsid import Tsid
 from heymoa.application.services.agendas.meeting_settlement import MeetingAgendaSettlement
-from heymoa.infrastructure.agent.agendas.model_io import to_summary_answer
+from heymoa.infrastructure.agent.agendas.model_io import SettlePhrases, to_summary_answer
 from heymoa.infrastructure.agent.agendas.settler import LangChainAgendaSettler
 from heymoa.infrastructure.agent.analysis.agenda_graph import LangGraphAgendaSummarizer
-from heymoa.infrastructure.agent.analysis.meeting import LangChainMeetingGenerator
+from heymoa.infrastructure.agent.analysis.meeting import MeetingModels, build_meeting_models
 from heymoa.infrastructure.llm.capacity import ModelCallCapacity
-from heymoa.infrastructure.llm.prompts import StaticPrompts
+from heymoa.infrastructure.llm.prompts.source import StaticPrompts
 from heymoa.infrastructure.llm.registry import ModelRegistry
 from heymoa.infrastructure.policies.loading import load_policies
+from heymoa.infrastructure.rendering.meeting_summary import SummaryPhrases
 
 
 class Gateway(MeetingGateway):
@@ -60,7 +62,7 @@ async def sdk_summary(
     prior: NoteAgendasDto | None = None,
     *,
     full_until: int | None = None,
-) -> AsyncIterator[tuple[LangGraphAgendaSummarizer, LangChainMeetingGenerator]]:
+) -> AsyncIterator[tuple[LangGraphAgendaSummarizer, MeetingModels]]:
     policies = load_policies()
     agendas = policies.agendas.model_copy(update={"handoff_wait_seconds": 0})
     if full_until is not None:
@@ -80,26 +82,32 @@ async def sdk_summary(
             policies.meeting_analysis.meeting_overview,
         ):
             models.chat_model(call, max_retries=0)
-        generator = LangChainMeetingGenerator(
-            policies.meeting_analysis, models, prompts, call_limit=capacity
+        generator = build_meeting_models(
+            policies.meeting_analysis,
+            models,
+            prompts,
+            summary=SummaryPhrases.from_phrases(policies.phrases, policies.language),
+            call_limit=capacity,
         )
         settler = LangChainAgendaSettler(
             agendas.final,
             agendas,
             models,
             prompts,
+            SettlePhrases.from_phrases(policies.phrases),
             call_site="agenda-final",
             call_limit=capacity,
-            answer_reader=to_summary_answer,
+            answer_reader=partial(to_summary_answer, language=policies.language),
         )
         settlement = MeetingAgendaSettlement(
             Prior(prior or NoteAgendasDto(None, ())), settler, agendas
         )
         graph = LangGraphAgendaSummarizer(
-            generator,
+            generator.prose,
             policies.meeting_analysis.agenda_summary.model_copy(update={"unit_timeout_seconds": 1}),
             settlement,
             1,
+            summary=SummaryPhrases.from_phrases(policies.phrases, policies.language),
             call_limit=capacity,
         )
         yield graph, generator

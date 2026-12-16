@@ -1,0 +1,209 @@
+{
+  "name": "Starting from the current monthly fee, follow the outgoing replacement relations two steps and tell me the sequence of changes and the reason for each.",
+  "why": "This catches the failure of reading only the intermediate price change and omitting the original decision and the reason for the second change.",
+  "profile": "workspace",
+  "projectIds": [
+    "0000500000900"
+  ],
+  "knowledge": [
+    {
+      "path": "items",
+      "query": {
+        "workspaceId": "0W0RKSPACE001",
+        "requestedBy": "0MEMBER000001"
+      },
+      "data": {
+        "approvalVersion": 7,
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000500000001",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "The monthly fee is 25,000 won.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          }
+        ],
+        "hasMore": false,
+        "nextAfterId": null
+      }
+    },
+    {
+      "path": "relations",
+      "query": {
+        "workspaceId": "0W0RKSPACE001",
+        "requestedBy": "0MEMBER000001",
+        "approvalVersion": "7",
+        "itemId": [
+          "0000500000001"
+        ],
+        "direction": "OUTGOING",
+        "hops": "1",
+        "limit": "50"
+      },
+      "data": {
+        "approvalVersion": 7,
+        "relations": [
+          {
+            "current": true,
+            "id": "0000500000100",
+            "source": {
+              "type": "APPROVED",
+              "itemId": "0000500000001",
+              "revision": 1
+            },
+            "target": {
+              "type": "APPROVED",
+              "itemId": "0000500000002",
+              "revision": 1
+            },
+            "kind": "REPLACES",
+            "label": "replacement",
+            "definitionVersion": 1,
+            "reason": "Jiwon readjusted it to ease the burden on small teams.",
+            "conditions": null,
+            "evidence": [],
+            "hop": 1
+          }
+        ],
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000500000001",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "The monthly fee is 25,000 won.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000500000002",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "The monthly fee is 30,000 won.",
+            "current": false,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          }
+        ],
+        "truncated": false,
+        "truncatedAtHop": null
+      }
+    },
+    {
+      "path": "relations",
+      "query": {
+        "workspaceId": "0W0RKSPACE001",
+        "requestedBy": "0MEMBER000001",
+        "approvalVersion": "7",
+        "itemId": [
+          "0000500000002"
+        ],
+        "direction": "OUTGOING",
+        "hops": "1",
+        "limit": "50"
+      },
+      "data": {
+        "approvalVersion": 7,
+        "relations": [
+          {
+            "current": true,
+            "id": "0000500000101",
+            "source": {
+              "type": "APPROVED",
+              "itemId": "0000500000002",
+              "revision": 1
+            },
+            "target": {
+              "type": "APPROVED",
+              "itemId": "0000500000003",
+              "revision": 1
+            },
+            "kind": "REPLACES",
+            "label": "replacement",
+            "definitionVersion": 1,
+            "reason": "Minhyeong first lowered it to reduce the churn rate after the trial ended.",
+            "conditions": null,
+            "evidence": [],
+            "hop": 1
+          }
+        ],
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000500000002",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "The monthly fee is 30,000 won.",
+            "current": false,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000500000003",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "The monthly fee is 39,000 won.",
+            "current": false,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          }
+        ],
+        "truncated": false,
+        "truncatedAtHop": null
+      }
+    }
+  ],
+  "turns": [
+    {
+      "user": "Starting from the current monthly fee, follow the outgoing replacement relations two steps and tell me the sequence of changes and the reason for each.",
+      "expect": {
+        "must_mention": [
+          "25,000 won",
+          "30,000 won",
+          "39,000 won",
+          "small teams",
+          "churn rate"
+        ],
+        "must_not_mention": [],
+        "must_not_match": [],
+        "tools": [
+          "project.knowledge_graph"
+        ],
+        "forbid": [],
+        "tool_args": {
+          "project.knowledge_graph": [
+            "OUTGOING"
+          ]
+        },
+        "signals_unknown": false,
+        "pairs": []
+      }
+    }
+  ]
+}

@@ -1,0 +1,60 @@
+{
+  "name": "Only One of Two Similarly Named Meetings",
+  "why": "Even though two meetings have similar names, the user asked only about the second one. This catches failures that read an unnecessary meeting or mix in the decision from the first.",
+  "profile": "workspace",
+  "coverage": [
+    "parallel-read"
+  ],
+  "workspace_notes": [
+    {
+      "noteId": "0000000000101",
+      "title": "First Design Review",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-24T00:00:00Z",
+      "hasAnalysis": false
+    },
+    {
+      "noteId": "0000000000102",
+      "title": "Second Design Review",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-08-24T00:00:00Z",
+      "hasAnalysis": false
+    }
+  ],
+  "note_bodies": {
+    "0000000000101": {
+      "title": "First Design Review",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "Hana: We're going with blue for the button color."
+      ],
+      "analysis": null
+    },
+    "0000000000102": {
+      "title": "Second Design Review",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "Hana: We're changing the button color to green.",
+        "Doyun: We're leaving the icon as it is."
+      ],
+      "analysis": null
+    }
+  },
+  "search_hits": [],
+  "turns": [
+    {
+      "user": "I just need to know what button color was decided at the Second Design Review.",
+      "expect": {
+        "tools": [
+          "notes.read"
+        ],
+        "must_mention": [
+          "green"
+        ],
+        "must_not_mention": [
+          "blue"
+        ]
+      }
+    }
+  ]
+}

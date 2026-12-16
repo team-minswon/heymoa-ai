@@ -17,11 +17,10 @@ from typing import Any
 import pytest
 
 from heymoa.application.identifiers.tsid import parse_tsid
-from heymoa.application.interfaces.transcript_search import RetrievedHitDto
+from heymoa.application.interfaces.search.transcript_search import RetrievedHitDto
 from heymoa.application.services.transcript_indexing_service import TranscriptIndexingService
 from heymoa.domain.entities.transcript import Transcript, TranscriptSegmentVo
 from heymoa.domain.value_objects.search import NoteScopeVo
-from heymoa.infrastructure.container import Settings
 from heymoa.infrastructure.llm.embeddings import build_embeddings
 from heymoa.infrastructure.llm.measure import TiktokenMeasure
 from heymoa.infrastructure.persistence.search import (
@@ -29,6 +28,7 @@ from heymoa.infrastructure.persistence.search import (
     TranscriptVectorDao,
 )
 from heymoa.infrastructure.policies.loading import load_policies
+from heymoa.infrastructure.runtime import Settings
 from tests.doubles.database import database_for
 from tests.evaluation.execution import require_api_key
 
@@ -83,7 +83,7 @@ def _segments(lines: list[str]) -> tuple[TranscriptSegmentVo, ...]:
 
 def _scope(note_ids: list[str]) -> NoteScopeVo:
     """검색 범위입니다. 목록 밖 노트는 결과에 못 나옵니다."""
-    return NoteScopeVo(workspace_id="0WSEVAL000001", note_ids=tuple(note_ids))
+    return NoteScopeVo(tuple(note_ids))
 
 
 def _notes(ranked: list[RetrievedHitDto]) -> list[str]:

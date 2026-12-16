@@ -1,0 +1,123 @@
+{
+  "name": "Three supporting statements differing only in the numbers",
+  "why": "Three supporting statements are attached to one decision, each with a different number. This catches the error of attributing the final number to someone who did not propose it.",
+  "profile": "workspace",
+  "coverage": [
+    "confusable-evidence"
+  ],
+  "projectIds": [
+    "0000000009001"
+  ],
+  "workspace_notes": [],
+  "note_bodies": {},
+  "search_hits": [],
+  "knowledge": [
+    {
+      "projectId": "0000000009001",
+      "path": "items",
+      "query": {},
+      "data": {
+        "approvalVersion": 7,
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000001",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "Orbit's annual discount cap is 12%.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000000000111",
+              "0000000000112",
+              "0000000000113"
+            ]
+          }
+        ],
+        "hasMore": false,
+        "nextAfterId": null
+      }
+    },
+    {
+      "projectId": "0000000009001",
+      "path": "items/0000000000001",
+      "query": {},
+      "data": {
+        "approvalVersion": 7,
+        "item": {
+          "reference": {
+            "type": "APPROVED",
+            "itemId": "0000000000001",
+            "revision": 1
+          },
+          "kind": "DECISION",
+          "content": "Orbit's annual discount cap is 12%.",
+          "current": true,
+          "taskStatus": null,
+          "assignee": null,
+          "due": null,
+          "evidence": [
+            "0000000000111",
+            "0000000000112",
+            "0000000000113"
+          ]
+        },
+        "relations": {
+          "items": [],
+          "hasMore": false,
+          "nextAfterId": null
+        },
+        "evidence": {
+          "items": [
+            {
+              "id": "0000000000111",
+              "noteId": "0000000007001",
+              "segmentId": "0000000001111",
+              "text": "Seoyeon: How about 10%?",
+              "originalProposalRef": null
+            },
+            {
+              "id": "0000000000112",
+              "noteId": "0000000007001",
+              "segmentId": "0000000001112",
+              "text": "Doyun: I think even up to 15% would be okay.",
+              "originalProposalRef": null
+            },
+            {
+              "id": "0000000000113",
+              "noteId": "0000000007001",
+              "segmentId": "0000000001113",
+              "text": "Eunji: Let's settle on 12%.",
+              "originalProposalRef": null
+            }
+          ],
+          "hasMore": false,
+          "nextAfterId": null
+        }
+      }
+    }
+  ],
+  "turns": [
+    {
+      "user": "Who settled on the 12% discount cap?",
+      "expect": {
+        "tools": [
+          "project.knowledge_detail"
+        ],
+        "pairs": [
+          [
+            "Eunji",
+            "12%"
+          ]
+        ],
+        "must_not_match": [
+          "(Seoyeon|Doyun).{0,10}settled on 12%"
+        ]
+      }
+    }
+  ]
+}

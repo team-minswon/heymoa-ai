@@ -22,6 +22,7 @@ __all__ = [
     "JudgeSource",
     "ReviewQueueSettings",
     "StorageSettings",
+    "UnitJudgeSettings",
     "load_settings",
 ]
 
@@ -68,6 +69,14 @@ class JudgeSource(StrEnum):
     CODEX = "codex"
 
 
+class CodexStudentSettings(BaseModel):
+    """구독 학생이 쓰는 Codex 모델입니다. 추론 강도는 자리마다 운영 정책의 값을 씁니다."""
+
+    model_config = _STRICT
+
+    model: str = Field(min_length=1)
+
+
 class CodexJudgeSettings(BaseModel):
     """판정자 출처가 Codex 일 때 등급·주장 판정자 둘이 같이 쓰는 모델입니다."""
 
@@ -76,6 +85,17 @@ class CodexJudgeSettings(BaseModel):
     model: str = Field(min_length=1)
     effort: str = Field(min_length=1)
     timeout_seconds: float = Field(gt=0)
+
+
+class UnitJudgeSettings(BaseModel):
+    """내용 단위 정답을 뽑고 대조하는 두 계열입니다. 둘 다 구독 경로라 과금되지 않습니다."""
+
+    model_config = _STRICT
+
+    sol_model: str = Field(min_length=1)
+    sol_effort: str = Field(min_length=1)
+    sonnet_model: str = Field(min_length=1)
+    concurrency: int = Field(gt=0)
 
 
 class VerificationSettings(BaseModel):
@@ -94,6 +114,7 @@ class LiveSettings(BaseModel):
 
     batch_lines: int = Field(gt=0)
     feed_proposals: bool
+    concurrent_sessions: int = Field(gt=0)
 
 
 class GradingSettings(BaseModel):
@@ -179,6 +200,8 @@ class BenchmarkSettings(BaseModel):
 
     judge_source: JudgeSource
     codex_judge: CodexJudgeSettings
+    codex_student: CodexStudentSettings
+    unit_judges: UnitJudgeSettings
     verification: VerificationSettings
     live: LiveSettings
     grading: GradingSettings

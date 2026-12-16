@@ -6,7 +6,7 @@
 import pytest
 
 from heymoa.application.dto.notes import NoteProposalsDto, ProposalRevisionDto
-from heymoa.domain.value_objects.proposal import CloseReason, ProposalKind, ProposalStatus
+from heymoa.domain.value_objects.proposals.proposal import CloseReason, ProposalKind, ProposalStatus
 
 NOTE = "0NOTE00000001"
 FIRST, SECOND = "0K9GVJT2C4Q2A", "0K9GVJT2C4Q2B"

@@ -1,0 +1,51 @@
+{
+  "name": "A question about the body selects the search tool and is grounded in the results",
+  "why": "\"When did it come up?\" is a question about the body, not answered by the titles or list. If the question terms are absent from the available evidence, the code runs a transcript search in advance (a fallback retriever), and the answer must name the meeting found in the search results. The model may call additional tools, but is not required to.",
+  "profile": "workspace",
+  "workspace_notes": [
+    {
+      "noteId": "0NOTEA0000001",
+      "title": "Fourth Week of July Release Meeting",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-07-22T00:00:00Z",
+      "hasAnalysis": true
+    },
+    {
+      "noteId": "0NOTEB0000002",
+      "title": "Payment Module Design Review",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-07-20T00:00:00Z",
+      "hasAnalysis": true
+    }
+  ],
+  "search_hits": [
+    {
+      "noteId": "0NOTEB0000002",
+      "text": "We concluded that redefining the transaction boundaries is key to the payment module refactoring.",
+      "startMs": 600000
+    }
+  ],
+  "turns": [
+    {
+      "user": "Which meeting did the payment module refactoring come up in?",
+      "expect": {
+        "must_mention": [
+          "Payment Module Design Review"
+        ],
+        "must_not_mention": [],
+        "signals_unknown": false
+      }
+    }
+  ],
+  "note_bodies": {
+    "0NOTEB0000002": {
+      "title": "Payment Module Design Review",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "Sora: Redefining the transaction boundaries is key to the payment module refactoring.",
+        "Jiwon: Then let's start on it next sprint."
+      ],
+      "analysis": null
+    }
+  }
+}

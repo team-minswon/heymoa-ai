@@ -1,8 +1,4 @@
-"""실시간 lane 의 표준 모양 넷과 모델 출력입니다.
-
-발화 · 명제 · 근거 · 선별 명제가 표준이고, `ModelInputDto` 이 그것을 순서대로 담아 번호를
-정의합니다. 모델 출력(`ProposalOutputDto`)도 명제입니다. 서버 계약의 이름은 여기 없습니다.
-"""
+"""실시간 lane 의 발화 · 명제 · 근거 · 선별 명제와 모델 입출력입니다."""
 
 from heymoa.application.dto.live.change import ChangeDto, ChangeResultDto, DroppedDto
 from heymoa.application.dto.live.citation import CitationDto

@@ -21,8 +21,7 @@ type ErrorCodes = Mapping[int, frozenset[str]]
 _TERMINAL_ERROR_STATUSES = {
     (422, "CONTEXT_APPLY_INVALID"): ApplyStatus.REJECTED_INVALID,
 }
-"""apply(PUT) 의 거절은 이 짝 하나입니다. 회수(GET) 의 거절은 APP-549 부터 200 본문에
-`rejectionReason` 으로 오고, 그것은 `HttpLiveClient.recover_run` 이 읽습니다."""
+"""apply(PUT) 를 끝난 거절로 볼 상태와 오류 코드의 짝입니다."""
 
 
 __all__ = [
@@ -82,7 +81,7 @@ def failure_message(path: str, error: BaseException) -> str:
 
 
 def to_wire_run_id(run_key: str) -> str:
-    """runId 는 URL path 에 나가는 외부 식별자라 TSID 13자입니다 (docs `adr/0001`)."""
+    """`run_id` 를 URL path 에 싣는 13자 TSID 로 바꿉니다."""
     try:
         return validate_tsid_wire(run_key)
     except (TypeError, ValueError) as error:

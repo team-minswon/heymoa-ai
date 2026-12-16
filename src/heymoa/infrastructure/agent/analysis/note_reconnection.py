@@ -4,17 +4,31 @@ from langchain_core.exceptions import OutputParserException
 from langchain_core.messages import HumanMessage
 
 from heymoa.application.dto.note_reconnection import NoteReconnection, ReconnectionResult
+from heymoa.application.interfaces.deletion.note_reconnection import ReconnectorUnavailableError
 from heymoa.application.policies.meeting_analysis import MeetingAnalysisPolicy, require_input_budget
-from heymoa.infrastructure.llm.prompts import PromptSource, call_linked
+from heymoa.infrastructure.llm.gateway.failures import FailureKind, translate
+from heymoa.infrastructure.llm.prompts.source import PromptSource, call_linked
+from heymoa.infrastructure.llm.prompts.template import assemble
 from heymoa.infrastructure.llm.registry import ModelRegistry
-from heymoa.infrastructure.llm.template import assemble
+from heymoa.infrastructure.llm.structured import read_structured
 from heymoa.infrastructure.observability import ABORTED, ERROR, MODEL, OK, measure
-from heymoa.infrastructure.server.schemas.note_reconnections import (
+from heymoa.infrastructure.server.schemas.note.reconnections import (
     ReconnectionInputBody,
     ReconnectionResultBody,
 )
 
 __all__ = ["LangChainNoteReconnector"]
+
+
+_UNAVAILABLE = frozenset(
+    {
+        FailureKind.MODEL_UNAVAILABLE,
+        FailureKind.PROVIDER_BUSY,
+        FailureKind.TIMEOUT,
+        FailureKind.CONNECTION,
+    }
+)
+"""기다리면 답이 달라질 수 있는 실패 갈래입니다."""
 
 
 class LangChainNoteReconnector:
@@ -38,8 +52,10 @@ class LangChainNoteReconnector:
             except asyncio.CancelledError:
                 metrics.outcome = ABORTED
                 raise
-            except Exception:
+            except Exception as error:
                 metrics.outcome = ERROR
+                if translate(error).kind in _UNAVAILABLE:
+                    raise ReconnectorUnavailableError(type(error).__name__) from error
                 raise
             metrics.outcome = OK
             metrics.mark_output()
@@ -72,12 +88,7 @@ class LangChainNoteReconnector:
 
 
 def _read_result(response: object) -> ReconnectionResult:
-    if not isinstance(response, dict) or response.get("parsing_error") is not None:
-        raise OutputParserException("재연결 결과를 읽지 못했습니다")
-    metadata = getattr(response.get("raw"), "response_metadata", {})
-    if metadata.get("model_provider") == "openai" and metadata.get("status") != "completed":
-        raise OutputParserException("재연결 모델 응답이 끝까지 도착하지 않았습니다")
-    parsed = response.get("parsed")
+    parsed = read_structured(response)
     if parsed is None:
         raise OutputParserException("재연결 모델 결과가 없습니다")
     return ReconnectionResultBody.model_validate(parsed).to_result()

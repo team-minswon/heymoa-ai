@@ -17,7 +17,7 @@ CODE_PROMPTS = {
     "chat/repair",
     "explorers/retry",
 }
-"""이름은 정책 yml 이 아니라 코드 상수에 있고 본문은 `prompts.yml` 에 있는 프롬프트입니다
+"""이름은 정책 yml 이 아니라 코드 상수에 있고 본문은 지시문 묶음에 있는 프롬프트입니다
 (`agent/builder.py`의 `REJECTION_PROMPT`·`DUPLICATE_PROMPT`·`REFUSAL_PROMPT`·`RETRY_PROMPT`,
 `orchestrator/repair.py`의 `REPAIR_PROMPT`).
 
@@ -38,7 +38,7 @@ def _used_prompts() -> set[str]:
         | {spec.guide for spec in chat.profiles.values() if spec.guide}
         | {spec.prompt for spec in chat.explorers.values()}
         | {spec.prompt for spec in chat.providers.values()}
-        | {chat.web_search.prompt}
+        | {chat.web_search.prompt, chat.title.prompt}
         | {ClassificationPolicy().prompt, load_policies().live.precision_judge.prompt}
         | {
             load_policies().meeting_analysis.assignments.prompt,

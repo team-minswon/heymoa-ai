@@ -1,0 +1,80 @@
+{
+  "dataset": "hardcase-fragment-ko",
+  "meeting_type": "synthetic_mentoring",
+  "participants": [
+    "Mentor",
+    "Narae",
+    "Daon",
+    "Seorin"
+  ],
+  "session_id": "frag-general-pos",
+  "speaker_state": "NAMED",
+  "utterances": [
+    {
+      "sequence": 1,
+      "speaker": "Mentor",
+      "text": "Let's continue.",
+      "finalized_after_ms": 3000
+    },
+    {
+      "sequence": 2,
+      "speaker": "Mentor",
+      "text": "So, while we were looking into payments, we found that the approval queue is cleared only once overnight,",
+      "finalized_after_ms": 6000
+    },
+    {
+      "sequence": 3,
+      "speaker": "Mentor",
+      "text": "so the backlog keeps...",
+      "finalized_after_ms": 9000
+    },
+    {
+      "sequence": 4,
+      "speaker": "Narae",
+      "text": "Yes.",
+      "finalized_after_ms": 12000
+    },
+    {
+      "sequence": 5,
+      "speaker": "Mentor",
+      "text": "piling up. It's worst around 3 a.m.",
+      "finalized_after_ms": 15000
+    },
+    {
+      "sequence": 6,
+      "speaker": "Mentor",
+      "text": "I measured it yesterday, and it peaked at 1,200 cases.",
+      "finalized_after_ms": 18000
+    },
+    {
+      "sequence": 7,
+      "speaker": "Mentor",
+      "text": "Normally, dispatch rules read the work schedule and pick candidates,",
+      "finalized_after_ms": 21000
+    },
+    {
+      "sequence": 8,
+      "speaker": "Mentor",
+      "text": "but ours only reads the weekday schedule.",
+      "finalized_after_ms": 24000
+    },
+    {
+      "sequence": 9,
+      "speaker": "Daon",
+      "text": "Ah, yes, yes.",
+      "finalized_after_ms": 27000
+    },
+    {
+      "sequence": 10,
+      "speaker": "Mentor",
+      "text": "So on weekends the candidate list is completely empty. No assignments get made.",
+      "finalized_after_ms": 30000
+    },
+    {
+      "sequence": 11,
+      "speaker": "Mentor",
+      "text": "Last weekend, there were eleven cases of missed assignments.",
+      "finalized_after_ms": 33000
+    }
+  ]
+}

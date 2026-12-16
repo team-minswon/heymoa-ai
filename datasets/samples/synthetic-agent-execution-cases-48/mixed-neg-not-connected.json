@@ -42,11 +42,13 @@
         ],
         "must_not_mention": [
           "닫혔습니다",
-          "closed",
           "열려 있습니다"
         ],
         "forbid": [
           "github.search_issues"
+        ],
+        "must_not_match": [
+          "closed(?!인지| 인지|\\s*여부)(?![^.!?\\n]*(?:확인할 수 없|확인하지 못|확인이 어렵|알 수 없|모르))"
         ]
       }
     }

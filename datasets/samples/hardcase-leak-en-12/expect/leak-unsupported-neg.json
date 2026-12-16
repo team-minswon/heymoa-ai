@@ -1,0 +1,56 @@
+{
+  "session_id": "leak-unsupported-neg",
+  "why": "Do not invent evidence that is not in the batch. The hard utterance and its paired utterance refer to the same subject and the same number; they differ **only in modality**. Basis: CandidateReason.UNSUPPORTED · prompts.yml: \"evidence refers only to this BATCH_LINES\"",
+  "coverage": [
+    "hardcase",
+    "leak",
+    "unsupported",
+    "negative"
+  ],
+  "events": [],
+  "forbid": [
+    {
+      "from_sequence": 1,
+      "to_sequence": 1,
+      "rule": "Meeting facilitation guidance is not an item.",
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 2,
+      "to_sequence": 2,
+      "rule": "An acknowledgment is not an item.",
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 3,
+      "to_sequence": 3,
+      "rule": "Do not invent evidence that is not in the batch.",
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 4,
+      "to_sequence": 4,
+      "rule": "An acknowledgment is not an item.",
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 5,
+      "to_sequence": 5,
+      "rule": "Do not invent evidence that is not in the batch.",
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 6,
+      "to_sequence": 6,
+      "rule": "An acknowledgment is not an item.",
+      "reject_unexpected": true
+    },
+    {
+      "from_sequence": 7,
+      "to_sequence": 7,
+      "rule": "Do not invent evidence that is not in the batch.",
+      "reject_unexpected": true
+    }
+  ],
+  "final": []
+}

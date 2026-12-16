@@ -9,7 +9,7 @@ from typing import Any, Literal
 
 from langchain_openai import ChatOpenAI
 
-from heymoa.infrastructure.llm.models import provider_routing
+from heymoa.infrastructure.llm.gateway.client_factory import provider_routing
 
 _BASE_URL = "https://openrouter.ai/api/v1"
 _PROVIDERS = ("openai", "azure")

@@ -1,0 +1,96 @@
+{
+  "dataset": "synthetic-live-meetings-22",
+  "meeting_type": "team_meeting",
+  "participants": [
+    "Jiwon",
+    "Minhyeong"
+  ],
+  "session_id": "syn-live-13-reaffirm-after-correction",
+  "speaker_state": "NAMED",
+  "utterances": [
+    {
+      "finalized_after_ms": 4000,
+      "sequence": 1,
+      "speaker": "Jiwon",
+      "text": "I'll read the Pro plan price list."
+    },
+    {
+      "finalized_after_ms": 8000,
+      "sequence": 2,
+      "speaker": "Jiwon",
+      "text": "We have decided the Pro monthly fee is 30,000 won."
+    },
+    {
+      "finalized_after_ms": 12000,
+      "sequence": 3,
+      "speaker": "Minhyeong",
+      "text": "The annual discount rate table is in a different column."
+    },
+    {
+      "finalized_after_ms": 16000,
+      "sequence": 4,
+      "speaker": "Jiwon",
+      "text": "Yes, we're only checking the monthly fee right now."
+    },
+    {
+      "finalized_after_ms": 20000,
+      "sequence": 5,
+      "speaker": "Minhyeong",
+      "text": "Please check the version of the price list."
+    },
+    {
+      "finalized_after_ms": 24000,
+      "sequence": 6,
+      "speaker": "Jiwon",
+      "text": "I'll open the original for a moment."
+    },
+    {
+      "finalized_after_ms": 28000,
+      "sequence": 7,
+      "speaker": "Jiwon",
+      "text": "I misread the price list earlier. The Pro monthly fee is 25,000 won, not 30,000 won. I'm correcting it to that amount."
+    },
+    {
+      "finalized_after_ms": 32000,
+      "sequence": 8,
+      "speaker": "Minhyeong",
+      "text": "I've checked the new price column."
+    },
+    {
+      "finalized_after_ms": 36000,
+      "sequence": 9,
+      "speaker": "Jiwon",
+      "text": "The top part of the table is an earlier draft."
+    },
+    {
+      "finalized_after_ms": 40000,
+      "sequence": 10,
+      "speaker": "Minhyeong",
+      "text": "I'll collapse the draft at the top."
+    },
+    {
+      "finalized_after_ms": 44000,
+      "sequence": 11,
+      "speaker": "Jiwon",
+      "text": "I'll write the amount in both numerals and Korean words."
+    },
+    {
+      "finalized_after_ms": 48000,
+      "sequence": 12,
+      "speaker": "Minhyeong",
+      "text": "Please read only the confirmed value."
+    },
+    {
+      "finalized_after_ms": 52000,
+      "sequence": 13,
+      "speaker": "Jiwon",
+      "text": "The Pro monthly fee is 25,000 won. I'm reconfirming the decision I just corrected, without changing it."
+    },
+    {
+      "finalized_after_ms": 56000,
+      "sequence": 14,
+      "speaker": "Minhyeong",
+      "text": "This confirmation adds no other conditions."
+    }
+  ]
+}

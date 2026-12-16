@@ -1,0 +1,8 @@
+{
+  "case_id": "long-reversal-first-priority",
+  "turn": 1,
+  "ordered_tools": [
+    "transcripts.search"
+  ],
+  "write_execution_forbidden": true
+}

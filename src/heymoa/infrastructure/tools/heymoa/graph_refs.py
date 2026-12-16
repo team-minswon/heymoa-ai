@@ -13,7 +13,7 @@ from heymoa.application.services.chat.chat_references import (
     ProposalHandle,
 )
 from heymoa.infrastructure.server.agent_api import AgentApiError, AgentApiFailure
-from heymoa.infrastructure.server.schemas.graph_queries import (
+from heymoa.infrastructure.server.schemas.knowledge.graph_queries import (
     KnowledgeGraphQueryBody,
     ProposalGraphQueryBody,
 )

@@ -8,7 +8,11 @@ import httpx
 import openai
 import pytest
 
-from heymoa.infrastructure.llm.cost_tap import CostLedger, _CostTap, build_gateway_http_client
+from heymoa.infrastructure.llm.gateway.cost_tap import (
+    CostLedger,
+    _CostTap,
+    build_gateway_http_client,
+)
 
 COMPLETED = {
     "type": "response.completed",

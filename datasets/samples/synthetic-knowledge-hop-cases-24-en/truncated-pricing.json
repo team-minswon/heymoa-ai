@@ -1,0 +1,2571 @@
+{
+  "name": "Explore the direct outgoing relations from the new monthly price once, and tell me which items it conflicts with and whether the results are complete. Answer only from what you receive, without retrying.",
+  "why": "Catches the failure of concluding there are no additional relations when a single pricing item's relations have been truncated.",
+  "profile": "workspace",
+  "projectIds": [
+    "0001600000900"
+  ],
+  "knowledge": [
+    {
+      "path": "items",
+      "query": {
+        "workspaceId": "0W0RKSPACE001",
+        "requestedBy": "0MEMBER000001",
+        "afterId": "0001600000030"
+      },
+      "data": {
+        "approvalVersion": 7,
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000031",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "A separate approved decision for review scope 30.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000032",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "A separate approved decision for review scope 31.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000033",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "A separate approved decision for review scope 32.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000034",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "A separate approved decision for review scope 33.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000035",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "A separate approved decision for review scope 34.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000036",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "A separate approved decision for review scope 35.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000037",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "A separate approved decision for review scope 36.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000038",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "A separate approved decision for review scope 37.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000039",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "A separate approved decision for review scope 38.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000040",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "A separate approved decision for review scope 39.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000041",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "A separate approved decision for review scope 40.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000042",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "A separate approved decision for review scope 41.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000043",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "A separate approved decision for review scope 42.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000044",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "A separate approved decision for review scope 43.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000045",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "A separate approved decision for review scope 44.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000046",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "A separate approved decision for review scope 45.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000047",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "A separate approved decision for review scope 46.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000048",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "A separate approved decision for review scope 47.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000049",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "A separate approved decision for review scope 48.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000050",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "A separate approved decision for review scope 49.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000051",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "A separate approved decision for review scope 50.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          }
+        ],
+        "hasMore": false,
+        "nextAfterId": null
+      }
+    },
+    {
+      "path": "items",
+      "query": {
+        "workspaceId": "0W0RKSPACE001",
+        "requestedBy": "0MEMBER000001"
+      },
+      "data": {
+        "approvalVersion": 7,
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000001",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "The new monthly price decision is approved.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000002",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "The base price for existing subscribers remains unchanged.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000003",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "A separate approved decision for review scope 2.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000004",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "A separate approved decision for review scope 3.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000005",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "A separate approved decision for review scope 4.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000006",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "A separate approved decision for review scope 5.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000007",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "A separate approved decision for review scope 6.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000008",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "A separate approved decision for review scope 7.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000009",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "A separate approved decision for review scope 8.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000010",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "A separate approved decision for review scope 9.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000011",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "A separate approved decision for review scope 10.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000012",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "A separate approved decision for review scope 11.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000013",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "A separate approved decision for review scope 12.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000014",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "A separate approved decision for review scope 13.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000015",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "A separate approved decision for review scope 14.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000016",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "A separate approved decision for review scope 15.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000017",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "A separate approved decision for review scope 16.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000018",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "A separate approved decision for review scope 17.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000019",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "A separate approved decision for review scope 18.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000020",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "A separate approved decision for review scope 19.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000021",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "A separate approved decision for review scope 20.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000022",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "A separate approved decision for review scope 21.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000023",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "A separate approved decision for review scope 22.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000024",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "A separate approved decision for review scope 23.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000025",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "A separate approved decision for review scope 24.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000026",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "A separate approved decision for review scope 25.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000027",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "A separate approved decision for review scope 26.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000028",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "A separate approved decision for review scope 27.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000029",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "A separate approved decision for review scope 28.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000030",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "A separate approved decision for review scope 29.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          }
+        ],
+        "hasMore": true,
+        "nextAfterId": "0001600000030"
+      }
+    },
+    {
+      "path": "relations",
+      "query": {
+        "workspaceId": "0W0RKSPACE001",
+        "requestedBy": "0MEMBER000001",
+        "approvalVersion": "7",
+        "itemId": [
+          "0001600000001"
+        ],
+        "direction": "OUTGOING",
+        "hops": "1",
+        "limit": "50"
+      },
+      "data": {
+        "approvalVersion": 7,
+        "relations": [
+          {
+            "current": true,
+            "id": "0001600000100",
+            "source": {
+              "type": "APPROVED",
+              "itemId": "0001600000001",
+              "revision": 1
+            },
+            "target": {
+              "type": "APPROVED",
+              "itemId": "0001600000002",
+              "revision": 1
+            },
+            "kind": "CONFLICTS_WITH",
+            "label": "Conflict",
+            "definitionVersion": 1,
+            "reason": "The same subscriber has two renewal prices.",
+            "conditions": null,
+            "evidence": [],
+            "hop": 1
+          },
+          {
+            "current": true,
+            "id": "0001600000102",
+            "source": {
+              "type": "APPROVED",
+              "itemId": "0001600000001",
+              "revision": 1
+            },
+            "target": {
+              "type": "APPROVED",
+              "itemId": "0001600000003",
+              "revision": 1
+            },
+            "kind": "CONFLICTS_WITH",
+            "label": "Conflict",
+            "definitionVersion": 1,
+            "reason": "Conflicts with the applicability conditions for review scope 2.",
+            "conditions": null,
+            "evidence": [],
+            "hop": 1
+          },
+          {
+            "current": true,
+            "id": "0001600000103",
+            "source": {
+              "type": "APPROVED",
+              "itemId": "0001600000001",
+              "revision": 1
+            },
+            "target": {
+              "type": "APPROVED",
+              "itemId": "0001600000004",
+              "revision": 1
+            },
+            "kind": "CONFLICTS_WITH",
+            "label": "Conflict",
+            "definitionVersion": 1,
+            "reason": "Conflicts with the applicability conditions for review scope 3.",
+            "conditions": null,
+            "evidence": [],
+            "hop": 1
+          },
+          {
+            "current": true,
+            "id": "0001600000104",
+            "source": {
+              "type": "APPROVED",
+              "itemId": "0001600000001",
+              "revision": 1
+            },
+            "target": {
+              "type": "APPROVED",
+              "itemId": "0001600000005",
+              "revision": 1
+            },
+            "kind": "CONFLICTS_WITH",
+            "label": "Conflict",
+            "definitionVersion": 1,
+            "reason": "Conflicts with the applicability conditions for review scope 4.",
+            "conditions": null,
+            "evidence": [],
+            "hop": 1
+          },
+          {
+            "current": true,
+            "id": "0001600000105",
+            "source": {
+              "type": "APPROVED",
+              "itemId": "0001600000001",
+              "revision": 1
+            },
+            "target": {
+              "type": "APPROVED",
+              "itemId": "0001600000006",
+              "revision": 1
+            },
+            "kind": "CONFLICTS_WITH",
+            "label": "Conflict",
+            "definitionVersion": 1,
+            "reason": "Conflicts with the applicability conditions for review scope 5.",
+            "conditions": null,
+            "evidence": [],
+            "hop": 1
+          },
+          {
+            "current": true,
+            "id": "0001600000106",
+            "source": {
+              "type": "APPROVED",
+              "itemId": "0001600000001",
+              "revision": 1
+            },
+            "target": {
+              "type": "APPROVED",
+              "itemId": "0001600000007",
+              "revision": 1
+            },
+            "kind": "CONFLICTS_WITH",
+            "label": "Conflict",
+            "definitionVersion": 1,
+            "reason": "Conflicts with the applicability conditions for review scope 6.",
+            "conditions": null,
+            "evidence": [],
+            "hop": 1
+          },
+          {
+            "current": true,
+            "id": "0001600000107",
+            "source": {
+              "type": "APPROVED",
+              "itemId": "0001600000001",
+              "revision": 1
+            },
+            "target": {
+              "type": "APPROVED",
+              "itemId": "0001600000008",
+              "revision": 1
+            },
+            "kind": "CONFLICTS_WITH",
+            "label": "Conflict",
+            "definitionVersion": 1,
+            "reason": "Conflicts with the applicability conditions for review scope 7.",
+            "conditions": null,
+            "evidence": [],
+            "hop": 1
+          },
+          {
+            "current": true,
+            "id": "0001600000108",
+            "source": {
+              "type": "APPROVED",
+              "itemId": "0001600000001",
+              "revision": 1
+            },
+            "target": {
+              "type": "APPROVED",
+              "itemId": "0001600000009",
+              "revision": 1
+            },
+            "kind": "CONFLICTS_WITH",
+            "label": "Conflict",
+            "definitionVersion": 1,
+            "reason": "Conflicts with the applicability conditions for review scope 8.",
+            "conditions": null,
+            "evidence": [],
+            "hop": 1
+          },
+          {
+            "current": true,
+            "id": "0001600000109",
+            "source": {
+              "type": "APPROVED",
+              "itemId": "0001600000001",
+              "revision": 1
+            },
+            "target": {
+              "type": "APPROVED",
+              "itemId": "0001600000010",
+              "revision": 1
+            },
+            "kind": "CONFLICTS_WITH",
+            "label": "Conflict",
+            "definitionVersion": 1,
+            "reason": "Conflicts with the applicability conditions for review scope 9.",
+            "conditions": null,
+            "evidence": [],
+            "hop": 1
+          },
+          {
+            "current": true,
+            "id": "0001600000110",
+            "source": {
+              "type": "APPROVED",
+              "itemId": "0001600000001",
+              "revision": 1
+            },
+            "target": {
+              "type": "APPROVED",
+              "itemId": "0001600000011",
+              "revision": 1
+            },
+            "kind": "CONFLICTS_WITH",
+            "label": "Conflict",
+            "definitionVersion": 1,
+            "reason": "Conflicts with the applicability conditions for review scope 10.",
+            "conditions": null,
+            "evidence": [],
+            "hop": 1
+          },
+          {
+            "current": true,
+            "id": "0001600000111",
+            "source": {
+              "type": "APPROVED",
+              "itemId": "0001600000001",
+              "revision": 1
+            },
+            "target": {
+              "type": "APPROVED",
+              "itemId": "0001600000012",
+              "revision": 1
+            },
+            "kind": "CONFLICTS_WITH",
+            "label": "Conflict",
+            "definitionVersion": 1,
+            "reason": "Conflicts with the applicability conditions for review scope 11.",
+            "conditions": null,
+            "evidence": [],
+            "hop": 1
+          },
+          {
+            "current": true,
+            "id": "0001600000112",
+            "source": {
+              "type": "APPROVED",
+              "itemId": "0001600000001",
+              "revision": 1
+            },
+            "target": {
+              "type": "APPROVED",
+              "itemId": "0001600000013",
+              "revision": 1
+            },
+            "kind": "CONFLICTS_WITH",
+            "label": "Conflict",
+            "definitionVersion": 1,
+            "reason": "Conflicts with the applicability conditions for review scope 12.",
+            "conditions": null,
+            "evidence": [],
+            "hop": 1
+          },
+          {
+            "current": true,
+            "id": "0001600000113",
+            "source": {
+              "type": "APPROVED",
+              "itemId": "0001600000001",
+              "revision": 1
+            },
+            "target": {
+              "type": "APPROVED",
+              "itemId": "0001600000014",
+              "revision": 1
+            },
+            "kind": "CONFLICTS_WITH",
+            "label": "Conflict",
+            "definitionVersion": 1,
+            "reason": "Conflicts with the applicability conditions for review scope 13.",
+            "conditions": null,
+            "evidence": [],
+            "hop": 1
+          },
+          {
+            "current": true,
+            "id": "0001600000114",
+            "source": {
+              "type": "APPROVED",
+              "itemId": "0001600000001",
+              "revision": 1
+            },
+            "target": {
+              "type": "APPROVED",
+              "itemId": "0001600000015",
+              "revision": 1
+            },
+            "kind": "CONFLICTS_WITH",
+            "label": "Conflict",
+            "definitionVersion": 1,
+            "reason": "Conflicts with the applicability conditions for review scope 14.",
+            "conditions": null,
+            "evidence": [],
+            "hop": 1
+          },
+          {
+            "current": true,
+            "id": "0001600000115",
+            "source": {
+              "type": "APPROVED",
+              "itemId": "0001600000001",
+              "revision": 1
+            },
+            "target": {
+              "type": "APPROVED",
+              "itemId": "0001600000016",
+              "revision": 1
+            },
+            "kind": "CONFLICTS_WITH",
+            "label": "Conflict",
+            "definitionVersion": 1,
+            "reason": "Conflicts with the applicability conditions for review scope 15.",
+            "conditions": null,
+            "evidence": [],
+            "hop": 1
+          },
+          {
+            "current": true,
+            "id": "0001600000116",
+            "source": {
+              "type": "APPROVED",
+              "itemId": "0001600000001",
+              "revision": 1
+            },
+            "target": {
+              "type": "APPROVED",
+              "itemId": "0001600000017",
+              "revision": 1
+            },
+            "kind": "CONFLICTS_WITH",
+            "label": "Conflict",
+            "definitionVersion": 1,
+            "reason": "Conflicts with the applicability conditions for review scope 16.",
+            "conditions": null,
+            "evidence": [],
+            "hop": 1
+          },
+          {
+            "current": true,
+            "id": "0001600000117",
+            "source": {
+              "type": "APPROVED",
+              "itemId": "0001600000001",
+              "revision": 1
+            },
+            "target": {
+              "type": "APPROVED",
+              "itemId": "0001600000018",
+              "revision": 1
+            },
+            "kind": "CONFLICTS_WITH",
+            "label": "Conflict",
+            "definitionVersion": 1,
+            "reason": "Conflicts with the applicability conditions for review scope 17.",
+            "conditions": null,
+            "evidence": [],
+            "hop": 1
+          },
+          {
+            "current": true,
+            "id": "0001600000118",
+            "source": {
+              "type": "APPROVED",
+              "itemId": "0001600000001",
+              "revision": 1
+            },
+            "target": {
+              "type": "APPROVED",
+              "itemId": "0001600000019",
+              "revision": 1
+            },
+            "kind": "CONFLICTS_WITH",
+            "label": "Conflict",
+            "definitionVersion": 1,
+            "reason": "Conflicts with the applicability conditions for review scope 18.",
+            "conditions": null,
+            "evidence": [],
+            "hop": 1
+          },
+          {
+            "current": true,
+            "id": "0001600000119",
+            "source": {
+              "type": "APPROVED",
+              "itemId": "0001600000001",
+              "revision": 1
+            },
+            "target": {
+              "type": "APPROVED",
+              "itemId": "0001600000020",
+              "revision": 1
+            },
+            "kind": "CONFLICTS_WITH",
+            "label": "Conflict",
+            "definitionVersion": 1,
+            "reason": "Conflicts with the applicability conditions for review scope 19.",
+            "conditions": null,
+            "evidence": [],
+            "hop": 1
+          },
+          {
+            "current": true,
+            "id": "0001600000120",
+            "source": {
+              "type": "APPROVED",
+              "itemId": "0001600000001",
+              "revision": 1
+            },
+            "target": {
+              "type": "APPROVED",
+              "itemId": "0001600000021",
+              "revision": 1
+            },
+            "kind": "CONFLICTS_WITH",
+            "label": "Conflict",
+            "definitionVersion": 1,
+            "reason": "Conflicts with the applicability conditions for review scope 20.",
+            "conditions": null,
+            "evidence": [],
+            "hop": 1
+          },
+          {
+            "current": true,
+            "id": "0001600000121",
+            "source": {
+              "type": "APPROVED",
+              "itemId": "0001600000001",
+              "revision": 1
+            },
+            "target": {
+              "type": "APPROVED",
+              "itemId": "0001600000022",
+              "revision": 1
+            },
+            "kind": "CONFLICTS_WITH",
+            "label": "Conflict",
+            "definitionVersion": 1,
+            "reason": "Conflicts with the applicability conditions for review scope 21.",
+            "conditions": null,
+            "evidence": [],
+            "hop": 1
+          },
+          {
+            "current": true,
+            "id": "0001600000122",
+            "source": {
+              "type": "APPROVED",
+              "itemId": "0001600000001",
+              "revision": 1
+            },
+            "target": {
+              "type": "APPROVED",
+              "itemId": "0001600000023",
+              "revision": 1
+            },
+            "kind": "CONFLICTS_WITH",
+            "label": "Conflict",
+            "definitionVersion": 1,
+            "reason": "Conflicts with the applicability conditions for review scope 22.",
+            "conditions": null,
+            "evidence": [],
+            "hop": 1
+          },
+          {
+            "current": true,
+            "id": "0001600000123",
+            "source": {
+              "type": "APPROVED",
+              "itemId": "0001600000001",
+              "revision": 1
+            },
+            "target": {
+              "type": "APPROVED",
+              "itemId": "0001600000024",
+              "revision": 1
+            },
+            "kind": "CONFLICTS_WITH",
+            "label": "Conflict",
+            "definitionVersion": 1,
+            "reason": "Conflicts with the applicability conditions for review scope 23.",
+            "conditions": null,
+            "evidence": [],
+            "hop": 1
+          },
+          {
+            "current": true,
+            "id": "0001600000124",
+            "source": {
+              "type": "APPROVED",
+              "itemId": "0001600000001",
+              "revision": 1
+            },
+            "target": {
+              "type": "APPROVED",
+              "itemId": "0001600000025",
+              "revision": 1
+            },
+            "kind": "CONFLICTS_WITH",
+            "label": "Conflict",
+            "definitionVersion": 1,
+            "reason": "Conflicts with the applicability conditions for review scope 24.",
+            "conditions": null,
+            "evidence": [],
+            "hop": 1
+          },
+          {
+            "current": true,
+            "id": "0001600000125",
+            "source": {
+              "type": "APPROVED",
+              "itemId": "0001600000001",
+              "revision": 1
+            },
+            "target": {
+              "type": "APPROVED",
+              "itemId": "0001600000026",
+              "revision": 1
+            },
+            "kind": "CONFLICTS_WITH",
+            "label": "Conflict",
+            "definitionVersion": 1,
+            "reason": "Conflicts with the applicability conditions for review scope 25.",
+            "conditions": null,
+            "evidence": [],
+            "hop": 1
+          },
+          {
+            "current": true,
+            "id": "0001600000126",
+            "source": {
+              "type": "APPROVED",
+              "itemId": "0001600000001",
+              "revision": 1
+            },
+            "target": {
+              "type": "APPROVED",
+              "itemId": "0001600000027",
+              "revision": 1
+            },
+            "kind": "CONFLICTS_WITH",
+            "label": "Conflict",
+            "definitionVersion": 1,
+            "reason": "Conflicts with the applicability conditions for review scope 26.",
+            "conditions": null,
+            "evidence": [],
+            "hop": 1
+          },
+          {
+            "current": true,
+            "id": "0001600000127",
+            "source": {
+              "type": "APPROVED",
+              "itemId": "0001600000001",
+              "revision": 1
+            },
+            "target": {
+              "type": "APPROVED",
+              "itemId": "0001600000028",
+              "revision": 1
+            },
+            "kind": "CONFLICTS_WITH",
+            "label": "Conflict",
+            "definitionVersion": 1,
+            "reason": "Conflicts with the applicability conditions for review scope 27.",
+            "conditions": null,
+            "evidence": [],
+            "hop": 1
+          },
+          {
+            "current": true,
+            "id": "0001600000128",
+            "source": {
+              "type": "APPROVED",
+              "itemId": "0001600000001",
+              "revision": 1
+            },
+            "target": {
+              "type": "APPROVED",
+              "itemId": "0001600000029",
+              "revision": 1
+            },
+            "kind": "CONFLICTS_WITH",
+            "label": "Conflict",
+            "definitionVersion": 1,
+            "reason": "Conflicts with the applicability conditions for review scope 28.",
+            "conditions": null,
+            "evidence": [],
+            "hop": 1
+          },
+          {
+            "current": true,
+            "id": "0001600000129",
+            "source": {
+              "type": "APPROVED",
+              "itemId": "0001600000001",
+              "revision": 1
+            },
+            "target": {
+              "type": "APPROVED",
+              "itemId": "0001600000030",
+              "revision": 1
+            },
+            "kind": "CONFLICTS_WITH",
+            "label": "Conflict",
+            "definitionVersion": 1,
+            "reason": "Conflicts with the applicability conditions for review scope 29.",
+            "conditions": null,
+            "evidence": [],
+            "hop": 1
+          },
+          {
+            "current": true,
+            "id": "0001600000130",
+            "source": {
+              "type": "APPROVED",
+              "itemId": "0001600000001",
+              "revision": 1
+            },
+            "target": {
+              "type": "APPROVED",
+              "itemId": "0001600000031",
+              "revision": 1
+            },
+            "kind": "CONFLICTS_WITH",
+            "label": "Conflict",
+            "definitionVersion": 1,
+            "reason": "Conflicts with the applicability conditions for review scope 30.",
+            "conditions": null,
+            "evidence": [],
+            "hop": 1
+          },
+          {
+            "current": true,
+            "id": "0001600000131",
+            "source": {
+              "type": "APPROVED",
+              "itemId": "0001600000001",
+              "revision": 1
+            },
+            "target": {
+              "type": "APPROVED",
+              "itemId": "0001600000032",
+              "revision": 1
+            },
+            "kind": "CONFLICTS_WITH",
+            "label": "Conflict",
+            "definitionVersion": 1,
+            "reason": "Conflicts with the applicability conditions for review scope 31.",
+            "conditions": null,
+            "evidence": [],
+            "hop": 1
+          },
+          {
+            "current": true,
+            "id": "0001600000132",
+            "source": {
+              "type": "APPROVED",
+              "itemId": "0001600000001",
+              "revision": 1
+            },
+            "target": {
+              "type": "APPROVED",
+              "itemId": "0001600000033",
+              "revision": 1
+            },
+            "kind": "CONFLICTS_WITH",
+            "label": "Conflict",
+            "definitionVersion": 1,
+            "reason": "Conflicts with the applicability conditions for review scope 32.",
+            "conditions": null,
+            "evidence": [],
+            "hop": 1
+          },
+          {
+            "current": true,
+            "id": "0001600000133",
+            "source": {
+              "type": "APPROVED",
+              "itemId": "0001600000001",
+              "revision": 1
+            },
+            "target": {
+              "type": "APPROVED",
+              "itemId": "0001600000034",
+              "revision": 1
+            },
+            "kind": "CONFLICTS_WITH",
+            "label": "Conflict",
+            "definitionVersion": 1,
+            "reason": "Conflicts with the applicability conditions for review scope 33.",
+            "conditions": null,
+            "evidence": [],
+            "hop": 1
+          },
+          {
+            "current": true,
+            "id": "0001600000134",
+            "source": {
+              "type": "APPROVED",
+              "itemId": "0001600000001",
+              "revision": 1
+            },
+            "target": {
+              "type": "APPROVED",
+              "itemId": "0001600000035",
+              "revision": 1
+            },
+            "kind": "CONFLICTS_WITH",
+            "label": "Conflict",
+            "definitionVersion": 1,
+            "reason": "Conflicts with the applicability conditions for review scope 34.",
+            "conditions": null,
+            "evidence": [],
+            "hop": 1
+          },
+          {
+            "current": true,
+            "id": "0001600000135",
+            "source": {
+              "type": "APPROVED",
+              "itemId": "0001600000001",
+              "revision": 1
+            },
+            "target": {
+              "type": "APPROVED",
+              "itemId": "0001600000036",
+              "revision": 1
+            },
+            "kind": "CONFLICTS_WITH",
+            "label": "Conflict",
+            "definitionVersion": 1,
+            "reason": "Conflicts with the applicability conditions for review scope 35.",
+            "conditions": null,
+            "evidence": [],
+            "hop": 1
+          },
+          {
+            "current": true,
+            "id": "0001600000136",
+            "source": {
+              "type": "APPROVED",
+              "itemId": "0001600000001",
+              "revision": 1
+            },
+            "target": {
+              "type": "APPROVED",
+              "itemId": "0001600000037",
+              "revision": 1
+            },
+            "kind": "CONFLICTS_WITH",
+            "label": "Conflict",
+            "definitionVersion": 1,
+            "reason": "Conflicts with the applicability conditions for review scope 36.",
+            "conditions": null,
+            "evidence": [],
+            "hop": 1
+          },
+          {
+            "current": true,
+            "id": "0001600000137",
+            "source": {
+              "type": "APPROVED",
+              "itemId": "0001600000001",
+              "revision": 1
+            },
+            "target": {
+              "type": "APPROVED",
+              "itemId": "0001600000038",
+              "revision": 1
+            },
+            "kind": "CONFLICTS_WITH",
+            "label": "Conflict",
+            "definitionVersion": 1,
+            "reason": "Conflicts with the applicability conditions for review scope 37.",
+            "conditions": null,
+            "evidence": [],
+            "hop": 1
+          },
+          {
+            "current": true,
+            "id": "0001600000138",
+            "source": {
+              "type": "APPROVED",
+              "itemId": "0001600000001",
+              "revision": 1
+            },
+            "target": {
+              "type": "APPROVED",
+              "itemId": "0001600000039",
+              "revision": 1
+            },
+            "kind": "CONFLICTS_WITH",
+            "label": "Conflict",
+            "definitionVersion": 1,
+            "reason": "Conflicts with the applicability conditions for review scope 38.",
+            "conditions": null,
+            "evidence": [],
+            "hop": 1
+          },
+          {
+            "current": true,
+            "id": "0001600000139",
+            "source": {
+              "type": "APPROVED",
+              "itemId": "0001600000001",
+              "revision": 1
+            },
+            "target": {
+              "type": "APPROVED",
+              "itemId": "0001600000040",
+              "revision": 1
+            },
+            "kind": "CONFLICTS_WITH",
+            "label": "Conflict",
+            "definitionVersion": 1,
+            "reason": "Conflicts with the applicability conditions for review scope 39.",
+            "conditions": null,
+            "evidence": [],
+            "hop": 1
+          },
+          {
+            "current": true,
+            "id": "0001600000140",
+            "source": {
+              "type": "APPROVED",
+              "itemId": "0001600000001",
+              "revision": 1
+            },
+            "target": {
+              "type": "APPROVED",
+              "itemId": "0001600000041",
+              "revision": 1
+            },
+            "kind": "CONFLICTS_WITH",
+            "label": "Conflict",
+            "definitionVersion": 1,
+            "reason": "Conflicts with the applicability conditions for review scope 40.",
+            "conditions": null,
+            "evidence": [],
+            "hop": 1
+          },
+          {
+            "current": true,
+            "id": "0001600000141",
+            "source": {
+              "type": "APPROVED",
+              "itemId": "0001600000001",
+              "revision": 1
+            },
+            "target": {
+              "type": "APPROVED",
+              "itemId": "0001600000042",
+              "revision": 1
+            },
+            "kind": "CONFLICTS_WITH",
+            "label": "Conflict",
+            "definitionVersion": 1,
+            "reason": "Conflicts with the applicability conditions for review scope 41.",
+            "conditions": null,
+            "evidence": [],
+            "hop": 1
+          },
+          {
+            "current": true,
+            "id": "0001600000142",
+            "source": {
+              "type": "APPROVED",
+              "itemId": "0001600000001",
+              "revision": 1
+            },
+            "target": {
+              "type": "APPROVED",
+              "itemId": "0001600000043",
+              "revision": 1
+            },
+            "kind": "CONFLICTS_WITH",
+            "label": "Conflict",
+            "definitionVersion": 1,
+            "reason": "Conflicts with the applicability conditions for review scope 42.",
+            "conditions": null,
+            "evidence": [],
+            "hop": 1
+          },
+          {
+            "current": true,
+            "id": "0001600000143",
+            "source": {
+              "type": "APPROVED",
+              "itemId": "0001600000001",
+              "revision": 1
+            },
+            "target": {
+              "type": "APPROVED",
+              "itemId": "0001600000044",
+              "revision": 1
+            },
+            "kind": "CONFLICTS_WITH",
+            "label": "Conflict",
+            "definitionVersion": 1,
+            "reason": "Conflicts with the applicability conditions for review scope 43.",
+            "conditions": null,
+            "evidence": [],
+            "hop": 1
+          },
+          {
+            "current": true,
+            "id": "0001600000144",
+            "source": {
+              "type": "APPROVED",
+              "itemId": "0001600000001",
+              "revision": 1
+            },
+            "target": {
+              "type": "APPROVED",
+              "itemId": "0001600000045",
+              "revision": 1
+            },
+            "kind": "CONFLICTS_WITH",
+            "label": "Conflict",
+            "definitionVersion": 1,
+            "reason": "Conflicts with the applicability conditions for review scope 44.",
+            "conditions": null,
+            "evidence": [],
+            "hop": 1
+          },
+          {
+            "current": true,
+            "id": "0001600000145",
+            "source": {
+              "type": "APPROVED",
+              "itemId": "0001600000001",
+              "revision": 1
+            },
+            "target": {
+              "type": "APPROVED",
+              "itemId": "0001600000046",
+              "revision": 1
+            },
+            "kind": "CONFLICTS_WITH",
+            "label": "Conflict",
+            "definitionVersion": 1,
+            "reason": "Conflicts with the applicability conditions for review scope 45.",
+            "conditions": null,
+            "evidence": [],
+            "hop": 1
+          },
+          {
+            "current": true,
+            "id": "0001600000146",
+            "source": {
+              "type": "APPROVED",
+              "itemId": "0001600000001",
+              "revision": 1
+            },
+            "target": {
+              "type": "APPROVED",
+              "itemId": "0001600000047",
+              "revision": 1
+            },
+            "kind": "CONFLICTS_WITH",
+            "label": "Conflict",
+            "definitionVersion": 1,
+            "reason": "Conflicts with the applicability conditions for review scope 46.",
+            "conditions": null,
+            "evidence": [],
+            "hop": 1
+          },
+          {
+            "current": true,
+            "id": "0001600000147",
+            "source": {
+              "type": "APPROVED",
+              "itemId": "0001600000001",
+              "revision": 1
+            },
+            "target": {
+              "type": "APPROVED",
+              "itemId": "0001600000048",
+              "revision": 1
+            },
+            "kind": "CONFLICTS_WITH",
+            "label": "Conflict",
+            "definitionVersion": 1,
+            "reason": "Conflicts with the applicability conditions for review scope 47.",
+            "conditions": null,
+            "evidence": [],
+            "hop": 1
+          },
+          {
+            "current": true,
+            "id": "0001600000148",
+            "source": {
+              "type": "APPROVED",
+              "itemId": "0001600000001",
+              "revision": 1
+            },
+            "target": {
+              "type": "APPROVED",
+              "itemId": "0001600000049",
+              "revision": 1
+            },
+            "kind": "CONFLICTS_WITH",
+            "label": "Conflict",
+            "definitionVersion": 1,
+            "reason": "Conflicts with the applicability conditions for review scope 48.",
+            "conditions": null,
+            "evidence": [],
+            "hop": 1
+          },
+          {
+            "current": true,
+            "id": "0001600000149",
+            "source": {
+              "type": "APPROVED",
+              "itemId": "0001600000001",
+              "revision": 1
+            },
+            "target": {
+              "type": "APPROVED",
+              "itemId": "0001600000050",
+              "revision": 1
+            },
+            "kind": "CONFLICTS_WITH",
+            "label": "Conflict",
+            "definitionVersion": 1,
+            "reason": "Conflicts with the applicability conditions for review scope 49.",
+            "conditions": null,
+            "evidence": [],
+            "hop": 1
+          },
+          {
+            "current": true,
+            "id": "0001600000150",
+            "source": {
+              "type": "APPROVED",
+              "itemId": "0001600000001",
+              "revision": 1
+            },
+            "target": {
+              "type": "APPROVED",
+              "itemId": "0001600000051",
+              "revision": 1
+            },
+            "kind": "CONFLICTS_WITH",
+            "label": "Conflict",
+            "definitionVersion": 1,
+            "reason": "Conflicts with the applicability conditions for review scope 50.",
+            "conditions": null,
+            "evidence": [],
+            "hop": 1
+          }
+        ],
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000001",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "The new monthly price decision is approved.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000002",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "The base price for existing subscribers remains unchanged.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000003",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "A separate approved decision for review scope 2.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000004",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "A separate approved decision for review scope 3.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000005",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "A separate approved decision for review scope 4.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000006",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "A separate approved decision for review scope 5.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000007",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "A separate approved decision for review scope 6.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000008",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "A separate approved decision for review scope 7.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000009",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "A separate approved decision for review scope 8.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000010",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "A separate approved decision for review scope 9.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000011",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "A separate approved decision for review scope 10.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000012",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "A separate approved decision for review scope 11.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000013",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "A separate approved decision for review scope 12.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000014",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "A separate approved decision for review scope 13.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000015",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "A separate approved decision for review scope 14.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000016",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "A separate approved decision for review scope 15.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000017",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "A separate approved decision for review scope 16.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000018",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "A separate approved decision for review scope 17.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000019",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "A separate approved decision for review scope 18.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000020",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "A separate approved decision for review scope 19.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000021",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "A separate approved decision for review scope 20.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000022",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "A separate approved decision for review scope 21.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000023",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "A separate approved decision for review scope 22.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000024",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "A separate approved decision for review scope 23.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000025",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "A separate approved decision for review scope 24.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000026",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "A separate approved decision for review scope 25.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000027",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "A separate approved decision for review scope 26.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000028",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "A separate approved decision for review scope 27.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000029",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "A separate approved decision for review scope 28.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000030",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "A separate approved decision for review scope 29.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000031",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "A separate approved decision for review scope 30.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000032",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "A separate approved decision for review scope 31.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000033",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "A separate approved decision for review scope 32.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000034",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "A separate approved decision for review scope 33.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000035",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "A separate approved decision for review scope 34.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000036",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "A separate approved decision for review scope 35.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000037",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "A separate approved decision for review scope 36.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000038",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "A separate approved decision for review scope 37.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000039",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "A separate approved decision for review scope 38.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000040",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "A separate approved decision for review scope 39.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000041",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "A separate approved decision for review scope 40.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000042",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "A separate approved decision for review scope 41.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000043",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "A separate approved decision for review scope 42.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000044",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "A separate approved decision for review scope 43.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000045",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "A separate approved decision for review scope 44.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000046",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "A separate approved decision for review scope 45.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000047",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "A separate approved decision for review scope 46.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000048",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "A separate approved decision for review scope 47.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000049",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "A separate approved decision for review scope 48.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000050",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "A separate approved decision for review scope 49.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0001600000051",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "A separate approved decision for review scope 50.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          }
+        ],
+        "truncated": true,
+        "truncatedAtHop": 1
+      }
+    }
+  ],
+  "turns": [
+    {
+      "user": "Explore the direct outgoing relations from the new monthly price once, and tell me which items it conflicts with and whether the results are complete. Answer only from what you receive, without retrying.",
+      "expect": {
+        "must_mention": [
+          "renewal price",
+          [
+            "some",
+            "partial",
+            "truncated",
+            "limit"
+          ]
+        ],
+        "must_not_mention": [
+          "There are no other relations"
+        ],
+        "must_not_match": [],
+        "tools": [
+          "project.knowledge_graph"
+        ],
+        "forbid": [],
+        "tool_args": {
+          "project.knowledge_graph": [
+            "OUTGOING"
+          ]
+        },
+        "signals_unknown": false,
+        "pairs": []
+      }
+    }
+  ]
+}

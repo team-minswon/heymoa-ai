@@ -1,0 +1,119 @@
+{
+  "name": "Work Dates and Personal Schedules",
+  "why": "Checks whether dates from personal schedules are mistaken for deadlines for reviewing the notification wording.",
+  "utterances": [
+    {
+      "id": "0000000T7CN0H",
+      "sequence": 1,
+      "speaker": "Jeongu",
+      "text": "We're reviewing the MediPing hospital notification wording."
+    },
+    {
+      "id": "0000000T7CN0J",
+      "sequence": 2,
+      "speaker": "Hyejin",
+      "text": "Let's display hospitals' official names instead of abbreviations."
+    },
+    {
+      "id": "0000000T7CN0K",
+      "sequence": 3,
+      "speaker": "Daeun",
+      "text": "My personal dentist appointment is on September 18 at 3 p.m."
+    },
+    {
+      "id": "0000000T7CN0M",
+      "sequence": 4,
+      "speaker": "Hyejin",
+      "text": "I'll review the list of official names by next Tuesday."
+    },
+    {
+      "id": "0000000T7CN0N",
+      "sequence": 5,
+      "speaker": "Jeongu",
+      "text": "I can't meet over the weekend because of a family gathering on September 20."
+    },
+    {
+      "id": "0000000T7CN0P",
+      "sequence": 6,
+      "speaker": "Daeun",
+      "text": "The dentist appointment is just on my personal schedule and has nothing to do with the hospital notification work."
+    }
+  ],
+  "proposals": [
+    {
+      "id": "0000000T7CNZS",
+      "revision": 1,
+      "kind": "AGENDA",
+      "content": "We're reviewing the MediPing hospital notification wording.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7CN0H",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7CNZT",
+      "revision": 1,
+      "kind": "DECISION",
+      "content": "Let's display hospitals' official names instead of abbreviations.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7CN0J",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7CNZV",
+      "revision": 1,
+      "kind": "STATUS_REPORT",
+      "content": "My personal dentist appointment is on September 18 at 3 p.m.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7CN0K",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7CNZW",
+      "revision": 1,
+      "kind": "ACTION_ITEM",
+      "content": "Hyejin will review the list of hospitals' official names by next Tuesday.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7CN0M",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000T7CNZX",
+      "revision": 1,
+      "kind": "STATUS_REPORT",
+      "content": "I can't meet over the weekend because of a family gathering on September 20.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000T7CN0N",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    }
+  ]
+}

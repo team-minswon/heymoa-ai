@@ -1,0 +1,89 @@
+{
+  "name": "Pricing Effective Date Agenda",
+  "why": "Checks whether the direction of agenda affiliation is reversed or a separate hiring question is attached to the pricing agenda.",
+  "utterances": [
+    {
+      "id": "0000000HQFS91",
+      "sequence": 1,
+      "speaker": "Jiwon",
+      "text": "Today's agenda is when Pro pricing takes effect."
+    },
+    {
+      "id": "0000000HQFS92",
+      "sequence": 2,
+      "speaker": "Minhyeong",
+      "text": "The conclusion on this agenda is that the new price applies to existing subscribers starting with their next renewal."
+    },
+    {
+      "id": "0000000HQFS93",
+      "sequence": 3,
+      "speaker": "Minhyeong",
+      "text": "Separate question: has the backend interviewer been selected?"
+    },
+    {
+      "id": "0000000HQFS94",
+      "sequence": 4,
+      "speaker": "Jiwon",
+      "text": "You'll have to ask HR about that. It has nothing to do with pricing."
+    },
+    {
+      "id": "0000000HQFS95",
+      "sequence": 5,
+      "speaker": "Minhyeong",
+      "text": "We're not changing the price for periods already paid for, right?"
+    },
+    {
+      "id": "0000000HQFS96",
+      "sequence": 6,
+      "speaker": "Jiwon",
+      "text": "Yes, starting with the next renewal."
+    }
+  ],
+  "proposals": [
+    {
+      "id": "0000000HQFT89",
+      "revision": 1,
+      "kind": "AGENDA",
+      "content": "Decide when Pro pricing takes effect.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQFS91",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000HQFT8A",
+      "revision": 1,
+      "kind": "DECISION",
+      "content": "The new price applies to existing subscribers starting with their next renewal.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQFS92",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000HQFT8B",
+      "revision": 1,
+      "kind": "QUESTION",
+      "content": "It is uncertain whether the backend interviewer has been selected.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQFS93",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    }
+  ]
+}

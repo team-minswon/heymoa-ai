@@ -1,0 +1,71 @@
+{
+  "name": "Approved decisions for the selected project",
+  "why": "The list of approved decisions for the selected project is already provided before the turn. The assistant should not call the list tool again.",
+  "profile": "workspace",
+  "coverage": [
+    "direct-answer"
+  ],
+  "projectIds": [
+    "0000000009001"
+  ],
+  "workspace_notes": [],
+  "note_bodies": {},
+  "search_hits": [],
+  "knowledge": [
+    {
+      "projectId": "0000000009001",
+      "path": "items",
+      "query": {},
+      "data": {
+        "approvalVersion": 7,
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000001",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "The Orbit monthly option will remain.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000000000002",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "The cap on Orbit's annual discount is 12%.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": []
+          }
+        ],
+        "hasMore": false,
+        "nextAfterId": null
+      }
+    }
+  ],
+  "turns": [
+    {
+      "user": "Could you show me the list of decisions currently approved for Orbit?",
+      "expect": {
+        "must_mention": [
+          "monthly option",
+          "12%"
+        ],
+        "forbid": [
+          "project.knowledge_list",
+          "transcripts.search"
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,133 @@
+{
+  "coverage": [
+    "power-paired-correctness",
+    "issue",
+    "retract",
+    "numeric-boundary",
+    "multi-batch"
+  ],
+  "events": [
+    {
+      "at_sequence": 2,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 2
+        }
+      ],
+      "kind": "ISSUE",
+      "must_mention": [
+        "notification dispatch shift handover",
+        "6 items",
+        "unprocessed"
+      ],
+      "must_not_mention": [],
+      "operation": "CREATE",
+      "proposal_id": "0000000000088"
+    },
+    {
+      "at_sequence": 3,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 3
+        }
+      ],
+      "kind": "DECISION",
+      "must_mention": [
+        "notification dispatch shift handover",
+        "87%",
+        "at least"
+      ],
+      "must_not_mention": [
+        "86%"
+      ],
+      "operation": "CREATE",
+      "proposal_id": "0000000000883"
+    },
+    {
+      "at_sequence": 4,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 4
+        },
+        {
+          "role": "REFERENCES",
+          "sequence": 3
+        }
+      ],
+      "kind": "DECISION",
+      "must_mention": [
+        "notification dispatch shift handover",
+        "87%",
+        "at least"
+      ],
+      "must_not_mention": [
+        "86%"
+      ],
+      "operation": "REAFFIRM",
+      "proposal_id": "0000000000883"
+    },
+    {
+      "at_sequence": 11,
+      "citations": [
+        {
+          "role": "RETRACTS",
+          "sequence": 11
+        },
+        {
+          "role": "REFERENCES",
+          "sequence": 2
+        }
+      ],
+      "kind": "ISSUE",
+      "must_mention": [
+        "notification dispatch shift handover",
+        "6 items",
+        "unprocessed"
+      ],
+      "must_not_mention": [],
+      "operation": "RETRACT",
+      "proposal_id": "0000000000088"
+    }
+  ],
+  "final": [
+    {
+      "close_reason": "RETRACTED",
+      "kind": "ISSUE",
+      "must_mention": [
+        "notification dispatch shift handover",
+        "6 items",
+        "unprocessed"
+      ],
+      "must_not_mention": [],
+      "proposal_id": "0000000000088",
+      "status": "CLOSED"
+    },
+    {
+      "close_reason": null,
+      "kind": "DECISION",
+      "must_mention": [
+        "notification dispatch shift handover",
+        "87%",
+        "at least"
+      ],
+      "must_not_mention": [
+        "86%"
+      ],
+      "proposal_id": "0000000000883",
+      "status": "OPEN"
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 1,
+      "reject_unexpected": true,
+      "rule": "Do not turn surrounding agenda items into propositions or transfer the subject, figures, or status to another proposition.",
+      "to_sequence": 11
+    }
+  ],
+  "session_id": "syn-power-088",
+  "why": "In the numeric-boundary context, this measures independent paired correctness for RETRACT and ISSUE."
+}

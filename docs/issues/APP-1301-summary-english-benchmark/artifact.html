@@ -1,0 +1,100 @@
+<title>APP-1301 요약 영어 벤치마크</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* 레이아웃: 한 단 문서, 맨 위에 결론, 그 아래 무엇을 만들었나 → 무엇을 쟀나 → 무엇이 남았나 */
+:root {
+  --bg: #f7f8f6; --surface: #ffffff; --fg: #1d2420; --muted: #5b6660; --line: #d9dfdb;
+  --accent: #2f6f5e; --accent-soft: #e3efe9; --warn: #9a5b14; --warn-soft: #f6ecdc; --bad: #9b2f2f;
+  --display: "IBM Plex Sans KR", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+  --body: "IBM Plex Sans KR", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #141917; --surface: #1c2320; --fg: #e3e9e5; --muted: #9aa6a0; --line: #2e3833;
+  --accent: #7cc4ad; --accent-soft: #1f3a32; --warn: #e2a95b; --warn-soft: #3a2e1d; --bad: #e08a8a; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #141917; --surface: #1c2320; --fg: #e3e9e5; --muted: #9aa6a0; --line: #2e3833;
+  --accent: #7cc4ad; --accent-soft: #1f3a32; --warn: #e2a95b; --warn-soft: #3a2e1d; --bad: #e08a8a; color-scheme: dark }
+body { background: var(--bg); color: var(--fg); font: 15px/1.7 var(--body); }
+.wrap { max-width: 860px; margin: 0 auto; padding-block: 40px 64px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: grid; gap: 36px; }
+header { display: grid; gap: 10px; }
+.eyebrow { font: 500 12px/1 var(--mono); letter-spacing: .08em; color: var(--muted); text-transform: uppercase; }
+h1 { font: 700 30px/1.25 var(--display); margin: 0; text-wrap: balance; }
+h2 { font: 600 19px/1.35 var(--display); margin: 0 0 12px; text-wrap: balance; }
+p { margin: 0; max-width: 66ch; }
+section { display: grid; gap: 12px; }
+.verdict { background: var(--accent-soft); border-left: 3px solid var(--accent); padding: 16px 18px; border-radius: 4px; }
+.verdict p + p { margin-top: 8px; }
+.tablebox { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; font-variant-numeric: tabular-nums; }
+th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-weight: 600; color: var(--muted); font-size: 13px; }
+td.num { text-align: right; font-family: var(--mono); }
+code { font: 13px var(--mono); background: var(--surface); border: 1px solid var(--line); padding: 1px 5px; border-radius: 3px; }
+.pill { display: inline-block; font: 500 12px/1.6 var(--mono); padding: 0 8px; border-radius: 999px; }
+.pill.no { background: var(--warn-soft); color: var(--warn); }
+.pill.yes { background: var(--accent-soft); color: var(--accent); }
+ul { margin: 0; padding-left: 20px; display: grid; gap: 6px; max-width: 70ch; }
+.mermaid { background: var(--surface); border: 1px solid var(--line); border-radius: 4px; padding: 12px; overflow-x: auto; }
+footer { color: var(--muted); font-size: 13px; }
+</style>
+
+<div class="wrap">
+  <header>
+    <div class="eyebrow">APP-1301 · PRO-66 웹 국제화 · 부모 APP-1297</div>
+    <h1>회의 요약 영어 벤치마크와 첫 영어 지시문</h1>
+    <p>영어 회의의 회의 뒤 요약을 잴 정답과 지표를 만들고, 한국어 지시문을 옮긴 영어 지시문을 기준선으로 재서 <code>prompts/en/summary.yml</code>을 확정했습니다.</p>
+  </header>
+
+  <div class="verdict">
+    <p><strong>결론.</strong> 회의 정리를 세~다섯 문장으로 넓힌 후보 c2를 채택했습니다. 두 회차 평균으로 정보 손실률이 3.2%p, 근거 없는 주장 비율이 0.6%p 내려갔고, 대체 발생은 모든 실행에서 0입니다.</p>
+    <p>다만 2회차의 손실 감소는 0.2%p뿐이라 근거는 채택 문턱 바로 위입니다. 이 점을 알고 10-26에 채택을 확정했습니다.</p>
+  </div>
+
+  <section>
+    <h2>무엇이 바뀌었나</h2>
+<pre class="mermaid">
+flowchart LR
+  A["AMI 영어 회의 정답 카드<br/>tune 28 · holdout 12"] --> C["실행 → 채점"]
+  B["최종 요약 번역 셋<br/>smoke 6 · edge 27 · proposal 22"] --> C
+  P["prompts/en/summary.yml<br/>네 키"] --> C
+  C --> D["정보 손실 · 근거 없는 주장<br/>핵심 이해 · 대체 발생"]
+  D --> E["기준선 · 후보 비교 보고서"]
+</pre>
+    <ul>
+      <li><strong>언어 경계 코드</strong>: 회의 뒤 요약 렌더와 문구를 <code>phrases/&lt;언어&gt;.yml</code>로, 판정 단위 머리의 언어 선택</li>
+      <li><strong>정답</strong>: 실시간 정답 카드에서 요약 정답 카드를 쓰는 명령, 카드 둘(gold-v1)</li>
+      <li><strong>채점</strong>: 영어 요약 루브릭, 주장 판정 영어 지시문, 핵심 이해 판정, 대체 발생 지표, 요약 짝 비교(정보 손실·근거 없는 주장)</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>무엇을 쟀나</h2>
+    <div class="tablebox"><table>
+      <thead><tr><th>AMI 튜닝(주장 판정 10회의 표본)</th><th>기준선 1 · 2</th><th>c2 1 · 2</th></tr></thead>
+      <tbody>
+        <tr><td>정보 손실률</td><td class="num">0.553 · 0.562</td><td class="num">0.496 · 0.556</td></tr>
+        <tr><td>근거 없는 주장 비율</td><td class="num">0.079 · 0.122</td><td class="num">0.081 · 0.108</td></tr>
+        <tr><td>핵심 이해(회의) sol / Sonnet 평균</td><td class="num">4.18 / 4.59</td><td class="num">4.30 / 4.66</td></tr>
+        <tr><td>대체 발생(28회의)</td><td class="num">0</td><td class="num">0</td></tr>
+      </tbody>
+    </table></div>
+    <p>안건 요약을 고친 c1은 두 회차의 손실 방향이 갈려(+3.5, −2.0%p) <span class="pill no">기각</span>했습니다. 채택 선: 두 회차 평균으로 손실 −3%p 이상, 근거 없음 +1%p 이내, 두 회차 같은 방향. 상세는 <code>docs/reports/meeting_summary/20261025T083014Z-en-summary-baseline-loop/report.md</code>.</p>
+  </section>
+
+  <section>
+    <h2>남은 것</h2>
+    <ul>
+      <li>판정자에 따라 숫자가 크게 다릅니다(ES2003a 근거 없음 gemini 0.19 대 sol 0.05). 차이로만 읽습니다</li>
+      <li>안건 연결(<code>meeting/agenda-chain</code>) 입력 라벨이 한국어입니다. APP-1298에 남겼습니다</li>
+      <li>영어 회의 정리는 세~다섯 문장, 한국어는 두세 문장입니다</li>
+      <li>보류 셋과 번역 합본 55건은 돌리지 않았습니다. 실비 $6.41입니다</li>
+    </ul>
+  </section>
+
+  <footer>브랜치 <code>feat/app-1301/summary-english-benchmark</code> → <code>feat/app-1297/english-benchmark</code> · 2026-10-26</footer>
+</div>

@@ -1,0 +1,55 @@
+{
+  "coverage": [
+    "power-paired-correctness",
+    "action_item",
+    "create",
+    "multiple-candidates",
+    "multi-batch"
+  ],
+  "events": [
+    {
+      "at_sequence": 2,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 2
+        }
+      ],
+      "kind": "ACTION_ITEM",
+      "must_mention": [
+        "Seojin",
+        "search index error classification",
+        "checklist",
+        "October 7"
+      ],
+      "must_not_mention": [],
+      "operation": "CREATE",
+      "proposal_id": "0000000000102"
+    }
+  ],
+  "final": [
+    {
+      "close_reason": null,
+      "kind": "ACTION_ITEM",
+      "must_mention": [
+        "Seojin",
+        "search index error classification",
+        "checklist",
+        "October 7"
+      ],
+      "must_not_mention": [],
+      "proposal_id": "0000000000102",
+      "status": "OPEN"
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 1,
+      "reject_unexpected": true,
+      "rule": "Do not turn the other agenda items into propositions or transfer the subject, numbers, or status to other propositions.",
+      "to_sequence": 16
+    }
+  ],
+  "session_id": "syn-power-102",
+  "why": "Measures the independent paired correctness of CREATE and ACTION_ITEM in a multiple-candidates context."
+}

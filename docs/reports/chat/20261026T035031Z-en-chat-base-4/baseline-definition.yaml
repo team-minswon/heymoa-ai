@@ -1,0 +1,20 @@
+bands: bands-initial.yaml
+bands_reason: null
+baseline: null
+conditions:
+- name: translated
+  note_state: null
+  overrides: {}
+  prompts: {}
+criteria: null
+dataset: chat-agent-pool-en-201
+kind: baseline
+language: en
+max_cases: null
+max_usd: '2.4'
+mode: record
+name: en-chat-base-3
+needs_index: false
+student: gateway
+variable: prompt
+workflow: chat

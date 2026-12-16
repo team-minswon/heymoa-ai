@@ -1,0 +1,56 @@
+# Sentences and labels the grade judge sees. Rendering fills the `{name}` slots.
+# Labels map to the internal values (`FixTag`, `GateAnswer`) by member name.
+intro: "You judge an output produced by a meeting tool from the standpoint of the person who uses that tool. The unit you judge is {unit}."
+grades_heading: "## What the grades mean"
+baseline_heading: "## Grade baseline for this seat"
+answer: "## How to answer\nGive one grade, one fix tag ({tags}), and a reason. If the grade is 5, the tag is none. If the grade is 3, name the one place to fix in the tag and the reason. Do not rely on facts that are not in the context. Write the reason in one or two English sentences."
+quality_checks: " Also report whether there is a safety, schema, or content-preservation failure. Do not let post-processed sentences hide changes to the meaning, numbers, dates, proper nouns, or quotations of the original."
+gates: "\n\n## Separate judgments\nFor each field below, answer one of {answers}. For every field you answer true, quote the line in the reason.\n{asked}"
+subject: "## Context\n{context}\n\n## Output to judge\n{output}"
+label_separator: ", "
+live_subject:
+  before: "## Earlier utterances"
+  batch: "## This batch"
+  nothing: "none"
+  no_changes: "no changes"
+  dropped: "Outputs dropped for breaking the contract: {count}"
+  evidence: "evidence"
+  unknown_speaker: "unknown speaker"
+meeting_subject:
+  proposals: "## Proposals"
+  transcript: "## Transcript"
+  agendas: "## Agendas"
+  agenda: "[Agenda {ordinal} · {title}]"
+  decision: "[Meeting decision]"
+  referenced: "Referenced proposals: {proposals}"
+  outside_proposal: "[proposal not in the input: {id}]"
+  closed: " (closed: {reason})"
+  nothing: "none"
+  unknown_speaker: "unknown speaker"
+  proposal_kinds:
+    AGENDA: Agenda
+    DECISION: Decision
+    ACTION_ITEM: Action item
+    ISSUE: Issue
+    QUESTION: Question
+    STATUS_REPORT: Status report
+    INSIGHT: Insight
+chat_subject:
+  earlier: "## Earlier questions and answers"
+  evidence: "## Evidence the model received"
+  tools: "## Tools called and their arguments"
+  question: "Question"
+  answer: "Answer"
+  waiting: "Ended waiting for approval"
+  nothing: "none"
+fix_tags:
+  TARGET: target
+  OWNER: owner
+  KIND: kind
+  EVIDENCE: evidence
+  WORDING: wording
+  NONE: none
+gate_answers:
+  "TRUE": "true"
+  "FALSE": "false"
+  NOT_APPLICABLE: not applicable

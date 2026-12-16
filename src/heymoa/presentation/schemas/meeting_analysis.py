@@ -9,6 +9,7 @@ from heymoa.application.dto.meeting_analysis.result import AnalysisRegion
 from heymoa.application.dto.project_knowledge import KnowledgeReaderDto
 from heymoa.application.identifiers.tsid import parse_tsid
 from heymoa.application.policies.callback import CallbackTarget, TrustedOrigins
+from heymoa.domain.value_objects.language import Language
 from heymoa.presentation.schemas.base import Wire
 from heymoa.presentation.schemas.meeting_input import MeetingInputBody, MeetingTsid
 
@@ -36,6 +37,7 @@ class CreateMeetingAnalysisRequest(Wire):
     workspace_id: MeetingTsid
     requested_by: MeetingTsid
     inputs: MeetingInputBody
+    language: Language = Language.KO
 
     @model_validator(mode="before")
     @classmethod
@@ -79,6 +81,7 @@ class CreateMeetingAnalysisRequest(Wire):
             frozenset(self.requested_regions),
             callback,
             KnowledgeReaderDto(parse_tsid(self.workspace_id), parse_tsid(self.requested_by)),
+            language=self.language,
         )
 
     def trusted_request(self, origins: TrustedOrigins) -> MeetingAnalysisRequestDto:

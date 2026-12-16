@@ -11,14 +11,14 @@ from heymoa.application.services.meeting_analysis.agenda.agenda_summary import (
     build_section,
 )
 from heymoa.application.services.meeting_analysis.agenda.agendas import build_agendas
-from heymoa.domain.value_objects.proposal import ProposalKind, ProposalStatus
+from heymoa.domain.value_objects.proposals.proposal import ProposalKind, ProposalStatus
 from heymoa.infrastructure.policies.loading import load_policies
 
 
 def _overview(meeting: MeetingInputDto) -> tuple[tuple[str, ...], tuple[str, ...]]:
     policy = load_policies().meeting_analysis.agenda_summary
     agendas = build_agendas(ProposalTimeline.of(meeting), policy)
-    inputs = build_overview_input(meeting, (build_fallback_section(agendas, 1),))
+    inputs = build_overview_input(meeting, (build_fallback_section(agendas, 1, "안건 1"),))
     agenda = inputs.agendas[0]
     return tuple(p.content for p in agenda.decisions), tuple(p.content for p in agenda.open_items)
 

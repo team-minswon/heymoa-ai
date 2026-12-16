@@ -15,7 +15,7 @@ from benchmarks.meeting_links.data import Meeting
 __all__ = ["GRADES", "judge_links"]
 
 GRADES = ("꼭 봐야 함", "쓸모 있는 맥락", "잡음", "틀림")
-_FATES = ("대체", "취소", "완료", "해결", "승계", "의존", "보강", "재언급", "연결 없음")
+_FATES = ("대체", "취소", "충돌", "완료", "해결", "승계", "의존", "보강", "재언급", "연결 없음")
 
 
 def _judge_prompt() -> str:

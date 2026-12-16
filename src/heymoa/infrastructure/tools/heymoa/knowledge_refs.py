@@ -8,11 +8,11 @@ from pydantic import ValidationError
 
 from heymoa.application.services.chat.chat_references import ChatReferences, KnowledgeHandle
 from heymoa.infrastructure.server.agent_api import AgentApiError, AgentApiFailure
-from heymoa.infrastructure.server.schemas.knowledge_queries import (
+from heymoa.infrastructure.server.schemas.knowledge.project_knowledge import KnowledgeReferenceBody
+from heymoa.infrastructure.server.schemas.knowledge.queries import (
     KnowledgeQueryItemsBody,
     KnowledgeQuerySourceBody,
 )
-from heymoa.infrastructure.server.schemas.project_knowledge import KnowledgeReferenceBody
 from heymoa.infrastructure.tools.heymoa.args import TSID
 from heymoa.infrastructure.tools.spec import to_one_line
 

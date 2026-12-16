@@ -18,7 +18,7 @@ _PAID_MODES = frozenset({"record", "live"})
 
 _DECLARED_FIELDS = {
     Variable.PROMPT: frozenset({"prompt_hashes", "prompt_sources"}),
-    Variable.MODEL: frozenset({"policy_hashes", "call_sites", "served"}),
+    Variable.MODEL: frozenset({"policy_hashes", "call_sites", "served", "student"}),
     Variable.INPUT: frozenset({"policy_hashes"}),
     Variable.BUDGET: frozenset({"policy_hashes"}),
     Variable.STRUCTURE: frozenset({"policy_hashes"}),
@@ -103,6 +103,8 @@ def align_records(
     declared = _DECLARED_FIELDS[Variable(candidate.variable)] | {_BRANCH_FIELD}
     pairs = {
         "code_rev": (baseline.code_rev, candidate.code_rev),
+        "language": (baseline.language, candidate.language),
+        "student": (baseline.student, candidate.student),
         "policy_hashes": (
             _distinct(baseline.policy_hashes.values()),
             _distinct(candidate.policy_hashes.values()),

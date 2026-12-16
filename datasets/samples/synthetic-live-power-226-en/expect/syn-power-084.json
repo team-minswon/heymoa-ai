@@ -1,0 +1,83 @@
+{
+  "coverage": [
+    "power-paired-correctness",
+    "status_report",
+    "update",
+    "late-correction",
+    "multi-batch"
+  ],
+  "events": [
+    {
+      "at_sequence": 2,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 2
+        }
+      ],
+      "kind": "STATUS_REPORT",
+      "must_mention": [
+        "inventory replenishment shift handover",
+        "77%",
+        "completion rate"
+      ],
+      "must_not_mention": [],
+      "operation": "CREATE",
+      "proposal_id": "0000000000084"
+    },
+    {
+      "at_sequence": 11,
+      "citations": [
+        {
+          "role": "CONDITIONS",
+          "sequence": 11
+        },
+        {
+          "role": "REFERENCES",
+          "sequence": 2
+        }
+      ],
+      "kind": "STATUS_REPORT",
+      "must_mention": [
+        "inventory replenishment shift handover",
+        "77%",
+        "completion rate",
+        "inventory replenishment shift handover",
+        "mark it as a provisional figure only if the completion-rate tally is delayed"
+      ],
+      "must_not_mention": [
+        "October 23"
+      ],
+      "operation": "AMEND",
+      "proposal_id": "0000000000084"
+    }
+  ],
+  "final": [
+    {
+      "close_reason": null,
+      "kind": "STATUS_REPORT",
+      "must_mention": [
+        "inventory replenishment shift handover",
+        "77%",
+        "completion rate",
+        "inventory replenishment shift handover",
+        "mark it as a provisional figure only if the completion-rate tally is delayed"
+      ],
+      "must_not_mention": [
+        "October 23"
+      ],
+      "proposal_id": "0000000000084",
+      "status": "OPEN"
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 1,
+      "reject_unexpected": true,
+      "rule": "Do not turn peripheral agenda items into propositions or transfer the subject, figure, or status to another proposition.",
+      "to_sequence": 11
+    }
+  ],
+  "session_id": "syn-power-084",
+  "why": "Measures independent paired correctness for UPDATE and STATUS_REPORT in a late-correction context."
+}

@@ -1,0 +1,77 @@
+{
+  "coverage": [
+    "power-paired-correctness",
+    "status_report",
+    "retract",
+    "late-correction",
+    "multi-batch"
+  ],
+  "events": [
+    {
+      "at_sequence": 2,
+      "citations": [
+        {
+          "role": "SUPPORTS",
+          "sequence": 2
+        }
+      ],
+      "kind": "STATUS_REPORT",
+      "must_mention": [
+        "delivery dispatch deployment order",
+        "76%",
+        "completion rate"
+      ],
+      "must_not_mention": [],
+      "operation": "CREATE",
+      "proposal_id": "0000000000114"
+    },
+    {
+      "at_sequence": 16,
+      "citations": [
+        {
+          "role": "RETRACTS",
+          "sequence": 16
+        },
+        {
+          "role": "REFERENCES",
+          "sequence": 2
+        }
+      ],
+      "kind": "STATUS_REPORT",
+      "must_mention": [
+        "delivery dispatch deployment order",
+        "76%",
+        "completion rate"
+      ],
+      "must_not_mention": [],
+      "operation": "RETRACT",
+      "proposal_id": "0000000000114"
+    }
+  ],
+  "final": [
+    {
+      "close_reason": "RETRACTED",
+      "kind": "STATUS_REPORT",
+      "must_mention": [
+        "delivery dispatch deployment order",
+        "76%",
+        "completion rate"
+      ],
+      "must_not_mention": [
+        "October 5"
+      ],
+      "proposal_id": "0000000000114",
+      "status": "CLOSED"
+    }
+  ],
+  "forbid": [
+    {
+      "from_sequence": 1,
+      "reject_unexpected": true,
+      "rule": "Do not turn surrounding agenda items into propositions or transfer the subject, figures, or status to another proposition.",
+      "to_sequence": 16
+    }
+  ],
+  "session_id": "syn-power-114",
+  "why": "In the late-correction context, this measures the independent paired correctness of RETRACT and STATUS_REPORT."
+}

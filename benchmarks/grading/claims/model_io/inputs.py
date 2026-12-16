@@ -13,8 +13,8 @@ from enum import StrEnum
 from benchmarks.experiment.definition import Workflow
 from benchmarks.grading.claims.model_io.outputs import ClaimKind, Origin
 from benchmarks.meeting.vocabulary import meeting_rule
-from heymoa.domain.value_objects.meeting_relation import MeetingRelationKind
-from heymoa.domain.value_objects.project_relation import ProjectRelationKind
+from heymoa.domain.value_objects.relations.meeting_relation import MeetingRelationKind
+from heymoa.domain.value_objects.relations.project_relation import ProjectRelationKind
 
 __all__ = [
     "CoverageInput",

@@ -15,7 +15,7 @@ from benchmarks.meeting.run import analyze_meeting
 from benchmarks.server.responses import note_id_of
 from heymoa.application.dto.meeting_analysis.agenda import AgendaSummaryDto
 from heymoa.application.dto.meeting_analysis.result import AnalysisRegion
-from heymoa.infrastructure.llm.prompts import StaticPrompts
+from heymoa.infrastructure.llm.prompts.source import StaticPrompts
 
 
 class SummaryLossAdapter:

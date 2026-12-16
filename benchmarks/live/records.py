@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from benchmarks.experiment.recording import Row
-from heymoa.domain.value_objects.change import Operation
+from heymoa.domain.value_objects.proposals.change import Operation
 
 __all__ = ["CitationPairs", "Produced", "ProducedUnit", "ProducedUpdate", "read_produced"]
 

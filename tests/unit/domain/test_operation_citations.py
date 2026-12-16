@@ -5,8 +5,8 @@ from itertools import combinations
 
 import pytest
 
-from heymoa.domain.value_objects.change import CitationRole as R
-from heymoa.domain.value_objects.change import Operation
+from heymoa.domain.value_objects.proposals.change import CitationRole as R
+from heymoa.domain.value_objects.proposals.change import Operation
 
 _SUPPORT_LIKE = frozenset({R.SUPPORTS, R.REFERENCES})
 

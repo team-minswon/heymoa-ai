@@ -1,5 +1,7 @@
+import logging
 from collections.abc import Callable
 from dataclasses import replace
+from functools import partial
 from typing import Any
 from unittest.mock import Mock
 
@@ -11,19 +13,24 @@ from tests.unit.infrastructure.observability.test_model_references import _obser
 from heymoa.application.dto.agendas import SettleAnswerDto, SettleProposalDto, SettleRequestDto
 from heymoa.application.identifiers.tsid import new_tsid
 from heymoa.application.interfaces.live.errors import LiveModelRetryableError
-from heymoa.domain.value_objects.proposal import ProposalKind
+from heymoa.application.interfaces.meeting_analysis import MeetingModelBlockedError
+from heymoa.domain.value_objects.language import Language
+from heymoa.domain.value_objects.proposals.proposal import ProposalKind
 from heymoa.infrastructure.agent.agendas.model_io import (
     SettleOutput,
+    SettlePhrases,
     render_settle_request,
     to_summary_answer,
 )
 from heymoa.infrastructure.agent.agendas.settler import LangChainAgendaSettler
-from heymoa.infrastructure.llm.prompts import StaticPrompts
+from heymoa.infrastructure.llm.prompts.source import StaticPrompts
 from heymoa.infrastructure.llm.registry import ModelRegistry
-from heymoa.infrastructure.observability.model_references import UnknownReferenceObserver
+from heymoa.infrastructure.observability.model.references import UnknownReferenceObserver
 from heymoa.infrastructure.policies.loading import load_policies
 
 P1, P2 = new_tsid(), new_tsid()
+_SUMMARY_ANSWER = partial(to_summary_answer, language=Language.KO)
+
 REQUEST = SettleRequestDto(
     proposals=(
         SettleProposalDto(P1, ProposalKind.DECISION, "예산을 줄인다", (3,), "가", "예산 줄이죠"),
@@ -57,6 +64,9 @@ class Model:
         return RunnableLambda(invoke)
 
 
+PHRASES = SettlePhrases.from_phrases(load_policies().phrases)
+
+
 def _settler(
     model: Model,
     answer_reader: Callable[
@@ -73,6 +83,7 @@ def _settler(
         policies.agendas,
         registry,
         StaticPrompts(policies.prompt_fallbacks),
+        PHRASES,
         call_site=call_site,
         references=references,
         answer_reader=answer_reader,
@@ -107,7 +118,7 @@ async def test_모델이_되풀이한_저장_제목은_번호가_바뀌어도_�
         "agendas": [{"id": 2, "title": title, "status": "OPEN"}],
         "members": [{"p": "P1", "agenda": 2}],
     }
-    answer = await _settler(Model(output), to_summary_answer).settle_agendas(request, "run")
+    answer = await _settler(Model(output), _SUMMARY_ANSWER).settle_agendas(request, "run")
     assert answer is not None and answer.agendas[0].title == title
 
 
@@ -117,7 +128,7 @@ async def test_거른_뒤_빈_모델_제목은_안건_없음으로_세지_않는
         "members": [{"p": "P1", "agenda": 1}],
     }
     model = Model(output, output, output)
-    answer = await _settler(model, to_summary_answer).settle_agendas(REQUEST, "run")
+    answer = await _settler(model, _SUMMARY_ANSWER).settle_agendas(REQUEST, "run")
     assert (answer, model.calls) == (None, 3)
 
 
@@ -130,16 +141,16 @@ async def test_repeated_agenda_number_keeps_first_title() -> None:
         ],
         "members": [{"p": "P1", "agenda": 1}],
     }
-    answer = await _settler(Model(twice), to_summary_answer).settle_agendas(REQUEST, "run")
+    answer = await _settler(Model(twice), _SUMMARY_ANSWER).settle_agendas(REQUEST, "run")
     assert answer is not None and [a.title for a in answer.agendas] == ["예산"]
 
 
 def test_render_has_no_count_header() -> None:
-    assert render_settle_request(REQUEST).startswith("요약:\nP1 (DECISION) 예산을 줄인다")
+    assert render_settle_request(REQUEST, PHRASES).startswith("요약:\nP1 (DECISION) 예산을 줄인다")
 
 
 def test_render_lists_prior_agendas_and_members() -> None:
-    assert render_settle_request(REQUEST).endswith(
+    assert render_settle_request(REQUEST, PHRASES).endswith(
         "앞서 정한 안건:\n1. 예산\n앞서 정한 소속:\nP1 → 1"
     )
 
@@ -208,3 +219,120 @@ async def test_없는_명제_번호가_시도를_다_쓰면_빈_답이고_버린
     model = Model(unknown, unknown, unknown)
     answer = await _settler(model, references=observer).settle_agendas(REQUEST, "run")
     assert (answer, _points(reader)) == (None, {"live-agenda": 3})
+
+
+async def test_없는_명제_번호_로그에는_번호_자리의_본문이_남지_않는다(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    leaked = {**SETTLED, "members": [*SETTLED["members"], {"p": "예산은 삼월까지", "agenda": 1}]}
+    await _settler(Model(leaked)).settle_agendas(REQUEST, "run")
+    assert "예산" not in caplog.text
+
+
+def test_확정_문구가_빠진_언어는_조립할_때_멈춘다() -> None:
+    with pytest.raises(KeyError):
+        SettlePhrases.from_phrases({})
+
+
+@pytest.mark.parametrize("kind", ["content_filter", "refusal"])
+async def test_회의_뒤_안건_확정의_차단은_빈_답으로_재시도하지_않습니다(
+    caplog: pytest.LogCaptureFixture,
+    kind: str,
+) -> None:
+    class Blocked(Model):
+        def with_structured_output(self, schema: Any, **_: Any) -> RunnableLambda[Any, Any]:
+            async def invoke(_: Any) -> dict[str, Any]:
+                self.calls += 1
+                return {
+                    "raw": AIMessage(
+                        content=[{"type": "refusal", "refusal": "private-provider-response"}]
+                        if kind == "refusal"
+                        else "private-provider-response",
+                        response_metadata={"finish_reason": kind}
+                        if kind == "content_filter"
+                        else {"status": "completed"},
+                    ),
+                    "parsed": None,
+                }
+
+            return RunnableLambda(invoke)
+
+    model = Blocked()
+    with caplog.at_level(logging.INFO), pytest.raises(MeetingModelBlockedError):
+        await _settler(model, call_site="agenda-final").settle_agendas(REQUEST, "run")
+    errors = [r for r in caplog.records if r.levelno == logging.ERROR]
+    metrics = next(
+        r.getMessage() for r in caplog.records if "feature=agenda_settle " in r.getMessage()
+    )
+    assert (
+        model.calls,
+        len(errors),
+        "private-provider-response" in caplog.text,
+        "outcome=error" in metrics,
+    ) == (1, 1, False, True)
+
+
+def _reject(output: SettleOutput, request: SettleRequestDto) -> SettleAnswerDto:
+    raise ValueError("읽을 수 없는 답")
+
+
+@pytest.mark.parametrize(
+    ("output", "reader", "reason"),
+    [
+        ({"agendas": "깨진 답", "members": []}, SettleOutput.to_answer, "parse_failed"),
+        (EMPTY, SettleOutput.to_answer, "no_members"),
+        (
+            {**SETTLED, "members": [{"p": "P9", "agenda": 1}]},
+            SettleOutput.to_answer,
+            "unknown_proposals",
+        ),
+        (SETTLED, _reject, "reader_rejected"),
+    ],
+)
+async def test_빈_답_로그에_버린_까닭이_남는다(
+    caplog: pytest.LogCaptureFixture,
+    output: dict[str, Any],
+    reader: Callable[[SettleOutput, SettleRequestDto], SettleAnswerDto],
+    reason: str,
+) -> None:
+    """모델이 정상 종료한 답을 왜 버렸는지 로그로 가를 수 있어야 합니다. 본문은 남기지 않습니다."""
+    model = Model(output, output, output)
+    with caplog.at_level(logging.WARNING):
+        await _settler(model, answer_reader=reader).settle_agendas(REQUEST, "run")
+    empty = [r.getMessage() for r in caplog.records if "안건 확정 빈 답" in r.getMessage()]
+    assert empty[0] == f"안건 확정 빈 답: run_key=run attempt=1 reason={reason} output_tokens=None"
+
+
+class _UsageModel(Model):
+    """사용량을 싣는 응답을 줍니다. 빈 답 로그가 출력 토큰 수를 옮기는지 봅니다."""
+
+    def __init__(self, usage: Any, *outputs: dict[str, Any]) -> None:
+        super().__init__(*outputs)
+        self.usage = usage
+
+    def with_structured_output(self, schema: Any, **kwargs: Any) -> RunnableLambda[Any, Any]:
+        async def invoke(_: Any) -> dict[str, Any]:
+            raw = AIMessage(content="")
+            raw.usage_metadata = self.usage
+            return {"raw": raw, "parsed": self.outputs.pop(0)}
+
+        return RunnableLambda(invoke)
+
+
+@pytest.mark.parametrize(
+    ("usage", "logged"),
+    [
+        ({"input_tokens": 10, "output_tokens": 2426, "total_tokens": 2436}, "2426"),
+        (None, "None"),
+    ],
+)
+async def test_빈_답_로그는_출력_토큰_수를_옮긴다(
+    caplog: pytest.LogCaptureFixture, usage: Any, logged: str
+) -> None:
+    model = _UsageModel(usage, EMPTY, SETTLED)
+    with caplog.at_level(logging.WARNING):
+        await _settler(model).settle_agendas(REQUEST, "run")
+    empty = [r.getMessage() for r in caplog.records if "안건 확정 빈 답" in r.getMessage()]
+    assert empty == [
+        f"안건 확정 빈 답: run_key=run attempt=1 reason=no_members output_tokens={logged}"
+    ]

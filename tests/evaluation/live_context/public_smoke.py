@@ -12,7 +12,7 @@ from heymoa.application.dto.live import (
     UtteranceDto,
 )
 from heymoa.application.identifiers.tsid import parse_tsid
-from heymoa.domain.value_objects.proposal import ProposalKind
+from heymoa.domain.value_objects.proposals.proposal import ProposalKind
 from tests.evaluation.live_context.matching import (
     ActualUnit,
     ExpectedUnit,

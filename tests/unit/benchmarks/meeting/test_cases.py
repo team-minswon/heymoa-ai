@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from benchmarks.meeting.cases import load_cases
+from benchmarks.meeting.cases import load_cases, to_meeting_input
 from tests.paths import DATASETS
 
 DATASETS_WITH_EXPECT = ("synthetic-meeting-proposal-cases-22", "synthetic-meeting-edge-cases-27")
@@ -28,3 +28,13 @@ def test_기대값이_없는_폴더는_기대값_없이_읽는다(tmp_path: Path
     source = FOLDERS[0] / "01-deploy-execution.json"
     (tmp_path / source.name).write_bytes(source.read_bytes())
     assert load_cases(tmp_path)["01-deploy-execution"].expectation is None
+
+
+def test_화자를_모르는_발화는_화자_목록에_넣지_않는다() -> None:
+    raw = {
+        "utterances": [
+            {"id": "0000000000001", "sequence": 1, "speaker": None, "text": "배포합니다."}
+        ],
+        "proposals": [],
+    }
+    assert to_meeting_input(raw).speakers == ()

@@ -1,0 +1,187 @@
+{
+  "dataset": "synthetic-live-power-226",
+  "meeting_type": "synthetic_team_meeting",
+  "participants": [
+    "Moderator",
+    "Reviewer",
+    "Bora"
+  ],
+  "session_id": "syn-power-221",
+  "speaker_state": "NAMED",
+  "utterances": [
+    {
+      "finalized_after_ms": 4000,
+      "sequence": 1,
+      "speaker": "Moderator",
+      "text": "Let's distinguish the incident response customer notification work from the surrounding agenda items."
+    },
+    {
+      "finalized_after_ms": 8000,
+      "sequence": 2,
+      "speaker": "Bora",
+      "text": "What is the final criterion for the incident response customer notification work?"
+    },
+    {
+      "finalized_after_ms": 12000,
+      "sequence": 3,
+      "speaker": "Reviewer",
+      "text": "The proposal to handle the training operations customer notification work together has not been confirmed."
+    },
+    {
+      "finalized_after_ms": 16000,
+      "sequence": 4,
+      "speaker": "Bora",
+      "text": "Do not turn a rejected proposal into a decision or action item."
+    },
+    {
+      "finalized_after_ms": 20000,
+      "sequence": 5,
+      "speaker": "Reviewer",
+      "text": "The external announcement wording is unrelated to what was confirmed for the incident response customer notification work."
+    },
+    {
+      "finalized_after_ms": 24000,
+      "sequence": 6,
+      "speaker": "Moderator",
+      "text": "The equipment return list is unrelated to what was confirmed for the incident response customer notification work."
+    },
+    {
+      "finalized_after_ms": 28000,
+      "sequence": 7,
+      "speaker": "Reviewer",
+      "text": "The vacation handover is unrelated to what was confirmed for the incident response customer notification work."
+    },
+    {
+      "finalized_after_ms": 32000,
+      "sequence": 8,
+      "speaker": "Moderator",
+      "text": "Last week's inquiry categorization is unrelated to what was confirmed for the incident response customer notification work."
+    },
+    {
+      "finalized_after_ms": 36000,
+      "sequence": 9,
+      "speaker": "Reviewer",
+      "text": "The separate training schedule is unrelated to what was confirmed for the incident response customer notification work."
+    },
+    {
+      "finalized_after_ms": 40000,
+      "sequence": 10,
+      "speaker": "Moderator",
+      "text": "The meeting room reservation is unrelated to what was confirmed for the incident response customer notification work."
+    },
+    {
+      "finalized_after_ms": 44000,
+      "sequence": 11,
+      "speaker": "Reviewer",
+      "text": "The draft budget for next quarter is unrelated to what was confirmed for the incident response customer notification work."
+    },
+    {
+      "finalized_after_ms": 48000,
+      "sequence": 12,
+      "speaker": "Moderator",
+      "text": "The operations log template is unrelated to what was confirmed for the incident response customer notification work."
+    },
+    {
+      "finalized_after_ms": 52000,
+      "sequence": 13,
+      "speaker": "Reviewer",
+      "text": "The external announcement wording is unrelated to what was confirmed for the incident response customer notification work."
+    },
+    {
+      "finalized_after_ms": 56000,
+      "sequence": 14,
+      "speaker": "Moderator",
+      "text": "The equipment return list is unrelated to what was confirmed for the incident response customer notification work."
+    },
+    {
+      "finalized_after_ms": 60000,
+      "sequence": 15,
+      "speaker": "Reviewer",
+      "text": "The vacation handover is unrelated to what was confirmed for the incident response customer notification work."
+    },
+    {
+      "finalized_after_ms": 64000,
+      "sequence": 16,
+      "speaker": "Moderator",
+      "text": "Last week's inquiry categorization is unrelated to what was confirmed for the incident response customer notification work."
+    },
+    {
+      "finalized_after_ms": 68000,
+      "sequence": 17,
+      "speaker": "Reviewer",
+      "text": "The separate training schedule is unrelated to what was confirmed for the incident response customer notification work."
+    },
+    {
+      "finalized_after_ms": 72000,
+      "sequence": 18,
+      "speaker": "Moderator",
+      "text": "The meeting room reservation is unrelated to what was confirmed for the incident response customer notification work."
+    },
+    {
+      "finalized_after_ms": 76000,
+      "sequence": 19,
+      "speaker": "Reviewer",
+      "text": "The draft budget for next quarter is unrelated to what was confirmed for the incident response customer notification work."
+    },
+    {
+      "finalized_after_ms": 80000,
+      "sequence": 20,
+      "speaker": "Moderator",
+      "text": "The operations log template is unrelated to what was confirmed for the incident response customer notification work."
+    },
+    {
+      "finalized_after_ms": 84000,
+      "sequence": 21,
+      "speaker": "Reviewer",
+      "text": "The external announcement wording is unrelated to what was confirmed for the incident response customer notification work."
+    },
+    {
+      "finalized_after_ms": 88000,
+      "sequence": 22,
+      "speaker": "Moderator",
+      "text": "The equipment return list is unrelated to what was confirmed for the incident response customer notification work."
+    },
+    {
+      "finalized_after_ms": 92000,
+      "sequence": 23,
+      "speaker": "Reviewer",
+      "text": "The vacation handover is unrelated to what was confirmed for the incident response customer notification work."
+    },
+    {
+      "finalized_after_ms": 96000,
+      "sequence": 24,
+      "speaker": "Moderator",
+      "text": "Last week's inquiry categorization is unrelated to what was confirmed for the incident response customer notification work."
+    },
+    {
+      "finalized_after_ms": 100000,
+      "sequence": 25,
+      "speaker": "Reviewer",
+      "text": "The separate training schedule is unrelated to what was confirmed for the incident response customer notification work."
+    },
+    {
+      "finalized_after_ms": 104000,
+      "sequence": 26,
+      "speaker": "Moderator",
+      "text": "The meeting room reservation is unrelated to what was confirmed for the incident response customer notification work."
+    },
+    {
+      "finalized_after_ms": 108000,
+      "sequence": 27,
+      "speaker": "Reviewer",
+      "text": "The draft budget for next quarter is unrelated to what was confirmed for the incident response customer notification work."
+    },
+    {
+      "finalized_after_ms": 112000,
+      "sequence": 28,
+      "speaker": "Moderator",
+      "text": "The operations log template is unrelated to what was confirmed for the incident response customer notification work."
+    },
+    {
+      "finalized_after_ms": 116000,
+      "sequence": 29,
+      "speaker": "Bora",
+      "text": "Here is the confirmed answer. It was decided that the incident response customer notification work will operate in automatic stop mode starting October 7."
+    }
+  ]
+}

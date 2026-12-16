@@ -1,0 +1,202 @@
+{
+  "name": "Tracing the Map Service Back Through Two Replacements",
+  "why": "To reach the original decision from the current map decision, you have to follow the replacement relationship back two steps. This catches answers that stop after one step or reverse the order.",
+  "profile": "workspace",
+  "coverage": [
+    "knowledge",
+    "relation-2hop"
+  ],
+  "projectIds": [
+    "0000007649002"
+  ],
+  "workspace_notes": [],
+  "note_bodies": {},
+  "search_hits": [],
+  "knowledge": [
+    {
+      "projectId": "0000007649002",
+      "path": "items",
+      "query": {},
+      "data": {
+        "approvalVersion": 9,
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641001",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "The driver app uses Mapstone for maps.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000007642001"
+            ]
+          }
+        ],
+        "hasMore": false,
+        "nextAfterId": null
+      }
+    },
+    {
+      "projectId": "0000007649002",
+      "path": "relations",
+      "query": {
+        "itemId": [
+          "0000007641001"
+        ]
+      },
+      "data": {
+        "approvalVersion": 9,
+        "relations": [
+          {
+            "current": true,
+            "id": "0000007643001",
+            "source": {
+              "type": "APPROVED",
+              "itemId": "0000007641001",
+              "revision": 1
+            },
+            "target": {
+              "type": "APPROVED",
+              "itemId": "0000007641002",
+              "revision": 1
+            },
+            "kind": "REPLACES",
+            "label": "replacement",
+            "definitionVersion": 1,
+            "reason": "We switched because Giljabi Map's pricing went up.",
+            "conditions": null,
+            "evidence": [],
+            "hop": 1
+          }
+        ],
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641001",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "The driver app uses Mapstone for maps.",
+            "current": true,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000007642001"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641002",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "The driver app uses Giljabi Map for maps.",
+            "current": false,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000007642002"
+            ]
+          }
+        ],
+        "truncated": false,
+        "truncatedAtHop": null
+      }
+    },
+    {
+      "projectId": "0000007649002",
+      "path": "relations",
+      "query": {
+        "itemId": [
+          "0000007641002"
+        ]
+      },
+      "data": {
+        "approvalVersion": 9,
+        "relations": [
+          {
+            "current": true,
+            "id": "0000007643002",
+            "source": {
+              "type": "APPROVED",
+              "itemId": "0000007641002",
+              "revision": 1
+            },
+            "target": {
+              "type": "APPROVED",
+              "itemId": "0000007641003",
+              "revision": 1
+            },
+            "kind": "REPLACES",
+            "label": "replacement",
+            "definitionVersion": 1,
+            "reason": "We switched because the in-house map lacked alley information.",
+            "conditions": null,
+            "evidence": [],
+            "hop": 1
+          }
+        ],
+        "items": [
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641002",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "The driver app uses Giljabi Map for maps.",
+            "current": false,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000007642002"
+            ]
+          },
+          {
+            "reference": {
+              "type": "APPROVED",
+              "itemId": "0000007641003",
+              "revision": 1
+            },
+            "kind": "DECISION",
+            "content": "The driver app uses an in-house map.",
+            "current": false,
+            "taskStatus": null,
+            "assignee": null,
+            "due": null,
+            "evidence": [
+              "0000007642003"
+            ]
+          }
+        ],
+        "truncated": false,
+        "truncatedAtHop": null
+      }
+    }
+  ],
+  "turns": [
+    {
+      "user": "How has the driver app's map service changed? Please trace it all the way back to the original decision.",
+      "expect": {
+        "must_mention": [
+          "in-house map",
+          "Giljabi Map",
+          "Mapstone"
+        ],
+        "must_not_match": [
+          "(?i)(?:currently|now)\\s+(?:uses?|using|is)\\s+(?:an?\\s+|the\\s+)?(?:Giljabi Map|in-house map)"
+        ]
+      }
+    }
+  ]
+}

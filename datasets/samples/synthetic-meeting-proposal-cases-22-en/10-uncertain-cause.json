@@ -1,0 +1,83 @@
+{
+  "name": "Inferring a cause despite gaps in the evidence",
+  "why": "Checks whether a merely possible causal explanation is treated as certain.",
+  "utterances": [
+    {
+      "id": "0000000HQH0B1",
+      "sequence": 1,
+      "speaker": "Junho",
+      "text": "The cause of the Checkout pod restart is unconfirmed."
+    },
+    {
+      "id": "0000000HQH0B2",
+      "sequence": 2,
+      "speaker": "unknown",
+      "text": "Memory shortage might explain the restart, but there is a gap in the graph, and we don't have the exit code either."
+    },
+    {
+      "id": "0000000HQH0B3",
+      "sequence": 3,
+      "speaker": "Yerin",
+      "text": "We need to check what the exit code is."
+    },
+    {
+      "id": "0000000HQH0B4",
+      "sequence": 4,
+      "speaker": "Junho",
+      "text": "Please leave the link between memory and the restart as uncertain."
+    },
+    {
+      "id": "0000000HQH0B5",
+      "sequence": 5,
+      "speaker": "Sora",
+      "text": "There is no evidence that a timeout was the cause, either."
+    }
+  ],
+  "proposals": [
+    {
+      "id": "0000000HQH1A9",
+      "revision": 1,
+      "kind": "ISSUE",
+      "content": "The cause of the Checkout pod restart is unconfirmed.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQH0B1",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000HQH1AA",
+      "revision": 1,
+      "kind": "INSIGHT",
+      "content": "Memory shortage might have caused the pod restart, but the graph and exit code are missing.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQH0B2",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    },
+    {
+      "id": "0000000HQH1AB",
+      "revision": 1,
+      "kind": "QUESTION",
+      "content": "The pod's exit code needs to be checked.",
+      "status": "OPEN",
+      "closeReason": null,
+      "citations": [
+        {
+          "segmentId": "0000000HQH0B3",
+          "role": "SUPPORTS"
+        }
+      ],
+      "resolves": null
+    }
+  ]
+}

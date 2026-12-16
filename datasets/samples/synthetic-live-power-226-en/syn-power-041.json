@@ -1,0 +1,49 @@
+{
+  "dataset": "synthetic-live-power-226",
+  "meeting_type": "synthetic_team_meeting",
+  "participants": [
+    "Moderator",
+    "Reviewer",
+    "Bora"
+  ],
+  "session_id": "syn-power-041",
+  "speaker_state": "NAMED",
+  "utterances": [
+    {
+      "finalized_after_ms": 4000,
+      "sequence": 1,
+      "speaker": "Moderator",
+      "text": "Let’s review the work on the reservation change review process separately from the other agenda items."
+    },
+    {
+      "finalized_after_ms": 8000,
+      "sequence": 2,
+      "speaker": "Bora",
+      "text": "We confirmed that the work on the reservation change review process will use a phased rollout starting October 18."
+    },
+    {
+      "finalized_after_ms": 12000,
+      "sequence": 3,
+      "speaker": "Reviewer",
+      "text": "The proposal to handle the security inspection review process work alongside it was not confirmed."
+    },
+    {
+      "finalized_after_ms": 16000,
+      "sequence": 4,
+      "speaker": "Bora",
+      "text": "Don’t turn the rejected proposal into a decision or an action item."
+    },
+    {
+      "finalized_after_ms": 20000,
+      "sequence": 5,
+      "speaker": "Reviewer",
+      "text": "The separate training schedule is unrelated to what was confirmed for the reservation change review process work."
+    },
+    {
+      "finalized_after_ms": 24000,
+      "sequence": 6,
+      "speaker": "Bora",
+      "text": "What was previously confirmed for the reservation change review process work remains in effect."
+    }
+  ]
+}

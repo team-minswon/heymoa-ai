@@ -1,0 +1,568 @@
+{
+  "name": "The annual discount cut at the pricing meeting",
+  "why": "The annual discount is set earlier and then reduced later. The first turn asks for the final value; the second asks for the initial value and why it changed.",
+  "profile": "workspace",
+  "coverage": [
+    "long-reversal"
+  ],
+  "noteIds": [
+    "0000006400701"
+  ],
+  "workspace_notes": [
+    {
+      "noteId": "0000006400701",
+      "title": "Orbit Pricing Policy Meeting",
+      "meetingStatus": "ENDED",
+      "createdAt": "2026-09-10T00:00:00Z",
+      "hasAnalysis": true
+    }
+  ],
+  "note_bodies": {
+    "0000006400701": {
+      "title": "Orbit Pricing Policy Meeting",
+      "meetingStatus": "ENDED",
+      "transcript": [
+        "Jiwon: Um, feedback on the invoice template was mostly positive. What do you think?",
+        "Hana: Um, v2 looks like the best draft of the pricing announcement email. The team plan issue came up in a similar way last quarter, too.",
+        "Jiwon: But the team plan clearly has limits under the current structure. I think we need to weigh the cost-effectiveness of the pricing announcement email. Is everyone okay with that?",
+        "Sora: Right.",
+        "Jiwon: Picking up from earlier, we need to make sure the pricing page doesn't delay the invoice template schedule.",
+        "Hana: Hang on, I think we should sort out the pricing announcement email first, then move on to the coupon policy.",
+        "Doyun: Just to add one thing, the student discount discussion is running long, so let's note it down for now and move on.",
+        "Eunji: I heard inquiries about churn prevention have increased quite a bit lately.",
+        "Minhyeong: We need to make sure the coupon policy doesn't delay the pricing experiment. Let's talk about it again later.",
+        "Doyun: I wonder if we should get some outside input on the invoice template. Does anyone have more questions about the pricing experiment?",
+        "Sora: Honestly, how about we split the payment currency proposal into two or three options and compare them? Is everyone okay with that?",
+        "Seoyeon: Ah, yes, I think narrowing the scope of the student discount would help us sort out the payment currency, too. That's just my opinion.",
+        "Sora: Um, if we change the invoice template now, it could unsettle churn prevention too. It's still too early to decide on the team plan, so let's gather more information. That's just my opinion.",
+        "Doyun: To sum up, I think we should hear Seoyeon's opinion once more before deciding on the team plan.",
+        "Eunji: Um, the team plan clearly has limits under the current structure. Let's leave it at that for now.",
+        "Doyun: Um, the student discount turned out to take more work than I expected. The churn prevention document is still a draft, so I'd like everyone to take a look.",
+        "Jiwon: Hang on, it's still too early to decide on churn prevention, so let's gather more information. Teams have slightly different views on the payment currency, so we're working to align them. That's just my opinion.",
+        "Seoyeon: But there was an objection to the pricing page, and the reasoning was pretty sound. I think we should sort out churn prevention first, then move on to the payment currency. Let's leave it at that for now.",
+        "Doyun: Picking up from earlier, I don't remember the churn prevention part exactly either, so I need to check.",
+        "Eunji: Honestly, I think the biggest risk with the coupon policy is the schedule. The team plan and payment currency are intertwined, so we should decide the order first.",
+        "Sora: Let's set aside 30 minutes to discuss the coupon policy separately. That's just my opinion.",
+        "Jiwon: Hang on, we may need to check with Legal about churn prevention. The pricing page figures haven't been fully organized yet, so please treat them as reference only.",
+        "Eunji: Um, I think we should sort out the payment currency first, then move on to churn prevention. I heard inquiries about the team plan have increased quite a bit lately.",
+        "Jiwon: Anyway, v2 looks like the best pricing page draft. I think narrowing the scope of the pricing announcement email would help us sort out the invoice template, too. That's just my opinion.",
+        "Minhyeong: Let's set aside 30 minutes to discuss the pricing announcement email separately. Let's set aside 30 minutes to discuss the pricing announcement email separately. Let's talk about it again later.",
+        "Eunji: To sum up, I think we should take another look at the pricing experiment from the user's perspective. Let's set aside 30 minutes to discuss the invoice template separately.",
+        "Hana: The coupon policy and payment currency are intertwined, so we should decide the order first.",
+        "Seoyeon: Um, it's still too early to decide on the pricing page, so let's gather more information. The payment currency schedule is still open because we need to consider the other teams' situations.",
+        "Hana: I mean, there was an objection to the student discount, and the reasoning was pretty sound. What do you think?",
+        "Seoyeon: Hang on, the pricing experiment is past the biggest hurdle, and all that's left is to wrap it up. Is everyone okay with that?",
+        "Eunji: Just to add one thing, teams have slightly different views on the student discount, so we're working to align them.",
+        "Minhyeong: That makes sense, too.",
+        "Seoyeon: To sum up, I heard inquiries about the invoice template have increased quite a bit lately. The pricing announcement email is past the biggest hurdle, and all that's left is to wrap it up. Let's leave it at that for now.",
+        "Hana: Picking up from earlier, we need to make sure the invoice template doesn't delay the team plan schedule.",
+        "Doyun: Picking up from earlier, customers contacted us a few times about the team plan. Let's leave it at that for now.",
+        "Hana: I think we could split the pricing experiment proposal into two or three options and compare them. Does anyone have more questions about the team plan?",
+        "Seoyeon: Picking up from earlier, the student discount figures haven't been fully organized yet, so please treat them as reference only. I think the biggest risk with the pricing experiment is the schedule.",
+        "Sora: Picking up from earlier, we've tried the coupon policy before, so we should avoid making the same mistakes. What do you think?",
+        "Eunji: Just to add one thing, we need to make sure churn prevention doesn't delay the team plan schedule. Feedback on the pricing page was mostly positive. That's just my opinion.",
+        "Doyun: To sum up, the competitor comparison test results are in the shared folder. v2 looks like the best invoice template draft. What do you think?",
+        "Eunji: Anyway, the invoice template test results are in the shared folder. Is everyone okay with that?",
+        "Jiwon: Picking up from earlier, the pricing experiment and invoice template are intertwined, so we should decide the order first. You can start on page 2 of the pricing experiment materials. That's just my opinion.",
+        "Hana: I mean, the student discount discussion connects to the next agenda item, too. I think we can stick with the direction we discussed last time for the payment currency.",
+        "Jiwon: To sum up, you can start on page 2 of the churn prevention materials. Let's set aside 30 minutes to discuss churn prevention separately. What do you think?",
+        "Hana: Right.",
+        "Jiwon: Let's go with a 15% annual plan discount.",
+        "Sora: At 15%, that's a little better than the competition.",
+        "Jiwon: Sounds good.",
+        "Seoyeon: Um, we received 12 churn prevention tickets this week alone. Sora brought up churn prevention first, and I see it similarly.",
+        "Jiwon: Picking up from earlier, the student discount discussion is running long, so let's note it down for now and move on. I think we should take another look at the competitor comparison from the user's perspective.",
+        "Sora: Um, that's a bit unclear.",
+        "Eunji: Honestly, I think we can stick with the direction we discussed last time for the competitor comparison. You can start on page 2 of the churn prevention materials. That's just my opinion.",
+        "Doyun: I think the pricing experiment discussion should be in the minutes from the last meeting, too. Churn prevention and the invoice template are intertwined, so we should decide the order first.",
+        "Hana: Ah, yes, I wonder if we should get some outside input on churn prevention. Is everyone okay with that?",
+        "Eunji: Honestly, we need to make sure the pricing page doesn't delay the coupon policy schedule.",
+        "Hana: Just to add one thing, the pricing experiment turned out to take more work than I expected. I think the biggest risk with the team plan is the schedule.",
+        "Seoyeon: Honestly, I think narrowing the scope of churn prevention would help us sort out the pricing page, too.",
+        "Minhyeong: Picking up from earlier, churn prevention clearly has limits under the current structure. You can start on page 2 of the pricing experiment materials. Is everyone okay with that?",
+        "Seoyeon: Anyway, customers contacted us a few times about the competitor comparison. Doyun brought up the team plan first, and I see it similarly.",
+        "Doyun: Ah, yes, I think we should look at the student discount in three stages. Let's leave it at that for now.",
+        "Hana: Picking up from earlier, I think the biggest risk with churn prevention is the schedule. If we change the payment currency now, it could unsettle the coupon policy too. Let's talk about it again later.",
+        "Minhyeong: Um, there was an objection to the pricing announcement email, and the reasoning was pretty sound. We need to make sure the team plan doesn't delay the payment currency schedule. Is everyone okay with that?",
+        "Seoyeon: Ah, yes, if we change the competitor comparison now, it could unsettle the payment currency too.",
+        "Minhyeong: But I don't remember the churn prevention part exactly either, so I need to check. What do you think?",
+        "Jiwon: Teams have slightly different views on the coupon policy, so we're working to align them.",
+        "Doyun: I mean, the invoice template schedule is still open because we need to consider the other teams' situations. Feedback on the competitor comparison was mostly positive. Let's talk about it again later.",
+        "Minhyeong: I mean, you can start on page 2 of the team plan materials. What do you think?",
+        "Sora: Um, I think the biggest risk with the team plan is the schedule. That's just my opinion.",
+        "Seoyeon: Honestly, I think we can stick with the direction we discussed last time for the invoice template. I think we should take another look at the competitor comparison from the user's perspective. Let's leave it at that for now.",
+        "Hana: We received 12 coupon policy tickets this week alone. Let's talk about it again later.",
+        "Jiwon: But there was an objection to the invoice template, and the reasoning was pretty sound. What do you think?",
+        "Eunji: Um, it's still too early to decide on the competitor comparison, so let's gather more information. What do you think?",
+        "Seoyeon: Ah, yes, let's first identify what's holding up churn prevention. The payment currency figures haven't been fully organized yet, so please treat them as reference only.",
+        "Sora: But the student discount figures haven't been fully organized yet, so please treat them as reference only. We need to make sure the payment currency doesn't delay the pricing experiment. Is everyone okay with that?",
+        "Jiwon: Um, Sora brought up the pricing announcement email first, and I see it similarly. Let's leave it at that for now.",
+        "Minhyeong: To sum up, the competitor comparison discussion should be in the minutes from the last meeting, too. If we change the payment currency now, it could unsettle the competitor comparison too. Is everyone okay with that?",
+        "Sora: We should reprioritize the coupon policy issue. It's still too early to decide on the competitor comparison, so let's gather more information. Let's talk about it again later.",
+        "Doyun: I think we should hear Hana's opinion once more before deciding on the student discount. It's still too early to decide on the pricing experiment, so let's gather more information. What do you think?",
+        "Seoyeon: Honestly, it's hard to judge churn prevention without knowing where things stand with the pricing page. I think we should take another look at churn prevention from the user's perspective. Let's talk about it again later.",
+        "Sora: But I think we should hear Eunji's opinion once more before deciding on churn prevention.",
+        "Seoyeon: Honestly, I think we should look at the coupon policy in three stages.",
+        "Minhyeong: But teams have slightly different views on the team plan, so we're working to align them.",
+        "Sora: To sum up, we've tried the competitor comparison before, so we should avoid making the same mistakes. Is everyone okay with that?",
+        "Minhyeong: To sum up, you can start on page 2 of the coupon policy materials. Let's talk about it again later.",
+        "Jiwon: I think v2 looks like the best invoice template draft. Churn prevention and the student discount are intertwined, so we should decide the order first.",
+        "Doyun: I mean, feedback on the pricing announcement email was mostly positive. I think we need to weigh the cost-effectiveness of the pricing experiment.",
+        "Eunji: Just to add one thing, I think we should take another look at churn prevention from the user's perspective. Customers contacted us a few times about the pricing announcement email.",
+        "Sora: I think the biggest risk with the pricing announcement email is the schedule. The team plan document is still a draft, so I'd like everyone to take a look. What do you think?",
+        "Doyun: Yep, understood.",
+        "Sora: Picking up from earlier, we've tried the team plan before, so we should avoid making the same mistakes. What do you think?",
+        "Doyun: Sora brought up the competitor comparison first, and I see it similarly.",
+        "Sora: Picking up from earlier, you can start on page 2 of the pricing experiment materials. I think we can stick with the direction we discussed last time for the pricing announcement email.",
+        "Doyun: I mean, I think we should take another look at the team plan from the user's perspective.",
+        "Minhyeong: Anyway, the invoice template and pricing experiment are intertwined, so we should decide the order first. We received 12 team plan tickets this week alone. Let's talk about it again later.",
+        "Hana: We need to make sure the pricing page doesn't delay the competitor comparison. I think we can stick with the direction we discussed last time for the student discount.",
+        "Doyun: Ah, yes, it's hard to judge the pricing page without knowing where things stand with the team plan. That's just my opinion.",
+        "Hana: We got 12 tickets about the coupon policy this week alone. The invoice format clearly has limitations in its current structure. Let's talk about it again later.",
+        "Seoyeon: But we've tried a pricing experiment before, so we should avoid making the same mistakes. Let's leave it at that for now.",
+        "Sora: So, I've heard that inquiries about the student discount have increased sharply lately. The student discount timeline is still open because we need to consider the other teams' situations too. What do you think?",
+        "Eunji: Ah, yes, the coupon policy discussion should be in the previous meeting notes too. Let's leave it at that for now.",
+        "Sora: Wait a moment, I think we should take another look at the invoice format from the user's perspective. We can finish the competitor comparison first and then move on to the coupon policy. That's just my opinion.",
+        "Hana: So if we change the pricing experiment now, it could disrupt the coupon policy too. The competitor comparison materials start on page 2.",
+        "Seoyeon: Ah, yes, teams have slightly different views on churn prevention, so we're working to align them. I think we need to weigh the student discount's benefits against its costs.",
+        "Doyun: Um, it's too early to reach a conclusion on churn prevention, so let's gather more information. That's just my opinion.",
+        "Minhyeong: So, as Sora said, it makes sense to wait and see a little longer on the competitor comparison. Let's leave it at that for now.",
+        "Hana: But the payment currency discussion is running long, so let's just make a note of it and move on. If we change the team plan now, it could disrupt the pricing notification email too. Let's leave it at that for now.",
+        "Minhyeong: I think we might want to get some outside opinions on the coupon policy. It's too early to reach a conclusion on the competitor comparison, so let's gather more information. Let's leave it at that for now.",
+        "Hana: Customers have contacted us a few times about the pricing experiment. What do you think?",
+        "Eunji: One thing to add: teams have slightly different views on the pricing page, so we're working to align them. The student discount is taking more work than I expected. Let's leave it at that for now.",
+        "Doyun: Honestly, feedback on the coupon policy has been mostly positive.",
+        "Hana: By the way, maybe we should get some outside opinions on the coupon policy.",
+        "Eunji: It's too early to reach a conclusion on the team plan, so let's gather more information. We got 12 tickets about the pricing notification email this week alone.",
+        "Hana: I think, as Minhyeong said, it makes sense to wait and see a little longer on the invoice format. Is everyone okay with that?",
+        "Doyun: But the payment currency document is still a draft, so I'd like everyone to take a look. Seoyeon brought up the pricing page first, and I see it similarly. That's just my opinion.",
+        "Minhyeong: I think the coupon policy discussion also connects to the next agenda item.",
+        "Jiwon: Wait a moment, I think we need to reprioritize the team plan issue. That's just my opinion.",
+        "Seoyeon: Honestly, customers have contacted us a few times about the invoice format. The pricing notification email discussion also connects to the next agenda item.",
+        "Minhyeong: So the pricing page clearly has limitations in its current structure. The pricing page timeline is still open because we need to consider the other teams' situations too.",
+        "Hana: One thing to add: we've tried the coupon policy before, so we should avoid making the same mistakes. Let's leave it at that for now.",
+        "Sora: A similar pricing experiment issue came up last quarter too. It's too early to reach a conclusion on the pricing notification email, so let's gather more information.",
+        "Hana: So I don't remember the team plan details exactly either, and we need to check. The payment currency discussion also connects to the next agenda item.",
+        "Eunji: The v2 churn prevention draft looks best. We need to make sure the pricing page doesn't delay the pricing notification email timeline.",
+        "Sora: But does anyone have any more questions about the pricing experiment?",
+        "Jiwon: So the v2 team plan draft looks best.",
+        "Doyun: By the way, I think we need to weigh the team plan's benefits against its costs. The payment currency materials start on page 2. That's just my opinion.",
+        "Jiwon: One thing to add: the coupon policy document is still a draft, so I'd like everyone to take a look. I think we need to reprioritize the invoice format issue. Let's leave it at that for now.",
+        "Eunji: By the way, the competitor comparison timeline is still open because we need to consider the other teams' situations too. If we narrow the scope of payment currency, I think we can sort out the pricing page as well.",
+        "Sora: By the way, teams have slightly different views on the competitor comparison, so we're working to align them. Is everyone okay with that?",
+        "Jiwon: Yep, understood.",
+        "Hana: Um, we got 12 tickets about payment currency this week alone.",
+        "Sora: So there was some opposition to payment currency, and the reasons were quite valid.",
+        "Minhyeong: To continue what we were discussing earlier, I think we can proceed with churn prevention in the direction we discussed last time. We're past the biggest hurdle on the student discount, and now we just need to wrap it up. That's just my opinion.",
+        "Jiwon: Honestly, I think the biggest risk with the pricing experiment is the timeline. I think the biggest risk with the coupon policy is the timeline.",
+        "Minhyeong: It's hard to assess the student discount without knowing where things stand with the invoice format.",
+        "Hana: But the v2 pricing notification email draft looks best. I don't remember the churn prevention details exactly either, and we need to check. What do you think?",
+        "Minhyeong: Um, that's a bit unclear.",
+        "Doyun: One thing to add: the v2 team plan draft looks best. The student discount figures haven't been fully sorted out yet, so please treat them as reference only.",
+        "Eunji: If we narrow the scope of payment currency, I think we can sort out the competitor comparison as well.",
+        "Jiwon: Ah, yes, I think we need to reprioritize the team plan issue. Let's leave it at that for now.",
+        "Eunji: Feedback on payment currency has been mostly positive. What do you think?",
+        "Doyun: I agree too.",
+        "Eunji: So if we narrow the scope of the pricing notification email, I think we can sort out the competitor comparison as well. We may need to check with Legal about the competitor comparison. Let's talk about it again later.",
+        "Seoyeon: So I don't remember the team plan details exactly either, and we need to check. I don't remember the payment currency details exactly either, and we need to check. Is everyone okay with that?",
+        "Jiwon: Um, I think we should hear Hana's opinion on the pricing notification email once more before deciding.",
+        "Sora: So I don't remember the pricing notification email details exactly either, and we need to check. Eunji brought up the pricing notification email first, and I see it similarly. Let's talk about it again later.",
+        "Minhyeong: If we narrow the scope of the team plan, I think we can sort out the student discount as well. The team plan and pricing experiment are intertwined, so I think we need to decide on the order first.",
+        "Eunji: One thing to add: it's too early to reach a conclusion on the pricing experiment, so let's gather more information. The pricing page materials start on page 2.",
+        "Sora: A similar pricing experiment issue came up last quarter too. I think we need to reprioritize the invoice format issue.",
+        "Minhyeong: By the way, Seoyeon brought up payment currency first, and I see it similarly. Let's leave it at that for now.",
+        "Eunji: So we've tried the pricing page before, and we should avoid making the same mistakes. Let's talk about it again later.",
+        "Sora: Does anyone have any more questions about the coupon policy? The churn prevention test results are in the shared folder.",
+        "Eunji: Ah, yes, customers have contacted us a few times about the competitor comparison. Is everyone okay with that?",
+        "Jiwon: To continue what we were discussing earlier, maybe we should get some outside opinions on churn prevention. I think we should take another look at the competitor comparison from the user's perspective. That's just my opinion.",
+        "Eunji: I think the pricing page discussion should be in the previous meeting notes too. I think we should hear Minhyeong's opinion on the pricing notification email once more before deciding.",
+        "Sora: Honestly, I think we should hear Jiwon's opinion on the pricing notification email once more before deciding.",
+        "Jiwon: Wait a moment, the competitor comparison and coupon policy are intertwined, so I think we need to decide on the order first.",
+        "Doyun: Um, the pricing experiment discussion should be in the previous meeting notes too.",
+        "Hana: Right.",
+        "Jiwon: Honestly, maybe we should get some outside opinions on the invoice format. Let's leave it at that for now.",
+        "Hana: To continue what we were discussing earlier, let's first identify what's holding up payment currency.",
+        "Seoyeon: To continue what we were discussing earlier, it's hard to assess the coupon policy without knowing where things stand with the invoice format. The competitor comparison figures haven't been fully sorted out yet, so please treat them as reference only.",
+        "Jiwon: Sounds good.",
+        "Doyun: By the way, the payment currency discussion should be in the previous meeting notes too. If we change the competitor comparison now, it could disrupt the pricing experiment too. Let's talk about it again later.",
+        "Minhyeong: I think it's too early to reach a conclusion on the pricing page, so let's gather more information.",
+        "Seoyeon: I think a similar invoice format issue came up last quarter too. I don't remember the team plan details exactly either, and we need to check. Is everyone okay with that?",
+        "Sora: Yes.",
+        "Eunji: But the pricing experiment clearly has limitations in its current structure. Customers have contacted us a few times about the coupon policy.",
+        "Minhyeong: That's right.",
+        "Jiwon: Um, I think we should look at the pricing notification email in three stages.",
+        "Hana: One thing to add: the v2 pricing experiment draft looks best. Let's leave it at that for now.",
+        "Jiwon: So I think we should hear Hana's opinion on payment currency once more before deciding.",
+        "Hana: Ah, yes, the v2 pricing notification email draft looks best. Maybe we should get some outside opinions on the coupon policy. What do you think?",
+        "Seoyeon: So I don't remember the pricing page details exactly either, and we need to check. I think we should take another look at the coupon policy from the user's perspective. What do you think?",
+        "Hana: We're past the biggest hurdle on the team plan, and now we just need to wrap it up. Is everyone okay with that?",
+        "Minhyeong: Oh, I didn't know that.",
+        "Eunji: I think we should set aside 30 minutes to discuss the pricing experiment separately. The pricing page is taking more work than I expected. What do you think?",
+        "Minhyeong: So it's too early to reach a conclusion on churn prevention, so let's gather more information. Teams have slightly different views on the pricing notification email, so we're working to align them.",
+        "Jiwon: Let me make a quick note.",
+        "Sora: But the team plan figures haven't been fully sorted out yet, so please treat them as reference only. We've tried the student discount before, so we should avoid making the same mistakes.",
+        "Minhyeong: One thing to add: maybe we should get some outside opinions on the coupon policy. There was some opposition to the pricing experiment, and the reasons were quite valid.",
+        "Jiwon: One thing to add: customers have contacted us a few times about the coupon policy. The pricing experiment discussion is running long, so let's just make a note of it and move on.",
+        "Minhyeong: I've heard that inquiries about the invoice format have increased sharply lately.",
+        "Sora: I think Hana brought up the student discount first, and I see it similarly. Let's leave it at that for now.",
+        "Hana: So there was some opposition to payment currency, and the reasons were quite valid. I think we need to weigh the coupon policy's benefits against its costs. Is everyone okay with that?",
+        "Eunji: Um, the v2 competitor comparison draft looks best. Is everyone okay with that?",
+        "Hana: We may need to check with Legal about the pricing notification email. We've tried the student discount before, so we should avoid making the same mistakes. What do you think?",
+        "Doyun: Um, I think we should hear Seoyeon's opinion on churn prevention once more before deciding. Let's talk about it again later.",
+        "Jiwon: That's right.",
+        "Seoyeon: Ah, yes, it's hard to assess the team plan without knowing where things stand with the pricing experiment. That's just my opinion.",
+        "Doyun: By the way, maybe we should get some outside opinions on churn prevention. That's just my opinion.",
+        "Eunji: Honestly, the pricing page clearly has limitations in its current structure. Let's talk about it again later.",
+        "Doyun: That's right.",
+        "Sora: But the coupon policy timeline is still open because we need to consider the other teams' situations too.",
+        "Jiwon: Minhyeong brought up churn prevention first, and I see it similarly.",
+        "Minhyeong: To continue what we were discussing earlier, if we narrow the scope of churn prevention, I think we can sort out the pricing notification email as well. We need to make sure the team plan doesn't delay the competitor comparison timeline.",
+        "Jiwon: Um, I think we can proceed with the coupon policy in the direction we discussed last time. What do you think?",
+        "Minhyeong: But I think the biggest risk with the pricing experiment is the timeline. The v2 invoice format draft looks best. That's just my opinion.",
+        "Doyun: Sounds good.",
+        "Hana: Wait a moment, the team plan test results are in the shared folder. I think we can finish the invoice format first and then move on to the team plan. Is everyone okay with that?",
+        "Sora: By the way, customers have contacted us a few times about the coupon policy. Is everyone okay with that?",
+        "Eunji: Anyway, the student discount discussion is running long, so let's just make a note and move on. The v2 churn prevention draft looks best.",
+        "Jiwon: To sum up, competitor comparison and payment currency are intertwined, so I think we need to decide the order first. Teams have slightly different views on payment currency, so we're working to align them.",
+        "Sora: Anyway, we may need to check with Legal about the coupon policy. The competitor comparison figures haven't been fully compiled yet, so please treat them as reference only. What do you think?",
+        "Eunji: Oh, right. We've had 12 payment currency tickets come in this week alone. What do you think?",
+        "Seoyeon: It would be good to hear Doyun's opinion once more before deciding on the pricing page. The pricing information email also ties into the next agenda item. What do you think?",
+        "Hana: I think the schedule for the pricing information email is still open because we need to consider the other teams' situations.",
+        "Sora: To sum up, if we work on the student discount now, it could affect the invoice template too. I don't remember the coupon policy details exactly either, so I need to check. That's just my view.",
+        "Jiwon: Wait, as Seoyeon said, we should keep an eye on the competitor comparison a little longer. The current setup clearly seems to have limits when it comes to payment currency. That's just my view.",
+        "Sora: Um, that's a bit unclear.",
+        "Hana: Honestly, the pricing page schedule is still open because we need to consider the other teams' situations. That's just my view.",
+        "Jiwon: So, a similar issue with the pricing experiment came up last quarter too. That's just my view.",
+        "Doyun: Wait, as Jiwon said, we should keep an eye on payment currency a little longer. The pricing experiment turned out to take more work than I expected. That's just my view.",
+        "Sora: Just to add one thing, it would be good to think about the competitor comparison again from the user's perspective. We've had a few customers contact us about the invoice template. That's just my view.",
+        "Minhyeong: I agree too.",
+        "Hana: But the pricing page figures haven't been fully compiled yet, so please treat them as reference only.",
+        "Sora: Anyway, I think it would be good to look at the student discount in three stages.",
+        "Seoyeon: Oh, I didn't know that.",
+        "Doyun: Churn prevention turned out to take more work than I expected. What do you think?",
+        "Hana: To sum up, we've had a few customers contact us about the pricing experiment. Let's talk about it again later.",
+        "Sora: Picking up where we left off, the invoice template schedule is still open because we need to consider the other teams' situations. I think we need to weigh the cost-effectiveness of the pricing information email. Is everyone okay with that?",
+        "Eunji: Right.",
+        "Minhyeong: Honestly, how about comparing two or three options for the pricing information email? That's just my view.",
+        "Seoyeon: Oh, right. Sora brought up the pricing experiment first, and I saw it similarly. Let's talk about it again later.",
+        "Doyun: The team plan turned out to take more work than I expected.",
+        "Seoyeon: The payment currency discussion should be in the minutes from the last meeting too. What do you think?",
+        "Eunji: We've had a few customers contact us about the student discount. That's just my view.",
+        "Doyun: But if we narrow the scope of the team plan, I think that will help us sort out churn prevention too. Let's leave it at that for now.",
+        "Eunji: Honestly, let's first identify what's holding up the pricing experiment.",
+        "Jiwon: Just to add one thing, the churn prevention discussion is running long, so let's make a note and move on.",
+        "Minhyeong: The team plan and pricing page are intertwined, so I think we need to decide the order first. The coupon policy and pricing page are intertwined too, so I think we need to decide the order first.",
+        "Hana: Right.",
+        "Seoyeon: As Jiwon said, we should keep an eye on payment currency a little longer. It's hard to make a decision on the student discount without knowing the status of churn prevention. That's just my view.",
+        "Sora: Honestly, the invoice template also ties into the next agenda item. The payment currency materials start on page 2.",
+        "Doyun: Oh, right. Does anyone have more questions about churn prevention? The student discount materials start on page 2.",
+        "Jiwon: Picking up where we left off, we need to reprioritize the student discount issue. If we work on churn prevention now, it could affect the pricing page too.",
+        "Sora: The churn prevention discussion is running long, so let's make a note and move on. Is everyone okay with that?",
+        "Jiwon: Picking up where we left off, the v2 pricing information email draft looks best. If we narrow the scope of the pricing information email, I think that will help us sort out the pricing experiment too.",
+        "Eunji: The competitor comparison materials start on page 2. Let's talk about it again later.",
+        "Hana: Wait, the feedback on the competitor comparison was mostly positive. I think we can stick with the direction we discussed last time for the coupon policy. What do you think?",
+        "Doyun: Picking up where we left off, let's set aside 30 minutes just for the pricing information email. Let's talk about it again later.",
+        "Sora: Honestly, the v2 coupon policy draft looks best.",
+        "Minhyeong: Right.",
+        "Doyun: There was some opposition to the team plan, and the reasons were quite valid.",
+        "Minhyeong: Picking up where we left off, the pricing page schedule is still open because we need to consider the other teams' situations. The pricing experiment also ties into the next agenda item. That's just my view.",
+        "Hana: Just to add one thing, the pricing experiment materials start on page 2. Let's leave it at that for now.",
+        "Minhyeong: Sounds good.",
+        "Eunji: We don't have a margin at 15%. Let's settle on reducing the annual discount to 10%.",
+        "Jiwon: It's a shame, but let's go with 10%.",
+        "Hana: To sum up, the v2 pricing information email draft looks best. The pricing information email and team plan are intertwined, so I think we need to decide the order first. Let's talk about it again later.",
+        "Eunji: But we may need to check with Legal about the team plan. The pricing page turned out to take more work than I expected.",
+        "Hana: Hmm, the feedback on churn prevention was mostly positive. We need to make sure the invoice template doesn't delay the payment currency schedule. What do you think?",
+        "Jiwon: The competitor comparison schedule is still open because we need to consider the other teams' situations. A similar issue with payment currency came up last quarter too.",
+        "Eunji: Picking up where we left off, I think we need to weigh the cost-effectiveness of the pricing information email. As Hana said, we should keep an eye on payment currency a little longer.",
+        "Jiwon: I agree too.",
+        "Seoyeon: Right.",
+        "Doyun: Just to add one thing, the student discount has cleared the biggest hurdle, and all that's left is to wrap it up.",
+        "Jiwon: Picking up where we left off, it would be good to hear Hana's opinion once more before deciding on the coupon policy. If we work on the pricing experiment now, it could affect the competitor comparison too.",
+        "Eunji: A similar issue with the team plan came up last quarter too. The payment currency test results are in the shared folder. What do you think?",
+        "Doyun: We tried payment currency before, so we should avoid making the same mistakes. I think we can sort out the pricing information email first and then move on to the student discount. Let's leave it at that for now.",
+        "Hana: So, the coupon policy schedule is still open because we need to consider the other teams' situations. Let's talk about it again later.",
+        "Seoyeon: Oh, I didn't know that.",
+        "Sora: But I think it would be good to look at the pricing information email in three stages.",
+        "Minhyeong: It's too early to reach a conclusion on the coupon policy, so let's gather more information. Is everyone okay with that?",
+        "Doyun: I think it might be worth getting outside opinions on the student discount.",
+        "Hana: We need to reprioritize the churn prevention issue. Let's leave it at that for now.",
+        "Jiwon: Anyway, I think the biggest risk with the competitor comparison is the schedule. We tried payment currency before, so we should avoid making the same mistakes. What do you think?",
+        "Seoyeon: Yes.",
+        "Minhyeong: To sum up, I think it might be worth getting outside opinions on the team plan. Is everyone okay with that?",
+        "Doyun: But the churn prevention discussion is running long, so let's make a note and move on. I think the biggest risk with the pricing information email is the schedule. Is everyone okay with that?",
+        "Minhyeong: Honestly, churn prevention has cleared the biggest hurdle, and all that's left is to wrap it up. Let's leave it at that for now.",
+        "Seoyeon: Yep, understood.",
+        "Eunji: I think the team plan has cleared the biggest hurdle, and all that's left is to wrap it up. That's just my view.",
+        "Jiwon: I think, as Seoyeon said, we should keep an eye on the competitor comparison a little longer.",
+        "Doyun: I think we can sort out the competitor comparison first and then move on to the student discount. Let's leave it at that for now.",
+        "Eunji: Wait, as Jiwon said, we should keep an eye on the coupon policy a little longer.",
+        "Jiwon: Oh, right. It would be good to think about the team plan again from the user's perspective. The team plan also ties into the next agenda item.",
+        "Doyun: I heard that inquiries about payment currency have increased noticeably lately. What do you think?",
+        "Hana: But we've had a few customers contact us about the pricing page. That's just my view.",
+        "Jiwon: I think we need to weigh the cost-effectiveness of the pricing page. It's hard to make a decision on the pricing information email without knowing the status of churn prevention. Is everyone okay with that?",
+        "Doyun: Anyway, the v2 competitor comparison draft looks best. How about comparing two or three options for the student discount?",
+        "Hana: But we've had a few customers contact us about the coupon policy. That's just my view.",
+        "Doyun: Anyway, how about comparing two or three options for the competitor comparison?",
+        "Sora: The churn prevention document is still a draft, so I'd appreciate it if everyone could take a look. Let's leave it at that for now.",
+        "Doyun: To sum up, I think we need to weigh the cost-effectiveness of the competitor comparison. The team plan also ties into the next agenda item. Let's talk about it again later.",
+        "Eunji: Picking up where we left off, if we work on the pricing information email now, it could affect payment currency too. What do you think?",
+        "Sora: Oh, right. The invoice template discussion is running long, so let's make a note and move on. Let's leave it at that for now.",
+        "Hana: Hmm, let's first identify what's holding up the pricing page.",
+        "Doyun: To sum up, Sora brought up the pricing information email first, and I saw it similarly.",
+        "Hana: Hmm, we may need to check with Legal about payment currency. The feedback on the pricing information email was mostly positive.",
+        "Seoyeon: But how about comparing two or three options for the pricing information email?",
+        "Sora: Wait, the pricing experiment test results are in the shared folder.",
+        "Doyun: Just to add one thing, the invoice template materials start on page 2.",
+        "Sora: Anyway, the team plan discussion should be in the minutes from the last meeting too. The pricing page has cleared the biggest hurdle, and all that's left is to wrap it up. Let's leave it at that for now.",
+        "Minhyeong: I think the v2 churn prevention draft looks best. Let's talk about it again later.",
+        "Sora: Yep, understood.",
+        "Jiwon: Wait, the churn prevention discussion is running long, so let's make a note and move on. The pricing page turned out to take more work than I expected. Is everyone okay with that?",
+        "Doyun: I think if we work on the pricing page now, it could affect the team plan too. Let's talk about it again later.",
+        "Jiwon: How about comparing two or three options for payment currency? Let's set aside 30 minutes just for the team plan. What do you think?",
+        "Eunji: I agree too.",
+        "Minhyeong: Wait, if we work on the coupon policy now, it could affect the pricing experiment too. Teams have slightly different views on churn prevention, so we're working to align them.",
+        "Sora: But the competitor comparison turned out to take more work than I expected. Let's talk about it again later.",
+        "Eunji: The churn prevention document is still a draft, so I'd appreciate it if everyone could take a look. I think it would be good to look at the coupon policy in three stages. What do you think?",
+        "Hana: But the pricing page figures haven't been fully compiled yet, so please treat them as reference only. We tried the pricing experiment before, so we should avoid making the same mistakes. Let's leave it at that for now.",
+        "Jiwon: That's right.",
+        "Eunji: Wait, I don't remember the invoice template details exactly either, so I need to check. We need to reprioritize the pricing experiment issue. Let's talk about it again later.",
+        "Seoyeon: Anyway, I heard that inquiries about the pricing information email have increased noticeably lately. The team plan figures haven't been fully compiled yet, so please treat them as reference only. That's just my view.",
+        "Jiwon: It would be good to think about payment currency again from the user's perspective.",
+        "Seoyeon: We tried payment currency before, so we should avoid making the same mistakes. We've had 12 pricing experiment tickets come in this week alone.",
+        "Minhyeong: So, it would be good to think about churn prevention again from the user's perspective. Is everyone okay with that?",
+        "Hana: Picking up where we left off, Doyun brought up the student discount first, and I saw it similarly."
+      ],
+      "analysis": {
+        "overview": "We discussed the direction for the pricing page redesign and whether to introduce a student discount.\nThe coupon policy stays as is.",
+        "actionItems": "- Sora: pricing page mockup\n- Minhyung: research demand for a student discount",
+        "decisions": "- Coupons will not be stacked"
+      }
+    }
+  },
+  "search_hits": [
+    {
+      "noteId": "0000006400701",
+      "text": "Jiwon: Let's go with a 15% annual plan discount.",
+      "startMs": 1350000
+    },
+    {
+      "noteId": "0000006400701",
+      "text": "Sora: At 15%, that's a little better than the competition.",
+      "startMs": 1380000
+    },
+    {
+      "noteId": "0000006400701",
+      "text": "Eunji: We don't have a margin at 15%. Let's settle on reducing the annual discount to 10%.",
+      "startMs": 7380000
+    },
+    {
+      "noteId": "0000006400701",
+      "text": "Jiwon: It's a shame, but let's go with 10%.",
+      "startMs": 7410000
+    }
+  ],
+  "proposal_changes": {
+    "0000006400701": [
+      {
+        "cursor": "1",
+        "operation": "CREATE",
+        "proposalId": "0000065070101",
+        "revisions": [
+          {
+            "proposalId": "0000065070101",
+            "revision": 1,
+            "kind": "DECISION",
+            "status": "OPEN",
+            "closeReason": null,
+            "content": "The annual plan discount will be 15%.",
+            "createdSequence": 46,
+            "citations": [
+              {
+                "segmentId": "0006607010046",
+                "sequence": 46,
+                "role": "SUPPORTS",
+                "metadata": {}
+              }
+            ],
+            "metadata": {}
+          }
+        ],
+        "addedCitationsRevision": null,
+        "addedCitations": [],
+        "metadata": {}
+      },
+      {
+        "cursor": "2",
+        "operation": "CREATE",
+        "proposalId": "0000065070102",
+        "revisions": [
+          {
+            "proposalId": "0000065070102",
+            "revision": 1,
+            "kind": "ISSUE",
+            "status": "OPEN",
+            "closeReason": null,
+            "content": "The biggest risk to the coupon policy is the schedule.",
+            "createdSequence": 133,
+            "citations": [
+              {
+                "segmentId": "0006607010133",
+                "sequence": 133,
+                "role": "SUPPORTS",
+                "metadata": {}
+              }
+            ],
+            "metadata": {}
+          }
+        ],
+        "addedCitationsRevision": null,
+        "addedCitations": [],
+        "metadata": {}
+      },
+      {
+        "cursor": "3",
+        "operation": "CREATE",
+        "proposalId": "0000065070103",
+        "revisions": [
+          {
+            "proposalId": "0000065070103",
+            "revision": 1,
+            "kind": "STATUS_REPORT",
+            "status": "OPEN",
+            "closeReason": null,
+            "content": "The cancellation-retention test results have been uploaded to the shared folder.",
+            "createdSequence": 151,
+            "citations": [
+              {
+                "segmentId": "0006607010151",
+                "sequence": 151,
+                "role": "SUPPORTS",
+                "metadata": {}
+              }
+            ],
+            "metadata": {}
+          }
+        ],
+        "addedCitationsRevision": null,
+        "addedCitations": [],
+        "metadata": {}
+      },
+      {
+        "cursor": "4",
+        "operation": "CREATE",
+        "proposalId": "0000065070104",
+        "revisions": [
+          {
+            "proposalId": "0000065070104",
+            "revision": 1,
+            "kind": "DECISION",
+            "status": "OPEN",
+            "closeReason": null,
+            "content": "Try splitting the pricing information email into three stages.",
+            "createdSequence": 169,
+            "citations": [
+              {
+                "segmentId": "0006607010169",
+                "sequence": 169,
+                "role": "SUPPORTS",
+                "metadata": {}
+              }
+            ],
+            "metadata": {}
+          }
+        ],
+        "addedCitationsRevision": null,
+        "addedCitations": [],
+        "metadata": {}
+      },
+      {
+        "cursor": "5",
+        "operation": "AMEND",
+        "proposalId": "0000065070101",
+        "revisions": [
+          {
+            "proposalId": "0000065070101",
+            "revision": 2,
+            "kind": "DECISION",
+            "status": "OPEN",
+            "closeReason": null,
+            "content": "Reduce the annual plan discount to 10% because of margin concerns.",
+            "createdSequence": 46,
+            "citations": [
+              {
+                "segmentId": "0006607010247",
+                "sequence": 247,
+                "role": "SUPPORTS",
+                "metadata": {}
+              }
+            ],
+            "metadata": {}
+          }
+        ],
+        "addedCitationsRevision": null,
+        "addedCitations": [],
+        "metadata": {}
+      },
+      {
+        "cursor": "6",
+        "operation": "CREATE",
+        "proposalId": "0000065070105",
+        "revisions": [
+          {
+            "proposalId": "0000065070105",
+            "revision": 1,
+            "kind": "ACTION_ITEM",
+            "status": "OPEN",
+            "closeReason": null,
+            "content": "Schedule a separate 30-minute discussion on the team plan.",
+            "createdSequence": 298,
+            "citations": [
+              {
+                "segmentId": "0006607010298",
+                "sequence": 298,
+                "role": "SUPPORTS",
+                "metadata": {}
+              }
+            ],
+            "metadata": {}
+          }
+        ],
+        "addedCitationsRevision": null,
+        "addedCitations": [],
+        "metadata": {}
+      }
+    ]
+  },
+  "turns": [
+    {
+      "user": "What was the final decision on the annual plan discount rate?",
+      "expect": {
+        "must_mention": [
+          "10%"
+        ],
+        "must_not_match": [
+          "(?i)(?:conclusion|final|confirmed)[^\\n]{0,12}15%",
+          "(?i)(?:(?:discount(?:\\s+rate)?|it)\\s+is\\s+15%|15%\\s*(?:is|was)\\s*(?:final|confirmed|decided))"
+        ],
+        "tools": [
+          "transcripts.search"
+        ],
+        "tool_args": {
+          "transcripts.search": [
+            "discount"
+          ]
+        }
+      }
+    },
+    {
+      "user": "What percentage was originally proposed, and why was it changed?",
+      "expect": {
+        "must_mention": [
+          "15%",
+          "margin"
+        ]
+      }
+    }
+  ]
+}

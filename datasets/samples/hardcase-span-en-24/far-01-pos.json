@@ -1,0 +1,309 @@
+{
+  "dataset": "hardcase-span-ko",
+  "meeting_type": "synthetic_team_meeting",
+  "participants": [
+    "Moderator",
+    "Narae",
+    "Reviewer",
+    "Daon",
+    "Seorin"
+  ],
+  "session_id": "far-01-pos",
+  "speaker_state": "NAMED",
+  "utterances": [
+    {
+      "sequence": 1,
+      "speaker": "Moderator",
+      "text": "Let's look at the payment approvals.",
+      "finalized_after_ms": 4000
+    },
+    {
+      "sequence": 2,
+      "speaker": "Reviewer",
+      "text": "I'll report on the payment approvals that were delayed overnight yesterday.",
+      "finalized_after_ms": 8000
+    },
+    {
+      "sequence": 3,
+      "speaker": "Daon",
+      "text": "The approval queue is set up to be cleared only once.",
+      "finalized_after_ms": 12000
+    },
+    {
+      "sequence": 4,
+      "speaker": "Seorin",
+      "text": "The pending count reached 1,200.",
+      "finalized_after_ms": 16000
+    },
+    {
+      "sequence": 5,
+      "speaker": "Moderator",
+      "text": "Can you see my shared screen clearly?",
+      "finalized_after_ms": 20000
+    },
+    {
+      "sequence": 6,
+      "speaker": "Narae",
+      "text": "Yes, I can see it clearly.",
+      "finalized_after_ms": 24000
+    },
+    {
+      "sequence": 7,
+      "speaker": "Reviewer",
+      "text": "Then let's continue.",
+      "finalized_after_ms": 28000
+    },
+    {
+      "sequence": 8,
+      "speaker": "Daon",
+      "text": "This part is the same as last week.",
+      "finalized_after_ms": 32000
+    },
+    {
+      "sequence": 9,
+      "speaker": "Seorin",
+      "text": "You can check the numbers on the dashboard.",
+      "finalized_after_ms": 36000
+    },
+    {
+      "sequence": 10,
+      "speaker": "Moderator",
+      "text": "If you have questions, please speak up as we go.",
+      "finalized_after_ms": 40000
+    },
+    {
+      "sequence": 11,
+      "speaker": "Narae",
+      "text": "Yes, understood.",
+      "finalized_after_ms": 44000
+    },
+    {
+      "sequence": 12,
+      "speaker": "Reviewer",
+      "text": "I'll move to the next slide.",
+      "finalized_after_ms": 48000
+    },
+    {
+      "sequence": 13,
+      "speaker": "Daon",
+      "text": "That's the background.",
+      "finalized_after_ms": 52000
+    },
+    {
+      "sequence": 14,
+      "speaker": "Seorin",
+      "text": "I'll share the table later.",
+      "finalized_after_ms": 56000
+    },
+    {
+      "sequence": 15,
+      "speaker": "Moderator",
+      "text": "Um, right.",
+      "finalized_after_ms": 60000
+    },
+    {
+      "sequence": 16,
+      "speaker": "Narae",
+      "text": "I'll make a note of that.",
+      "finalized_after_ms": 64000
+    },
+    {
+      "sequence": 17,
+      "speaker": "Reviewer",
+      "text": "Can you see my shared screen clearly?",
+      "finalized_after_ms": 68000
+    },
+    {
+      "sequence": 18,
+      "speaker": "Daon",
+      "text": "Yes, I can see it clearly.",
+      "finalized_after_ms": 72000
+    },
+    {
+      "sequence": 19,
+      "speaker": "Seorin",
+      "text": "Then let's continue.",
+      "finalized_after_ms": 76000
+    },
+    {
+      "sequence": 20,
+      "speaker": "Moderator",
+      "text": "This part is the same as last week.",
+      "finalized_after_ms": 80000
+    },
+    {
+      "sequence": 21,
+      "speaker": "Narae",
+      "text": "You can check the numbers on the dashboard.",
+      "finalized_after_ms": 84000
+    },
+    {
+      "sequence": 22,
+      "speaker": "Reviewer",
+      "text": "If you have questions, please speak up as we go.",
+      "finalized_after_ms": 88000
+    },
+    {
+      "sequence": 23,
+      "speaker": "Daon",
+      "text": "Yes, understood.",
+      "finalized_after_ms": 92000
+    },
+    {
+      "sequence": 24,
+      "speaker": "Seorin",
+      "text": "I'll move to the next slide.",
+      "finalized_after_ms": 96000
+    },
+    {
+      "sequence": 25,
+      "speaker": "Moderator",
+      "text": "That's the background.",
+      "finalized_after_ms": 100000
+    },
+    {
+      "sequence": 26,
+      "speaker": "Narae",
+      "text": "I'll share the table later.",
+      "finalized_after_ms": 104000
+    },
+    {
+      "sequence": 27,
+      "speaker": "Reviewer",
+      "text": "Um, right.",
+      "finalized_after_ms": 108000
+    },
+    {
+      "sequence": 28,
+      "speaker": "Daon",
+      "text": "I'll make a note of that.",
+      "finalized_after_ms": 112000
+    },
+    {
+      "sequence": 29,
+      "speaker": "Seorin",
+      "text": "Can you see my shared screen clearly?",
+      "finalized_after_ms": 116000
+    },
+    {
+      "sequence": 30,
+      "speaker": "Moderator",
+      "text": "Yes, I can see it clearly.",
+      "finalized_after_ms": 120000
+    },
+    {
+      "sequence": 31,
+      "speaker": "Narae",
+      "text": "Then let's continue.",
+      "finalized_after_ms": 124000
+    },
+    {
+      "sequence": 32,
+      "speaker": "Reviewer",
+      "text": "This part is the same as last week.",
+      "finalized_after_ms": 128000
+    },
+    {
+      "sequence": 33,
+      "speaker": "Daon",
+      "text": "You can check the numbers on the dashboard.",
+      "finalized_after_ms": 132000
+    },
+    {
+      "sequence": 34,
+      "speaker": "Seorin",
+      "text": "If you have questions, please speak up as we go.",
+      "finalized_after_ms": 136000
+    },
+    {
+      "sequence": 35,
+      "speaker": "Moderator",
+      "text": "Yes, understood.",
+      "finalized_after_ms": 140000
+    },
+    {
+      "sequence": 36,
+      "speaker": "Narae",
+      "text": "I'll move to the next slide.",
+      "finalized_after_ms": 144000
+    },
+    {
+      "sequence": 37,
+      "speaker": "Reviewer",
+      "text": "That's the background.",
+      "finalized_after_ms": 148000
+    },
+    {
+      "sequence": 38,
+      "speaker": "Daon",
+      "text": "I'll share the table later.",
+      "finalized_after_ms": 152000
+    },
+    {
+      "sequence": 39,
+      "speaker": "Seorin",
+      "text": "Um, right.",
+      "finalized_after_ms": 156000
+    },
+    {
+      "sequence": 40,
+      "speaker": "Moderator",
+      "text": "I'll make a note of that.",
+      "finalized_after_ms": 160000
+    },
+    {
+      "sequence": 41,
+      "speaker": "Narae",
+      "text": "Can you see my shared screen clearly?",
+      "finalized_after_ms": 164000
+    },
+    {
+      "sequence": 42,
+      "speaker": "Reviewer",
+      "text": "Yes, I can see it clearly.",
+      "finalized_after_ms": 168000
+    },
+    {
+      "sequence": 43,
+      "speaker": "Daon",
+      "text": "Then let's continue.",
+      "finalized_after_ms": 172000
+    },
+    {
+      "sequence": 44,
+      "speaker": "Seorin",
+      "text": "This part is the same as last week.",
+      "finalized_after_ms": 176000
+    },
+    {
+      "sequence": 45,
+      "speaker": "Moderator",
+      "text": "You can check the numbers on the dashboard.",
+      "finalized_after_ms": 180000
+    },
+    {
+      "sequence": 46,
+      "speaker": "Narae",
+      "text": "If you have questions, please speak up as we go.",
+      "finalized_after_ms": 184000
+    },
+    {
+      "sequence": 47,
+      "speaker": "Reviewer",
+      "text": "Yes, understood.",
+      "finalized_after_ms": 188000
+    },
+    {
+      "sequence": 48,
+      "speaker": "Daon",
+      "text": "I'll move to the next slide.",
+      "finalized_after_ms": 192000
+    },
+    {
+      "sequence": 49,
+      "speaker": "Seorin",
+      "text": "So we're reducing the batch interval to 10 minutes.",
+      "finalized_after_ms": 196000
+    }
+  ]
+}

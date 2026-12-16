@@ -3,17 +3,13 @@ from datetime import datetime, timedelta
 
 from heymoa.application.dto.live.segments import CommittedSegmentDto, SegmentPageDto
 from heymoa.application.interfaces.live.tokenizer import TokenCodec
+from heymoa.application.policies.runtime import BatchGatePolicy
 from heymoa.domain.value_objects.live_batching import BatchGate
 
-__all__ = ["BatchSelection", "WaitingTail", "select_batch"]
+__all__ = ["BatchSelection", "BatchThresholds", "WaitingTail", "select_batch"]
 
 _MAX_LINES = 40
-"""batch 줄 수의 천장입니다. 출력 스키마의 `line` enum 상한과 같아야 합니다.
-
-넘겨 보내면 41번째부터는 모델이 근거로 가리킬 문법이 없어서, 거기서 나온 명제는
-근거 없이 버려지거나 엉뚱한 줄에 붙습니다. 평시에는 안 걸리고, 1토큰짜리 발화가
-쏟아지거나 backlog 를 몰아 볼 때 걸립니다.
-"""
+"""batch 줄 수의 상한입니다. 출력 스키마의 `line` enum 상한과 같아야 합니다."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -24,11 +20,7 @@ class BatchSelection:
 
 @dataclass(frozen=True, slots=True)
 class WaitingTail:
-    """`select_batch` 가 묶지 않은 꼬리입니다. 같은 구간을 다시 읽어도 답이 안 바뀌는 동안 기다립니다.
-
-    토큰 조건은 새 전사가 와야(`max_sequence` 가 올라야) 차고, 시간 조건은 시계만 봅니다.
-    그래서 구간이 같으면 `ready_at` 전까지는 읽어도 묶이지 않습니다.
-    """
+    """`select_batch` 가 묶지 않은 꼬리입니다. 같은 구간이면 `ready_at` 전까지 기다립니다."""
 
     watermark: int
     max_sequence: int
@@ -54,6 +46,40 @@ class WaitingTail:
         )
 
 
+@dataclass(frozen=True, slots=True)
+class BatchThresholds:
+    """배치 게이트 정책을 시간 값으로 바꿔 듭니다."""
+
+    token_threshold: int
+    time_threshold: timedelta
+    quiet: timedelta | None
+
+    @classmethod
+    def from_policy(cls, gate: BatchGatePolicy) -> "BatchThresholds":
+        return cls(
+            gate.token_threshold,
+            timedelta(seconds=gate.time_threshold_seconds),
+            None if gate.quiet_seconds is None else timedelta(seconds=gate.quiet_seconds),
+        )
+
+    def select(
+        self, page: SegmentPageDto, now: datetime, tokenizer: TokenCodec
+    ) -> "BatchSelection | None":
+        """이 문턱으로 `select_batch` 를 부릅니다."""
+        return select_batch(
+            page,
+            now=now,
+            tokenizer=tokenizer,
+            token_threshold=self.token_threshold,
+            time_threshold=self.time_threshold,
+            quiet=self.quiet,
+        )
+
+    def waiting_tail(self, page: SegmentPageDto, watermark: int, max_sequence: int) -> WaitingTail:
+        """이 문턱으로 묶지 않은 꼬리를 만듭니다."""
+        return WaitingTail.after(page, watermark, max_sequence, self.time_threshold, self.quiet)
+
+
 def select_batch(
     page: SegmentPageDto,
     *,
@@ -64,10 +90,15 @@ def select_batch(
     quiet: timedelta | None = None,
     max_lines: int = _MAX_LINES,
 ) -> BatchSelection | None:
-    """무엇을 이번 batch 로 묶을지입니다. `page` 는 계약 검증(`validate_page`)을 지난 것입니다.
+    """이번 batch 로 묶을 전사 조각을 고릅니다.
 
-    문턱은 부르는 쪽이 줍니다. 여기에 기본값을 두면 manifest 의 `live` 절과 정본이
-    둘이 되어, 운영이 manifest 를 고쳐도 안 바뀌는 경로가 생깁니다.
+    Args:
+        page: 계약 검증(`validate_page`)을 지난 전사 페이지입니다.
+        quiet: 발화가 이만큼 끊기면 시간 상한을 기다리지 않고 묶습니다. None 이면 끕니다.
+        max_lines: batch 줄 수의 상한입니다.
+
+    Returns:
+        묶을 조건이 아직 차지 않았으면 None 입니다.
     """
     if not page.segments:
         return None
@@ -91,7 +122,7 @@ def _fired_batch(
     time_threshold: timedelta,
     quiet: timedelta | None,
 ) -> BatchSelection | None:
-    """무엇이 batch 를 터뜨렸는가. 크기는 안 봅니다."""
+    """batch 를 터뜨린 조건을 찾습니다. 크기는 보지 않습니다."""
     prefix = _token_prefix(page.segments, tokenizer, token_threshold)
     if prefix is not None:
         return BatchSelection(prefix, BatchGate.TOKEN)
@@ -107,10 +138,10 @@ def _fired_batch(
 
 
 def _cap_lines(selection: BatchSelection, max_lines: int) -> BatchSelection:
-    """천장을 넘으면 앞에서 자릅니다. 남은 것은 다음 cycle 이 봅니다.
+    """줄 수가 상한을 넘으면 앞에서 자릅니다. 자른 `BOUNDARY` batch 는 `BACKLOG_PAGE` 가 됩니다.
 
-    자른 batch 는 더 이상 종료 경계에서 끝나지 않습니다. 그래서 `BOUNDARY` 는
-    `BACKLOG_PAGE` 가 됩니다 — 나머지 gate 는 왜 터졌는지를 말하므로 그대로 둡니다.
+    Raises:
+        ValueError: `max_lines` 가 1 보다 작을 때입니다.
     """
     if max_lines < 1:
         raise ValueError("batch 줄 천장은 양수여야 합니다")
