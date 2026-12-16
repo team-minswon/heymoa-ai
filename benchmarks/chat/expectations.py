@@ -262,10 +262,11 @@ class _TurnBody(BaseModel):
 
     def to_turn_calls(self) -> TurnCalls:
         approval = self.approval
+        calls = self._calls()
         return TurnCalls(
             turn=self.turn,
-            ordered_tools=self.ordered_tools,
-            calls=self._calls(),
+            ordered_tools=tuple(_CURRENT_TOOLS.get(each, each) for each in self.ordered_tools),
+            calls=tuple(_to_current_call(each) for each in calls),
             calls_ordered=self.ordered_calls is not None or self.order_matters is True,
             tool_counts={name: count.exact for name, count in self.tool_counts.items()},
             total_calls=self.total_tool_calls.exact if self.total_tool_calls else None,
@@ -274,9 +275,19 @@ class _TurnBody(BaseModel):
             or (approval is not None and approval.external_write_requests == 0),
             first_result_failed=self.first_result_failed,
             read_note_ids=(self.resolved_note_id,) if self.resolved_note_id else (),
-            unapplied=("ordered_calls.found",)
-            if any(each.found is not None for each in self.ordered_calls or ())
-            else (),
+            unapplied=self._unapplied(calls),
+        )
+
+    def _unapplied(self, calls: tuple[ExpectedCall, ...]) -> tuple[str, ...]:
+        found = any(each.found is not None for each in self.ordered_calls or ())
+        return (
+            *(("ordered_calls.found",) if found else ()),
+            *(
+                f"{call.tool}.{name}"
+                for call in calls
+                for name in call.args
+                if name in _UNMATCHABLE_ARGS.get(call.tool, ())
+            ),
         )
 
     def _calls(self) -> tuple[ExpectedCall, ...]:
@@ -286,6 +297,23 @@ class _TurnBody(BaseModel):
             )
         listed = self.required_calls or self.ordered_calls or ()
         return tuple(each.to_call() for each in listed)
+
+
+_CURRENT_TOOLS = {"project.knowledge_graph": "workspace.knowledge_relations"}
+"""기대 파일의 옛 도구 이름 → 지금 도구 이름입니다. 기대 파일은 고치지 않고 읽을 때 맞춥니다."""
+
+_CURRENT_ARGS = {"project.knowledge_graph": {"start": "items", "depth": "hops"}}
+"""옛 도구 이름 → 이름이 바뀐 인자입니다."""
+
+_UNMATCHABLE_ARGS = {"project.knowledge_list": frozenset({"after"})}
+"""기대 파일은 K 번호로 적었는데 지금 도구는 원본 ID 만 받아 값을 견줄 수 없는 인자입니다."""
+
+
+def _to_current_call(call: ExpectedCall) -> ExpectedCall:
+    renamed = _CURRENT_ARGS.get(call.tool, {})
+    skipped = _UNMATCHABLE_ARGS.get(call.tool, frozenset())
+    args = {renamed.get(name, name): v for name, v in call.args.items() if name not in skipped}
+    return ExpectedCall(_CURRENT_TOOLS.get(call.tool, call.tool), args)
 
 
 class _SingleTurnBody(_TurnBody, _CaseNotes):

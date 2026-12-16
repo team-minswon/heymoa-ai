@@ -6,6 +6,8 @@
 from dataclasses import asdict
 from typing import Any
 
+import pytest
+
 from benchmarks.chat.checks import CaseVerdict, check_case
 from benchmarks.chat.expectations import Expectation, build_expectation
 from benchmarks.chat.run import TurnRun
@@ -80,6 +82,16 @@ def test_호출_순서가_뒤바뀌면_위반이다() -> None:
     verdict = _check(expect, _turn(["github.search_issues", "notes.read"]))
 
     assert verdict.verdict is Verdict.VIOLATION
+
+
+@pytest.mark.parametrize(
+    ("args", "verdict"),
+    [({"notes": ["N2"]}, Verdict.SATISFIED), ({"note": "N2"}, Verdict.VIOLATION)],
+)
+def test_회의로_좁힌_전사_검색만_검색_호출로_친다(args: dict[str, Any], verdict: Verdict) -> None:
+    expect = {"turn": 1, "ordered_tools": ["transcripts.search"]}
+
+    assert _check(expect, _turn(["notes.read"], {"notes.read": [args]})).verdict is verdict
 
 
 def test_인자_값이_다르면_위반이다() -> None:

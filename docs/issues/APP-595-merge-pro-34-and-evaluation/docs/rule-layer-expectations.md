@@ -24,6 +24,19 @@
 | `synthetic-meeting-project-relation-cases-26` | `relations.pairs`(종류·판단 상태·`citations_any`·`required`)·`forbid`·`exact_pairs`·`task_changes` | 필수·금지 쌍, 판단 상태, 인용, 할 일 필드 변경 | 회의 → 프로젝트 관계 산출 | 된다(`grade` 가 `rule-checks.jsonl` 에 남긴다) |
 | `synthetic-project-summary-cases-24` | `must_cover`(섹션별 항목 id)·`must_not_source`·`must_not_mention`·`unavailable`·출처 근거·revision 일치·`forbid` | 섹션별 출처 포함, 현재 아닌 항목 비출처, 요약 불가, 출처 근거가 입력·항목 근거의 부분 집합 | `ProjectSummary` 산출 | 된다(`grade` 가 `rule-checks.jsonl` 에 남긴다). `forbid`·할 일 상태는 판정자 몫이라 미적용 |
 
+## 도구가 바뀐 뒤의 대조 (APP-1692)
+
+기대 파일은 고치지 않는다. 옛 이름과 모양은 읽거나 대조할 때 맞춘다.
+
+| 바뀐 것 | 맞추는 자리 |
+|---|---|
+| `project.knowledge_graph`(`start`·`depth`) → `workspace.knowledge_relations`(`items`·`hops`) | `expectations.py` 가 읽을 때 옮긴다 |
+| `project.knowledge_list` 의 `after`(K 번호) | 지금 도구는 원본 ID 만 받아 견줄 수 없다. 미적용으로 남긴다 |
+| 관계를 한 걸음씩 묻던 요청 → 여러 걸음을 한 번에 묻는 `/query/knowledge-relations` | `checks.py` 가 관계의 `hop` 으로 차례별 frontier 를 되돌린다 |
+| 회의로 범위를 좁힌 `transcripts.search` 가 기록에는 `notes.read` 로 남는 것 | `checks.py` 가 `notes` 인자가 있으면 검색 호출로도 친다 |
+
+남은 위반 가운데 프로젝트 격리(`request_sequence`)와 정확한 호출 수(`total_tool_calls`)는 모델이 기대보다 더 많이 조회한 것이다. 답이 틀렸다는 뜻이 아니므로 품질 지표로 읽지 않는다.
+
 ## 규칙 층에 더할 것
 
 - **대역 요청 기록.** `context_transport` 와 `provider_transport` 가 받은 요청(메서드·경로·파라미터·응답 상태·실패 코드)을 순서대로 모아 `TurnRun` 옆에 싣는다. 채점이 그 목록을 읽는다. 대역이 판정하지 않고 모으기만 한다.

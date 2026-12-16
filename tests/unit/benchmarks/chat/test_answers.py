@@ -2,6 +2,8 @@
 
 from typing import Any
 
+import pytest
+
 from benchmarks.chat.answers import check_answers, mentions, signals_absence
 from benchmarks.chat.cases import ChatCase, build_case
 from benchmarks.grading.rule_checks import RuleCheck, Verdict
@@ -155,3 +157,11 @@ def test_굽은_아포스트로피로_쓴_영어_부재_표현도_부재로_본�
 
 def test_굽은_아포스트로피로_쓴_기대_문구도_찾는다() -> None:
     assert mentions("a former employee’s account stayed active", "former employee's account")
+
+
+@pytest.mark.parametrize(
+    "answer",
+    ["다음 회의 날짜를 정한 내용을 찾지 못했습니다.", "확정된 마감일은 없고, 측정 뒤에 정합니다."],
+)
+def test_찾지_못했다거나_없다고_이어_쓴_답도_부재를_말한_것이다(answer: str) -> None:
+    assert signals_absence(answer)
